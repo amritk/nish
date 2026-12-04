@@ -456,8 +456,10 @@ export class TfbDb {
       this.loadCache()
     }
     this.h.wait(this.refused && idleMs > BUSY_WAIT_MS ? BUSY_WAIT_MS : idleMs)
-    while (this.h.ready()) {
-      this.take(this.h.take())
+    let req: HttpRequest | null = this.h.take()
+    while (req !== null) {
+      this.take(req)
+      req = this.h.take()
     }
     this.refused = false
     this.retry()

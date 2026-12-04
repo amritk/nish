@@ -1188,7 +1188,7 @@ const mayLeave = (node: Node, nested: boolean): boolean => {
 }
 
 /**
- * True when `node` is a call that ends the program, `panic` or `process.exit`
+ * True when `node` is a call that ends the program, `panic`, `misuse` or `process.exit`
  * (unbound, so a function of the program's own by either name does not count):
  * what is built for it is never left behind for a later pass.
  */
@@ -1198,7 +1198,7 @@ const endsProgram = (program: CheckedProgram, node: Node): boolean => {
   }
   const callee = node.children[0]
   const name = callee.kind === NodeKind.Member ? dottedName(callee) : builtinName(program, node)
-  return name === "panic" || name === "process.exit"
+  return name === "panic" || name === "misuse" || name === "process.exit"
 }
 
 /**

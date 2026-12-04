@@ -10,10 +10,13 @@
 import { HpackDecoder } from "nish/net/hpack";
 
 export const main = (): i32 => {
+  // Read from an array, so the call has no constant argument the compiler
+  // refuses (docs/LANGUAGE.md, "Contracts a call must meet"): it panics when run.
+  const hidden: i32[] = [-1];
   const dec = new HpackDecoder(4096, 65536);
   dec.setSettingsLimit(0);
   console.log(`a SETTINGS limit of ${dec.settingsLimit}`);
-  dec.setSettingsLimit(-1);
+  dec.setSettingsLimit(hidden[0]);
   console.log(`unreachable: a limit of ${dec.settingsLimit}`);
   return 0;
 };

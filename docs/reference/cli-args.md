@@ -7,6 +7,9 @@ A command tree for a large command-line tool: declared once with a builder, pars
 ```ts
 import {
   Cli,
+  CliArgument,
+  CliFlag,
+  NO_HANDLE,
   PARSE_ERROR,
   PARSE_HELP,
   PARSE_OK,
@@ -52,6 +55,18 @@ A command tree: groups, which only hold commands, and leaf commands, which a pro
 
 </scalar-card>
 
+<scalar-card title="Cli​Argument" icon="phosphor/regular/cube" href="#cliargument">
+
+A positional argument as declared, answered by `Cli.tryArgument`: `ParseResult.readPositional` and `readPositionals` take it.
+
+</scalar-card>
+
+<scalar-card title="Cli​Flag" icon="phosphor/regular/cube" href="#cliflag">
+
+A flag as declared, answered by `Cli.tryFlag` and `Cli.tryGlobalFlag`: `ParseResult`'s `read` methods take it, and need no handle check to.
+
+</scalar-card>
+
 <scalar-card title="Parse​Result" icon="phosphor/regular/cube" href="#parseresult">
 
 What `Cli.parse` found: the command the arguments name and every value they set, or that they ask for help or the version, or what is wrong with them.
@@ -65,8 +80,17 @@ What `Cli.parse` found: the command the arguments name and every value they set,
 Nish has no function values, so a command
 cannot carry its handler; what a builder gives instead is a handle for
 every command, flag and argument, so the program reads a value by the
-handle it declared rather than by a name a typo can miss, and every
-declaration mistake panics at the call that made it.
+handle it declared rather than by a name a typo can miss. A declaration
+mistake never panics: the call that made it answers `NO_HANDLE` (or
+nothing), the tree keeps the first such mistake, and every `parse` answers
+it as `PARSE_ERROR`, so `finish` prints it and exits 2 on every run of the
+program, whatever its arguments. A read by a handle no declaration answered
+answers what an unset flag or argument does: false, null or none. Each
+declaration has a `try` twin (`tryCommand`, `tryFlag`, ...) that answers
+the same mistake as an `Err` at the call instead, and the twins that
+declare a flag or an argument answer a `CliFlag` or `CliArgument` that
+`ParseResult`'s `read` methods take, so no handle can be one no
+declaration answered.
 
 </scalar-detail>
 
@@ -146,6 +170,7 @@ class Cli
 | `alias(handle: i32, name: string): void` | Another name for the command or group `handle`, in the same scope. |
 | `argument(cmd: i32, spec: string, description: string): i32` | A positional argument of the command `cmd`: `<name>` required, `[name]` optional, `<name...>` or `[name...]` taking every one left, last only. |
 | `command(parent: i32, name: string, id: i32, description: string): i32` | A command under `parent` that the program runs, answered by `id` in `ParseResult.id`: not negative, which is a group's, and no other command's. |
+| `declarationError(): string` | The first declaration mistake the tree has kept, which every `parse` answers as `PARSE_ERROR`. |
 | `defaultValue(f: i32, value: string): void` | The value flag `f` answers when it is not given. |
 | `epilog(handle: i32, text: string): void` | Text shown at the end of the help of `handle` (a command or group), as given. |
 | `flag(cmd: i32, spec: string, description: string): i32` | A flag the command or group `cmd` takes, and no other. |
@@ -156,12 +181,50 @@ class Cli
 | `parse(argv: string[], start: i32): ParseResult` | Parses `argv` from index `start` (1 for `process.argv`, past the program's path) in one walk over it. |
 | `repeatable(f: i32): void` | Makes `f` gather every value it is given, in order, for `ParseResult.values`. |
 | `required(f: i32): void` | Makes `f` an error to leave out, for the command that owns it (every command, for a global); a group's flag cannot be, as no parse ends at one. |
+| `tryAlias(handle: i32, name: string): Result<void, string>` | `alias`, answering a mistake as an `Err` at the call. |
+| `tryArgument(cmd: i32, spec: string, description: string): Result<CliArgument, string>` | `argument`, answering a mistake as an `Err` at the call. |
+| `tryCommand(parent: i32, name: string, id: i32, description: string): Result<i32, string>` | `command`, answering a mistake as an `Err` at the call. |
+| `tryDefaultValue(f: i32, value: string): Result<void, string>` | `defaultValue`, answering a mistake as an `Err` at the call. |
+| `tryEpilog(handle: i32, text: string): Result<void, string>` | `epilog`, answering a mistake as an `Err` at the call. |
+| `tryFlag(cmd: i32, spec: string, description: string): Result<CliFlag, string>` | `flag`, answering a mistake as an `Err` at the call. |
+| `tryGlobalFlag(spec: string, description: string): Result<CliFlag, string>` | `globalFlag`, answering a mistake as an `Err` at the call. |
+| `tryGroup(parent: i32, name: string, description: string): Result<i32, string>` | `group`, answering a mistake as an `Err` at the call. |
+| `tryNegatable(f: i32): Result<void, string>` | `negatable`, answering a mistake as an `Err` at the call. |
+| `tryRepeatable(f: i32): Result<void, string>` | `repeatable`, answering a mistake as an `Err` at the call. |
+| `tryRequired(f: i32): Result<void, string>` | `required`, answering a mistake as an `Err` at the call. |
+
+### CliArgument
+
+A positional argument as declared, answered by `Cli.tryArgument`:
+`ParseResult.readPositional` and `readPositionals` take it.
+
+```ts
+class CliArgument
+```
+
+| Member | |
+| --- | --- |
+| `handle: i32` | The argument's handle, for `ParseResult.positional` and `positionals`. |
+
+### CliFlag
+
+A flag as declared, answered by `Cli.tryFlag` and `Cli.tryGlobalFlag`:
+`ParseResult`'s `read` methods take it, and need no handle check to.
+
+```ts
+class CliFlag
+```
+
+| Member | |
+| --- | --- |
+| `handle: i32` | The flag's handle, for the methods that take one, such as `Cli.tryDefaultValue`. |
 
 ### ParseResult
 
 What `Cli.parse` found: the command the arguments name and every value
 they set, or that they ask for help or the version, or what is wrong with
-them. Values are read by the handles the tree was declared with.
+them. Values are read by the handles the tree was declared with, or by the
+`CliFlag` and `CliArgument` its `try` twins answered.
 
 ```ts
 class ParseResult
@@ -178,18 +241,33 @@ class ParseResult
 | `kind: i32` | `PARSE_OK`, `PARSE_HELP`, `PARSE_VERSION` or `PARSE_ERROR`. |
 | `message: string` | The error line for `PARSE_ERROR`, the version line for `PARSE_VERSION`, else empty. |
 | `path: string` | The command line that names it: `api users keys list`. |
-| `flag(f: i32): boolean` | Whether flag `f` is on: a boolean's value (true by default for one declared `--no-x`), or for a flag with a value, whether it was given. |
+| `flag(f: i32): boolean` | Whether flag `f` is on, as `readFlag` answers. |
 | `help(style: Style): string` | The help of the command the arguments reached, painted with `style`. |
-| `positional(a: i32): string \| null` | The argument `a`'s value, or null when it was not given or belongs to another command. |
-| `positionals(a: i32): string[]` | Every value from argument `a` on: all a variadic one took, or the one value of any other. |
+| `positional(a: i32): string \| null` | The argument `a`'s value, as `readPositional` answers. |
+| `positionals(a: i32): string[]` | Every value from argument `a` on, as `readPositionals` answers. |
+| `readFlag(f: CliFlag): boolean` | Whether flag `f` is on: a boolean's value (true by default for one declared `--no-x`), or for a flag with a value, whether it was given. |
+| `readPositional(a: CliArgument): string \| null` | The argument `a`'s value, or null when it was not given or belongs to another command. |
+| `readPositionals(a: CliArgument): string[]` | Every value from argument `a` on: all a variadic one took, or the one value of any other. |
+| `readSource(f: CliFlag): i32` | Where flag `f`'s value came from: `SOURCE_ARGV`, `SOURCE_DEFAULT` or `SOURCE_UNSET`. |
+| `readValue(f: CliFlag): string \| null` | The value of flag `f`: the last one given (empty for `[value]` given none), else its default, else null. |
+| `readValues(f: CliFlag): string[]` | Every value of flag `f` in order for a repeatable one, the last alone for any other, else its default alone, else none. |
 | `rest(): string[]` | The tokens after `--`, in order. They are positionals too, so an argument may also have taken them. |
-| `source(f: i32): i32` | Where flag `f`'s value came from: `SOURCE_ARGV`, `SOURCE_DEFAULT` or `SOURCE_UNSET`. |
-| `value(f: i32): string \| null` | The value of flag `f`: the last one given (empty for `[value]` given none), else its default, else null. |
-| `values(f: i32): string[]` | Every value of flag `f` in order for a repeatable one, the last alone for any other, else its default alone, else none. |
+| `source(f: i32): i32` | Where flag `f`'s value came from, as `readSource` answers. |
+| `value(f: i32): string \| null` | The value of flag `f`, as `readValue` answers. |
+| `values(f: i32): string[]` | Every value of flag `f`, as `readValues` answers. |
 
 ## Constants
 
 <scalar-grid cols="2">
+
+<scalar-card title="-1" icon="phosphor/regular/hash">
+
+`NO_HANDLE: i32`
+
+What a declaration answers for a mistake, which no declaration's handle
+is: the tree keeps the mistake, and `Cli.parse` answers it as `PARSE_ERROR`.
+
+</scalar-card>
 
 <scalar-card title="3" icon="phosphor/regular/hash">
 

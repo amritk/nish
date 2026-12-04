@@ -12,10 +12,13 @@ import {
   HANDLER_MAX_ADDED,
   HANDLER_MAX_WATCHED,
   HANDLER_NEXT,
+  HANDLER_NO_LOOP,
+  HANDLER_REFUSED,
   HANDLER_SENT,
   HandlerLimits,
   HttpHandler,
   HttpRequest,
+  openHttpHandler,
 } from "nish/net/handler";
 ```
 
@@ -30,13 +33,14 @@ router.add("GET", "/users/:id") // answers USER
 const h = new HttpHandler(new HandlerLimits(), tcpListen("0.0.0.0", 8080, 1024), router)
 while (true) {
   h.wait(1000)
-  while (h.ready()) {
-    const req = h.take()
+  let req = h.take()
+  while (req !== null) {
     switch (req.route) {
       case HOME: h.send(req, 200, TEXT, hello, 0, hello.length); break
       case USER: { const w = h.json(); ...; h.sendJson(req, 200); break }
       default: h.refuse(req)   // 404, or 405 with its Allow
     }
+    req = h.take()
   }
 }
 ```
@@ -44,6 +48,12 @@ while (true) {
 </scalar-code-group>
 
 <scalar-grid cols="2">
+
+<scalar-card title="open​Http​Handler" icon="phosphor/regular/function" href="#openhttphandler">
+
+A handler as `new HttpHandler(limits, listener, router)` makes one, with limits below their least, which that constructor panics on, answered as an `Err`, and a readiness loop `pollCreate` could not make, which would leave that constructor's handler dead, answered as an `Err` too.
+
+</scalar-card>
 
 <scalar-card title="Handler​Limits" icon="phosphor/regular/cube" href="#handlerlimits">
 
@@ -148,15 +158,60 @@ program as it arrived, with `decodedFrom` `HTTP_CODING_IDENTITY`.
 
 Misuse — a status outside 200 to 599, a reserved field (`Content-Length`,
 `Transfer-Encoding`, `Connection`, `Upgrade`, `Keep-Alive`), more body than
-the length said, a second `start` — panics: it is a bug in the program,
-never something a peer can cause. What a peer can cause answers a code the
-program may ignore, so no answer needs its result bound.
+the length said, a second `start` — is a bug in the program, never
+something a peer can cause. Each answering method answers it
+`HANDLER_REFUSED`, with the reason in `whyRefused()`, and its `try` twin
+(`tryWrite`, `tryEnd`, `trySend`, ...) answers the same misuse as an `Err`;
+the class doc says what each refusal leaves of the request, so a caller
+that can misuse one checks for `HANDLER_REFUSED`. What a peer can cause
+answers `HANDLER_DROPPED`, which the program may ignore.
 
 Private helpers share the importing program's flat symbol namespace
 (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
 
 Written from RFC 9110, RFC 9112 and RFC 9457, not ported from another
 implementation.
+
+## Functions
+
+### openHttpHandler
+
+A handler as `new HttpHandler(limits, listener, router)` makes one, with
+limits below their least, which that constructor panics on, answered as an
+`Err`, and a readiness loop `pollCreate` could not make, which would leave
+that constructor's handler dead, answered as an `Err` too.
+
+```ts
+const openHttpHandler: (
+  limits: HandlerLimits,
+  listener: i32,
+  router: Router,
+) => Result<HttpHandler, string>
+```
+
+<scalar-field name="limits" type="HandlerLimits" required>
+
+the caps and timeouts, as the constructor reads them
+
+</scalar-field>
+
+<scalar-field name="listener" type="i32" required>
+
+the listening socket's descriptor, still the program's to close
+
+</scalar-field>
+
+<scalar-field name="router" type="Router" required>
+
+the routes, which the handler keeps and consults at each request head
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;HttpHandler, string&gt;">
+
+`Ok` with the handler, or `Err` saying which limit is below its least or how `pollCreate` failed
+
+</scalar-field>
 
 ## Classes
 
@@ -173,12 +228,14 @@ class HandlerLimits
 
 | Member | |
 | --- | --- |
-| `new HandlerLimits()` | The defaults: 256 slots, a 64 KiB JSON buffer, 256 events a turn, a 30 second body timeout, a one MiB cap on a decoded body, and the carrier's own defaults with the body cap lowered to one MiB. Set a field to tune it. |
+| `new HandlerLimits()` | The defaults: 256 slots, a 64 KiB JSON buffer, 256 events a turn and no wait for a batch of them, a 30 second body timeout, a one MiB cap on a decoded body, and the carrier's own defaults with the body cap lowered to one MiB. Set a field to tune it. |
 | `bodyTimeout: i32` | Milliseconds from a request's head to the end of its body. A request still reading its body past it has its connection closed: the carrier's `idleTimeout` is refreshed by every byte, so a body trickled a byte at a time would otherwise hold its slot for good (HANDLER-5). It is checked each `wait`, at most once a second, so a connection may outlive it by up to a second, or until `wait` returns. |
 | `http: Http1Config` | The carrier's caps and timeouts; `http.maxBody` is the body cap, past which a request is answered 413. |
 | `jsonBytes: i32` | Bytes in the JSON scratch buffer: the largest body `json` and `problem` can write. A value past it makes `sendJson` answer 500. At least 256. |
 | `maxDecoded: i32` | The most bytes a `gzip` or `deflate` request body may decode to; past it the request is answered 413 and never taken. 0 decodes nothing, so every body reaches the program as it arrived. Each slot's body buffer may grow to this as well as to `http.maxBody`. |
 | `maxEvents: i32` | The most readiness events one `wait` takes. |
+| `maxWaitMs: i32` | The most milliseconds one `wait` waits for `minEvents`, after its first event and on top of its own timeout. It is latency added to the batch's first request, and a timer or other descriptor the handler watches may be heard up to this late. 0 (the default) waits no longer than `pollWait` does. From 0 to 1000. |
+| `minEvents: i32` | The events one `wait` gathers before it returns, once the first is in: above 1, a busy ring server takes its connections' events in fewer, larger batches (`pollWaitBatch`), waiting up to `maxWaitMs` for them. A batch is at most `maxEvents` and at most 64 events, whatever this says. It acts only on a listener `listen` opened with `ring` set, on Linux; elsewhere, and at 1 (the default), `wait` is `pollWait` as before. At least 1. |
 | `ring: boolean` | Whether `listen` opens its listener with `NET_LISTEN_RING`, so each connection is accepted into an io_uring slot rather than a descriptor. Off by default. Where the kernel refuses rings, the listener serves descriptors and `netRingState` says why. A connection is then a slot handle, which `sendFd` and a C library through `nish:ffi` cannot take. |
 | `slots: i32` | The most connections at once. It is the handler's own cap, not `RLIMIT_NOFILE`: with `ring` set the connections live in io_uring slots and may outnumber the descriptor limit. Past it a connection is accepted and closed at once. |
 | `listen(host: string, port: i32, backlog: i32, flags: i32): i32` | Opens a TCP listener for an `HttpHandler` with these limits: `tcpListenFlags` with `flags`, plus `NET_LISTEN_RING` when `ring` is set. |
@@ -188,13 +245,31 @@ class HandlerLimits
 The HTTP/1.1 server: a carrier, its readiness loop, a router and a pool of
 requests. One per thread; nothing in it is shared.
 
+A `try` twin refuses a broken contract with an `Err`, and what it leaves
+depends on whether the response's head went out:
+
+- **Refused before the head** — a request not taken or already answered,
+  a status outside 200 to 599, a one-shot answer's body window outside its
+  buffer (`trySend`): nothing is sent and `r` is as it was, so a request
+  still owed an answer can be answered again (a bare 500, say).
+- **Abandoned after the head** — a head the carrier refuses (a reserved
+  field, a name or value that is not field text), a `tryWrite` window
+  outside its buffer or more body than the declared length (the head went
+  out with `tryStart`, so these fall here, not above), or a body short of
+  it (`tryEnd`): the response cannot be completed, so the connection is
+  closed and `r` is the handler's again. Nothing more is owed for `r`; a
+  further answer for it is refused too.
+
+The plain methods answer `HANDLER_REFUSED` where their twins answer an
+`Err`, and keep the same message for `whyRefused()`.
+
 ```ts
 class HttpHandler
 ```
 
 | Member | |
 | --- | --- |
-| `new HttpHandler(limits: HandlerLimits, listener: i32, router: Router)` | A handler over `listener`, a listening socket the program made (`tcpListen`, or `tcpListenFlags` with SO_REUSEPORT for a worker of `nish/net/prefork`), routing through `router`, whose routes are added before the first `wait`. `limits.ring` acts only through the listener: open it with `limits.listen`, since a listener from `tcpListen` stays on descriptors whatever `ring` says. |
+| `new HttpHandler(limits: HandlerLimits, listener: i32, router: Router, loop: i32 = -1)` | A handler over `listener`, a listening socket the program made (`tcpListen`, or `tcpListenFlags` with SO_REUSEPORT for a worker of `nish/net/prefork`), routing through `router`, whose routes are added before the first `wait`. `limits.ring` acts only through the listener: open it with `limits.listen`, since a listener from `tcpListen` stays on descriptors whatever `ring` says. |
 | `scratch: u8[]` | `json` and `problem` write here. |
 | `after(r: HttpRequest): i32` | The next step to run after `r`'s route body has chosen its answer and before it sends it: the steps `before` handed out, highest id first, then `HANDLER_NEXT`; or `HANDLER_ANSWERED` once a step has answered `r`. A step here may still `field` or answer in the body's place. A request `before` was never called for runs no step here. |
 | `before(r: HttpRequest): i32` | The next step to run before `r`'s route body, lowest id first, or `HANDLER_NEXT` once every step `Router.use` bound to `r.route` has run, or `HANDLER_ANSWERED` once a step has answered `r`. A step reads `r`, and may answer it — `refuse`, `problem`, `empty` or any other answer — or add answer fields with `field`; call `before` again straight after each step, before the next `take`, until it answers a negative code. Only a request `take` handed over runs steps: what the handler answers itself, to a bad request, a timeout or a full pool, runs none.<br><br>`let s = handler.before(req)`<br>`while (s >= 0) { switch (s) { case AUTH: ... } s = handler.before(req) }`<br>`if (s === HANDLER_NEXT) { switch (req.route) { ... } }` |
@@ -203,11 +278,12 @@ class HttpHandler
 | `drain(): void` | Begins a graceful stop: the handler accepts no more connections, closes each idle one now, and closes each other one once the request on it is answered and sent, so `connections()` falls to 0 as the program answers what it holds. A request already read on a draining connection is still handed over and answered. The listener is the program's to close. |
 | `empty(r: HttpRequest, status: i32): i32` | Answers `r` with `status` and no body: a 204, or a status whose meaning is all there is to say. |
 | `end(r: HttpRequest): i32` | Ends `r`'s response. `r` is the handler's again: it goes back once the carrier has taken every byte, and the connection's next request is read. Answers `HANDLER_SENT` or `HANDLER_DROPPED`. After `deferSends` the send may be put off so a pipelined burst goes out in one write: call `wait` or `flush` after answering, or it waits for the next of them. |
-| `field(r: HttpRequest, name: u8[], value: u8[]): void` | Adds the field `name: value` to `r`'s answer, after the fields the answer names itself, whichever answer it is. Both are kept by reference, so they stay the caller's bytes, unchanged, until the answer starts. Panics past `HANDLER_MAX_ADDED` fields, or on a request not held; a name or value the carrier refuses panics as the answer's own would. |
+| `field(r: HttpRequest, name: u8[], value: u8[]): boolean` | Adds the field `name: value` to `r`'s answer, after the fields the answer names itself, whichever answer it is. Both are kept by reference, so they stay the caller's bytes, unchanged, until the answer starts. Past `HANDLER_MAX_ADDED` fields, or on a request not held, it adds nothing and answers false; a name or value the carrier refuses makes the answer `HANDLER_REFUSED`, as the answer's own would. |
 | `fired(id: i32): boolean` | Whether watched descriptor `id` was ready in the last `wait`. |
 | `flush(): void` | Sends every answer whose send was put off, so the connection's answers to a pipelined burst go out in one write. `wait` calls it before it blocks; a program that blocks elsewhere, as `nish/net/serve` does, calls it first. |
 | `hungUp(r: HttpRequest): boolean` | Whether the client of `r` has hung up: its connection is closed or reused, or the peer ended its stream while `r` is held. A half-close counts, as nginx counts it, so a hung task is cancelled rather than kept for a reader who may be gone. |
 | `json(): JsonWriter` | The JSON writer, reset onto the handler's scratch buffer: write one value with it, then `sendJson`. One JSON body at a time, since every request shares the buffer. |
+| `next(): HttpRequest \| null` | The next whole request, as `take` hands it over, or null when none is `ready`. |
 | `pooled(): i32` | How many requests the pool has made: the most ever in flight at once. |
 | `problem(r: HttpRequest, status: i32, title: string, detail: string): i32` | Answers `r` with an RFC 9457 problem: `application/problem+json` with `type` `about:blank`, `title` (the status's reason, for that type), `status` and, when not empty, `detail`, a sentence for a person about this occurrence. Nothing of the request is echoed, so a detail is the program's own words. |
 | `ready(): boolean` | Whether a whole request is waiting for `take`. Requests whose connection closed while queued are handed back here, and a body that decoded past `maxDecoded` (413) or did not decode (400) is answered here. |
@@ -218,10 +294,21 @@ class HttpHandler
 | `sendJson(r: HttpRequest, status: i32): i32` | Answers `r` with `status` and the value `json`'s writer holds, as `application/json`. A value the writer refused or did not finish — it outgrew `jsonBytes`, say — is answered as a 500 problem instead. |
 | `sends(): i64` | How many times the handler handed a connection's waiting output to its socket: one per connection per pass, however many answers it holds. |
 | `start(r: HttpRequest, status: i32, names: u8[][], values: u8[][], bodyLength: i32): i32` | Starts `r`'s response: `status` (200 to 599), the fields `names[k]`: `values[k]`, and a body of `bodyLength` bytes or `HTTP1_CHUNKED`; then `write` the body and `end`. Answers `HANDLER_SENT`, or `HANDLER_DROPPED` when `r`'s connection has closed — every later `write` and `end` for it then does nothing, and `end` hands it back. |
-| `take(): HttpRequest` | The next whole request, which the program now owes an answer. Panics when none is `ready`. |
+| `take(): HttpRequest \| null` | The next whole request, which the program now owes an answer, or null when none is `ready`. |
+| `tryEmpty(r: HttpRequest, status: i32): Result<i32, string>` | `empty`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`: a request not taken or already answered, or a status outside 200 to 599, leaves `r` as it was. |
+| `tryEnd(r: HttpRequest): Result<i32, string>` | `end`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`: a response not started leaves `r` as it was; a body short of the declared length closes the connection, since the response cannot be completed, and hands `r` back. |
+| `tryProblem(r: HttpRequest, status: i32, title: string, detail: string): Result<i32, string>` | `problem`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`: a request not taken or already answered, or a status outside 200 to 599, leaves `r` as it was. |
+| `tryRefuse(r: HttpRequest): Result<i32, string>` | `refuse`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`: a request not taken or already answered leaves `r` as it was. |
+| `trySend(r: HttpRequest, status: i32, contentType: u8[], body: u8[], off: i32, len: i32): Result<i32, string>` | `send`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`, as `trySendFields` answers it. |
+| `trySendFields(r: HttpRequest, status: i32, names: u8[][], values: u8[][], body: u8[], off: i32, len: i32): Result<i32, string>` | `sendFields`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`: a request not taken or already answered, a status outside 200 to 599 or, when a body is sent (`len` above 0, a status other than 204 and 304), a window outside `body` leave `r` as it was; a field the carrier refuses closes the connection and hands `r` back. |
+| `trySendJson(r: HttpRequest, status: i32): Result<i32, string>` | `sendJson`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`: no value begun with `json`, a request not taken or already answered, or a status outside 200 to 599, leaves `r` as it was. |
+| `tryStart(r: HttpRequest, status: i32, names: u8[][], values: u8[][], bodyLength: i32): Result<i32, string>` | `start`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`: a request not taken or already answered, a status outside 200 to 599 or a body length below `HTTP1_CHUNKED` leave `r` as it was; a field the carrier refuses closes the connection and hands `r` back. |
+| `tryWatch(fd: i32, id: i32): Result<boolean, string>` | `watch`, with an id outside the range answered as an `Err` where `watch` panics. |
+| `tryWrite(r: HttpRequest, buf: u8[], off: i32, len: i32): Result<i32, string>` | `write`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`. A response not started leaves `r` as it was. A window outside `buf`, or more bytes than the declared length leaves (whether this check or the carrier finds it), abandons the response: the head is out and the body cannot follow it as declared, so the connection is closed and `r` is the handler's again. The caller answers nothing more for `r`. |
 | `wait(timeoutMs: i32): i32` | One turn of the loop: waits up to `timeoutMs` (-1 for no limit) for a socket to be ready, accepts, reads and writes what is, closes the connections past their timeouts, and answers how many whole requests are waiting for `take`. |
 | `watch(fd: i32, id: i32): void` | Watches `fd` for reading beside the handler's sockets, as `id` (0 to `HANDLER_MAX_WATCHED - 1`): `fired(id)` says whether it was ready in the last `wait`. For a program's own descriptors — `signalFd()` for a graceful stop, a pipe from another thread. |
-| `write(r: HttpRequest, buf: u8[], off: i32, len: i32): i32` | Writes `buf[off .. off + len)` of `r`'s body. What the carrier has no room for is copied and sent as room comes, so `buf` is the caller's again on return. Answers `HANDLER_SENT` or `HANDLER_DROPPED`. |
+| `whyRefused(): string` | Why the last answer method answered `HANDLER_REFUSED`: which contract the call broke, as its `try` twin's `Err` says it. |
+| `write(r: HttpRequest, buf: u8[], off: i32, len: i32): i32` | Writes `buf[off .. off + len)` of `r`'s body. What the carrier has no room for is copied and sent as room comes, so `buf` is the caller's again on return. Answers `HANDLER_SENT` or `HANDLER_DROPPED`. A response not started, a window outside `buf`, or more bytes than the declared length leaves answers `HANDLER_REFUSED`, closing the connection once the head is out. |
 
 ### HttpRequest
 
@@ -253,16 +340,17 @@ class HttpRequest
 | `header(name: string): i32` | The index of the first field named `name`, which is lowercase, or `HANDLER_ABSENT`. |
 | `headerIs(name: string, value: string): boolean` | Whether the first field named `name` (lowercase) has exactly the value `value`. |
 | `methodIs(method: string): boolean` | Whether the method is exactly `method` (methods are case-sensitive, RFC 9110 §9.1). |
-| `param(k: i32, out: u8[]): i32` | Parameter `k` percent-decoded into `out` from 0 (`routerDecode`): its length, `ROUTER_BAD_ESCAPE` for a malformed escape, or `ROUTER_NO_ROOM` when `out` is too short. Nothing is written on a code. |
-| `paramDecimal(k: i32): i32` | Parameter `k` read as a decimal number that is not negative and fits an `i32`, or -1. |
-| `paramEnd(k: i32): i32` | Where parameter `k` ends in `head`. |
-| `paramIs(k: i32, text: string): boolean` | Whether parameter `k`, raw, is exactly `text`. |
-| `paramStart(k: i32): i32` | Where parameter `k` starts in `head`. Panics on a parameter the route does not have. |
+| `param(k: i32, out: u8[]): i32` | Parameter `k` percent-decoded into `out` from 0 (`routerDecode`): its length, `ROUTER_BAD_ESCAPE` for a malformed escape, `ROUTER_NO_ROOM` when `out` is too short, or `HANDLER_ABSENT` when the route has no parameter `k`. Nothing is written on a code. |
+| `paramDecimal(k: i32): i32` | Parameter `k` read as a decimal number that is not negative and fits an `i32`, or -1, which is also the answer when the route has no parameter `k`; `tryParamDecimal` tells the two apart. |
+| `paramIs(k: i32, text: string): boolean` | Whether parameter `k`, raw, is exactly `text`: false when the route has no parameter `k`. |
 | `pathIs(path: string): boolean` | Whether the path, the target up to its `?`, is exactly `path`. |
 | `query(name: string, out: u8[]): i32` | The first query parameter named `name`, its value decoded into `out` from 0 — `+` as a space and `%XX` as its byte, the form encoding (application/x-www-form-urlencoded) — and its length; a name is compared decoded too. `HANDLER_ABSENT` when no parameter has the name, `ROUTER_BAD_ESCAPE` for a malformed escape in its value, `ROUTER_NO_ROOM` when `out` is too short. A name with no `=` has an empty value. |
 | `queryIndex(name: string): i32` | Finds the first parameter named `name`: where its pair starts, or -1; its raw value goes to `queryValue...`. |
-| `valueEnd(i: i32): i32` | Where field `i`'s value ends in `head`. |
-| `valueStart(i: i32): i32` | Where field `i`'s value starts in `head`. |
+| `tryParamDecimal(k: i32): Result<i32, string>` | Parameter `k` read as a decimal number, as `paramDecimal` reads it, or an error naming the parameter the route does not have. |
+| `tryParamEnd(k: i32): Result<i32, string>` | Where parameter `k` ends in `head`, or an error naming the parameter the route does not have. |
+| `tryParamStart(k: i32): Result<i32, string>` | Where parameter `k` starts in `head`, or an error naming the parameter the route does not have. |
+| `tryValueEnd(i: i32): Result<i32, string>` | Where field `i`'s value ends in `head`, or an error when `i` is not a field index `header` answered. |
+| `tryValueStart(i: i32): Result<i32, string>` | Where field `i`'s value starts in `head`, or an error when `i` is not a field index `header` answered. |
 
 ## Limits
 
@@ -319,6 +407,28 @@ An answer for a request whose connection closed first: nothing was sent.
 `HANDLER_NEXT: i32`
 
 `before` and `after`: every step bound to the request's route has run, and the request is still the program's to answer.
+
+</scalar-card>
+
+<scalar-card title="-25" icon="phosphor/regular/hash">
+
+`HANDLER_NO_LOOP: i32`
+
+`wait`: the handler has no readiness loop, because its constructor was
+given a failed `pollCreate`, so no socket can ever be ready. Stop calling
+`wait`; a loop that keeps calling it only spins.
+
+</scalar-card>
+
+<scalar-card title="-24" icon="phosphor/regular/hash">
+
+`HANDLER_REFUSED: i32`
+
+An answer method's code when the call broke its contract — a request not
+taken or already answered, a status out of range, a window outside its
+buffer — and the program's mistake, not the peer's: `whyRefused()` says
+which. `write` past a started head closes the connection; every other
+refusal leaves `r` as it was.
 
 </scalar-card>
 

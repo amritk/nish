@@ -51,7 +51,9 @@ int main(void) {
   printf("quickack off: %d\n", setQuickack(fd, 0) == -95 ? 0 : -1);
 #endif
   printf("option 0: %d\n", setRaw(fd, 0));
-  printf("option 6: %d\n", setRaw(fd, 6));
+  /* 6 is NET_RING_RESERVE, which a connection is not the listener for. */
+  printf("reserve on a connection: %d\n", setRaw(fd, 6));
+  printf("option 7: %d\n", setRaw(fd, 7));
   printf("option -1: %d\n", setRaw(fd, -1));
   close(fd);
   printf("closed: %d\n", closed());

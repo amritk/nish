@@ -16,7 +16,7 @@ on a different core without a socket or a system call per message.
 | to sleep until another process says there is work | [`popWait`, or `waitI32` and `wake`](#sleeping-until-there-is-work) |
 
 The rules are in the reference,
-[Shared memory between processes](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#shared-memory-between-processes-nishsyncshm-and-nishsyncring).
+[Shared memory between processes](../../reference/language/declarations.md#shared-memory-between-processes-nishsyncshm-and-nishsyncring).
 Both modules are native only, and a program that imports neither is
 unchanged.
 
@@ -24,28 +24,37 @@ unchanged.
 
 `createRegion(name, bytes)` makes a region of `bytes` zero bytes and maps it;
 `openRegion(name)` maps one that exists, in any process of the same user;
-`unlinkRegion(name)` removes the name. Each answers a `Result`, which the
-examples on this page unwrap with `expect`. They build with
-[`--allow-panics`](cli.md#asking-what-a-program-can-do): `expect` stops the
-program on an error, and `nish/sync/shm` and `nish/sync/ring` keep panic sites
-no proof removes yet. Test `r.isErr()` before reading `r.value`, and put a
-guard such as `i < xs.length` before an index, and the rest builds under the
-default once the standard library is made panic-free:
+`unlinkRegion(name)` removes the name. Each answers a `Result`: test
+`r.isErr()` before reading `r.value`, as the examples on this page do.
+`nish/sync/shm` keeps no panic site, so a program that uses only it builds
+under the default, which refuses a program that could panic. The ring
+examples further down build with
+[`--allow-panics`](cli.md#asking-what-a-program-can-do): `nish/sync/ring`
+keeps panic sites no proof removes yet.
 
-<!-- allow-panics: unwraps a `Result` with `expect`; calls `std/sync/shm.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { ACQUIRE, createRegion, openRegion, RELEASE, unlinkRegion } from "nish/sync/shm";
 
 export const main = (): i32 => {
   const name = "guide-region";
-  const a = createRegion(name, 4096).expect("create");
-  const b = openRegion(name).expect("open"); // another process would do this
+  const made = createRegion(name, 4096);
+  if (made.isErr()) {
+    console.error(`create: ${made.error.message}`);
+    return 1;
+  }
+  const a = made.value;
+  const opened = openRegion(name); // another process would do this
+  if (opened.isErr()) {
+    console.error(`open: ${opened.error.message}`);
+    return 1;
+  }
+  const b = opened.value;
   a.storeI32(0, 42, RELEASE);
   console.log(`${b.loadI32(0, ACQUIRE)}`); // 42
-  unlinkRegion(name).expect("unlink");
-  b.close().expect("close");
-  a.close().expect("close");
+  if (unlinkRegion(name).isErr() || b.close().isErr() || a.close().isErr()) {
+    return 1;
+  }
   return 0;
 };
 ```
@@ -62,8 +71,8 @@ export const main = (): i32 => {
 - **A name somebody else made is refused.** `createRegion` fails with
   `SHM_EXISTS` when the name exists, whoever made it; `openRegion` fails with
   `SHM_ACCESS` when the region is not this user's or is open to anyone else.
-  A name is 1 to 30 letters, digits, `.`, `_` or `-`, and a size is 1 byte to
-  1 GiB.
+  A name is 1 to 30 letters, digits, `.`, `_` or `-`, not starting with `.`,
+  and a size is 1 byte to 1 GiB; any other name fails with `SHM_INVALID`.
 - **A region belongs to the thread that mapped it.** In a program that also
   uses [threads](threads.md), another thread opens the name itself.
 
@@ -74,29 +83,32 @@ A region is read and written through **slots** at byte offsets: `loadI32`,
 five for `I64`. Each is one atomic access, with the ordering you name:
 `RELAXED`, `ACQUIRE`, `RELEASE`, `ACQ_REL` or `SEQ_CST`.
 
-<!-- allow-panics: unwraps a `Result` with `expect`; calls `std/sync/shm.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { ACQ_REL, createRegion, SEQ_CST, unlinkRegion } from "nish/sync/shm";
 
 export const main = (): i32 => {
-  const region = createRegion("guide-counter", 64).expect("create");
+  const made = createRegion("guide-counter", 64);
+  if (made.isErr()) {
+    console.error(`create: ${made.error.message}`);
+    return 1;
+  }
+  const region = made.value;
   for (let i = 0; i < 1000; i++) {
     region.addI64(8, toI64(1), ACQ_REL); // every worker can do this at once
   }
   // Set a flag only if nobody has: the answer is the value found.
   const was = region.compareExchangeI32(0, 0, 1, SEQ_CST);
   console.log(`${region.loadI64(8, SEQ_CST)} ${was === 0}`); // 1000 true
-  unlinkRegion("guide-counter").expect("unlink");
-  return 0;
+  return unlinkRegion("guide-counter").isErr() ? 1 : 0;
 };
 ```
 
 - **Offsets are checked, as array indexes are.** A slot must lie inside the
   region and at a multiple of its width (4 for `I32`, 8 for `I64`). The
-  module keeps this check at run time, which is why a call to it needs
-  `--allow-panics` for now, and anything else stops the program there with a
-  message naming the offset, such as
+  runtime makes this check inside the call, so it needs no `--allow-panics`,
+  and an offset that fails it stops the program there with a message naming
+  the offset, such as
   `nish/sync/shm: slot offset 4 is not a multiple of 8, the slot's width`.
   Lay a region out with constants, a 64-bit slot at a multiple of 8.
 - **Bytes go through `read` and `write`**, which copy a window between the
@@ -115,25 +127,36 @@ consumer, in slots of a fixed size. The process that makes the region writes
 the ring's header with `initSpscRing` or `initMpscRing`; every other process
 finds it with `attachSpscRing` or `attachMpscRing`:
 
-<!-- allow-panics: unwraps a `Result` with `expect`; indexes an array without a guard the checker reads; calls `std/sync/ring.ts`, `std/sync/shm.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/sync/ring.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { createRegion, unlinkRegion } from "nish/sync/shm";
 import { attachSpscRing, initSpscRing, RING_EMPTY, spscRingBytes } from "nish/sync/ring";
 
 export const main = (): i32 => {
-  const region = createRegion("guide-ring", spscRingBytes(4096)).expect("create");
+  const made = createRegion("guide-ring", spscRingBytes(4096));
+  if (made.isErr()) {
+    return 1;
+  }
+  const region = made.value;
   const producer = initSpscRing(region, 0, 4096, true);
-  const consumer = attachSpscRing(region, 0).expect("attach"); // in the other process
+  const attached = attachSpscRing(region, 0); // in the other process
+  if (attached.isErr()) {
+    return 1;
+  }
+  const consumer = attached.value;
   const job: u8[] = [7, 8, 9];
   if (!producer.tryPush(job, 0, job.length)) {
     console.log("full");
   }
   const buf: u8[] = new Array<u8>(64);
   const n = consumer.tryPop(buf, 0);
-  console.log(n === RING_EMPTY ? "empty" : `${n} bytes, the first ${buf[0]}`); // 3 bytes, the first 7
-  unlinkRegion("guide-ring").expect("unlink");
-  return 0;
+  if (n === RING_EMPTY) {
+    console.log("empty");
+  } else if (buf.length > 0) {
+    console.log(`${n} bytes, the first ${buf[0]}`); // 3 bytes, the first 7
+  }
+  return unlinkRegion("guide-ring").isErr() ? 1 : 0;
 };
 ```
 
@@ -144,13 +167,27 @@ export const main = (): i32 => {
 - **Size it.** `spscRingBytes(capacity)` and `mpscRingBytes(slots, slotBytes)`
   say how many bytes a ring takes; a capacity or a slot count is a power of
   two. Several rings can share a region at different offsets, each a
-  multiple of 64.
+  multiple of 64. A shape whose size passes the i32 range answers
+  2147483647 rather than wrapping, and `initSpscRing`, `initMpscRing` and
+  `tryInitMpscRing` refuse it.
 - **Keep to the roles.** Two consumers, or two producers on an `SpscRing`,
   lose or repeat records. They never read outside the region, and a ring a
   broken process scribbled on stops the program with `the ring is corrupt`
   rather than handing back garbage lengths.
+- **Or answer instead of stopping.** For a program built without
+  `--allow-panics`, or one whose ring shape comes from outside,
+  `tryInitMpscRing` answers a shape or place it cannot use as an `Err`, and
+  `attachMpscRing` (like `attachSpscRing`) answers an `Err` for a header no
+  init wrote. On an `MpscRing`, `offer(src, off, len)` answers `0`,
+  `RING_FULL`, `RING_TOO_LONG` or `RING_CORRUPT` where `tryPush` answers
+  `false` or stops, and `take(buf, off)` and `takeWait(buf, off, timeoutMs)`
+  answer `RING_CORRUPT` where `tryPop` and `popWait` stop; a corrupt record
+  stays where it is.
 - **Frame records yourself.** A record is bytes; `getI32LE`, `setI64LE` and
-  their kin in [`nish/bytes`](standard-library.md) read and write fields.
+  their kin in [`nish/bytes`](standard-library.md) read and write fields;
+  `tryGetI32LE` and `trySetI64LE` and their kin (32- and 64-bit, little
+  endian) answer a range outside the record as an `Err` or `false` instead of
+  stopping, for bytes another process wrote.
 
 The repository's
 [`examples/prefork-jobs.ts`](https://github.com/amritk/nish/blob/main/examples/prefork-jobs.ts) puts it
@@ -165,19 +202,27 @@ record's bytes where they lie in the ring, as `lend` does a region's.
 and `commit(len)` publishes its first `len`; `peek()` answers the next record
 as a `readonly u8[]`, and `release()` frees it:
 
-<!-- allow-panics: unwraps a `Result` with `expect`; indexes an array without a guard the checker reads; calls `std/sync/ring.ts`, `std/sync/shm.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/sync/ring.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { createRegion, unlinkRegion } from "nish/sync/shm";
 import { attachSpscRing, initSpscRing, spscRingBytes } from "nish/sync/ring";
 
 export const main = (): i32 => {
-  const region = createRegion("guide-inplace", spscRingBytes(4096)).expect("create");
+  const made = createRegion("guide-inplace", spscRingBytes(4096));
+  if (made.isErr()) {
+    return 1;
+  }
+  const region = made.value;
   const producer = initSpscRing(region, 0, 4096, false);
-  const consumer = attachSpscRing(region, 0).expect("attach"); // in the other process
+  const attached = attachSpscRing(region, 0); // in the other process
+  if (attached.isErr()) {
+    return 1;
+  }
+  const consumer = attached.value;
   const w: u8[] = producer.reserve(64); // empty when there is no room now
   if (w.length > 0) {
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 3 && i < w.length; i++) {
       w[i] = toU8(7 + i); // writes the ring, no copy
     }
     producer.commit(3); // publishes 3 of the 64 bytes
@@ -187,8 +232,7 @@ export const main = (): i32 => {
     console.log(`${r.length} bytes, the first ${r[0]}`); // 3 bytes, the first 7
     consumer.release();
   }
-  unlinkRegion("guide-inplace").expect("unlink");
-  return 0;
+  return unlinkRegion("guide-inplace").isErr() ? 1 : 0;
 };
 ```
 
@@ -240,7 +284,7 @@ a push rings the doorbell only when the consumer is asleep, so a busy ring
 makes no system call at all. On Linux, that is. Elsewhere `popWait` answers
 `SHM_UNSUPPORTED`, so a portable consumer falls back to polling:
 
-<!-- allow-panics: unwraps a `Result` with `expect`; calls `std/sync/ring.ts`, `std/sync/shm.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/sync/ring.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { createRegion, SHM_UNSUPPORTED, unlinkRegion } from "nish/sync/shm";
@@ -252,12 +296,14 @@ const take = (ring: MpscRing, buf: u8[]): i32 => {
 };
 
 export const main = (): i32 => {
-  const region = createRegion("guide-bell", mpscRingBytes(8, 16)).expect("create");
-  const ring = initMpscRing(region, 0, 8, 16, true);
+  const made = createRegion("guide-bell", mpscRingBytes(8, 16));
+  if (made.isErr()) {
+    return 1;
+  }
+  const ring = initMpscRing(made.value, 0, 8, 16, true);
   const buf: u8[] = new Array<u8>(16);
   console.log(`${take(ring, buf) === RING_EMPTY}`); // true, after 100 ms
-  unlinkRegion("guide-bell").expect("unlink");
-  return 0;
+  return unlinkRegion("guide-bell").isErr() ? 1 : 0;
 };
 ```
 

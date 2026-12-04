@@ -46,6 +46,12 @@ export class StaticRig {
   last: i32 = 0
   /** How many requests either server's program refused as not found. */
   missing: i32 = 0
+  /** Whether the handler's program answers through `tryServeHandler`. */
+  tryMode: boolean = false
+  /** In `tryMode`, the `Err` a second `tryServeHandler` of an answered request gave, or `""`. */
+  again: string = ""
+  /** Out of `tryMode`, what a second `serveHandler` of an answered request gave. */
+  againCode: i32 = 0
 
   constructor(limits: StaticLimits) {
     const serverLimits = new HttpServerLimits()
@@ -81,8 +87,10 @@ export class StaticRig {
     }
     const handler: HttpHandler = this.handler
     handler.wait(0)
-    while (handler.ready()) {
-      this.answerHandler(handler.take())
+    let req: HttpRequest | null = handler.take()
+    while (req !== null) {
+      this.answerHandler(req)
+      req = handler.take()
     }
   }
 
@@ -92,7 +100,13 @@ export class StaticRig {
       this.h.refuse(r)
       return
     }
-    this.last = this.files.serve(this.h, r, r.paramStart(0), r.paramEnd(0))
+    const start: Result<i32, string> = r.tryParamStart(0)
+    const end: Result<i32, string> = r.tryParamEnd(0)
+    if (start.isErr() || end.isErr()) {
+      this.h.refuse(r)
+      return
+    }
+    this.last = this.files.serve(this.h, r, start.value, end.value)
     if (this.last === STATIC_NOT_FOUND) {
       this.missing += 1
       this.h.refuse(r)
@@ -105,7 +119,27 @@ export class StaticRig {
       this.handler.refuse(r)
       return
     }
-    this.last = this.files.serveHandler(this.handler, r, r.paramStart(0), r.paramEnd(0))
+    const start: Result<i32, string> = r.tryParamStart(0)
+    const end: Result<i32, string> = r.tryParamEnd(0)
+    if (start.isErr() || end.isErr()) {
+      this.handler.refuse(r)
+      return
+    }
+    if (this.tryMode) {
+      const served: Result<i32, string> = this.files.tryServeHandler(this.handler, r, start.value, end.value)
+      this.last = served.isOk() ? served.value : -1
+      if (this.last !== STATIC_NOT_FOUND) {
+        // Answered (or not): a second answer is a broken contract, an `Err`.
+        const twice: Result<i32, string> = this.files.tryServeHandler(this.handler, r, start.value, end.value)
+        this.again = twice.isErr() ? twice.error : ""
+      }
+    } else {
+      this.last = this.files.serveHandler(this.handler, r, start.value, end.value)
+      if (this.last !== STATIC_NOT_FOUND) {
+        // Answered: a second answer is a broken contract, `HANDLER_REFUSED`.
+        this.againCode = this.files.serveHandler(this.handler, r, start.value, end.value)
+      }
+    }
     if (this.last === STATIC_NOT_FOUND) {
       this.missing += 1
       this.handler.refuse(r)

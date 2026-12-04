@@ -1,0 +1,5 @@
+{"functions":[
+{"name":"pick","symbol":"pick","module":"tests/cases/misuse_panic.ts","line":9,"panics":[{"kind":"misuse","line":12,"column":3,"allowed":true}]},
+{"name":"test","symbol":"test","module":"tests/cases/misuse_panic.ts","line":15,"panics":[{"kind":"overflow","line":15,"column":32,"proven":true}]},
+{"name":"wrong","symbol":"wrong","module":"tests/cases/misuse_panic.ts","line":17,"panics":[]}
+]}

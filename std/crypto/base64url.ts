@@ -47,51 +47,65 @@
  */
 
 /**
- * All ones when `lo <= c <= hi`, else zero, without a branch. `c` is a byte or
- * a sextet, so neither subtraction could leave `i32`; they are written in
- * `u32`, which wraps by definition, because a signed one would be checked for
- * an overflow it cannot have, and the check is a branch on the secret. The
- * sign bit `>> 31` reads is the same either way. `base64urlCharOf` and
- * `base64urlSextetOf` do their sums in `u32` for the same reason.
+ * All ones when `lo <= c <= hi`, else zero, without a branch. `c` is a
+ * character code or a sextet, below 2^16; `d` is `c` narrowed to that so the
+ * compiler proves neither subtraction leaves `i32`. A checked subtraction it
+ * could not prove would be a branch on the secret. `base64urlCharOf` and
+ * `base64urlSextetOf` narrow their argument the same way.
  */
-const base64urlRangeMask = (c: i32, lo: i32, hi: i32): i32 =>
-  toI32((toU32(lo) - 1 - toU32(c)) & (toU32(c) - toU32(hi) - 1)) >> 31
+const base64urlRangeMask = (c: i32, lo: integer<0, 255>, hi: integer<0, 255>): i32 => {
+  const d: i32 = c & 0xffff
+  return ((lo - 1 - d) & (d - hi - 1)) >> 31
+}
 
 /**
- * The URL-alphabet character for the sextet `v` (`0 <= v <= 63`).
- *
+ * The URL-alphabet character for the sextet `v`. Every caller passes `0 <= v
+ * <= 63`; `v` is masked to its low six bits, so a wider value aliases.
  * It starts from `'A' + v` and adds, for each range `v` has passed, the step
  * from the previous range's first character to this one's: 26 lands on `a`, 52
  * on `0`, 62 on `-` and 63 on `_`.
  */
-const base64urlCharOf = (v: i32): i32 =>
-  toI32(
+const base64urlCharOf = (v: i32): i32 => {
+  const s: i32 = v & 63
+  return (
+    s +
     65 +
-      toU32(v) +
-      toU32(base64urlRangeMask(v, 26, 63) & 6) -
-      toU32(base64urlRangeMask(v, 52, 63) & 75) -
-      toU32(base64urlRangeMask(v, 62, 63) & 13) +
-      toU32(base64urlRangeMask(v, 63, 63) & 49)
+    (base64urlRangeMask(s, 26, 63) & 6) -
+    (base64urlRangeMask(s, 52, 63) & 75) -
+    (base64urlRangeMask(s, 62, 63) & 13) +
+    (base64urlRangeMask(s, 63, 63) & 49)
   )
+}
 
 /**
- * The sextet the byte `c` stands for, or `-1` when `c` is not in the alphabet.
- * Each range contributes its value under its own mask, and a byte in none of
- * them has every bit set by the final OR.
+ * The sextet the character code `code` (a `charCodeAt` or a byte, below 2^16:
+ * it is masked to 16 bits, so a wider value aliases) stands for, or `-1`. Each
+ * range adds its value under its own mask; none of them sets every bit.
  */
-const base64urlSextetOf = (c: i32): i32 => {
+const base64urlSextetOf = (code: i32): i32 => {
+  // A character code is 16 bits: the mask proves each sum below in range.
+  const c: i32 = code & 0xffff
   const upper: i32 = base64urlRangeMask(c, 65, 90)
   const lower: i32 = base64urlRangeMask(c, 97, 122)
   const digit: i32 = base64urlRangeMask(c, 48, 57)
   const dash: i32 = base64urlRangeMask(c, 45, 45)
   const underscore: i32 = base64urlRangeMask(c, 95, 95)
   const value: i32 =
-    (upper & toI32(toU32(c) - 65)) |
-    (lower & toI32(toU32(c) - 71)) |
-    (digit & toI32(toU32(c) + 4)) |
-    (dash & 62) |
-    (underscore & 63)
+    (upper & (c - 65)) | (lower & (c - 71)) | (digit & (c + 4)) | (dash & 62) | (underscore & 63)
   return value | ~(upper | lower | digit | dash | underscore)
+}
+
+/**
+ * Writes `byte` to `out[at]` and answers `at + 1`. Every caller writes inside
+ * an array it sized or checked for the text or bytes it puts there; the test
+ * is the shape that proves the store, not a check a caller can fail.
+ */
+const base64Put = (out: u8[], at: i32, byte: u8): i32 => {
+  if (at >= 0 && at < toI32(out.length)) {
+    out[at] = byte
+    return at + 1
+  }
+  return at
 }
 
 /**
@@ -165,48 +179,63 @@ export const base64urlDecode = (text: string): u8[] | null => {
   }
   // Three bytes per full group of four, and one fewer than the characters in a
   // short final group; `n * 3 / 4` would overflow for a text over 700 MB.
-  const out: u8[] = new Array<u8>((n >> 2) * 3 + (tail === 0 ? 0 : tail - 1))
-  const outLen: i32 = toI32(out.length)
+  // Both parts are `i32`s the bounds prover reads as non-negative, and their
+  // sum, at most three quarters of `n`, as in range, so the allocation is
+  // proven rather than checked.
+  let short: i32 = 0
+  if (tail > 1) {
+    short = tail - 1
+  }
+  const whole: i32 = (n >> 2) * 3
+  const out: u8[] = new Array<u8>(whole + short)
   // All ones once any character is outside the alphabet (a sextet of `-1`
   // shifted right by 31), and non-zero once the text ends on a bit that
   // encodes no byte.
   let bad: i32 = 0
   // Four characters make one 24-bit word and three bytes, so a full group has
   // no count of waiting bits to test, and its four sextets are independent.
+  // `full` is where the short final group starts, `n` less its tail.
+  //
+  // Each read is written out here rather than in a helper: a function that
+  // hands its `string` parameter to another is taken to keep it, and then a
+  // caller decoding a string it built inside `using a = arena()` is refused.
+  // The test on each position is the shape that proves the read, and depends
+  // on the position alone; positions are `u32`s so that `k + 3` wraps rather
+  // than overflows.
+  const full: u32 = toU32(n & ~3)
   let j: i32 = 0
-  for (let k: i32 = 0; k + 3 < n; k += 4) {
-    const s0: i32 = base64urlSextetOf(toI32(text.charCodeAt(k)))
-    const s1: i32 = base64urlSextetOf(toI32(text.charCodeAt(k + 1)))
-    const s2: i32 = base64urlSextetOf(toI32(text.charCodeAt(k + 2)))
-    const s3: i32 = base64urlSextetOf(toI32(text.charCodeAt(k + 3)))
+  for (let k: u32 = 0; k < full; k += 4) {
+    const i0: i32 = toI32(k)
+    const i1: i32 = toI32(k + 1)
+    const i2: i32 = toI32(k + 2)
+    const i3: i32 = toI32(k + 3)
+    const s0: i32 = i0 >= 0 && i0 < n ? base64urlSextetOf(toI32(text.charCodeAt(i0))) : -1
+    const s1: i32 = i1 >= 0 && i1 < n ? base64urlSextetOf(toI32(text.charCodeAt(i1))) : -1
+    const s2: i32 = i2 >= 0 && i2 < n ? base64urlSextetOf(toI32(text.charCodeAt(i2))) : -1
+    const s3: i32 = i3 >= 0 && i3 < n ? base64urlSextetOf(toI32(text.charCodeAt(i3))) : -1
     bad = bad | ((s0 | s1 | s2 | s3) >> 31)
     const word: i32 = ((s0 & 63) << 18) | ((s1 & 63) << 12) | ((s2 & 63) << 6) | (s3 & 63)
-    // Always true — `out` was sized from the same length — but written out so
-    // that the three stores keep no bounds check.
-    if (j >= 0 && j + 2 < outLen) {
-      out[j] = toU8(word >> 16)
-      out[j + 1] = toU8((word >> 8) & 255)
-      out[j + 2] = toU8(word & 255)
-    }
-    j += 3
+    j = base64Put(out, j, toU8(word >> 16))
+    j = base64Put(out, j, toU8((word >> 8) & 255))
+    j = base64Put(out, j, toU8(word & 255))
   }
   // A short final group of two or three characters: one or two bytes, and the
   // four or two bits left over belong to no byte, so they must be zero for `AA`
   // to be the only spelling of a zero byte and `AB` refused (RFC 4648 §3.5).
   if (tail !== 0) {
-    const k: i32 = n - tail
-    const s0: i32 = base64urlSextetOf(toI32(text.charCodeAt(k)))
-    const s1: i32 = base64urlSextetOf(toI32(text.charCodeAt(k + 1)))
+    const i0: i32 = toI32(full)
+    const i1: i32 = toI32(full + 1)
+    const i2: i32 = toI32(full + 2)
+    const s0: i32 = i0 >= 0 && i0 < n ? base64urlSextetOf(toI32(text.charCodeAt(i0))) : -1
+    const s1: i32 = i1 >= 0 && i1 < n ? base64urlSextetOf(toI32(text.charCodeAt(i1))) : -1
     // A third character only when the tail has one; a two-character tail reads
     // its place as `A`, the zero sextet, which adds no bits.
-    const s2: i32 = tail === 3 ? base64urlSextetOf(toI32(text.charCodeAt(k + 2))) : 0
+    const s2: i32 = tail === 3 && i2 >= 0 && i2 < n ? base64urlSextetOf(toI32(text.charCodeAt(i2))) : 0
     bad = bad | ((s0 | s1 | s2) >> 31)
     const word: i32 = ((s0 & 63) << 18) | ((s1 & 63) << 12) | ((s2 & 63) << 6)
-    if (j >= 0 && j < outLen) {
-      out[j] = toU8(word >> 16)
-    }
-    if (tail === 3 && j + 1 >= 0 && j + 1 < outLen) {
-      out[j + 1] = toU8((word >> 8) & 255)
+    j = base64Put(out, j, toU8(word >> 16))
+    if (tail === 3) {
+      base64Put(out, j, toU8((word >> 8) & 255))
     }
     // The bits under the last byte written: sixteen of the word when one byte
     // was, eight when two were.
@@ -223,32 +252,31 @@ export const base64urlDecode = (text: string): u8[] | null => {
 // ---------------------------------------------------------------------------
 
 /**
- * The standard-alphabet character for the sextet `v`: the same steps as
- * `base64urlCharOf` until 62, which lands on `+` and 63 on `/`.
+ * The standard-alphabet character for the sextet `v` (`0 <= v <= 63`, masked as
+ * `base64urlCharOf` masks it): its steps until 62, which lands on `+`, 63 `/`.
  */
-const base64StdPadCharOf = (v: i32): i32 =>
-  toI32(
+const base64StdPadCharOf = (v: i32): i32 => {
+  const s: i32 = v & 63
+  return (
+    s +
     65 +
-      toU32(v) +
-      toU32(base64urlRangeMask(v, 26, 63) & 6) -
-      toU32(base64urlRangeMask(v, 52, 63) & 75) -
-      toU32(base64urlRangeMask(v, 62, 63) & 15) +
-      toU32(base64urlRangeMask(v, 63, 63) & 3)
+    (base64urlRangeMask(s, 26, 63) & 6) -
+    (base64urlRangeMask(s, 52, 63) & 75) -
+    (base64urlRangeMask(s, 62, 63) & 15) +
+    (base64urlRangeMask(s, 63, 63) & 3)
   )
+}
 
-/** The sextet the byte `c` stands for in standard base64, or `-1` when it is not in the alphabet. */
-const base64StdPadSextetOf = (c: i32): i32 => {
+/** The sextet the character code `code` (below 2^16, masked as `base64urlSextetOf` masks it) stands for in standard base64, or `-1`. */
+const base64StdPadSextetOf = (code: i32): i32 => {
+  // A character code is 16 bits: the mask proves each sum below in range.
+  const c: i32 = code & 0xffff
   const upper: i32 = base64urlRangeMask(c, 65, 90)
   const lower: i32 = base64urlRangeMask(c, 97, 122)
   const digit: i32 = base64urlRangeMask(c, 48, 57)
   const plus: i32 = base64urlRangeMask(c, 43, 43)
   const slash: i32 = base64urlRangeMask(c, 47, 47)
-  const value: i32 =
-    (upper & toI32(toU32(c) - 65)) |
-    (lower & toI32(toU32(c) - 71)) |
-    (digit & toI32(toU32(c) + 4)) |
-    (plus & 62) |
-    (slash & 63)
+  const value: i32 = (upper & (c - 65)) | (lower & (c - 71)) | (digit & (c + 4)) | (plus & 62) | (slash & 63)
   return value | ~(upper | lower | digit | plus | slash)
 }
 
@@ -306,35 +334,37 @@ export const base64StdPadEncodeInto = (data: u8[], start: i32, length: i32, out:
   if (start < 0 || length < 0 || start > toI32(data.length) - length || length > 1610612733) {
     panic("base64StdPadEncodeInto: bytes outside their buffer")
   }
-  const end: i32 = at + ((length + 2) / 3) * 4
-  if (at < 0 || at > toI32(out.length) || end > toI32(out.length)) {
+  // The text's length fits an `i32`, since `length` is at most 1610612733.
+  const textLength: i32 = ((length + 2) / 3) * 4
+  if (at < 0 || at > toI32(out.length) || textLength > toI32(out.length) - at) {
     panic("base64StdPadEncodeInto: text that does not fit its buffer")
   }
+  // `k` runs through `data[start .. start + length)` and `j` through the text;
+  // the bounds on them only let the prover see what the tests above checked.
   let j: i32 = at
+  let k: i32 = start
   let acc: i32 = 0
   let bits: u32 = 0
-  for (let k: i32 = start; k < start + length; k++) {
-    if (k >= 0 && k < toI32(data.length)) {
-      acc = ((acc << 8) | toI32(data[k])) & 0xfff
-    }
+  for (let n: i32 = 0; n < length && k >= 0 && k < toI32(data.length); n++) {
+    acc = ((acc << 8) | toI32(data[k])) & 0xfff
+    k += 1
     bits += 8
     while (bits >= 6) {
       bits -= 6
-      if (j >= 0 && j < toI32(out.length)) {
-        out[j] = toU8(base64StdPadCharOf((acc >> toI32(bits)) & 63))
-      }
-      j++
+      j = base64Put(out, j, toU8(base64StdPadCharOf((acc >> toI32(bits)) & 63)))
     }
   }
   if (bits > 0) {
-    out[j] = toU8(base64StdPadCharOf((acc << toI32(6 - bits)) & 63))
-    j++
+    j = base64Put(out, j, toU8(base64StdPadCharOf((acc << toI32(6 - bits)) & 63)))
   }
-  while (j < end) {
+  // The `=`s that bring the text to a multiple of four characters: two after
+  // one byte left over, one after two, none after none.
+  const padCount: i32 = ((length % 3) * 2) % 3
+  for (let q: i32 = 0; q < padCount && j >= 0 && j < toI32(out.length); q++) {
     out[j] = 61
-    j++
+    j += 1
   }
-  return end
+  return j
 }
 
 /**
@@ -354,22 +384,32 @@ export const base64StdPadDecodedLength = (text: u8[], start: i32, length: i32): 
   if (text.length > 2147483647) {
     panic("base64StdPadDecodedLength: a buffer longer than 2^31 - 1 bytes")
   }
-  if (start < 0 || length < 0 || start > toI32(text.length) - length) {
+  // The room before the range's end; a negative `length` panics below.
+  const before: i32 = length < 0 ? -1 : toI32(text.length) - length
+  if (start < 0 || length < 0 || start > before) {
     panic("base64StdPadDecodedLength: text outside its buffer")
   }
-  if ((length & 3) !== 0) {
+  // What follows the range in `text`, never negative after the test above.
+  const rest: i32 = before - start
+  if ((length & 3) !== 0 || rest < 0) {
     return -1
   }
-  let pad: i32 = 0
-  if (length > 0 && toI32(text[start + length - 1]) === 61) {
-    pad = toI32(text[start + length - 2]) === 61 ? 2 : 1
+  // The text's last character, `start + length - 1` counted back from the
+  // buffer's end; a length that is a multiple of four and not 0 is at least 4,
+  // so the character before it is in the range too.
+  const last: i32 = toI32(text.length) - rest - 1
+  let pad: integer<0, 2> = 0
+  if (length > 0 && last >= 1 && last < toI32(text.length) && toI32(text[last]) === 61) {
+    pad = toI32(text[last - 1]) === 61 ? 2 : 1
   }
   const chars: i32 = length - pad
   let bad: i32 = 0
   let acc: i32 = 0
-  let bits: i32 = 0
-  for (let k: i32 = 0; k < chars; k++) {
-    const v: i32 = base64StdPadSextetOf(toI32(text[start + k]))
+  let bits: u32 = 0
+  let p: i32 = start
+  for (let k: i32 = 0; k < chars && p >= 0 && p < toI32(text.length); k++) {
+    const v: i32 = base64StdPadSextetOf(toI32(text[p]))
+    p += 1
     bad = bad | (v >> 31)
     acc = ((acc << 6) | (v & 63)) & 0xfff
     bits += 6
@@ -377,7 +417,7 @@ export const base64StdPadDecodedLength = (text: u8[], start: i32, length: i32): 
       bits -= 8
     }
   }
-  bad = bad | (acc & ((1 << bits) - 1))
+  bad = bad | (acc & toI32((toU32(1) << bits) - 1))
   if (bad !== 0) {
     return -1
   }
@@ -406,16 +446,31 @@ export const base64StdPadDecode = (text: string): u8[] | null => {
   if ((n & 3) !== 0) {
     return null
   }
-  let pad: i32 = 0
-  if (n > 0 && toI32(text.charCodeAt(n - 1)) === 61) {
+  // The empty text spells no bytes; any other length that is a multiple of
+  // four is at least 4.
+  if (n < 4) {
+    return new Array<u8>(0)
+  }
+  let pad: integer<0, 2> = 0
+  if (toI32(text.charCodeAt(n - 1)) === 61) {
     pad = toI32(text.charCodeAt(n - 2)) === 61 ? 2 : 1
   }
+  // Three bytes per group before the last, and three less the padding in the
+  // last: two `i32`s the bounds prover reads as non-negative, so the
+  // allocation is proven rather than checked.
+  let last: i32 = 3
+  if (pad === 1) {
+    last = 2
+  }
+  if (pad === 2) {
+    last = 1
+  }
+  const whole: i32 = ((n >> 2) - 1) * 3
+  const out: u8[] = new Array<u8>(whole + last)
   const chars: i32 = n - pad
-  const out: u8[] = new Array<u8>((n >> 2) * 3 - pad)
-  const outLen: i32 = toI32(out.length)
   let bad: i32 = 0
   let acc: i32 = 0
-  let bits: i32 = 0
+  let bits: u32 = 0
   let j: i32 = 0
   // The padding is past `chars` and is not data; which positions those are is
   // a fact about the length. A `=` before them is outside the alphabet.
@@ -426,15 +481,10 @@ export const base64StdPadDecode = (text: string): u8[] | null => {
     bits += 6
     if (bits >= 8) {
       bits -= 8
-      // Always true — `out` was sized from the same length — and written so
-      // the store keeps no bounds check.
-      if (j >= 0 && j < outLen) {
-        out[j] = toU8((acc >> bits) & 255)
-      }
-      j++
+      j = base64Put(out, j, toU8((acc >> toI32(bits)) & 255))
     }
   }
-  bad = bad | (acc & ((1 << bits) - 1))
+  bad = bad | (acc & toI32((toU32(1) << bits) - 1))
   if (bad !== 0) {
     return null
   }

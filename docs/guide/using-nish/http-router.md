@@ -4,7 +4,7 @@
 added. It reads no socket and knows no HTTP version: you hand it the method
 and the target as bytes, from an HTTP/1.1 request line or from an HTTP/2 or
 HTTP/3 `:path`, and it answers which route they reach. It is imported like any
-other library module ([`export` and `import`](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#export-and-import)).
+other library module ([`export` and `import`](../../reference/language/declarations.md#export-and-import)).
 
 A route is not a handler. `add` answers a number, the route's index, and
 your program dispatches on that number with `switch`. A route's parameters are not copied out either: `match` writes each
@@ -12,17 +12,17 @@ one as a pair of offsets into the target, in an `i32[]` you made once.
 
 ## A first table
 
-The examples on this page build with
-[`--allow-panics`](cli.md#asking-what-a-program-can-do): `nish/net/router`
-keeps panic sites no proof removes yet, and so does the range check of
-`String.fromBytes`, so those calls are refused by default for now. The indexes
-and the `panic` call in your own code build under the default once a guard such
-as `i < xs.length` proves each index and the `panic` becomes an error answer.
+A program held to [no panics](cli.md#asking-what-a-program-can-do), the
+default, builds its table with `routerChecked(limits)`, which answers `Err` for
+a limit outside its range where `new Router` panics, and routes with
+`tryMatch`, which answers `ROUTER_NOT_FOUND` for a range outside its buffer
+where `match` panics. Every other answer is the same, so the rest of this page
+says `match` for both. `routerDecode` still panics on a range outside its
+buffer, so the example that calls it builds with `--allow-panics` for now.
 
-<!-- allow-panics: calls `panic`; slices with bounds it does not test; indexes an array without a guard the checker reads; calls `std/net/router.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
-import { ROUTER_METHOD_NOT_ALLOWED, ROUTER_NOT_FOUND, Router, RouterLimits } from "nish/net/router";
+import { ROUTER_METHOD_NOT_ALLOWED, ROUTER_NOT_FOUND, Router, RouterLimits, routerChecked } from "nish/net/router";
 
 // The routes, in the order they are added: `add` answers 0, 1, 2.
 const HOME: i32 = 0;
@@ -38,25 +38,47 @@ const bytesOf = (text: string): u8[] => {
   return out;
 };
 
-const route = (router: Router, index: i32, method: string, pattern: string): void => {
+const route = (router: Router, index: i32, method: string, pattern: string): Result<void, string> => {
   const answer: i32 = router.add(method, pattern);
   if (answer !== index) {
-    panic(`${method} ${pattern} is refused with ${answer}`);
+    return Err(`${method} ${pattern} is refused with ${answer}`);
   }
+  return Ok();
+};
+
+const table = (): Result<Router, string> => {
+  const router = routerChecked(new RouterLimits()).orReturn();
+  route(router, HOME, "GET", "/").orReturn();
+  route(router, USER, "GET", "/users/:id").orReturn();
+  route(router, FILES, "GET", "/static/*").orReturn();
+  return Ok(router);
+};
+
+// The first parameter `match` wrote, as text.
+const firstParam = (t: u8[], params: i32[]): string => {
+  if (params.length < 2) {
+    return "";
+  }
+  const start: i32 = params[0];
+  const end: i32 = params[1];
+  if (start < 0 || start > end || end > t.length) {
+    return "";
+  }
+  return String.fromBytes(t, start, end);
 };
 
 const answer = (router: Router, method: string, target: string, params: i32[]): void => {
   const m = bytesOf(method);
   const t = bytesOf(target);
-  switch (router.match(m, 0, toI32(m.length), t, 0, toI32(t.length), params)) {
+  switch (router.tryMatch(m, 0, toI32(m.length), t, 0, toI32(t.length), params)) {
     case HOME:
       console.log(`${method} ${target}: the home page`);
       break;
     case USER:
-      console.log(`${method} ${target}: user ${String.fromBytes(t, params[0], params[1])}`);
+      console.log(`${method} ${target}: user ${firstParam(t, params)}`);
       break;
     case FILES:
-      console.log(`${method} ${target}: the file ${String.fromBytes(t, params[0], params[1])}`);
+      console.log(`${method} ${target}: the file ${firstParam(t, params)}`);
       break;
     case ROUTER_METHOD_NOT_ALLOWED:
       console.log(`${method} ${target}: 405`);
@@ -70,10 +92,12 @@ const answer = (router: Router, method: string, target: string, params: i32[]): 
 };
 
 export const main = (): i32 => {
-  const router = new Router(new RouterLimits());
-  route(router, HOME, "GET", "/");
-  route(router, USER, "GET", "/users/:id");
-  route(router, FILES, "GET", "/static/*");
+  const built = table();
+  if (built.isErr()) {
+    console.error(built.error);
+    return 1;
+  }
+  const router = built.value;
   const params: i32[] = [0, 0, 0, 0];
   answer(router, "GET", "/", params);
   answer(router, "GET", "/users/42?tab=keys", params);
@@ -162,13 +186,17 @@ does not depend on the order you added routes in.
 A route table is part of your program, so a refusal is usually a bug to fix
 before the server starts. Check every index, and stop there:
 
-<!-- allow-panics: calls `std/net/router.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
-import { ROUTER_DUPLICATE, Router, RouterLimits } from "nish/net/router";
+import { ROUTER_DUPLICATE, RouterLimits, routerChecked } from "nish/net/router";
 
 export const main = (): i32 => {
-  const router = new Router(new RouterLimits());
+  const made = routerChecked(new RouterLimits());
+  if (made.isErr()) {
+    console.error(made.error);
+    return 1;
+  }
+  const router = made.value;
   const first: i32 = router.add("GET", "/users/:id");
   const second: i32 = router.add("GET", "/users/:name");
   console.log(`${first} ${second === ROUTER_DUPLICATE ? "duplicate" : "added"}`);
@@ -193,7 +221,8 @@ On a route, `match` writes the parameters into `params` in the pattern's
 order, two slots each: `params[0]` and `params[1]` are where the first one
 starts and ends in the target, `params[2]` and `params[3]` the second, and a
 final `*` is one more pair. `router.paramCount(route)` says how many pairs a
-route answers, so `2 * paramCount` is the length `params` needs; size it for
+route answers, given the handle `router.addRoute` answered for it
+(`router.tryParamCount(index)` takes the index `match` answered), so `2 * paramCount` is the length `params` needs; size it for
 your widest route. If it is too short, `match` answers
 `ROUTER_TOO_MANY_PARAMS` and writes nothing.
 
@@ -205,10 +234,10 @@ own and answers its length, or `ROUTER_BAD_ESCAPE` for a `%` not followed by
 two hex digits, or `ROUTER_NO_ROOM` when `out` is too small. `+` stays `+`:
 it means a space only in a query.
 
-<!-- allow-panics: slices with bounds it does not test; calls `std/net/router.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/net/router.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
-import { Router, RouterLimits, routerDecode } from "nish/net/router";
+import { RouterLimits, routerChecked, routerDecode } from "nish/net/router";
 
 const bytesOf = (text: string): u8[] => {
   const out: u8[] = [];
@@ -220,17 +249,21 @@ const bytesOf = (text: string): u8[] => {
 };
 
 export const main = (): i32 => {
-  const router = new Router(new RouterLimits());
+  const made = routerChecked(new RouterLimits());
+  if (made.isErr()) {
+    return 1;
+  }
+  const router = made.value;
   const file: i32 = router.add("GET", "/files/:name");
   const method = bytesOf("GET");
   const target = bytesOf("/files/a%2Fb.txt");
   const params: i32[] = [0, 0];
-  if (router.match(method, 0, 3, target, 0, toI32(target.length), params) !== file) {
+  if (router.tryMatch(method, 0, 3, target, 0, toI32(target.length), params) !== file || params.length < 2) {
     return 1;
   }
   const name: u8[] = new Array<u8>(64);
   const length: i32 = routerDecode(target, params[0], params[1], name);
-  if (length < 0) {
+  if (length < 0 || length > name.length) {
     return 1;
   }
   const text = String.fromBytes(name, 0, length);
@@ -252,32 +285,50 @@ before you use it as a file name.
 A table can also say which *steps* run around a route: shared work, such as
 checking a token, that you write once. `router.step()` names a step and
 answers its id, 0 for the first, or `ROUTER_FULL` once the table names
-`ROUTER_MAX_STEPS` (31). `router.use(route, step)` binds it to a route `add`
-answered, or to `ROUTER_NOT_FOUND` or `ROUTER_METHOD_NOT_ALLOWED`, the
-requests no route answers. Binding a step twice binds it once; a route or a
-step the table does not hold panics.
+`ROUTER_MAX_STEPS` (31). `router.use(route, step)` binds it to a route, named
+by the handle `router.addRoute` answered, or to `router.notFound()` or
+`router.methodNotAllowed()`, the requests no route answers, and answers
+`true`. A route is a handle, never a bare index, and only the router makes
+one: neither `new RouteHandle(...)` nor an object literal such as
+`{ router: router, id: 0 }` compiles in your program, so binding a step to a
+route the program never added does not either. `route.added()` answers
+whether the router added the route: `false` for a pattern `addRoute`
+refused, and for `notFound()` and `methodNotAllowed()`. Binding a step
+twice binds it once; a step the table does not hold, the handle of a route
+`addRoute` refused, or another router's handle binds nothing and answers
+`false`. A step outside 0 to 30 is a build error: a constant one is refused
+where it is written, and an id `step()` answered needs the guard below, since
+`step()` answers `ROUTER_FULL` once the table is full.
 
-<!-- allow-panics: calls `std/net/router.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
-import { ROUTER_NOT_FOUND, Router, RouterLimits } from "nish/net/router";
+import { ROUTER_MAX_STEPS, ROUTER_NOT_FOUND, RouterLimits, routerChecked } from "nish/net/router";
 
 export const main = (): i32 => {
-  const router = new Router(new RouterLimits());
-  const home: i32 = router.add("GET", "/");
-  const admin: i32 = router.add("GET", "/admin");
+  const made = routerChecked(new RouterLimits());
+  if (made.isErr()) {
+    return 1;
+  }
+  const router = made.value;
+  const home = router.addRoute("GET", "/");
+  const admin = router.addRoute("GET", "/admin");
   const auth: i32 = router.step();
   const log: i32 = router.step();
+  if (auth < 0 || log < 0 || auth >= ROUTER_MAX_STEPS || log >= ROUTER_MAX_STEPS) {
+    return 1;
+  }
   router.use(admin, auth);
   router.use(home, log);
   router.use(admin, log);
-  router.use(ROUTER_NOT_FOUND, log);
-  console.log(`${router.steps(home)} ${router.steps(admin)} ${router.steps(ROUTER_NOT_FOUND)}`);
+  const missing = router.notFound();
+  router.use(missing, log);
+  console.log(`${router.steps(home.id)} ${router.steps(admin.id)} ${router.steps(ROUTER_NOT_FOUND)}`);
   return 0;
 };
 ```
 
-`router.steps(route)` answers a route's steps as one bit each, here `2 3 2`.
+`router.steps(route)` takes the index `match` answers (a handle's is `id`)
+and answers that route's steps as one bit each, here `2 3 2`.
 You rarely call it: [`nish/net/handler`](api-server.md#steps-before-and-after-a-route)
 and [`nish/net/http-server`](http-server.md#steps-before-and-after-a-route)
 read it and hand your program each step's id, before the route body and

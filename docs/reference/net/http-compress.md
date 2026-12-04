@@ -7,16 +7,20 @@ Content coding for HTTP responses (RFC 9110 §8.4 and §12.5.3): reading a reque
 ```ts
 import {
   HTTP1_GZIP_FIELD_BYTES,
+  HTTP_CODING_BAD_WINDOW,
   HTTP_CODING_DEFLATE,
   HTTP_CODING_GZIP,
   HTTP_CODING_IDENTITY,
   HTTP_CODING_NONE,
+  HTTP_COMPRESS_BAD_WINDOW,
+  HTTP_COMPRESS_FAILED,
   HTTP_COMPRESS_NOT_ACCEPTED,
   HTTP_COMPRESS_NO_FEWER_SEGMENTS,
   HTTP_COMPRESS_SENT,
   HTTP_COMPRESS_TOO_LARGE,
   HTTP_COMPRESS_TOO_LITTLE_SAVED,
   HTTP_COMPRESS_TOO_SMALL,
+  HTTP_DECODE_BAD_CALL,
   HTTP_DECODE_MALFORMED,
   HTTP_DECODE_TOO_LARGE,
   HTTP_DEFAULT_MSS,
@@ -28,10 +32,13 @@ import {
   HttpBodyDecoder,
   HttpCompressor,
   httpAcceptEncoding,
+  httpBodyDecoderFault,
   httpCompressorDefault,
   httpContentEncoding,
   httpIdentityRefused,
   httpSegments,
+  httpTryAcceptEncoding,
+  httpTryContentEncoding,
 } from "nish/net/http-compress";
 ```
 
@@ -64,6 +71,12 @@ The content coding to send for the `Accept-Encoding` field value `buf[start .. e
 
 </scalar-card>
 
+<scalar-card title="http​Body​Decoder​Fault" icon="phosphor/regular/function" href="#httpbodydecoderfault">
+
+Why `new HttpBodyDecoder(limit)` would panic: a `limit` under 1.
+
+</scalar-card>
+
 <scalar-card title="http​Compressor​Default" icon="phosphor/regular/function" href="#httpcompressordefault">
 
 A compressor for the usual server: `DEFLATE_FAST`, bodies of 1 KB to 1 MB.
@@ -85,6 +98,18 @@ Whether the `Accept-Encoding` value in `buf[start .. end)` refuses the body as i
 <scalar-card title="http​Segments" icon="phosphor/regular/function" href="#httpsegments">
 
 The number of TCP segments `bytes` bytes take at `mss` bytes a segment.
+
+</scalar-card>
+
+<scalar-card title="http​Try​Accept​Encoding" icon="phosphor/regular/function" href="#httptryacceptencoding">
+
+`httpAcceptEncoding` that answers `HTTP_CODING_BAD_WINDOW` where `httpAcceptEncoding` panics: a window outside `buf`.
+
+</scalar-card>
+
+<scalar-card title="http​Try​Content​Encoding" icon="phosphor/regular/function" href="#httptrycontentencoding">
+
+`httpContentEncoding` that answers `HTTP_CODING_BAD_WINDOW` where `httpContentEncoding` panics: a window outside `buf`.
 
 </scalar-card>
 
@@ -242,6 +267,27 @@ the `HTTP_CODING_*` to send the body in, or `HTTP_CODING_NONE`
 
 </scalar-field>
 
+### httpBodyDecoderFault
+
+Why `new HttpBodyDecoder(limit)` would panic: a `limit` under 1. A caller
+that checks it first, and leaves on a fault, reaches no panic there.
+
+```ts
+const httpBodyDecoderFault: (limit: i32) => string
+```
+
+<scalar-field name="limit" type="i32" required>
+
+the limit the decoder would be made with
+
+</scalar-field>
+
+<scalar-field name="returns" type="string">
+
+the fault, or "" when the limit is at least 1
+
+</scalar-field>
+
 ### httpCompressorDefault
 
 A compressor for the usual server: `DEFLATE_FAST`, bodies of 1 KB to 1 MB.
@@ -366,6 +412,91 @@ how many segments the bytes fill, the last one possibly partial;
 
 </scalar-field>
 
+### httpTryAcceptEncoding
+
+`httpAcceptEncoding` that answers `HTTP_CODING_BAD_WINDOW` where
+`httpAcceptEncoding` panics: a window outside `buf`. A caller a strict
+module reaches uses this one.
+
+```ts
+const httpTryAcceptEncoding: (
+  buf: u8[],
+  start: i32,
+  end: i32,
+  offered: i32,
+) => i32
+```
+
+<scalar-field name="buf" type="u8[]" required>
+
+the buffer holding the field value, such as the request head
+
+</scalar-field>
+
+<scalar-field name="start" type="i32" required>
+
+the index in `buf` of the value's first octet
+
+</scalar-field>
+
+<scalar-field name="end" type="i32" required>
+
+the index just past the value's last octet
+
+</scalar-field>
+
+<scalar-field name="offered" type="i32" required>
+
+which codings the program can produce, `HTTP_OFFER_*` bits
+  or 0 for none
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the `HTTP_CODING_*` to send the body in, `HTTP_CODING_NONE` when
+  nothing offered is acceptable, or `HTTP_CODING_BAD_WINDOW`
+
+</scalar-field>
+
+### httpTryContentEncoding
+
+`httpContentEncoding` that answers `HTTP_CODING_BAD_WINDOW` where
+`httpContentEncoding` panics: a window outside `buf`. A caller a strict
+module reaches uses this one.
+
+```ts
+const httpTryContentEncoding: (
+  buf: u8[],
+  start: i32,
+  end: i32,
+) => i32
+```
+
+<scalar-field name="buf" type="u8[]" required>
+
+the bytes that hold the field value
+
+</scalar-field>
+
+<scalar-field name="start" type="i32" required>
+
+where the value starts in `buf`
+
+</scalar-field>
+
+<scalar-field name="end" type="i32" required>
+
+where the value ends in `buf`, one past its last byte
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the one coding named, `HTTP_CODING_IDENTITY` for none, `HTTP_CODING_NONE`, or `HTTP_CODING_BAD_WINDOW`
+
+</scalar-field>
+
 ## Classes
 
 ### HttpBodyDecoder
@@ -392,10 +523,11 @@ class HttpBodyDecoder
 
 | Member | |
 | --- | --- |
-| `new HttpBodyDecoder(limit: i32)` | A decoder that refuses a body decoding to more than `limit` bytes; a `limit` under 1 panics. |
+| `new HttpBodyDecoder(limit: i32)` | A decoder that refuses a body decoding to more than `limit` bytes; a `limit` under 1 panics, the fault `httpBodyDecoderFault` names first. |
 | `readonly limit: i32` | The most bytes a body may decode to; one more is `HTTP_DECODE_TOO_LARGE`. |
 | `output: u8[]` | Where `decode` writes, from index 0. A caller may take the array and leave another in its place, which `decode` then writes into, or grows past. |
-| `decode(coding: i32, src: u8[], off: i32, len: i32): i32` | Decodes `src[off .. off + len)`, one body in `coding`, into `output` from index 0. Another coding than `HTTP_CODING_GZIP` or `HTTP_CODING_DEFLATE`, or a window outside `src`, panics. |
+| `decode(coding: i32, src: u8[], off: i32, len: i32): i32` | Decodes `src[off .. off + len)`, one body in `coding`, into `output` from index 0. Another coding than `HTTP_CODING_GZIP` or `HTTP_CODING_DEFLATE`, or a window outside `src`, panics; `tryDecode` answers `HTTP_DECODE_BAD_CALL` instead. |
+| `tryDecode(coding: i32, src: u8[], off: i32, len: i32): i32` | `decode` that answers `HTTP_DECODE_BAD_CALL`, decoding nothing, where `decode` panics: a coding other than `HTTP_CODING_GZIP` or `HTTP_CODING_DEFLATE`, or a window outside `src`. The coding often comes from a request's `Content-Encoding` (`httpContentEncoding`), so a caller that passes it on unchecked uses this one. |
 
 ### HttpCompressor
 
@@ -408,7 +540,7 @@ class HttpCompressor
 
 | Member | |
 | --- | --- |
-| `new HttpCompressor(level: i32, minLength: i32, maxLength: i32)` | A compressor at `level` (`DEFLATE_FAST` suits a server) for bodies of `minLength` to `maxLength` bytes. A level outside 0 to 9, a negative `minLength` or a `maxLength` below it panics. |
+| `new HttpCompressor(level: i32, minLength: i32, maxLength: i32)` | A compressor at `level` (`DEFLATE_FAST` suits a server) for bodies of `minLength` to `maxLength` bytes. A level outside 0 to 9 or a negative `minLength` is refused at build time where the caller cannot prove it; a `maxLength` below `minLength` leaves `compress` nothing to compress, and `compressAnyway` takes bodies up to `maxLength` (none, when negative). |
 | `decision: i32` | The last decision, an `HTTP_COMPRESS_*`; `HTTP_COMPRESS_NOT_ACCEPTED` before any. |
 | `encoder: i32` | `HTTP_ENCODER_AUTO` (the default), `HTTP_ENCODER_FIXED` or `HTTP_ENCODER_LEVEL`. |
 | `encoderRuns: i32` | How many times `compress` and `compressAnyway` ran an encoder, from 0: a count for a test or a profile to read, never consulted by a decision. It wraps past 2^31 - 1 to -2^31 rather than panic, as a server can run that many; read it as a difference between two reads. |
@@ -429,6 +561,8 @@ class HttpCompressor
 | `identityFields(names: u8[][], values: u8[][]): void` | Sets `names` / `values` to the program's fields and, when `vary` and the last decision `varies`, `Vary: Accept-Encoding`: the fields of a body sent as it is from a resource that is sometimes compressed. |
 | `leastSaving(len: i32): i32` | The bytes a compressed `len`-byte body must save: `minSaving` and `minSavingPercent`, at least 1. |
 | `oneSegment(coding: i32, len: i32, mss: i32): boolean` | `segmentMode`'s shortcut, before any encoder runs: whether a `len`-byte body that `compress` would try (its length in `[minLength, maxLength]` and `coding` gzip or deflate) is no longer than one segment of `mss` bytes (as `fewerSegments` reads it). Sent as it is, such a response takes one segment once its head fits beside it, and no compression takes fewer, so `decision` becomes `HTTP_COMPRESS_NO_FEWER_SEGMENTS` and the caller checks the head: when it does not fit, the caller goes on to `compress`, which decides again. Anything else answers false and leaves `decision` alone. |
+| `tryCompress(coding: i32, body: u8[], off: i32, len: i32): i32` | `compress` that answers -1 with `decision` set to `HTTP_COMPRESS_BAD_WINDOW` where `compress` panics: a window outside `body`. A caller a strict module reaches uses this one. |
+| `tryCompressAnyway(coding: i32, body: u8[], off: i32, len: i32): i32` | `compressAnyway` that answers -1 with `decision` set to `HTTP_COMPRESS_BAD_WINDOW` where `compressAnyway` panics: a window outside `body`. A caller a strict module reaches uses this one. |
 | `varies(): boolean` | Whether the last decision depended on the request's `Accept-Encoding`, so the response needs `Vary: Accept-Encoding`: a body sent compressed, or one sent as it is because the client took neither gzip nor deflate. A body the lengths or the saving kept as it is would go out the same to any client. |
 
 ## Limits
@@ -452,6 +586,14 @@ TCP header and 12 of the timestamp option.
 `HTTP1_GZIP_FIELD_BYTES: i32`
 
 The bytes `content-encoding: gzip` adds to an HTTP/1.1 head: name, value, ": " and CRLF.
+
+</scalar-card>
+
+<scalar-card title="-2" icon="phosphor/regular/hash">
+
+`HTTP_CODING_BAD_WINDOW: i32`
+
+`httpTryAcceptEncoding` and `httpTryContentEncoding`: the window lies outside its buffer.
 
 </scalar-card>
 
@@ -484,6 +626,26 @@ No content coding: the body as it is.
 `HTTP_CODING_NONE: i32`
 
 Nothing offered is acceptable, identity included (§12.5.3: 406, or identity anyway).
+
+</scalar-card>
+
+<scalar-card title="7" icon="phosphor/regular/hash">
+
+`HTTP_COMPRESS_BAD_WINDOW: i32`
+
+`tryCompress` and `tryCompressAnyway`: the window lies outside the body, so nothing was compressed.
+
+</scalar-card>
+
+<scalar-card title="6" icon="phosphor/regular/hash">
+
+`HTTP_COMPRESS_FAILED: i32`
+
+The encoder's gzip member could not be written into `output` or reframed as
+zlib, so the body went as it is. `output` is built with
+`compressBound(maxLength)` bytes, room for any body `compress` or
+`compressAnyway` accepts; it is reached when a caller has since shrunk
+`output` (`readonly` keeps the array, not its length).
 
 </scalar-card>
 
@@ -539,6 +701,15 @@ or the saving asked for was the whole body, so no encoder ran.
 `HTTP_COMPRESS_TOO_SMALL: i32`
 
 The body was shorter than `minLength`, too small to be worth compressing.
+
+</scalar-card>
+
+<scalar-card title="-3" icon="phosphor/regular/hash">
+
+`HTTP_DECODE_BAD_CALL: i32`
+
+`HttpBodyDecoder.tryDecode`: the coding is neither gzip nor deflate, or the
+window lies outside its buffer; nothing was decoded.
 
 </scalar-card>
 

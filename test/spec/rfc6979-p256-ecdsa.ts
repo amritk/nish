@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: d4706c1f05bb1937699eed3d8e4fe12a05b59bb19fac4ff6b445689ff8611215
+// vector-contract-sha256: ae99165262e6b9462f686d7cb714d83d7346dbf7219f3f06ab5a442a0c0e461b
 
 import { Suite } from "nish/testing";
 import { p256PublicKey, p256Sign, p256SignSha256, p256Verify, p256VerifySha256 } from "nish/crypto/p256";
@@ -36,21 +36,24 @@ const hexOrNull = (bytes: u8[] | null): string => {
 
 /** The bytes a lowercase hex string spells. */
 const unhex = (hex: string): u8[] => {
-  const n: i32 = toI32(hex.length) >> 1;
-  const out: u8[] = new Array<u8>(n);
-  for (let i: i32 = 0; i < n; i += 1) {
-    out[i] = toU8(nibble(hex.charCodeAt(2 * i)) * 16 + nibble(hex.charCodeAt(2 * i + 1)));
+  const out: u8[] = [];
+  const n: i32 = toI32(hex.length);
+  for (let i: i32 = 0; i < n - 1; i += 2) {
+    out.push(toU8((nibble(hex.charCodeAt(i)) << 4) | nibble(hex.charCodeAt(i + 1))));
   }
   return out;
 };
 
-/** One hex digit's value. */
+/** One lowercase hex digit's value (0 for any other character). */
 const nibble = (c: number): i32 => {
   const v: i32 = toI32(c);
-  if (v >= 97) {
+  if (v >= 97 && v <= 102) {
     return v - 87;
   }
-  return v - 48;
+  if (v >= 48 && v <= 57) {
+    return v - 48;
+  }
+  return 0;
 };
 
 /** Equal contents, or both null. */
@@ -58,12 +61,13 @@ const bytesEq = (a: u8[] | null, b: u8[] | null): boolean => {
   if (a === null || b === null) {
     return a === null && b === null;
   }
-  const n: i32 = toI32(a.length);
-  if (n !== toI32(b.length)) {
+  const x: u8[] = a;
+  const y: u8[] = b;
+  if (x.length !== y.length) {
     return false;
   }
-  for (let i: i32 = 0; i < n; i += 1) {
-    if (a[i] !== b[i]) {
+  for (let i: i32 = 0; i < toI32(x.length); i += 1) {
+    if (i < y.length && x[i] !== y[i]) {
       return false;
     }
   }
@@ -102,7 +106,9 @@ const sliceBytes = (b: u8[], from: i32, to: i32): u8[] => {
   }
   const out: u8[] = [];
   for (let i: i32 = lo; i < hi; i += 1) {
-    out.push(b[i]);
+    if (i >= 0 && i < b.length) {
+      out.push(b[i]);
+    }
   }
   return out;
 };
@@ -119,14 +125,18 @@ const fillBytes = (v: i32, n: i32): u8[] => {
 /** A copy of `b` with bit `bit` (mod 8 * length) inverted. */
 const flipBit = (b: u8[], bit: i32): u8[] => {
   const out: u8[] = sliceBytes(b, 0, toI32(b.length));
-  const bits: i32 = toI32(b.length) * 8;
-  if (bits === 0) {
+  const n: i32 = toI32(b.length);
+  if (n <= 0 || n > 268435455) {
     return out;
   }
-  const at: i32 = ((bit % bits) + bits) % bits;
+  const bits: i32 = n * 8;
+  const r: i32 = bit % bits;
+  const at: i32 = r < 0 ? r + bits : r;
   const byte: i32 = at >> 3;
   const mask: i32 = 1 << (at & 7);
-  out[byte] = toU8(toI32(out[byte]) ^ mask);
+  if (byte >= 0 && byte < out.length) {
+    out[byte] = toU8(toI32(out[byte]) ^ mask);
+  }
   return out;
 };
 
@@ -272,8 +282,9 @@ const clause_P_PUB_FORM = (t: Suite): boolean => {
     "910def01cea3062cf6095ef1ba2cd2f31c459a221f88f5243ee3c25efc2098c7",
     "1bab94a7a5dc01aababe5aabd7d05f07a38b391bb2c3fd00fb85a175e92dc8a2",
   ];
-  for (let i: i32 = 0; i < 26; i += 1) {
-    const v_x: u8[] = unhex(table_x[i]);
+  for (let i: i32 = 0; i < 26 && i < table_x.length; i += 1) {
+    const r_x: string = table_x[i];
+    const v_x: u8[] = unhex(r_x);
     const u: Unwrap = new Unwrap();
     const v_pub: u8[] = u.get(plain_p256PublicKey(v_x));
     const holds: boolean = ((toI32(v_pub.length) === 65) && bytesEq(sliceBytes(v_pub, 0, 1), fillBytes(4, 1)));
@@ -327,8 +338,9 @@ const clause_P_PRIV_RANGE = (t: Suite): boolean => {
     "2f84",
     "173d86268ca5829587b402869f7cfca5eae3437af1f5a5fca3d67f7e1a6890c5d4adce8bb3b373177398be51ef2210873231e9769278ad16",
   ];
-  for (let i: i32 = 0; i < 29; i += 1) {
-    const v_d: u8[] = unhex(table_d[i]);
+  for (let i: i32 = 0; i < 29 && i < table_d.length; i += 1) {
+    const r_d: string = table_d[i];
+    const v_d: u8[] = unhex(r_d);
     const holds: boolean = (isNullBytes(plain_p256PublicKey(fillBytes(0, 32))) && isNullBytes(plain_p256PublicKey(fillBytes(255, 32))) && isNullBytes(plain_p256Sign(fillBytes(0, 32), v_d)) && isNullBytes(plain_p256Sign(fillBytes(255, 32), v_d)) && isNullBytes(plain_p256PublicKey(unhex("ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551"))) && isNullBytes(plain_p256Sign(unhex("ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551"), v_d)) && !isNullBytes(plain_p256PublicKey(unhex("ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632550"))) && !isNullBytes(plain_p256Sign(unhex("ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632550"), v_d)));
     if (!holds) {
       return t.fail("[P-PRIV-RANGE] a private key of 0, of q (as Section A.2.5 prints it) or of 2^256 - 1 is refused, and q - 1 is accepted (R-PRIV-RANGE)", `sample ${i + 1} of 29 (len(d) = ${toI32(v_d.length)}): the assertion is false`);
@@ -408,9 +420,11 @@ const clause_P_SIG_FORM = (t: Suite): boolean => {
     "7142056c5a",
     "fd69670023",
   ];
-  for (let i: i32 = 0; i < 30; i += 1) {
-    const v_x: u8[] = unhex(table_x[i]);
-    const v_msg: u8[] = unhex(table_msg[i]);
+  for (let i: i32 = 0; i < 30 && i < table_x.length && i < table_msg.length; i += 1) {
+    const r_x: string = table_x[i];
+    const r_msg: string = table_msg[i];
+    const v_x: u8[] = unhex(r_x);
+    const v_msg: u8[] = unhex(r_msg);
     const u: Unwrap = new Unwrap();
     const holds: boolean = (toI32(u.get(plain_p256SignSha256(v_x, v_msg)).length) === 64);
     if (u.sawNull || !holds) {
@@ -496,9 +510,11 @@ const clause_P_DIGEST = (t: Suite): boolean => {
     "783847b38cf94a123c4880",
     "63d549a984ba06e8dd96df228daedef0dbeb32da6c4081e169c081e4c614d5a5199916e0b44e534816451a5862ceb376777f6b909c275b7b573871108af00a19e2b120c192c7129bd21ff99782ea7e839d1d0e1d3fa1eb1752702252d64c82e31484392b5e96fec5179e6bfb0c71ab1bdcb3a163109bc97da0f8014e154659b4478818b6300026bbbedece75efd3244212bb63498f629a7517f7ea6c3dbdd42af31c1d1e71070f8917474cf667ecbcc3c43a7a5ca4460a4cc997e3b3d89e0b0ddd831516fae473",
   ];
-  for (let i: i32 = 0; i < 30; i += 1) {
-    const v_x: u8[] = unhex(table_x[i]);
-    const v_msg: u8[] = unhex(table_msg[i]);
+  for (let i: i32 = 0; i < 30 && i < table_x.length && i < table_msg.length; i += 1) {
+    const r_x: string = table_x[i];
+    const r_msg: string = table_msg[i];
+    const v_x: u8[] = unhex(r_x);
+    const v_msg: u8[] = unhex(r_msg);
     const u: Unwrap = new Unwrap();
     const holds: boolean = bytesEq(u.get(plain_p256Sign(v_x, sha256(v_msg))), u.get(plain_p256SignSha256(v_x, v_msg)));
     if (u.sawNull || !holds) {
@@ -589,9 +605,11 @@ const clause_P_TRUNCATE = (t: Suite): boolean => {
     "83316a66e187fff5ccf9ce2924f670f57e8926b936442e0ba86cdea62ed665e9dfcb20b7b806",
     "ff3f3f0fd80cc14475cd24ce7a7663c706b20f64d98c2a1f871eaf014fbc776dc077",
   ];
-  for (let i: i32 = 0; i < 30; i += 1) {
-    const v_x: u8[] = unhex(table_x[i]);
-    const v_d: u8[] = unhex(table_d[i]);
+  for (let i: i32 = 0; i < 30 && i < table_x.length && i < table_d.length; i += 1) {
+    const r_x: string = table_x[i];
+    const r_d: string = table_d[i];
+    const v_x: u8[] = unhex(r_x);
+    const v_d: u8[] = unhex(r_d);
     const u: Unwrap = new Unwrap();
     const v_sig: u8[] = u.get(plain_p256Sign(v_x, v_d));
     const holds: boolean = (bytesEq(v_sig, u.get(plain_p256Sign(v_x, sliceBytes(v_d, 0, 32)))) && (p256Verify(u.get(plain_p256PublicKey(v_x)), sliceBytes(v_d, 0, 32), v_sig) === true));
@@ -683,9 +701,11 @@ const clause_P_EXPAND = (t: Suite): boolean => {
     "368a0b91ba213e39566e081a248feace",
     "01",
   ];
-  for (let i: i32 = 0; i < 30; i += 1) {
-    const v_x: u8[] = unhex(table_x[i]);
-    const v_d: u8[] = unhex(table_d[i]);
+  for (let i: i32 = 0; i < 30 && i < table_x.length && i < table_d.length; i += 1) {
+    const r_x: string = table_x[i];
+    const r_d: string = table_d[i];
+    const v_x: u8[] = unhex(r_x);
+    const v_d: u8[] = unhex(r_d);
     const u: Unwrap = new Unwrap();
     const holds: boolean = bytesEq(u.get(plain_p256Sign(v_x, v_d)), u.get(plain_p256Sign(v_x, concatBytes(fillBytes(0, wrappingSub(32, toI32(v_d.length))), v_d))));
     if (u.sawNull || !holds) {
@@ -770,9 +790,11 @@ const clause_P_ROUNDTRIP = (t: Suite): boolean => {
     "1b7974aba60afadfa78aa7a23f657f7a402dec622311150c8ef5908ef7b50362eb30922abcefc15184cd8abbfe4fbea8b18cb3770f82c1dadc7801c6076147b7873c52ca5522050b1a67fe5873424d9ffbe0e7b4a3130e19eb81326e73be4452571dd0d150a323cb241988079fdcf302829816ae16a545eb97d8d760c30445ba77314b1b94d7114b445d",
     "02862395056f76ba76c2664245b8910c4db876fbdba80519ba54daaf6d5c8bd3499205a041585b94e4e5a180fe0e95a03c513bc837bcc4fccc436bdb3688a184dd65d4dd59187f7551d6010f2a5465bbedbde2e510663660f1154675912d372358a0c1dc117fbb179fad9a7adfac4deb59c1617faa24fd81ed121fe8718db82cf6bfc74a7376ebe16133549191c5745ca4faf9d3ef3c78377f9422c7d7b0be875c826185ce11bf64a071728ebef1af57b282688a02d8209fe6b9294f2358bead9e905c",
   ];
-  for (let i: i32 = 0; i < 30; i += 1) {
-    const v_x: u8[] = unhex(table_x[i]);
-    const v_msg: u8[] = unhex(table_msg[i]);
+  for (let i: i32 = 0; i < 30 && i < table_x.length && i < table_msg.length; i += 1) {
+    const r_x: string = table_x[i];
+    const r_msg: string = table_msg[i];
+    const v_x: u8[] = unhex(r_x);
+    const v_msg: u8[] = unhex(r_msg);
     const u: Unwrap = new Unwrap();
     const holds: boolean = (p256VerifySha256(u.get(plain_p256PublicKey(v_x)), v_msg, u.get(plain_p256SignSha256(v_x, v_msg))) === true);
     if (u.sawNull || !holds) {
@@ -851,9 +873,11 @@ const clause_P_ROUNDTRIP_DIGEST = (t: Suite): boolean => {
     "83b144e2c260c90bb8b011051d33d7beda48ada4dca105ca2807cf2089bdac01",
     "a793715cc8ee386e7bdfd3e7d75687275e1479748572bba5641a6d475bbd3048",
   ];
-  for (let i: i32 = 0; i < 27; i += 1) {
-    const v_x: u8[] = unhex(table_x[i]);
-    const v_d: u8[] = unhex(table_d[i]);
+  for (let i: i32 = 0; i < 27 && i < table_x.length && i < table_d.length; i += 1) {
+    const r_x: string = table_x[i];
+    const r_d: string = table_d[i];
+    const v_x: u8[] = unhex(r_x);
+    const v_d: u8[] = unhex(r_d);
     const u: Unwrap = new Unwrap();
     const holds: boolean = (p256Verify(u.get(plain_p256PublicKey(v_x)), v_d, u.get(plain_p256Sign(v_x, v_d))) === true);
     if (u.sawNull || !holds) {
@@ -947,10 +971,13 @@ const clause_P_TAMPER_SIG = (t: Suite): boolean => {
     "1897802701c696647f465f40839f464c8bde79e2ab971347182abe4f4bf54e84d2f8e6ebaa4b156862ada882f4da8a9c839d6be2b4e85ad9cb57a2f515a6e41d8e3e70fcd1717ebca39129",
   ];
   const table_bit: i32[] = [410, 9, 105, 511, 511, 6, 0, 1, 510, 511, 4, 510, 8, 248, 3, 505, 270, 479, 414, 2, 504, 250, 298, 368, 155, 8, 385, 320, 3, 8, 485, 12, 13, 327];
-  for (let i: i32 = 0; i < 34; i += 1) {
-    const v_x: u8[] = unhex(table_x[i]);
-    const v_msg: u8[] = unhex(table_msg[i]);
-    const v_bit: i32 = table_bit[i];
+  for (let i: i32 = 0; i < 34 && i < table_x.length && i < table_msg.length && i < table_bit.length; i += 1) {
+    const r_x: string = table_x[i];
+    const r_msg: string = table_msg[i];
+    const r_bit: i32 = table_bit[i];
+    const v_x: u8[] = unhex(r_x);
+    const v_msg: u8[] = unhex(r_msg);
+    const v_bit: i32 = r_bit;
     const u: Unwrap = new Unwrap();
     const v_pub: u8[] = u.get(plain_p256PublicKey(v_x));
     const v_sig: u8[] = u.get(plain_p256SignSha256(v_x, v_msg));
@@ -1048,10 +1075,13 @@ const clause_P_TAMPER_MSG = (t: Suite): boolean => {
     "fb20082d835380d57824c7267d7f2461385e08e24c2b5402a2ea7f03850e018d055d97cc0e60b3a3a7575e6f0adfaa5c04b4a6b63a222db11724c2cd7bd90372a81be135f95eb958fd3857",
   ];
   const table_bit: i32[] = [0, 7, 7, 7, 15, 791, 771, 0, 1, 798, 799, 0, 12, 2, 396, 377, 10, 7, 9, 15, 5, 7, 117, 83, 6, 10, 630, 63, 596, 0, 93, 1, 1, 12, 11];
-  for (let i: i32 = 0; i < 35; i += 1) {
-    const v_x: u8[] = unhex(table_x[i]);
-    const v_msg: u8[] = unhex(table_msg[i]);
-    const v_bit: i32 = table_bit[i];
+  for (let i: i32 = 0; i < 35 && i < table_x.length && i < table_msg.length && i < table_bit.length; i += 1) {
+    const r_x: string = table_x[i];
+    const r_msg: string = table_msg[i];
+    const r_bit: i32 = table_bit[i];
+    const v_x: u8[] = unhex(r_x);
+    const v_msg: u8[] = unhex(r_msg);
+    const v_bit: i32 = r_bit;
     const u: Unwrap = new Unwrap();
     const holds: boolean = (p256VerifySha256(u.get(plain_p256PublicKey(v_x)), flipBit(v_msg, v_bit), u.get(plain_p256SignSha256(v_x, v_msg))) === false);
     if (u.sawNull || !holds) {
@@ -1139,10 +1169,13 @@ const clause_P_TAMPER_DIGEST = (t: Suite): boolean => {
     "f93806fc81b83aac1a95084865269b094d65893bde96a8a08a70bc8403d005d2",
   ];
   const table_bit: i32[] = [251, 26, 244, 0, 1, 254, 255, 174, 38, 5, 161, 105, 2, 197, 201, 244, 198, 133, 11, 13, 67, 249, 20, 213, 248, 16, 252, 10, 12, 11, 248];
-  for (let i: i32 = 0; i < 31; i += 1) {
-    const v_x: u8[] = unhex(table_x[i]);
-    const v_d: u8[] = unhex(table_d[i]);
-    const v_bit: i32 = table_bit[i];
+  for (let i: i32 = 0; i < 31 && i < table_x.length && i < table_d.length && i < table_bit.length; i += 1) {
+    const r_x: string = table_x[i];
+    const r_d: string = table_d[i];
+    const r_bit: i32 = table_bit[i];
+    const v_x: u8[] = unhex(r_x);
+    const v_d: u8[] = unhex(r_d);
+    const v_bit: i32 = r_bit;
     const u: Unwrap = new Unwrap();
     const holds: boolean = (p256Verify(u.get(plain_p256PublicKey(v_x)), flipBit(v_d, v_bit), u.get(plain_p256Sign(v_x, v_d))) === false);
     if (u.sawNull || !holds) {
@@ -1262,10 +1295,13 @@ const clause_P_TAMPER_KEY = (t: Suite): boolean => {
     "04028e303a60e2b676e243ad13eb1296cf28c9bb91f9fd039cab137eb8e322e9",
     "269ef089645cb249b314ecd6b9ad50c676a9c41342fd9df6de70831a4d99ff2059ce81b1ee62a5c45cedcde5cd0d15245aa2f99bb88e9f81e9ccc3de33f9c1bb56596ad162ec0b754f8c871a56b9644307709b59",
   ];
-  for (let i: i32 = 0; i < 31; i += 1) {
-    const v_x: u8[] = unhex(table_x[i]);
-    const v_y: u8[] = unhex(table_y[i]);
-    const v_msg: u8[] = unhex(table_msg[i]);
+  for (let i: i32 = 0; i < 31 && i < table_x.length && i < table_y.length && i < table_msg.length; i += 1) {
+    const r_x: string = table_x[i];
+    const r_y: string = table_y[i];
+    const r_msg: string = table_msg[i];
+    const v_x: u8[] = unhex(r_x);
+    const v_y: u8[] = unhex(r_y);
+    const v_msg: u8[] = unhex(r_msg);
     const u: Unwrap = new Unwrap();
     const holds: boolean = (p256VerifySha256(u.get(plain_p256PublicKey(v_y)), v_msg, u.get(plain_p256SignSha256(v_x, v_msg))) === false);
     if (u.sawNull || !holds) {
@@ -1359,10 +1395,13 @@ const clause_P_SIZES = (t: Suite): boolean => {
     "c375b52c53875472c994c9adaf9edfa219a19dff4392b0f664c5ca",
   ];
   const table_cut: i32[] = [23, 12, 9, 25, 31, 9, 1, 2, 31, 32, 2, 11, 7, 32, 24, 7, 30, 21, 8, 16, 23, 27, 1, 1, 6, 30, 32, 25, 31, 26, 20, 27, 9, 5];
-  for (let i: i32 = 0; i < 34; i += 1) {
-    const v_x: u8[] = unhex(table_x[i]);
-    const v_msg: u8[] = unhex(table_msg[i]);
-    const v_cut: i32 = table_cut[i];
+  for (let i: i32 = 0; i < 34 && i < table_x.length && i < table_msg.length && i < table_cut.length; i += 1) {
+    const r_x: string = table_x[i];
+    const r_msg: string = table_msg[i];
+    const r_cut: i32 = table_cut[i];
+    const v_x: u8[] = unhex(r_x);
+    const v_msg: u8[] = unhex(r_msg);
+    const v_cut: i32 = r_cut;
     const u: Unwrap = new Unwrap();
     const v_pub: u8[] = u.get(plain_p256PublicKey(v_x));
     const v_sig: u8[] = u.get(plain_p256SignSha256(v_x, v_msg));
@@ -1449,9 +1488,11 @@ const clause_P_RANGE = (t: Suite): boolean => {
     "104d55c528f98cb894bec540fade39ced7304c9ab611da6e",
     "441732a578fac886",
   ];
-  for (let i: i32 = 0; i < 30; i += 1) {
-    const v_x: u8[] = unhex(table_x[i]);
-    const v_msg: u8[] = unhex(table_msg[i]);
+  for (let i: i32 = 0; i < 30 && i < table_x.length && i < table_msg.length; i += 1) {
+    const r_x: string = table_x[i];
+    const r_msg: string = table_msg[i];
+    const v_x: u8[] = unhex(r_x);
+    const v_msg: u8[] = unhex(r_msg);
     const u: Unwrap = new Unwrap();
     const v_pub: u8[] = u.get(plain_p256PublicKey(v_x));
     const v_sig: u8[] = u.get(plain_p256SignSha256(v_x, v_msg));
@@ -1487,7 +1528,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_SIZES(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_RANGE(t) ? "1" : "0"}`;
   const code: i32 = t.done();
-  const nonce: string = toI32(process.argv.length) > 1 ? process.argv[1] : "-";
+  const argv: string[] = process.argv;
+  const nonce: string = 1 < argv.length ? argv[1] : "-";
   console.log(`vector-done ${nonce} ${ran}`);
   return code;
 };

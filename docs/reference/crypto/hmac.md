@@ -6,9 +6,7 @@ HMAC as RFC 2104 defines it, over SHA-256, SHA-384 and SHA-512.
 
 ```ts
 import {
-  HMAC_SHA256,
-  HMAC_SHA384,
-  HMAC_SHA512,
+  HmacHash,
   HmacKey,
   HmacSha256,
   HmacSha256Scratch,
@@ -185,11 +183,15 @@ byte 0x5c, repeated a block long. The key is absorbed into both hashers in
 the constructor, so a `HmacSha256` is a keyed inner hash waiting for the
 message and a keyed outer hash waiting for the inner digest.
 
-Like the hashers underneath, a `digest` ends the computation: a later
-`update` or a second `digest` panics in the hasher it reaches, and so does
-a window outside its buffer. The only branch on the key is on its length,
-which HMAC does not keep secret; a received tag is compared with
-`timingSafeEqual`, never `===`.
+A `digest` ends the computation. For `HmacSha256`, a later `update` answers
+`false` and absorbs nothing, a second `digest` answers an empty array, a
+second `digestInto` answers `false`, and a window outside its buffer answers
+`false` with nothing absorbed or written. `HmacSha384` and `HmacSha512`
+answer the same way, `digest` an empty array once the tag is taken, and so
+do the scratch classes' `begin`, `update` and `finishInto`: each answers
+`false` where it once panicked, and its `try` twin is the same answer. The
+only branch on the key is on its length, which HMAC does not keep secret; a
+received tag is compared with `timingSafeEqual`, never `===`.
 
 <scalar-detail title="What the key reaches is wiped">
 
@@ -279,9 +281,10 @@ The hasher overwritten with `from`'s position.
 ### hmacKeyedInto
 
 The tag of `data[off .. off + len)` under `key`, written at
-`out[at .. at + key.size())`. A window outside its array panics before
-anything is read. It runs in an arena block of its own and stores nothing,
-so a tag leaves the arena where it was.
+`out[at .. at + key.size())`. A wiped key, or a window outside its array,
+writes nothing and answers `false` before anything is read. It runs in an
+arena block of its own and stores nothing, so a tag leaves the arena where
+it was.
 
 ```ts
 const hmacKeyedInto: (
@@ -291,12 +294,12 @@ const hmacKeyedInto: (
   len: i32,
   out: u8[],
   at: i32,
-) => void
+) => boolean
 ```
 
 <scalar-field name="key" type="HmacKey" required>
 
-The absorbed key; a wiped one panics.
+The absorbed key; a wiped one writes no tag.
 
 </scalar-field>
 
@@ -330,13 +333,20 @@ Where the tag starts in `out`.
 
 </scalar-field>
 
+<scalar-field name="returns" type="boolean">
+
+`true` once the tag is written; `false`, with `out` untouched, for
+  a wiped key or a message or tag window outside its array.
+
+</scalar-field>
+
 ### hmacKeyedVerify
 
 Whether `tag[tagAt .. tagAt + key.size())` is the tag of
 `data[off .. off + len)` under `key`, compared in constant time and the
-computed tag wiped, since it is the one tag a forger needs. A tag window
-that does not fit answers `false`; a message window outside its array
-panics. It runs in an arena block of its own and stores nothing.
+computed tag wiped, since it is the one tag a forger needs. A message or
+tag window that does not fit answers `false`. It runs in an arena block of
+its own and stores nothing.
 
 ```ts
 const hmacKeyedVerify: (
@@ -395,10 +405,10 @@ Where the tag starts in `tag`.
 
 The HMAC-SHA-256 of all of `data` under `key`, as a fresh 32-byte array.
 
-`data` longer than 2^31 - 1 bytes panics, as `sha256` does and for its
-reason: under `--number-mode f64` the tag would be of a prefix, and a tag
-that verifies every message sharing that prefix is a forgery. A key that
-long panics in the constructor for the same reason.
+`data` longer than 2^31 - 1 bytes (possible under `--number-mode f64`) is
+MACed whole, as `sha256` hashes it, never cut to a prefix: a tag that
+verified every message sharing a prefix would be a forgery. A key that long
+is hashed whole in the constructor for the same reason.
 
 ```ts
 const hmacSha256: (key: u8[], data: u8[]) => u8[]
@@ -494,7 +504,7 @@ The tag to check, as received.
 ### hmacSha384
 
 The HMAC-SHA-384 of all of `data` under `key`, as a fresh 48-byte array.
-`data` longer than 2^31 - 1 bytes panics, as in `hmacSha256`.
+`data` longer than 2^31 - 1 bytes is MACed whole, as in `hmacSha256`.
 
 ```ts
 const hmacSha384: (key: u8[], data: u8[]) => u8[]
@@ -587,7 +597,7 @@ The tag to check, as received.
 ### hmacSha512
 
 The HMAC-SHA-512 of all of `data` under `key`, as a fresh 64-byte array.
-`data` longer than 2^31 - 1 bytes panics, as in `hmacSha256`.
+`data` longer than 2^31 - 1 bytes is MACed whole, as in `hmacSha256`.
 
 ```ts
 const hmacSha512: (key: u8[], data: u8[]) => u8[]
@@ -756,7 +766,7 @@ two finishing blocks, and never the key's two again.
 <scalar-code-group>
 
 ```ts example.ts
-const key = new HmacKey(HMAC_SHA256, secretKey);   // once
+const key = new HmacKey(HmacHash.Sha256, secretKey); // once
 hmacKeyedInto(key, data, 0, data.length, tag, 0);  // per message
 const ok: boolean = hmacKeyedVerify(key, data, 0, data.length, tag, 0);
 key.wipe();                                        // when done
@@ -767,7 +777,6 @@ key.wipe();                                        // when done
 The tags are `hmacSha256`'s, `hmacSha384`'s and `hmacSha512`'s for the same
 key. The key itself is read only inside `exposeWith`, and the hashers that
 keyed it are wiped; the caller still owns and wipes the `Secret` it passed.
-An unknown `hash` panics.
 
 The key also owns two hashers of its family, made once, that each tag is
 computed in and that are wiped before the tag call returns. One key is
@@ -779,7 +788,7 @@ class HmacKey
 
 | Member | |
 | --- | --- |
-| `new HmacKey(hash: i32, key: Secret<u8[]>)` | Absorbs `key`'s two pad blocks for `hash` and keeps the chaining values. An unknown `hash` panics. |
+| `new HmacKey(hash: HmacHash, key: Secret<u8[]>)` | Absorbs `key`'s two pad blocks for `hash` and keeps the chaining values. |
 | `size(): i32` | The tag length in bytes. |
 | `wipe(): void` | Zero both keyed chaining values and the work hashers; the key MACs nothing after. |
 
@@ -799,9 +808,10 @@ class HmacSha256
 | `inner: Sha256` | H(K XOR ipad, …), fed the key block in the constructor and the message after. |
 | `innerDigest: u8[]` | Where `digestInto` puts the inner digest on its way into `outer`, so that it allocates nothing; zero except during that call, which wipes it. |
 | `outer: Sha256` | H(K XOR opad, …), fed the key block in the constructor and the inner digest last. |
-| `digest(): u8[]` | Ends the computation and wipes both hashers and the inner digest. The tag is the one allocation. |
-| `digestInto(out: u8[], at: i32): void` | Writes the 32-byte tag at `out[at .. at + 32)`, ends the computation and wipes both hashers and the inner digest, with nothing allocated. A window outside `out` panics before anything is written; so does a second `digest` or `digestInto`, in the inner hasher. |
-| `update(data: u8[], off: i32, len: i32): void` | Absorbs `data[off .. off + len)`; a window outside `data` panics in `Sha256.update`. |
+| `digest(): u8[]` | Ends the computation and wipes both hashers and the inner digest. The tag is the one allocation. A second `digest` or `digestInto` answers no tag: the hashers are wiped, and what they would answer matches nothing. |
+| `digestInto(out: u8[], at: i32): boolean` | Writes the 32-byte tag at `out[at .. at + 32)`, ends the computation and wipes both hashers and the inner digest, with nothing allocated. A window outside `out` answers `false` with nothing written and the computation left as it was, rather than writing the part of the tag that fits. A second `digest` or `digestInto` writes nothing and answers `false`. |
+| `tryUpdate(data: u8[], off: i32, len: i32): boolean` | The same answer as `update`, kept for the callers written when `update` had none: a window outside `data`, or any window once the tag is taken, absorbs nothing and answers `false`. |
+| `update(data: u8[], off: i32, len: i32): boolean` | Absorbs `data[off .. off + len)`. A window outside `data`, or any window once the tag is taken, absorbs nothing and answers `false`, as `Sha256.update` does: check it, since a tag over the wrong bytes looks exactly like a tag over the right ones. |
 
 ### HmacSha256Scratch
 
@@ -822,8 +832,10 @@ mac.finishInto(tag, 0);                       // 32 bytes at tag[0]
 
 The key block is wiped with `secureZero` once both hashers have absorbed
 it, and so is every digest on the way; `wipe` zeroes the hashers too, for a
-caller done with the key. A key or tag window outside its array panics, as
-a message window does in `Sha256.update`.
+caller done with the key. A key, message or tag window outside its array
+does nothing and answers `false`, and after a key window that does not fit,
+`finishInto` answers `false` until a `begin` succeeds. `tryBegin`,
+`tryUpdate` and `tryFinishInto` are the same answers under older names.
 
 ```ts
 class HmacSha256Scratch
@@ -834,9 +846,12 @@ class HmacSha256Scratch
 | `new HmacSha256Scratch()` | Allocates the hashers and buffers every tag reuses; `begin` keys them. |
 | `inner: Sha256` | H(K XOR ipad, …): keyed by `begin`, fed the message by `update`. |
 | `outer: Sha256` | H(K XOR opad, …): keyed by `begin`, fed the inner digest by `finishInto`. |
-| `begin(key: u8[], off: i32, len: i32): void` | Keys a new computation with `key[off .. off + len)`, a key longer than 64 bytes by its SHA-256 (RFC 2104 §2). |
-| `finishInto(out: u8[], at: i32): void` | Writes the 32-byte tag at `out[at]` and ends the computation; a window outside `out` panics. |
-| `update(data: u8[], off: i32, len: i32): void` | Absorbs `data[off .. off + len)`; a window outside `data` panics in `Sha256.update`. |
+| `begin(key: u8[], off: i32, len: i32): boolean` | Keys a new computation with `key[off .. off + len)`, a key longer than 64 bytes by its SHA-256 (RFC 2104 §2). A key window outside `key` keys nothing and answers `false`, after which `finishInto` writes no tag until a `begin` succeeds. |
+| `finishInto(out: u8[], at: i32): boolean` | Writes the 32-byte tag at `out[at]` and ends the computation. It writes nothing and answers `false` for a window outside `out`, or until a `begin` keys the hashers again after a tag, a `wipe` or a refused key window. |
+| `tryBegin(key: u8[], off: i32, len: i32): boolean` | The same answer as `begin`, kept for callers written against it: a key window outside `key` keys nothing and answers `false`. |
+| `tryFinishInto(out: u8[], at: i32): boolean` | The same answer as `finishInto`, kept for callers written against it. |
+| `tryUpdate(data: u8[], off: i32, len: i32): boolean` | `update` for a caller that handles a bad window, as `Sha256.tryUpdate` does. |
+| `update(data: u8[], off: i32, len: i32): boolean` | Absorbs `data[off .. off + len)`; a window outside `data` absorbs nothing and answers `false`, as `Sha256.update` does. |
 | `wipe(): void` | Zeroes both keyed hashers, for a caller done with the key; `begin` starts again. |
 
 ### HmacSha384
@@ -853,8 +868,9 @@ class HmacSha384
 | `new HmacSha384(key: u8[])` | Keys the computation. A key longer than 128 bytes is replaced by its SHA-384 (RFC 2104 §2). |
 | `inner: Sha384` | H(K XOR ipad, …), fed the key block in the constructor and the message after. |
 | `outer: Sha384` | H(K XOR opad, …), fed the key block in the constructor and the inner digest last. |
-| `digest(): u8[]` | Ends the computation and wipes both hashers. |
-| `update(data: u8[], off: i32, len: i32): void` | Absorbs `data[off .. off + len)`; a window outside `data` panics in `Sha384.update`. |
+| `digest(): u8[]` | Ends the computation and wipes both hashers. A second `digest` answers no tag: the hashers are wiped, and what they would answer matches nothing. |
+| `tryUpdate(data: u8[], off: i32, len: i32): boolean` | The same answer as `update`, kept for the callers written when `update` had none: a window outside `data`, or any window once the tag is taken, absorbs nothing and answers `false`. |
+| `update(data: u8[], off: i32, len: i32): boolean` | Absorbs `data[off .. off + len)`. A window outside `data`, or any window once the tag is taken, absorbs nothing and answers `false`, as `Sha384.update` does: check it, since a tag over the wrong bytes looks exactly like a tag over the right ones. |
 
 ### HmacSha384Scratch
 
@@ -870,9 +886,12 @@ class HmacSha384Scratch
 | `new HmacSha384Scratch()` | Allocates the hashers and buffers every tag reuses; `begin` keys them. |
 | `inner: Sha384` | H(K XOR ipad, …): keyed by `begin`, fed the message by `update`. |
 | `outer: Sha384` | H(K XOR opad, …): keyed by `begin`, fed the inner digest by `finishInto`. |
-| `begin(key: u8[], off: i32, len: i32): void` | Keys a new computation with `key[off .. off + len)`, a key longer than 128 bytes by its SHA-384 (RFC 2104 §2). |
-| `finishInto(out: u8[], at: i32): void` | Writes the 48-byte tag at `out[at]` and ends the computation; a window outside `out` panics. |
-| `update(data: u8[], off: i32, len: i32): void` | Absorbs `data[off .. off + len)`; a window outside `data` panics in the hasher. |
+| `begin(key: u8[], off: i32, len: i32): boolean` | Keys a new computation with `key[off .. off + len)`, a key longer than 128 bytes by its SHA-384 (RFC 2104 §2). A key window outside `key` keys nothing and answers `false`, after which `finishInto` writes no tag until a `begin` succeeds. |
+| `finishInto(out: u8[], at: i32): boolean` | Writes the 48-byte tag at `out[at]` and ends the computation. It writes nothing and answers `false` for a window outside `out`, or until a `begin` keys the hashers again after a tag, a `wipe` or a refused key window. |
+| `tryBegin(key: u8[], off: i32, len: i32): boolean` | The same answer as `begin`, kept for callers written against it: a key window outside `key` keys nothing and answers `false`. |
+| `tryFinishInto(out: u8[], at: i32): boolean` | The same answer as `finishInto`, kept for callers written against it. |
+| `tryUpdate(data: u8[], off: i32, len: i32): boolean` | `update` for a caller that handles a bad window, as `Sha384.tryUpdate` does. |
+| `update(data: u8[], off: i32, len: i32): boolean` | Absorbs `data[off .. off + len)`; a window outside `data` absorbs nothing and answers `false`, as `Sha384.update` does. |
 | `wipe(): void` | Zeroes both keyed hashers, for a caller done with the key; `begin` starts again. |
 
 ### HmacSha512
@@ -889,35 +908,6 @@ class HmacSha512
 | `new HmacSha512(key: u8[])` | Keys the computation. A key longer than 128 bytes is replaced by its SHA-512 (RFC 2104 §2). |
 | `inner: Sha512` | H(K XOR ipad, …), fed the key block in the constructor and the message after. |
 | `outer: Sha512` | H(K XOR opad, …), fed the key block in the constructor and the inner digest last. |
-| `digest(): u8[]` | Ends the computation and wipes both hashers. |
-| `update(data: u8[], off: i32, len: i32): void` | Absorbs `data[off .. off + len)`; a window outside `data` panics in `Sha512.update`. |
-
-## Constants
-
-<scalar-grid cols="2">
-
-<scalar-card title="1" icon="phosphor/regular/hash">
-
-`HMAC_SHA256: i32`
-
-`HmacKey`'s hash: HMAC-SHA-256.
-
-</scalar-card>
-
-<scalar-card title="2" icon="phosphor/regular/hash">
-
-`HMAC_SHA384: i32`
-
-`HmacKey`'s hash: HMAC-SHA-384.
-
-</scalar-card>
-
-<scalar-card title="3" icon="phosphor/regular/hash">
-
-`HMAC_SHA512: i32`
-
-`HmacKey`'s hash: HMAC-SHA-512.
-
-</scalar-card>
-
-</scalar-grid>
+| `digest(): u8[]` | Ends the computation and wipes both hashers. A second `digest` answers no tag: the hashers are wiped, and what they would answer matches nothing. |
+| `tryUpdate(data: u8[], off: i32, len: i32): boolean` | The same answer as `update`, kept for the callers written when `update` had none: a window outside `data`, or any window once the tag is taken, absorbs nothing and answers `false`. |
+| `update(data: u8[], off: i32, len: i32): boolean` | Absorbs `data[off .. off + len)`. A window outside `data`, or any window once the tag is taken, absorbs nothing and answers `false`, as `Sha512.update` does: check it, since a tag over the wrong bytes looks exactly like a tag over the right ones. |

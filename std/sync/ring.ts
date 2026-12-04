@@ -99,11 +99,22 @@
 
 import { ACQUIRE, RELAXED, RELEASE, SEQ_CST, SHM_UNSUPPORTED, SharedRegion } from "nish/sync/shm"
 import { monotonicNanos } from "nish:process"
+import { wrappingAdd, wrappingSub } from "nish:unsafe"
 
 /** `tryPop`, `popWait`: the ring is empty (or the wait ran out). */
 export const RING_EMPTY: i32 = -1
 /** `tryPop`, `popWait`: the next record is longer than the room after `off` in `dst`; it stays queued. */
 export const RING_TOO_SMALL: i32 = -2
+/**
+ * `MpscRing.take`, `MpscRing.takeWait`: the consumer's slot holds a length no
+ * producer writes, so another process scribbled on the ring. Nothing is moved
+ * and the slot stays as it is; `tryPop` panics on it instead.
+ */
+export const RING_CORRUPT: i32 = -3
+/** `MpscRing.offer`: every slot is taken now; nothing is written. */
+export const RING_FULL: i32 = -4
+/** `MpscRing.offer`: the record is longer than a slot, or its length is negative; nothing is written. */
+export const RING_TOO_LONG: i32 = -5
 
 // The header, from `base`. Each counter has a cache line of its own, so the
 // producer's stores and the consumer's never contend for one.
@@ -132,16 +143,96 @@ const RING_ASLEEP: i32 = 1
 
 const ringIsPowerOfTwo = (n: i32): boolean => n > 0 && (n & (n - 1)) === 0
 
-/** The bytes an SPSC record of `len` takes: its length word and the payload, rounded up to 4. */
-const ringRecordBytes = (len: i32): i32 => ((len + 3) & ~3) + 4
-
-/** A ring's header is 64-aligned and the ring fits its region from `base`. */
-const ringCheckPlace = (region: SharedRegion, base: i32, bytes: i64, what: string): void => {
-  if (base < 0 || base % 64 !== 0) {
-    panic(`nish/sync/ring: ${what} at ${base}: a ring's base is a multiple of 64`)
+/**
+ * An i64 offset or size as an i32, held at the i32 range's ends instead of
+ * wrapped. A held answer is past every region (a region of 2 GiB or more is
+ * refused before any ring is made in it), so an offset that ever reached one
+ * would be refused by the region's own bounds check, not read at a wrapped place.
+ */
+const ringHeld = (n: i64): i32 => {
+  if (n > toI64(2147483647)) {
+    return 2147483647
   }
-  if (toI64(base) + bytes > toI64(region.size())) {
-    panic(`nish/sync/ring: ${what} at ${base} needs ${bytes} bytes; the region has ${region.size()}`)
+  return n < toI64(-2147483648) ? -2147483648 : toI32(n)
+}
+
+/**
+ * An offset into the region. Every caller adds a header constant or a masked
+ * index to a base `ringFits` already placed, so the sum cannot pass the
+ * region's size; it is taken in i64 so it is never a panic site.
+ */
+const ringAdd = (a: i32, b: i32): i32 => ringHeld(toI64(a) + toI64(b))
+
+/** `n`, or 0 for a negative one: an offset `ringAdd` held, which a ring `ringFits` placed is never below 0. */
+const ringFloor = (n: i32): integer<0, 2147483647> => (n >= 0 ? n : 0)
+
+/**
+ * How many slots position `pos`'s slot is before a ring's last one: `mask -
+ * index`, which is `~pos & mask` for a mask one less than a power of two.
+ */
+const ringBack = (pos: i64, mask: integer<0, 1073741823>): integer<0, 1073741823> => {
+  const back: i32 = ~toI32(pos) & mask
+  // Always true (`back` is at most `mask`); stated for the prover, and folded away.
+  return back >= 0 && back <= 1073741823 ? back : 0
+}
+
+/**
+ * The offset `back` slots of `stride` bytes before `last`, an MPSC slot's
+ * field in the ring's last slot. `ringFits` placed every slot inside the
+ * region, so the difference is never below 0; one that were answers -1, which
+ * the region's bounds check refuses.
+ */
+const ringBackAt = (
+  last: integer<0, 2147483647>,
+  back: integer<0, 1073741823>,
+  stride: integer<0, 2147483647>
+): i32 => {
+  const at: i64 = toI64(last) - toI64(back) * toI64(stride)
+  return at >= toI64(0) ? toI32(at) : -1
+}
+
+/** The product of two ring sizes, held like `ringAdd`'s sum; the shapes it is given were checked first. */
+const ringMul = (a: i32, b: i32): i32 => ringHeld(toI64(a) * toI64(b))
+
+/**
+ * A ring position plus a count. Positions are sequence counters that the
+ * producer and consumer compare only by their difference (`ringGap`), so
+ * they count modulo 2^64 by design: `wrappingAdd` is the counter's answer,
+ * not a hidden overflow, and they reach 2^63 only after centuries of traffic.
+ */
+const ringPos = (pos: i64, by: i64): i64 => wrappingAdd(pos, by)
+
+/** `a - b`, for the same offsets `ringAdd` sums, held like its sum. */
+const ringSub = (a: i32, b: i32): i32 => ringHeld(toI64(a) - toI64(b))
+
+/** How far position `a` is past `b`: the difference of two `ringPos` counters, modulo 2^64 as they count. */
+const ringGap = (a: i64, b: i64): i64 => wrappingSub(a, b)
+
+/**
+ * The bytes an SPSC record of `len` takes: its length word and the payload,
+ * rounded up to 4. Its callers have checked `len` is from 0 to `capacity - 4`,
+ * so the sum cannot leave i64.
+ */
+const ringRecordWide = (len: i32): i64 => (toI64(len) + toI64(7)) & toI64(-4)
+
+/**
+ * Whether a ring of `bytes` fits its region from `base` with its header
+ * 64-aligned. Attaching answers this as an `Err`, since the size it checks
+ * was read from shared memory; making a ring panics on it.
+ */
+const ringFits = (region: SharedRegion, base: i32, bytes: i64): boolean =>
+  base >= 0 && base % 64 === 0 && bytes >= toI64(0) && bytes <= toI64(region.size()) - toI64(base)
+
+/** Why `ringFits` refuses a place, for the `Err` or the panic that reports it. */
+const ringPlaceError = (region: SharedRegion, base: i32, bytes: i64, what: string): string =>
+  base < 0 || base % 64 !== 0
+    ? `nish/sync/ring: ${what} at ${base}: a ring's base is a multiple of 64`
+    : `nish/sync/ring: ${what} at ${base} needs ${bytes} bytes; the region has ${region.size()}`
+
+/** `ringFits`, as the panic a ring maker's caller gets for a place it chose. */
+const ringCheckPlace = (region: SharedRegion, base: i32, bytes: i64, what: string): void => {
+  if (!ringFits(region, base, bytes)) {
+    panic(ringPlaceError(region, base, bytes, what))
   }
 }
 
@@ -150,9 +241,12 @@ const ringCheckPlace = (region: SharedRegion, base: i32, bytes: i64, what: strin
  * 256-byte header and the data. Nothing is checked here; `initSpscRing`
  * refuses a capacity that is not a power of two from 8.
  * @param capacity the ring's data bytes, as `initSpscRing` will be given them
- * @returns how many bytes from the ring's base the region must hold
+ * @returns how many bytes from the ring's base the region must hold; a
+ *   capacity whose size passes the i32 range answers 2147483647, which no
+ *   power-of-two capacity `initSpscRing` takes reaches, and which `ringFits`
+ *   refuses as a place in any region
  */
-export const spscRingBytes = (capacity: i32): i32 => RING_DATA_AT + capacity
+export const spscRingBytes = (capacity: i32): i32 => ringAdd(RING_DATA_AT, capacity)
 
 /**
  * The bytes an `MpscRing` of `slots` slots of `slotBytes` takes from its base:
@@ -162,10 +256,12 @@ export const spscRingBytes = (capacity: i32): i32 => RING_DATA_AT + capacity
  *   will be given it
  * @param slotBytes the longest record, in bytes, as `initMpscRing` will be
  *   given it
- * @returns how many bytes from the ring's base the region must hold
+ * @returns how many bytes from the ring's base the region must hold; a shape
+ *   whose size passes the i32 range answers 2147483647, and `initMpscRing`
+ *   and `tryInitMpscRing` refuse that shape through `ringFits`
  */
 export const mpscRingBytes = (slots: i32, slotBytes: i32): i32 =>
-  RING_DATA_AT + slots * (RING_SLOT_HEAD + slotBytes)
+  ringAdd(RING_DATA_AT, ringMul(slots, ringAdd(RING_SLOT_HEAD, slotBytes)))
 
 /**
  * Wakes a consumer that said it is sleeping. The caller has published its
@@ -174,7 +270,7 @@ export const mpscRingBytes = (slots: i32, slotBytes: i32): i32 =>
  * producer of many the one that pays for the wake.
  */
 const ringRing = (region: SharedRegion, base: i32): void => {
-  const at: i32 = base + RING_SLEEP_AT
+  const at: i32 = ringAdd(base, RING_SLEEP_AT)
   if (
     region.loadI32(at, SEQ_CST) !== RING_AWAKE &&
     region.exchangeI32(at, RING_AWAKE, SEQ_CST) !== RING_AWAKE
@@ -183,17 +279,28 @@ const ringRing = (region: SharedRegion, base: i32): void => {
   }
 }
 
-/** `monotonicNanos()` past which a wait of `timeoutMs` gives up; 0 for no limit. */
+/**
+ * `monotonicNanos()` past which a wait of `timeoutMs` gives up; 0 for no limit.
+ * The clock is read only through `ringLeftMs`'s difference, so the deadline
+ * counts modulo 2^64 like a `ringPos` position.
+ */
 const ringDeadline = (timeoutMs: i32): i64 =>
-  timeoutMs < 0 ? toI64(0) : monotonicNanos() + toI64(timeoutMs) * 1000000
+  timeoutMs < 0 ? toI64(0) : wrappingAdd(monotonicNanos(), toI64(timeoutMs) * toI64(1000000))
 
 /** The milliseconds left before `deadline`, rounded up: -1 for no limit, 0 when it has passed. */
 const ringLeftMs = (deadline: i64): i32 => {
   if (deadline === toI64(0)) {
     return -1
   }
-  const left: i64 = deadline - monotonicNanos()
-  return left <= toI64(0) ? 0 : toI32((left + 999999) / 1000000)
+  const left: i64 = wrappingSub(deadline, monotonicNanos())
+  if (left <= toI64(0)) {
+    return 0
+  }
+  const ms: i32 = toI32(left / toI64(1000000))
+  if (ms < 0 || ms > 2147483646) {
+    return 2147483647
+  }
+  return left % toI64(1000000) === toI64(0) ? ms : ms + 1
 }
 
 /**
@@ -202,7 +309,7 @@ const ringLeftMs = (deadline: i64): i32 => {
  * sleep at most `waitMs` if none did. False when there is no futex here.
  */
 const ringSleep = (region: SharedRegion, base: i32, ready: boolean, waitMs: i32): boolean => {
-  const at: i32 = base + RING_SLEEP_AT
+  const at: i32 = ringAdd(base, RING_SLEEP_AT)
   if (ready) {
     region.storeI32(at, RING_AWAKE, RELAXED)
     return true
@@ -226,8 +333,6 @@ export class SpscRing {
   private base: i32
   /** Data bytes, a power of two. */
   capacity: i32
-  /** Whether a push rings the consumer's doorbell. */
-  private doorbell: boolean
   /** The producer's position: bytes ever pushed (this object's, as a producer). */
   private tail: i64
   /** The consumer's position: bytes ever popped (this object's, as a consumer). */
@@ -252,6 +357,22 @@ export class SpscRing {
   private peekedEnd: i64 = -1
   /** The position of the record `lengthAt` last read, past any skip marker. */
   private found: i64 = 0
+  /** `capacity - 1`, which turns a position into an index; 0 for a capacity no ring has. */
+  private mask: integer<0, 1073741823> = 0
+  /** The data's offset in the region. */
+  private dataAt: integer<0, 2147483647> = 0
+  /**
+   * The offset of the data's last byte. An index is reached counting back
+   * from it by `mask - index`, which `~pos & mask` gives: an i32 difference
+   * of a place `ringFits` checked and a masked count, so it needs no hold.
+   */
+  private lastAt: integer<0, 2147483647> = 0
+  /** The producer's position's offset in the region. */
+  private tailAt: i32 = 0
+  /** The consumer's position's offset in the region. */
+  private headAt: i32 = 0
+  /** Whether a push rings the consumer's doorbell. */
+  private doorbell: boolean
 
   /**
    * Reads the header of the ring at `base`: its capacity and doorbell, and
@@ -264,10 +385,16 @@ export class SpscRing {
   constructor(region: SharedRegion, base: i32) {
     this.region = region
     this.base = base
-    this.capacity = region.loadI32(base + RING_SIZE_AT, RELAXED)
-    this.doorbell = region.loadI32(base + RING_BELL_AT, RELAXED) !== 0
-    this.tail = region.loadI64(base + RING_TAIL_AT, ACQUIRE)
-    this.head = region.loadI64(base + RING_HEAD_AT, ACQUIRE)
+    this.capacity = region.loadI32(ringAdd(base, RING_SIZE_AT), RELAXED)
+    const mask: i32 = ringSub(this.capacity, 1)
+    this.mask = mask >= 0 && mask <= 1073741823 ? mask : 0
+    this.dataAt = ringFloor(ringAdd(base, RING_DATA_AT))
+    this.lastAt = ringFloor(ringAdd(this.dataAt, this.mask))
+    this.tailAt = ringAdd(base, RING_TAIL_AT)
+    this.headAt = ringAdd(base, RING_HEAD_AT)
+    this.doorbell = region.loadI32(ringAdd(base, RING_BELL_AT), RELAXED) !== 0
+    this.tail = region.loadI64(this.tailAt, ACQUIRE)
+    this.head = region.loadI64(this.headAt, ACQUIRE)
     this.seenHead = this.head
     this.seenTail = this.tail
   }
@@ -289,26 +416,28 @@ export class SpscRing {
     if (this.reserved >= 0) {
       panic("nish/sync/ring: tryPush while a reservation is open; commit or abandon it first")
     }
-    const need: i32 = ringRecordBytes(len)
-    if (len < 0 || need > this.capacity) {
+    const mask: integer<0, 1073741823> = this.mask
+    // A length past `capacity - 4` (`mask - 3`) needs more than `capacity` bytes.
+    if (len < 0 || len > mask - 3) {
       panic(`nish/sync/ring: a record of ${len} bytes does not fit a ring of ${this.capacity}`)
     }
-    const end: i64 = this.tail + toI64(need)
-    if (end - this.seenHead > toI64(this.capacity)) {
-      this.seenHead = this.region.loadI64(this.base + RING_HEAD_AT, ACQUIRE)
-      if (end - this.seenHead > toI64(this.capacity)) {
+    const end: i64 = ringPos(this.tail, ringRecordWide(len))
+    if (ringGap(end, this.seenHead) > toI64(this.capacity)) {
+      this.seenHead = this.region.loadI64(this.headAt, ACQUIRE)
+      if (ringGap(end, this.seenHead) > toI64(this.capacity)) {
         return false
       }
     }
-    const mask: i32 = this.capacity - 1
-    const data: i32 = this.base + RING_DATA_AT
-    const at: i32 = toI32(this.tail & toI64(mask))
-    this.region.storeI32(data + at, len, RELAXED)
-    const from: i32 = (at + 4) & mask
-    const first: i32 = len < this.capacity - from ? len : this.capacity - from
-    this.region.write(data + from, src, off, first)
+    const last: integer<0, 2147483647> = this.lastAt
+    const back: i32 = ~toI32(this.tail) & mask
+    this.region.storeI32(last - back, len, RELAXED)
+    // The payload starts 4 past the length word: 4 fewer to count back, mod the lap.
+    const fromBack: i32 = (back - 4) & mask
+    const room: i32 = fromBack + 1
+    const first: i32 = len < room ? len : room
+    this.region.write(last - fromBack, src, off, first)
     if (first < len) {
-      this.region.write(data, src, off + first, len - first)
+      this.region.write(this.dataAt, src, ringAdd(off, first), ringSub(len, first))
     }
     this.publish(end)
     return true
@@ -318,10 +447,10 @@ export class SpscRing {
   private publish(end: i64): void {
     this.tail = end
     if (this.doorbell) {
-      this.region.storeI64(this.base + RING_TAIL_AT, end, SEQ_CST)
+      this.region.storeI64(this.tailAt, end, SEQ_CST)
       ringRing(this.region, this.base)
     } else {
-      this.region.storeI64(this.base + RING_TAIL_AT, end, RELEASE)
+      this.region.storeI64(this.tailAt, end, RELEASE)
     }
   }
 
@@ -331,7 +460,7 @@ export class SpscRing {
       return window
     }
     const none: i32 = 0
-    const w: u8[] = this.region.lend(this.base + RING_DATA_AT, none, window)
+    const w: u8[] = this.region.lend(this.dataAt, none, window)
     this.region.giveBack(w)
     return w
   }
@@ -355,7 +484,7 @@ export class SpscRing {
     if (this.reserved >= 0) {
       panic("nish/sync/ring: reserve while a reservation is open; commit or abandon it first")
     }
-    const most: i32 = this.capacity / 2 - 4
+    const most: i32 = ringSub(this.capacity / 2, 4)
     if (most < 1) {
       panic(
         `nish/sync/ring: an SPSC ring of ${this.capacity} bytes cannot reserve; a reservation is at most half the ring less 4`
@@ -364,21 +493,24 @@ export class SpscRing {
     if (n < 1 || n > most) {
       panic(`nish/sync/ring: a reservation of ${n} bytes is not from 1 to ${most}, half the ring less 4`)
     }
-    const need: i32 = ringRecordBytes(n)
-    const at: i32 = toI32(this.tail & toI64(this.capacity - 1))
-    // The rest of the lap is padding when the record would cross the end.
-    const pad: i32 = need <= this.capacity - at ? 0 : this.capacity - at
-    const end: i64 = this.tail + toI64(pad + need)
-    if (end - this.seenHead > toI64(this.capacity)) {
-      this.seenHead = this.region.loadI64(this.base + RING_HEAD_AT, ACQUIRE)
-      if (end - this.seenHead > toI64(this.capacity)) {
+    const need: i64 = ringRecordWide(n)
+    const mask: integer<0, 1073741823> = this.mask
+    const back: i32 = ~toI32(this.tail) & mask
+    // The rest of the lap, `back + 1` bytes, is padding when the record would cross the end.
+    const rest: i32 = back + 1
+    const pad: i32 = need <= toI64(rest) ? 0 : rest
+    const end: i64 = ringPos(ringPos(this.tail, toI64(pad)), need)
+    if (ringGap(end, this.seenHead) > toI64(this.capacity)) {
+      this.seenHead = this.region.loadI64(this.headAt, ACQUIRE)
+      if (ringGap(end, this.seenHead) > toI64(this.capacity)) {
         const none: u8[] = this.emptyWindow(this.wnd)
         this.wnd = none
         return none
       }
     }
-    const from: i32 = pad > 0 ? 0 : at
-    const w: u8[] = this.region.lend(this.base + RING_DATA_AT + from + 4, n, this.wnd)
+    const last: integer<0, 2147483647> = this.lastAt
+    const lengthWord: i32 = pad > 0 ? this.dataAt : last - back
+    const w: u8[] = this.region.lend(ringAdd(lengthWord, 4), n, this.wnd)
     this.wnd = w
     this.reserved = n
     this.reservedPad = pad
@@ -409,14 +541,14 @@ export class SpscRing {
       panic(`nish/sync/ring: commit of ${len} bytes from a reservation of ${n}`)
     }
     this.endReservation("commit")
-    const mask: i32 = this.capacity - 1
-    const data: i32 = this.base + RING_DATA_AT
-    const at: i32 = toI32(this.tail & toI64(mask))
+    const last: integer<0, 2147483647> = this.lastAt
+    const mask: integer<0, 1073741823> = this.mask
+    const here: i32 = last - (~toI32(this.tail) & mask)
     if (this.reservedPad > 0) {
-      this.region.storeI32(data + at, RING_SKIP, RELAXED)
+      this.region.storeI32(here, RING_SKIP, RELAXED)
     }
-    this.region.storeI32(this.reservedPad > 0 ? data : data + at, len, RELAXED)
-    this.publish(this.tail + toI64(this.reservedPad + ringRecordBytes(len)))
+    this.region.storeI32(this.reservedPad > 0 ? this.dataAt : here, len, RELAXED)
+    this.publish(ringPos(ringPos(this.tail, toI64(this.reservedPad)), ringRecordWide(len)))
   }
 
   /** Drops the open reservation, publishing nothing; panics without one. */
@@ -429,7 +561,7 @@ export class SpscRing {
     if (this.head !== this.seenTail) {
       return true
     }
-    this.seenTail = this.region.loadI64(this.base + RING_TAIL_AT, order)
+    this.seenTail = this.region.loadI64(this.tailAt, order)
     return this.head !== this.seenTail
   }
 
@@ -439,17 +571,18 @@ export class SpscRing {
    * `found` is set to where that record is.
    */
   private lengthAt(pos: i64, end: i64): i32 {
-    const mask: i32 = this.capacity - 1
-    const data: i32 = this.base + RING_DATA_AT
+    const mask: integer<0, 1073741823> = this.mask
+    const last: integer<0, 2147483647> = this.lastAt
     let at: i64 = pos
-    let len: i32 = this.region.loadI32(data + toI32(pos & toI64(mask)), RELAXED)
+    const back: i32 = ~toI32(pos) & mask
+    let len: i32 = this.region.loadI32(last - back, RELAXED)
     if (len === RING_SKIP) {
-      at = pos + toI64(this.capacity - toI32(pos & toI64(mask)))
-      len = this.region.loadI32(data + toI32(at & toI64(mask)), RELAXED)
+      // The rest of the lap, `back + 1` bytes, is padding.
+      at = ringPos(pos, toI64(back + 1))
+      len = this.region.loadI32(this.dataAt, RELAXED)
     }
-    // The capacity first: a length a broken producer wrote near 2^31 would
-    // overflow the rounding below and panic with the wrong reason.
-    if (len < 0 || len > this.capacity - 4 || toI64(ringRecordBytes(len)) > end - at) {
+    // A length past `capacity - 4` (`mask - 3`) needs more than `capacity` bytes.
+    if (len < 0 || len > mask - 3 || ringRecordWide(len) > ringGap(end, at)) {
       panic(`nish/sync/ring: a record of length ${len} at position ${at}: the ring is corrupt`)
     }
     this.found = at
@@ -465,13 +598,14 @@ export class SpscRing {
 
   /** Copies the record at `pos`, `len` bytes, into `dst` at `off`. */
   private copyOut(pos: i64, len: i32, dst: u8[], off: i32): void {
-    const mask: i32 = this.capacity - 1
-    const data: i32 = this.base + RING_DATA_AT
-    const from: i32 = toI32((pos + 4) & toI64(mask))
-    const first: i32 = len < this.capacity - from ? len : this.capacity - from
-    this.region.read(data + from, dst, off, first)
+    const mask: integer<0, 1073741823> = this.mask
+    const fromBack: i32 = ((~toI32(pos) & mask) - 4) & mask
+    const room: i32 = fromBack + 1
+    const first: i32 = len < room ? len : room
+    const last: integer<0, 2147483647> = this.lastAt
+    this.region.read(last - fromBack, dst, off, first)
     if (first < len) {
-      this.region.read(data, dst, off + first, len - first)
+      this.region.read(this.dataAt, dst, ringAdd(off, first), ringSub(len, first))
     }
   }
 
@@ -493,12 +627,12 @@ export class SpscRing {
       return RING_EMPTY
     }
     const len: i32 = this.lengthAt(this.head, this.seenTail)
-    if (len > toI32(dst.length) - off) {
+    if (toI64(len) + toI64(off) > toI64(dst.length)) {
       return RING_TOO_SMALL
     }
     this.copyOut(this.found, len, dst, off)
-    this.head = this.found + toI64(ringRecordBytes(len))
-    this.region.storeI64(this.base + RING_HEAD_AT, this.head, RELEASE)
+    this.head = ringPos(this.found, ringRecordWide(len))
+    this.region.storeI64(this.headAt, this.head, RELEASE)
     return len
   }
 
@@ -520,13 +654,13 @@ export class SpscRing {
     this.notPeeked("popBatch")
     // Always the producer's position now, not the cache: a cache that still
     // holds a record would hide every one pushed since it was loaded.
-    this.seenTail = this.region.loadI64(this.base + RING_TAIL_AT, ACQUIRE)
+    this.seenTail = this.region.loadI64(this.tailAt, ACQUIRE)
     let count: i32 = 0
     let used: i32 = 0
     let pos: i64 = this.head
     while (count < toI32(lens.length) && pos !== this.seenTail) {
       const len: i32 = this.lengthAt(pos, this.seenTail)
-      if (len > toI32(dst.length) - used) {
+      if (toI64(len) + toI64(used) > toI64(dst.length)) {
         break
       }
       this.copyOut(this.found, len, dst, used)
@@ -534,12 +668,12 @@ export class SpscRing {
         lens[count] = len
       }
       count = count + 1
-      used = used + len
-      pos = this.found + toI64(ringRecordBytes(len))
+      used = ringAdd(used, len)
+      pos = ringPos(this.found, ringRecordWide(len))
     }
     if (count > 0) {
       this.head = pos
-      this.region.storeI64(this.base + RING_HEAD_AT, pos, RELEASE)
+      this.region.storeI64(this.headAt, pos, RELEASE)
     }
     return count
   }
@@ -577,7 +711,7 @@ export class SpscRing {
       if (waitMs === 0) {
         return RING_EMPTY
       }
-      this.region.storeI32(this.base + RING_SLEEP_AT, RING_ASLEEP, SEQ_CST)
+      this.region.storeI32(ringAdd(this.base, RING_SLEEP_AT), RING_ASLEEP, SEQ_CST)
       if (!ringSleep(this.region, this.base, this.ready(SEQ_CST), waitMs)) {
         return SHM_UNSUPPORTED
       }
@@ -605,15 +739,17 @@ export class SpscRing {
       return none
     }
     const len: i32 = this.lengthAt(this.head, this.seenTail)
-    const from: i32 = toI32((this.found + toI64(4)) & toI64(this.capacity - 1))
-    if (len === 0 || len > this.capacity - from) {
+    const mask: integer<0, 1073741823> = this.mask
+    const fromBack: i32 = ((~toI32(this.found) & mask) - 4) & mask
+    if (len === 0 || len > fromBack + 1) {
       const none: u8[] = this.emptyWindow(this.view)
       this.view = none
       return none
     }
-    const r: u8[] = this.region.lend(this.base + RING_DATA_AT + from, len, this.view)
+    const last: integer<0, 2147483647> = this.lastAt
+    const r: u8[] = this.region.lend(last - fromBack, len, this.view)
     this.view = r
-    this.peekedEnd = this.found + toI64(ringRecordBytes(len))
+    this.peekedEnd = ringPos(this.found, ringRecordWide(len))
     return r
   }
 
@@ -629,7 +765,7 @@ export class SpscRing {
     this.region.giveBack(r)
     this.head = this.peekedEnd
     this.peekedEnd = -1
-    this.region.storeI64(this.base + RING_HEAD_AT, this.head, RELEASE)
+    this.region.storeI64(this.headAt, this.head, RELEASE)
   }
 }
 
@@ -657,12 +793,12 @@ export const initSpscRing = (region: SharedRegion, base: i32, capacity: i32, doo
     panic(`nish/sync/ring: an SPSC ring's capacity is a power of two from 8, not ${capacity}`)
   }
   ringCheckPlace(region, base, toI64(spscRingBytes(capacity)), "an SPSC ring")
-  region.storeI32(base + RING_SIZE_AT, capacity, RELAXED)
-  region.storeI32(base + RING_BELL_AT, doorbell ? toI32(1) : toI32(0), RELAXED)
-  region.storeI64(base + RING_TAIL_AT, toI64(0), RELAXED)
-  region.storeI64(base + RING_HEAD_AT, toI64(0), RELAXED)
-  region.storeI32(base + RING_SLEEP_AT, RING_AWAKE, RELAXED)
-  region.storeI32(base + RING_MAGIC_AT, RING_SPSC_MAGIC, RELEASE)
+  region.storeI32(ringAdd(base, RING_SIZE_AT), capacity, RELAXED)
+  region.storeI32(ringAdd(base, RING_BELL_AT), doorbell ? toI32(1) : toI32(0), RELAXED)
+  region.storeI64(ringAdd(base, RING_TAIL_AT), toI64(0), RELAXED)
+  region.storeI64(ringAdd(base, RING_HEAD_AT), toI64(0), RELAXED)
+  region.storeI32(ringAdd(base, RING_SLEEP_AT), RING_AWAKE, RELAXED)
+  region.storeI32(ringAdd(base, RING_MAGIC_AT), RING_SPSC_MAGIC, RELEASE)
   return new SpscRing(region, base)
 }
 
@@ -672,22 +808,27 @@ export const initSpscRing = (region: SharedRegion, base: i32, capacity: i32, doo
  * of it that the init function makes last.
  * @param region the region the ring lives in, as this process mapped it
  * @param base the byte offset of the ring's header, a multiple of 64 inside
- *   the region; anything else panics, and so does a ring whose data would run
- *   past the region's end
+ *   the region
  * @returns a new `SpscRing` that starts from both positions as the header
- *   holds them now, or the reason there is no ring at `base`: no SPSC magic,
- *   or a capacity no `initSpscRing` writes
+ *   holds them now, or the reason there is no ring at `base`: a base that is
+ *   not a multiple of 64 in the region, no SPSC magic, a capacity no
+ *   `initSpscRing` writes, or data that would run past the region's end
  */
 export const attachSpscRing = (region: SharedRegion, base: i32): Result<SpscRing, string> => {
-  ringCheckPlace(region, base, toI64(RING_DATA_AT), "an SPSC ring")
-  if (region.loadI32(base + RING_MAGIC_AT, ACQUIRE) !== RING_SPSC_MAGIC) {
+  if (!ringFits(region, base, toI64(RING_DATA_AT))) {
+    return Err(ringPlaceError(region, base, toI64(RING_DATA_AT), "an SPSC ring"))
+  }
+  if (region.loadI32(ringAdd(base, RING_MAGIC_AT), ACQUIRE) !== RING_SPSC_MAGIC) {
     return Err(`no SPSC ring at ${base}`)
   }
-  const capacity: i32 = region.loadI32(base + RING_SIZE_AT, RELAXED)
+  const capacity: i32 = region.loadI32(ringAdd(base, RING_SIZE_AT), RELAXED)
   if (capacity < 8 || !ringIsPowerOfTwo(capacity)) {
     return Err(`the SPSC ring at ${base} has capacity ${capacity}`)
   }
-  ringCheckPlace(region, base, toI64(spscRingBytes(capacity)), "an SPSC ring")
+  const bytes: i64 = toI64(RING_DATA_AT) + toI64(capacity)
+  if (!ringFits(region, base, bytes)) {
+    return Err(ringPlaceError(region, base, bytes, "an SPSC ring"))
+  }
   return Ok(new SpscRing(region, base))
 }
 
@@ -708,6 +849,22 @@ export class MpscRing {
   private doorbell: boolean
   /** The consumer's position: records ever popped (this object's, as the consumer). */
   head: i64
+  /** `slots - 1`, which turns a position into a slot's index; 0 for a count no ring has. */
+  private mask: integer<0, 1073741823> = 0
+  /** The bytes from one slot to the next: its head and its payload. */
+  private stride: integer<0, 2147483647> = 0
+  /**
+   * The offsets of the last slot's sequence number, length word and payload.
+   * A slot is reached counting back from them by `(mask - index) * stride`
+   * bytes, with `ringBack` and `ringBackAt`.
+   */
+  private lastSeqAt: integer<0, 2147483647> = 0
+  private lastLenAt: integer<0, 2147483647> = 0
+  private lastPayloadAt: integer<0, 2147483647> = 0
+  /** The producers' position's offset in the region. */
+  private tailAt: i32 = 0
+  /** The consumer's position's offset in the region. */
+  private headAt: i32 = 0
 
   /**
    * Reads the header of the ring at `base`: its shape, its doorbell and the
@@ -720,25 +877,29 @@ export class MpscRing {
   constructor(region: SharedRegion, base: i32) {
     this.region = region
     this.base = base
-    this.slots = region.loadI32(base + RING_SIZE_AT, RELAXED)
-    this.slotBytes = region.loadI32(base + RING_SLOT_AT, RELAXED)
-    this.doorbell = region.loadI32(base + RING_BELL_AT, RELAXED) !== 0
-    this.head = region.loadI64(base + RING_HEAD_AT, ACQUIRE)
-  }
-
-  /** The offset of position `pos`'s slot. */
-  private slotAt(pos: i64): i32 {
-    const index: i32 = toI32(pos & toI64(this.slots - 1))
-    return this.base + RING_DATA_AT + index * (RING_SLOT_HEAD + this.slotBytes)
+    this.slots = region.loadI32(ringAdd(base, RING_SIZE_AT), RELAXED)
+    this.slotBytes = region.loadI32(ringAdd(base, RING_SLOT_AT), RELAXED)
+    const mask: i32 = ringSub(this.slots, 1)
+    this.mask = mask >= 0 && mask <= 1073741823 ? mask : 0
+    this.stride = ringFloor(ringAdd(RING_SLOT_HEAD, this.slotBytes))
+    this.lastSeqAt = ringFloor(ringAdd(ringAdd(base, RING_DATA_AT), ringMul(this.mask, this.stride)))
+    this.lastLenAt = ringFloor(ringAdd(this.lastSeqAt, 8))
+    this.lastPayloadAt = ringFloor(ringAdd(this.lastSeqAt, RING_SLOT_HEAD))
+    this.tailAt = ringAdd(base, RING_TAIL_AT)
+    this.headAt = ringAdd(base, RING_HEAD_AT)
+    this.doorbell = region.loadI32(ringAdd(base, RING_BELL_AT), RELAXED) !== 0
+    this.head = region.loadI64(this.headAt, ACQUIRE)
   }
 
   /**
    * Queues `src[off, off + len)` as one record: false when every slot is
-   * taken now. A record longer than a slot panics. The producer claims a slot
-   * with a `RELAXED` compare-exchange on the enqueue position, after an
-   * `ACQUIRE` load of the slot's sequence number; it copies the record in and
-   * publishes it with one store of that number, `RELEASE`, or `SEQ_CST`
-   * followed by the doorbell check on a doorbell ring.
+   * taken now. A record longer than a slot panics, and so does an enqueue
+   * position a peer wrote back; `offer` answers them as `RING_TOO_LONG` and
+   * `RING_CORRUPT` instead. The producer claims a slot with a `RELAXED`
+   * compare-exchange on the enqueue position, after an `ACQUIRE` load of the
+   * slot's sequence number; it copies the record in and publishes it with one
+   * store of that number, `RELEASE`, or `SEQ_CST` followed by the doorbell
+   * check on a doorbell ring.
    * @param src the bytes to queue
    * @param off where in `src` the record starts
    * @param len the record's length in bytes, from 0 to `slotBytes`; a range
@@ -747,56 +908,101 @@ export class MpscRing {
    *   take has not been freed by the consumer yet (nothing is written)
    */
   tryPush(src: readonly u8[], off: i32, len: i32): boolean {
-    if (len < 0 || len > this.slotBytes) {
+    const rc: i32 = this.offer(src, off, len)
+    if (rc === RING_TOO_LONG) {
       panic(`nish/sync/ring: a record of ${len} bytes does not fit a slot of ${this.slotBytes}`)
     }
-    const tailAt: i32 = this.base + RING_TAIL_AT
+    if (rc === RING_CORRUPT) {
+      panic("nish/sync/ring: the enqueue position went backwards: the ring is corrupt")
+    }
+    return rc === 0
+  }
+
+  /**
+   * `tryPush`, with a record too long for a slot answered rather than a
+   * panic, for a caller built with `--deny-panics` or one whose lengths come
+   * from outside. It claims and publishes the slot exactly as `tryPush` does.
+   * @param src the bytes to queue
+   * @param off where in `src` the record starts
+   * @param len the record's length in bytes, from 0 to `slotBytes`; a range
+   *   outside `src` panics, in `SharedRegion.write`
+   * @returns 0 when the record is queued, `RING_FULL` when the slot it would
+   *   take has not been freed by the consumer yet, `RING_TOO_LONG` for a
+   *   length outside `[0, slotBytes]`, or `RING_CORRUPT` when the enqueue
+   *   position in the header went backwards, which no producer does; nothing
+   *   is written unless it is 0
+   */
+  offer(src: readonly u8[], off: i32, len: i32): i32 {
+    if (len < 0 || len > this.slotBytes) {
+      return RING_TOO_LONG
+    }
+    const tailAt: i32 = this.tailAt
     let pos: i64 = this.region.loadI64(tailAt, RELAXED)
     while (true) {
-      const seq: i64 = this.region.loadI64(this.slotAt(pos), ACQUIRE)
+      const seq: i64 = this.region.loadI64(
+        ringBackAt(this.lastSeqAt, ringBack(pos, this.mask), this.stride),
+        ACQUIRE
+      )
       if (seq === pos) {
-        const seen: i64 = this.region.compareExchangeI64(tailAt, pos, pos + 1, RELAXED)
+        const seen: i64 = this.region.compareExchangeI64(tailAt, pos, ringPos(pos, toI64(1)), RELAXED)
         if (seen === pos) {
           break
         }
         pos = seen
       } else if (seq < pos) {
-        return false
+        return RING_FULL
       } else {
-        pos = this.region.loadI64(tailAt, RELAXED)
+        // A slot one lap on means some producer moved the position past
+        // `pos`, and producers only move it forward: one that reads `pos`
+        // again was written back by something that is no producer.
+        const again: i64 = this.region.loadI64(tailAt, RELAXED)
+        if (again === pos) {
+          return RING_CORRUPT
+        }
+        pos = again
       }
     }
-    const slot: i32 = this.slotAt(pos)
-    this.region.storeI32(slot + 8, len, RELAXED)
-    this.region.write(slot + RING_SLOT_HEAD, src, off, len)
+    const by: integer<0, 1073741823> = ringBack(pos, this.mask)
+    const slot: i32 = ringBackAt(this.lastSeqAt, by, this.stride)
+    this.region.storeI32(ringBackAt(this.lastLenAt, by, this.stride), len, RELAXED)
+    this.region.write(ringBackAt(this.lastPayloadAt, by, this.stride), src, off, len)
     if (this.doorbell) {
-      this.region.storeI64(slot, pos + 1, SEQ_CST)
+      this.region.storeI64(slot, ringPos(pos, toI64(1)), SEQ_CST)
       ringRing(this.region, this.base)
     } else {
-      this.region.storeI64(slot, pos + 1, RELEASE)
+      this.region.storeI64(slot, ringPos(pos, toI64(1)), RELEASE)
     }
-    return true
+    return 0
   }
 
   /** Whether the slot at the consumer's position is filled. */
   private ready(order: i32): boolean {
-    return this.region.loadI64(this.slotAt(this.head), order) === this.head + 1
+    return (
+      this.region.loadI64(ringBackAt(this.lastSeqAt, ringBack(this.head, this.mask), this.stride), order) ===
+      ringPos(this.head, toI64(1))
+    )
   }
 
   /** Empties the consumer's slot for the producer one lap on. */
   private release(slot: i32): void {
-    this.region.storeI64(slot, this.head + toI64(this.slots), RELEASE)
-    this.head = this.head + 1
-    this.region.storeI64(this.base + RING_HEAD_AT, this.head, RELAXED)
+    this.region.storeI64(slot, ringPos(this.head, toI64(this.slots)), RELEASE)
+    this.head = ringPos(this.head, toI64(1))
+    this.region.storeI64(this.headAt, this.head, RELAXED)
   }
 
-  /** The length in the consumer's slot, checked against the slot. */
-  private lengthAt(slot: i32): i32 {
-    const len: i32 = this.region.loadI32(slot + 8, RELAXED)
-    if (len < 0 || len > this.slotBytes) {
-      panic(`nish/sync/ring: a record of length ${len} at position ${this.head}: the ring is corrupt`)
-    }
-    return len
+  /** The length in the consumer's slot, whose length word is at `at`, or `RING_CORRUPT` for one no producer writes. */
+  private lengthAt(at: i32): i32 {
+    const len: i32 = this.region.loadI32(at, RELAXED)
+    return len < 0 || len > this.slotBytes ? RING_CORRUPT : len
+  }
+
+  /** The panic `tryPop` and `popWait` give for a slot `take` found corrupt. */
+  private corrupt(): void {
+    const len: i32 = this.region.loadI32(
+      ringBackAt(this.lastLenAt, ringBack(this.head, this.mask), this.stride),
+      RELAXED
+    )
+    panic(`nish/sync/ring: a record of length ${len} at position ${this.head}: the ring is corrupt`)
   }
 
   /**
@@ -811,16 +1017,36 @@ export class MpscRing {
    *   `RING_TOO_SMALL`
    */
   tryPop(dst: u8[], off: i32): i32 {
+    const n: i32 = this.take(dst, off)
+    if (n === RING_CORRUPT) {
+      this.corrupt()
+    }
+    return n
+  }
+
+  /**
+   * `tryPop`, with a slot another process scribbled on answered as
+   * `RING_CORRUPT` rather than a panic, for a caller built with
+   * `--deny-panics`. The loads and stores are `tryPop`'s.
+   * @param dst the buffer the record is copied into
+   * @param off where in `dst` the record's first byte goes
+   * @returns the record's length in bytes, or `RING_EMPTY`,
+   *   `RING_TOO_SMALL` (it stays queued) or `RING_CORRUPT` (nothing moves)
+   */
+  take(dst: u8[], off: i32): i32 {
     if (!this.ready(ACQUIRE)) {
       return RING_EMPTY
     }
-    const slot: i32 = this.slotAt(this.head)
-    const len: i32 = this.lengthAt(slot)
-    if (len > toI32(dst.length) - off) {
+    const by: integer<0, 1073741823> = ringBack(this.head, this.mask)
+    const len: i32 = this.lengthAt(ringBackAt(this.lastLenAt, by, this.stride))
+    if (len === RING_CORRUPT) {
+      return RING_CORRUPT
+    }
+    if (toI64(len) + toI64(off) > toI64(dst.length)) {
       return RING_TOO_SMALL
     }
-    this.region.read(slot + RING_SLOT_HEAD, dst, off, len)
-    this.release(slot)
+    this.region.read(ringBackAt(this.lastPayloadAt, by, this.stride), dst, off, len)
+    this.release(ringBackAt(this.lastSeqAt, by, this.stride))
     return len
   }
 
@@ -841,18 +1067,21 @@ export class MpscRing {
     let count: i32 = 0
     let used: i32 = 0
     while (count < toI32(lens.length) && this.ready(ACQUIRE)) {
-      const slot: i32 = this.slotAt(this.head)
-      const len: i32 = this.lengthAt(slot)
-      if (len > toI32(dst.length) - used) {
+      const by: integer<0, 1073741823> = ringBack(this.head, this.mask)
+      const len: i32 = this.lengthAt(ringBackAt(this.lastLenAt, by, this.stride))
+      if (len === RING_CORRUPT) {
+        this.corrupt()
+      }
+      if (toI64(len) + toI64(used) > toI64(dst.length)) {
         break
       }
-      this.region.read(slot + RING_SLOT_HEAD, dst, used, len)
-      this.release(slot)
+      this.region.read(ringBackAt(this.lastPayloadAt, by, this.stride), dst, used, len)
+      this.release(ringBackAt(this.lastSeqAt, by, this.stride))
       if (count >= 0 && count < toI32(lens.length)) {
         lens[count] = len
       }
       count = count + 1
-      used = used + len
+      used = ringAdd(used, len)
     }
     return count
   }
@@ -872,10 +1101,30 @@ export class MpscRing {
    *   `SHM_UNSUPPORTED`
    */
   popWait(dst: u8[], off: i32, timeoutMs: i32): i32 {
+    const n: i32 = this.takeWait(dst, off, timeoutMs)
+    if (n === RING_CORRUPT) {
+      this.corrupt()
+    }
+    return n
+  }
+
+  /**
+   * `popWait` on `take`: a slot another process scribbled on ends the wait
+   * as `RING_CORRUPT` rather than a panic, for a caller built with
+   * `--deny-panics`. It polls and sleeps exactly as `popWait` does.
+   * @param dst the buffer the record is copied into
+   * @param off where in `dst` the record's first byte goes
+   * @param timeoutMs the longest wait in milliseconds, from the call; 0 polls
+   *   one round, negative waits with no limit
+   * @returns what `take` answers for the record (its length,
+   *   `RING_TOO_SMALL` or `RING_CORRUPT`), `RING_EMPTY` when the time ran
+   *   out, or `SHM_UNSUPPORTED`
+   */
+  takeWait(dst: u8[], off: i32, timeoutMs: i32): i32 {
     const deadline: i64 = ringDeadline(timeoutMs)
     while (true) {
       for (let i: i32 = 0; i < RING_SPINS; i++) {
-        const n: i32 = this.tryPop(dst, off)
+        const n: i32 = this.take(dst, off)
         if (n !== RING_EMPTY) {
           return n
         }
@@ -887,7 +1136,7 @@ export class MpscRing {
       if (waitMs === 0) {
         return RING_EMPTY
       }
-      this.region.storeI32(this.base + RING_SLEEP_AT, RING_ASLEEP, SEQ_CST)
+      this.region.storeI32(ringAdd(this.base, RING_SLEEP_AT), RING_ASLEEP, SEQ_CST)
       if (!ringSleep(this.region, this.base, this.ready(SEQ_CST), waitMs)) {
         return SHM_UNSUPPORTED
       }
@@ -923,29 +1172,61 @@ export const initMpscRing = (
   slotBytes: i32,
   doorbell: boolean
 ): MpscRing => {
+  const made: Result<MpscRing, string> = tryInitMpscRing(region, base, slots, slotBytes, doorbell)
+  if (made.isErr()) {
+    panic(made.error)
+  }
+  return made.value
+}
+
+/** `mpscRingBytes` in i64, where the most any i32 shape takes is far below 2^63. */
+const mpscRingBytesWide = (slots: i32, slotBytes: i32): i64 =>
+  toI64(RING_DATA_AT) + toI64(slots) * toI64(RING_SLOT_HEAD) + toI64(slots) * toI64(slotBytes)
+
+/**
+ * `initMpscRing`, with a shape or a place it cannot use answered as an `Err`
+ * rather than a panic, for a caller built with `--deny-panics` or one whose
+ * shape comes from outside. It writes the header exactly as `initMpscRing`
+ * does, and writes nothing when it answers an `Err`.
+ * @param region the region the ring lives in
+ * @param base the byte offset of the ring's header, a multiple of 64 with
+ *   `mpscRingBytes(slots, slotBytes)` bytes of the region from it
+ * @param slots how many records the ring holds at once, a power of two from 2
+ * @param slotBytes the longest record, in bytes, a multiple of 8 from 8
+ * @param doorbell whether a consumer's `popWait` may sleep on Linux's futex,
+ *   at the cost of a `SEQ_CST` store and load on every push
+ * @returns a new `MpscRing` on the empty ring, or the message
+ *   `initMpscRing` would panic with
+ */
+export const tryInitMpscRing = (
+  region: SharedRegion,
+  base: i32,
+  slots: i32,
+  slotBytes: i32,
+  doorbell: boolean
+): Result<MpscRing, string> => {
   if (slots < 2 || !ringIsPowerOfTwo(slots) || slotBytes < 8 || slotBytes % 8 !== 0) {
-    panic(
+    return Err(
       `nish/sync/ring: an MPSC ring has a power of two from 2 slots of a multiple of 8 bytes, not ${slots} of ${slotBytes}`
     )
   }
-  ringCheckPlace(
-    region,
-    base,
-    toI64(RING_DATA_AT) + toI64(slots) * toI64(RING_SLOT_HEAD + slotBytes),
-    "an MPSC ring"
-  )
-  region.storeI32(base + RING_SIZE_AT, slots, RELAXED)
-  region.storeI32(base + RING_SLOT_AT, slotBytes, RELAXED)
-  region.storeI32(base + RING_BELL_AT, doorbell ? toI32(1) : toI32(0), RELAXED)
-  region.storeI64(base + RING_TAIL_AT, toI64(0), RELAXED)
-  region.storeI64(base + RING_HEAD_AT, toI64(0), RELAXED)
-  region.storeI32(base + RING_SLEEP_AT, RING_AWAKE, RELAXED)
-  const stride: i32 = RING_SLOT_HEAD + slotBytes
-  for (let i: i32 = 0; i < slots; i++) {
-    region.storeI64(base + RING_DATA_AT + i * stride, toI64(i), RELAXED)
+  const bytes: i64 = mpscRingBytesWide(slots, slotBytes)
+  if (!ringFits(region, base, bytes)) {
+    return Err(ringPlaceError(region, base, bytes, "an MPSC ring"))
   }
-  region.storeI32(base + RING_MAGIC_AT, RING_MPSC_MAGIC, RELEASE)
-  return new MpscRing(region, base)
+  region.storeI32(ringAdd(base, RING_SIZE_AT), slots, RELAXED)
+  region.storeI32(ringAdd(base, RING_SLOT_AT), slotBytes, RELAXED)
+  region.storeI32(ringAdd(base, RING_BELL_AT), doorbell ? toI32(1) : toI32(0), RELAXED)
+  region.storeI64(ringAdd(base, RING_TAIL_AT), toI64(0), RELAXED)
+  region.storeI64(ringAdd(base, RING_HEAD_AT), toI64(0), RELAXED)
+  region.storeI32(ringAdd(base, RING_SLEEP_AT), RING_AWAKE, RELAXED)
+  const stride: i32 = ringAdd(RING_SLOT_HEAD, slotBytes)
+  const data: i32 = ringAdd(base, RING_DATA_AT)
+  for (let i: i32 = 0; i < slots; i++) {
+    region.storeI64(ringAdd(data, ringMul(i, stride)), toI64(i), RELAXED)
+  }
+  region.storeI32(ringAdd(base, RING_MAGIC_AT), RING_MPSC_MAGIC, RELEASE)
+  return Ok(new MpscRing(region, base))
 }
 
 /**
@@ -954,27 +1235,27 @@ export const initMpscRing = (
  * of it that the init function makes last.
  * @param region the region the ring lives in, as this process mapped it
  * @param base the byte offset of the ring's header, a multiple of 64 inside
- *   the region; anything else panics, and so does a ring whose slots would
- *   run past the region's end
+ *   the region
  * @returns a new `MpscRing` that starts from the consumer's position as the
- *   header holds it now, or the reason there is no ring at `base`: no MPSC
- *   magic, or a shape no `initMpscRing` writes
+ *   header holds it now, or the reason there is no ring at `base`: a base
+ *   that is not a multiple of 64 in the region, no MPSC magic, a shape no
+ *   `initMpscRing` writes, or slots that would run past the region's end
  */
 export const attachMpscRing = (region: SharedRegion, base: i32): Result<MpscRing, string> => {
-  ringCheckPlace(region, base, toI64(RING_DATA_AT), "an MPSC ring")
-  if (region.loadI32(base + RING_MAGIC_AT, ACQUIRE) !== RING_MPSC_MAGIC) {
+  if (!ringFits(region, base, toI64(RING_DATA_AT))) {
+    return Err(ringPlaceError(region, base, toI64(RING_DATA_AT), "an MPSC ring"))
+  }
+  if (region.loadI32(ringAdd(base, RING_MAGIC_AT), ACQUIRE) !== RING_MPSC_MAGIC) {
     return Err(`no MPSC ring at ${base}`)
   }
-  const slots: i32 = region.loadI32(base + RING_SIZE_AT, RELAXED)
-  const slotBytes: i32 = region.loadI32(base + RING_SLOT_AT, RELAXED)
+  const slots: i32 = region.loadI32(ringAdd(base, RING_SIZE_AT), RELAXED)
+  const slotBytes: i32 = region.loadI32(ringAdd(base, RING_SLOT_AT), RELAXED)
   if (slots < 2 || !ringIsPowerOfTwo(slots) || slotBytes < 8 || slotBytes % 8 !== 0) {
     return Err(`the MPSC ring at ${base} has ${slots} slots of ${slotBytes} bytes`)
   }
-  ringCheckPlace(
-    region,
-    base,
-    toI64(RING_DATA_AT) + toI64(slots) * toI64(RING_SLOT_HEAD + slotBytes),
-    "an MPSC ring"
-  )
+  const bytes: i64 = mpscRingBytesWide(slots, slotBytes)
+  if (!ringFits(region, base, bytes)) {
+    return Err(ringPlaceError(region, base, bytes, "an MPSC ring"))
+  }
   return Ok(new MpscRing(region, base))
 }

@@ -438,20 +438,49 @@ Wall time on a virtual machine moves by more than a codegen regression of a few
 percent, so a regression can hide in the noise of the table above. What the
 compiler emits is also caught by a number that does not move:
 the instructions each program executes, counted by valgrind's cachegrind.
-`bench/instructions.json` holds one count for each of the thirty-four programs: the
+`bench/instructions.json` holds one count for each of the seventy programs: the
 first eight above (`treesum` is not counted), the four map layout prototypes, the three `Map` measurements,
-the seven AWFY ports, nine crypto kernels and three programs that drive the
+the seven AWFY ports, twelve crypto kernels (the nine of
+`bench/crypto/`'s families with HMAC-SHA-256 and HKDF-SHA-256, and
+`bench/jwt-verify`'s HS256 `verify`) and thirty-four programs that drive the
 std/ modules the panic ratchet counts (`std-threads`, `std-json-typed`,
-`std-cli-args`; `--only std` names them, and the pool is pinned to one thread
+`std-cli-args`, `std-http1`, `std-router`, `std-ring`, `std-net-quic-packet`, `std-net-tls-record`,
+`std-net-dns-message`, `std-net-http2-frame`, `pg-codec` and `pg-carrier`
+for the PostgreSQL client, and `std-compress-deflate`, `std-compress-inflate`,
+`std-compress-checksum` and `std-compress-gzip` for `nish/compress`, which all
+read the same 64 KiB of generated text, and `std-term-frame`, `std-raster` and `std-synth` for
+the terminal's `Screen`, `nish/raster`, `nish/synth` and the `nish/host` modules
+a browser game draws and plays through, `std-temporal-arith`, `std-temporal-format` and
+`std-temporal-parse` for `nish/temporal`'s arithmetic, writers and readers, `std-base64-encode` for
+`nish/base64`, `std-math-kernel` for `nish/math`'s kernels and exact decimal readers, `std-yaml-parse` for
+`nish/yaml`'s parser, `std-yaml-json` for `nish/yaml-json`, `nish/yaml-write` and `nish/yaml-lines`, and
+`std-json-equal` for `nish/json-equal` over `nish/json-value`, `std-json-value-parse`,
+`std-json-value-reuse` and `std-json-value-read` for a `nish/json-value` document grown from
+empty, grown again in place and read back node by node, `std-yaml-json-load` for
+`YamlJsonLoader` filling a fresh document from anchored and merged YAML, `std-regex` for
+`nish/regex`'s compile, `test` and `findAll` with and without a literal prefix, and `std-text`
+for `nish/text`'s `splitLines`, `trim` and `indexOfAny`, and `json-feed` for twenty-object feeds written
+from `copyBytes` fragments, `jsonPutString` and `putDecimalI32`; `--only std` names them, and the pool is pinned to one thread
 with `NISH_NUM_THREADS=1` so a runner's core count does not move the count). `npm test`
 fails when any of them runs more than 0.1% above its count.
 
+Every git-tracked `std/` module is either reached by one of those programs or
+listed in `bench/instructions-exempt.txt`, one `std/<module>.ts: <reason>` a line:
+`node tests/run.js instruction-coverage` compiles each program
+`node bench/run.mjs --entries` names, with its `.args`, reads the `std/` files
+its `--emit-panics` report names (so a module only an implicit load brings in,
+`nish/collections` for a `Map`, counts), and fails naming every module neither
+reached nor listed. `nish/regex` and `nish/collections` must be reached, never
+listed. The file only shrinks: a line with no real reason, a line whose module a
+program now reaches, and a longer list than the check pins all fail.
+
 ```bash
-node bench/run.mjs --instructions            # count all thirty-four and print them against the baseline
+node bench/run.mjs --instructions            # count all seventy and print them against the baseline
 node bench/run.mjs --instructions --check    # ...and exit 1 when one is more than the tolerance above it
 node bench/run.mjs --instructions --update   # rewrite the counts in bench/instructions.json
+node bench/run.mjs --instructions --update --raise fib --why "..."   # ...letting fib rise, recorded in `raises`
 node bench/run.mjs --instructions --runs 3   # count each three times; the spread column should read 0
-node bench/run.mjs --instructions --only Queens,fib   # a subset (`awfy` names the seven ports, `maps` the four prototypes, `crypto` the nine kernels)
+node bench/run.mjs --instructions --only Queens,fib   # a subset (`awfy` names the seven ports, `maps` the four prototypes, `crypto` the twelve kernels)
 ```
 
 Each program is built as the timing mode builds it: `--profile speed`, the
@@ -495,7 +524,9 @@ from one host to the next is pinned instead:
   `runtime/runtime-simd.c` to their SSE2 path, and `NISH_AES`, `NISH_CHACHA20`
   and `NISH_SHA256` set to `soft` send the crypto kernels to their portable
   code (`PINNED_SIMD` and `PINNED_CRYPTO` in `bench/run.mjs`), whatever AES,
-  AVX2 or SHA instructions the host has.
+  AVX2 or SHA instructions the host has. `NISH_CRC32` and `NISH_ADLER32` set
+  to `soft` (`PINNED_CHECKSUM`) send CRC-32 and Adler-32 to the Nish walks of
+  `std/compress/checksum.ts` instead of a carry-less multiply or vector kernel.
 - **The hash key.** A string-keyed `Map` or `Set` seeds its SipHash key from
   `getentropy` before `main`, and each key lays the same strings out
   differently. Unpinned, map-presize counted from 70,038,447 to 70,286,417
@@ -536,14 +567,64 @@ If one does not, it exits 2 and names the count it misread.
 **Raising a baseline.** `--update` writes the counts it measured, the valgrind
 version and the commit, and leaves the sizes and the tolerance alone. The
 file-level `commit` and `valgrind` describe every count, so only an update of
-all thirty-four restamps them. `--update --only Queens` stamps a `commit` and
+all seventy restamps them. `--update --only Queens` stamps a `commit` and
 `valgrind` on the Queens entry alone, and the next full update clears them. Those two
-are edited by hand. A pull request that runs `--update` shows the table it
-printed, the old count against the new one for every benchmark it moves, and
-says in its body **why** each count went up: what the compiler now does that it
-did not, and why that is worth the instructions. A count that goes up with no
-reason given is a regression, whatever the timing table says. Resizing a program
-changes its count as well, so a resize is its own update and says so.
+are edited by hand. A count falls, or appears for a new row with no stored
+count, without anything more. A count can rise only when it is named:
+
+```bash
+node bench/run.mjs --instructions --update --only fib --raise fib --why "inlines the bounds check it used to call" --pr 2450
+```
+
+`--update` refuses, writes nothing and exits 1 when a count rises above its
+baseline by more than the tolerance and `--raise` does not name its row, or
+when `--raise` names a row the update does not raise. `--raise` takes a comma
+list and needs `--why`, and `--pr` is optional. Each raise it writes appends an
+entry to the file's `raises`, one per line, like this made-up one:
+
+```json
+{ "row": "fib", "from": 410318065, "to": 412000000, "why": "inlines the bounds check it used to call", "pr": 2450 }
+```
+
+An entry with `"pr": null` is filled in once the pull request has a number.
+`bench/run.mjs` refuses a file whose `raises` is missing or holds an entry that
+is not that shape: `to` above `from`, a reason that is not blank, and `pr` a
+number or null. It also refuses a stored count that is not a positive integer. The pull request still shows the table `--update` printed and
+says in its body what the compiler now does that it did not, and why that is
+worth the instructions. Resizing a program changes its count as well, so a
+resize that raises one is a named raise of its own.
+
+The comparison looks for one entry from the base's count to the head's. Two
+updates in one pull request that raise the same row write two entries, A to B
+and then B to C, and neither is A to C. Restore the file from the base
+(`git checkout origin/main -- bench/instructions.json`) and run the update
+once more, so it writes a single entry from the base's count.
+
+`scripts/instruction-raises.mjs` holds a change to the file to that rule:
+
+```bash
+node scripts/instruction-raises.mjs <base.json> <head.json>
+```
+
+It prints each row's base count, head count and change as a Markdown table, to
+stdout and to `$GITHUB_STEP_SUMMARY` when that is set. It exits 1 when a row
+rose by more than the tolerance and the head's `raises` has no entry with that
+row and those exact `from` and `to` counts beyond the ones the base's `raises`
+already holds. An entry for an earlier raise of the same row does not cover a
+new one, even one between the same two counts after the row fell back: the
+update that raises it again appends a second entry. It also
+exits 1 when the head keeps a row but drops its count, which would let the
+count come back later as a new row. The tolerance is the smaller of the two
+files', so a change cannot widen its own band, and a head that widens it gets a
+line saying so. A fall, a change within the tolerance, a new row and a removed
+row are listed and pass. A file it cannot read, or one whose `tolerance`,
+`programs` or `raises` is malformed, exits 2. That includes a count that is not
+a positive integer. `tests/run.js`'s
+`instruction-raises` checks run it on the fixture pairs in
+`tests/fixtures/instruction-raises/`. They run `--update` on a temporary copy
+of this file through two test hooks: `--baseline <file>` reads and writes the
+copy, and `--counts <file>` supplies the measured counts, so neither valgrind
+nor a build is needed.
 
 **Where it runs.** `tests/run.js` runs `--instructions --check` with the compiler
 under test. The counts are only meaningful on x86-64 Linux, and valgrind does not
@@ -1241,9 +1322,9 @@ kernel time is the entry and exit. [`syscall-cost/`](syscall-cost/) answers it
 for the box it runs on:
 
 ```bash
-bash bench/syscall-cost/run.sh                     # 7 interleaved rounds of 10^6 calls
-bash bench/syscall-cost/run.sh --quick             # 3 rounds of 10^5, about a second
-bash bench/syscall-cost/run.sh --split 2.07 4.89   # also split a server's sys µs/request
+bash bench/syscall-cost/run.sh                # 7 rounds of 10^6 calls, then 5 server rounds of 5 s
+bash bench/syscall-cost/run.sh --quick        # 3 rounds of 10^5, then 1 server round of 2 s
+bash bench/syscall-cost/run.sh --entry-only   # the entry table alone, no server
 ```
 
 `run.sh` builds `entry.c` with the system `cc -O2`, prints the CPU, the
@@ -1265,65 +1346,76 @@ around it, and the rows' rounds are interleaved:
   figure is per call, a quarter of the round, and the TCP work per call is
   that less the `getppid` row.
 
-**Measured on 2026-10-30** at `ce8f92ce`, on a cloud container: Intel Xeon
-Processor @ 2.10 GHz, 4 logical CPUs, a KVM virtual machine (Firecracker),
-Linux 6.18.44, `mitigations=auto,no_guest_host,no_guest_guest`. Its
-vulnerabilities files read `Not affected` for everything but `spectre_v1`
-(usercopy/swapgs barriers), `spectre_v2` (Enhanced / Automatic IBRS, IBPB
-conditional, PBRSB-eIBRS SW sequence, BHI vulnerable) and `spec_store_bypass`
-(disabled via prctl); `meltdown` is not affected, so there is no KPTI page
-table switch on entry. Seven rounds of 10^6 calls, pinned to CPU 0:
+Then it splits a server's kernel time in the same run. It builds
+`http1-server.ts` and a byte-identical copy, counts each keep-alive scenario's
+syscalls a request with `node bench/http.mjs --syscalls`, and times both builds
+in one interleaved `bench/http.mjs` session. Each scenario's system CPU a
+request, read from `/proc/<pid>/stat`, splits into **(a)**, the syscalls a
+request × the `getppid` median, and **(b)**, the system time less (a). The
+copy's distance from the build is the noise band. That part needs `node`,
+`wrk`, `strace` and `build/nish`; `--entry-only` skips it.
+
+**Measured on 2026-11-27** on a cloud VM: Intel Xeon Processor @ 2.10 GHz,
+4 logical CPUs, a KVM virtual machine, Linux 6.18.44,
+`mitigations=auto,no_guest_host,no_guest_guest`. Its vulnerabilities files
+read `Not affected` for everything but `spectre_v1` (usercopy/swapgs
+barriers), `spectre_v2` (Enhanced / Automatic IBRS, IBPB conditional,
+PBRSB-eIBRS SW sequence, BHI vulnerable) and `spec_store_bypass` (disabled via
+prctl); `meltdown` is not affected, so there is no KPTI page table switch on
+entry. The bench code is that of this section's commit, the squash commit of
+the pull request that added the in-run split; the server was built by
+`build/nish` from `src/` at `9533b5d5`, that pull request's base, which it
+does not change. One `bash bench/syscall-cost/run.sh`, seven rounds of 10^6
+calls pinned to CPU 0:
 
 | call | median ns | min–max ns |
 | --- | ---: | ---: |
-| `getppid` (entry and exit) | 106.0 | 101.9–113.2 |
-| `recv`, nothing queued (`EAGAIN`) | 173.7 | 170.2–206.6 |
-| `setsockopt(TCP_QUICKACK, 0)` | 179.7 | 176.2–210.9 |
-| `getsockopt(TCP_INFO)` | 283.0 | 279.1–333.6 |
-| round `/plaintext`, per call | 778.8 | 747.9–788.0 |
-| round `/json`, per call | 759.2 | 739.5–891.2 |
-| TCP work per call, `/plaintext` | 672.8 | |
-| TCP work per call, `/json` | 653.2 | |
+| `getppid` (entry and exit) | 80.5 | 73.1–83.2 |
+| `recv`, nothing queued (`EAGAIN`) | 136.6 | 123.1–161.1 |
+| `setsockopt(TCP_QUICKACK, 0)` | 138.6 | 120.6–164.4 |
+| `getsockopt(TCP_INFO)` | 256.7 | 222.7–334.8 |
+| round `/plaintext`, per call | 604.1 | 530.4–691.4 |
+| round `/json`, per call | 591.7 | 527.3–676.0 |
+| TCP work per call, `/plaintext` | 523.6 | |
+| TCP work per call, `/json` | 511.2 | |
 
 The `TCP_QUICKACK` reset that the reported app makes after every response is
-about 180 ns here, 74 ns more than a bare entry; reading `TCP_INFO` is about
-283 ns. In the loopback round, a send or recv does about six times the entry
+about 139 ns here, 58 ns more than a bare entry; reading `TCP_INFO` is about
+257 ns. In the loopback round, a send or recv does about six and a half times the entry
 cost in TCP work.
 
-**The split for `http1-server.ts`, this box.** `node bench/http.mjs --syscalls`
-counted 2.07 syscalls a request on plaintext keep-alive at c=256 and 2.08 on
-json: `recvfrom` 1.00 and `sendto` 1.00 on plaintext, then `accept4`,
-`epoll_ctl`, `getsockopt` and `epoll_wait` at 0.02 each; strace's counts are
-rounded one by one, so they sum to 2.08. A re-run gave 2.09 (1.01, 1.01 and
-the same four at 0.02).
-A five-round `node bench/http.mjs --rounds 5` run against a byte-identical
-copy (`h1-copy`) gave the server's system CPU per request, from
-`/proc/<pid>/stat`. (a) is syscalls a request × 106.0 ns, and (b) is the
-system time less (a):
+**The split for `http1-server.ts`, the same run.** `--syscalls` counted 2.11
+syscalls a request on plaintext and post-json keep-alive at c=256 and 2.12 on
+json: `recvfrom` 1.01 and `sendto` 1.00 on plaintext, then `getsockopt` 0.03
+and `accept4`, `epoll_ctl`, `getpeername` and `epoll_wait` at 0.02 each;
+strace's counts are rounded one by one. Five interleaved rounds of 5 s, the
+server on CPU 0 and `wrk -t3` on CPUs 1 to 3; (a) is syscalls a request ×
+80.5 ns:
 
-| scenario | syscalls/req | sys µs/req, h1 / copy | (a) µs/req | (b) µs/req | (a) share |
+| scenario | syscalls/req | sys µs/req, h1 / copy | (a) µs/req | (b) µs/req, h1 / copy | (a) share, h1 / copy |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| plaintext keep-alive c=256 | 2.07 | 4.89 / 5.51 | 0.22 | 4.67 / 5.29 | 4.5% / 4.0% |
-| json keep-alive c=256 | 2.08 | 5.71 / 5.04 | 0.22 | 5.49 / 4.82 | 3.9% / 4.4% |
-| post-json keep-alive c=256 | 2.09 | 7.53 / 8.06 | 0.22 | 7.31 / 7.84 | 2.9% / 2.8% |
+| plaintext keep-alive c=256 | 2.11 | 4.37 / 4.28 | 0.17 | 4.20 / 4.11 | 3.9% / 4.0% |
+| json keep-alive c=256 | 2.12 | 4.25 / 4.20 | 0.17 | 4.08 / 4.03 | 4.0% / 4.1% |
+| post-json keep-alive c=256 | 2.11 | 5.60 / 5.13 | 0.17 | 5.43 / 4.96 | 3.0% / 3.3% |
 
-The copy's distance from `h1` (−8.8% and +10.5% in req/s, 0.6 µs in sys time)
-is wider than all of (a): taking every entry and exit away would move the
-system time by less than this run's noise band.
+The copy's distance from `h1` (+0.7% to +3.6% in req/s, 0.05 to 0.47 µs in
+system time) reaches past all of (a) on post-json and is about half of it or less on
+the other two: taking every entry and exit away would move the system
+time by about 3% to 4%.
 
 **The split for the reported workload, an estimate for another box.** That
 workload ran on a Xeon Platinum 8260 VM on Linux 6.8, not here: 4 prefork
 workers, about 31.6k req/s, `recvfrom` 1.18, `sendto` 1.05, `setsockopt` 1.00
 and `epoll_wait` 0.38 a request (3.61), and kernel time about 27% of its CPU. At
-this box's entry cost, (a) is 3.61 × 106.0 ns = 0.38 µs a request. If its
+this box's entry cost, (a) is 3.61 × 80.5 ns = 0.29 µs a request. If its
 four workers each kept a vCPU busy, a request cost 4 / 31,600 s = 127 µs of
-CPU and 34 µs of it in the kernel, so (a) would be about 1.1% of the kernel
+CPU and 34 µs of it in the kernel, so (a) would be about 0.9% of the kernel
 time and (b) about 34 µs; were they only a quarter busy, (a) would still be
-about 4.5%. The 8260's entry cost is not measured here: its mitigations
+about 3.4%. The 8260's entry cost is not measured here: its mitigations
 under Linux 6.8 differ from this box's, so run the benchmark there with
 `bash bench/syscall-cost/run.sh` and read its last line.
 
-Verdict: on this box (Intel Xeon @ 2.10 GHz, KVM VM, Linux 6.18.44, eIBRS, no KPTI), syscall entry and exit cost 106 ns, under the 0.5 µs per syscall line, and they are about 4% of a keep-alive request's 5 µs of system time, so io_uring is not worth building on this evidence.
+Verdict: on this box (Intel Xeon @ 2.10 GHz, KVM VM, Linux 6.18.44, eIBRS, no KPTI), syscall entry and exit cost 80.5 ns, under the 0.5 µs per syscall line, and in the same run they are 3.0% to 4.1% of a keep-alive request's 4.2 to 5.6 µs of system time, so io_uring is not worth building on this evidence.
 
 ## Descriptor limit
 
@@ -1765,6 +1857,149 @@ median over the rounds, with the lowest and highest beside it. When `strace`
 is installed, one more run of `stream` and `idle` under `strace -f -c` counts
 the system calls a message costs: a busy ring's target is 0.
 
+## Ring runtime instructions per request
+
+`http-server-ring/callgrind.sh` counts what one HTTP request costs the ring
+runtime in user space. It builds `http-server-ring/server.ts` on an io_uring
+listener with one ring and runs it under `valgrind --tool=callgrind` twice:
+once while `http-server-ring/reqs.c` sends N1 keep-alive requests of
+`GET /baseline11?a=1&b=2` over C connections, and once for N2 requests. Per
+request is `(Ir at N2 - Ir at N1) / (N2 - N1)`, so start-up, the accepts and
+the shutdown cancel out. Linux only, and it needs `valgrind`. It prints four
+lines, each per request:
+
+- `process`: every instruction the server retires;
+- `runtime`: the self cost (inlined code included, callees' cost not) of every
+  function defined in `runtime/runtime-net.c` or `runtime/runtime-uring.c`,
+  each listed above the line;
+- `runtime+`: that, plus the inclusive cost of each call those functions make
+  outside the two files (libc's `malloc`, `free` and `syscall`), each listed;
+- `malloc+free`: every call to `malloc`, `free`, `calloc`, `realloc`,
+  `posix_memalign` or `aligned_alloc` from anywhere in the process.
+
+Callgrind runs with `--cache-sim=yes --branch-sim=yes`, and each line also
+gives a cycle estimate: Ir + 10 × (L1 misses + mispredicted branches) + 100 ×
+LL misses. That is callgrind's model of a cache and a predictor, not a
+measured cycle count, and it charges every instruction one cycle, a `div`
+included.
+
+```bash
+npm run build
+bash bench/http-server-ring/callgrind.sh                  # build/nish, C 64, N1 2000, N2 22000
+bash bench/http-server-ring/callgrind.sh --compiler /base/build/nish --out /tmp/cg-base
+```
+
+A link reads `runtime/` from the root that the compiler's path implies. A base
+side is therefore a compiler built in a checkout of the base, not the working
+tree's compiler pointed at an older runtime. Leave `runtime/` unedited while a
+run is going. Run the sides interleaved, base then new.
+
+The figures below are from 2026-12-02, clang 18.1.3, valgrind 3.22.0,
+linux-x64, C 64, N1 2,000 and N2 22,000, four rounds of base then new. The
+base is `main` at 4a982fe8. The new side is the ring decode-fastpath branch
+(#2638) at 9158363b:
+
+- ring handles decoded by shift and mask;
+- a wait that services only a ring with work (NURING-54);
+- the submission queue's index array filled once at setup;
+- send records kept on a free list of one a live connection, 32 to 1,024
+  (NURING-41), where the list kept at most 32.
+
+Each cell is the mean of the four runs, the lowest and highest in brackets.
+
+| line | base Ir | new Ir | change | base cycles~ | new cycles~ |
+| --- | --- | --- | --- | --- | --- |
+| process | 9,655.2 [9,654.4–9,655.7] | 9,439.4 [9,438.5–9,440.3] | −2.2% | 11,033.1 | 10,781.6 |
+| runtime | 923.4 [923.2–923.7] | 908.4 [907.5–909.2] | −1.6% | 1,033.4 | 1,026.5 |
+| runtime+ | 1,127.9 [1,127.1–1,128.4] | 910.1 [909.2–911.0] | −19.3% | 1,255.5 | 1,028.5 |
+| malloc+free | 202.8 [202.1–203.5] | 0.0 | −100% | 220.3 | 0.0 |
+
+With cache and branch simulation on, the four runs of a side lie within
+about ±1 of their mean; earlier runs without it moved by about ±40.
+
+The base's `malloc+free` was the send records: a burst of 64 connections
+answering at once freed more records than the list's fixed 32 kept, so each
+round allocated the rest again. Keeping one a live connection takes that to
+0: 203 of the 218 that `runtime+` drops.
+
+The base's decode divided by `slots` and by the generation count, both runtime
+fields of the set, so `nr_decode` compiled to two 32-bit `div` instructions
+wherever it was inlined: `nish_net_read`, `nish_net_write`, `nish_net_close`
+and `nish_net_shutdown`. A request reads and writes once, so it ran four.
+Callgrind counts each as 1 Ir and its cycle estimate as 1 cycle. On the CPU
+a 32-bit `div` costs far more: Agner Fog's instruction tables give it a
+latency of 26 cycles on Skylake and 14 to 30 on Zen 2, so the four cost about
+60 to 120 cycles a request that neither column above shows. The new decode is
+a shift, two masks and a compare, and the built server has no `div` left in
+those four functions (`objdump -d`); the 8 and 7 Ir that `nish_net_read` and
+`nish_net_write` lost are the rest of the old sequence.
+
+A one-entry cache of the last decoded handle, re-checked on every hit, was
+tried and not shown to help. Its two runs counted 43 and 61 runtime Ir a
+request more than the base run before each, from runs without cache
+simulation whose base spread from 924 to 1,000. It was dropped.
+
+One run of each side gives every function's self cost: the base at 4a982fe8
+and the branch at 8d8411ca, which keeps a ring's send-record cap in a field
+(below), with the same settings as the table above. That pair's four lines,
+Ir a request: `process` 9,656.3 and 9,431.1, `runtime` 924.0 and 900.2,
+`runtime+` 1,129.0 and 901.9, `malloc+free` 203.2 and 0.0.
+
+| function | file | base | new |
+| --- | --- | --- | --- |
+| `ur_service` | runtime-uring.c | 239.5 | 238.5 |
+| `nr_pump` | runtime-net.c | 153.3 | 153.3 |
+| `nr_send` | runtime-uring.c | 153.0 | 148.0 |
+| `nish_net_read` | runtime-net.c | 143.0 | 135.0 |
+| `nr_collect_from` | runtime-net.c | 67.7 | 67.4 |
+| `nish_net_write` | runtime-net.c | 62.0 | 55.0 |
+| `nr_send` | runtime-net.c | 35.0 | 35.0 |
+| `ur_sqe` | runtime-uring.c | 34.0 | 31.0 |
+| `nr_pump` | runtime-uring.c | 28.1 | 28.6 |
+| the rest (5 functions) | | 8.3 | 8.3 |
+| `malloc` and `free` (libc, from the runtime) | | 203.2 | 0.0 |
+
+`ur_release` is inlined into `ur_service` on both sides, and on the new side
+it pushes onto the free list the records the base handed to `free`. Giving one
+record back costs 8.0 Ir a request on the base and 10.0 on the branch, from
+those two runs' lines 1147 to 1155 and 1167 to 1175 of `runtime-uring.c`. The
+cap's compare is 3.0 on both: the base compared `npool` with a constant, and
+the branch compares it with the ring's `pool_cap` field, which an accept and a
+close set from the live count. The push is 3.0 more, since it now takes every
+record where the base freed about half, and the call to `free` (1.0) is gone;
+`free` itself left `runtime+` with the `malloc+free` line. That is 2.0
+more, and the rest of `ur_service` is 3.0 lower, for the table's 1.0: 2.2 of
+the 3.0 is its unlined code (line 0, 1.1), the `UR_CQE_F_MORE` test (1.0) and
+three lines of 0.36 each, less 1.0 more on `ev->ring = ring`, and the other
+0.8 is lines that moved by under 0.3 each. An earlier branch head, which called
+`ur_pool_cap` on every release, counted `ur_service` at 7 more than the base;
+7.0 of it was that call's first line.
+
+Halving would take `runtime+` from 1,129 to 565; the branch reaches 902, 20%
+down, and the `runtime` line alone is 2.6% down. No single function is half
+of what is left, so halving it needs a change to the request path's shape
+(fewer passes over the completion queue, the read's copy out of the ring's
+buffer), not to the decode or the records.
+
+`http-server-ring/annotate.sh` prints the same per-request count line by
+line. It runs `callgrind_annotate --auto=yes` on the two outputs a
+`callgrind.sh --out` directory holds and prints, for each line of
+`runtime/runtime-uring.c` and `runtime/runtime-net.c`, `(Ir at N2 - Ir at
+N1) / (N2 - N1)` beside the source. An inlined line counts where it is
+written, not where it was inlined, and line 0 is what the compiler gave no
+line (spills, moves and prologues). It prints no function: a
+line two functions share (`nish_net_read` and `nr_pump` both inline lines of
+`nr_decode`, and `ur_service` and the close path both inline `ur_release`) is
+one figure, and line 0 is one figure for each file. The function split above
+was made by hand, from the `fn=` records of the same callgrind outputs. Run it
+from the checkout whose `runtime/` the outputs were built from, since it reads
+the source there:
+
+```bash
+bash bench/http-server-ring/callgrind.sh --out /tmp/cg
+bash bench/http-server-ring/annotate.sh --out /tmp/cg --min 0.3
+```
+
 ## Ring in place
 
 `ring-inplace/run.mjs` compares JSON records of 1, 4 and 10 KB sent from a
@@ -1918,6 +2153,17 @@ fills it from one fixed generator with 50,000 users, 500,000 posts and
 again only when `schema.sql`, `twin.c`, `sqlite3.c`, the compiler or its flags
 change. Nothing is downloaded.
 
+The record walk reads three more databases, which `twin notes-seed` makes
+beside it on the same terms. Each holds one `notes` table (`id`, `user_id`,
+`score`, `title`, `body`, `created_at`) at one row size, on SQLite's default
+4,096-byte page:
+
+| Shape | Rows | `body` | Where a record lives |
+| --- | --- | --- | --- |
+| `small` | 100,000 | 40 to 400 bytes | on its page |
+| `kb` | 20,000 | 2,000 to 3,500 bytes | on its page, which holds at most 4,061 bytes of one |
+| `overflow` | 5,000 | 6,000 to 24,000 bytes | every one spills to overflow pages |
+
 **The workloads.** Each call binds, steps, reads every column and resets, on a
 statement prepared once. Text is copied into one reused buffer, with
 `columnInto` on the Nish side and `memcpy` on the C side.
@@ -1928,6 +2174,10 @@ statement prepared once. Text is copied into one reused buffer, with
 | `feed` | 10,000 | Reads the 20 newest posts: 20 rows of five columns. |
 | `feed-cursor-walk` | 10,000 | Reads the same 20 posts, authors and like counts through four cursors opened once, before the timed loop. Nish only. |
 | `feed-cursor` | 10,000 | Does the same walk, but opens the read transaction and the four cursors on every call. Nish only. |
+| `walk-next`, `walk-next-rowid`, `walk-previous`, `walk-previous-rowid`, `walk-seek-up`, `walk-seek-down` | 20,000 | Reads 20 consecutive posts by rowid through one cursor, six ways (below). Nish only. |
+| the same six with `-wide` | 200 | Reads 5,000 consecutive posts the same six ways. Nish only. |
+| `notes-small`, `notes-kb`, `notes-overflow` | 20,000, 5,000, 2,000 | Reads 20 consecutive notes from a random id: Nish with one `Cursor.record` call a row, C with `id >= ? ORDER BY id LIMIT 20`. |
+| `notes-small-view`, `notes-kb-view`, `notes-overflow-view` | 20,000, 5,000, 2,000 | Reads the same notes with one `Cursor.withRecord` call a row instead. The C twin, with one read path, runs these as `notes`. |
 | `insert` | 20,000 | Runs `INSERT … RETURNING id, created_at` in autocommit. |
 | `insert-txn` | 100,000 | Makes the same calls inside one transaction, which separates the cost of a call from the cost of its commit. |
 
@@ -1950,6 +2200,46 @@ Neither twin has a cursor path, so `run.mjs` runs both on the build and its
 copy only. Its report sets each against
 `feed`'s build times from the same rounds, not against C. Its figures are in
 [docs/BENCHMARKS.md](../docs/BENCHMARKS.md#the-feed-through-cursors-against-sql).
+
+**The `walk-*` workloads** read N consecutive rowids of `posts` (N is 20, or
+5,000 for `-wide`) on one cursor that is opened once, inside one read
+transaction, before the timed loop. Each call starts 7,919 rows after the
+previous call's start, so the calls spread over the table. The six ways:
+
+- `walk-next`: one `seekRowid` to the first row, then `next` and `rowid` a row;
+- `walk-next-rowid`: the seek, then `nextRowid` a row;
+- `walk-previous` and `walk-previous-rowid`: the same from the last row back;
+- `walk-seek-up`: `seekRowid` each id, ascending;
+- `walk-seek-down`: `seekRowid` each id, descending.
+
+Each adds the rowids it reads to the checksum. The sum does not depend on the
+order, so the six of a width must print one line; `--validate` checks that.
+Neither twin has a cursor path, so they run on the build, its copy and, with
+cargo, the `--threads` build, where every cursor call takes the connection's
+mutex. The report adds each side's median and IQR per row. Their figures and
+what they show are in
+[docs/sqlite-cursor.md](../docs/sqlite-cursor.md#reading-consecutive-rows).
+
+**The record walk** (`notes-*`) is what [`Cursor.record`](../docs/sqlite-cursor.md)
+costs a reader that decodes SQLite's record format itself. The Nish side opens
+one cursor on `notes` before the timed loop. Each call seeks a random id and
+reads 20 rows with `record`, growing its buffer when a record is longer, and
+walks each header (`NoteRecord` in `main.ts`): the header's length and each
+field's serial type as varints, then the fields it folds, read in place.
+`RowRecord.read` in `std/sqlite.ts` makes the same `record` call, so its read
+costs what this one does. The C side reads the same rows through
+`sqlite3_column_*`, folding text where SQLite answers it, with no copy, inside
+one untimed `BEGIN` and `COMMIT` as the Nish side's `beginRead` and `endRead`.
+Both fold the id, `user_id`, the score's eight bytes, `title`, `created_at`,
+then `body`'s length, its first 16 bytes and its last 16. twin.rs has
+no such mode, so the Rust side does not run these. The `-view` twins
+(`notesview` in `main.ts`) make one change: `readView` reads the rowid, then
+hands `withRecord`'s lent view to the same header walk, so a row's bytes are
+read in place instead of copied. Each must print its copying twin's row count
+and checksum. twin.c has one read path, so the C side of a `-view` row runs
+it as `notes`. What the
+walk costs, where its instructions go and what reading in place saves is in
+[docs/sqlite-record-view.md](../docs/sqlite-record-view.md).
 
 **The builds.**
 
@@ -2102,6 +2392,22 @@ repository. The cursor workloads are not in the training.
 The figures are in
 [docs/BENCHMARKS.md](../docs/BENCHMARKS.md#pgo-and-the-cpu-level-on-the-sqlite-feed).
 
+**A base commit.** `--base REV` is the variant for a change to the module or
+the adapter: `main.ts` built by the same compiler against commit `REV`'s
+`std/`, `runtime/` and `scripts/build.sh`, set against the build and its copy.
+
+```bash
+node bench/sqlite/run.mjs --validate --base origin/main
+node bench/sqlite/run.mjs --rounds 12 --base origin/main
+```
+
+The compiler finds its library from its own path, so the script checks `REV`
+out in a git worktree at `build/bench/sqlite/base-tree`, copies the compiler
+to that tree's `build/nish`, builds from there, and removes the worktree. It
+needs a native compiler, not a Node entry point. The base runs every Nish
+workload, the cursor ones too, so `main.ts` may call only what `REV`'s module
+has. It takes the place of `--variant`; pass one or the other.
+
 **Before the adapter fix.** The same protocol, before this measurement's fixes,
 put `feed` at +1,319 ns median (9.0 %), against a noise band of 244 ns. Two
 causes made up the difference:
@@ -2175,6 +2481,33 @@ So at this run's noise, `nish/sqlite`, rusqlite and SQLite's C API cost the same
 per call on these workloads. SQLite's own work dominates every call. A
 difference of a few per cent, like `feed`'s 2 to 6 % above, needs a quieter
 machine or a callgrind count to show up.
+
+### The contest feed
+
+`sqlite-feed/` answers the twelve-dollar server challenge's `GET /feed` (the
+20 newest posts, each with its author and like count, as JSON) the way the
+contest submission `nish-std-amritk` does, and against the same answer written
+from records read in place. `rec.ts` and `out.ts` are the submission's record
+decoder and JSON writer, and `main.ts`'s `before` form is its reader: each
+post and its author are copied by `Cursor.record` into `Rec`. The `after` form
+seeks the same rows and reads each with `Cursor.withRecord`, decoding the lent
+view with the same fast path. Both write the same bytes.
+
+```
+npm run build && node bench/sqlite-feed/run.mjs [--validate] [--rounds N] [--compiler <nish>]
+```
+
+The database is `bench/sqlite`'s: the challenge's schema, seeded by `twin.c`
+with seed 42 (50,000 users, 500,000 posts, 2,000,000 likes), in WAL mode.
+`overflow.db` is a copy with 40 bodies widened to 6,000 to 24,000 bytes, the
+20 the feed reads among them. `main.ts` is built with `--link` and copied byte
+for byte, and each round runs every workload on both; the copy's difference
+is the noise band. The report is ns a feed, min, median and IQR over 12
+rounds by default. `--validate` times nothing: it checks that the two forms
+write the same bytes and print the same checksum, and that the answer parses
+to what the challenge's reference query gives under `node:sqlite`. Its figures
+are in [docs/sqlite-record-view.md](../docs/sqlite-record-view.md#the-contest-feed)
+and [docs/BENCHMARKS.md](../docs/BENCHMARKS.md#cursorwithrecord-against-cursorrecord).
 
 ## PostgreSQL
 
@@ -2983,8 +3316,9 @@ in is in parentheses.
 
 - [`sha256-block/`](sha256-block/README.md): SHA-256 compression, HMAC and
   HS256, against OpenSSL. Its section
-  [An AVX2 message schedule](sha256-block/README.md#an-avx2-message-schedule-measured-not-built)
-  measures the vector schedule (#1186).
+  [The AVX2 body](sha256-block/README.md#the-avx2-body)
+  measures the body that runs on AVX2 without SHA-NI (an earlier one,
+  #1186, was measured and not built).
 - [`http1-conn/`](http1-conn/README.md): `Http1Connection` per request on one
   connection, over a cold pool and over an idle `Http1Server` pool with
   `idleInput`, and the peak RSS of one idle connection; `bytes.ts` counts
@@ -3000,6 +3334,84 @@ in is in parentheses.
 - [`runtime-copies/`](runtime-copies/README.md): the copies and bounds checks
   the four above spend their time on, attributed by caller and size, each
   shape alone in a loop, and the ranked list of what is left to cut (#1192).
+
+## Games: nish/gfx
+
+Two programs time `nish/gfx` (WP89 S9) on the gfx job's software GPU,
+lavapipe, and a third (WP89 S16) times a demo's simulation with no GPU.
+`tests/gfx/checks/bench.js` runs the first two once each in
+`node tests/run.js gfx` and pins the budgets below; neither of those two is
+part of the instruction suite, which has no GPU, and both need SDL3 and
+wgpu-native (`sh scripts/fetch-gfx.sh`) and exit 77 when no GPU adapter
+answers. The third needs neither, and its step is a row of the instruction
+suite.
+
+- `gfx-sprites/`: 10,000 sprites a frame through a `SpriteBatch`, offscreen,
+  for 1000 frames (`node bench/gfx-sprites/run.mjs [--runs N] [--sprites N]`).
+  It prints the median and 90th percentile of `frameCpuMs`, the loop thread's
+  CPU time from the turn's start to the upload's end with the GPU's time left
+  out, and the arena bytes a frame leaves behind. Budget: median at most 1 ms
+  (`docs/wp89-gfx.md`, section 7), 0 arena bytes a frame, no dropped sprite.
+  Measured on a 4-core container under lavapipe, three runs: medians 0.398,
+  0.437 and 0.466 ms, p90 at most 0.598 ms, 0 bytes a frame. On CI's macOS
+  VM (paravirtualized Metal) one run measured a median of 1.44 ms (p90
+  3.05 ms), and the check there pins 4 ms. That is a single run on GitHub's
+  paravirtualized Metal, not a claim about Mac hardware.
+- `gfx-idle/`: a `GFX_RUN_WAIT_EVENTS` app with one button, driven under Xvfb
+  by `tests/gfx/idle-x11.c` (`node bench/gfx-idle/run.mjs [--runs N]
+  [--seconds N]`, Linux only). The helper reads the app's CPU time from
+  `/proc` over 10 idle seconds, then presses space and times, from the
+  window's pixels, the press to its presented frame and the `requestRedraw()`
+  that frame makes to the next one. Budget: at most 100 ms of CPU over the 10
+  seconds, each latency at most 100 ms. Measured, three runs: 0 ms of CPU
+  (the kernel counts in 10 ms ticks), input to frame 2.14 to 2.34 ms,
+  `requestRedraw()` to frame 0.57 to 1.15 ms.
+- `gfx-swarm/`: the swarm demo's step (WP89 S16,
+  `examples/gfx/demos/swarm-sim.ts`) with nothing drawn, so no GPU is
+  needed, timed in five ways at 25,000, 100,000, 250,000 and 1,000,000 boids
+  (`node bench/gfx-swarm/run.mjs [--runs N] [--steps N] [--sizes N,...]`):
+  the Nish step a lane at a time on one thread, four lanes at a time with
+  `nish:simd` on one thread and on every core through `parallelMapInto`, and
+  `step.c`, a loop this bench wrote as its C twin, built with clang at
+  `-O3 -ffp-contract=off` on one thread and with pthreads on every core. The
+  table is each way's median milliseconds a step. Every way must print the
+  scalar one-thread run's hash at its size, or the run exits 1, and
+  `tests/gfx/checks/swarm.js` holds the C twin to the Nish step with no GPU
+  ("gfx: bench/gfx-swarm/step.c built at -O3 -ffp-contract=off and stepped
+  on one thread prints the hash bench/gfx-swarm/main.ts prints a lane at a
+  time on one thread, for 2000 boids and 120 steps", and the same with
+  pthreads on 3 threads and at 2003 boids). The C twin is not a like-for-like
+  ceiling: it skips the copy of each position before the step (the demo's OX
+  and OY), and on pthreads its threads write the new velocities in place,
+  with no answers to fill and unpack, and stay alive across steps, meeting at
+  a barrier. It is not pinned by a budget. The instruction suite's `gfx-swarm` row
+  (`bench/instructions.json`) counts seeding 10,000 boids and one SIMD step
+  of them on one thread.
+- `gfx-terrain/`: the terrain demo's frame (WP89 S17,
+  `examples/gfx/demos/terrain-sim.ts`) drawn into the bench's own buffer
+  with nothing presented, so no GPU is needed, at 1920x1080, 2560x1440 and
+  3840x2160 on 1, 2, 4 and every core (a count past the host's cores is
+  dropped, so each column names the threads it ran on)
+  (`node bench/gfx-terrain/run.mjs [--runs N] [--frames N] [--side N] [--sizes WxH,...] [--threads N,...]`):
+  the Nish renderer, its thread count set by `NISH_NUM_THREADS`, and
+  `frame.c`, a port this bench wrote as its C twin, built with clang at
+  `-O3 -ffp-contract=off` with pthreads (`--threads`). The table is each
+  way's median megapixels and frames a second over 30 frames of a 2048-texel
+  map; making the map is not timed. **The figures are the render alone: they
+  exclude the upload, the present and the pixel-art chain**, and the demo
+  presents at most 960 by 540, so they are not the demo's frame rate at
+  those sizes. Every way must print the same hash at a size, or the run exits
+  1, and `tests/gfx/checks/terrain.js` holds the C twin to the Nish renderer
+  with no GPU ("gfx: bench/gfx-terrain/frame.c built at -O3 -ffp-contract=off
+  and run on one thread prints the hash bench/gfx-terrain/main.ts prints, for
+  a 256-texel map at 320x180", and the same with pthreads). The C twin is
+  not a like-for-like ceiling: its threads write the frame in place, with no
+  answers to copy, and stay alive across frames. It is not pinned by a
+  budget. The instruction suite's `gfx-terrain` row
+  (`bench/instructions.json`) counts making a 256-texel map and 128 320x180
+  frames of it: its `n` is the frames, so the frames are about 73% of the
+  count (the map about 538 million instructions, a frame about 11 million)
+  and a change to the renderer moves the row.
 
 ## Other files
 

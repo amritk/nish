@@ -9,19 +9,19 @@ program can call a C function you declare.
 The examples on this page that keep a check build with
 [`--allow-panics`](cli.md#asking-what-a-program-can-do), which tests it as the
 program runs and stops the program if it fails. Under the default each is a
-compile error: an `i32` sum that may overflow, an index the compiler cannot
-prove in range, a string passed to C that may hold a NUL, a C pointer that may
-be `NULL`. A guard removes most of them: a bound on the sum's inputs, a test of
-the index against `length`, a string literal, a C result declared `| null` and
-narrowed.
+compile error: a string a handle class passes to C before a guard can test it
+for a NUL, and a `readCString` or `readStruct` call, whose `NULL` test no
+proof removes. The
+rest are written the way the default asks: a string passed to C is a literal
+or one the code searched with `s.indexOf("\u0000")`, and a C result is
+declared `| null` and narrowed.
 
 Each direction starts from an ordinary module that `export`s the functions to
 call. This one is used throughout the page:
 
-<!-- allow-panics: does integer arithmetic nothing bounds -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
-export const add = (a: i32, b: i32): i32 => a + b;
+export const add = (a: f64, b: f64): f64 => a + b;
 
 export const mean = (xs: Float64Array): f64 => {
   let total: f64 = 0.0;
@@ -95,7 +95,7 @@ returns an array:
 ```console
 $ nish stats.ts -o stats.ll --emit-dts stats.d.ts
 $ $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c -o stats.wasm --profile wasm
-stats.wasm: 1607 bytes (wasm)
+stats.wasm: 1667 bytes (wasm)
 ```
 
 ```js
@@ -123,7 +123,7 @@ read, `getenv`, a clock, a spawn — is refused at compile time rather than at
 the link, at your call that leads there, and names the dependency when it is
 a package's code that makes the call:
 
-```text
+```log
 main.ts:6:32: error: `getenv` reaches the operating system, and a wasm32 build has none to reach; the dependency `pkg_conf` calls it in `load` — the chain that reaches it: main.ts:6:32 calls configSize, node_modules/pkg_conf/src/index.ts:9:38 calls load, node_modules/pkg_conf/src/index.ts:5:17 calls getenv
 ```
 
@@ -142,13 +142,13 @@ For a page, link with the `wasm-host` profile instead. It takes the same
 inputs but exports only what the loader calls: your exported functions,
 `memory`, and the arena entry points when `runtime-wasm.c` is linked. That
 makes the module smaller than the `wasm` profile's (`examples/arrays.ts`:
-2,827 bytes down to 2,091). `--inline` also writes the bytes as an ES module, so
+3,116 bytes down to 2,249). `--inline` also writes the bytes as an ES module, so
 the page needs no `fetch` and no `await`:
 
 ```console
 $ $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c -o stats.wasm \
     --profile wasm-host --inline stats.bytes.mjs
-stats.wasm: 807 bytes (wasm-host, no wasm-opt)
+stats.wasm: 769 bytes (wasm-host, no wasm-opt)
 ```
 
 ```js
@@ -173,14 +173,14 @@ memory grows on demand. `--inline <file.mjs>` writes the bytes
 module. Any other profile refuses either flag with exit 2. The stack is a
 fixed 64 KiB. If `wasm-opt` (binaryen) is on `PATH`, `build.sh` runs
 `wasm-opt -Oz --strip-target-features` on the module (`examples/arrays.ts`:
-2,091 bytes down to 1,713), and the build line says whether it ran.
+2,249 bytes down to 1,851), and the build line says whether it ran.
 `NISH_WASM_OPT=0` skips it even when binaryen is installed, and so does
 clang's own `wasm-opt` call after the link:
 
 ```console
 $ NISH_WASM_OPT=0 $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c \
     -o stats.wasm --profile wasm-host
-stats.wasm: 807 bytes (wasm-host, no wasm-opt, NISH_WASM_OPT=0)
+stats.wasm: 769 bytes (wasm-host, no wasm-opt, NISH_WASM_OPT=0)
 ```
 
 With Vite, `nish/vite` does all of this in `vite build`:
@@ -204,7 +204,7 @@ The generated module calls the loader's `loadSync`, which a compiler older
 than 0.36.0 does not write. With one, the build stops with an error
 naming it:
 
-```console
+```log
 Error: nish/vite: the compiler /usr/local/bin/nish (nish 0.34.1) wrote a loader with no `loadSync` export: it predates `loadSync` (nish 0.36.0), which the generated module calls. Use a newer one: update the nish package, or pass its path as `nish({ compiler })`.
 ```
 
@@ -412,7 +412,7 @@ freestanding wasm module.
 A module keeps its state in [module storage](../language/arrays-and-strings.md#module-storage),
 and under `--profile wasm-host` that storage is memory the page can read and
 write directly, with no call into the module
-([Host modules](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#host-modules-the-functions-a-page-supplies)).
+([Host modules](../../reference/language/declarations.md#host-modules-the-functions-a-page-supplies)).
 The loaded module carries two things for it, and `--emit-dts` types both:
 
 - **`layout`** has one entry per storage, under its name:
@@ -481,8 +481,7 @@ world, a document, a list — declare module storage whose element is a class
 or `null`. Each slot is a *root*: the object in it, and everything that
 object reaches, outlives the call that built it.
 
-<!-- allow-panics: indexes an array without a guard the checker reads; does integer arithmetic nothing bounds -->
-<!-- nish:ok --target wasm32 --allow-panics -->
+<!-- nish:ok --target wasm32 -->
 ```ts
 class Node {
   value: i32
@@ -501,11 +500,11 @@ export const push = (value: i32): void => {
   head[0] = n
 }
 
-export const total = (): i32 => {
-  let sum: i32 = 0
+export const total = (): f64 => {
+  let sum: f64 = 0
   let n = head[0]
   while (n !== null) {
-    sum = sum + n.value
+    sum = sum + toF64(n.value)
     n = n.next
   }
   return sum
@@ -557,7 +556,7 @@ that.
   where you would call `nish_arena_release(mark)`; releasing frees what the
   roots reach.
 
-The rules and the IR: [LANGUAGE.md → Root storage](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#root-storage-an-object-graph-kept-between-calls).
+The rules and the IR: [LANGUAGE.md → Root storage](../../reference/language/declarations.md#root-storage-an-object-graph-kept-between-calls).
 
 ### Lending an array to the page
 
@@ -599,7 +598,8 @@ export const tick = (): void => {
   Lending `0, toU32(xs.length)` of a local array `xs` is proven in bounds
   and costs no check. A window of module storage, such as `DATA` here,
   always keeps the check, even `0, toU32(DATA.length)`, so lending one needs
-  `--allow-panics`: the compiler proves facts about locals, not about storage.
+  `--allow-panics`: a window is proven from facts about locals, not about
+  storage, though an index into storage is proven like a local's.
 - **The page is handed a view of all of memory and an index**, so its
   `xs[at]` is the program's `DATA[at]`. Read and write only `[at, at + n)`:
   past it is the rest of the module's memory
@@ -767,7 +767,9 @@ through module storage, with no call: the program declares an
 `ringClear` on it; the page wraps the same storage with `ringOver`, whose
 `push`, `shift`, `size()`, `free()`, `capacity` and `clear()` agree with
 them. `push` answers `false` when the ring is full, and `shift` answers 0
-when it is empty.
+when it is empty. A ring has at most 2^30 - 1 (1,073,741,823) slots, so `ringCapacity`
+answers no more than that: a longer native array leaves the slots past it
+unused, and wasm memory cannot hold one.
 
 ```ts
 // game.ts
@@ -852,7 +854,7 @@ client's input, replay it on the server's build, and compare one hash.
 $ nish stats.ts -o stats.ll --emit-header stats.h
 $ grep -A1 '^/\* add' stats.h
 /* add(a: number, b: number): number */
-int32_t add(int32_t a, int32_t b);
+double add(double a, double b);
 ```
 
 ```c
@@ -860,7 +862,7 @@ int32_t add(int32_t a, int32_t b);
 #include "stats.h"
 
 int main(void) {
-  printf("add(2, 3) = %d\n", add(2, 3));
+  printf("add(2, 3) = %g\n", add(2, 3));
   return 0;
 }
 ```
@@ -882,7 +884,7 @@ the host must not write through it.
 
 A `Result` crosses too: the header gives it a C struct, and the addon and the
 wasm loader turn it into `{ ok: true, value }` or `{ ok: false, error }`. See
-[Interop](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#interop) for which `Result`s each host takes.
+[Interop](../../reference/language/result-and-error-handling.md#interop) for which `Result`s each host takes.
 
 An enum does not cross. A function that takes or returns a numeric enum is
 left out of the header and the typings, and each writes a comment naming
@@ -998,7 +1000,7 @@ dependency still needs the `ffi` capability to call its C:
 
 `nish/sqlite` needs none of this: the standard library links SQLite itself
 when a program calls it. What a link can and cannot confine is recorded in
-[`docs/security/package-link.md`](https://github.com/amritk/nish/blob/main/docs/security/package-link.md).
+[`docs/security/package-link.md`](../../security/package-link.md).
 
 Without a `package.json`, your own C still goes on the build line beside the
 runtime:
@@ -1014,8 +1016,7 @@ the rest), `boolean` and `void`. A `u8`, `u16` and `boolean` are C's
 as the C ABI expects, so `toU8(511)` reaches C as 255. So does a `string` *parameter*, which C reads
 as a NUL-terminated `const char *`:
 
-<!-- allow-panics: passes C a string that may hold a NUL -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 declare function puts(s: string): i32;
 declare function strlen(s: string): u64;
@@ -1023,7 +1024,9 @@ declare function strlen(s: string): u64;
 export const main = (): i32 => {
   puts("hello");
   const word = "nish" + "!";
-  console.log(`${strlen(word)}`); // 5
+  if (word.indexOf("\u0000") < 0) {
+    console.log(`${strlen(word)}`); // 5
+  }
   return 0;
 };
 ```
@@ -1035,34 +1038,36 @@ take a `CPtr` instead, and handed memory C allocated. A `string | null`
 parameter passes `NULL` for `null`.
 
 A Nish string can hold a NUL byte, and C would stop reading at it, so a string
-that is not a literal is a compile error under the default, and under
-`--allow-panics` one that holds a NUL stops the program before the call
-instead:
+that is neither a literal nor a local the code searched for a NUL, as `word`
+is above, is a compile error under the default, and under `--allow-panics`
+one that holds a NUL stops the program before the call instead:
 
-```console
+```log
 `strlen`: argument 1 (s) holds a NUL byte, which C would read as the end of the string
 ```
 
 A literal with no NUL in it is checked at compile time and costs nothing at run
-time; any other string is checked with one scan of its bytes. `--emit-panics`
+time, and so does a local on the branch where `indexOf("\u0000")` found none
+and that nothing assigned since; any other string is checked with one scan of
+its bytes. `--emit-panics`
 lists each checked call as an `ffi-nul` site.
 
 A `string` *result* crosses the other way, as a copy. C answers a
 `const char *` into a buffer it keeps, and the program copies the bytes into a
 string of its own at the call, so a later call that overwrites C's buffer
 changes nothing the program holds. Each call makes a new copy, which lives
-like any other string the function makes, in a loop as anywhere else. A C
-function that may answer `NULL` is declared `string | null`, and `NULL` arrives
-as `null`:
+like any other string the function makes, in a loop as anywhere else. Declare
+the result `string | null`, even for a function such as `strerror` that should
+never answer `NULL`: nothing proves C keeps that promise, so the default
+refuses a plain `string` result. `NULL` arrives as `null`:
 
-<!-- allow-panics: reads a C pointer that may be `NULL` -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
-declare function strerror(errnum: i32): string;
+declare function strerror(errnum: i32): string | null;
 declare function getenv(name: string): string | null;
 
 export const main = (): i32 => {
-  console.log(strerror(2)); // No such file or directory
+  console.log(strerror(2) ?? "unknown error"); // No such file or directory
   const home = getenv("HOME");
   console.log(home === null ? "no HOME" : "HOME is set");
   return 0;
@@ -1075,7 +1080,7 @@ call, since no proof removes the test), and `--emit-panics` lists the call as
 an `ffi-null`
 site:
 
-```console
+```log
 `getenv` returned NULL for a `string` result; declare it `string | null`
 ```
 
@@ -1083,7 +1088,7 @@ A string C allocated for the caller to free (`strdup`) is a `CPtr`, not a
 `string`: the copy would leave C's allocation with no one to free it.
 
 A class other than a `declare class` (below), an interface or an array other
-than the byte buffer below is refused, in either direction, because nothing else the Nish compiler allocated
+than the typed buffers below is refused, in either direction, because nothing else the Nish compiler allocated
 may reach code it cannot see:
 
 <!-- nish:err NL2551 -->
@@ -1096,13 +1101,16 @@ export const main = (): i32 => {
 ```
 
 A `u8[]` parameter is a byte buffer C writes into, and a `readonly u8[]` one
-C only reads, as C's `const`. A run of one or more buffers is followed by one
-`u64`, the number of bytes C may touch in each of them:
+C only reads, as C's `const`. `u16[]`, `u32[]`, `i32[]` and `f32[]` cross the
+same way, as C's `uint16_t *`, `uint32_t *`, `int32_t *` and `float *`. A run
+of one or more buffers is followed by one `u64`, the number of elements C may
+touch in each of them (bytes, for a `u8[]`):
 
 <!-- nish:ok -->
 ```ts
 declare function memcpy(dst: u8[], src: readonly u8[], n: u64): CPtr;
 declare function getentropy(buf: u8[], n: u64): i32;
+declare function scale(xs: f32[], n: u64, k: f32): void;
 
 export const main = (): i32 => {
   return 0;
@@ -1112,16 +1120,20 @@ export const main = (): i32 => {
 The count is paired by position, so it is your word, not the compiler's proof.
 `fwrite(ptr, size, nmemb, stream)` touches `size * nmemb` bytes: declare it
 `fwrite(buf: readonly u8[], n: u64, one: u64, f: CPtr)` and call it with `1`
-as the third argument, so the one count is the whole size. A buffer with no
-`u64` after it, a count of another type, an `i32[]`, a `u8[] | null` and a
-`u8[]` result are each refused; a count of another width, or one elsewhere in
+as the third argument, so the one count is the whole size. Every buffer of a
+run has the same element type, since its one count is in elements: an
+`f32[]` and a `u8[]` before one count are refused (NL2824), so give each its
+own count. A buffer with no `u64` after it, a count of another type, an
+`f64[]` or `i64[]` (whose alignment is not the same on every target), a
+`u8[] | null` and a buffer result are each refused; a count of another width, or one elsewhere in
 the declaration, is named with `CountedBy` (below).
 
-A call passes the array's bytes, and checks the count against each buffer
-first: under `--allow-panics`, a count larger than the array stops the
-program before C runs, with
+A call passes a pointer to the array's first element, not a copy, and checks
+the count against each buffer first: under `--allow-panics`, a count larger
+than the array stops the program before C runs, with
 `` `write`: argument 3 (n) counts more bytes than argument 2 (buf) holds ``
-and exit 1. Pass `toU64(buf.length)` of the buffer itself and the compiler
+(`counts more elements than` for a buffer that is not a `u8[]`) and exit 1.
+Pass `toU64(buf.length)` of the buffer itself and the compiler
 proves the count, so the call carries no check and compiles in a module
 held to no panic, as every module of your package is by default:
 
@@ -1136,8 +1148,10 @@ export const main = (): i32 => {
 };
 ```
 
-C borrows the bytes for the length of the call, and may write a `u8[]` (not a
-`readonly u8[]`), so `read(fd, buf, toU64(buf.length))` fills `buf` in place.
+C borrows the elements for the length of the call, and may write a `u8[]` or
+`f32[]` (not a `readonly` one), so `read(fd, buf, toU64(buf.length))` fills
+`buf` in place. A `Float32Array` module storage does not lend to C: copy it
+into an `f32[]` and pass that.
 A task a scope spawns may not call such a function: C's body is unseen, so the
 call could write memory the parent is reading.
 
@@ -1210,7 +1224,7 @@ it, copy it with `readCString` from `nish:unsafe`, and free C's buffer
 yourself. A parameter declared `CPtr | null` takes the literal `null`, which is
 how `realpath` is asked to allocate:
 
-<!-- allow-panics: reads a C pointer that may be `NULL` -->
+<!-- allow-panics: copies C's string with `readCString`, whose `NULL` test the checker keeps after `p === null` narrows the pointer yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { readCString } from "nish:unsafe";
@@ -1257,7 +1271,7 @@ export const main = (): i32 => {
 };
 ```
 
-```console
+```log
 Argument 1 of `free` is a `CPtr | null` the program holds: a nullable foreign parameter takes the literal `null` or a pointer narrowed with `!== null`, so C is never handed a null by a path nobody tested
 ```
 
@@ -1267,7 +1281,7 @@ its `[Symbol.dispose]` is exactly the call that closes it. Open one with
 block — falling off its end, an early `return`, `break`, `continue`, or an
 `orReturn()` that propagates:
 
-<!-- allow-panics: passes C a string that may hold a NUL -->
+<!-- allow-panics: passes C a string from a handle class's constructor, which opens its resource before any statement, so no guard the checker reads proves the string free of NUL yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 declare function fopen(path: string, mode: string): CPtr | null;
@@ -1309,11 +1323,123 @@ export const main = (): i32 => {
 -1
 ```
 
-A handle is never copied, stored or returned: you call its methods, or lend
-it to a parameter of its own type. Several declarators in one `using` open
+A handle is never copied into a local or captured: you call its methods,
+lend it to a parameter of its own type, or hand it on to something that owns
+it. A class may own several native objects — `CPtr` fields, opaque
+`declare class` pointers, `HostHandle`s — and other handle classes, and a
+library module can export it, with a top-level factory that returns it as
+the class, `| null`, or a `Result`, and functions that borrow it. Mark the
+class and those functions `export` in that module, not in your program's
+entry: the entry's exports are C symbols, and a C caller handed a handle
+would never close it, so the compiler refuses a handle there. The library
+module's handle class and the functions that take or give one still link to
+the modules that import them, but `--emit-header`, `--emit-dts` and
+`--emit-napi` leave them out:
+
+<!-- nish:ok -->
+```ts
+declare function slot_open(): CPtr;
+declare function slot_close(p: CPtr): i32;
+declare function slot_read(p: CPtr): i32;
+
+class Pair {
+  readonly first: CPtr;
+  readonly second: CPtr;
+  constructor() {
+    this.first = slot_open();
+    this.second = slot_open();
+  }
+  read(): i32 {
+    return slot_read(this.second);
+  }
+  [Symbol.dispose](): void {
+    slot_close(this.second);
+    slot_close(this.first);
+  }
+}
+
+class Stack {
+  readonly pair: Pair;
+  readonly top: CPtr;
+  constructor(pair: Pair) {
+    this.pair = pair;
+    this.top = slot_open();
+  }
+  [Symbol.dispose](): void {
+    slot_close(this.top);
+  }
+}
+
+function openStack(): Stack {
+  return new Stack(new Pair());
+}
+
+const depth = (s: Stack): i32 => s.pair.read();
+```
+
+A caller in another module writes `using s = openStack()`. At every exit
+`Stack` closes its fields in reverse declaration order: its dispose closes
+`top`, and then the `Pair` it owns closes `second` and `first`. A handle a
+class owns is closed in its field's place in that order, so a `Stack` that
+declared `top` before `pair` would close the `Pair` first. `s.pair.read()` is one load of the field and the C
+call. Several declarators in one `using` open
 one at a time, so an `orReturn()` in a later initialiser closes the ones
 before it. Falling off the end, `break` and `continue` close them in reverse
 order beside an `arena()`, a `scope()` or a lock.
+
+Many native objects are opened from another: a buffer from its device, a
+statement from its database. A constructor may pass a pointer field it has
+already written straight to a `declare function`, and a constructor or method
+may pass the pointer field of a handle lent to it, or held by a `using` in
+it, the same way. A pointer that may be `null` is bound once to a `const` and tested
+first, and the constructor writes its own field with a conditional whose arms
+are `declare function` calls or `null`:
+
+<!-- nish:ok -->
+```ts
+declare class Device {}
+declare class Buf {}
+declare function device_open(): Device | null;
+declare function device_close(d: Device): void;
+declare function buf_open(d: Device, size: i32): Buf | null;
+declare function buf_close(b: Buf): void;
+
+class Gpu {
+  readonly device: Device | null;
+  constructor() {
+    this.device = device_open();
+  }
+  [Symbol.dispose](): void {
+    const d = this.device;
+    if (d !== null) {
+      device_close(d);
+    }
+  }
+}
+
+class VertexBuffer {
+  readonly buf: Buf | null;
+  constructor(gpu: Gpu, size: i32) {
+    const d = gpu.device;
+    this.buf = d !== null ? buf_open(d, size) : null;
+  }
+  [Symbol.dispose](): void {
+    const b = this.buf;
+    if (b !== null) {
+      buf_close(b);
+    }
+  }
+}
+
+const fill = (gpu: Gpu): void => {
+  using v = new VertexBuffer(gpu, 64);
+};
+```
+
+The `const` is the only name the pointer gets, and it ends with the call:
+passing it to a Nish function, storing it in a field of another object or
+handing it to the parent's close function is refused, so the child never
+keeps its parent's pointer past the call that opened it.
 
 A `return` or an
 `orReturn()` first waits for every `scope()`'s tasks, then computes its value,
@@ -1322,7 +1448,7 @@ then releases the arenas. A panic or `process.exit` ends
 the process without the close; the operating system takes the descriptor
 back, but a bounds panic does not flush what C still buffers, so call
 `fflush` on a `FILE *` you wrote before code that may panic. The rules are in
-[A handle class](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#a-handle-class-a-class-that-owns-a-cptr).
+[A handle class](../../reference/language/declarations.md#a-handle-class-a-class-that-owns-a-cptr).
 
 A C function that fills a struct takes it through a pointer, and a
 `declare class` is that struct. Its fields are laid out in the order you write
@@ -1418,7 +1544,7 @@ field is part of the struct, not a Nish array: you cannot hold it in a
 variable, pass it to a function, read its `.length` or walk it with
 `for...of`, and you write it one element at a time. Unions and bitfields
 still have no spelling, so a struct with one stays out of reach. The rules
-are in [A `declare class`](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#a-declare-class-a-c-struct-lent-by-pointer).
+are in [A `declare class`](../../reference/language/declarations.md#a-declare-class-a-c-struct-lent-by-pointer).
 
 C borrows the struct for the call, as it borrows a string: it reads and
 writes the fields until it returns, and may not keep the address. A
@@ -1426,7 +1552,7 @@ writes the fields until it returns, and may not keep the address. A
 it cannot be an array element or built from an object literal. A parameter
 typed `Rlimit | null` passes `NULL` for `null`, under the same rule as a
 `CPtr | null`. The rules are in
-[A `declare class`](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#a-declare-class-a-c-struct-lent-by-pointer).
+[A `declare class`](../../reference/language/declarations.md#a-declare-class-a-c-struct-lent-by-pointer).
 
 A C function that answers a pointer to a struct it owns, such as `localeconv`
 or `gmtime`, often answers the same static buffer every call. `readStruct`
@@ -1435,7 +1561,7 @@ program owns, so a later call that overwrites C's buffer leaves the copy
 alone. The type to copy into comes from the context, an annotation or a
 return type, and the copy is the class's size in bytes:
 
-<!-- allow-panics: reads a C pointer that may be `NULL` -->
+<!-- allow-panics: copies the struct with `readStruct`, whose `NULL` test the checker keeps after `p === null` narrows the pointer yet; follows a `CPtr` field C may leave `NULL` with `readCString`, a test which nothing proves away -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { readCString, readStruct } from "nish:unsafe";
@@ -1444,10 +1570,14 @@ declare class Lconv {
   decimalPoint: CPtr;
   thousandsSep: CPtr;
 }
-declare function localeconv(): CPtr;
+declare function localeconv(): CPtr | null;
 
 export const main = (): i32 => {
-  const lc: Lconv = readStruct(localeconv());
+  const p = localeconv();
+  if (p === null) {
+    return 1;
+  }
+  const lc: Lconv = readStruct(p);
   console.log(readCString(lc.decimalPoint)); // .
   return 0;
 };
@@ -1463,7 +1593,7 @@ capability, and a build with `--deny unsafe` refuses it. A
 `CPtr` field is copied as C's address, not followed, so read what it points
 at, with `readCString` here, while C still holds it. A `CPtr | null` result
 is narrowed with `!== null` before the call. The rules are in
-[`readStruct`](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#readstruct-a-struct-out-of-memory-c-owns).
+[`readStruct`](../../reference/language/declarations.md#readstruct-a-struct-out-of-memory-c-owns).
 
 Many C libraries hand out a pointer to a struct they never show you:
 `sqlite3 *`, `FILE *`, `DIR *`. A `declare class` with no fields is that
@@ -1514,7 +1644,7 @@ did that now gets the error above: declare the C function that makes the
 value, or give the class the fields C lays out.
 
 The rules are in
-[An opaque `declare class`](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#an-opaque-declare-class-a-c-pointer-type).
+[An opaque `declare class`](../../reference/language/declarations.md#an-opaque-declare-class-a-c-pointer-type).
 
 A C function that fails through `errno` is checked with `cErrno` from
 `nish:unsafe`. It answers the errno the most recent `declare function` call on
@@ -1548,10 +1678,15 @@ Each thread reads its own. A program that never names `cErrno` pays nothing;
 one that does pays a store and a load around every C call in the program. A
 wasm32 build without `--profile wasi` has no C library, so `cErrno` is refused
 there. The rules are in
-[`cErrno`](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#cerrno-the-errno-a-c-call-left).
+[`cErrno`](../../reference/language/declarations.md#cerrno-the-errno-a-c-call-left).
 
-A declared function has no body and cannot be exported. Calling C has a cost
+A declared function has no body. One module can bind a library and export
+its functions and opaque classes for the others to import: each module that
+calls one is charged `ffi`, and a `declare class` with fields stays in the
+module that declares it, as
+[A binding exported from one module](../../reference/language/declarations.md#a-binding-exported-from-one-module)
+sets out. Calling C has a cost
 beyond the call: the compiler cannot prove anything about code it cannot see,
 so it drops the optimisation facts it would otherwise give the caller and
 everything that calls it. The rules are in
-[Calling C](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#calling-c).
+[Calling C](../../reference/language/declarations.md#calling-c).

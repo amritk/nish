@@ -8,8 +8,7 @@ function sumTo(n: i32): i32 -> @sumTo [exported]
   local +0:7 s: i32 (let)
   local +1:12 i: i32 (let)
 function pairs(xs: i32[]): i32 -> @pairs [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_overflow
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer xs: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 count: i32 (let)

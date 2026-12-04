@@ -6,7 +6,11 @@
 //   1. the helpers: `NISH_WORKERS` beats the config only when it is a positive
 //      whole number, and the worker flag is read only as the last argument;
 //   2. three workers share one SO_REUSEPORT port and the kernel spreads 48
-//      connections across at least two of them (Linux; elsewhere one serves);
+//      connections across at least two of them (Linux; elsewhere one serves).
+//      The first answer means only that one worker has bound: on a loaded
+//      machine the others can still be starting when all 48 have been
+//      answered, so the driver keeps asking, for 5 s at most, until a second
+//      worker answers;
 //   3. a worker's arena is where it stood after each of its answers;
 //   4. a worker killed with SIGKILL is started again at its index, a new pid;
 //   5. SIGTERM to the supervisor stops every worker and the supervisor exits 0,
@@ -337,7 +341,12 @@ const served = (): void => {
   const arenas: i64[] = new Array<i64>(workers());
   const counts: i32[] = new Array<i32>(workers());
   let flat = true;
-  for (let k: i32 = 0; k < 48; k++) {
+  let answered: i32 = 0;
+  const spread: i32 = platform === "linux" ? 2 : 1;
+  for (let k: i32 = 0; k < 48 || (answered < spread && k < 548); k++) {
+    if (k >= 48) {
+      pause(10);
+    }
     const answer = request(port);
     const index = field(answer, 0);
     if (index < 0 || index >= counts.length || index >= arenas.length || index >= pids.length) {
@@ -347,14 +356,11 @@ const served = (): void => {
       flat = flat && (counts[index] === 0 || arenas[index] === used);
       arenas[index] = used;
       pids[index] = field(answer, 1);
+      answered = answered + (counts[index] === 0 ? 1 : 0);
       counts[index] = counts[index] + 1;
     }
   }
-  let answered: i32 = 0;
-  for (const count of counts) {
-    answered = answered + (count > 0 ? 1 : 0);
-  }
-  console.log(platform !== "linux" || answered >= 2);
+  console.log(answered >= spread);
   console.log(flat);
 
   // A killed worker comes back at its index with a new pid.

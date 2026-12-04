@@ -651,6 +651,16 @@ class EscapeAnalysis {
       if (isAllocatingBuiltin(builtin)) {
         this.sites.push(new Site(call, false))
       }
+      // `writeFileSync` and `appendFileSync` build the `Result` they answer
+      // as `Err(e)` builds one, so only a stable outcome stacks it.
+      // `readFileSync`'s is an arena site above with the string it reads.
+      if (
+        (builtin === "writeFileSync" || builtin === "appendFileSync") &&
+        this.table.isResult(program.nodeTypes[call.id])
+      ) {
+        this.sites.push(new Site(call, true))
+        return
+      }
       // `spawnPiped` and `spawnPipedWithin` grow `stdout` and `stderr` with
       // `nish_array_grow`, as `push` grows its receiver, so each is a push of
       // the call's.
@@ -663,6 +673,12 @@ class EscapeAnalysis {
       return
     }
     const name = dottedName(target)
+    // `crypto.getRandomValues(bytes)` builds the `Result` it answers as `Ok(v)`
+    // builds one. `isResultSite` does not name it, so only a stable outcome stacks it.
+    if (name === "crypto.getRandomValues" && this.table.isResult(program.nodeTypes[call.id])) {
+      this.sites.push(new Site(call, true))
+      return
+    }
     if (name === "console.log") {
       const args = call.children[1]
       const type = args.children.length > 0 ? program.nodeTypes[args.children[0].id] : -1

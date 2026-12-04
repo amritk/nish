@@ -5,4 +5,7 @@
 // which tests/run.js compiles.
 import { x509DrawSerial } from "nish/crypto/x509-random"
 
-export const main = (): i32 => toI32(x509DrawSerial().length)
+export const main = (): i32 => {
+  const serial: u8[] | null = x509DrawSerial()
+  return serial === null ? 1 : toI32(serial.length)
+}

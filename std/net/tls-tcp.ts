@@ -14,7 +14,7 @@
  *     if (slot >= 0) { pollAdd(loop, tls.fd(slot), 1, slot); }
  *     // when a connection's token comes back:
  *     let wants: i32 = (events & 5) !== 0 ? tls.readable(slot) : tls.writable(slot);
- *     if ((wants & TLS_RECORD_SIGN) !== 0) { wants = tls.signP256(slot, leafKey); }
+ *     if ((wants & TLS_RECORD_SIGN) !== 0) { wants = tls.signKey(slot, leafKey); }
  *     if ((wants & TLS_RECORD_DATA) !== 0) { tls.read(slot, buf, 0, buf.length); ... }
  *     if ((wants & TLS_RECORD_DONE) !== 0) { tls.close(slot); }
  *     else { pollModify(loop, tls.fd(slot), wants & 3, slot); }
@@ -59,10 +59,14 @@
  * the slot's copy of the key is wiped once the ServerHello is written, when the
  * handshake fails, or when the slot is closed.
  *
- *  **Signing is the caller's**, as `TlsServer`'s is: `signP256` signs the
- *  CertificateVerify with a P-256 key the caller holds as a `Secret` and borrows
- *  for the call, and `signatureInput` / `sign` hand the input out and take any
- *  signature back.
+ *  **Signing is the caller's**, as `TlsServer`'s is: `signKey` signs the
+ *  CertificateVerify with the key the caller holds as a `Secret` and borrows
+ *  for the call (P-256 or RSA, as the configuration's `signatureScheme`
+ *  says), and `signatureInput` / `sign` hand the input out and take any
+ *  signature back. Nothing checks that the key, the leaf certificate and
+ *  `signatureScheme` agree: the signer refuses only a key not of its
+ *  scheme's shape, and a key of the right shape that is not the leaf's signs,
+ *  so the client's check of the CertificateVerify is what fails.
  *
  * **Resumption is opt-in, and its keys are the caller's.** After
  * `enableTickets`, a slot whose interest says `TLS_RECORD_TICKET` waits on
@@ -117,7 +121,7 @@ import {
   tcpConnect,
 } from "nish:net"
 import { monotonicNanos, wallClockNanos } from "nish:process"
-import { TlsP256Signer, TlsServer, TlsServerConfig } from "nish/net/tls"
+import { TlsKeySigner, TlsServer, TlsServerConfig } from "nish/net/tls"
 import { TlsClient, TlsClientConfig } from "nish/net/tls/client"
 import { TLS_RECORD_AUTH, TlsRecordClient } from "nish/net/tls/record-client"
 import { TlsClientTrust, tlsClientAuthenticate, tlsClientSystemTrust } from "nish/net/tls/verify"
@@ -166,6 +170,13 @@ const TLS_TCP_SHUT_WRITE: i32 = 1
 
 /** The address form's length, from `nish:net`. */
 const TLS_TCP_ADDRESS_SIZE: i32 = 18
+
+/**
+ * A client's `failure()` when the operating system gave no randomness for its client random or
+ * ephemeral keys: nothing was dialled and no ClientHello was written. Linux's ENODATA, an errno
+ * connect(2) does not list, so it is not read as one of `tcpConnect`'s failures.
+ */
+export const TLS_TCP_NO_ENTROPY: i32 = -61
 
 /** What `tlsConnect` answers when the connection did not open within its timeout. Linux's ETIMEDOUT. */
 export const TLS_TCP_TIMED_OUT: i32 = -110
@@ -224,8 +235,11 @@ export class TlsTcpServer {
   private scratch: u8[]
   /** The last accepted peer's address, in `nish:net`'s 18-byte form. */
   peer: u8[]
-  /** Signs every slot's CertificateVerify in `signP256`, one for the pool, keeping nothing per signature. */
-  private signer: TlsP256Signer
+  /**
+   * Signs every slot's CertificateVerify in `signKey`, in the configuration's
+   * scheme: one for the pool, keeping nothing per signature.
+   */
+  private signer: TlsKeySigner
   /**
    * Each slot's own copy of its connection's server random: `TlsServer`
    * keeps the array it is given and writes it into the ServerHello only once
@@ -290,7 +304,7 @@ export class TlsTcpServer {
     this.pools = new TlsRecordPools(this.slots)
     this.scratch = new Array<u8>(TLS_MAX_RECORD)
     this.peer = new Array<u8>(TLS_TCP_ADDRESS_SIZE)
-    this.signer = new TlsP256Signer()
+    this.signer = new TlsKeySigner(config.signatureScheme)
   }
 
   /**
@@ -342,13 +356,14 @@ export class TlsTcpServer {
    * @returns The number of slots with an open descriptor, lingering ones included; 0 to `size()`.
    */
   busy(): i32 {
-    let n: i32 = 0
+    // Counted unsigned: the count is at most `fds.length`, so it cannot wrap.
+    let n: u32 = 0
     for (const fd of this.fds) {
       if (fd >= 0) {
-        n = n + 1
+        n = n + toU32(1)
       }
     }
-    return n
+    return toI32(n)
   }
 
   /**
@@ -369,7 +384,73 @@ export class TlsTcpServer {
    *   holds none.
    */
   fd(slot: i32): i32 {
-    return this.holds(slot) ? this.fds[slot] : -1
+    const fds: i32[] = this.fds
+    return slot >= 0 && slot < toI32(fds.length) && fds[slot] >= 0 ? fds[slot] : -1
+  }
+
+  /**
+   * The connection of `slot` while it holds one, or `null` for a free or
+   * unknown slot. Every slot below the high-water mark has a connection, so
+   * for a held slot this is never `null`; the guard is here, beside the
+   * index, so the bounds proof sees it.
+   */
+  private live(slot: i32): TlsRecordServer | null {
+    const fds: i32[] = this.fds
+    const conns: TlsRecordServer[] = this.connections
+    if (slot < 0 || slot >= toI32(fds.length) || slot >= toI32(conns.length) || fds[slot] < 0) {
+      return null
+    }
+    return conns[slot]
+  }
+
+  /**
+   * `slot`'s linger (`lingered`). `lingered` grows with `fds`, so a slot
+   * past it was never used; it reads as `TLS_TCP_LINGERED`, done, which is
+   * what every caller answers for a slot it does not hold.
+   */
+  private lingerOf(slot: i32): i32 {
+    const lingered: i32[] = this.lingered
+    return slot >= 0 && slot < toI32(lingered.length) ? lingered[slot] : TLS_TCP_LINGERED
+  }
+
+  /** Sets `slot`'s linger; a slot past `lingered`, never used, has none to set. */
+  private setLinger(slot: i32, linger: i32): void {
+    const lingered: i32[] = this.lingered
+    if (slot >= 0 && slot < toI32(lingered.length)) {
+      lingered[slot] = linger
+    }
+  }
+
+  /** Records activity on `slot` at `now`; a slot past `lastActive`, never used, has no clock. */
+  private touch(slot: i32, now: i64): void {
+    const lastActive: i64[] = this.lastActive
+    if (slot >= 0 && slot < toI32(lastActive.length)) {
+      lastActive[slot] = now
+    }
+  }
+
+  /**
+   * Sets `slot`'s descriptor, a live linger and its last activity together,
+   * for `accept` and `close`. Answers false, changing nothing, for a slot
+   * past the per-slot arrays, which grow together in `accept` and so cover
+   * every slot it answers.
+   */
+  private mark(slot: i32, fd: i32, now: i64): boolean {
+    const fds: i32[] = this.fds
+    const lingered: i32[] = this.lingered
+    const lastActive: i64[] = this.lastActive
+    if (
+      slot < 0 ||
+      slot >= toI32(fds.length) ||
+      slot >= toI32(lingered.length) ||
+      slot >= toI32(lastActive.length)
+    ) {
+      return false
+    }
+    fds[slot] = fd
+    lingered[slot] = TLS_TCP_LIVE
+    lastActive[slot] = now
+    return true
   }
 
   /**
@@ -429,9 +510,11 @@ export class TlsTcpServer {
     // first accepts take slots 0, 1, 2 ... and a pool that never fills never
     // builds its last slots.
     let slot: i32 = TLS_TCP_POOL_FULL
-    if (this.free.length > 0) {
-      slot = this.free[this.free.length - 1]
-      this.free.pop()
+    const free: i32[] = this.free
+    const freeCount: i32 = toI32(free.length)
+    if (freeCount > 0 && free.length > 0) {
+      slot = free[freeCount - 1]
+      free.pop()
     } else if (toI32(this.fds.length) < this.slots) {
       slot = toI32(this.fds.length)
       this.fds.push(TLS_TCP_FREE)
@@ -444,10 +527,18 @@ export class TlsTcpServer {
     }
     const conn: TlsRecordServer =
       slot < toI32(this.connections.length) ? this.connections[slot] : this.build()
-    this.fds[slot] = fd
-    this.lingered[slot] = TLS_TCP_LIVE
-    this.lastActive[slot] = monotonicNanos()
-    const random: u8[] = this.randoms[slot]
+    // `build` pushed this slot's random if it was new, so the guard never
+    // fails; it sits here, after the call, so the bounds proof sees it.
+    const randoms: u8[][] = this.randoms
+    if (slot >= toI32(randoms.length)) {
+      netClose(fd)
+      return TLS_TCP_POOL_FULL
+    }
+    const random: u8[] = randoms[slot]
+    if (!this.mark(slot, fd, monotonicNanos())) {
+      netClose(fd)
+      return TLS_TCP_POOL_FULL
+    }
     for (
       let k: i32 = 0;
       k < TLS_TCP_KEY_SIZE && k < toI32(random.length) && k < toI32(serverRandom.length);
@@ -472,19 +563,24 @@ export class TlsTcpServer {
    * @returns The slot's interest: `TLS_RECORD_*` bits saying what to wait for next.
    */
   readable(slot: i32): i32 {
-    if (!this.holds(slot)) {
+    const conn: TlsRecordServer | null = this.live(slot)
+    if (conn === null) {
       return TLS_RECORD_DONE
     }
-    if (this.lingered[slot] !== TLS_TCP_LIVE) {
+    if (this.lingerOf(slot) !== TLS_TCP_LIVE) {
       return this.drain(slot)
     }
-    this.lastActive[slot] = monotonicNanos()
-    const fd: i32 = this.fds[slot]
-    const conn: TlsRecordServer = this.connections[slot]
+    this.touch(slot, monotonicNanos())
+    const fd: i32 = this.fd(slot)
     while (true) {
       const room: i32 = conn.space()
       const want: i32 = room < toI32(this.scratch.length) ? room : toI32(this.scratch.length)
-      if (want <= 0 || conn.state === TLS_RECORD_STATE_FAILED || conn.peerClosed) {
+      if (
+        want <= 0 ||
+        want > toI32(this.scratch.length) ||
+        conn.state === TLS_RECORD_STATE_FAILED ||
+        conn.peerClosed
+      ) {
         break
       }
       const n: i32 = netRead(fd, this.scratch, TLS_TCP_FROM, want)
@@ -513,8 +609,8 @@ export class TlsTcpServer {
     }
     // What a lingering slot drains is not activity, so `idleTimeout` bounds
     // how long a client that never hangs up can hold it.
-    if (this.lingered[slot] === TLS_TCP_LIVE) {
-      this.lastActive[slot] = monotonicNanos()
+    if (this.lingerOf(slot) === TLS_TCP_LIVE) {
+      this.touch(slot, monotonicNanos())
     }
     return this.flush(slot)
   }
@@ -533,7 +629,7 @@ export class TlsTcpServer {
     if (!this.holds(slot)) {
       return TLS_RECORD_DONE
     }
-    if (this.lingered[slot] !== TLS_TCP_LIVE) {
+    if (this.lingerOf(slot) !== TLS_TCP_LIVE) {
       return this.lingerInterest(slot)
     }
     const wants: i32 = this.send(slot)
@@ -544,10 +640,23 @@ export class TlsTcpServer {
 
   /** Writes `slot`'s output until the socket would block or it is all sent; answers the connection's `interest`. */
   private send(slot: i32): i32 {
-    const fd: i32 = this.fds[slot]
-    const conn: TlsRecordServer = this.connections[slot]
-    while (conn.outputEnd > conn.outputStart) {
-      const n: i32 = netWrite(fd, conn.output, conn.outputStart, conn.outputEnd - conn.outputStart)
+    const conn: TlsRecordServer | null = this.live(slot)
+    if (conn === null) {
+      return TLS_RECORD_DONE
+    }
+    const fd: i32 = this.fd(slot)
+    while (true) {
+      const start: i32 = conn.outputStart
+      const end: i32 = conn.outputEnd
+      if (end <= start) {
+        break
+      }
+      const out: u8[] = conn.output
+      if (start < 0 || end > toI32(out.length)) {
+        conn.abort() // never taken: the record layer keeps its output window inside `output`
+        break
+      }
+      const n: i32 = netWrite(fd, out, start, end - start)
       if (n <= 0) {
         if (n !== TLS_RECORD_AGAIN) {
           conn.abort()
@@ -567,17 +676,18 @@ export class TlsTcpServer {
    * (`drain`). Any other is done.
    */
   private linger(slot: i32): i32 {
-    const conn: TlsRecordServer = this.connections[slot]
+    const conn: TlsRecordServer | null = this.live(slot)
     if (
+      conn === null ||
       conn.state !== TLS_RECORD_STATE_CLOSED ||
       conn.peerClosed ||
       conn.ended ||
-      netShutdown(this.fds[slot], TLS_TCP_SHUT_WRITE) < 0
+      netShutdown(this.fd(slot), TLS_TCP_SHUT_WRITE) < 0
     ) {
-      this.lingered[slot] = TLS_TCP_LINGERED
+      this.setLinger(slot, TLS_TCP_LINGERED)
       return TLS_RECORD_DONE
     }
-    this.lingered[slot] = 0
+    this.setLinger(slot, toI32(0))
     conn.wipeKeys()
     conn.release()
     return this.drain(slot)
@@ -590,14 +700,20 @@ export class TlsTcpServer {
    * (`TLS_RECORD_DONE`).
    */
   private drain(slot: i32): i32 {
-    while (this.lingered[slot] >= 0) {
-      const n: i32 = netRead(this.fds[slot], this.scratch, TLS_TCP_FROM, toI32(this.scratch.length))
+    const fd: i32 = this.fd(slot)
+    let seen: i32 = this.lingerOf(slot)
+    while (seen >= 0) {
+      const n: i32 = netRead(fd, this.scratch, TLS_TCP_FROM, toI32(this.scratch.length))
       if (n === TLS_RECORD_AGAIN) {
+        this.setLinger(slot, seen)
         return TLS_RECORD_WANT_READ
       }
-      this.lingered[slot] =
-        n > 0 && this.lingered[slot] + n <= TLS_TCP_LINGER_LIMIT ? this.lingered[slot] + n : TLS_TCP_LINGERED
+      // Summed unsigned: `seen` is not negative in the loop and `n` is a
+      // positive count, so the sum is below 2^32 and cannot wrap.
+      const sum: u32 = n > 0 ? toU32(seen) + toU32(n) : toU32(0)
+      seen = n > 0 && sum <= toU32(TLS_TCP_LINGER_LIMIT) ? toI32(sum) : TLS_TCP_LINGERED
     }
+    this.setLinger(slot, seen)
     return TLS_RECORD_DONE
   }
 
@@ -610,12 +726,12 @@ export class TlsTcpServer {
    * @returns True while the slot holds a connection that is draining its client before `close`.
    */
   lingering(slot: i32): boolean {
-    return this.holds(slot) && this.lingered[slot] >= 0
+    return this.holds(slot) && this.lingerOf(slot) >= 0
   }
 
   /** A lingering `slot`'s interest: to be read, or `TLS_RECORD_DONE` once its linger is over. */
   private lingerInterest(slot: i32): i32 {
-    return this.lingered[slot] >= 0 ? TLS_RECORD_WANT_READ : TLS_RECORD_DONE
+    return this.lingerOf(slot) >= 0 ? TLS_RECORD_WANT_READ : TLS_RECORD_DONE
   }
 
   /**
@@ -625,12 +741,11 @@ export class TlsTcpServer {
    * @returns The slot's `TLS_RECORD_*` interest bits; the low two are the events for `pollModify`.
    */
   interest(slot: i32): i32 {
-    if (!this.holds(slot)) {
+    const conn: TlsRecordServer | null = this.live(slot)
+    if (conn === null) {
       return TLS_RECORD_DONE
     }
-    return this.lingered[slot] !== TLS_TCP_LIVE
-      ? this.lingerInterest(slot)
-      : this.connections[slot].interest()
+    return this.lingerOf(slot) !== TLS_TCP_LIVE ? this.lingerInterest(slot) : conn.interest()
   }
 
   /**
@@ -641,7 +756,8 @@ export class TlsTcpServer {
    *   waiting for a signature.
    */
   signatureInput(slot: i32): u8[] | null {
-    return this.holds(slot) ? this.connections[slot].signatureInput() : null
+    const conn: TlsRecordServer | null = this.live(slot)
+    return conn !== null ? conn.signatureInput() : null
   }
 
   /**
@@ -653,35 +769,53 @@ export class TlsTcpServer {
    * @returns The slot's interest after sending; `TLS_RECORD_DONE` for a free slot.
    */
   sign(slot: i32, signature: u8[]): i32 {
-    if (!this.holds(slot)) {
+    const conn: TlsRecordServer | null = this.live(slot)
+    if (conn === null) {
       return TLS_RECORD_DONE
     }
-    this.connections[slot].sign(signature)
+    conn.sign(signature)
     return this.flush(slot)
   }
 
   /**
-   * Signs `slot`'s CertificateVerify with the P-256 private key `key` and
-   * hands it over, as `sign` does, through the pool's `TlsP256Signer`, so a
-   * handshake's signature keeps nothing. The key is borrowed: the caller made
-   * the `Secret`, and wipes it. A malformed key fails the connection with
-   * `internal_error`.
+   * Signs `slot`'s CertificateVerify with `key` in the configuration's
+   * `signatureScheme` — a P-256 key for `ecdsa_secp256r1_sha256`, an RSA key
+   * for `rsa_pss_rsae_sha256` — and hands it over, as `sign` does, through
+   * the pool's `TlsKeySigner`, so a handshake's signature keeps nothing. The
+   * key is borrowed: the caller made the `Secret`, and wipes it. A key of the
+   * wrong kind or a malformed one fails the connection with `internal_error`.
    *
    * @param slot The slot whose interest says `TLS_RECORD_SIGN`.
-   * @param key The certificate's P-256 private key; borrowed, still the caller's to wipe.
+   * @param key The certificate's private key; borrowed, still the caller's to wipe.
    * @returns The slot's interest after sending; the current interest when the slot wants no signature.
    */
-  signP256(slot: i32, key: Secret<u8[]>): i32 {
+  signKey(slot: i32, key: Secret<u8[]>): i32 {
     const input: u8[] | null = this.signatureInput(slot)
     if (input === null) {
       return this.interest(slot)
     }
     const signature: u8[] | null = this.signer.sign(key, input)
+    const conn: TlsRecordServer | null = this.live(slot)
+    if (conn === null) {
+      return TLS_RECORD_DONE
+    }
     if (signature === null) {
-      this.connections[slot].fail(TLS_ALERT_INTERNAL_ERROR)
+      conn.fail(TLS_ALERT_INTERNAL_ERROR)
       return this.flush(slot)
     }
     return this.sign(slot, signature)
+  }
+
+  /**
+   * `signKey`, under the name it had when P-256 was the only scheme: it signs
+   * in whatever scheme the configuration names.
+   *
+   * @param slot The slot whose interest says `TLS_RECORD_SIGN`.
+   * @param key The certificate's private key; borrowed, still the caller's to wipe.
+   * @returns The slot's interest after sending.
+   */
+  signP256(slot: i32, key: Secret<u8[]>): i32 {
+    return this.signKey(slot, key)
   }
 
   /**
@@ -723,10 +857,11 @@ export class TlsTcpServer {
     strikes: TlsTicketStrikes,
     now: i64
   ): i32 {
-    if (!this.holds(slot)) {
+    const conn: TlsRecordServer | null = this.live(slot)
+    if (conn === null) {
       return TLS_RECORD_DONE
     }
-    this.connections[slot].resume(current, currentInfo, previous, previousInfo, strikes, now)
+    conn.resume(current, currentInfo, previous, previousInfo, strikes, now)
     return this.flush(slot)
   }
 
@@ -742,10 +877,11 @@ export class TlsTcpServer {
    * @returns The slot's interest after sending; `TLS_RECORD_DONE` for a free slot.
    */
   issue(slot: i32, key: Secret<u8[]>, info: TlsTicketKeyInfo, now: i64): i32 {
-    if (!this.holds(slot)) {
+    const conn: TlsRecordServer | null = this.live(slot)
+    if (conn === null) {
       return TLS_RECORD_DONE
     }
-    this.connections[slot].issue(key, info, now)
+    conn.issue(key, info, now)
     return this.flush(slot)
   }
 
@@ -764,10 +900,11 @@ export class TlsTcpServer {
    * @returns The bytes copied, or 0, -11 or -104 as above; `TLS_RECORD_INVALID` (-22) for a free slot.
    */
   read(slot: i32, buf: u8[], off: i32, len: i32): i32 {
-    if (!this.holds(slot)) {
+    const conn: TlsRecordServer | null = this.live(slot)
+    if (conn === null) {
       return TLS_RECORD_INVALID
     }
-    const n: i32 = this.connections[slot].read(buf, off, len)
+    const n: i32 = conn.read(buf, off, len)
     this.flush(slot)
     return n
   }
@@ -786,10 +923,11 @@ export class TlsTcpServer {
    *   `TLS_RECORD_INVALID` (-22) for a free slot.
    */
   write(slot: i32, data: u8[], off: i32, len: i32): i32 {
-    if (!this.holds(slot)) {
+    const conn: TlsRecordServer | null = this.live(slot)
+    if (conn === null) {
       return TLS_RECORD_INVALID
     }
-    const n: i32 = this.connections[slot].write(data, off, len)
+    const n: i32 = conn.write(data, off, len)
     this.flush(slot)
     return n
   }
@@ -804,10 +942,11 @@ export class TlsTcpServer {
    *   `TlsRecordServer.keyUpdate` says; `TLS_RECORD_INVALID` (-22) for a free slot.
    */
   keyUpdate(slot: i32, requestPeer: boolean): i32 {
-    if (!this.holds(slot)) {
+    const conn: TlsRecordServer | null = this.live(slot)
+    if (conn === null) {
       return TLS_RECORD_INVALID
     }
-    const r: i32 = this.connections[slot].keyUpdate(requestPeer)
+    const r: i32 = conn.keyUpdate(requestPeer)
     this.flush(slot)
     return r
   }
@@ -825,10 +964,11 @@ export class TlsTcpServer {
    *   wait for.
    */
   shutdown(slot: i32): i32 {
-    if (!this.holds(slot)) {
+    const conn: TlsRecordServer | null = this.live(slot)
+    if (conn === null) {
       return TLS_RECORD_DONE
     }
-    this.connections[slot].close()
+    conn.close()
     return this.flush(slot)
   }
 
@@ -843,19 +983,17 @@ export class TlsTcpServer {
    * @param slot The slot to free; a free or unknown slot is left alone.
    */
   close(slot: i32): void {
-    if (!this.holds(slot)) {
+    const conn: TlsRecordServer | null = this.live(slot)
+    if (conn === null) {
       return
     }
-    const conn: TlsRecordServer = this.connections[slot]
-    if (this.lingered[slot] === TLS_TCP_LIVE) {
+    if (this.lingerOf(slot) === TLS_TCP_LIVE) {
       conn.close()
       this.send(slot)
     }
-    netClose(this.fds[slot])
-    this.fds[slot] = TLS_TCP_FREE
-    this.lingered[slot] = TLS_TCP_LIVE
+    netClose(this.fd(slot))
+    this.mark(slot, TLS_TCP_FREE, toI64(0))
     this.free.push(slot)
-    this.lastActive[slot] = toI64(0)
     conn.wipeKeys()
     // Whatever the last flush could not send is dropped with its buffer.
     conn.release()
@@ -871,7 +1009,8 @@ export class TlsTcpServer {
    * already taken for a slot this closes would otherwise be read as the next
    * connection's, once `accept` reuses the slot. It is an idle limit, not a
    * handshake deadline: a client that sends a byte inside every
-   * `idleTimeout` keeps its slot.
+   * `idleTimeout` keeps its slot. A `now` before a slot's last activity
+   * does not idle it.
    *
    * @param now The time now, in `monotonicNanos()`, which each slot's last activity is judged against.
    * @returns How many slots this call closed; 0 while `idleTimeout` is 0 or less.
@@ -881,14 +1020,31 @@ export class TlsTcpServer {
       return 0
     }
     const limit: i64 = toI64(this.idleTimeout) * TLS_TCP_NANOS_PER_MS
-    let n: i32 = 0
+    // Counted unsigned: at most one per slot, so it cannot wrap.
+    let n: u32 = 0
     for (let k: i32 = 0; k < toI32(this.fds.length); k++) {
-      if (this.holds(k) && now - this.lastActive[k] > limit) {
+      if (this.idle(k, now, limit)) {
         this.close(k)
-        n = n + 1
+        n = n + toU32(1)
       }
     }
-    return n
+    return toI32(n)
+  }
+
+  /**
+   * Whether `slot` holds a connection whose last activity is more than
+   * `limit` nanoseconds before `now`. The gap is taken unsigned once `now`
+   * is past the last activity, where it is exact, so a `now` from far
+   * outside the clock's range cannot overflow it.
+   */
+  private idle(slot: i32, now: i64, limit: i64): boolean {
+    const fds: i32[] = this.fds
+    const lastActive: i64[] = this.lastActive
+    if (slot < 0 || slot >= toI32(fds.length) || slot >= toI32(lastActive.length) || fds[slot] < 0) {
+      return false
+    }
+    const last: i64 = lastActive[slot]
+    return now > last && toU64(now) - toU64(last) > toU64(limit)
   }
 }
 
@@ -916,7 +1072,9 @@ export class TlsTcpServer {
  * **Randomness is the CSPRNG's.** The client random and both ephemeral keys
  * (x25519, and P-256 for a server that asks for that group) are drawn from
  * `crypto.getRandomValues` in the constructor; `TlsClient` copies the keys
- * into its own `Secret`s and the arrays they were drawn into are zeroed.
+ * into its own `Secret`s and the arrays they were drawn into are zeroed. A
+ * draw the operating system refuses leaves the client failed before any
+ * socket is made, `failure()` `TLS_TCP_NO_ENTROPY`.
  *
  * The socket is still connecting when the constructor returns, so the first
  * interest is writable alone; the first event on it, writable or a hang-up,
@@ -934,7 +1092,8 @@ export class TlsTcpClient {
   /**
    * Why the connection failed below TLS, or 0: `tcpConnect`'s or
    * `connectResult`'s failure, or what ended `tlsConnect`'s wait — its
-   * timeout (`TLS_TCP_TIMED_OUT`) or its loop's failure.
+   * timeout (`TLS_TCP_TIMED_OUT`) or its loop's failure — or `TLS_TCP_NO_ENTROPY` when
+   * the constructor drew no randomness.
    *
    * @internal Read by the free functions of this module.
    */
@@ -949,7 +1108,8 @@ export class TlsTcpClient {
    * from `addr`. The ClientHello is sealed here and waits for the socket.
    *
    * @param addr The server's address and port in `nish:net`'s 18-byte form; a shorter array fails the
-   *   client with `failure()` -22 and nothing dialled.
+   *   client with `failure()` -22 and nothing dialled. A failed draw of the client's randomness fails it
+   *   the same way, with `TLS_TCP_NO_ENTROPY`.
    * @param config The server name, ALPN protocols and the rest of the ClientHello; a config `TlsClient`
    *   refuses leaves the client failed before any socket is made.
    * @param trust The roots and policy the server's certificate chain is checked against.
@@ -958,13 +1118,21 @@ export class TlsTcpClient {
     const random: u8[] = new Array<u8>(TLS_TCP_KEY_SIZE)
     const x25519: u8[] = new Array<u8>(TLS_TCP_KEY_SIZE)
     const p256: u8[] = new Array<u8>(TLS_TCP_KEY_SIZE)
-    crypto.getRandomValues(random)
-    crypto.getRandomValues(x25519)
-    crypto.getRandomValues(p256)
-    // `TlsClient` copies both keys and zeroes these arrays.
+    const drawn: boolean =
+      crypto.getRandomValues(random).isOk() &&
+      crypto.getRandomValues(x25519).isOk() &&
+      crypto.getRandomValues(p256).isOk()
+    // `TlsClient` copies both keys and zeroes these arrays, drawn or not.
     this.conn = new TlsRecordClient(new TlsClient(config, random, x25519, p256))
     this.trust = trust
     this.scratch = new Array<u8>(TLS_MAX_RECORD)
+    // Keys the source did not give are never used: the client fails undialled.
+    if (!drawn) {
+      this.connecting = false
+      this.connectError = TLS_TCP_NO_ENTROPY
+      this.conn.abort()
+      return
+    }
     // A config `TlsClient` refused (a bad name or protocol) is never dialled:
     // the client is failed already, its alert in `failure()`.
     if (this.conn.state === TLS_RECORD_STATE_FAILED) {
@@ -1003,7 +1171,7 @@ export class TlsTcpClient {
    * Why a failed connection failed: the TCP failure when TCP did not connect, else the alert
    * (`TlsRecordClient.failure`).
    *
-   * @returns A negative `nish:net` failure or `TLS_TCP_TIMED_OUT` when the trouble was below TLS,
+   * @returns A negative `nish:net` failure, `TLS_TCP_TIMED_OUT` or `TLS_TCP_NO_ENTROPY` when the trouble was below TLS,
    *   otherwise what `TlsRecordClient.failure` answers.
    */
   failure(): i32 {
@@ -1058,7 +1226,12 @@ export class TlsTcpClient {
     while (true) {
       const room: i32 = conn.space()
       const want: i32 = room < toI32(this.scratch.length) ? room : toI32(this.scratch.length)
-      if (want <= 0 || conn.state === TLS_RECORD_STATE_FAILED || conn.peerClosed) {
+      if (
+        want <= 0 ||
+        want > toI32(this.scratch.length) ||
+        conn.state === TLS_RECORD_STATE_FAILED ||
+        conn.peerClosed
+      ) {
         break
       }
       const n: i32 = netRead(this.socket, this.scratch, TLS_TCP_FROM, want)
@@ -1107,8 +1280,18 @@ export class TlsTcpClient {
       tlsClientAuthenticate(this.conn, this.trust, wallClockNanos() / TLS_TCP_NANOS_PER_MS)
     }
     const conn: TlsRecordClient = this.conn
-    while (conn.outputEnd > conn.outputStart) {
-      const n: i32 = netWrite(this.socket, conn.output, conn.outputStart, conn.outputEnd - conn.outputStart)
+    while (true) {
+      const start: i32 = conn.outputStart
+      const end: i32 = conn.outputEnd
+      if (end <= start) {
+        break
+      }
+      const out: u8[] = conn.output
+      if (start < 0 || end > toI32(out.length)) {
+        conn.abort() // never taken: the record layer keeps its output window inside `output`
+        break
+      }
+      const n: i32 = netWrite(this.socket, out, start, end - start)
       if (n <= 0) {
         if (n !== TLS_RECORD_AGAIN) {
           conn.abort()
@@ -1213,10 +1396,16 @@ export class TlsTcpClient {
     let loop: i32 = -1
     let result: i32 = 0
     while (true) {
-      if (done < len) {
-        const n: i32 = this.write(data, off + done, len - done)
+      if (len > 0 && done >= 0 && done < len) {
+        // `done` runs from 0 up to `len`, so the rest is exact; an
+        // `off + done` past `i32` is -1, a window `write` refuses with -22.
+        const rest: i32 = len - done
+        const from: i64 = toI64(off) + toI64(done)
+        const n: i32 = this.write(data, from > toI64(2147483647) ? toI32(-1) : toI32(from), rest)
         if (n >= 0) {
-          done = done + n
+          // `write` takes at most `rest`; counted down from `len`.
+          const left: i32 = rest >= 0 ? rest - n : 0
+          done = left > 0 ? len - left : len
         } else if (n !== TLS_RECORD_AGAIN) {
           result = n
           break
@@ -1289,15 +1478,19 @@ export class TlsTcpClient {
     }
     pollModify(loop, this.socket, wants & TLS_TCP_POLL_EVENTS, TLS_TCP_TOKEN)
     const ready: i32[] = new Array<i32>(2)
-    const count: i32 = pollWait(
-      loop,
-      ready,
-      toI32((end - now + TLS_TCP_NANOS_PER_MS - 1) / TLS_TCP_NANOS_PER_MS)
-    )
+    // The wait rounded up to whole milliseconds, taken unsigned: `end` is
+    // past `now`, so the gap is exact, and dividing first cannot overflow.
+    // The divisor is the literal of `TLS_TCP_NANOS_PER_MS`, which the
+    // divide proof needs to see.
+    const wait: u64 = toU64(end) - toU64(now)
+    const ms: u64 = wait / toU64(1000000) + (wait % toU64(1000000) !== toU64(0) ? toU64(1) : toU64(0))
+    const count: i32 = pollWait(loop, ready, toI32(ms))
     if (count < 0) {
       return count
     }
-    if (count > 0) {
+    // `ready` is the two entries made above; the length is checked again
+    // because `pollWait` wrote it.
+    if (count > 0 && toI32(ready.length) > 1) {
       if ((ready[1] & TLS_TCP_READ_EVENTS) !== 0) {
         this.readable()
       } else {
@@ -1373,8 +1566,28 @@ export class TlsTcpClient {
   }
 }
 
-/** The monotonic clock `timeoutMs` milliseconds from now. */
-const tlsTcpDeadline = (timeoutMs: i32): i64 => monotonicNanos() + toI64(timeoutMs) * TLS_TCP_NANOS_PER_MS
+/** 2^62 - 1, where a deadline stops: centuries past any clock reading. */
+const TLS_TCP_CLOCK_MAX: i64 = 1073741824 * 4294967296 - 1
+
+/**
+ * The monotonic clock `timeoutMs` milliseconds from now. The clock counts up
+ * from boot, far below 2^62, and an `i32` of milliseconds is below 2^52
+ * nanoseconds, so the sum is exact; it is taken below `TLS_TCP_CLOCK_MAX`,
+ * which it would stop at. A negative timeout is a deadline already passed: now.
+ */
+const tlsTcpDeadline = (timeoutMs: i32): i64 => {
+  const now: i64 = monotonicNanos()
+  const span: i64 = toI64(timeoutMs) * TLS_TCP_NANOS_PER_MS
+  if (now < 0 || span < 0) {
+    return now
+  }
+  const room: i64 = TLS_TCP_CLOCK_MAX - now
+  if (room < 0) {
+    return TLS_TCP_CLOCK_MAX
+  }
+  const left: i64 = room - span
+  return left > 0 ? TLS_TCP_CLOCK_MAX - left : TLS_TCP_CLOCK_MAX
+}
 
 /**
  * Opens a TLS 1.3 connection to the server at `addr` (`nish:net`'s 18-byte
@@ -1383,7 +1596,7 @@ const tlsTcpDeadline = (timeoutMs: i32): i64 => monotonicNanos() + toI64(timeout
  * client's last flight sent, or it fails, or `timeoutMs` milliseconds pass,
  * reading the roots included. Answers the client either way: `open()` says
  * whether it opened; otherwise `failure()` says why — the TCP failure, the
- * alert, or `TLS_TCP_TIMED_OUT`, the client closed.
+ * alert, `TLS_TCP_TIMED_OUT` or `TLS_TCP_NO_ENTROPY`, the client closed.
  *
  * Nothing is looked up: to reach a name, resolve it first with `nish/net/dns`'s
  * `resolveHost`; the name the certificate must carry is always `serverName`,

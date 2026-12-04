@@ -31,7 +31,7 @@ import {
 import { emitIndex, emitUncheckedElement } from "./emit-arrays"
 import { emitStructCopy, structInfoOf } from "./emit-classes"
 import { emitWrapping } from "./emit-ops"
-import { privateAbi } from "./emit-result"
+import { emitStatusResult, privateAbi } from "./emit-result"
 import { internalErrorFor } from "./ice"
 import { paramValue } from "./ir"
 import { emitSimdCall, isSimdAccess } from "./simd"
@@ -591,6 +591,12 @@ export const panicTailCallees = (out: string[]): void => {
   out.push("nish_panic")
 }
 
+/** The runtime symbols an `expect`'s `Err` arm may call (`emitExpectPanic`), for the attribute pass. */
+export const expectTailCallees = (out: string[]): void => {
+  panicTailCallees(out)
+  out.push("nish_panic_chain")
+}
+
 /**
  * `value`, of type `from`, entering the range `to` (WP31 §6): one unsigned
  * compare, `sub` then `icmp ult` against the width of the range — the shape of
@@ -744,11 +750,16 @@ export const emitBuiltinCall = (emitter: Emitter, expr: Node, name: string): str
   if (name === "Date.now") {
     return emitter.fn.emitValue(`call double ${emitter.useRuntime("nish_date_now")}()`)
   }
+  // The runtime answers 0 or a positive errno, and the `Result`'s `Ok` is the
+  // argument itself: the same pointer, filled in place, as the Web API answers
+  // its argument.
   if (name === "crypto.getRandomValues") {
     emitter.declareType(ARRAY_TYPE)
     const bytes = emitter.emitExpression(firstArgument(expr))
-    emitter.fn.emit(`call void ${emitter.useRuntime("nish_random_fill")}(${ARRAY_STRUCT}* ${bytes})`)
-    return "void"
+    const status = emitter.fn.emitValue(
+      `call i32 ${emitter.useRuntime("nish_random_fill")}(${ARRAY_STRUCT}* ${bytes})`
+    )
+    return emitStatusResult(emitter, emitter.typeOf(expr), bytes, status, expr)
   }
   process.exit(internalErrorFor(`emitter: unexpected builtin \`${name}\``, emitter.opts.json))
 }
@@ -956,10 +967,16 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
     }
     return emitConversion(emitter, value, from, T_F64)
   }
+  // The file builtins answer 0 or a positive errno, which `emitStatusResult`
+  // makes the `Result`; the read hands its string back through a slot, null
+  // with an errno, in the `Ok` arm the discriminant then rules out.
   if (name === "readFileSync") {
-    return emitter.fn.emitValue(
-      `call i8* ${emitter.useRuntime("nish_read_file")}(${stringArgs(emitter, expr)})`
+    const slot = emitter.fn.emitAlloca("read.out", "i8*", 8)
+    const status = emitter.fn.emitValue(
+      `call i32 ${emitter.useRuntime("nish_read_file")}(${stringArgs(emitter, expr)}, i8** ${slot})`
     )
+    const text = emitter.fn.emitValue(`load i8*, i8** ${slot}, align 8`)
+    return emitStatusResult(emitter, emitter.typeOf(expr), text, status, expr)
   }
   if (name === "readFileSyncOrNull") {
     return emitter.fn.emitValue(
@@ -967,12 +984,16 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
     )
   }
   if (name === "writeFileSync") {
-    emitter.fn.emit(`call void ${emitter.useRuntime("nish_write_file")}(${stringArgs(emitter, expr)})`)
-    return "void"
+    const status = emitter.fn.emitValue(
+      `call i32 ${emitter.useRuntime("nish_write_file")}(${stringArgs(emitter, expr)})`
+    )
+    return emitStatusResult(emitter, emitter.typeOf(expr), "", status, expr)
   }
   if (name === "appendFileSync") {
-    emitter.fn.emit(`call void ${emitter.useRuntime("nish_append_file")}(${stringArgs(emitter, expr)})`)
-    return "void"
+    const status = emitter.fn.emitValue(
+      `call i32 ${emitter.useRuntime("nish_append_file")}(${stringArgs(emitter, expr)})`
+    )
+    return emitStatusResult(emitter, emitter.typeOf(expr), "", status, expr)
   }
   // runtime-os.c's errno answers, an `i32` in either number mode as
   // `readStdin`'s is. `writeFileBytesSync` hands the runtime the array's
@@ -1217,7 +1238,7 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
   if (name === "writeBytes") {
     return emitNetCall(emitter, expr, name)
   }
-  if (name === "panic") {
+  if (name === "panic" || name === "misuse") {
     return emitPanic(emitter, expr)
   }
   // `nish:term`, runtime-term.c. `readStdin` is `netRead` less the descriptor,
@@ -1526,7 +1547,7 @@ export const identifierBuiltinCalleesNamed = (
     out.push("nish_write")
     return out
   }
-  if (name === "panic") {
+  if (name === "panic" || name === "misuse") {
     panicTailCallees(out)
     return out
   }
@@ -1670,9 +1691,11 @@ const emitNetCall = (emitter: Emitter, expr: Node, name: string): string => {
   if (buffers) {
     emitter.declareType(ARRAY_TYPE)
   }
-  // Every triple, in argument order: `netWrite2` has two.
+  // Every triple, in argument order: `netWrite2` has two. None where
+  // `src/bounds.ts` proved every window of the call (`judgeRangeCheck`).
   // The loop bound `at + 2 < values.length` proves all three reads in range.
-  for (let at = 0; at + 2 < values.length && values.length === params.length; at++) {
+  const proven = emitter.program.nodeProvenIndex[expr.id]
+  for (let at = 0; !proven && at + 2 < values.length && values.length === params.length; at++) {
     if (isNetRangeBuffer(name, at)) {
       // All three are read before the first emit, which the proof does not cross.
       const buffer = values[at]

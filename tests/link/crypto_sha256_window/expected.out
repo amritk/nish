@@ -1,1 +1,2 @@
-hashing data[1 .. 4) of a 3-byte buffer
+update data[1 .. 4) of a 3-byte buffer: false
+digest is the empty message's: true

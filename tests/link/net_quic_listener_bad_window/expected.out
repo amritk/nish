@@ -1,1 +1,4 @@
 an empty window at the end: drop
+a negative length: drop
+a window one byte past the array: drop
+the same datagram in its window: version negotiation

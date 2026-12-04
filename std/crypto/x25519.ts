@@ -8,7 +8,7 @@
  *     const isZero = (s: u8[]): boolean => timingSafeEqual(s, new Array<u8>(X25519_SIZE))
  *
  *     const raw: u8[] = new Array<u8>(X25519_SIZE)
- *     crypto.getRandomValues(raw)                              // any 32 bytes are a private key
+ *     crypto.getRandomValues(raw).expect("no entropy")         // any 32 bytes are a private key
  *     const mine: Secret<u8[]> = secret(raw)
  *     const myPublic: u8[] | null = x25519Base(mine)           // 32 bytes, sent to the peer
  *     const peerPublic: u8[] = new Array<u8>(X25519_SIZE)      // the peer's 32 bytes, received
@@ -97,6 +97,7 @@
  */
 
 import { Secret, exposeWith, secret, wipe } from "nish:secret"
+import { wrappingAdd, wrappingMul, wrappingSub } from "nish:unsafe"
 
 /** The length in bytes of a scalar, a u-coordinate and an X25519 output. */
 export const X25519_SIZE: i32 = 32
@@ -105,12 +106,12 @@ export const X25519_SIZE: i32 = 32
 const X25519_A24: i64 = 121665
 
 /**
- * `a + b` on limbs: the `u64` sum, read back as `i64`; `f25519Sub64` and
- * `f25519Mul64` are its difference and product. Every bound this module states
- * keeps the true result inside `i64`, so the answer is the signed one bit for
- * bit; the arithmetic is unsigned because signed arithmetic is checked for an
- * overflow, and a check is a branch on a secret limb. Each is one
- * instruction once LLVM inlines it.
+ * `a + b` on limbs, through `wrappingAdd`; `f25519Sub64` and `f25519Mul64` are
+ * its difference and product, through `wrappingSub` and `wrappingMul`. Every
+ * bound this module states keeps the true result inside `i64`, so the wrap
+ * never happens and the answer is the signed one; the wrapping call is there
+ * because plain signed arithmetic is checked for an overflow, and a check is a
+ * branch on a secret limb. Each is one instruction once LLVM inlines it.
  *
  * @param a The first limb.
  * @param b The second limb.
@@ -118,9 +119,9 @@ const X25519_A24: i64 = 121665
  *
  * @internal Imported by `nish/crypto/ed25519`, which works over the same field.
  */
-export const f25519Add64 = (a: i64, b: i64): i64 => toI64(toU64(a) + toU64(b))
+export const f25519Add64 = (a: i64, b: i64): i64 => wrappingAdd(a, b)
 /**
- * `a - b` on limbs, unsigned and read back as `i64`, as `f25519Add64` explains.
+ * `a - b` on limbs, through `wrappingSub`, as `f25519Add64` explains.
  *
  * @param a The limb subtracted from.
  * @param b The limb subtracted.
@@ -128,9 +129,9 @@ export const f25519Add64 = (a: i64, b: i64): i64 => toI64(toU64(a) + toU64(b))
  *
  * @internal Imported by `nish/crypto/ed25519`, which works over the same field.
  */
-export const f25519Sub64 = (a: i64, b: i64): i64 => toI64(toU64(a) - toU64(b))
+export const f25519Sub64 = (a: i64, b: i64): i64 => wrappingSub(a, b)
 /**
- * `a * b` on limbs, unsigned and read back as `i64`, as `f25519Add64` explains.
+ * `a * b` on limbs, through `wrappingMul`, as `f25519Add64` explains.
  *
  * @param a The first limb.
  * @param b The second limb.
@@ -138,7 +139,7 @@ export const f25519Sub64 = (a: i64, b: i64): i64 => toI64(toU64(a) - toU64(b))
  *
  * @internal Imported by `nish/crypto/ed25519`, which works over the same field.
  */
-export const f25519Mul64 = (a: i64, b: i64): i64 => toI64(toU64(a) * toU64(b))
+export const f25519Mul64 = (a: i64, b: i64): i64 => wrappingMul(a, b)
 
 /** The width of limb `i`: 26 bits for an even limb, 25 for an odd one. */
 const f25519Width = (i: i32): i64 => {
@@ -518,6 +519,8 @@ export const f25519Decode = (bytes: u8[]): i64[] => {
  */
 const f25519DecodeInto = (f: i64[], bytes: u8[]): void => {
   let acc: i64 = 0
+  // Never above 33. The masks are no-ops on such a count and on a width of 25
+  // or 26; they let the range prover bound every sum and difference.
   let bits: i64 = 0
   let limb: i32 = 0
   for (let i: i32 = 0; i < 32; i++) {
@@ -526,13 +529,13 @@ const f25519DecodeInto = (f: i64[], bytes: u8[]): void => {
       b = b & toI64(0x7f)
     }
     acc = acc | (b << bits)
-    bits = bits + toI64(8)
+    bits = (bits & toI64(0x3f)) + toI64(8)
     if (limb >= 0 && limb < 10) {
       const width: i64 = f25519Width(limb)
       if (bits >= width) {
         f[limb] = acc & f25519LimbMask(limb)
         acc = acc >> width
-        bits = bits - width
+        bits = (bits & toI64(0x3f)) - (width & toI64(0x1f))
         limb = limb + 1
       }
     }
@@ -582,15 +585,16 @@ const f25519EncodeInto = (out: u8[], f: i64[]): void => {
   h[9] = h[9] & f25519LimbMask(9)
 
   let acc: i64 = 0
+  // Below 34, as in `f25519DecodeInto`, whose masks these are.
   let bits: i64 = 0
   let at: i32 = 0
   for (let i: i32 = 0; i < 10; i++) {
     acc = acc | (h[i] << bits)
-    bits = bits + f25519Width(i)
+    bits = (bits & toI64(0x3f)) + (f25519Width(i) & toI64(0x1f))
     while (bits >= toI64(8) && at >= 0 && at < 32) {
       out[at] = toU8(acc & toI64(0xff))
       acc = acc >> toI64(8)
-      bits = bits - toI64(8)
+      bits = (bits & toI64(0x3f)) - toI64(8)
       at = at + 1
     }
   }

@@ -19,6 +19,40 @@ import {
 import { fromHex } from "../crypto_aes/hex";
 import { copyOf } from "../crypto_x25519/plain";
 
+/**
+ * HKDF-Expand-Label over SHA-256 held as a `Secret`, with a refusal (null)
+ * read as an empty secret: every vector here is in range, so an empty answer
+ * fails its check.
+ */
+const held256 = (prk: Secret<u8[]>, label: string, context: u8[], length: i32): Secret<u8[]> => {
+  const okm: Secret<u8[]> | null = hkdfExpandLabelSha256Secret(prk, label, context, length);
+  if (okm === null) {
+    return secret(new Array<u8>(0));
+  }
+  return okm;
+};
+
+/** `held256` over SHA-384. */
+const held384 = (prk: Secret<u8[]>, label: string, context: u8[], length: i32): Secret<u8[]> => {
+  const okm: Secret<u8[]> | null = hkdfExpandLabelSha384Secret(prk, label, context, length);
+  if (okm === null) {
+    return secret(new Array<u8>(0));
+  }
+  return okm;
+};
+
+/** The plain form over SHA-256, with a refusal read as an empty array. */
+const plain256 = (prk: u8[], label: string, context: u8[], length: i32): u8[] => {
+  const okm: u8[] | null = hkdfExpandLabelSha256(prk, label, context, length);
+  return okm === null ? [] : okm;
+};
+
+/** `plain256` over SHA-384. */
+const plain384 = (prk: u8[], label: string, context: u8[], length: i32): u8[] => {
+  const okm: u8[] | null = hkdfExpandLabelSha384(prk, label, context, length);
+  return okm === null ? [] : okm;
+};
+
 /** Whether the bytes a `Secret` holds are `want`, for `exposeWith` to run. */
 const holds = (value: u8[], want: u8[]): boolean => timingSafeEqual(value, want);
 
@@ -31,9 +65,9 @@ const holdsHex = (s: Secret<u8[]>, hex: string): boolean => exposeWith(s, fromHe
  */
 const sha256Agrees = (prk: u8[], label: string, context: u8[], length: i32, want: string): boolean => {
   const held: Secret<u8[]> = secret(copyOf(prk));
-  const okm: Secret<u8[]> = hkdfExpandLabelSha256Secret(held, label, context, length);
+  const okm: Secret<u8[]> = held256(held, label, context, length);
   wipe(held);
-  const same: boolean = holdsHex(okm, want) && timingSafeEqual(hkdfExpandLabelSha256(prk, label, context, length), fromHex(want));
+  const same: boolean = holdsHex(okm, want) && timingSafeEqual(plain256(prk, label, context, length), fromHex(want));
   wipe(okm);
   return same;
 };
@@ -41,9 +75,9 @@ const sha256Agrees = (prk: u8[], label: string, context: u8[], length: i32, want
 /** `sha256Agrees` with HMAC-SHA-384. */
 const sha384Agrees = (prk: u8[], label: string, context: u8[], length: i32, want: string): boolean => {
   const held: Secret<u8[]> = secret(copyOf(prk));
-  const okm: Secret<u8[]> = hkdfExpandLabelSha384Secret(held, label, context, length);
+  const okm: Secret<u8[]> = held384(held, label, context, length);
   wipe(held);
-  const same: boolean = holdsHex(okm, want) && timingSafeEqual(hkdfExpandLabelSha384(prk, label, context, length), fromHex(want));
+  const same: boolean = holdsHex(okm, want) && timingSafeEqual(plain384(prk, label, context, length), fromHex(want));
   wipe(okm);
   return same;
 };
@@ -64,14 +98,14 @@ export const expandLabelSecretChecks = (): i32 => {
   const initial: Secret<u8[]> = hkdfExtractSha256Secret(fromHex("38762cf7f55934b34d179ae6a4c80cadccbb7f0a"), dcid);
   wipe(dcid);
   t.ok("RFC 9001 A.1 initial_secret", holdsHex(initial, "7db5df06e7a69e432496adedb00851923595221596ae2ae9fb8115c1e9ed0a44"));
-  const client: Secret<u8[]> = hkdfExpandLabelSha256Secret(initial, "client in", none, l32);
-  const server: Secret<u8[]> = hkdfExpandLabelSha256Secret(initial, "server in", none, l32);
+  const client: Secret<u8[]> = held256(initial, "client in", none, l32);
+  const server: Secret<u8[]> = held256(initial, "server in", none, l32);
   wipe(initial);
   t.ok("RFC 9001 A.1 client_initial_secret", holdsHex(client, "c00cf151ca5be075ed0ebfb5c80323c42d6b7db67881289af4008f1f6c357aea"));
   t.ok("RFC 9001 A.1 server_initial_secret", holdsHex(server, "3c199828fd139efd216c155ad844cc81fb82fa8d7446fa7d78be803acdda951b"));
-  const clientKey: Secret<u8[]> = hkdfExpandLabelSha256Secret(client, "quic key", none, l16);
-  const clientIv: Secret<u8[]> = hkdfExpandLabelSha256Secret(client, "quic iv", none, l12);
-  const clientHp: Secret<u8[]> = hkdfExpandLabelSha256Secret(client, "quic hp", none, l16);
+  const clientKey: Secret<u8[]> = held256(client, "quic key", none, l16);
+  const clientIv: Secret<u8[]> = held256(client, "quic iv", none, l12);
+  const clientHp: Secret<u8[]> = held256(client, "quic hp", none, l16);
   wipe(client);
   t.ok("RFC 9001 A.1 client key", holdsHex(clientKey, "1f369613dd76d5467730efcbe3b1a22d"));
   t.ok("RFC 9001 A.1 client iv", holdsHex(clientIv, "fa044b2f42a3fd3b46fb255c"));

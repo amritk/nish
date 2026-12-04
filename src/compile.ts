@@ -58,6 +58,7 @@
 // (`tests/cases/dump_ast.stdout` is stage0's, `tests/self/dump-ast.golden`
 // this one's) because there is nothing between them to be an oracle.
 
+import { writeTextFile } from "./files"
 import { astText } from "./ast-text"
 import { playBreak } from "./break"
 import { capabilitySummary, writeCapabilityReport } from "./capability-report"
@@ -85,13 +86,14 @@ import {
   manifestLink,
   manifestNish,
 } from "./manifest"
-import { ALLOW_PANICS_FLAG, Options } from "./options"
+import { ALLOW_PANICS_FLAG, DENY_MISUSE_FLAG, Options } from "./options"
 import { packageDirOf, packageNameOf } from "./packages"
 import { basenameWithout, dirname, joinPath } from "./paths"
 import { hexOfI64, jsonQuote, splitByte } from "./strings"
 import { codeFor, TOOLCHAIN } from "./codes"
 import { Diagnostic, formatList, SourceFile } from "./diagnostics"
 import { EmittedProgram, emitTypeScript } from "./emit-ts"
+import { emitFaultEvals } from "./fault-eval"
 import { fixProgram, loadRoots } from "./fix"
 import {
   internalErrorFor,
@@ -1046,6 +1048,22 @@ const commandMain = (): number => {
         return 2
       }
       opts.emitPanics = process.argv[arg]
+    } else if (value === "--emit-fault-evals") {
+      // A test seam, not on `--help`: each answer the compile-time run of a
+      // fault guard gives is appended to the file (`src/fault-eval.ts`).
+      arg = arg + 1
+      if (arg >= process.argv.length) {
+        console.error("compile: --emit-fault-evals needs a file")
+        return 2
+      }
+      if (!makeDirectoryFor(process.argv[arg])) {
+        return 2
+      }
+      if (!emitFaultEvals(process.argv[arg])) {
+        console.error("compile: --emit-fault-evals needs a file name of at most 4096 characters")
+        return 2
+      }
+      writeTextFile(process.argv[arg], "")
     } else if (value === "--deny-panics") {
       // The default spelled out, kept for the scripts that pass it.
       opts.denyPanics = true
@@ -1059,6 +1077,10 @@ const commandMain = (): number => {
       // to run the same program.
       opts.denyPanics = false
       opts.denyPanicsFlag = false
+    } else if (value === DENY_MISUSE_FLAG) {
+      // Refuses a `misuse` site the scope otherwise allows; it widens no
+      // scope, so under `--allow-panics` it holds only the `noPanic` list.
+      opts.denyMisuse = true
     } else if (value === "--deny-retention") {
       opts.denyRetention = true
     } else if (value === "--explain-memory") {
@@ -1478,10 +1500,12 @@ const commandMain = (): number => {
   // fact about a checked program too, and the file would never be written,
   // nor a site refused. Only a scope the line asked for is refused: the
   // default one is skipped without a word, as every other check is.
-  if (emitAst && (opts.emitPanics.length > 0 || opts.denyPanicsFlag)) {
-    console.error(
-      `compile: \`${opts.denyPanicsFlag ? "--deny-panics" : "--emit-panics"}\` reports on a checked program, and --emit-ast stops before the check`
-    )
+  if (emitAst && (opts.emitPanics.length > 0 || opts.denyPanicsFlag || opts.denyMisuse)) {
+    let flag = opts.denyMisuse ? "--deny-misuse" : "--emit-panics"
+    if (opts.denyPanicsFlag) {
+      flag = "--deny-panics"
+    }
+    console.error(`compile: \`${flag}\` reports on a checked program, and --emit-ast stops before the check`)
     return 2
   }
   if (emitAst) {
@@ -1630,7 +1654,7 @@ const commandMain = (): number => {
   // A watch needs the modules even of a build that fails, so that fixing an
   // imported one rebuilds; the build that succeeds writes its binary over this.
   if (runMode && watchStateFile.length > 0) {
-    writeFileSync(watchStateFile, watchState(compilation, "", isCheckout(pkg)))
+    writeTextFile(watchStateFile, watchState(compilation, "", isCheckout(pkg)))
   }
   if (!loaded) {
     reportLoadFailure(compilation, json)
@@ -1705,7 +1729,7 @@ const commandMain = (): number => {
   // WP40: computed by the check, which has passed every policy by here, so
   // a refused build writes no lockfile.
   if (opts.updateCapabilityLock && compilation.capabilityLockText.length > 0) {
-    writeFileSync(compilation.capabilityLockPath, compilation.capabilityLockText)
+    writeTextFile(compilation.capabilityLockPath, compilation.capabilityLockText)
     console.error(`wrote ${compilation.capabilityLockPath}`)
   }
   // The memory report goes to stderr with the warnings, read off the facts
@@ -1739,7 +1763,7 @@ const commandMain = (): number => {
     if (!makeDirectoryFor(opts.emitPanics)) {
       return 1
     }
-    writeFileSync(opts.emitPanics, compilation.panicsText())
+    writeTextFile(opts.emitPanics, compilation.panicsText())
     console.error(`wrote ${opts.emitPanics}`)
   }
   // The arena placements are the whole-program facts read back, written here
@@ -1748,7 +1772,7 @@ const commandMain = (): number => {
     if (!makeDirectoryFor(opts.emitArena)) {
       return 1
     }
-    writeFileSync(opts.emitArena, compilation.arenaText())
+    writeTextFile(opts.emitArena, compilation.arenaText())
     console.error(`wrote ${opts.emitArena}`)
   }
   // The checked dump is what pass 2 leaves behind, so it is written here
@@ -1804,7 +1828,7 @@ const commandMain = (): number => {
       if (!makeDirectoryFor(path)) {
         return 1
       }
-      writeFileSync(path, file.text)
+      writeTextFile(path, file.text)
     }
     console.error(`wrote ${opts.emitTs}`)
     return 0
@@ -1862,7 +1886,7 @@ const commandMain = (): number => {
       json
     )
     if (cached.status === 0) {
-      writeFileSync(watchStateFile, watchState(compilation, cached.binary, isCheckout(pkg)))
+      writeTextFile(watchStateFile, watchState(compilation, cached.binary, isCheckout(pkg)))
     }
     return cached.status
   }
@@ -1901,7 +1925,7 @@ const commandMain = (): number => {
     if (!makeDirectoryFor(file)) {
       return 1
     }
-    writeFileSync(file, emitted[i].ir)
+    writeTextFile(file, emitted[i].ir)
     // stderr, as stage0 writes it: stdout belongs to `--json` and to the
     // dumps, and a build script that reads either must find nothing else there.
     console.error(`wrote ${file}`)
@@ -2666,7 +2690,7 @@ const cachedBinary = (
       return cached
     }
     // Last, so that a key on disk always stands beside a whole binary.
-    writeFileSync(keyFile, key)
+    writeTextFile(keyFile, key)
   }
   return cached
 }
@@ -2943,7 +2967,7 @@ const buildIntoCache = (
   const irs: string[] = []
   for (const module of emitted) {
     const file = `${work}/${module.stem}.ll`
-    writeFileSync(file, module.ir)
+    writeTextFile(file, module.ir)
     outputs.push(file)
     irs.push(module.ir)
   }
@@ -2966,7 +2990,7 @@ const buildIntoCache = (
     true
   )
   if (status === 0) {
-    writeFileSync(keyFile, "")
+    writeTextFile(keyFile, "")
     const move: string[] = ["mv", "-f", "--", built, `${cacheEntry}/${name}`]
     if (spawnSync(move) !== 0) {
       reportToolchainFailure(`run: could not move the binary into ${cacheEntry}`, json)
@@ -3494,7 +3518,7 @@ const keepModules = (staged: StagedModules): void => {
     if (!makeDirectory(entry)) {
       return
     }
-    writeFileSync(`${entry}/key`, "")
+    writeTextFile(`${entry}/key`, "")
     move.push(staged.objects[i])
     move.push(`${entry}/`)
     i = i + 1
@@ -3504,7 +3528,7 @@ const keepModules = (staged: StagedModules): void => {
   }
   i = 0
   while (i < staged.entries.length) {
-    writeFileSync(`${staged.entries[i]}/key`, staged.keys[i])
+    writeTextFile(`${staged.entries[i]}/key`, staged.keys[i])
     i = i + 1
   }
 }
@@ -3559,14 +3583,14 @@ const cachedEntry = (
     const where = outputs.length > 0 ? `; the IR is in ${outputs.join(", ")}` : ""
     reportToolchainFailure(`--link: ${script} failed (${why}) compiling ${what}${where}`, json)
   } else {
-    writeFileSync(keyFile, "")
+    writeTextFile(keyFile, "")
     const move: string[] = ["mv", "-f", "--"]
     for (const unit of units) {
       move.push(`${work}/${unit.slice(0, unit.length - 2)}.o`)
     }
     move.push(`${cacheEntry}/`)
     if (spawnSyncTo(move, "/dev/null", "/dev/null") === 0) {
-      writeFileSync(keyFile, key)
+      writeTextFile(keyFile, key)
       entry = cacheEntry
     }
   }
@@ -3615,31 +3639,31 @@ const writeSidecars = (compilation: Compilation, fns: ExternalFunction[]): boole
     if (!makeDirectoryFor(opts.emitHeader)) {
       return false
     }
-    writeFileSync(opts.emitHeader, generateHeader(compilation, fns, opts.emitHeader))
+    writeTextFile(opts.emitHeader, generateHeader(compilation, fns, opts.emitHeader))
     console.error(`wrote ${opts.emitHeader}`)
   }
   if (opts.emitDts.length > 0) {
     if (!makeDirectoryFor(opts.emitDts)) {
       return false
     }
-    writeFileSync(opts.emitDts, generateDts(compilation, fns, opts.emitDts))
+    writeTextFile(opts.emitDts, generateDts(compilation, fns, opts.emitDts))
     console.error(`wrote ${opts.emitDts}`)
     const loader = wasmLoaderPath(opts.emitDts)
-    writeFileSync(loader, generateWasmLoader(compilation, fns, opts.emitDts))
+    writeTextFile(loader, generateWasmLoader(compilation, fns, opts.emitDts))
     console.error(`wrote ${loader}`)
   }
   if (opts.emitNapi.length > 0) {
     if (!makeDirectoryFor(opts.emitNapi)) {
       return false
     }
-    writeFileSync(opts.emitNapi, generateNapiShim(compilation, fns, false))
+    writeTextFile(opts.emitNapi, generateNapiShim(compilation, fns, false))
     console.error(`wrote ${opts.emitNapi}`)
   }
   if (opts.emitNapiAsync.length > 0) {
     if (!makeDirectoryFor(opts.emitNapiAsync)) {
       return false
     }
-    writeFileSync(opts.emitNapiAsync, generateNapiShim(compilation, fns, true))
+    writeTextFile(opts.emitNapiAsync, generateNapiShim(compilation, fns, true))
     console.error(`wrote ${opts.emitNapiAsync}`)
   }
   return true

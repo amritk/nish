@@ -30,6 +30,8 @@
 //     parameters at `emitFunction`, the `!dbg` location around every statement
 //     and expression, and an `llvm.dbg.declare` beside each local's alloca.
 
+import { emitFailureSeam, FAILURE_SEAM_NONE, failureSeamOf } from "./failure-seams"
+import { ownedCloses } from "./handles"
 import { RootTraces } from "./emit-root"
 import { emitWipeBody } from "./emit-secret"
 import { SECRET_WIPE, secretRoleOf } from "./secret"
@@ -72,6 +74,7 @@ import {
   emitElementAccess,
   emitForOf,
   emitJsonPutF64Kernel,
+  emitJsonPutStringKernel,
   storageDeclaration,
   storageGlobals,
   tableDeclaration,
@@ -180,6 +183,7 @@ import {
   intrinsicType,
   isAssignmentOperator,
   isOptionalChain,
+  isBoundStaticCall,
   receiverIsValue,
 } from "./emit-util"
 import { internalErrorFor } from "./ice"
@@ -210,6 +214,7 @@ import {
   isAdler32Seam,
   isIndexOfAnyWalk,
   isJsonPutF64Walk,
+  isJsonPutStringWalk,
   isRegexScanWalk,
   isSha256Seam,
   SHA256_HW,
@@ -357,6 +362,8 @@ export class Emitter {
    * the object every exit closes the pointer of; `null` for the rest.
    */
   openScopeHandles: (StructInfo | null)[]
+  /** WP89 S5a: whether each open handle's local may be `null`, which its close tests first. */
+  openScopeNullable: boolean[]
   /** WP29 P3: for a scope, the `state` word of each channel it seals before it joins; empty for the rest. */
   openScopeSeals: string[][]
   /** Alloca slots of the locals of the function being emitted, by identity. */
@@ -466,6 +473,7 @@ export class Emitter {
     this.openScopeArenas = []
     this.openScopeLocks = []
     this.openScopeHandles = []
+    this.openScopeNullable = []
     this.openScopeSeals = []
     this.slotLocals = []
     this.slotNames = []
@@ -692,6 +700,7 @@ export class Emitter {
     this.openScopeArenas = []
     this.openScopeLocks = []
     this.openScopeHandles = []
+    this.openScopeNullable = []
     this.openScopeSeals = []
     this.current = facts
     this.currentSig = sig
@@ -1102,6 +1111,19 @@ export class Emitter {
     // `declare`d here for the same reason an imported class's are.
     for (const index of this.program.reachableStructs) {
       this.declareAll(structFunctions(this.program.structList[index]), seen)
+    }
+    // WP89 S5a: a `using` of a handle class another module declares calls the
+    // closes that module's dispose names, at every exit of its block.
+    for (const info of this.program.structList) {
+      if (info.handle && info.origin !== this.program.source) {
+        const closes: FunctionSig[] = []
+        for (const close of ownedCloses(info)) {
+          if (!close.definedIn(this.program.source)) {
+            closes.push(close)
+          }
+        }
+        this.declareAll(closes, seen)
+      }
     }
   }
 
@@ -1916,8 +1938,9 @@ export class Emitter {
     const callee = expr.children[0]
     if (callee.kind === NodeKind.Member && !receiverIsValue(this.program, callee.children[0])) {
       // `Math.atan2`, `Math.tan` and `Math.hypot` are calls into `std/math.ts`
-      // (`importMath`), so they take the ordinary route below.
-      if (callee.children[0].text !== "Math" || this.program.nodeCallees[expr.id] === null) {
+      // (`importMath`), and `Temporal.PlainDate.from` one into `std/temporal.ts`
+      // (`importTemporal`), so they take the ordinary route below.
+      if (!isBoundStaticCall(this.program, expr)) {
         return emitBuiltinCall(this, expr, dottedName(callee))
       }
     } else if (callee.kind === NodeKind.Member) {
@@ -2100,10 +2123,21 @@ export class Emitter {
     if (isRegexScanWalk(this.program, sig)) {
       return emitRegexScanKernel(this, operandValues)
     }
+    // WP67 S2: `std/failure`'s seams are a load and a compare
+    // (`src/failure-seams.ts`), which allocate nothing either.
+    const failureSeam = failureSeamOf(this.program, sig)
+    if (failureSeam !== FAILURE_SEAM_NONE) {
+      return emitFailureSeam(this, failureSeam, sig, operandValues)
+    }
     // `nish/json`'s f64 walk is a kernel that writes into the array and
     // allocates nothing.
     if (isJsonPutF64Walk(this.program, sig)) {
       return emitJsonPutF64Kernel(this, operandValues)
+    }
+    // Its string walk is a kernel that copies and escapes into the array and
+    // allocates nothing.
+    if (isJsonPutStringWalk(this.program, sig)) {
+      return emitJsonPutStringKernel(this, operandValues)
     }
     // WP38 S5: a seam of `nish/crypto/aes`, `nish/crypto/sha256`'s block
     // function or `nish/crypto/chacha20poly1305`'s keystream loop (S10) runs

@@ -1,0 +1,4 @@
+{
+  "about": "The std/ sites tests/downstream-report/main.ts's --emit-panics report leaves open (not oom, not unchecked, not proven; a misuse site is open), keyed by site, kind and function and, for a `call`, its `callee` and `via`. The report lists every function of each compiled module, called or not, so this is a ratchet, not a claim about what main.ts reaches. tests/run.js's downstream-report check requires the open sites to equal this list: a new site fails, and a fixed site still listed fails until its entry goes. `owner` is the issue or stage that clears the entry (#2493 the crypto modules, #2500 or #2501 a WP96 constant-bound or fault check) or `unowned`, with a `reason`. A `call` entry takes its callee's owner. It only shrinks, to empty.",
+  "open": []
+}

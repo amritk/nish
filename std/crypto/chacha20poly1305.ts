@@ -98,16 +98,21 @@ const POLY1305_HIGH_BIT: i32 = 0x1000000
 const chacha20Rotl = (x: u32, n: u32): u32 => (x << n) | (x >>> (32 - n))
 
 /**
- * The little-endian `u32` at `buf[at]` to `buf[at + 3]`. The offsets are
- * summed in `u32`, which wraps by definition, rather than as checked `i32`
- * sums: every caller passes a window inside `buf`, a wrapped offset would
- * index past it rather than reach another byte, and a check is a branch that
- * `tests/cases/ct_asm_chacha20poly1305` refuses. `poly1305Le64`,
- * `poly1305Block` and `chacha20Poly1305TagMatch` sum theirs the same way.
+ * The little-endian `u32` at `buf[at]` to `buf[at + 3]`, or 0 for a window
+ * outside `buf`, which no caller passes: the guard lets the range prover
+ * discharge every index, whatever order the bytes are read in.
+ * `poly1305Le64` guards its eight bytes the same way.
+ * The copy `tests/cases/ct_asm_chacha20poly1305` holds to the disassembly
+ * check reads with `uncheckedGet` and `wrappingAdd` instead, because a bounds
+ * or overflow check is a branch that check refuses; the ones here test only
+ * the public offset.
  */
 const chacha20Word = (buf: u8[], at: i32): u32 => {
-  const p: u32 = toU32(at)
-  return toU32(buf[p]) | (toU32(buf[p + 1]) << 8) | (toU32(buf[p + 2]) << 16) | (toU32(buf[p + 3]) << 24)
+  if (at < 0 || at > toI32(buf.length) - 4) {
+    return 0
+  }
+  const b3: u32 = toU32(buf[at + 3])
+  return toU32(buf[at]) | (toU32(buf[at + 1]) << 8) | (toU32(buf[at + 2]) << 16) | (b3 << 24)
 }
 
 /**
@@ -249,35 +254,57 @@ const chacha20Core = (state: u32[], out: u32[]): void => {
 }
 
 /**
- * `dst[dstAt + i] = src[srcAt + i] ^ keystream` for `len` bytes, the keystream
- * running from `state`'s counter on, and the counter left one past the last
- * block used (RFC 8439 §2.4). The caller has checked every window and that
- * the counter does not wrap. The last keystream block is wiped before it
- * returns; `state` is the caller's to wipe.
+ * `dst[dstAt + i] = src[srcAt + i] ^ keystream[i]` for each `i` below `len`,
+ * the keystream running from `state`'s counter on, and the counter left one
+ * past the last block used (RFC 8439 §2.4). The caller has checked both
+ * windows and that the counter does not wrap; a window that ran short would
+ * end the loop there rather than panic. The last keystream block is wiped
+ * before it returns; `state` is the caller's to wipe.
  */
 const chacha20XorInto = (state: u32[], src: u8[], srcAt: i32, len: i32, dst: u8[], dstAt: i32): void => {
   const keystream: u32[] = new Array<u32>(16)
-  let done: i32 = 0
-  while (done < len) {
+  // `n` bytes done, read from `s` and written to `d`. Each cursor moves only
+  // under a guard that bounds it, so the range prover discharges every index
+  // and sum; a window the caller checked passes every guard.
+  let n: i32 = 0
+  let s: i32 = srcAt
+  let d: i32 = dstAt
+  while (n < len && s >= 0 && s < toI32(src.length) && d >= 0 && d < toI32(dst.length)) {
     chacha20Core(state, keystream)
-    state[12] = state[12] + 1
-    const take: i32 = len - done < 64 ? len - done : 64
+    if (toI32(state.length) > 12) {
+      state[12] = state[12] + 1
+    }
     for (let w: i32 = 0; w < 16 && w < toI32(keystream.length); w++) {
       const word: u32 = keystream[w]
-      const at: i32 = done + 4 * w
-      if (at + 4 <= done + take) {
+      if (
+        n <= 2147483643 &&
+        n + 4 <= len &&
+        s >= 0 &&
+        s <= toI32(src.length) - 4 &&
+        d >= 0 &&
+        d <= toI32(dst.length) - 4
+      ) {
         // A whole word, the common case: four bytes with fixed shifts.
-        dst[dstAt + at] = src[srcAt + at] ^ toU8(word)
-        dst[dstAt + at + 1] = src[srcAt + at + 1] ^ toU8(word >>> 8)
-        dst[dstAt + at + 2] = src[srcAt + at + 2] ^ toU8(word >>> 16)
-        dst[dstAt + at + 3] = src[srcAt + at + 3] ^ toU8(word >>> 24)
+        dst[d] = src[s] ^ toU8(word)
+        dst[d + 1] = src[s + 1] ^ toU8(word >>> 8)
+        dst[d + 2] = src[s + 2] ^ toU8(word >>> 16)
+        dst[d + 3] = src[s + 3] ^ toU8(word >>> 24)
+        n = n + 4
+        s = s + 4
+        d = d + 4
       } else {
-        for (let k: i32 = 0; at + k < done + take; k++) {
-          dst[dstAt + at + k] = src[srcAt + at + k] ^ toU8(word >>> toU32(8 * k))
+        for (
+          let k: i32 = 0;
+          k < 4 && n < len && s >= 0 && s < toI32(src.length) && d >= 0 && d < toI32(dst.length);
+          k++
+        ) {
+          dst[d] = src[s] ^ toU8(word >>> toU32(8 * k))
+          n = n + 1
+          s = s + 1
+          d = d + 1
         }
       }
     }
-    done = done + take
   }
   wipe(keystream)
 }
@@ -303,8 +330,8 @@ const chacha20Poly1305Setup = (state: u32[]): u8[] => {
  * rather than left to the width of an array length.
  */
 const chacha20CounterFits = (counter: u32, len: i32): boolean => {
-  const blocks: i64 = (toI64(len) + toI64(63)) >> toI64(6)
-  return toI64(counter) + blocks <= toI64(1) << toI64(32)
+  const blocks: u64 = (toU64(toU32(len)) + toU64(63)) >>> toU64(6)
+  return toU64(counter) + blocks <= toU64(1) << toU64(32)
 }
 
 /**
@@ -322,13 +349,13 @@ const chacha20CounterFits = (counter: u32, len: i32): boolean => {
  *   for a position outside it.
  */
 export const chacha20QuarterRound = (state: u32[], a: i32, b: i32, c: i32, d: i32): u32[] | null => {
-  const n: i32 = toI32(state.length)
-  if (a < 0 || a >= n || b < 0 || b >= n || c < 0 || c >= n || d < 0 || d >= n) {
-    return null
-  }
-  const x: u32[] = new Array<u32>(n)
+  const x: u32[] = new Array<u32>(state.length)
   for (let i: i32 = 0; i < toI32(x.length) && i < toI32(state.length); i++) {
     x[i] = state[i]
+  }
+  const n: i32 = toI32(x.length)
+  if (a < 0 || a >= n || b < 0 || b >= n || c < 0 || c >= n || d < 0 || d >= n) {
+    return null
   }
   x[a] = x[a] + x[b]
   x[d] = chacha20Rotl(x[d] ^ x[a], 16)
@@ -394,18 +421,21 @@ export const chacha20 = (key: u8[], counter: u32, nonce: u8[], data: u8[]): u8[]
   return out
 }
 
-/** The little-endian `u64` at `buf[at]` to `buf[at + 7]`. */
+/** The little-endian `u64` at `buf[at]` to `buf[at + 7]`, or 0 for a window outside `buf`, as in `chacha20Word`. */
 const poly1305Le64 = (buf: u8[], at: i32): u64 => {
-  const p: u32 = toU32(at)
+  if (at < 0 || at > toI32(buf.length) - 8) {
+    return 0
+  }
+  const b7: u64 = toU64(buf[at + 7])
   return (
-    toU64(buf[p]) |
-    (toU64(buf[p + 1]) << 8) |
-    (toU64(buf[p + 2]) << 16) |
-    (toU64(buf[p + 3]) << 24) |
-    (toU64(buf[p + 4]) << 32) |
-    (toU64(buf[p + 5]) << 40) |
-    (toU64(buf[p + 6]) << 48) |
-    (toU64(buf[p + 7]) << 56)
+    toU64(buf[at]) |
+    (toU64(buf[at + 1]) << 8) |
+    (toU64(buf[at + 2]) << 16) |
+    (toU64(buf[at + 3]) << 24) |
+    (toU64(buf[at + 4]) << 32) |
+    (toU64(buf[at + 5]) << 40) |
+    (toU64(buf[at + 6]) << 48) |
+    (b7 << 56)
   )
 }
 
@@ -450,7 +480,7 @@ const poly1305Clamp = (key: u8[], r: u64[]): void => {
  */
 const poly1305Block = (h: u64[], r: u64[], m: u8[], at: i32, high: u64): void => {
   const lo: u64 = poly1305Le64(m, at)
-  const hi: u64 = poly1305Le64(m, toI32(toU32(at) + 8))
+  const hi: u64 = poly1305Le64(m, at + 8)
   const h0: u64 = h[0] + (lo & 0x3ffffff)
   const h1: u64 = h[1] + ((lo >>> 26) & 0x3ffffff)
   const h2: u64 = h[2] + (((lo >>> 52) | (hi << 12)) & 0x3ffffff)
@@ -541,45 +571,50 @@ const poly1305Finish = (h: u64[], key: u8[], tag: u8[]): void => {
   h4 = ctSelect(keep, g4 & 0x3ffffff, h4)
 
   const word: u64 = 0xffffffff
-  let f: u64 = ((h0 | (h1 << 26)) & word) + toU64(chacha20Word(key, 16))
-  tag[0] = toU8(f)
-  tag[1] = toU8(f >>> 8)
-  tag[2] = toU8(f >>> 16)
-  tag[3] = toU8(f >>> 24)
-  f = (((h1 >>> 6) | (h2 << 20)) & word) + toU64(chacha20Word(key, 20)) + (f >>> 32)
-  tag[4] = toU8(f)
-  tag[5] = toU8(f >>> 8)
-  tag[6] = toU8(f >>> 16)
-  tag[7] = toU8(f >>> 24)
-  f = (((h2 >>> 12) | (h3 << 14)) & word) + toU64(chacha20Word(key, 24)) + (f >>> 32)
-  tag[8] = toU8(f)
-  tag[9] = toU8(f >>> 8)
-  tag[10] = toU8(f >>> 16)
-  tag[11] = toU8(f >>> 24)
-  f = (((h3 >>> 18) | (h4 << 8)) & word) + toU64(chacha20Word(key, 28)) + (f >>> 32)
-  tag[12] = toU8(f)
-  tag[13] = toU8(f >>> 8)
-  tag[14] = toU8(f >>> 16)
-  tag[15] = toU8(f >>> 24)
+  // Every word is summed before the first store, and the last byte is stored
+  // first, so that its bounds check covers the other fifteen.
+  const f0: u64 = ((h0 | (h1 << 26)) & word) + toU64(chacha20Word(key, 16))
+  const f1: u64 = (((h1 >>> 6) | (h2 << 20)) & word) + toU64(chacha20Word(key, 20)) + (f0 >>> 32)
+  const f2: u64 = (((h2 >>> 12) | (h3 << 14)) & word) + toU64(chacha20Word(key, 24)) + (f1 >>> 32)
+  const f3: u64 = (((h3 >>> 18) | (h4 << 8)) & word) + toU64(chacha20Word(key, 28)) + (f2 >>> 32)
+  tag[15] = toU8(f3 >>> 24)
+  tag[0] = toU8(f0)
+  tag[1] = toU8(f0 >>> 8)
+  tag[2] = toU8(f0 >>> 16)
+  tag[3] = toU8(f0 >>> 24)
+  tag[4] = toU8(f1)
+  tag[5] = toU8(f1 >>> 8)
+  tag[6] = toU8(f1 >>> 16)
+  tag[7] = toU8(f1 >>> 24)
+  tag[8] = toU8(f2)
+  tag[9] = toU8(f2 >>> 8)
+  tag[10] = toU8(f2 >>> 16)
+  tag[11] = toU8(f2 >>> 24)
+  tag[12] = toU8(f3)
+  tag[13] = toU8(f3 >>> 8)
+  tag[14] = toU8(f3 >>> 16)
 }
 
 /**
- * Feeds the `len` bytes of `buf` from `at` to the accumulator `h`, sixteen at
+ * Feeds the first `len` bytes of `buf` to the accumulator `h`, sixteen at
  * a time. A short last block is padded one of two ways: `zeroPad` is the
  * AEAD's (RFC 8439 §2.8, zeros up to 16 bytes and the block counted as whole),
  * and otherwise it is §2.5.1's, a 0x01 byte after the message and zeros after
  * that, with no bit at 2^128.
  */
-const poly1305Absorb = (h: u64[], r: u64[], buf: u8[], at: i32, len: i32, zeroPad: boolean): void => {
-  const whole: i32 = len >> 4
-  for (let i: i32 = 0; i < whole; i++) {
-    poly1305Block(h, r, buf, at + 16 * i, toU64(POLY1305_HIGH_BIT))
+const poly1305Absorb = (h: u64[], r: u64[], buf: u8[], len: i32, zeroPad: boolean): void => {
+  const whole: i32 = (len >> 4) & 0x7ffffff
+  const end: i32 = 16 * whole
+  for (let off: i32 = 0; off < end; off += 16) {
+    poly1305Block(h, r, buf, off, toU64(POLY1305_HIGH_BIT))
   }
   const tail: i32 = len & 15
   if (tail > 0) {
     const last: u8[] = new Array<u8>(16)
-    for (let i: i32 = 0; i < tail && i < toI32(last.length); i++) {
-      last[i] = buf[at + 16 * whole + i]
+    let k: i32 = end
+    for (let i: i32 = 0; i < tail && i < toI32(last.length) && k >= 0 && k < toI32(buf.length); i++) {
+      last[i] = buf[k]
+      k = k + 1
     }
     if (zeroPad) {
       poly1305Block(h, r, last, 0, toU64(POLY1305_HIGH_BIT))
@@ -608,8 +643,10 @@ export const poly1305 = (key: u8[], msg: u8[]): u8[] | null => {
   const h: u64[] = new Array<u64>(5)
   const r: u64[] = new Array<u64>(5)
   poly1305Clamp(key, r)
-  poly1305Absorb(h, r, msg, 0, toI32(msg.length), false)
-  const tag: u8[] = new Array<u8>(POLY1305_TAG_SIZE)
+  poly1305Absorb(h, r, msg, toI32(msg.length), false)
+  // `POLY1305_TAG_SIZE`, written out because a literal length is what proves
+  // `poly1305Finish`'s stores in range.
+  const tag: u8[] = new Array<u8>(16)
   poly1305Finish(h, key, tag)
   wipe(h)
   wipe(r)
@@ -639,24 +676,26 @@ export const poly1305KeyGen = (key: u8[], nonce: u8[]): u8[] | null => {
 }
 
 /**
- * The AEAD tag of RFC 8439 §2.8 over `aad` and the `len` bytes of ciphertext
- * at `ct[at]`: Poly1305 under `polyKey` of the AAD and the ciphertext, each
- * zero-padded to 16 bytes, and then both lengths as little-endian `u64`s.
+ * The AEAD tag of RFC 8439 §2.8 over `aad` and the first `len` bytes of `ct`:
+ * Poly1305 under `polyKey` of the AAD and the ciphertext, each zero-padded to
+ * 16 bytes, and then both lengths as little-endian `u64`s.
  */
-const chacha20Poly1305Tag = (polyKey: u8[], aad: u8[], ct: u8[], at: i32, len: i32): u8[] => {
+const chacha20Poly1305Tag = (polyKey: u8[], aad: u8[], ct: u8[], len: i32): u8[] => {
   const aadLen: i32 = toI32(aad.length)
   const h: u64[] = new Array<u64>(5)
   const r: u64[] = new Array<u64>(5)
   poly1305Clamp(polyKey, r)
-  poly1305Absorb(h, r, aad, 0, aadLen, true)
-  poly1305Absorb(h, r, ct, at, len, true)
+  poly1305Absorb(h, r, aad, aadLen, true)
+  poly1305Absorb(h, r, ct, len, true)
   const lengths: u8[] = new Array<u8>(16)
   for (let i: i32 = 0; i < 4; i++) {
     lengths[i] = toU8(aadLen >>> (8 * i))
     lengths[8 + i] = toU8(len >>> (8 * i))
   }
   poly1305Block(h, r, lengths, 0, toU64(POLY1305_HIGH_BIT))
-  const tag: u8[] = new Array<u8>(POLY1305_TAG_SIZE)
+  // `POLY1305_TAG_SIZE`, written out because a literal length is what proves
+  // `poly1305Finish`'s stores in range.
+  const tag: u8[] = new Array<u8>(16)
   poly1305Finish(h, polyKey, tag)
   wipe(h)
   wipe(r)
@@ -669,28 +708,29 @@ const chacha20Poly1305Tag = (polyKey: u8[], aad: u8[], ct: u8[], at: i32, len: i
  * `ctEq` turns that word into the answer, so nothing depends on where the
  * first difference is.
  *
- * Written out byte by byte and without a length check so that `tests/cases/ct_asm_chacha20poly1305` can hold a copy of it to the
- * disassembly check; the caller has checked that `sealed` holds the window.
+ * Written out byte by byte and without a length check so that `tests/cases/ct_asm_chacha20poly1305` can hold a copy of it to the disassembly check.
+ * Its one caller passes the received tag copied into a 16-byte array, at 0, so
+ * the prover discharges every index open-world and under `--link` (std-panics).
  */
 const chacha20Poly1305TagMatch = (tag: u8[], sealed: u8[], at: i32): u32 => {
-  const p: u32 = toU32(at)
+  const last: u32 = toU32(tag[15] ^ sealed[at + 15])
   const diff: u32 =
-    toU32(tag[0] ^ sealed[p]) |
-    toU32(tag[1] ^ sealed[p + 1]) |
-    toU32(tag[2] ^ sealed[p + 2]) |
-    toU32(tag[3] ^ sealed[p + 3]) |
-    toU32(tag[4] ^ sealed[p + 4]) |
-    toU32(tag[5] ^ sealed[p + 5]) |
-    toU32(tag[6] ^ sealed[p + 6]) |
-    toU32(tag[7] ^ sealed[p + 7]) |
-    toU32(tag[8] ^ sealed[p + 8]) |
-    toU32(tag[9] ^ sealed[p + 9]) |
-    toU32(tag[10] ^ sealed[p + 10]) |
-    toU32(tag[11] ^ sealed[p + 11]) |
-    toU32(tag[12] ^ sealed[p + 12]) |
-    toU32(tag[13] ^ sealed[p + 13]) |
-    toU32(tag[14] ^ sealed[p + 14]) |
-    toU32(tag[15] ^ sealed[p + 15])
+    toU32(tag[0] ^ sealed[at]) |
+    toU32(tag[1] ^ sealed[at + 1]) |
+    toU32(tag[2] ^ sealed[at + 2]) |
+    toU32(tag[3] ^ sealed[at + 3]) |
+    toU32(tag[4] ^ sealed[at + 4]) |
+    toU32(tag[5] ^ sealed[at + 5]) |
+    toU32(tag[6] ^ sealed[at + 6]) |
+    toU32(tag[7] ^ sealed[at + 7]) |
+    toU32(tag[8] ^ sealed[at + 8]) |
+    toU32(tag[9] ^ sealed[at + 9]) |
+    toU32(tag[10] ^ sealed[at + 10]) |
+    toU32(tag[11] ^ sealed[at + 11]) |
+    toU32(tag[12] ^ sealed[at + 12]) |
+    toU32(tag[13] ^ sealed[at + 13]) |
+    toU32(tag[14] ^ sealed[at + 14]) |
+    last
   return ctEq(diff, 0)
 }
 
@@ -712,23 +752,29 @@ const chacha20Poly1305TagMatch = (tag: u8[], sealed: u8[], at: i32): u32 => {
 export const chacha20Poly1305Seal = (key: u8[], nonce: u8[], aad: u8[], plaintext: u8[]): u8[] | null => {
   const len: i32 = toI32(plaintext.length)
   // 2^31 - 17: the longest plaintext whose sealed form, sixteen bytes longer,
-  // is still an array length.
-  const longest: i32 = 0x7fffffef
+  // is still an array length. Written in decimal, since the range prover
+  // reads a decimal bound and not a hex one.
+  if (len > 2147483631) {
+    return null
+  }
   if (
     toI32(key.length) !== CHACHA20_KEY_SIZE ||
     toI32(nonce.length) !== CHACHA20POLY1305_NONCE_SIZE ||
-    len > longest ||
     !chacha20CounterFits(1, len)
   ) {
     return null
   }
+  // `len` is at most 2^31 - 17, so the sum is at most 2^31 - 1.
+  const total: i32 = len + POLY1305_TAG_SIZE
   const state: u32[] = chacha20State(key, 0, nonce, 0)
   const polyKey: u8[] = chacha20Poly1305Setup(state)
-  const sealed: u8[] = new Array<u8>(len + POLY1305_TAG_SIZE)
+  const sealed: u8[] = new Array<u8>(total)
   chacha20XorInto(state, plaintext, 0, len, sealed, 0)
-  const tag: u8[] = chacha20Poly1305Tag(polyKey, aad, sealed, 0, len)
-  for (let i: i32 = 0; i < toI32(tag.length); i++) {
-    sealed[len + i] = tag[i]
+  const tag: u8[] = chacha20Poly1305Tag(polyKey, aad, sealed, len)
+  let k: i32 = len
+  for (let i: i32 = 0; i < toI32(tag.length) && k >= 0 && k < toI32(sealed.length); i++) {
+    sealed[k] = tag[i]
+    k = k + 1
   }
   wipe(state)
   wipe(polyKey)
@@ -767,10 +813,21 @@ export const chacha20Poly1305Open = (key: u8[], nonce: u8[], aad: u8[], sealed: 
   }
   const state: u32[] = chacha20State(key, 0, nonce, 0)
   const polyKey: u8[] = chacha20Poly1305Setup(state)
-  const tag: u8[] = chacha20Poly1305Tag(polyKey, aad, sealed, 0, len)
+  const tag: u8[] = chacha20Poly1305Tag(polyKey, aad, sealed, len)
+  // The received tag, copied out so that the compare reads two 16-byte arrays
+  // at offsets the range prover can see; `len` is `total - 16`, so every
+  // guard holds.
+  const received: u8[] = new Array<u8>(16)
+  let j: i32 = len
+  for (let i: i32 = 0; i < 16; i++) {
+    if (j >= 0 && j < toI32(sealed.length)) {
+      received[i] = sealed[j]
+      j = j + 1
+    }
+  }
   // The one branch on the comparison, and it is on the answer the caller is
   // about to learn anyway.
-  const match: u32 = chacha20Poly1305TagMatch(tag, sealed, len)
+  const match: u32 = chacha20Poly1305TagMatch(tag, received, 0)
   wipe(polyKey)
   wipe(tag)
   let plaintext: u8[] | null = null

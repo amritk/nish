@@ -16,6 +16,7 @@
 // interface it names.
 
 import { attachOverloads } from "./overloads"
+import { markErrorTag, writableNameMessage } from "./failure"
 import { admitsSecretField, checkHolderReleaser, secretFieldMessage, secretFieldOf } from "./secret"
 import {
   DISPOSE_METHOD,
@@ -56,6 +57,7 @@ import {
   ROLE_METHOD,
   STRUCT_CLASS,
   STRUCT_INTERFACE,
+  OwnedField,
   StructInfo,
   TemplateInfo,
 } from "./program"
@@ -558,13 +560,18 @@ export const declareStruct = (ctx: CheckContext, decl: Node, kind: i32): StructI
   // WP66 S3 (D5): a `declare class` with no members and no heritage clause
   // describes no struct at all. It is the C type a library hands out and
   // takes back, so it is opaque: a C pointer, never built or read here.
-  if (info.layout && decl.children[3].children.length === 0 && decl.children[2].children.length === 0) {
+  const opaque =
+    info.layout && decl.children[3].children.length === 0 && decl.children[2].children.length === 0
+  if (opaque) {
     ctx.table.markOpaque(info.type)
   }
-  if (info.layout && info.exported) {
+  // WP89 S3b: an opaque class is exported like a `declare function`, so one
+  // module holds a library's binding and the others import it. A layout with
+  // fields stays in its module: nothing outside it may build or read one.
+  if (info.layout && info.exported && !opaque) {
     ctx.error(
       decl.children[0],
-      `\`declare class ${name}\` cannot be exported: a C struct layout is used in the module that declares it`
+      `\`declare class ${name}\` cannot be exported: it has fields, and a C struct layout is built and read only in the module that declares it`
     )
   } else if (info.layout && ctx.pageModule) {
     // A layout exists to be lent to a `declare function`, which a module a
@@ -582,30 +589,69 @@ export const declareStruct = (ctx: CheckContext, decl: Node, kind: i32): StructI
 }
 
 /**
- * WP53 §4a: a class with a `CPtr` field owns the C resource it points to, and
- * is a handle class. Marked before any field is collected, so the field's
- * own rules (`collectField`) and every annotation naming the class know it.
+ * WP53 §4a, WP89 S5a: a class with a `CPtr` field or a `[Symbol.dispose]`
+ * owns the native resources its owned fields hold, and is a handle class.
+ * Marked before any field is collected, so the fields' own rules
+ * (`collectField`) and every annotation naming the class know it. In
+ * `nish/threads` a dispose is a scope's, and marks nothing.
  */
 const declareHandle = (ctx: CheckContext, info: StructInfo, decl: Node): void => {
+  const threads = isThreadsSource(ctx.program)
   for (const member of decl.children[3].children) {
     if (
-      member.kind === NodeKind.Field &&
-      (member.flags & FLAG_STATIC) === 0 &&
-      isHandleFieldAnnotation(member.children[1])
+      (member.kind === NodeKind.Field &&
+        (member.flags & FLAG_STATIC) === 0 &&
+        isHandleFieldAnnotation(member.children[1])) ||
+      (member.kind === NodeKind.Method && member.children[0].text === DISPOSE_METHOD && !threads)
     ) {
       info.handle = true
-      info.handleField = member.children[0].text
+      ctx.table.setHandle(info.type, true)
       break
     }
   }
-  if (!info.handle) {
+  if (info.handle && decl.children[2].children.length > 0) {
+    ctx.error(decl.children[0], handleHeaderMessage(info.name, "implement an interface"))
+  }
+}
+
+/**
+ * WP89 S5a: a class whose `[Symbol.dispose]` marked it a handle class but
+ * which owns no field has nothing for its dispose to close, and its `using`
+ * would close nothing: the dispose is refused as any class's outside
+ * `nish/threads` is, and the class is an ordinary one from here on.
+ */
+const rejectEmptyHandle = (ctx: CheckContext, info: StructInfo, decl: Node): void => {
+  if (!info.handle || info.owned.length > 0) {
     return
   }
-  if (decl.children[2].children.length > 0) {
-    ctx.error(decl.children[0], handleHeaderMessage(info.name, "implement an interface"))
-  } else if (info.exported) {
-    ctx.error(decl.children[0], handleHeaderMessage(info.name, "be exported"))
+  info.handle = false
+  ctx.table.setHandle(info.type, false)
+  // A pointer field refused by `collectField` has said why already.
+  for (const member of decl.children[3].children) {
+    if (member.kind === NodeKind.Field && isHandleFieldAnnotation(member.children[1])) {
+      return
+    }
   }
+  const message = disposeElsewhereMessage(spelled(ctx, info))
+  for (const member of decl.children[3].children) {
+    if (member.kind === NodeKind.Method && member.children[0].text === DISPOSE_METHOD) {
+      ctx.error(member.children[0], message)
+    }
+  }
+}
+
+/**
+ * WP89 S5a: whether a field of a handle class typed `type` is one it owns: a
+ * `CPtr`, an opaque `declare class`, a `HostHandle<K>` or another handle
+ * class, each but a `HostHandle` perhaps `| null`: a `HostHandle` is a scalar,
+ * refused as nullable before this runs, whose none is `0`.
+ */
+const ownedFieldType = (ctx: CheckContext, type: i32): boolean => {
+  const bare = ctx.table.stripNull(type)
+  if (bare === T_CPTR || ctx.table.isOpaque(bare) || ctx.table.isHostHandle(bare)) {
+    return true
+  }
+  return ctx.table.isStruct(bare) && ctx.table.isHandleClass(bare)
 }
 
 /**
@@ -726,6 +772,31 @@ export const checkLiteralInitializer = (
   }
 }
 
+/** The sentence for an optional field whose default is not a plain literal. */
+const optionalDefaultMessage = (what: string): string =>
+  `${what}: an optional field's default must be a literal (a number, a string, a boolean or \`null\`), which every object literal that leaves the field out stores`
+
+/**
+ * Whether `init` may be an optional field's default: a number (negated or
+ * not), a string, a template with no holes, `true`, `false` or `null`.
+ */
+const optionalDefault = (init: Node): boolean => {
+  switch (init.kind) {
+    case NodeKind.Number:
+    case NodeKind.String:
+    case NodeKind.True:
+    case NodeKind.False:
+    case NodeKind.Null:
+      return true
+    case NodeKind.Template:
+      return init.children.length === 1
+    case NodeKind.Unary:
+      return init.text === "-" && init.children[0].kind === NodeKind.Number
+    default:
+      return false
+  }
+}
+
 /** One field of a class or interface, appended to `owner`. */
 const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void => {
   const name = decl.children[0].text
@@ -763,7 +834,10 @@ const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void =>
   // A field is the member `readonly` is *legal* on, which is why there is no
   // call to `rejectMemberModifiers` here: `static` is the only modifier a field
   // cannot carry, and it is read after the marker.
-  if ((decl.flags & FLAG_OPTIONAL) !== 0) {
+  // `unit?: string = "day"` is the one optional field: a class's, with a
+  // default that fills its slot when an object literal leaves it out.
+  const optional = (decl.flags & FLAG_OPTIONAL) !== 0
+  if (optional && (owner.kind !== STRUCT_CLASS || decl.children[2].kind === NodeKind.Empty)) {
     ctx.error(decl, `${what} cannot be optional (every field has a fixed slot)`)
     return
   }
@@ -780,16 +854,22 @@ const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void =>
     ctx.error(decl.children[1], `${what} cannot have type void`)
     return
   }
-  // WP53 §4a D1: a handle class's one pointer, `readonly` and written only by
-  // its constructor. Any other field holding a foreign address is refused, as
-  // WP27 S2 refuses it everywhere: it would sit inside a value the arena owns
-  // and the escape analysis walks (`src/annotations.ts`).
-  if (owner.handle && ctx.table.stripNull(type) === T_CPTR) {
-    const sole = name === owner.handleField && isHandleFieldAnnotation(decl.children[1])
-    if (!sole || (decl.flags & FLAG_READONLY) === 0 || decl.children[2].kind !== NodeKind.Empty) {
+  // WP53 §4a D1, WP89 S5a: a handle class's owned fields, each `readonly`
+  // and written only by its constructor. Any other field holding a foreign
+  // address is refused, as WP27 S2 refuses it everywhere: it would sit inside
+  // a value the arena owns and the escape analysis walks (`src/annotations.ts`).
+  let owned = false
+  if (owner.handle && ownedFieldType(ctx, type)) {
+    const pointer = ctx.table.stripNull(type) === T_CPTR
+    if (
+      (pointer && !isHandleFieldAnnotation(decl.children[1])) ||
+      (decl.flags & FLAG_READONLY) === 0 ||
+      decl.children[2].kind !== NodeKind.Empty
+    ) {
       ctx.error(decl.children[1], handleFieldMessage(owner.name))
       return
     }
+    owned = true
   } else if (rejectForeignPointer(ctx, type, "a field", decl.children[1])) {
     return
   } else if (rejectOpaque(ctx, type, "a field", decl.children[1])) {
@@ -812,18 +892,39 @@ const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void =>
   const field = new FieldInfo(name, type, decl)
   field.index = owner.fields.length
   field.readonly = (decl.flags & FLAG_READONLY) !== 0
+  field.optional = optional
   field.spelling = annotationSpelling(ctx, true, decl.children[1])
+  if (owned) {
+    owner.owned.push(new OwnedField(name))
+  }
   const initializer = decl.children[2]
   if (initializer.kind !== NodeKind.Empty) {
     const notLiteral = `${what}: initializers must be literals (assign other values in the constructor)`
-    if (initializer.kind === NodeKind.Array) {
+    if (optional && !optionalDefault(initializer)) {
+      // An optional field's default is stored by every object literal that
+      // leaves the field out, and `--emit-ts` writes it into each such
+      // literal, so it is a value that reads the same anywhere: no fresh `[]`
+      // or `new`, which a constructor makes once per object, and no enum
+      // member, whose name another module may not have in scope.
+      ctx.error(initializer, optionalDefaultMessage(what))
+    } else if (initializer.kind === NodeKind.Array) {
       // `[]`: a fresh empty array per object, of the element type the field
       // declares, so a filled one would be a literal of no element type yet.
       if (type !== T_ERROR && (initializer.children.length > 0 || !ctx.table.isArray(type))) {
         ctx.error(initializer, notLiteral)
       }
     } else if (initializer.kind !== NodeKind.New) {
-      checkLiteralInitializer(ctx, field, initializer, what, notLiteral, false)
+      // An optional field's default is new and has no history of wrapping, so
+      // it is held to its type as a parameter's default is: `2.0` is no u64.
+      checkLiteralInitializer(ctx, field, initializer, what, notLiteral, optional)
+      // `--emit-ts` reads a literal's width from its recorded type, as it does
+      // a carrier's argument: an `i64` field's `1e3` is written as a bigint.
+      if (type !== T_ERROR) {
+        ctx.program.nodeTypes[initializer.id] = type
+        if (initializer.kind === NodeKind.Unary && initializer.children.length > 0) {
+          ctx.program.nodeTypes[initializer.children[0].id] = type
+        }
+      }
     }
     // A `new` waits for every constructor's signature (`resolveNewInitializers`).
     // The field keeps its initializer even when that initializer was refused.
@@ -1663,6 +1764,7 @@ export const collectStructMembers = (ctx: CheckContext, info: StructInfo): void 
         continue
       }
       info.implementsNames.push(target.name)
+      info.implementsInfos.push(target)
       if (prefix === null || declaredFieldCount(target) > declaredFieldCount(prefix)) {
         prefix = target
       }
@@ -1676,7 +1778,9 @@ export const collectStructMembers = (ctx: CheckContext, info: StructInfo): void 
         collectConstructor(ctx, info, member)
       }
     }
+    rejectEmptyHandle(ctx, info, decl)
     checkHolderReleaser(ctx, info)
+    markErrorTag(ctx, info)
   } else {
     for (const member of decl.children[1].children) {
       if (member.kind === NodeKind.Field) {
@@ -1749,6 +1853,11 @@ export const checkImplements = (ctx: CheckContext, cls: StructInfo): void => {
     // what makes every module lay `I[]` out the same way.
     iface.implemented = true
     iface.compactImplementer = iface.compactImplementer || cls.compact
+    const writable = writableNameMessage(ctx, cls, iface)
+    if (writable !== null) {
+      ctx.error(cls.decl.children[0], writable)
+      continue
+    }
     let i = 0
     while (i < iface.fields.length) {
       const want = iface.fields[i]

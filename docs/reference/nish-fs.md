@@ -32,11 +32,11 @@ import {
 <scalar-code-group>
 
 ```ts example.ts
-import { readFileSyncOrNull, writeFileSyncMode, renameSync } from "nish:fs";
+import { readFileSync, writeFileSync, renameSync } from "nish:fs";
 
-const text = readFileSyncOrNull("config.json");
-if (text !== null) {
-  if (writeFileSyncMode("token.tmp", text, 0o600) >= 0) renameSync("token.tmp", "token");
+const text = readFileSync("config.json");
+if (text.isOk()) {
+  if (writeFileSync("config.tmp", text.value).isOk()) renameSync("config.tmp", "config.bak");
 }
 ```
 
@@ -46,7 +46,7 @@ if (text !== null) {
 
 <scalar-card title="append​File​Sync" icon="phosphor/regular/function" href="#appendfilesync">
 
-Create the file or append to it, and write `data`; a statement, not a value.
+Create the file or append to it, and write `data`.
 
 </scalar-card>
 
@@ -106,13 +106,13 @@ The file's bytes, as they are on disk: nothing assumes UTF-8, so a zero byte, a 
 
 <scalar-card title="read​File​Sync" icon="phosphor/regular/function" href="#readfilesync">
 
-Read the whole file as one arena string.
+Read the whole file as one arena string, or answer the errno of the read that failed (`Err(2)` for a missing path).
 
 </scalar-card>
 
 <scalar-card title="read​File​Sync​Or​Null" icon="phosphor/regular/function" href="#readfilesyncornull">
 
-The same read as `readFileSync`, answering `null` where that call exits, so a program can report the missing file itself and carry on.
+The same read as `readFileSync`, answering `null` where that call answers an `Err`: a missing path, a directory, a parent that cannot be searched, a pipe with no length to ask for.
 
 </scalar-card>
 
@@ -154,7 +154,7 @@ Create or truncate the file at mode `0644` and write the array's bytes as they a
 
 <scalar-card title="write​File​Sync" icon="phosphor/regular/function" href="#writefilesync">
 
-Create or truncate the file at mode `0644` and write `data`; a statement, not a value.
+Create or truncate the file at mode `0644` and write `data`.
 
 </scalar-card>
 
@@ -173,6 +173,8 @@ same IR for either spelling. Paths are relative to the working directory.
 The calls that answer an `i32` answer the same numbers under Node, where
 `runtime/nish.mjs` turns the error Node throws into `-errno` from its `code`
 (`ERR_INVALID_ARG_VALUE`, Node's refusal of a NUL in a path, is `-22`).
+`readFileSync`, `writeFileSync` and `appendFileSync` answer a `Result`
+instead, its `Err` the positive errno, on every host.
 
 </scalar-callout>
 
@@ -202,19 +204,22 @@ another goes through the same temporary and rename.
 
 </scalar-detail>
 
-The rules: https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#file-io
-and https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#directories-and-subprocesses
+The rules: [File I/O](language/builtins.md#file-io)
+and [Directories and subprocesses](language/builtins.md#directories-and-subprocesses)
 
 ## Functions
 
 ### appendFileSync
 
-Create the file or append to it, and write `data`; a statement, not a
-value. A symbolic link as the last component of `path` is refused, as for
-`writeFileSync`.
+Create the file or append to it, and write `data`. A symbolic link as the
+last component of `path` is refused, and a failure answers its errno, as
+for `writeFileSync`.
 
 ```ts
-const appendFileSync: (path: string, data: string) => void
+const appendFileSync: (
+  path: string,
+  data: string,
+) => Result<void, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -226,6 +231,12 @@ The file to append to.
 <scalar-field name="data" type="string" required>
 
 The bytes of the string, sent as they are.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
+
+`Ok()`, or `Err` of a positive errno.
 
 </scalar-field>
 
@@ -478,8 +489,8 @@ The directory's mode, `0..0o777`; the sticky, setuid and
 The file's bytes, as they are on disk: nothing assumes UTF-8, so a zero
 byte, a byte of `0x80` or above and an invalid sequence all come back
 unchanged. The array is an ordinary arena `u8[]` whose `length` is the
-file's size and equals its capacity. There is no exiting twin. Under Node
-the answer is `Array.from(fs.readFileSync(path))` or `null`.
+file's size and equals its capacity. Under Node the answer is
+`Array.from(fs.readFileSync(path))` or `null`.
 
 ```ts
 const readFileBytesSync: (path: string) => u8[] | null
@@ -500,12 +511,12 @@ The bytes, or `null` for exactly the paths `readFileSyncOrNull`
 
 ### readFileSync
 
-Read the whole file as one arena string. A failure prints
-`nish: cannot read <path>` to stderr and exits 1; `readFileSyncOrNull` is
-the call that answers instead.
+Read the whole file as one arena string, or answer the errno of the read
+that failed (`Err(2)` for a missing path). Never an exit; a dropped
+result is refused.
 
 ```ts
-const readFileSync: (path: string) => string
+const readFileSync: (path: string) => Result<string, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -514,21 +525,19 @@ The file to read.
 
 </scalar-field>
 
-<scalar-field name="returns" type="string">
+<scalar-field name="returns" type="Result&lt;string, i32&gt;">
 
-The file's contents.
+`Ok` of the file's contents, or `Err` of a positive errno.
 
 </scalar-field>
 
 ### readFileSyncOrNull
 
-The same read as `readFileSync`, answering `null` where that call exits,
-so a program can report the missing file itself and carry on. `null` when
-the path cannot be read as a file: missing, a directory, a parent that
-cannot be searched, a pipe with no length to ask for. It subsumes an
-`existsSync` and has no time-of-check race; narrow the result with
-`if (text !== null)`. It answers `null` for exactly the paths
-`readFileSync` prints "cannot read" for.
+The same read as `readFileSync`, answering `null` where that call
+answers an `Err`: a missing path, a directory, a parent that cannot be
+searched, a pipe with no length to ask for. It subsumes an `existsSync`
+and has no time-of-check race; narrow the result with
+`if (text !== null)`.
 
 ```ts
 const readFileSyncOrNull: (path: string) => string | null
@@ -679,8 +688,7 @@ The name to remove.
 
 Create or truncate the file at mode `0644` and write the array's bytes as
 they are: `readFileBytesSync`'s other half. A symbolic link as the last
-component is refused, as for `writeFileSync`. Where `writeFileSync` exits,
-this answers, and it never panics.
+component is refused, as for `writeFileSync`. It never panics.
 
 ```ts
 const writeFileBytesSync: (
@@ -711,12 +719,16 @@ The bytes to write.
 
 ### writeFileSync
 
-Create or truncate the file at mode `0644` and write `data`; a statement,
-not a value. A symbolic link as the last component of `path` is refused
-with `nish: cannot write <path>`, where Node follows it.
+Create or truncate the file at mode `0644` and write `data`. A symbolic
+link as the last component of `path` is refused with `Err(40)`, where Node
+follows it; any other failure answers its errno. A dropped result is
+refused.
 
 ```ts
-const writeFileSync: (path: string, data: string) => void
+const writeFileSync: (
+  path: string,
+  data: string,
+) => Result<void, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -728,6 +740,12 @@ The file to write.
 <scalar-field name="data" type="string" required>
 
 The bytes of the string, sent as they are.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
+
+`Ok()`, or `Err` of a positive errno.
 
 </scalar-field>
 

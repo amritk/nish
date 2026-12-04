@@ -5,7 +5,7 @@ Cognito, Google, Microsoft Entra) signs its tokens with keys it publishes
 and rotates. `nish/net/oidc` finds those keys from the issuer's URL alone,
 keeps them current as the provider rotates them, and verifies a token with
 them. It is a library module
-([`export` and `import`](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#export-and-import))
+([`export` and `import`](../../reference/language/declarations.md#export-and-import))
 built on [authentication tokens (JWT)](auth.md), which does the signature
 and claim checks, and on the [HTTP client](http-client.md), which fetches.
 
@@ -26,11 +26,9 @@ Discover once at start-up, make the `OidcKeys`, take the first key set, and
 then verify each request's token. The examples on this page build with
 [`--allow-panics`](cli.md#asking-what-a-program-can-do): `nish/net/oidc` and
 the modules it uses keep panic sites no proof removes yet, so a call to them
-is refused by default until the standard library is made panic-free, and the
-division by `toI64(1000)` builds under the default once its divisor is a
-local that a guard such as `if (d > 0)` tests:
+is refused by default until the standard library is made panic-free:
 
-<!-- allow-panics: divides by a value it does not test; calls `std/crypto/jwt.ts`, `std/net/oidc.ts`, `std/net/url.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/crypto/jwt.ts` and `std/net/oidc.ts` code that keeps panic sites, and reaches those of `std/net/dns-config.ts`, that no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import {
@@ -196,7 +194,7 @@ server's own loop or timer, never inside a request. `refresh(now)` answers
 `OIDC_SKIPPED` and does nothing while the set is fresh and no token has
 asked for a new one, so calling it on every turn of the loop is cheap:
 
-<!-- allow-panics: divides by a value it does not test; calls `std/net/oidc.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/net/oidc.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { OIDC_OK, OIDC_SKIPPED, OidcKeys } from "nish/net/oidc";
@@ -228,7 +226,7 @@ key set you already hold, for a test or for a set you fetch yourself.
 A provider running on your own machine over plain http (Keycloak in a
 container, say) is refused unless you allow it:
 
-<!-- allow-panics: calls `std/net/url.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/net/fetch.ts` code that reaches `std/net/dns-config.ts` panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { OidcMetadata, OidcOptions, oidcDiscover } from "nish/net/oidc";

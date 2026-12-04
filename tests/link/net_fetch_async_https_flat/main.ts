@@ -58,7 +58,9 @@ export async function main(): Promise<i32> {
   }
   const self: string = selfPath()
   const trusted: string = `${self}.roots.pem`
-  writeFileSync(trusted, trustedRootPem)
+  if (writeFileSync(trusted, trustedRootPem).isErr()) {
+    return 1
+  }
   const servers: Servers = new Servers()
   const pid: i32 = spawnProcess([self, "client", `${servers.sites[0].port}`, trusted])
   if (pid <= 0) {

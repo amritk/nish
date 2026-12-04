@@ -6,12 +6,12 @@ function stamp(): f64 -> @stamp [exported]
   sharedWrite: via nish_date_now
   calls: nish_date_now
   stackSites=0 stackLocals=0
-function rekey(key: u8[]): void -> @rekey [exported]
+function rekey(key: u8[]): boolean -> @rekey [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:3
+  sharedWrite: +0:46
   calls: nish_random_fill
   pointer key: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
 function renewed(path: string, since: f64): boolean -> @renewed [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_stat_mtime

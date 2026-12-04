@@ -1,0 +1,1 @@
+main.ts:3:37: error: `Temporal.PlainDate.from` with an object is outside the subset of Temporal this version binds: write `Temporal.PlainDate.from("2024-02-29")` with an ISO 8601 string, or `new Temporal.PlainDate(...)` with its fields

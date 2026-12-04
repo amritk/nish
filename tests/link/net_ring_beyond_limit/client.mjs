@@ -176,7 +176,9 @@ server.stdout.on("data", (d) => {
     open(Number(port[1]))
   }
 })
-server.on("exit", (code, signal) => {
+// "close", not "exit": "exit" can come before the last of the server's
+// stdout is read, and the verdict reads the line the server prints last.
+server.on("close", (code, signal) => {
   clearTimeout(timer)
   for (const s of sockets) {
     s.destroy()

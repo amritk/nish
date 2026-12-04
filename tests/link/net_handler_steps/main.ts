@@ -21,7 +21,7 @@ import {
   HttpHandler,
   HttpRequest,
 } from "nish/net/handler"
-import { ROUTER_METHOD_NOT_ALLOWED, ROUTER_NOT_FOUND, Router, RouterLimits } from "nish/net/router"
+import { RouteHandle, Router, RouterLimits } from "nish/net/router"
 import {
   connectResult,
   netAddress,
@@ -73,23 +73,23 @@ class App {
 
   constructor() {
     const router = new Router(new RouterLimits())
-    router.add("GET", "/")
-    router.add("GET", "/admin")
+    const home: RouteHandle = router.addRoute("GET", "/")
+    const admin: RouteHandle = router.addRoute("GET", "/admin")
     router.add("GET", "/plain")
-    router.add("GET", "/late")
+    const late: RouteHandle = router.addRoute("GET", "/late")
     this.id = router.step()
     this.auth = router.step()
     this.tag = router.step()
     this.late = router.step()
-    router.use(HOME, this.id)
-    router.use(ADMIN, this.id)
-    router.use(ROUTER_NOT_FOUND, this.id)
-    router.use(ROUTER_METHOD_NOT_ALLOWED, this.id)
-    router.use(ADMIN, this.auth)
-    router.use(HOME, this.tag)
-    router.use(ADMIN, this.tag)
-    router.use(LATE, this.id)
-    router.use(LATE, this.late)
+    router.use(home, this.id)
+    router.use(admin, this.id)
+    router.use(router.notFound(), this.id)
+    router.use(router.methodNotAllowed(), this.id)
+    router.use(admin, this.auth)
+    router.use(home, this.tag)
+    router.use(admin, this.tag)
+    router.use(late, this.id)
+    router.use(late, this.late)
     const limits = new HandlerLimits()
     limits.slots = 4
     const listener: i32 = tcpListen("127.0.0.1", 0, 16)
@@ -110,8 +110,10 @@ class App {
   /** One turn of the handler, then every whole request answered. */
   turn(): void {
     this.h.wait(toI32(1))
-    while (this.h.ready()) {
-      this.answer(this.h.take())
+    let req: HttpRequest | null = this.h.take()
+    while (req !== null) {
+      this.answer(req)
+      req = this.h.take()
     }
   }
 
@@ -358,6 +360,7 @@ export const main = (): i32 => {
   // A warm connection: stepped and plain requests leave the arena as it was.
   // The requests are made once, and a hundred rounds warm the pool first.
   app.logging = false
+  t.ok("the server's date pins for the warm rounds", app.h.server.date.pin(toI64(1700000000) * toI64(1000)))
   const home: u8[] = ascii("GET / HTTP/1.1\r\nHost: t\r\n\r\n")
   const plain: u8[] = ascii("GET /plain HTTP/1.1\r\nHost: t\r\n\r\n")
   let good: i32 = rounds(app, c, home, plain, toI32(100))
@@ -365,6 +368,7 @@ export const main = (): i32 => {
   const before: i64 = Arena.used()
   good += rounds(app, c, home, plain, toI32(500))
   const kept: i64 = Arena.used() - before
+  app.h.server.date.unpin()
   t.eqI32("a warm connection answers twelve hundred stepped and plain requests", good, toI32(1200))
   t.eqI64("and the arena stays flat", kept, toI64(0))
   t.eqI32("and the pool makes no request past its warm size", app.h.pooled(), pooled)

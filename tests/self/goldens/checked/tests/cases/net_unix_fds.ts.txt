@@ -29,10 +29,10 @@ function setUp(): i32 -> @setUp [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_unlink
   calls: longPath nish_arena_mark nish_arena_release nish_net_close nish_unix_listen nish_unlink nish_write_file
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
   callee +0:14 longPath -> @longPath
-  local +2:9 live: i32 (const)
-  local +3:9 dead: i32 (const)
+  local +4:9 live: i32 (const)
+  local +5:9 dead: i32 (const)
 function cycle(): i32 -> @cycle
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_unix_listen

@@ -8,7 +8,7 @@ The 21 codes of band 9. [Diagnostics](../diagnostics.md) says what a code promis
 
 The message of a warning `--no-warn-performance` turns off contains:
 
-```text
+```log
 …allocates a dynamically sized array on every iteration of this loop…
 ```
 
@@ -26,7 +26,7 @@ export const main = (): number => {
 };
 ```
 
-```text
+```log
 `[a, b]` allocates a dynamically sized array on every iteration of this loop and nothing keeps it past the iteration, so the arena grows once per pass: hoist the allocation above the loop and reuse it, or open the loop body with `using a = arena()`
 ```
 
@@ -34,7 +34,7 @@ export const main = (): number => {
 
 The message of a warning `--no-warn-performance` turns off contains:
 
-```text
+```log
 …is rebuilt from its own value on every iteration of this loop
 ```
 
@@ -42,7 +42,7 @@ The message of a warning `--no-warn-performance` turns off contains:
 
 The message of a warning `--no-warn-performance` turns off contains:
 
-```text
+```log
 …already holds an allocation and this one drops it
 ```
 
@@ -50,7 +50,7 @@ The message of a warning `--no-warn-performance` turns off contains:
 
 The message of a warning `--no-warn-performance` turns off contains:
 
-```text
+```log
 …is at or beyond the
 ```
 
@@ -58,7 +58,7 @@ The message of a warning `--no-warn-performance` turns off contains:
 
 The message of a warning `--no-warn-performance` turns off contains:
 
-```text
+```log
 …is computed in i32 and can overflow it before
 ```
 
@@ -66,7 +66,7 @@ The message of a warning `--no-warn-performance` turns off contains:
 
 The message of a warning `--no-warn-performance` turns off contains:
 
-```text
+```log
 …this computes with overflow: the result
 ```
 
@@ -74,7 +74,7 @@ The message of a warning `--no-warn-performance` turns off contains:
 
 The message of a warning `--no-warn-performance` turns off contains:
 
-```text
+```log
 …is not proven to be in range for…
 ```
 
@@ -93,7 +93,7 @@ export const sumAt = (xs: number[], idx: i32[]): number => {
 }
 ```
 
-```text
+```log
 `i` is not proven to be in range for `xs` here, so this access keeps its bounds check and compares against the length on every iteration: guard it with a test that reaches the access — `if (i >= 0 && i < toI32(xs.length))` proves both ends, and an unsigned index needs only the upper one
 ```
 
@@ -114,7 +114,7 @@ export const sumAt = (xs: number[], idx: i32[]): number => {
 }
 ```
 
-```text
+```log
 `i` is not proven to be in range for `xs` here, so this access keeps its bounds check and compares against the length on every iteration: no guard removes the check here, because the one the compiler credits for this index calls the builtin `toI32`, which this module's own `toI32` hides: rename it to guard the access
 ```
 
@@ -133,7 +133,7 @@ export const sumAt = (xs: i32[], idx: i64[]): i32 => {
 }
 ```
 
-```text
+```log
 `i` is not proven to be in range for `xs` here, so this access keeps its bounds check and compares against the length on every iteration: no guard removes the check on an index of type `i64`, because the compiler credits no compare of it with the length: an `i32` index, or a `u8`, `u16` or `u32` one, has a guard that does
 ```
 
@@ -154,7 +154,7 @@ export const sumAt = (xs: i32[], idx: u32[]): i32 => {
 }
 ```
 
-```text
+```log
 `i` is not proven to be in range for `xs` here, so this access keeps its bounds check and compares against the length on every iteration: no guard removes the check here, because the one the compiler credits for this index calls the builtin `toU32`, which this module's own `toU32` hides: rename it to guard the access
 ```
 
@@ -171,7 +171,7 @@ export const sumAt = (xs: i32[], idx: u16[]): i32 => {
 }
 ```
 
-```text
+```log
 `i` is not proven to be in range for `xs` here, so this access keeps its bounds check and compares against the length on every iteration: guard it with a test that reaches the access — `if (toU32(i) < toU32(xs.length))` proves it, because an unsigned index needs only the upper end
 ```
 
@@ -190,7 +190,7 @@ export const sumAt = (xs: i32[], idx: u64[]): i32 => {
 }
 ```
 
-```text
+```log
 `i` is not proven to be in range for `xs` here, so this access keeps its bounds check and compares against the length on every iteration: no guard removes the check on an index of type `u64`, because the compiler credits no compare of it with the length: an `i32` index, or a `u8`, `u16` or `u32` one, has a guard that does
 ```
 
@@ -208,7 +208,7 @@ export const pairSums = (xs: i32[], ys: i32[]): i32 => {
 }
 ```
 
-```text
+```log
 `i + 1` is not proven to be in range for `ys` here, so this access keeps its bounds check and compares against the length on every iteration: guard the sum with a test that reaches the access — `if (i >= 0 && i + 1 < ys.length)` proves both ends, and so does a loop condition `i + 1 < ys.length` on a counter that starts at 0
 ```
 
@@ -227,7 +227,7 @@ export const pairSums = (xs: number[], ys: number[]): number => {
 }
 ```
 
-```text
+```log
 `i + 1` is not proven to be in range for `ys` here, so this access keeps its bounds check and compares against the length on every iteration: guard the sum with a test that reaches the access — `if (i >= 0 && i + 1 < toI32(ys.length))` proves both ends, and so does a loop condition `i + 1 < toI32(ys.length)` on a counter that starts at 0
 ```
 
@@ -235,7 +235,7 @@ export const pairSums = (xs: number[], ys: number[]): number => {
 
 The message of a warning `--no-warn-performance` turns off contains:
 
-```text
+```log
 …is called here inside a loop and
 ```
 
@@ -243,7 +243,7 @@ The message of a warning `--no-warn-performance` turns off contains:
 
 The message of a warning `--no-warn-performance` turns off contains:
 
-```text
+```log
 …is not provably within
 ```
 
@@ -251,7 +251,7 @@ The message of a warning `--no-warn-performance` turns off contains:
 
 The message of a warning `--no-warn-performance` turns off contains:
 
-```text
+```log
 …are padding the alignment rules insert and nothing reads
 ```
 
@@ -259,7 +259,7 @@ The message of a warning `--no-warn-performance` turns off contains:
 
 The message of a warning `--no-warn-performance` turns off contains:
 
-```text
+```log
 …leaves arena memory behind on every pass of this loop…
 ```
 
@@ -285,7 +285,7 @@ export const count = (log: Log, rounds: i32): i32 => {
 };
 ```
 
-```text
+```log
 `digits` leaves arena memory behind on every pass of this loop, which cannot release it after each pass because the allocation on line 14 is stored into memory, where this analysis stops following it, and neither can `count` when it returns, so all of it lives as long as the caller's memory does. Keep what a pass allocates out of locals declared outside the loop and out of memory older than the pass, or open the loop body with `using a = arena()`
 ```
 
@@ -293,7 +293,7 @@ export const count = (log: Log, rounds: i32): i32 => {
 
 The message of a warning `--no-warn-performance` turns off contains:
 
-```text
+```log
 …` but allocates on every call, so each thread marks and releases its arena around every element. Compute the answer without building a string, an array or an object to save both
 ```
 
@@ -309,7 +309,7 @@ const widest = (a: i32, b: i32): i32 => (`${a}`.length > `${b}`.length ? a : b);
 export const main = (): i32 => parallelReduce([7, 42, 1000], widest, 0);
 ```
 
-```text
+```log
 the body of this `parallelReduce` allocates per element: `widest` answers `i32` but allocates on every call, so each thread marks and releases its arena around every element. Compute the answer without building a string, an array or an object to save both
 ```
 
@@ -317,7 +317,7 @@ the body of this `parallelReduce` allocates per element: `widest` answers `i32` 
 
 The message of a warning `--no-warn-performance` turns off contains:
 
-```text
+```log
 …so entering the range keeps its check on every iteration of this loop…
 ```
 
@@ -337,7 +337,7 @@ export const total = (xs: i32[]): i32 => {
 }
 ```
 
-```text
+```log
 `k` is not proven to lie in integer<0, 63> here, so entering the range keeps its check on every iteration of this loop: guard it with a test that reaches it — `if (k >= 0 && k <= 63)` proves it
 ```
 
@@ -345,7 +345,7 @@ export const total = (xs: i32[]): i32 => {
 
 The message of a warning `--no-warn-performance` turns off contains:
 
-```text
+```log
 …--unchecked-indexing is deprecated and reaches only the modules of the entry package, never a dependency or the standard library: call `uncheckedGet` and `uncheckedSet` from `
 ```
 
@@ -355,7 +355,7 @@ The message of a warning `--no-warn-performance` turns off contains:
 
 The message of a warning `--no-warn-performance` turns off contains:
 
-```text
+```log
 …--wrapping is deprecated and reaches only the modules of the entry package, never a dependency or the standard library: call `wrappingAdd`, `wrappingSub` and `wrappingMul` from `
 ```
 
@@ -365,7 +365,7 @@ The message of a warning `--no-warn-performance` turns off contains:
 
 The message of a warning `--no-warn-performance` turns off contains:
 
-```text
+```log
 …drops the one the pass before gave it…
 ```
 
@@ -383,7 +383,7 @@ export const lastLine = (rows: i32): i32 => {
 };
 ```
 
-```text
+```log
 `last` is given a new allocation on every pass of this loop and drops the one the pass before gave it: nothing can reach that value again and nothing frees it while the loop runs, so memory grows with every pass. Declare `last` with `const` inside the loop when only its pass reads it, or keep what the last pass needs as numbers and build the value once after the loop
 ```
 
@@ -391,7 +391,7 @@ export const lastLine = (rows: i32): i32 => {
 
 The message of a warning `--no-warn-performance` turns off contains:
 
-```text
+```log
 … functions, more than eight, so it branches on a `switch` of them where a direct call would not…
 ```
 
@@ -446,7 +446,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 this call through `op` can reach 9 functions, more than eight, so it branches on a `switch` of them where a direct call would not; they came in through `ops: ((x: i32) => i32)[] = [f0, f1, f2, f3, f4, f5, f6, f7, f8]` (nl9017_fnref_wide_set.ts:40)
 ```
 
@@ -454,7 +454,7 @@ this call through `op` can reach 9 functions, more than eight, so it branches on
 
 The message of a warning `--no-warn-performance` turns off contains:
 
-```text
+```log
 …and nothing bounds how many passes it runs…
 ```
 
@@ -493,7 +493,7 @@ export const drain = (tally: Tally, budget: i32): void => {
 };
 ```
 
-```text
+```log
 this loop keeps what each pass allocates until the memory of `drain`'s caller is released, because the allocation on line 26 is stored into memory, where this analysis stops following it, and nothing bounds how many passes it runs, so the string built on line 24 piles up for as long as it runs. Move the per-pass work that builds it into a block inside the loop body that opens with `using a = arena()`, which the compiler refuses if anything allocated there could outlive the block
 ```
 
@@ -501,7 +501,7 @@ this loop keeps what each pass allocates until the memory of `drain`'s caller is
 
 The message of a warning `--no-warn-performance` turns off contains:
 
-```text
+```log
 …keeps an allocation on every call and runs on every pass of a loop that releases nothing…
 ```
 
@@ -537,7 +537,7 @@ export const labels = (rows: i32): i32 => {
 // its own, counts as released.
 ```
 
-```text
+```log
 `relabel` keeps an allocation on every call and runs on every pass of a loop that releases nothing, so the memory it keeps grows with every pass: the first allocation it holds is on line 6, where this analysis does not prove it dead when the function returns (a local assigned more than once, or an array of its own). Give each value its own `const`, open a block with `using a = arena()` around the work, or keep what must outlive the call in a region
 ```
 
@@ -545,7 +545,7 @@ export const labels = (rows: i32): i32 => {
 
 The message of a warning `--no-warn-performance` turns off contains:
 
-```text
+```log
 …beside the compatibility dialect: a bare `number` is the 32-bit integer
 ```
 
@@ -553,7 +553,7 @@ The message of a warning `--no-warn-performance` turns off contains:
 
 The message of a warning `--no-warn-performance` turns off contains:
 
-```text
+```log
 …` is never `null` or `undefined`, so `??` never runs its default: the build keeps the left operand alone (drop `?? …
 ```
 
@@ -570,6 +570,6 @@ export const main = (): void => {
 }
 ```
 
-```text
+```log
 `a` is never `null` or `undefined`, so `??` never runs its default: the build keeps the left operand alone (drop `?? 1`)
 ```

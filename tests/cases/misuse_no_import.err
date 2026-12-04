@@ -1,0 +1,1 @@
+`misuse` is a `nish:panic` name and is used only through an import of it: add `import { misuse } from "nish:panic"`

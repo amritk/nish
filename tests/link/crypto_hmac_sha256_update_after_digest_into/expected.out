@@ -1,1 +1,2 @@
-tag written
+digestInto: true
+update after digestInto: false

@@ -108,9 +108,17 @@ function isPlainSlot(slot: Node): boolean -> @isPlainSlot [exported]
   stackSites=0 stackLocals=0
   local +0:9 name: Node (const)
   callee +0:16 patternSlotName -> @patternSlotName
+function unwrapGrouping(expr: Node): Node -> @unwrapGrouping [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
+  escaping: expr
+  calls: nish_panic_index
+  pointer expr: size=40 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  local +0:7 inner: Node (let)
 function awaitsInitializer(decl: Node): boolean -> @awaitsInitializer [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_index nish_str_eq
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_index nish_str_eq unwrapGrouping
   pointer decl: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:7 init: Node (let)
+  local +0:9 init: Node (const)
+  callee +0:16 unwrapGrouping -> @unwrapGrouping

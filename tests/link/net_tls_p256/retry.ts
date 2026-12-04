@@ -24,7 +24,7 @@ import { Secret, secret, wipe } from "nish:secret";
 import { copyOf } from "../crypto_x25519/plain";
 import { fromHex, sameBytes } from "../crypto_x509/hex";
 import { bytesFrom, cat, splitMessages, transcriptHash } from "../net_tls_common/client";
-import { secretCopy } from "../net_tls_common/secrets";
+import { plainOrEmpty, secretCopy } from "../net_tls_common/secrets";
 
 /** SHA-256's length: the hash of the one suite the retried handshake offers. */
 const HASH: i32 = 32;
@@ -104,14 +104,36 @@ export const retryFinish = (
   }
   view.complete = true;
   const early: Secret<u8[]> = tlsEarlySecret(HASH);
-  const handshakeSecret: Secret<u8[]> = tlsHandshakeSecret(HASH, early, ecdhe);
+  const handshakeSecret: Secret<u8[]> | null = tlsHandshakeSecret(HASH, early, ecdhe);
   wipe(early);
   wipe(ecdhe);
+  // A refused derivation answers a view that is not complete.
+  if (handshakeSecret === null) {
+    view.complete = false;
+    return view;
+  }
   const helloHash: u8[] = transcriptHash(HASH, cat([before, serverHello]));
-  const clientHandshake: Secret<u8[]> = tlsDeriveSecret(HASH, handshakeSecret, "c hs traffic", helloHash);
-  const serverHandshake: Secret<u8[]> = tlsDeriveSecret(HASH, handshakeSecret, "s hs traffic", helloHash);
-  const master: Secret<u8[]> = tlsMasterSecret(HASH, handshakeSecret);
+  const clientHandshake: Secret<u8[]> | null = tlsDeriveSecret(HASH, handshakeSecret, "c hs traffic", helloHash);
+  if (clientHandshake === null) {
+    wipe(handshakeSecret);
+    view.complete = false;
+    return view;
+  }
+  const serverHandshake: Secret<u8[]> | null = tlsDeriveSecret(HASH, handshakeSecret, "s hs traffic", helloHash);
+  if (serverHandshake === null) {
+    wipe(handshakeSecret);
+    wipe(clientHandshake);
+    view.complete = false;
+    return view;
+  }
+  const master: Secret<u8[]> | null = tlsMasterSecret(HASH, handshakeSecret);
   wipe(handshakeSecret);
+  if (master === null) {
+    wipe(clientHandshake);
+    wipe(serverHandshake);
+    view.complete = false;
+    return view;
+  }
 
   const encryptedExtensions: u8[] = messages[0];
   const certificate: u8[] = messages[1];
@@ -126,20 +148,30 @@ export const retryFinish = (
   const throughVerify: u8[] = cat([throughCertificate, certificateVerify]);
   view.serverFinishedVerifies = sameBytes(
     bytesFrom(finished, 4),
-    tlsFinishedVerifyData(HASH, serverHandshake, transcriptHash(HASH, throughVerify))
+    plainOrEmpty(tlsFinishedVerifyData(HASH, serverHandshake, transcriptHash(HASH, throughVerify)))
   );
   // §7.1: both application secrets are over the transcript through the
   // server's Finished, which the client's own Finished is over as well.
   const flightHash: u8[] = transcriptHash(HASH, cat([throughVerify, finished]));
   view.clientFinished = cat([
     [toU8(20), toU8(0), toU8(0), toU8(HASH)],
-    tlsFinishedVerifyData(HASH, clientHandshake, flightHash),
+    plainOrEmpty(tlsFinishedVerifyData(HASH, clientHandshake, flightHash)),
   ]);
   wipe(clientHandshake);
   wipe(serverHandshake);
-  const clientApplication: Secret<u8[]> = tlsDeriveSecret(HASH, master, "c ap traffic", flightHash);
-  const serverApplication: Secret<u8[]> = tlsDeriveSecret(HASH, master, "s ap traffic", flightHash);
+  const clientApplication: Secret<u8[]> | null = tlsDeriveSecret(HASH, master, "c ap traffic", flightHash);
+  if (clientApplication === null) {
+    wipe(master);
+    view.complete = false;
+    return view;
+  }
+  const serverApplication: Secret<u8[]> | null = tlsDeriveSecret(HASH, master, "s ap traffic", flightHash);
   wipe(master);
+  if (serverApplication === null) {
+    wipe(clientApplication);
+    view.complete = false;
+    return view;
+  }
   view.clientApplication = secretCopy(clientApplication);
   view.serverApplication = secretCopy(serverApplication);
   wipe(clientApplication);

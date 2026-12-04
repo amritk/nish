@@ -1,0 +1,460 @@
+/**
+ * `nish/page/gfx`: runs a wasm module built over `nish/gfx` on a canvas. The
+ * module's `start` export calls `runApp`, which stores the app's settings; the page
+ * then runs the loop `runApp` runs natively: `step`, `update` and `draw` on
+ * the clock of `nish/gfx/clock`, what `draw` left drawn with the page's
+ * WebGPU, and key, pointer, touch and gamepad input read into the module's
+ * input ring (docs/guide/using-nish/gfx-games.md).
+ */
+
+/** Draw a frame every display refresh. */
+export declare const GFX_RUN_CONTINUOUS: 0;
+/** Draw a frame only when an event or `requestRedraw()` asks for one. */
+export declare const GFX_RUN_WAIT_EVENTS: 1;
+/** The longest a frame counts as, in milliseconds: a longer gap runs as this long. */
+export declare const GFX_LONGEST_FRAME_MS: number;
+/** The most steps one frame runs unless the app says otherwise. */
+export declare const GFX_MAX_STEPS_PER_FRAME: number;
+/** The most steps a second the clock runs. */
+export declare const GFX_MAX_STEPS_PER_SECOND: number;
+/** The most frames the GPU may have in flight. */
+export declare const GFX_MAX_FRAMES_IN_FLIGHT: number;
+
+/** A fixed-step accumulator, `nish/gfx/clock`'s `FrameClock`. */
+export declare class FrameClock {
+  /**
+   * A clock that has not started: its first `advance` runs no step.
+   *
+   * @param stepsPerSecond - the step rate, held to 1 to `GFX_MAX_STEPS_PER_SECOND`
+   * @param maxSteps - the most steps one `advance` runs, at least 1
+   */
+  constructor(stepsPerSecond: number, maxSteps: number);
+  /** The step rate in force. */
+  readonly stepsPerSecond: number;
+  /** The most steps one `advance` runs. */
+  readonly maxSteps: number;
+  /** The milliseconds not yet run as a step. */
+  readonly accumulator: number;
+  /** Whether a frame has been seen since the clock was made or woken. */
+  readonly started: boolean;
+  /** The last frame's length in milliseconds, after the clamp. */
+  readonly frameMs: number;
+  /** How far the last frame lies past its last step, 0 to below 1. */
+  readonly alpha: number;
+  /**
+   * The milliseconds between two steps.
+   *
+   * @returns `1000 / stepsPerSecond`
+   */
+  interval(): number;
+  /**
+   * Moves the clock to `nowMs`.
+   *
+   * @param nowMs - the frame's time in milliseconds
+   * @returns the steps the frame runs
+   */
+  advance(nowMs: number): number;
+  /** Forgets the time before a wait: the next `advance` runs no step. */
+  wake(): void;
+}
+
+/** When the loop draws, `nish/gfx/clock`'s `FrameScheduler`. */
+export declare class FrameScheduler {
+  /**
+   * A scheduler whose first frame is due.
+   *
+   * @param stepsPerSecond - the clock's step rate
+   * @param maxSteps - the clock's step cap
+   * @param mode - `GFX_RUN_CONTINUOUS` or `GFX_RUN_WAIT_EVENTS`
+   */
+  constructor(stepsPerSecond: number, maxSteps: number, mode: number);
+  /** The clock the frames run on. */
+  readonly clock: FrameClock;
+  /** The mode in force. */
+  readonly mode: 0 | 1;
+  /** Whether a frame has been asked for and not yet begun. */
+  readonly pending: boolean;
+  /** Whether the last `due` drew nothing and waited. */
+  readonly idle: boolean;
+  /** Asks for a frame; any number of asks before it begins are one frame. */
+  request(): void;
+  /**
+   * Whether a frame runs now; the first after a wait wakes the clock.
+   *
+   * @returns true when the frame should be drawn
+   */
+  due(): boolean;
+  /**
+   * Begins a due frame at `nowMs`.
+   *
+   * @param nowMs - the frame's time in milliseconds
+   * @returns the steps the frame runs
+   */
+  begin(nowMs: number): number;
+}
+
+/** The settings an app's `runApp` stored, each held to its range. */
+export interface GfxSettings {
+  /** Whether `runApp` ran. */
+  readonly started: boolean;
+  /** The step rate. */
+  readonly stepsPerSecond: number;
+  /** The most steps one frame runs. */
+  readonly maxStepsPerFrame: number;
+  /** The frames the GPU may have in flight, 1 to `GFX_MAX_FRAMES_IN_FLIGHT`. */
+  readonly framesInFlight: number;
+  /** `GFX_RUN_CONTINUOUS` or `GFX_RUN_WAIT_EVENTS`. */
+  readonly mode: 0 | 1;
+  /** Whether the canvas asks to fill the screen on its first press. */
+  readonly fullscreen: boolean;
+  /** The canvas's backing width in pixels. */
+  readonly width: number;
+  /** The canvas's backing height in pixels. */
+  readonly height: number;
+}
+
+/**
+ * Reads the settings from a module's `GFX_APP` storage.
+ *
+ * @param app - the `GFX_APP` view of the module's storage
+ * @returns the settings, each held to its range
+ */
+export declare function readSettings(app: ArrayLike<number>): GfxSettings;
+
+/** What a loaded module offers the loop: its exports and its storage views. */
+export interface GfxModule {
+  /**
+   * The module's storage views by name.
+   *
+   * @returns the views, made afresh over the module's current memory
+   */
+  views(): { readonly storage: Record<string, ArrayLike<number> & { [i: number]: number }> };
+  /** Draws a frame: called once a frame with the step fraction. */
+  draw(alpha: number): void;
+  /** Runs one fixed step, when exported. */
+  step?(): void;
+  /** Called once a frame before `draw` with the frame's seconds, when exported. */
+  update?(dt: number): void;
+  /** Declares the game's targets and shaders before its first frame, when exported. */
+  setup?(): void;
+  /** Records the frame's scene passes after `draw`, when exported. */
+  scene?(alpha: number): void;
+  /** Records the frame's post passes and its present, when exported. */
+  post?(alpha: number): void;
+}
+
+/** The loop's counters. */
+export interface GfxStats {
+  /** Frames drawn. */
+  frames: number;
+  /** Steps run. */
+  steps: number;
+  /** Callbacks that drew nothing and waited. */
+  waits: number;
+  /** Frame callbacks run. */
+  callbacks: number;
+}
+
+/** What `createGfxLoop` takes: the module and the page's hooks, each with a default. */
+export interface GfxLoopOptions {
+  /** The loaded module. */
+  readonly game: GfxModule;
+  /**
+   * Draws a frame from the module's storage.
+   *
+   * @param storage - the storage views after `draw`
+   * @param part - which of the frames in flight this frame writes
+   */
+  readonly render?: (storage: Record<string, ArrayLike<number>>, part: number) => void;
+  /** Runs at the top of every frame callback, due or not. */
+  readonly poll?: () => void;
+  /** True keeps callbacks coming while the loop waits, as a connected gamepad does. */
+  readonly keepPolling?: () => boolean;
+  /**
+   * Schedules a frame callback: `requestAnimationFrame` by default.
+   *
+   * @param f - the callback, given the frame's time in milliseconds
+   * @returns a handle `cancelFrame` takes
+   */
+  readonly requestFrame?: (f: (nowMs: number) => void) => unknown;
+  /**
+   * Cancels a scheduled callback: `cancelAnimationFrame` by default.
+   *
+   * @param handle - what `requestFrame` returned
+   */
+  readonly cancelFrame?: (handle: unknown) => void;
+  /**
+   * Called once when the module throws; the loop has stopped. Throws by default.
+   *
+   * @param error - what was thrown
+   */
+  readonly onError?: (error: unknown) => void;
+  /** True runs the module's `scene` and `post` exports after `draw`: a game that draws its own passes. */
+  readonly hooks?: boolean;
+}
+
+/** A loop `createGfxLoop` started. */
+export interface GfxLoop {
+  /** The settings the loop runs with. */
+  readonly settings: GfxSettings;
+  /** The scheduler deciding which callbacks draw. */
+  readonly scheduler: FrameScheduler;
+  /** The loop's counters. */
+  readonly stats: GfxStats;
+  /** Whether the loop runs: false after `stop()` or an error. */
+  readonly running: boolean;
+  /** Asks for a frame, as an event does. */
+  request(): void;
+  /** Schedules a callback if none is, without asking for a frame. */
+  wake(): void;
+  /** Ends the loop and cancels its scheduled callback. */
+  stop(): void;
+}
+
+/**
+ * The page's frame loop over a loaded module, with no GPU and no DOM of its
+ * own. Under `GFX_RUN_WAIT_EVENTS` no callback is scheduled until a request,
+ * any number of requests before a frame are one frame, and the first frame
+ * after a wait runs no step.
+ *
+ * @param options - the module, the renderer and the frame scheduling hooks
+ * @returns the running loop
+ */
+export declare function createGfxLoop(options: GfxLoopOptions): GfxLoop;
+
+/** The frame's draws: the runs worth a draw and the instance records they reach. */
+export interface GfxFrameRuns {
+  /** Each `[texture, first, count]` with its texture and range in bounds. */
+  readonly runs: readonly (readonly [number, number, number])[];
+  /** One past the last instance record a run reaches. */
+  readonly instances: number;
+}
+
+/**
+ * Reads the frame's runs from `GFX_RUNS`, dropping any out of bounds.
+ *
+ * @param runs - the `GFX_RUNS` view of the module's storage
+ * @param from - the index of the first run read: 0 by default
+ * @param to - one past the index of the last run read: every run by default
+ * @returns the runs worth a draw
+ */
+export declare function frameRuns(runs: ArrayLike<number>, from?: number, to?: number): GfxFrameRuns;
+
+/**
+ * Whether the frame's recorded passes can be drawn, as `gfxPassesDrawable`
+ * answers natively: the counts in bounds, every target named declared, every
+ * shader drawn and compute shader dispatched built, every uniform slot in
+ * the block, every draw's instances 1 to 4,194,304 and its storage one the
+ * page made, and no draw sampling the target its own pass draws into. A
+ * frame that cannot is marked not ready in `GFX_PASS_STATE`.
+ *
+ * @param storage - the storage views, with `GFX_PASS_STATE`, `GFX_PASS_COMMANDS`, `GFX_PASS_SHADERS` and `GFX_PASS_COMPUTES`
+ * @param storages - how many storage buffers the page made (0 by default)
+ * @returns true when the frame's passes can be drawn
+ */
+export declare function passesDrawable(storage: Record<string, ArrayLike<number>>, storages?: number): boolean;
+
+/** What `createGfxPasses` takes. */
+export interface GfxPassesOptions {
+  /** The `GPUDevice` to make the targets and pipelines on. */
+  readonly device: unknown;
+  /** The loaded module, whose `setup` export declares the targets and shaders. */
+  readonly game: GfxModule;
+  /** The scene's width in pixels. */
+  readonly width: number;
+  /** The scene's height in pixels. */
+  readonly height: number;
+  /** The canvas's texture format, which the upscale draws in. */
+  readonly canvasFormat: string;
+}
+
+/** The targets, pipelines and buffers a game's passes draw with, made before its first frame. */
+export interface GfxPasses {
+  /** The scene's format. */
+  readonly sceneFormat: string;
+  /** Destroys the textures and buffers it made. */
+  destroy(): void;
+}
+
+/**
+ * Makes what a game that draws its own passes needs before its first frame:
+ * calls `setup`, then makes the scene, each declared target, each declared
+ * shader's pipeline, the samplers, a 1 by 1 placeholder and the uniform block.
+ *
+ * @param options - the device, module, scene size and canvas format
+ * @returns the resources `createGfxRenderer` takes as `passes`; a shader that does not compile is marked dead with its message, which `gfxShaderError` reads
+ */
+export declare function createGfxPasses(options: GfxPassesOptions): Promise<GfxPasses>;
+
+/** A module's loader as `startGfx` reads it. */
+export interface GfxLoader {
+  /**
+   * Instantiates the module.
+   *
+   * @param source - the compiled module
+   * @param imports - the page's imports, passed through from `GfxOptions.imports`
+   * @returns the module's exports
+   */
+  load(source: WebAssembly.Module, imports?: object): Promise<unknown>;
+}
+
+/** What `startGfx` takes beyond the canvas and the module's URL. */
+export interface GfxOptions {
+  /** The module's generated loader; the `.mjs` beside the `.wasm` is imported when absent. */
+  readonly loader?: GfxLoader;
+  /** The loader's URL, read against the page's base URL, when `loader` is absent. */
+  readonly loaderUrl?: string | URL;
+  /** Imports passed to the loader's `load`, such as `onPanic`. */
+  readonly imports?: object;
+  /** The WebGPU entry point, a `GPU`: `navigator.gpu` by default. */
+  readonly gpu?: unknown;
+  /**
+   * Called once when the module throws (a panic); the game has already stopped.
+   * Without it the error is logged.
+   *
+   * @param error - what was thrown
+   */
+  onError?(error: unknown): void;
+}
+
+/** A game `startGfx` started. */
+export interface GfxGame {
+  /** The module's exports, as its loader returned them. */
+  readonly module: unknown;
+  /** The `GPUDevice` drawing the frames. */
+  readonly device: unknown;
+  /** The settings `runApp` stored. */
+  readonly settings: GfxSettings;
+  /** The loop's counters. */
+  readonly stats: GfxStats;
+  /** Whether the loop runs: false after `stop()` or an error. */
+  readonly running: boolean;
+  /** Asks for a frame, as `requestRedraw()` does from inside the module. */
+  request(): void;
+  /** Ends the loop, removes the listeners and destroys the device. */
+  stop(): void;
+}
+
+/**
+ * Loads a game built over `nish/gfx` and runs it on `canvas`. The module must
+ * export `start`, which calls `runApp`, and `draw` (a wasm32 module's loader
+ * does not export `main`, so a game's `main` calls `start`); `step` and `update` are
+ * called when it exports them.
+ *
+ * @param canvas - the canvas to draw on; its backing size becomes the app's
+ * @param wasmUrl - the module's URL, read against the page's base URL
+ * @param options - the loader, its imports, the GPU, the error callback
+ * @returns the running game; it rejects with an error whose `code` is "no-adapter" when no WebGPU adapter answers, and with a `TypeError` when the module lacks an export or storage it needs or `start` never called `runApp`
+ */
+export declare function startGfx(canvas: HTMLCanvasElement, wasmUrl: string | URL, options?: GfxOptions): Promise<GfxGame>;
+
+/** What `createGfxRenderer` takes: the device, its canvas context and the module's memory. */
+export interface GfxRendererOptions {
+  /** The `GPUDevice` to draw with. */
+  readonly device: unknown;
+  /** The `GPUCanvasContext` drawn into, configured with `format`. */
+  readonly context: unknown;
+  /** The context's texture format. */
+  readonly format: string;
+  /** The module's memory. */
+  readonly memory: WebAssembly.Memory;
+  /** The module's storage layout by name, as its loader returns it. */
+  readonly layout: Record<string, unknown>;
+  /** The frames in flight: the vertex buffer holds this many frames. */
+  readonly framesInFlight: number;
+  /** What `createGfxPasses` made, for a game that draws its own passes; null by default. */
+  readonly passes?: GfxPasses | null;
+}
+
+/** The WebGPU side of the page. */
+export interface GfxRenderer {
+  /**
+   * Draws a frame from the module's storage: `createGfxLoop`'s `render`.
+   *
+   * @param storage - the storage views after `draw`
+   * @param part - which of the frames in flight this frame writes
+   */
+  render(storage: Record<string, ArrayLike<number>>, part: number): void;
+  /** Destroys the buffers and textures it made. */
+  destroy(): void;
+}
+
+/**
+ * Makes the buffers, textures and pipeline `nish/gfx` draws with on `device`.
+ *
+ * @param options - the device, context, format, memory, layout and frames in flight
+ * @returns the renderer
+ */
+export declare function createGfxRenderer(options: GfxRendererOptions): GfxRenderer;
+
+/** The ring of 32-bit words `createGfxInput` writes records to. */
+export interface GfxRing {
+  /**
+   * The words the ring has room for.
+   *
+   * @returns the free words
+   */
+  free(): number;
+  /**
+   * Appends one word.
+   *
+   * @param word - the word
+   */
+  push(word: number): void;
+}
+
+/** What `createGfxInput` takes. */
+export interface GfxInputOptions {
+  /** The module's `GFX_INPUT` ring. */
+  readonly ring: GfxRing;
+  /** The canvas pointer positions are read against. */
+  readonly canvas: HTMLCanvasElement;
+  /**
+   * The canvas's backing size, which positions are scaled to.
+   *
+   * @returns `[width, height]`
+   */
+  readonly size: () => readonly [number, number];
+  /** Called after each record pushed, so a waiting loop draws. */
+  readonly onEvent?: () => void;
+}
+
+/** The page's input handlers, each taking the DOM event it is named for. */
+export interface GfxInput {
+  /** A `keydown`. */
+  keyDown(e: KeyboardEvent): void;
+  /** A `keyup`. */
+  keyUp(e: KeyboardEvent): void;
+  /** Sends again the releases and the resize a full ring dropped, in order. */
+  flush(): void;
+  /** A `pointerdown`. */
+  pointerDown(e: PointerEvent): void;
+  /** A `pointerup`. */
+  pointerUp(e: PointerEvent): void;
+  /** A `pointermove`. */
+  pointerMove(e: PointerEvent): void;
+  /** A `pointercancel`. */
+  pointerCancel(e: PointerEvent): void;
+  /** A `wheel`. */
+  wheel(e: WheelEvent): void;
+  /** The canvas gained or lost focus; a loss releases every held key, button and touch. */
+  focus(gained: boolean): void;
+  /** The canvas's CSS box changed size. */
+  resize(width: number, height: number): void;
+  /** Reads every gamepad and pushes what changed. */
+  pollPads(): void;
+  /**
+   * Whether a gamepad is connected.
+   *
+   * @returns true while one is
+   */
+  anyPad(): boolean;
+}
+
+/**
+ * Feeds DOM and gamepad input into the module's input ring as `nish/gfx/input`'s records.
+ *
+ * @param options - the ring, the canvas, its size and the event callback
+ * @returns the handlers
+ */
+export declare function createGfxInput(options: GfxInputOptions): GfxInput;

@@ -625,6 +625,185 @@ callgrind_annotate --inclusive=yes citm-10.out    # and --tree=caller for call c
 ```
 <!-- json-encode-keys:end -->
 
+<!-- json-feed-writer:begin -->
+
+### A JSON feed written from pre-encoded pieces
+
+`bench/json-feed.ts` writes a feed of twenty post objects at a time, the way a server writes one from pre-encoded pieces instead of through a writer. The fixed bytes (`{"id":`, `,"username":`, `,"body":`, `,"created_at":`, `}`) are copied with `copyBytes` from module-constant `u8[]` arrays. The username, body and timestamp go through `jsonPutString`, which natively is `nish_json_put_string`. The id goes through `putDecimalI32`. Bodies are 10 to 120 bytes long, and one in four holds a byte that needs an escape. One feed is checked byte for byte against `jsonEncode` of the same objects before the loop, which gives `JSON.stringify`'s text.
+
+The row is `json-feed` in `bench/instructions.json`. It holds 300,774,693 retired instructions at n = 26,500 feeds (530,000 objects), recorded at `a70427e6`.
+
+The per-object cost is (I(26,500) − I(0)) / 530,000, using cachegrind summaries in `bench/run.mjs`'s pinned environment (`NISH_SIMD=base`, soft kernels, fixed libc tunables and hash key, one thread). `3dede2c9` is main before this run's S2 (#2665) and S3 (#2686). It has no `putDecimalI32`, so its side writes the id with the digit loop JsonWriter used before S3, and the middle row runs that same loop through `a70427e6`'s compiler and std. All three builds print the same sum, `82078694`. Each I(26,500) below is that harness's own cachegrind run; for `a70427e6` with `putDecimalI32` it reads 300,775,115, where the row recorded 300,774,693 and the gate's rerun read 300,775,061. These are three separate runs of one build, and they differ by at most 422 instructions (0.00014%), which is run-to-run variation, not a code difference.
+
+| Build | Id written by | I(0) | I(26,500) | Per object | Against `3dede2c9` |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `3dede2c9` | the digit loop | 324,861 | 409,977,055 | 772.9 | |
+| `a70427e6` | the digit loop | 323,511 | 348,230,993 | 656.4 | −15.1% |
+| `a70427e6` | `putDecimalI32` | 323,331 | 300,775,115 | 566.9 | −26.7% |
+
+The first step, −116.5 instructions an object, is the whole range `3dede2c9..a70427e6`, 16 commits, and was not measured commit by commit, so this record does not say how much of it is #2665's `nish_json_put_string`. That function copies a string of 4 to 32 bytes with no escape whole, with no loop, and walks a longer one in blocks; every username (6 to 10 bytes) and timestamp (20 bytes) here is that short case. The second step, −89.5, is the id: `putDecimalI32` writes two digits a divide from a digit-pair table, where the old loop counted the digits against powers of ten and then wrote one digit a divide.
+
+These are long strings through `jsonPutString`, counted per call by the same method (I(3000) − I(1000)) / 2000, with loop overhead included. `dense` has a newline at every 64th byte (offset 32), and `plain` has none. `3dede2c9` has no AVX2 path, so its base and native builds are the same.
+
+| Build | 128 B plain | 128 B dense | 1 KB plain | 1 KB dense | 8 KB plain | 8 KB dense |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `3dede2c9` | 259 | 366 | 1,435 | 2,158 | 10,843 | 16,494 |
+| `a70427e6`, `NISH_SIMD=base` | 226 | 339 | 1,038 | 1,739 | 7,534 | 12,939 |
+| `a70427e6`, native (AVX2) | 164 | 268 | 584 | 1,164 | 3,944 | 8,332 |
+
+What each shape shows:
+
+- **Plain strings** measure the scan alone. Base saves 13% at 128 B and 31% at 8 KB, and AVX2 saves 37% and 64%.
+- **Dense strings** put an escape every 64 bytes, so each block scan stops early and falls back to the byte loop. They still gain, by 7% to 22% on base and 27% to 49% on AVX2, but the gain is smaller than on plain strings at every size.
+- **The feed's own strings** are 6 to 120 bytes. Usernames, timestamps and the shortest bodies are in the 4-to-32-byte case that runs no loop on any `NISH_SIMD` path. Bodies of 33 to 120 bytes were not measured on their own, so this record does not say how much of the long-string gain the row, counted at base, sees.
+
+#2665 measured from `4a982fe8`, per call:
+
+- **AVX2, no escapes:** 32 B 145 → 97, 64 B 195 → 119, 128 B 295 → 149, 1 KB 1,804 → 678, 8 KB 13,004 → 4,038.
+- **Base, no escapes:** 128 B 295 → 218, 1 KB 1,804 → 1,139, 8 KB 13,004 → 7,635.
+- **Dense AVX2 8 KB:** 172,290 → 100,785.
+- **Cost:** +9 instructions on a 16 to 32 B string with one escape.
+
+#2686 measured rises of +11 to +18 instructions on `std-ring`, `std-json-typed` and `pg-carrier`, far inside the gate's +0.100% tolerance, so none needed a `raises` entry. Its `wp68-decimal` new/old medians were 0.965 for drawn i32 (noise), 0.786 for status codes, 0.810 for i64 and 0.540 for u32.
+
+#### Whole run, timed, `3dede2c9` against `a70427e6`
+
+Each bench was run with its own `--base` (or `--base-compiler`) on one machine, with both builds alternating within each round. The band is each bench's own same-build copy gap. A difference inside its band is reported as noise.
+
+None of these benches reaches `nish_json_put_string`, so they check that #2665 and #2686 cost nothing elsewhere rather than showing a gain:
+
+- JsonWriter writes strings through its own byte writer, so `json-writer` and the `json-strings` case of `runtime-copies` don't reach it.
+- JWT decodes, and the ring and HTTP servers write a fixed response, so none of them reach it either.
+
+**`node bench/json-writer/run.mjs --base <3dede2c9's nish>`**, ns/op, 18 rounds:
+
+| Mode | `a70427e6` min / median | `3dede2c9` min / median | Band min / median | Read |
+| --- | ---: | ---: | ---: | --- |
+| minified | 52.4 / 54.5 | 52.5 / 54.2 | 0.4% / 0.7% | x1.00 |
+| pretty | 68.1 / 72.9 | 68.0 / 71.8 | 0.8% / 2.3% | noise |
+| f64 | 413.0 / 423.4 | 412.1 / 422.1 | 0.4% / 0.2% | x1.00 |
+
+The pretty median is 1.5% slower, inside its 2.3% band. #2686 measured `json-writer` at 50.4 vs 49.3 (minified), 66.8 vs 65.5 (pretty) and 390.8 vs 385.8 (f64) ns/op, with bands 3.6%, 1.0% and 1.3%.
+
+**`node bench/jwt-verify/run.mjs --base 3dede2c9`**, median ns:
+
+| Case | `a70427e6` | `3dede2c9` | Band |
+| --- | ---: | ---: | ---: |
+| verify 148 B | 1,124.0 | 1,122.0 | ±0.7% |
+| verify 507 B | 3,335.9 | 3,554.9 | ±0.2% |
+| midstate 104 B | 315.4 | 320.5 | ±1.0% |
+| midstate 463 B | 637.5 | 634.4 | ±0.9% |
+| decode-server 148 B | 352.5 | 358.0 | ±2.4% |
+| decode-std 148 B | 582.0 | 582.1 | ±0.9% |
+| decode-old 148 B | 639.3 | 661.2 | ±0.3% |
+| decode-server 507 B | 1,212.1 | 1,205.9 | ±0.2% |
+| decode-std 507 B | 2,000.0 | 2,043.5 | ±3.8% |
+| decode-old 507 B | 2,159.6 | 2,138.9 | ±0.1% |
+
+Four cases fall outside their bands, and none is explained by the range, which changes nothing under `std/jwt*`, `std/base64*`, `std/crypto` or `bench/jwt-verify`:
+
+- **verify 507 B:** −6.2% by median, but its rounds spread 35% and its minimums are 3,186.5 and 3,237.9, so it is not read as a gain.
+- **decode-old 148 B:** −3.3%, not claimed as a gain.
+- **midstate 104 B:** −1.6% against ±1.0%, not claimed as a gain.
+- **decode-old 507 B:** +1.0% slower at `a70427e6` against ±0.1%. This is an unexplained rise, recorded here and not rerun.
+
+The other six cases are inside their bands.
+
+**`node bench/runtime-copies/run.mjs --base-compiler <3dede2c9's nish>`**, median ns, 16 rounds, each tree's compiler building `a70427e6`'s program:
+
+Here the percentage is `3dede2c9` against `a70427e6`, so a positive figure means `3dede2c9` was slower, the opposite sign from the other tables.
+
+| Case | `a70427e6` | `3dede2c9` | `a70427e6` band | `3dede2c9` band |
+| --- | ---: | ---: | ---: | ---: |
+| chars | 331.5 | 332.1 (+0.2%) | ±0.0% | ±1.7% |
+| small-copies | 508.8 | 509.6 (+0.2%) | ±0.9% | ±2.4% |
+| grow | 8,912.6 | 9,120.4 (+2.3%) | ±3.8% | ±0.1% |
+| checked | 1,489.4 | 1,482.6 (−0.5%) | ±1.0% | ±0.3% |
+| json-strings | 1,454.6 | 1,455.7 (+0.1%) | ±1.2% | ±7.5% |
+
+All are inside the bands.
+
+**`node bench/ring-inplace/run.mjs --quick`**, in each tree, consumer p50 ns, two runs a tree, alternating (`3dede2c9` r1 / r2 → `a70427e6` r1 / r2):
+
+| Size | Mode | `3dede2c9` | `a70427e6` | Mean change |
+| --- | --- | ---: | ---: | ---: |
+| 1 KB | copied | 1,135 / 1,135 | 1,125 / 1,135 | −0.4% |
+| 1 KB | in place | 1,210 / 1,190 | 1,225 / 1,220 | +1.9% |
+| 1 KB | consumer | 1,250 / 1,240 | 1,265 / 1,240 | +0.6% |
+| 4 KB | copied | 3,605 / 3,560 | 3,720 / 3,550 | +1.5% |
+| 4 KB | in place | 3,275 / 3,230 | 3,335 / 3,310 | +2.2% |
+| 4 KB | consumer | 3,430 / 3,400 | 3,485 / 3,425 | +1.2% |
+| 10 KB | copied | 4,745 / 4,710 | 4,800 / 4,685 | +0.3% |
+| 10 KB | in place | 4,195 / 4,105 | 4,230 / 4,135 | +0.8% |
+| 10 KB | consumer | 4,230 / 4,230 | 4,245 / 4,215 | 0.0% |
+
+The bands:
+
+- **Same-tree spread:** in place spreads 1.7% / 0.4% at 1 KB, 1.4% / 0.8% at 4 KB and 2.2% / 2.3% at 10 KB (`3dede2c9` / `a70427e6`). 4 KB copied spreads 1.3% / 4.8%.
+- **In-run bands:** at most ±3.0%; that is a maximum, not each row's band.
+- **Pipeline ns/msg:** mean changes run from −2.4% to +3.9%, and `a70427e6`'s 4 KB in place spreads 10.2% between its own runs.
+
+7 of the 9 rows are slower at `a70427e6`. The 4 KB in place row, +2.2%, is outside both trees' same-tree spreads (1.4% / 0.8%), and the 1 KB in place row, +1.9%, is outside `a70427e6`'s 0.4% though inside `3dede2c9`'s 1.7%. Both are recorded as unexplained rises: the range does not touch `std/ring` or the bench, and they were not rerun interleaved to settle them.
+
+**`bash bench/http-server-ring/run.sh --compiler <nish> --rounds 1 --seconds 8`**, 1,024 connections, a 102-byte response, server µs a request (`3dede2c9` r1 / r2 against `a70427e6` r1 / r2):
+
+| Rate | Design | `3dede2c9` | `a70427e6` |
+| --- | --- | ---: | ---: |
+| 10k/s | ring | 12.12 / 12.00 | 12.62 / 11.38 |
+| 10k/s | ring-copy | 11.75 / 11.00 | 11.87 / 11.38 |
+| 10k/s | epoll | 10.87 / 9.87 | 10.87 / 10.00 |
+| 10k/s | epoll-copy | 9.87 / 9.75 | 10.37 / 10.37 |
+| 100k/s | ring | 8.09 / 8.34 | 8.00 / 8.07 |
+| 100k/s | ring-copy | 8.20 / 8.09 | 8.66 / 8.01 |
+| 100k/s | epoll | 7.10 / 7.17 | 7.25 / 7.05 |
+| 100k/s | epoll-copy | 7.15 / 6.99 | 7.25 / 7.40 |
+
+The runs had no failures, no lost requests and no closes. In three rows the two trees' runs do not overlap:
+
+- **10k/s epoll-copy:** both `a70427e6` runs (10.37) sit above both `3dede2c9` runs (9.87 / 9.75), +5.7% on the mean.
+- **100k/s epoll-copy:** `a70427e6`'s 7.25 / 7.40 sit above `3dede2c9`'s 7.15 / 6.99, +3.6% on the mean.
+- **100k/s ring:** `a70427e6`'s 8.00 / 8.07 sit below `3dede2c9`'s 8.09 / 8.34, −2.2% on the mean.
+
+The two epoll-copy rows are recorded as unexplained rises and the ring row is not claimed as a gain. The range does not touch the server or its runtime, and none of the three was rerun to settle it. The other five rows overlap.
+
+**`node bench/sqlite/run.mjs --no-rust`**, `a70427e6` only, `main.ts` against `twin.c`, 12 rounds, SQLite 3.54.1, ns a call:
+
+| Case | nish min / median | C min / median | nish − C, median | Band min / median |
+| --- | ---: | ---: | ---: | ---: |
+| lookup | 6,256 / 6,659 | 6,227 / 6,436 | +3.5% | 0.0% / 2.5% |
+| feed | 21,826 / 22,934 | 20,198 / 21,459 | +6.9% | 2.9% / 5.4% |
+| notes-small | 5,274 / 5,542 | 6,237 / 6,610 | −16.2% | 0.6% / 3.7% |
+| notes-kb | 19,917 / 22,226 | 22,046 / 23,447 | −5.2% | 1.0% / 4.5% |
+| notes-overflow | 52,877 / 56,329 | 70,973 / 76,724 | −26.6% | 3.5% / 9.5% |
+| insert | 20,055 / 21,167 | 20,232 / 21,260 | −0.4% | 0.0% / 0.9% |
+| insert-txn | 6,055 / 6,470 | 6,130 / 6,372 | +1.5% | 0.5% / 3.7% |
+
+`--base 3dede2c9` cannot build: `a70427e6`'s `bench/sqlite/main.ts` calls `Cursor.nextRowid` and `Cursor.previousRowid`, which `3dede2c9`'s std does not have, and the bench itself changed in the range. So this table states where main stands against C, not a change. Neither side writes JSON. The run's cursor and walk rows, which have no C twin, are left out.
+
+#### The instructions gate
+
+`node bench/run.mjs --instructions --check` on `a70427e6` in this container exits 1. 29 of 70 rows read REGRESSED, 36 ok and 5 below their baseline, with no code change. The same 29 rows read REGRESSED on this branch.
+
+- **Rises, five of the 29:** `strbuild` +5.925%, `std-threads` +7.354%, `std-synth` +41.5%, `std-ring` +0.641% and `map-presize` +0.643%.
+- **Falls:** `map-proto-ordered` −0.431%, `std-cli-args` −1.293%, `pg-carrier` −0.569%, `std-json-equal` −0.801% and `std-json-value-read` −0.406%.
+- **`json-feed`:** read 300,775,061 against its recorded 300,774,693, ok.
+
+The rows that moved belong to programs the range does not touch, so this is the container's drift, not S2's or S3's work. The baselines were therefore not rewritten with `--update`: the rises would need `--raise`, and the falls are drift, not gains to lock in.
+
+Toolchain: x86_64 (Xeon @ 2.10GHz, 4 cores, AVX2/AVX-512), valgrind-3.22.0, Ubuntu clang/LLVM 18.1.3, node v22.23.5. Each compiler was built in a worktree of its commit. Two harnesses are not in the tree: `3dede2c9`'s side of `json-feed` (the same program with the id written by the pre-S3 digit loop) and the long-string `jsonPutString` program behind the 128 B to 8 KB table. The commands below do not reproduce those two tables. Reproduce:
+
+```sh
+node bench/run.mjs --instructions --only json-feed   # the row
+node bench/run.mjs --instructions --check             # the gate
+node bench/json-writer/run.mjs --base <3dede2c9 worktree>/build/nish
+node bench/jwt-verify/run.mjs --base 3dede2c9
+node bench/runtime-copies/run.mjs --base-compiler <3dede2c9 worktree>/build/nish
+node bench/ring-inplace/run.mjs --quick                                 # in each worktree, alternating
+bash bench/http-server-ring/run.sh --compiler <nish> --rounds 1 --seconds 8   # each compiler, alternating
+node bench/sqlite/run.mjs --no-rust
+```
+<!-- json-feed-writer:end -->
+
 <!-- json-value-ranges:begin -->
 
 ### JsonDocument's source ranges
@@ -2929,6 +3108,8 @@ The explicit TechEmpower entry again, after the codec, head and codegen stages o
 | 8 | the real-world benches against the baseline | **MET** for `browser`, `api`, `short`, `pipelined`, `split` and `http1-parse`; **NOT MET** for `varied`, which is worse | `varied` +1.1% in time against `main`'s ±0.9% band (instructions −0.8%) |
 | 9 | `run.sh --browser-head` at 256 against the baseline | **MET** for `/plaintext`; **NOT MET** for `/json`, which is worse | `/plaintext` +13.0% in both runs; `/json` −5.9% and −11.7%, below the base band of 3.6% and both `main` bands |
 
+Criteria 1, 3, 8 and 9 were followed up at `main` `9533b5d5` in [#1525](https://github.com/amritk/nish/issues/1525): see [the follow-up](#follow-up-at-9533b5d5). The verdicts above are left as they were measured at `e66cf339`.
+
 ### Where a request's instructions go
 
 `bash bench/techempower/profile.sh --only plaintext` and `--only json` on each tree. Ir per request is deterministic; the other columns are timed.
@@ -3079,7 +3260,84 @@ Peak RSS: entry 3.4 MiB on `main` against 2.9 at `b49794d8`, `uws` about 57, `go
 | loadgen POST, 447 bytes | 406.3 | 426.9 (±5.1%) | 292.5 | −28.0% | −19.7% |
 | browser GET, 1,028 bytes | 897.5 | 883.2 (±1.6%) | 642.5 | −28.4% | −25.3% |
 
-`node bench/http1-parse/run.mjs` refuses to run on `main`: since #1460 the parser keeps each field line's CRLF, so `new`'s checksum (`5937a130`) no longer equals the `known` value frozen in `run.mjs` (`b29eddcc`). These figures come from a scratch copy of `run.mjs`, not in the tree, that skips that one check for `new` only and still checks that every round of a column agrees. `old` and `old-copy` passed the frozen check. The harness is left as it is here: `bench/http1-parse/run.mjs` needs its pinned `new` checksum updated, as a follow-up outside this stage.
+At `e66cf339`, `node bench/http1-parse/run.mjs` refused to run: since #1460 the parser keeps each field line's CRLF, so `new`'s checksum (`5937a130`) no longer equalled the `known` value frozen in `run.mjs` (`b29eddcc`). These figures come from a scratch copy of `run.mjs`, not in the tree, that skipped that one check for `new` only and still checked that every round of a column agreed. `old` and `old-copy` passed the frozen check. [#1525](https://github.com/amritk/nish/issues/1525) folds each field's offsets relative to its own start, so the checksum no longer depends on where a parser lays out the line, and `run.mjs` checks all three parsers again: [the follow-up](#follow-up-at-9533b5d5) reran it from the tree.
+
+### Follow-up at `9533b5d5`
+
+[#1525](https://github.com/amritk/nish/issues/1525) followed up criteria 1, 3, 8 and 9 on `main` at `9533b5d5`. The follow-up changes no library or runtime file, so every figure below measures `9533b5d5`'s `std/` and `runtime/`.
+
+| | |
+| --- | --- |
+| Date | 2026-11-27 |
+| Sources | library and runtime: `main` at `9533b5d5`. Bench code: `bench/techempower/json-ab.sh` and the fixed `bench/http1-parse`, both added by the squash commit of [#2382](https://github.com/amritk/nish/pull/2382). Base: `b49794d8`'s `std/`, `runtime/` and `scripts/`, built by the same compiler as `main` (not by its own, as in the run above) |
+| nish | `build/nish` from `npm run build` at `9533b5d5` |
+| CPU | Intel(R) Xeon(R) Processor @ 2.10GHz, 4 logical cores, a shared cloud VM, no hardware performance counters |
+| OS | linux 6.18.44-fc-v880 (x64) |
+| Pinning | server on CPU 0 by `taskset -c 0`, wrk `-t 3` on CPUs 1–3, as above |
+
+| # | criterion | follow-up |
+| --- | --- | --- |
+| 1 | `/plaintext` Ir per request against 3,251 | **NOT MET, and over the accepted miss**: 4,125, 874 over the target. The owner accepted 3,873 to 3,883 (the WP39 plan's note on #1525, `.claude/plans/wp39-http-server.plan.md`); 4,125 is 242 (+6.2%) over its top, 3,883. `urlIsHostPort`, the check #1532 added that the one `Host` is a host and an optional port, costs 412.3 Ir of self time, more than the 242; the cause of the rise is unproven: no build before #1532 was profiled against `9533b5d5`, so the 242 is not split between that check and other changes. The follow-up does not cut Ir |
+| 3 | explicit `/json` no worse than the baseline | **not reproduced**: interleaved in one run, `main` is not below the base outside the band in any cell |
+| 8 | `varied` | **no change**: 61 rounds put the base +0.6% against `main`, inside the base's ±0.9% band; its instructions are 1.4% lower on `main` |
+| 9 | browser-head `/json` at 256 | **not reproduced**: the base is 3.5% below `main`, `main` is not below it |
+
+#### Follow-up: `/json` interleaved at `9533b5d5`
+
+`bash bench/techempower/json-ab.sh --base b49794d8 --no-keep-head`: 8 rounds of 10 s, four contestants a round in rotated order, so every contestant takes every slot and the drift between them lands on all four. `entry` is `main`; `entry-copy` is the same bytes, so its gap is the band; `base` is `b49794d8`'s library, runtime and link script under the same compiler; `nokeep` is `main` with the kept head off (`H1_HEAD_KEEP` 0). "beat entry" counts the rounds in which a contestant served more than `entry` in the same round. No round reported a socket error or a non-2xx response.
+
+| cell | band | `entry` req/s | `entry-copy` | `base` | `nokeep` | `base` beat entry |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| explicit, 128 connections | ±2.4% | 178,945 | −2.4% | −1.2% | +0.8% | 4 of 8 |
+| explicit, 256 connections | ±3.4% | 200,580 | −3.4% | +0.2% | +0.5% | 6 of 8 |
+| explicit, 512 connections | ±0.0% | 209,304 | −0.0% | −5.3% | −0.8% | 2 of 8 |
+| browser head, 256 connections | ±0.5% | 182,364 | +0.5% | −3.5% | −2.3% | 2 of 8 |
+
+- No cell puts `main` below the base outside its band: at 128 and 256 the base sits inside the band, and at 512 and with the browser head it is below `main`.
+- That is not a gain either. `entry`'s rounds spread 18.8% to 24.8% between their slowest and fastest in every cell, and at 512 the copy's median landed on `entry`'s by chance (its rounds spread 63.8%), so a ±0.0% band there says nothing about the noise.
+- Turning the kept head off moves the explicit cells by +0.8%, +0.5% and −0.8%: inside the band (±2.4%, ±3.4%) at 128 and 256, and outside the ±0.0% band at 512 by 0.8%. In the browser cell the kept head is measurably better: with it off, the cell is 2.3% below `main` against a ±0.5% band.
+- The loss recorded at `e66cf339` did not reproduce on this VM within these bands. Neither candidate, #1460's section scan or #1457's per-connection head state, was isolated: no contestant built `main` without the section scan, and turning the head state off is the `nokeep` row above.
+
+#### Follow-up: `/plaintext` profile and the codec benches
+
+`bash bench/techempower/profile.sh --only plaintext`, explicit entry: 4,125 Ir per request, 0.129 system calls per request, 0.59 server CPU µs per request, 1,678,541.54 req/s under perf; the async entry 6,000 Ir per request. Top frames by self Ir per request:
+
+| frame | Ir/req |
+| --- | ---: |
+| `Http1Connection.next` | 2,194.0 |
+| `TfbServer.resume` | 449.6 |
+| `urlIsHostPort` | 412.3 |
+| the handler arrow | 276.6 |
+| `http1ServerKept` | 138.7 |
+| `http1ServerSame8` | 126.4 |
+| `http1TakeLine` | 110.7 |
+| `http1ServerSame4` | 105.3 |
+| `http1WriteResponseHead` | 102.9 |
+
+`node bench/http1-request/run.mjs --instructions --base b49794d8`, Ir a request:
+
+| case | `main` | base | `main` against base |
+| --- | ---: | ---: | ---: |
+| `browser` | 8,751 | 10,301 | −15.0% |
+| `api` | 7,246 | 8,513 | −14.9% |
+| `short` | 3,144 | 3,825 | −17.8% |
+| `pipelined` | 7,763 | 9,160 | −15.3% |
+| `split` | 9,059 | 10,648 | −14.9% |
+| `json1k` | 19,858 | 21,428 | −7.3% |
+| `json4k` | 67,185 | 73,503 | −8.6% |
+| `json16k` | 264,372 | 290,454 | −9.0% |
+| `json40k` | 658,739 | 724,707 | −9.1% |
+| `varied` | 4,028 | 4,087 | −1.4% |
+
+`node bench/http1-request/run.mjs --case varied --rounds 61 --base b49794d8` (the harness ran 64 rounds): `main` 786.2 ns, `main`'s copy 783.4 (band ±0.4%), base 791.2 (+0.6%), base's copy 784.4 (base band ±0.9%). The +0.6% is inside the base's band: no change. A 24-round run before it had `main`'s own band at ±10.6%, wider than any gap, and is not used.
+
+`node bench/http1-parse/run.mjs` from the tree, all three parsers under the checksum check again (24 rounds, baseline x86-64, `u8x16` on SSE2), ns a head, median:
+
+| head | `old` | `old-copy` (band) | `new` | `new` against `old` |
+| --- | ---: | ---: | ---: | ---: |
+| loadgen GET, 337 bytes | 323.8 | 361.8 (±11.8%) | 229.6 | −29.1% |
+| loadgen POST, 447 bytes | 425.0 | 440.6 (±3.7%) | 294.6 | −30.7% |
+| browser GET, 1,028 bytes | 886.9 | 937.1 (±5.7%) | 636.3 | −28.3% |
 
 ### Commands
 
@@ -3096,7 +3354,7 @@ bash bench/techempower/profile.sh --only plaintext
 bash bench/techempower/profile.sh --only json
 node bench/http1-request/run.mjs --instructions --base b49794d8
 node bench/http1-request/run.mjs --rounds 11 --base b49794d8
-# bench/http1-parse: a scratch copy of run.mjs with the known-checksum check skipped for `new` only; not in the tree
+# bench/http1-parse at e66cf339: a scratch copy of run.mjs with the known-checksum check skipped for `new` only; not in the tree
 # b49794d8, in a worktree with the seed in build/seed
 git worktree add ../nish-base b49794d8
 NISH_BOOTSTRAP=build/seed/bin/nish bash scripts/bootstrap.sh --quiet
@@ -3109,6 +3367,12 @@ bash bench/techempower/profile.sh --only json
 bash bench/techempower/run.sh --only plaintext
 bash bench/techempower/run.sh --only json
 bash bench/techempower/run.sh --browser-head
+# the follow-up, at 9533b5d5 with this PR's bench code
+bash bench/techempower/json-ab.sh --base b49794d8 --no-keep-head
+bash bench/techempower/profile.sh --only plaintext
+node bench/http1-request/run.mjs --instructions --base b49794d8
+node bench/http1-request/run.mjs --case varied --rounds 61 --base b49794d8
+node bench/http1-parse/run.mjs
 ```
 
 <!-- http-codec-regate:end -->
@@ -3116,9 +3380,9 @@ bash bench/techempower/run.sh --browser-head
 <!-- syscall-cost:begin -->
 ## Syscall cost
 
-Not measured by `bench/run.mjs`, which carries this section over unchanged. `bash bench/syscall-cost/run.sh` times a syscall's entry and exit (`syscall(SYS_getppid)`) against the TCP work of a loopback request/response, pinned to one CPU; [bench/README.md](https://github.com/amritk/nish/blob/main/bench/README.md#syscall-cost) describes it and splits a keep-alive request's system time. 2026-10-30, `ce8f92ce`, Intel Xeon @ 2.10 GHz, KVM VM, Linux 6.18.44 (eIBRS, no KPTI), 7 interleaved rounds of 10^6 calls: entry and exit 106.0 ns (101.9–113.2), `recv` with nothing queued 173.7 ns, `setsockopt(TCP_QUICKACK, 0)` 179.7 ns, `getsockopt(TCP_INFO)` 283.0 ns, and 653 to 673 ns of TCP work per send or recv in a round.
+Not measured by `bench/run.mjs`, which carries this section over unchanged. `bash bench/syscall-cost/run.sh` times a syscall's entry and exit (`syscall(SYS_getppid)`) against the TCP work of a loopback request/response, pinned to one CPU, then splits `bench/http1-server.ts`'s system CPU a request in the same run; [bench/README.md](https://github.com/amritk/nish/blob/main/bench/README.md#syscall-cost) describes it. 2026-11-27, on a cloud VM: Intel Xeon @ 2.10 GHz, KVM VM, Linux 6.18.44 (eIBRS, no KPTI). The bench code is that of this section's commit, the squash commit of the pull request that added the in-run split; the server was built from `src/` at `9533b5d5`. Seven rounds of 10^6 calls: entry and exit 80.5 ns (73.1–83.2), `recv` with nothing queued 136.6 ns, `setsockopt(TCP_QUICKACK, 0)` 138.6 ns, `getsockopt(TCP_INFO)` 256.7 ns, and 511 to 524 ns of TCP work per send or recv in a round.
 
-For `bench/http1-server.ts` at 2.07 syscalls a request that is 0.22 µs of about 5 µs of system time, about 4%: under the 0.5 µs line, so io_uring is not worth building on this evidence. The reported workload ran on a Xeon Platinum 8260 VM on Linux 6.8, which this run did not measure.
+The split, five interleaved rounds of 5 s against a byte-identical copy: at 2.11 to 2.12 syscalls a request, entry and exit are 0.17 µs of 4.25 to 5.60 µs of system time a request on the plaintext, json and post-json keep-alive scenarios at c=256, 3.0% to 4.0% (the copy: 3.3% to 4.1%). The copy's distance from the build, 0.05 to 0.47 µs of system time, reaches past that 0.17 µs on post-json. Under the 0.5 µs line, so io_uring is not worth building on this evidence. The reported workload ran on a Xeon Platinum 8260 VM on Linux 6.8, which this run did not measure.
 <!-- syscall-cost:end -->
 
 <!-- tls-handshake:begin -->
@@ -3154,6 +3418,31 @@ a and b are the same binary, so the ratios are the noise band: about ±20 to 30%
 Not h2load's HTTP/3 number: Ubuntu's nghttp2-client is built without ngtcp2 and nghttp3, so the script falls back to `main h3-load`, the server and `client.ts`'s QUIC client in one process on CPU 0, one connection with its requests one after another. That figure is the two sides' work together and falls as the connection's streams pile up; it compares builds and is not a server capacity, nor comparable with an h2load HTTP/3 run.
 
 What the cloud VM allows: the median requests per second of one shared-host guest, useful against another build measured the same way on the same machine, in the same session. They are not comparable with bare metal, another VM size or another h2load.
+
+### The Date field's cost on HTTP/2 and HTTP/3 (#696)
+
+What a final head's `date` costs the two TLS carriers that send it, `Http2TlsServer` and `Http3Server`. a is the interop server built from commit `7d0c7699` (main, whose `bench/h2load.mjs` produced the table); b is the same commit with the eight `this.date.current()` lines deleted: `std/net/http2-tls.ts` lines 154 and 164 (`first.date =`, `conn.date =`) and 223 and 337 (the refreshes in `connection` and `next`), and `std/net/http3-server.ts` lines 916 (`conn.date =`) and 852, 978 and 1064 (the refreshes), so no slot is handed a date, none is encoded, and the pool's clock is never read. `nghttp -nv` showed a's HTTP/2 404 carrying `date:` and b's carrying none. HTTPS/1.1 is the control: `Http1TlsServer` dates its responses in both builds, so its ratio should show only noise.
+
+```bash
+build/nish --allow-panics tests/link/net_interop_server/main.ts -o build/interop-dated.ir/ --link build/interop-dated
+# the same from a worktree with the eight lines deleted, giving build/interop-nodate
+node bench/h2load.mjs --bin build/interop-dated --rounds 25 --requests 100000
+node bench/h2load.mjs --bin build/interop-dated --against build/interop-nodate --rounds 25 --requests 100000
+```
+
+Measured 2026-11-25, both builds by `build/nish` (nish 0.47.0, built from `7d0c7699` by the 0.46.0 seed), no `--profile`, so the default `speed` (-O3 with LTO). Machine: a KVM guest, Intel Xeon @ 2.10 GHz, 4 vCPUs, Linux 6.18.44, h2load nghttp2 1.59.0, loopback. 25 rounds, 64 slots, 100,000 requests per round for the h2load rows (16 clients, 8 streams each for HTTP/2) and 2,000 for HTTP/3. Four runs, one after another: band, A/B, band, A/B. Each cell is the median of the per-round ratios b / a, with the min–max:
+
+| scenario | band 1 (a / a) | A/B 1 (no date / date) | band 2 (a / a) | A/B 2 (no date / date) |
+| --- | ---: | ---: | ---: | ---: |
+| HTTPS/1.1 `h2load --h1` c=16 (control) | 0.990 (0.917–1.171) | 0.985 (0.820–1.175) | 0.987 (0.891–1.104) | 1.001 (0.850–1.102) |
+| HTTP/2 over TLS, `h2load` c=16 m=8 | 1.013 (0.801–1.172) | 1.046 (0.873–1.320) | 1.005 (0.865–1.115) | 1.049 (0.956–1.292) |
+| HTTP/3, `main h3-load` c=1, 2,000 requests, in process | 1.000 (0.641–1.311) | 1.032 (0.735–1.534) | 0.984 (0.484–1.516) | 1.034 (0.615–1.316) |
+
+The A/B runs' medians, in req/s with the date and without: HTTP/2 191,895 and 200,927, then 193,722 and 205,526; HTTP/3 32,258 and 32,787, then 32,787 and 33,898.
+
+- **HTTP/2: inside the band, but the median leans one way.** Each A/B median lies within the min–max of the band run before it (1.046 within band 1's 0.801–1.172, 1.049 within band 2's 0.865–1.115), so by the band the date's cost does not show. Yet each A/B median sits above the median of the band run before it (1.046 against 1.013, 1.049 against 1.005), and so did each of the four shorter A/B runs made before them in the same session, each against its own band: 9 rounds of 20,000, 1.100 against 1.037 and 1.048 against 1.019; 15 rounds of 100,000, 1.037 against 0.979 and 1.114 against 1.000. Read as a cost, the 25-round runs put it at about 5% of the HTTP/2 rate (1.046, 1.049), some 0.2 to 0.3 µs a request (1/191,895 − 1/200,927 s is 0.23 µs; 1/193,722 − 1/205,526 s is 0.30 µs). That figure comes from the rates; no profile attributed it to the field's encoding (`encodeStatus` in `std/net/http2.ts` measures the date's Huffman length and encodes it on every final head) or to the clock read.
+- **HTTP/3: inside the band.** The A/B medians lie inside the band run before each: 1.032 within band 1's 0.641–1.311, 1.034 within band 2's 0.484–1.516. `main h3-load` reports whole milliseconds over about 62 ms, so its rate moves in steps of about 1.6% (32,258 is 62 ms, 32,787 is 61 ms, 33,898 is 59 ms), and a difference of one or two steps is all these medians show.
+- **The control stayed level**: 0.985 and 1.001 against band medians 0.990 and 0.987.
 <!-- http-load:end -->
 
 <!-- postgres-profile:begin -->
@@ -3417,6 +3706,34 @@ ns per request, median (min–max) and ratio of medians to `old`. `idle` shows n
 What the layout does measurably reduce is lines touched. Under cachegrind, an idle request misses D1 10.95 times on `main` and 9.01 on this layout, and LL 0 times on both, because the pool fits in LL. The count is the difference between 100,000 and 0 requests over 10,000 connections. In `idle-dram`, with the eviction sweep's own misses left out, it misses LL 10.94 times on `main` and 9.00 on this layout. The saving is in `Http1Connection.feed` (2.38 to 0.75 read misses) and in the write misses of `unpark`, `http1Next` and `Http1Connection.next`; `http1Next` and `inputRoom` take on 0.44 and 0.25 read misses. Reading straight into the lent `parser.buf` (`direct`) saves no misses.
 <!-- http-conn:end -->
 
+<!-- http-conn-hot-block:begin -->
+## Http1Connection with a parked flag in its hot block
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged. Issue #1225's first hot-block idea, a parked flag on `Http1Connection`, measured with `bench/http1-conn` against `main`: no gain, not adopted. Its second idea, a slot-indexed struct-of-arrays block on `Http1Server`, was not built and not measured: `Http1Server` already keeps a resting slot in five slot-indexed arrays (`fds`, `at`, `rested`, `restedMss`, `owner`) and lends a readable slot its most recently used spare connection, so a request already finds its connection warm. [bench/http1-conn/README.md](https://github.com/amritk/nish/blob/main/bench/http1-conn/README.md), "Measured: a parked flag in the hot block; a slot-indexed block not built", has the misses per function.
+
+| | |
+| --- | --- |
+| Date | 2026-11-27 |
+| nish | `main` at 3a5bbbaf (`old`, and its bench code) against 3a5bbbaf with `bench/http1-conn/parked-flag.patch` applied (`new`; the patch lands with this record), `--profile speed` |
+| CPU | Intel(R) Xeon(R) Processor @ 2.10GHz, 4 cores on a shared cloud VM (L1d 48 KiB and L2 2 MiB a core, L3 260 MiB), pinned to core 1 |
+| Runs | 15 interleaved rounds, each the fastest of 5 batches; 200,000 requests a batch, 20,000 in the `-dram` shapes, which sweep a 1 GiB eviction ring between requests; cold, idle and direct over 10,000 connections |
+| Command | `git apply bench/http1-conn/parked-flag.patch`, `node bench/http1-conn/run.mjs --connections 10000 --rounds 15 --base 3a5bbbaf`, then `bash bench/http1-conn/misses.sh` |
+
+| shape | old | old′ | new |
+| --- | ---: | ---: | ---: |
+| hot | 243.0 (228.9–321.8) | 289.3 (229.4–319.6) 1.191 | 236.4 (220.2–302.1) 0.973 |
+| cold | 294.1 (273.6–360.9) | 284.1 (269.9–356.3) 0.966 | 317.2 (249.0–347.1) 1.079 |
+| idle | 398.6 (330.9–485.7) | 386.0 (332.3–426.9) 0.968 | 398.5 (320.3–415.9) 1.000 |
+| direct | 406.1 (317.6–423.7) | 360.5 (320.1–417.6) 0.888 | 345.5 (304.9–409.0) 0.851 |
+| idle-dram | 662.9 (612.1–755.2) | 651.3 (618.3–778.5) 0.983 | 623.6 (567.8–728.1) 0.941 |
+| direct-dram | 645.4 (588.4–702.3) | 640.8 (586.1–792.2) 0.993 | 596.6 (551.1–727.3) 0.924 |
+| peak RSS per idle connection, bytes | 1105 (1105–1107) | 1106 (1105–1107) | 1105 (1105–1109) |
+
+ns per request, median (min–max) and ratio of medians to `old`; the RSS row is the median (min–max) of 5 runs of 10,000 connections less 0, each after 1 request with `idleInput` on, so an idle connection is about 1.1 KiB on both builds. Each shape's band is its own `old′` ratio (the same binary as `old`): hot ±19.1%, cold ±3.4%, idle ±3.2%, direct ±11.2%, idle-dram ±1.7%, direct-dram ±0.7%. `new` is inside its band in `hot` and in `idle` (1.000, the shape `Http1Server`'s readable path takes), and outside it in `cold` (+7.9%), `direct`, `idle-dram` and `direct-dram` (−14.9%, −5.9% and −7.6%). One `old′` a shape on a shared VM is a single sample of the noise and the moves go both ways, so the wall times do not decide; the cachegrind totals below carry the no-gain verdict.
+
+Under cachegrind (100,000 requests less 0 over 10,000 connections) an idle request misses D1 15.28 times on `main` and 15.27 with the flag: read misses fall from 12.05 to 10.67 and write misses rise from 3.23 to 4.60. The flag spares `inputRoom` its read of the parser, but `unpark` still writes `parser.buf`, so the same line misses one call later as a write. `direct` gives the same totals. In `idle-dram` (20,000 requests) both builds miss LL 33,856,519 times in all. `cold` was not run under cachegrind.
+<!-- http-conn-hot-block:end -->
+
 <!-- http-idle-bytes:begin -->
 ## What an idle keep-alive connection costs Http1Server
 
@@ -3449,7 +3766,7 @@ Median (min–max) of 5 runs. Every run answered every request and closed none.
 <!-- http-lean-get:begin -->
 ## A minimal GET on Http1Server
 
-Not measured by `bench/run.mjs`, which carries this section over unchanged. This section breaks down one keep-alive `GET` answered with a 200 and a small JSON body: where its instructions go, its wall-clock time, the bytes a connection holds, and the server CPU and memory at 18,000 keep-alive connections. It then bounds what a lean request path could save (#1760). `std/`, `src/` and `runtime/` are `main` at 4d0faa4b throughout. Each table names the bench code that produced it: either `main` at 4d0faa4b with a path, or "this PR's bench code", the files this section's PR adds or changes under `bench/`.
+Not measured by `bench/run.mjs`, which carries this section over unchanged. This section breaks down one keep-alive `GET` answered with a 200 and a small JSON body: where its instructions go, its wall-clock time, the bytes a connection holds, and the server CPU and memory at 18,000 keep-alive connections. It then bounds what a lean request path could save (#1760). `std/`, `src/` and `runtime/` are `main` at 4d0faa4b throughout, except under "Components, Date and serving bytes", which are `main` at 9533b5d5 on a shared 4-core cloud VM. Each table names the bench code that produced it: either `main` at 4d0faa4b with a path, or "this PR's bench code", the files this section's PR adds or changes under `bench/`.
 
 | | |
 | --- | --- |
@@ -3493,7 +3810,7 @@ Instructions a request (Ir), callgrind; this PR's bench code (`bench/http1-reque
 - **Unread fields.** From `fields0` to `fields10`, each unread field costs 449.5 Ir. That is 268 Ir of field lines (`http1FieldLine` 133, `http1LowerName` 44, `http1NonTokenLanes` 39, `headerIndex` 17, `http1SpanSet` 10, `http1HeadIsVector` 10, `http1FramingField` 8, `http1HeadIs` 7), 110 of line scan, 13 of head copy, 5.5 of `memcpy` and 52 in the rest of the codec. Cachegrind's slope is 458.2.
 - **Response head, kept path.** Its 451 Ir are `http1ServerKept` 99, `sameHead` 70, `http1ServerSame8` 64, `respond` 110, `copyBytes` 49, `bodyRoom` 28, `http1ServerCopy` 20 and `begin` 11. `sameHead` compares the kept head, its Date included, and on a match `copyBytes` copies the kept head whole. `http1WriteResponseHead` is not in the steady-state profile: it runs only when the status, the fields or the Date change.
 - **Connection, the rest.** This is `inputRoom` 64, `nextRequest` 53, `next` 27, `room` 26, `acquire` 28, `OutputPool.take` 27, `release` 16, and 82 Ir of smaller rows. The per-request state reset is `http1StartRequest` 22 plus `Http1Connection.nextRequest` 53, 75 Ir.
-- **Date.** A lean path keeps Date: RFC 9110 §6.6.1 says an origin server with a clock MUST send Date in its 2xx, 3xx and 4xx responses. It costs 15 Ir a request here. `HttpDate.current` returns the pinned time, or else the time held by `hold()`, or else reads the clock. `Http1Server` holds once per readable event (`std/net/http1-server.ts`, lines 2574 and 2621). `bench/http1-request` and `bench/http1-conn` both pin the date, so neither times a clock read inside `HttpDate`. At 30,000 requests a second over 18,000 connections a readable event mostly carries one request, so the read can be once a request: at the 28.2 ns of the `clock read` row below, which is the bench's own `monotonicNanos` read, that is up to about 28 ns a request, and a lean path pays it too. The 29-byte Date copy happens only in `http1WriteResponseHead`, so the kept-head path does not make it.
+- **Date.** A lean path keeps Date: RFC 9110 §6.6.1 says an origin server with a clock MUST send Date in its 2xx, 3xx and 4xx responses. It costs 15 Ir a request here. `HttpDate.current` returns the pinned time, or else the time held by `hold()`, or else reads the clock. `Http1Server` holds once per readable event (`std/net/http1-server.ts`, lines 2574 and 2621). `bench/http1-request` and `bench/http1-conn`'s request shapes pin the date, so they time no clock read inside `HttpDate`; `bench/http1-conn`'s `parts` shape times it. At 30,000 requests a second over 18,000 connections a readable event mostly carries one request, so the read can be once a request. Timed with its clock read under "Components, Date and serving bytes" below (a different box), `hold`, `current` and `unhold` on the wall clock take 29.1 ns a request against 1.2 ns on a pinned date, so the clock read inside `HttpDate` is 28.0 ns; a whole served GET between `hold` and `unhold` is 22.2 ns slower on the wall clock than pinned. A lean path pays it too. The 29-byte Date copy happens only in `http1WriteResponseHead`, so the kept-head path does not make it.
 
 ### Wall clock
 
@@ -3604,6 +3921,66 @@ An earlier run on the same box compared the handler-ring designs:
 
 The `epoll` against `epoll-copy` band is 1.7%. Against `epoll`'s five processes, the ring costs 12.6% more server CPU; against `epoll1`, the one-process design it replaces, it costs about 53% more (16.93 against 11.07 µs). The script's advisory verdict is no-go. `epoll1` measured 11.07 µs in this run and 12.83 µs in the one above, so the box moves by more than either run's band between runs; compare rows within one table. `epoll1`'s median PSS was 23.8 MB in both runs: 23.8 MB over 18,000 connections is under 1.4 KB a connection, with the process base and epoll tables included. These connections were held while the server answered 30,000 requests a second, so they were not strictly idle.
 
+### Components, Date and serving bytes
+
+A later run, on a different box, times the head parse apart from the header spans and `Date` with its clock read, and checks a serving connection's bytes, summed by object, against its RSS while it serves.
+
+| | |
+| --- | --- |
+| Date | 2026-11-27 |
+| nish | `main` at 9533b5d5 (`std/`, `src/`, `runtime/`), the seed compiler 0.44.0, `--profile speed` |
+| CPU | a shared 4-core cloud VM (KVM): Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores (L1d 48 KiB and L2 2 MiB a core, L3 504 MiB), 15 GiB; other tenants' load is not controlled |
+| Runs | `bench/http1-conn` in 15 interleaved rounds against `old` and `old′`, each the fastest of 5 batches of 200,000 requests, pinned to core 1; RSS as the median of 5 runs at 10,000 connections less 0 |
+| Command | `node bench/http1-conn/run.mjs --shape parts --connections 1 --rounds 15 --base origin/main`; `node bench/http1-conn/run.mjs --shape rss --connections 10000 --base origin/main` (origin/main at 9533b5d5 in both); `build/seed/bin/nish bench/http1-conn/bytes.ts -o <dir>/ --profile speed --link <dir>/bytes --allow-panics && <dir>/bytes` |
+
+`old` is `main`'s `std/`, `old′` a byte-identical copy of its build and `new` the working tree, whose `std/` is the same 9533b5d5, so all three columns are one code: `old′` against `old` is the base-against-base band, and `new` is a third sample of it.
+
+The `parts` shape (this PR's bench code, `bench/http1-conn/parts.ts` and `run.mjs`) runs one `Http1Connection` with every line in cache. The parser's line scan and its field-line work are one inlined loop in `http1Section`, so the header spans are told apart by what `next` is fed, not by a clock read inside it: the GET of `main.ts` (request line, Host and four more field lines, about 330 bytes) and the same GET with only its request line and Host, less a chunked POST whose trailer section is those four field lines byte for byte and the same POST with none. The trailer section runs the same scan with no head copy and gives each line a name token check and a count, with no lowering, OWS trim, framing kind or span. Each span is the one `next` call between two `monotonicNanos` reads; the clock row is as many bare reads, taken out of the first row only, since the other rows are differences of two spans. The `Date` loops and the held-serve loop are the bench's own, and the held-serve loop times its whole batch with no clock read around its `next` calls; `hold`, `current`, `unhold`, `feed`, `next`, `respond`, `write` and `end` are the shipped calls.
+
+| component | old | old′ | new |
+| --- | ---: | ---: | ---: |
+| the GET's `next`: head parse and header spans | 199.9 (194.0–215.1) | 199.4 (191.7–201.6) 0.997 | 200.4 (193.9–205.5) 1.003 |
+| head parse (the row above less header spans) | 166.0 (161.3–169.1) | 166.5 (160.8–172.3) 1.003 | 167.2 (160.0–169.0) 1.007 |
+| header spans: the four field lines kept, less the same four scanned and counted | 34.1 (29.9–49.8) | 32.8 (29.0–40.0) 0.961 | 33.8 (30.6–39.3) 0.990 |
+| the four field lines scanned and counted, as trailers | 79.6 (77.2–82.4) | 79.6 (76.8–84.6) 1.000 | 80.3 (77.0–81.8) 1.008 |
+| the four field lines kept (`get` less `get-min`) | 113.8 (108.3–128.4) | 112.4 (107.3–118.0) 0.987 | 113.5 (111.0–118.9) 0.997 |
+| clock read (`monotonicNanos`) | 20.9 (20.4–21.4) | 20.9 (19.9–21.3) 0.998 | 20.9 (20.6–21.1) 0.999 |
+| Date: `hold`, `current`, `unhold`, wall clock | 29.1 (28.6–29.4) | 29.1 (27.9–29.3) 0.999 | 29.2 (28.4–29.3) 1.002 |
+| Date: the same, pinned (no clock read) | 1.2 (1.1–1.2) | 1.2 (1.1–1.2) 1.000 | 1.2 (1.1–1.2) 1.000 |
+| Date's clock read (wall less pinned) | 28.0 (27.5–28.3) | 27.9 (26.8–28.1) 0.999 | 28.0 (27.3–28.2) 1.002 |
+| served GET, Date pinned | 264.4 (261.3–273.3) | 261.9 (254.9–270.0) 0.990 | 263.6 (258.5–267.5) 0.997 |
+| served GET, Date on the wall clock | 286.7 (278.8–290.9) | 283.8 (273.1–290.3) 0.990 | 286.4 (282.1–306.6) 0.999 |
+| Date in a served GET (wall less pinned) | 22.2 (10.9–26.4) | 21.6 (17.3–32.2) 0.973 | 23.3 (17.8–42.6) 1.050 |
+
+15 rounds, one connection; ns per request, median (min–max) and ratio of medians to `old`; this PR's bench code (`bench/http1-conn/parts.ts`, `run.mjs`).
+
+- **Head parse and header spans.** Of the GET's 199.9 ns `next`, the head parse is 166.0 ns and keeping the four field lines after Host as header fields is 34.1 ns. That row's band is the widest of the parsing rows, 3.9% at the medians (`old′` 0.961), and its min–max (29.0–49.8 over the columns) is wide, since it is the difference of four timed shapes. Scanning the same four lines costs 79.6 ns of the 113.8 that they cost in all.
+- **Date.** With its clock read, `Date` is 29.1 ns a request, of which the clock read is 28.0; pinned it is 1.2. That read is `Date.now()`, the wall clock, a different clock from the 20.9 ns `monotonicNanos` row, and these runs do not say why it costs more. In a whole served GET the wall clock costs 22.2 ns over a pinned date at `old`'s median, but this row is the noisiest here: `new` is 23.3 (1.050) and `old`'s minimum 10.9, so it is within the min–max spreads of its two served rows, whose difference it is. These runs do not say why it sits under the bare loop's 28.0.
+
+The serving connection's bytes, by object, from `bench/http1-conn/bytes.ts` (this PR's bench code) at 9533b5d5. `bytes.ts` reads `Arena.used()` as in the table under "Bytes per connection" above; its counts at 9533b5d5 are 8 bytes over 4d0faa4b's (`Http1Connection` built 736, after request 1 1,016, after requests 2 to 4 1,200), which these runs do not split. A serving connection is one that has served four requests and holds its next one read and answered, with its response not yet flushed:
+
+| object | bytes |
+| --- | ---: |
+| the connection between requests, after four (`pooled-after-4`) | 1,200 |
+| input buffer, 1,024 + 24 | 1,048 |
+| head buffer, 256 + 24 | 280 |
+| output buffer, 65,536 + 24 | 65,560 |
+| a serving connection | 68,088 |
+
+The pools hold one spare buffer of each kind, and `bytes.ts` gives them to another connection, which holds a response too, before it counts, so the counted connection's three buffers are made fresh in the arena, as on a server whose every connection holds a response at once. `bytes.ts` prints the input and head buffers together as `pooled-holding-read`, 1,328. The output buffer is larger than an arena chunk, so it gets a chunk of its own and the count after the answer prints `chunk`: its row is the length `bytes.ts` prints under `holding.output` plus the 24-byte array header, not an arena count.
+
+The peak RSS per connection, from `node bench/http1-conn/run.mjs --shape rss --connections 10000 --base origin/main` (this PR's bench code, `bench/http1-conn/main.ts` and `run.mjs`), median (min–max) of 5 runs at 10,000 connections less 0, in bytes. The last row is `main.ts`'s `rss-serving` mode: the four passes of the row above it, then every connection fed one more request and answered without a flush, so all 10,000 hold their input, head and output buffers at once.
+
+| | old | old′ | new |
+| --- | ---: | ---: | ---: |
+| `idleInput`, 1 request | 1058 (1057–1058) | 1058 (1057–1058) | 1060 (1058–1062) |
+| `idleInput`, 4 requests | 1241 (1241–1244) | 1241 (1241–1242) | 1242 (1241–1243) |
+| `idleInput` off, 1 request | 2927 (2927–2930) | 2926 (2926–2927) | 2927 (2927–2930) |
+| `idleInput` off, 4 requests | 3114 (3111–3115) | 3112 (3111–3113) | 3113 (3111–3115) |
+| `idleInput`, 4 requests, then each holding one answered | 72869 (72869–72872) | 72869 (72868–72869) | 72871 (72869–72872) |
+
+Checked against RSS while serving, the object sum is 68,088 bytes against 72,869: RSS is 4,781 bytes (7.0%) over the objects, so the output buffer's pages are resident, not left untouched. Idle, after four requests, the gap is 41 bytes (1,200 against 1,241); the three pooled buffers bring it to 4,781, which these runs do not split. A server that answers every connection at once holds about 71 KiB a connection, about 59 times an idle one's 1,241 bytes.
+
 ### What a lean path could save
 
 The bound adds three things a lean path might remove, each a median widened to the edge of its noise band. A band here is a median's gap to its byte-identical copy's; the min–max spreads in the same tables are 25–50%, so this is not a maximum:
@@ -3612,7 +3989,7 @@ The bound adds three things a lean path might remove, each a median widened to t
 - **The per-request state reset: 7.6 ns.** That is 75 Ir at 0.1017 ns an Ir, the highest ns per Ir of either column (`fields4`'s copy, 530.8 ns over 5,219 Ir).
 - **Cache misses: 218.3 ns.** This is the highest `idle-dram` median of the three columns, 735.4, less the lowest `idle` median at one connection, 534.2, scaled down by 0.968 for the drift between the two runs (the lowest `hot` median of the first, 375.8, over the highest of the second, 388.2): 735.4 − 517.1. Within one column the difference is 192.5 in `old`, 191.6 in `old′` and 201.2 in `new`. It is measured from `idle` and not `hot` because `idle-dram` alternates the GET with a POST of about 550 bytes and reads through the scratch buffer: `idle` less `hot` at one connection is about 150 ns of that extra work and no miss, so `idle-dram` less `hot`, 735.4 − 375.8 = 359.6 ns, would count it as misses and give a sum of 587.5 ns. The term holds every miss of the request, those on state needed between requests included, and the clock reads around each timed request, so it bounds the misses of state a lean path could drop from above. `cold` less `hot`, 448.5 − 375.8 = 72.7 ns at the edges, is the GET's L3 cost on 18,000 connections; `idle-dram` evicts every line, so its misses are within this term and not added to it. `misses.sh` was not run, so the term is not split by object.
 
-Date is not counted: a lean path keeps it (RFC 9110 §6.6.1). It is 15 Ir a request, plus up to about 28 ns where a readable event carries one request, and its 29-byte copy happens only when the head is rewritten.
+Date is not counted: a lean path keeps it (RFC 9110 §6.6.1). It is 15 Ir a request, plus its clock read where a readable event carries one request, measured on the cloud VM below at 28.0 ns in the bare `hold`, `current`, `unhold` loop and 22.2 ns in a served GET (medians; the served GET's min–max over the three columns is 10.9–42.6), and its 29-byte copy happens only when the head is rewritten.
 
 The sum is 220.2 + 7.6 + 218.3 = 446.1 ns, under 0.5 µs by 53.9 ns. At the medians, unscaled (the miss term taken within `old`'s column, without the 0.968 drift factor), it is 180.3 + 7.5 + 192.5 = 380.3 ns. 446.1 ns is 8.7% of the 5.1 µs a no-database 404 costs in the nish-std-amritk challenge entry, about 3 µs of which is in the kernel; those two figures are the entry owner's measurement, not measured here. Against the real server above, it is 3.7% of `h1`'s 12.07 µs of server CPU a request and about 24% of its 1.83 µs of user time.
 
@@ -3638,6 +4015,8 @@ Intel(R) Xeon(R) Processor @ 2.10GHz, 4 cores, TSC 2.100 GHz, `std/crypto/sha256
 The Nish body is 13.9% to 22.1% (22.1%, 19.8% and 13.9%) slower than OpenSSL's scalar body, so the 20% bar for a rewrite was met on one run of three, and 40% to 44% slower than its AVX2 body; the copy's band is 0.4% to 2.3%. `openssl speed -evp sha256` gives 182.0 ns a block (scalar), 151.8 (AVX2) and 43.1 (SHA-NI) at 8 KiB, beside the bench's 182.9, 149.3 and 41.5, within about 2%; at 64 B it is 10% to 13% higher, the EVP setup of each call.
 
 The best rewrite of `sha256Compress` tried (`run.mjs --variant locals+maj+nested`) was 8% to 9.5% faster (189 to 192 ns against 208, three pinned runs), under the 10% bar, and `--cpu x86-64-v3` alone gives as much, so the body is unchanged. Rounds 16 to 63 as a loop over a K table would need module-level constant arrays in the compiler. HMAC-SHA256, HS256 and PBKDF2 (`hmacCopySha256`) take the SHA-NI kernel by default and the Nish body under `NISH_SHA256=soft`, shown by their timings here and by a `-Wl,--wrap` call counter in `tests/run.js`'s "sha256 kernel" section.
+
+The table above predates the AVX2 body that a CPU with AVX2 and BMI2 and no SHA-NI now runs instead of the Nish body. Its own measurement, forced with `NISH_SHA256=avx2` on a CPU that has SHA-NI, is in the README's [The AVX2 body](https://github.com/amritk/nish/blob/main/bench/sha256-block/README.md#the-avx2-body).
 <!-- sha-block:end -->
 
 <!-- union-result:begin -->
@@ -3758,13 +4137,13 @@ Every round served within 1.2% of the offered rate but the five's first at 45,00
 
 **What the tail is: a queue on one core, not a stall.** The trace is in the tree: `bench/handler-ring/trace.patch` adds per-second counters to `runtime/runtime-net.c`'s `nr_pump`, `nr_collect` and `nr_poll_wait` (its header says how each field is computed), and `bash bench/handler-ring/trace.sh 90000 2` applies it for one build, runs the ring server on CPU 0 at 90,000 connections and a 2-second think, and reverts it. Every counter line starts with its `CLOCK_MONOTONIC` second, and loadgen's line ends with its window's bounds on the same clock, so `trace.sh` copies the seconds wholly inside the window to `build/bench/handler-ring/trace-window.err`; the full trace, connect phase and warm-up included, is `trace.err`. One run, with `runtime/` as at `0c6cdaa7` and `bench/` (`trace.patch`, `trace.sh`, loadgen) as at `1b3a92ee`, on the 2.30GHz box above, read the line below. That loadgen predates the window-close fix above; it prints every counter quoted here.
 
-```
+```log
 label=trace conns=90000 up=90000 failed=0 clients=5 connect_s=6.3 rps=44975 srv_us=16.76 srv_user_us=4.54 srv_sys_us=12.23 box_us=23.75 softirq_us=7.65 srv_rss_mb=136.8 srv_pss_mb=135.3 srv_fds=21 mem_used_mb=1356 tcp_mem_mb=0 starved=0 sent=1034304 think_s=2.00 p50_ms=0.552 p99_ms=15.744 p999_ms=25.344 max_ms=28.416 lat_n=674621 lat_lost=0 send_failed=0 closed=0 win_lo=188.861 win_hi=203.862
 ```
 
 This run's p99, 15.7 ms, lies between the ring's two 2-second rows in the 90,000 table, 11.65 and 76.80 ms, but that is a cross-host comparison: those ran on the 2.10GHz box, this on a 2.30GHz one, and the p99 band is wide even on one box. The window held 14 whole seconds. The second with the longest pass and the oldest ready slot, and the second with the next longest pass, verbatim from `trace-window.err`:
 
-```
+```log
 tr2 t=191.556 ages=43247 max_age=19.37 ah(>1,2,5,10,20,50,100)=13506,11430,7272,4248,0,0,0 max_list=1456 taskrun=2956 overflow=0 nobufs=0 requeues=0 live=90000
 trace t=191.556 cycles=1826 pumps=2263 ev=43252 waits=4881 sleeps=435 sleep_full=0 max_cycle=4.63 max_out=2.34 n_at_max=43 max_in=5.08 max_pump=2.28 max_pump_ev=208 max_rounds=10 max_wait=2.201 max_sleep=4.97 max_npend=0 max_cycle_pumps=1 max_cycle_ev=208 h(>1,2,5,10,20,50,100)=302,2,0,0,0,0,0
 tr2 t=194.557 ages=46767 max_age=26.17 ah(>1,2,5,10,20,50,100)=9322,4798,4109,3478,1662,0,0 max_list=1910 taskrun=31745 overflow=0 nobufs=0 requeues=0 live=90000
@@ -3809,6 +4188,144 @@ Medians of 3 (min to max), and `box MB` from the last round of each design, as a
 Medians of 3 (min to max). These rounds also predate the `send_failed` and `closed` counters; each answered 29,998 a second of the offered 30,000. One process held 300,000 connections in every round, under a limit of 20,000, with 47 descriptors. Its PSS was 435.9 to 436.3 MB, about 1.5 KB a connection, about the same as at 96,000. A request cost 23.73 µs against 20.86 at 96,000, though at a different rate, so the two are not a like-for-like comparison.
 
 Opening the connections took 90.6 to 123.7 s. The first run, at `d603893d`, answered no requests at all: past the handler's 60-second default `idleTimeout` the server closed the first connections before the window opened, and the load generator does not reopen a closed connection. `bench/handler-ring/server.ts` now sets `limits.http.idleTimeout` to ten minutes. That is a setting of the bench, not of the ring.
+
+### Batched ring waits: `minEvents` and `maxWaitMs`
+
+**What a batch saves, and what it costs.** `HandlerLimits.minEvents` and `HandlerLimits.maxWaitMs` make the handler's wait `pollWaitBatch` (in [the networking guide](guide/using-nish/networking.md)): after the first event it waits up to `maxWaitMs` more for `minEvents` of them. Two runs, both with the bench code at commit `003910b4`, one after the other on an Intel Xeon @ 2.30GHz, 4 vCPUs, 15.7 GiB, kernel 6.18.44 under Docker, hard `RLIMIT_NOFILE` 20,000, at 30,000 req/s, a 3-second warm-up and a 10-second window, the server on CPU 0 and the load on CPUs 1 to 3, a SQLite lookup a request:
+
+- **Run A**, the batch and the release before it: `bash bench/handler-ring/run.sh --conns "18000 96000" --designs "ring ring-copy ring-base" --min-events "1 64 256" --max-wait-ms 1 --rounds 5 --base-compiler build/seed/bin/nish`, the seed being the 0.45.1 release, `fa9894be`.
+- **Run B**, the commit before the direct wait: the same with `--min-events "1"` and `--base-compiler` a compiler built at `f935868b`, the parent of the direct ring wait (#2256).
+
+`ring@N` is the ring server with `minEvents` N and `maxWaitMs` 1; `ring@1` is the handler's default wait, `pollWait`. `ring-copy` is a second, byte-identical build of the same server, so each `ring@N` against its `ring-copy@N` is a noise band. `ring-base@1` is the same server built by the base compiler from its own `std/` and runtime, from `bench/handler-ring/base-source.sh`'s copy of `server.ts` without the lines that set the batch fields, which neither base has. So `ring@1` against run B's `ring-base@1` is the direct wait (#2256) and the batch's code at its default; against run A's it is also `fa9894be` to `f935868b`: coalesced ring sends (#2252) and two SQLite cursor changes (#2255, #2257). `ring@64` and `ring@256` against `ring@1` is the batch itself. Server µs a request, per round:
+
+| run | C | round | ring@1 | ring-copy@1 | ring@64 | ring-copy@64 | ring@256 | ring-copy@256 | ring-base@1 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 18,000 | 1 | 22.63 | 22.37 | 17.77 | 15.50 | 17.63 | 15.97 | 22.43 |
+| A | 18,000 | 2 | 24.20 | 23.37 | 17.33 | 16.30 | 15.37 | 17.50 | 23.30 |
+| A | 18,000 | 3 | 23.30 | 22.43 | 17.63 | 16.20 | 17.17 | 16.40 | 23.20 |
+| A | 18,000 | 4 | 22.47 | 22.40 | 18.14 | 17.10 | 18.57 | 16.03 | 24.50 |
+| A | 18,000 | 5 | 26.77 | 22.97 | 18.67 | 18.77 | 17.53 | 17.70 | 24.24 |
+| A | 96,000 | 1 | 20.80 | 20.36 | 21.06 | 22.13 | 22.70 | 20.87 | 19.40 |
+| A | 96,000 | 2 | 20.10 | 21.57 | 20.73 | 20.33 | 21.47 | 20.83 | 20.77 |
+| A | 96,000 | 3 | 18.53 | 20.60 | 19.90 | 21.07 | 20.50 | 18.97 | 19.50 |
+| A | 96,000 | 4 | 20.90 | 20.40 | 19.40 | 19.70 | 19.50 | 21.80 | 20.50 |
+| A | 96,000 | 5 | 19.87 | 19.50 | 19.30 | 19.70 | 19.64 | 18.85 | 21.43 |
+| B | 18,000 | 1 | 21.50 | 22.13 | | | | | 22.07 |
+| B | 18,000 | 2 | 21.63 | 22.73 | | | | | 21.47 |
+| B | 18,000 | 3 | 23.03 | 21.67 | | | | | 21.77 |
+| B | 18,000 | 4 | 22.00 | 22.70 | | | | | 22.97 |
+| B | 18,000 | 5 | 21.87 | 22.53 | | | | | 22.10 |
+| B | 96,000 | 1 | 21.40 | 21.63 | | | | | 20.63 |
+| B | 96,000 | 2 | 20.33 | 21.30 | | | | | 21.07 |
+| B | 96,000 | 3 | 19.83 | 20.53 | | | | | 20.53 |
+| B | 96,000 | 4 | 20.17 | 18.87 | | | | | 19.10 |
+| B | 96,000 | 5 | 20.07 | 20.40 | | | | | 19.67 |
+
+| run | C | design | held | fds | server µs/req | user | sys | box µs/req | req/s | PSS MB | box MB | p50 ms | p99 ms | p99.9 ms |
+| --- | --- | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| A | 18,000 | ring@1 | 18,000 | 13 | 23.30 (22.47–26.77) | 5.97 | 17.63 | 38.43 | 30,000 | 13.2 | 832 | 0.06 | 0.79 (0.60–21.25) | 4.16 |
+| A | 18,000 | ring-copy@1 | 18,000 | 13 | 22.43 (22.37–23.37) | 5.77 | 17.17 | 36.87 | 30,000 | 13.3 | 834 | 0.06 | 1.58 (0.58–4.80) | 13.44 |
+| A | 18,000 | ring@64 | 18,000 | 13 | 17.77 (17.33–18.67) | 5.03 | 13.17 | 29.37 | 30,002 | 13.5 | 847 | 2.27 | 5.70 (3.62–6.98) | 14.98 |
+| A | 18,000 | ring-copy@64 | 18,000 | 13 | 16.30 (15.50–18.77) | 4.77 | 12.23 | 25.90 | 30,000 | 13.2 | 855 | 2.21 | 3.74 (3.23–12.16) | 8.32 |
+| A | 18,000 | ring@256 | 18,000 | 13 | 17.53 (15.37–18.57) | 4.73 | 12.77 | 28.23 | 29,999 | 13.2 | 856 | 2.21 | 4.80 (3.36–5.82) | 11.39 |
+| A | 18,000 | ring-copy@256 | 18,000 | 13 | 16.40 (15.97–17.70) | 4.40 | 11.97 | 25.97 | 30,001 | 13.2 | 847 | 2.21 | 4.42 (4.16–4.80) | 10.37 |
+| A | 18,000 | ring-base@1, `fa9894be` | 18,000 | 13 | 23.30 (22.43–24.50) | 6.10 | 17.23 | 37.80 | 30,000 | 12.5 | 822 | 0.06 | 1.10 (0.78–1.65) | 6.46 |
+| A | 96,000 | ring@1 | 96,000 | 21 | 20.10 (18.53–20.90) | 5.00 | 15.00 | 29.47 | 30,001 | 35.9 | 1,367 | 0.26 | 3.17 (0.89–10.88) | 7.49 |
+| A | 96,000 | ring-copy@1 | 96,000 | 21 | 20.40 (19.50–21.57) | 4.90 | 15.30 | 30.50 | 30,000 | 35.8 | 1,382 | 0.27 | 6.21 (1.65–7.23) | 17.15 |
+| A | 96,000 | ring@64 | 96,000 | 21 | 19.90 (19.30–21.06) | 3.17 | 16.66 | 30.10 | 30,000 | 35.2 | 1,390 | 2.08 | 7.23 (4.06–13.18) | 15.49 |
+| A | 96,000 | ring-copy@64 | 96,000 | 21 | 20.33 (19.70–22.13) | 3.40 | 16.93 | 29.50 | 29,999 | 35.6 | 1,402 | 2.14 | 5.06 (3.81–6.59) | 14.72 |
+| A | 96,000 | ring@256 | 96,000 | 21 | 20.50 (19.50–22.70) | 3.63 | 16.93 | 30.94 | 29,998 | 35.4 | 1,408 | 2.21 | 6.98 (4.42–22.27) | 18.69 |
+| A | 96,000 | ring-copy@256 | 96,000 | 21 | 20.83 (18.85–21.80) | 3.63 | 17.20 | 29.00 | 29,998 | 35.1 | 1,393 | 2.08 | 6.46 (3.42–19.20) | 14.46 |
+| A | 96,000 | ring-base@1, `fa9894be` | 96,000 | 21 | 20.50 (19.40–21.43) | 4.70 | 15.83 | 30.07 | 30,001 | 33.6 | 1,384 | 0.27 | 2.46 (1.55–27.90) | 18.69 |
+| B | 18,000 | ring@1 | 18,000 | 13 | 21.87 (21.50–23.03) | 4.93 | 17.03 | 36.07 | 30,000 | 13.2 | 838 | 0.05 | 0.58 (0.48–3.81) | 3.94 |
+| B | 18,000 | ring-copy@1 | 18,000 | 13 | 22.53 (21.67–22.73) | 5.70 | 17.03 | 35.77 | 30,000 | 13.2 | 836 | 0.05 | 1.17 (0.63–1.30) | 4.54 |
+| B | 18,000 | ring-base@1, `f935868b` | 18,000 | 13 | 22.07 (21.47–22.97) | 5.33 | 16.53 | 36.07 | 30,000 | 13.1 | 822 | 0.05 | 0.97 (0.54–3.49) | 8.13 |
+| B | 96,000 | ring@1 | 96,000 | 21 | 20.17 (19.83–21.40) | 4.73 | 15.43 | 30.27 | 29,999 | 35.6 | 1,377 | 0.26 | 3.62 (1.71–5.57) | 10.37 |
+| B | 96,000 | ring-copy@1 | 96,000 | 21 | 20.53 (18.87–21.63) | 4.70 | 15.83 | 29.63 | 30,000 | 35.3 | 1,363 | 0.27 | 3.74 (2.08–16.64) | 11.39 |
+| B | 96,000 | ring-base@1, `f935868b` | 96,000 | 21 | 20.53 (19.10–21.07) | 4.63 | 15.83 | 30.77 | 29,999 | 35.3 | 1,387 | 0.27 | 5.44 (2.14–11.39) | 13.44 |
+
+Medians of 5 (min to max) for the server µs and the p99, medians of 5 for the other figures, and `PSS MB` and `box MB` from the last round of each design. Every row is one process; every round held every connection (`up` equal to C, 13 descriptors at 18,000 and 21 at 96,000), and lost no timed request (`lat_lost`), failed no send and closed no connection. Each response sent a median of 3.000 segments out (`outsegs_rsp`) at 18,000 and 3.020 to 3.024 at 96,000; one round, `ring-copy@1`'s first at 96,000 in run A, read 3.267.
+
+The noise band is the widest spread between two identical builds in the same run, as a share of the `ring@N` median. In run A that is 8.3% at 18,000 (`ring@64` 17.77 against `ring-copy@64` 16.30; the `@1` pair is 3.7% apart and the `@256` pair 6.4%) and 2.2% at 96,000 (`ring@64` 19.90 against `ring-copy@64` 20.33; the `@1` pair 1.5%, the `@256` pair 1.6%). In run B, whose only identical pair is `@1`, it is 3.0% at 18,000 and 1.8% at 96,000. `run.sh`'s comparison lines:
+
+| run | C | against | side | less CPU a request | p50 added | p99 added | widest identical-build spread |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: |
+| A | 18,000 | `ring@1` | `minEvents` 64 | 23.7% | +2.22 ms | +4.90 ms | 8.3% |
+| A | 18,000 | `ring@1` | `minEvents` 256 | 24.8% | +2.15 ms | +4.01 ms | 8.3% |
+| A | 96,000 | `ring@1` | `minEvents` 64 | 1.0% | +1.82 ms | +4.06 ms | 2.2% |
+| A | 96,000 | `ring@1` | `minEvents` 256 | −2.0% | +1.95 ms | +3.81 ms | 2.2% |
+| A | 18,000 | `ring-base@1`, `fa9894be` | `ring@1` | 0.0% | | | 8.3% |
+| A | 96,000 | `ring-base@1`, `fa9894be` | `ring@1` | 2.0% | | | 2.2% |
+| B | 18,000 | `ring-base@1`, `f935868b` | `ring@1` | 0.9% | | | 3.0% |
+| B | 96,000 | `ring-base@1`, `f935868b` | `ring@1` | 1.8% | | | 1.8% |
+
+**The direct wait (#2256).** Neither base reads a CPU difference from `ring@1`. Against `f935868b` it is 0.9% at 18,000 and 1.8% at 96,000, inside run B's 3.0% and at its 1.8%, and the per-round ranges overlap at both Cs. Against `fa9894be`, which adds #2252 and the SQLite changes, it is 0.0% at 18,000 and 2.0% at 96,000, inside run A's 2.2%, with overlapping ranges. So the direct wait, and the batch's code at its default `minEvents` 1, cost nothing the runs can read, and save nothing they can read either.
+
+**The batch.** At 18,000 connections a batch saves about a quarter of the server's CPU a request, 23.7% at `minEvents` 64 and 24.8% at 256, far outside the 8.3% band: every round of `ring@64` and `ring@256`, and of their copies, at most 18.77 µs, was cheaper than every `@1` round of `ring@1`, `ring-copy@1` and `ring-base@1`, at least 22.37 µs. The saving is mostly system time, 17.63 to 13.17 µs at 64, with user time 5.97 to 5.03, and the box's CPU a request falls with it, 38.43 to 29.37 µs. At 96,000 run A reads no saving: 1.0% less at 64 and 2.0% more at 256, both inside the 2.2% band, with every batch range overlapping `ring@1`'s. The run does not say why the saving goes at the higher C; what the two Cs share is the rate, so the higher C's connections each send less often.
+
+`minEvents` 256 takes the same code path as 64, because the runtime fills a batch from at most 64 events (`NISH_POLL_CHUNK` in `runtime/runtime-net.c`); what separates the two in the tables is noise. At 18,000 the server µs read 17.53 against 17.77, and the box µs 28.23 against 29.37, while the two builds of `minEvents` 64 alone read 17.77 and 16.30.
+
+The cost is latency. A batch adds 1.8 to 2.2 ms to the median at both Cs, more than the 1 ms of `maxWaitMs`; the run does not measure where the rest goes. At 18,000 the p99 medians add 4.0 to 4.9 ms, but not round by round: four of `ring@1`'s five rounds read 1.27 ms or less and every round of `ring@64` and `ring@256` read 3.36 ms or more, while `ring@1`'s fifth round read 21.25 ms. At 96,000 the p99 column is too noisy to read a difference from: `ring@1` alone read 0.89 to 10.88 ms across its rounds.
+
+An earlier run of this bench, with its code at a commit of #2278's branch that the squash merge dropped (so not one `main` can reach) and no base side, read the batch at 33.4% and 34.5% less CPU a request at 18,000, and 4.1% and 5.0% less at 96,000. Its widest identical-build spreads were 1.6% at 18,000 and 3.3% at 96,000 (`ring@256` 18.43 against `ring-copy@256` 19.03), so its 96,000 saving was barely outside its own noise, and run A, which reads none, does not confirm it. Profile shares (the share of time in the wait, the handler and the kernel) are not measured: the box has no `perf`.
+### A sliced batch window against a 1 ms nap
+
+**Why the window was rebuilt.** With 0.46.0 the owner measured `pollWaitBatch(loop, ready, 1000, 64, 1)` at 90,000 connections and about 20,000 req/s on one core. It cost more CPU a request than plain `pollWait`, 29.1 µs against about 27.9, and more than a 1 ms nap after a short pass, 25.7. In that release the batch's second wait went back into the ring for each completion that trickled in. One round of this bench at 18,000 connections, built before the change, counted 69,998 ring enters for `ring@64` against 87,397 for `ring@1`, with 8,589 window waits in 6,804 windows. The window now sleeps out its `maxWaitMs` in `poll(2)` slices of an eighth of it, at most 8 (one at `maxWaitMs` 1). It runs the send pump and collects once after each slice, and it ends early only when the batch fills or a signal arrives (`docs/security/net-uring.md`, NURING-46). On a single ring with no `signalFd` watch, each slice is now one `io_uring_enter` that waits for the pairs still missing, so it also ends once the batch fills, not at the slice's end ([Batch windows in microseconds](#batch-windows-in-microseconds-pollwaitbatchus)). This section's figures were measured before that change, and `bench/handler-ring` has not been rerun since.
+
+`ring-nap` is the nap the batch is measured against (`bench/handler-ring/server.ts`, `BENCH_NAP=1`). It is `ring@1`'s plain `pollWait` turn and, after a pass that answered fewer than 64 requests, a 1 ms `pollWait` on an empty loop. The run is closed-loop: each connection waits 4.5 s after its answer before it sends again. Each request is a SQLite lookup, and the server runs on CPU 0 with the load on CPUs 1 to 3. The box is an Intel Xeon @ 2.30GHz, 4 vCPUs, 15.7 GiB, kernel 6.18.44 under Docker, hard `RLIMIT_NOFILE` 20,000. The bench code is that of this section's commit, the squash commit of the pull request that added it:
+
+`BENCH_URING_STATS=1 bash bench/handler-ring/run.sh --conns "18000 90000" --think 4.5 --warmup 5 --designs "ring ring-copy ring-nap" --min-events "1 64" --max-wait-ms 1`
+
+The run used a 5 s warm-up and a 10 s window over 5 rounds. `run.sh` refuses a warm-up shorter than the think time, so a 4 s warm-up is not possible. Server µs a request, per round:
+
+| C | round | ring@64 | ring-copy@64 | ring-nap | ring@1 | ring-copy@1 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 18,000 | 1 | 23.75 | 24.51 | 28.76 | 22.75 | 31.26 |
+| 18,000 | 2 | 25.51 | 26.00 | 30.26 | 31.75 | 26.50 |
+| 18,000 | 3 | 30.26 | 21.75 | 23.51 | 34.25 | 34.76 |
+| 18,000 | 4 | 26.00 | 21.76 | 32.76 | 27.25 | 28.75 |
+| 18,000 | 5 | 22.26 | 23.51 | 32.76 | 23.00 | 29.01 |
+| 90,000 | 1 | 17.31 | 20.76 | 22.66 | 22.65 | 21.05 |
+| 90,000 | 2 | 16.45 | 22.56 | 22.16 | 22.15 | 18.90 |
+| 90,000 | 3 | 18.51 | 21.81 | 21.35 | 22.55 | 21.55 |
+| 90,000 | 4 | 22.37 | 20.31 | 21.01 | 22.10 | 23.70 |
+| 90,000 | 5 | 20.21 | 21.56 | 21.15 | 17.70 | 18.90 |
+
+| C | design | held | fds | server µs/req | user | sys | box µs/req | req/s | PSS MB | box MB | p50 ms | p99 ms | p99.9 ms |
+| --- | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| 18,000 | ring@64 | 18,000 | 13 | 25.51 (22.26–30.26) | 7.75 | 17.00 | 38.76 | 3,999 | 13.0 | 762 | 1.26 | 1.62 (1.52–1.68) | 2.85 |
+| 18,000 | ring-copy@64 | 18,000 | 13 | 23.51 (21.75–26.00) | 6.75 | 17.00 | 36.76 | 3,999 | 12.9 | 770 | 1.26 | 1.68 (1.52–1.71) | 3.49 |
+| 18,000 | ring-nap | 18,000 | 14 | 30.26 (23.51–32.76) | 9.00 | 20.00 | 49.01 | 3,999 | 12.9 | 767 | 1.17 | 1.65 (1.58–1.65) | 2.98 |
+| 18,000 | ring@1 | 18,000 | 13 | 27.25 (22.75–34.25) | 8.50 | 18.75 | 46.01 | 3,999 | 12.7 | 780 | 0.15 | 0.42 (0.35–0.50) | 1.26 |
+| 18,000 | ring-copy@1 | 18,000 | 13 | 29.01 (26.50–34.76) | 9.00 | 21.75 | 48.01 | 3,999 | 13.1 | 776 | 0.16 | 0.48 (0.42–2.08) | 1.26 |
+| 90,000 | ring@64 | 90,000 | 21 | 18.51 (16.45–22.37) | 4.30 | 14.21 | 26.91 | 19,990 | 34.2 | 1,294 | 1.62 | 3.42 (2.66–4.00) | 4.80 |
+| 90,000 | ring-copy@64 | 90,000 | 21 | 21.56 (20.31–22.56) | 4.70 | 16.86 | 30.86 | 19,991 | 34.2 | 1,285 | 1.81 | 3.87 (3.23–5.06) | 5.31 |
+| 90,000 | ring-nap | 90,000 | 22 | 21.35 (21.01–22.66) | 4.70 | 16.70 | 30.66 | 19,995 | 34.5 | 1,277 | 0.95 | 2.85 (2.53–4.29) | 9.09 |
+| 90,000 | ring@1 | 90,000 | 21 | 22.15 (17.70–22.65) | 5.10 | 16.35 | 31.71 | 19,996 | 34.4 | 1,291 | 0.14 | 0.66 (0.42–0.90) | 3.10 |
+| 90,000 | ring-copy@1 | 90,000 | 21 | 21.05 (18.90–23.70) | 5.00 | 15.55 | 31.65 | 19,997 | 34.4 | 1,284 | 0.14 | 0.86 (0.57–11.65) | 3.68 |
+
+The server µs and the p99 are medians of 5, with the min to max in brackets; the other figures are medians of 5 too. `PSS MB` and `box MB` come from each design's last round. Every round held every connection and lost no timed request. The nap's server has one more descriptor: its empty loop. Each response sent a median of about 3.00 segments out (`outsegs_rsp`).
+
+`run.sh`'s band is `ring@1` against `ring-copy@1`: 6.5% at 18,000 and 5.0% at 90,000. The widest spread between two identical builds is wider, in the `@64` pair: 7.8% at 18,000 (25.51 against 23.51) and 16.5% at 90,000 (18.51 against 21.56). `run.sh`'s comparison lines:
+
+| C | side | against `ring@1` | p50 added | p99 added | band |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 18,000 | `minEvents` 64 | 6.4% less CPU | +1.11 ms | +1.20 ms | 6.5% |
+| 18,000 | `ring-nap` | 11.0% more CPU | +1.01 ms | +1.23 ms | 6.5% |
+| 90,000 | `minEvents` 64 | 16.4% less CPU | +1.47 ms | +2.76 ms | 5.0% |
+| 90,000 | `ring-nap` | 3.6% less CPU | +0.81 ms | +2.18 ms | 5.0% |
+
+**The batch against the nap.** At 18,000 both `@64` builds cost less than the nap a request: 25.51 and 23.51 µs against 30.26, which is 15.7% and 22.3% less. At 90,000 `ring@64` costs 13.3% less than the nap, 18.51 against 21.35 µs, and `ring-copy@64` costs 1.0% more, 21.56. That spread is the 16.5% between the two identical builds, so at 90,000 the batch is level with the nap within noise, not cheaper than it. The per-round ranges overlap at both Cs. Against `ring@1` the batch reads 6.4% less CPU at 18,000, inside the 7.8% identical-build spread. At 90,000 it reads 16.4% less, inside the 16.5% spread too, since `ring-copy@64` is 2.7% under `ring@1`. The cost is latency: the batch adds 1.1 to 1.5 ms to the median, and the nap adds 0.8 to 1.0 ms. At 90,000, where the CPU is level, the batch's median p50 is about 0.67 ms worse than the nap's: 1.62 ms against 0.95 (1.81 for `ring-copy@64`).
+
+**What the window now does.** Each server's `NISH_URING_STATS=1` line is printed on the `SIGUSR1` that `run.sh` sends halfway through the window, and counts from the server's start to then, warm-up included. The counts are totals, not per request. At 18,000, `ring@64` entered the ring 34,199 to 42,761 times across its rounds, inside the nap's 32,476 to 61,928 and under half of `ring@1`'s 80,920 to 92,623. It counted one window wait per window (6,631 to 7,472 windows): each window sleeps its one 1 ms slice and pumps once. At 90,000 `ring@64` entered the ring more than the nap: 57,866 to 92,410 times against 42,393 to 54,134, every round above the nap's highest, and under `ring@1`'s 104,061 to 194,938. Window waits again equal windows (6,210 to 6,781). The run does not say how much of a request's CPU the enters account for.
+
+**Memory.** The `PSS MB` column is read by `bench/fd-limit/loadgen.c` from `smaps_rollup` after the window ends. At 18,000 every design's PSS reads 12.7 to 13.1 MB. At 90,000 it reads 34.2 to 34.5 MB in the last rounds, the batch 34.2 against the nap's 34.5. That holds for this after-window column only: the mid-window `smaps` copies `run.sh` takes on `SIGUSR1` give medians of 29.2 MB for `ring@64` against 27.5 for the nap. What the batch does change is the send pool: `ring@64` made up to 2,690 pool buffers at 90,000 (`pool_new`) against at most 182 for `ring@1`, and kept at most 160 of them cached (16 KiB each, 2.5 MiB). The nap made up to 2,516. `pool_new` counts every buffer allocated: a returned buffer past the ring's cache, 32 buffers on that run's code, is freed, so the 2,690 were not live at once. A pool buffer is in the malloc heap, whose mid-window median was 6.0 MB, so the pool explains at most about 6 MB of the owner's 55 to 75 MB rise on 0.46.0, which this run did not reproduce (`docs/security/net-uring.md`, NURING-59, open).
+
+**At a slower think.** `bash bench/handler-ring/run.sh --conns 18000 --think 30 --warmup 31 --designs "ring ring-copy ring-nap" --min-events "1 64" --max-wait-ms 1`, 600 requests a second: `ring@64` cost 63.34 µs a request against 61.66 for `ring@1`, 2.7% more (2.72%), at the edge of a 2.7% band, with p50 +1.11 ms and p99 +1.15 ms. The nap cost 80.00, 29.7% more than `ring@1`.
+
+**Near saturation.** `bash bench/handler-ring/run.sh --conns 4000 --rate 120000 --rounds 7 --designs "ring ring-copy ring-nap" --min-events "1 64" --max-wait-ms 1`, seven rounds, the offered 120,000 a second above what one core answers. The medians were 76,313 requests a second for `ring@64`, 72,242 for `ring@1`, 76,164 for `ring-copy@1`, 75,243 for `ring-copy@64` and 75,729 for the nap. CPU a request was 12.99, 13.73, 13.00, 13.16 and 13.10 µs: `ring@64` 5.4% below `ring@1` against a 5.3% band, p50 -4.10 ms, p99 -1.02 ms. This run printed no stats line, so it does not say how full the windows were. The batch answers as many requests as plain `pollWait` within noise.
+
+**`ring@1` against main.** `bash bench/handler-ring/run.sh --conns 18000 --think 4.5 --warmup 5 --rounds 12 --compiler <1908baed4 build> --base-compiler <3dbe610b0 build> --designs "ring ring-copy ring-base ring-base-copy" --min-events 1`, run from a worktree at `1908baed4` (#2278's squash commit, the ring side) with `run.sh` as the squash commit of the pull request that added this paragraph carries it (its `ring-base-copy` design is new there), and the base built at `3dbe610b0`, its parent on `main`; `ring-base-copy` is a byte-identical copy of the base build. The four designs interleave over twelve rounds. Medians of twelve: `ring@1` 27.00 µs a request (23.25 to 30.75), `ring-copy@1` 28.13 (25.25 to 34.00), `ring-base@1` 27.26 (20.75 to 35.51), `ring-base-copy@1` 27.50 (25.01 to 34.75). The script reads `ring@1` 0.9% below `ring-base@1`, inside the 4.2% between the branch's two copies and at the 0.9% between the base's two copies, with every per-round range overlapping. Those ranges reach 14 to 30% from their medians, too wide to resolve a gap of a few percent, so this run resolves no difference between the builds, on one workload (18,000 connections, 4.5 ms think). p50 is 0.17 ms against 0.16, and p99 0.49 against 0.48, each inside its build's round-to-round spread. A `minEvents` of 1 never reaches `nr_batch`; what #2278 adds on that path is one counter increment per `io_uring_enter`, for the stats line's `enters`, and since this run resolves no cost from it, the counter stays ungated. Two earlier, shorter runs against an older base read 7.9% above and 3.7% below; this run replaces both.
 <!-- handler-ring:end -->
 
 <!-- handler-wins:begin -->
@@ -3857,6 +4374,178 @@ The noise band is 0.6% at the medians (epoll against its copy) and at most 6.0% 
 What this does not say: the stand-in is not the entry, and its one route is a read; writes go through the WAL and an mmap gains them nothing (design §9). Only 18,000 connections were measured. Rerun `wins.sh` on the entry before it adopts either.
 <!-- handler-wins:end -->
 
+<!-- handler-coalesce:begin -->
+## Coalesced ring sends, before and after (uring-send-coalesce S2)
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged. The stand-in is S4's ([above](#io_uring-under-the-handler-wp63-s4)): `bench/handler-ring/server.ts` on rings (`ring`), and the `Http1Server` design on rings (`h1-ring`: `bench/http1-server.ts`, the HTTP/1.1 load-test server, as one process under `BENCH_RING=1`, so its head and body go out through the ring's sends). The change measured is #2252 (`c12ccb0f`), whose only `src/`, `std/` or `runtime/` file is `runtime/runtime-uring.c`: a ring slot's queued sends go out as one SEND from a per-ring buffer pool. `src/` is the same on both sides, so the two compilers build the same code and link different runtimes:
+
+- **ring**, **h1-ring**: built by `build/nish` at the bench commit, whose `runtime/` is `c12ccb0f`'s (after).
+- **ring-copy**, **h1-ring-copy**: a byte-identical copy of the after build; its gap to the after build is the noise band.
+- **ring-base**, **h1-ring-base**: built by a compiler from a worktree at `b2c55694` (`c12ccb0f^`, before), passed as `--base-compiler`. `run.sh` builds the base binary of each requested `-base` design and refuses to go on if it matches its after build byte for byte.
+
+`run.sh` runs the arms in interleaved rounds, with the order rotated each round. `out/rsp` and `in/rsp` are the TCP segments `/proc/net/snmp` counted (`OutSegs`, `InSegs`) over loadgen's window, divided by the responses in it, as `bench/handler-ring/segs.c` samples them every 10 ms. The counters belong to the network namespace, so they count the server's segments and the load generator's, data and pure ACKs alike, on loopback.
+
+Bench code as #2251 adds it (`bench/handler-ring/run.sh` and `segs.c`; the run used them at that pull request's branch commit `c664c0ed`, and the one later change, which narrows `run.sh`'s identical-build check to the requested `-base` designs, changes no binary or printed field), on an Intel Xeon @ 2.10GHz, 4 vCPUs, 15.7 GiB, kernel 6.18.44 under Docker, with a hard `RLIMIT_NOFILE` of 20,000 that every server runs under. The server is pinned to CPU 0 and the load to CPUs 1 to 3, with `--nodb` (`BENCH_NODB=1`: every server answers `/plaintext`'s 129 bytes without a query). 5 rounds at each count:
+
+```sh
+bash bench/handler-ring/run.sh --nodb --conns 18000 --base-compiler <before>/build/nish \
+  --designs "ring ring-copy ring-base h1-ring h1-ring-copy h1-ring-base h1"
+bash bench/handler-ring/run.sh --nodb --conns 96000 --think 4 --warmup 4 --base-compiler <before>/build/nish \
+  --designs "ring ring-copy ring-base h1-ring h1-ring-copy h1-ring-base"
+```
+
+At 18,000 connections the load is 30,000 requests a second, a 3-second warm-up and a 10-second window. At 96,000 it is a closed loop with 4 seconds' think time, about 24,000 requests a second, with a 4-second warm-up. The epoll `h1` design runs only at 18,000: one process under the 20,000 limit cannot hold 96,000 descriptors. Every arm held every connection in every round, and none lost a request (`send_failed`, `closed` and `lat_lost` were 0 in every round).
+
+Medians of 5 (min to max). `user` and `sys` are medians of the server's user and system CPU a request. `PSS MB` is the median of the five rounds' `srv_pss_mb` (MiB) with its range, read from the per-round lines; the summary's own `PSS MB` column is the last round's. `p99` is the median of the rounds' p99 latency, and no latency comparison is claimed from it (below):
+
+| C | design | server µs/req | user | sys | out/rsp | in/rsp | box µs/req | req/s | PSS MB | p99 ms |
+| ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| 18,000 | ring | 17.07 (16.30–17.44) | 2.23 | 14.57 | 3.000 | 3.000 | 33.07 | 30,000 | 11.1 (11.1–11.2) | 0.73 |
+| 18,000 | ring-copy | 16.60 (16.00–18.17) | 2.30 | 14.23 | 3.000 | 3.000 | 32.64 | 29,998 | 11.2 (11.0–11.3) | 0.73 |
+| 18,000 | ring-base | 17.00 (16.27–18.00) | 2.40 | 14.60 | 3.000 | 3.000 | 33.27 | 30,000 | 10.7 (10.6–10.7) | 1.68 |
+| 18,000 | h1-ring | 17.13 (16.17–18.20) | 2.23 | 14.70 | 3.000 | 3.000 | 31.57 | 30,000 | 10.0 (9.9–10.0) | 1.04 |
+| 18,000 | h1-ring-copy | 16.37 (15.93–18.03) | 2.53 | 13.79 | 3.000 | 3.000 | 32.57 | 30,000 | 10.1 (9.9–10.6) | 0.70 |
+| 18,000 | h1-ring-base | 16.73 (16.53–17.67) | 3.00 | 14.23 | 3.000 | 3.000 | 32.07 | 30,000 | 9.6 (9.5–9.7) | 1.00 |
+| 18,000 | h1 (epoll) | 11.90 (10.87–13.27) | 1.57 | 10.20 | 3.000 | 3.000 | 27.73 | 30,000 | 3.0 (3.0–3.0) | 0.76 |
+| 96,000 | ring | 14.26 (14.25–15.71) | 2.25 | 12.13 | 3.002 | 3.002 | 27.25 | 23,995 | 33.3 (32.9–33.8) | 2.66 |
+| 96,000 | ring-copy | 14.75 (13.75–15.09) | 2.33 | 12.21 | 3.003 | 3.003 | 27.96 | 23,995 | 32.8 (32.5–34.5) | 2.27 |
+| 96,000 | ring-base | 14.84 (14.38–15.97) | 2.29 | 12.54 | 3.002 | 3.002 | 27.63 | 23,995 | 31.4 (31.1–31.5) | 1.36 |
+| 96,000 | h1-ring | 15.00 (14.50–15.50) | 2.21 | 12.88 | 3.001 | 3.001 | 28.84 | 23,996 | 32.0 (31.5–32.5) | 2.66 |
+| 96,000 | h1-ring-copy | 14.42 (13.71–14.97) | 2.17 | 12.51 | 3.001 | 3.001 | 27.17 | 23,994 | 31.9 (31.8–32.0) | 1.65 |
+| 96,000 | h1-ring-base | 14.92 (14.80–15.29) | 2.25 | 12.63 | 3.001 | 3.001 | 28.46 | 23,995 | 30.4 (30.3–30.8) | 1.94 |
+
+After against before, as `run.sh` prints it (the change in server CPU a request at the medians, and the noise band, the after build against its copy):
+
+| C | design | after vs before | band |
+| ---: | --- | ---: | ---: |
+| 18,000 | ring | 0.4% more | 2.8% |
+| 18,000 | h1-ring | 2.4% more | 4.4% |
+| 96,000 | ring | 3.9% less | 3.4% |
+| 96,000 | h1-ring | 0.5% more | 3.9% |
+
+**Packets per response: no change.** The before and after builds counted the same segments per response at each count: 3.000 at 18,000 connections, and 3.001 to 3.002 at 96,000 (the copy, 3.001 to 3.003). On this loopback route, before #2252 already sent no more segments a response than after it, so this run shows nothing the coalescing removed from the wire. The run does not count SENDs (it reads no `nish_uring_stats`), so it does not show how many the after build coalesced on this route either. These counts are the namespace's, request and ACKs included; a route that splits a response's sends across segments, which this one does not show, is where a change would appear.
+
+**CPU per request: three of four comparisons inside the noise band, and no gain claimed.** The fourth, `ring` at 96,000, is 3.9% less against a 3.4% band; the same design at 18,000 is 0.4% more, and the per-round figures overlap (after 14.25 to 15.71 µs, before 14.38 to 15.97), so this run does not claim it as a gain.
+
+**PSS: up after #2252, in every round.** At 96,000 connections `ring` rose 1.9 MiB at the medians (33.3 against 31.4, 6.1%) and `h1-ring` 1.6 MiB (32.0 against 30.4, 5.3%); at 18,000 both rose 0.4 MiB (11.1 against 10.7, and 10.0 against 9.6). At both counts and in both designs, every after round is above every before round, and the copy's range sits with the after build's, not the before's. The rise grows with the connection count, about 16 to 22 bytes a connection at 96,000 and 18 to 29 at 18,000 (PSS is printed to 0.1 MiB, so each difference is ±0.1 MiB). The send buffer pool #2252 adds is capped at 32 buffers of 16 KiB, 0.5 MiB a ring (`UR_SENDPOOL_MAX`, `UR_CHUNK`), so it alone does not account for 1.9 MiB; #2252 also adds per-slot state. This run measures that the process is larger; it does not attribute the bytes.
+
+What this does not say: these are one server process each on loopback, and only `--nodb`; a route over a real network, or a response large enough to need more than one segment, was not measured. Nor does it claim a latency change either way. The `p99` medians flip direction between the counts (`ring` 0.73 against `ring-base` 1.68 ms at 18,000, 2.66 against 1.36 at 96,000), and a build and its byte-identical copy differ by as much (`h1-ring` 2.66 against its copy's 1.65 ms at 96,000, 1.04 against 0.70 at 18,000), so the column is inside its own noise.
+<!-- handler-coalesce:end -->
+
+<!-- http-server-ring:begin -->
+## io_uring under the http-server façade (WP71 S3)
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged. `bench/http-server-ring/server.ts` is one `nish/net/http-server` process (`HttpServer.listenHttp1`, `HttpServerLimits.requests` = 2,048, 2,048 slots) serving HttpArena's latency route, `GET /baseline11?a=1&b=2`, which it answers with the sum `3` as `text/plain`, read with `HttpServerRequest.query`: 102 bytes on the wire. The listener is opened with `tcpListenFlags` flag 8 (`NET_LISTEN_RING`, design **ring**: the façade's connections live in io_uring slots, and the server prints `rings 1` before the run goes on) or with flag 0 (design **epoll**: descriptors). **ring-copy** and **epoll-copy** run a byte-identical copy of the same build the same way; the gap between a design and its copy is that design's noise band. `tests/link/net_http_server_ring` is the check that flag 8 puts the façade's carriers on slots: it holds 100 connections under a descriptor limit of 32.
+
+`bench/http-server-ring/run.sh`'s `loadgen` (a copy of `bench/fd-limit/loadgen.c` that sends this route and prints a mean) holds HttpArena's 1,024 keep-alive connections and sends at a fixed total rate. Each reading is over a 20-second window after a 3-second warm-up: CPU per request is the server's user plus system time over the window (`/proc/<pid>/stat`) divided by the requests answered in it, and latency is from send to last byte, every response timed. The server runs on CPU 0 and the load on CPUs 1 to 3. The four designs run in turn at each rate, in an order rotated by one each round, for 5 rounds.
+
+`bash bench/http-server-ring/run.sh`, on an Intel Xeon @ 2.30GHz, 4 vCPUs, 15.7 GiB, kernel 6.18.44 under Docker, on 2026-11-25. The bench code is that of this section's commit, the squash commit of the pull request that added it. The servers were built by `build/nish` at `7d0c7699`, the base of that pull request, which changes nothing in `src/`, `std/` or `runtime/`.
+
+**The rates.** HttpArena's latency-10k profile offers 10,000 requests a second, and this run offers the same. Its latency-1m profile offers 1,000,000, which this box cannot, so 100,000 is latency-1m's stand-in here, not its rate; no higher rate was recorded. At 100,000, 11 of 20 runs offered less than their rate: `loadgen` counts a request as `starved` when it falls due while every connection has a request outstanding, and does not send it. The count does not say why, whether the server was behind or the generator itself was late. HttpArena keeps the best of 3 runs; this table takes the median of 5. The 8gbit profile was not measured: it waits on WP71 S2a.
+
+Medians of 5 (min to max). `CPU µs/req` is the server's, `user` and `sys` its two parts (medians), `max` the largest single latency in any round (a maximum, not a typical figure), `starved` summed over the rounds, `fds` the server's descriptors and PSS its proportional set size:
+
+| rate | design | CPU µs/req | user | sys | p99 ms | mean ms | max ms | starved | fds | PSS MB |
+| ---: | --- | --- | ---: | ---: | --- | --- | ---: | ---: | ---: | ---: |
+| 10,000 | ring | 9.35 (7.85–11.45) | 1.70 | 7.75 | 0.284 (0.234–0.356) | 0.106 (0.091–0.136) | 12.416 | 0 | 8 | 7.3 |
+| 10,000 | ring-copy | 8.85 (7.85–10.00) | 1.50 | 7.20 | 0.300 (0.246–0.332) | 0.110 (0.093–0.111) | 17.664 | 0 | 8 | 6.6 |
+| 10,000 | epoll | 7.60 (6.40–9.70) | 1.35 | 6.25 | 0.260 (0.238–0.308) | 0.093 (0.081–0.106) | 11.648 | 0 | 1,029 | 3.4 |
+| 10,000 | epoll-copy | 8.30 (7.70–9.35) | 1.35 | 7.15 | 0.276 (0.268–0.316) | 0.099 (0.090–0.110) | 22.784 | 0 | 1,029 | 3.4 |
+| 100,000 | ring | 7.86 (7.35–8.27) | 1.21 | 6.64 | 0.616 (0.085–9.088) | 0.071 (0.040–0.303) | 28.416 | 8,525 | 8 | 8.2 |
+| 100,000 | ring-copy | 7.60 (7.10–8.15) | 1.19 | 6.38 | 0.792 (0.069–3.872) | 0.064 (0.034–0.139) | 29.440 | 5,895 | 8 | 8.0 |
+| 100,000 | epoll | 6.30 (5.90–7.19) | 1.05 | 5.22 | 0.552 (0.057–1.808) | 0.075 (0.029–0.088) | 26.368 | 2,477 | 1,029 | 4.6 |
+| 100,000 | epoll-copy | 6.45 (6.20–7.21) | 1.11 | 5.46 | 0.198 (0.150–0.808) | 0.048 (0.032–0.067) | 22.272 | 2,841 | 1,029 | 4.5 |
+
+Every run held all 1,024 connections, none closed, and no latency sample was lost. A starved request is never sent, so it has no latency sample: the p99, mean and max columns leave it out. At 100,000 the ring rows starved 14,420 times between them and the epoll rows 5,318, so the ring rows' latency columns leave out more. `loadgen` frames responses by length alone, counting one per response's worth of bytes; it does not read the status line, so it would count a wrong response of the same length as answered. Each round at 10,000 answered between 10,000 and 10,001 requests a second; at 100,000 the medians were 99,977 (ring), 99,998, 100,000 and 99,990.
+
+The bands, each design's copy against it at the medians: at 10,000, CPU −5.3% (ring) and +9.2% (epoll), p99 +5.6% and +6.2%, mean +3.8% and +6.5%; at 100,000, CPU −3.3% and +2.4%, p99 +28.6% and −64.1%, mean −9.9% and −36.0%.
+
+**The verdict: the rings did not win.** The firm result is at 100,000: at the medians ring spent 24.8% more server CPU a request than epoll (7.86 against 6.30 µs), against bands up to 3.3%, and the copies agree, ring-copy against epoll-copy +17.8%. At 10,000 the result holds at the medians only: ring spent 23.0% more (9.35 against 7.60 µs, bands up to 9.2%), but the two designs' ranges overlap (7.85–11.45 against 6.40–9.70 µs), and ring-copy against epoll-copy is +6.6%, inside the band, so the copies agree in direction only. The extra is mostly system time. On latency, at 10,000 ring's median p99 was 9.2% and its median mean 14.0% above epoll's, against bands up to 6.2% and 6.5%, by 0.024 and 0.013 ms; their ranges overlap as well (p99 0.234–0.356 against 0.238–0.308 ms, mean 0.091–0.136 against 0.081–0.106 ms), so that too holds at the medians only. At 100,000 the latency bands are wider than any gap (p99 +11.6%, mean −5.3%, against 64.1% and 36.0%), so the run says nothing about latency there. Nothing in the run shows the rings ahead. CPU per request carries half of HttpArena's latency score, so the entry stays on flag 0; switching it to flag 8 is a later follow-up, to be taken only on a run where the rings win.
+
+What this does not say: these are one server process on loopback with 1,024 connections, which the epoll design holds with 1,029 descriptors; the rings' case in WP63 S4 ([above](#io_uring-under-the-handler-wp63-s4)) was connection counts past the descriptor limit, which HttpArena's latency profiles do not reach. Nor is it HttpArena's own harness or rate for latency-1m.
+<!-- http-server-ring:end -->
+
+<!-- http-server-batch:begin -->
+## Batch windows in microseconds (`pollWaitBatchUs`)
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged. This section measures three things on `bench/http-server-ring`:
+- the change that makes the second wait of `pollWaitBatch` one `io_uring_enter` a step, with the pairs still missing as `min_complete`;
+- `pollWaitBatchUs`, which takes the window in microseconds;
+- `HttpServerLimits.minEvents` and `maxWaitUs`, which put it under the façade.
+
+The server, route, load generator and CPU split are those of the section above, "io_uring under the http-server façade".
+
+**The designs:**
+- **ring** is plain `pollWait` on slots. **ring-copy** is a byte-identical copy of it, so the gap between the two is the noise band.
+- **ring-batch@M/U** sets `minEvents` M and `maxWaitUs` U.
+- **ref** and **ref-batch@M/U** are the same server built by a compiler and runtime from before the change (`5187046d`). That runtime has no `maxWaitUs`, so its `HttpServer` calls `pollWaitBatch` with the window rounded up to whole milliseconds; at 1,000 µs that is the same call.
+- **epoll** is the server on descriptors.
+
+**The columns:**
+- `enters_req` is the server's `io_uring_enter` calls a request, from `NISH_URING_STATS=1`.
+- `sleeps_req` is its voluntary context switches a request (`/proc/<pid>/status`): every time it blocked, in an enter, `poll(2)` or `epoll_wait`. It is the one wake count that is the same measure for both runtimes, since the old window slept its slices in `poll(2)` without entering.
+- `req_win` is requests a batch window.
+
+The box is an Intel Xeon @ 2.30GHz, 4 vCPUs, 15.7 GiB, kernel 6.18.44, with the server on CPU 0. Each reading is a 6 s window after a 2 s warm-up, at 1,024 keep-alive connections; the figures are medians of 3 rounds. The bench code is that of this section's commit, the squash commit of the pull request that added it. The first table's run predates the `req_win` column.
+
+`bash bench/http-server-ring/run.sh --rounds 3 --seconds 6 --warmup 2 --rates "10000 100000 400000" --designs "ring ring-copy ref ref-batch@32/1000 ring-batch@32/1000 ring-batch@32/200 epoll" --ref-compiler ../nish-5187046d/build/nish`
+
+`../nish-5187046d` is `git worktree add ../nish-5187046d 5187046d` with `npm run build` run in it.
+
+| rate | design | CPU µs/req | enters/req | sleeps/req | p50 ms | p99 ms | mean ms |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10,000 | ring | 9.33 | 1.340 | 0.132 | 0.091 | 0.260 | 0.107 |
+| 10,000 | ring-copy | 10.33 | 1.426 | 0.132 | 0.113 | 0.332 | 0.124 |
+| 10,000 | ref | 8.67 | 1.328 | 0.134 | 0.089 | 0.284 | 0.101 |
+| 10,000 | ref-batch@32/1000 | 9.50 | 0.430 | 0.101 | 1.200 | 1.520 | 1.031 |
+| 10,000 | ring-batch@32/1000 | 10.83 | 0.611 | 0.137 | 1.200 | 1.488 | 1.171 |
+| 10,000 | ring-batch@32/200 | 19.17 | 2.367 | 0.536 | 0.308 | 1.296 | 0.360 |
+| 10,000 | epoll | 10.83 | n/a | 0.126 | 0.105 | 0.412 | 0.126 |
+| 100,000 | ring | 7.70 | 1.494 | 0.133 | 0.041 | 1.456 | 0.087 |
+| 100,000 | ring-copy | 7.72 | 1.480 | 0.127 | 0.041 | 1.328 | 0.088 |
+| 100,000 | ref | 7.67 | 1.494 | 0.133 | 0.040 | 0.420 | 0.057 |
+| 100,000 | ref-batch@32/1000 | 4.13 | 0.103 | 0.006 | 0.508 | 2.464 | 0.831 |
+| 100,000 | ring-batch@32/1000 | 5.74 | 0.102 | 0.008 | 0.536 | 3.808 | 0.823 |
+| 100,000 | ring-batch@32/200 | 6.04 | 0.174 | 0.028 | 0.332 | 4.416 | 0.485 |
+| 100,000 | epoll | 7.22 | n/a | 0.153 | 0.035 | 1.328 | 0.084 |
+| 400,000 offered | ring | 5.37 | 0.091 | 0.000 | 5.312 | 9.344 | 5.553 |
+| 400,000 offered | ring-copy | 4.78 | 0.090 | 0.000 | 4.800 | 8.000 | 4.917 |
+| 400,000 offered | ref | 4.74 | 0.098 | 0.000 | 4.800 | 8.320 | 4.891 |
+| 400,000 offered | ref-batch@32/1000 | 4.81 | 0.090 | 0.000 | 4.800 | 8.576 | 4.966 |
+| 400,000 offered | ring-batch@32/1000 | 4.83 | 0.090 | 0.000 | 4.928 | 8.576 | 4.995 |
+| 400,000 offered | ring-batch@32/200 | 4.52 | 0.094 | 0.000 | 4.672 | 8.128 | 4.703 |
+| 400,000 offered | epoll | 4.25 | n/a | 0.000 | 4.000 | 8.128 | 4.113 |
+
+**Saturation.** At 400,000 offered every ring design read 4.52 to 5.37 µs a request, a spread of 0.85 µs, against a ring/ring-copy gap of 0.59 µs (5.37 against 4.78). The table does not print the rate answered or the sends starved, so neither is claimed. At 400,000 every design's sleeps a request reads 0.000, so none blocked at the precision printed; the table does not say whether a window was entered.
+
+**A second run at 100,000**, with `req_win`, with the bench code of this section's commit, the squash commit of the pull request that added it:
+
+`bash bench/http-server-ring/run.sh --rounds 3 --seconds 6 --warmup 2 --rates 100000 --designs "ref-batch@32/1000 ring-batch@32/1000 ref-batch@128/1000 ring-batch@128/1000 ring-batch@32/200 ring-batch@128/200" --ref-compiler ../nish-5187046d/build/nish`
+
+| design | CPU µs/req | enters/req | sleeps/req | req/window | p50 ms | p99 ms | mean ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| ref-batch@32/1000 | 5.43 | 0.092 | 0.004 | 241.5 | 0.600 | 3.104 | 0.963 |
+| ring-batch@32/1000 | 4.88 | 0.120 | 0.011 | 109.7 | 0.460 | 5.312 | 0.692 |
+| ref-batch@128/1000 | 5.73 | 0.084 | 0.004 | 259.0 | 0.904 | 3.552 | 1.124 |
+| ring-batch@128/1000 | 5.88 | 0.087 | 0.005 | 181.1 | 0.744 | 2.720 | 0.945 |
+| ring-batch@32/200 | 5.82 | 0.178 | 0.029 | 36.5 | 0.332 | 5.568 | 0.528 |
+| ring-batch@128/200 | 5.42 | 0.121 | 0.022 | 45.5 | 0.476 | 1.264 | 0.551 |
+
+**What the runs show:**
+- **Plain `pollWait` did not move.** ring and ref are 7.70 and 7.67 µs a request at 100,000 and 9.33 and 8.67 at 10,000. The second gap is inside that rate's ring/ring-copy band of 10.7%. Their enters a request match: 1.494 and 1.494, 1.340 and 1.328.
+- **At a 1 ms window the runs do not agree on which runtime is cheaper.** ring-batch@32/1000 read 5.74 against ref-batch's 4.13 in the first run, 39% above it and past the ring/ring-copy bands of 10.7% at 10,000, 0.3% at 100,000 and 11.0% at 400,000, and 4.88 against 5.43 in the second, 10% below it. The sign reverses, so these runs do not say which is cheaper. The new window ends once 32 pairs are in rather than at the end of its 1 ms slice, so a window carries fewer requests (109.7 against 241.5) and the mean latency falls (0.692 against 0.963 ms; 0.823 against 0.831 in the first run).
+- **A window under a millisecond is what `pollWaitBatchUs` adds.** At 100,000, 32/200 cut the CPU a request by 21.6% against ring (6.04 against 7.70) and the sleeps a request by 79% (0.028 against 0.133), at a p50 of 0.332 ms against 0.041. The old runtime cannot express it: it rounds 200 µs up to 1 ms.
+- **At 10,000 a window the load cannot fill costs CPU.** 32/200 read 19.17 against ring's 9.33. The window is 200 µs, slept in enters of a slice of the window divided by 8 (25 µs), clamped to what is left of it, and it blocks 0.536 times a request (about one in two requests) and enters the ring 2.367 times a request, against 0.132 blocks a request (about one in seven or eight) and 1.340 enters with no window. That is why `minEvents` 1 and `maxWaitUs` 0 are the defaults, and why the guide says to set them only on a busy server.
+
+What this does not say: these runs are one process on loopback with 1,024 connections and a 102-byte answer. A window's cost or gain at other connection counts, or with handlers that take longer, was not measured. `HttpHandler`'s `HandlerLimits.maxWaitMs`, which goes through `pollWaitBatch`, now also ends its window on `min_complete`; `bench/handler-ring` was not rerun.
+
+**The other benches, against the same `5187046d` build, on the same box:**
+- **Unchanged instruction counts.** `bench/runtime-copies --instructions` (5 cases), `bench/jwt-verify --instructions` (10 cases) and `bench/sqlite --instructions` (`feed-cursor-walk`, 129,413 instructions a call) read the same counts on both runtimes, to the last instruction.
+- **`bench/ring-inplace --rounds 5`.** Its 9 cases read within their bands of the old runtime. One example is 10 KB copied: the pipeline took 22,732 ns a message on this runtime against 22,949 and 23,269 on two runs of the old one.
+- **One failed run.** One of four runs of `bench/ring-inplace` on this runtime stopped with `request 17492 answered event 0`. The three runs after it passed, and the stop has not been reproduced. That bench's waits are a plain `pollWait` on a descriptor loop, which this change does not touch.
+- **`node bench/run.mjs --instructions --check`.** It fails 29 of its 69 rows on this box. Every row reads the same count when built by the `5187046d` compiler, so the failure is the box's, not this change's.
+<!-- http-server-batch:end -->
+
 <!-- mul-high:begin -->
 ## The `mulHigh` builtin in P-256 and the JSON tokenizer (WP41 S1)
 
@@ -3892,13 +4581,14 @@ The wasm32 build of the tokenizer was not timed and is not byte-identical. After
 <!-- sqlite-cursor:begin -->
 ## The feed through cursors against SQL
 
-Not measured by `bench/run.mjs`, which carries this section over unchanged. `node bench/sqlite/run.mjs` ([bench/README.md](https://github.com/amritk/nish/blob/main/bench/README.md#sqlite)) times the challenge's feed three ways through `nish/sqlite`. All three read the 20 newest posts with each author's username and like count, and fold them the same way:
+Not measured by `bench/run.mjs`, which carries this section over unchanged. `node bench/sqlite/run.mjs` ([bench/README.md](https://github.com/amritk/nish/blob/main/bench/README.md#sqlite)) times the challenge's feed four ways through `nish/sqlite`. All four read the 20 newest posts with each author's username and like count, and fold them the same way:
 
 - **`feed`** is SQL. One statement is prepared once; each call steps it 21 times, reads every column and resets. The statement has no parameters, so nothing is bound.
-- **`feed-cursor-walk`** reads through the [cursor API](https://github.com/amritk/nish/blob/main/docs/sqlite-cursor.md) and no SQL. One read transaction and four cursors are opened before the timed loop and closed after it, so a call is the walk alone: it walks `posts_created_at_id_idx` newest first, seeks each post and its author by rowid, and counts the post's entries in `likes_post_id_idx`.
-- **`feed-cursor`** is the same walk with what a request adds: each call runs `beginRead`, four `openCursor` calls, the walk, and `endRead`.
+- **`feed-cursor-walk`** reads through the [cursor API](https://github.com/amritk/nish/blob/main/docs/sqlite-cursor.md) and no SQL. One read transaction and four cursors are opened before the timed loop and closed after it, so a call is the walk alone: it walks `posts_created_at_id_idx` newest first, seeks each post and its author by rowid, and counts the post's entries in `likes_post_id_idx` by a `seek` and then a `next` and a `columnI64` per like.
+- **`feed-cursor-count`** is the same walk with the likes counted in one `countRange` call for the whole feed ([below](#like-counts-in-one-call)).
+- **`feed-cursor`** is the `feed-cursor-walk` walk with what a request adds: each call runs `beginRead`, four `openCursor` calls, the walk, and `endRead`.
 
-Every run of all three printed `rows 200000 checksum 1510587328` (10,000 calls of 20 rows), and `--validate` refuses a cursor workload whose line differs from `feed`'s. The C and Rust twins have no cursor path, so the two cursor workloads run on the build and its byte-identical copy only. Each workload's noise band is the build against that copy.
+Every run of every workload printed `rows 200000 checksum 1510587328` (10,000 calls of 20 rows), and `--validate` refuses a cursor workload whose line differs from `feed`'s. `twin.c` and `twin.rs` have no cursor path, so the cursor workloads run on the build and its byte-identical copy, and `feed-cursor-walk` also on the C cursor twin ([below](#feed-cursor-walk-against-a-c-cursor-twin)). Each workload's noise band is the build against that copy. The first two tables predate `feed-cursor-count` and time the other three.
 
 `node bench/sqlite/run.mjs` (12 rounds after a warm-up round) with the bench code of commit `c940ecb3`, which includes #1801 (`9996c9b1`): `openCursor` caches checked cursor shapes, and `beginRead`/`endRead` keep `BEGIN`, the schema read and `COMMIT` prepared. The machine is an Intel Xeon @ 2.10GHz with 4 logical cores, Linux 6.18.44, Ubuntu clang 18.1.3 and SQLite 3.54.1. ns per call:
 
@@ -3920,7 +4610,209 @@ The verdict statistic is the median.
 **With a request's setup on every call, the cursors are still faster than the SQL: 3,434 ns less a call.** That is larger than both noise bands (564 and 46) and the four IQRs (1,208, 624, 2,346 and 1,370).
 
 **The setup a per-request open adds is derived, not measured: `feed-cursor` less `feed-cursor-walk` is 2,116 ns at the median (1,676 ns at the min).** It is the difference of two rows of the table, not a timed row of its own. It is larger than both of their noise bands (54 and 46) but smaller than the IQRs of `feed-cursor` (2,346) and of `feed-cursor-walk`'s copy (2,809), so this run does not resolve it beyond those spreads.
+
+### One slot lookup per cursor call
+
+A cursor call used to look its handle up and then ask SQLite whether the read had ended (`sqlite3_get_autocommit` and the `main` B-tree's transaction state). It now looks the slot up once and locks the mutex the cursor kept at open; a rollback hook invalidates the cursors when SQLite rolls a read back on its own ([docs/sqlite-cursor.md](https://github.com/amritk/nish/blob/main/docs/sqlite-cursor.md#transactions-and-invalidation)). Both cursor workloads reach it on every call of the walk: `first`, `next`, `rowid`, `seekRowid`, `keyReset`, `keyI64`, `seek` and `columnInto` (`bench/sqlite/main.ts`, `walkFeed`).
+
+`node bench/sqlite/run.mjs --rounds 12 --base origin/main` with the bench code of commit `6685b628`, base `99d670d3` (`main.ts` built on that commit's `std/` and `runtime/`, timed in the same rounds), on the machine above. Every row printed `rows 200000 checksum 1510587328`. ns per call:
+
+| Workload | Build min / median (IQR) | Copy min / median (IQR) | Base min / median (IQR) | Noise band, min / median | Base less build, min / median |
+| --- | --- | --- | --- | --- | --- |
+| `feed` (SQL) | 20,312 / 21,963 (3,247) | 20,604 / 21,564 (1,245) | 20,686 / 22,020 (2,718) | 292 / 398 | +374 / +58 |
+| `feed-cursor-walk` | 13,671 / 14,338 (1,775) | 13,760 / 14,963 (2,428) | 14,417 / 15,932 (4,323) | 89 / 625 | +745 / +1,594 |
+| `feed-cursor` | 16,384 / 17,397 (2,162) | 16,472 / 17,711 (4,657) | 16,912 / 18,113 (3,476) | 88 / 315 | +529 / +716 |
+
+**The walk's median is 1,594 ns a call below the base's (11.1 % of the build's median), outside the 625 ns noise band but inside the IQRs of the copy (2,428) and the base (4,323), so this run does not resolve the gain beyond those spreads.** At the min the gap is 745 ns, outside its 89 ns band.
+
+**With a request's setup on every call, the gain is 716 ns at the median (4.1 %) and 529 ns at the min.** Both are larger than the noise band (315 and 88) and smaller than every IQR of the row. `feed`, which makes no cursor call, moved 58 ns at the median, inside its 398 ns band.
+
+The whole machine ran slower in this run than in the one above (`feed` 21,963 against 18,082 ns at the median), so its figures compare with each other, not with that table.
+
+### Like counts in one call
+
+`feed-cursor-count` reads the posts and authors as `feed-cursor-walk` does, then counts all 20 posts' likes in one `Cursor.countRange(minId, maxId, counts)` call over the posts' id span and reads each post's count as `counts[id - minId]`: one seek and one walk of `likes_post_id_idx` inside the adapter for the whole feed, where `feed-cursor-walk` makes a `seek` and then a `next` and a `columnI64` per like from Nish (`bench/sqlite/main.ts`, `walkFeedCounted` and `walkFeed`). When the span does not fit the 1,024-entry buffer it falls back to one `countRange(id, id, counts)` per post. The bench database's 20 newest posts are ids 499,981 to 500,000, so every call, timed or `--validate`, takes the one-call path: the fallback is unexercised. `feed-cursor-walk` is the per-like walk, unchanged from `main`.
+
+`node bench/sqlite/run.mjs --rounds 12 --no-rust` with the bench code of commit `a2f87c15`, on the machine above. Every row printed `rows 200000 checksum 1510587328`. ns per call:
+
+| Workload | Build min / median (IQR) | Copy min / median (IQR) | Noise band, min / median |
+| --- | --- | --- | --- |
+| `feed` (SQL) | 17,739 / 18,900 (2,323) | 17,763 / 18,909 (3,385) | 25 / 9 |
+| `feed-cursor-walk` | 12,534 / 13,311 (1,406) | 11,341 / 13,033 (958) | 1,193 / 277 |
+| `feed-cursor-count` | 9,758 / 10,567 (979) | 7,821 / 10,484 (1,218) | 1,936 / 82 |
+| `feed-cursor` | 12,380 / 16,660 (2,618) | 14,979 / 15,953 (3,090) | 2,599 / 706 |
+
+The noise bands are as the script printed them, from unrounded timings, so one can differ by 1 ns from the difference of the rounded figures.
+
+**`feed-cursor-count` less `feed-cursor-walk` is −2,744 ns at the median and −2,776 ns at the min, both on the build.** This is derived: it is the difference of two rows of the table, not a timed row of its own. The median gap is larger than both noise bands (277 and 82) and every IQR of the two rows (1,406, 958, 979 and 1,218), and the walk's copy (13,033 ns) is slower than the count's build (10,567 ns). The min gap is larger than both min bands (1,193 and 1,936).
+
+Against `feed` in the same rounds, `feed-cursor-count` is 8,333 ns less a call at the median (−44.1 % of `feed`'s median, 18,900 ns), and `feed-cursor-walk` is 5,589 ns less (−29.6 %).
+
+#### The integer seek against `main`
+
+An integer seek now reuses the cursor's own `UnpackedRecord`, made at open, setting only its `nField`, `default_rc`, `errCode` and `eqSeen` before each seek, instead of building one per seek ([docs/sqlite-cursor.md](https://github.com/amritk/nish/blob/main/docs/sqlite-cursor.md)). `main`'s seek also builds its record on the stack and allocates nothing, so what changes is the per-seek setup, not an allocation. `feed-cursor-walk` and `feed-cursor` reach it on every like count's `seek`.
+
+`node bench/sqlite/run.mjs --base origin/main --rounds 12 --no-rust`, base `b2c55694`, with this branch's `std/` and `runtime/` at commit `88a30a8a` and `main`'s `bench/sqlite/main.ts` and `run.mjs` checked out for the run: `--base` builds this tree's `main.ts` against the base's `std/`, which has no `countRange`. `walkFeed` is byte-identical on both sides. The build, its copy and the base were timed in the same rounds, on the machine above. Every row printed `rows 200000 checksum 1510587328`. ns per call:
+
+| Workload | Build min / median (IQR) | Copy min / median (IQR) | Base min / median (IQR) | Noise band, min / median | Base less build, min / median |
+| --- | --- | --- | --- | --- | --- |
+| `feed` (SQL) | 15,065 / 19,846 (3,481) | 13,837 / 21,088 (5,025) | 16,876 / 21,021 (4,824) | 1,228 / 1,242 | +1,811 / +1,175 |
+| `feed-cursor-walk` | 9,994 / 13,291 (2,065) | 9,816 / 12,868 (856) | 12,128 / 13,241 (2,881) | 179 / 422 | +2,134 / −50 |
+| `feed-cursor` | 11,520 / 17,408 (3,913) | 14,847 / 16,183 (2,660) | 14,205 / 17,268 (4,011) | 3,327 / 1,226 | +2,685 / −141 |
+
+The last two columns are as the script printed them, from unrounded timings, so one can differ by 1 ns from the difference of the rounded figures: from the table's medians `feed-cursor` is −140.
+
+**A gain for the walk is not shown.** At the median, the verdict statistic, the base is 50 ns faster than the build, inside the 422 ns noise band. At the min the base is 2,134 ns slower, outside the 179 ns band but inside the base's IQR (2,881). `feed-cursor` moved −141 ns at the median, inside its 1,226 ns band. `feed`, which makes no cursor call, moved +1,175 ns at the median, inside its 1,242 ns band.
+
+### One call per row: `readRow`
+
+`feed-cursor-row` is `feed-cursor-walk` with each post's `user_id`, `body` and `created_at` read by one `Cursor.readRow` call, and its author's `username` by another (`bench/sqlite/main.ts`, `walkFeedRows`). Each cursor's `selectRow` runs once, before the timed loop. The per-column walk makes four column calls a post: `columnI64` and two `columnInto` on the post, one `columnInto` on the author. The rowid seeks and the likes count are the same in both. All three feed walks run in the same rounds, and every run printed `rows 200000 checksum 1510587328`, `feed`'s line.
+
+`node bench/sqlite/run.mjs --rounds 12 --no-rust` with the bench and adapter code of commit `07f7b51a`, where `readRow` finds each column's `Mem` once under one lock, SQLite 3.54.1, on the machine above. ns per call; the band is the build against its byte-identical copy:
+
+| Workload | Build min / median (IQR) | Copy min / median (IQR) | Noise band, min / median |
+| --- | --- | --- | --- |
+| `feed` (SQL) | 13,902 / 18,090 (3,331) | 15,638 / 19,825 (7,345) | 1,737 / 1,734 |
+| `feed-cursor-walk` | 10,900 / 13,167 (3,638) | 10,567 / 12,867 (1,797) | 333 / 300 |
+| `feed-cursor-count` | 10,264 / 12,112 (532) | 7,906 / 9,965 (2,048) | 2,358 / 2,148 |
+| `feed-cursor-row` | 10,936 / 15,003 (3,041) | 11,752 / 14,096 (2,963) | 816 / 907 |
+
+**A gain from `readRow` is not shown.** `feed-cursor-row` less `feed-cursor-walk` is +1,836 ns at the median and +36 ns at the min; between the copies it is +1,229 and +1,185. At the median the build's difference is more than both noise bands (300 and 907) but less than both builds' IQRs (3,041 and 3,638), so this run shows `readRow` no faster and does not resolve the slowdown beyond that spread. This run was noisier than the one at `143cf516` (`feed`'s band went from 49 to 1,734 ns at the median), so it does not show whether reading each `Mem` once moved the time either. What the row walk still does that the per-column walk does not is decode a 9-byte slot a column into `ints` and `spans`; this run does not measure how much of the time that is.
+### `feed-cursor-walk` against a C cursor twin
+
+`bench/sqlite/twin-cursor.c` is `feed-cursor-walk` written in C against SQLite's B-tree functions (`sqlite3BtreeFirst`, `sqlite3BtreeNext`, `sqlite3BtreeTableMoveto`, `sqlite3BtreeIndexMoveto`, `sqlite3BtreePayloadFetch`), with no adapter between: those functions are static in the amalgamation, so it `#include`s `sqlite3.c` and is compiled as one unit with the flags and `SQLITE_*` options the C twin compiles `sqlite3.c` with, in each threading mode. It finds each root page through `sqlite_schema` with the public API, opens one read transaction and four cursors before the timed loop, as the Nish side does, and must print `feed`'s line: every run here printed `rows 200000 checksum 1510587328`. It keeps the adapter's per-cursor state and does the adapter's work on it: a move drops the row's header, the first column read of a row checks `sqlite3BtreeCursorHasMoved` and walks the header once (to the cursor's key columns and one more), each column read makes the adapter's range, alias and field-count checks, an index entry's rowid is read off its record's end, and the seek key's `Mem` is cleared and set as `keyReset` and `keyI64` do. What still differs is the adapter's work around those calls and the Nish side's own: each exported call's handle-table lookup and the connection mutex it enters and leaves, the adapter's NULL-handle and no-row checks on a move, the module's calls into the adapter and the `Result` around each answer, and the Nish-compiled walk and fold. Two of the twin's paths are never taken on this database, and match the adapter only by reading the same code: a NULL text column (length 0, as `columnInto` answers) and a column read as an integer that holds text or a REAL (converted through `sqlite3VdbeSerialGet`, as the adapter converts it). The twin stops when `BEGIN` did not take the read lock (`sqlite3_txn_state`).
+
+Three runs of `node bench/sqlite/run.mjs` (30 rounds each after a warm-up round: the default 12 rounded up to a multiple of every workload's number of sides) on the compiler, `std/`, runtime and SQLite 3.54.1 of `6f7a3c5e`, with this section's bench code before it took in main's `walk-*` workloads, which run in their own rotations and leave `feed-cursor-walk`'s sides and its 30 rounds as they were; Intel Xeon @ 2.30GHz, 4 logical cores, Linux 6.18.44, Ubuntu clang 18.1.3. `feed-cursor-walk`, ns per call, min / median (IQR); the band is the build against its byte-identical copy:
+
+| Run | Build | Copy | C cursor | Band, min / median | Build − C cursor, min / median |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 8,568 / 8,800 (1,643) | 8,463 / 8,861 (695) | 8,329 / 8,551 (733) | 104 / 61 | +239 / +249 (2.9%) |
+| 2 | 8,371 / 8,729 (707) | 8,212 / 8,754 (583) | 8,037 / 8,506 (261) | 159 / 24 | +334 / +223 (2.6%) |
+| 3 | 8,149 / 8,431 (476) | 8,153 / 8,313 (286) | 8,022 / 8,251 (374) | 4 / 117 | +127 / +180 (2.2%) |
+
+The same runs' `SQLITE_THREADSAFE=2` group, the `--threads` build against the cursor twin built in that mode:
+
+| Run | `--threads` build | C cursor mt | `--threads` build − C cursor mt, min / median |
+| --- | --- | --- | --- |
+| 1 | 8,534 / 8,977 (456) | 8,164 / 8,566 (756) | +370 / +410 (4.8%) |
+| 2 | 8,458 / 8,938 (528) | 8,004 / 8,429 (310) | +455 / +509 (6.0%) |
+| 3 | 8,432 / 8,635 (452) | 7,934 / 8,138 (330) | +498 / +497 (6.1%) |
+
+The gap columns are as the script printed them, from unrounded timings, so a gap can differ by 1 ns from the difference of the rounded figures (in the `THREADSAFE=2` group, run 1's median, 411 from the table, and run 2's min, 454); the percentages are of the cursor twin's median. Each call returns 20 rows, and the script also prints each side per walked row (ns per call over 20): at the median the build is 422 to 440 ns a row over the three runs and the cursor twin 413 to 428; in the `THREADSAFE=2` group, 432 to 449 and 407 to 428.
+
+**The build is 180 to 249 ns a call slower than the C cursor twin at the median, and 127 to 334 ns at the min, over three runs.** In every run the median gap is larger than the noise band and smaller than both sides' IQRs. In the `THREADSAFE=2` group it is 410 to 509 ns at the median and 370 to 498 at the min; the median gap is smaller than both sides' IQRs in run 1, between them in run 2 and larger than both in run 3; the group has no copy, so no band. Over the runs the build's median ranges over 369 ns (8,431 to 8,800), the cursor twin's over 300 (8,251 to 8,551) and the gap's over 69 (180 to 249). On the runtime of `b3aa934a`, before main took in #2672 (fewer page-cache fetches per cursor feed read), this section recorded a median gap of 1,634 to 1,760 ns and 30,086 instructions a call. The same three runs on `b8c847a5`, this section's merge of main at `14be0bfe`, ran on another host (Intel Xeon @ 2.10GHz), where in every run the build's median was slower than in any run above on each of the 11 workloads both sets ran: the build's `feed-cursor-walk` median was 12,614 to 13,390 ns, the median gap −676 to +380 ns (the build faster than its twin in run 2), and the noise band 108 to 1,349 ns at the median, larger than the gap in run 3. Those runs cannot resolve the change the instruction counts below show, so the tables above stay on `6f7a3c5e`.
+
+`node bench/sqlite/run.mjs --instructions` runs `feed-cursor-walk` under valgrind 3.22's cachegrind at 100 and at 1,100 calls on each side and prints the difference over the 1,000 calls between, so start-up, the open and the cursors' setup cancel. Three runs on `b8c847a5`, with the bench code of the commit that adds this section and the compiler, `std/`, runtime and SQLite 3.54.1 of `14be0bfe`, printed the same figures:
+
+| Side | Instructions per call | Per walked row |
+| --- | --- | --- |
+| Build | 131,426 | 6,571.3 |
+| C cursor | 121,498 | 6,074.9 |
+| `--threads` build | 135,490 | 6,774.5 |
+| C cursor mt | 121,714 | 6,085.7 |
+
+**The build executes 9,928 more instructions a call than the C cursor twin (8.2% of the twin's count), 496.4 a walked row; the `--threads` build 13,776 more than its twin (11.3%), 688.8 a row.** Both sides walk the same B-tree with the same moves and seeks, so the difference is what the Nish side runs around them. On `6f7a3c5e` three runs printed the same twin counts and 131,440 for the build and 135,479 for the `--threads` build; main's merge of #2670 (`Cursor.nextRowid`, which rewrote the adapter's rowid read) moved them to the figures above, and #2683 and #2688 left them there.
+### After the one-compare handle lookup and the in-place index rowid read
+
+The commit that adds this section changes only `runtime/sqlite/nish-sqlite.c`:
+- An exported cursor call finds its handle with one compare against the last handle its thread looked up.
+- `unlocked_cursor_rowid`, behind `nishsqlite_cursor_rowid` and the step-and-rowid calls, reads an index entry's integer rowid off its record in place when the whole record is in the page's local payload and its header length is one byte (`docs/sqlite-cursor.md`, "The hot path").
+
+The before side is main at `830416bf`, which is also this section's bench code. The after side is that commit with the `runtime/sqlite/nish-sqlite.c` of the commit that adds this section; the compiler, `std/`, bench code and SQLite 3.54.1 are the same on both sides. Each run ran both sides back to back on the same host: Intel Xeon @ 2.30GHz, 4 logical cores, Linux 6.18.44, Ubuntu clang 18.1.3, valgrind 3.22.
+
+`node bench/sqlite/run.mjs --instructions`, three before/after pairs. `feed-cursor-walk`, instructions per call:
+
+| Pair | Build, before → after | `--threads` build, before → after | C cursor | C cursor mt |
+| --- | --- | --- | --- | --- |
+| 1 | 131,215 → 129,413 (−1,802) | 135,275 → 133,353 (−1,922) | 122,388 | 122,604 |
+| 2 | 131,431 → 129,629 (−1,802) | 135,495 → 133,573 (−1,922) | 121,503 | 121,719 |
+| 3 | 131,431 → 129,629 (−1,802) | 135,495 → 133,573 (−1,922) | 121,503 | 121,719 |
+
+**The build executes 1,802 fewer instructions a call (1.4%) and the `--threads` build 1,922 fewer (1.4%), in every pair.**
+- In pairs 2 and 3, the build's gap to its C cursor twin falls from 9,928 to 8,126, and the `--threads` build's from 13,776 to 11,854.
+- Per walked row, the build falls from 6,571.6 to 6,481.5 instructions and the `--threads` build from 6,774.8 to 6,678.7.
+
+Pair 1 counts every side, including the twins, about 900 instructions higher than pairs 2 and 3. The checkouts were the same in every pair, so the shift is the host's: cachegrind counts the instructions the program runs on the CPU it finds, and libc picks its string and memory routines by that CPU's features. Pair 1's gaps are 8,827 → 7,025 and 12,671 → 10,749. Pairs 2 and 3 match the twin counts in the table above to within 5 instructions. A count is compared only within its pair.
+
+The same three pairs of `node bench/sqlite/run.mjs` (30 rounds each), before then after in each pair. `feed-cursor-walk`, ns per call, min / median (IQR); the band is the build against its byte-identical copy:
+
+| Pair | Side | Build | Copy | C cursor | Band, min / median | Build − C cursor, min / median |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | before | 8,739 / 9,715 (2,443) | 8,715 / 9,363 (1,746) | 8,450 / 8,800 (1,621) | 25 / 352 | +289 / +915 |
+| 1 | after | 8,702 / 9,472 (3,203) | 8,679 / 9,330 (3,498) | 8,450 / 9,565 (1,984) | 23 / 143 | +252 / −92 |
+| 2 | before | 8,714 / 9,398 (1,383) | 8,731 / 9,525 (3,060) | 8,441 / 9,333 (2,717) | 17 / 127 | +273 / +65 |
+| 2 | after | 8,695 / 9,571 (1,655) | 8,702 / 9,395 (2,477) | 8,496 / 9,712 (3,052) | 7 / 176 | +199 / −141 |
+| 3 | before | 8,711 / 9,578 (1,351) | 8,747 / 9,857 (3,765) | 8,447 / 9,645 (1,787) | 37 / 278 | +263 / −67 |
+| 3 | after | 8,657 / 8,951 (1,333) | 8,717 / 9,094 (1,166) | 8,427 / 8,746 (1,446) | 61 / 143 | +230 / +205 |
+
+The same pairs' `SQLITE_THREADSAFE=2` group:
+
+| Pair | Side | `--threads` build | C cursor mt | `--threads` build − C cursor mt, min / median |
+| --- | --- | --- | --- | --- |
+| 1 | before | 8,761 / 9,525 (2,618) | 8,379 / 9,416 (2,245) | +381 / +109 |
+| 1 | after | 8,733 / 9,993 (2,342) | 8,386 / 9,049 (1,510) | +347 / +945 |
+| 2 | before | 8,776 / 9,647 (3,266) | 8,388 / 9,032 (1,505) | +388 / +615 |
+| 2 | after | 8,685 / 9,259 (1,924) | 8,290 / 9,604 (2,632) | +395 / −345 |
+| 3 | before | 8,762 / 10,284 (3,602) | 8,373 / 9,005 (1,401) | +388 / +1,279 |
+| 3 | after | 8,735 / 9,355 (1,519) | 8,423 / 8,855 (1,399) | +312 / +500 |
+
+**At the min, the build's gap to its twin falls in every pair (289 → 252, 273 → 199, 263 → 230 ns), and the `--threads` build's falls in two of three (381 → 347, 388 → 395, 388 → 312).**
+- The build's own min falls in every pair, by 37, 19 and 54 ns; the `--threads` build's by 28, 91 and 27.
+- These runs were noisier than those above: every IQR is 1,166 ns or more. So no median here resolves the change, and the median gaps swing in sign within a side.
+- The instruction counts are the measurement of this change; the timings show no slowdown.
+
+The other workloads, the same three pairs: the least min and the median of the three medians, before → after, ns per call:
+
+| Workload | Build, min / median | `--threads` build, min / median |
+| --- | --- | --- |
+| `lookup` | 4,580 → 4,767 / 5,708 → 5,690 | 4,908 → 4,697 / 5,806 → 5,765 |
+| `feed` | 15,405 → 15,011 / 17,436 → 16,076 | 15,579 → 15,371 / 17,363 → 16,726 |
+| `feed-cursor-count` | 6,651 → 6,555 / 7,348 → 7,188 | — |
+| `feed-cursor-row` | 8,975 → 8,578 / 9,961 → 9,718 | — |
+| `feed-cursor` | 10,512 → 10,436 / 12,029 → 11,464 | — |
+| `walk-next` | 2,188 → 2,063 / 2,893 → 2,739 | 2,249 → 2,095 / 2,863 → 2,814 |
+| `walk-next-rowid` | 2,149 → 1,968 / 2,735 → 2,589 | 2,106 → 2,031 / 2,847 → 2,675 |
+| `walk-previous` | 2,068 → 1,871 / 2,787 → 2,621 | 2,149 → 1,943 / 2,768 → 2,674 |
+| `walk-previous-rowid` | 2,089 → 1,880 / 2,787 → 2,589 | 2,073 → 1,983 / 2,757 → 2,607 |
+| `walk-seek-up` | 2,108 → 2,064 / 2,700 → 2,514 | 2,157 → 1,960 / 2,706 → 2,648 |
+| `walk-seek-down` | 2,066 → 1,848 / 2,682 → 2,679 | 2,127 → 2,088 / 2,712 → 2,616 |
+| `walk-next-wide` | 258,361 → 220,671 / 313,248 → 295,847 | 266,066 → 230,648 / 330,809 → 309,582 |
+| `walk-next-rowid-wide` | 254,433 → 248,944 / 312,570 → 305,433 | 268,316 → 239,420 / 324,027 → 301,062 |
+| `walk-previous-wide` | 252,265 → 228,319 / 301,222 → 289,239 | 257,763 → 231,677 / 327,239 → 298,929 |
+| `walk-previous-rowid-wide` | 256,983 → 226,922 / 324,210 → 296,189 | 258,145 → 232,056 / 317,000 → 298,884 |
+| `walk-seek-up-wide` | 257,592 → 228,804 / 339,904 → 296,088 | 265,874 → 223,290 / 331,297 → 302,897 |
+| `walk-seek-down-wide` | 250,261 → 222,748 / 314,785 → 282,224 | 252,291 → 227,250 / 311,172 → 299,257 |
+| `notes-small` | 3,897 → 3,724 / 4,800 → 4,595 | 3,795 → 3,782 / 4,788 → 4,768 |
+| `notes-kb` | 15,640 → 15,190 / 21,350 → 20,071 | 16,101 → 16,328 / 21,799 → 21,146 |
+| `notes-overflow` | 42,629 → 38,353 / 55,777 → 56,270 | 39,648 → 38,116 / 57,773 → 56,788 |
+| `insert` | 13,941 → 14,234 / 16,127 → 15,544 | 14,231 → 14,210 / 15,972 → 16,318 |
+| `insert-txn` | 4,151 → 4,219 / 4,967 → 4,965 | 4,426 → 4,311 / 5,040 → 5,192 |
+
+**No workload rises at both its min and its median, in either group.** Seven figures rise:
+- Build, three at the min: `lookup` +187, `insert` +293 and `insert-txn` +68 ns. Each is smaller than the largest band, build against copy, that the same workload printed in these six runs (284, 483 and 205 ns).
+- Build, one at the median: `notes-overflow` +493 ns, against a largest band of 1,851.
+- `--threads` build: `notes-kb` +227 at the min, and `insert` +346 and `insert-txn` +152 at the median. That group has no copy and so no band, but each rise is smaller than every IQR its workload printed in that group (at least 1,866, 1,323 and 450 ns).
+- Every `walk-*` workload falls at both its min and its median in both groups.
 <!-- sqlite-cursor:end -->
+
+<!-- sqlite-vfs:begin -->
+## SQLite's unix-excl VFS against the default
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged. `node bench/sqlite/run.mjs --variant unix-excl` adds a byte-identical copy of the Nish build to the rounds and runs it with `unix-excl` as its last argument, which `bench/sqlite/main.ts` passes to `openDatabase` as the `vfs` argument; the build itself opens the same path on SQLite's default `unix` VFS. Both keep the seed's WAL and `synchronous=NORMAL`. The decision this feeds is [docs/sqlite-vfs.md](https://github.com/amritk/nish/blob/main/docs/sqlite-vfs.md).
+
+12 rounds with the bench code of the commit that adds `openDatabase`'s `vfs` argument, SQLite 3.54.1, on a 4-core cloud container (Intel Xeon @ 2.30GHz). Every workload's rows and checksum match across the binaries (`--validate`, and the timed run's own check). Over 200 lookups under `strace -c`, the build makes 426 `fcntl` calls and the `unix-excl` run 1, and only the build opens a `-shm` file. ns per call; the band is the build against its copy.
+
+| Workload | Build min / median (IQR) | Copy min / median (IQR) | unix-excl min / median (IQR) | unix-excl − build, min / median | Band, min / median |
+| --- | --- | --- | --- | --- | --- |
+| `lookup` | 4,554 / 5,261 (221) | 4,556 / 5,403 (302) | 3,954 / 4,651 (202) | −600 / −610 (−11.6%) | 2 / 142 |
+| `feed` | 14,996 / 15,572 (735) | 14,926 / 15,652 (1,225) | 14,423 / 14,993 (638) | −572 / −579 (−3.7%) | 70 / 80 |
+| `feed-cursor-walk` | 8,483 / 8,646 (280) | 8,509 / 9,042 (1,281) | 8,379 / 8,735 (277) | −104 / +90 (+1.0%) | 26 / 397 |
+| `feed-cursor` | 10,313 / 10,543 (245) | 10,376 / 10,739 (1,484) | 9,665 / 10,354 (847) | −648 / −189 (−1.8%) | 64 / 196 |
+| `insert` | 14,172 / 14,556 (657) | 13,626 / 14,982 (801) | 12,684 / 13,304 (1,008) | −1,488 / −1,252 (−8.6%) | 546 / 426 |
+| `insert-txn` | 4,270 / 4,723 (486) | 4,408 / 4,498 (142) | 4,208 / 4,525 (192) | −62 / −198 (−4.2%) | 139 / 225 |
+
+The verdict statistic is the median. `lookup` (the read-heavy mode, one read transaction per call) and `insert` (one write transaction per call) are faster on unix-excl by more than the band and both IQRs. `feed` is faster by more than its 80 ns band but by less than either IQR, so this run does not separate it from noise. `feed-cursor` and `insert-txn` move by less than their bands, and `feed-cursor-walk`, which holds one read transaction for the whole loop, does not move. This run replaces an earlier one, which opened the copy through a `file:<db>?vfs=unix-excl` URI.
+<!-- sqlite-vfs:end -->
 
 <!-- sqlite-pgo:begin -->
 ## PGO and the CPU level on the SQLite feed
@@ -3989,6 +4881,84 @@ In the C row, "base" is the C twin and "copy" is the twin's byte-identical copy.
 - PGO's effect on a profile trained on the timed database itself.
 - PGO's effect on the multi-threaded rusqlite group, which `--variant` leaves out.
 <!-- sqlite-pgo:end -->
+
+<!-- sqlite-record-view:begin -->
+## `Cursor.withRecord` against `Cursor.record`
+
+`bench/run.mjs` does not measure this section; it carries the section over unchanged. It records the adopt stage of [docs/sqlite-record-view.md](https://github.com/amritk/nish/blob/main/docs/sqlite-record-view.md#the-closures-cost-measured-by-the-adopt-stage), which reads its figures and gives the verdict: `bench/sqlite`'s record walk read with `Cursor.withRecord` against `Cursor.record`, the contest feed in `bench/sqlite-feed` read both ways, and the benches the read path could reach, against the commit before `withRecord`.
+
+**The run.**
+
+- **Bench code:** this PR's bench code (its squash commit on `main`). The PR changes only `bench/` and documentation, so its compiler, `std/` and runtime are `main`'s at `14be0bfe`.
+- **Before:** `main` at `7752edf1`, the commit before `Cursor.withRecord` landed, built from its own tree with its own bench code.
+- **CPU:** this container, `Intel(R) Xeon(R) Processor @ 2.10GHz`, 4 CPUs, Linux 6.18.44.
+- **Toolchain:** Ubuntu clang 18.1.3, SQLite 3.54.1, valgrind 3.22.0.
+
+```bash
+npm run build
+node bench/sqlite/run.mjs --no-rust --only notes-small,notes-kb,notes-overflow,notes-small-view,notes-kb-view,notes-overflow-view
+node bench/sqlite/run.mjs --no-rust --only notes-small,notes-kb,notes-overflow   # in the 7752edf1 tree
+node bench/sqlite-feed/run.mjs
+valgrind --tool=callgrind build/bench/sqlite/nish notes|notesview build/bench/sqlite/notes-<shape>.db <calls>
+valgrind --tool=callgrind build/bench/sqlite-feed/nish before|after build/bench/sqlite-feed/<db> <feeds>
+node bench/sqlite/profile.mjs
+node bench/json-writer/run.mjs --base <7752edf1>/build/nish
+node bench/jwt-verify/run.mjs --binary base=<jwt-verify linked by 7752edf1's compiler>
+node bench/runtime-copies/run.mjs --base-compiler <7752edf1>/build/nish
+node bench/ring-inplace/run.mjs                                     # in each tree
+bash bench/http-server-ring/run.sh --rounds 3 [--compiler <7752edf1>/build/nish]
+node bench/run.mjs --instructions --check
+```
+
+**Instructions.** Callgrind's whole-run count on the `--link` binary, divided by rows (small: 2,000 calls of 20 rows; kb: 500; overflow: 200). The three runs of a shape print one checksum.
+
+| Shape | `record`, `7752edf1` | `record`, this PR | `withRecord`, this PR | `withRecord` − `record` |
+| --- | ---: | ---: | ---: | ---: |
+| small | 1,915.7 | 1,909.6 | 1,910.2 | +0.6 (+0.03%) |
+| kb | 2,726.7 | 2,720.5 | 2,473.6 | −246.9 (−9.1%) |
+| overflow | 3,154.0 | 3,147.9 | 3,200.3 | +52.4 (+1.7%) |
+
+**Time.** ns a call of 20 rows, 12 rounds. The band is the build against its byte-identical copy, at the min and at the median.
+
+| Workload | `7752edf1` median (min), IQR | Band | This PR median (min), IQR | Band |
+| --- | ---: | ---: | ---: | ---: |
+| notes-small | 3,754 (3,600), 180 | 1.2% / 2.4% | 3,662 (3,545), 421 | 1.1% / 4.1% |
+| notes-kb | 15,671 (13,732), 3,008 | 0.0% / 5.3% | 16,257 (13,308), 2,960 | 0.8% / 6.2% |
+| notes-overflow | 41,234 (35,024), 6,105 | 6.4% / 0.1% | 39,574 (34,402), 7,691 | 0.6% / 0.3% |
+| notes-small-view | | | 3,684 (3,522), 429 | 0.8% / 1.3% |
+| notes-kb-view | | | 16,380 (14,190), 2,987 | 3.1% / 9.2% |
+| notes-overflow-view | | | 38,006 (33,376), 5,756 | 2.8% / 0.1% |
+
+The copy path at this PR reads 6.1 to 6.2 Ir a row fewer than at `7752edf1`, and its medians move −2.5%, +3.7% and −4.0%, each inside the two runs' larger median band or, for overflow, inside their IQRs. Each view's median is within its IQR of its copying twin's: +22, +122 and −1,568 ns.
+
+**The contest feed.** Callgrind, 2,000 feeds of 20 posts on `feed.db` and 200 on `overflow.db`, Ir a post; then `run.mjs`'s 12 rounds, ns a feed. Both forms print one checksum on each database (2684643718 and 3774960132).
+
+| Database | `before` Ir/post | `after` Ir/post | `before` median (min), IQR | `after` median (min), IQR | after / before | Band, before; after |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| feed.db | 4,357.2 | 4,469.3 (+2.6%) | 4,890.1 (4,615.6), 271.0 | 5,004.2 (4,711.5), 416.7 | 1.023 | −0.4%; +0.2% |
+| overflow.db | 110,886.7 | 108,074.7 (−2.5%) | 302,370 (294,786), 12,823 | 294,970 (284,448), 5,484 | 0.976 | +0.7%; +1.9% |
+
+On the contest's own rows, reading in place loses: 2.3% at the median, outside both bands, though inside `after`'s IQR. Where its overflow rows spill, it wins 2.4%, outside both bands.
+
+**The benches the read path could reach**, at this PR against `7752edf1`. Each exited 0. This PR changes no code they build, so a difference here is the machine's.
+
+| Bench | Figure | `7752edf1` | This PR |
+| --- | --- | ---: | ---: |
+| json-writer | median, minified / pretty / f64 (ns) | 38.9 / 50.2 / 302.0 | 39.2 / 50.1 / 302.7 |
+| jwt-verify | `7752edf1`'s binary against this PR's, median | | −1.4% to +4.4% over 10 cases; bands ±0.0% to ±2.5% |
+| runtime-copies | `7752edf1`'s build against this PR's, median | | −0.3% to +3.9% over 5 cases; bands ±0.0% to ±2.8% |
+| ring-inplace | 1 KB copied p50 | 945 | 825 |
+| http-server-ring | `srv_us_med` at 10k / 100k a second, ring | 9.50 / 7.48 | 10.50 / 7.83 |
+
+json-writer's three changes are −0.8%, +0.3% and −0.2%, none larger than the larger of its case's two bands (0.3% and 0.8%, 1.1% and 0.4%, 0.4% and 1.5%). In jwt-verify and runtime-copies a positive figure is `7752edf1` slower. Outside its band, jwt-verify's decode-old at 507 bytes (+4.4%, ±1.5%), midstate at 104 bytes (+3.7%, ±2.5%) and runtime-copies' small-copies (+3.9%, ±0.1% and ±2.8% for the base's own copy) are `7752edf1` slower, and jwt-verify's decode-std at 148 bytes (−1.4%, ±0.5%) is this PR slower. ring-inplace's binary is the same size at both commits (136,856 bytes), and http-server-ring's three rounds spread more than the change.
+
+**The instructions gate.** `node bench/run.mjs --instructions --check` exits 1 in this container at both commits, on the same 29 of its 69 rows, so the failure is the container's, not this PR's. The two commits' counts differ by at most 0.000127% a row (`crypto-p256-verify`). CI's run is the gate.
+
+**Not measured here:**
+
+- A record length between small's (280.2 bytes on average) and kb's (2,812.3).
+- The feed's `withRecord` cost broken into the lend, the closure and the writer's frames: a `-g` build inlines differently, so its self costs place the difference and do not size it.
+<!-- sqlite-record-view:end -->
 
 <!-- crypto:begin -->
 ## Crypto against other languages
@@ -4148,3 +5118,66 @@ Read by each side's least count:
 - For scale, head's 2,000 requests more cost 12,418,000 instructions on `/plaintext` and 15,139,993 on `/id`, 6,209 and 7,570 a request, so the pair adds about 0.4% on `/plaintext` and 0.3% on `/id`.
 - head against main in this run: 3,795 more at 2,000 requests on both routes, 3,795 (`/plaintext`) and 5,788 (`/id`) at 4,000; the copies 5,392 (`/plaintext`) and 3,767 (`/id`) at 2,000 and 3,767 and 3,464 at 4,000. That is the first table's once-a-process cost plus one round's move, none of it a request's.
 <!-- http-steps:end -->
+
+<!-- brotli-measure:begin -->
+## gzip's levels against Brotli's qualities on json-comp's bodies (WP73 S1)
+
+`bench/run.mjs` does not measure this section; it carries it over unchanged.
+The section asks whether a Brotli quality beats gzip on the three bodies
+HttpArena's `json-comp` profile asks for, under `json-comp`'s own score:
+rate × (smallest bytes per response ÷ the row's)². Here the rate is
+1 ÷ (a Nish `Http1Server`'s CPU time to answer the body uncompressed + the
+row's compression time). [bench/brotli/README.md](https://github.com/amritk/nish/blob/main/bench/brotli/README.md)
+gives the method.
+
+| | |
+| --- | --- |
+| Date | 2026-11-30 |
+| Bench code | `bench/brotli/` as the squash commit of the pull request that adds it lands on `main` |
+| nish | `build/nish` (0.51.0), built from the bench commit's `src/`, `--allow-panics` |
+| Brotli | the system `libbrotlienc` 1.1.0, `BrotliEncoderCompress`, `BROTLI_MODE_TEXT`, 22-bit window, `clang -O3`. `BrotliEncoderCompress` builds and frees its encoder state inside every call, while the gzip side reuses one `HttpCompressor` per row, so the timing favours gzip, not Brotli |
+| CPU | Intel(R) Xeon(R) Processor @ 2.10GHz, 4 logical cores, Linux 6.18; every side pinned to core 3 |
+| Bodies | HttpArena 3388e458's dataset at `/json/25?m=4`, `/json/40?m=8` and `/json/50?m=6`: 4,190, 6,707 and 8,397 bytes; a 110-byte response head |
+| Runs | 5 interleaved rounds. Each round makes 2,000 timed calls per row and body, and answers 30,000 uncompressed requests per body. Every stream is decoded by Node's `zlib` and checked against its body |
+| Command | `node bench/brotli/run.mjs --rounds 5` |
+
+The uncompressed per-request cost (the server's CPU ns per response, median of
+the 5 rounds) was 16,391, 16,194 and 16,341 for the three bodies. Each column
+except the coded bytes is the mean over the three bodies of one response each.
+Score is the median of the 5 rounds, and band is their max − min.
+
+| row | coded bytes (3 bodies) | bytes/response | compress µs/response | score | band |
+| --- | --- | --- | --- | --- | --- |
+| identity | 4190, 6707, 8397 | 6541.3 | 0.00 | 2381 | 256 |
+| gzip 1 | 1008, 1420, 1703 | 1534.0 | 21.48 | 18442 | 2341 |
+| gzip 6 | 943, 1288, 1505 | 1402.0 | 48.12 | 13102 | 1572 |
+| gzip 9 | 938, 1271, 1481 | 1386.7 | 60.82 | 11161 | 935 |
+| gzip 1-auto | 1272, 1832, 2214 | 1929.7 | 9.12 | 16960 | 1483 |
+| brotli q0 | 1169, 1639, 1944 | 1739.0 | 14.68 | 17610 | 1958 |
+| brotli q1 | 1084, 1554, 1876 | 1659.7 | 18.85 | 16928 | 1257 |
+| brotli q2 | 961, 1315, 1553 | 1431.0 | 31.50 | 16746 | 1470 |
+| brotli q3 | 917, 1272, 1499 | 1384.0 | 37.67 | 15673 | 553 |
+| brotli q4 | 917, 1269, 1489 | 1379.7 | 61.72 | 11053 | 1041 |
+| brotli q5 | 846, 1170, 1375 | 1285.0 | 75.46 | 10828 | 969 |
+
+What the rows mean:
+
+- gzip 1, 6 and 9 are `HttpCompressor.compressAnyway` under
+  `HTTP_ENCODER_LEVEL` at `DEFLATE_FAST`, `DEFLATE_DEFAULT` and
+  `DEFLATE_BEST`.
+- gzip 1-auto is the entry's own setting: `DEFLATE_FAST` under
+  `HTTP_ENCODER_AUTO`, which takes the fixed-Huffman encoder below 16 KB.
+
+The bench has no row without Brotli's static dictionary, because
+`libbrotlienc` 1.1.0 has no parameter that turns the dictionary off.
+
+The verdict is **no-go**:
+
+- gzip 1 scores best, 18,442.
+- The best Brotli quality, q0, scores 17,610, which is 832 lower (the bench
+  prints 833, from the unrounded scores). The larger band of the two is 2,341.
+- q5 sends the fewest bytes, 249 a response fewer than gzip 1. Its
+  compression time, 75.46 µs against 21.48, costs more than the size gives
+  back.
+- gzip 1-auto scores 1,482 under gzip 1, inside the 2,341 band.
+<!-- brotli-measure:end -->

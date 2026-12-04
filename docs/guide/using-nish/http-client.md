@@ -8,18 +8,19 @@ does the same without blocking the process, so other tasks run while it waits
 `nish/net/http1-client-codec`, below it, is the protocol alone: it writes a
 request's head and reads the response, bytes in and events out, and opens no
 socket, for a program that runs its own loop. Both are imported like any other
-library module ([`export` and `import`](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#export-and-import)).
+library module ([`export` and `import`](../../reference/language/declarations.md#export-and-import)).
 
 ## Fetching a URL
 
-The examples on this page build with
-[`--allow-panics`](cli.md#asking-what-a-program-can-do): `nish/net/fetch` and
-`nish/net/outbound` keep panic sites no proof removes yet, and so does the
-range check of `String.fromBytes`, so those calls are refused by default for
-now. The sums and the `panic` call in your own code build under the default
-once a guard bounds each sum and the `panic` becomes an error answer.
+The `fetch` examples on this page build with
+[`--allow-panics`](cli.md#asking-what-a-program-can-do): the resolver
+`fetch` calls to look up a host keeps a panic site in reading the system's
+DNS configuration that no proof removes yet, so those calls are refused by
+default for now. The code around the
+calls builds under the default: it narrows each `null` answer to a plain
+array before slicing it, and tests a window and its sum before it reads one.
 
-<!-- allow-panics: slices with bounds it does not test; calls `std/net/fetch.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/net/fetch.ts` code that reaches `std/net/dns-config.ts` panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { HttpOptions, HttpRequest, HttpResponse, fetchSync } from "nish/net/fetch";
@@ -36,11 +37,12 @@ export const main = (): i32 => {
   }
   const type = res.header("content-type");
   console.log(`${res.status} ${res.reason}, ${type === null ? "no type" : type}`);
-  const body: u8[] | null = res.body.readAll(1048576);
-  if (body === null) {
+  const read: u8[] | null = res.body.readAll(1048576);
+  if (read === null) {
     console.error("the body failed or was larger than 1 MiB");
     return 1;
   }
+  const body: u8[] = read;
   console.log(String.fromBytes(body, 0, toI32(body.length)));
   return 0;
 };
@@ -75,7 +77,7 @@ parse is not echoed at all. The URL is named as it parses: in
 `http://admin:8080/s3cret@example.com/` the `8080` is a port and the rest a
 path, which is echoed, so put credentials in a header, not in a URL:
 
-<!-- allow-panics: does integer arithmetic nothing bounds; calls `std/net/fetch.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/net/fetch.ts` code that reaches `std/net/dns-config.ts` panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { FetchSyncClient, HttpOptions, HttpRequest, HttpResponse, httpErrorName } from "nish/net/fetch";
@@ -116,7 +118,7 @@ an https URL, writes and waits for the answer, the program's other tasks run
 ([Async functions](../language/async.md)). Two fetches under
 `awaitAll` are in flight together:
 
-<!-- allow-panics: calls `std/net/fetch.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/net/fetch.ts` code that reaches `std/net/dns-config.ts` panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { awaitAll } from "nish:async";
@@ -128,7 +130,7 @@ const title = async (url: string, pool: FetchPool): Promise<string> => {
   init.pool = pool;
   const r = await fetch(url, init);
   if (r.isErr()) {
-    return r.error.text;
+    return r.error.message;
   }
   return `${r.value.status}: ${r.value.text()}`;
 };
@@ -147,9 +149,13 @@ export const main = async (): Promise<i32> => {
 ```
 
 `fetch` answers a `Result`: a `FetchResponse` or a `FetchError`, whose `code`
-is the `HTTP_E_*` code `fetchSync`'s client would have set and whose `text`
+is the `HTTP_E_*` code `fetchSync`'s client would have set and whose `message`
 is its name and sentence, such as `refused: could not connect to 127.0.0.1
-port 8080 (errno 111)`. It never answers null and never panics. A 404 or a
+port 8080 (errno 111)` (`text` holds the same, for older code). A
+`FetchError` implements `Error`: its `cause` is the `HttpClientFault` the
+failing step recorded, with the sentence alone, so a caller that wraps the
+error in a `Failure` keeps both, and `findCause` reaches either. It never
+answers null and never panics. A 404 or a
 500 is a response, not an error: read `status`.
 
 **The body is read whole before `fetch` answers**, up to the options'
@@ -284,7 +290,7 @@ credentials in it; `http://127.0.0.1:6379/` reaches a database that trusts
 local callers; a name that resolves to either does the same. Give such a
 client an `OutboundPolicy`, from `nish/net/outbound`:
 
-<!-- allow-panics: does integer arithmetic nothing bounds; calls `std/net/tls/record-client.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/net/fetch.ts` code that reaches `std/net/dns-config.ts` panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { HTTP_E_BLOCKED, FetchSyncClient, HttpOptions, HttpRequest, HttpResponse } from "nish/net/fetch";
@@ -364,8 +370,7 @@ constants are shared with the server side and come from `nish/net/http1-codec`.
 
 ### A first request
 
-<!-- allow-panics: does integer arithmetic nothing bounds; slices with bounds it does not test; calls `panic` -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { HTTP1_BODY, HTTP1_END, HTTP1_ERROR, HTTP1_HEAD, HTTP1_NEED_MORE, HTTP1_NO_BODY } from "nish/net/http1-codec";
 import { Http1ResponseParser, http1RequestHead } from "nish/net/http1-client-codec";
@@ -387,7 +392,17 @@ const drain = (p: Http1ResponseParser): boolean => {
       const type = p.header("content-type");
       console.log(`status ${p.status}, ${type === null ? "no type" : type}`);
     } else if (event === HTTP1_BODY) {
-      console.log(`body: ${String.fromBytes(p.body, p.bodyOff, p.bodyOff + p.bodyLen)}`);
+      // The event's bytes are `p.body[p.bodyOff .. p.bodyOff + p.bodyLen)`:
+      // the tests bound the sum and keep the window inside the array.
+      const body: u8[] = p.body;
+      const start: i32 = p.bodyOff;
+      const len: i32 = p.bodyLen;
+      if (start >= 0 && start <= 1000000000 && len >= 0 && len <= 1000000000) {
+        const end: i32 = start + len;
+        if (start <= end && end <= body.length) {
+          console.log(`body: ${String.fromBytes(body, start, end)}`);
+        }
+      }
     } else if (event === HTTP1_END) {
       console.log(`end, keep-alive ${p.keepAlive()}`);
       return true;
@@ -401,10 +416,11 @@ const drain = (p: Http1ResponseParser): boolean => {
 };
 
 export const main = (): i32 => {
-  const head = http1RequestHead("GET", "/hello", ["Host", "Accept"], ["example.com", "text/plain"], toI64(HTTP1_NO_BODY));
-  if (head === null) {
+  const written = http1RequestHead("GET", "/hello", ["Host", "Accept"], ["example.com", "text/plain"], toI64(HTTP1_NO_BODY));
+  if (written === null) {
     return 1;
   }
+  const head: u8[] = written;
   console.log(String.fromBytes(head, 0, toI32(head.length)));
 
   // What a server might answer, arriving in two pieces.
@@ -527,6 +543,8 @@ constant of `nish/net/http1-client-codec`:
 | 15 | `HTTP1_E_TRAILER_LIMIT` | a trailer section over `maxTrailerBytes` |
 | 16 | `HTTP1_E_CHUNK_LINE_LIMIT` | a chunk-size line over `HTTP1_MAX_CHUNK_LINE` (4,096 bytes) |
 | 17 | `HTTP1_E_INFORMATIONAL_LIMIT` | more than `HTTP1_MAX_INFORMATIONAL` (32) interim responses to one request |
+| 18 | `HTTP1_E_MEMORY_LIMIT` | more than 2^30 bytes fed and not read, or of one head kept |
+| 19 | `HTTP1_E_WINDOW` | a `feed` window outside its buffer: the program's mistake, not the server's |
 
 After an error the connection cannot be trusted: close it.
 

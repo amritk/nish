@@ -6,7 +6,7 @@ PHP's `password_hash` and the bcrypt packages for Node, Python and Go all read
 and write. A hash made here verifies there, and the other way round, but for
 the few unusual passwords [below](#what-bcrypt-reads-of-a-password).
 
-The password is a `Secret<u8[]>` ([Secrets](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#secrets-nishsecret)),
+The password is a `Secret<u8[]>` ([Secrets](../../reference/language/builtins.md#secrets-nishsecret)),
 so the compiler keeps it out of logs and templates. The hash is computed inside
 `exposeWith`, and the Blowfish state it builds (about 4 KB) is wiped before the
 function returns. A verify compares the two hashes in constant time.
@@ -18,17 +18,15 @@ bytes, fresh for every password, from `crypto.getRandomValues`, and the hash
 carries it, so you store only the hash. `bcryptVerify(password, hash)` answers
 whether the password is the one the hash was made from.
 
-The examples on this page build with
-[`--allow-panics`](cli.md#asking-what-a-program-can-do).
-`nish/crypto/bcrypt` keeps panic sites no proof removes yet, so a call to it
-is refused by default until the standard library is made panic-free, and
-`crypto.getRandomValues` exits the program when the system has no random
-bytes to give, a check no proof removes. The indexes and sums in the later
-examples build under the default once a guard proves each, such as
-`i < xs.length` before an index.
+`nish/crypto/bcrypt` and `nish/crypto/bcrypt-batch` keep no panic sites,
+so a program that only calls them builds under the default.
+[`crypto.getRandomValues`](standard-library.md#random-bytes-for-keys-cryptogetrandomvalues)
+answers a `Result` rather than exiting when the system has no random bytes to
+give, so the first example draws its salt and reports the failure itself, and
+builds under the default too. The second bounds how many salts it draws and
+where a salt starts before it sums or indexes with them.
 
-<!-- allow-panics: calls a file or entropy builtin that exits on failure; calls `std/crypto/bcrypt.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { bcryptHash, bcryptVerify } from "nish/crypto/bcrypt";
 import { Secret, secret, wipe } from "nish:secret";
@@ -43,9 +41,12 @@ const bytesOf = (text: string): u8[] => {
 
 export const main = (): i32 => {
   // At sign-up: a fresh salt, and the hash goes in the database.
-  const typed: Secret<u8[]> = secret(bytesOf("correct horse"));
   const salt: u8[] = new Array<u8>(16);
-  crypto.getRandomValues(salt);
+  if (crypto.getRandomValues(salt).isErr()) {
+    console.log("no random bytes for a salt");
+    return 1;
+  }
+  const typed: Secret<u8[]> = secret(bytesOf("correct horse"));
   const made: Result<string, string> = bcryptHash(typed, salt, 10);
   wipe(typed);
   if (made.isErr()) {
@@ -122,7 +123,7 @@ the thread that opened the scope waits for the slowest hash rather than for
 all of them in turn. Here three sign-ups that arrived together are hashed side
 by side, given a free core for each:
 
-<!-- allow-panics: builds an array whose length it does not bound; calls a file or entropy builtin that exits on failure; indexes an array without a guard the checker reads; does integer arithmetic nothing bounds; calls `std/crypto/bcrypt.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: spawns into slots 1 and 2 of a three-element array, which no guard the checker reads proves in range after the spawn before them yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { bcryptHash } from "nish/crypto/bcrypt";
@@ -138,17 +139,32 @@ const bytesOf = (text: string): u8[] => {
 };
 
 // A fresh salt for each password, drawn on the calling thread.
+// One call draws for at most 1024 passwords.
 const freshSalts = (n: i32): u8[] => {
-  const salts: u8[] = new Array<u8>(16 * n);
-  crypto.getRandomValues(salts);
+  if (n < 0 || n > 1024) {
+    return [];
+  }
+  const size: i32 = 16 * n;
+  const salts: u8[] = new Array<u8>(size);
+  if (crypto.getRandomValues(salts).isErr()) {
+    return [];
+  }
   return salts;
 };
 
 // One password's hash under the salt at `at`: the task's whole job.
 const hashAt = (password: Secret<u8[]>, salts: u8[], at: i32): string => {
+  // A salt past those of 1024 passwords, or one the salts end before, is none.
+  if (at < 0 || at > 16384) {
+    return "";
+  }
   const salt: u8[] = new Array<u8>(16);
   for (let i: i32 = 0; i < 16; i++) {
-    salt[i] = salts[at + i];
+    const k: i32 = at + i;
+    if (k >= salts.length) {
+      return "";
+    }
+    salt[i] = salts[k];
   }
   const made = bcryptHash(password, salt, 10);
   return made.isErr() ? "" : made.value;
@@ -216,8 +232,7 @@ each width from one to six on throwaway passwords and returns the fastest. It
 takes a few tens of milliseconds and keeps nothing, so call it once, at
 startup, and keep the answer:
 
-<!-- allow-panics: calls `std/crypto/bcrypt.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { bcryptCalibrate } from "nish/crypto/bcrypt";
 
@@ -246,8 +261,10 @@ itself. `nish/crypto/bcrypt-batch` holds them until it can:
   `availableParallelism()` cores.
 - `verify(password, hash, now)` and `hash(password, salt, now)` queue a
   request that arrived at `now` (`monotonicNanos()`) and answer its ticket.
-  The batcher keeps its own copy of the password; wipe yours as you would
-  after `bcryptVerify`.
+  Tickets count up from 0 and wrap back to 0 after 2^31 − 1, so match an
+  answer to its request by ticket, but do not assume a later request has
+  a larger one. The batcher keeps its own copy of the password; wipe yours
+  as you would after `bcryptVerify`.
 - `waitNanos(now)` is how long the server may wait for more logins before a
   run is due: 0 when one is, -1 when nothing is queued.
 - `run(now)` sends the work that is due, as `bcryptVerifyN` and `bcryptHashN`
@@ -256,8 +273,7 @@ itself. `nish/crypto/bcrypt-batch` holds them until it can:
   for one that was an `Err`. A run is due when `width` requests are queued or
   the oldest has waited `holdNanos`.
 
-<!-- allow-panics: does integer arithmetic nothing bounds; calls `std/crypto/bcrypt.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { bcryptCalibrate, bcryptHash } from "nish/crypto/bcrypt";
 import { BcryptAnswer, BcryptBatchConfig, BcryptBatcher, bcryptBatcher } from "nish/crypto/bcrypt-batch";

@@ -3,19 +3,13 @@
 A class is a record with a constructor and methods; an interface is a record
 with fields only. Neither has a hidden header, a vtable or a parent: a class
 is laid out exactly as the same struct would be in C. The normative rules are
-in the reference's [Classes](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#classes) and
-[Interfaces and object literals](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#interfaces-and-object-literals)
+in the reference's [Classes](../../reference/language/declarations.md#classes) and
+[Interfaces and object literals](../../reference/language/declarations.md#interfaces-and-object-literals)
 sections.
 
 ## Classes
 
-Several examples on this page do `i32` arithmetic nothing bounds, so the
-compiler cannot prove it fits and they build with
-[`--allow-panics`](../using-nish/cli.md#asking-what-a-program-can-do); bounding the operands,
-as the compile error suggests, builds them under the default.
-
-<!-- allow-panics: does integer arithmetic nothing bounds -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 class Counter {
   name: string;
@@ -25,8 +19,13 @@ class Counter {
     this.name = name;
   }
 
-  bump(by: i32): void {
-    this.count = this.count + by;
+  bump(by: i32): boolean {
+    const count = this.count;
+    if (by < 0 || by > 1000 || count > 1000000) {
+      return false;
+    }
+    this.count = count + by;
+    return true;
   }
 
   describe(): string {
@@ -42,6 +41,9 @@ export const main = (): i32 => {
   return 0;
 };
 ```
+
+`bump` tests a local copy of the field, not `this.count` itself: the compiler
+reads a test of a local, and that test is what proves the sum fits an `i32`.
 
 - **Every field has a type annotation.** A field initializer, like
   `count: i32 = 0`, is a literal, an empty array (`items: i32[] = []`) or a
@@ -120,30 +122,120 @@ export const main = (): i32 => {
 An interface describes a record by its fields — no methods. You create one
 with an object literal, which takes its type from where it is written (an
 annotation, a parameter, a return type) and must set every field exactly
-once:
+once, except one with a default:
 
-<!-- allow-panics: does integer arithmetic nothing bounds -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 interface Point {
   x: i32;
   y: i32;
 }
 
-const add = (a: Point, b: Point): Point => ({ x: a.x + b.x, y: a.y + b.y });
+const corner = (a: Point, b: Point): Point => ({ x: a.x, y: b.y });
 
 export const main = (): i32 => {
   const p: Point = { x: 1, y: 2 };
-  const q = add(p, { x: 10, y: 20 });
-  console.log(`${q.x} ${q.y}`);   // 11 22
+  const q = corner(p, { x: 10, y: 20 });
+  console.log(`${q.x} ${q.y}`);   // 1 20
   return 0;
 };
 ```
 
 Behaviour that belongs to an interface is a top-level function that takes
-it, as `add` does here. An object literal has fields only: no methods and
+it, as `corner` does here. An object literal has fields only: no methods and
 no computed keys. It may spread another record into itself, as the next
 section shows.
+
+### A field with a default
+
+A class field marked `?` may be given a default with `=`. An object literal
+can then leave that field out, and it holds the default; one it sets, by
+name or through a spread, keeps the value it was given. This is how an
+options record reads at the call: a caller writes only the options it
+changes.
+
+<!-- nish:ok -->
+```ts
+class Format {
+  width?: i32 = 8;
+  fill?: string = " ";
+  text: string = "";
+}
+
+const pad = (f: Format): string => {
+  let out = f.text;
+  while (out.length < f.width) {
+    out = f.fill + out;
+  }
+  return out;
+};
+
+export const main = (): i32 => {
+  console.log(pad({ text: "42" }));
+  console.log(pad({ text: "42", fill: "0" }));
+  return 0;
+};
+```
+
+The `?` does not make the field `undefined`: it always holds a value, the
+default unless the literal set it, so `f.width` above is an `i32`. TypeScript
+reads the same source differently: under `tsc --strict` the field is
+`i32 | undefined`, and `out.length < f.width` is an error (TS18048). Code
+that must also check under `tsc` writes the read `f.width!` (see
+[Asserting a default field](#asserting-a-default-field) below). `nish --emit-ts` keeps the `?`
+and writes every default a literal left out, so the program behaves the same
+under Node. A field without `?` must still be named
+in every literal, even with an initializer, since that initializer is what
+`new` stores. The default is a literal: a number, a string, `true`, `false`
+or `null`. Each literal that leaves the field out stores that same value, so
+an array, a `new` or a call, which would be one shared object or would run
+at every literal, is refused (NL2849):
+
+<!-- nish:err NL2849 -->
+```ts
+class Batch {
+  items?: i32[] = [];
+}
+```
+
+`--emit-ts` fills the defaults into each literal that left them out, so the
+program reads the same values under Node.
+
+### Asserting a default field
+
+Since the field always holds a value, Nish accepts TypeScript's non-null
+assertion on its read: `f.width!` is the same `i32` as `f.width`, compiles
+to the same code, and tells `tsc --strict` what Nish already knows, so the
+source checks under both. `nish --emit-ts` keeps the `!`.
+
+<!-- nish:ok -->
+```ts
+class Format {
+  width?: i32 = 8;
+  text: string = "";
+}
+
+const fits = (f: Format): boolean => f.text.length <= f.width!;
+
+export const main = (): i32 => {
+  console.log(`${fits({ text: "42" })}`);
+  return 0;
+};
+```
+
+The `!` is accepted only where Nish can prove the value is there: a read,
+with `.`, of an optional field that has a default. Anywhere else it would
+be a promise the compiler cannot check, so it is refused, and a nullable
+value is narrowed with `=== null` instead:
+
+<!-- nish:err NL2850 -->
+```ts
+class Node {
+  value: i32 = 0;
+}
+
+const valueOf = (n: Node | null): i32 => n!.value;
+```
 
 ### A record type always has a name
 
@@ -250,7 +342,7 @@ export const main = (): i32 => {
 A class instance spreads its fields and none of its methods, as it does under
 Node; the target must be a type with fields alone. The full rules are in
 [LANGUAGE.md → Interfaces and object
-literals](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#interfaces-and-object-literals).
+literals](../../reference/language/declarations.md#interfaces-and-object-literals).
 
 ## `implements`
 
@@ -260,8 +352,7 @@ them. A `C` is then accepted anywhere an `I` is expected. This is the only
 widening between class and interface types, and it goes one way: nothing
 turns an `I` back into a `C`.
 
-<!-- allow-panics: does integer arithmetic nothing bounds -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 interface Shape {
   width: i32;
@@ -288,7 +379,7 @@ class Frame implements Shape {
   }
 }
 
-const area = (s: Shape): i32 => s.width * s.height;
+const area = (s: Shape): i64 => toI64(s.width) * toI64(s.height);
 
 export const main = (): i32 => {
   console.log(`${area(new Rect(3, 4))}`);        // 12

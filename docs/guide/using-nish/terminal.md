@@ -23,15 +23,22 @@ called whenever a frame may go out, and draws into the frame's `screen` (text
 cells) and `framebuffer` (pixels, when the options ask for one). This program
 bounces a square across the screen until you press `q`.
 
-The examples on this page build with
-[`--allow-panics`](cli.md#asking-what-a-program-can-do): they index arrays,
-slice buffers and move positions by sums the compiler cannot prove in range,
-and the `nish/term` code they reach keeps panic sites no proof removes yet. A
-guard such as `i < xs.length` before an index, or a bound on a position,
-proves your own code; the slices and the library calls build under the
-default once the standard library is made panic-free.
+The first example builds with
+[`--allow-panics`](cli.md#asking-what-a-program-can-do): the `nish/term` code
+it reaches keeps panic sites no proof removes yet, and it negates a step read
+from a field, whose lower bound the checker does not read from a guard yet.
+`nish/term-probe`, `nish/term-rate` and `nish/term-io` keep none of their
+own: what is left is in `nish/term-pixels`, the panics a negative or too large
+size, a zero scale, a bad image id or a framebuffer whose `pixels` no longer
+holds `width × height` trips, the slice that turns its bytes into text and a
+check of the Sixel register array it sizes itself. `tryFramebuffer` and
+`tryResize` answer a bad size with an `Err` instead; the rest wait for
+`Framebuffer`'s fields to become private in a later release. The rest of its code bounds each position before it
+moves or draws one, and the size example tests `size.length` before it reads
+a pair; the library calls build under the default once the standard library
+is made panic-free.
 
-<!-- allow-panics: does integer arithmetic nothing bounds; indexes an array without a guard the checker reads; calls `std/term.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: negates and subtracts a step read from a field, whose lower bound no guard the checker reads proves yet; calls `std/term-pixels.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { ACTION_PRESS, ATTR_NONE, COLOR_DEFAULT, EVENT_KEY, KEY_CHAR } from "nish/term";
@@ -48,18 +55,30 @@ const update = (b: Ball, input: TermInput): boolean => {
       return false; // q
     }
   }
-  if (b.x + b.dx < 0 || b.x + b.dx > 80) {
-    b.dx = -b.dx;
+  const x: i32 = b.x;
+  const dx: i32 = b.dx;
+  // The ball stays in columns 0 to 80 and moves one a step: anything else
+  // is a state these steps never make, so it ends the loop.
+  if (x < 0 || x > 80 || dx < -1 || dx > 1) {
+    return false;
   }
-  b.x = b.x + b.dx;
+  if (x + dx < 0 || x + dx > 80) {
+    b.dx = -dx; // bounce
+    b.x = x - dx;
+  } else {
+    b.x = x + dx;
+  }
   return true;
 };
 
 const render = (b: Ball, frame: Frame): void => {
   frame.framebuffer.fill(0x102040);
-  for (let y = 40; y < 50; y++) {
-    for (let x = b.x; x < b.x + 10; x++) {
-      frame.framebuffer.set(x, y, 0xffcc00);
+  const left: i32 = b.x;
+  if (left >= 0 && left <= 80) {
+    for (let y = 40; y < 50; y++) {
+      for (let x = left; x < left + 10; x++) {
+        frame.framebuffer.set(x, y, 0xffcc00);
+      }
     }
   }
   frame.screen.clear(COLOR_DEFAULT);
@@ -245,14 +264,14 @@ functions:
 - `setTerminalRestore` sets the bytes the program leaves the terminal with.
 
 The rules are in the reference, under
-[`nish:term`](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#nishterm-terminal-input). It reads the
+[`nish:term`](../../reference/language/builtins.md#nishterm-terminal-input). It reads the
 terminal; drawing on it is the standard library's
 [`nish/term`](standard-library.md#nishterm), whose `KeyDecoder` turns the
 bytes `readStdin` returns into key events.
 
 Every function is also a global, as every `nish:` export is, but importing
 them says where they come from. A program that calls any of them carries the
-`tty` [capability](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#capabilities), not `net`; `nish run
+`tty` [capability](../../reference/language/builtins.md#capabilities), not `net`; `nish run
 --capabilities` shows it.
 
 ## Errors are numbers
@@ -335,8 +354,7 @@ This program prints the number of each key you press. It stops on `q`, on
 Ctrl-D, or when stdin ends or fails. Run it in a terminal and press an arrow key to see
 its three bytes.
 
-<!-- allow-panics: slices with bounds it does not test -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { isTerminal, readStdin, setRawMode, waitStdin } from "nish:term";
 
@@ -406,13 +424,15 @@ undone them all itself. It answers `0`, `-25` when stdout is not a terminal
 `terminalSize()` answers a new pair each time you call it. Call it again on
 each frame to notice when the window is resized.
 
-<!-- allow-panics: indexes an array without a guard the checker reads -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { isTerminal, terminalSize } from "nish:term";
 
 export const main = (): i32 => {
   const size = terminalSize();
+  if (size.length < 2) {
+    return 1;
+  }
   if (size[0] < 0) {
     console.log(`not a terminal (${size[0]})`);
     return 0;

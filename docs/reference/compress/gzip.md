@@ -8,8 +8,10 @@ The gzip file format (RFC 1952) around `nish/compress/deflate`: a ten-byte heade
 import {
   GZIP_END,
   GZIP_ERR_CRC,
+  GZIP_ERR_FINISHED,
   GZIP_ERR_HEADER,
   GZIP_ERR_SIZE,
+  GZIP_ERR_WINDOW,
   GZIP_NEED_INPUT,
   GzipCompressor,
   GzipDecompressor,
@@ -112,6 +114,9 @@ last member are read as another member's header, so trailing garbage is
 refused, not ignored: two or more bytes without the `1f 8b` magic are
 `GZIP_ERR_HEADER`, while a single byte, or fewer than 10 that start with
 `1f 8b`, is `DEFLATE_ERR_TRUNCATED`. The `limit` bounds the whole output.
+A window outside its array is `GZIP_ERR_WINDOW`, with nothing read or
+written (`decompressRange` answers `DEFLATE_ERR_WINDOW`, as the deflate
+decoders do).
 
 </scalar-detail>
 
@@ -182,14 +187,14 @@ How hard to compress, 0 to 9; another level panics.
 <scalar-field name="returns" type="i32">
 
 The index in `out` one past the member's last byte, or
-  `DEFLATE_NO_ROOM`, as `GzipCompressor.compress` answers.
+  `DEFLATE_NO_ROOM` or `GZIP_ERR_WINDOW`, as `GzipCompressor.compress` answers.
 
 </scalar-field>
 
 ### gzipDecompress
 
 `GzipDecompressor.decompress`, building the decompressor for this call
-alone.
+alone. A negative `limit` panics: a caller contract, as `decompress`'s is.
 
 ```ts
 const gzipDecompress: (
@@ -241,7 +246,7 @@ The most bytes of data to accept over all the members.
 <scalar-field name="returns" type="i32">
 
 The index in `out` one past the data's last byte, or a negative
-  code, as `GzipDecompressor.decompress` answers.
+  code (`GZIP_ERR_WINDOW` among them), as `GzipDecompressor.decompress` answers.
 
 </scalar-field>
 
@@ -263,7 +268,8 @@ The length of the input, in bytes; a negative `n` answers the
 <scalar-field name="returns" type="i32">
 
 A size in bytes, not a position: a `room` of this many always
-  holds the member.
+  holds the member. Or `DEFLATE_NO_ROOM` when `n` is over 1,908,874,323,
+  where the size is more than 2^31 - 1 and no array holds it.
 
 </scalar-field>
 
@@ -281,7 +287,7 @@ class GzipCompressor
 | Member | |
 | --- | --- |
 | `new GzipCompressor(level: i32)` | A compressor at `level`, 0 to 9 (`DEFLATE_FAST`, `DEFLATE_DEFAULT`, ...); another level panics. |
-| `compress(src: u8[], off: i32, len: i32, out: u8[], at: i32): i32` | Compresses `src[off .. off + len)` into `out` from `at` as one gzip member, and answers where it ends, or `DEFLATE_NO_ROOM` (-1) when `out` cannot hold it; `compressBound(len)` bytes always can. A window outside its array panics. Allocates nothing. |
+| `compress(src: u8[], off: i32, len: i32, out: u8[], at: i32): i32` | Compresses `src[off .. off + len)` into `out` from `at` as one gzip member, and answers where it ends, or `DEFLATE_NO_ROOM` (-1) when `out` cannot hold it; `compressBound(len)` bytes always can. A window outside its array is `GZIP_ERR_WINDOW`. Allocates nothing. |
 
 ### GzipDecompressor
 
@@ -295,7 +301,7 @@ class GzipDecompressor
 | Member | |
 | --- | --- |
 | `new GzipDecompressor()` | Builds the tables. |
-| `decompress(src: u8[], off: i32, len: i32, out: u8[], at: i32, limit: i32): i32` | Decompresses every member of `src[off .. off + len)` into `out` from `at`, writing at most `limit` bytes and never past `out`'s end, and answers where the output ends; or `DEFLATE_ERR_OUTPUT_LIMIT` when the data is longer, `GZIP_ERR_HEADER`, `GZIP_ERR_CRC`, `GZIP_ERR_SIZE`, `DEFLATE_ERR_TRUNCATED` or another `DEFLATE_ERR_*` for a malformed stream. An empty input is truncated. A window outside its array, or a negative `limit`, panics. Allocates nothing. |
+| `decompress(src: u8[], off: i32, len: i32, out: u8[], at: i32, limit: i32): i32` | Decompresses every member of `src[off .. off + len)` into `out` from `at`, writing at most `limit` bytes and never past `out`'s end, and answers where the output ends; or `DEFLATE_ERR_OUTPUT_LIMIT` when the data is longer, `GZIP_ERR_HEADER`, `GZIP_ERR_CRC`, `GZIP_ERR_SIZE`, `DEFLATE_ERR_TRUNCATED` or another `DEFLATE_ERR_*` for a malformed stream. An empty input is truncated. A window outside its array is `GZIP_ERR_WINDOW`, with nothing written. A negative `limit` panics: a caller contract, so a constant `limit`, or one behind the caller's own `limit >= 0` test, proves it at the call (`decompressRange` answers it instead). Allocates nothing. |
 
 ### GzipFixedCompressor
 
@@ -310,7 +316,7 @@ class GzipFixedCompressor
 | Member | |
 | --- | --- |
 | `new GzipFixedCompressor()` | Builds the tables. |
-| `compress(src: u8[], off: i32, len: i32, out: u8[], at: i32, room: i32): i32` | Compresses `src[off .. off + len)` into `out[at .. at + room)` as one gzip member, and answers where it ends, or `DEFLATE_NO_ROOM` (-1) as soon as it would need more than `room` bytes, so a caller passing the most it will take stops early on an input that does not shrink. `gzipFixedBound(len)` always fits. A window outside its array panics. Allocates nothing. |
+| `compress(src: u8[], off: i32, len: i32, out: u8[], at: i32, room: i32): i32` | Compresses `src[off .. off + len)` into `out[at .. at + room)` as one gzip member, and answers where it ends, or `DEFLATE_NO_ROOM` (-1) as soon as it would need more than `room` bytes, so a caller passing the most it will take stops early on an input that does not shrink. `gzipFixedBound(len)` always fits. A window outside its array is `GZIP_ERR_WINDOW`. Allocates nothing. |
 
 ### GzipReader
 
@@ -334,11 +340,11 @@ class GzipReader
 | `new GzipReader(limit: i64)` | A reader that refuses more than `limit` decoded bytes in all; a negative `limit` panics. It is ready for a first body without a call to `start`. |
 | `commit(n: i32): void` | Takes `n` bytes copied into `inputBuffer()` at `inputEnd()`; more than `inputRoom()` panics. |
 | `endInput(): void` | Says that no input follows what has been given. |
-| `feed(src: u8[], off: i32, len: i32): i32` | Copies as much of `src[off .. off + len)` as fits and answers how much. A window outside `src` panics. |
+| `feed(src: u8[], off: i32, len: i32): i32` | Copies as much of `src[off .. off + len)` as fits and answers how much. A window outside `src` is `GZIP_ERR_WINDOW`, with nothing taken. |
 | `inputBuffer(): u8[]` | The buffer to copy input into, from `inputEnd()` for at most `inputRoom()` bytes; then `commit` how many were copied. It may first move the input not yet decoded to the front, so read `inputEnd()` after this call. |
 | `inputEnd(): i32` | Where new input goes in `inputBuffer()`. |
 | `inputRoom(): i32` | How many bytes `inputBuffer()` has room for, from `inputEnd()`. Like `inputBuffer()`, it may first move the input not yet decoded to the front. |
-| `read(out: u8[], at: i32, max: i32): i32` | Copies up to `max` decoded bytes into `out` from `at` and answers how many (at least 1; `max` is at least 1), or `GZIP_NEED_INPUT` when it needs more input first, `GZIP_END` once the body has ended, or a negative error, after which it answers that error again until `start`. A window outside `out` panics. |
+| `read(out: u8[], at: i32, max: i32): i32` | Copies up to `max` decoded bytes into `out` from `at` and answers how many (at least 1), or `GZIP_NEED_INPUT` when it needs more input first, `GZIP_END` once the body has ended, or a negative error, after which it answers that error again until `start`. A window outside `out` is `GZIP_ERR_WINDOW`, with nothing copied and the reader unchanged. A `max` below 1 panics: a caller contract, so a constant `max`, or one behind the caller's own `max >= 1` test, proves it at the call. |
 | `start(): void` | Begins a new body, dropping any input and output left over. |
 
 ### GzipWriter
@@ -349,8 +355,10 @@ It buffers up to 64 KB of input (and 32 KB of history to match against),
 compressing whenever that fills, so output arrives in bursts. Every call
 writes into a caller window and answers where its output ends, or
 `DEFLATE_NO_ROOM` when the window is shorter than `bound(len)`, the most
-that call can produce; nothing is consumed then. About 430 KB, allocated
-once; `start` begins the next body.
+that call can produce; nothing is consumed then. After `finish`, and
+after a call whose output overran `bound`, every call answers
+`GZIP_ERR_FINISHED` until `start`. About 430 KB, allocated once; `start`
+begins the next body.
 
 ```ts
 class GzipWriter
@@ -360,10 +368,10 @@ class GzipWriter
 | --- | --- |
 | `new GzipWriter(level: i32)` | A writer at `level`, 0 to 9; another level panics. It is ready for a first body without a call to `start`. |
 | `bound(len: i32): i32` | The most bytes a `write` of `len` bytes, or a `flush` or `finish` after it, can produce. Less than 64 KB is pending before the call, and the call compresses once per 64 KB pending: `deflateBound` of all of it, with the constant part of `deflateBound` again for each compression after the first. |
-| `finish(out: u8[], at: i32): i32` | Compresses everything pending as the final block and writes the trailer; answers the new end of `out`, or `DEFLATE_NO_ROOM` below `bound(0)`. `start` begins another body; until then `write`, `flush` and `finish` panic, as does a window outside `out`. |
-| `flush(out: u8[], at: i32): i32` | Compresses everything pending and ends with an empty stored block, so a reader can decode every byte written so far (zlib's `Z_SYNC_FLUSH`). Answers the new end of `out`, or `DEFLATE_NO_ROOM` below `bound(0)`. Flushing after `finish` panics, as does a window outside `out`. |
+| `finish(out: u8[], at: i32): i32` | Compresses everything pending as the final block and writes the trailer; answers the new end of `out`, or `DEFLATE_NO_ROOM` below `bound(0)`. `start` begins another body; until then `write`, `flush` and `finish` answer `GZIP_ERR_FINISHED`. A window outside `out` answers `GZIP_ERR_WINDOW`, with nothing written. |
+| `flush(out: u8[], at: i32): i32` | Compresses everything pending and ends with an empty stored block, so a reader can decode every byte written so far (zlib's `Z_SYNC_FLUSH`). Answers the new end of `out`, or `DEFLATE_NO_ROOM` below `bound(0)`. Flushing after `finish` answers `GZIP_ERR_FINISHED`; a window outside `out` answers `GZIP_ERR_WINDOW`, with nothing written. |
 | `start(): void` | Begins a new body: the next output starts with a header. |
-| `write(src: u8[], off: i32, len: i32, out: u8[], at: i32): i32` | Takes `src[off .. off + len)` and answers where the output it produced in `out` from `at` ends (often `at`: input waits until 64 KB are pending), or `DEFLATE_NO_ROOM` when `out` has less than `bound(len)` bytes from `at`. Writing after `finish` panics, as does a window outside its array. |
+| `write(src: u8[], off: i32, len: i32, out: u8[], at: i32): i32` | Takes `src[off .. off + len)` and answers where the output it produced in `out` from `at` ends (often `at`: input waits until 64 KB are pending), or `DEFLATE_NO_ROOM` when `out` has less than `bound(len)` bytes from `at`. Writing after `finish` answers `GZIP_ERR_FINISHED`; a window outside its array answers `GZIP_ERR_WINDOW`, with nothing taken or written. |
 
 ## Constants
 
@@ -385,6 +393,19 @@ The trailer's CRC-32 is not the CRC-32 of the data.
 
 </scalar-card>
 
+<scalar-card title="-20" icon="phosphor/regular/hash">
+
+`GZIP_ERR_FINISHED: i32`
+
+`GzipWriter`: the body is finished, so `write`, `flush` and `finish` take
+nothing more until `start` begins another. Answered after `finish` has
+returned the trailer, and from a call whose compression overran the room
+`bound` promised, which leaves the body cut short: its output so far is
+not a gzip member. Codes from -16 to -19 are left to
+`nish/compress/deflate`.
+
+</scalar-card>
+
 <scalar-card title="-9" icon="phosphor/regular/hash">
 
 `GZIP_ERR_HEADER: i32`
@@ -398,6 +419,18 @@ A gzip header that is not one: the wrong magic, a method other than DEFLATE, a r
 `GZIP_ERR_SIZE: i32`
 
 The trailer's length is not the data's length mod 2^32.
+
+</scalar-card>
+
+<scalar-card title="-21" icon="phosphor/regular/hash">
+
+`GZIP_ERR_WINDOW: i32`
+
+A window outside its array, answered with nothing read or written by
+`GzipCompressor.compress`, `GzipFixedCompressor.compress`,
+`GzipDecompressor.decompress`, `GzipWriter.write`, `flush` and `finish`,
+and `GzipReader.feed` and `read`. It changes no state: the call may be
+made again with a window that fits.
 
 </scalar-card>
 

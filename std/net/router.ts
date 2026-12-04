@@ -14,7 +14,9 @@
  *
  * Nish has no function values, so a route is the index `add` answered, 0 for
  * the first and one more for each after, and the program dispatches on it
- * with `switch`, whose labels are module constants. A parameter is answered as a
+ * with `switch`, whose labels are module constants. `addRoute` answers the
+ * same index inside a `RouteHandle`, which `use`, `paramCount` and
+ * `HttpServer.streamBody` take, so a bare number is no route to them. A parameter is answered as a
  * `[start, end)` pair of offsets into the target, never as a copy, and
  * `routerDecode` percent-decodes one of them into a buffer the caller owns.
  *
@@ -63,8 +65,8 @@
  * Every other read is checked.
  *
  * **Steps run before and after route bodies.** `step` names a step, 0 for the
- * first, and `use` binds it to a route — or to the requests no route answers,
- * `ROUTER_NOT_FOUND` and `ROUTER_METHOD_NOT_ALLOWED` — while the table is
+ * first, and `use` binds it to a route `addRoute` named — or to the requests
+ * no route answers, `notFound()` and `methodNotAllowed()` — while the table is
  * built; `steps` answers a route's set as one bit per step, which
  * `nish/net/handler` and `nish/net/http-server` read to hand the program each
  * step's id (`docs/wp43-http-app-layer.md` §4, stage 5). A route bound to no
@@ -117,8 +119,49 @@ const ROUTER_PARAM: i32 = 1
 const ROUTER_WILD: i32 = 2
 
 /**
+ * One node of a `Router`'s tree. A record, so the tree is one array and a
+ * node index is checked against one length, whichever field it reads.
+ */
+interface RouterNode {
+  /** Its first literal child, or -1; siblings chain through `nextSibling`. */
+  firstChild: i32
+  /** The next literal child of its parent, or -1. */
+  nextSibling: i32
+  /** Its literal label, `labels[labelStart .. labelEnd)`; empty for a parameter or `*` node. */
+  labelStart: i32
+  labelEnd: i32
+  /** Its parameter child, or -1; one per node, since names take no part in matching. */
+  paramChild: i32
+  /** Its `*` child, or -1. */
+  wildChild: i32
+  /** The first route ending here, or -1; routes chain through `RouterRoute.next`. */
+  firstEndpoint: i32
+}
+
+/** One route of a `Router`, a record for the same reason as `RouterNode`. */
+interface RouterRoute {
+  /** Its method's index into `methodStart`. */
+  method: i32
+  /** The next route ending at its node, or -1. */
+  next: i32
+  /** Its parameter pairs. */
+  params: i32
+  /** Its path, `staticPaths[pathStart .. pathEnd)`, and the hash of its method and path; zeros unless it is static. */
+  pathStart: i32
+  pathEnd: i32
+  hash: u32
+}
+
+/** A `[start, end)` range of the target: one segment's span, or one pair `match` found. */
+interface RouterSpan {
+  start: i32
+  end: i32
+}
+
+/**
  * What a `Router` holds and refuses past. Each field has a default a server
- * can use as it is; the constructor panics on a value no table could work with.
+ * can use as it is; the constructor panics on a value no table could work with, and
+ * `routerChecked` refuses one.
  */
 export class RouterLimits {
   /** The longest pattern, in bytes (1 to 65536). */
@@ -134,31 +177,76 @@ export class RouterLimits {
 }
 
 /**
+ * What only this module can make, so only `Router` builds a `RouteHandle`:
+ * it is not exported, and its method keeps an object literal from standing
+ * in for one, so `new RouteHandle(...)` elsewhere is refused at build time
+ * (`tests/link/net_router_handle_` `forged`, `sealed`, `shaped`, `lookalike`).
+ * It stands in for a private constructor, which Nish accepts and ignores.
+ */
+class RouteSeal {
+  /**
+   * Nothing: the method is what makes `new` the one way to build a seal.
+   * @returns 0
+   */
+  sealed(): i32 {
+    return 0
+  }
+}
+
+/**
+ * A route `Router.addRoute` named, which `Router.use`, `Router.paramCount`
+ * and `HttpServer.streamBody` take: a bare index is no handle, so a route the
+ * program never named is refused at build time. Only `Router` makes one —
+ * `addRoute`, `notFound` and `methodNotAllowed` — since its constructor takes
+ * a seal no other module can build; and since it has a method, `added`, an
+ * object literal shaped like one is refused at build time wherever a handle
+ * is expected (`tests/link/net_router_handle_literal`). `id` is what `match`
+ * answers for the route, or the negative `ROUTER_*` code `addRoute` answered
+ * instead. A handle answers only for the router that made it; any other
+ * router binds nothing to it and counts no parameters for it.
+ */
+export class RouteHandle {
+  /** The router whose table holds the route. */
+  readonly router: Router
+  /** The route's index, which `match` answers, or a negative `ROUTER_*` code. */
+  readonly id: i32
+
+  /**
+   * Names `id` in `router`; only `Router` calls it, since no other module can
+   * make `_seal`, so a program takes its handles from `Router.addRoute`.
+   * @param _seal the seal only this module makes
+   * @param router the router whose table holds the route
+   * @param id the route's index, or a negative `ROUTER_*` code
+   */
+  constructor(_seal: RouteSeal, router: Router, id: i32) {
+    this.router = router
+    this.id = id
+  }
+
+  /**
+   * Whether the router added the route: false for the handle of a pattern
+   * `addRoute` refused and for `notFound` and `methodNotAllowed`, whose `id`
+   * is a negative `ROUTER_*` code.
+   * @returns true when `id` is a route's index
+   */
+  added(): boolean {
+    return this.id >= 0
+  }
+}
+
+/**
  * A route table: a tree whose edges are path segments, kept in flat arrays.
  * Node 0 is the root, the point before the first segment; a node at depth `d`
  * has consumed `d` segments.
  */
 export class Router {
   // References, then 32-bit fields: the order the layout packs without padding.
-  /** Per node: its first literal child, or -1; siblings chain through `nextSibling`. */
-  private firstChild: i32[]
-  /** Per node: the next literal child of its parent, or -1. */
-  private nextSibling: i32[]
-  /** Per node: its literal label, `labels[labelStart .. labelEnd)`; empty for a parameter or `*` node. */
-  private labelStart: i32[]
-  private labelEnd: i32[]
-  /** Per node: its parameter child, or -1; one per node, since names take no part in matching. */
-  private paramChild: i32[]
-  /** Per node: its `*` child, or -1. */
-  private wildChild: i32[]
-  /** Per node: the first route ending there, or -1; routes chain through `endpointNext`. */
-  private firstEndpoint: i32[]
+  /** The tree, the root at 0. */
+  private nodes: RouterNode[]
   /** Every literal label, back to back. */
   private labels: u8[]
-  /** Per route: its method's index into `methodStart`, the next route ending at its node, and its parameter pairs. */
-  private routeMethod: i32[]
-  private endpointNext: i32[]
-  private routeParams: i32[]
+  /** The routes, in the order `add` took them. */
+  private routeList: RouterRoute[]
   /** Per route: the steps `use` bound to it, bit `s` for step `s`. */
   private routeSteps: i32[]
   /**
@@ -167,10 +255,6 @@ export class Router {
    * within `ROUTER_PROBES` slots of the one its hash names.
    */
   private staticSlots: i32[]
-  /** Per route: the hash of its method and path, and its path `staticPaths[routePathStart .. routePathEnd)`; zeros unless it is static. */
-  private routeHash: u32[]
-  private routePathStart: i32[]
-  private routePathEnd: i32[]
   /** Every static route's path, back to back. */
   private staticPaths: u8[]
   /**
@@ -195,9 +279,8 @@ export class Router {
    */
   private methodKey: u64[]
   /** `match`'s scratch, sized by the constructor: each segment's span, then the pairs found so far. */
-  private segStart: i32[]
-  private segEnd: i32[]
-  private found: i32[]
+  private segs: RouterSpan[]
+  private found: RouterSpan[]
   /** `add`'s scratch: each pattern segment's kind and span in the pattern. */
   private patKind: i32[]
   private patStart: i32[]
@@ -236,6 +319,13 @@ export class Router {
   private foundCount: i32 = 0
   /** During a match: whether a route of another method ended at the path's end. */
   private otherMethod: boolean = false
+  /**
+   * Set by `enter` on a range outside its array, and cleared by the `match`
+   * that reads it: only then does `match` test the ranges again, to panic.
+   * One left set by `tryMatch` costs the next `match` that answers
+   * `ROUTER_NOT_FOUND` a test that passes.
+   */
+  private outside: boolean = false
   /** The nodes the last `match` visited: never more than `nodeCount()`, which the tests pin, and none when the exact-path table answered. */
   private visited: i32 = 0
 
@@ -244,48 +334,61 @@ export class Router {
    * @param limits the caps, copied out here, so changing them later has no effect on this table
    */
   constructor(limits: RouterLimits) {
-    routerLimit("maxPatternBytes", limits.maxPatternBytes, 1, 65536)
-    routerLimit("maxSegments", limits.maxSegments, 1, 256)
-    routerLimit("maxParams", limits.maxParams, 0, 256)
-    routerLimit("maxRoutes", limits.maxRoutes, 1, 1048576)
-    routerLimit("maxMethods", limits.maxMethods, 1, 64)
+    routerCheckLimits(limits)
     this.maxPatternBytes = limits.maxPatternBytes
     this.maxSegments = limits.maxSegments
     this.maxParams = limits.maxParams
     this.maxRoutes = limits.maxRoutes
     this.maxMethods = limits.maxMethods
-    this.firstChild = [-1]
-    this.nextSibling = [-1]
-    this.labelStart = [0]
-    this.labelEnd = [0]
-    this.paramChild = [-1]
-    this.wildChild = [-1]
-    this.firstEndpoint = [-1]
+    const root: RouterNode = {
+      firstChild: ROUTER_NONE,
+      nextSibling: ROUTER_NONE,
+      labelStart: toI32(0),
+      labelEnd: toI32(0),
+      paramChild: ROUTER_NONE,
+      wildChild: ROUTER_NONE,
+      firstEndpoint: ROUTER_NONE,
+    }
+    this.nodes = [root]
     this.labels = []
-    this.routeMethod = []
-    this.endpointNext = []
-    this.routeParams = []
+    this.routeList = []
     this.routeSteps = []
     this.staticSlots = [-1, -1, -1, -1, -1, -1, -1, -1]
-    this.routeHash = []
-    this.routePathStart = []
-    this.routePathEnd = []
     this.staticPaths = []
     this.methodBytes = []
     this.methodStart = []
     this.methodEnd = []
     this.methodKey = []
-    this.segStart = new Array<i32>(limits.maxSegments + 1)
-    this.segEnd = new Array<i32>(limits.maxSegments + 1)
-    this.found = new Array<i32>(2 * limits.maxParams)
-    this.patKind = new Array<i32>(limits.maxSegments)
-    this.patStart = new Array<i32>(limits.maxSegments)
-    this.patEnd = new Array<i32>(limits.maxSegments)
+    // routerCheckLimits holds both to at most 256; the clamps restate that where the
+    // prover reads it, so each length fits a `u16` and its sum cannot overflow.
+    let maxSegments: i32 = limits.maxSegments
+    if (maxSegments > 256) {
+      maxSegments = 256
+    }
+    let maxParams: i32 = limits.maxParams
+    if (maxParams < 0 || maxParams > 256) {
+      maxParams = 0
+    }
+    const segments: u16 = toU16(maxSegments)
+    // A span per segment and one past them, and a pair per parameter.
+    this.segs = []
+    for (let k: i32 = 0; k <= maxSegments; k++) {
+      const span: RouterSpan = { start: toI32(0), end: toI32(0) }
+      this.segs.push(span)
+    }
+    this.found = []
+    for (let k: i32 = 0; k < maxParams; k++) {
+      const pair: RouterSpan = { start: toI32(0), end: toI32(0) }
+      this.found.push(pair)
+    }
+    this.patKind = new Array<i32>(segments)
+    this.patStart = new Array<i32>(segments)
+    this.patEnd = new Array<i32>(segments)
   }
 
   /** How many routes the table holds; the next `add` answers this index. */
   private routes(): i32 {
-    return toI32(this.routeMethod.length)
+    return toI32(this.routeList.length)
   }
 
   /**
@@ -293,19 +396,32 @@ export class Router {
    * @returns the node count, which grows only as `add` makes new segments
    */
   nodeCount(): i32 {
-    return toI32(this.firstChild.length)
+    return toI32(this.nodes.length)
   }
 
   /**
    * How many `[start, end)` pairs `route` answers: its parameters, and one more for a final `*`.
-   * @param route a route index `add` answered; panics on one the table does not hold
-   * @returns how many pairs `match` writes to `params` for that route, so half the slots it needs
+   * @param route a handle `addRoute` answered
+   * @returns how many pairs `match` writes to `params` for that route, so half the slots it needs, or -1 for a code, another router's handle or a route the table does not hold
    */
-  paramCount(route: i32): i32 {
-    if (route < 0 || route >= this.routes()) {
-      routerNoRoute(route, this.routes())
+  paramCount(route: RouteHandle): i32 {
+    if (route.router !== this) {
+      return -1
     }
-    return this.routeParams[route]
+    return this.tryParamCount(route.id)
+  }
+
+  /**
+   * `paramCount` for an index rather than a handle, such as what `match`
+   * answered: a route the table does not hold answers -1.
+   * @param route a route index `add` or `match` answered
+   * @returns how many pairs `match` writes to `params` for that route, or -1 for a route the table does not hold
+   */
+  tryParamCount(route: i32): i32 {
+    if (route >= 0 && route < toI32(this.routeList.length)) {
+      return this.routeList[route].params
+    }
+    return -1
   }
 
   /**
@@ -333,38 +449,68 @@ export class Router {
    * @returns the new step's id, or `ROUTER_FULL`
    */
   step(): i32 {
-    if (this.stepCount >= ROUTER_MAX_STEPS) {
+    const id: i32 = this.stepCount
+    if (id >= ROUTER_MAX_STEPS) {
       return ROUTER_FULL
     }
-    const id: i32 = this.stepCount
-    this.stepCount += 1
+    this.stepCount = id + 1
     return id
   }
 
   /**
    * Binds step `step` to `route`: every request `match` answers that route
-   * runs it. `ROUTER_NOT_FOUND` binds it to the requests no route matches, and
-   * `ROUTER_METHOD_NOT_ALLOWED` to those whose path only other methods'
-   * routes match. Binding a step twice binds it once. Panics on a route or a
-   * step the table does not hold.
-   * @param route a route index `add` answered, `ROUTER_NOT_FOUND` or `ROUTER_METHOD_NOT_ALLOWED`
+   * runs it. `notFound()` binds it to the requests no route matches, and
+   * `methodNotAllowed()` to those whose path only other methods' routes
+   * match. Binding a step twice binds it once. A step outside 0 to
+   * `ROUTER_MAX_STEPS - 1` is refused at build time where the caller cannot
+   * prove it is not; a step the table has not handed out, a code, another
+   * router's handle or a route the table does not hold binds nothing and
+   * answers false.
+   * @param route a handle `addRoute`, `notFound` or `methodNotAllowed` answered
    * @param step a step id `step` answered
+   * @returns true once the step is bound, false for a step or a route the table does not hold
    */
-  use(route: i32, step: i32): void {
-    if (step < 0 || step >= this.stepCount) {
-      panic(`Router.use: step ${step} is not one of the ${this.stepCount} the table names`)
+  use(route: RouteHandle, step: i32): boolean {
+    // A caller contract (`src/caller-contract.ts`): no step id `step`
+    // answers reaches `ROUTER_MAX_STEPS`.
+    if (step < 0 || step >= ROUTER_MAX_STEPS) {
+      panic(`Router.use: step ${step} is outside 0 to ${ROUTER_MAX_STEPS - 1}`)
     }
+    if (step >= this.stepCount || route.router !== this) {
+      return false
+    }
+    const id: i32 = route.id
     const bit: i32 = 1 << step
-    if (route === ROUTER_NOT_FOUND) {
+    if (id === ROUTER_NOT_FOUND) {
       this.missSteps = this.missSteps | bit
-    } else if (route === ROUTER_METHOD_NOT_ALLOWED) {
-      this.refusedSteps = this.refusedSteps | bit
-    } else {
-      if (route < 0 || route >= this.routes()) {
-        panic(`Router.use: route ${route} is not in a table of ${this.routes()}`)
-      }
-      this.routeSteps[route] = this.routeSteps[route] | bit
+      return true
     }
+    if (id === ROUTER_METHOD_NOT_ALLOWED) {
+      this.refusedSteps = this.refusedSteps | bit
+      return true
+    }
+    if (id < 0 || id >= this.routes() || id >= toI32(this.routeSteps.length)) {
+      return false
+    }
+    this.routeSteps[id] = this.routeSteps[id] | bit
+    return true
+  }
+
+  /**
+   * The handle for the requests no route matches, `ROUTER_NOT_FOUND`, for `use`.
+   * @returns a handle whose `id` is `ROUTER_NOT_FOUND`
+   */
+  notFound(): RouteHandle {
+    return new RouteHandle(new RouteSeal(), this, ROUTER_NOT_FOUND)
+  }
+
+  /**
+   * The handle for the requests whose path only other methods' routes match,
+   * `ROUTER_METHOD_NOT_ALLOWED`, for `use`.
+   * @returns a handle whose `id` is `ROUTER_METHOD_NOT_ALLOWED`
+   */
+  methodNotAllowed(): RouteHandle {
+    return new RouteHandle(new RouteSeal(), this, ROUTER_METHOD_NOT_ALLOWED)
   }
 
   /**
@@ -374,9 +520,21 @@ export class Router {
    */
   steps(route: i32): i32 {
     if (route >= 0) {
-      return route < this.routes() ? this.routeSteps[route] : 0
+      return route < toI32(this.routeSteps.length) ? this.routeSteps[route] : 0
     }
     return route === ROUTER_METHOD_NOT_ALLOWED ? this.refusedSteps : this.missSteps
+  }
+
+  /**
+   * `add`, answering a handle that `use`, `paramCount` and
+   * `HttpServer.streamBody` take: its `id` is the index `add` answers, which
+   * `match` answers for the route, or the negative `ROUTER_*` code.
+   * @param method the method the route answers, an HTTP token of 1 to 32 bytes such as `"GET"`
+   * @param pattern the path pattern, starting with `/`, with `:name` parameters and an optional final `*`
+   * @returns the route's handle, whose `id` is negative when the pattern was refused
+   */
+  addRoute(method: string, pattern: string): RouteHandle {
+    return new RouteHandle(new RouteSeal(), this, this.add(method, pattern))
   }
 
   /**
@@ -401,7 +559,7 @@ export class Router {
     if (length > this.maxPatternBytes) {
       return ROUTER_TOO_LONG
     }
-    if (length === 0 || toI32(pattern.charCodeAt(0)) !== 47) {
+    if (toI32(pattern.length) < 1 || toI32(pattern.charCodeAt(0)) !== 47) {
       return ROUTER_BAD_PATTERN
     }
     const count: i32 = this.splitPattern(pattern)
@@ -409,9 +567,14 @@ export class Router {
       return count
     }
     let params: i32 = 0
-    for (let k: i32 = 0; k < count; k++) {
+    for (let k: i32 = 0; k < count && k < toI32(this.patKind.length); k++) {
       if (this.patKind[k] !== ROUTER_LITERAL) {
-        params += 1
+        // Never true, `params` counting at most one per segment; a proof
+        // does not follow a loop, and the count needs this bound.
+        if (params < 0 || params > 1073741822) {
+          return ROUTER_TOO_LONG
+        }
+        params = params + 1
       }
     }
     if (params > this.maxParams) {
@@ -426,41 +589,55 @@ export class Router {
       depth += 1
     }
     const known: i32 = this.methodIndex(method)
-    if (node >= 0 && known >= 0) {
-      for (let e: i32 = this.firstEndpoint[node]; e >= 0; e = this.endpointNext[e]) {
-        if (this.routeMethod[e] === known) {
+    if (node >= 0 && node < toI32(this.nodes.length) && known >= 0) {
+      let e: i32 = this.nodes[node].firstEndpoint
+      while (e >= 0 && e < toI32(this.routeList.length)) {
+        if (this.routeList[e].method === known) {
           return ROUTER_DUPLICATE
         }
+        e = this.routeList[e].next
       }
     }
     if (this.routes() >= this.maxRoutes || (known < 0 && toI32(this.methodStart.length) >= this.maxMethods)) {
       return ROUTER_FULL
     }
+    // The statics are among the routes, which the constructor caps at 1048576
+    // and the test above keeps below `maxRoutes`, so this is never true; it is
+    // the bound the count below needs, read before anything is added.
+    const statics: i32 = this.statics
+    if (statics < 0 || statics > 1048575) {
+      return ROUTER_FULL
+    }
     let methodId: i32 = known
     if (methodId < 0) {
       methodId = toI32(this.methodStart.length)
-      this.methodStart.push(toI32(this.methodBytes.length))
+      const methodAt: i32 = toI32(this.methodBytes.length)
+      this.methodStart.push(methodAt)
       for (let k: i32 = 0; k < methodLength; k++) {
         this.methodBytes.push(toU8(toI32(method.charCodeAt(k))))
       }
       this.methodEnd.push(toI32(this.methodBytes.length))
-      this.methodKey.push(routerMethodKey(this.methodBytes, this.methodStart[methodId], methodLength))
+      this.methodKey.push(routerMethodKey(this.methodBytes, methodAt, methodLength))
     }
     node = 0
     for (let k: i32 = 0; k < count; k++) {
       const next: i32 = this.childFor(node, pattern, k)
       node = next >= 0 ? next : this.addChild(node, pattern, k)
     }
+    // Never true: `childFor` and `addChild` answer a node the tree holds. The
+    // test is what proves the endpoint reads below.
+    if (node < 0 || node >= toI32(this.nodes.length)) {
+      return ROUTER_FULL
+    }
     const route: i32 = this.routes()
-    this.routeMethod.push(methodId)
-    this.routeParams.push(params)
+    // The new route heads its node's endpoints; its next is the old head.
+    const head: i32 = this.nodes[node].firstEndpoint
+    this.nodes[node].firstEndpoint = route
     this.routeSteps.push(toI32(0))
-    this.endpointNext.push(this.firstEndpoint[node])
-    this.firstEndpoint[node] = route
     if (count > this.deepest) {
       this.deepest = count
     }
-    this.routePathStart.push(toI32(this.staticPaths.length))
+    const pathStart: i32 = toI32(this.staticPaths.length)
     let hash: u32 = routerHashOf(methodId)
     if (params === 0) {
       for (let k: i32 = 0; k < length; k++) {
@@ -469,14 +646,22 @@ export class Router {
         hash = routerHashWith(hash, c)
       }
     }
-    this.routePathEnd.push(toI32(this.staticPaths.length))
-    this.routeHash.push(hash)
+    const entry: RouterRoute = {
+      method: methodId,
+      next: head,
+      params: params,
+      pathStart: pathStart,
+      pathEnd: toI32(this.staticPaths.length),
+      hash: hash,
+    }
+    this.routeList.push(entry)
     if (params === 0) {
-      this.statics += 1
+      const held: i32 = statics + 1
+      this.statics = held
       if (length > this.staticLongest) {
         this.staticLongest = length
       }
-      if (4 * this.statics > toI32(this.staticSlots.length)) {
+      if (4 * held > toI32(this.staticSlots.length)) {
         this.growStatic()
       } else {
         this.fileStatic(route)
@@ -487,14 +672,22 @@ export class Router {
 
   /** Doubles the exact-path table and files every static route again, in the order they were added. */
   private growStatic(): void {
-    const slots: i32 = 2 * toI32(this.staticSlots.length)
-    this.staticSlots = new Array<i32>(slots)
-    for (let k: i32 = 0; k < slots; k++) {
-      this.staticSlots[k] = ROUTER_NONE
+    const now: i32 = toI32(this.staticSlots.length)
+    // The table grows at a quarter full and holds at most maxRoutes (2^20), so
+    // it never nears 2^30; past it, it stays as it is rather than overflow.
+    if (now > 1073741823) {
+      return
     }
+    const slots: i32 = 2 * now
+    // Built by pushes: the length can pass what a `u16` holds.
+    const table: i32[] = []
+    for (let k: i32 = 0; k < slots; k++) {
+      table.push(ROUTER_NONE)
+    }
+    this.staticSlots = table
     this.staticHeld = 0
-    for (let r: i32 = 0; r < this.routes(); r++) {
-      if (this.routeParams[r] === 0) {
+    for (let r: i32 = 0; r < toI32(this.routeList.length); r++) {
+      if (this.routeList[r].params === 0) {
         this.fileStatic(r)
       }
     }
@@ -506,12 +699,26 @@ export class Router {
    * holds every route, so one the table lacks is still answered.
    */
   private fileStatic(route: i32): void {
+    if (route < 0 || route >= toI32(this.routeList.length)) {
+      return
+    }
     const mask: i32 = toI32(this.staticSlots.length) - 1
-    let slot: i32 = routerSlot(this.routeHash[route], mask)
+    let slot: i32 = routerSlot(this.routeList[route].hash, mask)
     for (let probe: i32 = 0; probe < ROUTER_PROBES; probe++) {
+      // Never true, the mask keeping the slot inside the table; the test is the
+      // proof the reads need.
+      if (slot < 0 || slot >= toI32(this.staticSlots.length)) {
+        return
+      }
       if (this.staticSlots[slot] < 0) {
+        // Never true: a free slot means fewer are held than the table has.
+        // The test bounds the count below, and on it the route goes unfiled.
+        const held: i32 = this.staticHeld
+        if (held < 0 || held >= toI32(this.staticSlots.length)) {
+          return
+        }
         this.staticSlots[slot] = route
-        this.staticHeld += 1
+        this.staticHeld = held + 1
         return
       }
       slot = (slot + 1) & mask
@@ -524,6 +731,11 @@ export class Router {
    */
   private splitPattern(pattern: string): i32 {
     const length: i32 = toI32(pattern.length)
+    // `add` refuses a pattern past `maxPatternBytes`, at most 65536, before
+    // this; the bound is what keeps the cursor below from overflowing.
+    if (length > 65536) {
+      return ROUTER_TOO_LONG
+    }
     let count: i32 = 0
     let start: i32 = 1
     for (let i: i32 = 1; i <= length; i++) {
@@ -534,7 +746,14 @@ export class Router {
       if (c !== 47) {
         continue
       }
-      if (count === this.maxSegments) {
+      // The segment arrays are `maxSegments` long, so the last three tests
+      // never hold before the first does; they are what proves the writes.
+      if (
+        count >= this.maxSegments ||
+        count >= toI32(this.patKind.length) ||
+        count >= toI32(this.patStart.length) ||
+        count >= toI32(this.patEnd.length)
+      ) {
         return ROUTER_TOO_LONG
       }
       if (count > 0 && this.patKind[count - 1] === ROUTER_WILD) {
@@ -545,13 +764,18 @@ export class Router {
         return kind
       }
       this.patKind[count] = kind
-      this.patStart[count] = kind === ROUTER_PARAM ? start + 1 : start
+      // Never true, `start` lying inside the pattern; the count needs the bound.
+      if (start < 0 || start > 1073741822) {
+        return ROUTER_BAD_PATTERN
+      }
+      const name: i32 = start + 1
+      this.patStart[count] = kind === ROUTER_PARAM ? name : start
       this.patEnd[count] = i
       if (kind === ROUTER_PARAM) {
         for (let k: i32 = 0; k < count; k++) {
           if (
             this.patKind[k] === ROUTER_PARAM &&
-            routerSameName(pattern, this.patStart[k], this.patEnd[k], start + 1, i)
+            routerSameName(pattern, this.patStart[k], this.patEnd[k], name, i)
           ) {
             return ROUTER_BAD_PATTERN
           }
@@ -565,48 +789,94 @@ export class Router {
 
   /** The child of `node` that pattern segment `k` leads to, or -1. */
   private childFor(node: i32, pattern: string, k: i32): i32 {
+    // Never true for what `add` passes; the tests are the proof the reads need.
+    if (
+      k < 0 ||
+      k >= toI32(this.patKind.length) ||
+      k >= toI32(this.patStart.length) ||
+      k >= toI32(this.patEnd.length) ||
+      node < 0 ||
+      node >= toI32(this.nodes.length)
+    ) {
+      return -1
+    }
     const kind: i32 = this.patKind[k]
     if (kind === ROUTER_PARAM) {
-      return this.paramChild[node]
+      return this.nodes[node].paramChild
     }
     if (kind === ROUTER_WILD) {
-      return this.wildChild[node]
+      return this.nodes[node].wildChild
     }
     const start: i32 = this.patStart[k]
-    const length: i32 = this.patEnd[k] - start
-    for (let c: i32 = this.firstChild[node]; c >= 0; c = this.nextSibling[c]) {
-      const at: i32 = this.labelStart[c]
-      if (this.labelEnd[c] - at === length && routerLabelIsText(this.labels, at, pattern, start, length)) {
+    const end: i32 = this.patEnd[k]
+    // `splitPattern` writes ranges inside the pattern, so this never holds.
+    if (start < 0 || end < 0) {
+      return -1
+    }
+    const length: i32 = end - start
+    let c: i32 = this.nodes[node].firstChild
+    while (c >= 0 && c < toI32(this.nodes.length)) {
+      const at: i32 = this.nodes[c].labelStart
+      const last: i32 = this.nodes[c].labelEnd
+      if (
+        at >= 0 &&
+        last >= 0 &&
+        last - at === length &&
+        routerLabelIsText(this.labels, at, pattern, start, length)
+      ) {
         return c
       }
+      c = this.nodes[c].nextSibling
     }
     return -1
   }
 
   /** Adds the child of `node` that pattern segment `k` leads to, and answers it. */
   private addChild(node: i32, pattern: string, k: i32): i32 {
+    // Never true for what `add` passes, as in `childFor`; -1 adds nothing.
+    if (
+      k < 0 ||
+      k >= toI32(this.patKind.length) ||
+      k >= toI32(this.patStart.length) ||
+      k >= toI32(this.patEnd.length) ||
+      node < 0 ||
+      node >= toI32(this.nodes.length)
+    ) {
+      return -1
+    }
     const child: i32 = this.nodeCount()
     const kind: i32 = this.patKind[k]
+    const from: i32 = this.patStart[k]
+    const end: i32 = this.patEnd[k]
     const at: i32 = toI32(this.labels.length)
-    this.firstChild.push(ROUTER_NONE)
-    this.nextSibling.push(ROUTER_NONE)
-    this.paramChild.push(ROUTER_NONE)
-    this.wildChild.push(ROUTER_NONE)
-    this.firstEndpoint.push(ROUTER_NONE)
-    this.labelStart.push(at)
+    // The parent's link is written first, while `node` is known to be inside
+    // the tree; a literal child goes first among its siblings, its next the
+    // old first.
+    let sibling: i32 = ROUTER_NONE
+    if (kind === ROUTER_LITERAL) {
+      sibling = this.nodes[node].firstChild
+      this.nodes[node].firstChild = child
+    } else if (kind === ROUTER_PARAM) {
+      this.nodes[node].paramChild = child
+    } else {
+      this.nodes[node].wildChild = child
+    }
     if (kind === ROUTER_LITERAL) {
       const n: i32 = toI32(pattern.length)
-      for (let i: i32 = this.patStart[k]; i >= 0 && i < this.patEnd[k] && i < n; i++) {
+      for (let i: i32 = from; i >= 0 && i < end && i < n; i++) {
         this.labels.push(toU8(toI32(pattern.charCodeAt(i))))
       }
-      this.nextSibling[child] = this.firstChild[node]
-      this.firstChild[node] = child
-    } else if (kind === ROUTER_PARAM) {
-      this.paramChild[node] = child
-    } else {
-      this.wildChild[node] = child
     }
-    this.labelEnd.push(toI32(this.labels.length))
+    const made: RouterNode = {
+      firstChild: ROUTER_NONE,
+      nextSibling: sibling,
+      labelStart: at,
+      labelEnd: toI32(this.labels.length),
+      paramChild: ROUTER_NONE,
+      wildChild: ROUTER_NONE,
+      firstEndpoint: ROUTER_NONE,
+    }
+    this.nodes.push(made)
     return child
   }
 
@@ -616,9 +886,15 @@ export class Router {
    */
   methodIndex(method: string): i32 {
     const length: i32 = toI32(method.length)
-    for (let m: i32 = 0; m < toI32(this.methodStart.length); m++) {
+    for (let m: i32 = 0; m < toI32(this.methodStart.length) && m < toI32(this.methodEnd.length); m++) {
       const at: i32 = this.methodStart[m]
-      if (this.methodEnd[m] - at === length && routerLabelIsText(this.methodBytes, at, method, 0, length)) {
+      const last: i32 = this.methodEnd[m]
+      if (
+        at >= 0 &&
+        last >= 0 &&
+        last - at === length &&
+        routerLabelIsText(this.methodBytes, at, method, 0, length)
+      ) {
         return m
       }
     }
@@ -641,6 +917,47 @@ export class Router {
    * @returns the matched route's index, or `ROUTER_NOT_FOUND`, `ROUTER_METHOD_NOT_ALLOWED` or `ROUTER_TOO_MANY_PARAMS`
    */
   match(method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32 {
+    const route: i32 = this.lookup(method, mStart, mEnd, target, tStart, tEnd, params)
+    if (route === ROUTER_NOT_FOUND && this.outside) {
+      this.outside = false
+      routerCheckRanges(method, mStart, mEnd, target, tStart, tEnd)
+    }
+    return route
+  }
+
+  /**
+   * `match` without its panic: a method or target range outside its array
+   * answers `ROUTER_NOT_FOUND`, `params` untouched, as a target that is not
+   * `/`-rooted does. For a server whose ranges come from a parser it does not
+   * want a mistake in to stop the process.
+   * @param method the buffer holding the request's method
+   * @param mStart where the method starts in `method`
+   * @param mEnd where the method ends in `method`
+   * @param target the buffer holding the request target, which may be the same buffer as `method`
+   * @param tStart where the target starts in `target`
+   * @param tEnd where the target ends in `target`, the query included
+   * @param params the caller's scratch for the parameter pairs, two slots for each pair
+   * @returns what `match` answers, or `ROUTER_NOT_FOUND` for a range outside its array
+   */
+  tryMatch(method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32 {
+    return this.lookup(method, mStart, mEnd, target, tStart, tEnd, params)
+  }
+
+  /**
+   * `tryMatch`, and `match` before its panic: a range outside its array is
+   * `ROUTER_NOT_FOUND`, tested once, in `enter`. `match` tests the ranges
+   * again only when `enter` found one outside, so the found and not-found
+   * answers pay for one test.
+   */
+  private lookup(
+    method: u8[],
+    mStart: i32,
+    mEnd: i32,
+    target: u8[],
+    tStart: i32,
+    tEnd: i32,
+    params: i32[]
+  ): i32 {
     if (!this.enter(method, mStart, mEnd, target, tStart, tEnd)) {
       return ROUTER_NOT_FOUND
     }
@@ -673,6 +990,7 @@ export class Router {
    */
   matchTree(method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32 {
     if (!this.enter(method, mStart, mEnd, target, tStart, tEnd)) {
+      routerCheckRanges(method, mStart, mEnd, target, tStart, tEnd)
       return ROUTER_NOT_FOUND
     }
     return this.descend(target, tStart, tEnd, params)
@@ -680,23 +998,27 @@ export class Router {
 
   /**
    * The start of every lookup: the range checks, and `wanted` set to the
-   * method's index, or -1 for one the table has never seen. False for a target
-   * that is not `/`-rooted, which is `ROUTER_NOT_FOUND` with `pathEnd` set.
+   * method's index, or -1 for one the table has never seen. False for a range
+   * outside its array, which `match` then panics for, and for a target that
+   * is not `/`-rooted, which is `ROUTER_NOT_FOUND` with `pathEnd` set.
    */
   private enter(method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32): boolean {
-    if (mStart < 0 || mEnd < mStart || mEnd > toI32(method.length)) {
-      routerOutside("method", mStart, mEnd, toI32(method.length))
+    // The returns are what tell the prover that both ranges are inside their
+    // arrays from here on. `tEnd < 0` follows from the tests beside it, but an
+    // exit fact keeps a floor per parameter and no relation between two, so
+    // it is what gives `tEnd` its floor in `lookup`.
+    if (mStart < 0 || mEnd < 0 || mEnd < mStart || mEnd > toI32(method.length)) {
+      this.outside = true
+      return false
     }
-    if (tStart < 0 || tEnd < tStart || tEnd > toI32(target.length)) {
-      routerOutside("target", tStart, tEnd, toI32(target.length))
-      // Not reached: the helper panics. The return is what tells the prover
-      // that `tStart .. tEnd` is inside `target` from here on.
+    if (tStart < 0 || tEnd < 0 || tEnd < tStart || tEnd > toI32(target.length)) {
+      this.outside = true
       return false
     }
     this.visited = 0
-    if (tStart === tEnd || toI32(target[tStart]) !== 47) {
+    if (tStart === tEnd || tStart >= toI32(target.length) || toI32(target[tStart]) !== 47) {
       let end: i32 = tStart
-      while (end < tEnd && toI32(target[end]) !== 63) {
+      while (end < tEnd && end < toI32(target.length) && toI32(target[end]) !== 63) {
         end += 1
       }
       this.pathEnd = end
@@ -715,13 +1037,16 @@ export class Router {
       return true
     }
     // A method too long for a key is compared byte by byte with each known one.
-    for (let m: i32 = 0; m < toI32(this.methodStart.length); m++) {
+    for (let m: i32 = 0; m < toI32(this.methodStart.length) && m < toI32(this.methodEnd.length); m++) {
       const at: i32 = this.methodStart[m]
       // Checked, the compare's ranges included: `methodBytes`, `methodStart`
       // and `methodEnd` are public, so nothing here can rely on `add` being
       // the only writer.
+      const last: i32 = this.methodEnd[m]
       if (
-        this.methodEnd[m] - at === methodLength &&
+        at >= 0 &&
+        last >= 0 &&
+        last - at === methodLength &&
         routerSameBytes(this.methodBytes, at, method, mStart, methodLength)
       ) {
         this.wanted = m
@@ -734,14 +1059,21 @@ export class Router {
 
   /** The tree's answer for a target `enter` took and no scan has split: the split, then `answer`. */
   private descend(target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32 {
-    // `enter` took this range, so this is never true; it is here because a
-    // proof does not cross a call, and the reads below need this one.
-    if (tStart < 0 || tEnd > toI32(target.length)) {
+    // `enter` took this range, so this is never true from `lookup`. It stays
+    // because `Router` is exported: a host may call this method's symbol with
+    // any range, so no fact from a caller here reaches its entry.
+    if (tStart < 0 || tStart >= tEnd || tEnd > toI32(target.length)) {
       return ROUTER_NOT_FOUND
     }
     // One pass over the path: where it ends, and each segment's span up to one
     // past the deepest route, which is as far as any edge can reach.
-    const keep: i32 = this.deepest + 1
+    // `deepest` counts a route's segments, which the constructor caps at 512,
+    // so this is never true; it is the bound the count below needs.
+    const deepest: i32 = this.deepest
+    if (deepest < 0 || deepest > 1073741822) {
+      return ROUTER_NOT_FOUND
+    }
+    const keep: i32 = deepest + 1
     let segments: i32 = 0
     let start: i32 = tStart + 1
     let end: i32 = start
@@ -751,25 +1083,33 @@ export class Router {
         break
       }
       if (c === 47) {
-        if (segments < keep) {
-          this.segStart[segments] = start
-          this.segEnd[segments] = end
-        }
-        segments += 1
+        this.span(segments, keep, start, end)
+        segments = segments + 1
         start = end + 1
       }
       end += 1
     }
-    if (segments < keep) {
-      this.segStart[segments] = start
-      this.segEnd[segments] = end
-    }
+    this.span(segments, keep, start, end)
     this.segments = segments + 1
     this.pathEnd = end
     return this.answer(target, params)
   }
 
-  /** The tree's answer for a path already split into `segStart`/`segEnd`: the walk and the pairs. */
+  /**
+   * Records `[start, end)` as segment `k`'s span when `k` is below `keep`, one
+   * past the deepest route: no edge reads a span deeper than that.
+   */
+  private span(k: i32, keep: i32, start: i32, end: i32): void {
+    // `keep` is at most `maxSegments + 1`, the spans' count, so the last test
+    // never decides; it is what proves the writes.
+    if (k < 0 || k >= keep || k >= toI32(this.segs.length)) {
+      return
+    }
+    this.segs[k].start = start
+    this.segs[k].end = end
+  }
+
+  /** The tree's answer for a path already split into `segs`: the walk and the pairs. */
   private answer(target: u8[], params: i32[]): i32 {
     this.foundCount = 0
     this.otherMethod = false
@@ -777,12 +1117,23 @@ export class Router {
     if (route < 0) {
       return this.otherMethod ? ROUTER_METHOD_NOT_ALLOWED : ROUTER_NOT_FOUND
     }
-    const pairs: i32 = this.foundCount
-    if (2 * pairs > toI32(params.length)) {
+    const count: i32 = this.foundCount
+    // `pushPair` keeps the count below `found`'s length, so this never holds.
+    if (count < 0 || count > 1073741823) {
       return ROUTER_TOO_MANY_PARAMS
     }
-    for (let k: i32 = 0; k < 2 * pairs && k < toI32(params.length); k++) {
-      params[k] = this.found[k]
+    const slots: i32 = count + count
+    if (slots > toI32(params.length)) {
+      return ROUTER_TOO_MANY_PARAMS
+    }
+    for (let k: i32 = 0; k < count && k < toI32(this.found.length); k++) {
+      const at: i32 = k + k
+      // Never true, `slots` fitting `params`; the test is the proof the writes need.
+      if (at + 1 >= toI32(params.length)) {
+        return ROUTER_TOO_MANY_PARAMS
+      }
+      params[at] = this.found[k].start
+      params[at + 1] = this.found[k].end
     }
     return route
   }
@@ -803,15 +1154,21 @@ export class Router {
    * whatever the target and however many routes the table holds.
    */
   private staticRoute(target: u8[], tStart: i32, tEnd: i32): i32 {
-    // Never true, as in `descend`: the guard is the proof the loop's reads
-    // need. It answers as `descend`'s does, so no split is left for `answer`.
-    if (tStart < 0 || tEnd > toI32(target.length)) {
+    // Never true from `lookup`, and kept for the reason `descend`'s is. It
+    // answers as `descend`'s does, so no split is left for `answer`.
+    if (tStart < 0 || tStart >= tEnd || tEnd > toI32(target.length)) {
       return ROUTER_NOT_FOUND
     }
     // The first byte is the `/` `enter` found; each later one is hashed, and
     // a `/` among them also closes a segment, as in `descend`.
     let hash: u32 = routerHashWith(routerHashOf(this.wanted), 47)
-    const keep: i32 = this.deepest + 1
+    // `deepest` counts a route's segments, which the constructor caps at 512,
+    // so this is never true; it is the bound the count below needs.
+    const deepest: i32 = this.deepest
+    if (deepest < 0 || deepest > 1073741822) {
+      return ROUTER_NONE
+    }
+    const keep: i32 = deepest + 1
     let segments: i32 = 0
     let start: i32 = tStart + 1
     let end: i32 = start
@@ -821,34 +1178,35 @@ export class Router {
         break
       }
       if (c === 47) {
-        if (segments < keep) {
-          this.segStart[segments] = start
-          this.segEnd[segments] = end
-        }
-        segments += 1
+        this.span(segments, keep, start, end)
+        segments = segments + 1
         start = end + 1
       }
       hash = routerHashWith(hash, c)
       end += 1
     }
-    if (segments < keep) {
-      this.segStart[segments] = start
-      this.segEnd[segments] = end
-    }
+    this.span(segments, keep, start, end)
     this.segments = segments + 1
     this.pathEnd = end
     const length: i32 = end - tStart
     const mask: i32 = toI32(this.staticSlots.length) - 1
     let slot: i32 = routerSlot(hash, mask)
     for (let probe: i32 = 0; probe < ROUTER_PROBES; probe++) {
-      const route: i32 = this.staticSlots[slot]
-      if (route < 0) {
+      // Never true, as in `fileStatic`; the tests are the proof the reads need.
+      if (slot < 0 || slot >= toI32(this.staticSlots.length)) {
         return ROUTER_NONE
       }
-      const at: i32 = this.routePathStart[route]
+      const route: i32 = this.staticSlots[slot]
+      if (route < 0 || route >= toI32(this.routeList.length)) {
+        return ROUTER_NONE
+      }
+      const at: i32 = this.routeList[route].pathStart
+      const last: i32 = this.routeList[route].pathEnd
       if (
-        this.routeMethod[route] === this.wanted &&
-        this.routePathEnd[route] - at === length &&
+        this.routeList[route].method === this.wanted &&
+        at >= 0 &&
+        last >= 0 &&
+        last - at === length &&
         routerSameBytes(this.staticPaths, at, target, tStart, length)
       ) {
         return route
@@ -870,12 +1228,28 @@ export class Router {
     if (depth === this.segments) {
       return this.endpointFor(node)
     }
-    const start: i32 = this.segStart[depth]
-    const end: i32 = this.segEnd[depth]
+    // Never true: the split keeps a span for every depth up to the deepest
+    // route, and every node is the tree's. The tests are the proof the reads need.
+    if (depth < 0 || depth >= toI32(this.segs.length) || node < 0 || node >= toI32(this.nodes.length)) {
+      return -1
+    }
+    const start: i32 = this.segs[depth].start
+    const end: i32 = this.segs[depth].end
+    // The split writes spans inside the target, so this never holds.
+    if (start < 0 || end < 0) {
+      return -1
+    }
     const length: i32 = end - start
-    for (let c: i32 = this.firstChild[node]; c >= 0; c = this.nextSibling[c]) {
-      const at: i32 = this.labelStart[c]
-      if (this.labelEnd[c] - at === length && routerSameBytes(this.labels, at, target, start, length)) {
+    let c: i32 = this.nodes[node].firstChild
+    while (c >= 0 && c < toI32(this.nodes.length)) {
+      const at: i32 = this.nodes[c].labelStart
+      const last: i32 = this.nodes[c].labelEnd
+      if (
+        at >= 0 &&
+        last >= 0 &&
+        last - at === length &&
+        routerSameBytes(this.labels, at, target, start, length)
+      ) {
         const route: i32 = this.walk(target, c, depth + 1)
         if (route >= 0) {
           return route
@@ -883,41 +1257,58 @@ export class Router {
         // Labels under one node are distinct, so no other literal child can match.
         break
       }
+      c = this.nodes[c].nextSibling
     }
-    const param: i32 = this.paramChild[node]
+    const param: i32 = this.nodes[node].paramChild
     if (param >= 0 && length > 0) {
       const top: i32 = this.foundCount
-      this.found[2 * top] = start
-      this.found[2 * top + 1] = end
-      this.foundCount = top + 1
-      const route: i32 = this.walk(target, param, depth + 1)
-      if (route >= 0) {
-        return route
+      if (this.pushPair(start, end)) {
+        const route: i32 = this.walk(target, param, depth + 1)
+        if (route >= 0) {
+          return route
+        }
+        this.foundCount = top
       }
-      this.foundCount = top
     }
-    const wild: i32 = this.wildChild[node]
+    const wild: i32 = this.nodes[node].wildChild
     if (wild >= 0) {
       this.visited = wrappingAdd(this.visited, toI32(1))
       const route: i32 = this.endpointFor(wild)
-      if (route >= 0) {
-        const top: i32 = this.foundCount
-        this.found[2 * top] = start
-        this.found[2 * top + 1] = this.pathEnd
-        this.foundCount = top + 1
+      if (route >= 0 && this.pushPair(start, this.pathEnd)) {
         return route
       }
     }
     return -1
   }
 
+  /**
+   * Pushes the pair `[start, end)` onto `found`, or answers false when it has
+   * no room. A route's pattern holds at most `maxParams` parameters and `*`s,
+   * and `found` has a pair for each, so a walk always has room.
+   */
+  private pushPair(start: i32, end: i32): boolean {
+    const top: i32 = this.foundCount
+    if (top < 0 || top >= toI32(this.found.length)) {
+      return false
+    }
+    this.found[top].start = start
+    this.found[top].end = end
+    this.foundCount = top + 1
+    return true
+  }
+
   /** The route of the wanted method ending at `node`, or -1, noting a route of another method there. */
   private endpointFor(node: i32): i32 {
-    for (let e: i32 = this.firstEndpoint[node]; e >= 0; e = this.endpointNext[e]) {
-      if (this.routeMethod[e] === this.wanted) {
+    if (node < 0 || node >= toI32(this.nodes.length)) {
+      return -1
+    }
+    let e: i32 = this.nodes[node].firstEndpoint
+    while (e >= 0 && e < toI32(this.routeList.length)) {
+      if (this.routeList[e].method === this.wanted) {
         return e
       }
       this.otherMethod = true
+      e = this.routeList[e].next
     }
     return -1
   }
@@ -938,21 +1329,29 @@ export class Router {
  * @returns how many decoded bytes were written, or `ROUTER_BAD_ESCAPE` or `ROUTER_NO_ROOM`
  */
 export const routerDecode = (target: u8[], start: i32, end: i32, out: u8[]): i32 => {
-  if (start < 0 || end < start || end > toI32(target.length)) {
+  if (start < 0 || end < 0 || end < start || end > toI32(target.length)) {
     panic(`routerDecode: the range ${start} to ${end} is outside its ${target.length} bytes`)
   }
+  const n: i32 = toI32(target.length)
   let length: i32 = 0
   let i: i32 = start
   while (i < end) {
     if (toI32(target[i]) === 37) {
-      if (i + 2 >= end || routerHex(toI32(target[i + 1])) < 0 || routerHex(toI32(target[i + 2])) < 0) {
+      // `end` is at most `n`, so the second test never decides; it is what
+      // proves the two reads.
+      if (
+        i >= end - 2 ||
+        i >= n - 2 ||
+        routerHex(toI32(target[i + 1])) < 0 ||
+        routerHex(toI32(target[i + 2])) < 0
+      ) {
         return ROUTER_BAD_ESCAPE
       }
       i += 3
     } else {
       i += 1
     }
-    length += 1
+    length = length + 1
   }
   if (length > toI32(out.length)) {
     return ROUTER_NO_ROOM
@@ -960,10 +1359,9 @@ export const routerDecode = (target: u8[], start: i32, end: i32, out: u8[]): i32
   let at: i32 = 0
   i = start
   const room: i32 = toI32(out.length)
-  const n: i32 = toI32(target.length)
   while (i >= 0 && i < end && i < n && at >= 0 && at < room) {
     const c: i32 = toI32(target[i])
-    if (c === 37 && i + 2 < n) {
+    if (c === 37 && i < n - 2) {
       out[at] = toU8(routerHex(toI32(target[i + 1])) * 16 + routerHex(toI32(target[i + 2])))
       i += 3
     } else {
@@ -979,7 +1377,7 @@ export const routerDecode = (target: u8[], start: i32, end: i32, out: u8[]): i32
  * Where the hash the exact-path table files a static route under begins: at
  * the method's index, so that two methods of one path do not share a slot.
  */
-const routerHashOf = (method: i32): u32 => toU32(method + 1)
+const routerHashOf = (method: i32): u32 => toU32(method) + toU32(1)
 
 /**
  * `bytes[at .. at + length)` packed into one word, its first byte lowest and
@@ -1025,26 +1423,70 @@ const routerSlot = (hash: u32, mask: i32): i32 => {
 }
 
 /**
- * Panics for a `what` range `start` to `end` outside its `length` bytes. Apart
- * from `enter`, so that a lookup holds no string of its own.
+ * Panics for a method or target range outside its array, naming it; returns
+ * for ranges inside. `match` calls it only when `enter` found a range
+ * outside, so no other answer is tested twice. Apart
+ * from the lookup, so that it holds no string of its own.
  */
-const routerOutside = (what: string, start: i32, end: i32, length: i32): void => {
-  panic(`Router.match: the ${what} range ${start} to ${end} is outside its ${length} bytes`)
+const routerCheckRanges = (
+  method: u8[],
+  mStart: i32,
+  mEnd: i32,
+  target: u8[],
+  tStart: i32,
+  tEnd: i32
+): void => {
+  if (mStart < 0 || mEnd < 0 || mEnd < mStart || mEnd > toI32(method.length)) {
+    panic(`Router.match: the method range ${mStart} to ${mEnd} is outside its ${toI32(method.length)} bytes`)
+  }
+  if (tStart < 0 || tEnd < tStart || tEnd > toI32(target.length)) {
+    panic(`Router.match: the target range ${tStart} to ${tEnd} is outside its ${toI32(target.length)} bytes`)
+  }
+}
+
+/** Why `value` is no `RouterLimits.<field>`, naming it, or "" when it is in `low .. high`. */
+const routerLimitFault = (field: string, value: i32, low: i32, high: i32): string =>
+  value < low || value > high ? `RouterLimits.${field}: ${value} is outside ${low} to ${high}` : ""
+
+/** Why `limits` holds a field no table could work with, naming the first, or "" when every one is in range. */
+const routerLimitsFault = (limits: RouterLimits): string => {
+  let fault: string = routerLimitFault("maxPatternBytes", limits.maxPatternBytes, 1, 65536)
+  if (fault.length === 0) {
+    fault = routerLimitFault("maxSegments", limits.maxSegments, 1, 256)
+  }
+  if (fault.length === 0) {
+    fault = routerLimitFault("maxParams", limits.maxParams, 0, 256)
+  }
+  if (fault.length === 0) {
+    fault = routerLimitFault("maxRoutes", limits.maxRoutes, 1, 1048576)
+  }
+  if (fault.length === 0) {
+    fault = routerLimitFault("maxMethods", limits.maxMethods, 1, 64)
+  }
+  return fault
+}
+
+/** Panics unless every field of `limits` is one a table can work with: a limit outside is the program's mistake. */
+const routerCheckLimits = (limits: RouterLimits): void => {
+  const fault: string = routerLimitsFault(limits)
+  if (fault.length > 0) {
+    panic(fault)
+  }
 }
 
 /**
- * Panics for a `route` that is not one of the table's `routes`. Apart from
- * `paramCount`, which a server calls per request, for the reason `routerOutside` is.
+ * An empty table, the twin of `Router`'s constructor that refuses a limit
+ * outside the range `RouterLimits` gives it as an `Err` rather than
+ * panicking: for a program that reads its limits from a file or flags.
+ * @param limits the caps, copied out by the table, so changing them later has no effect on it
+ * @returns the table, or the first limit outside its range, named with the range it must lie in
  */
-const routerNoRoute = (route: i32, routes: i32): void => {
-  panic(`Router.paramCount: route ${route} is not in a table of ${routes}`)
-}
-
-/** Panics, naming `RouterLimits.<field>`, unless `value` is in `low .. high`. */
-const routerLimit = (field: string, value: i32, low: i32, high: i32): void => {
-  if (value < low || value > high) {
-    panic(`RouterLimits.${field}: ${value} is outside ${low} to ${high}`)
+export const routerChecked = (limits: RouterLimits): Result<Router, string> => {
+  const fault: string = routerLimitsFault(limits)
+  if (fault.length > 0) {
+    return Err(fault)
   }
+  return Ok(new Router(limits))
 }
 
 /** Whether `c` is a token character (RFC 9110 §5.6.2), what a method is made of. */
@@ -1077,14 +1519,20 @@ const routerTchar = (c: i32): boolean => {
  * `_`; `*` is the whole segment or nowhere in it; anything else is a literal.
  */
 const routerSegmentKind = (pattern: string, start: i32, end: i32): i32 => {
-  if (end - start === 1 && toI32(pattern.charCodeAt(start)) === 42) {
-    return ROUTER_WILD
-  }
-  const param: boolean = end > start && toI32(pattern.charCodeAt(start)) === 58
-  if (param && end - start === 1) {
+  const n: i32 = toI32(pattern.length)
+  // `splitPattern` passes a range inside `pattern`, so this never holds.
+  if (start < 0 || end < 0 || end < start || end > n) {
     return ROUTER_BAD_PATTERN
   }
-  const n: i32 = toI32(pattern.length)
+  const width: i32 = end - start
+  const first: i32 = start < n ? toI32(pattern.charCodeAt(start)) : -1
+  if (width === 1 && first === 42) {
+    return ROUTER_WILD
+  }
+  const param: boolean = width > 0 && first === 58
+  if (param && width === 1) {
+    return ROUTER_BAD_PATTERN
+  }
   for (let i: i32 = start; i >= 0 && i < end && i < n; i++) {
     const c: i32 = toI32(pattern.charCodeAt(i))
     if (c === 42) {
@@ -1101,23 +1549,37 @@ const routerSegmentKind = (pattern: string, start: i32, end: i32): i32 => {
 
 /** Whether the names `pattern[a .. aEnd)` and `pattern[b .. bEnd)` are the same. */
 const routerSameName = (pattern: string, a: i32, aEnd: i32, b: i32, bEnd: i32): boolean => {
-  if (aEnd - a !== bEnd - b) {
+  if (a < 0 || aEnd < 0 || b < 0 || bEnd < 0 || aEnd - a !== bEnd - b) {
     return false
   }
-  for (let k: i32 = 0; k < aEnd - a; k++) {
-    if (pattern.charCodeAt(a + k) !== pattern.charCodeAt(b + k)) {
+  // Two cursors, each held inside `pattern`: `splitPattern` passes ranges
+  // inside it, so the bound never ends the walk early.
+  const n: i32 = toI32(pattern.length)
+  let i: i32 = a
+  let j: i32 = b
+  while (i < aEnd) {
+    if (i < 0 || i >= n || j < 0 || j >= n || pattern.charCodeAt(i) !== pattern.charCodeAt(j)) {
       return false
     }
+    i += 1
+    j += 1
   }
   return true
 }
 
 /** Whether `bytes[at .. at + length)` spells `text[from .. from + length)`. */
 const routerLabelIsText = (bytes: u8[], at: i32, text: string, from: i32, length: i32): boolean => {
+  // A range outside either one, which no caller passes, does not spell it.
+  const nb: i32 = toI32(bytes.length)
+  const nt: i32 = toI32(text.length)
+  let i: i32 = at
+  let j: i32 = from
   for (let k: i32 = 0; k < length; k++) {
-    if (toI32(bytes[at + k]) !== toI32(text.charCodeAt(from + k))) {
+    if (i < 0 || i >= nb || j < 0 || j >= nt || toI32(bytes[i]) !== toI32(text.charCodeAt(j))) {
       return false
     }
+    i += 1
+    j += 1
   }
   return true
 }

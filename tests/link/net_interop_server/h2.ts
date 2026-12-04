@@ -139,18 +139,25 @@ export class InteropH2 {
    * key as the previous one, so a ticket sealed under it opens until the next
    * turn. The wipe stays with the caller because a `Secret` is wiped by the
    * function that owns it, and the checker refuses a turn that drops one
-   * unwiped.
+   * unwiped. A draw the operating system refuses answers `null` and moves
+   * neither record, so the caller keeps both keys and the current one, still
+   * due, is tried again next turn; past its seal window it seals nothing.
    */
-  rotateTickets(now: i64): Secret<u8[]> {
-    this.previousInfo.copyFrom(this.currentInfo);
-    return tlsTicketKeyDraw(this.currentInfo, now);
+  rotateTickets(now: i64): Secret<u8[]> | null {
+    const drawn = new TlsTicketKeyInfo();
+    const key: Secret<u8[]> | null = tlsTicketKeyDraw(drawn, now);
+    if (key !== null) {
+      this.previousInfo.copyFrom(this.currentInfo);
+      this.currentInfo.copyFrom(drawn);
+    }
+    return key;
   }
 
   /** Accepts every waiting connection into a slot, each with fresh randomness. */
   acceptAll(): void {
     while (true) {
-      crypto.getRandomValues(this.randomBuffer);
-      crypto.getRandomValues(this.keyBuffer);
+      crypto.getRandomValues(this.randomBuffer).expect("no entropy");
+      crypto.getRandomValues(this.keyBuffer).expect("no entropy");
       const slot: i32 = this.server.accept(this.randomBuffer, this.keyBuffer);
       if (slot >= 0) {
         for (let k: i32 = slot * this.perSlot; k < (slot + 1) * this.perSlot; k++) {

@@ -1,3 +1,4 @@
+%struct.nish_result.void.i32 = type { i1, i32 }
 %struct.nish_array = type { i64, i64, i8* }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
@@ -25,7 +26,7 @@ declare void @nish_arena_release(i64 noundef) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #2
-declare void @nish_write_file(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
+declare noundef i32 @nish_write_file(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
 declare zeroext i1 @nish_mkdir(i8* noundef nonnull readonly align 8 nocapture) #2
 declare noalias align 8 %struct.nish_array* @nish_readdir(i8* noundef nonnull readonly align 8 nocapture) #2
 
@@ -56,6 +57,9 @@ slow:
 define noundef i32 @nish_main() #0 {
 entry:
   %dir.addr = alloca i8*, align 8
+  %nish_result.void.i32.obj = alloca %struct.nish_result.void.i32, align 8
+  %nish_result.void.i32.obj.1 = alloca %struct.nish_result.void.i32, align 8
+  %nish_result.void.i32.obj.2 = alloca %struct.nish_result.void.i32, align 8
   %entries.addr = alloca %struct.nish_array*, align 8
   %join.total = alloca i64, align 8
   %join.at = alloca i64, align 8
@@ -71,143 +75,188 @@ entry:
   %5 = call zeroext i1 @nish_mkdir(i8* %4)
   %6 = load i8*, i8** %dir.addr, align 8
   %7 = call i8* @nish_str_concat(i8* %6, i8* bitcast ({ i64, [7 x i8] }* @.str.3 to i8*))
-  call void @nish_write_file(i8* %7, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
-  %8 = load i8*, i8** %dir.addr, align 8
-  %9 = call i8* @nish_str_concat(i8* %8, i8* bitcast ({ i64, [7 x i8] }* @.str.5 to i8*))
-  call void @nish_write_file(i8* %9, i8* bitcast ({ i64, [2 x i8] }* @.str.6 to i8*))
-  %10 = load i8*, i8** %dir.addr, align 8
-  %11 = call i8* @nish_str_concat(i8* %10, i8* bitcast ({ i64, [9 x i8] }* @.str.7 to i8*))
-  call void @nish_write_file(i8* %11, i8* bitcast ({ i64, [2 x i8] }* @.str.8 to i8*))
-  %12 = load i8*, i8** %dir.addr, align 8
-  %13 = call %struct.nish_array* @nish_readdir(i8* %12)
-  store %struct.nish_array* %13, %struct.nish_array** %entries.addr, align 8
-  %14 = load %struct.nish_array*, %struct.nish_array** %entries.addr, align 8
-  %15 = icmp eq %struct.nish_array* %14, null
-  br i1 %15, label %if.then, label %if.end
+  %8 = call i32 @nish_write_file(i8* %7, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
+  %9 = icmp eq i32 %8, 0
+  %10 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
+  store i1 %9, i1* %10, align 1
+  %11 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 1
+  store i32 %8, i32* %11, align 4
+  %12 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
+  %13 = load i1, i1* %12, align 1
+  %14 = xor i1 %13, true
+  br i1 %14, label %if.then, label %if.end
 
 if.then:
-  call void @nish_print(i8* bitcast ({ i64, [11 x i8] }* @.str.9 to i8*))
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 1
 
 if.end:
-  %16 = load %struct.nish_array*, %struct.nish_array** %entries.addr, align 8
-  %17 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %16, i64 0, i32 0
-  %18 = load i64, i64* %17, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %19 = trunc i64 %18 to i32
-  %20 = call i8* @nish_str_from_i32(i32 %19)
-  %21 = call i8* @nish_str_concat(i8* %20, i8* bitcast ({ i64, [3 x i8] }* @.str.10 to i8*))
-  %22 = load %struct.nish_array*, %struct.nish_array** %entries.addr, align 8
-  %23 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %22, i64 0, i32 0
-  %24 = load i64, i64* %23, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %25 = bitcast i8* bitcast ({ i64, [2 x i8] }* @.str.11 to i8*) to i64*
-  %26 = load i64, i64* %25, align 8
-  %27 = sub i64 %24, 1
-  %28 = mul i64 %26, %27
-  %29 = icmp eq i64 %24, 0
-  %30 = select i1 %29, i64 0, i64 %28
-  store i64 %30, i64* %join.total, align 8
-  store i64 0, i64* %join.at, align 8
-  br label %join.sum
-
-join.sum:
-  %31 = load i64, i64* %join.at, align 8
-  %32 = icmp ult i64 %31, %24
-  br i1 %32, label %join.sum.body, label %join.copy
-
-join.sum.body:
-  %33 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %22, i64 0, i32 2
-  %34 = load i8*, i8** %33, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %35 = bitcast i8* %34 to i8**
-  %36 = getelementptr inbounds i8*, i8** %35, i64 %31
-  %37 = load i8*, i8** %36, align 8, !alias.scope !4, !noalias !3, !tbaa !13
-  %38 = load i64, i64* %join.total, align 8
-  %39 = bitcast i8* %37 to i64*
-  %40 = load i64, i64* %39, align 8
-  %41 = add i64 %38, %40
-  store i64 %41, i64* %join.total, align 8
-  %42 = add i64 %31, 1
-  store i64 %42, i64* %join.at, align 8
-  br label %join.sum
-
-join.copy:
-  %43 = load i64, i64* %join.total, align 8
-  %44 = icmp ugt i64 %43, 2147483647
-  %45 = add i64 %43, 9
-  %46 = select i1 %44, i64 4611686018427387904, i64 %45
-  %47 = call i8* @nish_alloc_struct(i64 %46)
-  %48 = bitcast i8* %47 to i64*
-  store i64 %43, i64* %48, align 8
-  %49 = getelementptr inbounds i8, i8* %47, i64 8
-  store i8* %49, i8** %join.p, align 8
-  store i64 0, i64* %join.at, align 8
-  br label %join.copy.body
-
-join.copy.body:
-  %50 = load i64, i64* %join.at, align 8
-  %51 = icmp ult i64 %50, %24
-  br i1 %51, label %join.part, label %join.end
-
-join.part:
-  %52 = load i8*, i8** %join.p, align 8
-  %53 = icmp eq i64 %50, 0
-  %54 = select i1 %53, i64 0, i64 %26
-  %55 = getelementptr inbounds i8, i8* bitcast ({ i64, [2 x i8] }* @.str.11 to i8*), i64 8
-  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %52, i8* %55, i64 %54, i1 false)
-  %56 = getelementptr inbounds i8, i8* %52, i64 %54
-  %57 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %22, i64 0, i32 2
-  %58 = load i8*, i8** %57, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %59 = bitcast i8* %58 to i8**
-  %60 = getelementptr inbounds i8*, i8** %59, i64 %50
-  %61 = load i8*, i8** %60, align 8, !alias.scope !4, !noalias !3, !tbaa !13
-  %62 = bitcast i8* %61 to i64*
-  %63 = load i64, i64* %62, align 8
-  %64 = getelementptr inbounds i8, i8* %61, i64 8
-  %65 = icmp eq i64 %63, 1
-  br i1 %65, label %join.byte, label %join.bulk
-
-join.byte:
-  %66 = load i8, i8* %64, align 1
-  store i8 %66, i8* %56, align 1
-  br label %join.next
-
-join.bulk:
-  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %56, i8* %64, i64 %63, i1 false)
-  br label %join.next
-
-join.next:
-  %67 = getelementptr inbounds i8, i8* %56, i64 %63
-  store i8* %67, i8** %join.p, align 8
-  %68 = add i64 %50, 1
-  store i64 %68, i64* %join.at, align 8
-  br label %join.copy.body
-
-join.end:
-  %69 = load i8*, i8** %join.p, align 8
-  store i8 0, i8* %69, align 1
-  %70 = call i8* @nish_str_concat(i8* %21, i8* %47)
-  call void @nish_print(i8* %70)
-  %71 = load i8*, i8** %dir.addr, align 8
-  %72 = call i8* @nish_str_concat(i8* %71, i8* bitcast ({ i64, [5 x i8] }* @.str.2 to i8*))
-  %73 = call %struct.nish_array* @nish_readdir(i8* %72)
-  store %struct.nish_array* %73, %struct.nish_array** %empty.addr, align 8
-  %74 = load %struct.nish_array*, %struct.nish_array** %empty.addr, align 8
-  %75 = icmp eq %struct.nish_array* %74, null
-  br i1 %75, label %if.then.1, label %if.end.1
+  %15 = load i8*, i8** %dir.addr, align 8
+  %16 = call i8* @nish_str_concat(i8* %15, i8* bitcast ({ i64, [7 x i8] }* @.str.5 to i8*))
+  %17 = call i32 @nish_write_file(i8* %16, i8* bitcast ({ i64, [2 x i8] }* @.str.6 to i8*))
+  %18 = icmp eq i32 %17, 0
+  %19 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.1, i32 0, i32 0
+  store i1 %18, i1* %19, align 1
+  %20 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.1, i32 0, i32 1
+  store i32 %17, i32* %20, align 4
+  %21 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.1, i32 0, i32 0
+  %22 = load i1, i1* %21, align 1
+  %23 = xor i1 %22, true
+  br i1 %23, label %if.then.1, label %if.end.1
 
 if.then.1:
-  call void @nish_print(i8* bitcast ({ i64, [15 x i8] }* @.str.12 to i8*))
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 1
 
 if.end.1:
-  %76 = load %struct.nish_array*, %struct.nish_array** %empty.addr, align 8
-  %77 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %76, i64 0, i32 0
-  %78 = load i64, i64* %77, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %79 = trunc i64 %78 to i32
-  %80 = call i8* @nish_str_from_i32(i32 %79)
-  %81 = call i8* @nish_str_concat(i8* bitcast ({ i64, [8 x i8] }* @.str.13 to i8*), i8* %80)
-  call void @nish_print(i8* %81)
+  %24 = load i8*, i8** %dir.addr, align 8
+  %25 = call i8* @nish_str_concat(i8* %24, i8* bitcast ({ i64, [9 x i8] }* @.str.7 to i8*))
+  %26 = call i32 @nish_write_file(i8* %25, i8* bitcast ({ i64, [2 x i8] }* @.str.8 to i8*))
+  %27 = icmp eq i32 %26, 0
+  %28 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.2, i32 0, i32 0
+  store i1 %27, i1* %28, align 1
+  %29 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.2, i32 0, i32 1
+  store i32 %26, i32* %29, align 4
+  %30 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.2, i32 0, i32 0
+  %31 = load i1, i1* %30, align 1
+  %32 = xor i1 %31, true
+  br i1 %32, label %if.then.2, label %if.end.2
+
+if.then.2:
+  call void @nish_arena_release(i64 %arena.mark)
+  ret i32 1
+
+if.end.2:
+  %33 = load i8*, i8** %dir.addr, align 8
+  %34 = call %struct.nish_array* @nish_readdir(i8* %33)
+  store %struct.nish_array* %34, %struct.nish_array** %entries.addr, align 8
+  %35 = load %struct.nish_array*, %struct.nish_array** %entries.addr, align 8
+  %36 = icmp eq %struct.nish_array* %35, null
+  br i1 %36, label %if.then.3, label %if.end.3
+
+if.then.3:
+  call void @nish_print(i8* bitcast ({ i64, [11 x i8] }* @.str.9 to i8*))
+  call void @nish_arena_release(i64 %arena.mark)
+  ret i32 1
+
+if.end.3:
+  %37 = load %struct.nish_array*, %struct.nish_array** %entries.addr, align 8
+  %38 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %37, i64 0, i32 0
+  %39 = load i64, i64* %38, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %40 = trunc i64 %39 to i32
+  %41 = call i8* @nish_str_from_i32(i32 %40)
+  %42 = call i8* @nish_str_concat(i8* %41, i8* bitcast ({ i64, [3 x i8] }* @.str.10 to i8*))
+  %43 = load %struct.nish_array*, %struct.nish_array** %entries.addr, align 8
+  %44 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %43, i64 0, i32 0
+  %45 = load i64, i64* %44, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %46 = bitcast i8* bitcast ({ i64, [2 x i8] }* @.str.11 to i8*) to i64*
+  %47 = load i64, i64* %46, align 8
+  %48 = sub i64 %45, 1
+  %49 = mul i64 %47, %48
+  %50 = icmp eq i64 %45, 0
+  %51 = select i1 %50, i64 0, i64 %49
+  store i64 %51, i64* %join.total, align 8
+  store i64 0, i64* %join.at, align 8
+  br label %join.sum
+
+join.sum:
+  %52 = load i64, i64* %join.at, align 8
+  %53 = icmp ult i64 %52, %45
+  br i1 %53, label %join.sum.body, label %join.copy
+
+join.sum.body:
+  %54 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %43, i64 0, i32 2
+  %55 = load i8*, i8** %54, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %56 = bitcast i8* %55 to i8**
+  %57 = getelementptr inbounds i8*, i8** %56, i64 %52
+  %58 = load i8*, i8** %57, align 8, !alias.scope !4, !noalias !3, !tbaa !13
+  %59 = load i64, i64* %join.total, align 8
+  %60 = bitcast i8* %58 to i64*
+  %61 = load i64, i64* %60, align 8
+  %62 = add i64 %59, %61
+  store i64 %62, i64* %join.total, align 8
+  %63 = add i64 %52, 1
+  store i64 %63, i64* %join.at, align 8
+  br label %join.sum
+
+join.copy:
+  %64 = load i64, i64* %join.total, align 8
+  %65 = icmp ugt i64 %64, 2147483647
+  %66 = add i64 %64, 9
+  %67 = select i1 %65, i64 4611686018427387904, i64 %66
+  %68 = call i8* @nish_alloc_struct(i64 %67)
+  %69 = bitcast i8* %68 to i64*
+  store i64 %64, i64* %69, align 8
+  %70 = getelementptr inbounds i8, i8* %68, i64 8
+  store i8* %70, i8** %join.p, align 8
+  store i64 0, i64* %join.at, align 8
+  br label %join.copy.body
+
+join.copy.body:
+  %71 = load i64, i64* %join.at, align 8
+  %72 = icmp ult i64 %71, %45
+  br i1 %72, label %join.part, label %join.end
+
+join.part:
+  %73 = load i8*, i8** %join.p, align 8
+  %74 = icmp eq i64 %71, 0
+  %75 = select i1 %74, i64 0, i64 %47
+  %76 = getelementptr inbounds i8, i8* bitcast ({ i64, [2 x i8] }* @.str.11 to i8*), i64 8
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %73, i8* %76, i64 %75, i1 false)
+  %77 = getelementptr inbounds i8, i8* %73, i64 %75
+  %78 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %43, i64 0, i32 2
+  %79 = load i8*, i8** %78, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %80 = bitcast i8* %79 to i8**
+  %81 = getelementptr inbounds i8*, i8** %80, i64 %71
+  %82 = load i8*, i8** %81, align 8, !alias.scope !4, !noalias !3, !tbaa !13
+  %83 = bitcast i8* %82 to i64*
+  %84 = load i64, i64* %83, align 8
+  %85 = getelementptr inbounds i8, i8* %82, i64 8
+  %86 = icmp eq i64 %84, 1
+  br i1 %86, label %join.byte, label %join.bulk
+
+join.byte:
+  %87 = load i8, i8* %85, align 1
+  store i8 %87, i8* %77, align 1
+  br label %join.next
+
+join.bulk:
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %77, i8* %85, i64 %84, i1 false)
+  br label %join.next
+
+join.next:
+  %88 = getelementptr inbounds i8, i8* %77, i64 %84
+  store i8* %88, i8** %join.p, align 8
+  %89 = add i64 %71, 1
+  store i64 %89, i64* %join.at, align 8
+  br label %join.copy.body
+
+join.end:
+  %90 = load i8*, i8** %join.p, align 8
+  store i8 0, i8* %90, align 1
+  %91 = call i8* @nish_str_concat(i8* %42, i8* %68)
+  call void @nish_print(i8* %91)
+  %92 = load i8*, i8** %dir.addr, align 8
+  %93 = call i8* @nish_str_concat(i8* %92, i8* bitcast ({ i64, [5 x i8] }* @.str.2 to i8*))
+  %94 = call %struct.nish_array* @nish_readdir(i8* %93)
+  store %struct.nish_array* %94, %struct.nish_array** %empty.addr, align 8
+  %95 = load %struct.nish_array*, %struct.nish_array** %empty.addr, align 8
+  %96 = icmp eq %struct.nish_array* %95, null
+  br i1 %96, label %if.then.4, label %if.end.4
+
+if.then.4:
+  call void @nish_print(i8* bitcast ({ i64, [15 x i8] }* @.str.12 to i8*))
+  call void @nish_arena_release(i64 %arena.mark)
+  ret i32 1
+
+if.end.4:
+  %97 = load %struct.nish_array*, %struct.nish_array** %empty.addr, align 8
+  %98 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %97, i64 0, i32 0
+  %99 = load i64, i64* %98, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %100 = trunc i64 %99 to i32
+  %101 = call i8* @nish_str_from_i32(i32 %100)
+  %102 = call i8* @nish_str_concat(i8* bitcast ({ i64, [8 x i8] }* @.str.13 to i8*), i8* %101)
+  call void @nish_print(i8* %102)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }

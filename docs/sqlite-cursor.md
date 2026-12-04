@@ -11,8 +11,13 @@ The rule that bounds the whole design: **SQLite stays unmodified, and the
 adapter only calls SQLite's functions.** It does not patch `sqlite3.c`. It does
 not read the database file format or the record format itself. It never writes
 a `BtCursor` member, and it reads none except through a function. Records are
-decoded only by `sqlite3VdbeRecordUnpack`, and values are read from the decoded
-`Mem`s through the public `sqlite3_value_*` accessors.
+decoded only by `sqlite3VdbeRecordUnpack` and compared only by
+`sqlite3VdbeRecordCompare`, and values are read from the decoded `Mem`s
+through the public `sqlite3_value_*` accessors.
+
+Opening a database on SQLite's `unix-excl` VFS, which drops the per-transaction
+file locks the rest of a short read pays for, is decided in
+[sqlite-vfs.md](sqlite-vfs.md).
 
 ## The surface
 
@@ -24,6 +29,7 @@ function returns in registers, so a row loop allocates nothing.
 db.beginRead(): Result<void, i32>     // BEGIN, then start the main database's read transaction
 db.endRead(): Result<void, i32>       // close every cursor on the connection, then COMMIT
 db.openCursor(name: string, columns: string): Result<Cursor, SqliteError>
+db.reopenCursor(cur: Cursor, name: string, columns: string): Result<void, SqliteError>
 //   db.openCursor("posts", "id,user_id,body,created_at")
 //   db.openCursor("posts_created_at_id_idx", "created_at DESC,id DESC,rowid")
 
@@ -32,17 +38,35 @@ class Cursor {
   last(): Result<boolean, i32>
   next(): Result<boolean, i32>        // Ok(false) past the end
   previous(): Result<boolean, i32>    // Ok(false) before the start
+  nextRowid(): Result<i64, i32>       // next, then rowid: Err(SQLITE_DONE) past the end
+  previousRowid(): Result<i64, i32>   // previous, then rowid: Err(SQLITE_DONE) before the start
   seekRowid(rowid: i64): Result<boolean, i32>   // table cursor: Ok(true) when the row exists
   keyReset(): Result<void, i32>       // index cursor: start a new key prefix
   keyI64(v: i64): Result<void, i32>   // append an integer to the prefix
   keyText(s: string): Result<void, i32>
   keyTextBytes(buf: readonly u8[], off: i32, len: i32): Result<void, i32>
   seek(op: i32): Result<boolean, i32> // SEEK_GE | SEEK_GT | SEEK_LE | SEEK_LT on the prefix
+  countRange(lo: i64, hi: i64, out: i64[]): Result<i32, i32> // index cursor: entries per first key
   rowid(): i64
   columnType(n: i32): Result<i32, i32>
   columnI64(n: i32): i64
   columnInto(n: i32, buf: u8[], at: i32): Result<i32, i32>
+  selectRow(cols: readonly i32[]): Result<void, i32>
+  readRow(ints: i64[], spans: i32[], text: u8[]): Result<i32, i32>
+  record(buf: u8[]): Result<i32, i32> // the row's record, as stored, into buf
+  withRecord<R>(fn: (record: readonly u8[]) => R): Result<R, i32> // fn over the record in place
   close(): Result<void, i32>
+}
+
+class RowRecord {                     // a record `record` copied, decoded
+  constructor(capacity: i32, maxFields: i32)
+  buf: u8[]; length: i32; fields: i32
+  read(cur: Cursor): Result<void, i32>
+  type(k: i32): i32                   // SQLITE_INTEGER .. SQLITE_NULL, NULL past `fields`
+  int(k: i32): i64
+  float(k: i32): f64
+  start(k: i32): i32                  // a field's bytes in `buf`
+  size(k: i32): i32                   // a TEXT's or BLOB's length
 }
 ```
 
@@ -52,6 +76,13 @@ class Cursor {
   and then `rowid`.
 - `rowid()` answers the current row's rowid: the key of a table cursor, the last
   field of an index record. It answers 0 when the cursor has no row.
+- `nextRowid()` and `previousRowid()` make the step `next()` and `previous()`
+  make and answer the new row's `rowid()`, in one adapter call where the pair
+  is two: `Ok(rowid)` on a row, `Err(SQLITE_DONE)` past the end, and
+  otherwise the code the step answers (`SQLITE_MISUSE` for a cursor with no
+  row or a closed one). The row's columns then read as after `next()`. How
+  the answer crosses the FFI is under
+  [What the adapter calls](#what-the-adapter-calls).
 - `columnType(n)` answers what the record stores (`SQLITE_INTEGER`,
   `SQLITE_FLOAT`, `SQLITE_TEXT`, `SQLITE_BLOB`, `SQLITE_NULL`), or `Err` with
   the code of why the column cannot be read. `columnI64(n)` answers the value as
@@ -61,9 +92,114 @@ class Cursor {
 - `columnInto(n, buf, at)` has `Statement.columnInto`'s contract: it copies a
   TEXT or BLOB value's bytes into `buf` at `at` only when they fit, and answers
   their length either way, so a caller whose buffer is too small grows it and
-  calls again. A NULL is 0 bytes. An INTEGER or FLOAT is `Err(SQLITE_MISMATCH)`:
+  calls again. A NULL is 0 bytes. It refuses first what `columnType` refuses,
+  the moved row's `SQLITE_ABORT` for the INTEGER PRIMARY KEY column among
+  them; any other INTEGER or FLOAT is `Err(SQLITE_MISMATCH)`:
   turning a number into text would allocate inside SQLite, and `columnI64`
   reads it.
+- `countRange(lo, hi, out)` counts an index's entries whose first key column
+  is `k`, for each `k` from `lo` to `hi`, into `out[k - lo]`, and answers their
+  total. It is one seek and one forward walk inside the adapter, each entry's
+  record compared with `k` by `sqlite3VdbeRecordCompare` and never unpacked; a
+  key with no entries costs one `Mem` write and one record compare as the walk
+  steps past it, and `out` holds 0 for it. On a full index it agrees with
+  `SELECT count(*) … WHERE col = k` for every `k`, under an ascending or `DESC`
+  first column; a partial index holds, and counts, only the rows its `WHERE`
+  admits. Copying the counts into `out` takes one adapter call per key, and
+  one more when `out` is longer than the span. It refuses with
+  `Err(SQLITE_MISUSE)` on a table cursor, `Err(SQLITE_MISMATCH)` when the
+  first key column's affinity is neither INTEGER nor NUMERIC (under TEXT
+  affinity SQL's `col = k` compares as text), and `Err(SQLITE_RANGE)` when
+  `lo > hi` or the span is longer than `out`; `out` is then left as it was,
+  and so is every element past the span. A count
+  that reaches its walk clears the seek key and leaves the cursor on no row,
+  as a failed seek does, whatever it answers; a refusal, or `SQLITE_NOMEM` for
+  its buffer, comes first and leaves both as they were.
+- `selectRow(cols)` chooses the columns `readRow` reads, in that order and
+  repeats allowed, once for every row after it: the `Cursor` keeps the list,
+  with no adapter call. Over 65,535 columns is `MISUSE`, and a refused list
+  leaves the one chosen before; it checks no index, so a column past the
+  cursor's is `RANGE` from `readRow`.
+- `readRow(ints, spans, text)` reads the chosen columns of the current row
+  with one adapter call, in one pass over them. Column `cols[i]` answers its
+  type in `spans[3i]`; an INTEGER or FLOAT its integer in `ints[i]` as
+  `columnI64` reads it (the INTEGER PRIMARY KEY column its rowid); a TEXT or
+  BLOB the offset and length of its bytes in `text` in `spans[3i + 1]` and
+  `spans[3i + 2]`, each column's bytes after the one before. `ints[i]` is 0
+  for TEXT, BLOB and NULL: unlike `columnI64`, `readRow` converts no TEXT or
+  BLOB to a number, so a caller that wants `'42'` as 42 calls `columnI64`.
+  Other types answer offset and length 0. It answers `Ok` with the bytes the
+  row's columns hold, 0 for an empty list on a row. When that is more than
+  `text.length` it writes nothing to `ints` or `spans` (`text` may hold the
+  columns that fit before it), so a caller grows `text` and calls again. A
+  refusal is the code `columnType` answers for the first column it refuses
+  (`RANGE`, `SCHEMA`, or `MISUSE` with no row or a closed cursor, even for
+  an empty list), and
+  writes nothing to `ints` or `spans`, though `text` may hold the bytes of
+  the columns before it; no `selectRow` before it, `ints` shorter than the
+  list or `spans` shorter than 3 per column is `MISUSE`, and over 2^31 - 1
+  bytes is `TOOBIG`. On the feed
+  walk it replaces a post's four column calls (three on the post, one on its
+  author) with two
+  ([docs/BENCHMARKS.md](BENCHMARKS.md#one-call-per-row-readrow) has what that
+  measured).
+- `record(buf)` copies the current row's record into `buf` as SQLite stores
+  it ([the record format](https://sqlite.org/fileformat2.html#record_format)):
+  a header of varints, one serial type a field, then the fields' bytes. It
+  answers the record's length, and copies nothing when that is more than
+  `buf.length`, so a caller grows `buf` and calls again; `MISUSE` with no
+  row, `ABORT` when the row moved, `CORRUPT` for a record longer than SQLite
+  allows. It is the whole row in one call and one `memcpy` (one
+  `sqlite3BtreePayload` for a row on overflow pages), for a program that
+  reads many fields of many rows. A table row's record holds NULL for an
+  INTEGER PRIMARY KEY column, whose value is `rowid()`; an index entry's ends
+  with its rowid.
+- `withRecord(fn)` calls `fn` with the current row's record where SQLite
+  holds it, with no copy: a view into the page for a record on one page, or
+  into the cursor's own buffer, which `sqlite3BtreePayload` fills, for one on
+  overflow pages. It answers `Ok(fn(view))`; `MISUSE` with no row, on a
+  closed cursor or for a call inside another `withRecord`, `ABORT` when the
+  row moved and `CORRUPT` for a record longer than SQLite allows, as
+  `record` does, and then `fn` is not called. While `fn` runs the runtime
+  holds the cursor's lock and hides the thread's three handle tables, so
+  every other SQLite call on the thread, on any connection, answers
+  `MISUSE` (`rowid` 0): nothing can move the page under the view. On return
+  the view is emptied (length 0, no data) before the tables come back. On
+  wasm32 it lends in place too, not a copy as the plan first said: the
+  `wasm` and `wasm-host` profiles cannot link SQLite at all
+  (`scripts/build.sh` refuses them), and under `--profile wasi` the same
+  `nish-sqlite.c` runs in linear memory, so the view points into the page
+  there as it does natively. The
+  checker keeps the view in `fn` (NL2842,
+  [docs/LANGUAGE.md](LANGUAGE.md#function-parameters)): `fn` reads it by
+  index, `length`, `for of`, the read-only methods and `slice` or
+  `String.fromBytes`, which copy, and may lend it on to a function that does
+  the same; it may not bind, return, store or capture it. `fn` is an arrow
+  written at the call or a top-level function named there; one forwarded as a
+  value, such as a caller's own parameter, is refused, since its body is not
+  known at the call. The lend, the
+  closure call and the give-back cost about 51 instructions a row, which the
+  dropped copy repays from about 235 bytes of record on, and an overflow
+  record is copied either way
+  ([docs/sqlite-record-view.md](sqlite-record-view.md)); `record` and
+  `RowRecord` are unchanged.
+- `RowRecord` is the decoder for it in `nish/sqlite`: `read(cur)` takes the
+  record into its own buffer, growing it when a record is longer, and reads
+  the header as `sqlite3VdbeRecordUnpack` does, bound for bound (a last field
+  that would run past the record reads as NULL; a varint past the record, a
+  serial type past 2^31 or a header longer than the record is `CORRUPT`).
+  Its fields then read without an adapter call: `type`, `int` and `float`
+  decode an integer or a REAL, and `start` and `size` give a TEXT's or BLOB's
+  bytes in `buf`, which a program copies or compares in place. Its fields are
+  the record's, so field `k` is the table's `k`th column only when the cursor
+  was opened on every column in order; a record written before `ALTER TABLE
+  ADD COLUMN` holds fewer, and `fields` says how many.
+- `db.reopenCursor(cur, name, columns)` opens a cursor as `openCursor` does
+  into a `Cursor` the program already holds, closing the one it held first
+  (one already ended with its read is fine). Nish has no garbage collector, so
+  a server that opens its cursors in every read transaction keeps one object
+  for each this way, where a new `Cursor` a transaction would stay allocated.
+  A refused open leaves `cur` closed, and its calls answer `MISUSE`.
 - A cursor call on a closed, stale or invalidated cursor answers `MISUSE`
   (`Err(SQLITE_MISUSE)`, or 0 from `rowid` and `columnI64`). So does `next` or
   `previous` when the cursor has no current row, and a column read then.
@@ -72,7 +208,7 @@ class Cursor {
 
 A cursor reads one snapshot, so it lives inside a read transaction:
 
-- `db.beginRead()` runs `BEGIN` and then a read of `sqlite_schema`, so the main
+- `db.beginRead()` runs `BEGIN` and then `PRAGMA main.schema_version`, so the main
   database's read transaction is current (`sqlite3_txn_state(db, "main")` is
   `SQLITE_TXN_READ`) and the snapshot and schema it reads are fixed.
 - `db.openCursor` answers `MISUSE` unless the main database is in a read
@@ -109,11 +245,27 @@ anything other than a plain read runs:
 - **A re-prepare cannot slip past.** When `sqlite3_step` re-prepares a statement
   after a schema change, the authorizer runs again; outside the adapter's own
   prepare, an action off the allowlist invalidates on the spot.
-- **An end the adapter did not see is caught.** If SQLite rolls the transaction
-  back by itself (an I/O error or out-of-memory during a read), it trips every
-  cursor on the B-tree, ours included. Every cursor call also checks
-  `sqlite3_get_autocommit(db)` and `sqlite3BtreeTxnState` (against
-  `SQLITE_TXN_NONE`), and invalidates when either shows the transaction gone.
+- **An end the adapter did not start is caught.** SQLite rolls the whole
+  transaction back by itself when a statement fails with `SQLITE_NOMEM`,
+  `SQLITE_IOERR` or `SQLITE_FULL`, a plain `SELECT` included. `nishsqlite_open`
+  installs a rollback hook (`sqlite3_rollback_hook`) that SQLite calls at the
+  end of every rollback of the transaction, and it invalidates the cursors. A
+  C helper whose allocator refuses large blocks while one `SELECT` runs checks
+  that its cursor then answers `MISUSE`; without the hook the cursor goes on
+  reading rows.
+
+Since every route that ends the read invalidates as it does so, a cursor whose
+slot is live is inside its read. A cursor call therefore checks one thing: that
+its handle names a live slot (`cursor_of`: one compare with the handle the
+thread found last, and on a miss `slot_of`, an index and a generation compare;
+[the hot path](#the-hot-path)). It
+reads no transaction state. A handle carried to another thread under
+`--threads` indexes that thread's own table: it names that thread's cursor of
+the same index and generation if there is one (a thread's first cursor has the
+same handle value as another's), and otherwise answers `MISUSE`, never reaching
+the first thread's memory. The same helper checks the `MISUSE` answer on a
+thread that has opened no cursor, and that a closed connection's cursor handle
+names none of a later connection's cursors.
 
 The adapter's own statements (the schema check, `beginRead`'s `BEGIN` and
 read) run with the callback told they are internal, so they do not invalidate
@@ -123,9 +275,10 @@ A build with `-DSQLITE_DEBUG` (SQLite's assertions on) runs
 `tests/link/std_sqlite_cursor_stale` without an assertion failure; a test pins
 it.
 
-Every cursor entry point holds the connection's `db->mutex`
-(`sqlite3_db_mutex`, entered and left around the call) as SQLite's own API
-functions do, since the internal functions it calls expect it held. The mutex
+Every cursor entry point holds the connection's `db->mutex` as SQLite's own API
+functions do, since the internal functions it calls expect it held. The cursor
+keeps the mutex (`sqlite3_db_mutex`, read when it opens), so a call looks its
+handle up once and then enters and leaves the mutex around the work. The mutex
 is recursive, and NULL (a no-op) in the default `THREADSAFE=0` build and under
 `--threads` (`THREADSAFE=2`). A `SQLITE_DEBUG`, `THREADSAFE=1` build of the
 adapter with a C helper that walks, reads and seeks asserts it; a test pins it.
@@ -180,7 +333,7 @@ committed change of as many DDL statements reaches the same cookie. This is
 SQLite's own test of whether a prepared statement still matches the schema.
 `nishsqlite_close` releases the kept references under the connection's mutex.
 
-`beginRead` and `endRead` prepare their `BEGIN`, schema read and `COMMIT`
+`beginRead` and `endRead` prepare their `BEGIN`, `PRAGMA schema_version` and `COMMIT`
 once per connection (`SQLITE_PREPARE_PERSISTENT`) and reset them after each
 run. On `bench/sqlite`'s database, one read transaction per call, that took a
 point lookup from 72.0 to 6.2 µs and a feed read from 84.5 to 16.1 µs; the same
@@ -204,16 +357,31 @@ work through SQL in autocommit takes 5.9 and 19.1 µs.
 Per cursor, allocated at open and freed at close: one `sqlite3_malloc64`
 block holding the cursor, its `BtCursor` (`sqlite3BtreeCursorSize` bytes,
 zeroed with `sqlite3BtreeCursorZero`) and the `Mem`s of its seek key
-(`sqlite3VdbeMemInit`); the `KeyInfo` (`sqlite3KeyInfoAlloc`); and one
+(`sqlite3VdbeMemInit`) and the `UnpackedRecord` a seek hands SQLite over
+them, filled once at open; the `KeyInfo` (`sqlite3KeyInfoAlloc`); and one
 `UnpackedRecord` for the current row (`sqlite3VdbeAllocUnpackedRecord`). A
-seek builds its `UnpackedRecord` on the stack over the key's `Mem`s. A payload
+seek on integer key parts sets those `Mem`s and the record's few per-seek
+fields, and allocates nothing. A
+count buffer (`sqlite3_realloc64`) is allocated by the first `countRange`,
+grows to the longest span asked (never past `out.length`), and is kept. A payload
 buffer (`sqlite3_realloc64`) is allocated only when a record is not wholly on
 its page, grows geometrically, and keeps 18 zeroed bytes past the record, the
 slack SQLite's record decoder may read past a corrupt record's end. The current row is
 unpacked lazily, on the first column read after a move, and cached until the
 cursor moves. A steady-state row loop therefore allocates nothing; a test
 reads 10,000 rows under `SQLITE_DEFAULT_MEMSTATUS=1` and checks that SQLite's
-memory high-water mark does not move.
+memory high-water mark does not move. Another
+(`tests/link/std_sqlite_cursor_count`, linked with
+`SQLITE_DEFAULT_MEMSTATUS=1`) pins `countRange`'s buffer reuse: a second pass
+of integer seeks and range counts leaves SQLite's memory in use and its
+high-water mark where the first pass left them. `selectRow` allocates the `Cursor`'s
+byte buffer, 11 bytes a column: the list's indices, 2 bytes each, then a
+9-byte slot each for `readRow`'s answers. It allocates once per
+`selectRow`; `readRow` then copies text and blob bytes into the caller's
+`text` and allocates nothing. A test walks 2,000 rows, one in four
+on overflow pages, with `readRow` twice after a first pass and checks the
+same high-water mark, which counts SQLite's allocator only, not the Nish
+heap.
 
 `nishsqlite_close` closes a connection's cursors before its statements.
 
@@ -225,36 +393,267 @@ translation unit. The calls, all of them:
 
 - B-tree: `sqlite3DbNameToBtree`, `sqlite3BtreeCursorSize`,
   `sqlite3BtreeCursorZero`, `sqlite3BtreeCursor`, `sqlite3BtreeCloseCursor`,
-  `sqlite3BtreeCursorHasMoved`, `sqlite3BtreeTxnState`, `sqlite3BtreeGetMeta`,
+  `sqlite3BtreeCursorHasMoved`, `sqlite3BtreeGetMeta`,
   `sqlite3BtreeFirst`, `sqlite3BtreeLast`, `sqlite3BtreeNext`,
   `sqlite3BtreePrevious`, `sqlite3BtreeEof`, `sqlite3BtreeTableMoveto`,
   `sqlite3BtreeIndexMoveto`, `sqlite3BtreeIntegerKey`,
   `sqlite3BtreePayloadSize`, `sqlite3BtreePayloadFetch`, `sqlite3BtreePayload`.
+- Schema: `sqlite3FindIndex` and `sqlite3TableColumnAffinity`, at open, for the
+  affinity of an index's first key column, which `countRange` checks.
 - Records and keys: `sqlite3KeyInfoAlloc`, `sqlite3KeyInfoRef`,
   `sqlite3KeyInfoUnref`,
-  `sqlite3VdbeAllocUnpackedRecord`, `sqlite3VdbeRecordUnpack`,
+  `sqlite3VdbeRecordCompare`, `sqlite3VdbeSerialTypeLen`,
+  `sqlite3VdbeSerialGet`, `sqlite3Get8byte`, `sqlite3GetVarint32` (through
+  `getVarint32`) and the table `sqlite3SmallTypeSizes`,
   `sqlite3VdbeMemInit`, `sqlite3VdbeMemSetInt64`, `sqlite3VdbeMemSetStr`,
-  `sqlite3VdbeMemSetNull`, `sqlite3VdbeMemRelease`, `sqlite3DbFree`.
-- Public API: `sqlite3_set_authorizer`, `sqlite3_get_autocommit`,
+  `sqlite3VdbeMemSetNull`, `sqlite3VdbeMemRelease`.
+- Public API: `sqlite3_set_authorizer`, `sqlite3_rollback_hook`,
+  `sqlite3_get_autocommit`,
   `sqlite3_txn_state`, `sqlite3_db_mutex`, `sqlite3_mutex_enter`,
   `sqlite3_mutex_leave`, `sqlite3_malloc64`, `sqlite3_realloc64`,
   `sqlite3_free`, the `sqlite3_value_*` accessors, and the statement and
   `sqlite3_str` API for the schema check (with `sqlite3_prepare_v3` for
   `beginRead`'s and `endRead`'s kept statements).
 
-What it writes, all of it: its own allocations; in the `KeyInfo` it allocated,
+A row's record is read once, on the first column read of the row: `row_of`
+walks its header into the cursor's two field tables, each field's serial
+type and where its bytes start, with `sqlite3VdbeRecordUnpack`'s bounds and
+no `Mem` a field, and `field_value` then decodes a column from its serial
+type when it is read: an integer, NULL, or a TEXT's or BLOB's bytes in
+place, as `sqlite3VdbeSerialGet` reads them, and anything else (a REAL, or a
+TEXT or BLOB read as an integer) through `sqlite3VdbeSerialGet` and
+`sqlite3_value_int64`, so every answer is the one a `Mem` gave before. An
+index entry's `rowid()` is read off the record's end without the walk, as
+`sqlite3VdbeIdxRowid` reads it: the header's last byte is the rowid's serial
+type ([The hot path](#the-hot-path) has the in-place read). `readRow` (`nishsqlite_cursor_read_row`) calls nothing the
+per-column reads do not: under the connection's mutex, taken once for the
+row, it reads the header once and each chosen column with `field_value`.
+`record` (`nishsqlite_cursor_record`) copies the payload with
+`sqlite3BtreePayloadFetch` or `sqlite3BtreePayload` and decodes nothing.
+`selectRow` calls no adapter function.
+
+`nextRowid` and `previousRowid` (`nishsqlite_cursor_next_rowid` and
+`nishsqlite_cursor_previous_rowid`) call what `next` and `previous` call, and
+on a row what `rowid` calls, under one take of the mutex. A rowid is any
+`i64`, so the one `i64` they answer cannot also carry the status: on a step
+that lands on no row they answer `INT64_MIN`, and keep the step's status
+(`SQLITE_ROW`, `SQLITE_DONE` or the failing code) in the cursor's
+`step_rc`. Only when the answer is `INT64_MIN` does `std/sqlite.ts` make a
+second call, `nishsqlite_cursor_step_status`, which reads that kept slot
+(`SQLITE_MISUSE` for a closed cursor), so a row whose rowid really is -2^63
+answers `Ok` and every other row costs one call. The status does not ride
+in a `Result<i64, i32>` across the FFI, which is a heap value in Nish. The slot
+is the cursor's own, written by every `nextRowid` or `previousRowid`, so it
+holds nothing across a close or an `endRead`; the two calls are made back to
+back in `std/sqlite.ts`, with no other call on the cursor between them.
+
+The step and the status read are two calls, and each takes and releases the
+mutex on its own, so the pair is not one locked section. Under `--threads`
+that leaves no window another thread can use: the cursor table is the
+thread's own (above), so a handle carried to another thread names that
+thread's cursor or answers `MISUSE`, and no other thread's call can write
+this cursor's `step_rc` between the two.
+
+What it writes, all of it: its own allocations, and the caller's buffers a
+`readRow` passes; in the `KeyInfo` it allocated,
 `aSortFlags` (the per-column `DESC` flags `sqlite3KeyInfoAlloc` leaves zero,
 the way SQLite's own code generator fills them; `aColl` stays zero, which is
 `BINARY`); in the row's `UnpackedRecord`, `nField`, which SQLite's caller
-sets before an unpack; and the seek's stack `UnpackedRecord`, zeroed and then
-given `pKeyInfo`, `aMem`, `nField` and `default_rc`, as the VDBE's `OP_SeekGE`
-fills its own. It writes no member of `BtCursor`, `Btree`, `BtShared`,
-`Mem` (only through `sqlite3VdbeMem*`) or `sqlite3`.
+sets before an unpack; and the cursor's seek `UnpackedRecord`, zeroed at open
+and given `pKeyInfo` and `aMem` then, and `nField`, `default_rc`, `errCode` and
+`eqSeen` before each seek or count, as the VDBE's `OP_SeekGE` fills its own.
+It writes no member of `BtCursor`, `Btree`, `BtShared`, `Mem` (only through
+`sqlite3VdbeMem*`) or `sqlite3`. Of `BtCursor` it reads `eState`, `curFlags`
+and `info.nKey`, for `seekRowid`'s step back.
 
 The seek follows `OP_SeekGE`/`OP_SeekGT`/`OP_SeekLE`/`OP_SeekLT`:
 `sqlite3BtreeIndexMoveto` with `default_rc` +1 for GE and LT and -1 for GT and
 LE, then one `sqlite3BtreeNext` or `sqlite3BtreePrevious` when the cursor
 landed on the wrong side.
+
+`countRange` seeks the same way to the first entry at or after `lo` (`hi`
+under `DESC`), sets `default_rc` to 0, and walks with `sqlite3BtreeNext`. Each
+entry's record (`sqlite3BtreePayloadFetch`, or copied as a column read copies
+it) is compared with the one-value key: equal counts it, after it moves `k` on
+in index order and compares again, and past the last `k` the walk ends. A
+NULL sorts before every number and a TEXT or BLOB after, so neither is
+counted, and a REAL compares with `k` by value; `col = k` counts the same.
+
+## What a read fetches
+
+Every page a B-tree call reads is one `sqlite3PagerGet`, and one
+`sqlite3PcacheFetch` under it, a hit or a miss. A cursor keeps its table's
+root page, so a seek from elsewhere fetches one page per level below the root
+and a step within a leaf fetches none. Beyond that:
+
+- `beginRead`'s `PRAGMA main.schema_version` takes the read lock, which
+  fetches page 1, and reads the cookie from it. It replaced a
+  `SELECT 1 FROM main.sqlite_schema LIMIT 1`, whose cursor fetched page 1 a
+  second time. The schema needs no check here: an open checks the cookie under
+  the transaction (see "The schema check").
+- `seekRowid(r)` from the row `r + 1` steps back with `sqlite3BtreePrevious`,
+  the mirror of `sqlite3BtreeTableMoveto`'s own step on from `r - 1`: a walk
+  down the rowids fetches a page only at a leaf's edge. When the row before is
+  not `r` (a gap) or there is none (the first row), it seeks from the root as
+  before.
+
+The step back can cost more than the plain descent it replaces. At a gap
+where `r + 1` is the first cell of its leaf, `sqlite3BtreePrevious` fetches
+the previous leaf (and the interior page above it) to find the row before
+`r` is not there. The fallback seek then starts from that row, `r - 1`, so
+`sqlite3BtreeTableMoveto`'s own step on from `r - 1` fetches the leaf of
+`r + 1` again before it descends. A seek to such a gap fetches two pages more
+than a descent from elsewhere; `feed-fetches.c` pins exactly that (exit 20).
+Where `r + 1` begins a subtree rather than a leaf, each step crosses the
+levels above it too: on a three-level table the scratch run measured four
+pages more, and the bound is 2 × (levels − 1). Such a seek answers 0 either
+way. A step back that lands below `r` already proves `r` absent, so answering
+0 there without the fallback seek would remove the cost; it is not made here.
+
+The counts below are those of the page cache path, which `:memory:` and a
+file database take unless a caller sets `PRAGMA mmap_size` (the adapter sets
+none). A file read through mmap fetches its pages above page 1 with
+`getPageMMap`, which bumps neither count, so there they read lower.
+
+A feed read (20 index entries newest first, 20 posts down the rowids, 20
+authors, one like count) on the contest seed, each suspect measured on its
+own under `sqlite3_db_status` (`CACHE_HIT + CACHE_MISS`). "previous" moves to
+the next post with `previous()`; "seek-only" with `seekRowid`, as
+`bench/sqlite`'s `walkFeed` does. A 0 is a measured zero:
+
+| Cursor op | Before, previous | Before, seek-only | After, previous | After, seek-only |
+| --- | ---: | ---: | ---: | ---: |
+| `beginRead` | 2 | 2 | 1 | 1 |
+| `reopenCursor`, 4 per pass | 0 | 0 | 0 | 0 |
+| index `first` (3 levels) | 3 | 3 | 3 | 3 |
+| index `next` × 19, index `rowid` × 20 | 0 | 0 | 0 | 0 |
+| `countRange`: its index seek | 3 | 3 | 3 | 3 |
+| `countRange`: its walk | 0 | 0 | 0 | 0 |
+| posts: first `seekRowid` | 3 | 3 | 3 | 3 |
+| posts: 19 moves on | 1 (`previous`) | 38 | 1 (`previous`) | 1 |
+| authors: 20 `seekRowid`s | 41 | 41 | 41 | 41 |
+| moved and restore checks | 0 | 0 | 0 | 0 |
+| record, `columnI64`, `columnInto`, `readRow` | 0 | 0 | 0 | 0 |
+| `endRead` | 0 | 0 | 0 | 0 |
+| **Total** | **53** | **90** | **52** | **52** |
+
+On `bench/sqlite`'s database the index has four levels, so `first` costs 4
+and the totals are 54 and 91 before, 53 after. Why each kept source is
+inherent:
+
+- **`beginRead`, 1:** the read lock fetches page 1 and the cookie is read from
+  it; no read can take the lock without it.
+- **`reopenCursor`, 0:** a close and an open. The open's shape check is keyed
+  on the cookie, which page 1 already gave, and opening fetches no page until
+  the first move.
+- **Index `first`, one per level:** a descent from a fresh cursor fetches the
+  root and every level below it. `next` and `rowid` then stay in the leaf.
+- **`countRange`, one per level:** all of it is the seek to `k`; the walk over
+  the like entries stays in the leaf it lands in.
+- **Posts, 3 + 1:** the first post is a fresh descent, root and two levels;
+  the 19 after it step back within leaves and cross one leaf edge.
+- **Authors, 41:** 20 unrelated rowids. The first descent is 3; each of the
+  19 after it restarts at the held root and fetches an interior page and a
+  leaf, 2. Saving them would mean keeping positions beyond one cursor's own,
+  or writing SQLite's cursor, which the adapter does not do.
+- **Moved and restore checks, 0:** `sqlite3BtreeCursorHasMoved` reads the
+  cursor's state only, and the adapter never calls `sqlite3BtreeCursorRestore`:
+  with no write in the read transaction, no cursor is left needing a reseek.
+- **Column and record reads, 0:** they read the cell on the page the cursor
+  holds. A record that overflows would fetch its overflow pages; the feed's do
+  not.
+
+`tests/link/std_sqlite_cursor_feed/feed-fetches.c` counts `beginRead`, the
+walk down the rowids and the leaf-edge gap with `sqlite3_db_status`.
+
+## The hot path
+
+A cursor call answers for its handle with one compare and one load when the
+handle is the one the thread's last call named. The adapter keeps, per thread
+(`NISH_TLS`, `_Thread_local` under `--threads`), the last handle a lookup
+answered and its cursor object (`nishsqlite_last_h`, `nishsqlite_last_cur`):
+`cursor_of` compares the handle with the first and returns the second, and on
+a miss `cursor_lookup` makes the full slot check (index, live slot,
+generation) and fills the pair only when that check finds the cursor. The pair
+holds nothing else. Every place a cursor slot goes back, `unlocked_cursor_close`
+and `cursors_invalidate` (`endRead`, `exec`, a writing `step`, the authorizer
+and the rollback hook), clears it before the slot is given, so a cached handle
+names a live cursor or nothing: a closed, invalidated or other thread's cursor
+misses the cache and the slot check answers `SQLITE_MISUSE`, and a forged
+handle equals the cached one only if it is that cursor's own handle. Handle 0
+compares equal to the cleared pair, whose cursor is NULL, so it is
+`SQLITE_MISUSE` too. `withRecord`'s lend (`nishsqlite_cursor_lend`) hides the
+thread's tables for its callback by setting their lengths to 0, which the pair
+would answer past, so the lend clears it too; inside the callback every handle,
+the lent cursor's own included, misses and the slot check answers
+`SQLITE_MISUSE`.
+
+`clang -O2 -S -Iruntime -Iruntime/sqlite -DSQLITE_OMIT_SHARED_CACHE
+-DSQLITE_THREADSAFE=0 runtime/sqlite/nish-sqlite.c` gives `nishsqlite_cursor_next` (the default build):
+
+```asm
+nishsqlite_cursor_next:
+	pushq	%rbx
+	cmpl	%edi, nishsqlite_last_h(%rip)
+	jne	.LBB416_2
+	movq	nishsqlite_last_cur(%rip), %rbx
+.LBB416_3:
+	movl	$-21, %eax
+	testq	%rbx, %rbx
+	je	.LBB416_6
+	cmpl	$0, 176(%rbx)
+	je	.LBB416_6
+	movq	24(%rbx), %rdi
+	callq	sqlite3BtreeNext
+	...
+.LBB416_6:
+	popq	%rbx
+	retq
+.LBB416_2:
+	callq	cursor_lookup
+	movq	%rax, %rbx
+	jmp	.LBB416_3
+```
+
+`THREADSAFE=0` defines `sqlite3_mutex_enter` and `sqlite3_mutex_leave` as
+empty, so `NISH_SQLITE_LOCKED` compiles to nothing there. `THREADSAFE=2` (the
+`--threads` build) keeps both calls, each behind a NULL test of the mutex the
+cursor read at open; the same compile with `-DSQLITE_THREADSAFE=2` gives:
+
+```asm
+	movq	8(%r14), %rbx
+	testq	%rbx, %rbx
+	je	.LBB420_5
+	movq	%rbx, %rdi
+	callq	*sqlite3Config+128(%rip)
+	...
+	testq	%rbx, %rbx
+	je	.LBB420_10
+.LBB420_9:
+	movq	%rbx, %rdi
+	callq	*sqlite3Config+144(%rip)
+```
+
+Multi-thread mode allocates no connection mutex, so the mutex is NULL and both
+calls are skipped at run time; the adapter changes nothing here. With
+`-DNISH_THREADS=1` the compare and the load read the pair through `%fs`
+(`cmpl %edi, %fs:nishsqlite_last_h@TPOFF`).
+
+An index entry's `rowid()` is read in place when the record is all on its
+page and its header-length varint is one byte (a header under 128 bytes): the
+header's last byte is the serial type, and a type of 1 to 6 names a 1, 2, 3,
+4, 6 or 8-byte big-endian integer at the record's end, read with one 8-byte
+`memcpy` and `__builtin_bswap64` when the record is at least 8 bytes long and
+byte by byte otherwise, then sign-extended from its width. Anything else (a
+longer header, a record on overflow pages, a rowid of serial type 8 or 9, or a
+header longer than the record) takes the old path: `record_of`,
+`getVarint32` and `serial_int`. `nextRowid` and `previousRowid` read through
+the same function (`step_rowid` calls `unlocked_cursor_rowid`), so an index
+walk by either takes the in-place read too. The answer is the same either way;
+`tests/runtime/sqlite-rowid-test.c` walks an index of each kind (records of 3
+to 11 bytes, a 130-column header, keys on overflow pages) at every integer
+width, by `next` and `rowid` and again by `nextRowid`, and checks every rowid
+against SQL's.
 
 ## The build decision
 
@@ -310,6 +709,126 @@ is Nish against C within one run. That gap moved by −4.9, +5.4, +7.8 and −9.
 points, in both directions, and on lookup, insert and insert-txn by more than
 either run's band. The check finds no consistent slowdown of the VDBE path; it does not
 bound a change smaller than the run-to-run spread.
+
+## Reading consecutive rows
+
+There are four ways to read a run of rows by rowid: step and read
+(`next` then `rowid`, or `previous` then `rowid`), step and read in one call
+(`nextRowid`, `previousRowid`), seek each rowid in ascending order, and seek
+each rowid in descending order.
+
+`nextRowid` and `previousRowid` are not only for runs of consecutive rowids:
+they are the step of any table scan that needs each row's key, such as a
+scan that pages by rowid, an export that writes each row with its key, a
+join of another table on rowid, or a walk of an index that fetches each row
+it names. A scan that reads only columns steps with `next`.
+
+```ts
+let row = cur.first();
+let more: boolean = row.isOk() && row.value;
+if (more) {
+  emit(cur.rowid());                // the first row's key
+}
+while (more) {
+  const id = cur.nextRowid();       // step and key in one call
+  more = id.isOk();
+  if (id.isOk()) {
+    emit(id.value);
+  } else if (id.error !== SQLITE_DONE) {
+    return Err(id.error);
+  }
+}
+```
+
+Where the rowids are dense, an ascending seek costs no more than a step,
+because of a fast path in `sqlite3BtreeTableMoveto`, which `seekRowid`
+reaches through `nishsqlite_cursor_seek_rowid`. When the cursor is valid and
+its cached key is current (`BTCF_ValidNKey`):
+
+- a seek to the key it is on returns at once;
+- a seek past the last row returns at once (`BTCF_AtLast`), when the cached
+  key is also below the target;
+- a seek to the cached key plus one calls `sqlite3BtreeNext` and returns if
+  the row it lands on has that key.
+
+If a rowid is missing, so the target is a gap, the `Next` it took is wasted
+and it then does the full search from the root. `BTCF_ValidNKey` is set only
+by a seek that hits its key exactly on a leaf or by reading the cell's info,
+so a seek that misses leaves it clear and the next seek is a full descent
+too. A seek to the cached key minus one steps back with
+`sqlite3BtreePrevious` and returns if the row it lands on has that key (the
+adapter's own step, "What a read fetches"); a gap there wastes the step and
+then searches from the root, as an ascending one does.
+
+`bench/sqlite/run.mjs` (the `walk-*` workloads, `bench/README.md`) times all
+six forms on the dense rowids of `posts`. Each walk reads the same rows and
+prints the same checksum. A walk of 20 rows includes its one opening seek; a
+walk of 5000 rows (`-wide`) spreads that seek out. The table gives the median
+ns per row over 12 rounds, for the build and its byte-identical copy, then
+the `--threads` build (SQLite `THREADSAFE=2`, where each cursor call takes
+the connection mutex). Both tables were measured with
+`node bench/sqlite/run.mjs` on a 4-core cloud container, with the bench code
+of `4b36ebb2`, the squash commit that added this section to `main`. The
+first ran before the adapter's step back for a descending seek was merged
+in:
+
+| Walk | 20 rows | 20, copy | 20, threads | 5000 rows | 5000, copy | 5000, threads |
+| --- | --- | --- | --- | --- | --- | --- |
+| `next` + `rowid` | 149.9 | 151.7 | 143.2 | 67.2 | 67.7 | 67.3 |
+| `nextRowid` | 134.5 | 134.0 | 139.0 | 63.0 | 62.6 | 67.0 |
+| `previous` + `rowid` | 143.9 | 127.0 | 132.9 | 61.1 | 61.4 | 65.1 |
+| `previousRowid` | 132.6 | 141.3 | 132.7 | 63.4 | 64.4 | 67.1 |
+| seek, ascending | 130.1 | 123.5 | 140.3 | 64.2 | 64.7 | 66.8 |
+| seek, descending | 264.4 | 256.2 | 261.6 | 176.8 | 176.1 | 179.9 |
+
+The second ran with the step back in (`--only` the twelve `walk-*`
+workloads):
+
+| Walk | 20 rows | 20, copy | 20, threads | 5000 rows | 5000, copy | 5000, threads |
+| --- | --- | --- | --- | --- | --- | --- |
+| `next` + `rowid` | 129.7 | 134.3 | 143.5 | 65.6 | 64.6 | 66.3 |
+| `nextRowid` | 143.7 | 132.0 | 131.9 | 63.0 | 63.5 | 65.3 |
+| `previous` + `rowid` | 131.3 | 129.9 | 130.7 | 63.1 | 64.7 | 67.9 |
+| `previousRowid` | 127.5 | 130.9 | 125.9 | 61.9 | 62.9 | 64.9 |
+| seek, ascending | 137.1 | 133.4 | 127.3 | 68.7 | 64.3 | 65.2 |
+| seek, descending | 132.6 | 131.7 | 138.0 | 64.0 | 61.2 | 65.7 |
+
+What the tables show:
+
+- **A descending seek cost about 2.8 times a step without the step back**
+  at 5000 rows (176.8 against 63.0) and about twice at 20 rows. With it, it
+  costs what a step does: 64.0 and 61.2 against `previousRowid`'s 61.9 and
+  62.9 at 5000 rows, 132.6 and 131.7 against 127.5 and 130.9 at 20.
+- **`nextRowid` measured faster than `next` + `rowid` at 5000 rows in the
+  default build in these two runs:** 6% in the first (63.0 against 67.2,
+  copies 62.6 against 67.7) and 4% in the second (63.0 against 65.6, copies
+  63.5 against 64.6), outside those runs' noise bands (build against copy:
+  0.6% and 0.8% for `nextRowid`, 0.7% and 1.5% for `next` + `rowid`). A
+  later re-run at `4b36ebb2` measured 60.8 against 61.6, 1.3%, inside its
+  5.2% band, so the gain is not separable from run-to-run noise until it is
+  re-measured. At 20 rows the first run
+  measured 10% (134.5 against 149.9, copies 134.0 against 151.7); the second
+  did not reproduce it (143.7 and 132.0 against 129.7 and 134.3), nor did a
+  rerun of those two walks (133.6 and 131.9 against 131.6 and 132.9), so no
+  gain is claimed at 20 rows. In the `--threads` build the difference is
+  inside the rows' per-row IQRs in both runs, so no gain is claimed there.
+- **`previousRowid` shows no gain over `previous` + `rowid`.** In the first
+  run the copies cross at 20 rows (143.9 and 127.0 against 132.6 and 141.3)
+  and it measured 4 to 5% slower at 5000 (63.4 and 64.4 against 61.1 and
+  61.4); in the second it measured 2% faster at 5000 (61.9 and 62.9 against
+  63.1 and 64.7), inside the second's noise band for `previous` (2.5%).
+- **An ascending seek and `nextRowid` cost the same within each run's
+  spread:** 130.1 and 123.5 against 134.5 and 134.0 at 20 rows, 64.2 and
+  64.7 against 63.0 and 62.6 at 5000, in the first run.
+
+The rule: read forward, either with `nextRowid` or with ascending
+`seekRowid`. They cost the same where the rowids are dense. Where the rowids
+have gaps, each missing rowid costs the ascending seek a wasted step and a
+full search (read from the code; the bench has no gaps), so walk with
+`nextRowid`. Read backwards the same way: `previousRowid` and a descending
+`seekRowid` cost the same where the rowids are dense, and each missing rowid
+costs the descending seek a wasted step back and a full search, so where the
+rowids have gaps walk with `previous` or `previousRowid`.
 
 ## Out of scope
 

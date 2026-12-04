@@ -210,10 +210,11 @@ check(
 // the lazy shell: site.js may grow by under 500 B gzipped for it (the input,
 // and the prompt the hero's run ends on). The baseline is site.js on main
 // before the terminal took keys (71c41439), plus 300 B for keeping the hero
-// across the client app's swap of the page on a first load, and 150 B for
-// wiring the hero's static markup in docs/guide/index.md, neither of which is
-// part of the terminal.
-const SITE_GZIP_BEFORE = 3480 + 300 + 150
+// across the client app's swap of the page on a first load, 150 B for
+// wiring the hero's static markup in docs/guide/index.md, and 42 B for the
+// hero loop's bound on its input and total, so the hero is the strict code
+// the guide teaches; none of these is part of the terminal.
+const SITE_GZIP_BEFORE = 3480 + 300 + 150 + 42
 const SITE_GZIP_GROWTH = 500
 const gzipped = zlib.gzipSync(site, { level: 9 }).length
 check(
@@ -226,9 +227,10 @@ check(
 // too; the rest comes with the shell. The baseline is theme.css on main
 // (c6c797f9b) before the terminal took keys, plus 404 B for the inline-code
 // style added after it, 180 B for the tables' column layout and the hero
-// name's unfold and 50 B for the current header link's single underline, none
-// of which is part of the terminal.
-const THEME_GZIP_BEFORE = 8956 + 404 + 180 + 50
+// name's unfold, 50 B for the current header link's single underline, 91 B
+// for the block spacing inside steps and details and 134 B for the visited
+// link colour, none of which is part of the terminal.
+const THEME_GZIP_BEFORE = 8956 + 404 + 180 + 50 + 91 + 134
 const THEME_GZIP_GROWTH = 250
 const themeGzipped = zlib.gzipSync(fs.readFileSync(path.join(root, "docs", "site", "theme.css")), { level: 9 }).length
 check(

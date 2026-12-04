@@ -328,15 +328,54 @@ nish_newer_than() {
 # a version whose `gh attestation verify` knows every flag the check below
 # passes -- an older one would either fail on a flag it has never heard of or,
 # worse, accept the attestation without pinning what signed it.
+#
+# `gh auth token` answers from the environment and gh's config alone, so no
+# token at all is "signed out" at once. `gh auth status` then asks GitHub's API
+# whether the token works, and a dropped request there failed CI's seed fetches
+# under NISH_REQUIRE_ATTESTATION=1 as "not signed in" with a good GH_TOKEN; so
+# it gets three tries, 1 and 2 seconds apart, and gh's own words if all fail.
+# A failure still ends in this function naming a reason, which is a refusal
+# when the check is required.
 nish_gh_cannot_verify() {
   command -v gh >/dev/null 2>&1 || { echo "gh is not installed"; return 0; }
-  gh auth status >/dev/null 2>&1 || { echo "gh is not signed in (gh auth login)"; return 0; }
+  gh auth token >/dev/null 2>&1 || { echo "gh is not signed in (gh auth login)"; return 0; }
+  nish_gh_try=1
+  while ! nish_gh_auth="$(gh auth status 2>&1)"; do
+    if [ "$nish_gh_try" -ge 3 ]; then
+      printf 'gh has a token but gh auth status failed 3 times; it said: %s\n' \
+        "$(printf '%s' "$nish_gh_auth" | tr '\n' ' ' | sed 's/  */ /g; s/ $//')"
+      return 0
+    fi
+    sleep "$nish_gh_try"
+    nish_gh_try=$((nish_gh_try + 1))
+  done
   nish_gh_help="$(gh attestation verify --help 2>&1)" || nish_gh_help=""
   for nish_gh_flag in --repo --signer-workflow --source-ref --deny-self-hosted-runners; do
     case "$nish_gh_help" in
       *"$nish_gh_flag"*) ;;
       *) echo "this gh is too old to check one (its attestation verify has no $nish_gh_flag)"; return 0 ;;
     esac
+  done
+}
+
+# Downloads URL ($1) to OUT ($2), passing any further arguments to curl. A 404
+# is an answer -- the release does not carry the file -- so it returns 44 at
+# once; anything else that fails (a 5xx, an off-the-books 618 from the release
+# CDN, a dropped connection) is the network's, not the release's, and gets
+# three tries, 1 and 2 seconds apart, before it returns 1. With no retry, one
+# such response read as "publishes no SHA256SUMS" and turned a CI shard red.
+# curl's own --retry-all-errors would retry the 404 too, and older curls lack it.
+nish_fetch() {
+  nish_fetch_url="$1"
+  nish_fetch_out="$2"
+  shift 2
+  nish_fetch_try=1
+  while :; do
+    nish_fetch_code="$(curl -fL -w '%{http_code}' "$@" "$nish_fetch_url" -o "$nish_fetch_out")" && return 0
+    [ "$nish_fetch_code" = 404 ] && return 44
+    [ "$nish_fetch_try" -ge 3 ] && return 1
+    sleep "$nish_fetch_try"
+    nish_fetch_try=$((nish_fetch_try + 1))
   done
 }
 
@@ -695,15 +734,19 @@ mkdir -p "$stage"
 expected="$(nish_pinned_sha256 "$plain" "$asset")"
 if [ -z "$expected" ]; then
   sums_url="https://github.com/$REPO/releases/download/$version/SHA256SUMS"
-  curl -fsSL "$sums_url" -o "$tmp/SHA256SUMS" ||
+  nish_fetch_status=0
+  nish_fetch "$sums_url" "$tmp/SHA256SUMS" -sS || nish_fetch_status=$?
+  [ "$nish_fetch_status" -ne 44 ] ||
     die "$version publishes no SHA256SUMS ($sums_url), and this script pins no digest for it,
   so there is nothing to check $name.tar.gz against. It is not installed: an
   unverified download is never run."
+  [ "$nish_fetch_status" -eq 0 ] ||
+    die "could not download $sums_url after 3 tries; nothing is installed. Try again later."
   expected="$(nish_sums_lookup "$tmp/SHA256SUMS" "$name.tar.gz")"
   [ -n "$expected" ] || die "$version's SHA256SUMS has no entry for $name.tar.gz; not installing it"
 fi
 
-curl -fSL --progress-bar "$url" -o "$tmp/nish.tar.gz" ||
+nish_fetch "$url" "$tmp/nish.tar.gz" -S --progress-bar ||
   die "could not download $url
   Check https://github.com/$REPO/releases for what $version actually carries:
   not every release attaches every platform, and one already published cannot

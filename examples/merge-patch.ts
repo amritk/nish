@@ -1,12 +1,7 @@
-// Opt-out (`--allow-panics`): calls into `std/json` and `std/json-tokenizer`
-// reach their panic sites; this file keeps none of its own. Follow-up: make
-// those modules panic-free, then build this file without `--allow-panics`.
-// smoke: args --allow-panics
-//
 // A JSON Merge Patch (RFC 7396) applied to a typed record, with typed JSON's
 // `presence` option telling a key that was left out from one that was given:
 //
-//     build/nish --allow-panics examples/merge-patch.ts --link build/merge-patch
+//     build/nish examples/merge-patch.ts --link build/merge-patch
 //     build/merge-patch
 //
 // The patch is its own class: every field optional, so a missing key is no

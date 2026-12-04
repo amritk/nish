@@ -102,7 +102,7 @@ const nowMs = (): i64 => monotonicNanos() / toI64(1000000);
 /** Fresh random bytes, `n` of them. */
 const randomBytes = (n: i32): u8[] => {
   const out: u8[] = new Array<u8>(n);
-  crypto.getRandomValues(out);
+  crypto.getRandomValues(out).expect("no entropy");
   return out;
 };
 

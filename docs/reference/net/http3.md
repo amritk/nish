@@ -28,6 +28,7 @@ import {
   H3_WRITABLE,
   Http3Config,
   Http3Connection,
+  http3ConfigFault,
 } from "nish/net/http3";
 ```
 
@@ -64,6 +65,12 @@ const serve = (h3: Http3Connection): void => {
 </scalar-code-group>
 
 <scalar-grid cols="2">
+
+<scalar-card title="http3​Config​Fault" icon="phosphor/regular/function" href="#http3configfault">
+
+Why `config` is not an HTTP/3 configuration every `Http3Connection` over a `QuicConnection` made under `quicConfig` can run, or "" when it is: the `fault` each such connection would name, read from the two configurations before any connection is made.
+
+</scalar-card>
 
 <scalar-card title="Http3​Config" icon="phosphor/regular/cube" href="#http3config">
 
@@ -243,6 +250,41 @@ starts empty and nothing is sent; `Http3Server` fills it from its
 
 Written from RFC 9114 and RFC 9204, not ported from another implementation.
 
+## Functions
+
+### http3ConfigFault
+
+Why `config` is not an HTTP/3 configuration every `Http3Connection` over a
+`QuicConnection` made under `quicConfig` can run, or "" when it is: the
+`fault` each such connection would name, read from the two configurations
+before any connection is made. A `quicConfig` `QuicConnection` itself
+refuses is named as that.
+
+```ts
+const http3ConfigFault: (
+  config: Http3Config,
+  quicConfig: QuicServerConfig,
+) => string
+```
+
+<scalar-field name="config" type="Http3Config" required>
+
+The HTTP/3 configuration each connection would keep.
+
+</scalar-field>
+
+<scalar-field name="quicConfig" type="QuicServerConfig" required>
+
+The QUIC configuration each connection's `QuicConnection` would be made under.
+
+</scalar-field>
+
+<scalar-field name="returns" type="string">
+
+The first rule broken, or "" when there is none.
+
+</scalar-field>
+
 ## Classes
 
 ### Http3Config
@@ -280,7 +322,7 @@ class Http3Connection
 
 | Member | |
 | --- | --- |
-| `new Http3Connection(config: Http3Config, quic: QuicConnection)` | A connection under `config` over `quic`, whose configuration must let a HEADERS frame of `maxFieldSectionSize` fit half a stream's buffer, and one on every request stream fit half the connection's window, and let the client open the three unidirectional streams it needs and this side open its own three (§6.2). A cap out of range panics. |
+| `new Http3Connection(config: Http3Config, quic: QuicConnection)` | A connection under `config` over `quic`, whose configuration must let a HEADERS frame of `maxFieldSectionSize` fit half a stream's buffer, and one on every request stream fit half the connection's window, and let the client open the three unidirectional streams it needs and this side open its own three (§6.2). Each QUIC stream limit is at most 1,024. A configuration that breaks one of these rules, a cap out of range, makes a connection that is failed from the start with H3_INTERNAL_ERROR, QUIC closing, and `fault` naming the rule. |
 | `data: u8[]` | H3_DATA's bytes, and where a payload being skipped is read to: a `bodyChunk`-byte buffer borrowed from `dataPool` for the read that needs it and held while an H3_DATA window is live, else an empty array. Any event but H3_DATA gives the buffer back, zeroed as far as reads wrote. |
 | `dataLength: i32` | H3_DATA's window length in bytes, 1 to `bodyChunk`; valid until the next `next()`. |
 | `dataPool: BufferPool` | Where `data` is borrowed from: the connection's own pool until its server lends it the server's. |
@@ -289,6 +331,7 @@ class Http3Connection
 | `decoder: QpackDecoder` | The QPACK decoder of the client's field sections, at dynamic table capacity 0; it also reads the client's encoder stream. |
 | `encoder: QpackEncoder` | The QPACK encoder of this side's field sections; it also reads the client's decoder stream. |
 | `errorCode: i64` | H3_RESET's, H3_STOPPED's and H3_ERROR's code. |
+| `fault: string` | Why the configuration does not fit the QUIC connection, the rule it breaks, or "" when it fits. Fixed by the constructor; while it is set the connection is failed with H3_INTERNAL_ERROR, and `restart` fails it again. |
 | `fields: HttpFields` | The last request's or trailers' fields, valid until the next of either. |
 | `generation: i32` | How many times `restart` ran: a layer above that keeps state per connection compares it to know when to forget its own. |
 | `lastStreamId: i64` | H3_GOAWAY's push ID. |
@@ -324,9 +367,9 @@ class Http3Connection
 | `respond(id: i64, status: i32, names: u8[][], values: u8[][], endStream: boolean): i32` | Sends the response head on request stream `id`: `status` (200 to 599) and the fields `names`/`values` (lowercase names, no pseudo-headers), ending the stream when `endStream`. Answers 0; H3_CLOSED for a stream that is not an open request; H3_INVALID for a second head, a status out of range or a field `httpFieldsCheckOutgoing` refuses; H3_TOO_LARGE for a section past the client's SETTINGS_MAX_FIELD_SECTION_SIZE; or H3_AGAIN. |
 | `restart(): void` | Puts the connection back as the constructor left it, for the QUIC connection's next peer (call it after `quic.reset`): no stream known, QPACK's state and the client's SETTINGS forgotten, and any buffer still borrowed given back. It allocates nothing. |
 | `stopStream(id: i64, code: i64): i32` | Asks the client to stop its side of WebTransport stream `id` with `code`, and drops what it still sends; this side's goes on. Answers 0 or H3_CLOSED. |
-| `writeData(id: i64, buf: u8[], off: i32, len: i32, endStream: boolean): i32` | Writes up to `len` bytes of `buf` from `off` as the response body of stream `id`, in DATA frames of at most `writeChunk`, and ends the stream when `endStream` and every byte was taken. Answers how many bytes it took — fewer than `len` only when the send buffer filled, and H3_WRITABLE then names the stream once it has room — or H3_AGAIN when it took none; H3_CLOSED, or H3_INVALID before the head or when `endStream` would cut short the DATA frame the last call started. A window outside `buf` panics. |
-| `writeDataWhole(id: i64, buf: u8[], off: i32, len: i32, fin: boolean): i32` | Writes `buf[off .. off + len)` as one DATA frame on request stream `id`, whole or not at all, with the FIN when `fin`: a capsule (RFC 9297 §3.2) goes this way, so the client never reads half of one. Answers 0; H3_AGAIN while the send buffer lacks room, and H3_WRITABLE then names the stream; or as `writeData` refuses, and H3_TOO_LARGE for a frame past the stream's buffer. A window outside `buf` panics. |
-| `writeStream(id: i64, buf: u8[], off: i32, len: i32, fin: boolean): i32` | Writes up to `len` bytes of `buf` from `off` to WebTransport stream `id`, as they are, and its FIN when `fin` and every byte was taken. Answers how many it took — fewer only when the send buffer filled, and H3_WRITABLE then names the stream — or H3_AGAIN when it took none, or H3_CLOSED for a stream with no side here to write, finished, reset, held or stopped. A window outside `buf` panics. |
+| `writeData(id: i64, buf: u8[], off: i32, len: i32, endStream: boolean): i32` | Writes up to `len` bytes of `buf` from `off` as the response body of stream `id`, in DATA frames of at most `writeChunk`, and ends the stream when `endStream` and every byte was taken. Answers how many bytes it took — fewer than `len` only when the send buffer filled, and H3_WRITABLE then names the stream once it has room — or H3_AGAIN when it took none; H3_CLOSED, or H3_INVALID before the head or when `endStream` would cut short the DATA frame the last call started. A window outside `buf` answers H3_INVALID, before anything about the stream is asked. |
+| `writeDataWhole(id: i64, buf: u8[], off: i32, len: i32, fin: boolean): i32` | Writes `buf[off .. off + len)` as one DATA frame on request stream `id`, whole or not at all, with the FIN when `fin`: a capsule (RFC 9297 §3.2) goes this way, so the client never reads half of one. Answers 0; H3_AGAIN while the send buffer lacks room, and H3_WRITABLE then names the stream; or as `writeData` refuses, and H3_TOO_LARGE for a frame past the stream's buffer. A window outside `buf` answers H3_INVALID, before anything about the stream is asked. |
+| `writeStream(id: i64, buf: u8[], off: i32, len: i32, fin: boolean): i32` | Writes up to `len` bytes of `buf` from `off` to WebTransport stream `id`, as they are, and its FIN when `fin` and every byte was taken. Answers how many it took — fewer only when the send buffer filled, and H3_WRITABLE then names the stream — or H3_AGAIN when it took none, or H3_CLOSED for a stream with no side here to write, finished, reset, held or stopped. A window outside `buf` answers H3_INVALID, before anything about the stream is asked. |
 | `writeTrailers(id: i64, names: u8[][], values: u8[][]): i32` | Writes a trailer section on request stream `id` after its body, which ends the stream. Answers as `respond` does; H3_INVALID before the head or inside a DATA frame `writeData` has not finished. |
 
 ## Limits

@@ -27,6 +27,7 @@ import { packageSymbolPrefix } from "./packages"
 import { PanicSite } from "./panics"
 import {
   isCollectionsModule,
+  isFailureModule,
   isJsonTypedModule,
   isMapExtrasModule,
   isMathModule,
@@ -230,6 +231,56 @@ export class FunctionSig {
    */
   restIndex: i32
   /**
+   * #2296: for a window guard (`src/window-contract.ts`), the positions of its
+   * buffer, offset and count parameters; for a method or function that
+   * forwards to one, the call arguments (a method's leave `this` out) its
+   * guard checks, the count -1 when the forward passes a literal; else empty.
+   */
+  window: i32[]
+  /** #2296: the literal count a forward passes its guard (`window[2]` is then -1), else -1. */
+  windowCount: i32
+  /** #2296: a window guard's branch, the part that runs when the window is outside its buffer. */
+  windowCheck: Node | null
+  /** #2296: the guard a forwarding method or function hands its window to, else null (a guard has none). */
+  windowGuard: FunctionSig | null
+  /** #2296: the forwarding method's or function's call into its guard. */
+  windowForward: Node | null
+  /**
+   * #2296: for a fault guard (`src/fault-contract.ts`), the function whose
+   * non-empty answer it panics with; for a constructor or method that
+   * forwards to one, its guard's; else null.
+   */
+  fault: FunctionSig | null
+  /** #2296: the call argument (`this` left out) the fault function is run on, or -1. */
+  faultAt: i32
+  /** #2296: a fault guard's branch, the part that runs on a fault. */
+  faultCheck: Node | null
+  /** #2296: the fault guard a forwarding constructor or method hands its argument to, else null. */
+  faultGuard: FunctionSig | null
+  /** #2296: the forwarding call into the fault guard. */
+  faultForward: Node | null
+  /**
+   * #2296: a caller contract's held tests (`src/caller-contract.ts`): the
+   * leading `if (test) { panic(m) }` statements whose every comparison names
+   * only parameters, so that a caller that proves each test false at its call
+   * has proved the panic away; else empty.
+   */
+  precondition: Node[]
+  /**
+   * #2296: the comparisons of `precondition`, four entries each (shape, then
+   * the parameter positions `p`, `q` and `b`, -1 where the shape has none;
+   * `ATOM_*` in `src/caller-contract.ts`); else empty.
+   */
+  preconditionAtoms: i32[]
+  /**
+   * #2296: the call that ends `precondition`'s run by forwarding into another
+   * caller contract, whose comparisons `preconditionAtoms` holds mapped onto
+   * this signature's parameters; else null.
+   */
+  preconditionForward: Node | null
+  /** #2296: the caller contract `preconditionForward` calls; else null. */
+  preconditionTarget: FunctionSig | null
+  /**
    * WP28 `overloads`: the bodiless signatures written before this
    * implementation under `--compat`, each collected as a signature of its
    * own (`src/overloads.ts`). Empty for every other function. A call is
@@ -377,6 +428,20 @@ export class FunctionSig {
     this.countedBuffers = []
     this.countedNames = []
     this.restIndex = -1
+    this.window = []
+    this.windowCount = -1
+    this.windowCheck = null
+    this.windowGuard = null
+    this.windowForward = null
+    this.fault = null
+    this.faultAt = -1
+    this.faultCheck = null
+    this.faultGuard = null
+    this.faultForward = null
+    this.precondition = []
+    this.preconditionAtoms = []
+    this.preconditionForward = null
+    this.preconditionTarget = null
     this.overloads = []
   }
 }
@@ -811,6 +876,28 @@ export class StructInstantiation {
 }
 
 /**
+ * Whether `sig` is an instance of `std/array.ts`'s `slice` or `sliceFrom`,
+ * what `xs.slice(a, b)` and `xs.slice(a)` compile to. Its range check is its
+ * one panic, in `sliceOutOfRange`, and `src/bounds.ts` judges that range at
+ * the call, as `s.slice` is judged (`PANIC_SLICE` in `src/panics.ts`).
+ */
+export const isArraySliceInstance = (sig: FunctionSig): boolean => {
+  const instance = sig.instance
+  if (instance === null) {
+    return false
+  }
+  const template = instance.template
+  if (template === null || template.owner !== null) {
+    return false
+  }
+  if (template.sourceName !== "slice" && template.sourceName !== "sliceFrom") {
+    return false
+  }
+  const home = template.home.program
+  return isArrayModule(home.packageName, home.source.path)
+}
+
+/**
  * One (template, type-argument tuple): the specialised function it names, and
  * the side tables its body is checked into.
  *
@@ -1085,6 +1172,12 @@ export class FieldInfo {
    */
   link: boolean
   /**
+   * `unit?: string = "day"`, a class field marked `?` with a literal
+   * initializer: an object literal of the class may leave it out and store
+   * the initializer instead (`checkObjectLiteral`, `omittedDefaults`).
+   */
+  optional: boolean
+  /**
    * WP66 S4: the element count of a fixed-length array field of a layout
    * class, `h: Record<integer<0, 4>, u32>` for C's `unsigned h[5]`, or -1
    * for any other field. `type` is then the element's type: the LLVM member
@@ -1107,9 +1200,17 @@ export class FieldInfo {
    * default, as at any call.
    */
   initArgs: FieldInfo[]
+  /**
+   * WP67 S2: on an `Error` implementer's `name` field, the class whose tag it
+   * holds; `null` on any other field. The emitter stores the address of that
+   * class's `@.errname.<tag>` constant, not a private copy of the literal, so
+   * a pointer compare names the class (`errorTagName` in `src/emit-classes.ts`).
+   */
+  errorClass: StructInfo | null
 
   constructor(name: string, type: i32, decl: Node) {
     this.name = name
+    this.errorClass = null
     this.initNew = null
     this.initArgs = []
     this.nested = null
@@ -1120,6 +1221,7 @@ export class FieldInfo {
     this.offset = 0
     this.readonly = false
     this.initializer = null
+    this.optional = false
     this.initializerValue = 0
     this.decl = decl
     this.inlineCapacity = -1
@@ -1134,6 +1236,43 @@ export class FieldInfo {
   /** Whether the array this field holds lives inside the object (`inlineCapacity`). */
   inline(): boolean {
     return this.inlineCapacity >= 0
+  }
+}
+
+/**
+ * WP89 S5a: one field a handle class owns. `close` is the C function its
+ * dispose names on it, or `null` for a field of another handle class, which
+ * its own dispose closes (`child`). Set by `src/handles.ts` once the dispose
+ * is found sound.
+ */
+export class OwnedField {
+  name: string
+  /** The C function that closes the field, or `null` for a handle-class field. */
+  close: FunctionSig | null
+  /** The handle class the field holds, or `null` for a native pointer. */
+  child: StructInfo | null
+  /**
+   * Whether every exit tests the field for `null` before it closes it: the
+   * dispose closes it behind its own `!== null` test (§4b shape 2), or the
+   * field holds a handle class `| null`.
+   */
+  tested: boolean
+  /**
+   * For a handle-class field: the index of the constructor parameter that
+   * `this.<name> = <param>` at the top of the constructor moves into it, or
+   * -1. A fresh handle passed there is owned from then on.
+   */
+  sink: i32
+  /** The statement that moves the parameter in, or `null`. */
+  sinkAt: Node | null
+
+  constructor(name: string) {
+    this.name = name
+    this.close = null
+    this.child = null
+    this.tested = false
+    this.sink = -1
+    this.sinkAt = null
   }
 }
 
@@ -1176,6 +1315,12 @@ export class StructInfo {
    * `%struct.<name>*` may be `bitcast` to the interface's with no adjustment.
    */
   implementsNames: string[]
+  /**
+   * WP67: the interfaces `implementsNames` names, by record, for the one
+   * imported interface a class may implement, `std/failure.ts`'s `Error`
+   * (`implementsDeclaration`).
+   */
+  implementsInfos: StructInfo[]
   /**
    * WP15 section 2a: some class in the program `implements` this interface, so
    * it is a *view* rather than a record and an `I[]` keeps one pointer per
@@ -1226,25 +1371,20 @@ export class StructInfo {
    */
   jsonTag: string
   /**
-   * WP53 §4a. A class with one `CPtr` field is an owned foreign handle: the
-   * field is the C resource it owns, its `[Symbol.dispose]` closes it, and
-   * `src/handles.ts` keeps every value of the class where that close is the only
-   * one. Set in `declareStruct`, before a field is collected.
+   * WP53 §4a, WP89 S5a. A class that owns a native object is a handle class:
+   * it declares a `CPtr` field or a `[Symbol.dispose]`, its owned fields are
+   * the C resources it holds, its dispose closes each, and `src/handles.ts`
+   * keeps every value of the class where that close is the only one. Set in
+   * `declareStruct`, before a field is collected.
    */
   handle: boolean
-  /** The handle's `CPtr` field, or `""` for any other struct. */
-  handleField: string
   /**
-   * WP53 H1.2: the C function the handle's `[Symbol.dispose]` calls, once
-   * `src/handles.ts` has found it sound; what every exit of a `using` block
-   * calls on the field. `null` for any other struct.
+   * The fields a handle class owns, in declaration order: each `CPtr`,
+   * opaque `declare class`, `HostHandle` and handle-class field. Every exit
+   * of a `using` block closes them in the reverse of this order. Empty for
+   * any other struct.
    */
-  handleClose: FunctionSig | null
-  /**
-   * Whether that dispose calls the close behind its own `!== null` test (§4b
-   * shape 2); shape 1 calls it on the field as it is, `null` included.
-   */
-  handleTested: boolean
+  owned: OwnedField[]
   /**
    * WP27 S4.1: a `declare class`, a C struct layout. Its fields are foreign
    * scalars, `CPtr`s and nested layouts, laid out as clang lays out the C
@@ -1291,6 +1431,7 @@ export class StructInfo {
     this.methodTemplateList = []
     this.ctor = null
     this.implementsNames = []
+    this.implementsInfos = []
     this.implemented = false
     this.compactImplementer = false
     this.decl = decl
@@ -1302,9 +1443,7 @@ export class StructInfo {
     this.jsonNumber = false
     this.atomic = false
     this.handle = false
-    this.handleField = ""
-    this.handleClose = null
-    this.handleTested = false
+    this.owned = []
   }
 
   /** The field called `name` on this struct, or `null`. */
@@ -2038,6 +2177,14 @@ export class CheckedProgram {
   jsonTypedLibrary: boolean
   /** `isMathLibrary()`, decided once, as `collectionsLibrary` is. */
   mathLibrary: boolean
+  /** `isFailure()`, decided once, as `collectionsLibrary` is. */
+  failureLibrary: boolean
+  /**
+   * The local `Checker.importFailure` bound `std/failure.ts`'s `FailureCode`
+   * by: its own name, or `FAILURE_CODE_LOCAL` where the module has a
+   * `FailureCode` of its own.
+   */
+  failureCodeLocal: string
   /**
    * `nish/math`'s `fmodF64`, when a page module imported it for its float `%`
    * (`Checker.importMath`), and `null` everywhere else: there `%` stays `frem`.
@@ -2283,6 +2430,8 @@ export class CheckedProgram {
     this.newTypeArgumentIds = new StringMap()
     this.newTypeArguments = []
     this.collectionsLibrary = isCollectionsModule(packageName, source.path)
+    this.failureLibrary = isFailureModule(packageName, source.path)
+    this.failureCodeLocal = "FailureCode"
     this.mapExtrasLibrary = isMapExtrasModule(packageName, source.path)
     this.jsonTypedLibrary = isJsonTypedModule(packageName, source.path)
     this.secretLibrary = isSecretModule(packageName, source.path)
@@ -2449,6 +2598,11 @@ export class CheckedProgram {
     return this.collectionsLibrary
   }
 
+  /** Whether this module is the standard library's `std/failure.ts`, `nish/failure` (WP67). */
+  isFailure(): boolean {
+    return this.failureLibrary
+  }
+
   /** Whether this module is the standard library's `std/map.ts`, `nish/map` (WP32 S5). */
   isMapExtras(): boolean {
     return this.mapExtrasLibrary
@@ -2461,7 +2615,7 @@ export class CheckedProgram {
 
   /**
    * Whether this module writes no `.ll` of its own: `std/collections.ts`, `std/math.ts`,
-   * `std/sort.ts`, `std/array.ts` and `std/secret.ts`, whose code is copied into each module that uses it, and
+   * `std/sort.ts`, `std/array.ts`, `std/secret.ts` and `std/failure.ts`, whose code is copied into each module that uses it, and
    * `std/map.ts`, whose every call is lowered in place at the call
    * (docs/wp32-map.md §4.1, §9.2).
    */
@@ -2471,7 +2625,8 @@ export class CheckedProgram {
       this.mapExtrasLibrary ||
       this.secretLibrary ||
       this.regionLibrary ||
-      this.mathLibrary
+      this.mathLibrary ||
+      this.failureLibrary
     )
   }
 

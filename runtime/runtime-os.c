@@ -82,11 +82,6 @@ extern char **environ;
 
 /* ---- Process and files */
 void nish_exit(int32_t code) { exit(code); }
-static NISH_COLD void nish_io_fail(const char *what, const nish_str *path) {
-  nish_panic_claim();
-  dprintf(2, "nish: cannot %s%.*s\n", what, (int)path->len, path->data);
-  nish_fatal_exit();
-}
 
 /* The longest string or array a read hands back: 2^31 - 1, the same limit
    runtime.c's `NISH_ARRAY_MAX` puts on a push. Under --number-mode i32
@@ -94,13 +89,13 @@ static NISH_COLD void nish_io_fail(const char *what, const nish_str *path) {
    elimination trusts it (docs/security/runtime.md, RT-1). */
 #define NISH_LENGTH_MAX 2147483647
 
-/* `readFileSyncOrNull(path)`: null rather than a message, so a program can
-   turn a missing file into its own diagnostic and carry on.
+/* The one read behind every file reader: 0 and the file's bytes in `*out`,
+   or a positive errno and a null `*out`.
  *
- * The `S_ISDIR` guard is what makes "or null" true of a **directory**, which
+ * The `S_ISDIR` guard is what makes a **directory** an error (`EISDIR`), which
  * `open(O_RDONLY)` accepts: `lseek` then answers `LONG_MAX` on Linux and the
  * arena is asked for that many bytes, so the program dies with `out of memory`
- * instead of answering null. Node's `readFileSync` raises `EISDIR` and the
+ * instead of answering an error. Node's `readFileSync` raises `EISDIR` and the
  * stage0 twin (the TypeScript compiler, deleted in R6) turned that into null,
  * so without this the two compilers answered differently for one tree — a
  * package whose `exports` names a directory, which WP21 S2 made reachable
@@ -121,19 +116,25 @@ static NISH_COLD void nish_io_fail(const char *what, const nish_str *path) {
  * retried rather than taken for the end of the file (RT-13). A local disk
  * never interrupts one, but FUSE and NFS can, and stopping there would hand
  * back the bytes so far as the whole file. */
-nish_str *nish_read_file_or_null(const nish_str *path) {
+static int32_t nish_read_into(const nish_str *path, nish_str **out) {
+  *out = 0;
   int fd = open(nish_cpath(path), O_RDONLY | O_CLOEXEC);
-  if (fd < 0) return 0;
+  if (fd < 0) return errno;
   struct stat st;
-  off_t len = fstat(fd, &st) == 0 && !S_ISDIR(st.st_mode) ? lseek(fd, 0, SEEK_END) : -1;
-  /* A file longer than a length can say is refused before anything is
-     allocated, as an unreadable one is: null here, null from
-     `readFileBytesSync`, and `cannot read` from `readFileSync`. The bytes read
-     below are never more than `len`, so a file that grows meanwhile cannot
-     pass the limit either. */
-  if (len < 0 || len > NISH_LENGTH_MAX) {
+  int32_t e = fstat(fd, &st) != 0 ? errno : S_ISDIR(st.st_mode) ? EISDIR : 0;
+  if (e) {
     close(fd);
-    return 0;
+    return e;
+  }
+  off_t len = lseek(fd, 0, SEEK_END);
+  /* A file longer than a length can say is refused before anything is
+     allocated, as an unreadable one is: `EFBIG` here, null from the twins.
+     The bytes read below are never more than `len`, so a file that grows
+     meanwhile cannot pass the limit either. */
+  if (len < 0 || len > NISH_LENGTH_MAX) {
+    e = len < 0 ? errno : EFBIG;
+    close(fd);
+    return e;
   }
   nish_str *s = nish_alloc_struct(8 + len + 1);
   uint64_t got = 0;
@@ -142,12 +143,22 @@ nish_str *nish_read_file_or_null(const nish_str *path) {
     if (n > 0) {
       got += n;
     } else if (errno != EINTR) {
-      break;
+      e = errno;
+      close(fd);
+      return e;
     }
   }
   close(fd);
   s->len = got;
   s->data[got] = 0;
+  *out = s;
+  return 0;
+}
+
+/* `readFileSyncOrNull(path)`: null where `readFileSync` answers its errno. */
+nish_str *nish_read_file_or_null(const nish_str *path) {
+  nish_str *s;
+  nish_read_into(path, &s);
   return s;
 }
 
@@ -166,11 +177,13 @@ nish_array *nish_read_file_bytes(const nish_str *path) {
   return a;
 }
 
-nish_str *nish_read_file(const nish_str *path) {
-  nish_str *s = nish_read_file_or_null(path);
-  if (!s) nish_io_fail("read ", path);
-  return s;
-}
+/* `readFileSync(path)`: 0 and the file in `*out`, or a positive errno and a
+   null `*out`, which the builtin makes its `Result`'s `Err` and never reads:
+   `EISDIR` for a directory, `EFBIG` past `NISH_LENGTH_MAX`, else what `open`,
+   `fstat`, `lseek` or `pread` answered (`ENOENT` for a path holding a NUL,
+   which `nish_cpath` makes ""). A read that fails part way answers its errno,
+   never the bytes so far as the whole file. */
+int32_t nish_read_file(const nish_str *path, nish_str **out) { return nish_read_into(path, out); }
 
 /* All `n` bytes of `p` to `fd`, answering 0 or the negative errno of the
    write that failed (-EIO for one that wrote nothing). A write cut short is
@@ -193,18 +206,22 @@ static int32_t nish_put_all(int fd, const char *p, uint64_t n) {
    way is still followed.
 
    `O_CLOEXEC` for the reason the read has it (RT-12), and the bytes go out
-   through `nish_put_all`, so a write that fails is `cannot write`, never a
-   silently short file. */
-static void nish_put_file(const nish_str *path, const nish_str *data, int flags) {
+   through `nish_put_all`, so a write that fails answers its errno, never
+   success over a silently short file. `writeFileSync` and `appendFileSync`
+   answer 0 or a positive errno, which the builtin makes its `Result`: what
+   `open` or `write` answered (`ENOENT` for a path holding a NUL). */
+static int32_t nish_put_file(const nish_str *path, const nish_str *data, int flags) {
   int fd = open(nish_cpath(path), O_WRONLY | O_CREAT | O_NOFOLLOW | O_CLOEXEC | flags, 0644);
-  if (fd < 0 || nish_put_all(fd, data->data, data->len) < 0) nish_io_fail("write ", path);
+  if (fd < 0) return errno;
+  int32_t r = nish_put_all(fd, data->data, data->len);
   close(fd);
+  return -r;
 }
-void nish_write_file(const nish_str *path, const nish_str *data) { nish_put_file(path, data, O_TRUNC); }
-void nish_append_file(const nish_str *path, const nish_str *data) { nish_put_file(path, data, O_APPEND); }
+int32_t nish_write_file(const nish_str *path, const nish_str *data) { return nish_put_file(path, data, O_TRUNC); }
+int32_t nish_append_file(const nish_str *path, const nish_str *data) { return nish_put_file(path, data, O_APPEND); }
 
 /* ---- Replacing and removing files: `renameSync`, `unlinkSync` and
-   `writeFileBytesSync`. Unlike the writers above, none exits: each answers 0
+   `writeFileBytesSync`. Each answers 0
    (or the bytes written) on success and a negative errno otherwise, so a
    program that writes a file beside its target and renames it over the
    target owns its own diagnostic. A path holding a NUL answers -EINVAL before
@@ -324,9 +341,23 @@ int64_t nish_file_size(int32_t fd) {
   return fstat(fd, &st) == 0 ? (int64_t)st.st_size : nish_fs_err(errno);
 }
 
+#if !defined(__wasi__) && !defined(__wasm__)
+/* Weak, so that runtime.c, runtime-text.c and runtime-os.c still link as a set
+   of their own: runtime-host.c defines it, and is linked wherever `signalFd()`
+   can have made the pipe this hook watches for. */
+extern void nish_signal_fd_closing(int32_t fd) __attribute__((weak));
+#endif
+
 /* `fileClose(fd)`: never retried on `EINTR`, because Linux has released the
    number by then and a retry could close a descriptor opened since. */
-int32_t nish_file_close(int32_t fd) { return fd < 0 ? -9 : close(fd) == 0 ? 0 : nish_fs_err(errno); }
+int32_t nish_file_close(int32_t fd) {
+  if (fd < 0) return -9;
+#if !defined(__wasi__) && !defined(__wasm__)
+  /* The signal pipe's number is about to be free for reuse (NURING-49). */
+  if (nish_signal_fd_closing) nish_signal_fd_closing(fd);
+#endif
+  return close(fd) == 0 ? 0 : nish_fs_err(errno);
+}
 
 /* ---- Files and directories with an explicit mode (docs/security/runtime.md,
    RT-24 to RT-26): `writeFileSyncMode`, `createFileExclusiveSync` and

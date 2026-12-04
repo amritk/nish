@@ -279,6 +279,11 @@ const aesUnpack = (buf: u8[], q: u64[]): void => {
  * are the circuit's XNOR gates, the affine constant 0x63.
  */
 const aesSbox = (q: u64[]): void => {
+  // Every state is `new Array<u64>(8)`, so this cannot happen; it lets the
+  // compiler prove the literal indices below.
+  if (q.length < 8) {
+    return
+  }
   const x0: u64 = q[7]
   const x1: u64 = q[6]
   const x2: u64 = q[5]
@@ -436,6 +441,13 @@ const aesShiftPlane = (x: u64): u64 =>
 
 /** ShiftRows (FIPS 197 §5.1.2) on the whole state. */
 const aesShiftRows = (q: u64[]): void => {
+  // Every state is `new Array<u64>(8)`, so this cannot happen; it lets the
+  // compiler prove the literal indices below.
+  if (q.length < 8) {
+    return
+  }
+  // The last plane first: its checked read proves the other seven.
+  const p7: u64 = q[7]
   q[0] = aesShiftPlane(q[0])
   q[1] = aesShiftPlane(q[1])
   q[2] = aesShiftPlane(q[2])
@@ -443,7 +455,7 @@ const aesShiftRows = (q: u64[]): void => {
   q[4] = aesShiftPlane(q[4])
   q[5] = aesShiftPlane(q[5])
   q[6] = aesShiftPlane(q[6])
-  q[7] = aesShiftPlane(q[7])
+  q[7] = aesShiftPlane(p7)
 }
 
 /** Each byte replaced by the byte one row down its column (row 3 by row 0): nibbles turned by one. */
@@ -462,6 +474,13 @@ const aesRowAfterNext = (x: u64): u64 =>
  * for the reduction by x^8 + x^4 + x^3 + x + 1.
  */
 const aesMixColumns = (q: u64[]): void => {
+  // Every state is `new Array<u64>(8)`, so this cannot happen; it lets the
+  // compiler prove the literal indices below.
+  if (q.length < 8) {
+    return
+  }
+  // The last plane first: its checked read proves the other seven.
+  const n7: u64 = aesNextRow(q[7])
   const n0: u64 = aesNextRow(q[0])
   const n1: u64 = aesNextRow(q[1])
   const n2: u64 = aesNextRow(q[2])
@@ -469,7 +488,6 @@ const aesMixColumns = (q: u64[]): void => {
   const n4: u64 = aesNextRow(q[4])
   const n5: u64 = aesNextRow(q[5])
   const n6: u64 = aesNextRow(q[6])
-  const n7: u64 = aesNextRow(q[7])
   const t0: u64 = q[0] ^ n0
   const t1: u64 = q[1] ^ n1
   const t2: u64 = q[2] ^ n2
@@ -488,24 +506,41 @@ const aesMixColumns = (q: u64[]): void => {
   q[7] = t6 ^ n7 ^ aesRowAfterNext(t7)
 }
 
-/** AddRoundKey (FIPS 197 §5.1.4): the eight words of `rk` from `at` into the state. */
+/**
+ * AddRoundKey (FIPS 197 §5.1.4): the eight words of `rk` from `at` into the
+ * state. Its callers pass `8 * round` for a round of at most 14, so `at` is at
+ * most 112 and the mask `at & 127` changes nothing; it bounds `base + 7`, so
+ * the sum cannot overflow, with no branch.
+ */
 const aesAddRoundKey = (q: u64[], rk: u64[], at: i32): void => {
-  const p: u32 = toU32(at)
-  q[0] = q[0] ^ rk[p]
-  q[1] = q[1] ^ rk[p + 1]
-  q[2] = q[2] ^ rk[p + 2]
-  q[3] = q[3] ^ rk[p + 3]
-  q[4] = q[4] ^ rk[p + 4]
-  q[5] = q[5] ^ rk[p + 5]
-  q[6] = q[6] ^ rk[p + 6]
-  q[7] = q[7] ^ rk[p + 7]
+  const base: i32 = at & 127
+  // Every state is `new Array<u64>(8)` and every `at` is a round of the
+  // key's own schedule, so this cannot happen; it lets the compiler prove the
+  // indices below.
+  if (q.length < 8 || base > toI32(rk.length) - 8) {
+    return
+  }
+  // The first and last key words and the last plane first: their checked
+  // reads prove every other index below.
+  const k0: u64 = rk[base]
+  const k7: u64 = rk[base + 7]
+  const q7: u64 = q[7]
+  q[0] = q[0] ^ k0
+  q[1] = q[1] ^ rk[base + 1]
+  q[2] = q[2] ^ rk[base + 2]
+  q[3] = q[3] ^ rk[base + 3]
+  q[4] = q[4] ^ rk[base + 4]
+  q[5] = q[5] ^ rk[base + 5]
+  q[6] = q[6] ^ rk[base + 6]
+  q[7] = q7 ^ k7
 }
 
 /**
  * One full middle round of the cipher on bitsliced state — SubBytes,
  * ShiftRows, MixColumns, then the round key of eight words from `at` — for
- * four blocks at once. Straight-line code with no branch and no index but
- * `at`, which is a round number times eight. Exported so that
+ * four blocks at once. No branch but each step's test of the state's and the
+ * keys' lengths, which no secret moves, and no index but `at`, which is a
+ * round number times eight. Exported so that
  * `tests/link/crypto_aes` can hold the copy the disassembly check reads to
  * this one; a caller has no other use for it.
  *
@@ -522,17 +557,20 @@ export const aesBitslicedRound = (q: u64[], rk: u64[], at: i32): void => {
 
 /**
  * The cipher (FIPS 197 §5.1) on the four blocks of `buf[0 .. 64)`, in place,
- * under the bitsliced round keys `rk`. `q` is scratch.
+ * under the bitsliced round keys `rk`. `q` is scratch. `rounds` is 10 or 14,
+ * so `rounds & 15` is `rounds`: the mask lets the bounds prover see that
+ * neither `8 * round` nor `8 * last` can overflow.
  */
 const aesEncryptBatch = (rk: u64[], rounds: i32, buf: u8[], q: u64[]): void => {
   aesPack(q, buf)
   aesAddRoundKey(q, rk, 0)
-  for (let round: i32 = 1; round < rounds; round++) {
+  const last: i32 = rounds & 15
+  for (let round: i32 = 1; round < last; round++) {
     aesBitslicedRound(q, rk, 8 * round)
   }
   aesSbox(q)
   aesShiftRows(q)
-  aesAddRoundKey(q, rk, 8 * rounds)
+  aesAddRoundKey(q, rk, 8 * last)
   aesUnpack(buf, q)
 }
 
@@ -563,15 +601,30 @@ const aesSubWord = (w: u32, q: u64[]): u32 => {
   return out
 }
 
-/** Four bytes of `data` from `at` as a big-endian word; the caller has checked the window. */
-const aesLoad32 = (data: u8[], at: i32): u32 =>
-  (toU32(data[at]) << toU32(24)) |
-  (toU32(data[at + 1]) << toU32(16)) |
-  (toU32(data[at + 2]) << toU32(8)) |
-  toU32(data[at + 3])
+/**
+ * Four bytes of `data` from `at` as a big-endian word, or 0 for a window
+ * outside `data`, which no caller passes: each has checked it.
+ */
+const aesLoad32 = (data: u8[], at: i32): u32 => {
+  if (at < 0 || at > toI32(data.length) - 4) {
+    return 0
+  }
+  return (
+    (toU32(data[at]) << toU32(24)) |
+    (toU32(data[at + 1]) << toU32(16)) |
+    (toU32(data[at + 2]) << toU32(8)) |
+    toU32(data[at + 3])
+  )
+}
 
-/** `w` big-endian into `out[at .. at + 4)`; the caller has checked the window. */
+/**
+ * `w` big-endian into `out[at .. at + 4)`, or nothing for a window outside
+ * `out`, which no caller passes: each has checked it.
+ */
 const aesStore32 = (out: u8[], at: i32, w: u32): void => {
+  if (at < 0 || at > toI32(out.length) - 4) {
+    return
+  }
   out[at] = toU8(w >> toU32(24))
   out[at + 1] = toU8(w >> toU32(16))
   out[at + 2] = toU8(w >> toU32(8))
@@ -588,37 +641,53 @@ const aesStore32 = (out: u8[], at: i32, w: u32): void => {
  * that `rounds` is 10 or 14 to match, and that `rk` holds the
  * `8 * (rounds + 1)` words this writes; the compiler may replace that call
  * with a runtime kernel, which writes its own layout into the same words.
+ * `rounds` is an `i32` because the kernel takes one; the schedule is
+ * AES-128's for 10 and AES-256's for 14, the two values it can be.
  */
 const aesScheduleInto = (key: u8[], rounds: i32, rk: u64[]): void => {
-  const nk: i32 = rounds - 6
-  const total: i32 = (rounds + 1) * 4
-  const w: u32[] = new Array<u32>(total)
+  // The sizes are chosen from the two schedules, so each is a literal the
+  // bounds prover can see: Nk words of key, 4 * (rounds + 1) words in all.
+  const aes128: boolean = rounds === 10
+  const nk: integer<4, 8> = aes128 ? 4 : 8
+  const total: integer<44, 60> = aes128 ? 44 : 60
+  const lastRound: integer<10, 14> = aes128 ? 10 : 14
+  // Sized for AES-256 and rounded up to 64 so a mask bounds its index;
+  // AES-128 uses the first 44 words.
+  const w: u32[] = new Array<u32>(64)
   const q: u64[] = new Array<u64>(8)
   const keyLength: i32 = toI32(key.length)
-  const wLength: i32 = toI32(w.length)
+  // The key's own Nk words.
+  for (let i: i32 = 0; i < nk; i++) {
+    const at: i32 = 4 * i
+    if (at + 3 < keyLength) {
+      w[i] = aesLoad32(key, at)
+    }
+  }
+  // Each later word. `prev` is w[i - 1], carried so its index needs no proof,
+  // and Nk is 4 or 8, a power of two, so i mod Nk is `i & (nk - 1)` for the
+  // non-negative `i` here and the loop does not divide.
   // Rcon[i/Nk] = x^(i/Nk - 1) in GF(2^8), doubled once per Nk words.
   let rcon: u32 = 1
-  for (let i: i32 = 0; i < wLength; i++) {
-    if (i < nk) {
-      const at: i32 = 4 * i
-      if (at >= 0 && at + 3 < keyLength) {
-        w[i] = aesLoad32(key, at)
-      }
-    } else {
-      let temp: u32 = w[i - 1]
-      if (i % nk === 0) {
-        temp = aesSubWord((temp << toU32(8)) | (temp >> toU32(24)), q) ^ (rcon << toU32(24))
-        rcon = ((rcon << toU32(1)) ^ (toU32(0x1b) & (toU32(0) - (rcon >> toU32(7))))) & toU32(0xff)
-      } else if (nk > 6 && i % nk === 4) {
-        temp = aesSubWord(temp, q)
-      }
-      w[i] = w[i - nk] ^ temp
+  let prev: u32 = w[nk - 1]
+  for (let i: i32 = nk; i < total; i++) {
+    const pos: i32 = i & (nk - 1)
+    let temp: u32 = prev
+    if (pos === 0) {
+      temp = aesSubWord((temp << toU32(8)) | (temp >> toU32(24)), q) ^ (rcon << toU32(24))
+      rcon = ((rcon << toU32(1)) ^ (toU32(0x1b) & (toU32(0) - (rcon >> toU32(7))))) & toU32(0xff)
+    } else if (nk > 6 && pos === 4) {
+      temp = aesSubWord(temp, q)
     }
+    // `i - nk` is in [0, 56): the mask is a no-op the bounds prover can read.
+    const back: i32 = (i - nk) & 63
+    const word: u32 = w[back] ^ temp
+    w[i] = word
+    prev = word
   }
   // Each round key, written into all four blocks of a batch and packed.
   const buf: u8[] = new Array<u8>(AES_BATCH)
   const rkLength: i32 = toI32(rk.length)
-  for (let round: i32 = 0; round <= rounds; round++) {
+  for (let round: i32 = 0; round <= lastRound; round++) {
     for (let k: i32 = 0; k < 4; k++) {
       for (let j: i32 = 0; j < 4; j++) {
         aesStore32(buf, 16 * k + 4 * j, w[4 * round + j])
@@ -644,6 +713,20 @@ const aesScheduleInto = (key: u8[], rounds: i32, rk: u64[]): void => {
  */
 const aesLoad64 = (data: u8[], at: i32, end: i32): u64 => {
   const length: i32 = toI32(data.length)
+  // A whole block, which every block but a partial last one is: eight loads
+  // and no per-byte test.
+  if (at >= 0 && end >= 8 && at <= end - 8 && at <= length - 8) {
+    return (
+      (toU64(data[at]) << toU64(56)) |
+      (toU64(data[at + 1]) << toU64(48)) |
+      (toU64(data[at + 2]) << toU64(40)) |
+      (toU64(data[at + 3]) << toU64(32)) |
+      (toU64(data[at + 4]) << toU64(24)) |
+      (toU64(data[at + 5]) << toU64(16)) |
+      (toU64(data[at + 6]) << toU64(8)) |
+      toU64(data[at + 7])
+    )
+  }
   let v: u64 = 0
   for (let i: i32 = 0; i < 8; i++) {
     const from: i32 = at + i
@@ -656,13 +739,20 @@ const aesLoad64 = (data: u8[], at: i32, end: i32): u64 => {
   return v
 }
 
-/** `v` big-endian into `out[at .. at + 8)`; a byte outside `out` is dropped. */
+/**
+ * `v` big-endian into `out[at .. at + 8)`, or nothing for a window outside
+ * `out`, which no caller passes: each writes inside an array it sized.
+ */
 const aesStore64 = (out: u8[], at: i32, v: u64): void => {
+  if (at < 0 || at > toI32(out.length) - 8) {
+    return
+  }
   const length: i32 = toI32(out.length)
+  let to: i32 = at
   for (let i: i32 = 0; i < 8; i++) {
-    const to: i32 = at + i
-    if (to >= 0 && to < length) {
+    if (to < length) {
       out[to] = toU8(v >> toU64((7 - i) * 8))
+      to = to + 1
     }
   }
 }
@@ -685,7 +775,7 @@ const aesCopyPrefix = (dst: u8[], src: u8[], count: i32): void => {
  */
 const aesKeyUsable = (key: AesKey): boolean => {
   const rounds: i32 = key.rounds
-  const words: i32 = (rounds + 1) * 8
+  const words: i32 = rounds === 10 ? 88 : 120
   return (
     (rounds === 10 || rounds === 14) && toI32(key.roundKeys.length) === words && toI32(key.h.length) === 2
   )
@@ -740,7 +830,10 @@ export const aesKey = (key: u8[]): AesKey | null => {
     return null
   }
   const rounds: i32 = length === 16 ? 10 : 14
-  const expanded: AesKey = new AesKey(rounds, new Array<u64>((rounds + 1) * 8))
+  // Literal sizes: 88 words for AES-128's eleven round keys, 120 for
+  // AES-256's fifteen, eight words a round key.
+  const roundKeys: u64[] = length === 16 ? new Array<u64>(88) : new Array<u64>(120)
+  const expanded: AesKey = new AesKey(rounds, roundKeys)
   if (!aesKeyInto(key, expanded)) {
     return null
   }
@@ -785,15 +878,19 @@ export const aesKeyInto = (key: u8[], out: AesKey): boolean => {
   const rounds: i32 = length === 16 ? 10 : 14
   const roundKeys: u64[] = out.roundKeys
   const hash: u64[] = out.h
-  if (toI32(roundKeys.length) !== (rounds + 1) * 8 || toI32(hash.length) !== 2) {
+  const words: i32 = length === 16 ? 88 : 120
+  if (toI32(roundKeys.length) !== words || toI32(hash.length) !== 2) {
     return false
   }
   aesScheduleInto(key, rounds, roundKeys)
   out.rounds = rounds
   const h: u8[] = new Array<u8>(AES_BLOCK)
   aesEncryptOne(out, new Array<u8>(AES_BLOCK), h)
-  hash[0] = aesLoad64(h, 0, 8)
-  hash[1] = aesLoad64(h, 8, 16)
+  // Checked above; tested again here, where the bounds prover can see it.
+  if (toI32(hash.length) > 1) {
+    hash[0] = aesLoad64(h, 0, 8)
+    hash[1] = aesLoad64(h, 8, 16)
+  }
   wipe(h)
   return true
 }
@@ -886,18 +983,24 @@ const ghashMul32 = (x: u64, y: u64): u64 => {
  * paper cited in the header).
  *
  * The 128 × 128 product is Karatsuba twice over: three 64 × 64 products, each
- * of three 32 × 32 ones from `ghashMul32`. Straight-line code; exported, like
- * `aesBitslicedRound`, so the disassembly check's copy can be held to it.
+ * of three 32 × 32 ones from `ghashMul32`. Straight-line code past one test of
+ * `y`'s length, which no secret moves; exported, like `aesBitslicedRound`, so
+ * the disassembly check's copy can be held to it.
  *
- * @param y The running GHASH value, two words, multiplied in place.
+ * @param y The running GHASH value, two words, multiplied in place; a shorter
+ *   array is left as it was.
  * @param hHi The high half of H.
  * @param hLo The low half of H.
  */
 export const ghashMultiply = (y: u64[], hHi: u64, hLo: u64): void => {
   const low32: u64 = (toU64(1) << toU64(32)) - toU64(1)
   const thirtyTwo: u64 = toU64(32)
-  const a1: u64 = y[0]
+  // Every caller's state is two words; a shorter one is left as it was.
+  if (y.length < 2) {
+    return
+  }
   const a0: u64 = y[1]
+  const a1: u64 = y[0]
   const a2: u64 = a1 ^ a0
   const b2: u64 = hHi ^ hLo
 
@@ -960,12 +1063,14 @@ export const ghashMultiply = (y: u64[], hHi: u64, hLo: u64): void => {
  * compiler may replace that call with a runtime kernel.
  */
 const ghashBlocksInto = (y: u64[], hHi: u64, hLo: u64, _rk: u64[], data: u8[], length: i32): void => {
-  if (toI32(y.length) < 2) {
+  if (y.length < 2 || length < 0) {
     return
   }
   // Counted in blocks rather than stepped by 16, so no offset is ever formed
   // past `length`: an AAD or IV within 16 bytes of 2^31 would overflow `at + 16`.
-  const blocks: i32 = (length >> 4) + ((length & 15) !== 0 ? 1 : 0)
+  // The partial block's 1 is `((length & 15) + 15) >> 4`, in shifts and
+  // masks the bounds prover follows.
+  const blocks: i32 = (length >> 4) + (((length & 15) + 15) >> 4)
   for (let block: i32 = 0; block < blocks; block++) {
     const at: i32 = block * 16
     y[0] = y[0] ^ aesLoad64(data, at, length)
@@ -981,17 +1086,28 @@ const ghashBlocksInto = (y: u64[], hHi: u64, hLo: u64, _rk: u64[], data: u8[], l
  * caller passes one.
  */
 const ghashUpdate = (y: u64[], key: AesKey, data: u8[], length: i32): void => {
-  if (toI32(y.length) < 2 || length < 0 || length > toI32(data.length) || !aesKeyUsable(key)) {
+  const h: u64[] = key.h
+  if (
+    toI32(h.length) < 2 ||
+    y.length < 2 ||
+    length < 0 ||
+    length > toI32(data.length) ||
+    !aesKeyUsable(key)
+  ) {
     return
   }
-  ghashBlocksInto(y, key.h[0], key.h[1], key.roundKeys, data, length)
+  ghashBlocksInto(y, h[0], h[1], key.roundKeys, data, length)
 }
 
-/** The last GHASH block: the AAD's and the ciphertext's lengths in bits, 64 bits each. */
-const ghashLengths = (y: u64[], key: AesKey, aadLength: i32, textLength: i32): void => {
+/**
+ * The last GHASH block: the AAD's and the ciphertext's lengths in bits, 64
+ * bits each. `hHi` and `hLo` are H's words, read by the entry point that
+ * checked the key's shape.
+ */
+const ghashLengths = (y: u64[], hHi: u64, hLo: u64, aadLength: i32, textLength: i32): void => {
   y[0] = y[0] ^ (toU64(aadLength) << toU64(3))
   y[1] = y[1] ^ (toU64(textLength) << toU64(3))
-  ghashMultiply(y, key.h[0], key.h[1])
+  ghashMultiply(y, hHi, hLo)
 }
 
 /**
@@ -1000,17 +1116,18 @@ const ghashLengths = (y: u64[], key: AesKey, aadLength: i32, textLength: i32): v
  * block and followed by its length in bits. That GHASH, with the IV, says
  * something of H, so the GHASH state is wiped here and the caller wipes J0.
  */
-const aesGcmJ0 = (key: AesKey, iv: u8[]): u8[] => {
+const aesGcmJ0 = (key: AesKey, hHi: u64, hLo: u64, iv: u8[]): u8[] => {
   const length: i32 = toI32(iv.length)
-  const j0: u8[] = new Array<u8>(AES_BLOCK)
+  const j0: u8[] = new Array<u8>(16)
   if (length === 12) {
-    aesCopyPrefix(j0, iv, 12)
+    // The counter byte first, while the length is still known to be 16.
     j0[15] = 1
+    aesCopyPrefix(j0, iv, 12)
     return j0
   }
   const y: u64[] = new Array<u64>(2)
   ghashUpdate(y, key, iv, length)
-  ghashLengths(y, key, 0, length)
+  ghashLengths(y, hHi, hLo, 0, length)
   aesStore64(j0, 0, y[0])
   aesStore64(j0, 8, y[1])
   // GHASH of the IV under H: with the IV, it says something of H.
@@ -1026,8 +1143,11 @@ const aesGcmJ0 = (key: AesKey, iv: u8[]): u8[] => {
  * bound is stated where the counter is, rather than left to the width of an
  * array length.
  */
-const aesGcmLengthFits = (length: i32): boolean =>
-  (toI64(length) + toI64(15)) >> toI64(4) <= (toI64(1) << toI64(32)) - toI64(2)
+const aesGcmLengthFits = (length: i32): boolean => {
+  // (2^32 - 2) blocks of 16 bytes: at most that many blocks is at most this many bytes.
+  const most: i64 = 0xfffffffe0
+  return toI64(length) <= most
+}
 
 /**
  * The GCTR seam (SP 800-38D §6.5) from inc32(J0): `dst[i] = src[i] ⊕
@@ -1048,13 +1168,14 @@ const aesCtrInto = (rk: u64[], rounds: i32, j0: u8[], src: u8[], dst: u8[], leng
     return
   }
   const counter: u32 = aesLoad32(j0, 12)
-  const buf: u8[] = new Array<u8>(AES_BATCH)
+  const buf: u8[] = new Array<u8>(64)
   const q: u64[] = new Array<u64>(8)
   const srcLength: i32 = toI32(src.length)
   const dstLength: i32 = toI32(dst.length)
   const bufLength: i32 = toI32(buf.length)
   // Counted in batches, like `ghashUpdate`'s blocks, so `base` never passes `length`.
-  const batches: i32 = (length >> 6) + ((length & 63) !== 0 ? 1 : 0)
+  // The partial batch's 1 is `((length & 63) + 63) >> 6`, as there.
+  const batches: i32 = (length >> 6) + (((length & 63) + 63) >> 6)
   for (let batch: i32 = 0; batch < batches; batch++) {
     const base: i32 = batch * AES_BATCH
     for (let k: i32 = 0; k < 4; k++) {
@@ -1104,17 +1225,30 @@ const aesGcmCtr = (key: AesKey, j0: u8[], src: u8[], dst: u8[], length: i32): vo
  * E(K, J0) ⊕ S, GCM's tag (SP 800-38D §7.1 step 6), into `y` (zero, two
  * words) as two big-endian words: S is the GHASH of the AAD and the
  * ciphertext `text[0 .. textLength)`. E(K, J0)'s block is wiped once it is
- * folded in.
+ * folded in. `hHi` and `hLo` are H's words, as `key.h` holds them.
  */
-const aesGcmTag = (y: u64[], key: AesKey, j0: u8[], aad: u8[], text: u8[], textLength: i32): void => {
+const aesGcmTag = (
+  y: u64[],
+  key: AesKey,
+  hHi: u64,
+  hLo: u64,
+  j0: u8[],
+  aad: u8[],
+  text: u8[],
+  textLength: i32
+): void => {
   const aadLength: i32 = toI32(aad.length)
   ghashUpdate(y, key, aad, aadLength)
   ghashUpdate(y, key, text, textLength)
-  ghashLengths(y, key, aadLength, textLength)
+  ghashLengths(y, hHi, hLo, aadLength, textLength)
   const mask: u8[] = new Array<u8>(AES_BLOCK)
   aesEncryptOne(key, j0, mask)
-  y[0] = y[0] ^ aesLoad64(mask, 0, 16)
-  y[1] = y[1] ^ aesLoad64(mask, 8, 16)
+  // Every caller passes two words; tested here, where the bounds prover can
+  // see it past the calls above.
+  if (toI32(y.length) > 1) {
+    y[0] = y[0] ^ aesLoad64(mask, 0, 16)
+    y[1] = y[1] ^ aesLoad64(mask, 8, 16)
+  }
   wipe(mask)
 }
 
@@ -1152,17 +1286,30 @@ export const aesGcmSeal = (key: AesKey, iv: u8[], aad: u8[], plaintext: u8[]): u
   const length: i32 = toI32(plaintext.length)
   // 2^31 - 17: the longest plaintext whose sealed form, sixteen bytes longer,
   // is still an array length.
-  const longest: i32 = 0x7fffffef
-  if (!aesKeyUsable(key) || toI32(iv.length) === 0 || length > longest || !aesGcmLengthFits(length)) {
+  const h: u64[] = key.h
+  if (
+    length > 2147483631 ||
+    toI32(h.length) !== 2 ||
+    !aesKeyUsable(key) ||
+    toI32(iv.length) === 0 ||
+    !aesGcmLengthFits(length)
+  ) {
     return null
   }
-  const j0: u8[] = aesGcmJ0(key, iv)
-  const out: u8[] = new Array<u8>(length + AES_GCM_TAG_SIZE)
+  // H's words, read where the length test above proves both.
+  const hLo: u64 = h[1]
+  const hHi: u64 = h[0]
+  const j0: u8[] = aesGcmJ0(key, hHi, hLo, iv)
+  const sealed: i32 = length + AES_GCM_TAG_SIZE
+  const out: u8[] = new Array<u8>(sealed)
   aesGcmCtr(key, j0, plaintext, out, length)
   const tag: u64[] = new Array<u64>(2)
-  aesGcmTag(tag, key, j0, aad, out, length)
-  aesStore64(out, length, tag[0])
-  aesStore64(out, length + 8, tag[1])
+  aesGcmTag(tag, key, hHi, hLo, j0, aad, out, length)
+  // Two words, as made above; tested where the bounds prover can see it.
+  if (toI32(tag.length) > 1) {
+    aesStore64(out, length, tag[0])
+    aesStore64(out, length + 8, tag[1])
+  }
   wipe(j0)
   return out
 }
@@ -1184,29 +1331,38 @@ export const aesGcmSeal = (key: AesKey, iv: u8[], aad: u8[], plaintext: u8[]): u
  */
 export const aesGcmOpen = (key: AesKey, iv: u8[], aad: u8[], sealed: u8[]): u8[] | null => {
   const total: i32 = toI32(sealed.length)
-  if (!aesKeyUsable(key) || toI32(iv.length) === 0 || total < AES_GCM_TAG_SIZE) {
+  const h: u64[] = key.h
+  if (toI32(h.length) !== 2 || !aesKeyUsable(key) || toI32(iv.length) === 0 || total < AES_GCM_TAG_SIZE) {
     return null
   }
+  // Under H = 0 GHASH is zero for every input, so the tag E(K, J0) would
+  // authenticate any ciphertext and AAD. Only a key built or edited by hand
+  // has it (for one from `aesKey` the chance is 2^-128), and such a key opens
+  // nothing. H is secret, so this is folded into the mask below, not branched
+  // on; it is read here, where the length test above still proves both words.
+  const hLo: u64 = h[1]
+  const hHi: u64 = h[0]
+  const hashKeySet: u64 = ~ctEq(hHi | hLo, toU64(0))
   // `total` is an array length and at least a tag, so neither this nor the
   // tag's second word at `length + 8` can leave the range of an `i32`.
   const length: i32 = total - AES_GCM_TAG_SIZE
   if (!aesGcmLengthFits(length)) {
     return null
   }
-  const j0: u8[] = aesGcmJ0(key, iv)
+  const j0: u8[] = aesGcmJ0(key, hHi, hLo, iv)
   const tag: u64[] = new Array<u64>(2)
-  aesGcmTag(tag, key, j0, aad, sealed, length)
-  const same: u64 = aesGcmTagMask(
-    tag[0],
-    tag[1],
-    aesLoad64(sealed, length, total),
-    aesLoad64(sealed, length + 8, total)
-  )
-  // Under H = 0 GHASH is zero for every input, so the tag E(K, J0) would
-  // authenticate any ciphertext and AAD. Only a key built or edited by hand
-  // has it (for one from `aesKey` the chance is 2^-128), and such a key opens
-  // nothing. H is secret, so this is folded into the mask, not branched on.
-  const hashKeySet: u64 = ~ctEq(key.h[0] | key.h[1], toU64(0))
+  aesGcmTag(tag, key, hHi, hLo, j0, aad, sealed, length)
+  // Two words, as made above; tested where the bounds prover can see it, and
+  // a tag it could not read matches nothing.
+  let same: u64 = 0
+  if (toI32(tag.length) > 1) {
+    same = aesGcmTagMask(
+      tag[0],
+      tag[1],
+      aesLoad64(sealed, length, total),
+      aesLoad64(sealed, length + 8, total)
+    )
+  }
   wipe(tag)
   let out: u8[] | null = null
   if ((same & hashKeySet) !== toU64(0)) {

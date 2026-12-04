@@ -465,6 +465,42 @@ const tlsAcceptWaiting = (server: Http1TlsServer, loop: i32, ready: i32[]): i32 
   return slot;
 };
 
+/**
+ * `tick`: a ticked server stamps an accept with the tick's instant rather
+ * than reading the clock, so its idle timeout (1 s here) runs from there; a
+ * tick of 0 goes back to the clock. The instant is 1 s after the clock's
+ * epoch, long before now, so an accept stamped by the clock instead would
+ * not expire at it.
+ */
+const tickedClock = (t: Suite): void => {
+  const listener: i32 = tcpListen("127.0.0.1", ZERO, toI32(16));
+  const addr: u8[] = new Array<u8>(18);
+  netAddress(addr, "127.0.0.1", netLocalPort(listener));
+  const loop: i32 = pollCreate();
+  pollAdd(loop, listener, toI32(1), ZERO);
+  const ready: i32[] = new Array<i32>(8);
+  const server = new Http1Server(testConfig(), listener, toI32(2));
+  const second: i64 = toI64(1000000000);
+  server.tick(second);
+  const first: i32 = tcpConnect(addr);
+  const ticked: i32 = acceptWaiting(server, loop, ready);
+  t.ok(
+    "tick: an accept is stamped with the tick's instant, so it is idle a second after it and closed two seconds after",
+    ticked >= 0 && server.expire(second + toI64(1)) === 0 && server.expire(second * toI64(3)) === 1 && server.busy() === 0
+  );
+  server.tick(toI64(0));
+  const other: i32 = tcpConnect(addr);
+  const clocked: i32 = acceptWaiting(server, loop, ready);
+  t.ok(
+    "tick: after a tick of 0 an accept reads the clock, so the old instant expires nothing and a time past now does",
+    clocked >= 0 && server.expire(second * toI64(3)) === 0 && server.busy() === 1 && server.expire(monotonicNanos() + second * toI64(2)) === 1
+  );
+  netClose(first);
+  netClose(other);
+  netClose(loop);
+  netClose(listener);
+};
+
 /** `acceptOrder` for `Http1TlsServer`: a slot's connection and TLS state built on its first accept, in order, and kept. */
 const tlsAcceptOrder = (t: Suite): void => {
   const listener: i32 = tcpListen("127.0.0.1", ZERO, toI32(16));
@@ -1002,10 +1038,13 @@ export const serverChecks = (): i32 => {
     "a second piece of a head leaves its clock where the first piece started it",
     slowSlot >= 0 && lb.plain.connection(slowSlot).headTimed && lb.plain.connection(slowSlot).headSince === slowSince
   );
-  t.eqI32("a head that has just begun is not past headTimeout", lb.plain.expire(monotonicNanos()), ZERO);
+  // Each instant is counted from the head's own clock, not the wall's, so a
+  // runner that stalls between the pieces does not age the head past the
+  // 500 ms `headTimeout` before the first check.
+  t.eqI32("a head that has just begun is not past headTimeout", lb.plain.expire(slowSince + toI64(250000000)), ZERO);
   t.eqI32(
     "a head still unfinished past headTimeout closes its slot, though the slot is not idle",
-    lb.plain.expire(monotonicNanos() + toI64(750000000)),
+    lb.plain.expire(slowSince + toI64(750000000)),
     toI32(1)
   );
   t.ok("and its client sees the end, while the kept-alive client's slot stays open", lb.awaitEnd(slow) && lb.plain.busy() === 1);
@@ -1110,6 +1149,7 @@ export const serverChecks = (): i32 => {
   );
   t.ok("a slot out of range names the first connection", lb.plain.connection(toI32(9)) === lb.plain.connection(ZERO) && lb.plain.size() === 4);
   acceptOrder(t);
+  tickedClock(t);
   neverBuilt(t);
   tlsAcceptOrder(t);
   tlsNeverBuilt(t);
@@ -1206,8 +1246,9 @@ export const serverChecks = (): i32 => {
     "a second TLS record of a head leaves its clock where it started",
     slSlot >= 0 && lb.secure.connection(slSlot).headTimed && lb.secure.connection(slSlot).headSince === slSince
   );
-  t.eqI32("a TLS head that has just begun is not past headTimeout", lb.secure.expire(monotonicNanos()), ZERO);
-  t.eqI32("a TLS head still unfinished past headTimeout closes its slot", lb.secure.expire(monotonicNanos() + toI64(750000000)), toI32(1));
+  // From the head's clock, as the plain head's checks are.
+  t.eqI32("a TLS head that has just begun is not past headTimeout", lb.secure.expire(slSince + toI64(250000000)), ZERO);
+  t.eqI32("a TLS head still unfinished past headTimeout closes its slot", lb.secure.expire(slSince + toI64(750000000)), toI32(1));
   t.ok("and its client sees the end", lb.awaitEnd(sl.index) && lb.secure.busy() === 0);
 
   // A record trickled a byte at a time hands the connection no plaintext
@@ -1217,10 +1258,12 @@ export const serverChecks = (): i32 => {
   const sealed: u8[] = sealOne(rec.write, TLS_CONTENT_APPLICATION_DATA, ascii("GET /hello HTTP/1.1\r\nHost: a\r\n\r\n"), ZERO);
   lb.send(rec.index, range(sealed, ZERO, toI32(3)));
   settleLonger(lb);
-  t.eqI32("a TLS record that has just begun is not past headTimeout", lb.secure.expire(monotonicNanos()), ZERO);
+  const recSlot: i32 = tlsTimedSlot(lb);
+  const recSince: i64 = recSlot >= 0 ? lb.secure.connection(recSlot).headSince : toI64(-1);
+  t.eqI32("a TLS record that has just begun is not past headTimeout", lb.secure.expire(recSince + toI64(250000000)), ZERO);
   t.eqI32(
     "a TLS record still unfinished past headTimeout closes its slot, though it has handed over no plaintext",
-    lb.secure.expire(monotonicNanos() + toI64(750000000)),
+    lb.secure.expire(recSince + toI64(750000000)),
     toI32(1)
   );
   t.ok("and its client sees the end", lb.awaitEnd(rec.index) && lb.secure.busy() === 0);

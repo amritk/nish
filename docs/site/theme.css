@@ -308,8 +308,19 @@ aside.t-doc__toc .container {
   }
 }
 
+/* A visited link: Scalar greys it to the secondary text colour, which reads
+   as body text. A quarter of the way from that grey to the link keeps a
+   violet cast, so it still reads as a link, but far enough from the link
+   colour to tell apart (#564b7e, 5.86:1 light; #b6a8d0, 6.43:1 dark, on the
+   gradient's brightest stop). Halfway (#b69adb) looked unvisited in dark mode. */
+.light-mode,
+.dark-mode {
+  --scalar-link-color-visited: color-mix(in srgb, var(--scalar-link-color) 25%, var(--scalar-color-2));
+}
+
 /* Links: the underline thickens instead of the colour jumping. */
 .t-prose a.t-editor__anchor {
+  --font-visited: var(--scalar-link-color-visited);
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
   transition: text-decoration-thickness 0.15s, color 0.15s;
@@ -446,6 +457,13 @@ table.t-editor__table tbody tr:hover {
 
 .t-editor__callout {
   border-radius: 12px;
+}
+
+/* Scalar spaces only `.t-prose`'s own children, so inside a step or a
+   detail a code block touches the paragraph after it. */
+.t-editor__detail-content > * + *,
+.t-editor__step-content > * + * {
+  margin-top: var(--scalar-block-spacing);
 }
 
 /* A heading is text, not a row: Scalar lays it out as a flex row to put the

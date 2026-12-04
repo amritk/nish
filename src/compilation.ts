@@ -52,7 +52,7 @@ import { recordOverloads } from "./overloads"
 import { REGION_STD_SPECIFIER } from "./region"
 import { explainLayout, LayoutModule, LayoutReport } from "./compact-rule"
 import { computeLayout } from "./structs"
-import { handleFindings } from "./handles"
+import { handleDisposes, handleFindings } from "./handles"
 import { RefModule, resolveReferences } from "./fnref-places"
 import { escapeJoinMessage, refuseHostReferences, WIDE_SET, wideSetMessage } from "./fnrefs"
 import { analyzeFunctions, AnalysisUnit, FactsTable, FunctionFacts, PointerParamFacts } from "./attributes"
@@ -89,6 +89,9 @@ import { Options } from "./options"
 import { layoutInlineArrays } from "./inline-arrays"
 import { proveCallSiteRanges } from "./ranges"
 import { forgetProofs } from "./bounds"
+import { noteWindowContracts } from "./window-contract"
+import { noteCallerContracts } from "./caller-contract"
+import { noteFaultContracts } from "./fault-contract"
 import { PanicSite, panicsJson, reportDeniedPanics, resolvePanicSites } from "./panics"
 import { CalleeDrops, arenaJson, unboundedPassFindings } from "./arena-report"
 import {
@@ -159,6 +162,7 @@ import {
   LANGUAGE,
   PACKAGE_CONDITION,
   packageConditionFor,
+  WASM_PACKAGE_CONDITION,
   STD_PREFIX,
   VERSION,
 } from "./branding"
@@ -196,7 +200,9 @@ import {
   stdModuleName,
   stdModuleNames,
   stdModulePath,
+  wasmTwinOf,
 } from "./std-modules"
+import { twinMismatch } from "./module-twins"
 import {
   allocationWarning,
   arenaMessage,
@@ -401,6 +407,12 @@ export class EmittedModule {
   }
 }
 
+/** Whether a file is there to read; its text is dropped with the arena that read it. */
+const hasFile = (path: string): boolean => {
+  using _a = arena()
+  return readFileSyncOrNull(path) !== null
+}
+
 /** The performance warnings whose finding is memory that stays allocated after nothing can reach it (`--deny-retention`). */
 const isRetentionCode = (code: string): boolean =>
   code === "NL9002" ||
@@ -458,6 +470,15 @@ export class Compilation {
    */
   packageIndex: StringMap
   packageCopies: PackageCopy[]
+  /**
+   * A resolved module path -> index into `twinPartners`: the other file of a
+   * module and its wasm32 twin (WP89 S6), whichever of the two this build
+   * picked, so the import that reaches it can compare their exports once.
+   */
+  twinIndex: StringMap
+  twinPartners: string[]
+  /** The picked paths whose pair has been compared already. */
+  twinsCompared: StringSet
   /**
    * The working directory as an absolute path, or `""` when it cannot be
    * resolved. It is read for two things: `identityOf`'s fallback, and
@@ -528,6 +549,12 @@ export class Compilation {
    */
   rootPackageDir: string
   /**
+   * The directory a failure's `location` names a program module from: the
+   * root package's, the `package.json` nearest above the entry, or the
+   * entry's own when there is none (`CheckContext.sitePath`).
+   */
+  siteRoot: string
+  /**
    * Per module, in `modules` order: whether it is in the no-panic scope, by
    * default (every module of the root package, unless `--allow-panics`) or
    * by the root package's `"nish".noPanic` (`readNoPanic`).
@@ -586,6 +613,9 @@ export class Compilation {
     this.modules = []
     this.byPath = new StringMap()
     this.packageIndex = new StringMap()
+    this.twinIndex = new StringMap()
+    this.twinPartners = []
+    this.twinsCompared = new StringSet()
     this.packageCopies = []
     const cwd = realpathSync(".")
     this.workingDir = cwd === null ? "" : cwd
@@ -596,6 +626,7 @@ export class Compilation {
     this.facts = null
     this.analysisUnits = []
     this.rootPackageDir = ""
+    this.siteRoot = ""
     this.panicScope = []
     this.panicListed = []
     this.manifestAllow = -1
@@ -695,6 +726,35 @@ export class Compilation {
   }
 
   /**
+   * Pass 1 of `std/failure.ts`, when this load brought it in: it declares the
+   * `Error` every implementer's `implements Error` reads (`bindTypeImports`
+   * binds that interface before pass 1, the one import that may be
+   * implemented).
+   */
+  collectFailureSignatures(first: i32): void {
+    for (let i = first; i < this.modules.length; i++) {
+      const unit = this.modules[i]
+      if (!unit.refused && unit.checker.program.isFailure()) {
+        this.collectUnitSignatures(unit)
+      }
+    }
+  }
+
+  /** Pass 1 of one module, noting whether it reported against itself. */
+  collectUnitSignatures(unit: ModuleUnit): void {
+    const before = this.sink.count()
+    unit.checker.collectSignatures()
+    // Only what it reported against itself: an imported alias is resolved
+    // in its own module, so a broken one is that module's diagnostic, and
+    // the walk has to reach that module to keep it.
+    let k = before
+    while (k < this.sink.count() && !unit.signaturesFailed) {
+      unit.signaturesFailed = this.sink.items[k].source === unit.source
+      k = k + 1
+    }
+  }
+
+  /**
    * Load `path` and everything it imports. Answers false when a file could not
    * be read or a module failed to parse or Phase 0. A module's own errors are
    * in the sink; a *root* that could not be opened is in `unreadableRoot`,
@@ -752,20 +812,14 @@ export class Compilation {
       }
       i = i + 1
     }
+    // WP67: `std/failure.ts` first, so `Error`'s fields are collected before
+    // a class in any other module checks its `implements Error` against them.
+    this.collectFailureSignatures(first)
     i = first
     while (i < this.modules.length) {
       const unit = this.modules[i]
-      if (!unit.refused) {
-        const before = this.sink.count()
-        unit.checker.collectSignatures() // pass 1
-        // Only what it reported against itself: an imported alias is resolved
-        // in its own module, so a broken one is that module's diagnostic, and
-        // the walk has to reach that module to keep it.
-        let k = before
-        while (k < this.sink.count() && !unit.signaturesFailed) {
-          unit.signaturesFailed = this.sink.items[k].source === unit.source
-          k = k + 1
-        }
+      if (!unit.refused && !unit.checker.program.isFailure()) {
+        this.collectUnitSignatures(unit)
       }
       i = i + 1
     }
@@ -894,6 +948,8 @@ export class Compilation {
     const isEntry = this.modules.length === 0
     if (isEntry) {
       this.rootPackageDir = packageDirOf(name)
+      const manifest = this.manifestDirAbove(path)
+      this.siteRoot = manifest === null ? dirname(normalizePath(path)) : manifest
     }
     // Whose file this is, settled before anything can report against it, so a
     // dependency's syntax error says it is the dependency's too (WP21 S3).
@@ -964,6 +1020,9 @@ export class Compilation {
     checker.ctx.wasm = isWasmBuild(this.opts)
     checker.ctx.wasmFreestanding = isFreestandingWasmBuild(this.opts)
     checker.ctx.pageModule = buildsPageModule(this.opts)
+    checker.ctx.sitePath = isStdModule(this.libraryRoot(), name, path)
+      ? name
+      : relativePath(this.siteRoot, path)
     // WP48: a page module runs on the wasm runtime, whose root traces read
     // each link as a pointer and which reserves no range, so its links stay
     // full pointers, as on wasm32. `NISH_ASAN` is read from the environment,
@@ -1119,9 +1178,52 @@ export class Compilation {
         failedDecl = imp.decl
       } else {
         unit.resolved.set(imp.specifier, this.byPath.get(targetIdentity, -1))
+        const mismatch = this.twinMismatchOf(target)
+        if (mismatch.length > 0) {
+          checker.ctx.errorAtSpecifier(imp.decl, mismatch)
+          checker.ctx.errored = false
+          ok = false
+        }
       }
     }
     return ok
+  }
+
+  /** Records that the module at `picked` has `partner` as its other target's file. */
+  recordTwin(picked: string, partner: string): void {
+    if (this.twinIndex.get(picked, -1) >= 0) {
+      return
+    }
+    this.twinIndex.set(picked, this.twinPartners.length)
+    this.twinPartners.push(partner)
+  }
+
+  /**
+   * NL3063's sentence for the module at `picked` when it has a twin whose
+   * exports differ, else `""`. Asked once per module, by the first import that
+   * reaches it, so a pair is reported once however many modules import it. A
+   * partner that cannot be read is not compared: the build that picks it
+   * reports that it is missing.
+   */
+  twinMismatchOf(picked: string): string {
+    const at = this.twinIndex.get(picked, -1)
+    if (at < 0 || this.twinsCompared.has(picked)) {
+      return ""
+    }
+    this.twinsCompared.add(picked)
+    const partner = this.twinPartners[at]
+    const wasm = isWasmBuild(this.opts)
+    const nativePath = wasm ? partner : picked
+    const twinPath = wasm ? picked : partner
+    const nativeText = readFileSyncOrNull(nativePath)
+    const twinText = readFileSyncOrNull(twinPath)
+    if (nativeText === null || twinText === null) {
+      return ""
+    }
+    const detail = twinMismatch(nativePath, nativeText, twinPath, twinText)
+    return detail.length === 0
+      ? ""
+      : `\`${twinPath}\` is the wasm32 twin of \`${nativePath}\` and must export the same names with the same signatures, because a wasm32 build compiles it in its place: ${detail}`
   }
 
   /**
@@ -1195,9 +1297,20 @@ export class Compilation {
       // dumped at all. `compile.ts` always hands over a root, so the command
       // never reaches this: a `std/` in whatever directory it was started in
       // is not the library (docs/security/cli.md, CLI-2).
+      //
+      // A library module with a `<name>.wasm32.ts` beside it is a pair, and a
+      // wasm build compiles the twin in its place (WP89 S6). Both builds
+      // record the pair, so each compares the two files' exports.
+      const nativePath = stdModulePath(this.libraryRoot(), specifier)
+      const twinPath = wasmTwinOf(nativePath)
+      const wasm = isWasmBuild(this.opts)
+      const paired = hasFile(twinPath)
+      if (paired) {
+        this.recordTwin(wasm ? twinPath : nativePath, wasm ? nativePath : twinPath)
+      }
       const std: ResolvedModule = {
-        path: stdModulePath(this.libraryRoot(), specifier),
-        name: stdModuleName(specifier),
+        path: paired && wasm ? twinPath : nativePath,
+        name: paired && wasm ? wasmTwinOf(stdModuleName(specifier)) : stdModuleName(specifier),
         packageName: CLI,
         error: "",
       }
@@ -1300,9 +1413,11 @@ export class Compilation {
       failed.error = ceiling
       return failed
     }
+    const targeted = isWasmBuild(this.opts) ? WASM_PACKAGE_CONDITION : ""
     const entry = nishExportEntry(
       text,
       parsed.subpath,
+      targeted,
       packageConditionFor(mode),
       PACKAGE_CONDITION,
       packageConditionFor(otherMode)
@@ -1332,7 +1447,7 @@ export class Compilation {
       // message a reader of S2 learned still matches: it says what this
       // compiler came away with, then why.
       if (entry.status === MANIFEST_NOT_NISH) {
-        failed.error = `Package \`${parsed.name}\` has no ${LANGUAGE} entry point: its \`exports\` gave this compiler no file to compile for \`${parsed.subpath}\`, because that entry declares none of the conditions this compiler compiles source from (\`${PACKAGE_CONDITION}\`, \`${packageConditionFor(mode)}\`, \`${packageConditionFor(otherMode)}\`)`
+        failed.error = `Package \`${parsed.name}\` has no ${LANGUAGE} entry point: its \`exports\` gave this compiler no file to compile for \`${parsed.subpath}\`, because that entry declares none of the conditions this compiler compiles source from (\`${PACKAGE_CONDITION}\`, \`${packageConditionFor(mode)}\`, \`${packageConditionFor(otherMode)}\`${targeted.length > 0 ? `, \`${targeted}\`` : ""})`
         return failed
       }
       // What is left: no `exports` at all, no key for this subpath, or a value
@@ -1358,6 +1473,19 @@ export class Compilation {
     // does not use it). Through a link it is under the real directory, spelled
     // as above.
     const resolvedPath = joinPath([packageDir, target])
+    // The entry the other build takes, so a package whose `nish-wasm32` file
+    // and native file differ is a pair both builds compare (WP89 S6).
+    const partner = nishExportEntry(
+      text,
+      parsed.subpath,
+      targeted.length > 0 ? "" : WASM_PACKAGE_CONDITION,
+      packageConditionFor(mode),
+      PACKAGE_CONDITION,
+      packageConditionFor(otherMode)
+    )
+    if (partner.status === MANIFEST_FOUND && partner.target !== target) {
+      this.recordTwin(resolvedPath, joinPath([packageDir, partner.target]))
+    }
     const resolved: ResolvedModule = {
       path: resolvedPath,
       name: resolvedPath,
@@ -1501,6 +1629,14 @@ export class Compilation {
     for (const unit of this.modules) {
       unit.checker.foldConstants()
     }
+    // The window, fault and caller contracts (#2296) before any body: bounds reads them at each call.
+    const contracted: CheckedProgram[] = []
+    for (const unit of this.modules) {
+      contracted.push(unit.checker.program)
+    }
+    noteWindowContracts(contracted, this.table)
+    noteFaultContracts(contracted)
+    noteCallerContracts(contracted, this.table)
     for (const unit of this.modules) {
       unit.checker.checkBodies()
     }
@@ -1582,6 +1718,14 @@ export class Compilation {
     }
     // WP53 §4: the handle rules read the checked tables, so they run once
     // every body, every instance's included, has checked clean.
+    // The first pass settles each class's closes, which the second reads for
+    // a class another module declares.
+    for (const unit of this.modules) {
+      const program = unit.checker.program
+      for (const finding of handleDisposes(program, this.table)) {
+        this.sink.report(program.source, finding.node.start, finding.node.end, finding.message)
+      }
+    }
     for (const unit of this.modules) {
       const program = unit.checker.program
       for (const finding of handleFindings(program, this.table)) {
@@ -1643,6 +1787,7 @@ export class Compilation {
     this.settleCompactClasses()
     this.factsSettled = true
     this.reportArenaLoops()
+    this.reportContractBreaks()
     this.reportUnboundedPasses()
     this.denyRetention()
     this.checkParallel()
@@ -1654,7 +1799,7 @@ export class Compilation {
     // fixpoint `reportArenaLoops` paid for has its call graph (`src/panics.ts`).
     if (this.opts.recordsPanics()) {
       const facts = this.analyze()
-      resolvePanicSites(this.analysisUnits, facts)
+      resolvePanicSites(this.analysisUnits, facts, this.opts.strictExports, this.opts.denyMisuse)
       this.denyPanicSites(facts)
       if (this.sink.hasErrors()) {
         return false
@@ -3378,6 +3523,34 @@ export class Compilation {
   }
 
   /**
+   * WP96 S4: NL2828 and NL2829, a call whose constant arguments make its
+   * callee's contract, window or fault guard fire, so that it panics every
+   * time it runs (`src/contract-violation.ts`). The facts walk collected them
+   * (`FunctionFacts.contractBreaks`), in the analysis `reportArenaLoops` has
+   * already run whatever `--allow-panics` says, so the error holds under
+   * every rule and costs no second walk. A generic's instances share its
+   * nodes, so each node is reported once.
+   */
+  reportContractBreaks(): void {
+    const facts = this.analyze()
+    const seen = new StringSet()
+    for (const unit of this.analysisUnits) {
+      const source = unit.program.source
+      for (const sig of unit.program.functions) {
+        const own: FunctionFacts | null = sig.definedIn(source) ? facts.get(sig.name) : null
+        if (own === null) {
+          continue
+        }
+        for (const broken of own.contractBreaks) {
+          if (seen.add(`${source.path}:${broken.node.id}`)) {
+            this.sink.report(source, broken.node.start, broken.node.end, broken.message)
+          }
+        }
+      }
+    }
+  }
+
+  /**
    * NL9018: an unbounded loop in the program's own code whose passes keep
    * what they allocate (`unboundedPassFindings`, arena-report.ts). Only the
    * root package's modules, the scope of `--explain-memory`: a dependency's
@@ -4463,7 +4636,8 @@ export class Compilation {
    * WP32: the modules that write no `.ll` and are copied into each module that
    * uses them instead: `std/collections.ts`, once a module names `Map` or
    * `Set`, `std/secret.ts`, once one imports `nish:secret`, and `std/math.ts`,
-   * once one calls `Math.atan2`, `Math.tan` or `Math.hypot`. Each is
+   * once one calls `Math.atan2`, `Math.tan` or `Math.hypot`, and `std/failure.ts`,
+   * once one names `Error` or `Failure`. Each is
    * checked like any module; what a module uses of it is emitted into that
    * module (docs/wp32-map.md §4.1).
    */
@@ -4476,7 +4650,8 @@ export class Compilation {
         program.isCollections() ||
         program.isSecretLibrary() ||
         program.isRegionLibrary() ||
-        program.isMathLibrary()
+        program.isMathLibrary() ||
+        program.isFailure()
       ) {
         out.push(units[i])
       }

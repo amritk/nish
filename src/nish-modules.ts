@@ -85,6 +85,16 @@ export const isUnsafeExport = (name: string): boolean =>
   name === "cErrno"
 
 /**
+ * `nish:panic`: `misuse(message)`, a panic its author meant, for a caller's
+ * misuse of an API that a fixed program never reaches. It lowers and exits
+ * as `panic` does; the no-panic scope lists it as allowed, the way it lists
+ * an `unchecked` access, because the import is the opt-in, unless
+ * `--deny-misuse` (`src/panics.ts`). Reached only through an import
+ * (`checkBuiltinFunction` refuses the global spelling).
+ */
+export const PANIC_SPECIFIER: string = "nish:panic"
+
+/**
  * `nish:simd` (WP38 S3, docs/LANGUAGE.md, "Vectors"): the six 128-bit vector
  * types and the functions over them. Unlike every other builtin module its
  * names are not renames of globals: a vector type is spelled, and a vector
@@ -261,11 +271,12 @@ export const isNishModule = (specifier: string): boolean =>
   specifier === ASYNC_SPECIFIER ||
   specifier === unsafeModule() ||
   specifier === COMPACT_SPECIFIER ||
+  specifier === PANIC_SPECIFIER ||
   isNishSourceModule(specifier)
 
 /** Every module name, for the diagnostic that lists them. */
 export const nishModuleNames = (): string =>
-  `${BUILTIN_SCHEME}fs, ${BUILTIN_SCHEME}process, ${BUILTIN_SCHEME}io, ${BUILTIN_SCHEME}net, ${BUILTIN_SCHEME}term, ${BUILTIN_SCHEME}secret, ${BUILTIN_SCHEME}region, ${SIMD_SPECIFIER}, ${ASYNC_SPECIFIER}, ${unsafeModule()}, ${COMPACT_SPECIFIER}`
+  `${BUILTIN_SCHEME}fs, ${BUILTIN_SCHEME}process, ${BUILTIN_SCHEME}io, ${BUILTIN_SCHEME}net, ${BUILTIN_SCHEME}term, ${BUILTIN_SCHEME}secret, ${BUILTIN_SCHEME}region, ${SIMD_SPECIFIER}, ${ASYNC_SPECIFIER}, ${unsafeModule()}, ${COMPACT_SPECIFIER}, ${PANIC_SPECIFIER}`
 
 /**
  * `nish:secret`: key material and the rules that keep it in (docs/LANGUAGE.md,
@@ -307,7 +318,7 @@ export const nishModuleExports = (specifier: string): string => {
     return "exit, getenv, spawnSync, spawnSyncTo, spawn, spawnPiped, spawnPipedWithin, spawnWithFds, kill, waitPid, availableParallelism, totalMemory, setNice, setIdlePriority, setCpuAffinity, monotonicNanos, wallClockNanos, signalFd, readSignal, argv, platform, arch"
   }
   if (specifier === `${BUILTIN_SCHEME}net`) {
-    return "netAddress, netLocalPort, tcpListen, tcpListenFlags, tcpAccept, netRead, netWrite, netWrite2, netShutdown, netClose, tcpConnect, connectResult, udpBind, udpSendTo, udpRecvFrom, pollCreate, pollAdd, pollModify, pollRemove, pollWait, netSetOption, netMss, unixListen, unixListenMode, unixConnect, unixAccept, unixSocketPair, sendFd, recvFd, peerCredentials, NET_TCP_NODELAY, NET_TCP_QUICKACK, NET_SO_KEEPALIVE, NET_SO_SNDBUF, NET_SO_RCVBUF, NET_UNIX_UNLINK_STALE, NET_UNIX_STREAM, NET_UNIX_SEQPACKET, netRingState, NET_LISTEN_RING"
+    return "netAddress, netLocalPort, tcpListen, tcpListenFlags, tcpAccept, netRead, netWrite, netWrite2, netShutdown, netClose, tcpConnect, connectResult, udpBind, udpSendTo, udpRecvFrom, pollCreate, pollAdd, pollModify, pollRemove, pollWait, pollWaitBatch, pollWaitBatchUs, netSetOption, netMss, unixListen, unixListenMode, unixConnect, unixAccept, unixSocketPair, sendFd, recvFd, peerCredentials, NET_TCP_NODELAY, NET_TCP_QUICKACK, NET_SO_KEEPALIVE, NET_SO_SNDBUF, NET_SO_RCVBUF, NET_UNIX_UNLINK_STALE, NET_UNIX_STREAM, NET_UNIX_SEQPACKET, netRingState, NET_LISTEN_RING, NET_LISTEN_RING_WIDE, NET_LISTEN_RING_SPREAD, NET_RING_RESERVE"
   }
   if (specifier === `${BUILTIN_SCHEME}term`) {
     return "readStdin, waitStdin, isTerminal, terminalSize, setRawMode, setTerminalRestore"
@@ -323,6 +334,9 @@ export const nishModuleExports = (specifier: string): string => {
   }
   if (specifier === COMPACT_SPECIFIER) {
     return "Compact, Wide"
+  }
+  if (specifier === PANIC_SPECIFIER) {
+    return "misuse"
   }
   return "write, writeError, writeBytes, panic"
 }
@@ -389,6 +403,9 @@ export const netSignature = (name: string): string => {
   }
   if (name === "pollWait") {
     return "imi"
+  }
+  if (name === "pollWaitBatch" || name === "pollWaitBatchUs") {
+    return "imiii"
   }
   if (name === "netSetOption") {
     return "iii"
@@ -516,7 +533,12 @@ export const netSymbol = (name: string): string => {
  * with no raw `setsockopt`. The `NET_UNIX_` ones are `unixListen`'s flag and
  * `unixSocketPair`'s two kinds, which share 1 because no call takes both.
  * `NET_LISTEN_RING` is `tcpListenFlags`'s ring bit (WP63 S2), 8 because 1, 2
- * and 4 are the bits before it.
+ * and 4 are the bits before it, and `NET_LISTEN_RING_WIDE` the bit after,
+ * which asks for rings of up to 65,536 slots; `NET_LISTEN_RING_SPREAD`, 32,
+ * has the rings accept from eight listeners of the port.
+ * `NET_RING_RESERVE`, 6, is `netSetOption`'s too, but the ring listener's
+ * rather than the socket's: it makes the rings for a count of connections
+ * up front.
  */
 export const netOption = (name: string): i32 => {
   if (name === "NET_TCP_NODELAY") {
@@ -534,6 +556,9 @@ export const netOption = (name: string): i32 => {
   if (name === "NET_SO_RCVBUF") {
     return 5
   }
+  if (name === "NET_RING_RESERVE") {
+    return 6
+  }
   if (name === "NET_UNIX_UNLINK_STALE" || name === "NET_UNIX_STREAM") {
     return 1
   }
@@ -542,6 +567,12 @@ export const netOption = (name: string): i32 => {
   }
   if (name === "NET_LISTEN_RING") {
     return 8
+  }
+  if (name === "NET_LISTEN_RING_WIDE") {
+    return 16
+  }
+  if (name === "NET_LISTEN_RING_SPREAD") {
+    return 32
   }
   return 0
 }
@@ -658,6 +689,9 @@ export const nishExport = (specifier: string, name: string): BuiltinExport | nul
   }
   if (specifier === COMPACT_SPECIFIER) {
     return isCompactExport(name) ? new BuiltinExport("", name, false) : null
+  }
+  if (specifier === PANIC_SPECIFIER) {
+    return name === "misuse" ? new BuiltinExport("", name, false) : null
   }
   return null
 }

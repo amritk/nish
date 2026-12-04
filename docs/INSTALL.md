@@ -57,7 +57,7 @@ the Homebrew LLVM is needed for the `wasm`, `wasm-host` and `wasi` profiles (`wa
 `wasm-opt` (binaryen: `apt-get install binaryen`, `brew install binaryen`) is
 optional. When it is on `PATH`, `scripts/build.sh --profile wasm-host` runs
 `wasm-opt -Oz --strip-target-features` on the module, and the build line says
-whether it ran: `add.wasm` goes from 102 bytes to 74. Without it the module
+whether it ran: `add.wasm` goes from 122 bytes to 106. Without it the module
 is complete and works the same. clang 18 also runs a `wasm-opt` it finds,
 after any optimising wasm link, and keeps a `target_features` section for it
 that build.sh's pass then drops. `NISH_WASM_OPT=0` links with neither pass,
@@ -194,7 +194,9 @@ The attestation is a Sigstore-signed statement, made by
 `SHA256SUMS` was built by `.github/workflows/release.yml` at the release's tag
 on a GitHub-hosted runner. A failed verification refuses the install; with no
 `gh`, a signed-out one or one too old for those options, the check is skipped
-with a note saying so, and the SHA-256 still applies. Set
+with a note saying so, and the SHA-256 still applies. A `gh` that has a token
+but whose `gh auth status` fails (it asks GitHub's API) is tried three times,
+a second or two apart, before it counts as unusable, and the note quotes it. Set
 `NISH_REQUIRE_ATTESTATION=1` to refuse instead of skipping: the install then
 fails unless `gh` verifies the attestation, and refuses a release of 0.21.0 or
 older, which carries none. The same command by hand, on a tarball you
@@ -436,7 +438,8 @@ they were made in, `runtime-host.c` holds the wall clock, entropy, file times
 and signals, `runtime-net.c` the sockets of `nish:net`, `runtime-simd.c` and
 `runtime-aes.c` the vector text search and AES-GCM, `runtime-sha256.c` the
 SHA-256 block kernel `nish/crypto/sha256` hands its blocks to on a CPU with the
-SHA instructions (`NISH_SHA256=soft` keeps the portable path),
+SHA instructions, or with AVX2 and BMI2 (`NISH_SHA256=soft` keeps the portable
+path),
 `runtime-chacha20.c` the ChaCha20 keystream `nish/crypto/chacha20poly1305`
 hands a message of 256 bytes or more to on a CPU with AVX2 or NEON
 (`NISH_CHACHA20=soft` keeps the portable path), `runtime-term.c` the stdin

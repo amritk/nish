@@ -28,6 +28,9 @@ import {
   Http1Server,
   Http1TlsServer,
   HttpDate,
+  http1ConfigChecked,
+  http1ConnectionChecked,
+  http1ServerChecked,
 } from "nish/net/http1-server";
 ```
 
@@ -58,6 +61,24 @@ else if (server.rearm(slot, wants)) { pollModify(loop, server.fd(slot), wants & 
 </scalar-code-group>
 
 <scalar-grid cols="2">
+
+<scalar-card title="http1​Config​Checked" icon="phosphor/regular/function" href="#http1configchecked">
+
+`config` when every cap is one a connection can work with, the twin of the check `Http1Connection`'s constructor panics on: a program reading its caps from a file or flags checks them here, and refuses the bad one with the message the constructor would panic with, rather than panicking.
+
+</scalar-card>
+
+<scalar-card title="http1​Connection​Checked" icon="phosphor/regular/function" href="#http1connectionchecked">
+
+A connection under a copy of `config`, checked once, the twin of `Http1Connection`'s constructor that refuses a cap outside what the connection can work with as an `Err` rather than panicking.
+
+</scalar-card>
+
+<scalar-card title="http1​Server​Checked" icon="phosphor/regular/function" href="#http1serverchecked">
+
+A server pool under a copy of `config`, checked once, the twin of `Http1Server`'s constructor: a cap outside what a connection can work with is an `Err` here, where the constructor's pool would panic building its first connection.
+
+</scalar-card>
 
 <scalar-card title="Http1​Config" icon="phosphor/regular/cube" href="#http1config">
 
@@ -237,6 +258,105 @@ Private helpers share the importing program's flat symbol namespace
 Written from RFC 9112, RFC 9110 and RFC 6455, not ported from another
 implementation.
 
+## Functions
+
+### http1ConfigChecked
+
+`config` when every cap is one a connection can work with, the twin of the
+check `Http1Connection`'s constructor panics on: a program reading its
+caps from a file or flags checks them here, and refuses the bad one with
+the message the constructor would panic with, rather than panicking.
+
+```ts
+const http1ConfigChecked: (
+  config: Http1Config,
+) => Result<Http1Config, string>
+```
+
+<scalar-field name="config" type="Http1Config" required>
+
+the caps to check, returned as they are when they pass
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;Http1Config, string&gt;">
+
+`config`, or the first cap outside its range, named with the range it must lie in
+
+</scalar-field>
+
+### http1ConnectionChecked
+
+A connection under a copy of `config`, checked once, the twin of
+`Http1Connection`'s constructor that refuses a cap outside what the
+connection can work with as an `Err` rather than panicking. The connection
+keeps the copy, so a later change to `config` does not reach it.
+
+```ts
+const http1ConnectionChecked: (
+  config: Http1Config,
+  date: HttpDate | null = null,
+) => Result<Http1Connection, string>
+```
+
+<scalar-field name="config" type="Http1Config" required>
+
+the caps the connection is held to, copied and checked now
+
+</scalar-field>
+
+<scalar-field name="date" type="HttpDate | null">
+
+the `Date` its responses carry, shared with other connections; null makes it one of its own
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;Http1Connection, string&gt;">
+
+the connection, or the first cap outside its range, named with the range it must lie in
+
+</scalar-field>
+
+### http1ServerChecked
+
+A server pool under a copy of `config`, checked once, the twin of
+`Http1Server`'s constructor: a cap outside what a connection can work
+with is an `Err` here, where the constructor's pool would panic building
+its first connection. The pool keeps the copy, so a later change to
+`config` reaches none of its connections.
+
+```ts
+const http1ServerChecked: (
+  config: Http1Config,
+  listener: i32,
+  size: i32,
+) => Result<Http1Server, string>
+```
+
+<scalar-field name="config" type="Http1Config" required>
+
+the caps every slot's connection is held to, copied and checked now
+
+</scalar-field>
+
+<scalar-field name="listener" type="i32" required>
+
+the listening socket from `tcpListen`, which stays the program's to close
+
+</scalar-field>
+
+<scalar-field name="size" type="i32" required>
+
+how many connections the pool serves at once; less than 1 counts as 1
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;Http1Server, string&gt;">
+
+the pool, or the first cap outside its range, named with the range it must lie in
+
+</scalar-field>
+
 ## Classes
 
 ### Http1Config
@@ -276,7 +396,7 @@ class Http1Connection
 
 | Member | |
 | --- | --- |
-| `new Http1Connection(config: Http1Config, date: HttpDate \| null = null)` | A connection under `config`. A cap outside what the connection can work with panics. |
+| `new Http1Connection(config: Http1Config, date: HttpDate \| null = null)` | A connection under `config`. A cap outside what the connection can work with panics; `http1ConfigChecked` refuses the same caps as a `Result`. |
 | `bufferLimit: i32` | The most input the connection buffers, unread: the cap `inputRoom` holds it to. |
 | `closeAfter: boolean` | The connection closes once this exchange is over. |
 | `data: u8[]` | `H1_BODY`'s and `H1_WS_MESSAGE`'s bytes. |
@@ -314,7 +434,7 @@ class Http1Connection
 | `end(): i32` | Ends the response: the last chunk of a chunked body. Answers 0; `H1_INVALID` for a response with a length that still owes bytes; `H1_AGAIN` when the last chunk does not fit yet; `H1_CLOSED` with no response under way.<br><br>Required for a chunked body, and for an unframed one (a chunked response to HTTP/1.0), which only `end` can say is over: without it the connection waits and the next request is never read. Optional for a response with no body or a `Content-Length` written in full, which the connection finishes itself when it moves to the next request; called before then it answers 0, and after then `H1_CLOSED`. |
 | `ended(): boolean` | Whether the peer's byte stream has ended (`endInput`): a request still held on the connection is one its client hung up on, or half-closed. |
 | `endInput(): void` | The peer's byte stream has ended: once what it sent is answered, the connection is done. |
-| `feed(buf: u8[], off: i32, len: i32): i32` | Takes as much of `buf[off .. off + len)` as `inputRoom` allows and answers how much; the rest is the caller's to feed again later. A window outside `buf` panics. |
+| `feed(buf: u8[], off: i32, len: i32): i32` | Takes as much of `buf[off .. off + len)` as `inputRoom` allows and answers how much; the rest is the caller's to feed again later. A window outside `buf` takes nothing and answers `H1_INVALID`. |
 | `headArrived(now: i64): void` | Starts the head deadline at `now` (`monotonicNanos`) when bytes of a request head wait to be read and its clock has not started. The carriers call it after each `feed`; a program that feeds a connection itself calls it the same way. Bytes that wait while the previous exchange is still open start no clock: they count from when it is over (`nextRequest`). |
 | `identityRefused(): boolean` | Whether the current request's `Accept-Encoding` refuses the body as it is (`httpIdentityRefused`); `respondEncoded` then gzips any body it can. |
 | `inputLimit(): i32` | The most input the connection holds unread: what `inputRoom` counts against. |
@@ -327,15 +447,15 @@ class Http1Connection
 | `park(): void` | Gives the parser's input and head buffers to `inputs` and `heads` while the connection rests between exchanges: speaking HTTP, no request open, nothing fed and unread. Does nothing without the pools or otherwise, and keeps a head lent by `lendParsed`. |
 | `release(): void` | Gives `output` back to the pool once nothing in it is waiting: no bytes to send, no write held back for room. The carrier calls it after each send; a connection that keeps its own buffer keeps it. |
 | `respond(status: i32, names: u8[][], values: u8[][], bodyLength: i32): i32` | Answers the current request with `status` and the fields `names[k]`: `values[k]`, and the framing `bodyLength` asks for: a length, or `HTTP1_CHUNKED`, or `HTTP1_NO_BODY` for a 1xx, a 204 or a 304. A 1xx (but 101) is interim and the final status follows it. Answers 0; `H1_INVALID` for a status outside 100 to 599 or 101, a reserved field, a name or value `http1WriteResponseHead` refuses, or a head larger than the output; `H1_AGAIN` when the output has no room for it yet (`H1_WRITE` says when to try again); `H1_CLOSED` with no request to answer.<br><br>A response with no body (a `bodyLength` of 0, a HEAD, a 204 or a 304) is finished once this returns 0, and one with a length once `write` or `sendBody` has taken all of it: `end` is optional for both. A chunked body is finished only by `end`. |
-| `respondEncoded(status: i32, names: u8[][], values: u8[][], body: u8[], off: i32, len: i32, enc: HttpCompressor, coding: i32): i32` | Answers the current request with all of `body[off .. off + len)` in one call: `respond`, `write` and `end`, the body compressed by `enc` when `coding` (from `acceptEncoding`) is gzip and `enc.compress` takes it, with `Content-Encoding: gzip` and the compressed `Content-Length`, and otherwise sent as it is; `Vary: Accept-Encoding` while `enc.vary` is set and the choice turned on the request (`HttpCompressor.varies`).<br><br>Under `enc.segmentMode` the compressed response goes out only when, head included, it takes fewer segments of `segmentMss(enc)` bytes than the body as it is, and a response that fits one segment as it is goes so without compressing (`enc.oneSegment`); `enc.decision` says what was chosen. A request that refuses identity (`identityRefused`) is sent gzip whatever the length, the saving or the segments (`enc.compressAnyway`). The program's fields may not name `Content-Encoding` or, with `enc.vary`, `Vary`.<br><br>The whole response is written or none of it: `H1_AGAIN` when the output has no room for it yet (`H1_WRITE` says when to try again, compressing again), `H1_INVALID` for a response larger than the output could ever hold or one `respond` refuses, `H1_CLOSED` with no request to answer; 0 once it is queued. A window outside `body` panics. |
+| `respondEncoded(status: i32, names: u8[][], values: u8[][], body: u8[], off: i32, len: i32, enc: HttpCompressor, coding: i32): i32` | Answers the current request with all of `body[off .. off + len)` in one call: `respond`, `write` and `end`, the body compressed by `enc` when `coding` (from `acceptEncoding`) is gzip and `enc.compress` takes it, with `Content-Encoding: gzip` and the compressed `Content-Length`, and otherwise sent as it is; `Vary: Accept-Encoding` while `enc.vary` is set and the choice turned on the request (`HttpCompressor.varies`).<br><br>Under `enc.segmentMode` the compressed response goes out only when, head included, it takes fewer segments of `segmentMss(enc)` bytes than the body as it is, and a response that fits one segment as it is goes so without compressing (`enc.oneSegment`); `enc.decision` says what was chosen. A request that refuses identity (`identityRefused`) is sent gzip whatever the length, the saving or the segments (`enc.compressAnyway`). The program's fields may not name `Content-Encoding` or, with `enc.vary`, `Vary`.<br><br>The whole response is written or none of it: `H1_AGAIN` when the output has no room for it yet (`H1_WRITE` says when to try again, compressing again), `H1_INVALID` for a response larger than the output could ever hold or one `respond` refuses, `H1_CLOSED` with no request to answer (or, never for a body the room was checked for, when `write` takes less than all of it, which aborts the connection); 0 once it is queued. A window outside `body` is `H1_INVALID` too, before anything is queued. |
 | `restart(): void` | Puts the connection back as the constructor left it, for the next peer. It allocates nothing. |
 | `segmentMss(enc: HttpCompressor): i32` | The segment `respondEncoded` counts in under `enc.segmentMode`: this connection's `mss` when the program set it, else `enc.mss` when the program set it (above 0), else the socket's (`socketMss`), else `HTTP_DEFAULT_MSS`. |
-| `sendBody(buf: readonly u8[], off: i32, len: i32): i32` | `write` of `buf[off .. off + len)`, sent from `buf` itself where it can be: under a `Content-Length` response on a connection whose carrier named its socket (`fd`, set by `Http1Server.accept`) and with no write held back, the queued output and the body leave in one `netWrite2`, and only what the socket did not take is copied into the output, the way `write` copies it (what does not fit is answered short, and `H1_WRITE` says when to send the rest).<br><br>Once it returns the connection holds no reference to `buf`, so the caller may reuse or give back its bytes at once. A chunked or empty response, a write held back (`H1_AGAIN` or a short answer not yet followed by `H1_WRITE`), and a connection with no socket (`Http1TlsServer`, a sans-IO carrier) copy all of it: it is `write`, with the same bytes on the wire. Answers what `write` answers, `H1_INVALID` for more than the response still owes; `H1_CLOSED` also when the socket failed during the send, which aborts the connection. A window outside `buf` panics. As with `write`, a `Content-Length` body sent in full needs no `end`. |
-| `sendFrame(fin: boolean, opcode: i32, buf: u8[], off: i32, len: i32): i32` | Sends one WebSocket frame, unmasked as a server's are (§5.1): a whole text or binary message, a fragment of one (`fin` false, then continuations), a ping or a pong. Answers 0; `H1_INVALID` for a frame `websocketWriteFrame` refuses, a close (that is `closeWebSocket`), or one larger than the output; `H1_AGAIN` when it does not fit yet; `H1_CLOSED` when the slot is not an open WebSocket. A window outside `buf` panics. |
+| `sendBody(buf: readonly u8[], off: i32, len: i32): i32` | `write` of `buf[off .. off + len)`, sent from `buf` itself where it can be: under a `Content-Length` response on a connection whose carrier named its socket (`fd`, set by `Http1Server.accept`) and with no write held back, the queued output and the body leave in one `netWrite2`, and only what the socket did not take is copied into the output, the way `write` copies it (what does not fit is answered short, and `H1_WRITE` says when to send the rest).<br><br>Once it returns the connection holds no reference to `buf`, so the caller may reuse or give back its bytes at once. A chunked or empty response, a write held back (`H1_AGAIN` or a short answer not yet followed by `H1_WRITE`), and a connection with no socket (`Http1TlsServer`, a sans-IO carrier) copy all of it: it is `write`, with the same bytes on the wire. Answers what `write` answers, `H1_INVALID` for more than the response still owes; `H1_CLOSED` also when the socket failed during the send, which aborts the connection. A window outside `buf` is `H1_INVALID`, before the socket or the response is looked at. As with `write`, a `Content-Length` body sent in full needs no `end`. |
+| `sendFrame(fin: boolean, opcode: i32, buf: u8[], off: i32, len: i32): i32` | Sends one WebSocket frame, unmasked as a server's are (§5.1): a whole text or binary message, a fragment of one (`fin` false, then continuations), a ping or a pong. Answers 0; `H1_INVALID` for a frame `websocketWriteFrame` refuses, a close (that is `closeWebSocket`), or one larger than the output; `H1_AGAIN` when it does not fit yet; `H1_CLOSED` when the slot is not an open WebSocket. A window outside `buf` is `H1_INVALID`, before the slot's state is looked at. |
 | `unlendParsed(): boolean` | Ends `lendParsed`: the reader is done, and the parser's head and spans are its own again. A connection resting meanwhile parks them now, as `park` gives no lent head to the pool. |
 | `unpark(): void` | Takes back the buffers `park` gave away, before bytes are fed. A parked buffer is `noOutput` itself, which a pointer compare finds without loading the empty array's header from a line the request touches nowhere else; any other empty buffer is still swapped for a lent one. |
 | `wantsWrite(): boolean` | Whether the output holds bytes to send. |
-| `write(buf: readonly u8[], off: i32, len: i32): i32` | Writes `buf[off .. off + len)` of the response body, as much as the output has room for, and answers how much: a chunk of a chunked body, or bytes of one with a length (more than it still owes is `H1_INVALID`). When not everything was taken, `H1_WRITE` says when to try the rest; `H1_AGAIN` when nothing was. A response with no body takes everything and sends nothing. `H1_CLOSED` with no response under way. A window outside `buf` panics. Once the bytes taken reach the `Content-Length`, the response is finished whether or not `end` follows; a chunked body still needs `end`. |
+| `write(buf: readonly u8[], off: i32, len: i32): i32` | Writes `buf[off .. off + len)` of the response body, as much as the output has room for, and answers how much: a chunk of a chunked body, or bytes of one with a length (more than it still owes is `H1_INVALID`). When not everything was taken, `H1_WRITE` says when to try the rest; `H1_AGAIN` when nothing was. A response with no body takes everything and sends nothing. `H1_CLOSED` with no response under way. A window outside `buf` is `H1_INVALID`, before anything else is looked at. Once the bytes taken reach the `Content-Length`, the response is finished whether or not `end` follows; a chunked body still needs `end`. |
 
 ### Http1OutputPool
 
@@ -354,8 +474,8 @@ class Http1OutputPool
 | Member | |
 | --- | --- |
 | `new Http1OutputPool(size: i32)` | An empty pool: no buffer is made until the first `take`. |
-| `free: u8[][]` | The buffers given back and not yet taken again; `made - free.length` is how many are out. |
-| `made: i32` | How many buffers the pool has made. |
+| `free: u8[][]` | The buffers given back and not yet taken again; `made - free.length` is how many are out, while `made` is below 2^31 - 1 (see `made`). |
+| `made: i32` | How many buffers the pool has made, up to 2^31 - 1, where it stays: past that it undercounts, and so does `made - free.length`. This module's pools make buffers of 256 bytes or more, so reaching it takes 512 GiB of buffers. |
 
 ### Http1Server
 
@@ -399,9 +519,12 @@ class Http1Server
 | `next(slot: i32): i32` | `slot`'s connection's next event; `H1_ERROR` for a free slot. While a write is held back the output is sent first, so that the room it waits for is made here and `H1_WRITE` comes in the same pass; otherwise what the program writes in answer to one event and the next goes out together at `flush`, as one segment rather than several. |
 | `readable(slot: i32): i32` | The socket of `slot` is readable: reads it while the connection has room and the socket has more, then sends. Answers the interest. It begins a serve call, which the program's `flush` of the slot ends: the responses written in between carry one clock reading as their `Date`. |
 | `rearm(slot: i32, wants: i32): boolean` | Whether the program must `pollModify` `slot`'s descriptor to `wants`, the interest `readable`, `writable` or `flush` answered, and records it as armed when it must. A keep-alive connection answers the same interest request after request, and each `pollModify` is a system call (`epoll_ctl`) that changes nothing. |
+| `release(slot: i32): i32` | Frees `slot` without closing its socket, which is the caller's from now on: for a program that moves a connection this pool has accepted but not yet read to another carrier. A slot that has read, and so holds a connection, is not released. |
 | `resting(slot: i32): boolean` | Whether `slot` holds a connection that rests between requests and has given its `Http1Connection` back: nothing is open, unread or unsent on it, so closing it loses nothing. It does not give the slot a connection, as `connection` does. |
 | `size(): i32` | How many slots the pool has, built or not. |
 | `spares(): i32` | How many connections no slot holds now, of the `connections` built. |
+| `tick(now: i64): void` | Sets the instant, in `monotonicNanos`, that the server stamps activity with until the next `tick`: a loop that calls it once a pass spares every `readable` and `flush` of the pass its own clock read, and a timeout, counted in seconds, moves by the pass's length at most. 0 goes back to reading the clock at each stamp, which is what a server that is never ticked does. |
+| `tryConnection(slot: i32): Http1Connection \| null` | The connection `slot` holds, as `connection` answers it, or null where `connection` would panic: the twin for a pool made by `new Http1Server` whose caps no connection can work with (`http1ServerChecked` makes a pool that never answers null). A free slot, or one out of range, names the first connection built, as `connection`'s does. |
 | `writable(slot: i32): i32` | The socket of `slot` is writable: sends, and begins a serve call as `readable` does. Answers the interest. |
 
 ### Http1TlsServer
@@ -435,7 +558,7 @@ class Http1TlsServer
 | `fd(slot: i32): i32` | The descriptor of `slot`, for `pollAdd`; -1 for a free one. |
 | `flush(slot: i32): i32` | Writes what `slot`'s connection holds into TLS, as far as TLS takes it, and sends it; shuts TLS down once the connection is over or ALPN chose another protocol. Answers TLS's interest, with the write bit while the connection still holds bytes or a write is held back. |
 | `holds(slot: i32): boolean` | Whether `slot` holds a connection. |
-| `next(slot: i32): i32` | Moves what TLS has decrypted for `slot` into its connection, as far as the connection has room, and answers the connection's next event. A free slot, or one whose ALPN was another protocol, answers `H1_ERROR`. |
+| `next(slot: i32): i32` | Moves what TLS has decrypted for `slot` into its connection, as far as the connection has room, and answers the connection's next event. A free slot, or one whose ALPN was another protocol, answers `H1_ERROR`; so does a read TLS answered past the scratch buffer, which ends the connection. |
 | `readable(slot: i32): i32` | The socket of `slot` is readable: TLS reads it, and what the connection has to send goes after. Answers the interest. |
 | `refused(slot: i32): boolean` | Whether `slot`'s handshake is done and chose a protocol other than `http/1.1`. |
 | `signP256(slot: i32, key: Secret<u8[]>): i32` | Signs `slot`'s CertificateVerify with `key`, as `TlsTcpServer.signP256` does. Answers the interest. |

@@ -18,8 +18,9 @@ build/nish bench/http1-conn/bytes.ts --link build/bench/http1-conn/bytes && buil
 `run.mjs` builds `main.ts` twice at `--profile speed`, once against `std/` as
 `--base` has it (default: `96a38347484f`, the commit before the hot-field
 layout, so the default compares against something on `main` too) and once
-against the working tree's, and links a byte-identical copy of the first. The
-old build is made by a copy of the compiler placed in
+against the working tree's, and links a byte-identical copy of the first. A base from before
+`nish:net`'s `netWrite2` (v0.34.1) builds too: `run.mjs` gives it `netWrite` in the stages calibration that base
+never runs. The old build is made by a copy of the compiler placed in
 `build/bench/http1-conn/old-package/` beside the base's `std/`, `scripts/` and
 `runtime/`, since the compiler reads `nish/<module>` from the package it sits
 in: a change to `http1-codec.ts` or any other module is compared too. Every
@@ -65,6 +66,12 @@ builds the idle pool with `idleInput` on, as it is by default, its `rss-kept`
 mode with it off, serves every connection one request, or `--passes` (default 4)
 in turn so each has kept its response head, so each parks, and prints its
 `VmHWM` from `/proc/self/status`; the table gives a row for each of the four,
+and a fifth for the `rss-serving` mode: the rss mode's passes, then every
+connection fed one more request and answered, its output buffer taken and
+written and the date held, but not flushed, so all of them hold their input,
+head and output buffers at once, as a server answering every connection in the
+same moment does. Its row is a serving connection's RSS, against the bytes
+`bytes.ts` sums by object for the same state,
 over `--rss` runs (default 5), the median and min–max of the peak at
 `--connections` less the peak at 0, divided by `--connections`. `getrusage`'s `ru_maxrss` cannot stand in for
 it, because it keeps the peak of the image `exec` replaced too, and under
@@ -85,6 +92,31 @@ many input, head and output buffers the pools made, which with the lending
 LIFO is one each however many connections there are; `run.mjs` fails the run
 if it is not.
 The rss shape prints its peak in KiB where the others print nanoseconds.
+
+`--shape parts` (not in the default list) builds `parts.ts` beside `main.ts`
+against the same three `std/` copies and times the http-lean-get record's
+components on one hot connection, in the same rotating rounds: the GET's head
+parse apart from its header spans, and `Date` with its clock read. The
+parser's line scan and its field-line work are one inlined loop, so the
+header spans are told apart by input, not by a clock read inside `next`: the
+GET with and without its four field lines after Host, less the same four lines
+sent as a chunked POST's trailer section with and without them, which the
+same scan reads with a token check and a count and no span. `Date` is
+`hold`, `current` and `unhold` on the wall clock against a pinned date, and a
+whole served GET between `hold` and `unhold` on each, with no clock read
+around its `next` calls. The clock-read loop,
+the three-call `Date` loop and the held-serve loop are the bench's own; every
+other call is the shipped one. The table gives ns per request, median and
+min–max over the rounds, with `old′` as the band; `parts.ts`'s header comment
+lists each shape and how each row is derived.
+
+`bytes.ts` also measures a pooled connection holding its buffers while it
+answers: `pooled-holding-read` is the arena bytes after the next request is
+read (the input and head buffers back from the pools), and
+`pooled-holding-answered` after the response is written into the output
+buffer. That buffer is 65,536 bytes, past the arena's chunk, so it lands in
+its own chunk and the count prints `chunk`; the record sums it by object, its
+length printed under `holding` plus its 24-byte array header.
 
 ## idle.sh: an idle connection through a real server
 
@@ -427,7 +459,8 @@ floor (±1 byte):
 
 On the default config an idle keep-alive connection therefore goes from
 4,258 bytes (idleInput off on the base) to 1,215 (on, now the default), 3.5x
-less. In the arena, `tests/link/net_http1_server/startup.ts` reads 3,384
+less. (Not reproduced against this base on 2026-11-25: see
+"Measured: idle memory and the codec's cost per request" below.) In the arena, `tests/link/net_http1_server/startup.ts` reads 3,384
 bytes for a connection that has served four GETs and parked on the base,
 2,232 with the trims and idleInput off, and 904 with it on; that last figure
 is `HTTP1_SERVER_IDLE_BYTES`'s measurement.
@@ -452,3 +485,158 @@ and every idleInput-on median sits between them or within 3% of the nearer,
 so the throughput change is inside the noise band. User CPU per request
 moved no more: 0.75 µs against 0.76 for plaintext, 0.80 against 0.85–0.94
 for json, 3.80 against 3.71–3.80 for post-json.
+
+## Measured: idle memory and the codec's cost per request, base against main (2026-11-25)
+
+This section re-measures the per-connection memory and the socket-less codec.
+It does **not** re-measure the keep-alive server throughput of the
+2026-11-13 table (`bench/http.mjs`, wrk, req/s over sockets): `wrk` is not
+installed on the machine that ran this, so that figure stands as recorded and
+is neither confirmed nor contradicted here.
+
+Timings: `node bench/http1-conn/run.mjs --shape hot,cold,idle --rss 5 --connections 10000 --rounds 15 --base 7d921842`
+on main `7d0c7699` (`main.ts` and `run.mjs` as that commit has them; `7d921842`
+has `netWrite2`, so the shim above does not touch this run). Intel(R) Xeon(R)
+Processor @ 2.30GHz, 4 cores, pinned to core 1, builds at `--profile speed`.
+`old′` is a second copy of the `old` binary run in the same interleaved
+rounds: the noise band.
+
+ns per request, median (min–max) over 15 rounds, each the fastest of 5
+batches of 200,000, ratio of medians to `old`:
+
+| shape | old | old′ | new |
+| --- | ---: | ---: | ---: |
+| hot | 228.9 (224.5–241.2) | 230.9 (225.3–240.5) 1.008 | 227.5 (224.3–238.5) 0.994 |
+| cold | 238.8 (233.5–314.9) | 260.9 (234.6–320.2) 1.093 | 240.6 (233.8–317.8) 1.008 |
+| idle | 317.7 (314.2–340.2) | 319.7 (314.2–340.1) 1.006 | 317.4 (314.4–335.6) 0.999 |
+
+`new` is within the band of `old` on all three: 0.6% under on `hot`, 0.8%
+over on `cold` and 0.1% under on `idle`, against `old′` at 0.8%, 9.3% and
+0.6% over. `cold`'s `old′` is 9.3% off `old` because its median caught a slow
+stretch (`old′`'s range reaches 320; `new`'s reaches 318 and `old`'s 315), so
+read `cold` as no change, not as a measurement to the percent. The idle
+median implies at most 3.1 million requests a second through
+`Http1Connection` on one core, a maximum of the codec with no socket, not
+what a server serves.
+
+Memory: `node bench/http1-conn/run.mjs --shape rss --rss 5 --connections 50000 --base 7d921842`,
+the same machine and tree. Peak RSS per idle connection in bytes: the
+difference of the peak at 50,000 connections and the peak at 0, divided by
+50,000, median (min–max) of 5 runs:
+
+| | old | old′ | new |
+| --- | ---: | ---: | ---: |
+| idleInput, 1 request | 1,202 (1,201–1,202) | 1,202 (1,201–1,202) | 1,089 (1,089–1,090) |
+| idleInput, 4 requests | 1,386 (1,386–1,386) | 1,386 (1,386–1,386) | 1,273 (1,273–1,274) |
+| idleInput off, 1 request | 3,071 (3,071–3,072) | 3,071 (3,071–3,071) | 2,959 (2,958–2,959) |
+| idleInput off, 4 requests | 3,255 (3,255–3,255) | 3,255 (3,255–3,255) | 3,143 (3,143–3,143) |
+
+The same run at 10,000 connections (timings run above) gave 1,404 and 1,290
+for the 4-request idleInput rows, within 20 bytes, so the connection count is
+not the difference below. `new` is about 113 bytes under `old` in every row.
+
+**This does not reproduce the 2026-11-13 table above, which names the same
+`--base 7d921842`.** That table's base rows are 1,170 and 2,385
+(idleInput on, 1 and 4 requests) and 3,044 and 4,258 (off); here they are
+1,202, 1,386, 3,071 and 3,255, so the four-request rows are 1,000 bytes
+apart, and its headline "4,258 to 1,215, 3.5x" does not hold against this
+base. The base `e0a1661e3` (the parent of #1552's squash) and `96a38347` (at
+2,000 connections, see the note below) give 1,386 and about 1,450 for the same
+row: no base
+tried gives the 11-13 figures. Its `new` column (1,215) is also 58 bytes
+under today's 1,273; that is later main, not bisected. Which run is right is
+not settled here; the 11-13 figures stay as recorded, unreproduced, and this
+section's are the ones a reader can rerun with the commands above.
+
+A base before `netWrite2` builds: `--base v0.34.1` and the default
+`96a38347484f` each ran `--shape rss --rss 1 --connections 2000` to the end
+(v0.34.1: 1,268 and 1,460 for the idleInput rows on `old`). These 2,000-connection
+runs, and the 1,386 and about 1,450 above, are single runs that show a base
+builds and reads near these figures; they are not comparable to the
+50,000-connection tables and are not counted in the figures below.
+
+Figures: 63 numbers in the tables (27 timing and 36 memory medians and
+ranges) and 6 timing ratios, each checked against the recorded runs' printed
+tables; the percentages above are recomputed from the medians.
+
+## Measured: a parked flag in the hot block; a slot-indexed block not built (2026-11-27)
+
+Issue #1225 left two ideas from #1211 unmeasured: the lent read buffer's
+start and capacity inline in `Http1Connection`'s hot block, where on `main`
+2.56 of an idle request's D1 read misses fall in `IdlePool.readable`, into
+which `inputRoom` inlines; and a struct-of-arrays hot block on `Http1Server`
+indexed by slot. Neither is adopted. The first was measured: it moves a
+miss and saves none. The second was not built and not measured, because
+`Http1Server` already keeps a resting slot that way (below).
+
+**The parked flag.** `parked-flag.patch` (apply it to `3a5bbbaf` with
+`git apply bench/http1-conn/parked-flag.patch`) is the first idea as far as
+`std/net/http1-server.ts` reaches: the start and end offsets are the parser's
+own fields in `std/net/http1-codec.ts`, which the codec moves, so the
+connection keeps the one fact it can keep in step, that `park` lent the input
+buffer away and left the parser nothing unread. A private boolean beside the
+other front flags says so; `inputRoom` answers `bufferLimit` from it without
+loading the parser, and `unpark` takes a buffer on it without loading
+`parser.buf`. It adds no bytes to an idle connection (1,105 B a connection
+with and without it, below).
+
+`node bench/http1-conn/run.mjs --connections 10000 --rounds 15 --base 3a5bbbaf`
+with the patch applied to the working tree, Intel(R) Xeon(R) Processor @ 2.10GHz,
+4 cores on a shared cloud VM (L1d 48 KiB and L2 2 MiB a core, L3 260 MiB),
+pinned to core 1; ns per request, median (min–max) over 15 rounds, ratio of
+medians to `old`:
+
+| shape | old | old′ | new |
+| --- | ---: | ---: | ---: |
+| hot | 243.0 (228.9–321.8) | 289.3 (229.4–319.6) 1.191 | 236.4 (220.2–302.1) 0.973 |
+| cold | 294.1 (273.6–360.9) | 284.1 (269.9–356.3) 0.966 | 317.2 (249.0–347.1) 1.079 |
+| idle | 398.6 (330.9–485.7) | 386.0 (332.3–426.9) 0.968 | 398.5 (320.3–415.9) 1.000 |
+| direct | 406.1 (317.6–423.7) | 360.5 (320.1–417.6) 0.888 | 345.5 (304.9–409.0) 0.851 |
+| idle-dram | 662.9 (612.1–755.2) | 651.3 (618.3–778.5) 0.983 | 623.6 (567.8–728.1) 0.941 |
+| direct-dram | 645.4 (588.4–702.3) | 640.8 (586.1–792.2) 0.993 | 596.6 (551.1–727.3) 0.924 |
+| peak RSS per idle connection (idleInput, 1 request), bytes | 1105 (1105–1107) | 1106 (1105–1107) | 1105 (1105–1109) |
+
+Each shape's band is its own `old′` ratio, the same binary as `old` timed
+again: hot ±19.1%, cold ±3.4%, idle ±3.2%, direct ±11.2%, idle-dram ±1.7%
+and direct-dram ±0.7%. `new` sits inside its band in `hot` (−2.7%) and
+`idle` (0.0%, the shape that does what `Http1Server`'s readable path does),
+and outside it in `cold` (+7.9%), `direct` (−14.9%; −4.2% against `old′`),
+`idle-dram` (−5.9%) and `direct-dram` (−7.6%). One `old′` a shape on a
+shared VM is a single sample of the noise, and those moves go both ways, so
+the wall times do not settle the question: the cachegrind totals below carry
+the verdict, and they show no miss saved in `idle`, `direct` or
+`idle-dram`. `cold` was not run under cachegrind; the patch adds it one load
+from a line `inputRoom` already reads, and this run does not separate its
++7.9% from noise.
+
+`bash bench/http1-conn/misses.sh` on the same two builds (100,000 requests
+less 0 over 10,000 connections; 20,000 in `idle-dram`) shows why. An idle
+request misses D1 on reads 12.05 times on `main` and 10.67 with the flag, and
+on writes 3.23 and 4.60 times, so 15.28 and 15.27 misses in all. The read
+misses saved are in `IdlePool.readable` (2.56 to 1.62, `inputRoom` inlined)
+and come back in `Http1Connection.feed` (read misses 0.75 to 1.19, write
+misses 0 to 1.38): `unpark` still writes `parser.buf` and `parser.body`, so
+the parser's line is loaded one call later, as a write miss instead of a read
+miss. `direct` gives the same totals. In `idle-dram` LL read misses fall by
+27,517 and LL write misses rise by 27,517, so the run's LL misses are
+33,856,519 on both builds. The stages profile agrees: `recv` goes from 4.50
+read misses and 0 write misses to 3.13 and 1.38, every other stage the same.
+
+**A slot-indexed hot block: not built, not measured.** `Http1Server` on `main` already keeps a
+resting slot as five slot-indexed arrays, `fds`, `at`, `rested`,
+`restedMss` and `owner`, and hands its `Http1Connection` back to a LIFO stack
+of spare connections at `flush`; `attach` lends the next readable slot the
+stack's top, the connection the server touched last. The block the idea
+names is that, and a request on `Http1Server` finds its connection's lines
+where the last request left them. `IdlePool` in `main.ts` keeps one
+connection per slot instead, as `Http1Server` did before the lending, so its
+`idle` shapes measure a connection out of cache that `Http1Server` no longer
+serves from; it stands for a carrier that holds a connection per slot, as
+`Http1TlsServer` does. No struct-of-arrays copy of the connection's own
+fields was tried: `Http1Connection`'s methods read those fields with no slot
+to index by, and a copy on the server would have to be kept in step at every
+state change for a request that, on `Http1Server`, already takes a warm
+connection.
+
+The bench code is `main`'s at `3a5bbbaf`; this section adds
+`parked-flag.patch` and no change to `main.ts` or `run.mjs`.

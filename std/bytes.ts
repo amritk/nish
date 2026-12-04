@@ -22,20 +22,15 @@
  * bytes are its IEEE 754 bits (`f64ToBits`). There is no `f32`: the language
  * has no bit cast for one.
  *
- * **Each access is an ordinary index**, so an offset whose bytes do not all lie
- * in the array panics `index`, naming the first byte that does not.
- *
- *  A guard in the caller does not yet remove these checks: in a loop guarded by
- *  `off + 3 < b.length`, the checker proves an index it can see but not one
- *  inside a call, and after `getU32LE` inlines, LLVM keeps the checks on `off +
- *  1` to `off + 3`, because the guard compares the length truncated to `i32` and
- *  the checks compare it unsigned at 64 bits. A loop that needs them gone
- *  indexes the bytes itself.
- *
- *  `getU64BE`, and with it `getI64BE` and `getF64BE`, is the exception: it
- *  checks the whole range once and reads the eight bytes unchecked, which lowers
- *  to one load and a byte swap. An offset outside the range still goes byte by
- *  byte, so it panics as the others do.
+ * **Each function checks its whole window once, first, through `bytesWindow`**,
+ * so an offset whose bytes do not all lie in the array panics before any byte
+ * is read or written, naming the function and its width (a literal message).
+ * The check is a window contract (docs/LANGUAGE.md, "Panic sites", `window`):
+ * it is recorded at each call, so a caller whose own test holds the window,
+ * such as `off >= 0 && off + 4 <= b.length` before a `getU32LE`, proves it
+ * there, and a `--deny-panics` program that tests its offsets needs no
+ * opt-out. Inside, every byte the window covers is proven, so the eight-byte
+ * reads lower to one load (and, big-endian, a byte swap).
  *
  * **The in-range answers are byte for byte those of the copies `std/` keeps for
  * itself**: `sha256LoadWord` (`std/crypto/sha256.ts`) for `getU32BE`,
@@ -76,103 +71,124 @@
  *     };
  *
  * **The four runs clamp their range and never panic; `copyBytes` panics on a
- * range outside its array.** Natively each is a runtime kernel
- * (docs/LANGUAGE.md, "Byte runs"), and the runs are variable-time: they are
- * for text, never for secret data.
+ * range outside its array, a contract its caller proves (or `tryCopyBytes`).**
+ * Natively each is a runtime kernel (docs/LANGUAGE.md, "Byte runs"), and the
+ * runs are variable-time: they are for text, never for secret data.
  */
+
+/**
+ * The window guard every fixed-width read and write calls first: it returns
+ * exactly when `b[off]` to `b[off + len - 1]` all lie in `b`, and panics
+ * with the message `what` otherwise. Its shape is the `window` contract's
+ * (docs/LANGUAGE.md, "Panic sites"), so each function that calls it first
+ * forwards the check to its own callers. `what` is a literal at every call:
+ * a message built here would cost every read an arena mark and release.
+ */
+const bytesWindow = (what: string, b: readonly u8[], off: i32, len: i32): void => {
+  const size: i32 = toI32(b.length)
+  if (off < 0 || len < 0 || off > size || len > size - off) {
+    panic(what)
+  }
+}
 
 /**
  * The `u16` whose low byte is `b[off]` and high byte `b[off + 1]`.
  *
  * @param b The bytes the number is read from; they are not changed.
  * @param off Where in `b` its first byte is; it covers `b[off]` to
- *   `b[off + 1]`, and a byte of those outside `b` panics `index`.
+ *   `b[off + 1]`, and an offset whose bytes are not all in `b` panics.
  * @returns The number read.
  */
-export const getU16LE = (b: u8[], off: i32): u16 => toU16(b[off]) | (toU16(b[off + 1]) << 8)
+export const getU16LE = (b: u8[], off: i32): u16 => {
+  bytesWindow("getU16LE: the 2 bytes at the offset do not all lie in the array", b, off, 2)
+  return toU16(b[off]) | (toU16(b[off + 1]) << 8)
+}
 
 /**
  * The `u16` whose high byte is `b[off]` and low byte `b[off + 1]`.
  *
  * @param b The bytes the number is read from; they are not changed.
  * @param off Where in `b` its first byte is; it covers `b[off]` to
- *   `b[off + 1]`, and a byte of those outside `b` panics `index`.
+ *   `b[off + 1]`, and an offset whose bytes are not all in `b` panics.
  * @returns The number read.
  */
-export const getU16BE = (b: u8[], off: i32): u16 => (toU16(b[off]) << 8) | toU16(b[off + 1])
+export const getU16BE = (b: u8[], off: i32): u16 => {
+  bytesWindow("getU16BE: the 2 bytes at the offset do not all lie in the array", b, off, 2)
+  return (toU16(b[off]) << 8) | toU16(b[off + 1])
+}
 
 /**
  * The `u32` whose bytes, least significant first, are `b[off]` to `b[off + 3]`.
  *
  * @param b The bytes the number is read from; they are not changed.
  * @param off Where in `b` its first byte is; it covers `b[off]` to
- *   `b[off + 3]`, and a byte of those outside `b` panics `index`.
+ *   `b[off + 3]`, and an offset whose bytes are not all in `b` panics.
  * @returns The number read.
  */
-export const getU32LE = (b: u8[], off: i32): u32 =>
-  (toU32(b[off]) | (toU32(b[off + 1]) << 8) | (toU32(b[off + 2]) << 16)) +
-  toU32(b[off + 3]) * toU32(0x1000000)
+export const getU32LE = (b: u8[], off: i32): u32 => {
+  bytesWindow("getU32LE: the 4 bytes at the offset do not all lie in the array", b, off, 4)
+  return (
+    (toU32(b[off]) | (toU32(b[off + 1]) << 8) | (toU32(b[off + 2]) << 16)) +
+    toU32(b[off + 3]) * toU32(0x1000000)
+  )
+}
 
 /**
  * The `u32` whose bytes, most significant first, are `b[off]` to `b[off + 3]`.
  *
  * @param b The bytes the number is read from; they are not changed.
  * @param off Where in `b` its first byte is; it covers `b[off]` to
- *   `b[off + 3]`, and a byte of those outside `b` panics `index`.
+ *   `b[off + 3]`, and an offset whose bytes are not all in `b` panics.
  * @returns The number read.
  */
-export const getU32BE = (b: u8[], off: i32): u32 =>
-  toU32(b[off]) * toU32(0x1000000) +
-  ((toU32(b[off + 1]) << 16) | (toU32(b[off + 2]) << 8) | toU32(b[off + 3]))
+export const getU32BE = (b: u8[], off: i32): u32 => {
+  bytesWindow("getU32BE: the 4 bytes at the offset do not all lie in the array", b, off, 4)
+  return (
+    toU32(b[off]) * toU32(0x1000000) +
+    ((toU32(b[off + 1]) << 16) | (toU32(b[off + 2]) << 8) | toU32(b[off + 3]))
+  )
+}
 
 /**
  * The `u64` whose bytes, least significant first, are `b[off]` to `b[off + 7]`.
  *
  * @param b The bytes the number is read from; they are not changed.
  * @param off Where in `b` its first byte is; it covers `b[off]` to
- *   `b[off + 7]`, and a byte of those outside `b` panics `index`.
+ *   `b[off + 7]`, and an offset whose bytes are not all in `b` panics.
  * @returns The number read.
  */
 export const getU64LE = (b: u8[], off: i32): u64 => {
-  let v = toU64(0)
-  for (let i: i32 = 0; i < 8; i++) {
-    v = v | (toU64(b[off + i]) << toU64(i * 8))
-  }
-  return v
-}
-
-/** `getU64BE` a byte at a time, each index checked: the path for an offset whose eight bytes are not all in the array. */
-const getU64BEByByte = (b: u8[], off: i32): u64 => {
-  let v = toU64(0)
-  for (let i: i32 = 0; i < 8; i++) {
-    v = (v << toU64(8)) | toU64(b[off + i])
-  }
-  return v
+  bytesWindow("getU64LE: the 8 bytes at the offset do not all lie in the array", b, off, 8)
+  return (
+    toU64(b[off]) |
+    (toU64(b[off + 1]) << toU64(8)) |
+    ((toU64(b[off + 2]) << toU64(16)) | (toU64(b[off + 3]) << toU64(24))) |
+    ((toU64(b[off + 4]) << toU64(32)) |
+      (toU64(b[off + 5]) << toU64(40)) |
+      ((toU64(b[off + 6]) << toU64(48)) | (toU64(b[off + 7]) << toU64(56))))
+  )
 }
 
 /**
  * The `u64` whose bytes, most significant first, are `b[off]` to `b[off + 7]`.
- * The fast path's ors are grouped in pairs, which LLVM folds into one load and
- * a `bswap`; a flat chain of eight `or`s stayed byte by byte. The byte loop is
- * its own function so its last load is not merged with the fast path's.
+ * The ors are grouped in pairs, which LLVM folds into one load and a `bswap`;
+ * a flat chain of eight `or`s stayed byte by byte.
  *
  * @param b The bytes the number is read from; they are not changed.
  * @param off Where in `b` its first byte is; it covers `b[off]` to
- *   `b[off + 7]`, and a byte of those outside `b` panics `index`.
+ *   `b[off + 7]`, and an offset whose bytes are not all in `b` panics.
  * @returns The number read.
  */
 export const getU64BE = (b: u8[], off: i32): u64 => {
-  if (off >= 0 && off < 2147483640 && off + 8 <= toI32(b.length)) {
-    return (
-      (toU64(b[off]) << toU64(56)) |
-      (toU64(b[off + 1]) << toU64(48)) |
-      ((toU64(b[off + 2]) << toU64(40)) | (toU64(b[off + 3]) << toU64(32))) |
-      ((toU64(b[off + 4]) << toU64(24)) |
-        (toU64(b[off + 5]) << toU64(16)) |
-        ((toU64(b[off + 6]) << toU64(8)) | toU64(b[off + 7])))
-    )
-  }
-  return getU64BEByByte(b, off)
+  bytesWindow("getU64BE: the 8 bytes at the offset do not all lie in the array", b, off, 8)
+  return (
+    (toU64(b[off]) << toU64(56)) |
+    (toU64(b[off + 1]) << toU64(48)) |
+    ((toU64(b[off + 2]) << toU64(40)) | (toU64(b[off + 3]) << toU64(32))) |
+    ((toU64(b[off + 4]) << toU64(24)) |
+      (toU64(b[off + 5]) << toU64(16)) |
+      ((toU64(b[off + 6]) << toU64(8)) | toU64(b[off + 7])))
+  )
 }
 
 /**
@@ -180,70 +196,89 @@ export const getU64BE = (b: u8[], off: i32): u64 => {
  *
  * @param b The bytes the number is read from; they are not changed.
  * @param off Where in `b` its first byte is; it covers `b[off]` to
- *   `b[off + 3]`, and a byte of those outside `b` panics `index`.
+ *   `b[off + 3]`, and an offset whose bytes are not all in `b` panics.
  * @returns The number read, from -2^31 to 2^31 - 1.
  */
-export const getI32LE = (b: u8[], off: i32): i32 => toI32(getU32LE(b, off))
+export const getI32LE = (b: u8[], off: i32): i32 => {
+  bytesWindow("getI32LE: the 4 bytes at the offset do not all lie in the array", b, off, 4)
+  return toI32(getU32LE(b, off))
+}
 
 /**
  * `getU32BE`'s bits as a two's-complement `i32`.
  *
  * @param b The bytes the number is read from; they are not changed.
  * @param off Where in `b` its first byte is; it covers `b[off]` to
- *   `b[off + 3]`, and a byte of those outside `b` panics `index`.
+ *   `b[off + 3]`, and an offset whose bytes are not all in `b` panics.
  * @returns The number read, from -2^31 to 2^31 - 1.
  */
-export const getI32BE = (b: u8[], off: i32): i32 => toI32(getU32BE(b, off))
+export const getI32BE = (b: u8[], off: i32): i32 => {
+  bytesWindow("getI32BE: the 4 bytes at the offset do not all lie in the array", b, off, 4)
+  return toI32(getU32BE(b, off))
+}
 
 /**
  * `getU64LE`'s bits as a two's-complement `i64`.
  *
  * @param b The bytes the number is read from; they are not changed.
  * @param off Where in `b` its first byte is; it covers `b[off]` to
- *   `b[off + 7]`, and a byte of those outside `b` panics `index`.
+ *   `b[off + 7]`, and an offset whose bytes are not all in `b` panics.
  * @returns The number read, from -2^63 to 2^63 - 1.
  */
-export const getI64LE = (b: u8[], off: i32): i64 => toI64(getU64LE(b, off))
+export const getI64LE = (b: u8[], off: i32): i64 => {
+  bytesWindow("getI64LE: the 8 bytes at the offset do not all lie in the array", b, off, 8)
+  return toI64(getU64LE(b, off))
+}
 
 /**
  * `getU64BE`'s bits as a two's-complement `i64`.
  *
  * @param b The bytes the number is read from; they are not changed.
  * @param off Where in `b` its first byte is; it covers `b[off]` to
- *   `b[off + 7]`, and a byte of those outside `b` panics `index`.
+ *   `b[off + 7]`, and an offset whose bytes are not all in `b` panics.
  * @returns The number read, from -2^63 to 2^63 - 1.
  */
-export const getI64BE = (b: u8[], off: i32): i64 => toI64(getU64BE(b, off))
+export const getI64BE = (b: u8[], off: i32): i64 => {
+  bytesWindow("getI64BE: the 8 bytes at the offset do not all lie in the array", b, off, 8)
+  return toI64(getU64BE(b, off))
+}
 
 /**
  * The `f64` whose IEEE 754 bits are `getU64LE`'s.
  *
  * @param b The bytes the number is read from; they are not changed.
  * @param off Where in `b` its first byte is; it covers `b[off]` to
- *   `b[off + 7]`, and a byte of those outside `b` panics `index`.
+ *   `b[off + 7]`, and an offset whose bytes are not all in `b` panics.
  * @returns The double whose bits the eight bytes are.
  */
-export const getF64LE = (b: u8[], off: i32): f64 => bitsToF64(toI64(getU64LE(b, off)))
+export const getF64LE = (b: u8[], off: i32): f64 => {
+  bytesWindow("getF64LE: the 8 bytes at the offset do not all lie in the array", b, off, 8)
+  return bitsToF64(toI64(getU64LE(b, off)))
+}
 
 /**
  * The `f64` whose IEEE 754 bits are `getU64BE`'s.
  *
  * @param b The bytes the number is read from; they are not changed.
  * @param off Where in `b` its first byte is; it covers `b[off]` to
- *   `b[off + 7]`, and a byte of those outside `b` panics `index`.
+ *   `b[off + 7]`, and an offset whose bytes are not all in `b` panics.
  * @returns The double whose bits the eight bytes are.
  */
-export const getF64BE = (b: u8[], off: i32): f64 => bitsToF64(toI64(getU64BE(b, off)))
+export const getF64BE = (b: u8[], off: i32): f64 => {
+  bytesWindow("getF64BE: the 8 bytes at the offset do not all lie in the array", b, off, 8)
+  return bitsToF64(toI64(getU64BE(b, off)))
+}
 
 /**
  * Writes `v` into `b[off]` and `b[off + 1]`, low byte first.
  *
  * @param b The bytes written into; only the two at `off` change.
  * @param off Where in `b` the first byte goes; it covers `b[off]` to
- *   `b[off + 1]`, and a byte of those outside `b` panics `index`.
+ *   `b[off + 1]`, and an offset whose bytes are not all in `b` panics.
  * @param v The number to store.
  */
 export const setU16LE = (b: u8[], off: i32, v: u16): void => {
+  bytesWindow("setU16LE: the 2 bytes at the offset do not all lie in the array", b, off, 2)
   b[off] = toU8(v & 255)
   b[off + 1] = toU8((v >> 8) & 255)
 }
@@ -253,10 +288,11 @@ export const setU16LE = (b: u8[], off: i32, v: u16): void => {
  *
  * @param b The bytes written into; only the two at `off` change.
  * @param off Where in `b` the first byte goes; it covers `b[off]` to
- *   `b[off + 1]`, and a byte of those outside `b` panics `index`.
+ *   `b[off + 1]`, and an offset whose bytes are not all in `b` panics.
  * @param v The number to store.
  */
 export const setU16BE = (b: u8[], off: i32, v: u16): void => {
+  bytesWindow("setU16BE: the 2 bytes at the offset do not all lie in the array", b, off, 2)
   b[off] = toU8((v >> 8) & 255)
   b[off + 1] = toU8(v & 255)
 }
@@ -266,10 +302,11 @@ export const setU16BE = (b: u8[], off: i32, v: u16): void => {
  *
  * @param b The bytes written into; only the four at `off` change.
  * @param off Where in `b` the first byte goes; it covers `b[off]` to
- *   `b[off + 3]`, and a byte of those outside `b` panics `index`.
+ *   `b[off + 3]`, and an offset whose bytes are not all in `b` panics.
  * @param v The number to store.
  */
 export const setU32LE = (b: u8[], off: i32, v: u32): void => {
+  bytesWindow("setU32LE: the 4 bytes at the offset do not all lie in the array", b, off, 4)
   b[off] = toU8(v & 255)
   b[off + 1] = toU8((v >> 8) & 255)
   b[off + 2] = toU8((v >> 16) & 255)
@@ -281,10 +318,11 @@ export const setU32LE = (b: u8[], off: i32, v: u32): void => {
  *
  * @param b The bytes written into; only the four at `off` change.
  * @param off Where in `b` the first byte goes; it covers `b[off]` to
- *   `b[off + 3]`, and a byte of those outside `b` panics `index`.
+ *   `b[off + 3]`, and an offset whose bytes are not all in `b` panics.
  * @param v The number to store.
  */
 export const setU32BE = (b: u8[], off: i32, v: u32): void => {
+  bytesWindow("setU32BE: the 4 bytes at the offset do not all lie in the array", b, off, 4)
   b[off] = toU8((v >> 24) & 255)
   b[off + 1] = toU8((v >> 16) & 255)
   b[off + 2] = toU8((v >> 8) & 255)
@@ -296,13 +334,19 @@ export const setU32BE = (b: u8[], off: i32, v: u32): void => {
  *
  * @param b The bytes written into; only the eight at `off` change.
  * @param off Where in `b` the first byte goes; it covers `b[off]` to
- *   `b[off + 7]`, and a byte of those outside `b` panics `index`.
+ *   `b[off + 7]`, and an offset whose bytes are not all in `b` panics.
  * @param v The number to store.
  */
 export const setU64LE = (b: u8[], off: i32, v: u64): void => {
-  for (let i: i32 = 0; i < 8; i++) {
-    b[off + i] = toU8((v >> toU64(i * 8)) & toU64(255))
-  }
+  bytesWindow("setU64LE: the 8 bytes at the offset do not all lie in the array", b, off, 8)
+  b[off] = toU8(v & toU64(255))
+  b[off + 1] = toU8((v >> toU64(8)) & toU64(255))
+  b[off + 2] = toU8((v >> toU64(16)) & toU64(255))
+  b[off + 3] = toU8((v >> toU64(24)) & toU64(255))
+  b[off + 4] = toU8((v >> toU64(32)) & toU64(255))
+  b[off + 5] = toU8((v >> toU64(40)) & toU64(255))
+  b[off + 6] = toU8((v >> toU64(48)) & toU64(255))
+  b[off + 7] = toU8((v >> toU64(56)) & toU64(255))
 }
 
 /**
@@ -310,13 +354,19 @@ export const setU64LE = (b: u8[], off: i32, v: u64): void => {
  *
  * @param b The bytes written into; only the eight at `off` change.
  * @param off Where in `b` the first byte goes; it covers `b[off]` to
- *   `b[off + 7]`, and a byte of those outside `b` panics `index`.
+ *   `b[off + 7]`, and an offset whose bytes are not all in `b` panics.
  * @param v The number to store.
  */
 export const setU64BE = (b: u8[], off: i32, v: u64): void => {
-  for (let i: i32 = 0; i < 8; i++) {
-    b[off + i] = toU8((v >> toU64((7 - i) * 8)) & toU64(255))
-  }
+  bytesWindow("setU64BE: the 8 bytes at the offset do not all lie in the array", b, off, 8)
+  b[off] = toU8((v >> toU64(56)) & toU64(255))
+  b[off + 1] = toU8((v >> toU64(48)) & toU64(255))
+  b[off + 2] = toU8((v >> toU64(40)) & toU64(255))
+  b[off + 3] = toU8((v >> toU64(32)) & toU64(255))
+  b[off + 4] = toU8((v >> toU64(24)) & toU64(255))
+  b[off + 5] = toU8((v >> toU64(16)) & toU64(255))
+  b[off + 6] = toU8((v >> toU64(8)) & toU64(255))
+  b[off + 7] = toU8(v & toU64(255))
 }
 
 /**
@@ -324,64 +374,122 @@ export const setU64BE = (b: u8[], off: i32, v: u64): void => {
  *
  * @param b The bytes written into; only the four at `off` change.
  * @param off Where in `b` the first byte goes; it covers `b[off]` to
- *   `b[off + 3]`, and a byte of those outside `b` panics `index`.
+ *   `b[off + 3]`, and an offset whose bytes are not all in `b` panics.
  * @param v The number to store; a negative one is stored as its two's
  *   complement.
  */
-export const setI32LE = (b: u8[], off: i32, v: i32): void => setU32LE(b, off, toU32(v))
+export const setI32LE = (b: u8[], off: i32, v: i32): void => {
+  bytesWindow("setI32LE: the 4 bytes at the offset do not all lie in the array", b, off, 4)
+  const u: u32 = toU32(v)
+  b[off] = toU8(u & 255)
+  b[off + 1] = toU8((u >> 8) & 255)
+  b[off + 2] = toU8((u >> 16) & 255)
+  b[off + 3] = toU8((u >> 24) & 255)
+}
 
 /**
  * Writes `v`'s two's-complement bits as `setU32BE` does.
  *
  * @param b The bytes written into; only the four at `off` change.
  * @param off Where in `b` the first byte goes; it covers `b[off]` to
- *   `b[off + 3]`, and a byte of those outside `b` panics `index`.
+ *   `b[off + 3]`, and an offset whose bytes are not all in `b` panics.
  * @param v The number to store; a negative one is stored as its two's
  *   complement.
  */
-export const setI32BE = (b: u8[], off: i32, v: i32): void => setU32BE(b, off, toU32(v))
+export const setI32BE = (b: u8[], off: i32, v: i32): void => {
+  bytesWindow("setI32BE: the 4 bytes at the offset do not all lie in the array", b, off, 4)
+  const u: u32 = toU32(v)
+  b[off] = toU8((u >> 24) & 255)
+  b[off + 1] = toU8((u >> 16) & 255)
+  b[off + 2] = toU8((u >> 8) & 255)
+  b[off + 3] = toU8(u & 255)
+}
 
 /**
  * Writes `v`'s two's-complement bits as `setU64LE` does.
  *
  * @param b The bytes written into; only the eight at `off` change.
  * @param off Where in `b` the first byte goes; it covers `b[off]` to
- *   `b[off + 7]`, and a byte of those outside `b` panics `index`.
+ *   `b[off + 7]`, and an offset whose bytes are not all in `b` panics.
  * @param v The number to store; a negative one is stored as its two's
  *   complement.
  */
-export const setI64LE = (b: u8[], off: i32, v: i64): void => setU64LE(b, off, toU64(v))
+export const setI64LE = (b: u8[], off: i32, v: i64): void => {
+  bytesWindow("setI64LE: the 8 bytes at the offset do not all lie in the array", b, off, 8)
+  const u: u64 = toU64(v)
+  b[off] = toU8(u & toU64(255))
+  b[off + 1] = toU8((u >> toU64(8)) & toU64(255))
+  b[off + 2] = toU8((u >> toU64(16)) & toU64(255))
+  b[off + 3] = toU8((u >> toU64(24)) & toU64(255))
+  b[off + 4] = toU8((u >> toU64(32)) & toU64(255))
+  b[off + 5] = toU8((u >> toU64(40)) & toU64(255))
+  b[off + 6] = toU8((u >> toU64(48)) & toU64(255))
+  b[off + 7] = toU8((u >> toU64(56)) & toU64(255))
+}
 
 /**
  * Writes `v`'s two's-complement bits as `setU64BE` does.
  *
  * @param b The bytes written into; only the eight at `off` change.
  * @param off Where in `b` the first byte goes; it covers `b[off]` to
- *   `b[off + 7]`, and a byte of those outside `b` panics `index`.
+ *   `b[off + 7]`, and an offset whose bytes are not all in `b` panics.
  * @param v The number to store; a negative one is stored as its two's
  *   complement.
  */
-export const setI64BE = (b: u8[], off: i32, v: i64): void => setU64BE(b, off, toU64(v))
+export const setI64BE = (b: u8[], off: i32, v: i64): void => {
+  bytesWindow("setI64BE: the 8 bytes at the offset do not all lie in the array", b, off, 8)
+  const u: u64 = toU64(v)
+  b[off] = toU8((u >> toU64(56)) & toU64(255))
+  b[off + 1] = toU8((u >> toU64(48)) & toU64(255))
+  b[off + 2] = toU8((u >> toU64(40)) & toU64(255))
+  b[off + 3] = toU8((u >> toU64(32)) & toU64(255))
+  b[off + 4] = toU8((u >> toU64(24)) & toU64(255))
+  b[off + 5] = toU8((u >> toU64(16)) & toU64(255))
+  b[off + 6] = toU8((u >> toU64(8)) & toU64(255))
+  b[off + 7] = toU8(u & toU64(255))
+}
 
 /**
  * Writes `v`'s IEEE 754 bits as `setU64LE` does.
  *
  * @param b The bytes written into; only the eight at `off` change.
  * @param off Where in `b` the first byte goes; it covers `b[off]` to
- *   `b[off + 7]`, and a byte of those outside `b` panics `index`.
+ *   `b[off + 7]`, and an offset whose bytes are not all in `b` panics.
  * @param v The double to store, as its IEEE 754 bits.
  */
-export const setF64LE = (b: u8[], off: i32, v: f64): void => setU64LE(b, off, toU64(f64ToBits(v)))
+export const setF64LE = (b: u8[], off: i32, v: f64): void => {
+  bytesWindow("setF64LE: the 8 bytes at the offset do not all lie in the array", b, off, 8)
+  const u: u64 = toU64(f64ToBits(v))
+  b[off] = toU8(u & toU64(255))
+  b[off + 1] = toU8((u >> toU64(8)) & toU64(255))
+  b[off + 2] = toU8((u >> toU64(16)) & toU64(255))
+  b[off + 3] = toU8((u >> toU64(24)) & toU64(255))
+  b[off + 4] = toU8((u >> toU64(32)) & toU64(255))
+  b[off + 5] = toU8((u >> toU64(40)) & toU64(255))
+  b[off + 6] = toU8((u >> toU64(48)) & toU64(255))
+  b[off + 7] = toU8((u >> toU64(56)) & toU64(255))
+}
 
 /**
  * Writes `v`'s IEEE 754 bits as `setU64BE` does.
  *
  * @param b The bytes written into; only the eight at `off` change.
  * @param off Where in `b` the first byte goes; it covers `b[off]` to
- *   `b[off + 7]`, and a byte of those outside `b` panics `index`.
+ *   `b[off + 7]`, and an offset whose bytes are not all in `b` panics.
  * @param v The double to store, as its IEEE 754 bits.
  */
-export const setF64BE = (b: u8[], off: i32, v: f64): void => setU64BE(b, off, toU64(f64ToBits(v)))
+export const setF64BE = (b: u8[], off: i32, v: f64): void => {
+  bytesWindow("setF64BE: the 8 bytes at the offset do not all lie in the array", b, off, 8)
+  const u: u64 = toU64(f64ToBits(v))
+  b[off] = toU8((u >> toU64(56)) & toU64(255))
+  b[off + 1] = toU8((u >> toU64(48)) & toU64(255))
+  b[off + 2] = toU8((u >> toU64(40)) & toU64(255))
+  b[off + 3] = toU8((u >> toU64(32)) & toU64(255))
+  b[off + 4] = toU8((u >> toU64(24)) & toU64(255))
+  b[off + 5] = toU8((u >> toU64(16)) & toU64(255))
+  b[off + 6] = toU8((u >> toU64(8)) & toU64(255))
+  b[off + 7] = toU8(u & toU64(255))
+}
 
 // ---- Byte-class runs and the byte copy (WP38 S6a) ----------------------------------------
 
@@ -522,9 +630,11 @@ export const skipJsonPlain = (b: u8[], from: i32, to: i32): i32 => {
  * @param count How many bytes to copy; zero copies nothing.
  */
 export const copyBytes = (dst: u8[], at: i32, src: readonly u8[], from: i32, count: i32): void => {
-  if (!tryCopyBytes(dst, at, src, from, count)) {
+  // A caller contract (`src/caller-contract.ts`): each call proves the range.
+  if (count < 0 || at < 0 || from < 0 || count > toI32(dst.length) - at || count > toI32(src.length) - from) {
     panic("copyBytes: the range lies outside an array")
   }
+  copyBytesWalk(dst, at, src, from, count)
 }
 
 /**
@@ -703,4 +813,366 @@ const copyBytesWalk = (dst: u8[], at: i32, src: readonly u8[], from: i32, count:
     s -= 1
     k -= 1
   }
+}
+
+/**
+ * `getU32LE` that answers an offset whose four bytes do not all lie in `b`
+ * as `Err`, where `getU32LE` panics: the form a strict module reads a
+ * record it did not size itself with.
+ *
+ * @param b The bytes the number is read from; they are not changed.
+ * @param off Where in `b` its first byte is; it covers `b[off]` to
+ *   `b[off + 3]`.
+ * @returns The number read, or `Err` naming the offset and the array's length
+ *   when a byte of the four lies outside `b`.
+ */
+export const tryGetU32LE = (b: u8[], off: i32): Result<u32, string> => {
+  if (off >= 0 && off < 2147483644 && off + 4 <= toI32(b.length)) {
+    // The last byte is read first: once it is in range the checker proves
+    // the three below it, where a first read of `b[off]` leaves them unproven.
+    const b3: u32 = toU32(b[off + 3])
+    const b2: u32 = toU32(b[off + 2])
+    const b1: u32 = toU32(b[off + 1])
+    const b0: u32 = toU32(b[off])
+    return Ok((b0 | (b1 << 8) | (b2 << 16)) + b3 * toU32(0x1000000))
+  }
+  return Err(bytesRangeError(off, 4, b))
+}
+
+/**
+ * `getU64LE` that answers an offset whose eight bytes do not all lie in `b`
+ * as `Err`, where `getU64LE` panics.
+ *
+ * @param b The bytes the number is read from; they are not changed.
+ * @param off Where in `b` its first byte is; it covers `b[off]` to
+ *   `b[off + 7]`.
+ * @returns The number read, or `Err` naming the offset and the array's length
+ *   when a byte of the eight lies outside `b`.
+ */
+export const tryGetU64LE = (b: u8[], off: i32): Result<u64, string> => {
+  if (off >= 0 && off < 2147483640 && off + 8 <= toI32(b.length)) {
+    // The last byte first, as in `tryGetU32LE`.
+    const b7: u64 = toU64(b[off + 7])
+    const b6: u64 = toU64(b[off + 6])
+    const b5: u64 = toU64(b[off + 5])
+    const b4: u64 = toU64(b[off + 4])
+    const b3: u64 = toU64(b[off + 3])
+    const b2: u64 = toU64(b[off + 2])
+    const b1: u64 = toU64(b[off + 1])
+    const b0: u64 = toU64(b[off])
+    return Ok(
+      b0 |
+        (b1 << toU64(8)) |
+        ((b2 << toU64(16)) | (b3 << toU64(24))) |
+        ((b4 << toU64(32)) | (b5 << toU64(40)) | ((b6 << toU64(48)) | (b7 << toU64(56))))
+    )
+  }
+  return Err(bytesRangeError(off, 8, b))
+}
+
+/**
+ * `getI32LE` that answers an offset whose four bytes do not all lie in `b`
+ * as `Err`, where `getI32LE` panics.
+ *
+ * @param b The bytes the number is read from; they are not changed.
+ * @param off Where in `b` its first byte is; it covers `b[off]` to
+ *   `b[off + 3]`.
+ * @returns The number read, from -2^31 to 2^31 - 1, or `Err` naming the
+ *   offset and the array's length when a byte of the four lies outside `b`.
+ */
+export const tryGetI32LE = (b: u8[], off: i32): Result<i32, string> => {
+  const v: Result<u32, string> = tryGetU32LE(b, off)
+  if (v.isErr()) {
+    return Err(v.error)
+  }
+  return Ok(toI32(v.value))
+}
+
+/**
+ * `getI64LE` that answers an offset whose eight bytes do not all lie in `b`
+ * as `Err`, where `getI64LE` panics.
+ *
+ * @param b The bytes the number is read from; they are not changed.
+ * @param off Where in `b` its first byte is; it covers `b[off]` to
+ *   `b[off + 7]`.
+ * @returns The number read, from -2^63 to 2^63 - 1, or `Err` naming the
+ *   offset and the array's length when a byte of the eight lies outside `b`.
+ */
+export const tryGetI64LE = (b: u8[], off: i32): Result<i64, string> => {
+  const v: Result<u64, string> = tryGetU64LE(b, off)
+  if (v.isErr()) {
+    return Err(v.error)
+  }
+  return Ok(toI64(v.value))
+}
+
+/**
+ * `setU32LE` that answers `false`, and writes nothing, where `setU32LE`
+ * panics: for an offset whose four bytes do not all lie in `b`.
+ *
+ * @param b The bytes written into; only the four at `off` change.
+ * @param off Where in `b` the first byte goes; it covers `b[off]` to
+ *   `b[off + 3]`.
+ * @param v The number to store.
+ * @returns `true` once the bytes are written, or `false` when a byte of the
+ *   four lies outside `b` and nothing was written.
+ */
+export const trySetU32LE = (b: u8[], off: i32, v: u32): boolean => {
+  if (off >= 0 && off < 2147483644 && off + 4 <= toI32(b.length)) {
+    b[off] = toU8(v & 255)
+    b[off + 1] = toU8((v >> 8) & 255)
+    b[off + 2] = toU8((v >> 16) & 255)
+    b[off + 3] = toU8((v >> 24) & 255)
+    return true
+  }
+  return false
+}
+
+/**
+ * `setU64LE` that answers `false`, and writes nothing, where `setU64LE`
+ * panics: for an offset whose eight bytes do not all lie in `b`.
+ *
+ * @param b The bytes written into; only the eight at `off` change.
+ * @param off Where in `b` the first byte goes; it covers `b[off]` to
+ *   `b[off + 7]`.
+ * @param v The number to store.
+ * @returns `true` once the bytes are written, or `false` when a byte of the
+ *   eight lies outside `b` and nothing was written.
+ */
+export const trySetU64LE = (b: u8[], off: i32, v: u64): boolean => {
+  if (off >= 0 && off < 2147483640 && off + 8 <= toI32(b.length)) {
+    b[off] = toU8(v & toU64(255))
+    b[off + 1] = toU8((v >> toU64(8)) & toU64(255))
+    b[off + 2] = toU8((v >> toU64(16)) & toU64(255))
+    b[off + 3] = toU8((v >> toU64(24)) & toU64(255))
+    b[off + 4] = toU8((v >> toU64(32)) & toU64(255))
+    b[off + 5] = toU8((v >> toU64(40)) & toU64(255))
+    b[off + 6] = toU8((v >> toU64(48)) & toU64(255))
+    b[off + 7] = toU8((v >> toU64(56)) & toU64(255))
+    return true
+  }
+  return false
+}
+
+/**
+ * `setI32LE` that answers `false`, and writes nothing, where `setI32LE`
+ * panics.
+ *
+ * @param b The bytes written into; only the four at `off` change.
+ * @param off Where in `b` the first byte goes; it covers `b[off]` to
+ *   `b[off + 3]`.
+ * @param v The number to store, as its two's-complement bits.
+ * @returns `true` once the bytes are written, or `false` when a byte of the
+ *   four lies outside `b` and nothing was written.
+ */
+export const trySetI32LE = (b: u8[], off: i32, v: i32): boolean => trySetU32LE(b, off, toU32(v))
+
+/**
+ * `setI64LE` that answers `false`, and writes nothing, where `setI64LE`
+ * panics.
+ *
+ * @param b The bytes written into; only the eight at `off` change.
+ * @param off Where in `b` the first byte goes; it covers `b[off]` to
+ *   `b[off + 7]`.
+ * @param v The number to store, as its two's-complement bits.
+ * @returns `true` once the bytes are written, or `false` when a byte of the
+ *   eight lies outside `b` and nothing was written.
+ */
+export const trySetI64LE = (b: u8[], off: i32, v: i64): boolean => trySetU64LE(b, off, toU64(v))
+
+/** The `Err` text of a checked read whose `width` bytes at `off` do not all lie in `b`. */
+const bytesRangeError = (off: i32, width: i32, b: u8[]): string =>
+  `bytes ${off} to ${toI64(off) + toI64(width) - toI64(1)} lie outside an array of ${b.length}`
+
+/**
+ * Every value from 0 to 99 as its two ASCII digits, "00" to "99" in order: the
+ * pair for `n` is at `2 * n`. The decimal writers below write two digits per
+ * divide from it.
+ */
+const BYTES_DIGIT_PAIRS: readonly u8[] = [
+  48, 48, 48, 49, 48, 50, 48, 51, 48, 52, 48, 53, 48, 54, 48, 55, 48, 56, 48, 57, 49, 48, 49, 49, 49, 50, 49,
+  51, 49, 52, 49, 53, 49, 54, 49, 55, 49, 56, 49, 57, 50, 48, 50, 49, 50, 50, 50, 51, 50, 52, 50, 53, 50, 54,
+  50, 55, 50, 56, 50, 57, 51, 48, 51, 49, 51, 50, 51, 51, 51, 52, 51, 53, 51, 54, 51, 55, 51, 56, 51, 57, 52,
+  48, 52, 49, 52, 50, 52, 51, 52, 52, 52, 53, 52, 54, 52, 55, 52, 56, 52, 57, 53, 48, 53, 49, 53, 50, 53, 51,
+  53, 52, 53, 53, 53, 54, 53, 55, 53, 56, 53, 57, 54, 48, 54, 49, 54, 50, 54, 51, 54, 52, 54, 53, 54, 54, 54,
+  55, 54, 56, 54, 57, 55, 48, 55, 49, 55, 50, 55, 51, 55, 52, 55, 53, 55, 54, 55, 55, 55, 56, 55, 57, 56, 48,
+  56, 49, 56, 50, 56, 51, 56, 52, 56, 53, 56, 54, 56, 55, 56, 56, 56, 57, 57, 48, 57, 49, 57, 50, 57, 51, 57,
+  52, 57, 53, 57, 54, 57, 55, 57, 56, 57, 57,
+]
+
+/** The `-` a negative value starts with. */
+const BYTES_MINUS: i32 = 45
+
+/** `10^t` at `t` from 1, which `bytesDigitCount32` compares against. */
+const BYTES_POW10: readonly u32[] = [
+  0, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000,
+]
+
+/**
+ * How many decimal digits `m` has, from 1 to 10, and no divide. Below 10000 it
+ * compares, which a run of short values predicts; above, it estimates from
+ * the bit length, which is the count or one more, and compares once with a
+ * power of ten, so a run of mixed lengths has no branch on the length to miss.
+ * The type starts at 0 because the count is proved by a guard, which proves a
+ * range from 0.
+ */
+const bytesDigitCount32 = (m: u32): integer<0, 10> => {
+  if (m < 10000) {
+    if (m < 100) {
+      return m < 10 ? 1 : 2
+    }
+    return m < 1000 ? 3 : 4
+  }
+  const t: i32 = ((toI32(32) - Math.clz32(m)) * 1233) >> 12
+  if (t >= 0 && t <= 9) {
+    const d: i32 = m < BYTES_POW10[t] ? t : t + 1
+    if (d >= 0 && d <= 10) {
+      return d
+    }
+  }
+  return 10
+}
+
+/**
+ * The digits of `m`, two at a time from the table, written right to left so
+ * that the last one lands at `end - 1`. The caller has checked that all of
+ * them fit before `end`; each index is still tested, which those checks always
+ * pass, because it is what proves the stores.
+ */
+const bytesPutDigits32 = (dst: u8[], end: i32, m: u32): void => {
+  let rest: u32 = m
+  let k: i32 = end
+  while (rest >= 100 && k >= 2 && k <= toI32(dst.length)) {
+    const pair: i32 = toI32(rest % 100)
+    // The conversion truncates the quotient under Node, where a `u32` is a
+    // `number`, and emits nothing natively, where the `%` and `/` by one
+    // constant share a single divide.
+    rest = toU32(rest / 100)
+    const p: i32 = pair * 2
+    dst[k - 2] = BYTES_DIGIT_PAIRS[p]
+    dst[k - 1] = BYTES_DIGIT_PAIRS[p + 1]
+    k -= 2
+  }
+  // Below 100 now; the `%` is what proves the index.
+  const p: i32 = toI32(rest % 100) * 2
+  if (rest >= 10 && k >= 2 && k <= toI32(dst.length)) {
+    dst[k - 2] = BYTES_DIGIT_PAIRS[p]
+    dst[k - 1] = BYTES_DIGIT_PAIRS[p + 1]
+  } else if (k >= 1 && k <= toI32(dst.length)) {
+    dst[k - 1] = BYTES_DIGIT_PAIRS[p + 1]
+  }
+}
+
+/**
+ * The index `width` bytes past `at` in `dst`, or -1 when `at` is negative or
+ * they do not all fit. Counted down from the length, so no sum can overflow.
+ */
+const bytesSpanEnd = (dst: u8[], at: i32, width: i32): i32 => {
+  if (at < 0 || width < 0) {
+    return -1
+  }
+  const room: i32 = toI32(dst.length) - at
+  if (room < 0) {
+    return -1
+  }
+  const gap: i32 = room - width
+  return gap < 0 ? -1 : toI32(dst.length) - gap
+}
+
+/**
+ * `v` in decimal, as `String(v)` spells it, written into `dst` from `at`: a
+ * `-` for a negative `v`, then its digits, with no leading zero. The digits
+ * are counted first, so the room is one test, and then written right to left,
+ * two at a time; the minimum, `-2147483648`, needs no case of its own, because
+ * its magnitude is found as a `u32` without negating it. It never panics: a
+ * bad cursor or too little room is the `-1` answer, as `skipBlank`'s clamp is
+ * for a run, so a strict module calls it as it is.
+ *
+ *     import { putDecimalI32 } from "nish/bytes";
+ *
+ *     export const main = (): i32 => {
+ *       const line: u8[] = new Array<u8>(16).fill(0);
+ *       const end = putDecimalI32(line, 0, -305); // "-305", end 4
+ *       return end;
+ *     };
+ *
+ * @param dst The bytes written into; only `dst[at..end)` changes.
+ * @param at Where in `dst` the first byte goes.
+ * @param v The value written.
+ * @returns The index one past the last byte written, or -1, with nothing
+ *   written, when `at` is negative or the bytes do not all fit in `dst`.
+ */
+export const putDecimalI32 = (dst: u8[], at: i32, v: i32): i32 => {
+  // `~v` is `-v - 1`, never negative for a negative `v`, so the magnitude is
+  // found without a wrap, the same natively and under Node.
+  const one: u32 = 1
+  const m: u32 = v < 0 ? toU32(~v) + one : toU32(v)
+  const sign: integer<0, 1> = v < 0 ? 1 : 0
+  const digits: integer<0, 10> = bytesDigitCount32(m)
+  const end: i32 = bytesSpanEnd(dst, at, sign + digits)
+  if (end < 0) {
+    return -1
+  }
+  if (sign === 1 && at >= 0 && at < toI32(dst.length)) {
+    dst[at] = toU8(BYTES_MINUS)
+  }
+  bytesPutDigits32(dst, end, m)
+  return end
+}
+
+/**
+ * `putDecimalI32` for an `i64`, from 1 to 19 digits: the same bytes, the same
+ * `-1`, and the same minimum, `-9223372036854775808`, found as a `u64`
+ * without negating it. A value an `i32` holds takes `putDecimalI32`'s 32-bit
+ * divides; a wider one is cut, two digits at a time in 64 bits, until nine or
+ * fewer are left, which a `u32` holds.
+ *
+ * @param dst The bytes written into; only `dst[at..end)` changes.
+ * @param at Where in `dst` the first byte goes.
+ * @param v The value written.
+ * @returns The index one past the last byte written, or -1, with nothing
+ *   written, when `at` is negative or the bytes do not all fit in `dst`.
+ */
+export const putDecimalI64 = (dst: u8[], at: i32, v: i64): i32 => {
+  if (v >= toI64(-2147483648) && v <= toI64(2147483647)) {
+    return putDecimalI32(dst, at, toI32(v))
+  }
+  // Built with `toU64`: under Node a `u64` is a BigInt, which a bare literal
+  // would not mix with.
+  const ten: u64 = toU64(10)
+  const hundred: u64 = toU64(100)
+  // As in `putDecimalI32`: `~v` is never negative for a negative `v`.
+  let rest: u64 = v < toI64(0) ? toU64(~v) + toU64(1) : toU64(v)
+  // Past an `i32`, so at least 10 digits; the powers of ten counted against
+  // are built from `ten` and fold to constants natively.
+  let count: i32 = 10
+  let bound: u64 = toU64(1000000000) * ten
+  while (count < 19 && rest >= bound) {
+    count += 1
+    if (count < 19) {
+      bound = bound * ten
+    }
+  }
+  const sign: integer<0, 1> = v < toI64(0) ? 1 : 0
+  const end: i32 = bytesSpanEnd(dst, at, sign + count)
+  if (end < 0) {
+    return -1
+  }
+  if (sign === 1 && at >= 0 && at < toI32(dst.length)) {
+    dst[at] = toU8(BYTES_MINUS)
+  }
+  // Down to nine digits, which a `u32` holds.
+  let left: i32 = count
+  let k: i32 = end
+  while (left > 9 && k >= 2 && k <= toI32(dst.length)) {
+    const pair: i32 = toI32(rest % hundred)
+    rest = rest / hundred
+    const p: i32 = pair * 2
+    dst[k - 2] = BYTES_DIGIT_PAIRS[p]
+    dst[k - 1] = BYTES_DIGIT_PAIRS[p + 1]
+    k -= 2
+    left -= 2
+  }
+  bytesPutDigits32(dst, k, toU32(rest))
+  return end
 }

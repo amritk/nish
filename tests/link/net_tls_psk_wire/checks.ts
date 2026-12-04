@@ -49,7 +49,7 @@ import {
 } from "nish/net/tls/schedule";
 import { Secret, secret, wipe } from "nish:secret";
 import { TlsServer } from "nish/net/tls";
-import { secretCopy, secretHex } from "../net_tls_common/secrets";
+import { plainOrEmpty, secretCopy, secretHex } from "../net_tls_common/secrets";
 import {
   cat,
   clientHello,
@@ -202,8 +202,25 @@ export const pskWireChecks = (): i32 => {
   t.eqStr("and wrote the same bytes there", toHex(slice(placed, five, 205)), NST);
   t.eqStr("and left the five bytes before it alone", toHex(slice(placed, zero, five)), "eeeeeeeeee");
   t.eqStr("and the two after it", toHex(slice(placed, 210, 2)), "eeee");
+  // A nonce past its u8 length field or a ticket past its u16 one is refused
+  // (`tlsPutLength`), not written under a truncated length.
+  t.eqI32(
+    "tlsWriteNewSessionTicket refuses a 256-byte nonce with -1",
+    tlsWriteNewSessionTicket(new Array<u8>(1024), zero, lifetime, ageAdd, fill(256, 1), zero, 256, ticket, zero, 161, extra),
+    toI32(-1)
+  );
+  t.eqI32(
+    "tlsEncodeNewSessionTicket answers empty for a 65,536-byte ticket",
+    toI32(tlsEncodeNewSessionTicket(lifetime, ageAdd, nonce, fill(65536, 1), extra).length),
+    zero
+  );
   const resMaster: Secret<u8[]> = secret(fromHex(RES_MASTER));
-  const pskSecret: Secret<u8[]> = tlsResumptionPsk(H, resMaster, nonce);
+  const pskSecret: Secret<u8[]> | null = tlsResumptionPsk(H, resMaster, nonce);
+  if (pskSecret === null) {
+    t.ok("pskSecret: the derivation answers", false);
+    wipe(resMaster);
+    return t.done();
+  }
   t.eqStr("tlsResumptionPsk gives RFC 8448 §3's PSK for nonce 0000", secretHex(pskSecret), PSK);
   const pskPlain: u8[] = new Array<u8>(H);
   const nonceWindow: u8[] = fromHex("ff0000ff");
@@ -216,12 +233,27 @@ export const pskWireChecks = (): i32 => {
   const earlyPlain: u8[] = new Array<u8>(H);
   tlsPskEarlySecretInto(kdf, H, pskPlain, earlyPlain);
   t.eqStr("so does tlsPskEarlySecretInto", toHex(earlyPlain), EARLY);
-  const binderKey: Secret<u8[]> = tlsBinderKey(H, early);
+  const binderKey: Secret<u8[]> | null = tlsBinderKey(H, early);
+  if (binderKey === null) {
+    t.ok("binderKey: the derivation answers", false);
+    wipe(early);
+    wipe(pskSecret);
+    wipe(resMaster);
+    return t.done();
+  }
   t.eqStr("tlsBinderKey gives RFC 8448 §4's binder key", secretHex(binderKey), BINDER_KEY);
   const binderKeyPlain: u8[] = new Array<u8>(H);
   tlsBinderKeyInto(kdf, H, earlyPlain, binderKeyPlain);
   t.eqStr("so does tlsBinderKeyInto", toHex(binderKeyPlain), BINDER_KEY);
-  const salt: Secret<u8[]> = tlsHandshakeSalt(H, early);
+  const salt: Secret<u8[]> | null = tlsHandshakeSalt(H, early);
+  if (salt === null) {
+    t.ok("salt: the derivation answers", false);
+    wipe(binderKey);
+    wipe(early);
+    wipe(pskSecret);
+    wipe(resMaster);
+    return t.done();
+  }
   t.eqStr("tlsHandshakeSalt gives RFC 8448 §4's derived salt", secretHex(salt), SALT);
   const saltPlain: u8[] = new Array<u8>(H);
   tlsHandshakeSaltInto(kdf, H, earlyPlain, saltPlain);
@@ -332,7 +364,17 @@ export const pskWireChecks = (): i32 => {
   t.eqI32("TLS_AES_256_GCM_SHA384 hashes to 48 octets", h48, toI32(48));
   const resMaster48Plain: u8[] = fill(h48, 0x40);
   const resMaster48: Secret<u8[]> = secret(fill(h48, 0x40));
-  const psk48: Secret<u8[]> = tlsResumptionPsk(h48, resMaster48, nonce);
+  const psk48: Secret<u8[]> | null = tlsResumptionPsk(h48, resMaster48, nonce);
+  if (psk48 === null) {
+    t.ok("psk48: the derivation answers", false);
+    wipe(resMaster48);
+    wipe(salt);
+    wipe(binderKey);
+    wipe(early);
+    wipe(pskSecret);
+    wipe(resMaster);
+    return t.done();
+  }
   const psk48Plain: u8[] = secretCopy(psk48);
   t.eqI32("tlsResumptionPsk gives 48 octets", toI32(psk48Plain.length), h48);
   const psk48Into: u8[] = new Array<u8>(h48);
@@ -344,20 +386,45 @@ export const pskWireChecks = (): i32 => {
   const early48Into: u8[] = new Array<u8>(h48);
   tlsPskEarlySecretInto(kdf, h48, psk48Plain, early48Into);
   t.eqStr("and tlsPskEarlySecretInto the same 48", toHex(early48Into), toHex(early48Plain));
-  const binderKey48: Secret<u8[]> = tlsBinderKey(h48, early48);
+  const binderKey48: Secret<u8[]> | null = tlsBinderKey(h48, early48);
+  if (binderKey48 === null) {
+    t.ok("binderKey48: the derivation answers", false);
+    wipe(early48);
+    wipe(psk48);
+    wipe(resMaster48);
+    wipe(salt);
+    wipe(binderKey);
+    wipe(early);
+    wipe(pskSecret);
+    wipe(resMaster);
+    return t.done();
+  }
   const binderKey48Plain: u8[] = secretCopy(binderKey48);
   t.eqI32("tlsBinderKey gives 48 octets", toI32(binderKey48Plain.length), h48);
   const binderKey48Into: u8[] = new Array<u8>(h48);
   tlsBinderKeyInto(kdf, h48, early48Plain, binderKey48Into);
   t.eqStr("and tlsBinderKeyInto the same 48", toHex(binderKey48Into), toHex(binderKey48Plain));
-  const salt48: Secret<u8[]> = tlsHandshakeSalt(h48, early48);
+  const salt48: Secret<u8[]> | null = tlsHandshakeSalt(h48, early48);
+  if (salt48 === null) {
+    t.ok("salt48: the derivation answers", false);
+    wipe(binderKey48);
+    wipe(early48);
+    wipe(psk48);
+    wipe(resMaster48);
+    wipe(salt);
+    wipe(binderKey);
+    wipe(early);
+    wipe(pskSecret);
+    wipe(resMaster);
+    return t.done();
+  }
   const salt48Plain: u8[] = secretCopy(salt48);
   t.eqI32("tlsHandshakeSalt gives 48 octets", toI32(salt48Plain.length), h48);
   const salt48Into: u8[] = new Array<u8>(h48);
   tlsHandshakeSaltInto(kdf, h48, early48Plain, salt48Into);
   t.eqStr("and tlsHandshakeSaltInto the same 48", toHex(salt48Into), toHex(salt48Plain));
   const truncated48: u8[] = transcriptHash(h48, slice(ch, zero, view.pskBindersPrefixAt));
-  const binder48: u8[] = tlsFinishedVerifyData(h48, binderKey48, truncated48);
+  const binder48: u8[] = plainOrEmpty(tlsFinishedVerifyData(h48, binderKey48, truncated48));
   t.eqI32("a binder under it is 48 octets", toI32(binder48.length), h48);
   t.ok(
     "and tlsBinderVerify accepts it at 48",

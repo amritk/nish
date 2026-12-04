@@ -92,10 +92,11 @@ An open package's work is its parent issue under the
 | [wp62-json-schema-classes.md](wp62-json-schema-classes.md) | Proposed, design only. Nish classes from a JSON Schema: `nish schema` reads a draft 2020-12 schema or OpenAPI 3.1 components and writes typed JSON classes, every keyword typed, checked through WP61's `constraints` literal, kept as JSDoc, or refused with its JSON Pointer; defaults as initializers and how they meet `required`, names and `rename`, a deterministic file with a header and `--check`, the round trip and a vendored corpus test, a first stage of two typed JSON prerequisites (constructor-assigned optional defaults, per-class unknown keys), and five stages. |
 | [wp65-lexer-surface.md](wp65-lexer-surface.md) | Proposed, design only. The surface a table-driven lexer port asked for: constant tables, already built, and the docs that point a lexer author to them; `indexOf(x, fromIndex)` on arrays, lowered to `memchr` on byte arrays, with `indexOfByte`, `equalBytes` and `compareBytes` in `std/bytes`; `withCapacity` and `grow` in `std/array`, and a zero fill dropped where a counted loop overwrites it (never an uninitialised `length`); field initializers that are not literals, run before the constructor body; and an open question on `toString()` for numbers. |
 | [wp66-c-headers.md](wp66-c-headers.md) | Landed but for S6, callbacks, an open question: S1 to S5, S7 and S8 built. C libraries from their headers: `nish c-import` reads a header through clang and writes `declare function`s, `declare class`es and constants, measured on four real headers; the `zeroext` fix it needs first; and the language stages that bind the rest (opaque classes, array fields, named buffer counts, callbacks, linking a library). |
+| [wp67-error-causes.md](wp67-error-causes.md) | Proposed, design only. Error as the base and every error keeps its cause: an inventory of std's 159 `Err(` lines and of where the guard would fire, preconditions P1 to P12 answered against the 0.53.0 compiler, TypeScript's `Error` reached by `implements`, the built-in `Failure<C>` and its mapping from the TypeScript sketch, the class tag, the chain `expect` prints, the guard, std adoption and the compiler stage. |
 | [wp68-shared-libraries.md](wp68-shared-libraries.md) | Proposed, design only. Shared libraries layered like atomic design: a measured survey of the helpers `std/` and `src/` each write for themselves (hex digit values, ASCII digit tests, decimal writers, JSON string escaping, big-endian loads, UTF-8, FNV-1a hashing, buffer growth), benchmarks of the copies against each other, the tiers (atoms, molecules, organisms, pages) with an import rule a check enforces, the rule that a shared copy is the fastest copy or faster and written in today's Nish within the seed freeze, and one extraction stage per cluster. |
 | [wp69-json-schema-runtime.md](wp69-json-schema-runtime.md) | Proposed, design only. JSON Schema validation at run time: why WP61 and WP62 cannot cover a schema a ruleset or a document supplies, Spectral's ajv set-up as the reference, dialects from draft-04 to 2020-12, errors with ajv's fields, a three-state result, external references loaded outside the validator by a file and an HTTP loader, and the limits an attacker-written schema meets. |
 | [wp70-linter-surface.md](wp70-linter-surface.md) | Proposed, design only. The surface a Spectral-compatible linter asks for: JSON with source ranges and jsonc-parser's recovery, `.inf` and resolved keys in YAML, UTF-16 columns, Unicode collation, fast-glob's and minimatch's globs, and why `nish/regex` gains no lookaround, backreferences or Annex B syntax. |
-| [wp71-httparena.md](wp71-httparena.md) | Proposed, design only. An HttpArena entry, the benchmark that took TechEmpower's place: how its board scores (19 profiles across HTTP/1.1, HTTP/2, HTTP/3, gRPC and WebSocket, 0 for one not joined), the rules a framework entry follows, each profile against what `std/net` has, and the packages the rest waits on. |
+| [wp71-httparena.md](wp71-httparena.md) | Proposed, design only. An HttpArena entry, the benchmark that took TechEmpower's place: how its board scores (21 profiles across HTTP/1.1, HTTP/2, HTTP/3, gRPC and WebSocket, 0 for one not joined, beside its database and gateway boards), the rules a framework entry follows, each profile against what `std/net` has, and the packages the rest waits on. |
 | [wp72-grpc.md](wp72-grpc.md) | Proposed, design only. gRPC over the HTTP/2 server: protobuf's wire format as `nish/net/protobuf`, trailers on the `nish/net/http-server` façade, and unary calls as `nish/net/grpc`, each attacker-facing module with its record; generated messages and streaming deferred. |
 | [wp73-brotli.md](wp73-brotli.md) | Proposed, design only. Brotli, measured first against gzip's levels by HttpArena's `json-comp` formula, then an encoder in `nish/compress/brotli` and `br` as a response coding in `nish/net/http-compress`; a decoder deferred. |
 
@@ -127,14 +128,23 @@ who write programs in Nish. A page there follows these rules:
   any CLI flags after them — and `node tests/run.js guide` compiles it. The
   marker is a comment because the site shows a word after a fence's language
   as the block's title; a marker in the fence's own line is refused. A program
-  builds strict, as a reader's would: one that keeps a panic site passes
-  `--allow-panics` and says why on the line above its marker,
-  `<!-- allow-panics: divides by a value it does not test -->`. That
-  comment is hidden on the site, so the page also tells the reader, in one
-  visible sentence before its first such example, why it builds with
-  `--allow-panics` and what fixes it: the guard that proves the site, or
-  that the standard-library code it calls keeps panic sites no proof
-  removes yet. Every
+  builds strict, as a reader's would, and is the code a reader learns to
+  write: a panic site in its own code gets the guard that proves it (a loop
+  below `.length`, an index test, inputs bounded to their real range and a
+  capped total, `toI64` widening), never `--allow-panics`. A program passes
+  `--allow-panics` only for a reason it names on the line above its marker,
+  in `; `-separated clauses: it calls standard-library code that keeps a panic
+  site (`` calls `std/sqlite.ts` code that keeps panic sites no proof removes
+  yet ``), it shows a panic on purpose (a clause starting `shows `), the
+  checker reads no guard a reader would write there (a clause ending ` yet`),
+  or the language has no guard for the site (a clause ending
+  `which nothing proves away`); the docs run fails an opt-out whose own code
+  panics for any other reason, one that no longer needs the flag, and one
+  whose reason leaves out a `std/` file the build reports a panic site in.
+  That
+  comment is hidden on the site, so a page whose example builds with
+  `--allow-panics` for any reason but showing a panic tells the reader why,
+  in one visible sentence before its first such example. Every
   page but `installation.md` carries at least one once it is more than a stub
   (its title and one paragraph). A fragment that cannot compile on its own is
   a plain ` ```ts ` block, and short. An example of several files puts each
@@ -144,6 +154,14 @@ who write programs in Nish. A page there follows these rules:
   written out together, each at its path, and the last is compiled with its
   marker, so only it may be `nish:err`; each other `.ts` fence must also
   compile alone.
+- **A shown error or log is fenced `log`.** What the compiler, a program or
+  a tool prints as a diagnostic, a panic, a refusal, a status line or a log
+  line goes in a ` ```log ` block, which the site highlights as a log. A
+  block that shows a command with its output keeps its own fence, and a
+  program's ordinary output stays in a plain ` ``` ` block. The
+  same holds for an error a JSON Schema description in `schemas/` shows, and
+  `scripts/gen-reference.mjs` fences each diagnostic's fragment and example
+  this way.
 - **The reference is normative.** Each page links the
   [LANGUAGE.md](LANGUAGE.md) section that governs it and describes nothing
   that section does not say; where the two disagree, the guide is wrong.
@@ -152,13 +170,21 @@ who write programs in Nish. A page there follows these rules:
 - **Link pages relatively, everything else on GitHub.** The site serves
   every file `scalar.config.json` routes: the guide, the reference pages
   (`INSTALL.md`, `std/README.md`, ...) and the security records.
-  `LANGUAGE.md` is not one of them yet, so it is linked on GitHub too. A
+  `LANGUAGE.md` itself is not routed: the site has it as the pages
+  `scripts/gen-reference.mjs` cuts it into, one per `##` section, so a
+  routed page links a section's page,
+  `docs/reference/language/<section>.md#<anchor>` (every anchor of the
+  spec holds there), and the whole spec as `docs/reference/language.md`. A
   relative link from a routed file to another opens it on the site, as it
   does on GitHub. A relative link to any other file — a source
   file, a test, a design note — the site serves as a download, so a routed
   page links one as `https://github.com/amritk/nish/blob/main/<path>`
   (`tree/main/` for a directory), anchor and all. `node docs/check-links.mjs`
-  checks those URLs against the files here and refuses the relative form.
+  checks those URLs against the files here, refuses the relative form, and
+  refuses a GitHub URL, bracketed or bare, to a page the site has, naming
+  the relative link to write instead. A doc comment in `std/` or
+  `runtime/nish.d.ts` may keep the GitHub URL an editor's hover opens:
+  `scripts/gen-reference.mjs` rewrites one that names a site page.
 - **An anchor lands on both sites.** The site spells some heading IDs
   differently from GitHub (it drops the doubled and leading hyphens of
   `` `--fix` `` and keeps the dot of "4. Exit codes") and gives a heading
@@ -198,8 +224,10 @@ The site's logo, styling and motion all live in [`docs/site/`](site/)
   structured data) are renders of it, so a new mark re-renders them all.
   Google shows a site's favicon in its results only at 48×48 or larger, so
   `favicon.ico` carries a 48px image and `favicon-48.png` and
-  `favicon-192.png` are linked beside it. The theme's violets and cyan are
-  its colours.
+  `favicon-192.png` are linked beside it, largest first. Scalar renders a
+  `head.links` entry with only its `rel`, `type` and `href`, so the `sizes`
+  in `scalar.config.json` do not reach the page and a reader of the HTML
+  has only the order to go on. The theme's violets and cyan are its colours.
 
 - [`theme.css`](site/theme.css) is the theme: the colours of both modes, the
   gradient behind every page, and every animation — a page's entrance, blocks
@@ -424,7 +452,8 @@ checked.
   card per band, and `diagnostics/nl<band>xxx.md` lists the band's codes,
   each under its own heading: band 0 from the constants of `src/codes.ts` and their
   doc comments, every other code from its four rule tables with its
-  fragment, each `tests/wordings/nl####_*.ts` example with its `.err`, and
+  fragment (fenced `log`), each `tests/wordings/nl####_*.ts` example with
+  its `.err` (fenced `log`), and
   the reason `tests/wordings/unreachable.txt` gives for a code no program
   provokes. The run fails unless the band pages render `RULE_COUNT` plus
   four codes between them.

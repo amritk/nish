@@ -170,6 +170,19 @@ const privateReset = (t: Suite): void => {
   t.ok("reset, it holds none", pools.lent() === n32(0) && freeZeroed(pools));
 };
 
+/** Pools of another buffer size are refused: the table keeps none of them and borrows as before. */
+const shareMismatch = (t: Suite): void => {
+  const s = table();
+  const wrong = new QuicStreamPools(n32(2048), n32(4), n32(2));
+  t.ok("pools of 2,048-byte buffers shared with a table of 1,024-byte streams are refused", !s.share(wrong));
+  t.ok("refused, the table keeps no pools", s.pools === null);
+  const right = new QuicStreamPools(n32(1024), n32(4), n32(2));
+  t.ok("pools of its own buffer size are taken", s.share(right) && s.pools !== null);
+  s.prime(n32(1200));
+  s.onStream(n64(0), n64(0), bytesOf(nqText(n32(10))), n32(0), n32(10), false);
+  t.ok("and the table borrows from them, nothing from the refused ones", right.lent() > n32(0) && wrong.lent() === n32(0));
+};
+
 /** Two tables sharing one set of pools, as an HTTP/3 listener's slots share them. */
 const pair = (pools: QuicStreamPools): QuicStreams[] => {
   const a = table();
@@ -367,11 +380,37 @@ const reserveAtCeiling = (t: Suite, shared: boolean, what: string): void => {
   t.ok(`${what}: its bytes go out from the buffer it borrowed`, drain(s) === n32(100));
 };
 
+/**
+ * A send side acknowledged to its end while the reserve is full: the stream
+ * keeps its buffer and bitmap, zeroed, rather than dropping a pair the pools
+ * still count as lent, so `reset` gives every buffer back.
+ */
+const sendKeptWhenFull = (t: Suite): void => {
+  const s = table();
+  saturate(s);
+  const pools: QuicStreamPools | null = s.pools;
+  if (pools === null) {
+    t.fail("a full reserve's table has pools", "none were made");
+    return;
+  }
+  const stream: QuicStream = streamOf(s, n64(0));
+  const none: u8[] = [];
+  s.write(n64(0), none, n32(0), n32(0), true);
+  const ready: i32 = pools.ready;
+  pools.ready = toI32(pools.readyData.length);
+  drain(s);
+  t.ok("a reserve full when the send side is acknowledged: the stream keeps the pair, zeroed", stream.sendBuf.length === 1024 && zeros(stream.sendBuf) && zeros(stream.sendAcked));
+  pools.ready = ready;
+  s.reset();
+  t.ok("reset after a full reserve, every buffer is back", pools.lent() === n32(0));
+};
+
 /** Every check of this file. */
 export const poolChecks = (t: Suite): void => {
   keptUntilAck(t);
   zeroedReuse(t);
   privateReset(t);
+  shareMismatch(t);
   resetOutOfOrder(t);
   lateAfterReset(t, false, "a reset");
   lateAfterReset(t, true, "a stop-sending");
@@ -380,4 +419,5 @@ export const poolChecks = (t: Suite): void => {
   readAfterRelease(t);
   reserveAtCeiling(t, false, "a table of its own");
   reserveAtCeiling(t, true, "two tables sharing pools");
+  sendKeptWhenFull(t);
 };

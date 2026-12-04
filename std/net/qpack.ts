@@ -63,12 +63,18 @@
  * stops there, nothing is kept, and the next section decodes normally. HTTP/3
  * answers it with a 431, not by closing the connection.
  *
+ * A window outside its buffer, passed to `decode`, `receiveEncoderStream`,
+ * `encodeField` or `receiveDecoderStream`, answers `QPACK_BAD_WINDOW`: the
+ * caller's mistake rather than the peer's, so nothing is read, nothing is
+ * written, and nothing sticks.
+ *
  * **Byte windows, and nothing allocated per section.** Names and values go in
  * as windows `(buf, off, len)` and come out as windows into the decoder's own
  * `bytes`, which holds every name and value of the last section back to back.
  * The decoder's arrays are emptied with `pop`, which keeps their storage, so a
  * connection's decoder stops allocating once it has seen its largest section
- * (WP34 N9). A window outside its buffer is the program's mistake and panics.
+ * (WP34 N9). A window outside its buffer is the program's mistake and answers
+ * `QPACK_BAD_WINDOW`.
  *
  * The Huffman code is RFC 7541 Appendix B's, which §4.1.2 uses unmodified, and
  * comes from `nish/net/hpack` rather than a copy. The integers are this
@@ -82,8 +88,8 @@
 import {
   HPACK_OK,
   HpackHuffman,
+  hpackHuffmanAppend,
   hpackHuffmanDecode,
-  hpackHuffmanEncode,
   hpackHuffmanLength,
 } from "nish/net/hpack"
 
@@ -95,6 +101,13 @@ export const QPACK_OK: i64 = 0
  * and not fatal: HTTP/3 answers the request with a 431.
  */
 export const QPACK_SECTION_TOO_LARGE: i64 = -1
+
+/**
+ * A window outside its buffer: the caller's mistake, not the peer's. Negative because it is not
+ * one of the RFC's codes; nothing was read, and it does not stick, so the next call with a good
+ * window works.
+ */
+export const QPACK_BAD_WINDOW: i64 = -2
 
 /** The decoder could not interpret a field section (§6). */
 export const QPACK_DECOMPRESSION_FAILED: i64 = 0x0200
@@ -161,6 +174,12 @@ export const QPACK_REASON_ACKNOWLEDGMENT: i32 = 11
 
 /** An Insert Count Increment (§4.4.3). */
 export const QPACK_REASON_INCREMENT: i32 = 12
+
+/**
+ * A `QpackDecoder` made with a negative `maxFieldSectionSize`, a limit no
+ * section can be held to: every `decode` refuses with it, before reading.
+ */
+export const QPACK_REASON_LIMIT: i32 = 13
 
 /**
  * Where the instruction counters stop. A peer may send a legal one-byte
@@ -510,11 +529,10 @@ const qpackStaticValue = (index: i32): string => {
       return ""
   }
 }
-/** Panics unless `buf[off, off + len)` lies inside `buf`. */
-const qpackCheckWindow = (where: string, buf: u8[], off: i32, len: i32): void => {
-  if (off < 0 || len < 0 || toI64(off) + toI64(len) > toI64(buf.length)) {
-    panic(`${where}: the window [${off}, ${off} + ${len}) is outside a buffer of ${buf.length} bytes`)
-  }
+/** Whether `buf[off, off + len)` lies inside `buf`: anything else answers `QPACK_BAD_WINDOW`. */
+const qpackWindowFits = (buf: u8[], off: i32, len: i32): boolean => {
+  const size: i32 = toI32(buf.length)
+  return off >= 0 && len >= 0 && off <= size && len <= size - off
 }
 
 /** Whether `buf[off, off + len)` spells `text`, which is ASCII. */
@@ -522,13 +540,15 @@ const qpackSameText = (buf: u8[], off: i32, len: i32, text: string): boolean => 
   if (len !== toI32(text.length)) {
     return false
   }
-  for (let i: i32 = 0; i < len && i < toI32(text.length); i += 1) {
-    const at: i32 = off + i
-    if (at < 0 || at >= toI32(buf.length) || toI32(buf[at]) !== toI32(text.charCodeAt(i))) {
+  // `i` counts the characters compared and `at` walks the buffer beside it, so neither is a sum.
+  let i: i32 = 0
+  for (let at: i32 = off; at >= 0 && at < toI32(buf.length) && i < len && i < toI32(text.length); at += 1) {
+    if (toI32(buf[at]) !== toI32(text.charCodeAt(i))) {
       return false
     }
+    i += 1
   }
-  return true
+  return i === len
 }
 
 /** Appends the bytes of `text`, which is ASCII. */
@@ -541,60 +561,83 @@ const qpackPushText = (out: u8[], text: string): void => {
 
 /** Appends `src[off, off + len)` to `out`. */
 const qpackPushBytes = (out: u8[], src: u8[], off: i32, len: i32): void => {
-  const end: i32 = off + len
-  for (let i: i32 = off; i >= 0 && i < end && i < toI32(src.length); i += 1) {
+  let left: i32 = len
+  for (let i: i32 = off; i >= 0 && left > 0 && i < toI32(src.length); i += 1) {
     out.push(src[i])
+    left -= 1
   }
 }
 
 /**
- * Appends `value` as a §4.1.1 integer with a `prefixBits`-bit prefix, the first
- * byte's high bits being `flags`. A value outside 0 to 2^62 - 1, or a prefix
- * outside 1 to 8 bits, panics: both are the program's choice.
+ * Appends `value` as a §4.1.1 integer whose prefix is the low bits of the
+ * first byte, `max` being the prefix with every bit set (63 for a 6-bit
+ * prefix) and `flags` the bits above it. Every caller passes a literal
+ * `max` and a value that is a count, an index or a checked stream ID, so
+ * the integer is one §4.1.1 can carry; a `u64` cannot be negative.
  */
-const qpackPushInteger = (out: u8[], flags: i32, prefixBits: i32, value: i64): void => {
-  if (prefixBits < 1 || prefixBits > 8 || value < 0 || value > QPACK_MAX_INTEGER) {
-    panic(`qpackPushInteger: a value of ${value} with a ${prefixBits}-bit prefix`)
-  }
-  const max: i32 = (1 << prefixBits) - 1
-  if (value < toI64(max)) {
+const qpackPushInteger = (out: u8[], flags: i32, max: i32, value: u64): void => {
+  const prefix: u64 = toU64(max)
+  if (value < prefix) {
     out.push(toU8(flags | toI32(value)))
     return
   }
   out.push(toU8(flags | max))
-  let rest: i64 = value - toI64(max)
-  while (rest >= toI64(128)) {
-    out.push(toU8(toI32(rest & toI64(127)) | 128))
-    rest = rest >> toI64(7)
+  let rest: u64 = value - prefix
+  while (rest >= toU64(128)) {
+    out.push(toU8(toI32(rest & toU64(127)) | 128))
+    rest = rest >> toU64(7)
   }
   out.push(toU8(toI32(rest)))
 }
 
 /**
- * Appends `src[off, off + len)` as a §4.1.2 string literal with a
- * `prefixBits`-bit prefix: the Huffman flag is the prefix's top bit, the
- * length the `prefixBits - 1` bits below it, and `flags` the bits above.
- * When `huffman` is true the string is Huffman-coded if that makes it
- * shorter, and sent raw otherwise, as an empty string always is.
+ * The bytes the string `src[off, off + len)` takes on the wire before its
+ * length prefix: its Huffman length when `huffman` is true and that is
+ * shorter, else `len`. The caller has checked the window.
+ */
+const qpackStringLength = (h: HpackHuffman, src: u8[], off: i32, len: i32, huffman: boolean): i32 => {
+  // Never taken: `encodeLine` checked the window. Widened, so the sum of two
+  // `i32`s cannot wrap.
+  const stop: i64 = toI64(off) + toI64(len)
+  if (!huffman || off < 0 || len < 0 || stop > toI64(src.length)) {
+    return len
+  }
+  // At most the length, so the `i32` holds it exactly; `[off, end)` is the
+  // window, spelled so the bounds prover reads it.
+  const end: i32 = toI32(stop)
+  if (off > end || end > toI32(src.length)) {
+    return len
+  }
+  const coded: i32 = hpackHuffmanLength(h, src, off, end - off)
+  return coded < len ? coded : len
+}
+
+/**
+ * Appends `src[off, off + len)` as a §4.1.2 string literal: the Huffman
+ * flag is the bit `huffmanBit`, the length an integer whose prefix is `max`
+ * (every bit below the flag set), and `flags` the bits above.
+ * `coded` is what `qpackStringLength` answered for the same window, read
+ * before anything was written: the string is Huffman-coded when it is less
+ * than `len`, and sent raw otherwise. It checks nothing and cannot panic, so
+ * it may follow a push to an array the window shares.
  */
 const qpackPushString = (
   h: HpackHuffman,
   out: u8[],
   flags: i32,
-  prefixBits: i32,
+  huffmanBit: i32,
+  max: i32,
   src: u8[],
   off: i32,
   len: i32,
-  huffman: boolean
+  coded: i32
 ): void => {
-  const lengthBits: i32 = prefixBits - 1
-  const coded: i32 = huffman ? hpackHuffmanLength(h, src, off, len) : len
   if (coded < len) {
-    qpackPushInteger(out, flags | (1 << lengthBits), lengthBits, toI64(coded))
-    hpackHuffmanEncode(h, src, off, len, out)
+    qpackPushInteger(out, flags | huffmanBit, max, toU64(coded))
+    hpackHuffmanAppend(h, src, off, len, out)
     return
   }
-  qpackPushInteger(out, flags, lengthBits, toI64(len))
+  qpackPushInteger(out, flags, max, toU64(len))
   qpackPushBytes(out, src, off, len)
 }
 
@@ -607,80 +650,113 @@ const qpackPushString = (
  * @param streamId The ID of the request stream whose section the peer's encoder may forget, 0 to 2^62 - 1.
  */
 export const qpackPushStreamCancellation = (out: u8[], streamId: i64): void => {
-  qpackPushInteger(out, 64, 6, streamId)
+  if (streamId < 0 || streamId > QPACK_MAX_INTEGER) {
+    panic(`qpackPushStreamCancellation: a stream ID of ${streamId}, outside 0 to 2^62 - 1`)
+  }
+  qpackPushInteger(out, 64, 63, toU64(streamId))
 }
 
-/** Whether the section being decoded has a byte left at `d.at`. */
-const qpackHasByte = (d: QpackDecoder, src: u8[]): boolean =>
-  d.at >= 0 && d.at < d.end && d.at < toI32(src.length)
+/** The byte at `d.at` of the section being decoded, or -1 when the section has none left there. */
+const qpackPeekByte = (d: QpackDecoder, src: u8[]): i32 => {
+  const at: i32 = d.at
+  return at >= 0 && at < d.end && at < toI32(src.length) ? toI32(src[at]) : -1
+}
+
+/** Like `qpackPeekByte`, and moves `d.at` past the byte it answers. */
+const qpackNextByte = (d: QpackDecoder, src: u8[]): i32 => {
+  const at: i32 = d.at
+  if (at < 0 || at >= d.end || at >= toI32(src.length)) {
+    return -1
+  }
+  d.at = at + 1
+  return toI32(src[at])
+}
 
 /** The `QPACK_REASON_*` for a negative `qpackReadInteger` answer. */
 const qpackIntegerReason = (status: i64): i32 =>
   status === QPACK_INTEGER_TRUNCATED ? QPACK_REASON_TRUNCATED : QPACK_REASON_INTEGER
 
 /**
- * Reads a §4.1.1 integer whose prefix is the low `prefixBits` bits of the
- * byte at `d.at`, and answers it, or `QPACK_INTEGER_TRUNCATED` or
- * `QPACK_INTEGER_OVERFLOW`. Nine continuation bytes carry 63 bits, so a
- * tenth is refused even when its bits are zero.
+ * Reads a §4.1.1 integer whose prefix is the low bits of the byte at `d.at`
+ * that `max` (2^N - 1 for an N-bit prefix) covers, and answers it, or
+ * `QPACK_INTEGER_TRUNCATED` or `QPACK_INTEGER_OVERFLOW`. Nine continuation
+ * bytes carry 63 bits, so a tenth is refused even when its bits are zero.
  */
-const qpackReadInteger = (d: QpackDecoder, src: u8[], prefixBits: i32): i64 => {
-  if (!qpackHasByte(d, src)) {
+const qpackReadInteger = (d: QpackDecoder, src: u8[], max: i32): i64 => {
+  const head: i32 = qpackNextByte(d, src)
+  if (head < 0) {
     return QPACK_INTEGER_TRUNCATED
   }
-  const max: i32 = (1 << prefixBits) - 1
-  const first: i32 = toI32(src[d.at]) & max
-  d.at += 1
+  const first: i32 = head & max
   if (first < max) {
     return toI64(first)
   }
-  let value: i64 = toI64(max)
+  // The continuation bytes' 7-bit groups never overlap, so they are gathered with `|`, and the
+  // prefix's all-ones value, at most 255, is added once at the end; `spare` is what the integer
+  // may still grow by before it passes `QPACK_MAX_INTEGER`.
+  let rest: i64 = 0
   for (let shift: i32 = 0; shift <= 56; shift += 7) {
-    if (!qpackHasByte(d, src)) {
+    const b: i32 = qpackNextByte(d, src)
+    if (b < 0) {
       return QPACK_INTEGER_TRUNCATED
     }
-    const b: i32 = toI32(src[d.at])
-    d.at += 1
-    const digit: i64 = toI64(b & 127)
-    if (digit > (QPACK_MAX_INTEGER - value) >> toI64(shift)) {
+    rest = rest | (toI64(b & 127) << toI64(shift))
+    // Never taken: the ninth group, at shift 56, ends at bit 62, so `rest` stays positive, and
+    // `spare` below refuses whatever passes the limit. The test tells the prover the sign.
+    if (rest < 0) {
       return QPACK_INTEGER_OVERFLOW
     }
-    value += digit << toI64(shift)
+    const spare: i64 = QPACK_MAX_INTEGER - toI64(first) - rest
+    if (spare < 0) {
+      return QPACK_INTEGER_OVERFLOW
+    }
     if ((b & 128) === 0) {
-      return value
+      return QPACK_MAX_INTEGER - spare
     }
   }
   return QPACK_INTEGER_OVERFLOW
 }
 
 /**
- * How many symbols the Huffman code in `src[off, off + len)` spells, found by
- * walking `h`'s canonical tables the way `hpackHuffmanDecode` does but writing
- * nothing. An EOS inside the string is counted as a symbol, so the answer is
- * never below what the decode will write; whether the string is well formed
- * is the decode's to say.
+ * Whether the Huffman code in `src[off, off + len)` spells at most `room`
+ * symbols, found by walking `h`'s canonical tables the way `hpackHuffmanDecode`
+ * does but writing nothing, and stopping at the first symbol past `room`. An
+ * EOS inside the string is counted as a symbol, so a string that fits never
+ * decodes to more than `room` octets; whether it is well formed is the
+ * decode's to say.
  */
-const qpackHuffmanSymbols = (h: HpackHuffman, src: u8[], off: i32, len: i32): i64 => {
+const qpackHuffmanFits = (h: HpackHuffman, src: u8[], off: i32, len: i32, room: i64): boolean => {
   let code: i32 = 0
   let bits: i32 = 0
-  let count: i64 = 0
-  const end: i32 = off + len
-  for (let i: i32 = off; i >= 0 && i < end && i < toI32(src.length); i += 1) {
+  let left: i64 = room
+  const firstCode: i32[] = h.firstCode
+  const countAt: i32[] = h.countAt
+  let bytes: i32 = len
+  for (let i: i32 = off; i >= 0 && bytes > 0 && i < toI32(src.length); i += 1) {
+    bytes -= 1
     const byte: i32 = toI32(src[i])
     for (let k: i32 = 7; k >= 0; k -= 1) {
+      // A code longer than the tables' longest matches nothing, however many bits follow, so the
+      // symbols counted so far are all the string has.
+      if (bits < 0 || bits >= toI32(firstCode.length) - 1) {
+        return true
+      }
       code = (code << 1) | ((byte >> k) & 1)
       bits += 1
-      if (bits >= 5 && bits < toI32(h.firstCode.length)) {
-        const at: i32 = code - h.firstCode[bits]
-        if (at >= 0 && at < h.countAt[bits]) {
-          count += toI64(1)
+      if (bits >= 5 && bits < toI32(firstCode.length) && bits < toI32(countAt.length)) {
+        const at: i64 = toI64(code) - toI64(firstCode[bits])
+        if (at >= 0 && at < toI64(countAt[bits])) {
+          if (left <= 0) {
+            return false
+          }
+          left -= toI64(1)
           code = 0
           bits = 0
         }
       }
     }
   }
-  return count
+  return true
 }
 
 /**
@@ -689,44 +765,61 @@ const qpackHuffmanSymbols = (h: HpackHuffman, src: u8[], off: i32, len: i32): i6
  * it read one, or `QPACK_STRING_PAST_LIMIT`. The length is checked against
  * what the section has left, and the octets against `d.room`, before anything
  * is appended: a Huffman string decodes to at most 8/5 of its length, and only
- * one that could pass the room is counted first, so `bytes` never grows past
+ * one that could pass the room is walked first, so `bytes` never grows past
  * the field-section limit however a peer spells its strings.
  */
-const qpackReadString = (d: QpackDecoder, src: u8[], prefixBits: i32): i32 => {
-  if (!qpackHasByte(d, src)) {
+const qpackReadString = (d: QpackDecoder, src: u8[], huffmanBit: i32, lengthMax: i32): i32 => {
+  const head: i32 = qpackPeekByte(d, src)
+  if (head < 0) {
     return QPACK_REASON_TRUNCATED
   }
-  const lengthBits: i32 = prefixBits - 1
-  const huffman: boolean = (toI32(src[d.at]) & (1 << lengthBits)) !== 0
-  const n: i64 = qpackReadInteger(d, src, lengthBits)
+  const huffman: boolean = (head & huffmanBit) !== 0
+  const n: i64 = qpackReadInteger(d, src, lengthMax)
   if (n < 0) {
     return qpackIntegerReason(n)
   }
-  if (n > toI64(d.end - d.at)) {
+  const start: i32 = d.at
+  if (n > toI64(d.end) - toI64(start)) {
     return QPACK_REASON_TRUNCATED
   }
-  const start: i32 = d.at
+  // At most `end - start`, so the `i32` holds it exactly.
   const length: i32 = toI32(n)
-  d.at = start + length
-  let octets: i64 = n
-  if (huffman) {
-    octets = (n * toI64(8)) / toI64(5)
-    if (octets > d.room) {
-      octets = qpackHuffmanSymbols(d.huffman, src, start, length)
-    }
+  // `decode` checked `[at, end)` inside `src`, so a string inside it is too: never taken.
+  const stop: i64 = toI64(start) + toI64(length)
+  if (start < 0 || length < 0 || stop > toI64(src.length)) {
+    return QPACK_REASON_TRUNCATED
   }
-  if (octets > d.room) {
+  // At most the length, so the `i32` holds it exactly; `[start, end)` is the
+  // string, spelled so the bounds prover reads it.
+  const end: i32 = toI32(stop)
+  if (start > end || end > toI32(src.length)) {
+    return QPACK_REASON_TRUNCATED
+  }
+  d.at = end
+  // `room` never passes the limit it starts at; one that did would be refused like a string past it.
+  const room: i64 = d.room
+  if (room < 0 || room > toI64(d.maxFieldSectionSize)) {
+    return QPACK_STRING_PAST_LIMIT
+  }
+  // At most the `i32` limit, so the `i32` holds it exactly.
+  const left: i32 = toI32(room)
+  const most: i64 = huffman ? (toI64(length) * toI64(8)) / toI64(5) : toI64(length)
+  if (most > toI64(left) && (!huffman || !qpackHuffmanFits(d.huffman, src, start, length, toI64(left)))) {
     return QPACK_STRING_PAST_LIMIT
   }
   const before: i32 = toI32(d.bytes.length)
   if (huffman) {
-    if (hpackHuffmanDecode(d.huffman, src, start, length, d.bytes) !== HPACK_OK) {
+    // `qpackHuffmanFits` only reads `src`, so it still holds `[start, end)`: never taken.
+    if (end > toI32(src.length)) {
+      return QPACK_REASON_TRUNCATED
+    }
+    if (hpackHuffmanDecode(d.huffman, src, start, end - start, d.bytes) !== HPACK_OK) {
       return QPACK_REASON_HUFFMAN
     }
   } else {
     qpackPushBytes(d.bytes, src, start, length)
   }
-  d.room -= toI64(d.bytes.length) - toI64(before)
+  d.room = toI64(left) - (toI64(d.bytes.length) - toI64(before))
   return QPACK_REASON_NONE
 }
 
@@ -781,16 +874,17 @@ export class QpackDecoder {
    * What the section being decoded may still add to `bytes` and its fields'
    * overhead before it is past `maxFieldSectionSize`: every append is checked
    * against it first, so a section past the limit never grows `bytes`.
-   * @internal Read and lowered by this module's `qpackReadString`; not for callers.
+   * @internal Read and lowered by this module's `qpackReadString`, which refuses a string once it
+   *   is negative or past `maxFieldSectionSize`; not for callers.
    */
   room: i64
   /**
    * @internal Where the next read of the section being decoded starts; read and advanced by this
-   * module's `qpackHasByte`, `qpackReadInteger` and `qpackReadString`.
+   * module's `qpackPeekByte`, `qpackNextByte` and `qpackReadString`.
    */
   at: i32
   /**
-   * @internal Where the section being decoded ends; read by this module's `qpackHasByte` and
+   * @internal Where the section being decoded ends; read by this module's `qpackPeekByte`, `qpackNextByte` and
    * `qpackReadString`.
    */
   end: i32
@@ -798,12 +892,10 @@ export class QpackDecoder {
   /**
    * Makes a decoder with no fields, no connection error and no capacity instructions counted.
    * @param maxFieldSectionSize The largest field section `decode` accepts, as RFC 9114 §4.2.2
-   *   counts it: each field's name and value in bytes plus 32. A negative limit panics.
+   *   counts it: each field's name and value in bytes plus 32. A negative limit is kept, and every
+   *   `decode` answers QPACK_DECOMPRESSION_FAILED for it with `QPACK_REASON_LIMIT`.
    */
   constructor(maxFieldSectionSize: i32) {
-    if (maxFieldSectionSize < 0) {
-      panic(`QpackDecoder: a field-section limit of ${maxFieldSectionSize}`)
-    }
     this.huffman = new HpackHuffman()
     this.maxFieldSectionSize = maxFieldSectionSize
     this.failed = QPACK_OK
@@ -830,19 +922,25 @@ export class QpackDecoder {
    * @param section The buffer holding the section; only read, and its names and values are
    *   copied into `bytes`, so it may be reused once the call returns.
    * @param off Where the section starts in `section`.
-   * @param len How many bytes the section has; a window outside `section` panics.
+   * @param len How many bytes the section has.
    * @returns `QPACK_OK` with `count` fields; `QPACK_SECTION_TOO_LARGE`, which does not stick;
+   *   `QPACK_BAD_WINDOW`, reading nothing, with no fields and not sticking, for a window outside `section`;
    *   QPACK_DECOMPRESSION_FAILED, which sticks; or, without reading anything, the
    *   QPACK_DECOMPRESSION_FAILED or QPACK_ENCODER_STREAM_ERROR an earlier call met.
    */
   decode(section: u8[], off: i32, len: i32): i64 {
-    qpackCheckWindow("QpackDecoder.decode", section, off, len)
     this.clear()
+    // A window outside `section` is the caller's mistake, answered rather than read
+    // short; spelled inline so the prover keeps `off + len <= section.length`.
+    if (off < 0 || len < 0 || off > toI32(section.length) || len > toI32(section.length) - off) {
+      return QPACK_BAD_WINDOW
+    }
     if (this.failed !== QPACK_OK) {
       return this.failed
     }
     this.at = off
-    this.end = off + len
+    // The window was checked against `section`, so its end is at most `section.length`.
+    this.end = toI32(toI64(off) + toI64(len))
     const result: i64 = this.decodeLines(section)
     if (result !== QPACK_OK) {
       this.clear()
@@ -862,22 +960,29 @@ export class QpackDecoder {
    * already say which instruction it begins, and none of them can be valid.
    * @param buf The bytes the encoder stream carried; only read, nothing is kept.
    * @param off Where they start in `buf`.
-   * @param len How many there are; zero is accepted, and a window outside `buf` panics.
+   * @param len How many there are; zero is accepted, and a window outside `buf` answers
+   *   `QPACK_BAD_WINDOW` without reading anything.
    * @returns `QPACK_OK` when every byte was a Set Dynamic Table Capacity 0; QPACK_ENCODER_STREAM_ERROR,
    *   which sticks, at the first byte that is not; or, without reading anything, the
    *   QPACK_DECOMPRESSION_FAILED or QPACK_ENCODER_STREAM_ERROR an earlier call met.
    */
   receiveEncoderStream(buf: u8[], off: i32, len: i32): i64 {
-    qpackCheckWindow("QpackDecoder.receiveEncoderStream", buf, off, len)
+    // A window outside `buf` is the caller's mistake, answered rather than read
+    // short; spelled inline so the prover keeps `off + len <= buf.length`.
+    if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {
+      return QPACK_BAD_WINDOW
+    }
     if (this.failed !== QPACK_OK) {
       return this.failed
     }
-    const end: i32 = off + len
-    for (let i: i32 = off; i >= 0 && i < end && i < toI32(buf.length); i += 1) {
+    let left: i32 = len
+    for (let i: i32 = off; i >= 0 && left > 0 && i < toI32(buf.length); i += 1) {
+      left -= 1
       const b: i32 = toI32(buf[i])
       if (b === 32) {
-        if (this.capacityInstructions < QPACK_COUNT_MAX) {
-          this.capacityInstructions += 1
+        const seen: i32 = this.capacityInstructions
+        if (seen < QPACK_COUNT_MAX) {
+          this.capacityInstructions = seen + 1
         }
       } else {
         if ((b & 192) !== 0) {
@@ -922,10 +1027,11 @@ export class QpackDecoder {
    * answers false and takes nothing when the section would pass its limit.
    */
   private take(cost: i64): boolean {
-    if (cost > this.room) {
+    const room: i64 = this.room
+    if (cost < 0 || room < 0 || cost > room) {
       return false
     }
-    this.room -= cost
+    this.room = room - cost
     return true
   }
 
@@ -950,12 +1056,13 @@ export class QpackDecoder {
 
   /** Records a field whose name and value end where `bytes` ends now. */
   private addField(nameStart: i32, valueStart: i32, neverIndexed: boolean): void {
+    // Both starts and the end lie in `bytes`, from 0 to its length, so each difference fits an `i32`.
     this.nameStart.push(nameStart)
-    this.nameLength.push(valueStart - nameStart)
+    this.nameLength.push(toI32(toI64(valueStart) - toI64(nameStart)))
     this.valueStart.push(valueStart)
-    this.valueLength.push(toI32(this.bytes.length) - valueStart)
+    this.valueLength.push(toI32(toI64(this.bytes.length) - toI64(valueStart)))
     this.neverIndexed.push(neverIndexed)
-    this.count += 1
+    this.count = toI32(this.nameStart.length)
   }
 
   /**
@@ -963,21 +1070,25 @@ export class QpackDecoder {
    * each told apart by its first byte's pattern (§4.5.2 to §4.5.6).
    */
   private decodeLines(src: u8[]): i64 {
-    const insertCount: i64 = qpackReadInteger(this, src, 8)
+    if (this.maxFieldSectionSize < 0) {
+      return this.refuse(QPACK_REASON_LIMIT)
+    }
+    const insertCount: i64 = qpackReadInteger(this, src, 255)
     if (insertCount < 0) {
       return this.refuseInteger(insertCount)
     }
     if (insertCount !== toI64(0)) {
       return this.refuse(QPACK_REASON_INSERT_COUNT)
     }
-    if (!qpackHasByte(this, src)) {
+    const sign: i32 = qpackPeekByte(this, src)
+    if (sign < 0) {
       return this.refuse(QPACK_REASON_TRUNCATED)
     }
     // With a Required Insert Count of 0, a Sign bit of 1 makes the Base
     // 0 - Delta Base - 1, which is negative whatever Delta Base is. A Base of
     // 0 or more is accepted at any value, since nothing may use it (§4.5.1.2).
-    const negative: boolean = (toI32(src[this.at]) & 128) !== 0
-    const deltaBase: i64 = qpackReadInteger(this, src, 7)
+    const negative: boolean = (sign & 128) !== 0
+    const deltaBase: i64 = qpackReadInteger(this, src, 127)
     if (deltaBase < 0) {
       return this.refuseInteger(deltaBase)
     }
@@ -985,8 +1096,7 @@ export class QpackDecoder {
       return this.refuse(QPACK_REASON_BASE)
     }
     this.room = toI64(this.maxFieldSectionSize)
-    while (qpackHasByte(this, src)) {
-      const b: i32 = toI32(src[this.at])
+    for (let b: i32 = qpackPeekByte(this, src); b >= 0; b = qpackPeekByte(this, src)) {
       let neverIndexed: boolean = false
       const nameStart: i32 = toI32(this.bytes.length)
       // Where the value starts once it is in `bytes`; -1 while it is still to
@@ -997,7 +1107,7 @@ export class QpackDecoder {
         if ((b & 64) === 0) {
           return this.refuse(QPACK_REASON_DYNAMIC)
         }
-        const index: i64 = qpackReadInteger(this, src, 6)
+        const index: i64 = qpackReadInteger(this, src, 63)
         if (index < 0) {
           return this.refuseInteger(index)
         }
@@ -1018,7 +1128,7 @@ export class QpackDecoder {
           return this.refuse(QPACK_REASON_DYNAMIC)
         }
         neverIndexed = (b & 32) !== 0
-        const index: i64 = qpackReadInteger(this, src, 4)
+        const index: i64 = qpackReadInteger(this, src, 15)
         if (index < 0) {
           return this.refuseInteger(index)
         }
@@ -1036,7 +1146,7 @@ export class QpackDecoder {
         if (!this.take(toI64(QPACK_FIELD_OVERHEAD))) {
           return QPACK_SECTION_TOO_LARGE
         }
-        const name: i64 = this.stringResult(qpackReadString(this, src, 4))
+        const name: i64 = this.stringResult(qpackReadString(this, src, 8, 7))
         if (name !== QPACK_OK) {
           return name
         }
@@ -1048,7 +1158,7 @@ export class QpackDecoder {
       }
       if (valueStart < 0) {
         valueStart = toI32(this.bytes.length)
-        const value: i64 = this.stringResult(qpackReadString(this, src, 8))
+        const value: i64 = this.stringResult(qpackReadString(this, src, 128, 127))
         if (value !== QPACK_OK) {
           return value
         }
@@ -1127,7 +1237,7 @@ export class QpackEncoder {
    * when the static table holds it, so that an intermediary re-encoding it
    * keeps it out of every dynamic table downstream (§4.5.4, §7.1.3).
    *
-   * A window outside its buffer panics.
+   * A window outside its buffer answers `QPACK_BAD_WINDOW` and writes nothing.
    * @param out The buffer the section is being written to; the field line goes after what it holds.
    * @param name The buffer holding the name; only read. It matches a static entry only byte for
    *   byte, so it should already be lowercase (RFC 9114 §4.2).
@@ -1138,6 +1248,8 @@ export class QpackEncoder {
    * @param valueLen How many bytes the value has.
    * @param neverIndexed Whether to send the field as a literal with the N bit set.
    * @param huffman Whether a string may be Huffman-coded; it is only when that is shorter.
+   * @returns `QPACK_OK` once the field line is in `out`, or `QPACK_BAD_WINDOW`, with nothing
+   *   written, for a name or value window outside its buffer.
    */
   encodeField(
     out: u8[],
@@ -1149,14 +1261,55 @@ export class QpackEncoder {
     valueLen: i32,
     neverIndexed: boolean,
     huffman: boolean
+  ): i64 {
+    if (!qpackWindowFits(name, nameOff, nameLen) || !qpackWindowFits(value, valueOff, valueLen)) {
+      return QPACK_BAD_WINDOW
+    }
+    this.encodeLine(out, name, nameOff, nameLen, value, valueOff, valueLen, neverIndexed, huffman)
+    return QPACK_OK
+  }
+
+  /**
+   * `encodeField` for a field whose name and value are each a whole array,
+   * which has no window to check and so cannot answer `QPACK_BAD_WINDOW`.
+   * @param out The buffer the section is being written to; the field line goes after what it holds.
+   * @param name The name, all of it; only read, and lowercase to match a static entry.
+   * @param value The value, all of it; only read.
+   * @param neverIndexed Whether to send the field as a literal with the N bit set.
+   * @param huffman Whether a string may be Huffman-coded; it is only when that is shorter.
+   */
+  encodeWholeField(out: u8[], name: u8[], value: u8[], neverIndexed: boolean, huffman: boolean): void {
+    const zero: i32 = 0
+    this.encodeLine(
+      out,
+      name,
+      zero,
+      toI32(name.length),
+      value,
+      zero,
+      toI32(value.length),
+      neverIndexed,
+      huffman
+    )
+  }
+
+  /** The field line `encodeField` appends, for windows the caller has checked. */
+  private encodeLine(
+    out: u8[],
+    name: u8[],
+    nameOff: i32,
+    nameLen: i32,
+    value: u8[],
+    valueOff: i32,
+    valueLen: i32,
+    neverIndexed: boolean,
+    huffman: boolean
   ): void {
-    qpackCheckWindow("QpackEncoder.encodeField", name, nameOff, nameLen)
-    qpackCheckWindow("QpackEncoder.encodeField", value, valueOff, valueLen)
     let nameIndex: i32 = -1
     for (let i: i32 = 0; i < QPACK_STATIC_LENGTH; i += 1) {
       if (qpackSameText(name, nameOff, nameLen, qpackStaticName(i))) {
         if (!neverIndexed && qpackSameText(value, valueOff, valueLen, qpackStaticValue(i))) {
-          qpackPushInteger(out, 192, 6, toI64(i))
+          qpackPushInteger(out, 192, 63, toU64(i))
           return
         }
         if (nameIndex < 0) {
@@ -1169,13 +1322,24 @@ export class QpackEncoder {
         }
       }
     }
+    // Never taken: `encodeField` checked both windows and `encodeWholeField`
+    // passes whole arrays. Checked here, before the first byte goes out, so
+    // a window outside its array writes no part of the field.
+    if (!qpackWindowFits(name, nameOff, nameLen) || !qpackWindowFits(value, valueOff, valueLen)) {
+      return
+    }
+    // Both lengths are read now: `out` may be `name` or `value`, and once a
+    // byte is pushed the window facts no longer hold for the bounds prover.
+    const nameCoded: i32 =
+      nameIndex >= 0 ? 0 : qpackStringLength(this.huffman, name, nameOff, nameLen, huffman)
+    const valueCoded: i32 = qpackStringLength(this.huffman, value, valueOff, valueLen, huffman)
     // `01 N 1` for a static name reference, `001 N` for a literal name.
     if (nameIndex >= 0) {
-      qpackPushInteger(out, neverIndexed ? 112 : 80, 4, toI64(nameIndex))
+      qpackPushInteger(out, neverIndexed ? 112 : 80, 15, toU64(nameIndex))
     } else {
-      qpackPushString(this.huffman, out, neverIndexed ? 48 : 32, 4, name, nameOff, nameLen, huffman)
+      qpackPushString(this.huffman, out, neverIndexed ? 48 : 32, 8, 7, name, nameOff, nameLen, nameCoded)
     }
-    qpackPushString(this.huffman, out, 0, 8, value, valueOff, valueLen, huffman)
+    qpackPushString(this.huffman, out, 0, 128, 127, value, valueOff, valueLen, valueCoded)
   }
 
   /**
@@ -1187,19 +1351,25 @@ export class QpackEncoder {
    * acknowledging and inserted nothing to count.
    * @param buf The bytes the decoder stream carried; only read, nothing is kept.
    * @param off Where they start in `buf`.
-   * @param len How many there are; zero is accepted, and a window outside `buf` panics.
+   * @param len How many there are; zero is accepted, and a window outside `buf` answers
+   *   `QPACK_BAD_WINDOW` without reading anything.
    * @returns `QPACK_OK` when every byte belonged to a Stream Cancellation, finished or not;
    *   QPACK_DECODER_STREAM_ERROR, which sticks, for a Section Acknowledgment, an Insert Count
    *   Increment, a stream ID past 2^62 - 1, or one whose encoding runs past ten bytes; or that
    *   same error again, without reading anything, once an earlier call met it.
    */
   receiveDecoderStream(buf: u8[], off: i32, len: i32): i64 {
-    qpackCheckWindow("QpackEncoder.receiveDecoderStream", buf, off, len)
+    // A window outside `buf` is the caller's mistake, answered rather than read
+    // short; spelled inline so the prover keeps `off + len <= buf.length`.
+    if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {
+      return QPACK_BAD_WINDOW
+    }
     if (this.failed !== QPACK_OK) {
       return this.failed
     }
-    const end: i32 = off + len
-    for (let i: i32 = off; i >= 0 && i < end && i < toI32(buf.length); i += 1) {
+    let left: i32 = len
+    for (let i: i32 = off; i >= 0 && left > 0 && i < toI32(buf.length); i += 1) {
+      left -= 1
       const b: i32 = toI32(buf[i])
       if (this.pendingShift < 0) {
         if ((b & 128) !== 0) {
@@ -1215,19 +1385,27 @@ export class QpackEncoder {
           this.pendingShift = 0
         }
       } else {
-        const digit: i64 = toI64(b & 127)
-        if (
-          this.pendingShift > 56 ||
-          digit > (QPACK_MAX_INTEGER - this.pendingId) >> toI64(this.pendingShift)
-        ) {
+        const shift: i32 = this.pendingShift
+        const id: i64 = this.pendingId
+        // `spare` is how far the ID may still grow before it passes `QPACK_MAX_INTEGER`; the
+        // ID read so far never does, so a negative one is refused, and so is a tenth group.
+        const spare: i64 = id < 0 ? -1 : QPACK_MAX_INTEGER - id
+        if (shift > 56 || spare < 0) {
           return this.refuse(QPACK_REASON_INTEGER)
         }
-        this.pendingId += digit << toI64(this.pendingShift)
+        // At most shift 56, a group ends at bit 62, so `grown` is never negative; the test
+        // tells the prover the sign.
+        const grown: i64 = toI64(b & 127) << toI64(shift)
+        const room: i64 = grown < 0 ? -1 : spare - grown
+        if (room < 0) {
+          return this.refuse(QPACK_REASON_INTEGER)
+        }
+        this.pendingId = QPACK_MAX_INTEGER - room
         if ((b & 128) === 0) {
           this.cancelled(this.pendingId)
           this.pendingShift = -1
         } else {
-          this.pendingShift += 7
+          this.pendingShift = shift + 7
         }
       }
     }
@@ -1236,8 +1414,9 @@ export class QpackEncoder {
 
   /** Counts a Stream Cancellation for `streamId`. */
   private cancelled(streamId: i64): void {
-    if (this.cancellations < QPACK_COUNT_MAX) {
-      this.cancellations += 1
+    const seen: i32 = this.cancellations
+    if (seen < QPACK_COUNT_MAX) {
+      this.cancellations = seen + 1
     }
     this.lastCancelled = streamId
   }

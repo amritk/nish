@@ -6,7 +6,7 @@ the server's answers from an input buffer you fill, and tells you what
 happened, one event at a time. Your program owns the socket
 ([`nish:net`](networking.md)) and the loop, so one loop can drive many
 connections next to everything else it serves. It is imported like any other
-library module ([`export` and `import`](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#export-and-import)).
+library module ([`export` and `import`](../../reference/language/declarations.md#export-and-import)).
 
 It speaks protocol 3.0, which every PostgreSQL since 7.4 understands, and it is
 tested against exchanges recorded from PostgreSQL 18.
@@ -20,16 +20,18 @@ and every request gets its rows, or word that there were none. The connection
 asks for nothing a round trip does not need: the statement is prepared, bound
 and executed in one write.
 
-The examples on this page build with
+The examples on this page that connect build with
 [`--allow-panics`](cli.md#asking-what-a-program-can-do).
 `nish/net/postgres` keeps panic sites no proof removes yet, so a call to it is
-refused by default until the standard library is made panic-free;
-`crypto.getRandomValues` exits the program when the system has no random bytes
-to give, and buffer slices are checked at run time, neither of which a proof
-removes yet. The sums and array sizes in your own code build under the default
-once a guard bounds them, such as a test that a count is below a limit.
+refused by default until the standard library is made panic-free.
+[`crypto.getRandomValues`](standard-library.md#random-bytes-for-keys-cryptogetrandomvalues)
+never exits: it answers an `Err` when the system has no random bytes to give,
+and the example handles it. The rest of the first example's own code
+builds under the default: `flush` and `fill` test the window the connection
+names, and bound the sum that makes its end, before they hand it to `netWrite`
+or `netRead`.
 
-<!-- allow-panics: calls a file or entropy builtin that exits on failure; slices with bounds it does not test; does integer arithmetic nothing bounds; calls `std/net/postgres.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/net/postgres.ts` code that keeps panic sites, and reaches those of `std/bytes.ts`, that no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import {
@@ -60,12 +62,42 @@ const bytesOf = (text: string): u8[] => {
   return out;
 };
 
+// Writes what the connection queued, `[outputStart, outputEnd)` of its
+// output buffer, once the tests show the window lies inside it.
+const flush = (fd: i32, conn: PgConnection): i32 => {
+  const out: u8[] = conn.outputBuffer();
+  const start: i32 = conn.outputStart();
+  const end: i32 = conn.outputEnd();
+  if (start < 0 || start > end || end > out.length) {
+    return -1;
+  }
+  return netWrite(fd, out, start, end - start);
+};
+
+// Reads into the connection's room, `inputRoom` bytes at `inputEnd`, once the
+// tests bound the sum and show the room lies inside the input buffer.
+const fill = (fd: i32, conn: PgConnection): i32 => {
+  const into: u8[] = conn.inputBuffer();
+  const at: i32 = conn.inputEnd();
+  const room: i32 = conn.inputRoom();
+  if (at < 0 || at > 1000000000 || room < 0 || room > 1000000000) {
+    return -1;
+  }
+  const end: i32 = at + room;
+  if (at > end || end > into.length) {
+    return -1;
+  }
+  return netRead(fd, into, at, end - at);
+};
+
 export const main = (): i32 => {
   const config = new PgConfig();
   config.user = "app";
   config.database = "app";
   const nonce = new Array<u8>(18);
-  crypto.getRandomValues(nonce);
+  if (crypto.getRandomValues(nonce).isErr()) {
+    return 1; // no random bytes to give
+  }
   const password = secret(bytesOf("app password"));
   const conn = new PgConnection(config, password, nonce);
   wipe(password);
@@ -96,14 +128,14 @@ export const main = (): i32 => {
   while (running) {
     // Send what the connection queued.
     while (conn.outputEnd() > conn.outputStart()) {
-      const n = netWrite(fd, conn.outputBuffer(), conn.outputStart(), conn.outputEnd() - conn.outputStart());
+      const n = flush(fd, conn);
       if (n < 0) {
         break;
       }
       conn.sent(n);
     }
     // Read what the server answered, and act on each event.
-    const got = netRead(fd, conn.inputBuffer(), conn.inputEnd(), conn.inputRoom());
+    const got = fill(fd, conn);
     if (got === 0) {
       conn.closed();
     } else if (got > 0) {
@@ -128,7 +160,7 @@ export const main = (): i32 => {
       } else if (event === PG_GROUP_DONE) {
         code = conn.groupFailed ? 1 : 0;
         conn.terminate();
-        netWrite(fd, conn.outputBuffer(), conn.outputStart(), conn.outputEnd() - conn.outputStart());
+        flush(fd, conn);
         running = false;
       } else if (event === PG_FAILED) {
         console.log(`connection failed: ${conn.failure}`);
@@ -403,8 +435,7 @@ nothing. When `failure` is `PG_TARGET_OK`, a `unix` target is
 `netAddress(addr, target.host, target.port)` and `tcpConnect(addr)`. Either
 way the connection is the same `PgConnection`.
 
-<!-- allow-panics: calls `std/net/url.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { PG_TARGET_OK, pgTargetUrl } from "nish/net/postgres";
 import { netAddress, tcpConnect, unixConnect } from "nish:net";
@@ -463,7 +494,7 @@ uses it ([below](#authentication)).
 
 ## Authentication
 
-The password is a `Secret<u8[]>` ([`nish:secret`](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#secrets-nishsecret)):
+The password is a `Secret<u8[]>` ([`nish:secret`](../../reference/language/builtins.md#secrets-nishsecret)):
 the connection keeps its own copy, so the caller wipes theirs at once, and it
 wipes the copy once the proof is computed, or when the connection fails or is
 disposed. The nonce is 18 random bytes from
@@ -533,7 +564,9 @@ for (let slot: i32 = pool.dispatch(); slot >= 0; slot = pool.dispatch()) {
 }
 for (let slot: i32 = pool.wanted(); slot >= 0; slot = pool.wanted()) {
   const nonce = new Array<u8>(18);
-  crypto.getRandomValues(nonce); // a fresh nonce for each connect
+  if (crypto.getRandomValues(nonce).isErr()) {
+    break; // no random bytes to give: connect it on a later turn
+  }
   pool.connect(slot, nonce);
   fds[slot] = tcpConnect(addr); // then pollAdd it under a token naming slot
 }
@@ -866,14 +899,15 @@ const answered: boolean[] = new Array<boolean>(256)
 
 while (running) {
   handler.wait(50)
-  while (handler.ready()) {
-    const req: HttpRequest = handler.take()
+  let req: HttpRequest | null = handler.take()
+  while (req !== null) {
     const q: i32 = req.route === USER
       ? carrier.runInt(req, users, toI64(req.paramDecimal(0)), USER)
       : carrier.run(req, ARTICLE)
     if (q === PG_CARRIER_FULL) {
       handler.send(req, 503, text, none, 0, 0)
     }
+    req = handler.take()
   }
   let event: i32 = carrier.next()
   while (event !== PG_CARRIER_NONE) {
@@ -1076,7 +1110,8 @@ export const main = async (): Promise<i32> => {
 
 `pgAsyncConnect` gives each connection `connectWaitMs` (10000 by default) to
 connect and finish its startup, and leaves a slot empty past it; `connects`
-counts the connections it made. A query's wait has no deadline of its own: a
+counts the connections it made. A slot whose SCRAM nonce the operating system
+gives no randomness for stays empty too, with no socket made. A query's wait has no deadline of its own: a
 server that accepts and never answers holds the task awaiting it until the task is cancelled, by `cancelAfter` in
 `nish:async` or by a server's `deadline`. A cancelled claim answers -3 and
 holds nothing; a cancelled query fails with `socketError` -3 and its
@@ -1113,7 +1148,7 @@ waits for its turn and reads its answer. Up to `depth` (8 by default, at most
 16) statements from different tasks are in flight on one connection at once,
 and each is parsed once a connection, then only bound and executed:
 
-<!-- allow-panics: calls `panic`; does integer arithmetic nothing bounds; builds an array whose length it does not bound -->
+<!-- allow-panics: calls `std/net/postgres-async.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { spawn } from "nish:async"

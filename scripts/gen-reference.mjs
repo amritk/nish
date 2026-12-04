@@ -339,6 +339,9 @@ const slugOfHeading = (heading, site) => {
     : s.replace(/[^\p{L}\p{N}\p{M}\p{Pc}\- ]/gu, "").replace(/ /g, "-")
 }
 
+/** An explicit anchor on its own line, for a heading the two sites would give different IDs. */
+const anchorLine = (id) => `<a id="${id}" style="scroll-margin-top: 65px"></a>`
+
 /**
  * Each heading of a Markdown text, outside fences: its line index, level and
  * slugs on GitHub and the docs site (null below level 4, which gets no ID there),
@@ -523,14 +526,19 @@ const routedFiles = (config, generated) => {
   return out
 }
 
+// This repository's files on github.com at main, as docs/check-links.mjs reads them.
+const repoFileUrl = /^https:\/\/github\.com\/amritk\/nish\/(?:blob|tree)\/main\/([^#?]*)(#.*)?$/
+
 /**
- * A link written in a source comment, relative to that source, as the page at
- * `page` must write it: relatively to a routed page, by GitHub URL to any
- * other file, and null when the target does not exist.
+ * A link written in a source comment, relative to that source or as this
+ * repository's GitHub URL, as the page at `page` must write it: relatively to
+ * a routed page, by GitHub URL to any other file, and null when the target
+ * does not exist.
  */
 const makeLinker = (routed) => (target, source, page) => {
-  const [file, frag] = target.split("#")
-  const rel = path.posix.normalize(path.posix.join(path.posix.dirname(source), file))
+  const repo = repoFileUrl.exec(target)
+  const [file, frag] = repo === null ? target.split("#") : [repo[1].replace(/\/$/, ""), repo[2]?.slice(1)]
+  const rel = repo === null ? path.posix.normalize(path.posix.join(path.posix.dirname(source), file)) : file
   if (rel.startsWith("..") || !fs.existsSync(path.join(root, rel))) {
     return null
   }
@@ -549,15 +557,44 @@ const makeLinker = (routed) => (target, source, page) => {
   return `${repoUrl}/${rel}${hash}`
 }
 
-/** Rewrite the relative `[text](target)` links of prose; an unresolvable one loses its brackets' meaning. */
+/**
+ * Rewrite the relative `[text](target)` links of prose; an unresolvable one
+ * loses its brackets' meaning. A link to this repository on GitHub, bare or
+ * bracketed, that names a page of the site becomes a link to that page, so a
+ * doc comment can keep the URL an editor's hover opens while the site stays on
+ * the site; a bare one takes the heading it names (or the path) as its text.
+ */
 const relinkProse = (s, link, source, page) =>
-  s.replace(/\[([^\]\n]*)\]\(([^)\s]+)\)/g, (whole, label, target) => {
-    if (/^(https?:|mailto:|#)/.test(target)) {
-      return whole
+  s.replace(
+    /\[([^\]\n]*)\]\(([^)\s]+)\)|https:\/\/github\.com\/amritk\/nish\/(?:blob|tree)\/main\/[^\s)<>]*[^\s)<>.,;:!?]/g,
+    (whole, label, target) => {
+      if (label === undefined) {
+        const to = link(whole, source, page)
+        return to === null || to.startsWith("https:") ? whole : `[${bareLinkText(whole)}](${to})`
+      }
+      if (/^(mailto:|#)/.test(target) || (/^https?:/.test(target) && !repoFileUrl.test(target))) {
+        return whole
+      }
+      const to = link(target, source, page)
+      if (repoFileUrl.test(target)) {
+        return to === null ? whole : `[${label}](${to})`
+      }
+      return to === null ? `[${label}]\\(${target})` : `[${label}](${to})`
     }
-    const to = link(target, source, page)
-    return to === null ? `[${label}]\\(${target})` : `[${label}](${to})`
-  })
+  )
+
+/** The words a bare GitHub URL to `docs/LANGUAGE.md#frag` stands for: that heading; else the file's path. */
+const bareLinkText = (url) => {
+  const [, file, hash] = repoFileUrl.exec(url)
+  if (file === languageSource && hash !== undefined) {
+    const { lines } = languageParts()
+    const h = headings(lines.join("\n")).find((x) => x.github === hash.slice(1).toLowerCase())
+    if (h !== undefined) {
+      return lines[h.index].replace(/^#+\s+/, "").trim()
+    }
+  }
+  return `\`${file}\``
+}
 
 // ---- TypeDoc comments to Markdown -----------------------------------------
 
@@ -1117,21 +1154,31 @@ const renderPage = ({ mod, spec, title, source, page, comment, intro, note, fall
   // Each card links to its member's own `### name` heading, the first one
   // after the previous card's: `sha256` and `Sha256` share a slug, and the
   // second is numbered (`#sha256-1`), the same on GitHub and the docs site.
+  // A heading the sites slug apart (the docs site drops `_`, GitHub keeps
+  // it) gets GitHub's slug as an explicit `<a id>` above it, as the spec
+  // pages write it, and its card links to that.
   const lines = draft.split("\n")
   const hs = headings(draft)
+  const explicit = new Map()
   let at = 0
   const anchors = sections.map((m) => {
     while (at < hs.length && lines[hs[at].index] !== `### ${m.name}`) {
       at++
     }
     const h = hs[at++]
-    if (!h || h.github !== h.site) {
-      throw new Error(`${page}: no heading both sites give one anchor for the card of ${m.name}`)
+    if (!h) {
+      throw new Error(`${page}: no \`### ${m.name}\` heading for its card`)
+    }
+    if (h.github !== h.site) {
+      explicit.set(h.index, h.github)
     }
     return h.github
   })
+  const anchored = lines.flatMap((line, i) =>
+    explicit.has(i) ? [anchorLine(explicit.get(i)), "", line] : [line]
+  )
   let n = 0
-  const text = codeGroups(draft.replaceAll(`href="#${CARD}"`, () => `href="#${anchors[n++]}"`))
+  const text = codeGroups(anchored.join("\n").replaceAll(`href="#${CARD}"`, () => `href="#${anchors[n++]}"`))
   return { text, lead: lead || intro }
 }
 
@@ -1329,7 +1376,7 @@ const AREAS = [
     about: "Numbers, bytes, array loops, sorting, randomness, dates and times, and the test runner",
     key: "/core/..",
     icon: "atom",
-    names: ["array", "base64", "bytes", "math", "pair", "random", "sort", "temporal", "testing"],
+    names: ["array", "base64", "bytes", "math", "pair", "random", "sort", "temporal*", "testing"],
   },
   {
     title: "Collections",
@@ -1357,7 +1404,8 @@ const AREAS = [
     about: "Drawing into a frame of pixels and making short sounds",
     key: "/graphics/..",
     icon: "paint-brush",
-    names: ["raster", "synth"],
+    // std/gfx.wasm32.ts is the only top-level wasm32 twin, so its top part is "gfx.wasm32".
+    names: ["raster", "synth", "gpu", "gfx", "gfx.wasm32"],
   },
   {
     title: "Concurrency",
@@ -1635,6 +1683,9 @@ const languageLink = (frag, page) => {
 const renderLanguage = (link) => {
   const { lines, parts } = languageParts()
   const relink = (target, page) => {
+    if (repoFileUrl.test(target)) {
+      return link(target, languageSource, page) ?? target
+    }
     if (/^(https?:|mailto:)/.test(target)) {
       return target
     }
@@ -1680,7 +1731,7 @@ const renderLanguage = (link) => {
         inFence = !inFence
       }
       if (anchors.has(i)) {
-        text.push(`<a id="${anchors.get(i)}" style="scroll-margin-top: 65px"></a>`, "")
+        text.push(anchorLine(anchors.get(i)), "")
       }
       if (inFence) {
         text.push(line)
@@ -2019,12 +2070,7 @@ const renderDiagnostics = (link) => {
       if (r.prose) {
         out.push(`\`${r.name}\` in \`${codesSource}\`. ${escapeProse(r.prose)}`, "")
       } else {
-        out.push(
-          `The message of ${r.kind} contains:`,
-          "",
-          fenceOf("text", fragmentText(r.fragment, seen)),
-          ""
-        )
+        out.push(`The message of ${r.kind} contains:`, "", fenceOf("log", fragmentText(r.fragment, seen)), "")
       }
       const why = unreachable.get(r.code)
       if (why?.startsWith("retired")) {
@@ -2039,7 +2085,7 @@ const renderDiagnostics = (link) => {
           "",
           fenceOf("ts", e.source),
           "",
-          fenceOf("text", e.err),
+          fenceOf("log", e.err),
           ""
         )
       }

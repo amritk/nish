@@ -143,7 +143,7 @@ export const record = (port: i32): i32 => {
   const limits = new WtLimits();
   limits.sessions = n32(1);
   const entropy: u8[] = new Array<u8>(QUIC_LISTENER_ENTROPY_SIZE);
-  crypto.getRandomValues(entropy);
+  crypto.getRandomValues(entropy).expect("no entropy");
   const server = new Http3Server(wtQuicConfig(limits), wtH3Config(limits), fd, n32(1), entropy);
   const wt = new WebTransport(wtConfig(limits), server.connection(n32(0)));
   const recorder = new WtRecorder();

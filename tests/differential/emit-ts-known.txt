@@ -57,6 +57,8 @@ cases/mul_high_native host  # differ: stdout line 1 differs [mulHighIsNative]
 cases/net_dual_stack refused  # refused: NL4011 under --emit-ts
 cases/net_loop_calls refused  # refused: NL4011 under --emit-ts
 cases/net_loop_two refused  # refused: NL4011 under --emit-ts
+cases/net_poll_batch refused  # refused: NL4011 under --emit-ts
+cases/net_poll_batch_us refused  # refused: NL4011 under --emit-ts
 cases/net_tcp_calls refused  # refused: NL4011 under --emit-ts
 cases/net_tcp_connect refused  # refused: NL4011 under --emit-ts
 cases/net_tcp_connect_import refused  # refused: NL4011 under --emit-ts
@@ -67,6 +69,7 @@ cases/net_udp_calls refused  # refused: NL4011 under --emit-ts
 cases/net_udp_echo refused  # refused: NL4011 under --emit-ts
 cases/net_udp_offload refused  # refused: NL4011 under --emit-ts
 cases/net_unix_calls refused  # refused: NL4011 under --emit-ts
+cases/net_window_guarded_len refused  # refused: NL4011 under --emit-ts
 cases/os_kill host  # differ: exit 0 vs 1: throw new Error( [spawn]
 cases/os_signal refused  # refused: NL4011 under --emit-ts
 cases/os_signal_import refused  # refused: NL4011 under --emit-ts

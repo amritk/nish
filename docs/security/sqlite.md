@@ -12,8 +12,8 @@ are named by the "SQLite's compile-time options" section of
 `scripts/build.sh`.
 
 **Result.** SQLite 3.54.1, byte for byte as upstream publishes it; no line of
-it is patched. The review of the adapter found two Low findings: one is
-fixed, one is open ([Findings](#findings)).
+it is patched. The reviews of the adapter found four Low findings: one is
+fixed, three are open ([Findings](#findings)).
 
 ## Scope
 
@@ -42,8 +42,11 @@ whose 65,535 slots are all live or retired answers `SQLITE_NOMEM`. Tests:
 `tests/link/std_sqlite` (a handle after `close` and after `finalize`, a forged
 handle).
 
-The tables are per thread: a handle passed to another thread names nothing
-there and answers `SQLITE_MISUSE`. A thread's tables are not freed when it
+The tables are per thread: a handle passed to another thread indexes that
+thread's own table. It answers `SQLITE_MISUSE` there unless that thread holds a
+live object in the slot of the same index and generation, which it then names
+(a thread's first connection has the same handle value as another's); it never
+reaches the first thread's memory. A thread's tables are not freed when it
 exits, so connections a thread leaves open stay allocated with their files
 open; that is a leak, not a use after free, since no other thread can name
 them.
@@ -62,7 +65,7 @@ its message readable; its statements are already finalized. `columnText` reads
 a value SQLite fails to convert under memory pressure as `null`, the same as
 SQL `NULL` (SQL-2).
 
-SQL text, file names and `bindText`'s string reach C as `const char *`, where
+SQL text, file names, the VFS name and `bindText`'s string reach C as `const char *`, where
 a NUL byte would end them early. The FFI checks each one before the call and
 stops the program with the `ffi-nul` panic rather than passing a shortened
 string (`tests/cases/panics_ffi_nul`); `bindTextBytes` and `bindBlob` take a
@@ -102,9 +105,41 @@ cursor of a connection before that can happen:
   `SQLITE_SELECT`, `SQLITE_READ`, `SQLITE_FUNCTION` and `SQLITE_RECURSIVE`;
 - in the authorizer itself, when an action off that list is authorized
   outside a prepare it classifies (a re-prepare inside `sqlite3_step`);
-- in every cursor call (`cursor_of`), when `sqlite3_get_autocommit` is set or
-  the `main` B-tree's transaction state is `SQLITE_TXN_NONE`: a rollback
-  SQLite made by itself.
+- in the rollback hook (`sqlite3_rollback_hook`) `nishsqlite_open` installs,
+  on every rollback, including one SQLite makes by itself after an
+  `SQLITE_NOMEM`, `SQLITE_IOERR` or `SQLITE_FULL` mid-read.
+
+A cursor call therefore checks only that its handle names a live slot (one
+array index and a generation compare) and locks the mutex the cursor read
+from its connection when it opened. The handle the thread's last call named
+skips the slot check: the adapter keeps that handle and its cursor object, per
+thread, and answers a call that names the same handle with one compare and one
+load. Only a slot check that finds a live cursor fills the pair, and
+`unlocked_cursor_close` and `cursors_invalidate`, the only places a cursor slot
+is given back, clear it first, so the pair never names a freed cursor; the
+cleared pair answers handle 0 with no cursor, which is `SQLITE_MISUSE`.
+
+An index entry's `rowid()` reads the rowid in place, off the end of the record
+SQLite's `sqlite3BtreePayloadFetch` answers, when the record is on its page
+([docs/sqlite-cursor.md](https://github.com/amritk/nish/blob/main/docs/sqlite-cursor.md#the-hot-path)). Four bounds keep
+that read inside the record: the header is at least the 3 bytes a key and a
+rowid take (`a[0] >= 3`), its length is at most the record's
+(`a[0] <= sz`), the record holds the header and the rowid's bytes
+(`sz >= a[0] + sqlite3SmallTypeSizes[t]`), and the one 8-byte load is taken
+only for a record of at least 8 bytes. `tests/runtime/sqlite-rowid-test.c`
+forges index records with header lengths 0, 1 and 2 and records shorter than
+their rowid's type says, and checks that each forged one answers 0, as the
+slow read does: without the first bound or the third it exits 28. Without the second or the fourth the
+answer is unchanged and only the read moves, past the record's end or up to 5
+bytes before its start; those reads land on the page or in the slack the page
+cache allocates after each page buffer, where AddressSanitizer does not see
+them, so those two are untested (SQL-3 under [Findings](#findings)).
+
+A handle the program carries to another
+thread under `--threads` indexes that thread's own table, since the tables
+are thread-local: it names that thread's cursor of the same index and
+generation if there is one, and otherwise no slot. A closed connection's
+cursor handle names a freed slot.
 
 The authorizer never refuses an action; it only watches. A statement it
 cannot classify as a plain read is treated as one that invalidates.
@@ -115,7 +150,16 @@ it cannot read as a plain rowid B-tree of known shape: a view, a trigger, a
 virtual table and its shadow tables, a `WITHOUT ROWID` table or an index on
 one, a generated column, an expression or non-`BINARY` index column, a
 declared column list that differs from the schema's, and a database whose
-encoding is not UTF-8.
+encoding is not UTF-8. The encoding is the file's own text-encoding header
+(`BTREE_TEXT_ENCODING`, read with `sqlite3BtreeGetMeta`; 0, a file with
+nothing written yet, counts as UTF-8), not `PRAGMA main.encoding`, so the check
+no longer depends on a pragma `SQLITE_OMIT_UTF16` compiles out. In the default
+build, "sqlite-link: a UTF-16 file the default build wrote reads as UTF-8
+there with its cursor refused (SQLITE_SCHEMA), and answers SQLITE_CORRUPT to a
+prepare under -DSQLITE_OMIT_UTF16" fails when the refusal is removed. Under
+the opt-in that check never reaches this refusal: SQLite's own prepare refuses
+the file first (`SQLITE_CORRUPT`), so no check pins the cursor's encoding
+refusal there.
 
 A connection keeps up to eight shapes the check passed (name, declared
 columns, root page, alias, the index's `KeyInfo`), each with the schema
@@ -133,8 +177,9 @@ either. A kept `KeyInfo` holds one reference (`sqlite3KeyInfoRef`), released
 at eviction and at `nishsqlite_close`, which frees it under the connection's
 mutex.
 
-`beginRead` and `endRead` run their `BEGIN`, schema read and `COMMIT` from
-statements prepared once per connection (`SQLITE_PREPARE_PERSISTENT`) and
+`beginRead` and `endRead` run their `BEGIN`, `PRAGMA main.schema_version`
+and `COMMIT` from statements prepared once per connection
+(`SQLITE_PREPARE_PERSISTENT`) and
 reset after each run; they are finalized at `nishsqlite_close`, before the
 statement table. A schema change re-prepares them inside `sqlite3_step`
 under the adapter's `internal` flag, which the authorizer passes without
@@ -146,6 +191,59 @@ Column reads are bounded twice. A column number outside the declared list is
 `SQLITE_SCHEMA`. `columnInto` and `keyTextBytes` bound the caller's buffer as
 `columnInto` and `bindTextBytes` do: an `at` past the buffer, or a window
 outside it, is `SQLITE_MISUSE`, and a value is copied only when it fits.
+`selectRow` and `readRow` keep these bounds, each pinned by a line of
+`tests/link/std_sqlite_cursor_row`'s `expected.out`, so removing it fails
+"link/std_sqlite_cursor_row: exits with 0 and stdout matches
+expected.out":
+
+| Bound | Where | Line that fails without it |
+| --- | --- | --- |
+| A chosen column past the cursor's is `SQLITE_RANGE` when `readRow` reads it, and writes no `ints` or `spans` | `nishsqlite_cursor_read_row`, `Cursor.readRow` (`n < 0`) | "and readRow is RANGE for column 7", "and leaves ints and spans as they were", "selectRow -1, readRow is RANGE", "selectRow 70000, readRow is RANGE" |
+| An index outside 0..65,535 reaches the adapter as 65,535, not as its low 16 bits, so 65,537 and -65,535 do not read column 1 | `Cursor.selectRow` | "selectRow 65537, readRow is RANGE", "selectRow -65535, readRow is RANGE" |
+| Over 65,535 columns is `SQLITE_MISUSE`, so a column index fits the adapter's `u16` | `Cursor.selectRow` | "selectRow of 65536 columns is MISUSE" |
+| A refused list leaves the chosen one | `Cursor.selectRow` refuses before it replaces its buffer | "and a refused list keeps the one chosen" |
+| `ints` shorter than the list or `spans` shorter than 3 a column is `SQLITE_MISUSE`, and nothing is written | `Cursor.readRow` | "ints shorter than the list is MISUSE", "spans shorter than 3 per column is MISUSE", "and none of them writes" |
+| No `selectRow` before it, no row, or a closed cursor is `SQLITE_MISUSE`, an empty list among them | `Cursor.readRow` (`nsel`), `nishsqlite_cursor_read_row` (`has_row`), `NISH_SQLITE_CURSOR` | "readRow before any selectRow is MISUSE", "and no row with no columns is MISUSE", "even with columns chosen", "which readRow refuses with MISUSE" |
+| A record too short for a chosen column is `SQLITE_SCHEMA`, and writes no `ints` or `spans` | `nishsqlite_cursor_read_row`, `Cursor.readRow` (`n < 0`) | "a short record is SCHEMA for the row", "and writes nothing" |
+| A row whose bytes exceed `text` writes nothing to `ints` or `spans` | `Cursor.readRow` (`n > text.length`) | "and writes no ints or spans" |
+
+**The adapter reads records itself.** A column read, `readRow` and an
+index's `rowid()` decode the row's record in the adapter (`row_of`,
+`field_value`) rather than through `sqlite3VdbeRecordUnpack`, so the bytes of
+a database file reach code SQLite did not write. The header walk keeps that
+function's bounds, test for test: a field is read only while its start lies
+within the record (`d <= sz`), at most as many as the cursor's columns and
+the rowid, and a last field whose bytes would run past the record's end
+reads as NULL; a header longer than the record reads no field. A field is
+then read from its own bytes, which lie inside the record. A varint is read
+where its first byte lies before the header's end and may run on up to 8
+bytes past it, as SQLite's own may: a record on its page has the page after
+it, and one copied off its overflow pages lies in the cursor's buffer with
+`NISH_SQLITE_SLACK` zero bytes after it. The index rowid's shortcut reads the
+header's last byte as the rowid's serial type, as `sqlite3VdbeIdxRowid` does,
+only when the header is at least 3 bytes and within the record, and the
+value only when the record holds it after the header. `record` copies the
+payload only when all of it fits the caller's buffer, and answers its length
+either way. `RowRecord` in `std/sqlite.ts` checks every index against both
+its buffer and the record's length, so no record, however corrupt, makes it
+read past either (std/sqlite.ts has no unproven index site).
+`tests/link/std_sqlite_cursor_record/corrupt-record.c`, run by `tests/run.js`
+(`sqlite-link`) under AddressSanitizer, sets each of the 16 bytes before every
+row's text, on its page and on overflow pages, to each of 14 values and walks
+the table and its index with every read a cursor offers: "sqlite-link: every
+cursor read of a corrupt record stays inside it (AddressSanitizer)". Without
+`row_of`'s `d <= sz` bound it reports a heap-buffer-overflow at once. The
+check's name says more than AddressSanitizer sees: it reports a read past the
+page cache's allocation, not one past a record that stays on its page or in
+the slack the cache allocates after each page buffer, so the in-place rowid
+read's `a[0] <= sz` and 8-byte-load bounds go unseen by it (SQL-3).
+
+`readRow`'s answers travel in the `Cursor`'s byte buffer, which `selectRow`
+sizes at 11 bytes a column; the adapter takes the column count from its
+length (`n / 11`) and writes only the slots behind the indices. Its text and
+blob bytes are copied into `text` at the running offset, only while they fit,
+so a row longer than `text`, or a refusal, can leave the columns before it
+there.
 
 A record's length is read with `sqlite3BtreePayloadSize`. Over
 `SQLITE_MAX_LENGTH` it is `SQLITE_CORRUPT`, which keeps the decoder's `u32`
@@ -165,7 +263,26 @@ Where the decoded bytes lie:
 
 A seek key is built only with `sqlite3VdbeMemSetInt64` and
 `sqlite3VdbeMemSetStr` (text copied, `SQLITE_TRANSIENT`), and no more key
-parts than the index has key columns: one more is `SQLITE_RANGE`.
+parts than the index has key columns: one more is `SQLITE_RANGE`. The
+`UnpackedRecord` that hands it to SQLite is the cursor's own, filled at open
+and given only `nField`, `default_rc`, `errCode` and `eqSeen` before each use.
+
+`countRange(lo, hi, out)` compares each index entry's record with a one-value
+key by `sqlite3VdbeRecordCompare`, on the same bytes a column read decodes
+(on its page, or copied with the slack above). It stops on the compare's
+`errCode` (a corrupt record) and refuses a zero-length record as
+`SQLITE_CORRUPT`: the compare reads a record's header size from its first
+byte, which an empty one lacks, and an index entry always holds its rowid.
+A column read takes the same empty record as zero fields. Its count buffer
+holds one `i64` per key of the span: a span longer than `out` is
+`SQLITE_RANGE` before any allocation, so the buffer is never larger than the
+caller's own array, and the span is computed in unsigned 64-bit arithmetic,
+so `MIN..MAX` is refused, not wrapped. Nish reads the buffer back one element
+at a time with `nishsqlite_cursor_count_at`, which answers -1 for an index at
+or past the last successful count's span (and for every index once a count
+fails past its refusals); `countRange` reads it only after a count succeeds,
+one call per key and one more that ends the copy when `out` is longer than
+the span, and writes `out` only below the span.
 
 Tests:
 
@@ -195,17 +312,95 @@ Tests:
   both directions, and each seek, checked row by row against the `SELECT`
   that answers the same question, with index keys and records on overflow
   pages and `NULL` keys.
+- `tests/run.js` (`sqlite-link`, "a cursor answers SQLITE_MISUSE after SQLite
+  rolls its read back on its own, on another thread, and after its connection
+  closes"): a C helper whose allocator refuses a large block while a
+  `group_concat` steps, so SQLite rolls the read back by itself; the cursor
+  then answers `SQLITE_MISUSE` from every call. The same handle on another
+  thread under `NISH_THREADS` that has opened no cursor (an empty table), and
+  a closed connection's handle once a later connection opens a cursor, answer
+  it too. Without the rollback hook the
+  helper exits 5.
 - `tests/run.js` (`sqlite-link`): the adapter built with `-DSQLITE_DEBUG` and
   `THREADSAFE=1` under a C helper that calls every exported cursor and key
   function, so SQLite's assertions check that each holds the connection's
   mutex; and, with memory statistics on, two passes of index seeks and a
   backward walk over overflow rows that leave SQLite's memory in use and its
   high-water mark where the first pass left them.
+- `tests/link/std_sqlite_cursor_rowid`: `nextRowid` and `previousRowid`
+  against `next` and `previous` then `rowid`, in lockstep on two cursors over
+  a table whose walk crosses leaf and overflow pages and over its index, with
+  each step's record compared byte for byte. Its rowids include -2^63, the
+  adapter's no-row answer, which must still answer `Ok`; each end answers
+  `Err(SQLITE_DONE)` once and `SQLITE_MISUSE` after, as does a cursor with no
+  row, one `close` closed and one `endRead` closed. The `sqlite-link` C helper
+  above calls both under SQLite's mutex assertions.
 - `tests/link/std_sqlite_cursor_schema`: each refused object, and a column
   whose name holds a comma or ends in ` DESC`. It runs again
   with `-DSQLITE_ENABLE_RTREE`, for an rtree table and its shadow table.
 - `tests/link/std_sqlite_cursor_feed`: a feed read through four cursors,
   equal byte for byte to SQL's.
+- `tests/run.js` (`sqlite-link`, "an index cursor's rowid is SQL's at every
+  integer width, and a cached cursor handle answers SQLITE_MISUSE once closed,
+  its read ended, from another thread, lent or forged"):
+  `tests/runtime/sqlite-rowid-test.c`, built in one unit with the adapter
+  under `THREADSAFE=2` and `NISH_THREADS`. It walks three indexes whose rowids
+  take every integer serial type at both ends of each width, with records of
+  3 to 11 bytes, a header-length varint of two bytes and keys on overflow
+  pages, and checks each rowid, read twice, against SQL's `ORDER BY`; it walks
+  each index again by `nextRowid`, whose read is the same in-place one. Then,
+  while the cache holds the cursor it asks about, a closed cursor, a forged
+  handle (the cached slot with the generation one above or below, the index
+  bits alone, 0, -1, the negated handle, `INT32_MIN`, the cached generation
+  with the top index, and the top generation, 0x7fff, with the cached index),
+  the cursor on another thread, the cursor inside its own lend
+  (`nishsqlite_cursor_lend`, `withRecord`'s callback, which hides the tables)
+  and the cursor after `endRead` each answer `SQLITE_MISUSE` from `next` and
+  `close` and 0 from `rowid`, and the lent cursor steps again once given back.
+  Without the clear in `unlocked_cursor_close` it exits 14, without the one in
+  `cursors_invalidate` 23 and without the one in `nishsqlite_cursor_lend` 26;
+  filling the pair with the failed handle and a NULL cursor exits 16 and a pair
+  without `NISH_TLS` 20. The in-place read taken for a record on overflow pages exits
+  11, for a two-byte header length 12, and for serial types 7 to 9, with its
+  width off by one or with no sign extension 10. Forged index records, with header lengths 0, 1 and 2 and with a
+  rowid type wider than the record holds, must each answer 0 by `rowid` and
+  `nextRowid`: without `a[0] >= 3` or the record-size check it exits 28. The
+  header-length-within-record bound and the 8-byte load's record-size bound
+  are untested (SQL-3 under [Findings](#findings)).
+- `tests/link/std_sqlite_cursor_count`: `countRange` checked against
+  `SELECT count(*)` for every key of each span, ascending, `DESC`, on a
+  two-column index and under NUMERIC affinity, with NULL, REAL and TEXT
+  values, spans at both ends of `i64` and keys with no entries; every element
+  of `out` past the span is checked untouched. Each refusal: a table cursor
+  (`SQLITE_MISUSE`), a TEXT first column (`SQLITE_MISMATCH`), `lo > hi`, a
+  span one longer than `out`, `MIN..MAX` and an empty `out` (`SQLITE_RANGE`).
+  `tests/run.js` (`sqlite-link`, "std_sqlite_cursor_count's countRange
+  reuses its buffer: no allocation after the first pass") links it with
+  memory statistics on and
+  `-DSQLITE_DEBUG`, and pins `countRange`'s buffer reuse: a second pass of
+  integer seeks and counts leaves SQLite's memory in use and its high-water
+  mark where the first pass left them.
+- `tests/link/std_sqlite_cursor_row`: `readRow` against `columnType`,
+  `columnI64` and `columnInto` on every row of a table with overflow rows,
+  short records, NULLs, the rowid alias, text that reads as a number and a
+  column chosen twice, and through an index; the bounds in the table above.
+  `tests/run.js` (`sqlite-link`) runs it again with `-DSQLITE_DEBUG`, and
+  checks that two `readRow` walks over 2,000 rows, 500 on overflow pages,
+  keep SQLite's memory in use and its high-water mark where a first pass
+  left them. That check reads `sqlite3_memory_used`, SQLite's allocator
+  only: it says nothing of the Nish heap, where `readRow`'s answer buffer
+  lives.
+
+- `tests/link/std_sqlite_cursor_record`: `Cursor.record` and `RowRecord`
+  against `columnType`, `columnI64` and `columnInto` (and a REAL against
+  SQL's `columnF64`) on every row of a table holding every serial type, a
+  295-byte text whose serial type is two varint bytes, overflow rows longer
+  than the decoder's first buffer and short records, and through an index
+  whose record ends with the rowid; `record` into no room, one byte short
+  (nothing copied) and an exact fit; `MISUSE` on a closed cursor, handed on
+  by `RowRecord.read`; and `reopenCursor` over 200 read transactions, while
+  the cursor is open, and refused for other columns, which leaves it closed.
+  `tests/run.js` (`sqlite-link`) runs it again with `-DSQLITE_DEBUG`.
 
 Untested: a read that answers `SQLITE_ABORT` because the row moved under the
 cursor (`sqlite3BtreeCursorHasMoved`; the cursor stays open), `SQLITE_CORRUPT`
@@ -213,8 +408,113 @@ for an oversized record, and the `SQLITE_NOMEM` paths, each of which needs a
 corrupt file or a failing allocator the suite has no harness for; the
 invalidation by a re-prepare whose statement now authorizes an action off the
 allowlist, which needs another connection to change the schema between a
-prepare and its step; and the invalidation `cursor_of` makes when SQLite has
-rolled the transaction back by itself, which needs an I/O error mid-read.
+prepare and its step. `countRange`'s `SQLITE_TOOBIG` past 2,147,483,647
+counted entries, which needs an index that large; its `SQLITE_CORRUPT` and
+`errCode` stops, which need a corrupt file.
+
+Untested bounds of `readRow`, read only from the code:
+
+- The copy into `text` stops at its length: the adapter copies a column's
+  bytes at the running offset only when the offset is within `ntext` and
+  they fit after it. The test passes a buffer one byte short and checks the answer,
+  but nothing in the suite observes a byte written past the buffer's end, so
+  removing the bound fails no check.
+- A row whose text and blob bytes pass 2^31 - 1 is `SQLITE_TOOBIG`: no test
+  builds a 2 GiB row.
+- The adapter reads `n / 11` columns from a buffer of `n` bytes, so it never
+  reads or writes past it; `std/sqlite.ts` always passes 11 bytes a column,
+  so no test passes another length.
+
+Open: under `-DSQLITE_DEBUG`, a rollback SQLite makes by itself while a
+cursor is open trips SQLite's own assertion in `unlockBtreeIfUnused`, inside
+`sqlite3BtreeRollback` (`btreeEndTransaction`), before the hook runs: a read
+cursor stays valid across SQLite's own rollback, so the B-tree still has it
+open there. The trip predates this adapter's rollback hook; a `-DSQLITE_DEBUG`
+build of the adapter without the hook trips it the same way. A release build
+has no such assertion, and the hook frees the cursor before any later call
+reads it;
+the helper above is built without `SQLITE_DEBUG` for that reason. The suite's
+`-DSQLITE_DEBUG` runs do not reach this path.
+
+### The record view (`withRecord`)
+
+`Cursor.withRecord(fn)` hands `fn` a `readonly u8[]` whose data is SQLite's
+own memory: the cursor's page for a record on one page, or the cursor's
+buffer (`record_of`) for one on overflow pages. `nishsqlite_cursor_lend`
+builds the view and `nishsqlite_cursor_give_back` ends it. Only
+`withRecord` calls them, through `std/sqlite.ts`'s unexported `sqliteLend`
+and `sqliteGiveBack`, whose bodies the compiler writes
+(`src/emit-shm-window.ts`). On wasm32 the view is lent in place as well:
+the `wasm` and `wasm-host` profiles cannot link SQLite (`scripts/build.sh`
+refuses them), and under `--profile wasi` the same runtime builds the view
+over linear memory. What keeps the view from outliving the bytes, each with
+the check that fails without it:
+
+| Property | Where | Check that fails without it |
+| --- | --- | --- |
+| No row, before the first step, is `SQLITE_MISUSE`, and `fn` is not called | `unlocked_cursor_lend` (`has_row`) | "link/std_sqlite_with_record: exits with 0 and stdout matches expected.out" ("before the first step: MISUSE") |
+| A closed cursor is `SQLITE_MISUSE` | `unlocked_cursor_lend` (`cur == NULL`) | the same check ("on a closed cursor: MISUSE") |
+| The view holds exactly the bytes `record` copies, on a page, on overflow pages and through an index | `unlocked_cursor_lend`, `record_of` | the same check ("table: every row lends the bytes record copies", "index: every entry lends the bytes record copies") |
+| While `fn` runs every other call on the thread answers `SQLITE_MISUSE` (`rowid` 0): the same cursor's `record`, another cursor, `openDatabase` and `exec`, so nothing on the thread moves the page or ends the read | `nishsqlite_cursor_lend` hides the three handle tables (`.len = 0`); `nishsqlite_open` checks `nishsqlite_lending` | the same check ("every other call answers MISUSE", one bit a call) |
+| A nested `withRecord` is `SQLITE_MISUSE`, so the thread's one window is never lent twice | the hidden tables (`cursor_of` answers NULL) | the same check ("every other call answers MISUSE", bit 4) |
+| After `fn` the tables come back and the cursor reads again | `nishsqlite_cursor_give_back` | the same check ("after it the cursor reads again", "the database answers after the call") |
+| The same lend, MISUSE answers and give-back in a `--threads` build (`SQLITE_THREADSAFE=2`) | the `NISH_TLS` build of `nishsqlite_cursor_lend` and `nishsqlite_cursor_give_back` | "link/std_sqlite_with_record_threads: exits with 0 and stdout matches expected.out" (one thread: it shows the build lends and answers the same, not the two thread properties under Untested) |
+| `fn`, and every function or method it lends the view on to, never binds, returns, stores or captures the view or passes it to a parameter that does (NL2842); `fn` is an arrow written at the call or a bound top-level function, and any other reader is refused at the call | `checkWithRecordReader`, `lentViewStays`, `lentQueueStays` (`src/module-storage.ts`) | "link/reject_with_record_view: --json reports every diagnostic in expected.json, and no other": one diagnostic each for a bound, a returned, a stored and a captured view, one each for a function and a method it is passed to that stores it, and one for a top-level function named as the reader that returns it (`same`); `reads`, which lends it to a function and a method that only read it, and `readsNamed`, which names one that only reads it, are accepted. "link/reject_with_record_forward: --json reports every diagnostic in expected.json, and no other": a reader forwarded as a parameter (`peek`'s `fn`) is refused at the call. "link/reject_with_record_routes: --json reports every diagnostic in expected.json, and no other": a reader named through a `const` alias and one imported from another module (NL2842), a capture in the reader's own nested arrow (NL2501), an assignment to an outer variable (NL2586), a push onto an outer array and a method of another module that pushes the view onto a field (NL2842) are each refused |
+
+Untested:
+
+- `SQLITE_ABORT` for a row that moved and `SQLITE_CORRUPT` for an oversized
+  record, as for `record` above: each needs a corrupt file or a moved row
+  the suite has no harness for.
+- The emptying of the view on return (`len`, `cap` and `data` cleared in
+  `nishsqlite_cursor_give_back`): NL2842 refuses every program that could
+  keep the view, so no test can observe it; it is a second line under the
+  checker.
+- The `async` refusal in `lentViewStays`: an `async` reader is refused first
+  by NL2639 (its type does not return `R`), and a call to an `async`
+  function the reader does not await by NL2645, so no program reaches it.
+- `nishsqlite_cursor_give_back`'s `SQLITE_MISUSE` for a window that is not
+  the thread's lent one: the compiler passes only the lent one.
+- Under `--threads`, that the lend state (`nishsqlite_lending`, the window
+  and the hidden table lengths) is thread-local (`static NISH_TLS`), so a
+  lend on one thread hides nothing on another: the `--threads` test runs on
+  one thread, and passes with the state shared.
+- Under `--threads`, that the lend holds the connection's mutex
+  (`sqlite3_mutex_enter` in `nishsqlite_cursor_lend`, `sqlite3_mutex_leave`
+  in `nishsqlite_cursor_give_back`), so another thread blocks on it while
+  `fn` runs: the same one-thread test passes without either call.
+- That only `withRecord` can make a view: a program's own `declare function`
+  cannot take or answer a `u8[]` as its `nish_array` header, so it cannot
+  call `nishsqlite_cursor_lend` or `nishsqlite_cursor_give_back` itself. This
+  is read from the FFI rules, and no `tests/link` negative declares either.
+
+The lend refuses every handle call on the thread, not only those on the
+cursor's connection: one flag and three lengths, with no check on any
+call's path, where a per-connection refusal would add one to each.
+
+### The unix-excl VFS
+
+`openDatabase(path, flags, "unix-excl")` opens the file on SQLite's
+`unix-excl` VFS, and so does a `file:<path>?vfs=unix-excl` name under
+`OPEN_URI`, which `openDatabase` passes through to `sqlite3_open_v2`
+([docs/sqlite-vfs.md](https://github.com/amritk/nish/blob/main/docs/sqlite-vfs.md)).
+The adapter's only code for it is the list of names the `vfs` argument takes
+(`nishsqlite_vfs_names` in `nish-sqlite.c`). What it changes, each with the
+check that fails without it:
+
+| What | Check |
+| --- | --- |
+| A WAL database makes no `-shm` file, so no other process can map its wal-index | "link/std_sqlite_excl: exits with 0 and stdout matches expected.out" |
+| A second process that reads the file while it is open is refused with `SQLITE_BUSY`; on the default VFS the same read succeeds | the same check |
+| A same-process second connection shares the file and can checkpoint it | "link/std_sqlite_excl_second: exits with 0 and stdout matches expected.out" |
+| The `vfs` argument reaches the same VFS as the URI: the same `-wal`, no `-shm`, the second process refused | "link/std_sqlite_excl: exits with 0 and stdout matches expected.out", its `option:` lines |
+| The `vfs` argument takes only `""`, `unix`, `unix-excl`, `unix-dotfile` and `unix-none`, matched exactly, and answers `SQLITE_MISUSE` to any other name, one SQLite has (`memdb`) or not (`nope`), and to another case (`UNIX-EXCL`) | the same check, its `vfs` lines |
+| Under `--profile wasi` it opens and the first lock answers `SQLITE_IOERR_LOCK`, so a WAL database there takes no write; an unknown VFS name fails the open | ``link/std_sqlite_vfs_wasi: on `--profile wasi` `?vfs=unix-excl` opens and its first lock answers SQLITE_IOERR_LOCK (expected.wasi.out)``; the unknown name natively, "link/std_sqlite_vfs_wasi: exits with 0 and stdout matches expected.out" |
+
+The exclusive lock is advisory, like every SQLite lock: it keeps out another
+SQLite, not a process that writes the file without locking.
+`--capabilities` cannot see the VFS, which is a runtime string handed to C, so
+a program reports the same grants on either one.
 
 ## Findings
 
@@ -222,6 +522,8 @@ rolled the transaction back by itself, which needs an I/O error mid-read.
 | --- | --- | --- | --- | --- |
 | SQL-1 | Low | `runtime/sqlite/nish-sqlite.c` (`slot_give`) | A freed slot's 15-bit generation wrapped back to 1, so after 32,767 reuses of one slot a stale handle named the live object then in it: a statement or connection the holder never opened. | **Fixed.** A slot whose generation reaches 32,767 is retired, never handed out again. |
 | SQL-2 | Low | `std/sqlite.ts` (`columnText`) | `sqlite3_column_text` answers NULL both for SQL `NULL` and when converting the value to text runs out of memory, and `columnText` reads either as `null`. A program can take a value it failed to read for an empty column. `columnInto` tells the two apart and answers `SQLITE_NOMEM`. | **Open.** Telling them apart in `columnText` needs a `Result` answer, a change to the API. |
+| SQL-4 | Low | `std/sqlite.ts` (`openDatabase`), SQLite's `unix-excl` VFS | The `unix-excl` lock is the process's, kept on the file's inode, and a connection the same process opens to the file on another VFS can release it. In `journal_mode=DELETE`, a default-VFS connection that reads the file and closes drops the lock, and another process then reads the file while the `unix-excl` connection is still open; in WAL that connection keeps its own shared lock and the other process stays refused ("link/std_sqlite_excl: exits with 0 and stdout matches expected.out", its `mixed` lines). The documentation tells a program to name `unix-excl` on every connection to the file; nothing enforces it. | **Open.** Refusing a second VFS on a file the process holds under `unix-excl` needs the adapter to track each open file's identity and VFS, which it does not. |
+| SQL-3 | Low | `runtime/sqlite/nish-sqlite.c` (`unlocked_cursor_rowid`) | Two of the in-place index-rowid read's four bounds on a corrupt record are read from the code only, and no check fails without either. The header length is at most the record's (`a[0] <= sz`): without it the type byte is read up to 123 bytes past a 3-byte record's end, and the record-size check then turns the read down, so the answer is unchanged. The 8-byte load is taken only for a record of at least 8 bytes: without it the load starts up to 5 bytes before the record, on its page, and the shift keeps only the record's bytes, so the answer is unchanged. The in-place read is taken only for a record all on its page (`amt >= sz`), so each of those reads lands on the page or just past it, in the slack the page cache allocates after each page, and AddressSanitizer reports nothing in the corrupt-record walk (`corrupt-record.c`): that silence rests on the slack, not on the bounds. The other two are tested: `tests/runtime/sqlite-rowid-test.c` forges index records with header lengths 0, 1 and 2 and with a rowid type wider than the record holds, and exits 28 without the header's 3-byte minimum (`a[0] >= 3`) or the record-size check (`sz >= a[0] + sqlite3SmallTypeSizes[t]`). | **Open.** A check of the two needs a read that crosses into memory AddressSanitizer guards, or an answer that changes, and neither bound's removal gives one. |
 
 ## Trust model
 
@@ -261,6 +563,77 @@ Every unit in `runtime/sqlite/` is compiled with:
 `NISH_SQLITE_CFLAGS` is appended, and a `-D` or `-U` in it for one of these
 names replaces the default. A program built with it is compiled with what its
 builder chose, and this record covers only the defaults.
+
+`SQLITE_OMIT_UTF16` is not a default; `NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16`
+is the documented opt-in, and besides the defaults this record tests it and
+`-DSQLITE_THREADSAFE=1` (below). No call in `std/sqlite.ts` or `nish-sqlite.c`
+uses a UTF-16 function or constant, but a program may declare any of the 22
+`sqlite3_*16` functions the default defines (`sqlite3.h` lists 26; one is for
+Windows and three need `SQLITE_ENABLE_COLUMN_METADATA`), and the default keeps
+them: "sqlite-link: the default SQLite keeps its UTF-16 functions: a program
+declaring sqlite3_column_text16 and sqlite3_errmsg16 links and runs" fails
+when the option becomes a default. Under the opt-in:
+
+- the UTF-16 functions are gone, so a program that declares one fails to
+  link. The check pins two of them, `sqlite3_column_text16` and
+  `sqlite3_errmsg16`, by the linker naming each as undefined: "sqlite-link:
+  under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, a program declaring
+  sqlite3_column_text16 and sqlite3_errmsg16 fails to link on both symbols".
+  That 20 of the 22 go (`sqlite3_column_bytes16` and `sqlite3_value_bytes16`
+  stay) is a measurement, an `nm` of the two `sqlite3.o` builds, and no check
+  pins the other 18;
+- SQLite takes every database to be UTF-8 (`sqlite3.c` compiles out the 34
+  `#ifndef SQLITE_OMIT_UTF16` blocks, the encoding read and the conversions
+  among them), so a UTF-16 file the default build wrote, whose schema is
+  UTF-16 text, answers `SQLITE_CORRUPT` (11) to a prepare, where the default
+  reads its text back as UTF-8: "sqlite-link: a UTF-16 file the default build
+  wrote reads as UTF-8 there with its cursor refused (SQLITE_SCHEMA), and
+  answers SQLITE_CORRUPT to a prepare under -DSQLITE_OMIT_UTF16". That check
+  covers one file, one table and one row written as `UTF-16le`; a `UTF-16be`
+  file and a UTF-16 file whose schema happens to parse are untested. A
+  UTF-16 file with no schema yet has no schema text to misread, so it is
+  expected not to be refused at all; that case is untested too.
+
+Statements and cursors answer as the default does: "sqlite-link: under
+NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, std_sqlite prints its expected
+output", and "sqlite-link: NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16 links
+nish/sqlite, reads OMIT_UTF16 1, and answers SQL and cursors (in a read and a
+write transaction) byte for byte as the default does" pins the same rows from
+both builds, through a cursor opened in a read transaction (the shape it passes is
+kept) and in a write transaction (none is kept). That
+check fails when the cursor's encoding check asks `PRAGMA main.encoding`,
+which the opt-in compiles out. It builds with no compiler warning: "sqlite-link:
+under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, runtime/sqlite/ compiles with no
+compiler warning, and no opt-in link prints one" reads the stderr of the link
+that compiles `runtime/sqlite/` under the option, and fails on a
+`#define SQLITE_OMIT_UTF16 2` added to `nish-sqlite.c` under
+`#ifdef SQLITE_OMIT_UTF16` (`-Wmacro-redefined`). The compile turns on no
+warning group past clang's defaults (`-Wall` is not among its flags), so
+the check sees only those: an unused static
+function, which needs `-Wunused-function`, passes it unwarned. It saves 3,344 bytes of `.text` (0.3%) in
+`tests/link/std_sqlite` linked under `speed` and 2,192 (0.4%) under `size`.
+It can cost time on `insert`. Over five interleaved runs of
+`node bench/sqlite/run.mjs --no-rust --only lookup,feed,insert,insert-txn`
+for each build (the opt-in with `NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16`),
+the median of the five per-run medians, default against opt-in, in ns per call:
+
+| workload | nish | nish copy | C | noise band, median of five |
+| --- | --- | --- | --- | --- |
+| `lookup` | 5,845 → 5,858 (+0.2%) | 5,633 → 5,908 (+4.9%) | 5,799 → 5,769 (−0.5%) | 3.7% / 0.8% |
+| `feed` | 18,074 → 18,786 (+3.9%) | 18,214 → 18,601 (+2.1%) | 17,188 → 17,696 (+3.0%) | 1.8% / 2.6% |
+| `insert` | 16,683 → 17,738 (+6.3%) | 17,396 → 17,654 (+1.5%) | 17,186 → 17,382 (+1.1%) | 3.8% / 3.4% |
+| `insert-txn` | 5,206 → 5,343 (+2.6%) | 5,240 → 5,238 (0.0%) | 5,286 → 5,194 (−1.7%) | 2.6% / 3.1% |
+
+The noise band is the bench's own (the program against its byte-identical
+copy), default / opt-in, as the median of the five runs' median bands; the
+widest single run's median band was 13.1% (`insert`, default) and its
+minimum band reached 13.8% (`insert-txn`, default). The nish
+program's `insert` rose 6.3%, outside that band, and its five runs under each
+build do not overlap (15,493–16,954 ns against 16,996–17,955 ns); `feed`'s
++3.9% is also outside its band. But the copy, which links the same build,
+rose only 1.5% on `insert`, and the copy's `lookup` rose 4.9%, above its
+3.7% band, with no change to the code it runs. So whether the opt-in costs
+time, and how much, is not settled by this run.
 
 `SQLITE_MAX_EXPR_DEPTH=0` removes the limit, so a deeply enough nested
 expression recurses until the stack overflows and the process dies. Only SQL
@@ -311,6 +684,15 @@ In `tests/run.js`, section `sqlite-link`:
   either fails it.
 - "sqlite-link: NISH_SQLITE_CFLAGS=-DSQLITE_THREADSAFE=1 compiles runtime/sqlite/ alone again, into a new entry, and replaces the default"
   — a builder's option replaces the default rather than joining it.
+- "sqlite-link: the default SQLite keeps its UTF-16 functions: a program declaring sqlite3_column_text16 and sqlite3_errmsg16 links and runs"
+  — `SQLITE_OMIT_UTF16` stays out of the defaults.
+- "sqlite-link: under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, std_sqlite prints its expected output"
+  and "sqlite-link: NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16 links nish/sqlite, reads OMIT_UTF16 1, and answers SQL and cursors (in a read and a write transaction) byte for byte as the default does"
+  — the opt-in builds and answers statements and cursors as the default does.
+- "sqlite-link: under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, a program declaring sqlite3_column_text16 and sqlite3_errmsg16 fails to link on both symbols"
+  — the opt-in removes the UTF-16 functions it says it removes.
+- "sqlite-link: a UTF-16 file the default build wrote reads as UTF-8 there with its cursor refused (SQLITE_SCHEMA), and answers SQLITE_CORRUPT to a prepare under -DSQLITE_OMIT_UTF16"
+  — the cursor refuses a UTF-16 file in the default build, from the file's header; under the opt-in SQLite's prepare refuses it first.
 - "sqlite-link: a program that does not call SQLite compiles no C, adds no entry and links no SQLite symbol"
   — a program that never names SQLite carries none of its code.
 - "sqlite-link: a string constant that names `@sqlite3_open` does not link SQLite"
@@ -318,3 +700,20 @@ In `tests/run.js`, section `sqlite-link`:
   — only a declaration triggers the link, not text in the program.
 - "sqlite-link: the napi addon exports no `sqlite3_` symbol"
   — an addon keeps SQLite's API out of the Node process's namespace.
+
+## WP67 S5: `SqliteError` is an `Error`
+
+`SqliteError` implements `Error`: `name` (`SqliteError`), `message` and a
+`cause` that is always null, since SQLite's result code is where the failure
+starts, then `code` and `extendedCode`. A caller wraps it in a `Failure` and
+reaches it with `findCause`: `tests/link/std_sqlite_cause`
+("link/std_sqlite_cause: exits with 0 and stdout matches expected.out") opens a missing file read-only and finds code
+14 under the caller's link. No other field and no message changed.
+
+`Database.reopenCursor` built its `SqliteError` from the close's code inside
+the branch that narrowed the close's `Err`, the shape WP67 S6's guard
+refuses. It now reads the code out first and builds the error from it, so
+the `SqliteError`'s `code` still carries all the close answered.
+**Untested:** the native adapter's cursor close answers only `SQLITE_OK` or
+`SQLITE_MISUSE` (`unlocked_cursor_close`), and `reopenCursor` passes over
+`SQLITE_MISUSE`, so no run reaches that `Err`.

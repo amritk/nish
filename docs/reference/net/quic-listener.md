@@ -533,14 +533,14 @@ class QuicListener
 | `pool: u8[]` | Unpredictable bytes not yet used, from `poolHead`, and the counter the next block is made from. |
 | `poolHead: i32` | Where the unused bytes of `pool` start: `QUIC_LISTENER_POOL` when it is spent. |
 | `readSlot: QuicKeysSlot` | The INVALID_TOKEN close's keys for reading the client's Initial. |
-| `resetsLimited: i32` | Stateless resets the rate limit held back, which a log or test reads to see the limit working. |
-| `resetsSent: i32` | Stateless resets sent, and ones the rate limit held back. |
+| `resetsLimited: i32` | Stateless resets the rate limit held back, held at 2147483647, which a log or test reads to see the limit working. |
+| `resetsSent: i32` | Stateless resets sent, held at 2147483647. |
 | `seed: u8[]` | The 32 bytes of entropy every unpredictable byte is made from; `release` wipes it. |
 | `spare: QuicListenerAnswer` | What `handle` answers into before it copies the answer out. |
 | `tag: u8[]` | A full HMAC-SHA256 tag, wiped once its 16 bytes are used. |
 | `writeSlot: QuicKeysSlot` | The INVALID_TOKEN close's keys for sealing the server's Initial. |
 | `handle(datagram: u8[], address: u8[], now: i64): QuicListenerAnswer` | `handleWindow` over the whole of `datagram`, into an answer of its own, made with exactly the room its reply takes: for a caller that keeps each answer, at the cost of one `QuicListenerAnswer` a datagram. A carrier makes one answer and calls `handleWindow`. |
-| `handleWindow(datagram: u8[], at: i32, len: i32, address: u8[], now: i64, answer: QuicListenerAnswer): i32` | Decides what to answer a datagram whose first packet no connection owns, `datagram[at .. at + len)`, read where it lies, from `address` (the client's address as the caller's socket reports it, port included) at `now` (the caller's monotonic time in milliseconds), into `answer`, whose arrays are refilled in their own room. Answers `answer.kind`. See the module header for the rules; nothing a peer sends makes it panic, and nothing it does keeps arena memory. A window outside `datagram` is the caller's mistake, and panics. |
+| `handleWindow(datagram: u8[], at: i32, len: i32, address: u8[], now: i64, answer: QuicListenerAnswer): i32` | Decides what to answer a datagram whose first packet no connection owns, `datagram[at .. at + len)`, read where it lies, from `address` (the client's address as the caller's socket reports it, port included) at `now` (the caller's monotonic time in milliseconds), into `answer`, whose arrays are refilled in their own room. Answers `answer.kind`. See the module header for the rules; nothing a peer sends makes it panic, and nothing it does keeps arena memory. A window outside `datagram` is dropped unread, with no reply. |
 | `release(): void` | Ends the listener: wipes the seed and the generator's unused bytes, the tag and the HMAC and HKDF scratch, the INVALID_TOKEN close's Initial secrets and key slots, and `handle`'s spare answer, which holds the last one; `handle` and `handleWindow` then drop every datagram they are handed. The other methods still run, under the zeroed seed, and are the caller's not to call. What `handle` returned is the caller's to wipe. The configuration's keys are not the listener's to wipe: `Http3Server.stop` wipes them with the rest of the server. |
 
 ### QuicListenerAnswer

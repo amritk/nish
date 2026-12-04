@@ -7,6 +7,9 @@ Non-blocking sockets for a program that owns its loop: TCP, UDP, Unix-domain soc
 ```ts
 import {
   NET_LISTEN_RING,
+  NET_LISTEN_RING_SPREAD,
+  NET_LISTEN_RING_WIDE,
+  NET_RING_RESERVE,
   NET_SO_KEEPALIVE,
   NET_SO_RCVBUF,
   NET_SO_SNDBUF,
@@ -32,6 +35,8 @@ import {
   pollModify,
   pollRemove,
   pollWait,
+  pollWaitBatch,
+  pollWaitBatchUs,
   recvFd,
   sendFd,
   tcpAccept,
@@ -166,6 +171,18 @@ Stop watching `fd`.
 <scalar-card title="poll​Wait" icon="phosphor/regular/function" href="#pollwait">
 
 Wait until a watched descriptor is ready or the timeout passes, and write one pair per ready descriptor: `ready[2k]` its token and `ready[2k + 1]` its events, `1` readable and `2` writable, with `4` added for a hang-up or an error.
+
+</scalar-card>
+
+<scalar-card title="poll​Wait​Batch" icon="phosphor/regular/function" href="#pollwaitbatch">
+
+Wait as `pollWait` does for the first event, and then, on a loop holding a `NET_LISTEN_RING` listener's slots, up to `maxWaitMs` more for `minEvents` pairs: one io_uring enter that returns when they are in or the window ends, whichever is first.
+
+</scalar-card>
+
+<scalar-card title="poll​Wait​Batch​Us" icon="phosphor/regular/function" href="#pollwaitbatchus">
+
+`pollWaitBatch` with the window in microseconds.
 
 </scalar-card>
 
@@ -304,7 +321,7 @@ leaves a datagram unread, loses nothing.
 
 </scalar-detail>
 
-The rules: https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#nishnet-addresses-non-blocking-tcp-and-udp-and-the-readiness-loop
+The rules: [`nish:net`: addresses, non-blocking TCP and UDP, and the readiness loop](language/builtins.md#nishnet-addresses-non-blocking-tcp-and-udp-and-the-readiness-loop)
 
 ## Functions
 
@@ -547,7 +564,7 @@ One of the `NET_*` option ids.
 <scalar-field name="value" type="i32" required>
 
 `0` or `1` for the switches, a byte count for the buffer
-  sizes.
+  sizes, a connection count for `NET_RING_RESERVE`.
 
 </scalar-field>
 
@@ -555,7 +572,10 @@ One of the `NET_*` option ids.
 
 `0`, or the failure: `-9` for a closed descriptor, `-88` for one
   that is not a socket, `-22` for any other `option`, and `-95` for
-  `NET_TCP_QUICKACK` off Linux.
+  `NET_TCP_QUICKACK` off Linux. `NET_RING_RESERVE` answers, in this
+  order, `-95` for a live slot handle and `-9` for a closed one whatever
+  the count, `-22` for a negative count, `-95` for any other descriptor
+  that is not a ring listener, and `-28` past the set's rings.
 
 </scalar-field>
 
@@ -916,6 +936,132 @@ The count of pairs, at most `ready.length / 2` and at most 64
 
 </scalar-field>
 
+### pollWaitBatch
+
+Wait as `pollWait` does for the first event, and then, on a loop holding
+a `NET_LISTEN_RING` listener's slots, up to `maxWaitMs` more for
+`minEvents` pairs: one io_uring enter that returns when they are in or
+the window ends, whichever is first. Where the ring cannot wait with a
+timeout, `minEvents` is checked once per slice of `maxWaitMs / 8`
+rounded up instead. An idle loop is not woken every `maxWaitMs`.
+`pollWaitBatchUs` takes the window in microseconds.
+A descriptor that becomes ready during the second wait is reported at
+most `maxWaitMs` late. A loop with no ring listener, and Darwin, answer
+as `pollWait` does.
+
+```ts
+const pollWaitBatch: (
+  loop: i32,
+  ready: i32[],
+  timeoutMs: i32,
+  minEvents: i32,
+  maxWaitMs: i32,
+) => i32
+```
+
+<scalar-field name="loop" type="i32" required>
+
+The loop.
+
+</scalar-field>
+
+<scalar-field name="ready" type="i32[]" required>
+
+The array the pairs are written into; its length caps the
+  batch.
+
+</scalar-field>
+
+<scalar-field name="timeoutMs" type="i32" required>
+
+The most milliseconds to wait for the first event; any
+  negative number waits forever.
+
+</scalar-field>
+
+<scalar-field name="minEvents" type="i32" required>
+
+The pairs a batch waits for once the first is in.
+
+</scalar-field>
+
+<scalar-field name="maxWaitMs" type="i32" required>
+
+The most milliseconds the batch waits after the first
+  event.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+The count of pairs, at most `ready.length / 2` and at most 64,
+  `0` on a timeout, or `-22` for a `ready` shorter than 2.
+
+</scalar-field>
+
+### pollWaitBatchUs
+
+`pollWaitBatch` with the window in microseconds. Waits as `pollWait`
+does for the first event, and then, on a loop holding a
+`NET_LISTEN_RING` listener's slots, up to `maxWaitUs` more for
+`minEvents` pairs: one io_uring enter whose minimum is the completions
+still missing and whose timeout is carried to the nanosecond, so a
+window shorter than a millisecond costs one enter and no sleep when work
+is already queued. Where the ring cannot wait with a timeout, the window
+is slept in slices of `maxWaitUs / 8` rounded up to whole milliseconds.
+An idle loop is not woken every `maxWaitUs`. A loop with no ring
+listener, and Darwin, answer as `pollWait` does.
+
+```ts
+const pollWaitBatchUs: (
+  loop: i32,
+  ready: i32[],
+  timeoutMs: i32,
+  minEvents: i32,
+  maxWaitUs: i32,
+) => i32
+```
+
+<scalar-field name="loop" type="i32" required>
+
+The loop.
+
+</scalar-field>
+
+<scalar-field name="ready" type="i32[]" required>
+
+The array the pairs are written into; its length caps the
+  batch.
+
+</scalar-field>
+
+<scalar-field name="timeoutMs" type="i32" required>
+
+The most milliseconds to wait for the first event; any
+  negative number waits forever.
+
+</scalar-field>
+
+<scalar-field name="minEvents" type="i32" required>
+
+The pairs a batch waits for once the first is in.
+
+</scalar-field>
+
+<scalar-field name="maxWaitUs" type="i32" required>
+
+The most microseconds the batch waits after the first
+  event.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+The count of pairs, at most `ready.length / 2` and at most 64,
+  `0` on a timeout, or `-22` for a `ready` shorter than 2.
+
+</scalar-field>
+
 ### recvFd
 
 Read at most `len` bytes into `buf[off, off + len)` from the Unix socket
@@ -1178,6 +1324,12 @@ answers the errno. A listener whose rings fail for want of descriptors or
 memory serves descriptors itself, and a later listener asks again. Off
 Linux the flag is accepted and does nothing.
 
+Flag 16, `NET_LISTEN_RING_WIDE`, with flag 8, makes each ring hold as
+many slots as `RLIMIT_NOFILE` allows, up to 65,536 rather than 16,384.
+Flag 32, `NET_LISTEN_RING_SPREAD`, with flags 8 and 1, accepts from
+eight `SO_REUSEPORT` listeners of the port, eight accept queues for a
+burst of connections rather than one.
+
 ```ts
 const tcpListenFlags: (
   host: string,
@@ -1208,14 +1360,15 @@ The length of the accept queue.
 <scalar-field name="flags" type="i32" required>
 
 The sum of the flags: `3` is both, `5` and `7` steer, `8`
-  accepts into rings, and `0` is `tcpListen` exactly.
+  accepts into rings, `24` into wide ones, and `0` is `tcpListen` exactly.
 
 </scalar-field>
 
 <scalar-field name="returns" type="i32">
 
 The listener's descriptor or the failure: `-22` for any other
-  bit, a negative `flags`, or flag 4 without 1, before a socket is made;
+  bit, a negative `flags`, flag 4 without 1, flag 16 without 8, or flag
+  32 without 8 and 1, before a socket is made;
   `-95` for flag 4 off Linux; `-23` once the process has opened 31 ring
   listeners, closed or not.
 
@@ -1579,6 +1732,46 @@ The array the two descriptors are written into, as `fds[0]`
 `NET_LISTEN_RING: i32`
 
 `tcpListenFlags` flag 8: accept into io_uring slots instead of descriptors.
+
+</scalar-card>
+
+<scalar-card title="NET_​LISTEN_​RING_​SPREAD" icon="phosphor/regular/hash">
+
+`NET_LISTEN_RING_SPREAD: i32`
+
+`tcpListenFlags` flag 32, with flags 8 and 1: the rings accept from eight `SO_REUSEPORT` listeners of the port.
+
+</scalar-card>
+
+<scalar-card title="NET_​LISTEN_​RING_​WIDE" icon="phosphor/regular/hash">
+
+`NET_LISTEN_RING_WIDE: i32`
+
+`tcpListenFlags` flag 16, with flag 8: rings of up to 65,536 slots rather than 16,384.
+
+</scalar-card>
+
+<scalar-card title="NET_​RING_​RESERVE" icon="phosphor/regular/hash">
+
+`NET_RING_RESERVE: i32`
+
+A ring listener's reserve, option id 6: `value` connections' worth of io_uring rings made
+now, their buffers and slot records written, so a burst of up to `value` connections lands
+in memory the process already holds. About 2.3 MiB a ring at 1,024 slots and 4.1 MiB at
+16,384, from the call on. `-95` for a connection's slot handle whatever the count, then `-22`
+for a negative count, `-95` for a socket that is not a `NET_LISTEN_RING` listener, and `-28`
+past the set's most rings, with none made. A failure part way (`-12`, `-24`, or under
+`--sandbox` `-28` once its premade rings are spent) keeps the rings made. Without it, rings
+are made as connections arrive.
+
+<scalar-code-group>
+
+```ts example.ts
+const l: i32 = tcpListenFlags("0.0.0.0", 8080, 4096, NET_LISTEN_RING)
+netSetOption(l, NET_RING_RESERVE, 10000) // -95 where rings are refused: serve anyway
+```
+
+</scalar-code-group>
 
 </scalar-card>
 

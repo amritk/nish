@@ -1,0 +1,1 @@
+main.ts:10:15: error: this call breaks `toFixed`'s contract: `digits < 0` holds for `digits = -1`

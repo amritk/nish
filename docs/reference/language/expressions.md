@@ -605,8 +605,10 @@ path or resize the array, and a path fact ends at:
     `push` or `pop` the array or store a new value in the field, and a `pop`
     through a second holder of the same array is a call too
     (`arr_path_callee_pop`, `arr_path_callee_string`, `arr_path_alias_shrink`).
-    `charCodeAt` and the builtin `toI32` call nothing, as they do for a
-    local; what else a call may do is its summary, below.
+    `charCodeAt` and the builtin `toI32`, `toI64`, `toU32` and `toU64` call
+    nothing, as they do for a local (`std_bytes_write_window_proved`: a
+    `toU32` argument keeps the length its window is proven by); what else a
+    call may do is its summary, below.
 
 A path is never built through a link whose **declared** type is nullable —
 the root's included — whatever a guard narrowed it to, and neither is one
@@ -748,12 +750,23 @@ Three consequences, each of them a rule:
   (`arr_ref_alias_clone`). A loop is checked as a whole, because a
   `push` at the bottom of the body reaches a reference taken at the top on the
   next pass. `ps.push(ps[i])` is refused for the same reason, in one message of
-  its own (`reject_arr_element_push_self`).
+  its own (`reject_arr_element_push_self`), and so are an element read as an
+  argument, element or property before a later one that pushes to its array,
+  `sum(ps[0], grow(ps))` (`reject_element_operand_order`), and a field store
+  into an element whose right side does, `ps[0].x = grow(ps)` (NL2848,
+  `reject_element_store_moves`).
 
 The rule rejects some programs that would have been safe — a call is taken to
 mutate every mutable array it is handed, because whether the callee pushes is a
 whole-program question the checker does not answer. `readonly T[]` is how a
 signature promises it does not.
+
+It also misses a push the call is not handed the array for: a method that
+pushes to `this.ps`, called while a reference into `this.ps` is held, or a
+call handed an object that holds the array. A field store into the element
+is safe whichever way (`tests/cases/cg_sec_element_store_moves`); a held
+reference read afterwards is not yet refused
+([codegen.md](../../security/codegen.md), CG-15).
 
 ## Fixed-length array fields are stored inline
 

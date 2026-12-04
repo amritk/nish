@@ -26,6 +26,7 @@ import {
   WebTransport,
   WebTransportConfig,
   WebTransportWaiting,
+  openWebTransport,
   wtCodeFromHttp3,
   wtCodeToHttp3,
 } from "nish/net/webtransport";
@@ -56,6 +57,12 @@ const serve = (h3: Http3Connection): void => {
 </scalar-code-group>
 
 <scalar-grid cols="2">
+
+<scalar-card title="open​Web​Transport" icon="phosphor/regular/function" href="#openwebtransport">
+
+A layer as `new WebTransport(config, h3)` makes one, with a cap out of range, which that constructor panics on, and a connection with WebTransport off, over which that constructor's layer would refuse every session, answered as an `Err`.
+
+</scalar-card>
 
 <scalar-card title="wt​Code​From​Http3" icon="phosphor/regular/function" href="#wtcodefromhttp3">
 
@@ -231,6 +238,38 @@ code is ported from either.
 
 ## Functions
 
+### openWebTransport
+
+A layer as `new WebTransport(config, h3)` makes one, with a cap out of
+range, which that constructor panics on, and a connection with WebTransport
+off, over which that constructor's layer would refuse every session,
+answered as an `Err`.
+
+```ts
+const openWebTransport: (
+  config: WebTransportConfig,
+  h3: Http3Connection,
+) => Result<WebTransport, string>
+```
+
+<scalar-field name="config" type="WebTransportConfig" required>
+
+The caps, as the constructor reads them; kept, not copied.
+
+</scalar-field>
+
+<scalar-field name="h3" type="Http3Connection" required>
+
+The connection the layer reads and writes, kept for the layer's life.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;WebTransport, string&gt;">
+
+`Ok` with the layer, or `Err` saying which cap is out of range or that `h3` has WebTransport off.
+
+</scalar-field>
+
 ### wtCodeFromHttp3
 
 The application code an HTTP/3 `code` carries, or -1 when it is outside the range, or one of its greased
@@ -290,15 +329,15 @@ class WebTransport
 
 | Member | |
 | --- | --- |
-| `new WebTransport(config: WebTransportConfig, h3: Http3Connection)` | The WebTransport layer of `h3`, whose `Http3Config` must have `webtransportSessions` above 0. A cap out of range panics. |
+| `new WebTransport(config: WebTransportConfig, h3: Http3Connection)` | The WebTransport layer of `h3`, one session for each of its `Http3Config`'s `webtransportSessions`. Over a connection with WebTransport off (0) the layer has no sessions and answers every request for one 501, as for a `:protocol` it does not serve; `openWebTransport` answers that as an `Err`. A cap out of range panics, a contract of this constructor: `openWebTransport` answers it as an `Err`. |
 | `appCode: i64` | The WebTransport code `errorCode` maps to (`wtCodeFromHttp3`), or -1 when it maps to none; for WT_CLOSED, `errorCode` itself. |
 | `bidirectional: boolean` | WT_STREAM's kind, and whether WT_CLOSED came from the client. |
 | `closedByPeer: boolean` | Whether the last WT_CLOSED came from the client: its CLOSE capsule, its FIN, or a reset the client sent; false when this side ended the session, including when it reset the stream for a malformed capsule or a FIN inside one. |
 | `config: WebTransportConfig` | The caps this layer was made with; the arrays they size are made by the constructor. |
-| `data: u8[]` | The buffer the window of WT_DATAGRAM, WT_STREAM_DATA and WT_CLOSED lies in: this layer's own datagram buffer, the `Http3Connection`'s `data`, or this layer's store of CLOSE reasons. Valid until the next call. |
+| `data: u8[]` | The buffer the window of WT_DATAGRAM, WT_STREAM_DATA and WT_CLOSED lies in: this layer's own datagram buffer, the `Http3Connection`'s `data`, or the session's own store of its CLOSE reason. Valid until the next call. |
 | `datagramsDropped: i32` | Counters for a log or a test, each saturating: datagrams dropped, sessions refused here, streams refused. |
-| `datagramsIn: i32[]` | Counters for a log or a rate cap, each saturating: datagrams in and out. |
-| `datagramsOut: i32[]` | How many datagrams each session sent, saturating at 2^31 - 1; zeroed when a session is asked for. |
+| `datagramsIn: i32[]` | Counters for a log or a rate cap, each saturating: datagrams in and out. Read-only: copied from the session at each event. |
+| `datagramsOut: i32[]` | How many datagrams each session sent, saturating at 2^31 - 1; zeroed when a session is asked for. Read-only: copied from the session at each event. |
 | `dataLength: i32` | How many bytes the last event's window has. |
 | `dataStart: i32` | Where the last event's window starts in `data`. |
 | `errorCode: i64` | The HTTP/3 code of the last WT_STREAM_RESET or WT_STREAM_STOPPED, or the 32-bit code of the last WT_CLOSED's CLOSE capsule (0 when the session ended without one). |
@@ -307,10 +346,10 @@ class WebTransport
 | `session: i32` | The last event's session index, and its window onto `data`. |
 | `sessionAt: i32[]` | The session whose CONNECT stream the slot holds, or -1. |
 | `sessionId: i64` | The last event's session ID, stream, and codes. |
-| `sessionIds: i64[]` | Each session's ID, its CONNECT stream's ID, by session index; -1 for a free index. |
+| `sessionIds: i64[]` | Each session's ID, its CONNECT stream's ID, by session index; -1 for a free index. Read-only: copied from the session at each event. |
 | `sessionsRefused: i32` | How many requests for a session this layer answered with a 400, 429 or 501, or `refuse` refused. |
 | `stream: i64` | The stream ID of the last event about a stream: the client's or this side's stream, or the session's CONNECT stream; a WT_DATAGRAM leaves it as it was. |
-| `streamCount: i32[]` | How many streams each session holds, the client's and this side's together, up to `maxStreams`; a stream stops counting once both of its sides are over. |
+| `streamCount: i32[]` | How many streams each session holds, the client's and this side's together, up to `maxStreams`; a stream stops counting once both of its sides are over. Read-only: copied from the session at each event. |
 | `waiting: WebTransportWaiting` | The streams waiting for a session. |
 | `accept(id: i64): i32` | Accepts session `id` with a 200 (draft-02 §3.2): its datagrams and streams reach the program from now on, the streams that waited for it first. Answers 0, H3_AGAIN when the response does not fit yet, or H3_CLOSED for one that is not a session asked for. |
 | `close(id: i64, code: i64, buf: u8[], off: i32, len: i32): i32` | Closes session `id` (draft-02 §5): CLOSE_WEBTRANSPORT_SESSION with the application's `code` and the reason `buf[off .. off + len)`, at most 1024 bytes of UTF-8, then the FIN; every stream of the session is reset with WT_SESSION_GONE. Answers 0; H3_INVALID for a reason too long; H3_AGAIN while the CONNECT stream has no room for the capsule, and WT_WRITABLE then names it; or H3_CLOSED. |
@@ -324,7 +363,7 @@ class WebTransport
 | `resetStream(id: i64, code: i64): i32` | Resets this side of session stream `id` with the application's `code` (mapped, `wtCodeToHttp3`). |
 | `sendDatagram(id: i64, buf: u8[], off: i32, len: i32): i32` | Sends `buf[off .. off + len)` as an HTTP datagram of session `id` (RFC 9297 §2.1): its quarter stream ID, then the payload, one QUIC DATAGRAM frame, never sent again if lost. Answers 0; H3_TOO_LARGE past `maxDatagramPayload`; H3_AGAIN while QUIC's queue is full; or H3_CLOSED for a session not accepted. |
 | `stopSending(id: i64, code: i64): i32` | Asks the client to stop its side of session stream `id` with the application's `code`, and drops what it sends. |
-| `write(id: i64, buf: u8[], off: i32, len: i32, fin: boolean): i32` | Writes up to `len` bytes of `buf` from `off` to session stream `id`, with its FIN when `fin` and all were taken. Answers how many it took, or H3_AGAIN, or H3_CLOSED (see `Http3Connection.writeStream`). |
+| `write(id: i64, buf: u8[], off: i32, len: i32, fin: boolean): i32` | Writes up to `len` bytes of `buf` from `off` to session stream `id`, with its FIN when `fin` and all were taken. Answers how many it took, or H3_AGAIN, or H3_CLOSED (see `Http3Connection.writeStream`). A window outside `buf` answers H3_INVALID, whatever stream `id` names. |
 
 ### WebTransportConfig
 
@@ -357,7 +396,7 @@ class WebTransportWaiting
 
 | Member | |
 | --- | --- |
-| `new WebTransportWaiting(size: i32)` | Makes an empty room, its hash salted with 4 bytes from `crypto.getRandomValues`. |
+| `new WebTransportWaiting(size: i32)` | Makes an empty room. Its hash is salted with 4 bytes from `crypto.getRandomValues`, drawn by the first `add`, so a room that no stream ever waits in draws nothing; `add` answers false while the source fails. |
 | `count: i32` | How many streams are waiting now. |
 
 ## Limits

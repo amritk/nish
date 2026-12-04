@@ -288,12 +288,16 @@ for (const args of [
 
 const sha256 = (file) => createHash("sha256").update(fs.readFileSync(file)).digest("hex")
 
+// Like the real one under `-f`, a missing file exits 22 and, when `-w` asks for
+// `%{http_code}`, prints 404. A file with a `<name>.flaky` beside it holding a
+// count N fails its next N fetches as a broken CDN does (status 618), and then
+// serves.
 const fakeCurl = `#!/bin/sh
-out=""; url=""; head=""
+out=""; url=""; head=""; fmt=""
 while [ $# -gt 0 ]; do
   case "$1" in
     -o) out="$2"; shift 2 ;;
-    -w) shift 2 ;;
+    -w) fmt="$2"; shift 2 ;;
     -*I*) head=1; shift ;;
     -*) shift ;;
     *) url="$1"; shift ;;
@@ -302,20 +306,35 @@ done
 printf '%s\\n' "$url" >> "$CURL_LOG"
 if [ -n "$head" ]; then printf 'https://github.com/amritk/nish/releases/tag/v9.9.9'; exit 0; fi
 file="$FIXTURES/\${url#https://github.com/amritk/nish/releases/download/}"
-[ -f "$file" ] || exit 22
+code() { [ "$fmt" = '%{http_code}' ] && printf '%s' "$1"; exit 22; }
+if [ -f "$file.flaky" ] && n="$(cat "$file.flaky")" && [ "$n" -gt 0 ]; then
+  echo $((n - 1)) > "$file.flaky"
+  code 618
+fi
+[ -f "$file" ] || code 404
 cp "$file" "$out"
 `
 
 // A stand-in `gh` too, because the real one is on PATH here and in CI and its
 // answer would depend on who is signed in. What it does is read from `gh-mode`
 // in the sandbox: `signed-out` (the default, so no other test checks an
-// attestation), `old` (signed in, but its `attestation verify` lacks a flag
-// install.sh needs), `pass` and `fail`. Every call is logged to `gh.log`.
+// attestation: no token, so `auth token` fails too), `old` (signed in, but its
+// `attestation verify` lacks a flag install.sh needs), `pass` and `fail`, and
+// two whose token is there but whose `auth status` fails as a dropped API
+// request would: `flaky` once and then passes, `down` every time. Every call is
+// logged to `gh.log`.
 const fakeGh = `#!/bin/sh
 printf '%s\\n' "$*" >> "$GH_LOG"
 mode="$(cat "$GH_MODE")"
 case "$1 $2" in
-  "auth status") [ "$mode" = signed-out ] && exit 1; exit 0 ;;
+  "auth token") [ "$mode" = signed-out ] && exit 1; echo stand-in-token; exit 0 ;;
+  "auth status")
+    [ "$mode" = signed-out ] && exit 1
+    if [ "$mode" = down ] || { [ "$mode" = flaky ] && [ ! -e "$GH_MODE.tried" ]; }; then
+      : > "$GH_MODE.tried"
+      echo "stand-in gh: error connecting to api.github.com" >&2; exit 1
+    fi
+    exit 0 ;;
   "attestation verify")
     case " $* " in
       *" --help "*)
@@ -323,7 +342,7 @@ case "$1 $2" in
           echo "--repo --signer-workflow --source-ref --deny-self-hosted-runners"; fi
         exit 0 ;;
     esac
-    [ "$mode" = pass ] && exit 0
+    { [ "$mode" = pass ] || [ "$mode" = flaky ]; } && exit 0
     echo "stand-in gh: no matching attestation" >&2; exit 1 ;;
 esac
 exit 1
@@ -411,6 +430,68 @@ check(`install.sh derives an asset for this machine (${hostAsset || "none"})`, h
   check(
     "install.sh refuses a release with no SHA256SUMS and no pinned digest, without running it",
     refused(box, r) && r.stderr.includes("publishes no SHA256SUMS"),
+    told(box, r)
+  )
+  // A 404 is the release's answer, not the network's: asked once, not retried.
+  check(
+    "install.sh asks for a SHA256SUMS that answers 404 once, without retrying",
+    curled(box)
+      .split("\n")
+      .filter((u) => u.endsWith("/SHA256SUMS")).length === 1,
+    told(box, r)
+  )
+}
+
+// A SHA256SUMS fetch that fails twice the way GitHub's release CDN sometimes
+// does (an HTTP 618 here; a 5xx or a dropped connection alike) and then serves.
+// With no retry this was refused as "publishes no SHA256SUMS" and turned a CI
+// shard's seed fetch red.
+{
+  const box = installSandbox("9.9.9")
+  fs.writeFileSync(path.join(box.release, "SHA256SUMS"), `${sha256(box.tarball)}  ${box.name}.tar.gz\n`)
+  fs.writeFileSync(path.join(box.release, "SHA256SUMS.flaky"), "2")
+  const r = install(box, ["9.9.9", "--dir", box.home])
+  const v = spawnSync(path.join(box.home, "bin", "nish"), ["--version"], { encoding: "utf8" })
+  check(
+    "install.sh retries a SHA256SUMS fetch that fails twice with a non-404 status, and installs",
+    r.status === 0 &&
+      v.stdout.trim() === "nish 9.9.9" &&
+      curled(box)
+        .split("\n")
+        .filter((u) => u.endsWith("/SHA256SUMS")).length === 3,
+    `${told(box, r)}\ninstalled --version: ${v.stdout}${v.stderr}`
+  )
+}
+
+// One that fails every try is refused, and as a failed download -- not as a
+// release with no SHA256SUMS, which it may well have.
+{
+  const box = installSandbox("9.9.9")
+  fs.writeFileSync(path.join(box.release, "SHA256SUMS"), `${sha256(box.tarball)}  ${box.name}.tar.gz\n`)
+  fs.writeFileSync(path.join(box.release, "SHA256SUMS.flaky"), "99")
+  const r = install(box, ["9.9.9", "--dir", box.home])
+  check(
+    "install.sh refuses a SHA256SUMS that fails 3 tries as a failed download, not as a missing one",
+    refused(box, r) &&
+      r.stderr.includes("after 3 tries") &&
+      !r.stderr.includes("publishes no SHA256SUMS") &&
+      !curled(box).includes(".tar.gz"),
+    told(box, r)
+  )
+}
+
+// The tarball is retried the same way.
+{
+  const box = installSandbox("9.9.9")
+  fs.writeFileSync(path.join(box.release, "SHA256SUMS"), `${sha256(box.tarball)}  ${box.name}.tar.gz\n`)
+  fs.writeFileSync(`${box.tarball}.flaky`, "1")
+  const r = install(box, ["9.9.9", "--dir", box.home])
+  check(
+    "install.sh retries a tarball download that fails once with a non-404 status, and installs",
+    r.status === 0 &&
+      curled(box)
+        .split("\n")
+        .filter((u) => u.endsWith(".tar.gz")).length === 2,
     told(box, r)
   )
 }
@@ -567,6 +648,45 @@ for (const [mode, reason] of [
   check(
     "install.sh with NISH_REQUIRE_ATTESTATION=1 installs a release whose attestation gh accepts",
     r.status === 0 && ran(box) && r.stdout.includes("verified:"),
+    `${told(box, r)}\ngh:\n${ghCalls(box)}`
+  )
+}
+// A token whose `gh auth status` fails because GitHub's API did not answer is
+// not "signed out": one failure is tried again and the release is checked and
+// installed, and three in a row refuse it, quoting gh, not calling it signed out.
+{
+  const box = installSandbox("9.9.9")
+  withSums(box)
+  ghMode(box, "flaky")
+  const r = install(box, ["9.9.9", "--dir", box.home], { NISH_REQUIRE_ATTESTATION: "1" })
+  const statuses = ghCalls(box)
+    .split("\n")
+    .filter((call) => call === "auth status").length
+  check(
+    "install.sh with NISH_REQUIRE_ATTESTATION=1 tries gh auth status again after a failure, then checks and installs",
+    r.status === 0 && ran(box) && r.stdout.includes("verified:") && statuses === 2,
+    `${told(box, r)}\ngh:\n${ghCalls(box)}`
+  )
+}
+{
+  const box = installSandbox("9.9.9")
+  withSums(box)
+  ghMode(box, "down")
+  const r = install(box, ["9.9.9", "--dir", box.home], { NISH_REQUIRE_ATTESTATION: "1" })
+  const statuses = ghCalls(box)
+    .split("\n")
+    .filter((call) => call === "auth status").length
+  check(
+    "install.sh with NISH_REQUIRE_ATTESTATION=1 refuses after gh auth status fails 3 times, quoting gh, without running it",
+    refused(box, r) &&
+      r.stderr.includes("NISH_REQUIRE_ATTESTATION=1 refuses") &&
+      r.stderr.includes("failed 3 times") &&
+      r.stderr.includes("error connecting to api.github.com") &&
+      !r.stderr.includes("not signed in") &&
+      statuses === 3 &&
+      !ghCalls(box)
+        .split("\n")
+        .some((call) => call.startsWith("attestation verify ") && call !== "attestation verify --help"),
     `${told(box, r)}\ngh:\n${ghCalls(box)}`
   )
 }

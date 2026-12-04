@@ -1,0 +1,1 @@
+main.ts:9:23: error: this call breaks `Response.bytes`'s contract: `len > buf.length - off` holds for `off = 3, buf.length = 4, len = 2`

@@ -1,0 +1,6 @@
+{"functions":[
+{"name":"scale","symbol":"scale","module":"tests/link/caller_contract_const_module/main.ts","line":14,"panics":[{"kind":"panic","line":16,"column":5,"proven":true}]},
+{"name":"clamp","symbol":"clamp","module":"tests/link/caller_contract_const_module/main.ts","line":21,"panics":[{"kind":"panic","line":23,"column":5,"proven":true}]},
+{"name":"main","symbol":"nish_main","module":"tests/link/caller_contract_const_module/main.ts","line":28,"panics":[{"kind":"oom","line":29,"column":15,"allowed":true},{"kind":"contract","line":29,"column":18,"proven":true},{"kind":"oom","line":30,"column":15,"allowed":true},{"kind":"contract","line":30,"column":18,"proven":true}]},
+{"name":"done","symbol":"done","module":"tests/link/caller_contract_const_module/done.ts","line":1,"panics":[]}
+]}

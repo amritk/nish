@@ -316,8 +316,10 @@ class ShmError
 | Member | |
 | --- | --- |
 | `new ShmError(code: i32)` | The error for one errno, with its text: `strerror`'s, except that 95 (`SHM_UNSUPPORTED` negated) reads "not supported on this platform". |
+| `readonly cause: Error \| null` | Always null: the errno is where the failure starts. |
 | `code: i32` | The errno, positive: `SHM_NOT_FOUND`, `SHM_EXISTS` and the rest. |
 | `message: string` | What it means, such as `File exists`. |
+| `readonly name: string` | The class's name, `ShmError`. |
 
 ## Constants
 

@@ -48,10 +48,12 @@ import {
   QuicConnection,
   QuicServerConfig,
   QuicStreamData,
+  quicConnConfigFits,
   quicConnResetTokenInto,
   quicStatelessResetToken,
   quicWorkerByte,
   quicWorkerCheck,
+  quicWorkerFault,
 } from "nish/net/quic";
 ```
 
@@ -59,13 +61,14 @@ import {
 
 ```ts example.ts
 import { QuicConnection, QuicServerConfig } from "nish/net/quic";
-import { tlsSignEcdsaP256 } from "nish/net/tls";
+import { TlsKeySigner } from "nish/net/tls";
 
+const signer = new TlsKeySigner(config.signatureScheme);  // config: QuicServerConfig; P-256 or RSA-PSS
 const conn = new QuicConnection(config, entropy);   // entropy: QUIC_CONN_ENTROPY_SIZE random bytes
 conn.receiveWindow(buf, off, len, now);              // every datagram the client sends; now in ms
 const input: u8[] | null = conn.signatureInput();
 if (input !== null) {
-  const signature: u8[] | null = tlsSignEcdsaP256(key, input);   // key: Secret<u8[]>
+  const signature: u8[] | null = signer.sign(key, input);   // key: Secret<u8[]>, the leaf's own key
   if (signature !== null) { conn.sign(signature); }
 }
 let n: i32 = conn.takeDatagramInto(out, 0, now);     // out: at least QUIC_CONN_DATAGRAM_SIZE bytes
@@ -78,6 +81,12 @@ let id: i64 = conn.nextStreamEvent();                 // a stream with news: rea
 </scalar-code-group>
 
 <scalar-grid cols="2">
+
+<scalar-card title="quic​Conn​Config​Fits" icon="phosphor/regular/function" href="#quicconnconfigfits">
+
+Whether the configuration's limits are ones this module can honour: a `QuicConnection` made under one it cannot closes with INTERNAL_ERROR before it reads anything, and gets no stream or datagram buffers.
+
+</scalar-card>
 
 <scalar-card title="quic​Conn​Reset​Token​Into" icon="phosphor/regular/function" href="#quicconnresettokeninto">
 
@@ -99,7 +108,13 @@ The byte a server writes at the start of every connection ID it issues: `config.
 
 <scalar-card title="quic​Worker​Check" icon="phosphor/regular/function" href="#quicworkercheck">
 
-Panics, with the pair in the message, unless `config`'s worker fields are both unset (`workerIndex` -1 and `workerCount` 0) or name a worker of a steered group (0 <= k < N <= 255).
+Panics, with the pair in the message, when `quicWorkerFault` finds one.
+
+</scalar-card>
+
+<scalar-card title="quic​Worker​Fault" icon="phosphor/regular/function" href="#quicworkerfault">
+
+Why `config`'s worker fields are not a pair a server can run under, or "" when they are both unset (`workerIndex` -1 and `workerCount` 0) or name a worker of a steered group (0 <= k < N <= 255).
 
 </scalar-card>
 
@@ -374,6 +389,30 @@ names carry the `quicConn` prefix (`docs/wp26-stdlib.md` §3e).
 
 ## Functions
 
+### quicConnConfigFits
+
+Whether the configuration's limits are ones this module can honour: a
+`QuicConnection` made under one it cannot closes with INTERNAL_ERROR before
+it reads anything, and gets no stream or datagram buffers.
+
+```ts
+const quicConnConfigFits: (
+  config: QuicServerConfig,
+) => boolean
+```
+
+<scalar-field name="config" type="QuicServerConfig" required>
+
+The server configuration a connection would be made under.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+Whether a `QuicConnection` under `config` can run.
+
+</scalar-field>
+
 ### quicConnResetTokenInto
 
 `quicStatelessResetToken` of the ID `cid[at .. at + length)` into
@@ -390,7 +429,7 @@ const quicConnResetTokenInto: (
   length: i32,
   out: u8[],
   outAt: i32,
-) => void
+) => boolean
 ```
 
 <scalar-field name="mac" type="HmacSha256Scratch" required>
@@ -432,6 +471,13 @@ Where the 16-byte token goes; bytes that would fall past its end are not written
 <scalar-field name="outAt" type="i32" required>
 
 Where in `out` the token starts.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+`true` once the token is written; `false`, writing nothing, when
+  `cid[at .. at + length)` lies outside `cid`.
 
 </scalar-field>
 
@@ -494,10 +540,11 @@ The worker index k, from 0 to 254, or -1 when the IDs carry no worker.
 
 ### quicWorkerCheck
 
-Panics, with the pair in the message, unless `config`'s worker fields are
-both unset (`workerIndex` -1 and `workerCount` 0) or name a worker of a
-steered group (0 <= k < N <= 255). `QuicListener` calls it when it is built,
-before it reads a datagram, so an `Http3Server` panics through its listener.
+Panics, with the pair in the message, when `quicWorkerFault` finds one.
+`QuicListener` calls it when it is built, before it reads a datagram, so
+an `Http3Server` panics through its listener; a caller that ran
+`quicWorkerFault` on the same configuration and left on a fault has
+proved it cannot.
 
 ```ts
 const quicWorkerCheck: (config: QuicServerConfig) => void
@@ -506,6 +553,30 @@ const quicWorkerCheck: (config: QuicServerConfig) => void
 <scalar-field name="config" type="QuicServerConfig" required>
 
 The configuration whose `workerIndex` and `workerCount` are checked.
+
+</scalar-field>
+
+### quicWorkerFault
+
+Why `config`'s worker fields are not a pair a server can run under, or ""
+when they are both unset (`workerIndex` -1 and `workerCount` 0) or name a
+worker of a steered group (0 <= k < N <= 255). A caller that ran it and
+left on a fault has made `quicWorkerCheck`'s check (the fault contract,
+`src/fault-contract.ts`).
+
+```ts
+const quicWorkerFault: (config: QuicServerConfig) => string
+```
+
+<scalar-field name="config" type="QuicServerConfig" required>
+
+The configuration whose `workerIndex` and `workerCount` are read.
+
+</scalar-field>
+
+<scalar-field name="returns" type="string">
+
+"" for a valid pair, else the message naming it.
 
 </scalar-field>
 

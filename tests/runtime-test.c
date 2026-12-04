@@ -59,6 +59,7 @@ nish_str *nish_str_from_f64(double);
 #define NISH_F64_MAX 32
 int nish_f64_format(double, char[NISH_F64_MAX]);
 int32_t nish_json_put_f64(uint8_t *, int32_t, int32_t, double);
+int32_t nish_json_put_string(uint8_t *, int32_t, int32_t, const uint8_t *, int64_t, int64_t);
 int64_t nish_str_index_of(const nish_str *, const nish_str *);
 double nish_random(void);
 /* runtime-parallel.c. Declared here like every other symbol this file calls:
@@ -79,9 +80,9 @@ void *nish_guard_keep(void *old, const void *s);
 void *nish_cross_keep(void *v, uint64_t esize, uint64_t mark);
 void nish_cross_begin(void *state, void **list);
 void nish_cross_end(void *state);
-nish_str *nish_read_file(const nish_str *);
-void nish_write_file(const nish_str *, const nish_str *);
-void nish_append_file(const nish_str *, const nish_str *);
+int32_t nish_read_file(const nish_str *, nish_str **);
+int32_t nish_write_file(const nish_str *, const nish_str *);
+int32_t nish_append_file(const nish_str *, const nish_str *);
 /* runtime-host.c (WP34 N3). */
 int32_t nish_signal_fd(void);
 int32_t nish_read_signal(int32_t fd);
@@ -1164,7 +1165,7 @@ int32_t nish_kill(int32_t, int32_t);
 nish_array *nish_wait_pid(int32_t, int32_t);
 int64_t nish_total_memory(void);
 double nish_stat_mtime(const nish_str *);
-void nish_random_fill(nish_array *);
+int32_t nish_random_fill(nish_array *);
 void nish_wipe(nish_array *);
 int64_t nish_lstat_owner_mode(const nish_str *);
 int64_t nish_euid(void);
@@ -1522,8 +1523,8 @@ static void test_security(void) {
   mkdir(dir, 0777);
 
   /* RT-1: a file of 2^31 bytes (sparse, so it costs no disk) is unreadable:
-     null from the two readers that answer null, and an exit from the one
-     that exits. Under i32 mode its length would read back as -2^31. */
+     null from the two readers that answer null, and EFBIG from readFileSync.
+     Under i32 mode its length would read back as -2^31. */
   snprintf(path, sizeof path, "%s/big.bin", dir);
   int big = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
   sec_check(big >= 0 && ftruncate(big, 2147483648LL) == 0, "RT-1", "a sparse 2^31-byte file could not be made");
@@ -1534,13 +1535,8 @@ static void test_security(void) {
   child = fork();
   if (child == 0) _exit(nish_read_file_bytes(lit(path)) == NULL ? 0 : 3);
   sec_check(sec_status(child) == 0, "RT-1", "readFileBytesSync of a 2^31-byte file was not null");
-  child = fork();
-  if (child == 0) {
-    close(2);
-    nish_read_file(lit(path));
-    _exit(3);
-  }
-  sec_check(sec_status(child) == 1, "RT-1", "readFileSync of a 2^31-byte file did not exit 1");
+  nish_str *unread = NULL;
+  sec_check(nish_read_file(lit(path), &unread) == EFBIG, "RT-1", "readFileSync of a 2^31-byte file was not EFBIG");
   unlink(path);
 
   /* RT-2: no string past 2^31 - 1 bytes. The header says 2^31 - 1 and the
@@ -1604,10 +1600,9 @@ static void test_security(void) {
   sec_check(sec_status(child) == 42, "RT-2", "a + b of exactly 2^31 - 1 bytes was refused");
 
   /* A file of exactly 2^31 - 1 bytes, sparse. The arena starts eight bytes
-     short of the faulting pages, so the header is written, `pread` answers
-     EFAULT without a byte, and the NUL after the bytes read faults: after
-     the limit, with the whole block allocated. Refused, the reader answers
-     null and the child exits 0. */
+     short of the faulting pages, so the header is written and `pread`
+     answers EFAULT without a byte: after the limit, with the whole block
+     allocated. Refused at the limit, the reader answers EFBIG instead. */
   snprintf(path, sizeof path, "%s/longest.bin", dir);
   big = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
   sec_check(big >= 0 && ftruncate(big, SEC_MAX) == 0, "RT-1", "a sparse (2^31 - 1)-byte file could not be made");
@@ -1617,9 +1612,10 @@ static void test_security(void) {
     close(2);
     nish_str *name = lit(path);
     sec_arena_at(SEC_PAGE - 8, 8 + (uint64_t)SEC_MAX + 1);
-    _exit(nish_read_file_or_null(name) == NULL ? 0 : 3);
+    nish_str *got;
+    _exit(nish_read_file(name, &got) == EFAULT ? 0 : 3);
   }
-  sec_check(sec_status(child) == 42, "RT-1", "readFileSyncOrNull of exactly 2^31 - 1 bytes was refused");
+  sec_check(sec_status(child) == 0, "RT-1", "readFileSync of exactly 2^31 - 1 bytes was refused");
   unlink(path);
   munmap(sec_space, 2 * SEC_HALF);
 
@@ -1654,13 +1650,11 @@ static void test_security(void) {
   sec_check(nish_spawn_to(&argv3, nish_str_new(path, n + 5), lit("")) == -1, "RT-3",
             "spawnSyncTo wrote stdout to the path before the NUL");
   sec_check(access(path, F_OK) != 0, "RT-3", "spawnSyncTo created the file before the NUL");
-  child = fork();
-  if (child == 0) {
-    close(2);
-    nish_write_file(nish_str_new(path, n + 5), lit("written"));
-    _exit(3);
-  }
-  sec_check(sec_status(child) == 1 && access(path, F_OK) != 0, "RT-3", "writeFileSync wrote the file before the NUL");
+  sec_check(nish_write_file(nish_str_new(path, n + 5), lit("written")) == ENOENT && access(path, F_OK) != 0, "RT-3",
+            "writeFileSync wrote the file before the NUL");
+  sec_check(nish_append_file(nish_str_new(path, n + 5), lit("written")) == ENOENT && access(path, F_OK) != 0, "RT-3",
+            "appendFileSync wrote the file before the NUL");
+  sec_check(nish_read_file(nul, &unread) == ENOENT, "RT-3", "readFileSync read the file before the NUL");
   sec_check(nish_spawn(&argv3) == 0, "RT-3", "spawnSync of a plain `true` stopped working");
   sec_check(nish_lstat_owner_mode(nul) == -1 && !nish_is_executable(nish_str_new("/bin/sh\0x", 9)), "RT-3",
             "the RT-9 primitives answered for the path before the NUL");
@@ -1674,20 +1668,8 @@ static void test_security(void) {
   nish_write_file(lit(target), lit("keep"));
   unlink(link_path);
   sec_check(symlink("target.txt", link_path) == 0, "RT-4", "the symbolic link could not be made");
-  for (int append = 0; append < 2; append++) {
-    child = fork();
-    if (child == 0) {
-      close(2);
-      if (append) {
-        nish_append_file(lit(link_path), lit(" and more"));
-      } else {
-        nish_write_file(lit(link_path), lit("overwritten"));
-      }
-      _exit(3);
-    }
-    sec_check(sec_status(child) == 1, "RT-4",
-              append ? "appendFileSync followed a link" : "writeFileSync followed a link");
-  }
+  sec_check(nish_write_file(lit(link_path), lit("overwritten")) == ELOOP, "RT-4", "writeFileSync followed a link");
+  sec_check(nish_append_file(lit(link_path), lit(" and more")) == ELOOP, "RT-4", "appendFileSync followed a link");
   sec_check(nish_spawn_to(&argv3, lit(link_path), lit("")) == -1, "RT-4", "spawnSyncTo opened stdout through a link");
   sec_check(sec_file_is(target, "keep"), "RT-4", "the file behind the link was changed");
   sec_check(sec_file_is(link_path, "keep"), "RT-4", "reading through a link stopped working");
@@ -1793,26 +1775,25 @@ static void test_security(void) {
   close(pair[0]);
   close(pair[1]);
 
-  /* `crypto.getRandomValues`, pinned: the limit is 65,536 bytes, and a call
-     at the limit fills every byte (a zero run of 64 bytes from the kernel's
-     CSPRNG is not going to happen). */
+  /* `crypto.getRandomValues`, pinned: the limit is 65,536 bytes, a call at
+     the limit fills every byte and answers 0 (a zero run of 64 bytes from the
+     kernel's CSPRNG is not going to happen), and one past it answers 22
+     (`EINVAL`) without writing a byte. */
   static unsigned char entropy[65537];
   nish_array pool = {65536, 65536, (char *)entropy};
-  nish_random_fill(&pool);
+  sec_check(nish_random_fill(&pool) == 0, "entropy", "getRandomValues of 65,536 bytes did not answer 0");
   int zero_run = 0, longest_run = 0;
   for (int i = 0; i < 65536; i++) {
     zero_run = entropy[i] ? 0 : zero_run + 1;
     if (zero_run > longest_run) longest_run = zero_run;
   }
   sec_check(longest_run < 64, "entropy", "getRandomValues left a run of zeros");
-  child = fork();
-  if (child == 0) {
-    close(2);
-    pool.len = 65537;
-    nish_random_fill(&pool);
-    _exit(3);
-  }
-  sec_check(sec_status(child) == 1, "entropy", "getRandomValues of 65,537 bytes was not refused");
+  memset(entropy, 0, sizeof entropy);
+  pool.len = 65537;
+  sec_check(nish_random_fill(&pool) == 22, "entropy", "getRandomValues of 65,537 bytes did not answer 22");
+  int untouched = 1;
+  for (int i = 0; i < 65537; i++) untouched = untouched && entropy[i] == 0;
+  sec_check(untouched, "entropy", "getRandomValues of 65,537 bytes wrote a byte");
 
   /* The number formatters' buffers, pinned at their widest: 25 bytes for a
      double, 20 digits and a sign for an i64. */
@@ -1902,7 +1883,8 @@ static void test_security(void) {
 
   /* RT-13: a `pread` or a `write` that a signal interrupts before it moves a
      byte is retried. The read stopped there and answered "" for the whole
-     file; the write said `cannot write` and exited, so it runs in a child. */
+     file; the write answered EINTR. The write runs in a child, so the hooks
+     it arms cannot reach a later check. */
   snprintf(path, sizeof path, "%s/eintr.txt", dir);
   nish_write_file(lit(path), lit("hello"));
   sec_pread_eintr = 1;
@@ -1915,9 +1897,9 @@ static void test_security(void) {
     close(2);
     sec_write_eintr = 1;
     sec_write_max = 2;
-    nish_write_file(lit(path), lit("again"));
+    int32_t e = nish_write_file(lit(path), lit("again"));
     sec_write_max = 0;
-    _exit(sec_file_is(path, "again") ? 0 : 3);
+    _exit(e == 0 && sec_file_is(path, "again") ? 0 : 3);
   }
   sec_check(sec_status(child) == 0, "RT-13", "writeFileSync failed on an interrupted write");
 
@@ -2284,6 +2266,74 @@ int main(void) {
     for (size_t i = 0; i < sizeof buf; i++) assert(buf[i] == '#');
   }
 
+  /* nish_json_put_string: `src[from .. to)` quoted and escaped at `at`, or
+     -1. tests/link/std_json_writer/put-string.ts compares its bytes with
+     JsonWriter.stringBytes; these rows hold the cursor and the room: an exact
+     fit, one byte short in the plain run, in an escape and at the closing
+     quote, a negative `at`, `at == len`, a wrapped length, an empty array,
+     and an empty window. No byte before `at` moves. */
+  {
+    uint8_t buf[40];
+    const uint8_t *s = (const uint8_t *)"ab\ncd\"e\001"; /* 8 bytes, "ab\ncd\"e\u0001" quoted: 17 */
+    memset(buf, '#', sizeof buf);
+    assert(nish_json_put_string(buf, 40, 2, s, 0, 8) == 19);
+    assert(memcmp(buf, "##\"ab\\ncd\\\"e\\u0001\"#", 20) == 0);
+    memset(buf, '#', sizeof buf);
+    assert(nish_json_put_string(buf, 19, 2, s, 0, 8) == 19);        /* fits exactly */
+    assert(nish_json_put_string(buf, 18, 2, s, 0, 8) == -1);        /* the closing quote short */
+    assert(nish_json_put_string(buf, 17, 2, s, 0, 8) == -1);        /* inside \u0001 */
+    assert(nish_json_put_string(buf, 6, 2, s, 0, 8) == -1);         /* inside \n */
+    assert(nish_json_put_string(buf, 4, 2, s, 0, 8) == -1);         /* in the plain run */
+    assert(buf[0] == '#' && buf[1] == '#');
+    assert(nish_json_put_string(buf, 40, -1, s, 0, 2) == -1);       /* `at` negative */
+    assert(nish_json_put_string(buf, 40, 40, s, 0, 0) == -1);       /* `at == len` */
+    assert(nish_json_put_string(buf, -3, 0, s, 0, 2) == -1);        /* a wrapped length */
+    assert(nish_json_put_string(NULL, 0, 0, s, 0, 0) == -1);        /* an empty array */
+    assert(nish_json_put_string(buf, 2, 0, NULL, 0, 0) == 2 && buf[0] == '"' && buf[1] == '"');
+    assert(nish_json_put_string(buf, 1, 0, NULL, 0, 0) == -1);
+  }
+
+  /* nish_json_put_string across its walks: every length 0..64 and 128, 1K,
+     4K and 8K, plain and with one quote, backslash, control or high byte at
+     each position (every 61st past 64), against a byte-at-a-time encoder
+     here. With room to the byte it answers that end; one byte short it
+     answers -1, and no byte past `len` moves. tests/simd/byte-runs.c runs
+     the same rows through each walk on its own. */
+  {
+    enum { MAX = 8192, OUT = 6 * MAX + 2 + 8 };
+    static uint8_t src[MAX], want[OUT], got[OUT];
+    static const int lens[] = {128, 1024, 4096, 8192};
+    static const uint8_t kinds[] = {'"', '\\', 0x00, 0x08, 0x1f, 0x7f, 0x80, 0xff};
+    for (int li = 0; li < 65 + 4; li++) {
+      int n = li < 65 ? li : lens[li - 65];
+      for (int k = -1; k < (int)sizeof kinds; k++) {
+        for (int p = 0; p < (k < 0 ? 1 : n); p += (n > 64 ? 61 : 1)) {
+          for (int i = 0; i < n; i++) src[i] = (uint8_t)('a' + i % 26);
+          if (k >= 0) src[p] = kinds[k];
+          int32_t w = 0;
+          want[w++] = '"';
+          for (int i = 0; i < n; i++) {
+            uint8_t c = src[i];
+            const char *e = c == '"' ? "\\\"" : c == '\\' ? "\\\\" : c == '\n' ? "\\n"
+                          : c == '\r' ? "\\r" : c == '\t' ? "\\t" : c == '\b' ? "\\b"
+                          : c == '\f' ? "\\f" : NULL;
+            if (e) { while (*e) want[w++] = (uint8_t)*e++; }
+            else if (c < 0x20) { w += sprintf((char *)want + w, "\\u%04x", c); }
+            else want[w++] = c;
+          }
+          want[w++] = '"';
+          memset(got, '#', sizeof got);
+          assert(nish_json_put_string(got, w + 1, 1, src, 0, n) == w + 1);
+          assert(got[0] == '#' && memcmp(got + 1, want, (size_t)w) == 0 && got[w + 1] == '#');
+          memset(got, '#', sizeof got);
+          assert(nish_json_put_string(got, w, 1, src, 0, n) == -1);
+          for (int i = w; i < (int)sizeof got; i++) assert(got[i] == '#');
+          assert(got[0] == '#');
+        }
+      }
+    }
+  }
+
   /* Math.random: doubles in [0, 1) that are not all equal. */
   double first = nish_random(), r;
   int distinct = 0;
@@ -2294,14 +2344,23 @@ int main(void) {
   }
   assert(distinct > 990);
 
-  /* Files: write, append, read back. */
+  /* Files: write, append, read back, each answering 0; a failure answers its
+     errno and does not exit. */
   nish_str *path = nish_str_new("build/test/runtime_test.txt", 27);
-  nish_write_file(path, nish_str_new("alpha\n", 6));
-  nish_append_file(path, nish_str_new("beta\n", 5));
-  expect_str(nish_read_file(path), "alpha\nbeta\n", "read back");
-  nish_write_file(path, nish_str_new("", 0));
-  expect_str(nish_read_file(path), "", "empty file");
+  nish_str *text = NULL;
+  assert(nish_write_file(path, nish_str_new("alpha\n", 6)) == 0);
+  assert(nish_append_file(path, nish_str_new("beta\n", 5)) == 0);
+  assert(nish_read_file(path, &text) == 0);
+  expect_str(text, "alpha\nbeta\n", "read back");
+  assert(nish_write_file(path, nish_str_new("", 0)) == 0);
+  assert(nish_read_file(path, &text) == 0);
+  expect_str(text, "", "empty file");
   unlink(path->data);
+  assert(nish_read_file(path, &text) == ENOENT);
+  assert(nish_read_file(nish_str_new("build", 5), &text) == EISDIR);
+  nish_str *nowhere = nish_str_new("build/test/no-such-dir/x.txt", 28);
+  assert(nish_write_file(nowhere, nish_str_new("x", 1)) == ENOENT);
+  assert(nish_append_file(nowhere, nish_str_new("x", 1)) == ENOENT);
 
   /* WP4 arrays: grow doubles cap (4 from empty), keeps len and the elements, 8-aligned.
      The block is the last one bumped from the arena, so the first doubling

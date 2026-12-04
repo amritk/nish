@@ -43,8 +43,10 @@ nish --help                       # every flag
   or a guard that proves nothing (one whose `else` returns a made-up value the
   caller cannot tell from a real one) to make the error go away.
 - When it compiles, check the native build against the TypeScript reading:
-  `nish program.ts --emit-ts out/` then `node out/entry.ts`. Both must print
-  the same and exit the same.
+  `nish program.ts --emit-ts out/` then `node out/entry.ts`; Node needs the
+  `nish` package resolvable from `out/` (`npm install --no-save
+  nish@<nish --version>` beside it), or it stops with `ERR_MODULE_NOT_FOUND`.
+  Both must print the same and exit the same.
 
 ## The shape of a program
 

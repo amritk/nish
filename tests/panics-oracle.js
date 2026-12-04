@@ -8,7 +8,7 @@
 // check in the IR, because the attribute pass the list is recorded beside is
 // allowed to say more than the emitter does, never less.
 //
-// A panic path is one of six shapes in unoptimised IR:
+// A panic path is one of five shapes in unoptimised IR:
 //
 //   - a call to `nish_panic_index`, `nish_panic_slice`, `nish_panic_div` or
 //     `nish_panic_overflow`;
@@ -16,8 +16,6 @@
 //     then `nish_exit(1)` on the next line. `console.error(s)` followed by a
 //     literal `process.exit(1)` is the same two lines and would be read as
 //     one, which is the conservative reading;
-//   - a call to a runtime function that exits on failure: `nish_read_file`,
-//     `nish_write_file`, `nish_append_file`, `nish_random_fill`;
 //   - the `ffi-nul` check of a `string` passed to a `declare function`
 //     (`emitForeignString`): an `ffi.nul` block whose first line calls
 //     `nish_panic`. The label is read, not the callee alone, because
@@ -28,7 +26,6 @@
 //     (`emitForeignBuffers`): an `ffi.length` block, read the same way.
 
 const PANIC_CALL = /call void @nish_panic_(?:index|slice|div|overflow)\(/
-const EXITING_CALL = /@nish_(?:read_file|write_file|append_file|random_fill)\(/
 const TAIL_WRITE = /call void @nish_write\(i8\* [^,]+, i32 2, i1 true\)/
 const TAIL_EXIT = /^\s*call void @nish_exit\(i32 1\)/
 const FFI_NUL_LABEL = /^ffi\.(?:nul|null|length)(?:\.\d+)?:/
@@ -52,7 +49,7 @@ const definitionOf = (lines, symbol) => {
 const panicPath = (body) => {
   for (let i = 0; i < body.length; i++) {
     const line = body[i]
-    if (PANIC_CALL.test(line) || EXITING_CALL.test(line)) {
+    if (PANIC_CALL.test(line)) {
       return line.trim()
     }
     if (TAIL_WRITE.test(line) && i + 1 < body.length && TAIL_EXIT.test(body[i + 1])) {

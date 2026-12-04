@@ -189,7 +189,7 @@ likely to add to it:
   out again. A program that still reads such a value stops at that read
   instead of seeing whatever was allocated there next:
 
-  ```text
+  ```log
   nish: --debug-arena: stale arena reference at 0x00007e9a73001010: the memory was released by the scope that allocated it
   ```
 
@@ -278,24 +278,26 @@ compiles it into a program that calls a SQLite C function (`sqlite3_open`, or
 any other `sqlite3_*`). You need no SQLite library on your system, and a
 program that does not call SQLite gets none of it.
 
-This example builds with [`--allow-panics`](#asking-what-a-program-can-do): a
-`string` result from C is tested for `NULL` as the program runs, a check no
-proof removes. Declare the result `string | null` and test it for `null` to
-build it under the default.
+The example declares C's `const char *` result `string | null` and tests it
+for `null`: a plain `string` result would be tested for `NULL` as the program
+runs, a check no proof removes, so the default refuses it.
 
-<!-- allow-panics: reads a C pointer that may be `NULL` -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
-declare function sqlite3_libversion(): string;
+declare function sqlite3_libversion(): string | null;
 
 export const main = (): i32 => {
-  console.log(sqlite3_libversion());
+  const version = sqlite3_libversion();
+  if (version === null) {
+    return 1;
+  }
+  console.log(version);
   return 0;
 };
 ```
 
 ```console
-$ nish run --allow-panics version.ts
+$ nish run version.ts
 3.54.1
 ```
 
@@ -320,6 +322,27 @@ $ nish run --allow-panics version.ts
   first line is read, and it is split on whitespace: quotes are not removed,
   so a word cannot hold a space. A relative `-I` path is taken from
   `runtime/sqlite/`, where SQLite is compiled, so give an absolute one.
+- **`NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16` drops UTF-16 support.** It is
+  not a default because it changes what a program gets:
+  - the `sqlite3_*16` functions (`sqlite3_column_text16`,
+    `sqlite3_open16` and the rest; by an `nm` of the build, 20 of the 22,
+    with `sqlite3_column_bytes16` and `sqlite3_value_bytes16` kept) are gone,
+    so a program that declares one fails to link;
+  - SQLite takes every database file to be UTF-8, so a file stored as UTF-16
+    (one the default build or another tool wrote) is not read as UTF-16. The
+    case that is tested, a `UTF-16le` file with a table in it, fails a query
+    with `SQLITE_CORRUPT` (11). A `UTF-16be` file is untested, and so is a
+    UTF-16 file with no tables yet, which is expected not to be refused at
+    all.
+
+  Statements and `nish/sqlite`'s cursors answer as they do without it. What
+  it saves is small: about 3 KB of a linked program's code (3,344 bytes of
+  `.text`, 0.3%, under `speed`; 2,192 bytes, 0.4%, under `size`), and it can
+  cost time: in `bench/sqlite` the `insert` workload's median was 6.3%
+  higher with it, though the copy of the same program rose 1.5% on
+  `insert` and the copy's `lookup` rose 4.9%, so how much it costs is not
+  settled. Use it for a program that
+  creates its own databases and declares no `*16` function.
 - **`--profile napi` links it with hidden visibility.** The addon uses SQLite
   but does not export its functions to Node or to other addons.
 - **`--profile wasi` links it.** There SQLite locks a database with lock
@@ -420,7 +443,7 @@ where your program can answer differently under Node.
 Seven kinds of module cannot be written. In each case `nish` exits 1 and
 writes no file:
 
-```text
+```log
 app.ts:4:1: error: --emit-ts cannot write a module that declares C functions; keep it native and import it through --emit-napi
 app.ts:4:1: error: --emit-ts cannot yet write signalFd, readSignal or nish:net, whose translation is not local to its statement
 app.ts:6:3: error: --emit-ts cannot write this compound assignment, whose target it would read twice and which holds a call, a step or an element read: hoist the index into a const
@@ -607,7 +630,7 @@ target, or with a comment before it; or in a file that binds a name
 `toI32`, `toU8`, `toU16` or `toU32` of its own (a function, `const`,
 parameter, loop variable, field, method or import), which the edit would
 call instead of the conversion. The full list is NL8006's row in
-[the language reference](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#diagnostics-and-debugging-flags).
+[the language reference](../../reference/language/semantics-decisions.md#diagnostics-and-debugging-flags).
 
 ## Colour, and when an agent runs `nish`
 
@@ -694,7 +717,7 @@ When a newer release is out, a command run on a terminal that exits 0 or 1
 (a compile, `nish --version`, `nish --help`, `--describe` and the like) ends
 with one line on stderr:
 
-```
+```log
 nish 0.40.0 is available (you have 0.39.0); run `nish upgrade`
 ```
 
@@ -760,7 +783,7 @@ leaves the IR unchanged.
   dependency's, shows up as `unsafe`, and `--deny unsafe` refuses it.
   `nish run --capabilities hello.ts` prints
   `capabilities: none (deterministic)` before the program's own output. See
-  [Capabilities](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#capabilities).
+  [Capabilities](../../reference/language/builtins.md#capabilities).
 - **A dependency needs your grant** for `unsafe`, `ffi`, `net` and
   `process.spawn`. A package under `node_modules` that reaches one of them,
   itself or through anything it calls, stops the build until your
@@ -773,27 +796,27 @@ leaves the IR unchanged.
   Without it the build stops with exit code 1, and the error names the
   grant to add and the calls that reach the capability:
 
-  ```text
+  ```log
   node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reaches `net` through `dial`, which the root package does not grant it; grant it with "nish": { "capabilities": { "dependencies": { "pkg_http": ["net"] } } } — the chain that reaches it: node_modules/pkg_http/src/index.ts:6:10 calls netAddress
   ```
 
   Only your own `package.json` grants: `--allow` does not, and neither does
   the dependency's. The standard library needs no grant. See
-  [A dependency's capabilities](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#a-dependencys-capabilities).
+  [A dependency's capabilities](../../reference/language/builtins.md#a-dependencys-capabilities).
 - **`--update-capability-lock`** writes `nish-capabilities.lock.json` beside
   your `package.json`: every capability each dependency reaches, granted or
   not. Commit it. While it exists, an upgrade that makes a dependency reach
   something new stops the build with exit code 1, naming the dependency, the
   capability and the calls, until you read the chain and run the flag again:
 
-  ```text
+  ```log
   node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reaches `net` through `dial`, which `nish-capabilities.lock.json` does not record for it; review the chain, then record it with `--update-capability-lock` — the chain that reaches it: node_modules/pkg_http/src/index.ts:6:10 calls netAddress
   ```
 
   A dependency that reaches less than its row records is fine. A build the
   grants refuse writes no lockfile. `nish run` takes the flag; `--fix` and
   `--emit-ast` do not. See
-  [The capability lockfile](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#the-capability-lockfile).
+  [The capability lockfile](../../reference/language/builtins.md#the-capability-lockfile).
 - **`--sandbox`** goes one step further on Linux: the built program asks the
   kernel, before `main` runs, to refuse the files, processes and sockets its
   `main` does not reach — C code it links included. It adds a few lines to the
@@ -811,12 +834,12 @@ leaves the IR unchanged.
   refused, because those answer differently on every run. Exit code 1, naming
   the call:
 
-  ```text
+  ```log
   main.ts:2:15: error: `main` reaches `clock`, which `--deterministic` refuses: the clock and the random source answer differently on every run; the chain that reaches it: main.ts:2:15 calls Date.now
   ```
 
   Use it for a simulation a server and a browser both run and must agree on
-  ([`--deterministic`](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#--deterministic)).
+  ([`--deterministic`](../../reference/language/builtins.md#--deterministic)).
 - **`--compat`** selects the compatibility dialect, which accepts more of
   TypeScript than Nish does by default: a bare `number` is a 64-bit float, as
   `--number-mode f64` makes it, and its features (`nullish`,
@@ -834,19 +857,51 @@ leaves the IR unchanged.
   answers, and a loop counting down from `s.length` under `end > 0`. A call to
   `readCString` or `readStruct` from `nish:unsafe` is refused there: each
   tests its pointer and panics with `ffi-null` on `NULL`, a check no proof
-  removes. The standard library is not yet panic-free, so a call to `Map`,
+  removes. So is a `scopeWithStack` call, whose threads exit when the
+  system cannot give one its stack, and a descriptor wait from `nish:async`
+  (`readable`, `writable` and their `Within` forms), which exits when the
+  system's poller fails
+  ([Errors and Result](../language/errors.md#when-failure-is-not-an-option-panic)).
+  The standard library is not yet panic-free, so a call to `Map`,
   `Set`, `split` or a `JSON` read is refused too, for now
-  ([The no-panic scope](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#the-no-panic-scope)).
+  ([The no-panic scope](../../reference/language/semantics-decisions.md#the-no-panic-scope)).
   Its count of panic sites only falls, and a `panic` it keeps on purpose
   means the call broke a contract the function's doc states, such as an
   index outside an array the caller sized
-  ([Panics the standard library keeps](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#panics-the-standard-library-keeps)).
+  ([Panics the standard library keeps](../../reference/language/semantics-decisions.md#panics-the-standard-library-keeps)). A
+  function, arrow `const` or method that checks a window `(buf, off, len)`
+  with the one guard shape the compiler reads moves that check to each call,
+  and so does a *forwarder*, one whose first statement calls such a guard
+  with its own parameters, so a caller that has proved `off` and `len` inside `buf` calls it under the
+  default. A forwarder that passes a fixed count, `check(b, off, 4)`, leaves
+  only `off` to its caller, and `off >= 0 && off + 4 <= b.length` proves it;
+  after the guard's own call, the reads `b[off]` to `b[off + 3]` need no proof
+  of their own
+  ([Panic sites](../../reference/language/semantics-decisions.md#panic-sites),
+  `window`). So does a function or method whose first statements are
+  `if (…) { panic(m) }` guards comparing its own integer parameters with `0`,
+  each other, an array's or string's length (`toI32(b.length)`), a constant
+  (`p < C`, `p > C`, `p <= C`, `p >= C`, `p === C` or `p !== C`, either
+  side first, `C` a decimal literal no larger than `2147483647`, `toI32` of
+  one, or an `i32` module `const` whose value the compiler folds), or their
+  product with a constant: a call whose arguments you have
+  proved make each comparison false is accepted, once every call to it in
+  the program is. A constructor's guards count, and so does a leading call
+  that passes its own parameters on to another function with such guards.
+  Sizes you only know at run time prove a product guard when you test them
+  first, `if (w < 0 || h < 0 || toI64(w) * toI64(h) > toI64(limit)) { return … }`,
+  with `limit` no larger than the callee's
+  ([Panic sites](../../reference/language/semantics-decisions.md#panic-sites),
+  `contract`).
 - **`--allow-panics`** relaxes the default: only the modules a `"noPanic"`
   list in your `package.json`'s `"nish"` field names are still held to no
   panic, and with no list, none is. **`--deny-panics`** spells the default
   out; of the two, the last one written wins, and neither changes the
   program the compiler builds. `--emit-ast`, which stops before the check,
   holds nothing to it and takes `--allow-panics` but not `--deny-panics`.
+- **`--deny-misuse`** refuses a `misuse` call from `nish:panic`, which the
+  default allows, wherever a module held to no panic reaches it, as it refuses
+  a `panic` ([Panicking on misuse](../language/panic-on-misuse.md)).
 - **`--explain-memory`** prints every loop and function that keeps the memory
   it allocates past its arena scope, and why
   ([Memory](../language/memory.md#what-you-do-have-to-think-about)). `nish run`
@@ -886,6 +941,6 @@ leaves the IR unchanged.
   what its checker recorded, one line per node.
 
 The reference for diagnostics and the flags that shape them is
-[Diagnostics and debugging flags](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#diagnostics-and-debugging-flags);
+[Diagnostics and debugging flags](../../reference/language/semantics-decisions.md#diagnostics-and-debugging-flags);
 the exit codes and the caches are also described in
 [INSTALL.md](../../INSTALL.md#4-exit-codes).

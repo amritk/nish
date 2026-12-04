@@ -11,7 +11,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-static%20subset-3178c6?style=flat-square&logo=typescript&logoColor=white)
 ![LLVM](https://img.shields.io/badge/LLVM-18-4b5563?style=flat-square&logo=llvm&logoColor=white)
 ![WebAssembly](https://img.shields.io/badge/wasm-wasm32%20%C2%B7%20wasi-654ff0?style=flat-square&logo=webassembly&logoColor=white)
-![vibe coded](https://img.shields.io/badge/vibe-coded-a855f7?style=flat-square)
+![built with Claude](https://img.shields.io/badge/built%20with-Claude-D97757?style=flat-square&logo=claude&logoColor=white)
 
 **[nishlang.com](https://nishlang.com/)** · [Get started](https://nishlang.com/getting-started/installation) · [Language reference](https://nishlang.com/reference/language) · [Changelog](https://nishlang.com/reference/changelog)
 
@@ -69,28 +69,34 @@ for (const side of sides) {
 }
 ```
 
-The IR is readable. `examples/add.ts`, `a + b` on two `number`s (32-bit
-integers by default), compiles to a checked add: an overflow panics instead
-of wrapping, and a sum the compiler proves fits is a plain `add nsw`. That
-check is a panic site, so the compiler's default, which holds a package to no
-panic, refuses the file on purpose and `nish --allow-panics` builds it; each
-example that keeps a panic site says why in its first lines.
+`examples/add.ts` adds two 32-bit integers. The sum can leave the `i32`
+range, so `add` answers a `Result` whose `Err` arm is the overflow check, and the compiler's default, which
+holds a package to no panic, builds it as it is:
 
-```llvm
-define noundef i32 @add(i32 noundef %a, i32 noundef %b) #0 {
-entry:
-  %0 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %a, i32 %b)
-  %1 = extractvalue { i32, i1 } %0, 0
-  %2 = extractvalue { i32, i1 } %0, 1
-  br i1 %2, label %ovf.fail, label %ovf.ok
-
-ovf.ok:
-  ret i32 %1
-
-ovf.fail:
-  call void @nish_panic_overflow(i32 0)
-  unreachable
+```ts
+export const add = (a: i32, b: i32): Result<i32, i32> => {
+  const sum: i64 = toI64(a) + toI64(b)
+  if (sum > 2147483647) {
+    return Err(1)
+  }
+  if (sum < -2147483648) {
+    return Err(-1)
+  }
+  return Ok(toI32(sum))
 }
+```
+
+The widened sum is a plain `add nsw i64`, and the `Result` comes back in one
+register. A C caller (`examples/main.c`) reads it as the word
+`nish --emit-header` declares, and takes the `Err` arm as the overflow:
+
+```c
+nish_result_i32_i32_word r = add(2, 3);
+if (!r.ok) {
+  fprintf(stderr, "add(2, 3) overflows int32_t\n");
+  return 1;
+}
+printf("add(2, 3) = %d\n", r.as.value);
 ```
 
 Next step: [Your first program](docs/guide/getting-started/first-program.md).
@@ -282,6 +288,10 @@ files below are its sources.
 Pre-alpha and on 0.x, with no compatibility promise: a construct's spelling,
 a flag's name and the IR either lowers to can change between minor releases.
 Every commit compiles, tests and rebuilds the compiler with itself.
+
+What comes next is on the **[Roadmap issue](https://github.com/amritk/nish/issues/1849)**:
+one sub-issue per plan, in the order the work is built, and under each plan
+one issue per stage.
 
 ## Contributing, security and license
 

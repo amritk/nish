@@ -95,8 +95,9 @@ TCP one, watches each under a token of the range it was given, and closes
 it when the try ends. It never waits, never reads the clock and never
 reads a file: the caller's loop owns all three, so a lookup costs a server
 nothing while it waits. Each send's query ID is drawn from
-`crypto.getRandomValues`, and every buffer it uses is made in its
-constructor.
+`crypto.getRandomValues`, and a try whose ID the operating system will
+not give fails unsent, so a lookup that gets none answers
+`DNS_RESOLVE_NO_ANSWER`. Every buffer it uses is made in its constructor.
 
 </scalar-detail>
 
@@ -312,7 +313,7 @@ class DnsClient
 
 | Member | |
 | --- | --- |
-| `new DnsClient(resolver: DnsResolver, loop: i32, tokenBase: i32)` | A client for `resolver` whose sockets join the loop `loop` under tokens from `tokenBase`. Every buffer the client uses is made here, one TCP output buffer per query among them. Panics when `tokenBase` is negative. |
+| `new DnsClient(resolver: DnsResolver, loop: i32, tokenBase: i32)` | A client for `resolver` whose sockets join the loop `loop` under tokens from `tokenBase`. Every buffer the client uses is made here, one TCP output buffer per query among them. Panics when `tokenBase` is negative, or when `resolver.maxLookups` was written outside 1 to `DNS_RESOLVER_MAX_LOOKUPS`. |
 | `resolver: DnsResolver` | The core; `start`, `result` and `cancel` go through the client so its sockets follow. |
 | `socketFailures: i32` | Sockets that could not be opened, written or connected, each a failed try. |
 | `socketsOpened: i32` | Sockets opened, UDP and TCP, one per try. |

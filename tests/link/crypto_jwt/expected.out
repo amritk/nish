@@ -1,3 +1,7 @@
+PASS  HmacKey: hmacKeyedInto answers true for a window that fits
+PASS  HmacKey: hmacKeyedInto and hmacKeyedVerify answer false for a window that does not fit, and write nothing
+PASS  HmacKey: hmacKeyedInto answers false once the key is wiped
+PASS  HmacKey: hmacKeyedVerify refuses a message window that does not fit even against the empty message's tag
 PASS  HmacKey: the keyed tag is hmacSha256/384/512's, at every block boundary
 PASS  HmacKey: hmacKeyedVerify accepts the tag it made
 PASS  HmacKey: hmacKeyedVerify refuses a flipped bit and a tag window that does not fit
@@ -116,4 +120,4 @@ PASS  a hand-built RS256 key holding an HMAC key refuses an HMAC-signed RS256 to
 PASS  a wiped EdDSA key signs nothing
 PASS  a wiped EdDSA key verifies nothing
 PASS  a wiped ES256 key signs nothing
-nish/crypto/jwt: 118 passed, 0 failed, 0 skipped
+nish/crypto/jwt: 122 passed, 0 failed, 0 skipped

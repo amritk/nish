@@ -2,7 +2,7 @@
 
 # nish/net/http-server
 
-One handler for HTTP/1.1, HTTP/2 (over TLS and cleartext) and HTTP/3, with Alt-Svc advertising the HTTP/3 port.
+One handler for HTTP/1.1 and HTTP/2 (each over TLS or cleartext) and HTTP/3, with Alt-Svc advertising the HTTP/3 port.
 
 ```ts
 import {
@@ -38,7 +38,7 @@ for (;;) {
 
 <scalar-card title="Http​Server" icon="phosphor/regular/cube" href="#httpserver">
 
-One handler for HTTP/1.1, HTTP/2 over TLS and HTTP/3: configure up to one listener of each kind, then loop on `waitSigned` (or `wait`), `ready` and `take`, answering each request with `send`, `json` and `sendJson`, `problem`, `refuse`, or `start`, `write` and `end`.
+One handler for HTTP/1.1 (cleartext and over TLS), HTTP/2 (over TLS and cleartext) and HTTP/3: configure up to one listener of each kind, then loop on `waitSigned` (or `wait`), `ready` and `take`, answering each request with `send`, `json` and `sendJson`, `problem`, `refuse`, or `start`, `write` and `end`.
 
 </scalar-card>
 
@@ -59,7 +59,7 @@ One request, whole, from any version: its head copied out of the carrier and its
 <scalar-callout type="info">
 
 `HttpServer` is `HttpHandler`'s pull loop (`nish/net/handler`) over up to
-four listeners at once. The program builds a `Router`, configures the
+five listeners at once. The program builds a `Router`, configures the
 listeners, and loops on `waitSigned` (or `wait`, when every listener is
 cleartext), `ready` and `take`, switching on `r.route`; one route body
 answers every version.
@@ -110,10 +110,11 @@ in the `h2Holds` family.
 
 ### HttpServer
 
-One handler for HTTP/1.1, HTTP/2 over TLS and HTTP/3: configure up to one
-listener of each kind, then loop on `waitSigned` (or `wait`), `ready` and
-`take`, answering each request with `send`, `json` and `sendJson`,
-`problem`, `refuse`, or `start`, `write` and `end`.
+One handler for HTTP/1.1 (cleartext and over TLS), HTTP/2 (over TLS and
+cleartext) and HTTP/3: configure up to one listener of each kind, then
+loop on `waitSigned` (or `wait`), `ready` and `take`, answering each
+request with `send`, `json` and `sendJson`, `problem`, `refuse`, or
+`start`, `write` and `end`.
 
 ```ts
 class HttpServer
@@ -121,10 +122,12 @@ class HttpServer
 
 | Member | |
 | --- | --- |
-| `new HttpServer(limits: HttpServerLimits, router: Router)` | A server routing through `router`, held to `limits`. It has no listener yet: add them with `listenHttp1`, `listenHttp2Tls` and `listenHttp3`. Panics on a limit outside its range. |
+| `new HttpServer(limits: HttpServerLimits, router: Router)` | A server routing through `router`, held to `limits`. It has no listener yet: add them with `listenHttp1`, `listenHttp1Tls`, `listenH2c`, `listenHttp2Tls` and `listenHttp3`. Panics on a limit outside its range. |
 | `scratch: u8[]` | `json` and `problem` write here. |
+| `acceptWebSocket(r: HttpServerRequest, protocol: string): i32` | Accepts `r`'s WebSocket opening handshake, as `Http1Connection` checks it, with `protocol`, empty for none: the 101 is queued and `r` becomes a WebSocket, `socket` set, the program's until `closeWebSocket`. It then comes out of `take` again whenever a message is held (`message`), the connection has room after `sendFrame` answered `H1_AGAIN` (`writable`), or the WebSocket is over (`closed`). Only an HTTP/1.1 request upgrades: one on HTTP/2 or HTTP/3 answers `H1_INVALID` (HTTP/2's extended CONNECT is not served). On anything but 0, `r` is as it was, the program's to answer as any other request: 400, or 426 for a wrong `Sec-WebSocket-Version`. The slot's `idleTimeout` (`Http1Config`) closes a WebSocket nothing moves on, and not `bodyTimeout`. A draining server upgrades no request, and leaves an open WebSocket open until the program closes it. Panics on another server's request; answers `H1_INVALID` for one that is not taken and unanswered. |
 | `after(r: HttpServerRequest): i32` | The next step to run after `r`'s route body has chosen its answer and before it sends it: the steps `before` handed out, highest id first, then `HANDLER_NEXT`; or `HANDLER_ANSWERED` once a step has answered `r`. A step here may still `field` or answer in the body's place. A request `before` was never called for runs no step here. Panics on another server's request. |
 | `before(r: HttpServerRequest): i32` | The next step to run before `r`'s route body, lowest id first, or `HANDLER_NEXT` once every step `Router.use` bound to `r.route` has run, or `HANDLER_ANSWERED` once a step has answered `r`; the same on every version. A step reads `r`, and may answer it — `refuse`, `problem`, `empty` or any other answer — or add answer fields with `field`; call `before` again straight after each step, before the next `take`, until it answers a negative code. Only a request `take` handed over runs steps: the answers the server sends itself run none. Panics on another server's request.<br><br>`let s = server.before(req)`<br>`while (s >= 0) { switch (s) { case AUTH: ... } s = server.before(req) }`<br>`if (s === HANDLER_NEXT) { switch (req.route) { ... } }` |
+| `closeWebSocket(r: HttpServerRequest, code: i32): i32` | Ends WebSocket `r` and hands it back to the server: a close frame with `code` when the WebSocket is still open (a peer's close is answered by the connection already), then the connection closes once that is sent. Panics on another server's request. |
 | `connections(): i32` | How many connections are open, of every version. |
 | `consume(r: HttpServerRequest, n: i32): void` | Hands the first `n` bytes of `r`'s body back: what follows moves to the front of `body` and `bodyLength` drops by `n`. For a `streaming` request the peer is credited `n` bytes of window, so it may send that much more. Panics when `r` is another server's, is not the program's, or `n` is negative or past `bodyLength`. |
 | `drain(): void` | Begins a graceful stop: the server accepts no more connections, closes each idle HTTP/1.1 connection now and each other one once its request is answered, and sends GOAWAY on each HTTP/2 and HTTP/3 connection, which then closes once its streams are done. A request already read is still handed over and answered. The listeners are the program's to close. |
@@ -135,21 +138,24 @@ class HttpServer
 | `hungUp(r: HttpServerRequest): boolean` | Whether the client of `r` has hung up: its connection is closed or reused, its HTTP/2 or HTTP/3 stream was reset, or, on HTTP/1.1 and HTTP/2, the peer ended its byte stream while `r` is held. On HTTP/2 that is the connection's end of input, an end of file or a read error, so it includes a client that half-closed TCP after sending its request and may still read an answer: `send` then says which. Panics on another server's request. |
 | `json(): JsonWriter` | The JSON writer, reset onto the server's scratch buffer: write one value with it, then `sendJson`. One JSON body at a time, since every request shares the buffer. |
 | `listenH2c(fd: i32, config: Http2Config, slots: i32): void` | Serves cleartext HTTP/2 (h2c, prior knowledge: no Upgrade from HTTP/1.1) on `fd`, a listening TCP socket the program made, with up to `slots` connections. Meant for a server behind a TLS-terminating proxy or on a trusted network: nothing on it is encrypted. A connection that has not sent its 24-byte preface within `limits.prefaceTimeout` is closed, and one with no open stream after it within `limits.idleTimeout`. Its responses carry no Alt-Svc, and its requests say `secure` false. Each connection holds at most `config.maxStreams` requests and a quarter of `limits.requests`, as on `listenHttp2Tls`. Panics on a second h2c listener, a `maxHeaderListSize` past `limits.maxHead`, or `enableConnectProtocol`. `wait` serves it: it reads no key. |
-| `listenHttp1(fd: i32, config: Http1Config, slots: i32): void` | Serves HTTP/1.1 on `fd`, a listening TCP socket the program made, with up to `slots` connections. Panics on a second HTTP/1.1 listener, or when `config` would let in a head past `limits.maxHead` (its `maxTarget`, its `maxHeaderBytes` and 44 bytes of request line) or more fields than `limits.maxFields`. `config.maxBody` is set to `limits.maxBody`. |
+| `listenHttp1(fd: i32, config: Http1Config, slots: i32, h2c: Http2Config \| null = null): void` | Serves HTTP/1.1 on `fd`, a listening TCP socket the program made, with up to `slots` connections. Panics on a second cleartext HTTP/1.1 listener, when `config` would let in a head past `limits.maxHead` (its `maxTarget`, its `maxHeaderBytes` and 44 bytes of request line) or more fields than `limits.maxFields`, or when `slots`, with the TLS listener's if it came first, pass 1048576. `config.maxBody` is set to `limits.maxBody`.<br><br>With `h2c`, the listener also takes cleartext HTTP/2 peers by prior knowledge: each connection's first bytes are read, up to 24, against the HTTP/2 preface. One whose 24 bytes are the preface is served as h2c with `h2c`'s caps, as `listenH2c` serves it (up to `slots` such connections, beside the HTTP/1.1 ones); one whose first byte to differ comes sooner, or that ends first, is served as HTTP/1.1, with what was read as the start of its input. One that sends part of the preface and then nothing is closed `limits.prefaceTimeout` after it was accepted. There is no `Upgrade: h2c`. Without `h2c`, nothing is read ahead and every connection is HTTP/1.1. Panics also, with `h2c`, as `listenH2c` does on its `config` and `slots`, and when an h2c listener is already configured. |
+| `listenHttp1Tls(fd: i32, tls: TlsServerConfig, config: Http1Config, slots: i32): void` | Serves HTTP/1.1 over TLS (ALPN `http/1.1`, or none) on `fd`, a listening TCP socket the program made, with up to `slots` connections, on a port of its own: a client that offers only another protocol is shut down, never handed to the HTTP/2 listener. Its requests say `secure` true and its responses carry Alt-Svc as HTTP/2 over TLS ones do. Panics as `listenHttp1` does, on a second listener of this kind, or when `slots`, with the cleartext listener's if it came first, pass 1048576. `config.maxBody` is set to `limits.maxBody`. Serve it with `waitSigned`. |
 | `listenHttp2Tls(fd: i32, tls: TlsServerConfig, config: Http2Config, slots: i32): void` | Serves HTTP/2 over TLS (ALPN `h2`) on `fd`, a listening TCP socket the program made, with up to `slots` connections. Each connection holds at most `config.maxStreams` requests and a quarter of `limits.requests`; a stream past that is refused with REFUSED_STREAM. Panics on a second listener of this kind, a `maxHeaderListSize` past `limits.maxHead`, or `enableConnectProtocol`. Serve it with `waitSigned`. |
-| `listenHttp3(fd: i32, quic: QuicServerConfig, config: Http3Config, slots: i32, entropy: u8[]): void` | Serves HTTP/3 on `fd`, a bound UDP socket the program made, with up to `slots` QUIC connections, and from then on names its port in an Alt-Svc field on every HTTP/1.1 and HTTP/2 response. Each connection holds at most `quic.maxStreamsBidi` requests and a quarter of `limits.requests`; a stream past that is rejected with H3_REQUEST_REJECTED. Panics on a second HTTP/3 listener, a `maxFieldSectionSize` past `limits.maxHead`, or `webtransportSessions` above 0. Serve it with `waitSigned`. |
+| `listenHttp3(fd: i32, quic: QuicServerConfig, config: Http3Config, slots: i32, entropy: u8[]): void` | Serves HTTP/3 on `fd`, a bound UDP socket the program made, with up to `slots` QUIC connections, and from then on names its port in an Alt-Svc field on every HTTP/1.1 and HTTP/2 response. Each connection holds at most `quic.maxStreamsBidi` requests and a quarter of `limits.requests`; a stream past that is rejected with H3_REQUEST_REJECTED. Panics on a second HTTP/3 listener, a `maxFieldSectionSize` past `limits.maxHead`, `webtransportSessions` above 0, or a `slots`, timeout or configuration `openHttp3Server` refuses (slots 1 to 65536, timeouts at least 1, and the rules each connection checks, `http3ConfigFault`). Serve it with `waitSigned`. |
 | `pending(r: HttpServerRequest): i32` | How many bytes of `r`'s response are written but not yet sent, so a program streaming an answer can wait for them to drain. |
 | `problem(r: HttpServerRequest, status: i32, title: string, detail: string): i32` | Answers `r` with an RFC 9457 problem: `application/problem+json` with `type` `about:blank`, `title`, `status` and, when not empty, `detail`. Nothing of the request is echoed. |
 | `ready(): boolean` | Whether a request is waiting for `take`: a whole one, the head of a `streaming` one, or a streaming one the program holds coming back with a piece, its end or a reset. Requests whose connection or stream closed while first queued are handed back here, unseen. |
+| `received(r: HttpServerRequest): void` | Hands WebSocket `r`'s held message back: `message` is cleared and `messageData` may be overwritten, as the connection reads its next frame. Nothing is read past a held message, so a program that keeps one stops its peer. Panics on another server's request; does nothing when `r` is not a WebSocket the program holds. |
 | `refuse(r: HttpServerRequest): i32` | Answers a request the router refused, by its `route`: 405 with an `Allow` field naming the methods the path has, and 404 for anything else. |
 | `send(r: HttpServerRequest, status: i32, contentType: u8[], body: u8[], off: i32, len: i32): i32` | Answers `r` with `status`, a `Content-Type` of `contentType` and the body `body[off .. off + len)`, in one call. |
 | `sendFields(r: HttpServerRequest, status: i32, names: u8[][], values: u8[][], body: u8[], off: i32, len: i32): i32` | Answers `r` with `status`, the fields `names[k]`: `values[k]` and the body `body[off .. off + len)`, in one call. |
+| `sendFrame(r: HttpServerRequest, fin: boolean, opcode: i32, buf: u8[], off: i32, len: i32): i32` | Sends one frame on WebSocket `r`, unmasked as a server's are: a whole text or binary message, a fragment of one (`fin` false, then continuations), a ping or a pong. The payload is copied once, into the connection's output. On `H1_AGAIN`, `r` comes out of `take` again with `writable` set once there is room. Panics on another server's request. |
 | `sendJson(r: HttpServerRequest, status: i32): i32` | Answers `r` with `status` and the value `json`'s writer holds, as `application/json`. A value the writer refused or did not finish is answered as a 500 problem instead. Panics when no value was begun with `json`. |
 | `start(r: HttpServerRequest, status: i32, names: u8[][], values: u8[][], bodyLength: i32): i32` | Starts `r`'s response: `status` (200 to 599), the fields `names[k]`: `values[k]`, and a body of `bodyLength` bytes or `HTTP1_CHUNKED` for one of unknown length; then `write` the body and `end`. On HTTP/2 and HTTP/3 the field names must be lowercase, and a `content-length` is added for a known length the fields do not give; on HTTP/1.1 and HTTP/2 the Alt-Svc field is added when an HTTP/3 listener is set and the fields have none. Panics on another server's request, a request not taken or already answered, a status outside the range, a body length below `HTTP1_CHUNKED`, or fields the carrier refuses. |
-| `streamBody(route: i32): void` | Marks `route` as taking its request body in pieces on the HTTP/2 listeners: such a request comes out of `take` at its head, with `streaming` set, and again whenever a piece, the end of the body or a reset arrives. The program reads `body` up to `bodyLength`, hands bytes back with `consume`, and only then does the peer get window to send more. HTTP/1.1 and HTTP/3 requests to `route` keep the whole body, up to `maxBody`. Panics when `route` is not one of the router's. |
-| `take(): HttpServerRequest` | The next request, of any version, which the program now owes an answer; a `streaming` request it already holds comes out again each time more of its body, its end or a reset arrives, at most once per wait. Panics when none is `ready`. |
+| `streamBody(route: RouteHandle): boolean` | Marks `route` as taking its request body in pieces on the HTTP/2 listeners: such a request comes out of `take` at its head, with `streaming` set, and again whenever a piece, the end of the body or a reset arrives. The program reads `body` up to `bodyLength`, hands bytes back with `consume`, and only then does the peer get window to send more. HTTP/1.1 and HTTP/3 requests to `route` keep the whole body, up to `maxBody`. A handle another router made, or one for a route the server's router does not hold, marks nothing and answers false. |
+| `take(): HttpServerRequest` | The next request, of any version, which the program now owes an answer; a `streaming` request it already holds comes out again each time more of its body, its end or a reset arrives, at most once per wait, and an upgraded request (`acceptWebSocket`) comes out again for each message, for room after `H1_AGAIN` (`writable`) and once it is `closed`. Panics when none is `ready`. |
 | `trailers(r: HttpServerRequest, names: u8[][], values: u8[][]): i32` | Ends `r`'s HTTP/2 response with a trailer section, the fields `names[k]`: `values[k]`, in place of `end`: one HEADERS frame with END_STREAM after the body (RFC 9113 §8.1), sent once the body's last byte is with the carrier. `r` is the server's again once they are sent. The arrays are read until then, not copied: arrays that stay as they are, or ones kept per request (by `r.index`), which `take` hands out again only after the trailers went. An answer that ends with trailers starts with a body length above 0 or `HTTP1_CHUNKED`, since a head declaring 0 has ended the stream; on a HEAD request, a 204 or a 304 the head ended it too, and the trailers are dropped as body bytes are. Panics on another server's request, when the response is not started, on HTTP/1.1 or HTTP/3 (neither carrier sends trailers through the façade), on a head that declared a body length of 0, on a body short of the declared length, or on fields the carrier refuses (a name that is not a lowercase token, a value that is not field text, a connection-specific field, or names and values of different lengths). |
-| `wait(timeoutMs: i32): i32` | One turn of the loop for a server with no TLS or QUIC listener: as `waitSigned`, with no key. It serves HTTP/1.1 and h2c (`listenH2c`). Panics when an HTTP/2 over TLS or HTTP/3 listener is configured, since a handshake there needs the key. |
+| `wait(timeoutMs: i32): i32` | One turn of the loop for a server with no TLS or QUIC listener: as `waitSigned`, with no key. It serves cleartext HTTP/1.1 and h2c (`listenH2c`). Panics when an HTTP/1.1 or HTTP/2 over TLS or an HTTP/3 listener is configured, since a handshake there needs the key. |
 | `waitSigned(timeoutMs: i32, key: Secret<u8[]>): i32` | One turn of the loop: waits up to `timeoutMs` (-1 for no limit) for a socket to be ready, accepts, reads and writes what is, signs each TLS and QUIC handshake with `key`, closes what is past its timeouts, and answers how many whole requests are waiting for `take`. |
 | `watch(fd: i32, id: i32): void` | Adds `fd` to the descriptors `wait` and `waitSigned` block on, as `id`: `fired(id)` then says whether it was readable in the last turn. For a program's own descriptors, such as `signalFd()` for a graceful stop. Panics on an id outside 0 to `HANDLER_MAX_WATCHED - 1`. |
 | `write(r: HttpServerRequest, buf: u8[], off: i32, len: i32): i32` | Writes `buf[off .. off + len)` of `r`'s body. What the carrier has no room for is copied and sent as room comes, so `buf` is the caller's again on return. Body bytes of a HEAD, 204 or 304 response are dropped. Panics on another server's request, when the response is not started, on a window outside `buf`, or on more bytes than the declared length leaves. |
@@ -175,6 +181,8 @@ class HttpServerLimits
 | `maxFields: i32` | The most fields a request may carry. 1 to 1024. |
 | `maxHead: i32` | The largest request head (method, target and fields), in bytes. 256 to 2^20. |
 | `maxResponseFields: i32` | The most fields a response may carry, Alt-Svc and content-length included. 2 to 256. |
+| `maxWaitUs: i32` | Microseconds a `wait` holds a short batch open for `minEvents`, counted from the first ready event: the most latency batching adds to a request while the server is not busy enough to fill one. 0, the default, never waits. 0 to 1,000,000. |
+| `minEvents: i32` | How many readiness events a `wait` gathers once the first is ready, when `maxWaitUs` is above 0: on a loop of io_uring slots (`tcpListenFlags` flag 8) the turn returns when this many are ready or `maxWaitUs` has passed, whichever is first (`pollWaitBatchUs`), so a busy server pays one wait for many requests. 1, the default, returns at the first, as `pollWait` does. A turn with requests already queued, and a loop on descriptors, never waits for a batch. 1 to 65536; past `maxEvents`, or past 64, the most one wait takes, it gathers that many. |
 | `prefaceTimeout: i32` | Milliseconds a cleartext HTTP/2 connection (`listenH2c`) has to send its 24-byte preface; after it, `idleTimeout` applies. |
 | `requests: i32` | The most requests held at once, across every connection and version. 1 to 65536. |
 
@@ -194,30 +202,39 @@ class HttpServerRequest
 | `body: u8[]` | The body, `body[0 .. bodyLength)`. |
 | `bodyEnded: boolean` | Whether the whole body has arrived: always true unless `streaming`, where END_STREAM or trailers set it. |
 | `bodyLength: i32` | How many bytes of `body` are the request's body, 0 for none; read the body as `body[0 .. bodyLength)`. |
+| `closeCode: i32` | Why the WebSocket closed: the peer's close code (1005 when its close carried none), the code a protocol error was answered with (1002, 1007, 1009), or 1006 when the connection ended with no close. |
+| `closed: boolean` | Whether the WebSocket is over: the peer sent a close, broke the protocol, or the connection ended. `closeCode` says why; the program hands the request back with `closeWebSocket`. |
 | `head: u8[]` | The method, the target and the header section (field names lowercased); on HTTP/2 and 3, `:authority` is the field `host`. |
 | `index: i32` | Its index in the server's pool. |
+| `message: boolean` | Whether a WebSocket message is held for the program: `messageData` from `messageStart`, `messageLength` bytes, valid until `received`, or until it comes out `closed`, which clears this. No further frame is read till then. |
+| `messageData: u8[]` | The bytes of the held message, the connection's own decoder buffer, not a copy: `messageData[messageStart .. messageStart + messageLength)`. |
+| `messageLength: i32` | How many bytes the held message has. |
+| `messageStart: i32` | Where the held message starts in `messageData`. |
 | `methodEnd: i32` | Where the method ends in `head`, one past its last byte. |
 | `methodStart: i32` | Where the method starts in `head`; the method is `head[methodStart .. methodEnd)`. |
+| `opcode: i32` | The held message's opcode: 1 (`WS_OP_TEXT`) for text, which the decoder has checked is UTF-8, or 2 (`WS_OP_BINARY`). |
 | `queryValueEnd: i32` | Where the raw value `queryIndex` found ends in `head`, one past its last byte; it starts at `queryValueStart`. |
 | `queryValueStart: i32` | The span `queryIndex` found, raw. |
 | `route: i32` | The index `Router.add` answered for the route, or a negative `ROUTER_*` code. |
 | `secure: boolean` | Whether it came over TLS or QUIC: true on HTTP/2 over TLS and on HTTP/3. |
 | `slot: i32` | The connection's slot in its carrier. |
+| `socket: boolean` | Whether `acceptWebSocket` took this request's upgrade: it is a WebSocket now, the program's until `closeWebSocket`, and comes out of `take` again each time a message, a close or room to send arrives. |
 | `streaming: boolean` | Whether the body comes in pieces: an HTTP/2 request on a route `streamBody` marked, handed over at its head. `body[0 .. bodyLength)` is then what arrived and `consume` has not taken yet. |
 | `targetEnd: i32` | Where the request target ends in `head`, one past its last byte. |
 | `targetStart: i32` | Where the request target (path and query) starts in `head`; the target is `head[targetStart .. targetEnd)`. |
 | `version: i32` | The HTTP version it came in on: 1, 2 or 3. |
+| `writable: boolean` | Whether the connection has room again after `sendFrame` answered `H1_AGAIN`; cleared by the next `sendFrame`. |
 | `hasQuery(name: string): boolean` | Whether the query holds a parameter named `name`. |
 | `header(name: string): i32` | The index of the first field named `name`, which is lowercase, or `HANDLER_ABSENT`. |
 | `headerIs(name: string, value: string): boolean` | Whether the first field named `name` (lowercase) has exactly the value `value`. |
 | `methodIs(method: string): boolean` | Whether the method is exactly `method` (methods are case-sensitive, RFC 9110 §9.1). |
-| `param(k: i32, out: u8[]): i32` | Parameter `k` percent-decoded into `out` from 0 (`routerDecode`): its length, `ROUTER_BAD_ESCAPE` for a malformed escape, or `ROUTER_NO_ROOM` when `out` is too short. Nothing is written on a code. |
-| `paramDecimal(k: i32): i32` | Parameter `k` read as a decimal number that is not negative and fits an `i32`, or -1. |
-| `paramEnd(k: i32): i32` | Where parameter `k` ends in `head`. |
-| `paramIs(k: i32, text: string): boolean` | Whether parameter `k`, raw, is exactly `text`. |
-| `paramStart(k: i32): i32` | Where parameter `k` starts in `head`. Panics on a parameter the route does not have. |
+| `param(k: i32, out: u8[]): i32` | Parameter `k` percent-decoded into `out` from 0 (`routerDecode`): its length, `ROUTER_BAD_ESCAPE` for a malformed escape, `ROUTER_NO_ROOM` when `out` is too short, or `HANDLER_ABSENT` when the route has no parameter `k`. Nothing is written on a code. |
+| `paramDecimal(k: i32): i32` | Parameter `k` read as a decimal number that is not negative and fits an `i32`, or -1, which is also the answer when the route has no parameter `k`. |
+| `paramIs(k: i32, text: string): boolean` | Whether parameter `k`, raw, is exactly `text`: false when the route has no parameter `k`. |
 | `pathIs(path: string): boolean` | Whether the path, the target up to its `?`, is exactly `path`. |
 | `query(name: string, out: u8[]): i32` | The first query parameter named `name`, its value decoded into `out` from 0 — `+` as a space and `%XX` as its byte, the form encoding (application/x-www-form-urlencoded) — and its length; a name is compared decoded too. `HANDLER_ABSENT` when no parameter has the name, `ROUTER_BAD_ESCAPE` for a malformed escape in its value, `ROUTER_NO_ROOM` when `out` is too short. A name with no `=` has an empty value. |
 | `queryIndex(name: string): i32` | Finds the first parameter named `name`: where its pair starts, or -1; its raw value goes to `queryValue...`. |
-| `valueEnd(i: i32): i32` | Where field `i`'s value ends in `head`. |
-| `valueStart(i: i32): i32` | Where field `i`'s value starts in `head`. |
+| `tryParamEnd(k: i32): Result<i32, string>` | Where parameter `k` ends in `head`, or an error naming the parameter the route does not have. |
+| `tryParamStart(k: i32): Result<i32, string>` | Where parameter `k` starts in `head`, or an error naming the parameter the route does not have. |
+| `valueEnd(i: i32): i32` | Where field `i`'s value ends in `head`, or -1 when the request holds no field `i`. |
+| `valueStart(i: i32): i32` | Where field `i`'s value starts in `head`, or -1 when the request holds no field `i`. |

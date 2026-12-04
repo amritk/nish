@@ -6,6 +6,8 @@
     "src/break-*.ts",
     "std/*.ts",
     "tests/nish/*.ts",
+    "tests/gfx/*.ts",
+    "tests/downstream-report/*.ts",
     "test/spec/*.ts",
     "tests/self/*.ts",
     "tests/fuzz/targets/*.ts",

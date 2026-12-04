@@ -8,7 +8,7 @@ import { tlsDeriveSecret, tlsEarlySecret, tlsFinishedVerifyData, tlsHandshakeSec
 import { TLS_CONTENT_HANDSHAKE, TLS_RECORD_HEADER_SIZE, TlsRecordProtection } from "nish/net/tls/record";
 import { Secret, secret, wipe } from "nish:secret";
 import { copyOf, x25519Plain } from "../crypto_x25519/plain";
-import { secretCopy } from "../net_tls_common/secrets";
+import { plainOrEmpty, secretCopy } from "../net_tls_common/secrets";
 import {
   GROUP_SECP256R1,
   cat,
@@ -110,17 +110,32 @@ export class ClientKeys {
     }
     const flightHash: u8[] = transcriptHash(h, cat([this.helloTranscript, flight]));
     const handshakeSecret: Secret<u8[]> = secret(copyOf(this.handshakeSecret));
-    const master: Secret<u8[]> = tlsMasterSecret(h, handshakeSecret);
+    const master: Secret<u8[]> | null = tlsMasterSecret(h, handshakeSecret);
     wipe(handshakeSecret);
-    const clientApplication: Secret<u8[]> = tlsDeriveSecret(h, master, "c ap traffic", flightHash);
-    const serverApplication: Secret<u8[]> = tlsDeriveSecret(h, master, "s ap traffic", flightHash);
+    // A refused derivation leaves the application secrets and the Finished empty.
+    if (master === null) {
+      return;
+    }
+    const clientApplication: Secret<u8[]> | null = tlsDeriveSecret(h, master, "c ap traffic", flightHash);
+    if (clientApplication === null) {
+      wipe(master);
+      return;
+    }
+    const serverApplication: Secret<u8[]> | null = tlsDeriveSecret(h, master, "s ap traffic", flightHash);
     wipe(master);
+    if (serverApplication === null) {
+      wipe(clientApplication);
+      return;
+    }
     this.clientApplication = secretCopy(clientApplication);
     this.serverApplication = secretCopy(serverApplication);
     wipe(clientApplication);
     wipe(serverApplication);
     const clientHandshake: Secret<u8[]> = secret(copyOf(this.clientHandshake));
-    this.finished = cat([[toU8(20), toU8(0), toU8(0), toU8(h)], tlsFinishedVerifyData(h, clientHandshake, flightHash)]);
+    this.finished = cat([
+      [toU8(20), toU8(0), toU8(0), toU8(h)],
+      plainOrEmpty(tlsFinishedVerifyData(h, clientHandshake, flightHash)),
+    ]);
     wipe(clientHandshake);
   }
 }
@@ -138,13 +153,26 @@ export const clientKeysFor = (hashLength: i32, before: u8[], serverHello: u8[]):
   const none: u8[] = [];
   const early: Secret<u8[]> = tlsEarlySecret(hashLength);
   const ecdhe: Secret<u8[]> = secret(copyOf(shared === null ? none : shared));
-  const handshakeSecret: Secret<u8[]> = tlsHandshakeSecret(hashLength, early, ecdhe);
+  const handshakeSecret: Secret<u8[]> | null = tlsHandshakeSecret(hashLength, early, ecdhe);
   wipe(early);
   wipe(ecdhe);
   keys.helloTranscript = cat([before, serverHello]);
+  // A refused derivation answers keys with every secret empty.
+  if (handshakeSecret === null) {
+    return keys;
+  }
   const helloHash: u8[] = transcriptHash(hashLength, keys.helloTranscript);
-  const clientHandshake: Secret<u8[]> = tlsDeriveSecret(hashLength, handshakeSecret, "c hs traffic", helloHash);
-  const serverHandshake: Secret<u8[]> = tlsDeriveSecret(hashLength, handshakeSecret, "s hs traffic", helloHash);
+  const clientHandshake: Secret<u8[]> | null = tlsDeriveSecret(hashLength, handshakeSecret, "c hs traffic", helloHash);
+  if (clientHandshake === null) {
+    wipe(handshakeSecret);
+    return keys;
+  }
+  const serverHandshake: Secret<u8[]> | null = tlsDeriveSecret(hashLength, handshakeSecret, "s hs traffic", helloHash);
+  if (serverHandshake === null) {
+    wipe(handshakeSecret);
+    wipe(clientHandshake);
+    return keys;
+  }
   keys.handshakeSecret = secretCopy(handshakeSecret);
   keys.clientHandshake = secretCopy(clientHandshake);
   keys.serverHandshake = secretCopy(serverHandshake);

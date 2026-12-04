@@ -40,7 +40,7 @@ import { wipe } from "nish:secret";
 // secureZero is a builtin and needs no import
 
 const info = new TlsTicketKeyInfo()
-const key = tlsTicketKeyDraw(info, monotonicNanos())
+const key = tlsTicketKeyDraw(info, monotonicNanos())  // null: the source failed, start no server
 const strikes = new TlsTicketStrikes(TLS_TICKET_STRIKES_DEFAULT)
 
 // Issuing: `state` is a TlsTicketState the server filled from a finished handshake.
@@ -81,7 +81,7 @@ Opens `ticket` under `key`, the key `info` describes, into `out`, and answers wh
 
 <scalar-card title="tls​Ticket​Seal" icon="phosphor/regular/function" href="#tlsticketseal">
 
-Seals `state` under `key`, the key `info` describes, into `out` from index 0, and answers the ticket's length; 0 when it seals nothing: a key past its issue window or at its seal cap, a state `tlsTicketSize` refuses, or an `out` too short.
+Seals `state` under `key`, the key `info` describes, into `out` from index 0, and answers the ticket's length; 0 when it seals nothing: a key past its issue window or at its seal cap, a state `tlsTicketSize` refuses, or an `out` too short, or a nonce the operating system could not draw.
 
 </scalar-card>
 
@@ -140,10 +140,10 @@ in locals and lends them to `tlsTicketSeal` and `tlsTicketOpen`, which
 read them only inside `exposeWith`. Beside each key it keeps a
 `TlsTicketKeyInfo` — the id, the time it was drawn, how many tickets it has
 sealed, and its seal cap. `tlsTicketKeyDraw` draws a key into a record and
-`tlsTicketKeyDue` says when to replace it. The rotation turn is the
-program's, because a function hands back one `Secret` and may not reassign
-a borrowed one: `wipe(previous)`, `previous = current`,
-`previousInfo.copyFrom(currentInfo)`, `current = tlsTicketKeyDraw(currentInfo, now)`.
+`tlsTicketKeyDue` says when to replace it. The turn is the program's (a function hands back
+one `Secret`): `const drawn = tlsTicketKeyDraw(fresh, now)`; on `null` keep both keys and
+records, else `wipe(previous)`, `previous = current`, `previousInfo.copyFrom(currentInfo)`,
+`currentInfo.copyFrom(fresh)`, `current = drawn`.
 
 </scalar-detail>
 
@@ -189,13 +189,16 @@ namespace (`docs/wp26-stdlib.md` §3e).
 
 Draws a fresh key: 32 random bytes moved into the `Secret` it answers, a
 fresh random id in `info`, `now` as its creation time and a count of 0.
-The seal cap is left as the program set it.
+The seal cap is left as the program set it. A source that fails answers
+`null` and leaves `info` as it was, so a program that keeps its old key
+keeps its record too. The id is drawn first; a failed key draw drops at
+most a prefix of key bytes, unwiped, that never become a key.
 
 ```ts
 const tlsTicketKeyDraw: (
   info: TlsTicketKeyInfo,
   now: i64,
-) => Secret<u8[]>
+) => Secret<u8[]> | null
 ```
 
 <scalar-field name="info" type="TlsTicketKeyInfo" required>
@@ -210,9 +213,10 @@ The draw time, in `monotonicNanos()`.
 
 </scalar-field>
 
-<scalar-field name="returns" type="Secret&lt;u8[]&gt;">
+<scalar-field name="returns" type="Secret&lt;u8[]&gt; | null">
 
-The new key, owned by the caller, who keeps it in a local and wipes it when it is replaced.
+The new key, owned by the caller, who keeps it in a local and wipes it when it is replaced,
+  or `null` when the operating system gave no randomness.
 
 </scalar-field>
 
@@ -249,8 +253,8 @@ True when the program should rotate now; the key still opens tickets for a while
 
 Opens `ticket` under `key`, the key `info` describes, into `out`, and
 answers whether it opened at `now`. False — with nothing of the key read —
-when the ticket names another key id or the key is past 14 hours of awake
-time; false when the tag does not verify, the plaintext is malformed, or the
+when the ticket names another key id, is longer than 65,535 bytes, or the key
+is past 14 hours of awake time; false when the tag does not verify, the plaintext is malformed, or the
 ticket is outside its bounds (`tlsTicketParse`). On true, `out` holds the
 state and the ticket's nonce in `id`, its strike-register id. On false after
 the AEAD ran, the state's PSK array is wiped. The plaintext is wiped once,
@@ -309,7 +313,7 @@ True when the ticket opened and is within its bounds; it is not yet checked agai
 Seals `state` under `key`, the key `info` describes, into `out` from index
 0, and answers the ticket's length; 0 when it seals nothing: a key past its
 issue window or at its seal cap, a state `tlsTicketSize` refuses, or an
-`out` too short. The issue time sealed is `now`, which is also written to
+`out` too short, or a nonce the operating system could not draw. The issue time sealed is `now`, which is also written to
 `state.issuedAt`; the nonce is drawn fresh, and `info` counts the ticket.
 The plaintext is built after the key id and nonce in one array, the one
 `exposeWith` hands its function, and wiped once, after the seal and its
@@ -339,8 +343,8 @@ The key's record: its id heads the ticket and its count goes up by one on a seal
 
 <scalar-field name="state" type="TlsTicketState" required>
 
-What the ticket carries; its `issuedAt` is overwritten with `now`, unless the key
-  cannot seal at `now`, the state does not fit a ticket or `out` is too short.
+What the ticket carries; its `issuedAt` is overwritten with `now` only when the
+  ticket is sealed, so a refusal leaves the state untouched.
 
 </scalar-field>
 
@@ -448,7 +452,7 @@ class TlsTicketStrikes
 
 | Member | |
 | --- | --- |
-| `new TlsTicketStrikes(capacity: i32)` | Makes the whole table now, so that no `take` ever allocates; it panics on a capacity below 1. |
+| `new TlsTicketStrikes(capacity: i32)` | Makes the whole table now, so that no `take` ever allocates; it panics on a capacity below 1, or above 178,956,969, past which the ids' table would not fit an `i32` length. |
 | `filled: i32` | How many ids are held or were held and expired: slots ever used. |
 | `longest: i32` | The farthest from its home slot any id has been recorded: no entry of an id lies further along its chain. `net/tls.ts` reads it to stop a probe. |
 | `refusedFull: i64` | How many `take`s were refused because no entry was free. |

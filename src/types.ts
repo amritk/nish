@@ -91,15 +91,23 @@ export const isForeignType = (table: TypeTable, t: i32): boolean =>
   isForeignScalar(t) || table.stripNull(t) === T_CPTR
 
 /**
- * A buffer a `declare function` takes (WP53 B1.1): a `u8[]` or a `readonly
- * u8[]`, which C sees as a pointer to its bytes and whose length is held to
- * the `u64` after it (`docs/wp53-ffi-buffers-handles.md` §3a). It is kept out
- * of `isForeignType` because it is not one value with nothing to be wrong
- * about: it is valid only in a run that a count closes, which is a rule about
- * the parameter list rather than about one type.
+ * A buffer a `declare function` takes (WP53 B1.1, WP89 S2): an array of `u8`,
+ * `u16`, `u32`, `i32` or `f32`, readonly or not, which C sees as a pointer to
+ * its elements and whose length is held to the count after it
+ * (`docs/wp53-ffi-buffers-handles.md` §3a). Those five elements have one size
+ * and alignment on every target Nish builds for; `f64` and `i64` are refused,
+ * since i386's C aligns them to 4 inside a struct a buffer could be cast to.
+ * It is kept out of `isForeignType` because it is not one value with nothing
+ * to be wrong about: it is valid only in a run that a count closes, which is a
+ * rule about the parameter list rather than about one type.
  */
-export const isForeignBuffer = (table: TypeTable, t: i32): boolean =>
-  t >= 0 && table.kindOf(t) === K_ARRAY && table.refOf(t) === T_U8
+export const isForeignBuffer = (table: TypeTable, t: i32): boolean => {
+  if (t < 0 || table.kindOf(t) !== K_ARRAY) {
+    return false
+  }
+  const e = table.refOf(t)
+  return e === T_U8 || e === T_U16 || e === T_U32 || e === T_I32 || e === T_F32
+}
 
 /**
  * A buffer window a host function takes (WP50 S3, `docs/wp50-wasm-host.md`
@@ -361,6 +369,12 @@ export class TypeTable {
    * it lowers as `CPtr` does, to `i8*`.
    */
   opaques: boolean[]
+  /**
+   * Per struct id: whether it is a handle class (WP89 S5a). A flag on the
+   * shared table, as `opaques` is, because a module lays out a field typed by
+   * a handle class it imports before its import binds that class.
+   */
+  handles: boolean[]
   /** The interning index: a key built by `derivedKey` -> the id it names. */
   index: StringMap
   /**
@@ -422,6 +436,7 @@ export class TypeTable {
     this.readonlys = []
     this.displays = []
     this.opaques = []
+    this.handles = []
     this.index = new StringMap()
     this.memberEnums = []
     this.stringEnums = []
@@ -441,6 +456,7 @@ export class TypeTable {
       this.readonlys.push(false)
       this.displays.push("")
       this.opaques.push(false)
+      this.handles.push(false)
       scalar = scalar + 1
     }
   }
@@ -511,6 +527,7 @@ export class TypeTable {
     this.readonlys.push(ro)
     this.displays.push("")
     this.opaques.push(false)
+    this.handles.push(false)
     this.index.set(key, id)
     return id
   }
@@ -552,6 +569,16 @@ export class TypeTable {
   /** Whether `type` is an opaque `declare class` (WP66 S3); -1 is not. */
   isOpaque(type: i32): boolean {
     return type >= 0 && this.opaques[type]
+  }
+
+  /** Records whether the struct id `type` is a handle class (WP89 S5a). */
+  setHandle(type: i32, handle: boolean): void {
+    this.handles[type] = handle
+  }
+
+  /** Whether `type` is a handle class (WP89 S5a); -1 is not. */
+  isHandleClass(type: i32): boolean {
+    return type >= 0 && this.handles[type]
   }
 
   /** Record `display` as the spelling `typeName` gives the struct id `type`. */

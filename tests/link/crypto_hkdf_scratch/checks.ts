@@ -21,6 +21,7 @@ import {
   hmacSha384,
 } from "nish/crypto/hmac";
 import {
+  HkdfHash,
   HkdfScratch,
   hkdfExpandInto,
   hkdfExpandLabelInto,
@@ -30,6 +31,21 @@ import {
 } from "nish/crypto/hkdf";
 import { Sha256, sha256 } from "nish/crypto/sha256";
 import { Sha384, sha384 } from "nish/crypto/sha512";
+
+/** The `HkdfHash` whose HashLen is `hashLength`: 48 is SHA-384, else SHA-256. */
+const hashOf = (hashLength: i32): HkdfHash => (hashLength === 48 ? HkdfHash.Sha384 : HkdfHash.Sha256);
+
+/** HKDF-Expand-Label over SHA-256, with a refusal (null) read as empty. */
+const label256 = (prk: u8[], label: string, context: u8[], length: i32): u8[] => {
+  const okm: u8[] | null = hkdfExpandLabelSha256(prk, label, context, length);
+  return okm === null ? [] : okm;
+};
+
+/** `label256` over SHA-384. */
+const label384 = (prk: u8[], label: string, context: u8[], length: i32): u8[] => {
+  const okm: u8[] | null = hkdfExpandLabelSha384(prk, label, context, length);
+  return okm === null ? [] : okm;
+};
 
 const HEX_DIGITS: string = "0123456789abcdef";
 
@@ -114,14 +130,14 @@ const tag384 = (mac: HmacSha384Scratch, key: u8[], data: u8[]): string => {
 /** HKDF-Extract through the scratch, as hex. */
 const extract = (s: HkdfScratch, hashLength: i32, salt: u8[], ikm: u8[]): string => {
   const out: u8[] = new Array<u8>(hashLength);
-  hkdfExtractInto(s, hashLength, salt, ikm, out, toI32(0));
+  hkdfExtractInto(s, hashOf(hashLength), salt, ikm, out, toI32(0));
   return hexAll(out);
 };
 
 /** HKDF-Expand through the scratch, as hex, or "false" for a refusal. */
 const expand = (s: HkdfScratch, hashLength: i32, prk: u8[], info: u8[], length: i32): string => {
   const out: u8[] = new Array<u8>(length < 0 ? toI32(0) : length);
-  return hkdfExpandInto(s, hashLength, prk, info, out, toI32(0), length) ? hexAll(out) : "false";
+  return hkdfExpandInto(s, hashOf(hashLength), prk, info, out, toI32(0), length) ? hexAll(out) : "false";
 };
 
 /** Runs every check and answers the exit code; `crypto_hkdf_scratch_f64` runs them under `--number-mode f64`. */
@@ -204,7 +220,7 @@ export const hkdfScratchChecks = (): i32 => {
   const salt1: u8[] = counting(0x00, 0x0d);
   const info1: u8[] = counting(0xf0, 0xfa);
   const prk1: u8[] = new Array<u8>(h256);
-  hkdfExtractInto(kdf, h256, salt1, ikm1, prk1, zero);
+  hkdfExtractInto(kdf, HkdfHash.Sha256, salt1, ikm1, prk1, zero);
   t.eqStr("RFC 5869 A.1 PRK", hexAll(prk1), "077709362c2e32df0ddc3f0dc47bba6390b6c73bb50f9c3122ec844ad7c2b3e5");
   t.eqStr(
     "RFC 5869 A.1 OKM (42 bytes, ending mid-block)",
@@ -215,7 +231,7 @@ export const hkdfScratchChecks = (): i32 => {
   const salt2: u8[] = counting(0x60, 0xb0);
   const info2: u8[] = counting(0xb0, 0x100);
   const prk2: u8[] = new Array<u8>(h256);
-  hkdfExtractInto(kdf, h256, salt2, ikm2, prk2, zero);
+  hkdfExtractInto(kdf, HkdfHash.Sha256, salt2, ikm2, prk2, zero);
   t.eqStr("RFC 5869 A.2 PRK", hexAll(prk2), "06a6b88c5853361a06104c9ceb35b45cef760014904671014a193f40c15fc244");
   t.eqStr(
     "RFC 5869 A.2 OKM (82 bytes, three blocks)",
@@ -229,7 +245,7 @@ export const hkdfScratchChecks = (): i32 => {
     "704b39990779ce1dc548052c7dc39f303570dd13fb39f7acc564680bef80e8dec70ee9a7e1f3e293ef68eceb072a5ade"
   );
   const prk2Sha384: u8[] = new Array<u8>(h384);
-  hkdfExtractInto(kdf, h384, salt2, ikm2, prk2Sha384, zero);
+  hkdfExtractInto(kdf, HkdfHash.Sha384, salt2, ikm2, prk2Sha384, zero);
   t.eqStr(
     "A.2's inputs, HKDF-SHA-384 OKM (82 bytes, two blocks)",
     expand(kdf, h384, prk2Sha384, info2, toI32(82)),
@@ -241,7 +257,7 @@ export const hkdfScratchChecks = (): i32 => {
     "10e40cf072a4c5626e43dd22c1cf727d4bb140975c9ad0cbc8e45b40068f8f0ba57cdb598af9dfa6963a96899af047e5"
   );
   const atOffset: u8[] = new Array<u8>(50);
-  t.ok("an expand into a window at an offset", hkdfExpandInto(kdf, h256, prk1, info1, atOffset, toI32(8), toI32(42)));
+  t.ok("an expand into a window at an offset", hkdfExpandInto(kdf, HkdfHash.Sha256, prk1, info1, atOffset, toI32(8), toI32(42)));
   t.eqStr("writes there and nowhere else", `${hexOf(atOffset, zero, toI32(8))} ${hexOf(atOffset, toI32(8), toI32(42))}`, `0000000000000000 ${expand(kdf, h256, prk1, info1, toI32(42))}`);
 
   // §2.3's limits, answered `false` where the one-shot functions answer null.
@@ -251,18 +267,24 @@ export const hkdfScratchChecks = (): i32 => {
   t.eqStr("so is a negative length", expand(kdf, h256, prk1, info1, toI32(-1)), "false");
   t.eqStr("and a PRK shorter than HashLen", expand(kdf, h384, prk1, info1, toI32(16)), "false");
   t.eqStr("zero bytes are an empty answer", expand(kdf, h256, prk1, info1, zero), "");
+  // An output window outside its array answers `false` and writes nothing
+  // (it panicked before #2493).
+  const short: u8[] = new Array<u8>(20);
+  t.ok("a window past the output's end is refused", !hkdfExpandInto(kdf, HkdfHash.Sha256, prk1, info1, short, toI32(8), toI32(16)));
+  t.ok("so is one at a negative offset", !hkdfExpandInto(kdf, HkdfHash.Sha256, prk1, info1, short, toI32(-1), toI32(4)));
+  t.ok("and neither wrote a byte", allZero(short));
 
   // --- HKDF-Expand-Label, against the one-shot functions ----------------------
   const context: u8[] = counting(0x40, 0x70);
   const labelled: u8[] = new Array<u8>(h384);
-  hkdfExpandLabelInto(kdf, h256, prk1, "c hs traffic", context, toI32(3), h256, labelled, zero, h256);
+  hkdfExpandLabelInto(kdf, HkdfHash.Sha256, prk1, "c hs traffic", context, toI32(3), h256, labelled, zero, h256);
   t.eqStr(
     "hkdfExpandLabelInto with a context window is hkdfExpandLabelSha256",
     hexOf(labelled, zero, h256),
-    hexAll(hkdfExpandLabelSha256(prk1, "c hs traffic", prefix(counting(0x43, 0x70), h256), h256))
+    hexAll(label256(prk1, "c hs traffic", prefix(counting(0x43, 0x70), h256), h256))
   );
-  hkdfExpandLabelInto(kdf, h384, prk2Sha384, "key", none, zero, zero, labelled, toI32(16), toI32(32));
-  t.eqStr("and with no context is hkdfExpandLabelSha384", hexOf(labelled, toI32(16), toI32(32)), hexAll(hkdfExpandLabelSha384(prk2Sha384, "key", none, toI32(32))));
+  hkdfExpandLabelInto(kdf, HkdfHash.Sha384, prk2Sha384, "key", none, zero, zero, labelled, toI32(16), toI32(32));
+  t.eqStr("and with no context is hkdfExpandLabelSha384", hexOf(labelled, toI32(16), toI32(32)), hexAll(label384(prk2Sha384, "key", none, toI32(32))));
 
   // --- What the scratch is for: nothing outlives a derivation -----------------
   const out: u8[] = new Array<u8>(256);
@@ -275,9 +297,9 @@ export const hkdfScratchChecks = (): i32 => {
     mac384.begin(key6, zero, toI32(key6.length));
     mac384.update(message, zero, toI32(message.length));
     mac384.finishInto(out, zero);
-    hkdfExtractInto(kdf, h384, salt2, ikm2, out, zero);
-    hkdfExpandInto(kdf, h256, prk1, info2, out, zero, toI32(200));
-    hkdfExpandLabelInto(kdf, h384, prk2Sha384, "s ap traffic", context, zero, h384, out, zero, h384);
+    hkdfExtractInto(kdf, HkdfHash.Sha384, salt2, ikm2, out, zero);
+    hkdfExpandInto(kdf, HkdfHash.Sha256, prk1, info2, out, zero, toI32(200));
+    hkdfExpandLabelInto(kdf, HkdfHash.Sha384, prk2Sha384, "s ap traffic", context, zero, h384, out, zero, h384);
   }
   t.ok("a hundred passes of every kind inside `using a = arena()` leave Arena.mark() where it was", Arena.mark() === before);
   t.ok("and HKDF wipes its last block and the keyed hashers it used before it returns", allZero(kdf.previous) && allZero(kdf.sha256.inner.block) && allZero(kdf.sha384.outer.engine.block));

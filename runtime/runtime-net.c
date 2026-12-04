@@ -76,6 +76,9 @@ typedef int nish_net_unused;
 #if defined(__linux__)
 #include <linux/filter.h>
 #include <netinet/udp.h>
+#include <poll.h>
+#include <signal.h>
+#include <stdio.h>
 #include <sys/epoll.h>
 #include <time.h>
 /* glibc before 2.29 names neither; the numbers are the kernel's ABI. */
@@ -240,15 +243,31 @@ int32_t nish_net_address(nish_array *out, const nish_str *host, int32_t port) {
 
    A handle is still an `i32`. Below 2^20 it is a descriptor, which is why
    `nish_net_raise_nofile` stops the soft limit at 2^20 on Linux. At or above
-   it, `2^20 + ring * 2^20 + field` names a slot: `ring` is a global ring id,
-   64 per listener (`NR_RINGS`), and `field` is `slot + slots * (gen % G)`,
-   with `G = 2^20 / slots` the generations a slot's handles cycle through. A
-   close moves the slot's generation on, so the handle a program closed
-   answers -9 at once and does not reach the next connection in that slot
-   until the slot has been reused G times (1,024 at a limit of 1,024; never
-   fewer than 64). At most `NR_SETS` ring listeners exist in a process, which
-   keeps every handle below 2^31; their ids are not reused, so a closed
-   listener's handles answer -9 for good.
+   it, `2^20 + set * 2^26 + ring * 2^B + field` names a slot: each ring
+   listener's set has 2^26 handles, split into 2^(26 - B) rings of 2^B, and
+   `field` is `slot | (gen % G) << S`, with S the least power of two's
+   exponent that holds `slots` and `G = 2^(B - S)` the generations a slot's
+   handles cycle through, so decoding is a shift and two masks, no division,
+   and a slot field at or past `slots` (possible when `slots` is not a power
+   of two) is refused. B is `max(20, S + 6)`, which leaves G at 64 or more:
+   20 for a ring of up to 16,384 slots, so 64 rings (`NR_RINGS`) a set, and
+   22 for one of 65,536, so 16. A set
+   holds about 2^20 connections either way. A close moves the slot's
+   generation on, so the handle a program closed answers -9 at once and does
+   not reach the next connection in that slot until the slot has been reused
+   G times (1,024 at a limit of 1,024, 64 at one of 20,000; never fewer
+   than 64; NURING-54). At
+   most `NR_SETS` ring listeners exist in a process, which keeps every handle
+   below 2^31; their ids are not reused, so a closed listener's handles
+   answer -9 for good.
+
+   A ring holds RLIMIT_NOFILE slots, the most io_uring lets one ring's table
+   have, up to 16,384 (`NR_SLOTS_MAX`), or up to 65,536 (`NR_SLOTS_WIDE`) for
+   a listener opened with `NET_LISTEN_RING_WIDE`. Each ring is a pass's
+   io_uring_enter and its eventfd, so fewer, wider rings cost a busy loop
+   less (measured: 3.5 points of one CPU at 250,000 connections); each slot
+   costs about 110 bytes a ring up front, so a ring of 65,536 is about 7 MB
+   where one of 16,384 is about 1.8 MB, which is why it is asked for.
 
    `netShutdown` queues an io_uring SHUTDOWN behind the slot's sends, so the
    peer reads every byte written before it and then the FIN (NURING-39);
@@ -261,22 +280,33 @@ int32_t nish_net_address(nish_array *out, const nish_str *host, int32_t port) {
    Readiness keeps the descriptor contract: a read with nothing queued, a write
    to a full send area and an accept with nothing accepted answer -11, and the
    loop reports a slot level-triggered, in the order it became ready. The set
-   receives on its own (a multishot recv per slot), so what arrives is copied
-   into the slot's receive queue at once and the ring's buffer goes back. A
-   write is copied into the set's send queue; `NR_AREA` bounds what one slot
-   may hold there (NURING-2), and a full area is -11 until the kernel has sent
-   enough. A full set, every ring's table full and no ring left to make, is
+   receives on its own (a multishot recv per slot). A receive of at least
+   `NR_VIEW_MIN` bytes that arrives while the slot's receive queue is empty
+   stays in the ring's buffer as a view
+   (`nish_uring_keep`), and `netRead` copies it straight into the caller's
+   array, one copy rather than two; the buffer goes back when the view is read
+   out, when the slot closes, or when the program next waits, which copies any
+   view still unread into the receive queue first, so a buffer is never held
+   across a wait the program did not see. Anything else, and anything a ring
+   will not lend (half its buffers are kept for receives), is copied into the
+   receive queue at once and the ring's buffer goes back. A write is copied
+   into the set's send queue; `NR_AREA` bounds what one slot may hold there
+   (NURING-2), and a full area is -11 until the kernel has sent enough. The
+   write keeps its copy: the program may reuse its array as soon as netWrite
+   returns. A full set, every ring's table full and no ring left to make, is
    -23 from `tcpAccept` (NURING-6): the connection waits in the backlog until a
    close frees a slot. */
 #if defined(__linux__)
 struct nish_uring_set;
 struct nish_uring_event {
-  int32_t kind;
+  int16_t kind;
+  int16_t lent;
   int32_t ring;
   int32_t slot;
   int32_t res;
   const uint8_t *data;
 };
+_Static_assert(sizeof(struct nish_uring_event) == 24 && offsetof(struct nish_uring_event, lent) == 2 && offsetof(struct nish_uring_event, data) == 16, "runtime-uring.c's event is 24 bytes");
 struct nish_uring_opts {
   int32_t slots;
   int32_t rings_max;
@@ -284,14 +314,20 @@ struct nish_uring_opts {
   int32_t cq_entries;
   int32_t buf_count;
   int32_t buf_size;
+  int32_t taskrun_worth;
 };
 int32_t nish_uring_probe(void);
 int32_t nish_uring_premake(int32_t n, int32_t slots, int32_t *fds);
 int32_t nish_uring_pooled(void);
+int32_t nish_uring_reserve(struct nish_uring_set *s, int32_t conns);
 int32_t nish_uring_open(struct nish_uring_set **out, int32_t listener, const struct nish_uring_opts *opts);
 int32_t nish_uring_fd(const struct nish_uring_set *s);
+int32_t nish_uring_add_listener(struct nish_uring_set *s, int32_t fd);
 int32_t nish_uring_sleep_ms(const struct nish_uring_set *s, int32_t timeout_ms);
 int32_t nish_uring_wait(struct nish_uring_set *s, int32_t timeout_ms, struct nish_uring_event *ev, int32_t cap);
+int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32_t min_complete, int64_t timeout_us,
+                               int64_t bound_us);
+int32_t nish_uring_poll_events(struct nish_uring_set *s, int32_t take);
 int32_t nish_uring_send(struct nish_uring_set *s, int32_t ring, int32_t slot, const uint8_t *p, int32_t n);
 int32_t nish_uring_close(struct nish_uring_set *s, int32_t ring, int32_t slot);
 int32_t nish_uring_shutdown(struct nish_uring_set *s, int32_t ring, int32_t slot, int32_t how);
@@ -299,9 +335,23 @@ int64_t nish_uring_queued(const struct nish_uring_set *s, int32_t ring, int32_t 
 int32_t nish_uring_full(const struct nish_uring_set *s);
 int32_t nish_uring_hold(struct nish_uring_set *s, int32_t ring, int32_t slot, int32_t on);
 void nish_uring_destroy(struct nish_uring_set *s);
+/* runtime-uring.c's counters; the dump below prints eleven of them. */
+struct nish_uring_stats {
+  int64_t rings, live, accepting, slots, taskrun_reentries, overflow_drains, nobufs_rearms, send_requeues;
+  int64_t accept_errors, accept_pauses, bound_violations, max_accepting_rings, direct_waits, sends;
+  int64_t pool_new, pool_held, pool_cached, enters, parked, parked_peak, parked_rearms, taskrun_stale;
+};
+void nish_uring_stats(const struct nish_uring_set *s, struct nish_uring_stats *st);
+int32_t nish_uring_keep(struct nish_uring_set *s, int32_t lent);
+void nish_uring_give(struct nish_uring_set *s, int32_t token);
 
 #define NR_BASE (1 << 20)
 #define NR_RINGS 64
+/* The layout's widths, as the comment above gives them: 2^26 handles a set,
+   B at least 20, and at least 6 bits of generation, so B = max(20, S + 6). */
+#define NR_SET_BITS 26
+#define NR_RBITS_MIN 20
+#define NR_GEN_BITS_MIN 6
 #define NR_SETS 31
 /* The most bytes one slot may have queued and not yet sent (NURING-2), and
    the receive queue at which the slot's receive is held (NURING-9). */
@@ -312,15 +362,31 @@ void nish_uring_destroy(struct nish_uring_set *s);
 /* A slot's first receive queue, doubled as it fills: small enough for
    glibc's thread cache, and freed once drained (NURING-38). */
 #define NR_RECV_FIRST 1024
-/* The most slots per ring: a table is the kernel's memory, sized up front. */
+/* The most slots per ring: a table is the kernel's memory, sized up front,
+   and so is the set's record of each slot. NET_LISTEN_RING_WIDE asks for
+   the larger. */
 #define NR_SLOTS_MAX 16384
+#define NR_SLOTS_WIDE 65536
 #define NR_EVENTS 256
+/* The most received buffers a set reads in place (views, below) at once. */
+#ifndef NR_VIEWS
+#define NR_VIEWS 512
+#endif
+/* The fewest bytes a receive brings for it to be read in place: half the
+   ring's 2,048-byte buffer. A shorter one costs less to copy than a view
+   costs to keep and give back, and copying it gives its buffer back to the
+   ring at once, which a server of many connections sending small requests
+   wants. */
+#ifndef NR_VIEW_MIN
+#define NR_VIEW_MIN 1024
+#endif
 
 /* A loop's record of one virtual source, a slot or a ring listener: the loop
    it is in (-1 for none), what it watches and its token, and its place on
    the list of sources that are ready, kept in the order they became so. */
 struct nr_vent {
   int32_t loop, events, token;
+  uint32_t seen; /* the `nr_epoch` of the batch that last reported it */
   uint8_t listed, is_listener;
   struct nr_vent *prev, *next;
 };
@@ -328,27 +394,201 @@ struct nr_vent {
 /* One slot's connection. `gen` counts the slot's closes; `lingering` is a
    close the program made while bytes were still queued, which ends when they
    are sent, the peer goes or a send fails. `wshut` is a shutdown of the
-   write side, after which a write answers -32 as send's EPIPE would. */
+   write side, after which a write answers -32 as send's EPIPE would.
+   What it has received and not yet read is `rbuf` from `roff` to `rlen`,
+   or, only while that is empty, its chain of views from `vhead` to `vtail`
+   (indices into the set's `views`, plus 1; 0 for none) holding `vbytes`.
+   The view fields sit in the record's padding, so a slot costs no more. */
 struct nr_conn {
   struct nr_vent v;
   uint32_t gen;
   uint8_t open, lingering, hup, wblocked, rheld, wshut;
+  uint16_t vhead;
   int32_t hup_res, werr;
+  uint32_t vbytes;
   uint8_t *rbuf;
   uint32_t rlen, roff, rcap;
+  uint16_t vtail;
 };
+_Static_assert(sizeof(void *) != 8 || sizeof(struct nr_conn) == 88, "the view fields fit nr_conn's padding");
+
+/* A view: received bytes a read copies from the ring's buffer itself, which
+   `nish_uring_keep` holds out of the ring until the read has taken them all
+   (`token` gives it back). `conn` is the slot it belongs to (NULL while the
+   record is free) and `next` the slot's next view, plus 1. */
+struct nr_view {
+  struct nr_conn *conn;
+  const uint8_t *data;
+  uint32_t off, len;
+  int32_t token;
+  uint16_t next;
+};
+
+/* The listeners a `NET_LISTEN_RING_SPREAD` listener accepts from: eight
+   SO_REUSEPORT sockets of its port, so eight accept queues, each capped at
+   net.core.somaxconn, hold a burst of connections before the kernel drops a
+   handshake's last ACK (NURING-57). */
+#define NR_SPREAD 8
 
 struct nr_set {
   struct nish_uring_set *u;
   struct nr_vent v; /* the listener's own entry */
-  int32_t listener, port, slots, gens, dead, accept_err;
+  int32_t listener, port, slots, dead, accept_err;
+  int32_t rbits; /* B above: log2 of each ring's share of the set's 2^26 handles */
+  int32_t sbits; /* S above: the bits of `field` that hold the slot */
+  uint32_t smask, gmask; /* 2^S - 1 and G - 1 */
   int32_t accept_once; /* an accept that found memory short, answered by the next tcpAccept */
+  int32_t extra[NR_SPREAD - 1], nextra; /* the listeners past the first the set accepts from (flag 32), closed with it */
   struct nr_conn *conns[NR_RINGS];
   uint32_t *fifo; /* accepted (ring << 20 | slot), not yet taken */
   uint32_t fhead, flen, fcap;
   uint32_t *pend; /* wblocked or lingering slots, checked after each pump */
   uint32_t npend, pcap;
+  int64_t windows, window_waits; /* batch windows, and the ring waits inside them, for the stats line */
+  uint8_t **rcache; /* first-size receive queues given back, reused last in, first out */
+  uint32_t nrcache;
+  struct nr_view *views; /* NR_VIEWS of them, made at the first view */
+  uint16_t vfree;        /* the first free view, plus 1 */
+  uint32_t nviews;       /* views in use */
 };
+
+/* Receive queues of NR_RECV_FIRST bytes a set keeps for reuse. Nearly every
+   request is one receive into a fresh queue that its read drains and frees,
+   and a pass holds more of them than malloc's per-thread cache keeps, so
+   kept here they come back hot and cost no allocator call. */
+#define NR_RCACHE 4096
+
+/* A queue of NR_RECV_FIRST bytes: a kept one, else malloc's. */
+static uint8_t *nr_rbuf_take(struct nr_set *S) {
+  if (S->nrcache > 0) return S->rcache[--S->nrcache];
+  return malloc(NR_RECV_FIRST);
+}
+
+/* `c`'s queue given back: kept when it is first-size and there is room. */
+static void nr_rbuf_give(struct nr_set *S, struct nr_conn *c) {
+  if (c->rbuf && c->rcap == NR_RECV_FIRST) {
+    if (!S->rcache) S->rcache = malloc(NR_RCACHE * sizeof *S->rcache);
+    if (S->rcache && S->nrcache < NR_RCACHE) {
+      S->rcache[S->nrcache++] = c->rbuf;
+      c->rbuf = NULL;
+      return;
+    }
+  }
+  free(c->rbuf);
+  c->rbuf = NULL;
+}
+
+/* Views in use across every set: a pollWait with none spills nothing and
+   need not look at each set. */
+static uint32_t nr_views_live;
+
+/* Received bytes `c` holds and has not read: its queue's and its views'. */
+static uint32_t nr_unread(const struct nr_conn *c) { return c->rlen - c->roff + c->vbytes; }
+
+/* `c`'s first view given back to its ring and to the set's free list. */
+static void nr_view_drop(struct nr_set *S, struct nr_conn *c) {
+  uint16_t i = c->vhead;
+  struct nr_view *w = &S->views[i - 1];
+  nish_uring_give(S->u, w->token);
+  c->vbytes -= w->len - w->off;
+  c->vhead = w->next;
+  if (!c->vhead) c->vtail = 0;
+  w->conn = NULL;
+  w->next = S->vfree;
+  S->vfree = i;
+  S->nviews--;
+  nr_views_live--;
+}
+
+/* Every view of `c` given back, unread: a close's. */
+static void nr_views_drop(struct nr_set *S, struct nr_conn *c) {
+  while (c->vhead) nr_view_drop(S, c);
+}
+
+/* Reads in place what a DATA event brought, when the set has a view free and
+   its ring lets the buffer be kept; the caller has checked that it is at
+   least `NR_VIEW_MIN` bytes and that `c`'s queue is empty (so the views stay
+   in arrival order behind it). 1 when it did; 0 leaves the bytes to be
+   copied, as before views. */
+static int nr_view_take(struct nr_set *S, struct nr_conn *c, const struct nish_uring_event *e) {
+  if (!S->views) {
+    S->views = malloc(NR_VIEWS * sizeof *S->views);
+    if (!S->views) return 0;
+    for (uint32_t i = 0; i < NR_VIEWS; i++) {
+      S->views[i].conn = NULL;
+      S->views[i].next = (uint16_t)(i + 2 <= NR_VIEWS ? i + 2 : 0);
+    }
+    S->vfree = 1;
+  }
+  if (!S->vfree) return 0;
+  int32_t token = nish_uring_keep(S->u, e->lent);
+  if (token < 0) return 0;
+  uint16_t i = S->vfree;
+  struct nr_view *w = &S->views[i - 1];
+  S->vfree = w->next;
+  S->nviews++;
+  nr_views_live++;
+  w->conn = c;
+  w->data = e->data;
+  w->off = 0;
+  w->len = (uint32_t)e->res;
+  w->token = token;
+  w->next = 0;
+  if (c->vtail) S->views[c->vtail - 1].next = i; else c->vhead = i;
+  c->vtail = i;
+  c->vbytes += w->len;
+  return 1;
+}
+
+/* Copies `c`'s views into its queue, which is empty while it has any, and
+   gives their buffers back. -12 when the queue cannot be had, and the views
+   stay. */
+static int32_t nr_views_spill(struct nr_set *S, struct nr_conn *c) {
+  uint32_t n = c->vbytes;
+  if (!n) return 0;
+  c->rlen = c->roff = 0;
+  if (n > c->rcap) {
+    uint32_t nc = c->rcap ? c->rcap : NR_RECV_FIRST;
+    while (nc < n) nc *= 2;
+    uint8_t *p = c->rcap == 0 && nc == NR_RECV_FIRST ? nr_rbuf_take(S) : realloc(c->rbuf, nc);
+    if (!p) return -12;
+    c->rbuf = p;
+    c->rcap = nc;
+  }
+  while (c->vhead) {
+    struct nr_view *w = &S->views[c->vhead - 1];
+    memcpy(c->rbuf + c->rlen, w->data + w->off, w->len - w->off);
+    c->rlen += w->len - w->off;
+    nr_view_drop(S, c);
+  }
+  return 0;
+}
+
+/* A DATA event's receive for `c` when `c` has views or the receive may be
+   one: 1 when it is read in place, 0 when it is to be copied (and `c` has no
+   views left before it), or the fault that hangs the slot up: -105 past
+   `NR_RECV_MAX` unread, -12 when the views cannot be copied out. Out of line,
+   so a short receive to a slot with no views takes the path it took before
+   views. */
+__attribute__((noinline)) static int32_t nr_view_receive(struct nr_set *S, struct nr_conn *c, const struct nish_uring_event *e) {
+  uint32_t n = (uint32_t)e->res;
+  if ((uint64_t)nr_unread(c) + n > NR_RECV_MAX) return -105;
+  if (n >= NR_VIEW_MIN && c->rlen == c->roff && nr_view_take(S, c, e)) return 1;
+  /* Bytes that cannot be a view go behind the views in the queue. */
+  if (c->vhead && nr_views_spill(S, c) != 0) return -12;
+  return 0;
+}
+
+/* Every view of the set copied into its slot's queue, so no ring buffer
+   stays out longer than one `pollWait` of the program's: the views a wait
+   made are for the reads that answer it, and what those leave is copied as
+   it was before views. A view whose queue cannot be had stays for its read. */
+static void nr_views_spill_all(struct nr_set *S) {
+  for (uint32_t i = 0; i < NR_VIEWS && S->nviews > 0; i++) {
+    struct nr_conn *c = S->views[i].conn;
+    if (c && c->vhead == i + 1) (void)nr_views_spill(S, c);
+  }
+}
 
 static struct nr_set *nr_sets[NR_SETS];
 static int32_t nr_nsets;
@@ -391,14 +631,15 @@ static int32_t nr_bits(struct nr_vent *v) {
   }
   struct nr_conn *c = nr_conn_of(v);
   int32_t b = 0;
-  if (c->rlen > c->roff || c->hup || c->werr) b |= 1;
+  if (c->rlen > c->roff || c->vhead || c->hup || c->werr) b |= 1;
   if (nr_failed(c)) b |= 4;
   else if (!c->wblocked) b |= 2;
   return b;
 }
 
-/* Puts a source that has become ready at the tail of the list. */
-static void nr_touch(struct nr_vent *v) {
+/* Puts a source that has become ready at the tail of the list. Inlined: it
+   runs on every receive, and a call costs a small one more than its test. */
+static inline __attribute__((always_inline)) void nr_touch(struct nr_vent *v) {
   if (v->loop >= 0 && !v->listed && (nr_bits(v) & (v->events | 4))) nr_append(v);
 }
 
@@ -424,14 +665,22 @@ static int nr_push(uint32_t **a, uint32_t *n, uint32_t *cap, uint32_t x) {
 static struct nr_conn *nr_decode(int32_t h, struct nr_set **set, int32_t *ring, int32_t *slot) {
   if (h < NR_BASE) return NULL;
   uint32_t x = (uint32_t)h - NR_BASE;
-  uint32_t g = x >> 20, field = x & (NR_BASE - 1);
-  uint32_t si = g / NR_RINGS, ri = g % NR_RINGS;
+  uint32_t si = x >> NR_SET_BITS;
   if (si >= (uint32_t)nr_nsets) return NULL;
   struct nr_set *S = nr_sets[si];
+  uint32_t y = x & ((1u << NR_SET_BITS) - 1);
+  uint32_t ri = y >> S->rbits, field = y & ((1u << S->rbits) - 1);
+  /* No `ri >= NR_RINGS` test: y is under 2^NR_SET_BITS and nr_layout keeps
+     rbits within [NR_RBITS_MIN, NR_SET_BITS], so ri is under NR_RINGS. The
+     floor is nr_layout's own; the cap holds while the widest slot count
+     leaves NR_GEN_BITS_MIN bits of generation inside a set's handles. */
+  _Static_assert(NR_RINGS == 1 << (NR_SET_BITS - NR_RBITS_MIN), "a ring index under the floor of rbits fits NR_RINGS");
+  _Static_assert(NR_SLOTS_WIDE <= 1 << (NR_SET_BITS - NR_GEN_BITS_MIN), "nr_layout's rbits for the widest ring stays within a set's handles");
   if (S->dead || !S->conns[ri]) return NULL;
-  uint32_t sl = field % (uint32_t)S->slots, gm = field / (uint32_t)S->slots;
+  uint32_t sl = field & S->smask, gm = field >> S->sbits;
+  if (sl >= (uint32_t)S->slots) return NULL;
   struct nr_conn *c = &S->conns[ri][sl];
-  if (gm >= (uint32_t)S->gens || !c->open || c->lingering || c->gen % (uint32_t)S->gens != gm) return NULL;
+  if (!c->open || c->lingering || (c->gen & S->gmask) != gm) return NULL;
   *set = S;
   *ring = (int32_t)ri;
   *slot = (int32_t)sl;
@@ -440,8 +689,8 @@ static struct nr_conn *nr_decode(int32_t h, struct nr_set **set, int32_t *ring, 
 
 static int32_t nr_encode(const struct nr_set *S, int32_t si, uint32_t ring, uint32_t slot) {
   const struct nr_conn *c = &S->conns[ring][slot];
-  uint32_t field = slot + (uint32_t)S->slots * (c->gen % (uint32_t)S->gens);
-  return (int32_t)((uint32_t)NR_BASE + ((uint32_t)si * NR_RINGS + ring) * (uint32_t)NR_BASE + field);
+  uint32_t field = slot | (c->gen & S->gmask) << S->sbits;
+  return (int32_t)((uint32_t)NR_BASE + ((uint32_t)si << NR_SET_BITS) + (ring << S->rbits) + field);
 }
 
 /* Ends a slot for good: the set closes it and the slot goes back to the
@@ -512,12 +761,15 @@ static void nr_dispatch(struct nr_set *S, const struct nish_uring_event *e) {
        so a read never runs past the failure it reports. */
     if (c->lingering || c->hup || e->res <= 0) return;
     uint32_t n = (uint32_t)e->res;
-    if ((uint64_t)(c->rlen - c->roff) + n > NR_RECV_MAX) {
-      c->hup = 1;
-      c->hup_res = -105;
-      nr_touch(&c->v);
-      return;
+    int32_t fault;
+    if (c->vhead || n >= NR_VIEW_MIN) {
+      fault = nr_view_receive(S, c, e);
+      if (fault > 0) goto queued;
+      if (fault < 0) goto failed;
     }
+    fault = -105;
+    if ((uint64_t)(c->rlen - c->roff) + n > NR_RECV_MAX) goto failed;
+    fault = -12;
     if (c->rlen + n > c->rcap) {
       if (c->roff > 0) {
         memmove(c->rbuf, c->rbuf + c->roff, c->rlen - c->roff);
@@ -527,20 +779,22 @@ static void nr_dispatch(struct nr_set *S, const struct nish_uring_event *e) {
       if (c->rlen + n > c->rcap) {
         uint32_t nc = c->rcap ? c->rcap : NR_RECV_FIRST;
         while (nc < c->rlen + n) nc *= 2;
-        uint8_t *p = realloc(c->rbuf, nc);
-        if (!p) {
-          c->hup = 1;
-          c->hup_res = -12;
-          nr_touch(&c->v);
-          return;
-        }
+        uint8_t *p = c->rcap == 0 && nc == NR_RECV_FIRST ? nr_rbuf_take(S) : realloc(c->rbuf, nc);
+        if (!p) goto failed;
         c->rbuf = p;
         c->rcap = nc;
       }
     }
     memcpy(c->rbuf + c->rlen, e->data, n);
     c->rlen += n;
-    if (!c->rheld && c->rlen - c->roff >= NR_AREA && nish_uring_hold(S->u, e->ring, e->slot, 1) == 0) c->rheld = 1;
+    goto queued;
+  failed:
+    c->hup = 1;
+    c->hup_res = fault;
+    nr_touch(&c->v);
+    return;
+  queued:
+    if (!c->rheld && nr_unread(c) >= NR_AREA && nish_uring_hold(S->u, e->ring, e->slot, 1) == 0) c->rheld = 1;
   } else if (e->kind == 3) {
     /* The first hangup is the one a read reports: a later one, such as the
        kernel's after a -105 here, does not overwrite it (NURING-27). */
@@ -590,15 +844,92 @@ static void nr_pump(struct nr_set *S) {
   S->npend = keep;
 }
 
+/* The stats dump. With NISH_URING_STATS set to a value other than "" or
+   "0" when the first ring listener opens, SIGUSR1 asks for one line per
+   open set on stderr, printed by the next pump of the loop, and closing a
+   ring listener prints its set's line before the set goes. Without it no
+   handler is installed and SIGUSR1 keeps its default action. The handler
+   stays installed once set; with no set open, a signal prints nothing.
+   signalFd's pipe (runtime-host.c) handles only SIGINT and SIGTERM, so it
+   never claims SIGUSR1. */
+static int nr_stats_on = -1; /* -1 until the first open reads the knob */
+static volatile sig_atomic_t nr_stats_asked;
+
+static void nr_stats_signal(int sig) {
+  (void)sig;
+  nr_stats_asked = 1;
+}
+
+static void nr_stats_setup(void) {
+  if (nr_stats_on >= 0) return;
+  const char *v = getenv("NISH_URING_STATS");
+  nr_stats_on = v && v[0] && !(v[0] == '0' && !v[1]);
+  if (!nr_stats_on) return;
+  struct sigaction sa;
+  memset(&sa, 0, sizeof sa);
+  sa.sa_handler = nr_stats_signal;
+  sa.sa_flags = SA_RESTART;
+  sigemptyset(&sa.sa_mask);
+  if (sigaction(SIGUSR1, &sa, NULL) != 0) nr_stats_on = 0;
+}
+
+static void nr_stats_print(const struct nr_set *S, const char *why) {
+  struct nish_uring_stats st;
+  nish_uring_stats(S->u, &st);
+  dprintf(2,
+          "uring-stats %s port=%d sends=%lld pool_new=%lld pool_held=%lld pool_cached=%lld live=%lld slots=%lld "
+          "enters=%lld windows=%lld window_waits=%lld nobufs=%lld parked=%lld parked_peak=%lld parked_rearms=%lld "
+          "taskrun_stale=%lld\n",
+          why, (int)S->port, (long long)st.sends, (long long)st.pool_new, (long long)st.pool_held,
+          (long long)st.pool_cached, (long long)st.live, (long long)st.slots, (long long)st.enters,
+          (long long)S->windows, (long long)S->window_waits, (long long)st.nobufs_rearms,
+          (long long)st.parked, (long long)st.parked_peak, (long long)st.parked_rearms,
+          (long long)st.taskrun_stale);
+}
+
 static void nr_pump_all(void) {
   for (int32_t i = 0; i < nr_nsets; i++)
     if (!nr_sets[i]->dead) nr_pump(nr_sets[i]);
+  if (nr_stats_asked) {
+    nr_stats_asked = 0;
+    for (int32_t i = 0; i < nr_nsets; i++)
+      if (!nr_sets[i]->dead) nr_stats_print(nr_sets[i], "signal");
+  }
 }
 
 static struct nr_set *nr_listener(int32_t fd) {
   for (int32_t i = 0; i < nr_nsets; i++)
     if (!nr_sets[i]->dead && nr_sets[i]->listener == fd) return nr_sets[i];
   return NULL;
+}
+
+/* `netSetOption(fd, NET_RING_RESERVE, conns)` on a ring listener: the set's
+   rings for `conns` connections made now, with their memory touched
+   (nish_uring_reserve), and each ring's connection table beside them, which
+   nr_dispatch otherwise allocates at the ring's first accept. The table is
+   written a byte a page, through a volatile pointer so the stores are not
+   dropped as stores of a zero calloc already made: a calloc this large is
+   fresh zero pages that would fault in at first use. Answers 0, or
+   nish_uring_reserve's errno, or -12 for a table that could not be had;
+   what was made by then stays with the set. */
+static int32_t nr_reserve(struct nr_set *S, int32_t conns) {
+  int32_t made = nish_uring_reserve(S->u, conns);
+  if (made < 0) return made;
+  int32_t want = conns == 0 ? 0 : (int32_t)(((int64_t)conns + S->slots - 1) / S->slots);
+  long pg = sysconf(_SC_PAGESIZE);
+  size_t step = pg > 0 ? (size_t)pg : 4096;
+  for (int32_t ri = 0; ri < want && ri < NR_RINGS; ri++) {
+    if (S->conns[ri]) continue;
+    size_t len = (size_t)S->slots * sizeof(struct nr_conn);
+    S->conns[ri] = calloc((size_t)S->slots, sizeof(struct nr_conn));
+    if (!S->conns[ri]) return -12;
+    volatile uint8_t *b = (volatile uint8_t *)(void *)S->conns[ri];
+    /* calloc's pointer is not page-aligned, so the last byte's page is one
+       the stride can step past. */
+    for (size_t i = 0; i < len; i += step) b[i] = 0;
+    b[len - 1] = 0;
+  }
+  return 0;
 }
 
 /* Whether `r`, from the probe or the first set's open, refuses io_uring for
@@ -613,14 +944,27 @@ static int nr_refused(int32_t r) { return r == -1 || r == -38 || r == -22 || r =
    to descriptors (§5.4); a refusal before any set has opened also decides for
    every later listen, and any other failure, such as -24 or -12, only for
    this one (NURING-20, NURING-22). */
-static int32_t nr_slots(void) {
+static int32_t nr_slots(int wide) {
   struct rlimit rl;
   if (getrlimit(RLIMIT_NOFILE, &rl) != 0) return -1;
-  int32_t n = rl.rlim_cur == RLIM_INFINITY || rl.rlim_cur > NR_SLOTS_MAX ? NR_SLOTS_MAX : (int32_t)rl.rlim_cur;
+  int32_t cap = wide ? NR_SLOTS_WIDE : NR_SLOTS_MAX;
+  int32_t n = rl.rlim_cur == RLIM_INFINITY || rl.rlim_cur > (rlim_t)cap ? cap : (int32_t)rl.rlim_cur;
   return n < 1 ? 1 : n;
 }
 
-static int32_t nr_open(int32_t fd, int32_t port) {
+/* A set's handle layout for `slots` slots a ring: S and B above, so each
+   ring's handles hold 2^(B - S), at least 64, generations of every slot. */
+static void nr_layout(struct nr_set *S, int32_t slots) {
+  int32_t sbits = 0;
+  while (((int64_t)1 << sbits) < (int64_t)slots) sbits++;
+  S->slots = slots;
+  S->sbits = sbits;
+  S->rbits = sbits + NR_GEN_BITS_MIN > NR_RBITS_MIN ? sbits + NR_GEN_BITS_MIN : NR_RBITS_MIN;
+  S->smask = (1u << sbits) - 1;
+  S->gmask = (1u << (S->rbits - sbits)) - 1;
+}
+
+static int32_t nr_open(int32_t fd, int32_t port, int wide) {
   if (nr_state < 0) return 0;
   /* Under `--sandbox` every set takes the rings made before the filter, so
      any failure of theirs, a refusal or not, decides for good: no ring can be
@@ -636,11 +980,12 @@ static int32_t nr_open(int32_t fd, int32_t port) {
   if (nr_nsets >= NR_SETS) return -23;
   struct nish_uring_opts o;
   memset(&o, 0, sizeof o);
-  o.slots = pooled > 0 ? pooled : nr_slots();
+  o.slots = pooled > 0 ? pooled : nr_slots(wide);
   if (o.slots < 0) return 0;
-  o.rings_max = NR_RINGS;
   struct nr_set *S = calloc(1, sizeof *S);
   if (!S) return 0;
+  nr_layout(S, o.slots);
+  o.rings_max = 1 << (NR_SET_BITS - S->rbits);
   int32_t r = nish_uring_open(&S->u, fd, &o);
   if (r < 0) {
     free(S);
@@ -650,10 +995,9 @@ static int32_t nr_open(int32_t fd, int32_t port) {
   /* Only an open set decides for rings: a probe that passed before a set
      that ran short leaves the state at 0 (NURING-26). */
   nr_state = 1;
+  nr_stats_setup();
   S->listener = fd;
   S->port = port;
-  S->slots = o.slots;
-  S->gens = NR_BASE / o.slots;
   S->v.loop = -1;
   S->v.is_listener = 1;
   nr_sets[nr_nsets++] = S;
@@ -663,21 +1007,31 @@ static int32_t nr_open(int32_t fd, int32_t port) {
 /* Closes a ring listener: the set and every slot in it, then the descriptor.
    The record stays, dead, so its handles answer -9. */
 static int32_t nr_close_listener(struct nr_set *S) {
+  if (nr_stats_on > 0) nr_stats_print(S, "close");
   nr_unregister(&S->v);
   for (int ri = 0; ri < NR_RINGS; ri++) {
     if (!S->conns[ri]) continue;
     for (int32_t sl = 0; sl < S->slots; sl++) {
       nr_unregister(&S->conns[ri][sl].v);
+      if (S->nviews) nr_views_drop(S, &S->conns[ri][sl]);
       free(S->conns[ri][sl].rbuf);
     }
     free(S->conns[ri]);
     S->conns[ri] = NULL;
   }
   nish_uring_destroy(S->u);
+  for (int32_t i = 0; i < S->nextra; i++) close(S->extra[i]);
+  S->nextra = 0;
   S->u = NULL;
   free(S->fifo);
   free(S->pend);
   S->fifo = S->pend = NULL;
+  for (uint32_t i = 0; i < S->nrcache; i++) free(S->rcache[i]);
+  free(S->rcache);
+  S->rcache = NULL;
+  S->nrcache = 0;
+  free(S->views);
+  S->views = NULL;
   S->dead = 1;
   return close(S->listener) != 0 ? nish_net_fail() : 0;
 }
@@ -706,9 +1060,30 @@ static int32_t nr_accept(struct nr_set *S, nish_array *peer) {
   return nish_uring_full(S->u) ? -23 : -11;
 }
 
+/* `nr_read` from `c`'s views, which it has only while its queue is empty. */
+__attribute__((noinline)) static int32_t nr_read_views(struct nr_set *S, struct nr_conn *c, int32_t ring, int32_t slot,
+                                                       nish_array *buf, int64_t off, int64_t len) {
+  /* Straight from the ring's buffers into the program's array: one copy
+     where the queue takes two. Each buffer read to its end goes back. */
+  uint32_t n = 0;
+  while (c->vhead && n < len) {
+    struct nr_view *w = &S->views[c->vhead - 1];
+    uint32_t k = w->len - w->off;
+    if ((int64_t)k > len - n) k = (uint32_t)(len - n);
+    memcpy(buf->data + off + n, w->data + w->off, k);
+    w->off += k;
+    n += k;
+    c->vbytes -= k;
+    if (w->off == w->len) nr_view_drop(S, c);
+  }
+  if (c->rheld && c->vbytes < NR_AREA / 2 && nish_uring_hold(S->u, ring, slot, 0) == 0) c->rheld = 0;
+  if (!c->vhead && c->v.listed && !(nr_bits(&c->v) & (c->v.events | 4))) nr_unlist(&c->v);
+  return (int32_t)n;
+}
+
 static int32_t nr_read(struct nr_set *S, struct nr_conn *c, int32_t ring, int32_t slot, nish_array *buf, int64_t off,
                        int64_t len) {
-  if (c->rlen == c->roff && !c->hup) nr_pump(S);
+  if (c->rlen == c->roff && !c->vhead && !c->hup) nr_pump(S);
   uint32_t have = c->rlen - c->roff;
   if (have > 0) {
     uint32_t n = len < (int64_t)have ? (uint32_t)len : have;
@@ -719,12 +1094,17 @@ static int32_t nr_read(struct nr_set *S, struct nr_conn *c, int32_t ring, int32_
     /* A drained queue is freed and emptied, so an idle slot holds none
        (NURING-38) and a receive never finds roff at rlen past 0. */
     if (c->roff == c->rlen) {
-      free(c->rbuf);
-      c->rbuf = NULL;
+      nr_rbuf_give(S, c);
       c->rcap = c->roff = c->rlen = 0;
+      /* Drained, the slot is not ready, so it leaves the ready list now,
+         while its entry is in cache, rather than when the next collect
+         walks to it to find that out (one cache miss a request at
+         150,000 connections). */
+      if (c->v.listed && !(nr_bits(&c->v) & (c->v.events | 4))) nr_unlist(&c->v);
     }
     return (int32_t)n;
   }
+  if (c->vhead) return nr_read_views(S, c, ring, slot, buf, off, len);
   if (c->hup) return c->hup_res < 0 ? c->hup_res : 0;
   /* A failed send ends the read side too, as recv's error would. */
   if (c->werr) return c->werr;
@@ -779,9 +1159,9 @@ static int32_t nr_shutdown(struct nr_set *S, struct nr_conn *c, int32_t ring, in
 static int32_t nr_close(struct nr_set *S, struct nr_conn *c, int32_t ring, int32_t slot) {
   nr_unregister(&c->v);
   c->gen++;
+  nr_views_drop(S, c);
   c->roff = c->rlen = 0;
-  free(c->rbuf);
-  c->rbuf = NULL;
+  nr_rbuf_give(S, c);
   c->rcap = 0;
   int64_t q = nish_uring_queued(S->u, ring, slot);
   /* A peer that only stopped sending (a FIN) still takes what is queued, so
@@ -878,17 +1258,23 @@ static int32_t nr_ctl(int32_t loop, int op, struct nr_vent *v, struct nr_set *S,
 /* Writes the loop's ready virtual sources into `out`, at most `max`, in the
    order they became ready. One reported and still ready goes to the tail,
    so a busy source does not starve the rest. */
-static int nr_collect(int32_t loop, int32_t *out, int max) {
+static uint32_t nr_epoch;
+
+static int nr_collect_from(int32_t loop, int32_t *out, int max, int skip_seen) {
   int n = 0;
   struct nr_vent *again = NULL, *again_tail = NULL;
   for (struct nr_vent *v = nr_head, *next; v && n < max; v = next) {
     next = v->next;
     if (v->loop != loop) continue;
+    /* A batch's second wait passes over what its first already reported,
+       which stays listed for the next call. */
+    if (skip_seen && v->seen == nr_epoch) continue;
     int32_t bits = nr_bits(v) & (v->events | 4);
     nr_unlist(v);
     if (bits == 0) continue;
     out[2 * n] = v->token;
     out[2 * n + 1] = bits;
+    v->seen = nr_epoch;
     n++;
     v->next = NULL;
     if (again_tail) again_tail->next = v; else again = v;
@@ -901,6 +1287,8 @@ static int nr_collect(int32_t loop, int32_t *out, int max) {
   return n;
 }
 
+static int nr_collect(int32_t loop, int32_t *out, int max) { return nr_collect_from(loop, out, max, 0); }
+
 static int64_t nr_now_ms(void) {
   struct timespec t;
   clock_gettime(CLOCK_MONOTONIC, &t);
@@ -910,6 +1298,72 @@ static int64_t nr_now_ms(void) {
 /* Whose turn a full wait with room for one gives: 1 the epoll set's. */
 static int nr_turn;
 
+/* The ordinary descriptors each loop watches, as `pollAdd` and `pollModify`
+   left them, so a wait can tell a loop that holds nothing but ring slots and
+   `signalFd()` from one that must sleep in epoll_wait. A close without
+   `pollRemove` may leave an entry behind, which only keeps that loop on
+   epoll; past NR_FDS entries no loop waits on its ring directly. */
+#define NR_FDS 64
+static struct {
+  int32_t loop, fd, events;
+} nr_fds[NR_FDS];
+static int32_t nr_nfds, nr_fds_spilled;
+
+static void nr_fd_note(int32_t loop, int op, int32_t fd, int32_t events) {
+  int32_t at = -1;
+  for (int32_t i = 0; i < nr_nfds; i++)
+    if (nr_fds[i].loop == loop && nr_fds[i].fd == fd) at = i;
+  if (op == EPOLL_CTL_DEL) {
+    if (at >= 0) nr_fds[at] = nr_fds[--nr_nfds];
+    return;
+  }
+  if (at < 0) {
+    if (nr_nfds == NR_FDS) {
+      nr_fds_spilled = 1;
+      return;
+    }
+    at = nr_nfds++;
+    nr_fds[at].loop = loop;
+    nr_fds[at].fd = fd;
+  }
+  nr_fds[at].events = events;
+}
+
+/* `fd` is closed or new: it watches nothing and is in no loop. */
+static void nr_fd_forget(int32_t fd) {
+  for (int32_t i = 0; i < nr_nfds;)
+    if (nr_fds[i].loop == fd || nr_fds[i].fd == fd) nr_fds[i] = nr_fds[--nr_nfds];
+    else i++;
+}
+
+/* The set a wait on `loop` may sleep on directly, in io_uring_enter rather
+   than epoll_wait, and in `*watch` the one descriptor its ring must watch
+   for it, or -1: there is one live set, no other loop holds a virtual
+   source, and the loop's only ordinary descriptor, if any, is `signalFd()`
+   watched for reading. NULL otherwise, and the wait uses epoll. Once
+   `netClose` or `fileClose` has closed the signal descriptor its number may
+   name a new socket, which the ring's poll, still armed on the old pipe,
+   would never report; `nish_signal_fd_made` answers -1 from then on, so no
+   loop with an ordinary descriptor waits directly again. */
+
+static struct nr_set *nr_direct(int32_t loop, int32_t *watch) {
+  if (nr_fds_spilled || nr_loops_spilled || nr_nloops != 1 || nr_loops[0] != loop) return NULL;
+  struct nr_set *D = NULL;
+  for (int32_t i = 0; i < nr_nsets; i++) {
+    if (nr_sets[i]->dead) continue;
+    if (D) return NULL;
+    D = nr_sets[i];
+  }
+  *watch = -1;
+  for (int32_t i = 0; i < nr_nfds; i++) {
+    if (nr_fds[i].loop != loop) continue;
+    if (*watch >= 0 || nr_fds[i].fd != nish_signal_fd_made() || nr_fds[i].events != 1)
+      return NULL;
+    *watch = nr_fds[i].fd;
+  }
+  return D;
+}
+
 /* `pollWait` for a loop that may hold virtual sources: pump every set, take
    what is ready, and sleep on the loop's epoll set, which holds each set's
    descriptor, no longer than the sets allow (NURING-8). A wake by the bound,
@@ -917,6 +1371,9 @@ static int nr_turn;
    is spent. */
 static int32_t nr_poll_wait(int32_t loop, int32_t *out, int max, int32_t timeout_ms) {
   int64_t deadline = timeout_ms > 0 ? nr_now_ms() + timeout_ms : 0;
+  if (nr_views_live)
+    for (int32_t i = 0; i < nr_nsets; i++)
+      if (!nr_sets[i]->dead && nr_sets[i]->nviews > 0) nr_views_spill_all(nr_sets[i]);
   for (;;) {
     nr_pump_all();
     int n = nr_collect(loop, out, max);
@@ -933,8 +1390,24 @@ static int32_t nr_poll_wait(int32_t loop, int32_t *out, int max, int32_t timeout
     int room = max - n;
     if (room == 0) room = max > 1 ? max / 2 : (nr_turn ^= 1);
     struct epoll_event e[NR_EVENTS];
-    int k = room > 0 ? epoll_wait(loop, e, room, t) : 0;
-    int woke = 0;
+    int woke = 0, k = -2, watch;
+    /* A loop of ring slots and at most `signalFd()` sleeps on its ring, and
+       reads its epoll set only once the ring's poll says the signal
+       descriptor is ready; that read takes the place of NURING-18's share. */
+    struct nr_set *D = room > 0 ? nr_direct(loop, &watch) : NULL;
+    if (D) {
+      int rc = nish_uring_wait_direct(D->u, watch, 1, t < 0 ? -1 : (int64_t)t * 1000, 0);
+      if (rc != -EOPNOTSUPP) {
+        if (rc < 0) {
+          errno = -rc;
+          return nish_net_fail();
+        }
+        nr_pump(D);
+        woke = 1;
+        k = watch >= 0 && nish_uring_poll_events(D->u, 1) ? epoll_wait(loop, e, room, 0) : 0;
+      }
+    }
+    if (k == -2) k = room > 0 ? epoll_wait(loop, e, room, t) : 0;
     /* io_uring's task work interrupts the wait with no signal behind it, so
        EINTR is a wake to pump for, not an answer of 0 before the timeout. */
     if (k < 0 && errno != EINTR) return nish_net_fail();
@@ -967,6 +1440,93 @@ static int32_t nr_poll_wait(int32_t loop, int32_t *out, int max, int32_t timeout
 }
 #endif
 
+#if defined(__linux__)
+static int64_t nr_now_us(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return (int64_t)t.tv_sec * 1000000 + t.tv_nsec / 1000;
+}
+
+/* A batch's second wait: `n` pairs are in `out`, and it waits on the one
+   live set, up to `max_wait_us`, until `min` are ready or `max` fill it.
+   Each step is one enter on the set's ring (`nish_uring_wait_direct`) that
+   submits what is queued and sleeps until the completions still missing,
+   `min - n`, are in or the step's bound, carried in nanoseconds, comes:
+   whichever is first. Then it pumps the set once and collects once. A step's
+   bound is what is left of the window, at most a slice (an eighth of the
+   window, but never under the ring's UR_SLEEP_MAX_MS), so a window that is
+   never filled costs at most eight enters, as many as it took pumps when it
+   slept its slices in poll(2). A loop that watches `signalFd()` keeps
+   UR_SLEEP_MAX_MS a step: the poll's one completion ends no enter that waits
+   for more, so the bound is what hears it. A completion is not always an
+   event (a send's is not, and a second recv on a slot already ready adds
+   none), so a window whose count was met by such completions enters again
+   for what is still missing; a window whose completions trickle in returns
+   from one enter per step, not once per completion. With work already
+   queued (completions not yet reaped, buffers lent, a send marked) the enter
+   does not sleep, and the pump takes it.
+
+   The ring wait is refused on a kernel without IORING_FEAT_EXT_ARG, on a
+   restricted ring that must watch `signalFd()`, and on a set of several
+   rings once a sleep in its first ring found nothing (NURING-55; while busy,
+   such a set sleeps there at most UR_DIRECT_BUSY_MS a step). Then, and after
+   a ring wait that answered without entering and whose pump found nothing
+   new, a step sleeps a slice instead, as before: an eighth of the window,
+   rounded up to a whole millisecond, with poll(2) on `signalFd()` alone, so
+   a window costs at most eight such pumps and cannot spin. It reads no
+   epoll set, so an ordinary descriptor that becomes ready meanwhile waits for
+   the next call, at most the window; on a direct loop the ring's POLL_ADD on
+   `signalFd()`, or the slice's poll(2), ends the batch as soon as it answers,
+   and the next call reports it. */
+static int nr_batch(int32_t loop, int32_t *out, int n, int max, int32_t min, int64_t max_wait_us) {
+  struct nr_set *S = NULL;
+  for (int32_t i = 0; i < nr_nsets; i++) {
+    if (nr_sets[i]->dead) continue;
+    if (S) return n; /* a batch waits on one ring set, never on several */
+    S = nr_sets[i];
+  }
+  if (!S) return n;
+  /* A loop no virtual source has joined has nothing the ring can add, so it
+     answers as `pollWait` did rather than sleep out the window. */
+  int held = nr_loops_spilled;
+  for (int32_t i = 0; i < nr_nloops; i++)
+    if (nr_loops[i] == loop) held = 1;
+  if (!held) return n;
+  int32_t watch = -1;
+  int direct = nr_direct(loop, &watch) == S;
+  if (!direct) watch = -1;
+  /* max_wait_us is at most INT32_MAX * 1000 (`pollWaitBatch`'s milliseconds),
+     so neither the end nor a slice overflows, and a slice in milliseconds,
+     at most ceil(INT32_MAX / 8) + 1, fits poll(2)'s int timeout. */
+  int64_t end = nr_now_us() + max_wait_us;
+  int64_t slice = (max_wait_us + 7) / 8;
+  S->windows++;
+  while (n < min && n < max) {
+    int64_t left = end - nr_now_us();
+    if (left <= 0) break;
+    S->window_waits++;
+    int want = (min < max ? min : max) - n;
+    int rc = nish_uring_wait_direct(S->u, watch, want, left, slice);
+    if (rc >= 0) {
+      nr_pump(S);
+      int got = nr_collect_from(loop, out + 2 * n, max - n, 1);
+      n += got;
+      if (watch >= 0 && nish_uring_poll_events(S->u, 0)) break;
+      if (rc == 1 || got > 0) continue;
+    }
+    /* poll(2) ignores a negative descriptor, so with no watch this sleeps. */
+    int64_t ms = ((left < slice ? left : slice) + 999) / 1000;
+    struct pollfd p = {watch, POLLIN, 0};
+    int woke = poll(&p, 1, (int)ms) > 0;
+    nr_pump(S);
+    n += nr_collect_from(loop, out + 2 * n, max - n, 1);
+    if (woke) break;
+  }
+  return n;
+}
+#endif
+
+
 /* `netRingState()`: whether `tcpListenFlags` flag 8 gets rings. 0 before a
    listener has asked, 1 when it got them, or the negative errno that refused
    them, after which every listener in the process is a descriptor one: -1
@@ -975,11 +1535,13 @@ static int32_t nr_poll_wait(int32_t loop, int32_t *out, int max, int32_t timeout
    has no io_uring, and answers -95. */
 /* WP63 S3: `--sandbox`, before its filter, makes the `n` restricted rings
    every ring listener of this process takes, at the slots `nr_open` would
-   give a set, and writes each ring's descriptor to `fds` (64 of them). With
-   `n` of 0 it records that no ring may be made. */
+   give a set without `NET_LISTEN_RING_WIDE` (they are made before the
+   program could ask for wider ones, so a sandboxed listener's rings are
+   never wide), and writes each ring's descriptor to `fds` (64 of them).
+   With `n` of 0 it records that no ring may be made. */
 int32_t nish_net_ring_premake(int32_t n, int32_t *fds) {
 #if defined(__linux__)
-  int32_t slots = nr_slots();
+  int32_t slots = nr_slots(0);
   return nish_uring_premake(n, slots < 0 ? 1 : slots, fds);
 #else
   (void)n;
@@ -1118,20 +1680,42 @@ int32_t nish_tcp_listen(const nish_str *host, int32_t port, int32_t backlog) {
    with io_uring, `tcpAccept` hands out slot handles rather than descriptors,
    so the listener holds connections past RLIMIT_NOFILE (above). Where rings
    are refused the listener is a plain one and `netRingState()` says why;
-   Darwin has none, and the flag does nothing there. Any other bit, or 4
-   without 1, is -22. */
+   Darwin has none, and the flag does nothing there. Flag 16, which needs
+   flag 8, makes the listener's rings as wide as RLIMIT_NOFILE allows up to
+   65,536 slots rather than 16,384 (above). Flag 32, which needs flags 8
+   and 1, accepts from eight listeners of the port rather than one: the
+   others are bound beside it with SO_REUSEPORT, so a burst of connections
+   fills eight accept queues, not one, before the kernel drops any (NR_SPREAD,
+   NURING-57); where rings are refused it does nothing. Any other bit, 4
+   without 1, 16 without 8, or 32 without 8 and 1, is -22. */
 int32_t nish_tcp_listen_flags(const nish_str *host, int32_t port, int32_t backlog, int32_t flags) {
-  if ((uint32_t)flags > 15 || (flags & 5) == 4) return -22;
+  if ((uint32_t)flags > 63 || (flags & 5) == 4 || (flags & 24) == 16 || ((flags & 32) && (flags & 9) != 9)) return -22;
 #if !defined(__linux__)
   if (flags & 4) return -95;
 #endif
   int32_t fd = nish_net_bound(host, port, SOCK_STREAM, backlog, flags & 7);
 #if defined(__linux__)
   if (fd >= 0 && (flags & 8)) {
-    int32_t r = nr_open(fd, nish_net_local_port(fd));
+    int32_t r = nr_open(fd, nish_net_local_port(fd), (flags & 16) != 0);
     if (r < 0) {
       close(fd);
       return r;
+    }
+    /* Flag 32: seven more listeners on the port, each a queue of its own
+       for the set to accept from (NR_SPREAD). One that cannot be made is
+       done without: the set accepts from those it has. */
+    if (r > 0 && (flags & 32) && nr_nsets > 0) {
+      struct nr_set *S = nr_sets[nr_nsets - 1];
+      int32_t at = nish_net_local_port(fd);
+      while (S->nextra < NR_SPREAD - 1) {
+        int32_t x = nish_net_bound(host, at, SOCK_STREAM, backlog, flags & 7);
+        if (x < 0) break;
+        if (nish_uring_add_listener(S->u, x) != 0) {
+          close(x);
+          break;
+        }
+        S->extra[S->nextra++] = x;
+      }
     }
   }
 #endif
@@ -1339,14 +1923,17 @@ int32_t nish_net_close(int32_t fd) {
   struct nr_set *R = nr_nsets > 0 ? nr_listener(fd) : NULL;
   if (R) return nr_close_listener(R);
   if (nr_nsets > 0) nr_forget_loop(fd);
+  nr_fd_forget(fd);
+  nish_signal_fd_closing(fd);
 #endif
   return close(fd) != 0 ? nish_net_fail() : 0;
 }
 
 /* `netSetOption(fd, option, value)`: one option from a whitelist, named by
    the runtime's own id rather than a level and an option number, so a
-   program can set these five and nothing else. `value` is 0 or 1 for the
-   flags and a byte count for the buffers, passed to the kernel as it is
+   program can set these five, and a ring listener's reserve, and nothing
+   else. `value` is 0 or 1 for the flags and a byte count for the buffers,
+   passed to the kernel as it is
    (Linux stores twice a buffer size, to cover its bookkeeping). Linux does
    not keep quick-ACK mode: the kernel leaves it of its own accord, so a
    server that wants it on or off sets it again after each response. */
@@ -1359,6 +1946,17 @@ int32_t nish_net_set_option(int32_t fd, int32_t option, int32_t value) {
     return nr_decode(fd, &S, &ring, &slot) ? -95 : -9;
   }
 #endif
+  /* NET_RING_RESERVE is the ring listener's, not a socket option: -22 for a
+     negative count, -95 for any descriptor that has no ring set, the epoll
+     fallback's and every other platform's listeners included. */
+  if (option == 6) {
+    if (value < 0) return -22;
+#if defined(__linux__)
+    struct nr_set *R = nr_nsets > 0 ? nr_listener(fd) : NULL;
+    if (R) return nr_reserve(R, value);
+#endif
+    return -95;
+  }
   int level = SOL_SOCKET;
   int name;
   switch (option) {
@@ -1574,6 +2172,7 @@ int32_t nish_poll_create(void) {
   nish_net_raise_nofile();
 #if defined(__linux__)
   int fd = epoll_create1(EPOLL_CLOEXEC);
+  if (fd >= 0) nr_fd_forget(fd);
 #else
   int fd = kqueue();
   if (fd >= 0) fcntl(fd, F_SETFD, FD_CLOEXEC);
@@ -1619,7 +2218,9 @@ static int32_t nish_poll_ctl(int32_t loop, int op, int32_t fd, int32_t events, i
   e.events = ((events & 1) ? EPOLLIN : 0) | ((events & 2) ? EPOLLOUT : 0);
   /* The high word is 0 for a descriptor, and 1 for a ring set's own. */
   e.data.u64 = (uint32_t)token;
-  return epoll_ctl(loop, op, fd, &e) != 0 ? nish_net_fail() : 0;
+  if (epoll_ctl(loop, op, fd, &e) != 0) return nish_net_fail();
+  nr_fd_note(loop, op, fd, events);
+  return 0;
 #else
   int r, w;
   if (op == NISH_POLL_ADD) {
@@ -1707,6 +2308,40 @@ int32_t nish_poll_wait(int32_t loop, nish_array *ready, int32_t timeout_ms) {
   }
   return n;
 #endif
+}
+
+/* `pollWaitBatchUs(loop, ready, timeoutMs, minEvents, maxWaitUs)`: wait as
+   `pollWait` does for the first event, then, on a loop with one ring set,
+   up to `max_wait_us` more until `minEvents` are ready (nr_batch). */
+static int32_t nr_poll_wait_batch(int32_t loop, nish_array *ready, int32_t timeout_ms, int32_t min_events,
+                                  int64_t max_wait_us) {
+#if defined(__linux__)
+  uint64_t room = ready->len / 2;
+  if (nr_nsets > 0 && min_events > 1 && max_wait_us > 0 && room > 0) {
+    int max = room < NISH_POLL_CHUNK ? (int)room : NISH_POLL_CHUNK;
+    int32_t *out = (int32_t *)ready->data;
+    nr_epoch++;
+    int n = nr_poll_wait(loop, out, max, timeout_ms);
+    if (n <= 0 || n >= min_events || n >= max) return n;
+    return nr_batch(loop, out, n, max, min_events, max_wait_us);
+  }
+#else
+  (void)min_events;
+  (void)max_wait_us;
+#endif
+  return nish_poll_wait(loop, ready, timeout_ms);
+}
+
+/* `pollWaitBatch`: the window in milliseconds, widened before the multiply
+   so INT32_MAX stays a window, not an overflow. */
+int32_t nish_poll_wait_batch(int32_t loop, nish_array *ready, int32_t timeout_ms, int32_t min_events,
+                             int32_t max_wait_ms) {
+  return nr_poll_wait_batch(loop, ready, timeout_ms, min_events, (int64_t)max_wait_ms * 1000);
+}
+
+int32_t nish_poll_wait_batch_us(int32_t loop, nish_array *ready, int32_t timeout_ms, int32_t min_events,
+                                int32_t max_wait_us) {
+  return nr_poll_wait_batch(loop, ready, timeout_ms, min_events, max_wait_us);
 }
 
 /* The Unix-domain address `path` names into `s`, its length into `n`, and 1

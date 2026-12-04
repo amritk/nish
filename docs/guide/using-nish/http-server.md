@@ -1,7 +1,7 @@
 # One server for HTTP/1.1, 2 and 3
 
-`nish/net/http-server` answers HTTP/1.1, HTTP/2 (over TLS or cleartext) and
-HTTP/3 from one loop and one routing switch. You configure a listener for
+`nish/net/http-server` answers HTTP/1.1 and HTTP/2 (each over TLS or
+cleartext) and HTTP/3 from one loop and one routing switch. You configure a listener for
 each version you serve; every request, whichever version carried it, comes out of the same
 `take` with the same fields, and one route body answers all three. Once an
 HTTP/3 listener is configured, every HTTP/1.1 and HTTP/2 response carries an
@@ -18,18 +18,18 @@ native only.
 ## A first server
 
 The examples on this page build with
-[`--allow-panics`](cli.md#asking-what-a-program-can-do): `nish/net/router` and
-the JSON reads keep panic sites no proof removes yet, so a call to them is
-refused by default until the standard library is made panic-free. The indexes
-and the `panic` call in your own code build under the default once a guard such
-as `i < xs.length` proves each index and the `panic` becomes an error answer.
+[`--allow-panics`](cli.md#asking-what-a-program-can-do): `nish/net/http-server`
+keeps panic sites no proof removes yet, so a call to it is refused by default
+until the standard library is made panic-free. The code around the calls
+builds under the default: it makes the router with `routerChecked`, which gives
+`Err` for a limit outside its range where `new Router` panics.
 
-<!-- allow-panics: calls `panic`; indexes an array without a guard the checker reads; calls `std/net/http-server.ts`, `std/net/router.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/net/http-server.ts` code that keeps panic sites, and reaches those of `std/net/http3-server.ts`, `std/net/router.ts` and `std/net/buffer-pool.ts`, that no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { HttpServer, HttpServerLimits } from "nish/net/http-server";
 import { Http1Config } from "nish/net/http1-server";
-import { Router, RouterLimits } from "nish/net/router";
+import { RouterLimits, routerChecked } from "nish/net/router";
 import { tcpListen } from "nish:net";
 
 // The routes, in the order they are added: `add` answers 0, 1.
@@ -45,7 +45,12 @@ const bytesOf = (text: string): u8[] => {
 };
 
 export const main = (): i32 => {
-  const router = new Router(new RouterLimits());
+  const table = routerChecked(new RouterLimits());
+  if (table.isErr()) {
+    console.error(table.error);
+    return 1;
+  }
+  const router = table.value;
   router.add("GET", "/");
   router.add("GET", "/users/:id");
   const listener: i32 = tcpListen("127.0.0.1", 8080, 1024);
@@ -114,7 +119,8 @@ for (;;) {
 - `quic` is a `QuicServerConfig` (`nish/net/quic`), and `entropy` the random
   bytes the QUIC listener keys its own secrets with
   (`QUIC_LISTENER_ENTROPY_SIZE` of them).
-- `key` is the certificate's P-256 private key, a
+- `key` is the certificate's private key, P-256 or RSA as the configuration's
+  `signatureScheme` says ([TLS certificates](tls-certificates.md#on-the-server-side)), a
   [`Secret`](standard-library.md#nishsecret). `waitSigned` borrows it for the
   call; it stays yours to wipe. A server with only HTTP/1.1 and h2c
   listeners calls `wait`, which takes no key; `wait` panics once a TLS or
@@ -141,24 +147,122 @@ and after the preface `idleTimeout` applies as on HTTP/2 over TLS.
 Nothing on an h2c connection is encrypted or authenticated. Serve it only
 behind a proxy that ends TLS for you, or on a network you trust.
 
+#### HTTP/1.1 and h2c on one port
+
+A `listenH2c` port serves HTTP/2 alone. To serve both HTTP/1.1 and
+prior-knowledge h2c on one cleartext port, pass `listenHttp1` the HTTP/2
+caps as a fourth argument instead of calling `listenH2c`:
+
+```ts
+server.listenHttp1(tcpFd, new Http1Config(), 256, new Http2Config());
+```
+
+- The server reads each new connection's first bytes, up to 24, against
+  the HTTP/2 preface. All 24 matching makes it an h2c connection, with
+  `r.version` 2; anything else, from the first byte that differs, is served
+  as HTTP/1.1, with nothing lost of what was read.
+- A request whose method is `PRI` is answered as on any HTTP/1.1 port.
+- A client that sends part of the preface and then nothing is closed
+  `prefaceTimeout` after it connected.
+- Up to `slots` h2c connections are held beside the `slots` HTTP/1.1 ones.
+  The call panics as `listenH2c` does on the `Http2Config`, and when the
+  server already has an h2c listener.
+- Without the fourth argument nothing is read ahead, and an h2c client
+  gets `505 HTTP Version Not Supported`.
+- There is still no `Upgrade: h2c`, and the h2c warning above applies.
+
+### HTTP/1.1 over TLS
+
+`server.listenHttp1Tls(fd, tls, new Http1Config(), slots)` serves HTTP/1.1
+over TLS on a TCP listener of its own, for clients that do not speak HTTP/2:
+
+```ts
+server.listenHttp1Tls(httpsFd, tls1, new Http1Config(), 256);
+server.listenHttp2Tls(h2Fd, tls, new Http2Config(), 64);
+```
+
+- `tls1` is a `TlsServerConfig` with ALPN `["http/1.1"]`. A client that
+  offers no ALPN is served too.
+- One port serves one protocol. A client that offers only `h2` is never
+  handed to the HTTP/2 listener: it gets a fatal `no_application_protocol`
+  alert when `tls1` offers `http/1.1` alone, and a `close_notify` right
+  after the handshake when `tls1` offers `h2` too. To offer both, give each
+  its own port; there is no ALPN fallback on one port.
+- Its requests say `r.version` 1 and `r.secure` true, and its responses
+  carry `Alt-Svc` as HTTP/2 over TLS ones do.
+- It panics as `listenHttp1` does, on a second call, or when its `slots`,
+  with `listenHttp1`'s if there is one, pass 1048576: a server holds at most
+  1048576 HTTP/1.1 connections over both listeners. Serve it with
+  `waitSigned`.
+
 ## Reading a request
 
 A request holds the same fields on every version. `r.head` holds its method,
 target and fields, copied once out of the connection; `r.body` holds
 `r.bodyLength` bytes of body. Both stay valid until you answer it.
 `r.version` is 1, 2 or 3, and `r.secure` says whether it came over TLS or
-QUIC: false on HTTP/1.1 and h2c.
+QUIC: false on cleartext HTTP/1.1 and h2c.
 
 | You want | Call |
 | --- | --- |
 | the method or path, compared | `r.methodIs("POST")`, `r.pathIs("/health")` |
-| route parameter `k` | `r.paramStart(k)`, `r.paramEnd(k)` into `r.head`; `r.paramIs(k, "me")`; `r.param(k, out)` percent-decodes into `out`; `r.paramDecimal(k)` is the number, or -1 |
+| route parameter `k` | `r.tryParamStart(k)`, `r.tryParamEnd(k)` into `r.head`, `Err` when the route has no parameter `k`; `r.paramIs(k, "me")`; `r.param(k, out)` percent-decodes into `out`, or answers `HANDLER_ABSENT`; `r.paramDecimal(k)` is the number, or -1 |
 | a query value | `r.query("name", out)` form-decodes into `out`; `r.hasQuery("name")`; `r.queryIndex("name")` sets `r.queryValueStart` and `r.queryValueEnd` |
 | a field | `r.header("content-type")` answers its index, or `HANDLER_ABSENT`; `r.valueStart(i)`, `r.valueEnd(i)`; `r.headerIs("accept", "application/json")` |
 
 A field name is matched without regard to case on every version. A decoded
 parameter or query value can hold any byte, `/`, `..` and NUL among them;
 check it before you use it as a file name.
+
+### Reading a file upload
+
+An HTML form with a file input sends a `multipart/form-data` body.
+`nish/net/multipart` reads it part by part from `r.body`, without copying any
+part's data. Take the boundary from the request's `Content-Type` with
+`mediaTypeParse` and `mediaTypeParam` from `nish/net/http-fields`:
+
+```ts
+const i = r.header("content-type");
+const type = i === HANDLER_ABSENT ? null : mediaTypeParse(r.head, r.valueStart(i), r.valueEnd(i));
+const boundary = type === null ? null : mediaTypeParam(type, "boundary");
+if (boundary === null) {
+  server.problem(r, 400, "Bad Request", "the body is not a form");
+} else {
+  const parts = new MultipartReader(r.body, r.bodyLength, boundary, new MultipartLimits());
+  let code: i32 = parts.next();
+  while (code === MULTIPART_PART) {
+    // parts.name, parts.filename, parts.contentType, and the data at
+    // r.body[parts.dataStart] for parts.dataLength bytes
+    code = parts.next();
+  }
+  // MULTIPART_END once the body closes; a negative MULTIPART_ERR_* code if
+  // it is malformed, cut short or past a limit
+}
+```
+
+The reader answers a negative code for a body it refuses, and every later
+`next()` answers the same code. It refuses:
+
+- a header line split by a CR or LF alone;
+- a part with two `Content-Disposition` or two `Content-Type` fields;
+- a parameter given twice;
+- a body cut short anywhere before its close delimiter.
+
+`MultipartLimits` caps the parts (64), the header lines in one part (16) and
+their bytes (8,192). The body's own size is `maxBody`'s.
+
+For a small form held as an array of its own, three calls stand in for the
+loop, each with the default limits. `multipartPartCount(body, boundary)` is the
+number of parts, or the negative code the reader refuses the body with.
+`multipartFieldData(body, boundary, name)` is a copy of the first part named
+`name`, and `multipartFieldFilename(body, boundary, name)` is that part's
+`filename`. Both answer `null` when no part has that name. They stop at the
+part they find, so check `multipartPartCount` first when a body cut short after
+that part must be refused too.
+
+`parts.filename` is what the sender wrote, not a safe path: `../../etc/passwd`
+and `C:\x.txt` arrive as written. Name the file you store yourself, and keep
+the sender's name only as text.
 
 ## Answering
 
@@ -248,7 +352,9 @@ can be read as it arrives on the HTTP/2 listeners. Mark its route once,
 before the first `wait`:
 
 ```ts
-const upload: i32 = router.add("POST", "/upload")
+import { RouteHandle } from "nish/net/router"
+
+const upload: RouteHandle = router.addRoute("POST", "/upload")
 server.streamBody(upload)
 ```
 
@@ -266,7 +372,7 @@ while (server.ready()) {
   const r = server.take()
   if (server.hungUp(r)) {
     server.refuse(r)
-  } else if (r.route === upload) {
+  } else if (r.route === upload.id) {
     total = total + r.bodyLength
     server.consume(r, r.bodyLength)
     if (r.bodyEnded) {
@@ -293,6 +399,100 @@ deadline (a 408, say) and the server resets the rest of its stream.
 HTTP/1.1 and HTTP/3, and on routes you did not mark, the request comes out
 once with its whole body, `r.streaming` false and `r.bodyEnded` true, and a
 body past `maxBody` is still answered 413.
+
+## WebSockets
+
+A request on an HTTP/1.1 listener, over TLS or cleartext, can become a
+WebSocket ([RFC 6455](https://www.rfc-editor.org/rfc/rfc6455)) without leaving
+the loop. `server.acceptWebSocket(r, protocol)` checks the opening handshake
+and queues the 101 (`protocol` is a subprotocol the client offered, or `""`).
+From then on `r.socket` is true and `r` stays yours until
+`server.closeWebSocket(r, code)`. It comes out of `take` again whenever one of
+three things holds:
+
+- `r.message`: a whole message arrived. `r.opcode` is `WS_OP_TEXT` or
+  `WS_OP_BINARY`, and the payload is `r.messageLength` bytes of
+  `r.messageData` from `r.messageStart`, read in place in the connection's
+  input. Call `server.received(r)` when you are done with it: nothing more is
+  read until then, so the bytes do not change under you.
+- `r.writable`: an earlier `sendFrame` answered `H1_AGAIN` and the output has
+  room again.
+- `r.closed`: the WebSocket is over. `r.closeCode` is the peer's close code,
+  1002, 1007 or 1009 when it broke the protocol, sent text that is not UTF-8
+  or sent a message too large, or 1006 when the connection ended without a
+  close. Hand `r` back with `closeWebSocket`.
+
+`server.sendFrame(r, fin, opcode, buf, off, len)` sends one frame; its payload
+is copied once, into the connection's output. Pings are answered by the
+connection and never reach you.
+
+<!-- allow-panics: calls `std/net/http-server.ts`, `std/net/router.ts` code that keeps panic sites, and reaches those of `std/net/http3-server.ts` and `std/net/buffer-pool.ts`, that no proof removes yet -->
+<!-- nish:ok --allow-panics -->
+```ts
+import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-server";
+import { Http1Config } from "nish/net/http1-server";
+import { RouterLimits, routerChecked } from "nish/net/router";
+import { WS_CLOSE_INTERNAL_ERROR, WS_CLOSE_NORMAL } from "nish/net/websocket";
+import { tcpListen } from "nish:net";
+
+// Each message goes back as one frame; a message that does not fit the output
+// closes the WebSocket instead of waiting for `writable`.
+const echo = (server: HttpServer, r: HttpServerRequest): void => {
+  if (r.closed) {
+    server.closeWebSocket(r, WS_CLOSE_NORMAL); // hands it back
+    return;
+  }
+  if (!r.message) {
+    return;
+  }
+  const sent = server.sendFrame(r, true, r.opcode, r.messageData, r.messageStart, r.messageLength);
+  if (sent !== 0) {
+    server.closeWebSocket(r, WS_CLOSE_INTERNAL_ERROR);
+    return;
+  }
+  server.received(r);
+};
+
+export const main = (): i32 => {
+  const table = routerChecked(new RouterLimits());
+  if (table.isErr()) {
+    return 1;
+  }
+  const router = table.value;
+  router.add("GET", "/ws");
+  const listener: i32 = tcpListen("127.0.0.1", 8080, 1024);
+  if (listener < 0) {
+    return 1;
+  }
+  const server = new HttpServer(new HttpServerLimits(), router);
+  server.listenHttp1(listener, new Http1Config(), 256);
+  while (true) {
+    server.wait(1000);
+    while (server.ready()) {
+      const r = server.take();
+      if (r.socket) {
+        echo(server, r);
+      } else if (r.route !== 0) {
+        server.refuse(r);
+      } else if (server.acceptWebSocket(r, "") !== 0) {
+        server.empty(r, 400); // not an opening handshake
+      }
+    }
+  }
+};
+```
+
+A request that arrived over HTTP/2 or HTTP/3 does not upgrade:
+`acceptWebSocket` answers `H1_INVALID` and you answer it as any other.
+`sendFrame` and `closeWebSocket` answer `H1_INVALID`, and `received` does
+nothing, on a request that is not a WebSocket you hold: one never upgraded, or
+one you handed back. `sendFrame` answers it too for a window outside its buffer.
+Extended CONNECT ([RFC 8441](https://www.rfc-editor.org/rfc/rfc8441)) is not
+served. `bodyTimeout` does not apply to a WebSocket; the HTTP/1.1 listener's
+`Http1Config.idleTimeout` closes one nothing moves on, and it comes out
+`closed` with 1006. Each WebSocket holds a request from the pool until you
+hand it back, so a listener's `slots` bound how many there are. To speak
+WebSocket on a connection you drive yourself, see [WebSocket](websocket.md).
 
 ## Steps before and after a route
 
@@ -354,6 +554,8 @@ that would let in more:
 | `idleTimeout` | 60 000 ms | an HTTP/2 connection, over TLS or h2c, with no open stream closes |
 | `prefaceTimeout` | 10 000 ms | an h2c connection that has not sent its preface closes |
 | `jsonBytes` | 64 KiB | `sendJson` answers 500 |
+| `minEvents` | 1 | a ring server's `wait` gathers this many events before it serves them, with `maxWaitUs` |
+| `maxWaitUs` | 0 µs | the longest a `wait` holds a short batch open; 0 never waits |
 
 An HTTP/1.1 connection is held to its own `Http1Config` caps as well, which
 may be tighter: a target past its `maxTarget` is answered 414.
@@ -368,6 +570,22 @@ the first time it is used, and holds its body whole. A body grows in steps:
 up to `T`, the smaller of 64 KiB and `maxBody`, it doubles; past `T` it moves
 once into an array of exactly `maxBody`. So the bodies a server holds stay
 below `requests` times `maxBody + 3T`, beside the heads.
+
+`minEvents` and `maxWaitUs` trade latency for CPU on a server whose
+listener takes io_uring slots (`tcpListenFlags` flag 8). With both set,
+`minEvents` above 1 and `maxWaitUs` above 0, a `wait` that has to sleep
+holds the first ready event for up to `maxWaitUs` microseconds while more
+arrive, then serves them all in one turn
+([`pollWaitBatchUs`](networking.md#taking-events-in-batches-pollwaitbatch-and-pollwaitbatchus)).
+A `wait` with requests already queued, and a server on plain descriptors,
+never holds. `minEvents` is 1 to 65536, and one wait takes at most 64;
+`maxWaitUs` is 0 to 1,000,000. Leave them at their defaults unless the
+server is busy: a window that the load does not fill only adds latency. On
+`bench/http-server-ring` at 100,000 requests a second, 32 and 200 cut the
+server's sleeps a request by about four in five and its CPU a request by
+about a fifth, and raised the median latency from 0.04 ms to 0.33 ms; at
+10,000 a second the same window about doubled the CPU a request
+([the benchmarks](../../BENCHMARKS.md#batch-windows-in-microseconds-pollwaitbatchus)).
 
 ## Stopping gracefully
 
@@ -387,6 +605,11 @@ each busy one after its answer, and sends `GOAWAY` on each HTTP/2 and HTTP/3
 connection, which closes once its streams are done. A request already read is
 still handed over, so answer what `take` gives you until `connections()` is
 0.
+
+A WebSocket stays open through a drain until you close it, so close each one
+you hold with `closeWebSocket` once you drain. A draining server upgrades no
+new request: `acceptWebSocket` answers `H1_INVALID`, and you answer the
+request with a status, after which its connection closes.
 
 `HttpServer` decides this for its own connections. A program that carries
 its own HTTP/1.1 bytes drives an `Http1Connection` from

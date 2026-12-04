@@ -83,7 +83,10 @@ const testCorrupt = (t: Suite, scratch: string): void => {
     "stats=true\n\u0000ÿ\u0001=þ\n=\nsmoothing=false\r\neffects=-0\nresolution=+3\ngraphics=4\n" +
     "fps=-1\nresolution=3\nfps=2"
   const path: string = `${scratch}/corrupt`
-  writeFileSync(path, garbage)
+  if (writeFileSync(path, garbage).isErr()) {
+    t.ok("the corrupt file is written", false)
+    return
+  }
   const s: BreakSettings = loadBreakSettings(path)
   t.eqI32("fps=99 is out of range, and the last good line, with no newline, wins", s.fps, 2)
   t.eqI32("resolution with \\r\\n is skipped, +3 too, and the plain 3 applies", s.resolution, 3)

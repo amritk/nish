@@ -1719,7 +1719,7 @@
     },
     {
       "name": "p256SignSha256Into",
-      "reason": "the same signature as p256SignSha256 written into a caller's array through a P256SignScratch, held by tests/link/crypto_p256; its message is a (msg, off, len) /* window */ and its (out, at) an /* out 64 */ write, but its first parameter is the class P256SignScratch, which vector 0.6.0 refuses in a ts-interface block (\"P256SignScratch is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret<u8[]>, u16[], u32[], u64[], each optionally | null\"), and it answers a boolean where an /* out CAP */ write returns the end offset"
+      "reason": "the same signature as p256SignSha256 written into a caller's array through a P256SignScratch, held by tests/link/crypto_p256; its message is a (msg, off, len) /* window */ and its (out, at) an /* out 64 */ write, but its first parameter is the class P256SignScratch, which vector 0.7.0 refuses in a ts-interface block (\"P256SignScratch is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret<u8[]>, u16[], u32[], u64[], each optionally | null\"), and it answers a boolean where an /* out CAP */ write returns the end offset"
     },
     {
       "name": "P256SignScratch",

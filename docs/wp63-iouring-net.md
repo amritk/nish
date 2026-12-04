@@ -368,7 +368,12 @@ caller is written against:
 - **`netRead(conn, buf, off, n)`** copies out of the bytes the ring's
   multishot recv has already delivered into provided buffers, returns them
   with the buffer recycled, and answers -11 when none are queued. `0` is end
-  of stream. That is one copy, the same one `read(2)` makes.
+  of stream. That is one copy, the same one `read(2)` makes. A receive of at
+  least 1,024 bytes that finds the connection's queue empty is read straight
+  from its provided buffer, which the ring keeps out of rotation until the
+  read takes the last byte, a close or the next `pollWait` (NURING-63);
+  a shorter one is first copied into the connection's queue, which gives its
+  buffer back at once.
 - **`netWrite(conn, buf, off, n)`** copies into a per-connection send area
   and queues one `IORING_OP_SEND` on the fixed file. It answers `n`, or -11
   when that area is full. The copy exists because the caller may reuse `buf`
@@ -396,9 +401,16 @@ runtime keeps. `pollWait(loop, ready, timeoutMs)` works like this:
    guarantees (NURING-8); the bound is. A `pollWait` of -1 that wakes by
    the bound with nothing ready sleeps again.
 2. On wake, for each ring whose eventfd fired, or whose `IORING_SQ_TASKRUN`
-   is set (§2, item 4), it enters the ring with `GETEVENTS` and reaps. A recv
-   CQE marks its handle readable, and a send's completion that frees area
-   marks it writable.
+   is set (§2, item 4), it enters the ring with `GETEVENTS` and reaps. It
+   enters again while the flag stays up only as long as each entry pays:
+   one that reaps fewer than the set's `taskrun_worth` completions (16
+   unless `nish_uring_opts` says) ends the re-entries, and the rest waits
+   for the next wait, which does not sleep on a flagged ring. Under steady
+   load new task work is always arriving, so re-entering until the flag
+   dropped chased it one completion at a time: 7.8 enters a request at
+   48,000 requests a second, 1.5 with the bound. A recv CQE marks its
+   handle readable, and a send's completion that frees area marks it
+   writable.
 3. It fills `ready` with the handle and event pairs for both kinds, in the
    order they arrived, up to its length.
 
@@ -407,6 +419,9 @@ readable until `netRead` drains it. A program cannot tell a slot from a
 descriptor by what `pollWait` reports. The loop's own descriptors are one
 epoll descriptor plus two per ring, so a loop at 300k connections under a
 65,535 limit holds about 15.
+
+A loop that holds one ring and at most `signalFd()` skips step 1's eventfd
+and epoll, and sleeps in `io_uring_enter` on the ring itself (§5.5).
 
 ### 5.3 `nish/net/handler` and `nish/net/prefork`
 
@@ -450,6 +465,123 @@ an error, because the server works either way, only capped at
 The fallback is checked by a test that runs the same program with
 `io_uring_setup` refused. The test uses a seccomp filter the harness
 installs, and expects descriptor handles and `netRingState() === -1`.
+
+### 5.5 The batch wait and the direct ring wait
+
+*Landed after S5.* Two changes to how a ring loop sleeps, neither visible in
+what it answers.
+
+**The direct wait.** A loop whose sources are one live ring set with one
+ring, plus at most `signalFd()` watched for reading, sleeps in one
+`io_uring_enter(GETEVENTS | IORING_ENTER_EXT_ARG)` with the wait's timeout in
+the argument struct, rather than on the ring's eventfd through `epoll_wait`.
+The enter flushes the submissions and runs the ring's task work itself, so
+each sleep costs one system call where it cost two and an eventfd read.
+Each enter is bounded as every ring sleep is (below), so a long wait is a
+run of enters, one per `UR_SLEEP_MAX_MS` while slots are live.
+`signalFd()` is watched by a one-shot `POLL_ADD` in the same ring, armed
+once and re-armed after it answers; when it answers, the wait reads the
+loop's epoll set without sleeping, and the signal is reported as before.
+NURING-8's bound stays: the timeout given to the enter is what
+`nish_uring_sleep_ms` allows, at most `UR_SLEEP_MAX_MS` (10 ms) while slots
+are live, and NURING-14's re-check of `IORING_SQ_TASKRUN` runs on every pump
+as it did. The wait goes through epoll as before on a kernel without
+`IORING_FEAT_EXT_ARG` (before 5.11), on a set of several rings that has had
+no events since its last direct sleep (a busy one sleeps in its first ring
+for at most 1 ms, which the other rings' completions cannot end; NURING-55),
+with a second live set or any other descriptor in the loop, when
+`signalFd()` sits beside a ring `--sandbox` restricted, whose restrictions
+refuse `POLL_ADD` (NURING-45), and for good once `netClose` or `fileClose`
+has closed `signalFd()`, whose number may then name a new descriptor the
+ring's poll would never report (NURING-48, NURING-49). A poll that answered
+before a wait began, reaped by an earlier pump, ends that wait without an
+enter rather than after one sleep. One narrow overlap is left: with a
+`ready` of 2, the read of the loop's epoll set after the poll answers may
+report the set's own eventfd, a pair `pollWait` drops. The call then
+answers 0 and the next wait reports the signal only when its timeout is 0
+or already spent; with time left, `nr_poll_wait` loops and the same call
+reads the pipe on its next pass.
+
+**`pollWaitBatch(loop, ready, timeoutMs, minEvents, maxWaitMs)`** waits as
+`pollWait` does for the first event, then, with one live ring set, up to
+`maxWaitMs` more until `minEvents` pairs are in or `ready` is full. The
+kernel's own form of this, `min_wait_usec` in the same argument struct
+(6.12, `IORING_FEAT_MIN_TIMEOUT`), waits for `min_complete` completions or for `min_wait_usec` once the
+first is in, inside one enter. The runtime does not use it, and the call
+makes two waits instead, for three reasons:
+
+- a completion is not a pair: a recv completion and a send completion on one
+  slot are one pair, and an accept is a pair only on the listener, so the
+  count the kernel waits for is not the count the program asked for;
+- `min_wait_usec` needs 6.12, and the batch should behave the same on the
+  6.1 the ring layer needs;
+- the first wait must still hear the loop's ordinary descriptors, which the
+  second wait does not.
+
+The cost of the second shape is that an ordinary descriptor that becomes
+ready during the second wait is reported up to `maxWaitMs` late. That bound
+is the documented one. A loop whose only descriptor is `signalFd()` hears it
+and ends the batch whenever `nr_direct` names the loop's set: one live ring
+set, however many rings it has grown, whatever the kernel or `--sandbox`, and
+no ordinary descriptor but an open `signalFd()`. It hears it through the
+ring's `POLL_ADD` within `UR_SLEEP_MAX_MS` (10 ms), or at once through a
+`poll(2)` on it where the step falls back to one (NURING-64). Otherwise the
+signal too waits up to `maxWaitMs`.
+
+The second wait is a run of steps. Each step is one `io_uring_enter` that
+passes the pairs still missing as `min_complete` (at least 1, at most the
+CQ's size) and is bounded by what is left of the window, at most a slice:
+`maxWaitMs / 8`, rounded up, but never under `UR_SLEEP_MAX_MS`. After each
+step it pumps the set once and collects once. So a window that is never
+filled costs at most eight enters, and a window under 10 ms costs one.
+`pollWaitBatchUs` takes the window in microseconds and is the same wait;
+`pollWaitBatch(..., w)` is `pollWaitBatchUs(..., w * 1000)`.
+
+Three cases keep the 10 ms step, because the bound is what hears them:
+
+- a loop that watches `signalFd()`: the poll's one completion ends no enter
+  that waits for more;
+- a ring backing off its accepts;
+- a set of several rings, which keeps `UR_DIRECT_BUSY_MS` (NURING-55).
+
+Where the ring wait is refused, the step sleeps its slice in `poll(2)` on
+`signalFd()` alone, in whole milliseconds, without entering. The ring wait
+is refused before 5.11, on a restricted ring that must watch `signalFd()`,
+and on an idle set of several rings. The same `poll(2)` step follows a ring
+wait that answered without entering and whose pump found nothing.
+
+An earlier try also passed `min_complete`, with each enter bounded as every
+ring sleep was, by `UR_SLEEP_MAX_MS`. A window that bytes trickled into woke,
+pumped and collected once per completion: 16 waits and 62 enters in the
+trickle check, whose bytes come 10 ms apart. That note put the wakes down to
+DEFER_TASKRUN running task work for each completion. The step bound is what
+the check shows matters: with steps of a slice, the same check takes 4 waits
+and 40 enters (the count includes the pumps' enters), and with steps cut to
+`UR_SLEEP_MAX_MS` it takes 16 waits and 72 enters. A completion is still not
+always a pair (a send's is not), so a step whose count was met by such
+completions enters again for what is still missing.
+
+The cost of a step is that a batch can end up to one step after `minEvents`
+became ready, when completions that are not pairs met an enter's count.
+Tests: `uring`'s
+"direct" mode, `link/net_ring_batch` (run with every epoll wait refused, so
+a batch that fell back to epoll would fail), `net_poll_batch`.
+
+### 5.6 Wide rings
+
+*Landed after 0.47.0.* A ring holds `RLIMIT_NOFILE` slots, the most
+io_uring lets one ring's table have, up to 16,384; `NET_LISTEN_RING_WIDE`
+(flag 16, with 8) raises the cap to 65,536. Under DEFER_TASKRUN every ring
+with work costs each pass an enter, and in the epoll path an eventfd read, so
+on one vCPU at 250,000 connections the 16 rings of a narrow set cost 3.5
+points of CPU more than the 4 of a wide one. The width is asked for because
+the set's record of each slot and the kernel's table are sized up front,
+about 110 bytes a slot per ring: 7 MB for a wide ring, 1.8 MB for a narrow
+one. A set's 2^26 handles are split into rings of 2^B, the least B of 20 or
+more that leaves every slot 64 generations, so a wide set has 16 rings of
+2^22 where a narrow one has 64 of 2^20, and holds as many connections
+(NURING-54). A listener under `--sandbox` takes rings made before its filter,
+at the narrow width.
 
 ## 6. The sandbox
 
@@ -721,6 +853,15 @@ Each stage is one PR. Each is gated by the tests §8 names for it.
    rerun `wins.sh` on the entry before it adopts either.
 
 ## 11. Open questions
+
+- **D4: the kernel's minimum wait.** `pollWaitBatch` and `pollWaitBatchUs`
+  make two waits rather than one enter with `min_wait_usec` (§5.5); the
+  second passes the pairs still missing as `min_complete`, so a window that
+  fills ends on its last completion, not on a slice. If the ring layer's
+  minimum kernel moves to 6.12, the first wait could become the kernel's
+  too, for the case where every completion is one pair. It is not measured
+  whether the saved enter matters next to the batch itself; the calls keep
+  their contract either way.
 
 - **D1: opt-in or default.** This note makes the ring bit opt-in (§5.1). If
   S4 shows the ring path no dearer at low C, the bit could become the default

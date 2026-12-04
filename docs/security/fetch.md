@@ -37,7 +37,7 @@ server's `close_notify` or its framing says so. Revocation is not checked
 
 | File | Functions |
 | --- | --- |
-| `std/net/fetch.ts` | `fetchSync`, `httpErrorName`, `httpChooseProxy`, `httpProxyFor`, `httpNoProxyMatch`; `HttpRequest` (`header`), `HttpOptions`, `HttpResponse` (`header`), `HttpBodyReader` (`read`, `readAll`); `FetchSyncClient` (`setProxies`, `fetch`, `close`, `exchange`, `open`, `tunnel`, `send`, `head`, `pump`, `fill`, `writeAll`, `dial`, `wait`, `watch`, `unwatch`, `quiet`, `leftover`, `overdue`, `readDeadline`, `hostRefusal`, `drop`, `drain`, `readBody`, `refuseBody`, `failWait`, `refuse`, `fail`, `loadTrust`, `secure`, `receiveTls`, `flushTls`, `failTls`, `readRaw`, `writeRaw`); and the helpers (`httpClientParser`, `httpClientIsRedirect`, `httpClientIdempotent`, `httpClientDropField`, `httpClientLower`, `httpClientTrim`, `httpClientTrimDots`, `httpClientPort`, `httpClientHostText`, `httpClientUrlText`, `httpClientRedact`, `httpClientProxyUrl`, `httpClientProxyAuth`, `httpClientBodyCap`, `httpClientTotalMs`, `httpClientMaxRedirects`); `hostRefusal` and the policy branches of `open`, `dial` and `fetch` are [`outbound.md`](outbound.md)'s; the async client: `fetch`, `FetchError`, `FetchResponse` (`header`, `text`, `bytes`), `FetchPool` (`idle`, `close`, `take`, `put`, `drop`), `RequestInit` (`header`), `HttpClientConn` (`overdue`, `close`, `release`), `httpClientFillAsync`, `httpClientPumpAsync`, `httpClientWriteAsync`, `httpClientReadRawAsync`, `httpClientWriteRawAsync`, `httpClientReceiveTlsAsync`, `httpClientFlushTlsAsync`, `httpClientSecureAsync`, `httpClientTunnelAsync`, `httpClientLookupAsync`, `httpClientDialAsync`, `httpClientOpenAsync`, `httpClientSendAsync`, `httpClientBodyAsync`, `httpClientExchangeAsync`, `httpClientFetchAsync`, and the helpers both clients share (`httpClientTarget`, `httpClientRoute`, `httpClientRequestHead`, `httpClientRedirect`, `httpClientResolve`, `httpClientEnvProxies`, `httpClientParserFault`, `httpClientField`, `httpClientHostRefusal`, `httpClientWaitText`, `httpClientDeadline`, `httpClientLoadTrust`, `httpClientTlsStart`, `httpClientTlsOpening`, `httpClientTlsFault`, `httpClientTlsVerify`, `httpClientTlsClose`, `httpClientConnectHead`, `httpClientAnswers`, `HttpClientFault`, `HttpClientHop`, `HttpClientRoute`) |
+| `std/net/fetch.ts` | `fetchSync`, `httpErrorName`, `httpChooseProxy`, `httpProxyFor`, `httpNoProxyMatch`; `HttpRequest` (`header`), `HttpOptions`, `HttpResponse` (`header`), `HttpBodyReader` (`read`, `readAll`); `FetchSyncClient` (`setProxies`, `fetch`, `close`, `exchange`, `open`, `tunnel`, `send`, `head`, `pump`, `fill`, `writeAll`, `dial`, `wait`, `watch`, `unwatch`, `quiet`, `leftover`, `overdue`, `readDeadline`, `hostRefusal`, `drop`, `drain`, `readBody`, `refuseBody`, `failWait`, `refuse`, `fail`, `loadTrust`, `secure`, `receiveTls`, `flushTls`, `failTls`, `readRaw`, `writeRaw`); and the helpers (`httpClientParser`, `httpClientIsRedirect`, `httpClientIdempotent`, `httpClientDropField`, `httpClientLower`, `httpClientTrim`, `httpClientTrimDots`, `httpClientPort`, `httpClientHostText`, `httpClientUrlText`, `httpClientRedact`, `httpClientProxyUrl`, `httpClientProxyAuth`, `httpClientBodyCap`, `httpClientTotalMs`, `httpClientMaxRedirects`); `hostRefusal` and the policy branches of `open`, `dial` and `fetch` are [`outbound.md`](outbound.md)'s; the async client: `fetch`, `FetchError`, `FetchResponse` (`header`, `text`, `bytes`), `FetchPool` (`idle`, `close`, `take`, `put`, `drop`), `RequestInit` (`header`), `HttpClientConn` (`overdue`, `close`, `release`), `httpClientFillAsync`, `httpClientPumpAsync`, `httpClientWriteAsync`, `httpClientReadRawAsync`, `httpClientWriteRawAsync`, `httpClientReceiveTlsAsync`, `httpClientFlushTlsAsync`, `httpClientSecureAsync`, `httpClientTunnelAsync`, `httpClientLookupAsync`, `httpClientDialAsync`, `httpClientOpenAsync`, `httpClientSendAsync`, `httpClientBodyAsync`, `httpClientExchangeAsync`, `httpClientFetchAsync`, and the helpers both clients share (`httpClientTarget`, `httpClientRoute`, `httpClientRequestHead`, `httpClientRedirect`, `httpClientResolve`, `httpClientEnvProxies`, `httpClientParserFault`, `httpClientField`, `httpClientHostRefusal`, `httpClientWaitText`, `httpClientDeadline`, `httpClientLoadTrust`, `httpClientTlsStart`, `httpClientTlsOpening`, `httpClientTlsFault`, `httpClientTlsVerify`, `httpClientTlsClose`, `httpClientConnectHead`, `httpClientAnswers`, `httpClientTlsPending`, `httpClientAfter`, `httpClientWaitMs`, `httpClientNegate`, `HttpClientFault`, `HttpClientHop`, `HttpClientRoute`) |
 
 Out of scope: the request writer and response parser of
 `std/net/http1-client-codec.ts` ([`http1-client-codec.md`](http1-client-codec.md)), the URL
@@ -131,7 +131,8 @@ refused, redacted or followed holds for both by construction. What differs:
 - **The body is read whole before `fetch` answers**, capped by
   `maxBodyBytes` (and by the outbound policy's cap under one), so a body
   without end costs at most that and fails with `HTTP_E_BODY_TOO_LARGE`. The
-  buffer grows in 64-bit arithmetic and stops at one array's reach
+  asynchronous client's buffer is grown by `push`, to exactly the bytes read;
+  its next length is summed in 64 bits and stops at one array's reach
   (`HTTP_CLIENT_ASYNC_BODY_MAX`, 2^31 - 1 bytes): a `maxBodyBytes` raised
   past it fails there with `HTTP_E_BODY_TOO_LARGE` rather than wrapping. A
   redirect's own body is read to `HTTP_CLIENT_DRAIN_BYTES` only, and, as
@@ -355,6 +356,29 @@ the proxy in place of the userinfo's`); a proxy setting an error names is its
 scheme, host, port and path alone, and one that does not parse or has no host
 is not echoed (HF-8).
 
+A proxy URL's `user:password` too long to encode in base64, past 1,610,612,733
+bytes, is `HTTP_E_PROXY` too, where `base64Encode` used to panic
+(examples-strict S7b: `httpClientProxyAuth` sizes its output and calls
+`base64EncodeIfFits`). **Untested:** reaching it needs a proxy URL of more than
+1.6 GB in the environment, which no check builds; the encoding of a short
+pair is pinned by `net_http_fetch_tls`'s "and the CONNECT carries the
+proxy URL's user and password".
+
+The async client's reads and writes test their window against the buffer
+before each `netRead` and `netWrite`, as `readRaw` and `writeRaw` do, and
+after every `await` again, since a wait takes what the prover knew of a
+length (examples-strict S7b). A window outside its buffer is `HTTP_E_IO`
+("a read asked for more than the read buffer holds", "the bytes to write lie
+outside their buffer") where the slice used to panic. **Untested:** every
+caller asks for at most `HTTP_CLIENT_READ_BYTES`, the buffer's size, and
+writes a window its entry test already checked, so no check reaches either
+answer.
+
+`FetchPool`'s idle-connection probe reads one byte only into a probe buffer
+that holds one (examples-strict S7b), where the read used to be unchecked.
+**Untested:** the pool allocates that buffer with one byte when it is built,
+so no check reaches the empty-buffer arm.
+
 **https.** The checks are in `tests/link/net_http_fetch_tls/main.ts`, run as
 `link/net_http_fetch_tls: exits with 0 and stdout matches expected.out`. Its
 servers are loopback TLS 1.3 servers over certificates made for the test and
@@ -399,6 +423,20 @@ names the alert (`a fresh TLS connection the server ends with an alert is
 HTTP_E_TLS`, `and the error names the alert the server sent`), and a server
 silent through the handshake is a read timeout, not a TLS failure (`a server
 that never answers the handshake is HTTP_E_READ_TIMEOUT`).
+
+A handshake whose client random or key shares the operating system cannot
+draw is `HTTP_E_TLS`, "the operating system gave no randomness for the TLS
+handshake", from `fetchSync` and the async `fetch` alike, rather than the
+process exiting (#2559). The TCP connection is made before the draw, so the
+server sees a connection, but no ClientHello is written to it: no byte
+reaches it. `tests/run.js`, "net_tls_resume: with getrandom refused,
+TlsRecordServer.issue answers false with nothing sealed or sent,
+TlsTcpClient fails with TLS_TCP_NO_ENTROPY and dials nothing, and fetchSync
+and fetch fail with HTTP_E_TLS having sent no byte, exit 0", accepts every
+connection its listener holds after both fetches and reads each once: fed,
+both fetches' connections carry bytes; starved, neither does. It fails with
+the draw's check in `httpClientTlsStart` removed (both fetches then write a
+ClientHello).
 
 A redirect from https to http is refused even
 when cross-origin hops are allowed (`a redirect from https to http is refused
@@ -476,3 +514,23 @@ stderr how the server closed and what the client saw. These survive, and stay:
   all-zero random still completes a handshake with a loopback server, since
   nothing checks it there; RFC 8446 §4.1.2 requires it to be fresh, and it
   is kept.
+
+## WP67 S5: a failed fetch keeps its fault
+
+`FetchError` implements `Error` (`name`, `message`, `cause`, then `code`).
+A failed async `fetch` answers `new FetchError(fault.code, message, fault)`:
+its `cause` is the `HttpClientFault` the failing step recorded, now exported
+and itself an `Error` whose `message` is the sentence without the code's
+name. Before, the fault's code and sentence were folded into one string and
+the fault was dropped. `message` is the same text `text` held, and `text`
+stays, set to it by the constructor, so a caller's log line does not change.
+`text` is still assignable, as it was, so a caller that writes it can make
+the two differ; nothing in std writes it after the constructor; the redaction
+of HF-8 applies to the fault's sentence before either is built, so the
+cause carries nothing the message did not. A caller that wraps the error in
+a `Failure` reaches both links with `findCause`, and `errorChain` prints
+them: `tests/link/std_fetch_cause` ("link/std_fetch_cause: exits with 0 and stdout matches expected.out").
+
+`FetchSyncClient` keeps its `error` code and `errorText` string: it answers
+no `Result`, so there is no error object to carry a cause, and its callers
+read the two fields.

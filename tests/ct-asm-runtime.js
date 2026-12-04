@@ -103,6 +103,7 @@ const RUNTIME_UNITS = [
 const RUNTIME_LEAKS = [
   ["nish_aes_leaky_table", "load", "a load at a secret address"],
   ["nish_aes_leaky_branch", "branch", "a branch on a secret"],
+  ["nish_aes_leaky_callee", "branch", "a branch on a secret in a callee's loop"],
 ]
 
 /** Violations as text, one a line. */
@@ -116,11 +117,16 @@ const listed = (found, separator = "\n") => found.map((v) => `${v.kind}: ${v.lin
  * loops were read rather than absent. `secretArgs` are the argument positions
  * that are secret beside every array's elements. `listing` is the whole listing
  * the body came from, so a call or tail call into it is followed rather than
- * refused: runtime-aes.c's kernels end with a jump to `nish_aes_clear`.
+ * refused: runtime-aes.c's kernels end with a jump to `nish_aes_clear`. A
+ * callee is read with its labels too (`loops`), so its loop on a public
+ * counter passes as the kernel's own does: runtime-sha256.c's AVX2 block is a
+ * `noinline` callee of `nish_sha256_compress`, so the SHA-NI body is not
+ * compiled with AVX enabled.
  */
 const runtimeViolations = (body, secretArgs, target, listing = null) => {
   const entry = new Taint({ contents: true, secretArgs, preciseFlags: true }, target)
   entry.listing = listing
+  entry.loops = true
   const { found, backEdges } = settle(entry, body)
   return { found, backEdges }
 }

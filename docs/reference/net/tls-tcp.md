@@ -6,6 +6,7 @@ TLS 1.3 over TCP (WP34 T2): a pool of server connections on `nish:net`, each a `
 
 ```ts
 import {
+  TLS_TCP_NO_ENTROPY,
   TLS_TCP_POOL_FULL,
   TLS_TCP_TIMED_OUT,
   TlsTcpClient,
@@ -26,7 +27,7 @@ const slot: i32 = tls.accept(random32(), random32());
 if (slot >= 0) { pollAdd(loop, tls.fd(slot), 1, slot); }
 // when a connection's token comes back:
 let wants: i32 = (events & 5) !== 0 ? tls.readable(slot) : tls.writable(slot);
-if ((wants & TLS_RECORD_SIGN) !== 0) { wants = tls.signP256(slot, leafKey); }
+if ((wants & TLS_RECORD_SIGN) !== 0) { wants = tls.signKey(slot, leafKey); }
 if ((wants & TLS_RECORD_DATA) !== 0) { tls.read(slot, buf, 0, buf.length); ... }
 if ((wants & TLS_RECORD_DONE) !== 0) { tls.close(slot); }
 else { pollModify(loop, tls.fd(slot), wants & 3, slot); }
@@ -112,10 +113,14 @@ safe, and refuses either when it is not 32 bytes before taking a connection;
 the slot's copy of the key is wiped once the ServerHello is written, when the
 handshake fails, or when the slot is closed.
 
-**Signing is the caller's**, as `TlsServer`'s is: `signP256` signs the
-CertificateVerify with a P-256 key the caller holds as a `Secret` and borrows
-for the call, and `signatureInput` / `sign` hand the input out and take any
-signature back.
+**Signing is the caller's**, as `TlsServer`'s is: `signKey` signs the
+CertificateVerify with the key the caller holds as a `Secret` and borrows
+for the call (P-256 or RSA, as the configuration's `signatureScheme`
+says), and `signatureInput` / `sign` hand the input out and take any
+signature back. Nothing checks that the key, the leaf certificate and
+`signatureScheme` agree: the signer refuses only a key not of its
+scheme's shape, and a key of the right shape that is not the leaf's signs,
+so the client's check of the CertificateVerify is what fails.
 
 </scalar-detail>
 
@@ -175,7 +180,7 @@ roots, and waits in a loop of its own until the handshake is done and the
 client's last flight sent, or it fails, or `timeoutMs` milliseconds pass,
 reading the roots included. Answers the client either way: `open()` says
 whether it opened; otherwise `failure()` says why — the TCP failure, the
-alert, or `TLS_TCP_TIMED_OUT`, the client closed.
+alert, `TLS_TCP_TIMED_OUT` or `TLS_TCP_NO_ENTROPY`, the client closed.
 
 Nothing is looked up: to reach a name, resolve it first with `nish/net/dns`'s
 `resolveHost`; the name the certificate must carry is always `serverName`,
@@ -296,7 +301,9 @@ connection with its alert sent: `failure()` names it.
 **Randomness is the CSPRNG's.** The client random and both ephemeral keys
 (x25519, and P-256 for a server that asks for that group) are drawn from
 `crypto.getRandomValues` in the constructor; `TlsClient` copies the keys
-into its own `Secret`s and the arrays they were drawn into are zeroed.
+into its own `Secret`s and the arrays they were drawn into are zeroed. A
+draw the operating system refuses leaves the client failed before any
+socket is made, `failure()` `TLS_TCP_NO_ENTROPY`.
 
 The socket is still connecting when the constructor returns, so the first
 interest is writable alone; the first event on it, writable or a hang-up,
@@ -353,7 +360,7 @@ class TlsTcpServer
 | `close(slot: i32): void` | Ends `slot`'s connection and frees the slot at once: a `close_notify` unless the connection already failed or closed, one attempt to send what is left, every key wiped, and the descriptor closed, which also takes it out of every loop. A program that must know every byte and the `close_notify` arrived calls `shutdown` instead, and `close` once the slot's interest says `TLS_RECORD_DONE`. |
 | `connection(slot: i32): TlsRecordServer` | The connection in `slot`: its state, its handshake (`tls`: suite, ALPN, server name) and the alerts sent and received. A free slot answers the last connection it held. A slot never accepted into answers one shared vacant connection, failed, as a free slot does, and builds no slot; a slot out of range names slot 0's. |
 | `enableTickets(): void` | Turns session resumption on for every slot (`TlsServer.enableTickets`): from the next `accept`, a connection offering a ticket, or one that may be issued one, says `TLS_RECORD_TICKET` in its interest. A slot built later is built with them on. |
-| `expire(now: i64): i32` | Closes, as `close` does, every slot that has had no activity for longer than `idleTimeout` at `now`, and answers how many it closed. The pool reads no clock of its own for this: a program calls it from its loop, between `pollWait`s whose timeout is at most `idleTimeout`, so a slot idles out within about twice the timeout. Call it once a batch of events from `pollWait` has been dispatched, not in the middle of one: an event already taken for a slot this closes would otherwise be read as the next connection's, once `accept` reuses the slot. It is an idle limit, not a handshake deadline: a client that sends a byte inside every `idleTimeout` keeps its slot. |
+| `expire(now: i64): i32` | Closes, as `close` does, every slot that has had no activity for longer than `idleTimeout` at `now`, and answers how many it closed. The pool reads no clock of its own for this: a program calls it from its loop, between `pollWait`s whose timeout is at most `idleTimeout`, so a slot idles out within about twice the timeout. Call it once a batch of events from `pollWait` has been dispatched, not in the middle of one: an event already taken for a slot this closes would otherwise be read as the next connection's, once `accept` reuses the slot. It is an idle limit, not a handshake deadline: a client that sends a byte inside every `idleTimeout` keeps its slot. A `now` before a slot's last activity does not idle it. |
 | `fd(slot: i32): i32` | The descriptor of `slot`, for `pollAdd`; -1 for a free or unknown slot. |
 | `flush(slot: i32): i32` | Writes the connection's output until the socket would block or it is all sent, and answers its `interest`; once the connection is over and the program has read what the client sent, the slot lingers (`lingering`). A free slot answers `TLS_RECORD_DONE`. |
 | `holds(slot: i32): boolean` | Whether `slot` is a slot of this pool that holds a connection. |
@@ -367,7 +374,8 @@ class TlsTcpServer
 | `shutdown(slot: i32): i32` | Closes the server's side of `slot`'s connection (§6.1): a `close_notify` after whatever is already written, sent as the socket takes it. The slot stays the program's until its interest says `TLS_RECORD_DONE` — every byte is sent and, once the slot lingers (`lingering`), the client has hung up — and the program calls `close`. Meanwhile the interest asks for the socket to be read. Answers the interest. |
 | `sign(slot: i32, signature: u8[]): i32` | Hands `slot` the signature over `signatureInput(slot)`, seals the rest of its flight and sends it. Answers its `interest`. |
 | `signatureInput(slot: i32): u8[] \| null` | What `slot`'s CertificateVerify signs, while its `interest` says `TLS_RECORD_SIGN`; `null` otherwise. |
-| `signP256(slot: i32, key: Secret<u8[]>): i32` | Signs `slot`'s CertificateVerify with the P-256 private key `key` and hands it over, as `sign` does, through the pool's `TlsP256Signer`, so a handshake's signature keeps nothing. The key is borrowed: the caller made the `Secret`, and wipes it. A malformed key fails the connection with `internal_error`. |
+| `signKey(slot: i32, key: Secret<u8[]>): i32` | Signs `slot`'s CertificateVerify with `key` in the configuration's `signatureScheme` — a P-256 key for `ecdsa_secp256r1_sha256`, an RSA key for `rsa_pss_rsae_sha256` — and hands it over, as `sign` does, through the pool's `TlsKeySigner`, so a handshake's signature keeps nothing. The key is borrowed: the caller made the `Secret`, and wipes it. A key of the wrong kind or a malformed one fails the connection with `internal_error`. |
+| `signP256(slot: i32, key: Secret<u8[]>): i32` | `signKey`, under the name it had when P-256 was the only scheme: it signs in whatever scheme the configuration names. |
 | `size(): i32` | How many slots the pool has, built or not. |
 | `writable(slot: i32): i32` | The socket of `slot` is writable: sends what the connection holds. Answers its `interest`. |
 | `write(slot: i32, data: u8[], off: i32, len: i32): i32` | Application data for `slot`'s client, `data[off .. off + len)`: seals as much as fits and sends what the socket takes, and answers how much was taken, -11 when nothing fits yet or the handshake is under way, -32 once the server has closed, as `TlsRecordServer.write` says. |
@@ -375,6 +383,16 @@ class TlsTcpServer
 ## Constants
 
 <scalar-grid cols="2">
+
+<scalar-card title="-61" icon="phosphor/regular/hash">
+
+`TLS_TCP_NO_ENTROPY: i32`
+
+A client's `failure()` when the operating system gave no randomness for its client random or
+ephemeral keys: nothing was dialled and no ClientHello was written. Linux's ENODATA, an errno
+connect(2) does not list, so it is not read as one of `tcpConnect`'s failures.
+
+</scalar-card>
 
 <scalar-card title="-105" icon="phosphor/regular/hash">
 

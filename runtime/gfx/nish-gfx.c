@@ -1,0 +1,1828 @@
+/*
+ * nish-gfx.c: the shim nish-gfx.h declares, over wgpu-native and SDL3.
+ *
+ * Every WebGPU request that answers through a callback is made synchronous
+ * here: the callback runs in WGPUCallbackMode_AllowProcessEvents mode and
+ * writes into a struct on the caller's stack, and a bounded loop of
+ * wgpuInstanceProcessEvents() waits for it. The shim never calls
+ * wgpuInstanceWaitAny() and never waits on a clock. Buffer readback maps with
+ * wgpuBufferMapAsync() and blocks in wgpuDevicePoll(wait = true), which
+ * returns once the queue is idle.
+ *
+ * Errors are copied, never handed to Nish code as they happen: the
+ * device-lost and uncaptured-error callbacks (always installed) and the
+ * shim's own failures put the kind and at most NISHGFX_ERROR_MESSAGE_MAX
+ * bytes of the message into a fixed ring of NISHGFX_ERROR_RING entries under
+ * the ring's mutex. A report that finds the ring full is counted, not kept.
+ */
+#include "nish-gfx.h"
+
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <SDL3/SDL.h>
+#include <webgpu/webgpu.h>
+#include <webgpu/wgpu.h>
+
+/* How many wgpuInstanceProcessEvents() rounds an adapter or device request
+ * gets before it is given up as never answered. wgpu-native answers both
+ * within the first round on every backend it has. */
+#define NISHGFX_PROCESS_ROUNDS 1000
+
+#define NISHGFX_MAX_ATTRIBUTES 16
+#define NISHGFX_MAX_BINDINGS 16
+
+/* ---- the error ring ---------------------------------------------------- */
+
+typedef struct NishGfxError {
+  int32_t kind;
+  char message[NISHGFX_ERROR_MESSAGE_MAX + 1];
+} NishGfxError;
+
+typedef struct NishGfxRing {
+  pthread_mutex_t lock;
+  NishGfxError entries[NISHGFX_ERROR_RING];
+  uint32_t head;  /* the oldest entry */
+  uint32_t count; /* entries queued */
+  uint32_t dropped;
+} NishGfxRing;
+
+static void ring_init(NishGfxRing *ring) {
+  memset(ring, 0, sizeof *ring);
+  pthread_mutex_init(&ring->lock, NULL);
+}
+
+static void ring_destroy(NishGfxRing *ring) { pthread_mutex_destroy(&ring->lock); }
+
+/* Queue one report. `len` may be WGPU_STRLEN for a NUL-terminated message;
+ * the copy keeps at most NISHGFX_ERROR_MESSAGE_MAX bytes and always ends in
+ * a NUL. */
+static void ring_push(NishGfxRing *ring, int32_t kind, const char *msg, size_t len) {
+  if (msg == NULL) len = 0;
+  else if (len == WGPU_STRLEN) len = strlen(msg);
+  if (len > NISHGFX_ERROR_MESSAGE_MAX) len = NISHGFX_ERROR_MESSAGE_MAX;
+  pthread_mutex_lock(&ring->lock);
+  if (ring->count == NISHGFX_ERROR_RING) {
+    if (ring->dropped != UINT32_MAX) ring->dropped++;
+  } else {
+    NishGfxError *e = &ring->entries[(ring->head + ring->count) % NISHGFX_ERROR_RING];
+    e->kind = kind;
+    if (len > 0) memcpy(e->message, msg, len);
+    e->message[len] = '\0';
+    ring->count++;
+  }
+  pthread_mutex_unlock(&ring->lock);
+}
+
+static int32_t ring_pop(NishGfxRing *ring, void *msg, size_t cap) {
+  int32_t kind = NISHGFX_ERROR_NONE;
+  pthread_mutex_lock(&ring->lock);
+  if (ring->count > 0) {
+    NishGfxError *e = &ring->entries[ring->head];
+    kind = e->kind;
+    if (msg != NULL && cap > 0) {
+      size_t len = strlen(e->message);
+      if (len > cap - 1) len = cap - 1;
+      memcpy(msg, e->message, len);
+      ((char *)msg)[len] = '\0';
+    }
+    ring->head = (ring->head + 1) % NISHGFX_ERROR_RING;
+    ring->count--;
+  }
+  pthread_mutex_unlock(&ring->lock);
+  return kind;
+}
+
+/* ---- the handles ------------------------------------------------------- */
+
+struct NishGfxInstance {
+  WGPUInstance instance;
+  NishGfxRing errors;
+};
+
+struct NishGfxWindow {
+  SDL_Window *window;
+  NishGfxEvent events[NISHGFX_EVENT_RING];
+  uint32_t head, count, dropped;
+  bool gamepads; /* whether SDL_INIT_GAMEPAD came up, and so is quit on release */
+  SDL_Gamepad *pads[NISHGFX_PADS];
+  SDL_JoystickID pad_ids[NISHGFX_PADS];
+};
+
+struct NishGfxSurface {
+  NishGfxInstance *instance;
+  SDL_Window *window; /* for its pixel size when the surface is reconfigured */
+  SDL_MetalView metal_view;
+  WGPUSurface surface;
+  WGPUSurfaceConfiguration config;
+  WGPUDevice device; /* the device configure saw, for its error ring */
+  NishGfxDevice *owner;
+  WGPUTexture texture;
+  NishGfxView *view;
+};
+
+struct NishGfxAdapter {
+  WGPUAdapter adapter;
+};
+
+struct NishGfxDevice {
+  NishGfxInstance *instance;
+  WGPUDevice device;
+  WGPUQueue queue;
+  NishGfxRing errors;
+  uint32_t lost; /* under errors.lock: on_lost may run on wgpu's own thread */
+  /* The pass layout (nishgfx_pipeline_desc_pass_layout), made on first use. */
+  WGPUBindGroupLayout pass_group_layout;
+  WGPUPipelineLayout pass_layout;
+};
+
+struct NishGfxBuffer {
+  WGPUBuffer buffer;
+};
+
+struct NishGfxShader {
+  WGPUShaderModule module;
+};
+
+struct NishGfxPipelineDesc {
+  WGPUShaderModule module;
+  char *vs_entry, *fs_entry;
+  WGPUTextureFormat color_format;
+  uint64_t stride;
+  WGPUPrimitiveTopology topology;
+  uint32_t blend;
+  uint32_t step;
+  WGPUPipelineLayout layout; /* null for the automatic layout */
+  size_t attribute_count;
+  WGPUVertexAttribute attributes[NISHGFX_MAX_ATTRIBUTES];
+};
+
+struct NishGfxPipeline {
+  WGPURenderPipeline pipeline;
+};
+
+struct NishGfxBindGroupDesc {
+  WGPUBindGroupLayout layout;
+  size_t entry_count;
+  WGPUBindGroupEntry entries[NISHGFX_MAX_BINDINGS];
+};
+
+/* A group from nishgfx_bind_group_create() has only `group`; one from
+ * nishgfx_bind_group_new() also holds its entries, each with a reference on
+ * what it binds, and builds `group` again when an entry changed. */
+struct NishGfxBindGroup {
+  WGPUBindGroup group;
+  NishGfxDevice *device; /* null for a group nishgfx_bind_group_create() built */
+  WGPUBindGroupLayout layout;
+  int dirty;
+  size_t entry_count;
+  WGPUBindGroupEntry entries[NISHGFX_MAX_BINDINGS];
+};
+
+struct NishGfxEncoder {
+  WGPUCommandEncoder encoder;
+  NishGfxDevice *device;
+};
+
+struct NishGfxTexture {
+  uint32_t width, height;
+  WGPUTexture texture;
+  WGPUTextureView view;
+};
+
+struct NishGfxSampler {
+  WGPUSampler sampler;
+};
+
+struct NishGfxPass {
+  WGPURenderPassEncoder pass;
+};
+
+struct NishGfxView {
+  WGPUTextureView view;
+};
+
+struct NishGfxOffscreen {
+  NishGfxDevice *device;
+  uint32_t width, height;
+  uint32_t padded_row; /* bytesPerRow, width * 4 rounded up to 256 */
+  WGPUTexture texture;
+  NishGfxView view;
+  WGPUBuffer readback;
+};
+
+static WGPUStringView string_view(const char *s) {
+  WGPUStringView v = WGPU_STRING_VIEW_INIT;
+  if (s != NULL) {
+    v.data = s;
+    v.length = strlen(s);
+  }
+  return v;
+}
+
+static char *copy_string(const char *s) {
+  if (s == NULL) return NULL;
+  size_t n = strlen(s) + 1;
+  char *out = malloc(n);
+  if (out != NULL) memcpy(out, s, n);
+  return out;
+}
+
+/* ---- instance ---------------------------------------------------------- */
+
+NishGfxInstance *nishgfx_instance_create(void) {
+  NishGfxInstance *inst = calloc(1, sizeof *inst);
+  if (inst == NULL) return NULL;
+  inst->instance = wgpuCreateInstance(NULL);
+  if (inst->instance == NULL) {
+    free(inst);
+    return NULL;
+  }
+  ring_init(&inst->errors);
+  return inst;
+}
+
+void nishgfx_instance_release(NishGfxInstance *inst) {
+  if (inst == NULL) return;
+  wgpuInstanceRelease(inst->instance);
+  ring_destroy(&inst->errors);
+  free(inst);
+}
+
+int32_t nishgfx_instance_error_next(NishGfxInstance *inst, void *msg, size_t cap) {
+  return inst == NULL ? NISHGFX_ERROR_NONE : ring_pop(&inst->errors, msg, cap);
+}
+
+/* ---- window and events ------------------------------------------------- */
+
+NishGfxWindow *nishgfx_window_create(const char *title, uint32_t width, uint32_t height) {
+  if (width == 0 || height == 0 || width > INT32_MAX || height > INT32_MAX) return NULL;
+  if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return NULL;
+  NishGfxWindow *w = calloc(1, sizeof *w);
+  if (w == NULL) {
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    return NULL;
+  }
+  SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE;
+#ifdef __APPLE__
+  /* Only cocoa makes Metal views: SDL refuses a METAL window under any other
+   * driver (the offscreen one included) instead of ignoring the flag. */
+  const char *driver = SDL_GetCurrentVideoDriver();
+  if (driver != NULL && strcmp(driver, "cocoa") == 0) flags |= SDL_WINDOW_METAL;
+#endif
+  /* wgpu-native draws the window, so it holds no GL context. Without this
+   * property SDL adds OpenGL to a macOS window that asks for no backend, and
+   * the offscreen driver fails loading GL ("That operation is not supported"). */
+  SDL_PropertiesID props = SDL_CreateProperties();
+  if (props == 0) {
+    free(w);
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    return NULL;
+  }
+  SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, title != NULL ? title : "");
+  SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, (Sint64)width);
+  SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, (Sint64)height);
+  SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER, (Sint64)flags);
+  SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_EXTERNAL_GRAPHICS_CONTEXT_BOOLEAN, true);
+  w->window = SDL_CreateWindowWithProperties(props);
+  SDL_DestroyProperties(props);
+  if (w->window == NULL) {
+    free(w);
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    return NULL;
+  }
+  /* A machine with no gamepad support still gets its window. */
+  w->gamepads = SDL_InitSubSystem(SDL_INIT_GAMEPAD);
+  return w;
+}
+
+void nishgfx_window_release(NishGfxWindow *w) {
+  if (w == NULL) return;
+  for (int i = 0; i < NISHGFX_PADS; i++) {
+    if (w->pads[i] != NULL) SDL_CloseGamepad(w->pads[i]);
+  }
+  if (w->gamepads) SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
+  SDL_DestroyWindow(w->window);
+  free(w);
+  SDL_QuitSubSystem(SDL_INIT_VIDEO);
+}
+
+/* The slot a gamepad's joystick id is open in, or -1. */
+static int pad_slot(const NishGfxWindow *w, SDL_JoystickID id) {
+  for (int i = 0; i < NISHGFX_PADS; i++) {
+    if (w->pads[i] != NULL && w->pad_ids[i] == id) return i;
+  }
+  return -1;
+}
+
+static void event_push(NishGfxWindow *w, const NishGfxEvent *e) {
+  if (w->count == NISHGFX_EVENT_RING) {
+    if (w->dropped != UINT32_MAX) w->dropped++;
+    return;
+  }
+  w->events[(w->head + w->count) % NISHGFX_EVENT_RING] = *e;
+  w->count++;
+}
+
+/* Copies one SDL event into the ring as a NishGfxEvent, when it is one the
+ * shim reports; answers whether it was queued. */
+static bool event_take(NishGfxWindow *w, const SDL_Event *evp) {
+  const SDL_Event ev = *evp;
+  {
+    NishGfxEvent e;
+    memset(&e, 0, sizeof e);
+    switch (ev.type) {
+    case SDL_EVENT_QUIT:
+    case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+      e.kind = NISHGFX_EVENT_QUIT;
+      break;
+    case SDL_EVENT_KEY_DOWN:
+    case SDL_EVENT_KEY_UP:
+      e.kind = ev.type == SDL_EVENT_KEY_DOWN ? NISHGFX_EVENT_KEY_DOWN : NISHGFX_EVENT_KEY_UP;
+      e.key = ev.key.key;
+      e.button = ev.type == SDL_EVENT_KEY_DOWN && ev.key.repeat ? 1 : 0;
+      e.modifiers = ev.key.mod;
+      break;
+    case SDL_EVENT_MOUSE_MOTION:
+      e.kind = NISHGFX_EVENT_MOUSE_MOVE;
+      e.x = ev.motion.x;
+      e.y = ev.motion.y;
+      e.dx = ev.motion.xrel;
+      e.dy = ev.motion.yrel;
+      break;
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+    case SDL_EVENT_MOUSE_BUTTON_UP:
+      e.kind = ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN ? NISHGFX_EVENT_MOUSE_DOWN : NISHGFX_EVENT_MOUSE_UP;
+      e.button = ev.button.button;
+      e.x = ev.button.x;
+      e.y = ev.button.y;
+      break;
+    case SDL_EVENT_MOUSE_WHEEL:
+      e.kind = NISHGFX_EVENT_WHEEL;
+      e.x = ev.wheel.mouse_x;
+      e.y = ev.wheel.mouse_y;
+      e.dx = ev.wheel.x;
+      e.dy = ev.wheel.y;
+      break;
+    case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+      e.kind = NISHGFX_EVENT_RESIZED;
+      e.width = ev.window.data1 > 0 ? (uint32_t)ev.window.data1 : 0;
+      e.height = ev.window.data2 > 0 ? (uint32_t)ev.window.data2 : 0;
+      break;
+    case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+      e.kind = NISHGFX_EVENT_DISPLAY_CHANGED;
+      break;
+    case SDL_EVENT_FINGER_DOWN:
+    case SDL_EVENT_FINGER_UP:
+    case SDL_EVENT_FINGER_MOTION: {
+      int pw = 0, ph = 0;
+      if (!SDL_GetWindowSizeInPixels(w->window, &pw, &ph)) return false;
+      e.kind = ev.type == SDL_EVENT_FINGER_DOWN ? NISHGFX_EVENT_TOUCH_DOWN
+               : ev.type == SDL_EVENT_FINGER_UP ? NISHGFX_EVENT_TOUCH_UP
+                                                : NISHGFX_EVENT_TOUCH_MOVE;
+      e.button = (uint32_t)(ev.tfinger.fingerID & 0x7fffffff);
+      e.x = ev.tfinger.x * (float)pw;
+      e.y = ev.tfinger.y * (float)ph;
+      e.dx = ev.tfinger.dx * (float)pw;
+      e.dy = ev.tfinger.dy * (float)ph;
+      break;
+    }
+    case SDL_EVENT_GAMEPAD_ADDED: {
+      if (pad_slot(w, ev.gdevice.which) >= 0) return false;
+      int slot = -1;
+      for (int i = 0; i < NISHGFX_PADS && slot < 0; i++) {
+        if (w->pads[i] == NULL) slot = i;
+      }
+      if (slot < 0) return false;
+      w->pads[slot] = SDL_OpenGamepad(ev.gdevice.which);
+      if (w->pads[slot] == NULL) return false;
+      w->pad_ids[slot] = ev.gdevice.which;
+      e.kind = NISHGFX_EVENT_PAD_CONNECTED;
+      e.key = (uint32_t)slot;
+      break;
+    }
+    case SDL_EVENT_GAMEPAD_REMOVED: {
+      int slot = pad_slot(w, ev.gdevice.which);
+      if (slot < 0) return false;
+      SDL_CloseGamepad(w->pads[slot]);
+      w->pads[slot] = NULL;
+      e.kind = NISHGFX_EVENT_PAD_CONNECTED;
+      e.key = (uint32_t)slot;
+      e.button = 1;
+      break;
+    }
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+    case SDL_EVENT_GAMEPAD_BUTTON_UP: {
+      int slot = pad_slot(w, ev.gbutton.which);
+      if (slot < 0) return false;
+      e.kind = ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? NISHGFX_EVENT_PAD_DOWN : NISHGFX_EVENT_PAD_UP;
+      e.key = (uint32_t)slot;
+      e.button = ev.gbutton.button;
+      break;
+    }
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
+      int slot = pad_slot(w, ev.gaxis.which);
+      if (slot < 0) return false;
+      e.kind = NISHGFX_EVENT_PAD_AXIS;
+      e.key = (uint32_t)slot;
+      e.button = ev.gaxis.axis;
+      e.dx = (float)ev.gaxis.value;
+      break;
+    }
+    default:
+      return false;
+    }
+    event_push(w, &e);
+    return true;
+  }
+}
+
+uint32_t nishgfx_events_poll(NishGfxWindow *w) {
+  if (w == NULL) return 0;
+  uint32_t queued = 0;
+  SDL_Event ev;
+  /* An event SDL still holds waits there, not dropped, until the ring has room. */
+  while (w->count < NISHGFX_EVENT_RING && SDL_PollEvent(&ev)) {
+    if (event_take(w, &ev)) queued++;
+  }
+  return queued;
+}
+
+uint32_t nishgfx_events_wait(NishGfxWindow *w, int32_t timeout_ms) {
+  if (w == NULL) return 0;
+  uint32_t queued = 0;
+  SDL_Event ev;
+  if (w->count < NISHGFX_EVENT_RING && SDL_WaitEventTimeout(&ev, timeout_ms < 0 ? -1 : timeout_ms) &&
+      event_take(w, &ev))
+    queued++;
+  return queued + nishgfx_events_poll(w);
+}
+
+/* A float rounded to the nearest int32, saturating; NaN is 0. */
+static int32_t round_i32(float v) {
+  if (!(v == v)) return 0;
+  if (v >= 2147483520.0f) return INT32_MAX;
+  if (v <= -2147483648.0f) return INT32_MIN;
+  return (int32_t)(v < 0 ? v - 0.5f : v + 0.5f);
+}
+
+int32_t nishgfx_event_read(NishGfxWindow *w, int32_t *out, size_t n) {
+  if (out == NULL || n < NISHGFX_EVENT_WORDS) return -1;
+  NishGfxEvent e;
+  memset(&e, 0, sizeof e);
+  uint32_t kind = nishgfx_event_next(w, &e);
+  out[0] = (int32_t)e.kind;
+  out[1] = (int32_t)(e.key & 0x7fffffff);
+  out[2] = (int32_t)(e.button & 0x7fffffff);
+  out[3] = (int32_t)(e.modifiers & 0xffff);
+  out[4] = round_i32(e.x);
+  out[5] = round_i32(e.y);
+  out[6] = round_i32(e.dx);
+  out[7] = round_i32(e.dy);
+  out[8] = (int32_t)(e.width & 0x7fffffff);
+  out[9] = (int32_t)(e.height & 0x7fffffff);
+  return (int32_t)kind;
+}
+
+int32_t nishgfx_window_set_fullscreen(NishGfxWindow *w, int32_t on) {
+  if (w == NULL) return -1;
+  return SDL_SetWindowFullscreen(w->window, on != 0) ? 0 : -1;
+}
+
+uint32_t nishgfx_display_refresh_millihz(NishGfxWindow *w) {
+  if (w == NULL) return 0;
+  SDL_DisplayID d = SDL_GetDisplayForWindow(w->window);
+  if (d == 0) return 0;
+  const SDL_DisplayMode *m = SDL_GetCurrentDisplayMode(d);
+  if (m == NULL || !(m->refresh_rate > 0.0f) || m->refresh_rate > 4000.0f) return 0;
+  return (uint32_t)(m->refresh_rate * 1000.0f + 0.5f);
+}
+
+uint32_t nishgfx_event_next(NishGfxWindow *w, NishGfxEvent *out) {
+  if (w == NULL || out == NULL) return NISHGFX_EVENT_NONE;
+  if (w->count == 0) {
+    memset(out, 0, sizeof *out);
+    return NISHGFX_EVENT_NONE;
+  }
+  *out = w->events[w->head];
+  w->head = (w->head + 1) % NISHGFX_EVENT_RING;
+  w->count--;
+  return out->kind;
+}
+
+uint32_t nishgfx_events_dropped(NishGfxWindow *w) { return w == NULL ? 0 : w->dropped; }
+
+/* ---- surface ----------------------------------------------------------- */
+
+NishGfxSurface *nishgfx_surface_create(NishGfxInstance *inst, NishGfxWindow *w) {
+  if (inst == NULL || w == NULL) return NULL;
+  NishGfxSurface *s = calloc(1, sizeof *s);
+  if (s == NULL) return NULL;
+  s->instance = inst;
+  s->window = w->window;
+  WGPUSurfaceDescriptor desc = WGPU_SURFACE_DESCRIPTOR_INIT;
+  const char *driver = SDL_GetCurrentVideoDriver();
+  if (driver == NULL) driver = "";
+#ifdef __APPLE__
+  WGPUSurfaceSourceMetalLayer metal = WGPU_SURFACE_SOURCE_METAL_LAYER_INIT;
+  if (strcmp(driver, "cocoa") == 0) {
+    s->metal_view = SDL_Metal_CreateView(w->window);
+    metal.layer = s->metal_view != NULL ? SDL_Metal_GetLayer(s->metal_view) : NULL;
+    if (metal.layer != NULL) desc.nextInChain = &metal.chain;
+  }
+#else
+  SDL_PropertiesID props = SDL_GetWindowProperties(w->window);
+  WGPUSurfaceSourceWaylandSurface wayland = WGPU_SURFACE_SOURCE_WAYLAND_SURFACE_INIT;
+  WGPUSurfaceSourceXlibWindow xlib = WGPU_SURFACE_SOURCE_XLIB_WINDOW_INIT;
+  if (strcmp(driver, "wayland") == 0) {
+    wayland.display = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WAYLAND_DISPLAY_POINTER, NULL);
+    wayland.surface = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, NULL);
+    if (wayland.display != NULL && wayland.surface != NULL) desc.nextInChain = &wayland.chain;
+  } else if (strcmp(driver, "x11") == 0) {
+    xlib.display = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, NULL);
+    xlib.window = (uint64_t)SDL_GetNumberProperty(props, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0);
+    if (xlib.display != NULL && xlib.window != 0) desc.nextInChain = &xlib.chain;
+  }
+#endif
+  if (desc.nextInChain == NULL) {
+    char why[NISHGFX_ERROR_MESSAGE_MAX + 1];
+    snprintf(why, sizeof why, "no WebGPU surface for SDL video driver \"%s\"", driver);
+    ring_push(&inst->errors, NISHGFX_ERROR_INTERNAL, why, WGPU_STRLEN);
+    nishgfx_surface_release(s);
+    return NULL;
+  }
+  s->surface = wgpuInstanceCreateSurface(inst->instance, &desc);
+  if (s->surface == NULL) {
+    ring_push(&inst->errors, NISHGFX_ERROR_INTERNAL, "wgpuInstanceCreateSurface answered null", WGPU_STRLEN);
+    nishgfx_surface_release(s);
+    return NULL;
+  }
+  return s;
+}
+
+static void surface_drop_frame(NishGfxSurface *s) {
+  if (s->view != NULL) {
+    wgpuTextureViewRelease(s->view->view);
+    free(s->view);
+    s->view = NULL;
+  }
+  if (s->texture != NULL) {
+    wgpuTextureRelease(s->texture);
+    s->texture = NULL;
+  }
+}
+
+void nishgfx_surface_release(NishGfxSurface *s) {
+  if (s == NULL) return;
+  surface_drop_frame(s);
+  if (s->surface != NULL) {
+    if (s->config.device != NULL) wgpuSurfaceUnconfigure(s->surface);
+    wgpuSurfaceRelease(s->surface);
+  }
+#ifdef __APPLE__
+  if (s->metal_view != NULL) SDL_Metal_DestroyView(s->metal_view);
+#endif
+  free(s);
+}
+
+static int has_mode(const WGPUSurfaceCapabilities *caps, WGPUPresentMode mode) {
+  for (size_t i = 0; i < caps->presentModeCount; i++)
+    if (caps->presentModes[i] == mode) return 1;
+  return 0;
+}
+
+int32_t nishgfx_surface_configure(NishGfxSurface *s, NishGfxAdapter *adapter, NishGfxDevice *device,
+                                  uint32_t width, uint32_t height, uint32_t vsync) {
+  if (s == NULL || adapter == NULL || device == NULL) return -1;
+  if (width == 0 || height == 0) {
+    ring_push(&device->errors, NISHGFX_ERROR_VALIDATION, "a surface needs a width and height above 0", WGPU_STRLEN);
+    return -1;
+  }
+  WGPUSurfaceCapabilities caps = WGPU_SURFACE_CAPABILITIES_INIT;
+  if (wgpuSurfaceGetCapabilities(s->surface, adapter->adapter, &caps) != WGPUStatus_Success ||
+      caps.formatCount == 0) {
+    wgpuSurfaceCapabilitiesFreeMembers(caps);
+    ring_push(&device->errors, NISHGFX_ERROR_INTERNAL, "the surface offers no texture format", WGPU_STRLEN);
+    return -1;
+  }
+  WGPUPresentMode mode = WGPUPresentMode_Fifo;
+  if (!vsync) {
+    if (has_mode(&caps, WGPUPresentMode_Mailbox)) mode = WGPUPresentMode_Mailbox;
+    else if (has_mode(&caps, WGPUPresentMode_Immediate)) mode = WGPUPresentMode_Immediate;
+  }
+  WGPUSurfaceConfiguration config = WGPU_SURFACE_CONFIGURATION_INIT;
+  config.device = device->device;
+  config.format = caps.formats[0];
+  config.usage = WGPUTextureUsage_RenderAttachment;
+  config.width = width;
+  config.height = height;
+  config.alphaMode = caps.alphaModeCount > 0 ? caps.alphaModes[0] : WGPUCompositeAlphaMode_Auto;
+  config.presentMode = mode;
+  wgpuSurfaceCapabilitiesFreeMembers(caps);
+  surface_drop_frame(s);
+  wgpuSurfaceConfigure(s->surface, &config);
+  s->config = config;
+  s->owner = device;
+  return 0;
+}
+
+uint32_t nishgfx_surface_format(NishGfxSurface *s) { return s == NULL ? 0 : (uint32_t)s->config.format; }
+
+uint32_t nishgfx_surface_present_mode(NishGfxSurface *s) { return s == NULL ? 0 : (uint32_t)s->config.presentMode; }
+
+NishGfxView *nishgfx_surface_acquire(NishGfxSurface *s) {
+  if (s == NULL || s->config.device == NULL) return NULL;
+  surface_drop_frame(s);
+  WGPUSurfaceTexture frame = WGPU_SURFACE_TEXTURE_INIT;
+  wgpuSurfaceGetCurrentTexture(s->surface, &frame);
+  switch (frame.status) {
+  case WGPUSurfaceGetCurrentTextureStatus_SuccessOptimal:
+  case WGPUSurfaceGetCurrentTextureStatus_SuccessSuboptimal:
+    break;
+  case WGPUSurfaceGetCurrentTextureStatus_Timeout:
+  case WGPUSurfaceGetCurrentTextureStatus_Outdated:
+  case WGPUSurfaceGetCurrentTextureStatus_Lost:
+    if (frame.texture != NULL) wgpuTextureRelease(frame.texture);
+    /* At the window's size now; a minimised window's 0 waits for a frame
+     * where it has one. */
+    int pw = 0, ph = 0;
+    if (!SDL_GetWindowSizeInPixels(s->window, &pw, &ph) || pw <= 0 || ph <= 0) return NULL;
+    s->config.width = (uint32_t)pw;
+    s->config.height = (uint32_t)ph;
+    wgpuSurfaceConfigure(s->surface, &s->config);
+    return NULL;
+  default:
+    if (frame.texture != NULL) wgpuTextureRelease(frame.texture);
+    ring_push(&s->owner->errors, NISHGFX_ERROR_INTERNAL, "the surface could not give a frame", WGPU_STRLEN);
+    return NULL;
+  }
+  s->texture = frame.texture;
+  s->view = calloc(1, sizeof *s->view);
+  if (s->view == NULL) {
+    surface_drop_frame(s);
+    return NULL;
+  }
+  s->view->view = wgpuTextureCreateView(frame.texture, NULL);
+  return s->view;
+}
+
+void nishgfx_surface_present(NishGfxSurface *s) {
+  if (s == NULL || s->texture == NULL) return;
+  wgpuSurfacePresent(s->surface);
+  surface_drop_frame(s);
+}
+
+/* ---- adapter and device ------------------------------------------------ */
+
+typedef struct AdapterAnswer {
+  int done;
+  WGPURequestAdapterStatus status;
+  WGPUAdapter adapter;
+  char message[NISHGFX_ERROR_MESSAGE_MAX + 1];
+} AdapterAnswer;
+
+static void copy_view(char *dst, WGPUStringView v) {
+  size_t len = v.data == NULL ? 0 : v.length == WGPU_STRLEN ? strlen(v.data) : v.length;
+  if (len > NISHGFX_ERROR_MESSAGE_MAX) len = NISHGFX_ERROR_MESSAGE_MAX;
+  if (len > 0) memcpy(dst, v.data, len);
+  dst[len] = '\0';
+}
+
+static void on_adapter(WGPURequestAdapterStatus status, WGPUAdapter adapter, WGPUStringView message,
+                       void *userdata1, void *userdata2) {
+  (void)userdata2;
+  AdapterAnswer *a = userdata1;
+  a->status = status;
+  a->adapter = adapter;
+  copy_view(a->message, message);
+  a->done = 1;
+}
+
+NishGfxAdapter *nishgfx_adapter_request(NishGfxInstance *inst, NishGfxSurface *surface, uint32_t power) {
+  if (inst == NULL) return NULL;
+  WGPURequestAdapterOptions options = WGPU_REQUEST_ADAPTER_OPTIONS_INIT;
+  options.powerPreference = (WGPUPowerPreference)power;
+  options.compatibleSurface = surface != NULL ? surface->surface : NULL;
+  AdapterAnswer answer;
+  memset(&answer, 0, sizeof answer);
+  WGPURequestAdapterCallbackInfo info = WGPU_REQUEST_ADAPTER_CALLBACK_INFO_INIT;
+  info.mode = WGPUCallbackMode_AllowProcessEvents;
+  info.callback = on_adapter;
+  info.userdata1 = &answer;
+  wgpuInstanceRequestAdapter(inst->instance, &options, info);
+  for (int i = 0; !answer.done && i < NISHGFX_PROCESS_ROUNDS; i++) wgpuInstanceProcessEvents(inst->instance);
+  if (!answer.done) {
+    /* The callback still points at `answer`, which is about to go away: a
+     * request wgpu-native never answers is a bug the shim cannot recover
+     * from safely, so it stops the process rather than return into it. */
+    ring_push(&inst->errors, NISHGFX_ERROR_INTERNAL, "the adapter request was never answered", WGPU_STRLEN);
+    abort();
+  }
+  if (answer.status != WGPURequestAdapterStatus_Success || answer.adapter == NULL) {
+    ring_push(&inst->errors, NISHGFX_ERROR_INTERNAL,
+              answer.message[0] != '\0' ? answer.message : "no adapter", WGPU_STRLEN);
+    if (answer.adapter != NULL) wgpuAdapterRelease(answer.adapter);
+    return NULL;
+  }
+  NishGfxAdapter *a = calloc(1, sizeof *a);
+  if (a == NULL) {
+    wgpuAdapterRelease(answer.adapter);
+    return NULL;
+  }
+  a->adapter = answer.adapter;
+  return a;
+}
+
+void nishgfx_adapter_release(NishGfxAdapter *a) {
+  if (a == NULL) return;
+  wgpuAdapterRelease(a->adapter);
+  free(a);
+}
+
+typedef struct DeviceAnswer {
+  int done;
+  WGPURequestDeviceStatus status;
+  WGPUDevice device;
+  char message[NISHGFX_ERROR_MESSAGE_MAX + 1];
+} DeviceAnswer;
+
+static void on_device(WGPURequestDeviceStatus status, WGPUDevice device, WGPUStringView message,
+                      void *userdata1, void *userdata2) {
+  (void)userdata2;
+  DeviceAnswer *d = userdata1;
+  d->status = status;
+  d->device = device;
+  copy_view(d->message, message);
+  d->done = 1;
+}
+
+static void push_view(NishGfxRing *ring, int32_t kind, WGPUStringView v) {
+  ring_push(ring, kind, v.data, v.data == NULL ? 0 : v.length);
+}
+
+/* The device's ring outlives every callback wgpu-native can still make, as
+ * long as the program releases the device's objects before the device:
+ * nishgfx_device_release() releases the device, which fires device-lost with
+ * Destroyed or CallbackCancelled, before it frees the struct. An object used
+ * after that can report into freed memory (GFX-5 in docs/security/gfx.md). */
+static void on_lost(WGPUDevice const *device, WGPUDeviceLostReason reason, WGPUStringView message,
+                    void *userdata1, void *userdata2) {
+  (void)device;
+  (void)userdata2;
+  if (reason == WGPUDeviceLostReason_Destroyed || reason == WGPUDeviceLostReason_CallbackCancelled) return;
+  NishGfxDevice *dev = userdata1;
+  pthread_mutex_lock(&dev->errors.lock);
+  dev->lost = 1;
+  pthread_mutex_unlock(&dev->errors.lock);
+  push_view(&dev->errors, NISHGFX_ERROR_DEVICE_LOST, message);
+}
+
+static void on_error(WGPUDevice const *device, WGPUErrorType type, WGPUStringView message, void *userdata1,
+                     void *userdata2) {
+  (void)device;
+  (void)userdata2;
+  int32_t kind = type == WGPUErrorType_Validation    ? NISHGFX_ERROR_VALIDATION
+                 : type == WGPUErrorType_OutOfMemory ? NISHGFX_ERROR_OUT_OF_MEMORY
+                                                     : NISHGFX_ERROR_INTERNAL;
+  push_view(&((NishGfxDevice *)userdata1)->errors, kind, message);
+}
+
+NishGfxDevice *nishgfx_device_request(NishGfxInstance *inst, NishGfxAdapter *adapter) {
+  if (inst == NULL || adapter == NULL) return NULL;
+  NishGfxDevice *dev = calloc(1, sizeof *dev);
+  if (dev == NULL) return NULL;
+  dev->instance = inst;
+  ring_init(&dev->errors);
+  WGPUDeviceDescriptor desc = WGPU_DEVICE_DESCRIPTOR_INIT;
+  desc.deviceLostCallbackInfo.mode = WGPUCallbackMode_AllowProcessEvents;
+  desc.deviceLostCallbackInfo.callback = on_lost;
+  desc.deviceLostCallbackInfo.userdata1 = dev;
+  desc.uncapturedErrorCallbackInfo.callback = on_error;
+  desc.uncapturedErrorCallbackInfo.userdata1 = dev;
+  DeviceAnswer answer;
+  memset(&answer, 0, sizeof answer);
+  WGPURequestDeviceCallbackInfo info = WGPU_REQUEST_DEVICE_CALLBACK_INFO_INIT;
+  info.mode = WGPUCallbackMode_AllowProcessEvents;
+  info.callback = on_device;
+  info.userdata1 = &answer;
+  wgpuAdapterRequestDevice(adapter->adapter, &desc, info);
+  for (int i = 0; !answer.done && i < NISHGFX_PROCESS_ROUNDS; i++) wgpuInstanceProcessEvents(inst->instance);
+  if (!answer.done) {
+    ring_push(&inst->errors, NISHGFX_ERROR_INTERNAL, "the device request was never answered", WGPU_STRLEN);
+    abort(); /* as in nishgfx_adapter_request */
+  }
+  if (answer.status != WGPURequestDeviceStatus_Success || answer.device == NULL) {
+    ring_push(&inst->errors, NISHGFX_ERROR_INTERNAL,
+              answer.message[0] != '\0' ? answer.message : "no device", WGPU_STRLEN);
+    if (answer.device != NULL) wgpuDeviceRelease(answer.device);
+    ring_destroy(&dev->errors);
+    free(dev);
+    return NULL;
+  }
+  dev->device = answer.device;
+  dev->queue = wgpuDeviceGetQueue(dev->device);
+  return dev;
+}
+
+void nishgfx_device_release(NishGfxDevice *dev) {
+  if (dev == NULL) return;
+  if (dev->pass_layout != NULL) wgpuPipelineLayoutRelease(dev->pass_layout);
+  if (dev->pass_group_layout != NULL) wgpuBindGroupLayoutRelease(dev->pass_group_layout);
+  wgpuQueueRelease(dev->queue);
+  wgpuDeviceRelease(dev->device);
+  wgpuInstanceProcessEvents(dev->instance->instance);
+  ring_destroy(&dev->errors);
+  free(dev);
+}
+
+int32_t nishgfx_error_next(NishGfxDevice *dev, void *msg, size_t cap) {
+  return dev == NULL ? NISHGFX_ERROR_NONE : ring_pop(&dev->errors, msg, cap);
+}
+
+uint32_t nishgfx_errors_dropped(NishGfxDevice *dev) {
+  if (dev == NULL) return 0;
+  pthread_mutex_lock(&dev->errors.lock);
+  uint32_t n = dev->errors.dropped;
+  pthread_mutex_unlock(&dev->errors.lock);
+  return n;
+}
+
+uint32_t nishgfx_device_lost(NishGfxDevice *dev) {
+  if (dev == NULL) return 0;
+  pthread_mutex_lock(&dev->errors.lock);
+  uint32_t lost = dev->lost;
+  pthread_mutex_unlock(&dev->errors.lock);
+  return lost;
+}
+
+/* ---- resources --------------------------------------------------------- */
+
+NishGfxBuffer *nishgfx_buffer_create(NishGfxDevice *dev, const NishGfxBufferDesc *d, const char *label) {
+  if (dev == NULL || d == NULL) return NULL;
+  WGPUBufferDescriptor desc = WGPU_BUFFER_DESCRIPTOR_INIT;
+  desc.label = string_view(label);
+  desc.size = d->size;
+  desc.usage = d->usage;
+  desc.mappedAtCreation = d->mapped_at_creation != 0;
+  WGPUBuffer buffer = wgpuDeviceCreateBuffer(dev->device, &desc);
+  if (buffer == NULL) return NULL;
+  NishGfxBuffer *b = calloc(1, sizeof *b);
+  if (b == NULL) {
+    wgpuBufferRelease(buffer);
+    return NULL;
+  }
+  b->buffer = buffer;
+  return b;
+}
+
+NishGfxBuffer *nishgfx_buffer_new(NishGfxDevice *dev, uint64_t size, uint32_t usage, uint32_t mapped_at_creation,
+                                  const char *label) {
+  NishGfxBufferDesc d = {size, usage, mapped_at_creation};
+  return nishgfx_buffer_create(dev, &d, label);
+}
+
+void nishgfx_buffer_release(NishGfxBuffer *b) {
+  if (b == NULL) return;
+  wgpuBufferRelease(b->buffer);
+  free(b);
+}
+
+void nishgfx_queue_write(NishGfxDevice *dev, NishGfxBuffer *b, uint64_t offset, const void *data, size_t len) {
+  if (dev == NULL || b == NULL || (data == NULL && len > 0)) return;
+  wgpuQueueWriteBuffer(dev->queue, b->buffer, offset, data, len);
+}
+
+/* The element count comes from a Nish array's length, so count * size never
+ * wraps for an array that exists; the check keeps a C caller's wrong count
+ * from writing a short, wrapped length instead. */
+static void queue_write_elements(NishGfxDevice *dev, NishGfxBuffer *b, uint64_t offset, const void *data,
+                                 size_t count, size_t size) {
+  if (count > SIZE_MAX / size) return;
+  nishgfx_queue_write(dev, b, offset, data, count * size);
+}
+
+void nishgfx_queue_write_f32(NishGfxDevice *dev, NishGfxBuffer *b, uint64_t offset, const float *data,
+                             size_t count) {
+  queue_write_elements(dev, b, offset, data, count, sizeof *data);
+}
+
+void nishgfx_queue_write_u32(NishGfxDevice *dev, NishGfxBuffer *b, uint64_t offset, const uint32_t *data,
+                             size_t count) {
+  queue_write_elements(dev, b, offset, data, count, sizeof *data);
+}
+
+/* WebGPU takes only whole 4-byte words: an even count goes as is, and an odd
+ * one writes its last element with two zero bytes in a word of its own. */
+void nishgfx_queue_write_u16(NishGfxDevice *dev, NishGfxBuffer *b, uint64_t offset, const uint16_t *data,
+                             size_t count) {
+  if (dev == NULL || b == NULL || (data == NULL && count > 0)) return;
+  size_t even = count & ~(size_t)1;
+  if (even > 0) queue_write_elements(dev, b, offset, data, even, sizeof *data);
+  if (count & 1) {
+    uint16_t tail[2] = {data[even], 0};
+    nishgfx_queue_write(dev, b, offset + (uint64_t)even * sizeof *data, tail, sizeof tail);
+  }
+}
+
+NishGfxShader *nishgfx_shader_create(NishGfxDevice *dev, const char *wgsl) {
+  if (dev == NULL || wgsl == NULL) return NULL;
+  WGPUShaderSourceWGSL source = WGPU_SHADER_SOURCE_WGSL_INIT;
+  source.code = string_view(wgsl);
+  WGPUShaderModuleDescriptor desc = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
+  desc.nextInChain = &source.chain;
+  WGPUShaderModule module = wgpuDeviceCreateShaderModule(dev->device, &desc);
+  if (module == NULL) return NULL;
+  NishGfxShader *s = calloc(1, sizeof *s);
+  if (s == NULL) {
+    wgpuShaderModuleRelease(module);
+    return NULL;
+  }
+  s->module = module;
+  return s;
+}
+
+void nishgfx_shader_release(NishGfxShader *s) {
+  if (s == NULL) return;
+  wgpuShaderModuleRelease(s->module);
+  free(s);
+}
+
+/* ---- pipelines --------------------------------------------------------- */
+
+NishGfxPipelineDesc *nishgfx_pipeline_desc_new(NishGfxShader *shader, const char *vs_entry, const char *fs_entry,
+                                               uint32_t color_format, uint64_t stride) {
+  if (shader == NULL || vs_entry == NULL || fs_entry == NULL) return NULL;
+  NishGfxPipelineDesc *d = calloc(1, sizeof *d);
+  if (d == NULL) return NULL;
+  d->vs_entry = copy_string(vs_entry);
+  d->fs_entry = copy_string(fs_entry);
+  if (d->vs_entry == NULL || d->fs_entry == NULL) {
+    free(d->vs_entry);
+    free(d->fs_entry);
+    free(d);
+    return NULL;
+  }
+  wgpuShaderModuleAddRef(shader->module);
+  d->module = shader->module;
+  d->color_format = (WGPUTextureFormat)color_format;
+  d->stride = stride;
+  d->topology = WGPUPrimitiveTopology_TriangleList;
+  d->blend = NISHGFX_BLEND_NONE;
+  d->step = NISHGFX_STEP_VERTEX;
+  return d;
+}
+
+void nishgfx_pipeline_desc_topology(NishGfxPipelineDesc *d, uint32_t topology) {
+  if (d != NULL) d->topology = (WGPUPrimitiveTopology)topology;
+}
+
+int32_t nishgfx_pipeline_desc_blend(NishGfxPipelineDesc *d, uint32_t mode) {
+  if (d == NULL || (mode != NISHGFX_BLEND_NONE && mode != NISHGFX_BLEND_ALPHA && mode != NISHGFX_BLEND_ADD))
+    return -1;
+  d->blend = mode;
+  return 0;
+}
+
+int32_t nishgfx_pipeline_desc_step(NishGfxPipelineDesc *d, uint32_t mode) {
+  if (d == NULL || (mode != NISHGFX_STEP_VERTEX && mode != NISHGFX_STEP_INSTANCE)) return -1;
+  d->step = mode;
+  return 0;
+}
+
+int32_t nishgfx_pipeline_desc_attribute(NishGfxPipelineDesc *d, uint32_t format, uint64_t offset,
+                                        uint32_t location) {
+  if (d == NULL || d->attribute_count == NISHGFX_MAX_ATTRIBUTES) return -1;
+  WGPUVertexAttribute *a = &d->attributes[d->attribute_count++];
+  WGPUVertexAttribute init = WGPU_VERTEX_ATTRIBUTE_INIT;
+  *a = init;
+  a->format = (WGPUVertexFormat)format;
+  a->offset = offset;
+  a->shaderLocation = location;
+  return 0;
+}
+
+/* The stages the pass layout's storage at binding 6 is seen by: the vertex
+ * and the fragment stage, less each one the device allows no storage buffer
+ * in. A compatibility-mode adapter may allow none in the vertex stage, or in
+ * the fragment stage; a limit the device leaves undefined allows one. A
+ * device that will not report its limits gets both stages, and refuses the
+ * layout if it must. */
+static WGPUShaderStage pass_storage_stages(WGPUDevice device) {
+  WGPUShaderStage stages = WGPUShaderStage_Vertex | WGPUShaderStage_Fragment;
+  WGPUCompatibilityModeLimits compat = WGPU_COMPATIBILITY_MODE_LIMITS_INIT;
+  WGPULimits limits = WGPU_LIMITS_INIT;
+  limits.nextInChain = &compat.chain;
+  if (wgpuDeviceGetLimits(device, &limits) != WGPUStatus_Success) return stages;
+  if (limits.maxStorageBuffersPerShaderStage == 0) return WGPUShaderStage_None;
+  if (compat.maxStorageBuffersInVertexStage == 0) stages &= ~WGPUShaderStage_Vertex;
+  if (compat.maxStorageBuffersInFragmentStage == 0) stages &= ~WGPUShaderStage_Fragment;
+  return stages;
+}
+
+/* The device's pass layout, made the first time it is asked for: group 0 of
+ * a filtering sampler at 0, a float 2D texture at each of 1 to 3, a uniform
+ * block of 64 bytes or more at 4 with a dynamic offset, a second filtering
+ * sampler at 5, each seen by both stages, and a read-only storage buffer at
+ * 6, seen by each stage the device allows a storage buffer in
+ * (`pass_storage_stages`). Null when the device refuses it, which its error
+ * ring reports. */
+static WGPUPipelineLayout pass_layout(NishGfxDevice *dev) {
+  if (dev->pass_layout != NULL) return dev->pass_layout;
+  if (dev->pass_group_layout == NULL) {
+    WGPUBindGroupLayoutEntry entries[7];
+    for (uint32_t i = 0; i < 7; i++) {
+      WGPUBindGroupLayoutEntry init = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
+      entries[i] = init;
+      entries[i].binding = i;
+      entries[i].visibility = WGPUShaderStage_Vertex | WGPUShaderStage_Fragment;
+    }
+    entries[0].sampler.type = WGPUSamplerBindingType_Filtering;
+    for (uint32_t i = 1; i <= 3; i++) {
+      entries[i].texture.sampleType = WGPUTextureSampleType_Float;
+      entries[i].texture.viewDimension = WGPUTextureViewDimension_2D;
+    }
+    entries[4].buffer.type = WGPUBufferBindingType_Uniform;
+    entries[4].buffer.hasDynamicOffset = WGPU_TRUE;
+    entries[4].buffer.minBindingSize = NISHGFX_PASS_UNIFORM_BYTES;
+    entries[5].sampler.type = WGPUSamplerBindingType_Filtering;
+    /* Read-only, since a vertex stage may not bind a writable storage
+     * buffer. */
+    entries[6].visibility = pass_storage_stages(dev->device);
+    entries[6].buffer.type = WGPUBufferBindingType_ReadOnlyStorage;
+    WGPUBindGroupLayoutDescriptor desc = WGPU_BIND_GROUP_LAYOUT_DESCRIPTOR_INIT;
+    desc.entryCount = 7;
+    desc.entries = entries;
+    dev->pass_group_layout = wgpuDeviceCreateBindGroupLayout(dev->device, &desc);
+    if (dev->pass_group_layout == NULL) return NULL;
+  }
+  WGPUPipelineLayoutDescriptor desc = WGPU_PIPELINE_LAYOUT_DESCRIPTOR_INIT;
+  desc.bindGroupLayoutCount = 1;
+  desc.bindGroupLayouts = &dev->pass_group_layout;
+  dev->pass_layout = wgpuDeviceCreatePipelineLayout(dev->device, &desc);
+  return dev->pass_layout;
+}
+
+int32_t nishgfx_pipeline_desc_pass_layout(NishGfxPipelineDesc *d, NishGfxDevice *dev) {
+  if (d == NULL || dev == NULL) return -1;
+  WGPUPipelineLayout layout = pass_layout(dev);
+  if (layout == NULL) return -1;
+  if (d->layout != NULL) wgpuPipelineLayoutRelease(d->layout);
+  wgpuPipelineLayoutAddRef(layout);
+  d->layout = layout;
+  return 0;
+}
+
+static void pipeline_desc_free(NishGfxPipelineDesc *d) {
+  if (d->layout != NULL) wgpuPipelineLayoutRelease(d->layout);
+  wgpuShaderModuleRelease(d->module);
+  free(d->vs_entry);
+  free(d->fs_entry);
+  free(d);
+}
+
+NishGfxPipeline *nishgfx_pipeline_create(NishGfxDevice *dev, NishGfxPipelineDesc *d) {
+  if (d == NULL) return NULL;
+  if (dev == NULL) {
+    pipeline_desc_free(d);
+    return NULL;
+  }
+  WGPUVertexBufferLayout layout = WGPU_VERTEX_BUFFER_LAYOUT_INIT;
+  layout.stepMode = d->step == NISHGFX_STEP_INSTANCE ? WGPUVertexStepMode_Instance : WGPUVertexStepMode_Vertex;
+  layout.arrayStride = d->stride;
+  layout.attributeCount = d->attribute_count;
+  layout.attributes = d->attributes;
+  /* ALPHA is straight alpha; ADD is src one, dst one, op add, for colour
+   * and alpha both. */
+  int add = d->blend == NISHGFX_BLEND_ADD;
+  WGPUBlendState blend = WGPU_BLEND_STATE_INIT;
+  blend.color.operation = WGPUBlendOperation_Add;
+  blend.color.srcFactor = add ? WGPUBlendFactor_One : WGPUBlendFactor_SrcAlpha;
+  blend.color.dstFactor = add ? WGPUBlendFactor_One : WGPUBlendFactor_OneMinusSrcAlpha;
+  blend.alpha.operation = WGPUBlendOperation_Add;
+  blend.alpha.srcFactor = WGPUBlendFactor_One;
+  blend.alpha.dstFactor = add ? WGPUBlendFactor_One : WGPUBlendFactor_OneMinusSrcAlpha;
+  WGPUColorTargetState target = WGPU_COLOR_TARGET_STATE_INIT;
+  target.format = d->color_format;
+  target.writeMask = WGPUColorWriteMask_All;
+  target.blend = d->blend != NISHGFX_BLEND_NONE ? &blend : NULL;
+  WGPUFragmentState fragment = WGPU_FRAGMENT_STATE_INIT;
+  fragment.module = d->module;
+  fragment.entryPoint = string_view(d->fs_entry);
+  fragment.targetCount = 1;
+  fragment.targets = &target;
+  WGPURenderPipelineDescriptor desc = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
+  desc.vertex.module = d->module;
+  desc.vertex.entryPoint = string_view(d->vs_entry);
+  desc.vertex.bufferCount = d->stride > 0 ? 1 : 0;
+  desc.vertex.buffers = d->stride > 0 ? &layout : NULL;
+  desc.primitive.topology = d->topology;
+  desc.fragment = &fragment;
+  desc.layout = d->layout;
+  WGPURenderPipeline pipeline = wgpuDeviceCreateRenderPipeline(dev->device, &desc);
+  pipeline_desc_free(d);
+  if (pipeline == NULL) return NULL;
+  NishGfxPipeline *p = calloc(1, sizeof *p);
+  if (p == NULL) {
+    wgpuRenderPipelineRelease(pipeline);
+    return NULL;
+  }
+  p->pipeline = pipeline;
+  return p;
+}
+
+void nishgfx_pipeline_release(NishGfxPipeline *p) {
+  if (p == NULL) return;
+  wgpuRenderPipelineRelease(p->pipeline);
+  free(p);
+}
+
+/* ---- bind groups ------------------------------------------------------- */
+
+NishGfxBindGroupDesc *nishgfx_bind_group_desc_new(NishGfxPipeline *p, uint32_t index) {
+  if (p == NULL) return NULL;
+  NishGfxBindGroupDesc *d = calloc(1, sizeof *d);
+  if (d == NULL) return NULL;
+  d->layout = wgpuRenderPipelineGetBindGroupLayout(p->pipeline, index);
+  return d;
+}
+
+int32_t nishgfx_bind_group_desc_buffer(NishGfxBindGroupDesc *d, uint32_t binding, NishGfxBuffer *b,
+                                       uint64_t offset, uint64_t size) {
+  if (d == NULL || b == NULL || d->entry_count == NISHGFX_MAX_BINDINGS) return -1;
+  WGPUBindGroupEntry *e = &d->entries[d->entry_count++];
+  WGPUBindGroupEntry init = WGPU_BIND_GROUP_ENTRY_INIT;
+  *e = init;
+  e->binding = binding;
+  e->buffer = b->buffer;
+  e->offset = offset;
+  /* wgpu-native panics, and so aborts, on an entry of size 0; 0 means the rest
+   * of the buffer here, as in nishgfx_pass_set_vertex_buffer. */
+  e->size = size == 0 ? WGPU_WHOLE_SIZE : size;
+  return 0;
+}
+
+NishGfxBindGroup *nishgfx_bind_group_create(NishGfxDevice *dev, NishGfxBindGroupDesc *d) {
+  if (d == NULL) return NULL;
+  WGPUBindGroup group = NULL;
+  if (dev != NULL && d->layout != NULL) {
+    WGPUBindGroupDescriptor desc = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
+    desc.layout = d->layout;
+    desc.entryCount = d->entry_count;
+    desc.entries = d->entries;
+    group = wgpuDeviceCreateBindGroup(dev->device, &desc);
+  }
+  if (d->layout != NULL) wgpuBindGroupLayoutRelease(d->layout);
+  free(d);
+  if (group == NULL) return NULL;
+  NishGfxBindGroup *g = calloc(1, sizeof *g);
+  if (g == NULL) {
+    wgpuBindGroupRelease(group);
+    return NULL;
+  }
+  g->group = group;
+  return g;
+}
+
+static void entry_release(WGPUBindGroupEntry *e) {
+  if (e->buffer != NULL) wgpuBufferRelease(e->buffer);
+  if (e->textureView != NULL) wgpuTextureViewRelease(e->textureView);
+  if (e->sampler != NULL) wgpuSamplerRelease(e->sampler);
+}
+
+void nishgfx_bind_group_release(NishGfxBindGroup *g) {
+  if (g == NULL) return;
+  if (g->group != NULL) wgpuBindGroupRelease(g->group);
+  for (size_t i = 0; i < g->entry_count; i++) entry_release(&g->entries[i]);
+  if (g->layout != NULL) wgpuBindGroupLayoutRelease(g->layout);
+  free(g);
+}
+
+NishGfxBindGroup *nishgfx_bind_group_new(NishGfxDevice *dev, NishGfxPipeline *p, uint32_t index) {
+  if (dev == NULL || p == NULL) return NULL;
+  NishGfxBindGroup *g = calloc(1, sizeof *g);
+  if (g == NULL) return NULL;
+  g->device = dev;
+  g->layout = wgpuRenderPipelineGetBindGroupLayout(p->pipeline, index);
+  g->dirty = 1;
+  return g;
+}
+
+NishGfxBindGroup *nishgfx_bind_group_new_pass(NishGfxDevice *dev) {
+  if (dev == NULL || pass_layout(dev) == NULL) return NULL;
+  NishGfxBindGroup *g = calloc(1, sizeof *g);
+  if (g == NULL) return NULL;
+  g->device = dev;
+  wgpuBindGroupLayoutAddRef(dev->pass_group_layout);
+  g->layout = dev->pass_group_layout;
+  g->dirty = 1;
+  return g;
+}
+
+/* The entry for `binding`, emptied of what it bound, or a new one; null for a
+ * group nishgfx_bind_group_create() built or a 17th binding. */
+static WGPUBindGroupEntry *group_entry(NishGfxBindGroup *g, uint32_t binding) {
+  if (g->device == NULL) return NULL;
+  WGPUBindGroupEntry *e = NULL;
+  for (size_t i = 0; i < g->entry_count; i++)
+    if (g->entries[i].binding == binding) e = &g->entries[i];
+  if (e == NULL) {
+    if (g->entry_count == NISHGFX_MAX_BINDINGS) return NULL;
+    e = &g->entries[g->entry_count++];
+  } else {
+    entry_release(e);
+  }
+  WGPUBindGroupEntry init = WGPU_BIND_GROUP_ENTRY_INIT;
+  *e = init;
+  e->binding = binding;
+  g->dirty = 1;
+  return e;
+}
+
+int32_t nishgfx_bind_group_buffer(NishGfxBindGroup *g, uint32_t binding, NishGfxBuffer *b, uint64_t offset,
+                                  uint64_t size) {
+  if (g == NULL || b == NULL) return -1;
+  WGPUBindGroupEntry *e = group_entry(g, binding);
+  if (e == NULL) return -1;
+  wgpuBufferAddRef(b->buffer);
+  e->buffer = b->buffer;
+  e->offset = offset;
+  e->size = size == 0 ? WGPU_WHOLE_SIZE : size; /* as in nishgfx_bind_group_desc_buffer */
+  return 0;
+}
+
+int32_t nishgfx_bind_group_texture(NishGfxBindGroup *g, uint32_t binding, NishGfxTexture *t) {
+  if (g == NULL || t == NULL) return -1;
+  WGPUBindGroupEntry *e = group_entry(g, binding);
+  if (e == NULL) return -1;
+  wgpuTextureViewAddRef(t->view);
+  e->textureView = t->view;
+  return 0;
+}
+
+int32_t nishgfx_bind_group_offscreen(NishGfxBindGroup *g, uint32_t binding, NishGfxOffscreen *o) {
+  if (g == NULL || o == NULL) return -1;
+  WGPUBindGroupEntry *e = group_entry(g, binding);
+  if (e == NULL) return -1;
+  wgpuTextureViewAddRef(o->view.view);
+  e->textureView = o->view.view;
+  return 0;
+}
+
+int32_t nishgfx_bind_group_sampler(NishGfxBindGroup *g, uint32_t binding, NishGfxSampler *s) {
+  if (g == NULL || s == NULL) return -1;
+  WGPUBindGroupEntry *e = group_entry(g, binding);
+  if (e == NULL) return -1;
+  wgpuSamplerAddRef(s->sampler);
+  e->sampler = s->sampler;
+  return 0;
+}
+
+/* Build a nishgfx_bind_group_new() group's WebGPU group again if an entry
+ * changed. A group the device refuses stays null and is reported through the
+ * device's error ring, so the pass that sets it draws without it. */
+static void group_build(NishGfxBindGroup *g) {
+  if (g->device == NULL || !g->dirty) return;
+  g->dirty = 0;
+  if (g->group != NULL) wgpuBindGroupRelease(g->group);
+  g->group = NULL;
+  if (g->layout == NULL) return;
+  WGPUBindGroupDescriptor desc = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
+  desc.layout = g->layout;
+  desc.entryCount = g->entry_count;
+  desc.entries = g->entries;
+  g->group = wgpuDeviceCreateBindGroup(g->device->device, &desc);
+}
+
+/* ---- textures and samplers --------------------------------------------- */
+
+NishGfxTexture *nishgfx_texture_create(NishGfxDevice *dev, uint32_t width, uint32_t height) {
+  if (dev == NULL || width == 0 || height == 0 || width > NISHGFX_TEXTURE_MAX || height > NISHGFX_TEXTURE_MAX)
+    return NULL;
+  NishGfxTexture *t = calloc(1, sizeof *t);
+  if (t == NULL) return NULL;
+  t->width = width;
+  t->height = height;
+  WGPUTextureDescriptor desc = WGPU_TEXTURE_DESCRIPTOR_INIT;
+  desc.usage = WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst;
+  desc.dimension = WGPUTextureDimension_2D;
+  desc.size.width = width;
+  desc.size.height = height;
+  desc.size.depthOrArrayLayers = 1;
+  desc.format = WGPUTextureFormat_RGBA8Unorm;
+  t->texture = wgpuDeviceCreateTexture(dev->device, &desc);
+  t->view = t->texture != NULL ? wgpuTextureCreateView(t->texture, NULL) : NULL;
+  if (t->texture == NULL || t->view == NULL) {
+    nishgfx_texture_release(t);
+    return NULL;
+  }
+  return t;
+}
+
+int32_t nishgfx_texture_write(NishGfxDevice *dev, NishGfxTexture *t, const void *data, size_t len) {
+  if (dev == NULL || t == NULL || data == NULL) return -1;
+  /* width and height are at most 16384, so width * 4 and its product with
+   * height fit 32 and 64 bits. */
+  uint32_t row = t->width * 4;
+  if (len != (size_t)row * t->height) return -1;
+  WGPUTexelCopyTextureInfo dst = WGPU_TEXEL_COPY_TEXTURE_INFO_INIT;
+  dst.texture = t->texture;
+  WGPUTexelCopyBufferLayout layout = WGPU_TEXEL_COPY_BUFFER_LAYOUT_INIT;
+  layout.bytesPerRow = row;
+  layout.rowsPerImage = t->height;
+  WGPUExtent3D size = {t->width, t->height, 1};
+  wgpuQueueWriteTexture(dev->queue, &dst, data, len, &layout, &size);
+  return 0;
+}
+
+void nishgfx_texture_release(NishGfxTexture *t) {
+  if (t == NULL) return;
+  if (t->view != NULL) wgpuTextureViewRelease(t->view);
+  if (t->texture != NULL) wgpuTextureRelease(t->texture);
+  free(t);
+}
+
+NishGfxSampler *nishgfx_sampler_create(NishGfxDevice *dev, uint32_t filter) {
+  if (dev == NULL || (filter != NISHGFX_FILTER_NEAREST && filter != NISHGFX_FILTER_LINEAR)) return NULL;
+  WGPUSamplerDescriptor desc = WGPU_SAMPLER_DESCRIPTOR_INIT;
+  desc.addressModeU = WGPUAddressMode_ClampToEdge;
+  desc.addressModeV = WGPUAddressMode_ClampToEdge;
+  desc.addressModeW = WGPUAddressMode_ClampToEdge;
+  WGPUFilterMode mode = filter == NISHGFX_FILTER_LINEAR ? WGPUFilterMode_Linear : WGPUFilterMode_Nearest;
+  desc.magFilter = mode;
+  desc.minFilter = mode;
+  desc.mipmapFilter = WGPUMipmapFilterMode_Nearest;
+  WGPUSampler sampler = wgpuDeviceCreateSampler(dev->device, &desc);
+  if (sampler == NULL) return NULL;
+  NishGfxSampler *s = calloc(1, sizeof *s);
+  if (s == NULL) {
+    wgpuSamplerRelease(sampler);
+    return NULL;
+  }
+  s->sampler = sampler;
+  return s;
+}
+
+void nishgfx_sampler_release(NishGfxSampler *s) {
+  if (s == NULL) return;
+  wgpuSamplerRelease(s->sampler);
+  free(s);
+}
+
+/* ---- encoding ---------------------------------------------------------- */
+
+NishGfxEncoder *nishgfx_encoder_create(NishGfxDevice *dev) {
+  if (dev == NULL) return NULL;
+  WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(dev->device, NULL);
+  if (encoder == NULL) return NULL;
+  NishGfxEncoder *e = calloc(1, sizeof *e);
+  if (e == NULL) {
+    wgpuCommandEncoderRelease(encoder);
+    return NULL;
+  }
+  e->encoder = encoder;
+  e->device = dev;
+  return e;
+}
+
+void nishgfx_encoder_submit(NishGfxDevice *dev, NishGfxEncoder *e) {
+  if (e == NULL) return;
+  if (dev != NULL) {
+    WGPUCommandBuffer commands = wgpuCommandEncoderFinish(e->encoder, NULL);
+    if (commands != NULL) {
+      wgpuQueueSubmit(dev->queue, 1, &commands);
+      wgpuCommandBufferRelease(commands);
+    }
+  }
+  wgpuCommandEncoderRelease(e->encoder);
+  free(e);
+}
+
+void nishgfx_encoder_finish(NishGfxEncoder *e) {
+  if (e != NULL) nishgfx_encoder_submit(e->device, e);
+}
+
+NishGfxPass *nishgfx_pass_begin(NishGfxEncoder *e, NishGfxView *view, uint32_t load, double r, double g,
+                                double b, double a) {
+  if (e == NULL || view == NULL) return NULL;
+  WGPURenderPassColorAttachment color = WGPU_RENDER_PASS_COLOR_ATTACHMENT_INIT;
+  color.view = view->view;
+  color.depthSlice = WGPU_DEPTH_SLICE_UNDEFINED;
+  color.loadOp = load ? WGPULoadOp_Load : WGPULoadOp_Clear;
+  color.storeOp = WGPUStoreOp_Store;
+  color.clearValue.r = r;
+  color.clearValue.g = g;
+  color.clearValue.b = b;
+  color.clearValue.a = a;
+  WGPURenderPassDescriptor desc = WGPU_RENDER_PASS_DESCRIPTOR_INIT;
+  desc.colorAttachmentCount = 1;
+  desc.colorAttachments = &color;
+  WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(e->encoder, &desc);
+  if (pass == NULL) return NULL;
+  NishGfxPass *p = calloc(1, sizeof *p);
+  if (p == NULL) {
+    wgpuRenderPassEncoderEnd(pass);
+    wgpuRenderPassEncoderRelease(pass);
+    return NULL;
+  }
+  p->pass = pass;
+  return p;
+}
+
+void nishgfx_pass_set_pipeline(NishGfxPass *p, NishGfxPipeline *pipeline) {
+  if (p != NULL && pipeline != NULL) wgpuRenderPassEncoderSetPipeline(p->pass, pipeline->pipeline);
+}
+
+/* A null group or buffer is ignored, not passed on: wgpu-native's handle
+ * conversion for either is not one this shim has seen report an error. */
+void nishgfx_pass_set_bind_group(NishGfxPass *p, uint32_t index, NishGfxBindGroup *g) {
+  if (g != NULL) group_build(g);
+  if (p != NULL && g != NULL && g->group != NULL) wgpuRenderPassEncoderSetBindGroup(p->pass, index, g->group, 0, NULL);
+}
+
+void nishgfx_pass_set_bind_group_offset(NishGfxPass *p, uint32_t index, NishGfxBindGroup *g, uint32_t offset) {
+  if (g != NULL) group_build(g);
+  if (p != NULL && g != NULL && g->group != NULL)
+    wgpuRenderPassEncoderSetBindGroup(p->pass, index, g->group, 1, &offset);
+}
+
+/* The comparisons are false for a NaN, so one is ignored too. */
+void nishgfx_pass_set_viewport(NishGfxPass *p, float x, float y, float w, float h) {
+  if (p == NULL || !(x >= 0.0f) || !(y >= 0.0f) || !(w > 0.0f) || !(h > 0.0f)) return;
+  wgpuRenderPassEncoderSetViewport(p->pass, x, y, w, h, 0.0f, 1.0f);
+}
+
+void nishgfx_pass_set_vertex_buffer(NishGfxPass *p, uint32_t slot, NishGfxBuffer *b, uint64_t offset,
+                                    uint64_t size) {
+  if (p == NULL || b == NULL || b->buffer == NULL) return;
+  wgpuRenderPassEncoderSetVertexBuffer(p->pass, slot, b->buffer, offset,
+                                       size == 0 ? WGPU_WHOLE_SIZE : size);
+}
+
+void nishgfx_pass_draw(NishGfxPass *p, uint32_t vertices, uint32_t instances, uint32_t first_vertex,
+                       uint32_t first_instance) {
+  if (p != NULL) wgpuRenderPassEncoderDraw(p->pass, vertices, instances, first_vertex, first_instance);
+}
+
+void nishgfx_pass_set_index_buffer(NishGfxPass *p, NishGfxBuffer *b, uint32_t format, uint64_t offset,
+                                   uint64_t size) {
+  if (p == NULL || b == NULL || b->buffer == NULL) return;
+  wgpuRenderPassEncoderSetIndexBuffer(p->pass, b->buffer, (WGPUIndexFormat)format, offset,
+                                      size == 0 ? WGPU_WHOLE_SIZE : size);
+}
+
+void nishgfx_pass_draw_indexed(NishGfxPass *p, uint32_t indices, uint32_t instances, uint32_t first_index,
+                               int32_t base_vertex, uint32_t first_instance) {
+  if (p != NULL)
+    wgpuRenderPassEncoderDrawIndexed(p->pass, indices, instances, first_index, base_vertex, first_instance);
+}
+
+void nishgfx_pass_end(NishGfxPass *p) {
+  if (p == NULL) return;
+  wgpuRenderPassEncoderEnd(p->pass);
+  wgpuRenderPassEncoderRelease(p->pass);
+  free(p);
+}
+
+/* ---- offscreen --------------------------------------------------------- */
+
+NishGfxOffscreen *nishgfx_offscreen_create(NishGfxDevice *dev, uint32_t width, uint32_t height) {
+  return nishgfx_offscreen_create_format(dev, width, height, WGPUTextureFormat_RGBA8Unorm);
+}
+
+NishGfxOffscreen *nishgfx_offscreen_create_format(NishGfxDevice *dev, uint32_t width, uint32_t height,
+                                                  uint32_t format) {
+  /* Both formats are four bytes a pixel, which the readback's rows assume. */
+  if (format != WGPUTextureFormat_RGBA8Unorm && format != WGPUTextureFormat_RGBA8UnormSrgb) return NULL;
+  /* The shim's cap (WebGPU's default limit is 8192, a device reports past it):
+   * width * 4 rounded to 256 and its product with height fit 32 and 64 bits. */
+  if (dev == NULL || width == 0 || height == 0 || width > NISHGFX_TEXTURE_MAX || height > NISHGFX_TEXTURE_MAX)
+    return NULL;
+  NishGfxOffscreen *o = calloc(1, sizeof *o);
+  if (o == NULL) return NULL;
+  o->device = dev;
+  o->width = width;
+  o->height = height;
+  o->padded_row = (width * 4 + 255) / 256 * 256;
+  WGPUTextureDescriptor tex = WGPU_TEXTURE_DESCRIPTOR_INIT;
+  tex.usage = WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_CopySrc | WGPUTextureUsage_TextureBinding;
+  tex.dimension = WGPUTextureDimension_2D;
+  tex.size.width = width;
+  tex.size.height = height;
+  tex.size.depthOrArrayLayers = 1;
+  tex.format = (WGPUTextureFormat)format;
+  o->texture = wgpuDeviceCreateTexture(dev->device, &tex);
+  WGPUBufferDescriptor buf = WGPU_BUFFER_DESCRIPTOR_INIT;
+  buf.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_MapRead;
+  buf.size = (uint64_t)o->padded_row * height;
+  o->readback = wgpuDeviceCreateBuffer(dev->device, &buf);
+  o->view.view = o->texture != NULL ? wgpuTextureCreateView(o->texture, NULL) : NULL;
+  if (o->texture == NULL || o->readback == NULL || o->view.view == NULL) {
+    nishgfx_offscreen_release(o);
+    return NULL;
+  }
+  return o;
+}
+
+void nishgfx_offscreen_release(NishGfxOffscreen *o) {
+  if (o == NULL) return;
+  if (o->view.view != NULL) wgpuTextureViewRelease(o->view.view);
+  if (o->texture != NULL) wgpuTextureRelease(o->texture);
+  if (o->readback != NULL) wgpuBufferRelease(o->readback);
+  free(o);
+}
+
+NishGfxView *nishgfx_offscreen_view(NishGfxOffscreen *o) { return o == NULL ? NULL : &o->view; }
+
+typedef struct MapAnswer {
+  int done;
+  WGPUMapAsyncStatus status;
+  char message[NISHGFX_ERROR_MESSAGE_MAX + 1];
+} MapAnswer;
+
+static void on_map(WGPUMapAsyncStatus status, WGPUStringView message, void *userdata1, void *userdata2) {
+  (void)userdata2;
+  MapAnswer *m = userdata1;
+  m->status = status;
+  copy_view(m->message, message);
+  m->done = 1;
+}
+
+int32_t nishgfx_offscreen_read(NishGfxOffscreen *o, void *dst, size_t cap) {
+  if (o == NULL || dst == NULL) return -1;
+  size_t row = (size_t)o->width * 4;
+  size_t need = row * o->height;
+  if (cap < need) return -1;
+  NishGfxDevice *dev = o->device;
+  WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(dev->device, NULL);
+  WGPUTexelCopyTextureInfo src = WGPU_TEXEL_COPY_TEXTURE_INFO_INIT;
+  src.texture = o->texture;
+  WGPUTexelCopyBufferInfo to = WGPU_TEXEL_COPY_BUFFER_INFO_INIT;
+  to.buffer = o->readback;
+  to.layout.bytesPerRow = o->padded_row;
+  to.layout.rowsPerImage = o->height;
+  WGPUExtent3D size = {o->width, o->height, 1};
+  wgpuCommandEncoderCopyTextureToBuffer(encoder, &src, &to, &size);
+  WGPUCommandBuffer commands = wgpuCommandEncoderFinish(encoder, NULL);
+  wgpuQueueSubmit(dev->queue, 1, &commands);
+  wgpuCommandBufferRelease(commands);
+  wgpuCommandEncoderRelease(encoder);
+
+  size_t mapped = (size_t)o->padded_row * o->height;
+  MapAnswer answer;
+  memset(&answer, 0, sizeof answer);
+  WGPUBufferMapCallbackInfo info = WGPU_BUFFER_MAP_CALLBACK_INFO_INIT;
+  info.mode = WGPUCallbackMode_AllowProcessEvents;
+  info.callback = on_map;
+  info.userdata1 = &answer;
+  wgpuBufferMapAsync(o->readback, WGPUMapMode_Read, 0, mapped, info);
+  wgpuDevicePoll(dev->device, 1, NULL);
+  for (int i = 0; !answer.done && i < NISHGFX_PROCESS_ROUNDS; i++) wgpuInstanceProcessEvents(dev->instance->instance);
+  if (!answer.done) {
+    ring_push(&dev->errors, NISHGFX_ERROR_INTERNAL, "the readback map was never answered", WGPU_STRLEN);
+    abort(); /* as in nishgfx_adapter_request */
+  }
+  if (answer.status != WGPUMapAsyncStatus_Success) {
+    ring_push(&dev->errors, NISHGFX_ERROR_INTERNAL,
+              answer.message[0] != '\0' ? answer.message : "the readback map failed", WGPU_STRLEN);
+    return -2;
+  }
+  const uint8_t *pixels = wgpuBufferGetConstMappedRange(o->readback, 0, mapped);
+  if (pixels == NULL) {
+    wgpuBufferUnmap(o->readback);
+    ring_push(&dev->errors, NISHGFX_ERROR_INTERNAL, "the readback range is not mapped", WGPU_STRLEN);
+    return -2;
+  }
+  /* Each copy reads row bytes at y * padded_row, which ends at most at
+   * (height - 1) * padded_row + row <= mapped, and writes them at y * row,
+   * which ends at need <= cap. */
+  for (uint32_t y = 0; y < o->height; y++)
+    memcpy((uint8_t *)dst + (size_t)y * row, pixels + (size_t)y * o->padded_row, row);
+  wgpuBufferUnmap(o->readback);
+  return 0;
+}
+
+/* ---- compute ----------------------------------------------------------- */
+
+struct NishGfxComputePipeline {
+  WGPUComputePipeline pipeline;
+};
+
+struct NishGfxComputePass {
+  WGPUComputePassEncoder pass;
+};
+
+NishGfxComputePipeline *nishgfx_compute_pipeline_create(NishGfxDevice *dev, NishGfxShader *shader,
+                                                        const char *entry) {
+  if (dev == NULL || shader == NULL || entry == NULL) return NULL;
+  WGPUComputePipelineDescriptor desc = WGPU_COMPUTE_PIPELINE_DESCRIPTOR_INIT;
+  desc.compute.module = shader->module;
+  desc.compute.entryPoint = string_view(entry);
+  WGPUComputePipeline pipeline = wgpuDeviceCreateComputePipeline(dev->device, &desc);
+  if (pipeline == NULL) return NULL;
+  NishGfxComputePipeline *p = calloc(1, sizeof *p);
+  if (p == NULL) {
+    wgpuComputePipelineRelease(pipeline);
+    return NULL;
+  }
+  p->pipeline = pipeline;
+  return p;
+}
+
+NishGfxComputePipeline *nishgfx_compute_pipeline_create_storage(NishGfxDevice *dev, NishGfxShader *shader,
+                                                                const char *entry, uint32_t count) {
+  if (dev == NULL || shader == NULL || entry == NULL || count < 1 || count > NISHGFX_COMPUTE_STORAGES)
+    return NULL;
+  WGPUBindGroupLayoutEntry entries[NISHGFX_COMPUTE_STORAGES + 1];
+  for (uint32_t i = 0; i <= count; i++) {
+    WGPUBindGroupLayoutEntry init = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
+    entries[i] = init;
+    entries[i].visibility = WGPUShaderStage_Compute;
+    entries[i].binding = i < count ? i : NISHGFX_COMPUTE_UNIFORM_BINDING;
+    entries[i].buffer.type = i < count ? WGPUBufferBindingType_Storage : WGPUBufferBindingType_Uniform;
+  }
+  entries[count].buffer.hasDynamicOffset = WGPU_TRUE;
+  entries[count].buffer.minBindingSize = NISHGFX_PASS_UNIFORM_BYTES;
+  WGPUBindGroupLayoutDescriptor group_desc = WGPU_BIND_GROUP_LAYOUT_DESCRIPTOR_INIT;
+  group_desc.entryCount = count + 1;
+  group_desc.entries = entries;
+  WGPUBindGroupLayout group = wgpuDeviceCreateBindGroupLayout(dev->device, &group_desc);
+  if (group == NULL) return NULL;
+  WGPUPipelineLayoutDescriptor layout_desc = WGPU_PIPELINE_LAYOUT_DESCRIPTOR_INIT;
+  layout_desc.bindGroupLayoutCount = 1;
+  layout_desc.bindGroupLayouts = &group;
+  WGPUPipelineLayout layout = wgpuDeviceCreatePipelineLayout(dev->device, &layout_desc);
+  wgpuBindGroupLayoutRelease(group);
+  if (layout == NULL) return NULL;
+  WGPUComputePipelineDescriptor desc = WGPU_COMPUTE_PIPELINE_DESCRIPTOR_INIT;
+  desc.layout = layout;
+  desc.compute.module = shader->module;
+  desc.compute.entryPoint = string_view(entry);
+  WGPUComputePipeline pipeline = wgpuDeviceCreateComputePipeline(dev->device, &desc);
+  wgpuPipelineLayoutRelease(layout);
+  if (pipeline == NULL) return NULL;
+  NishGfxComputePipeline *p = calloc(1, sizeof *p);
+  if (p == NULL) {
+    wgpuComputePipelineRelease(pipeline);
+    return NULL;
+  }
+  p->pipeline = pipeline;
+  return p;
+}
+
+void nishgfx_compute_pipeline_release(NishGfxComputePipeline *p) {
+  if (p == NULL) return;
+  wgpuComputePipelineRelease(p->pipeline);
+  free(p);
+}
+
+NishGfxBindGroup *nishgfx_bind_group_new_compute(NishGfxDevice *dev, NishGfxComputePipeline *p, uint32_t index) {
+  if (dev == NULL || p == NULL) return NULL;
+  NishGfxBindGroup *g = calloc(1, sizeof *g);
+  if (g == NULL) return NULL;
+  g->device = dev;
+  g->layout = wgpuComputePipelineGetBindGroupLayout(p->pipeline, index);
+  g->dirty = 1;
+  return g;
+}
+
+NishGfxComputePass *nishgfx_compute_pass_begin(NishGfxEncoder *e) {
+  if (e == NULL) return NULL;
+  WGPUComputePassEncoder pass = wgpuCommandEncoderBeginComputePass(e->encoder, NULL);
+  if (pass == NULL) return NULL;
+  NishGfxComputePass *p = calloc(1, sizeof *p);
+  if (p == NULL) {
+    wgpuComputePassEncoderEnd(pass);
+    wgpuComputePassEncoderRelease(pass);
+    return NULL;
+  }
+  p->pass = pass;
+  return p;
+}
+
+void nishgfx_compute_pass_set_pipeline(NishGfxComputePass *p, NishGfxComputePipeline *pipeline) {
+  if (p != NULL && pipeline != NULL) wgpuComputePassEncoderSetPipeline(p->pass, pipeline->pipeline);
+}
+
+void nishgfx_compute_pass_set_bind_group(NishGfxComputePass *p, uint32_t index, NishGfxBindGroup *g) {
+  if (g != NULL) group_build(g);
+  if (p != NULL && g != NULL && g->group != NULL) wgpuComputePassEncoderSetBindGroup(p->pass, index, g->group, 0, NULL);
+}
+
+void nishgfx_compute_pass_set_bind_group_offset(NishGfxComputePass *p, uint32_t index, NishGfxBindGroup *g,
+                                                uint32_t offset) {
+  if (g != NULL) group_build(g);
+  if (p != NULL && g != NULL && g->group != NULL)
+    wgpuComputePassEncoderSetBindGroup(p->pass, index, g->group, 1, &offset);
+}
+
+void nishgfx_compute_pass_dispatch(NishGfxComputePass *p, uint32_t x, uint32_t y, uint32_t z) {
+  if (p != NULL) wgpuComputePassEncoderDispatchWorkgroups(p->pass, x, y, z);
+}
+
+void nishgfx_compute_pass_end(NishGfxComputePass *p) {
+  if (p == NULL) return;
+  wgpuComputePassEncoderEnd(p->pass);
+  wgpuComputePassEncoderRelease(p->pass);
+  free(p);
+}
+
+/* The reader behind nishgfx_buffer_read and its typed forms: `cap` is the
+ * bytes dst holds. Every refusal comes before any GPU work and leaves dst
+ * untouched. */
+static int32_t buffer_read(NishGfxDevice *dev, NishGfxBuffer *b, uint64_t offset, void *dst, uint64_t cap,
+                           uint64_t bytes) {
+  if (dev == NULL || b == NULL || dst == NULL) return NISHGFX_READ_NULL;
+  if (bytes == 0 || offset % 4 != 0 || bytes % 4 != 0) return NISHGFX_READ_ALIGN;
+  uint64_t size = wgpuBufferGetSize(b->buffer);
+  if (offset > size || bytes > size - offset) return NISHGFX_READ_PAST_BUFFER;
+  if (bytes > cap) return NISHGFX_READ_PAST_DST;
+  if ((wgpuBufferGetUsage(b->buffer) & WGPUBufferUsage_CopySrc) == 0) return NISHGFX_READ_NOT_COPY_SRC;
+  if (nishgfx_device_lost(dev)) return NISHGFX_READ_FAILED;
+
+  WGPUBufferDescriptor sdesc = WGPU_BUFFER_DESCRIPTOR_INIT;
+  sdesc.size = bytes;
+  sdesc.usage = WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst;
+  WGPUBuffer staging = wgpuDeviceCreateBuffer(dev->device, &sdesc);
+  if (staging == NULL) {
+    ring_push(&dev->errors, NISHGFX_ERROR_OUT_OF_MEMORY, "the readback staging buffer was not made", WGPU_STRLEN);
+    return NISHGFX_READ_FAILED;
+  }
+  WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(dev->device, NULL);
+  wgpuCommandEncoderCopyBufferToBuffer(encoder, b->buffer, offset, staging, 0, bytes);
+  WGPUCommandBuffer commands = wgpuCommandEncoderFinish(encoder, NULL);
+  wgpuQueueSubmit(dev->queue, 1, &commands);
+  wgpuCommandBufferRelease(commands);
+  wgpuCommandEncoderRelease(encoder);
+
+  MapAnswer answer;
+  memset(&answer, 0, sizeof answer);
+  WGPUBufferMapCallbackInfo info = WGPU_BUFFER_MAP_CALLBACK_INFO_INIT;
+  info.mode = WGPUCallbackMode_AllowProcessEvents;
+  info.callback = on_map;
+  info.userdata1 = &answer;
+  wgpuBufferMapAsync(staging, WGPUMapMode_Read, 0, bytes, info);
+  wgpuDevicePoll(dev->device, 1, NULL);
+  for (int i = 0; !answer.done && i < NISHGFX_PROCESS_ROUNDS; i++) wgpuInstanceProcessEvents(dev->instance->instance);
+  if (!answer.done) {
+    ring_push(&dev->errors, NISHGFX_ERROR_INTERNAL, "the buffer readback map was never answered", WGPU_STRLEN);
+    abort(); /* as in nishgfx_offscreen_read: the callback still points at this frame */
+  }
+  int32_t status = 0;
+  if (answer.status != WGPUMapAsyncStatus_Success) {
+    ring_push(&dev->errors, NISHGFX_ERROR_INTERNAL,
+              answer.message[0] != '\0' ? answer.message : "the buffer readback map failed", WGPU_STRLEN);
+    status = NISHGFX_READ_FAILED;
+  } else {
+    const void *mapped = wgpuBufferGetConstMappedRange(staging, 0, bytes);
+    if (mapped == NULL) {
+      ring_push(&dev->errors, NISHGFX_ERROR_INTERNAL, "the buffer readback range is not mapped", WGPU_STRLEN);
+      status = NISHGFX_READ_FAILED;
+    } else {
+      /* bytes <= cap was checked above, so the copy stays inside dst. */
+      memcpy(dst, mapped, (size_t)bytes);
+    }
+    wgpuBufferUnmap(staging);
+  }
+  wgpuBufferRelease(staging);
+  return status;
+}
+
+int32_t nishgfx_buffer_read(NishGfxDevice *dev, NishGfxBuffer *b, uint64_t offset, void *dst, size_t cap,
+                            uint64_t bytes) {
+  return buffer_read(dev, b, offset, dst, (uint64_t)cap, bytes);
+}
+
+/* count f32 values, against the cap values dst holds. A count whose
+ * bytes do not fit in 64 bits runs past any buffer; a cap whose bytes do not
+ * is more than any buffer holds, so it saturates. */
+int32_t nishgfx_buffer_read_f32(NishGfxDevice *dev, NishGfxBuffer *b, uint64_t offset, float *dst, size_t cap,
+                                uint64_t count) {
+  if (count > UINT64_MAX / 4) return NISHGFX_READ_PAST_BUFFER;
+  uint64_t cap_bytes = (uint64_t)cap > UINT64_MAX / 4 ? UINT64_MAX : (uint64_t)cap * 4;
+  return buffer_read(dev, b, offset, dst, cap_bytes, count * 4);
+}
+
+/* ---- adapter name ------------------------------------------------------ */
+
+static size_t view_length(WGPUStringView v) {
+  if (v.data == NULL) return 0;
+  return v.length == WGPU_STRLEN ? strlen(v.data) : v.length;
+}
+
+int32_t nishgfx_adapter_name(NishGfxAdapter *a, void *out, size_t cap) {
+  if (a == NULL || out == NULL || cap == 0) return -1;
+  WGPUAdapterInfo info = WGPU_ADAPTER_INFO_INIT;
+  if (wgpuAdapterGetInfo(a->adapter, &info) != WGPUStatus_Success) return -1;
+  WGPUStringView name = info.device;
+  if (view_length(name) == 0) name = info.description;
+  size_t len = view_length(name);
+  /* At most cap - 1 bytes and the NUL, so the copy ends inside out. */
+  if (len > cap - 1) len = cap - 1;
+  if (len > INT32_MAX) len = INT32_MAX;
+  if (len > 0) memcpy(out, name.data, len);
+  ((char *)out)[len] = '\0';
+  wgpuAdapterInfoFreeMembers(info);
+  return (int32_t)len;
+}

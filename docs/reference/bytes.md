@@ -19,6 +19,8 @@ import {
   getU32LE,
   getU64BE,
   getU64LE,
+  putDecimalI32,
+  putDecimalI64,
   setF64BE,
   setF64LE,
   setI32BE,
@@ -36,6 +38,14 @@ import {
   skipJsonPlain,
   skipJsonText,
   tryCopyBytes,
+  tryGetI32LE,
+  tryGetI64LE,
+  tryGetU32LE,
+  tryGetU64LE,
+  trySetI32LE,
+  trySetI64LE,
+  trySetU32LE,
+  trySetU64LE,
 } from "nish/bytes";
 ```
 
@@ -131,6 +141,18 @@ The `u64` whose bytes, most significant first, are `b[off]` to `b[off + 7]`.
 <scalar-card title="get​U64​LE" icon="phosphor/regular/function" href="#getu64le">
 
 The `u64` whose bytes, least significant first, are `b[off]` to `b[off + 7]`.
+
+</scalar-card>
+
+<scalar-card title="put​Decimal​I32" icon="phosphor/regular/function" href="#putdecimali32">
+
+`v` in decimal, as `String(v)` spells it, written into `dst` from `at`: a `-` for a negative `v`, then its digits, with no leading zero.
+
+</scalar-card>
+
+<scalar-card title="put​Decimal​I64" icon="phosphor/regular/function" href="#putdecimali64">
+
+`putDecimalI32` for an `i64`, from 1 to 19 digits: the same bytes, the same `-1`, and the same minimum, `-9223372036854775808`, found as a `u64` without negating it.
 
 </scalar-card>
 
@@ -236,6 +258,54 @@ The first index in `[from, to)` whose byte a JSON writer cannot copy as itself �
 
 </scalar-card>
 
+<scalar-card title="try​Get​I32​LE" icon="phosphor/regular/function" href="#trygeti32le">
+
+`getI32LE` that answers an offset whose four bytes do not all lie in `b` as `Err`, where `getI32LE` panics.
+
+</scalar-card>
+
+<scalar-card title="try​Get​I64​LE" icon="phosphor/regular/function" href="#trygeti64le">
+
+`getI64LE` that answers an offset whose eight bytes do not all lie in `b` as `Err`, where `getI64LE` panics.
+
+</scalar-card>
+
+<scalar-card title="try​Get​U32​LE" icon="phosphor/regular/function" href="#trygetu32le">
+
+`getU32LE` that answers an offset whose four bytes do not all lie in `b` as `Err`, where `getU32LE` panics: the form a strict module reads a record it did not size itself with.
+
+</scalar-card>
+
+<scalar-card title="try​Get​U64​LE" icon="phosphor/regular/function" href="#trygetu64le">
+
+`getU64LE` that answers an offset whose eight bytes do not all lie in `b` as `Err`, where `getU64LE` panics.
+
+</scalar-card>
+
+<scalar-card title="try​Set​I32​LE" icon="phosphor/regular/function" href="#tryseti32le">
+
+`setI32LE` that answers `false`, and writes nothing, where `setI32LE` panics.
+
+</scalar-card>
+
+<scalar-card title="try​Set​I64​LE" icon="phosphor/regular/function" href="#tryseti64le">
+
+`setI64LE` that answers `false`, and writes nothing, where `setI64LE` panics.
+
+</scalar-card>
+
+<scalar-card title="try​Set​U32​LE" icon="phosphor/regular/function" href="#trysetu32le">
+
+`setU32LE` that answers `false`, and writes nothing, where `setU32LE` panics: for an offset whose four bytes do not all lie in `b`.
+
+</scalar-card>
+
+<scalar-card title="try​Set​U64​LE" icon="phosphor/regular/function" href="#trysetu64le">
+
+`setU64LE` that answers `false`, and writes nothing, where `setU64LE` panics: for an offset whose eight bytes do not all lie in `b`.
+
+</scalar-card>
+
 </scalar-grid>
 
 <scalar-callout type="info">
@@ -253,22 +323,17 @@ significant.** The widths are `u16`, `u32` and `u64`, the signed `i32` and
 bytes are its IEEE 754 bits (`f64ToBits`). There is no `f32`: the language
 has no bit cast for one.
 
-<scalar-detail title="Each access is an ordinary index">
+<scalar-detail title="Each function checks its whole window once, first, through `bytesWindow`">
 
-**Each access is an ordinary index**, so an offset whose bytes do not all lie
-in the array panics `index`, naming the first byte that does not.
-
-A guard in the caller does not yet remove these checks: in a loop guarded by
-`off + 3 < b.length`, the checker proves an index it can see but not one
-inside a call, and after `getU32LE` inlines, LLVM keeps the checks on `off +
-1` to `off + 3`, because the guard compares the length truncated to `i32` and
-the checks compare it unsigned at 64 bits. A loop that needs them gone
-indexes the bytes itself.
-
-`getU64BE`, and with it `getI64BE` and `getF64BE`, is the exception: it
-checks the whole range once and reads the eight bytes unchecked, which lowers
-to one load and a byte swap. An offset outside the range still goes byte by
-byte, so it panics as the others do.
+**Each function checks its whole window once, first, through `bytesWindow`**,
+so an offset whose bytes do not all lie in the array panics before any byte
+is read or written, naming the function and its width (a literal message).
+The check is a window contract (docs/LANGUAGE.md, "Panic sites", `window`):
+it is recorded at each call, so a caller whose own test holds the window,
+such as `off >= 0 && off + 4 <= b.length` before a `getU32LE`, proves it
+there, and a `--deny-panics` program that tests its offsets needs no
+opt-out. Inside, every byte the window covers is proven, so the eight-byte
+reads lower to one load (and, big-endian, a byte swap).
 
 </scalar-detail>
 
@@ -317,9 +382,9 @@ export const main = (): i32 => {
 </scalar-code-group>
 
 **The four runs clamp their range and never panic; `copyBytes` panics on a
-range outside its array.** Natively each is a runtime kernel
-(docs/LANGUAGE.md, "Byte runs"), and the runs are variable-time: they are
-for text, never for secret data.
+range outside its array, a contract its caller proves (or `tryCopyBytes`).**
+Natively each is a runtime kernel (docs/LANGUAGE.md, "Byte runs"), and the
+runs are variable-time: they are for text, never for secret data.
 
 ## Functions
 
@@ -393,7 +458,7 @@ The bytes the number is read from; they are not changed.
 <scalar-field name="off" type="i32" required>
 
 Where in `b` its first byte is; it covers `b[off]` to
-  `b[off + 7]`, and a byte of those outside `b` panics `index`.
+  `b[off + 7]`, and an offset whose bytes are not all in `b` panics.
 
 </scalar-field>
 
@@ -420,7 +485,7 @@ The bytes the number is read from; they are not changed.
 <scalar-field name="off" type="i32" required>
 
 Where in `b` its first byte is; it covers `b[off]` to
-  `b[off + 7]`, and a byte of those outside `b` panics `index`.
+  `b[off + 7]`, and an offset whose bytes are not all in `b` panics.
 
 </scalar-field>
 
@@ -447,7 +512,7 @@ The bytes the number is read from; they are not changed.
 <scalar-field name="off" type="i32" required>
 
 Where in `b` its first byte is; it covers `b[off]` to
-  `b[off + 3]`, and a byte of those outside `b` panics `index`.
+  `b[off + 3]`, and an offset whose bytes are not all in `b` panics.
 
 </scalar-field>
 
@@ -474,7 +539,7 @@ The bytes the number is read from; they are not changed.
 <scalar-field name="off" type="i32" required>
 
 Where in `b` its first byte is; it covers `b[off]` to
-  `b[off + 3]`, and a byte of those outside `b` panics `index`.
+  `b[off + 3]`, and an offset whose bytes are not all in `b` panics.
 
 </scalar-field>
 
@@ -501,7 +566,7 @@ The bytes the number is read from; they are not changed.
 <scalar-field name="off" type="i32" required>
 
 Where in `b` its first byte is; it covers `b[off]` to
-  `b[off + 7]`, and a byte of those outside `b` panics `index`.
+  `b[off + 7]`, and an offset whose bytes are not all in `b` panics.
 
 </scalar-field>
 
@@ -528,7 +593,7 @@ The bytes the number is read from; they are not changed.
 <scalar-field name="off" type="i32" required>
 
 Where in `b` its first byte is; it covers `b[off]` to
-  `b[off + 7]`, and a byte of those outside `b` panics `index`.
+  `b[off + 7]`, and an offset whose bytes are not all in `b` panics.
 
 </scalar-field>
 
@@ -555,7 +620,7 @@ The bytes the number is read from; they are not changed.
 <scalar-field name="off" type="i32" required>
 
 Where in `b` its first byte is; it covers `b[off]` to
-  `b[off + 1]`, and a byte of those outside `b` panics `index`.
+  `b[off + 1]`, and an offset whose bytes are not all in `b` panics.
 
 </scalar-field>
 
@@ -582,7 +647,7 @@ The bytes the number is read from; they are not changed.
 <scalar-field name="off" type="i32" required>
 
 Where in `b` its first byte is; it covers `b[off]` to
-  `b[off + 1]`, and a byte of those outside `b` panics `index`.
+  `b[off + 1]`, and an offset whose bytes are not all in `b` panics.
 
 </scalar-field>
 
@@ -609,7 +674,7 @@ The bytes the number is read from; they are not changed.
 <scalar-field name="off" type="i32" required>
 
 Where in `b` its first byte is; it covers `b[off]` to
-  `b[off + 3]`, and a byte of those outside `b` panics `index`.
+  `b[off + 3]`, and an offset whose bytes are not all in `b` panics.
 
 </scalar-field>
 
@@ -636,7 +701,7 @@ The bytes the number is read from; they are not changed.
 <scalar-field name="off" type="i32" required>
 
 Where in `b` its first byte is; it covers `b[off]` to
-  `b[off + 3]`, and a byte of those outside `b` panics `index`.
+  `b[off + 3]`, and an offset whose bytes are not all in `b` panics.
 
 </scalar-field>
 
@@ -649,9 +714,8 @@ The number read.
 ### getU64BE
 
 The `u64` whose bytes, most significant first, are `b[off]` to `b[off + 7]`.
-The fast path's ors are grouped in pairs, which LLVM folds into one load and
-a `bswap`; a flat chain of eight `or`s stayed byte by byte. The byte loop is
-its own function so its last load is not merged with the fast path's.
+The ors are grouped in pairs, which LLVM folds into one load and a `bswap`;
+a flat chain of eight `or`s stayed byte by byte.
 
 ```ts
 const getU64BE: (b: u8[], off: i32) => u64
@@ -666,7 +730,7 @@ The bytes the number is read from; they are not changed.
 <scalar-field name="off" type="i32" required>
 
 Where in `b` its first byte is; it covers `b[off]` to
-  `b[off + 7]`, and a byte of those outside `b` panics `index`.
+  `b[off + 7]`, and an offset whose bytes are not all in `b` panics.
 
 </scalar-field>
 
@@ -693,13 +757,103 @@ The bytes the number is read from; they are not changed.
 <scalar-field name="off" type="i32" required>
 
 Where in `b` its first byte is; it covers `b[off]` to
-  `b[off + 7]`, and a byte of those outside `b` panics `index`.
+  `b[off + 7]`, and an offset whose bytes are not all in `b` panics.
 
 </scalar-field>
 
 <scalar-field name="returns" type="u64">
 
 The number read.
+
+</scalar-field>
+
+### putDecimalI32
+
+`v` in decimal, as `String(v)` spells it, written into `dst` from `at`: a
+`-` for a negative `v`, then its digits, with no leading zero. The digits
+are counted first, so the room is one test, and then written right to left,
+two at a time; the minimum, `-2147483648`, needs no case of its own, because
+its magnitude is found as a `u32` without negating it. It never panics: a
+bad cursor or too little room is the `-1` answer, as `skipBlank`'s clamp is
+for a run, so a strict module calls it as it is.
+
+<scalar-code-group>
+
+```ts example.ts
+import { putDecimalI32 } from "nish/bytes";
+
+export const main = (): i32 => {
+  const line: u8[] = new Array<u8>(16).fill(0);
+  const end = putDecimalI32(line, 0, -305); // "-305", end 4
+  return end;
+};
+```
+
+</scalar-code-group>
+
+```ts
+const putDecimalI32: (dst: u8[], at: i32, v: i32) => i32
+```
+
+<scalar-field name="dst" type="u8[]" required>
+
+The bytes written into; only `dst[at..end)` changes.
+
+</scalar-field>
+
+<scalar-field name="at" type="i32" required>
+
+Where in `dst` the first byte goes.
+
+</scalar-field>
+
+<scalar-field name="v" type="i32" required>
+
+The value written.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+The index one past the last byte written, or -1, with nothing
+  written, when `at` is negative or the bytes do not all fit in `dst`.
+
+</scalar-field>
+
+### putDecimalI64
+
+`putDecimalI32` for an `i64`, from 1 to 19 digits: the same bytes, the same
+`-1`, and the same minimum, `-9223372036854775808`, found as a `u64`
+without negating it. A value an `i32` holds takes `putDecimalI32`'s 32-bit
+divides; a wider one is cut, two digits at a time in 64 bits, until nine or
+fewer are left, which a `u32` holds.
+
+```ts
+const putDecimalI64: (dst: u8[], at: i32, v: i64) => i32
+```
+
+<scalar-field name="dst" type="u8[]" required>
+
+The bytes written into; only `dst[at..end)` changes.
+
+</scalar-field>
+
+<scalar-field name="at" type="i32" required>
+
+Where in `dst` the first byte goes.
+
+</scalar-field>
+
+<scalar-field name="v" type="i64" required>
+
+The value written.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+The index one past the last byte written, or -1, with nothing
+  written, when `at` is negative or the bytes do not all fit in `dst`.
 
 </scalar-field>
 
@@ -720,7 +874,7 @@ The bytes written into; only the eight at `off` change.
 <scalar-field name="off" type="i32" required>
 
 Where in `b` the first byte goes; it covers `b[off]` to
-  `b[off + 7]`, and a byte of those outside `b` panics `index`.
+  `b[off + 7]`, and an offset whose bytes are not all in `b` panics.
 
 </scalar-field>
 
@@ -747,7 +901,7 @@ The bytes written into; only the eight at `off` change.
 <scalar-field name="off" type="i32" required>
 
 Where in `b` the first byte goes; it covers `b[off]` to
-  `b[off + 7]`, and a byte of those outside `b` panics `index`.
+  `b[off + 7]`, and an offset whose bytes are not all in `b` panics.
 
 </scalar-field>
 
@@ -774,7 +928,7 @@ The bytes written into; only the four at `off` change.
 <scalar-field name="off" type="i32" required>
 
 Where in `b` the first byte goes; it covers `b[off]` to
-  `b[off + 3]`, and a byte of those outside `b` panics `index`.
+  `b[off + 3]`, and an offset whose bytes are not all in `b` panics.
 
 </scalar-field>
 
@@ -802,7 +956,7 @@ The bytes written into; only the four at `off` change.
 <scalar-field name="off" type="i32" required>
 
 Where in `b` the first byte goes; it covers `b[off]` to
-  `b[off + 3]`, and a byte of those outside `b` panics `index`.
+  `b[off + 3]`, and an offset whose bytes are not all in `b` panics.
 
 </scalar-field>
 
@@ -830,7 +984,7 @@ The bytes written into; only the eight at `off` change.
 <scalar-field name="off" type="i32" required>
 
 Where in `b` the first byte goes; it covers `b[off]` to
-  `b[off + 7]`, and a byte of those outside `b` panics `index`.
+  `b[off + 7]`, and an offset whose bytes are not all in `b` panics.
 
 </scalar-field>
 
@@ -858,7 +1012,7 @@ The bytes written into; only the eight at `off` change.
 <scalar-field name="off" type="i32" required>
 
 Where in `b` the first byte goes; it covers `b[off]` to
-  `b[off + 7]`, and a byte of those outside `b` panics `index`.
+  `b[off + 7]`, and an offset whose bytes are not all in `b` panics.
 
 </scalar-field>
 
@@ -886,7 +1040,7 @@ The bytes written into; only the two at `off` change.
 <scalar-field name="off" type="i32" required>
 
 Where in `b` the first byte goes; it covers `b[off]` to
-  `b[off + 1]`, and a byte of those outside `b` panics `index`.
+  `b[off + 1]`, and an offset whose bytes are not all in `b` panics.
 
 </scalar-field>
 
@@ -913,7 +1067,7 @@ The bytes written into; only the two at `off` change.
 <scalar-field name="off" type="i32" required>
 
 Where in `b` the first byte goes; it covers `b[off]` to
-  `b[off + 1]`, and a byte of those outside `b` panics `index`.
+  `b[off + 1]`, and an offset whose bytes are not all in `b` panics.
 
 </scalar-field>
 
@@ -940,7 +1094,7 @@ The bytes written into; only the four at `off` change.
 <scalar-field name="off" type="i32" required>
 
 Where in `b` the first byte goes; it covers `b[off]` to
-  `b[off + 3]`, and a byte of those outside `b` panics `index`.
+  `b[off + 3]`, and an offset whose bytes are not all in `b` panics.
 
 </scalar-field>
 
@@ -967,7 +1121,7 @@ The bytes written into; only the four at `off` change.
 <scalar-field name="off" type="i32" required>
 
 Where in `b` the first byte goes; it covers `b[off]` to
-  `b[off + 3]`, and a byte of those outside `b` panics `index`.
+  `b[off + 3]`, and an offset whose bytes are not all in `b` panics.
 
 </scalar-field>
 
@@ -994,7 +1148,7 @@ The bytes written into; only the eight at `off` change.
 <scalar-field name="off" type="i32" required>
 
 Where in `b` the first byte goes; it covers `b[off]` to
-  `b[off + 7]`, and a byte of those outside `b` panics `index`.
+  `b[off + 7]`, and an offset whose bytes are not all in `b` panics.
 
 </scalar-field>
 
@@ -1021,7 +1175,7 @@ The bytes written into; only the eight at `off` change.
 <scalar-field name="off" type="i32" required>
 
 Where in `b` the first byte goes; it covers `b[off]` to
-  `b[off + 7]`, and a byte of those outside `b` panics `index`.
+  `b[off + 7]`, and an offset whose bytes are not all in `b` panics.
 
 </scalar-field>
 
@@ -1244,5 +1398,274 @@ How many bytes to copy; zero copies nothing.
 
 `true` once the bytes are copied, or `false` when either range
   lies outside its array and nothing was written.
+
+</scalar-field>
+
+### tryGetI32LE
+
+`getI32LE` that answers an offset whose four bytes do not all lie in `b`
+as `Err`, where `getI32LE` panics.
+
+```ts
+const tryGetI32LE: (
+  b: u8[],
+  off: i32,
+) => Result<i32, string>
+```
+
+<scalar-field name="b" type="u8[]" required>
+
+The bytes the number is read from; they are not changed.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+Where in `b` its first byte is; it covers `b[off]` to
+  `b[off + 3]`.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;i32, string&gt;">
+
+The number read, from -2^31 to 2^31 - 1, or `Err` naming the
+  offset and the array's length when a byte of the four lies outside `b`.
+
+</scalar-field>
+
+### tryGetI64LE
+
+`getI64LE` that answers an offset whose eight bytes do not all lie in `b`
+as `Err`, where `getI64LE` panics.
+
+```ts
+const tryGetI64LE: (
+  b: u8[],
+  off: i32,
+) => Result<i64, string>
+```
+
+<scalar-field name="b" type="u8[]" required>
+
+The bytes the number is read from; they are not changed.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+Where in `b` its first byte is; it covers `b[off]` to
+  `b[off + 7]`.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;i64, string&gt;">
+
+The number read, from -2^63 to 2^63 - 1, or `Err` naming the
+  offset and the array's length when a byte of the eight lies outside `b`.
+
+</scalar-field>
+
+### tryGetU32LE
+
+`getU32LE` that answers an offset whose four bytes do not all lie in `b`
+as `Err`, where `getU32LE` panics: the form a strict module reads a
+record it did not size itself with.
+
+```ts
+const tryGetU32LE: (
+  b: u8[],
+  off: i32,
+) => Result<u32, string>
+```
+
+<scalar-field name="b" type="u8[]" required>
+
+The bytes the number is read from; they are not changed.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+Where in `b` its first byte is; it covers `b[off]` to
+  `b[off + 3]`.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;u32, string&gt;">
+
+The number read, or `Err` naming the offset and the array's length
+  when a byte of the four lies outside `b`.
+
+</scalar-field>
+
+### tryGetU64LE
+
+`getU64LE` that answers an offset whose eight bytes do not all lie in `b`
+as `Err`, where `getU64LE` panics.
+
+```ts
+const tryGetU64LE: (
+  b: u8[],
+  off: i32,
+) => Result<u64, string>
+```
+
+<scalar-field name="b" type="u8[]" required>
+
+The bytes the number is read from; they are not changed.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+Where in `b` its first byte is; it covers `b[off]` to
+  `b[off + 7]`.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;u64, string&gt;">
+
+The number read, or `Err` naming the offset and the array's length
+  when a byte of the eight lies outside `b`.
+
+</scalar-field>
+
+### trySetI32LE
+
+`setI32LE` that answers `false`, and writes nothing, where `setI32LE`
+panics.
+
+```ts
+const trySetI32LE: (b: u8[], off: i32, v: i32) => boolean
+```
+
+<scalar-field name="b" type="u8[]" required>
+
+The bytes written into; only the four at `off` change.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+Where in `b` the first byte goes; it covers `b[off]` to
+  `b[off + 3]`.
+
+</scalar-field>
+
+<scalar-field name="v" type="i32" required>
+
+The number to store, as its two's-complement bits.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+`true` once the bytes are written, or `false` when a byte of the
+  four lies outside `b` and nothing was written.
+
+</scalar-field>
+
+### trySetI64LE
+
+`setI64LE` that answers `false`, and writes nothing, where `setI64LE`
+panics.
+
+```ts
+const trySetI64LE: (b: u8[], off: i32, v: i64) => boolean
+```
+
+<scalar-field name="b" type="u8[]" required>
+
+The bytes written into; only the eight at `off` change.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+Where in `b` the first byte goes; it covers `b[off]` to
+  `b[off + 7]`.
+
+</scalar-field>
+
+<scalar-field name="v" type="i64" required>
+
+The number to store, as its two's-complement bits.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+`true` once the bytes are written, or `false` when a byte of the
+  eight lies outside `b` and nothing was written.
+
+</scalar-field>
+
+### trySetU32LE
+
+`setU32LE` that answers `false`, and writes nothing, where `setU32LE`
+panics: for an offset whose four bytes do not all lie in `b`.
+
+```ts
+const trySetU32LE: (b: u8[], off: i32, v: u32) => boolean
+```
+
+<scalar-field name="b" type="u8[]" required>
+
+The bytes written into; only the four at `off` change.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+Where in `b` the first byte goes; it covers `b[off]` to
+  `b[off + 3]`.
+
+</scalar-field>
+
+<scalar-field name="v" type="u32" required>
+
+The number to store.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+`true` once the bytes are written, or `false` when a byte of the
+  four lies outside `b` and nothing was written.
+
+</scalar-field>
+
+### trySetU64LE
+
+`setU64LE` that answers `false`, and writes nothing, where `setU64LE`
+panics: for an offset whose eight bytes do not all lie in `b`.
+
+```ts
+const trySetU64LE: (b: u8[], off: i32, v: u64) => boolean
+```
+
+<scalar-field name="b" type="u8[]" required>
+
+The bytes written into; only the eight at `off` change.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+Where in `b` the first byte goes; it covers `b[off]` to
+  `b[off + 7]`.
+
+</scalar-field>
+
+<scalar-field name="v" type="u64" required>
+
+The number to store.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+`true` once the bytes are written, or `false` when a byte of the
+  eight lies outside `b` and nothing was written.
 
 </scalar-field>

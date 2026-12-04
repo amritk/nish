@@ -23,7 +23,7 @@ function sortWith<i32, (x, y) => ...>(xs: i32[], cmp: void): i32[] -> @nish.sort
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.copyRun$i32
   escaping: xs
-  calls: nish.copyRun$i32 nish.insertionRun$i32$fn.16.sortFirst$arrow0 nish.mergePass$i32$fn.16.sortFirst$arrow0 nish.stepTo nish_arena_mark nish_arena_release nish_panic
+  calls: nish.copyRun$i32 nish.insertionRun$i32$fn.16.sortFirst$arrow0 nish.mergePass$i32$fn.16.sortFirst$arrow0 nish.stepTo nish_arena_mark nish_arena_release
   pointer xs: size=0 writesThrough=true captured=true passedTo=nish.copyRun$i32#0 nish.insertionRun$i32$fn.16.sortFirst$arrow0#1 nish.mergePass$i32$fn.16.sortFirst$arrow0#1 nish.mergePass$i32$fn.16.sortFirst$arrow0#0 nish.copyRun$i32#1
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
@@ -159,7 +159,7 @@ const BUF: i32[] = new Array<i32>(3)
 function main(): void -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: allSet anyBig firstOne kept mapped nish_panic_index nish_print nish_str_concat nish_str_from_i32 sliced sortFirst
+  calls: allSet anyBig firstOne kept mapped nish_print nish_str_concat nish_str_from_i32 sliced sortFirst
   stackSites=0 stackLocals=0
   callee +3:18 sliced -> @sliced
   callee +3:33 mapped -> @mapped

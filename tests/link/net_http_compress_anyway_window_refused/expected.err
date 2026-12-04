@@ -1,0 +1,1 @@
+main.ts:9:18: error: this call breaks `HttpCompressor.compressAnyway`'s contract: `len < 0` holds for `len = -4`
