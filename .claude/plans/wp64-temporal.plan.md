@@ -85,13 +85,16 @@ stages:
         status: pending
   - id: s4-option-bags
     title: WP64 S4 — option bags for until, since, round, total and with
-    goal: largestUnit, smallestUnit and rounding options work for until, since, round, total and with, spelled as Temporal's object literals, through a language change that lets an optional class field with a literal initializer (`f?: T = lit`) be left out of an object literal.
+    goal: largestUnit, smallestUnit and rounding options work for until, since, round, total and with, spelled as Temporal's object literals, through a language change that lets an optional class field with a literal initializer (`f?: T = lit`) be left out of an object literal, and a narrow proved `x!` that reads such a field as `T` under `tsc --strict` with no suppression.
     verification: node tests/run.js temporal && npm run check && npm run lint
     status: pending
     issue: 1977
     todos:
       - id: s4-construct
         content: Let an optional class field with a literal initializer (`f?: T = lit`) be left out of an object literal, taking its default, as a new construct (the 2026-12-02 spelling; draft #2689 carries over) with its full checklist — see WP64 S4 — option bags for until, since, round, total and with
+        status: pending
+      - id: s4-bang
+        content: Add a narrow proved `e!` as a new construct — accepted only where Nish's own type for `e` is already non-null (first scope, a read of a class's `?` field with an initializer), refused anywhere else with its own diagnostic — with its full checklist, and replace the 37 `@ts-expect-error` lines in std/temporal.ts with `!` reads — see WP64 S4 — option bags for until, since, round, total and with
         status: pending
       - id: s4-layout
         content: Add the option-bag interfaces and the units and rounding to until, since, round, total and with in std/temporal — see WP64 S4 — option bags for until, since, round, total and with
@@ -152,7 +155,7 @@ Derived from the stages' goals (the run started from this plan, not from free te
 5. With `TZDIR` pointing at the vendored zones, `zonedDateTimeFrom("2024-03-10T02:30:00[America/New_York]")` answers `2024-03-10T03:30:00-04:00[America/New_York]`, a 2024 New York day has `hoursInDay` 23 and 25 at the two transitions, and every `tests/link/std_temporal_zoned` case prints what Node's `Temporal` prints.
 6. `nowTimeZoneId()` answers `America/New_York` under `TZ=America/New_York` and `Europe/Paris` under `TZ=:Europe/Paris`, and under `TZ=../../etc/passwd` or `TZ=/etc/passwd` answers the `/etc/localtime` fallback, never a path.
 7. `nish` reports no capability for a program that uses only `PlainDate`, `fs.read` for one that loads a zone, and `env` and `fs.read` for one that calls `nowTimeZoneId`.
-8. A class field `f?: T = lit` (optional, with a literal initializer) may be left out of an object literal and takes its default; `a.until(b, { largestUnit: "year" })`, `round({ smallestUnit: "hour" })`, `total` and `with` compile and answer as Node's `Temporal` does.
+8. A class field `f?: T = lit` (optional, with a literal initializer) may be left out of an object literal and takes its default; `a.until(b, { largestUnit: "year" })`, `round({ smallestUnit: "hour" })`, `total` and `with` compile and answer as Node's `Temporal` does. `std/temporal.ts` reads those fields as `options.f!` with no `@ts-expect-error`, and `e!` on any expression whose Nish type may be null is refused with its own diagnostic code.
 9. `PlainYearMonth` and `PlainMonthDay` parse, print and (for `PlainYearMonth`) add as Node's `Temporal` does, and `toLocaleString()` answers what `toString()` does on every Temporal type.
 10. A wasm32 build with the embed flag resolves an IANA zone and prints the same line as the native build; the same program in a wasm32 or `--deterministic` build without the flag is refused with a message naming the flag; `epochNanosecondsI64` of an in-range `Instant` equals Node's `epochNanoseconds`.
 
@@ -245,6 +248,14 @@ The 2026-11-21 spelling, an initializer on an interface field, cannot be written
 - **Changes:** the parser drops the interface-field initializer, and the field lookup moves to the class's `?` fields. The interface-default cases and negatives become class-field ones.
 - **Narrows:** `reject_class_literal_default` applies only to a field with neither `?` nor an initializer.
 - The construct still may not be *used* in `src/` until a release ships it; `std/temporal.ts` uses it for the option bags.
+
+### Decision (reads, #1977, 2026-12-04)
+Under `tsc --strict`, every read of an `f?: T = lit` field types as `T | undefined`, so draft #2689 wrote 37 `// @ts-expect-error` lines in `std/temporal.ts`. The owner decided (decision comment 7398079379) on a **narrow proved `x!`**, a new construct: Nish accepts `e!` only where its own type for `e` is already non-null, so the `!` is a no-op Nish proves rather than trusts, and refuses `!` anywhere else with its own diagnostic. First scope: reads of a class's `?` field that has an initializer. `std/temporal.ts` reads the option-bag fields as `options.roundingIncrement!` and keeps no `@ts-expect-error`.
+
+- It ships with the full construct checklist: a `docs/LANGUAGE.md` rule, a golden `.ll` (the `!` emits nothing), a negative with a **new diagnostic code** and its `tests/link` case (`expected.err`), a cookbook entry and a guide page. S4 grows to hold it; no stage is added.
+- Before relying on `!`, confirm that the emit-ts JavaScript fills in the default for a literal that leaves a field out, so the `!` is true under Node too; a check pins it.
+- `??` was ruled out (Nish allows it only on a `T | null`, and it writes each default twice). Biome's `noNonNullAssertion` is already off in `biome.json`.
+- `src/` may not use `!` until a release ships it (the rolling freeze); `std/` may.
 
 ## WP64 S5 — PlainYearMonth, PlainMonthDay and toLocaleString as toString
 The two remaining plain types, and `toLocaleString` answering as `toString` since localization needs ICU data.
