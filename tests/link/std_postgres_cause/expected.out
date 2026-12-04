@@ -1,0 +1,2 @@
+PgError 23505 users_email_key true
+PgError: duplicate key value violates unique constraint

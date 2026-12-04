@@ -415,9 +415,11 @@ class SqliteError
 | Member | |
 | --- | --- |
 | `new SqliteError(extendedCode: i32, message: string)` | Builds the error from an extended code, keeping its low byte as `code`. |
+| `readonly cause: Error \| null` | Always null: SQLite's code is where the failure starts. |
 | `code: i32` | The primary result code, such as `SQLITE_CONSTRAINT`. |
 | `extendedCode: i32` | The extended code, such as `SQLITE_CONSTRAINT_UNIQUE` (2067). |
 | `message: string` | SQLite's message, such as `UNIQUE constraint failed: t.id`. |
+| `readonly name: string` | The class's name, `SqliteError`. |
 
 ### Statement
 

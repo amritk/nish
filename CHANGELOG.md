@@ -16,6 +16,47 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.57.0] - 2026-12-04
+
+### Breaking changes
+
+- runtime: Make readFileSync, writeFileSync and appendFileSync return a Result ([#2691](https://github.com/amritk/nish/pull/2691))
+
+### Added
+
+- interop: Add the gfx raymarch demo ([#2728](https://github.com/amritk/nish/pull/2728))
+- interop: Polish the gfx raymarch demo ([#2738](https://github.com/amritk/nish/pull/2738))
+- interop: Add the gfx swarm demo and its bench ([#2733](https://github.com/amritk/nish/pull/2733))
+- interop: Add compute, storage and instanced additive draws to the gfx pass API ([#2734](https://github.com/amritk/nish/pull/2734))
+- interop: OpenDatabase takes a vfs option for SQLite's unix VFSes ([#2743](https://github.com/amritk/nish/pull/2743))
+- runtime: Reserve a ring listener's rings at startup with NET_RING_RESERVE ([#2748](https://github.com/amritk/nish/pull/2748))
+- interop: Add the gfx diorama demo ([#2752](https://github.com/amritk/nish/pull/2752))
+- checker: WP64 S4 — option bags for until, since, round, total and with ([#2689](https://github.com/amritk/nish/pull/2689))
+- interop: PollWaitBatchUs, a batch window in microseconds, with minEvents as min_complete ([#2746](https://github.com/amritk/nish/pull/2746))
+- interop: Add the gfx terrain demo and its bench ([#2756](https://github.com/amritk/nish/pull/2756))
+- interop: Add the gfx particles demo ([#2739](https://github.com/amritk/nish/pull/2739))
+
+### Fixed
+
+- checker: Prove setU32LE's window under the same guard getU32LE passes ([#2751](https://github.com/amritk/nish/pull/2751))
+- runtime: Prove or remove the threads.ts and serve.ts sites left from WP80 ([#2765](https://github.com/amritk/nish/pull/2765))
+- net: Compare a kept head with the one written just before it, and stop a stale TASKRUN making idle waits enter ([#2768](https://github.com/amritk/nish/pull/2768))
+
+### Performance
+
+- runtime: SHA-256 on AVX2 and BMI2 where x86-64 has no SHA-NI ([#2735](https://github.com/amritk/nish/pull/2735))
+- runtime: Wake parked recvs from a FIFO within the ring's free buffers ([#2742](https://github.com/amritk/nish/pull/2742))
+- runtime: Read a large ring receive in place, one copy rather than two ([#2750](https://github.com/amritk/nish/pull/2750))
+
+### Documentation
+
+- checker: The --emit-panics report gained the map-seed kind; document every kind ([#2759](https://github.com/amritk/nish/pull/2759))
+
+### Tests
+
+- runtime: Count a JSON feed written with the string scan, putDecimalI32 and putDecimalI64 ([#2694](https://github.com/amritk/nish/pull/2694))
+
+
 ## [0.56.0] - 2026-12-04
 
 ### Added
@@ -2742,3 +2783,4 @@ file per release, and each release's notes and downloads are on the
 [0.54.0]: https://github.com/amritk/nish/releases/tag/v0.54.0
 [0.55.0]: https://github.com/amritk/nish/releases/tag/v0.55.0
 [0.56.0]: https://github.com/amritk/nish/releases/tag/v0.56.0
+[0.57.0]: https://github.com/amritk/nish/releases/tag/v0.57.0

@@ -1,9 +1,10 @@
 # WP64: Temporal — dates, times and time zones, as TC39 specifies them
 
-**Status: S1 to S4 built** (`std/temporal.ts`, `nish/temporal`: the ISO 8601
+**Status: S1 to S5 built** (`std/temporal.ts`, `nish/temporal`: the ISO 8601
 core; the global `Temporal` bound to it; `ZonedDateTime` over the zoneinfo
 directory and the local zone; the option bags of `until`, `since`, `round`,
-`total` and `with`). S5 and S6 are designed here and not built. [LANGUAGE.md](LANGUAGE.md) stays
+`total` and `with`; `PlainYearMonth`, `PlainMonthDay` and `toLocaleString`).
+S6 is designed here and not built. [LANGUAGE.md](LANGUAGE.md) stays
 normative. Research was done in November 2026, and every claim in §2 names its
 primary source.
 
@@ -206,7 +207,15 @@ Each stage is one PR.
    `Duration` rounds or totals in days and smaller only.
 5. **S5: `PlainYearMonth`, `PlainMonthDay`, and `toLocaleString`.**
    `toLocaleString` falls back to `toString`, which ECMA-262 permits for an
-   implementation without ECMA-402.
+   implementation without ECMA-402. Built: both types with `from`,
+   `fromOrNull`, their fields, `equals`, `toPlainDate`, and for
+   `PlainYearMonth` `compare`, `add`, `subtract`, `until` and `since` with
+   their option bags; `toLocaleString()` on all eight types.
+   `tests/link/std_temporal` pins them, and its `check.mjs` holds each answer
+   to Node's `Temporal`. Left out: the global spelling. `src/temporal-global.ts`
+   and `runtime/nish.d.ts` were outside the stage, so the two types are
+   reached only by importing `nish/temporal`. Also left out: `with`, and a
+   property bag to `toPlainDate`, which takes the day or the year as a number.
 6. **S6: the wasm profile and an embedded database.** A page module has no
    files, so a build flag embeds slim TZif for every zone (about 200 KB, as
    Jiff's bundle is), or only for the zones the program names, as a
@@ -271,7 +280,8 @@ These are all recorded on the guide page.
 - **Calendars.** Any calendar but `iso8601` is refused. Temporal with ECMA-402
   accepts `gregory`, `japanese` and the rest.
 - **Missing:** a `bigint` `epochNanoseconds`, `new Instant(bigint)`,
-  `PlainYearMonth`, `PlainMonthDay`, `ZonedDateTime`'s `with` and
+  `PlainYearMonth` and `PlainMonthDay` on the global (S5 builds them in
+  `nish/temporal`) and their `with`, `ZonedDateTime`'s `with` and
   `disambiguation` option,
   `relativeTo`, and
   `valueOf` (which throws in Temporal: Nish has no implicit conversion to

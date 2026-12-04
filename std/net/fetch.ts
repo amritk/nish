@@ -557,7 +557,7 @@ export class FetchSyncClient {
     const fault: HttpClientFault = new HttpClientFault()
     let url: Url | null = httpClientTarget(req.url, this.options, fault)
     if (url === null) {
-      this.fail(fault.code, fault.text)
+      this.fail(fault.code, fault.message)
       return null
     }
     const hop: HttpClientHop = new HttpClientHop(req.method, req.body, req.names, req.values)
@@ -572,7 +572,7 @@ export class FetchSyncClient {
       }
       const next: Url | null = httpClientRedirect(hop, this.options, url, res.status, location, fault)
       if (next === null) {
-        return this.refuse(fault.code, fault.text)
+        return this.refuse(fault.code, fault.message)
       }
       this.drain()
       url = next
@@ -636,7 +636,7 @@ export class FetchSyncClient {
       fault
     )
     if (way === null) {
-      this.fail(fault.code, fault.text)
+      this.fail(fault.code, fault.message)
       return false
     }
     const proxy: Url | null = way.proxy
@@ -695,7 +695,7 @@ export class FetchSyncClient {
     const fault: HttpClientFault = new HttpClientFault()
     this.trust = httpClientLoadTrust(this.options, fault)
     if (this.trust === null) {
-      this.fail(fault.code, fault.text)
+      this.fail(fault.code, fault.message)
       return false
     }
     return true
@@ -717,7 +717,7 @@ export class FetchSyncClient {
     const fault: HttpClientFault = new HttpClientFault()
     const conn: TlsRecordClient | null = httpClientTlsStart(host, early, fault)
     if (conn === null) {
-      this.fail(fault.code, fault.text)
+      this.fail(fault.code, fault.message)
       return false
     }
     this.tls = conn
@@ -728,7 +728,7 @@ export class FetchSyncClient {
     // perhaps still queued: it is sent before the request is.
     while (httpClientTlsOpening(conn)) {
       if (!httpClientTlsVerify(conn, trust, host, fault)) {
-        this.fail(fault.code, fault.text)
+        this.fail(fault.code, fault.message)
         return false
       }
       const moved: boolean = conn.outputEnd > conn.outputStart ? this.flushTls(conn) : this.receiveTls(conn)
@@ -747,7 +747,7 @@ export class FetchSyncClient {
     const fault: HttpClientFault = new HttpClientFault()
     const head: u8[] | null = httpClientConnectHead(host, port, proxy, fault)
     if (head === null) {
-      this.fail(fault.code, fault.text)
+      this.fail(fault.code, fault.message)
       return false
     }
     this.gotByte = false
@@ -794,7 +794,7 @@ export class FetchSyncClient {
       fault
     )
     if (head === null) {
-      this.fail(fault.code, fault.text)
+      this.fail(fault.code, fault.message)
       return null
     }
     this.gotByte = false
@@ -854,7 +854,7 @@ export class FetchSyncClient {
     if (event === HTTP1_ERROR || event === HTTP1_CLOSED) {
       const fault: HttpClientFault = new HttpClientFault()
       this.lost = httpClientParserFault(this.parser, event, this.options, fault)
-      this.fail(fault.code, fault.text)
+      this.fail(fault.code, fault.message)
       return -1
     }
     return event
@@ -980,7 +980,7 @@ export class FetchSyncClient {
   private failTls(conn: TlsRecordClient): void {
     const fault: HttpClientFault = new HttpClientFault()
     httpClientTlsFault(conn, fault)
-    this.fail(fault.code, fault.text)
+    this.fail(fault.code, fault.message)
   }
 
   /** Writes `bytes[off, off + len)` on the connection, through TLS for an https origin; false with the error set. */
@@ -1084,7 +1084,7 @@ export class FetchSyncClient {
     const fault: HttpClientFault = new HttpClientFault()
     const usable: i32 = httpClientResolve(host, port, this.options, start, until, code, addresses, fault)
     if (usable < 0) {
-      this.fail(fault.code, fault.text)
+      this.fail(fault.code, fault.message)
       return -1
     }
     const one: u8[] = new Array<u8>(DNS_ADDRESS_BYTES)
@@ -1886,14 +1886,29 @@ const httpClientDeadline = (options: HttpOptions): i64 => {
   return total > 0 ? httpClientAfter(monotonicNanos(), total) : HTTP_CLIENT_NEVER
 }
 
-/** A failure a shared step found: an `HTTP_E_*` code and its sentence, before the code's name is put in front. */
-class HttpClientFault {
+/**
+ * A failure a shared step of the HTTP client found: an `HTTP_E_*` code and
+ * its sentence, before the code's name is put in front. A failed async
+ * `fetch` keeps it as its `FetchError`'s `cause`, so `findCause` reaches it.
+ */
+export class HttpClientFault implements Error {
+  /** The class's name, `HttpClientFault`. */
+  readonly name: string = "HttpClientFault"
+  /** What went wrong, such as `example.invalid could not be looked up`; empty until `fail`. */
+  message: string = ""
+  /** Always null: the fault is where the failure starts. */
+  readonly cause: Error | null = null
+  /** The `HTTP_E_*` code; 0 until `fail`. */
   code: i32 = 0
-  text: string = ""
 
+  /**
+   * Records the failure, replacing any earlier one.
+   * @param code The `HTTP_E_*` code.
+   * @param text What went wrong, without the code's name.
+   */
   fail(code: i32, text: string): void {
     this.code = code
-    this.text = text
+    this.message = text
   }
 }
 
@@ -2417,23 +2432,33 @@ const FETCH_POOL_SLOTS: i32 = 64
 
 /**
  * Why an async `fetch` failed: an `HTTP_E_*` code and its sentence, the
- * code's name first, as `FetchSyncClient.errorText` reads. The text never
- * holds a URL's credentials or query.
+ * code's name first, as `FetchSyncClient.errorText` reads. The message never
+ * holds a URL's credentials or query. Its `cause` is the `HttpClientFault`
+ * the client's step recorded, which `findCause` reaches.
  */
-export class FetchError {
+export class FetchError implements Error {
+  /** The class's name, `FetchError`. */
+  readonly name: string = "FetchError"
+  /** The code's name, a colon and what went wrong, such as `dns: example.invalid could not be looked up`. */
+  readonly message: string
+  /** The `HttpClientFault` the failing step recorded, or null for a failure made by hand. */
+  readonly cause: Error | null
   /** The `HTTP_E_*` code. */
   code: i32
-  /** The code's name, a colon and what went wrong, such as `dns: example.invalid could not be looked up`. */
+  /** The same text as `message`, kept for code written before `FetchError` implemented `Error`. */
   text: string
 
   /**
-   * A failure with its code and text.
+   * A failure with its code, message and cause.
    * @param code The `HTTP_E_*` code.
-   * @param text The code's name, a colon and the sentence.
+   * @param message The code's name, a colon and the sentence.
+   * @param cause The fault the failing step recorded; null, the default, for none.
    */
-  constructor(code: i32, text: string) {
+  constructor(code: i32, message: string, cause: Error | null = null) {
+    this.message = message
+    this.cause = cause
     this.code = code
-    this.text = text
+    this.text = message
   }
 }
 
@@ -3600,7 +3625,7 @@ export const fetch = async (
   const fault: HttpClientFault = new HttpClientFault()
   const res: FetchResponse | null = await httpClientFetchAsync(url, req, fault)
   if (res === null) {
-    return Err(new FetchError(fault.code, `${httpErrorName(fault.code)}: ${fault.text}`))
+    return Err(new FetchError(fault.code, `${httpErrorName(fault.code)}: ${fault.message}`, fault))
   }
   return Ok(res)
 }

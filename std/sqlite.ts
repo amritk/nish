@@ -227,13 +227,17 @@ export const sqliteVersion = (): string => {
 }
 
 /** A failure, with SQLite's message for it. Built only when asked for, by `error(code)`. */
-export class SqliteError {
+export class SqliteError implements Error {
+  /** The class's name, `SqliteError`. */
+  readonly name: string = "SqliteError"
+  /** SQLite's message, such as `UNIQUE constraint failed: t.id`. */
+  message: string
+  /** Always null: SQLite's code is where the failure starts. */
+  readonly cause: Error | null = null
   /** The primary result code, such as `SQLITE_CONSTRAINT`. */
   code: i32
   /** The extended code, such as `SQLITE_CONSTRAINT_UNIQUE` (2067). */
   extendedCode: i32
-  /** SQLite's message, such as `UNIQUE constraint failed: t.id`. */
-  message: string
 
   /**
    * Builds the error from an extended code, keeping its low byte as `code`.
@@ -243,9 +247,9 @@ export class SqliteError {
    * @param message The text to report, usually SQLite's message for the code.
    */
   constructor(extendedCode: i32, message: string) {
+    this.message = message
     this.code = extendedCode & 0xff
     this.extendedCode = extendedCode
-    this.message = message
   }
 }
 
@@ -508,9 +512,12 @@ export class Database {
   reopenCursor(cur: Cursor, name: string, columns: string): Result<void, SqliteError> {
     // A cursor whose read has ended is gone already, and its close answers
     // SQLITE_MISUSE: nothing is open to lose either way.
+    // The close's code is the whole failure, and the `SqliteError` below
+    // keeps it as its `code`.
     const closed = cur.close()
-    if (closed.isErr() && closed.error !== SQLITE_MISUSE) {
-      return Err(this.error(closed.error))
+    const code: i32 = closed.isErr() ? closed.error : SQLITE_OK
+    if (code !== SQLITE_OK && code !== SQLITE_MISUSE) {
+      return Err(this.error(code))
     }
     const h = this.cursorHandle(name, columns)
     if (h.isErr()) {

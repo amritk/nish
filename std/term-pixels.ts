@@ -269,26 +269,7 @@ export class Framebuffer {
    * @returns `Ok`, or `Err` naming the problem for a negative size or more than 2^31 - 1 pixels.
    */
   tryResize(width: i32, height: i32): Result<void, string> {
-    const area: i64 = toI64(width) * toI64(height)
-    // `area < 0` follows from a negative side; it is written out because it is
-    // what proves `length` below in range.
-    if (width < 0 || height < 0 || area < toI64(0) || area > toI64(2147483647)) {
-      return Err(pixelsSizeProblem("Framebuffer.tryResize", width, height))
-    }
-    const count: i32 = toI32(area)
-    // Never taken: the check above keeps `area` in range. It is written out
-    // because it is what proves `length` below.
-    if (count < 0) {
-      return Err(pixelsSizeProblem("Framebuffer.tryResize", width, height))
-    }
-    if (width !== this.width || height !== this.height) {
-      const length: integer<0, 2147483647> = count
-      this.width = width
-      this.height = height
-      this.pixels = new Array<i32>(length)
-    }
-    this.pixels.fill(0)
-    return Ok()
+    return pixelsTryResize(this, "Framebuffer.tryResize", width, height)
   }
 
   /**
@@ -354,6 +335,33 @@ export class Framebuffer {
 }
 
 /**
+ * `Framebuffer.tryResize`'s body, with the name its `Err` starts with: `tryFramebuffer` passes
+ * its own, so its caller reads the same problem the resize found rather than a second copy.
+ */
+const pixelsTryResize = (fb: Framebuffer, who: string, width: i32, height: i32): Result<void, string> => {
+  const area: i64 = toI64(width) * toI64(height)
+  // `area < 0` follows from a negative side; it is written out because it is
+  // what proves `length` below in range.
+  if (width < 0 || height < 0 || area < toI64(0) || area > toI64(2147483647)) {
+    return Err(pixelsSizeProblem(who, width, height))
+  }
+  const count: i32 = toI32(area)
+  // Never taken: the check above keeps `area` in range. It is written out
+  // because it is what proves `length` below.
+  if (count < 0) {
+    return Err(pixelsSizeProblem(who, width, height))
+  }
+  if (width !== fb.width || height !== fb.height) {
+    const length: integer<0, 2147483647> = count
+    fb.width = width
+    fb.height = height
+    fb.pixels = new Array<i32>(length)
+  }
+  fb.pixels.fill(0)
+  return Ok()
+}
+
+/**
  * The `Framebuffer` constructor for a caller with an answer to a size it cannot have: a black
  * framebuffer of `width × height`, or `Err`. It builds an empty framebuffer and sizes it with
  * `tryResize`, so a call still reaches the size checks of the constructor, which panic only on a
@@ -366,9 +374,9 @@ export class Framebuffer {
  */
 export const tryFramebuffer = (width: i32, height: i32): Result<Framebuffer, string> => {
   const fb: Framebuffer = new Framebuffer(0, 0)
-  const sized: Result<void, string> = fb.tryResize(width, height)
+  const sized: Result<void, string> = pixelsTryResize(fb, "tryFramebuffer", width, height)
   if (sized.isErr()) {
-    return Err(pixelsSizeProblem("tryFramebuffer", width, height))
+    return Err(sized.error)
   }
   return Ok(fb)
 }

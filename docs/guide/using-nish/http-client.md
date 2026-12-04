@@ -130,7 +130,7 @@ const title = async (url: string, pool: FetchPool): Promise<string> => {
   init.pool = pool;
   const r = await fetch(url, init);
   if (r.isErr()) {
-    return r.error.text;
+    return r.error.message;
   }
   return `${r.value.status}: ${r.value.text()}`;
 };
@@ -149,9 +149,13 @@ export const main = async (): Promise<i32> => {
 ```
 
 `fetch` answers a `Result`: a `FetchResponse` or a `FetchError`, whose `code`
-is the `HTTP_E_*` code `fetchSync`'s client would have set and whose `text`
+is the `HTTP_E_*` code `fetchSync`'s client would have set and whose `message`
 is its name and sentence, such as `refused: could not connect to 127.0.0.1
-port 8080 (errno 111)`. It never answers null and never panics. A 404 or a
+port 8080 (errno 111)` (`text` holds the same, for older code). A
+`FetchError` implements `Error`: its `cause` is the `HttpClientFault` the
+failing step recorded, with the sentence alone, so a caller that wraps the
+error in a `Failure` keeps both, and `findCause` reaches either. It never
+answers null and never panics. A 404 or a
 500 is a response, not an error: read `status`.
 
 **The body is read whole before `fetch` answers**, up to the options'
