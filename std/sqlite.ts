@@ -336,17 +336,17 @@ const moved = (r: i32): Result<boolean, i32> => {
  *   no `-shm` file. While it is open, any other process that opens the file,
  *   a separate checkpointer, a backup tool or the `sqlite3` shell included,
  *   is refused with `SQLITE_BUSY`. The lock is the process's, so further
- *   connections this process opens share it, on any thread; each must name
- *   `unix-excl` too, since a connection on another VFS can release the
- *   process's lock when it unlocks. Under `OPEN_READONLY` it locks as `unix`
- *   does. Under `--profile wasi`, which has no file locks, its first lock
- *   fails with `SQLITE_IOERR_LOCK`.
+ *   connections this process opens share it (a `nish:threads` task opens
+ *   none); each must name `unix-excl` too, since one on another VFS can
+ *   release the lock when it unlocks. Under `OPEN_READONLY` it was seen by
+ *   hand to lock as `unix` does; no check pins that. Under `--profile wasi`,
+ *   which has no file locks, its first lock fails with `SQLITE_IOERR_LOCK`.
  * - `unix-dotfile`: locks with a `<path>.lock` directory instead of record
  *   locks, for a file system that has none. It has no shared memory, so WAL
- *   needs `PRAGMA locking_mode=EXCLUSIVE`.
+ *   was seen by hand to need `PRAGMA locking_mode=EXCLUSIVE`; no check pins it.
  * - `unix-none`: takes no lock on the database file. Only for a file no
  *   other connection writes while it is open; two writers corrupt it. As with
- *   `unix-dotfile`, WAL needs `PRAGMA locking_mode=EXCLUSIVE`.
+ *   `unix-dotfile`, WAL was seen to need `PRAGMA locking_mode=EXCLUSIVE`.
  *
  * A `vfs=` parameter in an `OPEN_URI` path wins over this one, as SQLite has
  * it.

@@ -80,8 +80,12 @@ Each fact is pinned by a test; the test names are the `tests/run.js` checks.
 The lock is the process's, not the connection's, which is why a same-process
 second connection is let in and a second process is not. SQLite keeps it on
 the file's inode, which every connection the process has to that file shares,
-so threads of one process share the file through one VFS: each connection,
-whatever thread opens it, names `unix-excl`, and none holds a lock of its own.
+so within one process every connection to the file goes through one VFS: each
+names `unix-excl`, and none takes a lock of its own. SQLite shares the lock
+whatever thread opened the connection, but in a Nish program a `nish:threads`
+task cannot open one, so the second connection, a checkpointer included, runs
+on the thread that holds the first (`tests/link/std_sqlite_excl_second`); no
+check opens a `unix-excl` connection on a second thread.
 A connection that names another VFS, as the `mixed` lines show, does not
 share it and can undo it.
 

@@ -113,8 +113,9 @@ Three things change:
   that reads it gets `SQLITE_BUSY`. That includes a separate checkpointer
   process, the `sqlite3` shell and a backup tool.
 - **The program's connections share the lock.** The lock belongs to the
-  process, so every connection the program opens to the file, on any thread,
-  uses it, if it names `"unix-excl"` too. A connection that names another VFS
+  process, so every connection the program opens to the file uses it, if it
+  names `"unix-excl"` too. A `nish:threads` task cannot open a connection, so
+  the second connection runs on the thread that opened the first. A connection that names another VFS
   can release the lock when it finishes, and let another process in.
 - **The log is checkpointed from inside the program.** Two things can do it:
   the connection's automatic checkpoint, or a second connection on the same

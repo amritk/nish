@@ -14,7 +14,8 @@
 // unix-excl connection holds no lock between transactions, a connection on
 // the default VFS in the same process releases the process's lock when it
 // unlocks, and a second process reads again. In WAL mode the unix-excl
-// connection keeps its shared lock, so the same steps leave it held.
+// connection keeps its shared lock, so the same steps leave it held. Between
+// the two, a URI's `vfs=unix` wins over the argument "unix-excl".
 import { OPEN_CREATE, OPEN_READWRITE, OPEN_URI, SQLITE_BUSY, SQLITE_MISUSE, openDatabase } from "nish/sqlite";
 import { readFileBytesSync } from "nish:fs";
 import { platform, spawnSync } from "nish:process";
@@ -90,6 +91,20 @@ export const main = (): i32 => {
     return 1;
   }
 
+  // A URI's `vfs=` wins over the argument: `?vfs=unix` with "unix-excl" makes
+  // `-shm`, and a second process reads while it is open.
+  remove();
+  const uri = openDatabase(`file:${PATH}?vfs=unix`, OPEN_READWRITE | OPEN_CREATE | OPEN_URI, "unix-excl");
+  if (uri.isErr()) {
+    return 1;
+  }
+  const uriDb = uri.value;
+  const uriWrite = uriDb.exec("PRAGMA journal_mode=WAL").isOk() && uriDb.exec("CREATE TABLE t (x); INSERT INTO t VALUES (1)").isOk();
+  console.log(`uri vfs=unix over "unix-excl": write ${uriWrite}, -shm ${exists(`${PATH}-shm`)}`);
+  const uriStatus = spawnSync([selfPath(), "child", "ok"]);
+  console.log(`uri vfs=unix over "unix-excl": a second process reads ${uriStatus === 0}`);
+  console.log(`uri vfs=unix over "unix-excl": close ${uriDb.close().isOk()}`);
+
   for (const journal of ["DELETE", "WAL"]) {
     remove();
     const opened = openDatabase(PATH, OPEN_READWRITE | OPEN_CREATE, "unix-excl");
@@ -105,8 +120,8 @@ export const main = (): i32 => {
     }
     const read = other.value.exec("SELECT count(*) FROM t").isOk();
     console.log(`mixed ${journal}: a default-VFS connection reads and closes ${read && other.value.close().isOk()}`);
-    const status = spawnSync([selfPath(), "child", "ok"]);
-    console.log(`mixed ${journal}: a second process then reads ${status === 0}`);
+    const status = spawnSync([selfPath(), "child", journal === "WAL" ? "busy" : "ok"]);
+    console.log(`mixed ${journal}: a second process then ${journal === "WAL" ? "is still refused with BUSY" : "reads"} ${status === 0}`);
     console.log(`mixed ${journal}: close ${db.close().isOk()}`);
   }
   remove();

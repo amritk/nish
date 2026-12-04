@@ -20,11 +20,14 @@ vfs "nope": misuse true, openDatabase takes unix, unix-excl, unix-dotfile or uni
 vfs "memdb": misuse true, openDatabase takes unix, unix-excl, unix-dotfile or unix-none, not memdb
 vfs "UNIX-EXCL": misuse true, openDatabase takes unix, unix-excl, unix-dotfile or unix-none, not UNIX-EXCL
 vfs "unix": opens true
+uri vfs=unix over "unix-excl": write true, -shm true
+uri vfs=unix over "unix-excl": a second process reads true
+uri vfs=unix over "unix-excl": close true
 mixed DELETE: write true
 mixed DELETE: a default-VFS connection reads and closes true
 mixed DELETE: a second process then reads true
 mixed DELETE: close true
 mixed WAL: write true
 mixed WAL: a default-VFS connection reads and closes true
-mixed WAL: a second process then reads false
+mixed WAL: a second process then is still refused with BUSY true
 mixed WAL: close true
