@@ -7,7 +7,7 @@
 // --style none, against tests/gfx/grids/diorama-<view>-none.txt. The three
 // views must draw three different grids. A build with the cards' cut-out
 // test gone, one with their depth test against the set gone and one whose
-// sort draws them nearest first must each miss a golden. A 600-frame run
+// sort draws them nearest first must each miss a golden. A 5-second run
 // with the HUD under scripted input (--drive) must reach every input path,
 // blend the camera in one second's steps and land it, leave no arena bytes
 // behind, its draw hold at most DRAW_ARENA_BYTES, and its step, scene and
@@ -83,19 +83,11 @@ const BLEND_MUTANTS = [
   ["half a second", [["const BLEND_SECONDS: f64 = 1.0", "const BLEND_SECONDS: f64 = 0.5"]]],
 ]
 
-// The 600-frame run: the HUD, scripted input and each hook's held bytes.
-const LONG = [
-  "--offscreen",
-  "--size",
-  "320x180",
-  "--frames",
-  "600",
-  "--bench",
-  "0",
-  "--hud",
-  "--held",
-  "--drive",
-]
+// The 5-second run: the HUD, scripted input and each hook's held bytes. It is
+// timed, not counted in frames: steps run at 60 a second of wall time, so a
+// GPU drawing 1000 frames a second steps under 40 times in 600 frames, short
+// of --drive's 184-step round and a blend's 60 steps.
+const LONG = ["--offscreen", "--size", "320x180", "--bench", "5", "--hud", "--held", "--drive"]
 
 // The input paths --held counts, each of which --drive must reach.
 const PATHS = ["space", "arrow", "mouseDrag", "touchDrag", "touchWalk", "tap"]
@@ -374,7 +366,7 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     )
   }
 
-  // The camera orbits for 600 frames under scripted input (--drive: a
+  // The camera orbits for 5 seconds under scripted input (--drive: a
   // 24-step script, then a wait of DRIVE_WAIT steps after each half so a
   // blend lands), and --held prints the most arena bytes each demo hook holds
   // at its end, how many steps each input path ran, and the longest run of
@@ -383,18 +375,18 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
   const flownBench = benchOf(flown)
   const held = heldOf(flown)
   check(
-    `gfx: 600 frames of examples/gfx/demos/diorama.ts with the HUD under scripted input leave no arena bytes behind (allocsPerFrame 0) and a draw holds more than 0 and at most ${DRAW_ARENA_BYTES} arena bytes (drawArenaBytes)`,
+    `gfx: 5 seconds of frames of examples/gfx/demos/diorama.ts with the HUD under scripted input leave no arena bytes behind (allocsPerFrame 0) and a draw holds more than 0 and at most ${DRAW_ARENA_BYTES} arena bytes (drawArenaBytes)`,
     flown.status === 0 &&
-      flownBench?.frames === 600 &&
+      flownBench?.frames > 0 &&
       flownBench?.allocsPerFrame === 0 &&
       flownBench?.drawArenaBytes > 0 &&
       flownBench?.drawArenaBytes <= DRAW_ARENA_BYTES,
     shown(flown)
   )
   check(
-    "gfx: 600 frames of examples/gfx/demos/diorama.ts under scripted input run every input path (Space, an arrow, a mouse drag, a touch drag, a touch walk and a tap), and its step, scene and post hooks each hold 0 arena bytes at their end (--held)",
+    "gfx: 5 seconds of frames of examples/gfx/demos/diorama.ts under scripted input run every input path (Space, an arrow, a mouse drag, a touch drag, a touch walk and a tap), and its step, scene and post hooks each hold 0 arena bytes at their end (--held)",
     flown.status === 0 &&
-      held?.scenes === 600 &&
+      held?.scenes === flownBench?.frames &&
       PATHS.every((p) => held?.[p] > 0) &&
       held?.stepArenaBytes === 0 &&
       held?.sceneArenaBytes === 0 &&
@@ -402,7 +394,7 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     shown(flown)
   )
   check(
-    "gfx: 600 frames of examples/gfx/demos/diorama.ts under scripted input blend the camera between its views in one second's steps and land it (--held blendSteps, landings)",
+    "gfx: 5 seconds of frames of examples/gfx/demos/diorama.ts under scripted input blend the camera between its views in one second's steps and land it (--held blendSteps, landings)",
     flown.status === 0 && blendsInASecond(held),
     shown(flown)
   )
