@@ -17,8 +17,9 @@
 //                bytes a step (past gfxReadInput's), the scene hook, the post
 //                hook and gfxReadInput each held, over the frames from the
 //                third on, then the events the steps read: all of them,
-//                the key and mouse ones, the steps a touch was down in, and
-//                the --drive steps
+//                the keys that picked a preset, the left presses that
+//                started a mouse drag, the steps a touch drove the view in,
+//                and the --drive steps
 //   --drive      each step, push a scripted key press (1 to 4 in turn), a
 //                mouse drag and a touch drag into the input ring, so an
 //                offscreen run reads input as a played one does
@@ -28,7 +29,7 @@
 //   ./build/raymarch --offscreen --size 320x180 --time 2 --frames 3 --scale 1 --grid
 // smoke: skip links SDL3 and wgpu-native, which the examples job does not install; tests/gfx.js runs it
 import { App, runApp } from "nish/gfx"
-import { GFX_EVENT_TOUCH, GfxInput, gfxPushInput, gfxReadInput } from "nish/gfx/input"
+import { GFX_EVENT_TOUCH, gfxPushInput, gfxReadInput } from "nish/gfx/input"
 import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
 import {
   ACTION_MOVE,
@@ -60,7 +61,17 @@ import {
   numberOf,
 } from "./harness.ts"
 import { hudDraw, hudInput, hudSetup } from "./hud.ts"
-import { raymarchCamera, raymarchDraw, raymarchInput, raymarchPick, raymarchSetup } from "./raymarch-scene.ts"
+import {
+  RAYMARCH_KEY_PICKS,
+  RAYMARCH_MOUSE_DRAGS,
+  RAYMARCH_TOUCH_STEPS,
+  raymarchCamera,
+  raymarchCount,
+  raymarchDraw,
+  raymarchInput,
+  raymarchPick,
+  raymarchSetup,
+} from "./raymarch-scene.ts"
 
 const WIDTH: i32 = 960
 const HEIGHT: i32 = 540
@@ -73,13 +84,13 @@ const CLOCK = new Float64Array(2)
 // The arena the hooks outside draw hold, for --held: [0] the scene hooks
 // run; the most [1] a step held after gfxReadInput, [2] the scene hook, [3]
 // the post hook and [4] gfxReadInput itself, whose input std/gfx allocates;
-// [5] the input events the steps read, [6] 1 under --drive, [7] its steps,
-// and of what the steps read, [8] the key events, [9] the mouse events and
-// [10] the steps a touch was down in.
+// [5] the input events the steps read, [6] 1 under --drive and [7] its
+// steps. What each input path did is counted by raymarch-scene.ts in the
+// branch that does it, and read with raymarchCount.
 // Each is the arena mark at the hook's end less the one at its start: a
 // hook that reads Arena.mark gets no arena scope of its own, so what its
 // body allocates, and what a callee returns to it, is still held at its end.
-const HELD = new Float64Array(11)
+const HELD = new Float64Array(8)
 const HELD_SCENES: i32 = 0
 const HELD_STEP: i32 = 1
 const HELD_SCENE: i32 = 2
@@ -88,9 +99,6 @@ const HELD_READ: i32 = 4
 const HELD_EVENTS: i32 = 5
 const DRIVE: i32 = 6
 const DRIVE_STEP: i32 = 7
-const HELD_KEYS: i32 = 8
-const HELD_MICE: i32 = 9
-const HELD_TOUCHES: i32 = 10
 
 /** The drag's pointer `t` moves into it, from the left of the frame to the right. */
 const dragX = (t: i32): i32 => 40 + t * 40
@@ -121,24 +129,6 @@ const drive = (): void => {
     gfxPushInput(GFX_EVENT_TOUCH, 1, 0, 0, ACTION_MOVE, dragX(t - 6), 60 - t)
   } else if (t === 10) {
     gfxPushInput(GFX_EVENT_TOUCH, 1, 0, 0, ACTION_RELEASE, dragX(4), 50)
-  }
-}
-
-/** Counts the step's key and mouse events, and whether a touch is down, for --held. */
-const counting = (input: GfxInput): void => {
-  for (let i: i32 = 0; i < toI32(input.step.events.length); i++) {
-    const type: i32 = input.step.events[i].type
-    if (type === EVENT_KEY) {
-      HELD[HELD_KEYS] = HELD[HELD_KEYS] + 1.0
-    } else if (type === EVENT_MOUSE) {
-      HELD[HELD_MICE] = HELD[HELD_MICE] + 1.0
-    }
-  }
-  for (let i: i32 = 0; i < toI32(input.touches.length); i++) {
-    if (input.touches[i].down) {
-      HELD[HELD_TOUCHES] = HELD[HELD_TOUCHES] + 1.0
-      return
-    }
   }
 }
 
@@ -182,7 +172,6 @@ const tick = (): void => {
   const input = gfxReadInput()
   holding(HELD_READ, read)
   HELD[HELD_EVENTS] = HELD[HELD_EVENTS] + toF64(input.step.events.length)
-  counting(input)
   const start = Arena.mark()
   demoInput(input)
   hudInput(input)
@@ -318,7 +307,7 @@ export const main = (): i32 => {
   demoReport("raymarch")
   if (held) {
     console.log(
-      `{"stepArenaBytes":${HELD[HELD_STEP]},"sceneArenaBytes":${HELD[HELD_SCENE]},"postArenaBytes":${HELD[HELD_POST]},"readArenaBytes":${HELD[HELD_READ]},"events":${HELD[HELD_EVENTS]},"keyEvents":${HELD[HELD_KEYS]},"mouseEvents":${HELD[HELD_MICE]},"touchSteps":${HELD[HELD_TOUCHES]},"driveSteps":${HELD[DRIVE_STEP]},"scenes":${HELD[HELD_SCENES]}}`
+      `{"stepArenaBytes":${HELD[HELD_STEP]},"sceneArenaBytes":${HELD[HELD_SCENE]},"postArenaBytes":${HELD[HELD_POST]},"readArenaBytes":${HELD[HELD_READ]},"events":${HELD[HELD_EVENTS]},"keyPicks":${raymarchCount(RAYMARCH_KEY_PICKS)},"mouseDrags":${raymarchCount(RAYMARCH_MOUSE_DRAGS)},"touchSteps":${raymarchCount(RAYMARCH_TOUCH_STEPS)},"driveSteps":${HELD[DRIVE_STEP]},"scenes":${HELD[HELD_SCENES]}}`
     )
   }
   if (grid && app.offscreen) {

@@ -908,21 +908,39 @@ signed-distance function. The scene and the demo are original.
   hash of its cell (no `sin` hash, so lavapipe and Metal agree). Smooth
   minimums join the pillars and walls to the floor and the roof to its
   pillars. A sun circling with the clock lights it with soft shadows, five
-  ambient-occlusion samples, floor reflections with a Fresnel term, fog and
-  a filmic tone curve; alpha is the ray's distance over the far plane, 1 for
-  the sky.
+  ambient-occlusion samples and floor reflections with a Fresnel term; alpha
+  is the ray's distance over the far plane, 1 for the sky.
+- **The look (S14b).** The sky carries a glow and a halo around the sun
+  (powers of its cosine to the ray) and a hard-edged disc. The fog is
+  inscattered: its colour runs from a cool grey away from the sun to the
+  sun's warm one toward it, and a height fog, integrated in closed form along
+  the ray over a density falling off with height, thickens it near the
+  floor. The march keeps its closest approach to the gilt balls, one `min` a
+  step, so each march's miss distance gives an edge glow for free: preset 1
+  pays nothing more than that `min`. `tone()` follows the filmic curve with
+  a warm/teal split by luminance, a vignette and an interleaved-gradient
+  dither of half a level; it reads only the colour, so alpha, the ink's
+  depth, is as before.
 - **A frame.** One 16-float `gfxUniform` write and one `gfxDraw(shader, 3)`
   into `GFX_TARGET_SCENE` in the `scene` hook, presented in `post`; one
   shader, no target of its own. Every number lives in the module's typed
-  arrays, so under scripted keys, mouse drags and touch drags (`--drive`)
-  the step, scene and post hooks each hold 0 arena bytes at their end
+  arrays, so under scripted keys, mouse drags and touch drags (`--drive`, a
+  12-step cycle: a key press and release, a mouse press, three moves and a
+  release, a touch press, three moves and a release) the step, scene and
+  post hooks each hold 0 arena bytes at their end
   (`--held`), a draw more than 0 and at most 48 with the HUD, and a frame
   leaves none behind; std's `gfxReadInput` record is freed by the loop
   each frame (1440 bytes a step in the recorded run, a printed figure no
   check asserts).
-- **The camera and the presets.** A closed Catmull-Rom spline of 13 points
-  through the arches and over the roofs, 3 seconds a segment; a mouse drag
-  or the first touch adds yaw and pitch, which ease back on release. Keys 1
+- **The camera and the presets.** A closed Catmull-Rom spline of 13 points:
+  from the corridor's start low over the mirrored floor through the arches
+  (2 seconds a segment), up to the roofs, slowly across them (5 seconds a
+  segment), and back down; its segments take their own seconds
+  (`SEGMENTS`). The camera banks into a turn by 0.55 of the heading's change
+  over the next 0.4 of a segment, at most 0.4 radians either way, and the
+  shader rolls its basis by that angle (`u[0].z`). `--time 2` stands at the
+  first arch, low over the floor. A mouse drag or the first touch adds yaw
+  and pitch, which ease back on release. Keys 1
   to 4 (and `--preset`) pick 48, 80, 128 or 200 march steps with 8, 16, 24
   or 48 shadow samples and 0, 1, 1 or 2 bounces; 3 is the default.
 - **Resolution.** The demo sets `dynamicResolution`, so S9's controller
@@ -960,8 +978,11 @@ signed-distance function. The scene and the demo are original.
   ink grid within 40 (half against full resolution, not GPU against GPU,
   so not the styles' 3), while a build with the scene's scale dropped, and
   one whose chain passes scale their size by `gfxPassScale()`, must each
-  miss it; 600 frames with the HUD under scripted input read key events,
-  mouse events and a touch, leave no arena bytes behind, hold more than 0
+  miss it; 600 frames with the HUD under scripted input pick a preset by
+  key, start a mouse drag and turn the view by touch, each counted by
+  `raymarchCount` in the `raymarchInput` branch that does it (a build whose
+  keys pick no preset must read events and count 0 picks), leave no arena
+  bytes behind, hold more than 0
   and at most 48 a draw and 0 at the end of each hook, while a build with
   a second `SpriteBatch` and `Camera2D` must hold more than 48 a draw and
   builds whose step, scene or post hook makes a string list more than 0
