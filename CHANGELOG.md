@@ -16,6 +16,39 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.56.0] - 2026-12-04
+
+### Added
+
+- checker: The class tag, context, timestamp and chain queries ([#2700](https://github.com/amritk/nish/pull/2700))
+- checker: WP67 S3 — render a cause chain (errorChain, errorText, toLogJson, toPublic) ([#2707](https://github.com/amritk/nish/pull/2707))
+- runtime: WP67 S4 — expect prints the error and every cause ([#2727](https://github.com/amritk/nish/pull/2727))
+
+### Fixed
+
+- runtime: Widen pollWaitBatch's slice sum and correct the batch window's records ([#2705](https://github.com/amritk/nish/pull/2705))
+- codegen: Store into an inline element where the right side left it ([#2706](https://github.com/amritk/nish/pull/2706))
+
+### Performance
+
+- runtime: One-compare cursor handle lookup and an inline index-rowid read ([#2690](https://github.com/amritk/nish/pull/2690))
+- interop: Read bench/sqlite and a contest-shaped feed with Cursor.withRecord ([#2695](https://github.com/amritk/nish/pull/2695))
+
+### Changed
+
+- interop: Make the gfx demo style chain a module every demo uses ([#2698](https://github.com/amritk/nish/pull/2698))
+
+### Documentation
+
+- Plan lazy HTTP/2 stream state for h2c by preface (WP39 G7) ([#2704](https://github.com/amritk/nish/pull/2704))
+- plan: Plan WP97, Nish in Vite apps and Vite-based frameworks ([#2725](https://github.com/amritk/nish/pull/2725))
+- Plan post-quantum key exchange in TLS and a 2048-bit RSA floor ([#2715](https://github.com/amritk/nish/pull/2715))
+
+### Tests
+
+- sqlite: Pin "no warning" for the SQLITE_OMIT_UTF16 opt-in build ([#2729](https://github.com/amritk/nish/pull/2729))
+
+
 ## [0.55.0] - 2026-12-02
 
 ### Breaking changes
@@ -2708,3 +2741,4 @@ file per release, and each release's notes and downloads are on the
 [0.53.0]: https://github.com/amritk/nish/releases/tag/v0.53.0
 [0.54.0]: https://github.com/amritk/nish/releases/tag/v0.54.0
 [0.55.0]: https://github.com/amritk/nish/releases/tag/v0.55.0
+[0.56.0]: https://github.com/amritk/nish/releases/tag/v0.56.0
