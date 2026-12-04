@@ -45,8 +45,8 @@
 //                    of each cell's mean `r,g,b`, a row a line (offscreen only)
 //
 // Under `--bench` with no `--grid`, a line after the bench line gives the
-// count the run ended at, the least it drew and the most:
-// `count 262144, least 65536, most 524288`.
+// count the run ended at, the least it drew, the most, and the frame it last
+// moved at: `count 262144, least 65536, most 524288, moved 40`.
 //
 // Under `--time T` every frame seeds the particles again and steps them
 // TIME_STEPS times at the clock T, so every frame is the same picture.
@@ -55,6 +55,9 @@
 // 60 Hz default, in place of the clock and the display, so the automatic
 // count moves the same on every device. `--frame-stall MS/EVERY` then reads
 // every EVERY-th frame as taking MS instead, a stall the count must ride out.
+// `--frame-cost MS` reads each frame as MS for every AUTO_START particles
+// drawn, a frame the particles' count sets, as on a machine whose only
+// device is its CPU: the count must settle where that frame fits.
 //
 //   NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/particles.ts --link build/particles
 //   ./build/particles --windowed
@@ -203,7 +206,7 @@ const DRAW_SPRITES: f64 = 1.0
 const IDS = new Int32Array(9)
 
 // The run's state, by the indices below.
-const STATE = new Float64Array(21)
+const STATE = new Float64Array(23)
 const COUNT: i32 = 0
 const CAP: i32 = 1
 const MODE: i32 = 2
@@ -234,6 +237,10 @@ const STALL_EVERY: i32 = 18
 const DROP_MS: i32 = 19
 // The most particles the automatic count drew, for `--bench`'s count line.
 const MOST: i32 = 20
+// The frame time `--frame-cost` gives each AUTO_START particles, or 0 for none.
+const FRAME_COST: i32 = 21
+// The frame the automatic count last moved at, for `--bench`'s count line.
+const MOVED: i32 = 22
 
 // The frame times of the automatic count's window, its settled frames in
 // order from 0.
@@ -367,7 +374,12 @@ const scene = (alpha: f64): void => {
     const stalled: boolean =
       STATE[STALL_EVERY] > 0.0 &&
       Math.floor((STATE[FRAME] + 1.0) / STATE[STALL_EVERY]) * STATE[STALL_EVERY] === STATE[FRAME] + 1.0
-    let ms: f64 = STATE[FRAME_MS] > 0.0 ? STATE[FRAME_MS] : frameTimeMs()
+    let ms: f64 =
+      STATE[FRAME_MS] > 0.0
+        ? STATE[FRAME_MS]
+        : STATE[FRAME_COST] > 0.0
+          ? (STATE[FRAME_COST] * STATE[COUNT]) / toF64(AUTO_START)
+          : frameTimeMs()
     if (stalled) {
       ms = STATE[STALL_MS]
     }
@@ -488,11 +500,15 @@ const autoStep = (ms: f64): void => {
   if ((sum < AUTO_WINDOW_MS && measured < toF64(AUTO_WINDOW_MAX)) || measured < 3.0) {
     return
   }
-  const hz: f64 = STATE[FRAME_MS] === 0.0 && frameRefreshHz() > 0.0 ? frameRefreshHz() : HZ_DEFAULT
+  const synthetic: boolean = STATE[FRAME_MS] > 0.0 || STATE[FRAME_COST] > 0.0
+  const hz: f64 = !synthetic && frameRefreshHz() > 0.0 ? frameRefreshHz() : HZ_DEFAULT
   const typical: f64 = windowMedian(toI32(measured))
   const next: f64 = held(STATE[COUNT], autoCount(STATE[COUNT], typical, 1000.0 / hz, STATE[CAP]), typical)
   STATE[AUTO_SUM] = 0.0
   STATE[AUTO_FRAMES] = next === STATE[COUNT] ? AUTO_SETTLE : 0.0
+  if (next !== STATE[COUNT]) {
+    STATE[MOVED] = STATE[FRAME]
+  }
   STATE[COUNT] = next
   STATE[LEAST] = Math.min(STATE[LEAST], next)
   STATE[MOST] = Math.max(STATE[MOST], next)
@@ -675,6 +691,15 @@ export const main = (): i32 => {
     }
     STATE[FRAME_MS] = ms
   }
+  const costText = flagValue(args, "--frame-cost")
+  if (costText !== "") {
+    const cost = Number(costText)
+    if (!(cost > 0.0 && cost <= 1000.0)) {
+      console.error(`--frame-cost takes milliseconds, more than 0 up to 1000, not ${costText}`)
+      return 2
+    }
+    STATE[FRAME_COST] = cost
+  }
   const stallText = flagValue(args, "--frame-stall")
   if (stallText !== "") {
     const slash: i32 = stallText.indexOf("/")
@@ -722,7 +747,7 @@ export const main = (): i32 => {
   if (grid && app.offscreen) {
     console.log(gridOf(app.pixels, toF64(app.width), toF64(app.height)))
   } else if (flagValue(args, "--bench") !== "") {
-    console.log(`count ${STATE[COUNT]}, least ${STATE[LEAST]}, most ${STATE[MOST]}`)
+    console.log(`count ${STATE[COUNT]}, least ${STATE[LEAST]}, most ${STATE[MOST]}, moved ${STATE[MOVED]}`)
   }
   return 0
 }

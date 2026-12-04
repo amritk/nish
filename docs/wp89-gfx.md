@@ -1266,15 +1266,19 @@ chain.ts's neon style. The WGSL and the uniform packing are in
     above that band (Metal ran it at 619 fps), 600 automatic frames must
     instead raise it above 2^18 at some frame, and the build whose count
     never moves must fail that. The run may end lower: a shared runner that
-    slows after the raise lowers it again, as the count must. The count is chosen before the frame picks
+    slows after the raise lowers it again, as the count must. That live
+    check proves only that the count follows a real device's speed upward;
+    it does not prove that the count settles, which the synthetic runs
+    below pin on every runner alike. The count is chosen before the frame picks
     its draw, so the splat moves it the same way; on lavapipe the splat
     already holds 2^18, so only the sprites can show the fall there. The
     controller is also checked apart from any device's speed: the test-only
     `--frame-ms MS` reads every frame as taking MS against 60 Hz, and the
-    line after the `--bench` line, `count N, least M, most K`, must show that an
-    in-band 16 ms never lowers the count from 2^18 in 120 frames, a slow
-    40 ms lowers it, and a fast 5 ms raises it to the cap of 2^21 and no
-    further in 240. A window moves the count by its median frame, not its
+    line after the `--bench` line, `count N, least M, most K, moved F` (F
+    the frame the count last moved at), must show that an in-band 16 ms
+    never lowers the count from 2^18 in 120 frames, a slow 40 ms lowers it,
+    and a fast 5 ms raises it to the cap of 2^21 and no further, with no
+    move in the last 300 of 600 frames. A window moves the count by its median frame, not its
     mean, so stalls among fast frames do not lower it (Metal's automatic
     run at a 194 fps median fell to 1,024 on its slow frames under the
     mean): 5 ms frames with `--frame-stall 200/10`, a 200 ms frame every
@@ -1282,10 +1286,21 @@ chain.ts's neon style. The WGSL and the uniform packing are in
     build that reads each frame as twice as slow must fail the first, one
     whose count never moves the third, and one that takes the window's
     mean the stalled run. A drop that does not speed the frame is not
-    repeated: 120 frames at 40 ms must lower the count once and hold it
-    above a quarter of 2^18 (Metal's automatic run, its runner stalling,
-    fell to 1,024 by repeated drops), and a build that lowers again after
-    such a drop must fail that run.
+    repeated: 600 frames at 40 ms must lower the count once and hold it
+    above a quarter of 2^18, with no move in the last 300 (Metal's
+    automatic run, its runner stalling, fell to 1,024 by repeated drops),
+    and a build that lowers again after such a drop must fail that run.
+    The test-only `--frame-cost MS` reads each frame as MS for every 2^18
+    particles drawn, a frame the count sets, as on a machine whose only
+    device is its CPU, so these runs show that the count settles. At 5 ms
+    the count must rise into the 11.7 to 18.3 ms band (742,400, at
+    14.2 ms) and not move in the last 300 of 600 frames; a build that
+    doubles or quarters the count instead of moving it toward its aim
+    overshoots the band each way and must fail that. At 1,000 ms, a
+    machine 60 times too slow for 2^18, the count must fall to where its
+    frame fits (4,096, at 15.6 ms) and stay there for the last 300 of 600
+    frames; a build that holds after a drop that did speed the frame stops
+    at 65,536 and must fail that.
 
 ## Stages
 

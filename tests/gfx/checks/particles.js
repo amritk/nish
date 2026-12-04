@@ -158,29 +158,68 @@ const AUTO_START = 262144
 const AUTO_CAP = 2097152
 // The most one window lowers the count by: the demo's AUTO_DOWN.
 const AUTO_DOWN = 0.25
+// The frames at a run's end in which a settled count must not move: at the
+// 14 ms frame a settled `--frame-cost` run draws, about 16 windows.
+const AUTO_QUIET = 300
+const AUTO_SETTLED_FRAMES = "600"
+// The 60 Hz band in ms, the demo's AUTO_LOW and AUTO_HIGH of 16.7 ms.
+const AUTO_BAND = [(1000 / 60) * 0.7, (1000 / 60) * 1.1]
+/** Whether `--frame-cost` of `cost` ms per AUTO_START particles puts `count`'s frame in the band. */
+const fits = (cost, count) => {
+  const ms = (cost * count) / AUTO_START
+  return ms >= AUTO_BAND[0] && ms <= AUTO_BAND[1]
+}
+/** Whether a run of `frames` frames last moved its count before its last AUTO_QUIET. */
+const quiet = (frames, moved) => moved <= Number(frames) - AUTO_QUIET
+// Each run: its name, its frames, its synthetic frame flags, and what its
+// count line (count, least, most, the frame it last moved at) must show.
 const AUTO_STEPS = [
   [
     "an in-band frame never lowers it",
-    "16",
     "120",
+    ["--frame-ms", "16"],
     (count, least) => least >= AUTO_START && count === AUTO_START,
   ],
-  ["a slow frame lowers it", "40", "120", (_count, least) => least < AUTO_START],
-  [`a fast frame raises it to ${AUTO_CAP} and no further`, "5", "240", (count) => count === AUTO_CAP],
+  ["a slow frame lowers it", "120", ["--frame-ms", "40"], (_count, least) => least < AUTO_START],
+  [
+    `a fast frame raises it to ${AUTO_CAP}, no further, and holds it there for the last ${AUTO_QUIET} of ${AUTO_SETTLED_FRAMES} frames`,
+    AUTO_SETTLED_FRAMES,
+    ["--frame-ms", "5"],
+    (count, _least, _most, moved) => count === AUTO_CAP && quiet(AUTO_SETTLED_FRAMES, moved),
+  ],
   [
     "a fast frame with a 200 ms stall every 10 frames still raises it",
-    "5",
     "240",
+    ["--frame-ms", "5", "--frame-stall", "200/10"],
     (count, least) => least >= AUTO_START && count === AUTO_CAP,
-    ["--frame-stall", "200/10"],
   ],
   // A frame the particles do not cost, as a stalled runner's: the first drop
   // does not speed it, so the count holds there and never falls to its floor.
   [
-    "a slow frame that lowering does not speed lowers it once",
-    "40",
-    "120",
-    (count, least) => least < AUTO_START && least > AUTO_START * AUTO_DOWN && count === least,
+    `a slow frame that lowering does not speed lowers it once and holds it for the last ${AUTO_QUIET} of ${AUTO_SETTLED_FRAMES} frames`,
+    AUTO_SETTLED_FRAMES,
+    ["--frame-ms", "40"],
+    (count, least, _most, moved) =>
+      least < AUTO_START && least > AUTO_START * AUTO_DOWN && count === least && quiet(AUTO_SETTLED_FRAMES, moved),
+  ],
+  // A frame the count sets, as a CPU-only machine's: 5 ms for AUTO_START is
+  // under the band, so the count climbs, past where a doubling overshoots
+  // it, and settles where its frame fits (742400, at 14.2 ms).
+  [
+    `a frame of 5 ms per ${AUTO_START} particles raises it into the band and holds it there for the last ${AUTO_QUIET} of ${AUTO_SETTLED_FRAMES} frames`,
+    AUTO_SETTLED_FRAMES,
+    ["--frame-cost", "5"],
+    (count, least, _most, moved) =>
+      least === AUTO_START && fits(5, count) && quiet(AUTO_SETTLED_FRAMES, moved),
+  ],
+  // A machine 60 times too slow for AUTO_START: each drop speeds the frame,
+  // so the count keeps falling, to the floor where it fits (4096, at
+  // 15.6 ms), and stays there.
+  [
+    `a frame of 1000 ms per ${AUTO_START} particles lowers it to where it fits and holds it there for the last ${AUTO_QUIET} of ${AUTO_SETTLED_FRAMES} frames`,
+    AUTO_SETTLED_FRAMES,
+    ["--frame-cost", "1000"],
+    (count, least, _most, moved) => count === least && fits(1000, count) && quiet(AUTO_SETTLED_FRAMES, moved),
   ],
 ]
 // The automatic count that reads each frame as twice what it took: an
@@ -197,6 +236,18 @@ const AUTO_MEAN = ["windowMedian(toI32(measured))", "sum / measured"]
 // The automatic count that lowers again after a drop that did not speed the
 // frame: a slow frame the particles do not cost then walks it to its floor.
 const AUTO_UNHELD = ["AUTO_WORSE) {\n    return count\n", "AUTO_WORSE) {\n    return next\n"]
+
+// The automatic count moved by a fixed doubling or quartering, not toward
+// the frame it aims at: a frame the count sets then overshoots the band each
+// way and the count never settles.
+const AUTO_BANG = [
+  "Math.min(Math.max((periodMs * AUTO_AIM) / frameMs, AUTO_DOWN), AUTO_UP)",
+  "frameMs < periodMs ? AUTO_UP : AUTO_DOWN",
+]
+
+// The automatic count that holds after any drop, even one that sped the
+// frame: a machine too slow for the start then stops above where it fits.
+const AUTO_OVERHELD = ["frameMs >= last * AUTO_HELPED && ", "frameMs >= 0.0 && "]
 
 // The demo's frame without the clear dispatch: the sums keep the frames
 // before, so the third frame is brighter than its golden.
@@ -296,15 +347,16 @@ const autoRuns = (exe, draw = AUTO_DRAW) =>
     run(exe, ["--offscreen", "--size", "320x180", "--frames", frames, "--bench", "0", ...draw, ...extra])
   )
 
-/** The count a run's count line (`count N, least M, most K`) says it ended at, the least and the most it drew, or null when there is none. */
+/** The count a run's count line (`count N, least M, most K, moved F`) says it ended at, the least and the most it drew and the frame it last moved at, or null when there is none. */
 const countsOf = (ran) => {
-  const found = /^count (\d+), least (\d+), most (\d+)$/m.exec(ran?.stdout ?? "")
-  return found ? [Number(found[1]), Number(found[2]), Number(found[3])] : null
+  const found = /^count (\d+), least (\d+), most (\d+), moved (\d+)$/m.exec(ran?.stdout ?? "")
+  return found ? [1, 2, 3, 4].map((i) => Number(found[i])) : null
 }
 
-/** Each of AUTO_STEPS run on `exe` under the splat: its name, its count line and whether that line shows what it must. */
-const stepRuns = (exe) =>
-  AUTO_STEPS.map(([name, ms, frames, holds, extra = []]) => {
+/** AUTO_STEPS (or only those at `only`) run on `exe` under the splat: each one's name, count line and whether that line shows what it must. */
+const stepRuns = (exe, only = AUTO_STEPS.map((_, i) => i)) =>
+  only.map((i) => {
+    const [name, frames, flags, holds] = AUTO_STEPS[i]
     const ran = run(exe, [
       "--offscreen",
       "--size",
@@ -315,18 +367,16 @@ const stepRuns = (exe) =>
       "0",
       "--draw",
       "splat",
-      "--frame-ms",
-      ms,
-      ...extra,
+      ...flags,
     ])
     const counts = ran.status === 0 ? countsOf(ran) : null
     return {
       name,
       line: counts
-        ? `--frame-ms ${ms}${extra.length > 0 ? ` ${extra.join(" ")}` : ""}: count ${counts[0]}, least ${counts[1]}`
+        ? `${flags.join(" ")}: count ${counts[0]}, least ${counts[1]}, most ${counts[2]}, moved ${counts[3]}`
         : null,
       ran,
-      ok: counts !== null && holds(counts[0], counts[1]),
+      ok: counts !== null && holds(...counts),
     }
   })
 
@@ -571,7 +621,7 @@ const demoChecks = ({ check, skip, shown, nish, root, buildDir, prefix }) => {
 const stepChecks = ({ check, shown, nish, root, buildDir, prefix, exe }) => {
   for (const step of stepRuns(exe)) {
     check(
-      `gfx: examples/gfx/demos/particles.ts's automatic count under --frame-ms: ${step.name}`,
+      `gfx: examples/gfx/demos/particles.ts's automatic count under a synthetic frame: ${step.name}`,
       step.ok,
       step.line ?? shown(step.ran)
     )
@@ -581,19 +631,21 @@ const stepChecks = ({ check, shown, nish, root, buildDir, prefix, exe }) => {
     ["never moves", AUTO_STILL, 2, "particles-still-steps"],
     ["takes its window's mean frame", AUTO_MEAN, 3, "particles-mean-steps"],
     ["lowers again after a drop that did not help", AUTO_UNHELD, 4, "particles-unheld-steps"],
+    ["doubles or quarters it, not toward its aim", AUTO_BANG, 5, "particles-bang-steps"],
+    ["holds after a drop that helped", AUTO_OVERHELD, 6, "particles-overheld-steps"],
   ]) {
     const mutantDir = path.join(buildDir, dir)
     const applied = mutateDemos(root, mutantDir, "particles.ts", [edit])
     const mutantExe = path.join(buildDir, `${dir}-exe`)
     const built = applied ? link(nish, root, prefix, path.join(mutantDir, "particles.ts"), mutantExe) : null
-    const runs = built?.status === 0 ? stepRuns(mutantExe) : null
+    const runs = built?.status === 0 ? stepRuns(mutantExe, [step]) : null
     let detail = "the mutation's text is not in particles.ts exactly once"
     if (applied) {
       detail = runs ? runs.map((r) => r.line ?? shown(r.ran)).join("\n") : shown(built)
     }
     check(
       `gfx: examples/gfx/demos/particles.ts with an automatic count that ${what} fails "${AUTO_STEPS[step][0]}"`,
-      runs !== null && runs[step].line !== null && !runs[step].ok,
+      runs !== null && runs[0].line !== null && !runs[0].ok,
       detail
     )
   }
