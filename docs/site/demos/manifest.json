@@ -52,7 +52,7 @@
     "examples/gfx/demos/web/sprites.ts": "e35b43af286f713e6d2704fcc4c110674088020033f192bbea4218055f7d8239",
     "examples/gfx/demos/web/styles.ts": "df5efc022662691d6e243a85cd50c3ccf4db91e17bc170f05c6e18e9fc191135",
     "examples/gfx/sprites-game.ts": "de9ce1d93364a60a7c362c10ca1fa2faea0c6a592b27b6244e705bd79d4b1483",
-    "runtime/page-gfx.mjs": "53432b7d99967b750413dddfdba8260b96ce0f3c71e374a26da7da7d59afe190",
+    "runtime/page-gfx.mjs": "51afe4989ed8e458fd9e074ded1019506610a3b2d471e8e4820431a088dce50f",
     "runtime/page.mjs": "30a94f7965d6d44ad58053e4b3d42028c797c1afab5f914a20c63e433ff31d7c",
     "runtime/runtime-wasm.c": "41a763af264a12f953d9d3ef0f56169f504fecbe48f153e813777f176ed7c1b1",
     "scripts/build.sh": "57da3e337383ca3f68eeea2973d9f2caa468d168181765bcd200bb668e553b70",
@@ -80,7 +80,7 @@
   "outputs": {
     "index.html": "0b4c69e92a14d5c633e0c686569fc7327d9a903a688eef533bdc51a5e87a212c",
     "gallery.mjs": "569c572ad0549a578c23db406373a01877775bbb6c98dcce0dcb81f4c32834fb",
-    "nish/page-gfx.mjs": "53432b7d99967b750413dddfdba8260b96ce0f3c71e374a26da7da7d59afe190",
+    "nish/page-gfx.mjs": "51afe4989ed8e458fd9e074ded1019506610a3b2d471e8e4820431a088dce50f",
     "nish/page.mjs": "30a94f7965d6d44ad58053e4b3d42028c797c1afab5f914a20c63e433ff31d7c",
     "raymarch.wasm": "cb3a48a3711dd2c7e92cce9a78f8b9e8dfdd132d8426163ce8f126e2e7a2796e",
     "raymarch.mjs": "e8c3a925eeb9e191db355771541b0f6324de95bdb70f36371b34fa7c5d24574b",
