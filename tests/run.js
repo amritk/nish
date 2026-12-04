@@ -20072,6 +20072,36 @@ if (dealtHere("arrayChecks")) {
         )
         continue
       }
+      // `readFileSync` answers a `Result<string, i32>`, through an out-parameter
+      // `@nish_read_file` fills (`i8**`), a shape the generator below does not
+      // write, so its probe is written out: the `Result` it returns holds the
+      // string the arena must keep.
+      if (builtin === "readFileSync") {
+        const probeSrc = [
+          "export const probe = (arg0: string): Result<string, i32> => {",
+          // biome-ignore lint/suspicious/noTemplateCurlyInString: Nish source text; the template is the program's
+          "  const label = `probe ${arg0}`;",
+          "  console.log(label);",
+          "  return readFileSync(arg0);",
+          "};",
+          "",
+        ].join("\n")
+        const probeTs = path.join(buildDir, "alloc_probe_readFileSync.ts")
+        const probeLl = path.join(buildDir, "alloc_probe_readFileSync.ll")
+        fs.writeFileSync(probeTs, probeSrc)
+        const r = spawnNish([probeTs, "-o", probeLl], { cwd: root, encoding: "utf8" })
+        const ir = r.status === 0 ? fs.readFileSync(probeLl, "utf8") : r.stderr
+        const body = ir.match(/^define [^\n]*@probe\([^\n]*\{\n([\s\S]*?)^\}/m)?.[1] ?? ""
+        check(
+          "readFileSync: a function returning its result keeps the arena (no nish_arena_release before the ret)",
+          r.status === 0 &&
+            body.includes(`@${symbol}(`) &&
+            body.includes("@nish_str_concat(") &&
+            !body.includes("nish_arena_release"),
+          `${probeSrc}\n${ir}`
+        )
+        continue
+      }
       const fn = runtimeByName.get(symbol)
       const returnTypes = nishReturnTypes(fn)
       const arity = stringArity(fn)
