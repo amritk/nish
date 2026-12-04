@@ -1590,8 +1590,8 @@ const stdErrorCauses = () =>
       {
         program: "tests/link/std_term_pixels_cause/main.ts",
         file: "term-pixels.ll",
-        changelog: "break-web builds without --allow-panics",
-        why: "std/term-pixels.ts's Framebuffer constructor and resize floor their array length with a test the prover reads, so the length check and its panic block leave term-pixels.ll, as in std_term_pixels_try",
+        changelog: STD_CAUSES,
+        why: "std/term-pixels.ts moves `Framebuffer.tryResize`'s body into a `pixelsTryResize` helper that takes the name its `Err` starts with, so `tryFramebuffer` returns the resize's own `Err` and term-pixels.ll gains that function and renumbers every line after it",
       },
     ])
 

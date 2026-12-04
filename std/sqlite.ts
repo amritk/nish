@@ -479,8 +479,8 @@ export class Database {
   reopenCursor(cur: Cursor, name: string, columns: string): Result<void, SqliteError> {
     // A cursor whose read has ended is gone already, and its close answers
     // SQLITE_MISUSE: nothing is open to lose either way.
-    // The close's code is read out first so the `SqliteError` below is built
-    // from the code itself: its `code` keeps all the close answered.
+    // The close's code is the whole failure, and the `SqliteError` below
+    // keeps it as its `code`.
     const closed = cur.close()
     const code: i32 = closed.isErr() ? closed.error : SQLITE_OK
     if (code !== SQLITE_OK && code !== SQLITE_MISUSE) {
