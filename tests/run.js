@@ -18957,7 +18957,9 @@ if (dealtHere("arrayChecks")) {
   // `caused by: ` line per further cause, escaped as `errorText` escapes, and
   // stops at a link it has read or after 64 links. Each argument of
   // `res_expect_chain` fails one `expect`; the location's directory is cut,
-  // since it is the path the case was compiled from.
+  // since it is the path the case was compiled from. The `chain` arm puts DEL
+  // in a code and a control byte in a `Failure`'s message and in a cause's
+  // message, so dropping the escape at any of those writes fails the arm.
   if (!only || "res_expect_chain".includes(only) || only === "panics") {
     const chainLl = caseLl("res_expect_chain")
     if (fs.existsSync(chainLl)) {
@@ -18969,7 +18971,7 @@ if (dealtHere("arrayChecks")) {
         steps.push(`STEP: ${i} ${at(40, 9)}`)
       }
       for (const [arm, stdout, stderr] of [
-        ["chain", "", `load user: NOT_FOUND: no user ${at(29, 16)}\ncaused by: DbError: disk\\x01 gone\n`],
+        ["chain", "", `load user: NOT\\x7fFOUND: no\\x02user ${at(29, 16)}\ncaused by: DbError: disk\\x01 gone\n`],
         ["long", "7\n", `long chain: ${steps.join("\ncaused by: ")}\n(cause chain truncated)\n`],
         ["loop", "7\n70\n", "looped: Loop: again\ncaused by: Loop: again\n(cause chain truncated)\n"],
         ["string", "7\n70\n2\n", "read text: tab\\x09here\n"],

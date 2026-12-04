@@ -20654,8 +20654,8 @@ class tag, to `@nish_panic_chain`. The runtime prints `open db: ` and the
 first link, then one `caused by: ` line per further link: a link whose
 `name` pointer is the `Failure` tag renders as `CODE: message (location)`,
 any other as `name: message`. It escapes control bytes as `\xHH`, stops at a
-link it has printed or after 64, and writes from the stack, so it allocates
-nothing. A `string` or string-enum error passes its text in the second word
+link it has printed or after 64, and writes from the stack, so the printing
+allocates nothing (a computed message is built before the call). A `string` or string-enum error passes its text in the second word
 and `null` for the head and tag.
 
 <!-- cookbook:begin err-expect-chain -->

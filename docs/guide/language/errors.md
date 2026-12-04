@@ -515,8 +515,12 @@ caused by: IoError: No such file or directory
 A `Failure` prints as `CODE: message (location)`, any other error class as
 `name: message`, and a `string` or string-enum error as its text. Control
 bytes print as `\xHH`, and a chain that loops or runs past 64 links ends with
-`(cause chain truncated)`. Printing allocates nothing, so it works even when
-memory has run out.
+`(cause chain truncated)`. The printing allocates nothing, so a literal
+message still reaches stderr when memory has run out; a message built with a
+template or `+` is built first, and that does allocate. An error that is
+neither text nor an error object, such as the `i32` of a `Result<T, i32>`,
+prints the message alone, and so does `expect` in a program built with
+`--emit-ts`.
 
 A few calls end the process when the system under them fails, and the default
 refuses them the same way: a `scopeWithStack` call from `nish/threads`, whose

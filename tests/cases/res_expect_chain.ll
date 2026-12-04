@@ -15,7 +15,7 @@
 
 @.errname.DbError = linkonce_odr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"DbError\00" }, align 8
 @.str.0 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"disk\01 gone\00" }, align 8
-@.str.1 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"no user\00" }, align 8
+@.str.1 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"no\02user\00" }, align 8
 @.str.2 = private unnamed_addr constant { i64, [38 x i8] } { i64 37, [38 x i8] c"tests/cases/res_expect_chain.ts:29:16\00" }, align 8
 @.str.3 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"0\00" }, align 8
 @.str.4 = private unnamed_addr constant { i64, [38 x i8] } { i64 37, [38 x i8] c"tests/cases/res_expect_chain.ts:38:11\00" }, align 8
@@ -42,7 +42,7 @@
 @.enumstr.Reason = private unnamed_addr constant [2 x i8*] [i8* bitcast ({ i64, [5 x i8] }* @.str.20 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.21 to i8*)], align 8
 @.str.22 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"class\00" }, align 8
 @.str.23 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"open db\00" }, align 8
-@.str.24 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"NOT_FOUND\00" }, align 8
+@.str.24 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"NOT\7FFOUND\00" }, align 8
 @.str.25 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"STEP\00" }, align 8
 @.enumstr.Code = private unnamed_addr constant [2 x i8*] [i8* bitcast ({ i64, [10 x i8] }* @.str.24 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.25 to i8*)], align 8
 @.errcode.Code = linkonce_odr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"Code\00" }, align 8

@@ -652,12 +652,13 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   bytes to the core runtime's `.text` at `-Oz` (2,094 → 2,587), raised in
   `tests/runtime-budgets.js` with `docs/wp7-runtime.md`'s row;
   `tests/cases/res_expect_chain` pins stderr and exit status per arm, and
-  `docs/security/error-render.md` records the panic (ERRR-3, ERRR-4).
+  `docs/security/error-render.md` records the panic (ERRR-3 to ERRR-6).
   **Deviations.** Under `--target wasm32` with a host, the plan's "each
   piece a `nish_write`" does not hold: `nish_host_panic` throws on its first
   call, so `runtime/runtime-wasm.c` gathers the pieces into one static
   4096-byte buffer, cut at its end, and sends one `NISH_PANIC_MESSAGE`; it
-  still allocates nothing. A wasm32 build without a host traps, as its
+  its printing still allocates nothing (a computed message is built before
+  the call, ERRR-5). A wasm32 build without a host traps, as its
   `nish_panic` does. `--emit-ts` is unchanged: `Result.expect` in
   `runtime/core/result.mjs` still calls `panic(message)` and prints the
   message alone, outside this stage's files; a follow-up can render the

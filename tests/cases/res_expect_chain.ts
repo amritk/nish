@@ -5,7 +5,7 @@
 // before or after 64 links and prints `(cause chain truncated)`. With no
 // argument every `expect` meets an `Ok`; tests/run.js runs each failing arm
 // by its argument and reads stderr and the exit status.
-enum Code { NotFound = "NOT_FOUND", Step = "STEP" }
+enum Code { NotFound = "NOT\u007fFOUND", Step = "STEP" }
 
 enum Reason { Busy = "busy", Odd = "odd\u001bcode" }
 
@@ -26,7 +26,7 @@ class Loop implements Error {
 
 const lookup = (fail: boolean): Result<i32, Failure<Code>> => {
   if (fail) {
-    return Err(Failure.from(new DbError("disk\u0001 gone"), Code.NotFound, "no user"));
+    return Err(Failure.from(new DbError("disk\u0001 gone"), Code.NotFound, "no\u0002user"));
   }
   return Ok(7);
 };
