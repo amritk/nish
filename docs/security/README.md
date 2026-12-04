@@ -59,9 +59,9 @@ the record that found it. The notes below the table name each such finding.
 | `nish/bytes` runs and `copyBytes` | [bytes.md](bytes.md) | `runtime/runtime-bytes.c` (with `nish_json_put_string`'s walks), `std/bytes.ts`; their lowering in `src/kernels.ts` and `src/emit-arrays.ts`; the N-API array argument in `src/interop-napi.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 |
 | Browser host | [runtime-browser.md](runtime-browser.md) | `runtime/browser.mjs`, `runtime/browser.d.ts`, `runtime/core/host.mjs` | 0 / 0 / 1 / 1 | 0 / 0 / 0 / 0 ¹⁵ |
 | `--sandbox` | [sandbox.md](sandbox.md) | `runtime/runtime-sandbox.c`; the wrapper and the scope constants in `src/emit.ts`; the flag, its refusals and the directory scopes in `src/compile.ts`, `src/options.ts`; the `ffi` widening in `src/compilation.ts`; the spawn handed to the sandbox in `runtime/runtime-os.c` | 0 / 1 / 0 / 0 | 0 / 0 / 0 / 0 |
-| io_uring ring layer | [net-uring.md](https://github.com/amritk/nish/blob/main/docs/security/net-uring.md) | `runtime/runtime-uring.c`; the ring slot layer in `runtime/runtime-net.c` | 0 / 2 / 11 / 17 | 0 / 0 / 0 / 5 ³⁸ |
+| io_uring ring layer | [net-uring.md](https://github.com/amritk/nish/blob/main/docs/security/net-uring.md) | `runtime/runtime-uring.c`; the ring slot layer in `runtime/runtime-net.c` | 0 / 2 / 11 / 18 | 0 / 0 / 0 / 5 ³⁸ |
 | Shared memory between processes | [shm.md](shm.md) | `runtime/runtime-shm.c`, `std/sync/shm.ts`, `std/sync/ring.ts`, `src/shm-window.ts`, `src/emit-shm-window.ts` | 0 / 0 / 1 / 3 | 0 / 0 / 0 / 1 |
-| SQLite amalgamation and `nish/sqlite` | [sqlite.md](sqlite.md) | `runtime/sqlite/sqlite3.c`, `runtime/sqlite/sqlite3.h`, `runtime/sqlite/nish-sqlite.c`, `std/sqlite.ts` | 0 / 0 / 0 / 1 | 0 / 0 / 0 / 1 |
+| SQLite amalgamation and `nish/sqlite` | [sqlite.md](sqlite.md) | `runtime/sqlite/sqlite3.c`, `runtime/sqlite/sqlite3.h`, `runtime/sqlite/nish-sqlite.c`, `std/sqlite.ts` | 0 / 0 / 0 / 1 | 0 / 0 / 0 / 2 |
 | A dependency's capabilities | [capabilities.md](capabilities.md) | `src/compilation.ts` (`readCapabilityPolicy`, `refuseDependencyCapabilities`), `src/capability-report.ts` (`dependencyPackages`, `dependencyMasks`, `dependencyWitness`), `src/manifest.ts` (`manifestReadGrants`); the grant arguments (`grantArgument`, `refuseNarrowGrants`, `narrowSandbox` in `src/compilation.ts`, `literalReaches` in `src/capability-report.ts`) | 0 / 0 / 0 / 0 | 0 / 0 / 1 / 0 ¹⁶ |
 | A package's C link | [package-link.md](package-link.md) | `src/manifest.ts` (`manifestNish`'s `link` key, `manifestLink`, `manifestReadLinkObject`, `manifestReadLinkList`, `manifestReadLinkGrants`, `manifestLinkLibrary`, `manifestPrintableAscii`, `manifestLinkSourceProblem`), `src/compile.ts` (`readLinkSet`, `linkPackages`, `refuseUngranted`, `addLinkRequest`, `readLinkIncludes`, `linkProgram`), `src/run-cache.ts` (`LinkSet`, `makeRulePaths`, `linkSetLines`, `runCacheKey`), `scripts/build.sh` (`--link-lib`, `--link-source`, `--link-depends`) | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 ³⁰ |
 | PostgreSQL client, its handler carrier and async pool | [postgres.md](postgres.md) | `std/net/postgres.ts`, `std/net/postgres-carrier.ts`, `std/net/postgres-async.ts`, `std/crypto/scram.ts` | 0 / 0 / 10 / 8 | 0 / 0 / 0 / 1 ¹⁷ |
@@ -83,10 +83,10 @@ the record that found it. The notes below the table name each such finding.
 | Header import, `nish c-import` | [c-import.md](c-import.md) | `src/c-import.ts`, `src/c-import-model.ts`, `src/c-import-json.ts`; the NL3062 data-model refusal in `src/compilation.ts` | 0 / 0 / 3 / 5 | 0 / 0 / 0 / 1 ³¹ |
 | Protobuf wire format | [protobuf.md](https://github.com/amritk/nish/blob/main/docs/security/protobuf.md) | `std/net/protobuf.ts`; `src/proto-lex.ts`, `src/proto-parse.ts`, `src/proto-emit.ts`, `src/proto-cli.ts` and the `decode` methods they write | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
 | gRPC calls, unary and streaming | [grpc.md](https://github.com/amritk/nish/blob/main/docs/security/grpc.md) | `std/net/grpc.ts` | 0 / 0 / 1 / 0 | 0 / 0 / 0 / 0 ³³ |
-| Graphics shim over wgpu-native and SDL3, `nish/page/gpu` in the browser, and `nish/gfx` with `nish/page/gfx` | [gfx.md](https://github.com/amritk/nish/blob/main/docs/security/gfx.md) | `runtime/gfx/nish-gfx.c`, `runtime/gfx/nish-gfx.h`, `runtime/page-gpu.mjs`, `runtime/page-gfx.mjs`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts` | 0 / 0 / 0 / 4 | 0 / 0 / 0 / 13 ³⁴ |
+| Graphics shim over wgpu-native and SDL3, `nish/page/gpu` in the browser, and `nish/gfx` with `nish/page/gfx` | [gfx.md](https://github.com/amritk/nish/blob/main/docs/security/gfx.md) | `runtime/gfx/nish-gfx.c`, `runtime/gfx/nish-gfx.h`, `runtime/page-gpu.mjs`, `runtime/page-gfx.mjs`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts` | 0 / 0 / 0 / 4 | 0 / 0 / 0 / 15 ³⁴ |
 | multipart/form-data and media types | [multipart.md](https://github.com/amritk/nish/blob/main/docs/security/multipart.md) | `std/net/multipart.ts`; the media-type section of `std/net/http-fields.ts` (`MediaType`, `mediaTypeParse`, `formDataDispositionParse`, `mediaTypeParam` and their helpers) | 0 / 0 / 1 / 1 | 0 / 0 / 0 / 1 ³⁵ |
 | TZif zone files and zone ids | [temporal-tz.md](https://github.com/amritk/nish/blob/main/docs/security/temporal-tz.md) | `std/temporal-tzif.ts`, `std/temporal-tzif-load.ts` | 0 / 0 / 0 / 3 | 0 / 0 / 0 / 1 ³⁷ |
-| **Total** ⁸ | | | **3 / 20 / 116 / 253** | **0 / 1 / 2 / 73** |
+| **Total** ⁸ | | | **3 / 20 / 116 / 254** | **0 / 1 / 2 / 75** |
 
 1. K1-6 (High) was found by the K1 stage and fixed by the two after it: `push`
    and `new Array` by the codegen stage, and the file reads and concatenation
@@ -526,7 +526,13 @@ the record that found it. The notes below the table name each such finding.
     (Low, open), the native replay's re-check no check reaches and the
     target side held to the shim's limit, not the adapter's, and GFX-17
     (Low, open), the bind groups a frame of more than 16 distinct target
-    triples makes again each frame: open +3 Low.
+    triples makes again each frame: open +3 Low. WP89 S15a (compute
+    and instanced draws) recorded GFX-18 (Low, open), a shader that compiles
+    but declares bindings the fixed layout lacks, which fails as a device
+    error at pipeline creation and no check provokes, and GFX-19 (Low,
+    open), the storage-creation failure no check reaches and the native
+    pass layout's gate on an adapter that allows no storage buffer in a
+    stage: open +2 Low.
 35. MP-11 (Medium), a repeated-parameter check that was quadratic in a header
     line, and MP-12 (Low), a body cut after a CR refused as malformed, were
     fixed in the stage that wrote the record. MP-13 (Low) is open. MP-1 to
@@ -552,7 +558,9 @@ the record that found it. The notes below the table name each such finding.
     PSS rise at 90,000 connections that no run here reproduces and the send
     pool explains at most about 6 MB of, is open and untested, and NURING-60
     (Low), a batch slice that overflowed into an unbounded `poll(2)`, is
-    fixed. The Total moves by them: fixed +1 Low, open +1 Low.
+    fixed. The Total moves by them: fixed +1 Low, open +1 Low. NURING-61
+    (Low), a wait that re-armed every recv the buffers had run out on at
+    once, is fixed. The Total moves by it: fixed +1 Low.
 
 ## Fuzzed
 

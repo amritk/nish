@@ -438,7 +438,8 @@ they were made in, `runtime-host.c` holds the wall clock, entropy, file times
 and signals, `runtime-net.c` the sockets of `nish:net`, `runtime-simd.c` and
 `runtime-aes.c` the vector text search and AES-GCM, `runtime-sha256.c` the
 SHA-256 block kernel `nish/crypto/sha256` hands its blocks to on a CPU with the
-SHA instructions (`NISH_SHA256=soft` keeps the portable path),
+SHA instructions, or with AVX2 and BMI2 (`NISH_SHA256=soft` keeps the portable
+path),
 `runtime-chacha20.c` the ChaCha20 keystream `nish/crypto/chacha20poly1305`
 hands a message of 256 bytes or more to on a CPU with AVX2 or NEON
 (`NISH_CHACHA20=soft` keeps the portable path), `runtime-term.c` the stdin

@@ -14290,6 +14290,40 @@ int main(void) {
       )
     }
 
+    // An index cursor's rowid, read in place off the record's end by
+    // rowid() and by nextRowid's step-and-read, against SQL's rowid at
+    // every integer width, past a two-byte record header and
+    // off an overflowing record; and SQLITE_MISUSE from a cursor call while
+    // the adapter's last-handle cache names that cursor: closed, its read
+    // ended, from another thread, a forged generation of its slot.
+    // tests/runtime/sqlite-rowid-test.c is one unit with the adapter.
+    {
+      const exe = path.join(sqDir, "rowid-cache")
+      const built = spawnSync(
+        "clang",
+        [
+          "-O1",
+          "-w",
+          `-I${path.join(root, "runtime", "sqlite")}`,
+          "-DSQLITE_OMIT_SHARED_CACHE",
+          "-DSQLITE_THREADSAFE=2",
+          "-DNISH_THREADS=1",
+          path.join(root, "tests", "runtime", "sqlite-rowid-test.c"),
+          "-o",
+          exe,
+          "-lpthread",
+          "-lm",
+        ],
+        { encoding: "utf8" }
+      )
+      const ran = built.status === 0 ? spawnSync(exe, [path.join(sqDir, "rowid-cache.db")], { encoding: "utf8" }) : null
+      check(
+        "sqlite-link: an index cursor's rowid is SQL's at every integer width, and a cached cursor handle answers SQLITE_MISUSE once closed, its read ended, from another thread, lent or forged",
+        ran !== null && ran.status === 0 && ran.stdout === "156\n",
+        built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr}` : "")
+      )
+    }
+
     // The adapter's own record decoding (row_of, field_value, the index
     // rowid's fast path and cursor_record) against corrupt records, under
     // AddressSanitizer: tests/link/std_sqlite_cursor_record/corrupt-record.c
@@ -14752,7 +14786,11 @@ int main(void) {
     // symbols on an undefined-reference line (lld: "undefined symbol:", GNU
     // ld: "undefined reference to").
     const omit = { NISH_SQLITE_CFLAGS: "-DSQLITE_OMIT_UTF16" }
+    compiledC()
     const utf16Omit = link(utf16Source, "utf16-omit", [], omit)
+    // The first link under the opt-in compiles runtime/sqlite/ for it; every
+    // later one reuses that entry and prints nothing of the compile.
+    const omitC = compiledC()
     check(
       "sqlite-link: under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, a program declaring sqlite3_column_text16 and sqlite3_errmsg16 fails to link on both symbols",
       utf16Omit.status !== 0 &&
@@ -14843,6 +14881,16 @@ int main(void) {
         optIn.stderr +
         (optInDefaultRun ? optInDefaultRun.stdout + optInDefaultRun.stderr : "") +
         (optInRun ? optInRun.stdout + optInRun.stderr : "")
+    )
+    // The opt-in builds with no warning (#2693): an option that leaves a
+    // function or variable of the amalgamation or nish-sqlite.c unused, or a
+    // macro defined twice, would show here. The compile is utf16Omit's, so
+    // its stderr carries clang's output beside the two undefined symbols.
+    const omitLinks = [utf16Omit, stdOmit, optIn]
+    check(
+      "sqlite-link: under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, runtime/sqlite/ compiles with no compiler warning, and no opt-in link prints one",
+      sqliteC.every((u) => omitC.includes(u)) && omitLinks.every((r) => !/warning:/i.test(r.stderr)),
+      `compiled: ${omitC.join(", ")}\n${omitLinks.map((r) => r.stderr).join("")}`
     )
     // A UTF-16 file, written by the default build. The default reads its text
     // as UTF-8 and refuses a cursor on it (SQLITE_SCHEMA: a cursor answers
@@ -21858,7 +21906,8 @@ if (dealtHere("runtimeChecks")) {
         ["taskrun", "a burst of 100 queued on one ring is taken by one wait, entering again while IORING_SQ_TASKRUN is up"],
         ["taskrun1", "the same burst with taskrun_worth 1, entering again while any entry reaps a completion, is taken by one wait too"],
         ["overflow", "a CQ of 8 under 256 clients overflows and is drained"],
-        ["nobufs", "a recv that runs out of provided buffers is re-armed, not closed"],
+        ["nobufs", "a recv that runs out of provided buffers is parked and woken again, not closed"],
+        ["parked", "a recv out of buffers is parked on a FIFO, each wait wakes at most as many as the ring has buffers free, oldest first, with each connection's bytes in order, and a slot closed and reused while parked stays on it once (NURING-61)"],
         ["short", "an 8 MiB send the kernel takes short arrives whole and in order"],
         ["reset", "a send the peer resets fails once as SEND_FAILED, and its record is freed once"],
         ["coalesce", "a head+body response and three back-to-back writes each leave as one SEND (NURING-40)"],
@@ -23001,6 +23050,11 @@ if (dealtHere("simd")) {
   const cpuHasSha =
     (process.arch === "x64" && cpuFeatures.has("sha_ni") && cpuFeatures.has("sse4_1") && cpuFeatures.has("ssse3")) ||
     (process.arch === "arm64" && cpuFeatures.has("sha2"))
+  /** Whether /proc/cpuinfo names the instructions runtime-sha256.c's AVX2 body runs on. */
+  const cpuHasShaAvx2 =
+    process.arch === "x64" && cpuFeatures.has("avx2") && cpuFeatures.has("bmi1") && cpuFeatures.has("bmi2")
+  /** Whether a program with NISH_SHA256 unset should call runtime-sha256.c's kernel, on either body. */
+  const cpuRunsShaKernel = cpuHasSha || cpuHasShaAvx2
   /** The modules of tests/link/<program>, or of `source`, compiled into a directory of their own, or none with the reason. */
   const compileLinkModules = (program, dir, flags, source = path.join("tests", "link", program, "main.ts")) => {
     const r = spawnNish([source, "-o", `${dir}${path.sep}`, ...flags], {
@@ -23097,24 +23151,28 @@ if (dealtHere("simd")) {
     }
 
     // runtime/runtime-sha256.c runs SHA-256's block on SHA-NI or the ARMv8 SHA-256
-    // instructions, in place of std/crypto/sha256.ts's `sha256Compress`, by what the CPU
-    // has. tests/simd/sha256.c includes the file and holds the kernel to FIPS 180-4's
-    // block function written out word by word -- NIST's digests first, then 20,000
-    // seeded blocks at random offsets and the guard's every edge -- and checks
+    // instructions, or on AVX2 and BMI2 on an x86-64 without SHA-NI, in place of
+    // std/crypto/sha256.ts's `sha256Compress`, by what the CPU has. tests/simd/sha256.c
+    // includes the file and holds each body this CPU runs to FIPS 180-4's block
+    // function written out word by word -- NIST's digests first, then 20,000 seeded
+    // blocks at random offsets and the guard's every edge -- and checks
     // `nish_sha256_hw` under each `NISH_SHA256`. As with AES, /proc/cpuinfo's word
-    // decides whether the line must name the path.
+    // decides whether the line must name each path.
     const shaSaid = agree(`sha256 native ${process.arch}`, [], path.join(simdDir, "sha256"), native, "tests/simd/sha256.c")
     const wantSha = cpuHasSha ? (process.arch === "x64" ? "sha-ni" : "armv8-sha2") : null
+    /** Whether the summary line names `name` among the paths it ran, before any SKIPPED note. */
+    const shaRanPath = (name) => new RegExp(`cases agree across (?:[\\w-]+ and )*${name}(?: and [\\w-]+)*[ ;]`).test(shaSaid)
     if (wantSha === null) {
       skip(
         `simd: sha256: /proc/cpuinfo names no SHA-256 instructions for ${process.platform}-${process.arch}, so no kernel path is required to run`
       )
     } else {
-      check(
-        `simd: sha256 ran the ${wantSha} path, which /proc/cpuinfo says this CPU has`,
-        new RegExp(`cases agree across ${wantSha};`).test(shaSaid),
-        shaSaid
-      )
+      check(`simd: sha256 ran the ${wantSha} path, which /proc/cpuinfo says this CPU has`, shaRanPath(wantSha), shaSaid)
+    }
+    if (process.arch === "x64" && !cpuHasShaAvx2) {
+      skip(`simd: sha256: /proc/cpuinfo names no AVX2 and BMI2 for ${process.platform}-x64, so the avx2 path is not required to run`)
+    } else if (process.arch === "x64") {
+      check(`simd: sha256 ran the avx2 path, which /proc/cpuinfo says this CPU has`, shaRanPath("avx2"), shaSaid)
     }
 
     // WP38 S10: runtime/runtime-chacha20.c runs ChaCha20's keystream eight blocks at
@@ -24012,7 +24070,7 @@ if (dealtHere("simd")) {
   // The constant-time reading of runtime/runtime-aes.c and runtime-sha256.c
   // (tests/ct-asm-runtime.js): every kernel function's `clang -O2` assembly, for x86-64
   // and aarch64, holds no branch on a secret, no call, no load or store at a secret
-  // address and no divide of one, and reads at least one loop branch; tests/simd/aes-leaky.c's two leaks are each refused.
+  // address and no divide of one, and reads at least one loop branch, a callee's loops with their labels; tests/simd/aes-leaky.c's three leaks are each refused.
   if (!only || "ct_asm constant time assembly runtime-aes runtime-sha256".includes(only)) {
     if (!HAS_CLANG) {
       skip("ct_asm: no clang to compile runtime-aes.c and runtime-sha256.c to assembly")
@@ -24579,7 +24637,15 @@ if (dealtHere("simd")) {
           `--- NISH_SHA256 unset (exit ${hw.status})\n${hw.stdout}${hw.stderr}--- NISH_SHA256=soft (exit ${soft.status})\n${soft.stdout}${soft.stderr}`
         )
         check(`sha256 kernel: ${program} under NISH_SHA256=soft calls no kernel`, calls(soft) === 0, soft.stderr)
-        if (cpuHasSha) {
+        if (cpuHasShaAvx2) {
+          const avx2 = spawnSync(exe, [], { encoding: "utf8", env: { ...unset, NISH_SHA256: "avx2" } })
+          check(
+            `sha256 kernel: ${program} under NISH_SHA256=avx2 calls the kernel and prints its expected.out`,
+            avx2.status === 0 && avx2.stdout === want && (calls(avx2) ?? 0) > 0,
+            `exit ${avx2.status}\n${avx2.stdout}${avx2.stderr}`
+          )
+        }
+        if (cpuRunsShaKernel) {
           check(
             `sha256 kernel: ${program} with NISH_SHA256 unset calls the kernel, which /proc/cpuinfo says this CPU runs`,
             (calls(hw) ?? 0) > 0,
@@ -24587,7 +24653,7 @@ if (dealtHere("simd")) {
           )
         } else {
           check(
-            `sha256 kernel: ${program} with NISH_SHA256 unset calls no kernel on a CPU /proc/cpuinfo names no SHA-256 instructions for`,
+            `sha256 kernel: ${program} with NISH_SHA256 unset calls no kernel on a CPU /proc/cpuinfo names neither SHA-256 instructions nor AVX2 and BMI2 for`,
             calls(hw) === 0,
             hw.stderr
           )
@@ -24823,8 +24889,9 @@ if (dealtHere("simd")) {
         for (const [mode, want] of Object.entries(wants)) {
           const expectedLines = `${want(rng()).join("\n")}\n`
           for (const { setting, env, kernel } of [
-            { setting: "unset", env: unset, kernel: cpuHasSha },
+            { setting: "unset", env: unset, kernel: cpuRunsShaKernel },
             { setting: "soft", env: { ...unset, NISH_SHA256: "soft" }, kernel: false },
+            ...(cpuHasShaAvx2 ? [{ setting: "avx2", env: { ...unset, NISH_SHA256: "avx2" }, kernel: true }] : []),
           ]) {
             const r = spawnSync(diffExe, [mode], { encoding: "utf8", env, maxBuffer: 1 << 26 })
             const n = calls(r)
@@ -39856,16 +39923,17 @@ server.on("exit", (code, sig) => {
       } else {
         const line = (why, run = on) => {
           const m = new RegExp(
-            `^uring-stats ${why} port=\\d+ sends=(\\d+) pool_new=(\\d+) pool_held=(\\d+) pool_cached=(\\d+) live=(\\d+) slots=(\\d+) enters=(\\d+) windows=(\\d+) window_waits=(\\d+)$`,
+            `^uring-stats ${why} port=\\d+ sends=(\\d+) pool_new=(\\d+) pool_held=(\\d+) pool_cached=(\\d+) live=(\\d+) slots=(\\d+) enters=(\\d+) windows=(\\d+) window_waits=(\\d+) nobufs=(\\d+) parked=(\\d+) parked_peak=(\\d+) parked_rearms=(\\d+)$`,
             "m"
           ).exec(run?.err ?? "")
           return m === null ? null : m.slice(1).map(Number)
         }
         const sig = line("signal")
         const end = line("close")
-        // [sends, pool_new, pool_held, pool_cached, live, slots, enters, windows, window_waits]
+        // [sends, pool_new, pool_held, pool_cached, live, slots, enters, windows, window_waits,
+        //  nobufs, parked, parked_peak, parked_rearms]
         check(
-          "net_ring: NISH_URING_STATS=1 prints a ring set's sends, pool buffers, live slots, slots, enters and batch windows on SIGUSR1 and at the listener's close",
+          "net_ring: NISH_URING_STATS=1 prints a ring set's sends, pool buffers, live slots, slots, enters, batch windows and parked recvs on SIGUSR1 and at the listener's close",
           on !== null &&
             on.why === "exit 0" &&
             sig !== null &&
@@ -39883,7 +39951,11 @@ server.on("exit", (code, sig) => {
             sig[6] >= 1 &&
             end[6] >= sig[6] &&
             end[7] >= sig[7] &&
-            end[8] >= sig[8],
+            end[8] >= sig[8] &&
+            end[9] >= sig[9] &&
+            end[10] <= end[11] &&
+            end[11] >= sig[11] &&
+            end[12] >= sig[12],
           on === null ? `does not compile and link\n${shown(b.c)}` : `${on.why}\nstdout: ${on.out}\nstderr: ${on.err}`
         )
         const off = drive("")
@@ -40182,7 +40254,7 @@ server.on("exit", (code, sig) => {
     if (tk !== null && tk.status === 2) {
       skip(`${tkName}: the kernel refused rings`)
     } else {
-      const lines = [...(tk?.stderr ?? "").matchAll(/^uring-stats signal port=\d+ .* enters=(\d+) windows=(\d+) window_waits=(\d+)$/gm)].map((m) =>
+      const lines = [...(tk?.stderr ?? "").matchAll(/^uring-stats signal port=\d+ .* enters=(\d+) windows=(\d+) window_waits=(\d+) /gm)].map((m) =>
         m.slice(1).map(Number)
       )
       const [a, b] = lines.length === 2 ? lines : [null, null]
@@ -40208,7 +40280,7 @@ server.on("exit", (code, sig) => {
     if (uf !== null && uf.status === 2) {
       skip(`${ufName}: the kernel refused rings`)
     } else {
-      const lines = [...(uf?.stderr ?? "").matchAll(/^uring-stats signal port=\d+ .* windows=(\d+) window_waits=(\d+)$/gm)].map((m) =>
+      const lines = [...(uf?.stderr ?? "").matchAll(/^uring-stats signal port=\d+ .* windows=(\d+) window_waits=(\d+) /gm)].map((m) =>
         m.slice(1).map(Number)
       )
       const [a, b] = lines.length === 2 ? lines : [null, null]

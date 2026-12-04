@@ -728,8 +728,17 @@ const RUNTIME_AES_TEXT_BUDGET = 2816
  * that hashes carries no AES, and the rule is a new file with its own measured
  * ceiling, never a raised one. The budget is the next 256-byte boundary above the
  * measurement, as every ceiling here was set.
+ *
+ * Raised to **4,544 bytes** on 2026-12-04 with the same clang, for the AVX2 and BMI2
+ * block that x86-64 CPUs without SHA-NI run (Skylake-SP, Cascade Lake):
+ * `nish_sha256_block_avx2` 3,869 (64 rounds unrolled, as OpenSSL's and Intel's AVX2
+ * code are; the 16 rounds folded into a loop measured 2,497 bytes and 135.5 ns a
+ * block against 128), the guard and SHA-NI block 372, the resolver 211 (36 in
+ * `nish_sha256_hw` and 175 in the cold `nish_sha256_resolve` its first call takes, in
+ * `.text.unlikely`), the AVX2 CPU question 92. Only a program that hashes links the file, and only an x86-64
+ * build carries the AVX2 block.
  */
-const RUNTIME_SHA256_TEXT_BUDGET = 512
+const RUNTIME_SHA256_TEXT_BUDGET = 4608
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-chacha20.c`
  * -- ChaCha20's keystream on vectors (WP38 S10): `nish_chacha20_hw`, its CPUID and
@@ -1006,8 +1015,17 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * release reads one field: `ur_service` +42, the cap computed at the accept;
  * `ur_make_ring` +10, its first value; `nish_uring_close` +4; `ur_release` -31, the cap
  * it no longer computes. Raised to the next 256-byte boundary, leaving 251.
+ * **11,164 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 10,757 before, once a
+ * recv that ends with -ENOBUFS is parked on its ring's FIFO and each wait wakes at most
+ * as many of the oldest as the ring has buffers free, with one single-shot recv each
+ * (NURING-61; 11,008 to 11,264): `nish_uring_wait` +295, the free-buffer count over the
+ * CQ, the unpark loop and the single-shot recv inlined in it; `ur_park` +95, the push onto
+ * the FIFO; `nish_uring_stats` +53, the -ENOBUFS count, the queues' lengths summed over the
+ * rings and the longest's peak; `ur_make_ring` +7; `ur_arm` -31 and `ur_service` -12, the
+ * re-arm-all path they no longer take. It stays in this unit, where the rings live. The
+ * budget is the next 256-byte boundary, leaving 100.
  */
-const RUNTIME_URING_TEXT_BUDGET = 11008
+const RUNTIME_URING_TEXT_BUDGET = 11264
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-region.c`
  * -- the regions of docs/wp46-long-running-memory.md (stage 1, the runtime): the handle
@@ -1150,8 +1168,14 @@ export const SQLITE_BUILD_DEFINES = [
  * `nishsqlite_cursor_give_back` 88, which empties the window and restores them;
  * `nishsqlite_lend_code` 7; and `nishsqlite_open` +26, its refusal while a record is lent
  * (319). Raised to the next 256-byte boundary.
+ * Then **11,840 bytes** on 2026-12-02 (566,079 for the unit), over that 11,580, once a
+ * cursor call on the handle its thread used last runs one compare and one load, the slot
+ * lookup out of line in `cursor_lookup` and the cached pair cleared where a slot is given
+ * back and where the lend hides the tables (87), and an index cursor's rowid is read in
+ * place from its record's last bytes (173), in `unlocked_cursor_rowid`, which `nextRowid`
+ * and `previousRowid` read through too. Raised to the next 256-byte boundary.
  */
-const RUNTIME_SQLITE_TEXT_BUDGET = 11776
+const RUNTIME_SQLITE_TEXT_BUDGET = 12032
 
 /**
  * Ceiling on what `new Http1Server(config, listener, 16384)` takes from the arena
