@@ -1244,7 +1244,7 @@ orthographic side view. The scene and the demo are original.
   1280x720 9.5 (8.1 in the side view). These are software-rendered figures and no check asserts
   them; a real GPU's are the owner's to record.
 
-## 17. The particles demo (S15)
+## 18. The particles demo (S15)
 
 `examples/gfx/demos/particles.ts` is the first demo built on §16. It
 simulates up to 2^21 particles on the GPU and draws them under
@@ -1413,6 +1413,6 @@ chain.ts's neon style. The WGSL and the uniform packing are in
 | S13 | `examples/gfx/demos/chain.ts` and `styles.ts`: six style chains over a test scene on `std/gfx/pass.ts`, `--style`, `--cycle` and Tab, and the `style` and `chainGpuMs` fields of the `--bench` line (§13). |
 | S14 | `examples/gfx/demos/raymarch.ts`: a signed-distance scene in one fragment shader, its spline camera, presets and `--scale`, drawn natively and on a page (§14). |
 | S15a | `std/gfx/pass.ts`: storage buffers, compute shaders and their dispatches, instanced draws and additive blend, replayed natively and on a page (§16). |
-| S15 | `examples/gfx/demos/particles.ts`: up to 2^21 particles, the count fitted to the display's refresh, stepped by a compute shader and drawn in one instanced additive draw under the neon chain, in a strange-attractor mode and a curl-noise flow mode (§17). The demo shipped splatting the particles into atomic sums by default, with the instanced draw behind `--draw sprites`; the plan's stage text changes to match in a later plan PR. |
+| S15 | `examples/gfx/demos/particles.ts`: up to 2^21 particles, the count fitted to the display's refresh, stepped by a compute shader and drawn in one instanced additive draw under the neon chain, in a strange-attractor mode and a curl-noise flow mode (§18). The demo shipped splatting the particles into atomic sums by default, with the instanced draw behind `--draw sprites`; the plan's stage text changes to match in a later plan PR. |
 | S16 | `examples/gfx/demos/swarm.ts` and `swarm-sim.ts`: a hundred thousand boids stepped on every core with `nish:simd`, drawn as cut-outs through the riso chain, and `bench/gfx-swarm` against a C twin (§15). |
 | S18 | `examples/gfx/demos/diorama.ts`: forty cut-out cards ranked back to front on the GPU and drawn instanced over a raymarched set, depth of field, and a one-second blend between a perspective orbit and an orthographic side view (§17). |
