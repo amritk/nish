@@ -324,7 +324,10 @@ const scaleLoopChecks = (check) => {
   const slowApp = app[APP_SCALE]
   check(
     `${p}: 300 frames forced to 100 ms lower the scale below 1, and render's active sides follow it`,
-    slow < 1 && slow >= 0.25 && slowSide.width === Math.floor(960 * slow) && slowSide.height === Math.floor(540 * slow),
+    slow < 1 &&
+      slow >= 0.25 &&
+      slowSide.width === Math.floor(960 * slow) &&
+      slowSide.height === Math.floor(540 * slow),
     JSON.stringify({ slow, slowSide })
   )
   check(
@@ -351,7 +354,7 @@ const scaleLoopChecks = (check) => {
     ...g,
     workDone: () => {
       asked++
-      return new Promise(() => {})
+      return new Promise(() => undefined)
     },
   })
   for (let i = 0; i < 10; i++) {

@@ -317,16 +317,23 @@ const wasmChecks = ({ check, root }) => {
   )
   check(
     "gfx: std/gfx.wasm32.ts hands dynamicResolution and its bounds to the page through GFX_APP and reads them nowhere else",
-    Object.entries(stores).every(([field, store]) => reads(field).filter((line) => store.test(line)).length === 1) &&
+    Object.entries(stores).every(
+      ([field, store]) => reads(field).filter((line) => store.test(line)).length === 1
+    ) &&
       reads("dynamicResolution").length === 4 &&
       reads("minScale").length === 3 &&
       reads("maxScale").length === 3 &&
       handed.length === 0,
-    handed.join("\n") || Object.keys(stores).map((field) => `${field}: ${reads(field).length}`).join(", ")
+    handed.join("\n") ||
+      Object.keys(stores)
+        .map((field) => `${field}: ${reads(field).length}`)
+        .join(", ")
   )
   check(
     "gfx: std/gfx.wasm32.ts draws a frame at the page's frameScale() under dynamicResolution and at 1 without it",
-    /this\.scale = 1\.0\b/.test(twin) && reads("scale =").length === 2 && reads("scale =").some((line) => picks.test(line)),
+    /this\.scale = 1\.0\b/.test(twin) &&
+      reads("scale =").length === 2 &&
+      reads("scale =").some((line) => picks.test(line)),
     reads("scale =").join("\n")
   )
 }
