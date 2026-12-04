@@ -74,7 +74,7 @@
     "std-text": { "n": 17, "instructions": 278871048, "commit": "8451307aa", "valgrind": "valgrind-3.26.0" },
     "std-failure": { "n": 480, "instructions": 286132213, "commit": "479d97212", "valgrind": "valgrind-3.22.0" },
     "temporal-tzif": { "n": 18, "instructions": 151347539, "commit": "99a3ae28a", "valgrind": "valgrind-3.22.0" },
-    "gfx-swarm": { "n": 10000, "instructions": 11477924, "commit": "f4979835", "valgrind": "valgrind-3.22.0" }
+    "gfx-swarm": { "n": 10000, "instructions": 11477924, "commit": "0079343097", "valgrind": "valgrind-3.22.0" }
   },
   "raises": [
     { "row": "std-compress-gzip", "from": 162136060, "to": 162303005, "why": "gzip's reader checks its trailer through Crc32.ofRange and inflates through deflate's window-tested inflateAll, window and stored, which answer an error code for a window outside the input where the old reads panicked; those tests are the added instructions", "pr": 2460 },
