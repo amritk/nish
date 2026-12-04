@@ -676,6 +676,22 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   has none, so the guard covers `src/` from the start. **Added:** reword
   NL2023's suggestion (`src/result.ts:266`, `src/codes.ts:1114`), which
   teaches the drop, to offer `.context(...)`.
+  **As built:** NL2851, in `checkKeptCause` (`src/result.ts`), called on every
+  `return` value and concise arrow body. It fires only where the narrowed
+  error arm is an error type (`errorKind`): a `Result<T, i32>` or a numeric
+  enum carries a code, so `docs/guide/standard-library.md`'s errno
+  pass-through is not a hit. `std/failure.ts`, which builds the chains, is not
+  held to it. A ternary's arms are judged under what its test proves. The
+  `--json` fix rewrites `Err(Failure.internal(code, message))` to
+  `r.context(code, message)` where that answers the function's type. Of §4.2's
+  hits, `ffi_opaque_result` and the `ConfigError.BadPort` example are fixed;
+  the four `sqlite.md` hits do not fire on `main` while `SqliteError` is not
+  an error type, and the three `std/` hits are S5's, skipped by
+  `awaitsStdFix` until S5 merges. Two issues rode along: `r.context` on an
+  Ok now hands `r` through retyped (`handsOkThrough` in `src/failure.ts`,
+  `retypeOkResult` in `src/emit-result.ts`) instead of allocating a fresh Ok
+  (#2702; `std-failure` falls 4.8%), and ERRR-5's `expect` with the heap
+  spent has its Linux test (#2741, `docs/security/error-render.md`).
 - **S7 — the guide.** As planned.
 - **S8 — the compiler.** After a release ships S1 to S6. The guard already
   holds for `src/` (S6), so S8 is the adoption: the compiler's own errors keep
