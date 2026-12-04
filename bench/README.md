@@ -1782,6 +1782,87 @@ Time to listen with every pool at 1024 slots is 56 ms (52–58) on `main`
 against 214 ms (209–216) at base; the copy's 54 ms (53–64) puts that noise band
 at about 10 ms.
 
+## Idle connections
+
+What one served, idle keep-alive connection costs a Nish HTTP server: the
+bytes its process holds for it, and the kernel memory charged to the server
+for its socket. [`idle-conn.mjs`](idle-conn.mjs) runs shipped bench entries as
+the servers:
+
+| name | program | server |
+| --- | --- | --- |
+| `entry` | `techempower/main.ts`, one worker | the explicit `pollWait` loop, `TfbServer` |
+| `async` | `techempower/async-main.ts` | `serveOn` of `nish/net/serve`, a task per connection |
+| `facade` | `http-server-ring/server.ts`, ring 0 | `nish/net/http-server` on descriptors |
+| `facade-ring` | `http-server-ring/server.ts`, ring 1 | `nish/net/http-server` on io_uring slots |
+
+```bash
+mkdir -p build/idle
+build/nish --allow-panics bench/techempower/main.ts --link build/idle/entry --profile speed
+build/nish --allow-panics bench/techempower/async-main.ts --link build/idle/async --profile speed
+build/nish --allow-panics bench/http-server-ring/server.ts --link build/idle/facade --profile speed
+node bench/idle-conn.mjs                     # 1k to 16k connections, 3 rounds
+node bench/idle-conn.mjs --servers async --counts 2000,8000 --rounds 1 --batch 1
+```
+
+A round starts the server, serves one warm-up connection and reads its
+baseline, then opens connections up to each count, sends one request on each
+and reads the whole answer, and reads again once the server is idle. Last it
+closes them all and reads once more. The client opens at most `--batch` (256)
+at once, from four loopback source addresses, so neither the listen backlog
+nor one address's ephemeral ports refuses a connection. The process figure is
+the server's `RssAnon`; the kernel figure is `memory.kmem.usage_in_bytes` of a
+memory cgroup the script makes for the server alone, so the client's sockets
+are not in it. The script's header holds the rest of the protocol.
+
+Measured 2026-12-04 on `main` at `d9861595`: Intel Xeon @ 2.30 GHz, 4 vCPUs,
+16 GB, Linux 6.18.44 (cgroup v1), a hard descriptor limit of 20,000. Every
+server ran with 16,000 slots. Each figure is the median of 3 rounds, with the
+rounds' spread (min–max) as its noise band. The marginal column is the growth
+from the count before over the connections it added: what one more idle
+connection costs once the fixed steps are taken.
+
+| server | process B/conn, marginal, 8k → 16k | kernel B/conn at 16k | descriptors/conn | baseline MiB | MiB after all close |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `entry` | 66 (66–66) | 3,865 (3,865–3,865) | 1.00 | 0.4 (0.4–0.5) | 1.5 (1.5–1.5) |
+| `async` | 66 (66–66) | 3,870 (3,866–3,873) | 1.00 | 0.5 (0.5–0.5) | 11.2 (11.2–11.2) |
+| `facade` | 66 (66–67) | 3,865 (3,861–3,865) | 1.00 | 2.9 (2.9–2.9) | 6.5 (6.5–6.5) |
+| `facade-ring` | 178 (178–182) | 3,880 (3,878–3,881) | 0.00 | 3.1 (3.1–3.1) | 10.8 (10.8–10.8) |
+
+No connection failed at any count. From 2,000 connections on, the marginal
+figure stayed within 61 to 72 B for `entry` and `facade` and fell from 225 to
+177 B for `facade-ring`; `async`'s 1,000 → 2,000 step was 1,040 B a
+connection and every later one 66 to 68 B. The cgroup's
+`memory.kmem.tcp.usage_in_bytes` (socket buffers) stayed 0: an idle socket
+holds no queued bytes. A one-off check with a Python server in the cgroup
+that accepted a connection and did not read it, while the peer wrote to it,
+read 135,168 B there, so the counter counts once bytes queue.
+
+- **The kernel is 98% of an idle connection.** Each of these servers holds
+  66 to 178 B of its own for one at these counts (and `async` about 150 B
+  when opened one at a time, below), and the kernel about 3,870 B. At 16,000
+  idle connections to `entry` that is about 1.0 MiB in the process and
+  59 MiB in the kernel.
+  A one-off read of `/proc/slabinfo` across 8,000 connections to `entry`,
+  both ends together, put it in the `TCP` socket (2,368 B an object),
+  `sock_inode_cache` (832 B), `dentry` and `filp` (192 B each) and the epoll
+  item (128 B), one each per socket. The io_uring server saves the descriptor,
+  not the socket: its kernel figure is the same.
+- **A burst stays behind.** The 256 requests the client has in flight at once
+  while it opens connections raise the server's memory more than the idle
+  connections do, and the server keeps that after every connection closes:
+  10.7 MiB over its baseline for `async`, 7.7 MiB for `facade-ring` (and
+  4.0 MiB of kernel memory), 3.6 MiB for `facade` and 1.1 MiB for `entry`.
+  That is why the average over all connections reads far above the marginal
+  one at small counts. Opened one at a time (`--batch 1`, 200 to 1,600
+  connections, one round) `async` averaged 143 to 159 B a connection, a
+  marginal 143 to 164 B, and kept 0.2 MiB over its baseline after all closed:
+  so its 66 B marginal at 256 in flight is likely served partly from memory
+  the burst left behind, and about 150 B is the better idle figure for it.
+  What holds the retained memory (the async runtime keeps up to 64 KiB of
+  region a finished task, 16 MiB in all, by design; `malloc` keeps freed
+  memory too) was not traced.
+
 ## HTTP/3 latency
 
 `h3-latency.mjs` times `std/net`'s HTTP/3 server, run as
