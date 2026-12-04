@@ -3,7 +3,7 @@
 // a count short of the array and an id past the keys. Each case prints one
 // line, "ok <name>" or "bad <name>", and the program exits 1 on any "bad";
 // tests/gfx/checks/diorama.js runs it and reads each line.
-import { dioramaKey, dioramaSort } from "../../../examples/gfx/demos/diorama-sort.ts"
+import { dioramaKey, dioramaSort } from "../../examples/gfx/demos/diorama-sort.ts"
 
 // A fixed shuffle of 0 to 39: each place swapped with one a seeded LCG picks.
 const SIZE: i32 = 40

@@ -73,6 +73,7 @@ import {
   DIORAMA_HIT_SPACE,
   DIORAMA_HIT_TAP,
   DIORAMA_HIT_WALK,
+  dioramaBlend,
   dioramaCamera,
   dioramaDraw,
   dioramaHits,
@@ -100,7 +101,7 @@ const CLOCK = new Float64Array(2)
 // Each is the arena mark at the hook's end less the one at its start: a
 // hook that reads Arena.mark gets no arena scope of its own, so what its
 // body allocates, and what a callee returns to it, is still held at its end.
-const HELD = new Float64Array(11)
+const HELD = new Float64Array(14)
 const HELD_SCENES: i32 = 0
 const HELD_STEP: i32 = 1
 const HELD_SCENE: i32 = 2
@@ -112,6 +113,11 @@ const DRIVE_STEP: i32 = 7
 const HELD_KEYS: i32 = 8
 const HELD_MICE: i32 = 9
 const HELD_TOUCHES: i32 = 10
+// The steps the blend has moved on end, and the most it moved on end in one
+// run: from Space to landing that is BLEND_SECONDS of steps.
+const BLEND_RUN: i32 = 11
+const BLEND_MOST: i32 = 12
+const BLEND_LANDED: i32 = 13
 
 /** The drag's pointer `t` moves into it, from the left of the frame to the right. */
 const dragX = (t: i32): i32 => 40 + t * 40
@@ -121,19 +127,32 @@ const touchAt = (action: i32, x: i32): void => {
   gfxPushInput(GFX_EVENT_TOUCH, 1, 0, 0, action, x, 60)
 }
 
+// The steps --drive waits after each tap that blends, so the blend lands
+// before the next input: more than a second's steps at any rate the harness
+// steps at. A round is its 24 input steps and the two waits.
+const DRIVE_WAIT: i32 = 80
+const DRIVE_ROUND: i32 = 184
+
 /**
- * --drive's input for this step, a 24-step script that starts and ends in
- * the orbit and reaches each of the scene's input paths once a round: a
- * mouse drag of 3 moves, a touch drag of 3, a tap that blends to the side
+ * --drive's input for this step, a script of 24 input steps that starts and
+ * ends in the orbit and reaches each of the scene's input paths once a round:
+ * a mouse drag of 3 moves, a touch drag of 3, a tap that blends to the side
  * view, the right arrow held for 3 steps, a touch held at the left for 2,
  * Space back to the orbit, `KEY_CHAR` 32 to the side view and a tap in the
- * middle back. It pushes into std/gfx's input ring, as the platform does,
- * and allocates nothing.
+ * middle back. Each of the two taps is followed by DRIVE_WAIT steps with no
+ * input, so its blend lands. It pushes into std/gfx's input ring, as the
+ * platform does, and allocates nothing.
  */
 const drive = (): void => {
   const step: i32 = toI32(HELD[DRIVE_STEP])
   HELD[DRIVE_STEP] = HELD[DRIVE_STEP] + 1.0
-  const t: i32 = step % 24
+  const raw: i32 = step % DRIVE_ROUND
+  let t: i32 = -1
+  if (raw < 12) {
+    t = raw
+  } else if (raw >= 12 + DRIVE_WAIT && raw < 24 + DRIVE_WAIT) {
+    t = raw - DRIVE_WAIT
+  }
   if (t === 0) {
     gfxPushInput(EVENT_MOUSE, MOUSE_LEFT, 0, 0, ACTION_PRESS, dragX(0), 90)
   } else if (t > 0 && t < 4) {
@@ -197,6 +216,20 @@ const holding = (at: i32, start: i64): void => {
   }
 }
 
+/** Counts the steps of a blend that moved from `was` to `now`, and whether it landed on the side view or the orbit. */
+const blending = (was: f64, now: f64): void => {
+  if (now === was) {
+    HELD[BLEND_RUN] = 0.0
+    return
+  }
+  HELD[BLEND_RUN] = HELD[BLEND_RUN] + 1.0
+  if (now === 0.0 || now === 1.0) {
+    HELD[BLEND_LANDED] = HELD[BLEND_LANDED] + 1.0
+    HELD[BLEND_MOST] = Math.max(HELD[BLEND_MOST], HELD[BLEND_RUN])
+    HELD[BLEND_RUN] = 0.0
+  }
+}
+
 /** Makes the scene's shaders and target, then the style chain's, before the first frame; ink outlines the depth the scene writes into alpha. */
 const setup = (): void => {
   dioramaSetup()
@@ -234,7 +267,9 @@ const tick = (): void => {
   demoInput(input)
   hudInput(input)
   dioramaInput(input)
+  const was: f64 = dioramaBlend()
   dioramaStep(1.0 / CLOCK[1])
+  blending(was, dioramaBlend())
   if (demoTime() < 0.0) {
     CLOCK[0] = CLOCK[0] + 1.0
   }
@@ -376,7 +411,7 @@ export const main = (): i32 => {
   demoReport("diorama")
   if (held) {
     console.log(
-      `{"stepArenaBytes":${HELD[HELD_STEP]},"sceneArenaBytes":${HELD[HELD_SCENE]},"postArenaBytes":${HELD[HELD_POST]},"readArenaBytes":${HELD[HELD_READ]},"events":${HELD[HELD_EVENTS]},"keyEvents":${HELD[HELD_KEYS]},"mouseEvents":${HELD[HELD_MICE]},"touchSteps":${HELD[HELD_TOUCHES]},"driveSteps":${HELD[DRIVE_STEP]},"scenes":${HELD[HELD_SCENES]},"space":${dioramaHits(DIORAMA_HIT_SPACE)},"arrow":${dioramaHits(DIORAMA_HIT_ARROW)},"mouseDrag":${dioramaHits(DIORAMA_HIT_MOUSE)},"touchDrag":${dioramaHits(DIORAMA_HIT_ORBIT)},"touchWalk":${dioramaHits(DIORAMA_HIT_WALK)},"tap":${dioramaHits(DIORAMA_HIT_TAP)}}`
+      `{"stepArenaBytes":${HELD[HELD_STEP]},"sceneArenaBytes":${HELD[HELD_SCENE]},"postArenaBytes":${HELD[HELD_POST]},"readArenaBytes":${HELD[HELD_READ]},"events":${HELD[HELD_EVENTS]},"keyEvents":${HELD[HELD_KEYS]},"mouseEvents":${HELD[HELD_MICE]},"touchSteps":${HELD[HELD_TOUCHES]},"driveSteps":${HELD[DRIVE_STEP]},"scenes":${HELD[HELD_SCENES]},"space":${dioramaHits(DIORAMA_HIT_SPACE)},"arrow":${dioramaHits(DIORAMA_HIT_ARROW)},"mouseDrag":${dioramaHits(DIORAMA_HIT_MOUSE)},"touchDrag":${dioramaHits(DIORAMA_HIT_ORBIT)},"touchWalk":${dioramaHits(DIORAMA_HIT_WALK)},"tap":${dioramaHits(DIORAMA_HIT_TAP)},"blendSteps":${HELD[BLEND_MOST]},"landings":${HELD[BLEND_LANDED]},"stepsPerSecond":${CLOCK[1]}}`
     )
   }
   if (grid && app.offscreen) {

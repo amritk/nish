@@ -5,7 +5,7 @@
 // an insertion sort: between two frames the camera barely moves, so the
 // order is already nearly sorted and the sort is close to one pass.
 //
-// diorama-scene.ts sorts with it each frame; tests/gfx/nish/diorama-sort.ts
+// diorama-scene.ts sorts with it each frame; tests/gfx/diorama-sort.ts
 // sorts a shuffled set with it and checks the order.
 // smoke: skip the module has no main; diorama.ts links it, and tests/gfx.js runs that
 

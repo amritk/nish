@@ -479,6 +479,44 @@ no `main`, so a page module can draw it too: its `setup` hook calls
 `raymarchSetup` and its `scene` hook calls `raymarchCamera` and
 `raymarchDraw`.
 
+### A paper diorama
+
+`examples/gfx/demos/diorama.ts` is a paper theatre on a table. A
+raymarched set (ground, a trench of rippling water, a ridge of cliffs, a
+lit sky) stands under forty cut-out cards: clouds, pines, trees, houses
+with lit windows, bushes, rocks, swaying grass and a walking character.
+Each card's art is a signed-distance shape in its fragment shader, so there
+is no image asset; a card is cut out along its shape, depth tested against
+the set, lit with the set's shadow on it and casts its own. The cards are
+sorted back to front each frame, in place, by
+`examples/gfx/demos/diorama-sort.ts`, so no depth buffer is needed.
+
+The camera orbits in perspective with depth of field. Space blends it, in
+one second, to an orthographic side view, one projection interpolated
+between the two, where the arrows walk the character and the layers slide
+past each other in parallax; Space again blends back. A mouse or touch drag
+turns the orbit, a tap toggles the view, and in the side view a touch held
+at the left or right third walks.
+
+Beside the harness's flags it takes `--view V`, which pins the camera
+(`3d` the orbit, `blend` halfway, `2d` the side view), `--scale S` (0.25 to
+1) and `--grid`, as `raymarch.ts` does; a value that is missing, unknown or
+out of range exits 2. `--drive` plays a scripted run of every input path,
+and `--held` prints the most arena bytes each hook holds when it returns,
+how many steps each input path ran and how many steps a blend took. Its
+frame goes through the [style chain](#style-chains) in ink by default,
+outlining the depth the scene writes into alpha; `--style pixel` turns the
+side view retro.
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/diorama.ts --link diorama
+./diorama --windowed --hud
+./diorama --offscreen --size 320x180 --time 2 --frames 3 --scale 1 --grid --view 2d
+```
+
+Every number a frame reads lives in `examples/gfx/demos/diorama-scene.ts`'s
+typed arrays, so a step and a frame allocate nothing.
+
 ## In a browser
 
 Compiled for `wasm32`, the same file runs in a page under `nish/page/gfx`,

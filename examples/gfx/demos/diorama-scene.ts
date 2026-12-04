@@ -796,8 +796,12 @@ const tables = (): string => {
   const b: string[] = ["var<private> CARD_B: array<vec4<f32>, 40> = array<vec4<f32>, 40>(\n"]
   for (let id: i32 = 0; id < DIORAMA_CARDS; id++) {
     const end: string = id + 1 < DIORAMA_CARDS ? ",\n" : "\n"
-    a.push(`  vec4<f32>(${cardField(id, 0)}, ${cardField(id, 1)}, ${cardField(id, 2)}, ${cardField(id, 3)})${end}`)
-    b.push(`  vec4<f32>(${cardField(id, 4)}, ${cardField(id, 5)}, ${cardField(id, 6)}, ${cardField(id, 7)})${end}`)
+    a.push(
+      `  vec4<f32>(${cardField(id, 0)}, ${cardField(id, 1)}, ${cardField(id, 2)}, ${cardField(id, 3)})${end}`
+    )
+    b.push(
+      `  vec4<f32>(${cardField(id, 4)}, ${cardField(id, 5)}, ${cardField(id, 6)}, ${cardField(id, 7)})${end}`
+    )
   }
   return `${a.join("")});\n${b.join("")});\n`
 }
