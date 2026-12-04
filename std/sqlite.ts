@@ -79,7 +79,7 @@
 // The adapters are `nishsqlite_`, not `nish_sqlite_`: `nish_` names are the
 // runtime's (NL2202). scripts/build.sh links SQLite for a module that declares
 // an `sqlite3_` or a `nishsqlite_` function, as this one does.
-declare function nishsqlite_open(path: string, flags: i32): i32
+declare function nishsqlite_open(path: string, flags: i32, vfs: string): i32
 declare function nishsqlite_open_errmsg(): string | null
 declare function nishsqlite_close(h: i32): i32
 declare function nishsqlite_exec(h: i32, sql: string): i32
@@ -323,13 +323,46 @@ const moved = (r: i32): Result<boolean, i32> => {
  * path `:memory:` is a database of its own that lives as long as the
  * connection. A failed open leaves nothing open behind it.
  *
+ * `vfs` picks which of SQLite's own file layers (its VFS) opens the file. Left
+ * out, `""` or `"unix"`, it is SQLite's default, which lets other processes
+ * share the file. Besides that it takes the three below, SQLite's other
+ * built-in unix VFSes, and refuses any other name, `memdb` and a VFS the
+ * program registers itself included, with `SQLITE_MISUSE`:
+ *
+ * - `unix-excl`: for a database this process alone opens. The first lock
+ *   takes an exclusive lock on the file for the process and holds it until
+ *   the last connection to the file closes, so a transaction makes no lock
+ *   system calls, and in WAL mode the log's index lives in heap memory, with
+ *   no `-shm` file. While it is open, any other process that opens the file,
+ *   a separate checkpointer, a backup tool or the `sqlite3` shell included,
+ *   is refused with `SQLITE_BUSY`. The lock is the process's, so further
+ *   connections this process opens share it (a `nish:threads` task opens
+ *   none); each must name `unix-excl` too, since one on another VFS can
+ *   release the lock when it unlocks. Under `OPEN_READONLY` it was seen by
+ *   hand to lock as `unix` does; no check pins that. Under `--profile wasi`,
+ *   which has no file locks, its first lock fails with `SQLITE_IOERR_LOCK`.
+ * - `unix-dotfile`: locks with a `<path>.lock` directory instead of record
+ *   locks, for a file system that has none. It has no shared memory, so WAL
+ *   was seen by hand to need `PRAGMA locking_mode=EXCLUSIVE`; no check pins it.
+ * - `unix-none`: takes no lock on the database file. Only for a file no
+ *   other connection writes while it is open; two writers corrupt it. As with
+ *   `unix-dotfile`, WAL was seen to need `PRAGMA locking_mode=EXCLUSIVE`.
+ *
+ * A `vfs=` parameter in an `OPEN_URI` path wins over this one, as SQLite has
+ * it.
+ *
  * @param path The file to open, a `file:` URI under `OPEN_URI`, or `:memory:`.
  * @param flags The `OPEN_*` bits, combined with `|`.
+ * @param vfs The VFS's name: `""` (the default), `unix`, `unix-excl`,
+ *   `unix-dotfile` or `unix-none`.
  * @returns The connection, or a `SqliteError` with SQLite's code and message,
  *   such as `SQLITE_CANTOPEN` for a file that cannot be opened.
  */
-export const openDatabase = (path: string, flags: i32): Result<Database, SqliteError> => {
-  const h: i32 = nishsqlite_open(path, flags)
+export const openDatabase = (path: string, flags: i32, vfs: string = ""): Result<Database, SqliteError> => {
+  if (vfs.indexOf("\u0000") >= 0) {
+    return Err(new SqliteError(SQLITE_MISUSE, "bad parameter or other API misuse"))
+  }
+  const h: i32 = nishsqlite_open(path, flags, vfs)
   if (h < 0) {
     const code: i32 = -h
     const message = nishsqlite_open_errmsg()

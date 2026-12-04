@@ -6936,13 +6936,19 @@ export const main = (): i32 => {
   `begin()`, `commit()` and `rollback()` are `exec` of `BEGIN`, `COMMIT` and
   `ROLLBACK`; pragmas, such as `journal_mode=WAL`, are SQL too. A binding is
   copied by SQLite, and `reset` keeps the bindings.
+- **`openDatabase(path, flags, vfs)` picks SQLite's VFS.** `vfs` is `""`
+  (the default, `unix`), `unix-excl`, `unix-dotfile` or `unix-none`; any other
+  name is `SQLITE_MISUSE`. `unix-excl` holds the file's lock from the first
+  statement until the program's last connection to it closes, keeps a WAL
+  database's index in memory rather than a `-shm` file, and makes any other
+  process that reads the file answer `SQLITE_BUSY`; the program's other
+  connections share the lock if they name `unix-excl` too. Under
+  `--profile wasi` it answers `SQLITE_IOERR_LOCK`
+  ([docs/sqlite-vfs.md](sqlite-vfs.md)).
 - **`OPEN_URI` reads the name as a `file:` URI**, so its parameters reach
-  SQLite: `file:app.db?vfs=unix-excl` opens the file on SQLite's `unix-excl`
-  VFS. That VFS holds the file's lock from the first statement until the
-  program's last connection to it closes, keeps a WAL database's index in memory rather than a
-  `-shm` file, and makes any other process that reads the file answer
-  `SQLITE_BUSY`. Under `--profile wasi` it answers `SQLITE_IOERR_LOCK`. An
-  unknown VFS name fails the open ([docs/sqlite-vfs.md](sqlite-vfs.md)).
+  SQLite: `file:app.db?vfs=unix-excl` opens the file on `unix-excl` too, and a
+  URI's `vfs=` wins over the argument. An unknown VFS name in a URI fails the
+  open.
 - **A handle is an `i32`** into tables the C adapter keeps per thread. `close`
   finalizes every statement the connection still has, and a handle used after
   `close` or `finalize` answers `SQLITE_MISUSE` rather than reaching freed
@@ -9961,7 +9967,7 @@ and `io_nish_import_global` and comparing the two bodies.
 `netLocalPort`, `tcpListen`, `tcpListenFlags`, `tcpAccept`, `netRead`,
 `netWrite`, `netWrite2`, `netShutdown`, `netClose`, `netMss`,
 `netSetOption` and its option ids `NET_TCP_NODELAY`, `NET_TCP_QUICKACK`,
-`NET_SO_KEEPALIVE`, `NET_SO_SNDBUF`, `NET_SO_RCVBUF`, `tcpConnect`,
+`NET_SO_KEEPALIVE`, `NET_SO_SNDBUF`, `NET_SO_RCVBUF`, `NET_RING_RESERVE`, `tcpConnect`,
 `connectResult`, `udpBind`, `udpSendTo`, `udpRecvFrom`, `pollCreate`,
 `pollAdd`, `pollModify`, `pollRemove`, `pollWait`, `pollWaitBatch`,
 `unixListen`, `unixListenMode`, `unixConnect`, `unixAccept`, `unixSocketPair`, `sendFd`,
@@ -12857,7 +12863,7 @@ when that moved the arena no further than one message did).
 
 #### Socket options
 
-`netSetOption`'s `option` is one of five ids `nish:net` exports, each an `i32`
+`netSetOption`'s `option` is one of six ids `nish:net` exports, each an `i32`
 and each a global too. They are the runtime's own numbers, not the kernel's,
 so a program reads the same on Linux and Darwin, and the runtime maps each to
 its level and name; there is no raw passthrough, because a level, a name and a
@@ -12870,6 +12876,33 @@ length the program spells is an untyped call into the kernel.
 | `NET_SO_KEEPALIVE` | `3` | `SOL_SOCKET`, `SO_KEEPALIVE` | `1` probes an idle connection |
 | `NET_SO_SNDBUF` | `4` | `SOL_SOCKET`, `SO_SNDBUF` | bytes; Linux doubles the value it stores |
 | `NET_SO_RCVBUF` | `5` | `SOL_SOCKET`, `SO_RCVBUF` | bytes; Linux doubles the value it stores |
+| `NET_RING_RESERVE` | `6` | a `NET_LISTEN_RING` listener's ring set, not a socket option; answered in this order: **`-95`** for a connection's slot handle (**`-9`** once closed) whatever the value, **`-22`** for a negative value, **`-95`** for any other descriptor that is not a ring listener and on Darwin | connections: the set makes `ceil(value / slots)` rings now, their buffers and slot records written; **`-28`** past the set's most rings, with none made; a failure part way keeps the rings made |
+
+A ring set makes its rings as connections arrive: the first at `listen`, and
+the next when the one taking accepts is full. Each ring maps its submission and
+completion queues, registers a file table of one entry a slot and allocates a
+receive buffer pool, so a server that grows through a burst allocates and
+faults in pages exactly when it is busiest. `NET_RING_RESERVE` moves that to
+startup: called once on the listener, before the first accept, it makes the
+rings `value` connections need and writes their pages, and the set fills them
+in order. A ring reserved and not yet used costs a wait nothing, since a wait
+visits only the rings in use. What it costs is memory, held from the call on:
+about 2.3 MiB a ring at 1,024 slots and 4.1 MiB at 16,384, which is 2 MiB of
+receive buffers (1,024 of 2 KiB), about 200 KiB of queues and about 120 bytes
+a slot (the kernel's file table entry, the ring's slot record and the
+connection record). A ring's slots are `RLIMIT_NOFILE`, up to 16,384, or
+65,536 with `NET_LISTEN_RING_WIDE`, and a set holds at most 64 narrow rings or
+16 wide ones; `-28` past that makes none. A reserve that fails part way (a
+ring or table there is no memory for, `-12`, the descriptor limit, `-24`, or
+under `--sandbox` the rings the sandbox made before the program ran running
+out, `-28`) keeps the rings it made, and the set uses them as it would have.
+The descriptor is tested before the count: a connection's slot handle answers
+`-95`, or `-9` once closed, whatever the value; then a negative value answers
+`-22`, on a plain listener too; then any other descriptor that is not a ring
+listener answers `-95`. Without the call, nothing is
+reserved. Its `-95` is the answer a
+program takes as "serve anyway": a kernel that refuses rings serves the
+listener on descriptors, where there is nothing to reserve (`net_ring_reserve`).
 
 An id is read as a value, as `platform` is: it folds to its number in the IR,
 cannot be assigned, and is not a [module constant](#module-constants), so a

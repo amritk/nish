@@ -8,20 +8,25 @@
 // tests/gfx/grids/ and the two legs against each other, within 2 a channel.
 // tests/gfx/passes-scale.ts then draws natively at a forced scale of 0.5,
 // for the pass viewport, the per-draw uniform offset and gfxShaderError.
+// tests/gfx/passes-compute.ts (S15a) steps a storage with two compute
+// shaders and draws it instanced and additive, natively and in Chromium,
+// and reads each refusal its declarations and frames provoke.
 // docs/security/gfx.md cites each check by its exact name.
 import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
-import { passesDrawable } from "../../../runtime/page-gfx.mjs"
+import { passesDrawable, passStorageStages } from "../../../runtime/page-gfx.mjs"
 import { gfxPrefix } from "./game.js"
-import { gridDifference, gridOf, matchGrid } from "../grid.js"
+import { gridDifference, gridOf, matchGrid, parseGrid } from "../grid.js"
 
 // std/gfx/pass.ts's layout, as the page reads it.
 const SCENE = 8
 const OP_PASS = 1
 const OP_DRAW = 2
-const COMMAND_FLOATS = 8
-const SHADER_INTS = 4
+const OP_DISPATCH = 3
+const COMMAND_FLOATS = 9
+const SHADER_INTS = 5
+const COMPUTE_INTS = 4
 const BUILT = 1
 const DEAD = 2
 const COMMANDS_AT = 0
@@ -30,6 +35,7 @@ const PRESENT_AT = 2
 const READY_AT = 3
 const TARGETS_AT = 13
 const SHADERS_AT = 14
+const COMPUTES_AT = 17
 
 // The grid tests/gfx/passes.ts reads back, and how far two devices' samples
 // may differ in a channel.
@@ -40,12 +46,14 @@ const TOLERANCE = 2
 /**
  * Fake pass storage holding `records`, each `[op, ...]` as gfxPass and
  * gfxDraw record it, with two targets and two shaders declared, shader 0
- * built and shader 1 dead, presenting `present`. Shader 2's slot also reads
- * built, past the declared count, so a draw of it is refused by the count
- * alone.
+ * built and shader 1 dead, and two compute shaders, 0 built and 1 dead,
+ * presenting `present`. Shader 2's and compute shader 2's slots also read
+ * built, past the declared counts, so a record of either is refused by the
+ * count alone.
  */
 const storageOf = (records, { present = SCENE, count = records.length, draws } = {}) => {
-  const state = new Float64Array(17)
+  const state = new Float64Array(20)
+  const computes = new Int32Array(8 * COMPUTE_INTS)
   const commands = new Float64Array(Math.max(256, records.length) * COMMAND_FLOATS)
   const shaders = new Int32Array(16 * SHADER_INTS)
   for (const [c, r] of records.entries()) {
@@ -60,11 +68,23 @@ const storageOf = (records, { present = SCENE, count = records.length, draws } =
   shaders[0 * SHADER_INTS + 3] = BUILT
   shaders[1 * SHADER_INTS + 3] = DEAD
   shaders[2 * SHADER_INTS + 3] = BUILT
-  return { GFX_PASS_STATE: state, GFX_PASS_COMMANDS: commands, GFX_PASS_SHADERS: shaders }
+  state[COMPUTES_AT] = 2
+  computes[0 * COMPUTE_INTS + 3] = BUILT
+  computes[1 * COMPUTE_INTS + 3] = DEAD
+  computes[2 * COMPUTE_INTS + 3] = BUILT
+  return {
+    GFX_PASS_STATE: state,
+    GFX_PASS_COMMANDS: commands,
+    GFX_PASS_SHADERS: shaders,
+    GFX_PASS_COMPUTES: computes,
+  }
 }
 
-const pass = (target) => [OP_PASS, target, 0, 0, 0, 0, 1, 0]
-const draw = (shader, slot, b1 = -1, b2 = -1, b3 = -1, verts = 3) => [
+// The page's storages in these checks: two the device made.
+const STORAGES = 2
+
+const pass = (target) => [OP_PASS, target, 0, 0, 0, 0, 1, 0, 0]
+const draw = (shader, slot, b1 = -1, b2 = -1, b3 = -1, verts = 3, instances = 1, storage = -1) => [
   OP_DRAW,
   shader,
   verts,
@@ -72,8 +92,10 @@ const draw = (shader, slot, b1 = -1, b2 = -1, b3 = -1, verts = 3) => [
   b1,
   b2,
   b3,
-  0,
+  instances,
+  storage,
 ]
+const dispatch = (compute, slot, x = 1, y = 1, z = 1) => [OP_DISPATCH, compute, x, y, z, slot, 0, 0, 0]
 
 // The records the page must refuse: what each breaks, and the frame.
 const REFUSALS = [
@@ -84,9 +106,20 @@ const REFUSALS = [
   ["a draw of uniform slot 64", [pass(0), draw(0, 64)]],
   ["a draw of no vertices", [pass(0), draw(0, 0, -1, -1, -1, 0)]],
   ["a draw before any pass", [draw(0, 0, 0, 0, 0)]],
-  ["an unknown op", [pass(0), [3, 0, 0, 0, 0, 0, 0, 0]]],
+  ["an unknown op", [pass(0), [4, 0, 0, 0, 0, 0, 0, 0, 0]]],
   ["a pass into an undeclared target", [pass(2)]],
   ["a draw binding an undeclared target", [pass(0), draw(0, 0, 5)]],
+  ["a draw of 0 instances", [pass(0), draw(0, 0, -1, -1, -1, 3, 0)]],
+  ["a draw of 4194305 instances", [pass(0), draw(0, 0, -1, -1, -1, 3, 4194305)]],
+  ["a draw binding a storage the device did not make", [pass(0), draw(0, 0, -1, -1, -1, 6, 1, STORAGES)]],
+  ["a dispatch of a dead compute shader", [dispatch(1, 0), pass(0), draw(0, 1)]],
+  ["a dispatch of a compute shader never declared", [dispatch(2, 0), pass(0), draw(0, 1)]],
+  ["a dispatch of uniform slot 64", [dispatch(0, 64), pass(0), draw(0, 1)]],
+  ["a dispatch of 65536 workgroups along x", [dispatch(0, 0, 65536, 1, 1), pass(0), draw(0, 1)]],
+  ["a dispatch of 65536 workgroups along y", [dispatch(0, 0, 1, 65536, 1), pass(0), draw(0, 1)]],
+  ["a dispatch of 65536 workgroups along z", [dispatch(0, 0, 1, 1, 65536), pass(0), draw(0, 1)]],
+  ["a dispatch of 0 workgroups along z", [dispatch(0, 0, 1, 1, 0), pass(0), draw(0, 1)]],
+  ["a dispatch of 1.5 workgroups along x", [dispatch(0, 0, 1.5, 1, 1), pass(0), draw(0, 1)]],
 ]
 
 /** passesDrawable over fake storage: the frame it draws and each it refuses. */
@@ -99,14 +132,32 @@ const pageChecks = ({ check }) => {
   )
   check(
     "gfx: the page draws a frame whose passes sample only targets other than their own, from built shaders",
-    passesDrawable(good) === true && good.GFX_PASS_STATE[READY_AT] === 1,
+    passesDrawable(good, STORAGES) === true && good.GFX_PASS_STATE[READY_AT] === 1,
     JSON.stringify(Array.from(good.GFX_PASS_STATE))
+  )
+  const computed = storageOf([
+    dispatch(0, 0, 4, 2, 1),
+    dispatch(0, 1, 1, 1, 1),
+    dispatch(0, 3, 65535, 65535, 65535),
+    pass(SCENE),
+    draw(0, 2, -1, -1, -1, 6, 4194304, STORAGES - 1),
+  ])
+  check(
+    "gfx: the page draws a frame of three dispatches of a built compute shader, one of 65535 workgroups on each axis, and an instanced draw of 4194304 reading a storage it made",
+    passesDrawable(computed, STORAGES) === true && computed.GFX_PASS_STATE[READY_AT] === 1,
+    JSON.stringify(Array.from(computed.GFX_PASS_STATE))
+  )
+  const bare = storageOf([dispatch(0, 0), pass(0), draw(0, 1)])
+  check(
+    "gfx: the page refuses to draw a frame with a dispatch when the device made no storage, and marks it not ready",
+    passesDrawable(bare, 0) === false && bare.GFX_PASS_STATE[READY_AT] === 0,
+    ""
   )
   for (const [what, records] of REFUSALS) {
     const s = storageOf(records)
     check(
       `gfx: the page refuses to draw a frame with ${what}, and marks it not ready`,
-      passesDrawable(s) === false && s.GFX_PASS_STATE[READY_AT] === 0,
+      passesDrawable(s, STORAGES) === false && s.GFX_PASS_STATE[READY_AT] === 0,
       JSON.stringify(records)
     )
   }
@@ -128,6 +179,19 @@ const pageChecks = ({ check }) => {
     "gfx: the page draws no frame a record already marked not ready",
     passesDrawable(unready) === false,
     ""
+  )
+  const stage = { VERTEX: 1, FRAGMENT: 2 }
+  const stages = [
+    [{ maxStorageBuffersPerShaderStage: 8 }, 3],
+    [{ maxStorageBuffersPerShaderStage: 8, maxStorageBuffersInVertexStage: 0 }, 2],
+    [{ maxStorageBuffersPerShaderStage: 8, maxStorageBuffersInFragmentStage: 0 }, 1],
+    [{ maxStorageBuffersPerShaderStage: 0, maxStorageBuffersInVertexStage: 4 }, 0],
+  ]
+  const seen = stages.map(([limits]) => passStorageStages(limits, stage))
+  check(
+    "gfx: the page's pass layout shows its storage to both stages, less each one the device's limits allow no storage buffer in",
+    seen.every((got, i) => got === stages[i][1]),
+    JSON.stringify(seen)
   )
 }
 
@@ -509,6 +573,231 @@ const trailChecks = (helpers) => {
   )
 }
 
+// The 16 by 9 grid tests/gfx/passes-compute.ts draws, as cells lit by a
+// particle (1) or showing only the clear (0): each particle stepped one cell
+// right of its seed, from column 1 of rows 0 to 6 and row 7's columns 1 to
+// 7: particle 119 is seeded on 118's cell, so row 7 ends a column early.
+const COMPUTE_LIT = [
+  ...Array.from({ length: 7 }, () => "0111111111111111"),
+  "0111111100000000",
+  "0000000000000000",
+]
+
+/**
+ * Which cells of `grid` a particle lit, a row of 0s and 1s a line: lit is
+ * the draw's half red added to the clear's quarter blue, so red and blue
+ * both show; a cell that is neither lit nor the clear alone reads "?".
+ *
+ * @param {string} grid the grid drawn
+ * @returns {string[]} the rows
+ */
+const computeLit = (grid) =>
+  parseGrid(grid).map((row) =>
+    row
+      .map((cell) => {
+        if (cell === null) {
+          return "?"
+        }
+        const [red, , blue] = cell
+        if (blue > 40 && red > 100) {
+          return "1"
+        }
+        return blue > 40 && red < 20 ? "0" : "?"
+      })
+      .join("")
+  )
+
+// What tests/gfx/passes-compute.ts's refusals line holds, a digit each, by
+// the guard each digit reads.
+const COMPUTE_REFUSALS = [
+  "gfxStorage refuses 0 bytes",
+  "gfxStorage refuses 134,217,729 bytes, one past its cap",
+  "gfxStorage takes 134,217,728 bytes, its cap",
+  "a frame that records 65 dispatches keeps 64 and refuses the 65th",
+  "a dispatch recorded after the frame's first gfxPass is refused",
+  "gfxDrawInstanced refuses 4,194,305 instances, one past its cap",
+  "a game declares 8 storages and a 9th answers -1",
+  "a game declares 8 compute shaders and a 9th answers -1",
+  "gfxShaderBlend refuses a blend no GFX_BLEND_* names",
+  "a dispatch of 65,536 workgroups along x, y or z is refused, one past its cap",
+  "a dispatch of 0 workgroups on an axis is refused",
+  "a dispatch of a dead compute shader is refused",
+  "a dispatch of a compute shader never declared, id 8 or -1, is refused",
+  "gfxStorageBind refuses a storage never declared, id 8 or -2",
+  "gfxDrawInstanced refuses 0 instances",
+  "a dispatch of 65,535 workgroups along each axis, its cap, is taken",
+  "gfxDrawInstanced takes 4,194,304 instances, its cap",
+]
+
+/**
+ * The cell two additive instances overlap, row 7's column 7, against its
+ * neighbour of one: twice the red over the same clear.
+ *
+ * @param {Function} check the suite's check
+ * @param {string} where how the grid was drawn
+ * @param {string} grid the grid drawn
+ */
+const computeOverlapCheck = (check, where, grid) => {
+  const row = parseGrid(grid)[7] ?? []
+  const one = row[6]
+  const two = row[7]
+  check(
+    `gfx: ${where}, two instances drawn on one cell add their red twice over the clear, and one instance once`,
+    Array.isArray(one) &&
+      Array.isArray(two) &&
+      Math.abs(one[0] - 128) <= 2 &&
+      two[0] >= 253 &&
+      Math.abs(one[2] - 64) <= 2 &&
+      Math.abs(two[2] - 64) <= 2,
+    grid
+  )
+}
+
+/**
+ * The refusals, compute and frame lines tests/gfx/passes-compute.ts's
+ * `counts` answers, each checked as `where` ran it.
+ */
+const computeCountChecks = (check, where, answered, detail) => {
+  const lines = answered.split("\n")
+  const refused = /^refused ([01]{17})$/.exec(lines[0] ?? "")
+  for (const [i, what] of COMPUTE_REFUSALS.entries()) {
+    check(`gfx: ${where}, ${what}`, refused !== null && refused[1][i] === "1", detail)
+  }
+  check(
+    `gfx: ${where}, a compute shader whose WGSL does not compile is dead and gfxComputeError answers its message, and a built one answers ""`,
+    /^compute dead 1 /.test(lines[1] ?? ""),
+    detail
+  )
+  check(
+    `gfx: ${where}, gfxComputeError of an id no gfxCompute declared answers GFX_COMPUTE_UNDECLARED`,
+    / undeclared 1$/.test(lines[1] ?? ""),
+    detail
+  )
+  check(
+    `gfx: ${where}, the scene hook's dispatches, uniforms, binds and instanced draws hold no arena bytes at its end over its start, summed over every frame`,
+    / scene 0$/.test(lines[2] ?? ""),
+    detail
+  )
+}
+
+/**
+ * tests/gfx/passes-compute.ts natively and in headless Chromium: two
+ * compute shaders of one module step a storage before the frame's first
+ * pass, in record order and each with the uniform block as it stood at its
+ * dispatch, and one instanced additive draw reads the storage by instance.
+ */
+const computeChecks = (helpers) => {
+  const { has, check, skip, shown, root, buildDir } = helpers
+  const ran = nativeRun(helpers, "passes-compute-native.ts", "passes-compute")
+  let nativeGrid = null
+  if (ran !== null) {
+    const lines = ran.stdout.split("\n")
+    computeCountChecks(check, "natively", ran.stdout, ran.stdout)
+    check(
+      "gfx: natively, 4 frames of compute passes draw with only the two refused frames not ready, and leave the arena as they found it",
+      lines.includes("frames 4 unready 2 leftover 0 scene 0"),
+      ran.stdout
+    )
+    nativeGrid = gridLines(ran.stdout)
+    const lit = computeLit(nativeGrid)
+    check(
+      "gfx: natively, `seed` and then `step` run in record order, each reading the uniform block as it stood at its own dispatch and not the draw's: every particle shows one cell right of its seed",
+      lit.join("\n") === COMPUTE_LIT.join("\n"),
+      `lit:\n${lit.join("\n")}\n${nativeGrid}`
+    )
+    computeOverlapCheck(check, "natively", nativeGrid)
+    const differs = matchGrid("passes-compute-native", nativeGrid, TOLERANCE)
+    check(
+      "gfx: natively, the instanced additive draw of the stepped storage reads back as tests/gfx/grids/passes-compute-native.txt",
+      differs === null,
+      `${differs}\n${nativeGrid}`
+    )
+    const long = spawnSync(path.join(buildDir, "passes-compute", "passes-compute"), ["--long"], {
+      encoding: "utf8",
+      timeout: 300000,
+    })
+    check(
+      "gfx: natively, 600 frames of compute dispatches and instanced draws, their counts changing each frame, leave the arena as they found it, and no scene hook holds a byte",
+      long.status === 0 && long.stdout.split("\n").includes("frames 600 unready 2 leftover 0 scene 0"),
+      shown(long)
+    )
+  }
+  if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
+    skip("gfx: clang or wasm-ld not on PATH, so tests/gfx/passes-compute.ts is not built for the browser")
+    return
+  }
+  const dir = pageBuild(helpers, "passes-compute.ts", "gfx-passes-compute-web")
+  if (dir === null) {
+    return
+  }
+  const read = spawnSync(
+    process.execPath,
+    [path.join(root, "tests", "gfx", "chromium.js"), dir, "--gfx", "--frames", "4", "--after", "counts"],
+    { cwd: root, encoding: "utf8", timeout: 180000, maxBuffer: 64 * 1024 * 1024 }
+  )
+  let answer = null
+  try {
+    answer = JSON.parse(read.stdout)
+  } catch {
+    answer = { error: shown(read) }
+  }
+  if (answer.skip !== undefined) {
+    skip(`gfx: ${answer.skip}, so tests/gfx/passes-compute.ts is not drawn in the browser`)
+    return
+  }
+  if (answer.adapter === false) {
+    skip(
+      "gfx: no GPU adapter answered (Chromium's WebGPU), so tests/gfx/passes-compute.ts is not drawn in the browser"
+    )
+    return
+  }
+  const pixels = answer.pixels ?? []
+  const detail = JSON.stringify({ ...answer, pixels: pixels.length })
+  const answered = String(answer.answered ?? "")
+  const frames = /^frames (\d+) unready (\d+) /.exec(answered.split("\n")[2] ?? "")
+  check(
+    "gfx: nish/page/gfx draws 4 frames or more of tests/gfx/passes-compute.ts with no device error, and only the two refused frames not ready",
+    answer.error === undefined &&
+      answer.running === true &&
+      answer.errors?.length === 0 &&
+      answer.failures?.length === 0 &&
+      frames !== null &&
+      Number(frames[1]) >= 4 &&
+      frames[2] === "2",
+    detail
+  )
+  computeCountChecks(check, "in the browser", answered, detail)
+  // The page keeps drawing until it is stopped, so the frame read back may
+  // be any frame past the fourth: the particle count changes each frame and
+  // the picture does not.
+  const grid = gridOf(pixels, WIDTH, GRID)
+  const lit = computeLit(grid)
+  check(
+    "gfx: in the browser, `seed` and then `step` run in record order, each reading the uniform block as it stood at its own dispatch and not the draw's: every particle shows one cell right of its seed",
+    lit.join("\n") === COMPUTE_LIT.join("\n"),
+    `lit:\n${lit.join("\n")}\n${grid}`
+  )
+  computeOverlapCheck(check, "in the browser", grid)
+  const differs = matchGrid("passes-compute-chromium", grid, TOLERANCE)
+  check(
+    "gfx: in the browser, the instanced additive draw of the stepped storage reads back as tests/gfx/grids/passes-compute-chromium.txt",
+    differs === null,
+    `${differs}\n${grid}`
+  )
+  if (nativeGrid !== null) {
+    const apart = gridDifference(nativeGrid, grid, TOLERANCE)
+    check(
+      "gfx: tests/gfx/passes-compute.ts's grid in the browser matches its native grid within 2 a channel",
+      apart === null,
+      `${apart}\nnative:\n${nativeGrid}\nbrowser:\n${grid}`
+    )
+  } else {
+    skip(
+      "gfx: tests/gfx/passes-compute.ts was not drawn natively, so its browser grid is not matched against a native one"
+    )
+  }
+}
+
 /**
  * startGfx over modules that each lack one of the storage names nish/gfx
  * keeps: tests/gfx/start-required.mjs, in a process of its own, prints the
@@ -672,5 +961,6 @@ export default (helpers) => {
   capsChecks(helpers)
   fullChecks(helpers)
   trailChecks(helpers)
+  computeChecks(helpers)
   browserChecks(helpers, nativeGrid)
 }

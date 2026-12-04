@@ -12,8 +12,8 @@ are named by the "SQLite's compile-time options" section of
 `scripts/build.sh`.
 
 **Result.** SQLite 3.54.1, byte for byte as upstream publishes it; no line of
-it is patched. The review of the adapter found two Low findings: one is
-fixed, one is open ([Findings](#findings)).
+it is patched. The reviews of the adapter found four Low findings: one is
+fixed, three are open ([Findings](#findings)).
 
 ## Scope
 
@@ -65,7 +65,7 @@ its message readable; its statements are already finalized. `columnText` reads
 a value SQLite fails to convert under memory pressure as `null`, the same as
 SQL `NULL` (SQL-2).
 
-SQL text, file names and `bindText`'s string reach C as `const char *`, where
+SQL text, file names, the VFS name and `bindText`'s string reach C as `const char *`, where
 a NUL byte would end them early. The FFI checks each one before the call and
 stops the program with the `ffi-nul` panic rather than passing a shortened
 string (`tests/cases/panics_ffi_nul`); `bindTextBytes` and `bindBlob` take a
@@ -494,17 +494,21 @@ call's path, where a per-connection refusal would add one to each.
 
 ### The unix-excl VFS
 
-`openDatabase` passes `OPEN_URI` through to `sqlite3_open_v2`, so a
-`file:<path>?vfs=unix-excl` name opens the file on SQLite's `unix-excl` VFS
+`openDatabase(path, flags, "unix-excl")` opens the file on SQLite's
+`unix-excl` VFS, and so does a `file:<path>?vfs=unix-excl` name under
+`OPEN_URI`, which `openDatabase` passes through to `sqlite3_open_v2`
 ([docs/sqlite-vfs.md](https://github.com/amritk/nish/blob/main/docs/sqlite-vfs.md)).
-No adapter code is specific to it. What it changes, each with the check that
-fails without it:
+The adapter's only code for it is the list of names the `vfs` argument takes
+(`nishsqlite_vfs_names` in `nish-sqlite.c`). What it changes, each with the
+check that fails without it:
 
 | What | Check |
 | --- | --- |
 | A WAL database makes no `-shm` file, so no other process can map its wal-index | "link/std_sqlite_excl: exits with 0 and stdout matches expected.out" |
 | A second process that reads the file while it is open is refused with `SQLITE_BUSY`; on the default VFS the same read succeeds | the same check |
 | A same-process second connection shares the file and can checkpoint it | "link/std_sqlite_excl_second: exits with 0 and stdout matches expected.out" |
+| The `vfs` argument reaches the same VFS as the URI: the same `-wal`, no `-shm`, the second process refused | "link/std_sqlite_excl: exits with 0 and stdout matches expected.out", its `option:` lines |
+| The `vfs` argument takes only `""`, `unix`, `unix-excl`, `unix-dotfile` and `unix-none`, matched exactly, and answers `SQLITE_MISUSE` to any other name, one SQLite has (`memdb`) or not (`nope`), and to another case (`UNIX-EXCL`) | the same check, its `vfs` lines |
 | Under `--profile wasi` it opens and the first lock answers `SQLITE_IOERR_LOCK`, so a WAL database there takes no write; an unknown VFS name fails the open | ``link/std_sqlite_vfs_wasi: on `--profile wasi` `?vfs=unix-excl` opens and its first lock answers SQLITE_IOERR_LOCK (expected.wasi.out)``; the unknown name natively, "link/std_sqlite_vfs_wasi: exits with 0 and stdout matches expected.out" |
 
 The exclusive lock is advisory, like every SQLite lock: it keeps out another
@@ -518,6 +522,7 @@ a program reports the same grants on either one.
 | --- | --- | --- | --- | --- |
 | SQL-1 | Low | `runtime/sqlite/nish-sqlite.c` (`slot_give`) | A freed slot's 15-bit generation wrapped back to 1, so after 32,767 reuses of one slot a stale handle named the live object then in it: a statement or connection the holder never opened. | **Fixed.** A slot whose generation reaches 32,767 is retired, never handed out again. |
 | SQL-2 | Low | `std/sqlite.ts` (`columnText`) | `sqlite3_column_text` answers NULL both for SQL `NULL` and when converting the value to text runs out of memory, and `columnText` reads either as `null`. A program can take a value it failed to read for an empty column. `columnInto` tells the two apart and answers `SQLITE_NOMEM`. | **Open.** Telling them apart in `columnText` needs a `Result` answer, a change to the API. |
+| SQL-4 | Low | `std/sqlite.ts` (`openDatabase`), SQLite's `unix-excl` VFS | The `unix-excl` lock is the process's, kept on the file's inode, and a connection the same process opens to the file on another VFS can release it. In `journal_mode=DELETE`, a default-VFS connection that reads the file and closes drops the lock, and another process then reads the file while the `unix-excl` connection is still open; in WAL that connection keeps its own shared lock and the other process stays refused ("link/std_sqlite_excl: exits with 0 and stdout matches expected.out", its `mixed` lines). The documentation tells a program to name `unix-excl` on every connection to the file; nothing enforces it. | **Open.** Refusing a second VFS on a file the process holds under `unix-excl` needs the adapter to track each open file's identity and VFS, which it does not. |
 | SQL-3 | Low | `runtime/sqlite/nish-sqlite.c` (`unlocked_cursor_rowid`) | Two of the in-place index-rowid read's four bounds on a corrupt record are read from the code only, and no check fails without either. The header length is at most the record's (`a[0] <= sz`): without it the type byte is read up to 123 bytes past a 3-byte record's end, and the record-size check then turns the read down, so the answer is unchanged. The 8-byte load is taken only for a record of at least 8 bytes: without it the load starts up to 5 bytes before the record, on its page, and the shift keeps only the record's bytes, so the answer is unchanged. The in-place read is taken only for a record all on its page (`amt >= sz`), so each of those reads lands on the page or just past it, in the slack the page cache allocates after each page, and AddressSanitizer reports nothing in the corrupt-record walk (`corrupt-record.c`): that silence rests on the slack, not on the bounds. The other two are tested: `tests/runtime/sqlite-rowid-test.c` forges index records with header lengths 0, 1 and 2 and with a rowid type wider than the record holds, and exits 28 without the header's 3-byte minimum (`a[0] >= 3`) or the record-size check (`sz >= a[0] + sqlite3SmallTypeSizes[t]`). | **Open.** A check of the two needs a read that crosses into memory AddressSanitizer guards, or an answer that changes, and neither bound's removal gives one. |
 
 ## Trust model

@@ -57,7 +57,7 @@ static int64_t fetches(int32_t h) {
 }
 
 int main(void) {
-  int32_t db = nishsqlite_open(":memory:", 6);
+  int32_t db = nishsqlite_open(":memory:", 6, 0);
   if (db <= 0) return 2;
   if (nishsqlite_exec(db, "CREATE TABLE t (a INTEGER, b TEXT);"
       " WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 20000)"
