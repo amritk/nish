@@ -2520,7 +2520,7 @@ class TemporalReader {
     if (month < 1 || month > 12) {
       this.ok = false
     }
-    this.finishShort(year, month, 1)
+    this.finishShort(year, month, toI32(1))
   }
 
   /** Read the month and day alone: `MM-DD`, `--MM-DD`, or either without the dash, then annotations. */
@@ -2534,7 +2534,7 @@ class TemporalReader {
     if (month < 1 || month > 12 || day < 1 || day > temporalDaysInMonth(toI64(1972), month)) {
       this.ok = false
     }
-    this.finishShort(1972, month, day)
+    this.finishShort(toI32(1972), month, day)
   }
 
   /** Keep a short form's date, then read its annotations and require the end. */
@@ -3278,8 +3278,9 @@ export class PlainYearMonth {
   /**
    * This year-month moved by the years and months of `duration`. Panics with
    * a `RangeError` when `duration` has weeks, days or time, when `overflow`
-   * is not `constrain` or `reject`, or when the first of either month is
-   * outside Temporal's range.
+   * is not `constrain` or `reject`, or when a day Temporal moves through is
+   * outside its range: the first of the month, and moving back, the first of
+   * the next month and the day reached.
    *
    * @param duration how far to move: years and months only
    * @param options `overflow`, which a first of the month never needs
@@ -3291,7 +3292,32 @@ export class PlainYearMonth {
       temporalRangeError("PlainYearMonth.add: only years and months can be added")
     }
     const first: i64 = temporalFirstOfMonth("PlainYearMonth.add", this.year, this.month)
-    const moved: i64 = temporalAddToDate(this.year, this.month, 1, first, duration.years, duration.months, 0)
+    if (duration.sign >= 0) {
+      const moved: i64 = temporalAddToDate(
+        this.year,
+        this.month,
+        1,
+        first,
+        duration.years,
+        duration.months,
+        0
+      )
+      const date: PlainDate = temporalDateOfEpochDay(moved)
+      return new PlainYearMonth(date.year, date.month)
+    }
+    // Moving back starts from the last of the month, the day before the next
+    // month's first; past +275760-09-13 both that first and the last are a
+    // RangeError, so checking the last refuses what the spec refuses.
+    const last: i64 = temporalAddToDate(this.year, this.month, 1, first, 0, 1, -1)
+    const moved: i64 = temporalAddToDate(
+      this.year,
+      this.month,
+      this.daysInMonth,
+      last,
+      duration.years,
+      duration.months,
+      0
+    )
     const date: PlainDate = temporalDateOfEpochDay(moved)
     return new PlainYearMonth(date.year, date.month)
   }

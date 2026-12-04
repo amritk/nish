@@ -2097,11 +2097,18 @@ function PlainYearMonth.add(this: PlainYearMonth, duration: Duration, options: A
   callee +2:7 temporalRangeError -> @nish.temporalRangeError
   local +4:11 first: i64 (const)
   callee +4:24 temporalFirstOfMonth -> @nish.temporalFirstOfMonth
-  local +5:11 moved: i64 (const)
-  callee +5:24 temporalAddToDate -> @nish.temporalAddToDate
-  local +6:11 date: PlainDate (const)
-  callee +6:29 temporalDateOfEpochDay -> @nish.temporalDateOfEpochDay
-  callee +7:12 new PlainYearMonth -> @nish.PlainYearMonth.constructor
+  local +6:13 moved: i64 (const)
+  callee +6:26 temporalAddToDate -> @nish.temporalAddToDate
+  local +15:13 date: PlainDate (const)
+  callee +15:31 temporalDateOfEpochDay -> @nish.temporalDateOfEpochDay
+  callee +16:14 new PlainYearMonth -> @nish.PlainYearMonth.constructor
+  local +21:11 last: i64 (const)
+  callee +21:23 temporalAddToDate -> @nish.temporalAddToDate
+  local +22:11 moved: i64 (const)
+  callee +22:24 temporalAddToDate -> @nish.temporalAddToDate
+  local +31:11 date: PlainDate (const)
+  callee +31:29 temporalDateOfEpochDay -> @nish.temporalDateOfEpochDay
+  callee +32:12 new PlainYearMonth -> @nish.PlainYearMonth.constructor
 function PlainYearMonth.subtract(this: PlainYearMonth, duration: Duration, options: AssignOptions | null): PlainYearMonth -> @nish.PlainYearMonth.subtract [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=40
   calls: nish.Duration.negated nish.PlainYearMonth.add

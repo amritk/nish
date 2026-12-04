@@ -210,6 +210,19 @@ const ENGINE_DIFFERENCES = new Map([
 ])
 
 /**
+ * Cases the native program refuses with a `RangeError` panic, which vectors.ts
+ * cannot hold, each with the tests/run.js check that pins the native refusal
+ * (`std_temporal_options: <which> raises ...`). The engine must refuse each
+ * with a `RangeError` too.
+ */
+const REFUSALS = new Map([
+  ["ym.add|-271821-04|P1M", "ym-first"],
+  ["ym.add|+275760-09|P1M", "ym-ceiling"],
+  ["ym.subtract|+275760-09|P1M", "ym-back"],
+  ["ym.until|-271821-04|2024-01", "ym-until-first"],
+])
+
+/**
  * The cases whose `Temporal` answer differs from expected.out, as
  * `case: Temporal says X, expected.out says Y`; empty when every one agrees,
  * the known differences above by the engine's recorded answer. `T` is the
@@ -252,5 +265,17 @@ export const judge = (T) => {
       problems.push(`${c}: Temporal says ${got}, expected.out says ${(want[i] ?? "").slice(c.length + 4)}`)
     }
   })
-  return { count: all.length, problems }
+  for (const [c, which] of REFUSALS) {
+    const [op, a = "", b = "", opts = ""] = c.split("|")
+    let got
+    try {
+      got = answer(T, op, a, b, opts)
+    } catch (e) {
+      got = e instanceof RangeError ? "RangeError" : `threw ${e}`
+    }
+    if (got !== "RangeError") {
+      problems.push(`${c}: Temporal says ${got}, but tests/run.js pins the native ${which} refusal as a RangeError`)
+    }
+  }
+  return { count: all.length + REFUSALS.size, problems }
 }

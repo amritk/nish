@@ -1542,7 +1542,7 @@ class PlainYearMonth
 | `readonly monthCode: string` | The month as Temporal codes it: `M01` to `M12`. |
 | `readonly monthsInYear: i32` | Months in a year: 12. |
 | `readonly year: i32` | The year; negative before 1 BCE's year 0. |
-| `add(duration: Duration, options: AssignOptions \| null = null): PlainYearMonth` | This year-month moved by the years and months of `duration`. Panics with a `RangeError` when `duration` has weeks, days or time, when `overflow` is not `constrain` or `reject`, or when the first of either month is outside Temporal's range. |
+| `add(duration: Duration, options: AssignOptions \| null = null): PlainYearMonth` | This year-month moved by the years and months of `duration`. Panics with a `RangeError` when `duration` has weeks, days or time, when `overflow` is not `constrain` or `reject`, or when a day Temporal moves through is outside its range: the first of the month, and moving back, the first of the next month and the day reached. |
 | `equals(other: PlainYearMonth): boolean` | Whether `other` is the same year-month. |
 | `since(other: PlainYearMonth, options: DifferenceOptions \| null = null): Duration` | The years and months from `other` to this year-month, as Temporal's `since` reads its options. |
 | `subtract(duration: Duration, options: AssignOptions \| null = null): PlainYearMonth` | This year-month moved back by the years and months of `duration`: `add(duration.negated(), options)`. |
