@@ -1,0 +1,240 @@
+// WP89 S16's checks: examples/gfx/demos/swarm.ts, a hundred thousand boids
+// stepped by swarm-sim.ts and drawn as paper cut-outs through the riso chain.
+// The demo is drawn natively offscreen at 320x180 at a fixed --time, and its
+// readback, averaged into a 16 by 9 grid that the program prints with --grid,
+// is matched against tests/gfx/grids/swarm-riso.txt; a build with one ink
+// changed must miss it. The hash the demo prints after the run must equal
+// the one bench/gfx-swarm/main.ts prints for the same count and steps, a
+// lane at a time on one thread, in every one of the demo's four step modes.
+// A 300-frame run that steps live must leave no arena bytes behind and hold
+// no more per draw than the camera and the batch, and a build whose frame
+// keeps a string must exceed that. Each check reads the program's printed
+// lines and exit status, never a tool's message. docs/security/gfx.md cites
+// each check by its exact name.
+import fs from "node:fs"
+import path from "node:path"
+import { spawnSync } from "node:child_process"
+import { gfxPrefix } from "./game.js"
+import { matchGrid, readGrid, gridDifference } from "../grid.js"
+
+const DEMOS = path.join("examples", "gfx", "demos")
+const RUN = ["--offscreen", "--size", "320x180", "--time", "4", "--frames", "3", "--bench", "0", "--grid"]
+
+// How far a cell's mean may differ in a channel from its golden: each cell
+// averages 20 by 20 pixels, so one device's rounding moves it by less.
+const TOLERANCE = 3
+
+// The arena bytes a draw of swarm.ts holds between demoFrame and
+// demoFrameEnd: its SpriteBatch and Camera2D, 48 under lavapipe, the same
+// as styles.ts. The one Sprite every boid reuses is not an arena allocation.
+const DRAW_ARENA_BYTES = 48
+
+// The boids and steps the hash checks run: --time 1 pre-steps 120 steps at
+// 120 Hz before the first frame, and the bench runs the same 120.
+const HASH_COUNT = "2000"
+const HASH_STEPS = "120"
+const HASH_RUN = ["--offscreen", "--size", "320x180", "--time", "1", "--frames", "2", "--count", HASH_COUNT]
+
+// The demo's four step modes, each by its flags.
+const MODES = [
+  ["scalar on one thread", ["--scalar", "--threads", "1"]],
+  ["SIMD on one thread", ["--threads", "1"]],
+  ["scalar on every core", ["--scalar"]],
+  ["SIMD on every core", []],
+]
+
+// Each refused before the GPU opens: a count of 0, one past SWARM_MAX, a
+// fraction, NaN, an empty string, a flag in the value's place, none at all,
+// and a thread count but 1.
+const BAD_FLAGS = [
+  ["--count", "0"],
+  ["--count", "1048577"],
+  ["--count", "2.5"],
+  ["--count", "NaN"],
+  ["--count", ""],
+  ["--count", "--scalar"],
+  ["--count"],
+  ["--threads", "2"],
+]
+
+// One ink changed: the rose's red, the first of inkOf's nine channels.
+const INK_MUTANT = ["    case 0:\n      return 1.0\n", "    case 0:\n      return 0.1\n"]
+
+// A frame that allocates: a string built into the frame's scope each draw.
+const FRAME_ALLOC = [
+  "  const batch = new SpriteBatch(camera)\n",
+  '  const batch = new SpriteBatch(camera)\n  const label: string = "boids " + `${swarmCount()}`\n  CFG[CFG_MODE] = CFG[CFG_MODE] + toF64(label.length) * 0.0\n',
+]
+
+/** The demos copied to `dir` with `edits` applied to `name`: whether every edit applied. */
+const mutate = (root, dir, name, edits) => {
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  for (const entry of fs.readdirSync(path.join(root, DEMOS))) {
+    if (entry.endsWith(".ts")) {
+      fs.copyFileSync(path.join(root, DEMOS, entry), path.join(dir, entry))
+    }
+  }
+  const file = path.join(dir, name)
+  let text = fs.readFileSync(file, "utf8")
+  let applied = true
+  for (const [from, to] of edits) {
+    applied = applied && text.split(from).length === 2
+    text = text.replace(from, to)
+  }
+  fs.writeFileSync(file, text)
+  return applied
+}
+
+/** `file` linked to `exe` against the gfx libraries in `prefix`, at the profile the demo ships with. */
+const link = (nish, root, prefix, file, exe) =>
+  spawnSync(nish, [file, "--link", exe, "--profile", "speed"], {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...process.env, NISH_GFX_PREFIX: prefix },
+  })
+
+/** The run's --bench line parsed, or null. */
+const benchOf = (ran) => {
+  const line = (ran.stdout ?? "").split("\n").find((l) => l.startsWith("{"))
+  try {
+    return line ? JSON.parse(line) : null
+  } catch {
+    return null
+  }
+}
+
+/** The grid the run printed after its --bench line. */
+const gridOfRun = (ran) => {
+  const lines = (ran.stdout ?? "").split("\n")
+  const at = lines.findIndex((l) => l.startsWith("{"))
+  return at < 0 ? "" : lines.slice(at + 1).join("\n")
+}
+
+/** The `swarm count N steps N ... hash H` line's count, steps and hash, or null. */
+const swarmOf = (ran) => {
+  const m = (ran.stdout ?? "").match(/^swarm count (\d+) steps (\d+)\b.*\bhash (\d+)/m)
+  return m ? { count: m[1], steps: m[2], hash: m[3] } : null
+}
+
+// biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
+export default ({ check, skip, shown, nish, root, buildDir }) => {
+  const prefix = gfxPrefix(root)
+  if (!prefix) {
+    skip(
+      "gfx: SDL3 and wgpu-native are not installed, so examples/gfx/demos/swarm.ts is not drawn: run scripts/fetch-gfx.sh"
+    )
+    return
+  }
+  const exe = path.join(buildDir, "swarm")
+  const built = link(nish, root, prefix, path.join(DEMOS, "swarm.ts"), exe)
+  check(
+    "gfx: examples/gfx/demos/swarm.ts links natively on the demo harness",
+    built.status === 0,
+    shown(built)
+  )
+  if (built.status !== 0) {
+    return
+  }
+  // A malformed --count or --threads is refused before the GPU opens.
+  const refusals = BAD_FLAGS.map((argv) => [argv, spawnSync(exe, argv, { encoding: "utf8", timeout: 60000 })])
+  const accepted = refusals.filter(
+    ([, ran]) => !(ran.status === 2 && ran.stdout === "" && ran.stderr.trim().split("\n").length === 1)
+  )
+  check(
+    "gfx: a malformed --count or --threads value of examples/gfx/demos/swarm.ts (0, past 1048576, a fraction, NaN, empty, missing, --threads 2) exits 2 with one line on stderr and nothing on stdout",
+    accepted.length === 0,
+    accepted.map(([argv, ran]) => `${argv.join(" ")}: ${shown(ran)}`).join("\n")
+  )
+  const first = spawnSync(exe, RUN, { encoding: "utf8", timeout: 300000 })
+  if (first.status === 77) {
+    skip(`gfx: no GPU adapter answered (${first.stderr.trim()}), so examples/gfx/demos/swarm.ts is not drawn`)
+    return
+  }
+
+  // The default run against its golden.
+  const firstBench = benchOf(first)
+  const differs =
+    first.status === 0 && firstBench?.style === "riso"
+      ? matchGrid("swarm-riso", gridOfRun(first), TOLERANCE)
+      : "not run"
+  check(
+    "gfx: examples/gfx/demos/swarm.ts, 100000 boids at 320x180 and --time 4, reads back as tests/gfx/grids/swarm-riso.txt, its --bench line naming style riso",
+    differs === null,
+    `${differs}\n${shown(first)}`
+  )
+  const mutantDir = path.join(buildDir, "swarm-mutant")
+  const applied = mutate(root, mutantDir, "swarm.ts", [INK_MUTANT])
+  const mutantExe = path.join(buildDir, "swarm-mutant-exe")
+  const mutantBuilt = applied ? link(nish, root, prefix, path.join(mutantDir, "swarm.ts"), mutantExe) : null
+  const mutantRan =
+    mutantBuilt?.status === 0 ? spawnSync(mutantExe, RUN, { encoding: "utf8", timeout: 300000 }) : null
+  const want = readGrid("swarm-riso")
+  check(
+    "gfx: examples/gfx/demos/swarm.ts with one ink changed misses tests/gfx/grids/swarm-riso.txt",
+    mutantRan?.status === 0 &&
+      want !== null &&
+      gridDifference(want, gridOfRun(mutantRan), TOLERANCE) !== null,
+    applied ? shown(mutantRan ?? mutantBuilt) : "the ink mutation's text is not in swarm.ts exactly once"
+  )
+
+  // Every step mode answers the bench's scalar one-thread hash.
+  const benchExe = path.join(buildDir, "swarm-bench")
+  const benchBuilt = spawnSync(
+    nish,
+    [path.join("bench", "gfx-swarm", "main.ts"), "--link", benchExe, "--profile", "speed"],
+    { cwd: root, encoding: "utf8" }
+  )
+  const benchRan =
+    benchBuilt.status === 0
+      ? spawnSync(benchExe, ["--scalar", "--threads", "1", "--count", HASH_COUNT, "--steps", HASH_STEPS], {
+          encoding: "utf8",
+          timeout: 120000,
+        })
+      : null
+  const reference = benchRan?.status === 0 ? swarmOf(benchRan) : null
+  check(
+    `gfx: bench/gfx-swarm/main.ts --scalar --threads 1 steps ${HASH_COUNT} boids ${HASH_STEPS} steps and prints their hash`,
+    reference !== null && reference.count === HASH_COUNT && reference.steps === HASH_STEPS,
+    shown(benchRan ?? benchBuilt)
+  )
+  for (const [name, flags] of MODES) {
+    const ran = spawnSync(exe, [...HASH_RUN, ...flags], { encoding: "utf8", timeout: 120000 })
+    const got = ran.status === 0 ? swarmOf(ran) : null
+    check(
+      `gfx: examples/gfx/demos/swarm.ts stepped ${name} (${flags.join(" ") || "no flags"}) prints the hash bench/gfx-swarm/main.ts prints a lane at a time on one thread, for ${HASH_COUNT} boids and ${HASH_STEPS} steps`,
+      reference !== null &&
+        got !== null &&
+        got.count === HASH_COUNT &&
+        got.steps === HASH_STEPS &&
+        got.hash === reference.hash,
+      `bench: ${JSON.stringify(reference)}\n${shown(ran)}`
+    )
+  }
+
+  // A live run allocates nothing a frame.
+  const live = ["--offscreen", "--size", "320x180", "--count", "20000", "--frames", "300", "--bench", "0"]
+  const lived = spawnSync(exe, live, { encoding: "utf8", timeout: 300000 })
+  const livedBench = benchOf(lived)
+  check(
+    `gfx: 300 frames of examples/gfx/demos/swarm.ts stepping 20000 boids live leave no arena bytes behind (allocsPerFrame 0) and a draw holds more than 0 and at most ${DRAW_ARENA_BYTES} arena bytes (drawArenaBytes)`,
+    lived.status === 0 &&
+      livedBench?.frames === 300 &&
+      livedBench?.allocsPerFrame === 0 &&
+      livedBench?.drawArenaBytes > 0 &&
+      livedBench?.drawArenaBytes <= DRAW_ARENA_BYTES,
+    shown(lived)
+  )
+  const allocDir = path.join(buildDir, "swarm-frame-alloc")
+  const allocApplied = mutate(root, allocDir, "swarm.ts", [FRAME_ALLOC])
+  const allocExe = path.join(buildDir, "swarm-frame-alloc-exe")
+  const allocBuilt = allocApplied ? link(nish, root, prefix, path.join(allocDir, "swarm.ts"), allocExe) : null
+  const allocRan =
+    allocBuilt?.status === 0 ? spawnSync(allocExe, live, { encoding: "utf8", timeout: 300000 }) : null
+  const allocBench = allocRan ? benchOf(allocRan) : null
+  check(
+    `gfx: a frame of examples/gfx/demos/swarm.ts that keeps a string holds more than ${DRAW_ARENA_BYTES} arena bytes a draw over 300 live frames`,
+    allocBench !== null && allocBench.drawArenaBytes > DRAW_ARENA_BYTES,
+    allocApplied ? shown(allocRan ?? allocBuilt) : "the frame mutation's text is not in swarm.ts exactly once"
+  )
+}
