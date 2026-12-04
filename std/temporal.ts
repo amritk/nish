@@ -5477,7 +5477,12 @@ const TEMPORAL_I64_NS_LAST_SECOND: i64 = 9223372036
  */
 const temporalEpochNanosI64 = (seconds: i64, nanos: i32, what: string): i64 => {
   const outside = `${what}: epochNanosecondsI64 is outside the i64 range, 1677-09-21 to 2262-04-11`
-  if (nanos < 0 || nanos > 999999999 || seconds < TEMPORAL_I64_NS_FIRST_SECOND || seconds > TEMPORAL_I64_NS_LAST_SECOND) {
+  if (
+    nanos < 0 ||
+    nanos > 999999999 ||
+    seconds < TEMPORAL_I64_NS_FIRST_SECOND ||
+    seconds > TEMPORAL_I64_NS_LAST_SECOND
+  ) {
     temporalRangeError(outside)
     return 0
   }
@@ -5489,7 +5494,13 @@ const temporalEpochNanosI64 = (seconds: i64, nanos: i32, what: string): i64 => {
       return 0
     }
     if (q < 1844674407) {
-      return toI64(q) * 2000000000 + toI64(q) * 2000000000 + toI64(q) * 1000000000 + toI64(r) * 1000000000 + toI64(nanos)
+      return (
+        toI64(q) * 2000000000 +
+        toI64(q) * 2000000000 +
+        toI64(q) * 1000000000 +
+        toI64(r) * 1000000000 +
+        toI64(nanos)
+      )
     }
     // The last q: 2^63 - 1 is 5 * 1,844,674,407 + 1 seconds and 854,775,807 ns.
     if (q > 1844674407 || r > 1) {
@@ -5523,7 +5534,13 @@ const temporalEpochNanosI64 = (seconds: i64, nanos: i32, what: string): i64 => {
     return 0
   }
   if (q < 1844674407) {
-    return toI64(q) * -2000000000 + toI64(q) * -2000000000 + toI64(q) * -1000000000 - toI64(k) * 1000000000 + toI64(nanos)
+    return (
+      toI64(q) * -2000000000 +
+      toI64(q) * -2000000000 +
+      toI64(q) * -1000000000 -
+      toI64(k) * 1000000000 +
+      toI64(nanos)
+    )
   }
   // The last q: -2^63 is -5 * 1,844,674,407 - 2 seconds and 145,224,192 ns.
   if (q > 1844674407 || k > 2) {
@@ -5531,7 +5548,13 @@ const temporalEpochNanosI64 = (seconds: i64, nanos: i32, what: string): i64 => {
     return 0
   }
   if (k < 2) {
-    return toI64(q) * -2000000000 + toI64(q) * -2000000000 + toI64(q) * -1000000000 - toI64(k) * 1000000000 + toI64(nanos)
+    return (
+      toI64(q) * -2000000000 +
+      toI64(q) * -2000000000 +
+      toI64(q) * -1000000000 -
+      toI64(k) * 1000000000 +
+      toI64(nanos)
+    )
   }
   // Counting up from -2^63 itself, so no step reaches below it.
   const u: i32 = 999999999 - nanos

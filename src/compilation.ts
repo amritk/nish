@@ -1247,7 +1247,11 @@ export class Compilation {
    * missing or broken leaves the tables empty, so every zone misses.
    */
   tzdataText(name: string, path: string, text: string): string {
-    if (this.opts.embedTzdata === 0 || name !== TZDATA_EMBEDDED_MODULE || !isStdModule(this.libraryRoot(), name, path)) {
+    if (
+      this.opts.embedTzdata === 0 ||
+      name !== TZDATA_EMBEDDED_MODULE ||
+      !isStdModule(this.libraryRoot(), name, path)
+    ) {
       return text
     }
     const zones = readFileSyncOrNull(normalizePath(`${this.libraryRoot()}/${TZDATA_ZONES_MODULE}`))
@@ -1409,9 +1413,10 @@ export class Compilation {
       }
       const std: ResolvedModule = {
         path: paired && wasm ? twinPath : nativePath,
-        name: paired && wasm
-          ? wasmTwinOf(stdModuleName(this.tzdataSpecifier(specifier)))
-          : stdModuleName(this.tzdataSpecifier(specifier)),
+        name:
+          paired && wasm
+            ? wasmTwinOf(stdModuleName(this.tzdataSpecifier(specifier)))
+            : stdModuleName(this.tzdataSpecifier(specifier)),
         packageName: CLI,
         error: "",
       }

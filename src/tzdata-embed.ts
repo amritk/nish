@@ -183,7 +183,12 @@ export const tzdataTablesText = (
   k = 0
   while (k < linkNames.length) {
     if (!named || quoted.has(tzdataFold(linkNames[k]))) {
-      tzdataKeep(new TzdataTables(names, targets, blobs, blobAt), zoneBlobs, linkNames[k], zoneAt.get(linkTargets[k], -1))
+      tzdataKeep(
+        new TzdataTables(names, targets, blobs, blobAt),
+        zoneBlobs,
+        linkNames[k],
+        zoneAt.get(linkTargets[k], -1)
+      )
     }
     k = k + 1
   }
