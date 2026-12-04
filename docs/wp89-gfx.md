@@ -1758,7 +1758,8 @@ Open items:
   and calls `onError` when `device.lost` resolves, but no check loses a
   device under a running game (the handler is pinned by source), and a
   device that neither loses nor settles its work holds the `workDone` gate
-  with no bound: GFX-21 in `docs/security/gfx.md`.
+  with no bound. Whether a browser settles a lost device's
+  `onSubmittedWorkDone` is unverified: GFX-21 in `docs/security/gfx.md`.
 - **The swarm and the terrain on a page** are a separate stage, which runs
   their simulation on real wasm threads (shared memory and workers) rather
   than linking `nish:parallel` for `--profile wasm-host`. §19's note that

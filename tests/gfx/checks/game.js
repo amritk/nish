@@ -484,18 +484,28 @@ const workDoneChecks = (check) => {
     path.join(import.meta.dirname, "..", "..", "..", "runtime", "page-gfx.mjs"),
     "utf8"
   )
-  const start = source.slice(source.indexOf("export const startGfx"))
+  // startGfx's code with its line comments taken out, so a comment cannot
+  // satisfy a pin.
+  const start = source.slice(source.indexOf("export const startGfx")).replace(/^\s*\/\/.*$/gm, "")
+  const loopArg = /\bloop = createGfxLoop\(\{([\s\S]*?)\n {2}\}\);/.exec(start)?.[1] ?? ""
   check(
     "gfx: nish/page/gfx's startGfx hands its loop the device queue's onSubmittedWorkDone as workDone",
-    start.length < source.length && /\bworkDone: \(\) => device\.queue\.onSubmittedWorkDone\(\),/.test(start),
-    "no `workDone: () => device.queue.onSubmittedWorkDone()` in startGfx"
+    /\bworkDone: \(\) => device\.queue\.onSubmittedWorkDone\(\),/.test(loopArg),
+    "no `workDone: () => device.queue.onSubmittedWorkDone()` in startGfx's createGfxLoop({...})"
   )
   check(
     "gfx: nish/page/gfx's startGfx stops the game and calls onError when the device is lost, unless it stopped first",
     /Promise\.resolve\(device\.lost\)\s*\.then\(\(info\) => \{\s*if \(!stopped && info !== undefined\) \{\s*fail\(/.test(
       start
-    ),
-    "no device.lost handler calling fail() in startGfx"
+    ) && /const stop = \(\) => \{\s*if \(stopped\) \{\s*return;\s*\}\s*stopped = true;/.test(start),
+    "no device.lost handler calling fail() unless stopped, or a stop() that does not set and test `stopped`"
+  )
+  check(
+    "gfx: nish/page/gfx's startGfx reports an error through onError or the console even when stop() throws",
+    /const fail = \(e\) => \{\s*try \{\s*stop\(\);\s*\} finally \{\s*if \(typeof options\.onError === "function"\) \{\s*options\.onError\(e\);\s*\} else \{\s*console\.error\(e\);/.test(
+      start
+    ) && /\.catch\(\(e\) => console\.error\(e\)\);/.test(start),
+    "fail() does not report in a finally after stop(), or the device.lost handler swallows a throw"
   )
 }
 

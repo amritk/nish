@@ -2270,12 +2270,16 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     renderer.destroy();
     device.destroy();
   };
+  // The error is reported even when stop() throws.
   const fail = (e) => {
-    stop();
-    if (typeof options.onError === "function") {
-      options.onError(e);
-    } else {
-      console.error(e);
+    try {
+      stop();
+    } finally {
+      if (typeof options.onError === "function") {
+        options.onError(e);
+      } else {
+        console.error(e);
+      }
     }
   };
   loop = createGfxLoop({
@@ -2293,16 +2297,18 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     workDone: () => device.queue.onSubmittedWorkDone(),
     frameMs: options.frameMs ?? 0,
   });
-  // A lost device never settles its queue's work, so the loop would wait on
-  // it forever: the game stops and the loss reaches onError. stop()'s own
-  // destroy() resolves `lost` too, which finds the game stopped.
+  // The loop waits on any workDone that does not settle. Whether a browser
+  // settles a lost device's onSubmittedWorkDone is unverified, so a loss
+  // stops the game and reaches onError. stop()'s own destroy() resolves
+  // `lost` too, which finds the game stopped. A throw from onError itself
+  // goes to the console.
   Promise.resolve(device.lost)
     .then((info) => {
       if (!stopped && info !== undefined) {
         fail(new Error(`nish/page/gfx: the WebGPU device was lost: ${info?.message ?? info?.reason ?? ""}`));
       }
     })
-    .catch(() => {});
+    .catch((e) => console.error(e));
   on(canvas, "keydown", input.keyDown);
   on(canvas, "keyup", input.keyUp);
   on(canvas, "pointerdown", (e) => {
