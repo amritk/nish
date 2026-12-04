@@ -426,6 +426,45 @@ NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/styles.ts --
 ./styles --offscreen --frames 600 --cycle 50 --bench 0
 ```
 
+### A raymarched scene
+
+`examples/gfx/demos/raymarch.ts` draws a whole scene in one fragment
+shader: a courtyard of pavilions over a mirrored floor, every pixel a ray
+marched through one signed-distance function. The architecture repeats
+every 8 units, joined to the floor with smooth minimums, and a sun that
+circles with the clock lights it with soft shadows, ambient occlusion,
+reflections, fog and a tone curve. A frame is one 64-byte `gfxUniform`
+write and one `gfxDraw(shader, 3)` into the scene target, so a step and a
+frame allocate nothing.
+
+The camera flies a closed spline through the arches; drag the mouse or a
+finger to turn the view, and it eases back when you let go. Keys 1 to 4
+pick a preset:
+
+| Preset | March steps | Shadow samples | Reflection bounces |
+| --- | --- | --- | --- |
+| 1 | 48 | 8 | 0 |
+| 2 | 80 | 16 | 1 |
+| 3 (the default) | 128 | 24 | 1 |
+| 4 | 200 | 48 | 2 |
+
+The scene draws under [dynamic resolution](#frame-rate-and-resolution)
+and is stretched over the window, so a slow frame trades pixels for time;
+the HUD shows the scale it drew at. Beside the harness's flags it takes
+`--scale S`, which holds the scale at `S` (0.25 to 1), `--preset N` (1 to
+4) and `--grid`, as `styles.ts` does; a value out of range exits 2.
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/raymarch.ts --link raymarch
+./raymarch --windowed --hud
+./raymarch --offscreen --size 320x180 --time 2 --frames 3 --scale 1 --grid
+```
+
+The scene itself is `examples/gfx/demos/raymarch-scene.ts`, a module with
+no `main`, so a page module can draw it too: its `setup` hook calls
+`raymarchSetup` and its `scene` hook calls `raymarchCamera` and
+`raymarchDraw`.
+
 ## In a browser
 
 Compiled for `wasm32`, the same file runs in a page under `nish/page/gfx`,

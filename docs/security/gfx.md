@@ -367,6 +367,8 @@ link of `tests/gfx/harness-stats.ts`, which the compiler refuses.
 | A draw of the harness and the HUD holds more than 0 and at most 536 arena bytes while it runs (`drawArenaBytes`), on Linux (lavapipe) and macOS (Metal): CI's gfx job runs the check on both, and 536 is the Linux figure | what the game and `hudDraw` make each draw; `demoFrame` and `demoFrameEnd` read `Arena.mark` inside the draw, before its scope frees them | "gfx: a draw of examples/gfx/demos/sprites.ts with the HUD shown holds more than 0 and at most 536 arena bytes between demoFrame and demoFrameEnd (drawArenaBytes)" |
 | A missing or out-of-range `--bench`, `--time`, `--frames`, `--size`, `--style` or `--cycle` value is refused (a flag, an empty string or NaN in its place is no number, and an infinity is past every range; `--bench` and `--time` outside 0 to 86400 seconds, `--frames` and `--cycle` outside 0 to 2147483647 or not whole, a `--size` side outside 1 to 16384, a `--style` not one of the six names, matched by case): a line on stderr, exit 2, nothing on stdout | `demoArgs`, and `main`'s exit in `examples/gfx/demos/sprites.ts` | "gfx: a malformed --bench, --time, --frames, --size, --style or --cycle value (NaN, empty, infinite, negative, past 86400 seconds, a flag, missing, 320X200, 0x0, a side past 16384, a style not named, a fraction of a draw) exits 2 with a line on stderr" |
 | A draw of `examples/gfx/demos/styles.ts` with the HUD shown holds more than 0 and at most 48 arena bytes while it runs, over 600 frames that switch style every 50 draws, and a frame leaves none behind, on Linux (lavapipe) and macOS (Metal): CI's gfx job runs the check on both, and 48 is the figure on both. A switch allocates nothing that outlives its draw | the chains' targets and shaders, made in `App.setup`; `demoNextStyle` | "gfx: 600 frames of examples/gfx/demos/styles.ts --cycle 50 leave no arena bytes behind (allocsPerFrame 0) and a draw holds more than 0 and at most 48 arena bytes (drawArenaBytes)", and "gfx: a style switch in examples/gfx/demos/styles.ts that keeps a string in the frame holds more than 48 arena bytes a draw over 600 frames of --cycle 50" for the mutation |
+| A draw of `examples/gfx/demos/raymarch.ts` with the HUD shown holds more than 0 and at most 48 arena bytes while it runs, over 600 frames with the camera flying, and a frame leaves none behind, on Linux (lavapipe): its uniforms, path and presets live in `raymarch-scene.ts`'s module typed arrays. A build whose frame makes a second `SpriteBatch` and `Camera2D` holds 96 | `raymarchCamera` and `raymarchDraw`; `frame` in `raymarch.ts` | "gfx: 600 frames of examples/gfx/demos/raymarch.ts with the HUD leave no arena bytes behind (allocsPerFrame 0) and a draw holds more than 0 and at most 48 arena bytes (drawArenaBytes)" |
+| A `--scale` outside 0.25 to 1 or a `--preset` not 1, 2, 3 or 4 is refused: a line on stderr, exit 2, no `--bench` line. With the preset's range check gone, `--preset 5` exits 0 | `main` in `examples/gfx/demos/raymarch.ts` | "gfx: examples/gfx/demos/raymarch.ts --scale 0.1 exits 2 and draws nothing" and "gfx: examples/gfx/demos/raymarch.ts --preset 5 exits 2 and draws nothing" |
 
 The `drawArenaBytes` row's mutation made `hudDraw` give the batch a new
 `Camera2D`: the camera outlives `hudDraw` in the draw's batch, the draw
@@ -586,6 +588,15 @@ nish/gfx's staging bounds hold: <rule>`, one for each of the 9 lines of
 checks ("gfx: examples/gfx/sprites.ts links natively", "gfx:
 examples/game-starter/native.ts links natively") also prove nish/gfx's panic
 sites.
+
+`tests/gfx/checks/raymarch.js` adds the [demo harness](#the-demo-harness-s12)
+rows for `examples/gfx/demos/raymarch.ts`, its golden ("gfx:
+examples/gfx/demos/raymarch.ts at 320x180, --time 2 and --scale 1 reads back
+as tests/gfx/grids/raymarch.txt, its --bench line naming demo raymarch at
+scale 1") with a fog mutant that must miss it, and the browser's draw of
+`tests/gfx/raymarch-page.ts` ("gfx: in the browser,
+tests/gfx/raymarch-page.ts's wasm32 frame reads back as
+tests/gfx/grids/raymarch.txt, the native golden").
 
 `tests/gfx/checks/perf.js` and `tests/gfx/checks/bench.js` add the checks
 the [performance layer](#nishgfxs-performance-layer-s9) section names: `gfx:

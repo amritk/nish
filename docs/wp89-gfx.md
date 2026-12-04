@@ -886,6 +886,48 @@ Its six styles, each original WGSL:
   and Metal, with or without switching), against a build whose switch keeps a string
   in the frame, which must hold more.
 
+## 14. The raymarch demo (S14)
+
+`examples/gfx/demos/raymarch.ts` runs `examples/gfx/demos/raymarch-scene.ts`
+on the demo harness: a courtyard of pavilions over a mirrored floor, drawn
+by one WGSL fragment shader that marches a ray per pixel through one
+signed-distance function. The scene and the demo are original.
+
+- **The scene.** The architecture repeats every 8 units in x and z: an
+  arcaded wall along each axis and four rounded pillars at each crossing
+  holding a roof, a tier and a ball, each crossing's height from an integer
+  hash of its cell (no `sin` hash, so lavapipe and Metal agree). Smooth
+  minimums join the pillars and walls to the floor and the roof to its
+  pillars. A sun circling with the clock lights it with soft shadows, five
+  ambient-occlusion samples, floor reflections with a Fresnel term, fog and
+  a filmic tone curve; alpha is the ray's distance over the far plane, 1 for
+  the sky.
+- **A frame.** One 16-float `gfxUniform` write and one `gfxDraw(shader, 3)`
+  into `GFX_TARGET_SCENE` in the `scene` hook, presented in `post`; one
+  shader, no target of its own. Every number lives in the module's typed
+  arrays, so a step and a frame allocate nothing.
+- **The camera and the presets.** A closed Catmull-Rom spline of 13 points
+  through the arches and over the roofs, 3 seconds a segment; a mouse drag
+  or the first touch adds yaw and pitch, which ease back on release. Keys 1
+  to 4 (and `--preset`) pick 48, 80, 128 or 200 march steps with 8, 16, 24
+  or 48 shadow samples and 0, 1, 1 or 2 bounces; 3 is the default.
+- **Resolution.** The demo sets `dynamicResolution`, so S9's controller
+  picks the scale and `gfxPassPresent` stretches the scene over the window;
+  the HUD shows the scale. `--scale S` holds it, for a deterministic frame.
+- **The style chain.** The S13 chains are not yet shared with other demos,
+  so this stage draws the scene as rendered; the ink default with the
+  distance in alpha, and Tab through the other styles, follow once the
+  chain module is.
+- **The checks.** `tests/gfx/checks/raymarch.js`: the native frame at
+  320x180, `--time 2` and `--scale 1`, read back as a 16 by 9 grid of cell
+  means and matched within 3 a channel against `tests/gfx/grids/raymarch.txt`;
+  `--preset 1` must draw another grid; a build with the fog ten times as
+  thick must miss the golden; an out-of-range `--scale` or `--preset` exits
+  2; 600 frames with the HUD leave no arena bytes behind and hold at most 48
+  a draw; and `tests/gfx/raymarch-page.ts`, built for wasm32 and drawn by
+  `nish/page/gfx` in headless Chromium, must match the same golden and the
+  run's native grid.
+
 ## Stages
 
 | Stage | What |
@@ -904,3 +946,4 @@ Its six styles, each original WGSL:
 | S12 | `examples/gfx/demos/`: the demo harness, its `--bench` line and the HUD; `frameScale`, `framePresentMode`, `frameRefreshHz`, `frameTimeMs`, `adapterName` and `stopApp` (§11). |
 | S12b | `std/gfx/pass.ts`: a game's own WGSL passes into the scene and a post chain into the surface, replayed natively and on a page (§12). |
 | S13 | `examples/gfx/demos/styles.ts`: six style chains over a test scene on `std/gfx/pass.ts`, `--style`, `--cycle` and Tab, and the `style` and `chainGpuMs` fields of the `--bench` line (§13). |
+| S14 | `examples/gfx/demos/raymarch.ts`: a signed-distance scene in one fragment shader, its spline camera, presets and `--scale`, drawn natively and on a page (§14). |
