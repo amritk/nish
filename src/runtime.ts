@@ -1159,6 +1159,15 @@ export class RuntimeTable {
         EFFECT_WRITE
       )
     )
+    // `pollWaitBatchUs` is the same wait with its window in microseconds.
+    this.add(
+      new RuntimeFunction(
+        "nish_poll_wait_batch_us",
+        `declare noundef i32 @nish_poll_wait_batch_us(i32 noundef, ${NET_BUFFER}, i32 noundef, i32 noundef, i32 noundef)`,
+        attrs1("nounwind"),
+        EFFECT_WRITE
+      )
+    )
     // The Unix-domain calls. Listening, connecting and the pair never wait
     // (the connect is non-blocking, as `tcpConnect`'s is); the accept is
     // `nounwind` alone, as `tcpAccept` is.

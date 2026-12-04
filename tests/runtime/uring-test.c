@@ -1244,7 +1244,7 @@ static int direct_open(int *l, struct sockaddr_in *a, struct nish_uring_set **s)
 static int direct_until(struct nish_uring_set *s, int watch, int kind) {
   long long deadline = now_ms() + 2000;
   while (now_ms() < deadline) {
-    int rc = nish_uring_wait_direct(s, watch, 1, 1000000);
+    int rc = nish_uring_wait_direct(s, watch, 1, 1000000, 0);
     if (rc < 0) {
       fprintf(stderr, "uring-test: a direct wait answered %d\n", rc);
       return -1;
@@ -1333,7 +1333,7 @@ static int direct_rings(void) {
     nish_uring_stats(s, &st);
     int64_t before = st.direct_waits;
     long long t0 = now_ms();
-    if (nish_uring_wait_direct(s, -1, 1, 1000000) != 1) return fail("a busy set of rings was refused the direct wait");
+    if (nish_uring_wait_direct(s, -1, 1, 1000000, 0) != 1) return fail("a busy set of rings was refused the direct wait");
     long long took = now_ms() - t0;
     nish_uring_stats(s, &st);
     if (st.direct_waits != before + 1) return fail("a busy set of rings did not sleep in its first ring");
@@ -1344,7 +1344,7 @@ static int direct_rings(void) {
   /* That sleep handed out nothing, so the next call sends the caller back to
      the set's descriptor, whose eventfds wake it for any ring. */
   if (nish_uring_wait(s, 0, ev, EVENTS_MAX) != 0) return fail("events with no client writing");
-  if (nish_uring_wait_direct(s, -1, 1, 1000000) != -EOPNOTSUPP)
+  if (nish_uring_wait_direct(s, -1, 1, 1000000, 0) != -EOPNOTSUPP)
     return fail("an idle set of rings took the direct wait, which the other rings' completions cannot end");
 
   /* Busy again, through the descriptor, on a byte to the first ring; then a
@@ -1355,7 +1355,7 @@ static int direct_rings(void) {
   if (write(c[second], "s", 1) != 1) return fail("client write");
   struct timespec d = {0, 20 * 1000 * 1000};
   nanosleep(&d, NULL);
-  if (nish_uring_wait_direct(s, -1, 1, 1000000) < 0) return fail("a busy set of rings was refused the direct wait");
+  if (nish_uring_wait_direct(s, -1, 1, 1000000, 0) < 0) return fail("a busy set of rings was refused the direct wait");
   int seen = 0;
   long long deadline = now_ms() + 2000;
   while (!seen && now_ms() < deadline) {
@@ -1394,7 +1394,7 @@ static int direct(void) {
   nish_uring_stats(s, &st);
   int64_t before = st.direct_waits;
   long long t0 = now_ms();
-  if (nish_uring_wait_direct(s, -1, 1, 1000000) != 1) return fail("an idle direct wait answered an error");
+  if (nish_uring_wait_direct(s, -1, 1, 1000000, 0) != 1) return fail("an idle direct wait answered an error");
   long long took = now_ms() - t0;
   nish_uring_stats(s, &st);
   if (st.direct_waits != before + 1) return fail("an idle direct wait did not count one direct wait");
@@ -1419,7 +1419,7 @@ static int direct(void) {
   if (nish_uring_send(s, 0, sl[0], (const uint8_t *)"z", 1) != 1) return fail("a send on an accepted slot");
   nish_uring_stats(s, &st);
   before = st.direct_waits;
-  if (nish_uring_wait_direct(s, -1, 1, 1000000) != 1) return fail("a direct wait with a send queued answered an error");
+  if (nish_uring_wait_direct(s, -1, 1, 1000000, 0) != 1) return fail("a direct wait with a send queued answered an error");
   nish_uring_stats(s, &st);
   if (st.direct_waits != before + 1) return fail("a direct wait with a send queued did not enter the kernel");
   struct pollfd cq = {c[0], POLLIN, 0};
@@ -1439,14 +1439,14 @@ static int direct(void) {
     struct timespec d = {0, 20 * 1000 * 1000};
     nanosleep(&d, NULL);
     t0 = now_ms();
-    if (nish_uring_wait_direct(s, -1, 2, 1000000) < 0) return fail("a direct wait for 2 answered an error");
+    if (nish_uring_wait_direct(s, -1, 2, 1000000, 0) < 0) return fail("a direct wait for 2 answered an error");
     took = now_ms() - t0;
     int data = 0;
     deadline = now_ms() + 2000;
     while (data < 2 && now_ms() < deadline) {
       int n = nish_uring_wait(s, 0, ev, EVENTS_MAX);
       for (int i = 0; i < n; i++) data += ev[i].kind == NISH_URING_DATA;
-      if (data < 2 && nish_uring_wait_direct(s, -1, 1, 100000) < 0) return fail("direct wait");
+      if (data < 2 && nish_uring_wait_direct(s, -1, 1, 100000, 0) < 0) return fail("direct wait");
     }
     if (data != 2) return fail("the two clients' bytes did not both arrive");
     /* Under the bound's floor in whole milliseconds: a sleep of the whole
@@ -1470,7 +1470,7 @@ static int direct(void) {
     _exit(write(c[0], "t", 1) == 1 ? 0 : 1);
   }
   t0 = now_ms();
-  if (nish_uring_wait_direct(s, -1, 4, 1000000) != 1) return fail("a direct wait for 4 answered an error");
+  if (nish_uring_wait_direct(s, -1, 4, 1000000, 0) != 1) return fail("a direct wait for 4 answered an error");
   took = now_ms() - t0;
   int ks;
   if (waitpid(kid, &ks, 0) != kid || !WIFEXITED(ks) || WEXITSTATUS(ks) != 0) return fail("the writing child");
@@ -1490,7 +1490,7 @@ static int direct(void) {
     nish_uring_stats(s, &st);
     before = st.direct_waits;
     t0 = now_ms();
-    if (nish_uring_wait_direct(s, -1, 4, 300) != 1) return fail("an idle direct wait of 300 us did not enter");
+    if (nish_uring_wait_direct(s, -1, 4, 300, 0) != 1) return fail("an idle direct wait of 300 us did not enter");
     took = now_ms() - t0;
     nish_uring_stats(s, &st);
     if (st.direct_waits != before + 1) return fail("an idle direct wait of 300 us did not count one direct wait");
@@ -1498,17 +1498,35 @@ static int direct(void) {
   }
   if (!short_ok) return fail("a direct wait of 300 us slept half the idle bound or more 5 times");
 
+  /* A longer `bound_us`, a batch window's slice, is one enter past
+     UR_SLEEP_MAX_MS: an idle wait given 4 times the bound sleeps it in one
+     enter, not four. Without the bound it would be back at UR_SLEEP_MAX_MS. */
+  if (nish_uring_wait(s, 0, ev, EVENTS_MAX) < 0) return fail("reaping before the long wait");
+  nish_uring_stats(s, &st);
+  before = st.direct_waits;
+  t0 = now_ms();
+  if (nish_uring_wait_direct(s, -1, 4, 4 * UR_SLEEP_MAX_MS * 1000, 4 * UR_SLEEP_MAX_MS * 1000) != 1)
+    return fail("an idle direct wait with a long bound did not enter");
+  took = now_ms() - t0;
+  nish_uring_stats(s, &st);
+  if (st.direct_waits != before + 1) return fail("an idle direct wait with a long bound did not count one direct wait");
+  if (took < 3 * UR_SLEEP_MAX_MS) {
+    fprintf(stderr, "uring-test: an idle direct wait bound at %d ms returned after %lld ms\n", 4 * UR_SLEEP_MAX_MS,
+            took);
+    return 1;
+  }
+
   /* The watched descriptor: a pipe, as `signalFd()` is. */
   int pp[2];
   if (pipe(pp) != 0) return fail("pipe");
-  if (nish_uring_wait_direct(s, pp[0], 1, 0) != 0) return fail("arming the poll answered an error");
+  if (nish_uring_wait_direct(s, pp[0], 1, 0, 0) != 0) return fail("arming the poll answered an error");
   if (!s->poll_armed || s->poll_fd != pp[0]) return fail("a direct wait watching a pipe armed no poll");
-  if (nish_uring_wait_direct(s, pp[1], 1, 0) != -EOPNOTSUPP)
+  if (nish_uring_wait_direct(s, pp[1], 1, 0, 0) != -EOPNOTSUPP)
     return fail("a second descriptor was taken while the poll was armed on the first");
   if (write(pp[1], "s", 1) != 1) return fail("pipe write");
   deadline = now_ms() + 2000;
   while (!(nish_uring_poll_events(s, 0) & POLLIN) && now_ms() < deadline)
-    if (nish_uring_wait_direct(s, pp[0], 1, 1000000) < 0 || nish_uring_wait(s, 0, ev, EVENTS_MAX) < 0)
+    if (nish_uring_wait_direct(s, pp[0], 1, 1000000, 0) < 0 || nish_uring_wait(s, 0, ev, EVENTS_MAX) < 0)
       return fail("direct wait");
   if (!(nish_uring_poll_events(s, 0) & POLLIN)) return fail("the poll did not answer a readable pipe");
   /* An answered poll not yet taken is work to do now: a wait for 1,000 ms on
@@ -1517,15 +1535,33 @@ static int direct(void) {
   if (nish_uring_sleep_ms(s, 1000) == 0) return fail("the set was not idle before the answered-poll wait");
   nish_uring_stats(s, &st);
   before = st.direct_waits;
-  if (nish_uring_wait_direct(s, pp[0], 1, 1000000) != 0) return fail("a wait with its poll answered answered an error");
+  if (nish_uring_wait_direct(s, pp[0], 1, 1000000, 0) != 0) return fail("a wait with its poll answered answered an error");
   nish_uring_stats(s, &st);
   if (st.direct_waits != before) return fail("a direct wait entered the kernel to sleep with its poll already answered");
-  if (nish_uring_wait_direct(s, pp[0], 1, 0) != 0 || s->poll_armed)
+  if (nish_uring_wait_direct(s, pp[0], 1, 0, 0) != 0 || s->poll_armed)
     return fail("a poll answered and not taken was armed again");
   if (!(nish_uring_poll_events(s, 1) & POLLIN) || nish_uring_poll_events(s, 0) != 0)
     return fail("taking the poll's events did not clear them");
-  if (nish_uring_wait_direct(s, pp[0], 1, 0) != 0 || !s->poll_armed)
+  if (nish_uring_wait_direct(s, pp[0], 1, 0, 0) != 0 || !s->poll_armed)
     return fail("a taken poll was not armed again");
+  /* A watched wait keeps UR_SLEEP_MAX_MS whatever longer bound it is given:
+     the poll's one completion ends no enter that waits for 4, so the bound is
+     what hears it. With the pipe drained and the poll re-armed, an idle wait
+     for 4 given 4 times the bound is back near the bound, not at 4 times it.
+     An attempt the scheduler stretches is tried again, up to 5 times. */
+  char drained;
+  if (read(pp[0], &drained, 1) != 1) return fail("draining the pipe");
+  (void)nish_uring_poll_events(s, 1);
+  int watched_ok = 0;
+  for (int attempt = 0; attempt < 5 && !watched_ok; attempt++) {
+    if (nish_uring_wait(s, 0, ev, EVENTS_MAX) < 0) return fail("reaping before the watched wait");
+    t0 = now_ms();
+    if (nish_uring_wait_direct(s, pp[0], 4, 4 * UR_SLEEP_MAX_MS * 1000, 4 * UR_SLEEP_MAX_MS * 1000) < 0)
+      return fail("a watched direct wait with a long bound answered an error");
+    took = now_ms() - t0;
+    watched_ok = took < 3 * UR_SLEEP_MAX_MS;
+  }
+  if (!watched_ok) return fail("a watched direct wait slept a longer bound than UR_SLEEP_MAX_MS 5 times");
   nish_uring_destroy(s);
   for (int i = 0; i < 2; i++) close(c[i]);
   close(pp[0]);
@@ -1536,7 +1572,7 @@ static int direct(void) {
   hook = HOOK_NO_EXT_ARG;
   if (direct_open(&l, &a, &s) != 0) return 1;
   hook = HOOK_NONE;
-  if (nish_uring_wait_direct(s, -1, 1, 0) != -EOPNOTSUPP) return fail("a ring without EXT_ARG took a direct wait");
+  if (nish_uring_wait_direct(s, -1, 1, 0, 0) != -EOPNOTSUPP) return fail("a ring without EXT_ARG took a direct wait");
   int fd = socket(AF_INET, SOCK_STREAM, 0);
   if (fd < 0 || connect(fd, (const struct sockaddr *)&a, sizeof a) != 0) return fail("client connect");
   int got = 0;

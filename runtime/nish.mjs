@@ -160,6 +160,7 @@ for (const name of [
   "pollRemove",
   "pollWait",
   "pollWaitBatch",
+  "pollWaitBatchUs",
   "netSetOption",
   "netMss",
   "unixListen",

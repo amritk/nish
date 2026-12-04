@@ -2260,10 +2260,12 @@ declare function pollRemove(loop: i32, fd: i32): i32;
 declare function pollWait(loop: i32, ready: i32[], timeoutMs: i32): i32;
 /**
  * Wait as `pollWait` does, up to `timeoutMs` for the first event, and then up to `maxWaitMs`
- * more for `minEvents` pairs, so a busy ring loop takes its events in batches. `minEvents` is
- * checked once per slice of `maxWaitMs / 8`, rounded up, so the wait may end up to one slice
- * after `minEvents` pairs became ready. An idle loop is not woken every `maxWaitMs`: the second
- * wait starts only once an event is in.
+ * more for `minEvents` pairs, so a busy ring loop takes its events in batches. On a ring loop the
+ * second wait is one io_uring enter that returns when the completions still missing are in or the
+ * window ends, whichever is first, and does not sleep when work is already queued; a kernel
+ * without timed waits, and a set of several rings once idle, check `minEvents` once per slice of
+ * `maxWaitMs / 8`, rounded up, instead. An idle loop is not woken every `maxWaitMs`: the second
+ * wait starts only once an event is in. `pollWaitBatchUs` takes the window in microseconds.
  * The batch counts the slots and listeners of a `NET_LISTEN_RING` listener; a loop with no ring
  * listener, and Darwin, answer as `pollWait` does. A descriptor that becomes ready during the
  * second wait, `signalFd()` included, is reported at most `maxWaitMs` late. `minEvents` of 1 or
@@ -2281,6 +2283,36 @@ declare function pollWait(loop: i32, ready: i32[], timeoutMs: i32): i32;
  *   negative errno.
  */
 declare function pollWaitBatch(loop: i32, ready: i32[], timeoutMs: i32, minEvents: i32, maxWaitMs: i32): i32;
+/**
+ * `pollWaitBatch` with the batch's window in microseconds, for a server whose requests take
+ * microseconds and whose batch bound must not cost a millisecond of latency. Waits as `pollWait`
+ * does, up to `timeoutMs` for the first event, and then up to `maxWaitUs` more for `minEvents`
+ * pairs. On a ring loop that second wait is one io_uring enter with `minEvents` less the pairs
+ * already in as its minimum completions, capped by the ring, and a timeout to the nanosecond: it
+ * returns at whichever comes first, and does not sleep when work is already queued. Completions
+ * that are not events (a send's) can meet that minimum, and the wait then enters again for what is
+ * still missing until the window ends. An idle loop is not woken every `maxWaitUs`: the second
+ * wait starts only once an event is in. Where the ring cannot wait with a timeout (a kernel
+ * without `IORING_FEAT_EXT_ARG`, a restricted ring watching `signalFd()`, an idle set of several
+ * rings) the window is slept in slices of `maxWaitUs / 8` rounded up to whole milliseconds, so a
+ * short window there costs up to a millisecond a slice. The batch counts the slots and listeners
+ * of a `NET_LISTEN_RING` listener; a loop with no ring listener, and Darwin, answer as `pollWait`
+ * does. A descriptor that becomes ready during the second wait, `signalFd()` included, is
+ * reported at most `maxWaitUs` late, or the next millisecond in the slices. `minEvents` of 1 or
+ * less, or a `maxWaitUs` of 0 or less, is `pollWait`. Not callable in a `scope()` task or a
+ * parallel body. A call that writes `ready` is refused in a scope's region on an array a task may
+ * read, as `fill` is. Refused at compile time on wasm32 and the WASI profile (NL2404).
+ * Capability: net.
+ *
+ * @param loop the loop from `pollCreate`.
+ * @param ready receives the pairs; shorter than 2 is -22. Its length caps the batch.
+ * @param timeoutMs the most milliseconds to wait for the first event; negative: forever (-1).
+ * @param minEvents the pairs a batch waits for once the first is in.
+ * @param maxWaitUs the most microseconds the batch waits after the first event.
+ * @returns how many pairs, at most `ready.length / 2` and at most 64, 0 on a timeout, or a
+ *   negative errno.
+ */
+declare function pollWaitBatchUs(loop: i32, ready: i32[], timeoutMs: i32, minEvents: i32, maxWaitUs: i32): i32;
 /**
  * Set one socket option from a whitelist: there is no raw level and option number, so a program
  * cannot pass a level, a name and a length through to the kernel. The ids are the runtime's own
@@ -3770,9 +3802,11 @@ declare module "nish:net" {
   /**
    * Wait as `pollWait` does for the first event, and then, on a loop holding
    * a `NET_LISTEN_RING` listener's slots, up to `maxWaitMs` more for
-   * `minEvents` pairs, checked once per slice of `maxWaitMs / 8` rounded up:
-   * the wait may end up to one slice after they became ready. An idle loop is
-   * not woken every `maxWaitMs`.
+   * `minEvents` pairs: one io_uring enter that returns when they are in or
+   * the window ends, whichever is first. Where the ring cannot wait with a
+   * timeout, `minEvents` is checked once per slice of `maxWaitMs / 8`
+   * rounded up instead. An idle loop is not woken every `maxWaitMs`.
+   * `pollWaitBatchUs` takes the window in microseconds.
    * A descriptor that becomes ready during the second wait is reported at
    * most `maxWaitMs` late. A loop with no ring listener, and Darwin, answer
    * as `pollWait` does.
@@ -3789,6 +3823,30 @@ declare module "nish:net" {
    *   `0` on a timeout, or `-22` for a `ready` shorter than 2.
    */
   export function pollWaitBatch(loop: i32, ready: i32[], timeoutMs: i32, minEvents: i32, maxWaitMs: i32): i32;
+  /**
+   * `pollWaitBatch` with the window in microseconds. Waits as `pollWait`
+   * does for the first event, and then, on a loop holding a
+   * `NET_LISTEN_RING` listener's slots, up to `maxWaitUs` more for
+   * `minEvents` pairs: one io_uring enter whose minimum is the completions
+   * still missing and whose timeout is carried to the nanosecond, so a
+   * window shorter than a millisecond costs one enter and no sleep when work
+   * is already queued. Where the ring cannot wait with a timeout, the window
+   * is slept in slices of `maxWaitUs / 8` rounded up to whole milliseconds.
+   * An idle loop is not woken every `maxWaitUs`. A loop with no ring
+   * listener, and Darwin, answer as `pollWait` does.
+   *
+   * @param loop The loop.
+   * @param ready The array the pairs are written into; its length caps the
+   *   batch.
+   * @param timeoutMs The most milliseconds to wait for the first event; any
+   *   negative number waits forever.
+   * @param minEvents The pairs a batch waits for once the first is in.
+   * @param maxWaitUs The most microseconds the batch waits after the first
+   *   event.
+   * @returns The count of pairs, at most `ready.length / 2` and at most 64,
+   *   `0` on a timeout, or `-22` for a `ready` shorter than 2.
+   */
+  export function pollWaitBatchUs(loop: i32, ready: i32[], timeoutMs: i32, minEvents: i32, maxWaitUs: i32): i32;
   /**
    * Set one socket option from a whitelist. There is no way to pass a raw
    * level and option number, because that would be an untyped call into the

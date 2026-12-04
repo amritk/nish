@@ -313,7 +313,8 @@ int32_t nish_uring_fd(const struct nish_uring_set *s);
 int32_t nish_uring_add_listener(struct nish_uring_set *s, int32_t fd);
 int32_t nish_uring_sleep_ms(const struct nish_uring_set *s, int32_t timeout_ms);
 int32_t nish_uring_wait(struct nish_uring_set *s, int32_t timeout_ms, struct nish_uring_event *ev, int32_t cap);
-int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32_t min_complete, int64_t timeout_us);
+int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32_t min_complete, int64_t timeout_us,
+                               int64_t bound_us);
 int32_t nish_uring_poll_events(struct nish_uring_set *s, int32_t take);
 int32_t nish_uring_send(struct nish_uring_set *s, int32_t ring, int32_t slot, const uint8_t *p, int32_t n);
 int32_t nish_uring_close(struct nish_uring_set *s, int32_t ring, int32_t slot);
@@ -1167,7 +1168,7 @@ static int32_t nr_poll_wait(int32_t loop, int32_t *out, int max, int32_t timeout
        descriptor is ready; that read takes the place of NURING-18's share. */
     struct nr_set *D = room > 0 ? nr_direct(loop, &watch) : NULL;
     if (D) {
-      int rc = nish_uring_wait_direct(D->u, watch, 1, t < 0 ? -1 : (int64_t)t * 1000);
+      int rc = nish_uring_wait_direct(D->u, watch, 1, t < 0 ? -1 : (int64_t)t * 1000, 0);
       if (rc != -EOPNOTSUPP) {
         if (rc < 0) {
           errno = -rc;
@@ -1222,14 +1223,20 @@ static int64_t nr_now_us(void) {
    live set, up to `max_wait_us`, until `min` are ready or `max` fill it.
    Each step is one enter on the set's ring (`nish_uring_wait_direct`) that
    submits what is queued and sleeps until the completions still missing,
-   `min - n`, are in or the window's end, carried in nanoseconds, comes:
-   whichever is first. Then it pumps the set once and collects once. A
-   completion is not always an event (a send's is not, and a second recv on a
-   slot already ready adds none), so a window whose count was met by such
-   completions enters again for what is still missing; a window whose
-   completions trickle in returns from one enter at its end, not once per
-   completion. With work already queued (completions not yet reaped, buffers
-   lent, a send marked) the enter does not sleep, and the pump takes it.
+   `min - n`, are in or the step's bound, carried in nanoseconds, comes:
+   whichever is first. Then it pumps the set once and collects once. A step's
+   bound is what is left of the window, at most a slice (an eighth of the
+   window, but never under the ring's UR_SLEEP_MAX_MS), so a window that is
+   never filled costs at most eight enters, as many as it took pumps when it
+   slept its slices in poll(2). A loop that watches `signalFd()` keeps
+   UR_SLEEP_MAX_MS a step: the poll's one completion ends no enter that waits
+   for more, so the bound is what hears it. A completion is not always an
+   event (a send's is not, and a second recv on a slot already ready adds
+   none), so a window whose count was met by such completions enters again
+   for what is still missing; a window whose completions trickle in returns
+   from one enter per step, not once per completion. With work already
+   queued (completions not yet reaped, buffers lent, a send marked) the enter
+   does not sleep, and the pump takes it.
 
    The ring wait is refused on a kernel without IORING_FEAT_EXT_ARG, on a
    restricted ring that must watch `signalFd()`, and on a set of several
@@ -1271,7 +1278,7 @@ static int nr_batch(int32_t loop, int32_t *out, int n, int max, int32_t min, int
     if (left <= 0) break;
     S->window_waits++;
     int want = (min < max ? min : max) - n;
-    int rc = nish_uring_wait_direct(S->u, watch, want, left);
+    int rc = nish_uring_wait_direct(S->u, watch, want, left, slice);
     if (rc >= 0) {
       nr_pump(S);
       int got = nr_collect_from(loop, out + 2 * n, max - n, 1);
