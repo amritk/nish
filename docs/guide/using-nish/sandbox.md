@@ -97,7 +97,10 @@ is ABI 6 or later, so is signalling a process outside the sandbox and
 connecting to an abstract Unix socket created outside it, even when `main`
 reaches `signal`; the program can still signal itself. The other
 capabilities — `clock`, `entropy`, `env`, `exit`, `tty`, `ffi`, `unsafe` —
-withhold nothing.
+withhold nothing. A program reaches `clock` through `Date.now` and through
+anything that calls it, a `Failure`'s
+[`withTime()`](../language/errors.md#adding-detail-and-asking-the-chain)
+among them, so `--deterministic` refuses that too.
 
 A refused file operation fails with an error your program sees, as a missing
 permission would. A refused process or socket call **ends the program** with

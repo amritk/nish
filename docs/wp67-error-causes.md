@@ -1,7 +1,8 @@
 # WP67: Error as the base, Failure for applications, and every error keeps its cause
 
-**Status: S1 built** (the `Error` base, the error-type rule, the `Failure`
-core and `r.context`); S2 to S8 proposed. The stages are in §10 and on
+**Status: S1 to S4 built** (the `Error` base, the error-type rule, the
+`Failure` core and `r.context`; the class tag, context, time and the chain
+queries; rendering a chain; `expect` printing the chain); S5 to S8 proposed. The stages are in §10 and on
 [the tracking issue](https://github.com/amritk/nish/issues/2576).
 [LANGUAGE.md](LANGUAGE.md#the-error-base-and-failure) is normative for what S1
 built.
@@ -62,7 +63,8 @@ to convert.
 6. **A class tag** (§6) recovers a link's class once it is widened to
    `Error`, for `findCause`, `hasCode` and the renderers. It is an identity
    check, not dispatch, so nothing waits on WP60 (D5).
-7. **`expect` prints the chain** (§8), with no allocation.
+7. **`expect` prints the chain** (§8); the printing allocates nothing (a computed
+   message is built before the call, ERRR-5).
 8. **The guard** (§9): a `return Err(x)` in a branch narrowed to an error arm
    that does not keep the original is a compile error (D2).
 
@@ -597,10 +599,74 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   `time` is not `f64 | null`; it is `timed: boolean` plus `time: f64` (P10).
   **Changed:** `withTime` is refused on wasm32, with a negative (P10).
   `findCause`'s spelling waits on Q2 (P11).
+  **As built:** S2 decided Q2 and shipped `findCause` with the queries:
+  `const c: C | null = findCause(e)`, the class taken from the declared type
+  (NL2846 refuses a bare call or a non-error class), alongside
+  `withContext`, `withTime` and `hasCode`. Each query is a method or call the
+  checker rewrites to a body in `std/failure.ts`, which rests on four private
+  seams (`failureCodeText`, `failureCodeType`, `failureLink`, `failureCast`)
+  that the emitter lowers in place (`src/failure-seams.ts`): a tag load and a
+  pointer compare, and for a `Failure<X>` target a compare of `codeType`, an
+  `@.errcode.<X>` constant, so a `Failure<A>` never answers for a
+  `Failure<B>`. `withTime` needs the `clock` capability. Under `--emit-ts`
+  the walk compares `name` texts (S3 keeps `instanceof` for its builtins);
+  there two classes named alike match, and any `Failure` answers a
+  `Failure<X>` target. Each query takes exactly its own arguments (NL2847).
 - **S3 — the free builtins and serializers.** `findCause`'s form per Q2; under
   `--emit-ts` the lowering is `instanceof`.
+  **As built:** `errorChain`, `errorText`, `toLogJson`, `toPublic` and
+  `toPublicJson` are not builtins in `src/builtins.ts`, as the plan had them,
+  but calls the checker rewrites to bodies in `std/failure.ts`
+  (`failureErrorChain` and the rest), as S2's queries are, with a `Text` and
+  an `Enum` twin for a `string` or string-enum error; a generic instance
+  retargets its call per `E`. So the walk is S2's, through `failureLink`, and
+  `--emit-ts` runs the same bodies rather than `instanceof`. A string-enum
+  error renders as its text, as §8 says, not its member name. To let
+  `failureLink` read every field through a `Failure<string>` view, `Failure`'s
+  fields were reordered (`code` last, after the two flags), which keeps an
+  enum `Failure` at 72 bytes. `toLogJson` and `toPublicJson` quote through a
+  local `jsonQuote` that `tests/link/failure_render_json_quote` holds equal to
+  `nish/json`'s `jsonStringifyString` for every byte below 128, rather than
+  importing `std/json`. A rendered line escapes C0 and DEL as `\xHH`. The
+  record is [`docs/security/error-render.md`](security/error-render.md).
 - **S4 — `expect` prints the chain.** Built as planned on P5's no-allocation
   design.
+  **As built:** `expect`'s error arm calls one new runtime function,
+  `nish_panic_chain(message, text, head, failureTag)` (`runtime/runtime.c`),
+  instead of the `nish_write` and `nish_exit(1)` tail it shared with `panic`.
+  It claims the first panic as `nish_panic` does, writes `message`, then for
+  a `string` or string-enum error `: ` and its text, or for an error object
+  walks the chain: `: ` before the head, `\ncaused by: ` before each cause.
+  A link whose `name` field holds the address of `@.errname.std.Failure`
+  (the tag S2 compares) prints as `codeText: message (location)`, any other
+  as `name: message`, reading the fields by index (`name` 0, `message` 1,
+  `cause` 2, and for a `Failure` `codeText` 3 and `location` 5), so the walk
+  needs no call back into `std/failure.ts` and `std/failure.ts` is unchanged.
+  Bytes below 32 and 127 print as `\xHH`, S3's escape. A link already seen
+  (64 pointers on the C stack) or a 65th link ends the walk with
+  `\n(cause chain truncated)`, as `errorText` ends it. Exit status 1, the
+  first-panic claim and `NISH_FUZZ_ABORT` are `nish_panic`'s; `panic` itself
+  is unchanged. `src/attributes.ts` counts the new callee as an `expect`
+  tail's (`expectTailCallees`), so `--deny-panics`, the effect sets and the
+  site report read it as before, and the wasm host's link step tags its
+  call with the site as it tags `nish_panic`. The two functions add 493
+  bytes to the core runtime's `.text` at `-Oz` (2,094 → 2,587), raised in
+  `tests/runtime-budgets.js` with `docs/wp7-runtime.md`'s row;
+  `tests/cases/res_expect_chain` pins stderr and exit status per arm, and
+  `docs/security/error-render.md` records the panic (ERRR-3 to ERRR-6).
+  **Deviations.** Under `--target wasm32` with a host, the plan's "each
+  piece a `nish_write`" does not hold: `nish_host_panic` throws on its first
+  call, so `runtime/runtime-wasm.c` gathers the pieces into one static
+  4096-byte buffer, cut at its end, and sends one `NISH_PANIC_MESSAGE`; its
+  printing still allocates nothing (a computed message is built before
+  the call, ERRR-5). A wasm32 build without a host traps, as its
+  `nish_panic` does. `--emit-ts` is unchanged: `Result.expect` in
+  `runtime/core/result.mjs` still calls `panic(message)` and prints the
+  message alone, outside this stage's files; a follow-up can render the
+  chain there with S3's `errorText`. The IR oracle in
+  `tests/panics-oracle.js` does not read `nish_panic_chain` as a panic path;
+  `expect` is never proven, so no function it reaches is one the oracle
+  holds clean.
 - **S5 — std keeps every cause.** Measured against §4.1's 159 lines, not the
   plan's 54. The sites move: fetch 3288 → `3587`, bcrypt 2005 → `2090`, regex
   4968 → `6041` (and `6046`). Add `handler.ts:2727` (flattens) and the four
@@ -651,5 +717,5 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   field (P1). `nish` takes `e.wrap` and `e.wrapPublic` on any error, where
   `tsc` knows them only on a `Failure`, because lib's `Error` cannot gain a
   method; `Failure.from(e, code, message)` is the spelling both accept.
-- **Q2 (S2, S3).** `findCause`'s spelling: the class from the declared type
-  (recommended) or an exception that admits `findCause<C>(e)` (P11).
+- **Q2 (S2, S3), decided.** `findCause`'s spelling is the class from the
+  declared type, `const c: C | null = findCause(e)` (S2, "As built").

@@ -8610,6 +8610,39 @@ console.log([
     shown(native)
   )
 
+  // WP67 S2: `findCause` writes its target's tag and code texts inline, and
+  // one generic body serves every instance. A generic whose `Failure<K>`
+  // target is `A` at one instance and `B` at another is refused (NL4013),
+  // never written for one of them nor stopped by the instances ICE.
+  {
+    const dir = path.join(work, "find-cause-instances")
+    fs.mkdirSync(dir, { recursive: true })
+    const src = path.join(dir, "main.ts")
+    fs.writeFileSync(
+      src,
+      `enum A { X = "AX" }
+enum B { Y = "BY" }
+const pick = <K>(e: Error, _k: K): string => {
+  const f: Failure<K> | null = findCause(e)
+  return f === null ? "none" : f.message
+}
+export const main = (): i32 => {
+  const a = Failure.internal(A.X, "a-fail")
+  console.log(pick(a, A.X))
+  console.log(pick(a, B.Y))
+  return 0
+}
+`
+    )
+    const out = path.join(dir, "out")
+    const r = spawnNish([src, "--json", "--emit-ts", out], { cwd: root, encoding: "utf8" })
+    check(
+      "emit-ts: a findCause whose Failure<K> target differs between a generic's instances is refused (NL4013) and writes nothing",
+      r.status === 1 && r.stdout.includes('"code":"NL4013"') && r.stdout.includes('"line":4,') && !fs.existsSync(out),
+      shown(r)
+    )
+  }
+
   // The CRLF fixture is only a CRLF case while its line ends survive checkout;
   // a checkout that turned them into LF would leave the group passing on LF.
   check(
@@ -18917,6 +18950,42 @@ if (dealtHere("arrayChecks")) {
       )
     } else {
       skip("const_table_load: opt is not installed")
+    }
+  }
+
+  // WP67 S4: `expect` on an `Err` prints `message: `, the error, and one
+  // `caused by: ` line per further cause, escaped as `errorText` escapes, and
+  // stops at a link it has read or after 64 links. Each argument of
+  // `res_expect_chain` fails one `expect`; the location's directory is cut,
+  // since it is the path the case was compiled from. The `chain` arm puts DEL
+  // in a code and a control byte in a `Failure`'s message and in a cause's
+  // message, so dropping the escape at any of those writes fails the arm.
+  if (!only || "res_expect_chain".includes(only) || only === "panics") {
+    const chainLl = caseLl("res_expect_chain")
+    if (fs.existsSync(chainLl)) {
+      const exe = path.join(buildDir, "res_expect_chain")
+      const cc = linkNative(exe, chainLl)
+      const at = (line, col) => `(res_expect_chain.ts:${line}:${col})`
+      const steps = []
+      for (let i = 69; i > 69 - 64; i--) {
+        steps.push(`STEP: ${i} ${at(40, 9)}`)
+      }
+      for (const [arm, stdout, stderr] of [
+        ["chain", "", `load user: NOT\\x7fFOUND: no\\x02user ${at(29, 16)}\ncaused by: DbError: disk\\x01 gone\n`],
+        ["long", "7\n", `long chain: ${steps.join("\ncaused by: ")}\n(cause chain truncated)\n`],
+        ["loop", "7\n70\n", "looped: Loop: again\ncaused by: Loop: again\n(cause chain truncated)\n"],
+        ["string", "7\n70\n2\n", "read text: tab\\x09here\n"],
+        ["enum", "7\n70\n2\n1\n", "pick reason: odd\\x1bcode\n"],
+        ["class", "7\n70\n2\n1\n3\n", "open db: DbError: locked\n"],
+      ]) {
+        const run = cc.status === 0 ? spawnSync(exe, [arm], { encoding: "utf8" }) : null
+        const got = run === null ? "" : run.stderr.replace(/\([^()]*res_expect_chain\.ts:/g, "(res_expect_chain.ts:")
+        check(
+          `res_expect_chain: \`${arm}\` exits 1 with the error and its causes on stderr`,
+          run !== null && run.status === 1 && run.stdout === stdout && got === stderr,
+          run ? `exit ${run.status}\nstdout: ${run.stdout}\n--- expected\n${stderr}--- actual\n${got}` : String(cc.stderr)
+        )
+      }
     }
   }
 
@@ -31995,6 +32064,13 @@ if (dealtHere("releaseChecks")) {
         "`pop` is `T` here and `T | undefined` in lib.es5 (see runtime/nish.d.ts)",
       ],
       [
+        "cg_sec_element_store_moves.ts",
+        // The same `pop` divergence: CG-14 stores into a field of the popped
+        // element while the right side pushes, which is the store that must be
+        // dropped, so the case writes `ps.pop().x = ...`, TS2532 in lib.es5.
+        "`pop` is `T` here and `T | undefined` in lib.es5 (see runtime/nish.d.ts)",
+      ],
+      [
         "arr_typed_push_pop.ts",
         // WP33 R2: the case pins that a `Float64Array` flowing into an `f64[]`
         // binding may be pushed there, which is exactly the assignment lib.es5
@@ -32066,6 +32142,26 @@ if (dealtHere("releaseChecks")) {
         // so the generic's `E` is unconstrained; tsc's `Failure.from` takes
         // `Error | string` and refuses a bare `E` (TS2345).
         "`Failure.from` of an unconstrained `E`: nish checks each instantiation, tsc wants the `Error | string` bound nish refuses",
+      ],
+      [
+        "failure_query_has_code.ts",
+        // WP67 S2: `e.hasCode(code)` on any error, a string or an enum is
+        // nish's; lib's `Error` cannot gain a method, so runtime/nish.d.ts
+        // declares `hasCode` only on `Failure`, as with failure_core_wrap.
+        "`hasCode` on a non-`Failure` error, a string or an enum is nish-only (docs/LANGUAGE.md)",
+      ],
+      [
+        "failure_query_generic.ts",
+        // WP67 S2: the generic bodies type-check under tsc; `main`'s
+        // `db.hasCode` on a class error is the same divergence as above.
+        "`hasCode` on a non-`Failure` error is nish-only, as in failure_query_has_code (docs/LANGUAGE.md)",
+      ],
+      [
+        "failure_query_chain_limit.ts",
+        // WP67 S2: the walk's cap and cycle stop are read through `hasCode`
+        // on an `Error`-typed chain and on a user class in a cycle, the same
+        // divergence as above.
+        "`hasCode` on a non-`Failure` error is nish-only, as in failure_query_has_code (docs/LANGUAGE.md)",
       ],
     ])
     // The cases whose clauses fall through on purpose, checked in a project
@@ -39969,8 +40065,13 @@ server.on("exit", (code, sig) => {
     // epoll fails the program. Its exit status is the verdict: 2 says rings
     // were refused, 3 that the kernel takes no filter, 4 that its io_uring has
     // no IORING_FEAT_EXT_ARG, each a counted skip. `batch.ts signal` adds
-    // signalFd() to the loop, asks for 256 events with a maxWaitMs of 5,000,
-    // and a SIGTERM sent 300 ms in must end the wait within 2,500 ms.
+    // signalFd() to the loop, asks for 256 events with a maxWaitMs of
+    // INT32_MAX, and a SIGTERM sent 300 ms in must end the wait within
+    // 2,500 ms. It runs with `polltimeout.c` preloaded, which exits 6 on a
+    // poll(2) timeout below -1: nr_batch's slice once summed an int
+    // `max_wait_ms + 7`, which wraps there to a slice of -268,435,455, and
+    // poll(2) takes a negative timeout as no bound, so only the signal ended
+    // that wait.
     const noepoll = path.join(dir, "noepoll")
     const ne = known
       ? spawnSync("clang", ["-O1", "-o", noepoll, path.join(linkDir, "net_ring_batch", "noepoll.c")], {
@@ -39993,15 +40094,23 @@ server.on("exit", (code, sig) => {
         br === null ? `does not build\n${shown(bb.exe === null ? bb.c : ne)}` : `signal ${br.signal}\n${shown(br)}`
       )
     }
-    const sr = bb.exe === null ? null : spawnSync(bb.exe, ["signal"], { encoding: "utf8", timeout: 60000 })
-    const sigName = "net_ring: a SIGTERM ends a pollWaitBatch for 256 events long before its maxWaitMs"
+    const polltimeout = path.join(dir, "polltimeout.so")
+    const pt = spawnSync("clang", ["-O1", "-shared", "-fPIC", "-o", polltimeout, path.join(linkDir, "net_ring_batch", "polltimeout.c"), "-ldl"], {
+      encoding: "utf8",
+    })
+    const sr =
+      bb.exe === null || pt.status !== 0
+        ? null
+        : spawnSync(bb.exe, ["signal"], { encoding: "utf8", timeout: 60000, killSignal: "SIGKILL", env: { ...process.env, LD_PRELOAD: polltimeout } })
+    const sigName =
+      "net_ring: a SIGTERM ends a pollWaitBatch for 256 events with a maxWaitMs of INT32_MAX in time, and its slices hand poll(2) no negative timeout"
     if (sr !== null && sr.status === 2) {
       skip(`${sigName}: the kernel refused rings`)
     } else {
       check(
         sigName,
         sr !== null && sr.status === 0 && sr.stdout.includes("signal: SIGTERM ended a wait for 256 after "),
-        sr === null ? `does not build\n${shown(bb.c)}` : `signal ${sr.signal}\n${shown(sr)}`
+        sr === null ? `does not build\n${shown(bb.exe === null ? bb.c : pt)}` : `signal ${sr.signal}\n${shown(sr)}`
       )
     }
     // `batch.ts apart`: a wait for 8 with a maxWaitMs of 3,000 on a loop no
@@ -40229,14 +40338,15 @@ if (!only || "net_handler_batch".includes(only)) {
 // it. run.sh builds ring-base from base-source.sh's copy, which drops the
 // lines between `bench:batch begin` and `end`. The seed (0.45.1) is such a
 // compiler: it must build the copy, and run.sh must build ring-base from it
-// and not ask ring-base for a `batch` line.
+// and not ask ring-base or its byte-identical ring-base-copy for a `batch`
+// line.
 if (!only || "handler-ring base".includes(only)) {
   const seedBin = path.join(root, "build", "seed", "bin", "nish")
   const runSh = fs.readFileSync(path.join(root, "bench", "handler-ring", "run.sh"), "utf8")
   check(
     "handler-ring: run.sh builds ring-base from base-source.sh's copy and asks only its own builds for a batch line",
     /bash "\$root\/bench\/handler-ring\/base-source\.sh" "\$out\/server-base\.ts"/.test(runSh) &&
-      /if \[ "\$kind" != ring-base \] && ! grep -q "\^batch/.test(runSh),
+      /if \[ "\$kind" != ring-base \] && \[ "\$kind" != ring-base-copy \] && ! grep -q "\^batch/.test(runSh),
     "run.sh's base build or its batch check moved; this check reads both"
   )
   if (!HAS_CLANG || !fs.existsSync(seedBin)) {
