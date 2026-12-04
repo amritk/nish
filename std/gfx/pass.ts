@@ -275,9 +275,6 @@ export const GFX_PASS_STORAGES = new Float64Array(8)
 /** The declared shaders' and compute shaders' WGSL, one byte an int, one after another. */
 export const GFX_PASS_SHADER_BYTES = new Int32Array(65536)
 
-/** The ints `GFX_PASS_SHADER_ERRORS` holds: `GFX_SHADER_ERROR_BYTES` for each of `GFX_MAX_SHADERS`. */
-const GFX_PASS_ERROR_TOTAL: i32 = 4096
-
 /** Each shader's compile error, `GFX_SHADER_ERROR_BYTES` bytes each, one byte an int, ended by a 0. */
 export const GFX_PASS_SHADER_ERRORS = new Int32Array(4096)
 
