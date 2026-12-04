@@ -414,6 +414,52 @@ struct, union, bitfield, variadic and callback shape, round-tripped through
 clang-compiled C. It also proves the wasm32 basic C ABI against
 `clang --target=wasm32-wasi`.
 
+### 6.12 A generated wrapper in Nish's own shape
+
+S12's `c:` module mirrors the header, so a caller still checks every status
+code, passes a pointer for each result and spells the C prefixes. **S21**
+generates a second layer on top, so the idiomatic API is generated too and
+D9 holds:
+
+- `c:zlib/sys` is the S12 mirror, the only layer checked against the header;
+- `c:zlib` is ordinary Nish that imports the mirror and calls it, checked
+  like any module. With no wrapper overrides it re-exports the mirror under
+  converted names.
+
+The overrides file gains `prefix`, `errors` and `functions`:
+
+- **`errors`** names a failure convention (a status enum with an `ok` set,
+  a negative `-errno`, a NULL pointer, a `false` `_Bool`). A function whose
+  `returns` names it gives `Result<T, ZError>`.
+- **`out`** turns pointer parameters into the result: one is the `T`,
+  several a generated interface.
+- **`self`** makes the function a method on S9's handle class, **`factory`**
+  a top-level function that opens one (a Nish method may not return a
+  handle), **`dispose`** its `[Symbol.dispose]`.
+- **`string: [ptr, len]`** passes one `string` as its bytes and length, with
+  no NUL check, for C length APIs and Rust's `&str`.
+- **`parent`** marks a child opened from another handle; the wrapper keeps
+  the child from outliving it by D10's rule.
+
+`nish c-import --suggest` drafts the overrides from clang annotations
+(`_Nonnull`, `__counted_by`, `warn_unused_result`) and name patterns
+(`*_open`/`*_close`, a `*_OK` constant), each with its reason. The build reads
+only the file the owner confirmed. S19's C++ shims and a Rust crate's cbindgen
+header get the same keys: default arguments become default parameters, and a
+`#[repr(C)]` status enum is an `errors` entry.
+
+What Nish lacks for this, measured against the 0.55.0 seed:
+
+| Gap | Effect on the wrapper | Where it is closed |
+| --- | --- | --- |
+| a child handle opened from a lent parent may outlive it | a library whose child free reads the parent reads freed memory | D10 |
+| a method may not return a handle; no `static` | factories are top-level functions | not planned |
+| a user class cannot declare `[Symbol.iterator]` (NL1041) | a C iterator wraps as `next(): T \| null` | not planned |
+| no closures, no stored callbacks | a callback API is wrapped only once bound | WP93, #1997, S10 |
+| no overloads, no optional parameters | C++ overloads get a suffix; defaults still work | not planned |
+| no inheritance | a C++ hierarchy flattens to one handle class per class | D8 |
+| a `string` crosses only NUL-terminated | Rust `&str` and length APIs need S21's pair | S21 |
+
 ## 7. Out of scope
 
 - **Windows** (LLP64, MSVC ABI, `__stdcall`). The host triple refuses it
@@ -453,6 +499,7 @@ unlocks in §3's table.
 | S18 `--emit-hpp` | C++ hosts | S15 |
 | S19 C++ subset in c-import | C++ libraries | S9, S11 |
 | S20 conformance on every CI target | the ABI on aarch64 and Apple arm64 | S5, S6, S7, S10 |
+| S21 typed wrapper layer and `--suggest` | `Result` errors, methods, factories, no child after its parent | S9, S12; S10 and S19 for their parts |
 
 ## 9. Decisions for the owner
 
@@ -509,6 +556,21 @@ unlocks in §3's table.
   `nish:unsafe`, and hand-written declarations checked against a header when
   one is named.
 
+- **D10, a child handle outliving its parent. Open.** A program built from
+  `tests/link/ffi_handle_lent`, with both classes owning a `CPtr`, returns a
+  `VertexBuffer` from a function whose `using` closes the `Gpu` it was opened
+  from, and the 0.55.0 seed compiles it. The options:
+  - **A, deferred free.** The parent is shared through a table id, as
+    `std/sqlite.ts` holds its connections. Its close runs when its last child
+    closes, as `sqlite3_close_v2` does, and a use of a closed parent answers
+    an error. Safe now, with a lookup per call.
+  - **B, a compile-time tie.** The checker refuses a handle constructed from
+    a lent handle when it escapes the lender's scope. Zero cost, and it
+    closes the hole for hand-written `std/` classes too, but it is a new
+    checker rule with its own plan.
+  - **C, both** (recommended): A in S21, B as its own work package, after
+    which the wrapper drops the table where the checker proves the tie.
+
 ## 10. Security
 
 Every stage that widens what a package may do lands with its
@@ -538,6 +600,12 @@ code ships with its security record").
 - **S16 and S19 compile and run another language's build.** cargo and
   `clang++` run only through `nish.link` keys the root package grants.
   Nothing runs at `c-import` time but clang.
+- **S21's wrapper is generated code with a lifetime rule.** It calls only
+  the S12 mirror, so it adds no declaration of C. Its record row states
+  "a child handle is not freed after the handle it was opened from" and
+  cites the `tests/link` case that fails under ASan without D10's rule.
+  `--suggest` never writes the overrides file the build reads. Record:
+  `docs/security/c-import.md`.
 - **S7 closes undefined behaviour.** Its record row states the property
   ("a variadic C function is reached only through a variadic call") and the
   `tests/link` negative that fails without the refusal.

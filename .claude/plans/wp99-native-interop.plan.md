@@ -372,6 +372,40 @@ stages:
       - id: s20-wasm
         content: Prove the wasm32 basic C ABI shapes against clang --target=wasm32-wasi — see WP99 S20
         status: pending
+  - id: s21-typed-wrapper
+    title: WP99 S21 — c-import generates a typed wrapper layer with Result errors, out-parameters as results, handle methods and factories
+    goal: A program imports c-name and gets idiomatic Nish (camelCase names, Result errors, out-parameters returned, methods on handle classes, factories, a child that cannot outlive its parent), while c-name/sys stays the exact header mirror the compiler checks.
+    verification: node tests/run.js c-import && node tests/run.js link && npm run check && npm run lint && npm run lint:dead
+    labels: [needs-decision]
+    issue: 2818
+    todos:
+      - id: s21-layers
+        content: Split the generated output into the c-name/sys mirror and the c-name wrapper that imports it, both in the .nish/c cache — see WP99 S21
+        status: pending
+      - id: s21-errors
+        content: Add the errors override key and wrap a status-code, negative-errno, NULL or false failure into a Result with a generated error enum — see WP99 S21
+        status: pending
+      - id: s21-functions
+        content: Add the functions override key with self, factory, out, returns, name and string-length entries, each checked against the header type — see WP99 S21
+        status: pending
+      - id: s21-methods
+        content: Generate a method on the handle class for every function whose self parameter is that handle, and a top-level factory for every constructor — see WP99 S21
+        status: pending
+      - id: s21-child-lifetime
+        content: Keep a child handle from outliving the handle it was opened from, by the D10 rule — see WP99 S21
+        status: pending
+      - id: s21-string-len
+        content: Pass a string as a pointer and byte length to a (const char *, size_t) pair, for C length APIs and Rust str — see WP99 S21
+        status: pending
+      - id: s21-suggest
+        content: Add nish c-import --suggest, which drafts an overrides file from clang annotations and name patterns for the owner to confirm — see WP99 S21
+        status: pending
+      - id: s21-cpp-rust
+        content: Apply the wrapper layer to S19's C++ shims (default arguments, overload suffixes) and to cbindgen headers of Rust crates (Result-shaped enums) — see WP99 S21
+        status: pending
+      - id: s21-docs
+        content: Write the guide page on the wrapper layer and the c-import.md security rows with the checks that fail without them — see WP99 S21
+        status: pending
 ---
 
 # WP99 — first-class C, C++ and Rust interop
@@ -387,7 +421,7 @@ Nish calls C and is called from C, but measured against real headers it falls sh
 - **ABI by computation.** clang lowers by-value aggregates in its frontend, so Nish classifies them itself (S5), and a conformance harness against clang-compiled C proves every shape (S5, extended through S10 and run on every CI target in S20).
 - **Every link-time key is a grant that fails closed**, and a dependency's is asked of the root package (S11, S16, S19).
 - **C only through generated code.** The build generates each C library's module from its real header (S12), and from S13 a hand-written C declaration is refused, so a signature can never drift from what is linked (D9).
-- **Decisions D1 to D9 are settled** (design note §9), and each answer is written into the stage that needs it.
+- **Decisions D1 to D9 are settled** (design note §9), and each answer is written into the stage that needs it. D10, how S21 keeps a child handle from outliving its parent, is open.
 
 ## WP99 S0 — a c-import coverage survey over a fixed header corpus
 
@@ -619,6 +653,78 @@ Every wrapper applies D8's exception rule: it catches everything and returns a `
 ## WP99 S20 — the ABI conformance harness on aarch64 Linux, Apple arm64 and wasm32
 
 The `abi-conformance` section runs on `ubuntu-24.04-arm` and `macos-latest` in `.github/workflows/ci.yml`, with a `scripts/ci-scope.mjs` lane whose read set covers `src/c-abi.ts`, the harness and its section in `tests/run.js`, tested in `node tests/run.js ci-scope`. The wasm32 basic C ABI shapes are proved against `clang --target=wasm32-wasi` under wasmtime. A shape that differs on a target is a bug in `src/c-abi.ts`, not an expected difference.
+
+## WP99 S21 — c-import generates a typed wrapper layer with Result errors, out-parameters as results, handle methods and factories
+
+S12 generates a module that mirrors the header: `deflate(strm: z_streamp | null, flush: i32): i32`. That is checked and safe, but it is C's shape. Every caller re-checks a status code, passes a pointer for each result, and spells `ZSTREAM_` prefixes. This stage generates a second module on top of the mirror, so the idiomatic API is generated too and D9 still holds: nothing a person wrote declares C.
+
+**Two layers, both generated into `.nish/c/<target>/`:**
+
+| Import | What it is |
+| --- | --- |
+| `c:zlib/sys` | today's S12 module, the exact header mirror; the only layer the compiler checks against the header |
+| `c:zlib` | the wrapper: ordinary Nish that imports `c:zlib/sys` and calls it, so the checker checks it like any other module |
+
+A library with no wrapper overrides gets a `c:zlib` that re-exports `c:zlib/sys` with names converted (below), so the import a program writes does not change when overrides are added later.
+
+**The overrides gain two keys**, read from the same `overrides` file S12 names. Each is checked against the header type it refines and refused when it does not fit (an `ok` constant the enum lacks, an `out` parameter that is not a pointer to a scalar or struct, a `self` that is not the handle type).
+
+```json
+{
+  "prefix": ["deflate", "Z_", "z_"],
+  "errors": {
+    "ZError": { "from": "int", "ok": ["Z_OK", "Z_STREAM_END"], "values": "Z_*" },
+    "Errno": { "from": "negative-errno" }
+  },
+  "functions": {
+    "deflateInit": { "factory": "ZStream", "returns": "ZError" },
+    "deflate": { "self": "strm", "returns": "ZError" },
+    "deflateEnd": { "self": "strm", "dispose": true },
+    "foo_get_size": { "out": ["w", "h"] },
+    "foo_find": { "string": ["name", "name_len"] }
+  }
+}
+```
+
+| Rule | Generated Nish |
+| --- | --- |
+| `errors` with `from: "int"` and an `ok` set | an enum `ZError` of the matching constants, and every function whose `returns` names it gives `Result<T, ZError>` |
+| `from: "negative-errno"`, `"null"`, `"false"` | the same, for a negative return carrying `-errno`, a NULL pointer, or a `false` `_Bool` |
+| `out: [...]` | the pointer parameters become the result: one is the `T` of the return, several a generated interface; the wrapper declares the locals and passes their addresses |
+| `self` | a method on the handle class S9 generates: `strm.deflate(Flush.Finish)` |
+| `factory` | a top-level function returning the handle, or `Result<Handle, E>`: `deflateInit(level)` |
+| `dispose` | the handle's `[Symbol.dispose]`, so `using` closes it |
+| `string: [ptr, len]` | one `string` parameter passed as its byte pointer and length, with no NUL check, for C length APIs and Rust's `&str` |
+| `prefix` | stripped from names, and the rest made camelCase; a clash between two converted names is refused with both |
+
+A factory is a top-level function because a Nish method may not return a handle (`docs/LANGUAGE.md`, "A handle class"). An iterator API (`foo_next(it)` returning NULL at the end) wraps as a `next(): T | null` method, since a user class cannot declare `[Symbol.iterator]` (NL1041). A function with a callback parameter is wrapped only once S10 binds it.
+
+**A child must not outlive its parent.** Many libraries open an object from another one and require the child be freed first: a statement from a database, a buffer from a device, a stream from a context. Nish does not enforce that today. Built from `tests/link/ffi_handle_lent`, with `Gpu` and `VertexBuffer` each owning a `CPtr` so both are handle classes, this program compiles under the 0.55.0 seed. It closes the `Gpu`'s fence, device and instance (401, 101, 201) before the buffer opened from them (408, 308):
+
+```ts
+const leak = (): VertexBuffer => {
+  using g = new Gpu(1)
+  return new VertexBuffer(g, 8)
+}
+```
+
+Its C library's `buffer_close` does not read the device, so nothing fails. A library whose child free reads its parent (`vkDestroyBuffer(device, buffer)`) would read freed memory. A `functions` entry marks the relation (`"parent": "d"` on the child's factory), and the wrapper keeps it by D10's rule.
+
+### Decision needed
+
+**D10: how the wrapper keeps a child from outliving its parent.**
+
+- **A. Deferred free (recommended for this stage).** The parent handle is shared, held as a table id as `std/sqlite.ts` does. Its `[Symbol.dispose]` marks it closed; the C free runs when its last child closes, as `sqlite3_close_v2` does. A use of a closed parent answers a `Result` error. Safe today, costs a table lookup per call and a count per child.
+- **B. A compile-time tie, a language stage first.** The checker refuses a handle constructed from a lent handle when it escapes the lender's scope, by return, by a field, or by a collection. Zero runtime cost, and it closes the hole for hand-written `std/` classes too, but it is a new checker rule with its own plan, and this stage waits for it.
+- **C. Both.** A now, B as its own work package; once B lands the wrapper drops the table for parents whose children never escape.
+
+Recommendation: **C**, so the wrapper is safe from its first release and the cost goes when the checker can prove it.
+
+**`nish c-import --suggest`** writes a draft overrides file next to the configured one, never over it. It reads clang annotations (`_Nonnull`, `_Nullable`, `__counted_by`, `warn_unused_result`, `__attribute__((malloc))`) and name patterns (`*_new`/`*_free`, `*_open`/`*_close`, `*_create`/`*_destroy` pairs, an `int` return with a `*_OK` constant, a trailing pointer to a scalar). Each suggestion carries the reason it was made. The build reads only the confirmed file, so a guess never reaches a program the owner did not review.
+
+**C++ and Rust.** S19's shim already returns a `Result` for an exception, so its wrapper adds methods on the class handle, C++ default arguments as Nish default parameters, and overloads by their suffix. A Rust crate's cbindgen header gets the same overrides: a `#[repr(C)]` status enum is an `errors` entry, a `Box`-returning constructor is a `factory`, and `&str` parameters are `string` pairs.
+
+Tests: per rule, a `tests/c-import/` case pinning the generated wrapper and a `tests/link` case calling it; a negative per refused override with an `expected.err`; a `tests/link` case where a parent's `using` scope ends before its child's and the C library's child free reads the parent, which fails under ASan without D10's rule; `--suggest` over zlib and sqlite3 pinned against a reviewed draft. Survey: the wrapper adds no bound count, so §3 records how many zlib and sqlite3 functions wrap with a `Result` and how many with a method. Docs: a `docs/guide/` page and route on the wrapper layer, the `docs/LANGUAGE.md` note that `c:<name>/sys` is the checked mirror, and `docs/security/c-import.md` rows citing the checks.
 
 ## Out of scope
 
