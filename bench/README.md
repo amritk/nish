@@ -3315,8 +3315,9 @@ in is in parentheses.
 
 - [`sha256-block/`](sha256-block/README.md): SHA-256 compression, HMAC and
   HS256, against OpenSSL. Its section
-  [An AVX2 message schedule](sha256-block/README.md#an-avx2-message-schedule-measured-not-built)
-  measures the vector schedule (#1186).
+  [The AVX2 body](sha256-block/README.md#the-avx2-body)
+  measures the body that runs on AVX2 without SHA-NI (an earlier one,
+  #1186, was measured and not built).
 - [`http1-conn/`](http1-conn/README.md): `Http1Connection` per request on one
   connection, over a cold pool and over an idle `Http1Server` pool with
   `idleInput`, and the peak RSS of one idle connection; `bytes.ts` counts
