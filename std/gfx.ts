@@ -2972,7 +2972,7 @@ const gfxPassMessage = (message: u8[], text: string): void => {
   const n: i32 = toI32(message.length)
   let i: i32 = toI32(0)
   while (i < toI32(text.length) && i + 1 < n) {
-    message[i] = toU8(text.charCodeAt(i) & 127)
+    message[i] = toU8(toI32(text.charCodeAt(i)) & 127)
     i = i + 1
   }
   if (i >= 0 && i < n) {
