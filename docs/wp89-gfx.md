@@ -1127,9 +1127,9 @@ orthographic side view. The scene and the demo are original.
   miss a view's golden (worst cells in the 3d, blend and 2d views 29, 45 and 74; 7, 9 and none missed in 2d; 4, 11 and 26
   in the recorded run on Linux (lavapipe), printed figures no check
   asserts); an unknown `--view`, an out-of-range or malformed `--scale`, or
-  either flag with no value exits 2; 5 seconds of frames with the HUD under
-  scripted input (timed, so a GPU drawing 1000 frames a second still steps
-  through the script and a blend) run every input path, leave no arena bytes behind, hold more than 0
+  either flag with no value exits 2; 600 frames with the HUD under scripted input,
+  which steps once a frame so the run steps 600 times on any GPU, run every
+  input path, leave no arena bytes behind, hold more than 0
   and at most 48 a draw and 0 at the end of each hook, and blend between
   the views in one second's steps and land (60 steps and 3 landings in the
   recorded run), while builds whose blend lasts two seconds or half a second

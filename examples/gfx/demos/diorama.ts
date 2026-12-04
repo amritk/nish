@@ -25,7 +25,9 @@
 //   --drive      each step, push the next of a 24-step script into the input
 //                ring: a mouse drag, a touch drag, a tap, an arrow held, a
 //                touch held at the left, Space, `KEY_CHAR` 32 and a tap in
-//                the middle, so an offscreen run reaches every input path
+//                the middle, so an offscreen run reaches every input path;
+//                it runs one step a frame, not 60 a second of wall time, so
+//                a run's steps are its frames on any GPU
 //
 //   NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/diorama.ts --link build/diorama
 //   ./build/diorama --windowed
@@ -276,6 +278,11 @@ const tick = (): void => {
   holding(HELD_STEP, start)
 }
 
+/** `--drive`'s step: one a frame, whatever the frame took, so a run of N frames steps N times. */
+const tickOnce = (seconds: f64): void => {
+  tick()
+}
+
 /** A frame: the HUD, the only sprites, over the scene. */
 const frame = (alpha: f64): void => {
   demoFrame()
@@ -380,7 +387,11 @@ export const main = (): i32 => {
   }
   hudSetup(demoHud())
   const app = new App(frame)
-  app.step = tick
+  if (HELD[DRIVE] !== 0.0) {
+    app.update = tickOnce
+  } else {
+    app.step = tick
+  }
   app.setup = setup
   app.scene = scene
   app.post = post
