@@ -54,7 +54,13 @@ import {
   openGpu,
   openOffscreenGpu,
 } from "nish/gpu/context"
-import { GPU_BUFFER_STORAGE, GPU_BUFFER_UNIFORM, GPU_BUFFER_VERTEX, Buffer, createBuffer } from "nish/gpu/buffer"
+import {
+  GPU_BUFFER_STORAGE,
+  GPU_BUFFER_UNIFORM,
+  GPU_BUFFER_VERTEX,
+  Buffer,
+  createBuffer,
+} from "nish/gpu/buffer"
 import {
   GPU_BLEND_ALPHA,
   GPU_BLEND_NONE,
@@ -1107,7 +1113,8 @@ const gfxLoop = (
         if (scaled) {
           // The passes replay only when every one can be drawn; otherwise
           // the frame shows the sprites alone and gfxPassesReady says so.
-          const ready: boolean = hooks && gfxPassesDrawable(passShaders, passComputes, passStorages, passTargets, scene)
+          const ready: boolean =
+            hooks && gfxPassesDrawable(passShaders, passComputes, passStorages, passTargets, scene)
           // The groups this frame's replay makes, which a steady chain
           // keeps at 0 after its first frame.
           GFX_PASS_STATE[GFX_PASS_GROUPS_BUILT_AT] = 0.0
@@ -1119,9 +1126,33 @@ const gfxLoop = (
             // The dispatches all come before the first pass, so they run
             // before any draw reads what they write.
             gfxReplayDispatches(gpu, count, passComputes)
-            gfxReplay(gpu, toI32(0), split, passShaders, passTargets, passGroups, scene, passStorages, passKit, aw, ah)
+            gfxReplay(
+              gpu,
+              toI32(0),
+              split,
+              passShaders,
+              passTargets,
+              passGroups,
+              scene,
+              passStorages,
+              passKit,
+              aw,
+              ah
+            )
             scene.record(gpu, scenePipeline, instances, offset, partBytes, framebuffer, kept, sceneRuns)
-            gfxReplay(gpu, split, count, passShaders, passTargets, passGroups, scene, passStorages, passKit, aw, ah)
+            gfxReplay(
+              gpu,
+              split,
+              count,
+              passShaders,
+              passTargets,
+              passGroups,
+              scene,
+              passStorages,
+              passKit,
+              aw,
+              ah
+            )
           } else {
             scene.record(gpu, scenePipeline, instances, offset, partBytes, framebuffer, false, sceneRuns)
           }
@@ -2115,7 +2146,8 @@ class GfxPassPipeline {
     const desc: NishGfxPipelineDesc | null =
       module !== null ? nishgfx_pipeline_desc_new(module, "vs", "fs", toU32(format), toU64(0)) : null
     const laid: i32 = d !== null && desc !== null ? nishgfx_pipeline_desc_pass_layout(desc, d) : toI32(-1)
-    const blended: i32 = desc !== null && blend >= 0 ? nishgfx_pipeline_desc_blend(desc, toU32(blend)) : toI32(-1)
+    const blended: i32 =
+      desc !== null && blend >= 0 ? nishgfx_pipeline_desc_blend(desc, toU32(blend)) : toI32(-1)
     // nishgfx_pipeline_create frees the builder whether or not it builds.
     this.pipeline = d !== null && desc !== null ? nishgfx_pipeline_create(d, desc) : null
     if (module !== null) {
@@ -2654,7 +2686,13 @@ class GfxPassKit {
         : null
     this.storage =
       on && d !== null
-        ? nishgfx_buffer_new(d, toU64(GFX_PASS_PLACEHOLDER_STORAGE_BYTES), toU32(GPU_BUFFER_STORAGE), toU32(0), null)
+        ? nishgfx_buffer_new(
+            d,
+            toU64(GFX_PASS_PLACEHOLDER_STORAGE_BYTES),
+            toU32(GPU_BUFFER_STORAGE),
+            toU32(0),
+            null
+          )
         : null
   }
 
@@ -2838,7 +2876,9 @@ class GfxPassStorages {
   }
 
   /** Each storage releases its own buffer. */
-  [Symbol.dispose](): void {}
+  [Symbol.dispose](): void {
+    // Nothing to release here: each GfxPassStorage releases its own.
+  }
 }
 
 /** One storage a game declared with `gfxStorage`, made before the first frame. */
@@ -2876,7 +2916,9 @@ class GfxPassStorage {
   bindCompute(compute: GfxPassCompute, binding: i32): boolean {
     const g = compute.group
     const b = this.buffer
-    return g !== null && b !== null && nishgfx_bind_group_buffer(g, toU32(binding), b, toU64(0), toU64(0)) === 0
+    return (
+      g !== null && b !== null && nishgfx_bind_group_buffer(g, toU32(binding), b, toU64(0), toU64(0)) === 0
+    )
   }
 
   /**
@@ -2888,7 +2930,11 @@ class GfxPassStorage {
   bindGroup(group: GfxPassGroup): boolean {
     const g = group.group
     const b = this.buffer
-    return g !== null && b !== null && nishgfx_bind_group_buffer(g, toU32(GFX_STORAGE_BINDING), b, toU64(0), toU64(0)) === 0
+    return (
+      g !== null &&
+      b !== null &&
+      nishgfx_bind_group_buffer(g, toU32(GFX_STORAGE_BINDING), b, toU64(0), toU64(0)) === 0
+    )
   }
 
   /** Releases the buffer. */
