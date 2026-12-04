@@ -33,7 +33,7 @@
     }
   ],
   "inputs": {
-    "examples/gfx/demos/build.mjs": "72a68cdf920f84e0f4713fa0ae40b7b46acac205c5ab10532e018eb40290c8f0",
+    "examples/gfx/demos/build.mjs": "4f55a9ac2643468afbf9f589a2fcb79413cc01cf7bd0572839aafcdcd12c1a55",
     "examples/gfx/demos/chain.ts": "d7c870d99105a990219ccb5ec40788ea718c1242a1ae12731a7f5c857a397d8b",
     "examples/gfx/demos/diorama-run.ts": "99d2eb9186133502f881a8b912c7b6659dacd349bee5ea4f4c76f69a76bfa291",
     "examples/gfx/demos/diorama-scene.ts": "e9157e8e99282613ca41740482896d1868c9410db882ad8e7ff615df431f758c",

@@ -1632,14 +1632,14 @@ retargeted to the files the code moved to.
 | sprites | `--time`, which only tests fix the clock with. |
 | styles | `--style` and `--cycle`: it cycles the styles every 180 draws, and Tab steps by hand. |
 
-The gzip figures are node:zlib's at level 9, and zlibs differ: the gfx job's
-macOS arm64 runner gzips the same modules to between 3 and 784 bytes less
-than Linux (raymarch 48,236 B against 48,304 B, the diorama 53,188 B
-against 53,972 B). So the manifest records a hash of each gzip stream, and
-where a module's bytes are the ones it records and only the local zlib's
-stream differs, the build keeps the recorded figure and says so; the check
-holds the figure exact where its zlib's stream is the recorded one and within
-3% where it is not.
+The gzip figures are node:zlib's at level 9. The manifest records a hash
+of each gzip stream, and where a module's bytes are the ones it records and
+only the local zlib's stream differs, the build keeps the recorded figure and
+says so; the check holds the figure exact where its zlib's stream is the
+recorded one and within 3% where it is not. No such zlib has been seen: the
+gfx job's macOS arm64 runner's smaller figures (raymarch 48,236 B against
+48,304 B, the diorama 53,188 B against 53,972 B) are of different modules,
+the same size as Linux's with different bytes (open below).
 
 The sizes the first build printed, under Linux Node 22's zlib at level 9:
 
@@ -1655,7 +1655,8 @@ The sizes the first build printed, under Linux Node 22's zlib at level 9:
 `tests/gfx-demos/check.mjs`. It checks:
 
 - that the committed build is current, and its twin, that a build with one
-  module byte changed and a stray file is refused naming both;
+  module byte changed and a stray file is refused naming both, and the
+  section and offset of the byte;
 - that the manifest and each card state the size `build.mjs` printed, and
   its twin, that a card a byte off is found; and that a build whose module
   is unchanged keeps a recorded gzip figure that only another zlib wrote;
@@ -1700,6 +1701,12 @@ Open items:
   for `--profile wasm-host`. §19's note that `parallelMapInto` runs every
   band on the calling thread on a page holds for the wasm32 twin's source,
   not yet for a page build.
+- **The macOS build is not the Linux build.** Under the gfx job's macOS
+  arm64 runner every demo's module is the size the Linux build's is, with
+  different bytes, so `--check` of the committed gallery, the manifest's
+  figures and the cards fail there. Where they differ is not yet known:
+  `--check` names, for a module that differs, each section whose bytes do,
+  how many and the first offset, for the next macOS run to answer.
 - **The gzip sizes are Node's.** `--check` compares the gzipped size the
   build computes with `node:zlib`, so a Node whose zlib compresses
   differently changes `manifest.json` and the cards and fails `--check`;

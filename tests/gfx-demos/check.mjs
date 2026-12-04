@@ -82,9 +82,11 @@ const refused = spawnSync(process.execPath, [build, "--check", "--nish", nish, "
   encoding: "utf8",
 })
 check(
-  "gfx-demos: build.mjs --check refuses a build with a changed module and a stray file, naming both",
+  "gfx-demos: build.mjs --check refuses a build with a changed module and a stray file, naming both, and the one byte of the module's last section that differs",
   refused.status === 1 &&
-    refused.stderr.includes(`${DEMOS[0].name}.wasm (not the file this build writes)`) &&
+    new RegExp(
+      `${DEMOS[0].name}\\.wasm \\(not the file this build writes; section 11: 1 of \\d+ bytes, first at ${bytes.length - 1} `
+    ).test(refused.stderr) &&
     refused.stderr.includes("stray.txt (not a file this build writes)"),
   shown(refused)
 )

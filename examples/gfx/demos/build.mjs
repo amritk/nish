@@ -317,6 +317,65 @@ const report = (built) => {
 
 // ---- --check ----------------------------------------------------------------
 
+/**
+ * Where the module at `was` and the one at `now` differ, for the stale
+ * message: each section whose bytes differ, how many of them, and the first
+ * differing offset with the bytes around it on both sides; or both section
+ * layouts, where they are not the same.
+ */
+const wasmDiff = (was, now) => {
+  const a = fs.readFileSync(was)
+  const b = fs.readFileSync(now)
+  const sections = (bytes) => {
+    const found = []
+    let p = 8
+    const leb = () => {
+      let value = 0
+      let shift = 0
+      let byte
+      do {
+        byte = bytes[p++]
+        value += (byte & 127) * 2 ** shift
+        shift += 7
+      } while (byte & 128 && p < bytes.length)
+      return value
+    }
+    while (p < bytes.length) {
+      const id = bytes[p++]
+      const size = leb()
+      found.push({ id, start: p, size })
+      p += size
+    }
+    return found
+  }
+  const sa = sections(a)
+  const sb = sections(b)
+  if (sa.length !== sb.length || sa.some((s, i) => s.id !== sb[i].id || s.size !== sb[i].size)) {
+    return `: sections ${sa.map((s) => `${s.id}/${s.size}`).join(" ")} against ${sb.map((s) => `${s.id}/${s.size}`).join(" ")}`
+  }
+  const parts = []
+  for (const s of sa) {
+    let count = 0
+    let first = -1
+    for (let i = s.start; i < s.start + s.size; i++) {
+      if (a[i] !== b[i]) {
+        count++
+        if (first < 0) {
+          first = i
+        }
+      }
+    }
+    if (count > 0) {
+      const around = (bytes) =>
+        bytes.subarray(Math.max(s.start, first - 8), Math.min(s.start + s.size, first + 24)).toString("hex")
+      parts.push(
+        `section ${s.id}: ${count} of ${s.size} bytes, first at ${first} (${around(a)} against ${around(b)})`
+      )
+    }
+  }
+  return parts.length > 0 ? `; ${parts.join("; ")}` : ""
+}
+
 if (checking) {
   if (!fs.existsSync(path.join(out, MANIFEST))) {
     fail(`${key(path.join(out, MANIFEST))} is missing: run node examples/gfx/demos/build.mjs`)
@@ -334,7 +393,8 @@ if (checking) {
       } else if (!want.has(name)) {
         changed.push(`${name} (not a file this build writes)`)
       } else if (!fs.readFileSync(path.join(out, name)).equals(fs.readFileSync(path.join(fresh, name)))) {
-        changed.push(`${name} (not the file this build writes)`)
+        const where = name.endsWith(".wasm") ? wasmDiff(path.join(out, name), path.join(fresh, name)) : ""
+        changed.push(`${name} (not the file this build writes${where})`)
       }
     }
     changed.push(...leaks(out))
