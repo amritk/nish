@@ -316,7 +316,7 @@ cond.end:
   ret i32 %107
 }
 
-define internal noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.$Failure$en$AppCode* @relabel$i32$str(%struct.nish_result.i32.str* noundef nonnull align 8 dereferenceable(16) readonly nocapture %r) #0 {
+define internal noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.$Failure$en$AppCode* @relabel$i32$str(%struct.nish_result.i32.str* noundef nonnull align 8 dereferenceable(16) %r) #0 {
 entry:
   %0 = call %struct.nish_result.i32.$Failure$en$AppCode* @nish.resultContextText$i32$en$AppCode(%struct.nish_result.i32.str* %r, i32 0, i8* bitcast ({ i64, [12 x i8] }* @.str.6 to i8*), i1 false, i8* bitcast ({ i64, [42 x i8] }* @.str.7 to i8*))
   ret %struct.nish_result.i32.$Failure$en$AppCode* %0
@@ -357,7 +357,7 @@ if.end:
   ret i8* %21
 }
 
-define internal noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.$Failure$en$AppCode* @relabel$i32$$DbError(%struct.nish_result.i32.$DbError* noundef nonnull align 8 dereferenceable(16) readonly nocapture %r) #0 {
+define internal noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.$Failure$en$AppCode* @relabel$i32$$DbError(%struct.nish_result.i32.$DbError* noundef nonnull align 8 dereferenceable(16) %r) #0 {
 entry:
   %0 = call %struct.nish_result.i32.$Failure$en$AppCode* @nish.resultContext$i32$$DbError$en$AppCode(%struct.nish_result.i32.$DbError* %r, i32 0, i8* bitcast ({ i64, [12 x i8] }* @.str.6 to i8*), i1 false, i8* bitcast ({ i64, [42 x i8] }* @.str.7 to i8*))
   ret %struct.nish_result.i32.$Failure$en$AppCode* %0
@@ -410,13 +410,13 @@ entry:
   ret %struct.Error* %0
 }
 
-define internal noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.$Failure$en$AppCode* @relabelToo$i32$$DbError(%struct.nish_result.i32.$DbError* noundef nonnull align 8 dereferenceable(16) readonly nocapture %r) #0 {
+define internal noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.$Failure$en$AppCode* @relabelToo$i32$$DbError(%struct.nish_result.i32.$DbError* noundef nonnull align 8 dereferenceable(16) %r) #0 {
 entry:
   %0 = call %struct.nish_result.i32.$Failure$en$AppCode* @nish.resultContext$i32$$DbError$en$AppCode(%struct.nish_result.i32.$DbError* %r, i32 0, i8* bitcast ({ i64, [12 x i8] }* @.str.6 to i8*), i1 false, i8* bitcast ({ i64, [42 x i8] }* @.str.11 to i8*))
   ret %struct.nish_result.i32.$Failure$en$AppCode* %0
 }
 
-define internal noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.$Failure$en$AppCode* @relabelToo$i32$str(%struct.nish_result.i32.str* noundef nonnull align 8 dereferenceable(16) readonly nocapture %r) #0 {
+define internal noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.$Failure$en$AppCode* @relabelToo$i32$str(%struct.nish_result.i32.str* noundef nonnull align 8 dereferenceable(16) %r) #0 {
 entry:
   %0 = call %struct.nish_result.i32.$Failure$en$AppCode* @nish.resultContextText$i32$en$AppCode(%struct.nish_result.i32.str* %r, i32 0, i8* bitcast ({ i64, [12 x i8] }* @.str.6 to i8*), i1 false, i8* bitcast ({ i64, [42 x i8] }* @.str.11 to i8*))
   ret %struct.nish_result.i32.$Failure$en$AppCode* %0

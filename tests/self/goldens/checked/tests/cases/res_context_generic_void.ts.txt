@@ -386,13 +386,13 @@ function main(): i32 -> @nish_main [exported entry]
 function relabel<i32>(r: Result<i32, string>): Result<i32, Failure<AppCode>> -> @relabel$i32 [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   calls: nish.resultContextText$i32$en$AppCode
-  pointer r: size=16 writesThrough=false captured=false
+  pointer r: size=16 writesThrough=true captured=true passedTo=nish.resultContextText$i32$en$AppCode#0
   stackSites=0 stackLocals=0
   callee +0:75 resultContextText<i32, AppCode> -> @nish.resultContextText$i32$en$AppCode
 function relabel<void>(r: Result<void, string>): Result<void, Failure<AppCode>> -> @relabel$void [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   calls: nish.resultContextTextVoid$en$AppCode
-  pointer r: size=16 writesThrough=false captured=false
+  pointer r: size=16 writesThrough=true captured=true passedTo=nish.resultContextTextVoid$en$AppCode#0
   stackSites=0 stackLocals=0
   callee +0:75 resultContextTextVoid<AppCode> -> @nish.resultContextTextVoid$en$AppCode
 function said<i32>(r: Result<i32, Failure<AppCode>>): string -> @said$i32 [instance]
@@ -404,7 +404,7 @@ function said<i32>(r: Result<i32, Failure<AppCode>>): string -> @said$i32 [insta
 function relabelToo<void>(r: Result<void, string>): Result<void, Failure<AppCode>> -> @relabelToo$void [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   calls: nish.resultContextTextVoid$en$AppCode
-  pointer r: size=16 writesThrough=false captured=false
+  pointer r: size=16 writesThrough=true captured=true passedTo=nish.resultContextTextVoid$en$AppCode#0
   stackSites=0 stackLocals=0
   callee +0:78 resultContextTextVoid<AppCode> -> @nish.resultContextTextVoid$en$AppCode
 function said<void>(r: Result<void, Failure<AppCode>>): string -> @said$void [instance]
@@ -416,20 +416,20 @@ function said<void>(r: Result<void, Failure<AppCode>>): string -> @said$void [in
 function relabelToo<i32>(r: Result<i32, string>): Result<i32, Failure<AppCode>> -> @relabelToo$i32 [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   calls: nish.resultContextText$i32$en$AppCode
-  pointer r: size=16 writesThrough=false captured=false
+  pointer r: size=16 writesThrough=true captured=true passedTo=nish.resultContextText$i32$en$AppCode#0
   stackSites=0 stackLocals=0
   callee +0:78 resultContextText<i32, AppCode> -> @nish.resultContextText$i32$en$AppCode
 function recoded<void, AppCode>(r: Result<void, string>, code: AppCode): Result<void, Failure<AppCode>> -> @recoded$void$en$AppCode [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   escaping: code
   calls: nish.resultContextTextVoid$en$AppCode
-  pointer r: size=16 writesThrough=false captured=false
+  pointer r: size=16 writesThrough=true captured=true passedTo=nish.resultContextTextVoid$en$AppCode#0
   stackSites=0 stackLocals=0
   callee +0:81 resultContextTextVoid<AppCode> -> @nish.resultContextTextVoid$en$AppCode
 function recoded<i32, string>(r: Result<i32, string>, code: string): Result<i32, Failure<string>> -> @recoded$i32$str [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   escaping: code
   calls: nish.resultContextText$i32$str
-  pointer r: size=16 writesThrough=false captured=false
+  pointer r: size=16 writesThrough=true captured=true passedTo=nish.resultContextText$i32$str#0
   stackSites=0 stackLocals=0
   callee +0:81 resultContextText<i32, string> -> @nish.resultContextText$i32$str

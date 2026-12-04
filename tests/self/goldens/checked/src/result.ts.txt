@@ -310,11 +310,11 @@ function causeParameter(decl: Node): i32 -> @causeParameter
   callee +14:7 unwrapParens -> @unwrapParens
   local +19:9 i: i32 (let)
 function keepsCause(ctx: CheckContext, expr: Node, locals: Local[]): boolean -> @keepsCause
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: CheckedProgram.structByType causeParameter keepsCause nish_panic_index nish_str_eq readsError unwrapParens
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=readsError#0 readsError#0 keepsCause#0 keepsCause#0 keepsCause#0
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: CheckedProgram.structByType TypeTable.isStruct carriesChain causeParameter keepsCause nish_panic_index nish_str_eq readsError unwrapParens
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=readsError#0 readsError#0 keepsCause#0 keepsCause#0 carriesChain#0 keepsCause#0 keepsCause#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
-  pointer locals: size=0 writesThrough=false captured=false passedTo=readsError#2 readsError#2 keepsCause#2 keepsCause#2 keepsCause#2
+  pointer locals: size=0 writesThrough=false captured=false passedTo=readsError#2 readsError#2 keepsCause#2 keepsCause#2 keepsCause#2 keepsCause#2
   stackSites=0 stackLocals=0
   local +0:9 at: Node (const)
   callee +0:14 unwrapParens -> @unwrapParens
@@ -324,13 +324,18 @@ function keepsCause(ctx: CheckContext, expr: Node, locals: Local[]): boolean -> 
   callee +9:35 readsError -> @readsError
   callee +9:71 keepsCause -> @keepsCause
   callee +18:33 keepsCause -> @keepsCause
-  local +23:11 info: StructInfo | null (const)
-  callee +23:18 CheckedProgram.structByType -> @CheckedProgram.structByType
-  local +27:11 ctor: FunctionSig | null (const)
-  local +31:11 index: i32 (const)
-  callee +31:19 causeParameter -> @causeParameter
-  local +32:11 args: Node[] (const)
-  callee +33:49 keepsCause -> @keepsCause
+  local +22:11 answer: i32 (const)
+  callee +23:10 TypeTable.isStruct -> @TypeTable.isStruct
+  callee +23:41 carriesChain -> @carriesChain
+  local +26:16 arg: Node (const)
+  callee +27:11 keepsCause -> @keepsCause
+  local +34:11 info: StructInfo | null (const)
+  callee +34:18 CheckedProgram.structByType -> @CheckedProgram.structByType
+  local +38:11 ctor: FunctionSig | null (const)
+  local +42:11 index: i32 (const)
+  callee +42:19 causeParameter -> @causeParameter
+  local +43:11 args: Node[] (const)
+  callee +44:49 keepsCause -> @keepsCause
 function checkKeptCause(ctx: CheckContext, value: Node, want: i32, scope: Scope): void -> @checkKeptCause [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via keptCauseIn
@@ -349,7 +354,7 @@ function keptCauseIn(ctx: CheckContext, value: Node, want: i32, scope: Scope): v
   calls: CheckContext.error CheckedProgram.localText DiagnosticSink.reportFix Scope.child contextFix errNarrowed isResultConstructorCall keepsCause keptCauseIn narrow nish_panic_index nish_str_concat nish_str_eq unwrapParens
   pointer ctx: size=464 writesThrough=true captured=false passedTo=narrow#0 keptCauseIn#0 narrow#0 keptCauseIn#0 errNarrowed#0 keepsCause#0 contextFix#0 CheckContext.error#0
   pointer value: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
-  pointer scope: size=56 writesThrough=true captured=true passedTo=Scope.child#0 Scope.child#0 errNarrowed#1
+  pointer scope: size=56 writesThrough=true captured=true passedTo=Scope.child#0 Scope.child#0 errNarrowed#1 contextFix#5
   stackSites=0 stackLocals=0
   local +0:9 call: Node (const)
   callee +0:16 unwrapParens -> @unwrapParens
@@ -373,34 +378,38 @@ function keptCauseIn(ctx: CheckContext, value: Node, want: i32, scope: Scope): v
   callee +29:17 contextFix -> @contextFix
   callee +31:5 DiagnosticSink.reportFix -> @DiagnosticSink.reportFix
   callee +34:3 CheckContext.error -> @CheckContext.error
-function contextFix(ctx: CheckContext, call: Node, arg: Node, local: Local, want: i32): Edit[] -> @contextFix
+function contextFix(ctx: CheckContext, call: Node, arg: Node, local: Local, want: i32, scope: Scope): Edit[] -> @contextFix
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via TypeTable.resultOf
   escaping: want
-  calls: CheckContext.textOf CheckedProgram.localText Edit.constructor TypeTable.assignable TypeTable.errOf TypeTable.isResult TypeTable.okOf TypeTable.resultOf nish_alloc_struct nish_panic_index nish_str_concat nish_str_eq unwrapParens
+  calls: CheckContext.textOf CheckedProgram.localText Edit.constructor Scope.lookup TypeTable.assignable TypeTable.errOf TypeTable.isResult TypeTable.okOf TypeTable.resultOf nish_alloc_struct nish_panic_index nish_str_concat nish_str_eq unwrapParens
   pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.textOf#0 CheckContext.textOf#0
   pointer call: size=40 writesThrough=false captured=false
   pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
-  pointer local: size=64 writesThrough=false captured=false passedTo=CheckedProgram.localText#1
+  pointer local: size=64 writesThrough=false captured=false passedTo=CheckedProgram.localText#1 CheckedProgram.localText#1
+  pointer scope: size=56 writesThrough=false captured=false passedTo=Scope.lookup#0
   stackSites=0 stackLocals=0
   local +0:9 none: Edit[] (const)
-  local +1:9 made: Node (const)
-  callee +1:16 unwrapParens -> @unwrapParens
-  local +9:9 args: Node[] (const)
-  callee +10:62 TypeTable.isResult -> @TypeTable.isResult
-  local +13:9 table: TypeTable (const)
-  local +14:9 failure: i32 (const)
-  local +15:9 answer: i32 (const)
-  callee +15:18 TypeTable.resultOf -> @TypeTable.resultOf
-  callee +15:33 TypeTable.okOf -> @TypeTable.okOf
-  callee +16:7 TypeTable.errOf -> @TypeTable.errOf
-  callee +16:41 TypeTable.assignable -> @TypeTable.assignable
-  local +19:9 name: string (const)
-  callee +19:16 CheckedProgram.localText -> @CheckedProgram.localText
-  local +20:9 text: string (const)
-  callee +20:35 CheckContext.textOf -> @CheckContext.textOf
-  callee +20:59 CheckContext.textOf -> @CheckContext.textOf
-  callee +21:11 new Edit -> @Edit.constructor
+  local +3:9 named: Local | null (const)
+  callee +3:17 Scope.lookup -> @Scope.lookup
+  callee +4:7 CheckedProgram.localText -> @CheckedProgram.localText
+  local +7:9 made: Node (const)
+  callee +7:16 unwrapParens -> @unwrapParens
+  local +15:9 args: Node[] (const)
+  callee +16:62 TypeTable.isResult -> @TypeTable.isResult
+  local +19:9 table: TypeTable (const)
+  local +20:9 failure: i32 (const)
+  local +21:9 answer: i32 (const)
+  callee +21:18 TypeTable.resultOf -> @TypeTable.resultOf
+  callee +21:33 TypeTable.okOf -> @TypeTable.okOf
+  callee +22:7 TypeTable.errOf -> @TypeTable.errOf
+  callee +22:41 TypeTable.assignable -> @TypeTable.assignable
+  local +25:9 name: string (const)
+  callee +25:16 CheckedProgram.localText -> @CheckedProgram.localText
+  local +26:9 text: string (const)
+  callee +26:35 CheckContext.textOf -> @CheckContext.textOf
+  callee +26:59 CheckContext.textOf -> @CheckContext.textOf
+  callee +27:11 new Edit -> @Edit.constructor
 function rejectDiscardedResult(ctx: CheckContext, expr: Node, type: i32, scope: Scope): void -> @rejectDiscardedResult [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via isParameterValue

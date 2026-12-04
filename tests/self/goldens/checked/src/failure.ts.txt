@@ -337,30 +337,30 @@ function handsOkThrough(ctx: CheckContext, value: Node, got: i32, want: i32): bo
   callee +7:25 TypeTable.okOf -> @TypeTable.okOf
 function checkResultContext(ctx: CheckContext, call: Node, receiver: i32, scope: Scope): i32 -> @checkResultContext [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via CheckContext.errorType
+  sharedWrite: +0:3
   escaping: receiver
   calls: CheckContext.errorType CheckedProgram.newNode TypeTable.errOf checkCode contextLocal nish_panic_index nish_str_eq none notErrorMessage rewrite
   pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 contextLocal#0 CheckContext.errorType#0 notErrorMessage#0 checkCode#0 rewrite#0
   pointer call: size=40 writesThrough=true captured=true passedTo=CheckContext.errorType#1 rewrite#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkCode#2 rewrite#6
   stackSites=1 stackLocals=0
-  local +0:9 access: Node (const)
-  local +1:9 args: Node (const)
-  callee +3:12 CheckContext.errorType -> @CheckContext.errorType
-  local +5:9 local: string (const)
-  callee +5:17 contextLocal -> @contextLocal
-  callee +7:12 CheckContext.errorType -> @CheckContext.errorType
-  callee +7:46 notErrorMessage -> @notErrorMessage
-  callee +7:80 TypeTable.errOf -> @TypeTable.errOf
-  local +9:9 program: CheckedProgram (const)
-  local +10:7 code: Node (let)
-  local +12:11 enumName: Node (const)
-  callee +12:22 CheckedProgram.newNode -> @CheckedProgram.newNode
-  callee +12:100 none -> @none
-  callee +13:12 CheckedProgram.newNode -> @CheckedProgram.newNode
-  callee +14:15 checkCode -> @checkCode
-  local +17:9 message: Node (const)
-  callee +18:10 rewrite -> @rewrite
+  local -21:9 access: Node (const)
+  local -20:9 args: Node (const)
+  callee -18:12 CheckContext.errorType -> @CheckContext.errorType
+  local -16:9 local: string (const)
+  callee -16:17 contextLocal -> @contextLocal
+  callee -14:12 CheckContext.errorType -> @CheckContext.errorType
+  callee -14:46 notErrorMessage -> @notErrorMessage
+  callee -14:80 TypeTable.errOf -> @TypeTable.errOf
+  local -12:9 program: CheckedProgram (const)
+  local -11:7 code: Node (let)
+  local -9:11 enumName: Node (const)
+  callee -9:22 CheckedProgram.newNode -> @CheckedProgram.newNode
+  callee -9:100 none -> @none
+  callee -8:12 CheckedProgram.newNode -> @CheckedProgram.newNode
+  callee -7:15 checkCode -> @checkCode
+  local -4:9 message: Node (const)
+  callee +1:10 rewrite -> @rewrite
 function contextLocal(ctx: CheckContext, receiver: i32): string -> @contextLocal
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: receiver

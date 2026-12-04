@@ -416,7 +416,7 @@ function main(): i32 -> @nish_main [exported entry]
 function relabel<i32, string>(r: Result<i32, string>): Result<i32, Failure<AppCode>> -> @relabel$i32$str [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   calls: nish.resultContextText$i32$en$AppCode
-  pointer r: size=16 writesThrough=false captured=false
+  pointer r: size=16 writesThrough=true captured=true passedTo=nish.resultContextText$i32$en$AppCode#0
   stackSites=0 stackLocals=0
   callee +0:73 resultContextText<i32, AppCode> -> @nish.resultContextText$i32$en$AppCode
 function shown<AppCode>(r: Result<i32, Failure<AppCode>>): string -> @shown$en$AppCode [instance]
@@ -429,11 +429,12 @@ function shown<AppCode>(r: Result<i32, Failure<AppCode>>): string -> @shown$en$A
 function relabel<i32, DbError>(r: Result<i32, DbError>): Result<i32, Failure<AppCode>> -> @relabel$i32$$DbError [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   calls: nish.resultContext$i32$$DbError$en$AppCode
-  pointer r: size=16 writesThrough=false captured=false
+  pointer r: size=16 writesThrough=true captured=true passedTo=nish.resultContext$i32$$DbError$en$AppCode#0
   stackSites=0 stackLocals=0
   callee +0:73 resultContext<i32, DbError, AppCode> -> @nish.resultContext$i32$$DbError$en$AppCode
 function relabel<i32, IoCode>(r: Result<i32, IoCode>): Result<i32, Failure<AppCode>> -> @relabel$i32$en$IoCode [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
+  escaping: r
   calls: nish.resultContextEnum$i32$en$IoCode$en$AppCode
   stackSites=0 stackLocals=0
   callee +0:73 resultContextEnum<i32, IoCode, AppCode> -> @nish.resultContextEnum$i32$en$IoCode$en$AppCode
@@ -445,9 +446,8 @@ function around<string>(why: string): Error -> @around$str [instance]
   callee +0:38 newErrorText<string> -> @nish.newErrorText$str
 function around<DbError>(why: DbError): Error -> @around$$DbError [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
-  escaping: why
   calls: nish.newError
-  pointer why: size=24 writesThrough=true captured=true
+  pointer why: size=24 writesThrough=true captured=true passedTo=nish.newError#1
   stackSites=0 stackLocals=0
   callee +0:38 newError -> @nish.newError
 function around<IoCode>(why: IoCode): Error -> @around$en$IoCode [instance]
@@ -459,25 +459,25 @@ function around<IoCode>(why: IoCode): Error -> @around$en$IoCode [instance]
 function relabelToo<i32, DbError>(r: Result<i32, DbError>): Result<i32, Failure<AppCode>> -> @relabelToo$i32$$DbError [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   calls: nish.resultContext$i32$$DbError$en$AppCode
-  pointer r: size=16 writesThrough=false captured=false
+  pointer r: size=16 writesThrough=true captured=true passedTo=nish.resultContext$i32$$DbError$en$AppCode#0
   stackSites=0 stackLocals=0
   callee +0:76 resultContext<i32, DbError, AppCode> -> @nish.resultContext$i32$$DbError$en$AppCode
 function relabelToo<i32, string>(r: Result<i32, string>): Result<i32, Failure<AppCode>> -> @relabelToo$i32$str [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   calls: nish.resultContextText$i32$en$AppCode
-  pointer r: size=16 writesThrough=false captured=false
+  pointer r: size=16 writesThrough=true captured=true passedTo=nish.resultContextText$i32$en$AppCode#0
   stackSites=0 stackLocals=0
   callee +0:76 resultContextText<i32, AppCode> -> @nish.resultContextText$i32$en$AppCode
 function relabelToo<i32, IoCode>(r: Result<i32, IoCode>): Result<i32, Failure<AppCode>> -> @relabelToo$i32$en$IoCode [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
+  escaping: r
   calls: nish.resultContextEnum$i32$en$IoCode$en$AppCode
   stackSites=0 stackLocals=0
   callee +0:76 resultContextEnum<i32, IoCode, AppCode> -> @nish.resultContextEnum$i32$en$IoCode$en$AppCode
 function aroundToo<DbError>(why: DbError): Error -> @aroundToo$$DbError [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
-  escaping: why
   calls: nish.newError
-  pointer why: size=24 writesThrough=true captured=true
+  pointer why: size=24 writesThrough=true captured=true passedTo=nish.newError#1
   stackSites=0 stackLocals=0
   callee +0:41 newError -> @nish.newError
 function aroundToo<string>(why: string): Error -> @aroundToo$str [instance]
