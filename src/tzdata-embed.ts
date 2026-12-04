@@ -173,22 +173,18 @@ export const tzdataTablesText = (
   for (const _ of zoneNames) {
     blobAt.push(-1)
   }
+  const tables = new TzdataTables(names, targets, blobs, blobAt)
   let k = 0
   while (k < zoneNames.length) {
     if (!named || quoted.has(tzdataFold(zoneNames[k]))) {
-      tzdataKeep(new TzdataTables(names, targets, blobs, blobAt), zoneBlobs, zoneNames[k], k)
+      tzdataKeep(tables, zoneBlobs, zoneNames[k], k)
     }
     k = k + 1
   }
   k = 0
   while (k < linkNames.length) {
     if (!named || quoted.has(tzdataFold(linkNames[k]))) {
-      tzdataKeep(
-        new TzdataTables(names, targets, blobs, blobAt),
-        zoneBlobs,
-        linkNames[k],
-        zoneAt.get(linkTargets[k], -1)
-      )
+      tzdataKeep(tables, zoneBlobs, linkNames[k], zoneAt.get(linkTargets[k], -1))
     }
     k = k + 1
   }
