@@ -128,7 +128,8 @@ const FLAT_FRAMES = "30"
 // AUTO_RATIO leaves the rest to a slower runner. The "2 times" bound runs
 // under sprites because lavapipe splats the start count at about 80 fps,
 // inside the band where the count holds, so under the splat there is nothing
-// to lower; the splat's own check is that it holds there (AUTO_SPLAT).
+// to lower. The controller itself is checked apart from any device's speed,
+// under synthetic frame times (AUTO_STEPS).
 const AUTO_DRAW = ["--draw", "sprites"]
 const AUTO_FRAMES = "120"
 const AUTO_FIXED = ["--count", "262144"]
@@ -138,17 +139,29 @@ const AUTO_RATIO = 2
 // demo's 60 Hz default over its AUTO_LOW of 0.7, where it raises the count
 // instead. Metal held 262144 at 357 fps, so there the lowering is not run.
 const AUTO_HELD_FPS = 60 / 0.7
-// Under the splat, the same two runs. Where the start count's fpsMedian is
-// inside the band, 60 Hz over the demo's AUTO_HIGH of 1.1 to over its
-// AUTO_LOW of 0.7, the automatic run's count line must show it never drew
-// fewer than it started with. AUTO_SLOW, a frame time read as twice what it
-// was, lowers it there and must fail.
-const AUTO_SPLAT = ["--draw", "splat"]
+// The automatic count under `--frame-ms`, a synthetic frame time against
+// the 60 Hz default, whose band is 60 Hz's 16.7 ms over the demo's AUTO_LOW
+// of 0.7 to over its AUTO_HIGH of 1.1, 11.7 to 18.3 ms. Each run: its name,
+// its frame time, its frames, and what its count line must show from the
+// start of 262144. A 5 ms window of 250 ms is 50 frames after the 2 the
+// demo skips, so 240 frames make four doublings, the last held at the cap.
 const AUTO_START = 262144
-const AUTO_BAND_FPS = [60 / 1.1, 60 / 0.7]
+const AUTO_CAP = 2097152
+const AUTO_STEPS = [
+  [
+    "an in-band frame never lowers it",
+    "16",
+    "120",
+    (count, least) => least >= AUTO_START && count === AUTO_START,
+  ],
+  ["a slow frame lowers it", "40", "120", (_count, least) => least < AUTO_START],
+  [`a fast frame raises it to ${AUTO_CAP} and no further`, "5", "240", (count) => count === AUTO_CAP],
+]
+// The automatic count that reads each frame as twice what it took: an
+// in-band frame then lowers it.
 const AUTO_SLOW = ["      autoStep(ms)\n", "      autoStep(ms * 2.0)\n"]
 
-// The automatic count that never moves.
+// The automatic count that never moves: a fast frame then does not raise it.
 const AUTO_STILL = ["      autoStep(ms)\n", "      STATE[AUTO_SUM] = STATE[AUTO_SUM] + 0.0 * ms\n"]
 
 // The demo's frame without the clear dispatch: the sums keep the frames
@@ -249,11 +262,36 @@ const autoRuns = (exe, draw = AUTO_DRAW) =>
     run(exe, ["--offscreen", "--size", "320x180", "--frames", frames, "--bench", "0", ...draw, ...extra])
   )
 
-/** The least count a run's count line (`count N, least M`) says it drew, or null when there is none. */
-const leastOf = (ran) => {
-  const found = /^count \d+, least (\d+)$/m.exec(ran?.stdout ?? "")
-  return found ? Number(found[1]) : null
+/** The count a run's count line (`count N, least M`) says it ended at and the least it drew, or null when there is none. */
+const countsOf = (ran) => {
+  const found = /^count (\d+), least (\d+)$/m.exec(ran?.stdout ?? "")
+  return found ? [Number(found[1]), Number(found[2])] : null
 }
+
+/** Each of AUTO_STEPS run on `exe` under the splat: its name, its count line and whether that line shows what it must. */
+const stepRuns = (exe) =>
+  AUTO_STEPS.map(([name, ms, frames, holds]) => {
+    const ran = run(exe, [
+      "--offscreen",
+      "--size",
+      "320x180",
+      "--frames",
+      frames,
+      "--bench",
+      "0",
+      "--draw",
+      "splat",
+      "--frame-ms",
+      ms,
+    ])
+    const counts = ran.status === 0 ? countsOf(ran) : null
+    return {
+      name,
+      line: counts ? `--frame-ms ${ms}: count ${counts[0]}, least ${counts[1]}` : null,
+      ran,
+      ok: counts !== null && holds(counts[0], counts[1]),
+    }
+  })
 
 /** Whether the automatic run's fpsMedian is at least AUTO_RATIO times the fixed run's. */
 const adapts = (auto, fixed) =>
@@ -489,45 +527,37 @@ const demoChecks = ({ check, skip, shown, nish, root, buildDir, prefix }) => {
     walkDetail(walkApplied, walkRuns, walkBuilt, shown)
   )
   autoChecks({ check, skip, shown, nish, root, buildDir, prefix, exe })
-  splatHoldChecks({ check, skip, shown, nish, root, buildDir, prefix, exe })
+  stepChecks({ check, shown, nish, root, buildDir, prefix, exe })
 }
 
-/** Under the splat, the automatic count holds its start where the start's fpsMedian is in band, and its mutant that reads frames as twice as slow does not. */
-const splatHoldChecks = ({ check, skip, shown, nish, root, buildDir, prefix, exe }) => {
-  const runs = autoRuns(exe, AUTO_SPLAT)
-  const fixed = benchOf(runs[1])
-  const [low, high] = AUTO_BAND_FPS
-  if (fixed !== null && !(fixed.fpsMedian >= low && fixed.fpsMedian <= high)) {
-    skip(
-      `gfx: ${fixed.adapter} splats --count ${AUTO_START} at an fpsMedian of ${fixed.fpsMedian.toFixed(1)}, outside ${low.toFixed(1)} to ${high.toFixed(1)}, so examples/gfx/demos/particles.ts's automatic count is meant to move and its two hold checks are not run`
+/** The automatic count under synthetic frame times: each of AUTO_STEPS holds, and each mutant fails the step it names. */
+const stepChecks = ({ check, shown, nish, root, buildDir, prefix, exe }) => {
+  for (const step of stepRuns(exe)) {
+    check(
+      `gfx: examples/gfx/demos/particles.ts's automatic count under --frame-ms: ${step.name}`,
+      step.ok,
+      step.line ?? shown(step.ran)
     )
-    return
   }
-  const holds = (ran) => ran.status === 0 && leastOf(ran) !== null && leastOf(ran) >= AUTO_START
-  check(
-    `gfx: examples/gfx/demos/particles.ts --draw splat with no --count never draws fewer than ${AUTO_START}, its start, over ${AUTO_FRAMES} frames where --count ${AUTO_START} runs at an fpsMedian from ${low.toFixed(1)} to ${high.toFixed(1)}`,
-    fixed !== null && runs.every((r) => r.status === 0) && holds(runs[0]),
-    runs
-      .map(
-        (r) =>
-          (r.stdout ?? "")
-            .split("\n")
-            .filter((l) => l.startsWith("{") || l.startsWith("count "))
-            .join("\n") || shown(r)
-      )
-      .join("\n")
-  )
-  const slowDir = path.join(buildDir, "particles-slow")
-  const slowApplied = mutateDemos(root, slowDir, "particles.ts", [AUTO_SLOW])
-  const slowExe = path.join(buildDir, "particles-slow-exe")
-  const slowBuilt = slowApplied ? link(nish, root, prefix, path.join(slowDir, "particles.ts"), slowExe) : null
-  const slowRun = slowBuilt?.status === 0 ? autoRuns(slowExe, AUTO_SPLAT)[0] : null
-  check(
-    "gfx: examples/gfx/demos/particles.ts with an automatic count that reads each frame as twice as slow fails the splat's hold bound",
-    slowRun !== null && slowRun.status === 0 && leastOf(slowRun) !== null && !holds(slowRun),
-    walkDetail(slowApplied, slowRun ? [slowRun] : null, slowBuilt, shown) +
-      (slowRun ? `\n${slowRun.stdout}` : "")
-  )
+  for (const [what, edit, step, dir] of [
+    ["reads each frame as twice as slow", AUTO_SLOW, 0, "particles-slow"],
+    ["never moves", AUTO_STILL, 2, "particles-still-steps"],
+  ]) {
+    const mutantDir = path.join(buildDir, dir)
+    const applied = mutateDemos(root, mutantDir, "particles.ts", [edit])
+    const mutantExe = path.join(buildDir, `${dir}-exe`)
+    const built = applied ? link(nish, root, prefix, path.join(mutantDir, "particles.ts"), mutantExe) : null
+    const runs = built?.status === 0 ? stepRuns(mutantExe) : null
+    let detail = "the mutation's text is not in particles.ts exactly once"
+    if (applied) {
+      detail = runs ? runs.map((r) => r.line ?? shown(r.ran)).join("\n") : shown(built)
+    }
+    check(
+      `gfx: examples/gfx/demos/particles.ts with an automatic count that ${what} fails "${AUTO_STEPS[step][0]}"`,
+      runs !== null && runs[step].line !== null && !runs[step].ok,
+      detail
+    )
+  }
 }
 
 /** The automatic count's checks: it lowers a count the frame cannot hold, and its mutant that never moves does not. */

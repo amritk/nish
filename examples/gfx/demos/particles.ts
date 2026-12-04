@@ -48,6 +48,10 @@
 // Under `--time T` every frame seeds the particles again and steps them
 // TIME_STEPS times at the clock T, so every frame is the same picture.
 //
+// `--frame-ms MS`, for tests, reads every frame as taking MS against the
+// 60 Hz default, in place of the clock and the display, so the automatic
+// count moves the same on every device.
+//
 //   NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/particles.ts --link build/particles
 //   ./build/particles --windowed
 //   ./build/particles --offscreen --size 320x180 --time 2 --frames 3 --count 65536 --grid
@@ -188,7 +192,7 @@ const DRAW_SPRITES: f64 = 1.0
 const IDS = new Int32Array(9)
 
 // The run's state, by the indices below.
-const STATE = new Float64Array(16)
+const STATE = new Float64Array(17)
 const COUNT: i32 = 0
 const CAP: i32 = 1
 const MODE: i32 = 2
@@ -209,6 +213,8 @@ const AUTO_SUM: i32 = 13
 const DRAW: i32 = 14
 // The least count the automatic count has drawn, for the line after --bench.
 const LEAST: i32 = 15
+// The frame time `--frame-ms` gives, or 0 for the clock's.
+const FRAME_MS: i32 = 16
 
 // The 16 floats a dispatch reads, written before each.
 const U = new Float32Array(16)
@@ -335,7 +341,7 @@ const scene = (alpha: f64): void => {
       seed(U, toI32(STATE[CAP]))
       STATE[SEEDED] = 1.0
     }
-    const ms: f64 = frameTimeMs()
+    const ms: f64 = STATE[FRAME_MS] > 0.0 ? STATE[FRAME_MS] : frameTimeMs()
     if (STATE[AUTO] !== 0.0) {
       autoStep(ms)
     }
@@ -411,7 +417,7 @@ const autoStep = (ms: f64): void => {
   if (sum < AUTO_WINDOW_MS || measured < 3.0) {
     return
   }
-  const hz: f64 = frameRefreshHz() > 0.0 ? frameRefreshHz() : HZ_DEFAULT
+  const hz: f64 = STATE[FRAME_MS] === 0.0 && frameRefreshHz() > 0.0 ? frameRefreshHz() : HZ_DEFAULT
   const next: f64 = autoCount(STATE[COUNT], sum / measured, 1000.0 / hz, STATE[CAP])
   STATE[AUTO_SUM] = 0.0
   STATE[AUTO_FRAMES] = next === STATE[COUNT] ? AUTO_SETTLE : 0.0
@@ -563,6 +569,15 @@ export const main = (): i32 => {
   } else {
     console.error(`--draw takes splat or sprites, not ${draw}`)
     return 2
+  }
+  const frameMsText = flagValue(args, "--frame-ms")
+  if (frameMsText !== "") {
+    const ms = Number(frameMsText)
+    if (!(ms > 0.0 && ms <= 1000.0)) {
+      console.error(`--frame-ms takes milliseconds, more than 0 up to 1000, not ${frameMsText}`)
+      return 2
+    }
+    STATE[FRAME_MS] = ms
   }
   STATE[COUNT] = count
   STATE[LEAST] = count
