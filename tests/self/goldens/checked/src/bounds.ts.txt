@@ -2456,12 +2456,12 @@ function lazyResultMethod(ctx: CheckContext, call: Node): string -> @lazyResultM
   callee +7:10 TypeTable.isResult -> @TypeTable.isResult
 function callsNothing(ctx: CheckContext, call: Node): boolean -> @callsNothing [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: isBuiltinToI32 isCharCodeAt isSimdCall isUncheckedElementCall
+  calls: isCharCodeAt isQuietConversion isSimdCall isUncheckedElementCall
   pointer ctx: size=464 writesThrough=false captured=false passedTo=isCharCodeAt#0
-  pointer call: size=40 writesThrough=false captured=false passedTo=isCharCodeAt#1 isBuiltinToI32#1 isUncheckedElementCall#1 isSimdCall#1
+  pointer call: size=40 writesThrough=false captured=false passedTo=isCharCodeAt#1 isQuietConversion#1 isUncheckedElementCall#1 isSimdCall#1
   stackSites=0 stackLocals=0
   callee +0:3 isCharCodeAt -> @isCharCodeAt
-  callee +1:3 isBuiltinToI32 -> @isBuiltinToI32
+  callee +1:3 isQuietConversion -> @isQuietConversion
   callee +2:3 isUncheckedElementCall -> @isUncheckedElementCall
   callee +3:3 isSimdCall -> @isSimdCall
 function isSimdCall(program: CheckedProgram, call: Node): boolean -> @isSimdCall
