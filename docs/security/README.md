@@ -562,10 +562,11 @@ the record that found it. The notes below the table name each such finding.
     (Low), a wait that re-armed every recv the buffers had run out on at
     once, is fixed. The Total moves by it: fixed +1 Low. NURING-62
     (Low), a ring listener's rings reserved at startup, is decided and moves
-    no count. NURING-63 (Low), a watched batch window whose one-enter
-    step did not end at the signal's poll, was fixed before landing (a batch
-    step's bound is the caller's, past UR_SLEEP_MAX_MS, only unwatched):
-    fixed +1 Low.
+    no count. NURING-63 (Low), a receive read in place from a kept
+    ring buffer, is decided and moves no count. NURING-64 (Low), a watched
+    batch window whose one-enter step did not end at the signal's poll, was
+    fixed before landing (a batch step's bound is the caller's, past
+    UR_SLEEP_MAX_MS, only unwatched): fixed +1 Low.
 
 ## Fuzzed
 

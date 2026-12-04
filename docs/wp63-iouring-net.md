@@ -368,7 +368,12 @@ caller is written against:
 - **`netRead(conn, buf, off, n)`** copies out of the bytes the ring's
   multishot recv has already delivered into provided buffers, returns them
   with the buffer recycled, and answers -11 when none are queued. `0` is end
-  of stream. That is one copy, the same one `read(2)` makes.
+  of stream. That is one copy, the same one `read(2)` makes. A receive of at
+  least 1,024 bytes that finds the connection's queue empty is read straight
+  from its provided buffer, which the ring keeps out of rotation until the
+  read takes the last byte, a close or the next `pollWait` (NURING-63);
+  a shorter one is first copied into the connection's queue, which gives its
+  buffer back at once.
 - **`netWrite(conn, buf, off, n)`** copies into a per-connection send area
   and queues one `IORING_OP_SEND` on the fixed file. It answers `n`, or -11
   when that area is full. The copy exists because the caller may reuse `buf`
@@ -520,7 +525,7 @@ and ends the batch whenever `nr_direct` names the loop's set: one live ring
 set, however many rings it has grown, whatever the kernel or `--sandbox`, and
 no ordinary descriptor but an open `signalFd()`. It hears it through the
 ring's `POLL_ADD` within `UR_SLEEP_MAX_MS` (10 ms), or at once through a
-`poll(2)` on it where the step falls back to one (NURING-63). Otherwise the
+`poll(2)` on it where the step falls back to one (NURING-64). Otherwise the
 signal too waits up to `maxWaitMs`.
 
 The second wait is a run of steps. Each step is one `io_uring_enter` that
