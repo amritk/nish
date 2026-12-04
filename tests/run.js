@@ -15283,6 +15283,163 @@ int main(void) {
         rowidDebugRun.stdout === fs.readFileSync(path.join(root, rowidDir, "expected.out"), "utf8"),
       rowidDebug.stderr + (rowidDebugRun ? rowidDebugRun.stdout.slice(-2000) + rowidDebugRun.stderr : "")
     )
+    // A Result<i64, i32> from nextRowid and previousRowid lands in no arena:
+    // its payloads are both scalars, so it passes by value between Nish
+    // functions as its arms, `{ i1, i64, i32 }`, and the caller's loop holds no
+    // allocation per call however long it runs. The program pages a 100-row
+    // table 2,100,000 times from a method that returns to its caller each 21
+    // calls -- the shape whose arena kept every Result, 24 bytes a call, until
+    // the run ended -- then reads its own VmHWM.
+    //
+    // The bound. At --profile speed on Linux x64 the program peaked at
+    // 51,948 kB with each Result in the arena and 2,7xx kB once they pass by
+    // value; the next()+rowid() loop the same walk could be written as peaks at
+    // 2,680 kB. 16,384 kB is six times the fixed figure and under a third of
+    // the leaking one, so 100,000 more Results held anywhere fail it.
+    // The IR half names where the arena struct went: none of the four
+    // functions on the path allocates one.
+    if (process.platform !== "linux") {
+      skip("sqlite-link: the by-value Result check reads VmHWM from /proc, which only Linux has")
+    } else {
+      const RESULT_HWM_KB = 16384
+      const wideDir = path.join(sqDir, "wide-result")
+      fs.mkdirSync(wideDir, { recursive: true })
+      const wideSrc = path.join(wideDir, "main.ts")
+      fs.writeFileSync(
+        wideSrc,
+        `import { fileOpen, fileReadAt } from "nish:fs"
+import { Cursor, OPEN_CREATE, OPEN_READWRITE, SQLITE_DONE, openDatabase } from "nish/sqlite"
+
+/** The kB /proc/self/status gives as VmHWM, or -1. */
+const peakKb = (): i64 => {
+  const fd: i32 = fileOpen("/proc/self/status")
+  const buf: u8[] = new Array<u8>(8192)
+  const got: i32 = fd < 0 ? 0 : fileReadAt(fd, buf, 0, 8192, 0)
+  const field: string = "VmHWM:"
+  for (let at: i32 = 0; at + 6 < got && at + 6 < buf.length; at++) {
+    let same: boolean = true
+    for (let j: i32 = 0; j < 6 && same; j++) {
+      same = toI32(buf[at + j]) === field.charCodeAt(j)
+    }
+    if (same) {
+      let kb: i64 = 0
+      for (let k: i32 = at + 6; k < got && k < buf.length; k++) {
+        const c: i32 = toI32(buf[k])
+        if (c >= 48 && c <= 57) {
+          kb = kb * 10 + toI64(c - 48)
+        } else if (kb > 0) {
+          return kb
+        }
+      }
+    }
+  }
+  return -1
+}
+
+class Feed {
+  ids: i64[] = []
+  page(ix: Cursor): i32 {
+    let n: i32 = 0
+    let on = true
+    let ok = true
+    const first = ix.first()
+    if (first.isErr() || !first.value) {
+      return -1
+    }
+    while (on && n < 20) {
+      const s = ix.nextRowid()
+      if (s.isOk()) {
+        this.ids[n] = s.value
+        n++
+      } else if (s.error === SQLITE_DONE) {
+        on = false
+      } else {
+        ok = false
+        on = false
+      }
+    }
+    const q = ix.previousRowid()
+    if (q.isOk()) {
+      n = n + (q.value === toI64(20) ? 1 : 0)
+    } else if (q.error !== SQLITE_DONE) {
+      return -1
+    }
+    return ok ? n : -1
+  }
+}
+
+export const main = (): i32 => {
+  const opened = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE)
+  if (opened.isErr()) {
+    return 1
+  }
+  const db = opened.value
+  if (db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT)").isErr()) {
+    return 1
+  }
+  const fill = "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM c WHERE x<100) INSERT INTO t SELECT x, 'n' FROM c"
+  if (db.exec(fill).isErr() || db.beginRead().isErr()) {
+    return 1
+  }
+  const oc = db.openCursor("t", "id,name")
+  if (oc.isErr()) {
+    return 1
+  }
+  const feed = new Feed()
+  for (let k = 0; k < 20; k++) {
+    feed.ids.push(toI64(0))
+  }
+  let total: i64 = 0
+  for (let i = 0; i < 100000; i++) {
+    total = total + toI64(feed.page(oc.value))
+  }
+  console.log(\`total \${total} peak \${peakKb()}\`)
+  return 0
+}
+`
+      )
+      const wideExe = path.join(wideDir, "wide")
+      const wideBuilt = spawnNish([wideSrc, "-o", wideDir + path.sep, "--link", wideExe, "--profile", "speed"], {
+        cwd: root,
+        encoding: "utf8",
+        env: env(),
+      })
+      const wideRun = wideBuilt.status === 0 ? spawnSync(wideExe, [], { encoding: "utf8", timeout: 120_000 }) : null
+      const wideOut = /^total (\d+) peak (-?\d+)\n$/.exec(wideRun?.stdout ?? "")
+      check(
+        `sqlite-link: 2,100,000 nextRowid and previousRowid Results from a method that returns each 21 keep VmHWM under ${RESULT_HWM_KB} kB`,
+        wideRun !== null &&
+          wideRun.status === 0 &&
+          wideOut !== null &&
+          wideOut[1] === "2100000" &&
+          Number(wideOut[2]) > 0 &&
+          Number(wideOut[2]) < RESULT_HWM_KB,
+        wideBuilt.stderr.slice(-2000) + (wideRun ? `exit ${wideRun.status} ${wideRun.signal ?? ""} ${wideRun.stdout} ${wideRun.stderr}` : "")
+      )
+      // Each function's body, from its `define` to the closing brace.
+      const bodies = (file) => {
+        const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : ""
+        const out = new Map()
+        for (const m of text.matchAll(/^define [^\n]*@([\w.]+)\([^\n]*\n([\s\S]*?)^\}$/gm)) {
+          out.set(m[1], m[2])
+        }
+        return out
+      }
+      const sqliteIr = bodies(path.join(wideDir, "sqlite.ll"))
+      const mainIr = bodies(path.join(wideDir, "main.ll"))
+      const wideFns = [
+        ["nish.steppedRowid", sqliteIr],
+        ["nish.Cursor.nextRowid", sqliteIr],
+        ["nish.Cursor.previousRowid", sqliteIr],
+        ["Feed.page", mainIr],
+      ]
+      const allocating = wideFns.filter(([name, ir]) => !ir.has(name) || ir.get(name).includes("@nish_alloc_struct"))
+      check(
+        "sqlite-link: steppedRowid, nextRowid, previousRowid and their caller allocate no Result struct",
+        wideBuilt.status === 0 && allocating.length === 0,
+        `missing or allocating: ${allocating.map(([name]) => name).join(", ")}`
+      )
+    }
     // Cursor.record, RowRecord and reopenCursor under SQLite's asserts: the
     // record copy reads the payload as SQLite's own accessors do, overflow
     // pages included, and every reopen closes the cursor it replaces.
