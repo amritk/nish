@@ -1541,11 +1541,6 @@ export class Compilation {
   }
 
   /**
-   * Passes 1b and 2 over every module. Each phase runs to completion over
-   * every module and then the errors are answered together: a broken signature
-   * never reaches body checking and a broken body never reaches the emitter.
-   */
-  /**
    * Marks the functions a build that describes its exports hands a host
    * (`FunctionSig.described`): the root package's own, outside a host module,
    * as `externalFunctions` in `src/interop-abi.ts` lists them, generic
@@ -1571,6 +1566,11 @@ export class Compilation {
     }
   }
 
+  /**
+   * Passes 1b and 2 over every module. Each phase runs to completion over
+   * every module and then the errors are answered together: a broken signature
+   * never reaches body checking and a broken body never reaches the emitter.
+   */
   check(): boolean {
     if (this.sink.hasErrors()) {
       return false // pass 1 and module resolution ran during load
