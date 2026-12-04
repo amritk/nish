@@ -279,9 +279,10 @@ sha_ni. Ubuntu clang 18.
 `ring-65536` is 4.1% faster: outside both nish's ±0.5% band and base's ±3.8%,
 the latter by 0.3 points. `epoll-100` reads 12.6% faster, outside both its
 bands too, on a path the change moves by 4 instructions and takes no view on:
-its base column has the widest band of the table (±10.2%), so that row
-measures this container's noise, not the change. `ring-100` and
-`epoll-65536` move inside a band. An earlier run of the same build measured
+its base column has the widest band of the table (±10.2%), so that gain is
+within what this container's noise can produce and is not claimed for the
+change. `ring-100` moves inside both its bands; `epoll-65536` reads 2.4%
+slower, inside nish's ±2.5% band and outside base's ±0.4%. An earlier run of the same build measured
 `ring-65536` at 27,125 against 29,122, 7.4% faster.
 
 `bench/http-server-ring --quick` (102-byte responses, so no view is taken)

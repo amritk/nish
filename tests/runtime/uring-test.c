@@ -2381,10 +2381,13 @@ static int netviews(void) {
      bytes follow the view's: one write of 2,148 bytes is received as a full
      buffer, read in place, and 100 bytes after it, in the same pump (a read
      pumps only once its views are drained), and every byte comes back in
-     order. */
+     order. The short receive is copied, not kept as a second view, so after
+     the pump at most the full buffer's view is kept. */
   if (write(fd, out, 2048 + 100) != 2048 + 100) return fail("client write");
   poll(NULL, 0, 50);
-  if (nv_read(h, out, 2048 + 100, 7, NULL) != 0) return 1;
+  if (nv_read(h, out, 7, 7, NULL) != 0) return 1;
+  if (nv_kept() > 1) return fail("a short receive behind a view was read in place");
+  if (nv_read(h, out + 7, 2048 + 100 - 7, 7, NULL) != 0) return 1;
   if (nv_kept() != 0) return fail("a buffer stayed kept once its bytes were all read");
   printf("netviews: a short receive behind a view follows it, in order\n");
 
