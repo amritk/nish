@@ -917,6 +917,14 @@ const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void =>
       // An optional field's default is new and has no history of wrapping, so
       // it is held to its type as a parameter's default is: `2.0` is no u64.
       checkLiteralInitializer(ctx, field, initializer, what, notLiteral, optional)
+      // `--emit-ts` reads a literal's width from its recorded type, as it does
+      // a carrier's argument: an `i64` field's `1e3` is written as a bigint.
+      if (type !== T_ERROR) {
+        ctx.program.nodeTypes[initializer.id] = type
+        if (initializer.kind === NodeKind.Unary && initializer.children.length > 0) {
+          ctx.program.nodeTypes[initializer.children[0].id] = type
+        }
+      }
     }
     // A `new` waits for every constructor's signature (`resolveNewInitializers`).
     // The field keeps its initializer even when that initializer was refused.
