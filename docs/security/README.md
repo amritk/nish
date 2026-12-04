@@ -83,10 +83,10 @@ the record that found it. The notes below the table name each such finding.
 | Header import, `nish c-import` | [c-import.md](c-import.md) | `src/c-import.ts`, `src/c-import-model.ts`, `src/c-import-json.ts`; the NL3062 data-model refusal in `src/compilation.ts` | 0 / 0 / 3 / 5 | 0 / 0 / 0 / 1 ³¹ |
 | Protobuf wire format | [protobuf.md](https://github.com/amritk/nish/blob/main/docs/security/protobuf.md) | `std/net/protobuf.ts`; `src/proto-lex.ts`, `src/proto-parse.ts`, `src/proto-emit.ts`, `src/proto-cli.ts` and the `decode` methods they write | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
 | gRPC calls, unary and streaming | [grpc.md](https://github.com/amritk/nish/blob/main/docs/security/grpc.md) | `std/net/grpc.ts` | 0 / 0 / 1 / 0 | 0 / 0 / 0 / 0 ³³ |
-| Graphics shim over wgpu-native and SDL3, `nish/page/gpu` in the browser, and `nish/gfx` with `nish/page/gfx` | [gfx.md](https://github.com/amritk/nish/blob/main/docs/security/gfx.md) | `runtime/gfx/nish-gfx.c`, `runtime/gfx/nish-gfx.h`, `runtime/page-gpu.mjs`, `runtime/page-gfx.mjs`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts` | 0 / 0 / 0 / 4 | 0 / 0 / 0 / 15 ³⁴ |
+| Graphics shim over wgpu-native and SDL3, `nish/page/gpu` in the browser, and `nish/gfx` with `nish/page/gfx` | [gfx.md](https://github.com/amritk/nish/blob/main/docs/security/gfx.md) | `runtime/gfx/nish-gfx.c`, `runtime/gfx/nish-gfx.h`, `runtime/page-gpu.mjs`, `runtime/page-gfx.mjs`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts` | 0 / 0 / 0 / 4 | 0 / 0 / 0 / 16 ³⁴ |
 | multipart/form-data and media types | [multipart.md](https://github.com/amritk/nish/blob/main/docs/security/multipart.md) | `std/net/multipart.ts`; the media-type section of `std/net/http-fields.ts` (`MediaType`, `mediaTypeParse`, `formDataDispositionParse`, `mediaTypeParam` and their helpers) | 0 / 0 / 1 / 1 | 0 / 0 / 0 / 1 ³⁵ |
 | TZif zone files and zone ids | [temporal-tz.md](https://github.com/amritk/nish/blob/main/docs/security/temporal-tz.md) | `std/temporal-tzif.ts`, `std/temporal-tzif-load.ts` | 0 / 0 / 0 / 3 | 0 / 0 / 0 / 1 ³⁷ |
-| **Total** ⁸ | | | **3 / 20 / 116 / 255** | **0 / 1 / 2 / 75** |
+| **Total** ⁸ | | | **3 / 20 / 116 / 255** | **0 / 1 / 2 / 76** |
 
 1. K1-6 (High) was found by the K1 stage and fixed by the two after it: `push`
    and `new Array` by the codegen stage, and the file reads and concatenation
@@ -532,7 +532,10 @@ the record that found it. The notes below the table name each such finding.
     error at pipeline creation and no check provokes, and GFX-19 (Low,
     open), the storage-creation failure no check reaches and the native
     pass layout's gate on an adapter that allows no storage buffer in a
-    stage: open +2 Low.
+    stage: open +2 Low. WP89 S15 (the particles demo) recorded GFX-20 (Low,
+    open), the two Metal fixes to the demo's draws, the still particle's
+    hue and the quarter step its fragment writes, that no check here fails
+    without: open +1 Low.
 35. MP-11 (Medium), a repeated-parameter check that was quadratic in a header
     line, and MP-12 (Low), a body cut after a CR refused as malformed, were
     fixed in the stage that wrote the record. MP-13 (Low) is open. MP-1 to

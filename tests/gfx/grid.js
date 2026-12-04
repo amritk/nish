@@ -52,13 +52,32 @@ export const gridOf = (pixels, width, { columns, rows, cell }) => {
 }
 
 /**
+ * How far apart two cells are: the most any channel differs by, 0 for two
+ * empty cells, and infinity when one is empty or not three channels.
+ *
+ * @param {number[] | null} x a wanted cell
+ * @param {number[] | null} y a drawn cell
+ * @returns {number} the widest channel difference
+ */
+const cellApart = (x, y) => {
+  if (x === null || y === null) {
+    return x === y ? 0 : Number.POSITIVE_INFINITY
+  }
+  if (x.length !== 3 || y.length !== 3) {
+    return Number.POSITIVE_INFINITY
+  }
+  return Math.max(...x.map((v, i) => Math.abs(v - y[i])))
+}
+
+/**
  * Where two grids differ by more than `tolerance` in a channel, or differ in
- * shape: null when they match, else what the first difference is.
+ * shape: null when they match, else how many cells differ and the worst of
+ * them, the cell whose channels differ most, with its channel values.
  *
  * @param {string} want the golden grid
  * @param {string} got the grid drawn
  * @param {number} tolerance the most a channel may differ by
- * @returns {string | null} the first difference, or null
+ * @returns {string | null} the difference, or null
  */
 export const gridDifference = (want, got, tolerance) => {
   const a = parseGrid(want)
@@ -66,6 +85,8 @@ export const gridDifference = (want, got, tolerance) => {
   if (a.length === 0 || a.length !== b.length) {
     return `${a.length} rows wanted, ${b.length} drawn`
   }
+  let far = 0
+  let worst = null
   for (let row = 0; row < a.length; row++) {
     if (a[row].length !== b[row].length) {
       return `row ${row}: ${a[row].length} cells wanted, ${b[row].length} drawn`
@@ -73,16 +94,21 @@ export const gridDifference = (want, got, tolerance) => {
     for (let column = 0; column < a[row].length; column++) {
       const x = a[row][column]
       const y = b[row][column]
-      const far =
-        x === null || y === null
-          ? x !== y
-          : x.length !== 3 || y.length !== 3 || x.some((v, i) => !(Math.abs(v - y[i]) <= tolerance))
-      if (far) {
-        return `row ${row} column ${column}: ${x?.join(",") ?? "none"} wanted, ${y?.join(",") ?? "none"} drawn`
+      const apart = cellApart(x, y)
+      if (!(apart <= tolerance)) {
+        far++
+        if (worst === null || !(apart <= worst.apart)) {
+          worst = { row, column, apart, x, y }
+        }
       }
     }
   }
-  return null
+  if (worst === null) {
+    return null
+  }
+  const { row, column, apart, x, y } = worst
+  const by = Number.isFinite(apart) ? apart : "shape"
+  return `${far} cells differ; worst row ${row} column ${column} by ${by}: ${x?.join(",") ?? "none"} wanted, ${y?.join(",") ?? "none"} drawn`
 }
 
 /**

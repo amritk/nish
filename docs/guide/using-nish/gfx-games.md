@@ -599,6 +599,54 @@ no `main`, so a page module can draw it too: its `setup` hook calls
 `raymarchSetup` and its `scene` hook calls `raymarchCamera` and
 `raymarchDraw`.
 
+### Particles
+
+`examples/gfx/demos/particles.ts` simulates and draws up to two million
+particles on the GPU with [compute shaders](#compute-on-the-gpu), and runs the neon
+style chain over them. It has two modes; M or Space switches between them:
+
+| Mode | What it draws |
+| --- | --- |
+| `attract` | Every particle moves through a Clifford strange attractor each frame. The map's four parameters morph through a set of presets. Holding the left button bends the map toward the pointer. |
+| `flow` | The particles follow the curl of a drifting noise field and three orbiting attractors. Holding the left button adds a fourth attractor at the pointer. |
+
+Each particle is 32 bytes in one storage buffer. `App.setup` creates the
+storage, the compute shaders, the draws and the chain. After that, each
+frame does the same work, writing one small uniform block before each
+dispatch or draw:
+
+1. Dispatches one compute shader that clears a buffer of sums, one `u32`
+   per colour channel per pixel.
+2. Dispatches a second that steps the particles.
+3. Dispatches a third that splats each particle into its pixel: it adds
+   the particle's colour, as a whole number, into that pixel's sums with
+   `atomicAdd`. Whole-number adds give the same sums in any order, so the
+   picture does not flicker with the GPU's scheduling.
+4. Draws one full-screen triangle that reads the sums and tone-maps them.
+
+D switches to the sprite draw, which skips steps 1, 3 and 4: it steps the
+particles and draws each one as one additive quad instead. `--draw sprites` starts in it. A
+frame allocates nothing in either draw, and its CPU time does not grow with
+the count.
+
+The count is automatic unless you fix it. It starts at 262,144, and about
+four times a second it moves toward the count whose frame fits the
+display's refresh, or 60 Hz when the display reports none. A fast GPU grows
+it to 2,097,152. A machine that draws on the CPU, such as lavapipe, holds
+about 262,144 splatted particles at about 80 fps; drawn as sprites, it
+brings the count down to some thousands and stays smooth. When fewer
+particles do not speed the frame, as when the machine itself stalls, the
+count stops falling instead of emptying the screen. `--count N` fixes the count
+from the start. `+` doubles the particles drawn and `-` halves them, which
+also fixes the count. The range runs from 1,024 up to 2,097,152, or four
+times `--count` when you give one, and never past 4,194,304.
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/particles.ts --link particles
+./particles --windowed
+./particles --windowed --mode flow --count 262144
+```
+
 ### The swarm demo
 
 `examples/gfx/demos/swarm.ts` steps a hundred thousand boids at 120 Hz on

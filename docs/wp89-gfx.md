@@ -1244,6 +1244,203 @@ orthographic side view. The scene and the demo are original.
   1280x720 9.5 (8.1 in the side view). These are software-rendered figures and no check asserts
   them; a real GPU's are the owner's to record.
 
+## 18. The particles demo (S15)
+
+`examples/gfx/demos/particles.ts` is the first demo built on §16. It
+simulates up to 2^21 particles on the GPU and draws them under
+chain.ts's neon style. The WGSL and the uniform packing are in
+`examples/gfx/demos/particles-kernel.ts`.
+
+- **The particle.** Each particle is 32 bytes, two `vec4<f32>`: a position
+  with a colour layer, and a velocity. Setup makes one storage of 2^21
+  particles, or of four times `--count` when it is given, at most 2^22
+  (`GFX_MAX_STORAGE_BYTES` over 32, which is also `GFX_MAX_INSTANCES`).
+  This lets the count drawn move, down to 1,024, with no new storage.
+- **The automatic count.** With no `--count`, the count starts at 2^18 and
+  tracks the display. Every 250 ms of frames, skipping the two after a
+  move, `autoCount` compares the window's median frame time with the
+  refresh period (`frameRefreshHz`, or 60 Hz when the display reports
+  none). Inside 0.7 to 1.1 of the period it holds. Outside, it scales the
+  count by 0.85 of the period over the median, by a factor of 0.25 to 2, in
+  whole 1,024s, between 1,024 and the storage. A drop must help: while a
+  slow window's median stays within 0.75 to 1.25 times the one that made
+  the last drop, `held` keeps the count, since a frame that fewer particles do
+  not speed is not the particles' cost (a stalled device, a slow chain). The hold ends when a window lands in the band, at the floor or at
+  the cap, so a load that worsens later is judged afresh, and when a
+  window runs past 1.25 times the held frame, a worse load that lowers the
+  count again. Under `--vsync` the frame time cannot fall below
+  the period, so the count only falls. `+` doubles the count and `-` halves
+  it, and either fixes it; `--count N` fixes it from the start.
+- **Two modes.**
+  - `attract` maps every particle through a Clifford attractor each frame.
+    The map's parameters morph through presets, and the left button bends
+    them toward the pointer. A particle hashed to 1 in 128 respawns at a
+    random point each frame, so an orbit that collapses refills. The draw
+    colours each particle by its last jump.
+  - `flow` integrates the curl of a drifting two-octave gradient noise plus three
+    orbiting attractors, with the pointer as a fourth while the button is
+    held.
+- **A frame.** The default draw, the splat, does this each frame, writing
+  one uniform block before each dispatch or draw:
+  1. Dispatches a clear of the sums: one `u32` per channel per scene pixel.
+  2. Dispatches the step, `count / 256` workgroups rounded up.
+  3. Dispatches the splat, one invocation a particle. Each adds its colour,
+     times `splatScale(count)` and rounded, into its pixel's three sums with
+     `atomicAdd`. Integer adds commute, so the sums are the same whatever
+     order the invocations run in.
+  4. Draws one full-screen triangle whose fragment shader reads the sums
+     (storage binding 6), divides them by the scale, so they read in
+     particles, and tone-maps the brightest, `m`, as `1 - exp(-sqrt(m k))`.
+
+  `splatScale(count)` is `floor((2^32 - 1) / count)`, at most 2^24 - 1, so
+  `count` particles of weight at most 1 on one pixel sum to at most
+  2^32 - 1. `k` is `SPLAT_TONE` times the pixels over the count, so a pixel
+  the mean density hits keeps its light, and the picture's brightness holds
+  as `+` and `-` change the count. `D` or `--draw sprites`
+  switches to the sprite draw: the step, then one instanced draw of 6-vertex
+  quads under `GFX_BLEND_ADD`, each of intensity `EXPOSURE · w · h / count`,
+  clamped.
+- **`--time`.** Under `--time T`, every frame seeds the particles again and
+  steps them 40 times at clock T. Every frame is then the same picture,
+  which is what the grids pin.
+- **The cost on lavapipe.** At 320x180 on lavapipe (llvmpipe, LLVM 20,
+  256-bit), 30 frames a row:
+
+  | Count | splat fps | sprites fps | splat `cpuMsMedian` |
+  | --- | --- | --- | --- |
+  | 1,024 | about 180 | about 150 | 0.022 ms |
+  | 2^16 | about 117 | about 18 | |
+  | 2^18 | about 80 | about 7 | |
+  | 2^19 | about 50 | | |
+  | 2^20 | about 33 | about 2 | 0.043 ms |
+  | 2^21 | about 20 | | |
+
+  The sprites' frames are bound by the software rasteriser drawing one
+  additive quad a particle; the splat adds a particle with three atomic
+  adds and shades each pixel once. The CPU's recording stays flat in both.
+  With no `--count` the splat holds its start of 2^18 at about 78 fps, which
+  is inside the band where `autoCount` holds; under `--draw sprites` the
+  count falls from 2^18 within about a second and 120 frames run at about
+  65 fps. Figures on a real GPU are the owner's to record.
+- **The checks.** `tests/gfx/checks/particles.js` runs these checks:
+  - **The kernels against a reference.** It runs
+    `tests/gfx/particles-step.ts`, which seeds 1,024 particles, steps them
+    60 times, then takes 8 attractor steps. It compares each against
+    `tests/gfx/particles-reference.ts`, the same arithmetic in Nish. One
+    mutant of each kernel must miss: the attractors' falloff, the noise's y
+    derivative, the map's c term and the respawn share.
+  - **The splat against a reference.** The same program clears 64x48 sums
+    it first fills with `0xFFFFFFFF`, splats the 1,024 stepped particles
+    into them and compares them with the Nish splat. Then it splats 1,024
+    particles of weight 1 onto one pixel: their sums must fit a `u32`.
+    Mutants of the scale's count term, the clear and the green channel
+    must miss.
+  - **The demo's grids.** Each mode, splatted at 2^20 particles and drawn
+    as sprites at 2^16, at 320x180 and `--time 2`, matches
+    `tests/gfx/grids/particles-<mode>.txt` or
+    `tests/gfx/grids/particles-sprites-<mode>.txt`. The two modes' grids
+    differ, and so do the two draws'. A build with the draw's palette
+    changed misses both splat grids, and so does a build with no clear
+    dispatch before the splat. A sprite's fragment is rounded to whole
+    steps of the 8-bit scene: a dot's edge adds less than a step, and Metal
+    kept such adds where lavapipe rounded them away, a haze across the
+    attract grid. Each step is written a quarter step past k/255, where a
+    truncating and a rounding store both keep k. A failing grid names how
+    many cells differ and the worst.
+  - **No allocation.** 30 frames at 1,024 and at 2^20 leave no arena bytes
+    behind, and a draw holds at most the HUD's 48. A frame that keeps a
+    string in scope must hold more.
+  - **Flat CPU time.** A frame at 2^20 records in at most 4 times the CPU
+    time of one at 1,024, or 0.25 ms. A build that walks every particle on
+    the CPU each frame must fail that bound.
+  - **The automatic count.** Under `--draw sprites`, 120 frames with no
+    `--count` must end at a count that lands: at the cap of 2^21; at the
+    floor of 1,024 only when 12 fixed frames at 262,144 ran above the band,
+    so the count had to fall; at a count where 12 fixed frames run in the
+    60 Hz band widened by 1.5 each way, 7.8 to 27.5 ms (on lavapipe 262,144
+    runs at 7 fps and the automatic run at about 65); or lowered once and
+    held where fixed frames run no faster than 0.75 of 262,144's, a drop
+    that did not help, as on a device whose frame is mostly not the
+    particles. A build whose count never
+    moves must fail that; on a device where `--count 262144` already lands
+    it would not, so there that build is held to the synthetic fast run
+    below instead. On a device that runs `--count 262144` above the band
+    (Metal ran it at 619 fps), 600 automatic frames must instead raise it
+    above 2^18 at some frame, and the build whose count never moves must
+    fail that. The run may end lower: a shared runner that slows after the
+    raise lowers it again, as the count must. Both live checks name the
+    device and its rate in their output, not their name. They prove only
+    that the count follows a real device's speed; that it settles, the
+    synthetic runs below pin on every runner alike. The count is chosen
+    before the frame picks its draw, so the splat moves it the same way; on
+    lavapipe the splat already holds 2^18, so only the sprites can show the
+    fall there. The controller is checked apart from any device's speed:
+    the test-only `--frame-ms MS` reads every frame as taking MS against
+    60 Hz, and the line after the `--bench` line,
+    `count N, least M, most K, moved F, moves V` (F the frame the count
+    last moved at, V how many times it moved), must show that an in-band
+    16 ms never lowers the count from 2^18 in 120 frames, and a fast 5 ms
+    raises it to the cap of 2^21 and no further, with no move in the last
+    300 of 600 frames. A window moves the count by its median frame, not
+    its mean, so stalls among fast frames do not lower it (Metal's
+    automatic run at a 194 fps median fell to 1,024 on its slow frames
+    under the mean): 5 ms frames with `--frame-stall 200/10`, a 200 ms
+    frame every tenth, must still reach the cap in 240 without falling
+    below 2^18. A build that reads each frame as twice as slow must fail
+    the in-band run, one whose count never moves the fast run, and one
+    that takes the window's mean the stalled run. A drop that does not
+    speed the frame is not repeated: 600 frames at 40 ms must lower the
+    count once and hold it above a quarter of 2^18, with no move in the
+    last 300 (Metal's automatic run, its runner stalling, fell to 1,024 by
+    repeated drops), and a build that lowers again after such a drop must
+    fail that run. The test-only `--frame-cost MS` reads each frame as MS
+    for every 2^18 particles drawn, a frame the count sets, as on a machine
+    whose only device is its CPU, so these runs show that the count
+    settles. At 5 ms the count must rise into the 11.7 to 18.3 ms band
+    (742,400, at 14.2 ms), drawing below 2^20 on the way, in at most
+    5 moves, and not move in the last 300 of 600 frames; a build that
+    doubles or quarters the count instead of moving it toward its aim
+    overshoots the band each way and must fail that. At 1,000 ms, a
+    machine 60 times too slow for 2^18, the count must fall to where its
+    frame fits (4,096, at 15.6 ms) in at most 5 moves and stay there for
+    the last 300 of 600 frames; a build that holds after a drop that did
+    speed the frame stops at 65,536 and must fail that. The hold is
+    forgotten once a window lands in the band, so a load that worsens
+    later is judged afresh: the test-only `--frame-rise FRAME/TIMES`
+    multiplies `--frame-ms` or `--frame-cost` by TIMES from frame FRAME
+    on, and at 500 ms
+    doubled at frame 600 the count, settled at 7,168 (13.7 ms), must lower
+    again after frame 600, to where its frame fits (3,072, at 11.7 ms), and
+    not move in the last 300 of 1,200 frames. A build that keeps the last
+    drop's frame after the count settles holds 7,168 at 27.3 ms, inside
+    that drop's hold, and must fail that. A held count meets a worse load
+    too: at `--frame-ms 40` with `--frame-rise 600/1.875`, the frame held
+    at 40 ms after one drop takes 75 ms from frame 600, past 1.25 times
+    the held frame, and the count must lower a second time after frame 600
+    and not move in the last 300 of 1,200 frames. A build whose hold spans
+    up to twice the drop's frame keeps it held at 75 ms, and must fail that.
+  - **The flags.** `main` refuses, with exit status 2, a
+    `--count` that is not a whole number from 1 to 4,194,304, a
+    `--frame-ms` or `--frame-cost` not above 0 and at most 1,000, a
+    `--frame-stall MS/EVERY` whose MS is not above 0 and at most 1,000 or
+    whose EVERY is not a whole number from 2 to 1,000, a
+    `--frame-rise FRAME/TIMES` whose FRAME is not a whole number from 1 to
+    100,000 or whose TIMES is not above 1 and at most 16, a `--frame-rise`
+    with neither `--frame-cost` nor `--frame-ms`, and a flag that takes a
+    value given last with none or given an empty one. A check crosses each
+    bound just past its edge (20 runs), nine runs just inside the edges
+    must exit 0, and for each of the seven guards a build with only that
+    guard removed must exit with another status on every run it refuses.
+  - **Not pinned off Metal.** Two fixes to the draws came from Metal's
+    grids and no check here fails without them. A still particle takes
+    the base hue in the splat and the sprites (the `moving` select), because Metal's `atan2(0, 0)`
+    gave a hue no other device did; the step check's particles all move,
+    and on a device whose `atan2(0, 0)` is 0 the unguarded hue is the
+    same. Each 8-bit step is written a quarter step past k/255, so a
+    truncating store keeps k; lavapipe rounds, and the step check never
+    runs the sprites' fragment. Both are recorded open in
+    `docs/security/gfx.md` (GFX-20).
+
 ## 19. The terrain demo (S17)
 
 `examples/gfx/demos/terrain.ts` draws a landscape on the CPU and presents
@@ -1421,6 +1618,7 @@ Open items:
 | S13 | `examples/gfx/demos/chain.ts` and `styles.ts`: six style chains over a test scene on `std/gfx/pass.ts`, `--style`, `--cycle` and Tab, and the `style` and `chainGpuMs` fields of the `--bench` line (§13). |
 | S14 | `examples/gfx/demos/raymarch.ts`: a signed-distance scene in one fragment shader, its spline camera, presets and `--scale`, drawn natively and on a page (§14). |
 | S15a | `std/gfx/pass.ts`: storage buffers, compute shaders and their dispatches, instanced draws and additive blend, replayed natively and on a page (§16). |
+| S15 | `examples/gfx/demos/particles.ts`: up to 2^21 particles, the count fitted to the display's refresh, stepped by a compute shader and drawn in one instanced additive draw under the neon chain, in a strange-attractor mode and a curl-noise flow mode (§18). The demo shipped splatting the particles into atomic sums by default, with the instanced draw behind `--draw sprites`; the plan's stage text changes to match in a later plan PR. |
 | S16 | `examples/gfx/demos/swarm.ts` and `swarm-sim.ts`: a hundred thousand boids stepped on every core with `nish:simd`, drawn as cut-outs through the riso chain, and `bench/gfx-swarm` against a C twin (§15). |
 | S17 | `examples/gfx/demos/terrain.ts` and `terrain-sim.ts`: a landscape rendered on the CPU a column band a thread, presented at the size the automatic scale allows through the pixel-art chain, and `bench/gfx-terrain` against a C twin (§19). |
 | S18 | `examples/gfx/demos/diorama.ts`: forty cut-out cards ranked back to front on the GPU and drawn instanced over a raymarched set, depth of field, and a one-second blend between a perspective orbit and an orthographic side view (§17). |
