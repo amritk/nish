@@ -560,7 +560,9 @@ the record that found it. The notes below the table name each such finding.
     (Low), a batch slice that overflowed into an unbounded `poll(2)`, is
     fixed. The Total moves by them: fixed +1 Low, open +1 Low. NURING-61
     (Low), a wait that re-armed every recv the buffers had run out on at
-    once, is fixed. The Total moves by it: fixed +1 Low.
+    once, is fixed. The Total moves by it: fixed +1 Low. NURING-62
+    (Low), a ring listener's rings reserved at startup, is decided and moves
+    no count.
 
 ## Fuzzed
 
