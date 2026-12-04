@@ -172,8 +172,12 @@ export async function main(): Promise<i32> {
   const self: string = selfPath()
   const trusted: string = `${self}.roots.pem`
   const stranger: string = `${self}.stranger.pem`
-  writeFileSync(trusted, trustedRootPem)
-  writeFileSync(stranger, strangerRootPem)
+  if (writeFileSync(trusted, trustedRootPem).isErr()) {
+    return 1
+  }
+  if (writeFileSync(stranger, strangerRootPem).isErr()) {
+    return 1
+  }
   const servers: Servers = new Servers()
   const s: Site[] = servers.sites
   const pid: i32 = spawnProcess([

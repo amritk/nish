@@ -221,7 +221,9 @@ export const main = (): i32 => {
   unlinkSync(DEAD);
   unlinkSync(CYCLE);
   unlinkSync(IDLE);
-  writeFileSync(FILE, "keep");
+  if (writeFileSync(FILE, "keep").isErr()) {
+    return 1;
+  }
   const start = openFds();
   console.log(`counted ${start > 0}`);
   const live = unixListen(LIVE, 4, 0);

@@ -3,6 +3,7 @@
 // file writes nothing; `--check` writes nothing and says whether the module on
 // disk is the one this run would write.
 
+import { writeTextFile } from "./files"
 import { CLI } from "./branding"
 import { basename } from "./paths"
 import { emitProto } from "./proto-emit"
@@ -163,6 +164,6 @@ export const protoCommand = (argv: string[]): i32 => {
     }
     return 0
   }
-  writeFileSync(args.out, module)
+  writeTextFile(args.out, module)
   return 0
 }

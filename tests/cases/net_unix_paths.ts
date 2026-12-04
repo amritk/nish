@@ -63,7 +63,7 @@ export const run = (): i32 => {
   unlinkSync(shared);
 
   const regular = fresh("nup-regular.sock");
-  writeFileSync(regular, "keep");
+  console.log(`regular written ${writeFileSync(regular, "keep").isOk()}`);
   console.log(`regular stale ${unixListen(regular, 4, NET_UNIX_UNLINK_STALE)} size ${sizeOf(regular)}`);
   unlinkSync(regular);
 

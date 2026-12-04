@@ -1358,15 +1358,53 @@ by the caller.
 
 A compiled program can stop with exit 1 in more places than the `panic` calls
 its author wrote: a bounds check the checker could not prove away, an integer
-division, a value entering a range, `r.expect`, a `readFileSync` of a file that
-is not there. Each such place is a **panic site**, and
+division, a value entering a range, `r.expect`, an allocation that runs out
+of memory. Each such place is a **panic site**, and
 `--emit-panics <file.json>` lists them all, per function, after the checker's
 whole-program proofs have run. A site is listed exactly where the emitter
 writes a check that can fail or calls into the runtime where it exits; it is
 `"proven": true` where a proof table lets the emitter leave the check out, and
 a function whose sites are all proven (or `oom`) has no panic path in its IR
 — `npm test` holds every golden in `tests/cases/` and `tests/link/` to that
-(`tests/panics-oracle.js`). The kinds:
+(`tests/panics-oracle.js`).
+
+Every kind the report can name, and whether the default rule allows it: an
+allowed site is listed with `"allowed": true`, never makes a function one that
+may panic, and is never refused under `--deny-panics`. A consumer of the report
+reads each site's `"allowed"` rather than keeping its own list of kinds, since
+a later release may add one (`tests/run.js` fails when this table and the
+checker disagree):
+
+| Kind | Allowed by default | Why |
+| --- | --- | --- |
+| `index` | no | a bounds check that can fail; a proof or a guard removes it |
+| `pop` | no | an empty-array check that can fail |
+| `slice` | no | a range check that can fail |
+| `divide` | no | a zero or `MIN / -1` divisor check that can fail |
+| `overflow` | no | a signed overflow check that can fail |
+| `range` | no | an `integer<Lo, Hi>` check that can fail |
+| `array-length` | no | a length check that can fail |
+| `panic` | no | the author's own `panic` call |
+| `expect` | no | `expect` on an `Err` |
+| `thread-stack` | no | the runtime exits when the system cannot give a task's thread its stack |
+| `async-poller` | no | the runtime exits when it cannot create the system's poller |
+| `async-wait` | no | the runtime exits when the poller's wait fails |
+| `map-seed` | yes | it fails closed at startup, before any of the program's code runs, so no caller has an error to answer |
+| `parallel-length` | no | a length check that can fail |
+| `spawn-slot` | no | a check that `at` is a slot of `dst`, which can fail |
+| `window` | no | a window guard that can fail |
+| `fault` | no | a fault guard that can fail |
+| `contract` | no | a caller contract that can fail |
+| `ffi-nul` | no | a check for a NUL byte inside the string, which can fail |
+| `ffi-null` | no | a `NULL` check that can fail |
+| `ffi-length` | no | a length check that can fail |
+| `region` | no | a handle check that can fail |
+| `call` | no | a call into a function that may panic |
+| `unchecked` | yes | the `nish:unsafe` import is the module's opt-in; nothing is checked |
+| `misuse` | yes, but not under `--deny-misuse` | the `nish:panic` import is the module's opt-in; `--deny-misuse` withdraws it |
+| `oom` | yes | every allocation can fail and no guard in the source prevents it |
+
+The kinds:
 
 **`index`**: `a[i]`, read or written, and `s.charCodeAt(i)`: `i` outside
 `[0, length)`; a `nish:simd` load or store whose lanes `i` to `i + N - 1`
@@ -1529,13 +1567,10 @@ integer, a `u32` under `--number-mode i32`)
 - *What proves it away:* nothing; `unwrapOr` and `orReturn` are not sites
   (`tests/cases/panics_expect`)
 
-**`io-exit`**: `readFileSync`, `writeFileSync` and `appendFileSync`, which
-exit inside the runtime on failure
-
-- *What proves it away:* nothing; `readFileSyncOrNull` is the twin that
-  answers `null` instead (`tests/cases/panics_io_exit`).
-  `crypto.getRandomValues` is not one: it answers a `Result`
-  (`tests/link/deny_panics_entropy`)
+There is no `io-exit` kind any more: `readFileSync`, `writeFileSync` and
+`appendFileSync` answer a `Result` carrying the errno, as
+`crypto.getRandomValues` does, so none of them is a site
+(`tests/cases/panics_io_exit`, `tests/link/deny_panics_entropy`).
 
 **`thread-stack`**: a `scopeWithStack(bytes)` call from `nish/threads`, whose
 scope's join exits inside the runtime when the system cannot give a task's
@@ -1565,12 +1600,23 @@ also an `async-wait` site, at the same place as its `async-poller` one
   with an error instead (`tests/link/panics_async_exits`,
   `tests/link/deny_panics_async`)
 
-**`map-seed`**: the `hashKey` call inside `std/collections.ts` for a `Map` or
-`Set` key the process's secret hashes: a `string`, an integer, a `boolean` or
-an enum. The secret is drawn from the system's entropy source before `main`,
-and a program whose source fails exits there. An `f64`, `f32` or class key
-hashes without it and is not a site. Every seeded key type shares the one
-call in `std/collections.ts`, so `tests/std-panics.json` counts it once
+**`map-seed`**: the `hashKey(key)` call in `probeTable` in
+`std/collections.ts`, listed once per `probeTable` instantiation whose key the
+process's secret hashes: a `string`, an integer, a `boolean` or an enum. An
+`f64`, `f32` or class key hashes without it, so `probeTable<f64>` has no site.
+There are two secrets, each 128 bits and filled from `getentropy` by a
+constructor the compiled module registers to run before `main`: the string
+key, `nish_hash_key`, which the runtime defines, and the integer key,
+`nish_int_hash_key`, which the module defines itself; a module fills only the
+one its key types need. When the entropy source fails, the constructor
+panics with `Map: the system's entropy source failed`: a native build writes
+it and a newline to stderr and exits with status 1 (the `--profile wasm`
+runtime hands it to the page's panic import, and a freestanding `wasm32`
+build traps), before `main` and before any of the program's code runs. The
+exit happens whether or not the program ever reaches the call: the
+constructor has no source position of its own, so the report attributes it to
+the call that needs the key. Every seeded key type shares that one call, so
+`tests/std-panics.json` counts it once
 
 - *What proves it away:* nothing, and nothing needs to: the program fails
   closed at startup, before any of its code runs, so no caller has an error to
@@ -1901,7 +1947,9 @@ only a wrong program reaches
   `"proven"` for a check, `"obligation": true` for the unproven `panic` of a
   caller contract, window guard or fault guard (its callers must prove it; see
   [Panics the standard library keeps](#panics-the-standard-library-keeps)),
-  `"callee","via"` for `call` and `"allowed": true` for `oom`, `unchecked`, `map-seed` and `misuse` (not under `--deny-misuse`). Lines and
+  `"callee","via"` for `call` and `"allowed": true` for a kind the default
+  rule allows (the table above: `oom`, `unchecked`, `map-seed`, and `misuse`
+  when not under `--deny-misuse`). Lines and
   columns are 1-based, in the units a diagnostic uses. The `wrote <file>` line
   is on stderr, like the IR's. It is written once the program is checked: a
   program that does not compile writes none, and `--emit-checked` writes it

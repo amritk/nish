@@ -33,10 +33,14 @@ inside the band is noise.
 | `grow` | A `u8[]` grown from empty to 4096 bytes by `push` | `nish_array_grow` in `hs256` |
 | `checked` | An indexed read-modify-write over a stride (`at = (at + 389) & 1023`) whose index the prover cannot bound | The checks that stay. It carries its one performance warning on purpose |
 | `json-strings` | A `JsonWriter` object of sixteen 24-byte string members (the mean; 17 to 29 bytes) | `nish_plain_base` in `http1-request json4k`, whose strings average 24 bytes |
+| `ring-100`, `ring-65536` | One echo an iteration of 100 or 65,536 bytes through a connection a `NET_LISTEN_RING` listener accepted: a client descriptor writes, the slot reads on `pollWait`'s word and writes the bytes back, and the client reads them. One process, one loop | `runtime-net.c`'s receive copies (the ring buffer into the connection's queue, the queue into the program's array) and `netWrite`'s copy into the send area |
+| `epoll-100`, `epoll-65536` | The same echoes through a descriptor listener | The fallback's path, which shares `pollWait` and `netRead` with the rings |
 
 Each case folds every byte it leaves behind, every iteration, into an FNV-1a
 checksum: the whole destination of `small-copies`, the whole grown array of
-`grow`, the whole JSON object of `json-strings`. The checksum of one iteration
+`grow`, the whole JSON object of `json-strings`. An echo case folds the first, middle and
+last byte of every echo and every byte of the last, against the bytes it
+sent. The checksum of one iteration
 is pinned in `run.mjs`, so a build that skips or misplaces work fails the pin.
 
 ## Pinned counts
@@ -212,6 +216,81 @@ The base build is 27–45% slower in every run, on both CPUs, and always
 outside the band (run 3's widest band is nish's ±8.9%; base's is ±1.1%). The
 other four cases do not use `join`, and their pinned instruction counts are
 identical in both builds, so their wall times are not compared here.
+
+## The cut: a large ring receive is read in place
+
+On a connection a `NET_LISTEN_RING` listener accepted, a receive used to be
+copied twice: from the ring's provided buffer into the connection's receive
+buffer when the completion was dispatched, then from there into the caller's
+array by `netRead`. A receive of at least 1,024 bytes that arrives while the
+connection's receive queue is empty now stays in the provided buffer as a
+view (`nish_uring_keep`), and `netRead` copies it once, straight into the
+caller's array, then gives the buffer back (`nish_uring_give`) once its
+last byte is read. A smaller
+receive, or one behind queued bytes, is copied as before, so the order of the
+bytes never changes. A set holds at most 512 views and a ring keeps at most
+half its buffers. The views still unread when the program next waits are
+copied into the receive buffer before that wait, so a ring never runs short
+of buffers. A close drops its slot's views
+(`docs/security/net-uring.md`, NURING-63).
+
+The send path keeps its copy. `netWrite` returns before the send completes,
+and the program may reuse its array at once, so the runtime cannot send from
+the caller's bytes without changing what `netWrite` means.
+
+### Instruction counts
+
+`run.mjs --instructions --base-compiler <main's build/nish>`: one iteration,
+a run of 1000 less a run of 500, over 500. Every echo's bytes were checked
+against the pinned checksums.
+
+| Case | base | nish | change |
+| --- | ---: | ---: | ---: |
+| `ring-100` | 3,234 | 3,269 | +1.1% |
+| `ring-65536` | 50,330 | 40,810 | **−18.9%** |
+| `epoll-100` | 688 | 684 | −0.6% |
+| `epoll-65536` | 688 | 684 | −0.6% |
+
+`ring-100` pays 35 instructions for the size test and the view checks on a
+path that still copies. The epoll cases, which take no view, move by 4
+instructions (0.6%); on them the kernel's
+`read` does the copy, which cachegrind does not count, so both sizes cost the
+same. On this container, `node bench/run.mjs --instructions --check` fails on
+`main`'s own build: on Storage, std-text, std-ring, std-http1 and
+crypto-jwt-verify, `main`'s build sits within 26 instructions of this one, so
+the gate measures the container's toolchain rather than the change.
+
+### Wall time
+
+16 interleaved rounds of four columns a case, `--cpu x86-64`, `--profile
+speed`. Medians in ns per iteration, with the min–max spread. The band is a
+copy's median against its own build's.
+
+CPU: Intel Xeon Processor @ 2.30GHz, 4 cores, with avx2, bmi2, avx512f and
+sha_ni. Ubuntu clang 18.
+
+| Case | nish | base | base vs nish | band (nish, base) |
+| --- | ---: | ---: | ---: | ---: |
+| `ring-100` | 4,393.1 (4,227.2–6,013.6) | 4,339.3 (4,213.2–5,832.7) | −1.2% | ±4.8%, ±2.9% |
+| `ring-65536` | 27,128.0 (25,989.8–34,119.9) | 28,248.5 (26,843.6–35,065.1) | +4.1% | ±0.5%, ±3.8% |
+| `epoll-100` | 2,709.3 (2,623.4–4,103.1) | 3,050.2 (2,636.7–3,889.2) | +12.6% | ±0.4%, ±10.2% |
+| `epoll-65536` | 11,293.2 (10,858.0–12,918.8) | 11,024.6 (10,808.8–11,803.2) | −2.4% | ±2.5%, ±0.4% |
+
+`ring-65536` is 4.1% faster: outside both nish's ±0.5% band and base's ±3.8%,
+the latter by 0.3 points. `epoll-100` reads 12.6% faster, outside both its
+bands too, on a path the change moves by 4 instructions and takes no view on:
+its base column has the widest band of the table (±10.2%), so that gain is
+within what this container's noise can produce and is not claimed for the
+change. `ring-100` moves inside both its bands; `epoll-65536` reads 2.4%
+slower, inside nish's ±2.5% band and outside base's ±0.4%. An earlier run of the same build measured
+`ring-65536` at 27,125 against 29,122, 7.4% faster.
+
+`bench/http-server-ring --quick` (102-byte responses, so no view is taken)
+moved only inside its bands against base, which reach 19%.
+`bench/ring-inplace --quick --rounds 5` (1, 4 and 10 KB records) passed on
+this build with every body byte-identical. Its listener is a descriptor
+listener, so it checks that the shared `netRead` path is intact; the views
+themselves only apply on a ring listener.
 
 ## What is left, ranked
 

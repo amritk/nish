@@ -126,4 +126,34 @@ export const zonedVectors = (): string[] => [
   "datetime.zoned|2024-03-10T02:30|America/New_York",
   "datetime.zoned|2024-11-03T01:30:00.5|America/New_York",
   "datetime.zoned|2024-01-15T12:00|Europe/Berlin",
+  // Differences with options: a largest unit of a day or more counts calendar
+  // days in the zone, so a DST day is one day; rounding is relative to the
+  // receiver, the 23-hour day's length included.
+  "zdt.until|2024-03-10T00:00[America/New_York]|2024-03-11T00:00[America/New_York]|largestUnit=day",
+  "zdt.since|2024-03-10T00:00[America/New_York]|2024-03-11T00:00[America/New_York]|largestUnit=day",
+  "zdt.until|2024-03-11T00:00[America/New_York]|2024-03-10T00:00[America/New_York]|largestUnit=day",
+  "zdt.until|2024-11-03T00:00[America/New_York]|2024-11-04T00:00[America/New_York]|largestUnit=day",
+  "zdt.until|2024-03-09T12:00[America/New_York]|2024-03-10T12:00[America/New_York]|largestUnit=day",
+  "zdt.until|2024-03-09T12:00[America/New_York]|2024-03-10T11:00[America/New_York]|largestUnit=day",
+  "zdt.until|2024-03-09T02:30[America/New_York]|2024-03-10T03:30[America/New_York]|largestUnit=day",
+  "zdt.until|2020-01-15T03:14:30.5+05:30[+05:30]|2024-02-29T12:00+05:30[+05:30]|largestUnit=year",
+  "zdt.until|2020-01-15T03:14:30.5+05:30[+05:30]|2024-02-29T12:00+05:30[+05:30]|largestUnit=month",
+  "zdt.since|2020-01-15T03:14:30.5+05:30[+05:30]|2024-02-29T12:00+05:30[+05:30]|largestUnit=year,smallestUnit=hour,roundingMode=floor",
+  "zdt.until|2024-01-01T00:00[Europe/Berlin]|2024-12-31T23:00[Europe/Berlin]|largestUnit=month,smallestUnit=month,roundingMode=halfExpand",
+  "zdt.until|2024-03-10T00:00[America/New_York]|2024-03-11T00:00[America/New_York]|largestUnit=day,smallestUnit=day,roundingMode=halfExpand",
+  "zdt.until|2024-03-10T00:00[America/New_York]|2024-03-10T13:00[America/New_York]|largestUnit=day,smallestUnit=day,roundingMode=halfExpand",
+  "zdt.until|2024-01-15T12:00[Asia/Kolkata]|2024-01-15T12:00[UTC]|largestUnit=minute",
+  "zdt.until|2024-01-15T12:00[Asia/Kolkata]|2024-01-16T12:00[UTC]|smallestUnit=hour,roundingMode=ceil",
+  // round: a day rounds by the day's length in the zone; smaller units round
+  // the wall-clock time and keep the offset when it is still one of the zone's.
+  "zdt.round|2024-03-10T01:40[America/New_York]|smallestUnit=day",
+  "zdt.round|2024-03-10T13:00[America/New_York]|smallestUnit=day",
+  "zdt.round|2024-03-10T12:00[America/New_York]|smallestUnit=day",
+  "zdt.round|2024-11-03T12:29[America/New_York]|smallestUnit=day",
+  "zdt.round|2024-03-10T01:40[America/New_York]|smallestUnit=hour",
+  "zdt.round|2024-11-03T01:40-04:00[America/New_York]|smallestUnit=hour,roundingMode=floor",
+  "zdt.round|2024-11-03T01:40-05:00[America/New_York]|smallestUnit=hour,roundingMode=floor",
+  "zdt.round|2024-01-15T12:34:56.789[Asia/Kolkata]|smallestUnit=minute,roundingIncrement=15",
+  "zdt.round|2024-01-15T12:34:56.789[Asia/Kolkata]|smallestUnit=millisecond,roundingMode=trunc",
+  "zdt.round|2024-10-06T01:45[Australia/Lord_Howe]|smallestUnit=hour",
 ]

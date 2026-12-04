@@ -5,6 +5,6 @@ declare function sb_probe(op: string, path: string): i32;
 
 export const main = (): number => {
   const args = process.argv
-  if (args.length > 9) console.log(readFileSync(args[3]))
+  if (args.length > 9) console.log(readFileSync(args[3]).unwrapOr(""))
   return sb_probe(args[1], args.length > 2 ? args[2] : "")
 }

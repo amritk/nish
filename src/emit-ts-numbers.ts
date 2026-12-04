@@ -54,7 +54,7 @@
 
 import { Operands, Walk } from "./emit-ts-edits"
 import { elementArguments, idxArguments } from "./emit-ts-records"
-import { isAssignmentOperator } from "./emit-util"
+import { bigLiteral, hasFraction, isAssignmentOperator } from "./emit-util"
 import { FLAG_POSTFIX, Node, NodeKind } from "./nodes"
 import {
   T_F32,
@@ -170,20 +170,6 @@ const wideLiteral = (walk: Walk, node: Node): string | null => {
   // A float literal at f32 is the nearest float; a short integer is one already.
   const exact = node.text.length <= 7 && !hasFraction(node.text)
   return exact ? null : `Math.fround(${node.text})`
-}
-
-/** Whether a decimal literal has a fraction or an exponent. */
-const hasFraction = (text: string): boolean =>
-  !text.startsWith("0x") &&
-  !text.startsWith("0X") &&
-  (text.indexOf(".") >= 0 || text.indexOf("e") >= 0 || text.indexOf("E") >= 0)
-
-/** A number literal's text as a `bigint` literal. */
-const bigLiteral = (text: string): string => {
-  if (hasFraction(text)) {
-    return `BigInt(${text})`
-  }
-  return `${text}n`
 }
 
 /**

@@ -359,7 +359,11 @@ export const jtChecks = (): i32 => {
  * lines to `JSON.stringify(JSON.parse(line))`.
  */
 const jtRoundTripFile = (path: string): i32 => {
-  for (const line of splitLines(readFileSync(path))) {
+  const text = readFileSync(path)
+  if (text.isErr()) {
+    return 1
+  }
+  for (const line of splitLines(text.value)) {
     if (line.length === 0) {
       continue;
     }

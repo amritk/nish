@@ -587,7 +587,7 @@ function arenaArg(args: string[], k: i32, fallback: string): string -> @arenaArg
   pointer args: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function arenaMain<(worker, port, h2cPort, tlsPort, securePort) => ..., (worker, server) => ...>(args: string[], at: i32, listening: void, stopped: void): i32 -> @arenaMain$fn.16.nish_main$arrow0$fn.16.nish_main$arrow1 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_getenv
   escaping: at
   calls: ArenaDb.constructor ArenaServer.constructor ArenaServer.listenH2Tls ArenaServer.listenH3 ArenaServer.turn arenaArg arenaChain arenaDataset arenaQuicConfig arenaRandom arenaSlots arenaTlsConfig llvm.fptosi.sat.i32.f64 nish.HttpServer.watch nish.preforkArgs nish.preforkIndex nish.preforkListener nish.preforkWith nish.preforkWorkerCount nish.wipe$$Secret$arr.u8 nish.x509ParseRsaPrivateKey nish_alloc_struct nish_getenv nish_main$arrow0 nish_main$arrow1 nish_net_local_port nish_panic_overflow nish_parse_number nish_print nish_read_file nish_read_file_or_null nish_signal_fd nish_str_concat nish_str_from_i32 nish_tcp_listen_flags nish_udp_bind portOf
@@ -643,26 +643,28 @@ function arenaMain<(worker, port, h2cPort, tlsPort, securePort) => ..., (worker,
   callee +72:12 arenaQuicConfig -> @arenaQuicConfig
   callee +73:15 arenaRandom -> @arenaRandom
   callee +81:9 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  local +87:9 text: string (const)
-  local +88:9 db: ArenaDb (const)
-  callee +88:14 new ArenaDb -> @ArenaDb.constructor
-  local +89:9 h2cSlots: i32 (const)
-  local +92:7 tlsSlots: i32 (let)
-  local +97:7 h1Slots: i32 (let)
-  callee +97:22 arenaSlots -> @arenaSlots
-  local +101:9 server: ArenaServer (const)
-  callee +101:18 new ArenaServer -> @ArenaServer.constructor
-  callee +107:36 arenaTlsConfig -> @arenaTlsConfig
-  callee +109:5 arenaDataset -> @arenaDataset
-  callee +114:5 ArenaServer.listenH2Tls -> @ArenaServer.listenH2Tls
-  callee +114:30 arenaTlsConfig -> @arenaTlsConfig
-  callee +117:5 ArenaServer.listenH3 -> @ArenaServer.listenH3
-  callee +119:3 HttpServer.watch -> @nish.HttpServer.watch
-  callee +120:3 (worker, port, h2cPort, tlsPort, securePort) => ... -> @nish_main$arrow0
-  callee +120:21 portOf -> @portOf
-  callee +120:33 portOf -> @portOf
-  callee +120:46 portOf -> @portOf
-  callee +120:61 portOf -> @portOf
-  callee +121:10 ArenaServer.turn -> @ArenaServer.turn
-  callee +124:3 (worker, server) => ... -> @nish_main$arrow1
-  callee +126:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local +87:9 read: Result<string, i32> (const)
+  callee +91:7 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local +95:9 text: string (const)
+  local +96:9 db: ArenaDb (const)
+  callee +96:14 new ArenaDb -> @ArenaDb.constructor
+  local +97:9 h2cSlots: i32 (const)
+  local +100:7 tlsSlots: i32 (let)
+  local +105:7 h1Slots: i32 (let)
+  callee +105:22 arenaSlots -> @arenaSlots
+  local +109:9 server: ArenaServer (const)
+  callee +109:18 new ArenaServer -> @ArenaServer.constructor
+  callee +115:36 arenaTlsConfig -> @arenaTlsConfig
+  callee +117:5 arenaDataset -> @arenaDataset
+  callee +122:5 ArenaServer.listenH2Tls -> @ArenaServer.listenH2Tls
+  callee +122:30 arenaTlsConfig -> @arenaTlsConfig
+  callee +125:5 ArenaServer.listenH3 -> @ArenaServer.listenH3
+  callee +127:3 HttpServer.watch -> @nish.HttpServer.watch
+  callee +128:3 (worker, port, h2cPort, tlsPort, securePort) => ... -> @nish_main$arrow0
+  callee +128:21 portOf -> @portOf
+  callee +128:33 portOf -> @portOf
+  callee +128:46 portOf -> @portOf
+  callee +128:61 portOf -> @portOf
+  callee +129:10 ArenaServer.turn -> @ArenaServer.turn
+  callee +132:3 (worker, server) => ... -> @nish_main$arrow1
+  callee +134:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8

@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 840 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 842 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -7349,7 +7349,7 @@ export const main = (): number => {
 ```ts
 // `--deny fs.read` refuses a program whose `main` reaches `fs.read` through a
 // helper (NL2459): spanned at `main`'s call, with the whole chain named.
-const settings = (): string => readFileSync("settings.txt");
+const settings = (): string => readFileSync("settings.txt").unwrapOr("");
 
 export const main = (): number => settings().length;
 ```
@@ -7378,7 +7378,7 @@ export const twice = (n: i32): i32 => n * 2;
 // Under `--no-strict-exports` every function has external linkage, so in an
 // open build a host can call one nobody exported: the private `load` reaches
 // `fs.read`, which `--deny fs.read` refuses (NL2459).
-const load = (path: string): string => readFileSync(path);
+const load = (path: string): string => readFileSync(path).unwrapOr("");
 
 export const size = (): i32 => 3;
 ```
@@ -16080,4 +16080,20 @@ The message of an error contains:
 
 ```log
 `, and may move that element or put another in its slot before the store; compute the right side into a local first
+```
+
+## NL2849
+
+The message of an error contains:
+
+```log
+…: an optional field's default must be a literal (a number, a string, a boolean or `null`), which every object literal that leaves the field out stores
+```
+
+## NL2850
+
+The message of an error contains:
+
+```log
+…a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove
 ```

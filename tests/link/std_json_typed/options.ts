@@ -343,7 +343,11 @@ export const jtOptionsChecks = (t: Suite): void => {
  * `JSON.stringify(JSON.parse(line))` with every number kept as its source.
  */
 export const jtOptionsRoundTripFile = (path: string): i32 => {
-  for (const line of splitLines(readFileSync(path))) {
+  const text = readFileSync(path)
+  if (text.isErr()) {
+    return 1
+  }
+  for (const line of splitLines(text.value)) {
     if (line.length === 0) {
       continue;
     }
