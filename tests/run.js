@@ -53118,7 +53118,8 @@ if (!only || "std_temporal_zoned".includes(only)) {
 
 // The option bags' refusals (docs/wp64-temporal.md, S4): one program, built
 // once, raises each RangeError or TypeError an until, since, round, total or
-// with option bag can, picked by its first argument; each run must exit
+// with option bag can, and each a PlainYearMonth or PlainMonthDay can (S5),
+// picked by its first argument; each run must exit
 // nonzero with that message on stderr, so removing the guard turns the case
 // into an answer or another message. A run with no argument must answer, so
 // a build that fails every case fails this check too.
@@ -53130,7 +53131,7 @@ if (!only || "std_temporal_options".includes(only)) {
   fs.writeFileSync(
     entry,
     [
-      "import { AssignOptions, DifferenceOptions, PlainDateLike, PlainDateTimeLike, PlainTimeLike, RoundOptions, TotalOptions, durationFrom, plainDateFrom, plainDateTimeFrom, plainTimeFrom, zonedDateTimeFrom } from \"nish/temporal\"",
+      "import { AssignOptions, DifferenceOptions, PlainDateLike, PlainDateTimeLike, PlainMonthDay, PlainTimeLike, PlainYearMonth, RoundOptions, TotalOptions, durationFrom, plainDateFrom, plainDateTimeFrom, plainMonthDayFrom, plainTimeFrom, plainYearMonthFrom, zonedDateTimeFrom } from \"nish/temporal\"",
       "",
       "export const main = (): i32 => {",
       "  const which: string = process.argv.length > 1 ? process.argv[1] : \"\"",
@@ -53211,6 +53212,34 @@ if (!only || "std_temporal_options".includes(only)) {
       "    const b = zonedDateTimeFrom(\"2024-01-02T00:00+05:30[+05:30]\")",
       "    const o: DifferenceOptions = { largestUnit: \"day\" }",
       "    console.log(a.until(b, o).toString())",
+      "  } else if (which === \"ym-days\") {",
+      "    console.log(plainYearMonthFrom(\"2024-01\").add(durationFrom(\"P1D\")).toString())",
+      "  } else if (which === \"ym-overflow\") {",
+      "    const o: AssignOptions = { overflow: \"clamp\" }",
+      "    console.log(plainYearMonthFrom(\"2024-01\").add(durationFrom(\"P1M\"), o).toString())",
+      "  } else if (which === \"ym-first\") {",
+      "    console.log(plainYearMonthFrom(\"-271821-04\").add(durationFrom(\"P1M\")).toString())",
+      "  } else if (which === \"ym-floor\") {",
+      "    console.log(plainYearMonthFrom(\"-271821-05\").subtract(durationFrom(\"P1M\")).toString())",
+      "  } else if (which === \"ym-ceiling\") {",
+      "    console.log(plainYearMonthFrom(\"+275760-09\").add(durationFrom(\"P1M\")).toString())",
+      "  } else if (which === \"ym-until-first\") {",
+      "    console.log(plainYearMonthFrom(\"-271821-04\").until(plainYearMonthFrom(\"2024-01\")).toString())",
+      "  } else if (which === \"ym-largest\") {",
+      "    const o: DifferenceOptions = { largestUnit: \"day\" }",
+      "    console.log(plainYearMonthFrom(\"2024-01\").until(plainYearMonthFrom(\"2024-03\"), o).toString())",
+      "  } else if (which === \"ym-new\") {",
+      "    console.log(new PlainYearMonth(275760, 10).toString())",
+      "  } else if (which === \"ym-day\") {",
+      "    console.log(plainYearMonthFrom(\"2024-01\").toPlainDate(0).toString())",
+      "  } else if (which === \"ym-parse\") {",
+      "    console.log(plainYearMonthFrom(\"2024-13\").toString())",
+      "  } else if (which === \"md-new\") {",
+      "    console.log(new PlainMonthDay(2, 30).toString())",
+      "  } else if (which === \"md-parse\") {",
+      "    console.log(plainMonthDayFrom(\"02-30\").toString())",
+      "  } else if (which === \"md-year\") {",
+      "    console.log(plainMonthDayFrom(\"01-01\").toPlainDate(-271821).toString())",
       "  } else {",
       "    console.log(\"valid\")",
       "  }",
@@ -53252,6 +53281,19 @@ if (!only || "std_temporal_options".includes(only)) {
     ["duration-relative", "Duration.round: years, months or weeks need a relativeTo date"],
     ["duration-auto", "Duration.round: smallestUnit auto is not allowed here"],
     ["zones", "ZonedDateTime.until: a largestUnit of a day or more needs both moments in one time zone"],
+    ["ym-days", "PlainYearMonth.add: only years and months can be added"],
+    ["ym-overflow", "PlainYearMonth.add: overflow clamp is not constrain or reject"],
+    ["ym-first", "PlainYearMonth.add: the first of the month is outside Temporal's range"],
+    ["ym-floor", "PlainDate: the date is outside Temporal's range"],
+    ["ym-ceiling", "PlainDate: the date is outside Temporal's range"],
+    ["ym-until-first", "PlainYearMonth.until: the first of the month is outside Temporal's range"],
+    ["ym-largest", "PlainYearMonth.until: largestUnit day is not allowed here"],
+    ["ym-new", "PlainYearMonth: the year-month is outside Temporal's range"],
+    ["ym-day", "PlainYearMonth.toPlainDate: month and day start at 1"],
+    ["ym-parse", 'PlainYearMonth: cannot parse "2024-13"'],
+    ["md-new", "PlainMonthDay: day 30 is outside 1 to 29"],
+    ["md-parse", 'PlainMonthDay: cannot parse "02-30"'],
+    ["md-year", "PlainDate: the date is outside Temporal's range"],
   ]) {
     const r = built.status === 0 ? spawnSync(exe, [which], { encoding: "utf8", env }) : null
     check(
