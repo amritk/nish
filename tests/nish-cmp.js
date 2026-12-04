@@ -1594,6 +1594,48 @@ const stdErrorCauses = () =>
         why: "std/term-pixels.ts moves `Framebuffer.tryResize`'s body into a `pixelsTryResize` helper that takes the name its `Err` starts with, so `tryFramebuffer` returns the resize's own `Err` and term-pixels.ll gains that function and renumbers every line after it",
       },
     ])
+    // Compared only under --no-sidecars: a default run reports these
+    // programs as refused by both for their sidecars.
+    .concat(
+      [
+        "tests/link/std_shm_cause/main.ts",
+        "tests/link/std_sqlite_cause/main.ts",
+      ].map((program) => ({
+        program,
+        file: "exit",
+        changelog: STD_CAUSES,
+        why: "the program uses `ShmError` or `SqliteError` as a cause, which this release allows because both now implement `Error`, so the reference refuses it",
+      }))
+    )
+    .concat(
+      [
+        ["bench/postgres/main.ts", ["ct.ll"]],
+        ["tests/link/std_sqlite_cursor_record/main.ts", ["testing.ll"]],
+        ["tests/link/std_sqlite_cursor_rowid/main.ts", ["main.ll", "sqlite.ll", "testing.ll"]],
+        ["tests/link/std_sqlite_with_record/main.ts", ["sqlite.ll", "testing.ll"]],
+        ["tests/link/std_sqlite_with_record_threads/main.ts", ["sqlite.ll", "testing.ll"]],
+      ].flatMap(([program, files]) =>
+        files.map((file) => ({
+          program,
+          file,
+          changelog: STD_CAUSES,
+          why: "`SqliteError`, `ShmError` and `PgError` now implement `Error`, with `name`, `message` and `cause` as their first fields, so every module of a program that imports std/sqlite.ts, std/sync/shm.ts or std/net/postgres.ts declares the `Error`, `FailureField` and `PublicFailure` structs ahead of its own, the error struct's fields move, and its lines move",
+        }))
+      )
+    )
+    .concat(
+      [
+        "tests/link/std_sqlite_with_record/main.ts",
+        "tests/link/std_sqlite_with_record_threads/main.ts",
+        "tests/link/sync_shm/main.ts",
+        "tests/link/sync_shm_window/main.ts",
+      ].map((program) => ({
+        program,
+        file: "main.ll",
+        changelog: FAILURE_EXPECT,
+        why: "moved by two stages: `SqliteError` and `ShmError` now implement `Error`, so the module declares the `Error`, `FailureField` and `PublicFailure` structs and the error struct's fields move (std keeps every cause), and each `expect` on an Err calls `nish_panic_chain` with its message and the error in place of `nish_panic` with the message alone",
+      }))
+    )
 
 /** The changelog words of WP67 S4, `expect` printing the error and its causes. */
 const FAILURE_EXPECT = "expect prints the error and every cause"
