@@ -324,6 +324,12 @@ Wait as `pollWait` does, up to `timeoutMs` for the first event, and then up to `
 
 </scalar-card>
 
+<scalar-card title="poll​Wait​Batch​Us" icon="phosphor/regular/function" href="#pollwaitbatchus">
+
+`pollWaitBatch` with the batch's window in microseconds, for a server whose requests take microseconds and whose batch bound must not cost a millisecond of latency.
+
+</scalar-card>
+
 <scalar-card title="read​CString" icon="phosphor/regular/function" href="#readcstring">
 
 The `NUL`-terminated bytes at `p`, copied into a new string of the program's own: undefined behaviour unless `p` is a live C string, since nothing proves the bytes end (a dangling or freed pointer, or a buffer with no `NUL`).
@@ -2558,10 +2564,12 @@ how many pairs, at most `ready.length / 2` and at most 64 (the rest stay ready f
 ### pollWaitBatch
 
 Wait as `pollWait` does, up to `timeoutMs` for the first event, and then up to `maxWaitMs`
-more for `minEvents` pairs, so a busy ring loop takes its events in batches. `minEvents` is
-checked once per slice of `maxWaitMs / 8`, rounded up, so the wait may end up to one slice
-after `minEvents` pairs became ready. An idle loop is not woken every `maxWaitMs`: the second
-wait starts only once an event is in.
+more for `minEvents` pairs, so a busy ring loop takes its events in batches. On a ring loop the
+second wait is one io_uring enter that returns when the completions still missing are in or the
+window ends, whichever is first, and does not sleep when work is already queued; a kernel
+without timed waits, and a set of several rings once idle, check `minEvents` once per slice of
+`maxWaitMs / 8`, rounded up, instead. An idle loop is not woken every `maxWaitMs`: the second
+wait starts only once an event is in. `pollWaitBatchUs` takes the window in microseconds.
 The batch counts the slots and listeners of a `NET_LISTEN_RING` listener; a loop with no ring
 listener, and Darwin, answer as `pollWait` does. A descriptor that becomes ready during the
 second wait, `signalFd()` included, is reported at most `maxWaitMs` late. `minEvents` of 1 or
@@ -2607,6 +2615,75 @@ the pairs a batch waits for once the first is in.
 <scalar-field name="maxWaitMs" type="i32" required>
 
 the most milliseconds the batch waits after the first event.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+how many pairs, at most `ready.length / 2` and at most 64, 0 on a timeout, or a
+  negative errno.
+
+</scalar-field>
+
+### pollWaitBatchUs
+
+`pollWaitBatch` with the batch's window in microseconds, for a server whose requests take
+microseconds and whose batch bound must not cost a millisecond of latency. Waits as `pollWait`
+does, up to `timeoutMs` for the first event, and then up to `maxWaitUs` more for `minEvents`
+pairs. On a ring loop that second wait is one io_uring enter with `minEvents` less the pairs
+already in as its minimum completions, capped by the ring, and a timeout to the nanosecond: it
+returns at whichever comes first, and does not sleep when work is already queued. Completions
+that are not events (a send's) can meet that minimum, and the wait then enters again for what is
+still missing until the window ends. An idle loop is not woken every `maxWaitUs`: the second
+wait starts only once an event is in. Where the ring cannot wait with a timeout (a kernel
+without `IORING_FEAT_EXT_ARG`, a restricted ring watching `signalFd()`, an idle set of several
+rings) the window is slept in slices of `maxWaitUs / 8` rounded up to whole milliseconds, so a
+short window there costs up to a millisecond a slice. The batch counts the slots and listeners
+of a `NET_LISTEN_RING` listener; a loop with no ring listener, and Darwin, answer as `pollWait`
+does. A descriptor that becomes ready during the second wait, `signalFd()` included, is
+reported at most `maxWaitUs` late, or the next millisecond in the slices. `minEvents` of 1 or
+less, or a `maxWaitUs` of 0 or less, is `pollWait`. Not callable in a `scope()` task or a
+parallel body. A call that writes `ready` is refused in a scope's region on an array a task may
+read, as `fill` is. Refused at compile time on wasm32 and the WASI profile (NL2404).
+Capability: net.
+
+```ts
+const pollWaitBatchUs: (
+  loop: i32,
+  ready: i32[],
+  timeoutMs: i32,
+  minEvents: i32,
+  maxWaitUs: i32,
+) => i32
+```
+
+<scalar-field name="loop" type="i32" required>
+
+the loop from `pollCreate`.
+
+</scalar-field>
+
+<scalar-field name="ready" type="i32[]" required>
+
+receives the pairs; shorter than 2 is -22. Its length caps the batch.
+
+</scalar-field>
+
+<scalar-field name="timeoutMs" type="i32" required>
+
+the most milliseconds to wait for the first event; negative: forever (-1).
+
+</scalar-field>
+
+<scalar-field name="minEvents" type="i32" required>
+
+the pairs a batch waits for once the first is in.
+
+</scalar-field>
+
+<scalar-field name="maxWaitUs" type="i32" required>
+
+the most microseconds the batch waits after the first event.
 
 </scalar-field>
 

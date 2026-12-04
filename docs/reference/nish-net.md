@@ -35,6 +35,7 @@ import {
   pollRemove,
   pollWait,
   pollWaitBatch,
+  pollWaitBatchUs,
   recvFd,
   sendFd,
   tcpAccept,
@@ -174,7 +175,13 @@ Wait until a watched descriptor is ready or the timeout passes, and write one pa
 
 <scalar-card title="poll​Wait​Batch" icon="phosphor/regular/function" href="#pollwaitbatch">
 
-Wait as `pollWait` does for the first event, and then, on a loop holding a `NET_LISTEN_RING` listener's slots, up to `maxWaitMs` more for `minEvents` pairs, checked once per slice of `maxWaitMs / 8` rounded up: the wait may end up to one slice after they became ready.
+Wait as `pollWait` does for the first event, and then, on a loop holding a `NET_LISTEN_RING` listener's slots, up to `maxWaitMs` more for `minEvents` pairs: one io_uring enter that returns when they are in or the window ends, whichever is first.
+
+</scalar-card>
+
+<scalar-card title="poll​Wait​Batch​Us" icon="phosphor/regular/function" href="#pollwaitbatchus">
+
+`pollWaitBatch` with the window in microseconds.
 
 </scalar-card>
 
@@ -929,9 +936,11 @@ The count of pairs, at most `ready.length / 2` and at most 64
 
 Wait as `pollWait` does for the first event, and then, on a loop holding
 a `NET_LISTEN_RING` listener's slots, up to `maxWaitMs` more for
-`minEvents` pairs, checked once per slice of `maxWaitMs / 8` rounded up:
-the wait may end up to one slice after they became ready. An idle loop is
-not woken every `maxWaitMs`.
+`minEvents` pairs: one io_uring enter that returns when they are in or
+the window ends, whichever is first. Where the ring cannot wait with a
+timeout, `minEvents` is checked once per slice of `maxWaitMs / 8`
+rounded up instead. An idle loop is not woken every `maxWaitMs`.
+`pollWaitBatchUs` takes the window in microseconds.
 A descriptor that becomes ready during the second wait is reported at
 most `maxWaitMs` late. A loop with no ring listener, and Darwin, answer
 as `pollWait` does.
@@ -975,6 +984,69 @@ The pairs a batch waits for once the first is in.
 <scalar-field name="maxWaitMs" type="i32" required>
 
 The most milliseconds the batch waits after the first
+  event.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+The count of pairs, at most `ready.length / 2` and at most 64,
+  `0` on a timeout, or `-22` for a `ready` shorter than 2.
+
+</scalar-field>
+
+### pollWaitBatchUs
+
+`pollWaitBatch` with the window in microseconds. Waits as `pollWait`
+does for the first event, and then, on a loop holding a
+`NET_LISTEN_RING` listener's slots, up to `maxWaitUs` more for
+`minEvents` pairs: one io_uring enter whose minimum is the completions
+still missing and whose timeout is carried to the nanosecond, so a
+window shorter than a millisecond costs one enter and no sleep when work
+is already queued. Where the ring cannot wait with a timeout, the window
+is slept in slices of `maxWaitUs / 8` rounded up to whole milliseconds.
+An idle loop is not woken every `maxWaitUs`. A loop with no ring
+listener, and Darwin, answer as `pollWait` does.
+
+```ts
+const pollWaitBatchUs: (
+  loop: i32,
+  ready: i32[],
+  timeoutMs: i32,
+  minEvents: i32,
+  maxWaitUs: i32,
+) => i32
+```
+
+<scalar-field name="loop" type="i32" required>
+
+The loop.
+
+</scalar-field>
+
+<scalar-field name="ready" type="i32[]" required>
+
+The array the pairs are written into; its length caps the
+  batch.
+
+</scalar-field>
+
+<scalar-field name="timeoutMs" type="i32" required>
+
+The most milliseconds to wait for the first event; any
+  negative number waits forever.
+
+</scalar-field>
+
+<scalar-field name="minEvents" type="i32" required>
+
+The pairs a batch waits for once the first is in.
+
+</scalar-field>
+
+<scalar-field name="maxWaitUs" type="i32" required>
+
+The most microseconds the batch waits after the first
   event.
 
 </scalar-field>

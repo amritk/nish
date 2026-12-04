@@ -32527,6 +32527,36 @@ attributes #0 = { nounwind "probe-stack"="inline-asm" }
 `pollWait` ([LANGUAGE.md](LANGUAGE.md#the-readiness-loop)).
 
 <!-- cookbook:begin builtin-net-poll-batch-us -->
+```ts
+// `pollWaitBatchUs` is `pollWaitBatch` with its window in microseconds: the
+// same wait, so `nounwind` alone, the same `ready` header, `nocapture` but
+// not `readonly`, and the three counts plain `i32`s, into its own runtime
+// entry.
+import { pollWaitBatchUs } from "nish:net"
+
+export const batch = (loop: i32, ready: i32[]): i32 => pollWaitBatchUs(loop, ready, -1, 32, 200)
+```
+
+```llvm
+%struct.nish_array = type { i64, i64, i8* }
+
+declare noundef i32 @nish_poll_wait_batch_us(i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture, i32 noundef, i32 noundef, i32 noundef) #0
+
+define noundef i32 @batch(i32 noundef %loop, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %ready) #0 {
+entry:
+  %0 = call i32 @nish_poll_wait_batch_us(i32 %loop, %struct.nish_array* %ready, i32 -1, i32 32, i32 200)
+  ret i32 %0
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
 <!-- cookbook:end builtin-net-poll-batch-us -->
 
 ### `nish:term`: `readStdin`, `waitStdin` and the terminal
@@ -35954,6 +35984,7 @@ declare noundef i32 @nish_poll_modify(i32 noundef, i32 noundef, i32 noundef, i32
 declare noundef i32 @nish_poll_remove(i32 noundef, i32 noundef) #2
 declare noundef i32 @nish_poll_wait(i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture, i32 noundef) #3
 declare noundef i32 @nish_poll_wait_batch(i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture, i32 noundef, i32 noundef, i32 noundef) #3
+declare noundef i32 @nish_poll_wait_batch_us(i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture, i32 noundef, i32 noundef, i32 noundef) #3
 declare noundef i32 @nish_unix_listen(i8* noundef nonnull readonly align 8 nocapture, i32 noundef, i32 noundef) #2
 declare noundef i32 @nish_unix_listen_mode(i8* noundef nonnull readonly align 8 nocapture, i32 noundef, i32 noundef, i32 noundef) #2
 declare noundef i32 @nish_unix_connect(i8* noundef nonnull readonly align 8 nocapture) #2
