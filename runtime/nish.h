@@ -275,6 +275,13 @@ void nish_write(const nish_str *s, int32_t fd, bool newline);
    newline on stderr, then `exit(1)`. Only the first panic of a process prints;
    a thread that panics after it parks until that exit (`nish_panic_claim`). */
 __attribute__((noreturn)) void nish_panic(const nish_str *s);
+/* `r.expect(message)` on an `Err` with a text or an `Error` (WP67 S4):
+   `message: <link 0>` and a `caused by: <link n>` line per further link, on
+   stderr from the stack, then `exit(1)`. `text` is a `string` or enum error's
+   text and `head` null, or `head` is the first link; `failure_tag` is
+   `Failure`'s class tag. */
+__attribute__((noreturn)) void nish_panic_chain(const nish_str *msg, const nish_str *text,
+                                                const void *head, const void *failure_tag);
 /* Called by every panic path before it prints: answers for the first caller
    and parks every later one forever. Without threads no second caller can
    exist, so it is empty there. */

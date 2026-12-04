@@ -415,8 +415,11 @@ with a chain of [render passes](#your-own-shaders) into the window:
 | `riso` | Three spot inks as halftone screens, a little out of register. |
 | `crt` | Barrel curvature, scanlines, an aperture mask and a glow. |
 
-Every target and shader is made in `App.setup`, before the first frame, so
-switching style with Tab or `--cycle` allocates nothing. With `--grid`, an
+The chain lives in `examples/gfx/demos/chain.ts`, which any demo on the
+harness can use: call `chainSetup()` in `App.setup` and set
+`app.post = chainPost`. Every target and shader is made in `App.setup`,
+before the first frame, so switching style with Tab or `--cycle` allocates
+nothing. With `--grid`, an
 offscreen run prints its last frame after the `--bench` line as a 16 by 9
 grid of each cell's mean colour, a row a line.
 
