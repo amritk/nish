@@ -1021,7 +1021,7 @@ orthographic side view. The scene and the demo are original.
   (ink) and `diorama-<view>-none.txt` (`--style none`), the three views
   differing pairwise; builds with the cut-out test gone, the depth test
   against the set gone or the sort drawing the nearest card first must each
-  miss a view's golden (worst cells in the 3d, blend and 2d views 29, 38 and 74; 7, 10 and none missed in 2d; 4, 11 and 26
+  miss a view's golden (worst cells in the 3d, blend and 2d views 29, 45 and 74; 7, 9 and none missed in 2d; 4, 11 and 26
   in the recorded run on Linux (lavapipe), printed figures no check
   asserts); an unknown `--view`, an out-of-range or malformed `--scale`, or
   either flag with no value exits 2; 600 frames with the HUD under scripted

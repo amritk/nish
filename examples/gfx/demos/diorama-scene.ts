@@ -655,8 +655,8 @@ const KEYS = new Float64Array(40)
 //  0 none, 1 the mouse, 2 a touch, with [5] and [6] its last pixel; [7] the
 //  character's x, [8] 1 while it faces left, [9] 1 while it walks; [10] the
 //  side view's x; [11] the arrows' walk, -1, 0 or 1; [13] and [14] where the
-//  touch began and [15] the farthest it has moved; [16] the blend a test
-//  pins, or -1; [17] a held touch's walk; [18] and [19] the window's size
+//  touch began and [15] the farthest it has moved; [16] 1 more than the
+//  blend a test pins, or 0 for none, so a pin made before setup holds; [17] a held touch's walk; [18] and [19] the window's size
 //  until the input reports one.
 const VIEW = new Float64Array(20)
 
@@ -831,7 +831,6 @@ export const dioramaSetup = (): i32 => {
   for (let i: i32 = 0; i < DIORAMA_CARDS; i++) {
     ORDER[i] = i
   }
-  VIEW[16] = -1.0
   VIEW[18] = 960.0
   VIEW[19] = 540.0
   return toI32(toF64(set.length) + toF64(copy.length) + toF64(cards.length) + toF64(dof.length))
@@ -846,11 +845,11 @@ export const dioramaSetup = (): i32 => {
  */
 export const dioramaView = (view: i32): void => {
   if (view === 0 || view === 1 || view === 2) {
-    VIEW[16] = toF64(view) * 0.5
-    VIEW[0] = VIEW[16]
+    VIEW[0] = toF64(view) * 0.5
+    VIEW[16] = VIEW[0] + 1.0
     VIEW[1] = view === 2 ? 1.0 : 0.0
   } else {
-    VIEW[16] = -1.0
+    VIEW[16] = 0.0
   }
 }
 
@@ -1007,8 +1006,8 @@ export const dioramaInput = (input: GfxInput): void => {
  * @param dt the step in seconds
  */
 export const dioramaStep = (dt: f64): void => {
-  if (VIEW[16] >= 0.0) {
-    VIEW[0] = VIEW[16]
+  if (VIEW[16] >= 1.0) {
+    VIEW[0] = VIEW[16] - 1.0
   } else if (VIEW[0] < VIEW[1]) {
     VIEW[0] = Math.min(VIEW[1], VIEW[0] + dt / BLEND_SECONDS)
   } else {
