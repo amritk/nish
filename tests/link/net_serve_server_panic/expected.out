@@ -1,3 +1,5 @@
 listening
 control byte: -22
 no connections: -22
+no in flight: -22
+negative response bytes: -22

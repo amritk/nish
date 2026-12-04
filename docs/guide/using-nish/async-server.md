@@ -107,7 +107,7 @@ Make a `Response` with its status and give it one body:
 | --- | --- |
 | `new Response(s).text(str)` | `text/plain; charset=utf-8` |
 | `new Response(s).json(str)` | `application/json` |
-| `new Response(s).bytes(type, buf, off, len)` | `type`, with `len` bytes of `buf` from `off`; an empty `type` sends the body with no `Content-Type`. The window must lie inside `buf`: the compiler refuses one it sees outside (NL2828), and `tryBytes`, with the same arguments, answers an `Err` instead |
+| `new Response(s).bytes(type, buf, off, len)` | `type`, with `len` bytes of `buf` from `off`; an empty `type` sends the body with no `Content-Type`. The window must lie inside `buf`: the compiler refuses one it sees outside (NL2828) and one it cannot prove inside, unless the build passes `--allow-panics`, where that window is checked at run time and stops the program when it falls outside. For a window from runtime data, `tryBytes`, with the same arguments, answers an `Err` instead |
 | `new Response(204)` | none, and no body |
 
 `refuse(req)` answers a request no route took the way the router says: 404,

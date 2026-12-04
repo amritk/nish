@@ -1,7 +1,8 @@
 // A `ServeLimits.server` holding a control byte would let CR and LF end the
 // field and add another, so `serveOn` returns -22 (EINVAL) as it starts,
 // before it accepts a connection; limits it cannot serve with (`connections`
-// below 1) answer the same. Each case would serve and wait for a request
+// or `inFlight` below 1, a negative `responseBytes`) answer the same, one
+// case per operand. Each case would serve and wait for a request
 // without its check, so the case times out when a guard goes.
 // docs/security/serve.md, SERVE-15. The directory keeps the name from when
 // the bad value panicked.
@@ -29,6 +30,16 @@ export async function main(): Promise<i32> {
   none.connections = 0
   const empty: i32 = await serveOn(listener, router, none, answer, new ServeStats())
   console.log(`no connections: ${empty}`)
+  const stalled: ServeLimits = new ServeLimits()
+  stalled.maxRequests = 1
+  stalled.inFlight = 0
+  const idle: i32 = await serveOn(listener, router, stalled, answer, new ServeStats())
+  console.log(`no in flight: ${idle}`)
+  const negative: ServeLimits = new ServeLimits()
+  negative.maxRequests = 1
+  negative.responseBytes = -1
+  const short: i32 = await serveOn(listener, router, negative, answer, new ServeStats())
+  console.log(`negative response bytes: ${short}`)
   netClose(listener)
   return 0
 }

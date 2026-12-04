@@ -442,7 +442,7 @@ export class Response {
   /** Sets the body to `s`'s bytes, a window that is the whole buffer, with content type `type`. */
   private written(type: string, s: string): Response {
     const buf: u8[] = serveBytes(s)
-    const set: Result<Response, string> = this.tryBytes(type, buf, 0, toI32(buf.length))
+    const set: Result<Response, string> = this.tryBytes(type, buf, toI32(0), toI32(buf.length))
     return set.isOk() ? set.value : this
   }
 
