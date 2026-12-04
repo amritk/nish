@@ -347,37 +347,46 @@ function checkKeptCause(ctx: CheckContext, value: Node, want: i32, scope: Scope)
   stackSites=0 stackLocals=0
   callee +0:7 CheckedProgram.isFailure -> @CheckedProgram.isFailure
   callee +3:3 keptCauseIn -> @keptCauseIn
+function mayBeErr(arm: Node): boolean -> @mayBeErr
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: unwrapParens
+  pointer arm: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  stackSites=0 stackLocals=0
+  local +0:9 at: Node (const)
+  callee +0:14 unwrapParens -> @unwrapParens
 function keptCauseIn(ctx: CheckContext, value: Node, want: i32, scope: Scope): void -> @keptCauseIn
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via narrow
   escaping: want
-  calls: CheckContext.error CheckedProgram.localText DiagnosticSink.reportFix Scope.child contextFix errNarrowed isResultConstructorCall keepsCause keptCauseIn narrow nish_panic_index nish_str_concat nish_str_eq unwrapParens
+  calls: CheckContext.error CheckedProgram.localText DiagnosticSink.reportFix Scope.child contextFix errNarrowed isResultConstructorCall keepsCause keptCauseIn mayBeErr narrow nish_panic_index nish_str_concat nish_str_eq unwrapParens
   pointer ctx: size=464 writesThrough=true captured=false passedTo=narrow#0 keptCauseIn#0 narrow#0 keptCauseIn#0 errNarrowed#0 keepsCause#0 contextFix#0 CheckContext.error#0
   pointer value: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
   pointer scope: size=56 writesThrough=true captured=true passedTo=Scope.child#0 Scope.child#0 errNarrowed#1 contextFix#5
   stackSites=0 stackLocals=0
   local +0:9 call: Node (const)
   callee +0:16 unwrapParens -> @unwrapParens
-  local +2:11 whenTrue: Scope (const)
-  callee +2:22 Scope.child -> @Scope.child
-  callee +3:5 narrow -> @narrow
-  callee +4:5 keptCauseIn -> @keptCauseIn
-  local +5:11 whenFalse: Scope (const)
-  callee +5:23 Scope.child -> @Scope.child
-  callee +6:5 narrow -> @narrow
-  callee +7:5 keptCauseIn -> @keptCauseIn
-  callee +15:6 isResultConstructorCall -> @isResultConstructorCall
-  local +19:9 locals: Local[] (const)
-  callee +19:18 errNarrowed -> @errNarrowed
-  local +23:9 arg: Node (const)
-  callee +24:7 keepsCause -> @keepsCause
-  local +27:9 name: string (const)
-  callee +27:16 CheckedProgram.localText -> @CheckedProgram.localText
-  local +28:9 message: string (const)
-  local +29:9 edits: Edit[] (const)
-  callee +29:17 contextFix -> @contextFix
-  callee +31:5 DiagnosticSink.reportFix -> @DiagnosticSink.reportFix
-  callee +34:3 CheckContext.error -> @CheckContext.error
+  callee +3:9 mayBeErr -> @mayBeErr
+  local +4:13 whenTrue: Scope (const)
+  callee +4:24 Scope.child -> @Scope.child
+  callee +5:7 narrow -> @narrow
+  callee +6:7 keptCauseIn -> @keptCauseIn
+  callee +8:9 mayBeErr -> @mayBeErr
+  local +9:13 whenFalse: Scope (const)
+  callee +9:25 Scope.child -> @Scope.child
+  callee +10:7 narrow -> @narrow
+  callee +11:7 keptCauseIn -> @keptCauseIn
+  callee +20:6 isResultConstructorCall -> @isResultConstructorCall
+  local +24:9 locals: Local[] (const)
+  callee +24:18 errNarrowed -> @errNarrowed
+  local +28:9 arg: Node (const)
+  callee +29:7 keepsCause -> @keepsCause
+  local +32:9 name: string (const)
+  callee +32:16 CheckedProgram.localText -> @CheckedProgram.localText
+  local +33:9 message: string (const)
+  local +34:9 edits: Edit[] (const)
+  callee +34:17 contextFix -> @contextFix
+  callee +36:5 DiagnosticSink.reportFix -> @DiagnosticSink.reportFix
+  callee +39:3 CheckContext.error -> @CheckContext.error
 function contextFix(ctx: CheckContext, call: Node, arg: Node, local: Local, want: i32, scope: Scope): Edit[] -> @contextFix
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via TypeTable.resultOf
@@ -386,26 +395,25 @@ function contextFix(ctx: CheckContext, call: Node, arg: Node, local: Local, want
   pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.textOf#0 CheckContext.textOf#0
   pointer call: size=40 writesThrough=false captured=false
   pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
-  pointer local: size=64 writesThrough=false captured=false passedTo=CheckedProgram.localText#1 CheckedProgram.localText#1
+  pointer local: size=64 writesThrough=false captured=false passedTo=CheckedProgram.localText#1
   pointer scope: size=56 writesThrough=false captured=false passedTo=Scope.lookup#0
   stackSites=0 stackLocals=0
   local +0:9 none: Edit[] (const)
-  local +3:9 named: Local | null (const)
-  callee +3:17 Scope.lookup -> @Scope.lookup
-  callee +4:7 CheckedProgram.localText -> @CheckedProgram.localText
-  local +7:9 made: Node (const)
-  callee +7:16 unwrapParens -> @unwrapParens
-  local +15:9 args: Node[] (const)
-  callee +16:62 TypeTable.isResult -> @TypeTable.isResult
-  local +19:9 table: TypeTable (const)
-  local +20:9 failure: i32 (const)
-  local +21:9 answer: i32 (const)
-  callee +21:18 TypeTable.resultOf -> @TypeTable.resultOf
-  callee +21:33 TypeTable.okOf -> @TypeTable.okOf
-  callee +22:7 TypeTable.errOf -> @TypeTable.errOf
-  callee +22:41 TypeTable.assignable -> @TypeTable.assignable
-  local +25:9 name: string (const)
-  callee +25:16 CheckedProgram.localText -> @CheckedProgram.localText
+  local +1:9 table: TypeTable (const)
+  local +2:9 name: string (const)
+  callee +2:16 CheckedProgram.localText -> @CheckedProgram.localText
+  local +5:9 named: Local | null (const)
+  callee +5:17 Scope.lookup -> @Scope.lookup
+  local +9:9 made: Node (const)
+  callee +9:16 unwrapParens -> @unwrapParens
+  local +17:9 args: Node[] (const)
+  callee +18:62 TypeTable.isResult -> @TypeTable.isResult
+  local +21:9 failure: i32 (const)
+  local +22:9 answer: i32 (const)
+  callee +22:18 TypeTable.resultOf -> @TypeTable.resultOf
+  callee +22:33 TypeTable.okOf -> @TypeTable.okOf
+  callee +23:7 TypeTable.errOf -> @TypeTable.errOf
+  callee +23:41 TypeTable.assignable -> @TypeTable.assignable
   local +26:9 text: string (const)
   callee +26:35 CheckContext.textOf -> @CheckContext.textOf
   callee +26:59 CheckContext.textOf -> @CheckContext.textOf

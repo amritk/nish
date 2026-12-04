@@ -575,6 +575,12 @@ export const checkKeptCause = (ctx: CheckContext, value: Node, want: i32, scope:
   keptCauseIn(ctx, value, want, scope)
 }
 
+/** Whether `arm` is a call or a ternary, the shapes `keptCauseIn` reads. */
+const mayBeErr = (arm: Node): boolean => {
+  const at = unwrapParens(arm)
+  return at.kind === NodeKind.Call || at.kind === NodeKind.Conditional
+}
+
 /**
  * The `Err(x)` `value` is, or each of a ternary's arms with what its test
  * proves there: `r.isOk() ? Ok(1) : Err(e)` drops `r`'s error as surely as
@@ -583,12 +589,17 @@ export const checkKeptCause = (ctx: CheckContext, value: Node, want: i32, scope:
 const keptCauseIn = (ctx: CheckContext, value: Node, want: i32, scope: Scope): void => {
   const call = unwrapParens(value)
   if (call.kind === NodeKind.Conditional) {
-    const whenTrue = scope.child()
-    narrow(ctx, call.children[0], whenTrue, true)
-    keptCauseIn(ctx, call.children[1], want, whenTrue)
-    const whenFalse = scope.child()
-    narrow(ctx, call.children[0], whenFalse, false)
-    keptCauseIn(ctx, call.children[2], want, whenFalse)
+    // Only an arm that could be an `Err(...)` needs its narrowed scope.
+    if (mayBeErr(call.children[1])) {
+      const whenTrue = scope.child()
+      narrow(ctx, call.children[0], whenTrue, true)
+      keptCauseIn(ctx, call.children[1], want, whenTrue)
+    }
+    if (mayBeErr(call.children[2])) {
+      const whenFalse = scope.child()
+      narrow(ctx, call.children[0], whenFalse, false)
+      keptCauseIn(ctx, call.children[2], want, whenFalse)
+    }
     return
   }
   if (
@@ -634,10 +645,12 @@ const contextFix = (
   scope: Scope
 ): Edit[] => {
   const none: Edit[] = []
+  const table = ctx.table
+  const name = ctx.program.localText(local)
   // An inner local of the same name would take the fix's `r` for its own,
   // and a pattern's hidden receiver has no name to write.
   const named = scope.lookup(local.name)
-  if (ctx.program.localText(local) !== local.name || named === null || named !== local) {
+  if (name !== local.name || named === null || named !== local) {
     return none
   }
   const made = unwrapParens(arg)
@@ -649,16 +662,14 @@ const contextFix = (
     return none
   }
   const args = made.children[1].children
-  if (args.length < 3 || args[2].kind !== NodeKind.False || !ctx.table.isResult(want)) {
+  if (args.length < 3 || args[2].kind !== NodeKind.False || !table.isResult(want)) {
     return none
   }
-  const table = ctx.table
   const failure = ctx.program.nodeTypes[made.id]
   const answer = table.resultOf(table.okOf(local.type), failure, R_UNKNOWN)
   if (table.errOf(want) !== failure || !table.assignable(answer, want)) {
     return none
   }
-  const name = ctx.program.localText(local)
   const text = `${name}.context(${ctx.textOf(args[0])}, ${ctx.textOf(args[1])})`
   return [new Edit(call.start, call.end, text)]
 }
