@@ -1537,17 +1537,25 @@ r.context(code, message)` in place of the `Err` keeps it too. `x` keeps it
 when it is `r.error` itself; a `wrap`, `wrapPublic` or
 `Failure.from` of it, with any `withContext` or `withTime` after;
 `new Error(m, { cause: r.error })`, or `new Error(r.error)` for a string or
-string-enum error; or `new C(...)` given `r.error` for the parameter `C`'s
-constructor stores by a top-level `this.cause = param` (`tests/link/cause_kept`).
+string-enum error; `new C(...)` given `r.error` for the parameter `C`'s
+constructor stores by a top-level `this.cause = param`; or a call of a
+function given `r.error` that answers an error object, not a string, such as
+`toAppError(r.error)` (`tests/link/cause_kept`).
 Interpolating `r.error` into a string does not keep it
-(`reject_cause_dropped_interpolated`). The rule holds only where `r`'s error
+(`reject_cause_dropped_interpolated`), and neither does converting it to a
+code: `Err(ConfigError.BadPort)` or `Err(r.error.status)` in a function that
+answers a code drops the message and chain (`reject_cause_dropped_not_ok`,
+`reject_cause_dropped_unnamed_error`). The rule reads only the expression in
+the `return`: an error held in a local first (`const e = r.error; return
+Err(e)`) is refused, so build the new error in the `return` itself. The rule holds only where `r`'s error
 arm is an error type (an `Error`, a class that starts with its prefix, a
 `string` or a string enum), whether or not the module names `Error` itself
 (`reject_cause_dropped_unnamed_error`); a `Result<T, i32>` carries a code,
 not a chain.
 Where the function returns a `Failure` and the new error is
 `Failure.internal(code, message)`, `--json` offers `r.context(code, message)`
-as the fix. There is no opt-out.
+as the fix, unless an inner local of the same name shadows `r` there
+(`reject_cause_dropped_shadowed`). There is no opt-out.
 
 ### The Error base and Failure
 

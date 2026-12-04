@@ -507,7 +507,8 @@ const causeParameter = (decl: Node): i32 => {
  * itself, a wrap of it (`e.wrap`, `e.wrapPublic`, `Failure.from`, with any
  * `withContext` or `withTime` after), `new Error(m, { cause: e })`, or
  * `new Error(e)` for a string or enum `e`, or `new C(...)` whose constructor
- * stores the argument it is given for `e` in `this.cause`. The `new Error`,
+ * stores the argument it is given for `e` in `this.cause`, or a call of a
+ * function given `e` that answers an error object. The `new Error`,
  * wrap and query calls are read as the checker rewrote them, into calls of
  * `std/failure.ts`'s templates (`src/failure.ts`).
  */
@@ -531,6 +532,17 @@ const keepsCause = (ctx: CheckContext, expr: Node, locals: Local[]): boolean => 
       callee === FAILURE_WITH_TIME_LOCAL
     ) {
       return args.length > 0 && keepsCause(ctx, args[0], locals)
+    }
+    // A function handed the error that answers an error object, not a
+    // string, is trusted to keep it: `Err(toAppError(r.error))`.
+    const answer = ctx.program.nodeTypes[at.id]
+    if (!ctx.table.isStruct(answer) || !carriesChain(ctx, answer)) {
+      return false
+    }
+    for (const arg of args) {
+      if (keepsCause(ctx, arg, locals)) {
+        return true
+      }
     }
     return false
   }
@@ -598,7 +610,7 @@ const keptCauseIn = (ctx: CheckContext, value: Node, want: i32, scope: Scope): v
   }
   const name = ctx.program.localText(locals[0])
   const message = `the failure in \`${name}\` is dropped: keep \`${name}.error\` as the new error's \`cause\`, or write \`${name}.context(…)\``
-  const edits = contextFix(ctx, call, arg, locals[0], want)
+  const edits = contextFix(ctx, call, arg, locals[0], want, scope)
   if (edits.length > 0) {
     ctx.sink.reportFix(ctx.source, call.start, call.end, message, edits)
     return
@@ -610,10 +622,24 @@ const keptCauseIn = (ctx: CheckContext, value: Node, want: i32, scope: Scope): v
  * The fix of a dropped `Err(Failure.internal(code, message))` in a function
  * that returns `Result<T, Failure<C>>`: `r.context(code, message)`, which
  * keeps `r.error` as the new failure's cause and answers the same type when
- * `r`'s value type is `T`. Empty where it would not.
+ * `r`'s value type is `T` and `r` still names that local at the `return`.
+ * Empty where it would not.
  */
-const contextFix = (ctx: CheckContext, call: Node, arg: Node, local: Local, want: i32): Edit[] => {
+const contextFix = (
+  ctx: CheckContext,
+  call: Node,
+  arg: Node,
+  local: Local,
+  want: i32,
+  scope: Scope
+): Edit[] => {
   const none: Edit[] = []
+  // An inner local of the same name would take the fix's `r` for its own,
+  // and a pattern's hidden receiver has no name to write.
+  const named = scope.lookup(local.name)
+  if (ctx.program.localText(local) !== local.name || named === null || named !== local) {
+    return none
+  }
   const made = unwrapParens(arg)
   if (
     made.kind !== NodeKind.Call ||

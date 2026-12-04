@@ -428,6 +428,9 @@ const rewrite = (
   }
   args.children = moved
   expr.children[0] = name
+  // The receiver moved from the member into the arguments, so the parents
+  // are linked again after checking: escape analysis reads its use from them.
+  program.gathered = true
   return callTemplate(ctx, expr, local, scope)
 }
 

@@ -1,7 +1,8 @@
 // WP67 S6: every way of keeping a narrowed failure passes the dropped-cause
 // guard (NL2851): the error itself, `.context`, `.wrap`, `Failure.from`,
 // `new Error(…, { cause })`, a class constructor given it as its cause,
-// `withContext` on a kept failure, and an error that is not `r`'s.
+// `withContext` on a kept failure, a function given it that answers an error
+// object, and an error that is not `r`'s.
 import { AppCode, DbError, fail, readCount } from "./lib"
 
 const same = (ok: boolean): Result<i32, Error> => {
@@ -49,6 +50,16 @@ const viaContext = (ok: boolean): Result<i32, Failure<AppCode>> => {
   const r = readCount(ok);
   if (r.isErr()) {
     return r.context(AppCode.Load, "cannot load");
+  }
+  return Ok(r.value);
+};
+
+const toDbError = (e: Error): DbError => new DbError("query failed", e);
+
+const viaHelper = (ok: boolean): Result<i32, DbError> => {
+  const r = readCount(ok);
+  if (r.isErr()) {
+    return Err(toDbError(r.error));
   }
   return Ok(r.value);
 };
@@ -101,6 +112,10 @@ export const main = (): i32 => {
   const g = viaTernary(readCount(false));
   if (g.isErr()) {
     console.log(`${depth(g.error)}`);
+  }
+  const h = viaHelper(false);
+  if (h.isErr()) {
+    console.log(`${depth(h.error)}`);
   }
   console.log(`${unrelated(true).unwrapOr(0)}`);
   return 0;

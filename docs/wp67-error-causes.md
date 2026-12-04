@@ -687,7 +687,13 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   pass-through is not a hit. `std/failure.ts`, which builds the chains, is not
   held to it. A ternary's arms are judged under what its test proves. The
   `--json` fix rewrites `Err(Failure.internal(code, message))` to
-  `r.context(code, message)` where that answers the function's type. Of §4.2's
+  `r.context(code, message)` where that answers the function's type and no
+  inner local shadows `r` (`reject_cause_dropped_shadowed`). A call of a
+  function given `r.error` that answers an error object keeps it; converting
+  the error to a code (`Err(ConfigError.BadPort)` in a function answering the
+  enum) is a drop by design, and the rule reads only the returned expression,
+  so an error held in a local first is refused. Both are limits the guard
+  states rather than proves: a helper that discards its argument passes. Of §4.2's
   hits, `ffi_opaque_result` and the `ConfigError.BadPort` example are fixed;
   with S5 in, `SqliteError` implements `Error`, so the guard fires on six
   `sqlite.md` snippets (§4.2's four and two added since), each of which now
@@ -696,7 +702,12 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   `std/` hits, so no `std/` code is exempt but `std/failure.ts`. Two issues rode along: `r.context` on an
   Ok now hands `r` through retyped (`handsOkThrough` in `src/failure.ts`,
   `retypeOkResult` in `src/emit-result.ts`) instead of allocating a fresh Ok
-  (#2702; `std-failure` falls 4.8%), and ERRR-5's `expect` with the heap
+  (#2702; `std-failure` falls 4.8%). The checker's rewrite of
+  `r.context(...)` moves `r` into a call's arguments, so it now asks for the
+  parent links to be taken again after checking; with the stale link escape
+  analysis read `r` as a field read, kept it on the stack, and the retyped
+  Ok answered a pointer into a dead frame
+  (`tests/link/context_ok_handed_through`), and ERRR-5's `expect` with the heap
   spent has its Linux test (#2741, `docs/security/error-render.md`).
 - **S7 — the guide.** As planned.
 - **S8 — the compiler.** After a release ships S1 to S6. The guard already
