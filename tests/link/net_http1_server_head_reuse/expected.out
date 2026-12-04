@@ -133,6 +133,20 @@ PASS  the turn writes a head, the next is copied
 PASS  a later millisecond of the same second reformats nothing
 PASS  and its head is copied
 PASS  and its head is copied: copied
+PASS  alternating head 1
+PASS  alternating head 1: written
+PASS  alternating head 2
+PASS  alternating head 2: written
+PASS  alternating head 3
+PASS  alternating head 3: written
+PASS  alternating head 4
+PASS  alternating head 4: written
+PASS  the first head of the next second
+PASS  the first head of the next second: written
+PASS  the second, after a 200 this time, kept
+PASS  the second, after a 200 this time, kept: written
+PASS  the third, copied
+PASS  the third, copied: copied
 PASS  three kept alive, then one with Connection: close
 PASS  the third is copied, the close written
 PASS  three HTTP/1.0 keep-alive answers, then an HTTP/1.1 one
@@ -943,4 +957,4 @@ PASS  H1-7: and peer 2's next
 PASS  H1-7: and peer 2's next: copied
 PASS  H1-7: lent back to peer 1, peer 2's head is not taken
 PASS  H1-7: lent back to peer 1, peer 2's head is not taken: written
-http1 head reuse: 945 passed, 0 failed, 0 skipped
+http1 head reuse: 959 passed, 0 failed, 0 skipped

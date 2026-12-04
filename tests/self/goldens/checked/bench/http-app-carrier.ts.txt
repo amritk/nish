@@ -787,6 +787,7 @@ struct Http1Connection (class) size=312 align=8 exported
   method respond -> @nish.Http1Connection.respond
   method begin -> @nish.Http1Connection.begin
   method sameHead -> @nish.Http1Connection.sameHead
+  method headShape -> @nish.Http1Connection.headShape
   method keepHead -> @nish.Http1Connection.keepHead
   method write -> @nish.Http1Connection.write
   method sendBody -> @nish.Http1Connection.sendBody
@@ -1467,8 +1468,8 @@ function Http1Connection.respond(this: Http1Connection, status: i32, names: u8[]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   escaping: bodyLength status
-  calls: nish.Http1Connection.answerable nish.Http1Connection.begin nish.Http1Connection.bodyRoom nish.Http1Connection.keepHead nish.Http1Connection.sameHead nish.Http1Parser.methodIs nish.HttpDate.current nish.HttpDate.formats nish.http1ServerAdd nish.http1ServerReason nish.http1ServerReserved nish.http1ServerSub nish.http1WriteResponseHead nish.tryCopyBytes
-  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.answerable#0 nish.Http1Connection.sameHead#0 nish.Http1Connection.bodyRoom#0 nish.Http1Connection.begin#0 nish.Http1Connection.bodyRoom#0 nish.Http1Connection.keepHead#0 nish.Http1Connection.begin#0
+  calls: nish.Http1Connection.answerable nish.Http1Connection.begin nish.Http1Connection.bodyRoom nish.Http1Connection.headShape nish.Http1Connection.keepHead nish.Http1Connection.sameHead nish.Http1Parser.methodIs nish.HttpDate.current nish.HttpDate.formats nish.http1ServerAdd nish.http1ServerReason nish.http1ServerReserved nish.http1ServerSub nish.http1WriteResponseHead nish.tryCopyBytes
+  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.answerable#0 nish.Http1Connection.sameHead#0 nish.Http1Connection.bodyRoom#0 nish.Http1Connection.begin#0 nish.Http1Connection.bodyRoom#0 nish.Http1Connection.keepHead#0 nish.Http1Connection.headShape#0 nish.Http1Connection.headShape#0 nish.Http1Connection.begin#0
   pointer names: size=0 writesThrough=true captured=false passedTo=nish.Http1Connection.sameHead#2 nish.http1WriteResponseHead#4 nish.Http1Connection.keepHead#5
   pointer values: size=0 writesThrough=true captured=false passedTo=nish.Http1Connection.sameHead#3 nish.http1WriteResponseHead#5 nish.Http1Connection.keepHead#6
   stackSites=0 stackLocals=0
@@ -1507,7 +1508,9 @@ function Http1Connection.respond(this: Http1Connection, status: i32, names: u8[]
   local +50:13 misses: i32 (const)
   callee +53:9 Http1Connection.keepHead -> @nish.Http1Connection.keepHead
   callee +56:24 HttpDate.formats -> @nish.HttpDate.formats
-  callee +59:12 Http1Connection.begin -> @nish.Http1Connection.begin
+  callee +57:9 Http1Connection.headShape -> @nish.Http1Connection.headShape
+  callee +60:7 Http1Connection.headShape -> @nish.Http1Connection.headShape
+  callee +62:12 Http1Connection.begin -> @nish.Http1Connection.begin
 function Http1Connection.begin(this: Http1Connection, close: boolean, framing: i32, empty: boolean): i32 -> @nish.Http1Connection.begin [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -1534,27 +1537,35 @@ function Http1Connection.sameHead(this: Http1Connection, status: i32, names: u8[
   local +28:13 value: u8[] (const)
   callee +32:12 http1ServerKept -> @nish.http1ServerKept
   callee +33:12 http1ServerKept -> @nish.http1ServerKept
+function Http1Connection.headShape(this: Http1Connection, status: i32, framing: i32, connection: i32, fields: i32): boolean -> @nish.Http1Connection.headShape [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: connection fields framing status
+  pointer this: size=312 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -2:11 again: boolean (const)
 function Http1Connection.keepHead(this: Http1Connection, start: i32, end: i32, status: i32, reason: string, names: u8[][], values: u8[][], framing: i32, connection: i32): void -> @nish.Http1Connection.keepHead [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
+  sharedWrite: +0:7
   escaping: connection end framing start status
-  calls: nish.HttpDate.formats nish.http1ServerAdd nish.http1ServerSub nish.tryCopyBytes
-  pointer this: size=312 writesThrough=true captured=false
+  calls: nish.Http1Connection.headShape nish.HttpDate.formats nish.http1ServerAdd nish.http1ServerSub nish.tryCopyBytes
+  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.headShape#0
   pointer names: size=0 writesThrough=false captured=false
   pointer values: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -4:11 n: i32 (const)
-  callee -4:20 http1ServerSub -> @nish.http1ServerSub
-  local -3:11 fields: i32 (const)
-  local -2:11 again: boolean (const)
-  local +19:11 kinds: u16 (const)
-  local +23:11 lengths: i32[] (const)
-  local +24:11 room: i32 (const)
-  local +25:9 j: i32 (let)
-  local +26:14 i: i32 (let)
-  callee +35:10 tryCopyBytes -> @nish.tryCopyBytes
-  callee +39:25 http1ServerAdd -> @nish.http1ServerAdd
-  callee +42:24 HttpDate.formats -> @nish.HttpDate.formats
+  local -12:11 n: i32 (const)
+  callee -12:20 http1ServerSub -> @nish.http1ServerSub
+  local -11:11 fields: i32 (const)
+  local -10:11 again: boolean (const)
+  callee -10:28 Http1Connection.headShape -> @nish.Http1Connection.headShape
+  local +5:11 kinds: u16 (const)
+  local +9:11 lengths: i32[] (const)
+  local +10:11 room: i32 (const)
+  local +11:9 j: i32 (let)
+  local +12:14 i: i32 (let)
+  callee +21:10 tryCopyBytes -> @nish.tryCopyBytes
+  callee +25:25 http1ServerAdd -> @nish.http1ServerAdd
+  callee +28:24 HttpDate.formats -> @nish.HttpDate.formats
 function Http1Connection.write(this: Http1Connection, buf: readonly u8[], off: i32, len: i32): i32 -> @nish.Http1Connection.write [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

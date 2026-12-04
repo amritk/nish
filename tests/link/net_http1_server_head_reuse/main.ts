@@ -210,6 +210,21 @@ export const main = (): i32 => {
   t.eqStr("a later millisecond of the same second reformats nothing", latin1(current, ZERO, toI32(current.length)), "Fri, 16 Oct 2026 08:11:55 GMT");
   check(t, ticking, "and its head is copied", 200, names, values, body, "OK", true);
 
+  // Heads that alternate turn keeping off at the fourth miss, which is not
+  // recorded. In the next second, the head before the first 200 was a 404, so
+  // that 200 is not kept, whichever status the third miss had: what is kept
+  // depends on the program, not on where the second turned.
+  const alternating = fed(times(GET, 7));
+  const notFound: i32[] = [200, 404, 200, 404];
+  const notFoundReasons: string[] = ["OK", "Not Found", "OK", "Not Found"];
+  for (let k: i32 = 0; k < 4; k++) {
+    check(t, alternating, `alternating head ${k + 1}`, notFound[k], names, values, body, notFoundReasons[k], false);
+  }
+  alternating.date.pin(PINNED_MS + 1000);
+  check(t, alternating, "the first head of the next second", 200, names, values, body, "OK", false);
+  check(t, alternating, "the second, after a 200 this time, kept", 200, names, values, body, "OK", false);
+  check(t, alternating, "the third, copied", 200, names, values, body, "OK", true);
+
   // Keep-alive, then close: the close is a head of its own.
   const closing = fed(`${GET}${GET}${GET}GET /plaintext HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n`);
   for (let k: i32 = 0; k < 4; k++) {
