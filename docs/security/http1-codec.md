@@ -797,14 +797,50 @@ called directly, and `headCopies` says whether it was copied:
   copy ending a streak (`round 2, the third miss's head again`), and `restarted while off:
   copied`).
 
-**The program's mistakes panic** (one program each): a window outside its
-buffer in `Http1Connection.feed` (`net_http1_server_feed_window`), `write`
-(`net_http1_server_write_window`), `sendBody`
-(`net_http1_server_send_body_window`) and `sendFrame`
-(`net_http1_server_frame_window`), `http1WriteChunk`
-(`net_http1_write_chunk_window`), `websocketIsUtf8`
-(`net_websocket_utf8_window`), and the parser's and decoder's own `feed`
-(`net_http1_feed_window`, `net_websocket_feed_window`).
+**A window outside its buffer handed to the connection is an error code**
+(WP88 S2, #2214): `Http1Connection.feed`, `write`, `sendBody` and
+`sendFrame` answer `H1_INVALID` and read nothing, where each panicked before.
+One program each hands its method five windows on a 3-byte array (2 bytes
+at 2, 1 at -1, -1 at 0, 0 at 4, and 1 at i32's largest value) and prints
+`-22` for each, then exits 0:
+`link/net_http1_server_feed_window`, `link/net_http1_server_write_window`,
+`link/net_http1_server_send_body_window` and
+`link/net_http1_server_frame_window`, each "exits with 0 and stdout matches
+expected.out". The guard is `off < 0 || len < 0 || off > L || len > L - off`.
+Taking out `off < 0`, `len < 0` or `len > L - off` fails all four. Taking out
+`off > L` alone fails none, since a window with `len >= 0` that trips it also
+trips `len > L - off`, so that test is pinned only together with the last.
+Without the guard no case panics; each prints another answer: `feed` answers
+0 (a window with no room returns before reading, and otherwise the parser
+refuses it and the connection aborts, so the whole request after it is not
+taken either), and on the bare connection these programs use, `write` and
+`sendBody` (which falls through to `write`) answer `H1_CLOSED`, since no
+response body is open, and `sendFrame` answers `H1_CLOSED`, since the
+connection is not a WebSocket. After the refused windows `net_http1_server_feed_window`
+feeds a whole request through a window inside the buffer, and the connection
+takes all 27 bytes and answers `H1_REQUEST`, so a refusal leaves nothing half
+read. `Http1TlsServer.next` feeds the scratch buffer through `feed` a window
+`tls.read` answered, and ends the connection with `H1_ERROR` on a negative
+answer. That branch is proven unreachable rather than tested (#2617):
+`next` asks for `want`, which is positive and at most the scratch's length,
+and reads at offset 0; `TlsTcpServer.read` answers what
+`TlsRecordServer.read` answers, unchanged, and that function's only positive
+answer is `n = avail < len ? avail : len`, at most the `len` it was given
+(`std/net/tls/record-server.ts`), every other answer being 0 or negative. So
+`feed` sees `[0, n)` with `0 < n <= want <= scratch.length`, inside the
+scratch, and never answers `H1_INVALID` there. No stub can stand in for
+`tls`, a `TlsTcpServer` field with no interface between them, so the branch
+stays as a guard behind that proof.
+
+**The program's mistakes panic or are answered** (one program each): a window
+outside its buffer panics in `http1WriteChunk`
+(`net_http1_write_chunk_window`) and the parser's own `feed`
+(`net_http1_feed_window`). `websocketIsUtf8` answers false for one
+(`link/net_websocket_utf8_window: exits with 0 and stdout matches expected.out`),
+and `WsDecoder.feed` takes none of it and fails the decoder, so `next` answers
+`WS_ERROR` with close code 1011
+(`link/net_websocket_feed_window: exits with 0 and stdout matches expected.out`);
+each read past its buffer, and so panicked, without its guard (WP88 S3).
 `http1WriteChunk` and `http1Chunk` check the window as a caller contract
 (`src/caller-contract.ts`, #2399): a call whose window the caller proves
 reaches no panic, and `link/net_http_direct_strict: exits with 0 and stdout
@@ -814,20 +850,22 @@ breaks the contract is a build error, NL2828:
 (`len < 0`) fail when that test is dropped. The contract's third test, an
 offset past the end, has no negative of its own and is untested.
 
-**A window the program proves is not a panic it answers for** (#2296).
-`Http1Connection.feed`, `write`, `sendBody` and `sendFrame` each hand their
-window to `http1ServerCheckWindow` first, the one guard shape the checker
-reads ([`window`](../reference/language/semantics-decisions.md#panic-sites)), so each call is a `window`
-site of its caller, proven where the caller has proved `off` and `len` inside
-`buf`, and the guard's own `panic` is reached by no call. The rule is pinned by
-`link/window_contract_proven: --emit-panics matches expected.panics`, and an
-unproven call is refused by `link/window_contract_unproven` (`expected.err`).
-`write` writes a chunk through `http1TryWriteChunk` and answers `H1_INVALID`
-on its `HTTP1_BAD_WINDOW`, a branch the checked window on entry leaves
-unreachable, so it reaches no `http1WriteChunk` panic. Untested here: that
-`examples/file-server.ts` no longer reaches `std/net/http1-server.ts:507:5`
-was read from `--emit-panics` and is pinned by no check. The connection's
-constructor still panics on a cap out of range (`http1-server.ts:499:5`): an
+**The guard is spelled inline, so the window is proven inside the
+connection.** Each of the four tests `off < 0 || len < 0 || off > L ||
+len > L - off`, with `L` the buffer's length, as its first statement and
+returns `H1_INVALID` on it, the shape `src/bounds.ts` reads as `off + len <=
+buf.length` (WP88 S1). `sendBody` makes no call between that test and its
+`netWrite2` of the body, so the write's window is proven where it stood as a
+`slice` site, and with no guard function left a call to any of the four is no
+longer a `window` site of its caller: `std/net/http-server.ts` and
+`std/net/serve.ts` lost theirs at their `conn.write` calls.
+`tests/std-panics.json` holds `std/net/http1-server.ts` to no `window` and no
+`slice` site, so a removed guard fails `std-panics: no std/ module has more
+panic sites of a kind than tests/std-panics.json allows`. `write` writes a
+chunk through `http1TryWriteChunk` and answers `H1_INVALID` on its
+`HTTP1_BAD_WINDOW`, a branch the checked window on entry leaves unreachable,
+so it reaches no `http1WriteChunk` panic. The connection's
+constructor still panics on a cap out of range (`http1-server.ts:516:5`): an
 `Http1Config` is a mutable object the constructor stores as given, so no
 caller makes the check, and every program that serves HTTP/1.1 reaches it.
 The [`fault`](../reference/language/semantics-decisions.md#panic-sites)
@@ -838,14 +876,13 @@ among their callers), so checking the config there and refusing it would need
 a nullable answer, a change to a public signature, and panicking there
 instead only moves the panic.
 
-**`websocket.ts` panics only in those two window checks.** Every index,
-overflow, slice and array-length site in the module is proven by a guard, by
-arithmetic worked in `i64`, or by a fixed-size array (`WsAcceptKey`'s
-60-byte input); what is left are the window checks of `WsDecoder.feed` and
-`websocketIsUtf8`, kept entries with their reasons in `tests/std-panics.json`.
-A new site fails
-`std-panics: no std/ module has more panic sites of a kind than tests/std-panics.json allows`
-and a kept one that goes fails `std-panics: every kept panic in tests/std-panics.json`.
+**`websocket.ts` has no panic site.** Every index, overflow, slice, window
+and array-length site in the module is proven by a guard, by arithmetic
+worked in `i64`, or by a fixed-size array (`WsAcceptKey`'s 60-byte input);
+the window checks of `WsDecoder.feed` and `websocketIsUtf8` answer instead of
+panicking since WP88 S3, so `tests/std-panics.json` lists no site of the
+module, and a new one fails
+`std-panics: no std/ module has more panic sites of a kind than tests/std-panics.json allows`.
 The frame writers answer instead of panicking: `websocketWriteFrame` answers
 `WS_REFUSED` for a payload window outside its buffer, leaving `out` untouched
 (`link/net_websocket_write_window: exits with 0 and stdout matches expected.out`),

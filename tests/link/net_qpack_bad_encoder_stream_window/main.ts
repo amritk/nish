@@ -1,13 +1,6 @@
 // The encoder stream's bytes are a window the program chose, so a window that
-// does not lie inside its buffer panics in the decoder rather than reading
-// past it.
-//
-// It panics, on stderr, with
-//
-//     QpackDecoder.receiveEncoderStream: the window [1, 1 + 2) is outside a buffer of 2 bytes
-//
-// and exits 1. The link harness compares stdout and the exit code only, so
-// the message is named here rather than pinned.
+// does not lie inside its buffer is the program's mistake: the decoder answers
+// QPACK_BAD_WINDOW (-2), reads nothing, and the answer does not stick.
 import { QpackDecoder } from "nish/net/qpack";
 
 export const main = (): i32 => {
@@ -17,6 +10,7 @@ export const main = (): i32 => {
   const one: i32 = 1;
   const two: i32 = 2;
   console.log(`Set Dynamic Table Capacity 0, inside the window: ${dec.receiveEncoderStream(stream, one, one)}`);
-  console.log(`unreachable: ${dec.receiveEncoderStream(stream, one, two)}`);
+  console.log(`a window past the end: ${dec.receiveEncoderStream(stream, one, two)}`);
+  console.log(`inside the window again: ${dec.receiveEncoderStream(stream, one, one)}`);
   return 0;
 };

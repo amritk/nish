@@ -50,6 +50,10 @@
  * `HPACK_LIST_TOO_LARGE`, which is positive: the next block decodes normally.
  * HTTP/2 answers that one with a 431 or a stream reset, not a GOAWAY.
  *
+ * Nor is `HPACK_ERR_WINDOW`, a window outside the caller's buffer: the
+ * program's mistake, not the peer's, answered before anything is read, so the
+ * decoder is not spent by it. The Huffman functions answer it too.
+ *
  * **The encoder's choices are the caller's.** Huffman or not is a per-field
  * argument, as is the representation: incremental indexing, without
  * indexing, or never indexed. A field the caller marks never indexed is always
@@ -124,6 +128,13 @@ export const HPACK_ERR_SIZE_UPDATE_MISSING: i32 = -8
  * HTTP/2 answers it with ENHANCE_YOUR_CALM, not COMPRESSION_ERROR.
  */
 export const HPACK_ERR_COPY_BUDGET: i32 = -9
+
+/**
+ * A window outside its buffer: the caller's mistake, not the peer's. Nothing
+ * was read, and unlike the other negative codes it leaves an `HpackDecoder` as
+ * it was, not spent.
+ */
+export const HPACK_ERR_WINDOW: i32 = -10
 
 /** What `hpackHuffmanLength` answers for a coded length that does not fit `i32`, or a code cut short. */
 const HPACK_HUFFMAN_TOO_LONG: i32 = 2147483647
@@ -426,25 +437,6 @@ const hpackWindowEnd = (buf: u8[], off: i32, len: i32): i32 => {
 }
 
 /**
- * Panics with `message` unless `[off, off + len)` lies inside `buf`. In the window contract's shape
- * (`src/window-contract.ts`), so a caller that proved the window has proved this. The message is
- * the caller's constant rather than one built from the window: building it would open an arena scope
- * on every call, failing or not, wherever this inlines.
- */
-const hpackCheckWindow = (message: string, buf: u8[], off: i32, len: i32): void => {
-  const size: i32 = toI32(buf.length)
-  if (off < 0 || len < 0 || off > size || len > size - off) {
-    panic(message)
-  }
-}
-
-/** Panics unless `[off, off + len)` lies inside `buf`, and answers the window's end, `off + len`. */
-const hpackCheckedWindowEnd = (message: string, buf: u8[], off: i32, len: i32): i32 => {
-  hpackCheckWindow(message, buf, off, len)
-  return hpackWindowEnd(buf, off, len)
-}
-
-/**
  * Appendix B's Huffman code, rebuilt from its lengths, with the tables that
  * both directions read. Built once per encoder or decoder rather than once per
  * string; a program may build its own to call `hpackHuffmanEncode` and
@@ -571,19 +563,23 @@ export class HpackHuffman {
 }
 
 /**
- * The length of `src[off, off + len)` once Huffman-coded, in bytes, padding included. A window outside
- * `src` panics. A coded length past 2^31 - 1 bytes answers 2^31 - 1, which is never shorter than the raw
- * window, so a caller comparing the two keeps the octets raw.
+ * The length of `src[off, off + len)` once Huffman-coded, in bytes, padding included. A coded length past
+ * 2^31 - 1 bytes answers 2^31 - 1, which is never shorter than the raw window, so a caller comparing the
+ * two keeps the octets raw; a window outside `src` answers it too.
  * @param h The code to measure with.
  * @param src The octets to measure; only read.
  * @param off Where the window starts, an index into `src`.
  * @param len How many octets from `off` on to measure.
  * @returns The number of bytes `hpackHuffmanEncode` would append for the same window, 0 for an empty one;
- *   2^31 - 1 when that does not fit an `i32`, or when `h`'s tables were cut short (only by writing their
- *   internal fields).
+ *   2^31 - 1 when that does not fit an `i32`, when `h`'s tables were cut short (only by writing their
+ *   internal fields), or when `off` or `len` is negative or the window runs past `src.length`.
  */
 export const hpackHuffmanLength = (h: HpackHuffman, src: u8[], off: i32, len: i32): i32 => {
-  hpackCheckWindow("hpackHuffmanLength: the window is outside its buffer", src, off, len)
+  // A window outside `src` is the caller's mistake, answered rather than read
+  // short; spelled inline so the prover keeps `off + len <= src.length`.
+  if (off < 0 || len < 0 || off > toI32(src.length) || len > toI32(src.length) - off) {
+    return HPACK_HUFFMAN_TOO_LONG
+  }
   // Unsigned: at most 30 bits for each of fewer than 2^31 octets, far below 2^64.
   let bits: u64 = 0
   // Widened, so `off + len` cannot wrap. The window check has already proved
@@ -611,17 +607,24 @@ export const hpackHuffmanLength = (h: HpackHuffman, src: u8[], off: i32, len: i3
  *
  * The accumulator holds fewer than eight waiting bits between symbols, and a
  * code is at most 30, so it never needs more than 37 bits.
- * A window outside `src` panics. A table cut short (only by writing its
- * internal fields) ends the coding at the first octet it has no code for.
+ * A table cut short (only by writing its internal fields) ends the coding at
+ * the first octet it has no code for.
  * @param h The code to encode with.
  * @param src The octets to encode; only read.
  * @param off Where the window starts, an index into `src`.
  * @param len How many octets from `off` on to encode.
  * @param out Where the coded bytes go: appended after what it holds, `hpackHuffmanLength` of them.
+ * @returns `HPACK_OK`; or `HPACK_ERR_WINDOW`, appending nothing, when `off` or `len` is negative or the
+ *   window runs past `src.length`.
  */
-export const hpackHuffmanEncode = (h: HpackHuffman, src: u8[], off: i32, len: i32, out: u8[]): void => {
-  hpackCheckWindow("hpackHuffmanEncode: the window is outside its buffer", src, off, len)
+export const hpackHuffmanEncode = (h: HpackHuffman, src: u8[], off: i32, len: i32, out: u8[]): i32 => {
+  // A window outside `src` is the caller's mistake, answered rather than read
+  // short; spelled inline so the prover keeps `off + len <= src.length`.
+  if (off < 0 || len < 0 || off > toI32(src.length) || len > toI32(src.length) - off) {
+    return HPACK_ERR_WINDOW
+  }
   hpackHuffmanAppend(h, src, off, len, out)
+  return HPACK_OK
 }
 
 /**
@@ -670,7 +673,6 @@ export const hpackHuffmanAppend = (h: HpackHuffman, src: u8[], off: i32, len: i3
  * thirty bits always are. What is left when the input ends is padding, which
  * §5.2 requires to be a prefix of EOS — all ones — and shorter than a byte.
  * `out` keeps what was decoded before an error; a caller discards it.
- * A window outside `src` panics.
  * @param h The code to decode with.
  * @param src The coded bytes, the peer's; only read.
  * @param off Where the window starts, an index into `src`.
@@ -680,10 +682,15 @@ export const hpackHuffmanAppend = (h: HpackHuffman, src: u8[], off: i32, len: i3
  * @returns `HPACK_OK` when the window decoded whole and ended in valid padding; `HPACK_ERR_HUFFMAN_EOS` when
  *   a complete code was the EOS symbol, at the point it was read; `HPACK_ERR_HUFFMAN_PADDING` when the bits
  *   left after the last symbol are more than seven or not all ones, and when thirty bits match no code,
- *   which only a table cut short (by writing its internal fields) allows.
+ *   which only a table cut short (by writing its internal fields) allows; `HPACK_ERR_WINDOW`, appending
+ *   nothing, when `off` or `len` is negative or the window runs past `src.length`.
  */
 export const hpackHuffmanDecode = (h: HpackHuffman, src: u8[], off: i32, len: i32, out: u8[]): i32 => {
-  hpackCheckWindow("hpackHuffmanDecode: the window is outside its buffer", src, off, len)
+  // A window outside `src` is the caller's mistake, answered rather than read
+  // short; spelled inline so the prover keeps `off + len <= src.length`.
+  if (off < 0 || len < 0 || off > toI32(src.length) || len > toI32(src.length) - off) {
+    return HPACK_ERR_WINDOW
+  }
   // Unsigned, and `bits` never passes 30: the code is complete, so thirty bits always end a symbol,
   // and the row test below gives up before a 31st.
   let code: u32 = 0
@@ -753,25 +760,30 @@ export class HpackCursor {
   end: i32
 
   /**
-   * A cursor over `buf[off, off + len)`, which must lie inside `buf`: a window outside it panics.
+   * A cursor over `buf[off, off + len)`. A window outside `buf` gives a cursor over nothing, whose every
+   * read answers `HPACK_ERR_TRUNCATED`.
    * @param buf The block to read; kept by reference, not copied, so it must not change while it is read.
    * @param off Where the first read starts, an index into `buf`.
    * @param len How many bytes from `off` on the cursor may read.
    */
   constructor(buf: u8[], off: i32, len: i32) {
+    const end: i32 = hpackWindowEnd(buf, off, len)
     this.buf = buf
-    this.pos = off
-    this.end = hpackCheckedWindowEnd("HpackCursor: the window is outside its buffer", buf, off, len)
+    this.pos = end < 0 ? 0 : off
+    this.end = end < 0 ? 0 : end
   }
 
   /**
-   * Points the cursor at `buf[off, off + len)` instead, which must lie inside `buf`.
+   * Points the cursor at `buf[off, off + len)` instead; a window outside `buf` points it at nothing.
    * @internal Called by `HpackDecoder.decode` for each block; not for callers.
+   * @returns Whether the window lies inside `buf`.
    */
-  reset(buf: u8[], off: i32, len: i32): void {
+  reset(buf: u8[], off: i32, len: i32): boolean {
+    const end: i32 = hpackWindowEnd(buf, off, len)
     this.buf = buf
-    this.pos = off
-    this.end = hpackCheckedWindowEnd("HpackCursor: the window is outside its buffer", buf, off, len)
+    this.pos = end < 0 ? 0 : off
+    this.end = end < 0 ? 0 : end
+    return end >= 0
   }
 }
 
@@ -874,8 +886,8 @@ export const hpackDecodeInteger = (c: HpackCursor, prefixBits: i32): i32 => {
  */
 export const hpackEncodeString = (h: HpackHuffman, out: u8[], data: u8[], huffman: boolean): void => {
   const n: i32 = toI32(data.length)
-  // `hpackHuffmanLength` answers 2^31 - 1 when the coded length does not fit, or the code is cut short; the
-  // octets then go raw, so the length written is always the length that follows.
+  // 2^31 - 1 from `hpackHuffmanLength` (too long, or the code cut short) sends the octets raw; `[0, n)` is
+  // all of `data`, so `hpackHuffmanEncode` answers `HPACK_OK` and writes exactly the length announced.
   const coded: i32 = huffman ? hpackHuffmanLength(h, data, 0, n) : HPACK_HUFFMAN_TOO_LONG
   if (coded < HPACK_HUFFMAN_TOO_LONG) {
     hpackEncodeInteger(out, 128, 7, coded)
@@ -1583,11 +1595,13 @@ export class HpackDecoder {
    * are empty and the decoder is spent.
    * @param block The bytes holding the block; only read during the call, since every field is copied out.
    * @param off Where the block starts in `block`.
-   * @param len How many bytes the block has. A window outside `block` panics, unless the decoder has failed.
+   * @param len How many bytes the block has.
    * @returns `HPACK_OK`; `HPACK_LIST_TOO_LARGE` when the list passed `maxHeaderListSize`; or one of
    *   `HPACK_ERR_TRUNCATED`, `HPACK_ERR_INTEGER_OVERFLOW`, `HPACK_ERR_INDEX`, `HPACK_ERR_HUFFMAN_PADDING`,
    *   `HPACK_ERR_HUFFMAN_EOS`, `HPACK_ERR_TABLE_SIZE`, `HPACK_ERR_SIZE_UPDATE_POSITION`,
-   *   `HPACK_ERR_SIZE_UPDATE_MISSING` or `HPACK_ERR_COPY_BUDGET`, which every later call answers again.
+   *   `HPACK_ERR_SIZE_UPDATE_MISSING` or `HPACK_ERR_COPY_BUDGET`, which every later call answers again; or
+   *   `HPACK_ERR_WINDOW`, reading nothing, the fields cleared and the decoder not spent, when `off` or `len`
+   *   is negative or the window runs past `block.length`.
    */
   decode(block: u8[], off: i32, len: i32): i32 {
     this.clear()
@@ -1595,7 +1609,11 @@ export class HpackDecoder {
       return this.failed
     }
     const cursor: HpackCursor = this.working().cursor
-    cursor.reset(block, off, len)
+    // A window outside `block` is the caller's mistake, answered rather than
+    // read short, and the decoder is not spent by it.
+    if (!cursor.reset(block, off, len)) {
+      return HPACK_ERR_WINDOW
+    }
     const result: i32 = this.decodeFields(cursor)
     if (result < 0) {
       this.failed = result

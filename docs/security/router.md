@@ -94,15 +94,31 @@ program that calls `match` builds with `--allow-panics`. A window contract
 read on a `start`/`end` pair rather than `off`/`len` would prove it; no stage
 adds it yet. Untested: this route was read from `--emit-panics` on
 `examples/http-app/main.ts` and is pinned by no check. `routerNoRoute` is gone
-(#2399): `paramCount` answers -1 for an unknown route (`link/net_http_direct_strict:
-exits with 0 and stdout matches expected.out`, its `past the table: -1 false`
-line, which also pins `use` on a route past the table), and a constant negative
-route breaks its caller contract at build time
-(`link/net_router_param_count_refused: rejected with "..."`);
-`use` answers `false` for an unknown route or step, and a constant step
-outside 0 to 30 is refused at build time
-(`link/net_router_use_step_refused: rejected with "..."`, and `link/net_router_use_unknown: exits
-with 0 and stdout matches expected.out` for the runtime answer).
+(#2399). `paramCount` and `use` take the `RouteHandle` that `addRoute`
+answers (#2535), so a bare `i32` route is a type error at build time
+(``link/net_router_param_count_refused: rejected with "main.ts:15:36: error: Argument 1 of `Router.paramCount`: expected RouteHandle, got i32"``,
+``link/net_router_use_unknown: rejected with "main.ts:11:47: error: Argument 1 of `Router.use`: expected RouteHandle, got i32"``).
+Nor can a program make a handle of its own: `new RouteHandle(...)` takes a
+seal only `std/net/router.ts` builds
+(``link/net_router_handle_forged: rejected with "main.ts:14:31: error: `new RouteHandle` expects 3 argument(s), got 2"``),
+nor make the seal itself, from a literal, a lookalike class or one named
+`RouteSeal`
+(``link/net_router_handle_sealed: rejected with "main.ts:15:47: error: `RouteSeal` has methods, so it is made only by `new`: an object literal would be a plain object under Node, with none of the methods the class is used through. Write `new RouteSeal(...)`"``,
+``link/net_router_handle_shaped: rejected with "main.ts:20:47: error: Argument 1 of `new RouteHandle`: expected RouteSeal, got Seal"``,
+``link/net_router_handle_lookalike: rejected with "std/net/router.ts:186:7: error: Class `RouteSeal` is declared in package the program itself and again in package `nish`; a class or interface name is still program-wide, so two packages cannot both declare one"``),
+and since `RouteHandle` has a method, `added`, an object literal shaped like
+one is refused at each of twelve sites, an annotation, an argument, a return
+and an array element among them (#2558;
+``link/net_router_handle_literal: rejected with "main.ts:21:10: error: `RouteHandle` has methods, so it is made only by `new`: an object literal would be a plain object under Node, with none of the methods the class is used through. Write `new RouteHandle(...)`"``,
+`link/net_router_handle_literal: --json reports every diagnostic in expected.json, and no other`).
+A handle made for an index past the table, or another router's handle,
+answers -1 from `paramCount` and `false` from `use`
+(`link/net_http_direct_strict: exits with 0 and stdout matches expected.out`,
+its `past the table: -1 false` and `another router's: -1 false` lines);
+`tryParamCount` takes an index and answers -1 for one the table does not
+hold. `use` answers `false` for a step `step()` has not handed out, and a
+constant step of 31 or more is refused at build time
+(``link/net_router_use_step_refused: rejected with "main.ts:14:18: error: this call breaks `Router.use`'s contract: `step >= 31` holds for `step = 40`"``).
 
 ## Properties verified
 

@@ -37,20 +37,27 @@ for the units and the files the cache key fingerprints (`sqliteUnits`,
 
 ## The page cache
 
-`nish-sqlite.c` installs SQLite's own page cache, pcache1, through
-`SQLITE_CONFIG_PCACHE2` from a constructor, before anything can start SQLite,
-with its fetch, rekey, truncate and destroy wrapped. pcache1 keeps the largest
-page number it holds, `iMaxKey`, so that the truncate after a commit visits
-only the hash slots past the database's end; once that span is as wide as the
-hash table, the truncate visits every slot. A B-tree split that hands its new
-pages numbers out of order swaps two of them through the lock-byte page's
-number (`balance_nonroot`), and that rekey left `iMaxKey` there: every later
-commit's truncate then walked the whole hash table, which grows with the
-cache. The wrappers record the cache's largest key while a page is parked
-above it and put `iMaxKey` back when the page moves down. Where they cannot
-tell, they leave pcache1's value, which is too large at worst, and too large
-costs only the walk. `tests/runtime/sqlite-pcache-test.c` (the "sqlite-link"
-section) checks it after every commit of random index keys.
+`nish-sqlite.c` installs SQLite's default page cache, pcache1, through
+`SQLITE_CONFIG_PCACHE2` from a constructor, before anything can start SQLite:
+the methods `SQLITE_CONFIG_GETPCACHE2` hands out, behind a handle of the
+adapter's own. No SQLite struct is read or written. pcache1 keeps the largest
+page number it has held, so that the truncate after a commit visits only the
+hash slots past the database's end; once that span is as wide as the hash
+table, the truncate visits every slot. A B-tree split that hands its new pages
+numbers out of order swaps two of them through the lock-byte page's number
+(`balance_nonroot`), and that rekey leaves pcache1's largest number there:
+every later commit's truncate would walk the whole hash table, which grows
+with the cache. The handle keeps its own bound on the cache's page numbers,
+raised by a fetch or rekey above it and brought back down when a page parked
+above every other moves again, and passes a truncate on only when the bound
+reaches its limit, that is, when there may be pages to drop. A second number,
+`below`, bounds every page but the parked one (and equals the bound when none
+is parked), so a fetch at or under it, which every cache hit is, costs one
+compare and no call; the pager's reads all ask to create a missing page, so a
+test of that flag would skip nothing. Pages that leave the cache only make the
+bound looser. `tests/runtime/sqlite-pcache-test.c` (the
+"sqlite-link" section) checks it against a record of every page the default
+cache holds, over commits of random index keys and rollbacks.
 
 ## Updating
 

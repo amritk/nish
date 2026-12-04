@@ -114,9 +114,12 @@ package's order: every family first, then the gaps.
 
 ## 3. The profiles, against what is built
 
-"Built" names what the entry would use at `c5265f9c`; a profile whose row
-names another package or issue waits on it. "RSA" is RSA certificates on the
-TLS server, #481, which every TLS row waits on (§2).
+"Built" names what the entry would use at `c5265f9c`, except the rows S2a
+entered, which name what the entry uses; a profile whose row names another
+package or issue waited on it there. "RSA" is RSA certificates on the
+TLS server, #481, which every TLS row waited on (§2); it landed before S2a,
+whose rows use it, so a row marked RSA now waits only on what else it names
+and its §4 stage.
 
 | Family | Profile | What it asks | Built | Waits on |
 | --- | --- | --- | --- | --- |
@@ -125,24 +128,29 @@ TLS server, #481, which every TLS row waits on (§2).
 | | `async` | `GET /delay/{ms}` answered after a real timer, 32,000 connections held | answers that outlive a turn ([http-one-handler.md](http-one-handler.md) §3.3); the program keeps the deadlines | — |
 | | `latency-1m`, `latency-10k` | `/baseline11` at a fixed rate, scored on CPU and latency | the same listener; io_uring is measured under `HttpHandler` only, and S3 measures it under the façade | — |
 | | `connections-1m` | `/baseline11` across a million held connections at 250,000 req/s, scored on CPU, memory, p50 and p99 | the same listener, on `0.0.0.0`, its slots sized for the fleet | — |
-| | `connections-1m-tls` | the same over TLS 1.3 on port 8081 | `Http1TlsServer`, outside the façade | [WP39](wp39-http-server.md) G7 (#2010); RSA |
-| | `json-comp` | `/json/{count}?m=` from the dataset, gzip or br per request, scored on size² | `JsonWriter`; gzip through `nish/net/http-compress` | [WP73](wp73-brotli.md) and #2006 for br |
-| | `json-tls` | the same JSON over HTTP/1.1 on TLS, port 8081 | `Http1TlsServer`, outside the façade | WP39 G7 (#2010); RSA |
-| | `8gbit` | `POST /echo`, 10 KB over HTTP/1.1 on TLS at 50,000 req/s, scored on cost | the same | WP39 G7 (#2010); RSA |
-| HTTP/2 | `baseline-h2` | `GET /baseline2` over TLS, port 8443, 100 streams | `listenHttp2Tls` | RSA |
-| | `static-h2` | 20 files from `/data/static/`, br or gzip when offered | `nish/net/static` with `.br`/`.gz` siblings ([WP43](wp43-http-app-layer.md) stage 3) | RSA |
-| | `baseline-h2c` | `/baseline2` over h2c, port 8082 | `listenH2c` | — |
-| | `json-h2c` | `/json/{count}` over h2c | `listenH2c`, `JsonWriter` | — |
-| HTTP/3 | `baseline-h3` | `/baseline2` over QUIC, port 8443 | `listenHttp3` | RSA |
-| | `static-h3` | the 20 files over QUIC | `nish/net/static` | RSA |
-| gRPC | `unary-grpc` | `BenchmarkService/GetSum` over h2c on port 8080, beside HTTP/1.1 | `nish/net/grpc` ([WP72](wp72-grpc.md)) | WP39 G7's h2c by preface (#2012) |
-| | `unary-grpc-tls` | the same over TLS, port 8443 | `nish/net/grpc` | RSA |
-| WebSocket | `echo-ws`, `echo-ws-pipeline`, `echo-ws-limited` | an upgrade on `/ws`, port 8080, text echoed | `Http1Server`'s WebSocket, not on the façade | WP39 G7 (#2011) |
+| | `connections-1m-tls` | the same over TLS 1.3 on port 8081 | the façade's `listenHttp1Tls`, as S2a's rows use it | S2h's capacity measurement (§4) |
+| | `json-comp` | `/json/{count}?m=` from the dataset, gzip or br per request, scored on size² | `JsonWriter`; gzip through `nish/net/http-compress` at `DEFLATE_FAST`, the level [WP73](wp73-brotli.md#1-measured-first-s1) S1 measured best | br (#2006): WP73 S1 measured no gain over gzip (no-go) |
+| | `json-tls` | the same JSON over HTTP/1.1 on TLS, port 8081 | entered in S2a: the façade's `listenHttp1Tls`, TLS 1.3 only, RSA-PSS with the mounted RSA-2048 pair, offering only `http/1.1` | — |
+| | `8gbit` | `POST /echo`, 10 KB over HTTP/1.1 on TLS at 50,000 req/s, scored on cost | entered in S2a: the same listener; the body, `Content-Length` or chunked, held whole up to 256 KiB and sent back | — |
+| HTTP/2 | `baseline-h2` | `GET /baseline2` over TLS, port 8443, 100 streams | entered in S2f: the façade's `listenHttp2Tls`, TLS 1.3 only, RSA-PSS with the mounted RSA-2048 pair, offering only `h2`, 100 streams a connection | — |
+| | `static-h2` | 20 files from `/data/static/`, br or gzip when offered | entered in S2d: `nish/net/static` ([WP43](wp43-http-app-layer.md) stage 3) at `/static/*` on the shared router, so on the façade's `listenHttp2Tls`, the mounted `/data/static` read through a 64-entry cache, its `.br` or `.gz` sibling when `accept-encoding` offers that coding (br first), identity otherwise, 404 for a missing file or a path that leaves the root | — |
+| | `baseline-h2c` | `/baseline2` over h2c, port 8082 | the façade's `listenH2c`, from the image's second entry process, which serves h2c alone on 8082 (one server holds one h2c carrier, and the first process's serves 8080's gRPC) | — |
+| | `json-h2c` | `/json/{count}` over h2c | the same second process's `listenH2c`, `JsonWriter` | — |
+| HTTP/3 | `baseline-h3` | `/baseline2` over QUIC, port 8443 | entered in S2f: the façade's `listenHttp3` on a UDP socket each worker binds with `SO_REUSEPORT`, the same pair, offering only `h3`, 100 streams a connection | — |
+| | `static-h3` | the 20 files over QUIC | entered in S2d: the same `StaticFiles` and route on the façade's `listenHttp3` | — |
+| gRPC | `unary-grpc` | `BenchmarkService/GetSum` over h2c on port 8080, beside HTTP/1.1 | entered in S2c: `nish/net/grpc` ([WP72](wp72-grpc.md)) and `nish/net/protobuf` on the façade, h2c by its preface through `listenHttp1`'s `h2c` argument, sharing the HTTP/1.1 slots; INVALID_ARGUMENT for a SumRequest that does not parse, OUT_OF_RANGE for a sum outside int32 | — |
+| | `unary-grpc-tls` | the same over TLS, port 8443 | entered in S2c: the same handler on the façade's `listenHttp2Tls` | — |
+| WebSocket | `echo-ws`, `echo-ws-pipeline`, `echo-ws-limited` | an upgrade on `/ws`, port 8080, text echoed | entered in S2b: the façade's `acceptWebSocket` on the HTTP/1.1 listener; each message echoed with its own opcode, in frames of at most 16 KiB, pipelined ones in order | — |
 
-So 9 of the 21 scored profiles can be entered on what is built, `json-comp`
-with gzip alone. The other 12 wait: eight on RSA (with WP39 G7's TLS on the
-façade for the three on port 8081), the WebSocket trio on WP39 G7's
-WebSocket, and `unary-grpc` on WP39 G7's h2c by preface. WP73's Brotli would
+So 9 of the 21 scored profiles could be entered on what was built at
+`c5265f9c`, `json-comp` with gzip alone, and S2a entered `json-tls` and
+`8gbit` once WP39 G7's TLS on the façade and RSA had landed, and S2b the
+WebSocket trio once the façade's `acceptWebSocket` had. The other 7 waited
+on their §4 stages: the six rows once marked RSA (`connections-1m-tls`, the
+HTTP/2 and HTTP/3 pairs, `unary-grpc-tls`), and `unary-grpc` on WP39 G7's h2c
+by preface. S2f has since entered `baseline-h2` and `baseline-h3`, and S2c the
+gRPC pair, and S2d the static pair, through the façade, so
+`connections-1m-tls` is the 1 still waiting. WP73's Brotli would
 shrink `json-comp`'s body.
 
 The other boards:
@@ -177,10 +185,17 @@ measures the entry (S4).
   routes' answers over loopback, as `tfb_entry` does for TechEmpower's.
 - **S2, the profiles that wait on other packages**, one stage per
   dependency, each joined as its package lands: S2a the TLS pair after WP39
-  G7's TLS and RSA, S2b the echo trio after WP39 G7's WebSocket, S2c gRPC
-  after WP39 G7's h2c by preface and RSA, S2d the static pair after RSA, S2e
-  br for `json-comp` after WP73, S2f `baseline-h2` and `baseline-h3` after
-  RSA, S2g `connections-1m` (it waits on nothing, but it asks for capacity
+  G7's TLS and RSA (entered, on port 8081; its `validate.sh` run is in
+  [the entry's README](../bench/httparena/README.md#validation)), S2b the echo trio after WP39 G7's WebSocket (entered, on 8080's `/ws`), S2c gRPC
+  after WP39 G7's h2c by preface and RSA (entered, on 8080 by preface and on
+  8443; one server holds one h2c carrier, so the image runs a second process
+  for h2c on 8082, and h2c by preface allocates HTTP/2 stream tables for
+  every HTTP/1.1 slot, about 1 GB idle at 1,048,576 slots against 148 MB.
+  Two `nish/net/http-server` changes, outside this package, would remove
+  both: more than one h2c carrier a server, and stream tables grown as
+  connections arrive), S2d the static pair after RSA (entered), S2e
+  br for `json-comp`, which WP73 S1 measured as no gain over gzip (no-go),
+  S2f `baseline-h2` and `baseline-h3` after RSA, S2g `connections-1m` (it waits on nothing, but it asks for capacity
   and a measurement rather than a route), and S2h `connections-1m-tls` after
   S2a.
 - **S3, io_uring under the façade.** WP63 S4 measured 29.5% less CPU a

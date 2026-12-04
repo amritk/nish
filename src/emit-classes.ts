@@ -30,8 +30,11 @@ import {
   emitEmptyArray,
   emitInlineArrayAssignment,
   emitNewArray,
+  emitStoreReceiver,
+  finishReceiver,
   initInlineArrays,
   inlineHeaderPointer,
+  retakeReceiver,
   SLICE_TYPE,
 } from "./emit-arrays"
 import {
@@ -51,6 +54,7 @@ import { isGuardedAccess } from "./parallel"
 import { Node, NodeKind } from "./nodes"
 import { FieldInfo, FunctionSig, StructInfo } from "./program"
 import { ARRAY_TYPE } from "./runtime"
+import { irEscape } from "./strings"
 import { ARRAY_STRUCT, isFloat, T_I32, T_STRING, T_VOID, UNION_TYPE } from "./types"
 
 // ---- Helpers ------------------------------------------------------------------------
@@ -186,6 +190,44 @@ const arenaObject = (emitter: Emitter, info: StructInfo): string => {
 }
 
 /**
+ * The name of `cls`'s tag constant after `@.errname.`: its symbol, unique
+ * program-wide once WP57 has qualified a clashing private class, or
+ * `std.Failure` for every instance of `Failure<C>`, which share one tag. No
+ * symbol has a dot without a `$` before it, so a user class named `Failure`
+ * keeps a tag of its own.
+ */
+export const errorTagName = (cls: StructInfo): string => (cls.instance !== null ? FAILURE_TAG : cls.symbol)
+
+/** The tag every `Failure<C>` shares (`errorTagName`). */
+export const FAILURE_TAG: string = "std.Failure"
+
+/**
+ * WP67 S2: the class tag `@.errname.<tag>` of an `Error` implementer, whose
+ * address its `name` field holds. Unlike every other string constant it is
+ * not `unnamed_addr`, so LLVM never merges it with an equal literal and its
+ * address names the class; `linkonce_odr` keeps one copy per program, so every
+ * module that builds the class stores, and every query compares, the same
+ * address (docs/wp67-error-causes.md §6).
+ */
+export const errorTagConstant = (emitter: Emitter, tag: string, text: string): string =>
+  addressedString(emitter, `@.errname.${tag}`, text)
+
+/**
+ * A string constant whose address is its identity: `global`, `linkonce_odr`
+ * and not `unnamed_addr`, holding `text`. Every module that names `global`
+ * defines it with the same text, so the program keeps one copy and an
+ * address compare tells it from every other string.
+ */
+export const addressedString = (emitter: Emitter, global: string, text: string): string => {
+  const array = `[${text.length + 1} x i8]`
+  const type = `{ i64, ${array} }`
+  emitter.declareGlobal(
+    `${global} = linkonce_odr constant ${type} { i64 ${text.length}, ${array} c"${irEscape(text)}\\00" }, align 8`
+  )
+  return `bitcast (${type}* ${global} to i8*)`
+}
+
+/**
  * The LLVM constant for a field initializer, from its syntax and the field's
  * type alone, or, for an enum member such as `Kind.Array`, from the value the
  * checker folded into `field.initializerValue`. The checker only admits
@@ -211,7 +253,10 @@ const initializerConstant = (emitter: Emitter, field: FieldInfo): string => {
     return emitter.table.isFnRef(emitter.table.stripNull(field.type)) ? "0" : "null"
   }
   if (literal.kind === NodeKind.String) {
-    return emitter.stringConstant(literal.text)
+    const tagged = field.errorClass
+    return tagged !== null
+      ? errorTagConstant(emitter, errorTagName(tagged), literal.text)
+      : emitter.stringConstant(literal.text)
   }
   if (literal.kind === NodeKind.Template) {
     // A template with no holes is a string literal; its one text part is the value.
@@ -576,18 +621,24 @@ export const emitFieldAssignment = (emitter: Emitter, expr: Node): string => {
   if (field.boxed) {
     return emitBoxedArrayAssignment(emitter, expr, field)
   }
-  const receiver = emitter.emitExpression(target.children[0])
+  // The receiver is evaluated first and kept: when it is an inline record
+  // element and the right side may move the array, the store addresses it
+  // again afterwards (`emitStoreReceiver`, CG-14).
+  const kept = emitStoreReceiver(emitter, target.children[0], expr.children[1])
   if (expr.text === "=") {
     const value = emitter.emitExpression(expr.children[1])
+    const receiver = retakeReceiver(emitter, kept)
     if (
       emitter.table.stripNull(field.type) === T_STRING &&
       isGuardedAccess(emitter.program, emitter.table, target)
     ) {
       const old = loadField(emitter, info, receiver, field)
       storeField(emitter, info, receiver, field, guardKeep(emitter, old, value))
+      finishReceiver(emitter, kept)
       return value
     }
     storeField(emitter, info, receiver, field, value)
+    finishReceiver(emitter, kept)
     return value
   }
   // A compact link takes no arithmetic or bitwise operator, so no compound
@@ -596,8 +647,9 @@ export const emitFieldAssignment = (emitter: Emitter, expr: Node): string => {
     process.exit(internalErrorFor("emitter: a compound assignment to a compact link", emitter.opts.json))
   }
   // One GEP for both halves of the read-modify-write, so `p.f op= e` addresses
-  // the field once however the receiver was spelled.
-  const ptr = structFieldPointer(emitter, info, receiver, field)
+  // the field once however the receiver was spelled, unless the right side
+  // may have moved the element the receiver is.
+  const ptr = structFieldPointer(emitter, info, kept.address, field)
   const ty = emitter.llvm(field.type)
   const old = emitter.fn.emitValue(`load ${ty}, ${ty}* ${ptr}${emitter.alignSuffix(field.type)}`)
   let value = ""
@@ -617,7 +669,12 @@ export const emitFieldAssignment = (emitter: Emitter, expr: Node): string => {
         )
   }
   emitRangedStore(emitter, expr, value)
-  emitter.fn.emit(`store ${ty} ${value}, ${ty}* ${ptr}${emitter.alignSuffix(field.type)}`)
+  let store = ptr
+  if (kept.base !== null || kept.dropped) {
+    store = structFieldPointer(emitter, info, retakeReceiver(emitter, kept), field)
+  }
+  emitter.fn.emit(`store ${ty} ${value}, ${ty}* ${store}${emitter.alignSuffix(field.type)}`)
+  finishReceiver(emitter, kept)
   return value
 }
 
@@ -653,6 +710,20 @@ export const structTypeDeclarations = (emitter: Emitter): string[] => {
   for (const info of emitter.program.structList) {
     infos.push(info)
   }
+  // A library that writes no `.ll` of its own has its functions copied into
+  // each module that reaches them, so the copies' own non-generic classes,
+  // which no program names (`std/failure.ts`'s `PlainError` and
+  // `FailureField`, WP67), are laid out here. A generic one is instantiated
+  // by the module that names it.
+  for (const library of emitter.libraries) {
+    if (library.writesNoOutput()) {
+      for (const info of library.structList) {
+        if (info.origin === library.source && info.instance === null) {
+          infos.push(info)
+        }
+      }
+    }
+  }
   // WP55: a root's trace descriptors measure every struct it reaches.
   for (const info of rootClosureStructs(emitter)) {
     infos.push(info)
@@ -665,16 +736,13 @@ export const structTypeDeclarations = (emitter: Emitter): string[] => {
       continue
     }
     declared.push(info.name)
-    const types: string[] = []
     for (const field of info.fields) {
-      types.push(fieldLLVMType(emitter, field))
       const nested = field.nested
       if (nested !== null) {
         infos.push(nested)
       }
     }
-    const body = types.length > 0 ? ` ${types.join(", ")} ` : ""
-    lines.push(`%struct.${info.name} = type {${body}}`)
+    lines.push(structBodyLine(emitter, info))
     for (const field of info.fields) {
       noteStruct(emitter, referenced, results, headers, field.type)
     }
@@ -717,6 +785,20 @@ export const structTypeDeclarations = (emitter: Emitter): string[] => {
     lines.push("%union.tagged = type { i32 }")
   }
   return lines
+}
+
+/**
+ * `%struct.<info> = type { ... }`, the body line `structTypeDeclarations`
+ * writes, for a seam that reads a struct no declaration of the module names
+ * (`src/failure-seams.ts`); `addTypeDecl` keeps one copy of the same text.
+ */
+export const structBodyLine = (emitter: Emitter, info: StructInfo): string => {
+  const types: string[] = []
+  for (const field of info.fields) {
+    types.push(fieldLLVMType(emitter, field))
+  }
+  const body = types.length > 0 ? ` ${types.join(", ")} ` : ""
+  return `%struct.${info.name} = type {${body}}`
 }
 
 /**

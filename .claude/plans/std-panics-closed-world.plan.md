@@ -42,7 +42,7 @@ stages:
   - id: downstream-acceptance
     issue: 2513
     title: Close the std-panics-downstream acceptance follow-up
-    goal: Each of the four criteria #2513 lists is met, or the owner's ruling on it is written into the issue
+    goal: 'Each of the four criteria #2513 lists is met, or the owner''s ruling on it is written into the issue'
     after: [closed-world-measure]
     verification: node tests/run.js downstream-report && node tests/run.js std-panics && npm run check && npm run lint
     todos:
@@ -50,10 +50,40 @@ stages:
         content: Re-check criterion 1 against main once closed-world-gap lands — see Close the std-panics-downstream acceptance follow-up
         status: pending
       - id: accept-c3-c5
-        content: Record criteria 3 and 5 as met on #2513 with the owner's rulings — see Close the std-panics-downstream acceptance follow-up
+        content: 'Record criteria 3 and 5 as met on #2513 with the owner''s rulings — see Close the std-panics-downstream acceptance follow-up'
         status: pending
       - id: accept-c6
-        content: Name the copyBytes, checksumWindow and zlibWindow contracts on #2500 and record criterion 6 as met — see Close the std-panics-downstream acceptance follow-up
+        content: 'Name the copyBytes, checksumWindow and zlibWindow contracts on #2500 and record criterion 6 as met — see Close the std-panics-downstream acceptance follow-up'
+        status: pending
+  - id: setu32le-window
+    issue: 2515
+    title: Prove setU32LE's window under the same guard getU32LE passes
+    goal: A setU32LE call under b.length >= 4 at offset 0 compiles with --deny-panics, as the matching getU32LE call does
+    verification: node tests/run.js bounds && node tests/run.js link && node tests/run.js downstream-report && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance
+    todos:
+      - id: setu32le-prove
+        content: Teach src/bounds.ts to discharge the setU32LE window the getU32LE window already discharges — see Prove setU32LE's window under the same guard getU32LE passes
+        status: pending
+      - id: setu32le-cases
+        content: Add a tests/link positive for the guarded setU32LE and a negative that still refuses setU32LE(b, 1, v) under b.length >= 4 — see Prove setU32LE's window under the same guard getU32LE passes
+        status: pending
+      - id: setu32le-workaround
+        content: Replace the trySetU32LE workaround in tests/downstream-report/main.ts with the plain setU32LE call — see Prove setU32LE's window under the same guard getU32LE passes
+        status: pending
+  - id: residual-sites
+    title: Prove or remove the threads.ts and serve.ts sites left from WP80
+    goal: The unproven sites WP80's acceptance pass left in std/threads.ts and std/net/serve.ts are proven, answered as a code or Result, or each named with its owning issue
+    verification: node tests/run.js std-panics && node tests/run.js bounds && node tests/run.js link && npm run check && npm run lint && node bench/run.mjs --instructions --check
+    issue: 2643
+    todos:
+      - id: residual-recount
+        content: Recount the threads.ts and serve.ts sites on main with --emit-panics and write the per-site table into the stage issue — see Prove or remove the threads.ts and serve.ts sites left from WP80
+        status: pending
+      - id: residual-threads
+        content: Prove the atomic element-method index sites and the new Array lengths in std/threads.ts, or file each prover gap under src/bounds.ts — see Prove or remove the threads.ts and serve.ts sites left from WP80
+        status: pending
+      - id: residual-serve
+        content: Prove the slice sites in std/net/serve.ts and answer its explicit panics by the order the owner set on 2026-11-29 — see Prove or remove the threads.ts and serve.ts sites left from WP80
         status: pending
 ---
 
@@ -106,6 +136,26 @@ Reuses #2513. The owner ruled on criteria 3, 5 and 6 when the plan was filed.
 | 6 | The `std/bytes.ts` `copyBytes`, `std/compress/checksum.ts` `checksumWindow` and `std/compress/zlib.ts` `zlibWindow` contracts are window checks that wait for WP96's constant bounds. | Comment on #2500 naming each function and its `tests/std-panics.json` `kept` entry, then record criterion 6 as met on #2513. The hkdf residue stays with #2493. |
 
 The stage closes #2513 when every row is recorded.
+
+## Prove setU32LE's window under the same guard getU32LE passes
+
+From #2515. Under `if (b.length >= 4)`, `getU32LE(b, 0)` compiles with `--deny-panics` and `setU32LE(b, 0, v)` is refused with NL2457, though both guard the same four-byte window with `bytesWindow` ([`std/bytes.ts`](../../std/bytes.ts), `getU32LE` and `setU32LE`). The difference is in how [`src/bounds.ts`](../../src/bounds.ts) carries the caller's guard into the call for a `void` writer; find it and close it, without raising any `bench/instructions.json` row.
+
+- A `tests/link` positive: the guarded `setU32LE(b, 0, v)` builds with `--link exe --deny-panics`.
+- A `tests/link` negative: `setU32LE(b, 1, v)` under the same guard is still refused (offset 1 needs `b.length >= 5`).
+- Remove the `trySetU32LE` workaround at [`tests/downstream-report/main.ts`](../../tests/downstream-report/main.ts) (lines 114 and 117 on 2026-12-02) and use `setU32LE` directly; `node tests/run.js downstream-report` stays green.
+
+Done when both cases pass and the workaround is gone.
+
+## Prove or remove the threads.ts and serve.ts sites left from WP80
+
+From the WP80 acceptance pass on #2204. Its C2 table left two modules with sites no open stage owns: [`std/threads.ts`](../../std/threads.ts) (index sites on atomic element methods, plus fault, overflow and panic sites) and [`std/net/serve.ts`](../../std/net/serve.ts) (slice and panic sites). Counts move with every merge, so recount first with `--emit-panics` on main and write the per-site table into this stage's issue.
+
+- **threads.ts:** the index sites on atomic element methods are a prover gap (#2204's "src: index proofs for atomic element methods"). Teach [`src/bounds.ts`](../../src/bounds.ts) to discharge them where it can; a gap it cannot close gets its own `src/bounds.ts` issue, like #2206, #2207 and #2208.
+- **serve.ts:** prove the slice sites; an explicit panic becomes a compile error at the call (a contract) or a `Result`, by the order the owner set on 2026-11-29 (recorded on #2204).
+- Neither may raise a `bench/instructions.json` row (`CLAUDE.md` → "Removing a panic site raises no instruction count").
+
+Done when `--emit-panics` lists no site in either file that this stage's issue does not name with its owning issue.
 
 ## Out of scope
 

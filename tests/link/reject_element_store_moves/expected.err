@@ -1,0 +1,1 @@
+main.ts:17:3: error: `grow(...)` runs after this names an element of `ps`, and may move that element or put another in its slot before the store; compute the right side into a local first

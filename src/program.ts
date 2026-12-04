@@ -27,6 +27,7 @@ import { packageSymbolPrefix } from "./packages"
 import { PanicSite } from "./panics"
 import {
   isCollectionsModule,
+  isFailureModule,
   isJsonTypedModule,
   isMapExtrasModule,
   isMathModule,
@@ -1193,9 +1194,17 @@ export class FieldInfo {
    * default, as at any call.
    */
   initArgs: FieldInfo[]
+  /**
+   * WP67 S2: on an `Error` implementer's `name` field, the class whose tag it
+   * holds; `null` on any other field. The emitter stores the address of that
+   * class's `@.errname.<tag>` constant, not a private copy of the literal, so
+   * a pointer compare names the class (`errorTagName` in `src/emit-classes.ts`).
+   */
+  errorClass: StructInfo | null
 
   constructor(name: string, type: i32, decl: Node) {
     this.name = name
+    this.errorClass = null
     this.initNew = null
     this.initArgs = []
     this.nested = null
@@ -1299,6 +1308,12 @@ export class StructInfo {
    * `%struct.<name>*` may be `bitcast` to the interface's with no adjustment.
    */
   implementsNames: string[]
+  /**
+   * WP67: the interfaces `implementsNames` names, by record, for the one
+   * imported interface a class may implement, `std/failure.ts`'s `Error`
+   * (`implementsDeclaration`).
+   */
+  implementsInfos: StructInfo[]
   /**
    * WP15 section 2a: some class in the program `implements` this interface, so
    * it is a *view* rather than a record and an `I[]` keeps one pointer per
@@ -1409,6 +1424,7 @@ export class StructInfo {
     this.methodTemplateList = []
     this.ctor = null
     this.implementsNames = []
+    this.implementsInfos = []
     this.implemented = false
     this.compactImplementer = false
     this.decl = decl
@@ -2154,6 +2170,14 @@ export class CheckedProgram {
   jsonTypedLibrary: boolean
   /** `isMathLibrary()`, decided once, as `collectionsLibrary` is. */
   mathLibrary: boolean
+  /** `isFailure()`, decided once, as `collectionsLibrary` is. */
+  failureLibrary: boolean
+  /**
+   * The local `Checker.importFailure` bound `std/failure.ts`'s `FailureCode`
+   * by: its own name, or `FAILURE_CODE_LOCAL` where the module has a
+   * `FailureCode` of its own.
+   */
+  failureCodeLocal: string
   /**
    * `nish/math`'s `fmodF64`, when a page module imported it for its float `%`
    * (`Checker.importMath`), and `null` everywhere else: there `%` stays `frem`.
@@ -2399,6 +2423,8 @@ export class CheckedProgram {
     this.newTypeArgumentIds = new StringMap()
     this.newTypeArguments = []
     this.collectionsLibrary = isCollectionsModule(packageName, source.path)
+    this.failureLibrary = isFailureModule(packageName, source.path)
+    this.failureCodeLocal = "FailureCode"
     this.mapExtrasLibrary = isMapExtrasModule(packageName, source.path)
     this.jsonTypedLibrary = isJsonTypedModule(packageName, source.path)
     this.secretLibrary = isSecretModule(packageName, source.path)
@@ -2565,6 +2591,11 @@ export class CheckedProgram {
     return this.collectionsLibrary
   }
 
+  /** Whether this module is the standard library's `std/failure.ts`, `nish/failure` (WP67). */
+  isFailure(): boolean {
+    return this.failureLibrary
+  }
+
   /** Whether this module is the standard library's `std/map.ts`, `nish/map` (WP32 S5). */
   isMapExtras(): boolean {
     return this.mapExtrasLibrary
@@ -2577,7 +2608,7 @@ export class CheckedProgram {
 
   /**
    * Whether this module writes no `.ll` of its own: `std/collections.ts`, `std/math.ts`,
-   * `std/sort.ts`, `std/array.ts` and `std/secret.ts`, whose code is copied into each module that uses it, and
+   * `std/sort.ts`, `std/array.ts`, `std/secret.ts` and `std/failure.ts`, whose code is copied into each module that uses it, and
    * `std/map.ts`, whose every call is lowered in place at the call
    * (docs/wp32-map.md §4.1, §9.2).
    */
@@ -2587,7 +2618,8 @@ export class CheckedProgram {
       this.mapExtrasLibrary ||
       this.secretLibrary ||
       this.regionLibrary ||
-      this.mathLibrary
+      this.mathLibrary ||
+      this.failureLibrary
     )
   }
 

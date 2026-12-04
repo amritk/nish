@@ -69,7 +69,7 @@ and `io_nish_import_global` and comparing the two bodies.
 `unixListen`, `unixListenMode`, `unixConnect`, `unixAccept`, `unixSocketPair`, `sendFd`,
 `recvFd`, `peerCredentials`, `netRingState` and the constants
 `NET_UNIX_UNLINK_STALE`, `NET_UNIX_STREAM`, `NET_UNIX_SEQPACKET`,
-`NET_LISTEN_RING`, `NET_LISTEN_RING_WIDE`. Each is a global too
+`NET_LISTEN_RING`, `NET_LISTEN_RING_WIDE`, `NET_LISTEN_RING_SPREAD`. Each is a global too
 ([`nish:net`](#nishnet-addresses-non-blocking-tcp-and-udp-and-the-readiness-loop)).
 
 **[`nish:term`](../nish-term.md)** exports `readStdin`, `waitStdin`,
@@ -350,6 +350,67 @@ time and pid.
 The f64-only functions reject `i32`/`i64` arguments; `number` in i32 mode is
 an `i32`, so write `Math.sqrt(toF64(n))` or use f64 mode. A numeric literal
 argument is typed `f64` by context (`Math.sqrt(2)` works in both modes).
+
+## `Temporal`
+
+The global `Temporal` is the subset of TC39's Temporal that
+[`nish/temporal`](../temporal.md) implements, with no import: the ISO
+8601 calendar's dates, times, date-times, durations and instants, and no time
+zone. A module that writes `Temporal.PlainDate.from(s)`, `new
+Temporal.PlainTime(13, 5)`, `Temporal.Now.instant()` or a type
+`Temporal.PlainDate` is compiled as if it imported that name from
+`nish/temporal`, as `Math.atan2` is `std/math.ts`'s, so the value is the
+module's class and a call is its function. The same source runs under Node's
+own `Temporal` and prints the same lines, which the emit-ts differential holds
+it to. The reference for each member is its doc comment in
+[`runtime/nish.d.ts`](https://github.com/amritk/nish/blob/main/runtime/nish.d.ts); the rules are here.
+
+| Spelling | Is | Effect |
+| --- | --- | --- |
+| `Temporal.PlainDate`, `.PlainTime`, `.PlainDateTime`, `.Duration`, `.Instant` | the class, in `new` and as a type | none |
+| `Temporal.X.from(s: string)` | the parse; a string it cannot read panics | none |
+| `Temporal.X.compare(a, b)` | `-1`, `0` or `1` as an `i32` | none |
+| `Temporal.Instant.fromEpochMilliseconds(ms: f64)` | the instant | none |
+| `Temporal.Now.instant()` | the wall clock now | `clock` |
+
+**A dotted type is a class.** `let d: Temporal.PlainDate` names the class
+`PlainDate`, in an annotation, a parameter, a return type or an array's element
+type. A module may also import `nish/temporal` and name `PlainDate` itself: the
+two spellings are the same type. A class name is still program-wide, so a
+program that declares its own `PlainDate` and uses the global does not compile:
+the error is that `PlainDate` is declared in two packages, and it points at
+`std/temporal.ts`'s declaration, not the program's, as it does for a program
+that imports `nish/temporal`.
+
+**What is outside the subset is refused, naming the spelling it has**
+(NL2830). That is:
+
+- an options argument, `d.until(e, { largestUnit: "month" })`;
+- a property bag, `Temporal.PlainDate.from({ year: 2024, month: 2, day: 29 })`
+  or `d.add({ days: 1 })`;
+- a string where Temporal would parse one, `d.add("P1D")` or
+  `d.until("2024-03-01")`;
+- a member the subset does not name, `Temporal.ZonedDateTime` or
+  `Temporal.Now.plainDateISO()`;
+- `new Temporal.Instant(...)`, whose argument is a `bigint`;
+- `Temporal` used as a value, `const T = Temporal`.
+
+Each method takes Temporal's defaults: `until` and `since` answer in days for
+a date or a date-time, hours for a time and seconds for an instant, and `add`
+constrains a day past a month's end.
+
+**A failure is a panic.** Where Temporal throws a `RangeError`, a value out of
+range, a string `from` cannot parse, a duration with mixed signs, the program
+panics with a message that starts `RangeError:`. `nish/temporal`'s
+`plainDateFromOrNull`, its `...OrNull` twin for each other class, and
+`tryPlainDateFrom` are the forms that answer instead.
+
+- *Lowering:* an ordinary call of `nish/temporal`'s function or constructor.
+- *Tests:* `tests/link/temporal_global` and its emit-ts twin
+  `tests/differential/corpus/temporal_global.ts`; the negatives
+  `tests/link/temporal_global_options`,
+  `temporal_global_method_bag`, `temporal_global_method_string`,
+  `temporal_global_outside`, `temporal_global_new_instant`.
 
 ## Numeric conversions
 
@@ -2272,8 +2333,9 @@ clock being corrected mid-run, and it cannot: the difference can come out
 negative. The wall clock is `Date.now()`, below, and it is the only part of
 `Date` there is: a program that formats a date needs a calendar, a time zone
 database and a locale, none of which the language has. The ISO calendar is a
-library instead: `nish/temporal` is TC39 `Temporal`'s dates, times, instants
-and durations, with no zone but UTC yet ([`nish/temporal`](../temporal.md)).
+library instead: the global `Temporal` (above) is TC39's dates, times,
+instants and durations from `nish/temporal`, with no zone but UTC yet
+([`nish/temporal`](../temporal.md)).
 
 The effect is `write` rather than `none` for the reason `getenv` is not
 `readnone`: the clock is not memory LLVM is tracking, so two reads with work
@@ -2293,8 +2355,7 @@ Reference: [`nish:fs`](../nish-fs.md), [`nish:process`](../nish-process.md), and
 | Function | Takes | Gives | Effect |
 | --- | --- | --- | --- |
 | `Date.now` | nothing | `f64` | write |
-| `crypto.getRandomValues` | `u8[]` | `void` | write |
-| `crypto.tryGetRandomValues` | `u8[]` | `boolean` | write |
+| `crypto.getRandomValues` | `u8[]` | `Result<u8[], i32>` | write |
 | `statMtimeSync` | `string` | `f64` | write |
 | `signalFd` | nothing | `i32` | write |
 | `readSignal` | `i32` | `i32` | write |
@@ -2309,48 +2370,38 @@ backwards when the clock is corrected, so an interval is
 
 - *Tests:* `os_now`, `os_now_i32`; `reject_os_date_now_arity`.
 
-**`crypto.getRandomValues(bytes: u8[]): void`** fills every byte of `bytes`
-from the kernel's CSPRNG. It takes **a `u8[]` only**, where the Web API
-takes any integer typed array: the byte is the unit a key or a nonce is
-written in, and a wider element would make the answer's byte order a fact
-about the machine. It is **a statement**, where the Web API also answers its
-argument, which the caller already holds. An empty array is filled with
-nothing. It fills **at most 65,536 bytes a call**, the Web API's limit: more
-is a panic,
-`crypto.getRandomValues: <n> bytes asked for, and one call fills at most 65536`,
-exit 1. A source that fails is a panic too; nothing weaker is ever
-substituted.
+**`crypto.getRandomValues(bytes: u8[]): Result<u8[], i32>`** fills every
+byte of `bytes` from the kernel's CSPRNG. It takes **a `u8[]` only**, where
+the Web API takes any integer typed array: the byte is the unit a key or a
+nonce is written in, and a wider element would make the answer's byte order a
+fact about the machine. It fills **at most 65,536 bytes a call**, the Web
+API's limit. An empty array is filled with nothing and answers `Ok`.
 
-- *Lowering:* `getrandom(2)` on Linux, looping over `EINTR` and short reads,
-  and `getentropy(3)` in 256-byte chunks on macOS.
-- *Tests:* `os_random`, `os_random_limit`; `reject_os_random_i32`,
-  `reject_os_random_u32`, `reject_os_random_string`,
+It **never exits**. It answers `Ok(bytes)`, **the array it was handed, not a
+copy**, once every byte is filled, and `Err(errno)` otherwise, a positive
+errno: **22 (`EINVAL`) past 65,536 bytes**, having drawn nothing, or the
+source's own errno when it fails (`EPERM` under a filter that refuses
+`getrandom`), which may leave a prefix of `bytes` written. Nothing weaker is
+ever substituted on `Err`; the bytes are not a key, and the caller is told
+so. Like every `Result` it [must be handled](result-and-error-handling.md#the-three-rules): a
+bare call, or a value bound and never read, is refused. It is **no panic
+site**, so code held to [no panic](semantics-decisions.md#the-no-panic-scope) calls it and turns
+the `Err` into its own (`tests/link/deny_panics_entropy`). When the only
+reader of the answer is `.isOk()` or `.isErr()`, the array stays
+`nocapture`; otherwise the answer holds it.
+
+- *Lowering:* `nish_random_fill`, answering `i32` (0 or the errno), wrapped
+  into the `Result` with the argument as its value. `getrandom(2)` on Linux,
+  looping over `EINTR` and short reads, and `getentropy(3)` in 256-byte chunks
+  on macOS.
+- *Tests:* `os_random`, `os_random_limit` (built with `--deny-panics`; 65,537
+  bytes answer `Err(22)`), the `os_` block's run with `getrandom` failing under
+  a seccomp filter, where the fill answers `Err(1)` and the program exits 0;
+  `reject_os_random_i32`, `reject_os_random_u32`, `reject_os_random_string`,
   `reject_os_random_readonly`, `reject_os_random_value`,
-  `reject_os_random_arity`, `reject_os_crypto_member`,
-  `reject_os_crypto_value`, `reject_thread_region_random`.
-
-**`crypto.tryGetRandomValues(bytes: u8[]): boolean`** is its twin for code
-held to [no panic](semantics-decisions.md#the-no-panic-scope): the same fill from the same source
-under the same rules, a `u8[]` only, written, and at most 65,536 bytes, but
-**where `getRandomValues` exits it answers `false`**: past the limit, and when
-the source fails, which may leave a prefix of `bytes` written. It answers
-`true` when every byte was filled. Nothing weaker is substituted on `false`
-either; the bytes are not a key, and the caller is told so. It is an
-expression, not a statement, so a caller turns the `false` into its own
-error, and it is **no panic site**: `getRandomValues` is an `io-exit` site,
-refused under the no-panic default with advice naming the twin
-(`tests/link/deny_panics_entropy`), and the twin is not
-(`tests/link/deny_panics_entropy_try`). It is named `try…` and answers a
-`boolean` as the standard library's fill twins do (`tryCopyBytes`,
-`trySetU32LE`): an `…OrNull` twin answers a value, and the value here would
-be a second name for the caller's buffer.
-
-- *Lowering:* `nish_random_try_fill`, the fill `nish_random_fill` shares,
-  answering `zeroext i1`.
-- *Tests:* `os_random_try` (built with `--deny-panics`; 65,537 bytes answer
-  `false`), the `os_` block's run with `getrandom` failing under a seccomp
-  filter, where `getRandomValues` exits 1 and the twin answers `false`;
-  `reject_os_random_try_wasm`.
+  `reject_os_random_statement`, `reject_os_random_arity`,
+  `reject_os_crypto_member`, `reject_os_crypto_value`,
+  `reject_thread_region_random`.
 
 **`statMtimeSync(path: string): f64`** answers the modification time in
 milliseconds since the epoch, **with the sub-millisecond fraction** kept. It
@@ -2396,9 +2447,8 @@ member is `Date.now()`, the wall clock in milliseconds `` (NL2401;
 named `Date` shadows the global as any local does, so calling it is the
 ordinary `` Unknown function `Date` `` (`reject_os_date_shadowed`). **`crypto`
 has one member** the same way: `` `crypto.randomUUID` is refused: the one
-`crypto` member is `crypto.getRandomValues(bytes)`, with its twin
-`crypto.tryGetRandomValues(bytes)`, which answers `false` instead of exiting ``
-(NL2403). The array
+`crypto` member is `crypto.getRandomValues(bytes)`, which answers `Ok(bytes)`
+or `Err(errno)` `` (NL2403). The array
 `getRandomValues` fills is written, so a `readonly u8[]` is refused as a store
 through it is, a parameter it fills is never `readonly` in the IR, and inside a
 scope's region it is refused on an array a task may read, as `fill` is. Anything
@@ -2417,11 +2467,10 @@ caught signal to its default (`os_signal`). Signals other than SIGTERM and
 SIGINT are not in the language.
 
 **On wasm.** A `wasm32` target and the `wasi` profile have no host for these to
-reach, and `runtime-host.c` is empty there, so all six are refused by the
+reach, and `runtime-host.c` is empty there, so all five are refused by the
 checker: `` `Date.now` reaches the operating system, and a wasm32 build has none
 to reach `` (NL2404; `reject_os_now_wasm`, `reject_os_random_wasm`,
-`reject_os_mtime_wasm`, `reject_os_signal_fd_wasm`, `reject_os_read_signal_wasm`,
-`reject_os_random_try_wasm`).
+`reject_os_mtime_wasm`, `reject_os_signal_fd_wasm`, `reject_os_read_signal_wasm`).
 
 **The TypeScript reading** ([wp33-round-trip.md](https://github.com/amritk/nish/blob/main/docs/wp33-round-trip.md) §2).
 `Date.now` is **class A**: Node's is the same floored `CLOCK_REALTIME`, and the
@@ -2433,12 +2482,10 @@ native build and the prelude both to print Node's `mtimeMs` for it.
 `crypto.getRandomValues` is **class A under the prelude** and class C without
 it: Node's own takes only a typed array and a `u8[]` is a plain `Array` there,
 so the prelude replaces the method on Node's `crypto` with one that fills a
-plain array too and panics past 65,536 with the native words; `os_random` and
-`os_random_limit` run unmodified under it. `crypto.tryGetRandomValues` is
-**class C**: the prelude does not define it, and `--emit-ts` writes it as the
-length test and the runtime's fill, `bytes.length <= 65536 &&
-getRandomValues(bytes) === bytes`, since a JavaScript host's source reports no
-failure but the limit. `signalFd` and `readSignal` are
+plain array too and answers the native `Result`, `Err(22)` past 65,536;
+`os_random` and `os_random_limit` run unmodified under it, and `--emit-ts`
+writes the call as the runtime's fill. A JavaScript host's source reports no
+failure but the limit, so there the `Err` is only ever 22. `signalFd` and `readSignal` are
 **class C**, with no synchronous reading at all: Node delivers a signal only to
 its event loop, which a blocking `readSignal` never returns to, so the prelude's
 versions throw rather than answer. The row in
@@ -2687,7 +2734,11 @@ CPU that received it, Linux only (`-95` elsewhere, `-22` without `1`). `8`
 (`NET_LISTEN_RING_WIDE`), with `8`, makes each ring hold as many slots as the
 descriptor limit allows, up to 65,536 rather than 16,384: fewer rings for a
 busy loop to enter each pass, at about 110 bytes a slot per ring up front
-(`-22` without `8`). Any other bit is `-22` before a socket is made.
+(`-22` without `8`). `32` (`NET_LISTEN_RING_SPREAD`), with `8` and `1`, has
+the rings accept from eight `SO_REUSEPORT` listeners of the port, so a burst of
+connections waits in eight accept queues, each capped at `net.core.somaxconn`,
+rather than overflowing one (`-22` without `8` and `1`). Any other bit is `-22`
+before a socket is made.
 
 - *Tests:* `net_tcp_reuseport`, `net_tcp_nodelay`, `net_ring_calls`,
   `link/net_tcp_reuseport_spread`, `link/net_tcp_nodelay_shared`;
@@ -5353,7 +5404,7 @@ policy](#the-capability-policy); without one, the set is a report.
 | Capability | Builtins |
 | --- | --- |
 | `clock` | `Date.now`, `monotonicNanos`, `wallClockNanos`, `statMtimeSync` (`tests/cases/caps_clock`) |
-| `entropy` | `crypto.getRandomValues`, `crypto.tryGetRandomValues`, `Math.random` (`caps_entropy`) |
+| `entropy` | `crypto.getRandomValues`, `Math.random` (`caps_entropy`) |
 | `env` | `getenv`, `geteuid` (`caps_env`) |
 | `exit` | `process.exit`, and `exit` from `nish:process` (`caps_exit`) |
 | `ffi` | any call to a `declare function` (`caps_ffi`) |
@@ -5417,7 +5468,7 @@ the policy does not grant is refused
 `dependencies` key grants a dependency its gated capabilities, as [a
 dependency's capabilities](#a-dependencys-capabilities) says (NL3041, NL3042):
 
-```text
+```log
 main.ts:6:36: error: `main` reaches `net`, which the capability policy does not grant (the root package's `deny`); the chain that reaches it: main.ts:6:36 calls dial, client.ts:5:10 calls netAddress
 ```
 
@@ -5488,7 +5539,7 @@ without one ([wp40-dependency-capabilities.md](https://github.com/amritk/nish/bl
 A dependency that reaches one it is not granted is refused (NL2576), in the
 dependency, naming the package, the capability and the function:
 
-```text
+```log
 node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reaches `net` through `dial`, which the root package does not grant it; grant it with "nish": { "capabilities": { "dependencies": { "pkg_http": ["net"] } } } — the chain that reaches it: node_modules/pkg_http/src/index.ts:6:10 calls netAddress
 ```
 
@@ -5548,7 +5599,7 @@ without one grants the capability whole, as before:
   `readFileSync`, `writeFileSync`, `spawnSync` or `netAddress` outside its
   grant is refused (NL2594), at the literal:
 
-  ```text
+  ```log
   node_modules/pkg_conf/src/index.ts:2:38: error: the dependency `pkg_conf` hands `readFileSync` "/etc/passwd", which its `fs.read` grant does not cover: it is granted fs.read=data; name it in the grant, or grant `fs.read` whole
   ```
 
@@ -5608,7 +5659,7 @@ file exists, every build is held to it:
 A dependency that reaches a capability its row does not record is refused
 (NL2577), in the dependency, with the same witness chain as NL2576:
 
-```text
+```log
 node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reaches `net` through `dial`, which `nish-capabilities.lock.json` does not record for it; review the chain, then record it with `--update-capability-lock` — the chain that reaches it: node_modules/pkg_http/src/index.ts:6:10 calls netAddress
 ```
 
@@ -5669,7 +5720,7 @@ wasm32 and in the `--emit-ts` reading under Node
   without the flag lets `strtod` read 8 (`deterministic_parse`). Every decimal
   spelling already agreed: glibc, musl and Node round them all correctly.
 
-```text
+```log
 main.ts:2:15: error: `main` reaches `clock`, which `--deterministic` refuses: the clock and the random source answer differently on every run; the chain that reaches it: main.ts:2:15 calls Date.now
 ```
 

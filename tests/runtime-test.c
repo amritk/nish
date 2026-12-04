@@ -1165,7 +1165,7 @@ int32_t nish_kill(int32_t, int32_t);
 nish_array *nish_wait_pid(int32_t, int32_t);
 int64_t nish_total_memory(void);
 double nish_stat_mtime(const nish_str *);
-void nish_random_fill(nish_array *);
+int32_t nish_random_fill(nish_array *);
 void nish_wipe(nish_array *);
 int64_t nish_lstat_owner_mode(const nish_str *);
 int64_t nish_euid(void);
@@ -1794,26 +1794,25 @@ static void test_security(void) {
   close(pair[0]);
   close(pair[1]);
 
-  /* `crypto.getRandomValues`, pinned: the limit is 65,536 bytes, and a call
-     at the limit fills every byte (a zero run of 64 bytes from the kernel's
-     CSPRNG is not going to happen). */
+  /* `crypto.getRandomValues`, pinned: the limit is 65,536 bytes, a call at
+     the limit fills every byte and answers 0 (a zero run of 64 bytes from the
+     kernel's CSPRNG is not going to happen), and one past it answers 22
+     (`EINVAL`) without writing a byte. */
   static unsigned char entropy[65537];
   nish_array pool = {65536, 65536, (char *)entropy};
-  nish_random_fill(&pool);
+  sec_check(nish_random_fill(&pool) == 0, "entropy", "getRandomValues of 65,536 bytes did not answer 0");
   int zero_run = 0, longest_run = 0;
   for (int i = 0; i < 65536; i++) {
     zero_run = entropy[i] ? 0 : zero_run + 1;
     if (zero_run > longest_run) longest_run = zero_run;
   }
   sec_check(longest_run < 64, "entropy", "getRandomValues left a run of zeros");
-  child = fork();
-  if (child == 0) {
-    close(2);
-    pool.len = 65537;
-    nish_random_fill(&pool);
-    _exit(3);
-  }
-  sec_check(sec_status(child) == 1, "entropy", "getRandomValues of 65,537 bytes was not refused");
+  memset(entropy, 0, sizeof entropy);
+  pool.len = 65537;
+  sec_check(nish_random_fill(&pool) == 22, "entropy", "getRandomValues of 65,537 bytes did not answer 22");
+  int untouched = 1;
+  for (int i = 0; i < 65537; i++) untouched = untouched && entropy[i] == 0;
+  sec_check(untouched, "entropy", "getRandomValues of 65,537 bytes wrote a byte");
 
   /* The number formatters' buffers, pinned at their widest: 25 bytes for a
      double, 20 digits and a sign for an i64. */
@@ -2310,6 +2309,47 @@ int main(void) {
     assert(nish_json_put_string(NULL, 0, 0, s, 0, 0) == -1);        /* an empty array */
     assert(nish_json_put_string(buf, 2, 0, NULL, 0, 0) == 2 && buf[0] == '"' && buf[1] == '"');
     assert(nish_json_put_string(buf, 1, 0, NULL, 0, 0) == -1);
+  }
+
+  /* nish_json_put_string across its walks: every length 0..64 and 128, 1K,
+     4K and 8K, plain and with one quote, backslash, control or high byte at
+     each position (every 61st past 64), against a byte-at-a-time encoder
+     here. With room to the byte it answers that end; one byte short it
+     answers -1, and no byte past `len` moves. tests/simd/byte-runs.c runs
+     the same rows through each walk on its own. */
+  {
+    enum { MAX = 8192, OUT = 6 * MAX + 2 + 8 };
+    static uint8_t src[MAX], want[OUT], got[OUT];
+    static const int lens[] = {128, 1024, 4096, 8192};
+    static const uint8_t kinds[] = {'"', '\\', 0x00, 0x08, 0x1f, 0x7f, 0x80, 0xff};
+    for (int li = 0; li < 65 + 4; li++) {
+      int n = li < 65 ? li : lens[li - 65];
+      for (int k = -1; k < (int)sizeof kinds; k++) {
+        for (int p = 0; p < (k < 0 ? 1 : n); p += (n > 64 ? 61 : 1)) {
+          for (int i = 0; i < n; i++) src[i] = (uint8_t)('a' + i % 26);
+          if (k >= 0) src[p] = kinds[k];
+          int32_t w = 0;
+          want[w++] = '"';
+          for (int i = 0; i < n; i++) {
+            uint8_t c = src[i];
+            const char *e = c == '"' ? "\\\"" : c == '\\' ? "\\\\" : c == '\n' ? "\\n"
+                          : c == '\r' ? "\\r" : c == '\t' ? "\\t" : c == '\b' ? "\\b"
+                          : c == '\f' ? "\\f" : NULL;
+            if (e) { while (*e) want[w++] = (uint8_t)*e++; }
+            else if (c < 0x20) { w += sprintf((char *)want + w, "\\u%04x", c); }
+            else want[w++] = c;
+          }
+          want[w++] = '"';
+          memset(got, '#', sizeof got);
+          assert(nish_json_put_string(got, w + 1, 1, src, 0, n) == w + 1);
+          assert(got[0] == '#' && memcmp(got + 1, want, (size_t)w) == 0 && got[w + 1] == '#');
+          memset(got, '#', sizeof got);
+          assert(nish_json_put_string(got, w, 1, src, 0, n) == -1);
+          for (int i = w; i < (int)sizeof got; i++) assert(got[i] == '#');
+          assert(got[0] == '#');
+        }
+      }
+    }
   }
 
   /* Math.random: doubles in [0, 1) that are not all equal. */

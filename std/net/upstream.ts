@@ -8,12 +8,13 @@
  *     const users = new Upstream(h, "http://127.0.0.1:9000", new UpstreamLimits())
  *     while (true) {
  *       h.wait(100) // one turn: the handler's sockets and the upstream's
- *       while (h.ready()) {
- *         const req = h.take()
+ *       let req: HttpRequest | null = h.take()
+ *       while (req !== null) {
  *         switch (req.route) {
  *           case USER: if (users.get(req, "/v1/users/7") !== UPSTREAM_E_NONE) { h.problem(req, 503, "Busy", "") } break
  *           default: h.refuse(req)
  *         }
+ *         req = h.take()
  *       }
  *       while (users.ready()) { // the answers that arrived this turn
  *         const r = users.take() // r.req is the request that asked
@@ -673,14 +674,16 @@ export class Upstream {
     }
     let sent: i32 = c.sent
     while (sent < end) {
-      // `sent` starts at least 0 and only grows, so this never fires; it is
-      // what proves `end - sent` fits.
-      if (sent < 0) {
+      // `sent` starts at least 0 and only grows, and `end` was checked
+      // against the head above, so this never fires; it is restated after
+      // the last call, with `end - sent` inline, so the prover holds the
+      // write's window inside `head`.
+      if (sent < 0 || end > toI32(head.length)) {
         this.finish(c, UPSTREAM_E_REQUEST)
         return
       }
       const left: i32 = end - sent
-      const n: i32 = netWrite(c.fd, head, sent, left)
+      const n: i32 = netWrite(c.fd, head, sent, end - sent)
       if (n === UPSTREAM_WOULD_BLOCK) {
         this.interest(c, UPSTREAM_WRITE)
         return

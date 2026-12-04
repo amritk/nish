@@ -188,6 +188,16 @@
   grow(xs)` writes the block `grow` moved the elements to, and an index `v`
   shrank past panics (`tests/cases/cg_sec_compound_element_order`);
   `p.f op= v` reads the field before `v` (`tests/cases/cls_compound_field`);
+  `ps[i].f = v` and `ps[i].f op= v`, into an array that stores its records
+  inline, name the element before `v` and store into its slot as `v` left the
+  array, or make no store when `v` shortened the array past `i`, since
+  JavaScript's then lands in an object no array holds; `ps.pop().f = v` with a
+  `v` that can push or pop makes no store for the same reason
+  (`tests/cases/cg_sec_element_store_moves`). Where the push or pop is visible
+  at the store, a call handed `ps` or a `ps.push(...)` in `v`, the store is
+  refused (NL2848, `reject_element_store_moves`), as is an element of `ps`
+  passed before an argument that pushes to it, `f(ps[0], grow(ps))`
+  (NL2291, `reject_element_operand_order`);
   the target expression is evaluated **once** whichever `op=` it is, so
   `a[next()] |= 1` calls `next()` a single time and pays for a single bounds
   check (`tests/cases/arr_element_bitwise_assign`);
@@ -1436,6 +1446,13 @@ are not all in `[0, length)`; and the second check of a compound store
   `reject_deny_panics_window_rewritten` stay refused;
   `deny_panics_window` builds)
 
+  A `len` that is a local proves its window when a guard that exits refuses
+  `len > buf.length - off` (or `toI32(buf.length) - off`) with `len >= 0`
+  and `0 <= off <= buf.length` known, on the same buffer, offset and
+  length: `off + len <= buf.length` holds until a store to any of the
+  three, or a call or `await` while the buffer is an array
+  (`tests/cases/net_window_guarded_len`).
+
 **`divide`**: integer `/`, `%`, `/=` and `%=`: a zero divisor, or `MIN / -1`
 when signed
 
@@ -1512,13 +1529,54 @@ integer, a `u32` under `--number-mode i32`)
 - *What proves it away:* nothing; `unwrapOr` and `orReturn` are not sites
   (`tests/cases/panics_expect`)
 
-**`io-exit`**: `readFileSync`, `writeFileSync`, `appendFileSync` and
-`crypto.getRandomValues`, which exit inside the runtime on failure
+**`io-exit`**: `readFileSync`, `writeFileSync` and `appendFileSync`, which
+exit inside the runtime on failure
 
 - *What proves it away:* nothing; `readFileSyncOrNull` is the twin that
-  answers `null` instead (`tests/cases/panics_io_exit`), and
-  `crypto.tryGetRandomValues` the one that answers `false`
-  (`tests/link/deny_panics_entropy_try`)
+  answers `null` instead (`tests/cases/panics_io_exit`).
+  `crypto.getRandomValues` is not one: it answers a `Result`
+  (`tests/link/deny_panics_entropy`)
+
+**`thread-stack`**: a `scopeWithStack(bytes)` call from `nish/threads`, whose
+scope's join exits inside the runtime when the system cannot give a task's
+thread the stack it asks for. `scope()` asks for none and is not a site. The
+site is the call's on every target, `wasm32` included, where the size has no
+effect and the exit cannot happen
+
+- *What proves it away:* nothing yet; a later release has the thread start
+  answer a `Result` (`tests/link/panics_thread_stack`,
+  `tests/link/deny_panics_thread_stack`)
+
+**`async-poller`**: `readable`, `writable`, `readableWithin` and
+`writableWithin` from `nish:async`, which register their descriptor with the
+system's poller; the runtime creates it at the first such wait and exits when
+it cannot. `sleep` waits without it and is not a site
+
+- *What proves it away:* nothing yet; a later release wakes the awaiting task
+  with an error instead (`tests/link/panics_async_exits`,
+  `tests/link/deny_panics_async`)
+
+**`async-wait`**: the scheduler's wait for the descriptors those waits
+registered, which exits inside the runtime when the poller's wait fails. It is
+reached only while a descriptor wait is pending, so each descriptor wait is
+also an `async-wait` site, at the same place as its `async-poller` one
+
+- *What proves it away:* nothing yet; a later release wakes the awaiting task
+  with an error instead (`tests/link/panics_async_exits`,
+  `tests/link/deny_panics_async`)
+
+**`map-seed`**: the `hashKey` call inside `std/collections.ts` for a `Map` or
+`Set` key the process's secret hashes: a `string`, an integer, a `boolean` or
+an enum. The secret is drawn from the system's entropy source before `main`,
+and a program whose source fails exits there. An `f64`, `f32` or class key
+hashes without it and is not a site. Every seeded key type shares the one
+call in `std/collections.ts`, so `tests/std-panics.json` counts it once
+
+- *What proves it away:* nothing, and nothing needs to: the program fails
+  closed at startup, before any of its code runs, so no caller has an error to
+  answer. It is listed with `"allowed": true` and, like `oom`, never makes a
+  function one that may panic; `tests/std-panics.json` still counts the
+  standard library's (`tests/link/panics_map_seed`)
 
 **`parallel-length`**: a `parallelMapInto` call whose `dst` is shorter than
 its `src`
@@ -1586,8 +1644,7 @@ call's is
   (`window_kept_pop`, `window_kept_alias_call`, `window_kept_later_argument`,
   `window_kept_rebound`; `window_kept_control` is each with nothing between). The guard's `panic` stays listed
   at its own line; a call no longer reaches it, so the site at the call is the
-  only one the caller answers for. `std/net/http1-server.ts` writes through
-  one (`http1ServerCheckWindow`)
+  only one the caller answers for.
 
 **`fault`**: a call to a *fault guard* whose fault function finds a fault in
 what the call passes, or to a constructor, method or free function whose
@@ -1840,7 +1897,7 @@ only a wrong program reaches
   `"proven"` for a check, `"obligation": true` for the unproven `panic` of a
   caller contract, window guard or fault guard (its callers must prove it; see
   [Panics the standard library keeps](#panics-the-standard-library-keeps)),
-  `"callee","via"` for `call` and `"allowed": true` for `oom`, `unchecked` and `misuse` (not under `--deny-misuse`). Lines and
+  `"callee","via"` for `call` and `"allowed": true` for `oom`, `unchecked`, `map-seed` and `misuse` (not under `--deny-misuse`). Lines and
   columns are 1-based, in the units a diagnostic uses. The `wrote <file>` line
   is on stderr, like the IR's. It is written once the program is checked: a
   program that does not compile writes none, and `--emit-checked` writes it
@@ -2006,8 +2063,9 @@ the IR of a program that compiles.
 **`std/` is not panic-free yet, and the number of its panic sites only
 falls.** `node tests/run.js std-panics` compiles every git-tracked `std/`
 module with `--emit-panics` and counts, per module and per kind, the sites the
-report leaves standing: not proven, not `allowed`, not an obligation (see
-below), and not `call`, `oom` or `unchecked`. `tests/std-panics.json` holds those counts. A count that rises
+report leaves standing: not proven, not `allowed` (but for `map-seed`, which
+is counted though allowed), not an obligation (see below), and not `call`,
+`oom` or `unchecked`. `tests/std-panics.json` holds those counts. A count that rises
 fails and names the new sites, a module that gains its first site fails, and
 a count that falls fails until the file is rewritten to it with
 `--update-std-panics`, so a fixed site cannot be traded for a new one.
@@ -2407,7 +2465,7 @@ bracket out. The warnings name such a refusal only where they can also name a
 rewrite; this report names every one, on stderr, after the warnings (an
 excerpt of `tests/cases/explain_memory`):
 
-```
+```log
 tests/cases/explain_memory.ts:21:1: memory: `remember` keeps what it allocates until the memory of its caller is released, because the allocation on line 22 is stored into memory, where this analysis stops following it
 tests/cases/explain_memory.ts:43:20: memory: this loop's condition allocates on every pass, outside the scope a pass takes, and keeps it until `extra` returns
 tests/cases/explain_memory.ts:43:40: memory: this loop's update allocates on every pass, outside the scope a pass takes, and keeps it until `extra` returns

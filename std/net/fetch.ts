@@ -714,12 +714,16 @@ export class FetchSyncClient {
       this.fail(HTTP_E_CERTIFICATE, "no trusted root certificates are loaded")
       return false
     }
-    const conn: TlsRecordClient = httpClientTlsStart(host, early)
+    const fault: HttpClientFault = new HttpClientFault()
+    const conn: TlsRecordClient | null = httpClientTlsStart(host, early, fault)
+    if (conn === null) {
+      this.fail(fault.code, fault.text)
+      return false
+    }
     this.tls = conn
     if (toI32(this.plain.length) === 0) {
       this.plain = new Array<u8>(HTTP_CLIENT_READ_BYTES)
     }
-    const fault: HttpClientFault = new HttpClientFault()
     // The connection opens on the server's Finished, with the client's own
     // perhaps still queued: it is sent before the request is.
     while (httpClientTlsOpening(conn)) {
@@ -1922,15 +1926,24 @@ const httpClientLoadTrust = (options: HttpOptions, fault: HttpClientFault): TlsC
 /**
  * A fresh TLS client for `host`, offering http/1.1, its random and key
  * shares drawn from `crypto.getRandomValues`; `early`, bytes read past a
- * proxy's CONNECT answer, are fed to it first.
+ * proxy's CONNECT answer, are fed to it first. Null with `fault` set to
+ * `HTTP_E_TLS` when the operating system gave no randomness: no ClientHello
+ * is made.
  */
-const httpClientTlsStart = (host: string, early: u8[]): TlsRecordClient => {
+const httpClientTlsStart = (host: string, early: u8[], fault: HttpClientFault): TlsRecordClient | null => {
   const random: u8[] = new Array<u8>(HTTP_CLIENT_TLS_KEY_BYTES)
   const x25519: u8[] = new Array<u8>(HTTP_CLIENT_TLS_KEY_BYTES)
   const p256: u8[] = new Array<u8>(HTTP_CLIENT_TLS_KEY_BYTES)
-  crypto.getRandomValues(random)
-  crypto.getRandomValues(x25519)
-  crypto.getRandomValues(p256)
+  if (
+    crypto.getRandomValues(random).isErr() ||
+    crypto.getRandomValues(x25519).isErr() ||
+    crypto.getRandomValues(p256).isErr()
+  ) {
+    secureZero(x25519)
+    secureZero(p256)
+    fault.fail(HTTP_E_TLS, "the operating system gave no randomness for the TLS handshake")
+    return null
+  }
   // `TlsClient` copies both keys and zeroes these arrays.
   const conn: TlsRecordClient = new TlsRecordClient(
     new TlsClient(new TlsClientConfig(host, ["http/1.1"]), random, x25519, p256)
@@ -2958,7 +2971,10 @@ const httpClientSecureAsync = async (conn: HttpClientConn, host: string, early: 
     conn.fault.fail(HTTP_E_CERTIFICATE, "no trusted root certificates are loaded")
     return false
   }
-  const tls: TlsRecordClient = httpClientTlsStart(host, early)
+  const tls: TlsRecordClient | null = httpClientTlsStart(host, early, conn.fault)
+  if (tls === null) {
+    return false
+  }
   conn.tls = tls
   if (toI32(conn.plain.length) === 0) {
     conn.plain = new Array<u8>(HTTP_CLIENT_READ_BYTES)

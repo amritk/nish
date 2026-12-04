@@ -597,6 +597,61 @@ const diagnosticsOf = (stdout) =>
 /** One `--json` diagnostic as a report line: `file:line:col CODE message`. */
 const diagnosticLine = (d) => `${d.file}:${d.line}:${d.column} ${d.code} ${d.message}`
 
+/** The names of the values a std/ module exports, read from its `export const|function|class|let` lines. */
+const stdValueExports = (module) =>
+  [...fs.readFileSync(path.join(root, module), "utf8").matchAll(/^export (?:const|function|class|let) ([A-Za-z_]\w*)/gm)].map((m) => m[1])
+
+/**
+ * Writes `file`, a program that imports every value `module` exports and whose
+ * `main` does nothing, and returns its path. The checks that compile each std/
+ * module as the entry go through it for a module whose exports name a handle
+ * class: the entry refuses such an export (NL2827, its exports are C symbols),
+ * while an imported module's exports are built as its importers see them.
+ */
+const stdImporter = (module, file) => {
+  const names = stdValueExports(module)
+  fs.writeFileSync(file, `import { ${names.join(", ")} } from "${stdSpecifier(module)}"\nexport const main = (): void => {}\n`)
+  return file
+}
+
+/** The file suffix of a wasm32 twin, the module a `--target wasm32` build reads in place of its sibling `.ts`. */
+const STD_TWIN_SUFFIX = ".wasm32.ts"
+
+/** Whether `module` (`std/<path>`) is a wasm32 twin (`std/gpu/buffer.wasm32.ts` stands in for `std/gpu/buffer.ts`). */
+const isStdTwin = (module) => module.endsWith(STD_TWIN_SUFFIX)
+
+/**
+ * The std/ host modules: each declares, for `--host`, the functions a page
+ * gives a wasm32 program, and is read only for its signatures, never compiled
+ * as a body. A twin imports one; no native module may. A host module left off
+ * this list is still caught: the gates build it natively, and that build fails.
+ */
+const STD_HOST_MODULES = ["std/gpu/web.ts"]
+
+/** Whether `module` builds only for wasm32: a twin, or a host module the twins import. */
+const stdWasmOnly = (module) => isStdTwin(module) || STD_HOST_MODULES.includes(module)
+
+/** The flags a wasm-only std/ module is built with: the wasm32 target, with every host module's signatures. */
+const STD_WASM_ARGS = ["--target", "wasm32", ...STD_HOST_MODULES.flatMap((host) => ["--host", host])]
+
+/** The specifier a program imports `module` by: a twin is imported by its sibling's (`nish/gpu/buffer`). */
+const stdSpecifier = (module) =>
+  `nish/${module.slice("std/".length, -(isStdTwin(module) ? STD_TWIN_SUFFIX : ".ts").length)}`
+
+/**
+ * Whether a `--json` compile was refused, and only for what its entry
+ * exports: every error is NL2827 (an export names a handle class, which no
+ * code outside the program may hold) or NL2733 (an export holds a function
+ * reference, a tag only this program's dispatcher reads, which a host could
+ * hand back unknown).
+ * Both refuse a module only as the program's root, so a program that imports
+ * it compiles and reports the module's own sites.
+ */
+const refusedOnlyAsRoot = (result) => {
+  const errors = diagnosticsOf(result.stdout).filter((d) => d.severity === "error")
+  return result.status !== 0 && errors.length > 0 && errors.every((d) => d.code === "NL2827" || d.code === "NL2733")
+}
+
 /**
  * Every module of the library under `dir` (`std/` by default), at any depth, as
  * `std/<path>` with `/` separators, sorted. Recursive because a module may live in
@@ -1534,7 +1589,6 @@ if (SHARD === 1) {
     "  %1 = call i8* @nish_read_file(i8* %0)",
     "  call void @nish_write_file(i8* %0, i8* %1)",
     "  call void @nish_append_file(i8* %0, i8* %1)",
-    "  call void @nish_random_fill(%struct.nish_array* %0)",
     "  call void @nish_write(i8* %0, i32 2, i1 true)\n  call void @nish_exit(i32 1)",
     "ffi.nul:\n  call void @nish_panic(i8* %0)",
     "ffi.nul.3:\n  call void @nish_panic(i8* %0)",
@@ -1544,6 +1598,7 @@ if (SHARD === 1) {
   const quiet = [
     "  call void @nish_write(i8* %0, i32 2, i1 false)",
     "  %1 = call i8* @nish_read_file_or_null(i8* %0)",
+    "  %1 = call i32 @nish_random_fill(%struct.nish_array* %0)",
     "  call void @nish_exit(i32 %0)",
   ].filter((line) => panicOracle(define([line]), clean, null).failures.length > 0)
   check(
@@ -1629,6 +1684,55 @@ const runUnderPrelude = (entry, args, exported = "main", options = {}) =>
 
 /** A spawned run's status and both streams, for a failed check's message. */
 const shown = (r) => `exit ${r.status}\nstdout: ${r.stdout}\nstderr: ${r.stderr}`
+
+/**
+ * A failing entropy source, on Linux: a helper built into `dir` that installs
+ * a seccomp filter answering EPERM to `getrandom`, then execs its arguments.
+ * A `getrandom` that asks for one of the byte counts in `allowed` still
+ * passes. Allowing 16 lets the program draw its Map hash seed before `main`;
+ * allowing another size lets one draw of that size succeed, so the program
+ * reaches a later draw that fails. `label` names the checks.
+ *
+ * Answers the helper's path, or null when it cannot run: a failed build is
+ * recorded as a failed check, and a kernel that takes no filter as a skip.
+ * The caller decides by the program's exit status and its own stdout, never
+ * by a tool's words (docs/security/runtime.md, "Properties verified").
+ */
+const noGetrandomHelper = (dir, label, allowed) => {
+  const src = path.join(dir, "no-getrandom.c")
+  const helper = path.join(dir, "no-getrandom")
+  const n = allowed.length
+  const match =
+    n === 0
+      ? "    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_getrandom, 0, 1),\n"
+      : `    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_getrandom, 0, ${n + 2}),\n` +
+        "    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, args[1])),\n" +
+        allowed.map((size, i) => `    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, ${size}, ${n - i}, 0),\n`).join("")
+  fs.writeFileSync(
+    src,
+    "#include <errno.h>\n#include <stddef.h>\n#include <sys/prctl.h>\n#include <sys/syscall.h>\n#include <unistd.h>\n" +
+      "#include <linux/filter.h>\n#include <linux/seccomp.h>\n" +
+      "int main(int argc, char **argv) {\n  if (argc < 2) return 2;\n" +
+      "  struct sock_filter f[] = {\n" +
+      "    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),\n" +
+      match +
+      "    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | EPERM),\n" +
+      "    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),\n  };\n" +
+      `  struct sock_fprog prog = {${n === 0 ? 4 : 5 + n}, f};\n` +
+      "  if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) return 3;\n" +
+      "  if (syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, 0, &prog) != 0) return 3;\n" +
+      "  execv(argv[1], argv + 1);\n  return 111;\n}\n"
+  )
+  const cc = spawnSync("clang", ["-O2", src, "-o", helper], { encoding: "utf8" })
+  if (!check(`${label}: the getrandom-refusing helper builds`, cc.status === 0, String(cc.stderr))) {
+    return null
+  }
+  if (spawnSync(helper, ["/bin/true"], { encoding: "utf8" }).status === 3) {
+    skip(`${label}: this kernel takes no seccomp filter, so the failing source is not checked`)
+    return null
+  }
+  return helper
+}
 
 // A socket program of the `net_` blocks, run with `args`: `onChunk(out, child)` is
 // called with everything it has printed so far each time it prints, and the answer
@@ -1718,6 +1822,7 @@ const LINK_READ_LATER = [
   "par_map_join_small",
   "par_map_reclaim",
   "par_map_release",
+  "range_exit_export",
   "range_export",
   "range_export_dts",
   "range_export_foreign",
@@ -1733,6 +1838,7 @@ const LINK_READ_LATER = [
   "std_json_tokenizer",
   "std_json_typed",
   "std_json_value",
+  "std_temporal_zoned",
   "thread_channel_string_many",
   "thread_scope_reclaim",
   "thread_task_release",
@@ -1791,7 +1897,7 @@ const DEALT_SECTIONS = {
   performance: { name: "the performance section", selected: selects("performance") },
   memAwfy: { name: "the mem_awfy section", selected: selects("mem_awfy") },
   stdPanics: { name: "the std-panics section", selected: selects("std-panics") },
-  downstreamReport: { name: "the downstream-report section", selected: selects("downstream-report") },
+  downstreamReport: { name: "the downstream-report section", selected: selects("downstream-report", "closed-world") },
   fix: {
     name: "the tests/fix section",
     // Every run takes it, whatever its filter, as it did before it was dealt.
@@ -1822,7 +1928,7 @@ const DEALT_SECTIONS = {
   },
   runtimeCache: { name: "the runtime cache section", selected: selects("runtime-cache") },
   sqliteLink: { name: "the SQLite link section", selected: selects("sqlite-link") },
-  fileServer: { name: "the file-server example's flat-memory check", selected: selects("file-server") },
+  fileServer: { name: "the file-server example's flat-memory check and the server examples' malformed-request check", selected: selects("file-server", "prefork-server") },
   unboundedPass: {
     name: "NL9018 on a request loop (--json, the flag, the http1 servers and their RSS)",
     selected: selects("nl9018", "unbounded_pass"),
@@ -2025,74 +2131,49 @@ if (dealtHere("osHost")) {
     )
   }
 
-  // The limit: 65,536 bytes fill, 65,537 panic, with the same words and status
-  // under the prelude.
+  // The limit: 0 and 65,536 bytes fill, 65,537 answers `Err(22)` without a
+  // panic, under `--deny-panics`, and the same under the prelude.
   const limitExe = buildCaseIn(osDir, "os_random_limit")
+  const limitWant = "filled 0\nfilled 65536\nerr 22\n"
   if (limitExe !== null) {
-    const words = "crypto.getRandomValues: 65537 bytes asked for, and one call fills at most 65536"
     for (const [side, r] of [
       ["natively", osNative(limitExe, [])],
       ["under the prelude", runCaseUnderPrelude("os_random_limit", [])],
     ]) {
       check(
-        `os_random_limit: 65,537 bytes panic ${side}, after 65,536 filled`,
-        r.status === 1 && r.stdout === "65536 filled\n" && r.stderr.includes(words),
+        `os_random_limit: 65,537 bytes answer Err(22) ${side}, after 0 and 65,536 filled, and the program exits 0`,
+        r.status === 0 && r.stdout === limitWant,
         shown(r)
       )
     }
   }
 
-  // tryGetRandomValues: the answering twin fills 32, 0 and 65,536 bytes and
-  // answers false for 65,537, with exit 0 under `--deny-panics`.
-  const tryExe = buildCaseIn(osDir, "os_random_try")
-  const tryWant = "filled 32\ntrue\nfilled 0\nfilled 65536\nno entropy\n"
-  if (tryExe !== null) {
-    const r = osNative(tryExe, [])
-    check("os_random_try: the twin fills up to 65,536 bytes and answers false past them", r.status === 0 && r.stdout === tryWant, shown(r))
-  }
-
-  // A source that fails: a helper this check builds installs a seccomp filter
-  // that answers EPERM to `getrandom`, then execs the program. The twin's
-  // first draw answers false and the program reports it, exiting 0; the
-  // exiting builtin stops with status 1. Exit statuses and the program's own
+  // A source that fails: a helper `noGetrandomHelper` builds installs a seccomp filter
+  // that answers EPERM to `getrandom`, then execs the program. Every non-empty
+  // draw answers `Err`: EPERM's 1 from the source, 22 past the limit before the
+  // source is asked; the empty draw asks nothing and fills. Nothing exits: the
+  // program reports each answer and exits 0. Exit statuses and the program's own
   // stdout decide, never a tool's words (docs/security/runtime.md, "Properties verified").
-  if (process.platform === "linux" && (tryExe !== null || randomExe !== null)) {
-    const src = path.join(osDir, "no-getrandom.c")
-    const helper = path.join(osDir, "no-getrandom")
-    fs.writeFileSync(
-      src,
-      "#include <errno.h>\n#include <stddef.h>\n#include <sys/prctl.h>\n#include <sys/syscall.h>\n#include <unistd.h>\n" +
-        "#include <linux/filter.h>\n#include <linux/seccomp.h>\n" +
-        "int main(int argc, char **argv) {\n  if (argc < 2) return 2;\n" +
-        "  struct sock_filter f[] = {\n" +
-        "    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),\n" +
-        "    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_getrandom, 0, 1),\n" +
-        "    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | EPERM),\n" +
-        "    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),\n  };\n" +
-        "  struct sock_fprog prog = {4, f};\n" +
-        "  if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) return 3;\n" +
-        "  if (syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, 0, &prog) != 0) return 3;\n" +
-        "  execv(argv[1], argv + 1);\n  return 111;\n}\n"
-    )
-    const cc = spawnSync("clang", ["-O2", src, "-o", helper], { encoding: "utf8" })
-    if (check("os_random_try: the getrandom-refusing helper builds", cc.status === 0, String(cc.stderr))) {
-      const probe = spawnSync(helper, ["/bin/true"], { encoding: "utf8" })
-      if (probe.status === 3) {
-        skip("os_random_try: this kernel takes no seccomp filter, so the failing source is not checked")
-      } else {
-        if (tryExe !== null) {
-          const r = spawnSync(helper, [tryExe], { cwd: root, encoding: "utf8" })
-          check(
-            "os_random_try: with getrandom refused, every non-empty draw answers false and the program exits 0",
-            r.status === 0 && r.stdout === "no entropy\nfalse\nfilled 0\nno entropy\nno entropy\n",
-            shown(r)
-          )
-        }
-        if (randomExe !== null) {
-          const r = spawnSync(helper, [randomExe, "print"], { cwd: root, encoding: "utf8" })
-          check("os_random: with getrandom refused, crypto.getRandomValues exits 1", r.status === 1, shown(r))
-        }
-      }
+  const osHelper =
+    process.platform === "linux" && (limitExe !== null || randomExe !== null)
+      ? noGetrandomHelper(osDir, "os_random_limit", [])
+      : null
+  if (osHelper !== null) {
+    if (limitExe !== null) {
+      const r = spawnSync(osHelper, [limitExe], { cwd: root, encoding: "utf8" })
+      check(
+        "os_random_limit: with getrandom refused, every non-empty draw answers its errno and the program exits 0",
+        r.status === 0 && r.stdout === "filled 0\nerr 1\nerr 22\n",
+        shown(r)
+      )
+    }
+    if (randomExe !== null) {
+      const r = spawnSync(osHelper, [randomExe, "print"], { cwd: root, encoding: "utf8" })
+      check(
+        "os_random: with getrandom refused, the 32-byte draws answer Err, the empty one fills, and the first non-empty `expect` ends the program with status 1",
+        r.status === 1 && r.stdout === "false\n0\n",
+        shown(r)
+      )
     }
   }
 
@@ -5440,6 +5521,159 @@ if (dealtHere("tlsClient")) {
   }
 }
 
+// ---- A guarded local length proves a net-call window (WP88 S1) ------------------------
+// A guard refusing `len > buf.length - off` leaves `off + len <= buf.length`,
+// and `provesWindow` (src/bounds.ts) reads it for `netRead(fd, buf, off, len)`:
+// under --deny-panics the guarded read compiles. The same read refuses with the
+// guard taken out or missing `off < 0`, and with a store to the length, to the
+// offset or to the buffer, or a call that may grow or shrink the buffer,
+// between the guard and the read, since each of those drops the fact. `net_window_guarded_len` is the golden.
+if (!only || "net_window_ bounds".includes(only)) {
+  const windowRead = (name, guard, between, low = "off < 0 || ") => {
+    const src = path.join(buildDir, `net_window_${name}.ts`)
+    fs.writeFileSync(
+      src,
+      [
+        "const touch = (b: u8[]): void => {",
+        "  b.push(1);",
+        "};",
+        "const read = (fd: i32, src: u8[], other: u8[], at: i32, want: i32): i32 => {",
+        "  let buf = src;",
+        "  let off = at;",
+        "  let len = want;",
+        `  if (${low}off > buf.length || len < 0${guard}) {`,
+        "    return -1;",
+        "  }",
+        `  ${between}`,
+        "  return netRead(fd, buf, off, len);",
+        "};",
+        "export const main = (): number => {",
+        "  const b: u8[] = [1, 2, 3];",
+        "  touch(b);",
+        "  console.log(read(-1, b, b, 0, 1));",
+        "  return 0;",
+        "};",
+        "",
+      ].join("\n")
+    )
+    return spawnNish([src, "-o", path.join(buildDir, `net_window_${name}.ll`), "--deny-panics"], {
+      cwd: root,
+      encoding: "utf8",
+    })
+  }
+  const guard = " || len > buf.length - off"
+  const refusesWindow = (r) => r.status === 1 && /`netRead` panics when `\[off, off \+ len\)` is outside `buf`/.test(r.stderr)
+  const guarded = windowRead("guarded", guard, "")
+  check(
+    "net_window: a read whose length a guard holds to `buf.length - off` compiles under --deny-panics",
+    guarded.status === 0,
+    guarded.stderr
+  )
+  for (const [what, g, between, low] of [
+    ["with the guard taken out", "", ""],
+    ["with no `off < 0` in the guard", guard, "", ""],
+    ["with a store to the length after the guard", guard, "len = 2;"],
+    ["with a store to the offset after the guard", guard, "off = 1;"],
+    ["with `off += 1` after the guard", guard, "off += 1;"],
+    ["with `len++` after the guard", guard, "len++;"],
+    ["with a store to the buffer after the guard", guard, "buf = other;"],
+    ["with a call taking the buffer after the guard", guard, "touch(buf);"],
+  ]) {
+    const r = windowRead(what.replace(/\W+/g, "_"), g, between, low)
+    check(`net_window: the same read refuses ${what}`, refusesWindow(r), `exit ${r.status}\n${r.stderr}`)
+  }
+}
+
+// ---- dns, tls-tcp, Postgres and HTTP/3 receive windows are proven (WP88 S4) ----------
+// dns, tls-tcp, http-server, postgres-async and postgres-carrier keep no unproven
+// slice on a `netRead`, `netWrite` or `udpRecvFrom` line: each compiles with
+// `--emit-panics` and no site on such a line is unproven. Each of the 17 sites S4
+// reshaped is proven by one guard or loop test; each test is taken out in a copy
+// of its module, which must then report that call's slice unproven, so a guard
+// the proof does not need fails here.
+if (!only || "net_window_s4 std-panics dns net_tls postgres net_http_server".includes(only)) {
+  const netCall = /\b(netRead|netWrite|udpRecvFrom)\(/
+  const s4Dir = path.join(buildDir, "net_window_s4")
+  fs.mkdirSync(s4Dir, { recursive: true })
+  // The unproven slice sites on a net-call line of `file`, as `line:col function`.
+  const netSlices = (name, text) => {
+    const src = path.join(s4Dir, `${name}.ts`)
+    const json = path.join(s4Dir, `${name}.panics.json`)
+    fs.writeFileSync(src, text)
+    fs.rmSync(json, { force: true })
+    const r = spawnNish([src, "--allow-panics", "--emit-panics", json, "-o", `${s4Dir}${path.sep}`, "--json"], {
+      cwd: root,
+      encoding: "utf8",
+    })
+    if (r.status !== 0 || !fs.existsSync(json)) {
+      return { error: `exit ${r.status}\n${r.stdout}${r.stderr}`.slice(0, 2000), sites: [] }
+    }
+    const lines = text.split("\n")
+    const sites = []
+    for (const f of JSON.parse(fs.readFileSync(json, "utf8")).functions) {
+      if (f.module !== src && f.module !== path.relative(root, src)) {
+        continue
+      }
+      for (const p of f.panics) {
+        if (p.kind === "slice" && !p.proven && !p.allowed && netCall.test(lines[p.line - 1] ?? "")) {
+          sites.push(`${p.line}:${p.column} ${f.name}`)
+        }
+      }
+    }
+    return { error: null, sites }
+  }
+  // [module, function, the guard text, what replaces it, which occurrence]
+  const guards = [
+    ["dns", "dnsClientReadDatagrams", "    if (toI32(c.buf.length) < DNS_UDP_MAX_REPLY) {\n      return //", "    if (false) {\n      return //", 0],
+    ["dns", "dnsClientReadStream", "    if (toI32(c.buf.length) < DNS_UDP_MAX_REPLY) {\n      dnsClientFail(", "    if (false) {\n      dnsClientFail(", 0],
+    ["tls-tcp", "TlsTcpServer.readable", "        want > toI32(this.scratch.length) ||\n", "", 0],
+    ["tls-tcp", "TlsTcpClient.readable", "        want > toI32(this.scratch.length) ||\n", "", 1],
+    ["tls-tcp", "TlsTcpServer.send", "if (start < 0 || end > toI32(out.length)) {", "if (start < 0) {", 0],
+    ["tls-tcp", "TlsTcpClient.flush", "if (start < 0 || end > toI32(out.length)) {", "if (start < 0) {", 1],
+    ["http-server", "HttpServer.h3Drained", "      if (toI32(rx.length) < HTTP_SERVER_UDP_SIZE) {", "      if (false) {", 0],
+    ["postgres-async", "pgAsyncStartup", "      if (end > toI32(out.length)) {", "      if (false) {", 0],
+    ["postgres-async", "pgAsyncStartup", "at >= 0 && at < toI32(input.length) ?", "at >= 0 ?", 0],
+    ["postgres-async", "pgAsyncDrain", "if (toI32(pool.wakeBytes.length) >= 8) {", "if (w >= 0) {", 0],
+    ["postgres-async", "pgAsyncSend", "while (sent >= 0 && sent < toI32(bytes.length)) {", "while (sent >= 0) {", 0],
+    ["postgres-async", "pgAsyncQuery", "while (sent >= 0 && sent < toI32(bytes.length)) {", "while (sent >= 0) {", 1],
+    ["postgres-carrier", "PgCarrier.service", "at >= 0 && at < toI32(input.length)) {", "at >= 0) {", 0],
+    ["postgres-carrier", "PgCarrier.serviceTls", "      if (toI32(answer.length) < 1) {", "      if (false) {", 0],
+    ["postgres-carrier", "PgCarrier.flushSlot", "while (asked >= 0 && asked < toI32(request.length)) {", "while (asked >= 0) {", 0],
+    ["postgres-carrier", "PgCarrier.flushTls", "      if (end > toI32(out.length)) {", "      if (false) {", 0],
+    ["postgres-carrier", "PgCarrier.flush", "      if (end > toI32(out.length)) {", "      if (false) {", 1],
+  ]
+  for (const mod of ["dns", "tls-tcp", "http-server", "postgres-async", "postgres-carrier"]) {
+    const text = fs.readFileSync(path.join(root, "std", "net", `${mod}.ts`), "utf8")
+    const real = netSlices(mod, text)
+    check(
+      `net_window_s4: std/net/${mod}.ts has no unproven slice on a net-call line`,
+      real.error === null && real.sites.length === 0,
+      real.error ?? real.sites.join("\n")
+    )
+    for (const [m, fn, from, to, nth] of guards) {
+      if (m !== mod) {
+        continue
+      }
+      const at = []
+      for (let i = text.indexOf(from); i >= 0; i = text.indexOf(from, i + 1)) {
+        at.push(i)
+      }
+      const what = `${fn}: \`${from.trim().split("\n")[0]}\``
+      if (nth >= at.length) {
+        check(`net_window_s4: std/net/${mod}.ts still has ${what}`, false, `${at.length} occurrence(s), want #${nth + 1}`)
+        continue
+      }
+      const cut = text.slice(0, at[nth]) + to + text.slice(at[nth] + from.length)
+      const r = netSlices(`${mod}-${fn.replace(/\W+/g, "_")}-${nth}`, cut)
+      check(
+        `net_window_s4: ${mod} ${what} taken out leaves that call's slice unproven`,
+        r.error === null && r.sites.some((s) => s.endsWith(` ${fn}`)),
+        r.error ?? `sites: ${r.sites.join(", ") || "none"}`
+      )
+    }
+  }
+}
+
 // ---- A `nish:` import is the same builtin, not another one -----------------------
 // The whole claim a builtin module makes: importing a name *renames* a builtin
 // rather than introducing one, so the program that imports and the program that
@@ -6548,6 +6782,102 @@ if (dealtHere("performance")) {
     offsets.stderr
   )
 
+  // Router perf S2: a `while` loop takes its pass bound from any conjunct of its
+  // condition, and a counter raised at most once a pass is bounded by its entry
+  // value plus the passes. Each function's overflow sites are read from
+  // `--emit-panics`: the proven cases keep none, and a counter raised twice a
+  // pass keeps all three of its checks. `Scan` keeps the shapes of the
+  // `descend` and `staticRoute` scans in std/net/router.ts.
+  /** The `kind line:col` of each unproven site of `fn` in the case's `--emit-panics` report. */
+  const unproven = (name, fn) => {
+    const json = path.join(buildDir, `${name}_panics.json`)
+    const run = compile(name, `${name}_panics.ll`, ["--allow-panics", "--emit-panics", json])
+    if (run.status !== 0 || !fs.existsSync(json)) {
+      return `exit ${run.status}: ${run.stderr}`
+    }
+    const found = JSON.parse(fs.readFileSync(json, "utf8")).functions.find((f) => f.name === fn)
+    return found === undefined
+      ? `no function ${fn}`
+      : found.panics
+          .filter((p) => !p.proven)
+          .map((p) => `${p.kind} ${p.line}:${p.column}`)
+          .join(",")
+  }
+  for (const [name, fn] of [
+    ["arr_bounds_while_conj", "countPositive"],
+    ["arr_bounds_while_conj", "firstHundred"],
+    ["arr_bounds_counter_per_pass", "slashes"],
+    ["arr_bounds_counter_per_pass", "decoded"],
+    ["arr_bounds_while_router", "Scan.descend"],
+    ["arr_bounds_while_router", "Scan.staticRoute"],
+  ]) {
+    const sites = unproven(name, fn)
+    check(`perf_bounds_loop_carried: \`${fn}\` in ${name} keeps no panic site`, sites === "", sites)
+  }
+  const twice = unproven("arr_bounds_counter_twice", "twice")
+  check(
+    "perf_bounds_loop_carried: a counter raised twice a pass keeps its three overflow checks",
+    twice === "overflow 13:15,overflow 14:15,overflow 18:10",
+    twice
+  )
+  // Each guard that keeps the pass bound sound has a case that fails without
+  // it: a `continue` that skips the step, an `if` that steps in one arm only, a
+  // counter set back, a counter lowered, and a bound the body raises. Every
+  // `+ 1` the proof must not reach keeps its check.
+  for (const [name, fn, sites] of [
+    ["arr_bounds_while_continue", "skipped", "overflow 13:14,overflow 18:10"],
+    ["arr_bounds_while_then_step", "halfStepped", "overflow 15:12,overflow 17:10"],
+    ["arr_bounds_counter_reset", "restarted", "overflow 16:12,overflow 18:10"],
+    ["arr_bounds_counter_lowered", "lowered", "overflow 16:12,overflow 18:10"],
+    ["arr_bounds_while_bound_moves", "widened", "overflow 17:10"],
+  ]) {
+    const found = unproven(name, fn)
+    check(
+      `perf_bounds_loop_carried: \`${fn}\` in ${name} keeps its overflow checks`,
+      found === sites,
+      found
+    )
+  }
+
+  // Router perf S3 (WP15 §2.4, #2223): a private method or module-local
+  // function whose every return leaves a fact on a field or parameter it
+  // writes or tests hands that fact to its caller. `Window.at` takes `fits`'s
+  // `true` side, `Window.third` takes `grow`'s fact on every exit, and `pick`
+  // takes `inRange`'s `true` side; the seed keeps all three checks.
+  // arr_bounds_exit_fact_exported's `Window` is exported: a private method's
+  // sig is then marked exported, and its facts still reach `Window.at`.
+  for (const [name, fn] of [
+    ["arr_bounds_exit_fact", "Window.at"],
+    ["arr_bounds_exit_fact", "Window.third"],
+    ["arr_bounds_exit_fact", "pick"],
+    ["arr_bounds_exit_fact_exported", "Window.at"],
+    ["arr_bounds_exit_fact_recursive", "pick"],
+  ]) {
+    const sites = unproven(name, fn)
+    check(`perf_bounds_exit_fact: \`${fn}\` in ${name} keeps no panic site`, sites === "", sites)
+  }
+  // Each guard has its case: a return path that leaves no fact (an unguarded
+  // `true`, an early return, a `||` that answers true untested, an
+  // `orReturn()` as a statement or inside a `return`, a recursive return that
+  // alone carries the bound), a callee that is public or exported or has
+  // `private` only in a comment, and a call through a function reference.
+  // Every access keeps its check.
+  for (const [name, fn, sites] of [
+    ["arr_bounds_exit_fact_broken", "Window.at", "index 36:14"],
+    ["arr_bounds_exit_fact_broken", "Window.third", "index 46:12"],
+    ["arr_bounds_exit_fact_broken", "pick", "index 54:12"],
+    ["arr_bounds_exit_fact_orreturn", "use", "call 21:13,overflow 22:10,index 22:10"],
+    ["arr_bounds_exit_fact_orreturn", "pick", "call 30:13,overflow 31:10,index 31:10"],
+    ["arr_bounds_exit_fact_public", "Window.at", "index 23:14"],
+    ["arr_bounds_exit_fact_public", "pick", "index 33:12"],
+    ["arr_bounds_exit_fact_recursive", "reach", "index 34:12"],
+    ["arr_bounds_exit_fact_refs", "Window.at", "index 23:14"],
+    ["arr_bounds_exit_fact_refs", "pick<inRange>", "index 33:12"],
+  ]) {
+    const found = unproven(name, fn)
+    check(`perf_bounds_exit_fact: \`${fn}\` in ${name} keeps its bounds check`, found === sites, found)
+  }
+
   // WP15 §4/§8: a `substring` bound the proof could not place in [0, s.length]
   // keeps JavaScript's clamp, and is reported once per bound -- so the one call
   // here, with neither end proven, warns twice and names each bound.
@@ -6925,6 +7255,32 @@ if (dealtHere("performance")) {
       `found ${JSON.stringify(found)}, wanted ${JSON.stringify(want)}`
     )
   }
+  // The wasm-only modules the gate builds for wasm32 are found by their
+  // suffix and by STD_HOST_MODULES. A twin with no sibling would be a module
+  // no native program has, and a host module a native module imported, or no
+  // twin imported, would mean the list no longer says which modules are
+  // wasm-only; the native build of a host module the list missed fails the
+  // gate below.
+  {
+    const files = stdModuleFiles()
+    const importsOf = (module) =>
+      [...fs.readFileSync(path.join(root, module), "utf8").matchAll(/^import[^"]*"(nish\/[^"]+)"/gm)].map((m) => m[1])
+    const orphans = files.filter((f) => isStdTwin(f) && !files.includes(f.slice(0, -STD_TWIN_SUFFIX.length) + ".ts"))
+    const hostIssues = STD_HOST_MODULES.flatMap((host) => {
+      const spec = stdSpecifier(host)
+      const importers = files.filter((f) => f !== host && importsOf(f).includes(spec))
+      return [
+        ...(files.includes(host) ? [] : [`${host} is not a std/ module`]),
+        ...(importers.some(isStdTwin) ? [] : [`no twin imports ${host}`]),
+        ...importers.filter((f) => !stdWasmOnly(f)).map((f) => `native ${f} imports ${host}`),
+      ]
+    })
+    check(
+      "performance gate: every std/ wasm32 twin has a sibling, and every host module is imported by a twin and by no native module",
+      orphans.length === 0 && hostIssues.length === 0,
+      [...orphans.map((f) => `${f} has no sibling .ts`), ...hostIssues].join("\n")
+    )
+  }
   const gateSources = [
     ...stdModuleFiles(),
     // The corpus's own discovery, which already reads a directory with a
@@ -6936,21 +7292,32 @@ if (dealtHere("performance")) {
   const gateRuns = gateSources.flatMap((source) => ["i32", "f64"].map((mode) => ({ source, mode })))
   // An opt-out example names `--allow-panics` on its `// smoke: args` line;
   // the gate builds it as that line does, and every other one strict.
-  const gateResults = await pool(gateRuns, defaultJobs(), ({ source, mode }) =>
-    spawnAsync(
-      NISH,
-      withAllowPanics(NISH, [
-        source,
-        ...optOutArgs(source),
-        "-o",
-        `${path.join(buildDir, "perf_gate", mode, source.replace(/[/.]/g, "_"))}/`,
-        "--number-mode",
-        mode,
-        "--json",
-      ]),
-      { cwd: root, encoding: "utf8" }
-    )
-  )
+  // A std/ module whose exports name a handle class cannot be the entry
+  // (NL2827), so it is gated through a program that imports its exports, and
+  // its own warnings are still the ones read. A wasm-only module (a twin, or
+  // a host module) is built for wasm32, as the programs that reach it are,
+  // and always through an importer: a twin is reached by its sibling's
+  // specifier, and a host module is read only under `--host`.
+  const gateResults = await pool(gateRuns, defaultJobs(), async ({ source, mode }) => {
+    const out = path.join(buildDir, "perf_gate", mode, source.replace(/[/.]/g, "_"))
+    const target = stdWasmOnly(source) ? STD_WASM_ARGS : []
+    const compile = (entry) =>
+      spawnAsync(
+        NISH,
+        withAllowPanics(NISH, [entry, ...optOutArgs(source), ...target, "-o", `${out}/`, "--number-mode", mode, "--json"]),
+        { cwd: root, encoding: "utf8" }
+      )
+    if (stdWasmOnly(source)) {
+      fs.mkdirSync(out, { recursive: true })
+      return compile(stdImporter(source, path.join(out, "importer.ts")))
+    }
+    const direct = await compile(source)
+    if (!source.startsWith("std/") || !refusedOnlyAsRoot(direct)) {
+      return direct
+    }
+    fs.mkdirSync(out, { recursive: true })
+    return compile(stdImporter(source, path.join(out, "importer.ts")))
+  })
   for (const [at, { source, mode }] of gateRuns.entries()) {
     const result = gateResults[at]
     const diagnostics = diagnosticsOf(result.stdout)
@@ -7154,7 +7521,7 @@ const hasCountedPanic = (k, explicitSites) =>
   explicitSites.some((site) => site.module === k.module && site.function === k.function)
 /**
  * The counted sites of `--emit-panics` reports, each `{functions}`: those
- * not proven, not allowed and not of kind `call`, `oom` or `unchecked`, keyed
+ * not proven, not allowed (bar `map-seed`) and not of kind `call`, `oom` or `unchecked`, keyed
  * by `module:line:col:kind` so a site several roots reach is one site, in
  * `sites`, or in `obligations` when the report marks it `"obligation": true`.
  */
@@ -7164,7 +7531,10 @@ const stdPanicSites = (reports) => {
   for (const report of reports) {
     for (const fn of report.functions) {
       for (const site of fn.panics) {
-        if (site.proven || site.allowed || ["call", "oom", "unchecked"].includes(site.kind)) {
+        // `map-seed` is allowed but counted: its exit stays (#2594), and the
+        // count is the standard library's share of it.
+        const allowed = site.allowed && site.kind !== "map-seed"
+        if (site.proven || allowed || ["call", "oom", "unchecked"].includes(site.kind)) {
           continue
         }
         const key = `${fn.module}:${site.line}:${site.column}:${site.kind}`
@@ -7224,6 +7594,63 @@ const residualMismatches = (sites, residual) => {
     .filter((k) => (got.get(k) ?? 0) !== (want.get(k) ?? 0))
     .map((k) => `${k}: ${got.get(k) ?? 0} counted, ${want.get(k) ?? 0} listed as residual`)
 }
+/**
+ * How each module's counted sites differ from the per-module, per-kind
+ * ceiling `want`: `rises` (a kind past its ceiling, naming the sites),
+ * `fresh` (a module with no ceiling that has a site) and `falls` (a kind
+ * below its ceiling), one line each. `sites` are `stdPanicSites` values.
+ */
+const panicCountDrift = (want, sites) => {
+  const counts = {}
+  for (const site of sites) {
+    counts[site.module] ??= {}
+    counts[site.module][site.kind] = (counts[site.module][site.kind] ?? 0) + 1
+  }
+  const rises = []
+  const fresh = []
+  const falls = []
+  for (const module of [...new Set([...Object.keys(want), ...Object.keys(counts)])].sort()) {
+    const ceiling = want[module]
+    const got = counts[module] ?? {}
+    if (ceiling === undefined) {
+      const named = sites.filter((site) => site.module === module).map((site) => `        ${site.key}`)
+      fresh.push(`${module}: ${named.length} site(s), and std/ admits no new module with one:\n${named.join("\n")}`)
+      continue
+    }
+    for (const kind of [...new Set([...Object.keys(ceiling), ...Object.keys(got)])].sort()) {
+      const allowed = ceiling[kind] ?? 0
+      const count = got[kind] ?? 0
+      if (count > allowed) {
+        const named = sites
+          .filter((site) => site.module === module && site.kind === kind)
+          .map((site) => `        ${site.key} (${site.function})`)
+        rises.push(`${module} ${kind}: ${count}, the baseline allows ${allowed}; one of these is new:\n${named.join("\n")}`)
+      } else if (count < allowed) {
+        falls.push(`${module} ${kind}: ${count}, the baseline says ${allowed}`)
+      }
+    }
+  }
+  return { counts, rises, fresh, falls }
+}
+/**
+ * The sites the `--emit-panics` report at `report` leaves open: not `oom`,
+ * not `unchecked` and not `proven`, a `call` included, each keyed by
+ * `module:line:col kind function` and its callee. Two builds of one program
+ * compare by these keys (#2539).
+ */
+const reportOpenSites = (report) => {
+  const keys = new Set()
+  for (const fn of JSON.parse(fs.readFileSync(report, "utf8")).functions) {
+    for (const site of fn.panics) {
+      if (site.kind !== "oom" && site.kind !== "unchecked" && site.proven !== true) {
+        keys.add(`${fn.module}:${site.line}:${site.column} ${site.kind} ${fn.name}${site.callee === undefined ? "" : ` -> ${site.callee}`}`)
+      }
+    }
+  }
+  return keys
+}
+/** The keys of `closed` not in `open`, sorted: sites a `--link` build leaves open that the open-world build of the same program proves or never reaches. */
+const weakerUnderLink = (open, closed) => [...closed].filter((key) => !open.has(key)).sort()
 if (dealtHere("stdPanics")) {
   // ---- std-panics: no cast wrap in std/, src/ or examples/ ----------------------
   //
@@ -7290,14 +7717,27 @@ if (dealtHere("stdPanics")) {
     .filter((f) => f.endsWith(".ts") && !f.endsWith(".d.ts") && fs.existsSync(path.join(root, f)))
   const sweepDir = path.join(buildDir, "std_panics")
   fs.rmSync(sweepDir, { recursive: true, force: true })
-  const runs = await pool(modules, defaultJobs(), (module, at) => {
+  const runs = await pool(modules, defaultJobs(), async (module, at) => {
     const out = path.join(sweepDir, String(at))
     fs.mkdirSync(out, { recursive: true })
-    // --allow-panics: the sweep counts sites, so it must build the module that has them
-    return spawnAsync(NISH, withAllowPanics(NISH, [module, "--emit-panics", path.join(out, "panics.json"), "-o", `${out}/`]), {
-      cwd: root,
-      encoding: "utf8",
-    })
+    // --allow-panics: the sweep counts sites, so it must build the module that has them.
+    // A wasm-only module (a twin, or a host module) is built for wasm32, the one
+    // target that reaches it, and always through an importer.
+    const target = stdWasmOnly(module) ? STD_WASM_ARGS : []
+    const compile = (entry) =>
+      spawnAsync(
+        NISH,
+        withAllowPanics(NISH, [entry, ...target, "--emit-panics", path.join(out, "panics.json"), "-o", `${out}/`, "--json"]),
+        { cwd: root, encoding: "utf8" }
+      )
+    if (stdWasmOnly(module)) {
+      return compile(stdImporter(module, path.join(out, "importer.ts")))
+    }
+    const direct = await compile(module)
+    // A module whose exports name a handle class (NL2827) or hold a
+    // function reference (NL2733) cannot be the entry; a program that imports its
+    // exports reports the module's own sites.
+    return refusedOnlyAsRoot(direct) ? compile(stdImporter(module, path.join(out, "importer.ts"))) : direct
   })
   const unreported = []
   const reports = []
@@ -7312,15 +7752,11 @@ if (dealtHere("stdPanics")) {
   const { sites, obligations: obligationSites } = stdPanicSites(reports)
   const obligations = obligationCounts(obligationSites.values())
   check(
-    `std-panics: each of the ${modules.length} git-tracked std/ modules compiles as a root and reports its panic sites`,
+    `std-panics: each of the ${modules.length} git-tracked std/ modules compiles as a root (one whose exports name a handle class, through a program that imports them) and reports its panic sites`,
     modules.length > 0 && unreported.length === 0,
     unreported.join("\n")
   )
-  const counts = {}
-  for (const site of sites.values()) {
-    counts[site.module] ??= {}
-    counts[site.module][site.kind] = (counts[site.module][site.kind] ?? 0) + 1
-  }
+  const { counts } = panicCountDrift({}, [...sites.values()])
   const baseline = fs.existsSync(baselineFile)
     ? JSON.parse(fs.readFileSync(baselineFile, "utf8"))
     : { about: "", total: 0, explicit: { kept: 0, toFix: 0 }, modules: {}, obligations: {}, kept: [] }
@@ -7350,30 +7786,7 @@ if (dealtHere("stdPanics")) {
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([kind, n]) => `${kind} ${n}`)
     .join(", ")
-  const rises = []
-  const fresh = []
-  const falls = []
-  for (const module of [...new Set([...Object.keys(baseline.modules), ...Object.keys(counts)])].sort()) {
-    const want = baseline.modules[module]
-    const got = counts[module] ?? {}
-    if (want === undefined) {
-      const named = [...sites.values()].filter((site) => site.module === module).map((site) => `        ${site.key}`)
-      fresh.push(`${module}: ${named.length} site(s), and std/ admits no new module with one:\n${named.join("\n")}`)
-      continue
-    }
-    for (const kind of [...new Set([...Object.keys(want), ...Object.keys(got)])].sort()) {
-      const allowed = want[kind] ?? 0
-      const count = got[kind] ?? 0
-      if (count > allowed) {
-        const named = [...sites.values()]
-          .filter((site) => site.module === module && site.kind === kind)
-          .map((site) => `        ${site.key} (${site.function})`)
-        rises.push(`${module} ${kind}: ${count}, the baseline allows ${allowed}; one of these is new:\n${named.join("\n")}`)
-      } else if (count < allowed) {
-        falls.push(`${module} ${kind}: ${count}, the baseline says ${allowed}`)
-      }
-    }
-  }
+  const { rises, fresh, falls } = panicCountDrift(baseline.modules, [...sites.values()])
   check(
     `std-panics: no std/ module has more panic sites of a kind than ${baselineName} allows (${sites.size} today: ${perKind})`,
     unreported.length === 0 && rises.length === 0,
@@ -7576,6 +7989,143 @@ if (dealtHere("stdPanics")) {
       baseline.total === sites.size,
     `the baseline says ${baseline.explicit.kept} kept, ${baseline.explicit.toFix} to fix and ${baseline.total} in all; rewrite it with: ${rewrite}`
   )
+
+  // ---- std-panics: the same modules under a closed-world link -------------------
+  //
+  // A `--link` build is closed-world (src/visibility.ts): an export takes its
+  // entry facts from its call sites, and one no call reaches is entered as an
+  // open-world root (#2539). A downstream program links, so the counts above,
+  // taken from open-world builds, are not what it sees (amritk/vector reported
+  // std/crypto/chacha20poly1305.ts sites that the open-world counts had at 0).
+  // A std/ module cannot be the entry of a link, so each one is imported by a
+  // generated program that names every value it exports and whose `main` does
+  // nothing; that program is built with `--link` and without it. The linked
+  // build's counted sites (as above, std/ modules only, a module path the
+  // report gives absolute made relative) are held to their own ceiling,
+  // `closedWorld` in tests/std-panics.json, with the same rise, first-site and
+  // fall checks; `--update-std-panics` rewrites it. Each module's linked build
+  // must also leave open no site its open-world build proves, compared as
+  // #2539's closed-world check compares its two programs. A module no program
+  // can import and link (no value export, a builtin module, a foreign library
+  // the runner lacks) is listed in `closedWorld.unmeasured` with the reason,
+  // and that list must match what fails.
+  {
+    const closedWorld = baseline.closedWorld ?? { note: [], total: 0, modules: {}, unmeasured: [] }
+    const unmeasured = new Map(closedWorld.unmeasured.map((u) => [u.module, u.reason]))
+    const closedDir = path.join(sweepDir, "closed")
+    fs.mkdirSync(closedDir, { recursive: true })
+    const wrappers = modules.map((module, at) => {
+      const names = stdValueExports(module)
+      const main = names.length === 0 ? path.join(closedDir, `${at}.ts`) : stdImporter(module, path.join(closedDir, `${at}.ts`))
+      return { module, at, main, names }
+    })
+    const builds = wrappers.flatMap((w) => ["open", "closed"].map((mode) => ({ ...w, mode })))
+    const built = await pool(builds, defaultJobs(), ({ module, at, main, mode, names }) => {
+      if (names.length === 0) {
+        return Promise.resolve({ status: "no value export", stdout: "", stderr: "" })
+      }
+      const out = path.join(closedDir, `${at}-${mode}`)
+      const link = mode === "closed" ? ["--link", path.join(out, "exe")] : []
+      // A wasm-only module links for wasm32, the one target that reaches it.
+      const target = stdWasmOnly(module) ? STD_WASM_ARGS : []
+      // --allow-panics: the sweep counts sites, so it must build the module that has them
+      return spawnAsync(NISH, withAllowPanics(NISH, [main, ...target, "--emit-panics", `${out}.panics.json`, "-o", `${out}/`, ...link]), {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 600_000,
+      })
+    })
+    const reportOf = (w, mode) => path.join(closedDir, `${w.at}-${mode}.panics.json`)
+    const measured = (w) =>
+      ["open", "closed"].every((mode) => built[builds.findIndex((b) => b.at === w.at && b.mode === mode)].status === 0 && fs.existsSync(reportOf(w, mode)))
+    const failedUnlisted = wrappers
+      .filter((w) => !measured(w) && !unmeasured.has(w.module))
+      .map((w) => {
+        const runs = ["open", "closed"].map((mode) => built[builds.findIndex((b) => b.at === w.at && b.mode === mode)])
+        return `${w.module}: ${runs.map((r) => `exit ${r.status}`).join(", ")}\n${runs.map((r) => `${r.stderr}${r.stdout}`).join("")}`
+      })
+    const listedMeasured = wrappers.filter((w) => measured(w) && unmeasured.has(w.module)).map((w) => w.module)
+    const listedGone = [...unmeasured.keys()].filter((module) => !modules.includes(module))
+    const unreasoned = closedWorld.unmeasured.filter((u) => typeof u.reason !== "string" || u.reason.length === 0).map((u) => u.module)
+    check(
+      `std-panics: every std/ module builds under --link from a program that imports its exports, but the ${unmeasured.size} modules ${baselineName} lists as unmeasured, each with a reason`,
+      failedUnlisted.length === 0 && listedMeasured.length === 0 && listedGone.length === 0 && unreasoned.length === 0,
+      [
+        ...failedUnlisted,
+        ...listedMeasured.map((m) => `${m}: builds under --link now; take it off closedWorld.unmeasured`),
+        ...listedGone.map((m) => `${m}: not a git-tracked std/ module; take it off closedWorld.unmeasured`),
+        ...unreasoned.map((m) => `${m}: unmeasured with no reason`),
+      ].join("\n")
+    )
+    const relative = (report) => ({
+      functions: report.functions.map((fn) => ({ ...fn, module: path.relative(root, path.resolve(root, fn.module)) })),
+    })
+    const linked = wrappers.filter(measured)
+    const closedSites = [
+      ...stdPanicSites(linked.map((w) => relative(JSON.parse(fs.readFileSync(reportOf(w, "closed"), "utf8"))))).sites.values(),
+    ].filter((site) => site.module.startsWith("std/"))
+    const complete = failedUnlisted.length === 0
+    if (UPDATE_STD_PANICS && complete) {
+      const { counts: closedCounts } = panicCountDrift({}, closedSites)
+      const modulesOut = {}
+      for (const module of Object.keys(closedCounts).sort()) {
+        modulesOut[module] = sorted(closedCounts[module])
+      }
+      closedWorld.total = closedSites.length
+      closedWorld.modules = modulesOut
+      baseline.closedWorld = closedWorld
+      fs.writeFileSync(baselineFile, `${JSON.stringify(baseline, null, 2)}\n`)
+      console.log(`std-panics: rewrote ${baselineName}'s closedWorld (${closedSites.length} sites)`)
+    }
+    const drift = panicCountDrift(closedWorld.modules, closedSites)
+    check(
+      `std-panics: under --link, no std/ module has more panic sites of a kind than ${baselineName}'s closedWorld allows (${closedSites.length} today)`,
+      complete && drift.rises.length === 0,
+      `${drift.rises.join("\n")}\nA site open only in a linked build is one a downstream program sees; prove it away.`
+    )
+    check(`std-panics: under --link, no std/ module gains its first panic site`, complete && drift.fresh.length === 0, drift.fresh.join("\n"))
+    check(
+      `std-panics: ${baselineName}'s closedWorld is lowered wherever a count fell, and its total is the count`,
+      complete && drift.falls.length === 0 && closedWorld.total === closedSites.length,
+      `${drift.falls.join("\n")}\ntotal ${closedWorld.total}, counted ${closedSites.length}; rewrite it with: ${rewrite}`
+    )
+    // The drift fails each way on the measured counts: one fabricated site
+    // more in a module that has one, one in a module that has none, and a
+    // ceiling one higher than the code has.
+    const { counts: measuredCounts } = panicCountDrift({}, closedSites)
+    const first = closedSites[0]
+    const overCeiling = first === undefined ? null : { ...measuredCounts, [first.module]: { ...measuredCounts[first.module], [first.kind]: measuredCounts[first.module][first.kind] + 1 } }
+    const fabricated = (module) => ({ key: `${module}:1:1:index`, module, function: "fabricated", kind: first?.kind ?? "index" })
+    const exact = panicCountDrift(measuredCounts, closedSites)
+    const extra = first === undefined ? null : panicCountDrift(measuredCounts, [...closedSites, fabricated(first.module)])
+    const newModule = panicCountDrift(measuredCounts, [...closedSites, fabricated("std/fabricated.ts")])
+    const over = overCeiling === null ? null : panicCountDrift(overCeiling, closedSites)
+    check(
+      `std-panics: the closed-world count fails on one fabricated extra site, on a first site in a module, and on a ceiling one higher than the code has`,
+      exact.rises.length + exact.fresh.length + exact.falls.length === 0 &&
+        extra?.rises.length === 1 &&
+        newModule.fresh.length === 1 &&
+        over?.falls.length === 1,
+      "panicCountDrift did not report a fabricated rise, first site or over-listed ceiling"
+    )
+    const weaker = linked.flatMap((w) =>
+      weakerUnderLink(reportOpenSites(reportOf(w, "open")), reportOpenSites(reportOf(w, "closed"))).map((key) => `${w.module}: ${key}`)
+    )
+    check(
+      `std-panics: no std/ module's --link build leaves open a site the open-world build of the same program proves (${linked.length} modules)`,
+      complete && weaker.length === 0,
+      weaker.map((s) => `open under --link, proven open-world: ${s}`).join("\n")
+    )
+    // The comparison fails on one site open under --link alone: the first
+    // linked module's open-world sites, less one.
+    const sample = linked.map((w) => reportOpenSites(reportOf(w, "closed"))).find((keys) => keys.size > 0)
+    const dropped = sample === undefined ? null : new Set([...sample].slice(1))
+    check(
+      `std-panics: the closed-world comparison fails on a site open under --link that the open-world build proves`,
+      dropped !== null && weakerUnderLink(sample, sample).length === 0 && weakerUnderLink(dropped, sample).length === 1,
+      "weakerUnderLink did not report a site missing from the open-world build"
+    )
+  }
 }
 
 // ---- downstream-report: a downstream program's --emit-panics report -------------------
@@ -7625,8 +8175,11 @@ if (dealtHere("downstreamReport")) {
   // A site is open unless it is proven or of a kind that cannot panic: `oom`
   // (a failed allocation) or `unchecked` (a `nish:unsafe` read, which
   // LANGUAGE.md lists as allowed because it cannot panic). `allowed` is not
-  // read, so a `misuse` site is open.
-  const open = (site) => site.kind !== "oom" && site.kind !== "unchecked" && site.proven !== true
+  // read, so a `misuse` site is open. `map-seed` (a string-keyed Map's seed
+  // read, which exits only when the OS gives no randomness) is not open here:
+  // no std/ change can prove it away, and the std-panics check already
+  // counts and pins every std/ map-seed site in tests/std-panics.json.
+  const open = (site) => site.kind !== "oom" && site.kind !== "unchecked" && site.kind !== "map-seed" && site.proven !== true
   // Two route-fallback calls in one function share the callee declaration's
   // position, so a call's key carries its callee and route as well.
   const key = (site, kind, fn, callee, via) =>
@@ -7669,6 +8222,54 @@ if (dealtHere("downstreamReport")) {
       built.stderr,
     ].join("\n")
   )
+}
+
+// A `--link` build is closed-world (src/visibility.ts), so its exported
+// functions take entry facts from their call sites; it must prove at least
+// what the same program's open-world build proves (#2525). An export no call
+// reaches was left unreached, and the private callees only it calls were
+// walked knowing nothing: the jsonField program's three std/bytes.ts sites
+// and tests/downstream-report/main.ts's fifteen json ones were open under
+// `--link` alone. Each program is built both ways with --emit-panics, and a
+// site open in the closed-world report and proven (or absent) in the
+// open-world one fails, whatever module it is in.
+if (dealtHere("downstreamReport")) {
+  const dir = path.join(buildDir, "closed_world")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const programs = [
+    ["json-field", path.join("tests", "link", "std_json_field_closed_world", "main.ts")],
+    ["downstream-report", path.join("tests", "downstream-report", "main.ts")],
+  ]
+  const builds = programs.flatMap(([name, main]) =>
+    ["open", "closed"].map(async (mode) => {
+      const out = path.join(dir, `${name}-${mode}`)
+      const report = `${out}.panics.json`
+      const link = mode === "closed" ? ["--link", path.join(out, "exe")] : []
+      // strict: a refused build is a site left open in that mode, which is what the check compares
+      const built = await spawnAsync(NISH, [main, "--emit-panics", report, "--json", "-o", `${out}/`, ...link], {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 600_000,
+      })
+      return { name, mode, built, report }
+    })
+  )
+  const done = await Promise.all(builds)
+  for (const [name] of programs) {
+    const [opened, closed] = ["open", "closed"].map((mode) => done.find((b) => b.name === name && b.mode === mode))
+    const ok = [opened, closed].every((b) => b.built.status === 0 && fs.existsSync(b.report))
+    const weaker = ok ? weakerUnderLink(reportOpenSites(opened.report), reportOpenSites(closed.report)) : []
+    check(
+      `closed-world: ${name}'s --link build leaves open no site its open-world build proves`,
+      ok && weaker.length === 0,
+      [
+        ...[opened, closed].map((b) => `${b.mode}-world build exit ${b.built.status}${fs.existsSync(b.report) ? "" : ", no report"}`),
+        ...weaker.map((s) => `open under --link, proven open-world: ${s}`),
+        ok ? "" : [opened, closed].map((b) => `${b.built.stdout}${b.built.stderr}`).join("\n"),
+      ].join("\n")
+    )
+  }
 }
 
 // #207's criteria 1 and 2, measured by hand there and pinned here (#325). The
@@ -7974,6 +8575,72 @@ if (dealtHere("emitTs")) {
         `exit ${native.status}\n${native.stdout}${native.stderr}`
       )
     }
+  }
+
+  // WP67 S1: the `nish/failure` module a program's errors are written with
+  // extends the platform's `Error` (`failureClassRow` in
+  // src/emit-ts-failure.ts), so a `Failure` is an `instanceof Error`, carries
+  // a native stack, and its chain is the native `cause` a tool reads; a text
+  // cause a generic instance hands over becomes a `PlainError` link.
+  const failureModule = path.join(work, "records", "failure-uncalled", "nish", "failure.ts")
+  const native = spawnSync(
+    "node",
+    [
+      ...emitTsNodeFlags,
+      "--input-type=module",
+      "-e",
+      `const f = await import(${JSON.stringify(failureModule)});
+const inner = f.newError("inner", null);
+const head = f.failureWrap(inner, f.FailureCode.Internal, "head", false, "here");
+const text = f.newError("outer", "a text");
+console.log([
+  inner instanceof globalThis.Error,
+  head instanceof globalThis.Error,
+  typeof head.stack === "string" && head.stack.includes("head"),
+  head.cause === inner,
+  globalThis.Error.prototype.toString.call(head) === "Failure: head",
+  text.cause instanceof globalThis.Error && text.cause.message === "a text" && text.cause.cause === null,
+].join(" "));`,
+    ],
+    { cwd: root, encoding: "utf8" }
+  )
+  check(
+    "emit-ts: nish/failure's Error and Failure extend the platform's Error with its native cause",
+    native.status === 0 && native.stdout === "true true true true true true\n",
+    shown(native)
+  )
+
+  // WP67 S2: `findCause` writes its target's tag and code texts inline, and
+  // one generic body serves every instance. A generic whose `Failure<K>`
+  // target is `A` at one instance and `B` at another is refused (NL4013),
+  // never written for one of them nor stopped by the instances ICE.
+  {
+    const dir = path.join(work, "find-cause-instances")
+    fs.mkdirSync(dir, { recursive: true })
+    const src = path.join(dir, "main.ts")
+    fs.writeFileSync(
+      src,
+      `enum A { X = "AX" }
+enum B { Y = "BY" }
+const pick = <K>(e: Error, _k: K): string => {
+  const f: Failure<K> | null = findCause(e)
+  return f === null ? "none" : f.message
+}
+export const main = (): i32 => {
+  const a = Failure.internal(A.X, "a-fail")
+  console.log(pick(a, A.X))
+  console.log(pick(a, B.Y))
+  return 0
+}
+`
+    )
+    const out = path.join(dir, "out")
+    const r = spawnNish([src, "--json", "--emit-ts", out], { cwd: root, encoding: "utf8" })
+    check(
+      "emit-ts: a findCause whose Failure<K> target differs between a generic's instances is refused (NL4013) and writes nothing",
+      r.status === 1 && r.stdout.includes('"code":"NL4013"') && r.stdout.includes('"line":4,') && !fs.existsSync(out),
+      shown(r)
+    )
   }
 
   // The CRLF fixture is only a CRLF case while its line ends survive checkout;
@@ -9488,9 +10155,12 @@ if (dealtHere("selfHosting")) {
   // depth and not to the list would be one the "not part of the standard
   // library" diagnostic leaves out, and no golden triggers that by chance.
   // Each module is listed by its specifier tail, `std/crypto/sha256.ts` as
-  // `crypto/sha256`.
+  // `crypto/sha256`. A wasm32 twin (`gpu/buffer.wasm32.ts`) is not a module
+  // of its own: it is its sibling's, under the same name, and the gate above
+  // fails on a twin with no sibling.
   {
     const actual = stdModuleFiles()
+      .filter((f) => !isStdTwin(f))
       .map((f) => f.slice("std/".length, -".ts".length))
       .sort()
       .join(", ")
@@ -9521,14 +10191,17 @@ if (dealtHere("selfHosting")) {
     // (an assignment fails the step under `bash -e`; `for f in $(...)` would
     // not), loop over `$std`, and spell no std module itself, so the script is
     // the one list. Its answer must be every module, a nested one
-    // (`std/crypto/sha256.ts`) included.
+    // (`std/crypto/sha256.ts`) included. A wasm32 twin ships with the `std/`
+    // tree it is staged in, and the gates name each module by its sibling.
     const releaseYmlLines = fs.readFileSync(path.join(root, ".github", "workflows", "release.yml"), "utf8").split("\n")
     const gateAt = releaseYmlLines.flatMap((l, i) => (/^\s*for f in \S+ /.test(l) ? [i] : []))
     const scriptPaths = spawnSync("node", [path.join(root, "scripts", "std-module-paths.mjs")], {
       cwd: root,
       encoding: "utf8",
     })
-    const expectedPaths = stdModuleFiles().join("\n")
+    const expectedPaths = stdModuleFiles()
+      .filter((f) => !isStdTwin(f))
+      .join("\n")
     const printedPaths = scriptPaths.stdout.trim().split("\n").sort().join("\n")
     const assign = 'std="$(node scripts/std-module-paths.mjs)"'
     const faults = [
@@ -10022,11 +10695,12 @@ if (dealtHere("selfHosting")) {
         `${nishCmp.stdout}${nishCmp.stderr}`
       )
 
-      // The window starts where the last fuzz.js declaration (0.44.0's loop
-      // guards) needed it, at 20261176, which holds a guarded counted loop; a
+      // The window starts where the last fuzz.js declaration (loop-carried
+      // bounds in while loops) needed it, at 20261091, whose window holds
+      // 20261091 and 20261093, two programs whose step checks it drops; a
       // new entry no program in the run uses fails as stale, so it moves with
       // the next one. Any 16 programs are as random.
-      const stage1FuzzSeed = 20261176
+      const stage1FuzzSeed = 20261091
       const stage1Fuzz = spawnSync(
         "node",
         [
@@ -12566,7 +13240,10 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   // The modules a counted program must reach itself, never by an exemption.
   const COVERAGE_REQUIRED = ["std/regex.ts", "std/collections.ts"]
   // bench/instructions-exempt.txt's length: lower it with each line taken out.
-  const EXEMPT_LINES = 42
+  // A new module no counted run can reach (std/gpu's, which need a GPU device,
+  // and its wasm32 twins and host module, which a native run never loads; std/gfx's,
+  // which run on std/gpu or stage what a runner draws) raises it with its line.
+  const EXEMPT_LINES = 62
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of
@@ -13372,7 +14049,8 @@ if (dealtHere("sqliteLink")) {
     // expect the connection's mutex held as SQLite's own API holds it. A
     // SQLITE_DEBUG, THREADSAFE=1 build asserts that on every such call, so a
     // helper that calls every exported cursor and key function (walks a table
-    // both ways, seeks a rowid, reads each kind of column, builds integer,
+    // both ways, steps and reads the rowid in one call, seeks a rowid, reads
+    // each kind of column, builds integer,
     // text and byte keys and seeks on them) exits 0 only if each takes it.
     {
       const helper = path.join(sqDir, "mutex-held.c")
@@ -13401,6 +14079,9 @@ int32_t nishsqlite_key_i64(int32_t, int64_t);
 int32_t nishsqlite_key_bytes(int32_t, const uint8_t *, uint64_t, int32_t, int32_t);
 int32_t nishsqlite_cursor_column_type(int32_t, int32_t);
 int64_t nishsqlite_cursor_rowid(int32_t);
+int64_t nishsqlite_cursor_next_rowid(int32_t);
+int64_t nishsqlite_cursor_previous_rowid(int32_t);
+int32_t nishsqlite_cursor_step_status(int32_t);
 int main(void) {
   uint8_t buf[512];
   int64_t sum = 0;
@@ -13428,6 +14109,10 @@ int main(void) {
   for (int32_t k = 0; k < 300; k++) buf[k] = k == 299 ? '7' : '0';
   if (nishsqlite_key_reset(i) != 0 || nishsqlite_key_bytes(i, buf, sizeof buf, 0, 300) != 0 ||
       nishsqlite_cursor_seek(i, 1) != 1 || nishsqlite_cursor_rowid(i) != 7) return 14;
+  if (nishsqlite_cursor_seek_rowid(c, 250) != 1 || nishsqlite_cursor_next_rowid(c) != 251 ||
+      nishsqlite_cursor_previous_rowid(c) != 250 || nishsqlite_cursor_step_status(c) != 100) return 15;
+  if (nishsqlite_cursor_last(c) != 1 || nishsqlite_cursor_next_rowid(c) != INT64_MIN ||
+      nishsqlite_cursor_step_status(c) != 101) return 16;
   if (nishsqlite_cursor_close(c) != 0 || nishsqlite_end_read(db) != 0) return 7;
   return nishsqlite_close(db) == 0 ? 0 : 8;
 }
@@ -13570,11 +14255,13 @@ int main(void) {
       )
     }
 
-    // The page cache the adapter installs keeps its largest key at the
-    // database's end across B-tree splits that swap page numbers through the
-    // lock-byte page's key, so a commit's truncate scans only the slots past
-    // the end, not the whole hash table: tests/runtime/sqlite-pcache-test.c
-    // is one unit with the adapter and reads pcache1's own `iMaxKey`.
+    // The page cache the adapter installs, the default one behind a handle of
+    // its own, keeps a bound on its keys that comes back to the database's end
+    // after B-tree splits swap page numbers through the lock-byte page's key,
+    // so a commit's truncate, with nothing to drop, never reaches pcache1 and
+    // its whole-table scan; a truncate with pages to drop still drops them.
+    // tests/runtime/sqlite-pcache-test.c is one unit with the adapter and
+    // records, under it, which keys the default cache holds.
     {
       const exe = path.join(sqDir, "pcache-park")
       const db = path.join(sqDir, "pcache-park.db")
@@ -13597,8 +14284,42 @@ int main(void) {
       )
       const ran = built.status === 0 ? spawnSync(exe, [db], { encoding: "utf8" }) : null
       check(
-        "sqlite-link: after every commit of random index keys the page cache's largest key is the database's last page, though splits parked pages past it",
-        ran !== null && ran.status === 0 && Number(ran.stdout) > 0,
+        "sqlite-link: a commit's truncate after random index keys never reaches pcache1, though splits parked pages past the end, and a rollback's still drops its pages",
+        ran !== null && ran.status === 0 && /^\d+ \d+ \d+ \d+\n$/.test(ran.stdout),
+        built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr}` : "")
+      )
+    }
+
+    // An index cursor's rowid, read in place off the record's end by
+    // rowid() and by nextRowid's step-and-read, against SQL's rowid at
+    // every integer width, past a two-byte record header and
+    // off an overflowing record; and SQLITE_MISUSE from a cursor call while
+    // the adapter's last-handle cache names that cursor: closed, its read
+    // ended, from another thread, a forged generation of its slot.
+    // tests/runtime/sqlite-rowid-test.c is one unit with the adapter.
+    {
+      const exe = path.join(sqDir, "rowid-cache")
+      const built = spawnSync(
+        "clang",
+        [
+          "-O1",
+          "-w",
+          `-I${path.join(root, "runtime", "sqlite")}`,
+          "-DSQLITE_OMIT_SHARED_CACHE",
+          "-DSQLITE_THREADSAFE=2",
+          "-DNISH_THREADS=1",
+          path.join(root, "tests", "runtime", "sqlite-rowid-test.c"),
+          "-o",
+          exe,
+          "-lpthread",
+          "-lm",
+        ],
+        { encoding: "utf8" }
+      )
+      const ran = built.status === 0 ? spawnSync(exe, [path.join(sqDir, "rowid-cache.db")], { encoding: "utf8" }) : null
+      check(
+        "sqlite-link: an index cursor's rowid is SQL's at every integer width, and a cached cursor handle answers SQLITE_MISUSE once closed, its read ended, from another thread, lent or forged",
+        ran !== null && ran.status === 0 && ran.stdout === "156\n",
         built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr}` : "")
       )
     }
@@ -13641,6 +14362,37 @@ int main(void) {
           (probe?.error ?? "") + built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr.slice(0, 4000)}` : "")
         )
       }
+    }
+
+    // The pages a feed read asks the pager for: begin_read asks for page 1
+    // once, and a seek to the row before the cursor's steps back within the
+    // leaf instead of descending from the root, falling back to the full seek
+    // at a gap or the first row. tests/link/std_sqlite_cursor_feed/feed-fetches.c
+    // counts them with sqlite3_db_status and prints the table's depth.
+    {
+      const exe = path.join(sqDir, "feed-fetches")
+      const built = spawnSync(
+        "clang",
+        [
+          "-O1",
+          "-w",
+          `-I${path.join(root, "runtime", "sqlite")}`,
+          "-DSQLITE_OMIT_SHARED_CACHE",
+          "-DSQLITE_THREADSAFE=1",
+          path.join(root, "tests", "link", "std_sqlite_cursor_feed", "feed-fetches.c"),
+          "-o",
+          exe,
+          "-lpthread",
+          "-lm",
+        ],
+        { encoding: "utf8" }
+      )
+      const ran = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8" }) : null
+      check(
+        "sqlite-link: begin_read fetches one page, and a seek to the row before steps back within its leaf but at a gap or the first row",
+        ran !== null && ran.status === 0 && Number(ran.stdout) >= 2,
+        built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr}` : "")
+      )
     }
 
     // What ships of runtime/sqlite/: its units, its headers and its notice.
@@ -14002,6 +14754,215 @@ int main(void) {
         shapesRun.stdout === fs.readFileSync(path.join(root, shapesDir, "expected.out"), "utf8"),
       shapesDebug.stderr + (shapesRun ? shapesRun.stdout.slice(-2000) + shapesRun.stderr : "")
     )
+
+    // SQLITE_OMIT_UTF16 is not a default: a program may declare SQLite's
+    // UTF-16 functions, and the default SQLite must still define them. The
+    // calls take null handles, which SQLite answers without a connection
+    // (columnMem's null value, errmsg16's static out-of-memory text).
+    const utf16Source = path.join(sqDir, "utf16.ts")
+    fs.writeFileSync(
+      utf16Source,
+      [
+        "declare function sqlite3_column_text16(stmt: CPtr | null, i: i32): CPtr | null;",
+        "declare function sqlite3_errmsg16(db: CPtr | null): CPtr | null;",
+        "declare function sqlite3_compileoption_used(name: string): i32;",
+        'console.log(`OMIT_UTF16 ${sqlite3_compileoption_used("OMIT_UTF16")}`);',
+        'console.log(`column_text16 null ${sqlite3_column_text16(null, 0) === null ? 1 : 0}`);',
+        'console.log(`errmsg16 set ${sqlite3_errmsg16(null) !== null ? 1 : 0}`);',
+        "",
+      ].join("\n")
+    )
+    const utf16 = link(utf16Source, "utf16")
+    const utf16Run = utf16.status === 0 ? runOut("utf16") : null
+    check(
+      "sqlite-link: the default SQLite keeps its UTF-16 functions: a program declaring sqlite3_column_text16 and sqlite3_errmsg16 links and runs",
+      utf16Run !== null &&
+        utf16Run.status === 0 &&
+        utf16Run.stdout === "OMIT_UTF16 0\ncolumn_text16 null 1\nerrmsg16 set 1\n",
+      utf16.stderr + (utf16Run ? utf16Run.stdout + utf16Run.stderr : "")
+    )
+    // The UTF-16 functions are what the opt-in removes: the same program
+    // built under it fails to link, and the link names both missing
+    // symbols on an undefined-reference line (lld: "undefined symbol:", GNU
+    // ld: "undefined reference to").
+    const omit = { NISH_SQLITE_CFLAGS: "-DSQLITE_OMIT_UTF16" }
+    compiledC()
+    const utf16Omit = link(utf16Source, "utf16-omit", [], omit)
+    // The first link under the opt-in compiles runtime/sqlite/ for it; every
+    // later one reuses that entry and prints nothing of the compile.
+    const omitC = compiledC()
+    check(
+      "sqlite-link: under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, a program declaring sqlite3_column_text16 and sqlite3_errmsg16 fails to link on both symbols",
+      utf16Omit.status !== 0 &&
+        utf16Omit.status !== null &&
+        /undefined (reference|symbol).*sqlite3_column_text16/.test(utf16Omit.stderr) &&
+        /undefined (reference|symbol).*sqlite3_errmsg16/.test(utf16Omit.stderr),
+      `status ${utf16Omit.status}\n${utf16Omit.stderr}`
+    )
+    // -DSQLITE_OMIT_UTF16 is the opt-in (docs/guide/using-nish/cli.md): the
+    // whole statement API of nish/sqlite answers as it does by default
+    // (std_sqlite's expected output), the option reads 1, and a cursor reads
+    // the same bytes as the default build's. Its encoding check reads the
+    // file's text-encoding header, not `PRAGMA main.encoding` (a pragma the
+    // option removes), both inside a read transaction and inside a write one
+    // (where the adapter caches no shape).
+    const stdSqliteDir = path.join("tests", "link", "std_sqlite")
+    const stdOmit = link(path.join(stdSqliteDir, "main.ts"), "std-omit-utf16", [], omit)
+    const stdOmitRun = stdOmit.status === 0 ? runOut("std-omit-utf16") : null
+    check(
+      "sqlite-link: under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, std_sqlite prints its expected output",
+      stdOmitRun !== null &&
+        stdOmitRun.status === 0 &&
+        stdOmitRun.stdout === fs.readFileSync(path.join(root, stdSqliteDir, "expected.out"), "utf8"),
+      stdOmit.stderr + (stdOmitRun ? stdOmitRun.stdout.slice(-2000) + stdOmitRun.stderr : "")
+    )
+    const walkSource = [
+      "const walk = (db: Database, buf: u8[], label: string): void => {",
+      '  const cur = db.openCursor("t", "a,b");',
+      "  if (!cur.isOk()) {",
+      "    console.log(`${label} cursor refused ${cur.error.code}`);",
+      "    return;",
+      "  }",
+      "  const c = cur.value;",
+      '  let on = c.first().expect("first");',
+      "  while (on) {",
+      '    const n = c.columnInto(1, buf, 0).expect("columnInto");',
+      "    console.log(`${label} ${c.rowid()} ${n} ${String.fromBytes(buf, 0, n)}`);",
+      '    on = c.next().expect("next");',
+      "  }",
+      "};",
+    ]
+    const optInSource = path.join(sqDir, "omit-utf16.ts")
+    fs.writeFileSync(
+      optInSource,
+      [
+        'import { Database, OPEN_CREATE, OPEN_READWRITE, openDatabase } from "nish/sqlite";',
+        ...walkSource,
+        "export const main = (): i32 => {",
+        '  const db = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE).expect("open");',
+        '  db.exec("CREATE TABLE t(a INTEGER PRIMARY KEY, b TEXT); INSERT INTO t VALUES (1, \'ünïcödé\'), (2, \'plain\')").expect("exec");',
+        "  const st = db",
+        "    .prepare(\"SELECT sqlite_compileoption_used('OMIT_UTF16'), upper(b), length(b), hex(b), b < 'z' FROM t WHERE a = 1\")",
+        '    .expect("prepare");',
+        '  st.step().expect("step");',
+        '  console.log(`OMIT_UTF16 ${st.columnI64(0)}`);',
+        '  console.log(`${st.columnText(1) ?? "null"} ${st.columnI64(2)} ${st.columnText(3) ?? "null"} ${st.columnI64(4)}`);',
+        '  st.finalize().expect("finalize");',
+        "  const buf = new Array<u8>(64);",
+        '  db.beginRead().expect("beginRead");',
+        '  walk(db, buf, "read");',
+        '  db.endRead().expect("endRead");',
+        '  db.begin().expect("begin");',
+        '  db.exec("INSERT INTO t VALUES (3, \'ÿ€\')").expect("insert");',
+        '  walk(db, buf, "write");',
+        '  db.commit().expect("commit");',
+        "  return 0;",
+        "};",
+        "",
+      ].join("\n")
+    )
+    const optInDefault = link(optInSource, "omit-utf16-default")
+    const optIn = link(optInSource, "omit-utf16", [], omit)
+    const optInDefaultRun = optInDefault.status === 0 ? runOut("omit-utf16-default") : null
+    const optInRun = optIn.status === 0 ? runOut("omit-utf16") : null
+    const optInRows =
+      "üNïCöDé 7 C3BC6EC3AF63C3B664C3A9 0\n" +
+      "read 1 11 ünïcödé\nread 2 5 plain\n" +
+      "write 1 11 ünïcödé\nwrite 2 5 plain\nwrite 3 5 ÿ€\n"
+    check(
+      "sqlite-link: NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16 links nish/sqlite, reads OMIT_UTF16 1, and answers SQL and cursors (in a read and a write transaction) byte for byte as the default does",
+      optInDefaultRun !== null &&
+        optInDefaultRun.status === 0 &&
+        optInDefaultRun.stdout === `OMIT_UTF16 0\n${optInRows}` &&
+        optInRun !== null &&
+        optInRun.status === 0 &&
+        optInRun.stdout === `OMIT_UTF16 1\n${optInRows}`,
+      optInDefault.stderr +
+        optIn.stderr +
+        (optInDefaultRun ? optInDefaultRun.stdout + optInDefaultRun.stderr : "") +
+        (optInRun ? optInRun.stdout + optInRun.stderr : "")
+    )
+    // The opt-in builds with no warning (#2693): an option that leaves a
+    // function or variable of the amalgamation or nish-sqlite.c unused, or a
+    // macro defined twice, would show here. The compile is utf16Omit's, so
+    // its stderr carries clang's output beside the two undefined symbols.
+    const omitLinks = [utf16Omit, stdOmit, optIn]
+    check(
+      "sqlite-link: under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, runtime/sqlite/ compiles with no compiler warning, and no opt-in link prints one",
+      sqliteC.every((u) => omitC.includes(u)) && omitLinks.every((r) => !/warning:/i.test(r.stderr)),
+      `compiled: ${omitC.join(", ")}\n${omitLinks.map((r) => r.stderr).join("")}`
+    )
+    // A UTF-16 file, written by the default build. The default reads its text
+    // as UTF-8 and refuses a cursor on it (SQLITE_SCHEMA: a cursor answers
+    // stored bytes as they are, so the header check refuses any encoding but
+    // UTF-8). The opt-in cannot read the file at all: its schema text is
+    // UTF-16, which it parses as UTF-8, so a prepare answers SQLITE_CORRUPT.
+    const utf16Db = path.resolve(sqDir, "utf16le.db")
+    fs.rmSync(utf16Db, { force: true })
+    const utf16WriterSource = path.join(sqDir, "utf16-writer.ts")
+    fs.writeFileSync(
+      utf16WriterSource,
+      [
+        'import { OPEN_CREATE, OPEN_READWRITE, openDatabase } from "nish/sqlite";',
+        `const db = openDatabase(${JSON.stringify(utf16Db)}, OPEN_READWRITE | OPEN_CREATE).expect("open");`,
+        'db.exec("PRAGMA encoding = \'UTF-16le\'; CREATE TABLE t(a INTEGER PRIMARY KEY, b TEXT); INSERT INTO t VALUES (1, \'é\')").expect("exec");',
+        'db.close().expect("close");',
+        "",
+      ].join("\n")
+    )
+    const utf16ReaderSource = path.join(sqDir, "utf16-reader.ts")
+    fs.writeFileSync(
+      utf16ReaderSource,
+      [
+        'import { Database, OPEN_READONLY, openDatabase } from "nish/sqlite";',
+        ...walkSource,
+        "export const main = (): i32 => {",
+        `  const db = openDatabase(${JSON.stringify(utf16Db)}, OPEN_READONLY).expect("open");`,
+        '  const prepared = db.prepare("SELECT b FROM t");',
+        "  if (!prepared.isOk()) {",
+        "    console.log(`prepare refused ${prepared.error.code}`);",
+        "    return 0;",
+        "  }",
+        "  const st = prepared.value;",
+        '  st.step().expect("step");',
+        "  const buf = new Array<u8>(64);",
+        '  const n = st.columnInto(0, buf, 0).expect("columnInto");',
+        "  let bytes = \"\";",
+        "  for (let i = 0; i < n; i++) {",
+        "    bytes = `${bytes} ${buf[i]}`;",
+        "  }",
+        "  console.log(`bytes${bytes}`);",
+        '  st.finalize().expect("finalize");',
+        '  db.beginRead().expect("beginRead");',
+        '  walk(db, buf, "utf16");',
+        '  db.endRead().expect("endRead");',
+        "  return 0;",
+        "};",
+        "",
+      ].join("\n")
+    )
+    const utf16Writer = link(utf16WriterSource, "utf16-writer")
+    const utf16WriterRun = utf16Writer.status === 0 ? runOut("utf16-writer") : null
+    const utf16Reader = link(utf16ReaderSource, "utf16-reader")
+    const utf16ReaderOmit = link(utf16ReaderSource, "utf16-reader-omit", [], omit)
+    const utf16ReaderRun = utf16WriterRun?.status === 0 && utf16Reader.status === 0 ? runOut("utf16-reader") : null
+    const utf16ReaderOmitRun =
+      utf16WriterRun?.status === 0 && utf16ReaderOmit.status === 0 ? runOut("utf16-reader-omit") : null
+    check(
+      "sqlite-link: a UTF-16 file the default build wrote reads as UTF-8 there with its cursor refused (SQLITE_SCHEMA), and answers SQLITE_CORRUPT to a prepare under -DSQLITE_OMIT_UTF16",
+      utf16ReaderRun !== null &&
+        utf16ReaderRun.status === 0 &&
+        utf16ReaderRun.stdout === "bytes 195 169\nutf16 cursor refused 17\n" &&
+        utf16ReaderOmitRun !== null &&
+        utf16ReaderOmitRun.status === 0 &&
+        utf16ReaderOmitRun.stdout === "prepare refused 11\n",
+      utf16Writer.stderr +
+        (utf16WriterRun ? utf16WriterRun.stdout + utf16WriterRun.stderr : "") +
+        utf16Reader.stderr +
+        utf16ReaderOmit.stderr +
+        (utf16ReaderRun ? utf16ReaderRun.stdout + utf16ReaderRun.stderr : "") +
+        (utf16ReaderOmitRun ? utf16ReaderOmitRun.stdout + utf16ReaderOmitRun.stderr : "")
+    )
     // countRange's program with SQLite's counters and asserts on. Its steady
     // seek and count loop is then measured, not trivially flat: its last line
     // says the counters ran, and the rest is the default build's output.
@@ -14162,6 +15123,21 @@ int main(void) {
         rowDebugRun.status === 0 &&
         rowDebugRun.stdout === fs.readFileSync(path.join(root, rowDir, "expected.out"), "utf8"),
       rowDebug.stderr + (rowDebugRun ? rowDebugRun.stdout.slice(-2000) + rowDebugRun.stderr : "")
+    )
+    // Cursor.nextRowid and previousRowid under SQLite's asserts, on the
+    // THREADSAFE=2 build `bench/sqlite/run.mjs --threads` measures: each step
+    // reads the key of the row it landed on, across leaf and overflow pages.
+    const rowidDir = path.join("tests", "link", "std_sqlite_cursor_rowid")
+    const rowidDebug = link(path.join(rowidDir, "main.ts"), "rowid-debug", [], {
+      NISH_SQLITE_CFLAGS: "-DSQLITE_DEBUG -DSQLITE_THREADSAFE=2",
+    })
+    const rowidDebugRun = rowidDebug.status === 0 ? runOut("rowid-debug") : null
+    check(
+      "sqlite-link: std_sqlite_cursor_rowid passes with SQLite's asserts on (-DSQLITE_DEBUG -DSQLITE_THREADSAFE=2)",
+      rowidDebugRun !== null &&
+        rowidDebugRun.status === 0 &&
+        rowidDebugRun.stdout === fs.readFileSync(path.join(root, rowidDir, "expected.out"), "utf8"),
+      rowidDebug.stderr + (rowidDebugRun ? rowidDebugRun.stdout.slice(-2000) + rowidDebugRun.stderr : "")
     )
     // Cursor.record, RowRecord and reopenCursor under SQLite's asserts: the
     // record copy reads the payload as SQLite's own accessors do, overflow
@@ -14480,6 +15456,66 @@ if (dealtHere("fileServer")) {
           })
         })
       })
+  // One raw exchange on a fresh connection: what the server sent before it
+  // closed, or null when nothing listens on the port yet.
+  const rawExchange = (port, bytes) =>
+    new Promise((resolve) => {
+      const sock = net.connect(port, "127.0.0.1", () => sock.write(bytes))
+      let got = ""
+      let refused = false
+      sock.on("data", (chunk) => (got += chunk))
+      sock.on("close", () => resolve(refused ? null : got))
+      sock.on("error", (e) => {
+        refused = e.code === "ECONNREFUSED"
+        if (!refused) got += `error: ${e.message}`
+      })
+      setTimeout(() => sock.destroy(), 5000)
+    })
+  // Starts a server example in its own process group, sends a request line
+  // the codec refuses, then a GET on a fresh connection, and stops the whole
+  // group (a prefork supervisor and its workers). `port` null reads it from
+  // the `http://127.0.0.1:<port>/` line the example prints.
+  const badThenGood = (exe, args, env, port) =>
+    new Promise((resolve) => {
+      const server = spawn(exe, args, { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...env }, detached: true })
+      let out = ""
+      let settled = false
+      const finish = (r) => {
+        if (settled) return
+        settled = true
+        clearTimeout(cap)
+        try {
+          process.kill(-server.pid, "SIGKILL")
+        } catch {
+          // The group has already gone.
+        }
+        resolve({ ...r, out })
+      }
+      const cap = setTimeout(() => finish({ bad: "", good: "", error: "no answer in 20 s" }), 20_000)
+      server.on("error", (e) => finish({ bad: "", good: "", error: String(e) }))
+      server.stderr.on("data", (d) => (out += d))
+      const exchange = async (p) => {
+        let bad = null
+        for (let tries = 0; bad === null && tries < 100 && !settled; tries++) {
+          bad = await rawExchange(p, "GARBAGE \x01\r\n\r\n")
+          if (bad === null) await new Promise((r) => setTimeout(r, 100))
+        }
+        const good = (await rawExchange(p, "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")) ?? ""
+        finish({ bad: bad ?? "", good: good.slice(0, 200) })
+      }
+      let started = false
+      server.stdout.on("data", (d) => {
+        out += d
+        const seen = /http:\/\/127\.0\.0\.1:(\d+)\//.exec(out)
+        if (port !== null || seen === null || started) return
+        started = true
+        exchange(Number(seen[1]))
+      })
+      if (port !== null) {
+        started = true
+        exchange(port)
+      }
+    })
     if (check("file-server: examples/file-server.ts links", built.status === 0, shown(built))) {
       const window = path.join(fsDir, "window.bin")
       const large = path.join(fsDir, "large.bin")
@@ -14531,6 +15567,36 @@ if (dealtHere("fileServer")) {
             headOnly.head.includes(`Content-Length: ${1 << 26}`) &&
             headOnly.got === 0,
           JSON.stringify(headOnly)
+        )
+      }
+      // #2535: built with no panic site, the example answers a request line
+      // the codec refuses 400 and serves the next connection 200.
+      const pair = await badThenGood(exe, [window, "0"], {}, null)
+      check(
+        "file-server: a malformed request line is answered 400, and the next request is served 200",
+        pair.bad.startsWith("HTTP/1.1 400 ") && pair.good.startsWith("HTTP/1.1 200 "),
+        JSON.stringify(pair)
+      )
+      const pfExe = path.join(fsDir, "prefork-server")
+      const pfBuilt = spawnNish([path.join(root, "examples", "prefork-server.ts"), "-o", fsDir + path.sep, "--link", pfExe], {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 300_000,
+        killSignal: "SIGKILL",
+      })
+      if (check("prefork-server: examples/prefork-server.ts links with no --allow-panics", pfBuilt.status === 0, shown(pfBuilt))) {
+        const port = await new Promise((resolve) => {
+          const probe = net.createServer()
+          probe.listen(0, "127.0.0.1", () => {
+            const p = probe.address().port
+            probe.close(() => resolve(p))
+          })
+        })
+        const pf = await badThenGood(pfExe, [String(port)], { NISH_WORKERS: "1" }, port)
+        check(
+          "prefork-server: a malformed request line is answered 400, and the next request is served 200",
+          pf.bad.startsWith("HTTP/1.1 400 ") && pf.good.startsWith("HTTP/1.1 200 ") && pf.good.endsWith("worker 0\n"),
+          JSON.stringify(pf)
         )
       }
     }
@@ -15243,44 +16309,117 @@ if (dealtHere("netStartup")) {
         run.status === 0 && run.stdout === "1 0 1 true 1 false\n",
         shown(run)
       )
-      const src = path.join(dir, "no-getrandom.c")
-      const helper = path.join(dir, "no-getrandom")
-      fs.writeFileSync(
-        src,
-        "#include <errno.h>\n#include <stddef.h>\n#include <sys/prctl.h>\n#include <sys/syscall.h>\n#include <unistd.h>\n" +
-          "#include <linux/filter.h>\n#include <linux/seccomp.h>\n" +
-          "int main(int argc, char **argv) {\n  if (argc < 2) return 2;\n" +
-          "  struct sock_filter f[] = {\n" +
-          "    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),\n" +
-          "    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_getrandom, 0, 3),\n" +
-          "    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, args[1])),\n" +
-          "    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 16, 1, 0),\n" +
-          "    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | EPERM),\n" +
-          "    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),\n  };\n" +
-          "  struct sock_fprog prog = {6, f};\n" +
-          "  if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) return 3;\n" +
-          "  if (syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, 0, &prog) != 0) return 3;\n" +
-          "  execv(argv[1], argv + 1);\n  return 111;\n}\n"
-      )
-      const cc = spawnSync("clang", ["-O2", src, "-o", helper], { encoding: "utf8" })
-      if (check("net_http3_server: the getrandom-refusing helper builds", cc.status === 0, String(cc.stderr))) {
-        const probe = spawnSync(helper, ["/bin/true"], { encoding: "utf8" })
-        if (probe.status === 3) {
-          skip("net_http3_server: this kernel takes no seccomp filter, so the failing source is not checked")
-        } else {
-          const r = spawnSync(helper, [exe], { cwd: root, encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" })
-          check(
-            "net_http3_server: with getrandom refused, the Initial is counted as starved with no slot taken and the room refuses the stream",
-            r.status === 0 && r.stdout === "0 1 0 false 0 true\n",
-            shown(r)
-          )
-          check(
-            "net_http3_server: with getrandom refused, a stream the room cannot file is stopped with WT_BUFFERED_STREAM_REJECTED",
-            r.status === 0 && r.stdout.trim().split(" ")[5] === "true",
-            shown(r)
-          )
-        }
+      const helper = noGetrandomHelper(dir, "net_http3_server", [16])
+      if (helper !== null) {
+        const r = spawnSync(helper, [exe], { cwd: root, encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" })
+        check(
+          "net_http3_server: with getrandom refused, the Initial is counted as starved with no slot taken and the room refuses the stream",
+          r.status === 0 && r.stdout === "0 1 0 false 0 true\n",
+          shown(r)
+        )
+        check(
+          "net_http3_server: with getrandom refused, a stream the room cannot file is stopped with WT_BUFFERED_STREAM_REJECTED",
+          r.status === 0 && r.stdout.trim().split(" ")[5] === "true",
+          shown(r)
+        )
       }
+    }
+  }
+
+  // A source that fails under a TLS, x509, DNS or fetch caller: each program
+  // below draws through its module's routes and prints, for each, whether it
+  // answered as a working source makes it answer. A helper this check builds
+  // installs a seccomp filter that answers EPERM to every `getrandom` but the
+  // sizes `allowed` names (16 is the Map hash seed every one draws before
+  // `main`), then execs it: each route must then answer through its own
+  // failure, and the program must exit 0, where a route that unwrapped the
+  // `Result` `crypto.getRandomValues` answers (`.expect`) panics. Exit status
+  // and the program's own stdout decide, never a tool's words. A route removed
+  // (its draw unwrapped) fails the starved check; one that fails whatever the
+  // source does fails the first.
+  const starvedPrograms = [
+    {
+      name: "crypto_x509_random",
+      allowed: [16],
+      fed: "true true true\n",
+      starved: "false false false\n",
+      what: "x509DrawP256Key and x509DrawSerial answer null and x509MintSelfSignedDrawn answers null",
+    },
+    {
+      name: "net_tls_ticket",
+      allowed: [16],
+      fed: "true false true\n",
+      starved: "false true false\n",
+      what: "tlsTicketKeyDraw answers null with its info untouched and tlsTicketSeal answers 0",
+    },
+    {
+      name: "net_tls_resume",
+      allowed: [16, 12],
+      fed: "true true 1 false false false 3 2\n",
+      starved: "false false 0 true true true 2 0\n",
+      what: "TlsRecordServer.issue answers false with nothing sealed or sent, TlsTcpClient fails with TLS_TCP_NO_ENTROPY and dials nothing, and fetchSync and fetch fail with HTTP_E_TLS having sent no byte",
+    },
+    {
+      name: "std_dns_caps",
+      allowed: [16],
+      fed: "-42 true false\n",
+      starved: "-42 false true\n",
+      what: "dnsLookupWith sends no query and answers DNS_RESOLVE_NO_ANSWER at once",
+    },
+    {
+      name: "net_http_server_h1_tls",
+      allowed: [16],
+      fed: "open open open open\n",
+      starved: "closed closed closed closed\n",
+      what: "HttpServer's HTTP/1.1 over TLS and HTTP/2 over TLS accepts close each waiting connection having sent no byte, and the listener takes the next connection and draws again",
+    },
+    {
+      name: "std_postgres_async",
+      allowed: [16],
+      fed: "0 dialed dialed\n",
+      starved: "0 none none\n",
+      what: "pgAsyncConnect and PgCarrier make no socket for a connection with no SCRAM nonce",
+    },
+    {
+      name: "std_postgres_tls",
+      allowed: [16, 18],
+      fed: "hello waiting\n",
+      starved: "closed failed\n",
+      what: "PgCarrier's TLS start ends the connection with no ClientHello sent and fails the query with PG_ERR_CLOSED and socketError -1",
+    },
+    {
+      name: "net_relay",
+      allowed: [16],
+      fed: "minted\n",
+      starved: "null: could not mint a self-signed certificate: the operating system gave no randomness\n",
+      what: "relayMintIdentity answers null with its no-randomness error",
+    },
+  ]
+  for (const p of starvedPrograms) {
+    if (process.platform !== "linux" || (only && !p.name.includes(only) && !"entropy".includes(only))) {
+      continue
+    }
+    const dir = path.join(buildDir, "link", `${p.name}.starved`)
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const exe = path.join(dir, "app")
+    const built = spawnNish(
+      [path.join(root, "tests", "link", p.name, "starved.ts"), "-o", dir + path.sep, "--link", exe, "--allow-panics"],
+      { cwd: root, encoding: "utf8" }
+    )
+    if (!check(`${p.name}: starved.ts links`, built.status === 0, shown(built))) {
+      continue
+    }
+    const run = spawnSync(exe, [], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" })
+    check(
+      `${p.name}: with entropy, starved.ts prints ${JSON.stringify(p.fed.trim())}`,
+      run.status === 0 && run.stdout === p.fed,
+      shown(run)
+    )
+    const helper = noGetrandomHelper(dir, p.name, p.allowed)
+    if (helper !== null) {
+      const r = spawnSync(helper, [exe], { cwd: root, encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" })
+      check(`${p.name}: with getrandom refused, ${p.what}, exit 0`, r.status === 0 && r.stdout === p.starved, shown(r))
     }
   }
 }
@@ -17859,6 +18998,42 @@ if (dealtHere("arrayChecks")) {
       )
     } else {
       skip("const_table_load: opt is not installed")
+    }
+  }
+
+  // WP67 S4: `expect` on an `Err` prints `message: `, the error, and one
+  // `caused by: ` line per further cause, escaped as `errorText` escapes, and
+  // stops at a link it has read or after 64 links. Each argument of
+  // `res_expect_chain` fails one `expect`; the location's directory is cut,
+  // since it is the path the case was compiled from. The `chain` arm puts DEL
+  // in a code and a control byte in a `Failure`'s message and in a cause's
+  // message, so dropping the escape at any of those writes fails the arm.
+  if (!only || "res_expect_chain".includes(only) || only === "panics") {
+    const chainLl = caseLl("res_expect_chain")
+    if (fs.existsSync(chainLl)) {
+      const exe = path.join(buildDir, "res_expect_chain")
+      const cc = linkNative(exe, chainLl)
+      const at = (line, col) => `(res_expect_chain.ts:${line}:${col})`
+      const steps = []
+      for (let i = 69; i > 69 - 64; i--) {
+        steps.push(`STEP: ${i} ${at(40, 9)}`)
+      }
+      for (const [arm, stdout, stderr] of [
+        ["chain", "", `load user: NOT\\x7fFOUND: no\\x02user ${at(29, 16)}\ncaused by: DbError: disk\\x01 gone\n`],
+        ["long", "7\n", `long chain: ${steps.join("\ncaused by: ")}\n(cause chain truncated)\n`],
+        ["loop", "7\n70\n", "looped: Loop: again\ncaused by: Loop: again\n(cause chain truncated)\n"],
+        ["string", "7\n70\n2\n", "read text: tab\\x09here\n"],
+        ["enum", "7\n70\n2\n1\n", "pick reason: odd\\x1bcode\n"],
+        ["class", "7\n70\n2\n1\n3\n", "open db: DbError: locked\n"],
+      ]) {
+        const run = cc.status === 0 ? spawnSync(exe, [arm], { encoding: "utf8" }) : null
+        const got = run === null ? "" : run.stderr.replace(/\([^()]*res_expect_chain\.ts:/g, "(res_expect_chain.ts:")
+        check(
+          `res_expect_chain: \`${arm}\` exits 1 with the error and its causes on stderr`,
+          run !== null && run.status === 1 && run.stdout === stdout && got === stderr,
+          run ? `exit ${run.status}\nstdout: ${run.stdout}\n--- expected\n${stderr}--- actual\n${got}` : String(cc.stderr)
+        )
+      }
     }
   }
 
@@ -20698,6 +21873,8 @@ if (dealtHere("runtimeChecks")) {
         ["direct", "a direct wait on the ring (IORING_ENTER_EXT_ARG) sleeps its bound idle, ends early on its minimum, waits the bound out short of it, answers a watched pipe by POLL_ADD, does not sleep while that answer is untaken, and a ring without EXT_ARG is refused it (NURING-45)"],
         ["direct_rings", "a set of several rings takes the direct wait only while busy, sleeps in its first ring for at most the busy bound, goes back to its descriptor once a sleep finds nothing, and still takes a byte that arrives on its second ring alone (NURING-55)"],
         ["shutclose", "a close waits for its slot's shutdown, which io-wq resolves late, so the slot's next connection reads no end of the stream (NURING-39)"],
+        ["closesend", "a close cancels its slot's send in flight by the send's tag, not the slot's descriptor, so a peer that stopped reading still reaches the end of the stream"],
+        ["listeners", "a set given a second listener keeps accepts in flight on both and takes clients waiting on either, and holds at most eight (NURING-57)"],
         ["nomem", "an accept that answers -ENOMEM pauses accepting and backs off, and the set accepts again after it (NURING-28)"],
         ["bound", "a full one-ring set of 8 slots serves 50 clients and drops none (the accept bound)"],
         ["taskrun", "a burst of 100 queued on one ring is taken by one wait, entering again while IORING_SQ_TASKRUN is up"],
@@ -20708,7 +21885,7 @@ if (dealtHere("runtimeChecks")) {
         ["reset", "a send the peer resets fails once as SEND_FAILED, and its record is freed once"],
         ["coalesce", "a head+body response and three back-to-back writes each leave as one SEND (NURING-40)"],
         ["inflight", "writes behind a SEND in flight join one record and arrive in order across short sends (NURING-40)"],
-        ["pool", "a burst leaves no buffer on an idle slot and exactly UR_SENDPOOL_MAX cached, and steady responses allocate none (NURING-41)"],
+        ["pool", "a burst leaves no buffer on an idle slot and one cached a live connection, 64, and steady responses allocate none (NURING-41)"],
         ["shutpool", "1,000 one-byte writes, each behind a repeated shutdown, hold at most five pool buffers (NURING-43)"],
         ["bigsend", "steady 64 KiB responses leave as one SEND per chained pool buffer and allocate nothing after a warm-up, a shutdown's included (NURING-51)"],
         ["netwrite", "netWrite2 through runtime-net.c's ring slots, and three back-to-back netWrites, each leave as one SEND (NURING-40)"],
@@ -20720,6 +21897,337 @@ if (dealtHere("runtimeChecks")) {
           continue
         }
         check(`uring: runtime-uring.c ${mode}: ${what}`, run.status === 0, `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}`)
+      }
+      // The slot handle layout (runtime-net.c, "Slot handles"; NURING-54):
+      // a harness written here includes runtime-net.c and decodes handles of
+      // a set it lays out by hand, with no kernel. Each ring's conns array is
+      // 1,024 wide whatever the set's `slots`, so a slot field past `slots`
+      // reads a live entry of the harness's own and only nr_decode's
+      // `sl >= slots` refusal answers it NULL.
+      {
+        const src = path.join(buildDir, "ring-decode-test.c")
+        fs.writeFileSync(
+          src,
+          String.raw`#include "runtime-net.c"
+#define FAIL(...) do { printf(__VA_ARGS__); printf("\n"); return 1; } while (0)
+int32_t nish_signal_fd_made(void) { return -1; }
+void nish_signal_fd_closing(int32_t fd) { (void)fd; }
+static struct nr_conn wide[1024];
+int main(void) {
+  static struct nr_set S;
+  nr_layout(&S, 1000);
+  if (S.sbits != 10 || S.rbits != 20 || S.gmask != 1023) FAIL("1000 slots: S %d, B %d, G-1 %u", S.sbits, S.rbits, S.gmask);
+  S.conns[3] = wide;
+  nr_sets[0] = &S;
+  nr_nsets = 1;
+  for (int i = 0; i < 1024; i++) { wide[i].open = 1; wide[i].gen = 7; }
+  struct nr_set *s; int32_t ring, slot;
+  int32_t last = nr_encode(&S, 0, 3, 999);
+  if (nr_decode(last, &s, &ring, &slot) != &wide[999] || ring != 3 || slot != 999) FAIL("the last slot, 999 of 1000, does not round-trip");
+  for (uint32_t sl = 1000; sl < 1024; sl++) {
+    int32_t forged = NR_BASE + (3 << 20) + (int32_t)(sl | 7u << 10);
+    if (nr_decode(forged, &s, &ring, &slot)) FAIL("slot field %u of a 1000-slot ring decodes", sl);
+  }
+  if (nr_decode(NR_BASE + (4 << 20) + (int32_t)(999 | 7u << 10), &s, &ring, &slot)) FAIL("a handle naming ring 4, which has no table, decodes");
+  wide[999].gen = 8;
+  if (nr_decode(last, &s, &ring, &slot)) FAIL("a handle of the slot's last generation decodes");
+  wide[999].gen = 7 + 1024;
+  if (nr_decode(last, &s, &ring, &slot) != &wide[999]) FAIL("the generation does not cycle at G = 1024");
+  if (nr_decode(last, &s, &ring, &slot) != &wide[999] || ring != 3 || slot != 999) FAIL("a handle does not decode twice");
+  wide[999].gen++;
+  if (nr_decode(last, &s, &ring, &slot)) FAIL("a handle decodes after its slot was reused");
+  wide[999].gen--;
+  wide[999].open = 0;
+  if (nr_decode(last, &s, &ring, &slot)) FAIL("a handle decodes after its slot closed");
+  wide[999].open = 1;
+  wide[999].lingering = 1;
+  if (nr_decode(last, &s, &ring, &slot)) FAIL("a handle decodes while its slot lingers");
+  wide[999].lingering = 0;
+  S.dead = 1;
+  if (nr_decode(last, &s, &ring, &slot)) FAIL("a handle decodes after its set died");
+  S.dead = 0;
+  if (nr_decode(last, &s, &ring, &slot) != &wide[999]) FAIL("a handle is lost to a refused decode");
+  for (uint32_t g = 0; g < 4096; g += 333) {
+    wide[5].gen = g;
+    if (nr_encode(&S, 0, 3, 5) != NR_BASE + (3 << 20) + (int32_t)(5 | (g % 1024) << 10)) FAIL("1000 slots: gen %u encodes off the layout", g);
+  }
+  static struct nr_set W;
+  nr_layout(&W, 20000);
+  if (W.sbits != 15 || W.rbits != 21 || W.gmask != 63) FAIL("20000 slots: S %d, B %d, G-1 %u", W.sbits, W.rbits, W.gmask);
+  static struct nr_set P;
+  nr_layout(&P, 1024);
+  if (P.sbits != 10 || P.rbits != 20 || P.gmask != 1023) FAIL("1024 slots: S %d, B %d, G-1 %u", P.sbits, P.rbits, P.gmask);
+  nr_layout(&P, 65536);
+  if (P.sbits != 16 || P.rbits != 22 || P.gmask != 63) FAIL("65536 slots: S %d, B %d, G-1 %u", P.sbits, P.rbits, P.gmask);
+  nr_layout(&P, 1);
+  if (P.sbits != 0 || P.rbits != 20 || P.gmask != (1u << 20) - 1) FAIL("1 slot: S %d, B %d, G-1 %u", P.sbits, P.rbits, P.gmask);
+  printf("ok\n");
+  return 0;
+}
+`
+        )
+        const exe = path.join(buildDir, "ring-decode-test")
+        const built = spawnSync("clang", ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-Wno-unused-function", src, "runtime/runtime-uring.c", "-Iruntime", "-o", exe], { cwd: root, encoding: "utf8" })
+        const run = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8" }) : null
+        check(
+          "uring: a ring of 1,000 slots lays its handles out by shift and mask: slot 999 round-trips, a slot field of 1,000 to 1,023 is refused, a handle naming a ring with no table is refused, a stale generation is refused, a handle is refused once its slot is reused, closed or lingering or its set dies, and G is 1,024 (64 at 20,000 and 65,536 slots)",
+          run !== null && run.status === 0 && run.stdout === "ok\n",
+          built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
+        )
+      }
+      // An empty ring is not serviced (runtime-uring.c, `ur_has_work`;
+      // NURING-54): a harness that includes runtime-uring.c, built with
+      // -finstrument-functions, counts entries to `ur_service`. 100 waits of
+      // timeout 0 on an idle set must service no ring and leave the set's
+      // descriptor unreadable, and a byte a client sends must still arrive
+      // through waits of timeout 0 alone.
+      {
+        const src = path.join(buildDir, "ring-idle-test.c")
+        fs.writeFileSync(
+          src,
+          String.raw`#define _GNU_SOURCE
+#include "runtime-uring.c"
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <poll.h>
+#include <stdio.h>
+static int cq_services;
+__attribute__((no_instrument_function)) void __cyg_profile_func_enter(void *fn, void *site) {
+  (void)site;
+  if (fn == (void *)ur_service) cq_services++;
+}
+__attribute__((no_instrument_function)) void __cyg_profile_func_exit(void *fn, void *site) { (void)fn; (void)site; }
+#define FAIL(...) do { printf(__VA_ARGS__); printf("\n"); return 1; } while (0)
+int main(void) {
+  int l = socket(AF_INET, SOCK_STREAM, 0);
+  struct sockaddr_in a = {0};
+  a.sin_family = AF_INET;
+  a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  socklen_t al = sizeof a;
+  if (l < 0 || bind(l, (struct sockaddr *)&a, sizeof a) != 0 || listen(l, 8) != 0 || getsockname(l, (struct sockaddr *)&a, &al) != 0) FAIL("listener");
+  struct nish_uring_set *s;
+  struct nish_uring_opts o = {8, 1, 0, 0, 0, 0, 0};
+  int rc = nish_uring_open(&s, l, &o);
+  if (rc < 0) { printf("skip: no ring (%d)\n", rc); return 0; }
+  struct nish_uring_event ev[16];
+  for (int i = 0; i < 4; i++) (void)nish_uring_wait(s, 0, ev, 16);
+  int before = cq_services;
+  for (int i = 0; i < 100; i++) if (nish_uring_wait(s, 0, ev, 16) != 0) FAIL("an idle set answers an event");
+  int idle = cq_services - before;
+  struct pollfd q = {nish_uring_fd(s), POLLIN, 0};
+  if (poll(&q, 1, 0) != 0) FAIL("the set's descriptor is readable after 100 idle waits");
+  int c = socket(AF_INET, SOCK_STREAM, 0);
+  if (c < 0 || connect(c, (struct sockaddr *)&a, sizeof a) != 0 || write(c, "x", 1) != 1) FAIL("client");
+  int accepted = 0, data = 0;
+  for (int i = 0; i < 2000 && !data; i++) {
+    int n = nish_uring_wait(s, 0, ev, 16);
+    for (int k = 0; k < n; k++) {
+      if (ev[k].kind == 1) accepted = 1;
+      if (ev[k].kind == 2 && ev[k].res == 1 && ev[k].data[0] == 'x') data = 1;
+    }
+    if (!data) usleep(1000);
+  }
+  if (!accepted || !data) FAIL("a byte sent to a set polled only with timeout 0 is not taken (accepted %d)", accepted);
+  if (cq_services == before + idle) FAIL("the client's ring was never serviced");
+  if (idle != 0) FAIL("100 waits of timeout 0 on an idle set service a ring %d times", idle);
+  printf("ok\n");
+  return 0;
+}
+`
+        )
+        const exe = path.join(buildDir, "ring-idle-test")
+        const built = spawnSync("clang", ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-Wno-unused-function", "-finstrument-functions", src, "-Iruntime", "-o", exe], { cwd: root, encoding: "utf8" })
+        const run = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 60000 }) : null
+        if (run && run.status === 0 && run.stdout.startsWith("skip:")) skip(`uring: an idle set's wait of timeout 0: ${run.stdout.trim()}`)
+        else
+          check(
+            "uring: 100 waits of timeout 0 on an idle set service no ring and leave its descriptor unreadable, and a byte a client sends is still taken by waits of timeout 0 alone",
+            run !== null && run.status === 0 && run.stdout === "ok\n",
+            built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
+          )
+      }
+      // The send-record free list follows the ring's live connections
+      // (runtime-uring.c, `ur_pool_cap`; NURING-41): one cached record a live
+      // connection, never fewer than UR_SENDPOOL_MIN (32) nor more than
+      // UR_SENDPOOL_MAX (1,024), and a close frees what the list holds past
+      // the new cap. The harness reuses tests/runtime/uring-test.c's helpers:
+      // 100 clients each take a record in one burst, all 100 come back to the
+      // list, then closing 60 slots leaves 40 cached and closing 30 more
+      // leaves the floor of 32.
+      {
+        const src = path.join(buildDir, "ring-poolcap-test.c")
+        fs.writeFileSync(
+          src,
+          String.raw`#define main uring_test_main
+#include "${path.join(root, "tests/runtime/uring-test.c")}"
+#undef main
+#define PC_CLIENTS 100
+static int closes(struct nish_uring_set *s, const int *ring, const int *slot, int from, int to) {
+  long long deadline = now_ms() + 10000;
+  for (int c = from; c < to; c++) {
+    int rc;
+    while ((rc = nish_uring_close(s, ring[c], slot[c])) == -EAGAIN) {
+      if (now_ms() > deadline) return fail("a close was refused");
+      struct nish_uring_event ev[EVENTS_MAX];
+      if (nish_uring_wait(s, 0, ev, EVENTS_MAX) < 0) return fail("wait");
+    }
+    if (rc != 0) return fail("a close answered an error");
+  }
+  return 0;
+}
+int main(void) {
+  struct ur_ring fake;
+  memset(&fake, 0, sizeof fake);
+  uint32_t want[][2] = {{0, 32}, {10, 32}, {32, 32}, {33, 33}, {100, 100}, {1024, 1024}, {5000, 1024}};
+  for (unsigned i = 0; i < sizeof want / sizeof want[0]; i++) {
+    fake.live = want[i][0];
+    if (ur_pool_cap(&fake) != want[i][1]) {
+      printf("ur_pool_cap at %u live answers %u, not %u\n", want[i][0], ur_pool_cap(&fake), want[i][1]);
+      return 1;
+    }
+  }
+  int p = nish_uring_probe();
+  if (p < 0) { printf("skip: no ring (%d)\n", p); return 0; }
+  alarm(120);
+  struct nish_uring_set *s;
+  int l, fd[PC_CLIENTS], ring[PC_CLIENTS], slot[PC_CLIENTS];
+  struct sockaddr_in a;
+  if (inproc_open(PC_CLIENTS, &s, &l, &a) != 0) return 1;
+  for (int c = 0; c < PC_CLIENTS; c++)
+    if (move_accept(s, c, &a, &fd[c], &ring[c], &slot[c]) != 0) return 1;
+  static uint8_t out[CO_HEAD + CO_BODY], in[CO_HEAD + CO_BODY];
+  for (int c = 0; c < PC_CLIENTS; c++) {
+    for (int i = 0; i < CO_HEAD + CO_BODY; i++) out[i] = pattern(c, i);
+    if (nish_uring_send(s, ring[c], slot[c], out, CO_HEAD) != CO_HEAD ||
+        nish_uring_send(s, ring[c], slot[c], out + CO_HEAD, CO_BODY) != CO_BODY)
+      return fail("a burst send was refused");
+  }
+  for (int c = 0; c < PC_CLIENTS; c++) {
+    if (drain_slot(s, ring[c], slot[c]) != 0) return 1;
+    for (int i = 0; i < CO_HEAD + CO_BODY; i++) out[i] = pattern(c, i);
+    if (read_all(fd[c], in, sizeof in) != 0 || memcmp(in, out, sizeof in) != 0) return fail("a burst response did not arrive in order");
+  }
+  struct nish_uring_stats st;
+  nish_uring_stats(s, &st);
+  if (st.pool_held != 0 || st.pool_cached != PC_CLIENTS) {
+    printf("after a burst on 100 live connections: %ld held, %ld cached, not 0 and 100\n", (long)st.pool_held, (long)st.pool_cached);
+    return 1;
+  }
+  if (closes(s, ring, slot, 0, 60) != 0) return 1;
+  nish_uring_stats(s, &st);
+  if (st.pool_cached != 40) { printf("closing 60 of 100 leaves %ld cached, not 40\n", (long)st.pool_cached); return 1; }
+  if (closes(s, ring, slot, 60, 90) != 0) return 1;
+  nish_uring_stats(s, &st);
+  if (st.pool_cached != 32) { printf("closing 30 more leaves %ld cached, not 32\n", (long)st.pool_cached); return 1; }
+  nish_uring_destroy(s);
+  for (int c = 0; c < PC_CLIENTS; c++) close(fd[c]);
+  close(l);
+  printf("ok\n");
+  return 0;
+}
+`
+        )
+        const exe = path.join(buildDir, "ring-poolcap-test")
+        const built = spawnSync("clang", ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-Wno-unused-function", src, "runtime/runtime-net.c", "-Iruntime", "-o", exe], { cwd: root, encoding: "utf8" })
+        const run = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 120000 }) : null
+        if (run && run.status === 0 && run.stdout.startsWith("skip:")) skip(`uring: the send-record free list's cap: ${run.stdout.trim()}`)
+        else
+          check(
+            "uring: a ring's send-record free list keeps one record a live connection within 32 to 1,024: 100 after a burst on 100 connections, 40 once 60 close, 32 once 30 more close",
+            run !== null && run.status === 0 && run.stdout === "ok\n",
+            built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
+          )
+      }
+      // A send the kernel still holds at close comes back later, through
+      // ur_complete's stale branch into ur_release, after the close has
+      // lowered the ring's live count (NURING-41). Four clients never read,
+      // so each slot's head send waits on a full socket while most of 16 MiB
+      // queues behind it; closing all four returns the queued records to a
+      // list already at the floor of 32, and the four cancelled heads arrive
+      // after that. ur_release's cap must free them: with its test replaced
+      // by `if (1)` the list ends at 36.
+      {
+        const src = path.join(buildDir, "ring-poolcap-late-test.c")
+        fs.writeFileSync(
+          src,
+          String.raw`#define main uring_test_main
+#include "${path.join(root, "tests/runtime/uring-test.c")}"
+#undef main
+#define LT_CLIENTS 4
+#define LT_BYTES (16 << 20)
+int main(void) {
+  int p = nish_uring_probe();
+  if (p < 0) { printf("skip: no ring (%d)\n", p); return 0; }
+  alarm(120);
+  struct nish_uring_set *s;
+  int l, fd[LT_CLIENTS], ring[LT_CLIENTS], slot[LT_CLIENTS];
+  struct sockaddr_in a;
+  if (inproc_open(LT_CLIENTS, &s, &l, &a) != 0) return 1;
+  for (int c = 0; c < LT_CLIENTS; c++) {
+    if (move_accept(s, c, &a, &fd[c], &ring[c], &slot[c]) != 0) return 1;
+    int small = 4096;
+    (void)setsockopt(fd[c], SOL_SOCKET, SO_RCVBUF, &small, sizeof small);
+  }
+  static uint8_t out[LT_BYTES];
+  memset(out, 'x', sizeof out);
+  for (int c = 0; c < LT_CLIENTS; c++)
+    if (nish_uring_send(s, ring[c], slot[c], out, LT_BYTES) != LT_BYTES) return fail("a send was refused");
+  /* Let the heads go to the kernel and the sockets fill. */
+  for (int i = 0; i < 20; i++) {
+    struct nish_uring_event ev[EVENTS_MAX];
+    if (nish_uring_wait(s, 10, ev, EVENTS_MAX) < 0) return fail("wait");
+  }
+  for (int c = 0; c < LT_CLIENTS; c++)
+    if (nish_uring_queued(s, ring[c], slot[c]) <= 0) {
+      /* A host whose socket buffers take 16 MiB leaves nothing for the close to catch. */
+      printf("skip: a slot's sends all went before the close\n");
+      return 0;
+    }
+  long long deadline = now_ms() + 10000;
+  for (int c = 0; c < LT_CLIENTS; c++) {
+    int rc;
+    while ((rc = nish_uring_close(s, ring[c], slot[c])) == -EAGAIN) {
+      if (now_ms() > deadline) return fail("a close was refused");
+      struct nish_uring_event ev[EVENTS_MAX];
+      if (nish_uring_wait(s, 0, ev, EVENTS_MAX) < 0) return fail("wait");
+    }
+    if (rc != 0) return fail("a close answered an error");
+  }
+  struct nish_uring_stats st;
+  nish_uring_stats(s, &st);
+  if (st.pool_held != LT_CLIENTS) {
+    printf("after the closes the kernel holds %ld records, not %d\n", (long)st.pool_held, LT_CLIENTS);
+    return 1;
+  }
+  deadline = now_ms() + 10000;
+  while (st.pool_held > 0) {
+    if (now_ms() > deadline) { printf("%ld sends never came back\n", (long)st.pool_held); return 1; }
+    struct nish_uring_event ev[EVENTS_MAX];
+    if (nish_uring_wait(s, 10, ev, EVENTS_MAX) < 0) return fail("wait");
+    nish_uring_stats(s, &st);
+  }
+  if (st.pool_cached != 32) {
+    printf("the late completions leave %ld cached, not the floor of 32\n", (long)st.pool_cached);
+    return 1;
+  }
+  nish_uring_destroy(s);
+  for (int c = 0; c < LT_CLIENTS; c++) close(fd[c]);
+  close(l);
+  printf("ok\n");
+  return 0;
+}
+`
+        )
+        const exe = path.join(buildDir, "ring-poolcap-late-test")
+        const built = spawnSync("clang", ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-Wno-unused-function", src, "runtime/runtime-net.c", "-Iruntime", "-o", exe], { cwd: root, encoding: "utf8" })
+        const run = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 120000 }) : null
+        if (run && run.status === 0 && run.stdout.startsWith("skip:")) skip(`uring: a send completing after its close: ${run.stdout.trim()}`)
+        else
+          check(
+            "uring: four sends the kernel still holds at close complete afterwards and are freed past the cap, leaving the free list at its floor of 32, not 36",
+            run !== null && run.status === 0 && run.stdout === "ok\n",
+            built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
+          )
       }
     }
   }
@@ -21515,6 +23023,11 @@ if (dealtHere("simd")) {
   const cpuHasSha =
     (process.arch === "x64" && cpuFeatures.has("sha_ni") && cpuFeatures.has("sse4_1") && cpuFeatures.has("ssse3")) ||
     (process.arch === "arm64" && cpuFeatures.has("sha2"))
+  /** Whether /proc/cpuinfo names the instructions runtime-sha256.c's AVX2 body runs on. */
+  const cpuHasShaAvx2 =
+    process.arch === "x64" && cpuFeatures.has("avx2") && cpuFeatures.has("bmi1") && cpuFeatures.has("bmi2")
+  /** Whether a program with NISH_SHA256 unset should call runtime-sha256.c's kernel, on either body. */
+  const cpuRunsShaKernel = cpuHasSha || cpuHasShaAvx2
   /** The modules of tests/link/<program>, or of `source`, compiled into a directory of their own, or none with the reason. */
   const compileLinkModules = (program, dir, flags, source = path.join("tests", "link", program, "main.ts")) => {
     const r = spawnNish([source, "-o", `${dir}${path.sep}`, ...flags], {
@@ -21611,24 +23124,28 @@ if (dealtHere("simd")) {
     }
 
     // runtime/runtime-sha256.c runs SHA-256's block on SHA-NI or the ARMv8 SHA-256
-    // instructions, in place of std/crypto/sha256.ts's `sha256Compress`, by what the CPU
-    // has. tests/simd/sha256.c includes the file and holds the kernel to FIPS 180-4's
-    // block function written out word by word -- NIST's digests first, then 20,000
-    // seeded blocks at random offsets and the guard's every edge -- and checks
+    // instructions, or on AVX2 and BMI2 on an x86-64 without SHA-NI, in place of
+    // std/crypto/sha256.ts's `sha256Compress`, by what the CPU has. tests/simd/sha256.c
+    // includes the file and holds each body this CPU runs to FIPS 180-4's block
+    // function written out word by word -- NIST's digests first, then 20,000 seeded
+    // blocks at random offsets and the guard's every edge -- and checks
     // `nish_sha256_hw` under each `NISH_SHA256`. As with AES, /proc/cpuinfo's word
-    // decides whether the line must name the path.
+    // decides whether the line must name each path.
     const shaSaid = agree(`sha256 native ${process.arch}`, [], path.join(simdDir, "sha256"), native, "tests/simd/sha256.c")
     const wantSha = cpuHasSha ? (process.arch === "x64" ? "sha-ni" : "armv8-sha2") : null
+    /** Whether the summary line names `name` among the paths it ran, before any SKIPPED note. */
+    const shaRanPath = (name) => new RegExp(`cases agree across (?:[\\w-]+ and )*${name}(?: and [\\w-]+)*[ ;]`).test(shaSaid)
     if (wantSha === null) {
       skip(
         `simd: sha256: /proc/cpuinfo names no SHA-256 instructions for ${process.platform}-${process.arch}, so no kernel path is required to run`
       )
     } else {
-      check(
-        `simd: sha256 ran the ${wantSha} path, which /proc/cpuinfo says this CPU has`,
-        new RegExp(`cases agree across ${wantSha};`).test(shaSaid),
-        shaSaid
-      )
+      check(`simd: sha256 ran the ${wantSha} path, which /proc/cpuinfo says this CPU has`, shaRanPath(wantSha), shaSaid)
+    }
+    if (process.arch === "x64" && !cpuHasShaAvx2) {
+      skip(`simd: sha256: /proc/cpuinfo names no AVX2 and BMI2 for ${process.platform}-x64, so the avx2 path is not required to run`)
+    } else if (process.arch === "x64") {
+      check(`simd: sha256 ran the avx2 path, which /proc/cpuinfo says this CPU has`, shaRanPath("avx2"), shaSaid)
     }
 
     // WP38 S10: runtime/runtime-chacha20.c runs ChaCha20's keystream eight blocks at
@@ -22526,7 +24043,7 @@ if (dealtHere("simd")) {
   // The constant-time reading of runtime/runtime-aes.c and runtime-sha256.c
   // (tests/ct-asm-runtime.js): every kernel function's `clang -O2` assembly, for x86-64
   // and aarch64, holds no branch on a secret, no call, no load or store at a secret
-  // address and no divide of one, and reads at least one loop branch; tests/simd/aes-leaky.c's two leaks are each refused.
+  // address and no divide of one, and reads at least one loop branch, a callee's loops with their labels; tests/simd/aes-leaky.c's three leaks are each refused.
   if (!only || "ct_asm constant time assembly runtime-aes runtime-sha256".includes(only)) {
     if (!HAS_CLANG) {
       skip("ct_asm: no clang to compile runtime-aes.c and runtime-sha256.c to assembly")
@@ -23093,7 +24610,15 @@ if (dealtHere("simd")) {
           `--- NISH_SHA256 unset (exit ${hw.status})\n${hw.stdout}${hw.stderr}--- NISH_SHA256=soft (exit ${soft.status})\n${soft.stdout}${soft.stderr}`
         )
         check(`sha256 kernel: ${program} under NISH_SHA256=soft calls no kernel`, calls(soft) === 0, soft.stderr)
-        if (cpuHasSha) {
+        if (cpuHasShaAvx2) {
+          const avx2 = spawnSync(exe, [], { encoding: "utf8", env: { ...unset, NISH_SHA256: "avx2" } })
+          check(
+            `sha256 kernel: ${program} under NISH_SHA256=avx2 calls the kernel and prints its expected.out`,
+            avx2.status === 0 && avx2.stdout === want && (calls(avx2) ?? 0) > 0,
+            `exit ${avx2.status}\n${avx2.stdout}${avx2.stderr}`
+          )
+        }
+        if (cpuRunsShaKernel) {
           check(
             `sha256 kernel: ${program} with NISH_SHA256 unset calls the kernel, which /proc/cpuinfo says this CPU runs`,
             (calls(hw) ?? 0) > 0,
@@ -23101,7 +24626,7 @@ if (dealtHere("simd")) {
           )
         } else {
           check(
-            `sha256 kernel: ${program} with NISH_SHA256 unset calls no kernel on a CPU /proc/cpuinfo names no SHA-256 instructions for`,
+            `sha256 kernel: ${program} with NISH_SHA256 unset calls no kernel on a CPU /proc/cpuinfo names neither SHA-256 instructions nor AVX2 and BMI2 for`,
             calls(hw) === 0,
             hw.stderr
           )
@@ -23337,8 +24862,9 @@ if (dealtHere("simd")) {
         for (const [mode, want] of Object.entries(wants)) {
           const expectedLines = `${want(rng()).join("\n")}\n`
           for (const { setting, env, kernel } of [
-            { setting: "unset", env: unset, kernel: cpuHasSha },
+            { setting: "unset", env: unset, kernel: cpuRunsShaKernel },
             { setting: "soft", env: { ...unset, NISH_SHA256: "soft" }, kernel: false },
+            ...(cpuHasShaAvx2 ? [{ setting: "avx2", env: { ...unset, NISH_SHA256: "avx2" }, kernel: true }] : []),
           ]) {
             const r = spawnSync(diffExe, [mode], { encoding: "utf8", env, maxBuffer: 1 << 26 })
             const n = calls(r)
@@ -27597,7 +29123,9 @@ if (dealtHere("cliChecks")) {
         'import { Secret, secret, wipe } from "nish:secret";\n' +
           "const make = (): Result<u8[], string> => {\n" +
           "  const out: u8[] = new Array<u8>(32);\n" +
-          "  crypto.getRandomValues(out);\n" +
+          "  if (crypto.getRandomValues(out).isErr()) {\n" +
+          '    return Err("no entropy");\n' +
+          "  }\n" +
           "  return Ok(out);\n" +
           "};\n" +
           "const use = (): Result<i32, string> => {\n" +
@@ -28528,7 +30056,7 @@ if (dealtHere("cliChecks")) {
       "zlib-each":
         "std/compress/deflate.ts:909:14: layout: Deflater (std): 3 no saving that pays: ZlibCompressor saves 8 → 4, not Deflater itself, 264 → 264 bytes",
       "request-slot":
-        "std/net/http-server.ts:246:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 224 → 224 bytes",
+        "std/net/http-server.ts:247:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 224 → 224 bytes",
     }
     for (const [base, want] of Object.entries(holderWant)) {
       const file = `tests/layout/compact-bench/${base}.ts`
@@ -30602,6 +32130,13 @@ if (dealtHere("releaseChecks")) {
         "`pop` is `T` here and `T | undefined` in lib.es5 (see runtime/nish.d.ts)",
       ],
       [
+        "cg_sec_element_store_moves.ts",
+        // The same `pop` divergence: CG-14 stores into a field of the popped
+        // element while the right side pushes, which is the store that must be
+        // dropped, so the case writes `ps.pop().x = ...`, TS2532 in lib.es5.
+        "`pop` is `T` here and `T | undefined` in lib.es5 (see runtime/nish.d.ts)",
+      ],
+      [
         "arr_typed_push_pop.ts",
         // WP33 R2: the case pins that a `Float64Array` flowing into an `f64[]`
         // binding may be pushed there, which is exactly the assignment lib.es5
@@ -30646,6 +32181,53 @@ if (dealtHere("releaseChecks")) {
       [
         "ffi_buffer_counted_by_panic.ts",
         "`CountedBy` is declared by the program's own `.d.ts` (checked below with one)",
+      ],
+      [
+        "failure_core_readonly.ts",
+        // WP67 S1: the negative pins that an error's `message` is readonly
+        // (its `.err`); tsc refuses the assignment too, with TS2540.
+        "a negative: assigning an error's readonly `message`, refused by tsc as by nish (TS2540)",
+      ],
+      [
+        "failure_core_wrap.ts",
+        // WP67 S1 (Decided Q1): `e.wrap(...)` on any error value is nish's
+        // spelling; runtime/nish.d.ts can declare `wrap` only on `Failure`, and
+        // `Failure.from` is the spelling both accept (failure_core_from_class).
+        "`wrap` on a non-`Failure` error is nish-only; `Failure.from` is the portable spelling (docs/LANGUAGE.md)",
+      ],
+      [
+        "failure_core_generic_wrap.ts",
+        // WP67 S1: the same divergence as failure_core_wrap, inside a generic
+        // function (`why.wrap(code, ...)` on a `string`), so each instance's
+        // code is checked; tsc knows `wrap` and `wrapPublic` only on `Failure`.
+        "`wrap`/`wrapPublic` on a `string` in a generic is nish-only, as in failure_core_wrap (docs/LANGUAGE.md)",
+      ],
+      [
+        "failure_core_generic_from.ts",
+        // WP67 S1: nish refuses a union bound (`<E extends Error | string>`),
+        // so the generic's `E` is unconstrained; tsc's `Failure.from` takes
+        // `Error | string` and refuses a bare `E` (TS2345).
+        "`Failure.from` of an unconstrained `E`: nish checks each instantiation, tsc wants the `Error | string` bound nish refuses",
+      ],
+      [
+        "failure_query_has_code.ts",
+        // WP67 S2: `e.hasCode(code)` on any error, a string or an enum is
+        // nish's; lib's `Error` cannot gain a method, so runtime/nish.d.ts
+        // declares `hasCode` only on `Failure`, as with failure_core_wrap.
+        "`hasCode` on a non-`Failure` error, a string or an enum is nish-only (docs/LANGUAGE.md)",
+      ],
+      [
+        "failure_query_generic.ts",
+        // WP67 S2: the generic bodies type-check under tsc; `main`'s
+        // `db.hasCode` on a class error is the same divergence as above.
+        "`hasCode` on a non-`Failure` error is nish-only, as in failure_query_has_code (docs/LANGUAGE.md)",
+      ],
+      [
+        "failure_query_chain_limit.ts",
+        // WP67 S2: the walk's cap and cycle stop are read through `hasCode`
+        // on an `Error`-typed chain and on a user class in a cycle, the same
+        // divergence as above.
+        "`hasCode` on a non-`Failure` error is nish-only, as in failure_query_has_code (docs/LANGUAGE.md)",
       ],
     ])
     // The cases whose clauses fall through on purpose, checked in a project
@@ -38178,7 +39760,7 @@ if (!only || "net_ring".includes(only)) {
     }
     // Answers false when it skipped. `mustRun` makes "rings refused" a
     // failure: the run it twins made rings on this kernel.
-    const ring = (name, sub, file, limit, count, mode, want, flags = [], suffix = "", mustRun = false) => {
+    const ring = (name, sub, file, limit, count, mode, want, flags = [], suffix = "", mustRun = false, env = {}) => {
       if (!(room >= limit)) {
         skip(`${name}: the hard descriptor limit here is ${hard.stdout.trim()}, under the ${limit} the check sets`)
         return false
@@ -38190,6 +39772,7 @@ if (!only || "net_ring".includes(only)) {
           : spawnSync(process.execPath, [client, b.exe, String(limit), String(count), mode], {
               encoding: "utf8",
               timeout: 180000,
+              env: { ...process.env, ...env },
             })
       if (!mustRun && r !== null && r.status === 2 && r.stdout.includes("rings refused: ")) {
         skip(`${name}: this kernel refuses io_uring (${r.stdout.trim().split("\n").pop()})`)
@@ -38210,6 +39793,22 @@ if (!only || "net_ring".includes(only)) {
       3000,
       "echo",
       "served 3000 connections with fewer than 64 descriptors\n"
+    )
+    // NET_LISTEN_RING_SPREAD (NURING-57): the same 3,000 connections through
+    // eight SO_REUSEPORT listeners of the port, each a queue the set accepts
+    // from, still in fewer than 64 descriptors.
+    ring(
+      "net_ring: a NET_LISTEN_RING_SPREAD listener accepts from its eight listeners and serves 3,000 connections with fewer than 64 descriptors (NURING-57)",
+      "net_ring_beyond_limit",
+      "echo.ts",
+      1024,
+      3000,
+      "echo",
+      "served 3000 connections with fewer than 64 descriptors\n",
+      [],
+      "",
+      false,
+      { NET_RING_SPREAD: "1" }
     )
     // The stats dump (runtime-net.c, NISH_URING_STATS): `echo.ts` again,
     // driven by a client written here, which reads the server's stderr. Once
@@ -38532,8 +40131,13 @@ server.on("exit", (code, sig) => {
     // epoll fails the program. Its exit status is the verdict: 2 says rings
     // were refused, 3 that the kernel takes no filter, 4 that its io_uring has
     // no IORING_FEAT_EXT_ARG, each a counted skip. `batch.ts signal` adds
-    // signalFd() to the loop, asks for 256 events with a maxWaitMs of 5,000,
-    // and a SIGTERM sent 300 ms in must end the wait within 2,500 ms.
+    // signalFd() to the loop, asks for 256 events with a maxWaitMs of
+    // INT32_MAX, and a SIGTERM sent 300 ms in must end the wait within
+    // 2,500 ms. It runs with `polltimeout.c` preloaded, which exits 6 on a
+    // poll(2) timeout below -1: nr_batch's slice once summed an int
+    // `max_wait_ms + 7`, which wraps there to a slice of -268,435,455, and
+    // poll(2) takes a negative timeout as no bound, so only the signal ended
+    // that wait.
     const noepoll = path.join(dir, "noepoll")
     const ne = known
       ? spawnSync("clang", ["-O1", "-o", noepoll, path.join(linkDir, "net_ring_batch", "noepoll.c")], {
@@ -38556,15 +40160,23 @@ server.on("exit", (code, sig) => {
         br === null ? `does not build\n${shown(bb.exe === null ? bb.c : ne)}` : `signal ${br.signal}\n${shown(br)}`
       )
     }
-    const sr = bb.exe === null ? null : spawnSync(bb.exe, ["signal"], { encoding: "utf8", timeout: 60000 })
-    const sigName = "net_ring: a SIGTERM ends a pollWaitBatch for 256 events long before its maxWaitMs"
+    const polltimeout = path.join(dir, "polltimeout.so")
+    const pt = spawnSync("clang", ["-O1", "-shared", "-fPIC", "-o", polltimeout, path.join(linkDir, "net_ring_batch", "polltimeout.c"), "-ldl"], {
+      encoding: "utf8",
+    })
+    const sr =
+      bb.exe === null || pt.status !== 0
+        ? null
+        : spawnSync(bb.exe, ["signal"], { encoding: "utf8", timeout: 60000, killSignal: "SIGKILL", env: { ...process.env, LD_PRELOAD: polltimeout } })
+    const sigName =
+      "net_ring: a SIGTERM ends a pollWaitBatch for 256 events with a maxWaitMs of INT32_MAX in time, and its slices hand poll(2) no negative timeout"
     if (sr !== null && sr.status === 2) {
       skip(`${sigName}: the kernel refused rings`)
     } else {
       check(
         sigName,
         sr !== null && sr.status === 0 && sr.stdout.includes("signal: SIGTERM ended a wait for 256 after "),
-        sr === null ? `does not build\n${shown(bb.c)}` : `signal ${sr.signal}\n${shown(sr)}`
+        sr === null ? `does not build\n${shown(bb.exe === null ? bb.c : pt)}` : `signal ${sr.signal}\n${shown(sr)}`
       )
     }
     // `batch.ts apart`: a wait for 8 with a maxWaitMs of 3,000 on a loop no
@@ -38792,14 +40404,15 @@ if (!only || "net_handler_batch".includes(only)) {
 // it. run.sh builds ring-base from base-source.sh's copy, which drops the
 // lines between `bench:batch begin` and `end`. The seed (0.45.1) is such a
 // compiler: it must build the copy, and run.sh must build ring-base from it
-// and not ask ring-base for a `batch` line.
+// and not ask ring-base or its byte-identical ring-base-copy for a `batch`
+// line.
 if (!only || "handler-ring base".includes(only)) {
   const seedBin = path.join(root, "build", "seed", "bin", "nish")
   const runSh = fs.readFileSync(path.join(root, "bench", "handler-ring", "run.sh"), "utf8")
   check(
     "handler-ring: run.sh builds ring-base from base-source.sh's copy and asks only its own builds for a batch line",
     /bash "\$root\/bench\/handler-ring\/base-source\.sh" "\$out\/server-base\.ts"/.test(runSh) &&
-      /if \[ "\$kind" != ring-base \] && ! grep -q "\^batch/.test(runSh),
+      /if \[ "\$kind" != ring-base \] && \[ "\$kind" != ring-base-copy \] && ! grep -q "\^batch/.test(runSh),
     "run.sh's base build or its batch check moved; this check reads both"
   )
   if (!HAS_CLANG || !fs.existsSync(seedBin)) {
@@ -45563,6 +47176,11 @@ if (selects("ci-scope", "ci.yml")) {
     postgres: on(["tests/postgres/live/run.mjs"]),
     gfx_macos: on(["runtime/gfx/nish-gfx.c"]),
   }
+  // std/gfx and nish/page/gfx are the Metal row's own paths too: their
+  // sprites example draws there.
+  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs"].filter(
+    (f) => on([f]).lanes.gfx_macos !== true
+  )
   const ownPathWrong = Object.entries(ownPath).filter(
     ([lane, r]) => r.lanes[lane] !== true || r.deferred.includes(lane) || r.rows !== "native"
   )
@@ -45574,6 +47192,7 @@ if (selects("ci-scope", "ci.yml")) {
       deferred.every((l) => srcByReads.lanes[l] === true) &&
       srcDecision.deferred.join() === deferred.join() &&
       ownPathWrong.length === 0 &&
+      gfxOwn.length === 0 &&
       simdOnly.lanes.postgres === false &&
       simdOnly.lanes.gfx_macos === false &&
       ciScope.LANES.filter((l) => l.pullRequests === false).every((l) => (l.pullRequestPaths ?? []).length > 0) &&
@@ -45583,7 +47202,7 @@ if (selects("ci-scope", "ci.yml")) {
       ciScope.otherPlatformRow("nish-cmp elision (aarch64-linux)") &&
       !ciScope.otherPlatformRow("bootstrap (x86_64-linux)") &&
       !ciScope.otherPlatformRow("nish-cmp (aarch64-linux)"),
-    JSON.stringify({ deferred, srcByReads, ownPathWrong, simdOnly })
+    JSON.stringify({ deferred, srcByReads, ownPathWrong, gfxOwn, simdOnly })
   )
 
   const docsOnly = on(["docs/guide/index.md", "README.md"])
@@ -46473,6 +48092,29 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/gfx/nish-gfx.h",
         "runtime/gfx/nish-gfx.overrides.json",
         "tests/gfx/triangle.c",
+        // tests/gfx.js imports tests/gfx/checks/*.js by reading the directory.
+        "tests/gfx/checks/web.js",
+        "tests/gfx/chromium.js",
+        "tests/gfx/web-triangle.ts",
+        "runtime/page-gpu.mjs",
+        "runtime/page.mjs",
+        "runtime/runtime-wasm.c",
+        "std/gpu/web.ts",
+        // tests/gfx/checks/game.js builds examples/gfx/sprites.ts on both
+        // backends: std/gfx and nish/page/gfx.
+        "tests/gfx/checks/game.js",
+        "examples/gfx/sprites.ts",
+        "std/gfx.ts",
+        "std/gfx.wasm32.ts",
+        "std/gfx/sprite.ts",
+        "runtime/page-gfx.mjs",
+        // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
+        // idle one with its Xlib driver.
+        "tests/gfx/checks/bench.js",
+        "tests/allow-panics.js",
+        "bench/gfx-sprites/main.ts",
+        "bench/gfx-idle/main.ts",
+        "tests/gfx/idle-x11.c",
       ],
     },    // The same three commands on the Metal row.
     gfx_macos: {
@@ -46487,6 +48129,29 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/gfx/nish-gfx.h",
         "runtime/gfx/nish-gfx.overrides.json",
         "tests/gfx/triangle.c",
+        // tests/gfx.js imports tests/gfx/checks/*.js by reading the directory.
+        "tests/gfx/checks/web.js",
+        "tests/gfx/chromium.js",
+        "tests/gfx/web-triangle.ts",
+        "runtime/page-gpu.mjs",
+        "runtime/page.mjs",
+        "runtime/runtime-wasm.c",
+        "std/gpu/web.ts",
+        // tests/gfx/checks/game.js builds examples/gfx/sprites.ts on both
+        // backends: std/gfx and nish/page/gfx.
+        "tests/gfx/checks/game.js",
+        "examples/gfx/sprites.ts",
+        "std/gfx.ts",
+        "std/gfx.wasm32.ts",
+        "std/gfx/sprite.ts",
+        "runtime/page-gfx.mjs",
+        // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
+        // idle one with its Xlib driver.
+        "tests/gfx/checks/bench.js",
+        "tests/allow-panics.js",
+        "bench/gfx-sprites/main.ts",
+        "bench/gfx-idle/main.ts",
+        "tests/gfx/idle-x11.c",
       ],
     },
   }
@@ -51108,6 +52773,321 @@ if (!only || "std_temporal".includes(only)) {
   }
 }
 
+// The zoned cross-check: `tests/link/std_temporal_zoned` has every case
+// answered again by the engine's own `Temporal`, whose zones are ICU's tzdata.
+if (!only || "std_temporal_zoned".includes(only)) {
+  if (globalThis.Temporal === undefined) {
+    skip(`link/std_temporal_zoned: Node ${process.version} has no Temporal to answer the cases with`)
+  } else {
+    const zonedCheck = await import(pathToFileURL(path.join(linkDir, "std_temporal_zoned", "check.mjs")).href)
+    const judged = zonedCheck.judge(globalThis.Temporal)
+    check(
+      `link/std_temporal_zoned: each of the ${judged.count} cases answers under Node's Temporal as expected.out says`,
+      judged.count > 0 && judged.problems.length === 0,
+      judged.problems.join("\n")
+    )
+  }
+}
+
+// The link loop runs `tests/link/std_temporal_zoned` with the environment it
+// inherits, so its zones come from the machine's /usr/share/zoneinfo. Here the
+// same binary runs again with TZDIR naming the vendored zoneinfo/ (built from
+// zones.zi by regen.mjs, which must still reproduce it byte for byte), and
+// must print expected.out again: the vectors hold under the tzdata release
+// pinned in the repository, not only under the runner's.
+if (!only || "std_temporal_zoned".includes(only)) {
+  const caseDir = path.join(linkDir, "std_temporal_zoned")
+  const regen = spawnSync("node", [path.join(caseDir, "regen.mjs"), "--check"], { cwd: root, encoding: "utf8" })
+  if (regen.status !== 0 && /zic/.test(`${regen.stderr}`) && /ENOENT|not found/.test(`${regen.stderr}`)) {
+    skip("link/std_temporal_zoned: no zic to rebuild zoneinfo/ from zones.zi with")
+  } else {
+    check(
+      "link/std_temporal_zoned: regen.mjs --check rebuilds zoneinfo/ from zones.zi byte for byte",
+      regen.status === 0,
+      `${regen.stdout}${regen.stderr}`
+    )
+  }
+  const fixture = linkTests.includes("std_temporal_zoned")
+  const exe = path.join(buildDir, "link", "std_temporal_zoned", "app")
+  const run =
+    fixture && fs.existsSync(exe)
+      ? spawnSync(exe, [], { encoding: "utf8", env: { ...process.env, TZDIR: path.join(caseDir, "zoneinfo") } })
+      : null
+  const want = fs.readFileSync(path.join(caseDir, "expected.out"), "utf8")
+  check(
+    "link/std_temporal_zoned: with TZDIR at the vendored zoneinfo/, the program prints expected.out",
+    run !== null && run.status === 0 && run.stdout === want,
+    run !== null
+      ? `exit ${run.status}\n${run.stderr}\n${run.stdout}`
+      : fixture
+        ? `no such binary: ${exe}`
+        : "no such fixture: tests/link/std_temporal_zoned"
+  )
+}
+
+// On wasm32 there is no file to read a zone from (S6 embeds the database), and
+// a zone id is a runtime string, so any program that reaches ZonedDateTime
+// reaches the TZif loader: the build is refused, naming getenv, rather than
+// answering a RangeError at run time. A program that names no zone still
+// builds there with nish/temporal imported.
+if (!only || "std_temporal_zoned".includes(only)) {
+  const dir = path.join(buildDir, "temporal_zoned_wasm32")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const plain = spawnSync(
+    NISH,
+    withAllowPanics(NISH, [path.join(linkDir, "std_temporal", "main.ts"), "--target", "wasm32", "-o", `${path.join(dir, "plain")}/`]),
+    { cwd: root, encoding: "utf8" }
+  )
+  check(
+    "link/std_temporal_zoned: a nish/temporal program that names no zone builds for wasm32",
+    plain.status === 0 && fs.existsSync(path.join(dir, "plain", "main.ll")),
+    `${plain.stdout}${plain.stderr}`
+  )
+  const zoned = spawnSync(
+    NISH,
+    withAllowPanics(NISH, [path.join(linkDir, "std_temporal_zoned", "main.ts"), "--target", "wasm32", "-o", `${path.join(dir, "zoned")}/`]),
+    { cwd: root, encoding: "utf8" }
+  )
+  check(
+    "link/std_temporal_zoned: a program that reaches ZonedDateTime is refused for wasm32, naming getenv",
+    zoned.status === 1 && /`getenv` reaches the operating system, and a wasm32 build has none/.test(zoned.stderr),
+    `${zoned.stdout}${zoned.stderr}`
+  )
+}
+
+// Only code that resolves a named zone reaches the TZif loader, so a linked
+// program that names none reaches no capability at all, `env` and `fs.read`
+// included. An open build judges every exported std method, toZonedDateTime
+// among them, which is why the std_temporal args files grant both.
+if (!only || "std_temporal_zoned".includes(only)) {
+  const dir = path.join(buildDir, "temporal_no_zone")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const plainDateOnly = path.join(dir, "plain_date.ts")
+  fs.writeFileSync(
+    plainDateOnly,
+    [
+      'import { PlainDate, plainDateFrom } from "nish/temporal"',
+      "",
+      "export const main = (): i32 => {",
+      '  const date: PlainDate = plainDateFrom("2024-02-28")',
+      "  console.log(date.add(plainDateFrom(\"2024-03-01\").since(date)).toString())",
+      "  return 0",
+      "}",
+      "",
+    ].join("\n")
+  )
+  for (const [label, entry, exe] of [
+    ["a PlainDate-only program", plainDateOnly, "plain_date"],
+    ["a Duration-only program (std_temporal_duration_min)", path.join(linkDir, "std_temporal_duration_min", "main.ts"), "duration"],
+  ]) {
+    const r = spawnSync(NISH, withAllowPanics(NISH, [entry, "--link", path.join(dir, exe), "--deny", "env,fs.read", "--capabilities"]), {
+      cwd: root,
+      encoding: "utf8",
+    })
+    check(
+      `link/std_temporal_zoned: ${label}, linked, reaches no capability: no env, no fs.read`,
+      r.status === 0 && /^capabilities: none \(deterministic\)$/m.test(r.stderr),
+      `exit ${r.status}\n${r.stdout}${r.stderr}`
+    )
+  }
+  // The other half: a linked program that resolves a named zone reaches both,
+  // $TZDIR through getenv and the TZif file through readFileBytesSync, and
+  // nothing else (every other capability is denied, so one more fails the build).
+  const zoned = spawnSync(
+    NISH,
+    withAllowPanics(NISH, [
+      path.join(linkDir, "std_temporal_zoned", "main.ts"),
+      "--link",
+      path.join(dir, "zoned"),
+      "--deny",
+      "clock,entropy,exit,ffi,fs.write,net,process.spawn,signal,tty,unsafe",
+      "--capabilities",
+    ]),
+    { cwd: root, encoding: "utf8" }
+  )
+  check(
+    "link/std_temporal_zoned: the zoned program, linked, reaches env and fs.read and no other capability",
+    zoned.status === 0 && /^capabilities: env, fs\.read \(not deterministic\)$/m.test(zoned.stderr),
+    `exit ${zoned.status}\n${zoned.stdout}${zoned.stderr}`
+  )
+}
+
+// The local zone (docs/security/temporal-tz.md, "The local zone"): a program
+// prints nowTimeZoneId and the Now functions' answers under each $TZ form,
+// with TZDIR at std_temporal_zoned's vendored zoneinfo/ (or the nested one
+// below, for the path forms). A name loads; a path, an offset, a POSIX rule
+// with a rule part or a `..` id answers the fallback, which the check works
+// out as the program should: the /etc/localtime link's part after its last
+// `/zoneinfo/` where that zone loads, else UTC. `../zoneinfo/...` and
+// `../../up/...` name a real TZif file, so each loads (and its case fails)
+// without the `..` refusal in tzifPathFor; `/abs/...` loads only with both
+// empty-component refusals removed; `+05:30` and `-05:00` load without the
+// offset refusal; and `:Europe/Berlin` falls through without the colon strip.
+if (!only || "std_temporal_now".includes(only)) {
+  const dir = path.join(buildDir, "temporal_now")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const entry = path.join(dir, "now.ts")
+  fs.writeFileSync(
+    entry,
+    [
+      'import { nowPlainDateISO, nowPlainDateTimeISO, nowPlainTimeISO, nowTimeZoneId, nowZonedDateTimeISO } from "nish/temporal"',
+      "",
+      "export const main = (): i32 => {",
+      "  console.log(nowTimeZoneId())",
+      "  console.log(nowZonedDateTimeISO().timeZoneId)",
+      '  console.log(`${nowZonedDateTimeISO("UTC").epochMilliseconds}`)',
+      '  console.log(nowZonedDateTimeISO("+05:30").toString())',
+      '  console.log(nowPlainDateTimeISO("+05:30").toString())',
+      '  console.log(nowPlainDateISO("+05:30").toString())',
+      '  console.log(nowPlainTimeISO("+05:30").toString())',
+      '  console.log(nowPlainDateISO("Asia/Kolkata").toString())',
+      "  return 0",
+      "}",
+      "",
+    ].join("\n")
+  )
+  const exe = path.join(dir, "now")
+  const built = spawnSync(NISH, withAllowPanics(NISH, [entry, "--link", exe]), { cwd: root, encoding: "utf8" })
+  check("std_temporal_now: a program that calls the Now functions links", built.status === 0, `${built.stdout}${built.stderr}`)
+  const zoneinfo = path.join(linkDir, "std_temporal_zoned", "zoneinfo")
+  /** What the program's fallback should answer when the zones load from `tzdir`. */
+  const fallback = (tzdir) => {
+    let link = ""
+    try {
+      link = fs.realpathSync("/etc/localtime")
+    } catch {
+      return "UTC"
+    }
+    const at = link.lastIndexOf("/zoneinfo/")
+    const id = at < 0 ? "" : link.slice(at + "/zoneinfo/".length)
+    if (/^utc$/i.test(id)) {
+      return "UTC"
+    }
+    if (id === "" || /^[+-]/.test(id) || id.split("/").some((p) => p === "" || p === "." || p === "..")) {
+      return "UTC"
+    }
+    try {
+      return fs.readFileSync(path.join(tzdir, id)).subarray(0, 4).toString("latin1") === "TZif" ? id : "UTC"
+    } catch {
+      return "UTC"
+    }
+  }
+  // The path forms run against a zoneinfo directory nested two levels down,
+  // with a real zone file at each place the path would reach if `$TZ` were
+  // joined to it unguarded: `<dir>//abs/...` for the absolute form and
+  // `<dir>/../../up/...` for the climbing one. A guard that let either path
+  // through would answer that zone, not the fallback.
+  const nested = path.join(dir, "tz", "a", "b")
+  const nyZone = path.join(zoneinfo, "America", "New_York")
+  for (const target of [path.join(nested, "abs", "America"), path.join(dir, "tz", "up", "America")]) {
+    fs.mkdirSync(target, { recursive: true })
+    fs.copyFileSync(nyZone, path.join(target, "New_York"))
+  }
+  // The program also reads Asia/Kolkata by name.
+  fs.mkdirSync(path.join(nested, "Asia"), { recursive: true })
+  fs.copyFileSync(path.join(zoneinfo, "Asia", "Kolkata"), path.join(nested, "Asia", "Kolkata"))
+  // A zone name answers its zone; null marks a form that falls through to the
+  // fallback, named as such so the check's name does not move with the host.
+  // The fourth field is the zoneinfo directory the case runs against.
+  const cases = [
+    ["TZ unset", undefined, null, zoneinfo],
+    ["TZ=America/New_York", "America/New_York", "America/New_York", zoneinfo],
+    ["TZ=:Europe/Berlin", ":Europe/Berlin", "Europe/Berlin", zoneinfo],
+    ["TZ=america/new_york", "america/new_york", "America/New_York", zoneinfo],
+    ["TZ=UTC", "UTC", "UTC", zoneinfo],
+    ["TZ=", "", null, zoneinfo],
+    ["TZ=/etc/passwd", "/etc/passwd", null, zoneinfo],
+    ["TZ=/abs/America/New_York, a zone file under TZDIR//abs", "/abs/America/New_York", null, nested],
+    ["TZ=../zoneinfo/America/New_York", "../zoneinfo/America/New_York", null, zoneinfo],
+    ["TZ=../../up/America/New_York, a zone file two levels above TZDIR", "../../up/America/New_York", null, nested],
+    ["TZ=EST5EDT, a zone name with no file in TZDIR", "EST5EDT", null, zoneinfo],
+    ["TZ=EST5EDT,M3.2.0,M11.1.0", "EST5EDT,M3.2.0,M11.1.0", null, zoneinfo],
+    ["TZ=+05:30", "+05:30", null, zoneinfo],
+    ["TZ=-05:00", "-05:00", null, zoneinfo],
+    ["TZ=Nowhere/Zone", "Nowhere/Zone", null, zoneinfo],
+  ]
+  for (const [label, tz, zone, tzdir] of cases) {
+    const want = zone ?? fallback(tzdir)
+    const env = { ...process.env, TZDIR: tzdir }
+    delete env.TZ
+    if (tz !== undefined) {
+      env.TZ = tz
+    }
+    const r = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", env }) : null
+    const lines = r === null ? [] : r.stdout.split("\n")
+    check(
+      `std_temporal_now: with ${label}, nowTimeZoneId and nowZonedDateTimeISO() answer ${zone ?? "the /etc/localtime fallback"}`,
+      r !== null && r.status === 0 && lines[0] === want && lines[1] === want,
+      r === null ? "not built" : `want ${want}; exit ${r.status}\n${r.stderr}\n${r.stdout}`
+    )
+  }
+  // The system's zoneinfo: the fallback is the /etc/localtime zone wherever
+  // the host has that link (CI's runner does), so the link half is run too.
+  const sysEnv = { ...process.env }
+  delete sysEnv.TZ
+  delete sysEnv.TZDIR
+  const before = Date.now()
+  const sys = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", env: sysEnv }) : null
+  const after = Date.now()
+  const out = sys === null ? [] : sys.stdout.split("\n")
+  const local = fallback("/usr/share/zoneinfo")
+  check(
+    "std_temporal_now: with TZ and TZDIR unset, nowTimeZoneId answers the /etc/localtime zone",
+    sys !== null && sys.status === 0 && out[0] === local && out[1] === local,
+    sys === null ? "not built" : `want ${local}; exit ${sys.status}\n${sys.stderr}\n${sys.stdout}`
+  )
+  // The Now functions read the clock once and place it in the zone: each
+  // answer lies between the wall clock before and after the run, as +05:30
+  // spells it.
+  const at530 = (ms) => new Date(ms + 330 * 60000).toISOString().slice(0, 23)
+  const lo = at530(before)
+  const hi = at530(after + 1)
+  const ms = Number(out[2])
+  check(
+    "std_temporal_now: nowZonedDateTimeISO, nowPlainDateTimeISO, nowPlainDateISO and nowPlainTimeISO answer the clock now in their zone",
+    sys !== null &&
+      ms >= before - 1 &&
+      ms <= after + 1 &&
+      out[3].endsWith("+05:30[+05:30]") &&
+      out[3].slice(0, -"+05:30[+05:30]".length) >= lo.slice(0, 19) &&
+      out[3].slice(0, 19) <= hi &&
+      out[4] >= lo.slice(0, 19) &&
+      out[4].slice(0, 19) <= hi &&
+      out[5] >= lo.slice(0, 10) &&
+      out[5] <= hi.slice(0, 10) &&
+      (lo.slice(0, 10) !== hi.slice(0, 10) || (out[6] >= lo.slice(11, 19) && out[6].slice(0, 8) <= hi.slice(11))) &&
+      // Asia/Kolkata is +05:30 too; its date is read in a later call, so it
+      // is held to the same span rather than to out[5], which a run that
+      // crosses midnight there would split.
+      out[7] >= lo.slice(0, 10) &&
+      out[7] <= hi.slice(0, 10),
+    `${before}..${after} (${lo}..${hi})\n${out.join("\n")}`
+  )
+}
+
+// nish/temporal-tzif reads no file and no environment, so it builds for
+// wasm32 and a browser program can parse TZif bytes it fetched; the loader,
+// nish/temporal-tzif-load, holds getenv and readFileBytesSync. The module
+// itself is the entry, so every export it has is built, not only those a probe
+// calls: a host call moved back into any of them (or a panic site one gains)
+// refuses the build, which has no `--allow-panics`.
+if (!only || "std_temporal_tzif".includes(only)) {
+  const dir = path.join(buildDir, "temporal_tzif_wasm32")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const entry = path.join(root, "std", "temporal-tzif.ts")
+  // strict: this check proves nish/temporal-tzif builds with no --allow-panics
+  const built = spawnSync(NISH, [entry, "--target", "wasm32", "-o", `${path.join(dir, "out")}/`], { cwd: root, encoding: "utf8" })
+  check(
+    "link/std_temporal_tzif: nish/temporal-tzif, every export built as the entry, builds for wasm32 with no --allow-panics",
+    built.status === 0 && fs.existsSync(path.join(dir, "out", "temporal-tzif.ll")),
+    `${built.stdout}${built.stderr}`
+  )
+}
+
 // The JSON conformance stage: nish/json-tokenizer and JsonWriter together.
 // `tests/link/std_json_conformance` (the link loop holds its expected.out) runs
 // test262's and V8's cases, whose expected values the extractor works out again
@@ -51627,6 +53607,20 @@ if (!only || "range_export".includes(only) || only.startsWith("range_export") ||
     "range_export: `--target wasm32-unknown-unknown` leaves `Permute.swap` 2 bounds checks",
     target.checks === 2,
     `found ${target.checks}\n${target.stderr}`
+  )
+}
+// WP15 §2.4: an exit fact (#2223) never crosses a module. `inRange` in
+// `tests/link/range_exit_export/fits.ts` leaves `0 <= i < xs.length` on every
+// return that answers true, but it is exported and lives in another module, so
+// `pick` in `main.ts` takes nothing from it and keeps its check. Removing the
+// exported/own-module guards in `takesExitFacts` (src/ranges.ts) drops it to 0.
+if (!only || "range_exit_export".includes(only) || only.startsWith("range_exit_export")) {
+  const ir = path.join(buildDir, "link", "range_exit_export", "main.ll")
+  const got = fs.existsSync(ir) ? panicCount(fs.readFileSync(ir, "utf8"), "pick") : -1
+  check(
+    "link/range_exit_export: an exported callee in another module gives `pick` no exit fact, so it keeps 1 bounds check",
+    got === 1,
+    got === -1 ? `${ir} was not built` : `found ${got}`
   )
 }
 

@@ -18,6 +18,7 @@ import {
   ROUTER_NO_ROOM,
   ROUTER_TOO_LONG,
   ROUTER_TOO_MANY_PARAMS,
+  RouteHandle,
   Router,
   RouterLimits,
   routerChecked,
@@ -54,6 +55,12 @@ Percent-decodes `target[start .. end)`, one range `match` answered, into `out` f
 
 </scalar-card>
 
+<scalar-card title="Route​Handle" icon="phosphor/regular/cube" href="#routehandle">
+
+A route `Router.addRoute` named, which `Router.use`, `Router.paramCount` and `HttpServer.streamBody` take: a bare index is no handle, so a route the program never named is refused at build time.
+
+</scalar-card>
+
 <scalar-card title="Router" icon="phosphor/regular/cube" href="#router">
 
 A route table: a tree whose edges are path segments, kept in flat arrays.
@@ -72,7 +79,9 @@ What a `Router` holds and refuses past.
 
 Nish has no function values, so a route is the index `add` answered, 0 for
 the first and one more for each after, and the program dispatches on it
-with `switch`, whose labels are module constants. A parameter is answered as a
+with `switch`, whose labels are module constants. `addRoute` answers the
+same index inside a `RouteHandle`, which `use`, `paramCount` and
+`HttpServer.streamBody` take, so a bare number is no route to them. A parameter is answered as a
 `[start, end)` pair of offsets into the target, never as a copy, and
 `routerDecode` percent-decodes one of them into a buffer the caller owns.
 
@@ -141,8 +150,8 @@ Every other read is checked.
 <scalar-detail title="Steps run before and after route bodies">
 
 `step` names a step, 0 for the
-first, and `use` binds it to a route — or to the requests no route answers,
-`ROUTER_NOT_FOUND` and `ROUTER_METHOD_NOT_ALLOWED` — while the table is
+first, and `use` binds it to a route `addRoute` named — or to the requests
+no route answers, `notFound()` and `methodNotAllowed()` — while the table is
 built; `steps` answers a route's set as one bit per step, which
 `nish/net/handler` and `nish/net/http-server` read to hand the program each
 step's id (`docs/wp43-http-app-layer.md` §4, stage 5). A route bound to no
@@ -230,6 +239,30 @@ how many decoded bytes were written, or `ROUTER_BAD_ESCAPE` or `ROUTER_NO_ROOM`
 
 ## Classes
 
+### RouteHandle
+
+A route `Router.addRoute` named, which `Router.use`, `Router.paramCount`
+and `HttpServer.streamBody` take: a bare index is no handle, so a route the
+program never named is refused at build time. Only `Router` makes one —
+`addRoute`, `notFound` and `methodNotAllowed` — since its constructor takes
+a seal no other module can build; and since it has a method, `added`, an
+object literal shaped like one is refused at build time wherever a handle
+is expected (`tests/link/net_router_handle_literal`). `id` is what `match`
+answers for the route, or the negative `ROUTER_*` code `addRoute` answered
+instead. A handle answers only for the router that made it; any other
+router binds nothing to it and counts no parameters for it.
+
+```ts
+class RouteHandle
+```
+
+| Member | |
+| --- | --- |
+| `new RouteHandle(seal: RouteSeal, router: Router, id: i32)` | Names `id` in `router`; only `Router` calls it, since no other module can make `_seal`, so a program takes its handles from `Router.addRoute`. |
+| `readonly id: i32` | The route's index, which `match` answers, or a negative `ROUTER_*` code. |
+| `readonly router: Router` | The router whose table holds the route. |
+| `added(): boolean` | Whether the router added the route: false for the handle of a pattern `addRoute` refused and for `notFound` and `methodNotAllowed`, whose `id` is a negative `ROUTER_*` code. |
+
 ### Router
 
 A route table: a tree whose edges are path segments, kept in flat arrays.
@@ -244,17 +277,20 @@ class Router
 | --- | --- |
 | `new Router(limits: RouterLimits)` | An empty table. Panics, naming the field, on a limit outside the range `RouterLimits` gives it. |
 | `add(method: string, pattern: string): i32` | Adds the route `method pattern` and answers its index, counting from 0, or a negative `ROUTER_*` code; a refused pattern adds nothing. Whether a pattern is refused never depends on the order routes were added in. |
+| `addRoute(method: string, pattern: string): RouteHandle` | `add`, answering a handle that `use`, `paramCount` and `HttpServer.streamBody` take: its `id` is the index `add` answers, which `match` answers for the route, or the negative `ROUTER_*` code. |
 | `lastVisited(): i32` | How many nodes of the tree the last `match` visited. |
 | `match(method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32` | The route `method[mStart .. mEnd)` and `target[tStart .. tEnd)` reach, or a negative `ROUTER_*` code. On a route, its parameters are written to `params` as `[start, end)` offsets into `target`, two slots each, in the pattern's order, and a final `*` as one more pair; on a refusal `params` is untouched. Panics on a range outside its array. |
 | `matchTree(method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32` | What `match` answers, found by the tree alone: the exact-path table is not read. The two agree on every method and target, in the route or code they answer, in `params` and in where the path ends; this one is the definition and exists so that a test can hold `match` to it. |
+| `methodNotAllowed(): RouteHandle` | The handle for the requests whose path only other methods' routes match, `ROUTER_METHOD_NOT_ALLOWED`, for `use`. |
 | `nodeCount(): i32` | How many nodes the tree has, the root included: the most one `match` visits. |
-| `paramCount(route: i32): i32` | How many `[start, end)` pairs `route` answers: its parameters, and one more for a final `*`. A negative `route` is refused at build time, where the caller cannot prove it is not; one past what `add` handed out answers -1. |
+| `notFound(): RouteHandle` | The handle for the requests no route matches, `ROUTER_NOT_FOUND`, for `use`. |
+| `paramCount(route: RouteHandle): i32` | How many `[start, end)` pairs `route` answers: its parameters, and one more for a final `*`. |
 | `staticCount(): i32` | How many routes the exact-path table holds: the routes `match` answers without the tree. Every route with no parameter and no `*` is one, but for a route whose slots were all taken, which the tree answers instead. |
 | `step(): i32` | Names a new step and answers its id, counting from 0, or `ROUTER_FULL` once the table names `ROUTER_MAX_STEPS`. A step runs for the routes `use` binds it to, in the order of the ids. |
 | `steps(route: i32): i32` | The steps bound to what `match` answered: bit `s` is set for step `s`. |
 | `tryMatch(method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32` | `match` without its panic: a method or target range outside its array answers `ROUTER_NOT_FOUND`, `params` untouched, as a target that is not `/`-rooted does. For a server whose ranges come from a parser it does not want a mistake in to stop the process. |
-| `tryParamCount(route: i32): i32` | `paramCount` without its panic: a route the table does not hold answers -1, for a caller whose route came from somewhere it does not trust. |
-| `use(route: i32, step: i32): boolean` | Binds step `step` to `route`: every request `match` answers that route runs it. `ROUTER_NOT_FOUND` binds it to the requests no route matches, and `ROUTER_METHOD_NOT_ALLOWED` to those whose path only other methods' routes match. Binding a step twice binds it once. A step outside 0 to `ROUTER_MAX_STEPS - 1` is refused at build time where the caller cannot prove it is not; a step the table has not handed out, or a route it does not hold, binds nothing and answers false. |
+| `tryParamCount(route: i32): i32` | `paramCount` for an index rather than a handle, such as what `match` answered: a route the table does not hold answers -1. |
+| `use(route: RouteHandle, step: i32): boolean` | Binds step `step` to `route`: every request `match` answers that route runs it. `notFound()` binds it to the requests no route matches, and `methodNotAllowed()` to those whose path only other methods' routes match. Binding a step twice binds it once. A step outside 0 to `ROUTER_MAX_STEPS - 1` is refused at build time where the caller cannot prove it is not; a step the table has not handed out, a code, another router's handle or a route the table does not hold binds nothing and answers false. |
 
 ### RouterLimits
 

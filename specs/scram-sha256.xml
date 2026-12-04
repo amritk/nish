@@ -46,7 +46,7 @@ and encodes the proof. The password reaches it as <tt>Secret</tt> bytes already
 normalized; <tt>Normalize</tt>, SASLprep in RFC 5802, is the caller's, and
 nish/net/postgres sends the password's UTF-8 bytes unchanged, as a
 PostgreSQL server accepts.</t>
-      <t>RFC 7677 Section 3 prints one SCRAM-SHA-256 exchange, and vector 0.6.0
+      <t>RFC 7677 Section 3 prints one SCRAM-SHA-256 exchange, and vector 0.7.0
 cannot cite any value of it, so each vector below takes its expected value
 from a command that <tt>spec check --run-sources</tt> runs:</t>
       <ul spacing="normal">
@@ -63,7 +63,7 @@ literal, so the printed text never equals a hex or byte-array Expected.</t>
           <t>S4, the refusal this profile adds in <xref target="refused-count"/>.</t>
         </li>
       </ul>
-      <t>The iteration counts 4096 (S1) and 0 (S4) carry no label. vector 0.6.0
+      <t>The iteration counts 4096 (S1) and 0 (S4) carry no label. vector 0.7.0
 checks a labelled argument of a command-sourced or cross-referenced vector
 against this profile's own Test Vectors section. There <tt>i</tt> is printed more
 than once, since S2's and S3's AuthMessage holds <tt>i=4096</tt>, and with
@@ -327,7 +327,7 @@ ccCA8OMzTXFkLl0VZr6LNCE2shAZNufIN0Au5x2PEPZ8tKE3pY9OJLS5Ii66
 Py22EGUegrlwSFyG2DrY3PLRrHKakN6xI8BkgrdbQM6lkXDurSdJ51ehIXFD
 CDmzZpycliw4RldGyozBXJFrMBc/2ysVvlznI7efwvg8eRnrMNofnSLHAqJD
 EjJ0cERG9R0heaRtuqHA+CpyQQH1v746qnbj7ReeNWPelNuSXUy7VCtHL0/j
-8wKzLB5EAum2JRgFIfqAQAIXMwv/oOQqgt/iAj+Eeq1dozzhoTnAwpiEH1dw
+8wKzLB5EAum2JRgFIfqAQAIXMwv/oOQqgt/iAj+Eeq1TozzhoTnAwpiEH1dw
 y9wFV5bRQfhAaCUrTO76S4jYjYRPoNgAP6CHyUWaDHmMYupcxSUWwVjgFEDA
 rRuoVsOFVxX+IrS4GAO+iD5GIBg1dLhcYRbxEI4ZEzPXMRUXEr3R3XFL0lMe
 sRhrcR9EvkaiDBU6m3jShBmKNXQkRQmKEzaMg8FYzh3fDsbypKiAwFiy9Cmm
@@ -386,7 +386,7 @@ r05uWu+uZ+ffX0e8t4rYtPfx3eTseCrez+fOx86+Z//6Eln4MP2Krd6kD4xE
 CwaKXM1ioCgUDf8n2MME4/SDH3CDjorotA0iGx6PIRx4yAlM6mDimRkxrdcF
 q4u0ITa2ejCZUJXb4NDugGETsnsNMA1CsGMDx2l8M/qtK8+v41U7DJ2r4XPH
 aL4KhsPdZbQIvp+fza5/u/Z27ed73unVz0Pxzu3t/dR6lFfp7wt5Xt3GvGr9
-iQmorvCna5KCSN3sPm3+cIhjzNsoI7C2qSd3PtT2vwcCEdE5JQAA
+iQmorvCna5KCSN3sPm3+cIhjzNsoI7C2qSd3PtT2vymLXl45JQAA
 
 -->
 

@@ -1,0 +1,1 @@
+main.ts:8:50: error: The cause `Port` is not an error type: an error is a `string`, a string enum, `Error` or a class that `implements Error`

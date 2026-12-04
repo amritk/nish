@@ -8,8 +8,7 @@ function moved(xs: Kind[]): boolean -> @moved
   stackSites=0 stackLocals=0
   local +0:7 i: i32 (let)
 function stepped(xs: Kind[]): i32 -> @stepped
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_overflow
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer xs: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 count: i32 (let)

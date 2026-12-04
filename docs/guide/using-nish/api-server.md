@@ -23,10 +23,11 @@ your program where their twins (`send`, `sendJson`, `problem`, ...) answer
 limit outside its range where `new Router` panics, and open the handler with
 `openHttpHandler`, which does the same for `new HttpHandler`. A program that
 matches by hand calls `router.tryMatch`, which answers `ROUTER_NOT_FOUND` for
-a range outside its buffer where `match` panics; `paramCount` answers -1 for
-a route the table does not hold, and a negative one is a build error where
-`tryParamCount` answers -1 for it too. Both examples build with no panic
-site.
+a range outside its buffer where `match` panics; `paramCount` takes the
+`RouteHandle` that `addRoute` answers, so a bare index is a type error, and
+answers -1 for another router's handle or one past the table, where
+`tryParamCount` takes an index and answers -1 for one the table does not hold.
+Both examples build with no panic site.
 
 <!-- nish:ok -->
 ```ts
@@ -119,9 +120,9 @@ stays valid until you answer it. Nothing is copied unless you ask.
 | You want | Call |
 | --- | --- |
 | the method or path, compared | `req.methodIs("POST")`, `req.pathIs("/health")` |
-| route parameter `k` | `req.paramStart(k)`, `req.paramEnd(k)` into `req.head`; `req.paramIs(k, "me")`; `req.param(k, out)` percent-decodes into `out`; `req.paramDecimal(k)` is the number, or -1 |
+| route parameter `k` | `req.tryParamStart(k)`, `req.tryParamEnd(k)` into `req.head`, `Err` when the route has no parameter `k`; `req.paramIs(k, "me")`; `req.param(k, out)` percent-decodes into `out`, or answers `HANDLER_ABSENT`; `req.paramDecimal(k)` is the number, or -1; `req.tryParamDecimal(k)` tells a missing parameter apart |
 | a query value | `req.query("name", out)` form-decodes into `out`; `req.hasQuery("name")`; `req.queryIndex("name")` sets `req.queryValueStart` and `req.queryValueEnd` |
-| a field | `req.header("content-type")` answers its index, or `HANDLER_ABSENT`; `req.valueStart(i)`, `req.valueEnd(i)`; `req.headerIs("accept", "application/json")` |
+| a field | `req.header("content-type")` answers its index, or `HANDLER_ABSENT`; `req.tryValueStart(i)`, `req.tryValueEnd(i)`, `Err` for an index `header` did not answer; `req.headerIs("accept", "application/json")` |
 
 A decoded parameter or query value can hold any byte, `/`, `..` and NUL
 among them; check it before you use it as a file name.
@@ -173,9 +174,9 @@ handler's pool, so do not keep it after answering.
 
 Some work belongs to many routes: checking a token, tagging every answer with
 a request id. A *step* does it once. `router.step()` names one and answers
-its id, 0 for the first; `router.use(route, step)` binds it to a route, or to
-`ROUTER_NOT_FOUND` or `ROUTER_METHOD_NOT_ALLOWED` for the requests no route
-answers. A table names at most `ROUTER_MAX_STEPS` (31); past that `step`
+its id, 0 for the first; `router.use(route, step)` binds it to a route, named
+by the handle `router.addRoute` answered, or to `router.notFound()` or
+`router.methodNotAllowed()` for the requests no route answers. A table names at most `ROUTER_MAX_STEPS` (31); past that `step`
 answers `ROUTER_FULL`.
 
 Steps are pulled, like requests. `h.before(req)` answers the next step bound
@@ -189,9 +190,6 @@ out the steps that ran, highest id first, before you send it:
 import { HANDLER_ABSENT, HANDLER_NEXT, HandlerLimits, openHttpHandler } from "nish/net/handler";
 import { ROUTER_MAX_STEPS, RouterLimits, routerChecked } from "nish/net/router";
 import { tcpListen } from "nish:net";
-
-const HELLO: i32 = 0;
-const ADMIN: i32 = 1;
 
 const bytesOf = (text: string): u8[] => {
   const out: u8[] = [];
@@ -213,16 +211,16 @@ export const main = (): i32 => {
     return 1;
   }
   const router = table.value;
-  router.add("GET", "/");
-  router.add("GET", "/admin");
+  const home = router.addRoute("GET", "/");
+  const admin = router.addRoute("GET", "/admin");
   const AUTH: i32 = router.step();
   const SERVED: i32 = router.step();
   if (AUTH < 0 || SERVED < 0 || AUTH >= ROUTER_MAX_STEPS || SERVED >= ROUTER_MAX_STEPS) {
     return 1;
   }
-  router.use(ADMIN, AUTH);
-  router.use(HELLO, SERVED);
-  router.use(ADMIN, SERVED);
+  router.use(admin, AUTH);
+  router.use(home, SERVED);
+  router.use(admin, SERVED);
   const listener: i32 = tcpListen("127.0.0.1", 8080, 1024);
   if (listener < 0) {
     return 1;
@@ -250,7 +248,7 @@ export const main = (): i32 => {
         continue; // a step answered it
       }
       // the route body chooses its answer; it is sent after the steps
-      const found: boolean = req.route === HELLO || req.route === ADMIN;
+      const found: boolean = req.route === home.id || req.route === admin.id;
       let a: i32 = h.after(req);
       while (a >= 0) {
         if (a === SERVED) {

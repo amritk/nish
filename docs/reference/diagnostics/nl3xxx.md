@@ -8,7 +8,7 @@ The 62 codes of band 3. [Diagnostics](../diagnostics.md) says what a code promis
 
 The message of an error contains:
 
-```text
+```log
 …--target: unsupported target `
 ```
 
@@ -18,7 +18,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …, not in your program. Please report it with the input file and
 ```
 
@@ -28,7 +28,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …: internal compiler error
 ```
 
@@ -38,7 +38,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …=1 for the stack trace)
 ```
 
@@ -48,7 +48,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 Cannot find module `
 ```
 
@@ -56,7 +56,7 @@ Cannot find module `
 
 The message of an error contains:
 
-```text
+```log
 …the command line at https://github.com/amritk/nish/issues
 ```
 
@@ -66,7 +66,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …unknown option: …
 ```
 
@@ -76,7 +76,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …; a class or interface name is still program-wide, so two packages cannot both declare one
 ```
 
@@ -84,7 +84,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …; a function name must be unique across the program, and an instantiation is named after its template
 ```
 
@@ -109,7 +109,7 @@ export const identity = <T>(x: T): T => x;
 export const main = (): i32 => identity(1) + anchor();
 ```
 
-```text
+```log
 Generic function `identity` is also defined in tests/wordings/nl3010_generic_redeclared.ts; a function name must be unique across the program, and an instantiation is named after its template
 ```
 
@@ -117,7 +117,7 @@ Generic function `identity` is also defined in tests/wordings/nl3010_generic_red
 
 The message of an error contains:
 
-```text
+```log
 ` is not part of the standard library (it has: …
 ```
 
@@ -125,7 +125,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …: --emit-napi-async requires --threads (its exports allocate on a worker thread)
 ```
 
@@ -135,7 +135,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …; a class or interface name must be unique across the program, and an instantiation is named after its template
 ```
 
@@ -143,7 +143,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … entry point: its `exports` gave this compiler no file to compile for `
 ```
 
@@ -151,7 +151,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` directory above the importing module has it
 ```
 
@@ -159,7 +159,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` specifier names a module inside it, so no segment may be empty or begin with a `.`
 ```
 
@@ -167,7 +167,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `, and this program is compiling in …
 ```
 
@@ -175,7 +175,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` needs a newer compiler: its `engines.
 ```
 
@@ -183,7 +183,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `, which is not a range this compiler reads: the one it accepts is a floor, `>=X.Y.Z` or `>=X.Y`
 ```
 
@@ -191,7 +191,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `, because that entry declares none of the conditions this compiler compiles source from (`
 ```
 
@@ -199,7 +199,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … is not well-formed JSON, so this compiler could not read an entry point out of it
 ```
 
@@ -207,7 +207,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …; a constructor or method is named after its class, so two classes that share a name anywhere in the program cannot both declare it, whether or not either is exported; rename one of the classes
 ```
 
@@ -217,7 +217,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …; a constructor or method is named after its class, so two classes that share a name within one package cannot both declare it, whether or not either is exported; rename one of the classes
 ```
 
@@ -227,7 +227,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …; exported names must be unique across the program
 ```
 
@@ -243,7 +243,7 @@ export const twice = (x: i32): i32 => x + x;
 export const main = (): i32 => twice(anchor());
 ```
 
-```text
+```log
 Exported function `twice` is also defined in tests/wordings/nl3024_exported_function_clash.ts; exported names must be unique across the program
 ```
 
@@ -251,7 +251,7 @@ Exported function `twice` is also defined in tests/wordings/nl3024_exported_func
 
 The message of an error contains:
 
-```text
+```log
 …; exported names must be unique within the package that declares them
 ```
 
@@ -265,7 +265,7 @@ import { run } from "./nl3_clash/node_modules/clash_export/index";
 export const main = (): i32 => run();
 ```
 
-```text
+```log
 Exported function `twice` is also defined in tests/wordings/nl3_clash/node_modules/clash_export/index.ts; exported names must be unique within the package that declares them
 ```
 
@@ -273,7 +273,7 @@ Exported function `twice` is also defined in tests/wordings/nl3_clash/node_modul
 
 The message of an error contains:
 
-```text
+```log
 …; two functions may not share one symbol, because the whole-program attribute analysis is keyed by symbol name
 ```
 
@@ -293,7 +293,7 @@ const hidden = (): i32 => 4;
 export const main = (): i32 => hidden() + anchor();
 ```
 
-```text
+```log
 Function `hidden` is also defined in tests/wordings/nl3026_function_clash.ts, and under `--no-strict-exports` every function keeps its bare name as its symbol, so a function name must be unique across the program whether or not it is exported; two functions may not share one symbol, because the whole-program attribute analysis is keyed by symbol name
 ```
 
@@ -301,7 +301,7 @@ Function `hidden` is also defined in tests/wordings/nl3026_function_clash.ts, an
 
 The message of an error contains:
 
-```text
+```log
 …; two functions of one package may not share one symbol, because the whole-program attribute analysis is keyed by the package-scoped symbol
 ```
 
@@ -316,7 +316,7 @@ import { run } from "./nl3_clash/node_modules/clash_internal/index";
 export const main = (): i32 => run();
 ```
 
-```text
+```log
 Function `hidden` is also defined in tests/wordings/nl3_clash/node_modules/clash_internal/index.ts, and under `--no-strict-exports` every function keeps its bare name as its symbol, so a function name must be unique within its package whether or not it is exported; two functions of one package may not share one symbol, because the whole-program attribute analysis is keyed by the package-scoped symbol
 ```
 
@@ -324,7 +324,7 @@ Function `hidden` is also defined in tests/wordings/nl3_clash/node_modules/clash
 
 The message of an error contains:
 
-```text
+```log
 …; a class or interface name must be unique across the program whether or not it is exported, because a struct type is identified by its name alone
 ```
 
@@ -348,7 +348,7 @@ class Base {
 export const main = (): i32 => new Base(anchor()).x;
 ```
 
-```text
+```log
 Class `Base` is also declared in tests/wordings/nl3028_class_name_clash.ts; a class or interface name must be unique across the program whether or not it is exported, because a struct type is identified by its name alone
 ```
 
@@ -356,7 +356,7 @@ Class `Base` is also declared in tests/wordings/nl3028_class_name_clash.ts; a cl
 
 The message of an error contains:
 
-```text
+```log
 … compiles one copy of a package per program, so every import of it has to reach the same directory
 ```
 
@@ -364,7 +364,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …`; a class or interface name is program-wide, so one program cannot have both (rename this one)
 ```
 
@@ -383,7 +383,7 @@ class Map {
 export const main = (): i32 => new Map().size + counted();
 ```
 
-```text
+```log
 `Map` is declared here and tests/wordings/map_clash_global.ts uses the global `Map`; a class or interface name is program-wide, so one program cannot have both (rename this one)
 ```
 
@@ -391,7 +391,7 @@ export const main = (): i32 => new Map().size + counted();
 
 The message of an error contains:
 
-```text
+```log
 `, which is no module of this program: an entry is the path of a module the program compiles, relative to the `package.json` that lists it, and one that names nothing would leave the module it meant outside the scope without a word
 ```
 
@@ -399,7 +399,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ….capabilities` is an object with an `allow` list, a `deny` list or both, each an array of capability names
 ```
 
@@ -407,7 +407,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is no capability: a policy names capabilities as `--emit-capabilities` reports them, one of …
 ```
 
@@ -415,7 +415,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is the opt-in to it, so a policy can only deny it
 ```
 
@@ -423,7 +423,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is both allowed and denied in the root package's capability policy; a policy says one or the other
 ```
 
@@ -431,7 +431,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` field is one object, written once, whose keys are `noPanic`, `capabilities`, `host`, `compat` and `netRings`, each written once
 ```
 
@@ -439,7 +439,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …, so the references the C library and the runtime make to that name would reach this function instead; rename it
 ```
 
@@ -455,7 +455,7 @@ export const exit = (code: i32): i32 => code;
 export const main = (): i32 => exit(0);
 ```
 
-```text
+```log
 `exit` is the C library's `exit`: an exported function of the program's own package keeps its name as its symbol, so the references the C library and the runtime make to that name would reach this function instead; rename it
 ```
 
@@ -463,7 +463,7 @@ export const main = (): i32 => exit(0);
 
 The message of an error contains:
 
-```text
+```log
 …, so the module would export two things named `memory` and no host could load it; rename it
 ```
 
@@ -479,7 +479,7 @@ export const memory = (n: i32): i32 => n + 1;
 export const main = (): i32 => memory(41);
 ```
 
-```text
+```log
 `memory` is the name a wasm module exports its linear memory under: an exported function of the program's own package keeps its name as its symbol, so the module would export two things named `memory` and no host could load it; rename it
 ```
 
@@ -487,7 +487,7 @@ export const main = (): i32 => memory(41);
 
 The message of an error contains:
 
-```text
+```log
 …; C has one namespace, so every `declare function` of one name must agree on its parameter and return types
 ```
 
@@ -495,7 +495,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …; a `declare function` binds the C symbol of its name in every package, so rename the defined function
 ```
 
@@ -503,7 +503,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ….capabilities.dependencies` is an object that names each dependency once, with an array of the capabilities granted it
 ```
 
@@ -511,7 +511,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is not a gated capability: a dependency is granted only `ffi`, `fs.read`, `fs.write`, `net`, `process.spawn` and `unsafe`, and reaches every other capability without a grant
 ```
 
@@ -519,7 +519,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …that names each dependency once with an array of the capabilities it reaches; rewrite it with `--update-capability-lock`
 ```
 
@@ -527,7 +527,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … has no Landlock and no seccomp, so build without --sandbox
 ```
 
@@ -538,7 +538,7 @@ The message of an error contains:
 export const main = (): number => 0;
 ```
 
-```text
+```log
 --sandbox confines a Linux process; aarch64-apple-darwin has no Landlock and no seccomp, so build without --sandbox
 ```
 
@@ -546,7 +546,7 @@ export const main = (): number => 0;
 
 The message of an error contains:
 
-```text
+```log
 ` names no numeric host: `net` is granted for the IPv4 or IPv6 addresses `nish:net` takes, or a Unix socket's absolute path, one entry per address
 ```
 
@@ -554,7 +554,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` names no program: a grant's program is found on `PATH`, or as a path from the root package's directory, when the program is built
 ```
 
@@ -562,7 +562,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` names no directory: a grant's directory is resolved from the root package's directory and exists when the program is built
 ```
 
@@ -570,7 +570,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` an argument, which only `fs.read` and `fs.write` (a directory), `process.spawn` (a program) and `net` (a host) take: grant `
 ```
 
@@ -578,7 +578,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … in a host module: its exports are read without TypeScript's parser, so move that code into a module the host file imports
 ```
 
@@ -591,7 +591,7 @@ export const f = (): i32 => {
 };
 ```
 
-```text
+```log
 A regular expression literal in a host module: its exports are read without TypeScript's parser, so move that code into a module the host file imports
 ```
 
@@ -599,7 +599,7 @@ A regular expression literal in a host module: its exports are read without Type
 
 The message of an error contains:
 
-```text
+```log
 …` is a host module, and only a freestanding wasm build imports one: build with `--target wasm32`, or with `--emit-dts` and no `--target`
 ```
 
@@ -612,7 +612,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `./host/plain` is a host module, and only a freestanding wasm build imports one: build with `--target wasm32`, or with `--emit-dts` and no `--target`
 ```
 
@@ -626,7 +626,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `./host/plain` is a host module, and only a freestanding wasm build imports one: build with `--target wasm32`, or with `--emit-dts` and no `--target`
 ```
 
@@ -634,7 +634,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 ` is the name the wasm loader answers the program's module storage under: …
 ```
 
@@ -642,7 +642,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …the file system answers differently on every host
 ```
 
@@ -650,7 +650,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …another machine or another program answers from outside this one
 ```
 
@@ -658,7 +658,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 C code or a host import runs where this compiler cannot pin its bits
 ```
 
@@ -666,7 +666,7 @@ C code or a host import runs where this compiler cannot pin its bits
 
 The message of an error contains:
 
-```text
+```log
 …` besides: Node copies every own field of the instance a value holds, and the native copy only the interface's, so spread a value of a class type, or set the fields by name
 ```
 
@@ -698,7 +698,7 @@ export const tag = (n: Named): i32 => {
 export const main = (): i32 => tag(new Item());
 ```
 
-```text
+```log
 Spread of `Named` into `Tagged` may spread an instance of `Item`, which implements it with field `weight` besides: Node copies every own field of the instance a value holds, and the native copy only the interface's, so spread a value of a class type, or set the fields by name
 ```
 
@@ -706,7 +706,7 @@ Spread of `Named` into `Tagged` may spread an instance of `Item`, which implemen
 
 The message of an error contains:
 
-```text
+```log
 … is no feature of the compatibility dialect: `
 ```
 
@@ -714,7 +714,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …, which the root package's `compat` does not allow: a program is compiled in its root package's dialect
 ```
 
@@ -722,7 +722,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `: it is how many restricted rings `--sandbox` makes for `NET_LISTEN_RING` before its filter loads, an integer from 1 to …
 ```
 
@@ -730,7 +730,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …: `nish.link` is an object whose `libraries` and `sources` are arrays of strings, and only the root package's may grant a dependency's under `dependencies`
 ```
 
@@ -738,7 +738,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …: a `nish.link` library is a name `-l` takes, of letters, digits, `_`, `.`, `+` and `-` and not starting with `-`, and a source is a `.c` file inside the package, by its path relative to `package.json`
 ```
 
@@ -746,7 +746,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …, which the root package does not grant it: a dependency's `nish.link` takes effect only once the root's `nish.link.dependencies` names it
 ```
 
@@ -754,7 +754,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …: a C type's size differs between the two data models, so regenerate the module with `nish c-import --target` for this build
 ```
 
@@ -762,7 +762,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` and must export the same names with the same signatures, because a wasm32 build compiles it in its place: …
 ```
 
@@ -776,6 +776,6 @@ import { run } from "./nl3_twin/lib";
 export const main = (): i32 => run();
 ```
 
-```text
+```log
 `tests/wordings/nl3_twin/node_modules/pkg_twin/wasm.ts` is the wasm32 twin of `tests/wordings/nl3_twin/node_modules/pkg_twin/native.ts` and must export the same names with the same signatures, because a wasm32 build compiles it in its place: `scale` is `export const scale = (x: i32): i32 =>` in `tests/wordings/nl3_twin/node_modules/pkg_twin/native.ts` and `export const scale = (x: f64): i32 =>` in `tests/wordings/nl3_twin/node_modules/pkg_twin/wasm.ts`
 ```

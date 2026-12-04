@@ -126,7 +126,11 @@ and need no `--allow-panics`. HTTP/3 has the same pair:
 `openHttp3Server(quicConfig, config, fd, size, entropy)` answers a slot count
 outside 1 to 65,536, or an `idleTimeout` or `headTimeout` below one
 millisecond, as an `Err`, where `new Http3Server` panics on either when the server is
-made.
+made. It also answers an `Err` for a configuration every connection would
+refuse (a cap out of range, WebTransport without QUIC datagrams, a connection
+window too small for the request streams), naming the rule as
+`http3ConfigFault(config, quicConfig)` does; `new Http3Server` accepts one,
+and then closes every connection it accepts with H3_INTERNAL_ERROR.
 `openWebTransport(config, h3)` answers a cap outside its range, or an
 `Http3Connection` with `webtransportSessions` 0, as an `Err`; over such a
 connection `new WebTransport` makes a layer with no sessions, which answers
@@ -333,7 +337,7 @@ variable `NISH_URING_STATS` set to anything but an empty string or `0`. The
 first ring listener reads it when it opens. Then `kill -USR1` the process and
 the loop's next `pollWait` prints one line a ring listener on stderr:
 
-```text
+```log
 uring-stats signal port=8080 sends=3000 pool_new=497 pool_held=0 pool_cached=68 live=3000 slots=3072 enters=9120 windows=410 window_waits=820
 ```
 
@@ -418,6 +422,60 @@ export const main = (): i32 => {
   return 0;
 };
 ```
+
+A handler that serves names its routes with `router.addRoute(method,
+pattern)`, which answers a `RouteHandle`, a value only the router makes
+(neither `new RouteHandle(...)` nor an object literal shaped like one
+compiles in your program), and takes each request with `h.take()`, which
+answers `null` when none is ready.
+A request's `route` is an `i32`, the route's index: it equals the `id` of the
+handle `addRoute` answered for the route it matched, so the program compares
+the two:
+
+<!-- nish:ok -->
+```ts
+import { HandlerLimits, openHttpHandler } from "nish/net/handler";
+import { RouterLimits, routerChecked } from "nish/net/router";
+import { netClose, tcpListen } from "nish:net";
+
+export const main = (): i32 => {
+  const made = routerChecked(new RouterLimits());
+  if (made.isErr()) {
+    return 1;
+  }
+  const router = made.value;
+  const hello = router.addRoute("GET", "/hello");
+  const listener = tcpListen("127.0.0.1", 0, 16);
+  if (listener < 0) {
+    return 1;
+  }
+  const opened = openHttpHandler(new HandlerLimits(), listener, router);
+  if (opened.isErr()) {
+    netClose(listener);
+    return 1;
+  }
+  const h = opened.value;
+  h.wait(0);
+  let r = h.take();
+  while (r !== null) {
+    if (r.route === hello.id) {
+      h.empty(r, 204);
+    } else {
+      h.refuse(r);
+    }
+    r = h.take();
+  }
+  h.drain();
+  netClose(listener);
+  return 0;
+};
+```
+
+The handler's answer methods answer `HANDLER_REFUSED` for a call they
+cannot make, such as a second answer to one request, and their `try` twins
+an `Err` with the reason; for an index the route lacks, the request's
+`param` answers `HANDLER_ABSENT`, `paramDecimal` -1 and `paramIs` `false`.
+[Your first API server](api-server.md) walks through a whole one.
 
 ### Taking events in batches: `pollWaitBatch`
 
@@ -771,7 +829,7 @@ A server that is not part of a group leaves `workerIndex` at `-1` and
 <= 255` stops the program with a panic when the `QuicListener` or
 `Http3Server` is built, naming the pair:
 
-```text
+```log
 nish/net/quic: workerIndex 2 and workerCount 2, not 0 <= k < n <= 255
 ```
 

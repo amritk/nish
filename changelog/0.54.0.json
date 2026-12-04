@@ -1,0 +1,322 @@
+{
+  "version": "0.54.0",
+  "date": "2026-12-01",
+  "tag": "v0.54.0",
+  "range": {
+    "from": "v0.53.0",
+    "to": "dd1aef296"
+  },
+  "entries": [
+    {
+      "id": "base-wp67-on-typescript-s-error-through-implements",
+      "type": "docs",
+      "scope": "plans",
+      "breaking": false,
+      "title": "base WP67 on TypeScript's Error through implements",
+      "body": "* docs(plan): WP67 draft — Failure, the built-in error type\n\nRevises the WP67 plan to take in the built-in error type request: typed codes, visibility, location, context, opt-in time, chain queries, log and client serializers.\n\n* docs(plans): base WP67 on TypeScript's Error through implements\n\nError becomes the built-in base interface (name, message, cause) every\nerror class implements; Failure implements it, and a class tag lets\nfindCause and the renderers recover a link's class without inheritance.\n\n* docs(plans): settle WP67's std errors and queue it next\n\nstd's error classes keep their typed fields and implement Error (D12).\nThe plan is signed off ready and queued ahead of the open roadmap.\n\n* docs(plans): file WP67 as issues\n\nRecord the parent issue and the nine stage issues, and align each\nstage's title with its body section so every sub-issue carries its\nstage's detail.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "39662e9"
+      ],
+      "pr": 2586,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "plan-every-builtin-and-std-api-that-can",
+      "type": "docs",
+      "scope": "plan",
+      "breaking": false,
+      "title": "plan every builtin and std API that can fail returning a Result",
+      "body": "Plans the rest of #2549: every builtin and std API that can fail returns a Result. Parent #2589 under #2528, stages #2590-#2595.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "83f351a"
+      ],
+      "pr": 2596,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "std-gpu-draws-through-handle-classes-2372",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "std/gpu draws through handle classes",
+      "body": "std/gpu opens a GpuContext (window, instance, adapter, device and surface, each from the previous one's field) and buffers, shader modules, render pipelines, textures, samplers and bind groups that borrow it, each a handle class closed with using. Their factories return Result<X, GpuError>. examples/gfx/triangle.ts draws through them, and the gfx shim gains the bindings they call.\n\nThe std checks that compile every module as the entry compile a module that exports a handle class through a program that imports it, since the entry refuses such an export (NL2827).",
+      "metrics": [],
+      "refs": [
+        "docs/guide/using-nish/gpu.md",
+        "docs/security/gfx.md"
+      ],
+      "tests": [
+        "tests/run.js gfx",
+        "std-panics",
+        "performance",
+        "instruction-coverage"
+      ],
+      "commits": [
+        "4b8b130"
+      ],
+      "pr": 2372,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "give-the-tls-x509-dns-and-fetch-callers",
+      "type": "fix",
+      "scope": "std",
+      "breaking": false,
+      "title": "give the TLS, x509, DNS and fetch callers a failure route for a failed entropy draw",
+      "body": "Every entropy draw in the TLS, x509, DNS and fetch code now fails through its caller's own error route instead of exiting the process. A refused draw sends nothing and seals nothing; there is no weaker fallback.\n\n- x509DrawP256Key, x509DrawSerial and x509MintSelfSignedDrawn answer null, wiping any partly drawn key.\n- tlsTicketKeyDraw answers null and leaves its TlsTicketKeyInfo as it was; tlsTicketSeal answers 0; TlsRecordServer.issue answers false with nothing sealed or sent.\n- A TlsTcpClient that cannot draw its client random or key shares fails before it dials, with failure() = TLS_TCP_NO_ENTROPY.\n- A DNS query whose id cannot be drawn is not sent; the lookup answers DNS_RESOLVE_NO_ANSWER and the next call draws again.\n- fetchSync and fetch fail with HTTP_E_TLS having sent no byte.\n\nThe user guide's ticket-key rotation recipe now draws first and keeps both keys when the draw answers null.",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "tests/link/crypto_x509_random",
+        "tests/link/net_tls_ticket",
+        "tests/link/net_tls_resume",
+        "tests/link/std_dns_caps (each with getrandom refused)"
+      ],
+      "commits": [
+        "bbfab01"
+      ],
+      "pr": 2587,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "wp67-s0-the-proposal-for-error-failure-and",
+      "type": "docs",
+      "scope": "plan",
+      "breaking": false,
+      "title": "WP67 S0 — the proposal for Error, Failure and cause chains",
+      "body": "docs/wp67-error-causes.md is WP67's design note: TypeScript's Error as a built-in base that classes implement, Failure as the error type applications use, and cause chains that survive conversion, rendering and expect. Every claim in it is checked against main.\n\nIt records the std Err( inventory (159 lines in 22 files, sorted by what each does with the cause) and the guard-hit count (9). It answers preconditions P1 to P12 with probes or citations: P10, P11 and P12 fail as planned, and the note names the stage that lifts each. It chooses the class tag, a compiler-owned name constant compared by address, and lists every route into a name slot that S1 and S2 must refuse. It also records decisions D1 to D14 and leaves two open questions for the owner: how lib's Error is declared (S1), and how findCause is spelled when call-site type arguments are refused (S2, S3).\n\nThe plan gives each WP67 stage its file lanes and drops the docs/roadmap/ page that #1998 retired.\n\nVerified: pr-adversary 3 rounds, CI green\nFixes #2577",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "b963abc"
+      ],
+      "pr": 2600,
+      "author": "Redis Stasa",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "fold-the-file-twins-and-map-seed-decisions",
+      "type": "docs",
+      "scope": "plan",
+      "breaking": false,
+      "title": "fold the file-twins and map-seed decisions into the fallible-builtins plan",
+      "body": "The owner decided #2591 (deprecate the answering file twins, then remove them in the new deferred stage remove-file-twins, #2604) and #2594 (a Map or Set hash-seed failure fails closed at startup under its own panic kind). Both are folded into .claude/plans/fallible-builtins.plan.md.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "7495611"
+      ],
+      "pr": 2605,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "give-the-http-server-postgres-relay-and-bench",
+      "type": "fix",
+      "scope": "std",
+      "breaking": false,
+      "title": "give the HTTP server, Postgres, relay and bench callers a failure route for a failed entropy draw",
+      "body": "A failed entropy draw no longer ends the process in the HTTP server's TLS\nhandshake, the async and carrier Postgres clients, the relay example and the\nPostgres and httparena bench programs. Each now takes crypto.tryGetRandomValues'\nfailure route: the server refuses the waiting connection, the Postgres clients\nanswer an error, and the relay's identity mint answers null after wiping what it\ndrew. This clears nine entropy exit sites from tests/std-panics.json and\nprepares callers for getRandomValues returning a Result.",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "tests/link/net_http_server_h1_tls",
+        "tests/link/std_postgres_async",
+        "tests/link/std_postgres_tls",
+        "tests/link/net_relay (each with getrandom refused)"
+      ],
+      "commits": [
+        "8cbcd28"
+      ],
+      "pr": 2603,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "prove-a-net-call-window-whose-length-is",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "prove a net-call window whose length is a guarded local",
+      "body": "The bounds prover records a window fact once a guard that exits refuses `len > buf.length - off` with `0 <= off <= buf.length` and `len >= 0` known, so a netRead or writeBytes window whose length is a guarded local drops its check and builds under --deny-panics. A store to the buffer, offset or length, or any call or await while the buffer is an array, drops the fact. pgAsyncRead in std/net/postgres-async.ts takes that shape, and its site is proven (std-panics 440 -> 439).\n\nTests: tests/cases/net_window_guarded_len\nRefs: docs/LANGUAGE.md\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "b143d4e"
+      ],
+      "pr": 2602,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "run-std-gpu-in-the-browser-over-host",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "run std/gpu in the browser over host imports",
+      "body": "* test(interop): run every tests/gfx/checks module from tests/gfx.js\n\nLater WP89 stages add their gfx checks as a file under tests/gfx/checks/\ninstead of editing tests/gfx.js: each exports a function that runGfxChecks\ncalls with the helpers tests/run.js hands it.\n\n* feat(interop): add wasm32 twins of std/gpu over nish/gpu/web host imports\n\nEach std/gpu module gains a wasm32 twin that holds HostHandles from the\nhost functions std/gpu/web.ts declares, closed with using.\n\n* feat(interop): run std/gpu in the browser over host imports\n\nA wasm32 build of std/gpu now draws in a page: `--host std/gpu/web.ts`\nnames the host functions, and `nish/page/gpu` (runtime/page-gpu.mjs)\nanswers them over the browser's WebGPU, one import per call, with every\nWebGPU object held in a HostTable. `runGpu` opens the adapter and device,\nloads the module and calls its entry. Refused arguments are queued as\nvalidation errors, at most 16, the rest counted.\n\nTests: tests/gfx/checks/web.js, tests/gfx/web-triangle.ts in headless Chromium\nRefs: docs/guide/using-nish/gpu.md#in-the-browser, docs/security/gfx.md\n\n* test(interop): spell the browser triangle's entry as an arrow and keep Chromium's answer past its cleanup\n\nThe WP22 arrow-corpus check refuses a top-level function definition in a test\nfile. Chromium now runs in its own process group, killed whole, and a profile\ndirectory a helper is still writing no longer turns a finished run into an\nerror.\n\nTests: tests/gfx/checks/web.js\n\n* test(self): gate std/gpu's wasm32 twins and host module for their target\n\nRegister nish/gpu/web as a std module, and make the std-panics sweep, its\nclosed-world link, the performance gate and the module-name and release\nchecks build a .wasm32.ts twin or a host module for wasm32, through an\nimporter, with the host module's signatures. A check fails on a twin with\nno sibling and on a host module a native module imports. The twins and\nweb.ts join bench/instructions-exempt.txt: a native counted run never loads\nthem.\n\n* fix(runtime): pin nish/page/gpu's handle and window guards, and free the device runGpu opened on a throw\n\nrunGpu now destroys the device it requested when the load, the entry or the\nwait for submitted work throws, since no caller holds it yet (GFX-8). The\ngfx checks drive every host function with a 0 handle, pass stale, unknown,\nnegative and fractional handles through opt, and refuse negative and\nfractional windows, offsets and range sizes for each windowOf caller; each\nguard was mutated out locally and its check failed. A pipeline whose window\nwindowOf refuses now says so on its own. The browser check skips only when\nChromium gives no adapter. HostTable's slot reuse with no generation tag is\nrecorded open as GFX-7.\n\nTests: tests/gfx/checks/web.js\n\n* fix(runtime): restore the gfx record's trust model and tests, and check runGpu's wait\n\nThe previous commit dropped docs/security/gfx.md's Trust model and Tests\nsections; they are back as they were, with the new checks listed. The runGpu\ncheck now covers a wait for submitted work that rejects, and its child run has\na timeout. The 0-handle check asserts the host's 44 functions and that the\ncanvas keeps its size, and GFX-7 says what was read rather than checked.\n\nTests: tests/gfx/checks/web.js",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "e771a3b"
+      ],
+      "pr": 2601,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "callee-exit-facts-for-private-methods-and-module",
+      "type": "perf",
+      "scope": "checker",
+      "breaking": false,
+      "title": "callee exit facts for private methods and module-local functions",
+      "body": "* docs(checker): the callee exit-fact rule\n\nWrite down, before the code, which callees leave exit facts for their\ncallers, which facts, how returns and throws are joined, and why a\npublic method or an export never qualifies.\n\nRefs: docs/wp15-performance.md#24-what-survives-the-local-proofs-no-opt-out-and-call-site-ranges\n\n* perf(checker): callee exit facts for private methods and module-local functions\n\nA private method or a module-local function whose every normal return\nleaves a fact on a parameter or a field reached through one now hands that\nfact to its caller. The call-site ranges fixpoint (src/ranges.ts) gathers\nthe meet over the callee's returns, joining a boolean callee's true and\nfalse answers apart, and src/bounds.ts restates it against the caller's\narguments after the call, where later writes drop it as any fact. Exit\nfacts never cross an export, a public method or a module boundary.\n\nRefs: docs/wp15-performance.md#24-what-survives-the-local-proofs-no-opt-out-and-call-site-ranges\nTests: tests/cases/arr_bounds_exit_fact, tests/cases/arr_bounds_exit_fact_broken, tests/cases/arr_bounds_exit_fact_public, tests/link/range_exit_export\n\n* test(checker): pin the argument-first via against an exit fact\n\nAn exit fact now proves panics_overflow_via's argument overflow: after\n`after(xs, k)` returns, main knows `k >= 0`, so `argument`'s `i - 1`\ncannot overflow and its call reaches pick's index. The goldens move with\nthat. arr_bounds_exit_fact_via pins both sides of the rule in one\nprogram: an argument overflow is still reached before the call when\nnothing is known of the argument, and an exit fact taken earlier proves\nit away. The checked self goldens are regenerated for the new compiler.\n\nTests: tests/cases/arr_bounds_exit_fact_via, tests/cases/panics_overflow_via\n\n* perf(checker): exit facts from private methods of exported classes\n\nA private method of an exported class has its sig marked exported, since a\nhost may call its symbol. That rightly stops entry facts, but what its\nreturns leave depends only on its own body, so it now gives exit facts. The\nrouter's lookup drops its range guard: enter's exit facts cover it, and\nenter now tests tEnd < 0 itself, since an exit fact keeps no relation\nbetween two parameters. descend and staticRoute keep theirs, as methods of\nthe exported Router that take no entry facts.\n\nTests: tests/cases/arr_bounds_exit_fact_exported\n\n* test(checker): regenerate checked goldens for router exit facts\n\nRegenerated with node tests/self/goldens.js --update after lookup's guard went.\n\n* test(checker): declare the nish-cmp moves of callee exit facts\n\nA caller now assumes the facts every return of a private method or\nmodule-local function leaves, so the exit-fact cases, panics_overflow_via,\nrouter.ll in net_http_direct_strict and six compiler modules (bounds.ll in\ntwo programs) drop checks the reference keeps. Each program and file is\ndeclared on its own, under the change's release-note words.\n\nTests: tests/nish-cmp.js\n\n* perf(checker): guard isPrivateMethod's read and pack RangeBody's flags\n\nisPrivateMethod reads each character under a guard bounds.ts proves, and\nRangeBody keeps its flags and counters together, so src/compile.ts gains\nno NL9007 or NL9010 warning past tests/perf-baseline.json. nish-cmp\ndeclares the three net_http_direct_strict files WP80 S13's RouteSeal moves.\n\nTests: tests/run.js selfhost (performance ratchet)\n\n* fix(checker): settle exit facts the same with and without --range-reference\n\nThe narrowed entry fixpoint treated an empty entry as empty for good and\nskipped re-walking a body whose callees were all entered with nothing. A\ncallee's exit facts, once known, can strengthen a later call site, so such\nan entry can grow: the narrowed run kept bounds checks the reference\nproved. Entries an exit-gathering call can reach are no longer settled\nempty, a caller of an exit-gathering body is always walked again, and an\nexit-gathering body stays a candidate and is walked to its end.\n\nTests: tests/run.js range_reference\n\n* test(checker): regenerate the checked goldens for the exit-fact settling fix\n\nEntries an exit-gathering call reaches are no longer settled empty early, so union_narrowing_index_const's byIdentity and byValue, entered from main with a two-element array, now prove their constant indices as the reference run does.\n\n* fix(checker): keep the exit-fact cases unproven where nothing bounds them\n\nentriesThatGrow walks its worklist by index, since the array's pop answers\nan optional the checker refuses to index with. spawn_slot_unproven's `fill`\nis exported now: as a module-local function called only with 3, settling its\nentry the same with and without --range-reference proves its slot, which the\ncase exists to refuse. union_narrowing_index_const's golden drops the index\nchecks its constant indices now prove, and nish-cmp declares\nthread_scope_region_own_handoff's main.ll, whose `count` no longer checks\n`h.nums[0]`.\n\nTests: tests/link/spawn_slot_unproven, tests/cases/union_narrowing_index_const\n\n* test(checker): regenerate the goldens the exit-fact worklist fix moves\n\nthread_scope_region_own_handoff's main.ll drops the bounds check on\n`h.nums[0]` in `count`, and ranges.ts's checked golden follows the\nworklist's walk by index.\n\nTests: tests/link/thread_scope_region_own_handoff\n\n* fix(checker): count orReturn() as an exit and read private past comments\n\nA callee whose body holds an orReturn() now leaves no exit facts, since\nthat early return shows no return statement to join. A method counts as\nprivate only when the word is code, not a comment before its name.\n\nTests: tests/cases/arr_bounds_exit_fact_orreturn, tests/cases/arr_bounds_exit_fact_refs, tests/cases/arr_bounds_exit_fact_recursive\n\n* test(checker): pin the recursion, reference and comment-private exit-fact cases\n\nRegisters the two new cases' goldens and adds their perf checks: a\nrecursive callee's bound tested before it recurses is proved, one carried\nonly by the recursive answer is not, and neither a public method with\nprivate in a comment nor a call through a function reference takes a fact.\n\nTests: tests/cases/arr_bounds_exit_fact_recursive, tests/cases/arr_bounds_exit_fact_refs\n\n* fix(checker): prove isPrivateMethod's scan and keep the orReturn helper's name unique\n\n`isPrivateMethod` now tests each index against the text's length, so the\ncompiler's own build adds no NL9007 warning. The bounds helper that spots an\n`orReturn()` exit is `isOrReturnExit`: `src/emit-ts-control.ts` has an\n`isOrReturn` too, and the clash dumped `src/bounds.ts` differently under\n`src/compile.ts` than under the programs that do not load both.\n\nThe `arr_bounds_exit_fact_orreturn` checks now also list the call to\neach refused callee, which the unproven list reports.\n\nTests: tests/cases/arr_bounds_exit_fact_orreturn\n\n* test(checker): declare the recursive exit-fact case's IR move in nish-cmp\n\nThe reference compiler keeps the bounds load in `pick` that this change's exit facts drop, so `arr_bounds_exit_fact_recursive.ll` differs, as its sibling cases' files do.\n\nTests: tests/cases/arr_bounds_exit_fact_recursive\n\n* test(self): regenerate the checked goldens for the new exit-fact cases\n\nAdds the dumps of the orReturn, recursion and reference cases, and moves bounds.ts and ranges.ts with the renamed helper and the guarded scan.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "657efec"
+      ],
+      "pr": 2560,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "wp71-s2a-json-tls-and-8gbit-http-1",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "WP71 S2a — json-tls and 8gbit, HTTP/1.1 over TLS on port 8081",
+      "body": "The HttpArena entry now serves json-tls and 8gbit on port 8081 over\nHTTP/1.1 on TLS, through the nish/net/http-server façade's listenHttp1Tls.\nIt loads the RSA-2048 certificate and key HttpArena mounts at\n/certs/server.crt and /certs/server.key, signs with RSA-PSS, settles on TLS\n1.3 and offers only http/1.1 in ALPN. json-tls answers the json-comp JSON;\n8gbit's POST /echo answers its body back as application/octet-stream,\nchunked or not, up to a 256 KiB body cap. When /certs is absent or\nunreadable the entry says which file failed and serves its plaintext\nprofiles without 8081. The Dockerfile installs Nish 0.53.0, exposes 8081\nand passes the certificate paths in its CMD.\n\ntests/link/httparena_entry drives both routes over TLS against an RSA-2048\nfixture leaf, checks that the client receives that certificate, TLS 1.3, an\nAEAD suite and http/1.1, and echoes chunked 10 KB and 100 KB bodies, a\n1 KB Content-Length body and empty bodies byte for byte. HttpArena's\nvalidate.sh passed 69 checks and failed none at 42feb9fe with both\nprofiles joined.\n\nTests: tests/link/httparena_entry\nVerified: pr-adversary 1 round, CI green\nFixes #2021",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "ed31cca"
+      ],
+      "pr": 2613,
+      "author": "Redis Stasa",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "crypto-getrandomvalues-returns-a-result-instead-of-exiting",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": true,
+      "title": "crypto.getRandomValues returns a Result instead of exiting, and crypto.tryGetRandomValues is removed",
+      "body": "`crypto.getRandomValues(bytes)` no longer ends the process when the system cannot supply random bytes. It answers a `Result<u8[], i32>`: `Ok` is the array it was given, filled in place, and `Err` carries a positive errno, the entropy source's own or `EINVAL` (22) when more than 65,536 bytes are asked for. The must-use rule refuses a call that drops the `Result`, and the call is no longer a panic site, so a `--deny-panics` program can draw keys and nonces and handle a starved source itself.\n\n`crypto.tryGetRandomValues` is removed: replace `if (!crypto.tryGetRandomValues(b))` with `if (crypto.getRandomValues(b).isErr())`, and a bare `crypto.getRandomValues(b);` with a checked call. Every caller in `std/crypto` and `std/net` (TLS, session tickets, DNS, fetch, the HTTP/1.1, HTTP/2 and HTTP/3 servers, WebTransport, WebSocket and Postgres) routes the `Err` through its own failure path. The runtime's `nish_random_fill` returns the errno instead of exiting, and the Node prelude answers `Err(22)` past the limit as the native builtin does.\n\nA `Result` from the call counts as a second reference to the array it filled, so `secret(raw)` after a held draw is refused: the array has a second reference (`reject_secret_alias_random_fill`).",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "tests/cases/os_random_limit",
+        "tests/cases/reject_os_random_statement",
+        "tests/cases/reject_secret_alias_random_fill",
+        "tests/link/deny_panics_entropy"
+      ],
+      "commits": [
+        "1fe6897"
+      ],
+      "pr": 2614,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "answer-an-error-code-for-an-http-1",
+      "type": "fix",
+      "scope": "std",
+      "breaking": false,
+      "title": "answer an error code for an HTTP/1 window outside its buffer, and prove the h2c, upstream and serve net windows",
+      "body": "A write, feed, frame or body window outside the HTTP/1 server's buffer now answers an error code instead of panicking, and the h2c, upstream and serve windows are proved in range by the window fact, so tests/std-panics.json loses 19 sites (439 to 420).\n\nTests: tests/link/net_http1_server_{feed,frame,send_body,write}_window\nRefs #2214\n\nVerified: pr-adversary 1 round, merge-delta clean, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "dc16af4"
+      ],
+      "pr": 2607,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "plan-temporal-time-zones-as-three-stages-2612",
+      "type": "docs",
+      "breaking": false,
+      "title": "plan Temporal time zones as three stages",
+      "body": "Splits WP64 S3 into S3a (the TZif and POSIX TZ zone reader with its security\nrecord and fuzz target, #2610), S3b (ZonedDateTime over UTC, offset and IANA\nzones, #1897) and S3c (the local zone, Temporal.Now and the docs, #2611), with\nthe decisions they share: module layout, fail-closed zone paths and $TZ forms,\nvendored TZif fixtures as the test oracle, and wasm32's UTC-only answer until\nS6. Moves WP64 to the front of the Roadmap.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "278f46e"
+      ],
+      "pr": 2612,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "wp71-s2b-echo-ws-echo-ws-pipeline-and",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "WP71 S2b — echo-ws, echo-ws-pipeline and echo-ws-limited on /ws",
+      "body": "The HttpArena entry now upgrades GET /ws on port 8080 through the\nnish/net/http-server façade's acceptWebSocket and echoes each message\nback as it came, text or binary, joining echo-ws, echo-ws-pipeline and\necho-ws-limited. A close is answered with a close carrying its code. An\nupgrade asking for a WebSocket version other than 13 is answered 426\nnaming 13, as RFC 6455 4.4 asks; a GET with no upgrade is answered 400 on\na connection that keeps serving; an upgrade the full output cannot take\nyet is retried 1 ms later rather than answered.\n\ntests/link/httparena_entry upgrades /ws and checks the echo of single\ntext and binary frames, 16 frames pipelined in one write and answered in\norder, a 40,000-byte message in 16 KiB frames, a close with 1000, three\nconnections held open together and echoing interleaved, a version-8\nupgrade's 426 and a plain GET /ws's 400. HttpArena's validate.sh passed\n76 checks and failed none at 42feb9fe with the three profiles joined.\n\nTests: tests/link/httparena_entry\nVerified: pr-adversary 1 round, CI green\nFixes #2022",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "9a2b907"
+      ],
+      "pr": 2616,
+      "author": "Redis Stasa",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "nish-gfx-game-layer-over-std-gpu-2615",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "nish/gfx game layer over std/gpu",
+      "body": "* feat(interop): nish/gfx game layer over std/gpu\n\nrunApp's fixed-step loop, input, sprite batching, textures and a\npresented framebuffer, panic-free under the default --deny-panics.\n\nFixes #2243\n\n* feat(runtime): nish/gfx game loop, sprites example and nish/page/gfx\n\nrunApp's fixed-step loop in both runners, the WaitEvents run mode, the\nsprites example on both backends and a native game-starter entry.\n\n* feat(interop): instanced std/gpu pipelines with perInstance() and drawFrom\n\nA RenderPipelineBuilder's perInstance() reads its vertex buffer one record an\ninstance, and RenderPass.drawFrom(vertices, instances, firstVertex,\nfirstInstance) draws from a first vertex and instance. Natively the step is\nchecked by nishgfx_pipeline_desc_step; in the browser nish/page/gpu refuses a\nstep that is neither vertex nor instance and a first index outside a u32.\ndraw() and pipelines without perInstance() are unchanged.\n\nTests: tests/gfx/instanced.ts, tests/gfx/errors.ts, tests/gfx/checks/web.js\n\n* feat(runtime): draw std/gfx sprites as instances, one record a sprite\n\nSpriteBatch.end() now writes one 64-byte instance record per sprite and a\nrun list of (texture, first instance, count); the runner and nish/page/gfx\ndraw each run with drawFrom(6, count, 0, first) from a per-instance pipeline,\nthe quad's corners taken from the vertex index and the camera from a uniform.\n\nTests: tests/gfx.js\n\n* test(self): register std/gfx in the panic, coverage and performance lists, and its ci-scope paths\n\nstd/gfx.ts joins tests/std-panics.json as unmeasured (it links SDL3 and\nwgpu-native, which the runner lacks), std/gfx's seven modules join\nbench/instructions-exempt.txt, and the gfx macOS lane runs on a change to\nstd/gfx or nish/page/gfx. refusedForHandleExport becomes refusedOnlyAsRoot,\nwhich takes NL2827 or NL2733, so std/gfx.ts (whose App holds function\nreferences) is measured through an importer. The runner's quad draws take\ntyped constants, so std/gfx.ts compiles under --number-mode f64.\n\nTests: node tests/run.js ci-scope, std-panics, instruction-coverage, performance\n\n* test(gfx): pin nish/gfx's staging bounds and the shim's touch, pad and read limits\n\ntests/gfx/bounds.ts prints one line a rule for the input ring, the touch\nand pad slots, the texture table, the framebuffer and the sprite cap, and\ntriangle.c drives a finger, stray pad events and a short event read; the\nguide gains a page for nish/gfx.\n\n* docs(security): record nish/gfx and nish/page/gfx bounds in the gfx record\n\nAdds the nish/gfx staging bounds and the nish/page/gfx page checks to\ndocs/security/gfx.md, each row citing the check that fails without its\nguard, the shim's step refusal, and GFX-9 for the untested wasm32 copies\nof std/gpu's step and first guards.\n\n* docs(runtime): describe the shim's input words and vertex step in runtime/gfx/README.md\n\n* docs(reference): generate the nish/gfx pages under Graphics and sound\n\n* style(gfx): format std/gfx and the gfx checks, and drop a nested ternary\n\n* chore(gfx): scope runtime/page-gfx.mjs in the security records and say why gen-reference lists gfx.wasm32\n\nsecurity-scope.mjs now names runtime/page-gfx.mjs, the browser host nish/page/gfx reads through, and gen-reference.mjs says why the gfx.wasm32 twin is listed as an area of its own.\n\n* test(gfx): run std/gpu's wasm32 step and first-index guards through a recording host\n\nnish/page/gpu refuses a bad vertex step and a negative first vertex or instance itself, so removing std/gpu's own wasm32 guards left every check green (GFX-9). tests/gfx/web-guards.ts is built for wasm32 and run under Node over a host that records what std/gpu passes and refuses nothing; each of the two new checks fails with its guard removed. GFX-9 is closed as Fixed.\n\nTests: tests/gfx/web-guards.ts\n\n* test(gfx): put the checks module's doc comment back on its default export\n\n* test(gfx): the examples smoke skips game-starter's native build\n\nexamples/game-starter/native.ts links SDL3 and wgpu-native, which the\nexamples job does not install, so it carries the same smoke: skip marker\nas examples/gfx/*.ts; tests/gfx.js links it.\n\n* fix(runtime): keep gfx quit, resize and releases past a full input ring\n\nRound-1 review fixes for nish/gfx and nish/page/gfx. The shim's poll and\nwait take from SDL only while the event ring has room, so no event is\ndropped. Quit and resize go straight to the app state, and a release that\nfinds the ring full is kept and sent before the next frame's input. A\nrepeated key down reads ACTION_REPEAT. startGfx destroys the device it\nasked for when the canvas fails. The wait-events mode is documented in the\ndesign note and the guide, and the security record cites a failing check\nfor each shim input property, listing the untested ones as GFX-10.\n\nTests: tests/gfx/checks/game.js, tests/gfx/triangle.c, tests/gfx/bounds.ts, tests/gfx/start-leak.mjs\n\n* fix(runtime): index the kept gfx releases in a form f64 number mode compiles\n\nstd/gfx/input.ts wrote its kept-release offsets as `1 + 7 * i`, which\n--number-mode f64 refuses as f64 plus i32. They are now `7 * i + 1`, the\nform the module's other offsets use.\n\nTests: the performance gate (std/gfx/input.ts, std/gfx.ts under --number-mode f64)\n\n* fix(runtime): keep a gfx pad's connect past a full input ring\n\nA pad connect the full native input ring refuses is now kept with the\nreleases, and replaces that pad's kept disconnect, so a pad unplugged and\nplugged in while the ring is full reads connected at the next read. The\nstaging bounds check reads the resent pad-button release on a pad that\nstays connected, so it fails when that release is not kept. The page's\ntouch ids no longer skip one whose release is still kept: its press goes\nthrough push, which sends the kept release first, and a check pins that\norder.\n\nTests: tests/gfx/bounds.ts, tests/gfx/checks/game.js\n\n* test(runtime): spell the gfx bounds helper as an arrow and hoist a page check helper\n\ntests/gfx/bounds.ts's window-event helper was a top-level `function`, which\nthe arrow-corpus check refuses, and an arrow returning an object literal\nfollowed by a bare block in tests/gfx/checks/game.js read to TypeScript's\nparser as an arrow's parameter list.\n\nTests: tests/gfx/bounds.ts, tests/gfx/checks/game.js",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "b9da708"
+      ],
+      "pr": 2615,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "net-listen-ring-spread-a-ring-listener-accepts",
+      "type": "feat",
+      "scope": "net",
+      "breaking": false,
+      "title": "NET_LISTEN_RING_SPREAD — a ring listener accepts from eight SO_REUSEPORT listeners",
+      "body": "* feat(net): NET_LISTEN_RING_SPREAD — a ring listener accepts from eight SO_REUSEPORT listeners\n\nA ring listener accepted from one socket, whose accept queue the kernel caps\nat net.core.somaxconn (4,096), with 32 accepts in flight. A burst of new\nconnections faster than the loop's passes re-armed accepts filled that\nqueue, and the kernel dropped each handshake's last ACK: the client sent its\nfirst request into a connection the server did not have yet and waited out\nSYN-ACK and data retransmits, 1 to 3 s. On one vCPU with 250,000\nconnections ramped in over 60 s, 1,200 to 4,700 connections a run.\n\n- tcpListenFlags flag 32, NET_LISTEN_RING_SPREAD (with 8 and 1), binds seven\n  more SO_REUSEPORT sockets beside the listener and hands each to its set\n  (nish_uring_add_listener, at most UR_LISTENERS_MAX, 8), which keeps\n  ACCEPT_DEPTH accepts in flight on each, each new one on the listener with\n  the fewest, tagged with its index: eight queues and 256 accepts in flight.\n- A ring with no room for another accept hands the job on once any listener\n  has nothing in flight, not only once the ring has nothing in flight, so\n  accepts left on a socket no client is reaching cannot hold the slots a\n  waiting client needs. Those accepts stay inside their ring's free slots\n  and complete into it. With one listener the rule is the old one.\n- The net_ring client waits for the server's \"close\", not \"exit\", before it\n  reads the verdict line: \"exit\" could come before the last of stdout, and\n  \"a full set answers -23...\" failed about one run in five that way.\n\nTests: uring-test's `listeners` mode (a 16-slot ring the open filled with the\nfirst listener's accepts gives the second listener accepts on a second ring\nand takes clients from each; it fails with the hand-off reduced to the old\nrule, and with every accept on the first listener); the net_ring echo\nthrough all eight listeners, 3,000 connections under a limit of 1,024 (it\nleft 1 to 20 unaccepted before the hand-off rule); net_ring_calls pins the\nbit, 41 and 63 listening and 32, 40 and 64 refused. NURING-57.\nBudgets: runtime-net.c 13,435 -> 13,588 (13,824), runtime-uring.c\n10,124 -> 10,517 (10,752), measured with clang 18.1.3.\n\n* docs(reference): NET_LISTEN_RING_SPREAD's card in the generator's order",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "dd1aef2"
+      ],
+      "pr": 2609,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    }
+  ]
+}

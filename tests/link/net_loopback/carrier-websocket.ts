@@ -42,7 +42,7 @@ import { LbMeter, ROUNDS, WARM, roundText } from "./common";
 /** A client frame of `payload[off .. off + len)`, masked with a fresh key from `crypto.getRandomValues`, as §5.3 asks. */
 const wsClientFrame = (fin: boolean, opcode: i32, payload: u8[], off: i32, len: i32): u8[] => {
   const mask: u8[] = new Array<u8>(4);
-  crypto.getRandomValues(mask);
+  crypto.getRandomValues(mask).expect("no entropy");
   const out: u8[] | null = websocketFrame(fin, opcode, payload, off, len, mask);
   return out === null ? [] : out;
 };
@@ -105,7 +105,7 @@ class WsLink {
       }
     }
     const nonce: u8[] = new Array<u8>(16);
-    crypto.getRandomValues(nonce);
+    crypto.getRandomValues(nonce).expect("no entropy");
     const key: string | null = websocketClientKey(nonce);
     if (key === null) {
       return false;

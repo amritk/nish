@@ -204,7 +204,7 @@ The generated module calls the loader's `loadSync`, which a compiler older
 than 0.36.0 does not write. With one, the build stops with an error
 naming it:
 
-```console
+```log
 Error: nish/vite: the compiler /usr/local/bin/nish (nish 0.34.1) wrote a loader with no `loadSync` export: it predates `loadSync` (nish 0.36.0), which the generated module calls. Use a newer one: update the nish package, or pass its path as `nish({ compiler })`.
 ```
 
@@ -1042,7 +1042,7 @@ that is neither a literal nor a local the code searched for a NUL, as `word`
 is above, is a compile error under the default, and under `--allow-panics`
 one that holds a NUL stops the program before the call instead:
 
-```console
+```log
 `strlen`: argument 1 (s) holds a NUL byte, which C would read as the end of the string
 ```
 
@@ -1080,7 +1080,7 @@ call, since no proof removes the test), and `--emit-panics` lists the call as
 an `ffi-null`
 site:
 
-```console
+```log
 `getenv` returned NULL for a `string` result; declare it `string | null`
 ```
 
@@ -1271,7 +1271,7 @@ export const main = (): i32 => {
 };
 ```
 
-```console
+```log
 Argument 1 of `free` is a `CPtr | null` the program holds: a nullable foreign parameter takes the literal `null` or a pointer narrowed with `!== null`, so C is never handed a null by a path nobody tested
 ```
 
@@ -1386,6 +1386,60 @@ call. Several declarators in one `using` open
 one at a time, so an `orReturn()` in a later initialiser closes the ones
 before it. Falling off the end, `break` and `continue` close them in reverse
 order beside an `arena()`, a `scope()` or a lock.
+
+Many native objects are opened from another: a buffer from its device, a
+statement from its database. A constructor may pass a pointer field it has
+already written straight to a `declare function`, and a constructor or method
+may pass the pointer field of a handle lent to it, or held by a `using` in
+it, the same way. A pointer that may be `null` is bound once to a `const` and tested
+first, and the constructor writes its own field with a conditional whose arms
+are `declare function` calls or `null`:
+
+<!-- nish:ok -->
+```ts
+declare class Device {}
+declare class Buf {}
+declare function device_open(): Device | null;
+declare function device_close(d: Device): void;
+declare function buf_open(d: Device, size: i32): Buf | null;
+declare function buf_close(b: Buf): void;
+
+class Gpu {
+  readonly device: Device | null;
+  constructor() {
+    this.device = device_open();
+  }
+  [Symbol.dispose](): void {
+    const d = this.device;
+    if (d !== null) {
+      device_close(d);
+    }
+  }
+}
+
+class VertexBuffer {
+  readonly buf: Buf | null;
+  constructor(gpu: Gpu, size: i32) {
+    const d = gpu.device;
+    this.buf = d !== null ? buf_open(d, size) : null;
+  }
+  [Symbol.dispose](): void {
+    const b = this.buf;
+    if (b !== null) {
+      buf_close(b);
+    }
+  }
+}
+
+const fill = (gpu: Gpu): void => {
+  using v = new VertexBuffer(gpu, 64);
+};
+```
+
+The `const` is the only name the pointer gets, and it ends with the call:
+passing it to a Nish function, storing it in a field of another object or
+handing it to the parent's close function is refused, so the child never
+keeps its parent's pointer past the call that opened it.
 
 A `return` or an
 `orReturn()` first waits for every `scope()`'s tasks, then computes its value,

@@ -149,6 +149,22 @@ is `uncheckedGet`/`uncheckedSet` from `nish:unsafe` (#422). It replaces the
 whole-package `--unchecked-indexing` flag, which is deprecated (NL9014) and which
 `nish --unchecked-indexing --fix` migrates away from (#459).
 
+**Two arrays kept the same length are one array of records.** The router
+(`std/net/router.ts`, #2225) kept a node's seven fields, a route's six, a
+segment's span and a found pair in parallel arrays, so every stored index was
+checked against each array it read, and the guards restating the other lengths
+cost 15.1M of the 18.2M instructions S1 measured on `std-router`. Packing each
+group into one array of records ([§2a](#2a-arrays-of-records-are-contiguous--done))
+checks an index once, against one length, with no new prover fact: `std-router`
+went from its 157,642,450-instruction baseline (valgrind 3.26, `6434a43c`) to
+148,631,405 (-5.7%, valgrind 3.26 in CI's test shard 8/9 at `b25fb1ef`), and
+the closed-world ratchet fell by five sites in `std/net/handler.ts` and
+`std/net/http-server.ts`. In one local valgrind 3.22 run, a strided `i32[]` for
+the node group measured 155,411,436 against the records' 148,644,840: its
+`node * 8` needs its own overflow bound and its own offset guard, which the
+record's field access does not. So the equal-length fact stays
+unbuilt, and the layout is the rewrite `NL9007` points to.
+
 **Call-site ranges** (`src/ranges.ts`, #222) carry facts across a call, and they
 feed the same walk.
 
@@ -171,6 +187,109 @@ soundly, because a C host may call it with anything
 Storage 3.3% fewer. The compile-time cost was cut back from +4.7% to +1.5% of
 `src/`'s `--link` compile without losing a proof (#217). `tests/run.js`'s
 `range_reference` holds the IR to that.
+
+**Exit facts** (#2223) carry facts back out of a call. When the callee returns
+normally, the caller may assume what every one of its normal returns leaves
+true about its parameters and about the fields reached through them. A
+router's private `enter(target, tStart, tEnd)` checks `0 <= tStart < tEnd <=
+target.length` and answers `false` otherwise. So a caller's `if
+(!this.enter(...)) return` leaves those facts in place, and the caller does not
+check them again.
+
+- **Which callees qualify.** A callee qualifies in two cases. One is a free
+  function that is not exported and not `hidden` (`FunctionSig.hidden`). The
+  other is a method written `private`. The parser keeps no `private` flag, so
+  it is read from the words before the name, comments skipped
+  (`isPrivateMethod` in `src/ranges.ts`). A `public` method with `private` only in a
+  comment does not qualify (`tests/cases/arr_bounds_exit_fact_refs`).
+  The callee must also meet every one of these conditions:
+  - It is declared in the caller's own source file, and it has a caller.
+  - It is not a constructor, a generic instantiation, a foreign function,
+    a lifted arrow or `async`. A generator is refused before this (NL1044).
+  - It takes no compile-time parameter.
+  - Its body holds no arrow, nested function or class, which could outlive
+    the call (`plainBody` in `src/bounds.ts`). It holds no `try` either, which
+    the language refuses (NL1033). It holds no `orReturn()`, a return that no
+    `return` statement shows: a body with one gathers no exits at all.
+  - The call names the callee. A call through a function reference, a
+    parameter or a local holding a function, takes no exit fact
+    (`tests/cases/arr_bounds_exit_fact_refs`).
+
+  Recursion qualifies. Exits start at nothing known and each round walks the
+  body with the last round's exits at its own calls. Every round's exits hold
+  of any call that returns, by induction on how deeply its recursive calls
+  nest, and so does the settled one. Since they start at nothing known, a
+  fact that holds before the recursive call survives it, and a fact that only
+  the recursive call's answer carries does not
+  (`tests/cases/arr_bounds_exit_fact_recursive`: `pick` is proved, `reach`
+  keeps its check).
+- **Which facts.** The facts are what `EntryFacts` can state, now at the exit
+  instead of the entry:
+  - the floor and `maxIndex` of an integer parameter;
+  - a parameter-rooted path's length against a constant or an index
+    parameter (`this.buf.length`, `target.length`).
+
+  A parameter cannot be assigned, so a fact about it at the return is a fact
+  about the argument the caller passed. The range of a returned value stays
+  the return summary's (§2.4 above), and no fact rests on it.
+- **How the returns are joined.** The exit facts are the meet
+  (`joinEntryFacts`) of the state at every `return` and at the end of the body
+  when it can be reached. Every early exit counts: an `orReturn()` returns
+  with no `return` statement, so a callee whose body holds one leaves no exit
+  facts (`tests/cases/arr_bounds_exit_fact_orreturn`). A return is walked as far as its expression, so a
+  field it writes is in its state.
+  - A `throw`, a `panic` or a `process.exit` ends the path without returning,
+    so it adds nothing. With `try` refused, no caller resumes after one.
+  - For a `boolean` callee, the `true` and `false` answers are joined apart.
+    A return of the literal `true` adds to the `true` side only, and `false`
+    to the `false` side. A return of any other `boolean` expression adds the
+    facts its test leaves on each side (`conditionFacts`), so `return i >= 0
+    && i < xs.length` leaves the bound on the `true` side. A condition
+    that is the call itself, or the call with `!` in front, takes the arm that
+    its branch implies, as a passed check does (§2.2). A call anywhere else
+    takes the meet of both arms.
+  - An early return is one more exit in the meet.
+- **What the caller does with them.** After the call, the facts are mapped
+  back onto the arguments, the reverse of `siteFacts`:
+  - An index parameter maps to the local that the caller passed, and only when
+    no later argument writes it.
+  - A holder parameter maps to the local or the `this`-rooted path the caller
+    passed.
+
+  They are then added to the caller's state, after the call's own effects
+  (`applyCallEffects`). From there they are ordinary facts. A later write to
+  the local or the field drops them, as does an assignment the prover cannot
+  see through or an opaque call, as it would any fact.
+- **Settling.** Exit facts are computed in the call-site ranges fixpoint
+  (`src/ranges.ts`), from the same walk that settles a body's entry facts. A
+  change marks the callee's callers stale, as a return summary's change does.
+  After 16 moves the callee's exits are given up; no test case reaches that
+  bound. If the fixpoint does not
+  settle, every exit is cleared with the entries, and no proof drawn from one
+  is kept.
+- **Why a public method never qualifies.** The body that a public method or an
+  exported function has at a call is not the body the caller was checked
+  against:
+  - A module twin may keep a different body behind one public signature
+    (`src/module-twins.ts` compares the signature and lets the body differ).
+  - A sidecar or a C host links against the declaration alone.
+  - A package can be rebuilt without the module that calls it.
+
+  An exit fact would bake one body's behaviour into another module's code, so
+  facts never cross a module boundary or an export. That holds even in a
+  closed `--link` build, where an export does take entry facts. Entry facts
+  are a promise the caller keeps, and every caller is seen. An exit fact is a
+  promise the callee keeps, and an export's body is not fixed.
+  `tests/link/range_exit_export` pins it.
+- **A private method of an exported class qualifies.** Its sig is marked
+  exported, because a host may call the method's symbol. That stops entry
+  facts, since a host call keeps no caller's promise. It does not stop exit
+  facts: what the method's returns leave depends only on its own body, and
+  only its own class's methods, in this module, call it by name.
+  `tests/cases/arr_bounds_exit_fact_exported` pins it. This is why
+  `std/net/router.ts` drops only `lookup`'s range guard: `descend` and
+  `staticRoute` are methods of the exported `Router`, take no entry facts
+  from `lookup`, and keep theirs.
 
 **The floor.** When nothing proves an access, the panic is emitted. Safety is
 the default, and speed is what the proofs buy.

@@ -244,7 +244,7 @@ const classify = ({ status, signal, stdout = "", stderr = "" }) => {
   // The compiler's and the runtime's own checks; a program's `panic(...)` has
   // a message of its own and comes out as `error`.
   const panic =
-    /^(index out of range|slice out of range|array length out of range|attempt to |value out of range: |parallelMapInto: |spawn: destination index |crypto\.getRandomValues: |nish: out of memory|`[^`\n]+`(: argument \d+ \(| returned NULL for a `string` result))/m
+    /^(index out of range|slice out of range|array length out of range|attempt to |value out of range: |parallelMapInto: |spawn: destination index |nish: out of memory|`[^`\n]+`(: argument \d+ \(| returned NULL for a `string` result))/m
   if (status === 1 && panic.test(stderr)) {
     return { kind: "panic", status, detail: firstLine(panic), stdout }
   }

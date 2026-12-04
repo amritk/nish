@@ -163,6 +163,7 @@ and the language specification.
   [threads](using-nish/threads.md),
   [shared memory between processes](using-nish/shared-memory.md),
   [SQLite](using-nish/sqlite.md),
+  [drawing with the GPU](using-nish/gpu.md),
   [terminal programs](using-nish/terminal.md),
   [the sandbox](using-nish/sandbox.md),
   [compression](using-nish/compression.md) and

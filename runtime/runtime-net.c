@@ -245,14 +245,18 @@ int32_t nish_net_address(nish_array *out, const nish_str *host, int32_t port) {
    `nish_net_raise_nofile` stops the soft limit at 2^20 on Linux. At or above
    it, `2^20 + set * 2^26 + ring * 2^B + field` names a slot: each ring
    listener's set has 2^26 handles, split into 2^(26 - B) rings of 2^B, and
-   `field` is `slot + slots * (gen % G)`, with `G = 2^B / slots` the
-   generations a slot's handles cycle through. B is the least that is at
-   least 20 and leaves G at 64 or more: 20 for a ring of up to 16,384 slots,
-   so 64 rings (`NR_RINGS`) a set, and 22 for one of 65,536, so 16. A set
+   `field` is `slot | (gen % G) << S`, with S the least power of two's
+   exponent that holds `slots` and `G = 2^(B - S)` the generations a slot's
+   handles cycle through, so decoding is a shift and two masks, no division,
+   and a slot field at or past `slots` (possible when `slots` is not a power
+   of two) is refused. B is `max(20, S + 6)`, which leaves G at 64 or more:
+   20 for a ring of up to 16,384 slots, so 64 rings (`NR_RINGS`) a set, and
+   22 for one of 65,536, so 16. A set
    holds about 2^20 connections either way. A close moves the slot's
    generation on, so the handle a program closed answers -9 at once and does
    not reach the next connection in that slot until the slot has been reused
-   G times (1,024 at a limit of 1,024; never fewer than 64; NURING-54). At
+   G times (1,024 at a limit of 1,024, 64 at one of 20,000; never fewer
+   than 64; NURING-54). At
    most `NR_SETS` ring listeners exist in a process, which keeps every handle
    below 2^31; their ids are not reused, so a closed listener's handles
    answer -9 for good.
@@ -306,6 +310,7 @@ int32_t nish_uring_premake(int32_t n, int32_t slots, int32_t *fds);
 int32_t nish_uring_pooled(void);
 int32_t nish_uring_open(struct nish_uring_set **out, int32_t listener, const struct nish_uring_opts *opts);
 int32_t nish_uring_fd(const struct nish_uring_set *s);
+int32_t nish_uring_add_listener(struct nish_uring_set *s, int32_t fd);
 int32_t nish_uring_sleep_ms(const struct nish_uring_set *s, int32_t timeout_ms);
 int32_t nish_uring_wait(struct nish_uring_set *s, int32_t timeout_ms, struct nish_uring_event *ev, int32_t cap);
 int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32_t min_complete, int32_t timeout_ms);
@@ -327,6 +332,11 @@ void nish_uring_stats(const struct nish_uring_set *s, struct nish_uring_stats *s
 
 #define NR_BASE (1 << 20)
 #define NR_RINGS 64
+/* The layout's widths, as the comment above gives them: 2^26 handles a set,
+   B at least 20, and at least 6 bits of generation, so B = max(20, S + 6). */
+#define NR_SET_BITS 26
+#define NR_RBITS_MIN 20
+#define NR_GEN_BITS_MIN 6
 #define NR_SETS 31
 /* The most bytes one slot may have queued and not yet sent (NURING-2), and
    the receive queue at which the slot's receive is held (NURING-9). */
@@ -367,12 +377,21 @@ struct nr_conn {
   uint32_t rlen, roff, rcap;
 };
 
+/* The listeners a `NET_LISTEN_RING_SPREAD` listener accepts from: eight
+   SO_REUSEPORT sockets of its port, so eight accept queues, each capped at
+   net.core.somaxconn, hold a burst of connections before the kernel drops a
+   handshake's last ACK (NURING-57). */
+#define NR_SPREAD 8
+
 struct nr_set {
   struct nish_uring_set *u;
   struct nr_vent v; /* the listener's own entry */
-  int32_t listener, port, slots, gens, dead, accept_err;
+  int32_t listener, port, slots, dead, accept_err;
   int32_t rbits; /* B above: log2 of each ring's share of the set's 2^26 handles */
+  int32_t sbits; /* S above: the bits of `field` that hold the slot */
+  uint32_t smask, gmask; /* 2^S - 1 and G - 1 */
   int32_t accept_once; /* an accept that found memory short, answered by the next tcpAccept */
+  int32_t extra[NR_SPREAD - 1], nextra; /* the listeners past the first the set accepts from (flag 32), closed with it */
   struct nr_conn *conns[NR_RINGS];
   uint32_t *fifo; /* accepted (ring << 20 | slot), not yet taken */
   uint32_t fhead, flen, fcap;
@@ -483,15 +502,22 @@ static int nr_push(uint32_t **a, uint32_t *n, uint32_t *cap, uint32_t x) {
 static struct nr_conn *nr_decode(int32_t h, struct nr_set **set, int32_t *ring, int32_t *slot) {
   if (h < NR_BASE) return NULL;
   uint32_t x = (uint32_t)h - NR_BASE;
-  uint32_t si = x >> 26;
+  uint32_t si = x >> NR_SET_BITS;
   if (si >= (uint32_t)nr_nsets) return NULL;
   struct nr_set *S = nr_sets[si];
-  uint32_t y = x & ((1u << 26) - 1);
+  uint32_t y = x & ((1u << NR_SET_BITS) - 1);
   uint32_t ri = y >> S->rbits, field = y & ((1u << S->rbits) - 1);
-  if (ri >= NR_RINGS || S->dead || !S->conns[ri]) return NULL;
-  uint32_t sl = field % (uint32_t)S->slots, gm = field / (uint32_t)S->slots;
+  /* No `ri >= NR_RINGS` test: y is under 2^NR_SET_BITS and nr_layout keeps
+     rbits within [NR_RBITS_MIN, NR_SET_BITS], so ri is under NR_RINGS. The
+     floor is nr_layout's own; the cap holds while the widest slot count
+     leaves NR_GEN_BITS_MIN bits of generation inside a set's handles. */
+  _Static_assert(NR_RINGS == 1 << (NR_SET_BITS - NR_RBITS_MIN), "a ring index under the floor of rbits fits NR_RINGS");
+  _Static_assert(NR_SLOTS_WIDE <= 1 << (NR_SET_BITS - NR_GEN_BITS_MIN), "nr_layout's rbits for the widest ring stays within a set's handles");
+  if (S->dead || !S->conns[ri]) return NULL;
+  uint32_t sl = field & S->smask, gm = field >> S->sbits;
+  if (sl >= (uint32_t)S->slots) return NULL;
   struct nr_conn *c = &S->conns[ri][sl];
-  if (gm >= (uint32_t)S->gens || !c->open || c->lingering || c->gen % (uint32_t)S->gens != gm) return NULL;
+  if (!c->open || c->lingering || (c->gen & S->gmask) != gm) return NULL;
   *set = S;
   *ring = (int32_t)ri;
   *slot = (int32_t)sl;
@@ -500,8 +526,8 @@ static struct nr_conn *nr_decode(int32_t h, struct nr_set **set, int32_t *ring, 
 
 static int32_t nr_encode(const struct nr_set *S, int32_t si, uint32_t ring, uint32_t slot) {
   const struct nr_conn *c = &S->conns[ring][slot];
-  uint32_t field = slot + (uint32_t)S->slots * (c->gen % (uint32_t)S->gens);
-  return (int32_t)((uint32_t)NR_BASE + ((uint32_t)si << 26) + (ring << S->rbits) + field);
+  uint32_t field = slot | (c->gen & S->gmask) << S->sbits;
+  return (int32_t)((uint32_t)NR_BASE + ((uint32_t)si << NR_SET_BITS) + (ring << S->rbits) + field);
 }
 
 /* Ends a slot for good: the set closes it and the slot goes back to the
@@ -726,6 +752,18 @@ static int32_t nr_slots(int wide) {
   return n < 1 ? 1 : n;
 }
 
+/* A set's handle layout for `slots` slots a ring: S and B above, so each
+   ring's handles hold 2^(B - S), at least 64, generations of every slot. */
+static void nr_layout(struct nr_set *S, int32_t slots) {
+  int32_t sbits = 0;
+  while (((int64_t)1 << sbits) < (int64_t)slots) sbits++;
+  S->slots = slots;
+  S->sbits = sbits;
+  S->rbits = sbits + NR_GEN_BITS_MIN > NR_RBITS_MIN ? sbits + NR_GEN_BITS_MIN : NR_RBITS_MIN;
+  S->smask = (1u << sbits) - 1;
+  S->gmask = (1u << (S->rbits - sbits)) - 1;
+}
+
 static int32_t nr_open(int32_t fd, int32_t port, int wide) {
   if (nr_state < 0) return 0;
   /* Under `--sandbox` every set takes the rings made before the filter, so
@@ -744,12 +782,10 @@ static int32_t nr_open(int32_t fd, int32_t port, int wide) {
   memset(&o, 0, sizeof o);
   o.slots = pooled > 0 ? pooled : nr_slots(wide);
   if (o.slots < 0) return 0;
-  /* B above: each ring's handles hold 64 generations of every slot. */
-  int32_t rbits = 20;
-  while (((int64_t)1 << rbits) < (int64_t)o.slots * 64) rbits++;
-  o.rings_max = 1 << (26 - rbits);
   struct nr_set *S = calloc(1, sizeof *S);
   if (!S) return 0;
+  nr_layout(S, o.slots);
+  o.rings_max = 1 << (NR_SET_BITS - S->rbits);
   int32_t r = nish_uring_open(&S->u, fd, &o);
   if (r < 0) {
     free(S);
@@ -762,9 +798,6 @@ static int32_t nr_open(int32_t fd, int32_t port, int wide) {
   nr_stats_setup();
   S->listener = fd;
   S->port = port;
-  S->slots = o.slots;
-  S->rbits = rbits;
-  S->gens = (1 << rbits) / o.slots;
   S->v.loop = -1;
   S->v.is_listener = 1;
   nr_sets[nr_nsets++] = S;
@@ -786,6 +819,8 @@ static int32_t nr_close_listener(struct nr_set *S) {
     S->conns[ri] = NULL;
   }
   nish_uring_destroy(S->u);
+  for (int32_t i = 0; i < S->nextra; i++) close(S->extra[i]);
+  S->nextra = 0;
   S->u = NULL;
   free(S->fifo);
   free(S->pend);
@@ -1206,8 +1241,12 @@ static int nr_batch(int32_t loop, int32_t *out, int n, int max, int32_t min, int
   if (!held) return n;
   int32_t watch = -1;
   int direct = nr_direct(loop, &watch) == S;
-  int64_t end = nr_now_ms() + max_wait_ms;
-  int64_t slice = (max_wait_ms + 7) / 8;
+  /* Widened before the add: an int `max_wait_ms + 7` overflows past
+     INT32_MAX - 7, and the negative slice it wrapped to made poll(2) wait
+     with no bound. min(left, slice) is at most ceil(INT32_MAX / 8), so
+     poll(2)'s int timeout holds it. */
+  int64_t end = nr_now_ms() + (int64_t)max_wait_ms;
+  int64_t slice = ((int64_t)max_wait_ms + 7) / 8;
   S->windows++;
   while (n < min && n < max) {
     int64_t left = end - nr_now_ms();
@@ -1380,10 +1419,14 @@ int32_t nish_tcp_listen(const nish_str *host, int32_t port, int32_t backlog) {
    are refused the listener is a plain one and `netRingState()` says why;
    Darwin has none, and the flag does nothing there. Flag 16, which needs
    flag 8, makes the listener's rings as wide as RLIMIT_NOFILE allows up to
-   65,536 slots rather than 16,384 (above). Any other bit, 4 without 1, or
-   16 without 8, is -22. */
+   65,536 slots rather than 16,384 (above). Flag 32, which needs flags 8
+   and 1, accepts from eight listeners of the port rather than one: the
+   others are bound beside it with SO_REUSEPORT, so a burst of connections
+   fills eight accept queues, not one, before the kernel drops any (NR_SPREAD,
+   NURING-57); where rings are refused it does nothing. Any other bit, 4
+   without 1, 16 without 8, or 32 without 8 and 1, is -22. */
 int32_t nish_tcp_listen_flags(const nish_str *host, int32_t port, int32_t backlog, int32_t flags) {
-  if ((uint32_t)flags > 31 || (flags & 5) == 4 || (flags & 24) == 16) return -22;
+  if ((uint32_t)flags > 63 || (flags & 5) == 4 || (flags & 24) == 16 || ((flags & 32) && (flags & 9) != 9)) return -22;
 #if !defined(__linux__)
   if (flags & 4) return -95;
 #endif
@@ -1394,6 +1437,22 @@ int32_t nish_tcp_listen_flags(const nish_str *host, int32_t port, int32_t backlo
     if (r < 0) {
       close(fd);
       return r;
+    }
+    /* Flag 32: seven more listeners on the port, each a queue of its own
+       for the set to accept from (NR_SPREAD). One that cannot be made is
+       done without: the set accepts from those it has. */
+    if (r > 0 && (flags & 32) && nr_nsets > 0) {
+      struct nr_set *S = nr_sets[nr_nsets - 1];
+      int32_t at = nish_net_local_port(fd);
+      while (S->nextra < NR_SPREAD - 1) {
+        int32_t x = nish_net_bound(host, at, SOCK_STREAM, backlog, flags & 7);
+        if (x < 0) break;
+        if (nish_uring_add_listener(S->u, x) != 0) {
+          close(x);
+          break;
+        }
+        S->extra[S->nextra++] = x;
+      }
     }
   }
 #endif

@@ -73,6 +73,11 @@
  *    sends the next call back to the descriptor; and a byte that arrives on
  *    a client of the second ring alone, while the first ring is the one slept
  *    in, is still taken by the wait that follows (NURING-55).
+ *  - `listeners`: a set given a second listener (`nish_uring_add_listener`)
+ *    keeps accepts in flight on both, their counts adding up to the rings',
+ *    and accepts clients waiting on either. Its first ring's free slots are
+ *    all taken by the first listener's accepts, so the second's go to a
+ *    second ring. It holds at most UR_LISTENERS_MAX listeners (NURING-57).
  *  - `fallback`: io_uring refused or incomplete. A seccomp filter answers
  *    io_uring_setup with EPERM, ENOSYS or EINVAL, or io_uring_register with
  *    EPERM or EINVAL; the UR_SYS_SETUP and UR_SYS_REGISTER hooks answer
@@ -930,6 +935,154 @@ static int move(void) {
   if (s->acceptor != 0) return fail("the accepting job left ring 0 with a slot free there");
   nish_uring_destroy(s);
   for (int c = 0; c < 5; c++) close(fds[c]);
+  close(l);
+  return 0;
+}
+
+/* A listener on a loopback port of its own, for `listeners`. */
+static int loopback_listener(struct sockaddr_in *a) {
+  int l = socket(AF_INET, SOCK_STREAM, 0);
+  memset(a, 0, sizeof *a);
+  a->sin_family = AF_INET;
+  a->sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  socklen_t al = sizeof *a;
+  if (l < 0 || bind(l, (struct sockaddr *)a, sizeof *a) != 0 || listen(l, 64) != 0 ||
+      getsockname(l, (struct sockaddr *)a, &al) != 0)
+    return -1;
+  return l;
+}
+
+/* The accepts in flight on every ring of `s`. */
+static long accepts_in_flight(const struct nish_uring_set *s) {
+  long n = 0;
+  for (int i = 0; i < s->nrings; i++) n += s->rings[i]->accepting;
+  return n;
+}
+
+/* `listeners`: a set given a second listener keeps accepts in flight on
+ * both and takes clients from each. The two are on ports of their own, so
+ * the test chooses the queue a client waits in, where SO_REUSEPORT listeners
+ * of one port would leave that to the kernel's hash. The open puts its
+ * accepts on the first, and rings of 16 slots leave no room for the
+ * second's: the set must hand the job to a second ring, where the second
+ * listener gets accepts, rather than leave its clients waiting behind
+ * accepts on a listener no client reaches. A client of the second waits in
+ * the backlog for ever if it does not. Then the set holds at most
+ * UR_LISTENERS_MAX. */
+static int listeners(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(60);
+  struct sockaddr_in a0, a1;
+  int l0 = loopback_listener(&a0), l1 = loopback_listener(&a1);
+  if (l0 < 0 || l1 < 0) return fail("listener");
+  struct nish_uring_set *s;
+  struct nish_uring_opts o = {16, 2, 0, 0, 0, 0, 0};
+  int rc = nish_uring_open(&s, l0, &o);
+  if (rc < 0) {
+    fprintf(stderr, "uring-test: open answered %d\n", rc);
+    return 1;
+  }
+  if (nish_uring_add_listener(s, l1) != 0) return fail("a second listener was refused");
+  if (s->lin[0] == 0 || s->lin[1] == 0) return fail("a listener had no accept in flight");
+  if (s->nrings != 2 || s->acceptor != 1) return fail("the second listener's accepts did not move to a second ring");
+  int fds[6], ring, slot, on[2] = {0, 0};
+  for (int c = 0; c < 6; c++) {
+    if (move_accept(s, c, c % 2 ? &a1 : &a0, &fds[c], &ring, &slot) != 0) return 1;
+    if (s->lin[0] + s->lin[1] != (uint32_t)accepts_in_flight(s)) return fail("the listeners' accepts do not add up");
+    on[ring]++;
+  }
+  if (s->stats.live != 6) return fail("the set does not hold the six clients");
+  printf("clients accepted: %d on ring 0, %d on ring 1\n", on[0], on[1]);
+  int extra[UR_LISTENERS_MAX];
+  int n = 0;
+  for (; n < UR_LISTENERS_MAX; n++) {
+    struct sockaddr_in ax;
+    extra[n] = loopback_listener(&ax);
+    if (extra[n] < 0) return fail("listener");
+    if (nish_uring_add_listener(s, extra[n]) != 0) break;
+  }
+  if (n != UR_LISTENERS_MAX - 2 || s->nlisteners != UR_LISTENERS_MAX) return fail("the set did not hold exactly UR_LISTENERS_MAX listeners");
+  nish_uring_destroy(s);
+  for (int i = 0; i <= n && i < UR_LISTENERS_MAX; i++) close(extra[i]);
+  for (int c = 0; c < 6; c++) close(fds[c]);
+  close(l0);
+  close(l1);
+  return 0;
+}
+
+/* A close cancels what the slot still has in the kernel by each request's own
+ * tag, the armed recv's and the head send's, never by the slot's descriptor,
+ * whose match walks every request the ring holds. The send must still be
+ * cancelled, or it would keep the socket open after the close: client A does
+ * not read while the server queues 64 MiB, far more than the two sockets'
+ * buffers hold, so the send stays in the kernel; the server closes the slot,
+ * and A then reads to the end of the stream having received far less than
+ * the 64 MiB. */
+static int closesend(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(60);
+  int l = socket(AF_INET, SOCK_STREAM, 0);
+  struct sockaddr_in a = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
+  socklen_t al = sizeof a;
+  if (l < 0 || bind(l, (struct sockaddr *)&a, sizeof a) != 0 || listen(l, 64) != 0 ||
+      getsockname(l, (struct sockaddr *)&a, &al) != 0)
+    return fail("listener");
+  struct nish_uring_set *s;
+  struct nish_uring_opts o = {1, 1, 0, 0, 0, 0, 0};
+  int rc = nish_uring_open(&s, l, &o);
+  if (rc < 0) {
+    fprintf(stderr, "uring-test: open answered %d\n", rc);
+    return 1;
+  }
+  int fa, ra, sa;
+  if (move_accept(s, 0, &a, &fa, &ra, &sa) != 0) return 1;
+  enum { TOTAL = 64 << 20, CHUNK = 1 << 16 };
+  static uint8_t chunk[CHUNK];
+  memset(chunk, 'z', sizeof chunk);
+  long long deadline = now_ms() + 10000;
+  for (int sent = 0; sent < TOTAL;) {
+    int32_t n = nish_uring_send(s, ra, sa, chunk, CHUNK);
+    if (n < 0 && n != -EAGAIN) return fail("the send was refused");
+    if (n > 0) sent += n;
+    if (now_ms() > deadline) return fail("the sends were not queued");
+  }
+  /* Until the head send is in the kernel and the rest waits behind it. */
+  struct ur_send *q;
+  while ((q = s->rings[ra]->sl[sa].first) == NULL || !q->in_flight) {
+    if (now_ms() > deadline) return fail("the head send did not go in flight");
+    struct nish_uring_event ev[EVENTS_MAX];
+    if (nish_uring_wait(s, 0, ev, EVENTS_MAX) < 0) return fail("wait");
+  }
+  while ((rc = nish_uring_close(s, ra, sa)) == -EAGAIN) {
+    if (now_ms() > deadline) return fail("the close was refused");
+    struct nish_uring_event ev[EVENTS_MAX];
+    if (nish_uring_wait(s, 0, ev, EVENTS_MAX) < 0) return fail("wait");
+  }
+  if (rc != 0) return fail("the close answered an error");
+  for (int i = 0; i < 20; i++) {
+    struct nish_uring_event ev[EVENTS_MAX];
+    if (nish_uring_wait(s, 0, ev, EVENTS_MAX) < 0) return fail("wait");
+  }
+  long total = 0;
+  static uint8_t got[CHUNK];
+  for (;;) {
+    struct pollfd pq = {fa, POLLIN, 0};
+    if (poll(&pq, 1, 5000) <= 0) return fail("the client saw neither data nor the end of the stream: the close left the socket open");
+    ssize_t n = read(fa, got, sizeof got);
+    if (n == 0) break;
+    if (n < 0) {
+      if (errno == ECONNRESET) break;
+      return fail("client read");
+    }
+    total += n;
+    if (total >= TOTAL) return fail("the client read all 64 MiB: the close did not cancel the send in flight");
+  }
+  nish_uring_destroy(s);
+  close(fa);
   close(l);
   return 0;
 }
@@ -2005,6 +2158,8 @@ int main(int argc, char **argv) {
   if (strcmp(argv[1], "hupheld") == 0) return hupheld();
   if (strcmp(argv[1], "nomem") == 0) return nomem();
   if (strcmp(argv[1], "shutclose") == 0) return shutclose();
+  if (strcmp(argv[1], "closesend") == 0) return closesend();
+  if (strcmp(argv[1], "listeners") == 0) return listeners();
   if (strcmp(argv[1], "direct") == 0) return direct();
   if (strcmp(argv[1], "direct_rings") == 0) return direct_rings();
   if (strcmp(argv[1], "coalesce") == 0) return coalesce();

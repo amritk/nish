@@ -13,7 +13,27 @@ std/cli-flags.ts: pure flag parsing a program does once at start; no counted pro
 std/crypto/bcrypt-batch.ts: runs its batches on std/threads tasks, one per core, so its count depends on the scheduler
 std/crypto/bcrypt.ts: pure password hashing, but no counted crypto family in bench/crypto runs a bcrypt kernel
 std/crypto/x509-random.ts: draws its key and serial from the operating system's CSPRNG, so no two runs count the same
+std/gfx.ts: runs a game in a window or offscreen through std/gpu and the runtime/gfx binding, which needs a GPU device to run
+std/gfx.wasm32.ts: the wasm32 twin of std/gfx.ts, built only for --target wasm32 and driven by nish/page/gfx's WebGPU, which a native counted run cannot load
+std/gfx/clock.ts: pure frame clock and step accumulator; no counted program runs a game loop, and tests/gfx/clock.ts pins its rules under tests/gfx.js
+std/gfx/framebuffer.ts: pure pixel staging for a std/gfx runner to upload; no counted program presents a frame
+std/gfx/input.ts: pure window, key, touch and gamepad event queues a std/gfx runner fills; no counted program reads a window's input
+std/gfx/pass.ts: pure pass, target and shader recording for a std/gfx runner to replay on a GPU device; no counted program records a pass
+std/gfx/scale.ts: pure dynamic-resolution controller a std/gfx runner feeds with frame times; no counted program runs a game loop, and tests/gfx/scale.ts pins its rules under tests/gfx.js
+std/gfx/sprite.ts: pure sprite, atlas and camera staging for a std/gfx runner to draw; no counted program draws sprites
+std/gfx/texture.ts: pure texel staging for a std/gfx runner to upload; no counted program adds a texture
+std/gpu/buffer.ts: uploads its bytes to a GPU buffer through the runtime/gfx binding, which needs a GPU device to run
+std/gpu/buffer.wasm32.ts: the wasm32 twin of std/gpu/buffer.ts, built only for --target wasm32 against the page's WebGPU through std/gpu/web.ts host imports, which a native counted run cannot load
+std/gpu/context.ts: opens a window, adapter and device through the runtime/gfx binding, which needs a GPU device to run
+std/gpu/context.wasm32.ts: the wasm32 twin of std/gpu/context.ts, built only for --target wasm32 against the page's WebGPU through std/gpu/web.ts host imports, which a native counted run cannot load
+std/gpu/frame.ts: records and submits a frame through the runtime/gfx binding, which needs a GPU device to run
+std/gpu/frame.wasm32.ts: the wasm32 twin of std/gpu/frame.ts, built only for --target wasm32 against the page's WebGPU through std/gpu/web.ts host imports, which a native counted run cannot load
+std/gpu/pipeline.ts: compiles shaders and render pipelines through the runtime/gfx binding, which needs a GPU device to run
+std/gpu/pipeline.wasm32.ts: the wasm32 twin of std/gpu/pipeline.ts, built only for --target wasm32 against the page's WebGPU through std/gpu/web.ts host imports, which a native counted run cannot load
 std/gpu/sys.ts: generated declarations of the runtime/gfx GPU binding, which needs a GPU device to run
+std/gpu/texture.ts: creates textures, samplers and bind groups through the runtime/gfx binding, which needs a GPU device to run
+std/gpu/texture.wasm32.ts: the wasm32 twin of std/gpu/texture.ts, built only for --target wasm32 against the page's WebGPU through std/gpu/web.ts host imports, which a native counted run cannot load
+std/gpu/web.ts: declarations of the page's WebGPU host imports, read only for their signatures under --host by a --target wasm32 build, never compiled as a body
 std/json-format.ts: pure JSON Schema format predicates; no counted program validates a schema's formats
 std/json-pointer.ts: pure RFC 6901 pointer resolution; no counted program resolves a pointer against a JsonDocument
 std/net/dns-config.ts: pure resolv.conf and hosts parsing; no counted program reads either file's bytes

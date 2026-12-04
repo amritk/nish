@@ -89,6 +89,10 @@ export const main = (): i32 => {
   console.log(`plain: still queued: ${plain.ready()}`)
 
   const req = plain.take()
+  if (req === null) {
+    console.log("plain: no request")
+    return 1
+  }
   const body: u8[] = ascii("hello")
   plain.send(req, 200, ascii("text/plain"), body, ZERO, toI32(body.length))
   const buf: u8[] = new Array<u8>(512)

@@ -55,7 +55,7 @@ nothing to hand back on success returns `Result<void, E>` and succeeds with
 | `r.error` | the `E`, only where a test proved `r` is a failure |
 | `r.orReturn()` | the `T`, or else return the failure from the current function |
 | `r.unwrapOr(d)` | the `T`, or `d` if `r` is a failure |
-| `r.expect(message)` | the `T`, or else print `message` and exit with status 1; refused by default, built under `--allow-panics` |
+| `r.expect(message)` | the `T`, or else print `message`, the error and each of its causes, and exit with status 1; refused by default, built under `--allow-panics` |
 
 An `expect` can end the program and no proof removes it, so by default the
 compiler refuses it, as it does a [`panic`](#when-failure-is-not-an-option-panic).
@@ -270,6 +270,216 @@ export const main = (): i32 => {
 };
 ```
 
+## Keeping the cause: `Error` and `Failure`
+
+Converting by hand, as above, throws the original failure away: the caller of
+`loadPort` learns that the port was bad, never why. To keep it, give your
+error a cause. Every error class starts with the three fields of
+TypeScript's own `Error`, `name`, `message` and `cause`, and `cause` is the
+error it wraps.
+
+For an application, the built-in `Failure` class does this for you. It has a
+code from a string enum you declare, a message, the cause, and the place it
+was built. `r.context(code, message)` turns a failing `Result` into one that
+fails with a new `Failure` whose cause is the original:
+
+<!-- nish:ok -->
+```ts
+enum ConfigCode {
+  BadPort = "BAD_PORT",
+}
+
+const parsePort = (text: string): Result<i32, string> => {
+  if (text !== "8080") {
+    return Err(`cannot parse '${text}'`);
+  }
+  return Ok(8080);
+};
+
+const loadPort = (text: string): Result<i32, Failure<ConfigCode>> => {
+  const port = parsePort(text).context(ConfigCode.BadPort, "bad port").orReturn();
+  return Ok(port);
+};
+
+export const main = (): i32 => {
+  const r = loadPort("80x");
+  if (r.isErr()) {
+    const f = r.error;
+    console.error(`${String(f.code)}: ${f.message}`);
+    const cause = f.cause;
+    if (cause !== null) {
+      console.error(`  caused by: ${cause.message}`);
+    }
+    return 1;
+  }
+  return 0;
+};
+```
+
+This prints `BAD_PORT: bad port` and `  caused by: cannot parse '80x'` on
+stderr. A string or string-enum error becomes an `Error` link whose message is its
+text, so nothing is lost.
+
+You can also build a `Failure` directly:
+
+- `Failure.internal(code, message)`: a failure whose message stays inside
+  the program.
+- `Failure.public(code, message)`: one whose code and message may be shown to
+  a caller outside it, such as the client of a server.
+- `Failure.from(e, code, message)`, `f.wrap(code, message)` and
+  `f.wrapPublic(code, message)`: a new `Failure` whose cause is `e` or `f`.
+
+Every field is `readonly`, so a change is a new `Failure` wrapping the old.
+`f.location` is where it was built, as `file:line:col`. `new Failure(...)`
+is refused: use the factories, which record that call site.
+
+A library defines its own error class by implementing `Error`, with the three
+fields first, and then its own:
+
+<!-- nish:ok -->
+```ts
+class DbError implements Error {
+  readonly name: string = "DbError";
+  readonly message: string;
+  readonly cause: Error | null;
+  readonly sqlState: string;
+
+  constructor(message: string, cause: Error | null, sqlState: string) {
+    this.message = message;
+    this.cause = cause;
+    this.sqlState = sqlState;
+  }
+}
+
+export const main = (): i32 => {
+  const root = new Error("connection reset");
+  const e = new DbError("query failed", root, "08006");
+  const top = Failure.from(e, "LOAD", "cannot load the user");
+  console.log(`${top.message} <- ${e.message} <- ${root.message}`);
+  return 0;
+};
+```
+
+Any `Error` value walks the chain the same way, whatever class each link is,
+because every class starts with the same three fields. A `Result` can't fail
+with a union of two error classes. Use one class with a `kind` enum field
+after the three, or one `Failure` whose code enum lists the kinds:
+
+<!-- nish:err NL2523 -->
+```ts
+class NotFound implements Error {
+  readonly name: string = "NotFound";
+  readonly message: string = "not found";
+  readonly cause: Error | null = null;
+}
+
+class Denied implements Error {
+  readonly name: string = "Denied";
+  readonly message: string = "denied";
+  readonly cause: Error | null = null;
+}
+
+const find = (): Result<i32, NotFound | Denied> => Err(new NotFound());
+
+export const main = (): i32 => find().unwrapOr(0);
+```
+
+### Adding detail and asking the chain
+
+A `Failure` carries more than its message, and a caller can ask a chain of
+causes what it holds:
+
+- `f.withContext(key, value)` is a new `Failure` with the pair added to
+  `f.context`. A key already there is kept, and `location` stays where `f` was
+  built.
+- `f.withTime()` is a new `Failure` with `timed` true and `time` the current
+  Unix time in milliseconds. Reading the clock is a capability, `clock`, so a
+  sandboxed program has to grant it. It is refused on `--target wasm32`.
+- `e.hasCode(code)` is whether `e`, or any `Failure` in its chain of causes,
+  has the code whose text is `code`. It works on any error, a `string` or a
+  string enum.
+- `findCause(e)` is the first link in the chain whose class is the declared
+  type, or `null`. Write the type where the result goes: a bare
+  `findCause(e)` is refused because the compiler can't tell what to look for.
+
+<!-- nish:ok -->
+```ts
+enum AppCode { Load = "LOAD" }
+
+class DbError implements Error {
+  readonly name: string = "DbError";
+  readonly message: string;
+  readonly cause: Error | null;
+
+  constructor(message: string, cause: Error | null) {
+    this.message = message;
+    this.cause = cause;
+  }
+}
+
+export const main = (): i32 => {
+  const db = new DbError("query failed", null);
+  const top = Failure.from(db, AppCode.Load, "cannot load the user")
+    .withContext("user", "42");
+  console.log(`${top.hasCode("LOAD")}`);
+  for (const field of top.context) {
+    console.log(`${field.key}=${field.value}`);
+  }
+  const found: DbError | null = findCause(top);
+  if (found !== null) {
+    console.log(found.message);
+  }
+  return 0;
+};
+```
+
+`findCause` matches a link by its class, through the `name` every error
+class sets to its own constant, and a `Failure<C>` target matches only a
+`Failure` whose code type is `C`. The walk stops after 64 links, or when a
+link comes round again.
+
+### Printing a chain
+
+When the failure reaches someone, write the whole chain out:
+
+- `errorChain(e)` is one line per link, `e` first. A `Failure` reads
+  `CODE: message (location)`, any other error `name: message`, and a string
+  or enum error its own text.
+- `errorText(e)` is those lines as one string, each cause after
+  `caused by: `.
+- `f.toLogJson()` is one line of JSON for a log: the code, message,
+  location, context and, once stamped, the time, with a `cause` array of the
+  links below it.
+- `f.toPublic()` is what a client may see: the code and message of a failure
+  made with `Failure.public` or `wrapPublic`, and `INTERNAL` with a fixed
+  message for any other. `f.toPublicJson()` is that as JSON.
+
+<!-- nish:ok -->
+```ts
+enum AppCode { Load = "LOAD" }
+enum IoCode { Missing = "ENOENT" }
+
+export const main = (): i32 => {
+  const io = Failure.internal(IoCode.Missing, "no such file");
+  const top = io.wrap(AppCode.Load, "cannot load the config");
+  console.log(errorText(top));
+  console.log(top.toPublicJson());
+  return 0;
+};
+```
+
+prints:
+
+```log
+LOAD: cannot load the config (main.ts:6:15)
+caused by: ENOENT: no such file (main.ts:5:14)
+{"code":"INTERNAL","message":"An unexpected error occurred"}
+```
+
+A control character in a message is written `\x0a` and the like, so a
+message can't fake a line of its own. A walk that meets the same link twice,
+or runs past 64 links, stops and says `(cause chain truncated)`.
+
 ## When failure is not an option: `panic`
 
 `throw` is refused, with a message that names the two replacements:
@@ -292,6 +502,36 @@ cannot prove the program never reaches, and such a program builds only with
 `--allow-panics`; return a `Result` instead where the program should build
 under the default. No proof removes an `expect`, or a `panic` in the middle
 of a function like `daysIn` below.
+
+When an `expect` fails it prints its message, `: `, the error, and then one
+`caused by:` line for each cause the error keeps, so the reason the program
+stopped is on screen without a debugger:
+
+```text
+load config: CONFIG_INVALID: Unable to read settings (src/config.ts:12:10)
+caused by: IoError: No such file or directory
+```
+
+A `Failure` prints as `CODE: message (location)`, any other error class as
+`name: message`, and a `string` or string-enum error as its text. Control
+bytes in the error and its causes print as `\xHH`, and a chain that loops or runs past 64 links ends with
+`(cause chain truncated)`. The printing allocates nothing, so a literal
+message still reaches stderr when memory has run out; a message built with a
+template or `+` is built first, and that does allocate. An error that is
+neither text nor an error object, such as the `i32` of a `Result<T, i32>`,
+prints the message alone, and so does `expect` in a program built with
+`--emit-ts`.
+
+A few calls end the process when the system under them fails, and the default
+refuses them the same way: a `scopeWithStack` call from `nish/threads`, whose
+threads exit when the system cannot give one its stack, and a descriptor wait
+from `nish:async` (`readable`, `writable`, `readableWithin` or
+`writableWithin`), which exits when the system's poller cannot be made or its
+wait fails. No proof removes those, so such a program builds
+only with `--allow-panics` for now; a later release makes each failure one the
+program handles. A `Map` or `Set` keyed by a string, an integer, a `boolean` or an enum draws a
+secret from the system's entropy before `main` and stops the program at
+startup when it cannot; that ending is allowed, like running out of memory.
 
 <!-- allow-panics: shows a function that ends the program with `panic` -->
 <!-- nish:ok --allow-panics -->

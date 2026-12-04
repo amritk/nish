@@ -8,7 +8,7 @@ import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-s
 import { Http1Config } from "nish/net/http1-server"
 import { Http2Config } from "nish/net/http2"
 import { H2_ALPN } from "nish/net/http2-tls"
-import { Router, RouterLimits } from "nish/net/router"
+import { RouteHandle, Router, RouterLimits } from "nish/net/router"
 import { tcpConfig } from "../net_tls_common/server"
 import { ascii, ZERO } from "../net_tls_record_common/bytes"
 
@@ -49,16 +49,16 @@ export class StreamRig {
   /** A server under `limits`, with `slots` connections per listener. */
   constructor(limits: HttpServerLimits, slots: i32) {
     const router = new Router(new RouterLimits())
-    router.add("POST", "/upload")
-    router.add("POST", "/lazy")
-    router.add("POST", "/early")
+    const upload: RouteHandle = router.addRoute("POST", "/upload")
+    const lazy: RouteHandle = router.addRoute("POST", "/lazy")
+    const early: RouteHandle = router.addRoute("POST", "/early")
     router.add("POST", "/echo")
     this.h = new HttpServer(limits, router)
-    this.h.streamBody(UPLOAD)
-    this.h.streamBody(LAZY)
-    this.h.streamBody(EARLY)
+    this.h.streamBody(upload)
+    this.h.streamBody(lazy)
+    this.h.streamBody(early)
     // Marking a route twice is the same as once.
-    this.h.streamBody(EARLY)
+    this.h.streamBody(early)
     const plain: i32 = tcpListen("127.0.0.1", 0, 16)
     this.h.listenHttp1(plain, new Http1Config(), slots)
     this.h1Port = netLocalPort(plain)

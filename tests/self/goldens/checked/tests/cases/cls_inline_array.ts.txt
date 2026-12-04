@@ -40,8 +40,7 @@ function bump(b: Board, i: i32): void -> @bump
   pointer b: size=96 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function marked(b: Board): i32 -> @marked
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_overflow
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer b: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 n: i32 (let)

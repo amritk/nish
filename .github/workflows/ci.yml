@@ -659,13 +659,14 @@ jobs:
 
       # The SHA-256 kernel, likewise: the `simd` section passes with the reference
       # alone on a CPU without SHA-NI, and the `sha256 kernel` section takes its
-      # other arm there. These runners have it, so the driver must name the
-      # SHA-NI path and the lowered programs must have called the kernel.
+      # other arm there. These runners have SHA-NI and AVX2, so the driver must
+      # name both the SHA-NI and the AVX2 path and the lowered programs must
+      # have called the kernel.
       - name: The SHA-NI path ran
         if: matrix.shard == 2 && steps.suite.outputs.suite != 'false'
         run: |
           set -o pipefail
-          build/test/simd/sha256 | grep -E '^sha256: [0-9]+ cases agree across sha-ni;'
+          build/test/simd/sha256 | grep -E '^sha256: [0-9]+ cases agree across sha-ni and avx2;'
           grep -E '^PASS  sha256 kernel: sha256_hw_vectors with NISH_SHA256 unset calls the kernel, which /proc/cpuinfo says this CPU runs' "$RUNNER_TEMP/test.log"
           grep -E '^PASS  sha256 kernel: sha256_hw_agree with NISH_SHA256 unset calls the kernel, which /proc/cpuinfo says this CPU runs' "$RUNNER_TEMP/test.log"
 
@@ -2067,7 +2068,7 @@ jobs:
         timeout-minutes: 5
         uses: ./.github/actions/apt-install
         with:
-          packages: clang-18 lld-18 llvm-18 mesa-vulkan-drivers libvulkan1 libwayland-dev libxkbcommon-dev wayland-protocols libegl-dev libxcursor-dev libxrandr-dev libxi-dev libxss-dev libxfixes-dev libxtst-dev libxrender-dev libdecor-0-dev cmake ninja-build
+          packages: clang-18 lld-18 llvm-18 mesa-vulkan-drivers libvulkan1 libwayland-dev libxkbcommon-dev wayland-protocols libegl-dev libxcursor-dev libxrandr-dev libxi-dev libxss-dev libxfixes-dev libxtst-dev libx11-dev xvfb libxrender-dev libdecor-0-dev cmake ninja-build
 
       # The `test` job's step of the same name.
       - name: Link the LLVM 18 tools by their plain names

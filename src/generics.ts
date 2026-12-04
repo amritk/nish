@@ -55,6 +55,7 @@ import {
   spellAnnotation,
   typedArraySpelling,
 } from "./arrays"
+import { isWithRecordTemplate } from "./shm-window"
 import { StringMap, StringSet } from "./map"
 import { moduleSymbolQualifier } from "./packages"
 import {
@@ -1560,11 +1561,23 @@ const instantiateHere = (
  * arrow's parameters can take their types from `xs` and its body can bind `U`.
  * What it resolves to is part of the request, beside the type arguments.
  */
-export const checkGenericCall = (
+export const checkGenericCall = (ctx: CheckContext, expr: Node, template: TemplateInfo, scope: Scope): i32 =>
+  checkGenericCallBound(ctx, expr, template, scope, "", -1)
+
+/**
+ * `checkGenericCall` with the type parameter `preset` bound to `presetType` before
+ * any argument is unified, or with nothing bound where `preset` is empty: the
+ * one way a call's type argument comes from somewhere other than its
+ * arguments, which WP67's `findCause` takes from the declared type at its use
+ * (`checkFindCause` in `src/failure.ts`).
+ */
+export const checkGenericCallBound = (
   ctx: CheckContext,
   expr: Node,
   template: TemplateInfo,
-  scope: Scope
+  scope: Scope,
+  preset: string,
+  presetType: i32
 ): i32 => {
   if (refuseUnawaitedCall(ctx, expr, (template.decl.flags & FLAG_ASYNC) !== 0)) {
     return T_ERROR
@@ -1576,10 +1589,14 @@ export const checkGenericCall = (
   }
   // A generic method has no function parameter — its signature collector
   // refuses one, so its arguments are all values and are checked as values —
-  // except `nish/threads`'s `spawn`, whose task is one (WP29 P2).
-  const functional = template.owner === null || isSpawnTemplate(template)
+  // except `nish/threads`'s `spawn`, whose task is one (WP29 P2), and
+  // `nish/sqlite`'s `Cursor.withRecord`, whose reader is one.
+  const functional = template.owner === null || isSpawnTemplate(template) || isWithRecordTemplate(template)
   const names = typeParamSet(template)
   const bindings = new StringMap()
+  if (preset.length > 0) {
+    bindings.set(preset, presetType)
+  }
   let argTypes: i32[] = []
   // Which arguments are checked after the others: a function argument, and a
   // literal that takes its type from what the others bind. An enum member's
@@ -1590,11 +1607,13 @@ export const checkGenericCall = (
   let i = 0
   while (i < args.children.length && i < parameters.children.length) {
     // A rest parameter's gathered arguments take their element type from
-    // what the others bind, as a literal does.
+    // what the others bind, as a literal does, and so does a `null` handed
+    // where a type parameter is bound beforehand (`findCause`'s witness).
     const deferred =
       (functional && isFunctionParameter(parameters.children[i])) ||
       isContextualLiteral(args.children[i]) ||
-      isGatheredRest(args.children[i])
+      isGatheredRest(args.children[i]) ||
+      (preset.length > 0 && args.children[i].kind === NodeKind.Null)
     // WP31 §7: an argument keeps its range, so `identity(r)` binds `T` to it.
     const type = deferred ? T_VOID : checkExpression(ctx, args.children[i], scope, WANT_RANGE)
     const constant =
@@ -3283,12 +3302,18 @@ const satisfiesConstraint = (asker: CheckContext, home: CheckContext, arg: i32, 
  * imported interface is refused today (NL2079, a pass-1 ordering limit rather
  * than a rule; wp18 §15.6), so the names agreeing and `iface` being declared
  * there is identity. An instantiated interface's name is unique across the
- * program (`generic_class_clash`). If NL2079 is ever lifted this refuses the
- * newly legal case rather than accepting a stranger; recording the resolved
- * `StructInfo` beside the name is the fix then.
+ * program (`generic_class_clash`). The one imported interface a class may
+ * implement, WP67's `Error`, is matched by its record in `implementsInfos`.
  */
 export const implementsDeclaration = (cls: StructInfo, iface: StructInfo): boolean => {
   if (iface.instance === null && iface.origin !== cls.origin) {
+    // WP67: `std/failure.ts`'s `Error`, the one imported interface a class
+    // may implement (`prebindFailureType`), matched by record.
+    for (const info of cls.implementsInfos) {
+      if (info === iface) {
+        return true
+      }
+    }
     return false
   }
   for (const name of cls.implementsNames) {

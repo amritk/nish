@@ -12,7 +12,6 @@ declare void @nish_panic_index(i64 noundef, i64 noundef) #2
 declare void @nish_panic_div(i1 noundef zeroext) #2
 declare extern_weak void @nish_panic_overflow(i32 noundef) #2
 declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #3
-declare { i32, i1 } @llvm.ssub.with.overflow.i32(i32, i32) #3
 
 define internal noundef i32 @pick(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %xs, i32 noundef %i) #0 {
 entry:
@@ -109,18 +108,9 @@ div.ok:
 
 define internal noundef i32 @argument(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %xs, i32 noundef %i) #0 {
 entry:
-  %0 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 %i, i32 1)
-  %1 = extractvalue { i32, i1 } %0, 0
-  %2 = extractvalue { i32, i1 } %0, 1
-  br i1 %2, label %ovf.fail, label %ovf.ok
-
-ovf.ok:
-  %3 = call i32 @pick(%struct.nish_array* %xs, i32 %1)
-  ret i32 %3
-
-ovf.fail:
-  call void @nish_panic_overflow(i32 1)
-  unreachable
+  %0 = sub nsw i32 %i, 1
+  %1 = call i32 @pick(%struct.nish_array* %xs, i32 %0)
+  ret i32 %1
 }
 
 define noundef i32 @nish_main() #0 {

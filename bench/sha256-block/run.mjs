@@ -11,8 +11,8 @@
 //     --cpu <name>       builds main.ts and every variant with `--cpu <name>`,
 //                        as `x86-64-v3`
 //     --avx2             adds the `nish (avx2)` column, under NISH_SHA256=avx2:
-//                        the AVX2 kernel avx2.patch adds to the runtime, which
-//                        the compiler must be built with (README.md)
+//                        the runtime's AVX2 and BMI2 body, which a CPU with
+//                        those and no SHA-NI runs by default (README.md)
 //     --validate         builds, runs every column once on every case and
 //                        holds it to the case's checksum, and times nothing
 //     --binary [name=]<path>
@@ -212,10 +212,11 @@ const realCompiler = (file) => {
 const cpuinfo = fs.readFileSync("/proc/cpuinfo", "utf8")
 const cpuHas = new Set((/^flags\s*:\s*(.*)$/m.exec(cpuinfo)?.[1] ?? "").split(/\s+/))
 
-// Stock runtime-sha256.c reads only NISH_SHA256=soft, and a patched one gives
-// the Nish body on a CPU without AVX2 and BMI: either way the column would
-// time another body under the avx2 label, with the same checksums. The build
-// is stripped, so the patch is found in the runtime the compiler links.
+// A runtime from before the AVX2 body reads only NISH_SHA256=soft, and any
+// runtime gives the Nish body on a CPU without AVX2 and BMI: either way the
+// column would time another body under the avx2 label, with the same
+// checksums. The build is stripped, so the body is found in the runtime the
+// compiler links.
 if (avx2) {
   if (nishc.prefix.length > 0) {
     fail("--avx2 needs a native compiler, which links the runtime beside its binary")
@@ -223,7 +224,7 @@ if (avx2) {
   const pkg = path.resolve(path.dirname(realCompiler(fs.realpathSync(nishc.cmd))), "..")
   const source = path.join(pkg, "runtime", "runtime-sha256.c")
   if (!(fs.existsSync(source) && fs.readFileSync(source, "utf8").includes("nish_sha256_block_avx2"))) {
-    fail(`--avx2: ${source} has no AVX2 kernel; apply bench/sha256-block/avx2.patch and rebuild (README.md)`)
+    fail(`--avx2: ${source} has no AVX2 body; this compiler's runtime is older than it`)
   }
   const missing = ["avx2", "bmi1", "bmi2"].filter((f) => !cpuHas.has(f))
   if (missing.length > 0) {
@@ -335,7 +336,7 @@ if (!(tscHz > 0)) {
 
 /**
  * The columns, each `{ id, bin, env, nish }`: the Nish body and its copy
- * first, then avx2.patch's kernel when asked for, the SHA-NI default, the old builds, and OpenSSL's three bodies.
+ * first, then the AVX2 body when asked for, the SHA-NI default, the old builds, and OpenSSL's three bodies.
  */
 const columns = [
   { id: "nish-soft", bin: exe, env: soft, nish: true },

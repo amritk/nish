@@ -300,9 +300,9 @@ class Request
 | `route: i32` | The index `Router.add` answered for the route, or a negative `ROUTER_*` code. |
 | `header(name: string): string` | The value of the first header field named `name`. |
 | `method(): string` | The method. |
-| `param(k: i32): string` | Route parameter `k`, percent-decoded. Panics when the request's route has no parameter `k`. |
-| `paramMalformed(k: i32): boolean` | Whether route parameter `k` holds a malformed percent escape, which a program answers 400. Panics when the request's route has no parameter `k`. |
-| `paramNumber(k: i32): i32` | Route parameter `k` read as a decimal number that is not negative and fits an `i32`. Panics when the request's route has no parameter `k`. |
+| `param(k: i32): string` | Route parameter `k`, percent-decoded: empty when the route has no parameter `k`, which `tryParam` tells apart. |
+| `paramMalformed(k: i32): boolean` | Whether route parameter `k` holds a malformed percent escape, which a program answers 400: false when the route has no parameter `k`, which `tryParamMalformed` tells apart. |
+| `paramNumber(k: i32): i32` | Route parameter `k` read as a decimal number that is not negative and fits an `i32`, or -1, also the answer when the route has no parameter `k`; `tryParamNumber` tells the two apart. |
 | `path(): string` | The path: the target up to its `?`, still percent-encoded. |
 | `query(name: string): string` | The first query parameter named `name`, form-decoded (`+` as a space, `%XX` as its byte). |
 | `text(): string` | The body as text. |

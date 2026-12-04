@@ -236,6 +236,51 @@ stages:
       - id: s11-ratchet
         content: Lower tests/std-panics.json to the new exact per-module counts, which fall because the window sites go, and lower each instruction count that fell to CI's figure, with the before and after table in the PR body; no count may rise - see WP80 S11
         status: pending
+  - id: s12-route-handles
+    title: WP80 S12 — typed route handles, Result param and field reads, HttpHandler.take answers null, 400-then-200 for file-server and prefork-server
+    goal: Router.add hands back a typed route handle that Router.use, paramCount and HttpServer.streamBody take, so an unnamed route is refused at build time again; the param and field reads answer a Result and HttpHandler.take answers null, so tests/std-panics.json keeps no kept entry for HttpHandler.take, HttpRequest.paramBound, HttpRequest.valueBound or HttpServer.streamBody; file-server and prefork-server each answer a malformed request 400 and serve the next one 200; no instruction count rises.
+    verification: node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && node tests/run.js net && node tests/run.js net_static && node tests/run.js http-app && node tests/run.js link && NISH=build/nish bash scripts/smoke.sh && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/nish-cmp.js --no-sidecars
+    issue: 2535
+    todos:
+      - id: s12-handle
+        content: Make Router.add (std/net/router.ts) answer a typed route handle or its ROUTER_* code, and make Router.use, Router.paramCount and HttpServer.streamBody (std/net/http-server.ts) take that handle, so a route id the router did not hand out cannot be written; tests/link/net_router_use_unknown becomes a build-time refusal again (expected.code 1) and the HttpServer.streamBody kept entry goes - see WP80 S12
+        status: pending
+      - id: s12-reads
+        content: Replace the panicking param and field accessors of HttpRequest (std/net/handler.ts paramBound and valueBound, and HttpServerRequest.checkParam in std/net/http-server.ts) with Result forms built on tryParamBound and tryValueBound, update every caller (examples/http-app, std/net/static.ts, bench and tests/link programs), and drop both kept entries - see WP80 S12
+        status: pending
+      - id: s12-take
+        content: Make HttpHandler.take (std/net/handler.ts) answer HttpRequest or null when no request is ready instead of panicking, update its callers, and drop its kept entry - see WP80 S12
+        status: pending
+      - id: s12-serve-checks
+        content: Add tests/run.js checks that file-server and prefork-server, built without --allow-panics, answer a malformed request line 400 and the next request 200, mirroring the http-app check (net_static app, tests/run.js ~:48750) - see WP80 S12
+        status: pending
+      - id: s12-tests
+        content: Add tests/link cases for each new answer path (a handle from another router refused, an out-of-arity param read answering Err, a field read answering Err, take answering null) that fail when the guard is removed, and extend net_http_direct_strict to call take and the new reads strictly - see WP80 S12
+        status: pending
+      - id: s12-docs
+        content: Update the doc comments, docs/guide/using-nish/api-server.md and networking.md for the new signatures, fix the stale serveHandler panic wording in std/net/static.ts, regenerate the pinned std/net line numbers, the checked goldens and docs/reference, and add the nish-cmp DECLARED and file exit entries the PR's IR moves and flips need - see WP80 S12
+        status: pending
+      - id: s12-ratchet
+        content: Lower tests/std-panics.json to the new exact per-module counts (the four kept entries go) and lower each instruction count that fell to CI's figure, with the before and after table in the PR body; no count may rise - see WP80 S12
+        status: pending
+  - id: s13-fixup
+    title: WP80 S13 — fix-up for S12's gaps, take in the strict case, serveHandler without a panic, an unforgeable RouteHandle
+    goal: net_http_direct_strict takes its request with HttpHandler.take and builds without --allow-panics; StaticFiles.serveHandler delegates to tryServeHandler so it holds no panic and no doc says it panics; networking.md names addRoute, RouteHandle and take; a RouteHandle cannot be built outside std/net/router.ts (a tests/link negative refuses it) or the gap is recorded; Router.add and the plain param and field reads keep their signatures; no count in tests/std-panics.json or bench/instructions.json rises.
+    verification: node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && node tests/run.js net_static && node tests/run.js net_router && node tests/run.js net_http_direct_strict && node tests/run.js link && NISH=build/nish bash scripts/smoke.sh && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/nish-cmp.js --no-sidecars
+    issue: 2546
+    todos:
+      - id: s13-take
+        content: Make tests/link/net_http_direct_strict get its request with HttpHandler.take (handling its null answer) instead of h.next(), still building without --allow-panics - see WP80 S13
+        status: pending
+      - id: s13-serve-handler
+        content: Make StaticFiles.serveHandler (std/net/static.ts) delegate to tryServeHandler so it holds no panic, document what it answers on the handler's Err, drop the "Panics where" doc wording, and pin the Err answer with a tests/link/net_static case that fails when the guard is removed - see WP80 S13
+        status: pending
+      - id: s13-handle
+        content: Make RouteHandle (std/net/router.ts) impossible to build outside the router, so only the router hands one out (Router.addRoute, notFound and methodNotAllowed), with a tests/link negative that refuses new RouteHandle(r, n) at build time; if Nish cannot express that without a src/ change, record the gap in this plan's S13 section and the PR body and keep the run-time false/-1 pin in tests/link/net_router - see WP80 S13
+        status: pending
+      - id: s13-docs
+        content: Update docs/guide/using-nish/networking.md (and static-files.md and http-router.md where they show the changed calls) for addRoute, RouteHandle, take and the reads; regenerate the pinned std/net line numbers, the checked goldens and docs/reference; add the nish-cmp DECLARED and file exit entries the PR's IR moves and flips need; lower tests/std-panics.json to the new exact counts - see WP80 S13
+        status: pending
 ---
 
 # WP80 — std panic-free for threads, CLI, sync and the HTTP/1 server stack
@@ -376,3 +421,29 @@ Added on the owner's decision on #2399 and re-sorted under rule 1 on #2450. One 
 Once http-app reaches no site, its opt-out header, its `// smoke: args --allow-panics`, the `ALLOW_PANICS` its `tests/run.js` build passes and the guide markers and sentences the stale opt-out check reports freed are dropped. There is no `src/` change. Rule 6 holds: no count in `bench/instructions.json` may rise.
 
 Owns: `std/compress/gzip.ts`, `std/net/http-compress.ts` (only the `tryDecode` mapping), `examples/http-app/**`, `docs/guide/using-nish/api-server.md`, and its own entries in the shared files (`tests/run.js`, `tests/allow-panics.js`, `tests/std-panics.json`, `tests/nish-cmp.js`, the pinned `std/compress/gzip.ts:LINE:COL` quotes, the checked goldens, `docs/reference/`).
+
+## WP80 S12 — typed route handles, Result param and field reads, HttpHandler.take answers null, 400-then-200 for file-server and prefork-server
+
+Added on the owner's decision on #2535 (comment 7272085052), which called it S10; S10 and S11 were already taken, so it is filed as S12. S9's acceptance (tracking #2524) found four `kept` caller-contract entries left in `tests/std-panics.json` (`HttpHandler.take`, `HttpRequest.paramBound`, `HttpRequest.valueBound`, `HttpServer.streamBody`), an unnamed in-range route that compiles and answers `false` or -1 (`tests/link/net_router_use_unknown`, exit 1 → 0), and a 400-then-200 check for http-app only. This stage closes those, under rule 1's order: a compile error where the compiler can know, then a `Result`, and no `misuse`.
+
+- **A typed route handle.** `Router.add` answers a handle (or its negative `ROUTER_*` code) instead of a bare `i32`, and `Router.use`, `Router.paramCount` and `HttpServer.streamBody` take the handle, so an id the router did not hand out cannot be written. `net_router_use_unknown` is a build-time refusal again. `Router.match` answers the handle it matched. The handle type is public std API.
+- **Param and field reads answer a `Result`.** The checker cannot carry a pattern's arity to its handle (S9's finding), so on the owner's answer in `/plan` the panicking accessors behind `paramBound` and `valueBound` go and the reads answer a `Result`, built on the existing `tryParamBound` and `tryValueBound`. `HttpServerRequest.checkParam` follows. Every caller (`examples/http-app`, `std/net/static.ts`, the bench and `tests/link` programs) is updated in the same PR.
+- **`HttpHandler.take` answers `null`** when no request is ready, as `next()` already does internally, instead of panicking.
+- **400-then-200 for file-server and prefork-server.** Each gets a `tests/run.js` check that sends a malformed request line, reads a 400, then sends a good request on a new connection and reads a 200, as the http-app check does.
+
+`HttpCompressor` stays a named gap: its chain reaches `std/compress` sites (`Deflater`'s level panic, a `checksum.ts` site) outside WP80, and the compress work owns them. The stale `serveHandler` panic wording in `std/net/static.ts` is fixed here. There is no `src/` change. Rule 6 holds: no count in `bench/instructions.json` may rise.
+
+Owns: `std/net/router.ts`, `std/net/handler.ts`, `std/net/http-server.ts`, `std/net/static.ts`, `examples/http-app/**`, `examples/file-server.ts`, `examples/prefork-server.ts`, `docs/guide/using-nish/api-server.md`, `docs/guide/using-nish/networking.md`, the `tests/link/net_*` cases it adds or changes, and its own entries in the shared files (`tests/run.js`, `tests/std-panics.json`, `tests/nish-cmp.js`, the pinned `std/net/*.ts:LINE:COL` quotes, the checked goldens, `docs/reference/`, the `bench/` programs that call the changed APIs).
+
+## WP80 S13 — fix-up for S12's gaps, take in the strict case, serveHandler without a panic, an unforgeable RouteHandle
+
+Added on the owner's decision on #2546 (2026-11-30, via `/decide`): a small fix-up stage, no breaking change. S12's acceptance (tracking #2538) found criteria 2, 3, 4 and 7 only partly met. The owner accepted `addRoute` beside `Router.add`, and codes from the plain `param`, `paramDecimal` and `paramIs` reads beside the `try*` reads, so neither signature changes here. What this stage closes:
+
+- **`take` in the strict case.** `tests/link/net_http_direct_strict` gets its request from `HttpHandler.take`, handles its `null`, and still builds without `--allow-panics`.
+- **`serveHandler` without a panic.** `StaticFiles.serveHandler` delegates to `tryServeHandler`, so its `panic(planned.error)` and the "Panics where …" doc go. What it answers on the handler's `Err` is documented and pinned by a `tests/link/net_static` case that fails when the guard is removed.
+- **The guide.** `docs/guide/using-nish/networking.md` shows `addRoute`, `RouteHandle`, `take` and the reads.
+- **An unforgeable `RouteHandle`, if the language allows it.** Only the router hands one out (`Router.addRoute`, `notFound` and `methodNotAllowed`), and a `tests/link` negative refuses `new RouteHandle(r, n)` at build time. If Nish cannot say that without a `src/` change, this section records the gap and the run-time `false`/-1 pin in `tests/link/net_router` stays.
+
+There is no `src/` change. Rule 6 holds: no count in `bench/instructions.json` may rise.
+
+Owns: `std/net/static.ts`, `std/net/router.ts` (only `RouteHandle`'s construction and its doc), `tests/link/net_http_direct_strict/**`, `tests/link/net_router*/**` (new negatives named `net_router_*`), `tests/link/net_static/**`, `docs/guide/using-nish/networking.md`, `docs/guide/using-nish/static-files.md`, `docs/guide/using-nish/http-router.md`, this plan file, and its own entries in the shared files (`tests/run.js`, `tests/std-panics.json`, `tests/nish-cmp.js`, the pinned `std/net/*.ts:LINE:COL` quotes in `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `tests/wordings/*.err` and `docs/reference/diagnostics/`).

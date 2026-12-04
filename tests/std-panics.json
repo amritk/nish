@@ -5,9 +5,9 @@
     "kept lists the functions whose explicit panic(...) stays, a contract violation where a Result would hand every caller a made-up value (docs/LANGUAGE.md, \"Panics the standard library keeps\"). explicit counts the panic sites of kept functions and the ones still to fix.",
     "residual lists, by module and function, the sites of other kinds that stay, each with its count by kind, its reason and the docs/security record that gives it; in a module with an entry the counted sites must equal the entries, function by function and kind by kind (WP83 S5)."
   ],
-  "total": 464,
+  "total": 435,
   "explicit": {
-    "kept": 211,
+    "kept": 205,
     "toFix": 7
   },
   "modules": {
@@ -17,14 +17,14 @@
     "std/cli-flags.ts": {
       "panic": 9
     },
+    "std/collections.ts": {
+      "map-seed": 1
+    },
     "std/compress/gzip.ts": {
       "panic": 2
     },
     "std/crypto/base64url.ts": {
       "panic": 7
-    },
-    "std/crypto/x509-random.ts": {
-      "io-exit": 2
     },
     "std/json-typed.ts": {
       "slice": 1
@@ -42,50 +42,34 @@
       "panic": 10
     },
     "std/net/dns.ts": {
-      "io-exit": 1,
-      "panic": 3,
-      "slice": 2
+      "panic": 3
     },
     "std/net/fetch.ts": {
-      "io-exit": 3
+      "async-poller": 4,
+      "async-wait": 4
     },
     "std/net/grpc.ts": {
       "overflow": 2,
       "panic": 5
     },
     "std/net/handler.ts": {
-      "fault": 1,
-      "panic": 3
-    },
-    "std/net/hpack.ts": {
-      "window": 7
+      "fault": 1
     },
     "std/net/http-compress.ts": {
       "fault": 1
     },
     "std/net/http-server.ts": {
       "array-length": 3,
-      "io-exit": 4,
-      "panic": 46,
-      "slice": 1,
-      "window": 2
+      "panic": 44
     },
     "std/net/http1-server.ts": {
-      "fault": 3,
-      "slice": 1,
-      "window": 9
-    },
-    "std/net/http2-cleartext.ts": {
-      "slice": 3
+      "fault": 3
     },
     "std/net/http2-frame.ts": {
       "panic": 7
     },
     "std/net/http2.ts": {
       "panic": 2
-    },
-    "std/net/http3-frame.ts": {
-      "window": 3
     },
     "std/net/http3-server.ts": {
       "fault": 3
@@ -95,14 +79,13 @@
       "slice": 2
     },
     "std/net/postgres-async.ts": {
-      "io-exit": 1,
+      "async-poller": 10,
+      "async-wait": 10,
       "panic": 9,
-      "slice": 10
+      "slice": 4
     },
     "std/net/postgres-carrier.ts": {
-      "io-exit": 4,
-      "panic": 12,
-      "slice": 5
+      "panic": 12
     },
     "std/net/postgres.ts": {
       "array-length": 23,
@@ -114,8 +97,7 @@
       "panic": 1
     },
     "std/net/qpack.ts": {
-      "panic": 1,
-      "window": 5
+      "panic": 1
     },
     "std/net/quic-listener.ts": {
       "fault": 1
@@ -125,31 +107,16 @@
     },
     "std/net/serve.ts": {
       "panic": 3,
-      "slice": 8,
-      "window": 2
-    },
-    "std/net/static.ts": {
-      "panic": 1
-    },
-    "std/net/tls-tcp.ts": {
-      "io-exit": 3,
-      "slice": 4
+      "slice": 7
     },
     "std/net/tls.ts": {
-      "io-exit": 1
-    },
-    "std/net/tls/ticket.ts": {
-      "io-exit": 3
+      "index": 4
     },
     "std/net/upstream.ts": {
-      "panic": 4,
-      "slice": 1
+      "panic": 4
     },
     "std/net/url.ts": {
       "panic": 1
-    },
-    "std/net/websocket.ts": {
-      "window": 2
     },
     "std/net/webtransport.ts": {
       "fault": 1,
@@ -169,6 +136,9 @@
       "panic": 16
     },
     "std/temporal.ts": {
+      "divide": 1,
+      "index": 3,
+      "overflow": 16,
       "panic": 1,
       "slice": 1
     },
@@ -358,21 +328,6 @@
       "reason": "the request must be one open or call read; next, begin, send and finish each document the panic on a request neither read"
     },
     {
-      "module": "std/net/handler.ts",
-      "function": "HttpHandler.take",
-      "reason": "take is documented to be called only when ready() is true; calling it otherwise is a caller ordering error"
-    },
-    {
-      "module": "std/net/handler.ts",
-      "function": "HttpRequest.paramBound",
-      "reason": "param index must be below the route's declared parameter count; the route pattern is static, so the caller knows it; tryParamStart, tryParamEnd and tryParamDecimal answer Err instead"
-    },
-    {
-      "module": "std/net/handler.ts",
-      "function": "HttpRequest.valueBound",
-      "reason": "a field index header() did not answer; the caller holds the index header() gave, so only a program bug passes another; tryValueStart and tryValueEnd answer Err instead"
-    },
-    {
       "module": "std/net/serve.ts",
       "function": "Response.bytes",
       "reason": "The off/len body window must lie inside buf; the handler controls it statically"
@@ -381,11 +336,6 @@
       "module": "std/net/serve.ts",
       "function": "serveFields",
       "reason": "ServeLimits.server is a program-written config string that must hold no control bytes"
-    },
-    {
-      "module": "std/net/static.ts",
-      "function": "StaticFiles.serveHandler",
-      "reason": "a request whose field spans disagree with its own header() answers, the handler's invariant; it was HttpRequest.valueStart's panic before; tryServeHandler answers Err instead"
     },
     {
       "module": "std/net/http-server.ts",
@@ -464,11 +414,6 @@
     },
     {
       "module": "std/net/http-server.ts",
-      "function": "HttpServerRequest.checkParam",
-      "reason": "param index k must be below the route's parameter count; the route pattern is static, so the caller controls it"
-    },
-    {
-      "module": "std/net/http-server.ts",
       "function": "HttpServer.consume",
       "reason": "the request must be the program's and n within its bodyLength; a caller sequencing contract and a window the caller owns"
     },
@@ -481,11 +426,6 @@
       "module": "std/net/http-server.ts",
       "function": "HttpServer.start",
       "reason": "the request must be taken and unanswered, the status 200 to 599, the body length HTTP1_CHUNKED or more, and names beside values that are tokens and field text a carrier accepts; a caller sequencing and field contract like end and field"
-    },
-    {
-      "module": "std/net/http-server.ts",
-      "function": "HttpServer.streamBody",
-      "reason": "the route must be one the server's router gave out, a static caller value; it was routerNoRoute's panic in Router.paramCount before, which now answers -1"
     },
     {
       "module": "std/net/http-server.ts",
@@ -959,9 +899,6 @@
     "std/net/http2.ts": {
       "http2CheckWindow": 1
     },
-    "std/net/http3-frame.ts": {
-      "h3CheckWindow": 1
-    },
     "std/net/postgres-async.ts": {
       "PgAsyncPool.constructor": 1
     },
@@ -975,7 +912,6 @@
       "quicWorkerCheck": 1
     },
     "std/net/router.ts": {
-      "Router.paramCount": 1,
       "Router.use": 1,
       "routerCheckRanges": 2,
       "routerDecode": 1
@@ -997,5 +933,183 @@
     "std/threads.ts": {
       "scopeWithStack": 1
     }
+  },
+  "closedWorld": {
+    "note": [
+      "The same count under a closed-world link: each std/ module is imported by a generated program that names every value it exports, built with --link (tests/run.js, the std-panics section). A downstream program links, so these are the sites it can see; the counts above are open-world builds of each module as a root.",
+      "The same rules as modules: more fails and names the sites, a module not listed fails on its first site, fewer fails until node tests/run.js std-panics --update-std-panics rewrites it, and total is the count.",
+      "unmeasured lists the modules no program can import and link, each with its reason; a listed module that builds, or an unlisted one that does not, fails."
+    ],
+    "total": 382,
+    "modules": {
+      "std/cli-flags.ts": {
+        "panic": 9
+      },
+      "std/collections.ts": {
+        "map-seed": 1
+      },
+      "std/compress/gzip.ts": {
+        "panic": 2
+      },
+      "std/crypto/base64url.ts": {
+        "panic": 7
+      },
+      "std/json-typed.ts": {
+        "slice": 1
+      },
+      "std/net/buffer-pool.ts": {
+        "panic": 4
+      },
+      "std/net/dns-config.ts": {
+        "panic": 16
+      },
+      "std/net/dns-message.ts": {
+        "panic": 3
+      },
+      "std/net/dns-resolver.ts": {
+        "panic": 10
+      },
+      "std/net/dns.ts": {
+        "panic": 3
+      },
+      "std/net/fetch.ts": {
+        "async-poller": 4,
+        "async-wait": 4
+      },
+      "std/net/grpc.ts": {
+        "overflow": 2,
+        "panic": 5
+      },
+      "std/net/http-server.ts": {
+        "array-length": 3,
+        "panic": 44
+      },
+      "std/net/http1-server.ts": {
+        "fault": 2
+      },
+      "std/net/http2-frame.ts": {
+        "panic": 7
+      },
+      "std/net/http2.ts": {
+        "panic": 2
+      },
+      "std/net/http3-server.ts": {
+        "fault": 2
+      },
+      "std/net/oidc.ts": {
+        "overflow": 3,
+        "slice": 2
+      },
+      "std/net/postgres-async.ts": {
+        "async-poller": 10,
+        "async-wait": 10,
+        "panic": 9,
+        "slice": 4
+      },
+      "std/net/postgres-carrier.ts": {
+        "panic": 12
+      },
+      "std/net/postgres.ts": {
+        "array-length": 23,
+        "index": 16,
+        "panic": 40,
+        "slice": 12
+      },
+      "std/net/prefork.ts": {
+        "panic": 1
+      },
+      "std/net/qpack.ts": {
+        "panic": 1
+      },
+      "std/net/serve.ts": {
+        "panic": 3,
+        "slice": 7
+      },
+      "std/net/tls.ts": {
+        "index": 4
+      },
+      "std/net/upstream.ts": {
+        "panic": 4
+      },
+      "std/net/url.ts": {
+        "panic": 1
+      },
+      "std/net/webtransport.ts": {
+        "overflow": 2
+      },
+      "std/random.ts": {
+        "panic": 1
+      },
+      "std/release.ts": {
+        "slice": 6
+      },
+      "std/sqlite.ts": {
+        "ffi-nul": 7,
+        "overflow": 7
+      },
+      "std/sync/ring.ts": {
+        "panic": 16
+      },
+      "std/temporal.ts": {
+        "divide": 1,
+        "index": 3,
+        "overflow": 16,
+        "panic": 1,
+        "slice": 1
+      },
+      "std/term-pixels.ts": {
+        "panic": 8,
+        "slice": 1
+      },
+      "std/threads.ts": {
+        "index": 16,
+        "panic": 2
+      },
+      "std/yaml.ts": {
+        "panic": 1
+      }
+    },
+    "unmeasured": [
+      {
+        "module": "std/gfx.ts",
+        "reason": "imports std/gpu/sys.ts, whose foreign SDL3 and wgpu-native functions a --link build needs those libraries for, which the runner lacks"
+      },
+      {
+        "module": "std/gpu/buffer.ts",
+        "reason": "imports std/gpu/sys.ts, whose foreign SDL3 and wgpu-native functions a --link build needs those libraries for, which the runner lacks"
+      },
+      {
+        "module": "std/gpu/context.ts",
+        "reason": "imports std/gpu/sys.ts, whose foreign SDL3 and wgpu-native functions a --link build needs those libraries for, which the runner lacks"
+      },
+      {
+        "module": "std/gpu/frame.ts",
+        "reason": "imports std/gpu/sys.ts, whose foreign SDL3 and wgpu-native functions a --link build needs those libraries for, which the runner lacks"
+      },
+      {
+        "module": "std/gpu/pipeline.ts",
+        "reason": "imports std/gpu/sys.ts, whose foreign SDL3 and wgpu-native functions a --link build needs those libraries for, which the runner lacks"
+      },
+      {
+        "module": "std/gpu/sys.ts",
+        "reason": "declares foreign SDL3 and wgpu-native functions, so a --link build needs those libraries, which the runner lacks, and a program that declares foreign functions is not built closed-world (src/visibility.ts)"
+      },
+      {
+        "module": "std/gpu/texture.ts",
+        "reason": "imports std/gpu/sys.ts, whose foreign SDL3 and wgpu-native functions a --link build needs those libraries for, which the runner lacks"
+      },
+      {
+        "module": "std/pair.ts",
+        "reason": "exports types only, so there is no value to import"
+      },
+      {
+        "module": "std/region.ts",
+        "reason": "the builtin module nish:region; nish/region is refused as an import"
+      },
+      {
+        "module": "std/secret.ts",
+        "reason": "the builtin module nish:secret; nish/secret is refused as an import"
+      }
+    ]
   }
 }

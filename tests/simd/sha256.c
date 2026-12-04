@@ -124,7 +124,7 @@ static int vectors(int hw) {
 
 /* ---- The corpus ------------------------------------------------------------- */
 
-static uint64_t rng_state;
+static uint64_t rng_state, rng_seed;
 
 static uint32_t rnd(void) {
   rng_state ^= rng_state << 13;
@@ -193,6 +193,8 @@ static int edges(void) {
 
 /* ---- The resolver ----------------------------------------------------------- */
 
+/* `pin` must store the answer `want` (1 SHA instructions, 2 Nish, 3 AVX2), and
+   `nish_sha256_hw` say yes exactly for a kernel. */
 static int resolves(const char *pin, int want) {
   if (pin == NULL) {
     unsetenv("NISH_SHA256");
@@ -201,41 +203,71 @@ static int resolves(const char *pin, int want) {
   }
   __atomic_store_n(&nish_sha256_answer, 0, __ATOMIC_RELAXED);
   int got = nish_sha256_hw();
+  int stored = __atomic_load_n(&nish_sha256_answer, __ATOMIC_RELAXED);
+  int yes = want == 1 || want == 3;
   /* Fixed once answered: a later change of the environment is not read. */
-  setenv("NISH_SHA256", want ? "soft" : "hw", 1);
-  if (got != want || nish_sha256_hw() != want) {
-    printf("FAIL resolver: NISH_SHA256=%s answered %d, not %d\n", pin ? pin : "<unset>", got, want);
+  setenv("NISH_SHA256", want == 2 ? "hw" : "soft", 1);
+  if (got != yes || stored != want || nish_sha256_hw() != yes) {
+    printf("FAIL resolver: NISH_SHA256=%s answered %d (stored %d), not %d\n", pin ? pin : "<unset>", got, stored,
+           want);
     return 0;
   }
   return 1;
 }
 
-int main(int argc, char **argv) {
-  uint64_t seed = argc > 1 ? strtoull(argv[1], NULL, 10) : 20261030;
-  rng_state = seed | 1;
+/* Every check above on one body: the resolver's answer set to `code`, as the
+   compiled program's first `nish_sha256_hw` would set it. */
+static int run_path(int code) {
+  __atomic_store_n(&nish_sha256_answer, code, __ATOMIC_RELAXED);
+  if (!vectors(1)) return 0;
+  for (int trial = 0; trial < 20000; trial++)
+    if (!fuzz_one(rng_seed, trial)) return 0;
+  return edges();
+}
 
-  const char *path;
+int main(int argc, char **argv) {
+  rng_seed = argc > 1 ? strtoull(argv[1], NULL, 10) : 20261030;
+
+  char path[256] = "";
   int hw = nish_sha256_cpu();
-#if defined(NISH_SHA256_X86)
-  /* No second detector to hold this one to: clang's `__builtin_cpu_supports`
-     knows no "sha". tests/run.js holds the path this line names to the flags
+  int avx2 = nish_sha256_cpu_avx2();
+  /* No second detector to hold these to: clang's `__builtin_cpu_supports`
+     knows no "sha". tests/run.js holds the paths this line names to the flags
      /proc/cpuinfo lists instead, so a detector that wrongly answered no fails
-     there. */
-  path = hw ? "sha-ni" : "the reference alone (sha-ni SKIPPED: this CPU has no SHA extensions)";
+     there. Each body runs on the same seeded corpus. */
+#if defined(NISH_SHA256_X86)
+  const char *hw_name = "sha-ni";
 #else
-  path = hw ? "armv8-sha2" : "the reference alone (armv8-sha2 SKIPPED: this CPU reports no SHA-256 instructions)";
+  const char *hw_name = "armv8-sha2";
+#endif
+  if (hw) {
+    rng_state = rng_seed | 1;
+    if (!run_path(1)) return 1;
+    snprintf(path, sizeof path, "%s", hw_name);
+  }
+  if (avx2) {
+    rng_state = rng_seed | 1;
+    if (!run_path(3)) return 1;
+    snprintf(path + strlen(path), sizeof path - strlen(path), "%savx2", hw ? " and " : "");
+  }
+  if (!hw && !avx2) {
+    snprintf(path, sizeof path, "the reference alone");
+    if (!vectors(0)) return 1;
+  }
+  if (!hw)
+    snprintf(path + strlen(path), sizeof path - strlen(path),
+             " (%s SKIPPED: this CPU reports no SHA-256 instructions)", hw_name);
+#if defined(NISH_SHA256_X86)
+  if (!avx2)
+    snprintf(path + strlen(path), sizeof path - strlen(path), " (avx2 SKIPPED: this CPU has no AVX2 and BMI2)");
 #endif
 
-  if (!vectors(hw)) return 1;
-  if (hw) {
-    for (int trial = 0; trial < 20000; trial++)
-      if (!fuzz_one(seed, trial)) return 1;
-    if (!edges()) return 1;
-  }
-
-  /* The pin, and the best this machine has for no pin, `hw`, and a value it
+  /* The pins, and the best this machine has for no pin, `hw`, and values it
      does not know. */
-  if (!resolves("soft", 0) || !resolves(NULL, hw) || !resolves("hw", hw) || !resolves("softer", hw)) return 1;
+  int best = hw ? 1 : avx2 ? 3 : 2;
+  if (!resolves("soft", 2) || !resolves(NULL, best) || !resolves("hw", best) || !resolves("softer", best) ||
+      !resolves("avx2", avx2 ? 3 : 2) || !resolves("avx", best) || !resolves("avx22", best))
+    return 1;
 
   printf("sha256: %ld cases agree across %s; the resolver picks every pin\n", cases, path);
   return 0;

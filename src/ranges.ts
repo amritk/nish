@@ -63,6 +63,15 @@
 // each body — which was the one under its settled entry, since a changed
 // entry marks its body for another — is what gets recorded.
 //
+// A closed-world build proves at least what the open-world build of the same
+// program does. An exported function no call reaches would otherwise stay
+// unreached, and so would everything only it calls, walked at the end with no
+// entry facts, where the open build enters it knowing nothing and hands its
+// callees what its sites prove. So once the rounds settle, each such function
+// is entered knowing nothing and the rounds run again from it, with every
+// entry already reached frozen, since a site in code that never runs may not
+// weaken it (`enterUnreachedRoots`).
+//
 // What keeps the cost to what can pay, none of it at the price of a proof
 // (docs/ARCHITECTURE.md, the call-site ranges row, has the argument):
 //
@@ -121,6 +130,7 @@ import {
   BoundsWalk,
   CallSummary,
   EntryFacts,
+  ExitFacts,
   NOT_HERE,
   NO_RECORD,
   RangeSite,
@@ -128,14 +138,17 @@ import {
   callsNothing,
   checksOverflow,
   commitProofs,
+  gatheredExit,
   gatheredReturn,
   isBoundsAssignment,
   isInertBuiltin,
   isOpenAccess,
   joinEntryFacts,
   parameterLocals,
+  plainBody,
   recordStoreType,
   sameEntryFacts,
+  sameExit,
   sameReturn,
   unwrapBoundsParens,
   widenEntryFacts,
@@ -144,11 +157,18 @@ import {
 import { CheckContext } from "./context"
 import { Diagnostic } from "./diagnostics"
 import { Node, NodeKind } from "./nodes"
-import { CheckedProgram, FunctionSig, Instantiation, ROLE_CONSTRUCTOR, ROLE_FUNCTION } from "./program"
+import {
+  CheckedProgram,
+  FunctionSig,
+  Instantiation,
+  ROLE_CONSTRUCTOR,
+  ROLE_FUNCTION,
+  ROLE_METHOD,
+} from "./program"
 import { isShmWindowIntrinsic } from "./shm-window"
 import { Local } from "./symbols"
 import { T_I32, T_I64 } from "./types"
-import { BuildMode, hostVisible } from "./visibility"
+import { BuildMode, hostVisible, openWorldVisible } from "./visibility"
 
 /**
  * How many rounds the entry fixpoint may take before it gives up and proves
@@ -186,12 +206,23 @@ class RangeBody {
   /** Called from a place with no state to judge the call in, so entered knowing nothing. */
   forced: boolean
   /**
-   * Whether its walks gather a summary of what it returns (`markSummaries`),
-   * and how often that summary has changed: past `RETURN_MOVES` it is given
+   * A candidate only because the build is closed-world: the same program built
+   * open-world would let a host call it (`openWorldVisible`).
+   */
+  openRoot: boolean
+  /** Its entry settled while the program's own calls reached it, and no later round moves it. */
+  frozen: boolean
+  /** Whether its walks gather a summary of what it returns (`markSummaries`). */
+  summarising: boolean
+  /** Whether its walks gather the facts every return leaves (`markExits`). */
+  exits: boolean
+  /**
+   * How often its return summary has changed: past `RETURN_MOVES` it is given
    * up for good, which is what ends a recursion whose range keeps growing.
    */
-  summarising: boolean
   returnMoves: i32
+  /** How often its exit facts have changed: past `RETURN_MOVES` they are given up, as a return summary is. */
+  exitMoves: i32
   /** Its program's callee table (`RangeTables.calleesOf`). */
   callees: i32[]
   /** Its parameters' locals (`parameterLocals`), found the first time an entry is seeded. */
@@ -236,8 +267,12 @@ class RangeBody {
     this.candidate = false
     this.stale = true
     this.forced = false
+    this.openRoot = false
+    this.frozen = false
     this.summarising = false
     this.returnMoves = 0
+    this.exits = false
+    this.exitMoves = 0
     this.callers = []
     this.returnParams = null
   }
@@ -349,6 +384,131 @@ const keepReturn = (tables: RangeTables, bodies: RangeBody[], at: i32, walk: Bou
 }
 
 /**
+ * Whether a method is written `private`: the word among those before its
+ * name, comments skipped, so a `public` method with `private` only in a
+ * comment before its name is not. No class inherits, so such a method's
+ * calls are all in its class, and each runs the one body.
+ */
+const isPrivateMethod = (sig: FunctionSig): boolean => {
+  const origin = sig.origin
+  const decl = sig.decl
+  if (origin === null || decl.kind !== NodeKind.Method || decl.children.length === 0) {
+    return false
+  }
+  const text = origin.text
+  const end = decl.children[0].start
+  let i = decl.start
+  while (i >= 0 && i < end && i < text.length) {
+    const code = text.charCodeAt(i)
+    const next = i + 1 < end && i + 1 < text.length ? text.charCodeAt(i + 1) : 32
+    if (isBlankCode(code)) {
+      i++
+    } else if (code === 47 && next === 42) {
+      const close = text.indexOf("*/", i + 2)
+      i = close < 0 || close + 2 > end ? end : close + 2
+    } else if (code === 47 && next === 47) {
+      const line = text.indexOf("\n", i + 2)
+      i = line < 0 || line >= end ? end : line + 1
+    } else {
+      let stop = i + 1
+      while (
+        stop < end &&
+        stop < text.length &&
+        !isBlankCode(text.charCodeAt(stop)) &&
+        text.charCodeAt(stop) !== 47
+      ) {
+        stop++
+      }
+      if (stop - i === 7 && text.indexOf("private", i) === i) {
+        return true
+      }
+      i = stop
+    }
+  }
+  return false
+}
+
+/** Whether `code` is a space, tab, line feed or carriage return. */
+const isBlankCode = (code: i32): boolean => code === 32 || code === 9 || code === 10 || code === 13
+
+/**
+ * Whether a caller may take the facts `body`'s returns leave (#2223): a
+ * module-local function or a private method, called from this module, whose
+ * every return a walk sees. No exported function, public method, hidden or
+ * lifted body qualifies, so the facts never cross a module or reach code the
+ * pass does not walk; a body that may suspend, or one with a nested function
+ * or a `try`, gathers none. A private method of an exported class counts:
+ * its sig is marked exported, since a host may call its symbol, but what its
+ * returns leave does not depend on who called it, and only its own class's
+ * methods, in this module, call it by name.
+ */
+const takesExitFacts = (body: RangeBody): boolean => {
+  const sig = body.sig
+  const role =
+    (sig.role === ROLE_FUNCTION && !sig.exported) || (sig.role === ROLE_METHOD && isPrivateMethod(sig))
+  return (
+    role &&
+    body.callers.length > 0 &&
+    body.instance === null &&
+    !sig.hidden &&
+    !sig.lifted &&
+    !sig.isAsync() &&
+    sig.compileTime.length === 0 &&
+    !sig.foreign() &&
+    sig.definedIn(body.ctx.program.source) &&
+    plainBody(body.body)
+  )
+}
+
+/** Mark the bodies whose walks gather exit facts (`takesExitFacts`); `markSummaries` found their callers. */
+const markExits = (bodies: RangeBody[]): void => {
+  for (const body of bodies) {
+    body.exits = takesExitFacts(body)
+  }
+}
+
+/** Whether `body` calls one that gathers exit facts, for the walk after the rounds to use them. */
+const callsExits = (bodies: RangeBody[], body: RangeBody): boolean => {
+  for (const callee of body.scan.callees) {
+    if (callee >= 0 && callee < bodies.length && bodies[callee].exits) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * Keep the exit facts the walk of the body at `at` gathered, as `keepReturn`
+ * keeps a return summary: a change sends every caller back to be walked, and
+ * facts that have changed `RETURN_MOVES` times are dropped for good.
+ */
+const keepExit = (tables: RangeTables, bodies: RangeBody[], at: i32, walk: BoundsWalk): boolean => {
+  if (at < 0 || at >= bodies.length) {
+    return false
+  }
+  const body = bodies[at]
+  if (!body.exits) {
+    return false
+  }
+  let next: ExitFacts | null = gatheredExit(walk)
+  if (sameExit(tables.exitOf(at), next)) {
+    return false
+  }
+  body.exitMoves = body.exitMoves + 1
+  if (body.exitMoves > RETURN_MOVES) {
+    next = null
+    body.exits = false
+  }
+  tables.setExit(at, next)
+  for (const caller of body.callers) {
+    if (caller >= 0 && caller < bodies.length) {
+      bodies[caller].stale = true
+    }
+  }
+  return true
+}
+
+/**
  * Whether every call to `sig` is one the pass can see: the rules in the
  * header, less the last, which is found by scanning.
  */
@@ -365,7 +525,7 @@ const paramsOf = (body: RangeBody, entering: EntryFacts | null): (Local | null)[
   if (known !== null) {
     return known
   }
-  if (entering === null || entering.isEmpty()) {
+  if (!body.exits && (entering === null || entering.isEmpty())) {
     return []
   }
   const params = parameterLocals(body.ctx.program, body.sig, body.body)
@@ -405,6 +565,7 @@ export const proveCallSiteRanges = (contexts: CheckContext[], mode: BuildMode, r
         const walked = new RangeBody(ctx, sig, body, null, tables, callees)
         const entryMain = program.entryMain
         walked.candidate = takesEntryFacts(sig, mode, entryMain !== null && entryMain === sig)
+        walked.openRoot = mode.closedWorld && openWorldVisible(mode, sig.exported)
         tables.add(sig, walked.candidate)
         bodies.push(walked)
       }
@@ -418,6 +579,7 @@ export const proveCallSiteRanges = (contexts: CheckContext[], mode: BuildMode, r
   }
   const order = summarise(tables, bodies)
   markSummaries(bodies, reference)
+  markExits(bodies)
   narrowCandidates(tables, bodies, order, reference)
 
   // A call from a body with no state to judge it in gives its callee nothing.
@@ -428,10 +590,14 @@ export const proveCallSiteRanges = (contexts: CheckContext[], mode: BuildMode, r
     }
   }
 
-  const settled = settleEntries(tables, bodies, reference)
+  let settled = settleEntries(tables, bodies, reference)
+  if (settled && enterUnreachedRoots(bodies)) {
+    settled = settleEntries(tables, bodies, reference)
+  }
   if (!settled) {
     // A summary from rounds that never settled is not known to hold.
     tables.clearReturns()
+    tables.clearExits()
   }
 
   // The entries are settled, and a body's last walk was the one under its
@@ -449,7 +615,7 @@ export const proveCallSiteRanges = (contexts: CheckContext[], mode: BuildMode, r
     }
     const entering: EntryFacts | null = settled && body.candidate ? body.entering : null
     const known = entering !== null && !entering.isEmpty()
-    if (!isOpen(body.scan, reference) || (!body.scan.calls && !known)) {
+    if (!isOpen(body.scan, reference) || (!body.scan.calls && !known && !callsExits(bodies, body))) {
       continue
     }
     const walk = walkWithRanges(
@@ -462,10 +628,38 @@ export const proveCallSiteRanges = (contexts: CheckContext[], mode: BuildMode, r
       true,
       -1,
       -1,
-      []
+      [],
+      false
     )
     retractWarnings(body.ctx, walk.proved)
   }
+}
+
+/**
+ * After the entries settle under the calls the program makes, enter knowing
+ * nothing every exported function no call reached, as an open-world build of
+ * the same program enters it, and answer whether there was one, for the
+ * fixpoint to run again from them. A closed-world build would otherwise walk
+ * such a function, and every function only it calls, with no entry facts at
+ * all, and leave open a site its open-world build proves (#2525). Each entry
+ * the program's own calls reached is frozen first: the code under a function
+ * nothing calls never runs in this build, so its sites may not weaken an
+ * entry that the code that does run settled.
+ */
+const enterUnreachedRoots = (bodies: RangeBody[]): boolean => {
+  let found = false
+  for (const body of bodies) {
+    if (body.candidate && body.entering === null && body.openRoot) {
+      body.forced = true
+      found = true
+    }
+  }
+  if (found) {
+    for (const body of bodies) {
+      body.frozen = body.candidate && body.entering !== null
+    }
+  }
+  return found
 }
 
 /**
@@ -484,8 +678,9 @@ const narrowCandidates = (
 ): void => {
   const useful: boolean[] = []
   for (const body of bodies) {
-    // A body whose return summary is wanted needs its entry to state it.
-    useful.push(body.candidate && (isOpen(body.scan, reference) || body.summarising))
+    // A body whose return summary or exit facts are wanted needs its entry
+    // to state them, so the reference and the narrowed run agree on them.
+    useful.push(body.candidate && (isOpen(body.scan, reference) || body.summarising || body.exits))
   }
   // Usefulness runs from a callee to its callers, so callees go first.
   let changed = true
@@ -541,6 +736,7 @@ const callsUseful = (scan: StoreScan, useful: boolean[]): boolean => {
  * its join would come out as the one its `entering` already says.
  */
 const settleEntries = (tables: RangeTables, bodies: RangeBody[], reference: boolean): boolean => {
+  const growing = entriesThatGrow(bodies)
   const touched: boolean[] = []
   for (const body of bodies) {
     touched.push(body.candidate)
@@ -559,14 +755,16 @@ const settleEntries = (tables: RangeTables, bodies: RangeBody[], reference: bool
       // gathers no return summary has none to give, so the fixpoint never
       // needs to walk a body that does neither.
       const reached = !body.candidate || body.entering !== null
-      const walks = body.scan.callsCandidate || body.summarising
+      const walks = body.scan.callsCandidate || body.summarising || body.exits
       if (
         reached &&
         body.stale &&
         body.scan.callsCandidate &&
         !body.summarising &&
+        !body.exits &&
         !reference &&
-        !feedsEntry(bodies, body)
+        !callsExits(bodies, body) &&
+        !feedsEntry(bodies, body, growing)
       ) {
         // Every candidate it calls is entered knowing nothing already, and
         // an empty entry stays empty, so no site of this body can move one.
@@ -583,9 +781,10 @@ const settleEntries = (tables: RangeTables, bodies: RangeBody[], reference: bool
           body.callees,
           body.entering,
           false,
-          reference || body.scan.open ? -1 : candidateCalls(bodies, body),
+          reference || body.scan.open || body.exits ? -1 : candidateCalls(bodies, body),
           summaryType(body),
-          returnParamsOf(body)
+          returnParamsOf(body),
+          body.exits
         )
         touchCallees(touched, body.sites)
         touchCallees(touched, walk.sites)
@@ -594,6 +793,9 @@ const settleEntries = (tables: RangeTables, bodies: RangeBody[], reference: bool
         forceUnseen(bodies, body, walk.sites, touched)
         body.stale = false
         if (keepReturn(tables, bodies, walkedAt, walk)) {
+          changed = true
+        }
+        if (keepExit(tables, bodies, walkedAt, walk)) {
           changed = true
         }
       }
@@ -635,7 +837,7 @@ const settleEntries = (tables: RangeTables, bodies: RangeBody[], reference: bool
         moved = true
       }
       at = at + 1
-      if (!body.candidate || !moved) {
+      if (!body.candidate || !moved || body.frozen) {
         continue
       }
       // A forced function is reached, and entered knowing nothing.
@@ -652,7 +854,7 @@ const settleEntries = (tables: RangeTables, bodies: RangeBody[], reference: bool
         body.entering = next
         body.stale = true
         changed = true
-        if (!reference && next !== null && next.isEmpty()) {
+        if (!reference && next !== null && next.isEmpty() && !(self < growing.length && growing[self])) {
           tables.settleEmpty(self, next)
         }
       }
@@ -684,16 +886,56 @@ const candidateCalls = (bodies: RangeBody[], body: RangeBody): i32 => {
  * that is empty stays empty, since the join with an empty site is empty and
  * every entry only weakens.
  */
-const feedsEntry = (bodies: RangeBody[], body: RangeBody): boolean => {
+const feedsEntry = (bodies: RangeBody[], body: RangeBody, growing: boolean[]): boolean => {
   for (const callee of body.scan.callees) {
     if (callee >= 0 && callee < bodies.length && bodies[callee].candidate) {
       const entering = bodies[callee].entering
-      if (entering === null || !entering.isEmpty()) {
+      if (entering === null || !entering.isEmpty() || (callee < growing.length && growing[callee])) {
         return true
       }
     }
   }
   return false
+}
+
+/**
+ * Per body, whether its entry can grow as the fixpoint runs. Entries only
+ * weaken while every site's facts do, but a site after a call to a body that
+ * gathers exit facts gains what those facts state once they are known, so
+ * the entries of that caller's callees, and of everything they call, can
+ * grow: an empty one there is not empty for good.
+ */
+const entriesThatGrow = (bodies: RangeBody[]): boolean[] => {
+  const growing: boolean[] = []
+  const pending: i32[] = []
+  for (const _body of bodies) {
+    growing.push(false)
+  }
+  for (const body of bodies) {
+    if (callsExits(bodies, body)) {
+      for (const callee of body.scan.callees) {
+        if (callee >= 0 && callee < growing.length && !growing[callee]) {
+          growing[callee] = true
+          pending.push(callee)
+        }
+      }
+    }
+  }
+  let next = 0
+  while (next < pending.length) {
+    const at = pending[next]
+    next++
+    if (at < 0 || at >= bodies.length) {
+      continue
+    }
+    for (const callee of bodies[at].scan.callees) {
+      if (callee >= 0 && callee < growing.length && !growing[callee]) {
+        growing[callee] = true
+        pending.push(callee)
+      }
+    }
+  }
+  return growing
 }
 
 const touchCallees = (touched: boolean[], sites: RangeSite[] | null): void => {

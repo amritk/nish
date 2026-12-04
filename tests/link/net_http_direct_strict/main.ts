@@ -9,8 +9,10 @@
 // again. It also pins the answers that replaced panics: `field` past
 // `HANDLER_MAX_ADDED` and on a request no longer held (a second request,
 // answered with no field added) answers false, and
-// `Router.paramCount` and `Router.use` on a route the table does not hold
-// answer -1 and false; dropping any of those guards changes the output.
+// `Router.paramCount` and `Router.use` on a refused route's handle, or on
+// another router's, answer -1 and false; dropping any of those guards changes the output.
+// `HttpRequest`'s parameter reads answer an absent parameter (S12), and its
+// `tryParamStart` and `tryValueEnd` an `Err`, for an index the request lacks.
 // `HttpCompressor` is called from `net_http_compressor_direct` instead: its
 // constructor and `compress` still reach `std/compress` panic sites.
 import { copyBytes } from "nish/bytes"
@@ -24,7 +26,7 @@ import {
   httpSegments,
 } from "nish/net/http-compress"
 import { Http1Parser, http1Chunk, http1WriteChunk } from "nish/net/http1-codec"
-import { ROUTER_MAX_STEPS, Router, RouterLimits, routerChecked } from "nish/net/router"
+import { ROUTER_MAX_STEPS, RouteHandle, Router, RouterLimits, routerChecked } from "nish/net/router"
 
 /** The bytes of `s`, one per character; `s` is ASCII. */
 const ascii = (s: string): u8[] => {
@@ -127,7 +129,7 @@ const taken = (h: HttpHandler, addr: u8[]): HttpRequest | null => {
     }
     h.wait(5)
   }
-  return h.next()
+  return h.take()
 }
 
 export const main = (): i32 => {
@@ -138,18 +140,24 @@ export const main = (): i32 => {
     return 1
   }
   const router: Router = made.value
-  const home: i32 = router.add("GET", "/")
+  const home: RouteHandle = router.addRoute("GET", "/")
   const step: i32 = router.step()
-  if (home < 0 || step < 0 || step >= ROUTER_MAX_STEPS) {
-    console.log(`no route ${home} or step ${step}`)
+  if (home.id < 0 || step < 0 || step >= ROUTER_MAX_STEPS) {
+    console.log(`no route ${home.id} or step ${step}`)
     return 1
   }
   console.log(`use: ${router.use(home, step)} ${router.use(home, 30)}`)
   console.log(`params: ${router.paramCount(home)}`)
-  const held: i32 = router.routes()
-  if (held >= 0 && held < 1000) {
-    console.log(`past the table: ${router.paramCount(held)} ${router.use(held + 5, step)}`)
+  // A second "GET /" is refused, so its handle holds a refusal code, not an
+  // index; only `Router` makes handles, so that is the one off the table.
+  const refused: RouteHandle = router.addRoute("GET", "/")
+  console.log(`refused route: ${refused.id < 0} ${router.paramCount(refused)} ${router.use(refused, step)}`)
+  const otherMade: Result<Router, string> = routerChecked(new RouterLimits())
+  if (!otherMade.ok) {
+    return 1
   }
+  const foreign: RouteHandle = otherMade.value.addRoute("GET", "/")
+  console.log(`another router's: ${router.paramCount(foreign)} ${router.use(foreign, step)}`)
   const listener: i32 = tcpListen("127.0.0.1", 0, 16)
   const opened: Result<HttpHandler, string> = openHttpHandler(new HandlerLimits(), listener, router)
   if (!opened.ok) {
@@ -164,6 +172,11 @@ export const main = (): i32 => {
     console.log("no request")
     return 1
   }
+  // The request reads WP80 S12 took off the panic list: the route has no
+  // parameter 0, and `Host` is the one field the client sent.
+  const out: u8[] = new Array<u8>(8)
+  console.log(`param 0: ${r.paramIs(0, "")} ${r.param(0, out)} ${r.paramDecimal(0)} ${shown(r.tryParamStart(0))}`)
+  console.log(`host: ${shown(r.tryValueStart(r.header("host")))} ${shown(r.tryValueEnd(99))}`)
   answer(h, r)
   // A second request, answered with no field added: its `added` is 0, so
   // only the not-held guard makes the field after its answer false.

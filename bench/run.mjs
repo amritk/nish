@@ -25,7 +25,7 @@
 //                       rewrites only their two tables and keeps the rest
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 67 programs executes
+//     --instructions    count the instructions each of the 68 programs executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
 //                       fail when one exceeds its baseline by more than the
@@ -794,6 +794,18 @@ const STD_COUNTED = [
   },
   { name: "std-regex", what: "regexCompile, test and findAll of a prefixed and an unprefixed pattern" },
   { name: "std-text", what: "splitLines, trim and indexOfAny over 1 MiB of padded lines" },
+  {
+    name: "std-failure",
+    what: "Failure, new Error, wrap and r.context over string, enum and Failure errors, each chain walked",
+  },
+  {
+    name: "temporal-tzif",
+    what: "tzifParse of three zic builds of two zones and an edited file, and each zone's offsets, transitions and candidates",
+  },
+  {
+    name: "json-feed",
+    what: "feeds of twenty post objects written from copyBytes fragments, jsonPutString strings and putDecimalI32 ids",
+  },
 ]
 
 /**

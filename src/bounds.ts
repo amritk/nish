@@ -209,6 +209,7 @@ const FACT_MIN_VALUE: i32 = 5
 const FACT_EXCLUDES: i32 = 6
 const FACT_ORDERED: i32 = 7
 const FACT_PRODUCT: i32 = 8
+const FACT_WINDOW: i32 = 9
 
 /**
  * One fact. `v` is the index variable for every kind but `minLength`, whose `v`
@@ -220,20 +221,31 @@ const FACT_PRODUCT: i32 = 8
  * is the literal of the three constant families, and the reach of a `below`:
  * `v + n < w.length`, 0 for the plain `v < w.length`. An `ordered` fact is
  * `v <= w` between two index locals, and its `n` is 0. A `product` fact is
- * `toI64(v) * toI64(w) <= n` between two index locals (`productFacts`).
+ * `toI64(v) * toI64(w) <= n` between two index locals (`productFacts`). A
+ * `window` fact is `u + v <= w.length`, the offset `u` and the length `v`
+ * index locals (`windowFact`); `u` is null for every other kind.
  */
 class Fact {
   kind: i32
   v: Local
   w: Local | null
   n: i32
+  u: Local | null
 
   constructor(kind: i32, v: Local, w: Local | null, n: i32) {
     this.kind = kind
     this.v = v
     this.w = w
     this.n = n
+    this.u = null
   }
+}
+
+/** `off + len <= w.length`, a `window` fact. */
+const windowFact = (off: Local, len: Local, w: Local): Fact => {
+  const fact = new Fact(FACT_WINDOW, len, w, 0)
+  fact.u = off
+  return fact
 }
 
 /** What a condition proves where it holds, and where it does not. */
@@ -300,6 +312,15 @@ export class State {
   productLeft: Local[]
   productRight: Local[]
   productCap: i32[]
+  /**
+   * `off + len <= w.length`, two index locals and a holder, recorded by a
+   * guard `len > w.length - off` that exits (`orderFacts`): the window
+   * `[off, off + len)` a buffer call checks (`provesWindow`). Any write to
+   * any of the three drops it, and a call drops it with an array's length.
+   */
+  windowOff: Local[]
+  windowLen: Local[]
+  windowHolder: Local[]
 
   constructor(table: TypeTable) {
     this.table = table
@@ -322,6 +343,9 @@ export class State {
     this.productLeft = []
     this.productRight = []
     this.productCap = []
+    this.windowOff = []
+    this.windowLen = []
+    this.windowHolder = []
   }
 }
 
@@ -380,6 +404,13 @@ const cloneState = (s: State): State => {
     out.productCap.push(s.productCap[k])
     k = k + 1
   }
+  k = 0
+  while (k < s.windowOff.length) {
+    out.windowOff.push(s.windowOff[k])
+    out.windowLen.push(s.windowLen[k])
+    out.windowHolder.push(s.windowHolder[k])
+    k = k + 1
+  }
   return out
 }
 
@@ -409,6 +440,9 @@ const copyInto = (into: State, from: State): void => {
   into.productLeft = from.productLeft
   into.productRight = from.productRight
   into.productCap = from.productCap
+  into.windowOff = from.windowOff
+  into.windowLen = from.windowLen
+  into.windowHolder = from.windowHolder
 }
 
 // ---- Reading the state ------------------------------------------------------------
@@ -604,7 +638,29 @@ const knownProductCap = (state: State, v: Local, w: Local): i32 => {
   return best
 }
 
+/** `off + len <= w.length`: a `window` fact the state holds. */
+const knownWindow = (state: State, off: Local, len: Local, w: Local): boolean => {
+  let k = 0
+  while (k < state.windowOff.length) {
+    if (state.windowOff[k] === off && state.windowLen[k] === len && state.windowHolder[k] === w) {
+      return true
+    }
+    k = k + 1
+  }
+  return false
+}
+
 const addFact = (state: State, fact: Fact): void => {
+  if (fact.kind === FACT_WINDOW) {
+    const off = fact.u
+    const w = fact.w
+    if (off !== null && w !== null && !knownWindow(state, off, fact.v, w)) {
+      state.windowOff.push(off)
+      state.windowLen.push(fact.v)
+      state.windowHolder.push(w)
+    }
+    return
+  }
   if (fact.kind === FACT_PRODUCT) {
     const right = fact.w
     if (right !== null) {
@@ -741,7 +797,38 @@ const mentions = (state: State, v: Local): boolean => {
       return true
     }
   }
-  return mentionsOrdered(state, v) || mentionsProduct(state, v)
+  return mentionsOrdered(state, v) || mentionsProduct(state, v) || mentionsWindow(state, v)
+}
+
+/** Whether a `window` fact names `v` as its offset, its length or its holder. */
+const mentionsWindow = (state: State, v: Local): boolean => {
+  let k = 0
+  while (k < state.windowOff.length) {
+    if (state.windowOff[k] === v || state.windowLen[k] === v || state.windowHolder[k] === v) {
+      return true
+    }
+    k = k + 1
+  }
+  return false
+}
+
+/** Drop every `window` fact that names `v`: any write to any of the three may move the window past the length. */
+const forgetWindows = (state: State, v: Local): void => {
+  const offs: Local[] = []
+  const lens: Local[] = []
+  const holders: Local[] = []
+  let k = 0
+  while (k < state.windowOff.length) {
+    if (state.windowOff[k] !== v && state.windowLen[k] !== v && state.windowHolder[k] !== v) {
+      offs.push(state.windowOff[k])
+      lens.push(state.windowLen[k])
+      holders.push(state.windowHolder[k])
+    }
+    k = k + 1
+  }
+  state.windowOff = offs
+  state.windowLen = lens
+  state.windowHolder = holders
 }
 
 /** Whether a `product` fact names `v` as either factor. */
@@ -872,6 +959,7 @@ const forgetUpperBounds = (state: State, v: Local): void => {
   forgetExcluded(state, v)
   forgetOrdered(state, v, true)
   forgetProduct(state, v)
+  forgetWindows(state, v)
 }
 
 /**
@@ -974,6 +1062,7 @@ const forgetLowerBounds = (state: State, v: Local): void => {
   forgetExcluded(state, v)
   forgetOrdered(state, v, false)
   forgetProduct(state, v)
+  forgetWindows(state, v)
 }
 
 /**
@@ -982,7 +1071,12 @@ const forgetLowerBounds = (state: State, v: Local): void => {
  * operation at all, so only rebinding the variable can change `s.length`.
  */
 const forgetArrayLengths = (ctx: CheckContext, state: State): void => {
-  if (state.belowHolder.length === 0 && state.atMostHolder.length === 0 && state.minLengthVar.length === 0) {
+  if (
+    state.belowHolder.length === 0 &&
+    state.atMostHolder.length === 0 &&
+    state.minLengthVar.length === 0 &&
+    state.windowHolder.length === 0
+  ) {
     return
   }
   const index: Local[] = []
@@ -1024,6 +1118,21 @@ const forgetArrayLengths = (ctx: CheckContext, state: State): void => {
   }
   state.minLengthVar = lengthVar
   state.minLengthValue = lengthValue
+  const offs: Local[] = []
+  const lens: Local[] = []
+  const holders: Local[] = []
+  k = 0
+  while (k < state.windowOff.length) {
+    if (!ctx.table.isArray(state.windowHolder[k].type)) {
+      offs.push(state.windowOff[k])
+      lens.push(state.windowLen[k])
+      holders.push(state.windowHolder[k])
+    }
+    k = k + 1
+  }
+  state.windowOff = offs
+  state.windowLen = lens
+  state.windowHolder = holders
 }
 
 /**
@@ -1110,6 +1219,15 @@ const intersect = (a: State, b: State): State => {
       out.productLeft.push(a.productLeft[k])
       out.productRight.push(a.productRight[k])
       out.productCap.push(other > a.productCap[k] ? other : a.productCap[k])
+    }
+    k = k + 1
+  }
+  k = 0
+  while (k < a.windowOff.length) {
+    if (knownWindow(b, a.windowOff[k], a.windowLen[k], a.windowHolder[k])) {
+      out.windowOff.push(a.windowOff[k])
+      out.windowLen.push(a.windowLen[k])
+      out.windowHolder.push(a.windowHolder[k])
     }
     k = k + 1
   }
@@ -2069,6 +2187,31 @@ const orderFacts = (walk: BoundsWalk, state: State, lo: Node, hi: Node, strict: 
       }
     }
   }
+  // `len <= w.length - off` (or `<`), with `n` a hoisted length serving for
+  // `w.length`: `off + len <= w.length`, the window `[off, off + len)` a
+  // buffer call checks (`provesWindow`). The difference is exact
+  // (`checksOverflow`), so the sum is too once both are non-negative.
+  const hiRest = unwrapBoundsParens(hi)
+  if (
+    loVar !== null &&
+    hiRest.kind === NodeKind.Binary &&
+    hiRest.text === "-" &&
+    checksOverflow(ctx.program, ctx.table, hiRest)
+  ) {
+    const off = indexLocal(ctx, hiRest.children[1])
+    if (off !== null) {
+      const length = lengthOf(walk, hiRest.children[0])
+      if (length !== null) {
+        out.push(windowFact(off, loVar, length))
+      }
+      const n = indexLocal(ctx, hiRest.children[0])
+      if (n !== null) {
+        for (const above of holdersAbove(state, n)) {
+          out.push(windowFact(off, loVar, above))
+        }
+      }
+    }
+  }
   // `toU32(i) < toU32(w.length)`: the same fact, for the unsigned index that
   // cannot be compared with the `i32` length as it is.
   const unsignedVar = unsignedIndexOf(ctx, lo)
@@ -2239,6 +2382,15 @@ const conditionFacts = (walk: BoundsWalk, state: State, cond: Node): ConditionFa
     const inner = conditionFacts(walk, state, expr.children[0])
     return factsFrom(inner.whenFalse, inner.whenTrue)
   }
+  if (expr.kind === NodeKind.Call) {
+    // A callee's exit facts by the value it returned (#2223): the `true`
+    // returns' meet where the call is true, the `false` ones' where not.
+    const exit = exitOfCall(walk, expr)
+    if (exit === null) {
+      return new ConditionFacts()
+    }
+    return factsFrom(exitFactsAt(walk, expr, exit.whenTrue), exitFactsAt(walk, expr, exit.whenFalse))
+  }
   if (expr.kind !== NodeKind.Binary) {
     return new ConditionFacts()
   }
@@ -2366,6 +2518,11 @@ const factsOf = (state: State): Fact[] => {
   k = 0
   while (k < state.productLeft.length) {
     out.push(new Fact(FACT_PRODUCT, state.productLeft[k], state.productRight[k], state.productCap[k]))
+    k = k + 1
+  }
+  k = 0
+  while (k < state.windowOff.length) {
+    out.push(windowFact(state.windowOff[k], state.windowLen[k], state.windowHolder[k]))
     k = k + 1
   }
   return out
@@ -2663,14 +2820,16 @@ const isNamed = (n: Node, name: string): boolean => n.kind === NodeKind.Ident &&
 /**
  * The `return` statements of `body`, into `out`; false when the body holds
  * something that could outlive a call of it — an arrow, a nested function or
- * class — or a `try`, whose `finally` runs after a `return`.
+ * class — a `try`, whose `finally` runs after a `return`, or an
+ * `orReturn()`, a return no `return` statement shows.
  */
 const gatherReturns = (n: Node, out: Node[]): boolean => {
   if (
     n.kind === NodeKind.Arrow ||
     n.kind === NodeKind.FunctionDecl ||
     n.kind === NodeKind.Class ||
-    n.kind === NodeKind.Try
+    n.kind === NodeKind.Try ||
+    isOrReturnExit(n)
   ) {
     return false
   }
@@ -2684,6 +2843,16 @@ const gatherReturns = (n: Node, out: Node[]): boolean => {
   }
   return true
 }
+
+/**
+ * Whether `n` is a call of a method named `orReturn`: the early return of a
+ * `Result`'s error, read by name, so a class's own `orReturn` counts too.
+ */
+const isOrReturnExit = (n: Node): boolean =>
+  n.kind === NodeKind.Call && n.children[0].kind === NodeKind.Member && n.children[0].text === "orReturn"
+
+/** Whether `body` holds nothing `gatherReturns` refuses: no arrow, nested declaration, `try` or `orReturn()`. */
+export const plainBody = (body: Node): boolean => gatherReturns(body, [])
 
 /** How many times `body` declares `name`: a `let`, `const`, `for` head or parameter. */
 const declarationsOf = (n: Node, name: string): i32 => {
@@ -3190,6 +3359,13 @@ export class BoundsWalk {
    */
   returns: ReturnSummary | null
   returnParams: (Local | null)[]
+  /**
+   * The facts this body's normal returns leave, being gathered (`noteExit`),
+   * or `null` for a walk that gathers none. `exitParams` is the body's
+   * parameters' locals, by position, `this` first for a method.
+   */
+  exits: ExitFacts | null
+  exitParams: (Local | null)[]
   stopAfter: i32
   done: boolean
   /**
@@ -3229,6 +3405,8 @@ export class BoundsWalk {
     this.callRanges = false
     this.returns = null
     this.returnParams = []
+    this.exits = null
+    this.exitParams = []
   }
 }
 
@@ -3549,7 +3727,8 @@ const provesCount = (walk: BoundsWalk, state: State, w: Local, off: Node, count:
  * `0 <= off` and `off + len <= w.length` with `len >= 0`, the window
  * `[off, off + len)` a buffer call checks (`emitNetCall`): `off` is 0 and
  * `len` within the length, `len` is a literal `off` reaches that far below
- * the length, or `len` is `end - off` for an `end` the range `[off, end)`
+ * the length, `len` is a local a guard left `len <= w.length - off`
+ * (`FACT_WINDOW`), or `len` is `end - off` for an `end` the range `[off, end)`
  * of `w` holds (`provesRange`), the rest of the buffer `w.length - off`
  * among them.
  */
@@ -3566,12 +3745,16 @@ const provesWindow = (walk: BoundsWalk, state: State, w: Local, off: Node, len: 
   if (count >= 0) {
     return provesCount(walk, state, w, off, count)
   }
+  const v = indexLocal(ctx, off)
+  const local = indexLocal(ctx, len)
+  if (v !== null && local !== null && knownWindow(state, v, local, w)) {
+    return impliesNonNegative(walk, state, len)
+  }
   const rest = unwrapBoundsParens(len)
   if (rest.kind !== NodeKind.Binary || rest.text !== "-" || !checksOverflow(ctx.program, ctx.table, rest)) {
     return false
   }
   // The difference is exact (`checksOverflow`), so `off + len` is `end`.
-  const v = indexLocal(ctx, off)
   const end = rest.children[0]
   return (
     v !== null &&
@@ -4841,6 +5024,11 @@ const walkOperands = (walk: BoundsWalk, state: State, expr: Node): void => {
     // whether or not this call was a `substring` — and every path goes, string
     // or array, because a callee can store to any field it can reach.
     applyCallEffects(walk, state, e)
+    // What every normal return of the callee leaves, now that it has returned.
+    const exit = exitOfCall(walk, e)
+    if (exit !== null) {
+      addFacts(state, exitFactsAt(walk, e, exit.always))
+    }
     return
   }
 
@@ -5805,11 +5993,14 @@ const walkBoundsStatement = (walk: BoundsWalk, state: State, stmt: Node): boolea
 
   if (stmt.kind === NodeKind.While) {
     const label = takeLabel(walk)
+    const accumulated = accumulatorFacts(walk, state, stmt)
     forgetAcross(walk, state, stmt)
+    addFacts(state, accumulated.top)
     walk.loops = walk.loops + 1
     walkExpression(walk, state, stmt.children[0])
     const body = cloneState(state)
     addFacts(body, conditionFacts(walk, state, stmt.children[0]).whenTrue)
+    addFacts(body, accumulated.body)
     // A `continue` here goes back to the condition, which was walked in the
     // state `forgetAcross` left, so its states are collected only to keep them
     // away from an enclosing loop's update.
@@ -5864,7 +6055,7 @@ const walkBoundsStatement = (walk: BoundsWalk, state: State, stmt: Node): boolea
     }
     const accumulated = accumulatorFacts(walk, state, stmt)
     forgetAcross(walk, state, stmt)
-    addFacts(state, accumulated)
+    addFacts(state, accumulated.top)
     walk.loops = walk.loops + 1
     const cond = stmt.children[1]
     if (cond.kind !== NodeKind.Empty) {
@@ -5874,6 +6065,7 @@ const walkBoundsStatement = (walk: BoundsWalk, state: State, stmt: Node): boolea
     if (cond.kind !== NodeKind.Empty) {
       addFacts(body, conditionFacts(walk, state, cond).whenTrue)
     }
+    addFacts(body, accumulated.body)
     const outer = walk.continues
     const outerBreaks = walk.breaks
     walk.continues = []
@@ -5918,6 +6110,7 @@ const walkBoundsStatement = (walk: BoundsWalk, state: State, stmt: Node): boolea
       noteReturn(walk, state, stmt.children[0])
       walkExpression(walk, state, stmt.children[0])
     }
+    noteExit(walk, state, stmt.children[0])
     return true
   }
 
@@ -6717,45 +6910,118 @@ const maskedRange = (walk: BoundsWalk, state: State, e: Node, type: i32): Interv
 
 // ---- Bounded accumulation -----------------------------------------------------------
 
+/** A `for` or `while` loop's condition. */
+const loopCondition = (loop: Node): Node => (loop.kind === NodeKind.For ? loop.children[1] : loop.children[0])
+
+/** A `for` or `while` loop's body. */
+const loopBody = (loop: Node): Node => (loop.kind === NodeKind.For ? loop.children[3] : loop.children[1])
+
+/** The conjuncts of `expr`'s `&&` chain, each one true whenever `expr` is. */
+const conjunctsOf = (expr: Node, out: Node[]): void => {
+  const e = unwrapBoundsParens(expr)
+  if (e.kind === NodeKind.Binary && e.text === "&&") {
+    conjunctsOf(e.children[0], out)
+    conjunctsOf(e.children[1], out)
+    return
+  }
+  out.push(e)
+}
+
 /**
- * The bound a `for` loop's counter gives the number of passes, or -1 when it
- * gives none. The shape is `for (...; i < X; i++)` (or `<=`, or a step of
- * `i += c` with `c >= 1`) where the body writes `i` nowhere, `X` is a literal
- * or a local the loop does not write that the state bounds, and `i` has a
- * floor on the way in: each pass moves `i` up by at least one, and the pass
- * that would reach the bound is the condition's `false`.
+ * The bound a loop's counter gives the number of passes, or -1 when it gives
+ * none. The shape is a condition with a conjunct `i < X` (or `<=`) and a step
+ * `i++` (or `i += c` with `c >= 1`) every pass makes: a `for` loop's update,
+ * or in a `while` loop a statement of the body that no `continue` can skip.
+ * The loop writes `i` nowhere else but upward, `X` is a literal, a local the
+ * loop does not write that the state bounds, or else an `i32` at most its
+ * type's maximum, and `i` has a floor on the way in: each pass moves `i` up by
+ * at least one, and the pass that would reach the bound is the condition's
+ * `false`. Of several such conjuncts the tightest bounds the loop.
  */
 const passBound = (walk: BoundsWalk, state: State, loop: Node, effects: Effects): i64 => {
   const ctx = walk.ctx
-  const cond = unwrapBoundsParens(loop.children[1])
-  if (cond.kind !== NodeKind.Binary || (cond.text !== "<" && cond.text !== "<=")) {
-    return toI64(-1)
-  }
-  const i = indexLocal(ctx, cond.children[0])
-  if (i === null || ctx.table.baseOf(i.type) !== T_I32 || !stepsByOne(ctx, loop.children[2], i)) {
-    return toI64(-1)
-  }
-  if (contains(effects.clobbered, i) || contains(effects.decremented, i)) {
-    return toI64(-1)
-  }
-  const strict = cond.text === "<"
-  // `i < K` holds on every pass the body runs.
-  let ceiling = toI64(-1)
-  const literal = literalValue(cond.children[1])
-  const bound = indexLocal(ctx, cond.children[1])
-  if (literal >= 0) {
-    ceiling = strict ? toI64(literal) : toI64(literal) + toI64(1)
-  } else if (bound !== null && !writesVariable(effects, bound)) {
-    const below = maxIndexOf(state, bound)
-    if (below >= 0) {
-      ceiling = strict ? toI64(below) - toI64(1) : toI64(below)
+  const conjuncts: Node[] = []
+  conjunctsOf(loopCondition(loop), conjuncts)
+  let best = toI64(-1)
+  for (const cond of conjuncts) {
+    if (cond.kind !== NodeKind.Binary || (cond.text !== "<" && cond.text !== "<=")) {
+      continue
+    }
+    const i = indexLocal(ctx, cond.children[0])
+    if (i === null || ctx.table.baseOf(i.type) !== T_I32) {
+      continue
+    }
+    const steps =
+      loop.kind === NodeKind.For
+        ? stepsByOne(ctx, loop.children[2], i)
+        : stepsEveryPass(ctx, loopBody(loop), i) && !containsKind(loopBody(loop), NodeKind.Continue)
+    if (!steps || contains(effects.clobbered, i) || contains(effects.decremented, i)) {
+      continue
+    }
+    const strict = cond.text === "<"
+    // The largest value `X` can hold on any pass, which `i` stays below (or at).
+    let top = toI64(-1)
+    const literal = literalValue(cond.children[1])
+    const bound = indexLocal(ctx, cond.children[1])
+    if (literal >= 0) {
+      top = toI64(literal)
+    } else if (bound !== null && !writesVariable(effects, bound) && maxIndexOf(state, bound) >= 0) {
+      top = toI64(maxIndexOf(state, bound)) - toI64(1)
+    } else if (ctx.table.baseOf(ctx.program.nodeTypes[cond.children[1].id]) === T_I32) {
+      top = I32_MAX
+    }
+    const ceiling = strict ? top : top + toI64(1)
+    const floor = minValueOf(state, i)
+    if (top < toI64(0) || floor < 0) {
+      continue
+    }
+    const passes = ceiling > toI64(floor) ? ceiling - toI64(floor) : toI64(0)
+    if (best < toI64(0) || passes < best) {
+      best = passes
     }
   }
-  const floor = minValueOf(state, i)
-  if (ceiling < toI64(0) || floor < 0) {
-    return toI64(-1)
+  return best
+}
+
+/**
+ * Whether `stmt` steps `i` by one or more each time it runs to its end: a step
+ * itself, a block with one among its statements, or an `if` whose arms both
+ * do. A path that leaves early — a `break` or a `return` — ends the loop, so
+ * only falling off the end, or a `continue`, could skip the step.
+ */
+const stepsEveryPass = (ctx: CheckContext, stmt: Node, i: Local): boolean => {
+  if (stmt.kind === NodeKind.ExprStmt) {
+    return stepsByOne(ctx, stmt.children[0], i)
   }
-  return ceiling > toI64(floor) ? ceiling - toI64(floor) : toI64(0)
+  if (stmt.kind === NodeKind.Block) {
+    for (const child of stmt.children) {
+      if (stepsEveryPass(ctx, child, i)) {
+        return true
+      }
+    }
+    return false
+  }
+  return (
+    stmt.kind === NodeKind.If &&
+    stepsEveryPass(ctx, stmt.children[1], i) &&
+    stepsEveryPass(ctx, stmt.children[2], i)
+  )
+}
+
+/** Whether `node` holds a node of `kind`, outside any function inside it. */
+const containsKind = (node: Node, kind: NodeKind): boolean => {
+  if (node.kind === kind) {
+    return true
+  }
+  if (node.kind === NodeKind.Arrow) {
+    return false
+  }
+  for (const child of node.children) {
+    if (containsKind(child, kind)) {
+      return true
+    }
+  }
+  return false
 }
 
 /** Whether `expr` names the local `v`. */
@@ -6884,19 +7150,33 @@ const stepRange = (walk: BoundsWalk, node: Node, v: Local): Interval | null => {
   return negate ? new Interval(-range.hi, -range.lo) : range
 }
 
+/** What a bounded accumulation proves of a loop: at its top and after it, and on entry to its body. */
+class LoopFacts {
+  top: Fact[]
+  body: Fact[]
+
+  constructor() {
+    this.top = []
+    this.body = []
+  }
+}
+
 /**
- * The facts a bounded accumulation keeps at the top of a `for` loop, which
- * `forgetAcross` would otherwise drop: a local that every pass moves by at
- * most a bounded step, in a loop that makes at most `passBound` passes, stays
- * within its entry range widened by that many steps — on every pass, part way
- * through one, and after the loop. `sum = sum + toI32(buf[i])` over 256 bytes
- * is at most 65280, and `count++` once a pass under `i <= n` is at most `n`.
- * Checked arithmetic is what makes the steps steps: a step past the range
- * panics rather than landing anywhere.
+ * The facts a bounded accumulation keeps at the top of a `for` or `while`
+ * loop, which `forgetAcross` would otherwise drop: a local that every pass
+ * moves by at most a bounded step, in a loop that makes at most `passBound`
+ * passes, stays within its entry range widened by that many steps — on every
+ * pass, part way through one, and after the loop. `sum = sum + toI32(buf[i])`
+ * over 256 bytes is at most 65280, and `count++` once a pass under `i <= n` is
+ * at most `n`. A pass the body runs has at least one more pass after it, so
+ * the body starts from the range widened by one step fewer: `count + 1` there
+ * cannot pass the bound the loop's end holds. Checked arithmetic is what makes
+ * the steps steps: a step past the range panics rather than landing anywhere.
  */
-const accumulatorFacts = (walk: BoundsWalk, state: State, loop: Node): Fact[] => {
-  const out: Fact[] = []
-  if (loop.children[1].kind === NodeKind.Empty) {
+const accumulatorFacts = (walk: BoundsWalk, state: State, loop: Node): LoopFacts => {
+  const out = new LoopFacts()
+  const cond = loopCondition(loop)
+  if (cond.kind === NodeKind.Empty) {
     return out
   }
   const effects = new Effects()
@@ -6906,28 +7186,37 @@ const accumulatorFacts = (walk: BoundsWalk, state: State, loop: Node): Fact[] =>
     return out
   }
   const list: Accumulator[] = []
-  collectSteps(walk, loop.children[3], list, false)
+  collectSteps(walk, loopBody(loop), list, false)
   // A write in the condition or the update runs on a schedule of its own,
   // which the per-pass count does not cover.
   const head = new Effects()
-  collectEffects(walk, loop.children[1], head)
-  collectEffects(walk, loop.children[2], head)
+  collectEffects(walk, cond, head)
+  if (loop.kind === NodeKind.For) {
+    collectEffects(walk, loop.children[2], head)
+  }
   for (const a of list) {
     if (!a.bounded || a.up >= STEP_LIMIT || a.down <= -STEP_LIMIT || writesVariable(head, a.v)) {
       continue
     }
-    const up = a.up * passes
-    const down = a.down * passes
-    const lo = localLow(state, a.v, T_I32) + down
-    const hi = localHigh(state, a.v, T_I32) + up
-    if (lo >= toI64(0) && lo < I32_MAX) {
-      out.push(new Fact(FACT_MIN_VALUE, a.v, null, toI32(lo)))
-    }
-    if (hi >= toI64(0) && hi < I32_MAX - toI64(1)) {
-      out.push(new Fact(FACT_MAX_INDEX, a.v, null, toI32(hi) + 1))
+    accumulatedRange(state, a, passes, out.top)
+    if (passes >= toI64(1)) {
+      accumulatedRange(state, a, passes - toI64(1), out.body)
     }
   }
   return out
+}
+
+/** Push to `out` the range `a`'s local keeps over `passes` steps from its entry range. */
+const accumulatedRange = (state: State, a: Accumulator, passes: i64, out: Fact[]): void => {
+  const lo = localLow(state, a.v, T_I32) + a.down * passes
+  const hi = localHigh(state, a.v, T_I32) + a.up * passes
+  if (lo >= toI64(0) && lo < I32_MAX) {
+    out.push(new Fact(FACT_MIN_VALUE, a.v, null, toI32(lo)))
+  }
+  // `hi + 1` must fit an `i32`: a local at most `I32_MAX - 1` is below `I32_MAX`.
+  if (hi >= toI64(0) && hi < I32_MAX) {
+    out.push(new Fact(FACT_MAX_INDEX, a.v, null, toI32(hi) + 1))
+  }
 }
 
 /**
@@ -7089,6 +7378,13 @@ export class RangeTables {
    * not settle, so a summary a walk reads is one every call of the body keeps.
    */
   returns: (ReturnSummary | null)[]
+  /**
+   * Per body, the facts its normal returns leave (`ExitFacts`), or `null` for
+   * none known. Set only for a body `src/ranges.ts` lets hand its exit facts
+   * on, from a walk under the entry it settles on, and cleared with the
+   * returns when the fixpoint does not settle.
+   */
+  exits: (ExitFacts | null)[]
 
   constructor() {
     this.index = new StringMap()
@@ -7099,6 +7395,7 @@ export class RangeTables {
     this.callees = []
     this.settledEmpty = []
     this.returns = []
+    this.exits = []
   }
 
   /** Record that the candidate at `at` is entered with nothing, which is for good. */
@@ -7144,6 +7441,27 @@ export class RangeTables {
     this.candidates.push(candidate)
     const nothing: ReturnSummary | null = null
     this.returns.push(nothing)
+    const noExit: ExitFacts | null = null
+    this.exits.push(noExit)
+  }
+
+  exitOf(at: i32): ExitFacts | null {
+    return at < 0 || at >= this.exits.length ? null : this.exits[at]
+  }
+
+  setExit(at: i32, exit: ExitFacts | null): void {
+    if (at >= 0 && at < this.exits.length) {
+      this.exits[at] = exit
+    }
+  }
+
+  /** Forget every exit: what an unsettled fixpoint leaves is not known to hold. */
+  clearExits(): void {
+    let k = 0
+    while (k < this.exits.length) {
+      this.exits[k] = null
+      k = k + 1
+    }
   }
 
   returnOf(at: i32): ReturnSummary | null {
@@ -7378,6 +7696,222 @@ export const gatheredReturn = (walk: BoundsWalk): ReturnSummary | null => {
     return null
   }
   return gathered
+}
+
+/**
+ * What a body's normal returns leave (#2223, `docs/wp15-performance.md` §2.4),
+ * stated against its parameters by position as `EntryFacts` are: `always` the
+ * meet over every return and the reachable end of the body, `whenTrue` over
+ * those that do not return the literal `false`, and `whenFalse` over those
+ * that do not return the literal `true`. `null` is no return seen, which a
+ * caller reads as nothing known.
+ */
+export class ExitFacts {
+  always: EntryFacts | null
+  whenTrue: EntryFacts | null
+  whenFalse: EntryFacts | null
+
+  constructor() {
+    this.always = null
+    this.whenTrue = null
+    this.whenFalse = null
+  }
+}
+
+const sameExitHalf = (a: EntryFacts | null, b: EntryFacts | null): boolean => {
+  if (a === null || b === null) {
+    return a === null && b === null
+  }
+  return sameEntryFacts(a, b)
+}
+
+/** Whether two sets of exit facts say the same thing; `null` is nothing known. */
+export const sameExit = (a: ExitFacts | null, b: ExitFacts | null): boolean => {
+  if (a === null || b === null) {
+    return a === null && b === null
+  }
+  return (
+    sameExitHalf(a.always, b.always) &&
+    sameExitHalf(a.whenTrue, b.whenTrue) &&
+    sameExitHalf(a.whenFalse, b.whenFalse)
+  )
+}
+
+/** The exit facts a finished walk gathered, or `null` when it cannot be used. */
+export const gatheredExit = (walk: BoundsWalk): ExitFacts | null => {
+  const gathered = walk.exits
+  if (gathered === null || walk.done) {
+    return null
+  }
+  if (saysNothing(gathered.always) && saysNothing(gathered.whenTrue) && saysNothing(gathered.whenFalse)) {
+    return null
+  }
+  return gathered
+}
+
+const saysNothing = (facts: EntryFacts | null): boolean => facts === null || facts.isEmpty()
+
+const meetExit = (now: EntryFacts | null, next: EntryFacts): EntryFacts =>
+  now === null ? next : joinEntryFacts(now, next)
+
+/**
+ * Add the state a normal return leaves to the exit facts being gathered:
+ * each index parameter's floor and bound, and the length facts of every
+ * holder a parameter reaches. A parameter is never written, so a fact about
+ * it at the return is one about the value its caller passed. `value` is what
+ * is returned: the literal `false` adds nothing to `whenTrue`, and `true`
+ * nothing to `whenFalse`.
+ */
+const noteExit = (walk: BoundsWalk, state: State, value: Node): void => {
+  const exits = walk.exits
+  if (exits === null) {
+    return
+  }
+  const out = exitFactsOf(walk, state)
+  exits.always = meetExit(exits.always, out)
+  const returned = unwrapBoundsParens(value)
+  if (returned.kind === NodeKind.True || returned.kind === NodeKind.False) {
+    if (returned.kind === NodeKind.True) {
+      exits.whenTrue = meetExit(exits.whenTrue, out)
+    } else {
+      exits.whenFalse = meetExit(exits.whenFalse, out)
+    }
+    return
+  }
+  if (returned.kind === NodeKind.Block || walk.ctx.program.nodeTypes[returned.id] !== T_BOOL) {
+    exits.whenTrue = meetExit(exits.whenTrue, out)
+    exits.whenFalse = meetExit(exits.whenFalse, out)
+    return
+  }
+  // A returned test leaves what it tests on the side it answers.
+  const facts = conditionFacts(walk, state, returned)
+  const yes = cloneState(state)
+  addFacts(yes, facts.whenTrue)
+  exits.whenTrue = meetExit(exits.whenTrue, exitFactsOf(walk, yes))
+  const no = cloneState(state)
+  addFacts(no, facts.whenFalse)
+  exits.whenFalse = meetExit(exits.whenFalse, exitFactsOf(walk, no))
+}
+
+/** What `state` knows of the parameters of the body being gathered (`walk.exitParams`), as entry facts state it. */
+const exitFactsOf = (walk: BoundsWalk, state: State): EntryFacts => {
+  const table = walk.ctx.table
+  const params = walk.exitParams
+  const out = new EntryFacts(params.length)
+  const indexVars: (Local | null)[] = []
+  let k = 0
+  for (const p of params) {
+    let v: Local | null = null
+    if (p !== null && isIndexType(table, p.type)) {
+      v = p
+      out.floor[k] = minValueOf(state, p)
+      out.maxIndex[k] = maxIndexOf(state, p)
+    }
+    indexVars.push(v)
+    k = k + 1
+  }
+  k = 0
+  for (const p of params) {
+    if (p !== null && !isIndexType(table, p.type)) {
+      mapHolderFacts(walk, state, out, k, p, [], indexVars)
+    }
+    k = k + 1
+  }
+  return out
+}
+
+/**
+ * The exit facts of the callee of `call`, when the walk has the tables and
+ * the callee is this module's: an exit fact never crosses a module.
+ */
+const exitOfCall = (walk: BoundsWalk, call: Node): ExitFacts | null => {
+  const tables = walk.tables
+  const program = walk.ctx.program
+  const callee = program.nodeCallees[call.id]
+  if (tables === null || callee === null || !callee.definedIn(program.source)) {
+    return null
+  }
+  return tables.exitOf(tables.at(walk.callees, call, callee))
+}
+
+/**
+ * `facts`, a callee's exit facts, restated against the caller's arguments
+ * just after `call` returns. Only where no argument writes anything, so each
+ * local an argument names still holds the value passed: a call writes no
+ * caller's local. An index fact needs the argument's local to have the
+ * parameter's type, as `siteFacts` does.
+ */
+const exitFactsAt = (walk: BoundsWalk, call: Node, facts: EntryFacts | null): Fact[] => {
+  const out: Fact[] = []
+  const ctx = walk.ctx
+  const callee = ctx.program.nodeCallees[call.id]
+  if (facts === null || callee === null) {
+    return out
+  }
+  const args: Node[] = []
+  const target = unwrapBoundsParens(call.children[0])
+  if (callee.role === ROLE_METHOD) {
+    if (target.kind !== NodeKind.Member) {
+      return out
+    }
+    args.push(target.children[0])
+  }
+  for (const arg of call.children[1].children) {
+    args.push(arg)
+  }
+  if (args.length !== callee.paramNames.length || args.length !== facts.floor.length) {
+    return out
+  }
+  const locals: (Local | null)[] = []
+  let k = 0
+  for (const arg of args) {
+    if (mayWrite(ctx, arg)) {
+      return []
+    }
+    const e = unwrapBoundsParens(arg)
+    let v: Local | null = null
+    if (e.kind === NodeKind.Ident || e.kind === NodeKind.This) {
+      v = ctx.program.nodeLocals[e.id]
+    }
+    if (v !== null && isIndexType(ctx.table, callee.paramTypes[k]) && v.type !== callee.paramTypes[k]) {
+      v = null
+    }
+    locals.push(v)
+    k = k + 1
+  }
+  k = 0
+  while (k < locals.length) {
+    const v = locals[k]
+    if (v !== null && isIndexType(ctx.table, v.type)) {
+      if (facts.floor[k] >= 0) {
+        out.push(new Fact(FACT_MIN_VALUE, v, null, facts.floor[k]))
+      }
+      if (facts.maxIndex[k] >= 0) {
+        out.push(new Fact(FACT_MAX_INDEX, v, null, facts.maxIndex[k]))
+      }
+    }
+    k = k + 1
+  }
+  k = 0
+  while (k < facts.kinds.length) {
+    const root = locals[facts.roots[k]]
+    let holder: Local | null = null
+    if (root !== null && facts.fields[k].length === 0) {
+      holder = ctx.table.isArray(root.type) || root.type === T_STRING ? root : null
+    } else if (root !== null && !isIndexType(ctx.table, root.type)) {
+      holder = internPath(walk, root, facts.fields[k])
+    }
+    if (holder !== null && facts.kinds[k] === FACT_MIN_LENGTH) {
+      out.push(new Fact(FACT_MIN_LENGTH, holder, null, facts.values[k]))
+    } else if (holder !== null && facts.index[k] >= 0) {
+      const i = locals[facts.index[k]]
+      if (i !== null && isIndexType(ctx.table, i.type)) {
+        out.push(new Fact(facts.kinds[k], i, holder, 0))
+      }
+    }
+    k = k + 1
+  }
+  return out
 }
 
 const joinReturn = (summary: ReturnSummary, range: Interval): void => {
@@ -8020,7 +8554,8 @@ export const walkWithRanges = (
   record: boolean,
   stopAfter: i32,
   returnType: i32,
-  returnParams: (Local | null)[]
+  returnParams: (Local | null)[],
+  gatherExits: boolean
 ): BoundsWalk => {
   const walk = new BoundsWalk(ctx)
   walk.tables = tables
@@ -8032,16 +8567,25 @@ export const walkWithRanges = (
     walk.returnParams = returnParams
     walk.stopAfter = -1
   }
+  if (gatherExits) {
+    walk.exits = new ExitFacts()
+    walk.exitParams = params
+    walk.stopAfter = -1
+  }
   const state = new State(ctx.table)
   if (entering !== null && !entering.isEmpty()) {
     seedEntry(walk, state, params, entering)
   }
   if (body.kind === NodeKind.Block) {
-    walkBoundsStatement(walk, state, body)
+    if (!walkBoundsStatement(walk, state, body)) {
+      // The end of the body is reached: a `void` body's return.
+      noteExit(walk, state, body)
+    }
   } else {
     // An arrow written as an expression returns it.
     noteReturn(walk, state, body)
     walkExpression(walk, state, body)
+    noteExit(walk, state, body)
   }
   return walk
 }

@@ -37,11 +37,12 @@ const carrier = new PgCarrier(new PgCarrierLimits(), pool, pgTarget("127.0.0.1",
 const answered: boolean[] = new Array<boolean>(256)  // one per query number
 while (running) {
   handler.wait(50)  // a timeout, so the connect timeout is checked
-  while (handler.ready()) {
-    const req: HttpRequest = handler.take()
+  let req: HttpRequest | null = handler.take()
+  while (req !== null) {
     if (carrier.run(req, ARTICLE) === PG_CARRIER_FULL) {
       handler.send(req, 503, text, none, 0, 0)
     }
+    req = handler.take()
   }
   let event: i32 = carrier.next()
   while (event !== PG_CARRIER_NONE) {

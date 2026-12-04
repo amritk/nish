@@ -7,6 +7,7 @@ Non-blocking sockets for a program that owns its loop: TCP, UDP, Unix-domain soc
 ```ts
 import {
   NET_LISTEN_RING,
+  NET_LISTEN_RING_SPREAD,
   NET_LISTEN_RING_WIDE,
   NET_SO_KEEPALIVE,
   NET_SO_RCVBUF,
@@ -173,7 +174,7 @@ Wait until a watched descriptor is ready or the timeout passes, and write one pa
 
 <scalar-card title="poll​Wait​Batch" icon="phosphor/regular/function" href="#pollwaitbatch">
 
-Wait as `pollWait` does for the first event, and then, on a loop holding a `NET_LISTEN_RING` listener's slots, up to `maxWaitMs` more until `minEvents` pairs are ready.
+Wait as `pollWait` does for the first event, and then, on a loop holding a `NET_LISTEN_RING` listener's slots, up to `maxWaitMs` more for `minEvents` pairs, checked once per slice of `maxWaitMs / 8` rounded up: the wait may end up to one slice after they became ready.
 
 </scalar-card>
 
@@ -927,8 +928,10 @@ The count of pairs, at most `ready.length / 2` and at most 64
 ### pollWaitBatch
 
 Wait as `pollWait` does for the first event, and then, on a loop holding
-a `NET_LISTEN_RING` listener's slots, up to `maxWaitMs` more until
-`minEvents` pairs are ready. An idle loop is not woken every `maxWaitMs`.
+a `NET_LISTEN_RING` listener's slots, up to `maxWaitMs` more for
+`minEvents` pairs, checked once per slice of `maxWaitMs / 8` rounded up:
+the wait may end up to one slice after they became ready. An idle loop is
+not woken every `maxWaitMs`.
 A descriptor that becomes ready during the second wait is reported at
 most `maxWaitMs` late. A loop with no ring listener, and Darwin, answer
 as `pollWait` does.
@@ -1247,6 +1250,9 @@ Linux the flag is accepted and does nothing.
 
 Flag 16, `NET_LISTEN_RING_WIDE`, with flag 8, makes each ring hold as
 many slots as `RLIMIT_NOFILE` allows, up to 65,536 rather than 16,384.
+Flag 32, `NET_LISTEN_RING_SPREAD`, with flags 8 and 1, accepts from
+eight `SO_REUSEPORT` listeners of the port, eight accept queues for a
+burst of connections rather than one.
 
 ```ts
 const tcpListenFlags: (
@@ -1285,8 +1291,8 @@ The sum of the flags: `3` is both, `5` and `7` steer, `8`
 <scalar-field name="returns" type="i32">
 
 The listener's descriptor or the failure: `-22` for any other
-  bit, a negative `flags`, flag 4 without 1, or flag 16 without 8, before
-  a socket is made;
+  bit, a negative `flags`, flag 4 without 1, flag 16 without 8, or flag
+  32 without 8 and 1, before a socket is made;
   `-95` for flag 4 off Linux; `-23` once the process has opened 31 ring
   listeners, closed or not.
 
@@ -1650,6 +1656,14 @@ The array the two descriptors are written into, as `fds[0]`
 `NET_LISTEN_RING: i32`
 
 `tcpListenFlags` flag 8: accept into io_uring slots instead of descriptors.
+
+</scalar-card>
+
+<scalar-card title="NET_​LISTEN_​RING_​SPREAD" icon="phosphor/regular/hash">
+
+`NET_LISTEN_RING_SPREAD: i32`
+
+`tcpListenFlags` flag 32, with flags 8 and 1: the rings accept from eight `SO_REUSEPORT` listeners of the port.
 
 </scalar-card>
 

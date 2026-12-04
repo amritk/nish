@@ -17,11 +17,12 @@
  *     const answered: boolean[] = new Array<boolean>(256)  // one per query number
  *     while (running) {
  *       handler.wait(50)  // a timeout, so the connect timeout is checked
- *       while (handler.ready()) {
- *         const req: HttpRequest = handler.take()
+ *       let req: HttpRequest | null = handler.take()
+ *       while (req !== null) {
  *         if (carrier.run(req, ARTICLE) === PG_CARRIER_FULL) {
  *           handler.send(req, 503, text, none, 0, 0)
  *         }
+ *         req = handler.take()
  *       }
  *       let event: i32 = carrier.next()
  *       while (event !== PG_CARRIER_NONE) {
@@ -897,9 +898,10 @@ export class PgCarrier {
       }
       return
     }
-    const room: i32 = conn.inputRoom()
-    if ((bits & PG_CARRIER_READ_BITS) !== 0 && room > 0) {
-      const got: i32 = netRead(fd, conn.inputBuffer(), conn.inputEnd(), room)
+    const input: u8[] = conn.inputBuffer()
+    const at: i32 = conn.inputEnd()
+    if ((bits & PG_CARRIER_READ_BITS) !== 0 && at >= 0 && at < toI32(input.length)) {
+      const got: i32 = netRead(fd, input, at, toI32(input.length) - at)
       if (got > 0) {
         conn.received(got)
       } else if (got !== PG_CARRIER_AGAIN) {
@@ -930,6 +932,10 @@ export class PgCarrier {
       // of the handshake, which a TLS server's ServerHello must be, so
       // anything else fails it.
       const answer: u8[] = this.tlsAnswer
+      if (toI32(answer.length) < 1) {
+        this.fail(slot, toI32(-1)) // never taken: `tlsAnswer` is one byte
+        return
+      }
       const got: i32 = netRead(fd, answer, 0, 1)
       if (got === PG_CARRIER_AGAIN) {
         return
@@ -937,7 +943,14 @@ export class PgCarrier {
       if (got <= 0) {
         this.fail(slot, got)
       } else if (answer.length > 0 && toI32(answer[0]) === PG_CARRIER_TLS_YES) {
-        slot.tls = pgCarrierTlsStart(this.tlsName)
+        const started: TlsRecordClient | null = pgCarrierTlsStart(this.tlsName)
+        if (started === null) {
+          // No randomness for the handshake: the connection fails having
+          // sent no ClientHello.
+          this.fail(slot, toI32(-1))
+          return
+        }
+        slot.tls = started
         slot.tlsPhase = PG_CARRIER_TLS_HANDSHAKE
       } else {
         this.failTls(slot, PG_CARRIER_ZERO)
@@ -1292,7 +1305,8 @@ export class PgCarrier {
 
   // Connects the slots the pool wants (when `connect`), then writes what
   // each connection queued and asks for writability while some stays.
-  // True when a socket failed and its events are owed.
+  // True when a socket failed and its events are owed. A failed draw of a
+  // connection's nonce stops the connects with nothing dialed.
   private connectAndFlush(connect: boolean): boolean {
     let failed: boolean = false
     const sockets: PgCarrierSlot[] = this.sockets
@@ -1301,7 +1315,11 @@ export class PgCarrier {
       const deadline: i64 = want >= 0 ? pgCarrierDeadline(this.timeoutNs) : toI64(0)
       while (want >= 0 && want < toI32(sockets.length)) {
         const slot: PgCarrierSlot = sockets[want]
-        crypto.getRandomValues(this.nonce)
+        if (crypto.getRandomValues(this.nonce).isErr()) {
+          // No randomness for the SCRAM nonce: nothing is dialed this pass,
+          // the slot stays wanted and the next pass draws again.
+          break
+        }
         this.pool.connect(want, this.nonce)
         slot.made = true
         slot.connected = false
@@ -1384,19 +1402,18 @@ export class PgCarrier {
     }
     if (phase === PG_CARRIER_TLS_ASK) {
       const request: u8[] = this.sslRequest
-      const length: i32 = toI32(request.length)
       let asked: i32 = slot.tlsAsked
-      while (asked >= 0 && asked < length) {
-        const n: i32 = netWrite(fd, request, asked, length - asked)
+      while (asked >= 0 && asked < toI32(request.length)) {
+        const n: i32 = netWrite(fd, request, asked, toI32(request.length) - asked)
         if (n === PG_CARRIER_AGAIN) {
           return 0
         }
         if (n <= 0) {
           return n < 0 ? n : -1
         }
-        // A write takes at most what it was given, so this is at most `length`.
+        // A write takes at most what it was given, so this is at most the length.
         const sent: i64 = toI64(asked) + toI64(n)
-        asked = sent < toI64(length) ? toI32(sent) : length
+        asked = sent < toI64(request.length) ? toI32(sent) : toI32(request.length)
         slot.tlsAsked = asked
       }
       return 0
@@ -1432,7 +1449,11 @@ export class PgCarrier {
       if (start < 0 || end < 0 || end <= start) {
         return 0
       }
-      const n: i32 = netWrite(fd, tls.output, start, end - start)
+      const out: u8[] = tls.output
+      if (end > toI32(out.length)) {
+        return -1 // never taken: the record layer keeps its output window inside `output`
+      }
+      const n: i32 = netWrite(fd, out, start, end - start)
       if (n === PG_CARRIER_AGAIN) {
         return 0
       }
@@ -1452,7 +1473,11 @@ export class PgCarrier {
       if (start < 0 || end < 0 || end <= start) {
         return 0
       }
-      const n: i32 = netWrite(fd, conn.outputBuffer(), start, end - start)
+      const out: u8[] = conn.outputBuffer()
+      if (end > toI32(out.length)) {
+        return -1 // never taken: the connection keeps its output window inside its buffer
+      }
+      const n: i32 = netWrite(fd, out, start, end - start)
       if (n === PG_CARRIER_AGAIN) {
         return 0
       }
@@ -1666,15 +1691,22 @@ const pgCarrierTrust = (path: string): TlsClientTrust => {
  * with fresh random and key shares; `TlsClient` copies the keys and zeroes
  * the arrays they came in. It offers secp256r1 beside x25519: a server
  * before PostgreSQL 18 accepts only `ssl_ecdh_curve`, prime256v1 unless
- * set, and asks for that share with a HelloRetryRequest.
+ * set, and asks for that share with a HelloRetryRequest. Null when the
+ * operating system gives no randomness, with the key arrays zeroed.
  */
-const pgCarrierTlsStart = (name: string): TlsRecordClient => {
+const pgCarrierTlsStart = (name: string): TlsRecordClient | null => {
   const random: u8[] = new Array<u8>(PG_CARRIER_TLS_KEY_BYTES)
   const x25519: u8[] = new Array<u8>(PG_CARRIER_TLS_KEY_BYTES)
   const p256: u8[] = new Array<u8>(PG_CARRIER_TLS_KEY_BYTES)
-  crypto.getRandomValues(random)
-  crypto.getRandomValues(x25519)
-  crypto.getRandomValues(p256)
+  if (
+    crypto.getRandomValues(random).isErr() ||
+    crypto.getRandomValues(x25519).isErr() ||
+    crypto.getRandomValues(p256).isErr()
+  ) {
+    secureZero(x25519)
+    secureZero(p256)
+    return null
+  }
   const config = new TlsClientConfig(name, ["postgresql"])
   config.groups = [TLS_GROUP_X25519, TLS_GROUP_SECP256R1]
   return new TlsRecordClient(new TlsClient(config, random, x25519, p256))

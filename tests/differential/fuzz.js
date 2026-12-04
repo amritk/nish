@@ -616,6 +616,12 @@ const DECLARED = []
  * a counted loop gains a pre-loop overflow flag and an unchecked add beside
  * each checked one. `onlyAddsLoopGuards` stays, held to fabricated pairs, for
  * the next release that adds guards the same way.
+ *
+ * 0.52.0 shipped the loop-carried bounds (#2542), which an entry here stated
+ * with `explains: (reference, candidate) => onlyDropsStepChecks(reference, candidate)`:
+ * a counter stepped at most once a pass of a bounded loop loses its step's
+ * overflow check. `onlyDropsStepChecks` stays, held to fabricated pairs, for
+ * the next release that proves a step the same way.
  */
 const DECLARED_CHECKS = []
 
@@ -666,6 +672,301 @@ const onlyDropsChecks = (reference, candidate) => {
       if (n(ref, key) !== n(cand, key)) {
         return false
       }
+    }
+  }
+  return true
+}
+
+const CHECKED_OP =
+  /^ {2}(%\d+) = call \{ (i\d+), i1 \} @llvm\.s(add|sub|mul)\.with\.overflow\.i\d+\(i\d+ (\S+), i\d+ (\S+)\)$/
+
+/** The operation number an `ovf.fail` block's `phi` records for each kind of check. */
+const OVERFLOW_OP = { add: "0", sub: "1", mul: "2" }
+
+/**
+ * `text` as lines with each checked `add`, `sub` or `mul` (the overflow call,
+ * its two `extractvalue`s, the branch to its `ovf.fail` block and the `ovf.ok`
+ * label) written as its `nsw` form, the value and the label renamed to what
+ * stands in for them, and each such line carrying the block it branched to as
+ * `fail`, its kind and the block it sits in as `from`. The `ovf.fail` blocks
+ * are left out of `lines` and listed in `fails`, each as its label, the
+ * `op@block` edges that reach it (its `phi`'s, or for a block that calls with
+ * a constant, one per check branching to it) and the rest of its body with
+ * the operand written `%op`.
+ */
+const collapsedChecks = (text) => {
+  const lines = text.split("\n")
+  const out = []
+  const fails = []
+  let renames = new Map()
+  let start = 0
+  let failStart = 0
+  const renamed = (line) => line.replace(/%[\w.]+\b/g, (name) => renames.get(name) ?? name)
+  // Values and labels are numbered per function, so each function's renames stay in it.
+  const rename = () => {
+    // A check ends the block it sits in, so that block, named before the collapse, is the check's own:
+    // each edge is keyed by its check's index in `out`, which two texts equal up to the collapse share.
+    const checks = new Map()
+    for (const [k, entry] of out.slice(start).entries()) {
+      if (entry.fail !== null) {
+        checks.set(entry.own, `#${start + k}`)
+      }
+    }
+    for (const fail of fails.slice(failStart)) {
+      if (fail.edges === null) {
+        fail.edges = out
+          .slice(start)
+          .filter((e) => e.fail === fail.label)
+          .map((e) => `${fail.constant}@${e.own}`)
+      }
+      fail.edges = fail.edges
+        .map((edge) => {
+          const at = edge.indexOf("@")
+          const from = edge.slice(at + 1)
+          return `${edge.slice(0, at)}@${checks.get(from) ?? renamed(from)}`
+        })
+        .sort()
+      fail.body = fail.body.map(renamed)
+    }
+    for (const entry of out.slice(start)) {
+      entry.line = renamed(entry.line)
+    }
+    renames = new Map()
+    start = out.length
+    failStart = fails.length
+  }
+  let block = "entry"
+  // The block a check really sits in, an `ovf.ok` label after the first check of a source block.
+  let own = "entry"
+  let fn = 0
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].startsWith("define ")) {
+      rename()
+      block = "entry"
+      own = "entry"
+      fn++
+    }
+    const failLabel = /^(ovf\.fail(?:\.\d+)?):$/.exec(lines[i])
+    if (failLabel) {
+      const fail = { fn, label: failLabel[1], edges: null, constant: null, body: [] }
+      for (i++; i < lines.length && lines[i] !== "  unreachable"; i++) {
+        const phi = /^ {2}%ovf\.op(?:\.\d+)? = phi i32 (.*)$/.exec(lines[i])
+        const call = /^( {2}call void @\w+\(i32 )(-?\d+)\)$/.exec(lines[i])
+        if (phi) {
+          fail.edges = [...phi[1].matchAll(/\[ (-?\d+), (%[\w.]+) \]/g)].map((m) => `${m[1]}@${m[2]}`)
+        } else if (call && fail.edges === null) {
+          fail.constant = call[2]
+          fail.body.push(`${call[1]}%op)`)
+        } else {
+          fail.body.push(lines[i].replace(/%ovf\.op(?:\.\d+)?(?![\w.])/, "%op"))
+        }
+      }
+      fails.push(fail)
+      continue
+    }
+    const label = /^([\w.]+):$/.exec(lines[i])?.[1]
+    block = label ?? block
+    own = label ?? own
+    const op = CHECKED_OP.exec(lines[i])
+    const [, value, ty, kind, lhs, rhs] = op ?? []
+    const sum =
+      op && new RegExp(`^ {2}(%\\d+) = extractvalue \\{ ${ty}, i1 \\} \\${value}, 0$`).exec(lines[i + 1])
+    const flag =
+      op && new RegExp(`^ {2}(%\\d+) = extractvalue \\{ ${ty}, i1 \\} \\${value}, 1$`).exec(lines[i + 2])
+    const branch =
+      flag &&
+      new RegExp(
+        `^ {2}br i1 \\${flag[1]}, label %(ovf\\.fail(?:\\.\\d+)?), label %(ovf\\.ok(?:\\.\\d+)?)$`
+      ).exec(lines[i + 3])
+    if (sum && branch && lines[i + 4] === "" && lines[i + 5] === `${branch[2]}:`) {
+      renames.set(sum[1], value)
+      renames.set(`%${branch[2]}`, `%${block}`)
+      out.push({
+        line: `  ${value} = ${kind} nsw ${ty} ${lhs}, ${rhs}`,
+        fail: branch[1],
+        kind,
+        from: `%${block}`,
+        own: `%${own}`,
+        fn,
+      })
+      own = branch[2]
+      i += 5
+      continue
+    }
+    out.push({ line: lines[i], fail: null, kind: null, from: `%${block}`, fn })
+  }
+  rename()
+  return { lines: out, fails }
+}
+
+/**
+ * The natural loops of one function's lines (`lines[from..to)`), each as its
+ * blocks: a back edge's target that dominates its source, reached from the
+ * entry, and every block reaching that source without passing the target.
+ * Branches to `ovf.fail` blocks, which `collapsedChecks` lifted out, are exits.
+ */
+const loopBlocks = (lines, from, to) => {
+  const order = ["entry"]
+  const succs = new Map([["entry", []]])
+  let block = "entry"
+  for (let i = from; i < to; i++) {
+    const label = /^([\w.]+):$/.exec(lines[i])
+    if (label) {
+      block = label[1]
+      order.push(block)
+      succs.set(block, [])
+      continue
+    }
+    if (/^ {2}(br|switch) /.test(lines[i]) || /^ {4}i\d+ -?\d+, label /.test(lines[i])) {
+      for (const m of lines[i].matchAll(/label %([\w.]+)/g)) {
+        if (!/^ovf\.fail(\.\d+)?$/.test(m[1])) {
+          succs.get(block).push(m[1])
+        }
+      }
+    }
+  }
+  const preds = new Map(order.map((b) => [b, []]))
+  for (const [b, ss] of succs) {
+    for (const s of ss) {
+      preds.get(s)?.push(b)
+    }
+  }
+  // Dominators by the iterative data-flow, each block's set of dominators.
+  const all = new Set(order)
+  const dom = new Map(order.map((b) => [b, b === "entry" ? new Set(["entry"]) : new Set(all)]))
+  for (let changed = true; changed; ) {
+    changed = false
+    for (const b of order.slice(1)) {
+      const ps = preds.get(b)
+      const next = new Set(
+        ps.length === 0 ? [] : [...dom.get(ps[0])].filter((d) => ps.every((p) => dom.get(p).has(d)))
+      )
+      next.add(b)
+      if (next.size !== dom.get(b).size) {
+        dom.set(b, next)
+        changed = true
+      }
+    }
+  }
+  // A block the entry never reaches keeps every block as a dominator, so its cycles are left out.
+  const reached = new Set()
+  for (const work = ["entry"]; work.length > 0; ) {
+    const b = work.pop()
+    if (!reached.has(b)) {
+      reached.add(b)
+      work.push(...(succs.get(b) ?? []))
+    }
+  }
+  const loops = []
+  for (const [tail, ss] of succs) {
+    for (const head of ss) {
+      if (reached.has(tail) && dom.get(tail)?.has(head)) {
+        const body = new Set([head])
+        const work = tail === head ? [] : [tail]
+        while (work.length > 0) {
+          const b = work.pop()
+          if (!body.has(b)) {
+            body.add(b)
+            work.push(...preds.get(b))
+          }
+        }
+        loops.push(body)
+      }
+    }
+  }
+  return loops
+}
+
+/**
+ * The candidate is the reference with overflow checks dropped inside loops
+ * from loop-carried counters and nothing else. Written with every checked
+ * `add`, `sub` and `mul` as its `nsw` form, the two texts are the same up to
+ * value numbering; each kept check branches to the reference's `ovf.fail`
+ * block, and each `ovf.fail` block keeps its label and body and the edges of
+ * its kept checks, each with its check's op code, and loses those of the
+ * checks dropped (an edge is keyed by its check, not by the source block the
+ * collapse merges). Each dropped check lies in a natural loop reached from
+ * the entry and is either a step, an `add` or `sub` of 1 or -1 to a value
+ * loaded from a local and stored straight back to it, or an op whose two
+ * operands are loaded from locals stepped that way (a dropped step, or a
+ * counter's step already `nsw`) in a loop that also holds the op. That last
+ * form needs no bound of its own: seed 20261125's `i3*v0` reads a counter and
+ * a local both stepped in its loop, and the candidate proves it from their
+ * steps. At least one is dropped. A dropped check outside a loop, on another
+ * constant, on a local no loop around it steps, a dropped division or bounds
+ * check, or a changed `ovf.fail` block stays a disagreement.
+ */
+const onlyDropsStepChecks = (reference, candidate) => {
+  const { lines: ref, fails: refFails } = collapsedChecks(reference)
+  const { lines: cand, fails: candFails } = collapsedChecks(candidate)
+  const refLines = renumberValues(ref.map((e) => e.line).join("\n")).split("\n")
+  const candLines = renumberValues(cand.map((e) => e.line).join("\n")).split("\n")
+  if (refLines.length !== candLines.length || refLines.some((line, i) => line !== candLines[i])) {
+    return false
+  }
+  // A kept check branches to the reference's ovf.fail block, and none appears.
+  if (cand.some((e, i) => e.fail !== null && e.fail !== ref[i].fail)) {
+    return false
+  }
+  const dropped = new Set(ref.flatMap((e, i) => (e.fail !== null && cand[i].fail === null ? [i] : [])))
+  if (dropped.size === 0) {
+    return false
+  }
+  // Every ovf.fail block as the reference's, less the edges of the checks dropped.
+  const key = (fail) => `${fail.fn} ${fail.label} ${fail.body.join("\n")} ${fail.edges.join(" ")}`
+  const expected = refFails.map((fail) => ({ ...fail, edges: [...fail.edges] }))
+  for (const i of dropped) {
+    const fail = expected.find((x) => x.fn === ref[i].fn && x.label === ref[i].fail)
+    const at = fail?.edges.indexOf(`${OVERFLOW_OP[ref[i].kind]}@#${i}`) ?? -1
+    if (at >= 0) {
+      fail.edges.splice(at, 1)
+    }
+  }
+  // A block whose last check goes would go with it: that stays a disagreement.
+  if (expected.length !== candFails.length || expected.some((fail, i) => key(fail) !== key(candFails[i]))) {
+    return false
+  }
+  // Per function: the blocks in loops, where each value is loaded from, and the locals stepped in a loop.
+  const lines = ref.map((e) => e.line)
+  const starts = [...lines.keys()].filter((i) => lines[i].startsWith("define "))
+  for (const [n, s] of starts.entries()) {
+    const end = n + 1 < starts.length ? starts[n + 1] : lines.length
+    const loops = loopBlocks(lines, s + 1, end)
+    const loads = new Map()
+    // Each stepped local's blocks with a step, and each dropped op's block and the locals it reads.
+    const stepped = new Map()
+    const reads = []
+    for (let i = s; i < end; i++) {
+      const load = /^ {2}(%\d+) = load i\d+, i\d+\* (%[\w.]+\.addr), align \d+$/.exec(lines[i])
+      if (load) {
+        loads.set(load[1], load[2])
+      }
+      const op = /^ {2}(%\d+) = (add|sub|mul) nsw i\d+ (\S+), (\S+)$/.exec(lines[i])
+      if (!op) {
+        continue
+      }
+      const [, value, kind, lhs, rhs] = op
+      const block = ref[i].from.slice(1)
+      const inLoop = loops.some((loop) => loop.has(block))
+      const store = new RegExp(`^ {2}store i\\d+ \\${value}, i\\d+\\* (%[\\w.]+\\.addr), align \\d+$`).exec(
+        lines[i + 1] ?? ""
+      )
+      const step =
+        inLoop &&
+        kind !== "mul" &&
+        (rhs === "1" || rhs === "-1") &&
+        store !== null &&
+        loads.get(lhs) === store[1]
+      if (step && (dropped.has(i) || ref[i].fail === null)) {
+        stepped.set(store[1], [...(stepped.get(store[1]) ?? []), block])
+      } else if (dropped.has(i)) {
+        reads.push([block, loads.get(lhs), loads.get(rhs)])
+      }
+    }
+    // Some loop holds the op and a step of each local it reads.
+    const steps = (loop, local) => (stepped.get(local) ?? []).some((b) => loop.has(b))
+    if (!reads.every(([b, x, y]) => loops.some((loop) => loop.has(b) && steps(loop, x) && steps(loop, y)))) {
+      return false
     }
   }
   return true
@@ -966,6 +1267,7 @@ const selfCheckDeclarations = () => {
     ],
     ["a dropped division or `pop` check is explained, and only that", checksFailure()],
     ["an added loop guard is explained, and only that", guardsFailure()],
+    ["a dropped loop-carried step check is explained, and only that", stepChecksFailure()],
     [
       "a declaration whose words the release notes do not carry fails",
       unnamed.length === 1 && unnamed[0].changelog === "Close CG-9"
@@ -997,6 +1299,254 @@ const checksFailure = () => {
   for (const [reference, candidate, want, what] of cases) {
     if (onlyDropsChecks(reference, candidate) !== want) {
       return `onlyDropsChecks is ${!want} for ${what}`
+    }
+  }
+  return null
+}
+
+/**
+ * `onlyDropsStepChecks` over fabricated functions: each op loads a local and
+ * adds, subtracts or multiplies it by a constant or another local, checked or
+ * `nsw`, and stores the result to the local `to` names, if any; the ops run
+ * in a loop unless `straight`, then `second` in a second loop and `after` past
+ * both, and a checked op branches to the `ovf.fail` block its `fail` names.
+ * A dropped step, and a dropped op reading two locals stepped in its loop,
+ * are explained; a dropped op on a local nothing steps or on another
+ * constant, one after the loop or in a loop stepping neither, a step of 2 or
+ * stored elsewhere, a dropped step outside a loop, in an irreducible cycle or
+ * in a cycle the entry never reaches, no drop, an added check, a vanished,
+ * added or changed `ovf.fail` block, a `phi` keeping a dropped check's edge
+ * or giving two kept checks of one block each other's op code, and kept
+ * checks moved to another `ovf.fail` block are not. Answers the first case
+ * that comes out wrong, or null.
+ */
+const stepChecksFailure = () => {
+  // One function: `ops` in a loop (or straight-line), then `second` in a second loop and `after` past both.
+  // An op's checked form branches to its `fail` block, `ovf.fail` unless it names `ovf.fail.1`.
+  const fn = (
+    ops,
+    {
+      straight = false,
+      panic = "nish_panic_overflow",
+      second = [],
+      after = [],
+      irreducible = false,
+      dead = false,
+    } = {}
+  ) => {
+    let n = 0
+    let ok = 0
+    const edges = { "ovf.fail": [], "ovf.fail.1": [] }
+    const emit = (list, start) => {
+      let block = start
+      let body = ""
+      for (const { checked, kind, from, by = "1", to, fail = "ovf.fail" } of list) {
+        const loaded = n++
+        body += `  %${loaded} = load i32, i32* %${from}.addr, align 4\n`
+        let operand = by
+        if (/^[a-z]/.test(by)) {
+          operand = `%${n++}`
+          body += `  ${operand} = load i32, i32* %${by}.addr, align 4\n`
+        }
+        let result = n++
+        if (checked) {
+          const label = ok === 0 ? "ovf.ok" : `ovf.ok.${ok}`
+          ok++
+          edges[fail].push(`[ ${OVERFLOW_OP[kind]}, %${block} ]`)
+          block = label
+          result = n++
+          body += `  %${result - 1} = call { i32, i1 } @llvm.s${kind}.with.overflow.i32(i32 %${loaded}, i32 ${operand})\n`
+          body += `  %${result} = extractvalue { i32, i1 } %${result - 1}, 0\n  %${n} = extractvalue { i32, i1 } %${result - 1}, 1\n`
+          body += `  br i1 %${n++}, label %${fail}, label %${label}\n\n${label}:\n`
+        } else {
+          body += `  %${result} = ${kind} nsw i32 %${loaded}, ${operand}\n`
+        }
+        body += to === undefined ? "" : `  store i32 %${result}, i32* %${to}.addr, align 4\n`
+      }
+      return body
+    }
+    const first = straight ? "next" : "loop"
+    let code = straight ? `  br label %next\n\nnext:\n${emit(ops, first)}  br label %exit\n` : ""
+    if (!straight) {
+      const enter = irreducible ? "  br i1 true, label %side, label %loop\n\nside:\n  br label %loop\n" : ""
+      code = `${dead ? "  ret i32 0\n" : enter || "  br label %loop\n"}\nloop:\n${emit(ops, first)}`
+      code += `  br i1 true, label %${irreducible ? "side" : "loop"}, label %${second.length > 0 ? "loop2" : "exit"}\n`
+    }
+    if (second.length > 0) {
+      code += `\nloop2:\n${emit(second, "loop2")}  br i1 true, label %loop2, label %exit\n`
+    }
+    code += `\nexit:\n${emit(after, "exit")}  ret i32 0\n`
+    let fails = ""
+    for (const [label, list] of Object.entries(edges)) {
+      if (list.length === 0) {
+        continue
+      }
+      const name = label === "ovf.fail" ? "%ovf.op" : "%ovf.op.1"
+      const codes = list.map((edge) => /-?\d+/.exec(edge)[0])
+      fails += codes.every((c) => c === codes[0])
+        ? `\n${label}:\n  call void @${panic}(i32 ${codes[0]})\n  unreachable\n`
+        : `\n${label}:\n  ${name} = phi i32 ${list.join(", ")}\n  call void @${panic}(i32 ${name})\n  unreachable\n`
+    }
+    return `define internal i32 @f() {\nentry:\n${code}${fails}}\n`
+  }
+  const step = (checked, to = "v", by = "1") => ({ checked, kind: "sub", from: "v", by, to })
+  const counter = { checked: false, kind: "add", from: "i", to: "i" }
+  const other = (checked, fail) => ({ checked, kind: "add", from: "w", fail })
+  const square = (checked, fail) => ({ checked, kind: "mul", from: "w", by: "w", fail })
+  const reads = (checked, by = "i") => ({ checked, kind: "mul", from: "v", by })
+  // A second, unused `ovf.fail.1` block, and the first check branching to it.
+  const spare = (text) =>
+    text.replace(/}\n$/, "ovf.fail.1:\n  call void @nish_panic_overflow(i32 1)\n  unreachable\n}\n")
+  const moved = (text) => text.replace("label %ovf.fail,", "label %ovf.fail.1,")
+  // The candidate with the reference's `phi`, which still lists the dropped checks' edges.
+  const keepsEdges = (reference, candidate) =>
+    candidate.replace(/ {2}%ovf\.op = phi .*\n/, /^ {2}%ovf\.op = phi .*\n/m.exec(reference)[0])
+  const cases = [
+    [
+      [counter, step(true), other(true), reads(true)],
+      [counter, step(false), other(true), reads(false)],
+      true,
+      "a dropped step and a read of its local and a counter",
+    ],
+    [
+      [counter, step(true), other(true), reads(true)],
+      [counter, step(true), other(false), reads(true)],
+      false,
+      "a dropped op on another local",
+    ],
+    [
+      [counter, step(true), other(true), reads(true, "w")],
+      [counter, step(false), other(true), reads(false, "w")],
+      false,
+      "a dropped op times a local nothing steps",
+    ],
+    [
+      [step(true), other(true), reads(true, "5")],
+      [step(false), other(true), reads(false, "5")],
+      false,
+      "a dropped op on a stepped local and another constant",
+    ],
+    [
+      [counter, step(true), other(true), reads(true)],
+      [counter, step(true), other(true), reads(false)],
+      false,
+      "a dropped op reading a local whose step keeps its check",
+    ],
+    [
+      [{ checked: true, kind: "mul", from: "v", to: "v" }, other(true)],
+      [{ checked: false, kind: "mul", from: "v", to: "v" }, other(true)],
+      false,
+      "a dropped multiply by 1 stored back",
+    ],
+    [[step(true, "v", "2"), other(true)], [step(false, "v", "2"), other(true)], false, "a dropped step of 2"],
+    [
+      [step(true, "u"), other(true)],
+      [step(false, "u"), other(true)],
+      false,
+      "a dropped step stored elsewhere",
+    ],
+    [
+      fn([step(true), other(true)], { straight: true }),
+      fn([step(false), other(true)], { straight: true }),
+      false,
+      "a dropped step outside a loop",
+    ],
+    [[step(true), other(true)], [step(true), other(true)], false, "no check dropped"],
+    [[step(false), other(true)], [step(true), other(true)], false, "a check added"],
+    [
+      [counter, step(true), reads(true)],
+      [counter, step(false), reads(false)],
+      false,
+      "the last check and its ovf.fail block dropped",
+    ],
+    [
+      fn([step(true), other(true)]),
+      fn([step(false), other(true)], { panic: "nish_panic_index" }),
+      false,
+      "an ovf.fail block whose body changes",
+    ],
+    [
+      fn([step(true), other(true), square(true)]),
+      keepsEdges(fn([step(true), other(true), square(true)]), fn([step(false), other(true), square(true)])),
+      false,
+      "an ovf.fail phi keeping a dropped check's edge",
+    ],
+    [
+      fn([step(true), other(true), square(true)]),
+      fn([step(false), other(true), square(true)]).replace(
+        "phi i32 [ 0, %loop ], [ 2, %ovf.ok ]",
+        "phi i32 [ 2, %loop ], [ 0, %ovf.ok ]"
+      ),
+      false,
+      "an ovf.fail phi whose kept checks in one block swap their op codes",
+    ],
+    [
+      fn([step(true), other(true), other(true, "ovf.fail.1"), square(true, "ovf.fail.1")]),
+      fn([step(false), other(true, "ovf.fail.1"), other(true), square(true, "ovf.fail.1")]),
+      false,
+      "two kept checks in one block swapping their ovf.fail blocks",
+    ],
+    [
+      fn([step(true), other(true), other(true, "ovf.fail.1"), square(true, "ovf.fail.1")]),
+      fn([step(false), other(true), other(true, "ovf.fail.1"), square(true, "ovf.fail.1")]),
+      true,
+      "a dropped step beside an ovf.fail.1 phi",
+    ],
+    [
+      fn([other(true), { ...step(true), fail: "ovf.fail.1" }, square(true, "ovf.fail.1")]),
+      fn([other(true), { ...step(false), fail: "ovf.fail.1" }, square(true, "ovf.fail.1")]),
+      true,
+      "a dropped step leaving an ovf.fail.1 phi",
+    ],
+    [
+      fn([step(true), other(true), square(true), other(true, "ovf.fail.1"), square(true, "ovf.fail.1")]),
+      moved(
+        fn([step(false), other(true), square(true), other(true, "ovf.fail.1"), square(true, "ovf.fail.1")])
+      ),
+      false,
+      "a kept check branching to another ovf.fail block than the phi edge naming it",
+    ],
+    [
+      fn([counter, step(true), other(true)], { after: [reads(true)] }),
+      fn([counter, step(false), other(true)], { after: [reads(false)] }),
+      false,
+      "a dropped read of stepped locals after the loop",
+    ],
+    [
+      fn([counter, step(true), other(true)], { second: [reads(true)] }),
+      fn([counter, step(false), other(true)], { second: [reads(false)] }),
+      false,
+      "a dropped read of stepped locals in a loop stepping neither",
+    ],
+    [
+      fn([counter, step(true), other(true)], { irreducible: true }),
+      fn([counter, step(false), other(true)], { irreducible: true }),
+      false,
+      "a dropped step in an irreducible cycle",
+    ],
+    [
+      fn([counter, step(true), other(true)], { dead: true }),
+      fn([counter, step(false), other(true)], { dead: true }),
+      false,
+      "a dropped step in a cycle the entry never reaches",
+    ],
+    [
+      fn([step(true), other(true)]),
+      spare(fn([step(false), other(true)])),
+      false,
+      "an ovf.fail block only the candidate has",
+    ],
+    [
+      spare(fn([step(true), other(true)])),
+      moved(spare(fn([step(false), other(true)]))),
+      false,
+      "a kept check branching to another ovf.fail block",
+    ],
+  ]
+  const irOf = (ops) => (typeof ops === "string" ? ops : fn(ops))
+  for (const [reference, candidate, want, what] of cases) {
+    if (onlyDropsStepChecks(irOf(reference), irOf(candidate)) !== want) {
+      return `onlyDropsStepChecks is ${!want} for ${what}`
     }
   }
   return null

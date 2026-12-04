@@ -380,7 +380,7 @@ prints "unreadable", never a default. On a host with no `/proc/cpuinfo` the
 line reads `ct-timing: CPU from os.cpus() only (…)` and says what it fell back
 to. On this VM it reads:
 
-```
+```log
 ct-timing: CPU (cpu0, from /proc/cpuinfo and sysfs): x64 GenuineIntel family 6 model 85 stepping 7 microcode 0x1 "Intel(R) Xeon(R) Processor @ 2.80GHz"; hypervisor flag set; cpufreq boost unreadable; intel_pstate no_turbo unreadable; kernel 6.18.44-fc-v140; 4 logical CPUs
 ```
 
@@ -713,10 +713,17 @@ code that cleared a secret; a vector instruction between a compare and its
 branch; a shift of a secret before a branch; `cbz` on a secret; GHASH's H as a
 bound) run when the module loads.
 
+A call into a function in the same listing is followed and read with its
+labels too, as a `loops` fixture's callees are, so a callee's loop on a public
+counter passes as the kernel's own does. `runtime-sha256.c`'s AVX2 block is
+such a callee: it is `noinline` so that `nish_sha256_compress`, whose SHA-NI
+body must run on CPUs with SHA and no AVX, is not compiled with AVX enabled.
+
 `tests/simd/aes-leaky.c` is the negative case in real compiler
-output: `nish_aes_leaky_table` indexes an S-box by a data byte and
-`nish_aes_leaky_branch` stops at the first zero byte, and each must be refused
-for its kind on both targets. Mutating `runtime-aes.c` itself showed the same:
+output: `nish_aes_leaky_table` indexes an S-box by a data byte,
+`nish_aes_leaky_branch` stops at the first zero byte, and
+`nish_aes_leaky_callee` runs that loop in a `noinline` callee, and each must
+be refused for its kind on both targets. Mutating `runtime-aes.c` itself showed the same:
 a loop bound on a keystream byte in `nish_aes_ctr` was refused as a branch,
 and a load from `rk` at an offset a schedule word picked as a load, on both
 targets.

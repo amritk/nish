@@ -11,6 +11,7 @@ import {
   PlainDate,
   PlainDateTime,
   PlainTime,
+  ZonedDateTime,
   durationCompare,
   durationFrom,
   durationFromOrNull,
@@ -19,6 +20,11 @@ import {
   instantFromEpochMilliseconds,
   instantFromOrNull,
   nowInstant,
+  nowPlainDateISO,
+  nowPlainDateTimeISO,
+  nowPlainTimeISO,
+  nowTimeZoneId,
+  nowZonedDateTimeISO,
   plainDateCompare,
   plainDateFrom,
   plainDateFromOrNull,
@@ -30,6 +36,10 @@ import {
   plainTimeFromOrNull,
   tryPlainDate,
   tryPlainDateFrom,
+  tryZonedDateTimeFrom,
+  zonedDateTimeCompare,
+  zonedDateTimeFrom,
+  zonedDateTimeFromOrNull,
 } from "nish/temporal";
 ```
 
@@ -99,6 +109,36 @@ export const main = (): i32 => {
 
 </scalar-card>
 
+<scalar-card title="now​Plain​Date​ISO" icon="phosphor/regular/function" href="#nowplaindateiso">
+
+`Temporal.Now.plainDateISO(timeZoneId)`: today's date in a zone, the local zone when it is left out or `""`.
+
+</scalar-card>
+
+<scalar-card title="now​Plain​Date​Time​ISO" icon="phosphor/regular/function" href="#nowplaindatetimeiso">
+
+`Temporal.Now.plainDateTimeISO(timeZoneId)`: the wall-clock date and time now in a zone, the local zone when it is left out or `""`.
+
+</scalar-card>
+
+<scalar-card title="now​Plain​Time​ISO" icon="phosphor/regular/function" href="#nowplaintimeiso">
+
+`Temporal.Now.plainTimeISO(timeZoneId)`: the wall-clock time now in a zone, the local zone when it is left out or `""`.
+
+</scalar-card>
+
+<scalar-card title="now​Time​Zone​Id" icon="phosphor/regular/function" href="#nowtimezoneid">
+
+`Temporal.Now.timeZoneId()`: the local time zone: `$TZ` when that is `UTC` or a zone name with a file (`America/New_York`, `:America/New_York`, or a bare `EST5EDT`), then the zone `/etc/localtime` links to inside a `zoneinfo/` directory, then `UTC`.
+
+</scalar-card>
+
+<scalar-card title="now​Zoned​Date​Time​ISO" icon="phosphor/regular/function" href="#nowzoneddatetimeiso">
+
+`Temporal.Now.zonedDateTimeISO(timeZoneId)`: the wall clock now in a zone.
+
+</scalar-card>
+
 <scalar-card title="plain​Date​Compare" icon="phosphor/regular/function" href="#plaindatecompare">
 
 `Temporal.PlainDate.compare(a, b)`: -1, 0 or 1 as `a` is before, the same as, or after `b`, which is the comparator `sort` takes.
@@ -165,6 +205,30 @@ export const main = (): i32 => {
 
 </scalar-card>
 
+<scalar-card title="try​Zoned​Date​Time​From" icon="phosphor/regular/function" href="#tryzoneddatetimefrom">
+
+`zonedDateTimeFrom` as a `Result`: the moment, or the reason it was refused.
+
+</scalar-card>
+
+<scalar-card title="zoned​Date​Time​Compare" icon="phosphor/regular/function" href="#zoneddatetimecompare">
+
+`Temporal.ZonedDateTime.compare(a, b)`: -1, 0 or 1 as `a`'s instant is before, the same as, or after `b`'s; the zones are not compared.
+
+</scalar-card>
+
+<scalar-card title="zoned​Date​Time​From" icon="phosphor/regular/function" href="#zoneddatetimefrom">
+
+`Temporal.ZonedDateTime.from(text)` with its default options: the moment an RFC 9557 string names.
+
+</scalar-card>
+
+<scalar-card title="zoned​Date​Time​From​Or​Null" icon="phosphor/regular/function" href="#zoneddatetimefromornull">
+
+`zonedDateTimeFrom`, answering `null` instead of panicking on a string it refuses.
+
+</scalar-card>
+
 <scalar-card title="Duration" icon="phosphor/regular/cube" href="#duration">
 
 A length of time in ten signed fields: `Temporal.Duration`.
@@ -195,13 +259,21 @@ A time of day with no date and no time zone: `Temporal.PlainTime`.
 
 </scalar-card>
 
+<scalar-card title="Zoned​Date​Time" icon="phosphor/regular/cube" href="#zoneddatetime">
+
+A moment in a time zone: `Temporal.ZonedDateTime` in the ISO 8601 calendar.
+
+</scalar-card>
+
 </scalar-grid>
 
-<scalar-detail title="Five types, each immutable">
+<scalar-detail title="Six types, each immutable">
 
 `PlainDate`, `PlainTime` and `PlainDateTime`
 are wall-clock values with no time zone; `Instant` is an exact point on the
-UTC timeline; `Duration` is ten signed fields, `years` to `nanoseconds`.
+UTC timeline; `ZonedDateTime` is an instant in a time zone (`UTC`, a fixed
+offset, or an IANA zone read from `$TZDIR`, else `/usr/share/zoneinfo`);
+`Duration` is ten signed fields, `years` to `nanoseconds`.
 Every method answers a new value. A field reads as Temporal's getter of the
 same name does (`d.year`, `d.dayOfWeek`, `t.nanosecond`), and the string
 forms are Temporal's byte for byte.
@@ -227,9 +299,9 @@ parse, answering `null` instead.
 
 <scalar-detail title="What is not here yet">
 
-**What is not here yet** (`docs/wp64-temporal.md` §6): `ZonedDateTime` and
-every time zone but UTC, `PlainYearMonth`, `PlainMonthDay`, the option
-bags (`{ largestUnit: "year" }`, `with({ day: 1 })`, `round`, `total`),
+**What is not here yet** (`docs/wp64-temporal.md` §6): `PlainYearMonth`,
+`PlainMonthDay`, the option bags (`{ largestUnit: "year" }`,
+`{ disambiguation: "reject" }`, `with({ day: 1 })`, `round`, `total`),
 calendars other than `iso8601`, `toLocaleString`, and `epochNanoseconds`,
 which is a `bigint` in JavaScript. An `Instant` is any nanosecond in
 Temporal's range of ±10^8 days from 1970, held as `i64` seconds and `i32`
@@ -427,6 +499,122 @@ const nowInstant: () => Instant
 <scalar-field name="returns" type="Instant">
 
 the current instant
+
+</scalar-field>
+
+### nowPlainDateISO
+
+`Temporal.Now.plainDateISO(timeZoneId)`: today's date in a zone, the local
+zone when it is left out or `""`. Panics with a `RangeError` on an id that
+is not a zone. Capabilities: clock, env and fs.read.
+
+```ts
+const nowPlainDateISO: (
+  timeZoneId: string = "",
+) => PlainDate
+```
+
+<scalar-field name="timeZoneId" type="string">
+
+`UTC`, an offset such as `+05:30`, an IANA name, or `""` for the local zone
+
+</scalar-field>
+
+<scalar-field name="returns" type="PlainDate">
+
+the current date in the zone
+
+</scalar-field>
+
+### nowPlainDateTimeISO
+
+`Temporal.Now.plainDateTimeISO(timeZoneId)`: the wall-clock date and time
+now in a zone, the local zone when it is left out or `""`. Panics with a
+`RangeError` on an id that is not a zone. Capabilities: clock, env and fs.read.
+
+```ts
+const nowPlainDateTimeISO: (
+  timeZoneId: string = "",
+) => PlainDateTime
+```
+
+<scalar-field name="timeZoneId" type="string">
+
+`UTC`, an offset such as `+05:30`, an IANA name, or `""` for the local zone
+
+</scalar-field>
+
+<scalar-field name="returns" type="PlainDateTime">
+
+the current date and time in the zone
+
+</scalar-field>
+
+### nowPlainTimeISO
+
+`Temporal.Now.plainTimeISO(timeZoneId)`: the wall-clock time now in a
+zone, the local zone when it is left out or `""`. Panics with a
+`RangeError` on an id that is not a zone. Capabilities: clock, env and fs.read.
+
+```ts
+const nowPlainTimeISO: (
+  timeZoneId: string = "",
+) => PlainTime
+```
+
+<scalar-field name="timeZoneId" type="string">
+
+`UTC`, an offset such as `+05:30`, an IANA name, or `""` for the local zone
+
+</scalar-field>
+
+<scalar-field name="returns" type="PlainTime">
+
+the current time of day in the zone
+
+</scalar-field>
+
+### nowTimeZoneId
+
+`Temporal.Now.timeZoneId()`: the local time zone: `$TZ` when that is `UTC`
+or a zone name with a file (`America/New_York`, `:America/New_York`, or a
+bare `EST5EDT`), then the zone `/etc/localtime` links to inside a
+`zoneinfo/` directory, then `UTC`. A `$TZ` that is a path, an offset, a
+POSIX rule with a rule part (`EST5EDT,M3.2.0,M11.1.0`) or a name with no
+zone file falls through to the next source. Capabilities: env and fs.read.
+
+```ts
+const nowTimeZoneId: () => string
+```
+
+<scalar-field name="returns" type="string">
+
+the zone's id, its case as the zoneinfo directory spells it
+
+</scalar-field>
+
+### nowZonedDateTimeISO
+
+`Temporal.Now.zonedDateTimeISO(timeZoneId)`: the wall clock now in a zone.
+Leaving the zone out, or passing `""`, means the local zone
+(`nowTimeZoneId`). Panics with a `RangeError` on an id that is not a zone.
+Capabilities: clock, env and fs.read.
+
+```ts
+const nowZonedDateTimeISO: (
+  timeZoneId: string = "",
+) => ZonedDateTime
+```
+
+<scalar-field name="timeZoneId" type="string">
+
+`UTC`, an offset such as `+05:30`, an IANA name, or `""` for the local zone
+
+</scalar-field>
+
+<scalar-field name="returns" type="ZonedDateTime">
+
+the current moment in the zone
 
 </scalar-field>
 
@@ -715,6 +903,108 @@ the date, or `Err` with the `RangeError` text `plainDateFrom` panics with
 
 </scalar-field>
 
+### tryZonedDateTimeFrom
+
+`zonedDateTimeFrom` as a `Result`: the moment, or the reason it was
+refused. Not part of Temporal.
+
+```ts
+const tryZonedDateTimeFrom: (
+  text: string,
+) => Result<ZonedDateTime, string>
+```
+
+<scalar-field name="text" type="string" required>
+
+the string to parse
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;ZonedDateTime, string&gt;">
+
+the moment, or the error
+
+</scalar-field>
+
+### zonedDateTimeCompare
+
+`Temporal.ZonedDateTime.compare(a, b)`: -1, 0 or 1 as `a`'s instant is
+before, the same as, or after `b`'s; the zones are not compared.
+
+```ts
+const zonedDateTimeCompare: (
+  a: ZonedDateTime,
+  b: ZonedDateTime,
+) => i32
+```
+
+<scalar-field name="a" type="ZonedDateTime" required>
+
+the first moment
+
+</scalar-field>
+
+<scalar-field name="b" type="ZonedDateTime" required>
+
+the second moment
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the order of the two
+
+</scalar-field>
+
+### zonedDateTimeFrom
+
+`Temporal.ZonedDateTime.from(text)` with its default options: the moment
+an RFC 9557 string names. It must carry a bracketed zone; a numeric offset
+must be one the zone has at that wall-clock time (`offset: "reject"`), a
+`Z` names the exact instant, and with neither a skipped time moves forward
+by the gap and a repeated one takes the earlier (`disambiguation:
+"compatible"`). A date alone is the start of that day. Panics with a
+`RangeError` on anything else.
+
+```ts
+const zonedDateTimeFrom: (text: string) => ZonedDateTime
+```
+
+<scalar-field name="text" type="string" required>
+
+such as `2024-03-10T02:30:00[America/New_York]`
+
+</scalar-field>
+
+<scalar-field name="returns" type="ZonedDateTime">
+
+the moment
+
+</scalar-field>
+
+### zonedDateTimeFromOrNull
+
+`zonedDateTimeFrom`, answering `null` instead of panicking on a string it
+refuses. Not part of Temporal.
+
+```ts
+const zonedDateTimeFromOrNull: (
+  text: string,
+) => ZonedDateTime | null
+```
+
+<scalar-field name="text" type="string" required>
+
+the string to parse
+
+</scalar-field>
+
+<scalar-field name="returns" type="ZonedDateTime | null">
+
+the moment, or `null`
+
+</scalar-field>
+
 ## Classes
 
 ### Duration
@@ -768,6 +1058,7 @@ class Instant
 | `subtract(duration: Duration): Instant` | This instant moved back by `duration`: `add` of its negation. |
 | `toJSON(): string` | The same string as `toString`. |
 | `toString(): string` | The instant in UTC as Temporal writes it: `2024-01-15T09:05:00Z`, with the fraction of the second to as many digits as it needs. |
+| `toZonedDateTimeISO(timeZoneId: string): ZonedDateTime` | This instant in a time zone. Panics with a `RangeError` when `timeZoneId` names no zone. |
 | `until(other: Instant): Duration` | The time from this instant to `other` in seconds and smaller units (Temporal's default `largestUnit: "second"`). |
 
 ### PlainDate
@@ -803,6 +1094,7 @@ class PlainDate
 | `toJSON(): string` | The same string as `toString`, which is what `JSON.stringify` writes. |
 | `toPlainDateTime(time: PlainTime): PlainDateTime` | This date at `time`. |
 | `toString(): string` | The date as Temporal writes it: `2024-01-15`, or `+012345-01-15` for a year past 9999 or before 0. |
+| `toZonedDateTime(timeZoneId: string): ZonedDateTime` | The first instant of this date in a time zone: midnight, or, where the zone skips midnight that day, the instant it skips it. Panics with a `RangeError` when `timeZoneId` names no zone. |
 | `tryAdd(duration: Duration): Result<PlainDate, string>` | `add`, answering an answer outside Temporal's range as `Err` where `add` panics. Not part of Temporal. |
 | `until(other: PlainDate): Duration` | The days from this date to `other`, as a duration of days alone (Temporal's default `largestUnit: "day"`); negative when `other` is earlier. |
 
@@ -846,6 +1138,7 @@ class PlainDateTime
 | `toPlainDate(): PlainDate` | The date part. |
 | `toPlainTime(): PlainTime` | The time part. |
 | `toString(): string` | The date-time as Temporal writes it: `2024-01-15T09:05:00`, with the fraction of the second to as many digits as it needs. |
+| `toZonedDateTime(timeZoneId: string): ZonedDateTime` | This wall-clock time in a time zone, Temporal's `compatible` way: in a fold the earlier of the two instants, in a gap the time moved forward by the gap's length. Panics with a `RangeError` when `timeZoneId` names no zone. |
 | `until(other: PlainDateTime): Duration` | The time from this date-time to `other` in days and smaller units (Temporal's default `largestUnit: "day"`), every field with one sign. |
 | `withPlainTime(time: PlainTime): PlainDateTime` | This date-time with its time replaced by `time`. |
 
@@ -873,3 +1166,57 @@ class PlainTime
 | `toJSON(): string` | The same string as `toString`. |
 | `toString(): string` | The time as Temporal writes it: `09:05:00`, with the fraction of the second to as many digits as it needs (`09:05:00.25`). |
 | `until(other: PlainTime): Duration` | The time from this time to `other` on the same day, in hours and smaller units (Temporal's default `largestUnit: "hour"`). |
+
+### ZonedDateTime
+
+A moment in a time zone: `Temporal.ZonedDateTime` in the ISO 8601
+calendar. The zone is `UTC`, a fixed offset such as `+05:30`, or an IANA
+name such as `America/New_York` read from the zoneinfo directory
+(`$TZDIR`, else `/usr/share/zoneinfo`); an IANA zone does not build for
+`wasm32`. Every field is Temporal's getter of the same name.
+
+```ts
+class ZonedDateTime
+```
+
+| Member | |
+| --- | --- |
+| `readonly calendarId: string` | The calendar, always `iso8601`. |
+| `readonly day: i32` | The day of the month, from 1. |
+| `readonly dayOfWeek: i32` | The weekday, 1 for Monday to 7 for Sunday. |
+| `readonly dayOfYear: i32` | The day of the year, 1 for 1 January. |
+| `readonly daysInMonth: i32` | Days in this date's month. |
+| `readonly daysInWeek: i32` | Days in a week: 7. |
+| `readonly daysInYear: i32` | Days in this date's year: 365 or 366. |
+| `readonly epochMilliseconds: f64` | Milliseconds since 1970-01-01T00:00:00Z, rounded toward negative infinity. |
+| `readonly hour: i32` | The hour, 0 to 23. |
+| `readonly hoursInDay: f64` | How many hours the day of this moment lasts in its zone: 24, or 23 or 25 across a change, or a fraction. |
+| `readonly inLeapYear: boolean` | Whether this date's year is a leap year. |
+| `readonly microsecond: i32` | The microsecond, 0 to 999. |
+| `readonly millisecond: i32` | The millisecond, 0 to 999. |
+| `readonly minute: i32` | The minute, 0 to 59. |
+| `readonly month: i32` | The month, 1 to 12. |
+| `readonly monthCode: string` | The month as Temporal codes it: `M01` to `M12`. |
+| `readonly monthsInYear: i32` | Months in a year: 12. |
+| `readonly nanosecond: i32` | The nanosecond, 0 to 999. |
+| `readonly offset: string` | The offset from UTC in effect, as `+05:30`, with `:SS` when it has seconds. |
+| `readonly offsetNanoseconds: i64` | The offset from UTC in effect, in nanoseconds east. |
+| `readonly second: i32` | The second, 0 to 59. |
+| `readonly timeZoneId: string` | The zone's id: `UTC`, `±HH:MM`, or an IANA name such as `America/New_York`. |
+| `readonly weekOfYear: i32` | The ISO week number, 1 to 53. |
+| `readonly year: i32` | The year. |
+| `readonly yearOfWeek: i32` | The year the ISO week belongs to. |
+| `add(duration: Duration): ZonedDateTime` | This moment moved by `duration`: the years, months, weeks and days move the wall-clock date, with the day constrained to the new month, and the time is found again in the zone (a skipped time moves forward by the gap, a repeated one takes the earlier); then the hours and smaller units move the exact time. Panics with a `RangeError` outside Temporal's range. |
+| `equals(other: ZonedDateTime): boolean` | Whether `other` is the same instant in a zone of the same id. |
+| `getTimeZoneTransition(direction: string): ZonedDateTime \| null` | The next or the previous instant the zone's offset changes, strictly after or before this one. Panics with a `RangeError` on another direction. |
+| `since(other: ZonedDateTime): Duration` | The exact time from `other` to this moment: `other.until(this)`. |
+| `startOfDay(): ZonedDateTime` | The first instant of this moment's day in its zone: midnight, or, when the zone skips midnight that day, the instant it skips it. |
+| `subtract(duration: Duration): ZonedDateTime` | This moment moved back by `duration`: `add` of its negation. |
+| `toInstant(): Instant` | The instant, without its zone. |
+| `toJSON(): string` | The same string as `toString`. |
+| `toPlainDate(): PlainDate` | The wall-clock date. |
+| `toPlainDateTime(): PlainDateTime` | The wall-clock date and time. |
+| `toPlainTime(): PlainTime` | The wall-clock time. |
+| `toString(): string` | The moment as Temporal writes it: the wall-clock date-time, the offset rounded to the minute, and the zone, as `2024-03-10T03:00:00-04:00[America/New_York]`. |
+| `until(other: ZonedDateTime): Duration` | The exact time from this moment to `other` in hours and smaller units (Temporal's default `largestUnit: "hour"`), every field with one sign. |
+| `withTimeZone(timeZoneId: string): ZonedDateTime` | The same instant in another zone. Panics with a `RangeError` on an id that is not a zone. |

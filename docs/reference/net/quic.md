@@ -48,6 +48,7 @@ import {
   QuicConnection,
   QuicServerConfig,
   QuicStreamData,
+  quicConnConfigFits,
   quicConnResetTokenInto,
   quicStatelessResetToken,
   quicWorkerByte,
@@ -80,6 +81,12 @@ let id: i64 = conn.nextStreamEvent();                 // a stream with news: rea
 </scalar-code-group>
 
 <scalar-grid cols="2">
+
+<scalar-card title="quic​Conn​Config​Fits" icon="phosphor/regular/function" href="#quicconnconfigfits">
+
+Whether the configuration's limits are ones this module can honour: a `QuicConnection` made under one it cannot closes with INTERNAL_ERROR before it reads anything, and gets no stream or datagram buffers.
+
+</scalar-card>
 
 <scalar-card title="quic​Conn​Reset​Token​Into" icon="phosphor/regular/function" href="#quicconnresettokeninto">
 
@@ -381,6 +388,30 @@ structure; nothing here is ported from another implementation. Private
 names carry the `quicConn` prefix (`docs/wp26-stdlib.md` §3e).
 
 ## Functions
+
+### quicConnConfigFits
+
+Whether the configuration's limits are ones this module can honour: a
+`QuicConnection` made under one it cannot closes with INTERNAL_ERROR before
+it reads anything, and gets no stream or datagram buffers.
+
+```ts
+const quicConnConfigFits: (
+  config: QuicServerConfig,
+) => boolean
+```
+
+<scalar-field name="config" type="QuicServerConfig" required>
+
+The server configuration a connection would be made under.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+Whether a `QuicConnection` under `config` can run.
+
+</scalar-field>
 
 ### quicConnResetTokenInto
 

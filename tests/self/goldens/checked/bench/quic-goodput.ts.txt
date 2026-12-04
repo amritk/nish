@@ -2808,6 +2808,9 @@ const BYTES_QUOTE: i32 = 34
 const BYTES_BACKSLASH: i32 = 92
 const BYTES_NON_ASCII: i32 = 128
 const BYTES_CONTINUATION_TOP: i32 = 191
+const BYTES_DIGIT_PAIRS: readonly u8[] = [48, 48, 48, 49, 48, 50, 48, 51, 48, 52, 48, 53, 48, 54, 48, 55, 48, 56, 48, 57, 49, 48, 49, 49, 49, 50, 49, 51, 49, 52, 49, 53, 49, 54, 49, 55, 49, 56, 49, 57, 50, 48, 50, 49, 50, 50, 50, 51, 50, 52, 50, 53, 50, 54, 50, 55, 50, 56, 50, 57, 51, 48, 51, 49, 51, 50, 51, 51, 51, 52, 51, 53, 51, 54, 51, 55, 51, 56, 51, 57, 52, 48, 52, 49, 52, 50, 52, 51, 52, 52, 52, 53, 52, 54, 52, 55, 52, 56, 52, 57, 53, 48, 53, 49, 53, 50, 53, 51, 53, 52, 53, 53, 53, 54, 53, 55, 53, 56, 53, 57, 54, 48, 54, 49, 54, 50, 54, 51, 54, 52, 54, 53, 54, 54, 54, 55, 54, 56, 54, 57, 55, 48, 55, 49, 55, 50, 55, 51, 55, 52, 55, 53, 55, 54, 55, 55, 55, 56, 55, 57, 56, 48, 56, 49, 56, 50, 56, 51, 56, 52, 56, 53, 56, 54, 56, 55, 56, 56, 56, 57, 57, 48, 57, 49, 57, 50, 57, 51, 57, 52, 57, 53, 57, 54, 57, 55, 57, 56, 57, 57]
+const BYTES_MINUS: i32 = 45
+const BYTES_POW10: readonly u32[] = [0, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000]
 function bytesWindow(what: string, b: readonly u8[], off: i32, len: i32): void -> @nish.bytesWindow
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic
@@ -3209,6 +3212,65 @@ function bytesRangeError(off: i32, width: i32, b: u8[]): string -> @nish.bytesRa
   calls: nish_str_concat nish_str_from_i32 nish_str_from_i64
   pointer b: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function bytesDigitCount32(m: u32): integer<0, 10> -> @nish.bytesDigitCount32
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.ctlz.i32
+  stackSites=0 stackLocals=0
+  local +0:9 t: i32 (const)
+  local +2:11 d: i32 (const)
+function bytesPutDigits32(dst: u8[], end: i32, m: u32): void -> @nish.bytesPutDigits32
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: end m
+  pointer dst: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -9:7 rest: u32 (let)
+  local -8:7 k: i32 (let)
+  local -6:11 pair: i32 (const)
+  local -1:11 p: i32 (const)
+  local +5:9 p: i32 (const)
+function bytesSpanEnd(dst: u8[], at: i32, width: i32): i32 -> @nish.bytesSpanEnd
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer dst: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 room: i32 (const)
+  local +4:9 gap: i32 (const)
+function putDecimalI32(dst: u8[], at: i32, v: i32): i32 -> @nish.putDecimalI32 [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: at
+  calls: nish.bytesDigitCount32 nish.bytesPutDigits32 nish.bytesSpanEnd
+  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.bytesSpanEnd#0 nish.bytesPutDigits32#0
+  stackSites=0 stackLocals=0
+  local -9:9 one: u32 (const)
+  local -8:9 m: u32 (const)
+  local -7:9 sign: integer<0, 1> (const)
+  local -6:9 digits: integer<0, 10> (const)
+  callee -6:34 bytesDigitCount32 -> @nish.bytesDigitCount32
+  local -5:9 end: i32 (const)
+  callee -5:20 bytesSpanEnd -> @nish.bytesSpanEnd
+  callee +2:3 bytesPutDigits32 -> @nish.bytesPutDigits32
+function putDecimalI64(dst: u8[], at: i32, v: i64): i32 -> @nish.putDecimalI64 [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: at
+  calls: nish.bytesPutDigits32 nish.bytesSpanEnd nish.putDecimalI32
+  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.putDecimalI32#0 nish.bytesSpanEnd#0 nish.bytesPutDigits32#0
+  stackSites=0 stackLocals=0
+  callee -24:12 putDecimalI32 -> @nish.putDecimalI32
+  local -20:9 ten: u64 (const)
+  local -19:9 hundred: u64 (const)
+  local -17:7 rest: u64 (let)
+  local -14:7 count: i32 (let)
+  local -13:7 bound: u64 (let)
+  local -6:9 sign: integer<0, 1> (const)
+  local -5:9 end: i32 (const)
+  callee -5:20 bytesSpanEnd -> @nish.bytesSpanEnd
+  local +3:7 left: i32 (let)
+  local +4:7 k: i32 (let)
+  local +6:11 pair: i32 (const)
+  local +8:11 p: i32 (const)
+  callee +14:3 bytesPutDigits32 -> @nish.bytesPutDigits32
 module std/crypto/hkdf.ts [package nish]
 import HmacSha256 from "nish/crypto/hmac" -> struct HmacSha256
 import HmacSha256Scratch from "nish/crypto/hmac" -> struct HmacSha256Scratch
@@ -3426,22 +3488,28 @@ function hkdfSha384Secret(salt: u8[], ikm: Secret<u8[]>, info: u8[], length: i32
   local +1:9 okm: Secret<u8[]> | null (const)
   callee +1:36 hkdfExpandSha384Secret -> @nish.hkdfExpandSha384Secret
   callee +2:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+function hkdfLabelAscii(label: string): boolean -> @nish.hkdfLabelAscii
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:12 k: i32 (let)
 function hkdfLabelOrNull(label: string, context: u8[], length: i32): u8[] | null -> @nish.hkdfLabelOrNull
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.hkdfAppend nish.hkdfPut nish_str_concat
+  escaping: label
+  calls: nish.hkdfAppend nish.hkdfLabelAscii nish.hkdfPut nish_str_concat
   pointer context: size=0 writesThrough=false captured=false passedTo=nish.hkdfAppend#2
   stackSites=0 stackLocals=0
-  local +0:9 full: string (const)
-  local +1:9 fullLength: i32 (const)
-  local +2:9 contextLength: i32 (const)
-  local +5:9 out: u8[] (const)
-  local +6:7 p: i32 (let)
-  callee +6:16 hkdfPut -> @nish.hkdfPut
-  callee +7:7 hkdfPut -> @nish.hkdfPut
-  callee +8:7 hkdfPut -> @nish.hkdfPut
-  local +9:12 k: i32 (let)
-  callee +13:7 hkdfPut -> @nish.hkdfPut
-  callee +14:3 hkdfAppend -> @nish.hkdfAppend
+  callee +0:6 hkdfLabelAscii -> @nish.hkdfLabelAscii
+  local +4:9 full: string (const)
+  local +5:9 fullLength: i32 (const)
+  local +6:9 contextLength: i32 (const)
+  local +9:9 out: u8[] (const)
+  local +10:7 p: i32 (let)
+  callee +10:16 hkdfPut -> @nish.hkdfPut
+  callee +11:7 hkdfPut -> @nish.hkdfPut
+  callee +12:7 hkdfPut -> @nish.hkdfPut
+  local +13:12 k: i32 (let)
+  callee +17:7 hkdfPut -> @nish.hkdfPut
+  callee +18:3 hkdfAppend -> @nish.hkdfAppend
 function hkdfExpandLabelSha256(prk: u8[], label: string, context: u8[], length: i32): u8[] | null -> @nish.hkdfExpandLabelSha256 [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.hkdfExpandSha256
@@ -3643,16 +3711,17 @@ function hkdfExpandLabelInto(s: HkdfScratch, hash: HkdfHash, prk: u8[], label: s
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.hkdfLabelInto
   escaping: at contextLen contextOff hash label length
-  calls: nish.hkdfExpandWindow nish.hkdfHashLength nish.hkdfLabelInto
+  calls: nish.hkdfExpandWindow nish.hkdfHashLength nish.hkdfLabelAscii nish.hkdfLabelInto
   pointer s: size=40 writesThrough=false captured=false passedTo=nish.hkdfLabelInto#0 nish.hkdfExpandWindow#0
   pointer prk: size=0 writesThrough=false captured=false passedTo=nish.hkdfExpandWindow#2
   pointer context: size=0 writesThrough=false captured=false passedTo=nish.hkdfLabelInto#2
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.hkdfExpandWindow#5
   stackSites=0 stackLocals=0
-  callee +0:25 hkdfHashLength -> @nish.hkdfHashLength
-  local +6:9 p: i32 (const)
-  callee +6:18 hkdfLabelInto -> @nish.hkdfLabelInto
-  callee +7:10 hkdfExpandWindow -> @nish.hkdfExpandWindow
+  callee +0:6 hkdfLabelAscii -> @nish.hkdfLabelAscii
+  callee +5:25 hkdfHashLength -> @nish.hkdfHashLength
+  local +11:9 p: i32 (const)
+  callee +11:18 hkdfLabelInto -> @nish.hkdfLabelInto
+  callee +12:10 hkdfExpandWindow -> @nish.hkdfExpandWindow
 function tryHkdfExpandLabelInto(s: HkdfScratch, hash: HkdfHash, prk: u8[], label: string, context: u8[], contextOff: i32, contextLen: i32, out: u8[], at: i32, length: i32): boolean -> @nish.tryHkdfExpandLabelInto [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.hkdfExpandLabelInto
@@ -8676,7 +8745,7 @@ function quicWorkerMark(config: QuicServerConfig, cid: u8[]): void -> @nish.quic
   stackSites=0 stackLocals=0
   local -2:9 k: i32 (const)
   callee -2:18 quicWorkerByte -> @nish.quicWorkerByte
-function quicConnConfigFits(config: QuicServerConfig): boolean -> @nish.quicConnConfigFits
+function quicConnConfigFits(config: QuicServerConfig): boolean -> @nish.quicConnConfigFits [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer config: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -13668,7 +13737,7 @@ function TlsServer.masterSecretStep(this: TlsServer, pool: TlsSecretPool): void 
   callee +17:5 TlsTranscript.hashInto -> @nish.TlsTranscript.hashInto
   callee +18:5 TlsServer.deriveInto -> @nish.TlsServer.deriveInto
 function TlsServer.issue(this: TlsServer, key: Secret<u8[]>, info: TlsTicketKeyInfo, now: i64): boolean -> @nish.TlsServer.issue [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: now
   calls: nish.TlsServer.wipeResumption nish.TlsServer.writeTicket
@@ -13693,21 +13762,21 @@ function TlsServer.resumptionPsk(this: TlsServer): boolean -> @nish.TlsServer.re
   local -9:11 derived: boolean (const)
   callee -9:30 tlsResumptionPskInto -> @nish.tlsResumptionPskInto
 function TlsServer.writeTicket(this: TlsServer, key: Secret<u8[]>, info: TlsTicketKeyInfo, now: i64): boolean -> @nish.TlsServer.writeTicket [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
   escaping: now
-  calls: nish.TlsServer.resumptionPsk nish.tlsTicketSeal nish.tlsWriteNewSessionTicket nish_random_fill nish_wipe
+  calls: nish.TlsServer.resumptionPsk nish.tlsTicketSeal nish.tlsWriteNewSessionTicket nish_panic_index nish_random_fill nish_wipe
   pointer this: size=296 writesThrough=true captured=false passedTo=nish.TlsServer.resumptionPsk#0
   pointer key: size=8 writesThrough=false captured=false passedTo=nish.tlsTicketSeal#0
   pointer info: size=32 writesThrough=true captured=false passedTo=nish.tlsTicketSeal#1
-  stackSites=0 stackLocals=0
-  local -1:11 issuing: TlsTicketState (const)
-  callee +6:10 TlsServer.resumptionPsk -> @nish.TlsServer.resumptionPsk
-  local +10:11 length: i32 (const)
-  callee +10:25 tlsTicketSeal -> @nish.tlsTicketSeal
-  local +15:11 b: u8[] (const)
-  local +21:11 ageAdd: u32 (const)
-  callee +24:36 tlsWriteNewSessionTicket -> @nish.tlsWriteNewSessionTicket
+  stackSites=1 stackLocals=0
+  local -1:11 b: u8[] (const)
+  local +7:11 issuing: TlsTicketState (const)
+  callee +14:10 TlsServer.resumptionPsk -> @nish.TlsServer.resumptionPsk
+  local +18:11 length: i32 (const)
+  callee +18:25 tlsTicketSeal -> @nish.tlsTicketSeal
+  local +23:11 ageAdd: u32 (const)
+  callee +26:36 tlsWriteNewSessionTicket -> @nish.tlsWriteNewSessionTicket
 function TlsServer.handleFinished(this: TlsServer, length: i32): i32 -> @nish.TlsServer.handleFinished [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -21319,14 +21388,15 @@ function TlsTicketState.expiresAt(this: TlsTicketState): i64 -> @nish.TlsTicketS
   pointer this: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 tlsTicketAdd -> @nish.tlsTicketAdd
-function tlsTicketKeyDraw(info: TlsTicketKeyInfo, now: i64): Secret<u8[]> -> @nish.tlsTicketKeyDraw [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
+function tlsTicketKeyDraw(info: TlsTicketKeyInfo, now: i64): Secret<u8[]> | null -> @nish.tlsTicketKeyDraw [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: now
   calls: nish.secret$arr.u8 nish_random_fill
   pointer info: size=32 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local -2:9 key: u8[] (const)
+  stackSites=2 stackLocals=0
+  local -5:9 id: u8[] (const)
+  local -4:9 key: u8[] (const)
   callee +3:10 secret<u8[]> -> @nish.secret$arr.u8
 function tlsTicketKeyDue(info: TlsTicketKeyInfo, now: i64): boolean -> @nish.tlsTicketKeyDue [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -21424,19 +21494,19 @@ function tlsTicketSeal(key: Secret<u8[]>, info: TlsTicketKeyInfo, state: TlsTick
   pointer info: size=32 writesThrough=true captured=false passedTo=nish.tlsTicketKeySeals#0
   pointer state: size=56 writesThrough=true captured=false passedTo=nish.tlsTicketPlainLength#0 nish.tlsTicketSize#0
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.tlsTicketCopy#0 nish.tlsTicketCopy#0
-  stackSites=0 stackLocals=0
-  local -52:9 plainLength: i32 (const)
-  callee -52:28 tlsTicketPlainLength -> @nish.tlsTicketPlainLength
-  local -51:9 size: i32 (const)
-  callee -51:21 tlsTicketSize -> @nish.tlsTicketSize
-  local -50:9 nameLength: i32 (const)
-  local -49:9 pskLength: i32 (const)
-  local -48:9 id: u8[] (const)
-  callee -44:6 tlsTicketKeySeals -> @nish.tlsTicketKeySeals
-  local -32:9 _scope: i64 (const)
-  local -31:9 head: i32 (const)
-  local -30:9 input: u8[] (const)
-  local -29:9 nonce: u8[] (const)
+  stackSites=1 stackLocals=0
+  local -54:9 plainLength: i32 (const)
+  callee -54:28 tlsTicketPlainLength -> @nish.tlsTicketPlainLength
+  local -53:9 size: i32 (const)
+  callee -53:21 tlsTicketSize -> @nish.tlsTicketSize
+  local -52:9 nameLength: i32 (const)
+  local -51:9 pskLength: i32 (const)
+  local -50:9 id: u8[] (const)
+  callee -46:6 tlsTicketKeySeals -> @nish.tlsTicketKeySeals
+  local -34:9 _scope: i64 (const)
+  local -33:9 head: i32 (const)
+  local -32:9 input: u8[] (const)
+  local -31:9 nonce: u8[] (const)
   local -27:9 nameAt: i32 (const)
   local -26:9 pskAt: i32 (const)
   local -23:9 filled: boolean (const)

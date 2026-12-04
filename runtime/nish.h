@@ -275,6 +275,13 @@ void nish_write(const nish_str *s, int32_t fd, bool newline);
    newline on stderr, then `exit(1)`. Only the first panic of a process prints;
    a thread that panics after it parks until that exit (`nish_panic_claim`). */
 __attribute__((noreturn)) void nish_panic(const nish_str *s);
+/* `r.expect(message)` on an `Err` with a text or an `Error` (WP67 S4):
+   `message: <link 0>` and a `caused by: <link n>` line per further link, on
+   stderr from the stack, then `exit(1)`. `text` is a `string` or enum error's
+   text and `head` null, or `head` is the first link; `failure_tag` is
+   `Failure`'s class tag. */
+__attribute__((noreturn)) void nish_panic_chain(const nish_str *msg, const nish_str *text,
+                                                const void *head, const void *failure_tag);
 /* Called by every panic path before it prints: answers for the first caller
    and parks every later one forever. Without threads no second caller can
    exist, so it is empty there. */
@@ -456,15 +463,18 @@ void nish_aes_ctr(const nish_array *rk, int32_t rounds, const nish_array *j0, co
 void nish_aes_ghash(nish_array *y, uint64_t hHi, uint64_t hLo, const nish_array *rk, const nish_array *data,
                     int32_t length);
 /* ---- SHA-256 on the CPU's SHA instructions --------------------------------
- * runtime/runtime-sha256.c: SHA-NI on x86-64, the ARMv8 SHA-256 instructions
- * on AArch64. The compiler calls the kernel in place of std/crypto/sha256.ts's
- * private `sha256Compress`, behind `nish_sha256_hw`, and calls the Nish
- * function itself when either answers 0. Constant time in the state and the
- * block. */
-/* 1 when this process runs the kernel, 0 when it runs the Nish code. Resolved
-   on the first call and fixed from then on: `NISH_SHA256=soft` pins 0; unset,
-   `hw` or any other value is the best this machine has, read on that call from
-   CPUID (leaf 7's SHA, leaf 1's SSE4.1 and SSSE3), AArch64 Linux's AT_HWCAP
+ * runtime/runtime-sha256.c: SHA-NI on x86-64, or AVX2 and BMI2 on an x86-64
+ * without SHA-NI, and the ARMv8 SHA-256 instructions on AArch64. The compiler
+ * calls the kernel in place of std/crypto/sha256.ts's private `sha256Compress`,
+ * behind `nish_sha256_hw`, and calls the Nish function itself when either
+ * answers 0. Constant time in the state and the block. */
+/* 1 when this process runs a kernel, 0 when it runs the Nish code. Resolved on
+   the first call and fixed from then on: `NISH_SHA256=soft` pins 0;
+   `NISH_SHA256=avx2` pins the AVX2 body where the CPU has AVX2 and BMI2, and 0
+   where it does not (a test switch, to run that body on SHA-NI hardware);
+   unset, `hw` or any other value is the best this machine has, read on that
+   call from CPUID (leaf 7's SHA with leaf 1's SSE4.1 and SSSE3, else leaf 7's
+   AVX2, BMI1 and BMI2 with XCR0's SSE and AVX state), AArch64 Linux's AT_HWCAP
    (SHA2) or macOS's `hw.optional.arm.FEAT_SHA256`. Always 0 on other targets,
    wasm32 among them. */
 int32_t nish_sha256_hw(void);
@@ -472,7 +482,9 @@ int32_t nish_sha256_hw(void);
    value h[0..8) (u32[]); 1 when it ran. Answers 0 and writes nothing unless
    h.len >= 8, w.len >= 64 and 0 <= at <= src.len - 64, `sha256Compress`'s
    guard, so the caller's fallback panics as the Nish function does. `w` (u32[],
-   the message schedule the Nish code fills) is neither read nor written. */
+   the message schedule the Nish code fills) is never read; the SHA-NI and ARMv8
+   bodies leave it alone and the AVX2 body writes W + K for the 64 rounds into
+   w[0..64), as the Nish code writes W there. */
 int32_t nish_sha256_compress(nish_array *h, const nish_array *w, const nish_array *src, int32_t at);
 /* ---- ChaCha20 on vectors ----------------------------------------------------
  * runtime/runtime-chacha20.c: eight blocks at once on AVX2 and four in 128-bit
@@ -777,15 +789,12 @@ int64_t nish_wall_clock_nanos(void);
  * certificate means, not for measuring an interval. */
 double nish_date_now(void);
 /* `crypto.getRandomValues(bytes)`: fills `bytes->len` bytes from the kernel's
- * CSPRNG (`getrandom` on Linux, `getentropy` elsewhere). More than 65,536
- * bytes, the Web API's limit for one call, and a failing entropy source both
- * print a message and exit 1; nothing weaker is ever substituted. */
-void nish_random_fill(nish_array *bytes);
-/* `crypto.tryGetRandomValues(bytes)`: the same fill from the same source, but
- * where `nish_random_fill` exits it answers false (more than 65,536 bytes, or
- * a failing source, which may leave a prefix written); true when every byte
- * was filled. It never exits. */
-bool nish_random_try_fill(nish_array *bytes);
+ * CSPRNG (`getrandom` on Linux, `getentropy` elsewhere) and answers 0, or a
+ * positive errno: 22 (`EINVAL`) for more than 65,536 bytes, the Web API's
+ * limit for one call, and the source's own errno when it fails, which may
+ * leave a prefix written. Nothing weaker is ever substituted, and it never
+ * exits. */
+int32_t nish_random_fill(nish_array *bytes);
 /* `statMtimeSync(path)`: the modification time in milliseconds with its
  * sub-millisecond fraction, computed as Node's `mtimeMs` is, or NaN when
  * `stat` fails. Follows a symbolic link. */

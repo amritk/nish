@@ -10,24 +10,26 @@ function hex(b: u8[]): string -> @hex
   local +0:9 parts: string[] (const)
   local +1:14 x: u8 (const)
   local +2:11 v: i32 (const)
-function draw(into: u8[]): void -> @draw
+function draw(into: u8[]): boolean -> @draw
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:3
+  sharedWrite: +0:39
   calls: nish_random_fill
   pointer into: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via draw
   calls: draw hex nish_arena_mark nish_arena_release nish_print nish_random_fill nish_str_eq nish_str_from_f64
-  stackSites=4 stackLocals=4
+  stackSites=5 stackLocals=2
   local +0:9 a: u8[] (const)
   local +1:9 b: u8[] (const)
-  callee +2:3 draw -> @draw
-  callee +4:15 hex -> @hex
-  callee +4:26 hex -> @hex
+  local +2:9 drew: boolean (const)
+  callee +2:16 draw -> @draw
+  local +3:9 filled: Result<u8[], i32> (const)
+  callee +4:58 hex -> @hex
+  callee +4:69 hex -> @hex
   local +5:9 empty: u8[] (const)
-  local +8:9 most: u8[] (const)
-  local +11:9 key: u8[] (const)
-  callee +15:17 hex -> @hex
-  callee +16:17 hex -> @hex
+  local +7:9 most: u8[] (const)
+  local +9:9 key: u8[] (const)
+  callee +12:17 hex -> @hex
+  callee +13:17 hex -> @hex

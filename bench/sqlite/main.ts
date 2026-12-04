@@ -1,6 +1,6 @@
 // The challenge's three queries through `nish/sqlite`, `count` calls each:
 //
-//   main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|insert|insert-txn> <db> <count>
+//   main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|walk-*[-wide]|notes|notesview|insert|insert-txn> <db> <count>
 //
 // `bench/sqlite/run.mjs` builds it with `--link` (the speed profile) and runs
 // it beside `twin.c`, the same loop written against SQLite's own API. Each
@@ -31,6 +31,31 @@
 //   columns read by one `Cursor.readRow` call instead of one call a column,
 //   the column lists chosen by `selectRow` once, before the timed loop; the
 //   likes count still reads its key with `columnI64`.
+// - walk-*: N consecutive posts read by rowid on one cursor over `posts`,
+//   opened once on one read transaction before the timed loop. N is FEED
+//   (20), or WIDE (5,000) for each `-wide` form; call i starts 7,919 rows on
+//   from call i - 1's start, so the calls spread over the table. The six ways:
+//   walk-next (one `seekRowid` to the first row, then `next` and `rowid` a
+//   row), walk-next-rowid (the seek, then `nextRowid` a row), walk-previous
+//   and walk-previous-rowid (the same from the last row back), walk-seek-up
+//   (`seekRowid` each id, ascending) and walk-seek-down (descending). Each
+//   adds the rowids it reads to the checksum, an order-free sum, so the six of
+//   a width print one line (docs/sqlite-cursor.md, "Reading consecutive
+//   rows"). Neither twin has a cursor path, and SQL's `WHERE id >= ? LIMIT N`
+//   is a statement step a row, not any of these, so twin.c has no walk-*.
+// - notes: the record walk, on a database `twin notes-seed` makes (small,
+//   KB-sized or overflowing rows): one cursor on the notes table, opened
+//   before the timed loop; a call seeks a random id and reads 20 consecutive
+//   rows, each with one `Cursor.record` call, decoding the fields it folds
+//   with its own walk of the record header (NoteRecord). std/sqlite.ts's
+//   RowRecord.read reads its record with the same `Cursor.record` call, grown
+//   and retried the same way, so where this walk's instructions go is where
+//   RowRecord's go. twin.c's `notes` reads the same rows with
+//   `id >= ? ORDER BY id LIMIT 20`, inside one read transaction as this side's
+//   beginRead.
+// - notesview: the notes walk with one `Cursor.withRecord` call a row in
+//   place of `Cursor.record`: the same header walk reads the record SQLite
+//   holds, with no copy into the walk's buffer. twin.c runs it as `notes`.
 // - insert: `INSERT … RETURNING id, created_at` in autocommit, WAL with
 //   `synchronous=NORMAL`; `insert-txn` the same calls inside one transaction,
 //   which tells a call's cost from its commit's.
@@ -113,7 +138,7 @@ class Fold {
    * span's end is checked once, so the loop tests one bound per byte, as
    * `bytes`'s does.
    */
-  span(text: u8[], at: i32, n: i32): void {
+  span(text: readonly u8[], at: i32, n: i32): void {
     const len: i32 = toI32(text.length)
     const start: i32 = at < 0 ? 0 : at
     const end: i32 = at >= 0 && n >= 0 && n <= len - at ? at + n : start
@@ -296,6 +321,193 @@ const walkFeedCounted = (
   return ok ? rows : -1
 }
 
+/** The rows a notes walk reads from its random start: twin.c's NOTES_RUN. */
+const NOTES_RUN: i32 = 20
+/** The notes table's fields, in its record: id (NULL), user_id, score, title, body, created_at. */
+const NOTE_FIELDS: i32 = 6
+
+/**
+ * One notes row read with `Cursor.record` and decoded here, by a walk of
+ * SQLite's record header (https://sqlite.org/fileformat2.html#record_format):
+ * the header's length, then a serial type per field, each a varint; the
+ * fields' bytes follow the header in order. The id is the row's key and
+ * reads as NULL in the record, so it is `rowid()`.
+ */
+class NoteRecord {
+  buf: u8[]
+  /** The next byte the varint reader reads. */
+  at: i32 = 0
+  /** Set when a varint runs past the header or a field past the record. */
+  bad: boolean = false
+  /** Each field's serial type and offset in `buf`. */
+  types: u64[]
+  offsets: i32[]
+
+  constructor() {
+    this.buf = new Array<u8>(256)
+    this.types = new Array<u64>(NOTE_FIELDS)
+    this.offsets = new Array<i32>(NOTE_FIELDS)
+  }
+
+  /** The varint of `buf` at `at`, whose bytes end before `end`; `at` moves past it. */
+  varint(buf: readonly u8[], end: i32): u64 {
+    let v: u64 = 0
+    for (let k: i32 = 0; k < 9; k += 1) {
+      const at: i32 = this.at
+      if (at < 0 || at >= end || at >= toI32(buf.length)) {
+        this.bad = true
+        return 0
+      }
+      const b: u64 = toU64(buf[at])
+      this.at = at + 1
+      if (k === 8) {
+        // The ninth byte gives all eight of its bits.
+        return (v << 8) | b
+      }
+      v = (v << 7) | (b & 0x7f)
+      if (b < 0x80) {
+        return v
+      }
+    }
+    return v
+  }
+
+  /**
+   * The current row read and folded as twin.c's fold_note folds it: id,
+   * user_id, the score's eight bytes as two big-endian words, title,
+   * created_at, then body's length, its first 16 bytes and its last 16.
+   *
+   * @returns false when the read failed or the record is not a note's.
+   */
+  read(cur: Cursor, f: Fold): boolean {
+    let r = cur.record(this.buf)
+    if (r.isOk() && r.value > toI32(this.buf.length)) {
+      this.buf = new Array<u8>(r.value)
+      r = cur.record(this.buf)
+    }
+    if (r.isErr() || r.value > toI32(this.buf.length)) {
+      return false
+    }
+    return this.decode(this.buf, r.value, cur.rowid(), f)
+  }
+
+  /**
+   * The `n` bytes of a note's record in `buf`, its row's id `id`, folded.
+   *
+   * @returns false when the record is not a note's.
+   */
+  decode(buf: readonly u8[], n: i32, id: i64, f: Fold): boolean {
+    this.bad = false
+    this.at = 0
+    const header: u64 = this.varint(buf, n)
+    if (this.bad || header > toU64(n)) {
+      return false
+    }
+    const end: i32 = toI32(header)
+    // A field's offset is the header's end plus every earlier field's size.
+    let off: i64 = toI64(end)
+    for (let c: i32 = 0; c < NOTE_FIELDS; c += 1) {
+      const t: u64 = this.varint(buf, end)
+      if (this.bad || t === 10 || t === 11) {
+        return false
+      }
+      this.types[c] = t
+      this.offsets[c] = toI32(off)
+      off += serialSize(t)
+      if (off > toI64(n)) {
+        return false
+      }
+    }
+    const types: u64[] = this.types
+    const offsets: i32[] = this.offsets
+    f.add(toU32(id))
+    // user_id: an integer of 1 to 8 bytes, or the constant 0 or 1.
+    f.add(toU32(intAt(buf, offsets[1], types[1])))
+    // score: a float, its eight bytes big-endian.
+    if (types[2] !== 7) {
+      return false
+    }
+    f.add(be32(buf, offsets[2]))
+    f.add(be32(buf, offsets[2] + 4))
+    if (!isText(types[3]) || !isText(types[4]) || !isText(types[5])) {
+      return false
+    }
+    f.span(buf, offsets[3], toI32(serialSize(types[3])))
+    f.span(buf, offsets[5], toI32(serialSize(types[5])))
+    const body: i32 = toI32(serialSize(types[4]))
+    f.add(toU32(body))
+    f.span(buf, offsets[4], body < 16 ? body : 16)
+    // The last 16 bytes too, which an overflow record keeps on its last page.
+    f.span(buf, body < 16 ? offsets[4] : offsets[4] + body - 16, body < 16 ? body : 16)
+    return true
+  }
+
+  /**
+   * The current row folded as `read` folds it, from the record SQLite holds,
+   * lent by `Cursor.withRecord` and read in place: no copy. The rowid is read
+   * first, since every other cursor call answers MISUSE while the record is lent.
+   * It sits after `decode`: the checker follows the view into a method only
+   * through calls it has already bound, so `decode`'s body must be checked first.
+   *
+   * @returns false when the read failed or the record is not a note's.
+   */
+  readView(cur: Cursor, f: Fold): boolean {
+    const id: i64 = cur.rowid()
+    const rec: NoteRecord = this
+    const r = cur.withRecord((view: readonly u8[]): boolean => rec.decode(view, toI32(view.length), id, f))
+    return r.isOk() && r.value
+  }
+}
+
+/** A serial type's size in bytes: 0 to 9 by the table, then a BLOB's or TEXT's length. */
+const serialSize = (t: u64): i64 => {
+  if (t >= 12) {
+    // Even N is a BLOB of (N - 12) / 2 bytes, odd N TEXT of (N - 13) / 2.
+    return toI64((t - 12) >> 1)
+  }
+  if (t === 5) {
+    return 6
+  }
+  if (t === 6 || t === 7) {
+    return 8
+  }
+  if (t >= 1 && t <= 4) {
+    return toI64(t)
+  }
+  return 0
+}
+
+/** True for a TEXT serial type: odd and at least 13. */
+const isText = (t: u64): boolean => t >= 13 && (t & 1) === 1
+
+/** The four bytes at `at` as a big-endian word. */
+const be32 = (buf: readonly u8[], at: i32): u32 =>
+  (toU32(buf[at]) << 24) | (toU32(buf[at + 1]) << 16) | (toU32(buf[at + 2]) << 8) | toU32(buf[at + 3])
+
+/**
+ * An integer field of serial type `t` at `at`: 1 to 6 a big-endian two's
+ * complement integer of 1, 2, 3, 4, 6 or 8 bytes, 8 and 9 the constants 0
+ * and 1, anything else 0.
+ */
+const intAt = (buf: readonly u8[], at: i32, t: u64): i64 => {
+  if (t === 9) {
+    return 1
+  }
+  if (t < 1 || t > 6) {
+    return 0
+  }
+  const width: i32 = toI32(serialSize(t))
+  let v: u64 = 0
+  for (let k: i32 = 0; k < width; k += 1) {
+    v = (v << 8) | toU64(buf[at + k])
+  }
+  if (width < 8 && v >> toU64(width * 8 - 1) === 1) {
+    // Negative: the bits above the field's width are ones.
+    v = v | (~toU64(0) << toU64(width * 8))
+  }
+  return toI64(v)
+}
+
 /**
  * One feed call through cursors, as a request makes it: `beginRead`, open the
  * four cursors, walk them, `endRead`, which closes them. Answers the rows
@@ -319,10 +531,117 @@ const feedByCursors = (db: Database, f: Fold): i32 => {
   return rows
 }
 
+/** The rows a walk-*-wide call reads. */
+const WIDE: i32 = 5000
+/** The walks, each also run `-wide`. */
+const WALK_COUNT: i32 = 6
+
+/**
+ * `mode`'s walk, in the order `walkOnce` numbers them (walk-next,
+ * walk-next-rowid, walk-previous, walk-previous-rowid, walk-seek-up,
+ * walk-seek-down), plus WALK_COUNT for its -wide form; -1 for no walk.
+ */
+const walkMode = (mode: string): i32 => {
+  const names: string[] = [
+    "walk-next",
+    "walk-next-rowid",
+    "walk-previous",
+    "walk-previous-rowid",
+    "walk-seek-up",
+    "walk-seek-down",
+  ]
+  for (let k: i32 = 0; k < names.length; k += 1) {
+    if (mode === names[k]) {
+      return k
+    }
+    if (mode === `${names[k]}-wide`) {
+      return k + WALK_COUNT
+    }
+  }
+  return -1
+}
+
+/**
+ * The first rowid of call `i`'s walk of `n` posts: calls start 7,919 rows
+ * apart, wrapping in POSTS, so consecutive calls do not reread one page.
+ */
+const walkStart = (i: i32, n: i32): i64 => ((toI64(i) * 7919) % toI64(POSTS - n)) + 1
+
+/**
+ * One walk call: posts `s` to `s + n - 1` read by walk `k` (`walkMode`'s
+ * number), each rowid added to `f.sum`. Every walk reads the same rowids, and
+ * addition does not care about their order, so every walk of a width prints
+ * one line. Answers the rows read, or -1 when a step or seek misses.
+ */
+const walkOnce = (k: i32, posts: Cursor, s: i64, n: i32, f: Fold): i32 => {
+  // Each walk is its own loop: no row branches on k.
+  const e: i64 = s + toI64(n) - 1
+  let sum: u32 = f.sum
+  if (k < 4) {
+    // A step walk: one seek to its first row, then n - 1 steps.
+    const at = posts.seekRowid(k < 2 ? s : e)
+    if (at.isErr() || !at.value) {
+      return -1
+    }
+    sum = sum + toU32(k < 2 ? s : e)
+  }
+  if (k === 0) {
+    for (let j: i32 = 1; j < n; j += 1) {
+      const r = posts.next()
+      if (r.isErr() || !r.value) {
+        return -1
+      }
+      sum = sum + toU32(posts.rowid())
+    }
+  } else if (k === 1) {
+    for (let j: i32 = 1; j < n; j += 1) {
+      const r = posts.nextRowid()
+      if (r.isErr()) {
+        return -1
+      }
+      sum = sum + toU32(r.value)
+    }
+  } else if (k === 2) {
+    for (let j: i32 = 1; j < n; j += 1) {
+      const r = posts.previous()
+      if (r.isErr() || !r.value) {
+        return -1
+      }
+      sum = sum + toU32(posts.rowid())
+    }
+  } else if (k === 3) {
+    for (let j: i32 = 1; j < n; j += 1) {
+      const r = posts.previousRowid()
+      if (r.isErr()) {
+        return -1
+      }
+      sum = sum + toU32(r.value)
+    }
+  } else if (k === 4) {
+    for (let id: i64 = s; id <= e; id += 1) {
+      const at = posts.seekRowid(id)
+      if (at.isErr() || !at.value) {
+        return -1
+      }
+      sum = sum + toU32(id)
+    }
+  } else {
+    for (let id: i64 = e; id >= s; id -= 1) {
+      const at = posts.seekRowid(id)
+      if (at.isErr() || !at.value) {
+        return -1
+      }
+      sum = sum + toU32(id)
+    }
+  }
+  f.sum = sum
+  return n
+}
+
 export const main = (): number => {
   if (toI32(process.argv.length) !== 4) {
     console.error(
-      "usage: main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|insert|insert-txn> <db> <count>"
+      "usage: main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|walk-*[-wide]|notes|notesview|insert|insert-txn> <db> <count>"
     )
     return 2
   }
@@ -456,6 +775,84 @@ export const main = (): number => {
         }
       }
       t1 = monotonicNanos()
+    } else {
+      failed = count
+    }
+    if (db.endRead().isErr()) {
+      failed += 1
+    }
+  } else if (walkMode(mode) >= 0) {
+    const k: i32 = walkMode(mode)
+    const n: i32 = k >= WALK_COUNT ? WIDE : FEED
+    if (db.beginRead().isErr()) {
+      return 2
+    }
+    const posts = db.openCursor("posts", "id,user_id,body,created_at")
+    if (posts.isOk()) {
+      const walk: i32 = k % WALK_COUNT
+      t0 = monotonicNanos()
+      for (let i: i32 = 0; i < count; i += 1) {
+        const r = walkOnce(walk, posts.value, walkStart(i, n), n, f)
+        if (r < 0) {
+          failed += 1
+        } else {
+          rows += r
+        }
+      }
+      t1 = monotonicNanos()
+    } else {
+      failed = count
+    }
+    if (db.endRead().isErr()) {
+      failed += 1
+    }
+  } else if (mode === "notes" || mode === "notesview") {
+    // One read transaction and one cursor, opened before the timed loop; a
+    // call seeks a random id and reads NOTES_RUN consecutive rows, each with
+    // one `record` call (`notesview`: one `withRecord` call) and the header
+    // walk above.
+    const view: boolean = mode === "notesview"
+    if (db.beginRead().isErr()) {
+      return 2
+    }
+    const notes = db.openCursor("notes", "id,user_id,score,title,body,created_at")
+    if (notes.isOk()) {
+      const cur = notes.value
+      const rec = new NoteRecord()
+      // Untimed: the last id, which bounds the walks' starts.
+      const last = cur.last()
+      const total: i64 = last.isOk() && last.value ? cur.rowid() : 0
+      if (total >= toI64(NOTES_RUN)) {
+        const starts: u32 = toU32(total - toI64(NOTES_RUN) + 1)
+        let x: u32 = 2463534242
+        t0 = monotonicNanos()
+        for (let i: i32 = 0; i < count; i += 1) {
+          x = x ^ (x << 13)
+          x = x ^ (x >> 17)
+          x = x ^ (x << 5)
+          const s = cur.seekRowid(toI64(x % starts) + 1)
+          let on: boolean = s.isOk() && s.value
+          if (!on) {
+            failed += 1
+          }
+          for (let k: i32 = 0; on && k < NOTES_RUN; k += 1) {
+            rows += 1
+            if (!(view ? rec.readView(cur, f) : rec.read(cur, f))) {
+              failed += 1
+            }
+            if (k + 1 < NOTES_RUN) {
+              const nx = cur.next()
+              on = nx.isOk() && nx.value
+              if (!on) {
+                failed += 1
+              }
+            }
+          }
+        }
+        t1 = monotonicNanos()
+      } else {
+        failed = count
+      }
     } else {
       failed = count
     }

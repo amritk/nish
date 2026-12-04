@@ -19947,6 +19947,767 @@ attributes #2 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 ```
 <!-- cookbook:end stmt-for-of -->
 
+### `implements Error` and `Failure.from`: an error is a class
+
+A user error class implements the builtin `Error` interface (`name`,
+`message`, `cause`), so `describe` takes any of them as a `%struct.Error*` and
+reads `name` and `message` as loads, with no dispatch. `Failure.from` is a call
+of the `std/failure.ts` template the checker routed it to
+(`@nish.failureWrap$en$FailureCode`), handed the code as the member's index
+(`i32 0`), the message, the visibility (`i1 false`, internal) and the
+module-relative call site as a string constant: no source text spells the last
+two, and the listing shows them as the call's operands.
+
+<!-- cookbook:begin err-error-base -->
+```ts
+class NotFound implements Error {
+  readonly name: string = "NotFound"
+  readonly message: string
+  readonly cause: Error | null = null
+  readonly id: i32
+
+  constructor(id: i32) {
+    this.message = "no such row"
+    this.id = id
+  }
+}
+
+const describe = (e: Error): string => `${e.name}: ${e.message}`
+
+const report = (id: i32): string => describe(new NotFound(id))
+
+const wrapped = (id: i32): Failure => Failure.from(new NotFound(id), FailureCode.Internal, "cannot load")
+```
+
+```llvm
+%struct.NotFound = type { i8*, i8*, %struct.Error*, i32 }
+%struct.Error = type { i8*, i8*, %struct.Error* }
+%struct.FailureField = type { i8*, i8* }
+%struct.PublicFailure = type { i8*, i8* }
+%struct.Failure$en$FailureCode = type { i8*, i8*, %struct.Error*, i8*, i8*, i8*, %struct.nish_array*, double, i1, i1, i32 }
+%struct.PlainError = type { i8*, i8*, %struct.Error* }
+%struct.nish_array = type { i64, i64, i8* }
+%struct.nish_arena = type { i8*, i64, i64, i8* }
+
+@.errname.NotFound = linkonce_odr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"NotFound\00" }, align 8
+@.str.0 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"no such row\00" }, align 8
+@.str.1 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c": \00" }, align 8
+@.str.2 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"cannot load\00" }, align 8
+@.str.3 = private unnamed_addr constant { i64, [38 x i8] } { i64 37, [38 x i8] c"docs/cookbook/err-error-base.ts:17:39\00" }, align 8
+@.errname.std.Failure = linkonce_odr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"Failure\00" }, align 8
+@.str.4 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"INTERNAL\00" }, align 8
+@.enumstr.FailureCode = private unnamed_addr constant [1 x i8*] [i8* bitcast ({ i64, [9 x i8] }* @.str.4 to i8*)], align 8
+@.errcode.FailureCode = linkonce_odr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"FailureCode\00" }, align 8
+@.str.5 = private unnamed_addr constant { i64, [1 x i8] } { i64 0, [1 x i8] c"\00" }, align 8
+@nish_arena = external global %struct.nish_arena, align 8
+
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #3
+declare noundef i64 @nish_arena_mark() #0
+declare noundef nonnull align 8 i8* @nish_arena_keep(i64 noundef, i8* noundef nonnull align 8) #0
+declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #1
+
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #4 {
+entry:
+  %size.p7 = add i64 %size, 7
+  %size.aligned = and i64 %size.p7, -8
+  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %off = load i64, i64* %off.ptr, align 8
+  %new.off = add i64 %off, %size.aligned
+  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
+  %cap = load i64, i64* %cap.ptr, align 8
+  %fits = icmp ule i64 %new.off, %cap
+  br i1 %fits, label %fast, label %slow
+
+fast:
+  store i64 %new.off, i64* %off.ptr, align 8
+  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %buf = load i8*, i8** %buf.ptr, align 8
+  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
+  ret i8* %obj
+
+slow:
+  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
+  ret i8* %grown
+}
+
+define internal void @NotFound.constructor(%struct.NotFound* noundef nonnull noalias align 8 dereferenceable(32) nocapture %this, i32 noundef %id) #0 {
+entry:
+  %0 = getelementptr inbounds %struct.NotFound, %struct.NotFound* %this, i32 0, i32 0
+  store i8* bitcast ({ i64, [9 x i8] }* @.errname.NotFound to i8*), i8** %0, align 8
+  %1 = getelementptr inbounds %struct.NotFound, %struct.NotFound* %this, i32 0, i32 2
+  store %struct.Error* null, %struct.Error** %1, align 8
+  %2 = getelementptr inbounds %struct.NotFound, %struct.NotFound* %this, i32 0, i32 1
+  store i8* bitcast ({ i64, [12 x i8] }* @.str.0 to i8*), i8** %2, align 8
+  %3 = getelementptr inbounds %struct.NotFound, %struct.NotFound* %this, i32 0, i32 3
+  store i32 %id, i32* %3, align 4
+  ret void
+}
+
+define internal noundef nonnull align 8 i8* @describe(%struct.Error* noundef nonnull readonly align 8 dereferenceable(24) nocapture %e) #1 {
+entry:
+  %0 = getelementptr inbounds %struct.Error, %struct.Error* %e, i32 0, i32 0
+  %1 = load i8*, i8** %0, align 8
+  %2 = call i8* @nish_str_concat(i8* %1, i8* bitcast ({ i64, [3 x i8] }* @.str.1 to i8*))
+  %3 = getelementptr inbounds %struct.Error, %struct.Error* %e, i32 0, i32 1
+  %4 = load i8*, i8** %3, align 8
+  %5 = call i8* @nish_str_concat(i8* %2, i8* %4)
+  ret i8* %5
+}
+
+define internal noundef nonnull align 8 i8* @report(i32 noundef %id) #1 {
+entry:
+  %NotFound.obj = alloca %struct.NotFound, align 8
+  call void @NotFound.constructor(%struct.NotFound* %NotFound.obj, i32 %id)
+  %0 = bitcast %struct.NotFound* %NotFound.obj to %struct.Error*
+  %1 = call i64 @nish_arena_mark()
+  %2 = call i8* @describe(%struct.Error* %0)
+  %3 = call i8* @nish_arena_keep(i64 %1, i8* %2)
+  ret i8* %3
+}
+
+define internal noundef nonnull align 8 dereferenceable(72) %struct.Failure$en$FailureCode* @wrapped(i32 noundef %id) #0 {
+entry:
+  %0 = call i8* @nish_alloc_struct(i64 32)
+  %1 = bitcast i8* %0 to %struct.NotFound*
+  call void @NotFound.constructor(%struct.NotFound* %1, i32 %id)
+  %2 = bitcast %struct.NotFound* %1 to %struct.Error*
+  %3 = call %struct.Failure$en$FailureCode* @nish.failureWrap$en$FailureCode(%struct.Error* %2, i32 0, i8* bitcast ({ i64, [12 x i8] }* @.str.2 to i8*), i1 false, i8* bitcast ({ i64, [38 x i8] }* @.str.3 to i8*))
+  ret %struct.Failure$en$FailureCode* %3
+}
+
+define internal void @nish.Failure$en$FailureCode.constructor(%struct.Failure$en$FailureCode* noundef nonnull noalias align 8 dereferenceable(72) nocapture %this, i32 noundef %code, i8* noundef nonnull noalias readonly align 8 %message, %struct.Error* noundef align 8 %cause, i1 noundef zeroext %shown, i8* noundef nonnull noalias readonly align 8 %location, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) %context, i1 noundef zeroext %timed, double noundef %time) #0 {
+entry:
+  %0 = getelementptr inbounds %struct.Failure$en$FailureCode, %struct.Failure$en$FailureCode* %this, i32 0, i32 0
+  store i8* bitcast ({ i64, [8 x i8] }* @.errname.std.Failure to i8*), i8** %0, align 8
+  %1 = getelementptr inbounds %struct.Failure$en$FailureCode, %struct.Failure$en$FailureCode* %this, i32 0, i32 1
+  store i8* %message, i8** %1, align 8
+  %2 = getelementptr inbounds %struct.Failure$en$FailureCode, %struct.Failure$en$FailureCode* %this, i32 0, i32 2
+  store %struct.Error* %cause, %struct.Error** %2, align 8
+  %3 = sext i32 %code to i64
+  %4 = getelementptr inbounds [1 x i8*], [1 x i8*]* @.enumstr.FailureCode, i64 0, i64 %3
+  %5 = load i8*, i8** %4, align 8
+  %6 = getelementptr inbounds %struct.Failure$en$FailureCode, %struct.Failure$en$FailureCode* %this, i32 0, i32 3
+  store i8* %5, i8** %6, align 8
+  %7 = getelementptr inbounds %struct.Failure$en$FailureCode, %struct.Failure$en$FailureCode* %this, i32 0, i32 4
+  store i8* bitcast ({ i64, [12 x i8] }* @.errcode.FailureCode to i8*), i8** %7, align 8
+  %8 = getelementptr inbounds %struct.Failure$en$FailureCode, %struct.Failure$en$FailureCode* %this, i32 0, i32 5
+  store i8* %location, i8** %8, align 8
+  %9 = getelementptr inbounds %struct.Failure$en$FailureCode, %struct.Failure$en$FailureCode* %this, i32 0, i32 6
+  store %struct.nish_array* %context, %struct.nish_array** %9, align 8
+  %10 = getelementptr inbounds %struct.Failure$en$FailureCode, %struct.Failure$en$FailureCode* %this, i32 0, i32 7
+  store double %time, double* %10, align 8
+  %11 = getelementptr inbounds %struct.Failure$en$FailureCode, %struct.Failure$en$FailureCode* %this, i32 0, i32 8
+  store i1 %shown, i1* %11, align 1
+  %12 = getelementptr inbounds %struct.Failure$en$FailureCode, %struct.Failure$en$FailureCode* %this, i32 0, i32 9
+  store i1 %timed, i1* %12, align 1
+  %13 = getelementptr inbounds %struct.Failure$en$FailureCode, %struct.Failure$en$FailureCode* %this, i32 0, i32 10
+  store i32 %code, i32* %13, align 4
+  ret void
+}
+
+define internal noundef nonnull align 8 dereferenceable(72) %struct.Failure$en$FailureCode* @nish.failureWrap$en$FailureCode(%struct.Error* noundef nonnull align 8 dereferenceable(24) %cause, i32 noundef %code, i8* noundef nonnull noalias readonly align 8 %message, i1 noundef zeroext %shown, i8* noundef nonnull noalias readonly align 8 %location) #0 {
+entry:
+  %0 = call i8* @nish_alloc_struct(i64 72)
+  %1 = bitcast i8* %0 to %struct.Failure$en$FailureCode*
+  %2 = call i8* @nish_alloc_struct(i64 24)
+  %3 = bitcast i8* %2 to %struct.nish_array*
+  %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 0
+  store i64 0, i64* %4, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %5 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 1
+  store i64 0, i64* %5, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %6 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 2
+  store i8* null, i8** %6, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  call void @nish.Failure$en$FailureCode.constructor(%struct.Failure$en$FailureCode* %1, i32 %code, i8* %message, %struct.Error* %cause, i1 %shown, i8* %location, %struct.nish_array* %3, i1 false, double 0x0000000000000000)
+  ret %struct.Failure$en$FailureCode* %1
+}
+
+define internal noundef nonnull align 8 i8* @nish.failureCodeText$en$FailureCode(i32 noundef %_code) #2 {
+entry:
+  ret i8* bitcast ({ i64, [1 x i8] }* @.str.5 to i8*)
+}
+
+define internal noundef nonnull align 8 i8* @nish.failureCodeType$en$FailureCode(i32 noundef %_code) #2 {
+entry:
+  ret i8* bitcast ({ i64, [1 x i8] }* @.str.5 to i8*)
+}
+
+attributes #0 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #1 = { nounwind "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
+attributes #3 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!13, !14, !15, !16, !17}
+!0 = !{!"nish array"}
+!1 = !{!"header", !0}
+!2 = !{!"elements", !0}
+!3 = !{!1}
+!4 = !{!2}
+!5 = !{!"nish TBAA"}
+!6 = !{!"omnipotent char", !5, i64 0}
+!7 = !{!"header i64", !6, i64 0}
+!8 = !{!"header ptr", !6, i64 0}
+!9 = !{!"array header", !7, i64 0, !7, i64 8, !8, i64 16}
+!10 = !{!9, !7, i64 0}
+!11 = !{!9, !7, i64 8}
+!12 = !{!9, !8, i64 16}
+!13 = !{i32 8, !"cf-protection-branch", i32 1}
+!14 = !{i32 8, !"cf-protection-return", i32 1}
+!15 = !{i32 8, !"branch-target-enforcement", i32 1}
+!16 = !{i32 8, !"sign-return-address", i32 1}
+!17 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end err-error-base -->
+
+### `r.context`: a `Result`'s error becomes a `Failure`'s cause
+
+`r.context(code, message)` on a `Result<T, string>` is a call of the text
+template (`@nish.resultContextText$i32$en$ConfigCode`): an `Ok` passes
+through, and an `Err` becomes a `Failure<ConfigCode>` whose `cause` is the
+`PlainError` link `@nish.textError` makes of the string. The code goes over as
+the member's index and the call site as a string constant, as in
+`Failure.from`.
+
+<!-- cookbook:begin err-failure-context -->
+```ts
+enum ConfigCode {
+  BadPort = "BAD_PORT",
+}
+
+const parsePort = (text: string): Result<i32, string> => {
+  if (text.length === 0) {
+    return Err("empty port")
+  }
+  return Ok(text.length)
+}
+
+const loadPort = (text: string): Result<i32, Failure<ConfigCode>> =>
+  parsePort(text).context(ConfigCode.BadPort, "bad port")
+```
+
+```llvm
+%struct.Error = type { i8*, i8*, %struct.Error* }
+%struct.FailureField = type { i8*, i8* }
+%struct.PublicFailure = type { i8*, i8* }
+%struct.Failure$en$ConfigCode = type { i8*, i8*, %struct.Error*, i8*, i8*, i8*, %struct.nish_array*, double, i1, i1, i32 }
+%struct.PlainError = type { i8*, i8*, %struct.Error* }
+%struct.nish_result.i32.str = type { i1, i32, i8* }
+%struct.nish_result.i32.$Failure$en$ConfigCode = type { i1, i32, %struct.Failure$en$ConfigCode* }
+%struct.nish_array = type { i64, i64, i8* }
+%struct.nish_arena = type { i8*, i64, i64, i8* }
+
+@.str.0 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"empty port\00" }, align 8
+@.str.1 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"bad port\00" }, align 8
+@.str.2 = private unnamed_addr constant { i64, [42 x i8] } { i64 41, [42 x i8] c"docs/cookbook/err-failure-context.ts:13:3\00" }, align 8
+@.errname.PlainError = linkonce_odr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"Error\00" }, align 8
+@.errname.std.Failure = linkonce_odr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"Failure\00" }, align 8
+@.str.3 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"BAD_PORT\00" }, align 8
+@.enumstr.ConfigCode = private unnamed_addr constant [1 x i8*] [i8* bitcast ({ i64, [9 x i8] }* @.str.3 to i8*)], align 8
+@.errcode.ConfigCode = linkonce_odr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"ConfigCode\00" }, align 8
+@.str.4 = private unnamed_addr constant { i64, [1 x i8] } { i64 0, [1 x i8] c"\00" }, align 8
+@nish_arena = external global %struct.nish_arena, align 8
+
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
+
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #3 {
+entry:
+  %size.p7 = add i64 %size, 7
+  %size.aligned = and i64 %size.p7, -8
+  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %off = load i64, i64* %off.ptr, align 8
+  %new.off = add i64 %off, %size.aligned
+  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
+  %cap = load i64, i64* %cap.ptr, align 8
+  %fits = icmp ule i64 %new.off, %cap
+  br i1 %fits, label %fast, label %slow
+
+fast:
+  store i64 %new.off, i64* %off.ptr, align 8
+  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %buf = load i8*, i8** %buf.ptr, align 8
+  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
+  ret i8* %obj
+
+slow:
+  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
+  ret i8* %grown
+}
+
+define internal noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.str* @parsePort(i8* noundef nonnull noalias readonly align 8 nocapture %text) #0 {
+entry:
+  %0 = bitcast i8* %text to i64*
+  %1 = load i64, i64* %0, align 8
+  %2 = trunc i64 %1 to i32
+  %3 = icmp eq i32 %2, 0
+  br i1 %3, label %if.then, label %if.end
+
+if.then:
+  %4 = call i8* @nish_alloc_struct(i64 16)
+  %5 = bitcast i8* %4 to %struct.nish_result.i32.str*
+  %6 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %5, i32 0, i32 0
+  store i1 false, i1* %6, align 1
+  %7 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %5, i32 0, i32 2
+  store i8* bitcast ({ i64, [11 x i8] }* @.str.0 to i8*), i8** %7, align 8
+  ret %struct.nish_result.i32.str* %5
+
+if.end:
+  %8 = bitcast i8* %text to i64*
+  %9 = load i64, i64* %8, align 8
+  %10 = trunc i64 %9 to i32
+  %11 = call i8* @nish_alloc_struct(i64 16)
+  %12 = bitcast i8* %11 to %struct.nish_result.i32.str*
+  %13 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %12, i32 0, i32 0
+  store i1 true, i1* %13, align 1
+  %14 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %12, i32 0, i32 1
+  store i32 %10, i32* %14, align 4
+  ret %struct.nish_result.i32.str* %12
+}
+
+define internal noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.$Failure$en$ConfigCode* @loadPort(i8* noundef nonnull noalias readonly align 8 %text) #0 {
+entry:
+  %0 = call %struct.nish_result.i32.str* @parsePort(i8* %text)
+  %1 = call %struct.nish_result.i32.$Failure$en$ConfigCode* @nish.resultContextText$i32$en$ConfigCode(%struct.nish_result.i32.str* %0, i32 0, i8* bitcast ({ i64, [9 x i8] }* @.str.1 to i8*), i1 false, i8* bitcast ({ i64, [42 x i8] }* @.str.2 to i8*))
+  ret %struct.nish_result.i32.$Failure$en$ConfigCode* %1
+}
+
+define internal void @nish.PlainError.constructor(%struct.PlainError* noundef nonnull noalias align 8 dereferenceable(24) nocapture %this, i8* noundef nonnull noalias readonly align 8 %message, %struct.Error* noundef align 8 %cause) #0 {
+entry:
+  %0 = getelementptr inbounds %struct.PlainError, %struct.PlainError* %this, i32 0, i32 0
+  store i8* bitcast ({ i64, [6 x i8] }* @.errname.PlainError to i8*), i8** %0, align 8
+  %1 = getelementptr inbounds %struct.PlainError, %struct.PlainError* %this, i32 0, i32 1
+  store i8* %message, i8** %1, align 8
+  %2 = getelementptr inbounds %struct.PlainError, %struct.PlainError* %this, i32 0, i32 2
+  store %struct.Error* %cause, %struct.Error** %2, align 8
+  ret void
+}
+
+define internal noundef nonnull align 8 dereferenceable(24) %struct.Error* @nish.textError(i8* noundef nonnull noalias readonly align 8 %text) #0 {
+entry:
+  %0 = call i8* @nish_alloc_struct(i64 24)
+  %1 = bitcast i8* %0 to %struct.PlainError*
+  call void @nish.PlainError.constructor(%struct.PlainError* %1, i8* %text, %struct.Error* null)
+  %2 = bitcast %struct.PlainError* %1 to %struct.Error*
+  ret %struct.Error* %2
+}
+
+define internal void @nish.Failure$en$ConfigCode.constructor(%struct.Failure$en$ConfigCode* noundef nonnull noalias align 8 dereferenceable(72) nocapture %this, i32 noundef %code, i8* noundef nonnull noalias readonly align 8 %message, %struct.Error* noundef align 8 %cause, i1 noundef zeroext %shown, i8* noundef nonnull noalias readonly align 8 %location, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) %context, i1 noundef zeroext %timed, double noundef %time) #0 {
+entry:
+  %0 = getelementptr inbounds %struct.Failure$en$ConfigCode, %struct.Failure$en$ConfigCode* %this, i32 0, i32 0
+  store i8* bitcast ({ i64, [8 x i8] }* @.errname.std.Failure to i8*), i8** %0, align 8
+  %1 = getelementptr inbounds %struct.Failure$en$ConfigCode, %struct.Failure$en$ConfigCode* %this, i32 0, i32 1
+  store i8* %message, i8** %1, align 8
+  %2 = getelementptr inbounds %struct.Failure$en$ConfigCode, %struct.Failure$en$ConfigCode* %this, i32 0, i32 2
+  store %struct.Error* %cause, %struct.Error** %2, align 8
+  %3 = sext i32 %code to i64
+  %4 = getelementptr inbounds [1 x i8*], [1 x i8*]* @.enumstr.ConfigCode, i64 0, i64 %3
+  %5 = load i8*, i8** %4, align 8
+  %6 = getelementptr inbounds %struct.Failure$en$ConfigCode, %struct.Failure$en$ConfigCode* %this, i32 0, i32 3
+  store i8* %5, i8** %6, align 8
+  %7 = getelementptr inbounds %struct.Failure$en$ConfigCode, %struct.Failure$en$ConfigCode* %this, i32 0, i32 4
+  store i8* bitcast ({ i64, [11 x i8] }* @.errcode.ConfigCode to i8*), i8** %7, align 8
+  %8 = getelementptr inbounds %struct.Failure$en$ConfigCode, %struct.Failure$en$ConfigCode* %this, i32 0, i32 5
+  store i8* %location, i8** %8, align 8
+  %9 = getelementptr inbounds %struct.Failure$en$ConfigCode, %struct.Failure$en$ConfigCode* %this, i32 0, i32 6
+  store %struct.nish_array* %context, %struct.nish_array** %9, align 8
+  %10 = getelementptr inbounds %struct.Failure$en$ConfigCode, %struct.Failure$en$ConfigCode* %this, i32 0, i32 7
+  store double %time, double* %10, align 8
+  %11 = getelementptr inbounds %struct.Failure$en$ConfigCode, %struct.Failure$en$ConfigCode* %this, i32 0, i32 8
+  store i1 %shown, i1* %11, align 1
+  %12 = getelementptr inbounds %struct.Failure$en$ConfigCode, %struct.Failure$en$ConfigCode* %this, i32 0, i32 9
+  store i1 %timed, i1* %12, align 1
+  %13 = getelementptr inbounds %struct.Failure$en$ConfigCode, %struct.Failure$en$ConfigCode* %this, i32 0, i32 10
+  store i32 %code, i32* %13, align 4
+  ret void
+}
+
+define internal noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.$Failure$en$ConfigCode* @nish.resultContextText$i32$en$ConfigCode(%struct.nish_result.i32.str* noundef nonnull align 8 dereferenceable(16) readonly nocapture %r, i32 noundef %code, i8* noundef nonnull noalias readonly align 8 %message, i1 noundef zeroext %shown, i8* noundef nonnull noalias readonly align 8 %location) #0 {
+entry:
+  %0 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %r, i32 0, i32 0
+  %1 = load i1, i1* %0, align 1
+  br i1 %1, label %if.then, label %if.end
+
+if.then:
+  %2 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %r, i32 0, i32 1
+  %3 = load i32, i32* %2, align 4
+  %4 = call i8* @nish_alloc_struct(i64 16)
+  %5 = bitcast i8* %4 to %struct.nish_result.i32.$Failure$en$ConfigCode*
+  %6 = getelementptr inbounds %struct.nish_result.i32.$Failure$en$ConfigCode, %struct.nish_result.i32.$Failure$en$ConfigCode* %5, i32 0, i32 0
+  store i1 true, i1* %6, align 1
+  %7 = getelementptr inbounds %struct.nish_result.i32.$Failure$en$ConfigCode, %struct.nish_result.i32.$Failure$en$ConfigCode* %5, i32 0, i32 1
+  store i32 %3, i32* %7, align 4
+  ret %struct.nish_result.i32.$Failure$en$ConfigCode* %5
+
+if.end:
+  %8 = call i8* @nish_alloc_struct(i64 72)
+  %9 = bitcast i8* %8 to %struct.Failure$en$ConfigCode*
+  %10 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %r, i32 0, i32 2
+  %11 = load i8*, i8** %10, align 8
+  %12 = call %struct.Error* @nish.textError(i8* %11)
+  %13 = call i8* @nish_alloc_struct(i64 24)
+  %14 = bitcast i8* %13 to %struct.nish_array*
+  %15 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %14, i64 0, i32 0
+  store i64 0, i64* %15, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %16 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %14, i64 0, i32 1
+  store i64 0, i64* %16, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %17 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %14, i64 0, i32 2
+  store i8* null, i8** %17, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  call void @nish.Failure$en$ConfigCode.constructor(%struct.Failure$en$ConfigCode* %9, i32 %code, i8* %message, %struct.Error* %12, i1 %shown, i8* %location, %struct.nish_array* %14, i1 false, double 0x0000000000000000)
+  %18 = call i8* @nish_alloc_struct(i64 16)
+  %19 = bitcast i8* %18 to %struct.nish_result.i32.$Failure$en$ConfigCode*
+  %20 = getelementptr inbounds %struct.nish_result.i32.$Failure$en$ConfigCode, %struct.nish_result.i32.$Failure$en$ConfigCode* %19, i32 0, i32 0
+  store i1 false, i1* %20, align 1
+  %21 = getelementptr inbounds %struct.nish_result.i32.$Failure$en$ConfigCode, %struct.nish_result.i32.$Failure$en$ConfigCode* %19, i32 0, i32 2
+  store %struct.Failure$en$ConfigCode* %9, %struct.Failure$en$ConfigCode** %21, align 8
+  ret %struct.nish_result.i32.$Failure$en$ConfigCode* %19
+}
+
+define internal noundef nonnull align 8 i8* @nish.failureCodeText$en$ConfigCode(i32 noundef %_code) #1 {
+entry:
+  ret i8* bitcast ({ i64, [1 x i8] }* @.str.4 to i8*)
+}
+
+define internal noundef nonnull align 8 i8* @nish.failureCodeType$en$ConfigCode(i32 noundef %_code) #1 {
+entry:
+  ret i8* bitcast ({ i64, [1 x i8] }* @.str.4 to i8*)
+}
+
+attributes #0 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #3 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!13, !14, !15, !16, !17}
+!0 = !{!"nish array"}
+!1 = !{!"header", !0}
+!2 = !{!"elements", !0}
+!3 = !{!1}
+!4 = !{!2}
+!5 = !{!"nish TBAA"}
+!6 = !{!"omnipotent char", !5, i64 0}
+!7 = !{!"header i64", !6, i64 0}
+!8 = !{!"header ptr", !6, i64 0}
+!9 = !{!"array header", !7, i64 0, !7, i64 8, !8, i64 16}
+!10 = !{!9, !7, i64 0}
+!11 = !{!9, !7, i64 8}
+!12 = !{!9, !8, i64 16}
+!13 = !{i32 8, !"cf-protection-branch", i32 1}
+!14 = !{i32 8, !"cf-protection-return", i32 1}
+!15 = !{i32 8, !"branch-target-enforcement", i32 1}
+!16 = !{i32 8, !"sign-return-address", i32 1}
+!17 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end err-failure-context -->
+
+### `findCause`: the first link of a chain whose class is `C`
+
+`const db: DbError | null = findCause(e)` takes its class from the declared
+type: the call instantiates `@nish.failureFindCause$$DbError` with a `null`
+witness of that type. The walk compares each link's `name` pointer with
+`@.errname.DbError`, the class's tag, by address (`icmp eq i8*`), so two
+classes whose names are the same text stay apart. `@nish.visited` ends the
+walk at a link it has seen, and the loop stops after 64 links.
+
+<!-- cookbook:begin err-failure-find-cause -->
+```ts
+class DbError implements Error {
+  readonly name: string = "DbError"
+  readonly message: string
+  readonly cause: Error | null = null
+
+  constructor(message: string) {
+    this.message = message
+  }
+}
+
+const tableOf = (e: Error): string => {
+  const db: DbError | null = findCause(e)
+  return db === null ? "none" : db.message
+}
+```
+
+```llvm
+%struct.DbError = type { i8*, i8*, %struct.Error* }
+%struct.Error = type { i8*, i8*, %struct.Error* }
+%struct.FailureField = type { i8*, i8* }
+%struct.PublicFailure = type { i8*, i8* }
+%struct.PlainError = type { i8*, i8*, %struct.Error* }
+%struct.nish_array = type { i64, i64, i8* }
+
+@.errname.DbError = linkonce_odr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"DbError\00" }, align 8
+@.str.0 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"none\00" }, align 8
+
+declare noundef i64 @nish_arena_mark() #0
+declare void @nish_arena_release(i64 noundef) #0
+declare void @nish_array_grow(%struct.nish_array* noundef nonnull align 8 nocapture, i64 noundef) #0
+
+define internal void @DbError.constructor(%struct.DbError* noundef nonnull noalias align 8 dereferenceable(24) nocapture %this, i8* noundef nonnull noalias readonly align 8 %message) #0 {
+entry:
+  %0 = getelementptr inbounds %struct.DbError, %struct.DbError* %this, i32 0, i32 0
+  store i8* bitcast ({ i64, [8 x i8] }* @.errname.DbError to i8*), i8** %0, align 8
+  %1 = getelementptr inbounds %struct.DbError, %struct.DbError* %this, i32 0, i32 2
+  store %struct.Error* null, %struct.Error** %1, align 8
+  %2 = getelementptr inbounds %struct.DbError, %struct.DbError* %this, i32 0, i32 1
+  store i8* %message, i8** %2, align 8
+  ret void
+}
+
+define internal noundef nonnull align 8 i8* @tableOf(%struct.Error* noundef nonnull align 8 dereferenceable(24) %e) #1 {
+entry:
+  %db.addr = alloca %struct.DbError*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
+  %0 = call %struct.DbError* @nish.failureFindCause$$DbError(%struct.Error* %e, %struct.DbError* null)
+  store %struct.DbError* %0, %struct.DbError** %db.addr, align 8
+  %1 = load %struct.DbError*, %struct.DbError** %db.addr, align 8
+  %2 = icmp eq %struct.DbError* %1, null
+  br i1 %2, label %cond.true, label %cond.false
+
+cond.true:
+  br label %cond.end
+
+cond.false:
+  %3 = load %struct.DbError*, %struct.DbError** %db.addr, align 8
+  %4 = getelementptr inbounds %struct.DbError, %struct.DbError* %3, i32 0, i32 1
+  %5 = load i8*, i8** %4, align 8
+  br label %cond.end
+
+cond.end:
+  %6 = phi i8* [ bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), %cond.true ], [ %5, %cond.false ]
+  call void @nish_arena_release(i64 %arena.mark)
+  ret i8* %6
+}
+
+define internal noundef zeroext i1 @nish.visited(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %seen, %struct.Error* noundef nonnull readonly align 8 dereferenceable(24) nocapture %link) #2 {
+entry:
+  %at.addr = alloca %struct.Error*, align 8
+  %forof.idx = alloca i64, align 8
+  store i64 0, i64* %forof.idx, align 8
+  br label %forof.cond
+
+forof.cond:
+  %0 = load i64, i64* %forof.idx, align 8
+  %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %seen, i64 0, i32 0
+  %2 = load i64, i64* %1, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %3 = icmp ult i64 %0, %2
+  br i1 %3, label %forof.body, label %forof.end
+
+forof.body:
+  %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %seen, i64 0, i32 2
+  %5 = load i8*, i8** %4, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %6 = bitcast i8* %5 to %struct.Error**
+  %7 = getelementptr inbounds %struct.Error*, %struct.Error** %6, i64 %0
+  %8 = load %struct.Error*, %struct.Error** %7, align 8, !alias.scope !4, !noalias !3, !tbaa !13
+  store %struct.Error* %8, %struct.Error** %at.addr, align 8
+  %9 = load %struct.Error*, %struct.Error** %at.addr, align 8
+  %10 = icmp eq %struct.Error* %9, %link
+  br i1 %10, label %if.then, label %if.end
+
+if.then:
+  ret i1 true
+
+if.end:
+  br label %forof.inc
+
+forof.inc:
+  %11 = load i64, i64* %forof.idx, align 8
+  %12 = add i64 %11, 1
+  store i64 %12, i64* %forof.idx, align 8
+  br label %forof.cond
+
+forof.end:
+  ret i1 false
+}
+
+define internal noundef align 8 %struct.DbError* @nish.failureFindCause$$DbError(%struct.Error* noundef nonnull align 8 dereferenceable(24) %head, %struct.DbError* noundef align 8 %none) #1 {
+entry:
+  %seen.addr = alloca %struct.nish_array*, align 8
+  %arr.hdr = alloca %struct.nish_array, align 8
+  %link.addr = alloca %struct.Error*, align 8
+  %found.addr = alloca %struct.DbError*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
+  %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
+  store i64 0, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
+  store i64 0, i64* %1, align 8, !alias.scope !3, !noalias !4, !tbaa !14
+  %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 2
+  store i8* null, i8** %2, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  store %struct.nish_array* %arr.hdr, %struct.nish_array** %seen.addr, align 8
+  store %struct.Error* %head, %struct.Error** %link.addr, align 8
+  br label %while.cond
+
+while.cond:
+  %3 = load %struct.Error*, %struct.Error** %link.addr, align 8
+  %4 = icmp ne %struct.Error* %3, null
+  br i1 %4, label %land.rhs, label %land.end
+
+land.rhs:
+  %5 = load %struct.nish_array*, %struct.nish_array** %seen.addr, align 8
+  %6 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %5, i64 0, i32 0
+  %7 = load i64, i64* %6, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %8 = trunc i64 %7 to i32
+  %9 = icmp slt i32 %8, 64
+  br label %land.end
+
+land.end:
+  %10 = phi i1 [ false, %while.cond ], [ %9, %land.rhs ]
+  br i1 %10, label %while.body, label %while.end
+
+while.body:
+  %11 = load %struct.nish_array*, %struct.nish_array** %seen.addr, align 8
+  %12 = load %struct.Error*, %struct.Error** %link.addr, align 8
+  %13 = call i1 @nish.visited(%struct.nish_array* %11, %struct.Error* %12)
+  br i1 %13, label %if.then, label %if.end
+
+if.then:
+  call void @nish_arena_release(i64 %arena.mark)
+  ret %struct.DbError* %none
+
+if.end:
+  %14 = load %struct.Error*, %struct.Error** %link.addr, align 8
+  %15 = getelementptr inbounds %struct.Error, %struct.Error* %14, i32 0, i32 0
+  %16 = load i8*, i8** %15, align 8
+  %17 = icmp eq i8* %16, bitcast ({ i64, [8 x i8] }* @.errname.DbError to i8*)
+  %18 = bitcast %struct.Error* %14 to %struct.DbError*
+  %19 = select i1 %17, %struct.DbError* %18, %struct.DbError* null
+  store %struct.DbError* %19, %struct.DbError** %found.addr, align 8
+  %20 = load %struct.DbError*, %struct.DbError** %found.addr, align 8
+  %21 = icmp ne %struct.DbError* %20, null
+  br i1 %21, label %if.then.1, label %if.end.1
+
+if.then.1:
+  %22 = load %struct.DbError*, %struct.DbError** %found.addr, align 8
+  call void @nish_arena_release(i64 %arena.mark)
+  ret %struct.DbError* %22
+
+if.end.1:
+  %23 = load %struct.nish_array*, %struct.nish_array** %seen.addr, align 8
+  %24 = load %struct.Error*, %struct.Error** %link.addr, align 8
+  %25 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %23, i64 0, i32 0
+  %26 = load i64, i64* %25, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %27 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %23, i64 0, i32 1
+  %28 = load i64, i64* %27, align 8, !alias.scope !3, !noalias !4, !tbaa !14
+  %29 = icmp eq i64 %26, %28
+  br i1 %29, label %push.grow, label %push.store
+
+push.grow:
+  call void @nish_array_grow(%struct.nish_array* %23, i64 8)
+  br label %push.store
+
+push.store:
+  %30 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %23, i64 0, i32 2
+  %31 = load i8*, i8** %30, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %32 = bitcast i8* %31 to %struct.Error**
+  %33 = getelementptr inbounds %struct.Error*, %struct.Error** %32, i64 %26
+  store %struct.Error* %24, %struct.Error** %33, align 8, !alias.scope !4, !noalias !3, !tbaa !13
+  %34 = add i64 %26, 1
+  store i64 %34, i64* %25, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %35 = trunc i64 %34 to i32
+  %36 = load %struct.Error*, %struct.Error** %link.addr, align 8
+  %37 = getelementptr inbounds %struct.Error, %struct.Error* %36, i32 0, i32 2
+  %38 = load %struct.Error*, %struct.Error** %37, align 8
+  store %struct.Error* %38, %struct.Error** %link.addr, align 8
+  br label %while.cond
+
+while.end:
+  call void @nish_arena_release(i64 %arena.mark)
+  ret %struct.DbError* %none
+}
+
+define internal noundef align 8 %struct.DbError* @nish.failureCast$$DbError(%struct.Error* noundef nonnull readonly align 8 dereferenceable(24) nocapture %_link, %struct.DbError* noundef align 8 %witness) #3 {
+entry:
+  ret %struct.DbError* %witness
+}
+
+attributes #0 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #1 = { nounwind "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn readonly "probe-stack"="inline-asm" }
+attributes #3 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!15, !16, !17, !18, !19}
+!0 = !{!"nish array"}
+!1 = !{!"header", !0}
+!2 = !{!"elements", !0}
+!3 = !{!1}
+!4 = !{!2}
+!5 = !{!"nish TBAA"}
+!6 = !{!"omnipotent char", !5, i64 0}
+!7 = !{!"header i64", !6, i64 0}
+!8 = !{!"header ptr", !6, i64 0}
+!9 = !{!"array header", !7, i64 0, !7, i64 8, !8, i64 16}
+!10 = !{!9, !7, i64 0}
+!11 = !{!9, !8, i64 16}
+!12 = !{!"element ptr", !6, i64 0}
+!13 = !{!12, !12, i64 0}
+!14 = !{!9, !7, i64 8}
+!15 = !{i32 8, !"cf-protection-branch", i32 1}
+!16 = !{i32 8, !"cf-protection-return", i32 1}
+!17 = !{i32 8, !"branch-target-enforcement", i32 1}
+!18 = !{i32 8, !"sign-return-address", i32 1}
+!19 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end err-failure-find-cause -->
+
+### `expect` on an `Err`: the message, the error and every cause
+
+`r.expect("open db")` branches on the tag and, on an `Err`, passes the
+message, the error's head link and `@.errname.std.Failure`, `Failure`'s
+class tag, to `@nish_panic_chain`. The runtime prints `open db: ` and the
+first link, then one `caused by: ` line per further link: a link whose
+`name` pointer is the `Failure` tag renders as `CODE: message (location)`,
+any other as `name: message`. It escapes control bytes as `\xHH`, stops at a
+link it has printed or after 64, and writes from the stack, so the printing
+allocates nothing (a computed message is built before the call). A `string` or string-enum error passes its text in the second word
+and `null` for the head and tag.
+
+<!-- cookbook:begin err-expect-chain -->
+```ts
+const open = (r: Result<i32, Failure<string>>): i32 => r.expect("open db")
+```
+
+```llvm
+%struct.Error = type { i8*, i8*, %struct.Error* }
+%struct.FailureField = type { i8*, i8* }
+%struct.PublicFailure = type { i8*, i8* }
+%struct.Failure$str = type { i8*, i8*, %struct.Error*, i8*, i8*, i8*, %struct.nish_array*, double, i1, i1, i8* }
+%struct.PlainError = type { i8*, i8*, %struct.Error* }
+%struct.nish_result.i32.$Failure$str = type { i1, i32, %struct.Failure$str* }
+%struct.nish_array = type { i64, i64, i8* }
+
+@.str.0 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"open db\00" }, align 8
+@.errname.std.Failure = linkonce_odr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"Failure\00" }, align 8
+
+declare void @nish_panic_chain(i8* noundef nonnull readonly align 8 nocapture, i8* readonly nocapture, i8* readonly nocapture, i8* readonly nocapture) #1
+
+define internal noundef i32 @open$(%struct.nish_result.i32.$Failure$str* noundef nonnull align 8 dereferenceable(16) readonly nocapture %r) #0 {
+entry:
+  %0 = getelementptr inbounds %struct.nish_result.i32.$Failure$str, %struct.nish_result.i32.$Failure$str* %r, i32 0, i32 0
+  %1 = load i1, i1* %0, align 1
+  br i1 %1, label %res.ok, label %res.panic
+
+res.panic:
+  %2 = getelementptr inbounds %struct.nish_result.i32.$Failure$str, %struct.nish_result.i32.$Failure$str* %r, i32 0, i32 2
+  %3 = load %struct.Failure$str*, %struct.Failure$str** %2, align 8
+  %4 = bitcast %struct.Failure$str* %3 to i8*
+  call void @nish_panic_chain(i8* bitcast ({ i64, [8 x i8] }* @.str.0 to i8*), i8* null, i8* %4, i8* bitcast ({ i64, [8 x i8] }* @.errname.std.Failure to i8*))
+  unreachable
+
+res.ok:
+  %5 = getelementptr inbounds %struct.nish_result.i32.$Failure$str, %struct.nish_result.i32.$Failure$str* %r, i32 0, i32 1
+  %6 = load i32, i32* %5, align 4
+  ret i32 %6
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+attributes #1 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end err-expect-chain -->
+
 ## Expressions
 
 ### Ternary
@@ -22561,9 +23322,7 @@ const countCode = (s: string, code: i32): i32 => {
 ```
 
 ```llvm
-declare extern_weak void @nish_panic_overflow(i32 noundef) #1
-declare i32 @llvm.fptosi.sat.i32.f64(double) #2
-declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #2
+declare i32 @llvm.fptosi.sat.i32.f64(double) #1
 
 define internal noundef i32 @countCode(i8* noundef nonnull noalias readonly align 8 nocapture %s, i32 noundef %code) #0 {
 entry:
@@ -22598,33 +23357,23 @@ while.body:
 
 if.then:
   %15 = load i32, i32* %count.addr, align 4
-  %16 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %15, i32 1)
-  %17 = extractvalue { i32, i1 } %16, 0
-  %18 = extractvalue { i32, i1 } %16, 1
-  br i1 %18, label %ovf.fail, label %ovf.ok
-
-ovf.ok:
-  store i32 %17, i32* %count.addr, align 4
+  %16 = add nsw i32 %15, 1
+  store i32 %16, i32* %count.addr, align 4
   br label %if.end
 
 if.end:
-  %19 = load i32, i32* %i.addr, align 4
-  %20 = add nsw i32 %19, 1
-  store i32 %20, i32* %i.addr, align 4
+  %17 = load i32, i32* %i.addr, align 4
+  %18 = add nsw i32 %17, 1
+  store i32 %18, i32* %i.addr, align 4
   br label %while.cond
 
 while.end:
-  %21 = load i32, i32* %count.addr, align 4
-  ret i32 %21
-
-ovf.fail:
-  call void @nish_panic_overflow(i32 0)
-  unreachable
+  %19 = load i32, i32* %count.addr, align 4
+  ret i32 %19
 }
 
-attributes #0 = { nounwind "probe-stack"="inline-asm" }
-attributes #1 = { nounwind noreturn cold "probe-stack"="inline-asm" }
-attributes #2 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
+attributes #0 = { nounwind readonly "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!0, !1, !2, !3, !4}
 !0 = !{i32 8, !"cf-protection-branch", i32 1}
@@ -29130,6 +29879,42 @@ a program using a window imports `nish/sync/shm`, so it is a link program and
 has no single-module listing here
 ([LANGUAGE.md](LANGUAGE.md#shared-memory-between-processes-nishsyncshm-and-nishsyncring)).
 
+### A SQLite record in place: `Cursor.withRecord`
+
+`std/sqlite.ts` declares `sqliteLend` and `sqliteGiveBack` the same way, a
+body that calls itself, and the compiler writes each as one call into
+`runtime/sqlite/nish-sqlite.c` (`src/shm-window.ts`). `withRecord<R>(fn)` is
+a template instantiated for each reader, with the reader's captures passed
+after `this`, so the reader is a direct call, not a closure through a
+pointer. `nishsqlite_cursor_lend` answers null on a refusal, so its declare
+carries no `nonnull` and the body tests it; `nishsqlite_lend_code` then
+gives the code. The reader `agrees` in `tests/link/std_sqlite_with_record`
+passes, as `@agrees$arrow0`, compiles to:
+
+```llvm
+declare %struct.nish_array* @nishsqlite_cursor_lend(i32 noundef) #0
+declare noundef i32 @nishsqlite_cursor_give_back(%struct.nish_array* nonnull) #0
+
+define internal noundef align 8 %struct.nish_array* @nish.sqliteLend(i32 noundef %h) #0 {
+  %0 = call %struct.nish_array* @nishsqlite_cursor_lend(i32 %h)
+
+define noundef i64 @nish.Cursor.withRecord$bool$fn.13.agrees$arrow0(%struct.Cursor* noundef nonnull readonly align 8 dereferenceable(16) nocapture %this, i32 noundef %cap.0, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %cap.1) #0 {
+  %2 = call %struct.nish_array* @nish.sqliteLend(i32 %1)
+  %4 = icmp eq %struct.nish_array* %3, null
+  br i1 %4, label %if.then, label %if.end
+if.then:
+  %5 = call i32 @nishsqlite_lend_code()
+if.end:
+  %9 = call i1 @agrees$arrow0(%struct.nish_array* %8, i32 %cap.0, %struct.nish_array* %cap.1)
+  %11 = call i32 @nish.sqliteGiveBack(%struct.nish_array* %10)
+```
+
+The give-back runs on the one path out of the reader, and the reader's
+answer is packed into the `Result` after it. The runtime calls are pinned
+by `tests/link/std_sqlite_with_record/expected.ir`; like a shared region's
+window, a program using it imports a `std/` module, so it has no
+single-module listing here ([docs/sqlite-cursor.md](sqlite-cursor.md#the-surface)).
+
 ### `T | null` and narrowing
 
 A nullable value is the same pointer type as `T`; `null` is the constant
@@ -29882,6 +30667,145 @@ attributes #0 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 ```
 <!-- cookbook:end builtin-math-clz32 -->
 
+### `Temporal`
+
+The global `Temporal` has no runtime object behind it. The checker binds each
+`Temporal.X.from`, `new Temporal.X` and `Temporal.Now.*` to the function or
+class `nish/temporal` exports, so `Temporal.PlainDate.from("2024-02-28")` is
+one direct call of `@nish.plainDateFrom` and `Temporal.Duration.from("P1D")`
+one of `@nish.durationFrom`. A dotted type such as `Temporal.PlainDate` names
+the same `%struct.PlainDate`. The module itself compiles beside the program,
+and only its declarations show here.
+
+<!-- cookbook:begin builtin-temporal -->
+```ts
+const nextDay = (d: Temporal.PlainDate): Temporal.PlainDate => d.add(Temporal.Duration.from("P1D"))
+
+export const leapDay = (): Temporal.PlainDate => nextDay(Temporal.PlainDate.from("2024-02-28"))
+```
+
+```llvm
+%struct.PlainDate = type { i8*, i8*, i64, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1 }
+%struct.Duration = type { i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i32, i1 }
+%struct.PlainTime = type { i32, i32, i32, i32, i32, i32, i64 }
+%struct.PlainDateTime = type { i8*, i8*, i64, i64, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1 }
+%struct.ZonedDateTime = type { i8*, i8*, i64, double, double, i64, i32, i64, i64, i8*, i8*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, %struct.TemporalZone* }
+%struct.TemporalZone = type { i64, i8*, %struct.TzifZone* }
+%struct.Instant = type { double, i64, i32 }
+%struct.TzifZone = type { i64, i32, %struct.nish_array*, %struct.nish_array*, %struct.TzifRule* }
+%struct.TzifRule = type { i64, i64, i1, %struct.TzifRuleDate*, %struct.TzifRuleDate* }
+%struct.TzifRuleDate = type { i32, i32, i32, i32, i64 }
+%struct.nish_result.$PlainDate.str = type { i1, %struct.PlainDate*, i8* }
+%struct.nish_array = type { i64, i64, i8* }
+
+@.str.0 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"P1D\00" }, align 8
+@.str.1 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"2024-02-28\00" }, align 8
+
+declare void @nish.PlainDate.constructor(%struct.PlainDate* noundef nonnull noalias align 8 dereferenceable(72) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
+declare noundef nonnull align 8 i8* @nish.PlainDate.toString(%struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
+declare noundef nonnull align 8 i8* @nish.PlainDate.toJSON(%struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
+declare noundef zeroext i1 @nish.PlainDate.equals(%struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture, %struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #1
+declare noundef nonnull align 8 dereferenceable(72) %struct.PlainDate* @nish.PlainDate.add(%struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(72) %struct.PlainDate* @nish.PlainDate.subtract(%struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(24) %struct.nish_result.$PlainDate.str* @nish.PlainDate.tryAdd(%struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.PlainDate.until(%struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture, %struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.PlainDate.since(%struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture, %struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(104) %struct.PlainDateTime* @nish.PlainDate.toPlainDateTime(%struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture, %struct.PlainTime* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(168) %struct.ZonedDateTime* @nish.PlainDate.toZonedDateTime(%struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i8* noundef nonnull noalias readonly align 8) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.durationFrom(i8* noundef nonnull noalias readonly align 8) #0
+declare void @nish.Duration.constructor(%struct.Duration* noundef nonnull noalias align 8 dereferenceable(88) nocapture, i64 noundef, i64 noundef, i64 noundef, i64 noundef, i64 noundef, i64 noundef, i64 noundef, i64 noundef, i64 noundef, i64 noundef) #0
+declare noundef nonnull align 8 i8* @nish.Duration.toString(%struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 i8* @nish.Duration.toJSON(%struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.Duration.negated(%struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.Duration.abs(%struct.Duration* noundef nonnull align 8 dereferenceable(88)) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.Duration.add(%struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.Duration.subtract(%struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(72) %struct.PlainDate* @nish.plainDateFrom(i8* noundef nonnull noalias readonly align 8) #0
+declare void @nish.PlainTime.constructor(%struct.PlainTime* noundef nonnull noalias align 8 dereferenceable(32) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #0
+declare noundef nonnull align 8 i8* @nish.PlainTime.toString(%struct.PlainTime* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
+declare noundef nonnull align 8 i8* @nish.PlainTime.toJSON(%struct.PlainTime* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
+declare noundef zeroext i1 @nish.PlainTime.equals(%struct.PlainTime* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.PlainTime* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #1
+declare noundef nonnull align 8 dereferenceable(32) %struct.PlainTime* @nish.PlainTime.add(%struct.PlainTime* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(32) %struct.PlainTime* @nish.PlainTime.subtract(%struct.PlainTime* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.PlainTime.until(%struct.PlainTime* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.PlainTime* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.PlainTime.since(%struct.PlainTime* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.PlainTime* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
+declare void @nish.PlainDateTime.constructor(%struct.PlainDateTime* noundef nonnull noalias align 8 dereferenceable(104) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #0
+declare noundef nonnull align 8 i8* @nish.PlainDateTime.toString(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture) #0
+declare noundef nonnull align 8 i8* @nish.PlainDateTime.toJSON(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(72) %struct.PlainDate* @nish.PlainDateTime.toPlainDate(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(32) %struct.PlainTime* @nish.PlainDateTime.toPlainTime(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(104) %struct.PlainDateTime* @nish.PlainDateTime.withPlainTime(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture, %struct.PlainTime* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(168) %struct.ZonedDateTime* @nish.PlainDateTime.toZonedDateTime(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture, i8* noundef nonnull noalias readonly align 8) #0
+declare noundef zeroext i1 @nish.PlainDateTime.equals(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture, %struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture) #1
+declare noundef nonnull align 8 dereferenceable(104) %struct.PlainDateTime* @nish.PlainDateTime.add(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(104) %struct.PlainDateTime* @nish.PlainDateTime.subtract(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.PlainDateTime.until(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture, %struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.PlainDateTime.since(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture, %struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture) #0
+declare void @nish.ZonedDateTime.constructor(%struct.ZonedDateTime* noundef nonnull noalias align 8 dereferenceable(168) nocapture, i64 noundef, i64 noundef, i8* noundef nonnull noalias readonly align 8, %struct.TemporalZone* noundef align 8) #0
+declare noundef nonnull align 8 i8* @nish.ZonedDateTime.toString(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture) #0
+declare noundef nonnull align 8 i8* @nish.ZonedDateTime.toJSON(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture) #0
+declare noundef zeroext i1 @nish.ZonedDateTime.equals(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture, %struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture) #1
+declare noundef nonnull align 8 dereferenceable(168) %struct.ZonedDateTime* @nish.ZonedDateTime.add(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(168) %struct.ZonedDateTime* @nish.ZonedDateTime.subtract(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.ZonedDateTime.until(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture, %struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.ZonedDateTime.since(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture, %struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(168) %struct.ZonedDateTime* @nish.ZonedDateTime.withTimeZone(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture, i8* noundef nonnull noalias readonly align 8) #0
+declare noundef nonnull align 8 dereferenceable(168) %struct.ZonedDateTime* @nish.ZonedDateTime.startOfDay(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture) #0
+declare noundef align 8 %struct.ZonedDateTime* @nish.ZonedDateTime.getTimeZoneTransition(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture, i8* noundef nonnull noalias readonly align 8 nocapture) #0
+declare noundef nonnull align 8 dereferenceable(24) %struct.Instant* @nish.ZonedDateTime.toInstant(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(72) %struct.PlainDate* @nish.ZonedDateTime.toPlainDate(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(32) %struct.PlainTime* @nish.ZonedDateTime.toPlainTime(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(104) %struct.PlainDateTime* @nish.ZonedDateTime.toPlainDateTime(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture) #0
+declare void @nish.TemporalZone.constructor(%struct.TemporalZone* noundef nonnull noalias align 8 dereferenceable(24) nocapture, i8* noundef nonnull noalias readonly align 8, i64 noundef, %struct.TzifZone* noundef align 8) #2
+declare noundef i64 @nish.TemporalZone.offsetAt(%struct.TemporalZone* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i64 noundef) #3
+declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.TemporalZone.candidates(%struct.TemporalZone* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i64 noundef) #0
+declare void @nish.Instant.constructor(%struct.Instant* noundef nonnull noalias align 8 dereferenceable(24) nocapture, i64 noundef, i64 noundef) #0
+declare noundef nonnull align 8 i8* @nish.Instant.toString(%struct.Instant* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
+declare noundef nonnull align 8 i8* @nish.Instant.toJSON(%struct.Instant* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(168) %struct.ZonedDateTime* @nish.Instant.toZonedDateTimeISO(%struct.Instant* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i8* noundef nonnull noalias readonly align 8) #0
+declare noundef zeroext i1 @nish.Instant.equals(%struct.Instant* noundef nonnull readonly align 8 dereferenceable(24) nocapture, %struct.Instant* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #1
+declare noundef nonnull align 8 dereferenceable(24) %struct.Instant* @nish.Instant.add(%struct.Instant* noundef nonnull readonly align 8 dereferenceable(24) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(24) %struct.Instant* @nish.Instant.subtract(%struct.Instant* noundef nonnull readonly align 8 dereferenceable(24) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.Instant.until(%struct.Instant* noundef nonnull readonly align 8 dereferenceable(24) nocapture, %struct.Instant* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.Instant.since(%struct.Instant* noundef nonnull readonly align 8 dereferenceable(24) nocapture, %struct.Instant* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
+declare void @nish.TzifZone.constructor(%struct.TzifZone* noundef nonnull noalias align 8 dereferenceable(40) nocapture, i32 noundef, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i64 noundef, %struct.TzifRule* noundef align 8) #2
+declare noundef i32 @nish.TzifZone.countUpTo(%struct.TzifZone* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i64 noundef) #3
+declare noundef i64 @nish.TzifZone.offsetAt(%struct.TzifZone* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i64 noundef) #3
+declare noundef zeroext i1 @nish.TzifZone.changesAt(%struct.TzifZone* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i64 noundef) #3
+declare noundef i64 @nish.TzifZone.nextTransition(%struct.TzifZone* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i64 noundef) #3
+declare noundef i64 @nish.TzifZone.previousTransition(%struct.TzifZone* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i64 noundef) #3
+declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.TzifZone.candidates(%struct.TzifZone* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i64 noundef) #0
+declare void @nish.TzifRule.constructor(%struct.TzifRule* noundef nonnull noalias align 8 dereferenceable(40) nocapture, i64 noundef, i64 noundef, i1 noundef zeroext, %struct.TzifRuleDate* noundef nonnull align 8 dereferenceable(24), %struct.TzifRuleDate* noundef nonnull align 8 dereferenceable(24)) #2
+declare void @nish.TzifRuleDate.constructor(%struct.TzifRuleDate* noundef nonnull noalias align 8 dereferenceable(24) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef, i64 noundef) #2
+
+define internal noundef nonnull align 8 dereferenceable(72) %struct.PlainDate* @nextDay(%struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture %d) #0 {
+entry:
+  %0 = call %struct.Duration* @nish.durationFrom(i8* bitcast ({ i64, [4 x i8] }* @.str.0 to i8*))
+  %1 = call %struct.PlainDate* @nish.PlainDate.add(%struct.PlainDate* %d, %struct.Duration* %0)
+  ret %struct.PlainDate* %1
+}
+
+define noundef nonnull align 8 dereferenceable(72) %struct.PlainDate* @leapDay() #0 {
+entry:
+  %0 = call %struct.PlainDate* @nish.plainDateFrom(i8* bitcast ({ i64, [11 x i8] }* @.str.1 to i8*))
+  %1 = call %struct.PlainDate* @nextDay(%struct.PlainDate* %0)
+  ret %struct.PlainDate* %1
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn readonly "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #3 = { nounwind readonly "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end builtin-temporal -->
+
 ### `mulHigh`
 
 The top 64 bits of a `u64` product. On a 64-bit target it is a widening
@@ -30617,9 +31541,7 @@ waits for the kernel's entropy pool to be seeded, the second can wait forever
 // for the kernel's pool to be seeded, the other for a signal.
 export const stamp = (): f64 => Date.now()
 
-export const rekey = (key: u8[]): void => {
-  crypto.getRandomValues(key)
-}
+export const rekey = (key: u8[]): boolean => crypto.getRandomValues(key).isOk()
 
 export const renewed = (path: string, since: f64): boolean => statMtimeSync(path) > since
 
@@ -30628,9 +31550,10 @@ export const nextSignal = (): i32 => readSignal(signalFd())
 
 ```llvm
 %struct.nish_array = type { i64, i64, i8* }
+%struct.nish_result.arr.u8.i32 = type { i1, %struct.nish_array*, i32 }
 
 declare double @nish_date_now() #0
-declare void @nish_random_fill(%struct.nish_array* noundef nonnull align 8 nocapture) #1
+declare i32 @nish_random_fill(%struct.nish_array* noundef nonnull align 8 nocapture) #1
 declare double @nish_stat_mtime(i8* noundef nonnull readonly align 8 nocapture) #0
 declare noundef i32 @nish_signal_fd() #0
 declare noundef i32 @nish_read_signal(i32 noundef) #1
@@ -30641,10 +31564,20 @@ entry:
   ret double %0
 }
 
-define void @rekey(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %key) #1 {
+define noundef zeroext i1 @rekey(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %key) #1 {
 entry:
-  call void @nish_random_fill(%struct.nish_array* %key)
-  ret void
+  %nish_result.arr.u8.i32.obj = alloca %struct.nish_result.arr.u8.i32, align 8
+  %0 = call i32 @nish_random_fill(%struct.nish_array* %key)
+  %1 = icmp eq i32 %0, 0
+  %2 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %nish_result.arr.u8.i32.obj, i32 0, i32 0
+  store i1 %1, i1* %2, align 1
+  %3 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %nish_result.arr.u8.i32.obj, i32 0, i32 1
+  store %struct.nish_array* %key, %struct.nish_array** %3, align 8
+  %4 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %nish_result.arr.u8.i32.obj, i32 0, i32 2
+  store i32 %0, i32* %4, align 4
+  %5 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %nish_result.arr.u8.i32.obj, i32 0, i32 0
+  %6 = load i1, i1* %5, align 1
+  ret i1 %6
 }
 
 define noundef zeroext i1 @renewed(i8* noundef nonnull noalias readonly align 8 nocapture %path, double noundef %since) #0 {
@@ -30673,40 +31606,44 @@ attributes #1 = { nounwind "probe-stack"="inline-asm" }
 ```
 <!-- cookbook:end builtin-host-facts -->
 
-### `crypto.tryGetRandomValues`
+### `crypto.getRandomValues` answers a `Result`
 
-The answering twin of `crypto.getRandomValues`: the same fill, through
-`nish_random_try_fill`, declared `zeroext i1` and answered rather than ended in
-`nish_entropy_fail`. The call is a value, not a statement, and no panic site:
-the branch on its answer is the caller's own, so a module built with
-`--deny-panics` keeps it
+The fill answers a `Result<u8[], i32>`: `nish_random_fill` returns `0` or a
+positive errno (`22`, `EINVAL`, past 65,536 bytes), and the call builds the
+`Result` from it, its flag `icmp eq i32 %status, 0`, its value the array it was
+handed and its error the status. Nothing exits and no panic site is recorded,
+so a module built with `--deny-panics` keeps it
 ([LANGUAGE.md](LANGUAGE.md#the-host-the-wall-clock-entropy-file-times-and-signals)).
 
-<!-- cookbook:begin builtin-host-entropy-try -->
+<!-- cookbook:begin builtin-host-entropy-result -->
 ```ts
-// examples-strict S7e: the answering twin. The same fill as `getRandomValues`,
-// answered as an `i1` rather than ended in an exit, so a caller held to no
-// panic turns a failing source into its own `Err`.
+// The answer is a `Result<u8[], i32>`: `Ok` holds the array it was handed, not
+// a copy, and `Err` the source's errno (22 past 65,536 bytes). The call never
+// exits, so a caller held to no panic turns a failing source into its own `Err`.
 export const nonce = (bytes: u8[]): Result<i32, string> => {
-  if (!crypto.tryGetRandomValues(bytes)) {
-    return Err("no entropy")
+  const filled = crypto.getRandomValues(bytes)
+  if (filled.isErr()) {
+    return Err(`no entropy: errno ${filled.error}`)
   }
-  return Ok(bytes.length)
+  return Ok(filled.value.length)
 }
 ```
 
 ```llvm
 %struct.nish_result.i32.str = type { i1, i32, i8* }
 %struct.nish_array = type { i64, i64, i8* }
+%struct.nish_result.arr.u8.i32 = type { i1, %struct.nish_array*, i32 }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
-@.str.0 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"no entropy\00" }, align 8
+@.str.0 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"no entropy: errno \00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
-declare zeroext i1 @nish_random_try_fill(%struct.nish_array* noundef nonnull align 8 nocapture) #0
+declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
+declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #2
+declare i32 @nish_random_fill(%struct.nish_array* noundef nonnull align 8 nocapture) #0
 
-define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #2 {
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #3 {
 entry:
   %size.p7 = add i64 %size, 7
   %size.aligned = and i64 %size.p7, -8
@@ -30730,37 +31667,59 @@ slow:
   ret i8* %grown
 }
 
-define noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.str* @nonce(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %bytes) #0 {
+define noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.str* @nonce(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) %bytes) #0 {
 entry:
-  %0 = call zeroext i1 @nish_random_try_fill(%struct.nish_array* %bytes)
-  %1 = xor i1 %0, true
-  br i1 %1, label %if.then, label %if.end
+  %filled.addr = alloca %struct.nish_result.arr.u8.i32*, align 8
+  %nish_result.arr.u8.i32.obj = alloca %struct.nish_result.arr.u8.i32, align 8
+  %0 = call i32 @nish_random_fill(%struct.nish_array* %bytes)
+  %1 = icmp eq i32 %0, 0
+  %2 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %nish_result.arr.u8.i32.obj, i32 0, i32 0
+  store i1 %1, i1* %2, align 1
+  %3 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %nish_result.arr.u8.i32.obj, i32 0, i32 1
+  store %struct.nish_array* %bytes, %struct.nish_array** %3, align 8
+  %4 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %nish_result.arr.u8.i32.obj, i32 0, i32 2
+  store i32 %0, i32* %4, align 4
+  store %struct.nish_result.arr.u8.i32* %nish_result.arr.u8.i32.obj, %struct.nish_result.arr.u8.i32** %filled.addr, align 8
+  %5 = load %struct.nish_result.arr.u8.i32*, %struct.nish_result.arr.u8.i32** %filled.addr, align 8
+  %6 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %5, i32 0, i32 0
+  %7 = load i1, i1* %6, align 1
+  %8 = xor i1 %7, true
+  br i1 %8, label %if.then, label %if.end
 
 if.then:
-  %2 = call i8* @nish_alloc_struct(i64 16)
-  %3 = bitcast i8* %2 to %struct.nish_result.i32.str*
-  %4 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %3, i32 0, i32 0
-  store i1 false, i1* %4, align 1
-  %5 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %3, i32 0, i32 2
-  store i8* bitcast ({ i64, [11 x i8] }* @.str.0 to i8*), i8** %5, align 8
-  ret %struct.nish_result.i32.str* %3
+  %9 = load %struct.nish_result.arr.u8.i32*, %struct.nish_result.arr.u8.i32** %filled.addr, align 8
+  %10 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %9, i32 0, i32 2
+  %11 = load i32, i32* %10, align 4
+  %12 = call i8* @nish_str_from_i32(i32 %11)
+  %13 = call i8* @nish_str_concat(i8* bitcast ({ i64, [19 x i8] }* @.str.0 to i8*), i8* %12)
+  %14 = call i8* @nish_alloc_struct(i64 16)
+  %15 = bitcast i8* %14 to %struct.nish_result.i32.str*
+  %16 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %15, i32 0, i32 0
+  store i1 false, i1* %16, align 1
+  %17 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %15, i32 0, i32 2
+  store i8* %13, i8** %17, align 8
+  ret %struct.nish_result.i32.str* %15
 
 if.end:
-  %6 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %bytes, i64 0, i32 0
-  %7 = load i64, i64* %6, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %8 = trunc i64 %7 to i32
-  %9 = call i8* @nish_alloc_struct(i64 16)
-  %10 = bitcast i8* %9 to %struct.nish_result.i32.str*
-  %11 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %10, i32 0, i32 0
-  store i1 true, i1* %11, align 1
-  %12 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %10, i32 0, i32 1
-  store i32 %8, i32* %12, align 4
-  ret %struct.nish_result.i32.str* %10
+  %18 = load %struct.nish_result.arr.u8.i32*, %struct.nish_result.arr.u8.i32** %filled.addr, align 8
+  %19 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %18, i32 0, i32 1
+  %20 = load %struct.nish_array*, %struct.nish_array** %19, align 8
+  %21 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %20, i64 0, i32 0
+  %22 = load i64, i64* %21, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %23 = trunc i64 %22 to i32
+  %24 = call i8* @nish_alloc_struct(i64 16)
+  %25 = bitcast i8* %24 to %struct.nish_result.i32.str*
+  %26 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %25, i32 0, i32 0
+  store i1 true, i1* %26, align 1
+  %27 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %25, i32 0, i32 1
+  store i32 %23, i32* %27, align 4
+  ret %struct.nish_result.i32.str* %25
 }
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }
 attributes #1 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
-attributes #2 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #3 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!11, !12, !13, !14, !15}
 !0 = !{!"nish array"}
@@ -30780,7 +31739,7 @@ attributes #2 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !14 = !{i32 8, !"sign-return-address", i32 1}
 !15 = !{i32 4, !"probe-stack", !"inline-asm"}
 ```
-<!-- cookbook:end builtin-host-entropy-try -->
+<!-- cookbook:end builtin-host-entropy-result -->
 
 ### `nish:net`: `tcpListen`, `netRead` and `netWrite`
 
@@ -33455,7 +34414,7 @@ through the same calls — the sites `--emit-panics` writes:
                 { "kind": "call", "at": "builtin-capabilities.ts:4:16", "callee": "load", "via": "io-exit" },
                 { "kind": "overflow", "at": "builtin-capabilities.ts:6:36", "proven": true },
                 { "kind": "index", "at": "builtin-capabilities.ts:7:9", "proven": true },
-                { "kind": "overflow", "at": "builtin-capabilities.ts:8:15", "proven": false }
+                { "kind": "overflow", "at": "builtin-capabilities.ts:8:15", "proven": true }
               ]
             },
             {
@@ -33519,8 +34478,6 @@ declare noundef nonnull align 8 i8* @nish_arena_keep(i64 noundef, i8* noundef no
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #1
 declare noalias noundef nonnull align 8 i8* @nish_read_file(i8* noundef nonnull readonly align 8 nocapture) #0
-declare extern_weak void @nish_panic_overflow(i32 noundef) #2
-declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #3
 
 define internal noundef nonnull align 8 i8* @load(i8* noundef nonnull noalias readonly align 8 nocapture %path) #0 {
 entry:
@@ -33564,32 +34521,23 @@ for.body:
 
 if.then:
   %17 = load i32, i32* %lines.addr, align 4
-  %18 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %17, i32 1)
-  %19 = extractvalue { i32, i1 } %18, 0
-  %20 = extractvalue { i32, i1 } %18, 1
-  br i1 %20, label %ovf.fail, label %ovf.ok
-
-ovf.ok:
-  store i32 %19, i32* %lines.addr, align 4
+  %18 = add nsw i32 %17, 1
+  store i32 %18, i32* %lines.addr, align 4
   br label %if.end
 
 if.end:
   br label %for.inc
 
 for.inc:
-  %21 = load i32, i32* %i.addr, align 4
-  %22 = add nsw i32 %21, 1
-  store i32 %22, i32* %i.addr, align 4
+  %19 = load i32, i32* %i.addr, align 4
+  %20 = add nsw i32 %19, 1
+  store i32 %20, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
-  %23 = load i32, i32* %lines.addr, align 4
+  %21 = load i32, i32* %lines.addr, align 4
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %23
-
-ovf.fail:
-  call void @nish_panic_overflow(i32 0)
-  unreachable
+  ret i32 %21
 }
 
 define noundef i32 @nish_main() #0 {
@@ -33611,8 +34559,6 @@ entry:
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }
 attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
-attributes #2 = { nounwind noreturn cold "probe-stack"="inline-asm" }
-attributes #3 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!0, !1, !2, !3, !4}
 !0 = !{i32 8, !"cf-protection-branch", i32 1}
@@ -34894,6 +35840,8 @@ declare noundef i32 @nish_async_cancel_after(i64 noundef, i32 noundef) #3
 declare nonnull i8* @nish_async_copy_str(i8* nonnull) #3
 declare nonnull %struct.nish_array* @nishshm_lend(i32 noundef, i32 noundef, i32 noundef, %struct.nish_array*) #3
 declare noundef i32 @nishshm_give_back(i32 noundef, %struct.nish_array* nonnull) #3
+declare %struct.nish_array* @nishsqlite_cursor_lend(i32 noundef) #3
+declare noundef i32 @nishsqlite_cursor_give_back(%struct.nish_array* nonnull) #3
 declare nonnull i32* @nish_errno_ptr() #2
 declare noundef i64 @nish_arena_used() #2
 declare noundef nonnull align 8 i8* @nish_arena_keep(i64 noundef, i8* noundef nonnull align 8) #2
@@ -34958,8 +35906,7 @@ declare noundef i32 @nish_file_read_at(i32 noundef, %struct.nish_array* noundef 
 declare noundef i64 @nish_file_size(i32 noundef) #3
 declare noundef i32 @nish_file_close(i32 noundef) #3
 declare double @nish_date_now() #2
-declare void @nish_random_fill(%struct.nish_array* noundef nonnull align 8 nocapture) #3
-declare zeroext i1 @nish_random_try_fill(%struct.nish_array* noundef nonnull align 8 nocapture) #3
+declare i32 @nish_random_fill(%struct.nish_array* noundef nonnull align 8 nocapture) #3
 declare void @nish_wipe(%struct.nish_array* noundef nonnull align 8 nocapture) #2
 declare double @nish_stat_mtime(i8* noundef nonnull readonly align 8 nocapture) #2
 declare i64 @nish_lstat_owner_mode(i8* noundef nonnull readonly align 8 nocapture) #2
@@ -35010,6 +35957,7 @@ declare noundef nonnull align 8 i8* @nish_arch() #0
 declare void @nish_array_grow(%struct.nish_array* noundef nonnull align 8 nocapture, i64 noundef) #2
 declare noalias noundef nonnull align 8 %struct.nish_array* @nish_alloc_array(i64 noundef, i64 noundef) #3
 declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #8
+declare void @nish_panic_chain(i8* noundef nonnull readonly align 8 nocapture, i8* readonly nocapture, i8* readonly nocapture, i8* readonly nocapture) #8
 declare void @nish_panic_index(i64 noundef, i64 noundef) #8
 declare void @nish_panic_slice(i64 noundef, i64 noundef, i64 noundef) #8
 declare void @nish_panic_div(i1 noundef zeroext) #8

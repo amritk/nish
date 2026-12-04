@@ -1,0 +1,1 @@
+{"file":"tests/link/error_tag_generic/main.ts","line":3,"column":7,"endLine":3,"endColumn":12,"severity":"error","code":"NL2844","message":"Class `Boxed` is generic and implements `Error`: an error class's tag names one class, so `Failure<C>` is the only generic error class; declare a class per instantiation instead"}

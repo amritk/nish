@@ -221,7 +221,8 @@ On a route, `match` writes the parameters into `params` in the pattern's
 order, two slots each: `params[0]` and `params[1]` are where the first one
 starts and ends in the target, `params[2]` and `params[3]` the second, and a
 final `*` is one more pair. `router.paramCount(route)` says how many pairs a
-route answers, so `2 * paramCount` is the length `params` needs; size it for
+route answers, given the handle `router.addRoute` answered for it
+(`router.tryParamCount(index)` takes the index `match` answered), so `2 * paramCount` is the length `params` needs; size it for
 your widest route. If it is too short, `match` answers
 `ROUTER_TOO_MANY_PARAMS` and writes nothing.
 
@@ -284,10 +285,17 @@ before you use it as a file name.
 A table can also say which *steps* run around a route: shared work, such as
 checking a token, that you write once. `router.step()` names a step and
 answers its id, 0 for the first, or `ROUTER_FULL` once the table names
-`ROUTER_MAX_STEPS` (31). `router.use(route, step)` binds it to a route `add`
-answered, or to `ROUTER_NOT_FOUND` or `ROUTER_METHOD_NOT_ALLOWED`, the
-requests no route answers, and answers `true`. Binding a step twice binds it
-once; a route or a step the table does not hold binds nothing and answers
+`ROUTER_MAX_STEPS` (31). `router.use(route, step)` binds it to a route, named
+by the handle `router.addRoute` answered, or to `router.notFound()` or
+`router.methodNotAllowed()`, the requests no route answers, and answers
+`true`. A route is a handle, never a bare index, and only the router makes
+one: neither `new RouteHandle(...)` nor an object literal such as
+`{ router: router, id: 0 }` compiles in your program, so binding a step to a
+route the program never added does not either. `route.added()` answers
+whether the router added the route: `false` for a pattern `addRoute`
+refused, and for `notFound()` and `methodNotAllowed()`. Binding a step
+twice binds it once; a step the table does not hold, the handle of a route
+`addRoute` refused, or another router's handle binds nothing and answers
 `false`. A step outside 0 to 30 is a build error: a constant one is refused
 where it is written, and an id `step()` answered needs the guard below, since
 `step()` answers `ROUTER_FULL` once the table is full.
@@ -302,8 +310,8 @@ export const main = (): i32 => {
     return 1;
   }
   const router = made.value;
-  const home: i32 = router.add("GET", "/");
-  const admin: i32 = router.add("GET", "/admin");
+  const home = router.addRoute("GET", "/");
+  const admin = router.addRoute("GET", "/admin");
   const auth: i32 = router.step();
   const log: i32 = router.step();
   if (auth < 0 || log < 0 || auth >= ROUTER_MAX_STEPS || log >= ROUTER_MAX_STEPS) {
@@ -312,13 +320,15 @@ export const main = (): i32 => {
   router.use(admin, auth);
   router.use(home, log);
   router.use(admin, log);
-  router.use(ROUTER_NOT_FOUND, log);
-  console.log(`${router.steps(home)} ${router.steps(admin)} ${router.steps(ROUTER_NOT_FOUND)}`);
+  const missing = router.notFound();
+  router.use(missing, log);
+  console.log(`${router.steps(home.id)} ${router.steps(admin.id)} ${router.steps(ROUTER_NOT_FOUND)}`);
   return 0;
 };
 ```
 
-`router.steps(route)` answers a route's steps as one bit each, here `2 3 2`.
+`router.steps(route)` takes the index `match` answers (a handle's is `id`)
+and answers that route's steps as one bit each, here `2 3 2`.
 You rarely call it: [`nish/net/handler`](api-server.md#steps-before-and-after-a-route)
 and [`nish/net/http-server`](http-server.md#steps-before-and-after-a-route)
 read it and hand your program each step's id, before the route body and

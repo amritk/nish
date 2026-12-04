@@ -161,6 +161,43 @@ const PANIC_MISUSE: i32 = 22
  */
 const PANIC_MISUSE_DENIED: i32 = 23
 
+/**
+ * A `scopeWithStack(bytes)` call from `std/threads.ts`: its scope's join
+ * starts each task on a thread with that stack, and the runtime exits when the
+ * system cannot give it one (`nish_stack_fail`, `runtime/runtime-parallel.c`).
+ * The site is the call that makes the sized scope; `scope()` asks for no
+ * stack and is none.
+ */
+export const PANIC_THREAD_STACK: i32 = 24
+
+/**
+ * A `nish:async` descriptor wait (`readable`, `writable` and their `Within`
+ * twins) registers its descriptor with the system's poller, which the runtime
+ * creates on the first such wait and exits when it cannot
+ * (`NISH_ASYNC_POLLER`, `runtime/runtime-async.c`). `sleep` waits without it.
+ */
+const PANIC_ASYNC_POLLER: i32 = 25
+
+/**
+ * The scheduler's wait for the descriptors a `nish:async` wait registered:
+ * the runtime exits when the poller's wait fails (`NISH_ASYNC_WAIT`). It is
+ * reached only while a descriptor wait is pending, so its site is each
+ * descriptor wait, beside `PANIC_ASYNC_POLLER`'s.
+ */
+const PANIC_ASYNC_WAIT: i32 = 26
+
+/**
+ * A `hashKey` of a `Map` or `Set` key the process's secret key hashes (a
+ * string, an integer, a `boolean` or an enum): the key is filled from the
+ * system's entropy source before `main` (`seedHashKey`, `src/emit-map.ts`),
+ * and a program whose source fails exits there, with no caller to answer.
+ * Allowed, as `oom` is: the exit fails closed before any of the program runs,
+ * and it stays (#2594), so refusing it would refuse every such table; it is
+ * listed so a reader can find every one, and `tests/std-panics.json` counts
+ * the standard library's.
+ */
+export const PANIC_MAP_SEED: i32 = 27
+
 /** The name a kind is written as in `--emit-panics`. */
 const panicKindName = (kind: i32): string => {
   switch (kind) {
@@ -209,6 +246,14 @@ const panicKindName = (kind: i32): string => {
     case PANIC_MISUSE:
     case PANIC_MISUSE_DENIED:
       return "misuse"
+    case PANIC_THREAD_STACK:
+      return "thread-stack"
+    case PANIC_ASYNC_POLLER:
+      return "async-poller"
+    case PANIC_ASYNC_WAIT:
+      return "async-wait"
+    case PANIC_MAP_SEED:
+      return "map-seed"
     default:
       return "oom"
   }
@@ -268,24 +313,44 @@ export class PanicSite {
 /** Whether `site` is a call whose site-ness is the callee's to decide. */
 const isCallSite = (site: PanicSite): boolean => site.kind === PANIC_CALL
 
+/** Whether `name`, a builtin's canonical name, is a `nish:async` wait on a descriptor. */
+const isDescriptorWait = (name: string): boolean =>
+  name === "async.readable" ||
+  name === "async.writable" ||
+  name === "async.readableWithin" ||
+  name === "async.writableWithin"
+
+/**
+ * The site a builtin's `kind` brings with it beside its own, or -1: a
+ * descriptor wait reaches the scheduler's wait as well as the poller's
+ * creation, two exits the later stages answer apart.
+ */
+export const builtinTwinKind = (kind: i32): i32 => (kind === PANIC_ASYNC_POLLER ? PANIC_ASYNC_WAIT : -1)
+
 /**
  * Whether `site` is listed but never counts: out of memory, which no guard
  * removes, an `unchecked` access, which its module's `nish:unsafe` import
  * opted into, and a `misuse` call, which its module's `nish:panic` import
- * opted into (unless `--deny-misuse`, which makes it `PANIC_MISUSE_DENIED`).
+ * opted into (unless `--deny-misuse`, which makes it `PANIC_MISUSE_DENIED`),
+ * and a `map-seed` call, whose program exits at startup before any of its code
+ * runs.
  */
 const isAllowed = (site: PanicSite): boolean =>
-  site.kind === PANIC_OOM || site.kind === PANIC_UNCHECKED || site.kind === PANIC_MISUSE
+  site.kind === PANIC_OOM ||
+  site.kind === PANIC_UNCHECKED ||
+  site.kind === PANIC_MISUSE ||
+  site.kind === PANIC_MAP_SEED
 
 /** Whether `site`, by itself, can stop the program: unproven, and not allowed. */
 const panicsHere = (site: PanicSite): boolean => !site.proven && !isAllowed(site) && !isCallSite(site)
 
 /**
  * The kind a builtin called by `name` panics with, or -1 when it cannot: the
- * name as the attribute pass resolves it (`readFileSync`, `crypto.getRandomValues`,
- * a `nish:` import's builtin). The io builtins exit inside the runtime
- * (`nish_io_fail`, `nish_entropy_fail`), so they have no check in the IR to
- * mirror; their non-exiting twins (`readFileSyncOrNull`) are not sites.
+ * name as the attribute pass resolves it (`readFileSync`, a `nish:` import's
+ * builtin). The file builtins exit inside the runtime (`nish_io_fail`), so they
+ * have no check in the IR to mirror; their non-exiting twins
+ * (`readFileSyncOrNull`) are not sites, nor is `crypto.getRandomValues`, which
+ * answers a `Result`.
  */
 export const builtinPanicKind = (name: string): i32 => {
   if (name === "panic") {
@@ -294,16 +359,17 @@ export const builtinPanicKind = (name: string): i32 => {
   if (name === "misuse") {
     return PANIC_MISUSE
   }
-  if (
-    name === "readFileSync" ||
-    name === "writeFileSync" ||
-    name === "appendFileSync" ||
-    name === "crypto.getRandomValues"
-  ) {
+  if (name === "readFileSync" || name === "writeFileSync" || name === "appendFileSync") {
     return PANIC_IO_EXIT
   }
   if (name === "uncheckedGet" || name === "uncheckedSet") {
     return PANIC_UNCHECKED
+  }
+  // A descriptor wait registers with the poller, and the scheduler's wait
+  // follows it; the attribute pass notes the wait's site beside this one
+  // (`noteBuiltinSite`).
+  if (isDescriptorWait(name)) {
+    return PANIC_ASYNC_POLLER
   }
   // WP27 S3.3 / S4.2: a `NULL` pointer panics before the copy
   // (`emitFfiNullTest`).
@@ -1476,6 +1542,24 @@ const siteAdvice = (program: CheckedProgram, table: TypeTable, site: PanicSite):
       return "`expect` panics on an `Err`: hand the error on with `orReturn`, or supply a value with `unwrapOr`"
     case PANIC_IO_EXIT:
       return ioExitAdvice(program, node)
+    case PANIC_THREAD_STACK:
+      return (
+        "a sized scope's join exits when the system cannot give a thread the stack it asks for, " +
+        "and no proof removes that; the thread start answers a `Result` in a later release, until then " +
+        OUT_OF_SCOPE
+      )
+    case PANIC_ASYNC_POLLER:
+      return (
+        "a descriptor wait exits when the system's poller cannot be created, and no proof removes that; " +
+        "the failure becomes an error woken into the awaiting task in a later release, until then " +
+        OUT_OF_SCOPE
+      )
+    case PANIC_ASYNC_WAIT:
+      return (
+        "the scheduler's wait for this descriptor exits when the poller's wait fails, and no proof removes that; " +
+        "the failure becomes an error woken into the awaiting task in a later release, until then " +
+        OUT_OF_SCOPE
+      )
     case PANIC_PARALLEL_LENGTH:
       return (
         "`parallelMapInto` panics when `dst` is shorter than `src`: guard the call with " +
@@ -1519,7 +1603,7 @@ const siteAdvice = (program: CheckedProgram, table: TypeTable, site: PanicSite):
         OUT_OF_SCOPE
       )
     default:
-      // `oom`, `unchecked` and `misuse` are allowed (`isAllowed`) and never refused.
+      // `oom`, `unchecked`, `misuse` and `map-seed` are allowed (`isAllowed`) and never refused.
       return ""
   }
 }
@@ -1947,14 +2031,11 @@ const isPrologueSite = (program: CheckedProgram, site: PanicSite): boolean => {
   return false
 }
 
-/** The io builtins exit inside the runtime; two have a twin that answers instead (`null`, `false`). */
+/** The file builtins exit inside the runtime; `readFileSync` has a twin that answers `null` instead. */
 const ioExitAdvice = (program: CheckedProgram, node: Node): string => {
   const name = calledName(program, node)
   if (name === "readFileSync") {
     return "`readFileSync` exits when the file cannot be read: call `readFileSyncOrNull`, which answers `null` instead"
-  }
-  if (name === "crypto.getRandomValues" || name === "getRandomValues") {
-    return "`crypto.getRandomValues` exits when the system cannot supply entropy: call `crypto.tryGetRandomValues`, which answers `false` instead"
   }
   return `\`${name}\` exits when the file cannot be written, and has no twin that answers instead: write it from a module outside the scope`
 }
