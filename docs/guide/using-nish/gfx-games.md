@@ -638,6 +638,48 @@ NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/swarm.ts --l
 `bench/gfx-swarm/run.mjs` times the step with nothing drawn, against a C
 copy of the same loop, and needs no GPU (`bench/README.md`).
 
+### A paper diorama
+
+`examples/gfx/demos/diorama.ts` is a paper theatre on a table. A
+raymarched set (ground, a trench of rippling water, a ridge of cliffs, a
+lit sky) stands under forty cut-out cards: clouds, pines, trees, houses
+with lit windows, bushes, rocks, swaying grass and a walking character.
+Each card's art is a signed-distance shape in its fragment shader, so there
+is no image asset; a card is cut out along its shape, depth tested against
+the set, lit with the set's shadow on it and casts its own. Each frame a
+compute shader ranks the cards back to front on the GPU, and the forty are
+one instanced draw that reads that order, so no depth buffer is needed.
+
+The camera orbits in perspective with depth of field. Space blends it, in
+one second, to an orthographic side view, one projection interpolated
+between the two, where the arrows walk the character and the layers slide
+past each other in parallax; Space again blends back. A mouse or touch drag
+turns the orbit, a tap toggles the view, and in the side view a touch held
+at the left or right third walks.
+
+Beside the harness's flags it takes `--view V`, which pins the camera
+(`3d` the orbit, `blend` halfway, `2d` the side view), `--scale S` (0.25 to
+1) and `--grid`, as `raymarch.ts` does; a value that is missing, unknown or
+out of range exits 2. `--drive` plays a scripted run of every input path,
+and `--held` prints the most arena bytes each hook holds when it returns,
+how many steps each input path ran and how many steps a blend took. Its
+frame goes through the [style chain](#style-chains) in ink by default,
+outlining the depth the scene writes into alpha; `--style pixel` turns the
+side view retro.
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/diorama.ts --link diorama
+./diorama --windowed --hud
+./diorama --offscreen --size 320x180 --time 2 --frames 3 --scale 1 --grid --view 2d
+```
+
+Every number a frame reads lives in `examples/gfx/demos/diorama-scene.ts`'s
+typed arrays, so the step, scene and post hooks each hold no arena bytes at
+their end and a frame leaves none behind; what does allocate is std's own:
+`gfxReadInput`'s events for a step, and the HUD's batch, at most 48 bytes a
+draw. `--ranks` paints each card one flat colour by the place the GPU
+ranking gave it, to see the order the cards draw in.
+
 ## In a browser
 
 Compiled for `wasm32`, the same file runs in a page under `nish/page/gfx`,

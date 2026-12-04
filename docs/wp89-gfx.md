@@ -1152,6 +1152,97 @@ allocates nothing.
   `tests/gfx/triangle.c` checks the shim's storage counts and null
   arguments.
 
+## 17. The diorama demo (S18)
+
+`examples/gfx/demos/diorama.ts` runs `examples/gfx/demos/diorama-scene.ts`
+on the demo harness: a paper theatre of forty cut-out cards over a
+raymarched set, its camera blending between a perspective orbit and an
+orthographic side view. The scene and the demo are original.
+
+- **The set.** One fragment shader marches a slab of ground with a
+  water-filled trench across it and a ridge of cliffs behind, lit by a low
+  sun with soft shadows and ambient occlusion; the water ripples, reflects
+  the set and the cards over it, and shows the trench floor through it.
+  Alpha is the depth along the view over the far plane.
+- **The cards.** Forty quads on vertical planes, six vertices each; their places, sizes and kinds are WGSL constant arrays.
+  Each card's art is a signed-distance shape evaluated in its fragment
+  shader, so there is no image asset. A card discards outside its shape,
+  discards where the set's depth is nearer than its own, is bevelled at its
+  cut edge, lit by the sun with the set's and the other cards' shadows on it,
+  and casts a soft shadow onto the set and the cards behind it.
+- **The order.** A compute shader ranks the cards on the GPU each frame:
+  one `gfxDispatch` of a 64-wide workgroup, where card i's place is how many
+  cards are farther along the view, or as far with a lower id, and it writes
+  i at that place in a `gfxStorage` buffer. The cards are then one
+  `gfxDrawInstanced` of six vertices and forty instances, whose vertex
+  shader reads its card's id from that buffer (`gfxStorageBind`) at its
+  `instance_index`. The GPU keeps primitive order within a draw, so the
+  cards paint back to front, the nearer over the farther, and no depth
+  buffer is needed. The rank is a total order, depth then id: cards on one
+  layer tie in the side view, which looks straight across the layers, and
+  draw in id order, so the frame is deterministic. A card is opaque, cut out
+  by `discard`, and writes the depth into alpha for the depth of field, so
+  its shader uses `GFX_BLEND_NONE`: alpha blending would weigh its colour by
+  that depth, and back to front the nearer card simply overwrites. This
+  retired the CPU sort (`diorama-sort.ts`, a stable insertion sort feeding
+  forty `gfxUniform` and `gfxDraw` pairs): it showed no S15a feature, cost
+  a draw a card (43 draws and dispatches a frame, now 5), and kept a second
+  copy of each card's place in TypeScript beside the WGSL tables the
+  shaders read.
+- **A frame.** The ranking dispatch, then three passes in the `scene` hook:
+  the set into `GFX_TARGET_SCENE`; a second scaled target with a copy of the
+  set and the cards' instanced draw over it; a
+  depth-of-field gather back into the scene target, keeping the depth in
+  alpha; then `chain.ts`'s `chainPost` (ink by default, after
+  `chainDepthInAlpha(true)`). Every number lives in the scene module's
+  typed arrays, so under scripted keys, mouse drags, touch drags, a touch
+  walk and taps (`--drive`) the step, scene and post hooks each hold 0
+  arena bytes at their end (`--held`), a draw more than 0 and at most 48
+  with the HUD, and a frame leaves none behind.
+- **The blend.** Space or a tap blends the camera in one second
+  (`BLEND_SECONDS`) between the orbit and the side view: one projection
+  matrix interpolated between perspective and orthographic, so the scene
+  flattens into a side-scroller where the arrows walk the character and the
+  layers slide in parallax. `--view` pins it at `3d`, `blend` (halfway) or
+  `2d`, for a deterministic frame.
+- **The checks.** `tests/gfx/checks/diorama.js`: each view's
+  frame at 320x180, `--time 2` and `--scale 1`, read back as a 16 by 9 grid
+  and matched within 3 a channel against `tests/gfx/grids/diorama-<view>.txt`
+  (ink) and `diorama-<view>-none.txt` (`--style none`), the three views
+  differing pairwise; builds with the cut-out test gone, the depth test
+  against the set gone, the ranking drawing the nearest card first or the
+  ranking without its tie-break by id must each miss a view's golden (worst
+  cells in the 3d, blend and 2d views 29, 45 and 74; 7, 9 and none missed in
+  2d; 4, 11 and 26; and 37 in 2d alone, the only view with ties, against a
+  tolerance of 3, in the recorded run on Linux (lavapipe), printed figures no check
+  asserts). Those last two pin the ranking only through the art, so
+  `--ranks` paints each card one flat colour by the place the ranking gave
+  it (u[3].z in the uniform block): there is no reading a storage back, as
+  `gfxStorage` lives on the GPU only. Each view's `--style none --ranks`
+  frame is matched against `diorama-<view>-ranks.txt`, and both ranking
+  mutants must miss a view's by more than ten tolerances (30): on lavapipe
+  the nearest-first build misses by 161, 126 and 163 and the tie-break build
+  by 54 in 2d (0 in the others, which have no ties). An unknown `--view`, an
+  out-of-range or malformed `--scale`, either flag with no value, or `--drive`
+  at `DRIVE_WAIT` (80) steps a second or more exits 2, and builds with the
+  scale's range check or the view's name check gone draw the bad value and
+  exit 0; 600 frames with the HUD under scripted input,
+  which steps once a frame so the run steps 600 times on any GPU, run every
+  input path, leave no arena bytes behind, hold more than 0
+  and at most 48 a draw and 0 at the end of each hook, and blend between
+  the views in one second's steps and land (60 steps and 4 landings in the
+  recorded run), while builds whose blend lasts two seconds or half a second
+  miss that (123 and 31 steps), a build with a second `SpriteBatch` and
+  `Camera2D` holds more than 48 a draw, and builds whose step, scene or post
+  hook makes a string list hold more than 0 there. The run makes one storage
+  and one compute shader in all (`--held storages`, `computes`), and a build
+  whose scene hook makes a storage makes more.
+- **Cost.** On Linux (lavapipe, llvmpipe on LLVM 20.1.2, a CPU rasterizer)
+  a 600-frame run at 320x180, five draws and dispatches a frame, drew at a
+  median 111.5 frames a second with 0.015 ms of CPU a frame (88.9 and 0.034
+  with the earlier CPU sort and a draw per card); at 640x360 34.9, and at
+  1280x720 9.5 (8.1 in the side view). These are software-rendered figures and no check asserts
+  them; a real GPU's are the owner's to record.
 
 ## Stages
 
@@ -1174,3 +1265,4 @@ allocates nothing.
 | S14 | `examples/gfx/demos/raymarch.ts`: a signed-distance scene in one fragment shader, its spline camera, presets and `--scale`, drawn natively and on a page (§14). |
 | S15a | `std/gfx/pass.ts`: storage buffers, compute shaders and their dispatches, instanced draws and additive blend, replayed natively and on a page (§16). |
 | S16 | `examples/gfx/demos/swarm.ts` and `swarm-sim.ts`: a hundred thousand boids stepped on every core with `nish:simd`, drawn as cut-outs through the riso chain, and `bench/gfx-swarm` against a C twin (§15). |
+| S18 | `examples/gfx/demos/diorama.ts`: forty cut-out cards ranked back to front on the GPU and drawn instanced over a raymarched set, depth of field, and a one-second blend between a perspective orbit and an orthographic side view (§17). |
