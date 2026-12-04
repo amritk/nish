@@ -20,6 +20,9 @@ export const TZDATA_EMBEDDED_SPECIFIER: string = "nish/temporal-tzdata-embedded"
 /** The module name of the embedded database's template. */
 export const TZDATA_EMBEDDED_MODULE: string = "std/temporal-tzdata-embedded.ts"
 
+/** The database a native build reads the host's zone files through, which a refusal names the flag for. */
+export const TZDATA_HOST_MODULE: string = "std/temporal-tzdata.ts"
+
 /** The data file the tables are written from, beside the template. */
 export const TZDATA_ZONES_MODULE: string = "std/temporal-tzdata.zones"
 

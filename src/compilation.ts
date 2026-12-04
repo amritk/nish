@@ -206,6 +206,7 @@ import { twinMismatch } from "./module-twins"
 import {
   TZDATA_EMBEDDED_MODULE,
   TZDATA_EMBEDDED_SPECIFIER,
+  TZDATA_HOST_MODULE,
   TZDATA_SPECIFIER,
   TZDATA_ZONES_MODULE,
   tzdataTablesText,
@@ -543,6 +544,8 @@ export class Compilation {
    */
   tzdataWaiting: ModuleUnit[]
   tzdataWaitingSpecifiers: string[]
+  /** Whether a refusal has already named `--embed-tzdata`, which one build names once (`refuseHostTzdata`). */
+  tzdataRefused: boolean
   /**
    * The check got as far as the whole-program facts, so `explainMemoryText`
    * can read them even when a later refusal (`--deny-retention`) fails it.
@@ -639,6 +642,7 @@ export class Compilation {
     this.hostRefused = false
     this.tzdataWaiting = []
     this.tzdataWaitingSpecifiers = []
+    this.tzdataRefused = false
     this.compactNames = new StringSet()
     this.facts = null
     this.analysisUnits = []
@@ -2586,6 +2590,16 @@ export class Compilation {
    */
   reportRefusal(source: SourceFile, site: Node, sig: FunctionSig, c: i32, hops: string[]): void {
     if (this.refusedOnlyByDeterministic(c)) {
+      if (
+        this.refuseHostTzdata(
+          source,
+          site,
+          hops,
+          `\`${sig.sourceName}\` reaches the host's time zone database, which \`--deterministic\` refuses: its zone files differ between hosts`
+        )
+      ) {
+        return
+      }
       this.sink.report(
         source,
         site.start,
@@ -2724,6 +2738,16 @@ export class Compilation {
       }
       k = k - 1
     }
+    if (
+      this.refuseHostTzdata(
+        source,
+        site,
+        hops,
+        `\`${chain[0].caller}\` reaches the host's time zone database, and a wasm32 build has no zone files to read`
+      )
+    ) {
+      return
+    }
     const whose = dependency.length > 0 ? `; the dependency \`${dependency}\` calls it in \`${caller}\`` : ""
     this.sink.report(
       source,
@@ -2731,6 +2755,36 @@ export class Compilation {
       site.end,
       `\`${builtin}\` reaches the operating system, and a wasm32 build has none to reach${whose} — the chain that reaches it: ${hops.join(", ")}`
     )
+  }
+
+  /**
+   * WP64 S6: a refusal whose chain passes through the host's time zone
+   * database (`std/temporal-tzdata.ts`) is reported as that, once a build,
+   * naming the flag that compiles the database in, rather than as the
+   * `getenv` and file reads it is made of, which say nothing a user can act
+   * on. Answers whether `hops` was such a chain, so the caller reports nothing
+   * of its own; a second one is dropped, being the same refusal again.
+   */
+  refuseHostTzdata(source: SourceFile, site: Node, hops: string[], what: string): boolean {
+    let through = false
+    for (const hop of hops) {
+      if (hop.startsWith(`${TZDATA_HOST_MODULE}:`)) {
+        through = true
+      }
+    }
+    if (!through) {
+      return false
+    }
+    if (!this.tzdataRefused) {
+      this.tzdataRefused = true
+      this.sink.report(
+        source,
+        site.start,
+        site.end,
+        `${what}: build with \`--embed-tzdata\` to compile the IANA time zones into the program, or \`--embed-tzdata=named\` for only the zones it names — the chain that reaches it: ${hops.join(", ")}`
+      )
+    }
+    return true
   }
 
   /** The refusal of dependency `name`'s capability `c`, a method of its own for the reason `reportRefusal` is. */

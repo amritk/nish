@@ -168,7 +168,7 @@ export const tzdataMissNote = (): string =>
 // nish:tzdata-tables
 /** Whether the tables hold only the zones the program names. */
 const tzdataEmbeddedNamed = (): boolean => false
-/** The names, sorted: every zone and link embedded. */
+/** The names: every zone and link embedded. */
 const tzdataEmbeddedNames = (): string[] => []
 /** For each name, the index in `tzdataEmbeddedBlobs` of its zone's TZif. */
 const tzdataEmbeddedTargets = (): i32[] => []
