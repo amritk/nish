@@ -519,6 +519,35 @@ bind groups are made before the first frame.
 The record's open finding for this stage is GFX-18 (a compute or render
 shader that compiles against bindings the fixed layout does not have).
 
+## The particles demo (S15)
+
+`examples/gfx/demos/particles.ts` is a program on the S15a API, not new
+attack surface. Its WGSL is the demo's own (`particles-kernel.ts`), and the
+only input it reads is the harness's flags and the window's keys and
+pointer. It adds no shim, page or `std/` code. Its own bounds are below.
+Each row was mutated out, and the check it names failed.
+
+| Bound | Where | Check that fails without it |
+| --- | --- | --- |
+| A steady frame leaves no arena bytes behind and holds at most the HUD's 48 while it draws, at 1,024 and at 2^20 particles | `frame`, `scene` (`examples/gfx/demos/particles.ts`) | "gfx: 30 frames of examples/gfx/demos/particles.ts --count 1024 leave no arena bytes behind (allocsPerFrame 0) and a draw holds more than 0 and at most 48 arena bytes (drawArenaBytes)" and its `--count 1048576` twin. A frame that keeps a string in scope must break it: "gfx: a frame of examples/gfx/demos/particles.ts that keeps a string in its scope holds more than 48 arena bytes a draw" |
+| A frame's CPU time does not grow with the count: one uniform block, one dispatch and one instanced draw | `scene` | "gfx: a frame of examples/gfx/demos/particles.ts records in at most 4 times the CPU time (cpuMsMedian, or 0.25 ms) at --count 1048576 as at --count 1024". A frame that walks every particle on the CPU must break it: "gfx: examples/gfx/demos/particles.ts with a frame that walks every particle on the CPU fails the flat CPU time bound" |
+
+Two guards are read from the code and are untested. `setup` makes the
+storage only for a capacity of 1 to 4,194,304 particles, and `groupsOf`
+answers 0 workgroups for a count outside that range, so `cap * 32` and the
+workgroup count cannot overflow. The compiler's no-panic proof refuses the
+program without them. No run reaches either one, because `main` refuses a
+`--count` that is not a whole number from 1 to 4,194,304, and no check
+drives that refusal.
+
+The kernels' arithmetic is checked against a Nish reference, not trusted:
+"gfx: the particles kernels' seed and 60 steps of 1024 particles on the GPU
+match the Nish reference within 0.0005" and "gfx: the particles kernels' 8
+attractor steps of 1024 particles on the GPU each match the Nish reference
+within 0.002". Each of four one-term mutants, such as "gfx: a particles
+kernel with the attractor's respawn share changed misses the Nish
+reference", must miss it.
+
 ## Findings
 
 | ID | Severity | Where | Finding | Status |

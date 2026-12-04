@@ -148,7 +148,7 @@ export const seedParticles = (ps: f32[], count: i32, seed: i32): void => {
  * @param count The particles to step.
  * @param u The dispatch's 16 floats (examples/gfx/demos/particles-kernel.ts's `stepUniforms`).
  */
-export const stepParticles = (ps: f32[], count: i32, u: f32[]): void => {
+export const stepParticles = (ps: f32[], count: i32, u: Float32Array): void => {
   if (u.length < 16) {
     return
   }
@@ -215,7 +215,7 @@ const cosF = (x: f32): f32 => toF32(Math.cos(toF64(x)))
  * @param count The particles to map.
  * @param u The dispatch's 16 floats.
  */
-export const attractParticles = (ps: f32[], count: i32, u: f32[]): void => {
+export const attractParticles = (ps: f32[], count: i32, u: Float32Array): void => {
   if (u.length < 16) {
     return
   }

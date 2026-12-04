@@ -1,0 +1,411 @@
+// The particles demo (WP89 S15): a million particles simulated and drawn on
+// the GPU, restyled by chain.ts (it starts on neon). Two modes, M or Space
+// to swap them:
+//
+//   attract  every particle mapped through a Clifford map each frame, the
+//            map's four parameters morphing through particles-kernel.ts's
+//            presets; holding the left button bends the map toward the
+//            pointer, and it eases back on release
+//   flow     the particles ride the curl of a drifting noise and three
+//            orbiting attractors; holding the left button adds a fourth at
+//            the pointer
+//
+// `+` (or `=`) doubles the particles drawn and `-` halves them, from 1,024
+// up to the storage setup made, four times `--count` (at most 2^22). Setup
+// makes the storage, the three compute shaders, the draw and the chain
+// before the first frame; a frame then writes one uniform block, dispatches
+// one compute shader over the particles and draws them with one instanced
+// additive draw, so it allocates nothing and its CPU time does not grow
+// with the count.
+//
+//   --count N        the particles drawn at the start (default 1048576)
+//   --mode M         attract or flow (default attract)
+//   --grid           after the run, print the last frame as a 16 by 9 grid
+//                    of each cell's mean `r,g,b`, a row a line (offscreen only)
+//
+// Under `--time T` every frame seeds the particles again and steps them
+// TIME_STEPS times at the clock T, so every frame is the same picture.
+//
+//   NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/particles.ts --link build/particles
+//   ./build/particles --windowed
+//   ./build/particles --offscreen --size 320x180 --time 2 --frames 3 --count 65536 --grid
+// smoke: skip links SDL3 and wgpu-native, which the examples job does not install; tests/gfx.js runs it
+import { App, frameTimeMs, runApp } from "nish/gfx"
+import { gfxReadInput } from "nish/gfx/input"
+import {
+  GFX_BLEND_ADD,
+  GFX_FORMAT_SCENE,
+  GFX_LOAD_CLEAR,
+  GFX_TARGET_SCENE,
+  gfxCompute,
+  gfxDispatch,
+  gfxDrawInstanced,
+  gfxPass,
+  gfxShaderBlend,
+  gfxStorage,
+  gfxStorageBind,
+  gfxUniform,
+} from "nish/gfx/pass"
+import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
+import { argv } from "nish:process"
+import {
+  ACTION_PRESS,
+  ACTION_RELEASE,
+  EVENT_KEY,
+  EVENT_MOUSE,
+  KEY_CHAR,
+  KEY_SPACE,
+  MOUSE_LEFT,
+} from "nish/term"
+import { chainPost, chainSetup } from "./chain.ts"
+import {
+  demoArgs,
+  demoDefaultStyle,
+  demoFrame,
+  demoFrameEnd,
+  demoFrames,
+  demoFullscreen,
+  demoHeight,
+  demoHud,
+  demoInput,
+  demoOffscreen,
+  demoReport,
+  demoStart,
+  demoTime,
+  demoVsync,
+  demoWidth,
+} from "./harness.ts"
+import { hudDraw, hudInput, hudSetup } from "./hud.ts"
+import {
+  PARTICLE_BYTES,
+  PARTICLE_GROUP,
+  attractUniforms,
+  particleComputeWgsl,
+  particleDrawWgsl,
+  seedUniforms,
+  stepUniforms,
+} from "./particles-kernel.ts"
+
+const WIDTH: i32 = 960
+const HEIGHT: i32 = 540
+const COLUMNS: i32 = 16
+const ROWS: i32 = 9
+// The particles drawn at the start, the fewest `-` leaves, and the most the
+// storage holds: GFX_MAX_STORAGE_BYTES over PARTICLE_BYTES, which is also
+// GFX_MAX_INSTANCES.
+const COUNT_DEFAULT: i32 = 1048576
+const COUNT_MIN: i32 = 1024
+const COUNT_MAX: i32 = 4194304
+// The seed every particle's start is hashed from.
+const SEED: i32 = 7
+// The steps each frame takes under `--time`, and their dt: with the seed,
+// 41 of a frame's 64 draws, and the chain's at most 6 and the particles' draw.
+const TIME_STEPS: i32 = 40
+const TIME_DT: f64 = 0.016666666666666666
+// The longest dt a frame steps by, so a stall does not throw the particles.
+const DT_MAX: f64 = 0.03333333333333333
+// The pointer's pull in flow mode, and how far its offset bends the map's
+// a and b in attract mode.
+const PULL: f64 = 0.4
+const BEND: f64 = 0.35
+// How fast the bend follows the pointer, per second.
+const EASE: f64 = 4.0
+// A dot's radius in pixels.
+const DOT: f64 = 1.6
+// The light a frame's particles add over the frame, spread over the dots:
+// a particle's intensity is this times the pixels over the particles,
+// clamped to INTENSITY_MIN and INTENSITY_MAX.
+const EXPOSURE: f64 = 0.08
+const INTENSITY_MIN: f64 = 0.002
+const INTENSITY_MAX: f64 = 0.6
+// The field's extent across the shorter side of the frame.
+const FIT: f64 = 0.92
+// The draw's speed gain in each mode: a jump of 1 / gain is the brightest.
+const GAIN_ATTRACT: f64 = 1.6
+const GAIN_FLOW: f64 = 2.5
+// The hue's drift, in turns a second.
+const HUE_DRIFT: f64 = 0.02
+
+const MODE_FLOW: f64 = 0.0
+const MODE_ATTRACT: f64 = 1.0
+
+// [0] the storage, [1] seed, [2] step, [3] attract, [4] the draw.
+const IDS = new Int32Array(5)
+
+// The run's state, by the indices below.
+const STATE = new Float64Array(12)
+const COUNT: i32 = 0
+const CAP: i32 = 1
+const MODE: i32 = 2
+const CLOCK: i32 = 3
+const FRAME: i32 = 4
+const SEEDED: i32 = 5
+const HELD: i32 = 6
+const POINTER_X: i32 = 7
+const POINTER_Y: i32 = 8
+const BEND_X: i32 = 9
+const BEND_Y: i32 = 10
+
+// The 16 floats a dispatch reads, written before each.
+const U = new Float32Array(16)
+
+/** Declares the particles' storage, the compute shaders and the draw, then the chain's, before the first frame. */
+const setup = (): void => {
+  const cap: i32 = toI32(STATE[CAP])
+  if (cap > 0 && cap <= COUNT_MAX) {
+    IDS[0] = gfxStorage(cap * PARTICLE_BYTES)
+  }
+  const wgsl = particleComputeWgsl()
+  IDS[1] = gfxCompute(wgsl, "seed")
+  IDS[2] = gfxCompute(wgsl, "step")
+  IDS[3] = gfxCompute(wgsl, "attract")
+  IDS[4] = gfxShaderBlend(particleDrawWgsl(), GFX_FORMAT_SCENE, GFX_BLEND_ADD)
+  chainSetup()
+}
+
+/** Sends the 16 floats in `u` as the uniform block the next dispatch or draw reads. */
+const send = (u: Float32Array): void => {
+  for (let k: i32 = 0; k < 16 && k < u.length; k++) {
+    gfxUniform(k, toF64(u[k]))
+  }
+}
+
+/** The workgroups that cover `count` particles. */
+const groupsOf = (count: i32): i32 => {
+  if (count <= 0 || count > COUNT_MAX) {
+    return 0
+  }
+  return (count + PARTICLE_GROUP - 1) / PARTICLE_GROUP
+}
+
+/** Dispatches `seed` over the first `count` particles, its block written into `u`. */
+const seed = (u: Float32Array, count: i32): void => {
+  seedUniforms(u, 0, count, SEED)
+  send(u)
+  gfxDispatch(IDS[1], groupsOf(count), 1, 1)
+}
+
+/** Dispatches one step of the mode at `time` by `dt` over `count` particles, the `index`th, its block written into `u`. */
+const advance = (u: Float32Array, count: i32, time: f64, dt: f64, index: i32): void => {
+  if (STATE[MODE] === MODE_ATTRACT) {
+    attractUniforms(u, 0, time, count, index)
+    if (u.length >= 16) {
+      u[4] = toF32(toF64(u[4]) + STATE[BEND_X] * BEND)
+      u[5] = toF32(toF64(u[5]) + STATE[BEND_Y] * BEND)
+    }
+    send(u)
+    gfxDispatch(IDS[3], groupsOf(count), 1, 1)
+  } else {
+    const pull: f64 = STATE[HELD] > 0.0 ? PULL : 0.0
+    stepUniforms(u, 0, time, dt, count, STATE[POINTER_X], STATE[POINTER_Y], pull)
+    send(u)
+    gfxDispatch(IDS[2], groupsOf(count), 1, 1)
+  }
+}
+
+/** The x and y scales from the field to clip space, which keep the field round in a frame of any shape. */
+const scaleX = (): f64 => (FIT * Math.min(demoWidth(), demoHeight())) / Math.max(demoWidth(), 1.0)
+const scaleY = (): f64 => (FIT * Math.min(demoWidth(), demoHeight())) / Math.max(demoHeight(), 1.0)
+
+/**
+ * Seeds the particles on the first frame (all of them, so a count `+`
+ * doubles to starts from the seed too), or every frame under `--time`, then
+ * steps them and draws them additively into the scene. U holds each
+ * dispatch's block as it is written.
+ */
+const scene = (alpha: f64): void => {
+  const count: i32 = toI32(STATE[COUNT])
+  const fixed: f64 = demoTime()
+  if (fixed >= 0.0) {
+    seed(U, count)
+    for (let k: i32 = 0; k < TIME_STEPS; k++) {
+      advance(U, count, fixed, TIME_DT, k)
+    }
+    STATE[CLOCK] = fixed
+  } else {
+    if (STATE[SEEDED] === 0.0) {
+      seed(U, toI32(STATE[CAP]))
+      STATE[SEEDED] = 1.0
+    }
+    const ms: f64 = frameTimeMs()
+    const dt: f64 = Math.min(Math.max(ms / 1000.0, 0.0), DT_MAX)
+    STATE[CLOCK] = STATE[CLOCK] + dt
+    const target: f64 = STATE[HELD] > 0.0 ? 1.0 : 0.0
+    const ease: f64 = Math.min(dt * EASE, 1.0)
+    STATE[BEND_X] = STATE[BEND_X] + (STATE[POINTER_X] * target - STATE[BEND_X]) * ease
+    STATE[BEND_Y] = STATE[BEND_Y] + (STATE[POINTER_Y] * target - STATE[BEND_Y]) * ease
+    advance(U, count, STATE[CLOCK], dt, toI32(STATE[FRAME]))
+    STATE[FRAME] = STATE[FRAME] >= 1048575.0 ? 0.0 : STATE[FRAME] + 1.0
+  }
+  gfxPass(GFX_TARGET_SCENE, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
+  const w: f64 = Math.max(demoWidth(), 1.0)
+  const h: f64 = Math.max(demoHeight(), 1.0)
+  const intensity: f64 = Math.min(Math.max((EXPOSURE * w * h) / toF64(count), INTENSITY_MIN), INTENSITY_MAX)
+  const turns: f64 = STATE[CLOCK] * HUE_DRIFT
+  gfxUniform(0, (DOT * 2.0) / w)
+  gfxUniform(1, (DOT * 2.0) / h)
+  gfxUniform(2, intensity)
+  gfxUniform(3, 0.0)
+  gfxUniform(4, scaleX())
+  gfxUniform(5, scaleY())
+  gfxUniform(6, turns - Math.floor(turns))
+  gfxUniform(7, STATE[MODE] === MODE_ATTRACT ? GAIN_ATTRACT : GAIN_FLOW)
+  gfxStorageBind(IDS[0])
+  gfxDrawInstanced(IDS[4], 6, count)
+}
+
+/** The count after `+` (`up`) or `-`: doubled up to the storage, halved down to COUNT_MIN. */
+const resized = (count: f64, up: boolean): f64 => {
+  if (up) {
+    return Math.min(count * 2.0, STATE[CAP])
+  }
+  return Math.max(Math.floor(count / 2.0), Math.min(toF64(COUNT_MIN), count))
+}
+
+/** A step: the harness's and the HUD's input, then the count, the mode and the pointer. */
+const tick = (): void => {
+  const input = gfxReadInput()
+  demoInput(input)
+  hudInput(input)
+  const events = input.step.events
+  for (let i: i32 = 0; i < events.length; i++) {
+    const e = events[i]
+    if (e.type === EVENT_KEY && e.action === ACTION_PRESS) {
+      if (e.key === KEY_CHAR && (e.code === 43 || e.code === 61)) {
+        STATE[COUNT] = resized(STATE[COUNT], true)
+      } else if (e.key === KEY_CHAR && e.code === 45) {
+        STATE[COUNT] = resized(STATE[COUNT], false)
+      } else if (e.key === KEY_SPACE || (e.key === KEY_CHAR && (e.code === 109 || e.code === 77))) {
+        STATE[MODE] = STATE[MODE] === MODE_ATTRACT ? MODE_FLOW : MODE_ATTRACT
+      }
+    } else if (e.type === EVENT_MOUSE && e.button === MOUSE_LEFT) {
+      if (e.action === ACTION_PRESS) {
+        STATE[HELD] = 1.0
+      } else if (e.action === ACTION_RELEASE) {
+        STATE[HELD] = 0.0
+      }
+    }
+  }
+  const w: f64 = Math.max(demoWidth(), 1.0)
+  const h: f64 = Math.max(demoHeight(), 1.0)
+  STATE[POINTER_X] = ((toF64(input.mouseX) / w) * 2.0 - 1.0) / scaleX()
+  const one: f64 = 1.0
+  STATE[POINTER_Y] = (one - (toF64(input.mouseY) / h) * 2.0) / scaleY()
+}
+
+/** A frame: the HUD, the only sprites, over the styled particles. */
+const frame = (alpha: f64): void => {
+  demoFrame()
+  const batch = new SpriteBatch(new Camera2D(demoWidth(), demoHeight()))
+  hudDraw(batch)
+  batch.end()
+  demoFrameEnd()
+}
+
+/** `pixels`, an RGBA frame `width` by `height`, as COLUMNS by ROWS cells of each one's mean `r,g,b`. */
+const gridOf = (pixels: u8[], width: f64, height: f64): string => {
+  const lines: string[] = []
+  const count: f64 = toF64(pixels.length)
+  for (let row: f64 = 0.0; row < toF64(ROWS); row = row + 1.0) {
+    const cells: string[] = []
+    const y0: f64 = Math.floor((row * height) / toF64(ROWS))
+    const y1: f64 = Math.floor(((row + 1.0) * height) / toF64(ROWS))
+    for (let column: f64 = 0.0; column < toF64(COLUMNS); column = column + 1.0) {
+      const x0: f64 = Math.floor((column * width) / toF64(COLUMNS))
+      const x1: f64 = Math.floor(((column + 1.0) * width) / toF64(COLUMNS))
+      let r: f64 = 0.0
+      let g: f64 = 0.0
+      let b: f64 = 0.0
+      let n: f64 = 0.0
+      for (let y: f64 = y0; y < y1; y = y + 1.0) {
+        for (let x: f64 = x0; x < x1; x = x + 1.0) {
+          const at: f64 = (y * width + x) * 4.0
+          if (at >= 0.0 && at + 2.0 < count) {
+            const i: i32 = toI32(at)
+            if (i >= 0 && i < pixels.length - 2) {
+              r = r + toF64(pixels[i])
+              g = g + toF64(pixels[i + 1])
+              b = b + toF64(pixels[i + 2])
+              n = n + 1.0
+            }
+          }
+        }
+      }
+      const d: f64 = n > 0.0 ? n : 1.0
+      cells.push(`${Math.round(r / d)},${Math.round(g / d)},${Math.round(b / d)}`)
+    }
+    lines.push(cells.join(" "))
+  }
+  return lines.join("\n")
+}
+
+/** The value after `flag` in `args`, or "" when it is not there. */
+const flagValue = (args: string[], flag: string): string => {
+  for (let i: i32 = 1; i < args.length - 1; i++) {
+    if (args[i] === flag) {
+      return args[i + 1]
+    }
+  }
+  return ""
+}
+
+/** Runs the particles on the harness: its flags and this demo's, the loop, then the --bench line and, with --grid, the grid. */
+export const main = (): i32 => {
+  const args = argv
+  const bad = demoArgs(args)
+  if (bad !== "") {
+    console.error(bad)
+    return 2
+  }
+  let grid: boolean = false
+  for (let i: i32 = 1; i < args.length; i++) {
+    if (args[i] === "--grid") {
+      grid = true
+    }
+  }
+  let count: f64 = toF64(COUNT_DEFAULT)
+  const countText = flagValue(args, "--count")
+  if (countText !== "") {
+    const n = Number(countText)
+    if (!(n >= 1.0 && n <= toF64(COUNT_MAX) && Math.floor(n) === n)) {
+      console.error(`--count takes a whole number from 1 to ${COUNT_MAX}, not ${countText}`)
+      return 2
+    }
+    count = n
+  }
+  const mode = flagValue(args, "--mode")
+  if (mode === "flow") {
+    STATE[MODE] = MODE_FLOW
+  } else if (mode === "attract" || mode === "") {
+    STATE[MODE] = MODE_ATTRACT
+  } else {
+    console.error(`--mode takes attract or flow, not ${mode}`)
+    return 2
+  }
+  STATE[COUNT] = count
+  STATE[CAP] = Math.min(count * 4.0, toF64(COUNT_MAX))
+  demoDefaultStyle("neon")
+  hudSetup(demoHud())
+  const app = new App(frame)
+  app.step = tick
+  app.setup = setup
+  app.scene = scene
+  app.post = chainPost
+  app.title = "particles"
+  demoStart(WIDTH, HEIGHT)
+  app.width = toI32(demoWidth())
+  app.height = toI32(demoHeight())
+  app.offscreen = demoOffscreen()
+  app.fullscreen = demoFullscreen()
+  app.vsync = demoVsync()
+  app.frames = demoFrames()
+  const status = runApp(app)
+  if (status !== 0) {
+    return status
+  }
+  demoReport("particles")
+  if (grid && app.offscreen) {
+    console.log(gridOf(app.pixels, toF64(app.width), toF64(app.height)))
+  }
+  return 0
+}

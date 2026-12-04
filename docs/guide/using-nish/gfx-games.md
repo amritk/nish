@@ -542,6 +542,35 @@ NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/styles.ts --
 ./styles --offscreen --frames 600 --cycle 50 --bench 0
 ```
 
+### Particles
+
+`examples/gfx/demos/particles.ts` simulates and draws a million particles
+on the GPU with [compute shaders](#compute-on-the-gpu), and runs the neon
+style chain over them. It has two modes; M or Space switches between them:
+
+| Mode | What it draws |
+| --- | --- |
+| `attract` | Every particle moves through a Clifford strange attractor each frame. The map's four parameters morph through a set of presets. Holding the left button bends the map toward the pointer. |
+| `flow` | The particles follow the curl of a drifting noise field and three orbiting attractors. Holding the left button adds a fourth attractor at the pointer. |
+
+Each particle is 32 bytes in one storage buffer. `App.setup` creates the
+storage, the compute shaders, the additive draw and the chain. After that,
+each frame does the same work:
+
+1. Writes one uniform block.
+2. Dispatches one compute shader over the particles.
+3. Draws them as one instanced quad each.
+
+A frame allocates nothing, and its CPU time does not grow with the count.
+`+` doubles the particles drawn and `-` halves them. The range runs from
+1,024 up to four times `--count`, and never past 4,194,304.
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/particles.ts --link particles
+./particles --windowed
+./particles --windowed --mode flow --count 262144
+```
+
 ## In a browser
 
 Compiled for `wasm32`, the same file runs in a page under `nish/page/gfx`,

@@ -2,14 +2,23 @@
 // seeds 1,024 particles and steps them 60 times on the GPU with
 // examples/gfx/demos/particles-kernel.ts's WGSL, reads them back and compares
 // them with tests/gfx/particles-reference.ts, the same seed and step in
-// Nish; then 8 attractor steps, each from the GPU's own particles. Builds with one term of the WGSL changed must then miss the
-// reference, so the comparison cannot pass whatever the kernel computes. Each
-// check reads the program's printed lines and exit status, never a tool's
-// message. docs/security/gfx.md cites each check by its exact name.
+// Nish; then 8 attractor steps, each from the GPU's own particles. Builds
+// with one term of the WGSL changed must then miss the reference, so the
+// comparison cannot pass whatever the kernel computes.
+//
+// Then the demo, examples/gfx/demos/particles.ts: each mode drawn offscreen
+// at 320x180 and --time 2 matches its grid in tests/gfx/grids/, and a build
+// with the draw's palette changed misses both; its frames leave no arena
+// bytes behind at 1,024 and at 2^20 particles, and their CPU time stays
+// flat across that 1,024-fold count, which a build that walks the particles
+// on the CPU each frame breaks. Each check reads the program's printed lines
+// and exit status, never a tool's message. docs/security/gfx.md cites each
+// check by its exact name.
 import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { gfxPrefix } from "./game.js"
+import { gridDifference, matchGrid, readGrid } from "../grid.js"
 
 const STEP = path.join("tests", "gfx", "particles-step.ts")
 const REFERENCE = path.join("tests", "gfx", "particles-reference.ts")
@@ -43,6 +52,119 @@ const MUTANTS = [
   ],
   ["the attractor's respawn share", "if ((h & 127u) == 0u) {", "if ((h & 63u) == 0u) {", ATTRACT_MISS],
 ]
+
+const DEMOS = path.join("examples", "gfx", "demos")
+const MODES = ["attract", "flow"]
+const GRID_RUN = [
+  "--offscreen",
+  "--size",
+  "320x180",
+  "--time",
+  "2",
+  "--frames",
+  "3",
+  "--bench",
+  "0",
+  "--count",
+  "65536",
+  "--grid",
+]
+
+// How far a cell's mean may differ in a channel from its golden. Each cell
+// averages 20 by 20 pixels of 65,536 additive dots after 40 steps, so a
+// device's rounding moves a dot, not a cell's mean, by more than styles.js's 3.
+const GRID_TOLERANCE = 6
+
+// The arena bytes a draw holds between demoFrame and demoFrameEnd: the HUD's
+// SpriteBatch and Camera2D, as in styles.js.
+const DRAW_ARENA_BYTES = 48
+
+// The counts the flat-CPU check compares, and the most the larger's
+// cpuMsMedian may be: FLAT_RATIO times the smaller's, or FLAT_FLOOR_MS when
+// that is more, so a run whose 1,024 frame records in 0.01 ms is not held to
+// timer noise. Walking 2^20 particles on the CPU costs milliseconds a frame.
+const FLAT_COUNTS = [1024, 1048576]
+const FLAT_RATIO = 4
+const FLAT_FLOOR_MS = 0.25
+const FLAT_FRAMES = "30"
+
+// The draw's palette changed: every lit cell's colour moves.
+const PALETTE = ["let phase = vec3<f32>(0.0, 0.18, 0.42);", "let phase = vec3<f32>(0.5, 0.18, 0.42);"]
+
+// A frame that walks every particle on the CPU, as a demo that simulated
+// them there would.
+const CPU_WALK = [
+  "  gfxStorageBind(IDS[0])\n",
+  "  let walk: f64 = 0.0\n  for (let k: i32 = 0; k < count; k++) {\n    walk = walk + Math.sin(toF64(k))\n  }\n  STATE[11] = walk\n  gfxStorageBind(IDS[0])\n",
+]
+
+// A frame that keeps a string in its scope.
+const FRAME_ALLOC = [
+  "  const batch = new SpriteBatch(",
+  "  const label: string = `frame ${STATE[FRAME]}`\n  STATE[11] = toF64(label.length)\n  const batch = new SpriteBatch(",
+]
+
+/** The demos copied to `dir` with `edits` applied to `name`: whether every edit applied once. */
+const mutateDemos = (root, dir, name, edits) => {
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  for (const entry of fs.readdirSync(path.join(root, DEMOS))) {
+    if (entry.endsWith(".ts")) {
+      fs.copyFileSync(path.join(root, DEMOS, entry), path.join(dir, entry))
+    }
+  }
+  const file = path.join(dir, name)
+  let text = fs.readFileSync(file, "utf8")
+  let applied = true
+  for (const [from, to] of edits) {
+    applied = applied && text.split(from).length === 2
+    text = text.replace(from, to)
+  }
+  fs.writeFileSync(file, text)
+  return applied
+}
+
+/** The run's --bench line parsed, or null. */
+const benchOf = (ran) => {
+  const line = (ran?.stdout ?? "").split("\n").find((l) => l.startsWith("{"))
+  try {
+    return line ? JSON.parse(line) : null
+  } catch {
+    return null
+  }
+}
+
+/** The grid the run printed after its --bench line. */
+const gridOfRun = (ran) => {
+  const lines = (ran?.stdout ?? "").split("\n")
+  const at = lines.findIndex((l) => l.startsWith("{"))
+  return at < 0 ? "" : lines.slice(at + 1).join("\n")
+}
+
+/** `exe` run with `args`, or null when it was not built. */
+const run = (exe, args, timeout = 300000) => spawnSync(exe, args, { encoding: "utf8", timeout })
+
+/** The flat-CPU runs of `exe`: each count's --bench line. */
+const flatRuns = (exe) =>
+  FLAT_COUNTS.map((count) =>
+    run(exe, [
+      "--offscreen",
+      "--size",
+      "320x180",
+      "--frames",
+      FLAT_FRAMES,
+      "--bench",
+      "0",
+      "--count",
+      `${count}`,
+    ])
+  )
+
+/** Whether the larger count's cpuMsMedian stays within the flat bound of the smaller's. */
+const flat = (small, large) =>
+  small !== null &&
+  large !== null &&
+  large.cpuMsMedian <= Math.max(FLAT_RATIO * small.cpuMsMedian, FLAT_FLOOR_MS)
 
 /** `file` linked to `exe` against the gfx libraries in `prefix`. */
 const link = (nish, cwd, prefix, file, exe) =>
@@ -116,4 +238,134 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
       applied ? shown(mutant) : `the edit of ${what} did not apply once to ${KERNEL}`
     )
   }
+  demoChecks({ check, skip, shown, nish, root, buildDir, prefix })
+}
+
+/** The demo's checks: its goldens, its palette mutant, its arena and its flat CPU time. */
+const demoChecks = ({ check, skip, shown, nish, root, buildDir, prefix }) => {
+  const exe = path.join(buildDir, "particles")
+  const built = link(nish, root, prefix, path.join(DEMOS, "particles.ts"), exe)
+  check(
+    "gfx: examples/gfx/demos/particles.ts links natively on the demo harness",
+    built.status === 0,
+    shown(built)
+  )
+  if (built.status !== 0) {
+    return
+  }
+  const grids = {}
+  for (const mode of MODES) {
+    const ran = run(exe, [...GRID_RUN, "--mode", mode], 120000)
+    if (ran.status === 77) {
+      skip(
+        `gfx: no GPU adapter answered (${ran.stderr.trim()}), so examples/gfx/demos/particles.ts is not drawn`
+      )
+      return
+    }
+    grids[mode] = gridOfRun(ran)
+    const bench = benchOf(ran)
+    const verdict =
+      ran.status === 0 && bench?.style === "neon"
+        ? matchGrid(`particles-${mode}`, grids[mode], GRID_TOLERANCE)
+        : shown(ran)
+    check(
+      `gfx: examples/gfx/demos/particles.ts --mode ${mode} with 65536 particles at 320x180 and --time 2 reads back as tests/gfx/grids/particles-${mode}.txt in the neon style`,
+      verdict === null,
+      verdict ?? ""
+    )
+  }
+  check(
+    "gfx: the two modes of examples/gfx/demos/particles.ts read back as two different grids",
+    grids.attract !== grids.flow && grids.attract !== "",
+    MODES.map((m) => `${m}:\n${grids[m]}`).join("\n")
+  )
+
+  const paletteDir = path.join(buildDir, "particles-palette")
+  const paletteApplied = mutateDemos(root, paletteDir, "particles-kernel.ts", [PALETTE])
+  const paletteExe = path.join(buildDir, "particles-palette-exe")
+  const paletteBuilt = paletteApplied
+    ? link(nish, root, prefix, path.join(paletteDir, "particles.ts"), paletteExe)
+    : null
+  for (const mode of MODES) {
+    const ran = paletteBuilt?.status === 0 ? run(paletteExe, [...GRID_RUN, "--mode", mode], 120000) : null
+    const want = readGrid(`particles-${mode}`)
+    check(
+      `gfx: examples/gfx/demos/particles.ts with the draw's palette changed misses tests/gfx/grids/particles-${mode}.txt`,
+      ran?.status === 0 && want !== null && gridDifference(want, gridOfRun(ran), GRID_TOLERANCE) !== null,
+      paletteApplied
+        ? shown(ran ?? paletteBuilt)
+        : "the palette's text is not in particles-kernel.ts exactly once"
+    )
+  }
+
+  const runs = flatRuns(exe)
+  const benches = runs.map(benchOf)
+  for (const [i, count] of FLAT_COUNTS.entries()) {
+    check(
+      `gfx: ${FLAT_FRAMES} frames of examples/gfx/demos/particles.ts --count ${count} leave no arena bytes behind (allocsPerFrame 0) and a draw holds more than 0 and at most ${DRAW_ARENA_BYTES} arena bytes (drawArenaBytes)`,
+      runs[i].status === 0 &&
+        benches[i]?.frames === Number(FLAT_FRAMES) &&
+        benches[i]?.allocsPerFrame === 0 &&
+        benches[i]?.drawArenaBytes > 0 &&
+        benches[i]?.drawArenaBytes <= DRAW_ARENA_BYTES,
+      shown(runs[i])
+    )
+  }
+  check(
+    `gfx: a frame of examples/gfx/demos/particles.ts records in at most ${FLAT_RATIO} times the CPU time (cpuMsMedian, or ${FLAT_FLOOR_MS} ms) at --count 1048576 as at --count 1024`,
+    flat(benches[0], benches[1]),
+    runs.map((r) => (r.stdout ?? "").split("\n")[0]).join("\n")
+  )
+
+  const allocDir = path.join(buildDir, "particles-alloc")
+  const allocApplied = mutateDemos(root, allocDir, "particles.ts", [FRAME_ALLOC])
+  const allocExe = path.join(buildDir, "particles-alloc-exe")
+  const allocBuilt = allocApplied
+    ? link(nish, root, prefix, path.join(allocDir, "particles.ts"), allocExe)
+    : null
+  const allocRan =
+    allocBuilt?.status === 0
+      ? run(allocExe, [
+          "--offscreen",
+          "--size",
+          "320x180",
+          "--frames",
+          FLAT_FRAMES,
+          "--bench",
+          "0",
+          "--count",
+          "1024",
+        ])
+      : null
+  const allocBench = benchOf(allocRan)
+  check(
+    `gfx: a frame of examples/gfx/demos/particles.ts that keeps a string in its scope holds more than ${DRAW_ARENA_BYTES} arena bytes a draw`,
+    allocBench !== null && allocBench.drawArenaBytes > DRAW_ARENA_BYTES,
+    allocApplied
+      ? shown(allocRan ?? allocBuilt)
+      : "the frame mutation's text is not in particles.ts exactly once"
+  )
+
+  const walkDir = path.join(buildDir, "particles-walk")
+  const walkApplied = mutateDemos(root, walkDir, "particles.ts", [CPU_WALK])
+  const walkExe = path.join(buildDir, "particles-walk-exe")
+  const walkBuilt = walkApplied ? link(nish, root, prefix, path.join(walkDir, "particles.ts"), walkExe) : null
+  const walkRuns = walkBuilt?.status === 0 ? flatRuns(walkExe) : null
+  const walkBenches = walkRuns ? walkRuns.map(benchOf) : [null, null]
+  check(
+    "gfx: examples/gfx/demos/particles.ts with a frame that walks every particle on the CPU fails the flat CPU time bound",
+    walkBenches[0] !== null && walkBenches[1] !== null && !flat(walkBenches[0], walkBenches[1]),
+    walkDetail(walkApplied, walkRuns, walkBuilt, shown)
+  )
+}
+
+/** Why the CPU walk mutant's check failed: the walk not applied, its build (through `shown`), or its runs' --bench lines. */
+const walkDetail = (applied, runs, built, shown) => {
+  if (!applied) {
+    return "the walk's text is not in particles.ts exactly once"
+  }
+  if (!runs) {
+    return shown(built)
+  }
+  return runs.map((r) => (r.stdout ?? "").split("\n")[0]).join("\n")
 }

@@ -222,7 +222,7 @@ fn attract(@builtin(global_invocation_id) id: vec3<u32>) {
  * @param pointerPull The pointer's pull, 0 when it is not held.
  */
 export const stepUniforms = (
-  u: f32[],
+  u: Float32Array,
   at: i32,
   time: f64,
   dt: f64,
@@ -263,7 +263,7 @@ export const stepUniforms = (
  * @param count The particles to fill.
  * @param seed The seed every particle's start is hashed from.
  */
-export const seedUniforms = (u: f32[], at: i32, count: i32, seed: i32): void => {
+export const seedUniforms = (u: Float32Array, at: i32, count: i32, seed: i32): void => {
   if (at < 0 || at > u.length - 16) {
     return
   }
@@ -363,7 +363,7 @@ export const attractPreset = (p: i32, j: i32): f64 => {
  * @param count The particles to map.
  * @param frame The frame, wrapped to ATTRACT_FRAMES here.
  */
-export const attractUniforms = (u: f32[], at: i32, time: f64, count: i32, frame: i32): void => {
+export const attractUniforms = (u: Float32Array, at: i32, time: f64, count: i32, frame: i32): void => {
   if (at < 0 || at > u.length - 16) {
     return
   }
@@ -399,3 +399,47 @@ export const attractUniforms = (u: f32[], at: i32, time: f64, count: i32, frame:
   u[at + 6] = toF32(c)
   u[at + 7] = toF32(d)
 }
+
+/**
+ * The draw's WGSL: one instanced additive quad a particle, read from the
+ * storage at binding 6 by `instance_index`, 6 vertices an instance and no
+ * vertex buffer. The quad is a soft dot, its colour a cosine palette of the
+ * direction the particle last moved, brighter the faster it moved. Binding 4
+ * is the draw's 16 floats:
+ *   u[0] = (half width, half height of a dot in clip space, intensity, unused)
+ *   u[1] = (x scale, y scale from the field to clip space, hue shift, speed gain)
+ */
+export const particleDrawWgsl = (): string => `
+struct Particle { pos: vec4<f32>, vel: vec4<f32> }
+@group(0) @binding(4) var<uniform> u: array<vec4<f32>, 4>;
+@group(0) @binding(6) var<storage, read> particles: array<Particle>;
+struct Out {
+  @builtin(position) pos: vec4<f32>,
+  @location(0) q: vec2<f32>,
+  @location(1) colour: vec3<f32>,
+};
+fn palette(t: f32) -> vec3<f32> {
+  let phase = vec3<f32>(0.0, 0.18, 0.42);
+  return vec3<f32>(0.55, 0.45, 0.6) + vec3<f32>(0.45, 0.45, 0.4) * cos(6.2831853 * (vec3<f32>(t) + phase));
+}
+@vertex fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Out {
+  var corners = array<vec2<f32>, 6>(
+    vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, -1.0), vec2<f32>(-1.0, 1.0),
+    vec2<f32>(-1.0, 1.0), vec2<f32>(1.0, -1.0), vec2<f32>(1.0, 1.0)
+  );
+  let p = particles[i];
+  let q = corners[v];
+  let centre = p.pos.xy * u[1].xy;
+  let speed = clamp(length(p.vel.xy) * u[1].w, 0.0, 1.0);
+  let hue = atan2(p.vel.y, p.vel.x) * 0.15915494 + u[1].z;
+  var out: Out;
+  out.pos = vec4<f32>(centre + q * u[0].xy, 0.0, 1.0);
+  out.q = q;
+  out.colour = palette(hue) * (u[0].z * (0.3 + 0.7 * speed));
+  return out;
+}
+@fragment fn fs(in: Out) -> @location(0) vec4<f32> {
+  let fall = max(exp(-2.5 * dot(in.q, in.q)) - 0.082, 0.0);
+  return vec4<f32>(in.colour * fall, 1.0);
+}
+`

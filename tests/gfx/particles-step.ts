@@ -95,8 +95,17 @@ const copy = (dst: f32[], to: i32, src: f32[], from: i32, n: i32): void => {
 }
 
 /** Attract step k's 16 floats, written into `u`. */
-const attractAt = (u: f32[], k: i32): void => {
+const attractAt = (u: Float32Array, k: i32): void => {
   attractUniforms(u, 0, ATTRACT_T + toF64(k) * DT, COUNT, k)
+}
+
+/** The 16 floats in `u` as the list a buffer write takes. */
+const block = (u: Float32Array): f32[] => {
+  const out = new Array<f32>(16)
+  for (let k = 0; k < 16 && k < u.length; k++) {
+    out[k] = u[k]
+  }
+  return out
 }
 
 /**
@@ -127,9 +136,9 @@ const runGpu = (got: f32[], states: f32[]): Result<i32, GpuError> => {
   attractGroup.bindBuffer(0, particles).orReturn()
   attractGroup.bindBuffer(8, params).orReturn()
   const groups = (COUNT + PARTICLE_GROUP - 1) / PARTICLE_GROUP
-  const u = new Array<f32>(16)
+  const u = new Float32Array(16)
   seedUniforms(u, 0, COUNT, SEED)
-  params.writeF32(gpu, 0, u).orReturn()
+  params.writeF32(gpu, 0, block(u)).orReturn()
   {
     using pass = beginCompute(gpu).orReturn()
     pass.setPipeline(seed)
@@ -140,7 +149,7 @@ const runGpu = (got: f32[], states: f32[]): Result<i32, GpuError> => {
   // uniforms written just before it.
   for (let k = 0; k < STEPS; k++) {
     stepUniforms(u, 0, toF64(k) * DT, DT, COUNT, PX, PY, held(k) ? PULL : NONE)
-    params.writeF32(gpu, 0, u).orReturn()
+    params.writeF32(gpu, 0, block(u)).orReturn()
     using pass = beginCompute(gpu).orReturn()
     pass.setPipeline(step)
     pass.setBindGroup(0, stepGroup).orReturn()
@@ -150,7 +159,7 @@ const runGpu = (got: f32[], states: f32[]): Result<i32, GpuError> => {
   const one = new Array<f32>(FLOATS)
   for (let k = 0; k < ATTRACTS; k++) {
     attractAt(u, k)
-    params.writeF32(gpu, 0, u).orReturn()
+    params.writeF32(gpu, 0, block(u)).orReturn()
     {
       using pass = beginCompute(gpu).orReturn()
       pass.setPipeline(attract)
@@ -176,7 +185,7 @@ const attractWorst = (got: f32[], states: f32[]): f64 => {
   const work = new Array<f32>(FLOATS)
   const before = new Array<f32>(FLOATS)
   const gpuStep = new Array<f32>(FLOATS)
-  const u = new Array<f32>(16)
+  const u = new Float32Array(16)
   let w: f64 = 0.0
   let moved: f64 = 0.0
   for (let k = 0; k < ATTRACTS; k++) {
@@ -217,7 +226,7 @@ export const main = (): i32 => {
   }
   const want = new Array<f32>(FLOATS)
   seedParticles(want, COUNT, SEED)
-  const u = new Array<f32>(16)
+  const u = new Float32Array(16)
   for (let k = 0; k < STEPS; k++) {
     stepUniforms(u, 0, toF64(k) * DT, DT, COUNT, PX, PY, held(k) ? PULL : NONE)
     stepParticles(want, COUNT, u)

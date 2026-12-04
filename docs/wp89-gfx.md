@@ -963,6 +963,66 @@ allocates nothing.
   `tests/gfx/triangle.c` checks the shim's storage counts and null
   arguments.
 
+## 15. The particles demo (S15)
+
+`examples/gfx/demos/particles.ts` is the first demo built on §14. It
+simulates 2^20 particles (`--count`) on the GPU and draws them under
+chain.ts's neon style. The WGSL and the uniform packing are in
+`examples/gfx/demos/particles-kernel.ts`.
+
+- **The particle.** Each particle is 32 bytes, two `vec4<f32>`: a position
+  with a colour layer, and a velocity. Setup makes one storage of four times `--count` particles,
+  at most 2^22 (`GFX_MAX_STORAGE_BYTES` over 32, which is also
+  `GFX_MAX_INSTANCES`). This lets `+` double the count drawn and `-` halve
+  it, down to 1,024, with no new storage.
+- **Two modes.**
+  - `attract` maps every particle through a Clifford attractor each frame.
+    The map's parameters morph through presets, and the left button bends
+    them toward the pointer. A particle hashed to 1 in 128 respawns at a
+    random point each frame, so an orbit that collapses refills. The draw
+    colours each particle by its last jump.
+  - `flow` integrates the curl of a drifting two-octave gradient noise plus three
+    orbiting attractors, with the pointer as a fourth while the button is
+    held.
+- **A frame.** Each frame:
+  1. Writes one uniform block.
+  2. Dispatches one compute shader of `count / 256` workgroups, rounded up.
+  3. Clears the scene and draws the particles as one instanced draw of
+     6-vertex quads under `GFX_BLEND_ADD`.
+
+  A particle's intensity is `EXPOSURE · w · h / count`, clamped. The
+  picture's brightness therefore holds as `+` and `-` change the count.
+- **`--time`.** Under `--time T`, every frame seeds the particles again and
+  steps them 40 times at clock T. Every frame is then the same picture,
+  which is what the grids pin.
+- **The cost on lavapipe.** At 320x180 on CI's lavapipe:
+
+  | Count | fps | `cpuMsMedian` |
+  | --- | --- | --- |
+  | 1,024 | about 220 | 0.019 ms |
+  | 2^20 | about 2 | 0.038 ms |
+
+  The 2^20 run's frames are bound by the software rasteriser drawing a
+  million additive quads. The CPU's recording stays flat. Figures on a real
+  GPU are the owner's to record.
+- **The checks.** `tests/gfx/checks/particles.js` runs these checks:
+  - **The kernels against a reference.** It runs
+    `tests/gfx/particles-step.ts`, which seeds 1,024 particles, steps them
+    60 times, then takes 8 attractor steps. It compares each against
+    `tests/gfx/particles-reference.ts`, the same arithmetic in Nish. One
+    mutant of each kernel must miss: the attractors' falloff, the noise's y
+    derivative, the map's c term and the respawn share.
+  - **The demo's grids.** Each mode, at 65,536 particles, 320x180 and
+    `--time 2`, matches `tests/gfx/grids/particles-<mode>.txt`. The two
+    modes' grids differ, and a build with the draw's palette changed misses
+    both.
+  - **No allocation.** 30 frames at 1,024 and at 2^20 leave no arena bytes
+    behind, and a draw holds at most the HUD's 48. A frame that keeps a
+    string in scope must hold more.
+  - **Flat CPU time.** A frame at 2^20 records in at most 4 times the CPU
+    time of one at 1,024, or 0.25 ms. A build that walks every particle on
+    the CPU each frame must fail that bound.
+
 ## Stages
 
 | Stage | What |
@@ -982,3 +1042,4 @@ allocates nothing.
 | S12b | `std/gfx/pass.ts`: a game's own WGSL passes into the scene and a post chain into the surface, replayed natively and on a page (§12). |
 | S13 | `examples/gfx/demos/chain.ts` and `styles.ts`: six style chains over a test scene on `std/gfx/pass.ts`, `--style`, `--cycle` and Tab, and the `style` and `chainGpuMs` fields of the `--bench` line (§13). |
 | S15a | `std/gfx/pass.ts`: storage buffers, compute shaders and their dispatches, instanced draws and additive blend, replayed natively and on a page (§14). |
+| S15 | `examples/gfx/demos/particles.ts`: 2^20 particles stepped by a compute shader and drawn in one instanced additive draw under the neon chain, in a strange-attractor mode and a curl-noise flow mode (§15). |
