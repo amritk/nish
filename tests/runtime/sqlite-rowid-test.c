@@ -142,7 +142,7 @@ static int patch(const char *path, const unsigned char *pat, size_t n, size_t at
  * header walk behind it answers 0, as it does for any record it cannot read;
  * each is one a bound of the in-place read alone turns down, so it answers a
  * byte of the record without that bound. 0 when one answers otherwise. */
-static int forged(const char *base) {
+static int forged_records(const char *base) {
   char path[4096];
   snprintf(path, sizeof path, "%s-forged", base);
   remove(path);
@@ -283,7 +283,7 @@ int main(int argc, char **argv) {
     return 23;
 
   if (nishsqlite_close(db) != 0) return 24;
-  if (!forged(argv[1])) return 28;
+  if (!forged_records(argv[1])) return 28;
   printf("%d\n", compared);
   return 0;
 }
