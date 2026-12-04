@@ -1074,6 +1074,105 @@ Open items:
   the drawn sample, 12288 boids a frame; at 100000 drawn it would want the
   step's parallel pass.
 
+## 16. The terrain demo (S17)
+
+`examples/gfx/demos/terrain.ts` draws a landscape on the CPU and presents
+it through the framebuffer of S8. The landscape is
+`examples/gfx/demos/terrain-sim.ts`, which the demo and
+`bench/gfx-terrain/main.ts` share. `terrainInit` makes a 2048 by 2048
+height and colour map once:
+
+1. ridged noise over a warped fractal base;
+2. the camera's path carved in as a river valley;
+3. each texel's band lit by a low sun, with its shadow swept over the
+   ground.
+
+`terrainRender` casts one ray a column, front to back, fogged by distance,
+with the sky and the sun's glow filling what is left. Columns go out in
+bands, one call of `parallelMapInto` each. The camera flies a closed path
+of `TERRAIN_PERIOD` (64) seconds, and holding the left button steers it.
+
+- **The render size.** A frame renders at `scale` of the window, from 1/8
+  to 1 in 64ths, capped at `GFX_FRAMEBUFFER_MAX_WIDTH` by
+  `GFX_FRAMEBUFFER_MAX_HEIGHT` (960 by 540) with the window's aspect kept,
+  and is presented stretched. Pixel art (`--style pixel`) is the default
+  chain and suits the cap; `--style none` gives full colour.
+- **The automatic scale.** Unless `--scale` fixes it, the scale starts at
+  1/2. Once a window's measured frames add up to 250 ms, it moves toward
+  the scale whose frame takes 0.85 of the display's period (60 Hz when the display reports none). It moves by the
+  square root of the aimed time over the window's median frame, clamped to
+  0.5 and 1.41 a step. A median inside 0.7 to 1.1 of the period holds it,
+  and the two frames after a move are not measured. The median, not the
+  mean, keeps a few stalls in a window of fast frames from lowering it.
+  The hidden `--frame-ms` and `--frame-stall MS/EVERY` flags time every
+  frame by a fixed figure, so the controller's checks never depend on the
+  runner's speed. `+` and `-` step the scale and turn the automatic scale
+  off.
+- **The same bits everywhere.** Every value is an f64 computed in one
+  order. The renderer answers one hash on any thread count, and the C twin
+  `bench/gfx-terrain/frame.c`, built with `-O3 -ffp-contract=off`, answers
+  the same hash and grid on one thread and on pthreads. The demo's frame at
+  `--style none --scale 1` is the bench's frame at the same `--time`.
+- **Allocation.** A frame allocates nothing that outlives it
+  (`allocsPerFrame` 0). The bands' answers, their list, the batch and the
+  camera live in the frame's arena, which the draw frees when it returns.
+  `drawArenaBytes` is pinned at `--size 64x36 --scale 1`, where a draw
+  holds 9,800 bytes in one arena chunk. `Arena.mark()` is an address, so a
+  draw large enough to span two chunks reads as their distance, not its
+  size (12,755,408 at 320x180). `parallelMapInto` may not run inside a
+  `using` arena, so the frame's own scope frees the bands' answers.
+- **The bench.** `bench/gfx-terrain/run.mjs` draws the frame offscreen
+  with no GPU at 1920x1080, 2560x1440 and 3840x2160, on 1, 2, 4 and every
+  core, in Nish and in the C twin on pthreads. It prints megapixels and
+  frames a second, the median of three runs of 30 frames. **The figures are
+  the render alone: they exclude the upload, the present and the
+  pixel-art chain.** It exits 1 when two ways' hashes differ at a size.
+  The C twin is a port the bench wrote, not a like-for-like ceiling: its
+  threads write the frame in place, with no answers to copy, and stay
+  alive across frames. The
+  instruction count of one 320x180 frame of a 256-texel map, maps
+  included, is the `gfx-terrain` row of `bench/instructions.json`.
+- **The checks.** `tests/gfx/checks/terrain.js`.
+  - **With no GPU:**
+    - the bench's frame at 320x180 and `--time 40`, where the camera faces
+      the sun, matched within 3 a channel against
+      `tests/gfx/grids/terrain-bench.txt`;
+    - six builds that each take out a look (the fog, the slope light, the
+      shadows, the snow, the ridges, the sun's glow), which must each miss
+      the grid;
+    - the bench's hash on one thread and on three;
+    - the C twin's hash and grid, plain and on pthreads, held to the
+      bench's ("gfx: bench/gfx-terrain/frame.c built at -O3
+      -ffp-contract=off and run on one thread prints the hash
+      bench/gfx-terrain/main.ts prints, for a 256-texel map at 320x180" and
+      its siblings), and a build with the slope light's gain changed, which
+      must print another hash.
+  - **On the GPU:**
+    - the demo's frame against `terrain-pixel.txt` and, under `--style
+      none`, against `terrain-none.txt` and the bench's grid;
+    - malformed `--scale`, `--frame-ms` and `--frame-stall` values, each of
+      which must exit 2;
+    - the automatic scale over 120 frames at 64x36: 16 ms holds it at
+      32/64, 40 ms lowers it to 8/64, 5 ms raises it to 63/64, and 5 ms
+      with a 200 ms stall every 7th frame raises it to 64/64 and never
+      lowers it. Builds that move it inside the band, step it the wrong
+      way or read the window's mean must each fail the case they break;
+    - 300 frames at 64x36, which must leave no arena bytes behind and
+      hold at most 10,240 a draw, and a build whose frame grows a string,
+      which must hold more (12,340).
+
+Open items:
+
+- **The 960 by 540 present cap.** The framebuffer presents at most
+  `GFX_FRAMEBUFFER_MAX_WIDTH` by `GFX_FRAMEBUFFER_MAX_HEIGHT`, so on a
+  1080p or larger window the demo renders at most 960 by 540 and stretches
+  it. The bench renders 1080p, 1440p and 2160p into its own buffer, which
+  is why its figures exclude the present. Lifting the cap is a change to
+  `std/gfx/framebuffer.ts`, outside this stage.
+- **wasm32 has one thread.** On a page, `parallelMapInto` runs every band
+  on the calling thread, so the frame takes about the cores' count times
+  as long and the automatic scale settles lower.
+
 ## Stages
 
 | Stage | What |
@@ -1095,3 +1194,4 @@ Open items:
 | S14 | `examples/gfx/demos/raymarch.ts`: a signed-distance scene in one fragment shader, its spline camera, presets and `--scale`, drawn natively and on a page (§14). |
 
 | S16 | `examples/gfx/demos/swarm.ts` and `swarm-sim.ts`: a hundred thousand boids stepped on every core with `nish:simd`, drawn as cut-outs through the riso chain, and `bench/gfx-swarm` against a C twin (§15). |
+| S17 | `examples/gfx/demos/terrain.ts` and `terrain-sim.ts`: a landscape rendered on the CPU a column band a thread, presented at the size the automatic scale allows through the pixel-art chain, and `bench/gfx-terrain` against a C twin (§16). |
