@@ -55,12 +55,15 @@ const DRAW_ARENA_BYTES = 48
 const MUTANT = ["let fog = 1.0 - exp(-0.0012 * t * t);", "let fog = 1.0 - exp(-0.012 * t * t);"]
 
 // How far a cell of the --scale 0.5 ink frame may differ from the scale-1
-// one. It is 40 rather than the styles' 3 because it compares a
+// one. It is 60 rather than the styles' 3 because it compares a
 // half-resolution render against a full-resolution one in the same run, not
 // one GPU against another: half the rays and a quarter of the outline pixels
-// moved a cell's mean by at most 18 in the recorded run on Linux (lavapipe).
-// The two mutants below moved one by 124 and 140 there, three times this.
-const SCALE_TOLERANCE = 40
+// moved a cell's mean by at most 34 in the recorded runs on Linux (lavapipe)
+// and macOS (Metal) CI: column 8, rows 3-4, the far arch's thin pillars
+// against the sun-lit sky losing their detail, every other cell within 16.
+// It was 40 until this scene; 34 left too little room. The two mutants below
+// moved one by 119 and 148 there, about twice this.
+const SCALE_TOLERANCE = 60
 
 // The largest channel difference between two grids' cells, or why they
 // cannot be compared, printed beside the checks so a run on any GPU shows
@@ -126,6 +129,21 @@ const SECOND_BATCH = [
   "  hudDraw(batch)\n  batch.end()\n",
   "  hudDraw(batch)\n  batch.end()\n  const extra = new SpriteBatch(new Camera2D(demoWidth(), demoHeight()))\n  extra.end()\n",
 ]
+
+// Keys 1 to 4 no longer pick a preset: the key test asks for a code past
+// them, so the steps still read the --drive key events and none picks.
+const KEY_UNPICKED = ["e.code >= 49 &&", "e.code >= 59 &&"]
+
+// The left button's press no longer starts a drag: the test asks for a
+// button no --drive event presses, so the moves that follow turn nothing.
+const MOUSE_UNPRESSED = [
+  "e.button === MOUSE_LEFT && e.action === ACTION_PRESS) {",
+  "e.button === MOUSE_LEFT + 7 && e.action === ACTION_PRESS) {",
+]
+
+// A held touch no longer turns the view: every touch step takes the first
+// touch's branch, which only marks the touch down.
+const TOUCH_UNTURNED = ["if (VIEW[3] < 2.0) {", "if (VIEW[3] < 9.0) {"]
 
 // The preset's range check gone: any number is taken.
 const PRESET_UNRANGED = ["!(n === 1.0 || n === 2.0 || n === 3.0 || n === 4.0)", "!(n === n)"]
@@ -381,9 +399,10 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
       `ink at --scale 0.5 ${halfRan.status === 0 ? worstCell(grid, gridOfRun(halfRan)) : "not run"} from --scale 1 (tolerance ${SCALE_TOLERANCE}), its mutants ${mutantWorst.join(" and ")}`
   )
 
-  // The camera flies for 600 frames under scripted input (--drive: a key, a
-  // mouse drag and a touch drag pushed into the input ring each 40 steps),
-  // and --held prints the most arena bytes each demo hook holds at its end:
+  // The camera flies for 600 frames under scripted input (--drive pushes a
+  // 12-step cycle into the input ring: a key press and release at step 0, a
+  // mouse press at 1, moves at 2 to 4 and its release at 5, then a touch
+  // press at 6, moves at 7 to 9 and its release at 10), and --held prints the most arena bytes each demo hook holds at its end:
   // the step's input handling, the scene and the post chain. The draw is
   // measured by the harness (drawArenaBytes), and allocsPerFrame is the
   // arena's growth from one frame to the next. gfxReadInput's own record
@@ -401,11 +420,11 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     shown(flown)
   )
   check(
-    "gfx: 600 frames of examples/gfx/demos/raymarch.ts under scripted input read key and mouse events and a touch, the --drive script reaching its end, and its step, scene and post hooks each hold 0 arena bytes at their end (--held)",
+    "gfx: 600 frames of examples/gfx/demos/raymarch.ts under scripted input pick a preset by key, start a mouse drag and turn the view by touch, each counted in raymarch-scene.ts's branch that does it, the --drive script reaching its end, and its step, scene and post hooks each hold 0 arena bytes at their end (--held)",
     flown.status === 0 &&
       held?.scenes === 600 &&
-      held?.keyEvents > 0 &&
-      held?.mouseEvents > 0 &&
+      held?.keyPicks > 0 &&
+      held?.mouseDrags > 0 &&
       held?.touchSteps > 0 &&
       held?.driveSteps >= 12 &&
       held?.stepArenaBytes === 0 &&
@@ -416,18 +435,16 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
 
   // Each allocation mutant must be caught by the field that measures it, and
   // a preset with its range check gone must draw where the real one refuses.
-  const mutantRun = (name, edits, args) => {
+  const mutantRun = (name, edits, args, file = "raymarch.ts") => {
     const dir = path.join(buildDir, "raymarch-alloc-mutant")
-    const done = mutate(root, dir, edits, "raymarch.ts")
+    const done = mutate(root, dir, edits, file)
     const allocExe = path.join(buildDir, "raymarch-alloc-mutant-exe")
     const linked = done ? link(nish, root, prefix, path.join(dir, "raymarch.ts"), allocExe) : null
     const heldRun =
       linked?.status === 0 ? spawnSync(allocExe, args, { encoding: "utf8", timeout: 300000 }) : null
     return {
       ran: heldRun,
-      why: done
-        ? shown(heldRun ?? linked)
-        : `a mutation's text for ${name} is not in raymarch.ts exactly once`,
+      why: done ? shown(heldRun ?? linked) : `a mutation's text for ${name} is not in ${file} exactly once`,
     }
   }
   const sceneAlloc = mutantRun("the scene allocation", [SCENE_ALLOC], LONG)
@@ -456,6 +473,37 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     secondBench !== null && secondBench.drawArenaBytes > DRAW_ARENA_BYTES,
     second.why
   )
+  const unpicked = mutantRun("the key's preset pick", [KEY_UNPICKED], LONG, "raymarch-scene.ts")
+  const unpickedHeld = unpicked.ran?.status === 0 ? heldOf(unpicked.ran) : null
+  check(
+    "gfx: examples/gfx/demos/raymarch.ts with its keys no longer picking a preset reads input events and counts 0 key picks (--held keyPicks), so the count is the branch's and not the events'",
+    unpickedHeld !== null &&
+      unpickedHeld.events > 0 &&
+      unpickedHeld.keyPicks === 0 &&
+      unpickedHeld.mouseDrags > 0,
+    unpicked.why
+  )
+  const unpressed = mutantRun("the mouse press", [MOUSE_UNPRESSED], LONG, "raymarch-scene.ts")
+  const unpressedHeld = unpressed.ran?.status === 0 ? heldOf(unpressed.ran) : null
+  check(
+    "gfx: examples/gfx/demos/raymarch.ts with its left-button press no longer starting a drag counts 0 mouse drags (--held mouseDrags), so the count is the branch's and not the events'",
+    unpressedHeld !== null &&
+      unpressedHeld.events > 0 &&
+      unpressedHeld.mouseDrags === 0 &&
+      unpressedHeld.keyPicks > 0 &&
+      unpressedHeld.touchSteps > 0,
+    unpressed.ran?.status === 0 ? `held ${JSON.stringify(unpressedHeld)}` : unpressed.why
+  )
+  const unturned = mutantRun("the touch turn", [TOUCH_UNTURNED], LONG, "raymarch-scene.ts")
+  const unturnedHeld = unturned.ran?.status === 0 ? heldOf(unturned.ran) : null
+  check(
+    "gfx: examples/gfx/demos/raymarch.ts with a held touch no longer turning the view counts 0 touch steps (--held touchSteps), so the count is the turn's and not the touch's",
+    unturnedHeld !== null &&
+      unturnedHeld.events > 0 &&
+      unturnedHeld.touchSteps === 0 &&
+      unturnedHeld.mouseDrags > 0,
+    unturned.ran?.status === 0 ? `held ${JSON.stringify(unturnedHeld)}` : unturned.why
+  )
   const unranged = mutantRun("the preset range", [PRESET_UNRANGED], [...RUN, "--preset", "5"])
   check(
     "gfx: examples/gfx/demos/raymarch.ts with its preset range check gone draws at --preset 5 and exits 0",
@@ -463,7 +511,7 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     unranged.why
   )
   console.log(
-    `      raymarch held: ${JSON.stringify(held)}; scene mutant sceneArenaBytes ${sceneHeld?.sceneArenaBytes ?? "not run"}, step and post mutant stepArenaBytes ${hookHeld?.stepArenaBytes ?? "not run"} postArenaBytes ${hookHeld?.postArenaBytes ?? "not run"}, second batch drawArenaBytes ${secondBench?.drawArenaBytes ?? "not run"}`
+    `      raymarch held: ${JSON.stringify(held)}; scene mutant sceneArenaBytes ${sceneHeld?.sceneArenaBytes ?? "not run"}, step and post mutant stepArenaBytes ${hookHeld?.stepArenaBytes ?? "not run"} postArenaBytes ${hookHeld?.postArenaBytes ?? "not run"}, second batch drawArenaBytes ${secondBench?.drawArenaBytes ?? "not run"}, unpicked keys keyPicks ${unpickedHeld?.keyPicks ?? "not run"} of ${unpickedHeld?.events ?? "not run"} events, unpressed mouse mouseDrags ${unpressedHeld?.mouseDrags ?? "not run"}, unturned touch touchSteps ${unturnedHeld?.touchSteps ?? "not run"}`
   )
   return ran.status === 0 ? grid : null
 }

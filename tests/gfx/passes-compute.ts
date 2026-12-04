@@ -6,27 +6,31 @@
 // the rest left of the frame, and `step`
 // moves every particle one cell right, both dispatched before the frame's
 // first pass, in that order. The draw then reads the storage at binding 6
-// by `instance_index`, 6 vertices an instance and no vertex buffer, and
-// adds half red to the scene's clear of a quarter blue. A frame draws 144
+// by `instance_index`, 6 vertices an instance and no vertex buffer, in
+// both its stages, and adds half red to the scene's clear of a quarter blue. A frame draws 144
 // particles over 5 workgroups when its index is even, 120 over 4 when odd.
+// Particle 119 is seeded on particle 118's cell, so one cell adds two
+// instances' red over the clear.
 //
 // The uniform block pins what a dispatch reads: `seed` and `step` each take
 // the count and the move as they stood at their own dispatch, and the draw
 // then sets the move to 7, which no dispatch may see. So the last frame
 // shows red-and-blue cells from column 1 of rows 0
-// to 6 and columns 1 to 8 of row 7, and blue elsewhere, on every frame the
-// runner draws: a step run before its seed starts them at column 0, a
-// dispatch that saw the draw's block at column 7.
+// to 6 and columns 1 to 7 of row 7, column 7 with twice the red, and blue
+// elsewhere, on every frame the runner draws: a step run before its seed
+// starts them at column 0, a dispatch that saw the draw's block at column 7.
 //
 // Frame 1 records 65 dispatches, past `GFX_MAX_DRAWS`, and frame 2 a
 // dispatch after its first pass, dispatches of 65,536 and 0 workgroups and
 // of a dead and an undeclared compute shader, a bind of an undeclared
 // storage and draws of 4,194,305 and 0 instances: both frames are not
-// ready. `setup` declares a storage at the size cap, which must be taken,
+// ready. Frame 2 also records a dispatch of 65,535 workgroups on each axis
+// and a draw of 4,194,304 instances, each exactly at its cap, which must be
+// taken, and which the frame, not ready, never runs. `setup` declares a storage at the size cap, which must be taken,
 // fills the 8 storages and 8 compute shaders a game may have, and tries
 // the declarations it must refuse. `counts`
-// answers the refusals, the dead compute shader, the frames and the arena's
-// leftover. A page runs it through nish/page/gfx and reads `counts`;
+// answers the refusals, the dead compute shader, the frames, the arena's
+// leftover and the bytes the scene hooks kept while they ran. A page runs it through nish/page/gfx and reads `counts`;
 // tests/gfx/passes-compute-native.ts prints it natively with the last
 // frame's grid, for tests/gfx/checks/passes.js to read.
 import { App, GFX_PRESENT_FIFO, runApp } from "nish/gfx"
@@ -98,7 +102,9 @@ const SIM_WGSL: string = `
   if (i >= u32(u[0].x)) {
     return;
   }
-  if (i < 120u) {
+  if (i == 119u) {
+    parts[i] = vec4<f32>(6.0, 7.0, 0.0, 1.0);
+  } else if (i < 120u) {
     parts[i] = vec4<f32>(f32(i % 16u), f32(i / 16u), 0.0, 1.0);
   } else {
     parts[i] = vec4<f32>(-2.0, 0.0, 0.0, 1.0);
@@ -113,7 +119,10 @@ const SIM_WGSL: string = `
 }
 `
 
-// A particle a cell-sized quad, its colour the uniform block's second vector.
+// A particle a cell-sized quad, its colour the uniform block's second vector
+// scaled by particle 0's w, which `seed` sets to 1: both stages read the
+// storage at binding 6, so a pass layout that shows it to the vertex stage
+// alone refuses the draw, and the frame, which reads back black.
 const DRAW_WGSL: string = `
 @group(0) @binding(4) var<uniform> u: array<vec4<f32>, 4>;
 @group(0) @binding(6) var<storage, read> parts: array<vec4<f32>>;
@@ -133,7 +142,7 @@ struct Out {
   return out;
 }
 @fragment fn fs(in: Out) -> @location(0) vec4<f32> {
-  return in.colour;
+  return in.colour * parts[0].w;
 }
 `
 
@@ -147,8 +156,11 @@ const STATUS = new Int32Array(1)
 const STATE = new Float64Array(4)
 // [0] the arena's mark at the start of the last draw.
 const MARK = new Float64Array(1)
+// [0] the arena bytes the scene hooks held at their end over their start,
+// summed over every frame.
+const SCENE_HELD = new Float64Array(1)
 // The refusals: 1 for each the pass API refused, or took, as it should.
-const REFUSED = new Int32Array(15)
+const REFUSED = new Int32Array(17)
 // [0] 1 when gfxComputeError named an id no gfxCompute had answered
 // GFX_COMPUTE_UNDECLARED, read in `setup` while id 7 was still free.
 const UNDECLARED = new Int32Array(1)
@@ -201,9 +213,12 @@ export const draw = (alpha: f64): void => {
 /**
  * Seeds and steps the particles, then draws them into the scene. Frame 1
  * records a dispatch past the cap first, and frame 2 a dispatch after its
- * pass and a draw past the instance cap.
+ * pass, a draw past the instance cap, and a dispatch and a draw exactly at
+ * their caps. It adds the arena bytes it holds at its end over its start to
+ * the scenes' total.
  */
 export const scene = (alpha: f64): void => {
+  const start = Arena.mark()
   const frame: i32 = toI32(STATE[3])
   STATE[3] = STATE[3] + FULL
   const count: i32 = SHOWN + EXTRA * (1 - frame % 2)
@@ -218,10 +233,16 @@ export const scene = (alpha: f64): void => {
     REFUSED[3] = taken === DRAWS && !gfxDispatch(IDS[2], 1, 1, 1) ? 1 : 0
   }
   if (frame === 2) {
-    REFUSED[9] = gfxDispatch(IDS[2], WORKGROUPS + 1, 1, 1) || gfxDispatch(IDS[2], 1, 1, WORKGROUPS + 1) ? 0 : 1
+    REFUSED[9] =
+      gfxDispatch(IDS[2], WORKGROUPS + 1, 1, 1) ||
+      gfxDispatch(IDS[2], 1, WORKGROUPS + 1, 1) ||
+      gfxDispatch(IDS[2], 1, 1, WORKGROUPS + 1)
+        ? 0
+        : 1
     REFUSED[10] = gfxDispatch(IDS[2], 0, 1, 1) || gfxDispatch(IDS[2], 1, 0, 1) ? 0 : 1
     REFUSED[11] = gfxDispatch(IDS[4], 1, 1, 1) ? 0 : 1
     REFUSED[12] = gfxDispatch(COMPUTES, 1, 1, 1) || gfxDispatch(-1, 1, 1, 1) ? 0 : 1
+    REFUSED[15] = gfxDispatch(IDS[2], WORKGROUPS, WORKGROUPS, WORKGROUPS) ? 1 : 0
   }
   gfxUniform(0, toF64(count))
   gfxUniform(1, NONE)
@@ -241,7 +262,9 @@ export const scene = (alpha: f64): void => {
     REFUSED[5] = gfxDrawInstanced(IDS[5], 6, INSTANCE_CAP + 1) ? 0 : 1
     REFUSED[13] = gfxStorageBind(STORAGES) || gfxStorageBind(-2) ? 0 : 1
     REFUSED[14] = gfxDrawInstanced(IDS[5], 6, 0) ? 0 : 1
+    REFUSED[16] = gfxDrawInstanced(IDS[5], 6, INSTANCE_CAP) ? 1 : 0
   }
+  SCENE_HELD[0] = SCENE_HELD[0] + (toF64(Arena.mark()) - toF64(start))
 }
 
 /**
@@ -287,7 +310,7 @@ export const start = (): i32 => runApp(appFor(4))
 /**
  * The counts a page reads once its frames are drawn: the refusals, whether
  * the bad compute shader is dead and an undeclared one named so, then the
- * frames, unready and leftover.
+ * frames, unready, leftover and the scene hooks' held bytes.
  *
  * @returns the counts, a line each
  */
@@ -299,7 +322,7 @@ export const counts = (): string => {
   for (const digit of REFUSED) {
     refused = `${refused}${digit}`
   }
-  return `refused ${refused}\ncompute dead ${dead} undeclared ${undeclared}\nframes ${STATE[0]} unready ${STATE[1]} leftover ${STATE[2]}`
+  return `refused ${refused}\ncompute dead ${dead} undeclared ${undeclared}\nframes ${STATE[0]} unready ${STATE[1]} leftover ${STATE[2]} scene ${SCENE_HELD[0]}`
 }
 
 /**

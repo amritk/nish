@@ -947,9 +947,15 @@ const gfxLoop = (
   // WGSL error is the shader's, not the run's: gfxShaderError reads it.
   using passShaders = new GfxPassShaders(gpu, message)
   using passGroups = new GfxPassGroups(gpu, hooks, sampler, passKit)
+  // The groups' errors are the run's; the storages' errors that follow
+  // refuse the storages alone, so they are taken apart.
+  const grouped = native.drainErrors(gpu, message)
+  if (grouped !== null) {
+    return Err(grouped)
+  }
   // The storages are made before the compute shaders that bind them, so
   // the compute shaders are released first.
-  using passStorages = new GfxPassStorages(gpu, hooks)
+  using passStorages = new GfxPassStorages(gpu, hooks, message)
   using passComputes = new GfxPassComputes(gpu, passStorages, passKit, message)
   passComputes.attach(passStorages)
   const built = native.drainErrors(gpu, message)
@@ -2751,14 +2757,20 @@ class GfxPassStorages {
   readonly s6: GfxPassStorage
   /** Storage 7. */
   readonly s7: GfxPassStorage
+  /** Whether the device reported an error making them, so none binds. */
+  readonly refused: boolean
 
   /**
-   * Makes each declared storage at its size, when `on`.
+   * Makes each declared storage at its size, when `on`, then takes the
+   * device's errors from making them: any error refuses every storage, as
+   * the page does, so a compute shader is told it has none rather than
+   * taking the storage's error as its own.
    *
    * @param gpu the context
    * @param on whether the game draws passes
+   * @param message the scratch the device's error messages are read into
    */
-  constructor(gpu: GpuContext, on: boolean) {
+  constructor(gpu: GpuContext, on: boolean, message: u8[]) {
     this.s0 = new GfxPassStorage(gpu, on, toI32(0))
     this.s1 = new GfxPassStorage(gpu, on, toI32(1))
     this.s2 = new GfxPassStorage(gpu, on, toI32(2))
@@ -2767,6 +2779,15 @@ class GfxPassStorages {
     this.s5 = new GfxPassStorage(gpu, on, toI32(5))
     this.s6 = new GfxPassStorage(gpu, on, toI32(6))
     this.s7 = new GfxPassStorage(gpu, on, toI32(7))
+    let refused = false
+    const d = gpu.device
+    if (on && d !== null && GFX_PASS_STATE[GFX_PASS_STORAGES_AT] > 0) {
+      gpu.poll()
+      while (nishgfx_error_next(d, message, toU64(message.length)) !== NISHGFX_ERROR_NONE) {
+        refused = true
+      }
+    }
+    this.refused = refused
   }
 
   /**
@@ -2845,6 +2866,9 @@ class GfxPassStorages {
    * @returns every declared one, or 0 when the device refused one
    */
   count(): i32 {
+    if (this.refused) {
+      return toI32(0)
+    }
     // A storage is made exactly when it was declared at a size in range
     // and the device made it, so the made ones are a prefix.
     let made: i32 = toI32(0)

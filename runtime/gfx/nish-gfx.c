@@ -1003,12 +1003,31 @@ int32_t nishgfx_pipeline_desc_attribute(NishGfxPipelineDesc *d, uint32_t format,
   return 0;
 }
 
+/* The stages the pass layout's storage at binding 6 is seen by: the vertex
+ * and the fragment stage, less each one the device allows no storage buffer
+ * in. A compatibility-mode adapter may allow none in the vertex stage, or in
+ * the fragment stage; a limit the device leaves undefined allows one. A
+ * device that will not report its limits gets both stages, and refuses the
+ * layout if it must. */
+static WGPUShaderStage pass_storage_stages(WGPUDevice device) {
+  WGPUShaderStage stages = WGPUShaderStage_Vertex | WGPUShaderStage_Fragment;
+  WGPUCompatibilityModeLimits compat = WGPU_COMPATIBILITY_MODE_LIMITS_INIT;
+  WGPULimits limits = WGPU_LIMITS_INIT;
+  limits.nextInChain = &compat.chain;
+  if (wgpuDeviceGetLimits(device, &limits) != WGPUStatus_Success) return stages;
+  if (limits.maxStorageBuffersPerShaderStage == 0) return WGPUShaderStage_None;
+  if (compat.maxStorageBuffersInVertexStage == 0) stages &= ~WGPUShaderStage_Vertex;
+  if (compat.maxStorageBuffersInFragmentStage == 0) stages &= ~WGPUShaderStage_Fragment;
+  return stages;
+}
+
 /* The device's pass layout, made the first time it is asked for: group 0 of
  * a filtering sampler at 0, a float 2D texture at each of 1 to 3, a uniform
  * block of 64 bytes or more at 4 with a dynamic offset, a second filtering
  * sampler at 5, each seen by both stages, and a read-only storage buffer at
- * 6, seen by the vertex stage. Null when the device refuses it, which its
- * error ring reports. */
+ * 6, seen by each stage the device allows a storage buffer in
+ * (`pass_storage_stages`). Null when the device refuses it, which its error
+ * ring reports. */
 static WGPUPipelineLayout pass_layout(NishGfxDevice *dev) {
   if (dev->pass_layout != NULL) return dev->pass_layout;
   if (dev->pass_group_layout == NULL) {
@@ -1028,8 +1047,9 @@ static WGPUPipelineLayout pass_layout(NishGfxDevice *dev) {
     entries[4].buffer.hasDynamicOffset = WGPU_TRUE;
     entries[4].buffer.minBindingSize = NISHGFX_PASS_UNIFORM_BYTES;
     entries[5].sampler.type = WGPUSamplerBindingType_Filtering;
-    /* A vertex stage may not bind a writable storage buffer. */
-    entries[6].visibility = WGPUShaderStage_Vertex;
+    /* Read-only, since a vertex stage may not bind a writable storage
+     * buffer. */
+    entries[6].visibility = pass_storage_stages(dev->device);
     entries[6].buffer.type = WGPUBufferBindingType_ReadOnlyStorage;
     WGPUBindGroupLayoutDescriptor desc = WGPU_BIND_GROUP_LAYOUT_DESCRIPTOR_INIT;
     desc.entryCount = 7;

@@ -34,8 +34,8 @@
  *
  * Every pass shader has one layout: binding 0 a linear sampler, 1 to 3
  * textures, 4 a uniform block of 16 floats (`array<vec4<f32>, 4>`), 5 a
- * nearest sampler, and 6 a read-only storage buffer
- * (`var<storage, read>`), all in group 0. A draw has no vertex buffer; its
+ * nearest sampler, and 6 a read-only storage buffer (`var<storage, read>`)
+ * both stages read, all in group 0. A draw has no vertex buffer; its
  * shader makes positions from `@builtin(vertex_index)`, so `gfxDraw(s, 3)`
  * draws one triangle that covers the target, and `gfxDrawInstanced` draws
  * its vertices once per `@builtin(instance_index)`. A texture binding
@@ -230,6 +230,7 @@ export const GFX_PASS_COMPUTES_AT: i32 = 17
 /** `GFX_PASS_STATE`'s slot of the number of storage buffers declared. */
 export const GFX_PASS_STORAGES_AT: i32 = 18
 
+/** `GFX_PASS_STATE`'s slot of whether the frame has recorded a `gfxPass`, after which a dispatch is refused. */
 const GFX_PASS_PASSED_AT: i32 = 19
 
 /**
@@ -785,7 +786,7 @@ export const gfxBind = (binding: i32, target: i32): boolean => {
 
 /**
  * Names the storage the next draws read at binding 6 (`GFX_STORAGE_BINDING`,
- * `var<storage, read>`), until the next `gfxStorageBind` or `gfxPass`.
+ * `var<storage, read>`, in either stage), until the next bind or `gfxPass`.
  *
  * @param storage a declared storage, or -1 for the placeholder
  * @returns false, and the frame is not ready, for an unknown storage
