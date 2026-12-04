@@ -1636,20 +1636,31 @@ The gzip figures are node:zlib's at level 9. The manifest records a hash
 of each gzip stream, and where a module's bytes are the ones it records and
 only the local zlib's stream differs, the build keeps the recorded figure and
 says so; the check holds the figure exact where its zlib's stream is the
-recorded one and within 3% where it is not. No such zlib has been seen: the
-gfx job's macOS arm64 runner's smaller figures (raymarch 48,236 B against
-48,304 B, the diorama 53,188 B against 53,972 B) are of different modules,
-the same size as Linux's with different bytes (open below).
+recorded one and within 3% where it is not. No such zlib has been seen.
 
-The sizes the first build printed, under Linux Node 22's zlib at level 9:
+**The link order is the modules' hashes.** nish names a `std/` module's `.ll`
+file after the module's absolute path, and that path is the checkout's
+(`home_runner_work_nish_nish_std_input.ll` on the Linux runner,
+`Users_runner_work_nish_nish_std_input.ll` on the macOS one). The `.ll`
+files' contents are the same on both, but the first build linked them in
+the order of their names, and the link order lays the module out: the
+macOS arm64 gfx job built every module the Linux size with other bytes,
+and smaller gzip figures (raymarch 48,236 B against 48,304 B). A Linux
+build from a `/Users/runner/work/nish/nish` checkout reproduced those
+figures exactly. `build.mjs` now links the `.ll` files in the order of
+their bytes' sha256, so the module is the same from any checkout path: a
+build from `/home/user/nish` and one from `/Users/runner/work/nish/nish`
+give byte-identical modules for all five demos.
+
+The sizes the build prints, under Linux Node 22's zlib at level 9:
 
 | Demo | wasm | gzipped |
 | --- | --- | --- |
-| raymarch | 119,661 B | 48,304 B |
-| diorama | 137,943 B | 53,972 B |
-| particles | 118,690 B | 47,134 B |
-| sprites | 73,624 B | 34,823 B |
-| styles | 101,153 B | 41,907 B |
+| raymarch | 119,677 B | 48,248 B |
+| diorama | 137,963 B | 53,268 B |
+| particles | 118,699 B | 47,168 B |
+| sprites | 73,610 B | 34,897 B |
+| styles | 101,180 B | 41,958 B |
 
 **The checks.** `node tests/run.js gfx-demos`, a dealt section, runs
 `tests/gfx-demos/check.mjs`. It checks:
@@ -1701,12 +1712,6 @@ Open items:
   for `--profile wasm-host`. §19's note that `parallelMapInto` runs every
   band on the calling thread on a page holds for the wasm32 twin's source,
   not yet for a page build.
-- **The macOS build is not the Linux build.** Under the gfx job's macOS
-  arm64 runner every demo's module is the size the Linux build's is, with
-  different bytes, so `--check` of the committed gallery, the manifest's
-  figures and the cards fail there. Where they differ is not yet known:
-  `--check` names, for a module that differs, each section whose bytes do,
-  how many and the first offset, for the next macOS run to answer.
 - **The gzip sizes are Node's.** `--check` compares the gzipped size the
   build computes with `node:zlib`, so a Node whose zlib compresses
   differently changes `manifest.json` and the cards and fails `--check`;

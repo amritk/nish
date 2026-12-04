@@ -259,11 +259,17 @@ const build = (dir) => {
       "-o",
       `${ll}/`,
     ])
+    // Linked in the order of their bytes' hashes, not their names: a std
+    // module's file name carries the checkout's path (Users_runner_... on
+    // macOS, home_runner_... on Linux), and the link order is the module's
+    // layout, so a name order gave each checkout path its own bytes.
     const modules = fs
       .readdirSync(ll)
       .filter((f) => f.endsWith(".ll"))
-      .sort()
       .map((f) => path.join(ll, f))
+      .map((file) => [sha256(fs.readFileSync(file)), file])
+      .sort(([a], [b]) => Number(a > b) - Number(a < b))
+      .map(([, file]) => file)
     const wasm = path.join(dir, `${demo.name}.wasm`)
     run("bash", [
       path.join(root, "scripts", "build.sh"),

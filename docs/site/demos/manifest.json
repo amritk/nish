@@ -3,37 +3,37 @@
   "demos": [
     {
       "name": "raymarch",
-      "raw": 119661,
-      "gzip": 48304,
-      "gzipSha256": "815909c0c5d864ed423f1e8723af19a55f4b25208a790608bcc5c5bcfc28308b"
+      "raw": 119677,
+      "gzip": 48248,
+      "gzipSha256": "164f0a501f627bb86567f716c76bc3510db86d1b67b89e2e6a2b1d650841dc1f"
     },
     {
       "name": "diorama",
-      "raw": 137943,
-      "gzip": 53972,
-      "gzipSha256": "87e11aae29bf55d90990b6bf6ee5e98682ddf85f6a0c359bdd1c9d128cd17534"
+      "raw": 137963,
+      "gzip": 53268,
+      "gzipSha256": "fa099d8ba0b5d2b4ec343d927718acbd19c2117647a03d8a7e565b13991be10d"
     },
     {
       "name": "particles",
-      "raw": 118690,
-      "gzip": 47134,
-      "gzipSha256": "1c8211365214405a9b41bd3652753575464ea5fc9959c91316b17a55ebb2f4a5"
+      "raw": 118699,
+      "gzip": 47168,
+      "gzipSha256": "066a7e7f1eada4aa06564dc69929f20fa67d7965644344ec0fb2264ceecc55c9"
     },
     {
       "name": "sprites",
-      "raw": 73624,
-      "gzip": 34823,
-      "gzipSha256": "5e829d482003c22b40b6953a97cc43e3547ee403dd71aad1d0f5ca3b2b4b67df"
+      "raw": 73610,
+      "gzip": 34897,
+      "gzipSha256": "4f802adea9c333843b28ecedc51c0f7df5a2127f8c92bc2e666609ee619db5b7"
     },
     {
       "name": "styles",
-      "raw": 101153,
-      "gzip": 41907,
-      "gzipSha256": "564326b1e0313d95d662f5d61c4ed9410a69e468cdcea17d31c8b86bd1732b7f"
+      "raw": 101180,
+      "gzip": 41958,
+      "gzipSha256": "5035ebf84fb10c06700c408228e239c6f82deb0fbccd0ff8fc222653ea966464"
     }
   ],
   "inputs": {
-    "examples/gfx/demos/build.mjs": "4f55a9ac2643468afbf9f589a2fcb79413cc01cf7bd0572839aafcdcd12c1a55",
+    "examples/gfx/demos/build.mjs": "c83a8b25d16badbdbb8fe034dae0737d3b7b895385eec49b4610439c40bca421",
     "examples/gfx/demos/chain.ts": "d7c870d99105a990219ccb5ec40788ea718c1242a1ae12731a7f5c857a397d8b",
     "examples/gfx/demos/diorama-run.ts": "99d2eb9186133502f881a8b912c7b6659dacd349bee5ea4f4c76f69a76bfa291",
     "examples/gfx/demos/diorama-scene.ts": "e9157e8e99282613ca41740482896d1868c9410db882ad8e7ff615df431f758c",
@@ -79,19 +79,19 @@
     "std/term.ts": "d676c66ab1c2c7e2205af5d7268b4b061238a64fc1e619cbb82511747eae0229"
   },
   "outputs": {
-    "index.html": "a2f170c8d82146c0683b17bfa57939dbc227700a14d07702ee6b0b5d7eddab82",
+    "index.html": "9864b237e65b1fccae5090dc7fce05301d8d9f346174564acea078c41b1ac22a",
     "gallery.mjs": "1c2563e471c4690db8396261660802c15d461eae2ddeb1bed766a8048269654f",
     "nish/page-gfx.mjs": "5448ebff3c6a4ba6a777515352de1bc03b1bf0d18548abe7b47baecf9f5eab21",
     "nish/page.mjs": "30a94f7965d6d44ad58053e4b3d42028c797c1afab5f914a20c63e433ff31d7c",
-    "raymarch.wasm": "2a82cce348f9d587d9b0fbd3ddc3c1b8a96e89a73c100ac1bdbcf5a8f59803f4",
+    "raymarch.wasm": "75f6132c26582a5d67f5b0288ecb53c2cf8045ef5520401e58e04a6e7ee4e060",
     "raymarch.mjs": "e8c3a925eeb9e191db355771541b0f6324de95bdb70f36371b34fa7c5d24574b",
-    "diorama.wasm": "22a984ab6cd0b1f79b58e0cb0ff5d48ee053e2aa87104978de8ea40441f299fe",
+    "diorama.wasm": "a0ca1f24d01acd92c377f0733de8a97889fcf4dd676cbb1c1a2025027960859f",
     "diorama.mjs": "d55b86aa4623beaf4ff929bb71f0b2d99004982aefc672d22699e7b65ba34e3a",
-    "particles.wasm": "e8358e1a9850a08ec31c787894c393392eef9a0f71dbc0c4dc82db524e10f0f5",
+    "particles.wasm": "006e31b25e2ac2aef626ba7e3add958c31deb4965ef7e44e636ebaec54c27cd7",
     "particles.mjs": "3a2ed56dc7c0d8acd62ec0d10dd30c30f3fc9b520219fc176b27ef8854789133",
-    "sprites.wasm": "807d6b84d3d613903f7548d7e138f50005f775a6e7000ef9ca402b7315a04653",
+    "sprites.wasm": "cafe05a805944dc8ab06a8293534b921110c193f32731674ef3a41dce0b099a3",
     "sprites.mjs": "4c3e7bbfe54048c18ddbd6dfdd3ed3e6d362c0809f66bfb46325a3c61c50ccc9",
-    "styles.wasm": "dcb1cb4c0447cdf4fc98c1704801ad8e799a1f7e4fcd4be571e441b2dd24fe32",
+    "styles.wasm": "2ba55d4f661bf0c928c8855c273d6337b813be505e7902680114422fe9b47457",
     "styles.mjs": "bbd1df3177203683f258183f4a2a12d0cfe58e7e3b3c592c04f4a636ac018f9c"
   }
 }
