@@ -562,7 +562,8 @@ the record that found it. The notes below the table name each such finding.
     (Low), a wait that re-armed every recv the buffers had run out on at
     once, is fixed. The Total moves by it: fixed +1 Low. NURING-62
     (Low), a ring listener's rings reserved at startup, is decided and moves
-    no count.
+    no count. NURING-63 (Low), a receive read in place from a kept
+    ring buffer, is decided and moves no count.
 
 ## Fuzzed
 

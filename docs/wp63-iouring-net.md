@@ -368,7 +368,12 @@ caller is written against:
 - **`netRead(conn, buf, off, n)`** copies out of the bytes the ring's
   multishot recv has already delivered into provided buffers, returns them
   with the buffer recycled, and answers -11 when none are queued. `0` is end
-  of stream. That is one copy, the same one `read(2)` makes.
+  of stream. That is one copy, the same one `read(2)` makes. A receive of at
+  least 1,024 bytes that finds the connection's queue empty is read straight
+  from its provided buffer, which the ring keeps out of rotation until the
+  read takes the last byte, a close or the next `pollWait` (NURING-63);
+  a shorter one is first copied into the connection's queue, which gives its
+  buffer back at once.
 - **`netWrite(conn, buf, off, n)`** copies into a per-connection send area
   and queues one `IORING_OP_SEND` on the fixed file. It answers `n`, or -11
   when that area is full. The copy exists because the caller may reuse `buf`
