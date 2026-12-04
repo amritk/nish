@@ -13887,6 +13887,14 @@ const DECLARED = [
   ...RSA_PSS_SERVER_DECLARED,
   ...CONSTANT_CONTRACTS_DECLARED,
   ...CONTRACT_BREAKS_DECLARED,
+  // The microsecond batch window: its pin and its cookbook entry name the
+  // builtin the 0.55.0 seed does not have.
+  ...["tests/cases/net_poll_batch_us.ts", "docs/cookbook/builtin-net-poll-batch-us.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "pollWaitBatchUs, a batch window in microseconds",
+    why: "the program calls pollWaitBatchUs from nish:net, which is new in this release, so the reference refuses it",
+  })),
   // #2496: the case that drives openHttp3Server's config check is a corpus
   // program new with that PR, so the reference builds it against its own std/.
   ...["http3-frame.ll", "main.ll", "peer.ll", "tls.ll"].map((file) => ({
