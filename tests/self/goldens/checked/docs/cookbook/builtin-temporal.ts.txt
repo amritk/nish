@@ -2180,7 +2180,7 @@ function plainYearMonthCompare(a: PlainYearMonth, b: PlainYearMonth): i32 -> @ni
   pointer a: size=40 writesThrough=false captured=false
   pointer b: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:52 temporalSign -> @nish.temporalSign
+  callee +0:3 temporalSign -> @nish.temporalSign
 function PlainMonthDay.constructor(this: PlainMonthDay, isoMonth: i32, isoDay: i32): void -> @nish.PlainMonthDay.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: isoDay isoMonth
