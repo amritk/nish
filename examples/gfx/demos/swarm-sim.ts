@@ -19,9 +19,14 @@
 // nothing but its answer, so it answers the new velocity's two f32s packed
 // in an i64, and a pass on the calling thread unpacks them.
 //
-// The answer of the step is the same bits in every mode: bench/gfx-swarm
-// checks the scalar single-threaded run against the others and against a C
-// twin of the step after 100 steps (`swarmHash`).
+// The answer of the step is the same bits in every mode and in the step's C
+// twin, bench/gfx-swarm/step.c (`swarmHash`). tests/gfx/checks/swarm.js
+// holds that with no GPU: "gfx: bench/gfx-swarm/main.ts stepped ... prints
+// the hash it prints a lane at a time on one thread, for 2003 boids and 120
+// steps" for each mode, and "gfx: bench/gfx-swarm/step.c built at -O3
+// -ffp-contract=off and stepped on one thread (or with pthreads on 3
+// threads) prints the hash bench/gfx-swarm/main.ts prints a lane at a time on
+// one thread, for 2000 (and 2003) boids and 120 steps" for the twin.
 import { parallelMapInto } from "nish/threads"
 import {
   add,
@@ -685,7 +690,9 @@ const fnv = (h: u32, bits: i32): u32 => {
 /**
  * The FNV-1a hash of every boid's position and velocity bits, in id order:
  * the same in every `SwarmMode` and in bench/gfx-swarm/step.c after the
- * same steps, which is what the bench checks.
+ * same steps, which is what the bench and tests/gfx/checks/swarm.js check.
+ * The positions before the last step (OX, OY) are not hashed: step.c does
+ * not keep them, and each is a copy of the hashed position one step older.
  *
  * @returns the hash
  */

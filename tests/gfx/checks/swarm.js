@@ -6,6 +6,11 @@
 // changed must miss it. The hash the demo prints after the run must equal
 // the one bench/gfx-swarm/main.ts prints for the same count and steps, a
 // lane at a time on one thread, in every one of the demo's four step modes.
+// Before any of that, with no GPU: the bench answers that hash in all four
+// modes at a count that is no multiple of four, its C twin
+// bench/gfx-swarm/step.c answers it too, built as bench/gfx-swarm/run.mjs
+// builds it, and a one-op edit to the C, to the SIMD lane mask or to the
+// parallel unpack each misses it.
 // A 300-frame run that steps live must leave no arena bytes behind and hold
 // no more per draw than the camera and the batch, and a build whose frame
 // keeps a string must exceed that. Each check reads the program's printed
@@ -34,6 +39,37 @@ const DRAW_ARENA_BYTES = 48
 const HASH_COUNT = "2000"
 const HASH_STEPS = "120"
 const HASH_RUN = ["--offscreen", "--size", "320x180", "--time", "1", "--frames", "2", "--count", HASH_COUNT]
+
+// A count no multiple of four, so the SIMD kernel's last run of four is
+// partly masked off, and one a parallel map splits unevenly across workers.
+const ODD_COUNT = "2003"
+
+// The bench's four step modes, each by its flags.
+const BENCH_MODES = [
+  ["SIMD on one thread", ["--threads", "1"]],
+  ["scalar on every core", ["--scalar"]],
+  ["SIMD on every core", []],
+]
+
+// bench/gfx-swarm/run.mjs's flags for step.c, plain and threaded.
+const C_FLAGS = ["-O3", "-ffp-contract=off"]
+const C_THREADED = ["-DSWARM_PTHREADS", "-pthread"]
+
+// One op changed in step.c's steer: alignment pulls away from the mean
+// heading instead of toward it.
+const C_MUTANT = ["fx = fx + (ax / n - vx) * ALIGN", "fx = fx + (ax / n + vx) * ALIGN"]
+
+// The SIMD kernel's lane mask let lanes past a run's end through: a neighbour
+// from the next run, or past the last boid, is summed. (`ne` keeps the
+// operand the prover already bounds; `hi - j + 1` would not compile.)
+const SIMD_MUTANT = ["lt(lanes, splatI32x4(hi - j))", "ne(lanes, splatI32x4(hi - j))"]
+
+// The parallel modes' unpack stop one place short, so the last sorted
+// place keeps the answer of the step before.
+const PARALLEL_MUTANT = [
+  "for (let k: i32 = 0; k < answers.length && k < NVX.length",
+  "for (let k: i32 = 0; k < answers.length - 1 && k < NVX.length",
+]
 
 // The demo's four step modes, each by its flags.
 const MODES = [
@@ -87,6 +123,32 @@ const mutate = (root, dir, name, edits) => {
   return applied
 }
 
+/**
+ * bench/gfx-swarm/main.ts copied to `dir`, importing the swarm-sim.ts beside
+ * it there, linked to `exe`: the build's result, or null when the import's
+ * text is not in main.ts exactly once.
+ */
+const linkBenchIn = (nish, root, dir, exe) => {
+  const from = "../../examples/gfx/demos/swarm-sim.ts"
+  const text = fs.readFileSync(path.join(root, "bench", "gfx-swarm", "main.ts"), "utf8")
+  if (text.split(from).length !== 2) {
+    return null
+  }
+  const main = path.join(dir, "bench-main.ts")
+  fs.writeFileSync(main, text.replace(from, "./swarm-sim.ts"))
+  return spawnSync(nish, [main, "--link", exe, "--profile", "speed"], { cwd: root, encoding: "utf8" })
+}
+
+/** `exe` run with `args`, then `--count` and `--steps`. */
+const step = (exe, args, count, steps) =>
+  spawnSync(exe, [...args, "--count", count, "--steps", steps], { encoding: "utf8", timeout: 120000 })
+
+/** The `swarm-c count N steps N ... hash H` line's count, steps and hash, or null. */
+const twinOf = (ran) => {
+  const m = (ran?.stdout ?? "").match(/^swarm-c count (\d+) steps (\d+)\b.*\bhash (\d+)/m)
+  return m ? { count: m[1], steps: m[2], hash: m[3] } : null
+}
+
 /** `file` linked to `exe` against the gfx libraries in `prefix`, at the profile the demo ships with. */
 const link = (nish, root, prefix, file, exe) =>
   spawnSync(nish, [file, "--link", exe, "--profile", "speed"], {
@@ -118,8 +180,116 @@ const swarmOf = (ran) => {
   return m ? { count: m[1], steps: m[2], hash: m[3], drawn: m[4] ?? null } : null
 }
 
+/**
+ * The checks that need no GPU: the bench's step modes and its C twin against
+ * the bench's scalar one-thread hash, and their mutants. Answers that
+ * reference run's `swarm` line, or null.
+ */
+const stepChecks = ({ check, skip, shown, nish, root, buildDir }) => {
+  // The bench's scalar one-thread hash is the reference.
+  const benchExe = path.join(buildDir, "swarm-bench")
+  const benchBuilt = spawnSync(
+    nish,
+    [path.join("bench", "gfx-swarm", "main.ts"), "--link", benchExe, "--profile", "speed"],
+    { cwd: root, encoding: "utf8" }
+  )
+  const SCALAR_ONE = ["--scalar", "--threads", "1"]
+  const benchRan = benchBuilt.status === 0 ? step(benchExe, SCALAR_ONE, HASH_COUNT, HASH_STEPS) : null
+  const reference = benchRan?.status === 0 ? swarmOf(benchRan) : null
+  check(
+    `gfx: bench/gfx-swarm/main.ts --scalar --threads 1 steps ${HASH_COUNT} boids ${HASH_STEPS} steps and prints their hash`,
+    reference !== null && reference.count === HASH_COUNT && reference.steps === HASH_STEPS,
+    shown(benchRan ?? benchBuilt)
+  )
+  const oddRan = benchBuilt.status === 0 ? step(benchExe, SCALAR_ONE, ODD_COUNT, HASH_STEPS) : null
+  const odd = oddRan?.status === 0 ? swarmOf(oddRan) : null
+  for (const [name, flags] of BENCH_MODES) {
+    const ran = benchBuilt.status === 0 ? step(benchExe, flags, ODD_COUNT, HASH_STEPS) : null
+    const got = ran?.status === 0 ? swarmOf(ran) : null
+    check(
+      `gfx: bench/gfx-swarm/main.ts stepped ${name} (${flags.join(" ") || "no flags"}) prints the hash it prints a lane at a time on one thread, for ${ODD_COUNT} boids and ${HASH_STEPS} steps`,
+      odd !== null &&
+        odd.count === ODD_COUNT &&
+        got !== null &&
+        got.count === ODD_COUNT &&
+        got.hash === odd.hash,
+      `scalar on one thread: ${shown(oddRan ?? benchBuilt)}\n${shown(ran ?? benchBuilt)}`
+    )
+  }
+  // A SIMD lane mask or a parallel unpack changed by one op misses that hash.
+  for (const [what, edit, flags] of [
+    ["SIMD lane mask that lets lanes past a run's end", SIMD_MUTANT, ["--threads", "1"]],
+    ["parallel unpack that stops one place short", PARALLEL_MUTANT, ["--scalar"]],
+  ]) {
+    const tag = flags.includes("--scalar") ? "parallel" : "simd"
+    const dir = path.join(buildDir, `swarm-sim-${tag}-mutant`)
+    const applied = mutate(root, dir, "swarm-sim.ts", [edit])
+    const exe = path.join(buildDir, `swarm-sim-${tag}-mutant-exe`)
+    const built = applied ? linkBenchIn(nish, root, dir, exe) : null
+    const ran = built?.status === 0 ? step(exe, flags, ODD_COUNT, HASH_STEPS) : null
+    const got = ran?.status === 0 ? swarmOf(ran) : null
+    check(
+      `gfx: bench/gfx-swarm/main.ts built with a ${what} in swarm-sim.ts and stepped ${flags.join(" ")} prints another hash than it prints a lane at a time on one thread, for ${ODD_COUNT} boids and ${HASH_STEPS} steps`,
+      odd !== null && got !== null && got.count === ODD_COUNT && got.hash !== odd.hash,
+      applied && built !== null
+        ? shown(ran ?? built)
+        : "the mutation's text is not in swarm-sim.ts or main.ts exactly once"
+    )
+  }
+
+  // The C twin, built as bench/gfx-swarm/run.mjs builds it, answers the same
+  // hash, plain and with pthreads, and a one-op edit to it does not.
+  const cc = process.env.CC || "clang"
+  const ccThere = spawnSync(cc, ["--version"], { encoding: "utf8" })
+  if (ccThere.error || ccThere.status !== 0) {
+    skip(
+      `gfx: no C compiler ${cc} answered --version, so bench/gfx-swarm/step.c is not checked against the Nish step`
+    )
+  } else {
+    const stepC = path.join(root, "bench", "gfx-swarm", "step.c")
+    const buildC = (src, extra, exe) =>
+      spawnSync(cc, [...C_FLAGS, src, ...extra, "-o", exe, "-lm"], { cwd: root, encoding: "utf8" })
+    for (const [name, extra, args] of [
+      ["on one thread", [], []],
+      ["with pthreads on 3 threads", C_THREADED, ["--threads", "3"]],
+    ]) {
+      const exe = path.join(buildDir, `swarm-c-${extra.length === 0 ? "1t" : "pthreads"}`)
+      const built = buildC(stepC, extra, exe)
+      for (const [count, want] of [
+        [HASH_COUNT, reference],
+        [ODD_COUNT, odd],
+      ]) {
+        const ran = built.status === 0 ? step(exe, args, count, HASH_STEPS) : null
+        const got = twinOf(ran)
+        check(
+          `gfx: bench/gfx-swarm/step.c built at -O3 -ffp-contract=off and stepped ${name} prints the hash bench/gfx-swarm/main.ts prints a lane at a time on one thread, for ${count} boids and ${HASH_STEPS} steps`,
+          ran?.status === 0 && want !== null && got !== null && got.count === count && got.hash === want.hash,
+          `bench: ${JSON.stringify(want)}\n${shown(ran ?? built)}`
+        )
+      }
+    }
+    const mutantC = path.join(buildDir, "swarm-c-mutant.c")
+    const cText = fs.readFileSync(stepC, "utf8")
+    const cApplied = cText.split(C_MUTANT[0]).length === 2
+    fs.writeFileSync(mutantC, cText.replace(C_MUTANT[0], C_MUTANT[1]))
+    const mutantCExe = path.join(buildDir, "swarm-c-mutant")
+    const mutantCBuilt = cApplied ? buildC(mutantC, [], mutantCExe) : null
+    const mutantCRan = mutantCBuilt?.status === 0 ? step(mutantCExe, [], HASH_COUNT, HASH_STEPS) : null
+    const mutantCGot = twinOf(mutantCRan)
+    check(
+      `gfx: bench/gfx-swarm/step.c with one op of steer changed prints another hash than bench/gfx-swarm/main.ts, for ${HASH_COUNT} boids and ${HASH_STEPS} steps`,
+      reference !== null && mutantCGot !== null && mutantCGot.hash !== reference.hash,
+      cApplied ? shown(mutantCRan ?? mutantCBuilt) : "the C mutation's text is not in step.c exactly once"
+    )
+  }
+
+  return reference
+}
+
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
-export default ({ check, skip, shown, nish, root, buildDir }) => {
+export default (harness) => {
+  const { check, skip, shown, nish, root, buildDir } = harness
+  const reference = stepChecks(harness)
   const prefix = gfxPrefix(root)
   if (!prefix) {
     skip(
@@ -170,6 +340,13 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
     firstSwarm?.count === "100000" && firstSwarm?.drawn === "16384",
     shown(first)
   )
+  const undrawn = spawnSync(exe, [...HASH_RUN, "--no-draw"], { encoding: "utf8", timeout: 120000 })
+  const undrawnSwarm = undrawn.status === 0 ? swarmOf(undrawn) : null
+  check(
+    `gfx: examples/gfx/demos/swarm.ts --no-draw steps ${HASH_COUNT} boids and draws none of them (drawn 0)`,
+    undrawnSwarm?.count === HASH_COUNT && undrawnSwarm?.drawn === "0",
+    shown(undrawn)
+  )
   const mutantDir = path.join(buildDir, "swarm-mutant")
   const applied = mutate(root, mutantDir, "swarm.ts", [INK_MUTANT])
   const mutantExe = path.join(buildDir, "swarm-mutant-exe")
@@ -186,25 +363,6 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
   )
 
   // Every step mode answers the bench's scalar one-thread hash.
-  const benchExe = path.join(buildDir, "swarm-bench")
-  const benchBuilt = spawnSync(
-    nish,
-    [path.join("bench", "gfx-swarm", "main.ts"), "--link", benchExe, "--profile", "speed"],
-    { cwd: root, encoding: "utf8" }
-  )
-  const benchRan =
-    benchBuilt.status === 0
-      ? spawnSync(benchExe, ["--scalar", "--threads", "1", "--count", HASH_COUNT, "--steps", HASH_STEPS], {
-          encoding: "utf8",
-          timeout: 120000,
-        })
-      : null
-  const reference = benchRan?.status === 0 ? swarmOf(benchRan) : null
-  check(
-    `gfx: bench/gfx-swarm/main.ts --scalar --threads 1 steps ${HASH_COUNT} boids ${HASH_STEPS} steps and prints their hash`,
-    reference !== null && reference.count === HASH_COUNT && reference.steps === HASH_STEPS,
-    shown(benchRan ?? benchBuilt)
-  )
   for (const [name, flags] of MODES) {
     const ran = spawnSync(exe, [...HASH_RUN, ...flags], { encoding: "utf8", timeout: 120000 })
     const got = ran.status === 0 ? swarmOf(ran) : null

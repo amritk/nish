@@ -21,7 +21,8 @@
 //
 // After the run it prints `swarm count N steps N hash H drawn D`: the hash
 // bench/gfx-swarm/main.ts prints for the same count and steps, then the
-// boids a frame drew, a stride sample of the swarm.
+// boids a frame drew, a stride sample of the swarm (0 under `--no-draw`).
+// The HUD shows the same count as `DRAWN D OF N`.
 //
 //   NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/swarm.ts --link build/swarm --profile speed
 //   ./build/swarm --windowed
@@ -50,7 +51,7 @@ import {
   demoVsync,
   demoWidth,
 } from "./harness.ts"
-import { hudDraw, hudInput, hudSetup } from "./hud.ts"
+import { hudCount, hudDraw, hudInput, hudSetup } from "./hud.ts"
 import {
   SWARM_HZ,
   SWARM_MAX,
@@ -325,9 +326,12 @@ export const main = (): i32 => {
   }
   CFG[CFG_TEXTURE] = toF64(texture)
   swarmInit(count)
-  CFG[CFG_DRAWN] = toF64(swarmCount() < GFX_MAX_SPRITES ? swarmCount() : GFX_MAX_SPRITES)
+  // `--no-draw` draws no boids, so it reports none drawn.
+  const sample: i32 = swarmCount() < GFX_MAX_SPRITES ? swarmCount() : GFX_MAX_SPRITES
+  CFG[CFG_DRAWN] = CFG[CFG_DRAW] !== 0.0 ? toF64(sample) : 0.0
   demoDefaultStyle("riso")
   hudSetup(demoHud())
+  hudCount(CFG[CFG_DRAWN], toF64(swarmCount()))
   const app = new App(frame)
   app.step = tick
   app.setup = setup

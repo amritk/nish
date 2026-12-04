@@ -917,26 +917,41 @@ every boid.
   chain's three spot inks. A batch holds `GFX_MAX_SPRITES` sprites, so a
   frame draws `min(count, GFX_MAX_SPRITES)` boids spread evenly over the
   ids, the same boids every frame; the step moves all of them. The drawn
-  count is one constant, set in `main` after the flags are read.
+  count is one constant, set in `main` after the flags are read: 0 under
+  `--no-draw`, which steps the boids and draws none. The HUD shows it as
+  `DRAWN D OF N`, a line `hudCount` adds to the HUD of a demo that calls
+  it.
 - **Allocation.** A frame allocates nothing that outlives it: the camera
   and the batch are the frame's arena, freed when the draw returns
   (`allocsPerFrame` 0, `drawArenaBytes` 48 on lavapipe), and one `Sprite`
-  is reused for every boid. A parallel step makes two transient arena
-  allocations with net growth 0, the places and answers arrays
-  `parallelMapInto` reads and writes, freed by the step's `using` scope.
+  is reused for every boid. A parallel step keeps the places and answers
+  arrays `parallelMapInto` reads and writes in an arena its `using` scope
+  frees, so a frame's net growth is 0 (`allocsPerFrame` 0).
 - **The bench.** `bench/gfx-swarm/` times a step five ways: scalar and
   SIMD on one thread, SIMD on every core, and a C twin, a loop the bench
   wrote, built with `-O3 -ffp-contract=off` on one thread and on pthreads.
   `run.mjs` exits 1 when a way's hash differs from the scalar one-thread
-  run's at its size. Its instruction count is the
+  run's at its size. The C twin is not a like-for-like ceiling: it skips
+  the copy of each position before the step (OX and OY), and on pthreads
+  its threads write the new velocities in place, with no answers to fill
+  and unpack, and stay alive across steps. Its instruction count is the
   `gfx-swarm` row of `bench/instructions.json`.
 - **The checks.** `tests/gfx/checks/swarm.js`: 100000 boids at 320x180 and
   `--time 4`, read back as a 16 by 9 grid and matched within 3 a channel
   against `tests/gfx/grids/swarm-riso.txt`, against a build with one ink
   changed, which must miss it; the hash of 2000 boids after 120 steps in
-  each of the four modes against the bench's; and 300 live frames of 20000
-  boids, which must leave no arena bytes behind and hold at most 48 a draw,
-  against a build whose frame keeps a string, which must hold more.
+  each of the four modes against the bench's; the drawn count, 16384 of
+  100000 and 0 under `--no-draw`; and 300 live frames of 20000 boids, which
+  must leave no arena bytes behind and hold at most 48 a draw, against a
+  build whose frame keeps a string, which must hold more. With no GPU,
+  the bench's three other modes are held to its scalar one-thread hash at
+  2003 boids, and the C twin, built on one thread and on pthreads, at 2000
+  and 2003: "gfx: bench/gfx-swarm/step.c built at -O3 -ffp-contract=off
+  and stepped on one thread prints the hash bench/gfx-swarm/main.ts prints
+  a lane at a time on one thread, for 2000 boids and 120 steps" and its
+  siblings. A SIMD lane-mask edit, a parallel-unpack edit and a one-op
+  edit to step.c's `steer` must each change the hash. The hash leaves out
+  the positions before the last step (OX, OY), which step.c does not keep.
 
 ## Stages
 

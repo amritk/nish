@@ -444,14 +444,16 @@ four lanes at a time with `nish:simd`, split across the cores with
 | `--count N` | Boids, a whole number from 1 to 1048576 (default 100000). |
 | `--threads 1` | Step on the calling thread only. |
 | `--scalar` | Step a lane at a time instead of four. |
-| `--no-draw` | Draw no boids, to time the step alone. |
+| `--no-draw` | Draw no boids, to time the step alone (`drawn 0`). |
 | `--grid` | As in `styles.ts`, print the last frame as a 16 by 9 grid. |
 
 A bad `--count` or `--threads` value prints one line to stderr and exits 2.
 After a run the demo prints `swarm count N steps N hash H drawn D`: a hash
-of every boid's place and velocity, then the boids a frame drew. A `SpriteBatch` holds at most `GFX_MAX_SPRITES`
-sprites, so a frame draws `min(count, GFX_MAX_SPRITES)` boids, spread evenly
-over the flock, in one instanced draw; the step moves them all.
+of every boid's place and velocity, then the boids a frame drew. A
+`SpriteBatch` holds at most `GFX_MAX_SPRITES` sprites, so a frame draws
+`min(count, GFX_MAX_SPRITES)` boids, spread evenly over the flock, in one
+instanced draw, and none under `--no-draw`; the step moves them all. The HUD
+shows the same count as `DRAWN D OF N`.
 
 ```sh
 NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/swarm.ts --link swarm --profile speed

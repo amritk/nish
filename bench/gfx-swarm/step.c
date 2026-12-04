@@ -13,6 +13,15 @@
 // every online core), each taking the next of eight pieces a thread from a
 // shared counter, as the Nish runtime's parallel range does; the threads are
 // made once and meet at a barrier each step.
+//
+// It is not a like-for-like ceiling on the Nish step: it skips the copy of
+// each position before the step (the demo's OX and OY, which `draw`
+// interpolates from), and in pthreads mode its threads write the new
+// velocities straight into NVX and NVY, with no per-step answer buffer to
+// fill and unpack, and stay alive across steps instead of being handed each
+// step's work afresh. Its hash is held to the Nish step's by tests/gfx/checks/swarm.js
+// ("gfx: bench/gfx-swarm/step.c built at -O3 -ffp-contract=off and stepped
+// ... prints the hash bench/gfx-swarm/main.ts prints ...").
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
