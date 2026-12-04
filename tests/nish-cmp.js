@@ -1530,6 +1530,114 @@ const failureRender = () =>
     why: "the program names `errorChain`, `errorText`, `toLogJson`, `toPublic` or `toPublicJson`, which are new in this release, so the reference refuses it",
   }))
 
+/** The changelog words of WP67 S5: the std error classes keep their cause. */
+const STD_CAUSES = "std keeps every cause"
+const stdErrorCauses = () =>
+  [
+    ["bench/httparena/main.ts", ["protobuf.ll"]],
+    [
+      "tests/link/httparena_entry/main.ts",
+      [
+        "crypto_p256_plain.ll",
+        "crypto_x25519_plain.ll",
+        "fixtures.ll",
+        "hex.ll",
+        "keys.ll",
+        "net_tls_common_client.ll",
+        "net_tls_common_server.ll",
+        "protobuf.ll",
+        "secrets.ll",
+        "typed.ll",
+      ],
+    ],
+    ["tests/link/net_fetch_async_https/main.ts", ["certs.ll", "hex.ll"]],
+    ["tests/link/net_fetch_async_https_flat/main.ts", ["certs.ll", "hex.ll"]],
+    ["tests/link/net_fetch_async_policy/main.ts", ["server.ll"]],
+    ["tests/link/net_http_fetch/main.ts", ["main.ll"]],
+    ["tests/link/net_http_fetch_f64/main.ts", ["main.ll"]],
+    ["tests/link/net_http_fetch_tls/main.ts", ["certs.ll", "hex.ll"]],
+    ["tests/link/net_outbound/main.ts", ["main.ll"]],
+    ["tests/link/net_outbound_f64/main.ts", ["main.ll"]],
+    ["tests/link/net_serve_pg/main.ts", ["server.ll"]],
+    ["tests/link/std_postgres_async/main.ts", ["server.ll"]],
+    ["tests/link/std_postgres_async_cancel/main.ts", ["server.ll"]],
+    ["tests/link/std_postgres_async_flat/main.ts", ["server.ll"]],
+    ["tests/link/std_postgres_async_pipeline/main.ts", ["server.ll"]],
+    ["tests/link/std_postgres_replay/main.ts", ["fuzz.ll"]],
+    ["tests/link/std_postgres_tls/main.ts", ["certs.ll", "hex.ll"]],
+    ["tests/link/std_postgres_unix_target/main.ts", ["main.ll"]],
+    ["tests/link/tfb_async_db/main.ts", ["server.ll"]],
+  ].flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: STD_CAUSES,
+      why: "`FetchError` and `PgError` now implement `Error`, and `FetchError` keeps `HttpClientFault` as its cause, so every module of a program that imports std/net/fetch.ts or std/net/postgres.ts declares the `Error`, `FailureField` and `PublicFailure` structs ahead of its own and its lines move",
+    }))
+  )
+    .concat(
+      [
+        "tests/link/std_fetch_cause/main.ts",
+        "tests/link/std_postgres_cause/main.ts",
+      ].map((program) => ({
+        program,
+        file: "exit",
+        changelog: STD_CAUSES,
+        why: "the program reads a std error's chain with `errorChain` or `findCause`, names the newly exported `HttpClientFault`, or uses `PgError` as a cause, which this release allows, so the reference refuses it",
+      }))
+    )
+    .concat([
+      {
+        program: "tests/link/std_term_pixels_cause/main.ts",
+        file: "term-pixels.ll",
+        changelog: STD_CAUSES,
+        why: "std/term-pixels.ts moves `Framebuffer.tryResize`'s body into a `pixelsTryResize` helper that takes the name its `Err` starts with, so `tryFramebuffer` returns the resize's own `Err` and term-pixels.ll gains that function and renumbers every line after it",
+      },
+    ])
+    // Compared only under --no-sidecars: a default run reports these
+    // programs as refused by both for their sidecars.
+    .concat(
+      [
+        "tests/link/std_shm_cause/main.ts",
+        "tests/link/std_sqlite_cause/main.ts",
+      ].map((program) => ({
+        program,
+        file: "exit",
+        changelog: STD_CAUSES,
+        why: "the program uses `ShmError` or `SqliteError` as a cause, which this release allows because both now implement `Error`, so the reference refuses it",
+      }))
+    )
+    .concat(
+      [
+        ["bench/postgres/main.ts", ["ct.ll"]],
+        ["bench/sqlite-feed/main.ts", ["bytes.ll", "out.ll", "rec.ll"]],
+        ["tests/link/std_sqlite_cursor_record/main.ts", ["testing.ll"]],
+        ["tests/link/std_sqlite_cursor_rowid/main.ts", ["main.ll", "sqlite.ll", "testing.ll"]],
+        ["tests/link/std_sqlite_with_record/main.ts", ["sqlite.ll", "testing.ll"]],
+        ["tests/link/std_sqlite_with_record_threads/main.ts", ["sqlite.ll", "testing.ll"]],
+      ].flatMap(([program, files]) =>
+        files.map((file) => ({
+          program,
+          file,
+          changelog: STD_CAUSES,
+          why: "`SqliteError`, `ShmError` and `PgError` now implement `Error`, with `name`, `message` and `cause` as their first fields, so every module of a program that imports std/sqlite.ts, std/sync/shm.ts or std/net/postgres.ts declares the `Error`, `FailureField` and `PublicFailure` structs ahead of its own, the error struct's fields move, and its lines move",
+        }))
+      )
+    )
+    .concat(
+      [
+        "tests/link/std_sqlite_with_record/main.ts",
+        "tests/link/std_sqlite_with_record_threads/main.ts",
+        "tests/link/sync_shm/main.ts",
+        "tests/link/sync_shm_window/main.ts",
+      ].map((program) => ({
+        program,
+        file: "main.ll",
+        changelog: FAILURE_EXPECT,
+        why: "moved by two stages: `SqliteError` and `ShmError` now implement `Error`, so the module declares the `Error`, `FailureField` and `PublicFailure` structs and the error struct's fields move (std keeps every cause), and each `expect` on an Err calls `nish_panic_chain` with its message and the error in place of `nish_panic` with the message alone",
+      }))
+    )
+
 /** The changelog words of WP67 S4, `expect` printing the error and its causes. */
 const FAILURE_EXPECT = "expect prints the error and every cause"
 const failureExpect = () =>
@@ -17000,6 +17108,7 @@ const DECLARED = [
   ...failureQueries(),
   ...failureRender(),
   ...failureExpect(),
+  ...stdErrorCauses(),
   ...targetFiles(),
   ...exportedBindings(),
   ...entropyResult(),
