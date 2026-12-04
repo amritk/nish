@@ -80,6 +80,7 @@ import {
   FLAG_ACCESSOR,
   FLAG_ANGLE,
   FLAG_CONST,
+  FLAG_DEFINITE,
   FLAG_OBJECT_SPREAD,
   FLAG_OPTIONAL,
   FLAG_SATISFIES,
@@ -106,7 +107,7 @@ import {
   temporalFromMessage,
   temporalOutsideMessage,
 } from "./temporal-global"
-import { CheckedProgram, FieldInfo, FunctionSig, StructInfo, TemplateInfo } from "./program"
+import { CheckedProgram, FieldInfo, FunctionSig, STRUCT_CLASS, StructInfo, TemplateInfo } from "./program"
 import { coercesTo } from "./structs"
 import { isUndefined, isUndefinedType, undefinedForbidden } from "./validator"
 import { simdCompareMessage, simdImportMessage } from "./simd"
@@ -899,9 +900,45 @@ export const refuseNarrowingStore = (ctx: CheckContext, value: Node, slot: i32, 
 const readAsBase = (ctx: CheckContext, type: i32, keepsRange: boolean): i32 =>
   keepsRange ? type : ctx.table.baseOf(type)
 
+/** The refusal of an `e!` the checker cannot prove. */
+const UNPROVED_BANG: string =
+  "a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove"
+
+/**
+ * `e!`, TypeScript's non-null assertion, accepted only where Nish's own type
+ * for `e` is already never null: a `.` read of a class's optional field with a
+ * default (`unit?: string = "day"`), which every object literal that leaves
+ * it out stores. TypeScript types that read as `T | undefined`, so a program
+ * meant to typecheck there too writes `options.unit!`; here it changes
+ * nothing, and the emitter reads straight through the `Paren` it is. Anything
+ * else is refused, since a `!` the checker does not prove would be a
+ * promise it never checks.
+ */
+const checkProvedNonNull = (ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32 => {
+  const type = checkExpression(ctx, expr.children[0], scope, want)
+  if (type === T_ERROR) {
+    return type
+  }
+  const read = unwrapParens(expr.children[0])
+  if (read.kind === NodeKind.Member && (read.flags & FLAG_OPTIONAL) === 0) {
+    const info = ctx.program.structByType(ctx.program.nodeTypes[read.children[0].id])
+    if (info !== null && info.kind === STRUCT_CLASS) {
+      for (const field of info.fields) {
+        if (field.name === read.text && field.optional && !ctx.table.isNullable(field.type)) {
+          return type
+        }
+      }
+    }
+  }
+  return ctx.errorType(expr, UNPROVED_BANG)
+}
+
 const computeType = (ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32 => {
   switch (expr.kind) {
     case NodeKind.Paren:
+      if ((expr.flags & FLAG_DEFINITE) !== 0) {
+        return checkProvedNonNull(ctx, expr, scope, want)
+      }
       return checkExpression(ctx, expr.children[0], scope, want)
     case NodeKind.Number:
       return checkNumericLiteral(ctx, expr, want, false, expr)

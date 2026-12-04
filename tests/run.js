@@ -17783,6 +17783,32 @@ if (dealtHere("cryptoChecks")) {
     )
   }
 
+  // ---- WP64 S4: `e!` emits nothing ----------------------------------------------------
+  // The non-null assertion is accepted only where the checker already types the
+  // read as never null (`checkProvedNonNull`), so it must change nothing about
+  // the program: the case's IR is the IR of the same source with every `!` read
+  // written without it, the module's name aside.
+  {
+    const dir = path.join(buildDir, "bang")
+    fs.mkdirSync(dir, { recursive: true })
+    const source = fs.readFileSync(path.join(casesDir, "obj_lit_field_default_bang.ts"), "utf8")
+    const bare = source.replace(/([A-Za-z)])!(?!=)/g, "$1")
+    const irOf = (name, text) => {
+      const file = path.join(dir, `${name}.ts`)
+      fs.writeFileSync(file, text)
+      const out = path.join(dir, `${name}.ll`)
+      const r = spawnNish([file, "-o", out], { cwd: root, encoding: "utf8" })
+      return r.status === 0 ? fs.readFileSync(out, "utf8").split("\n").slice(2).join("\n") : `${r.stdout}${r.stderr}`
+    }
+    const withBang = irOf("bang", source)
+    const without = irOf("bare", bare)
+    check(
+      "obj_lit_field_default_bang: the `!` reads emit nothing, the IR is the same source's without them",
+      bare !== source && withBang.includes("define") && withBang === without,
+      `--- with !\n${withBang}\n--- without\n${without}`
+    )
+  }
+
   // ---- WP18: generics ---------------------------------------------------------------
   // The acceptance test of the whole package, and a golden cannot express it: an
   // instantiation's `define` must be *byte-identical* to the `define` of the

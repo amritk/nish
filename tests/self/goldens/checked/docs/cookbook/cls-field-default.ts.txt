@@ -9,3 +9,7 @@ function byHour(): RoundOptions -> @byHour
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   calls: nish_alloc_struct
   stackSites=0 stackLocals=0
+function step(o: RoundOptions): f64 -> @step
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer o: size=24 writesThrough=false captured=false
+  stackSites=0 stackLocals=0

@@ -181,8 +181,8 @@ The `?` does not make the field `undefined`: it always holds a value, the
 default unless the literal set it, so `f.width` above is an `i32`. TypeScript
 reads the same source differently: under `tsc --strict` the field is
 `i32 | undefined`, and `out.length < f.width` is an error (TS18048). Code
-that must also check under `tsc` puts `// @ts-expect-error` on the line
-before such a read; Nish ignores the comment. `nish --emit-ts` keeps the `?`
+that must also check under `tsc` writes the read `f.width!` (see
+[Asserting a default field](#asserting-a-default-field) below). `nish --emit-ts` keeps the `?`
 and writes every default a literal left out, so the program behaves the same
 under Node. A field without `?` must still be named
 in every literal, even with an initializer, since that initializer is what
@@ -200,6 +200,42 @@ class Batch {
 
 `--emit-ts` fills the defaults into each literal that left them out, so the
 program reads the same values under Node.
+
+### Asserting a default field
+
+Since the field always holds a value, Nish accepts TypeScript's non-null
+assertion on its read: `f.width!` is the same `i32` as `f.width`, compiles
+to the same code, and tells `tsc --strict` what Nish already knows, so the
+source checks under both. `nish --emit-ts` keeps the `!`.
+
+<!-- nish:ok -->
+```ts
+class Format {
+  width?: i32 = 8;
+  text: string = "";
+}
+
+const fits = (f: Format): boolean => f.text.length <= f.width!;
+
+export const main = (): i32 => {
+  console.log(`${fits({ text: "42" })}`);
+  return 0;
+};
+```
+
+The `!` is accepted only where Nish can prove the value is there: a read,
+with `.`, of an optional field that has a default. Anywhere else it would
+be a promise the compiler cannot check, so it is refused, and a nullable
+value is narrowed with `=== null` instead:
+
+<!-- nish:err NL2850 -->
+```ts
+class Node {
+  value: i32 = 0;
+}
+
+const valueOf = (n: Node | null): i32 => n!.value;
+```
 
 ### A record type always has a name
 

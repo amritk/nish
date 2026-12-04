@@ -2976,8 +2976,8 @@ function Parser.parseCallOrMember(this: Parser, target: Node, start: i32): Node 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
   sharedWrite: +0:11
   escaping: start target
-  calls: Parser.advance Parser.at Parser.node Parser.parseArguments Parser.parseElement Parser.parseMemberName nish_array_grow
-  pointer this: size=112 writesThrough=true captured=false passedTo=Parser.at#0 Parser.advance#0 Parser.at#0 Parser.at#0 Parser.parseMemberName#0 Parser.at#0 Parser.advance#0 Parser.parseMemberName#0 Parser.at#0 Parser.parseElement#0 Parser.at#0 Parser.node#0 Parser.parseArguments#0
+  calls: Parser.advance Parser.at Parser.newlineBefore Parser.node Parser.parseArguments Parser.parseElement Parser.parseMemberName nish_array_grow
+  pointer this: size=112 writesThrough=true captured=false passedTo=Parser.at#0 Parser.advance#0 Parser.at#0 Parser.at#0 Parser.parseMemberName#0 Parser.at#0 Parser.advance#0 Parser.parseMemberName#0 Parser.at#0 Parser.parseElement#0 Parser.at#0 Parser.newlineBefore#0 Parser.advance#0 Parser.node#0 Parser.at#0 Parser.node#0 Parser.parseArguments#0
   pointer target: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local -8:9 node: Node (let)
@@ -2993,9 +2993,14 @@ function Parser.parseCallOrMember(this: Parser, target: Node, start: i32): Node 
   callee +7:18 Parser.at -> @Parser.at
   callee +8:16 Parser.parseElement -> @Parser.parseElement
   callee +10:18 Parser.at -> @Parser.at
-  local +11:15 call: Node (const)
-  callee +11:22 Parser.node -> @Parser.node
-  callee +14:28 Parser.parseArguments -> @Parser.parseArguments
+  callee +10:55 Parser.newlineBefore -> @Parser.newlineBefore
+  callee +16:9 Parser.advance -> @Parser.advance
+  local +17:15 bang: Node (const)
+  callee +17:22 Parser.node -> @Parser.node
+  callee +21:18 Parser.at -> @Parser.at
+  local +22:15 call: Node (const)
+  callee +22:22 Parser.node -> @Parser.node
+  callee +25:28 Parser.parseArguments -> @Parser.parseArguments
 function Parser.parseMemberName(this: Parser, receiver: Node, start: i32): Node -> @Parser.parseMemberName [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
   sharedWrite: +0:7

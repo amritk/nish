@@ -26959,6 +26959,9 @@ class RoundOptions {
 }
 
 const byHour = (): RoundOptions => ({ smallestUnit: "hour" })
+
+// `!` asserts what the checker already knows, so the read emits a plain load.
+const step = (o: RoundOptions): f64 => o.increment!
 ```
 
 ```llvm
@@ -26969,9 +26972,9 @@ const byHour = (): RoundOptions => ({ smallestUnit: "hour" })
 @.str.1 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"halfExpand\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
-declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
 
-define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #2 {
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #3 {
 entry:
   %size.p7 = add i64 %size, 7
   %size.aligned = and i64 %size.p7, -8
@@ -27008,9 +27011,17 @@ entry:
   ret %struct.RoundOptions* %1
 }
 
+define internal noundef double @step(%struct.RoundOptions* noundef nonnull readonly align 8 dereferenceable(24) nocapture %o) #1 {
+entry:
+  %0 = getelementptr inbounds %struct.RoundOptions, %struct.RoundOptions* %o, i32 0, i32 0
+  %1 = load double, double* %0, align 8, !tbaa !6
+  ret double %1
+}
+
 attributes #0 = { nounwind willreturn "probe-stack"="inline-asm" }
-attributes #1 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
-attributes #2 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn readonly "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #3 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!8, !9, !10, !11, !12}
 !0 = !{!"nish TBAA"}

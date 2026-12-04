@@ -1522,15 +1522,11 @@ const temporalDifferenceSettings = (
   defaultLargest: i32,
   fallbackSmallest: i32
 ): TemporalSettings => {
-  // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-  let largest: i32 = temporalParseUnit(what, opt.largestUnit)
-  // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-  const inc: i32 = opt.roundingIncrement
+  let largest: i32 = temporalParseUnit(what, opt.largestUnit!)
+  const inc: i32 = opt.roundingIncrement!
   temporalCheckIncrement(what, inc, 0, false)
-  // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-  const parsedMode: i32 = temporalParseMode(what, opt.roundingMode)
-  // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-  let smallest: i32 = temporalParseUnit(what, opt.smallestUnit)
+  const parsedMode: i32 = temporalParseMode(what, opt.roundingMode!)
+  let smallest: i32 = temporalParseUnit(what, opt.smallestUnit!)
   if (largest >= 0 && (largest < lowest || largest > highest)) {
     temporalRangeError(`${what}: largestUnit ${opt.largestUnit} is not allowed here`)
   }
@@ -1562,8 +1558,7 @@ const temporalTimeDifference = (span: TemporalSpan, s: TemporalSettings, since: 
 
 /** The `smallestUnit` a `round` requires, raising where it is left out or outside `lowest` to `highest`. */
 const temporalRoundingUnit = (what: string, options: RoundOptions, highest: i32): i32 => {
-  // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-  const unit: i32 = temporalParseUnit(what, options.smallestUnit)
+  const unit: i32 = temporalParseUnit(what, options.smallestUnit!)
   if (unit === TEMPORAL_UNIT_ABSENT) {
     temporalRangeError(`${what}: smallestUnit is required`)
   }
@@ -2084,8 +2079,7 @@ const temporalNoFields = (what: string): void => {
 
 /** Whether `overflow` is `"reject"`, raising on anything but it and `"constrain"`. */
 const temporalRejects = (what: string, options: AssignOptions | null): boolean => {
-  // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-  const overflow: string = options === null ? "constrain" : options.overflow
+  const overflow: string = options === null ? "constrain" : options.overflow!
   if (overflow === "reject") {
     return true
   }
@@ -2963,12 +2957,9 @@ export class PlainDate {
     }
     return temporalRegulatedDate(
       what,
-      // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-      temporalField(fields.year, this.year),
-      // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-      temporalField(fields.month, this.month),
-      // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-      temporalField(fields.day, this.day),
+      temporalField(fields.year!, this.year),
+      temporalField(fields.month!, this.month),
+      temporalField(fields.day!, this.day),
       temporalRejects(what, options)
     )
   }
@@ -3280,11 +3271,9 @@ export class PlainTime {
    */
   round(options: RoundOptions): PlainTime {
     const what: string = "PlainTime.round"
-    // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-    const inc: i32 = options.roundingIncrement
+    const inc: i32 = options.roundingIncrement!
     temporalCheckIncrement(what, inc, 0, false)
-    // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-    const mode: i32 = temporalParseMode(what, options.roundingMode)
+    const mode: i32 = temporalParseMode(what, options.roundingMode!)
     const unit: i32 = temporalRoundingUnit(what, options, TEMPORAL_UNIT_HOUR)
     temporalCheckIncrement(what, inc, temporalMaxIncrement(unit), false)
     const r: TemporalSpan = temporalRoundUnsigned(
@@ -3318,18 +3307,12 @@ export class PlainTime {
     }
     const reject: boolean = temporalRejects(what, options)
     return new PlainTime(
-      // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-      temporalClamp(temporalField(fields.hour, this.hour), 23, reject),
-      // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-      temporalClamp(temporalField(fields.minute, this.minute), 59, reject),
-      // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-      temporalClamp(temporalField(fields.second, this.second), 59, reject),
-      // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-      temporalClamp(temporalField(fields.millisecond, this.millisecond), 999, reject),
-      // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-      temporalClamp(temporalField(fields.microsecond, this.microsecond), 999, reject),
-      // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-      temporalClamp(temporalField(fields.nanosecond, this.nanosecond), 999, reject)
+      temporalClamp(temporalField(fields.hour!, this.hour), 23, reject),
+      temporalClamp(temporalField(fields.minute!, this.minute), 59, reject),
+      temporalClamp(temporalField(fields.second!, this.second), 59, reject),
+      temporalClamp(temporalField(fields.millisecond!, this.millisecond), 999, reject),
+      temporalClamp(temporalField(fields.microsecond!, this.microsecond), 999, reject),
+      temporalClamp(temporalField(fields.nanosecond!, this.nanosecond), 999, reject)
     )
   }
 }
@@ -3775,11 +3758,9 @@ export class PlainDateTime {
    */
   round(options: RoundOptions): PlainDateTime {
     const what: string = "PlainDateTime.round"
-    // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-    const inc: i32 = options.roundingIncrement
+    const inc: i32 = options.roundingIncrement!
     temporalCheckIncrement(what, inc, 0, false)
-    // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-    const mode: i32 = temporalParseMode(what, options.roundingMode)
+    const mode: i32 = temporalParseMode(what, options.roundingMode!)
     const unit: i32 = temporalRoundingUnit(what, options, TEMPORAL_UNIT_DAY)
     if (unit === TEMPORAL_UNIT_DAY) {
       temporalCheckIncrement(what, inc, 1, true)
@@ -3824,28 +3805,19 @@ export class PlainDateTime {
     const reject: boolean = temporalRejects(what, options)
     const date: PlainDate = temporalRegulatedDate(
       what,
-      // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-      temporalField(fields.year, this.year),
-      // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-      temporalField(fields.month, this.month),
-      // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-      temporalField(fields.day, this.day),
+      temporalField(fields.year!, this.year),
+      temporalField(fields.month!, this.month),
+      temporalField(fields.day!, this.day),
       reject
     )
     return date.toPlainDateTime(
       new PlainTime(
-        // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-        temporalClamp(temporalField(fields.hour, this.hour), 23, reject),
-        // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-        temporalClamp(temporalField(fields.minute, this.minute), 59, reject),
-        // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-        temporalClamp(temporalField(fields.second, this.second), 59, reject),
-        // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-        temporalClamp(temporalField(fields.millisecond, this.millisecond), 999, reject),
-        // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-        temporalClamp(temporalField(fields.microsecond, this.microsecond), 999, reject),
-        // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-        temporalClamp(temporalField(fields.nanosecond, this.nanosecond), 999, reject)
+        temporalClamp(temporalField(fields.hour!, this.hour), 23, reject),
+        temporalClamp(temporalField(fields.minute!, this.minute), 59, reject),
+        temporalClamp(temporalField(fields.second!, this.second), 59, reject),
+        temporalClamp(temporalField(fields.millisecond!, this.millisecond), 999, reject),
+        temporalClamp(temporalField(fields.microsecond!, this.microsecond), 999, reject),
+        temporalClamp(temporalField(fields.nanosecond!, this.nanosecond), 999, reject)
       )
     )
   }
@@ -4247,8 +4219,7 @@ export class Duration {
    */
   total(options: TotalOptions): f64 {
     const what: string = "Duration.total"
-    // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-    const unit: i32 = temporalParseUnit(what, options.unit)
+    const unit: i32 = temporalParseUnit(what, options.unit!)
     if (unit === TEMPORAL_UNIT_ABSENT) {
       temporalRangeError(`${what}: unit is required`)
     }
@@ -4293,15 +4264,11 @@ const temporalUnitSeconds = (unit: i32): i64 => {
  * week or larger.
  */
 const temporalDurationSettings = (what: string, options: RoundOptions, existing: i32): TemporalSettings => {
-  // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-  let largest: i32 = temporalParseUnit(what, options.largestUnit)
-  // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-  const inc: i32 = options.roundingIncrement
+  let largest: i32 = temporalParseUnit(what, options.largestUnit!)
+  const inc: i32 = options.roundingIncrement!
   temporalCheckIncrement(what, inc, 0, false)
-  // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-  const mode: i32 = temporalParseMode(what, options.roundingMode)
-  // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-  let smallest: i32 = temporalParseUnit(what, options.smallestUnit)
+  const mode: i32 = temporalParseMode(what, options.roundingMode!)
+  let smallest: i32 = temporalParseUnit(what, options.smallestUnit!)
   if (smallest === TEMPORAL_UNIT_AUTO) {
     temporalRangeError(`${what}: smallestUnit ${options.smallestUnit} is not allowed here`)
   }
@@ -4931,11 +4898,9 @@ export class Instant {
    */
   round(options: RoundOptions): Instant {
     const what: string = "Instant.round"
-    // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-    const inc: i32 = options.roundingIncrement
+    const inc: i32 = options.roundingIncrement!
     temporalCheckIncrement(what, inc, 0, false)
-    // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-    const mode: i32 = temporalParseMode(what, options.roundingMode)
+    const mode: i32 = temporalParseMode(what, options.roundingMode!)
     const unit: i32 = temporalRoundingUnit(what, options, TEMPORAL_UNIT_HOUR)
     temporalCheckIncrement(what, inc, temporalDayIn(unit), true)
     const r: TemporalSpan = temporalRoundUnsigned(
@@ -5622,11 +5587,9 @@ export class ZonedDateTime {
    */
   round(options: RoundOptions): ZonedDateTime {
     const what: string = "ZonedDateTime.round"
-    // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-    const inc: i32 = options.roundingIncrement
+    const inc: i32 = options.roundingIncrement!
     temporalCheckIncrement(what, inc, 0, false)
-    // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
-    const mode: i32 = temporalParseMode(what, options.roundingMode)
+    const mode: i32 = temporalParseMode(what, options.roundingMode!)
     const unit: i32 = temporalRoundingUnit(what, options, TEMPORAL_UNIT_DAY)
     const umode: i32 = temporalUnsignedMode(mode, false)
     if (unit === TEMPORAL_UNIT_DAY) {

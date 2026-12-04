@@ -97,7 +97,7 @@ export enum NodeKind {
   New = 47, // children: callee, LIST of type arguments, LIST of arguments
   Member = 48, // text: the property; children: the receiver
   Index = 49, // children: receiver, index
-  Paren = 50, // children: the expression
+  Paren = 50, // children: the expression; FLAG_DEFINITE marks `e!`, which is written with no parentheses
 
   // ---- Types -------------------------------------------------------------------------
 
@@ -314,7 +314,7 @@ export const FLAG_FOREIGN: i32 = 8
 // is what put these cases in `tests/wordings/parser_refusals.txt`
 // (docs/wp19-stage0-retirement.md R3).
 export const FLAG_OPTIONAL: i32 = 16 // and `?.` on NodeKind.Member, NodeKind.Index and NodeKind.Call (NL1049)
-export const FLAG_DEFINITE: i32 = 32
+export const FLAG_DEFINITE: i32 = 32 // and `e!` on NodeKind.Paren, a proved non-null read (`checkProvedNonNull`)
 export const FLAG_STATIC: i32 = 64
 // Bit 7 is the one piece of *order* the checker needs: set when `static` was
 // written before `readonly`, and meaningless unless both are present. stage0
