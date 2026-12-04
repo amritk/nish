@@ -206,7 +206,36 @@ static int threads = 1;
 static atomic_int next_piece;
 static int pieces;
 static int stop;
-static pthread_barrier_t start_line, finish_line;
+/* A barrier from a mutex and a condition variable: macOS has no
+ * pthread_barrier_t. A generation count lets it be reused step after step. */
+typedef struct {
+  pthread_mutex_t lock;
+  pthread_cond_t all_in;
+  int need, waiting;
+  unsigned generation;
+} barrier_t;
+static barrier_t start_line, finish_line;
+
+static void barrier_init(barrier_t *b, int need) {
+  pthread_mutex_init(&b->lock, NULL);
+  pthread_cond_init(&b->all_in, NULL);
+  b->need = need;
+  b->waiting = 0;
+  b->generation = 0;
+}
+
+static void barrier_wait(barrier_t *b) {
+  pthread_mutex_lock(&b->lock);
+  unsigned generation = b->generation;
+  if (++b->waiting == b->need) {
+    b->waiting = 0;
+    b->generation++;
+    pthread_cond_broadcast(&b->all_in);
+  } else {
+    while (generation == b->generation) pthread_cond_wait(&b->all_in, &b->lock);
+  }
+  pthread_mutex_unlock(&b->lock);
+}
 
 static void run_pieces(void) {
   for (;;) {
@@ -220,19 +249,19 @@ static void run_pieces(void) {
 static void *worker(void *arg) {
   (void)arg;
   for (;;) {
-    pthread_barrier_wait(&start_line);
+    barrier_wait(&start_line);
     if (stop) return NULL;
     run_pieces();
-    pthread_barrier_wait(&finish_line);
+    barrier_wait(&finish_line);
   }
 }
 
 static void kernels(void) {
   pieces = threads * PIECES;
   atomic_store(&next_piece, 0);
-  pthread_barrier_wait(&start_line);
+  barrier_wait(&start_line);
   run_pieces();
-  pthread_barrier_wait(&finish_line);
+  barrier_wait(&finish_line);
 }
 #else
 static void kernels(void) {
@@ -281,8 +310,8 @@ int main(int argc, char **argv) {
   long online = sysconf(_SC_NPROCESSORS_ONLN);
   threads = (int)flag(argc, argv, "--threads", online > 0 ? online : 1);
   if (threads < 1) threads = 1;
-  pthread_barrier_init(&start_line, NULL, (unsigned)threads);
-  pthread_barrier_init(&finish_line, NULL, (unsigned)threads);
+  barrier_init(&start_line, threads);
+  barrier_init(&finish_line, threads);
   pthread_t *pool = malloc(sizeof(pthread_t) * (size_t)threads);
   for (int t = 1; t < threads; t++) pthread_create(&pool[t], NULL, worker, NULL);
   const char *mode = "pthreads";
@@ -296,7 +325,7 @@ int main(int argc, char **argv) {
   clock_gettime(CLOCK_MONOTONIC, &t1);
 #ifdef SWARM_PTHREADS
   stop = 1;
-  pthread_barrier_wait(&start_line);
+  barrier_wait(&start_line);
   for (int t = 1; t < threads; t++) pthread_join(pool[t], NULL);
   free(pool);
 #endif
