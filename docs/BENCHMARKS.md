@@ -4355,6 +4355,12 @@ The box is an Intel Xeon @ 2.30GHz, 4 vCPUs, 15.7 GiB, kernel 6.18.44, with the 
 - **At 10,000 a window the load cannot fill costs CPU.** 32/200 read 19.17 against ring's 9.33. The window sleeps in 200 µs enters and wakes about four times a request (0.536 sleeps, 2.367 enters), against one wake for every seven or eight requests (0.132 sleeps) with no window. That is why `minEvents` 1 and `maxWaitUs` 0 are the defaults, and why the guide says to set them only on a busy server.
 
 What this does not say: these runs are one process on loopback with 1,024 connections and a 102-byte answer. A window's cost or gain at other connection counts, or with handlers that take longer, was not measured. `HttpHandler`'s `HandlerLimits.maxWaitMs`, which goes through `pollWaitBatch`, now also ends its window on `min_complete`; `bench/handler-ring` was not rerun.
+
+**The other benches, against the same `5187046d` build, on the same box:**
+- **Unchanged instruction counts.** `bench/runtime-copies --instructions` (5 cases), `bench/jwt-verify --instructions` (10 cases) and `bench/sqlite --instructions` (`feed-cursor-walk`, 129,413 instructions a call) read the same counts on both runtimes, to the last instruction.
+- **`bench/ring-inplace --rounds 5`.** Its 9 cases read within their bands of the old runtime. One example is 10 KB copied: the pipeline took 22,732 ns a message on this runtime against 22,949 and 23,269 on two runs of the old one.
+- **One failed run.** One of four runs of `bench/ring-inplace` on this runtime stopped with `request 17492 answered event 0`. The three runs after it passed, and the stop has not been reproduced. That bench's waits are a plain `pollWait` on a descriptor loop, which this change does not touch.
+- **`node bench/run.mjs --instructions --check`.** It fails 29 of its 69 rows on this box. Every row reads the same count when built by the `5187046d` compiler, so the failure is the box's, not this change's.
 <!-- http-server-batch:end -->
 
 <!-- mul-high:begin -->

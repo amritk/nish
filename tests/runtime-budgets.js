@@ -661,8 +661,15 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * **13,632 bytes** on 2026-12-02 with clang 18.1.3 on linux-x64, 13,638 before, once
  * `nr_decode` drops its ring-index range test, which the layout makes unreachable
  * (NURING-54): `nr_decode` -6. The budget is unchanged, leaving 192.
+ * **13,897 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 13,624 on `main` before,
+ * once a batch window's step is one ring enter with the missing pairs as `min_complete`
+ * and the window runs in microseconds, `pollWaitBatchUs` (NURING-61): the batch loop
+ * +173 (a ring step before its poll(2) fallback, inlined into `nr_poll_wait_batch`),
+ * `nr_now_us` 49, the `pollWaitBatch` and `pollWaitBatchUs` entry points 15 and 8,
+ * `nr_poll_wait` +31 for the wait's bound in microseconds. Raised to the next 256-byte
+ * boundary, leaving 183.
  */
-const NET_TEXT_BUDGET = 13824
+const NET_TEXT_BUDGET = 14080
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-simd.c`
  * -- the byte searches that read a vector at a time (WP38 S1): `nish_str_index_of_any`
@@ -1006,6 +1013,11 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * release reads one field: `ur_service` +42, the cap computed at the accept;
  * `ur_make_ring` +10, its first value; `nish_uring_close` +4; `ur_release` -31, the cap
  * it no longer computes. Raised to the next 256-byte boundary, leaving 251.
+ * **10,841 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 10,757 before, once
+ * `nish_uring_wait_direct` takes `min_complete` capped by the CQ and its bound in
+ * microseconds, raised to the caller's step only on a single ring with no watch and no
+ * accept back-off (NURING-61): `nish_uring_wait_direct` +84. The budget is unchanged,
+ * leaving 167.
  */
 const RUNTIME_URING_TEXT_BUDGET = 11008
 /**
