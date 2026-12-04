@@ -2162,6 +2162,7 @@ if (SHARD === 1 && selects("map_seed", "panics")) {
       src,
       `export const main = (): i32 => {\n  const m = new Map<${type}, i32>()\n  m.set(${key}, 1)\n  console.log(\`\${m.get(${key}) ?? 0}\`)\n  return 0\n}\n`
     )
+    // strict: the check is that --deny-panics accepts an allowed map-seed site
     const built = spawnSync(NISH, [src, "--deny-panics", "--emit-panics", report, "-o", path.join(dir, `${type}.ll`)], {
       encoding: "utf8",
     })

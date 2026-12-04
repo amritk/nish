@@ -11,7 +11,7 @@ draws from the system's entropy source when it starts, before `main`, so
 another program cannot pick keys that collide. If the entropy source fails,
 the program prints `Map: the system's entropy source failed` and exits with
 status 1 before any of its code runs. `--emit-panics` lists this as a
-[`map-seed`](../../LANGUAGE.md#panic-sites) site at the hash call in
+[`map-seed`](../../reference/language/semantics-decisions.md#panic-sites) site at the hash call in
 `std/collections.ts`, once for each key type that uses a secret, with
 `"allowed": true`, so `--deny-panics` accepts it. An `f64`, `f32` or class key
 uses no secret and has no site. The full rules are in the reference under [`Map` and `Set`](../../reference/language/builtins.md#map-and-set).
