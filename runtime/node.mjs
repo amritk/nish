@@ -12,20 +12,41 @@ import os from "node:os";
 import tty from "node:tty";
 import { installHost } from "./core/host.mjs";
 
-function ioFail(verb, path) {
-  fs.writeSync(2, `nish: cannot ${verb} ${path}\n`);
-  process.exit(1);
+/**
+ * The negative errno `runtime-os.c` answers for a failed whole-file read or
+ * write: a path holding a NUL is -2 (`ENOENT`), as `nish_cpath` makes it, and
+ * a file too long for one string is -27 (`EFBIG`); any other is `negErrno`'s.
+ */
+function fileErrno(path, e) {
+  if (path.includes("\0")) return -2;
+  if (e.code === "ERR_FS_FILE_TOO_LARGE" || e.code === "ERR_STRING_TOO_LONG") return -27;
+  return negErrno(e);
 }
 
+/**
+ * `readFileSync(path)`: the text, or the negative errno of the failed read,
+ * which `runtime/core/host.mjs` makes the builtin's `Err`, as
+ * `nish_read_file` answers it (a directory is -21, `EISDIR`).
+ */
 function readFileSync(path) {
   try {
     return fs.readFileSync(path, "utf8");
-  } catch {
-    return ioFail("read", path);
+  } catch (e) {
+    return fileErrno(path, e);
   }
 }
 
-/** `readFileSyncOrNull(path)`: null instead of exiting, so the program decides. */
+/** `writeFileSync`'s and `appendFileSync`'s body: 0, or `fileErrno`'s answer. */
+function putFile(path, f) {
+  try {
+    f();
+    return 0;
+  } catch (e) {
+    return fileErrno(path, e);
+  }
+}
+
+/** `readFileSyncOrNull(path)`: the text, or null. */
 function readFileSyncOrNull(path) {
   try {
     return fs.readFileSync(path, "utf8");
@@ -56,20 +77,14 @@ const { O_WRONLY, O_CREAT, O_TRUNC, O_APPEND, O_NOFOLLOW = 0 } = fs.constants;
 const WRITE_FLAGS = O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW;
 const APPEND_FLAGS = O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW;
 
+/** `writeFileSync(path, data)`: 0, or a negative errno, which `runtime/core/host.mjs` makes the builtin's `Err`. */
 function writeFileSync(path, data) {
-  try {
-    fs.writeFileSync(path, data, { encoding: "utf8", flag: WRITE_FLAGS });
-  } catch {
-    ioFail("write", path);
-  }
+  return putFile(path, () => fs.writeFileSync(path, data, { encoding: "utf8", flag: WRITE_FLAGS, mode: 0o644 }));
 }
 
+/** `appendFileSync(path, data)`: 0, or a negative errno, as `writeFileSync`. */
 function appendFileSync(path, data) {
-  try {
-    fs.appendFileSync(path, data, { encoding: "utf8", flag: APPEND_FLAGS });
-  } catch {
-    ioFail("write", path);
-  }
+  return putFile(path, () => fs.appendFileSync(path, data, { encoding: "utf8", flag: APPEND_FLAGS, mode: 0o644 }));
 }
 
 /**

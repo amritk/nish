@@ -1586,9 +1586,6 @@ if (SHARD === 1) {
     "  call void @nish_panic_slice(i64 %0, i64 %1, i64 %2)",
     "  call void @nish_panic_div(i1 zeroext %0)",
     "  call void @nish_panic_overflow(i32 0)",
-    "  %1 = call i8* @nish_read_file(i8* %0)",
-    "  call void @nish_write_file(i8* %0, i8* %1)",
-    "  call void @nish_append_file(i8* %0, i8* %1)",
     "  call void @nish_write(i8* %0, i32 2, i1 true)\n  call void @nish_exit(i32 1)",
     "ffi.nul:\n  call void @nish_panic(i8* %0)",
     "ffi.nul.3:\n  call void @nish_panic(i8* %0)",
@@ -1599,6 +1596,9 @@ if (SHARD === 1) {
     "  call void @nish_write(i8* %0, i32 2, i1 false)",
     "  %1 = call i8* @nish_read_file_or_null(i8* %0)",
     "  %1 = call i32 @nish_random_fill(%struct.nish_array* %0)",
+    "  %2 = call i32 @nish_read_file(i8* %0, i8** %1)",
+    "  %2 = call i32 @nish_write_file(i8* %0, i8* %1)",
+    "  %2 = call i32 @nish_append_file(i8* %0, i8* %1)",
     "  call void @nish_exit(i32 %0)",
   ].filter((line) => panicOracle(define([line]), clean, null).failures.length > 0)
   check(
@@ -15944,16 +15944,20 @@ if (dealtHere("differential")) {
     d.stdout + d.stderr
   )
 
-  // The runner above is parallel, and `io_nish_import` and its twin write the
-  // same relative path by design, so what keeps one from reading the file the
-  // other just truncated is that every run has a working directory of its own
-  // (`cwdFor` in tests/differential/lib.js). The race it closed failed one run
-  // in twenty; this fails every run the isolation is gone, because each twin's
-  // file then lands somewhere other than its own directory.
-  const scratch = ["io_nish_import", "io_nish_import_global"].flatMap((name) =>
-    ["native", "node"].map((side) =>
-      path.join(cwdFor(`cases/${name}`, side), "build", "test", "io_nish_import.txt")
-    )
+  // The runner above is parallel, and corpus programs write by relative path,
+  // so what keeps one from reading a file another just truncated is that every
+  // run has a working directory of its own (`cwdFor` in
+  // tests/differential/lib.js). The race it closed failed one run in twenty;
+  // this fails every run the isolation is gone, because each file below then
+  // lands somewhere other than its own run's directory. The two programs are
+  // frozen ones that write a relative path (`io_nish_import` and its twin,
+  // which first needed the isolation, are registered in unfrozen.txt and no
+  // longer run).
+  const scratch = [
+    ["io_spawn_to", ["build", "io_spawn_to", "out.txt"]],
+    ["io_spawn_to_inherit", ["build", "io_spawn_to_inherit.err"]],
+  ].flatMap(([name, file]) =>
+    ["native", "node"].map((side) => path.join(cwdFor(`cases/${name}`, side), ...file))
   )
   const astray = scratch.filter((file) => !fs.existsSync(file))
   check(
@@ -19896,10 +19900,17 @@ if (dealtHere("arrayChecks")) {
     const returnPart = (fn) =>
       fn.signature.slice("declare ".length, fn.signature.indexOf(`@${fn.name}(`)).trim()
 
-    /** A fresh allocation per call: `noalias` on a pointer return, as the runtime table uses it. */
+    /**
+     * A fresh allocation per call: `noalias` on a pointer return, as the runtime
+     * table uses it, or a string stored through a `writeonly` out-pointer, as
+     * `nish_read_file` hands back the text of `readFileSync`'s `Ok`.
+     */
     const allocatesFreshMemory = (fn) => {
       const ret = returnPart(fn)
-      return /\bnoalias\b/.test(ret) && /(?:i8\*|%struct\.nish_array\*)$/.test(ret)
+      return (
+        (/\bnoalias\b/.test(ret) && /(?:i8\*|%struct\.nish_array\*)$/.test(ret)) ||
+        /i8\*\* noundef nonnull nocapture writeonly\)$/.test(fn.signature)
+      )
     }
 
     /** builtin -> the first runtime symbol whose entry says the lowering allocates. */
@@ -20081,6 +20092,36 @@ if (dealtHere("arrayChecks")) {
           "terminalSize: a function returning its result keeps the arena (no nish_arena_release before the ret)",
           r.status === 0 &&
             body.includes("@nish_terminal_size(") &&
+            body.includes("@nish_str_concat(") &&
+            !body.includes("nish_arena_release"),
+          `${probeSrc}\n${ir}`
+        )
+        continue
+      }
+      // `readFileSync` answers a `Result<string, i32>`, through an out-parameter
+      // `@nish_read_file` fills (`i8**`), a shape the generator below does not
+      // write, so its probe is written out: the `Result` it returns holds the
+      // string the arena must keep.
+      if (builtin === "readFileSync") {
+        const probeSrc = [
+          "export const probe = (arg0: string): Result<string, i32> => {",
+          // biome-ignore lint/suspicious/noTemplateCurlyInString: Nish source text; the template is the program's
+          "  const label = `probe ${arg0}`;",
+          "  console.log(label);",
+          "  return readFileSync(arg0);",
+          "};",
+          "",
+        ].join("\n")
+        const probeTs = path.join(buildDir, "alloc_probe_readFileSync.ts")
+        const probeLl = path.join(buildDir, "alloc_probe_readFileSync.ll")
+        fs.writeFileSync(probeTs, probeSrc)
+        const r = spawnNish([probeTs, "-o", probeLl], { cwd: root, encoding: "utf8" })
+        const ir = r.status === 0 ? fs.readFileSync(probeLl, "utf8") : r.stderr
+        const body = ir.match(/^define [^\n]*@probe\([^\n]*\{\n([\s\S]*?)^\}/m)?.[1] ?? ""
+        check(
+          "readFileSync: a function returning its result keeps the arena (no nish_arena_release before the ret)",
+          r.status === 0 &&
+            body.includes(`@${symbol}(`) &&
             body.includes("@nish_str_concat(") &&
             !body.includes("nish_arena_release"),
           `${probeSrc}\n${ir}`
@@ -29727,8 +29768,8 @@ if (dealtHere("cliChecks")) {
       cookbookText
     )
     const cookbookJson = path.join(capsDir, "cookbook.json")
-    // The snippet exits and adds on purpose, so it builds as regen.sh builds
-    // it: with `--allow-panics`, named here because docs/ is strict otherwise.
+    // The snippet builds as regen.sh builds every snippet,
+    // with `--allow-panics`, named here because docs/ is strict otherwise.
     const cookbookRun = spawnSync(
       NISH,
       withAllowPanics(NISH, [
@@ -29756,8 +29797,8 @@ if (dealtHere("cliChecks")) {
       cookbookText
     )
     const cookbookSource = path.join(root, "docs", "cookbook", "builtin-capabilities.ts")
-    // The snippet exits and adds on purpose, so it builds as regen.sh builds
-    // it: with `--allow-panics`, named here because docs/ is strict otherwise.
+    // The snippet builds as regen.sh builds every snippet,
+    // with `--allow-panics`, named here because docs/ is strict otherwise.
     const refusedRun = spawnSync(
       NISH,
       withAllowPanics(NISH, [cookbookSource, ALLOW_PANICS, "-o", path.join(capsDir, "refused") + path.sep, "--deny", "fs.read"]),
@@ -29808,8 +29849,8 @@ if (dealtHere("cliChecks")) {
       shownLock === null ? "no caps_lock_growth capabilities-refusal block in docs/IR_COOKBOOK.md" : shown(lockRefusedRun)
     )
     const grantedDir = path.join(capsDir, "granted") + path.sep
-    // The snippet exits and adds on purpose, so it builds as regen.sh builds
-    // it: with `--allow-panics`, named here because docs/ is strict otherwise.
+    // The snippet builds as regen.sh builds every snippet,
+    // with `--allow-panics`, named here because docs/ is strict otherwise.
     const grantedRun = spawnSync(
       NISH,
       withAllowPanics(NISH, [cookbookSource, ALLOW_PANICS, "-o", grantedDir, "--allow", "fs.read", "--deny", "net"]),
@@ -31253,7 +31294,7 @@ if (dealtHere("cliChecks")) {
       const stdin = path.join(runDir, "stdin.ts")
       fs.writeFileSync(
         stdin,
-        'export const main = (): number => {\n  const text = readFileSync("/dev/stdin");\n  console.log(text.length);\n  return 0;\n};\n'
+        'export const main = (): number => {\n  const text = readFileSync("/dev/stdin").unwrapOr("");\n  console.log(text.length);\n  return 0;\n};\n'
       )
       const stdinFile = fs.openSync(path.join(root, "examples", "add.ts"), "r")
       const piped = spawnNish(["run", stdin], {
@@ -50758,10 +50799,11 @@ if (!only || "rt4_nofollow".includes(only) || "shim symlink".includes(only)) {
     console.log(\`spawn \${spawnSyncTo(["true"], target, "")}\`);
     return 0;
   }
-  if (mode === "append") {
-    appendFileSync(target, "through the link\\n");
-  } else {
-    writeFileSync(target, "through the link\\n");
+  const written =
+    mode === "append" ? appendFileSync(target, "through the link\\n") : writeFileSync(target, "through the link\\n");
+  if (written.isErr()) {
+    console.log(\`\${mode} refused: errno \${written.error}\`);
+    return 1;
   }
   console.log(\`\${mode} went through\`);
   return 0;
@@ -50797,8 +50839,8 @@ if (!only || "rt4_nofollow".includes(only) || "shim symlink".includes(only)) {
         { cwd: dir, encoding: "utf8" }
       )
     for (const [mode, refused] of [
-      ["write", "exit 1\nstdout: stderr: nish: cannot write link\n"],
-      ["append", "exit 1\nstdout: stderr: nish: cannot write link\n"],
+      ["write", "exit 1\nstdout: write refused: errno 40\nstderr: "],
+      ["append", "exit 1\nstdout: append refused: errno 40\nstderr: "],
       ["spawn", "exit 0\nstdout: spawn -1\nstderr: "],
     ]) {
       const runs = []

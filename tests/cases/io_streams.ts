@@ -10,7 +10,9 @@ export const main = (): number => {
   writeError("line\n");
   const missing = readFileSyncOrNull("build/test/io_streams_absent.txt");
   console.log(`missing: ${missing === null}`);
-  writeFileSync("build/test/io_streams.txt", "present\n");
+  if (writeFileSync("build/test/io_streams.txt", "present\n").isErr()) {
+    return 1;
+  }
   const text = readFileSyncOrNull("build/test/io_streams.txt");
   if (text === null) {
     panic("readFileSyncOrNull lost a file it had just written");

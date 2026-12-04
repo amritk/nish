@@ -1214,27 +1214,31 @@ declare function writeBytes(bytes: readonly u8[], off: i32, len: i32): i32;
  */
 declare function panic(message: string): never;
 /**
- * The whole file as one string; a path that cannot be read as one — missing, a
- * directory, a parent that cannot be searched — prints `nish: cannot read
- * <path>` to stderr and exits 1. A file longer than 2^31 - 1 bytes is one it
- * cannot read, in both number modes, as in Node. Paths are relative to the
- * working directory, and a NUL byte in `path` is refused as a missing path is.
- * A `wasm32` build has no file I/O and so no `readFileSync`.
+ * The whole file as one string, or the errno of the read that failed: `Err(2)`
+ * (ENOENT) for a missing path, `Err(13)` (EACCES), `Err(21)` (EISDIR) for a
+ * directory, `Err(20)` (ENOTDIR) for a parent that is not a directory. Never an
+ * exit and never a panic; a result the program drops is refused, so it
+ * handles the failure or passes it on with `.orReturn()`. A file longer than
+ * 2^31 - 1 bytes is one it cannot read (`Err(27)`, EFBIG), in both number
+ * modes. Paths are relative to the working directory, and a NUL byte in
+ * `path` is refused as a missing path is. Under Node and `--emit-ts` the
+ * answer is a Nish `Result` too, not the string Node's own call returns. A
+ * `wasm32` build has no file I/O and so no `readFileSync`.
  * Capability: fs.read.
  *
  * @param path the file to read.
- * @returns its contents.
+ * @returns `Ok` of its contents, or `Err` of a positive errno.
  */
-declare function readFileSync(path: string): string;
+declare function readFileSync(path: string): Result<string, i32>;
 /**
- * The same read, answering `null` for every path the other exits over: a
- * missing path, a directory, a parent that cannot be searched, a pipe with no
- * length to ask for. A program can therefore report the missing file itself and
- * carry on; the call subsumes an `existsSync` and has no time-of-check race.
- * The result is narrowed with `if (text !== null)` like any other nullable.
- * The 2^31 - 1 byte limit and the NUL rule of `readFileSync` apply.
- * Capability: fs.read.
+ * The same read, answering `null` for every path `readFileSync` answers an
+ * `Err` for: a missing path, a directory, a parent that cannot be searched, a
+ * pipe with no length to ask for. The call subsumes an `existsSync` and has no
+ * time-of-check race. The result is narrowed with `if (text !== null)` like
+ * any other nullable. The 2^31 - 1 byte limit and the NUL rule of
+ * `readFileSync` apply. Capability: fs.read.
  *
+ * @deprecated Use `readFileSync`, which answers a `Result` carrying the errno.
  * @param path the file to read.
  * @returns its contents, or `null`.
  */
@@ -1244,12 +1248,14 @@ declare function readFileSyncOrNull(path: string): string | null;
  * a byte of 0x80 or above and an invalid sequence all come back unchanged, and
  * `length` is the file's size — or `null` for exactly the paths
  * `readFileSyncOrNull` answers `null` for: missing, a directory, a parent that
- * cannot be searched. There is no exiting twin. The array is an ordinary arena
+ * cannot be searched. The array is an ordinary arena
  * `u8[]` with `length === capacity`, narrowed with `if (b !== null)`. A file
  * longer than 2^31 - 1 bytes is one it cannot read. A `wasm32` build has no file
  * I/O and so no `readFileBytesSync`. Under Node the answer is
  * `Array.from(fs.readFileSync(path))` or `null`. Capability: fs.read.
  *
+ * @deprecated Use `readFileSync`, which answers a `Result`; a native string
+ *   holds the file's bytes unchanged.
  * @param path the file to read.
  * @returns its bytes, or `null`.
  */
@@ -1305,34 +1311,40 @@ declare function fileSize(fd: i32): i64;
  */
 declare function fileClose(fd: i32): i32;
 /**
- * The file's contents replaced by `data`, created at 0644 when missing;
- * statement position. A symbolic link as the last component of the path is
- * refused rather than followed, natively and under Node alike (a Node
- * `writeFileSync` would follow it), and a path that cannot be written prints
- * `nish: cannot write <path>` and exits 1. The string's bytes are written as
- * they are. Capability: fs.write.
+ * The file's contents replaced by `data`, created at 0644 when missing. A
+ * symbolic link as the last component of the path is refused rather than
+ * followed, natively and under Node alike (a Node `writeFileSync` would follow
+ * it), with `Err(40)` (ELOOP). A path that cannot be written answers the
+ * errno: `Err(2)` (ENOENT) for a missing directory, `Err(13)` (EACCES),
+ * `Err(21)` (EISDIR). Never an exit and never a panic; a result the program
+ * drops is refused. The string's bytes are written as they are. Under Node
+ * and `--emit-ts` the answer is a Nish `Result` too, not Node's `undefined`.
+ * Capability: fs.write.
  *
  * @param path the file to write.
  * @param data its new contents.
+ * @returns `Ok()`, or `Err` of a positive errno.
  */
-declare function writeFileSync(path: string, data: string): void;
+declare function writeFileSync(path: string, data: string): Result<void, i32>;
 /**
- * `data` added at the end of the file, created at 0644 when missing; statement
- * position. A symbolic link as the last component is refused, as for
- * `writeFileSync`. Capability: fs.write.
+ * `data` added at the end of the file, created at 0644 when missing. A
+ * symbolic link as the last component is refused, and a failure answers its
+ * errno, as for `writeFileSync`. Capability: fs.write.
  *
  * @param path the file to extend.
  * @param data the text appended.
+ * @returns `Ok()`, or `Err` of a positive errno.
  */
-declare function appendFileSync(path: string, data: string): void;
+declare function appendFileSync(path: string, data: string): Result<void, i32>;
 /**
  * The file's contents replaced by `bytes`, created at 0644 when missing, the
  * array's bytes written as they are: `readFileBytesSync`'s other half. A
- * symbolic link as the last component is refused, as for `writeFileSync`. Where
- * `writeFileSync` exits, this answers, so a program can report the failure and
- * carry on. Never an exit and never a panic. A `wasm32` build refuses it.
+ * symbolic link as the last component is refused, as for `writeFileSync`.
+ * Never an exit and never a panic. A `wasm32` build refuses it.
  * Capability: fs.write.
  *
+ * @deprecated Use `writeFileSync`, which answers a `Result`; a native string
+ *   sends its bytes unchanged.
  * @param path the file to write.
  * @param bytes its new contents.
  * @returns the byte count (`bytes.length`), or a negative errno: `-2` ENOENT
@@ -1385,6 +1397,8 @@ declare function unlinkSync(path: string): i32;
  * and never a panic. A `wasm32` build refuses it, and a WASI build answers
  * `-ENOSYS`, as WASI has no file modes to set. Capability: fs.write.
  *
+ * @deprecated Use `writeFileSync`, which answers a `Result`. It writes at
+ *   0644, so set a narrower mode first some other way.
  * @param path the file to write.
  * @param data its new contents.
  * @param mode the file's mode, 0..0o777.
@@ -2827,11 +2841,11 @@ declare var crypto: {
  * Files and directories: read, write, rename, remove and list paths on the
  * host's file system.
  *
- *     import { readFileSyncOrNull, writeFileSyncMode, renameSync } from "nish:fs";
+ *     import { readFileSync, writeFileSync, renameSync } from "nish:fs";
  *
- *     const text = readFileSyncOrNull("config.json");
- *     if (text !== null) {
- *       if (writeFileSyncMode("token.tmp", text, 0o600) >= 0) renameSync("token.tmp", "token");
+ *     const text = readFileSync("config.json");
+ *     if (text.isOk()) {
+ *       if (writeFileSync("config.tmp", text.value).isOk()) renameSync("config.tmp", "config.bak");
  *     }
  *
  * Each export is the global of the same name, renamed: the compiler emits the
@@ -2839,6 +2853,8 @@ declare var crypto: {
  * The calls that answer an `i32` answer the same numbers under Node, where
  * `runtime/nish.mjs` turns the error Node throws into `-errno` from its `code`
  * (`ERR_INVALID_ARG_VALUE`, Node's refusal of a NUL in a path, is `-22`).
+ * `readFileSync`, `writeFileSync` and `appendFileSync` answer a `Result`
+ * instead, its `Err` the positive errno, on every host.
  *
  * A `wasm32` build has none of these, and a WASI build answers `-ENOSYS` from
  * the three that take a mode. Every negative errno is the platform's own,
@@ -2863,23 +2879,22 @@ declare var crypto: {
  */
 declare module "nish:fs" {
   /**
-   * Read the whole file as one arena string. A failure prints
-   * `nish: cannot read <path>` to stderr and exits 1; `readFileSyncOrNull` is
-   * the call that answers instead.
+   * Read the whole file as one arena string, or answer the errno of the read
+   * that failed (`Err(2)` for a missing path). Never an exit; a dropped
+   * result is refused.
    *
    * @param path The file to read.
-   * @returns The file's contents.
+   * @returns `Ok` of the file's contents, or `Err` of a positive errno.
    */
-  export function readFileSync(path: string): string;
+  export function readFileSync(path: string): Result<string, i32>;
   /**
-   * The same read as `readFileSync`, answering `null` where that call exits,
-   * so a program can report the missing file itself and carry on. `null` when
-   * the path cannot be read as a file: missing, a directory, a parent that
-   * cannot be searched, a pipe with no length to ask for. It subsumes an
-   * `existsSync` and has no time-of-check race; narrow the result with
-   * `if (text !== null)`. It answers `null` for exactly the paths
-   * `readFileSync` prints "cannot read" for.
+   * The same read as `readFileSync`, answering `null` where that call
+   * answers an `Err`: a missing path, a directory, a parent that cannot be
+   * searched, a pipe with no length to ask for. It subsumes an `existsSync`
+   * and has no time-of-check race; narrow the result with
+   * `if (text !== null)`.
    *
+   * @deprecated Use `readFileSync`, which answers a `Result` carrying the errno.
    * @param path The file to read.
    * @returns The file's contents, or `null` when it cannot be read as a file.
    */
@@ -2888,9 +2903,11 @@ declare module "nish:fs" {
    * The file's bytes, as they are on disk: nothing assumes UTF-8, so a zero
    * byte, a byte of `0x80` or above and an invalid sequence all come back
    * unchanged. The array is an ordinary arena `u8[]` whose `length` is the
-   * file's size and equals its capacity. There is no exiting twin. Under Node
-   * the answer is `Array.from(fs.readFileSync(path))` or `null`.
+   * file's size and equals its capacity. Under Node the answer is
+   * `Array.from(fs.readFileSync(path))` or `null`.
    *
+   * @deprecated Use `readFileSync`, which answers a `Result`; a native string
+   *   holds the file's bytes unchanged.
    * @param path The file to read.
    * @returns The bytes, or `null` for exactly the paths `readFileSyncOrNull`
    *   answers `null` for.
@@ -2939,29 +2956,33 @@ declare module "nish:fs" {
    */
   export function fileClose(fd: i32): i32;
   /**
-   * Create or truncate the file at mode `0644` and write `data`; a statement,
-   * not a value. A symbolic link as the last component of `path` is refused
-   * with `nish: cannot write <path>`, where Node follows it.
+   * Create or truncate the file at mode `0644` and write `data`. A symbolic
+   * link as the last component of `path` is refused with `Err(40)`, where Node
+   * follows it; any other failure answers its errno. A dropped result is
+   * refused.
    *
    * @param path The file to write.
    * @param data The bytes of the string, sent as they are.
+   * @returns `Ok()`, or `Err` of a positive errno.
    */
-  export function writeFileSync(path: string, data: string): void;
+  export function writeFileSync(path: string, data: string): Result<void, i32>;
   /**
-   * Create the file or append to it, and write `data`; a statement, not a
-   * value. A symbolic link as the last component of `path` is refused, as for
-   * `writeFileSync`.
+   * Create the file or append to it, and write `data`. A symbolic link as the
+   * last component of `path` is refused, and a failure answers its errno, as
+   * for `writeFileSync`.
    *
    * @param path The file to append to.
    * @param data The bytes of the string, sent as they are.
+   * @returns `Ok()`, or `Err` of a positive errno.
    */
-  export function appendFileSync(path: string, data: string): void;
+  export function appendFileSync(path: string, data: string): Result<void, i32>;
   /**
    * Create or truncate the file at mode `0644` and write the array's bytes as
    * they are: `readFileBytesSync`'s other half. A symbolic link as the last
-   * component is refused, as for `writeFileSync`. Where `writeFileSync` exits,
-   * this answers, and it never panics.
+   * component is refused, as for `writeFileSync`. It never panics.
    *
+   * @deprecated Use `writeFileSync`, which answers a `Result`; a native string
+   *   sends its bytes unchanged.
    * @param path The file to write.
    * @param bytes The bytes to write.
    * @returns `bytes.length`, or a negative errno: `-2` ENOENT for a missing
@@ -3010,6 +3031,8 @@ declare module "nish:fs" {
    * `renameSync` it over. A symbolic link as the last component is refused
    * with `-40` ELOOP, its target untouched. Never a panic.
    *
+   * @deprecated Use `writeFileSync`, which answers a `Result`. It writes at
+   *   0644, so set a narrower mode first some other way.
    * @param path The file to write.
    * @param data The bytes of the string, sent as they are.
    * @param mode The file's mode, `0..0o777`; the setuid, setgid and sticky

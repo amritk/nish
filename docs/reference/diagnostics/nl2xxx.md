@@ -7349,7 +7349,7 @@ export const main = (): number => {
 ```ts
 // `--deny fs.read` refuses a program whose `main` reaches `fs.read` through a
 // helper (NL2459): spanned at `main`'s call, with the whole chain named.
-const settings = (): string => readFileSync("settings.txt");
+const settings = (): string => readFileSync("settings.txt").unwrapOr("");
 
 export const main = (): number => settings().length;
 ```
@@ -7378,7 +7378,7 @@ export const twice = (n: i32): i32 => n * 2;
 // Under `--no-strict-exports` every function has external linkage, so in an
 // open build a host can call one nobody exported: the private `load` reaches
 // `fs.read`, which `--deny fs.read` refuses (NL2459).
-const load = (path: string): string => readFileSync(path);
+const load = (path: string): string => readFileSync(path).unwrapOr("");
 
 export const size = (): i32 => 3;
 ```

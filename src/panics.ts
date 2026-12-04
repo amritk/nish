@@ -62,7 +62,7 @@ export const PANIC_RANGE: i32 = 4
 export const PANIC_ARRAY_LENGTH: i32 = 5
 const PANIC_PANIC: i32 = 6
 export const PANIC_EXPECT: i32 = 7
-const PANIC_IO_EXIT: i32 = 8
+// 8 was `io-exit`, the file builtins' exit, gone since they answer a `Result`.
 export const PANIC_PARALLEL_LENGTH: i32 = 9
 export const PANIC_CALL: i32 = 10
 const PANIC_OOM: i32 = 11
@@ -217,8 +217,6 @@ const panicKindName = (kind: i32): string => {
       return "panic"
     case PANIC_EXPECT:
       return "expect"
-    case PANIC_IO_EXIT:
-      return "io-exit"
     case PANIC_PARALLEL_LENGTH:
       return "parallel-length"
     case PANIC_CALL:
@@ -346,11 +344,9 @@ const panicsHere = (site: PanicSite): boolean => !site.proven && !isAllowed(site
 
 /**
  * The kind a builtin called by `name` panics with, or -1 when it cannot: the
- * name as the attribute pass resolves it (`readFileSync`, a `nish:` import's
- * builtin). The file builtins exit inside the runtime (`nish_io_fail`), so they
- * have no check in the IR to mirror; their non-exiting twins
- * (`readFileSyncOrNull`) are not sites, nor is `crypto.getRandomValues`, which
- * answers a `Result`.
+ * name as the attribute pass resolves it (`panic`, a `nish:` import's
+ * builtin). The file builtins (`readFileSync`) and `crypto.getRandomValues`
+ * answer a `Result`, so none of them is a site.
  */
 export const builtinPanicKind = (name: string): i32 => {
   if (name === "panic") {
@@ -358,9 +354,6 @@ export const builtinPanicKind = (name: string): i32 => {
   }
   if (name === "misuse") {
     return PANIC_MISUSE
-  }
-  if (name === "readFileSync" || name === "writeFileSync" || name === "appendFileSync") {
-    return PANIC_IO_EXIT
   }
   if (name === "uncheckedGet" || name === "uncheckedSet") {
     return PANIC_UNCHECKED
@@ -1540,8 +1533,6 @@ const siteAdvice = (program: CheckedProgram, table: TypeTable, site: PanicSite):
       )
     case PANIC_EXPECT:
       return "`expect` panics on an `Err`: hand the error on with `orReturn`, or supply a value with `unwrapOr`"
-    case PANIC_IO_EXIT:
-      return ioExitAdvice(program, node)
     case PANIC_THREAD_STACK:
       return (
         "a sized scope's join exits when the system cannot give a thread the stack it asks for, " +
@@ -2029,13 +2020,4 @@ const isPrologueSite = (program: CheckedProgram, site: PanicSite): boolean => {
     }
   }
   return false
-}
-
-/** The file builtins exit inside the runtime; `readFileSync` has a twin that answers `null` instead. */
-const ioExitAdvice = (program: CheckedProgram, node: Node): string => {
-  const name = calledName(program, node)
-  if (name === "readFileSync") {
-    return "`readFileSync` exits when the file cannot be read: call `readFileSyncOrNull`, which answers `null` instead"
-  }
-  return `\`${name}\` exits when the file cannot be written, and has no twin that answers instead: write it from a module outside the scope`
 }
