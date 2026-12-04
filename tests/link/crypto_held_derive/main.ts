@@ -177,7 +177,7 @@ const hkdfChecks = (t: Suite): void => {
   const initialHex: string = "7db5df06e7a69e432496adedb00851923595221596ae2ae9fb8115c1e9ed0a44";
   const initial: Secret<u8[]> = secret(fromHex(initialHex));
   const client: Secret<u8[]> = heldOf(32);
-  hkdfExpandLabelSha256Held(client, initial, "client in", none);
+  t.ok("hkdfExpandLabelSha256Held answers true", hkdfExpandLabelSha256Held(client, initial, "client in", none));
   t.eqStr(
     "hkdfExpandLabelSha256Held: RFC 9001 A.1 client_initial_secret",
     secretHex(client),
@@ -186,7 +186,7 @@ const hkdfChecks = (t: Suite): void => {
   t.eqStr("and it is what hkdfExpandLabelSha256 answers", secretHex(client), toHex(hkdfExpandLabelSha256(fromHex(initialHex), "client in", none, l32)));
   t.eqStr("the source is left as it was", secretHex(initial), initialHex);
   // The destination may be the source: a ratchet in place.
-  hkdfExpandLabelSha256Held(initial, initial, "server in", none);
+  t.ok("and answers true into its own source", hkdfExpandLabelSha256Held(initial, initial, "server in", none));
   t.eqStr(
     "into its own source: RFC 9001 A.1 server_initial_secret",
     secretHex(initial),
@@ -194,7 +194,7 @@ const hkdfChecks = (t: Suite): void => {
   );
   // The output length is the destination's: a 16-byte key from the client secret.
   const key: Secret<u8[]> = heldOf(16);
-  hkdfExpandLabelSha256Held(key, client, "quic key", none);
+  t.ok("and answers true for a 16-byte destination", hkdfExpandLabelSha256Held(key, client, "quic key", none));
   t.eqStr("a 16-byte destination: RFC 9001 A.1 client key", secretHex(key), "1f369613dd76d5467730efcbe3b1a22d");
   wipe(initial);
   wipe(client);
@@ -205,9 +205,9 @@ const hkdfChecks = (t: Suite): void => {
   const context: u8[] = ramp(48, 1, 3);
   const held: Secret<u8[]> = secret(copyOf(prk));
   const okm: Secret<u8[]> = heldOf(48);
-  hkdfExpandLabelSha384Held(okm, held, "c ap traffic", context);
+  t.ok("hkdfExpandLabelSha384Held answers true", hkdfExpandLabelSha384Held(okm, held, "c ap traffic", context));
   t.eqStr("hkdfExpandLabelSha384Held is hkdfExpandLabelSha384", secretHex(okm), toHex(hkdfExpandLabelSha384(prk, "c ap traffic", context, l48)));
-  hkdfExpandLabelSha384Held(held, held, "traffic upd", none);
+  t.ok("and answers true into its own source", hkdfExpandLabelSha384Held(held, held, "traffic upd", none));
   t.eqStr("and into its own source", secretHex(held), toHex(hkdfExpandLabelSha384(prk, "traffic upd", none, l48)));
   wipe(okm);
   wipe(held);
@@ -253,10 +253,10 @@ const scheduleChecks = (t: Suite): void => {
   const early: Secret<u8[]> = tlsEarlySecret(h);
   const ecdhe: Secret<u8[]> = secret(rfc8448Ecdhe());
   const handshake: Secret<u8[]> = heldOf(32);
-  tlsHandshakeSecretHeld(h, early, ecdhe, handshake);
+  t.ok("tlsHandshakeSecretHeld answers true", tlsHandshakeSecretHeld(h, early, ecdhe, handshake));
   t.eqStr('tlsHandshakeSecretHeld: RFC 8448 extract secret "handshake"', secretHex(handshake), toHex(rfc8448HandshakeSecret()));
   // Into the early secret itself, as a caller that ratchets one Secret would.
-  tlsHandshakeSecretHeld(h, early, ecdhe, early);
+  t.ok("and answers true into its own early secret", tlsHandshakeSecretHeld(h, early, ecdhe, early));
   t.eqStr("and into its own early secret", secretHex(early), toHex(rfc8448HandshakeSecret()));
   wipe(early);
   wipe(ecdhe);
@@ -264,19 +264,19 @@ const scheduleChecks = (t: Suite): void => {
   // Derive-Secret over a transcript hash read in place, at offset 3.
   const transcript: u8[] = placed(rfc8448HelloHash(), 3);
   const traffic: Secret<u8[]> = heldOf(32);
-  tlsDeriveSecretHeld(h, handshake, "s hs traffic", transcript, 3, traffic);
+  t.ok("tlsDeriveSecretHeld answers true", tlsDeriveSecretHeld(h, handshake, "s hs traffic", transcript, 3, traffic));
   t.eqStr('tlsDeriveSecretHeld: RFC 8448 "tls13 s hs traffic"', secretHex(traffic), toHex(rfc8448ServerHandshakeTraffic()));
   const trafficInto: u8[] = new Array<u8>(32);
   tlsDeriveSecretInto(kdf, h, rfc8448HandshakeSecret(), "s hs traffic", transcript, 3, trafficInto);
   t.eqStr("and it is what tlsDeriveSecretInto writes", secretHex(traffic), toHex(trafficInto));
 
   const master: Secret<u8[]> = heldOf(32);
-  tlsMasterSecretHeld(h, handshake, master);
+  t.ok("tlsMasterSecretHeld answers true", tlsMasterSecretHeld(h, handshake, master));
   t.eqStr('tlsMasterSecretHeld: RFC 8448 extract secret "master"', secretHex(master), toHex(rfc8448MasterSecret()));
   const masterInto: u8[] = new Array<u8>(32);
   tlsMasterSecretInto(kdf, h, rfc8448HandshakeSecret(), masterInto);
   t.eqStr("and it is what tlsMasterSecretInto writes", secretHex(master), toHex(masterInto));
-  tlsMasterSecretHeld(h, handshake, handshake);
+  t.ok("and answers true into its own handshake secret", tlsMasterSecretHeld(h, handshake, handshake));
   t.eqStr("and into its own handshake secret", secretHex(handshake), toHex(rfc8448MasterSecret()));
 
   const verifyData: u8[] = tlsFinishedVerifyDataHeld(h, traffic, transcript, 3) ?? [];
@@ -309,11 +309,11 @@ const scheduleChecks = (t: Suite): void => {
   const hash: u8[] = placed(ramp(48, 5, 11), 1);
   const held: Secret<u8[]> = secret(copyOf(prk));
   const out: Secret<u8[]> = heldOf(48);
-  tlsDeriveSecretHeld(h48, held, "c ap traffic", hash, 1, out);
+  t.ok("tlsDeriveSecretHeld under SHA-384 answers true", tlsDeriveSecretHeld(h48, held, "c ap traffic", hash, 1, out));
   const outInto: u8[] = new Array<u8>(48);
   tlsDeriveSecretInto(kdf, h48, prk, "c ap traffic", hash, 1, outInto);
   t.eqStr("tlsDeriveSecretHeld under SHA-384 is tlsDeriveSecretInto", secretHex(out), toHex(outInto));
-  tlsMasterSecretHeld(h48, held, out);
+  t.ok("tlsMasterSecretHeld under SHA-384 answers true", tlsMasterSecretHeld(h48, held, out));
   tlsMasterSecretInto(kdf, h48, prk, outInto);
   t.eqStr("tlsMasterSecretHeld under SHA-384 is tlsMasterSecretInto", secretHex(out), toHex(outInto));
   const verify48: u8[] = new Array<u8>(48);
@@ -322,7 +322,7 @@ const scheduleChecks = (t: Suite): void => {
   const key32: u8[] = new Array<u8>(32);
   const key32Into: u8[] = new Array<u8>(32);
   const ivInto48: u8[] = new Array<u8>(12);
-  tlsTrafficKeysFromHeld(TLS_AES_256_GCM_SHA384, held, key32, iv);
+  t.ok("tlsTrafficKeysFromHeld under AES-256-GCM-SHA384 answers true", tlsTrafficKeysFromHeld(TLS_AES_256_GCM_SHA384, held, key32, iv));
   tlsTrafficKeysInto(kdf, TLS_AES_256_GCM_SHA384, prk, key32Into, ivInto48);
   t.ok("tlsTrafficKeysFromHeld under AES-256-GCM-SHA384 is tlsTrafficKeysInto", sameBytes(key32, key32Into) && sameBytes(iv, ivInto48));
   wipe(held);
@@ -354,15 +354,15 @@ const recordChecks = (t: Suite): void => {
 
   // ChaCha20-Poly1305, no schedule, then AES-256-GCM-SHA384 on a 48-byte secret.
   const client: Secret<u8[]> = secret(rfc8448ClientApplicationTraffic());
-  held.installHeld(TLS_CHACHA20_POLY1305_SHA256, client);
+  t.ok("installHeld installs ChaCha20-Poly1305", held.installHeld(TLS_CHACHA20_POLY1305_SHA256, client));
   plain.install(TLS_CHACHA20_POLY1305_SHA256, rfc8448ClientApplicationTraffic());
   t.eqStr("installHeld under ChaCha20-Poly1305 seals what install seals", sealed(held), sealed(plain));
   const long: u8[] = ramp(48, 9, 17);
   const traffic48: Secret<u8[]> = secret(copyOf(long));
-  held.installHeld(TLS_AES_256_GCM_SHA384, traffic48);
+  t.ok("installHeld installs AES-256-GCM-SHA384", held.installHeld(TLS_AES_256_GCM_SHA384, traffic48));
   plain.install(TLS_AES_256_GCM_SHA384, long);
   t.eqStr("and under AES-256-GCM-SHA384", sealed(held), sealed(plain));
-  held.advanceHeld(traffic48);
+  t.ok("advanceHeld under SHA-384 answers true", held.advanceHeld(traffic48));
   plain.advance(long);
   t.eqStr("advanceHeld under SHA-384 ratchets as advance does", secretHex(traffic48), toHex(long));
   t.eqStr("and seals as it does", sealed(held), sealed(plain));

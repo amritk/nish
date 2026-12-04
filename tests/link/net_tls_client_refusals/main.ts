@@ -276,8 +276,8 @@ const p256HandshakeHex = (): string => {
   }
   const early: Secret<u8[]> = tlsEarlySecret(32);
   const handshake: Secret<u8[]> = secret(new Array<u8>(32));
-  tlsHandshakeSecretHeld(32, early, shared, handshake);
-  const hex: string = secretHex(handshake);
+  const derived: boolean = tlsHandshakeSecretHeld(32, early, shared, handshake);
+  const hex: string = derived ? secretHex(handshake) : "tlsHandshakeSecretHeld refused";
   wipe(early);
   wipe(shared);
   wipe(handshake);
