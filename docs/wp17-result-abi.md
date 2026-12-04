@@ -207,8 +207,11 @@ the rest of the lowering already reads. `TypeTable.passesResultByValue` and
 
 `FunctionSig.described` marks the functions a host is handed: the root
 package's own non-foreign definitions outside a host source
-(`markHostDescribed` in `src/compilation.ts`), which covers every function
-`--emit-header` lists. A `std/`
+(`markHostDescribed` in `src/compilation.ts`). It runs once every generic
+instantiation is drained, so it covers every function `--emit-header` lists,
+a generic function's and a generic class method's instances included
+(`res_wide_gen` in the `interop` block of `tests/run.js` checks both under
+`--emit-header` and `--profile wasi`). A `std/`
 method is never described, so `Cursor.nextRowid` passes the arms under a wasi,
 `--emit-header` or `--emit-napi` build too; the `sqlite-link` block of
 `tests/run.js` pins all three (`under --profile wasi, std's nextRowid returns

@@ -1548,7 +1548,8 @@ export class Compilation {
   /**
    * Marks the functions a build that describes its exports hands a host
    * (`FunctionSig.described`): the root package's own, outside a host module,
-   * as `externalFunctions` in `src/interop-abi.ts` lists them. Before
+   * as `externalFunctions` in `src/interop-abi.ts` lists them, generic
+   * instances included. After every instantiation is drained and before
    * anything asks a signature its `Result` ABI, so its callers, its body and
    * every `declare` of it agree. The marking may name more than the listing
    * (an `internal` or handle-naming function), which only keeps the pointer
@@ -1578,7 +1579,6 @@ export class Compilation {
     if (this.sink.hasErrors()) {
       return false
     }
-    this.markHostDescribed()
     // Before anything records: a `noPanic` list turns the recording on.
     const manifest = this.rootManifest()
     const nish = this.readRootNish(manifest)
@@ -1691,6 +1691,10 @@ export class Compilation {
         }
       }
     }
+    // Once every instantiation is drained, so a generic function's or
+    // class's instance, which `externalFunctions` lists like any function,
+    // is marked too; nothing asks a `Result` ABI before the facts below.
+    this.markHostDescribed()
     // WP50 §5.1: every storage element again, now that every implementer is
     // known, so none that gained one after the fold is laid out as pointers.
     for (const unit of this.modules) {

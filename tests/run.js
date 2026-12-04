@@ -15296,10 +15296,10 @@ int main(void) {
     // reads its own VmHWM.
     //
     // The bound. At --profile speed on Linux x64 this program peaked at
-    // 51,932 to 52,000 kB over three runs built by the 0.55.0 seed, which kept
-    // every Result, and at 2,744 to 2,760 kB once they pass by value. 8,192 kB
+    // 51,932 to 51,948 kB over three runs built by the 0.56.0 seed, which kept
+    // every Result, and at 2,744 to 2,752 kB once they pass by value. 8,192 kB
     // is under three times the fixed figure and under a sixth of the leaking
-    // one: about 230,000 Results held anywhere (5,432 kB of headroom over 24
+    // one: about 230,000 Results held anywhere (5,440 kB of headroom over 24
     // bytes each) fail it.
     // The IR half names where the arena struct went: none of the four
     // functions on the path allocates one, and the three std ones return the
@@ -15345,6 +15345,7 @@ const peakKb = (): i64 => {
 class Feed {
   ids: i64[] = []
   last: string = ""
+  verbose: boolean = false
   page(ix: Cursor): i32 {
     let n: i32 = 0
     let on = true
@@ -15364,7 +15365,7 @@ class Feed {
         ok = false
         on = false
       }
-      if (n < 0) {
+      if (this.verbose) {
         this.last = \`\${n}\`
       }
     }
@@ -15397,6 +15398,8 @@ export const main = (): i32 => {
   }
   const cur = oc.value
   const feed = new Feed()
+  // Read from /proc, so no fold can know it is false and drop the store.
+  feed.verbose = peakKb() < 0
   for (let k = 0; k < 20; k++) {
     feed.ids.push(toI64(0))
   }
@@ -27950,6 +27953,108 @@ export const roundTrip = (n: i64): i64 => relay(halve(n));
           String(wideRun.stdout).trim().split("\n").join(" | ") ===
             "halfWide(8) ok 4 via 4 round 1 | halfWide(9) err 9 via -9 round -1 | C-built 5000000000 -7",
         String(wideCc.stderr) + (wideRun ? String(wideRun.stdout) + String(wideRun.stderr) : "")
+      )
+    }
+
+    // A generic function's and a generic class's instances are listed in the
+    // header like any export, so they keep the pointer too: they are created
+    // after pass 1, and a `described` mark set before they existed left them
+    // by value while the header declared the pointer. `both` is a root export
+    // calling them, so caller and callee must agree as well.
+    const wideGenSrc = path.join(interopDir, "res_wide_gen.ts")
+    fs.writeFileSync(
+      wideGenSrc,
+      `export const pick = <T>(x: T, n: i64): Result<i64, i32> => {
+  if (n > toI64(0)) {
+    return Ok(n);
+  }
+  return Err(1);
+};
+
+export class Box<T> {
+  v: T;
+  constructor(v: T) {
+    this.v = v;
+  }
+  get(n: i64): Result<i64, i32> {
+    if (n > toI64(0)) {
+      return Ok(n);
+    }
+    return Err(2);
+  }
+}
+
+export const both = (n: i64): i64 => {
+  const r = pick(toI32(1), n);
+  const s = new Box<i32>(1).get(n);
+  if (!r.isOk() || !s.isOk()) {
+    return toI64(-1);
+  }
+  return r.value === s.value ? r.value : toI64(0);
+};
+`
+    )
+    const wideGen = emit(wideGenSrc, ["--emit-header", sidecar("res_wide_gen", "h")])
+    const wideGenHeader = wideGen.status === 0 ? fs.readFileSync(sidecar("res_wide_gen", "h"), "utf8") : ""
+    const wideGenIr = wideGen.status === 0 ? fs.readFileSync(sidecar("res_wide_gen", "ll"), "utf8") : ""
+    const wideGenWasiDir = path.join(interopDir, "res_wide_gen_wasi")
+    fs.mkdirSync(wideGenWasiDir, { recursive: true })
+    const wideGenWasi = spawnNish([wideGenSrc, "-o", wideGenWasiDir + path.sep, "--profile", "wasi"], { cwd: root })
+    const wideGenWasiLl = path.join(wideGenWasiDir, "res_wide_gen.ll")
+    const wideGenWasiIr = wideGenWasi.status === 0 && fs.existsSync(wideGenWasiLl) ? fs.readFileSync(wideGenWasiLl, "utf8") : ""
+    const wideGenPointer = [
+      /^define [^\n]*%struct\.nish_result\.i64\.i32\* @pick\$i32\(/m,
+      /^define [^\n]*%struct\.nish_result\.i64\.i32\* @Box\$i32\.get\(/m,
+    ]
+    check(
+      "res_wide_gen: a generic function's and a generic method's instances keep the pointer in the .ll, under --emit-header and --profile wasi, as res_wide_gen.h declares them",
+      wideGenHeader.includes('struct nish_result_i64_i32 *nish_gen_pick_i32(int32_t x, int64_t n) NISH_SYMBOL("pick$i32");') &&
+        wideGenHeader.includes(
+          'struct nish_result_i64_i32 *nish_gen_Box_i32_get(struct nish_gen_Box_i32 *this_, int64_t n) NISH_SYMBOL("Box$i32.get");'
+        ) &&
+        wideGenPointer.every((re) => re.test(wideGenIr) && re.test(wideGenWasiIr)),
+      wideGen.stderr +
+        String(wideGenWasi.stderr) +
+        [wideGenIr, wideGenWasiIr].map((ir) => ir.split("\n").filter((l) => l.startsWith("define")).join("\n")).join("\n--\n")
+    )
+    if (wideGen.status === 0) {
+      const wideGenDriver = path.join(interopDir, "res_wide_gen_driver.c")
+      fs.writeFileSync(
+        wideGenDriver,
+        [
+          "#include <stdio.h>",
+          '#include "res_wide_gen.h"',
+          "int main(void) {",
+          "  struct nish_result_i64_i32 *r = nish_gen_pick_i32(1, 6);",
+          "  struct nish_result_i64_i32 *e = nish_gen_pick_i32(1, -3);",
+          '  printf("%s %lld | %s %lld | both %lld\\n", r->ok ? "ok" : "err", (long long)(r->ok ? r->value : r->error),',
+          '         e->ok ? "ok" : "err", (long long)(e->ok ? e->value : e->error), (long long)both(6));',
+          "  nish_free_arena();",
+          "  return 0;",
+          "}",
+          "",
+        ].join("\n")
+      )
+      const wideGenExe = path.join(interopDir, "res_wide_gen_driver")
+      const wideGenCc = spawnSync(
+        "clang",
+        [
+          ...strictC,
+          "-O2",
+          sidecar("res_wide_gen", "ll"),
+          path.join(runtimeDir, "runtime.c"),
+          path.join(runtimeDir, "runtime-text.c"),
+          wideGenDriver,
+          "-o",
+          wideGenExe,
+        ],
+        { cwd: root }
+      )
+      const wideGenRun = wideGenCc.status === 0 ? spawnSync(wideGenExe) : null
+      check(
+        "a -Werror C driver calls a generic Result<i64, i32> instance by pointer, as the header declares it",
+        wideGenRun !== null && String(wideGenRun.stdout).trim() === "ok 6 | err 1 | both 6",
+        String(wideGenCc.stderr) + (wideGenRun ? String(wideGenRun.stdout) + String(wideGenRun.stderr) : "")
       )
     }
 
