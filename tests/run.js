@@ -16072,10 +16072,10 @@ if (dealtHere("gfxDemos")) {
     encoding: "utf8",
   })
   // The count is pinned, as break-web's is: a check that goes missing is
-  // caught. A skip leaves the browser's checks unrun; the thirteen before them
+  // caught. A skip leaves the browser's checks unrun; the fourteen before them
   // never need one.
-  const GFX_DEMOS_CHECKS = 27
-  const GFX_DEMOS_CHECKS_NO_BROWSER = 13
+  const GFX_DEMOS_CHECKS = 28
+  const GFX_DEMOS_CHECKS_NO_BROWSER = 14
   const lines = res.stdout.split("\n")
   const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
   const skips = lines.filter((line) => line.startsWith("skip "))

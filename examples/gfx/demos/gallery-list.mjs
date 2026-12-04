@@ -12,13 +12,13 @@ export const DEMOS = [
     name: "raymarch",
     title: "Raymarch",
     hue: "#3a2a5c",
-    line: "A signed-distance scene marched per pixel in a fragment shader: soft shadows, ambient occlusion and fog. Drag or use the arrows to turn the view; the preset drops on its own when frames run slow.",
+    line: "A signed-distance scene marched per pixel in a fragment shader: soft shadows, ambient occlusion and fog. Keys 1 to 4 pick a preset; drag or touch to turn the view, which eases back when let go. Tab changes the style, and the resolution drops on its own when frames run slow.",
   },
   {
     name: "diorama",
     title: "Diorama",
     hue: "#5c3a2a",
-    line: "A paper theatre of layered cards, lit and blurred with depth of field, then inked by a post-processing chain. Space pauses, the arrows move the camera, Tab changes the style.",
+    line: "A paper theatre of layered cards, lit and blurred with depth of field, then inked by a post-processing chain. Space or a tap switches between the orbit and the side view; drag to turn the orbit, and in the side view the arrows (or a touch held at either side) walk the character. Tab changes the style. The resolution drops on its own when frames run slow.",
   },
   {
     name: "particles",

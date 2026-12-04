@@ -7,11 +7,9 @@
 // a tap reach the scene as they do natively; --view, --scale, --ranks, --grid,
 // --held and --drive are flags, so the page has none of them.
 //
-// The page has no dynamic resolution (docs/wp89-gfx.md §6: the wasm32 twin
-// holds the scale at 1), where the native entry scales by frame time, so this
-// entry draws at a fixed backing size, PAGE_WIDTH by PAGE_HEIGHT, which the
-// gallery stretches to the window. The size is set in `start` alone, so a page
-// with dynamic resolution swaps only that.
+// The page scales the scene by frame time as the native entry does
+// (dynamicResolution, docs/wp89-gfx.md §6), from 960 by 540 down to
+// PAGE_MIN_SCALE of it, and the gallery stretches the frame to the window.
 import { App, runApp } from "nish/gfx"
 import {
   dioramaRunClock,
@@ -25,11 +23,12 @@ import { dioramaSize } from "../diorama-scene.ts"
 import { demoDefaultStyle, demoHeight, demoReset, demoStart, demoWidth } from "../harness.ts"
 import { hudSetup } from "../hud.ts"
 
-// The backing size the page draws at: a ninth of 960 by 540's pixels, a
-// frame SwiftShader draws in about 200 ms where 480 by 270 took 430
-// (docs/wp89-gfx.md §20).
-const PAGE_WIDTH: i32 = 320
-const PAGE_HEIGHT: i32 = 180
+// The size the page draws at a scale of 1, the native entry's, and the
+// least scale it drops to: 240 by 135, fewer pixels than the 320 by 180
+// SwiftShader drew in about 200 ms (docs/wp89-gfx.md §20).
+const PAGE_WIDTH: i32 = 960
+const PAGE_HEIGHT: i32 = 540
+const PAGE_MIN_SCALE: f64 = 0.25
 
 /** Makes the scene's shaders and target, then the style chain's, before the first frame. */
 export const setup = (): void => {
@@ -83,6 +82,8 @@ export const start = (): i32 => {
   app.scene = scene
   app.post = post
   app.title = "diorama"
+  app.dynamicResolution = true
+  app.minScale = PAGE_MIN_SCALE
   demoStart(PAGE_WIDTH, PAGE_HEIGHT)
   app.width = toI32(demoWidth())
   app.height = toI32(demoHeight())

@@ -14,8 +14,9 @@
 // <out>/index.html     web/index.html with a card per demo, each stating its
 //                      module's size raw and gzipped
 // <out>/nish/          nish/page/gfx and the file it imports, as they ship
-// <out>/manifest.json  each demo's sizes, the compiler's version, and a hash
-//                      of every input and every served file
+// <out>/manifest.json  each demo's sizes and a hash of every input and every
+//                      served file; not the compiler's version, which a
+//                      release bumps without rebuilding the gallery
 //
 // Each demo's size line is printed as the page states it. The output is
 // committed and generated: never edit it, rebuild. `--check` builds the whole
@@ -28,7 +29,15 @@
 // so where a module's bytes are the ones the manifest in --out records and
 // only this zlib's stream differs, the build keeps the recorded gzip figure
 // and says so on stderr: the page's figures move with the module, not with
-// the machine that rebuilt it.
+// the machine that rebuilt it. A kept figure must be within 3% of this zlib's
+// (Linux's and macOS's are within 1%), so a figure that matches no real
+// stream is refused; within that band the recorded one is trusted, as no
+// other zlib is at hand to check it against.
+//
+// The toolchain is not recorded: the modules are linked by scripts/build.sh
+// with the clang and wasm-ld on PATH (CI's ubuntu-latest and macos-latest
+// LLVM), and the check compares the bytes they write, so a toolchain that
+// writes other bytes fails --check rather than being named in the manifest.
 //
 // Swarm and terrain are not built: they run their simulation through
 // nish:parallel, which --profile wasm-host does not link (§20 records the
@@ -116,7 +125,8 @@ const gzipOf = (name, bytes) => {
     recorded?.outputs?.[`${name}.wasm`] !== sha256(bytes) ||
     !Number.isInteger(was?.gzip) ||
     typeof was?.gzipSha256 !== "string" ||
-    was.gzipSha256 === mine.gzipSha256
+    was.gzipSha256 === mine.gzipSha256 ||
+    Math.abs(was.gzip - mine.gzip) > mine.gzip * 0.03
   ) {
     return mine
   }
@@ -142,7 +152,8 @@ const sources = () => {
     }
     seen.add(file)
     const text = fs.readFileSync(file, "utf8")
-    for (const [, spec] of text.matchAll(/\bfrom\s+"([^"]+)"/g)) {
+    // `from "…"`, a side-effect `import "…"` and `import("…")`, in either quote.
+    for (const [, , spec] of text.matchAll(/\b(?:from|import)\s*\(?\s*(["'])([^"']+)\1/g)) {
       if (spec.startsWith("nish/")) {
         visit(path.join(root, "std", `${spec.slice("nish/".length)}.ts`))
       } else if (spec.startsWith(".")) {
@@ -245,7 +256,11 @@ const build = (dir) => {
   if (template.split(CARDS).length !== 2) {
     fail(`web/index.html must hold ${CARDS} once; update build.mjs to match`)
   }
-  const record = { compiler: run(nish, ["--version"]).trim(), demos: [], inputs: inputs() }
+  // No compiler version: the release bump moves VERSION and rebuilds only
+  // what its workflow names, so a version here would make every release's
+  // --check fail. The served bytes are compared whole, so a compiler that
+  // writes different bytes is caught without it.
+  const record = { demos: [], inputs: inputs() }
   for (const demo of DEMOS) {
     const ll = path.join(dir, `ll-${demo.name}`)
     fs.mkdirSync(ll)

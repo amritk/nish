@@ -341,10 +341,29 @@ and `tests/gfx/scale-window.ts` draw with it.
 | A `GFX_RUN_WAIT_EVENTS` app sleeps in `nishgfx_events_wait` with no timeout: at most 100 ms of CPU over 10 idle seconds. With the timeout set to 0 it spent 9,850 ms | `runApp`'s wait | "gfx: bench/gfx-idle: a waiting app spends at most 100 ms of CPU over 10 idle seconds" |
 | A frame of 10,000 sprites leaves no arena bytes behind, so a long game does not grow its arena a frame at a time | `SpriteBatch.end`, the frame's message buffer | "gfx: bench/gfx-sprites: a frame of 10,000 sprites leaves no arena bytes behind" |
 
-`std/gfx.wasm32.ts` reads none of S9's fields and holds the scale at 1:
-"gfx: std/gfx.wasm32.ts declares dynamicResolution, its bounds, sceneResizes,
-presentMode and refreshHz and never reads them" and "gfx: std/gfx.wasm32.ts holds scale
-at 1". The two bounds read only from the code are GFX-12; the refresh rate the
+`std/gfx.wasm32.ts` reads none of `sceneResizes`, `presentMode` and
+`refreshHz`: "gfx: std/gfx.wasm32.ts declares sceneResizes, presentMode and
+refreshHz and never reads them". Since S19 the page scales as the native loop
+does: the twin hands `dynamicResolution` and its bounds to the page through
+GFX_APP and draws a frame at the page's `frameScale()`, "gfx: std/gfx.wasm32.ts
+hands dynamicResolution and its bounds to the page through GFX_APP and reads
+them nowhere else" and "gfx: std/gfx.wasm32.ts draws a frame at the page's
+frameScale() under dynamicResolution and at 1 without it". The page's
+`ScaleController` is a port of `nish/gfx/scale`'s, and `createGfxLoop` drives
+it: "gfx: nish/page/gfx's createGfxLoop with dynamicResolution: 300 frames
+forced to 100 ms lower the scale below 1, and render's active sides follow
+it", "gfx: nish/page/gfx's createGfxLoop with dynamicResolution: the slowed
+scale is the one the frame wrote to GFX_APP for frameScale()" and "gfx:
+nish/page/gfx's createGfxLoop with dynamicResolution: 1200 frames forced to
+1 ms then raise it back to 1 at the full 960x540" each fail with the
+controller taken out of the loop. The loop times a frame to its
+`onSubmittedWorkDone` and keeps at most `framesInFlight` frames unsettled:
+"gfx: nish/page/gfx's createGfxLoop with workDone draws framesInFlight (2)
+frames on a queue that never finishes, then counts each later turn as a wait"
+draws all 10 turns with that gate removed. Its bounds are the same `minScale` and
+`maxScale` rules, held by `scaleBound`; no check replays tests/gfx/scale.ts's
+cases against the page's copy, so a drift between the two is GFX-12's kind:
+read only from the code. The two bounds read only from the code are GFX-12; the refresh rate the
 controller budgets against, and the sRGB check's reach, are GFX-13.
 
 ## The demo harness (S12)

@@ -441,8 +441,11 @@ reads `frameCpuMs()`, so a scene the GPU is slow to fill while the CPU is
 quick keeps its scale. The refresh interval is the display's:
 `app.refreshHz` is its rate, read when the loop starts and again when the
 window moves to another display, or 0 where the display reports none, and
-then the controller budgets against 60 Hz. In a browser the scale stays 1
-and `app.refreshHz` is 0.
+then the controller budgets against 60 Hz. In a browser the page runs the
+same controller: a frame's time runs from its start until the GPU reports its
+work done, the budget is 60 Hz's and `app.refreshHz` is 0, and at most
+`framesInFlight` frames are drawing at once, so a slow adapter lowers the
+scale after its first few frames rather than queueing frames at full size.
 
 `bench/gfx-sprites` draws 10,000 sprites a frame and `bench/gfx-idle` times a
 waiting app; [`bench/README.md`](https://github.com/amritk/nish/blob/main/bench/README.md#games-nishgfx) has

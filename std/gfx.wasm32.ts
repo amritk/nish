@@ -61,6 +61,14 @@ export const frameCpuMs = (): f64 => 0.0
 // GFX_APP's slot the page writes each frame's time into, before `update`:
 // runtime/page-gfx.mjs's APP_FRAME_TIME.
 const GFX_APP_FRAME_TIME: i32 = 9
+// GFX_APP's slots for dynamic resolution, the page's APP_DYNAMIC,
+// APP_MIN_SCALE, APP_MAX_SCALE and APP_SCALE: `runApp` writes the first three
+// and the page writes the scale it draws each frame at into the last, before
+// the frame's hooks run.
+const GFX_APP_DYNAMIC: i32 = 10
+const GFX_APP_MIN_SCALE: i32 = 11
+const GFX_APP_MAX_SCALE: i32 = 12
+const GFX_APP_SCALE: i32 = 13
 
 /**
  * The time from the start of the frame before this one to the start of this
@@ -75,12 +83,17 @@ const GFX_APP_FRAME_TIME: i32 = 9
 export const frameTimeMs = (): f64 => GFX_APP[GFX_APP_FRAME_TIME]
 
 /**
- * The scale the last frame was drawn at: the page always draws at the
- * canvas's size, so in the browser it is always 1, as `App.scale` is.
+ * The scale this frame is drawn at: under `dynamicResolution` the page
+ * draws the scene into the corner of its target that the scale sets and
+ * stretches that over the canvas, as the native loop does, so it falls
+ * below 1 while frames run slow. Without it the page draws at 1.
  *
- * @returns 1
+ * @returns the scale, above 0 and at most 1
  */
-export const frameScale = (): f64 => 1.0
+export const frameScale = (): f64 => {
+  const scale: f64 = GFX_APP[GFX_APP_SCALE]
+  return scale > 0.0 && scale <= 1.0 ? scale : 1.0
+}
 
 /**
  * How the window presents: the canvas presents itself, so in the browser it
@@ -138,11 +151,11 @@ export class App {
   fakeFrameMs: f64
   /** Offscreen, the last frame's RGBA bytes, `width * height * 4`, once `runApp` returns. */
   pixels: u8[]
-  /** The lowest scale dynamic resolution draws at natively: 0.5 by default. The page ignores it. */
+  /** The lowest scale dynamic resolution draws at: 0.5 by default. */
   minScale: f64
-  /** The highest scale dynamic resolution draws at natively: 1 by default. The page ignores it. */
+  /** The highest scale dynamic resolution draws at: 1 by default. */
   maxScale: f64
-  /** The scale the last frame was drawn at: always 1 in the browser. */
+  /** The scale the last frame was drawn at, under `runFrame`; the page's frames answer `frameScale()`. */
   scale: f64
   /** The display's refresh rate, which dynamic resolution budgets against: 0 here, where the page reports none. */
   refreshHz: f64
@@ -189,7 +202,7 @@ export class App {
   stepsRun: i32
   /** The turns that drew nothing and waited, under `GFX_RUN_WAIT_EVENTS`. */
   waits: i32
-  /** The times dynamic resolution remade its target for a new window size: always 0 in the browser. */
+  /** The times dynamic resolution remade its target for a new window size: always 0 in the browser, whose target is made once at the app's size. */
   sceneResizes: i32
   /** How the window presents natively, a `GFX_PRESENT_*` mode: always 0 in the browser, whose canvas presents itself. */
   presentMode: i32
@@ -200,9 +213,10 @@ export class App {
   /** Draw with no window, into a target read back into `pixels` after the last frame: for tests. */
   offscreen: boolean
   /**
-   * Natively, draw each frame at a scale its CPU time sets and stretch it
-   * over the window. The page ignores it: a browser build always draws at
-   * the canvas's size, and `scale` stays 1.
+   * Draw each frame at a scale its time sets and stretch it over the window.
+   * The page times a frame from its start to the GPU finishing its work, and
+   * scales only a game with a `scene` or `post` hook, whose scene it draws
+   * into a target of the app's size, the scale-1 ceiling.
    */
   dynamicResolution: boolean
 
@@ -258,6 +272,9 @@ const gfxStoreSettings = (app: App): void => {
   GFX_APP[GFX_APP_FULLSCREEN] = app.fullscreen ? 1.0 : 0.0
   GFX_APP[GFX_APP_WIDTH] = toF64(app.width)
   GFX_APP[GFX_APP_HEIGHT] = toF64(app.height)
+  GFX_APP[GFX_APP_DYNAMIC] = app.dynamicResolution ? 1.0 : 0.0
+  GFX_APP[GFX_APP_MIN_SCALE] = app.minScale
+  GFX_APP[GFX_APP_MAX_SCALE] = app.maxScale
   GFX_APP[GFX_APP_STARTED] = 1.0
 }
 
@@ -299,6 +316,7 @@ export const runFrame = (app: App, sched: FrameScheduler, nowMs: f64): i32 => {
   if (update !== null) {
     update(sched.clock.frameMs / 1000.0)
   }
+  app.scale = app.dynamicResolution ? frameScale() : 1.0
   gfxBeginFrame()
   const draw = app.draw
   draw(sched.clock.alpha)

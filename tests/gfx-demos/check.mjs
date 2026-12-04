@@ -51,6 +51,27 @@ check(
   checked.stdout
 )
 
+// A release bumps the compiler's version and does not rebuild the gallery, so
+// no compared byte may hold the version: a compiler that answers --version
+// with another one builds the same gallery.
+const faked = path.join(scratch, "nish-faked-version")
+fs.writeFileSync(
+  faked,
+  `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "nish 99.99.99"; exit 0; fi\nexec "${nish}" "$@"\n`,
+  { mode: 0o755 }
+)
+const fakedCheck = spawnSync(process.execPath, [build, "--check", "--nish", faked], { cwd: root, encoding: "utf8" })
+const version = spawnSync(nish, ["--version"], { encoding: "utf8" }).stdout.trim()
+const holdsVersion = fs
+  .readdirSync(out, { recursive: true })
+  .map((name) => path.join(out, name))
+  .filter((file) => fs.statSync(file).isFile() && fs.readFileSync(file, "latin1").includes(version))
+check(
+  "gfx-demos: no file in docs/site/demos holds the compiler's version, and a compiler answering --version with another one still finds it up to date",
+  checked.status === 0 && fakedCheck.status === 0 && version.length > 0 && holdsVersion.length === 0,
+  `${shown(fakedCheck)}\nversion: ${version}\nholding it: ${holdsVersion.join(", ")}`
+)
+
 // The twin: a build with one byte of a module changed, and a file the build
 // does not write, is refused, and the refusal names both.
 const tampered = path.join(scratch, "tampered")
@@ -306,17 +327,25 @@ if (adapter) {
   check("gfx-demos: Escape ends the page's demo and takes its canvas away", value.closed === true, detail)
 }
 
-// With no WebGPU the page says so, disables the cards, and a click fetches no module.
+// With no WebGPU the page says so, disables the cards, and a click fetches no
+// module. A disabled card's click runs nothing, so each card is enabled again
+// before it is clicked: the click reaches run(), and its adapter guard is what
+// keeps the module unfetched (startGfx fetches the module before it asks for
+// an adapter, so without the guard each click requests a .wasm).
 const NONE = `(async () => {
   const until = performance.now() + 5000;
   while (document.body.dataset.state === "idle" && performance.now() < until) await new Promise((r) => setTimeout(r, 20));
-  for (const card of document.querySelectorAll(".card")) card.click();
-  await new Promise((r) => setTimeout(r, 500));
+  const disabled = [...document.querySelectorAll(".card")].every((c) => c.disabled);
+  for (const card of document.querySelectorAll(".card")) {
+    card.disabled = false;
+    card.click();
+  }
+  await new Promise((r) => setTimeout(r, 1500));
   return {
     gpu: navigator.gpu === undefined ? "none" : String(await navigator.gpu.requestAdapter()),
     state: document.body.dataset.state,
     notice: document.getElementById("notice").textContent,
-    disabled: [...document.querySelectorAll(".card")].every((c) => c.disabled),
+    disabled,
     cards: document.querySelectorAll(".card").length,
     canvas: document.querySelector("#stage canvas") !== null,
   };
@@ -325,7 +354,7 @@ if (chromium !== null) {
   const none = await inChromium({ route, at: "/demos/", expression: NONE, webgpu: false, chromium })
   const value = none.value ?? {}
   check(
-    "gfx-demos: with no WebGPU the page says so, disables every card, and a click fetches no module",
+    "gfx-demos: with no WebGPU the page says so, disables every card, and a click on a card enabled again fetches no module",
     none.error === undefined &&
       value.gpu === "none" &&
       value.state === "no-webgpu" &&

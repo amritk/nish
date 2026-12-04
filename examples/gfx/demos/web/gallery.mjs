@@ -50,11 +50,16 @@ const NO_WEBGPU =
 /** Starts the demo `name` full-window. */
 const run = async (name) => {
   end()
+  // Taken before the adapter is awaited: a second click while it settles is
+  // a later start, and this one must not start a game beside it.
+  const mine = starts
   if (!(await adapter)) {
     say("no-webgpu", NO_WEBGPU)
     return
   }
-  const mine = starts
+  if (mine !== starts) {
+    return
+  }
   const canvas = document.createElement("canvas")
   canvas.setAttribute("aria-label", `the ${name} demo`)
   stage.prepend(canvas)

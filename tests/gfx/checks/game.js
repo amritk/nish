@@ -274,6 +274,97 @@ const loopChecks = (check) => {
   }
 }
 
+// GFX_APP's dynamic-resolution slots, as std/gfx.wasm32.ts numbers them.
+const APP_WIDTH = 7
+const APP_HEIGHT = 8
+const APP_DYNAMIC = 10
+const APP_MIN_SCALE = 11
+const APP_MAX_SCALE = 12
+const APP_SCALE = 13
+
+/**
+ * createGfxLoop's ScaleController over a fake module that asked for
+ * dynamic resolution: forced slow frames lower the scale and the active
+ * sides `render` gets, and a run of fast ones raises them back to 1. Each
+ * check fails with the controller taken out of the loop, which leaves the
+ * scale at 1.
+ */
+const scaleLoopChecks = (check) => {
+  const p = "gfx: nish/page/gfx's createGfxLoop with dynamicResolution"
+  const f = fakeGame()
+  const app = f.game.views().storage.GFX_APP
+  app[APP_WIDTH] = 960
+  app[APP_HEIGHT] = 540
+  app[APP_DYNAMIC] = 1
+  app[APP_MIN_SCALE] = 0.25
+  app[APP_MAX_SCALE] = 1
+  const storage = f.game.views().storage
+  storage.GFX_PASS_STATE = new Float64Array(32)
+  storage.GFX_PASS_BINDS = new Float64Array(16)
+  storage.GFX_PASS_PENDING = new Float64Array(256)
+  storage.GFX_PASS_COMMANDS = new Float64Array(0)
+  const sides = []
+  let ms = 100
+  const loop = createGfxLoop({
+    ...f,
+    hooks: true,
+    frameMs: () => ms,
+    render: (_s, _part, active) => sides.push(active),
+  })
+  let t = 0
+  const run = (frames) => {
+    for (let i = 0; i < frames; i++) {
+      f.tick(t)
+      t += STEP
+    }
+  }
+  run(300)
+  const slow = loop.controller?.scale ?? 1
+  const slowSide = sides.at(-1)
+  const slowApp = app[APP_SCALE]
+  check(
+    `${p}: 300 frames forced to 100 ms lower the scale below 1, and render's active sides follow it`,
+    slow < 1 && slow >= 0.25 && slowSide.width === Math.floor(960 * slow) && slowSide.height === Math.floor(540 * slow),
+    JSON.stringify({ slow, slowSide })
+  )
+  check(
+    `${p}: the slowed scale is the one the frame wrote to GFX_APP for frameScale()`,
+    slow < 1 && slowApp === slow,
+    JSON.stringify({ slow, slowApp })
+  )
+  ms = 1
+  run(1200)
+  const fast = loop.controller?.scale ?? 1
+  const fastSide = sides.at(-1)
+  check(
+    `${p}: 1200 frames forced to 1 ms then raise it back to 1 at the full 960x540`,
+    slow < 1 && fast === 1 && fastSide.width === 960 && fastSide.height === 540 && app[APP_SCALE] === 1,
+    JSON.stringify({ slow, fast, fastSide })
+  )
+  loop.stop()
+
+  // A queue that never finishes: the loop hands it framesInFlight frames and
+  // then waits, rather than piling frames on a GPU that has not drawn them.
+  const g = fakeGame()
+  let asked = 0
+  const held = createGfxLoop({
+    ...g,
+    workDone: () => {
+      asked++
+      return new Promise(() => {})
+    },
+  })
+  for (let i = 0; i < 10; i++) {
+    g.tick(i * STEP)
+  }
+  check(
+    "gfx: nish/page/gfx's createGfxLoop with workDone draws framesInFlight (2) frames on a queue that never finishes, then counts each later turn as a wait",
+    held.stats.frames === 2 && held.stats.waits === 8 && g.counts.draws === 2 && asked === 2,
+    JSON.stringify({ stats: held.stats, draws: g.counts.draws, asked })
+  )
+  held.stop()
+}
+
 /** runtime/page-gfx.d.ts against a page using its exports, and the package that ships it. */
 const typeChecks = ({ check, shown, root, buildDir }) => {
   const dir = path.join(buildDir, "page-gfx")
@@ -908,6 +999,7 @@ export default (helpers) => {
   boundsChecks(helpers)
   pageBoundsChecks(helpers.check)
   loopChecks(helpers.check)
+  scaleLoopChecks(helpers.check)
   typeChecks(helpers)
   nativeChecks(helpers)
   browserChecks(helpers)

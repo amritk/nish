@@ -6,15 +6,15 @@
 // hooks nish/page/gfx calls by name. Keys 1 to 4, a mouse drag and a touch
 // reach raymarchInput as they do natively.
 //
-// The page has no dynamic resolution (docs/wp89-gfx.md §6: the wasm32 twin
-// holds the scale at 1), so this entry draws at a fixed backing size,
-// PAGE_WIDTH by PAGE_HEIGHT, which the gallery stretches to the window, and
-// steps the preset by frame time in its place: every WINDOW frames it lowers
-// the preset while the window's median frame misses SLOW_MS and raises it,
-// never past the last preset it lowered from, while the median is under
-// FAST_MS. A key 1 to 4 ends the automatic preset. The size is set in
-// `start` alone, so a page with dynamic resolution swaps only that.
-import { App, frameTimeMs, runApp } from "nish/gfx"
+// The page scales the scene by frame time as the native entry does
+// (dynamicResolution, docs/wp89-gfx.md §6), from 960 by 540 down to
+// PAGE_MIN_SCALE of it, and the gallery stretches the frame to the window.
+// Once the scale is at that floor and frames still run slow, this entry
+// steps the preset as well: every WINDOW frames at the floor it lowers the
+// preset while the window's median frame misses SLOW_MS and raises it, never
+// past the last preset it lowered from, while the median is under FAST_MS. A
+// key 1 to 4 ends the automatic preset.
+import { App, frameScale, frameTimeMs, runApp } from "nish/gfx"
 import { gfxReadInput } from "nish/gfx/input"
 import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
 import { chainDepthInAlpha, chainPost, chainSetup } from "../chain.ts"
@@ -40,9 +40,11 @@ import {
   raymarchSetup,
 } from "../raymarch-scene.ts"
 
-// The backing size the page draws at, a quarter of 960 by 540's pixels.
-const PAGE_WIDTH: i32 = 480
-const PAGE_HEIGHT: i32 = 270
+// The size the page draws at a scale of 1, the native entry's, and the
+// least scale it drops to: 240 by 135, a sixteenth of the pixels.
+const PAGE_WIDTH: i32 = 960
+const PAGE_HEIGHT: i32 = 540
+const PAGE_MIN_SCALE: f64 = 0.25
 
 // The automatic preset: the frames a window holds, the median frame that
 // lowers the preset (a 60 Hz frame and a quarter) and the one that raises it.
@@ -83,7 +85,7 @@ const windowMedian = (): f64 => {
   return 0.0
 }
 
-/** Takes the last frame's time into the window and, once it is full, steps the preset by its median. */
+/** Takes the last frame's time into the window while the scale is at its floor and, once the window is full, steps the preset by its median. */
 const autoPreset = (): void => {
   if (AUTO[AUTO_OFF] !== 0.0) {
     return
@@ -93,7 +95,8 @@ const autoPreset = (): void => {
     return
   }
   const ms: f64 = frameTimeMs()
-  if (!(ms > 0.0)) {
+  if (!(ms > 0.0) || frameScale() > PAGE_MIN_SCALE) {
+    AUTO[AUTO_FILL] = 0.0
     return
   }
   const fill: i32 = toI32(AUTO[AUTO_FILL])
@@ -182,6 +185,8 @@ export const start = (): i32 => {
   app.scene = scene
   app.post = post
   app.title = "raymarch"
+  app.dynamicResolution = true
+  app.minScale = PAGE_MIN_SCALE
   demoStart(PAGE_WIDTH, PAGE_HEIGHT)
   app.width = toI32(demoWidth())
   app.height = toI32(demoHeight())
