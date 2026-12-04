@@ -1538,6 +1538,8 @@ const failureExpect = () =>
     ["tests/cases/panics_expect.ts", ["panics_expect.ll"]],
     ["tests/cases/res_unwrap.ts", ["res_unwrap.ll"]],
     ["tests/cases/res_void.ts", ["res_void.ll"]],
+    // a wasm32 program, compared only under --no-sidecars
+    ["tests/link/ffi_handle_owned/main.ts", ["main.ll"]],
   ]
     .flatMap(([program, files]) =>
       files.map((file) => ({
