@@ -963,8 +963,9 @@ signed-distance function. The scene and the demo are original.
   frame's scale draws, while `gfxPassWidth()` reports the whole target. So
   a pass's `p.xy / u[0].xy` runs from 0 to the scale and reads the corner
   the scene drew. Ink at `--scale 0.5` differed from the `--scale 1` frame
-  by at most 18 a channel in the recorded run on Linux (lavapipe); the
-  check allows 40. Scaling the chain's coordinates by `gfxPassScale()` would
+  by at most 34 a channel in the recorded run on Linux (lavapipe), the
+  far arch's thin pillars against the sun-lit sky losing their detail; the
+  check allows 60, and its two mutants moved a cell by 119 and 148. Scaling the chain's coordinates by `gfxPassScale()` would
   apply the scale twice; a mutant that does so misses the frame.
 - **The checks.** `tests/gfx/checks/raymarch.js`: the native frame at
   320x180, `--time 2` and `--scale 1`, read back as a 16 by 9 grid of cell
@@ -975,7 +976,7 @@ signed-distance function. The scene and the demo are original.
   thick must miss the golden; an out-of-range, malformed or missing `--scale` or
   `--preset` exits 2, and a build with the preset's range check gone draws
   at `--preset 5`; ink at `--scale 0.5` must match the run's `--scale 1`
-  ink grid within 40 (half against full resolution, not GPU against GPU,
+  ink grid within 60 (half against full resolution, not GPU against GPU,
   so not the styles' 3), while a build with the scene's scale dropped, and
   one whose chain passes scale their size by `gfxPassScale()`, must each
   miss it; 600 frames with the HUD under scripted input pick a preset by

@@ -55,12 +55,13 @@ const DRAW_ARENA_BYTES = 48
 const MUTANT = ["let fog = 1.0 - exp(-0.0012 * t * t);", "let fog = 1.0 - exp(-0.012 * t * t);"]
 
 // How far a cell of the --scale 0.5 ink frame may differ from the scale-1
-// one. It is 40 rather than the styles' 3 because it compares a
+// one. It is 60 rather than the styles' 3 because it compares a
 // half-resolution render against a full-resolution one in the same run, not
 // one GPU against another: half the rays and a quarter of the outline pixels
-// moved a cell's mean by at most 18 in the recorded run on Linux (lavapipe).
-// The two mutants below moved one by 124 and 140 there, three times this.
-const SCALE_TOLERANCE = 40
+// moved a cell's mean by at most 34 in the recorded run on Linux (lavapipe),
+// the far arch's thin pillars against the sun-lit sky losing their detail.
+// The two mutants below moved one by 119 and 148 there, twice this.
+const SCALE_TOLERANCE = 60
 
 // The largest channel difference between two grids' cells, or why they
 // cannot be compared, printed beside the checks so a run on any GPU shows

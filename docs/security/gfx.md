@@ -597,8 +597,8 @@ scale 1") with a fog mutant that must miss it, its unstyled golden ("gfx:
 examples/gfx/demos/raymarch.ts --style none reads back as
 tests/gfx/grids/raymarch-none.txt"), its ink frame under dynamic
 resolution ("gfx: examples/gfx/demos/raymarch.ts's ink frame at --scale 0.5
-matches its --scale 1 frame in this run within 40"; the recorded run on
-Linux (lavapipe) differed by at most 18) with two mutants that must miss it, and the browser's draw of
+matches its --scale 1 frame in this run within 60"; the recorded run on
+Linux (lavapipe) differed by at most 34, its mutants by 119 and 148) with two mutants that must miss it, and the browser's draw of
 `tests/gfx/raymarch-page.ts`, styled in ink through `chain.ts` ("gfx: in the
 browser, tests/gfx/raymarch-page.ts's wasm32 ink frame reads back as
 tests/gfx/grids/raymarch.txt, the native ink golden").
