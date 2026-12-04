@@ -40290,6 +40290,21 @@ server.on("exit", (code, sig) => {
         fcWhy(r)
       )
     }
+    // `queued`: a wait with requests already queued (timeout 0) does not hold
+    // its turn for a 300 ms window. Without `&& timeout !== 0` in
+    // HttpServer.wait, the one new request is a batch of 1 and the wait takes
+    // the window.
+    const fcQ = fcRun("queued")
+    const fcQName = "net_ring: an HttpServer with minEvents 64 and maxWaitUs 300000 does not hold a wait that has requests queued"
+    if (fcQ !== null && fcQ.status === 2) {
+      skip(`${fcQName}: the kernel refused rings`)
+    } else {
+      check(
+        fcQName,
+        fcQ !== null && fcQ.status === 0 && fcQ.stdout.includes("queued: a wait with requests queued did not hold its turn"),
+        fcWhy(fcQ)
+      )
+    }
     const fcPlain = fcRun("plain")
     const fcBatch = fcRun("batch")
     const fcName = "net_ring: an HttpServer with minEvents 64 and maxWaitUs 300000 holds a lone request for its window and answers 16 requests as the default limits do"

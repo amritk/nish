@@ -12,10 +12,14 @@
 // answer every client read. The first request arrives alone: `plain` must
 // take it in under 200 ms, and `batch`, whose window cannot fill with 64 pairs
 // and whose bound is 300 ms, must hold the turn that takes it for at least
-// 250 ms, so a gate or a bound removed from `listenHttp1`'s wait fails it.
-// The answers must all be one byte string, and the section compares the
-// line of `plain` with the line of `batch`. Exit 2 says the kernel refused
-// rings.
+// 250 ms and under 1,500 ms, so a gate removed, or a bound ignored or
+// widened, fails it. The answers must all be one byte string, and the section
+// compares the line of `plain` with the line of `batch`.
+//
+// `queued`: with requests already queued, the next wait must not hold its turn
+// for the window (under 150 ms).
+//
+// Exit 2 says the kernel refused rings.
 import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-server"
 import { Http1Config } from "nish/net/http1-server"
 import { Router, RouterLimits } from "nish/net/router"
@@ -137,8 +141,8 @@ const serve = (batched: boolean): i32 => {
     console.log(`plain: the first request took ${held} ms to reach the server`)
     return 1
   }
-  if (batched && held < 250) {
-    console.log(`batch: the first request reached the server in ${held} ms, so no window of 300 ms held a turn`)
+  if (batched && (held < 250 || held >= 1500)) {
+    console.log(`batch: the first request reached the server in ${held} ms, not within the window of 300 ms`)
     return 1
   }
 
@@ -187,6 +191,85 @@ const serve = (batched: boolean): i32 => {
   return 0
 }
 
+/**
+ * `queued`: `minEvents` 64 and `maxWaitUs` 300,000, with requests already
+ * queued (`take` leaves some), then one new request: the next `wait` has
+ * work in hand (timeout 0), so it must not hold its turn for the window
+ * (the guide's "never holds"), and returns in under 150 ms.
+ */
+const queued = (): i32 => {
+  const listener: i32 = tcpListenFlags("127.0.0.1", 0, 1024, NET_LISTEN_RING)
+  const state: i32 = netRingState()
+  if (listener < 0 || state < 0) {
+    console.log(`rings refused: ${state}`)
+    return 2
+  }
+  const limits = new HttpServerLimits()
+  limits.minEvents = 64
+  limits.maxWaitUs = 300000
+  const router = new Router(new RouterLimits())
+  const ROOT: i32 = router.add("GET", "/")
+  const server = new HttpServer(limits, router)
+  const port: i32 = netLocalPort(listener)
+  server.listenHttp1(listener, new Http1Config(), 64)
+  const addr: u8[] = new Array<u8>(18)
+  netAddress(addr, "127.0.0.1", port)
+  const request: u8[] = bytes(REQUEST)
+  const buf: u8[] = new Array<u8>(4096)
+  const clients: Client[] = []
+  const deadline: i64 = monotonicNanos() + PATIENCE
+  for (let k: i32 = 0; k < 4; k++) {
+    const c = new Client()
+    c.fd = tcpConnect(addr)
+    clients.push(c)
+  }
+  // Send all four, then wait until the server holds more than one.
+  let stage: i32 = 0
+  while (stage === 0 && monotonicNanos() < deadline) {
+    for (const c of clients) {
+      step(c, request, buf)
+    }
+    server.wait(50)
+    stage = server.ready() ? 1 : 0
+  }
+  if (stage === 0) {
+    console.log("no request reached the server")
+    return 1
+  }
+  // Let the rest land, taking none, so more than one is queued.
+  const settle: i64 = monotonicNanos() + 100 * NANOS_PER_MS
+  while (monotonicNanos() < settle) {
+    server.wait(0)
+  }
+  const one: HttpServerRequest = server.take()
+  if (one.route === ROOT) {
+    server.empty(one, 200)
+  } else {
+    server.refuse(one)
+  }
+  if (!server.ready()) {
+    console.log("setup: no request is left queued after one take")
+    return 1
+  }
+  // One new request, then a wait with work already queued.
+  const fresh = new Client()
+  fresh.fd = tcpConnect(addr)
+  clients.push(fresh)
+  const lull: i64 = monotonicNanos() + 30 * NANOS_PER_MS
+  while (monotonicNanos() < lull) {
+    step(fresh, request, buf)
+  }
+  const began: i64 = monotonicNanos()
+  server.wait(2000)
+  const took: i64 = (monotonicNanos() - began) / NANOS_PER_MS
+  if (took >= 150) {
+    console.log(`queued: a wait with requests already queued took ${took} ms`)
+    return 1
+  }
+  console.log("queued: a wait with requests queued did not hold its turn")
+  return 0
+}
+
 export const main = (): i32 => {
   const mode: string = process.argv.length >= 2 ? process.argv[1] : "plain"
   if (mode === "minzero") {
@@ -197,6 +280,8 @@ export const main = (): i32 => {
     const limits = new HttpServerLimits()
     limits.maxWaitUs = 1000001
     bare(limits)
+  } else if (mode === "queued") {
+    return queued()
   } else {
     return serve(mode === "batch")
   }

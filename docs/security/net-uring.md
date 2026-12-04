@@ -113,7 +113,7 @@ reproduced, and the send pool explains at most about 6 MB of its 20
 (NURING-59, open, untested). A batch window's slice summed in `int`
 overflowed at a `maxWaitMs` near `INT32_MAX` into a negative, unbounded
 `poll(2)` timeout (NURING-60, fixed).
-Sixty findings (NURING-1 to NURING-60): thirty fixed, five open
+Sixty-one findings (NURING-1 to NURING-61): thirty-one fixed, five open
 (NURING-12, NURING-13, NURING-44, NURING-58, NURING-59), twenty-five decided. The
 kernel's own io_uring flaws that S1's operations reach, and the kernels that
 fix them, are under "The kernel's record" below.

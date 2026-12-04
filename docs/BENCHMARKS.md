@@ -4516,7 +4516,7 @@ The box is an Intel Xeon @ 2.30GHz, 4 vCPUs, 15.7 GiB, kernel 6.18.44, with the 
 | 400,000 offered | ring-batch@32/200 | 4.52 | 0.094 | 0.000 | 4.672 | 8.128 | 4.703 |
 | 400,000 offered | epoll | 4.25 | n/a | 0.000 | 4.000 | 8.128 | 4.113 |
 
-**Saturation.** At 400,000 offered every ring design read 4.52 to 5.37 µs a request, a spread of 0.85 µs, against a ring/ring-copy gap of 0.59 µs (5.37 against 4.78). The table does not print the rate answered or the sends starved, so neither is claimed. At saturation a turn always finds work, so no design sleeps (0.000), and the window's code never runs.
+**Saturation.** At 400,000 offered every ring design read 4.52 to 5.37 µs a request, a spread of 0.85 µs, against a ring/ring-copy gap of 0.59 µs (5.37 against 4.78). The table does not print the rate answered or the sends starved, so neither is claimed. At 400,000 every design's sleeps a request reads 0.000, so none blocked at the precision printed; the table does not say whether a window was entered.
 
 **A second run at 100,000**, with `req_win`, with the bench code of this section's commit, the squash commit of the pull request that added it:
 
@@ -4533,7 +4533,7 @@ The box is an Intel Xeon @ 2.30GHz, 4 vCPUs, 15.7 GiB, kernel 6.18.44, with the 
 
 **What the runs show:**
 - **Plain `pollWait` did not move.** ring and ref are 7.70 and 7.67 µs a request at 100,000 and 9.33 and 8.67 at 10,000. The second gap is inside that rate's ring/ring-copy band of 10.7%. Their enters a request match: 1.494 and 1.494, 1.340 and 1.328.
-- **At a 1 ms window the runs do not agree on which runtime is cheaper.** ring-batch@32/1000 read 5.74 against ref-batch's 4.13 in the first run, 39% above it and past the ring/ring-copy band of 10.7% at 10,000 (that rate's, the table's widest), and 4.88 against 5.43 in the second, 10% below it. The sign reverses, so these runs do not say which is cheaper. Single rounds of one design ranged from 3.97 to 6.99 across the two runs. The new window ends once 32 pairs are in rather than at the end of its 1 ms slice, so a window carries fewer requests (109.7 against 241.5) and the mean latency falls (0.692 against 0.963 ms; 0.823 against 0.831 in the first run).
+- **At a 1 ms window the runs do not agree on which runtime is cheaper.** ring-batch@32/1000 read 5.74 against ref-batch's 4.13 in the first run, 39% above it and past the ring/ring-copy bands of 10.7% at 10,000, 0.3% at 100,000 and 11.0% at 400,000, and 4.88 against 5.43 in the second, 10% below it. The sign reverses, so these runs do not say which is cheaper. The new window ends once 32 pairs are in rather than at the end of its 1 ms slice, so a window carries fewer requests (109.7 against 241.5) and the mean latency falls (0.692 against 0.963 ms; 0.823 against 0.831 in the first run).
 - **A window under a millisecond is what `pollWaitBatchUs` adds.** At 100,000, 32/200 cut the CPU a request by 21.6% against ring (6.04 against 7.70) and the sleeps a request by 79% (0.028 against 0.133), at a p50 of 0.332 ms against 0.041. The old runtime cannot express it: it rounds 200 µs up to 1 ms.
 - **At 10,000 a window the load cannot fill costs CPU.** 32/200 read 19.17 against ring's 9.33. The window sleeps in 200 µs enters and blocks 0.536 times a request (about one in two requests) and enters the ring 2.367 times a request, against 0.132 blocks a request (about one in seven or eight) and 1.340 enters with no window. That is why `minEvents` 1 and `maxWaitUs` 0 are the defaults, and why the guide says to set them only on a busy server.
 
