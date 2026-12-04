@@ -262,7 +262,7 @@ export const attractParticles = (ps: f32[], count: i32, u: Float32Array): void =
   }
 }
 
-/** The WGSL's `atan2`, in f32. */
+/** The WGSL's `atan2`, in f32, with the kernel's 0 for a still particle (0, 0). */
 const atan2F = (y: f32, x: f32): f32 => toF32(Math.atan2(toF64(y), toF64(x)))
 
 /** The WGSL's `sqrt`, in f32. */

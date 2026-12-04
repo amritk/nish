@@ -489,7 +489,10 @@ fn splat(@builtin(global_invocation_id) id: vec3<u32>) {
   let x = min(u32(fx), u32(w) - 1u);
   let y = min(u32(fy), u32(h) - 1u);
   let speed = clamp(length(p.vel.xy) * u[1].w, 0.0, 1.0);
-  let hue = atan2(p.vel.y, p.vel.x) * 0.15915494 + u[1].z;
+  // A respawned particle stands still, and WGSL leaves atan2(0, 0) to the
+  // device: a still particle takes the frame's base hue, as the reference does.
+  let moving = any(p.vel.xy != vec2<f32>(0.0));
+  let hue = select(0.0, atan2(p.vel.y, p.vel.x), moving) * 0.15915494 + u[1].z;
   let colour = clamp(palette(hue) * (0.3 + 0.7 * speed), vec3<f32>(0.0), vec3<f32>(1.0));
   let s = u[0].y;
   let at = (y * u32(w) + x) * ${SPLAT_WORDS}u;
@@ -615,7 +618,10 @@ ${PALETTE_WGSL}@vertex fn vs(@builtin(vertex_index) v: u32, @builtin(instance_in
   let q = corners[v];
   let centre = p.pos.xy * u[1].xy;
   let speed = clamp(length(p.vel.xy) * u[1].w, 0.0, 1.0);
-  let hue = atan2(p.vel.y, p.vel.x) * 0.15915494 + u[1].z;
+  // A respawned particle stands still, and WGSL leaves atan2(0, 0) to the
+  // device: a still particle takes the frame's base hue, as the reference does.
+  let moving = any(p.vel.xy != vec2<f32>(0.0));
+  let hue = select(0.0, atan2(p.vel.y, p.vel.x), moving) * 0.15915494 + u[1].z;
   var out: Out;
   out.pos = vec4<f32>(centre + q * u[0].xy, 0.0, 1.0);
   out.q = q;
