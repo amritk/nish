@@ -908,21 +908,39 @@ signed-distance function. The scene and the demo are original.
   hash of its cell (no `sin` hash, so lavapipe and Metal agree). Smooth
   minimums join the pillars and walls to the floor and the roof to its
   pillars. A sun circling with the clock lights it with soft shadows, five
-  ambient-occlusion samples, floor reflections with a Fresnel term, fog and
-  a filmic tone curve; alpha is the ray's distance over the far plane, 1 for
-  the sky.
+  ambient-occlusion samples and floor reflections with a Fresnel term; alpha
+  is the ray's distance over the far plane, 1 for the sky.
+- **The look (S14b).** The sky carries a glow and a halo around the sun
+  (powers of its cosine to the ray) and a hard-edged disc. The fog is
+  inscattered: its colour runs from a cool grey away from the sun to the
+  sun's warm one toward it, and a height fog, integrated in closed form along
+  the ray over a density falling off with height, thickens it near the
+  floor. The march keeps its closest approach to the gilt balls, one `min` a
+  step, so each march's miss distance gives an edge glow with no second march.
+  `tone()` follows the filmic curve with
+  a warm/teal split by luminance, a vignette and an interleaved-gradient
+  dither of half a level; it reads only the colour, so alpha, the ink's
+  depth, is as before.
 - **A frame.** One 16-float `gfxUniform` write and one `gfxDraw(shader, 3)`
   into `GFX_TARGET_SCENE` in the `scene` hook, presented in `post`; one
   shader, no target of its own. Every number lives in the module's typed
-  arrays, so under scripted keys, mouse drags and touch drags (`--drive`)
-  the step, scene and post hooks each hold 0 arena bytes at their end
+  arrays, so under scripted keys, mouse drags and touch drags (`--drive`, a
+  12-step cycle: a key press and release, a mouse press, three moves and a
+  release, a touch press, three moves and a release) the step, scene and
+  post hooks each hold 0 arena bytes at their end
   (`--held`), a draw more than 0 and at most 48 with the HUD, and a frame
   leaves none behind; std's `gfxReadInput` record is freed by the loop
   each frame (1440 bytes a step in the recorded run, a printed figure no
   check asserts).
-- **The camera and the presets.** A closed Catmull-Rom spline of 13 points
-  through the arches and over the roofs, 3 seconds a segment; a mouse drag
-  or the first touch adds yaw and pitch, which ease back on release. Keys 1
+- **The camera and the presets.** A closed Catmull-Rom spline of 13 points:
+  from the corridor's start low over the mirrored floor through the arches
+  (2 seconds a segment), up to the roofs, slowly across them (5 seconds a
+  segment), and back down; its segments take their own seconds
+  (`SEGMENTS`). The camera banks into a turn by 0.55 of the heading's change
+  over the next 0.4 of a segment, at most 0.4 radians either way, and the
+  shader rolls its basis by that angle (`u[0].z`). `--time 2` stands at the
+  first arch, low over the floor. A mouse drag or the first touch adds yaw
+  and pitch, which ease back on release. Keys 1
   to 4 (and `--preset`) pick 48, 80, 128 or 200 march steps with 8, 16, 24
   or 48 shadow samples and 0, 1, 1 or 2 bounces; 3 is the default.
 - **Resolution.** The demo sets `dynamicResolution`, so S9's controller
@@ -945,9 +963,13 @@ signed-distance function. The scene and the demo are original.
   frame's scale draws, while `gfxPassWidth()` reports the whole target. So
   a pass's `p.xy / u[0].xy` runs from 0 to the scale and reads the corner
   the scene drew. Ink at `--scale 0.5` differed from the `--scale 1` frame
-  by at most 18 a channel in the recorded run on Linux (lavapipe); the
-  check allows 40. Scaling the chain's coordinates by `gfxPassScale()` would
-  apply the scale twice; a mutant that does so misses the frame.
+  by at most 34 a channel in the recorded runs on Linux (lavapipe) and
+  macOS (Metal) CI, in column 8, rows 3-4: the far arch's thin pillars
+  against the sun-lit sky losing their detail, with every other cell
+  within 16. The check's tolerance went from 40 to 60 for that margin; its
+  two mutants moved a cell by 119 and 148. Scaling the chain's coordinates
+  by `gfxPassScale()` would apply the scale twice; a mutant that does so
+  misses the frame.
 - **The checks.** `tests/gfx/checks/raymarch.js`: the native frame at
   320x180, `--time 2` and `--scale 1`, read back as a 16 by 9 grid of cell
   means and matched within 3 a channel against `tests/gfx/grids/raymarch.txt`
@@ -957,11 +979,16 @@ signed-distance function. The scene and the demo are original.
   thick must miss the golden; an out-of-range, malformed or missing `--scale` or
   `--preset` exits 2, and a build with the preset's range check gone draws
   at `--preset 5`; ink at `--scale 0.5` must match the run's `--scale 1`
-  ink grid within 40 (half against full resolution, not GPU against GPU,
+  ink grid within 60 (half against full resolution, not GPU against GPU,
   so not the styles' 3), while a build with the scene's scale dropped, and
   one whose chain passes scale their size by `gfxPassScale()`, must each
-  miss it; 600 frames with the HUD under scripted input read key events,
-  mouse events and a touch, leave no arena bytes behind, hold more than 0
+  miss it; 600 frames with the HUD under scripted input pick a preset by
+  key, start a mouse drag and turn the view by touch, each counted by
+  `raymarchCount` in the `raymarchInput` branch that does it (a touch only
+  in the step that turns the view, not the one that sets it down; builds
+  whose keys pick no preset, whose left press starts no drag or whose held
+  touch turns nothing must read events and count 0 of that path), leave no arena
+  bytes behind, hold more than 0
   and at most 48 a draw and 0 at the end of each hook, while a build with
   a second `SpriteBatch` and `Camera2D` must hold more than 48 a draw and
   builds whose step, scene or post hook makes a string list more than 0
