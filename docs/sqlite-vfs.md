@@ -11,29 +11,56 @@ wal-index then lives in heap memory and no `-shm` file is made.
 This note records what `unix-excl` does when it is reached through
 `openDatabase`, what it costs and saves, and the decision.
 
-**Decision: offer it as an opt-in, through the route `openDatabase` already
-has; do not make it the default and add no flag.** A program that owns its
-database file alone can open it as `file:<path>?vfs=unix-excl` with
-`OPEN_URI`. A program whose file another process reads keeps the default.
+**Decision: offer it as an opt-in, and keep the default.** A program that
+owns its database file alone opens it with `openDatabase(path, flags,
+"unix-excl")`, or as `file:<path>?vfs=unix-excl` with `OPEN_URI`. A program
+whose file another process reads keeps the default.
 
-## The route
+The first decision added no parameter and left the URI as the only route. The
+parameter came later, so that a program asks for the VFS in a typed argument
+that refuses a name outside SQLite's own unix VFSes, rather than in a string
+it builds and percent-encodes.
 
-`openDatabase(name, flags)` passes `flags` to `sqlite3_open_v2` with only
-`SQLITE_OPEN_EXRESCODE` added (`nishsqlite_open` in
-`runtime/sqlite/nish-sqlite.c`). With `OPEN_URI` in `flags`, SQLite reads
-`name` as a URI, and its `vfs=` parameter picks the VFS:
+## The routes
+
+`openDatabase(path, flags, vfs = "")` passes `flags` to `sqlite3_open_v2`
+with only `SQLITE_OPEN_EXRESCODE` added, and `vfs` as its VFS name
+(`nishsqlite_open` in `runtime/sqlite/nish-sqlite.c`):
+
+```ts
+const db = openDatabase("app.db", OPEN_READWRITE | OPEN_CREATE, "unix-excl");
+```
+
+`vfs` takes `""` or `unix` (both the default), `unix-excl`, `unix-dotfile` or
+`unix-none`: the four VFSes SQLite's `os_unix.c` registers on every Unix
+build. The adapter refuses any other name with `SQLITE_MISUSE` and "openDatabase
+takes unix, unix-excl, unix-dotfile or unix-none, not <name>" before it calls
+SQLite, whether SQLite knows the name (`memdb`, Darwin's other locking styles,
+a VFS the program registers itself) or not. The
+match is exact, so `UNIX-EXCL` is refused too.
+
+The URI route still works, and reaches any VFS SQLite has. With `OPEN_URI` in
+`flags`, SQLite reads `path` as a URI, and its `vfs=` parameter picks the VFS
+and wins over the argument, as `sqlite3_open_v2` has it:
 
 ```ts
 const db = openDatabase("file:app.db?vfs=unix-excl", OPEN_READWRITE | OPEN_CREATE | OPEN_URI);
 ```
 
-Nothing in `std/sqlite.ts` or the adapter changes. A path with `?` or `#` in
-it is percent-encoded in the URI (`%3F`, `%23`), as `bench/sqlite/run.mjs`
-does. A VFS name SQLite does not know fails the open with `SQLITE_ERROR` and
-"no such vfs: <name>" (`tests/link/std_sqlite_vfs_wasi`).
+A path with `?` or `#` in it is percent-encoded in the URI (`%3F`, `%23`), as
+`bench/sqlite/run.mjs` does. A VFS name SQLite does not know fails a URI open
+with `SQLITE_ERROR` and "no such vfs: <name>" (`tests/link/std_sqlite_vfs_wasi`).
 
-A new open flag was considered and not added: it would name the same thing the
-URI names, and the URI also reaches the other VFSes SQLite is built with.
+A new open flag was considered and not added: a flag would carry one VFS, where
+the parameter names any of the four.
+
+### The other two names
+
+`unix-dotfile` locks with a `<path>.lock` directory instead of record locks;
+`unix-none` takes no lock at all. On either, `PRAGMA journal_mode=WAL`
+answers `delete` and leaves the file in rollback mode unless
+`PRAGMA locking_mode=EXCLUSIVE` came first; with it, it answers `wal`. That was observed
+by hand with a scratch program on this branch; no check pins it.
 
 ## What it does
 
@@ -43,12 +70,20 @@ Each fact is pinned by a test; the test names are the `tests/run.js` checks.
 | --- | --- |
 | In WAL mode no `-shm` file is made; the `-wal` file is. The default VFS on the same file makes both. | `link/std_sqlite_excl: exits with 0 and stdout matches expected.out` |
 | A second process that opens the file (on the default VFS) and reads is refused with `SQLITE_BUSY` while the first holds it open. On the default VFS the same read succeeds. | the same check; the child's answer is its exit status |
+| `openDatabase(path, flags, "unix-excl")` behaves as the URI does: the same `-wal`, no `-shm`, the same refusal. | the same check, its `option:` lines |
+| `vfs` names other than the four are refused with `SQLITE_MISUSE` and the message above, whether SQLite knows them (`memdb`) or not (`nope`), and in another case (`UNIX-EXCL`); `unix` opens. | the same check, its `vfs` lines |
+| A connection on another VFS in the same process can release `unix-excl`'s lock. In `journal_mode=DELETE`, a default-VFS connection that reads and closes drops it, and a second process then reads the file. In WAL the `unix-excl` connection keeps its own shared lock and the second process is still refused. | the same check, its `mixed` lines |
 | A second connection in the same process, on the same URI, reads the first one's rows, runs `PRAGMA wal_checkpoint(TRUNCATE)` (the `-wal` file is then 0 bytes) and closes; the first connection then writes again. | `link/std_sqlite_excl_second: exits with 0 and stdout matches expected.out` |
 | A `nish:threads` task cannot be that second connection: `spawn` refuses a task that opens one on `?vfs=unix-excl`. | ``link/std_sqlite_excl_thread: rejected with "main.ts:24:5: error: `checkpointer` writes memory its caller can see through `openDatabase`, and `spawn` runs it beside the scope's other tasks"`` |
 | Under `--profile wasi`, `?vfs=unix-excl` opens, but `PRAGMA journal_mode=WAL` and the first write answer `SQLITE_IOERR_LOCK` (3850): wasi-libc has no record locks. Natively both answer 0. | ``link/std_sqlite_vfs_wasi: on `--profile wasi` `?vfs=unix-excl` opens and its first lock answers SQLITE_IOERR_LOCK (expected.wasi.out)`` and `link/std_sqlite_vfs_wasi: exits with 0 and stdout matches expected.out` |
 
 The lock is the process's, not the connection's, which is why a same-process
-second connection is let in and a second process is not.
+second connection is let in and a second process is not. SQLite keeps it on
+the file's inode, which every connection the process has to that file shares,
+so threads of one process share the file through one VFS: each connection,
+whatever thread opens it, names `unix-excl`, and none holds a lock of its own.
+A connection that names another VFS, as the `mixed` lines show, does not
+share it and can undo it.
 
 ### The checkpointer
 
@@ -148,13 +183,16 @@ of the two unrounded medians.
   `SQLITE_IOERR_LOCK` at the first lock, so a default would break every WAL
   database a `--profile wasi` program opens.
 
-No flag was added, so there is no new flag for wasi to refuse; a wasi program
-that names the VFS gets the I/O error above at its first statement that locks.
+The parameter is not refused on wasi: a wasi program that names `unix-excl`
+opens, and gets the I/O error above at its first statement that locks, as it
+does through the URI.
 
 ## Tests
 
 - `tests/link/std_sqlite_excl`: no `-shm`, a second process refused with
-  `SQLITE_BUSY`, the default VFS as control.
+  `SQLITE_BUSY`, the default VFS as control, through the URI and the `vfs`
+  argument; the names the argument refuses; a mixed-VFS connection releasing
+  the lock in `DELETE` mode and not in WAL.
 - `tests/link/std_sqlite_excl_second`: the same-thread checkpointer.
 - `tests/link/std_sqlite_excl_thread`: a `nish:threads` checkpointer, refused.
 - `tests/link/std_sqlite_vfs_wasi`: the native answers, a VFS SQLite does not

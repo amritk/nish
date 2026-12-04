@@ -213,10 +213,39 @@ Opens the database at `path`. `flags` holds one of `OPEN_READONLY`,
 path `:memory:` is a database of its own that lives as long as the
 connection. A failed open leaves nothing open behind it.
 
+`vfs` picks which of SQLite's own file layers (its VFS) opens the file. Left
+out, `""` or `"unix"`, it is SQLite's default, which lets other processes
+share the file. Besides that it takes the three below, SQLite's other
+built-in unix VFSes, and refuses any other name, `memdb` and a VFS the
+program registers itself included, with `SQLITE_MISUSE`:
+
+- `unix-excl`: for a database this process alone opens. The first lock
+  takes an exclusive lock on the file for the process and holds it until
+  the last connection to the file closes, so a transaction makes no lock
+  system calls, and in WAL mode the log's index lives in heap memory, with
+  no `-shm` file. While it is open, any other process that opens the file,
+  a separate checkpointer, a backup tool or the `sqlite3` shell included,
+  is refused with `SQLITE_BUSY`. The lock is the process's, so further
+  connections this process opens share it, on any thread; each must name
+  `unix-excl` too, since a connection on another VFS can release the
+  process's lock when it unlocks. Under `OPEN_READONLY` it locks as `unix`
+  does. Under `--profile wasi`, which has no file locks, its first lock
+  fails with `SQLITE_IOERR_LOCK`.
+- `unix-dotfile`: locks with a `<path>.lock` directory instead of record
+  locks, for a file system that has none. It has no shared memory, so WAL
+  needs `PRAGMA locking_mode=EXCLUSIVE`.
+- `unix-none`: takes no lock on the database file. Only for a file no
+  other connection writes while it is open; two writers corrupt it. As with
+  `unix-dotfile`, WAL needs `PRAGMA locking_mode=EXCLUSIVE`.
+
+A `vfs=` parameter in an `OPEN_URI` path wins over this one, as SQLite has
+it.
+
 ```ts
 const openDatabase: (
   path: string,
   flags: i32,
+  vfs: string = "",
 ) => Result<Database, SqliteError>
 ```
 
@@ -229,6 +258,13 @@ The file to open, a `file:` URI under `OPEN_URI`, or `:memory:`.
 <scalar-field name="flags" type="i32" required>
 
 The `OPEN_*` bits, combined with `|`.
+
+</scalar-field>
+
+<scalar-field name="vfs" type="string">
+
+The VFS's name: `""` (the default), `unix`, `unix-excl`,
+  `unix-dotfile` or `unix-none`.
 
 </scalar-field>
 

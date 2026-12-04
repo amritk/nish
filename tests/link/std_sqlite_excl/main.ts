@@ -1,5 +1,6 @@
-// SQLite's unix-excl VFS, reached through the route openDatabase already has:
-// OPEN_URI and `?vfs=unix-excl` in a `file:` name (docs/sqlite-vfs.md).
+// SQLite's unix-excl VFS, reached both ways openDatabase has: OPEN_URI and
+// `?vfs=unix-excl` in a `file:` name ("unix-excl"), and its `vfs` parameter
+// on the plain path ("option") (docs/sqlite-vfs.md).
 // Under it a WAL database keeps its wal-index in heap, so no `-shm` file is
 // made, and the connection holds one file lock until it closes, so a second
 // process that opens the file is refused with SQLITE_BUSY. The parent runs
@@ -7,7 +8,14 @@
 // status (0 refused with BUSY as expected, otherwise the step that differed),
 // never its output. The default `unix` VFS on the same file is the control:
 // it makes `-shm`, and a second process reads it.
-import { OPEN_CREATE, OPEN_READWRITE, OPEN_URI, SQLITE_BUSY, openDatabase } from "nish/sqlite";
+//
+// Then the parameter's refusal, and why every connection of the process to
+// the file must name unix-excl: in rollback-journal mode, where the
+// unix-excl connection holds no lock between transactions, a connection on
+// the default VFS in the same process releases the process's lock when it
+// unlocks, and a second process reads again. In WAL mode the unix-excl
+// connection keeps its shared lock, so the same steps leave it held.
+import { OPEN_CREATE, OPEN_READWRITE, OPEN_URI, SQLITE_BUSY, SQLITE_MISUSE, openDatabase } from "nish/sqlite";
 import { readFileBytesSync } from "nish:fs";
 import { platform, spawnSync } from "nish:process";
 
@@ -45,11 +53,11 @@ export const main = (): i32 => {
   if (process.argv.length > 2 && process.argv[1] === "child") {
     return child(process.argv[2] === "busy" ? SQLITE_BUSY : 0);
   }
-  for (const route of ["unix", "unix-excl"]) {
+  for (const route of ["unix", "unix-excl", "option"]) {
     remove();
-    const name = route === "unix" ? PATH : EXCL;
-    const flags = route === "unix" ? OPEN_READWRITE | OPEN_CREATE : OPEN_READWRITE | OPEN_CREATE | OPEN_URI;
-    const opened = openDatabase(name, flags);
+    const name = route === "unix-excl" ? EXCL : PATH;
+    const flags = route === "unix-excl" ? OPEN_READWRITE | OPEN_CREATE | OPEN_URI : OPEN_READWRITE | OPEN_CREATE;
+    const opened = openDatabase(name, flags, route === "option" ? "unix-excl" : "");
     if (opened.isErr()) {
       console.log(`${route}: open failed: ${opened.error.message}`);
       return 1;
@@ -62,6 +70,44 @@ export const main = (): i32 => {
     const status = spawnSync([selfPath(), "child", route === "unix" ? "ok" : "busy"]);
     console.log(`${route}: second process ${route === "unix" ? "reads" : "is refused with BUSY"} ${status === 0}`);
     console.log(`${route}: close ${db.close().isOk()}`);
+  }
+
+  remove();
+  for (const vfs of ["nope", "memdb", "UNIX-EXCL"]) {
+    const refused = openDatabase(PATH, OPEN_READWRITE | OPEN_CREATE, vfs);
+    if (refused.isOk()) {
+      console.log(`vfs "${vfs}": opened`);
+      if (refused.value.close().isErr()) {
+        return 1;
+      }
+    } else {
+      console.log(`vfs "${vfs}": misuse ${refused.error.code === SQLITE_MISUSE}, ${refused.error.message}`);
+    }
+  }
+  const named = openDatabase(PATH, OPEN_READWRITE | OPEN_CREATE, "unix");
+  console.log(`vfs "unix": opens ${named.isOk()}`);
+  if (named.isOk() && named.value.close().isErr()) {
+    return 1;
+  }
+
+  for (const journal of ["DELETE", "WAL"]) {
+    remove();
+    const opened = openDatabase(PATH, OPEN_READWRITE | OPEN_CREATE, "unix-excl");
+    if (opened.isErr()) {
+      return 1;
+    }
+    const db = opened.value;
+    const set = db.exec(`PRAGMA journal_mode=${journal}`).isOk();
+    console.log(`mixed ${journal}: write ${set && db.exec("CREATE TABLE t (x); INSERT INTO t VALUES (1)").isOk()}`);
+    const other = openDatabase(PATH, OPEN_READWRITE);
+    if (other.isErr()) {
+      return 1;
+    }
+    const read = other.value.exec("SELECT count(*) FROM t").isOk();
+    console.log(`mixed ${journal}: a default-VFS connection reads and closes ${read && other.value.close().isOk()}`);
+    const status = spawnSync([selfPath(), "child", "ok"]);
+    console.log(`mixed ${journal}: a second process then reads ${status === 0}`);
+    console.log(`mixed ${journal}: close ${db.close().isOk()}`);
   }
   remove();
   return 0;

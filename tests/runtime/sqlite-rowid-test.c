@@ -146,7 +146,7 @@ static int forged_records(const char *base) {
   char path[4096];
   snprintf(path, sizeof path, "%s-forged", base);
   remove(path);
-  int32_t db = nishsqlite_open(path, 6);
+  int32_t db = nishsqlite_open(path, 6, 0);
   if (db <= 0) return 0;
   /* Each record is [payload size] [header length, key type, rowid type]
    * [key] [rowid], a NULL key having no bytes; 105's is left as it is. */
@@ -170,7 +170,7 @@ static int forged_records(const char *base) {
     return 0;
   /* The index's order: NULL keys by rowid, then 5, then 'abcde'. */
   static const int64_t want[] = {0, 0, 0, 105, 0, 0};
-  db = nishsqlite_open(path, 6);
+  db = nishsqlite_open(path, 6, 0);
   if (db <= 0 || nishsqlite_begin_read(db) != 0) return 0;
   int32_t c = nishsqlite_cursor_open(db, "fa", "a,rowid");
   if (c <= 0) return 0;
@@ -194,7 +194,7 @@ static int32_t opened(int32_t db) {
 int main(int argc, char **argv) {
   if (argc < 2) return 2;
   remove(argv[1]);
-  int32_t db = nishsqlite_open(argv[1], 6);
+  int32_t db = nishsqlite_open(argv[1], 6, 0);
   if (db <= 0) return 3;
 
   /* The three indexes. */

@@ -10,3 +10,21 @@ unix-excl: -wal true
 unix-excl: -shm false
 unix-excl: second process is refused with BUSY true
 unix-excl: close true
+option: wal true
+option: write true
+option: -wal true
+option: -shm false
+option: second process is refused with BUSY true
+option: close true
+vfs "nope": misuse true, openDatabase takes unix, unix-excl, unix-dotfile or unix-none, not nope
+vfs "memdb": misuse true, openDatabase takes unix, unix-excl, unix-dotfile or unix-none, not memdb
+vfs "UNIX-EXCL": misuse true, openDatabase takes unix, unix-excl, unix-dotfile or unix-none, not UNIX-EXCL
+vfs "unix": opens true
+mixed DELETE: write true
+mixed DELETE: a default-VFS connection reads and closes true
+mixed DELETE: a second process then reads true
+mixed DELETE: close true
+mixed WAL: write true
+mixed WAL: a default-VFS connection reads and closes true
+mixed WAL: a second process then reads false
+mixed WAL: close true
