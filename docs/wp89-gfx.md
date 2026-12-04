@@ -895,7 +895,82 @@ harness uses. Its six styles, each original WGSL:
   and Metal, with or without switching), against a build whose switch keeps a string
   in the frame, which must hold more.
 
-## 14. The swarm demo (S16)
+## 14. The raymarch demo (S14)
+
+`examples/gfx/demos/raymarch.ts` runs `examples/gfx/demos/raymarch-scene.ts`
+on the demo harness: a courtyard of pavilions over a mirrored floor, drawn
+by one WGSL fragment shader that marches a ray per pixel through one
+signed-distance function. The scene and the demo are original.
+
+- **The scene.** The architecture repeats every 8 units in x and z: an
+  arcaded wall along each axis and four rounded pillars at each crossing
+  holding a roof, a tier and a ball, each crossing's height from an integer
+  hash of its cell (no `sin` hash, so lavapipe and Metal agree). Smooth
+  minimums join the pillars and walls to the floor and the roof to its
+  pillars. A sun circling with the clock lights it with soft shadows, five
+  ambient-occlusion samples, floor reflections with a Fresnel term, fog and
+  a filmic tone curve; alpha is the ray's distance over the far plane, 1 for
+  the sky.
+- **A frame.** One 16-float `gfxUniform` write and one `gfxDraw(shader, 3)`
+  into `GFX_TARGET_SCENE` in the `scene` hook, presented in `post`; one
+  shader, no target of its own. Every number lives in the module's typed
+  arrays, so under scripted keys, mouse drags and touch drags (`--drive`)
+  the step, scene and post hooks each hold 0 arena bytes at their end
+  (`--held`), a draw more than 0 and at most 48 with the HUD, and a frame
+  leaves none behind; std's `gfxReadInput` record is freed by the loop
+  each frame (1440 bytes a step in the recorded run, a printed figure no
+  check asserts).
+- **The camera and the presets.** A closed Catmull-Rom spline of 13 points
+  through the arches and over the roofs, 3 seconds a segment; a mouse drag
+  or the first touch adds yaw and pitch, which ease back on release. Keys 1
+  to 4 (and `--preset`) pick 48, 80, 128 or 200 march steps with 8, 16, 24
+  or 48 shadow samples and 0, 1, 1 or 2 bounces; 3 is the default.
+- **Resolution.** The demo sets `dynamicResolution`, so S9's controller
+  picks the scale and `gfxPassPresent` stretches the scene over the window;
+  the HUD shows the scale. `--scale S` holds it, for a deterministic frame.
+- **The style chain.** `post` is `chain.ts`'s `chainPost`, after
+  `chainSetup` and `chainDepthInAlpha(true)`: the default style is ink
+  (`demoDefaultStyle("ink")`), whose outline reads the distance in alpha,
+  and `--style` or Tab picks another. The page module
+  `tests/gfx/raymarch-page.ts` draws it in ink too: the style state the
+  chain reads lives in `style-state.ts`, which imports nothing of the
+  harness, so the page asks for ink there and links `chain.ts` for
+  wasm32. Its functions are named `styleState*`: `harness.ts`'s
+  `demoStyle` and `demoTime` call them, and `chain.ts`'s `chainSetup`
+  calls `styleStateDeclare`, because an exported name is one function
+  in a whole program.
+- **A style under dynamic resolution.** `chain.ts` is unchanged and
+  needs no scale term: `std/gfx.ts` sets each pass's viewport on a
+  `gfxTargetScaled` target, as on the scene, to the top-left part the
+  frame's scale draws, while `gfxPassWidth()` reports the whole target. So
+  a pass's `p.xy / u[0].xy` runs from 0 to the scale and reads the corner
+  the scene drew. Ink at `--scale 0.5` differed from the `--scale 1` frame
+  by at most 18 a channel in the recorded run on Linux (lavapipe); the
+  check allows 40. Scaling the chain's coordinates by `gfxPassScale()` would
+  apply the scale twice; a mutant that does so misses the frame.
+- **The checks.** `tests/gfx/checks/raymarch.js`: the native frame at
+  320x180, `--time 2` and `--scale 1`, read back as a 16 by 9 grid of cell
+  means and matched within 3 a channel against `tests/gfx/grids/raymarch.txt`
+  (the ink style) and, with `--style none`, against
+  `tests/gfx/grids/raymarch-none.txt`, the two grids differing;
+  `--preset 1` must draw another grid; a build with the fog ten times as
+  thick must miss the golden; an out-of-range, malformed or missing `--scale` or
+  `--preset` exits 2, and a build with the preset's range check gone draws
+  at `--preset 5`; ink at `--scale 0.5` must match the run's `--scale 1`
+  ink grid within 40 (half against full resolution, not GPU against GPU,
+  so not the styles' 3), while a build with the scene's scale dropped, and
+  one whose chain passes scale their size by `gfxPassScale()`, must each
+  miss it; 600 frames with the HUD under scripted input read key events,
+  mouse events and a touch, leave no arena bytes behind, hold more than 0
+  and at most 48 a draw and 0 at the end of each hook, while a build with
+  a second `SpriteBatch` and `Camera2D` must hold more than 48 a draw and
+  builds whose step, scene or post hook makes a string list more than 0
+  there (96 and 16 in the recorded run, printed figures no check
+  asserts); and
+  `tests/gfx/raymarch-page.ts`, built for wasm32 and drawn in ink by
+  `nish/page/gfx` in headless Chromium, must match the ink golden and the
+  run's native ink grid.
+## 15. The swarm demo (S16)
 
 `examples/gfx/demos/swarm.ts` steps a hundred thousand boids at 120 Hz and
 draws them as paper cut-outs through the `riso` chain of §13. The
@@ -971,4 +1046,6 @@ every boid.
 | S12 | `examples/gfx/demos/`: the demo harness, its `--bench` line and the HUD; `frameScale`, `framePresentMode`, `frameRefreshHz`, `frameTimeMs`, `adapterName` and `stopApp` (§11). |
 | S12b | `std/gfx/pass.ts`: a game's own WGSL passes into the scene and a post chain into the surface, replayed natively and on a page (§12). |
 | S13 | `examples/gfx/demos/chain.ts` and `styles.ts`: six style chains over a test scene on `std/gfx/pass.ts`, `--style`, `--cycle` and Tab, and the `style` and `chainGpuMs` fields of the `--bench` line (§13). |
-| S16 | `examples/gfx/demos/swarm.ts` and `swarm-sim.ts`: a hundred thousand boids stepped on every core with `nish:simd`, drawn as cut-outs through the riso chain, and `bench/gfx-swarm` against a C twin (§14). |
+| S14 | `examples/gfx/demos/raymarch.ts`: a signed-distance scene in one fragment shader, its spline camera, presets and `--scale`, drawn natively and on a page (§14). |
+
+| S16 | `examples/gfx/demos/swarm.ts` and `swarm-sim.ts`: a hundred thousand boids stepped on every core with `nish:simd`, drawn as cut-outs through the riso chain, and `bench/gfx-swarm` against a C twin (§15). |
