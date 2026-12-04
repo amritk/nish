@@ -309,7 +309,7 @@ These are all recorded on the guide page.
   declared optional with a literal default (`largestUnit?: string = "auto"`)
   may be left out of an object literal, which gives Temporal's
   `{ largestUnit: "year" }` a fixed layout (LANGUAGE.md, the optional-field
-  default rule; NL2848 refuses a default that is not a literal). The
+  default rule; NL2849 refuses a default that is not a literal). The
   Nish-only spelling (`untilIn(other, "year")`) was not taken, because it is
   not portable.
 - **OQ2: embed the tz database by default?** Go and Jiff embed only on

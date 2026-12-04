@@ -188,6 +188,16 @@
   grow(xs)` writes the block `grow` moved the elements to, and an index `v`
   shrank past panics (`tests/cases/cg_sec_compound_element_order`);
   `p.f op= v` reads the field before `v` (`tests/cases/cls_compound_field`);
+  `ps[i].f = v` and `ps[i].f op= v`, into an array that stores its records
+  inline, name the element before `v` and store into its slot as `v` left the
+  array, or make no store when `v` shortened the array past `i`, since
+  JavaScript's then lands in an object no array holds; `ps.pop().f = v` with a
+  `v` that can push or pop makes no store for the same reason
+  (`tests/cases/cg_sec_element_store_moves`). Where the push or pop is visible
+  at the store, a call handed `ps` or a `ps.push(...)` in `v`, the store is
+  refused (NL2848, `reject_element_store_moves`), as is an element of `ps`
+  passed before an argument that pushes to it, `f(ps[0], grow(ps))`
+  (NL2291, `reject_element_operand_order`);
   the target expression is evaluated **once** whichever `op=` it is, so
   `a[next()] |= 1` calls `next()` a single time and pays for a single bounds
   check (`tests/cases/arr_element_bitwise_assign`);

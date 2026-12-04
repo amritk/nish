@@ -30,8 +30,11 @@ import {
   emitEmptyArray,
   emitInlineArrayAssignment,
   emitNewArray,
+  emitStoreReceiver,
+  finishReceiver,
   initInlineArrays,
   inlineHeaderPointer,
+  retakeReceiver,
   SLICE_TYPE,
 } from "./emit-arrays"
 import {
@@ -630,18 +633,24 @@ export const emitFieldAssignment = (emitter: Emitter, expr: Node): string => {
   if (field.boxed) {
     return emitBoxedArrayAssignment(emitter, expr, field)
   }
-  const receiver = emitter.emitExpression(target.children[0])
+  // The receiver is evaluated first and kept: when it is an inline record
+  // element and the right side may move the array, the store addresses it
+  // again afterwards (`emitStoreReceiver`, CG-14).
+  const kept = emitStoreReceiver(emitter, target.children[0], expr.children[1])
   if (expr.text === "=") {
     const value = emitter.emitExpression(expr.children[1])
+    const receiver = retakeReceiver(emitter, kept)
     if (
       emitter.table.stripNull(field.type) === T_STRING &&
       isGuardedAccess(emitter.program, emitter.table, target)
     ) {
       const old = loadField(emitter, info, receiver, field)
       storeField(emitter, info, receiver, field, guardKeep(emitter, old, value))
+      finishReceiver(emitter, kept)
       return value
     }
     storeField(emitter, info, receiver, field, value)
+    finishReceiver(emitter, kept)
     return value
   }
   // A compact link takes no arithmetic or bitwise operator, so no compound
@@ -650,8 +659,9 @@ export const emitFieldAssignment = (emitter: Emitter, expr: Node): string => {
     process.exit(internalErrorFor("emitter: a compound assignment to a compact link", emitter.opts.json))
   }
   // One GEP for both halves of the read-modify-write, so `p.f op= e` addresses
-  // the field once however the receiver was spelled.
-  const ptr = structFieldPointer(emitter, info, receiver, field)
+  // the field once however the receiver was spelled, unless the right side
+  // may have moved the element the receiver is.
+  const ptr = structFieldPointer(emitter, info, kept.address, field)
   const ty = emitter.llvm(field.type)
   const old = emitter.fn.emitValue(`load ${ty}, ${ty}* ${ptr}${emitter.alignSuffix(field.type)}`)
   let value = ""
@@ -671,7 +681,12 @@ export const emitFieldAssignment = (emitter: Emitter, expr: Node): string => {
         )
   }
   emitRangedStore(emitter, expr, value)
-  emitter.fn.emit(`store ${ty} ${value}, ${ty}* ${ptr}${emitter.alignSuffix(field.type)}`)
+  let store = ptr
+  if (kept.base !== null || kept.dropped) {
+    store = structFieldPointer(emitter, info, retakeReceiver(emitter, kept), field)
+  }
+  emitter.fn.emit(`store ${ty} ${value}, ${ty}* ${store}${emitter.alignSuffix(field.type)}`)
+  finishReceiver(emitter, kept)
   return value
 }
 

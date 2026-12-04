@@ -72,6 +72,18 @@ All-ones of the operands' type when `a === b`, zero otherwise, without a branch;
 
 </scalar-card>
 
+<scalar-card title="error​Chain" icon="phosphor/regular/function" href="#errorchain">
+
+`e`'s cause chain, one rendered line per link, head first: a `Failure` as `CODE: message (location)`, any other error as `name: message`, a string or an enum error as its text.
+
+</scalar-card>
+
+<scalar-card title="error​Text" icon="phosphor/regular/function" href="#errortext">
+
+`errorChain(e)` as one text: the head's line, then `caused by: ` and each link's line, one per line.
+
+</scalar-card>
+
 <scalar-card title="f32​To​Bits" icon="phosphor/regular/function" href="#f32tobits">
 
 Reinterpret the 32 bits of an `f32`, never convert the value, signed as an `i32`: `f32ToBits(1.5)` is `0x3FC00000`, and `f32ToBits(-0)` is `-2147483648`.
@@ -308,7 +320,7 @@ Wait for readiness, filling pairs: `ready[2k]` token, `ready[2k + 1]` events (1 
 
 <scalar-card title="poll​Wait​Batch" icon="phosphor/regular/function" href="#pollwaitbatch">
 
-Wait as `pollWait` does, up to `timeoutMs` for the first event, and then up to `maxWaitMs` more until `minEvents` pairs are ready, so a busy ring loop takes its events in batches.
+Wait as `pollWait` does, up to `timeoutMs` for the first event, and then up to `maxWaitMs` more for `minEvents` pairs, so a busy ring loop takes its events in batches.
 
 </scalar-card>
 
@@ -699,6 +711,12 @@ An error with a code from `C` (a string enum, or `string`), a message, the error
 <scalar-card title="Failure​Field" icon="phosphor/regular/cube" href="#failurefield">
 
 One key and value a `Failure` carries beside its message.
+
+</scalar-card>
+
+<scalar-card title="Public​Failure" icon="phosphor/regular/cube" href="#publicfailure">
+
+The code and message of a failure that a caller may be shown.
 
 </scalar-card>
 
@@ -1207,6 +1225,53 @@ the value a zero mask selects.
 <scalar-field name="returns" type="T">
 
 `a` or `b`, chosen without a branch.
+
+</scalar-field>
+
+### errorChain
+
+`e`'s cause chain, one rendered line per link, head first: a `Failure` as
+`CODE: message (location)`, any other error as `name: message`, a string
+or an enum error as its text. Control characters are written as `\xHH`.
+The walk stops at a link it has read before and after 64 links, and then
+adds `(cause chain truncated)`. `E` is any error type, a generic one
+included; the checker refuses a value that is not an error (NL2831).
+Capability: none.
+
+```ts
+const errorChain: <E>(e: E) => string[]
+```
+
+<scalar-field name="e" type="E" required>
+
+the error whose chain is rendered.
+
+</scalar-field>
+
+<scalar-field name="returns" type="string[]">
+
+the rendered lines.
+
+</scalar-field>
+
+### errorText
+
+`errorChain(e)` as one text: the head's line, then `caused by: ` and each
+link's line, one per line. Capability: none.
+
+```ts
+const errorText: <E>(e: E) => string
+```
+
+<scalar-field name="e" type="E" required>
+
+the error whose chain is rendered.
+
+</scalar-field>
+
+<scalar-field name="returns" type="string">
+
+the rendered text.
 
 </scalar-field>
 
@@ -2493,8 +2558,10 @@ how many pairs, at most `ready.length / 2` and at most 64 (the rest stay ready f
 ### pollWaitBatch
 
 Wait as `pollWait` does, up to `timeoutMs` for the first event, and then up to `maxWaitMs`
-more until `minEvents` pairs are ready, so a busy ring loop takes its events in batches. An
-idle loop is not woken every `maxWaitMs`: the second wait starts only once an event is in.
+more for `minEvents` pairs, so a busy ring loop takes its events in batches. `minEvents` is
+checked once per slice of `maxWaitMs / 8`, rounded up, so the wait may end up to one slice
+after `minEvents` pairs became ready. An idle loop is not woken every `maxWaitMs`: the second
+wait starts only once an event is in.
 The batch counts the slots and listeners of a `NET_LISTEN_RING` listener; a loop with no ring
 listener, and Darwin, answer as `pollWait` does. A descriptor that becomes ready during the
 second wait, `signalFd()` included, is reported at most `maxWaitMs` late. `minEvents` of 1 or
@@ -4920,6 +4987,9 @@ class Failure<C = FailureCode>
 | `readonly time: f64` | Unix milliseconds, meaningful only where `timed` is `true`. |
 | `readonly timed: boolean` | Whether `time` holds a time; `false` when built. |
 | `hasCode(code: string): boolean` | Whether this failure, or a `Failure` further down its cause chain, has a code whose text is `code`. `nish` takes it on any error, where a string or an enum error answers `false`. The walk stops at a link it has read before and after 64 links. Capability: none. |
+| `toLogJson(): string` | This failure and its cause chain as one line of JSON for a log: the head's `name`, `code`, `message`, `public`, `location`, `time` when stamped, and `context` (keys in order, a repeated key an array), then a `cause` array of the links below it. The walk stops at a link it has read before and after 64 links, and then writes `"truncated":true`. Capability: none. |
+| `toPublic(): PublicFailure` | What a caller outside the program may be shown: this failure's code and message when `public` is true, else `INTERNAL` and `An unexpected error occurred`. Capability: none. |
+| `toPublicJson(): string` | `toPublic()` as JSON, `{"code":...,"message":...}`. Capability: none. |
 | `withContext(key: string, value: string): Failure<C>` | A copy of this failure carrying one more key and value. A key already there is kept, and the new pair goes after it; `location` stays the original call site. Capability: none. |
 | `withTime(): Failure<C>` | A copy of this failure stamped with the wall clock, `Date.now()`. Capability: clock; refused on `wasm32`. |
 | `wrap<D>(code: D, message: string): Failure<D>` | A new head over this failure, whose message stays inside the program. Capability: none. |
@@ -4941,6 +5011,20 @@ class FailureField
 | `new FailureField(key: string, value: string)` | A field. Capability: none. |
 | `readonly key: string` | The field's name. |
 | `readonly value: string` | The field's text. |
+
+### PublicFailure
+
+The code and message of a failure that a caller may be shown.
+
+```ts
+class PublicFailure
+```
+
+| Member | |
+| --- | --- |
+| `new PublicFailure(code: string, message: string)` | A public view. |
+| `readonly code: string` | The code's text, or `INTERNAL`. |
+| `readonly message: string` | The message, or `An unexpected error occurred`. |
 
 ## Interfaces
 

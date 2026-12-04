@@ -55,7 +55,7 @@ nothing to hand back on success returns `Result<void, E>` and succeeds with
 | `r.error` | the `E`, only where a test proved `r` is a failure |
 | `r.orReturn()` | the `T`, or else return the failure from the current function |
 | `r.unwrapOr(d)` | the `T`, or `d` if `r` is a failure |
-| `r.expect(message)` | the `T`, or else print `message` and exit with status 1; refused by default, built under `--allow-panics` |
+| `r.expect(message)` | the `T`, or else print `message`, the error and each of its causes, and exit with status 1; refused by default, built under `--allow-panics` |
 
 An `expect` can end the program and no proof removes it, so by default the
 compiler refuses it, as it does a [`panic`](#when-failure-is-not-an-option-panic).
@@ -438,6 +438,48 @@ class sets to its own constant, and a `Failure<C>` target matches only a
 `Failure` whose code type is `C`. The walk stops after 64 links, or when a
 link comes round again.
 
+### Printing a chain
+
+When the failure reaches someone, write the whole chain out:
+
+- `errorChain(e)` is one line per link, `e` first. A `Failure` reads
+  `CODE: message (location)`, any other error `name: message`, and a string
+  or enum error its own text.
+- `errorText(e)` is those lines as one string, each cause after
+  `caused by: `.
+- `f.toLogJson()` is one line of JSON for a log: the code, message,
+  location, context and, once stamped, the time, with a `cause` array of the
+  links below it.
+- `f.toPublic()` is what a client may see: the code and message of a failure
+  made with `Failure.public` or `wrapPublic`, and `INTERNAL` with a fixed
+  message for any other. `f.toPublicJson()` is that as JSON.
+
+<!-- nish:ok -->
+```ts
+enum AppCode { Load = "LOAD" }
+enum IoCode { Missing = "ENOENT" }
+
+export const main = (): i32 => {
+  const io = Failure.internal(IoCode.Missing, "no such file");
+  const top = io.wrap(AppCode.Load, "cannot load the config");
+  console.log(errorText(top));
+  console.log(top.toPublicJson());
+  return 0;
+};
+```
+
+prints:
+
+```log
+LOAD: cannot load the config (main.ts:6:15)
+caused by: ENOENT: no such file (main.ts:5:14)
+{"code":"INTERNAL","message":"An unexpected error occurred"}
+```
+
+A control character in a message is written `\x0a` and the like, so a
+message can't fake a line of its own. A walk that meets the same link twice,
+or runs past 64 links, stops and says `(cause chain truncated)`.
+
 ## When failure is not an option: `panic`
 
 `throw` is refused, with a message that names the two replacements:
@@ -460,6 +502,25 @@ cannot prove the program never reaches, and such a program builds only with
 `--allow-panics`; return a `Result` instead where the program should build
 under the default. No proof removes an `expect`, or a `panic` in the middle
 of a function like `daysIn` below.
+
+When an `expect` fails it prints its message, `: `, the error, and then one
+`caused by:` line for each cause the error keeps, so the reason the program
+stopped is on screen without a debugger:
+
+```text
+load config: CONFIG_INVALID: Unable to read settings (src/config.ts:12:10)
+caused by: IoError: No such file or directory
+```
+
+A `Failure` prints as `CODE: message (location)`, any other error class as
+`name: message`, and a `string` or string-enum error as its text. Control
+bytes in the error and its causes print as `\xHH`, and a chain that loops or runs past 64 links ends with
+`(cause chain truncated)`. The printing allocates nothing, so a literal
+message still reaches stderr when memory has run out; a message built with a
+template or `+` is built first, and that does allocate. An error that is
+neither text nor an error object, such as the `i32` of a `Result<T, i32>`,
+prints the message alone, and so does `expect` in a program built with
+`--emit-ts`.
 
 A few calls end the process when the system under them fails, and the default
 refuses them the same way: a `scopeWithStack` call from `nish/threads`, whose

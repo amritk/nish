@@ -5223,7 +5223,7 @@ const swap = (p: Pair): Pair => ({ first: p.second, second: p.first });
   stores the same constant; anything else, `[]`, `new Map()`, a call or a
   name, is
   `` Field `items` of class `Opts`: an optional field's default must be a literal (a number, a string, a boolean or `null`), which every object literal that leaves the field out stores ``
-  (NL2848; `reject_class_optional_default_array`,
+  (NL2849; `reject_class_optional_default_array`,
   `reject_class_optional_default_call`,
   `tests/link/class_optional_default_not_literal`), and a literal of another
   type is refused as any field initializer's is

@@ -1,10 +1,11 @@
 %struct.Error = type { i8*, i8*, %struct.Error* }
 %struct.FailureField = type { i8*, i8* }
-%struct.Failure$en$IoCode = type { i8*, i8*, %struct.Error*, i8*, i8*, i32, i1, i8*, %struct.nish_array*, i1, double }
-%struct.Failure$en$AppCode = type { i8*, i8*, %struct.Error*, i8*, i8*, i32, i1, i8*, %struct.nish_array*, i1, double }
+%struct.PublicFailure = type { i8*, i8* }
+%struct.Failure$en$IoCode = type { i8*, i8*, %struct.Error*, i8*, i8*, i8*, %struct.nish_array*, double, i1, i1, i32 }
+%struct.Failure$en$AppCode = type { i8*, i8*, %struct.Error*, i8*, i8*, i8*, %struct.nish_array*, double, i1, i1, i32 }
 %struct.PlainError = type { i8*, i8*, %struct.Error* }
 %struct.nish_array = type { i64, i64, i8* }
-%struct.Failure$str = type { i8*, i8*, %struct.Error*, i8*, i8*, i8*, i1, i8*, %struct.nish_array*, i1, double }
+%struct.Failure$str = type { i8*, i8*, %struct.Error*, i8*, i8*, i8*, %struct.nish_array*, double, i1, i1, i8* }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
 @.str.0 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"no file\00" }, align 8
@@ -87,14 +88,14 @@ entry:
   ret i32 0
 }
 
-define internal noundef zeroext i1 @isLoad$en$AppCode(%struct.Failure$en$AppCode* noundef nonnull readonly align 8 dereferenceable(80) nocapture %f) #0 {
+define internal noundef zeroext i1 @isLoad$en$AppCode(%struct.Failure$en$AppCode* noundef nonnull readonly align 8 dereferenceable(72) nocapture %f) #0 {
 entry:
   %0 = bitcast %struct.Failure$en$AppCode* %f to %struct.Error*
   %1 = call i1 @nish.failureHasCode(%struct.Error* %0, i8* bitcast ({ i64, [5 x i8] }* @.str.8 to i8*))
   ret i1 %1
 }
 
-define internal noundef zeroext i1 @isLoad$en$IoCode(%struct.Failure$en$IoCode* noundef nonnull readonly align 8 dereferenceable(80) nocapture %f) #0 {
+define internal noundef zeroext i1 @isLoad$en$IoCode(%struct.Failure$en$IoCode* noundef nonnull readonly align 8 dereferenceable(72) nocapture %f) #0 {
 entry:
   %0 = bitcast %struct.Failure$en$IoCode* %f to %struct.Error*
   %1 = call i1 @nish.failureHasCode(%struct.Error* %0, i8* bitcast ({ i64, [5 x i8] }* @.str.8 to i8*))
@@ -259,7 +260,7 @@ while.end:
   ret i1 false
 }
 
-define internal void @nish.Failure$en$IoCode.constructor(%struct.Failure$en$IoCode* noundef nonnull noalias align 8 dereferenceable(80) nocapture %this, i32 noundef %code, i8* noundef nonnull noalias readonly align 8 %message, %struct.Error* noundef align 8 %cause, i1 noundef zeroext %shown, i8* noundef nonnull noalias readonly align 8 %location, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) %context, i1 noundef zeroext %timed, double noundef %time) #3 {
+define internal void @nish.Failure$en$IoCode.constructor(%struct.Failure$en$IoCode* noundef nonnull noalias align 8 dereferenceable(72) nocapture %this, i32 noundef %code, i8* noundef nonnull noalias readonly align 8 %message, %struct.Error* noundef align 8 %cause, i1 noundef zeroext %shown, i8* noundef nonnull noalias readonly align 8 %location, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) %context, i1 noundef zeroext %timed, double noundef %time) #3 {
 entry:
   %0 = getelementptr inbounds %struct.Failure$en$IoCode, %struct.Failure$en$IoCode* %this, i32 0, i32 0
   store i8* bitcast ({ i64, [8 x i8] }* @.errname.std.Failure to i8*), i8** %0, align 8
@@ -275,21 +276,21 @@ entry:
   %7 = getelementptr inbounds %struct.Failure$en$IoCode, %struct.Failure$en$IoCode* %this, i32 0, i32 4
   store i8* bitcast ({ i64, [7 x i8] }* @.errcode.IoCode to i8*), i8** %7, align 8
   %8 = getelementptr inbounds %struct.Failure$en$IoCode, %struct.Failure$en$IoCode* %this, i32 0, i32 5
-  store i32 %code, i32* %8, align 4
+  store i8* %location, i8** %8, align 8
   %9 = getelementptr inbounds %struct.Failure$en$IoCode, %struct.Failure$en$IoCode* %this, i32 0, i32 6
-  store i1 %shown, i1* %9, align 1
+  store %struct.nish_array* %context, %struct.nish_array** %9, align 8
   %10 = getelementptr inbounds %struct.Failure$en$IoCode, %struct.Failure$en$IoCode* %this, i32 0, i32 7
-  store i8* %location, i8** %10, align 8
+  store double %time, double* %10, align 8
   %11 = getelementptr inbounds %struct.Failure$en$IoCode, %struct.Failure$en$IoCode* %this, i32 0, i32 8
-  store %struct.nish_array* %context, %struct.nish_array** %11, align 8
+  store i1 %shown, i1* %11, align 1
   %12 = getelementptr inbounds %struct.Failure$en$IoCode, %struct.Failure$en$IoCode* %this, i32 0, i32 9
   store i1 %timed, i1* %12, align 1
   %13 = getelementptr inbounds %struct.Failure$en$IoCode, %struct.Failure$en$IoCode* %this, i32 0, i32 10
-  store double %time, double* %13, align 8
+  store i32 %code, i32* %13, align 4
   ret void
 }
 
-define internal void @nish.Failure$en$AppCode.constructor(%struct.Failure$en$AppCode* noundef nonnull noalias align 8 dereferenceable(80) nocapture %this, i32 noundef %code, i8* noundef nonnull noalias readonly align 8 %message, %struct.Error* noundef align 8 %cause, i1 noundef zeroext %shown, i8* noundef nonnull noalias readonly align 8 %location, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) %context, i1 noundef zeroext %timed, double noundef %time) #3 {
+define internal void @nish.Failure$en$AppCode.constructor(%struct.Failure$en$AppCode* noundef nonnull noalias align 8 dereferenceable(72) nocapture %this, i32 noundef %code, i8* noundef nonnull noalias readonly align 8 %message, %struct.Error* noundef align 8 %cause, i1 noundef zeroext %shown, i8* noundef nonnull noalias readonly align 8 %location, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) %context, i1 noundef zeroext %timed, double noundef %time) #3 {
 entry:
   %0 = getelementptr inbounds %struct.Failure$en$AppCode, %struct.Failure$en$AppCode* %this, i32 0, i32 0
   store i8* bitcast ({ i64, [8 x i8] }* @.errname.std.Failure to i8*), i8** %0, align 8
@@ -305,23 +306,23 @@ entry:
   %7 = getelementptr inbounds %struct.Failure$en$AppCode, %struct.Failure$en$AppCode* %this, i32 0, i32 4
   store i8* bitcast ({ i64, [8 x i8] }* @.errcode.AppCode to i8*), i8** %7, align 8
   %8 = getelementptr inbounds %struct.Failure$en$AppCode, %struct.Failure$en$AppCode* %this, i32 0, i32 5
-  store i32 %code, i32* %8, align 4
+  store i8* %location, i8** %8, align 8
   %9 = getelementptr inbounds %struct.Failure$en$AppCode, %struct.Failure$en$AppCode* %this, i32 0, i32 6
-  store i1 %shown, i1* %9, align 1
+  store %struct.nish_array* %context, %struct.nish_array** %9, align 8
   %10 = getelementptr inbounds %struct.Failure$en$AppCode, %struct.Failure$en$AppCode* %this, i32 0, i32 7
-  store i8* %location, i8** %10, align 8
+  store double %time, double* %10, align 8
   %11 = getelementptr inbounds %struct.Failure$en$AppCode, %struct.Failure$en$AppCode* %this, i32 0, i32 8
-  store %struct.nish_array* %context, %struct.nish_array** %11, align 8
+  store i1 %shown, i1* %11, align 1
   %12 = getelementptr inbounds %struct.Failure$en$AppCode, %struct.Failure$en$AppCode* %this, i32 0, i32 9
   store i1 %timed, i1* %12, align 1
   %13 = getelementptr inbounds %struct.Failure$en$AppCode, %struct.Failure$en$AppCode* %this, i32 0, i32 10
-  store double %time, double* %13, align 8
+  store i32 %code, i32* %13, align 4
   ret void
 }
 
-define internal noundef nonnull align 8 dereferenceable(80) %struct.Failure$en$IoCode* @nish.failureNew$en$IoCode(i32 noundef %code, i8* noundef nonnull noalias readonly align 8 %message, i1 noundef zeroext %shown, i8* noundef nonnull noalias readonly align 8 %location) #3 {
+define internal noundef nonnull align 8 dereferenceable(72) %struct.Failure$en$IoCode* @nish.failureNew$en$IoCode(i32 noundef %code, i8* noundef nonnull noalias readonly align 8 %message, i1 noundef zeroext %shown, i8* noundef nonnull noalias readonly align 8 %location) #3 {
 entry:
-  %0 = call i8* @nish_alloc_struct(i64 80)
+  %0 = call i8* @nish_alloc_struct(i64 72)
   %1 = bitcast i8* %0 to %struct.Failure$en$IoCode*
   %2 = call i8* @nish_alloc_struct(i64 24)
   %3 = bitcast i8* %2 to %struct.nish_array*
@@ -335,9 +336,9 @@ entry:
   ret %struct.Failure$en$IoCode* %1
 }
 
-define internal noundef nonnull align 8 dereferenceable(80) %struct.Failure$en$AppCode* @nish.failureWrap$en$AppCode(%struct.Error* noundef nonnull align 8 dereferenceable(24) %cause, i32 noundef %code, i8* noundef nonnull noalias readonly align 8 %message, i1 noundef zeroext %shown, i8* noundef nonnull noalias readonly align 8 %location) #3 {
+define internal noundef nonnull align 8 dereferenceable(72) %struct.Failure$en$AppCode* @nish.failureWrap$en$AppCode(%struct.Error* noundef nonnull align 8 dereferenceable(24) %cause, i32 noundef %code, i8* noundef nonnull noalias readonly align 8 %message, i1 noundef zeroext %shown, i8* noundef nonnull noalias readonly align 8 %location) #3 {
 entry:
-  %0 = call i8* @nish_alloc_struct(i64 80)
+  %0 = call i8* @nish_alloc_struct(i64 72)
   %1 = bitcast i8* %0 to %struct.Failure$en$AppCode*
   %2 = call i8* @nish_alloc_struct(i64 24)
   %3 = bitcast i8* %2 to %struct.nish_array*

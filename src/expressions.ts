@@ -112,7 +112,9 @@ import { isUndefined, isUndefinedType, undefinedForbidden } from "./validator"
 import { simdCompareMessage, simdImportMessage } from "./simd"
 import {
   checkFailureStatic,
+  checkErrorRender,
   checkFindCause,
+  isErrorRender,
   isFailureStatic,
   isFindCause,
   isRetargetable,
@@ -4213,6 +4215,10 @@ const checkCall = (ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
   // WP67 S2: `const c: C | null = findCause(e)`, whose `C` is `want`'s.
   if (isFindCause(ctx, expr, scope)) {
     return checkFindCause(ctx, expr, scope, want)
+  }
+  // WP67 S3: `errorChain(e)` and `errorText(e)`.
+  if (isErrorRender(ctx, expr, scope)) {
+    return checkErrorRender(ctx, expr, scope)
   }
   // WP67: a call `src/failure.ts` rewrote, in a generic body checked again.
   if (isRetargetable(callee) && !retargetFailure(ctx, expr, scope)) {

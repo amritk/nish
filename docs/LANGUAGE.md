@@ -1431,7 +1431,7 @@ still costs something against C and Rust, are in
 | `r.error` | `E`, only where it proved `isErr()` | `res_basic`; `reject_result_error_in_ok_arm` |
 | `r.orReturn()` | `T` when ok; otherwise `return Err(r.error)` from the enclosing function — Rust's `?` | `res_propagate`, `res_by_value_propagate`; `reject_result_propagate_plain`, `reject_result_propagate_error_type` |
 | `r.unwrapOr(d)` | `T` when ok, `d` otherwise | `res_unwrap` |
-| `r.expect(message)` | `T` when ok; otherwise `message` on stderr and exit 1, the same ending `panic` has | `res_unwrap`, `res_void` |
+| `r.expect(message)` | `T` when ok; otherwise `message: ` and the error on stderr, then one `caused by: ` line per further [cause](#the-error-base-and-failure), rendered as `errorText` renders a link, and exit 1, the same ending `panic` has. An error that is neither text nor an error object (`Result<T, i32>`) prints `message` alone, as `--emit-ts` does for every error. The printing allocates nothing, though a computed `message` is built before it; the walk stops at a visited link or after 64 with `(cause chain truncated)` | `res_unwrap`, `res_void`, `res_expect_chain` |
 | `r.context(code, message)`, `r.context(message)` | the same `Result` when ok; otherwise `Err` of a new [`Failure`](#the-error-base-and-failure) with `code` and `message` whose `cause` is the error, so the original is kept. `E` must be an [error type](#the-error-base-and-failure); the one-argument form's code is `FailureCode.Internal` | `res_context_string`, `res_context_enum`, `res_context_class`, `res_context_failure`, `res_context_code`, `res_context_ok` |
 
 There is deliberately no `unwrap()`: `expect(message)` says the same thing and
@@ -1672,8 +1672,28 @@ enum `E` matches a `Failure` whose code is one of `E`'s texts, and a
 there, so a code type TypeScript cannot see is told apart only natively
 (`tests/link/failure_find_cause_code_type`).
 
+**Rendering a chain.** Five more spellings write a chain out:
+
+| Spelling | Answers | Test |
+| --- | --- | --- |
+| `errorChain(e)` | a `string[]`, one line per link of `e`'s chain, `e` first: a `Failure` as `CODE: message (location)`, any other error as `name: message`, a `string` or string-enum error as its text | `err_chain_object`, `err_chain_text` |
+| `errorText(e)` | `errorChain(e)`'s lines joined, each after the first on its own line behind `caused by: ` | `err_chain_object` |
+| `f.toLogJson()` | one line of JSON: the head's `name`, `code`, `message`, `public`, `location`, `time` (ISO 8601, when stamped) and `context` (a repeated key an array), then a `cause` array of the links below it, a non-`Failure` link as its `name` and `message` | `failure_render_log_json` |
+| `f.toPublic()` | a `PublicFailure` holding the head's code and message when it was made public (`Failure.public`, `wrapPublic`), else `INTERNAL` and `An unexpected error occurred`; context, location and causes stay behind | `failure_render_public` |
+| `f.toPublicJson()` | `f.toPublic()` as `{"code":...,"message":...}` | `failure_render_public`, `tests/link/failure_render_json_quote` |
+
+The walk is `findCause`'s: it stops at a link it has already read and after
+64 links, and then ends with a `(cause chain truncated)` line, or
+`"truncated":true` after the JSON `cause` array (`err_chain_truncated`). In a
+rendered line each C0 control byte and DEL is written `\xHH`, so a message
+cannot start a line of its own; a backslash and every other byte are kept. The
+JSON forms quote as `JSON.stringify` does. `errorChain` and `errorText` take an
+error, a `string` or a string enum, inside a generic too; each spelling takes
+exactly its own arguments (NL2847, NL2831, `tests/link/failure_render_arity`).
+`PublicFailure` is a class a program may name and construct.
+
 A program does not import any of this. Naming `Error`, `Failure`,
-`FailureCode` or `FailureField`, or calling one of the spellings above, loads
+`FailureCode`, `FailureField` or `PublicFailure`, or calling one of the spellings above, loads
 the bodies from an internal standard module, `std/failure.ts`, which is
 compiled into each module that uses it; a program that names none of them
 loads nothing.
@@ -7004,7 +7024,7 @@ const swap = (p: Pair): Pair => ({ first: p.second, second: p.first });
   stores the same constant; anything else, `[]`, `new Map()`, a call or a
   name, is
   `` Field `items` of class `Opts`: an optional field's default must be a literal (a number, a string, a boolean or `null`), which every object literal that leaves the field out stores ``
-  (NL2848; `reject_class_optional_default_array`,
+  (NL2849; `reject_class_optional_default_array`,
   `reject_class_optional_default_call`,
   `tests/link/class_optional_default_not_literal`), and a literal of another
   type is refused as any field initializer's is
@@ -9786,12 +9806,23 @@ Three consequences, each of them a rule:
   (`arr_ref_alias_clone`). A loop is checked as a whole, because a
   `push` at the bottom of the body reaches a reference taken at the top on the
   next pass. `ps.push(ps[i])` is refused for the same reason, in one message of
-  its own (`reject_arr_element_push_self`).
+  its own (`reject_arr_element_push_self`), and so are an element read as an
+  argument, element or property before a later one that pushes to its array,
+  `sum(ps[0], grow(ps))` (`reject_element_operand_order`), and a field store
+  into an element whose right side does, `ps[0].x = grow(ps)` (NL2848,
+  `reject_element_store_moves`).
 
 The rule rejects some programs that would have been safe — a call is taken to
 mutate every mutable array it is handed, because whether the callee pushes is a
 whole-program question the checker does not answer. `readonly T[]` is how a
 signature promises it does not.
+
+It also misses a push the call is not handed the array for: a method that
+pushes to `this.ps`, called while a reference into `this.ps` is held, or a
+call handed an object that holds the array. A field store into the element
+is safe whichever way (`tests/cases/cg_sec_element_store_moves`); a held
+reference read afterwards is not yet refused
+([codegen.md](security/codegen.md), CG-15).
 
 ### Fixed-length array fields are stored inline
 
@@ -15982,6 +16013,16 @@ entry:
   grow(xs)` writes the block `grow` moved the elements to, and an index `v`
   shrank past panics (`tests/cases/cg_sec_compound_element_order`);
   `p.f op= v` reads the field before `v` (`tests/cases/cls_compound_field`);
+  `ps[i].f = v` and `ps[i].f op= v`, into an array that stores its records
+  inline, name the element before `v` and store into its slot as `v` left the
+  array, or make no store when `v` shortened the array past `i`, since
+  JavaScript's then lands in an object no array holds; `ps.pop().f = v` with a
+  `v` that can push or pop makes no store for the same reason
+  (`tests/cases/cg_sec_element_store_moves`). Where the push or pop is visible
+  at the store, a call handed `ps` or a `ps.push(...)` in `v`, the store is
+  refused (NL2848, `reject_element_store_moves`), as is an element of `ps`
+  passed before an argument that pushes to it, `f(ps[0], grow(ps))`
+  (NL2291, `reject_element_operand_order`);
   the target expression is evaluated **once** whichever `op=` it is, so
   `a[next()] |= 1` calls `next()` a single time and pays for a single bounds
   check (`tests/cases/arr_element_bitwise_assign`);

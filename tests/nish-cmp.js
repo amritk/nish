@@ -1512,6 +1512,57 @@ const failureCoreExitFacts = () =>
     }))
   )
 
+/** The changelog words of WP67 S3, rendering an error's chain of causes. */
+const FAILURE_RENDER = "render a cause chain"
+const failureRender = () =>
+  [
+    "tests/cases/err_chain_generic.ts",
+    "tests/cases/err_chain_object.ts",
+    "tests/cases/err_chain_text.ts",
+    "tests/cases/err_chain_truncated.ts",
+    "tests/cases/failure_render_log_json.ts",
+    "tests/cases/failure_render_public.ts",
+    "tests/link/failure_render_json_quote/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: FAILURE_RENDER,
+    why: "the program names `errorChain`, `errorText`, `toLogJson`, `toPublic` or `toPublicJson`, which are new in this release, so the reference refuses it",
+  }))
+
+/** The changelog words of WP67 S4, `expect` printing the error and its causes. */
+const FAILURE_EXPECT = "expect prints the error and every cause"
+const failureExpect = () =>
+  [
+    ["tests/cases/arr_bounds_lazy_expect.ts", ["arr_bounds_lazy_expect.ll"]],
+    ["tests/cases/panics_expect.ts", ["panics_expect.ll"]],
+    ["tests/cases/res_unwrap.ts", ["res_unwrap.ll"]],
+    ["tests/cases/res_void.ts", ["res_void.ll"]],
+    // a wasm32 program, compared only under --no-sidecars
+    ["tests/link/ffi_handle_owned/main.ts", ["main.ll"]],
+  ]
+    .flatMap(([program, files]) =>
+      files.map((file) => ({
+        program,
+        file,
+        changelog: FAILURE_EXPECT,
+        why: "an `expect` on an Err calls `nish_panic_chain` with its message and the error (the text, or the error object and the Failure tag) in place of `nish_panic` with the message alone, so the declaration and each Err arm's lines move",
+      }))
+    )
+    .concat(
+      [
+        ["tests/cases/res_expect_chain.ts", ["res_expect_chain.h", "res_expect_chain.ll"]],
+        ["docs/cookbook/err-expect-chain.ts", ["err-expect-chain.h", "err-expect-chain.ll"]],
+      ].flatMap(([program, files]) =>
+        files.map((file) => ({
+          program,
+          file,
+          changelog: FAILURE_EXPECT,
+          why: "a program new with this change; the reference builds it against its own std/, whose `Failure<C>` lacks the code's text and code type fields and whose `PublicFailure` is not declared, and lowers its `expect` to `nish_panic` with the message alone, so the struct lines and every Err arm differ",
+        }))
+      )
+    )
+
 /** The changelog words of WP67 S2, the class tag, context, timestamp and chain queries. */
 const FAILURE_QUERIES = "the class tag, context, timestamp and chain queries"
 const failureQueries = () =>
@@ -16854,10 +16905,24 @@ const DECLARED = [
   ...failureCore(),
   ...failureCoreExitFacts(),
   ...failureQueries(),
+  ...failureRender(),
+  ...failureExpect(),
   ...targetFiles(),
   ...exportedBindings(),
   ...entropyResult(),
   ...temporalGlobal(),
+  {
+    program: "tests/cases/cg_sec_element_store_moves.ts",
+    file: "cg_sec_element_store_moves.ll",
+    changelog: "store into an inline element where the right side left it",
+    why: "a store into a field of an inline array element takes the element's address again after a right side that may resize the array, and skips the store when the element left it, so retake.store and retake.done blocks join each such store (CG-14)",
+  },
+  {
+    program: "tests/link/reject_element_store_moves/main.ts",
+    file: "exit",
+    changelog: "store into an inline element where the right side left it",
+    why: "a field store whose right side visibly pushes to, pops or splices the receiver's array is refused with NL2848, which the reference compiled (CG-14)",
+  },
   {
     program: "tests/cases/net_window_guarded_len.ts",
     file: "exit",

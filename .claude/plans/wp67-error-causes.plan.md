@@ -112,25 +112,25 @@ stages:
     todos:
       - id: builtin-check
         content: Declare errorChain and errorText in runtime/nish.d.ts, check them in src/builtins.ts, list them in src/capabilities.ts and lower them per E in src/emit-builtins.ts — see WP67 S3 — rendering a failure for people, logs and clients
-        status: pending
+        status: completed
       - id: log-json
         content: Add e.toLogJson() writing name, code, message, visibility, location, time when stamped, context and the cause array as one JSON object, every string JSON-escaped — see WP67 S3 — rendering a failure for people, logs and clients
-        status: pending
+        status: completed
       - id: to-public
         content: Add e.toPublic() and e.toPublicJson(), giving the code and message of a public head and INTERNAL with a fixed message otherwise, never context, location or a cause — see WP67 S3 — rendering a failure for people, logs and clients
-        status: pending
+        status: completed
       - id: chain-cap
         content: Stop every walk at a link already visited or after 64 links and end it with a truncation line (D4) — see WP67 S3 — rendering a failure for people, logs and clients
-        status: pending
+        status: completed
       - id: chain-escape
         content: Escape C0 controls and DEL in each errorText link and add the docs/security record and its docs/security/README.md row, citing the check that fails without each bound — see WP67 S3 — rendering a failure for people, logs and clients
-        status: pending
+        status: completed
       - id: s3-plan-file
         content: Mark this stage's todos completed in this plan file — see WP67 S3 — rendering a failure for people, logs and clients
-        status: pending
+        status: completed
       - id: s3-cases
         content: Add tests/cases/err_chain_* and failure_render_* with goldens and llvm-as, plus the emit-ts lowering of each — see Tests
-        status: pending
+        status: completed
   - id: s4-expect
     title: WP67 S4 — expect prints the error and every cause
     goal: r.expect(msg) on an Err prints msg, the error and one caused-by line per link on stderr without allocating, with exit status 1 unchanged.
@@ -139,16 +139,16 @@ stages:
     todos:
       - id: expect-runtime
         content: Add a panic that writes its message in pieces (claim, one write per link, exit) to runtime/runtime.c and runtime/runtime-wasm.c, reserved in src/c-symbols.ts — see WP67 S4 — expect prints the error and every cause
-        status: pending
+        status: completed
       - id: expect-lowering
         content: Lower expect's error arm in src/emit-result.ts through that panic, one piece per link — see WP67 S4 — expect prints the error and every cause
-        status: pending
+        status: completed
       - id: expect-case
         content: Add tests/cases/res_expect_chain with a stderr and exit-status check, and keep panics_expect and panics_oom passing — see WP67 S4 — expect prints the error and every cause
-        status: pending
+        status: completed
       - id: expect-goldens
         content: Regenerate the .ll and --emit-panics goldens that move and add DECLARED entries in tests/nish-cmp.js — see WP67 S4 — expect prints the error and every cause
-        status: pending
+        status: completed
   - id: s5-std
     title: WP67 S5 — std keeps every cause
     goal: Every std conversion site in the S0 inventory keeps the original instead of folding it into text, and std's error classes implement Error (D12).

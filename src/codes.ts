@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1026
+export const RULE_COUNT: i32 = 1027
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -410,7 +410,7 @@ const diagnosticRules = (): string[] => [
   ": a C struct layout stays in the module that declares it and is lent only to a `declare function`, so no header, `.d.ts` or N-API binding describes it",
   "NL2756",
   ": an optional field's default must be a literal (a number, a string, a boolean or `null`), which every object literal that leaves the field out stores",
-  "NL2848",
+  "NL2849",
   "` is set again while it may still hold a `Secret`: a `Secret` field is set once, in its class's constructor, and the key it held would be lost unwiped",
   "NL2543",
   "` function and is called only through an import of it, so that each module that gives up a check or defines a wrap says so at its top: add `import { ",
@@ -615,6 +615,8 @@ const diagnosticRules = (): string[] => [
   "NL2345",
   "`): an awaited call's frame is nested in its caller's, so recursion through `await` has no size — write it as a loop",
   "NL2648",
+  "`, and may move that element or put another in its slot before the store; compute the right side into a local first",
+  "NL2848",
   "Type aliases cannot be exported: an alias names a type inside one module (declare it in every module that needs it)",
   "NL2276",
   "with no type annotation, in a class that is not generic: it holds the class's typed JSON options and is not a field",

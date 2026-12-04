@@ -108,6 +108,15 @@ import {
   FAILURE_HAS_CODE_TEXT_LOCAL,
   FAILURE_FIND_CAUSE_LOCAL,
   FAILURE_FIND_CAUSE_TEXT_LOCAL,
+  FAILURE_CHAIN_LOCAL,
+  FAILURE_CHAIN_TEXT_LOCAL,
+  FAILURE_CHAIN_ENUM_LOCAL,
+  FAILURE_RENDER_LOCAL,
+  FAILURE_RENDER_TEXT_LOCAL,
+  FAILURE_RENDER_ENUM_LOCAL,
+  FAILURE_TO_LOG_JSON_LOCAL,
+  FAILURE_TO_PUBLIC_LOCAL,
+  FAILURE_TO_PUBLIC_JSON_LOCAL,
   RESULT_CONTEXT_LOCAL,
   RESULT_CONTEXT_TEXT_LOCAL,
   RESULT_CONTEXT_TEXT_VOID_LOCAL,
@@ -579,10 +588,11 @@ export class Checker {
   }
 
   /**
-   * WP67: `Error`, `Failure`, `FailureCode` and `FailureField` are
-   * `std/failure.ts`'s. A module that names one, writes `new Error(...)` or a
-   * `Failure.*` call, or calls a method named `wrap`, `wrapPublic` or
-   * `context`, is given an import of each name it has not declared itself,
+   * WP67: `Error`, `Failure`, `FailureCode`, `FailureField` and
+   * `PublicFailure` are `std/failure.ts`'s. A module that names one, writes
+   * `new Error(...)` or a `Failure.*` call, calls `findCause`, `errorChain` or
+   * `errorText`, or calls a method named `wrap`, `wrapPublic`, `context` or
+   * one of the other queries, is given an import of each name it has not declared itself,
    * and of the functions those calls become under dotted locals no
    * declaration can take (`ERROR_NEW_LOCAL` and the rest). The scan is syntax, so a
    * `context` method of a class loads the module too; it costs nothing,
@@ -603,13 +613,17 @@ export class Checker {
         text.indexOf("withContext") < 0 &&
         text.indexOf("withTime") < 0 &&
         text.indexOf("hasCode") < 0 &&
-        text.indexOf("findCause") < 0) ||
+        text.indexOf("findCause") < 0 &&
+        text.indexOf("errorChain") < 0 &&
+        text.indexOf("errorText") < 0 &&
+        text.indexOf("toLogJson") < 0 &&
+        text.indexOf("toPublic") < 0) ||
       !usesFailure(this.program.file)
     ) {
       return
     }
     const at = this.program.file
-    const types = ["Error", "Failure", "FailureCode", "FailureField"]
+    const types = ["Error", "Failure", "FailureCode", "FailureField", "PublicFailure"]
     const ownFailure = this.nameTaken("Failure") || this.program.importNamed("Failure") !== null
     for (const name of types) {
       const own = this.nameTaken(name) || this.program.importNamed(name) !== null
@@ -645,6 +659,15 @@ export class Checker {
     this.importFailureCall(FAILURE_HAS_CODE_TEXT_LOCAL, "failureHasCodeText")
     this.importFailureCall(FAILURE_FIND_CAUSE_LOCAL, "failureFindCause")
     this.importFailureCall(FAILURE_FIND_CAUSE_TEXT_LOCAL, "failureFindCauseText")
+    this.importFailureCall(FAILURE_CHAIN_LOCAL, "failureErrorChain")
+    this.importFailureCall(FAILURE_CHAIN_TEXT_LOCAL, "failureErrorChainText")
+    this.importFailureCall(FAILURE_CHAIN_ENUM_LOCAL, "failureErrorChainEnum")
+    this.importFailureCall(FAILURE_RENDER_LOCAL, "failureErrorText")
+    this.importFailureCall(FAILURE_RENDER_TEXT_LOCAL, "failureErrorTextText")
+    this.importFailureCall(FAILURE_RENDER_ENUM_LOCAL, "failureErrorTextEnum")
+    this.importFailureCall(FAILURE_TO_LOG_JSON_LOCAL, "failureToLogJson")
+    this.importFailureCall(FAILURE_TO_PUBLIC_LOCAL, "failureToPublic")
+    this.importFailureCall(FAILURE_TO_PUBLIC_JSON_LOCAL, "failureToPublicJson")
   }
 
   importFailureCall(local: string, exported: string): void {
@@ -3910,14 +3933,19 @@ const defaultFailureCode = (program: CheckedProgram, node: Node): void => {
 
 /** Whether `name` is one of the types `importFailure` binds from `nish/failure`. */
 const isFailureTypeName = (name: string): boolean =>
-  name === "Error" || name === "Failure" || name === "FailureCode" || name === "FailureField"
+  name === "Error" ||
+  name === "Failure" ||
+  name === "FailureCode" ||
+  name === "FailureField" ||
+  name === "PublicFailure"
 
 /**
  * Whether `node` names a WP67 type or `FailureCode`'s value, writes
  * `new Error` or a `Failure.*` call, or calls a method named `wrap` or
  * `wrapPublic` with two arguments, `context` with one or two, `withContext`
- * with two, `withTime` with none or `hasCode` with one, the counts those
- * methods take, or calls `findCause` with one argument. An enum member's own name is not a use: an `Error`
+ * with two, `withTime`, `toLogJson`, `toPublic` or `toPublicJson` with none
+ * or `hasCode` with one, the counts those methods take, or calls `findCause`,
+ * `errorChain` or `errorText` with one argument. An enum member's own name is not a use: an `Error`
  * member, as `NodeKind.Error` is, names no type. Neither is a call of a
  * user's one-argument `wrap`, so a program that names no WP67 type and calls
  * `e.wrap(code)` gets an unknown-method error rather than NL2837.
@@ -3944,11 +3972,16 @@ const usesFailure = (node: Node): boolean => {
     if (name === "hasCode" && count === 1) {
       return true
     }
+    if ((name === "toLogJson" || name === "toPublic" || name === "toPublicJson") && count === 0) {
+      return true
+    }
   }
   if (
     node.kind === NodeKind.Call &&
     node.children[0].kind === NodeKind.Ident &&
-    node.children[0].text === "findCause" &&
+    (node.children[0].text === "findCause" ||
+      node.children[0].text === "errorChain" ||
+      node.children[0].text === "errorText") &&
     node.children[1].children.length === 1
   ) {
     return true
