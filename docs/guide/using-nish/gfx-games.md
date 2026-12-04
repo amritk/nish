@@ -638,6 +638,60 @@ NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/swarm.ts --l
 `bench/gfx-swarm/run.mjs` times the step with nothing drawn, against a C
 copy of the same loop, and needs no GPU (`bench/README.md`).
 
+### The terrain demo
+
+`examples/gfx/demos/terrain.ts` draws a landscape on the CPU, one ray a
+column on every core, and presents it through the framebuffer. The
+landscape is `examples/gfx/demos/terrain-sim.ts`: a 2048 by 2048 height and
+colour map made once from ridged noise, carved by a river valley and lit by
+a low sun whose shadow sweeps the ground. The camera flies a closed path
+through the valley, 64 seconds a lap; hold the left button to steer it, and
+on release it eases back to the path. Pixel art is the default style;
+`--style none` shows full colour.
+
+A frame renders at a share of the window, its scale, and is drawn
+stretched over it. With no `--scale` the scale is automatic: it starts at
+1/2 and moves toward the size whose frame fits the display's refresh, read
+from the median of each quarter second's frame work (the CPU time, not the
+wait for the display, so under `--vsync` it still sees a fast machine), so a
+few slow frames do not lower it. `+` and `-` step it by 1/8 and turn the
+automatic scale off. The framebuffer is at most 960 by 540, so on a larger
+window the frame renders at most that size, and the automatic scale stops at
+that share.
+
+| Flag | What |
+| --- | --- |
+| `--scale S` | A fixed scale, 0.125 to 1. |
+| `--grid` | As in `styles.ts`, print the last frame as a 16 by 9 grid (offscreen only). |
+
+Without `--vsync` the automatic scale steers on the interval between
+frames, which holds the work other threads do for a frame (on a CPU-only
+host the style chain, upload and present run there); under `--vsync` the
+interval is the refresh, so it steers on `frameCpuMs()`, the loop's own
+work. Four more flags time frames for a test instead of measuring them:
+`--frame-ms MS` times every frame at MS, `--frame-work MS` times its work
+apart from its interval, `--frame-stall MS/EVERY` makes every EVERY-th
+frame take MS, and `--frame-cost FULL[/AT/LATER]` times a frame at FULL ms
+times the share it draws squared (the scale, or less where the framebuffer's
+960 by 540 cap is reached first), LATER from frame AT on. A bad value
+of any of these flags prints one line to stderr and exits 2. After a
+`--bench` run the demo prints `scale S, least L, moves M`: the scale it ended
+at and the least it drew at, in 64ths, and how many times it changed. With
+`--grid`, a line `inks rrggbb:count ... other:count mixed:count` follows the
+grid: the colours drawn and their pixel counts, the most common first (up to
+32), the pixels of any other, and how often a row changes colour.
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/terrain.ts --link terrain --profile speed
+./terrain --windowed
+./terrain --offscreen --size 320x180 --time 30 --frames 3 --scale 1 --bench 0 --grid
+```
+
+`bench/gfx-terrain/run.mjs` times the frame at 1080p, 1440p and 2160p in its
+own buffer, against a C port of the same renderer, and needs no GPU
+(`bench/README.md`). Its figures exclude the upload, the present and the
+pixel-art chain.
+
 ### A paper diorama
 
 `examples/gfx/demos/diorama.ts` is a paper theatre on a table. A
