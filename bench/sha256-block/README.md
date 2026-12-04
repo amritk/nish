@@ -284,16 +284,22 @@ minimum ns a block: scalar 134.9 / 157.5, AVX2 114.2 / 141.2, SHA-NI 31.9 /
 uses `rorx` on this CPU) on 16 KiB, and 14% behind its AVX2 body, which
 schedules two blocks at once in ymm registers.
 
-Instructions per call, counted by single-stepping the process under
-`ptrace` (so the SHA-NI column is real and not valgrind's), for
-`bench/crypto/hash`'s program at the default build:
+Per call, for `bench/crypto/hash`'s program at the default build, with
+`NISH_SHA256` set to `soft`, to `avx2`, and left unset (SHA-NI) on one
+binary. Time is the median ns a call of 11 interleaved rounds of about
+200 ms each, and the band is half the spread of those rounds. Instructions
+are counted by single-stepping the process under `ptrace`, so the SHA-NI
+column is real and not valgrind's:
 
-| Call | soft | avx2 | sha-ni |
-| --- | --- | --- | --- |
-| `sha256` 64 B | 7268 | 4720 (−35%) | 1330 |
-| `sha256` 1 KiB | 58485 | 36816 (−37%) | 7913 |
-| `sha256` 64 KiB | 3499765 | 2193957 (−37%) | 451443 |
-| `hmacSha256` 64 B | 18351 | 12002 (−35%) | 3484 |
+| Call | soft ns | avx2 ns | sha-ni ns | soft ins | avx2 ins | sha-ni ins |
+| --- | --- | --- | --- | --- | --- | --- |
+| `sha256` 64 B | 500.9 (±11.4%) | 458.4 (−8.5%, ±2.3%) | 319.8 (±4.1%) | 7268 | 4720 (−35%) | 1330 |
+| `sha256` 1 KiB | 2871.5 (±1.8%) | 2389.9 (−16.8%, ±1.8%) | 834.7 (±3.9%) | 58485 | 36816 (−37%) | 7913 |
+| `sha256` 64 KiB | 161248.3 (±0.2%) | 133002.9 (−17.5%, ±0.1%) | 36564.1 (±4.1%) | 3499765 | 2193957 (−37%) | 451443 |
+| `hmacSha256` 64 B | 1177.4 (±3.0%) | 1075.6 (−8.6%, ±2.2%) | 653.3 (±6.7%) | 18351 | 12002 (−35%) | 3484 |
+
+The soft 64 B row's band is wide (±11.4%), so its −8.5% is read with the
+sha256-block 64 B row above (−9.0%, ±0.4%) rather than on its own.
 
 That is 3414 instructions a block for the Nish body and 2140 for the AVX2
 body (the 64 KiB call less the 1 KiB one, over their 1008 blocks).
