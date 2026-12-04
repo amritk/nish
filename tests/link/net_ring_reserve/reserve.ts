@@ -2,12 +2,14 @@
 // NURING-61). tests/run.js's `net_ring` section starts this program under a
 // descriptor limit of 1,024, so each ring has 1,024 slots, and
 // `client.mjs` opens 3,000 connections in `echo` mode to the port it prints.
-// Before the first accept the program asks for -1 connections (-22), for more
+// Before the first accept the program asks for -1 connections (-22, which
+// runtime-uring.c answers as well; a plain listener's -22 below is
+// runtime-net.c's alone), for more
 // than 64 rings hold (-28, and /proc/self/fd must not grow), and then for
 // 3,000, which makes the two rings past the first: each ring holds its
 // io_uring descriptor and an eventfd, so /proc/self/fd grows by four. A plain
-// listener and a closed descriptor answer -95, as does a live slot handle,
-// and a closed one -9. The 3,000 connections are then echoed with
+// listener and a closed descriptor answer -95, a plain listener asked for -1
+// answers -22, a live slot handle -95 whatever the count, and a closed one -9. The 3,000 connections are then echoed with
 // /proc/self/fd no larger than before the first accept: no ring is made in the
 // burst. Exit 0 is a pass, 2 says the kernel refused rings (the section's
 // skip), and 1 is a failure, with its line.
@@ -71,10 +73,13 @@ export const main = (): i32 => {
   }
   const plain: i32 = tcpListen("127.0.0.1", 0, 16)
   const onPlain: i32 = netSetOption(plain, NET_RING_RESERVE, 16)
+  // A negative count on a plain listener reaches only runtime-net.c's own
+  // test, which runs before the not-a-ring-listener answer.
+  const plainNegative: i32 = netSetOption(plain, NET_RING_RESERVE, -1)
   netClose(plain)
   const onClosed: i32 = netSetOption(plain, NET_RING_RESERVE, 16)
-  if (plain < 0 || onPlain !== -95 || onClosed !== -95) {
-    console.log(`a plain listener (${plain}) answered ${onPlain}, and once closed ${onClosed}`)
+  if (plain < 0 || onPlain !== -95 || plainNegative !== -22 || onClosed !== -95) {
+    console.log(`a plain listener (${plain}) answered ${onPlain}, ${plainNegative} for -1, and once closed ${onClosed}`)
     return 1
   }
   console.log(`port ${netLocalPort(listener)}`)
@@ -104,8 +109,10 @@ export const main = (): i32 => {
           if (first < 0) {
             first = h
             const onSlot: i32 = netSetOption(h, NET_RING_RESERVE, 16)
-            if (onSlot !== -95) {
-              console.log(`a live slot handle answered ${onSlot}`)
+            // A slot handle is answered before the count is read.
+            const onSlotNegative: i32 = netSetOption(h, NET_RING_RESERVE, -1)
+            if (onSlot !== -95 || onSlotNegative !== -95) {
+              console.log(`a live slot handle answered ${onSlot}, and ${onSlotNegative} for -1`)
               return 1
             }
           }

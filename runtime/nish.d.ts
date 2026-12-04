@@ -2300,8 +2300,9 @@ declare function pollWaitBatch(loop: i32, ready: i32[], timeoutMs: i32, minEvent
  * @param value the option's value: 0 or 1 for the switches, a byte count for the buffer sizes,
  *   a connection count for `NET_RING_RESERVE`.
  * @returns 0, or a negative errno (-9 a closed descriptor, -88 not a socket, -95 for
- *   `NET_TCP_QUICKACK` off Linux; for `NET_RING_RESERVE`, -28 past the set's rings and -95 for a
- *   descriptor that is not a ring listener).
+ *   `NET_TCP_QUICKACK` off Linux; for `NET_RING_RESERVE`, in this order: -95 for a live slot
+ *   handle and -9 for a closed one whatever the count, -22 for a negative count, -95 for any
+ *   other descriptor that is not a ring listener, then -28 past the set's rings).
  */
 declare function netSetOption(fd: i32, option: i32, value: i32): i32;
 /**
@@ -2368,10 +2369,14 @@ declare const NET_SO_RCVBUF: i32;
  * about 2.3 MiB at 1,024 slots and 4.1 MiB at 16,384 (2 MiB of receive buffers, about 200 KiB of
  * submission and completion queues, and about 120 bytes a slot), and a set makes
  * `ceil(value / slots)` of them, slots being the ring's width (`RLIMIT_NOFILE` up to 16,384, or
- * 65,536 with `NET_LISTEN_RING_WIDE`). Answers 0, `-22` for a negative `value`, `-28` for more
- * connections than the set's rings can hold (none is made), `-95` for a listener without
- * `NET_LISTEN_RING` (a closed or unopened descriptor too), a connection's slot handle, a listener
- * a kernel without rings serves on descriptors, and on Darwin. Capability: none.
+ * 65,536 with `NET_LISTEN_RING_WIDE`). Answers 0, or, tested in this order: `-95` for a
+ * connection's slot handle (`-9` once it is closed), whatever `value` is; `-22` for a negative
+ * `value`; `-95` for a listener without `NET_LISTEN_RING` (a closed or unopened descriptor too),
+ * a listener a kernel without rings serves on descriptors, and on Darwin; `-28` for more
+ * connections than the set's most rings can hold, before any ring is made. A reserve that fails
+ * part way keeps the rings it made: the kernel's errno (`-12` with no memory, `-24` at the
+ * descriptor limit), or under `--sandbox` `-28` once the rings made before the program ran are
+ * spent. Capability: none.
  */
 declare const NET_RING_RESERVE: i32;
 /**
@@ -3817,9 +3822,10 @@ declare module "nish:net" {
    *   sizes, a connection count for `NET_RING_RESERVE`.
    * @returns `0`, or the failure: `-9` for a closed descriptor, `-88` for one
    *   that is not a socket, `-22` for any other `option`, and `-95` for
-   *   `NET_TCP_QUICKACK` off Linux. `NET_RING_RESERVE` answers `-22` for a
-   *   negative count, `-28` past the set's rings, and `-95` for a descriptor
-   *   that is not a ring listener.
+   *   `NET_TCP_QUICKACK` off Linux. `NET_RING_RESERVE` answers, in this
+   *   order, `-95` for a live slot handle and `-9` for a closed one whatever
+   *   the count, `-22` for a negative count, `-95` for any other descriptor
+   *   that is not a ring listener, and `-28` past the set's rings.
    */
   export function netSetOption(fd: i32, option: i32, value: i32): i32;
   /**
@@ -3866,8 +3872,11 @@ declare module "nish:net" {
    * A ring listener's reserve, option id 6: `value` connections' worth of io_uring rings made
    * now, their buffers and slot records written, so a burst of up to `value` connections lands
    * in memory the process already holds. About 2.3 MiB a ring at 1,024 slots and 4.1 MiB at
-   * 16,384, from the call on. `-28` past the set's most rings, `-95` for a socket that is not a
-   * `NET_LISTEN_RING` listener. Without it, rings are made as connections arrive.
+   * 16,384, from the call on. `-95` for a connection's slot handle whatever the count, then `-22`
+   * for a negative count, `-95` for a socket that is not a `NET_LISTEN_RING` listener, and `-28`
+   * past the set's most rings, with none made. A failure part way (`-12`, `-24`, or under
+   * `--sandbox` `-28` once its premade rings are spent) keeps the rings made. Without it, rings
+   * are made as connections arrive.
    *
    *     const l: i32 = tcpListenFlags("0.0.0.0", 8080, 4096, NET_LISTEN_RING)
    *     netSetOption(l, NET_RING_RESERVE, 10000) // -95 where rings are refused: serve anyway

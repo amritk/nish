@@ -2070,8 +2070,9 @@ the option's value: 0 or 1 for the switches, a byte count for the buffer sizes,
 <scalar-field name="returns" type="i32">
 
 0, or a negative errno (-9 a closed descriptor, -88 not a socket, -95 for
-  `NET_TCP_QUICKACK` off Linux; for `NET_RING_RESERVE`, -28 past the set's rings and -95 for a
-  descriptor that is not a ring listener).
+  `NET_TCP_QUICKACK` off Linux; for `NET_RING_RESERVE`, in this order: -95 for a live slot
+  handle and -9 for a closed one whatever the count, -22 for a negative count, -95 for any
+  other descriptor that is not a ring listener, then -28 past the set's rings).
 
 </scalar-field>
 
@@ -5730,10 +5731,14 @@ each ring when its connections arrive. A reserved ring costs memory from the cal
 about 2.3 MiB at 1,024 slots and 4.1 MiB at 16,384 (2 MiB of receive buffers, about 200 KiB of
 submission and completion queues, and about 120 bytes a slot), and a set makes
 `ceil(value / slots)` of them, slots being the ring's width (`RLIMIT_NOFILE` up to 16,384, or
-65,536 with `NET_LISTEN_RING_WIDE`). Answers 0, `-22` for a negative `value`, `-28` for more
-connections than the set's rings can hold (none is made), `-95` for a listener without
-`NET_LISTEN_RING` (a closed or unopened descriptor too), a connection's slot handle, a listener
-a kernel without rings serves on descriptors, and on Darwin. Capability: none.
+65,536 with `NET_LISTEN_RING_WIDE`). Answers 0, or, tested in this order: `-95` for a
+connection's slot handle (`-9` once it is closed), whatever `value` is; `-22` for a negative
+`value`; `-95` for a listener without `NET_LISTEN_RING` (a closed or unopened descriptor too),
+a listener a kernel without rings serves on descriptors, and on Darwin; `-28` for more
+connections than the set's most rings can hold, before any ring is made. A reserve that fails
+part way keeps the rings it made: the kernel's errno (`-12` with no memory, `-24` at the
+descriptor limit), or under `--sandbox` `-28` once the rings made before the program ran are
+spent. Capability: none.
 
 </scalar-card>
 

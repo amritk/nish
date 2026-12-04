@@ -117,6 +117,11 @@ static long test_register(int fd, unsigned op, void *arg, unsigned nr);
  * kernel answer. */
 static int test_accept_res(int res);
 #define UR_ACCEPT_RES(res) test_accept_res(res)
+/* `reserve` answers the prefault's madvise with an errno of its choosing:
+ * EINVAL, as a kernel before MADV_POPULATE_WRITE does, or ENOMEM. */
+#include <stddef.h>
+static int test_madvise(void *p, size_t len, int advice);
+#define UR_SYS_MADVISE(p, len, advice) test_madvise(p, len, advice)
 /* `bigsend` counts every heap allocation the process makes while it counts,
  * whoever makes it: malloc, calloc and realloc are replaced here and pass to
  * glibc's own, so a plain malloc anywhere in the send path is counted. */
@@ -126,25 +131,37 @@ extern void *__libc_calloc(size_t k, size_t n);
 extern void *__libc_realloc(void *p, size_t n);
 static volatile int ut_counting;
 static volatile long ut_allocs;
+/* `netreserve` refuses every calloc while `ut_calloc_fails` is set, and
+ * keeps the callocs made while `ut_calloc_keeps` is set, up to eight. */
+static volatile int ut_calloc_fails, ut_calloc_keeps, ut_ncallocs;
+static void *ut_calloc_at[8];
+static size_t ut_calloc_len[8];
 void *malloc(size_t n) {
   if (ut_counting) ut_allocs++;
   return __libc_malloc(n);
 }
 void *calloc(size_t k, size_t n) {
   if (ut_counting) ut_allocs++;
-  return __libc_calloc(k, n);
+  if (ut_calloc_fails) return NULL;
+  void *p = __libc_calloc(k, n);
+  if (ut_calloc_keeps && p && ut_ncallocs < 8) {
+    ut_calloc_at[ut_ncallocs] = p;
+    ut_calloc_len[ut_ncallocs++] = k * n;
+  }
+  return p;
 }
 void *realloc(void *p, size_t n) {
   if (ut_counting) ut_allocs++;
   return __libc_realloc(p, n);
 }
-/* runtime-net.c, linked beside this file for `netwrite`, opens its sets
+/* runtime-net.c, linked beside this file for `netwrite` and `netreserve`, opens its sets
  * through the wrapper below, which keeps the last one for its stats. */
 #define nish_uring_open ut_uring_open_real
 #include "../../runtime/runtime-uring.c"
 #undef nish_uring_open
 
 #include <dirent.h>
+#include <malloc.h>
 #include <errno.h>
 #include <linux/audit.h>
 #include <linux/filter.h>
@@ -207,6 +224,17 @@ static int test_accept_res(int res) {
     return -ENOMEM;
   }
   return res;
+}
+
+/* The errno `reserve` has the prefault's madvise answer, or 0 to pass it on. */
+static int madvise_errno;
+
+static int test_madvise(void *p, size_t len, int advice) {
+  if (madvise_errno) {
+    errno = madvise_errno;
+    return -1;
+  }
+  return madvise(p, len, advice);
 }
 
 /* PBUF_RING registrations HOOK_PBUF_RESV refused for all-zero reserved
@@ -1431,6 +1459,30 @@ static int reserve(void) {
   }
   if (nish_uring_reserve(s, 4) != 3 || s->nrings != 3) return fail("a smaller reserve after a larger one changed the set");
 
+  /* A kernel without MADV_POPULATE_WRITE answers EINVAL: the rings stand and
+   * fault in at first use. Any other errno is the answer, and the rings made
+   * are kept. */
+  madvise_errno = EINVAL;
+  rc = nish_uring_reserve(s, 6);
+  madvise_errno = 0;
+  if (rc != 3 || s->nrings != 3) return fail("a prefault answered EINVAL failed the reserve");
+  madvise_errno = ENOMEM;
+  rc = nish_uring_reserve(s, 6);
+  madvise_errno = 0;
+  if (rc != -ENOMEM || s->nrings != 3) return fail("a prefault answered ENOMEM was not -ENOMEM with the rings kept");
+
+  /* Under --sandbox a ring comes from the premade pool: a spent pool answers
+   * -ENOSPC part way, within rings_max, and the rings made stay. */
+  int made = ur_pool.made, pn = ur_pool.n, pnext = ur_pool.next;
+  ur_pool.made = 1;
+  ur_pool.n = 0;
+  ur_pool.next = 0;
+  rc = nish_uring_reserve(s, 8);
+  ur_pool.made = made;
+  ur_pool.n = pn;
+  ur_pool.next = pnext;
+  if (rc != -ENOSPC || s->nrings != 3) return fail("a reserve past a spent pool was not -ENOSPC with the rings kept");
+
   /* One ring in use: the direct wait is a single ring's, idle or not. */
   if (s->rings[0]->ext_arg) {
     if (nish_uring_wait_direct(s, -1, 1, 5) != 0 || nish_uring_wait_direct(s, -1, 1, 5) != 0)
@@ -1452,6 +1504,71 @@ static int reserve(void) {
   nish_uring_destroy(s);
   for (int i = 0; i < 5; i++) close(c[i]);
   close(l);
+  return 0;
+}
+
+/* runtime-net.c's NET_RING_RESERVE (`nr_reserve`): beside the set's rings
+ * it makes each ring's connection table and writes its pages, and a table
+ * it cannot have answers -12 with the rings kept. The descriptor limit is
+ * set to 4,096, so a ring has 4,096 slots, and every allocation of a page or
+ * more is a mapping of its own: fresh zero pages that are resident only once
+ * written, so the residency of the slot records and of each table is the
+ * reserve's work and not the heap's. No connection is accepted, so neither
+ * ring has a table before the reserve: its first accept would make one. */
+static int netreserve(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(60);
+  struct rlimit rl;
+  if (getrlimit(RLIMIT_NOFILE, &rl) != 0) return fail("getrlimit");
+  if (rl.rlim_max != RLIM_INFINITY && rl.rlim_max < 4096) {
+    printf("RLIMIT_NOFILE's hard limit, %lu, is below 4,096\n", (unsigned long)rl.rlim_max);
+    return SKIP;
+  }
+  /* Both limits: runtime-net.c raises the soft one to the hard one. */
+  rl.rlim_cur = rl.rlim_max = 4096;
+  if (setrlimit(RLIMIT_NOFILE, &rl) != 0) return fail("setrlimit");
+  if (mallopt(M_MMAP_THRESHOLD, 4096) != 1) return fail("mallopt");
+  nish_str *host = malloc(sizeof *host + 9);
+  if (!host) return fail("malloc");
+  host->len = 9;
+  memcpy(host->data, "127.0.0.1", 9);
+  int32_t l = nish_tcp_listen_flags(host, 0, 64, 8);
+  if (l < 0) return fail("a ring listener was refused");
+  if (nish_net_ring_state() != 1 || !ut_last_set) {
+    printf("runtime-net.c made no ring (state %d)\n", nish_net_ring_state());
+    return SKIP;
+  }
+  struct nish_uring_set *s = ut_last_set;
+  if (s->slots != 4096) return fail("a ring under a limit of 4,096 descriptors did not have 4,096 slots");
+  int32_t conns = (int32_t)s->slots + 1;
+  if (nish_uring_reserve(s, conns) != 2) return fail("a reserve of a ring's slots and one made no second ring");
+  for (int i = 0; i < 2; i++) {
+    struct ur_ring *r = s->rings[i];
+    if (!resident(r->bufs, r->bufs_len) || !resident(r->sl, s->slots * sizeof *r->sl) ||
+        !resident(r->parked, s->slots * sizeof *r->parked) || !resident(r->mlist, s->slots * sizeof *r->mlist))
+      return fail("a reserved ring's buffers, slot records, parked list or send list were not resident");
+  }
+  /* The rings stand, so the tables are the only allocation left. */
+  ut_calloc_fails = 1;
+  int32_t rc = nish_net_set_option(l, 6, conns);
+  ut_calloc_fails = 0;
+  if (rc != -12 || s->nrings != 2) {
+    fprintf(stderr, "uring-test: with calloc refused the reserve answered %d with %d rings\n", rc, s->nrings);
+    return fail("a connection table that could not be had was not -12 with the rings kept");
+  }
+  ut_calloc_keeps = 1;
+  rc = nish_net_set_option(l, 6, conns);
+  ut_calloc_keeps = 0;
+  if (rc != 0 || ut_ncallocs != 2) {
+    fprintf(stderr, "uring-test: the reserve answered %d with %d callocs\n", rc, ut_ncallocs);
+    return fail("a reserve of two rings did not make one connection table a ring");
+  }
+  for (int i = 0; i < 2; i++)
+    if (!resident(ut_calloc_at[i], ut_calloc_len[i])) return fail("a reserved ring's connection table was not resident");
+  nish_net_close(l);
+  free(host);
   return 0;
 }
 
@@ -2246,6 +2363,7 @@ int main(int argc, char **argv) {
   if (strcmp(argv[1], "direct") == 0) return direct();
   if (strcmp(argv[1], "direct_rings") == 0) return direct_rings();
   if (strcmp(argv[1], "reserve") == 0) return reserve();
+  if (strcmp(argv[1], "netreserve") == 0) return netreserve();
   if (strcmp(argv[1], "coalesce") == 0) return coalesce();
   if (strcmp(argv[1], "inflight") == 0) return inflight();
   if (strcmp(argv[1], "pool") == 0) return pool();

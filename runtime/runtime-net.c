@@ -754,7 +754,10 @@ static int32_t nr_reserve(struct nr_set *S, int32_t conns) {
     S->conns[ri] = calloc((size_t)S->slots, sizeof(struct nr_conn));
     if (!S->conns[ri]) return -12;
     volatile uint8_t *b = (volatile uint8_t *)(void *)S->conns[ri];
+    /* calloc's pointer is not page-aligned, so the last byte's page is one
+       the stride can step past. */
     for (size_t i = 0; i < len; i += step) b[i] = 0;
+    b[len - 1] = 0;
   }
   return 0;
 }

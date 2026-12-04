@@ -573,7 +573,7 @@ export const main = (): i32 => {
   }
   // Rings for 4,096 connections now, rather than as they arrive.
   const reserved = netSetOption(listener, NET_RING_RESERVE, 4096);
-  console.log(reserved === 0 ? "reserved" : `rings grow as connections arrive (${reserved})`);
+  console.log(reserved === 0 ? "reserved" : `no reserve (${reserved}); rings, if any, grow on demand`);
   netClose(listener);
   return 0;
 };
@@ -592,13 +592,16 @@ rings in use. Without the call nothing is reserved, as before.
   hold (64 rings, or 16 with `NET_LISTEN_RING_WIDE`), and then makes none.
 - Under `--sandbox` the rings come from those the sandbox made before the
   program started; a reserve past them answers `-28` and keeps the rings it
-  took. A ring the kernel has no memory for answers `-12`, and the rings
-  made before it stay, used as connections arrive.
-- It answers `-95` on any socket that is not a ring listener: a listener
+  took. A ring or table there is no memory for answers `-12`, and the
+  descriptor limit `-24`; the rings made before it stay, used as
+  connections arrive.
+- The socket is checked before `n`: a connection's own handle answers `-95`
+  (`-9` once closed) whatever `n` is. Then a negative `n` is `-22`, on any
+  other socket.
+- Then any other socket that is not a ring listener answers `-95`: a listener
   without the flag, one the kernel refused rings for and serves on
   descriptors, and on macOS. Take `-95` as "serve anyway"; there is nothing
   to reserve.
-- A negative `n` is `-22`.
 
 Reserve once, before the first accept, for the burst the server expects to
 take at once, not for every connection it will ever hold: rings past the
@@ -620,7 +623,7 @@ one of six ids `nish:net` exports, and any other number answers `-22`:
 | `NET_SO_KEEPALIVE` | `1` probes a connection that has gone quiet |
 | `NET_SO_SNDBUF` | the send buffer, in bytes (Linux stores twice the value) |
 | `NET_SO_RCVBUF` | the receive buffer, in bytes (Linux stores twice the value) |
-| `NET_RING_RESERVE` | connections to make a ring listener's rings for now ([above](#reserving-rings-for-a-burst-net_ring_reserve)); `-95` on any other socket |
+| `NET_RING_RESERVE` | connections to make a ring listener's rings for now ([above](#reserving-rings-for-a-burst-net_ring_reserve)); `-95` on a connection whatever the value, then `-22` for a negative value, then `-95` on any other socket |
 
 It answers `0`, or a negative error: `-9` for a closed descriptor, `-88` for
 one that is not a socket.

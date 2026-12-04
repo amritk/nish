@@ -565,9 +565,10 @@ One of the `NET_*` option ids.
 
 `0`, or the failure: `-9` for a closed descriptor, `-88` for one
   that is not a socket, `-22` for any other `option`, and `-95` for
-  `NET_TCP_QUICKACK` off Linux. `NET_RING_RESERVE` answers `-22` for a
-  negative count, `-28` past the set's rings, and `-95` for a descriptor
-  that is not a ring listener.
+  `NET_TCP_QUICKACK` off Linux. `NET_RING_RESERVE` answers, in this
+  order, `-95` for a live slot handle and `-9` for a closed one whatever
+  the count, `-22` for a negative count, `-95` for any other descriptor
+  that is not a ring listener, and `-28` past the set's rings.
 
 </scalar-field>
 
@@ -1685,8 +1686,11 @@ The array the two descriptors are written into, as `fds[0]`
 A ring listener's reserve, option id 6: `value` connections' worth of io_uring rings made
 now, their buffers and slot records written, so a burst of up to `value` connections lands
 in memory the process already holds. About 2.3 MiB a ring at 1,024 slots and 4.1 MiB at
-16,384, from the call on. `-28` past the set's most rings, `-95` for a socket that is not a
-`NET_LISTEN_RING` listener. Without it, rings are made as connections arrive.
+16,384, from the call on. `-95` for a connection's slot handle whatever the count, then `-22`
+for a negative count, `-95` for a socket that is not a `NET_LISTEN_RING` listener, and `-28`
+past the set's most rings, with none made. A failure part way (`-12`, `-24`, or under
+`--sandbox` `-28` once its premade rings are spent) keeps the rings made. Without it, rings
+are made as connections arrive.
 
 <scalar-code-group>
 

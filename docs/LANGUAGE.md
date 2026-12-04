@@ -12870,7 +12870,7 @@ length the program spells is an untyped call into the kernel.
 | `NET_SO_KEEPALIVE` | `3` | `SOL_SOCKET`, `SO_KEEPALIVE` | `1` probes an idle connection |
 | `NET_SO_SNDBUF` | `4` | `SOL_SOCKET`, `SO_SNDBUF` | bytes; Linux doubles the value it stores |
 | `NET_SO_RCVBUF` | `5` | `SOL_SOCKET`, `SO_RCVBUF` | bytes; Linux doubles the value it stores |
-| `NET_RING_RESERVE` | `6` | a `NET_LISTEN_RING` listener's ring set, not a socket option; **`-95` for any other descriptor** and on Darwin | connections: the set makes `ceil(value / slots)` rings now, their buffers and slot records written; **`-28`** past the set's most rings, with none made |
+| `NET_RING_RESERVE` | `6` | a `NET_LISTEN_RING` listener's ring set, not a socket option; answered in this order: **`-95`** for a connection's slot handle (**`-9`** once closed) whatever the value, **`-22`** for a negative value, **`-95`** for any other descriptor that is not a ring listener and on Darwin | connections: the set makes `ceil(value / slots)` rings now, their buffers and slot records written; **`-28`** past the set's most rings, with none made; a failure part way keeps the rings made |
 
 A ring set makes its rings as connections arrive: the first at `listen`, and
 the next when the one taking accepts is full. Each ring maps its submission and
@@ -12887,9 +12887,13 @@ a slot (the kernel's file table entry, the ring's slot record and the
 connection record). A ring's slots are `RLIMIT_NOFILE`, up to 16,384, or
 65,536 with `NET_LISTEN_RING_WIDE`, and a set holds at most 64 narrow rings or
 16 wide ones; `-28` past that makes none. A reserve that fails part way (a
-ring the kernel has no memory for, `-12`, or under `--sandbox` the rings the
-sandbox made before the program ran running out, `-28`) keeps the rings it
-made, and the set uses them as it would have. Without the call, nothing is
+ring or table there is no memory for, `-12`, the descriptor limit, `-24`, or
+under `--sandbox` the rings the sandbox made before the program ran running
+out, `-28`) keeps the rings it made, and the set uses them as it would have.
+The descriptor is tested before the count: a connection's slot handle answers
+`-95`, or `-9` once closed, whatever the value; then a negative value answers
+`-22`, on a plain listener too; then any other descriptor that is not a ring
+listener answers `-95`. Without the call, nothing is
 reserved. Its `-95` is the answer a
 program takes as "serve anyway": a kernel that refuses rings serves the
 listener on descriptors, where there is nothing to reserve (`net_ring_reserve`).

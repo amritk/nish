@@ -490,6 +490,11 @@ static int ur_errno(long rc) { return rc < 0 ? -errno : (int)rc; }
 #ifndef UR_ACCEPT_RES
 #define UR_ACCEPT_RES(res) (res)
 #endif
+/* A reserve's prefault; uring-test.c answers it EINVAL, as a kernel before
+ * MADV_POPULATE_WRITE does, or ENOMEM. */
+#ifndef UR_SYS_MADVISE
+#define UR_SYS_MADVISE(p, len, advice) madvise(p, len, advice)
+#endif
 
 static int ur_setup(uint32_t entries, struct ur_params *p) { return ur_errno(UR_SYS_SETUP(entries, p)); }
 
@@ -1977,7 +1982,7 @@ static int ur_prefault(void *p, size_t len) {
   uintptr_t m = pg > 0 ? (uintptr_t)pg - 1 : 4095;
   uintptr_t a = (uintptr_t)p & ~m;
   uintptr_t b = ((uintptr_t)p + len + m) & ~m;
-  if (madvise((void *)a, b - a, MADV_POPULATE_WRITE) == 0) return 0;
+  if (UR_SYS_MADVISE((void *)a, b - a, MADV_POPULATE_WRITE) == 0) return 0;
   return errno == EINVAL ? 0 : -errno;
 }
 
