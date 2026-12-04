@@ -14752,7 +14752,11 @@ int main(void) {
     // symbols on an undefined-reference line (lld: "undefined symbol:", GNU
     // ld: "undefined reference to").
     const omit = { NISH_SQLITE_CFLAGS: "-DSQLITE_OMIT_UTF16" }
+    compiledC()
     const utf16Omit = link(utf16Source, "utf16-omit", [], omit)
+    // The first link under the opt-in compiles runtime/sqlite/ for it; every
+    // later one reuses that entry and prints nothing of the compile.
+    const omitC = compiledC()
     check(
       "sqlite-link: under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, a program declaring sqlite3_column_text16 and sqlite3_errmsg16 fails to link on both symbols",
       utf16Omit.status !== 0 &&
@@ -14843,6 +14847,16 @@ int main(void) {
         optIn.stderr +
         (optInDefaultRun ? optInDefaultRun.stdout + optInDefaultRun.stderr : "") +
         (optInRun ? optInRun.stdout + optInRun.stderr : "")
+    )
+    // The opt-in builds with no warning (#2693): an option that leaves a
+    // function or variable of the amalgamation or nish-sqlite.c unused, or a
+    // macro defined twice, would show here. The compile is utf16Omit's, so
+    // its stderr carries clang's output beside the two undefined symbols.
+    const omitLinks = [utf16Omit, stdOmit, optIn]
+    check(
+      "sqlite-link: under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, runtime/sqlite/ compiles with no compiler warning, and no opt-in link prints one",
+      sqliteC.every((u) => omitC.includes(u)) && omitLinks.every((r) => !/warning:/i.test(r.stderr)),
+      `compiled: ${omitC.join(", ")}\n${omitLinks.map((r) => r.stderr).join("")}`
     )
     // A UTF-16 file, written by the default build. The default reads its text
     // as UTF-8 and refuses a cursor on it (SQLITE_SCHEMA: a cursor answers
