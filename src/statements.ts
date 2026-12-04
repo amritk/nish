@@ -55,7 +55,7 @@ import { FunctionSig, SWITCH_COVERED, SWITCH_OPEN, StructInfo } from "./program"
 import { recordGuardFusion } from "./fusion"
 import { builtinNameOf, isOptionalChain, unwrapParens } from "./emit-util"
 import { terminatesControlFlow } from "./builtins"
-import { rejectDiscardedResult } from "./result"
+import { checkKeptCause, rejectDiscardedResult } from "./result"
 import { isCompatOptional, optionalParameterMessage, parameterFormHereMessage } from "./declarations"
 import {
   FLAG_ABSTRACT,
@@ -351,6 +351,10 @@ export const checkReturnValue = (ctx: CheckContext, value: Node, scope: Scope): 
       value,
       `Return type mismatch: function returns ${ctx.table.typeName(want)} but expression is ${ctx.table.typeName(got)}`
     )
+    return
+  }
+  if (got !== T_ERROR) {
+    checkKeptCause(ctx, value, want, scope)
   }
 }
 
