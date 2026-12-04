@@ -4089,7 +4089,7 @@ The cost is latency. A batch adds 1.8 to 2.2 ms to the median at both Cs, more t
 An earlier run of this bench, with its code at a commit of #2278's branch that the squash merge dropped (so not one `main` can reach) and no base side, read the batch at 33.4% and 34.5% less CPU a request at 18,000, and 4.1% and 5.0% less at 96,000. Its widest identical-build spreads were 1.6% at 18,000 and 3.3% at 96,000 (`ring@256` 18.43 against `ring-copy@256` 19.03), so its 96,000 saving was barely outside its own noise, and run A, which reads none, does not confirm it. Profile shares (the share of time in the wait, the handler and the kernel) are not measured: the box has no `perf`.
 ### A sliced batch window against a 1 ms nap
 
-**Why the window was rebuilt.** With 0.46.0 the owner measured `pollWaitBatch(loop, ready, 1000, 64, 1)` at 90,000 connections and about 20,000 req/s on one core. It cost more CPU a request than plain `pollWait`, 29.1 µs against about 27.9, and more than a 1 ms nap after a short pass, 25.7. In that release the batch's second wait went back into the ring for each completion that trickled in. One round of this bench at 18,000 connections, built before the change, counted 69,998 ring enters for `ring@64` against 87,397 for `ring@1`, with 8,589 window waits in 6,804 windows. The window now sleeps out its `maxWaitMs` in `poll(2)` slices of an eighth of it, at most 8 (one at `maxWaitMs` 1). It runs the send pump and collects once after each slice, and it ends early only when the batch fills or a signal arrives (`docs/security/net-uring.md`, NURING-46).
+**Why the window was rebuilt.** With 0.46.0 the owner measured `pollWaitBatch(loop, ready, 1000, 64, 1)` at 90,000 connections and about 20,000 req/s on one core. It cost more CPU a request than plain `pollWait`, 29.1 µs against about 27.9, and more than a 1 ms nap after a short pass, 25.7. In that release the batch's second wait went back into the ring for each completion that trickled in. One round of this bench at 18,000 connections, built before the change, counted 69,998 ring enters for `ring@64` against 87,397 for `ring@1`, with 8,589 window waits in 6,804 windows. The window now sleeps out its `maxWaitMs` in `poll(2)` slices of an eighth of it, at most 8 (one at `maxWaitMs` 1). It runs the send pump and collects once after each slice, and it ends early only when the batch fills or a signal arrives (`docs/security/net-uring.md`, NURING-46). On a single ring with no `signalFd` watch, each slice is now one `io_uring_enter` that waits for the pairs still missing, so it also ends once the batch fills, not at the slice's end ([Batch windows in microseconds](#batch-windows-in-microseconds-pollwaitbatchus)). This section's figures were measured before that change, and `bench/handler-ring` has not been rerun since.
 
 `ring-nap` is the nap the batch is measured against (`bench/handler-ring/server.ts`, `BENCH_NAP=1`). It is `ring@1`'s plain `pollWait` turn and, after a pass that answered fewer than 64 requests, a 1 ms `pollWait` on an empty loop. The run is closed-loop: each connection waits 4.5 s after its answer before it sends again. Each request is a SQLite lookup, and the server runs on CPU 0 with the load on CPUs 1 to 3. The box is an Intel Xeon @ 2.30GHz, 4 vCPUs, 15.7 GiB, kernel 6.18.44 under Docker, hard `RLIMIT_NOFILE` 20,000. The bench code is that of this section's commit, the squash commit of the pull request that added it:
 
@@ -4283,6 +4283,79 @@ The bands, each design's copy against it at the medians: at 10,000, CPU −5.3% 
 
 What this does not say: these are one server process on loopback with 1,024 connections, which the epoll design holds with 1,029 descriptors; the rings' case in WP63 S4 ([above](#io_uring-under-the-handler-wp63-s4)) was connection counts past the descriptor limit, which HttpArena's latency profiles do not reach. Nor is it HttpArena's own harness or rate for latency-1m.
 <!-- http-server-ring:end -->
+
+<!-- http-server-batch:begin -->
+## Batch windows in microseconds (`pollWaitBatchUs`)
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged. This section measures three things on `bench/http-server-ring`:
+- the change that makes the second wait of `pollWaitBatch` one `io_uring_enter` a step, with the pairs still missing as `min_complete`;
+- `pollWaitBatchUs`, which takes the window in microseconds;
+- `HttpServerLimits.minEvents` and `maxWaitUs`, which put it under the façade.
+
+The server, route, load generator and CPU split are those of the section above, "io_uring under the http-server façade".
+
+**The designs:**
+- **ring** is plain `pollWait` on slots. **ring-copy** is a byte-identical copy of it, so the gap between the two is the noise band.
+- **ring-batch@M/U** sets `minEvents` M and `maxWaitUs` U.
+- **ref** and **ref-batch@M/U** are the same server built by a compiler and runtime from before the change (`5187046d`). That runtime has no `maxWaitUs`, so its `HttpServer` calls `pollWaitBatch` with the window rounded up to whole milliseconds; at 1,000 µs that is the same call.
+- **epoll** is the server on descriptors.
+
+**The columns:**
+- `enters_req` is the server's `io_uring_enter` calls a request, from `NISH_URING_STATS=1`.
+- `sleeps_req` is its voluntary context switches a request (`/proc/<pid>/status`): every time it blocked, in an enter, `poll(2)` or `epoll_wait`. It is the one wake count that is the same measure for both runtimes, since the old window slept its slices in `poll(2)` without entering.
+- `req_win` is requests a batch window.
+
+The box is an Intel Xeon @ 2.30GHz, 4 vCPUs, 15.7 GiB, kernel 6.18.44, with the server on CPU 0. Each reading is a 6 s window after a 2 s warm-up, at 1,024 keep-alive connections; the figures are medians of 3 rounds. The bench code is that of this section's commit, the squash commit of the pull request that added it. The first table's run predates the `req_win` column.
+
+`bash bench/http-server-ring/run.sh --rounds 3 --seconds 6 --warmup 2 --rates "10000 100000 400000" --designs "ring ring-copy ref ref-batch@32/1000 ring-batch@32/1000 ring-batch@32/200 epoll" --ref-compiler <5187046d>/build/nish`
+
+| rate | design | CPU µs/req | enters/req | sleeps/req | p50 ms | p99 ms | mean ms |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10,000 | ring | 9.33 | 1.340 | 0.132 | 0.091 | 0.260 | 0.107 |
+| 10,000 | ring-copy | 10.33 | 1.426 | 0.132 | 0.113 | 0.332 | 0.124 |
+| 10,000 | ref | 8.67 | 1.328 | 0.134 | 0.089 | 0.284 | 0.101 |
+| 10,000 | ref-batch@32/1000 | 9.50 | 0.430 | 0.101 | 1.200 | 1.520 | 1.031 |
+| 10,000 | ring-batch@32/1000 | 10.83 | 0.611 | 0.137 | 1.200 | 1.488 | 1.171 |
+| 10,000 | ring-batch@32/200 | 19.17 | 2.367 | 0.536 | 0.308 | 1.296 | 0.360 |
+| 10,000 | epoll | 10.83 | n/a | 0.126 | 0.105 | 0.412 | 0.126 |
+| 100,000 | ring | 7.70 | 1.494 | 0.133 | 0.041 | 1.456 | 0.087 |
+| 100,000 | ring-copy | 7.72 | 1.480 | 0.127 | 0.041 | 1.328 | 0.088 |
+| 100,000 | ref | 7.67 | 1.494 | 0.133 | 0.040 | 0.420 | 0.057 |
+| 100,000 | ref-batch@32/1000 | 4.13 | 0.103 | 0.006 | 0.508 | 2.464 | 0.831 |
+| 100,000 | ring-batch@32/1000 | 5.74 | 0.102 | 0.008 | 0.536 | 3.808 | 0.823 |
+| 100,000 | ring-batch@32/200 | 6.04 | 0.174 | 0.028 | 0.332 | 4.416 | 0.485 |
+| 100,000 | epoll | 7.22 | n/a | 0.153 | 0.035 | 1.328 | 0.084 |
+| 400,000 offered | ring | 5.37 | 0.091 | 0.000 | 5.312 | 9.344 | 5.553 |
+| 400,000 offered | ring-copy | 4.78 | 0.090 | 0.000 | 4.800 | 8.000 | 4.917 |
+| 400,000 offered | ref | 4.74 | 0.098 | 0.000 | 4.800 | 8.320 | 4.891 |
+| 400,000 offered | ref-batch@32/1000 | 4.81 | 0.090 | 0.000 | 4.800 | 8.576 | 4.966 |
+| 400,000 offered | ring-batch@32/1000 | 4.83 | 0.090 | 0.000 | 4.928 | 8.576 | 4.995 |
+| 400,000 offered | ring-batch@32/200 | 4.52 | 0.094 | 0.000 | 4.672 | 8.128 | 4.703 |
+| 400,000 offered | epoll | 4.25 | n/a | 0.000 | 4.000 | 8.128 | 4.113 |
+
+**Saturation.** At 400,000 offered the server answered 183,148 to 226,190 a second (medians) and every design starved over 4 million sends. Every ring design read 4.52 to 5.37 µs a request, against a ring/ring-copy band of 11.0%. At saturation a turn always finds work, so no design sleeps (0.000), and the window's code never runs.
+
+**A second run at 100,000**, with `req_win`, at 33a54975's bench code:
+
+`bash bench/http-server-ring/run.sh --rounds 3 --seconds 6 --warmup 2 --rates 100000 --designs "ref-batch@32/1000 ring-batch@32/1000 ref-batch@128/1000 ring-batch@128/1000 ring-batch@32/200 ring-batch@128/200" --ref-compiler <5187046d>/build/nish`
+
+| design | CPU µs/req | enters/req | sleeps/req | req/window | p50 ms | p99 ms | mean ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| ref-batch@32/1000 | 5.43 | 0.092 | 0.004 | 241.5 | 0.600 | 3.104 | 0.963 |
+| ring-batch@32/1000 | 4.88 | 0.120 | 0.011 | 109.7 | 0.460 | 5.312 | 0.692 |
+| ref-batch@128/1000 | 5.73 | 0.084 | 0.004 | 259.0 | 0.904 | 3.552 | 1.124 |
+| ring-batch@128/1000 | 5.88 | 0.087 | 0.005 | 181.1 | 0.744 | 2.720 | 0.945 |
+| ring-batch@32/200 | 5.82 | 0.178 | 0.029 | 36.5 | 0.332 | 5.568 | 0.528 |
+| ring-batch@128/200 | 5.42 | 0.121 | 0.022 | 45.5 | 0.476 | 1.264 | 0.551 |
+
+**What the runs show:**
+- **Plain `pollWait` did not move.** ring and ref are 7.70 and 7.67 µs a request at 100,000 and 9.33 and 8.67 at 10,000. The second gap is inside that rate's ring/ring-copy band of 10.7%. Their enters a request match: 1.494 and 1.494, 1.340 and 1.328.
+- **At a 1 ms window the two runtimes do not separate.** ring-batch@32/1000 read 5.74 against ref-batch's 4.13 in the first run, and 4.88 against 5.43 in the second. Single rounds of one design ranged from 3.97 to 6.99 across the two runs. The new window ends once 32 pairs are in rather than at the end of its 1 ms slice, so a window carries fewer requests (109.7 against 241.5) and the mean latency falls (0.692 against 0.963 ms; 0.823 against 0.831 in the first run).
+- **A window under a millisecond is what `pollWaitBatchUs` adds.** At 100,000, 32/200 cut the CPU a request by 21.6% against ring (6.04 against 7.70) and the sleeps a request by 79% (0.028 against 0.133), at a p50 of 0.332 ms against 0.041. The old runtime cannot express it: it rounds 200 µs up to 1 ms.
+- **At 10,000 a window the load cannot fill costs CPU.** 32/200 read 19.17 against ring's 9.33. The window sleeps in 200 µs enters and wakes about four times a request (0.536 sleeps, 2.367 enters), against one wake for every seven or eight requests (0.132 sleeps) with no window. That is why `minEvents` 1 and `maxWaitUs` 0 are the defaults, and why the guide says to set them only on a busy server.
+
+What this does not say: these runs are one process on loopback with 1,024 connections and a 102-byte answer. A window's cost or gain at other connection counts, or with handlers that take longer, was not measured. `HttpHandler`'s `HandlerLimits.maxWaitMs`, which goes through `pollWaitBatch`, now also ends its window on `min_complete`; `bench/handler-ring` was not rerun.
+<!-- http-server-batch:end -->
 
 <!-- mul-high:begin -->
 ## The `mulHigh` builtin in P-256 and the JSON tokenizer (WP41 S1)

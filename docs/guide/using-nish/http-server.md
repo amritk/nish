@@ -582,10 +582,10 @@ never holds. `minEvents` is 1 to 65536, and one wait takes at most 64;
 `maxWaitUs` is 0 to 1,000,000. Leave them at their defaults unless the
 server is busy: a window that the load does not fill only adds latency. On
 `bench/http-server-ring` at 100,000 requests a second, 32 and 200 cut the
-sleeps a request by about nine in ten and the server's CPU a request by
-about a fifth, and raised the median latency from 0.04 ms to 0.35 ms; at
-10,000 a second the same window cost more CPU than it saved
-([the benchmarks](../../BENCHMARKS.md)).
+server's sleeps a request by about four in five and its CPU a request by
+about a fifth, and raised the median latency from 0.04 ms to 0.33 ms; at
+10,000 a second the same window about doubled the CPU a request
+([the benchmarks](../../BENCHMARKS.md#batch-windows-in-microseconds-pollwaitbatchus)).
 
 ## Stopping gracefully
 
