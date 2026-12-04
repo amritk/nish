@@ -1,4 +1,5 @@
 %struct.nish_array = type { i64, i64, i8* }
+%struct.nish_result.void.i32 = type { i1, i32 }
 
 @.str.0 = private unnamed_addr constant { i64, [37 x i8] } { i64 36, [37 x i8] c"build/test/io_write_bytes_string.bin\00" }, align 8
 @.str.1 = private unnamed_addr constant { i64, [36 x i8] } { i64 35, [36 x i8] c"build/test/io_write_bytes_array.bin\00" }, align 8
@@ -8,7 +9,7 @@ declare noundef i64 @nish_arena_mark() #1
 declare void @nish_arena_release(i64 noundef) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_new(i8* noundef readonly nocapture, i64 noundef) #1
 declare void @nish_write(i8* noundef nonnull readonly align 8 nocapture, i32 noundef, i1 noundef zeroext) #1
-declare void @nish_write_file(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
+declare noundef i32 @nish_write_file(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
 declare noundef i32 @nish_write_file_bytes(i8* noundef nonnull readonly align 8 nocapture, %struct.nish_array* noundef nonnull align 8 nocapture readonly) #0
 declare noundef i32 @nish_write_bytes(%struct.nish_array* noundef nonnull align 8 nocapture readonly, i64 noundef, i64 noundef) #0
 declare void @nish_array_grow(%struct.nish_array* noundef nonnull align 8 nocapture, i64 noundef) #1
@@ -21,6 +22,7 @@ entry:
   %i.addr = alloca i32, align 4
   %sent.addr = alloca i32, align 4
   %text.addr = alloca i8*, align 8
+  %nish_result.void.i32.obj = alloca %struct.nish_result.void.i32, align 8
   %filed.addr = alloca i32, align 4
   %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
@@ -109,22 +111,37 @@ bytes.ok:
   %40 = load i8*, i8** %text.addr, align 8
   call void @nish_write(i8* %40, i32 1, i1 false)
   %41 = load i8*, i8** %text.addr, align 8
-  call void @nish_write_file(i8* bitcast ({ i64, [37 x i8] }* @.str.0 to i8*), i8* %41)
-  %42 = load %struct.nish_array*, %struct.nish_array** %bytes.addr, align 8
-  %43 = call i32 @nish_write_file_bytes(i8* bitcast ({ i64, [36 x i8] }* @.str.1 to i8*), %struct.nish_array* %42)
-  store i32 %43, i32* %filed.addr, align 4
-  %44 = load i32, i32* %sent.addr, align 4
-  %45 = icmp eq i32 %44, 256
-  br i1 %45, label %land.rhs, label %land.end
+  %42 = call i32 @nish_write_file(i8* bitcast ({ i64, [37 x i8] }* @.str.0 to i8*), i8* %41)
+  %43 = icmp eq i32 %42, 0
+  %44 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
+  store i1 %43, i1* %44, align 1
+  %45 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 1
+  store i32 %42, i32* %45, align 4
+  %46 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
+  %47 = load i1, i1* %46, align 1
+  %48 = xor i1 %47, true
+  br i1 %48, label %if.then, label %if.end
+
+if.then:
+  call void @nish_arena_release(i64 %arena.mark)
+  ret i32 1
+
+if.end:
+  %49 = load %struct.nish_array*, %struct.nish_array** %bytes.addr, align 8
+  %50 = call i32 @nish_write_file_bytes(i8* bitcast ({ i64, [36 x i8] }* @.str.1 to i8*), %struct.nish_array* %49)
+  store i32 %50, i32* %filed.addr, align 4
+  %51 = load i32, i32* %sent.addr, align 4
+  %52 = icmp eq i32 %51, 256
+  br i1 %52, label %land.rhs, label %land.end
 
 land.rhs:
-  %46 = load i32, i32* %filed.addr, align 4
-  %47 = icmp eq i32 %46, 256
+  %53 = load i32, i32* %filed.addr, align 4
+  %54 = icmp eq i32 %53, 256
   br label %land.end
 
 land.end:
-  %48 = phi i1 [ false, %bytes.ok ], [ %47, %land.rhs ]
-  br i1 %48, label %cond.true, label %cond.false
+  %55 = phi i1 [ false, %if.end ], [ %54, %land.rhs ]
+  br i1 %55, label %cond.true, label %cond.false
 
 cond.true:
   br label %cond.end
@@ -133,9 +150,9 @@ cond.false:
   br label %cond.end
 
 cond.end:
-  %49 = phi i32 [ 0, %cond.true ], [ 1, %cond.false ]
+  %56 = phi i32 [ 0, %cond.true ], [ 1, %cond.false ]
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %49
+  ret i32 %56
 }
 
 define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #0 {

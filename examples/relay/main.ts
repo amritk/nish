@@ -1,8 +1,7 @@
 // Opt-out (`--allow-panics`): relay keeps four deliberate `panic`s its link
-// tests pin (relay.ts, peers.ts), I/O calls that exit on failure
-// (`writeFileSync`), UDP slices the checker cannot yet
-// bound, and index and overflow sites in its frame, grant and JSON parsers
-// that need real bounds rather than fallback values; its `std/net` and
+// tests pin (relay.ts, peers.ts), UDP slices the checker cannot yet bound,
+// and index and overflow sites in its frame, grant and JSON parsers that need
+// real bounds rather than fallback values; its `std/net` and
 // `std/crypto` calls reach their own sites too. Follow-up: rework those parsers
 // and the pinned panics into `Result`s, then build this program without
 // `--allow-panics`.
@@ -201,7 +200,7 @@ export const main = (): i32 => {
     return 2
   }
   let key: Secret<u8[]> = first
-  // At boot a file that cannot be written fails the start, exit 1 as `writeFileSync`'s was: a script waiting on it to pin the hash would otherwise wait forever.
+  // At boot a file that cannot be written fails the start, with exit 1: a script waiting on it to pin the hash would otherwise wait forever.
   if (!writeCertOut(o, id)) {
     wipe(key)
     return 1

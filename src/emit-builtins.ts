@@ -967,10 +967,16 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
     }
     return emitConversion(emitter, value, from, T_F64)
   }
+  // The file builtins answer 0 or a positive errno, which `emitStatusResult`
+  // makes the `Result`; the read hands its string back through a slot, null
+  // with an errno, in the `Ok` arm the discriminant then rules out.
   if (name === "readFileSync") {
-    return emitter.fn.emitValue(
-      `call i8* ${emitter.useRuntime("nish_read_file")}(${stringArgs(emitter, expr)})`
+    const slot = emitter.fn.emitAlloca("read.out", "i8*", 8)
+    const status = emitter.fn.emitValue(
+      `call i32 ${emitter.useRuntime("nish_read_file")}(${stringArgs(emitter, expr)}, i8** ${slot})`
     )
+    const text = emitter.fn.emitValue(`load i8*, i8** ${slot}, align 8`)
+    return emitStatusResult(emitter, emitter.typeOf(expr), text, status, expr)
   }
   if (name === "readFileSyncOrNull") {
     return emitter.fn.emitValue(
@@ -978,12 +984,16 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
     )
   }
   if (name === "writeFileSync") {
-    emitter.fn.emit(`call void ${emitter.useRuntime("nish_write_file")}(${stringArgs(emitter, expr)})`)
-    return "void"
+    const status = emitter.fn.emitValue(
+      `call i32 ${emitter.useRuntime("nish_write_file")}(${stringArgs(emitter, expr)})`
+    )
+    return emitStatusResult(emitter, emitter.typeOf(expr), "", status, expr)
   }
   if (name === "appendFileSync") {
-    emitter.fn.emit(`call void ${emitter.useRuntime("nish_append_file")}(${stringArgs(emitter, expr)})`)
-    return "void"
+    const status = emitter.fn.emitValue(
+      `call i32 ${emitter.useRuntime("nish_append_file")}(${stringArgs(emitter, expr)})`
+    )
+    return emitStatusResult(emitter, emitter.typeOf(expr), "", status, expr)
   }
   // runtime-os.c's errno answers, an `i32` in either number mode as
   // `readStdin`'s is. `writeFileBytesSync` hands the runtime the array's

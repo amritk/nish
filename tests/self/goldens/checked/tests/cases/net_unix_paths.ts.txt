@@ -37,7 +37,7 @@ function run(): i32 -> @run [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via fresh
   calls: fresh listenedFirst longPath modeOf nish_arena_mark nish_arena_release nish_net_close nish_panic nish_print nish_str_concat nish_str_from_i32 nish_str_index_of nish_unix_connect nish_unix_listen nish_unix_listen_mode nish_unlink nish_write_file sizeOf
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
   local +0:9 plain: string (const)
   callee +0:17 fresh -> @fresh
   local +1:9 listener: i32 (const)

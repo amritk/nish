@@ -61,6 +61,10 @@ const CASES = [
   { name: "grow", known: "710b1d1f" },
   { name: "checked", known: "2c54b9c5" },
   { name: "json-strings", known: "31af7b15" },
+  { name: "ring-100", known: "ac6e7985" },
+  { name: "ring-65536", known: "11560c17" },
+  { name: "epoll-100", known: "ac6e7985" },
+  { name: "epoll-65536", known: "11560c17" },
 ]
 /** The nanoseconds a calibrated run aims at. */
 const TARGET_NS = 200e6

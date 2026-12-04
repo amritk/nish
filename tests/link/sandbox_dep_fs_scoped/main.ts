@@ -9,6 +9,11 @@ export const main = (): i32 => {
   if (args.length < 2) {
     return 0;
   }
-  console.log(readLength(args[1]));
+  const length = readLength(args[1]);
+  if (length < 0) {
+    console.error(`cannot read ${args[1]}: errno ${-length}`);
+    return 1;
+  }
+  console.log(length);
   return 0;
 };

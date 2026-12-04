@@ -1586,9 +1586,6 @@ if (SHARD === 1) {
     "  call void @nish_panic_slice(i64 %0, i64 %1, i64 %2)",
     "  call void @nish_panic_div(i1 zeroext %0)",
     "  call void @nish_panic_overflow(i32 0)",
-    "  %1 = call i8* @nish_read_file(i8* %0)",
-    "  call void @nish_write_file(i8* %0, i8* %1)",
-    "  call void @nish_append_file(i8* %0, i8* %1)",
     "  call void @nish_write(i8* %0, i32 2, i1 true)\n  call void @nish_exit(i32 1)",
     "ffi.nul:\n  call void @nish_panic(i8* %0)",
     "ffi.nul.3:\n  call void @nish_panic(i8* %0)",
@@ -1599,6 +1596,9 @@ if (SHARD === 1) {
     "  call void @nish_write(i8* %0, i32 2, i1 false)",
     "  %1 = call i8* @nish_read_file_or_null(i8* %0)",
     "  %1 = call i32 @nish_random_fill(%struct.nish_array* %0)",
+    "  %2 = call i32 @nish_read_file(i8* %0, i8** %1)",
+    "  %2 = call i32 @nish_write_file(i8* %0, i8* %1)",
+    "  %2 = call i32 @nish_append_file(i8* %0, i8* %1)",
     "  call void @nish_exit(i32 %0)",
   ].filter((line) => panicOracle(define([line]), clean, null).failures.length > 0)
   check(
@@ -3457,7 +3457,7 @@ if (!only || "net_tcp_connect".includes(only)) {
 
 // `netSetOption` under the prelude, by its global spelling for the reason
 // `net_tcp_reuseport`'s check gives: the call throws, naming itself, and the
-// five option ids read as the numbers a native build folds them to
+// six option ids read as the numbers a native build folds them to
 // (`tests/cases/net_set_option` is the native half).
 if (!only || "net_set_option".includes(only)) {
   const optionDir = path.join(buildDir, "net-prelude")
@@ -3466,11 +3466,11 @@ if (!only || "net_set_option".includes(only)) {
   fs.writeFileSync(
     idsEntry,
     "export const main = (): number => " +
-      "NET_TCP_NODELAY * 10000 + NET_TCP_QUICKACK * 1000 + NET_SO_KEEPALIVE * 100 + NET_SO_SNDBUF * 10 + NET_SO_RCVBUF === 12345 ? 0 : 1;\n"
+      "NET_TCP_NODELAY * 100000 + NET_TCP_QUICKACK * 10000 + NET_SO_KEEPALIVE * 1000 + NET_SO_SNDBUF * 100 + NET_SO_RCVBUF * 10 + NET_RING_RESERVE === 123456 ? 0 : 1;\n"
   )
   const ids = runUnderPrelude(idsEntry, [])
   check(
-    "net_set_option: under the prelude the option ids read 1 to 5, as natively",
+    "net_set_option: under the prelude the option ids read 1 to 6, as natively",
     ids.status === 0,
     shown(ids)
   )
@@ -14058,7 +14058,7 @@ if (dealtHere("sqliteLink")) {
       fs.writeFileSync(
         helper,
         `#include <stdint.h>
-int32_t nishsqlite_open(const char *, int32_t);
+int32_t nishsqlite_open(const char *, int32_t, const char *);
 int32_t nishsqlite_exec(int32_t, const char *);
 int32_t nishsqlite_close(int32_t);
 int32_t nishsqlite_begin_read(int32_t);
@@ -14085,7 +14085,7 @@ int32_t nishsqlite_cursor_step_status(int32_t);
 int main(void) {
   uint8_t buf[512];
   int64_t sum = 0;
-  int32_t db = nishsqlite_open(":memory:", 6);
+  int32_t db = nishsqlite_open(":memory:", 6, 0);
   if (db <= 0 || nishsqlite_exec(db, "CREATE TABLE t (a INTEGER, b TEXT); CREATE INDEX ti ON t (b);"
       " CREATE INDEX ta ON t (a);"
       " WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 500)"
@@ -14165,7 +14165,7 @@ int main(void) {
         `#include <pthread.h>
 #include <stdint.h>
 #include "sqlite3.h"
-int32_t nishsqlite_open(const char *, int32_t);
+int32_t nishsqlite_open(const char *, int32_t, const char *);
 int32_t nishsqlite_exec(int32_t, const char *);
 int32_t nishsqlite_close(int32_t);
 int32_t nishsqlite_begin_read(int32_t);
@@ -14203,7 +14203,7 @@ int main(void) {
   m.xMalloc = m_malloc;
   m.xRealloc = m_realloc;
   if (sqlite3_config(SQLITE_CONFIG_MALLOC, &m) != 0) return 2;
-  int32_t db = nishsqlite_open(":memory:", 6);
+  int32_t db = nishsqlite_open(":memory:", 6, 0);
   int32_t c = opened(db);
   if (c == 0) return 3;
   int32_t s = nishsqlite_prepare(db, "SELECT length(group_concat(b)) FROM t");
@@ -14214,14 +14214,14 @@ int main(void) {
   if (nishsqlite_cursor_next(c) != -21 || nishsqlite_cursor_rowid(c) != 0 || nishsqlite_cursor_column_i64(c, 0) != 0 ||
       nishsqlite_cursor_column_type(c, 0) != -21 || nishsqlite_key_i64(c, 1) != 21 || nishsqlite_cursor_close(c) != 21) return 5;
   if (nishsqlite_finalize(s) != 0 || nishsqlite_close(db) != 0) return 6;
-  db = nishsqlite_open(":memory:", 6);
+  db = nishsqlite_open(":memory:", 6, 0);
   c = opened(db);
   if (c == 0) return 7;
   int32_t handed = c;
   pthread_t t;
   if (pthread_create(&t, 0, other_thread, &handed) != 0 || pthread_join(t, 0) != 0 || handed != 0) return 8;
   if (nishsqlite_cursor_next(c) != 1 || nishsqlite_close(db) != 0) return 9;
-  int32_t later = nishsqlite_open(":memory:", 6);
+  int32_t later = nishsqlite_open(":memory:", 6, 0);
   int32_t d = opened(later);
   if (d == 0 || d == c || nishsqlite_cursor_next(c) != -21 || nishsqlite_cursor_next(d) != 1) return 10;
   if (nishsqlite_cursor_close(d) != 0 || nishsqlite_end_read(later) != 0) return 11;
@@ -15944,16 +15944,20 @@ if (dealtHere("differential")) {
     d.stdout + d.stderr
   )
 
-  // The runner above is parallel, and `io_nish_import` and its twin write the
-  // same relative path by design, so what keeps one from reading the file the
-  // other just truncated is that every run has a working directory of its own
-  // (`cwdFor` in tests/differential/lib.js). The race it closed failed one run
-  // in twenty; this fails every run the isolation is gone, because each twin's
-  // file then lands somewhere other than its own directory.
-  const scratch = ["io_nish_import", "io_nish_import_global"].flatMap((name) =>
-    ["native", "node"].map((side) =>
-      path.join(cwdFor(`cases/${name}`, side), "build", "test", "io_nish_import.txt")
-    )
+  // The runner above is parallel, and corpus programs write by relative path,
+  // so what keeps one from reading a file another just truncated is that every
+  // run has a working directory of its own (`cwdFor` in
+  // tests/differential/lib.js). The race it closed failed one run in twenty;
+  // this fails every run the isolation is gone, because each file below then
+  // lands somewhere other than its own run's directory. The two programs are
+  // frozen ones that write a relative path (`io_nish_import` and its twin,
+  // which first needed the isolation, are registered in unfrozen.txt and no
+  // longer run).
+  const scratch = [
+    ["io_spawn_to", ["build", "io_spawn_to", "out.txt"]],
+    ["io_spawn_to_inherit", ["build", "io_spawn_to_inherit.err"]],
+  ].flatMap(([name, file]) =>
+    ["native", "node"].map((side) => path.join(cwdFor(`cases/${name}`, side), ...file))
   )
   const astray = scratch.filter((file) => !fs.existsSync(file))
   check(
@@ -19870,10 +19874,17 @@ if (dealtHere("arrayChecks")) {
     const returnPart = (fn) =>
       fn.signature.slice("declare ".length, fn.signature.indexOf(`@${fn.name}(`)).trim()
 
-    /** A fresh allocation per call: `noalias` on a pointer return, as the runtime table uses it. */
+    /**
+     * A fresh allocation per call: `noalias` on a pointer return, as the runtime
+     * table uses it, or a string stored through a `writeonly` out-pointer, as
+     * `nish_read_file` hands back the text of `readFileSync`'s `Ok`.
+     */
     const allocatesFreshMemory = (fn) => {
       const ret = returnPart(fn)
-      return /\bnoalias\b/.test(ret) && /(?:i8\*|%struct\.nish_array\*)$/.test(ret)
+      return (
+        (/\bnoalias\b/.test(ret) && /(?:i8\*|%struct\.nish_array\*)$/.test(ret)) ||
+        /i8\*\* noundef nonnull nocapture writeonly\)$/.test(fn.signature)
+      )
     }
 
     /** builtin -> the first runtime symbol whose entry says the lowering allocates. */
@@ -20055,6 +20066,36 @@ if (dealtHere("arrayChecks")) {
           "terminalSize: a function returning its result keeps the arena (no nish_arena_release before the ret)",
           r.status === 0 &&
             body.includes("@nish_terminal_size(") &&
+            body.includes("@nish_str_concat(") &&
+            !body.includes("nish_arena_release"),
+          `${probeSrc}\n${ir}`
+        )
+        continue
+      }
+      // `readFileSync` answers a `Result<string, i32>`, through an out-parameter
+      // `@nish_read_file` fills (`i8**`), a shape the generator below does not
+      // write, so its probe is written out: the `Result` it returns holds the
+      // string the arena must keep.
+      if (builtin === "readFileSync") {
+        const probeSrc = [
+          "export const probe = (arg0: string): Result<string, i32> => {",
+          // biome-ignore lint/suspicious/noTemplateCurlyInString: Nish source text; the template is the program's
+          "  const label = `probe ${arg0}`;",
+          "  console.log(label);",
+          "  return readFileSync(arg0);",
+          "};",
+          "",
+        ].join("\n")
+        const probeTs = path.join(buildDir, "alloc_probe_readFileSync.ts")
+        const probeLl = path.join(buildDir, "alloc_probe_readFileSync.ll")
+        fs.writeFileSync(probeTs, probeSrc)
+        const r = spawnNish([probeTs, "-o", probeLl], { cwd: root, encoding: "utf8" })
+        const ir = r.status === 0 ? fs.readFileSync(probeLl, "utf8") : r.stderr
+        const body = ir.match(/^define [^\n]*@probe\([^\n]*\{\n([\s\S]*?)^\}/m)?.[1] ?? ""
+        check(
+          "readFileSync: a function returning its result keeps the arena (no nish_arena_release before the ret)",
+          r.status === 0 &&
+            body.includes(`@${symbol}(`) &&
             body.includes("@nish_str_concat(") &&
             !body.includes("nish_arena_release"),
           `${probeSrc}\n${ir}`
@@ -21872,6 +21913,8 @@ if (dealtHere("runtimeChecks")) {
         ["hupheld", "a slot whose recv a reset ended, held and let go, arms nothing and reports no second hangup (NURING-27)"],
         ["direct", "a direct wait on the ring (IORING_ENTER_EXT_ARG) sleeps its bound idle, ends early on its minimum, waits the bound out short of it, answers a watched pipe by POLL_ADD, does not sleep while that answer is untaken, and a ring without EXT_ARG is refused it (NURING-45)"],
         ["direct_rings", "a set of several rings takes the direct wait only while busy, sleeps in its first ring for at most the busy bound, goes back to its descriptor once a sleep finds nothing, and still takes a byte that arrives on its second ring alone (NURING-55)"],
+        ["reserve", "a reserve makes the rings for its connections up front with their buffers and slot records resident, refuses a count past rings_max with nothing made, takes a prefault's EINVAL as done, answers a prefault's ENOMEM after it made a second ring with that ring kept, and takes the one ring of a --sandbox pool and answers -ENOSPC with that ring kept, keeps the direct wait of a set with one ring in use, and a burst fills the reserved rings in order and makes none (NURING-62)"],
+        ["netreserve", "runtime-net.c's reserve of 8,193 connections answers -24 with the ring it made kept when two descriptors are left, -12 with the ring it made kept when a connection table cannot be had, then makes three rings of 4,096 slots with buffers, slot records, parked and send lists resident, makes and writes one connection table a ring, and makes none again for rings that have one (NURING-62)"],
         ["shutclose", "a close waits for its slot's shutdown, which io-wq resolves late, so the slot's next connection reads no end of the stream (NURING-39)"],
         ["closesend", "a close cancels its slot's send in flight by the send's tag, not the slot's descriptor, so a peer that stopped reading still reaches the end of the stream"],
         ["listeners", "a set given a second listener keeps accepts in flight on both and takes clients waiting on either, and holds at most eight (NURING-57)"],
@@ -21890,6 +21933,8 @@ if (dealtHere("runtimeChecks")) {
         ["shutpool", "1,000 one-byte writes, each behind a repeated shutdown, hold at most five pool buffers (NURING-43)"],
         ["bigsend", "steady 64 KiB responses leave as one SEND per chained pool buffer and allocate nothing after a warm-up, a shutdown's included (NURING-51)"],
         ["netwrite", "netWrite2 through runtime-net.c's ring slots, and three back-to-back netWrites, each leave as one SEND (NURING-40)"],
+        ["keep", "a ring refuses a keep of a place its wait did not lend, keeps at most half its buffers out past later waits, their bytes intact, and receives into all again once they are given back (NURING-63)"],
+        ["netviews", "runtime-net.c reads receives of 1,024 bytes or more in place, in order across 7-byte reads and behind a short receive, and a pollWait, a close, a listener's close and a 4 MiB stream leave no buffer kept past its due (NURING-63)"],
       ]
       for (const [mode, what] of cc.status === 0 ? modes : []) {
         const run = spawnSync(exe, [mode], { encoding: "utf8", timeout: 180_000 })
@@ -21898,6 +21943,28 @@ if (dealtHere("runtimeChecks")) {
           continue
         }
         check(`uring: runtime-uring.c ${mode}: ${what}`, run.status === 0, `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}`)
+      }
+      // NURING-63's view cap: the same harness and runtime-net.c built with
+      // NR_VIEWS 4, so a few receives fill a set's views and the next must be
+      // copied (uring-test.c, `viewcap`).
+      {
+        const capExe = path.join(buildDir, "uring-test-viewcap")
+        const capCc = spawnSync(
+          "clang",
+          ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-DNR_VIEWS=4", "tests/runtime/uring-test.c", "runtime/runtime-net.c", "-Iruntime", "-o", capExe],
+          { cwd: root, encoding: "utf8" }
+        )
+        check("uring: tests/runtime/uring-test.c and runtime-net.c compile with NR_VIEWS 4 under -Werror", capCc.status === 0, capCc.stderr)
+        const run = capCc.status === 0 ? spawnSync(capExe, ["viewcap"], { encoding: "utf8", timeout: 120_000 }) : null
+        if (run && run.status === 77) {
+          skip(`uring: runtime-net.c viewcap: ${run.stdout.trim()}`)
+        } else if (run) {
+          check(
+            "uring: runtime-net.c viewcap: a set built with NR_VIEWS 4 fills its four views, copies the receives after them, never keeps more than four buffers, and reads every byte in order (NURING-63)",
+            run.status === 0,
+            `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}`
+          )
+        }
       }
       // The slot handle layout (runtime-net.c, "Slot handles"; NURING-54):
       // a harness written here includes runtime-net.c and decodes handles of
@@ -29699,8 +29766,8 @@ if (dealtHere("cliChecks")) {
       cookbookText
     )
     const cookbookJson = path.join(capsDir, "cookbook.json")
-    // The snippet exits and adds on purpose, so it builds as regen.sh builds
-    // it: with `--allow-panics`, named here because docs/ is strict otherwise.
+    // The snippet builds as regen.sh builds every snippet,
+    // with `--allow-panics`, named here because docs/ is strict otherwise.
     const cookbookRun = spawnSync(
       NISH,
       withAllowPanics(NISH, [
@@ -29728,8 +29795,8 @@ if (dealtHere("cliChecks")) {
       cookbookText
     )
     const cookbookSource = path.join(root, "docs", "cookbook", "builtin-capabilities.ts")
-    // The snippet exits and adds on purpose, so it builds as regen.sh builds
-    // it: with `--allow-panics`, named here because docs/ is strict otherwise.
+    // The snippet builds as regen.sh builds every snippet,
+    // with `--allow-panics`, named here because docs/ is strict otherwise.
     const refusedRun = spawnSync(
       NISH,
       withAllowPanics(NISH, [cookbookSource, ALLOW_PANICS, "-o", path.join(capsDir, "refused") + path.sep, "--deny", "fs.read"]),
@@ -29780,8 +29847,8 @@ if (dealtHere("cliChecks")) {
       shownLock === null ? "no caps_lock_growth capabilities-refusal block in docs/IR_COOKBOOK.md" : shown(lockRefusedRun)
     )
     const grantedDir = path.join(capsDir, "granted") + path.sep
-    // The snippet exits and adds on purpose, so it builds as regen.sh builds
-    // it: with `--allow-panics`, named here because docs/ is strict otherwise.
+    // The snippet builds as regen.sh builds every snippet,
+    // with `--allow-panics`, named here because docs/ is strict otherwise.
     const grantedRun = spawnSync(
       NISH,
       withAllowPanics(NISH, [cookbookSource, ALLOW_PANICS, "-o", grantedDir, "--allow", "fs.read", "--deny", "net"]),
@@ -31225,7 +31292,7 @@ if (dealtHere("cliChecks")) {
       const stdin = path.join(runDir, "stdin.ts")
       fs.writeFileSync(
         stdin,
-        'export const main = (): number => {\n  const text = readFileSync("/dev/stdin");\n  console.log(text.length);\n  return 0;\n};\n'
+        'export const main = (): number => {\n  const text = readFileSync("/dev/stdin").unwrapOr("");\n  console.log(text.length);\n  return 0;\n};\n'
       )
       const stdinFile = fs.openSync(path.join(root, "examples", "add.ts"), "r")
       const piped = spawnNish(["run", stdin], {
@@ -39733,7 +39800,9 @@ if (!only || "net_fd_limit".includes(only)) {
 // descriptor, which waits with room for 64 and with room for one must still
 // report (NURING-18); `reset.ts` reads a slot whose peer reset it until
 // netRead answers the reset, and netWrite must then answer an errno
-// (NURING-23); `transient.ts` runs under `ulimit -n 32` with one
+// (NURING-23); `reserve.ts` reserves rings for 3,000 connections under a
+// limit of 1,024 before it accepts, and the burst must make no ring past them
+// (NURING-62); `transient.ts` runs under `ulimit -n 32` with one
 // descriptor free, so the io_uring probe answers -24, and netRingState() must
 // stay 0 and the next ring listen open rings (NURING-20), and with rings open
 // a later set whose open answers -24 must fall back to descriptors
@@ -39977,6 +40046,19 @@ server.on("exit", (code, sig) => {
         const m = /^idle: (-?\d+) bytes per connection$/m.exec(out)
         return m !== null && Number(m[1]) < 1536
       }
+    )
+    // NURING-62: NET_RING_RESERVE makes, before the first accept, the rings
+    // 3,000 connections need at 1,024 slots, and the burst then makes none.
+    // Its refusals are pinned beside it: -22, -28 with no ring made, -95 for
+    // a plain listener, a closed descriptor and a live slot, -9 for a dead one.
+    ring(
+      "net_ring: NET_RING_RESERVE makes a listener's rings before the first accept, and 3,000 connections make no ring past them (NURING-62)",
+      "net_ring_reserve",
+      "reserve.ts",
+      1024,
+      3000,
+      "echo",
+      "reserved 3000 connections in 3 rings and served them with no ring made\n"
     )
     const fullRan = ring(
       "net_ring: a full set answers -23, a closed handle -9, and the freed slot is taken again",
@@ -50715,10 +50797,11 @@ if (!only || "rt4_nofollow".includes(only) || "shim symlink".includes(only)) {
     console.log(\`spawn \${spawnSyncTo(["true"], target, "")}\`);
     return 0;
   }
-  if (mode === "append") {
-    appendFileSync(target, "through the link\\n");
-  } else {
-    writeFileSync(target, "through the link\\n");
+  const written =
+    mode === "append" ? appendFileSync(target, "through the link\\n") : writeFileSync(target, "through the link\\n");
+  if (written.isErr()) {
+    console.log(\`\${mode} refused: errno \${written.error}\`);
+    return 1;
   }
   console.log(\`\${mode} went through\`);
   return 0;
@@ -50754,8 +50837,8 @@ if (!only || "rt4_nofollow".includes(only) || "shim symlink".includes(only)) {
         { cwd: dir, encoding: "utf8" }
       )
     for (const [mode, refused] of [
-      ["write", "exit 1\nstdout: stderr: nish: cannot write link\n"],
-      ["append", "exit 1\nstdout: stderr: nish: cannot write link\n"],
+      ["write", "exit 1\nstdout: write refused: errno 40\nstderr: "],
+      ["append", "exit 1\nstdout: append refused: errno 40\nstderr: "],
       ["spawn", "exit 0\nstdout: spawn -1\nstderr: "],
     ]) {
       const runs = []

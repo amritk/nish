@@ -27,7 +27,8 @@ function main(): i32 -> @nish_main [exported entry]
   sharedWrite: via nish_print
   calls: nish_arena_mark nish_arena_release nish_panic_index nish_panic_overflow nish_print nish_read_file nish_str_concat nish_str_from_i32 nish_str_from_i64 scan
   stackSites=0 stackLocals=0
-  local +0:9 text: string (const)
-  local +1:7 checksum: i64 (let)
-  local +2:7 pass: i32 (let)
-  callee +4:33 scan -> @scan
+  local +0:9 read: Result<string, i32> (const)
+  local +5:9 text: string (const)
+  local +6:7 checksum: i64 (let)
+  local +7:7 pass: i32 (let)
+  callee +9:33 scan -> @scan

@@ -1,3 +1,5 @@
+%struct.nish_result.void.i32 = type { i1, i32 }
+
 @.str.0 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"no\00" }, align 8
 @.str.1 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c" newline\00" }, align 8
 @.str.2 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"\0A\00" }, align 8
@@ -22,12 +24,13 @@ declare void @nish_write(i8* noundef nonnull readonly align 8 nocapture, i32 nou
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #1
 declare noalias noundef align 8 i8* @nish_read_file_or_null(i8* noundef nonnull readonly align 8 nocapture) #0
-declare void @nish_write_file(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
+declare noundef i32 @nish_write_file(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
 declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #2
 
 define noundef i32 @nish_main() #0 {
 entry:
   %missing.addr = alloca i8*, align 8
+  %nish_result.void.i32.obj = alloca %struct.nish_result.void.i32, align 8
   %text.addr = alloca i8*, align 8
   %arena.mark = call i64 @nish_arena_mark()
   call void @nish_write(i8* bitcast ({ i64, [3 x i8] }* @.str.0 to i8*), i32 1, i1 false)
@@ -43,29 +46,44 @@ entry:
   %3 = select i1 %2, i8* bitcast ({ i64, [5 x i8] }* @.str.8 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.9 to i8*)
   %4 = call i8* @nish_str_concat(i8* bitcast ({ i64, [10 x i8] }* @.str.7 to i8*), i8* %3)
   call void @nish_print(i8* %4)
-  call void @nish_write_file(i8* bitcast ({ i64, [26 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.11 to i8*))
-  %5 = call i8* @nish_read_file_or_null(i8* bitcast ({ i64, [26 x i8] }* @.str.10 to i8*))
-  store i8* %5, i8** %text.addr, align 8
-  %6 = load i8*, i8** %text.addr, align 8
-  %7 = icmp eq i8* %6, null
-  br i1 %7, label %if.then, label %if.else
+  %5 = call i32 @nish_write_file(i8* bitcast ({ i64, [26 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.11 to i8*))
+  %6 = icmp eq i32 %5, 0
+  %7 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
+  store i1 %6, i1* %7, align 1
+  %8 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 1
+  store i32 %5, i32* %8, align 4
+  %9 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
+  %10 = load i1, i1* %9, align 1
+  %11 = xor i1 %10, true
+  br i1 %11, label %if.then, label %if.end
 
 if.then:
+  call void @nish_arena_release(i64 %arena.mark)
+  ret i32 1
+
+if.end:
+  %12 = call i8* @nish_read_file_or_null(i8* bitcast ({ i64, [26 x i8] }* @.str.10 to i8*))
+  store i8* %12, i8** %text.addr, align 8
+  %13 = load i8*, i8** %text.addr, align 8
+  %14 = icmp eq i8* %13, null
+  br i1 %14, label %if.then.1, label %if.else
+
+if.then.1:
   call void @nish_panic(i8* bitcast ({ i64, [51 x i8] }* @.str.12 to i8*))
   unreachable
 
 if.else:
-  %8 = load i8*, i8** %text.addr, align 8
-  %9 = bitcast i8* %8 to i64*
-  %10 = load i64, i64* %9, align 8
-  %11 = trunc i64 %10 to i32
-  %12 = call i8* @nish_str_from_i32(i32 %11)
-  %13 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.13 to i8*), i8* %12)
-  %14 = call i8* @nish_str_concat(i8* %13, i8* bitcast ({ i64, [7 x i8] }* @.str.14 to i8*))
-  call void @nish_print(i8* %14)
-  br label %if.end
+  %15 = load i8*, i8** %text.addr, align 8
+  %16 = bitcast i8* %15 to i64*
+  %17 = load i64, i64* %16, align 8
+  %18 = trunc i64 %17 to i32
+  %19 = call i8* @nish_str_from_i32(i32 %18)
+  %20 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.13 to i8*), i8* %19)
+  %21 = call i8* @nish_str_concat(i8* %20, i8* bitcast ({ i64, [7 x i8] }* @.str.14 to i8*))
+  call void @nish_print(i8* %21)
+  br label %if.end.1
 
-if.end:
+if.end.1:
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }

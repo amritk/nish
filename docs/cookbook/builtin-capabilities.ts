@@ -1,4 +1,4 @@
-const load = (path: string): string => readFileSync(path)
+const load = (path: string): string => readFileSync(path).unwrapOr("")
 
 export const lineCount = (path: string): i32 => {
   const text = load(path)

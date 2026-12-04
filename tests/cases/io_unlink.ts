@@ -4,7 +4,9 @@
 // rmdir(2): removing a directory is a different request.
 export const main = (): number => {
   const file = "build/test/io_unlink.txt";
-  writeFileSync(file, "doomed\n");
+  if (writeFileSync(file, "doomed\n").isErr()) {
+    return 1;
+  }
   console.log(`unlink: ${unlinkSync(file)}`);
   console.log(`gone: ${readFileSyncOrNull(file) === null}`);
   console.log(`missing: ${unlinkSync(file)}`);
