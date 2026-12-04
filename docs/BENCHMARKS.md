@@ -4265,7 +4265,7 @@ The noise band is the widest spread between two identical builds in the same run
 
 The cost is latency. A batch adds 1.8 to 2.2 ms to the median at both Cs, more than the 1 ms of `maxWaitMs`; the run does not measure where the rest goes. At 18,000 the p99 medians add 4.0 to 4.9 ms, but not round by round: four of `ring@1`'s five rounds read 1.27 ms or less and every round of `ring@64` and `ring@256` read 3.36 ms or more, while `ring@1`'s fifth round read 21.25 ms. At 96,000 the p99 column is too noisy to read a difference from: `ring@1` alone read 0.89 to 10.88 ms across its rounds.
 
-An earlier run of this bench, with its code at commit `0f851051` and no base side, read the batch at 33.4% and 34.5% less CPU a request at 18,000, and 4.1% and 5.0% less at 96,000. Its widest identical-build spreads were 1.6% at 18,000 and 3.3% at 96,000 (`ring@256` 18.43 against `ring-copy@256` 19.03), so its 96,000 saving was barely outside its own noise, and run A, which reads none, does not confirm it. Profile shares (the share of time in the wait, the handler and the kernel) are not measured: the box has no `perf`.
+An earlier run of this bench, with its code at a commit of #2278's branch that the squash merge dropped (so not one `main` can reach) and no base side, read the batch at 33.4% and 34.5% less CPU a request at 18,000, and 4.1% and 5.0% less at 96,000. Its widest identical-build spreads were 1.6% at 18,000 and 3.3% at 96,000 (`ring@256` 18.43 against `ring-copy@256` 19.03), so its 96,000 saving was barely outside its own noise, and run A, which reads none, does not confirm it. Profile shares (the share of time in the wait, the handler and the kernel) are not measured: the box has no `perf`.
 ### A sliced batch window against a 1 ms nap
 
 **Why the window was rebuilt.** With 0.46.0 the owner measured `pollWaitBatch(loop, ready, 1000, 64, 1)` at 90,000 connections and about 20,000 req/s on one core. It cost more CPU a request than plain `pollWait`, 29.1 µs against about 27.9, and more than a 1 ms nap after a short pass, 25.7. In that release the batch's second wait went back into the ring for each completion that trickled in. One round of this bench at 18,000 connections, built before the change, counted 69,998 ring enters for `ring@64` against 87,397 for `ring@1`, with 8,589 window waits in 6,804 windows. The window now sleeps out its `maxWaitMs` in `poll(2)` slices of an eighth of it, at most 8 (one at `maxWaitMs` 1). It runs the send pump and collects once after each slice, and it ends early only when the batch fills or a signal arrives (`docs/security/net-uring.md`, NURING-46).
@@ -4313,17 +4313,17 @@ The server µs and the p99 are medians of 5, with the min to max in brackets; th
 | 90,000 | `minEvents` 64 | 16.4% less CPU | +1.47 ms | +2.76 ms | 5.0% |
 | 90,000 | `ring-nap` | 3.6% less CPU | +0.81 ms | +2.18 ms | 5.0% |
 
-**The batch against the nap.** At 18,000 both `@64` builds cost less than the nap a request: 25.51 and 23.51 µs against 30.26, which is 15.7% and 22.3% less. At 90,000 `ring@64` costs 13.3% less than the nap, 18.51 against 21.35 µs, and `ring-copy@64` costs 1.0% more, 21.56. That spread is the 16.5% between the two identical builds, so at 90,000 the batch is level with the nap within noise, not cheaper than it. The per-round ranges overlap at both Cs. Against `ring@1` the batch reads 6.4% less CPU at 18,000, inside the 7.8% identical-build spread. At 90,000 it reads 16.4% less, inside the 16.5% spread too, since `ring-copy@64` is 2.7% under `ring@1`. The cost is latency: the batch adds 1.1 to 1.5 ms to the median, and the nap adds 0.8 to 1.0 ms.
+**The batch against the nap.** At 18,000 both `@64` builds cost less than the nap a request: 25.51 and 23.51 µs against 30.26, which is 15.7% and 22.3% less. At 90,000 `ring@64` costs 13.3% less than the nap, 18.51 against 21.35 µs, and `ring-copy@64` costs 1.0% more, 21.56. That spread is the 16.5% between the two identical builds, so at 90,000 the batch is level with the nap within noise, not cheaper than it. The per-round ranges overlap at both Cs. Against `ring@1` the batch reads 6.4% less CPU at 18,000, inside the 7.8% identical-build spread. At 90,000 it reads 16.4% less, inside the 16.5% spread too, since `ring-copy@64` is 2.7% under `ring@1`. The cost is latency: the batch adds 1.1 to 1.5 ms to the median, and the nap adds 0.8 to 1.0 ms. At 90,000, where the CPU is level, the batch's median p50 is about 0.67 ms worse than the nap's: 1.62 ms against 0.95 (1.81 for `ring-copy@64`).
 
-**What the window now does.** Each server's `NISH_URING_STATS=1` line is printed on the `SIGUSR1` that `run.sh` sends halfway through the window, and counts from the server's start to then, warm-up included. At 18,000, `ring@64` entered the ring 34,199 to 42,761 times across its rounds, against 80,920 to 92,623 for `ring@1` and 32,476 to 61,928 for the nap. It counted one window wait per window (6,631 to 7,472 windows): each window sleeps its one 1 ms slice and pumps once. At 90,000 the figures are 57,866 to 92,410 enters for `ring@64`, 104,061 to 194,938 for `ring@1` and 42,393 to 54,134 for the nap, with window waits again equal to windows (6,210 to 6,781). The window enters the ring about as often as the nap does, which is where the CPU went in 0.46.0.
+**What the window now does.** Each server's `NISH_URING_STATS=1` line is printed on the `SIGUSR1` that `run.sh` sends halfway through the window, and counts from the server's start to then, warm-up included. The counts are totals, not per request. At 18,000, `ring@64` entered the ring 34,199 to 42,761 times across its rounds, inside the nap's 32,476 to 61,928 and under half of `ring@1`'s 80,920 to 92,623. It counted one window wait per window (6,631 to 7,472 windows): each window sleeps its one 1 ms slice and pumps once. At 90,000 `ring@64` entered the ring more than the nap: 57,866 to 92,410 times against 42,393 to 54,134, every round above the nap's highest, and under `ring@1`'s 104,061 to 194,938. Window waits again equal windows (6,210 to 6,781). The run does not say how much of a request's CPU the enters account for.
 
-**Memory.** The `PSS MB` column is read by `bench/fd-limit/loadgen.c` from `smaps_rollup` after the window ends. At 18,000 every design's PSS reads 12.7 to 13.1 MB. At 90,000 it reads 34.2 to 34.5 MB in the last rounds, and the batch carries no PSS the nap does not. What the batch does change is the send pool: `ring@64` made up to 2,690 pool buffers at 90,000 (`pool_new`) against at most 182 for `ring@1`, and kept at most 160 of them cached (16 KiB each, 2.5 MiB). The nap made up to 2,516 (`docs/security/net-uring.md`, "The send pool's PSS at 90,000").
+**Memory.** The `PSS MB` column is read by `bench/fd-limit/loadgen.c` from `smaps_rollup` after the window ends. At 18,000 every design's PSS reads 12.7 to 13.1 MB. At 90,000 it reads 34.2 to 34.5 MB in the last rounds, the batch 34.2 against the nap's 34.5. That holds for this after-window column only: the mid-window `smaps` copies `run.sh` takes on `SIGUSR1` give medians of 29.2 MB for `ring@64` against 27.5 for the nap. What the batch does change is the send pool: `ring@64` made up to 2,690 pool buffers at 90,000 (`pool_new`) against at most 182 for `ring@1`, and kept at most 160 of them cached (16 KiB each, 2.5 MiB). The nap made up to 2,516. `pool_new` counts every buffer allocated: a returned buffer past the ring's cache, 32 buffers on that run's code, is freed, so the 2,690 were not live at once. A pool buffer is in the malloc heap, whose mid-window median was 6.0 MB, so the pool explains at most about 6 MB of the owner's 55 to 75 MB rise on 0.46.0, which this run did not reproduce (`docs/security/net-uring.md`, NURING-59, open).
 
-**No regression at a slower think.** `bash bench/handler-ring/run.sh --conns 18000 --think 30 --warmup 31 --designs "ring ring-copy ring-nap" --min-events "1 64" --max-wait-ms 1`, 600 requests a second: `ring@64` cost 63.34 µs a request against 61.66 for `ring@1`, 2.7% more inside a 2.7% band, with p50 +1.11 ms and p99 +1.15 ms. The nap cost 80.00, 29.7% more than `ring@1`.
+**At a slower think.** `bash bench/handler-ring/run.sh --conns 18000 --think 30 --warmup 31 --designs "ring ring-copy ring-nap" --min-events "1 64" --max-wait-ms 1`, 600 requests a second: `ring@64` cost 63.34 µs a request against 61.66 for `ring@1`, 2.7% more (2.72%), at the edge of a 2.7% band, with p50 +1.11 ms and p99 +1.15 ms. The nap cost 80.00, 29.7% more than `ring@1`.
 
-**Near saturation.** `bash bench/handler-ring/run.sh --conns 4000 --rate 120000 --rounds 7 --designs "ring ring-copy ring-nap" --min-events "1 64" --max-wait-ms 1`, seven rounds, the offered 120,000 a second above what one core answers. The medians were 76,313 requests a second for `ring@64`, 72,242 for `ring@1`, 76,164 for `ring-copy@1`, 75,243 for `ring-copy@64` and 75,729 for the nap. CPU a request was 12.99, 13.73, 13.00, 13.16 and 13.10 µs: `ring@64` 5.4% below `ring@1` against a 5.3% band, p50 -4.10 ms, p99 -1.02 ms. At saturation the window fills before its millisecond is out, and the batch answers as many requests as plain `pollWait` within noise.
+**Near saturation.** `bash bench/handler-ring/run.sh --conns 4000 --rate 120000 --rounds 7 --designs "ring ring-copy ring-nap" --min-events "1 64" --max-wait-ms 1`, seven rounds, the offered 120,000 a second above what one core answers. The medians were 76,313 requests a second for `ring@64`, 72,242 for `ring@1`, 76,164 for `ring-copy@1`, 75,243 for `ring-copy@64` and 75,729 for the nap. CPU a request was 12.99, 13.73, 13.00, 13.16 and 13.10 µs: `ring@64` 5.4% below `ring@1` against a 5.3% band, p50 -4.10 ms, p99 -1.02 ms. This run printed no stats line, so it does not say how full the windows were. The batch answers as many requests as plain `pollWait` within noise.
 
-**`ring@1` against main.** `bash bench/handler-ring/run.sh --conns 18000 --think 4.5 --warmup 5 --rounds 9 --base-compiler <main build> --designs "ring ring-copy ring-base" --min-events 1`, main at e274b99e, this branch's merge base, built in a worktree. The medians of nine rounds were 24.00 µs for `ring@1` (18.75 to 30.25), 24.50 for `ring-copy@1` (17.75 to 29.00) and 22.25 for `ring-base@1` (20.25 to 33.00): `ring@1` 7.9% above main, outside the 2.1% band its copy gives, inside main's own range. An earlier five-round run gave 27.00, 24.00 and 23.75, with the two copies of one build 11.1% apart. A `minEvents` of 1 never reaches `nr_batch`; what this branch adds on that path is one counter increment per `io_uring_enter`, for the stats line's `enters`. The difference is recorded as measured and not explained: neither run separates it from the round-to-round spread.
+**`ring@1` against main.** `bash bench/handler-ring/run.sh --conns 18000 --think 4.5 --warmup 5 --rounds 12 --compiler <1908baed4 build> --base-compiler <3dbe610b0 build> --designs "ring ring-copy ring-base ring-base-copy" --min-events 1`, run from a worktree at `1908baed4` (#2278's squash commit, the ring side) with `run.sh` as the squash commit of the pull request that added this paragraph carries it (its `ring-base-copy` design is new there), and the base built at `3dbe610b0`, its parent on `main`; `ring-base-copy` is a byte-identical copy of the base build. The four designs interleave over twelve rounds. Medians of twelve: `ring@1` 27.00 µs a request (23.25 to 30.75), `ring-copy@1` 28.13 (25.25 to 34.00), `ring-base@1` 27.26 (20.75 to 35.51), `ring-base-copy@1` 27.50 (25.01 to 34.75). The script reads `ring@1` 0.9% below `ring-base@1`, inside the 4.2% between the branch's two copies and at the 0.9% between the base's two copies, with every per-round range overlapping. Those ranges reach 14 to 30% from their medians, too wide to resolve a gap of a few percent, so this run resolves no difference between the builds, on one workload (18,000 connections, 4.5 ms think). p50 is 0.17 ms against 0.16, and p99 0.49 against 0.48, each inside its build's round-to-round spread. A `minEvents` of 1 never reaches `nr_batch`; what #2278 adds on that path is one counter increment per `io_uring_enter`, for the stats line's `enters`, and since this run resolves no cost from it, the counter stays ungated. Two earlier, shorter runs against an older base read 7.9% above and 3.7% below; this run replaces both.
 <!-- handler-ring:end -->
 
 <!-- handler-wins:begin -->
@@ -4505,7 +4505,7 @@ Not measured by `bench/run.mjs`, which carries this section over unchanged. `nod
 - **`feed-cursor-count`** is the same walk with the likes counted in one `countRange` call for the whole feed ([below](#like-counts-in-one-call)).
 - **`feed-cursor`** is the `feed-cursor-walk` walk with what a request adds: each call runs `beginRead`, four `openCursor` calls, the walk, and `endRead`.
 
-Every run of every workload printed `rows 200000 checksum 1510587328` (10,000 calls of 20 rows), and `--validate` refuses a cursor workload whose line differs from `feed`'s. The C and Rust twins have no cursor path, so the cursor workloads run on the build and its byte-identical copy only. Each workload's noise band is the build against that copy. The first two tables predate `feed-cursor-count` and time the other three.
+Every run of every workload printed `rows 200000 checksum 1510587328` (10,000 calls of 20 rows), and `--validate` refuses a cursor workload whose line differs from `feed`'s. `twin.c` and `twin.rs` have no cursor path, so the cursor workloads run on the build and its byte-identical copy, and `feed-cursor-walk` also on the C cursor twin ([below](#feed-cursor-walk-against-a-c-cursor-twin)). Each workload's noise band is the build against that copy. The first two tables predate `feed-cursor-count` and time the other three.
 
 `node bench/sqlite/run.mjs` (12 rounds after a warm-up round) with the bench code of commit `c940ecb3`, which includes #1801 (`9996c9b1`): `openCursor` caches checked cursor shapes, and `beginRead`/`endRead` keep `BEGIN`, the schema read and `COMMIT` prepared. The machine is an Intel Xeon @ 2.10GHz with 4 logical cores, Linux 6.18.44, Ubuntu clang 18.1.3 and SQLite 3.54.1. ns per call:
 
@@ -4595,6 +4595,121 @@ The last two columns are as the script printed them, from unrounded timings, so 
 | `feed-cursor-row` | 10,936 / 15,003 (3,041) | 11,752 / 14,096 (2,963) | 816 / 907 |
 
 **A gain from `readRow` is not shown.** `feed-cursor-row` less `feed-cursor-walk` is +1,836 ns at the median and +36 ns at the min; between the copies it is +1,229 and +1,185. At the median the build's difference is more than both noise bands (300 and 907) but less than both builds' IQRs (3,041 and 3,638), so this run shows `readRow` no faster and does not resolve the slowdown beyond that spread. This run was noisier than the one at `143cf516` (`feed`'s band went from 49 to 1,734 ns at the median), so it does not show whether reading each `Mem` once moved the time either. What the row walk still does that the per-column walk does not is decode a 9-byte slot a column into `ints` and `spans`; this run does not measure how much of the time that is.
+### `feed-cursor-walk` against a C cursor twin
+
+`bench/sqlite/twin-cursor.c` is `feed-cursor-walk` written in C against SQLite's B-tree functions (`sqlite3BtreeFirst`, `sqlite3BtreeNext`, `sqlite3BtreeTableMoveto`, `sqlite3BtreeIndexMoveto`, `sqlite3BtreePayloadFetch`), with no adapter between: those functions are static in the amalgamation, so it `#include`s `sqlite3.c` and is compiled as one unit with the flags and `SQLITE_*` options the C twin compiles `sqlite3.c` with, in each threading mode. It finds each root page through `sqlite_schema` with the public API, opens one read transaction and four cursors before the timed loop, as the Nish side does, and must print `feed`'s line: every run here printed `rows 200000 checksum 1510587328`. It keeps the adapter's per-cursor state and does the adapter's work on it: a move drops the row's header, the first column read of a row checks `sqlite3BtreeCursorHasMoved` and walks the header once (to the cursor's key columns and one more), each column read makes the adapter's range, alias and field-count checks, an index entry's rowid is read off its record's end, and the seek key's `Mem` is cleared and set as `keyReset` and `keyI64` do. What still differs is the adapter's work around those calls and the Nish side's own: each exported call's handle-table lookup and the connection mutex it enters and leaves, the adapter's NULL-handle and no-row checks on a move, the module's calls into the adapter and the `Result` around each answer, and the Nish-compiled walk and fold. Two of the twin's paths are never taken on this database, and match the adapter only by reading the same code: a NULL text column (length 0, as `columnInto` answers) and a column read as an integer that holds text or a REAL (converted through `sqlite3VdbeSerialGet`, as the adapter converts it). The twin stops when `BEGIN` did not take the read lock (`sqlite3_txn_state`).
+
+Three runs of `node bench/sqlite/run.mjs` (30 rounds each after a warm-up round: the default 12 rounded up to a multiple of every workload's number of sides) on the compiler, `std/`, runtime and SQLite 3.54.1 of `6f7a3c5e`, with this section's bench code before it took in main's `walk-*` workloads, which run in their own rotations and leave `feed-cursor-walk`'s sides and its 30 rounds as they were; Intel Xeon @ 2.30GHz, 4 logical cores, Linux 6.18.44, Ubuntu clang 18.1.3. `feed-cursor-walk`, ns per call, min / median (IQR); the band is the build against its byte-identical copy:
+
+| Run | Build | Copy | C cursor | Band, min / median | Build − C cursor, min / median |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 8,568 / 8,800 (1,643) | 8,463 / 8,861 (695) | 8,329 / 8,551 (733) | 104 / 61 | +239 / +249 (2.9%) |
+| 2 | 8,371 / 8,729 (707) | 8,212 / 8,754 (583) | 8,037 / 8,506 (261) | 159 / 24 | +334 / +223 (2.6%) |
+| 3 | 8,149 / 8,431 (476) | 8,153 / 8,313 (286) | 8,022 / 8,251 (374) | 4 / 117 | +127 / +180 (2.2%) |
+
+The same runs' `SQLITE_THREADSAFE=2` group, the `--threads` build against the cursor twin built in that mode:
+
+| Run | `--threads` build | C cursor mt | `--threads` build − C cursor mt, min / median |
+| --- | --- | --- | --- |
+| 1 | 8,534 / 8,977 (456) | 8,164 / 8,566 (756) | +370 / +410 (4.8%) |
+| 2 | 8,458 / 8,938 (528) | 8,004 / 8,429 (310) | +455 / +509 (6.0%) |
+| 3 | 8,432 / 8,635 (452) | 7,934 / 8,138 (330) | +498 / +497 (6.1%) |
+
+The gap columns are as the script printed them, from unrounded timings, so a gap can differ by 1 ns from the difference of the rounded figures (in the `THREADSAFE=2` group, run 1's median, 411 from the table, and run 2's min, 454); the percentages are of the cursor twin's median. Each call returns 20 rows, and the script also prints each side per walked row (ns per call over 20): at the median the build is 422 to 440 ns a row over the three runs and the cursor twin 413 to 428; in the `THREADSAFE=2` group, 432 to 449 and 407 to 428.
+
+**The build is 180 to 249 ns a call slower than the C cursor twin at the median, and 127 to 334 ns at the min, over three runs.** In every run the median gap is larger than the noise band and smaller than both sides' IQRs. In the `THREADSAFE=2` group it is 410 to 509 ns at the median and 370 to 498 at the min; the median gap is smaller than both sides' IQRs in run 1, between them in run 2 and larger than both in run 3; the group has no copy, so no band. Over the runs the build's median ranges over 369 ns (8,431 to 8,800), the cursor twin's over 300 (8,251 to 8,551) and the gap's over 69 (180 to 249). On the runtime of `b3aa934a`, before main took in #2672 (fewer page-cache fetches per cursor feed read), this section recorded a median gap of 1,634 to 1,760 ns and 30,086 instructions a call. The same three runs on `b8c847a5`, this section's merge of main at `14be0bfe`, ran on another host (Intel Xeon @ 2.10GHz), where in every run the build's median was slower than in any run above on each of the 11 workloads both sets ran: the build's `feed-cursor-walk` median was 12,614 to 13,390 ns, the median gap −676 to +380 ns (the build faster than its twin in run 2), and the noise band 108 to 1,349 ns at the median, larger than the gap in run 3. Those runs cannot resolve the change the instruction counts below show, so the tables above stay on `6f7a3c5e`.
+
+`node bench/sqlite/run.mjs --instructions` runs `feed-cursor-walk` under valgrind 3.22's cachegrind at 100 and at 1,100 calls on each side and prints the difference over the 1,000 calls between, so start-up, the open and the cursors' setup cancel. Three runs on `b8c847a5`, with the bench code of the commit that adds this section and the compiler, `std/`, runtime and SQLite 3.54.1 of `14be0bfe`, printed the same figures:
+
+| Side | Instructions per call | Per walked row |
+| --- | --- | --- |
+| Build | 131,426 | 6,571.3 |
+| C cursor | 121,498 | 6,074.9 |
+| `--threads` build | 135,490 | 6,774.5 |
+| C cursor mt | 121,714 | 6,085.7 |
+
+**The build executes 9,928 more instructions a call than the C cursor twin (8.2% of the twin's count), 496.4 a walked row; the `--threads` build 13,776 more than its twin (11.3%), 688.8 a row.** Both sides walk the same B-tree with the same moves and seeks, so the difference is what the Nish side runs around them. On `6f7a3c5e` three runs printed the same twin counts and 131,440 for the build and 135,479 for the `--threads` build; main's merge of #2670 (`Cursor.nextRowid`, which rewrote the adapter's rowid read) moved them to the figures above, and #2683 and #2688 left them there.
+### After the one-compare handle lookup and the in-place index rowid read
+
+The commit that adds this section changes only `runtime/sqlite/nish-sqlite.c`:
+- An exported cursor call finds its handle with one compare against the last handle its thread looked up.
+- `unlocked_cursor_rowid`, behind `nishsqlite_cursor_rowid` and the step-and-rowid calls, reads an index entry's integer rowid off its record in place when the whole record is in the page's local payload and its header length is one byte (`docs/sqlite-cursor.md`, "The hot path").
+
+The before side is main at `830416bf`, which is also this section's bench code. The after side is that commit with the `runtime/sqlite/nish-sqlite.c` of the commit that adds this section; the compiler, `std/`, bench code and SQLite 3.54.1 are the same on both sides. Each run ran both sides back to back on the same host: Intel Xeon @ 2.30GHz, 4 logical cores, Linux 6.18.44, Ubuntu clang 18.1.3, valgrind 3.22.
+
+`node bench/sqlite/run.mjs --instructions`, three before/after pairs. `feed-cursor-walk`, instructions per call:
+
+| Pair | Build, before → after | `--threads` build, before → after | C cursor | C cursor mt |
+| --- | --- | --- | --- | --- |
+| 1 | 131,215 → 129,413 (−1,802) | 135,275 → 133,353 (−1,922) | 122,388 | 122,604 |
+| 2 | 131,431 → 129,629 (−1,802) | 135,495 → 133,573 (−1,922) | 121,503 | 121,719 |
+| 3 | 131,431 → 129,629 (−1,802) | 135,495 → 133,573 (−1,922) | 121,503 | 121,719 |
+
+**The build executes 1,802 fewer instructions a call (1.4%) and the `--threads` build 1,922 fewer (1.4%), in every pair.**
+- In pairs 2 and 3, the build's gap to its C cursor twin falls from 9,928 to 8,126, and the `--threads` build's from 13,776 to 11,854.
+- Per walked row, the build falls from 6,571.6 to 6,481.5 instructions and the `--threads` build from 6,774.8 to 6,678.7.
+
+Pair 1 counts every side, including the twins, about 900 instructions higher than pairs 2 and 3. The checkouts were the same in every pair, so the shift is the host's: cachegrind counts the instructions the program runs on the CPU it finds, and libc picks its string and memory routines by that CPU's features. Pair 1's gaps are 8,827 → 7,025 and 12,671 → 10,749. Pairs 2 and 3 match the twin counts in the table above to within 5 instructions. A count is compared only within its pair.
+
+The same three pairs of `node bench/sqlite/run.mjs` (30 rounds each), before then after in each pair. `feed-cursor-walk`, ns per call, min / median (IQR); the band is the build against its byte-identical copy:
+
+| Pair | Side | Build | Copy | C cursor | Band, min / median | Build − C cursor, min / median |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | before | 8,739 / 9,715 (2,443) | 8,715 / 9,363 (1,746) | 8,450 / 8,800 (1,621) | 25 / 352 | +289 / +915 |
+| 1 | after | 8,702 / 9,472 (3,203) | 8,679 / 9,330 (3,498) | 8,450 / 9,565 (1,984) | 23 / 143 | +252 / −92 |
+| 2 | before | 8,714 / 9,398 (1,383) | 8,731 / 9,525 (3,060) | 8,441 / 9,333 (2,717) | 17 / 127 | +273 / +65 |
+| 2 | after | 8,695 / 9,571 (1,655) | 8,702 / 9,395 (2,477) | 8,496 / 9,712 (3,052) | 7 / 176 | +199 / −141 |
+| 3 | before | 8,711 / 9,578 (1,351) | 8,747 / 9,857 (3,765) | 8,447 / 9,645 (1,787) | 37 / 278 | +263 / −67 |
+| 3 | after | 8,657 / 8,951 (1,333) | 8,717 / 9,094 (1,166) | 8,427 / 8,746 (1,446) | 61 / 143 | +230 / +205 |
+
+The same pairs' `SQLITE_THREADSAFE=2` group:
+
+| Pair | Side | `--threads` build | C cursor mt | `--threads` build − C cursor mt, min / median |
+| --- | --- | --- | --- | --- |
+| 1 | before | 8,761 / 9,525 (2,618) | 8,379 / 9,416 (2,245) | +381 / +109 |
+| 1 | after | 8,733 / 9,993 (2,342) | 8,386 / 9,049 (1,510) | +347 / +945 |
+| 2 | before | 8,776 / 9,647 (3,266) | 8,388 / 9,032 (1,505) | +388 / +615 |
+| 2 | after | 8,685 / 9,259 (1,924) | 8,290 / 9,604 (2,632) | +395 / −345 |
+| 3 | before | 8,762 / 10,284 (3,602) | 8,373 / 9,005 (1,401) | +388 / +1,279 |
+| 3 | after | 8,735 / 9,355 (1,519) | 8,423 / 8,855 (1,399) | +312 / +500 |
+
+**At the min, the build's gap to its twin falls in every pair (289 → 252, 273 → 199, 263 → 230 ns), and the `--threads` build's falls in two of three (381 → 347, 388 → 395, 388 → 312).**
+- The build's own min falls in every pair, by 37, 19 and 54 ns; the `--threads` build's by 28, 91 and 27.
+- These runs were noisier than those above: every IQR is 1,166 ns or more. So no median here resolves the change, and the median gaps swing in sign within a side.
+- The instruction counts are the measurement of this change; the timings show no slowdown.
+
+The other workloads, the same three pairs: the least min and the median of the three medians, before → after, ns per call:
+
+| Workload | Build, min / median | `--threads` build, min / median |
+| --- | --- | --- |
+| `lookup` | 4,580 → 4,767 / 5,708 → 5,690 | 4,908 → 4,697 / 5,806 → 5,765 |
+| `feed` | 15,405 → 15,011 / 17,436 → 16,076 | 15,579 → 15,371 / 17,363 → 16,726 |
+| `feed-cursor-count` | 6,651 → 6,555 / 7,348 → 7,188 | — |
+| `feed-cursor-row` | 8,975 → 8,578 / 9,961 → 9,718 | — |
+| `feed-cursor` | 10,512 → 10,436 / 12,029 → 11,464 | — |
+| `walk-next` | 2,188 → 2,063 / 2,893 → 2,739 | 2,249 → 2,095 / 2,863 → 2,814 |
+| `walk-next-rowid` | 2,149 → 1,968 / 2,735 → 2,589 | 2,106 → 2,031 / 2,847 → 2,675 |
+| `walk-previous` | 2,068 → 1,871 / 2,787 → 2,621 | 2,149 → 1,943 / 2,768 → 2,674 |
+| `walk-previous-rowid` | 2,089 → 1,880 / 2,787 → 2,589 | 2,073 → 1,983 / 2,757 → 2,607 |
+| `walk-seek-up` | 2,108 → 2,064 / 2,700 → 2,514 | 2,157 → 1,960 / 2,706 → 2,648 |
+| `walk-seek-down` | 2,066 → 1,848 / 2,682 → 2,679 | 2,127 → 2,088 / 2,712 → 2,616 |
+| `walk-next-wide` | 258,361 → 220,671 / 313,248 → 295,847 | 266,066 → 230,648 / 330,809 → 309,582 |
+| `walk-next-rowid-wide` | 254,433 → 248,944 / 312,570 → 305,433 | 268,316 → 239,420 / 324,027 → 301,062 |
+| `walk-previous-wide` | 252,265 → 228,319 / 301,222 → 289,239 | 257,763 → 231,677 / 327,239 → 298,929 |
+| `walk-previous-rowid-wide` | 256,983 → 226,922 / 324,210 → 296,189 | 258,145 → 232,056 / 317,000 → 298,884 |
+| `walk-seek-up-wide` | 257,592 → 228,804 / 339,904 → 296,088 | 265,874 → 223,290 / 331,297 → 302,897 |
+| `walk-seek-down-wide` | 250,261 → 222,748 / 314,785 → 282,224 | 252,291 → 227,250 / 311,172 → 299,257 |
+| `notes-small` | 3,897 → 3,724 / 4,800 → 4,595 | 3,795 → 3,782 / 4,788 → 4,768 |
+| `notes-kb` | 15,640 → 15,190 / 21,350 → 20,071 | 16,101 → 16,328 / 21,799 → 21,146 |
+| `notes-overflow` | 42,629 → 38,353 / 55,777 → 56,270 | 39,648 → 38,116 / 57,773 → 56,788 |
+| `insert` | 13,941 → 14,234 / 16,127 → 15,544 | 14,231 → 14,210 / 15,972 → 16,318 |
+| `insert-txn` | 4,151 → 4,219 / 4,967 → 4,965 | 4,426 → 4,311 / 5,040 → 5,192 |
+
+**No workload rises at both its min and its median, in either group.** Seven figures rise:
+- Build, three at the min: `lookup` +187, `insert` +293 and `insert-txn` +68 ns. Each is smaller than the largest band, build against copy, that the same workload printed in these six runs (284, 483 and 205 ns).
+- Build, one at the median: `notes-overflow` +493 ns, against a largest band of 1,851.
+- `--threads` build: `notes-kb` +227 at the min, and `insert` +346 and `insert-txn` +152 at the median. That group has no copy and so no band, but each rise is smaller than every IQR its workload printed in that group (at least 1,866, 1,323 and 450 ns).
+- Every `walk-*` workload falls at both its min and its median in both groups.
 <!-- sqlite-cursor:end -->
 
 <!-- sqlite-vfs:begin -->
@@ -4683,6 +4798,84 @@ In the C row, "base" is the C twin and "copy" is the twin's byte-identical copy.
 - PGO's effect on a profile trained on the timed database itself.
 - PGO's effect on the multi-threaded rusqlite group, which `--variant` leaves out.
 <!-- sqlite-pgo:end -->
+
+<!-- sqlite-record-view:begin -->
+## `Cursor.withRecord` against `Cursor.record`
+
+`bench/run.mjs` does not measure this section; it carries the section over unchanged. It records the adopt stage of [docs/sqlite-record-view.md](https://github.com/amritk/nish/blob/main/docs/sqlite-record-view.md#the-closures-cost-measured-by-the-adopt-stage), which reads its figures and gives the verdict: `bench/sqlite`'s record walk read with `Cursor.withRecord` against `Cursor.record`, the contest feed in `bench/sqlite-feed` read both ways, and the benches the read path could reach, against the commit before `withRecord`.
+
+**The run.**
+
+- **Bench code:** this PR's bench code (its squash commit on `main`). The PR changes only `bench/` and documentation, so its compiler, `std/` and runtime are `main`'s at `14be0bfe`.
+- **Before:** `main` at `7752edf1`, the commit before `Cursor.withRecord` landed, built from its own tree with its own bench code.
+- **CPU:** this container, `Intel(R) Xeon(R) Processor @ 2.10GHz`, 4 CPUs, Linux 6.18.44.
+- **Toolchain:** Ubuntu clang 18.1.3, SQLite 3.54.1, valgrind 3.22.0.
+
+```bash
+npm run build
+node bench/sqlite/run.mjs --no-rust --only notes-small,notes-kb,notes-overflow,notes-small-view,notes-kb-view,notes-overflow-view
+node bench/sqlite/run.mjs --no-rust --only notes-small,notes-kb,notes-overflow   # in the 7752edf1 tree
+node bench/sqlite-feed/run.mjs
+valgrind --tool=callgrind build/bench/sqlite/nish notes|notesview build/bench/sqlite/notes-<shape>.db <calls>
+valgrind --tool=callgrind build/bench/sqlite-feed/nish before|after build/bench/sqlite-feed/<db> <feeds>
+node bench/sqlite/profile.mjs
+node bench/json-writer/run.mjs --base <7752edf1>/build/nish
+node bench/jwt-verify/run.mjs --binary base=<jwt-verify linked by 7752edf1's compiler>
+node bench/runtime-copies/run.mjs --base-compiler <7752edf1>/build/nish
+node bench/ring-inplace/run.mjs                                     # in each tree
+bash bench/http-server-ring/run.sh --rounds 3 [--compiler <7752edf1>/build/nish]
+node bench/run.mjs --instructions --check
+```
+
+**Instructions.** Callgrind's whole-run count on the `--link` binary, divided by rows (small: 2,000 calls of 20 rows; kb: 500; overflow: 200). The three runs of a shape print one checksum.
+
+| Shape | `record`, `7752edf1` | `record`, this PR | `withRecord`, this PR | `withRecord` − `record` |
+| --- | ---: | ---: | ---: | ---: |
+| small | 1,915.7 | 1,909.6 | 1,910.2 | +0.6 (+0.03%) |
+| kb | 2,726.7 | 2,720.5 | 2,473.6 | −246.9 (−9.1%) |
+| overflow | 3,154.0 | 3,147.9 | 3,200.3 | +52.4 (+1.7%) |
+
+**Time.** ns a call of 20 rows, 12 rounds. The band is the build against its byte-identical copy, at the min and at the median.
+
+| Workload | `7752edf1` median (min), IQR | Band | This PR median (min), IQR | Band |
+| --- | ---: | ---: | ---: | ---: |
+| notes-small | 3,754 (3,600), 180 | 1.2% / 2.4% | 3,662 (3,545), 421 | 1.1% / 4.1% |
+| notes-kb | 15,671 (13,732), 3,008 | 0.0% / 5.3% | 16,257 (13,308), 2,960 | 0.8% / 6.2% |
+| notes-overflow | 41,234 (35,024), 6,105 | 6.4% / 0.1% | 39,574 (34,402), 7,691 | 0.6% / 0.3% |
+| notes-small-view | | | 3,684 (3,522), 429 | 0.8% / 1.3% |
+| notes-kb-view | | | 16,380 (14,190), 2,987 | 3.1% / 9.2% |
+| notes-overflow-view | | | 38,006 (33,376), 5,756 | 2.8% / 0.1% |
+
+The copy path at this PR reads 6.1 to 6.2 Ir a row fewer than at `7752edf1`, and its medians move −2.5%, +3.7% and −4.0%, each inside the two runs' larger median band or, for overflow, inside their IQRs. Each view's median is within its IQR of its copying twin's: +22, +122 and −1,568 ns.
+
+**The contest feed.** Callgrind, 2,000 feeds of 20 posts on `feed.db` and 200 on `overflow.db`, Ir a post; then `run.mjs`'s 12 rounds, ns a feed. Both forms print one checksum on each database (2684643718 and 3774960132).
+
+| Database | `before` Ir/post | `after` Ir/post | `before` median (min), IQR | `after` median (min), IQR | after / before | Band, before; after |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| feed.db | 4,357.2 | 4,469.3 (+2.6%) | 4,890.1 (4,615.6), 271.0 | 5,004.2 (4,711.5), 416.7 | 1.023 | −0.4%; +0.2% |
+| overflow.db | 110,886.7 | 108,074.7 (−2.5%) | 302,370 (294,786), 12,823 | 294,970 (284,448), 5,484 | 0.976 | +0.7%; +1.9% |
+
+On the contest's own rows, reading in place loses: 2.3% at the median, outside both bands, though inside `after`'s IQR. Where its overflow rows spill, it wins 2.4%, outside both bands.
+
+**The benches the read path could reach**, at this PR against `7752edf1`. Each exited 0. This PR changes no code they build, so a difference here is the machine's.
+
+| Bench | Figure | `7752edf1` | This PR |
+| --- | --- | ---: | ---: |
+| json-writer | median, minified / pretty / f64 (ns) | 38.9 / 50.2 / 302.0 | 39.2 / 50.1 / 302.7 |
+| jwt-verify | `7752edf1`'s binary against this PR's, median | | −1.4% to +4.4% over 10 cases; bands ±0.0% to ±2.5% |
+| runtime-copies | `7752edf1`'s build against this PR's, median | | −0.3% to +3.9% over 5 cases; bands ±0.0% to ±2.8% |
+| ring-inplace | 1 KB copied p50 | 945 | 825 |
+| http-server-ring | `srv_us_med` at 10k / 100k a second, ring | 9.50 / 7.48 | 10.50 / 7.83 |
+
+json-writer's three changes are −0.8%, +0.3% and −0.2%, none larger than the larger of its case's two bands (0.3% and 0.8%, 1.1% and 0.4%, 0.4% and 1.5%). In jwt-verify and runtime-copies a positive figure is `7752edf1` slower. Outside its band, jwt-verify's decode-old at 507 bytes (+4.4%, ±1.5%), midstate at 104 bytes (+3.7%, ±2.5%) and runtime-copies' small-copies (+3.9%, ±0.1% and ±2.8% for the base's own copy) are `7752edf1` slower, and jwt-verify's decode-std at 148 bytes (−1.4%, ±0.5%) is this PR slower. ring-inplace's binary is the same size at both commits (136,856 bytes), and http-server-ring's three rounds spread more than the change.
+
+**The instructions gate.** `node bench/run.mjs --instructions --check` exits 1 in this container at both commits, on the same 29 of its 69 rows, so the failure is the container's, not this PR's. The two commits' counts differ by at most 0.000127% a row (`crypto-p256-verify`). CI's run is the gate.
+
+**Not measured here:**
+
+- A record length between small's (280.2 bytes on average) and kb's (2,812.3).
+- The feed's `withRecord` cost broken into the lend, the closure and the writer's frames: a `-g` build inlines differently, so its self costs place the difference and do not size it.
+<!-- sqlite-record-view:end -->
 
 <!-- crypto:begin -->
 ## Crypto against other languages

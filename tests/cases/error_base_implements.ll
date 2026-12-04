@@ -1,13 +1,15 @@
 %struct.DbError = type { i8*, i8*, %struct.Error*, i8* }
 %struct.Error = type { i8*, i8*, %struct.Error* }
 %struct.FailureField = type { i8*, i8* }
+%struct.PublicFailure = type { i8*, i8* }
 %struct.PlainError = type { i8*, i8*, %struct.Error* }
+%struct.nish_array = type { i64, i64, i8* }
 
-@.str.0 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"DbError\00" }, align 8
-@.str.1 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"row missing\00" }, align 8
-@.str.2 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"users\00" }, align 8
-@.str.3 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c": \00" }, align 8
-@.str.4 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c" in \00" }, align 8
+@.errname.DbError = linkonce_odr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"DbError\00" }, align 8
+@.str.0 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"row missing\00" }, align 8
+@.str.1 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"users\00" }, align 8
+@.str.2 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c": \00" }, align 8
+@.str.3 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c" in \00" }, align 8
 
 declare void @nish_free_arena() #0
 declare noundef i64 @nish_arena_mark() #0
@@ -18,7 +20,7 @@ declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #0
 define internal void @DbError.constructor(%struct.DbError* noundef nonnull noalias align 8 dereferenceable(32) nocapture %this, i8* noundef nonnull noalias readonly align 8 %message, i8* noundef nonnull noalias readonly align 8 %table) #0 {
 entry:
   %0 = getelementptr inbounds %struct.DbError, %struct.DbError* %this, i32 0, i32 0
-  store i8* bitcast ({ i64, [8 x i8] }* @.str.0 to i8*), i8** %0, align 8
+  store i8* bitcast ({ i64, [8 x i8] }* @.errname.DbError to i8*), i8** %0, align 8
   %1 = getelementptr inbounds %struct.DbError, %struct.DbError* %this, i32 0, i32 2
   store %struct.Error* null, %struct.Error** %1, align 8
   %2 = getelementptr inbounds %struct.DbError, %struct.DbError* %this, i32 0, i32 1
@@ -33,17 +35,17 @@ entry:
   %e.addr = alloca %struct.DbError*, align 8
   %DbError.obj = alloca %struct.DbError, align 8
   %arena.mark = call i64 @nish_arena_mark()
-  call void @DbError.constructor(%struct.DbError* %DbError.obj, i8* bitcast ({ i64, [12 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*))
+  call void @DbError.constructor(%struct.DbError* %DbError.obj, i8* bitcast ({ i64, [12 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*))
   store %struct.DbError* %DbError.obj, %struct.DbError** %e.addr, align 8
   %0 = load %struct.DbError*, %struct.DbError** %e.addr, align 8
   %1 = getelementptr inbounds %struct.DbError, %struct.DbError* %0, i32 0, i32 0
   %2 = load i8*, i8** %1, align 8
-  %3 = call i8* @nish_str_concat(i8* %2, i8* bitcast ({ i64, [3 x i8] }* @.str.3 to i8*))
+  %3 = call i8* @nish_str_concat(i8* %2, i8* bitcast ({ i64, [3 x i8] }* @.str.2 to i8*))
   %4 = load %struct.DbError*, %struct.DbError** %e.addr, align 8
   %5 = getelementptr inbounds %struct.DbError, %struct.DbError* %4, i32 0, i32 1
   %6 = load i8*, i8** %5, align 8
   %7 = call i8* @nish_str_concat(i8* %3, i8* %6)
-  %8 = call i8* @nish_str_concat(i8* %7, i8* bitcast ({ i64, [5 x i8] }* @.str.4 to i8*))
+  %8 = call i8* @nish_str_concat(i8* %7, i8* bitcast ({ i64, [5 x i8] }* @.str.3 to i8*))
   %9 = load %struct.DbError*, %struct.DbError** %e.addr, align 8
   %10 = getelementptr inbounds %struct.DbError, %struct.DbError* %9, i32 0, i32 3
   %11 = load i8*, i8** %10, align 8

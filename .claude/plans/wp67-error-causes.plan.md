@@ -77,30 +77,33 @@ stages:
   - id: s2-context-queries
     title: WP67 S2 — the class tag, context, timestamp and chain queries
     goal: An error object carries the class tag P3 chose; a Failure carries key-value context added with withContext and an opt-in creation time stamped by withTime (D9); hasCode and findCause answer across the whole chain.
-    verification: node tests/run.js error_tag && node tests/run.js failure_context && node tests/run.js failure_query && node tests/run.js link && node tests/run.js wasi && node tests/run.js performance && npm run check
+    verification: node tests/run.js error_tag && node tests/run.js failure_context && node tests/run.js failure_query && node tests/run.js failure_time && node tests/run.js link && node tests/run.js wasi && node tests/run.js performance && npm run check
     issue: 2579
     todos:
       - id: error-tag
         content: Give every object of a class that implements Error the class tag P3 chose, in src/emit-classes.ts and the layout docs, and prove a class that implements other interfaces keeps every prefix — see WP67 S2 — the class tag, context, timestamp and chain queries
-        status: pending
+        status: completed
       - id: with-context
         content: Add e.withContext(key, value), returning a new Failure whose context is the old pairs plus the new one in order, a repeated key kept beside the first — see WP67 S2 — the class tag, context, timestamp and chain queries
-        status: pending
+        status: completed
       - id: failure-time
         content: Add e.withTime(), returning a new Failure stamped with Date.now() as timed true plus time f64 (P10, not f64 | null), refused on wasm32 with a negative, so only a program that calls it holds CAP_CLOCK, recorded in src/capabilities.ts and the tests/link caps goldens — see WP67 S2 — the class tag, context, timestamp and chain queries
-        status: pending
+        status: completed
       - id: has-find-code
         content: Add e.hasCode(code) over every Failure link and findCause(e) taking its class from the declared type at the use (const db: DbError | null = findCause(err), per Q2), returning the first link of that class or null, a bare findCause(e) with no declared type refused, both walking with the D4 cycle check and 64-link cap — see WP67 S2 — the class tag, context, timestamp and chain queries
-        status: pending
+        status: completed
       - id: find-cause-code
         content: Add the code for a findCause whose declared type does not implement Error or is missing, with a tests/link negative and expected.err (moved from S1) — see WP67 S2 — the class tag, context, timestamp and chain queries
-        status: pending
+        status: completed
       - id: tag-rules
         content: Refuse an implementer's name assigned anywhere but its own initialiser, a generic Error implementer other than Failure<C> (new code), and another listed interface that does not declare name readonly (new code; negatives for a plain, a wider and a generic interface) — design note §10 — see WP67 S2 — the class tag, context, timestamp and chain queries
-        status: pending
+        status: completed
+      - id: s2-plan-file
+        content: Bring this plan file from feature/wp67-error-causes/plan into the PR, so main gets the fourth run's Owns, and mark this stage's todos completed — see WP67 S2 — the class tag, context, timestamp and chain queries
+        status: completed
       - id: s2-cases
         content: Add tests/cases/error_tag_*, failure_context_* and failure_query_* with goldens, plus the emit-ts lowering of each — see Tests
-        status: pending
+        status: completed
   - id: s3-render
     title: WP67 S3 — rendering a failure for people, logs and clients
     goal: errorChain and errorText render any error type's chain, e.toLogJson writes the whole failure as one JSON object, and e.toPublic hands a client only what visibility allows.
@@ -109,22 +112,25 @@ stages:
     todos:
       - id: builtin-check
         content: Declare errorChain and errorText in runtime/nish.d.ts, check them in src/builtins.ts, list them in src/capabilities.ts and lower them per E in src/emit-builtins.ts — see WP67 S3 — rendering a failure for people, logs and clients
-        status: pending
+        status: completed
       - id: log-json
         content: Add e.toLogJson() writing name, code, message, visibility, location, time when stamped, context and the cause array as one JSON object, every string JSON-escaped — see WP67 S3 — rendering a failure for people, logs and clients
-        status: pending
+        status: completed
       - id: to-public
         content: Add e.toPublic() and e.toPublicJson(), giving the code and message of a public head and INTERNAL with a fixed message otherwise, never context, location or a cause — see WP67 S3 — rendering a failure for people, logs and clients
-        status: pending
+        status: completed
       - id: chain-cap
         content: Stop every walk at a link already visited or after 64 links and end it with a truncation line (D4) — see WP67 S3 — rendering a failure for people, logs and clients
-        status: pending
+        status: completed
       - id: chain-escape
         content: Escape C0 controls and DEL in each errorText link and add the docs/security record and its docs/security/README.md row, citing the check that fails without each bound — see WP67 S3 — rendering a failure for people, logs and clients
-        status: pending
+        status: completed
+      - id: s3-plan-file
+        content: Mark this stage's todos completed in this plan file — see WP67 S3 — rendering a failure for people, logs and clients
+        status: completed
       - id: s3-cases
         content: Add tests/cases/err_chain_* and failure_render_* with goldens and llvm-as, plus the emit-ts lowering of each — see Tests
-        status: pending
+        status: completed
   - id: s4-expect
     title: WP67 S4 — expect prints the error and every cause
     goal: r.expect(msg) on an Err prints msg, the error and one caused-by line per link on stderr without allocating, with exit status 1 unchanged.
@@ -133,16 +139,16 @@ stages:
     todos:
       - id: expect-runtime
         content: Add a panic that writes its message in pieces (claim, one write per link, exit) to runtime/runtime.c and runtime/runtime-wasm.c, reserved in src/c-symbols.ts — see WP67 S4 — expect prints the error and every cause
-        status: pending
+        status: completed
       - id: expect-lowering
         content: Lower expect's error arm in src/emit-result.ts through that panic, one piece per link — see WP67 S4 — expect prints the error and every cause
-        status: pending
+        status: completed
       - id: expect-case
         content: Add tests/cases/res_expect_chain with a stderr and exit-status check, and keep panics_expect and panics_oom passing — see WP67 S4 — expect prints the error and every cause
-        status: pending
+        status: completed
       - id: expect-goldens
         content: Regenerate the .ll and --emit-panics goldens that move and add DECLARED entries in tests/nish-cmp.js — see WP67 S4 — expect prints the error and every cause
-        status: pending
+        status: completed
   - id: s5-std
     title: WP67 S5 — std keeps every cause
     goal: Every std conversion site in the S0 inventory keeps the original instead of folding it into text, and std's error classes implement Error (D12).
@@ -478,9 +484,11 @@ These bind S1 to S7 and override the sketch above where they differ.
 
 ## WP67 S2 — the class tag, context, timestamp and chain queries
 
-**Owns:** `src/**`, `runtime/nish.d.ts`, `runtime/nish.mjs`, `runtime/nish.h`, new `tests/cases/error_tag_*`, `tests/cases/failure_context_*`, `tests/cases/failure_query_*` and `tests/cases/failure_time_*`, new `tests/link/error_*/**` and `tests/link/failure_*/**`, `docs/LANGUAGE.md`, `docs/guide/language/errors.md`, the guide's capability page, `docs/cookbook/**`, `docs/wp67-error-causes.md`, `tests/differential/emit-ts-known.txt`, the plan file (its own stage's todos), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`. Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`.
+**Owns:** `src/**`, `runtime/nish.d.ts`, `runtime/nish.mjs`, `runtime/nish.h`, new `tests/cases/error_tag_*`, `tests/cases/failure_context_*`, `tests/cases/failure_query_*` and `tests/cases/failure_time_*`, new `tests/link/error_*/**` and `tests/link/failure_*/**`, `std/failure.ts` (S1 placed `Failure`'s bodies there, P6), `bench/std-failure.*` and its `std-failure` row in `bench/instructions.json` (a fall, or a raise recorded with `--raise … --why`), `tests/emit-ts/records/failure-*` (new or existing), the `.ll`, `.out` and `--emit-panics` goldens of existing `tests/cases/*` whose IR the class tag or this stage's `Failure` changes move (S1's `error_base_*`, `failure_core_*` and `res_context_*` among them; regenerated with `UPDATE_GOLDENS=1 node tests/run.js <case>`, never edited by hand), the expected files of existing `tests/link/error_*/**` and `tests/link/failure_*/**` that this stage's change moves, `docs/LANGUAGE.md`, `docs/guide/language/errors.md`, the guide's capability page `docs/guide/using-nish/sandbox.md`, `docs/cookbook/**` and its hand-placed markers in `docs/IR_COOKBOOK.md`, `docs/wp67-error-causes.md`, `tests/differential/emit-ts-known.txt`, the plan file (its own stage's todos, and the fourth run's refinement it carries to main), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`. Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`, `tests/emit-ts/**/*.expected.ts`.
 
 **Depends on:** S1 merged.
+
+**Refined for the fourth run.** S1 landed `Failure` in `std/failure.ts` with its `context`, `timed` and `time` fields already laid out (`timed` false, `time` 0, `context` empty), so this stage adds the members and the tag, not the fields. S1's round 1 needed the bench and emit-ts records above outside its list, so they are owned here from the start. Amended during the run: the tag moves the `.ll` goldens of S1's 19 cases, so their regeneration is owned too. `tests/differential/emit-ts-known.txt` is Node-version-specific: add this stage's own lines by hand, and regenerate the file only under the Node `.github/workflows/ci.yml` pins (26.13.1), never the container's Node 22.
 
 - **The class tag.** Every object of a class that implements `Error`, `new Error` and `Failure` included, carries the tag P3 chose. A class that does not implement `Error` is unchanged, byte for byte. A class that implements `Error` and other interfaces keeps every prefix, shown by a case that widens it both ways. Under `--emit-ts` the tag is the JS class itself.
 - **`withContext`.** `e.withContext(key, value)` returns a new `Failure` with the same head and cause, and the context array copied with the pair appended. `location` stays the original creation site.
@@ -491,7 +499,7 @@ These bind S1 to S7 and override the sketch above where they differ.
 
 ## WP67 S3 — rendering a failure for people, logs and clients
 
-**Owns:** `src/**`, `runtime/nish.d.ts`, `runtime/nish.mjs`, `runtime/nish.h`, new `tests/cases/err_chain_*` and `tests/cases/failure_render_*`, new `tests/link/err_*/**` and `tests/link/failure_*/**`, `docs/LANGUAGE.md`, `docs/guide/language/errors.md`, `docs/cookbook/**`, `docs/wp67-error-causes.md`, a new `docs/security/` record for the chain rendering and its `docs/security/README.md` row, `tests/differential/emit-ts-known.txt`, the plan file (its own stage's todos), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`. Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`.
+**Owns:** `src/**`, `runtime/nish.d.ts`, `runtime/nish.mjs`, `runtime/nish.h`, new `tests/cases/err_chain_*` and `tests/cases/failure_render_*`, new `tests/link/err_*/**` and `tests/link/failure_*/**`, `std/failure.ts`, `bench/std-failure.*` and its `std-failure` row in `bench/instructions.json` (a fall, or a raise recorded with `--raise … --why`), new `tests/emit-ts/records/failure-*` and `tests/emit-ts/records/err-*`, `docs/LANGUAGE.md`, `docs/guide/language/errors.md`, `docs/cookbook/**` and its hand-placed markers in `docs/IR_COOKBOOK.md`, `docs/wp67-error-causes.md`, a new `docs/security/` record for the chain rendering and its `docs/security/README.md` row, `tests/differential/emit-ts-known.txt`, the plan file (its own stage's todos), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`. Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`, `tests/emit-ts/**/*.expected.ts`.
 
 **Depends on:** S2 merged (a `Failure` link is found by its tag).
 

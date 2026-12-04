@@ -2177,6 +2177,7 @@ statement prepared once. Text is copied into one reused buffer, with
 | `walk-next`, `walk-next-rowid`, `walk-previous`, `walk-previous-rowid`, `walk-seek-up`, `walk-seek-down` | 20,000 | Reads 20 consecutive posts by rowid through one cursor, six ways (below). Nish only. |
 | the same six with `-wide` | 200 | Reads 5,000 consecutive posts the same six ways. Nish only. |
 | `notes-small`, `notes-kb`, `notes-overflow` | 20,000, 5,000, 2,000 | Reads 20 consecutive notes from a random id: Nish with one `Cursor.record` call a row, C with `id >= ? ORDER BY id LIMIT 20`. |
+| `notes-small-view`, `notes-kb-view`, `notes-overflow-view` | 20,000, 5,000, 2,000 | Reads the same notes with one `Cursor.withRecord` call a row instead. The C twin, with one read path, runs these as `notes`. |
 | `insert` | 20,000 | Runs `INSERT … RETURNING id, created_at` in autocommit. |
 | `insert-txn` | 100,000 | Makes the same calls inside one transaction, which separates the cost of a call from the cost of its commit. |
 
@@ -2231,8 +2232,13 @@ costs what this one does. The C side reads the same rows through
 one untimed `BEGIN` and `COMMIT` as the Nish side's `beginRead` and `endRead`.
 Both fold the id, `user_id`, the score's eight bytes, `title`, `created_at`,
 then `body`'s length, its first 16 bytes and its last 16. twin.rs has
-no such mode, so the Rust side does not run these. What the walk costs and
-where its instructions go is in
+no such mode, so the Rust side does not run these. The `-view` twins
+(`notesview` in `main.ts`) make one change: `readView` reads the rowid, then
+hands `withRecord`'s lent view to the same header walk, so a row's bytes are
+read in place instead of copied. Each must print its copying twin's row count
+and checksum. twin.c has one read path, so the C side of a `-view` row runs
+it as `notes`. What the
+walk costs, where its instructions go and what reading in place saves is in
 [docs/sqlite-record-view.md](../docs/sqlite-record-view.md).
 
 **The builds.**
@@ -2475,6 +2481,33 @@ So at this run's noise, `nish/sqlite`, rusqlite and SQLite's C API cost the same
 per call on these workloads. SQLite's own work dominates every call. A
 difference of a few per cent, like `feed`'s 2 to 6 % above, needs a quieter
 machine or a callgrind count to show up.
+
+### The contest feed
+
+`sqlite-feed/` answers the twelve-dollar server challenge's `GET /feed` (the
+20 newest posts, each with its author and like count, as JSON) the way the
+contest submission `nish-std-amritk` does, and against the same answer written
+from records read in place. `rec.ts` and `out.ts` are the submission's record
+decoder and JSON writer, and `main.ts`'s `before` form is its reader: each
+post and its author are copied by `Cursor.record` into `Rec`. The `after` form
+seeks the same rows and reads each with `Cursor.withRecord`, decoding the lent
+view with the same fast path. Both write the same bytes.
+
+```
+npm run build && node bench/sqlite-feed/run.mjs [--validate] [--rounds N] [--compiler <nish>]
+```
+
+The database is `bench/sqlite`'s: the challenge's schema, seeded by `twin.c`
+with seed 42 (50,000 users, 500,000 posts, 2,000,000 likes), in WAL mode.
+`overflow.db` is a copy with 40 bodies widened to 6,000 to 24,000 bytes, the
+20 the feed reads among them. `main.ts` is built with `--link` and copied byte
+for byte, and each round runs every workload on both; the copy's difference
+is the noise band. The report is ns a feed, min, median and IQR over 12
+rounds by default. `--validate` times nothing: it checks that the two forms
+write the same bytes and print the same checksum, and that the answer parses
+to what the challenge's reference query gives under `node:sqlite`. Its figures
+are in [docs/sqlite-record-view.md](../docs/sqlite-record-view.md#the-contest-feed)
+and [docs/BENCHMARKS.md](../docs/BENCHMARKS.md#cursorwithrecord-against-cursorrecord).
 
 ## PostgreSQL
 

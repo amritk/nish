@@ -1,0 +1,1 @@
+main.ts:4:27: error: `Wrong.name` is the class tag of an error class: it is initialised where it is declared to the class's own name, `"Wrong"`, and assigned nowhere else, constructors included

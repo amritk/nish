@@ -256,7 +256,9 @@ anything other than a plain read runs:
 
 Since every route that ends the read invalidates as it does so, a cursor whose
 slot is live is inside its read. A cursor call therefore checks one thing: that
-its handle names a live slot (`slot_of`, an index and a generation compare). It
+its handle names a live slot (`cursor_of`: one compare with the handle the
+thread found last, and on a miss `slot_of`, an index and a generation compare;
+[the hot path](#the-hot-path)). It
 reads no transaction state. A handle carried to another thread under
 `--threads` indexes that thread's own table: it names that thread's cursor of
 the same index and generation if there is one (a thread's first cursor has the
@@ -423,7 +425,7 @@ TEXT or BLOB read as an integer) through `sqlite3VdbeSerialGet` and
 `sqlite3_value_int64`, so every answer is the one a `Mem` gave before. An
 index entry's `rowid()` is read off the record's end without the walk, as
 `sqlite3VdbeIdxRowid` reads it: the header's last byte is the rowid's serial
-type. `readRow` (`nishsqlite_cursor_read_row`) calls nothing the
+type ([The hot path](#the-hot-path) has the in-place read). `readRow` (`nishsqlite_cursor_read_row`) calls nothing the
 per-column reads do not: under the connection's mutex, taken once for the
 row, it reads the header once and each chosen column with `field_value`.
 `record` (`nishsqlite_cursor_record`) copies the payload with
@@ -564,6 +566,95 @@ inherent:
 `tests/link/std_sqlite_cursor_feed/feed-fetches.c` counts `beginRead`, the
 walk down the rowids and the leaf-edge gap with `sqlite3_db_status`.
 
+## The hot path
+
+A cursor call answers for its handle with one compare and one load when the
+handle is the one the thread's last call named. The adapter keeps, per thread
+(`NISH_TLS`, `_Thread_local` under `--threads`), the last handle a lookup
+answered and its cursor object (`nishsqlite_last_h`, `nishsqlite_last_cur`):
+`cursor_of` compares the handle with the first and returns the second, and on
+a miss `cursor_lookup` makes the full slot check (index, live slot,
+generation) and fills the pair only when that check finds the cursor. The pair
+holds nothing else. Every place a cursor slot goes back, `unlocked_cursor_close`
+and `cursors_invalidate` (`endRead`, `exec`, a writing `step`, the authorizer
+and the rollback hook), clears it before the slot is given, so a cached handle
+names a live cursor or nothing: a closed, invalidated or other thread's cursor
+misses the cache and the slot check answers `SQLITE_MISUSE`, and a forged
+handle equals the cached one only if it is that cursor's own handle. Handle 0
+compares equal to the cleared pair, whose cursor is NULL, so it is
+`SQLITE_MISUSE` too. `withRecord`'s lend (`nishsqlite_cursor_lend`) hides the
+thread's tables for its callback by setting their lengths to 0, which the pair
+would answer past, so the lend clears it too; inside the callback every handle,
+the lent cursor's own included, misses and the slot check answers
+`SQLITE_MISUSE`.
+
+`clang -O2 -S -Iruntime -Iruntime/sqlite -DSQLITE_OMIT_SHARED_CACHE
+-DSQLITE_THREADSAFE=0 runtime/sqlite/nish-sqlite.c` gives `nishsqlite_cursor_next` (the default build):
+
+```asm
+nishsqlite_cursor_next:
+	pushq	%rbx
+	cmpl	%edi, nishsqlite_last_h(%rip)
+	jne	.LBB416_2
+	movq	nishsqlite_last_cur(%rip), %rbx
+.LBB416_3:
+	movl	$-21, %eax
+	testq	%rbx, %rbx
+	je	.LBB416_6
+	cmpl	$0, 176(%rbx)
+	je	.LBB416_6
+	movq	24(%rbx), %rdi
+	callq	sqlite3BtreeNext
+	...
+.LBB416_6:
+	popq	%rbx
+	retq
+.LBB416_2:
+	callq	cursor_lookup
+	movq	%rax, %rbx
+	jmp	.LBB416_3
+```
+
+`THREADSAFE=0` defines `sqlite3_mutex_enter` and `sqlite3_mutex_leave` as
+empty, so `NISH_SQLITE_LOCKED` compiles to nothing there. `THREADSAFE=2` (the
+`--threads` build) keeps both calls, each behind a NULL test of the mutex the
+cursor read at open; the same compile with `-DSQLITE_THREADSAFE=2` gives:
+
+```asm
+	movq	8(%r14), %rbx
+	testq	%rbx, %rbx
+	je	.LBB420_5
+	movq	%rbx, %rdi
+	callq	*sqlite3Config+128(%rip)
+	...
+	testq	%rbx, %rbx
+	je	.LBB420_10
+.LBB420_9:
+	movq	%rbx, %rdi
+	callq	*sqlite3Config+144(%rip)
+```
+
+Multi-thread mode allocates no connection mutex, so the mutex is NULL and both
+calls are skipped at run time; the adapter changes nothing here. With
+`-DNISH_THREADS=1` the compare and the load read the pair through `%fs`
+(`cmpl %edi, %fs:nishsqlite_last_h@TPOFF`).
+
+An index entry's `rowid()` is read in place when the record is all on its
+page and its header-length varint is one byte (a header under 128 bytes): the
+header's last byte is the serial type, and a type of 1 to 6 names a 1, 2, 3,
+4, 6 or 8-byte big-endian integer at the record's end, read with one 8-byte
+`memcpy` and `__builtin_bswap64` when the record is at least 8 bytes long and
+byte by byte otherwise, then sign-extended from its width. Anything else (a
+longer header, a record on overflow pages, a rowid of serial type 8 or 9, or a
+header longer than the record) takes the old path: `record_of`,
+`getVarint32` and `serial_int`. `nextRowid` and `previousRowid` read through
+the same function (`step_rowid` calls `unlocked_cursor_rowid`), so an index
+walk by either takes the in-place read too. The answer is the same either way;
+`tests/runtime/sqlite-rowid-test.c` walks an index of each kind (records of 3
+to 11 bytes, a 130-column header, keys on overflow pages) at every integer
+width, by `next` and `rowid` and again by `nextRowid`, and checks every rowid
+against SQL's.
+
 ## The build decision
 
 `runtime/sqlite/nish-sqlite.c` starts with `#include "sqlite3.c"`, and
@@ -626,6 +717,29 @@ There are four ways to read a run of rows by rowid: step and read
 (`nextRowid`, `previousRowid`), seek each rowid in ascending order, and seek
 each rowid in descending order.
 
+`nextRowid` and `previousRowid` are not only for runs of consecutive rowids:
+they are the step of any table scan that needs each row's key, such as a
+scan that pages by rowid, an export that writes each row with its key, a
+join of another table on rowid, or a walk of an index that fetches each row
+it names. A scan that reads only columns steps with `next`.
+
+```ts
+let row = cur.first();
+let more: boolean = row.isOk() && row.value;
+if (more) {
+  emit(cur.rowid());                // the first row's key
+}
+while (more) {
+  const id = cur.nextRowid();       // step and key in one call
+  more = id.isOk();
+  if (id.isOk()) {
+    emit(id.value);
+  } else if (id.error !== SQLITE_DONE) {
+    return Err(id.error);
+  }
+}
+```
+
 Where the rowids are dense, an ascending seek costs no more than a step,
 because of a fast path in `sqlite3BtreeTableMoveto`, which `seekRowid`
 reaches through `nishsqlite_cursor_seek_rowid`. When the cursor is valid and
@@ -654,8 +768,9 @@ ns per row over 12 rounds, for the build and its byte-identical copy, then
 the `--threads` build (SQLite `THREADSAFE=2`, where each cursor call takes
 the connection mutex). Both tables were measured with
 `node bench/sqlite/run.mjs` on a 4-core cloud container, with the bench code
-of the squash commit that added this section to `main`. The first ran before
-the adapter's step back for a descending seek was merged in:
+of `4b36ebb2`, the squash commit that added this section to `main`. The
+first ran before the adapter's step back for a descending seek was merged
+in:
 
 | Walk | 20 rows | 20, copy | 20, threads | 5000 rows | 5000, copy | 5000, threads |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -684,11 +799,14 @@ What the tables show:
   at 5000 rows (176.8 against 63.0) and about twice at 20 rows. With it, it
   costs what a step does: 64.0 and 61.2 against `previousRowid`'s 61.9 and
   62.9 at 5000 rows, 132.6 and 131.7 against 127.5 and 130.9 at 20.
-- **`nextRowid` is faster than `next` + `rowid` at 5000 rows in the default
-  build:** 6% in the first run (63.0 against 67.2, copies 62.6 against
-  67.7) and 4% in the second (63.0 against 65.6, copies 63.5 against 64.6),
-  outside the noise bands (build against copy: 0.6% and 0.8% for
-  `nextRowid`, 0.7% and 1.5% for `next` + `rowid`). At 20 rows the first run
+- **`nextRowid` measured faster than `next` + `rowid` at 5000 rows in the
+  default build in these two runs:** 6% in the first (63.0 against 67.2,
+  copies 62.6 against 67.7) and 4% in the second (63.0 against 65.6, copies
+  63.5 against 64.6), outside those runs' noise bands (build against copy:
+  0.6% and 0.8% for `nextRowid`, 0.7% and 1.5% for `next` + `rowid`). A
+  later re-run at `4b36ebb2` measured 60.8 against 61.6, 1.3%, inside its
+  5.2% band, so the gain is not separable from run-to-run noise until it is
+  re-measured. At 20 rows the first run
   measured 10% (134.5 against 149.9, copies 134.0 against 151.7); the second
   did not reproduce it (143.7 and 132.0 against 129.7 and 134.3), nor did a
   rerun of those two walks (133.6 and 131.9 against 131.6 and 132.9), so no
