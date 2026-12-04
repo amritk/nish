@@ -219,6 +219,9 @@ const answer = (op: string, a: string, b: string, c: string): string => {
   if (op === "instant.epochMilliseconds") {
     return `${instantFrom(a).epochMilliseconds}`
   }
+  if (op === "instant.epochNanoseconds") {
+    return `${instantFrom(a).epochNanosecondsI64()}`
+  }
   if (op === "instant.add") {
     return instantFrom(a).add(durationFrom(b)).toString()
   }

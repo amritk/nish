@@ -51,11 +51,13 @@
  * `PlainYearMonth` or `PlainMonthDay`, the `ZonedDateTime` bags
  * (`{ disambiguation: "reject" }`, its `with`), `relativeTo` for a
  * `Duration`'s calendar units, calendars other than `iso8601`, locale-aware
- * formatting, and `epochNanoseconds`,
- * which is a `bigint` in JavaScript. An `Instant` is any nanosecond in
- * Temporal's range of ±10^8 days from 1970, held as `i64` seconds and `i32`
- * nanoseconds; a `Duration`'s fields are `i64`, which is narrower than
- * Temporal's for microseconds and nanoseconds alone.
+ * formatting, and `epochNanoseconds`, which is a `bigint` in JavaScript. An
+ * `Instant` is any nanosecond in Temporal's range of ±10^8 days from 1970,
+ * held as `i64` seconds and `i32` nanoseconds; `epochNanosecondsI64` answers
+ * its nanoseconds as one `i64` (a `bigint` to a JavaScript host) for
+ * 1677-09-21 to 2262-04-11, the range an `i64` holds, and panics with a
+ * `RangeError` outside it. A `Duration`'s fields are `i64`, which is narrower
+ * than Temporal's for microseconds and nanoseconds alone.
  *
  * **Private helpers carry the module's name** because they share the
  * importing program's flat symbol namespace (`docs/wp26-stdlib.md` §3e).
@@ -5294,6 +5296,19 @@ export class Instant {
   }
 
   /**
+   * Temporal's `epochNanoseconds` as an `i64`, which a JavaScript host sees as
+   * the same `bigint`: the nanoseconds since 1970-01-01T00:00:00Z. Not part of
+   * Temporal. It holds the instants from 1677-09-21T00:12:43.145224192Z to
+   * 2262-04-11T23:47:16.854775807Z, and panics with a `RangeError` outside
+   * them.
+   *
+   * @returns the nanoseconds since the epoch
+   */
+  epochNanosecondsI64(): i64 {
+    return temporalEpochNanosI64(this.epochSeconds, this.nanosecondOfSecond, "Instant")
+  }
+
+  /**
    * The same string as `toString`.
    *
    * @returns the RFC 3339 form
@@ -5445,6 +5460,87 @@ const temporalInstantSpan = (a: Instant, b: Instant): TemporalSpan =>
     temporalSub(b.epochSeconds, a.epochSeconds),
     toI64(b.nanosecondOfSecond) - toI64(a.nanosecondOfSecond)
   )
+
+/** The first and last whole seconds whose nanoseconds an `i64` can count from the epoch. */
+const TEMPORAL_I64_NS_FIRST_SECOND: i64 = -9223372037
+const TEMPORAL_I64_NS_LAST_SECOND: i64 = 9223372036
+
+/**
+ * `seconds` and `nanos` (0 to 999,999,999) past the epoch as nanoseconds,
+ * panicking with `what`'s `RangeError` past what an `i64` holds: -2^63 is
+ * second -9,223,372,037 plus 145,224,192 ns, and 2^63 - 1 second
+ * 9,223,372,036 plus 854,775,807 ns.
+ *
+ * The seconds are split as `5q + r`, `q` below 2^31, and each sum is one
+ * expression of products of `q`, `r` and `nanos`, so the prover bounds every
+ * step: no step passes -2^63 or 2^63 - 1.
+ */
+const temporalEpochNanosI64 = (seconds: i64, nanos: i32, what: string): i64 => {
+  const outside = `${what}: epochNanosecondsI64 is outside the i64 range, 1677-09-21 to 2262-04-11`
+  if (nanos < 0 || nanos > 999999999 || seconds < TEMPORAL_I64_NS_FIRST_SECOND || seconds > TEMPORAL_I64_NS_LAST_SECOND) {
+    temporalRangeError(outside)
+    return 0
+  }
+  if (seconds >= 0) {
+    const q: i32 = toI32(seconds / 5)
+    const r: i32 = toI32(seconds % 5)
+    if (q < 0 || r < 0 || r > 4) {
+      temporalRangeError(outside)
+      return 0
+    }
+    if (q < 1844674407) {
+      return toI64(q) * 2000000000 + toI64(q) * 2000000000 + toI64(q) * 1000000000 + toI64(r) * 1000000000 + toI64(nanos)
+    }
+    // The last q: 2^63 - 1 is 5 * 1,844,674,407 + 1 seconds and 854,775,807 ns.
+    if (q > 1844674407 || r > 1) {
+      temporalRangeError(outside)
+      return 0
+    }
+    if (r < 1) {
+      return toI64(q) * 2000000000 + toI64(q) * 2000000000 + toI64(q) * 1000000000 + toI64(nanos)
+    }
+    if (nanos > 854775807) {
+      temporalRangeError(outside)
+      return 0
+    }
+    return toI64(q) * 2000000000 + toI64(q) * 2000000000 + toI64(q) * 1000000000 + 1000000000 + toI64(nanos)
+  }
+  // Below zero, `seconds` is -5q - k with k from 0 to 4.
+  const q: i32 = toI32(seconds / -5)
+  const m: i32 = toI32(seconds % 5)
+  if (m > 0) {
+    temporalRangeError(outside)
+    return 0
+  }
+  const r: i32 = m + 4
+  if (q < 0 || r < 0 || r > 4) {
+    temporalRangeError(outside)
+    return 0
+  }
+  const k: i32 = 4 - r
+  if (k < 0 || k > 4) {
+    temporalRangeError(outside)
+    return 0
+  }
+  if (q < 1844674407) {
+    return toI64(q) * -2000000000 + toI64(q) * -2000000000 + toI64(q) * -1000000000 - toI64(k) * 1000000000 + toI64(nanos)
+  }
+  // The last q: -2^63 is -5 * 1,844,674,407 - 2 seconds and 145,224,192 ns.
+  if (q > 1844674407 || k > 2) {
+    temporalRangeError(outside)
+    return 0
+  }
+  if (k < 2) {
+    return toI64(q) * -2000000000 + toI64(q) * -2000000000 + toI64(q) * -1000000000 - toI64(k) * 1000000000 + toI64(nanos)
+  }
+  // Counting up from -2^63 itself, so no step reaches below it.
+  const u: i32 = 999999999 - nanos
+  if (u < 0 || u > 854775807) {
+    temporalRangeError(outside)
+    return 0
+  }
+  return toI64(q) * -2000000000 + toI64(q) * -2000000000 + toI64(q) * -1000000000 - 1000000000 - toI64(u) - 1
+}
 
 /**
  * `Temporal.Instant.fromEpochMilliseconds(ms)`: the instant `ms` milliseconds
@@ -5902,6 +5998,19 @@ export class ZonedDateTime {
       const end: i64 = temporalDayStart(z, temporalAdd(epochDay, 1))
       this.hoursInDay = toF64(temporalSub(end, start)) / 3600
     }
+  }
+
+  /**
+   * Temporal's `epochNanoseconds` as an `i64`, which a JavaScript host sees as
+   * the same `bigint`: the nanoseconds since 1970-01-01T00:00:00Z. Not part of
+   * Temporal. It holds the moments from 1677-09-21T00:12:43.145224192Z to
+   * 2262-04-11T23:47:16.854775807Z, and panics with a `RangeError` outside
+   * them.
+   *
+   * @returns the nanoseconds since the epoch
+   */
+  epochNanosecondsI64(): i64 {
+    return temporalEpochNanosI64(this.epochSeconds, this.nanosecondOfSecond, "ZonedDateTime")
   }
 
   /**

@@ -115,6 +115,8 @@ const answer = (T, op, a, b, c) => {
     }
     case "instant.epochMilliseconds":
       return `${instant(a).epochMilliseconds}`
+    case "instant.epochNanoseconds":
+      return `${instant(a).epochNanoseconds}`
     case "instant.add":
       return instant(a).add(duration(b)).toString()
     case "instant.subtract":

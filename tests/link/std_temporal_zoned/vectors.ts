@@ -117,6 +117,8 @@ export const zonedVectors = (): string[] => [
   "zdt.withTimeZone|2024-01-15T12:00[UTC]|-03:30",
   // The plain values a ZonedDateTime gives, and the conversions to one.
   "zdt.toInstant|2024-11-03T01:30:00-05:00[America/New_York]",
+  "zdt.epochNanoseconds|2024-03-10T12:00:00-04:00[America/New_York]",
+  "zdt.epochNanoseconds|1969-12-31T18:59:59.999999999-05:00[America/New_York]",
   "zdt.toPlainDateTime|2024-11-03T01:30:00-05:00[America/New_York]",
   "instant.zoned|2024-03-10T07:00:00Z|America/New_York",
   "instant.zoned|2024-01-01T00:00:00Z|Asia/Kolkata",
