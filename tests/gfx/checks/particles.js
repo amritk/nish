@@ -2,13 +2,17 @@
 // seeds 1,024 particles and steps them 60 times on the GPU with
 // examples/gfx/demos/particles-kernel.ts's WGSL, reads them back and compares
 // them with tests/gfx/particles-reference.ts, the same seed and step in
-// Nish; then 8 attractor steps, each from the GPU's own particles. Builds
-// with one term of the WGSL changed must then miss the reference, so the
-// comparison cannot pass whatever the kernel computes.
+// Nish; then 8 attractor steps, each from the GPU's own particles; then the
+// splat of those particles into 64x48 u32 sums, after a clear, against the
+// Nish splat, and 1,024 particles on one pixel, whose sums must fit a u32.
+// Builds with one term of the WGSL changed must then miss the reference, so
+// the comparison cannot pass whatever the kernel computes.
 //
-// Then the demo, examples/gfx/demos/particles.ts: each mode drawn offscreen
-// at 320x180 and --time 2 matches its grid in tests/gfx/grids/, and a build
-// with the draw's palette changed misses both; its frames leave no arena
+// Then the demo, examples/gfx/demos/particles.ts: each mode and each draw
+// (the splat at 2^20 particles, the sprites at 2^16) drawn offscreen at
+// 320x180 and --time 2 matches its grid in tests/gfx/grids/, a build with the
+// draw's palette changed misses both splat grids, and so does a build with
+// no clear dispatch before the splat; its frames leave no arena
 // bytes behind at 1,024 and at 2^20 particles, and their CPU time stays
 // flat across that 1,024-fold count, which a build that walks the particles
 // on the CPU each frame breaks. Each check reads the program's printed lines
@@ -27,6 +31,7 @@ const KERNEL = path.join("examples", "gfx", "demos", "particles-kernel.ts")
 // The verdict lines a mutant of each kernel must print.
 const STEP_MISS = "particles differ from the reference over 60 steps of 1024: worst "
 const ATTRACT_MISS = "attract steps differ from the reference over 8 steps of 1024: worst "
+const SPLAT_MISS = "splat differs from the reference"
 
 // One term of the WGSL changed, the GPU's particles must leave the
 // reference: the attractors' falloff and the noise derivative's cross term in
@@ -51,11 +56,33 @@ const MUTANTS = [
     ATTRACT_MISS,
   ],
   ["the attractor's respawn share", "if ((h & 127u) == 0u) {", "if ((h & 63u) == 0u) {", ATTRACT_MISS],
+  // The splat's scale without its count term: 1,024 particles on one pixel
+  // then sum past 2^32, which the GPU's atomicAdd wraps and the reference's
+  // f64 sum shows.
+  [
+    "the splat scale's count term",
+    "return Math.max(Math.min(Math.floor(4294967295.0 / toF64(count)), SPLAT_SCALE_MAX), 1.0)",
+    "return Math.max(Math.min(Math.floor(4294967295.0 / toF64(1)), SPLAT_SCALE_MAX), 1.0)",
+    SPLAT_MISS,
+  ],
+  [
+    "the splat's clear",
+    "atomicStore(&acc[i], 0u);",
+    "atomicStore(&acc[i], atomicLoad(&acc[i]));",
+    SPLAT_MISS,
+  ],
+  [
+    "the splat's green channel",
+    "atomicAdd(&acc[at + 1u], u32(colour.g * s));",
+    "atomicAdd(&acc[at + 1u], u32(colour.r * s));",
+    SPLAT_MISS,
+  ],
 ]
 
 const DEMOS = path.join("examples", "gfx", "demos")
 const MODES = ["attract", "flow"]
-const GRID_RUN = [
+/** The grid run of `draw` with `count` particles in `mode`. */
+const gridRun = (draw, count, mode) => [
   "--offscreen",
   "--size",
   "320x180",
@@ -66,7 +93,11 @@ const GRID_RUN = [
   "--bench",
   "0",
   "--count",
-  "1048576",
+  count,
+  "--draw",
+  draw,
+  "--mode",
+  mode,
   "--grid",
 ]
 
@@ -99,9 +130,30 @@ const AUTO_FRAMES = "120"
 const AUTO_FIXED = ["--count", "262144"]
 const AUTO_FIXED_FRAMES = "12"
 const AUTO_RATIO = 2
+// The fpsMedian above which the start count already fits the frame: the
+// demo's 60 Hz default over its AUTO_LOW of 0.7, where it raises the count
+// instead. Metal held 262144 at 357 fps, so there the lowering is not run.
+const AUTO_HELD_FPS = 60 / 0.7
 
 // The automatic count that never moves.
 const AUTO_STILL = ["      autoStep(ms)\n", "      STATE[AUTO_SUM] = STATE[AUTO_SUM] + 0.0 * ms\n"]
+
+// The demo's frame without the clear dispatch: the sums keep the frames
+// before, so the third frame is brighter than its golden.
+const NO_CLEAR = [
+  "    gfxDispatch(IDS[6], clearGroupsOf(toF64(sw) * toF64(sh) * toF64(SPLAT_WORDS)), 1, 1)\n",
+  "",
+]
+
+// The sprites draw's runs: fewer particles, as an instanced quad each costs
+// a draw's fill where the splat costs one atomic add.
+const SPRITES_COUNT = "65536"
+const SPLAT_COUNT = "1048576"
+// Each draw's grid runs: its name, its count and its goldens' prefix.
+const DRAWS = [
+  ["splat", SPLAT_COUNT, "particles-"],
+  ["sprites", SPRITES_COUNT, "particles-sprites-"],
+]
 
 // The draw's palette changed: every lit cell's colour moves.
 const PALETTE = ["let phase = vec3<f32>(0.0, 0.18, 0.42);", "let phase = vec3<f32>(0.5, 0.18, 0.42);"]
@@ -109,8 +161,8 @@ const PALETTE = ["let phase = vec3<f32>(0.0, 0.18, 0.42);", "let phase = vec3<f3
 // A frame that walks every particle on the CPU, as a demo that simulated
 // them there would.
 const CPU_WALK = [
-  "  gfxStorageBind(IDS[0])\n",
-  "  let walk: f64 = 0.0\n  for (let k: i32 = 0; k < count; k++) {\n    walk = walk + Math.sin(toF64(k))\n  }\n  STATE[11] = walk\n  gfxStorageBind(IDS[0])\n",
+  "  const count: i32 = toI32(STATE[COUNT])\n",
+  "  const count: i32 = toI32(STATE[COUNT])\n  let walk: f64 = 0.0\n  for (let k: i32 = 0; k < count; k++) {\n    walk = walk + Math.sin(toF64(k))\n  }\n  STATE[11] = walk\n",
 ]
 
 // A frame that keeps a string in its scope.
@@ -252,6 +304,13 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
       ran.stdout.includes("attract steps match the reference over 8 steps of 1024: worst "),
     shown(ran)
   )
+  check(
+    "gfx: the particles splat of 1024 stepped particles into 64x48 sums the GPU's clear first wiped matches the Nish reference within 0.002 of the scale a particle but for at most 24 sums, and 1024 particles on one pixel sum to at most 2^32 - 1",
+    ran.status === 0 &&
+      ran.stdout.includes("largest sum 4294966272, fits a u32 yes\n") &&
+      ran.stdout.includes("splat matches the reference\n"),
+    shown(ran)
+  )
 
   for (const [what, from, to, miss] of MUTANTS) {
     const dir = path.join(buildDir, "particles-mutant")
@@ -282,31 +341,55 @@ const demoChecks = ({ check, skip, shown, nish, root, buildDir, prefix }) => {
     return
   }
   const grids = {}
-  for (const mode of MODES) {
-    const ran = run(exe, [...GRID_RUN, "--mode", mode], 120000)
-    if (ran.status === 77) {
-      skip(
-        `gfx: no GPU adapter answered (${ran.stderr.trim()}), so examples/gfx/demos/particles.ts is not drawn`
+  for (const [draw, count, golden] of DRAWS) {
+    for (const mode of MODES) {
+      const ran = run(exe, gridRun(draw, count, mode), 120000)
+      if (ran.status === 77) {
+        skip(
+          `gfx: no GPU adapter answered (${ran.stderr.trim()}), so examples/gfx/demos/particles.ts is not drawn`
+        )
+        return
+      }
+      grids[`${golden}${mode}`] = gridOfRun(ran)
+      const bench = benchOf(ran)
+      const verdict =
+        ran.status === 0 && bench?.style === "neon"
+          ? matchGrid(`${golden}${mode}`, grids[`${golden}${mode}`], GRID_TOLERANCE)
+          : shown(ran)
+      check(
+        `gfx: examples/gfx/demos/particles.ts --draw ${draw} --mode ${mode} with ${count} particles at 320x180 and --time 2 reads back as tests/gfx/grids/${golden}${mode}.txt in the neon style`,
+        verdict === null,
+        verdict ?? ""
       )
-      return
     }
-    grids[mode] = gridOfRun(ran)
-    const bench = benchOf(ran)
-    const verdict =
-      ran.status === 0 && bench?.style === "neon"
-        ? matchGrid(`particles-${mode}`, grids[mode], GRID_TOLERANCE)
-        : shown(ran)
-    check(
-      `gfx: examples/gfx/demos/particles.ts --mode ${mode} with 1048576 particles at 320x180 and --time 2 reads back as tests/gfx/grids/particles-${mode}.txt in the neon style`,
-      verdict === null,
-      verdict ?? ""
-    )
   }
   check(
-    "gfx: the two modes of examples/gfx/demos/particles.ts read back as two different grids",
-    grids.attract !== grids.flow && grids.attract !== "",
-    MODES.map((m) => `${m}:\n${grids[m]}`).join("\n")
+    "gfx: the two modes of examples/gfx/demos/particles.ts read back as two different grids, and so do its two draws",
+    grids["particles-attract"] !== grids["particles-flow"] &&
+      grids["particles-attract"] !== "" &&
+      grids["particles-attract"] !== grids["particles-sprites-attract"],
+    Object.entries(grids)
+      .map(([k, g]) => `${k}:\n${g}`)
+      .join("\n")
   )
+
+  const clearDir = path.join(buildDir, "particles-no-clear")
+  const clearApplied = mutateDemos(root, clearDir, "particles.ts", [NO_CLEAR])
+  const clearExe = path.join(buildDir, "particles-no-clear-exe")
+  const clearBuilt = clearApplied
+    ? link(nish, root, prefix, path.join(clearDir, "particles.ts"), clearExe)
+    : null
+  for (const mode of MODES) {
+    const ran = clearBuilt?.status === 0 ? run(clearExe, gridRun("splat", SPLAT_COUNT, mode), 120000) : null
+    const want = readGrid(`particles-${mode}`)
+    check(
+      `gfx: examples/gfx/demos/particles.ts with no clear dispatch before the splat misses tests/gfx/grids/particles-${mode}.txt`,
+      ran?.status === 0 && want !== null && gridDifference(want, gridOfRun(ran), GRID_TOLERANCE) !== null,
+      clearApplied
+        ? shown(ran ?? clearBuilt)
+        : "the clear dispatch's text is not in particles.ts exactly once"
+    )
+  }
 
   const paletteDir = path.join(buildDir, "particles-palette")
   const paletteApplied = mutateDemos(root, paletteDir, "particles-kernel.ts", [PALETTE])
@@ -315,7 +398,8 @@ const demoChecks = ({ check, skip, shown, nish, root, buildDir, prefix }) => {
     ? link(nish, root, prefix, path.join(paletteDir, "particles.ts"), paletteExe)
     : null
   for (const mode of MODES) {
-    const ran = paletteBuilt?.status === 0 ? run(paletteExe, [...GRID_RUN, "--mode", mode], 120000) : null
+    const ran =
+      paletteBuilt?.status === 0 ? run(paletteExe, gridRun("splat", SPLAT_COUNT, mode), 120000) : null
     const want = readGrid(`particles-${mode}`)
     check(
       `gfx: examples/gfx/demos/particles.ts with the draw's palette changed misses tests/gfx/grids/particles-${mode}.txt`,
@@ -385,13 +469,19 @@ const demoChecks = ({ check, skip, shown, nish, root, buildDir, prefix }) => {
     walkBenches[0] !== null && walkBenches[1] !== null && !flat(walkBenches[0], walkBenches[1]),
     walkDetail(walkApplied, walkRuns, walkBuilt, shown)
   )
-  autoChecks({ check, shown, nish, root, buildDir, prefix, exe })
+  autoChecks({ check, skip, shown, nish, root, buildDir, prefix, exe })
 }
 
 /** The automatic count's checks: it lowers a count the frame cannot hold, and its mutant that never moves does not. */
-const autoChecks = ({ check, shown, nish, root, buildDir, prefix, exe }) => {
+const autoChecks = ({ check, skip, shown, nish, root, buildDir, prefix, exe }) => {
   const runs = autoRuns(exe)
   const benches = runs.map(benchOf)
+  if (benches[1] !== null && benches[1].fpsMedian > AUTO_HELD_FPS) {
+    skip(
+      `gfx: ${benches[1].adapter} holds --count 262144 at an fpsMedian of ${benches[1].fpsMedian.toFixed(1)}, above ${AUTO_HELD_FPS.toFixed(1)}, so examples/gfx/demos/particles.ts's automatic count is not lowered and its two checks are not run`
+    )
+    return
+  }
   check(
     `gfx: examples/gfx/demos/particles.ts with no --count runs ${AUTO_FRAMES} frames at 320x180 at an fpsMedian at least ${AUTO_RATIO} times that of --count 262144, the count it starts from`,
     runs.every((r) => r.status === 0) && adapts(benches[0], benches[1]),

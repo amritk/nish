@@ -261,3 +261,99 @@ export const attractParticles = (ps: f32[], count: i32, u: Float32Array): void =
     at += 8
   }
 }
+
+/** The WGSL's `atan2`, in f32. */
+const atan2F = (y: f32, x: f32): f32 => toF32(Math.atan2(toF64(y), toF64(x)))
+
+/** The WGSL's `sqrt`, in f32. */
+const sqrtF = (x: f32): f32 => toF32(Math.sqrt(toF64(x)))
+
+/** The WGSL's `clamp(x, 0, 1)`, in f32. */
+const unitClamp = (x: f32): f32 => {
+  const zero: f32 = 0.0
+  const one: f32 = 1.0
+  return x < zero ? zero : x > one ? one : x
+}
+
+/** One channel of the WGSL's `palette`: base + amp * cos(2 pi (t + phase)). */
+const paletteChannel = (t: f32, base: f32, amp: f32, phase: f32): f32 => {
+  const turn: f32 = 6.2831853
+  return base + amp * cosF(turn * (t + phase))
+}
+
+/**
+ * The WGSL's `splat`: particles [0, count) of `ps` each added to the pixel
+ * it lands on, `u32(colour * scale)` per channel, as `particleSplatWgsl`
+ * does. The sums are f64, so a sum past 2^32 - 1 shows here where the GPU's
+ * `atomicAdd` would wrap.
+ * @param ps The particles, PARTICLE_FLOATS floats each.
+ * @param count The particles to splat.
+ * @param u A splat dispatch's 16 floats.
+ * @param sums The width by height by 3 sums, added to.
+ * @param hits The particles each pixel took, added to.
+ */
+export const splatParticles = (ps: f32[], count: i32, u: Float32Array, sums: f64[], hits: i32[]): void => {
+  if (u.length < 16) {
+    return
+  }
+  const s = u[1]
+  const w = u[2]
+  const h = u[3]
+  const sx = u[4]
+  const sy = u[5]
+  const shift = u[6]
+  const gain = u[7]
+  const half: f32 = 0.5
+  const zero: f32 = 0.0
+  const lo: f32 = 0.3
+  const hi: f32 = 0.7
+  const toTurns: f32 = 0.15915494
+  const wf = toF64(w)
+  const hf = toF64(h)
+  let at = 0
+  for (let i = 0; i < count; i++) {
+    // PARTICLE_FLOATS, written out so the prover reads the bound.
+    if (at > ps.length - 8) {
+      return
+    }
+    const cx = ps[at] * sx
+    const cy = ps[at + 1] * sy
+    const vx = ps[at + 4]
+    const vy = ps[at + 5]
+    at += 8
+    const fx = (cx * half + half) * w
+    const fy = (half - cy * half) * h
+    if (!(fx >= zero && fx < w && fy >= zero && fy < h)) {
+      continue
+    }
+    const x = Math.min(Math.floor(toF64(fx)), wf - 1.0)
+    const y = Math.min(Math.floor(toF64(fy)), hf - 1.0)
+    const speed = unitClamp(sqrtF(vx * vx + vy * vy) * gain)
+    const hue = atan2F(vy, vx) * toTurns + shift
+    const k = lo + hi * speed
+    const r = unitClamp(paletteChannel(hue, 0.55, 0.45, 0.0) * k)
+    const g = unitClamp(paletteChannel(hue, 0.45, 0.45, 0.18) * k)
+    const b = unitClamp(paletteChannel(hue, 0.6, 0.4, 0.42) * k)
+    const at32 = y * wf + x
+    // A pixel past the sums, or past any frame the demo draws, is skipped.
+    if (!(at32 >= 0.0 && at32 < toF64(hits.length) && at32 < 16777216.0)) {
+      continue
+    }
+    const pixel = toI32(at32)
+    if (pixel < 0 || pixel >= hits.length || pixel >= 16777216) {
+      continue
+    }
+    const word = pixel * 3
+    if (word < 0 || word > sums.length - 3) {
+      continue
+    }
+    const before = hits[pixel]
+    if (before < 0 || before >= count) {
+      continue
+    }
+    hits[pixel] = before + 1
+    sums[word] = sums[word] + Math.floor(toF64(r * s))
+    sums[word + 1] = sums[word + 1] + Math.floor(toF64(g * s))
+    sums[word + 2] = sums[word + 2] + Math.floor(toF64(b * s))
+  }
+}

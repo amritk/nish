@@ -10,6 +10,12 @@
 // e or so each step: each step is checked alone, the reference mapping the
 // GPU's own particles from the step before, within ATTRACT_REL, which allows
 // a GPU's sin and cos their looser accuracy.
+//
+// Then the splat: the stepped particles splatted into a SPLAT_W by SPLAT_H
+// sum buffer that was first filled with 0xFFFFFFFF (so `clear` must run), and
+// then COUNT particles stacked on one pixel at full weight, whose red sum is
+// COUNT times the scale: the bound `splatScale` keeps under 2^32. Each is
+// read back and compared with `splatParticles`, whose f64 sums do not wrap.
 // tests/gfx/checks/particles.js links and runs it, and answers 77 as a skip
 // when no adapter answers, as examples/gfx/compute.ts does.
 import { GpuError, openOffscreenGpu } from "nish/gpu/context"
@@ -20,12 +26,16 @@ import { beginCompute } from "nish/gpu/frame"
 import {
   PARTICLE_BYTES,
   PARTICLE_GROUP,
+  SPLAT_WORDS,
   attractUniforms,
   particleComputeWgsl,
+  particleSplatWgsl,
   seedUniforms,
+  splatScale,
+  splatUniforms,
   stepUniforms,
 } from "../../examples/gfx/demos/particles-kernel"
-import { attractParticles, seedParticles, stepParticles } from "./particles-reference"
+import { attractParticles, seedParticles, splatParticles, stepParticles } from "./particles-reference"
 
 // The particles stepped.
 const COUNT: i32 = 1024
@@ -55,6 +65,27 @@ const ATTRACT_FLOATS: i32 = 65536
 const ATTRACT_REL: f64 = 0.002
 // The attract steps' first time: inside a morph, so the parameters are no preset's.
 const ATTRACT_T: f64 = 8.5
+// The splat's pixels: SPLAT_W * SPLAT_H, and its sums: that * SPLAT_WORDS.
+const SPLAT_W: i32 = 64
+const SPLAT_H: i32 = 48
+const SPLAT_PIXELS_SMALL: i32 = 3072
+const SPLAT_SUMS: i32 = 9216
+// The splat's field-to-clip scales, hue shift and speed gain.
+const SPLAT_SX: f64 = 0.6
+const SPLAT_SY: f64 = 0.8
+const SPLAT_HUE: f64 = 0.25
+const SPLAT_GAIN: f64 = 3.0
+// A sum's tolerance per particle in it, as a share of the scale: WGSL lets
+// `cos` be 2^-11 off and `atan2` 4096 ulp, so a colour may be about 1e-3
+// off, plus 2 for the truncation.
+const SPLAT_REL: f64 = 0.002
+// The sums allowed past the tolerance: a particle within a rounding of a
+// pixel's edge lands on either side, which moves its 3 words in 2 pixels.
+const SPLAT_MISPLACED: i32 = 24
+// The pixels the splat must cover for its check to mean anything.
+const SPLAT_COVERED: i32 = 200
+// 2^32 - 1, the largest u32 sum.
+const U32_MAX: f64 = 4294967295.0
 
 /** Whether the pointer is held at step k. */
 const held = (k: i32): boolean => k >= 20 && k < 40
@@ -109,11 +140,76 @@ const block = (u: Float32Array): f32[] => {
 }
 
 /**
- * Seeds and steps on the GPU, reading the particles back into `got`, then
- * attracts ATTRACTS times, reading each step's particles into `states`; the
- * Ok is 0 when every read filled.
+ * Writes COUNT particles into `ps`, all at the origin moving at speed 1
+ * along x: under hue 0 and gain 1 each one's red is the palette's 1, so a
+ * pixel's red sum is COUNT times the scale, the most `splatScale` allows.
  */
-const runGpu = (got: f32[], states: f32[]): Result<i32, GpuError> => {
+const stack = (ps: f32[]): void => {
+  const one: f32 = 1.0
+  let at = 0
+  for (let i = 0; i < COUNT; i++) {
+    if (at > ps.length - 8) {
+      return
+    }
+    ps[at] = 0
+    ps[at + 1] = 0
+    ps[at + 2] = 0
+    ps[at + 3] = one
+    ps[at + 4] = one
+    ps[at + 5] = 0
+    ps[at + 6] = 0
+    ps[at + 7] = 0
+    at += 8
+  }
+}
+
+/**
+ * Compares the GPU's sums `got` (u32s read as f32 bits) with the reference's
+ * `want`: a sum is within the tolerance when it is within SPLAT_REL of the
+ * scale `s` per particle the pixel took in `hits`, plus 2. Prints the words
+ * past it, the covered pixels and the largest reference sum, and answers
+ * whether at most SPLAT_MISPLACED are past it, at least `covered` pixels
+ * were hit and every reference sum fits a u32.
+ */
+const splatMatches = (name: string, got: f32[], want: f64[], hits: i32[], s: f64, covered: i32): boolean => {
+  let past = 0
+  let most: f64 = 0.0
+  let worstWord: f64 = 0.0
+  for (let i = 0; i < want.length && i < got.length; i++) {
+    const g = toF64(toU32(f32ToBits(got[i])))
+    const pixel = i / SPLAT_WORDS
+    let n: f64 = 0.0
+    if (pixel >= 0 && pixel < hits.length) {
+      n = toF64(hits[pixel])
+    }
+    const d = Math.abs(g - want[i])
+    if (d > n * SPLAT_REL * s + 2.0 && past < want.length) {
+      if (past < 6) {
+        console.log(`  word ${i}: got ${g} want ${want[i]} hits ${n}`)
+      }
+      past++
+    }
+    most = want[i] > most ? want[i] : most
+    worstWord = d > worstWord ? d : worstWord
+  }
+  let hit = 0
+  for (let p = 0; p < hits.length; p++) {
+    if (hits[p] > 0 && hit < hits.length) {
+      hit++
+    }
+  }
+  const fits = most <= U32_MAX
+  console.log(`${name}: ${past} sums past the tolerance, ${hit} pixels covered, largest sum ${most}, fits a u32 ${fits ? "yes" : "no"}`)
+  return got.length === want.length && past <= SPLAT_MISPLACED && hit >= covered && fits
+}
+
+/**
+ * Seeds and steps on the GPU, reading the particles back into `got`, then
+ * splats them into `splat`, then attracts ATTRACTS times, reading each
+ * step's particles into `states`, then splats COUNT stacked particles into
+ * `stacked`; the Ok is 0 when every read filled.
+ */
+const runGpu = (got: f32[], states: f32[], splat: f32[], stacked: f32[]): Result<i32, GpuError> => {
   using gpu = openOffscreenGpu(1, 1).orReturn()
   if (gpu.lost()) {
     const e = gpu.nextError()
@@ -135,7 +231,24 @@ const runGpu = (got: f32[], states: f32[]): Result<i32, GpuError> => {
   using attractGroup = createComputeBindGroup(gpu, attract, 0).orReturn()
   attractGroup.bindBuffer(0, particles).orReturn()
   attractGroup.bindBuffer(8, params).orReturn()
+  using sums = createBuffer(gpu, SPLAT_SUMS * 4, GPU_BUFFER_STORAGE).orReturn()
+  using splatShader = createShaderModule(gpu, particleSplatWgsl()).orReturn()
+  using clear = createComputePipeline(gpu, splatShader, "clear").orReturn()
+  using splatter = createComputePipeline(gpu, splatShader, "splat").orReturn()
+  // `clear` reads only the sums and the block, so its layout has no binding 0.
+  using clearGroup = createComputeBindGroup(gpu, clear, 0).orReturn()
+  clearGroup.bindBuffer(1, sums).orReturn()
+  clearGroup.bindBuffer(8, params).orReturn()
+  using splatGroup = createComputeBindGroup(gpu, splatter, 0).orReturn()
+  splatGroup.bindBuffer(0, particles).orReturn()
+  splatGroup.bindBuffer(1, sums).orReturn()
+  splatGroup.bindBuffer(8, params).orReturn()
   const groups = (COUNT + PARTICLE_GROUP - 1) / PARTICLE_GROUP
+  const clearGroups = (SPLAT_SUMS + PARTICLE_GROUP - 1) / PARTICLE_GROUP
+  const dirt = new Array<u32>(SPLAT_SUMS)
+  for (let k = 0; k < dirt.length; k++) {
+    dirt[k] = 4294967295
+  }
   const u = new Float32Array(16)
   seedUniforms(u, 0, COUNT, SEED)
   params.writeF32(gpu, 0, block(u)).orReturn()
@@ -156,6 +269,23 @@ const runGpu = (got: f32[], states: f32[]): Result<i32, GpuError> => {
     pass.dispatch(groups, 1, 1).orReturn()
   }
   let filled = particles.readInto(gpu, got, 0).orReturn()
+  // The sums start dirty, so a splat without its clear reads them.
+  sums.writeU32(gpu, 0, dirt).orReturn()
+  splatUniforms(u, 0, COUNT, SPLAT_W, SPLAT_H, SPLAT_SX, SPLAT_SY, SPLAT_HUE, SPLAT_GAIN)
+  params.writeF32(gpu, 0, block(u)).orReturn()
+  {
+    using pass = beginCompute(gpu).orReturn()
+    pass.setPipeline(clear)
+    pass.setBindGroup(0, clearGroup).orReturn()
+    pass.dispatch(clearGroups, 1, 1).orReturn()
+  }
+  {
+    using pass = beginCompute(gpu).orReturn()
+    pass.setPipeline(splatter)
+    pass.setBindGroup(0, splatGroup).orReturn()
+    pass.dispatch(groups, 1, 1).orReturn()
+  }
+  filled = sums.readInto(gpu, splat, 0).orReturn() && filled
   const one = new Array<f32>(FLOATS)
   for (let k = 0; k < ATTRACTS; k++) {
     attractAt(u, k)
@@ -169,6 +299,24 @@ const runGpu = (got: f32[], states: f32[]): Result<i32, GpuError> => {
     filled = particles.readInto(gpu, one, 0).orReturn() && filled
     copy(states, k * FLOATS, one, 0, FLOATS)
   }
+  stack(one)
+  particles.writeF32(gpu, 0, one).orReturn()
+  sums.writeU32(gpu, 0, dirt).orReturn()
+  splatUniforms(u, 0, COUNT, SPLAT_W, SPLAT_H, SPLAT_SX, SPLAT_SY, 0.0, 1.0)
+  params.writeF32(gpu, 0, block(u)).orReturn()
+  {
+    using pass = beginCompute(gpu).orReturn()
+    pass.setPipeline(clear)
+    pass.setBindGroup(0, clearGroup).orReturn()
+    pass.dispatch(clearGroups, 1, 1).orReturn()
+  }
+  {
+    using pass = beginCompute(gpu).orReturn()
+    pass.setPipeline(splatter)
+    pass.setBindGroup(0, splatGroup).orReturn()
+    pass.dispatch(groups, 1, 1).orReturn()
+  }
+  filled = sums.readInto(gpu, stacked, 0).orReturn() && filled
   const e = gpu.nextError()
   if (e !== null) {
     return Err(e)
@@ -210,7 +358,9 @@ const attractWorst = (got: f32[], states: f32[]): f64 => {
 export const main = (): i32 => {
   const got = new Array<f32>(FLOATS)
   const states = new Array<f32>(ATTRACT_FLOATS)
-  const r = runGpu(got, states)
+  const splat = new Array<f32>(SPLAT_SUMS)
+  const stacked = new Array<f32>(SPLAT_SUMS)
+  const r = runGpu(got, states, splat, stacked)
   if (r.isErr()) {
     const e = r.error
     console.error(`particles-step: gpu error ${e.kind}: ${e.message}`)
@@ -246,5 +396,21 @@ export const main = (): i32 => {
   console.log(
     `attract steps ${attracted ? "match" : "differ from"} the reference over ${ATTRACTS} steps of ${COUNT}: worst ${aw}`
   )
-  return stepped && attracted ? 0 : 1
+  // The splat of the GPU's stepped particles, so the step's own rounding
+  // does not move a particle across a pixel's edge.
+  const s = splatScale(COUNT)
+  const want2 = new Array<f64>(SPLAT_SUMS)
+  const hits = new Array<i32>(SPLAT_PIXELS_SMALL)
+  splatUniforms(u, 0, COUNT, SPLAT_W, SPLAT_H, SPLAT_SX, SPLAT_SY, SPLAT_HUE, SPLAT_GAIN)
+  splatParticles(got, COUNT, u, want2, hits)
+  const splatted = splatMatches("splat", splat, want2, hits, s, SPLAT_COVERED)
+  const ps = new Array<f32>(FLOATS)
+  stack(ps)
+  const want3 = new Array<f64>(SPLAT_SUMS)
+  const hits3 = new Array<i32>(SPLAT_PIXELS_SMALL)
+  splatUniforms(u, 0, COUNT, SPLAT_W, SPLAT_H, SPLAT_SX, SPLAT_SY, 0.0, 1.0)
+  splatParticles(ps, COUNT, u, want3, hits3)
+  const full = splatMatches("stacked splat", stacked, want3, hits3, s, 1)
+  console.log(`splat ${splatted && full ? "matches" : "differs from"} the reference`)
+  return stepped && attracted && splatted && full ? 0 : 1
 }

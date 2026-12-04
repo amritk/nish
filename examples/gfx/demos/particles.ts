@@ -17,15 +17,28 @@
 // AUTO_CAP. Frame time is the measure, so under `--vsync` it only lowers
 // the count. `+` (or `=`) doubles the particles drawn and `-` halves them,
 // which ends the automatic count, from 1,024 up to the storage setup made:
-// AUTO_CAP, or four times `--count` (at most 2^22). Setup
-// makes the storage, the three compute shaders, the draw and the chain
-// before the first frame; a frame then writes one uniform block, dispatches
-// one compute shader over the particles and draws them with one instanced
-// additive draw, so it allocates nothing and its CPU time does not grow
-// with the count.
+// AUTO_CAP, or four times `--count` (at most 2^22).
+//
+// Two ways to draw them, D to swap:
+//
+//   splat    each particle adds its colour, in fixed point, to the pixel it
+//            falls in with an integer atomicAdd, and one full-screen draw
+//            tone-maps the sums: a pixel's cost is one add, however many
+//            particles share it
+//   sprites  one soft additive quad a particle, an instanced draw: rounder
+//            dots, and a cost that grows with the pixels they cover
+//
+// Setup makes the two storages (the particles and the splat's sums), the
+// five compute shaders, the two draws and the chain before the first frame.
+// A splat frame then dispatches the clear of the sums, one step over the
+// particles and the splat, and draws the full-screen resolve; a sprites
+// frame dispatches the step and draws the instanced quads. Either writes one
+// uniform block a dispatch or draw, so it allocates nothing and its CPU time
+// does not grow with the count.
 //
 //   --count N        the particles drawn at the start, fixed (default: automatic)
 //   --mode M         attract or flow (default attract)
+//   --draw D         splat or sprites (default splat)
 //   --grid           after the run, print the last frame as a 16 by 9 grid
 //                    of each cell's mean `r,g,b`, a row a line (offscreen only)
 //
@@ -45,8 +58,10 @@ import {
   GFX_TARGET_SCENE,
   gfxCompute,
   gfxDispatch,
+  gfxDraw,
   gfxDrawInstanced,
   gfxPass,
+  gfxShader,
   gfxShaderBlend,
   gfxStorage,
   gfxStorageBind,
@@ -85,10 +100,17 @@ import { hudDraw, hudInput, hudSetup } from "./hud.ts"
 import {
   PARTICLE_BYTES,
   PARTICLE_GROUP,
+  SPLAT_BYTES,
+  SPLAT_PIXELS,
+  SPLAT_WORDS,
   attractUniforms,
   particleComputeWgsl,
   particleDrawWgsl,
+  particleResolveWgsl,
+  particleSplatWgsl,
   seedUniforms,
+  splatScale,
+  splatUniforms,
   stepUniforms,
 } from "./particles-kernel.ts"
 
@@ -120,7 +142,8 @@ const HZ_DEFAULT: f64 = 60.0
 // The seed every particle's start is hashed from.
 const SEED: i32 = 7
 // The steps each frame takes under `--time`, and their dt: with the seed,
-// 41 of a frame's 64 draws, and the chain's at most 6 and the particles' draw.
+// the clear and the splat, 43 of a frame's 64 draws, and the chain's at most
+// 6 and the particles' draw.
 const TIME_STEPS: i32 = 40
 const TIME_DT: f64 = 0.016666666666666666
 // The longest dt a frame steps by, so a stall does not throw the particles.
@@ -141,6 +164,11 @@ const INTENSITY_MIN: f64 = 0.002
 const INTENSITY_MAX: f64 = 0.6
 // The field's extent across the shorter side of the frame.
 const FIT: f64 = 0.92
+// The splat's tone: the light of a pixel the mean density hits, in the
+// resolve's 1 - exp(-sqrt(m k)), comes from k = SPLAT_TONE times the pixels
+// over the particles.
+const SPLAT_TONE: f64 = 0.35
+const SPLAT_BRIGHTNESS: f64 = 1.0
 // The draw's speed gain in each mode: a jump of 1 / gain is the brightest.
 const GAIN_ATTRACT: f64 = 1.6
 const GAIN_FLOW: f64 = 2.5
@@ -149,9 +177,12 @@ const HUE_DRIFT: f64 = 0.02
 
 const MODE_FLOW: f64 = 0.0
 const MODE_ATTRACT: f64 = 1.0
+const DRAW_SPLAT: f64 = 0.0
+const DRAW_SPRITES: f64 = 1.0
 
-// [0] the storage, [1] seed, [2] step, [3] attract, [4] the draw.
-const IDS = new Int32Array(5)
+// [0] the particles' storage, [1] seed, [2] step, [3] attract, [4] the
+// sprites' draw, [5] the splat's sums, [6] clear, [7] splat, [8] the resolve.
+const IDS = new Int32Array(9)
 
 // The run's state, by the indices below.
 const STATE = new Float64Array(15)
@@ -171,21 +202,32 @@ const BEND_Y: i32 = 10
 const AUTO: i32 = 11
 const AUTO_FRAMES: i32 = 12
 const AUTO_SUM: i32 = 13
+// DRAW_SPLAT or DRAW_SPRITES.
+const DRAW: i32 = 14
 
 // The 16 floats a dispatch reads, written before each.
 const U = new Float32Array(16)
 
-/** Declares the particles' storage, the compute shaders and the draw, then the chain's, before the first frame. */
+/**
+ * Declares the particles' storage and the splat's sums (bindings 0 and 1 of
+ * every compute shader), the compute shaders and the draws, then the
+ * chain's, before the first frame.
+ */
 const setup = (): void => {
   const cap: i32 = toI32(STATE[CAP])
   if (cap > 0 && cap <= COUNT_MAX) {
     IDS[0] = gfxStorage(cap * PARTICLE_BYTES)
   }
+  IDS[5] = gfxStorage(SPLAT_BYTES)
   const wgsl = particleComputeWgsl()
   IDS[1] = gfxCompute(wgsl, "seed")
   IDS[2] = gfxCompute(wgsl, "step")
   IDS[3] = gfxCompute(wgsl, "attract")
   IDS[4] = gfxShaderBlend(particleDrawWgsl(), GFX_FORMAT_SCENE, GFX_BLEND_ADD)
+  const splat = particleSplatWgsl()
+  IDS[6] = gfxCompute(splat, "clear")
+  IDS[7] = gfxCompute(splat, "splat")
+  IDS[8] = gfxShader(particleResolveWgsl(), GFX_FORMAT_SCENE)
   chainSetup()
 }
 
@@ -229,6 +271,33 @@ const advance = (u: Float32Array, count: i32, time: f64, dt: f64, index: i32): v
   }
 }
 
+/** The splat's width and height: the frame's, scaled down to fit SPLAT_PIXELS. */
+const splatWidth = (): i32 => toI32(Math.max(Math.floor(demoWidth() * splatFit()), 1.0))
+const splatHeight = (): i32 => toI32(Math.max(Math.floor(demoHeight() * splatFit()), 1.0))
+const splatFit = (): f64 => {
+  const pixels: f64 = Math.max(demoWidth(), 1.0) * Math.max(demoHeight(), 1.0)
+  const one: f64 = 1.0
+  return pixels <= toF64(SPLAT_PIXELS) ? one : Math.sqrt(toF64(SPLAT_PIXELS) / pixels) * 0.999
+}
+
+/** The workgroups that cover the splat's `words` sums. */
+const clearGroupsOf = (words: f64): i32 => {
+  const most: f64 = toF64(SPLAT_PIXELS) * toF64(SPLAT_WORDS)
+  if (!(words > 0.0) || words > most) {
+    return 0
+  }
+  return toI32(Math.ceil(words / toF64(PARTICLE_GROUP)))
+}
+
+/** The hue's shift at the clock, in turns from 0 to 1. */
+const hueShift = (): f64 => {
+  const turns: f64 = STATE[CLOCK] * HUE_DRIFT
+  return turns - Math.floor(turns)
+}
+
+/** The draw's speed gain in the current mode. */
+const speedGain = (): f64 => (STATE[MODE] === MODE_ATTRACT ? GAIN_ATTRACT : GAIN_FLOW)
+
 /** The x and y scales from the field to clip space, which keep the field round in a frame of any shape. */
 const scaleX = (): f64 => (FIT * Math.min(demoWidth(), demoHeight())) / Math.max(demoWidth(), 1.0)
 const scaleY = (): f64 => (FIT * Math.min(demoWidth(), demoHeight())) / Math.max(demoHeight(), 1.0)
@@ -240,6 +309,14 @@ const scaleY = (): f64 => (FIT * Math.min(demoWidth(), demoHeight())) / Math.max
  * dispatch's block as it is written.
  */
 const scene = (alpha: f64): void => {
+  const splatting: boolean = STATE[DRAW] === DRAW_SPLAT
+  const sw: i32 = splatWidth()
+  const sh: i32 = splatHeight()
+  if (splatting) {
+    splatUniforms(U, 0, toI32(STATE[COUNT]), sw, sh, scaleX(), scaleY(), 0.0, 0.0)
+    send(U)
+    gfxDispatch(IDS[6], clearGroupsOf(toF64(sw) * toF64(sh) * toF64(SPLAT_WORDS)), 1, 1)
+  }
   const fixed: f64 = demoTime()
   if (fixed >= 0.0) {
     const fixedCount: i32 = toI32(STATE[COUNT])
@@ -267,19 +344,33 @@ const scene = (alpha: f64): void => {
     STATE[FRAME] = STATE[FRAME] >= 1048575.0 ? 0.0 : STATE[FRAME] + 1.0
   }
   const count: i32 = toI32(STATE[COUNT])
+  if (splatting) {
+    splatUniforms(U, 0, count, sw, sh, scaleX(), scaleY(), hueShift(), speedGain())
+    send(U)
+    gfxDispatch(IDS[7], groupsOf(count), 1, 1)
+  }
   gfxPass(GFX_TARGET_SCENE, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
+  if (splatting) {
+    gfxUniform(0, toF64(sw))
+    gfxUniform(1, toF64(sh))
+    gfxUniform(2, 1.0 / splatScale(count))
+    gfxUniform(3, (SPLAT_TONE * toF64(sw) * toF64(sh)) / Math.max(toF64(count), 1.0))
+    gfxUniform(4, SPLAT_BRIGHTNESS)
+    gfxStorageBind(IDS[5])
+    gfxDraw(IDS[8], 3)
+    return
+  }
   const w: f64 = Math.max(demoWidth(), 1.0)
   const h: f64 = Math.max(demoHeight(), 1.0)
   const intensity: f64 = Math.min(Math.max((EXPOSURE * w * h) / toF64(count), INTENSITY_MIN), INTENSITY_MAX)
-  const turns: f64 = STATE[CLOCK] * HUE_DRIFT
   gfxUniform(0, (DOT * 2.0) / w)
   gfxUniform(1, (DOT * 2.0) / h)
   gfxUniform(2, intensity)
   gfxUniform(3, 0.0)
   gfxUniform(4, scaleX())
   gfxUniform(5, scaleY())
-  gfxUniform(6, turns - Math.floor(turns))
-  gfxUniform(7, STATE[MODE] === MODE_ATTRACT ? GAIN_ATTRACT : GAIN_FLOW)
+  gfxUniform(6, hueShift())
+  gfxUniform(7, speedGain())
   gfxStorageBind(IDS[0])
   gfxDrawInstanced(IDS[4], 6, count)
 }
@@ -347,6 +438,8 @@ const tick = (): void => {
         STATE[COUNT] = resized(STATE[COUNT], false)
       } else if (e.key === KEY_SPACE || (e.key === KEY_CHAR && (e.code === 109 || e.code === 77))) {
         STATE[MODE] = STATE[MODE] === MODE_ATTRACT ? MODE_FLOW : MODE_ATTRACT
+      } else if (e.key === KEY_CHAR && (e.code === 100 || e.code === 68)) {
+        STATE[DRAW] = STATE[DRAW] === DRAW_SPLAT ? DRAW_SPRITES : DRAW_SPLAT
       }
     } else if (e.type === EVENT_MOUSE && e.button === MOUSE_LEFT) {
       if (e.action === ACTION_PRESS) {
@@ -454,6 +547,15 @@ export const main = (): i32 => {
     STATE[MODE] = MODE_ATTRACT
   } else {
     console.error(`--mode takes attract or flow, not ${mode}`)
+    return 2
+  }
+  const draw = flagValue(args, "--draw")
+  if (draw === "sprites") {
+    STATE[DRAW] = DRAW_SPRITES
+  } else if (draw === "splat" || draw === "") {
+    STATE[DRAW] = DRAW_SPLAT
+  } else {
+    console.error(`--draw takes splat or sprites, not ${draw}`)
     return 2
   }
   STATE[COUNT] = count

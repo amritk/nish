@@ -1068,14 +1068,26 @@ chain.ts's neon style. The WGSL and the uniform packing are in
   - `flow` integrates the curl of a drifting two-octave gradient noise plus three
     orbiting attractors, with the pointer as a fourth while the button is
     held.
-- **A frame.** Each frame:
+- **A frame.** The default draw, the splat, does this each frame:
   1. Writes one uniform block.
-  2. Dispatches one compute shader of `count / 256` workgroups, rounded up.
-  3. Clears the scene and draws the particles as one instanced draw of
-     6-vertex quads under `GFX_BLEND_ADD`.
+  2. Dispatches the step, `count / 256` workgroups rounded up.
+  3. Dispatches a clear of the sums: one `u32` per channel per scene pixel.
+  4. Dispatches the splat, one invocation a particle. Each adds its colour,
+     times `splatScale(count)` and rounded, into its pixel's three sums with
+     `atomicAdd`. Integer adds commute, so the sums are the same whatever
+     order the invocations run in.
+  5. Draws one full-screen triangle whose fragment shader reads the sums
+     (storage binding 6), divides them by the scale, so they read in
+     particles, and tone-maps the brightest, `m`, as `1 - exp(-sqrt(m k))`.
 
-  A particle's intensity is `EXPOSURE · w · h / count`, clamped. The
-  picture's brightness therefore holds as `+` and `-` change the count.
+  `splatScale(count)` is `floor((2^32 - 1) / count)`, at most 2^24 - 1, so
+  `count` particles of weight at most 1 on one pixel sum to at most
+  2^32 - 1. `k` is `SPLAT_TONE` times the pixels over the count, so a pixel
+  the mean density hits keeps its light, and the picture's brightness holds
+  as `+` and `-` change the count. `D` or `--draw sprites`
+  switches to the sprite draw: the step, then one instanced draw of 6-vertex
+  quads under `GFX_BLEND_ADD`, each of intensity `EXPOSURE · w · h / count`,
+  clamped.
 - **`--time`.** Under `--time T`, every frame seeds the particles again and
   steps them 40 times at clock T. Every frame is then the same picture,
   which is what the grids pin.
@@ -1100,10 +1112,19 @@ chain.ts's neon style. The WGSL and the uniform packing are in
     `tests/gfx/particles-reference.ts`, the same arithmetic in Nish. One
     mutant of each kernel must miss: the attractors' falloff, the noise's y
     derivative, the map's c term and the respawn share.
-  - **The demo's grids.** Each mode, at 2^20 particles, 320x180 and
-    `--time 2`, matches `tests/gfx/grids/particles-<mode>.txt`. The two
-    modes' grids differ, and a build with the draw's palette changed misses
-    both.
+  - **The splat against a reference.** The same program clears 64x48 sums
+    it first fills with `0xFFFFFFFF`, splats the 1,024 stepped particles
+    into them and compares them with the Nish splat. Then it splats 1,024
+    particles of weight 1 onto one pixel: their sums must fit a `u32`.
+    Mutants of the scale's count term, the clear and the green channel
+    must miss.
+  - **The demo's grids.** Each mode, splatted at 2^20 particles and drawn
+    as sprites at 2^16, at 320x180 and `--time 2`, matches
+    `tests/gfx/grids/particles-<mode>.txt` or
+    `tests/gfx/grids/particles-sprites-<mode>.txt`. The two modes' grids
+    differ, and so do the two draws'. A build with the draw's palette
+    changed misses both splat grids, and so does a build with no clear
+    dispatch before the splat.
   - **No allocation.** 30 frames at 1,024 and at 2^20 leave no arena bytes
     behind, and a draw holds at most the HUD's 48. A frame that keeps a
     string in scope must hold more.

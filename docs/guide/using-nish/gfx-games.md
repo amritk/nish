@@ -604,14 +604,23 @@ style chain over them. It has two modes; M or Space switches between them:
 | `flow` | The particles follow the curl of a drifting noise field and three orbiting attractors. Holding the left button adds a fourth attractor at the pointer. |
 
 Each particle is 32 bytes in one storage buffer. `App.setup` creates the
-storage, the compute shaders, the additive draw and the chain. After that,
-each frame does the same work:
+storage, the compute shaders, the draws and the chain. After that, each
+frame does the same work:
 
 1. Writes one uniform block.
-2. Dispatches one compute shader over the particles.
-3. Draws them as one instanced quad each.
+2. Dispatches one compute shader that steps the particles.
+3. Dispatches a second that clears a buffer of sums, one `u32` per colour
+   channel per pixel.
+4. Dispatches a third that splats each particle into its pixel: it adds
+   the particle's colour, as a whole number, into that pixel's sums with
+   `atomicAdd`. Whole-number adds give the same sums in any order, so the
+   picture does not flicker with the GPU's scheduling.
+5. Draws one full-screen triangle that reads the sums and tone-maps them.
 
-A frame allocates nothing, and its CPU time does not grow with the count.
+D switches to the sprite draw, which skips steps 3 to 5 and draws each
+particle as one additive quad instead. `--draw sprites` starts in it. A
+frame allocates nothing in either draw, and its CPU time does not grow with
+the count.
 
 The count is automatic unless you fix it. It starts at 262,144, and about
 four times a second it moves toward the count whose frame fits the

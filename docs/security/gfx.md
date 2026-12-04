@@ -532,7 +532,9 @@ Each row was mutated out, and the check it names failed.
 | Bound | Where | Check that fails without it |
 | --- | --- | --- |
 | A steady frame leaves no arena bytes behind and holds at most the HUD's 48 while it draws, at 1,024 and at 2^20 particles | `frame`, `scene` (`examples/gfx/demos/particles.ts`) | "gfx: 30 frames of examples/gfx/demos/particles.ts --count 1024 leave no arena bytes behind (allocsPerFrame 0) and a draw holds more than 0 and at most 48 arena bytes (drawArenaBytes)" and its `--count 1048576` twin. A frame that keeps a string in scope must break it: "gfx: a frame of examples/gfx/demos/particles.ts that keeps a string in its scope holds more than 48 arena bytes a draw" |
-| A frame's CPU time does not grow with the count: one uniform block, one dispatch and one instanced draw | `scene` | "gfx: a frame of examples/gfx/demos/particles.ts records in at most 4 times the CPU time (cpuMsMedian, or 0.25 ms) at --count 1048576 as at --count 1024". A frame that walks every particle on the CPU must break it: "gfx: examples/gfx/demos/particles.ts with a frame that walks every particle on the CPU fails the flat CPU time bound" |
+| A frame's CPU time does not grow with the count: one uniform block, then the step, clear and splat dispatches and one full-screen draw (or, under `--draw sprites`, one dispatch and one instanced draw) | `scene` | "gfx: a frame of examples/gfx/demos/particles.ts records in at most 4 times the CPU time (cpuMsMedian, or 0.25 ms) at --count 1048576 as at --count 1024". A frame that walks every particle on the CPU must break it: "gfx: examples/gfx/demos/particles.ts with a frame that walks every particle on the CPU fails the flat CPU time bound" |
+| A splat frame clears its sums before it adds to them | `scene` | "gfx: the particles splat of 1024 stepped particles into 64x48 sums the GPU's clear first wiped matches the Nish reference within 0.002 of the scale a particle but for at most 24 sums, and 1024 particles on one pixel sum to at most 2^32 - 1", which writes 0xFFFFFFFF into every sum first. A clear that keeps each sum must miss it ("gfx: a particles kernel with the splat's clear changed misses the Nish reference"), and a demo with no clear dispatch must miss its grids: "gfx: examples/gfx/demos/particles.ts with no clear dispatch before the splat misses tests/gfx/grids/particles-flow.txt" and its `attract` twin |
+| Count particles of weight at most 1 on one pixel sum to at most 2^32 - 1 in each channel: `splatScale` is at most floor((2^32 - 1) / count) | `splatScale` (`particles-kernel.ts`) | The same check's stacked run: 1,024 particles on one pixel, at weight 1, sum to 4,294,966,272 and fit a u32. A scale that ignores the count must miss it: "gfx: a particles kernel with the splat scale's count term changed misses the Nish reference" |
 
 Two guards are read from the code and are untested. `setup` makes the
 storage only for a capacity of 1 to 4,194,304 particles, and `groupsOf`
@@ -548,9 +550,10 @@ The kernels' arithmetic is checked against a Nish reference, not trusted:
 "gfx: the particles kernels' seed and 60 steps of 1024 particles on the GPU
 match the Nish reference within 0.0005" and "gfx: the particles kernels' 8
 attractor steps of 1024 particles on the GPU each match the Nish reference
-within 0.002". Each of four one-term mutants, such as "gfx: a particles
-kernel with the attractor's respawn share changed misses the Nish
-reference", must miss it.
+within 0.002", and the splat row's check above. Each of seven one-term
+mutants, such as "gfx: a particles kernel with the attractor's respawn share
+changed misses the Nish reference" and "gfx: a particles kernel with the
+splat's green channel changed misses the Nish reference", must miss it.
 
 ## Findings
 

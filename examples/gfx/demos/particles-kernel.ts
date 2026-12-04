@@ -19,6 +19,14 @@
 // morph through ATTRACT_PRESETS presets, and 1 particle in 128, picked by a
 // hash of its index and the frame, respawns at random each frame, so an orbit
 // that collapses refills. vel holds the jump, which the draw colours by.
+//
+// The default draw splats: one dispatch clears a u32 sum per channel per
+// pixel, and a second adds each particle's colour, scaled by splatScale and
+// rounded, into its pixel's sums with atomicAdd. Integer adds commute, so the
+// sums do not depend on the order the invocations run in, and the scale keeps
+// count particles of weight at most 1 on one pixel within 2^32 - 1. The
+// fragment pass then reads the sums back and tone-maps them. The sprite draw,
+// one quad a particle, stays behind --draw sprites.
 
 // The invocations in one workgroup, as the kernels' @workgroup_size says.
 export const PARTICLE_GROUP: i32 = 256
@@ -400,6 +408,177 @@ export const attractUniforms = (u: Float32Array, at: i32, time: f64, count: i32,
   u[at + 7] = toF32(d)
 }
 
+// The splat's accumulation holds this many pixels, 2560 by 1440: a frame
+// larger than that is splatted at a scale that fits.
+export const SPLAT_PIXELS: i32 = 3686400
+// The words a pixel takes: its red, green and blue sums.
+export const SPLAT_WORDS: i32 = 3
+// The accumulation's bytes: SPLAT_PIXELS pixels of SPLAT_WORDS u32s.
+export const SPLAT_BYTES: i32 = 44236800
+// The largest fixed-point scale: below 2^24, so the scale and a weight times
+// it are exact in an f32.
+export const SPLAT_SCALE_MAX: f64 = 16777215.0
+
+/**
+ * The cosine palette the draw and the splat colour a particle by, of the
+ * direction it last moved: a WGSL `palette(t)`.
+ */
+const PALETTE_WGSL: string = `fn palette(t: f32) -> vec3<f32> {
+  let phase = vec3<f32>(0.0, 0.18, 0.42);
+  return vec3<f32>(0.55, 0.45, 0.6) + vec3<f32>(0.45, 0.45, 0.4) * cos(6.2831853 * (vec3<f32>(t) + phase));
+}
+`
+
+/**
+ * The splat's fixed-point scale for `count` particles: a particle adds at
+ * most the scale to each of a pixel's sums, so with every particle on one
+ * pixel a sum reaches count times the scale, which this keeps at most
+ * 2^32 - 1: no `atomicAdd` wraps. At most SPLAT_SCALE_MAX.
+ * @param count The particles splatted.
+ * @returns The scale, a whole number from 1 to SPLAT_SCALE_MAX.
+ */
+export const splatScale = (count: i32): f64 => {
+  if (count <= 1) {
+    return SPLAT_SCALE_MAX
+  }
+  return Math.max(Math.min(Math.floor(4294967295.0 / toF64(count)), SPLAT_SCALE_MAX), 1.0)
+}
+
+/**
+ * The splat's compute WGSL. Group 0 is binding 0, the particles, binding 1,
+ * the accumulation (SPLAT_WORDS u32 sums a pixel, row by row), and binding 8,
+ * the 16 floats of this dispatch:
+ *   u[0] = (count, scale, width, height)
+ *   u[1] = (x scale, y scale from the field to clip space, hue shift, speed gain)
+ *   u[2] = (words to clear, unused, unused, unused)
+ * `clear` zeroes the first u[2].x words. `splat` adds each particle's colour,
+ * the draw's, times the scale and truncated to a whole number, to the sums of
+ * the pixel it falls in, with `atomicAdd`: integer sums, so the order the
+ * particles land in does not change them. A particle off the frame adds nothing.
+ */
+export const particleSplatWgsl = (): string => `
+struct Particle { pos: vec4<f32>, vel: vec4<f32> }
+@group(0) @binding(0) var<storage, read_write> particles: array<Particle>;
+@group(0) @binding(1) var<storage, read_write> acc: array<atomic<u32>>;
+@group(0) @binding(8) var<uniform> u: array<vec4<f32>, 4>;
+${PALETTE_WGSL}
+@compute @workgroup_size(${PARTICLE_GROUP})
+fn clear(@builtin(global_invocation_id) id: vec3<u32>) {
+  let i = id.x;
+  if (i >= u32(u[2].x)) {
+    return;
+  }
+  atomicStore(&acc[i], 0u);
+}
+
+@compute @workgroup_size(${PARTICLE_GROUP})
+fn splat(@builtin(global_invocation_id) id: vec3<u32>) {
+  let i = id.x;
+  if (i >= u32(u[0].x)) {
+    return;
+  }
+  let p = particles[i];
+  let c = p.pos.xy * u[1].xy;
+  let w = u[0].z;
+  let h = u[0].w;
+  let fx = (c.x * 0.5 + 0.5) * w;
+  let fy = (0.5 - c.y * 0.5) * h;
+  if (!(fx >= 0.0 && fx < w && fy >= 0.0 && fy < h)) {
+    return;
+  }
+  let x = min(u32(fx), u32(w) - 1u);
+  let y = min(u32(fy), u32(h) - 1u);
+  let speed = clamp(length(p.vel.xy) * u[1].w, 0.0, 1.0);
+  let hue = atan2(p.vel.y, p.vel.x) * 0.15915494 + u[1].z;
+  let colour = clamp(palette(hue) * (0.3 + 0.7 * speed), vec3<f32>(0.0), vec3<f32>(1.0));
+  let s = u[0].y;
+  let at = (y * u32(w) + x) * ${SPLAT_WORDS}u;
+  atomicAdd(&acc[at], u32(colour.r * s));
+  atomicAdd(&acc[at + 1u], u32(colour.g * s));
+  atomicAdd(&acc[at + 2u], u32(colour.b * s));
+}
+`
+
+/**
+ * The 16 floats of a splat or clear dispatch, written into `u` at `at`.
+ * @param u The floats to write into.
+ * @param at The first of the 16 floats to write.
+ * @param count The particles to splat.
+ * @param width The accumulation's width in pixels.
+ * @param height The accumulation's height in pixels.
+ * @param sx The x scale from the field to clip space.
+ * @param sy The y scale from the field to clip space.
+ * @param hue The hue shift, in turns.
+ * @param gain The speed gain: a jump of 1 / gain is the brightest.
+ */
+export const splatUniforms = (
+  u: Float32Array,
+  at: i32,
+  count: i32,
+  width: i32,
+  height: i32,
+  sx: f64,
+  sy: f64,
+  hue: f64,
+  gain: f64
+): void => {
+  if (at < 0 || at > u.length - 16) {
+    return
+  }
+  for (let k = at; k < at + 16 && k < u.length; k++) {
+    u[k] = 0
+  }
+  u[at] = toF32(toF64(count))
+  u[at + 1] = toF32(splatScale(count))
+  u[at + 2] = toF32(toF64(width))
+  u[at + 3] = toF32(toF64(height))
+  u[at + 4] = toF32(sx)
+  u[at + 5] = toF32(sy)
+  u[at + 6] = toF32(hue)
+  u[at + 7] = toF32(gain)
+  u[at + 8] = toF32(toF64(width) * toF64(height) * toF64(SPLAT_WORDS))
+}
+
+/**
+ * The resolve's WGSL: one full-screen triangle that reads each pixel's sums
+ * from the accumulation, the storage at binding 6, and tone-maps them. The
+ * brightest channel m, in particles, sets the light, 1 - exp(-sqrt(m k)),
+ * and the sums' ratio its colour, so a pixel a hundred particles hit is
+ * brighter than one ten hit but neither clips. Binding 4 is the draw's 16 floats:
+ *   u[0] = (width, height of the accumulation, 1 / scale, k)
+ *   u[1] = (brightness, unused, unused, unused)
+ */
+export const particleResolveWgsl = (): string => `
+@group(0) @binding(4) var<uniform> u: array<vec4<f32>, 4>;
+@group(0) @binding(6) var<storage, read> acc: array<u32>;
+struct Out {
+  @builtin(position) pos: vec4<f32>,
+  @location(0) uv: vec2<f32>,
+};
+@vertex fn vs(@builtin(vertex_index) i: u32) -> Out {
+  let x = f32((i << 1u) & 2u);
+  let y = f32(i & 2u);
+  var out: Out;
+  out.pos = vec4<f32>(x * 2.0 - 1.0, 1.0 - y * 2.0, 0.0, 1.0);
+  out.uv = vec2<f32>(x, y);
+  return out;
+}
+@fragment fn fs(in: Out) -> @location(0) vec4<f32> {
+  let w = max(u32(u[0].x), 1u);
+  let h = max(u32(u[0].y), 1u);
+  let x = min(u32(max(in.uv.x, 0.0) * u[0].x), w - 1u);
+  let y = min(u32(max(in.uv.y, 0.0) * u[0].y), h - 1u);
+  let at = (y * w + x) * ${SPLAT_WORDS}u;
+  let v = vec3<f32>(f32(acc[at]), f32(acc[at + 1u]), f32(acc[at + 2u])) * u[0].z;
+  let m = max(v.r, max(v.g, v.b));
+  if (!(m > 0.0)) {
+    return vec4<f32>(0.0, 0.0, 0.0, 1.0);
+  }
+  let light = 1.0 - exp(-sqrt(m * u[0].w));
+  return vec4<f32>(v * (light * u[1].x / m), 1.0);
+}
+`
+
 /**
  * The draw's WGSL: one instanced additive quad a particle, read from the
  * storage at binding 6 by `instance_index`, 6 vertices an instance and no
@@ -418,11 +597,7 @@ struct Out {
   @location(0) q: vec2<f32>,
   @location(1) colour: vec3<f32>,
 };
-fn palette(t: f32) -> vec3<f32> {
-  let phase = vec3<f32>(0.0, 0.18, 0.42);
-  return vec3<f32>(0.55, 0.45, 0.6) + vec3<f32>(0.45, 0.45, 0.4) * cos(6.2831853 * (vec3<f32>(t) + phase));
-}
-@vertex fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Out {
+${PALETTE_WGSL}@vertex fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Out {
   var corners = array<vec2<f32>, 6>(
     vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, -1.0), vec2<f32>(-1.0, 1.0),
     vec2<f32>(-1.0, 1.0), vec2<f32>(1.0, -1.0), vec2<f32>(1.0, 1.0)
