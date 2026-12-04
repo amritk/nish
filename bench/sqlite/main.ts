@@ -639,15 +639,18 @@ const walkOnce = (k: i32, posts: Cursor, s: i64, n: i32, f: Fold): i32 => {
 }
 
 export const main = (): number => {
-  if (toI32(process.argv.length) !== 4) {
+  const argc: i32 = toI32(process.argv.length)
+  if (argc !== 4 && argc !== 5) {
     console.error(
-      "usage: main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|walk-*[-wide]|notes|notesview|insert|insert-txn> <db> <count>"
+      "usage: main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|walk-*[-wide]|notes|notesview|insert|insert-txn> <db> <count> [vfs]"
     )
     return 2
   }
   const mode: string = process.argv[1]
   const count: i32 = toI32(parseInt(process.argv[3]))
-  const opened = openDatabase(process.argv[2], OPEN_READWRITE | OPEN_URI)
+  // The VFS openDatabase opens the file on: the default unless named.
+  const vfs: string = argc === 5 ? process.argv[4] : ""
+  const opened = openDatabase(process.argv[2], OPEN_READWRITE | OPEN_URI, vfs)
   if (opened.isErr()) {
     console.error(`main: ${opened.error.message}`)
     return 2

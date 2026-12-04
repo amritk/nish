@@ -14058,7 +14058,7 @@ if (dealtHere("sqliteLink")) {
       fs.writeFileSync(
         helper,
         `#include <stdint.h>
-int32_t nishsqlite_open(const char *, int32_t);
+int32_t nishsqlite_open(const char *, int32_t, const char *);
 int32_t nishsqlite_exec(int32_t, const char *);
 int32_t nishsqlite_close(int32_t);
 int32_t nishsqlite_begin_read(int32_t);
@@ -14085,7 +14085,7 @@ int32_t nishsqlite_cursor_step_status(int32_t);
 int main(void) {
   uint8_t buf[512];
   int64_t sum = 0;
-  int32_t db = nishsqlite_open(":memory:", 6);
+  int32_t db = nishsqlite_open(":memory:", 6, 0);
   if (db <= 0 || nishsqlite_exec(db, "CREATE TABLE t (a INTEGER, b TEXT); CREATE INDEX ti ON t (b);"
       " CREATE INDEX ta ON t (a);"
       " WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 500)"
@@ -14165,7 +14165,7 @@ int main(void) {
         `#include <pthread.h>
 #include <stdint.h>
 #include "sqlite3.h"
-int32_t nishsqlite_open(const char *, int32_t);
+int32_t nishsqlite_open(const char *, int32_t, const char *);
 int32_t nishsqlite_exec(int32_t, const char *);
 int32_t nishsqlite_close(int32_t);
 int32_t nishsqlite_begin_read(int32_t);
@@ -14203,7 +14203,7 @@ int main(void) {
   m.xMalloc = m_malloc;
   m.xRealloc = m_realloc;
   if (sqlite3_config(SQLITE_CONFIG_MALLOC, &m) != 0) return 2;
-  int32_t db = nishsqlite_open(":memory:", 6);
+  int32_t db = nishsqlite_open(":memory:", 6, 0);
   int32_t c = opened(db);
   if (c == 0) return 3;
   int32_t s = nishsqlite_prepare(db, "SELECT length(group_concat(b)) FROM t");
@@ -14214,14 +14214,14 @@ int main(void) {
   if (nishsqlite_cursor_next(c) != -21 || nishsqlite_cursor_rowid(c) != 0 || nishsqlite_cursor_column_i64(c, 0) != 0 ||
       nishsqlite_cursor_column_type(c, 0) != -21 || nishsqlite_key_i64(c, 1) != 21 || nishsqlite_cursor_close(c) != 21) return 5;
   if (nishsqlite_finalize(s) != 0 || nishsqlite_close(db) != 0) return 6;
-  db = nishsqlite_open(":memory:", 6);
+  db = nishsqlite_open(":memory:", 6, 0);
   c = opened(db);
   if (c == 0) return 7;
   int32_t handed = c;
   pthread_t t;
   if (pthread_create(&t, 0, other_thread, &handed) != 0 || pthread_join(t, 0) != 0 || handed != 0) return 8;
   if (nishsqlite_cursor_next(c) != 1 || nishsqlite_close(db) != 0) return 9;
-  int32_t later = nishsqlite_open(":memory:", 6);
+  int32_t later = nishsqlite_open(":memory:", 6, 0);
   int32_t d = opened(later);
   if (d == 0 || d == c || nishsqlite_cursor_next(c) != -21 || nishsqlite_cursor_next(d) != 1) return 10;
   if (nishsqlite_cursor_close(d) != 0 || nishsqlite_end_read(later) != 0) return 11;
