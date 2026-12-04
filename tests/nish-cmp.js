@@ -13888,7 +13888,7 @@ const DECLARED = [
   ...CONSTANT_CONTRACTS_DECLARED,
   ...CONTRACT_BREAKS_DECLARED,
   // The microsecond batch window: its pin and its cookbook entry name the
-  // builtin the 0.55.0 seed does not have.
+  // builtin the 0.56.0 seed does not have.
   ...["tests/cases/net_poll_batch_us.ts", "docs/cookbook/builtin-net-poll-batch-us.ts"].map((program) => ({
     program,
     file: "exit",
@@ -28394,6 +28394,12 @@ const DECLARED = [
     file: "exit",
     changelog: PUT_DECIMAL,
     why: "the bench imports putDecimalI32 and putDecimalI64, which the seed's nish/bytes does not export",
+  },
+  {
+    program: "bench/json-feed.ts",
+    file: "exit",
+    changelog: PUT_DECIMAL,
+    why: "the bench imports putDecimalI32, which the seed's nish/bytes does not export",
   },
   {
     program: "tests/link/net_http3_server_refused_config/main.ts",

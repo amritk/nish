@@ -23,7 +23,10 @@
 // The columns are `nish` (the baseline build), `nish-copy` (its bytes again),
 // `v3` (the `--cpu x86-64-v3` build), then `base` and any `--binary`. A case
 // that hashes adds `nish soft` and `v3 soft`: the same builds under
-// `NISH_SHA256=soft`, the portable SHA-256 a CPU without SHA-NI runs. Each case
+// `NISH_SHA256=soft`, the portable SHA-256 a CPU with neither SHA-NI nor AVX2
+// runs; and `nish avx2` and `v3 avx2`, under `NISH_SHA256=avx2`: the AVX2 and
+// BMI2 block a CPU with those and no SHA-NI runs (Skylake to Cascade Lake
+// servers), or the portable code where the CPU has no AVX2. Each case
 // calibrates one iteration count on `nish` so a run takes about 200 ms, and
 // every column runs that count; each round runs every column once, in
 // bench/json-compare/rounds.mjs's balanced order. Every column must print the
@@ -34,8 +37,11 @@
 // A column's ns/op is its `ns` line over the iterations, reported as min,
 // median and max over the rounds, with the spread, max less min over the
 // median, so a build's own scatter shows beside the band; its change is its
-// median against `nish`'s (against `nish soft`'s for `v3 soft`), + slower, and
-// reads as a difference only outside the band.
+// median against `nish`'s (against `nish soft`'s for `v3 soft` and `nish avx2`,
+// against `v3 soft`'s for `v3 avx2`), + slower, and reads as a difference only
+// outside the band. Valgrind reports no SHA-NI to the program, so under
+// `--instructions` the `nish` and `v3` columns run the AVX2 block where the
+// CPU has it, and count what `nish avx2` and `v3 avx2` count.
 import { execFileSync, spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -188,6 +194,7 @@ const baseColumn = (rev) => {
 }
 
 const SOFT = { NISH_SHA256: "soft" }
+const AVX2 = { NISH_SHA256: "avx2" }
 /** The columns, each `{ id, bin, env, sha }`: `sha` columns join only the cases that hash. */
 const columns = [
   { id: "nish", bin: exe, env: {} },
@@ -197,7 +204,11 @@ const columns = [
   ...binaries,
   { id: "nish soft", bin: exe, env: SOFT, sha: true },
   { id: "v3 soft", bin: exeV3, env: SOFT, sha: true },
+  { id: "nish avx2", bin: exe, env: AVX2, sha: true },
+  { id: "v3 avx2", bin: exeV3, env: AVX2, sha: true },
 ]
+/** The column a column's change is read against: the soft column of its build for a soft or avx2 one. */
+const againstOf = { "v3 soft": "nish soft", "nish avx2": "nish soft", "v3 avx2": "v3 soft" }
 const columnsOf = (c) => columns.filter((col) => col.sha !== true || c.sha)
 
 const cpuInfo = () => {
@@ -291,8 +302,9 @@ for (const c of cases) {
   for (const col of cols) {
     const ts = times.get(col.id)
     const m = median(ts)
-    const against = col.id === "v3 soft" ? median(times.get("nish soft")) : base
-    const vs = col.id === "nish" ? "" : `${pct(against, m)}${col.id === "v3 soft" ? "*" : ""}`
+    const other = againstOf[col.id]
+    const against = other === undefined ? base : median(times.get(other))
+    const vs = col.id === "nish" ? "" : `${pct(against, m)}${other === undefined ? "" : ` vs ${other}`}`
     const [lo, hi] = [Math.min(...ts), Math.max(...ts)]
     const spread = `${((100 * (hi - lo)) / m).toFixed(1)}%`
     console.log(line([c.label, col.id, lo.toFixed(1), m.toFixed(1), hi.toFixed(1), spread, vs]))
@@ -305,8 +317,7 @@ for (const c of cases) {
 }
 console.log(
   "\nns/op is a run's ns over its iterations; spread is a column's max less its min over its median;" +
-    " the band is nish-copy's median against nish's, the same bytes, and a change inside it is noise." +
-    " * is against nish soft."
+    " the band is nish-copy's median against nish's, the same bytes, and a change inside it is noise."
 )
 
 if (instructions) {
