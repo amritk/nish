@@ -7,8 +7,9 @@
  * many '0' digits instead, an upload that fills more than one of the
  * server's receive buffers (the ring's ENOBUFS load). With -B each socket's
  * send buffer is set to hold a whole request, so a send to a connection with
- * nothing outstanding goes whole; one that went short still counts in
- * send_failed. -U sends the first server pid SIGUSR1 as the window opens
+ * nothing outstanding goes whole, and a connection whose buffer the kernel
+ * caps below that (net.core.wmem_max) is refused at connect with EMSGSIZE;
+ * a send that still went short counts in send_failed. -U sends the first server pid SIGUSR1 as the window opens
  * and again as it closes, so a ring server run with NISH_URING_STATS=1 prints
  * its counters at both edges (SIGUSR1 ends a server that does not catch it).
  * What follows is the original's description.
@@ -166,8 +167,16 @@ static int start_connect(struct conn *c, int ep, uint32_t idx, struct sockaddr_i
   struct linger lg = {1, 0};
   setsockopt(fd, SOL_SOCKET, SO_LINGER, &lg, sizeof lg);
   if (request_len > REQUEST_LEN) {
-    int sndbuf = (int)request_len + 4096;
+    int sndbuf = (int)request_len + 4096, got = 0;
+    socklen_t gl = sizeof got;
     setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &sndbuf, sizeof sndbuf);
+    /* Linux caps the size at net.core.wmem_max and reports it doubled: a
+     * buffer that cannot hold the whole request would send it short and
+     * leave half a request on the wire, so refuse the connection. */
+    if (getsockopt(fd, SOL_SOCKET, SO_SNDBUF, &got, &gl) != 0 || got / 2 < sndbuf) {
+      close(fd);
+      return -EMSGSIZE;
+    }
   }
   if (bind(fd, (struct sockaddr *)src, sizeof *src) != 0) {
     int e = errno;

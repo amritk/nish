@@ -151,7 +151,8 @@ struct nish_uring_stats {
   int64_t enters;      /* io_uring_enter calls on the set's rings, direct waits included */
   int64_t parked;      /* recvs waiting for buffers on the rings' FIFOs now */
   int64_t parked_peak; /* the longest any ring's FIFO has been */
-  int64_t parked_rearms; /* parked recvs a wait woke, oldest first, within the free buffers */
+  int64_t parked_rearms; /* wakes of parked recvs, oldest first, within the free buffers;
+                            * one that found the SQ full and parked again counts too */
 };
 
 struct nish_uring_set;

@@ -349,9 +349,9 @@ they have allocated, `pool_held` those queued on a connection now and
 `pollWaitBatch` calls that opened a batch window on it and `window_waits`
 the sleeps those windows took. `nobufs` counts the receives that found
 every one of the ring's receive buffers lent out; each such connection waits
-its turn on a queue, `parked` is how many wait now and `parked_peak` the most
-that waited at once, and `parked_rearms` counts the times a waiting
-connection was given its turn again. Each wait wakes at most as many as the
+its turn on a queue, `parked` is how many wait now over all the rings,
+`parked_peak` the longest any one ring's queue has been, and `parked_rearms`
+counts the turns given to waiting connections. Each wait wakes at most as many as the
 ring has buffers free, oldest first, so a burst of uploads past the buffers
 slows those connections down without losing or reordering a byte. Closing a ring listener prints its line
 once more, marked `close`. The handler, once installed, stays for the rest
