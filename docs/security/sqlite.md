@@ -65,7 +65,7 @@ its message readable; its statements are already finalized. `columnText` reads
 a value SQLite fails to convert under memory pressure as `null`, the same as
 SQL `NULL` (SQL-2).
 
-SQL text, file names and `bindText`'s string reach C as `const char *`, where
+SQL text, file names, the VFS name and `bindText`'s string reach C as `const char *`, where
 a NUL byte would end them early. The FFI checks each one before the call and
 stops the program with the `ffi-nul` panic rather than passing a shortened
 string (`tests/cases/panics_ffi_nul`); `bindTextBytes` and `bindBlob` take a
