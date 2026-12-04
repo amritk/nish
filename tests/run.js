@@ -2195,6 +2195,7 @@ if (SHARD === 1 && selects("map_seed", "panics")) {
     wrong.length === 0,
     wrong.join("\n")
   )
+  fs.rmSync(dir, { recursive: true, force: true })
 }
 
 // ---- The host builtins, against the clock, the kernel and Node (WP34 N3) ----------
