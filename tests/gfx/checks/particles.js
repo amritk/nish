@@ -138,7 +138,7 @@ const AUTO_RATIO = 2
 // The fpsMedian above which the start count already fits the frame: the
 // demo's 60 Hz default over its AUTO_LOW of 0.7, where it raises the count
 // instead. Metal held 262144 at 357 to 619 fps; there the check is that
-// AUTO_FAST_FRAMES automatic frames end above the start, as 120 frames at
+// AUTO_FAST_FRAMES automatic frames raise it above the start, as 120 frames at
 // 619 fps do not fill one 250 ms window.
 const AUTO_HELD_FPS = 60 / 0.7
 const AUTO_FAST_FRAMES = "600"
@@ -296,10 +296,10 @@ const autoRuns = (exe, draw = AUTO_DRAW) =>
     run(exe, ["--offscreen", "--size", "320x180", "--frames", frames, "--bench", "0", ...draw, ...extra])
   )
 
-/** The count a run's count line (`count N, least M`) says it ended at and the least it drew, or null when there is none. */
+/** The count a run's count line (`count N, least M, most K`) says it ended at, the least and the most it drew, or null when there is none. */
 const countsOf = (ran) => {
-  const found = /^count (\d+), least (\d+)$/m.exec(ran?.stdout ?? "")
-  return found ? [Number(found[1]), Number(found[2])] : null
+  const found = /^count (\d+), least (\d+), most (\d+)$/m.exec(ran?.stdout ?? "")
+  return found ? [Number(found[1]), Number(found[2]), Number(found[3])] : null
 }
 
 /** Each of AUTO_STEPS run on `exe` under the splat: its name, its count line and whether that line shows what it must. */
@@ -615,11 +615,14 @@ const autoChecks = ({ check, shown, nish, root, buildDir, prefix, exe }) => {
       "0",
       ...AUTO_DRAW,
     ])
-  const raises = (ran) => ran.status === 0 && (countsOf(ran)?.[0] ?? 0) > AUTO_START
+  // The most the run drew, not where it ended: a shared runner that slows
+  // after the raise lowers the count again, as it must (Metal's raised run
+  // ended at 261120 after a slow stretch at fpsMedian 138, against 657 fixed).
+  const raises = (ran) => ran.status === 0 && (countsOf(ran)?.[2] ?? 0) > AUTO_START
   if (fast) {
     const ran = fastRun(exe)
     check(
-      `gfx: examples/gfx/demos/particles.ts --draw sprites with no --count, on ${benches[1].adapter}, which runs --count ${AUTO_START} at an fpsMedian of ${benches[1].fpsMedian.toFixed(1)}, above ${AUTO_HELD_FPS.toFixed(1)}, ends ${AUTO_FAST_FRAMES} frames above ${AUTO_START}, the count it starts from`,
+      `gfx: examples/gfx/demos/particles.ts --draw sprites with no --count, on ${benches[1].adapter}, which runs --count ${AUTO_START} at an fpsMedian of ${benches[1].fpsMedian.toFixed(1)}, above ${AUTO_HELD_FPS.toFixed(1)}, raises it above ${AUTO_START}, the count it starts from, within ${AUTO_FAST_FRAMES} frames`,
       raises(ran),
       (ran.stdout ?? "")
         .split("\n")

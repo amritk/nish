@@ -1264,13 +1264,14 @@ chain.ts's neon style. The WGSL and the uniform packing are in
     at `--count 262144`, the count it starts from. A build whose count never
     moves must fail that bound. On a device that runs `--count 262144`
     above that band (Metal ran it at 619 fps), 600 automatic frames must
-    instead end above 2^18, and the build whose count never moves must
-    fail that. The count is chosen before the frame picks
+    instead raise it above 2^18 at some frame, and the build whose count
+    never moves must fail that. The run may end lower: a shared runner that
+    slows after the raise lowers it again, as the count must. The count is chosen before the frame picks
     its draw, so the splat moves it the same way; on lavapipe the splat
     already holds 2^18, so only the sprites can show the fall there. The
     controller is also checked apart from any device's speed: the test-only
     `--frame-ms MS` reads every frame as taking MS against 60 Hz, and the
-    line after the `--bench` line, `count N, least M`, must show that an
+    line after the `--bench` line, `count N, least M, most K`, must show that an
     in-band 16 ms never lowers the count from 2^18 in 120 frames, a slow
     40 ms lowers it, and a fast 5 ms raises it to the cap of 2^21 and no
     further in 240. A window moves the count by its median frame, not its

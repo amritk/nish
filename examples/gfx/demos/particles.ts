@@ -45,7 +45,8 @@
 //                    of each cell's mean `r,g,b`, a row a line (offscreen only)
 //
 // Under `--bench` with no `--grid`, a line after the bench line gives the
-// count the run ended at and the least it drew: `count 262144, least 65536`.
+// count the run ended at, the least it drew and the most:
+// `count 262144, least 65536, most 524288`.
 //
 // Under `--time T` every frame seeds the particles again and steps them
 // TIME_STEPS times at the clock T, so every frame is the same picture.
@@ -202,7 +203,7 @@ const DRAW_SPRITES: f64 = 1.0
 const IDS = new Int32Array(9)
 
 // The run's state, by the indices below.
-const STATE = new Float64Array(20)
+const STATE = new Float64Array(21)
 const COUNT: i32 = 0
 const CAP: i32 = 1
 const MODE: i32 = 2
@@ -231,6 +232,8 @@ const STALL_EVERY: i32 = 18
 // The median frame of the window that last lowered the automatic count, or 0
 // since a raise.
 const DROP_MS: i32 = 19
+// The most particles the automatic count drew, for `--bench`'s count line.
+const MOST: i32 = 20
 
 // The frame times of the automatic count's window, its settled frames in
 // order from 0.
@@ -492,6 +495,7 @@ const autoStep = (ms: f64): void => {
   STATE[AUTO_FRAMES] = next === STATE[COUNT] ? AUTO_SETTLE : 0.0
   STATE[COUNT] = next
   STATE[LEAST] = Math.min(STATE[LEAST], next)
+  STATE[MOST] = Math.max(STATE[MOST], next)
 }
 
 /**
@@ -693,6 +697,7 @@ export const main = (): i32 => {
   }
   STATE[COUNT] = count
   STATE[LEAST] = count
+  STATE[MOST] = count
   STATE[CAP] = cap
   demoDefaultStyle("neon")
   hudSetup(demoHud())
@@ -717,7 +722,7 @@ export const main = (): i32 => {
   if (grid && app.offscreen) {
     console.log(gridOf(app.pixels, toF64(app.width), toF64(app.height)))
   } else if (flagValue(args, "--bench") !== "") {
-    console.log(`count ${STATE[COUNT]}, least ${STATE[LEAST]}`)
+    console.log(`count ${STATE[COUNT]}, least ${STATE[LEAST]}, most ${STATE[MOST]}`)
   }
   return 0
 }
