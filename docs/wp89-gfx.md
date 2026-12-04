@@ -1178,7 +1178,17 @@ orthographic side view. The scene and the demo are original.
   shader reads its card's id from that buffer (`gfxStorageBind`) at its
   `instance_index`. The GPU keeps primitive order within a draw, so the
   cards paint back to front, the nearer over the farther, and no depth
-  buffer is needed; ties draw in id order, so the frame is deterministic.
+  buffer is needed. The rank is a total order, depth then id: cards on one
+  layer tie in the side view, which looks straight across the layers, and
+  draw in id order, so the frame is deterministic. A card is opaque, cut out
+  by `discard`, and writes the depth into alpha for the depth of field, so
+  its shader uses `GFX_BLEND_NONE`: alpha blending would weigh its colour by
+  that depth, and back to front the nearer card simply overwrites. This
+  retired the CPU sort (`diorama-sort.ts`, a stable insertion sort feeding
+  forty `gfxUniform` and `gfxDraw` pairs): it showed no S15a feature, cost
+  a draw a card (43 draws and dispatches a frame, now 5), and kept a second
+  copy of each card's place in TypeScript beside the WGSL tables the
+  shaders read.
 - **A frame.** The ranking dispatch, then three passes in the `scene` hook:
   the set into `GFX_TARGET_SCENE`; a second scaled target with a copy of the
   set and the cards' instanced draw over it; a
@@ -1200,9 +1210,11 @@ orthographic side view. The scene and the demo are original.
   and matched within 3 a channel against `tests/gfx/grids/diorama-<view>.txt`
   (ink) and `diorama-<view>-none.txt` (`--style none`), the three views
   differing pairwise; builds with the cut-out test gone, the depth test
-  against the set gone or the ranking drawing the nearest card first must each
-  miss a view's golden (worst cells in the 3d, blend and 2d views 29, 45 and 74; 7, 9 and none missed in 2d; 4, 11 and 26
-  in the recorded run on Linux (lavapipe), printed figures no check
+  against the set gone, the ranking drawing the nearest card first or the
+  ranking without its tie-break by id must each miss a view's golden (worst
+  cells in the 3d, blend and 2d views 29, 45 and 74; 7, 9 and none missed in
+  2d; 4, 11 and 26; and 37 in 2d alone, the only view with ties, against a
+  tolerance of 3, in the recorded run on Linux (lavapipe), printed figures no check
   asserts); an unknown `--view`, an out-of-range or malformed `--scale`, or
   either flag with no value exits 2; 600 frames with the HUD under scripted input,
   which steps once a frame so the run steps 600 times on any GPU, run every

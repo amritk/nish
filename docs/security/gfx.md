@@ -739,8 +739,8 @@ rows for `examples/gfx/demos/diorama.ts`: a golden per view
 ("gfx: examples/gfx/demos/diorama.ts --view 3d at 320x180, --time 2 and --scale 1 reads
 back as tests/gfx/grids/diorama-3d.txt, its --bench line naming demo diorama at
 scale 1", and its `blend`, `2d` and `--style none` twins) with mutants that
-drop the cards' cut-out test, their depth test against the set or the GPU
-ranking's order and must each miss a view's golden, and the camera's blend ("gfx: 600
+drop the cards' cut-out test, their depth test against the set, the GPU
+ranking's order or its tie-break by id and must each miss a view's golden, and the camera's blend ("gfx: 600
 frames of examples/gfx/demos/diorama.ts under scripted input blend the camera between
 its views in one second's steps and land it (--held blendSteps, landings)")
 with two- and half-second mutants that must miss it.

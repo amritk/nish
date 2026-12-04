@@ -52,12 +52,14 @@ const TOLERANCE = 3
 // demoFrameEnd: its SpriteBatch and Camera2D, as raymarch.ts's.
 const DRAW_ARENA_BYTES = 48
 
-// Three ways to draw the cards wrong, each with the view it must show in:
+// Four ways to draw the cards wrong, each with the view it must show in:
 // the cut-out's outside drawn rather than discarded (every card a
 // rectangle), the depth test against the set gone (cards drawn through the
-// cliffs and ground in front of them), and the compute shader's ranking
+// cliffs and ground in front of them), the compute shader's ranking
 // turned nearest first (farther cards painted over nearer ones by the
-// instanced draw, which reads its order).
+// instanced draw, which reads its order), and its tie-break by id gone (in
+// the side view cards on one layer tie, share a place and leave another
+// unwritten, so one card is drawn twice and another not at all).
 const GRID_MUTANTS = [
   [
     "the cards' cut-out test gone",
@@ -73,6 +75,11 @@ const GRID_MUTANTS = [
     "its ranking drawing the nearest card first",
     "diorama-scene.ts",
     [["if (o > k || (o == k && j < i)) {", "if (o < k || (o == k && j < i)) {"]],
+  ],
+  [
+    "its ranking without the tie-break by id",
+    "diorama-scene.ts",
+    [["if (o > k || (o == k && j < i)) {", "if (o > k) {"]],
   ],
 ]
 
