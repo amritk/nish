@@ -5,6 +5,16 @@ priority: 80
 labels: [ready]
 issue: 2782
 stages:
+  - id: s0-web-stdlib
+    title: WP98 S0 — the browser compiler reads the standard library
+    goal: nish.wasm in a page compiles a program that imports std/ modules, with its IR byte-identical to the native compiler's.
+    verification: node tests/run.js web && npm run lint
+    status: pending
+    issue: 2817
+    todos:
+      - id: s0-land
+        content: Land commit 4c4814a1 (web/modules.mjs and its web checks) in its own PR — see WP98 S0
+        status: pending
   - id: s1-toolchain-spike
     title: WP98 S1 — LLVM in the browser, measured (YoWASP clang and wasm-ld on Nish's wasm32 IR)
     goal: The playground's two build commands run under YoWASP in Node on Nish's wasm32 IR, with download size, time per build and the IR's acceptance recorded, confirming YoWASP for v1 (decided) or naming what blocks it.
@@ -117,7 +127,7 @@ What exists:
 | Piece | State |
 | --- | --- |
 | The compiler as wasm (`web/nish.wasm`, 2.9 MB, 870 KB gzipped) | Built by `build/nish src/compile.ts --link web/nish.wasm --profile wasi --allow-panics`; IR byte-identical to native, pinned in `tests/run.js` |
-| Library loading before the compile ([`web/modules.mjs`](../../web/modules.mjs)) | Commit `4c4814a1` on `claude/gifted-clarke-8bqban`: walks imports (and the implicit `nish/array`, `nish/collections`, `nish/failure`, `nish/math`, `nish/sort`) through a `fetch`; four `web:` checks in `tests/run.js` |
+| Library loading before the compile ([`web/modules.mjs`](../../web/modules.mjs)) | WP98 S0, commit `4c4814a1`: walks imports (and the implicit `nish/array`, `nish/collections`, `nish/failure`, `nish/math`, `nish/sort`) through a `fetch`; four `web:` checks in `tests/run.js` |
 | An in-memory WASI host ([`web/wasi.mjs`](../../web/wasi.mjs)) | Runs the compiler in a worker; reusable for the user's program |
 | The wasm32 target | Supported (`--profile wasi`, WP50 page host) |
 
@@ -144,6 +154,10 @@ What exists:
 - **One file in v1.** The engine already reads multi-module programs; tabs are a UI addition for later.
 - **Its own host.** `playground.nishlang.com` on Cloudflare Pages, so the page sets COOP and COEP (for `SharedArrayBuffer` stdin) and long cache lifetimes for the toolchain, apart from the docs build.
 - **Code in `playground/`,** built from this repo's `src/`, `std/` and `runtime/`, so CI catches a change that breaks it. The page's JS dependencies (CodeMirror 6, xterm.js) are pinned dev dependencies bundled at build time under `.claude/node.md`'s rules.
+
+## WP98 S0 — the browser compiler reads the standard library
+
+Size S, written. `nish.wasm` in a page could compile only a program with no library imports. `web/modules.mjs` walks a program's imports before the compile, through a read that may be a `fetch`. It gathers the program's relative modules, the `nish/x` modules it imports and their wasm twins, and the modules the checker binds with no import (naming `Map` loads `nish/collections`). `web/wasi.mjs` preopens `/` beside `.`, so the compiler finds `nish/x` at `/std/x.ts`. The four `web:` checks in `tests/run.js` pin the IR against the native compiler's. It lands as its own `feat(cli)` PR, so the changelog keeps its line.
 
 ## WP98 S1 — LLVM in the browser, measured
 
