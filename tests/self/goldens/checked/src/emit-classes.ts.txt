@@ -35,6 +35,7 @@ import emitStringLength from "./emit-strings" -> function @emitStringLength
 import emitStringMethodCall from "./emit-strings" -> function @emitStringMethodCall
 import guardKeep from "./emit-strings" -> function @guardKeep
 import intrinsicType from "./emit-util" -> function @intrinsicType
+import omittedDefaults from "./emit-util" -> function @omittedDefaults
 import internalErrorFor from "./ice" -> function @internalErrorFor
 import isGuardedAccess from "./parallel" -> function @isGuardedAccess
 import Node from "./nodes" -> struct Node
@@ -346,9 +347,9 @@ function emitSpreadCopy(emitter: Emitter, info: StructInfo, obj: string, spread:
 function emitObjectLiteral(emitter: Emitter, expr: Node): string -> @emitObjectLiteral [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via structInfoOf
-  calls: Emitter.emitExpression Emitter.typeOf StructInfo.field allocate emitSpreadCopy internalErrorFor nish_exit nish_panic_index nish_str_concat storeField structInfoOf
-  pointer emitter: size=432 writesThrough=true captured=false passedTo=structInfoOf#0 Emitter.typeOf#0 allocate#0 emitSpreadCopy#0 storeField#0 Emitter.emitExpression#0
-  pointer expr: size=40 writesThrough=false captured=false passedTo=Emitter.typeOf#1 allocate#2
+  calls: Emitter.emitExpression Emitter.typeOf StructInfo.field allocate emitOmittedDefaults emitSpreadCopy internalErrorFor nish_exit nish_panic_index nish_str_concat storeField structInfoOf
+  pointer emitter: size=432 writesThrough=true captured=false passedTo=structInfoOf#0 Emitter.typeOf#0 allocate#0 emitSpreadCopy#0 storeField#0 Emitter.emitExpression#0 emitOmittedDefaults#0
+  pointer expr: size=40 writesThrough=false captured=false passedTo=Emitter.typeOf#1 allocate#2 emitOmittedDefaults#3
   stackSites=0 stackLocals=0
   local +0:9 info: StructInfo (const)
   callee +0:16 structInfoOf -> @structInfoOf
@@ -362,6 +363,20 @@ function emitObjectLiteral(emitter: Emitter, expr: Node): string -> @emitObjectL
   callee +10:9 internalErrorFor -> @internalErrorFor
   callee +13:7 storeField -> @storeField
   callee +13:45 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +16:3 emitOmittedDefaults -> @emitOmittedDefaults
+function emitOmittedDefaults(emitter: Emitter, info: StructInfo, obj: string, expr: Node): void -> @emitOmittedDefaults
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via storeField
+  escaping: obj
+  calls: initializerConstant omittedDefaults storeField
+  pointer emitter: size=432 writesThrough=true captured=false passedTo=storeField#0 initializerConstant#0
+  pointer info: size=184 writesThrough=true captured=true passedTo=omittedDefaults#1 storeField#1
+  pointer expr: size=40 writesThrough=false captured=false passedTo=omittedDefaults#2
+  stackSites=0 stackLocals=0
+  local +0:14 field: FieldInfo (const)
+  callee +0:23 omittedDefaults -> @omittedDefaults
+  callee +1:5 storeField -> @storeField
+  callee +1:43 initializerConstant -> @initializerConstant
 function emitNew(emitter: Emitter, expr: Node): string -> @emitNew [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.typeOf

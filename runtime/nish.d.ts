@@ -6861,10 +6861,11 @@ interface Set<T> {
  * `new Temporal.PlainTime(13, 5)`, `Temporal.Now.instant()` and a type written
  * `Temporal.PlainDate` are that module's functions and classes, so a program
  * that names them prints the same lines natively and under Node's own
- * `Temporal`. The subset is the ISO 8601 calendar with no time zones: each
- * method takes Temporal's defaults, and an options argument, a property bag or
- * a string where a `Temporal.Duration` or another value is taken is refused at
- * compile time with a message naming the spelling the subset has. A value out
+ * `Temporal`. The subset is the ISO 8601 calendar with no time zones: `until`,
+ * `since`, `round`, `total` and `with` take Temporal's options objects, and a
+ * property bag or a string where a `Temporal.Duration` or another value is
+ * taken is refused at compile time with a message naming the spelling the
+ * subset has. A value out
  * of range, or a string `from` cannot parse, panics with a message starting
  * `RangeError:`, as Temporal throws one.
  *
@@ -6883,6 +6884,71 @@ declare namespace Temporal {
      */
     function instant(): Instant;
   }
+
+  /** The options of `until` and `since`; a field left out keeps Temporal's default. */
+  interface DifferenceOptions {
+    /** The largest unit to answer in, `"year"` to `"nanosecond"`, or `"auto"` (the default) for the type's own. */
+    largestUnit?: string;
+    /** The smallest unit to answer in; the default is `"nanosecond"`. */
+    smallestUnit?: string;
+    /** The step `smallestUnit` rounds to, 1 (the default) or a divisor of the next unit up. */
+    roundingIncrement?: i32;
+    /** One of Temporal's nine rounding modes; the default is `"trunc"`. */
+    roundingMode?: string;
+  }
+
+  /** The options of `round`; `smallestUnit` (or, for a `Duration`, `largestUnit`) is required. */
+  interface RoundOptions {
+    /** The smallest unit to keep. */
+    smallestUnit?: string;
+    /** The largest unit a `Duration` balances up to. */
+    largestUnit?: string;
+    /** The step `smallestUnit` rounds to, 1 (the default) or a divisor of the next unit up. */
+    roundingIncrement?: i32;
+    /** One of Temporal's nine rounding modes; the default is `"halfExpand"`. */
+    roundingMode?: string;
+  }
+
+  /** The options of `Duration.total`. */
+  interface TotalOptions {
+    /** The unit to count in, `"day"` to `"nanosecond"`. */
+    unit: string;
+  }
+
+  /** How `with` treats a field out of range. */
+  interface AssignOptions {
+    /** `"constrain"` (the default) clamps the field; `"reject"` panics. */
+    overflow?: string;
+  }
+
+  /** The fields `PlainDate.with` replaces; one left out keeps this date's. */
+  interface PlainDateLike {
+    /** The year. */
+    year?: i32;
+    /** The month, 1 to 12. */
+    month?: i32;
+    /** The day of the month. */
+    day?: i32;
+  }
+
+  /** The fields `PlainTime.with` replaces; one left out keeps this time's. */
+  interface PlainTimeLike {
+    /** The hour, 0 to 23. */
+    hour?: i32;
+    /** The minute, 0 to 59. */
+    minute?: i32;
+    /** The second, 0 to 59. */
+    second?: i32;
+    /** The millisecond, 0 to 999. */
+    millisecond?: i32;
+    /** The microsecond, 0 to 999. */
+    microsecond?: i32;
+    /** The nanosecond, 0 to 999. */
+    nanosecond?: i32;
+  }
+
+  /** The fields `PlainDateTime.with` replaces; one left out keeps this date-time's. */
+  interface PlainDateTimeLike extends PlainDateLike, PlainTimeLike {}
 
   /** A calendar date in the ISO 8601 calendar, with no time and no time zone. */
   class PlainDate {
@@ -6966,15 +7032,24 @@ declare namespace Temporal {
     /**
      * The days from this date to `other`. Capability: none.
      * @param other The later date.
-     * @returns The difference, in days.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in days unless `options` names other units.
      */
-    until(other: PlainDate): Duration;
+    until(other: PlainDate, options?: DifferenceOptions): Duration;
     /**
      * The days from `other` to this date. Capability: none.
      * @param other The earlier date.
-     * @returns The difference, in days.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in days unless `options` names other units.
      */
-    since(other: PlainDate): Duration;
+    since(other: PlainDate, options?: DifferenceOptions): Duration;
+    /**
+     * This date with some fields replaced. Capability: none.
+     * @param fields The fields to replace.
+     * @param options `{ overflow: "reject" }` panics on a field out of range instead of constraining it.
+     * @returns The new date.
+     */
+    with(fields: PlainDateLike, options?: AssignOptions): PlainDate;
     /**
      * This date at a time of day. Capability: none.
      * @param time The time.
@@ -7051,15 +7126,30 @@ declare namespace Temporal {
     /**
      * The time from this one to `other`. Capability: none.
      * @param other The other time.
-     * @returns The difference, in hours and smaller units.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in hours and smaller units unless `options` names other units.
      */
-    until(other: PlainTime): Duration;
+    until(other: PlainTime, options?: DifferenceOptions): Duration;
     /**
      * The time from `other` to this one. Capability: none.
      * @param other The other time.
-     * @returns The difference, in hours and smaller units.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in hours and smaller units unless `options` names other units.
      */
-    since(other: PlainTime): Duration;
+    since(other: PlainTime, options?: DifferenceOptions): Duration;
+    /**
+     * This time rounded to `smallestUnit`. Capability: none.
+     * @param options The unit, increment and mode to round with.
+     * @returns The rounded time.
+     */
+    round(options: RoundOptions): PlainTime;
+    /**
+     * This time with some fields replaced. Capability: none.
+     * @param fields The fields to replace.
+     * @param options `{ overflow: "reject" }` panics on a field out of range instead of constraining it.
+     * @returns The new time.
+     */
+    with(fields: PlainTimeLike, options?: AssignOptions): PlainTime;
   }
 
   /** A calendar date and a wall-clock time, with no time zone. */
@@ -7188,15 +7278,30 @@ declare namespace Temporal {
     /**
      * The time from this date-time to `other`. Capability: none.
      * @param other The other date-time.
-     * @returns The difference, in days and smaller units.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in days and smaller units unless `options` names other units.
      */
-    until(other: PlainDateTime): Duration;
+    until(other: PlainDateTime, options?: DifferenceOptions): Duration;
     /**
      * The time from `other` to this date-time. Capability: none.
      * @param other The other date-time.
-     * @returns The difference, in days and smaller units.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in days and smaller units unless `options` names other units.
      */
-    since(other: PlainDateTime): Duration;
+    since(other: PlainDateTime, options?: DifferenceOptions): Duration;
+    /**
+     * This date-time rounded to `smallestUnit`. Capability: none.
+     * @param options The unit, increment and mode to round with.
+     * @returns The rounded date-time.
+     */
+    round(options: RoundOptions): PlainDateTime;
+    /**
+     * This date-time with some fields replaced. Capability: none.
+     * @param fields The fields to replace.
+     * @param options `{ overflow: "reject" }` panics on a field out of range instead of constraining it.
+     * @returns The new date-time.
+     */
+    with(fields: PlainDateTimeLike, options?: AssignOptions): PlainDateTime;
   }
 
   /** An amount of time in calendar and clock units, all of one sign. */
@@ -7299,6 +7404,18 @@ declare namespace Temporal {
      * @returns The difference, balanced up to its largest unit.
      */
     subtract(other: Duration): Duration;
+    /**
+     * This duration rounded and balanced, in days and smaller units. Capability: none.
+     * @param options The units, increment and mode to round with.
+     * @returns The rounded duration.
+     */
+    round(options: RoundOptions): Duration;
+    /**
+     * This duration as a count of one unit, day or smaller. Capability: none.
+     * @param options The unit to count in.
+     * @returns The count, with a fraction.
+     */
+    total(options: TotalOptions): f64;
   }
 
   /** An exact point in time, counted from the Unix epoch in nanoseconds. */
@@ -7363,14 +7480,22 @@ declare namespace Temporal {
     /**
      * The time from this instant to `other`. Capability: none.
      * @param other The other instant.
-     * @returns The difference, in seconds and smaller units.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in seconds and smaller units unless `options` names other units.
      */
-    until(other: Instant): Duration;
+    until(other: Instant, options?: DifferenceOptions): Duration;
     /**
      * The time from `other` to this instant. Capability: none.
      * @param other The other instant.
-     * @returns The difference, in seconds and smaller units.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in seconds and smaller units unless `options` names other units.
      */
-    since(other: Instant): Duration;
+    since(other: Instant, options?: DifferenceOptions): Duration;
+    /**
+     * This instant rounded to `smallestUnit`. Capability: none.
+     * @param options The unit, increment and mode to round with.
+     * @returns The rounded instant.
+     */
+    round(options: RoundOptions): Instant;
   }
 }

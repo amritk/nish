@@ -7017,6 +7017,61 @@ const swap = (p: Pair): Pair => ({ first: p.second, second: p.first });
   (`tests/cases/reject_struct_field_empty_array`). A value of the wrong type
   is `` Field `code` of `IoError` expects a value of type i32, got f64 ``
   (`reject_struct_field_f64`).
+- An **optional class field with a default**, `unit?: string = "day"`,
+  may be left out of an object literal, which then stores the default; a
+  field set by name or copied by a spread keeps the value it was given
+  (`tests/cases/obj_lit_field_default`). It is how an options bag such as
+  Temporal's `{ largestUnit: "year" }` has a fixed layout and is still
+  written with only the options a caller sets. The field keeps its slot and
+  its type — the `?` adds no `undefined` — and `new` stores the same default
+  a literal does. The default is a literal of the field's type — a number
+  (a `-` before one included), a string, a template with no substitution,
+  `true`, `false` or `null` — so every literal that leaves the field out
+  stores the same constant; anything else, `[]`, `new Map()`, a call or a
+  name, is
+  `` Field `items` of class `Opts`: an optional field's default must be a literal (a number, a string, a boolean or `null`), which every object literal that leaves the field out stores ``
+  (NL2849; `reject_class_optional_default_array`,
+  `reject_class_optional_default_call`,
+  `tests/link/class_optional_default_not_literal`), and a literal of another
+  type is refused as any field initializer's is
+  (`reject_class_optional_default_type`). A `?` field needs the default — a
+  bare `unit?: string`, and a `?` on an interface field, are still
+  `cannot be optional (every field has a fixed slot)` — and a field without
+  `?` is still missing when left out, initializer or not
+  (`reject_class_optional_default_required`, `reject_class_literal_default`).
+  This is where Nish and TypeScript part: `tsc --strict` reads the source's
+  field as `T | undefined` (TS18048 on `o.step * 2`), Nish as `T`.
+  `--emit-ts` keeps the `?`, so its output reads the field as `tsc` does,
+  and writes each literal with the defaults it left out after its last
+  entry, before any comma or comment that follows it, so a field Node reads
+  holds the default, not `undefined`. Source meant to check under
+  `tsc --strict` writes each such read `o.step!`, which tells `tsc` what
+  Nish already knows and emits nothing (the next rule); the older
+  spelling, `// @ts-expect-error` on the line before, is ignored by Nish
+  and still accepted (`obj_lit_field_default` in the emit-ts corpus, which
+  `tsc --strict` checks, holds each directive to a real error).
+- A **non-null assertion** `e!` is accepted only on a read Nish already
+  types as never null: in this release, a read of a class's optional field
+  with a default, `o.unit!`, through `.` with no `?.` anywhere in the
+  chain, with or without
+  parentheses around the read (`(o.unit)!`). The `!` changes nothing: the
+  value, its type and the IR are the read's without it
+  (`tests/cases/obj_lit_field_default_bang`, whose `tests/run.js` check
+  compiles the source with every `!` removed and compares the IR). It is
+  there for `tsc --strict`, which reads such a field as `T | undefined`, and
+  `--emit-ts` keeps it. Anywhere else the assertion would claim what the
+  checker cannot prove, so a `!` after a required field, a nullable field,
+  a local, any link of an optional chain (`o?.inner.unit!`), a module
+  constant's initialiser or a destructuring's right-hand side is
+  `` a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove ``
+  (NL2850; `reject_bang_required_field`, `reject_bang_nullable_field`,
+  `reject_bang_local`, `reject_bang_optional_chain`,
+  `reject_bang_chain_later_link`, `reject_bang_constant`,
+  `reject_bang_destructure`, `tests/link/bang_unproved`): narrow a nullable value with `=== null`
+  instead. A `!` after the expression is the assertion only on the same
+  line — on the next line it is the prefix `!` of a new statement — and an
+  asserted read cannot be assigned to (`o.unit! = "x"` is
+  `Only simple variables can be assigned`).
 - A **nullable context** gives an object literal the struct inside it:
   wherever one of the contexts above expects `E | null` — a declared local,
   a `return`, an arrow's concise body, a ternary arm whose other arm is
@@ -10293,8 +10348,9 @@ that imports `nish/temporal`.
 **What is outside the subset is refused, naming the spelling it has**
 (NL2830). That is:
 
-- an options argument, `d.until(e, { largestUnit: "month" })`;
-- a property bag, `Temporal.PlainDate.from({ year: 2024, month: 2, day: 29 })`
+- an argument past the ones a method declares, `d.until(e, {}, 1)`, and an
+  options argument to `from`;
+- a property bag where a value is taken, `Temporal.PlainDate.from({ year: 2024, month: 2, day: 29 })`
   or `d.add({ days: 1 })`;
 - a string where Temporal would parse one, `d.add("P1D")` or
   `d.until("2024-03-01")`;
@@ -10303,9 +10359,16 @@ that imports `nish/temporal`.
 - `new Temporal.Instant(...)`, whose argument is a `bigint`;
 - `Temporal` used as a value, `const T = Temporal`.
 
-Each method takes Temporal's defaults: `until` and `since` answer in days for
-a date or a date-time, hours for a time and seconds for an instant, and `add`
-constrains a day past a month's end.
+**An options bag is an object literal.** `until`, `since`, `round`,
+`Duration`'s `total` and `with` take Temporal's options as `nish/temporal`'s
+options classes (`DifferenceOptions`, `RoundOptions`, `TotalOptions`,
+`AssignOptions`, and `PlainDateLike`, `PlainTimeLike` and
+`PlainDateTimeLike` for `with`'s fields), whose fields are optional with a
+default (see "Interfaces and object literals"), so `d.until(e, { largestUnit: "month" })`
+names only the options it changes. Left out, each method takes Temporal's
+defaults: `until` and `since` answer in days for a date or a date-time, hours
+for a time and seconds for an instant, and `add` and `with` constrain a day
+past a month's end. A unit, mode or increment Temporal refuses panics.
 
 **A failure is a panic.** Where Temporal throws a `RangeError`, a value out of
 range, a string `from` cannot parse, a duration with mixed signs, the program
@@ -10315,8 +10378,9 @@ panics with a message that starts `RangeError:`. `nish/temporal`'s
 
 - *Lowering:* an ordinary call of `nish/temporal`'s function or constructor.
 - *Tests:* `tests/link/temporal_global` and its emit-ts twin
-  `tests/differential/corpus/temporal_global.ts`; the negatives
-  `tests/link/temporal_global_options`,
+  `tests/differential/corpus/temporal_global.ts`,
+  `tests/link/temporal_global_until_options`; the negatives
+  `tests/link/temporal_global_options`, `temporal_global_until_extra`,
   `temporal_global_method_bag`, `temporal_global_method_string`,
   `temporal_global_outside`, `temporal_global_new_instant`.
 

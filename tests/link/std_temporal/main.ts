@@ -4,6 +4,8 @@
 // `Temporal`, wherever Node has one, so a line is the specification's answer
 // and not only this module's.
 import {
+  AssignOptions,
+  DifferenceOptions,
   Duration,
   durationCompare,
   durationFrom,
@@ -13,7 +15,9 @@ import {
   instantFromEpochMilliseconds,
   instantFromOrNull,
   PlainDate,
+  PlainDateLike,
   PlainDateTime,
+  PlainDateTimeLike,
   plainDateCompare,
   plainDateFrom,
   plainDateFromOrNull,
@@ -21,9 +25,11 @@ import {
   plainDateTimeFrom,
   plainDateTimeFromOrNull,
   PlainTime,
+  PlainTimeLike,
   plainTimeCompare,
   plainTimeFrom,
   plainTimeFromOrNull,
+  RoundOptions,
 } from "nish/temporal"
 import { temporalVectors } from "./vectors"
 
@@ -38,8 +44,51 @@ const durationFields = (d: Duration): string =>
 /** A parse's answer: the value's string, or `RangeError` when it was refused. */
 const parsed = (text: string | null): string => (text === null ? "RangeError" : text)
 
-/** What the case `op` answers for its arguments `a` and `b`. */
-const answer = (op: string, a: string, b: string): string => {
+/** The value `key` has in the options `c`, written `key=value,key=value`, or `fallback`. */
+const opt = (c: string, key: string, fallback: string): string => {
+  let rest: string = c
+  while (rest.length > 0) {
+    const comma: i32 = toI32(rest.indexOf(","))
+    const item: string = comma < 0 ? rest : rest.substring(0, comma)
+    const eq: i32 = toI32(item.indexOf("="))
+    if (eq >= 0 && item.substring(0, eq) === key) {
+      return item.substring(eq + 1, toI32(item.length))
+    }
+    rest = comma < 0 ? "" : rest.substring(comma + 1, toI32(rest.length))
+  }
+  return fallback
+}
+
+/** The whole-number field `key` of `c`, or the module's "absent" sentinel. */
+const field = (c: string, key: string): i32 => {
+  const text: string = opt(c, key, "")
+  return text.length === 0 ? -2147483648 : parseInt(text)
+}
+
+/** The difference options `c` spells, or `null` (none) when it is empty. */
+const difference = (c: string): DifferenceOptions | null =>
+  c.length === 0
+    ? null
+    : {
+        largestUnit: opt(c, "largestUnit", "auto"),
+        smallestUnit: opt(c, "smallestUnit", ""),
+        roundingIncrement: parseInt(opt(c, "roundingIncrement", "1")),
+        roundingMode: opt(c, "roundingMode", "trunc"),
+      }
+
+/** The rounding options `c` spells. */
+const rounding = (c: string): RoundOptions => ({
+  smallestUnit: opt(c, "smallestUnit", ""),
+  largestUnit: opt(c, "largestUnit", ""),
+  roundingIncrement: parseInt(opt(c, "roundingIncrement", "1")),
+  roundingMode: opt(c, "roundingMode", "halfExpand"),
+})
+
+/** The assignment options `c` spells. */
+const assign = (c: string): AssignOptions => ({ overflow: opt(c, "overflow", "constrain") })
+
+/** What the case `op` answers for its arguments `a` and `b` and its options `c`. */
+const answer = (op: string, a: string, b: string, c: string): string => {
   if (op === "date") {
     const d: PlainDate | null = plainDateFromOrNull(a)
     return parsed(d === null ? null : d.toString())
@@ -54,10 +103,10 @@ const answer = (op: string, a: string, b: string): string => {
     return plainDateFrom(a).subtract(durationFrom(b)).toString()
   }
   if (op === "date.until") {
-    return plainDateFrom(a).until(plainDateFrom(b)).toString()
+    return plainDateFrom(a).until(plainDateFrom(b), difference(c)).toString()
   }
   if (op === "date.since") {
-    return plainDateFrom(a).since(plainDateFrom(b)).toString()
+    return plainDateFrom(a).since(plainDateFrom(b), difference(c)).toString()
   }
   if (op === "date.compare") {
     return `${plainDateCompare(plainDateFrom(a), plainDateFrom(b))}`
@@ -73,10 +122,10 @@ const answer = (op: string, a: string, b: string): string => {
     return plainTimeFrom(a).subtract(durationFrom(b)).toString()
   }
   if (op === "time.until") {
-    return plainTimeFrom(a).until(plainTimeFrom(b)).toString()
+    return plainTimeFrom(a).until(plainTimeFrom(b), difference(c)).toString()
   }
   if (op === "time.since") {
-    return plainTimeFrom(a).since(plainTimeFrom(b)).toString()
+    return plainTimeFrom(a).since(plainTimeFrom(b), difference(c)).toString()
   }
   if (op === "time.compare") {
     return `${plainTimeCompare(plainTimeFrom(a), plainTimeFrom(b))}`
@@ -92,10 +141,10 @@ const answer = (op: string, a: string, b: string): string => {
     return plainDateTimeFrom(a).subtract(durationFrom(b)).toString()
   }
   if (op === "datetime.until") {
-    return plainDateTimeFrom(a).until(plainDateTimeFrom(b)).toString()
+    return plainDateTimeFrom(a).until(plainDateTimeFrom(b), difference(c)).toString()
   }
   if (op === "datetime.since") {
-    return plainDateTimeFrom(a).since(plainDateTimeFrom(b)).toString()
+    return plainDateTimeFrom(a).since(plainDateTimeFrom(b), difference(c)).toString()
   }
   if (op === "datetime.compare") {
     return `${plainDateTimeCompare(plainDateTimeFrom(a), plainDateTimeFrom(b))}`
@@ -140,13 +189,57 @@ const answer = (op: string, a: string, b: string): string => {
     return instantFrom(a).subtract(durationFrom(b)).toString()
   }
   if (op === "instant.until") {
-    return instantFrom(a).until(instantFrom(b)).toString()
+    return instantFrom(a).until(instantFrom(b), difference(c)).toString()
   }
   if (op === "instant.since") {
-    return instantFrom(a).since(instantFrom(b)).toString()
+    return instantFrom(a).since(instantFrom(b), difference(c)).toString()
   }
   if (op === "instant.compare") {
     return `${instantCompare(instantFrom(a), instantFrom(b))}`
+  }
+  if (op === "time.round") {
+    return plainTimeFrom(a).round(rounding(b)).toString()
+  }
+  if (op === "datetime.round") {
+    return plainDateTimeFrom(a).round(rounding(b)).toString()
+  }
+  if (op === "instant.round") {
+    return instantFrom(a).round(rounding(b)).toString()
+  }
+  if (op === "duration.round") {
+    return durationFrom(a).round(rounding(b)).toString()
+  }
+  if (op === "duration.total") {
+    return `${durationFrom(a).total({ unit: opt(b, "unit", "") })}`
+  }
+  if (op === "date.with") {
+    const fields: PlainDateLike = { year: field(b, "year"), month: field(b, "month"), day: field(b, "day") }
+    return plainDateFrom(a).with(fields, assign(c)).toString()
+  }
+  if (op === "time.with") {
+    const fields: PlainTimeLike = {
+      hour: field(b, "hour"),
+      minute: field(b, "minute"),
+      second: field(b, "second"),
+      millisecond: field(b, "millisecond"),
+      microsecond: field(b, "microsecond"),
+      nanosecond: field(b, "nanosecond"),
+    }
+    return plainTimeFrom(a).with(fields, assign(c)).toString()
+  }
+  if (op === "datetime.with") {
+    const fields: PlainDateTimeLike = {
+      year: field(b, "year"),
+      month: field(b, "month"),
+      day: field(b, "day"),
+      hour: field(b, "hour"),
+      minute: field(b, "minute"),
+      second: field(b, "second"),
+      millisecond: field(b, "millisecond"),
+      microsecond: field(b, "microsecond"),
+      nanosecond: field(b, "nanosecond"),
+    }
+    return plainDateTimeFrom(a).with(fields, assign(c)).toString()
   }
   return `unknown operation ${op}`
 }
@@ -159,8 +252,11 @@ export const main = (): i32 => {
     const second: i32 = toI32(rest.indexOf("|"))
     const op: string = line.substring(0, first)
     const a: string = second < 0 ? rest : rest.substring(0, second)
-    const b: string = second < 0 ? "" : rest.substring(second + 1, toI32(rest.length))
-    console.log(`${line} => ${answer(op, a, b)}`)
+    const tail: string = second < 0 ? "" : rest.substring(second + 1, toI32(rest.length))
+    const third: i32 = toI32(tail.indexOf("|"))
+    const b: string = third < 0 ? tail : tail.substring(0, third)
+    const c: string = third < 0 ? "" : tail.substring(third + 1, toI32(tail.length))
+    console.log(`${line} => ${answer(op, a, b, c)}`)
   }
   return 0
 }

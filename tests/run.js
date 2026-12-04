@@ -17969,6 +17969,32 @@ if (dealtHere("cryptoChecks")) {
     )
   }
 
+  // ---- WP64 S4: `e!` emits nothing ----------------------------------------------------
+  // The non-null assertion is accepted only where the checker already types the
+  // read as never null (`checkProvedNonNull`), so it must change nothing about
+  // the program: the case's IR is the IR of the same source with every `!` read
+  // written without it, the module's name aside.
+  {
+    const dir = path.join(buildDir, "bang")
+    fs.mkdirSync(dir, { recursive: true })
+    const source = fs.readFileSync(path.join(casesDir, "obj_lit_field_default_bang.ts"), "utf8")
+    const bare = source.replace(/([A-Za-z)])!(?!=)/g, "$1")
+    const irOf = (name, text) => {
+      const file = path.join(dir, `${name}.ts`)
+      fs.writeFileSync(file, text)
+      const out = path.join(dir, `${name}.ll`)
+      const r = spawnNish([file, "-o", out], { cwd: root, encoding: "utf8" })
+      return r.status === 0 ? fs.readFileSync(out, "utf8").split("\n").slice(2).join("\n") : `${r.stdout}${r.stderr}`
+    }
+    const withBang = irOf("bang", source)
+    const without = irOf("bare", bare)
+    check(
+      "obj_lit_field_default_bang: the `!` reads emit nothing, the IR is the same source's without them",
+      bare !== source && withBang.includes("define") && withBang === without,
+      `--- with !\n${withBang}\n--- without\n${without}`
+    )
+  }
+
   // ---- WP18: generics ---------------------------------------------------------------
   // The acceptance test of the whole package, and a golden cannot express it: an
   // instantiation's `define` must be *byte-identical* to the `define` of the
@@ -53008,6 +53034,152 @@ if (!only || "std_temporal_zoned".includes(only)) {
       `link/std_temporal_zoned: each of the ${judged.count} cases answers under Node's Temporal as expected.out says`,
       judged.count > 0 && judged.problems.length === 0,
       judged.problems.join("\n")
+    )
+  }
+}
+
+// The option bags' refusals (docs/wp64-temporal.md, S4): one program, built
+// once, raises each RangeError or TypeError an until, since, round, total or
+// with option bag can, picked by its first argument; each run must exit
+// nonzero with that message on stderr, so removing the guard turns the case
+// into an answer or another message. A run with no argument must answer, so
+// a build that fails every case fails this check too.
+if (!only || "std_temporal_options".includes(only)) {
+  const dir = path.join(buildDir, "temporal_options")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const entry = path.join(dir, "errors.ts")
+  fs.writeFileSync(
+    entry,
+    [
+      "import { AssignOptions, DifferenceOptions, PlainDateLike, PlainDateTimeLike, PlainTimeLike, RoundOptions, TotalOptions, durationFrom, plainDateFrom, plainDateTimeFrom, plainTimeFrom, zonedDateTimeFrom } from \"nish/temporal\"",
+      "",
+      "export const main = (): i32 => {",
+      "  const which: string = process.argv.length > 1 ? process.argv[1] : \"\"",
+      "  const date = plainDateFrom(\"2024-01-31\")",
+      "  const time = plainTimeFrom(\"12:34:56\")",
+      "  const hour = durationFrom(\"PT1H\")",
+      "  if (which === \"unit\") {",
+      "    const o: DifferenceOptions = { largestUnit: \"fortnight\" }",
+      "    console.log(date.until(date, o).toString())",
+      "  } else if (which === \"mode\") {",
+      "    const o: RoundOptions = { smallestUnit: \"minute\", roundingMode: \"sideways\" }",
+      "    console.log(time.round(o).toString())",
+      "  } else if (which === \"increment\") {",
+      "    const o: RoundOptions = { smallestUnit: \"minute\", roundingIncrement: 0 }",
+      "    console.log(time.round(o).toString())",
+      "  } else if (which === \"exceeds\") {",
+      "    const o: RoundOptions = { smallestUnit: \"minute\", roundingIncrement: 60 }",
+      "    console.log(time.round(o).toString())",
+      "  } else if (which === \"divide\") {",
+      "    const o: RoundOptions = { smallestUnit: \"minute\", roundingIncrement: 7 }",
+      "    console.log(time.round(o).toString())",
+      "  } else if (which === \"largest\") {",
+      "    const o: DifferenceOptions = { largestUnit: \"hour\" }",
+      "    console.log(date.until(date, o).toString())",
+      "  } else if (which === \"smallest\") {",
+      "    const o: DifferenceOptions = { smallestUnit: \"hour\" }",
+      "    console.log(date.until(date, o).toString())",
+      "  } else if (which === \"order\") {",
+      "    const o: DifferenceOptions = { largestUnit: \"day\", smallestUnit: \"year\" }",
+      "    console.log(date.until(date, o).toString())",
+      "  } else if (which === \"required\") {",
+      "    const o: RoundOptions = { roundingMode: \"ceil\" }",
+      "    console.log(time.round(o).toString())",
+      "  } else if (which === \"round-unit\") {",
+      "    const o: RoundOptions = { smallestUnit: \"day\" }",
+      "    console.log(time.round(o).toString())",
+      "  } else if (which === \"empty\") {",
+      "    const f: PlainDateLike = {}",
+      "    console.log(date.with(f).toString())",
+      "  } else if (which === \"time-empty\") {",
+      "    const f: PlainTimeLike = {}",
+      "    console.log(time.with(f).toString())",
+      "  } else if (which === \"datetime-empty\") {",
+      "    const f: PlainDateTimeLike = {}",
+      "    console.log(plainDateTimeFrom(\"2024-01-31T12:34:56\").with(f).toString())",
+      "  } else if (which === \"overflow\") {",
+      "    const f: PlainDateLike = { day: 40 }",
+      "    const o: AssignOptions = { overflow: \"clamp\" }",
+      "    console.log(date.with(f, o).toString())",
+      "  } else if (which === \"reject\") {",
+      "    const f: PlainDateLike = { day: 40 }",
+      "    const o: AssignOptions = { overflow: \"reject\" }",
+      "    console.log(date.with(f, o).toString())",
+      "  } else if (which === \"zero-day\") {",
+      "    const f: PlainDateLike = { day: 0 }",
+      "    console.log(date.with(f).toString())",
+      "  } else if (which === \"time-reject\") {",
+      "    const f: PlainTimeLike = { minute: 60 }",
+      "    const o: AssignOptions = { overflow: \"reject\" }",
+      "    console.log(time.with(f, o).toString())",
+      "  } else if (which === \"total-unit\") {",
+      "    const o: TotalOptions = { unit: \"\" }",
+      "    console.log(hour.total(o))",
+      "  } else if (which === \"total-relative\") {",
+      "    const o: TotalOptions = { unit: \"month\" }",
+      "    console.log(hour.total(o))",
+      "  } else if (which === \"duration-units\") {",
+      "    const o: RoundOptions = { roundingMode: \"ceil\" }",
+      "    console.log(hour.round(o).toString())",
+      "  } else if (which === \"duration-relative\") {",
+      "    const o: RoundOptions = { largestUnit: \"year\" }",
+      "    console.log(hour.round(o).toString())",
+      "  } else if (which === \"duration-auto\") {",
+      "    const o: RoundOptions = { smallestUnit: \"auto\" }",
+      "    console.log(hour.round(o).toString())",
+      "  } else if (which === \"zones\") {",
+      "    const a = zonedDateTimeFrom(\"2024-01-01T00:00+00:00[+00:00]\")",
+      "    const b = zonedDateTimeFrom(\"2024-01-02T00:00+05:30[+05:30]\")",
+      "    const o: DifferenceOptions = { largestUnit: \"day\" }",
+      "    console.log(a.until(b, o).toString())",
+      "  } else {",
+      "    console.log(\"valid\")",
+      "  }",
+      "  return 0",
+      "}",
+      "",
+    ].join("\n")
+  )
+  const exe = path.join(dir, "app")
+  const built = spawnSync(NISH, withAllowPanics(NISH, [entry, "--link", exe]), { cwd: root, encoding: "utf8" })
+  const env = { ...process.env, TZDIR: path.join(linkDir, "std_temporal_zoned", "zoneinfo") }
+  const valid = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", env }) : null
+  check(
+    "std_temporal_options: the refusal program builds and, with no case named, answers",
+    valid !== null && valid.status === 0 && valid.stdout === "valid\n",
+    valid === null ? `exit ${built.status}\n${built.stdout}${built.stderr}` : `exit ${valid.status}\n${valid.stdout}${valid.stderr}`
+  )
+  for (const [which, message] of [
+    ["unit", "PlainDate.until: fortnight is not a unit"],
+    ["mode", "PlainTime.round: sideways is not a rounding mode"],
+    ["increment", "PlainTime.round: roundingIncrement 0 is outside 1 to 1000000000"],
+    ["divide", "PlainTime.round: roundingIncrement 7 does not divide 60"],
+    ["exceeds", "PlainTime.round: roundingIncrement 60 exceeds 59"],
+    ["largest", "PlainDate.until: largestUnit hour is not allowed here"],
+    ["smallest", "PlainDate.until: smallestUnit hour is not allowed here"],
+    ["order", "PlainDate.until: largestUnit is smaller than smallestUnit"],
+    ["required", "PlainTime.round: smallestUnit is required"],
+    ["round-unit", "PlainTime.round: smallestUnit day is not allowed here"],
+    ["empty", "TypeError: PlainDate.with: name at least one field to change"],
+    ["time-empty", "TypeError: PlainTime.with: name at least one field to change"],
+    ["datetime-empty", "TypeError: PlainDateTime.with: name at least one field to change"],
+    ["overflow", "PlainDate.with: overflow clamp is not constrain or reject"],
+    ["reject", "PlainDate: day 40 is outside 1 to 31"],
+    ["zero-day", "PlainDate.with: month and day start at 1"],
+    ["time-reject", "PlainTime: minute 60 is outside 0 to 59"],
+    ["total-unit", "Duration.total: unit is required"],
+    ["total-relative", "Duration.total: years, months or weeks need a relativeTo date"],
+    ["duration-units", "Duration.round: smallestUnit or largestUnit is required"],
+    ["duration-relative", "Duration.round: years, months or weeks need a relativeTo date"],
+    ["duration-auto", "Duration.round: smallestUnit auto is not allowed here"],
+    ["zones", "ZonedDateTime.until: a largestUnit of a day or more needs both moments in one time zone"],
+  ]) {
+    const r = built.status === 0 ? spawnSync(exe, [which], { encoding: "utf8", env }) : null
+    check(
+      `std_temporal_options: ${which} raises "${message}"`,
+      r !== null && r.status !== 0 && r.stderr.includes(message),
+      r === null ? "the program did not build" : `exit ${r.status}\n${r.stdout}${r.stderr}`
     )
   }
 }
