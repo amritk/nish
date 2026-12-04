@@ -1,8 +1,17 @@
 /* A copy of bench/fd-limit/loadgen.c for bench/http-server-ring (WP71 S3),
- * changed in three places: the request is `GET /baseline11?a=1&b=2`
+ * changed in four places: the request is `GET /baseline11?a=1&b=2`
  * (common.h here), a response is counted at the -b <bytes> run.sh measures
- * instead of a fixed 129, and the line gains `mean_ms`, the mean of the
- * window's latencies, summed exactly rather than read from the histogram.
+ * instead of a fixed 129, the line gains `mean_ms`, the mean of the
+ * window's latencies, summed exactly rather than read from the histogram,
+ * and -B <body bytes> sends `POST /baseline11?a=1&b=2` with a body of that
+ * many '0' digits instead, an upload that fills more than one of the
+ * server's receive buffers (the ring's ENOBUFS load). With -B each socket's
+ * send buffer is set to hold a whole request, so a send to a connection with
+ * nothing outstanding goes whole, and a connection whose buffer the kernel
+ * caps below that (net.core.wmem_max) is refused at connect with EMSGSIZE;
+ * a send that still went short counts in send_failed. -U sends the first server pid SIGUSR1 as the window opens
+ * and again as it closes, so a ring server run with NISH_URING_STATS=1 prints
+ * its counters at both edges (SIGUSR1 ends a server that does not catch it).
  * What follows is the original's description.
  *
  * The load generator for the descriptor-limit prototypes. It opens C keep-alive
@@ -61,7 +70,7 @@
  *
  * Usage: loadgen -c <conns> -r <req/s> -p <port> -w <warmup s> -d <seconds>
  *                -n <server pid,pid,...> [-t <think s>] [-P <client processes>]
- *                [-l <label>] [-i <idle s>] [-s] -b <response bytes> */
+ *                [-l <label>] [-i <idle s>] [-s] [-B <body bytes>] [-U] -b <response bytes> */
 #define _GNU_SOURCE
 #include "common.h"
 
@@ -106,6 +115,9 @@ struct shared {
 static struct shared *sh;
 /* The bytes of one response, from -b. */
 static long response_len;
+/* The request every send writes: common.h's GET, or with -B a POST with a body. */
+static const char *request = REQUEST;
+static size_t request_len = REQUEST_LEN;
 
 static double now(void) {
   struct timespec ts;
@@ -142,7 +154,7 @@ static double lat_value(int b) {
 static int in_window(double t) { return sh->win_lo > 0 && t >= sh->win_lo && (sh->win_hi == 0 || t < sh->win_hi); }
 
 static int send_request(struct conn *c, int k, double t) {
-  if (send(c->fd, REQUEST, REQUEST_LEN, MSG_NOSIGNAL) != (ssize_t)REQUEST_LEN) {
+  if (send(c->fd, request, request_len, MSG_NOSIGNAL) != (ssize_t)request_len) {
     sh->send_failed[k]++;
     return 0;
   }
@@ -159,6 +171,18 @@ static int start_connect(struct conn *c, int ep, uint32_t idx, struct sockaddr_i
   setsockopt(fd, IPPROTO_IP, IP_BIND_ADDRESS_NO_PORT, &one, sizeof one);
   struct linger lg = {1, 0};
   setsockopt(fd, SOL_SOCKET, SO_LINGER, &lg, sizeof lg);
+  if (request_len > REQUEST_LEN) {
+    int sndbuf = (int)request_len + 4096, got = 0;
+    socklen_t gl = sizeof got;
+    setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &sndbuf, sizeof sndbuf);
+    /* Linux caps the size at net.core.wmem_max and reports it doubled: a
+     * buffer that cannot hold the whole request would send it short and
+     * leave half a request on the wire, so refuse the connection. */
+    if (getsockopt(fd, SOL_SOCKET, SO_SNDBUF, &got, &gl) != 0 || got / 2 < sndbuf) {
+      close(fd);
+      return -EMSGSIZE;
+    }
+  }
   if (bind(fd, (struct sockaddr *)src, sizeof *src) != 0) {
     int e = errno;
     close(fd);
@@ -440,9 +464,11 @@ int main(int argc, char **argv) {
   long conns = 1000;
   double rate = 20000, warmup = 3, seconds = 10, think = 0, idle = 0;
   int port = 8080, nchild = 0, npids = 0, opt, stats = 0;
+  long body = 0;
+  int usr1 = 0;
   int pids[MAX_PIDS];
   const char *label = "run";
-  while ((opt = getopt(argc, argv, "c:r:p:w:d:n:P:l:t:i:b:s")) != -1) {
+  while ((opt = getopt(argc, argv, "c:r:p:w:d:n:P:l:t:i:b:sB:U")) != -1) {
     switch (opt) {
     case 'c': conns = atol(optarg); break;
     case 'r': rate = atof(optarg); break;
@@ -455,17 +481,33 @@ int main(int argc, char **argv) {
     case 'i': idle = atof(optarg); break;
     case 'b': response_len = atol(optarg); break;
     case 's': stats = 1; break;
+    case 'B': body = atol(optarg); break;
+    case 'U': usr1 = 1; break;
     case 'n':
       for (char *t = strtok(optarg, ","); t && npids < MAX_PIDS; t = strtok(NULL, ",")) pids[npids++] = atoi(t);
       break;
     default:
-      fprintf(stderr, "usage: loadgen -c conns -r rate -p port -w warmup -d seconds -n pids [-t think] [-P procs] [-l label] [-i idle] [-s] -b bytes\n");
+      fprintf(stderr, "usage: loadgen -c conns -r rate -p port -w warmup -d seconds -n pids [-t think] [-P procs] [-l label] [-i idle] [-s] [-B body] [-U] -b bytes\n");
       return 2;
     }
   }
   if (response_len <= 0) {
     fprintf(stderr, "loadgen: -b <response bytes> is required\n");
     return 2;
+  }
+  if (body < 0 || body > (1 << 20)) {
+    fprintf(stderr, "loadgen: -B %ld is outside 0 .. 1048576\n", body);
+    return 2;
+  }
+  if (body > 0) {
+    char head[160];
+    int h = snprintf(head, sizeof head, "POST /baseline11?a=1&b=2 HTTP/1.1\r\nHost: 127.0.0.1:8080\r\nContent-Length: %ld\r\n\r\n", body);
+    char *r = malloc((size_t)h + (size_t)body);
+    if (!r) return 1;
+    memcpy(r, head, (size_t)h);
+    memset(r + h, '0', (size_t)body);
+    request = r;
+    request_len = (size_t)h + (size_t)body;
   }
   if (think > 0 && warmup < think) {
     /* The first requests spread over the first think seconds: a window that
@@ -525,11 +567,13 @@ int main(int argc, char **argv) {
    * [win_lo, win_hi): a request sent while take() reads /proc is either in
    * the window and its count of answers, or in neither. */
   sh->win_lo = now();
+  if (usr1 && npids > 0) kill(pids[0], SIGUSR1);
   take(&a, sh->win_lo, pids, npids, nchild);
   if (stats)
     for (int i = 0; i < npids; i++) kill(pids[i], SIGUSR1);
   usleep((useconds_t)(seconds * 1e6));
   sh->win_hi = now();
+  if (usr1 && npids > 0) kill(pids[0], SIGUSR1);
   take(&b, sh->win_hi, pids, npids, nchild);
   if (stats)
     for (int i = 0; i < npids; i++) kill(pids[i], SIGUSR1);

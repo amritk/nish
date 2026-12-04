@@ -663,7 +663,7 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * (NURING-54): `nr_decode` -6. The budget is unchanged, leaving 192.
  * **13,897 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 13,624 on `main` before,
  * once a batch window's step is one ring enter with the missing pairs as `min_complete`
- * and the window runs in microseconds, `pollWaitBatchUs` (NURING-61): the batch loop
+ * and the window runs in microseconds, `pollWaitBatchUs` (NURING-62): the batch loop
  * +173 (a ring step before its poll(2) fallback, inlined into `nr_poll_wait_batch`),
  * `nr_now_us` 49, the `pollWaitBatch` and `pollWaitBatchUs` entry points 15 and 8,
  * `nr_poll_wait` +31 for the wait's bound in microseconds. Raised to the next 256-byte
@@ -1022,13 +1022,22 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * release reads one field: `ur_service` +42, the cap computed at the accept;
  * `ur_make_ring` +10, its first value; `nish_uring_close` +4; `ur_release` -31, the cap
  * it no longer computes. Raised to the next 256-byte boundary, leaving 251.
- * **10,841 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 10,757 before, once
+ * **11,164 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 10,757 before, once a
+ * recv that ends with -ENOBUFS is parked on its ring's FIFO and each wait wakes at most
+ * as many of the oldest as the ring has buffers free, with one single-shot recv each
+ * (NURING-61; 11,008 to 11,264): `nish_uring_wait` +295, the free-buffer count over the
+ * CQ, the unpark loop and the single-shot recv inlined in it; `ur_park` +95, the push onto
+ * the FIFO; `nish_uring_stats` +53, the -ENOBUFS count, the queues' lengths summed over the
+ * rings and the longest's peak; `ur_make_ring` +7; `ur_arm` -31 and `ur_service` -12, the
+ * re-arm-all path they no longer take. It stays in this unit, where the rings live. The
+ * budget is the next 256-byte boundary, leaving 100.
+ * **@@MEASURE@@ bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 10,757 before, once
  * `nish_uring_wait_direct` takes `min_complete` capped by the CQ and its bound in
  * microseconds, raised to the caller's step only on a single ring with no watch and no
- * accept back-off (NURING-61): `nish_uring_wait_direct` +84. The budget is unchanged,
+ * accept back-off (NURING-62): `nish_uring_wait_direct` +84. The budget is unchanged,
  * leaving 167.
  */
-const RUNTIME_URING_TEXT_BUDGET = 11008
+const RUNTIME_URING_TEXT_BUDGET = 11264
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-region.c`
  * -- the regions of docs/wp46-long-running-memory.md (stage 1, the runtime): the handle

@@ -520,7 +520,7 @@ and ends the batch whenever `nr_direct` names the loop's set: one live ring
 set, however many rings it has grown, whatever the kernel or `--sandbox`, and
 no ordinary descriptor but an open `signalFd()`. It hears it through the
 ring's `POLL_ADD` within `UR_SLEEP_MAX_MS` (10 ms), or at once through a
-`poll(2)` on it where the step falls back to one (NURING-61). Otherwise the
+`poll(2)` on it where the step falls back to one (NURING-62). Otherwise the
 signal too waits up to `maxWaitMs`.
 
 The second wait is a run of steps. Each step is one `io_uring_enter` that

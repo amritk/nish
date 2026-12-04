@@ -38,6 +38,21 @@
 # the same measure on every design and runtime: the pre-change runtime
 # waited out its batch slices in poll(2), which enters_req does not count.
 #
+#   bash bench/http-server-ring/run.sh --designs "ring ring-copy" --conns 4096 \
+#     --rates 200000 --body 196608 --uring-stats       # past saturation
+#
+# --body N sends every request as `POST /baseline11?a=1&b=2` with N bytes of
+# body (loadgen -B), which the route reads whole and answers as it answers
+# the GET: an upload that takes more than one of the ring's 2 KiB receive
+# buffers. With more connections than the ring has buffers (1,024 by
+# default) all sending, the buffers run out, and the line counts what the
+# ring did about it. --uring-stats adds to each ring design's line (every
+# server already runs with NISH_URING_STATS=1 and is signalled at both edges
+# of the window, by loadgen -s) nobufs_s, the -ENOBUFS completions a second
+# over the window, and parked_peak, the longest its parked FIFO grew since
+# the server started (docs/security/net-uring.md, NURING-61). The epoll
+# designs are not signalled: SIGUSR1 would end them.
+#
 # The load is loadgen.c here, a copy of bench/fd-limit/loadgen.c that sends
 # the route above and prints a mean (see its header). It counts a response
 # by its length, which this script reads from one request before the rounds:
@@ -67,6 +82,8 @@ server_cpus=0
 designs="ring ring-copy epoll epoll-copy"
 batch="32 200"
 ref_compiler=""
+body=0
+uring_stats=0
 out="${TMPDIR:-/tmp}/http-server-ring"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -82,8 +99,10 @@ while [ $# -gt 0 ]; do
   --batch) batch="$2"; shift ;;
   --ref-compiler) ref_compiler="$2"; shift ;;
   --out) out="$2"; shift ;;
+  --body) body="$2"; shift ;;
+  --uring-stats) uring_stats=1 ;;
   *)
-    echo "usage: run.sh [--quick] [--rounds N] [--rates \"R ...\"] [--seconds S] [--warmup S] [--conns C] [--designs \"D ...\"] [--server-cpus LIST] [--compiler nish] [--batch \"MIN US\"] [--ref-compiler nish] [--out DIR]" >&2
+    echo "usage: run.sh [--quick] [--rounds N] [--rates \"R ...\"] [--seconds S] [--warmup S] [--conns C] [--designs \"D ...\"] [--server-cpus LIST] [--body N] [--uring-stats] [--compiler nish] [--batch \"MIN US\"] [--ref-compiler nish] [--out DIR]" >&2
     exit 2
     ;;
   esac
@@ -180,6 +199,21 @@ stop() {
   wait "$pid" 2>/dev/null || true
   pid=""
 }
+# The two `uring-stats` lines loadgen -U asked for, as nobufs_s and
+# parked_peak; n/a where the server printed fewer or lacks the field.
+uring_fields() {
+  for _ in $(seq 40); do
+    if [ "$(grep -c '^uring-stats signal' "$out/server.log")" -ge 2 ]; then break; fi
+    sleep 0.05
+  done
+  node -e '
+    const lines = require("fs").readFileSync(process.argv[1], "utf8").split("\n").filter((l) => l.startsWith("uring-stats signal"))
+    const kv = (l) => Object.fromEntries((l ?? "").split(" ").filter((t) => t.includes("=")).map((t) => t.split("=")))
+    const [a, b] = [kv(lines[0]), kv(lines[1])]
+    const nb = a.nobufs !== undefined && b.nobufs !== undefined ? ((b.nobufs - a.nobufs) / Number(process.argv[2])).toFixed(0) : "n/a"
+    process.stdout.write(`nobufs_s=${nb} parked_peak=${b.parked_peak ?? "n/a"}`)
+  ' "$out/server.log" "$seconds"
+}
 
 # One answer to the route, for its length; its body must be the sum, 3.
 start epoll
@@ -194,7 +228,7 @@ if ! head -1 "$out/response" | grep -q '^HTTP/1.1 200' || [ "$(tail -c 5 "$out/r
   cat -A "$out/response" >&2
   exit 1
 fi
-echo "# response: $bytes bytes; $conns connections; rates $rates; ${seconds} s windows after ${warmup} s; server on CPUs ${server_cpus:-any}"
+echo "# response: $bytes bytes; $conns connections; request body $body bytes; rates $rates; ${seconds} s windows after ${warmup} s; server on CPUs ${server_cpus:-any}"
 
 results="$out/results.txt"
 : >"$results"
@@ -207,7 +241,8 @@ for round in $(seq "$rounds"); do
       # counters; the signal's default action would end an epoll one.
       stats=()
       if [ "$ring" = 1 ]; then stats=(-s); fi
-      line=$(${load_pin[@]+"${load_pin[@]}"} "$out/loadgen" -c "$conns" -r "$rate" -p "$port" -w "$warmup" -d "$seconds" -n "$pid" -b "$bytes" -l "$design" ${stats[@]+"${stats[@]}"})
+      line=$(${load_pin[@]+"${load_pin[@]}"} "$out/loadgen" -c "$conns" -r "$rate" -p "$port" -w "$warmup" -d "$seconds" -n "$pid" -b "$bytes" -B "$body" -l "$design" ${stats[@]+"${stats[@]}"})
+      if [ "$uring_stats" = 1 ] && [ "$ring" = 1 ]; then line="$line $(uring_fields)"; fi
       stop
       # The ring counters loadgen asked for at the window's two edges.
       enters=$({ grep '^uring-stats signal' "$out/server.log" || true; } | sed -n 's/.* enters=\([0-9]*\).*/\1/p' | tail -2 | tr '\n' ' ')
@@ -240,7 +275,7 @@ for (const rate of rates) {
   const by = {}
   for (const r of rows.filter((r) => r.rate === rate)) (by[r.label] ??= []).push(r)
   console.log(`\nrate ${rate} req/s`)
-  console.log("design               runs  rps_med   srv_us_med  enters_req  sleeps_req  req_win  p50_ms_med  p99_ms_med  mean_ms_med  max_ms_max  starved  lost  closed")
+  console.log("design               runs  rps_med   srv_us_med  enters_req  sleeps_req  req_win  p50_ms_med  p99_ms_med  mean_ms_med  max_ms_max  starved  lost  closed  nobufs_s_med")
   const med = {}
   for (const [d, rs] of Object.entries(by)) {
     const m = (k) => median(rs.map((r) => Number(r[k])))
@@ -251,7 +286,7 @@ for (const rate of rates) {
     const ers = Number.isFinite(er) ? er.toFixed(3) : "n/a"
     const rw = median(rs.map((r) => Number(r.answered) / Number(r.windows)))
     const rws = Number.isFinite(rw) ? rw.toFixed(1) : "n/a"
-    console.log(`${d.padEnd(20)} ${String(rs.length).padStart(4)}  ${m("rps").toFixed(0).padStart(7)}  ${med[d].srv.toFixed(2).padStart(10)}  ${ers.padStart(10)}  ${m("sleeps_req").toFixed(3).padStart(10)}  ${rws.padStart(7)}  ${m("p50_ms").toFixed(3).padStart(10)}  ${med[d].p99.toFixed(3).padStart(10)}  ${med[d].mean.toFixed(3).padStart(11)}  ${mx.toFixed(3).padStart(10)}  ${String(sum("starved")).padStart(7)}  ${String(sum("lat_lost")).padStart(4)}  ${String(sum("closed")).padStart(6)}`)
+    console.log(`${d.padEnd(20)} ${String(rs.length).padStart(4)}  ${m("rps").toFixed(0).padStart(7)}  ${med[d].srv.toFixed(2).padStart(10)}  ${ers.padStart(10)}  ${m("sleeps_req").toFixed(3).padStart(10)}  ${rws.padStart(7)}  ${m("p50_ms").toFixed(3).padStart(10)}  ${med[d].p99.toFixed(3).padStart(10)}  ${med[d].mean.toFixed(3).padStart(11)}  ${mx.toFixed(3).padStart(10)}  ${String(sum("starved")).padStart(7)}  ${String(sum("lat_lost")).padStart(4)}  ${String(sum("closed")).padStart(6)}${rs.some((r) => r.nobufs_s !== undefined) ? "  " + m("nobufs_s").toFixed(0).padStart(12) : ""}`)
   }
   const pct = (a, b) => `${(((a - b) / b) * 100).toFixed(1)}%`
   for (const [d, c] of [["ring", "ring-copy"], ["ring-batch", "ring-batch-copy"], ["epoll", "epoll-copy"]]) {

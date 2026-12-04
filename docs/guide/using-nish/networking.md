@@ -338,7 +338,7 @@ first ring listener reads it when it opens. Then `kill -USR1` the process and
 the loop's next `pollWait` prints one line a ring listener on stderr:
 
 ```log
-uring-stats signal port=8080 sends=3000 pool_new=497 pool_held=0 pool_cached=68 live=3000 slots=3072 enters=9120 windows=410 window_waits=820
+uring-stats signal port=8080 sends=3000 pool_new=497 pool_held=0 pool_cached=68 live=3000 slots=3072 enters=9120 windows=410 window_waits=820 nobufs=0 parked=0 parked_peak=0 parked_rearms=0
 ```
 
 `sends` counts the sends the rings have made, `pool_new` the send buffers
@@ -347,7 +347,13 @@ they have allocated, `pool_held` those queued on a connection now and
 `slots` the slots the rings hold. `enters` counts the
 `io_uring_enter` calls on the listener's rings, `windows` the
 `pollWaitBatch` and `pollWaitBatchUs` calls that opened a batch window on it and `window_waits`
-the sleeps those windows took. Closing a ring listener prints its line
+the sleeps those windows took. `nobufs` counts the receives that found
+every one of the ring's receive buffers lent out; each such connection waits
+its turn on a queue, `parked` is how many wait now over all the rings,
+`parked_peak` the longest any one ring's queue has been, and `parked_rearms`
+counts the turns given to waiting connections. Each wait wakes at most as many as the
+ring has buffers free, oldest first, so a burst of uploads past the buffers
+slows those connections down without losing or reordering a byte. Closing a ring listener prints its line
 once more, marked `close`. The handler, once installed, stays for the rest
 of the process; after the last ring listener closes, `SIGUSR1` prints
 nothing. Without the variable the runtime installs no handler and `SIGUSR1`

@@ -28,7 +28,14 @@
  *  - `overflow`: a CQ of 8 entries under 256 clients; FEAT_NODROP keeps what
  *    did not fit and the set drains it.
  *  - `nobufs`: 2 provided buffers under 64 clients; a recv the kernel ends
- *    with -ENOBUFS is re-armed, not closed.
+ *    with -ENOBUFS is parked and woken again, not closed.
+ *  - `parked`: 4 provided buffers under 32 clients that each send 8 KiB at
+ *    once, twice. A recv the kernel ends with -ENOBUFS joins the ring's parked
+ *    FIFO; each wait wakes at most as many as the ring has buffers free, the
+ *    oldest first, and the rest stay on it in order, so the parked count in
+ *    the stats is the FIFO's length. Every client's bytes arrive whole and in
+ *    order. A slot closed while parked keeps its mark, and the connection
+ *    accepted into it is woken by its one entry, never two (NURING-61).
  *  - `short`: one 8 MiB send to a client that is slow to read. The kernel
  *    takes it in pieces, and every byte arrives in order.
  *  - `reset`: one 64 MiB send to a client that resets the connection; the
@@ -936,6 +943,185 @@ static int move(void) {
   if (s->acceptor != 0) return fail("the accepting job left ring 0 with a slot free there");
   nish_uring_destroy(s);
   for (int c = 0; c < 5; c++) close(fds[c]);
+  close(l);
+  return 0;
+}
+
+/* `parked`'s clients and what each slot has taken. The bytes a client sends
+ * depend on their offset's 256-byte block too, so a buffer delivered out of
+ * order reads wrong even where `pattern` would repeat. */
+#define PK_CLIENTS 32
+#define PK_BYTES 8192
+#define PK_BUFS 4
+static uint8_t pk_byte(int client, int i) { return (uint8_t)(client * 31 + i * 7 + (i >> 8) * 13 + 1); }
+static int pk_client[PK_CLIENTS + 1], pk_got[PK_CLIENTS + 1], pk_slot_client[PK_CLIENTS], pk_next = -1;
+static long pk_woke_max;
+
+/* One wait of `parked`, with its checks: no wait wakes more parked recvs
+ * than the ring has buffers, the parked FIFO is worked from its oldest end
+ * with the rest kept in order, and every byte lands at its client's next
+ * offset. `closed` is the one slot the caller closed while it was parked, or
+ * -1: its entry may be dropped without a wake. */
+static int pk_pump(struct nish_uring_set *s, int closed) {
+  struct ur_ring *r = s->rings[0];
+  uint32_t before[PK_CLIENTS], nb = r->nparked;
+  for (uint32_t i = 0; i < nb; i++) before[i] = r->parked[(r->phead + i) % r->pcap];
+  struct nish_uring_stats st;
+  nish_uring_stats(s, &st);
+  int64_t rearms = st.parked_rearms;
+  struct nish_uring_event ev[EVENTS_MAX];
+  int n = nish_uring_wait(s, 100, ev, EVENTS_MAX);
+  if (n < 0) {
+    fprintf(stderr, "uring-test: wait answered %d\n", n);
+    return 1;
+  }
+  nish_uring_stats(s, &st);
+  long woke = (long)(st.parked_rearms - rearms);
+  if (woke > pk_woke_max) pk_woke_max = woke;
+  if (woke > PK_BUFS) {
+    fprintf(stderr, "uring-test: one wait woke %ld parked recvs on a ring of %d buffers\n", woke, PK_BUFS);
+    return 1;
+  }
+  if (st.parked != (int64_t)r->nparked) return fail("the stats' parked count is not the FIFO's length");
+  /* What the wait left of the FIFO it started with is the newest part of it,
+   * in order, ahead of anything parked since. */
+  uint32_t k = nb;
+  if (r->nparked)
+    for (uint32_t i = 0; i < nb; i++)
+      if (before[i] == r->parked[r->phead]) k = i;
+  for (uint32_t j = 0; k + j < nb; j++)
+    if (j >= r->nparked || r->parked[(r->phead + j) % r->pcap] != before[k + j])
+      return fail("a wait left the parked FIFO out of order");
+  int dropped = 0;
+  for (uint32_t i = 0; i < k; i++) dropped += (int)before[i] == closed;
+  /* The closed slot's entry is dropped, or wakes its new connection when
+   * that one ran out of buffers too. */
+  if ((long)k != woke + dropped && (long)k != woke) {
+    fprintf(stderr, "uring-test: a wait took %u off the parked FIFO but woke %ld, the closed slot %s among them\n", k,
+            woke, dropped ? "dropped" : "not");
+    return 1;
+  }
+  for (int i = 0; i < n; i++) {
+    struct nish_uring_event *e = &ev[i];
+    if (e->ring != 0 || e->slot >= PK_CLIENTS) return fail("an event past the ring's 32 slots");
+    if (e->kind == NISH_URING_ACCEPTED) {
+      if (pk_next < 0) return fail("an accept arrived with no client connecting");
+      pk_slot_client[e->slot] = pk_next;
+      pk_client[pk_next] = (int)e->slot;
+      pk_next = -1;
+    } else if (e->kind == NISH_URING_DATA) {
+      int c = pk_slot_client[e->slot];
+      if (c < 0) return fail("bytes arrived on a slot with no client");
+      for (int b = 0; b < e->res; b++)
+        if (e->data[b] != pk_byte(c, pk_got[c] + b)) {
+          fprintf(stderr, "uring-test: client %d's byte %d arrived out of order\n", c, pk_got[c] + b);
+          return 1;
+        }
+      pk_got[c] += e->res;
+    } else {
+      fprintf(stderr, "uring-test: an event of kind %d where only accepts and bytes were due\n", (int)e->kind);
+      return 1;
+    }
+  }
+  return 0;
+}
+
+static int pk_send(int fd, int client) {
+  uint8_t out[PK_BYTES];
+  for (int i = 0; i < PK_BYTES; i++) out[i] = pk_byte(client, pk_got[client] + i);
+  return write(fd, out, PK_BYTES) == PK_BYTES ? 0 : fail("client write");
+}
+
+/* `parked`: one ring of 32 slots and four 256-byte buffers, under 32
+ * clients that each send 8 KiB at once, twice. Recvs run out of buffers
+ * and park; each wait wakes at most four of them, the oldest first, and
+ * every client's bytes arrive whole and in order (NURING-61). The FIFO must
+ * outgrow the buffers, so a wait that woke every parked recv at once fails.
+ * In the second round the newest parked slot is closed and its slot taken
+ * by a new client while its entry is still on the FIFO: the entry keeps its
+ * place, the FIFO holds the slot once, the entry costs no wake unless the
+ * new connection is parked too, and its bytes arrive whole. */
+static int parked(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(60);
+  int l = socket(AF_INET, SOCK_STREAM, 0);
+  struct sockaddr_in a = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
+  socklen_t al = sizeof a;
+  if (l < 0 || bind(l, (struct sockaddr *)&a, sizeof a) != 0 || listen(l, 64) != 0 ||
+      getsockname(l, (struct sockaddr *)&a, &al) != 0)
+    return fail("listener");
+  struct nish_uring_set *s;
+  struct nish_uring_opts o = {PK_CLIENTS, 1, 0, 0, PK_BUFS, 256, 0};
+  int rc = nish_uring_open(&s, l, &o);
+  if (rc < 0) {
+    fprintf(stderr, "uring-test: open answered %d\n", rc);
+    return 1;
+  }
+  int fds[PK_CLIENTS + 1];
+  for (int i = 0; i < PK_CLIENTS; i++) pk_slot_client[i] = -1;
+  /* Connect one at a time, so each accept names its client. */
+  for (int c = 0; c < PK_CLIENTS; c++) {
+    fds[c] = socket(AF_INET, SOCK_STREAM, 0);
+    if (fds[c] < 0 || connect(fds[c], (struct sockaddr *)&a, sizeof a) != 0) return fail("client connect");
+    pk_next = c;
+    for (long long deadline = now_ms() + 5000; pk_next >= 0;) {
+      if (now_ms() > deadline) return fail("a client was never accepted");
+      if (pk_pump(s, -1) != 0) return 1;
+    }
+  }
+  for (int round = 0; round < 2; round++) {
+    for (int c = 0; c < PK_CLIENTS; c++)
+      if (fds[c] >= 0 && pk_send(fds[c], c) != 0) return 1;
+    int closed = -1, want = 0;
+    long long deadline = now_ms() + 20000;
+    for (;;) {
+      if (now_ms() > deadline) return fail("the clients' bytes never all arrived");
+      if (pk_pump(s, closed) != 0) return 1;
+      struct ur_ring *r = s->rings[0];
+      if (round == 1 && closed < 0 && r->nparked >= 2) {
+        /* The newest parked slot: the FIFO reaches it after the waits below
+         * have reused it. */
+        uint32_t at = (r->phead + r->nparked - 1) % r->pcap;
+        closed = (int)r->parked[at];
+        int c = pk_slot_client[closed];
+        while ((rc = nish_uring_close(s, 0, (uint32_t)closed)) == -EAGAIN)
+          if (pk_pump(s, closed) != 0) return 1;
+        if (rc != 0) return fail("the close of a parked slot was refused");
+        if (!(r->sl[closed].st & ST_PARKED)) return fail("a close took a parked slot off the FIFO's marks");
+        close(fds[c]);
+        fds[c] = -1;
+        pk_slot_client[closed] = -1;
+        pk_got[c] = PK_BYTES * 2;
+        fds[PK_CLIENTS] = socket(AF_INET, SOCK_STREAM, 0);
+        if (fds[PK_CLIENTS] < 0 || connect(fds[PK_CLIENTS], (struct sockaddr *)&a, sizeof a) != 0)
+          return fail("client connect");
+        pk_next = PK_CLIENTS;
+        while (pk_next >= 0) {
+          if (now_ms() > deadline) return fail("the new client was never accepted");
+          if (pk_pump(s, closed) != 0) return 1;
+        }
+        if (pk_client[PK_CLIENTS] != closed) return fail("the new client did not take the closed slot");
+        if (!(r->sl[closed].st & ST_PARKED)) return fail("the new client's accept took its slot off the FIFO's marks");
+        if (pk_send(fds[PK_CLIENTS], PK_CLIENTS) != 0) return 1;
+        want = PK_BYTES;
+      }
+      int done = r->nparked == 0 && (round == 0 || closed >= 0) && pk_got[PK_CLIENTS] == want;
+      for (int c = 0; c < PK_CLIENTS; c++) done = done && pk_got[c] == PK_BYTES * (round + 1);
+      if (done) break;
+    }
+  }
+  struct nish_uring_stats st;
+  nish_uring_stats(s, &st);
+  printf("parked: peak %lld on the FIFO, %lld woken, %lld -ENOBUFS, at most %ld woken by one wait\n",
+         (long long)st.parked_peak, (long long)st.parked_rearms, (long long)st.nobufs_rearms, pk_woke_max);
+  if (st.nobufs_rearms == 0) return fail("four buffers never ran out");
+  if (st.parked_peak <= PK_BUFS) return fail("the FIFO never held more slots than the ring has buffers");
+  if (pk_woke_max == 0) return fail("no wait woke a parked recv");
+  nish_uring_destroy(s);
+  for (int c = 0; c <= PK_CLIENTS; c++)
+    if (fds[c] >= 0) close(fds[c]);
   close(l);
   return 0;
 }
@@ -2223,6 +2409,7 @@ int main(int argc, char **argv) {
   if (strcmp(argv[1], "shutpool") == 0) return shutpool();
   if (strcmp(argv[1], "bigsend") == 0) return bigsend();
   if (strcmp(argv[1], "netwrite") == 0) return netwrite();
+  if (strcmp(argv[1], "parked") == 0) return parked();
   static const struct mode modes[] = {
       {"beyond", {0, 8, 0, 0, 0, 0, 0}, 3000, 1024, 0, 64, 0, 0, 0},
       {"bound", {8, 1, 0, 0, 0, 0, 0}, 50, 0, 1, 64, 0, 0, 0},

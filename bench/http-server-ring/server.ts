@@ -5,6 +5,10 @@
 //
 //   GET /baseline11?a=<n>&b=<n>  the decimal sum a + b as text/plain, read
 //                                with `HttpServerRequest.query`
+//   POST /baseline11?a=<n>&b=<n> the same sum, the body read whole by the
+//                                façade and not looked at: an upload, as
+//                                loadgen -B sends, that takes more than one
+//                                of the ring's receive buffers
 //   anything else                404, or 405 with its Allow
 //
 // Usage: server <port> <slots> <ring> [<minEvents> <maxWaitUs>]. With <ring> 1 the listener is opened
@@ -101,6 +105,7 @@ export const main = (): i32 => {
   }
   const router = new Router(new RouterLimits())
   const BASELINE: i32 = router.add("GET", "/baseline11")
+  const UPLOAD: i32 = router.add("POST", "/baseline11")
   const limits = new HttpServerLimits()
   limits.requests = REQUESTS
   limits.minEvents = minEvents
@@ -115,7 +120,7 @@ export const main = (): i32 => {
     server.wait(WAIT_MS)
     while (server.ready()) {
       const r: HttpServerRequest = server.take()
-      if (r.route === BASELINE) {
+      if (r.route === BASELINE || r.route === UPLOAD) {
         const a: i32 = decimal(value, r.query("a", value))
         const b: i32 = decimal(value, r.query("b", value))
         server.send(r, 200, textPlain, body, 0, digits(a + b, body))

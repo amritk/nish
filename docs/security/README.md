@@ -553,9 +553,11 @@ the record that found it. The notes below the table name each such finding.
     pool explains at most about 6 MB of, is open and untested, and NURING-60
     (Low), a batch slice that overflowed into an unbounded `poll(2)`, is
     fixed. The Total moves by them: fixed +1 Low, open +1 Low. NURING-61
-    (Low), a watched batch window whose one-enter step did not end at the
-    signal's poll, was fixed before landing (a batch step's bound is the
-    caller's, past UR_SLEEP_MAX_MS, only unwatched): fixed +1 Low.
+    (Low), a wait that re-armed every recv the buffers had run out on at
+    once, is fixed. NURING-62 (Low), a watched batch window whose one-enter
+    step did not end at the signal's poll, was fixed before landing (a batch
+    step's bound is the caller's, past UR_SLEEP_MAX_MS, only unwatched):
+    fixed +1 Low.
 
 ## Fuzzed
 
