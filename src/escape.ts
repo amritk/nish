@@ -484,7 +484,8 @@ class EscapeAnalysis {
       if (
         local !== null &&
         (local.storage === STORAGE_LOCAL ||
-          (local.storage === STORAGE_PARAM && this.table.resultByValue(local.type)))
+          (local.storage === STORAGE_PARAM &&
+            this.table.passesResultByValue(local.type, this.sig.resultAbi(this.table))))
       ) {
         this.addRef(local, node)
       }
@@ -586,7 +587,8 @@ class EscapeAnalysis {
       if (g !== null && g.fillsParam >= 0) {
         this.fills.push(call)
       }
-      if (this.isPointerResult(callee.returnType)) {
+      const byValue = this.table.passesResultByValue(callee.returnType, callee.resultAbi(this.table))
+      if (!byValue && this.isPointerResult(callee.returnType)) {
         const site = new Site(call, false)
         // WP27 S3.2: a `string` from a `declare function` is copied into this
         // function's arena at the call (`emitForeignStringResult`), so it is
@@ -595,7 +597,7 @@ class EscapeAnalysis {
           site.callee = callee.name
         }
         this.sites.push(site)
-      } else if (this.table.resultByValue(callee.returnType)) {
+      } else if (byValue) {
         // WP17: a `Result` returned in a register is materialised by the
         // *caller*, so the call is an allocation site of this function like
         // `new C(...)` is: an entry-block alloca unless the pointer is handed
@@ -691,12 +693,20 @@ class EscapeAnalysis {
     }
   }
 
+  /**
+   * Whether a value of `type` is a pointer into the arena. For a `Result` it
+   * answers by type alone, so it is true of an all-scalar one too wide for
+   * the word: whether that one crosses a call by value depends on the
+   * callee's ABI (`passesResultByValue`), which a caller asks first, as
+   * `visitCall` does.
+   */
   isPointerResult(type: i32): boolean {
     const inner = this.table.stripNull(type)
     // A `Result` (WP16) is a pointer into the arena like the others, so a call
     // that answers one is an allocation site of its caller — unless WP17 packs
     // it into a register, in which case the callee allocated nothing and the
-    // caller's copy is its own (see the `resultByValue` arm of `visitCall`).
+    // caller's copy is its own (see the `byValue` arm of `visitCall`, which
+    // asks before this does).
     return (
       this.table.isStruct(inner) ||
       this.table.isArray(inner) ||
@@ -926,7 +936,7 @@ class EscapeAnalysis {
     if (
       callee !== null &&
       index < callee.paramTypes.length &&
-      this.table.resultByValue(callee.paramTypes[index])
+      this.table.passesResultByValue(callee.paramTypes[index], callee.resultAbi(this.table))
     ) {
       return new Outcome(FLOW_LOCAL, true, false)
     }
@@ -1555,7 +1565,7 @@ class EscapeAnalysis {
     const program = this.unit.program
     const callee = program.nodeCallees[node.id]
     if (callee !== null) {
-      return this.table.resultByValue(callee.returnType)
+      return this.table.passesResultByValue(callee.returnType, callee.resultAbi(this.table))
     }
     return isResultConstructorCall(program, this.table, node)
   }
@@ -1660,7 +1670,7 @@ class EscapeAnalysis {
     // removes).
     let p = 0
     while (p < this.sig.paramNames.length) {
-      if (this.table.resultByValue(this.sig.paramTypes[p])) {
+      if (this.table.passesResultByValue(this.sig.paramTypes[p], this.sig.resultAbi(this.table))) {
         const name = this.sig.paramNames[p]
         const v = this.paramLocal(name)
         let flow = FLOW_LOCAL
@@ -1867,7 +1877,10 @@ export const marksTailCall = (
   argTypes: i32[],
   facts: FactsTable
 ): boolean => {
-  if (table.resultByValue(callee.returnType) || reclaimsReturnedString(callee, facts)) {
+  if (
+    table.passesResultByValue(callee.returnType, callee.resultAbi(table)) ||
+    reclaimsReturnedString(callee, facts)
+  ) {
     return false
   }
   if (argTypes.length > callee.paramTypes.length) {
@@ -2020,7 +2033,7 @@ export const analyzeEscapes = (
     opts,
     unit.program.nodeTypes.length,
     sig,
-    table.resultByValue(sig.returnType)
+    table.passesResultByValue(sig.returnType, sig.resultAbi(table))
   )
   const body = sig.body()
   if (body === null) {
@@ -2290,7 +2303,7 @@ class PassWalk {
   answersInRegister(expr: Node): boolean {
     const e = unwrapParens(expr)
     const callee: FunctionSig | null = e.kind === NodeKind.Call ? this.unit.program.nodeCallees[e.id] : null
-    return callee !== null && this.table.resultByValue(callee.returnType)
+    return callee !== null && this.table.passesResultByValue(callee.returnType, callee.resultAbi(this.table))
   }
 
   /** A call of `callee` in the pass, at `node`. */
@@ -2496,7 +2509,14 @@ export const decideLoopScopes = (
   // A function that allocates nothing, itself or through a callee, has no
   // pass to reclaim and no loop the arena-loop diagnostic could name.
   if (body !== null && f.allocates) {
-    collectLoopScopes(unit, table, f, facts, table.resultByValue(sig.returnType), body)
+    collectLoopScopes(
+      unit,
+      table,
+      f,
+      facts,
+      table.passesResultByValue(sig.returnType, sig.resultAbi(table)),
+      body
+    )
   }
 }
 
@@ -2722,7 +2742,7 @@ const decideArenaBlock = (
   const scope = new LoopScope(block, block)
   const walk = new PassWalk(unit, table, facts, scope)
   walk.block = true
-  walk.returnsByValue = table.resultByValue(sig.returnType)
+  walk.returnsByValue = table.passesResultByValue(sig.returnType, sig.resultAbi(table))
   // Every declarator ahead of the statement's last `arena()` is disposed after
   // that arena releases: in `using a = arena(), s = scope(), b = arena()`, `b`
   // releases before `s` joins.

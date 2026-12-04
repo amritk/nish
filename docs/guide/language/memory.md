@@ -85,6 +85,15 @@ export const main = (): i32 => {
 This prints `270000 true`. A `let` assigned from itself, such as
 `r = n > 5 ? r : Ok(0)`, is the exception: its values stay in the arena.
 
+A `Result` whose payloads are both numbers, booleans or enums, such as a
+`Result<i64, i32>` or a `Result<f64, Code>`, never reaches the arena when a
+function returns it or takes it as a parameter, whichever module the function
+is in, `std/` included: it travels in registers. A long loop over a function
+such as `Cursor.nextRowid()` therefore keeps the arena flat without a
+`using a = arena()` block. Only a function exported to C or JavaScript
+(`--emit-header`, `--emit-napi`, a wasm module) hands such a `Result` over as a
+pointer.
+
 None of this changes what a program computes, only where its memory lives
 and when it is reused. Unlike in C or Rust:
 
