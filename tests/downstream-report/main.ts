@@ -115,6 +115,9 @@ const bytesHelpers = (): i32 => {
     return 1
   }
   setU32LE(b, 0, toU32(0x04030201))
+  if (b.length < 4) {
+    return 1
+  }
   const first = getU32LE(b, 0)
   if (b.length < 8) {
     return 1
