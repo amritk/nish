@@ -367,6 +367,8 @@ link of `tests/gfx/harness-stats.ts`, which the compiler refuses.
 | A draw of the harness and the HUD holds more than 0 and at most 536 arena bytes while it runs (`drawArenaBytes`), on Linux (lavapipe) and macOS (Metal): CI's gfx job runs the check on both, and 536 is the Linux figure | what the game and `hudDraw` make each draw; `demoFrame` and `demoFrameEnd` read `Arena.mark` inside the draw, before its scope frees them | "gfx: a draw of examples/gfx/demos/sprites.ts with the HUD shown holds more than 0 and at most 536 arena bytes between demoFrame and demoFrameEnd (drawArenaBytes)" |
 | A missing or out-of-range `--bench`, `--time`, `--frames`, `--size`, `--style` or `--cycle` value is refused (a flag, an empty string or NaN in its place is no number, and an infinity is past every range; `--bench` and `--time` outside 0 to 86400 seconds, `--frames` and `--cycle` outside 0 to 2147483647 or not whole, a `--size` side outside 1 to 16384, a `--style` not one of the six names, matched by case): a line on stderr, exit 2, nothing on stdout | `demoArgs`, and `main`'s exit in `examples/gfx/demos/sprites.ts` | "gfx: a malformed --bench, --time, --frames, --size, --style or --cycle value (NaN, empty, infinite, negative, past 86400 seconds, a flag, missing, 320X200, 0x0, a side past 16384, a style not named, a fraction of a draw) exits 2 with a line on stderr" |
 | A draw of `examples/gfx/demos/styles.ts` with the HUD shown holds more than 0 and at most 48 arena bytes while it runs, over 600 frames that switch style every 50 draws, and a frame leaves none behind, on Linux (lavapipe) and macOS (Metal): CI's gfx job runs the check on both, and 48 is the figure on both. A switch allocates nothing that outlives its draw | the chains' targets and shaders, made by `chainSetup` (`examples/gfx/demos/chain.ts`) in `App.setup`; `demoNextStyle` | "gfx: 600 frames of examples/gfx/demos/styles.ts --cycle 50 leave no arena bytes behind (allocsPerFrame 0) and a draw holds more than 0 and at most 48 arena bytes (drawArenaBytes)", and "gfx: a style switch in examples/gfx/demos/styles.ts that keeps a string in the frame holds more than 48 arena bytes a draw over 600 frames of --cycle 50" for the mutation |
+| A `--count` of `examples/gfx/demos/swarm.ts` outside 1 to 1048576 (`SWARM_MAX`, the length of every array `swarm-sim.ts` holds) or not whole, and a `--threads` but 1, is refused: a line on stderr, exit 2, nothing on stdout, before the GPU opens | `main` in `examples/gfx/demos/swarm.ts` | "gfx: a malformed --count or --threads value of examples/gfx/demos/swarm.ts (0, past 1048576, a fraction, NaN, empty, missing, --threads 2) exits 2 with one line on stderr and nothing on stdout" |
+| A draw of `examples/gfx/demos/swarm.ts` holds more than 0 and at most 48 arena bytes while it runs, over 300 frames that step 20000 boids live, and a frame leaves none behind: the camera and the batch are the draw's, and one `Sprite` is reused for every boid. A parallel step makes two transient arena allocations with net growth 0, freed by the step's `using` scope | the frame in `examples/gfx/demos/swarm.ts`; `swarmStep`'s scratch arena in `swarm-sim.ts` | "gfx: 300 frames of examples/gfx/demos/swarm.ts stepping 20000 boids live leave no arena bytes behind (allocsPerFrame 0) and a draw holds more than 0 and at most 48 arena bytes (drawArenaBytes)", and "gfx: a frame of examples/gfx/demos/swarm.ts that keeps a string holds more than 48 arena bytes a draw over 300 live frames" for the mutation |
 
 The `drawArenaBytes` row's mutation made `hudDraw` give the batch a new
 `Camera2D`: the camera outlives `hudDraw` in the draw's batch, the draw
@@ -586,6 +588,19 @@ nish/gfx's staging bounds hold: <rule>`, one for each of the 9 lines of
 checks ("gfx: examples/gfx/sprites.ts links natively", "gfx:
 examples/game-starter/native.ts links natively") also prove nish/gfx's panic
 sites.
+
+`tests/gfx/checks/swarm.js` adds the swarm demo's two rows in the [demo
+harness](#the-demo-harness-s12) section, and checks that hold its step to
+one answer: "gfx: bench/gfx-swarm/main.ts --scalar --threads 1 steps 2000
+boids 120 steps and prints their hash", then "gfx:
+examples/gfx/demos/swarm.ts stepped <mode> (<flags>) prints the hash
+bench/gfx-swarm/main.ts prints a lane at a time on one thread, for 2000
+boids and 120 steps", one for each of the 4 modes (scalar and SIMD, on one
+thread and on every core). "gfx: examples/gfx/demos/swarm.ts, 100000 boids
+at 320x180 and --time 4, reads back as tests/gfx/grids/swarm-riso.txt, its
+--bench line naming style riso" pins its picture, and "gfx:
+examples/gfx/demos/swarm.ts with one ink changed misses
+tests/gfx/grids/swarm-riso.txt" its mutation.
 
 `tests/gfx/checks/perf.js` and `tests/gfx/checks/bench.js` add the checks
 the [performance layer](#nishgfxs-performance-layer-s9) section names: `gfx:

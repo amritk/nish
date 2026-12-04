@@ -429,6 +429,39 @@ NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/styles.ts --
 ./styles --offscreen --frames 600 --cycle 50 --bench 0
 ```
 
+### The swarm demo
+
+`examples/gfx/demos/swarm.ts` steps a hundred thousand boids at 120 Hz on
+every core and draws them as paper cut-outs through the `riso` chain. The
+simulation is `examples/gfx/demos/swarm-sim.ts`: the boids are a struct of
+arrays, and a step sorts them into cells, then runs the neighbour kernel
+four lanes at a time with `nish:simd`, split across the cores with
+`parallelMapInto`. Each mode gives the same bits, so `--scalar` and
+`--threads 1` change only the speed.
+
+| Flag | What |
+| --- | --- |
+| `--count N` | Boids, a whole number from 1 to 1048576 (default 100000). |
+| `--threads 1` | Step on the calling thread only. |
+| `--scalar` | Step a lane at a time instead of four. |
+| `--no-draw` | Draw no boids, to time the step alone. |
+| `--grid` | As in `styles.ts`, print the last frame as a 16 by 9 grid. |
+
+A bad `--count` or `--threads` value prints one line to stderr and exits 2.
+After a run the demo prints `swarm count N steps N hash H`, a hash of every
+boid's place and velocity. A `SpriteBatch` holds at most `GFX_MAX_SPRITES`
+sprites, so a frame draws `min(count, GFX_MAX_SPRITES)` boids, spread evenly
+over the flock, in one instanced draw; the step moves them all.
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/swarm.ts --link swarm --profile speed
+./swarm --windowed
+./swarm --offscreen --count 20000 --frames 300 --bench 0
+```
+
+`bench/gfx-swarm/run.mjs` times the step with nothing drawn, against a C
+copy of the same loop, and needs no GPU (`bench/README.md`).
+
 ## In a browser
 
 Compiled for `wasm32`, the same file runs in a page under `nish/page/gfx`,

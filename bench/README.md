@@ -3303,9 +3303,10 @@ in is in parentheses.
 ## Games: nish/gfx
 
 Two programs time `nish/gfx` (WP89 S9) on the gfx job's software GPU,
-lavapipe. `tests/gfx/checks/bench.js` runs each once in `node tests/run.js gfx`
-and pins the budgets below; neither is part of the instruction suite, which
-has no GPU. Both need SDL3 and wgpu-native (`sh scripts/fetch-gfx.sh`) and
+lavapipe, and a third (WP89 S16) times a demo's simulation with no GPU.
+`tests/gfx/checks/bench.js` runs the first two once each in
+`node tests/run.js gfx` and pins the budgets below; neither is part of the
+instruction suite, which has no GPU. Both need SDL3 and wgpu-native (`sh scripts/fetch-gfx.sh`) and
 exit 77 when no GPU adapter answers.
 
 - `gfx-sprites/`: 10,000 sprites a frame through a `SpriteBatch`, offscreen,
@@ -3328,6 +3329,19 @@ exit 77 when no GPU adapter answers.
   seconds, each latency at most 100 ms. Measured, three runs: 0 ms of CPU
   (the kernel counts in 10 ms ticks), input to frame 2.14 to 2.34 ms,
   `requestRedraw()` to frame 0.57 to 1.15 ms.
+- `gfx-swarm/`: the swarm demo's step (WP89 S16,
+  `examples/gfx/demos/swarm-sim.ts`) with nothing drawn, so no GPU is
+  needed, timed in five ways at 25,000, 100,000, 250,000 and 1,000,000 boids
+  (`node bench/gfx-swarm/run.mjs [--runs N] [--steps N] [--sizes N,...]`):
+  the Nish step a lane at a time on one thread, four lanes at a time with
+  `nish:simd` on one thread and on every core through `parallelMapInto`, and
+  `step.c`, a loop this bench wrote as its C twin, built with clang at
+  `-O3 -ffp-contract=off` on one thread and with pthreads on every core. The
+  table is each way's median milliseconds a step. Every way must print the
+  scalar one-thread run's hash at its size, or the run exits 1. It is not
+  pinned by a budget. The instruction suite's `gfx-swarm` row
+  (`bench/instructions.json`) counts seeding 10,000 boids and one SIMD step
+  of them on one thread.
 
 ## Other files
 

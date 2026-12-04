@@ -895,6 +895,49 @@ harness uses. Its six styles, each original WGSL:
   and Metal, with or without switching), against a build whose switch keeps a string
   in the frame, which must hold more.
 
+## 14. The swarm demo (S16)
+
+`examples/gfx/demos/swarm.ts` steps a hundred thousand boids at 120 Hz and
+draws them as paper cut-outs through the `riso` chain of §13. The
+simulation is `examples/gfx/demos/swarm-sim.ts`, which the demo and
+`bench/gfx-swarm/main.ts` share: the boids are a struct of arrays, and a
+step sorts them into cells by a counting sort, runs the neighbour kernel
+(separation, alignment and cohesion within a radius of 1), then moves
+every boid.
+
+- **The modes.** The kernel runs four lanes at a time with `nish:simd` or
+  a lane at a time (`--scalar`), on every core through `parallelMapInto`
+  or on the calling thread (`--threads 1`). Every mode answers the same
+  bits: after a run the demo prints `swarm count N steps N hash H`, and the
+  checks hold all four modes to the hash the bench prints a lane at a time
+  on one thread.
+- **The draw.** One texture, a cut-out `main` adds before the run, so one
+  `SpriteBatch` and one instanced draw, each boid at its place between the
+  last two steps, turned to its heading and inked by it among the riso
+  chain's three spot inks. A batch holds `GFX_MAX_SPRITES` sprites, so a
+  frame draws `min(count, GFX_MAX_SPRITES)` boids spread evenly over the
+  ids, the same boids every frame; the step moves all of them. The drawn
+  count is one constant, set in `main` after the flags are read.
+- **Allocation.** A frame allocates nothing that outlives it: the camera
+  and the batch are the frame's arena, freed when the draw returns
+  (`allocsPerFrame` 0, `drawArenaBytes` 48 on lavapipe), and one `Sprite`
+  is reused for every boid. A parallel step makes two transient arena
+  allocations with net growth 0, the places and answers arrays
+  `parallelMapInto` reads and writes, freed by the step's `using` scope.
+- **The bench.** `bench/gfx-swarm/` times a step five ways: scalar and
+  SIMD on one thread, SIMD on every core, and a C twin, a loop the bench
+  wrote, built with `-O3 -ffp-contract=off` on one thread and on pthreads.
+  `run.mjs` exits 1 when a way's hash differs from the scalar one-thread
+  run's at its size. Its instruction count is the
+  `gfx-swarm` row of `bench/instructions.json`.
+- **The checks.** `tests/gfx/checks/swarm.js`: 100000 boids at 320x180 and
+  `--time 4`, read back as a 16 by 9 grid and matched within 3 a channel
+  against `tests/gfx/grids/swarm-riso.txt`, against a build with one ink
+  changed, which must miss it; the hash of 2000 boids after 120 steps in
+  each of the four modes against the bench's; and 300 live frames of 20000
+  boids, which must leave no arena bytes behind and hold at most 48 a draw,
+  against a build whose frame keeps a string, which must hold more.
+
 ## Stages
 
 | Stage | What |
@@ -913,3 +956,4 @@ harness uses. Its six styles, each original WGSL:
 | S12 | `examples/gfx/demos/`: the demo harness, its `--bench` line and the HUD; `frameScale`, `framePresentMode`, `frameRefreshHz`, `frameTimeMs`, `adapterName` and `stopApp` (§11). |
 | S12b | `std/gfx/pass.ts`: a game's own WGSL passes into the scene and a post chain into the surface, replayed natively and on a page (§12). |
 | S13 | `examples/gfx/demos/chain.ts` and `styles.ts`: six style chains over a test scene on `std/gfx/pass.ts`, `--style`, `--cycle` and Tab, and the `style` and `chainGpuMs` fields of the `--bench` line (§13). |
+| S16 | `examples/gfx/demos/swarm.ts` and `swarm-sim.ts`: a hundred thousand boids stepped on every core with `nish:simd`, drawn as cut-outs through the riso chain, and `bench/gfx-swarm` against a C twin (§14). |
