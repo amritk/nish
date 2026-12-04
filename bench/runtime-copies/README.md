@@ -225,7 +225,8 @@ buffer when the completion was dispatched, then from there into the caller's
 array by `netRead`. A receive of at least 1,024 bytes that arrives while the
 connection's receive queue is empty now stays in the provided buffer as a
 view (`nish_uring_keep`), and `netRead` copies it once, straight into the
-caller's array, then gives the buffer back (`nish_uring_give`). A smaller
+caller's array, then gives the buffer back (`nish_uring_give`) once its
+last byte is read. A smaller
 receive, or one behind queued bytes, is copied as before, so the order of the
 bytes never changes. A set holds at most 512 views and a ring keeps at most
 half its buffers. The views still unread when the program next waits are
@@ -276,8 +277,12 @@ sha_ni. Ubuntu clang 18.
 | `epoll-65536` | 11,293.2 (10,858.0–12,918.8) | 11,024.6 (10,808.8–11,803.2) | −2.4% | ±2.5%, ±0.4% |
 
 `ring-65536` is 4.1% faster: outside both nish's ±0.5% band and base's ±3.8%,
-the latter by 0.3 points. The other three move inside a band. An earlier run of the same
-build measured `ring-65536` at 27,125 against 29,122, 6.9% faster.
+the latter by 0.3 points. `epoll-100` reads 12.6% faster, outside both its
+bands too, on a path the change moves by 4 instructions and takes no view on:
+its base column has the widest band of the table (±10.2%), so that row
+measures this container's noise, not the change. `ring-100` and
+`epoll-65536` move inside a band. An earlier run of the same build measured
+`ring-65536` at 27,125 against 29,122, 7.4% faster.
 
 `bench/http-server-ring --quick` (102-byte responses, so no view is taken)
 moved only inside its bands against base, which reach 19%.
