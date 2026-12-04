@@ -8,6 +8,9 @@
  *                           cache-timing attack reads the key
  *   nish_aes_leaky_branch   a loop that stops at the first zero byte of the
  *                           data: a branch on a secret
+ *   nish_aes_leaky_callee   the same loop in a `noinline` callee, as
+ *                           runtime-sha256.c's AVX2 block is one: a branch on
+ *                           a secret inside a callee's loop
  */
 #include <stdint.h>
 
@@ -29,4 +32,15 @@ void nish_aes_leaky_branch(const nish_array *rk, int32_t rounds, const nish_arra
   (void)rk;
   (void)rounds;
   for (int32_t i = 0; i < length && src->data[i] != 0; i++) dst->data[i] = src->data[i];
+}
+
+static __attribute__((noinline)) void leaky_copy_to_zero(const char *src, char *dst, int32_t length) {
+  for (int32_t i = 0; i < length && src[i] != 0; i++) dst[i] = src[i];
+}
+
+void nish_aes_leaky_callee(const nish_array *rk, int32_t rounds, const nish_array *src, nish_array *dst,
+                           int32_t length) {
+  (void)rk;
+  (void)rounds;
+  leaky_copy_to_zero(src->data, dst->data, length);
 }

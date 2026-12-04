@@ -21872,8 +21872,8 @@ if (dealtHere("runtimeChecks")) {
         ["hupheld", "a slot whose recv a reset ended, held and let go, arms nothing and reports no second hangup (NURING-27)"],
         ["direct", "a direct wait on the ring (IORING_ENTER_EXT_ARG) sleeps its bound idle, ends early on its minimum, waits the bound out short of it, answers a watched pipe by POLL_ADD, does not sleep while that answer is untaken, and a ring without EXT_ARG is refused it (NURING-45)"],
         ["direct_rings", "a set of several rings takes the direct wait only while busy, sleeps in its first ring for at most the busy bound, goes back to its descriptor once a sleep finds nothing, and still takes a byte that arrives on its second ring alone (NURING-55)"],
-        ["reserve", "a reserve makes the rings for its connections up front with their buffers and slot records resident, refuses a count past rings_max with nothing made, takes a prefault's EINVAL as done, answers a prefault's ENOMEM after it made a second ring with that ring kept, and takes the one ring of a --sandbox pool and answers -ENOSPC with that ring kept, keeps the direct wait of a set with one ring in use, and a burst fills the reserved rings in order and makes none (NURING-61)"],
-        ["netreserve", "runtime-net.c's reserve of 8,193 connections answers -24 with the ring it made kept when two descriptors are left, -12 with the ring it made kept when a connection table cannot be had, then makes three rings of 4,096 slots with buffers, slot records, parked and send lists resident, makes and writes one connection table a ring, and makes none again for rings that have one (NURING-61)"],
+        ["reserve", "a reserve makes the rings for its connections up front with their buffers and slot records resident, refuses a count past rings_max with nothing made, takes a prefault's EINVAL as done, answers a prefault's ENOMEM after it made a second ring with that ring kept, and takes the one ring of a --sandbox pool and answers -ENOSPC with that ring kept, keeps the direct wait of a set with one ring in use, and a burst fills the reserved rings in order and makes none (NURING-62)"],
+        ["netreserve", "runtime-net.c's reserve of 8,193 connections answers -24 with the ring it made kept when two descriptors are left, -12 with the ring it made kept when a connection table cannot be had, then makes three rings of 4,096 slots with buffers, slot records, parked and send lists resident, makes and writes one connection table a ring, and makes none again for rings that have one (NURING-62)"],
         ["shutclose", "a close waits for its slot's shutdown, which io-wq resolves late, so the slot's next connection reads no end of the stream (NURING-39)"],
         ["closesend", "a close cancels its slot's send in flight by the send's tag, not the slot's descriptor, so a peer that stopped reading still reaches the end of the stream"],
         ["listeners", "a set given a second listener keeps accepts in flight on both and takes clients waiting on either, and holds at most eight (NURING-57)"],
@@ -21882,7 +21882,8 @@ if (dealtHere("runtimeChecks")) {
         ["taskrun", "a burst of 100 queued on one ring is taken by one wait, entering again while IORING_SQ_TASKRUN is up"],
         ["taskrun1", "the same burst with taskrun_worth 1, entering again while any entry reaps a completion, is taken by one wait too"],
         ["overflow", "a CQ of 8 under 256 clients overflows and is drained"],
-        ["nobufs", "a recv that runs out of provided buffers is re-armed, not closed"],
+        ["nobufs", "a recv that runs out of provided buffers is parked and woken again, not closed"],
+        ["parked", "a recv out of buffers is parked on a FIFO, each wait wakes at most as many as the ring has buffers free, oldest first, with each connection's bytes in order, and a slot closed and reused while parked stays on it once (NURING-61)"],
         ["short", "an 8 MiB send the kernel takes short arrives whole and in order"],
         ["reset", "a send the peer resets fails once as SEND_FAILED, and its record is freed once"],
         ["coalesce", "a head+body response and three back-to-back writes each leave as one SEND (NURING-40)"],
@@ -23025,6 +23026,11 @@ if (dealtHere("simd")) {
   const cpuHasSha =
     (process.arch === "x64" && cpuFeatures.has("sha_ni") && cpuFeatures.has("sse4_1") && cpuFeatures.has("ssse3")) ||
     (process.arch === "arm64" && cpuFeatures.has("sha2"))
+  /** Whether /proc/cpuinfo names the instructions runtime-sha256.c's AVX2 body runs on. */
+  const cpuHasShaAvx2 =
+    process.arch === "x64" && cpuFeatures.has("avx2") && cpuFeatures.has("bmi1") && cpuFeatures.has("bmi2")
+  /** Whether a program with NISH_SHA256 unset should call runtime-sha256.c's kernel, on either body. */
+  const cpuRunsShaKernel = cpuHasSha || cpuHasShaAvx2
   /** The modules of tests/link/<program>, or of `source`, compiled into a directory of their own, or none with the reason. */
   const compileLinkModules = (program, dir, flags, source = path.join("tests", "link", program, "main.ts")) => {
     const r = spawnNish([source, "-o", `${dir}${path.sep}`, ...flags], {
@@ -23121,24 +23127,28 @@ if (dealtHere("simd")) {
     }
 
     // runtime/runtime-sha256.c runs SHA-256's block on SHA-NI or the ARMv8 SHA-256
-    // instructions, in place of std/crypto/sha256.ts's `sha256Compress`, by what the CPU
-    // has. tests/simd/sha256.c includes the file and holds the kernel to FIPS 180-4's
-    // block function written out word by word -- NIST's digests first, then 20,000
-    // seeded blocks at random offsets and the guard's every edge -- and checks
+    // instructions, or on AVX2 and BMI2 on an x86-64 without SHA-NI, in place of
+    // std/crypto/sha256.ts's `sha256Compress`, by what the CPU has. tests/simd/sha256.c
+    // includes the file and holds each body this CPU runs to FIPS 180-4's block
+    // function written out word by word -- NIST's digests first, then 20,000 seeded
+    // blocks at random offsets and the guard's every edge -- and checks
     // `nish_sha256_hw` under each `NISH_SHA256`. As with AES, /proc/cpuinfo's word
-    // decides whether the line must name the path.
+    // decides whether the line must name each path.
     const shaSaid = agree(`sha256 native ${process.arch}`, [], path.join(simdDir, "sha256"), native, "tests/simd/sha256.c")
     const wantSha = cpuHasSha ? (process.arch === "x64" ? "sha-ni" : "armv8-sha2") : null
+    /** Whether the summary line names `name` among the paths it ran, before any SKIPPED note. */
+    const shaRanPath = (name) => new RegExp(`cases agree across (?:[\\w-]+ and )*${name}(?: and [\\w-]+)*[ ;]`).test(shaSaid)
     if (wantSha === null) {
       skip(
         `simd: sha256: /proc/cpuinfo names no SHA-256 instructions for ${process.platform}-${process.arch}, so no kernel path is required to run`
       )
     } else {
-      check(
-        `simd: sha256 ran the ${wantSha} path, which /proc/cpuinfo says this CPU has`,
-        new RegExp(`cases agree across ${wantSha};`).test(shaSaid),
-        shaSaid
-      )
+      check(`simd: sha256 ran the ${wantSha} path, which /proc/cpuinfo says this CPU has`, shaRanPath(wantSha), shaSaid)
+    }
+    if (process.arch === "x64" && !cpuHasShaAvx2) {
+      skip(`simd: sha256: /proc/cpuinfo names no AVX2 and BMI2 for ${process.platform}-x64, so the avx2 path is not required to run`)
+    } else if (process.arch === "x64") {
+      check(`simd: sha256 ran the avx2 path, which /proc/cpuinfo says this CPU has`, shaRanPath("avx2"), shaSaid)
     }
 
     // WP38 S10: runtime/runtime-chacha20.c runs ChaCha20's keystream eight blocks at
@@ -24036,7 +24046,7 @@ if (dealtHere("simd")) {
   // The constant-time reading of runtime/runtime-aes.c and runtime-sha256.c
   // (tests/ct-asm-runtime.js): every kernel function's `clang -O2` assembly, for x86-64
   // and aarch64, holds no branch on a secret, no call, no load or store at a secret
-  // address and no divide of one, and reads at least one loop branch; tests/simd/aes-leaky.c's two leaks are each refused.
+  // address and no divide of one, and reads at least one loop branch, a callee's loops with their labels; tests/simd/aes-leaky.c's three leaks are each refused.
   if (!only || "ct_asm constant time assembly runtime-aes runtime-sha256".includes(only)) {
     if (!HAS_CLANG) {
       skip("ct_asm: no clang to compile runtime-aes.c and runtime-sha256.c to assembly")
@@ -24603,7 +24613,15 @@ if (dealtHere("simd")) {
           `--- NISH_SHA256 unset (exit ${hw.status})\n${hw.stdout}${hw.stderr}--- NISH_SHA256=soft (exit ${soft.status})\n${soft.stdout}${soft.stderr}`
         )
         check(`sha256 kernel: ${program} under NISH_SHA256=soft calls no kernel`, calls(soft) === 0, soft.stderr)
-        if (cpuHasSha) {
+        if (cpuHasShaAvx2) {
+          const avx2 = spawnSync(exe, [], { encoding: "utf8", env: { ...unset, NISH_SHA256: "avx2" } })
+          check(
+            `sha256 kernel: ${program} under NISH_SHA256=avx2 calls the kernel and prints its expected.out`,
+            avx2.status === 0 && avx2.stdout === want && (calls(avx2) ?? 0) > 0,
+            `exit ${avx2.status}\n${avx2.stdout}${avx2.stderr}`
+          )
+        }
+        if (cpuRunsShaKernel) {
           check(
             `sha256 kernel: ${program} with NISH_SHA256 unset calls the kernel, which /proc/cpuinfo says this CPU runs`,
             (calls(hw) ?? 0) > 0,
@@ -24611,7 +24629,7 @@ if (dealtHere("simd")) {
           )
         } else {
           check(
-            `sha256 kernel: ${program} with NISH_SHA256 unset calls no kernel on a CPU /proc/cpuinfo names no SHA-256 instructions for`,
+            `sha256 kernel: ${program} with NISH_SHA256 unset calls no kernel on a CPU /proc/cpuinfo names neither SHA-256 instructions nor AVX2 and BMI2 for`,
             calls(hw) === 0,
             hw.stderr
           )
@@ -24847,8 +24865,9 @@ if (dealtHere("simd")) {
         for (const [mode, want] of Object.entries(wants)) {
           const expectedLines = `${want(rng()).join("\n")}\n`
           for (const { setting, env, kernel } of [
-            { setting: "unset", env: unset, kernel: cpuHasSha },
+            { setting: "unset", env: unset, kernel: cpuRunsShaKernel },
             { setting: "soft", env: { ...unset, NISH_SHA256: "soft" }, kernel: false },
+            ...(cpuHasShaAvx2 ? [{ setting: "avx2", env: { ...unset, NISH_SHA256: "avx2" }, kernel: true }] : []),
           ]) {
             const r = spawnSync(diffExe, [mode], { encoding: "utf8", env, maxBuffer: 1 << 26 })
             const n = calls(r)
@@ -39718,7 +39737,7 @@ if (!only || "net_fd_limit".includes(only)) {
 // netRead answers the reset, and netWrite must then answer an errno
 // (NURING-23); `reserve.ts` reserves rings for 3,000 connections under a
 // limit of 1,024 before it accepts, and the burst must make no ring past them
-// (NURING-61); `transient.ts` runs under `ulimit -n 32` with one
+// (NURING-62); `transient.ts` runs under `ulimit -n 32` with one
 // descriptor free, so the io_uring probe answers -24, and netRingState() must
 // stay 0 and the next ring listen open rings (NURING-20), and with rings open
 // a later set whose open answers -24 must fall back to descriptors
@@ -39882,16 +39901,17 @@ server.on("exit", (code, sig) => {
       } else {
         const line = (why, run = on) => {
           const m = new RegExp(
-            `^uring-stats ${why} port=\\d+ sends=(\\d+) pool_new=(\\d+) pool_held=(\\d+) pool_cached=(\\d+) live=(\\d+) slots=(\\d+) enters=(\\d+) windows=(\\d+) window_waits=(\\d+)$`,
+            `^uring-stats ${why} port=\\d+ sends=(\\d+) pool_new=(\\d+) pool_held=(\\d+) pool_cached=(\\d+) live=(\\d+) slots=(\\d+) enters=(\\d+) windows=(\\d+) window_waits=(\\d+) nobufs=(\\d+) parked=(\\d+) parked_peak=(\\d+) parked_rearms=(\\d+)$`,
             "m"
           ).exec(run?.err ?? "")
           return m === null ? null : m.slice(1).map(Number)
         }
         const sig = line("signal")
         const end = line("close")
-        // [sends, pool_new, pool_held, pool_cached, live, slots, enters, windows, window_waits]
+        // [sends, pool_new, pool_held, pool_cached, live, slots, enters, windows, window_waits,
+        //  nobufs, parked, parked_peak, parked_rearms]
         check(
-          "net_ring: NISH_URING_STATS=1 prints a ring set's sends, pool buffers, live slots, slots, enters and batch windows on SIGUSR1 and at the listener's close",
+          "net_ring: NISH_URING_STATS=1 prints a ring set's sends, pool buffers, live slots, slots, enters, batch windows and parked recvs on SIGUSR1 and at the listener's close",
           on !== null &&
             on.why === "exit 0" &&
             sig !== null &&
@@ -39909,7 +39929,11 @@ server.on("exit", (code, sig) => {
             sig[6] >= 1 &&
             end[6] >= sig[6] &&
             end[7] >= sig[7] &&
-            end[8] >= sig[8],
+            end[8] >= sig[8] &&
+            end[9] >= sig[9] &&
+            end[10] <= end[11] &&
+            end[11] >= sig[11] &&
+            end[12] >= sig[12],
           on === null ? `does not compile and link\n${shown(b.c)}` : `${on.why}\nstdout: ${on.out}\nstderr: ${on.err}`
         )
         const off = drive("")
@@ -39958,12 +39982,12 @@ server.on("exit", (code, sig) => {
         return m !== null && Number(m[1]) < 1536
       }
     )
-    // NURING-61: NET_RING_RESERVE makes, before the first accept, the rings
+    // NURING-62: NET_RING_RESERVE makes, before the first accept, the rings
     // 3,000 connections need at 1,024 slots, and the burst then makes none.
     // Its refusals are pinned beside it: -22, -28 with no ring made, -95 for
     // a plain listener, a closed descriptor and a live slot, -9 for a dead one.
     ring(
-      "net_ring: NET_RING_RESERVE makes a listener's rings before the first accept, and 3,000 connections make no ring past them (NURING-61)",
+      "net_ring: NET_RING_RESERVE makes a listener's rings before the first accept, and 3,000 connections make no ring past them (NURING-62)",
       "net_ring_reserve",
       "reserve.ts",
       1024,
@@ -40221,7 +40245,7 @@ server.on("exit", (code, sig) => {
     if (tk !== null && tk.status === 2) {
       skip(`${tkName}: the kernel refused rings`)
     } else {
-      const lines = [...(tk?.stderr ?? "").matchAll(/^uring-stats signal port=\d+ .* enters=(\d+) windows=(\d+) window_waits=(\d+)$/gm)].map((m) =>
+      const lines = [...(tk?.stderr ?? "").matchAll(/^uring-stats signal port=\d+ .* enters=(\d+) windows=(\d+) window_waits=(\d+) /gm)].map((m) =>
         m.slice(1).map(Number)
       )
       const [a, b] = lines.length === 2 ? lines : [null, null]
@@ -40247,7 +40271,7 @@ server.on("exit", (code, sig) => {
     if (uf !== null && uf.status === 2) {
       skip(`${ufName}: the kernel refused rings`)
     } else {
-      const lines = [...(uf?.stderr ?? "").matchAll(/^uring-stats signal port=\d+ .* windows=(\d+) window_waits=(\d+)$/gm)].map((m) =>
+      const lines = [...(uf?.stderr ?? "").matchAll(/^uring-stats signal port=\d+ .* windows=(\d+) window_waits=(\d+) /gm)].map((m) =>
         m.slice(1).map(Number)
       )
       const [a, b] = lines.length === 2 ? lines : [null, null]

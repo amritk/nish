@@ -661,12 +661,12 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * **13,632 bytes** on 2026-12-02 with clang 18.1.3 on linux-x64, 13,638 before, once
  * `nr_decode` drops its ring-index range test, which the layout makes unreachable
  * (NURING-54): `nr_decode` -6. The budget is unchanged, leaving 192.
- * **13,849 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 13,632 before, once a
- * ring listener may reserve its rings at startup, `NET_RING_RESERVE` (NURING-61; 13,824
- * to 14,080): `nish_net_set_option` +217, which takes option 6 on a ring listener and
- * inlines `nr_reserve`, the call to the ring layer and each reserved ring's connection
- * records allocated and written a page at a time. Raised to the next 256-byte boundary,
- * leaving 231.
+ * **13,891 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 13,669 on `main` before
+ * (`nr_stats_print` +45 there, NURING-61), once a ring listener may reserve its rings at
+ * startup, `NET_RING_RESERVE` (NURING-62; 13,824 to 14,080): `nish_net_set_option` +222,
+ * which takes option 6 on a ring listener and inlines `nr_reserve`, the call to the ring
+ * layer and each reserved ring's connection records allocated and written a page at a
+ * time. Raised to the next 256-byte boundary, leaving 189.
  */
 const NET_TEXT_BUDGET = 14080
 /**
@@ -734,8 +734,17 @@ const RUNTIME_AES_TEXT_BUDGET = 2816
  * that hashes carries no AES, and the rule is a new file with its own measured
  * ceiling, never a raised one. The budget is the next 256-byte boundary above the
  * measurement, as every ceiling here was set.
+ *
+ * Raised to **4,544 bytes** on 2026-12-04 with the same clang, for the AVX2 and BMI2
+ * block that x86-64 CPUs without SHA-NI run (Skylake-SP, Cascade Lake):
+ * `nish_sha256_block_avx2` 3,869 (64 rounds unrolled, as OpenSSL's and Intel's AVX2
+ * code are; the 16 rounds folded into a loop measured 2,497 bytes and 135.5 ns a
+ * block against 128), the guard and SHA-NI block 372, the resolver 211 (36 in
+ * `nish_sha256_hw` and 175 in the cold `nish_sha256_resolve` its first call takes, in
+ * `.text.unlikely`), the AVX2 CPU question 92. Only a program that hashes links the file, and only an x86-64
+ * build carries the AVX2 block.
  */
-const RUNTIME_SHA256_TEXT_BUDGET = 512
+const RUNTIME_SHA256_TEXT_BUDGET = 4608
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-chacha20.c`
  * -- ChaCha20's keystream on vectors (WP38 S10): `nish_chacha20_hw`, its CPUID and
@@ -1012,15 +1021,24 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * release reads one field: `ur_service` +42, the cap computed at the accept;
  * `ur_make_ring` +10, its first value; `nish_uring_close` +4; `ur_release` -31, the cap
  * it no longer computes. Raised to the next 256-byte boundary, leaving 251.
- * **11,109 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 10,757 before, once a
- * set may reserve its rings ahead of need (NURING-61; 11,008 to 11,264):
+ * **11,164 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 10,757 before, once a
+ * recv that ends with -ENOBUFS is parked on its ring's FIFO and each wait wakes at most
+ * as many of the oldest as the ring has buffers free, with one single-shot recv each
+ * (NURING-61; 11,008 to 11,264): `nish_uring_wait` +295, the free-buffer count over the
+ * CQ, the unpark loop and the single-shot recv inlined in it; `ur_park` +95, the push onto
+ * the FIFO; `nish_uring_stats` +53, the -ENOBUFS count, the queues' lengths summed over the
+ * rings and the longest's peak; `ur_make_ring` +7; `ur_arm` -31 and `ur_service` -12, the
+ * re-arm-all path they no longer take. It stays in this unit, where the rings live. The
+ * budget is the next 256-byte boundary, leaving 100.
+ * **11,516 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 11,164 before, once a
+ * set may reserve its rings ahead of need (NURING-62; 11,264 to 11,520):
  * `nish_uring_reserve` 221, which checks the count against `rings_max`, makes the rings
- * and faults each one's buffers and slot records in; `ur_prefault` 110, the
+ * and faults each one's buffers, slot records and parked FIFO in; `ur_prefault` 110, the
  * `MADV_POPULATE_WRITE` over a page-aligned range; `ur_top_up` +13 and
  * `nish_uring_open` +8, the count of rings in use kept beside the count made. Raised to
- * the next 256-byte boundary, leaving 155.
+ * the next 256-byte boundary, leaving 4.
  */
-const RUNTIME_URING_TEXT_BUDGET = 11264
+const RUNTIME_URING_TEXT_BUDGET = 11520
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-region.c`
  * -- the regions of docs/wp46-long-running-memory.md (stage 1, the runtime): the handle

@@ -1,5 +1,5 @@
 // A ring listener that reserves its rings at startup (NET_RING_RESERVE,
-// NURING-61). tests/run.js's `net_ring` section starts this program under a
+// NURING-62). tests/run.js's `net_ring` section starts this program under a
 // descriptor limit of 1,024, so each ring has 1,024 slots, and
 // `client.mjs` opens 3,000 connections in `echo` mode to the port it prints.
 // Before the first accept the program asks for -1 connections (-22, which
