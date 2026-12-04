@@ -41,6 +41,8 @@ const BENCH_FIELDS = {
   frameP99Ms: "number",
   cpuMsMedian: "number",
   gpuMsMedian: "object",
+  style: "string",
+  chainGpuMs: "object",
   scale: "number",
   allocsPerFrame: "number",
   drawArenaBytes: "number",
@@ -247,6 +249,11 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
     ran.stdout
   )
   check(
+    "gfx: the --bench line of examples/gfx/demos/sprites.ts, which declares no style chain, names style none and a null chainGpuMs",
+    line.style === "none" && line.chainGpuMs === null,
+    ran.stdout
+  )
+  check(
     "gfx: a frame of examples/gfx/demos/sprites.ts with the HUD shown leaves no arena bytes behind (allocsPerFrame 0)",
     line.allocsPerFrame === 0,
     ran.stdout
@@ -279,13 +286,26 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
     ["--size", "320X200"],
     ["--size", "0x0"],
     ["--size", "16385x10"],
+    ["--style", "bogus"],
+    ["--style", "NEON"],
+    ["--style"],
+    ["--cycle", "-1"],
+    ["--cycle", "2.5"],
+    ["--cycle", "2147483648"],
+    ["--cycle"],
+    ["--cycle", "NaN"],
+    ["--cycle", ""],
+    ["--cycle", "Infinity"],
+    ["--cycle", "--hud"],
+    ["--style", ""],
+    ["--style", "--hud"],
   ]
   const accepted = BAD_FLAGS.map((flags) => ({
     flags,
     run: spawnSync(exe, ["--offscreen", "--frames", "3", ...flags], { encoding: "utf8", timeout: 60000 }),
   })).filter(({ run }) => !(run.status === 2 && run.stdout === "" && run.stderr.trim().length > 0))
   check(
-    "gfx: a malformed --bench, --time, --frames or --size value (NaN, empty, infinite, negative, past 86400 seconds, a flag, missing, 320X200, 0x0, a side past 16384) exits 2 with a line on stderr",
+    "gfx: a malformed --bench, --time, --frames, --size, --style or --cycle value (NaN, empty, infinite, negative, past 86400 seconds, a flag, missing, 320X200, 0x0, a side past 16384, a style not named, a fraction of a draw) exits 2 with a line on stderr",
     accepted.length === 0,
     accepted.map(({ flags, run }) => `${flags.join(" ")}: ${shown(run)}`).join("\n")
   )

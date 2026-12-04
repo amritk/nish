@@ -41,11 +41,14 @@
 
 import { Emitter } from "./emit"
 import { emitPanicTail } from "./emit-builtins"
+import { errorTagConstant, FAILURE_TAG, structInfoOf } from "./emit-classes"
+import { emitEnumStringOf } from "./emit-strings"
 import { internalErrorFor } from "./ice"
 import { ResultLayout, resultLayout } from "./result"
 import { Node, NodeKind } from "./nodes"
 import { Options } from "./options"
 import { CheckedProgram } from "./program"
+import { FAILURE_SPECIFIER, stdModuleName } from "./std-modules"
 import {
   K_ARRAY,
   K_NULLABLE,
@@ -54,6 +57,7 @@ import {
   RESULT_PAYLOAD_SHIFT,
   T_BOOL,
   T_F32,
+  T_STRING,
   T_VOID,
   TypeTable,
 } from "./types"
@@ -632,9 +636,60 @@ const emitUnwrapOr = (emitter: Emitter, expr: Node, receiver: i32): string => {
 }
 
 /**
- * `r.expect(message)`: the message on stderr and exit 1, the same ending
- * `panic(message)` and an out-of-range index have. `nish_panic` is `noreturn`,
- * which is what makes the `unreachable` legal.
+ * Whether the error type `type` is `std/failure.ts`'s `Error` or a class
+ * that implements it (its `name` is a class tag, `markErrorTag`): an object
+ * whose first three words are its name, message and cause.
+ */
+const isErrorObject = (emitter: Emitter, type: i32): boolean => {
+  const table = emitter.table
+  if (!table.isStruct(type) || table.isNullable(type)) {
+    return false
+  }
+  const info = structInfoOf(emitter, type)
+  const name = info.field("name")
+  if (name !== null && name.errorClass !== null) {
+    return true
+  }
+  return (
+    info.instance === null &&
+    info.name === "Error" &&
+    info.origin.dependency === "" &&
+    info.origin.path === stdModuleName(FAILURE_SPECIFIER)
+  )
+}
+
+/**
+ * The `Err` arm of `r.expect(message)` (WP67 S4): `message: <error>` and a
+ * `caused by:` line per further link, through `nish_panic_chain`, for an
+ * error with a text (a `string` or a string enum) or an `Error` object; any
+ * other error type (a number) prints `message` alone, as before.
+ */
+const emitExpectPanic = (emitter: Emitter, layout: ResultLayout, object: string, message: string): void => {
+  const type = layout.errorType
+  const text = type === T_STRING || emitter.table.enumStrings(type) !== null
+  if (!text && !isErrorObject(emitter, type)) {
+    emitPanicTail(emitter, message)
+    return
+  }
+  const error = loadSlot(emitter, layout, object, layout.errorIndex, type)
+  // A text error has no link to walk, so it takes no `Failure` tag either.
+  let words = ""
+  if (text) {
+    const value = type === T_STRING ? error : emitEnumStringOf(emitter, type, error)
+    words = `i8* ${value}, i8* null, i8* null`
+  } else {
+    const head = emitter.fn.emitValue(`bitcast ${emitter.llvm(type)} ${error} to i8*`)
+    const tag = errorTagConstant(emitter, FAILURE_TAG, "Failure")
+    words = `i8* null, i8* ${head}, i8* ${tag}`
+  }
+  emitter.fn.emit(`call void ${emitter.useRuntime("nish_panic_chain")}(i8* ${message}, ${words})`)
+  emitter.fn.emit("unreachable")
+}
+
+/**
+ * `r.expect(message)`: on an `Err`, the message, the error and its causes on
+ * stderr and exit 1 (`emitExpectPanic`). The panic is `noreturn`, which is
+ * what makes the `unreachable` legal.
  */
 const emitExpect = (emitter: Emitter, expr: Node, receiver: i32): string => {
   declareResultTypes(emitter, receiver)
@@ -647,7 +702,7 @@ const emitExpect = (emitter: Emitter, expr: Node, receiver: i32): string => {
   emitter.fn.emit(`br i1 ${flag}, label %${okBlock.label}, label %${errBlock.label}`)
 
   emitter.fn.placeBlock(errBlock)
-  emitPanicTail(emitter, emitter.emitExpression(expr.children[1].children[0]))
+  emitExpectPanic(emitter, layout, object, emitter.emitExpression(expr.children[1].children[0]))
 
   emitter.fn.placeBlock(okBlock)
   if (!layout.hasValue) {

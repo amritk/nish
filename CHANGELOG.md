@@ -16,6 +16,95 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.56.0] - 2026-12-04
+
+### Added
+
+- checker: The class tag, context, timestamp and chain queries ([#2700](https://github.com/amritk/nish/pull/2700))
+- checker: WP67 S3 — render a cause chain (errorChain, errorText, toLogJson, toPublic) ([#2707](https://github.com/amritk/nish/pull/2707))
+- runtime: WP67 S4 — expect prints the error and every cause ([#2727](https://github.com/amritk/nish/pull/2727))
+
+### Fixed
+
+- runtime: Widen pollWaitBatch's slice sum and correct the batch window's records ([#2705](https://github.com/amritk/nish/pull/2705))
+- codegen: Store into an inline element where the right side left it ([#2706](https://github.com/amritk/nish/pull/2706))
+
+### Performance
+
+- runtime: One-compare cursor handle lookup and an inline index-rowid read ([#2690](https://github.com/amritk/nish/pull/2690))
+- interop: Read bench/sqlite and a contest-shaped feed with Cursor.withRecord ([#2695](https://github.com/amritk/nish/pull/2695))
+
+### Changed
+
+- interop: Make the gfx demo style chain a module every demo uses ([#2698](https://github.com/amritk/nish/pull/2698))
+
+### Documentation
+
+- Plan lazy HTTP/2 stream state for h2c by preface (WP39 G7) ([#2704](https://github.com/amritk/nish/pull/2704))
+- plan: Plan WP97, Nish in Vite apps and Vite-based frameworks ([#2725](https://github.com/amritk/nish/pull/2725))
+- Plan post-quantum key exchange in TLS and a 2048-bit RSA floor ([#2715](https://github.com/amritk/nish/pull/2715))
+
+### Tests
+
+- sqlite: Pin "no warning" for the SQLITE_OMIT_UTF16 opt-in build ([#2729](https://github.com/amritk/nish/pull/2729))
+
+
+## [0.55.0] - 2026-12-02
+
+### Breaking changes
+
+- std: WP88 S5 — http-get-json and the allow-panics markers ([#2629](https://github.com/amritk/nish/pull/2629))
+
+### Added
+
+- interop: WP71 S2f — baseline-h2 and baseline-h3 on 8443 ([#2620](https://github.com/amritk/nish/pull/2620))
+- interop: WP71 S2c — unary-grpc and unary-grpc-tls ([#2623](https://github.com/amritk/nish/pull/2623))
+- interop: WP71 S2d — static-h2 and static-h3 on 8443 ([#2624](https://github.com/amritk/nish/pull/2624))
+- checker: WP64 S2 — the global Temporal bound to nish/temporal ([#2626](https://github.com/amritk/nish/pull/2626))
+- interop: Nish/gfx dynamic resolution, present modes and frame benches ([#2625](https://github.com/amritk/nish/pull/2625))
+- std: The TZif and POSIX TZ zone reader with its security record ([#2627](https://github.com/amritk/nish/pull/2627))
+- interop: Std/gpu compute pipelines, dispatch and buffer readback ([#2631](https://github.com/amritk/nish/pull/2631))
+- interop: Add the gfx demo harness, HUD and bench line ([#2633](https://github.com/amritk/nish/pull/2633))
+- std: ZonedDateTime over UTC, offset and IANA zones (WP64 S3b) ([#2632](https://github.com/amritk/nish/pull/2632))
+- checker: Count the runtime's environment exits as panic sites, and declare the nish/gfx dynamic resolution, present modes and frame benches the reference refuses ([#2630](https://github.com/amritk/nish/pull/2630))
+- std: The local time zone and Temporal.Now ISO functions (WP64 S3c) ([#2669](https://github.com/amritk/nish/pull/2669))
+- checker: The Error base, the error-type rule and the Failure core ([#2619](https://github.com/amritk/nish/pull/2619))
+- runtime: Cursor.nextRowid and previousRowid — step and read the rowid in one call ([#2670](https://github.com/amritk/nish/pull/2670))
+- interop: Let a gfx app draw its own passes and post chain ([#2683](https://github.com/amritk/nish/pull/2683))
+- runtime: Cursor.withRecord reads a SQLite row's record in place ([#2688](https://github.com/amritk/nish/pull/2688))
+- runtime: PutDecimalI32 and putDecimalI64 in nish/bytes, used by JsonWriter ([#2686](https://github.com/amritk/nish/pull/2686))
+- interop: Add the gfx demo style chain ([#2692](https://github.com/amritk/nish/pull/2692))
+
+### Fixed
+
+- std: HTTP/3 frame, WebSocket, HPACK and QPACK window guards answer a code ([#2621](https://github.com/amritk/nish/pull/2621))
+- crypto: Refuse an HKDF-Expand-Label label outside ASCII ([#2661](https://github.com/amritk/nish/pull/2661))
+- std: OpenHttp3Server refuses a config its connections refuse ([#2660](https://github.com/amritk/nish/pull/2660))
+
+### Performance
+
+- std: WP88 S4 — dns, tls-tcp, Postgres and HTTP/3 receive windows proven ([#2628](https://github.com/amritk/nish/pull/2628))
+- runtime: Track the page cache's key bound off the fetch hit path ([#2662](https://github.com/amritk/nish/pull/2662))
+- runtime: Fuse nish_json_put_string's scan and copy, with an AVX2 walk for strings over 32 bytes ([#2665](https://github.com/amritk/nish/pull/2665))
+- runtime: Decode ring handles by shift and mask, and skip an empty CQ ([#2663](https://github.com/amritk/nish/pull/2663))
+- interop: Fewer page-cache fetches per cursor feed read ([#2672](https://github.com/amritk/nish/pull/2672))
+- bench: A C cursor twin for bench/sqlite ([`830416b`](https://github.com/amritk/nish/commit/830416b))
+
+### Documentation
+
+- Say in AI.md how Node finds the nish runtime for --emit-ts output ([#2636](https://github.com/amritk/nish/pull/2636))
+- plans: Fold the 2026-12-02 triage's loose issues into their plans ([#2659](https://github.com/amritk/nish/pull/2659))
+- security: Correct K1-10's hkdf.ts locations and wording ([#2671](https://github.com/amritk/nish/pull/2671))
+- runtime: Document SQLITE_OMIT_UTF16 as a tested opt-in ([#2666](https://github.com/amritk/nish/pull/2666))
+- interop: NextRowid as a general table-scan step, and name the walk bench's commit ([#2697](https://github.com/amritk/nish/pull/2697))
+
+### Tests
+
+- sqlite: Measure where Cursor.record's instructions go ([#2664](https://github.com/amritk/nish/pull/2664))
+- spec: Regenerate the vector contracts and tests with vector 0.7.0 ([#2684](https://github.com/amritk/nish/pull/2684))
+- self: Declare the HTTP/3 refused-config program's hkdf.ll, moved where HKDF-Expand-Label began to refuse an HKDF-Expand-Label label outside ASCII ([#2685](https://github.com/amritk/nish/pull/2685))
+
+
 ## [0.54.0] - 2026-12-01
 
 ### Breaking changes
@@ -2651,3 +2740,5 @@ file per release, and each release's notes and downloads are on the
 [0.52.0]: https://github.com/amritk/nish/releases/tag/v0.52.0
 [0.53.0]: https://github.com/amritk/nish/releases/tag/v0.53.0
 [0.54.0]: https://github.com/amritk/nish/releases/tag/v0.54.0
+[0.55.0]: https://github.com/amritk/nish/releases/tag/v0.55.0
+[0.56.0]: https://github.com/amritk/nish/releases/tag/v0.56.0

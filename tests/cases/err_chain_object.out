@@ -1,0 +1,6 @@
+NOT_FOUND: user missing (tests/cases/err_chain_object.ts:21:15)
+DbError: query failed
+ENOENT: no file (tests/cases/err_chain_object.ts:19:14)
+DbError: query failed
+caused by: ENOENT: no file (tests/cases/err_chain_object.ts:19:14)
+Error: bare

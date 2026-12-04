@@ -1,0 +1,648 @@
+{
+  "version": "0.55.0",
+  "date": "2026-12-02",
+  "tag": "v0.55.0",
+  "range": {
+    "from": "v0.54.0",
+    "to": "f27fb25d9"
+  },
+  "entries": [
+    {
+      "id": "wp71-s2f-baseline-h2-and-baseline-h3-on",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "WP71 S2f — baseline-h2 and baseline-h3 on 8443",
+      "body": "The HttpArena entry now serves /baseline2 on port 8443 over HTTP/2 on TLS\n(ALPN h2, through the nish/net/http-server façade's listenHttp2Tls) and\nover HTTP/3 (listenHttp3 on the same port's UDP), joining baseline-h2 and\nbaseline-h3. Both listeners use the RSA-2048 certificate and key HttpArena\nmounts at /certs, loaded once and shared with 8081's HTTP/1.1 listener.\nHTTP/3's connection-ID entropy is drawn with crypto.getRandomValues, and a\nfailed draw turns HTTP/3 off with a log line rather than ending the\nworker. With no /certs pair, 8081 and 8443 stay off and the plaintext\nprofiles are served as before. Once HTTP/3 is up, the façade adds\n`alt-svc: h3=\":8443\"; ma=86400` to every HTTP/1.1 answer and every\nHTTP/2-over-TLS answer; h2c and HTTP/3 answers go without it.\n\ntests/link/httparena_entry drives /baseline2 over HTTP/2 on TLS, checking\nTLS 1.3, its suite and h2, and over QUIC with a client offering h3 that\nrequires the server's Certificate to be exactly the RSA-2048 fixture leaf\nand its CertificateVerify to verify under that key.\n\nHttpArena's validate.sh was not run for these two profiles: the image's\npinned Nish 0.53.0 cannot build the entry since #2614 made\ncrypto.getRandomValues return a Result. Moving the pin to 0.54.0 and\nrunning validate.sh on every profile follow in the next WP71 stage.\n\nTests: tests/link/httparena_entry\nVerified: pr-adversary 1 round, CI green\nFixes #2312",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "6a8aff1"
+      ],
+      "pr": 2620,
+      "author": "Redis Stasa",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "wp71-s2c-unary-grpc-and-unary-grpc-tls",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "WP71 S2c — unary-grpc and unary-grpc-tls",
+      "body": "The HttpArena entry now answers BenchmarkService/GetSum through\nnish/net/grpc, joining unary-grpc-tls on 8443 (HTTP/2 on TLS) and\nunary-grpc on 8080, where listenHttp1's h2c opt-in takes a connection that\nopens with the HTTP/2 preface beside HTTP/1.1. GetSum reads two int32\noperands and answers their sum, OUT_OF_RANGE when it leaves int32 and\nINVALID_ARGUMENT on a malformed message. The image now runs two entry\nprocesses: one serving 8080 (HTTP/1.1 and h2c by preface), 8081 and 8443,\nand one serving h2c on 8082 alone, so baseline-h2c and json-h2c keep their\nport. h2c by preface gives every 8080 slot HTTP/2 stream state: with one\nworker holding 1,048,576 slots, the entry idles at about 1 GB of RSS\nagainst 148 MB with a separate h2c port.\n\nnish.dockerfile installs Nish 0.54.0, the first release whose\ncrypto.getRandomValues returns a Result, which the entry's database and\nHTTP/3 code need; 0.53.0 could not build the entry. HttpArena's\nvalidate.sh at 42feb9fe passed 94 checks and failed none over all 20\nprofiles, skipping baseline-h3, whose h2load-h3 image was not built.\n\ntests/link/httparena_entry calls GetSum over TLS, over h2c and over h2c by\npreface on a port shared with HTTP/1.1, checking the gRPC framing,\ncontent-type, the sum and grpc-status, a negative operand, malformed and\noversize requests, and a chunked POST split where POST and the preface\npart.\n\nTests: tests/link/httparena_entry\nVerified: pr-adversary 1 round, CI green\nFixes #2024",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "f146f67"
+      ],
+      "pr": 2623,
+      "author": "Redis Stasa",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "wp71-s2d-static-h2-and-static-h3-on",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "WP71 S2d — static-h2 and static-h3 on 8443",
+      "body": "The HttpArena entry now serves /data/static/ at /static/* through\nnish/net/static, joining static-h2 (HTTP/2 on TLS) and static-h3 (HTTP/3)\non 8443. A request that offers br or gzip gets the file's precompressed\n.br or .gz sibling with Content-Encoding and Vary: Accept-Encoding, br\nfirst on a tie, and the file itself otherwise. StaticFiles resolves every\npath under the static root with realpath, refusing dot segments, control\nbytes and anything that resolves outside it, so a traversal answers 404.\nIts cache follows the disk, as HttpArena's standard mode requires. The\nroute is on the router every listener shares, so 8080, 8081 and 8082 serve\nit too.\n\ntests/link/httparena_entry fetches static files over HTTP/2 on TLS and\nover HTTP/3, as identity with no Accept-Encoding, as gzip (decoded and\ncompared with the file) and as br, checks their content types, and checks\nthat a .. path out of the root answers 404. HttpArena's validate.sh at\n42feb9fe passed 105 checks and failed none across all 22 profiles with\nNish 0.54.0, HTTP/3 included.\n\nTests: tests/link/httparena_entry\nVerified: pr-adversary 1 round, CI green\nFixes #2025",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "94b88b9"
+      ],
+      "pr": 2624,
+      "author": "Redis Stasa",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "http-3-frame-websocket-hpack-and-qpack-window",
+      "type": "fix",
+      "scope": "std",
+      "breaking": false,
+      "title": "HTTP/3 frame, WebSocket, HPACK and QPACK window guards answer a code",
+      "body": "* fix(std): HTTP/3 frame, WebSocket, HPACK and QPACK window guards answer a code\n\nWIP: the window guards in std/net/http3-frame.ts, websocket.ts, hpack.ts and\nqpack.ts answer an error code (or false) for a window outside its buffer\ninstead of panicking; the link negatives now pin the answer.\n\nPart of #2599\nFixes #2617\n\n* docs(std): record the HTTP/3 frame, WebSocket, HPACK and QPACK window answers\n\nThe security records, the WebSocket guide page and the reference say a window\noutside its buffer is answered, not a panic; the panic ratchet drops the 17\nwindow sites. The #2617 branch of Http1TlsServer.next is recorded as proven\nunreachable: TlsRecordServer.read never answers more than it was asked for.\nThe Huffman window test now covers hpackHuffmanLength, hpackHuffmanEncode and\nHpackCursor too.\n\nTests: tests/link/net_hpack_bad_huffman_window, net_hpack_bad_window\n\n* test(self): regenerate the checked goldens for the net window answers\n\n* perf(std): check an HPACK block's window once, in the cursor reset\n\nHpackDecoder.decode checked the window inline and then HpackCursor.reset\nmeasured it again; reset now answers whether the window fit, and decode\nanswers HPACK_ERR_WINDOW from that, so the HTTP/2 frame bench no longer\nrises.\n\nMeasured: std-net-http2-frame -30,959 instructions against main (-0.02%); every other row within 37\n\n* test(self): regenerate the checked goldens for the HPACK cursor reset\n\n* test(std): declare the IR the HTTP/3 frame, HPACK and QPACK window answers move\n\nnish-cmp's corpus sees h3ReadFrameHeader, h3ReadSettings and\nh3ReadIdPayload drop their window panics in every http3-frame.ll, the HPACK\ncursor's reset return a boolean, and three window negatives that the seed\nrefused at build time compile now that the functions answer a code.\n\n* fix(std): pin h3ReadSettings and h3ReadIdPayload bad windows, correct window docs\n\nnet_http3_frame_bad_window now drives a bad window through h3ReadSettings\nand h3ReadIdPayload as well as h3ReadFrameHeader. std/README.md's hpack and\nqpack rows drop the window panic. The decode docs say the fields are cleared\non HPACK_ERR_WINDOW and QPACK_BAD_WINDOW. The HTTP/3 record names\nh3CheckWindow as a caller obligation, not a kept panic. tests/nish-cmp.js\ndeclares net_tls_rsa_server's http3-frame.ll.\n\n* test(std): declare the HPACK and QPACK declarations the httparena programs move\n\nMain's static-h2 and static-h3 servers bring QpackEncoder.encodeField and\nHpackCursor.reset into the httparena programs' modules, whose declarations\nthis change's window answers move: encodeField returns i64, reset returns\ni1, and the HPACK cursor and work methods take the no-panic attribute group.\n\nTests: tests/nish-cmp.js",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "5549587"
+      ],
+      "pr": 2621,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "wp64-s2-the-global-temporal-bound-to-nish",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "WP64 S2 — the global Temporal bound to nish/temporal",
+      "body": "A program names Temporal.PlainDate, Temporal.Now and the other classes through the global Temporal with no import: the checker binds each name it uses to nish/temporal, a module-level declaration named Temporal shadows it, and emit-ts imports the emitted nish/temporal as the namespace Temporal.\n\nFixes #1881",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "fff4ca1"
+      ],
+      "pr": 2626,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "wp88-s4-dns-tls-tcp-postgres-and-http",
+      "type": "perf",
+      "scope": "std",
+      "breaking": false,
+      "title": "WP88 S4 — dns, tls-tcp, Postgres and HTTP/3 receive windows proven",
+      "body": "Proves the receive-window index sites in std/net/dns.ts, tls-tcp.ts, http-server.ts, postgres-async.ts and postgres-carrier.ts, dropping 17 std panic sites (403 to 386). The tls-client guide's first example now builds without --allow-panics.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "691dfdb"
+      ],
+      "pr": 2628,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "nish-gfx-dynamic-resolution-present-modes-and-frame",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "nish/gfx dynamic resolution, present modes and frame benches",
+      "body": "* feat(interop): nish/gfx/scale dynamic-resolution controller\n\nFixes #2244\n\n* perf(interop): nish/gfx writes a frame's sprites from one array made once\n\nThe native loop copied the frame's records into a new array every frame.\nIt now copies them a 256-record chunk at a time into one array the loop\nmakes before its first frame, so a frame's sprite upload allocates nothing.\n\n* feat(interop): nish/gfx draws up to 16384 sprites a frame\n\nGFX_MAX_SPRITES rises from 4096 to 16384, natively and in the browser, so\na frame of 10,000 sprites draws whole. Each part of the instance ring\ngrows to 1,048,640 bytes.\n\n* feat(runtime): the gfx shim samples an offscreen target and reports its present mode\n\nnishgfx_bind_group_offscreen puts an offscreen target's view in a bind group,\nchecked as nishgfx_bind_group_texture is, and an offscreen texture now carries\nTextureBinding so a frame can draw into one and sample it in the next pass.\nnishgfx_surface_present_mode reports the mode a surface was configured with:\nFifo with vsync, and without it Mailbox, then Immediate, then Fifo.\n\n* feat(runtime): nish/gfx dynamic resolution, present modes and the frame benches\n\nstd/gfx/scale.ts is a pure dynamic-resolution controller fed the loop\nthread's CPU time a frame. runApp draws to an offscreen scene at the\ncontroller's scale and upscales it when dynamicResolution is on (off by\ndefault). Without vsync the surface asks for Mailbox, then Immediate, then\nFifo, and App.presentMode reports the mode chosen. bench/gfx-sprites times\n10,000 sprites a frame offscreen; bench/gfx-idle times idle CPU and the\nlatency from an input or requestRedraw() to the presented frame. The shim's\noffscreen bind refuses as the texture bind does.\n\nRefs: docs/wp89-gfx.md\nTests: tests/gfx/checks/perf.js, tests/gfx/checks/bench.js\n\n* test(self): check in the goldens of bench/gfx-idle and bench/gfx-sprites\n\n* test(interop): pin bench/gfx-sprites at 4 ms on CI's macOS Metal VM\n\nThe gfx-macos job's 3-core VM, whose Metal is paravirtualized, measured a\nmedian of 1.44 ms a frame (p90 3.05 ms) for 10,000 sprites, over the 1 ms\nbudget pinned from lavapipe. The 1 ms bound stays under lavapipe; on darwin\nthe check pins 4 ms, about 2.8x the measurement. The real-hardware figure\nis the owner's run.\n\nTests: tests/gfx/checks/bench.js\n\n* fix(interop): feed nish/gfx's scale controller the display's refresh rate\n\nThe dynamic-resolution controller now budgets against the display's\nrefresh rate, which the shim reads with nishgfx_display_refresh_millihz at\nloop start and again on NISHGFX_EVENT_DISPLAY_CHANGED, falling back to\n60 Hz where the display reports none; App.refreshHz exposes it, and the\nbrowser twin keeps it at 0. A frame that sees a resize is no longer drawn\ninto the scene target at its old size, and on an sRGB window the scene\ntarget takes the swapchain's format, so a mid-grey reads the same with\ndynamic resolution as without. The refresh feed itself is untested where\nno display reports a rate: docs/security/gfx.md records it as GFX-13.\n\nTests: tests/gfx/checks/perf.js, tests/gfx/scale-window.ts\n\n* refactor(interop): map a display's reported refresh rate to the scale budget in a pure function\n\ngfxScaleRefreshHz turns the rate nishgfx_display_refresh_millihz reports\ninto the rate ScaleController aims at, with 0 as the 60 Hz fallback, and\ngfxScaleBudgetMs gives the budget for a rate; runApp's two reads go through\ngfxTakeRefresh. A GPU-free check pins 0 to 60 Hz, 144000 to 144 Hz and the\ntighter budget at 144 Hz. The wiring stays untested (GFX-13). The darwin\nbench figure is now described as a single run on paravirtualized Metal.\n\nTests: tests/gfx/scale.ts, tests/gfx/checks/perf.js\n\n* fix(interop): list nish/gfx/scale as a std module and fall back to the direct path without a scene target\n\nstdModuleNames gains gfx/scale, so the std-modules and release presence-gate\nchecks see the module std/ has. A window the scene target cannot match (a\nside past 16384, or 0 while minimized) now draws on the direct path rather\nthan an upscale with nothing bound. A turn a resize holds back no longer\ncounts toward App.frames. The shim's offscreen format refusal gets a check,\nresize-x11.c waits for a frame at the new size instead of a fixed 500 ms, and\nthe gfx security record says the stale guard matches the last drained size.\n\nTests: tests/gfx/triangle.c, tests/gfx/resize-x11.c\n\n* test(self): regenerate the gfx bench goldens for GfxScene.drawable",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "f404141"
+      ],
+      "pr": 2625,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "the-tzif-and-posix-tz-zone-reader-with",
+      "type": "feat",
+      "scope": "std",
+      "breaking": false,
+      "title": "the TZif and POSIX TZ zone reader with its security record",
+      "body": "nish/temporal-tzif reads RFC 9636 TZif zone files (versions 1 to 4) and their POSIX TZ footer rules, and answers a zone's offset, transitions and wall-time candidates; nish/temporal-tzif-load reads a zone by id from the zoneinfo directory and refuses any id that could leave it. The parser is pure and builds for wasm32. It lands with its RFC 9636 vector spec, zic-built link fixtures checked against zdump, a fuzz target, and its security record docs/security/temporal-tz.md.\n\nRefs: docs/security/temporal-tz.md\nTests: tests/link/std_temporal_tzif, test/spec/rfc9636-tzif.ts\n\nFixes #2610",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "ee153ef"
+      ],
+      "pr": 2627,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "wp88-s5-http-get-json-and-the-allow",
+      "type": "refactor",
+      "scope": "std",
+      "breaking": true,
+      "title": "WP88 S5 — http-get-json and the allow-panics markers",
+      "body": "* refactor(std): WP88 S5 — relay windows answer codes, h3CheckWindow removed (WIP)\n\nexamples/relay tests its frame, grant and JSON windows inline and answers a\ncode; std/net/http3-frame.ts drops h3CheckWindow, its last caller gone.\n\n* chore: regenerate std-panics and goldens for h3CheckWindow's removal (WIP)\n\n* test(std): the relay JSON window case reaches its guard\n\nwebsocketIsUtf8 refuses the first two windows by itself, so removing\nRelayJson.read's guard left the case green; a window whose end passes\ni32 overflows without it.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "a55cf83"
+      ],
+      "pr": 2629,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "std-gpu-compute-pipelines-dispatch-and-buffer-readback",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "std/gpu compute pipelines, dispatch and buffer readback",
+      "body": "* feat(interop): std/gpu compute pipelines, dispatch and buffer readback\n\nstd/gpu gains ComputePipeline (a handle class closed with `using`),\ncreateComputeBindGroup, ComputePass with dispatch (each count at most\n65535), storage buffers (GPU_BUFFER_STORAGE) and Buffer.readInto, which\ncopies a buffer's floats into an f32[] through a staging buffer the C shim\nmaps with its bounded event loop. nishgfx_buffer_read refuses a range past\nthe buffer, a length past dst or off a multiple of 4, and a buffer without\nCopySrc before any GPU work, leaving dst untouched.\n\nOn wasm32, runtime/page-gpu.mjs starts the copy and answers Ok(false);\nrunGpu waits for every read and calls the export named by its `after`\noption, which takes them with Buffer.takeRead.\n\nexamples/gfx/compute.ts runs a saxpy over 1,048,576 floats and a\nper-workgroup sum, checked against the CPU, natively under lavapipe and in\nheadless Chromium.\n\nFixes #2564\nTests: tests/gfx/checks/compute.js, tests/gfx/web-compute-guards.ts\n\n* test(self): regenerate the goldens the std/gpu compute declarations move\n\n* test(interop): run the compute example's own saxpy on a page at full size\n\nThe computation moves to examples/gfx/saxpy.ts, which prints nothing, so\nexamples/gfx/compute.ts runs it natively and examples/gfx/compute-page.ts\nruns it in Chromium at the same 1,048,576 floats and 4096 workgroups. Both\ncheck against the CPU with a 1e-5 relative tolerance. The C read check now\nreaches a NULL device, the cap saturation and the offset + bytes wrap, and\ndocs/security/gfx.md records GFX-14, runGpu's unbounded wait for the reads.\n\nTests: tests/gfx/checks/compute.js, tests/gfx/triangle.c\n\n* fix(interop): report an early page read and recount the security index\n\ncompute in examples/gfx/saxpy.ts answers whether either read filled, so a\npage whose read lands inside run reports it. The sumMismatch comment now\nsays what a 1e-5 tolerance finds. docs/security/README.md's Total is\nrecomputed from its rows: 3 / 19 / 114 / 250 fixed and 0 / 0 / 2 / 69\nopen, where main's had drifted to 111 / 238 and 58.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "32f1ba8"
+      ],
+      "pr": 2631,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "say-in-ai-md-how-node-finds-the",
+      "type": "docs",
+      "breaking": false,
+      "title": "say in AI.md how Node finds the nish runtime for --emit-ts output",
+      "body": "Following docs/AI.md's `--emit-ts` check with a compiler from `install.sh` failed for every program with `ERR_MODULE_NOT_FOUND: Cannot find package 'nish'`: the emitted files import `nish/runtime` and `nish/runtime/node`, and the install tree ships no `package.json`. AI.md and the writing-nish skill now give the step that makes the `nish` package resolvable from `out/` (`npm install --no-save nish@<nish --version>`), so the native build and its TypeScript reading can be compared on a first run.\n\nFixes #2000",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "ec6e9c4"
+      ],
+      "pr": 2636,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "add-the-gfx-demo-harness-hud-and-bench",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "add the gfx demo harness, HUD and bench line",
+      "body": "* wip: harness checks\n\n* wip: harness clock, adapter checks, reference\n\n* feat(interop): add frameTimeMs, the loop's unclamped frame time\n\nThe demo harness reads its frame times from frameTimeMs, which runFrame and\nthe page's loop set from the loop's own clock, so wasm32 builds need no\nsystem clock. Pinned natively: 0 on the first frame, above 250 ms after a\nstalled one.\n\n* fix(interop): keep sprites.ts the page module, run the game on the harness from demos/sprites.ts\n\nThe wasm32 page build cannot reach argv or console.log, so the native harness\nentry for the sprites game lives in examples/gfx/demos/sprites.ts. App's adapter\nfield sits after title so the struct has no padding, and the harness tests sit\nflat in tests/gfx/.\n\n* docs(interop): name the frame arena scope as the HUD row's guard\n\nThe record's line references moved with the merge of S11's compute\nsection; they now point at nish_gfx_adapter_name's guard and copy.\n\n* fix(examples): measure demo draw allocations at frame end and refuse bad flags\n\nallocsPerFrame is now the arena bytes between demoFrame and the new\ndemoFrameEnd, read inside the draw's scope, and harness.js pins it at 536\nfor sprites.ts with the HUD. A malformed --bench, --time, --frames or\n--size value prints one line on stderr and exits 2. The HUD's number()\nrounds once so a carry reaches the whole part, and the docs say the first\ntwo draws are left out of the ring.\n\nTests: tests/gfx/checks/harness.js\n\n* fix(examples): keep allocsPerFrame as the frame-start arena growth, add drawArenaBytes\n\nallocsPerFrame goes back to the growth of the arena mark at demoFrame\nacross frames, the figure bench/gfx-sprites pins at 0, and harness.js\nchecks it is 0 again. The in-draw delta from demoFrame to demoFrameEnd is\na 15th field, drawArenaBytes, with its 536-byte ceiling.\n\nTests: tests/gfx/checks/harness.js\n\n* test(gfx): require a nonzero drawArenaBytes and refuse empty or past-a-day demo flags\n\nThe drawArenaBytes check now fails at 0, the figure a demo that never calls\ndemoFrameEnd reports. demoArgs refuses an empty value (which Number reads as\n0), and --bench and --time past 86400 seconds, which also refuses an\ninfinity and 1e308; the guide's flag table states each flag's range.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "4a982fe"
+      ],
+      "pr": 2633,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "track-the-page-cache-s-key-bound-off",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "track the page cache's key bound off the fetch hit path",
+      "body": "The SQLite page cache's wrapper (SQLITE_CONFIG_PCACHE2 over the default cache) used to run its key-bound bookkeeping on every fetch, though nearly every fetch hits a page already under the bound. It now keeps a second number, `below`, that bounds every page except the one parked above all the others. A fetch at or under it costs one compare; only a fetch above it calls the out-of-line raise. Truncate still skips pcache1 until the bound reaches its limit. The create flag cannot stand in for this, because the pager's reads all fetch with createFlag 3. The wrapper still writes no SQLite struct, sqlite3.c is untouched, and results are byte-identical.\n\nMeasured: callgrind Ir per op down in every bench/sqlite mode (lookup -80, feed -1,176, feed-cursor -744, insert -63, insert-txn -53); fetch 24 -> 16 instructions a call; wide cold scan worst case +0.007%; contest GET /feed -0.39%\nTests: tests/runtime/sqlite-pcache-test.c (fails with 26, 27 or 28 when any new branch is removed)\nVerified: pr-adversary 1 round, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "aeeb727"
+      ],
+      "pr": 2662,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "zoneddatetime-over-utc-offset-and-iana-zones-wp64",
+      "type": "feat",
+      "scope": "std",
+      "breaking": false,
+      "title": "ZonedDateTime over UTC, offset and IANA zones (WP64 S3b)",
+      "body": "nish/temporal gains ZonedDateTime over UTC, fixed-offset zones and IANA zones. An IANA zone loads its TZif file from $TZDIR, or else /usr/share/zoneinfo, with a case-folded lookup. It parses and prints, resolves wall times with Temporal's default disambiguation and offset handling, and has add, subtract, until, since, withTimeZone, startOfDay, hoursInDay and getTimeZoneTransition, plus conversions from PlainDate, PlainDateTime and Instant.\n\nA program that loads a named zone reaches env (the TZDIR getenv) and fs.read; a linked PlainDate-only program reaches no capability. A program that reaches ZonedDateTime is refused for wasm32 until the database is embedded.\n\nFixes #1897\n\nTests: tests/link/std_temporal_zoned\nRefs: docs/security/temporal-tz.md\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "76102a5"
+      ],
+      "pr": 2632,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "refuse-an-hkdf-expand-label-label-outside-ascii",
+      "type": "fix",
+      "scope": "crypto",
+      "breaking": false,
+      "title": "refuse an HKDF-Expand-Label label outside ASCII",
+      "body": "HKDF-Expand-Label wrote its label one UTF-16 code unit at a time through\ntoU8, which keeps only the low byte, so \"š\" (U+0161) and \"a\" built the same\nHkdfLabel and derived the same key with no error, and the 249-byte label\nbound counted code units rather than bytes. Every Expand-Label form (the\none-shot, Secret, Held, HeldInto and Into forms and their try aliases) now\nrefuses a label holding any code unit above 0x7F, answering null or false\nand writing nothing, beside the existing label-length refusals. ASCII\nlabels derive exactly the bytes they did; TLS and QUIC pass only ASCII\nliterals and are unchanged. Recorded as K1-10 in docs/security/crypto-k1.md.\n\nFixes #2520\n\nRefs: docs/security/crypto-k1.md\nTests: tests/link/crypto_hkdf_expand_label_ascii, tests/link/crypto_hkdf_expand_label_secret_ascii, tests/link/crypto_hkdf_held_ascii, tests/link/crypto_hkdf_scratch_label_ascii\nVerified: pr-adversary 1 round, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "618fe93"
+      ],
+      "pr": 2661,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "openhttp3server-refuses-a-config-its-connections-refuse-2660",
+      "type": "fix",
+      "scope": "std",
+      "breaking": false,
+      "title": "openHttp3Server refuses a config its connections refuse",
+      "body": "openHttp3Server answered Ok for an Http3Config and QuicServerConfig pair\nthat every slot's Http3Connection refuses, and the server then closed each\nconnection with H3_INTERNAL_ERROR. It now answers Err naming the rule\nbefore it builds a slot, through http3ConfigFault, which shares its rules\nwith the connection's own fault check so the two cannot drift. A timeout\nunder one millisecond is answered in the connection's words. This moves\nthe HTTP/3 security record's H3-12 to Fixed.",
+      "metrics": [],
+      "refs": [
+        "docs/security/http3.md"
+      ],
+      "tests": [
+        "tests/link/net_http3_server_refused_config"
+      ],
+      "commits": [
+        "3dede2c"
+      ],
+      "pr": 2660,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "measure-where-cursor-record-s-instructions-go-2664",
+      "type": "test",
+      "scope": "sqlite",
+      "breaking": false,
+      "title": "measure where Cursor.record's instructions go",
+      "body": "bench/sqlite gains a notes workload over three record shapes (small, several-KB on-page, overflow), a C twin that reads on the same terms inside one read transaction, and a callgrind profile that splits Cursor.record into its lookup, size, fetch and copy. docs/sqlite-record-view.md records the figures and the verdict that gates an in-place record view.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "b3aa934"
+      ],
+      "pr": 2664,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "fold-the-2026-12-02-triage-s-loose",
+      "type": "docs",
+      "scope": "plans",
+      "breaking": false,
+      "title": "fold the 2026-12-02 triage's loose issues into their plans",
+      "body": "Twenty still-valid loose issues and follow-ups become stages of the plans they\nbelong to, each reusing its source issue where one exists. Seven closed\nparents reopen for the new work. examples-strict and sqlite-cursor-speed get\ntheir own parent issues, and wp88-std-net-windows and sqlite-cursor-speed\ncome onto main from their feature branches. Free-text values that hold\n\" #N\" are quoted so YAML no longer reads the rest as a comment and cuts it off.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "17950e1"
+      ],
+      "pr": 2659,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "correct-k1-10-s-hkdf-ts-locations-and",
+      "type": "docs",
+      "scope": "security",
+      "breaking": false,
+      "title": "correct K1-10's hkdf.ts locations and wording",
+      "body": "K1-10 cited hkdfLabelOrNull and hkdfLabelInto at lines the fix did not leave them on, and stated an ordering (before any PRK is read) and an exactness (the 249 bound) that no test checks. The row now cites the functions' lines on main and states only what its tests observe.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "e1602a7"
+      ],
+      "pr": 2671,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "regenerate-the-vector-contracts-and-tests-with-vector",
+      "type": "test",
+      "scope": "spec",
+      "breaking": false,
+      "title": "regenerate the vector contracts and tests with vector 0.7.0",
+      "body": "Pins vector 0.7.0 and regenerates every spec from it. The 12 specs that name the version are rebuilt and their contracts extracted again; only source hashes and reason strings change. All 17 test/spec tests are emitted again, now in the no-panic form: bounds-checked array reads and wrappingAdd/wrappingMul from nish:unsafe for deliberate wraps.\n\nThe RFC 7914 PBKDF2 spec opens its Test Vectors section with one sentence per vector, which 0.7.0 checks the bare iteration counts and lengths against, so its check passes with no warnings. The P-256 and ChaCha20 notes now describe what 0.7.0 does.\n\nAdds .claude/plans/vector-spec-coverage.plan.md, filed as #2673 (stages #2674 to #2682): specs 0.7.0 can write now for the websocket accept key, CRC-32/Adler-32, QUIC varints, JSON Pointer, percent-decoding and the HMAC/PBKDF2 citations, the vector gaps to file upstream, and the specs deferred until vector gains class types and the other missing forms.",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "node tests/run.js spec (101 passed",
+        "2 skipped)"
+      ],
+      "commits": [
+        "23118e0"
+      ],
+      "pr": 2684,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "declare-the-http-3-refused-config-program-s",
+      "type": "test",
+      "scope": "self",
+      "breaking": false,
+      "title": "declare the HTTP/3 refused-config program's hkdf.ll, moved where HKDF-Expand-Label began to refuse an HKDF-Expand-Label label outside ASCII",
+      "body": "The program that pins openHttp3Server's refused configurations (#2660) and the change that made hkdf.ts refuse a non-ASCII label (#2661) landed separately, each green alone. Together they move that program's hkdf.ll, which neither declared, so nish-cmp failed on main. This declares the pair.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "4a8b8a1"
+      ],
+      "pr": 2685,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "count-the-runtime-s-environment-exits-as-panic",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "count the runtime's environment exits as panic sites, and declare the nish/gfx dynamic resolution, present modes and frame benches the reference refuses",
+      "body": "The runtime ends the process on four environment failures that no\n--emit-panics report showed and the --deny-panics default did not refuse.\nEach is now a counted panic site with a kind of its own; runtime behaviour\nis unchanged.\n\n- thread-stack: a scopeWithStack(bytes) call, whose sized scope's join\n  exits when a thread cannot get its stack.\n- async-poller and async-wait: a descriptor wait from nish:async\n  (readable, writable, readableWithin, writableWithin), where creating the\n  poller or the scheduler's wait on it exits on failure.\n- map-seed: a hashKey instance whose key the process's secret hashes. The\n  secret is drawn before main and the program fails closed there, so the\n  kind is allowed, like oom, and counted.\n\ntests/std-panics.json goes from 439 to 468 counted sites. LANGUAGE.md and\nthe guide's errors, CLI and threads pages describe each kind; the guide's\nscopeWithStack example opts out with --allow-panics.\n\ntests/nish-cmp.js declares the two new --deny-panics negatives, and the\ngfx-idle and gfx-sprites benches from #2625 that the reference refuses.\n\nFixes #2590",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "tests/link/panics_thread_stack",
+        "tests/link/panics_async_exits",
+        "tests/link/panics_map_seed",
+        "tests/link/deny_panics_thread_stack",
+        "tests/link/deny_panics_async"
+      ],
+      "commits": [
+        "4f2093f"
+      ],
+      "pr": 2630,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "fuse-nish-json-put-string-s-scan-and",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "fuse nish_json_put_string's scan and copy, with an AVX2 walk for strings over 32 bytes",
+      "body": "nish_json_put_string now finds and copies a run of plain bytes in one pass, where it used to make two. Strings over 32 bytes walk 32-byte AVX2 blocks on machines that have AVX2, and 16-byte SSE2 blocks otherwise. Strings of 4 to 32 bytes are copied whole, with no loop when they hold nothing to escape. The walk is chosen once, with the same NISH_SIMD setting as the run kernels. Targets without SSE2 keep the old two-pass walk. Output is byte-identical, held to a byte-at-a-time reference and to JSON.stringify for lengths 0..64 and up to 8 KB, for each escape kind at each position.",
+      "metrics": [
+        "instructions per call (cachegrind, deterministic), main -> branch on the AVX2 walk with no escapes: 32 B 145 -> 97, 64 B 195 -> 119, 1 KB 1,804 -> 678, 8 KB 13,004 -> 4,038"
+      ],
+      "refs": [],
+      "tests": [
+        "tests/link/std_json_writer_lengths",
+        "tests/runtime-test.c",
+        "tests/simd/byte-runs.c"
+      ],
+      "commits": [
+        "b778238"
+      ],
+      "pr": 2665,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "the-local-time-zone-and-temporal-now-iso",
+      "type": "feat",
+      "scope": "std",
+      "breaking": false,
+      "title": "the local time zone and Temporal.Now ISO functions (WP64 S3c)",
+      "body": "nish/temporal gains nowTimeZoneId(), which answers the local time zone, and nowZonedDateTimeISO, nowPlainDateTimeISO, nowPlainDateISO and nowPlainTimeISO. Each reads the clock once in a zone; with the id left out or \"\", that is the local zone.\n\nThe local zone comes from $TZ (Name or :Name), then the /etc/localtime link (its realpath after the last /zoneinfo/), then UTC. A source that does not name a zone falls through to the next one: an empty value, a path, a POSIX rule, an offset or an unknown name. $TZ reaches the zone loader only through the existing zone-id checks, so it never names a file outside the zoneinfo directory, and none of these forms panics. docs/security/temporal-tz.md records the fall-through forms and the checks that pin them.\n\nFixes #2611\n\nTests: tests/run.js std_temporal_now, tests/link/caps_temporal_now, tests/link/caps_temporal_zone\nVerified: pr-adversary 3 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "a8d5a0d"
+      ],
+      "pr": 2669,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "the-error-base-the-error-type-rule-and",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "the Error base, the error-type rule and the Failure core",
+      "body": "Nish now has an `Error` base and a rule for what an error may be: a `string`, a string enum, `Error`, or a class that `implements Error` with a typed `cause: Error | null`. Any other error type is refused at compile time, with NL2831 to NL2841.\n\n`new Error(message, { cause })`, the `Failure` factories (`Failure.internal`, `Failure.public`, `Failure.from`), `e.wrap`, `e.wrapPublic` and `r.context(...)` are checked. They lower through the internal `nish/failure` library, which every module that names them imports implicitly. `--emit-ts` writes `new Error` as the platform's own; every other call is written as the library code it becomes.\n\nRefs: docs/wp67-error-causes.md, docs/LANGUAGE.md\nTests: tests/cases/error_base_*, tests/cases/failure_core_*, tests/cases/res_context_*, tests/link/error_*, tests/link/failure_*\nFixes #2578",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "ec2b94a"
+      ],
+      "pr": 2619,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "document-sqlite-omit-utf16-as-a-tested-opt",
+      "type": "docs",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "document SQLITE_OMIT_UTF16 as a tested opt-in",
+      "body": "SQLite can now be built without its UTF-16 API, as an opt-in: set\nNISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16 when building. It is not the default,\nbecause a Nish program can still reach SQLite's UTF-16 functions through\nextern \"C\" and --link. The default build is unchanged.\n\nUnder the opt-in, std/sqlite cursors now work. The cursor's UTF-8 check reads\nthe file's text-encoding header with sqlite3BtreeGetMeta, no longer through\nPRAGMA main.encoding, which the option compiles out. The check writes no\nSQLite field and runs only inside a read transaction. The default build still\nrefuses a cursor on a UTF-16 file with SQLITE_SCHEMA. Under the opt-in, such a\nfile's prepare answers SQLITE_CORRUPT.\n\nbench/sqlite/run.mjs now passes NISH_SQLITE_CFLAGS to both sides, so the\noption can be timed against SQLite's C API. The guide (cli.md) and the\nsecurity record (docs/security/sqlite.md) list what the opt-in removes, what\nit costs, and which checks pin it.\n\nMeasured: .text of tests/link/std_sqlite is 3,344 bytes (0.3%) smaller under speed and 2,192 (0.4%) under size; on bench/sqlite insert the nish program rose 6.3% (noise band 3.8% / 3.4%) while its byte-identical copy rose 1.5%, so the time cost is not settled\nRefs: docs/security/sqlite.md, docs/guide/using-nish/cli.md\nTests: tests/run.js sqlite-link (the UTF-16 link refusal, the opt-in's cursor walk compared byte for byte with the default's, the UTF-16 file refusal)\nVerified: pr-adversary 6 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "4f3e392"
+      ],
+      "pr": 2666,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "decode-ring-handles-by-shift-and-mask-and",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "decode ring handles by shift and mask, and skip an empty CQ",
+      "body": "A ring connection's handle now splits into set, ring, slot and generation by shift and mask. Each slot gets 2^(B-S) generations, never fewer than 64, where S is the bits that hold the ring's slots and B = max(20, S+6). The divide and modulo by the slot count are gone, every ring width the runtime supports is covered, and the generation check still refuses a stale handle.\n\nThe uring service loop skips a ring with no work. It reads the CQ tail, the overflow and taskrun flags, and the pending submit and mark counts before doing anything else. Send records stay on a per-ring free list instead of a malloc and free per send. The list keeps one record per live connection, clamped to 32 to 1,024, and that cap is stored per ring and refreshed only at accept and close.\n\nThe `bench/http-server-ring` callgrind harness counts user-space instructions per request. With malloc and free included, they fall from 1,128 to 910 (−19%); the runtime alone falls from 924.0 to 900.2 in one run. The halving the work aimed for was not reached, and the pull request lists the per-request work that remains.",
+      "metrics": [
+        "runtime+ 1,128 → 910 Ir per GET (4a982fe8 against 9158363b, four interleaved rounds); runtime 924.0 → 900.2 (4a982fe8 against 8d8411ca, one run)"
+      ],
+      "refs": [
+        "bench/README.md",
+        "docs/security/net-uring.md",
+        "docs/wp7-runtime.md"
+      ],
+      "tests": [
+        "tests/run.js uring and net_ring sections"
+      ],
+      "commits": [
+        "de0fc21"
+      ],
+      "pr": 2663,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "fewer-page-cache-fetches-per-cursor-feed-read",
+      "type": "perf",
+      "scope": "interop",
+      "breaking": false,
+      "title": "fewer page-cache fetches per cursor feed read",
+      "body": "A cursor feed read through std/sqlite now fetches fewer pages from SQLite's page cache. beginRead checks the schema with `PRAGMA main.schema_version` instead of reading sqlite_schema, which saves a second fetch of page 1. seekRowid steps back with sqlite3BtreePrevious when the cursor sits on rowid + 1, so a walk down the rowids no longer descends from the root for every row, and falls back to the full seek otherwise. Nothing is kept across transactions. The adapter assigns no SQLite field and moves the cursor only through SQLite's own functions. Results are byte-identical.",
+      "metrics": [
+        "page fetches per feed read 90 -> 52 seek-only (53 -> 52 stepping back) on the contest db; bench/sqlite feed cursor modes 17-22% fewer instructions"
+      ],
+      "refs": [
+        "docs/sqlite-cursor.md"
+      ],
+      "tests": [
+        "tests/link/std_sqlite_cursor_feed/feed-fetches.c"
+      ],
+      "commits": [
+        "6f7a3c5"
+      ],
+      "pr": 2672,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "cursor-nextrowid-and-previousrowid-step-and-read-the",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "Cursor.nextRowid and previousRowid — step and read the rowid in one call",
+      "body": "Cursor.nextRowid() and Cursor.previousRowid() step a table cursor and return\nthe rowid of the row they land on in one native call, where a walk of rowids\nused to take next() and then rowid() per row. They are a general table-scan\nprimitive: pagination, export, joins on rowid. The end of a walk answers\nErr(SQLITE_DONE); every other status answers what next()/previous() answers.\nA real rowid of -2^63 still answers Ok: the native side signals \"no row\" with\nINT64_MIN and the step's status is read only then.\n\ndocs/sqlite-cursor.md now records the measured cost of each walk pattern,\nincluding why seekRowid on ascending ids hits SQLite's own next-cell fast path\nin sqlite3BtreeTableMoveto. sqlite3.c is untouched, no SQLite private struct is\nwritten, and nothing is kept across transactions. nish-sqlite.c grows 142 bytes\nat -Oz; RUNTIME_SQLITE_TEXT_BUDGET rises to 11520 with its docs/wp7-runtime.md row.\n\nRefs: docs/sqlite-cursor.md\nTests: tests/link/std_sqlite_cursor_rowid\nVerified: pr-adversary 1 round, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "4b36ebb"
+      ],
+      "pr": 2670,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "let-a-gfx-app-draw-its-own-passes",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "let a gfx app draw its own passes and post chain",
+      "body": "* wip(interop): render textures, load ops and pass targets in std/gpu\n\n* wip: render passes draw natively\n\n* feat(interop): let a gfx app draw its own passes and post chain\n\nA runApp game declares WGSL shaders and render targets in App.setup and\nrecords passes in App.scene (under the sprites) and App.post (a chain\nafter them, ending on the surface). Every target, pipeline and bind group\nis made before the first frame; a frame writes fixed tables and\nallocates nothing. A refused record marks the frame not ready, and that\nframe draws none of its passes. The page replays the same records on\nWebGPU and refuses the same frames.\n\nTests: tests/gfx/checks/passes.js, tests/gfx/passes.ts, tests/gfx/passes-native.ts\nRefs: docs/wp89-gfx.md#12-render-passes-s12b\n\n* feat(interop): give gfx passes a viewport and refuse a module without nish/gfx\n\nA pass into the scene or a scaled target now draws only the part the frame\nuses at the current scale, so post shaders see no stale texels past it. A\nfixed target is drawn whole. Each draw binds its own 64-byte uniform block\nat a dynamic offset. gfxShaderError answers \"\" for an id out of range or\nnever declared. The browser page refuses a module that lacks GFX_APP,\nGFX_INSTANCES, GFX_RUNS or GFX_FRAME before it runs `start`, and names the\nmissing one.\n\nTests: tests/gfx/passes-scale.ts, tests/gfx/start-required.mjs\n\n* fix(runtime): answer gfx review: scene keep, caps, shader errors, group cache\n\nnish/gfx's sprites keep the scene only when the scene hook recorded a pass\ninto GFX_TARGET_SCENE itself; a hook that draws only into its own targets\nleaves them to clear it, checked natively and in Chromium. gfxShaderError\nanswers a fixed message for an id below 0, past the last or never declared.\nThe 257th command and the 65th draw mark the frame not ready and panic\nnowhere; the 9th target and the 17th shader answer -1. The replay's bind\ngroup cache holds 16 groups and gfxPassGroupsRebuilt counts the groups a\nframe made, so a steady chain is checked to make none after its first\ndrawn frame. A texture bind with no texture answers USAGE, WGSL decodes\nthrough TextDecoder, the pass kit is made only when a hook is set, and\nUPSCALE_SLOT is gone.\n\nTests: tests/gfx/passes-caps.ts, tests/gfx/passes-trail.ts\n\n* fix(self): register std/gfx/pass and pack App's fields\n\nstd/gfx/pass joins the std module list and the instruction-coverage\nexempt list, and App's fields are ordered widest first so the class\ncarries no padding (NL9010).\n\n* fix(self): keep std/gfx's wasm32 twin in App's field order\n\nThe twin must declare App's fields in the order std/gfx.ts does.\n\n* test(runtime): draw a ready frame at exactly the pass caps\n\nA frame of exactly 256 commands and 64 draws, the last draw reading the\nlast uniform slot at offset 16128, is drawn natively and in the page;\nthe checks are cited in the GFX record's bounds rows with what each\nreads when its guard is removed. The page's post-command loop is bounded\nby 256 too, std/gfx imports GPU_FORMAT_RGBA8_SRGB instead of keeping a\nthird copy, and GFX-16 records that no check counts a hookless game's\npass resources.\n\nTests: tests/gfx/passes-full.ts",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "7752edf"
+      ],
+      "pr": 2683,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "cursor-withrecord-reads-a-sqlite-row-s-record",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "Cursor.withRecord reads a SQLite row's record in place",
+      "body": "`Cursor.withRecord(fn)` passes the current row's record to a reader as a `readonly u8[]` read where SQLite holds it on the page, with no copy into a Nish buffer. A record that spills onto overflow pages is copied once into the cursor's buffer, as `Cursor.record` does. The checker (NL2831) refuses a reader that could keep the record past the call: it must be an arrow or a named top-level function of one parameter that only reads it. While the reader runs, every other call on the connection answers SQLITE_MISUSE, and a moved cursor answers SQLITE_ABORT.\n\nOn a row of a few KB a read costs about 250 fewer instructions than `Cursor.record`; below about 235 bytes the fixed cost of the call outweighs the copy it saves (docs/sqlite-record-view.md).",
+      "metrics": [],
+      "refs": [
+        "docs/sqlite-record-view.md"
+      ],
+      "tests": [
+        "tests/link/std_sqlite_with_record",
+        "tests/link/reject_with_record_view"
+      ],
+      "commits": [
+        "14be0bf"
+      ],
+      "pr": 2688,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-02"
+    },
+    {
+      "id": "putdecimali32-and-putdecimali64-in-nish-bytes-used-by",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "putDecimalI32 and putDecimalI64 in nish/bytes, used by JsonWriter",
+      "body": "nish/bytes gains putDecimalI32 and putDecimalI64, which write an integer's decimal digits into a byte buffer at a cursor. They write two digits at a time from a 200-byte pair table and count the digits first with a compare tree, or with a bit-length estimate for larger values, so the digits go straight into place with no reverse pass. Each returns the cursor past the last digit, or -1 when the digits do not fit, in which case it writes nothing. Programs that write numbers into a buffer no longer need their own divide loop. JsonWriter's i32, i64 and u32 now call them, and their output is byte-identical: it is tested against the old writer at every digit count from 1 to 10 for i32 and 1 to 19 for i64, on both sides of each power of ten, for negatives, and at both type limits.",
+      "metrics": [
+        "bench/wp68-decimal.ts, the shipped writers run interleaved against the old JSON digit loops in one binary, median over 5 runs: drawn i64 0.81x, u32 0.54x, status-code shape 0.786x, drawn i32 0.965x (inside its noise band); cachegrind std-ring +14, std-json-typed +18, pg-carrier +11 instructions, within tolerance"
+      ],
+      "refs": [],
+      "tests": [
+        "tests/link/std_bytes_decimal"
+      ],
+      "commits": [
+        "a70427e"
+      ],
+      "pr": 2686,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-02"
+    },
+    {
+      "id": "a-c-cursor-twin-for-bench-sqlite",
+      "type": "perf",
+      "scope": "bench",
+      "breaking": false,
+      "title": "a C cursor twin for bench/sqlite",
+      "body": "bench/sqlite gains feed-cursor-walk written in C straight against SQLite's B-tree functions (bench/sqlite/twin-cursor.c), compiled as one unit with sqlite3.c in each threading mode, so the cost the std/sqlite cursor adapter adds around a B-tree call has a bound to be measured against. The twin keeps the adapter's per-cursor state and does its header, range and rowid work, and must print feed's checksum.\n\nnode bench/sqlite/run.mjs times it beside the Nish build and its byte-identical copy, and --instructions counts both under cachegrind. On 14be0bfe the build runs 9,928 more instructions a call than the twin (8.2%) and the --threads build 13,776 more (11.3%); docs/BENCHMARKS.md records the timed runs and the counts.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "830416b"
+      ],
+      "author": "Amrit Kahlon",
+      "date": "2026-12-02"
+    },
+    {
+      "id": "nextrowid-as-a-general-table-scan-step-and",
+      "type": "docs",
+      "scope": "interop",
+      "breaking": false,
+      "title": "nextRowid as a general table-scan step, and name the walk bench's commit",
+      "body": "docs/sqlite-cursor.md (\"Reading consecutive rows\") and the SQLite guide page\nnow describe nextRowid and previousRowid as the step of any scan that needs\neach row's key (pagination by rowid, export with keys, joins on rowid, index\nwalks), with a short example each, as the std/sqlite.ts doc comment does.\nThe walk tables name 4b36ebb2 as the commit whose bench code produced them,\nand the 4-6% gain at 5000 rows is worded against the later re-run (60.8\nagainst 61.6 ns/row, inside its 5.2% band): not separable from noise until\nit is re-measured.",
+      "metrics": [],
+      "refs": [
+        "#2696"
+      ],
+      "tests": [],
+      "commits": [
+        "4aad40c"
+      ],
+      "pr": 2697,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-02"
+    },
+    {
+      "id": "add-the-gfx-demo-style-chain-2692",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "add the gfx demo style chain",
+      "body": "* feat(interop): add the gfx demo style chain\n\nexamples/gfx/demos/styles.ts draws a test scene into the scene target and\nrestyles it through one of six chains of original WGSL passes (neon, ink,\npixel, riso, crt, none) over ping-pong and scaled targets made before the\nfirst frame. Tab cycles the chains and the HUD names the current one;\n--style NAME starts on one and --cycle N switches every N draws, headless.\nThe --bench line gains style and chainGpuMs (null until the chain is\ntimed), seventeen fields. A switch allocates nothing: 600 frames of\n--cycle 50 leave allocsPerFrame 0 and hold at most 48 arena bytes a draw\nunder lavapipe.\n\nTests: tests/gfx/checks/styles.js, tests/gfx/grids/styles-*.txt\n\nFixes #2566\n\n* fix(interop): hash the demo styles' grain in integers\n\nThe ink, neon and riso grain now hashes the cell on vec2<u32> with WGSL's\nwrapping u32 arithmetic, not fract(sin(x) * 43758.5453), whose low bits\ndiffer between GPU implementations. The CRT scanline squares its sine\ninstead of passing a negative base to pow, and the CRT pass samples before\nchoosing the border colour, so no textureSample follows a non-uniform\nreturn. The Bayer index parenthesises each shift, and two comments that\nmiscounted the passes and targets are corrected. GFX-15 now records that\nno check resizes the window under the styles' scaled targets.\n\nTests: tests/gfx/checks/styles.js\n\n* docs(interop): state the demo styles' arena bound on both gfx lanes\n\nThe 48-byte draw bound of examples/gfx/demos/styles.ts holds on Linux\n(lavapipe) and macOS (Metal), which CI's gfx job both run. The row now\nclaims what its checks prove, that a switch allocates nothing that\noutlives its draw, and GFX-15 names the chains that write scaled targets.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "f27fb25"
+      ],
+      "pr": 2692,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-02"
+    }
+  ]
+}

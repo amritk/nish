@@ -1278,6 +1278,18 @@ export class RuntimeTable {
     )
     panic.noreturn = true
     this.addWrites(WRITES_PANIC, panic)
+    // WP67 S4: `r.expect(message)` on an error with a text or an `Error`:
+    // the message, the error and each cause, written in pieces from the
+    // stack, then `exit(1)`. The text, the head link and `Failure`'s class
+    // tag may each be null.
+    const panicChain = new RuntimeFunction(
+      "nish_panic_chain",
+      `declare void @nish_panic_chain(${STR_NOCAP}, i8* readonly nocapture, i8* readonly nocapture, i8* readonly nocapture)`,
+      attrs3("nounwind", "noreturn", "cold"),
+      EFFECT_WRITE
+    )
+    panicChain.noreturn = true
+    this.addWrites(WRITES_PANIC, panicChain)
     // Bounds-check failure: prints "index out of range: <idx> >= <len>" and exits 1.
     const panicIndex = new RuntimeFunction(
       "nish_panic_index",

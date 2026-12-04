@@ -210,7 +210,7 @@ shown).
 | [`nish/pair`](#nishpair) | `Pair<A, B>`, for a function that returns two values |
 | [`nish/map`](#nishmap) | `getOrInsert` and `reserve` for `Map` |
 | [`nish/base64`](#nishbase64) | `base64Encode`, `base64EncodeInto` and `base64EncodeIfFits`: standard base64 with `=` padding, into a string or straight into a byte buffer |
-| [`nish/bytes`](#nishbytes) | `getU32LE`, `setU16BE` and the rest: integers and doubles read from and written into a `u8[]` at an offset, in either byte order; `skipBlank`, `skipDigits`, `skipJsonText`, `skipJsonPlain`, `copyBytes` and `tryCopyBytes` for the runs a parser skips and a writer copies |
+| [`nish/bytes`](#nishbytes) | `getU32LE`, `setU16BE` and the rest: integers and doubles read from and written into a `u8[]` at an offset, in either byte order; `skipBlank`, `skipDigits`, `skipJsonText`, `skipJsonPlain`, `copyBytes` and `tryCopyBytes` for the runs a parser skips and a writer copies; `putDecimalI32` and `putDecimalI64` for a number's digits |
 | [`nish/temporal`](dates-and-times.md) | `PlainDate`, `PlainTime`, `PlainDateTime`, `Instant` and `Duration`: JavaScript's `Temporal`, in the ISO calendar, natively and under Node |
 | [`nish/random`](#nishrandom) | `Rng`, a seeded generator of random numbers and dice (`nextInt`) that answers the same under Node |
 | [`nish/cli`](#nishcli) | `HelpMenu` and `styleFor`: a `--help` menu in the terminal theme's own colours, plain when piped; `nish/cli-flags`' `FlagTable` parses the flags, positionals and subcommand that menu lists |
@@ -2927,6 +2927,40 @@ Natively each run reads 16 or 32 bytes at a time and the copy is one block
 move; under Node they are plain loops with the same answers. The runs take
 longer the longer the run is, so they are for text, never for secret data.
 
+### Numbers in decimal
+
+A program that writes text into a buffer it reuses — a log line, a CSV row, a
+protocol header, a JSON document — needs an integer's digits there too, and
+`${v}` would build a string only to copy it in. `putDecimalI32(dst, at, v)`
+and `putDecimalI64(dst, at, v)` write `v` in decimal into `dst` from `at`,
+spelled as `${v}` spells it (a `-` for a negative, the minimum included), and
+answer the index just past the last digit, where the next write goes. Where
+`at` is negative or the digits do not all fit, they answer -1 and write
+nothing, so a full buffer is a test of the answer, never a panic, and a
+`--deny-panics` program may call them.
+
+<!-- nish:ok -->
+```ts
+import { putDecimalI32, putDecimalI64 } from "nish/bytes";
+
+export const main = (): i32 => {
+  const line: u8[] = new Array<u8>(32);
+  let at = putDecimalI32(line, 0, -42);
+  if (at < 0 || at >= line.length) {
+    return 1;
+  }
+  line[at] = 44; // ","
+  at = putDecimalI64(line, at + 1, 9007199254740991);
+  console.log(`${at}`); // 20: "-42,9007199254740991"
+  console.log(`${putDecimalI32(line, 30, 1000)}`); // -1: four digits, two bytes of room
+  return 0;
+};
+```
+
+They count the digits first, so the room is one test, then write them right
+to left two at a time from a table of the hundred pairs. `JsonWriter`'s
+`i32`, `u32` and `i64` write their numbers with them.
+
 ## `nish/sqlite`
 
 A SQLite database in a file or in memory: `openDatabase` for a `Database`,
@@ -3191,8 +3225,8 @@ ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0
 
 A native program uses the CPU's own instructions for three of these where
 the CPU has them, and gives the same bytes either way: `nish/crypto/sha256`
-compresses each block with SHA-NI on x86-64 or the ARMv8 SHA-256
-instructions on AArch64, `nish/crypto/aes` runs AES-NI or the ARMv8 AES
+compresses each block with SHA-NI on x86-64 (or, on an x86-64 without it,
+AVX2 and BMI2) or the ARMv8 SHA-256 instructions on AArch64, `nish/crypto/aes` runs AES-NI or the ARMv8 AES
 instructions, and `nish/crypto/chacha20poly1305` makes ChaCha20's keystream
 eight blocks at a time with AVX2 on x86-64, or four with NEON on AArch64 (a
 message of 256 bytes or more; a shorter one stays on the Nish code).
@@ -3200,7 +3234,9 @@ message of 256 bytes or more; a shorter one stays on the Nish code).
 The program checks the CPU once, when it first hashes or encrypts. Setting
 `NISH_SHA256=soft`, `NISH_AES=soft` or `NISH_CHACHA20=soft` in the environment
 the program starts in keeps that primitive on its portable Nish code, which is
-how to compare the two paths or rule one out; any other value is ignored. A
+how to compare the two paths or rule one out. `NISH_SHA256=avx2` runs SHA-256's
+AVX2 code even on a CPU with SHA-NI, to measure it there, and the portable code
+on a CPU without AVX2 and BMI2. Any other value is ignored. A
 WebAssembly build always takes the portable code.
 
 A password-derived key is a `Secret` on both sides of `pbkdf2HmacSha256`, and

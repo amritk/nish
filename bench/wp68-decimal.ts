@@ -8,8 +8,11 @@
 // checksum is read after the clock stops. The minimum of each side over the
 // rounds is printed:
 //
-//   build/seed/bin/nish bench/wp68-decimal.ts --link build/wp68-decimal --profile speed
+//   build/nish bench/wp68-decimal.ts --link build/wp68-decimal --profile speed --allow-panics
 //   taskset -c 2 build/wp68-decimal
+//
+// The compiler must be one whose std/ has `putDecimalI32`; a seed from before
+// it refuses the import.
 //
 // Three inputs are timed, each with its own twin band and checksums:
 //
@@ -23,9 +26,21 @@
 //   the length a response's status code always has.
 // - "signed": `i64` values of every length from one digit to nineteen, half of
 //   them negative, with zero and the `i64` minimum: what `pgPutDecimal` and
-//   `jsonWriterPutDigits64` take. `pgB` is `pgA` byte for byte, the noise
-//   band. The `http1` copies and `jsonWriterPutDigits` take no such value, so
-//   they are not sides here.
+//   `JsonWriter.i64` take. `pgB` is `pgA` byte for byte, the noise band. The
+//   `http1` copies and the `i32` writers take no such value, so they are not
+//   sides here.
+// - "u32 past i32": `u32` values from 2^31 to 2^32 - 1, the ones
+//   `JsonWriter.u32` cannot hand to an `i32` writer. `u32PrevB` is `u32Prev`
+//   byte for byte, the noise band.
+//
+// The `json` sides are copies of std/json.ts's former writers, which
+// `putDecimalI32` and `putDecimalI64` (std/bytes.ts) replaced: `json` and
+// `json64` as they were at ba537505c, when this bench was written, and
+// `jsonPrev`, `json64Prev` and `u32Prev` as they were at 3dede2c9, the code
+// the replacement removed. `putI32`, `putI64` and `u32Put` call the shipped
+// functions from `nish/bytes` with the arguments `JsonWriter.i32`, `.i64` and
+// `.u32` pass them: the writer's buffer, its cursor and the value.
+import { putDecimalI32, putDecimalI64 } from "nish/bytes"
 import { monotonicNanos } from "nish:process"
 import { least, report } from "./wp68-report"
 
@@ -123,7 +138,7 @@ const pgPut = (out: u8[], at: i32, value: i64, n: i32): i32 => {
   return at + n
 }
 
-/** `jsonWriterPutDigits`, std/json.ts, with no suffix and the cursor passed and returned: counted against powers of ten on `-|v|`. */
+/** A copy of `jsonWriterPutDigits` as std/json.ts had it at ba537505c, with no suffix and the cursor passed and returned: counted against powers of ten on `-|v|`. */
 const jsonPut = (buf: u8[], at: i32, v: i32): i32 => {
   const negative: i32 = v < 0 ? v : -v
   let digits: i32 = 1
@@ -209,7 +224,7 @@ const pgPutTwin = (out: u8[], at: i32, value: i64, n: i32): i32 => {
   return at + n
 }
 
-/** `jsonWriterPutDigits64`, std/json.ts, with the cursor passed and returned: counted against powers of ten on `-|v|`. */
+/** A copy of `jsonWriterPutDigits64` as std/json.ts had it at ba537505c, with the cursor passed and returned: counted against powers of ten on `-|v|`. */
 const json64 = (buf: u8[], at: i32, v: i64): i32 => {
   const ten: i64 = toI64(10)
   const negative: i64 = v < 0 ? v : -v
@@ -236,6 +251,112 @@ const json64 = (buf: u8[], at: i32, v: i64): i32 => {
     rest = rest / ten
   }
   return at + width
+}
+
+/** A copy of `jsonSpanEnd` as std/json.ts had it at 3dede2c9: `at + count` when it fits `length`, else -1. */
+const spanEnd = (length: i32, at: i32, count: i32): i32 => {
+  if (length < 0 || at < 0 || count < 0) {
+    return -1
+  }
+  const room: i32 = length - at
+  if (room < 0) {
+    return -1
+  }
+  const gap: i32 = room - count
+  return gap < 0 ? -1 : length - gap
+}
+
+/**
+ * A copy of `jsonWriterPutDigits` as std/json.ts had it at 3dede2c9, the code
+ * `putDecimalI32` replaced, with the cursor passed and returned: `|v|` as a
+ * `u32` counted against powers of ten, then one digit a step from the last,
+ * and `suffix`, when not negative, as one more digit after them.
+ */
+const jsonPrev = (buf: u8[], at: i32, v: i32, suffix: i32): i32 => {
+  const ten: u32 = 10
+  const one: u32 = 1
+  let rest: u32 = v < 0 ? toU32(~v) + one : toU32(v)
+  let digits: i32 = 1
+  let bound: u32 = ten
+  while (digits < 10 && rest >= bound) {
+    digits += 1
+    if (digits < 10) {
+      bound = bound * ten
+    }
+  }
+  const sign: integer<0, 1> = v < 0 ? 1 : 0
+  const extra: integer<0, 1> = suffix >= 0 ? 1 : 0
+  const cap: i32 = toI32(buf.length)
+  const found: i32 = digits
+  const count: integer<0, 10> = found >= 0 && found <= 10 ? found : 1
+  const width: i32 = sign + count + extra
+  const end: i32 = spanEnd(cap, at, width)
+  if (at < 0 || at >= cap || end < 0) {
+    return -1
+  }
+  if (sign === 1) {
+    buf[at] = toU8(45)
+  }
+  let k: i32 = end - 1
+  if (extra === 1 && k >= 0 && k < toI32(buf.length)) {
+    buf[k] = toU8(toU32(48) + toU32(suffix))
+    k -= 1
+  }
+  for (let left: i32 = digits; left > 0 && k >= 0 && k < toI32(buf.length); left -= 1) {
+    const digit: u32 = rest % ten
+    buf[k] = toU8(toU32(48) + digit)
+    rest = (rest - digit) / ten
+    k -= 1
+  }
+  return end
+}
+
+/** A copy of `jsonWriterPutDigits64` as std/json.ts had it at 3dede2c9, the code `putDecimalI64` replaced, with the cursor passed and returned. */
+const json64Prev = (buf: u8[], at: i32, v: i64): i32 => {
+  const ten: u64 = toU64(10)
+  let rest: u64 = v < 0 ? toU64(~v) + toU64(1) : toU64(v)
+  let digits: i32 = 1
+  let bound: u64 = ten
+  while (digits < 19 && rest >= bound) {
+    digits += 1
+    if (digits < 19) {
+      bound = bound * ten
+    }
+  }
+  const sign: integer<0, 1> = v < 0 ? 1 : 0
+  const cap: i32 = toI32(buf.length)
+  const found: i32 = digits
+  const count: integer<0, 19> = found >= 0 && found <= 19 ? found : 1
+  const width: i32 = sign + count
+  const end: i32 = spanEnd(cap, at, width)
+  if (at < 0 || at >= cap || end < 0) {
+    return -1
+  }
+  if (sign === 1) {
+    buf[at] = toU8(45)
+  }
+  let k: i32 = end - 1
+  for (let left: i32 = digits; left > 0 && k >= 0 && k < toI32(buf.length); left -= 1) {
+    const digit: u64 = rest % ten
+    buf[k] = toU8(toU32(48) + toU32(digit))
+    rest = (rest - digit) / ten
+    k -= 1
+  }
+  return end
+}
+
+/** `JsonWriter.u32` past `i32`'s range as std/json.ts had it at 3dede2c9: all but the last digit through `jsonPrev`, the last as its suffix. */
+const u32Prev = (buf: u8[], at: i32, v: u32): i32 => {
+  const ten: u32 = 10
+  const last: u32 = v % ten
+  return jsonPrev(buf, at, toI32((v - last) / ten), toI32(last))
+}
+
+/** `u32Prev`'s twin, for the noise band. */
+const u32PrevB = (buf: u8[], at: i32, v: u32): i32 => {
+  const ten: u32 = 10
+  const last: u32 = v % ten
+  return jsonPrev(buf, at, toI32((v - last) / ten), toI32(last))
 }
 
 /** `http1ClientDigits`, std/net/http1-client-codec.ts. */
@@ -376,6 +497,20 @@ const writeAll = (out: u8[], values: i32[], side: i32): i32 => {
     for (const v of values) {
       at = compress(out, at, v)
     }
+  } else if (side === 7) {
+    for (const v of values) {
+      at = jsonPrev(out, at, v, -1)
+      if (at < 0) {
+        return -1
+      }
+    }
+  } else if (side === 8) {
+    for (const v of values) {
+      at = putDecimalI32(out, at, v)
+      if (at < 0) {
+        return -1
+      }
+    }
   } else {
     for (const v of values) {
       at = pairs(out, at, v)
@@ -404,6 +539,20 @@ const writeWide = (out: u8[], values: i64[], side: i32): i32 => {
   } else if (side === 2) {
     for (const v of values) {
       at = json64(out, at, v)
+      if (at < 0) {
+        return -1
+      }
+    }
+  } else if (side === 4) {
+    for (const v of values) {
+      at = json64Prev(out, at, v)
+      if (at < 0) {
+        return -1
+      }
+    }
+  } else if (side === 5) {
+    for (const v of values) {
+      at = putDecimalI64(out, at, v)
       if (at < 0) {
         return -1
       }
@@ -439,9 +588,20 @@ const measureNarrow = (out: u8[], status: boolean): i32 => {
     x ^= x << 5
     values.push(status ? 100 + toI32(x % 500) : drawn(x))
   }
-  const names: string[] = ["http1A", "http1B", "pg", "json", "client", "compress", "pairs", "template"]
-  const best: i64[] = [-1, -1, -1, -1, -1, -1, -1, -1]
-  const sums: i64[] = [0, 0, 0, 0, 0, 0, 0, 0]
+  const names: string[] = [
+    "http1A",
+    "http1B",
+    "pg",
+    "json",
+    "client",
+    "compress",
+    "pairs",
+    "jsonPrev",
+    "putI32",
+    "template",
+  ]
+  const best: i64[] = [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+  const sums: i64[] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   for (let round = 0; round < ROUNDS; round++) {
     const at: i32 = (round * MOVE) % COUNT
     if (at < 0 || at >= values.length) {
@@ -449,14 +609,14 @@ const measureNarrow = (out: u8[], status: boolean): i32 => {
     }
     values[at] = status ? 100 + ((round * 37) % 500) : round * 1000003
     // Each round starts at a different side, so no side always runs first.
-    for (let k = 0; k < 8; k++) {
-      const side: i32 = (round + k) % 8
+    for (let k = 0; k < 10; k++) {
+      const side: i32 = (round + k) % 10
       if (side < 0 || side >= best.length || side >= sums.length) {
         return 1
       }
       let s: i64 = 0
       const t0 = monotonicNanos()
-      if (side < 7) {
+      if (side < 9) {
         const end: i32 = writeAll(out, values, side)
         best[side] = least(best[side], monotonicNanos() - t0)
         s = fold(out, end)
@@ -497,17 +657,17 @@ const measureWide = (out: u8[]): i32 => {
   const half: i64 = toI64(1) << toI64(62)
   values[0] = -half - half
   values[1] = toI64(0)
-  const names: string[] = ["pgA", "pgB", "json64", "pairs64"]
-  const best: i64[] = [-1, -1, -1, -1]
-  const sums: i64[] = [0, 0, 0, 0]
+  const names: string[] = ["pgA", "pgB", "json64", "pairs64", "json64Prev", "putI64"]
+  const best: i64[] = [-1, -1, -1, -1, -1, -1]
+  const sums: i64[] = [0, 0, 0, 0, 0, 0]
   for (let round = 0; round < ROUNDS; round++) {
     const at: i32 = 2 + ((round * MOVE) % (COUNT - 2))
     if (at < 0 || at >= values.length) {
       return 1
     }
     values[at] = toI64(round * 1000003) * toI64(round % 2 === 0 ? 1000000007 : -1000000007)
-    for (let k = 0; k < 4; k++) {
-      const side: i32 = (round + k) % 4
+    for (let k = 0; k < 6; k++) {
+      const side: i32 = (round + k) % 6
       if (side < 0 || side >= best.length || side >= sums.length) {
         return 1
       }
@@ -521,10 +681,75 @@ const measureWide = (out: u8[]): i32 => {
   return report(names, best, sums)
 }
 
+/** As `writeAll`, for the `u32` values past `i32`'s range. */
+const writeU32 = (out: u8[], values: u32[], side: i32): i32 => {
+  let at: i32 = 0
+  if (side === 0) {
+    for (const v of values) {
+      at = u32Prev(out, at, v)
+      if (at < 0) {
+        return -1
+      }
+    }
+  } else if (side === 1) {
+    for (const v of values) {
+      at = u32PrevB(out, at, v)
+      if (at < 0) {
+        return -1
+      }
+    }
+  } else {
+    for (const v of values) {
+      at = putDecimalI64(out, at, toI64(v))
+      if (at < 0) {
+        return -1
+      }
+    }
+  }
+  return at
+}
+
+/** The `u32` input past `i32`'s range, 2^31 to 2^32 - 1, every value ten digits. */
+const measureU32 = (out: u8[]): i32 => {
+  console.log("u32 past i32: u32 values from 2147483648 to 4294967295")
+  const top: u32 = 2147483648
+  const values: u32[] = []
+  let x: u32 = 2463534242
+  for (let i = 0; i < COUNT; i++) {
+    x ^= x << 13
+    x ^= x >> 17
+    x ^= x << 5
+    values.push(top | x)
+  }
+  const names: string[] = ["u32Prev", "u32PrevB", "u32Put"]
+  const best: i64[] = [-1, -1, -1]
+  const sums: i64[] = [0, 0, 0]
+  for (let round = 0; round < ROUNDS; round++) {
+    const at: i32 = (round * MOVE) % COUNT
+    if (at < 0 || at >= values.length) {
+      return 1
+    }
+    values[at] = top | toU32(round * 1000003)
+    for (let k = 0; k < 3; k++) {
+      const side: i32 = (round + k) % 3
+      if (side < 0 || side >= best.length || side >= sums.length) {
+        return 1
+      }
+      const t0 = monotonicNanos()
+      const end: i32 = writeU32(out, values, side)
+      best[side] = least(best[side], monotonicNanos() - t0)
+      const s: i64 = fold(out, end)
+      sums[side] = (sums[side] * 31 + s) % 1000000007
+    }
+  }
+  return report(names, best, sums)
+}
+
 export const main = (): i32 => {
   const out = new Array<u8>(ROOM)
   const narrow = measureNarrow(out, false)
   const status = measureNarrow(out, true)
   const wide = measureWide(out)
-  return narrow + status + wide
+  const past = measureU32(out)
+  return narrow + status + wide + past
 }

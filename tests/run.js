@@ -8610,6 +8610,39 @@ console.log([
     shown(native)
   )
 
+  // WP67 S2: `findCause` writes its target's tag and code texts inline, and
+  // one generic body serves every instance. A generic whose `Failure<K>`
+  // target is `A` at one instance and `B` at another is refused (NL4013),
+  // never written for one of them nor stopped by the instances ICE.
+  {
+    const dir = path.join(work, "find-cause-instances")
+    fs.mkdirSync(dir, { recursive: true })
+    const src = path.join(dir, "main.ts")
+    fs.writeFileSync(
+      src,
+      `enum A { X = "AX" }
+enum B { Y = "BY" }
+const pick = <K>(e: Error, _k: K): string => {
+  const f: Failure<K> | null = findCause(e)
+  return f === null ? "none" : f.message
+}
+export const main = (): i32 => {
+  const a = Failure.internal(A.X, "a-fail")
+  console.log(pick(a, A.X))
+  console.log(pick(a, B.Y))
+  return 0
+}
+`
+    )
+    const out = path.join(dir, "out")
+    const r = spawnNish([src, "--json", "--emit-ts", out], { cwd: root, encoding: "utf8" })
+    check(
+      "emit-ts: a findCause whose Failure<K> target differs between a generic's instances is refused (NL4013) and writes nothing",
+      r.status === 1 && r.stdout.includes('"code":"NL4013"') && r.stdout.includes('"line":4,') && !fs.existsSync(out),
+      shown(r)
+    )
+  }
+
   // The CRLF fixture is only a CRLF case while its line ends survive checkout;
   // a checkout that turned them into LF would leave the group passing on LF.
   check(
@@ -14257,6 +14290,40 @@ int main(void) {
       )
     }
 
+    // An index cursor's rowid, read in place off the record's end by
+    // rowid() and by nextRowid's step-and-read, against SQL's rowid at
+    // every integer width, past a two-byte record header and
+    // off an overflowing record; and SQLITE_MISUSE from a cursor call while
+    // the adapter's last-handle cache names that cursor: closed, its read
+    // ended, from another thread, a forged generation of its slot.
+    // tests/runtime/sqlite-rowid-test.c is one unit with the adapter.
+    {
+      const exe = path.join(sqDir, "rowid-cache")
+      const built = spawnSync(
+        "clang",
+        [
+          "-O1",
+          "-w",
+          `-I${path.join(root, "runtime", "sqlite")}`,
+          "-DSQLITE_OMIT_SHARED_CACHE",
+          "-DSQLITE_THREADSAFE=2",
+          "-DNISH_THREADS=1",
+          path.join(root, "tests", "runtime", "sqlite-rowid-test.c"),
+          "-o",
+          exe,
+          "-lpthread",
+          "-lm",
+        ],
+        { encoding: "utf8" }
+      )
+      const ran = built.status === 0 ? spawnSync(exe, [path.join(sqDir, "rowid-cache.db")], { encoding: "utf8" }) : null
+      check(
+        "sqlite-link: an index cursor's rowid is SQL's at every integer width, and a cached cursor handle answers SQLITE_MISUSE once closed, its read ended, from another thread, lent or forged",
+        ran !== null && ran.status === 0 && ran.stdout === "156\n",
+        built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr}` : "")
+      )
+    }
+
     // The adapter's own record decoding (row_of, field_value, the index
     // rowid's fast path and cursor_record) against corrupt records, under
     // AddressSanitizer: tests/link/std_sqlite_cursor_record/corrupt-record.c
@@ -14719,7 +14786,11 @@ int main(void) {
     // symbols on an undefined-reference line (lld: "undefined symbol:", GNU
     // ld: "undefined reference to").
     const omit = { NISH_SQLITE_CFLAGS: "-DSQLITE_OMIT_UTF16" }
+    compiledC()
     const utf16Omit = link(utf16Source, "utf16-omit", [], omit)
+    // The first link under the opt-in compiles runtime/sqlite/ for it; every
+    // later one reuses that entry and prints nothing of the compile.
+    const omitC = compiledC()
     check(
       "sqlite-link: under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, a program declaring sqlite3_column_text16 and sqlite3_errmsg16 fails to link on both symbols",
       utf16Omit.status !== 0 &&
@@ -14810,6 +14881,16 @@ int main(void) {
         optIn.stderr +
         (optInDefaultRun ? optInDefaultRun.stdout + optInDefaultRun.stderr : "") +
         (optInRun ? optInRun.stdout + optInRun.stderr : "")
+    )
+    // The opt-in builds with no warning (#2693): an option that leaves a
+    // function or variable of the amalgamation or nish-sqlite.c unused, or a
+    // macro defined twice, would show here. The compile is utf16Omit's, so
+    // its stderr carries clang's output beside the two undefined symbols.
+    const omitLinks = [utf16Omit, stdOmit, optIn]
+    check(
+      "sqlite-link: under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, runtime/sqlite/ compiles with no compiler warning, and no opt-in link prints one",
+      sqliteC.every((u) => omitC.includes(u)) && omitLinks.every((r) => !/warning:/i.test(r.stderr)),
+      `compiled: ${omitC.join(", ")}\n${omitLinks.map((r) => r.stderr).join("")}`
     )
     // A UTF-16 file, written by the default build. The default reads its text
     // as UTF-8 and refuses a cursor on it (SQLITE_SCHEMA: a cursor answers
@@ -18920,6 +19001,42 @@ if (dealtHere("arrayChecks")) {
     }
   }
 
+  // WP67 S4: `expect` on an `Err` prints `message: `, the error, and one
+  // `caused by: ` line per further cause, escaped as `errorText` escapes, and
+  // stops at a link it has read or after 64 links. Each argument of
+  // `res_expect_chain` fails one `expect`; the location's directory is cut,
+  // since it is the path the case was compiled from. The `chain` arm puts DEL
+  // in a code and a control byte in a `Failure`'s message and in a cause's
+  // message, so dropping the escape at any of those writes fails the arm.
+  if (!only || "res_expect_chain".includes(only) || only === "panics") {
+    const chainLl = caseLl("res_expect_chain")
+    if (fs.existsSync(chainLl)) {
+      const exe = path.join(buildDir, "res_expect_chain")
+      const cc = linkNative(exe, chainLl)
+      const at = (line, col) => `(res_expect_chain.ts:${line}:${col})`
+      const steps = []
+      for (let i = 69; i > 69 - 64; i--) {
+        steps.push(`STEP: ${i} ${at(40, 9)}`)
+      }
+      for (const [arm, stdout, stderr] of [
+        ["chain", "", `load user: NOT\\x7fFOUND: no\\x02user ${at(29, 16)}\ncaused by: DbError: disk\\x01 gone\n`],
+        ["long", "7\n", `long chain: ${steps.join("\ncaused by: ")}\n(cause chain truncated)\n`],
+        ["loop", "7\n70\n", "looped: Loop: again\ncaused by: Loop: again\n(cause chain truncated)\n"],
+        ["string", "7\n70\n2\n", "read text: tab\\x09here\n"],
+        ["enum", "7\n70\n2\n1\n", "pick reason: odd\\x1bcode\n"],
+        ["class", "7\n70\n2\n1\n3\n", "open db: DbError: locked\n"],
+      ]) {
+        const run = cc.status === 0 ? spawnSync(exe, [arm], { encoding: "utf8" }) : null
+        const got = run === null ? "" : run.stderr.replace(/\([^()]*res_expect_chain\.ts:/g, "(res_expect_chain.ts:")
+        check(
+          `res_expect_chain: \`${arm}\` exits 1 with the error and its causes on stderr`,
+          run !== null && run.status === 1 && run.stdout === stdout && got === stderr,
+          run ? `exit ${run.status}\nstdout: ${run.stdout}\n--- expected\n${stderr}--- actual\n${got}` : String(cc.stderr)
+        )
+      }
+    }
+  }
+
   if (!only || "arrays".includes(only) || only.startsWith("arr")) {
     if (has("opt")) {
       for (const name of cases.filter((c) => c.startsWith("arr_") && (!only || c.includes(only)))) {
@@ -22913,6 +23030,11 @@ if (dealtHere("simd")) {
   const cpuHasSha =
     (process.arch === "x64" && cpuFeatures.has("sha_ni") && cpuFeatures.has("sse4_1") && cpuFeatures.has("ssse3")) ||
     (process.arch === "arm64" && cpuFeatures.has("sha2"))
+  /** Whether /proc/cpuinfo names the instructions runtime-sha256.c's AVX2 body runs on. */
+  const cpuHasShaAvx2 =
+    process.arch === "x64" && cpuFeatures.has("avx2") && cpuFeatures.has("bmi1") && cpuFeatures.has("bmi2")
+  /** Whether a program with NISH_SHA256 unset should call runtime-sha256.c's kernel, on either body. */
+  const cpuRunsShaKernel = cpuHasSha || cpuHasShaAvx2
   /** The modules of tests/link/<program>, or of `source`, compiled into a directory of their own, or none with the reason. */
   const compileLinkModules = (program, dir, flags, source = path.join("tests", "link", program, "main.ts")) => {
     const r = spawnNish([source, "-o", `${dir}${path.sep}`, ...flags], {
@@ -23009,24 +23131,28 @@ if (dealtHere("simd")) {
     }
 
     // runtime/runtime-sha256.c runs SHA-256's block on SHA-NI or the ARMv8 SHA-256
-    // instructions, in place of std/crypto/sha256.ts's `sha256Compress`, by what the CPU
-    // has. tests/simd/sha256.c includes the file and holds the kernel to FIPS 180-4's
-    // block function written out word by word -- NIST's digests first, then 20,000
-    // seeded blocks at random offsets and the guard's every edge -- and checks
+    // instructions, or on AVX2 and BMI2 on an x86-64 without SHA-NI, in place of
+    // std/crypto/sha256.ts's `sha256Compress`, by what the CPU has. tests/simd/sha256.c
+    // includes the file and holds each body this CPU runs to FIPS 180-4's block
+    // function written out word by word -- NIST's digests first, then 20,000 seeded
+    // blocks at random offsets and the guard's every edge -- and checks
     // `nish_sha256_hw` under each `NISH_SHA256`. As with AES, /proc/cpuinfo's word
-    // decides whether the line must name the path.
+    // decides whether the line must name each path.
     const shaSaid = agree(`sha256 native ${process.arch}`, [], path.join(simdDir, "sha256"), native, "tests/simd/sha256.c")
     const wantSha = cpuHasSha ? (process.arch === "x64" ? "sha-ni" : "armv8-sha2") : null
+    /** Whether the summary line names `name` among the paths it ran, before any SKIPPED note. */
+    const shaRanPath = (name) => new RegExp(`cases agree across (?:[\\w-]+ and )*${name}(?: and [\\w-]+)*[ ;]`).test(shaSaid)
     if (wantSha === null) {
       skip(
         `simd: sha256: /proc/cpuinfo names no SHA-256 instructions for ${process.platform}-${process.arch}, so no kernel path is required to run`
       )
     } else {
-      check(
-        `simd: sha256 ran the ${wantSha} path, which /proc/cpuinfo says this CPU has`,
-        new RegExp(`cases agree across ${wantSha};`).test(shaSaid),
-        shaSaid
-      )
+      check(`simd: sha256 ran the ${wantSha} path, which /proc/cpuinfo says this CPU has`, shaRanPath(wantSha), shaSaid)
+    }
+    if (process.arch === "x64" && !cpuHasShaAvx2) {
+      skip(`simd: sha256: /proc/cpuinfo names no AVX2 and BMI2 for ${process.platform}-x64, so the avx2 path is not required to run`)
+    } else if (process.arch === "x64") {
+      check(`simd: sha256 ran the avx2 path, which /proc/cpuinfo says this CPU has`, shaRanPath("avx2"), shaSaid)
     }
 
     // WP38 S10: runtime/runtime-chacha20.c runs ChaCha20's keystream eight blocks at
@@ -23924,7 +24050,7 @@ if (dealtHere("simd")) {
   // The constant-time reading of runtime/runtime-aes.c and runtime-sha256.c
   // (tests/ct-asm-runtime.js): every kernel function's `clang -O2` assembly, for x86-64
   // and aarch64, holds no branch on a secret, no call, no load or store at a secret
-  // address and no divide of one, and reads at least one loop branch; tests/simd/aes-leaky.c's two leaks are each refused.
+  // address and no divide of one, and reads at least one loop branch, a callee's loops with their labels; tests/simd/aes-leaky.c's three leaks are each refused.
   if (!only || "ct_asm constant time assembly runtime-aes runtime-sha256".includes(only)) {
     if (!HAS_CLANG) {
       skip("ct_asm: no clang to compile runtime-aes.c and runtime-sha256.c to assembly")
@@ -24491,7 +24617,15 @@ if (dealtHere("simd")) {
           `--- NISH_SHA256 unset (exit ${hw.status})\n${hw.stdout}${hw.stderr}--- NISH_SHA256=soft (exit ${soft.status})\n${soft.stdout}${soft.stderr}`
         )
         check(`sha256 kernel: ${program} under NISH_SHA256=soft calls no kernel`, calls(soft) === 0, soft.stderr)
-        if (cpuHasSha) {
+        if (cpuHasShaAvx2) {
+          const avx2 = spawnSync(exe, [], { encoding: "utf8", env: { ...unset, NISH_SHA256: "avx2" } })
+          check(
+            `sha256 kernel: ${program} under NISH_SHA256=avx2 calls the kernel and prints its expected.out`,
+            avx2.status === 0 && avx2.stdout === want && (calls(avx2) ?? 0) > 0,
+            `exit ${avx2.status}\n${avx2.stdout}${avx2.stderr}`
+          )
+        }
+        if (cpuRunsShaKernel) {
           check(
             `sha256 kernel: ${program} with NISH_SHA256 unset calls the kernel, which /proc/cpuinfo says this CPU runs`,
             (calls(hw) ?? 0) > 0,
@@ -24499,7 +24633,7 @@ if (dealtHere("simd")) {
           )
         } else {
           check(
-            `sha256 kernel: ${program} with NISH_SHA256 unset calls no kernel on a CPU /proc/cpuinfo names no SHA-256 instructions for`,
+            `sha256 kernel: ${program} with NISH_SHA256 unset calls no kernel on a CPU /proc/cpuinfo names neither SHA-256 instructions nor AVX2 and BMI2 for`,
             calls(hw) === 0,
             hw.stderr
           )
@@ -24735,8 +24869,9 @@ if (dealtHere("simd")) {
         for (const [mode, want] of Object.entries(wants)) {
           const expectedLines = `${want(rng()).join("\n")}\n`
           for (const { setting, env, kernel } of [
-            { setting: "unset", env: unset, kernel: cpuHasSha },
+            { setting: "unset", env: unset, kernel: cpuRunsShaKernel },
             { setting: "soft", env: { ...unset, NISH_SHA256: "soft" }, kernel: false },
+            ...(cpuHasShaAvx2 ? [{ setting: "avx2", env: { ...unset, NISH_SHA256: "avx2" }, kernel: true }] : []),
           ]) {
             const r = spawnSync(diffExe, [mode], { encoding: "utf8", env, maxBuffer: 1 << 26 })
             const n = calls(r)
@@ -32002,6 +32137,13 @@ if (dealtHere("releaseChecks")) {
         "`pop` is `T` here and `T | undefined` in lib.es5 (see runtime/nish.d.ts)",
       ],
       [
+        "cg_sec_element_store_moves.ts",
+        // The same `pop` divergence: CG-14 stores into a field of the popped
+        // element while the right side pushes, which is the store that must be
+        // dropped, so the case writes `ps.pop().x = ...`, TS2532 in lib.es5.
+        "`pop` is `T` here and `T | undefined` in lib.es5 (see runtime/nish.d.ts)",
+      ],
+      [
         "arr_typed_push_pop.ts",
         // WP33 R2: the case pins that a `Float64Array` flowing into an `f64[]`
         // binding may be pushed there, which is exactly the assignment lib.es5
@@ -32073,6 +32215,26 @@ if (dealtHere("releaseChecks")) {
         // so the generic's `E` is unconstrained; tsc's `Failure.from` takes
         // `Error | string` and refuses a bare `E` (TS2345).
         "`Failure.from` of an unconstrained `E`: nish checks each instantiation, tsc wants the `Error | string` bound nish refuses",
+      ],
+      [
+        "failure_query_has_code.ts",
+        // WP67 S2: `e.hasCode(code)` on any error, a string or an enum is
+        // nish's; lib's `Error` cannot gain a method, so runtime/nish.d.ts
+        // declares `hasCode` only on `Failure`, as with failure_core_wrap.
+        "`hasCode` on a non-`Failure` error, a string or an enum is nish-only (docs/LANGUAGE.md)",
+      ],
+      [
+        "failure_query_generic.ts",
+        // WP67 S2: the generic bodies type-check under tsc; `main`'s
+        // `db.hasCode` on a class error is the same divergence as above.
+        "`hasCode` on a non-`Failure` error is nish-only, as in failure_query_has_code (docs/LANGUAGE.md)",
+      ],
+      [
+        "failure_query_chain_limit.ts",
+        // WP67 S2: the walk's cap and cycle stop are read through `hasCode`
+        // on an `Error`-typed chain and on a user class in a cycle, the same
+        // divergence as above.
+        "`hasCode` on a non-`Failure` error is nish-only, as in failure_query_has_code (docs/LANGUAGE.md)",
       ],
     ])
     // The cases whose clauses fall through on purpose, checked in a project
@@ -39976,8 +40138,13 @@ server.on("exit", (code, sig) => {
     // epoll fails the program. Its exit status is the verdict: 2 says rings
     // were refused, 3 that the kernel takes no filter, 4 that its io_uring has
     // no IORING_FEAT_EXT_ARG, each a counted skip. `batch.ts signal` adds
-    // signalFd() to the loop, asks for 256 events with a maxWaitMs of 5,000,
-    // and a SIGTERM sent 300 ms in must end the wait within 2,500 ms.
+    // signalFd() to the loop, asks for 256 events with a maxWaitMs of
+    // INT32_MAX, and a SIGTERM sent 300 ms in must end the wait within
+    // 2,500 ms. It runs with `polltimeout.c` preloaded, which exits 6 on a
+    // poll(2) timeout below -1: nr_batch's slice once summed an int
+    // `max_wait_ms + 7`, which wraps there to a slice of -268,435,455, and
+    // poll(2) takes a negative timeout as no bound, so only the signal ended
+    // that wait.
     const noepoll = path.join(dir, "noepoll")
     const ne = known
       ? spawnSync("clang", ["-O1", "-o", noepoll, path.join(linkDir, "net_ring_batch", "noepoll.c")], {
@@ -40000,15 +40167,23 @@ server.on("exit", (code, sig) => {
         br === null ? `does not build\n${shown(bb.exe === null ? bb.c : ne)}` : `signal ${br.signal}\n${shown(br)}`
       )
     }
-    const sr = bb.exe === null ? null : spawnSync(bb.exe, ["signal"], { encoding: "utf8", timeout: 60000 })
-    const sigName = "net_ring: a SIGTERM ends a pollWaitBatch for 256 events long before its maxWaitMs"
+    const polltimeout = path.join(dir, "polltimeout.so")
+    const pt = spawnSync("clang", ["-O1", "-shared", "-fPIC", "-o", polltimeout, path.join(linkDir, "net_ring_batch", "polltimeout.c"), "-ldl"], {
+      encoding: "utf8",
+    })
+    const sr =
+      bb.exe === null || pt.status !== 0
+        ? null
+        : spawnSync(bb.exe, ["signal"], { encoding: "utf8", timeout: 60000, killSignal: "SIGKILL", env: { ...process.env, LD_PRELOAD: polltimeout } })
+    const sigName =
+      "net_ring: a SIGTERM ends a pollWaitBatch for 256 events with a maxWaitMs of INT32_MAX in time, and its slices hand poll(2) no negative timeout"
     if (sr !== null && sr.status === 2) {
       skip(`${sigName}: the kernel refused rings`)
     } else {
       check(
         sigName,
         sr !== null && sr.status === 0 && sr.stdout.includes("signal: SIGTERM ended a wait for 256 after "),
-        sr === null ? `does not build\n${shown(bb.c)}` : `signal ${sr.signal}\n${shown(sr)}`
+        sr === null ? `does not build\n${shown(bb.exe === null ? bb.c : pt)}` : `signal ${sr.signal}\n${shown(sr)}`
       )
     }
     // `batch.ts apart`: a wait for 8 with a maxWaitMs of 3,000 on a loop no
@@ -40236,14 +40411,15 @@ if (!only || "net_handler_batch".includes(only)) {
 // it. run.sh builds ring-base from base-source.sh's copy, which drops the
 // lines between `bench:batch begin` and `end`. The seed (0.45.1) is such a
 // compiler: it must build the copy, and run.sh must build ring-base from it
-// and not ask ring-base for a `batch` line.
+// and not ask ring-base or its byte-identical ring-base-copy for a `batch`
+// line.
 if (!only || "handler-ring base".includes(only)) {
   const seedBin = path.join(root, "build", "seed", "bin", "nish")
   const runSh = fs.readFileSync(path.join(root, "bench", "handler-ring", "run.sh"), "utf8")
   check(
     "handler-ring: run.sh builds ring-base from base-source.sh's copy and asks only its own builds for a batch line",
     /bash "\$root\/bench\/handler-ring\/base-source\.sh" "\$out\/server-base\.ts"/.test(runSh) &&
-      /if \[ "\$kind" != ring-base \] && ! grep -q "\^batch/.test(runSh),
+      /if \[ "\$kind" != ring-base \] && \[ "\$kind" != ring-base-copy \] && ! grep -q "\^batch/.test(runSh),
     "run.sh's base build or its batch check moved; this check reads both"
   )
   if (!HAS_CLANG || !fs.existsSync(seedBin)) {

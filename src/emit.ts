@@ -30,6 +30,7 @@
 //     parameters at `emitFunction`, the `!dbg` location around every statement
 //     and expression, and an `llvm.dbg.declare` beside each local's alloca.
 
+import { emitFailureSeam, FAILURE_SEAM_NONE, failureSeamOf } from "./failure-seams"
 import { ownedCloses } from "./handles"
 import { RootTraces } from "./emit-root"
 import { emitWipeBody } from "./emit-secret"
@@ -2121,6 +2122,12 @@ export class Emitter {
     }
     if (isRegexScanWalk(this.program, sig)) {
       return emitRegexScanKernel(this, operandValues)
+    }
+    // WP67 S2: `std/failure`'s seams are a load and a compare
+    // (`src/failure-seams.ts`), which allocate nothing either.
+    const failureSeam = failureSeamOf(this.program, sig)
+    if (failureSeam !== FAILURE_SEAM_NONE) {
+      return emitFailureSeam(this, failureSeam, sig, operandValues)
     }
     // `nish/json`'s f64 walk is a kernel that writes into the array and
     // allocates nothing.

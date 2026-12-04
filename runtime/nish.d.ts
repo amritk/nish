@@ -301,6 +301,10 @@ declare class Failure<C = FailureCode> implements Error {
   readonly message: string;
   /** The error this one wraps, or `null` for the first link of a chain. */
   readonly cause: Error | null;
+  /** The code's text: the member's string for an enum `C`, the code itself for `string`. */
+  readonly codeText: string;
+  /** A name for `C`, which `findCause` compares to tell a `Failure<A>` from a `Failure<B>`. */
+  readonly codeType: string;
   /** The failure's code. */
   readonly code: C;
   /** Whether `code` and `message` may be shown to a caller outside the program. */
@@ -358,7 +362,110 @@ declare class Failure<C = FailureCode> implements Error {
    * @returns a new `Failure` whose cause is this one, `public` true.
    */
   wrapPublic<D>(code: D, message: string): Failure<D>;
+  /**
+   * A copy of this failure carrying one more key and value. A key already
+   * there is kept, and the new pair goes after it; `location` stays the
+   * original call site. Capability: none.
+   *
+   * @param key the field's name.
+   * @param value the field's text.
+   * @returns a new `Failure` with the same code, message and cause.
+   */
+  withContext(key: string, value: string): Failure<C>;
+  /**
+   * A copy of this failure stamped with the wall clock, `Date.now()`.
+   * Capability: clock; refused on `wasm32`.
+   *
+   * @returns a new `Failure` whose `timed` is `true`.
+   */
+  withTime(): Failure<C>;
+  /**
+   * Whether this failure, or a `Failure` further down its cause chain, has a
+   * code whose text is `code`. `nish` takes it on any error, where a string or
+   * an enum error answers `false`. The walk stops at a link it has read
+   * before and after 64 links. Capability: none.
+   *
+   * @param code the code's text.
+   * @returns whether a `Failure` in the chain carries it.
+   */
+  hasCode(code: string): boolean;
+  /**
+   * This failure and its cause chain as one line of JSON for a log: the
+   * head's `name`, `code`, `message`, `public`, `location`, `time` when
+   * stamped, and `context` (keys in order, a repeated key an array), then a
+   * `cause` array of the links below it. The walk stops at a link it has
+   * read before and after 64 links, and then writes `"truncated":true`.
+   * Capability: none.
+   *
+   * @returns the JSON text.
+   */
+  toLogJson(): string;
+  /**
+   * What a caller outside the program may be shown: this failure's code and
+   * message when `public` is true, else `INTERNAL` and
+   * `An unexpected error occurred`. Capability: none.
+   *
+   * @returns the public view.
+   */
+  toPublic(): PublicFailure;
+  /**
+   * `toPublic()` as JSON, `{"code":...,"message":...}`. Capability: none.
+   *
+   * @returns the JSON text.
+   */
+  toPublicJson(): string;
 }
+
+/** The code and message of a failure that a caller may be shown. */
+declare class PublicFailure {
+  /** The code's text, or `INTERNAL`. */
+  readonly code: string;
+  /** The message, or `An unexpected error occurred`. */
+  readonly message: string;
+  /**
+   * A public view.
+   *
+   * @param code the code's text.
+   * @param message the message.
+   */
+  constructor(code: string, message: string);
+}
+
+/**
+ * `e`'s cause chain, one rendered line per link, head first: a `Failure` as
+ * `CODE: message (location)`, any other error as `name: message`, a string
+ * or an enum error as its text. Control characters are written as `\xHH`.
+ * The walk stops at a link it has read before and after 64 links, and then
+ * adds `(cause chain truncated)`. `E` is any error type, a generic one
+ * included; the checker refuses a value that is not an error (NL2831).
+ * Capability: none.
+ *
+ * @param e the error whose chain is rendered.
+ * @returns the rendered lines.
+ */
+declare function errorChain<E>(e: E): string[];
+
+/**
+ * `errorChain(e)` as one text: the head's line, then `caused by: ` and each
+ * link's line, one per line. Capability: none.
+ *
+ * @param e the error whose chain is rendered.
+ * @returns the rendered text.
+ */
+declare function errorText<E>(e: E): string;
+
+/**
+ * The first link of `e`'s cause chain, `e` included, whose class is `C`, or
+ * `null`. `C` is read from the declared type at the use, as in
+ * `const c: DbError | null = findCause(e)`, and is a class that implements
+ * `Error` or a `Failure<X>`; a bare call is refused. A string or an enum
+ * error answers `null`. The walk stops at a link it has read before and after
+ * 64 links. Capability: none.
+ *
+ * @param e the error whose chain is searched.
+ * @returns the first link that is a `C`, or `null`.
+ */
+declare function findCause<C>(e: Error | string): C | null;
 
 // ---- Disposable (docs/LANGUAGE.md -> `using a = arena()`) --------------------
 
@@ -2167,8 +2274,10 @@ declare function pollRemove(loop: i32, fd: i32): i32;
 declare function pollWait(loop: i32, ready: i32[], timeoutMs: i32): i32;
 /**
  * Wait as `pollWait` does, up to `timeoutMs` for the first event, and then up to `maxWaitMs`
- * more until `minEvents` pairs are ready, so a busy ring loop takes its events in batches. An
- * idle loop is not woken every `maxWaitMs`: the second wait starts only once an event is in.
+ * more for `minEvents` pairs, so a busy ring loop takes its events in batches. `minEvents` is
+ * checked once per slice of `maxWaitMs / 8`, rounded up, so the wait may end up to one slice
+ * after `minEvents` pairs became ready. An idle loop is not woken every `maxWaitMs`: the second
+ * wait starts only once an event is in.
  * The batch counts the slots and listeners of a `NET_LISTEN_RING` listener; a loop with no ring
  * listener, and Darwin, answer as `pollWait` does. A descriptor that becomes ready during the
  * second wait, `signalFd()` included, is reported at most `maxWaitMs` late. `minEvents` of 1 or
@@ -3683,8 +3792,10 @@ declare module "nish:net" {
   export function pollWait(loop: i32, ready: i32[], timeoutMs: i32): i32;
   /**
    * Wait as `pollWait` does for the first event, and then, on a loop holding
-   * a `NET_LISTEN_RING` listener's slots, up to `maxWaitMs` more until
-   * `minEvents` pairs are ready. An idle loop is not woken every `maxWaitMs`.
+   * a `NET_LISTEN_RING` listener's slots, up to `maxWaitMs` more for
+   * `minEvents` pairs, checked once per slice of `maxWaitMs / 8` rounded up:
+   * the wait may end up to one slice after they became ready. An idle loop is
+   * not woken every `maxWaitMs`.
    * A descriptor that becomes ready during the second wait is reported at
    * most `maxWaitMs` late. A loop with no ring listener, and Darwin, answer
    * as `pollWait` does.

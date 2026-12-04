@@ -202,6 +202,7 @@ cases/caps_signal added after R6: no rewriter to freeze it with
 cases/caps_tty added after R6: no rewriter to freeze it with
 cases/cf_label_dispose added after R6: no rewriter to freeze it with
 cases/cf_label_walks added after R6: no rewriter to freeze it with
+cases/cg_sec_element_store_moves added after R6: no rewriter to freeze it with
 cases/cls_boxed_array added after R6: no rewriter to freeze it with
 cases/cls_boxed_array_push added after R6: no rewriter to freeze it with
 cases/cls_field_init added after R6: no rewriter to freeze it with
@@ -289,18 +290,26 @@ cases/enum_loop_for_update added after R6: no rewriter to freeze it with
 cases/enum_loop_held_several added after R6: no rewriter to freeze it with
 cases/enum_loop_join_gap added after R6: no rewriter to freeze it with
 cases/enum_narrowing added after R6: no rewriter to freeze it with
+cases/err_chain_generic added after R6: no rewriter to freeze it with
+cases/err_chain_object added after R6: no rewriter to freeze it with
+cases/err_chain_text added after R6: no rewriter to freeze it with
+cases/err_chain_truncated added after R6: no rewriter to freeze it with
 cases/error_base_cause_string added after R6: no rewriter to freeze it with
 cases/error_base_emit_ts added after R6: no rewriter to freeze it with
 cases/error_base_implements added after R6: no rewriter to freeze it with
 cases/error_base_new added after R6: no rewriter to freeze it with
 cases/error_base_new_cause added after R6: no rewriter to freeze it with
 cases/error_base_widen added after R6: no rewriter to freeze it with
+cases/error_tag_class added after R6: no rewriter to freeze it with
+cases/error_tag_failure added after R6: no rewriter to freeze it with
+cases/error_tag_prefixes added after R6: no rewriter to freeze it with
 cases/explain_memory added after R6: no rewriter to freeze it with
 cases/explain_memory_calls added after R6: no rewriter to freeze it with
 cases/export_loader_names_no_storage added after R6: no rewriter to freeze it with
 cases/export_memory_native added after R6: no rewriter to freeze it with
 cases/f32_to_bits added after R6: no rewriter to freeze it with
 cases/f64_shortest_digits stale since R6: tests/cases/f64_shortest_digits.ts changed since the rewrite was frozen (24e59407d3b91ebb -> d37080d88f89dc4f)
+cases/failure_context_fields added after R6: no rewriter to freeze it with
 cases/failure_core_from_class added after R6: no rewriter to freeze it with
 cases/failure_core_from_enum added after R6: no rewriter to freeze it with
 cases/failure_core_from_failure added after R6: no rewriter to freeze it with
@@ -313,6 +322,14 @@ cases/failure_core_location added after R6: no rewriter to freeze it with
 cases/failure_core_own_code added after R6: no rewriter to freeze it with
 cases/failure_core_public added after R6: no rewriter to freeze it with
 cases/failure_core_wrap added after R6: no rewriter to freeze it with
+cases/failure_query_chain_limit added after R6: no rewriter to freeze it with
+cases/failure_query_find_cause added after R6: no rewriter to freeze it with
+cases/failure_query_generic added after R6: no rewriter to freeze it with
+cases/failure_query_has_code added after R6: no rewriter to freeze it with
+cases/failure_query_has_code_enum added after R6: no rewriter to freeze it with
+cases/failure_render_log_json added after R6: no rewriter to freeze it with
+cases/failure_render_public added after R6: no rewriter to freeze it with
+cases/failure_time_stamp added after R6: no rewriter to freeze it with
 cases/ffi_buffer_call_sites added after R6: no rewriter to freeze it with
 cases/ffi_buffer_count_proved added after R6: no rewriter to freeze it with
 cases/ffi_buffer_declared added after R6: no rewriter to freeze it with
@@ -707,6 +724,7 @@ cases/res_context_failure added after R6: no rewriter to freeze it with
 cases/res_context_generic_void added after R6: no rewriter to freeze it with
 cases/res_context_ok added after R6: no rewriter to freeze it with
 cases/res_context_string added after R6: no rewriter to freeze it with
+cases/res_expect_chain added after R6: no rewriter to freeze it with
 cases/res_let_reassign added after R6: no rewriter to freeze it with
 cases/res_proof_consumers added after R6: no rewriter to freeze it with
 cases/res_result_store added after R6: no rewriter to freeze it with

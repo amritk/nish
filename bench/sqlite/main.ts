@@ -1,6 +1,6 @@
 // The challenge's three queries through `nish/sqlite`, `count` calls each:
 //
-//   main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|walk-*[-wide]|notes|insert|insert-txn> <db> <count>
+//   main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|walk-*[-wide]|notes|notesview|insert|insert-txn> <db> <count>
 //
 // `bench/sqlite/run.mjs` builds it with `--link` (the speed profile) and runs
 // it beside `twin.c`, the same loop written against SQLite's own API. Each
@@ -53,6 +53,9 @@
 //   RowRecord's go. twin.c's `notes` reads the same rows with
 //   `id >= ? ORDER BY id LIMIT 20`, inside one read transaction as this side's
 //   beginRead.
+// - notesview: the notes walk with one `Cursor.withRecord` call a row in
+//   place of `Cursor.record`: the same header walk reads the record SQLite
+//   holds, with no copy into the walk's buffer. twin.c runs it as `notes`.
 // - insert: `INSERT … RETURNING id, created_at` in autocommit, WAL with
 //   `synchronous=NORMAL`; `insert-txn` the same calls inside one transaction,
 //   which tells a call's cost from its commit's.
@@ -135,7 +138,7 @@ class Fold {
    * span's end is checked once, so the loop tests one bound per byte, as
    * `bytes`'s does.
    */
-  span(text: u8[], at: i32, n: i32): void {
+  span(text: readonly u8[], at: i32, n: i32): void {
     const len: i32 = toI32(text.length)
     const start: i32 = at < 0 ? 0 : at
     const end: i32 = at >= 0 && n >= 0 && n <= len - at ? at + n : start
@@ -346,9 +349,8 @@ class NoteRecord {
     this.offsets = new Array<i32>(NOTE_FIELDS)
   }
 
-  /** The varint at `at`, whose bytes end before `end`; `at` moves past it. */
-  varint(end: i32): u64 {
-    const buf: u8[] = this.buf
+  /** The varint of `buf` at `at`, whose bytes end before `end`; `at` moves past it. */
+  varint(buf: readonly u8[], end: i32): u64 {
     let v: u64 = 0
     for (let k: i32 = 0; k < 9; k += 1) {
       const at: i32 = this.at
@@ -386,10 +388,18 @@ class NoteRecord {
     if (r.isErr() || r.value > toI32(this.buf.length)) {
       return false
     }
-    const n: i32 = r.value
+    return this.decode(this.buf, r.value, cur.rowid(), f)
+  }
+
+  /**
+   * The `n` bytes of a note's record in `buf`, its row's id `id`, folded.
+   *
+   * @returns false when the record is not a note's.
+   */
+  decode(buf: readonly u8[], n: i32, id: i64, f: Fold): boolean {
     this.bad = false
     this.at = 0
-    const header: u64 = this.varint(n)
+    const header: u64 = this.varint(buf, n)
     if (this.bad || header > toU64(n)) {
       return false
     }
@@ -397,7 +407,7 @@ class NoteRecord {
     // A field's offset is the header's end plus every earlier field's size.
     let off: i64 = toI64(end)
     for (let c: i32 = 0; c < NOTE_FIELDS; c += 1) {
-      const t: u64 = this.varint(end)
+      const t: u64 = this.varint(buf, end)
       if (this.bad || t === 10 || t === 11) {
         return false
       }
@@ -408,10 +418,9 @@ class NoteRecord {
         return false
       }
     }
-    const buf: u8[] = this.buf
     const types: u64[] = this.types
     const offsets: i32[] = this.offsets
-    f.add(toU32(cur.rowid()))
+    f.add(toU32(id))
     // user_id: an integer of 1 to 8 bytes, or the constant 0 or 1.
     f.add(toU32(intAt(buf, offsets[1], types[1])))
     // score: a float, its eight bytes big-endian.
@@ -431,6 +440,22 @@ class NoteRecord {
     // The last 16 bytes too, which an overflow record keeps on its last page.
     f.span(buf, body < 16 ? offsets[4] : offsets[4] + body - 16, body < 16 ? body : 16)
     return true
+  }
+
+  /**
+   * The current row folded as `read` folds it, from the record SQLite holds,
+   * lent by `Cursor.withRecord` and read in place: no copy. The rowid is read
+   * first, since every other cursor call answers MISUSE while the record is lent.
+   * It sits after `decode`: the checker follows the view into a method only
+   * through calls it has already bound, so `decode`'s body must be checked first.
+   *
+   * @returns false when the read failed or the record is not a note's.
+   */
+  readView(cur: Cursor, f: Fold): boolean {
+    const id: i64 = cur.rowid()
+    const rec: NoteRecord = this
+    const r = cur.withRecord((view: readonly u8[]): boolean => rec.decode(view, toI32(view.length), id, f))
+    return r.isOk() && r.value
   }
 }
 
@@ -456,7 +481,7 @@ const serialSize = (t: u64): i64 => {
 const isText = (t: u64): boolean => t >= 13 && (t & 1) === 1
 
 /** The four bytes at `at` as a big-endian word. */
-const be32 = (buf: u8[], at: i32): u32 =>
+const be32 = (buf: readonly u8[], at: i32): u32 =>
   (toU32(buf[at]) << 24) | (toU32(buf[at + 1]) << 16) | (toU32(buf[at + 2]) << 8) | toU32(buf[at + 3])
 
 /**
@@ -464,7 +489,7 @@ const be32 = (buf: u8[], at: i32): u32 =>
  * complement integer of 1, 2, 3, 4, 6 or 8 bytes, 8 and 9 the constants 0
  * and 1, anything else 0.
  */
-const intAt = (buf: u8[], at: i32, t: u64): i64 => {
+const intAt = (buf: readonly u8[], at: i32, t: u64): i64 => {
   if (t === 9) {
     return 1
   }
@@ -616,7 +641,7 @@ const walkOnce = (k: i32, posts: Cursor, s: i64, n: i32, f: Fold): i32 => {
 export const main = (): number => {
   if (toI32(process.argv.length) !== 4) {
     console.error(
-      "usage: main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|walk-*[-wide]|notes|insert|insert-txn> <db> <count>"
+      "usage: main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|walk-*[-wide]|notes|notesview|insert|insert-txn> <db> <count>"
     )
     return 2
   }
@@ -781,10 +806,12 @@ export const main = (): number => {
     if (db.endRead().isErr()) {
       failed += 1
     }
-  } else if (mode === "notes") {
+  } else if (mode === "notes" || mode === "notesview") {
     // One read transaction and one cursor, opened before the timed loop; a
     // call seeks a random id and reads NOTES_RUN consecutive rows, each with
-    // one `record` call and the header walk above.
+    // one `record` call (`notesview`: one `withRecord` call) and the header
+    // walk above.
+    const view: boolean = mode === "notesview"
     if (db.beginRead().isErr()) {
       return 2
     }
@@ -810,7 +837,7 @@ export const main = (): number => {
           }
           for (let k: i32 = 0; on && k < NOTES_RUN; k += 1) {
             rows += 1
-            if (!rec.read(cur, f)) {
+            if (!(view ? rec.readView(cur, f) : rec.read(cur, f))) {
               failed += 1
             }
             if (k + 1 < NOTES_RUN) {
