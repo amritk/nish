@@ -65,6 +65,7 @@ import {
   swarmX,
   swarmY,
 } from "./swarm-sim.ts"
+import { probeFrame, probeNow, probeReport, probeStart, probing } from "./swarm-probe.ts"
 
 const WIDTH: i32 = 960
 const HEIGHT: i32 = 540
@@ -163,7 +164,7 @@ const tick = (): void => {
   const input = gfxReadInput()
   demoInput(input)
   hudInput(input)
-  if (demoTime() < 0.0) {
+  if (demoTime() < 0.0 && !probing()) {
     swarmStep(modeOf(CFG[CFG_MODE]))
   }
 }
@@ -202,6 +203,12 @@ const ink = (h: f64, channel: i32): f64 => {
  * chain prints on is the clear colour.
  */
 const frame = (alpha: f64): void => {
+  const t0: f64 = probeNow()
+  // Under --probe the swarm steps once a frame, here, so every variant steps alike.
+  if (probing() && demoTime() < 0.0) {
+    swarmStep(modeOf(CFG[CFG_MODE]))
+  }
+  const t1: f64 = probeNow()
   demoFrame()
   const w: f64 = demoWidth()
   const h: f64 = demoHeight()
@@ -230,10 +237,14 @@ const frame = (alpha: f64): void => {
       batch.draw(s)
     }
   }
+  const t2: f64 = probeNow()
   batch.overlay()
   hudDraw(batch)
   batch.end()
   demoFrameEnd()
+  if (probing()) {
+    probeFrame(t0, t1, t2, probeNow())
+  }
 }
 
 /** `pixels`, an RGBA frame `width` by `height`, as COLUMNS by ROWS cells of each one's mean `r,g,b`. */
@@ -285,6 +296,7 @@ export const main = (): i32 => {
   let one: boolean = false
   let scalar: boolean = false
   let count: i32 = COUNT
+  let drawnFlag: i32 = -1
   CFG[CFG_DRAW] = 1.0
   for (let i: i32 = 1; i < args.length; i++) {
     const flag = args[i]
@@ -292,6 +304,10 @@ export const main = (): i32 => {
       grid = true
     } else if (flag === "--scalar") {
       scalar = true
+    } else if (flag === "--probe" && i + 1 < args.length) {
+      probeStart(toI32(Number(args[i + 1])))
+    } else if (flag === "--drawn" && i + 1 < args.length) {
+      drawnFlag = toI32(Number(args[i + 1]))
     } else if (flag === "--no-draw") {
       CFG[CFG_DRAW] = 0.0
     } else if (flag === "--threads" || flag === "--count") {
@@ -325,6 +341,9 @@ export const main = (): i32 => {
   CFG[CFG_TEXTURE] = toF64(texture)
   swarmInit(count)
   CFG[CFG_DRAWN] = toF64(swarmCount() < GFX_MAX_SPRITES ? swarmCount() : GFX_MAX_SPRITES)
+  if (drawnFlag >= 0 && toF64(drawnFlag) < CFG[CFG_DRAWN]) {
+    CFG[CFG_DRAWN] = toF64(drawnFlag)
+  }
   demoDefaultStyle("riso")
   hudSetup(demoHud())
   const app = new App(frame)
@@ -352,6 +371,9 @@ export const main = (): i32 => {
   }
   console.log(`swarm count ${swarmCount()} steps ${swarmSteps()} hash ${swarmHash()}`)
   demoReport("swarm")
+  if (probing()) {
+    probeReport(toI32(CFG[CFG_DRAWN]), GFX_MAX_SPRITES)
+  }
   if (grid && app.offscreen) {
     console.log(gridOf(app.pixels, toF64(app.width), toF64(app.height)))
   }
