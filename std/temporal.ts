@@ -13,14 +13,17 @@
  *       return 0;
  *     };
  *
- * **Six types, each immutable.** `PlainDate`, `PlainTime` and `PlainDateTime`
- * are wall-clock values with no time zone; `Instant` is an exact point on the
+ * **Eight types, each immutable.** `PlainDate`, `PlainTime` and `PlainDateTime`
+ * are wall-clock values with no time zone, and `PlainYearMonth` and
+ * `PlainMonthDay` are a date with its day or its year left out (`2024-01`,
+ * `12-25`); `Instant` is an exact point on the
  * UTC timeline; `ZonedDateTime` is an instant in a time zone (`UTC`, a fixed
  * offset, or an IANA zone read from `$TZDIR`, else `/usr/share/zoneinfo`);
  * `Duration` is ten signed fields, `years` to `nanoseconds`.
  * Every method answers a new value. A field reads as Temporal's getter of the
  * same name does (`d.year`, `d.dayOfWeek`, `t.nanosecond`), and the string
- * forms are Temporal's byte for byte.
+ * forms are Temporal's byte for byte. `toLocaleString()` answers what
+ * `toString()` does: this module formats for no locale.
  *
  * **What is Temporal's and what is this module's.** A class here is the
  * Temporal class of the same name, and `plainDateFrom(s)` is
@@ -43,10 +46,11 @@
  * `AssignOptions` (`{ overflow: "reject" }`). A unit, mode or increment
  * Temporal refuses panics with its `RangeError`.
  *
- * **What is not here yet** (`docs/wp64-temporal.md` §6): `PlainYearMonth`,
- * `PlainMonthDay`, the `ZonedDateTime` bags (`{ disambiguation: "reject" }`,
- * its `with`), `relativeTo` for a `Duration`'s calendar units,
- * calendars other than `iso8601`, `toLocaleString`, and `epochNanoseconds`,
+ * **What is not here yet** (`docs/wp64-temporal.md` §6): `with` on a
+ * `PlainYearMonth` or `PlainMonthDay`, the `ZonedDateTime` bags
+ * (`{ disambiguation: "reject" }`, its `with`), `relativeTo` for a
+ * `Duration`'s calendar units, calendars other than `iso8601`, locale-aware
+ * formatting, and `epochNanoseconds`,
  * which is a `bigint` in JavaScript. An `Instant` is any nanosecond in
  * Temporal's range of ±10^8 days from 1970, held as `i64` seconds and `i32`
  * nanoseconds; a `Duration`'s fields are `i64`, which is narrower than
@@ -2293,7 +2297,32 @@ class TemporalReader {
     return toI32(value)
   }
 
-  /** Read a date: `YYYY-MM-DD`, `±YYYYYY-MM-DD`, or either without the dashes. */
+  /**
+   * Read a year: `YYYY` or `±YYYYYY`.
+   *
+   * @returns the year, or 0 on failure
+   */
+  readYear(): i32 {
+    const sign: i32 = this.peek(toI32(0))
+    if (sign !== 43 && sign !== 45) {
+      return this.digits(toI32(4))
+    }
+    this.step()
+    const year: i32 = this.digits(toI32(6))
+    if (sign === 43) {
+      return year
+    }
+    if (year === 0) {
+      this.ok = false // -000000 is not a year
+    }
+    return toI32(0 - toI64(year))
+  }
+
+  /**
+   * Read a date: `YYYY-MM-DD`, `±YYYYYY-MM-DD`, or either without the dashes.
+   * It reads the year itself rather than through `readYear`, whose call costs
+   * the parse bench 0.29% of its instructions.
+   */
   readDate(): void {
     const sign: i32 = this.peek(toI32(0))
     let year: i32 = 0
@@ -2478,6 +2507,46 @@ class TemporalReader {
     if (this.ok) {
       this.readAnnotations()
     }
+    if (!this.done()) {
+      this.ok = false
+    }
+  }
+
+  /** Read the year and month alone: `YYYY-MM`, `±YYYYYY-MM`, or either without the dash, then annotations. */
+  readYearMonth(): void {
+    const year: i32 = this.readYear()
+    this.eat(toI32(45))
+    const month: i32 = this.digits(toI32(2))
+    if (month < 1 || month > 12) {
+      this.ok = false
+    }
+    this.finishShort(year, month, toI32(1))
+  }
+
+  /** Read the month and day alone: `MM-DD`, `--MM-DD`, or either without the dash, then annotations. */
+  readMonthDay(): void {
+    if (this.eat(toI32(45)) && !this.eat(toI32(45))) {
+      this.ok = false
+    }
+    const month: i32 = this.digits(toI32(2))
+    this.eat(toI32(45))
+    const day: i32 = this.digits(toI32(2))
+    if (month < 1 || month > 12 || day < 1 || day > temporalDaysInMonth(toI64(1972), month)) {
+      this.ok = false
+    }
+    this.finishShort(toI32(1972), month, day)
+  }
+
+  /** Keep a short form's date, then read its annotations and require the end. */
+  finishShort(year: i32, month: i32, day: i32): void {
+    if (!this.ok) {
+      return
+    }
+    this.hasDate = true
+    this.year = year
+    this.month = month
+    this.day = day
+    this.readAnnotations()
     if (!this.done()) {
       this.ok = false
     }
@@ -2827,6 +2896,15 @@ export class PlainDate {
   }
 
   /**
+   * The same string as `toString`: this module formats for no locale.
+   *
+   * @returns the ISO 8601 form
+   */
+  toLocaleString(): string {
+    return this.toString()
+  }
+
+  /**
    * Whether `other` is the same date.
    *
    * @param other the date to compare with
@@ -3089,6 +3167,402 @@ export const plainDateCompare = (a: PlainDate, b: PlainDate): i32 =>
   temporalSign(temporalSub(a.epochDay, b.epochDay))
 
 // ---------------------------------------------------------------------------
+// PlainYearMonth
+// ---------------------------------------------------------------------------
+
+/** Whether `year-month` is inside Temporal's year-month range, -271821-04 to +275760-09. */
+const temporalYearMonthInLimits = (year: i32, month: i32): boolean => {
+  if (!temporalYearInRange(year)) {
+    return false
+  }
+  return !(year === -271821 && month < 4) && !(year === 275760 && month > 9)
+}
+
+/**
+ * The epoch day of the first of `year-month`, panicking with a `RangeError`
+ * where that day is outside a date's range (only -271821-04 is).
+ */
+const temporalFirstOfMonth = (what: string, year: i32, month: i32): i64 => {
+  const day: i64 = temporalEpochDay(year, month, 1)
+  if (day < TEMPORAL_MIN_EPOCH_DAY) {
+    temporalRangeError(`${what}: the first of the month is outside Temporal's range`)
+  }
+  return day
+}
+
+/**
+ * A month of a year with no day: `Temporal.PlainYearMonth` in the ISO 8601
+ * calendar. Every field is Temporal's getter of the same name.
+ */
+export class PlainYearMonth {
+  /** The month as Temporal codes it: `M01` to `M12`. */
+  readonly monthCode: string
+  /** The calendar, always `iso8601`. */
+  readonly calendarId: string
+  /** The year; negative before 1 BCE's year 0. */
+  readonly year: i32
+  /** The month, 1 to 12. */
+  readonly month: i32
+  /** Days in this month. */
+  readonly daysInMonth: i32
+  /** Days in this year: 365 or 366. */
+  readonly daysInYear: i32
+  /** Months in a year: 12. */
+  readonly monthsInYear: i32
+  /** Whether this year is a leap year. */
+  readonly inLeapYear: boolean
+
+  /**
+   * The month `isoYear-isoMonth`, as `new Temporal.PlainYearMonth(y, m)`.
+   * Panics with a `RangeError` when the month is not 1 to 12, or the
+   * year-month is outside Temporal's range of -271821-04 to +275760-09.
+   *
+   * @param isoYear the year
+   * @param isoMonth the month, 1 to 12
+   */
+  constructor(isoYear: i32, isoMonth: i32) {
+    if (isoMonth < 1 || isoMonth > 12 || !temporalYearMonthInLimits(isoYear, isoMonth)) {
+      temporalRangeError("PlainYearMonth: the year-month is outside Temporal's range")
+    }
+    const leap: boolean = temporalIsLeapYear(toI64(isoYear))
+    this.year = isoYear
+    this.month = isoMonth
+    this.monthCode = temporalMonthCode(isoMonth)
+    this.calendarId = "iso8601"
+    this.daysInMonth = temporalMonthLength(isoMonth, leap)
+    this.daysInYear = leap ? 366 : 365
+    this.monthsInYear = 12
+    this.inLeapYear = leap
+  }
+
+  /**
+   * The year-month as Temporal writes it: `2024-01`, or `+012345-01` for a
+   * year past 9999 or before 0.
+   *
+   * @returns the ISO 8601 form
+   */
+  toString(): string {
+    const out: u8[] = new Array<u8>(TEMPORAL_TEXT_MAX)
+    const at: i32 = temporalPutByte(out, temporalPutYear(out, 0, this.year), 45)
+    return temporalText(out, temporalPut2(out, at, this.month))
+  }
+
+  /**
+   * The same string as `toString`, which is what `JSON.stringify` writes.
+   *
+   * @returns the ISO 8601 form
+   */
+  toJSON(): string {
+    return this.toString()
+  }
+
+  /**
+   * The same string as `toString`: this module formats for no locale.
+   *
+   * @returns the ISO 8601 form
+   */
+  toLocaleString(): string {
+    return this.toString()
+  }
+
+  /**
+   * Whether `other` is the same year-month.
+   *
+   * @param other the year-month to compare with
+   * @returns whether the two are equal
+   */
+  equals(other: PlainYearMonth): boolean {
+    return this.year === other.year && this.month === other.month
+  }
+
+  /**
+   * This year-month moved by the years and months of `duration`. Panics with
+   * a `RangeError` when `duration` has weeks, days or time, when `overflow`
+   * is not `constrain` or `reject`, or when the first of either month is
+   * outside Temporal's range.
+   *
+   * @param duration how far to move: years and months only
+   * @param options `overflow`, which a first of the month never needs
+   * @returns the new year-month
+   */
+  add(duration: Duration, options: AssignOptions | null = null): PlainYearMonth {
+    temporalRejects("PlainYearMonth.add", options)
+    if (duration.weeks !== 0 || duration.days !== 0 || !temporalNoTime(duration)) {
+      temporalRangeError("PlainYearMonth.add: only years and months can be added")
+    }
+    const first: i64 = temporalFirstOfMonth("PlainYearMonth.add", this.year, this.month)
+    const moved: i64 = temporalAddToDate(this.year, this.month, 1, first, duration.years, duration.months, 0)
+    const date: PlainDate = temporalDateOfEpochDay(moved)
+    return new PlainYearMonth(date.year, date.month)
+  }
+
+  /**
+   * This year-month moved back by the years and months of `duration`:
+   * `add(duration.negated(), options)`.
+   *
+   * @param duration how far to move back: years and months only
+   * @param options `overflow`, which a first of the month never needs
+   * @returns the new year-month
+   */
+  subtract(duration: Duration, options: AssignOptions | null = null): PlainYearMonth {
+    return this.add(duration.negated(), options)
+  }
+
+  /**
+   * The years and months from this year-month to `other`. Without options
+   * the answer is in years and months; with them, the largest and smallest
+   * units are a month or a year, rounded as Temporal's `until` does.
+   *
+   * @param other the later year-month
+   * @param options the largest and smallest unit, increment and rounding mode
+   * @returns the difference
+   */
+  until(other: PlainYearMonth, options: DifferenceOptions | null = null): Duration {
+    return temporalYearMonthDifference("PlainYearMonth.until", this, other, options, false)
+  }
+
+  /**
+   * The years and months from `other` to this year-month, as Temporal's
+   * `since` reads its options.
+   *
+   * @param other the earlier year-month
+   * @param options the largest and smallest unit, increment and rounding mode
+   * @returns the difference
+   */
+  since(other: PlainYearMonth, options: DifferenceOptions | null = null): Duration {
+    return temporalYearMonthDifference("PlainYearMonth.since", this, other, options, true)
+  }
+
+  /**
+   * The date on `day` of this month, as `toPlainDate({ day })`: a day past
+   * the month's end is its last day. Panics with a `RangeError` for a day
+   * under 1 or a date outside Temporal's range.
+   *
+   * @param day the day of the month, from 1
+   * @returns the date
+   */
+  toPlainDate(day: i32): PlainDate {
+    return temporalRegulatedDate("PlainYearMonth.toPlainDate", this.year, this.month, day, false)
+  }
+}
+
+/**
+ * Temporal's DifferenceTemporalPlainYearMonth: the months from `a` to `b`
+ * in units of a month and a year, negated for `since`.
+ */
+const temporalYearMonthDifference = (
+  what: string,
+  a: PlainYearMonth,
+  b: PlainYearMonth,
+  options: DifferenceOptions | null,
+  since: boolean
+): Duration => {
+  const s: TemporalSettings | null =
+    options === null
+      ? null
+      : temporalDifferenceSettings(
+          what,
+          options,
+          since,
+          TEMPORAL_UNIT_MONTH,
+          TEMPORAL_UNIT_YEAR,
+          TEMPORAL_UNIT_YEAR,
+          TEMPORAL_UNIT_MONTH
+        )
+  if (a.equals(b)) {
+    return new Duration()
+  }
+  const e1: i64 = temporalFirstOfMonth(what, a.year, a.month)
+  const e2: i64 = temporalFirstOfMonth(what, b.year, b.month)
+  if (s === null) {
+    // The years and months apart, given one sign without a multiply the
+    // prover would have to bound.
+    let years: i64 = toI64(b.year) - toI64(a.year)
+    let months: i64 = toI64(b.month) - toI64(a.month)
+    if (years > 0 && months < 0) {
+      years = years - 1
+      months = months + 12
+    } else if (years < 0 && months > 0) {
+      years = years + 1
+      months = months - 12
+    }
+    const out: Duration = new Duration(years, months)
+    return since ? out.negated() : out
+  }
+  return temporalWallDifference(e1, 0, e2, 0, s, since)
+}
+
+/**
+ * `Temporal.PlainYearMonth.from(text)`: a year-month string such as
+ * `2024-01`, `202401` or `+012345-01`, or any date-time string, whose day
+ * and time are dropped. The calendar must be `iso8601`, and a `Z` is
+ * refused. Panics with a `RangeError` on anything else.
+ *
+ * @param text such as `2024-01` or `2024-01-15T12:00`
+ * @returns the year-month
+ */
+export const plainYearMonthFrom = (text: string): PlainYearMonth => {
+  const ym: PlainYearMonth | null = plainYearMonthFromOrNull(text)
+  if (ym === null) {
+    temporalRangeError(`PlainYearMonth: cannot parse "${text}"`)
+    return new PlainYearMonth(1970, 1)
+  }
+  return ym
+}
+
+/**
+ * `plainYearMonthFrom`, answering `null` instead of panicking on a string it
+ * refuses. Not part of Temporal.
+ *
+ * @param text the string to parse
+ * @returns the year-month, or `null`
+ */
+export const plainYearMonthFromOrNull = (text: string): PlainYearMonth | null => {
+  let r: TemporalReader = temporalReadDateTime(text)
+  if (!r.ok) {
+    r = new TemporalReader(text)
+    r.readYearMonth()
+  }
+  if (!r.ok || r.utc || !r.isoCalendar || !temporalYearMonthInLimits(r.year, r.month)) {
+    return null
+  }
+  return new PlainYearMonth(r.year, r.month)
+}
+
+/**
+ * `Temporal.PlainYearMonth.compare(a, b)`: -1, 0 or 1 as `a` is before, the
+ * same as, or after `b`.
+ *
+ * @param a the first year-month
+ * @param b the second year-month
+ * @returns the order of the two
+ */
+export const plainYearMonthCompare = (a: PlainYearMonth, b: PlainYearMonth): i32 =>
+  temporalSign(a.year !== b.year ? toI64(a.year) - toI64(b.year) : toI64(a.month) - toI64(b.month))
+
+// ---------------------------------------------------------------------------
+// PlainMonthDay
+// ---------------------------------------------------------------------------
+
+/**
+ * A day of a month with no year, such as a birthday: `Temporal.PlainMonthDay`
+ * in the ISO 8601 calendar, whose reference year is the leap year 1972, so
+ * `02-29` is one.
+ */
+export class PlainMonthDay {
+  /** The month as Temporal codes it: `M01` to `M12`. */
+  readonly monthCode: string
+  /** The calendar, always `iso8601`. */
+  readonly calendarId: string
+  /** @internal The month, 1 to 12; Temporal has only `monthCode`. */
+  readonly month: i32
+  /** The day of the month, from 1. */
+  readonly day: i32
+
+  /**
+   * The day `isoMonth-isoDay`, as `new Temporal.PlainMonthDay(m, d)`. Panics
+   * with a `RangeError` when the fields name no day of 1972.
+   *
+   * @param isoMonth the month, 1 to 12
+   * @param isoDay the day of the month, from 1
+   */
+  constructor(isoMonth: i32, isoDay: i32) {
+    temporalCheckDate("PlainMonthDay", toI64(1972), toI64(isoMonth), toI64(isoDay))
+    this.month = isoMonth
+    this.day = isoDay
+    this.monthCode = temporalMonthCode(isoMonth)
+    this.calendarId = "iso8601"
+  }
+
+  /**
+   * The month and day as Temporal writes them: `12-25`.
+   *
+   * @returns the ISO 8601 form
+   */
+  toString(): string {
+    const out: u8[] = new Array<u8>(TEMPORAL_TEXT_MAX)
+    const at: i32 = temporalPutByte(out, temporalPut2(out, 0, this.month), 45)
+    return temporalText(out, temporalPut2(out, at, this.day))
+  }
+
+  /**
+   * The same string as `toString`, which is what `JSON.stringify` writes.
+   *
+   * @returns the ISO 8601 form
+   */
+  toJSON(): string {
+    return this.toString()
+  }
+
+  /**
+   * The same string as `toString`: this module formats for no locale.
+   *
+   * @returns the ISO 8601 form
+   */
+  toLocaleString(): string {
+    return this.toString()
+  }
+
+  /**
+   * Whether `other` is the same month and day.
+   *
+   * @param other the month-day to compare with
+   * @returns whether the two are equal
+   */
+  equals(other: PlainMonthDay): boolean {
+    return this.month === other.month && this.day === other.day
+  }
+
+  /**
+   * This day in `year`, as `toPlainDate({ year })`: 02-29 in a common year
+   * is 02-28. Panics with a `RangeError` for a date outside Temporal's range.
+   *
+   * @param year the year
+   * @returns the date
+   */
+  toPlainDate(year: i32): PlainDate {
+    return temporalRegulatedDate("PlainMonthDay.toPlainDate", year, this.month, this.day, false)
+  }
+}
+
+/**
+ * `Temporal.PlainMonthDay.from(text)`: a month-day string such as `12-25`,
+ * `--12-25` or `1225`, or any date-time string, whose year and time are
+ * dropped. The calendar must be `iso8601`, and a `Z` is refused. Panics with
+ * a `RangeError` on anything else.
+ *
+ * @param text such as `12-25` or `2024-12-25`
+ * @returns the month-day
+ */
+export const plainMonthDayFrom = (text: string): PlainMonthDay => {
+  const md: PlainMonthDay | null = plainMonthDayFromOrNull(text)
+  if (md === null) {
+    temporalRangeError(`PlainMonthDay: cannot parse "${text}"`)
+    return new PlainMonthDay(1, 1)
+  }
+  return md
+}
+
+/**
+ * `plainMonthDayFrom`, answering `null` instead of panicking on a string it
+ * refuses. Not part of Temporal.
+ *
+ * @param text the string to parse
+ * @returns the month-day, or `null`
+ */
+export const plainMonthDayFromOrNull = (text: string): PlainMonthDay | null => {
+  let r: TemporalReader = temporalReadDateTime(text)
+  if (!r.ok) {
+    r = new TemporalReader(text)
+    r.readMonthDay()
+  }
+  if (!r.ok || r.utc || !r.isoCalendar) {
+    return null
+  }
+  return new PlainMonthDay(r.month, r.day)
+}
+
+// ---------------------------------------------------------------------------
 // PlainTime
 // ---------------------------------------------------------------------------
 
@@ -3170,6 +3644,15 @@ export class PlainTime {
    * @returns the ISO 8601 form
    */
   toJSON(): string {
+    return this.toString()
+  }
+
+  /**
+   * The same string as `toString`: this module formats for no locale.
+   *
+   * @returns the ISO 8601 form
+   */
+  toLocaleString(): string {
     return this.toString()
   }
 
@@ -3591,6 +4074,15 @@ export class PlainDateTime {
    * @returns the ISO 8601 form
    */
   toJSON(): string {
+    return this.toString()
+  }
+
+  /**
+   * The same string as `toString`: this module formats for no locale.
+   *
+   * @returns the ISO 8601 form
+   */
+  toLocaleString(): string {
     return this.toString()
   }
 
@@ -4120,6 +4612,15 @@ export class Duration {
    * @returns the ISO 8601 form
    */
   toJSON(): string {
+    return this.toString()
+  }
+
+  /**
+   * The same string as `toString`: this module formats for no locale.
+   *
+   * @returns the ISO 8601 form
+   */
+  toLocaleString(): string {
     return this.toString()
   }
 
@@ -4797,6 +5298,15 @@ export class Instant {
    * @returns the RFC 3339 form
    */
   toJSON(): string {
+    return this.toString()
+  }
+
+  /**
+   * The same string as `toString`: this module formats for no locale.
+   *
+   * @returns the ISO 8601 form
+   */
+  toLocaleString(): string {
     return this.toString()
   }
 
@@ -5479,6 +5989,15 @@ export class ZonedDateTime {
    * @returns the RFC 9557 form
    */
   toJSON(): string {
+    return this.toString()
+  }
+
+  /**
+   * The same string as `toString`: this module formats for no locale.
+   *
+   * @returns the ISO 8601 form
+   */
+  toLocaleString(): string {
     return this.toString()
   }
 

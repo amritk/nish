@@ -1826,6 +1826,8 @@ const fileBuiltinsResult = () =>
 
 /** The changelog words of WP64 S2, the global `Temporal` bound to `nish/temporal`. */
 const TEMPORAL_GLOBAL = "the global Temporal bound to nish/temporal"
+/** The changelog words of WP64 S5, the year-month and month-day classes. */
+const TEMPORAL_YEAR_MONTH = "PlainYearMonth, PlainMonthDay and toLocaleString as toString"
 const temporalGlobal = () =>
   [
     "docs/cookbook/builtin-temporal.ts",
@@ -18351,6 +18353,21 @@ const DECLARED = [
       why: file === "temporal.ll"
         ? "the program reaches `nish/temporal` through the global `Temporal`, whose until, since, round, total and with now take option classes (WP64 S4), so the module's IR moves"
         : "the program reaches `nish/temporal` through the global `Temporal`, whose until, since, round, total and with now take option classes (WP64 S4), so its header and IR declare the option and `*Like` classes and the types after them are renumbered",
+    }))
+  ),
+  // WP64 S5: `nish/temporal` gains PlainYearMonth, PlainMonthDay and a
+  // toLocaleString on each class, so a program that reaches the module
+  // through the global `Temporal` writes its new types and declarations.
+  ...[
+    ["tests/link/temporal_global_until_options/main.ts", ["main.h", "main.ll", "temporal.ll"]],
+  ].flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: TEMPORAL_YEAR_MONTH,
+      why: file === "temporal.ll"
+        ? "the program reaches `nish/temporal` through the global `Temporal`, and the module gains PlainYearMonth, PlainMonthDay and toLocaleString (WP64 S5), so its IR declares their struct types and methods"
+        : "the program reaches `nish/temporal` through the global `Temporal`, and the module gains PlainYearMonth, PlainMonthDay and toLocaleString (WP64 S5), so its header declares the new classes and its IR the toLocaleString methods, and the types and declarations after them move",
     }))
   ),
   // WP28 C0: `nish.compat` and the `!nish.compat` metadata are new, so the
