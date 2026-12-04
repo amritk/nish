@@ -285,8 +285,10 @@ const connect = async (url) => {
 
 /**
  * Opens `at` (default "/") of `route`, served on 127.0.0.1 (see `serve`),
- * in headless Chromium, with WEBGPU_FLAGS unless `webgpu` is false, and
- * evaluates `expression` once the page has loaded, awaiting the promise it
+ * in headless Chromium, with WEBGPU_FLAGS, or with `navigator.gpu` taken
+ * away before the page's scripts run when `webgpu` is false (a Chromium that
+ * ships WebGPU on, as macOS's does, answers an adapter without the flags, and
+ * no launch flag hides the API), and evaluates `expression` once the page has loaded, awaiting the promise it
  * gives. Answers `{ value, requested }` (the expression's value and every
  * pathname the page asked for), `{ skip }` when no Chromium is installed, or
  * `{ error }`.
@@ -350,6 +352,16 @@ export const inChromium = async ({
           flatten: true,
         })
         await cdp.send("Page.enable", {}, sessionId)
+        if (!webgpu) {
+          await cdp.send(
+            "Page.addScriptToEvaluateOnNewDocument",
+            {
+              source:
+                'Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined, configurable: true })',
+            },
+            sessionId
+          )
+        }
         const loaded = cdp.once("Page.loadEventFired")
         await cdp.send("Page.navigate", { url: `${origin}${at}` }, sessionId)
         await loaded

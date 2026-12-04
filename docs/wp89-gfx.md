@@ -1632,7 +1632,16 @@ retargeted to the files the code moved to.
 | sprites | `--time`, which only tests fix the clock with. |
 | styles | `--style` and `--cycle`: it cycles the styles every 180 draws, and Tab steps by hand. |
 
-The sizes the first build printed, under Node 22's zlib at level 9:
+The gzip figures are node:zlib's at level 9, and zlibs differ: the gfx job's
+macOS arm64 runner gzips the same modules to between 3 and 784 bytes less
+than Linux (raymarch 48,236 B against 48,304 B, the diorama 53,188 B
+against 53,972 B). So the manifest records a hash of each gzip stream, and
+where a module's bytes are the ones it records and only the local zlib's
+stream differs, the build keeps the recorded figure and says so; the check
+holds the figure exact where its zlib's stream is the recorded one and within
+3% where it is not.
+
+The sizes the first build printed, under Linux Node 22's zlib at level 9:
 
 | Demo | wasm | gzipped |
 | --- | --- | --- |
@@ -1648,15 +1657,18 @@ The sizes the first build printed, under Node 22's zlib at level 9:
 - that the committed build is current, and its twin, that a build with one
   module byte changed and a stray file is refused naming both;
 - that the manifest and each card state the size `build.mjs` printed, and
-  its twin, that a card a byte off is found;
+  its twin, that a card a byte off is found; and that a build whose module
+  is unchanged keeps a recorded gzip figure that only another zlib wrote;
 - that each demo's module runs 120 frames in headless Chromium through
   `nish/page/gfx` with no device error, and that frame 120 is not blank:
   at least 4 colours and a hundredth of its pixels lit, a test whose twins
   refuse an all-black frame and a frame of one colour;
 - that the page's sprites card fetches only `sprites.wasm` and its loader,
   runs it and draws a frame that is not blank, and that Escape ends it;
-- that with no WebGPU adapter the page says so, disables every card and a
-  click fetches no module.
+- that with no WebGPU the page says so, disables every card and a click
+  fetches no module. No Chromium flag hides the API (macOS's Chromium
+  answers an adapter without the WebGPU flags), so that run removes
+  `navigator.gpu` before the page's scripts run.
 
 SwiftShader loses the device on a real canvas context in a container
 (`tests/gfx/chromium.js`), so the page check gives the page's canvases a

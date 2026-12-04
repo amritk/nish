@@ -15,6 +15,7 @@
 //   node tests/gfx-demos/check.mjs [<compiler>]
 
 import { spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -59,6 +60,23 @@ const bytes = fs.readFileSync(wasmFile)
 bytes[bytes.length - 1] ^= 1
 fs.writeFileSync(wasmFile, bytes)
 fs.writeFileSync(path.join(tampered, "stray.txt"), "")
+// The same copy records a gzip stream for the second demo that this zlib does
+// not write, with its own figure on the card: as another machine's zlib
+// would. Its module is unchanged, so the build keeps that figure and the page
+// is the copy's.
+const other = DEMOS[1].name
+const tamperedManifest = path.join(tampered, "manifest.json")
+const otherRecord = JSON.parse(fs.readFileSync(tamperedManifest, "utf8"))
+const otherEntry = otherRecord.demos.find((d) => d.name === other)
+const otherHtml = path.join(tampered, "index.html")
+const keptCard = (gzip) =>
+  `data-raw="${otherEntry.raw}" data-gzip="${gzip}">${sizeText(otherEntry.raw, gzip)}</span>`
+const page = fs.readFileSync(otherHtml, "utf8")
+const keptGzip = otherEntry.gzip + 7
+fs.writeFileSync(otherHtml, page.split(keptCard(otherEntry.gzip)).join(keptCard(keptGzip)))
+otherEntry.gzip = keptGzip
+otherEntry.gzipSha256 = "0".repeat(64)
+fs.writeFileSync(tamperedManifest, `${JSON.stringify(otherRecord, null, 2)}\n`)
 const refused = spawnSync(process.execPath, [build, "--check", "--nish", nish, "--out", tampered], {
   cwd: root,
   encoding: "utf8",
@@ -70,17 +88,32 @@ check(
     refused.stderr.includes("stray.txt (not a file this build writes)"),
   shown(refused)
 )
+check(
+  "gfx-demos: build.mjs keeps a recorded gzip figure where only the zlib differs, and the card stating it matches",
+  page.split(keptCard(otherEntry.gzip - 7)).length === 2 &&
+    refused.stderr.includes(`gfx-demos: ${other}: this zlib gzips the module to`) &&
+    refused.stderr.includes(`keeping the recorded ${keptGzip} B`) &&
+    !refused.stderr.includes("index.html ("),
+  shown(refused)
+)
 
-// The manifest's sizes are the served modules' own.
+// The manifest's sizes are the served modules' own. Where this zlib's stream
+// is the one the manifest hashes, its gzip figure is exact; where this zlib
+// compresses differently (build.mjs keeps the recorded figure), it is within
+// 3% of this zlib's.
 const manifest = JSON.parse(fs.readFileSync(path.join(out, "manifest.json"), "utf8"))
 for (const { name } of DEMOS) {
   const served = fs.readFileSync(path.join(out, `${name}.wasm`))
   const entry = manifest.demos.find((d) => d.name === name)
-  const gzip = zlib.gzipSync(served, { level: 9 }).length
+  const stream = zlib.gzipSync(served, { level: 9 })
+  const sameZlib = createHash("sha256").update(stream).digest("hex") === entry?.gzipSha256
+  const gzipOk = sameZlib
+    ? entry?.gzip === stream.length
+    : Number.isInteger(entry?.gzip) && Math.abs(entry.gzip - stream.length) <= stream.length * 0.03
   check(
     `gfx-demos: manifest.json states ${name}.wasm's size, raw and gzipped, as build.mjs printed it`,
-    entry?.raw === served.length && entry?.gzip === gzip && printed.get(name) === sizeText(served.length, gzip),
-    JSON.stringify({ entry, raw: served.length, gzip, printed: printed.get(name) })
+    entry?.raw === served.length && gzipOk && printed.get(name) === sizeText(served.length, entry.gzip),
+    JSON.stringify({ entry, raw: served.length, gzip: stream.length, sameZlib, printed: printed.get(name) })
   )
 }
 
@@ -289,21 +322,18 @@ const NONE = `(async () => {
 if (chromium !== null) {
   const none = await inChromium({ route, at: "/demos/", expression: NONE, webgpu: false, chromium })
   const value = none.value ?? {}
-  if (none.error === undefined && value.gpu !== "none" && value.gpu !== "null") {
-    skip(`gfx-demos: Chromium without the WebGPU flags still answered an adapter (${value.gpu}), so the no-WebGPU page is not shown`)
-  } else {
-    check(
-      "gfx-demos: with no WebGPU adapter the page says so, disables every card, and a click fetches no module",
-      none.error === undefined &&
-        value.state === "no-webgpu" &&
-        value.notice.includes("no WebGPU adapter") &&
-        value.disabled === true &&
-        value.cards === DEMOS.length &&
-        value.canvas === false &&
-        !none.requested.some((p) => p.endsWith(".wasm") || /\/demos\/(?!gallery)\w+\.mjs$/.test(p)),
-      JSON.stringify(none)
-    )
-  }
+  check(
+    "gfx-demos: with no WebGPU the page says so, disables every card, and a click fetches no module",
+    none.error === undefined &&
+      value.gpu === "none" &&
+      value.state === "no-webgpu" &&
+      value.notice.includes("no WebGPU adapter") &&
+      value.disabled === true &&
+      value.cards === DEMOS.length &&
+      value.canvas === false &&
+      !none.requested.some((p) => p.endsWith(".wasm") || /\/demos\/(?!gallery)\w+\.mjs$/.test(p)),
+    JSON.stringify(none)
+  )
 }
 
 fs.rmSync(scratch, { recursive: true, force: true })

@@ -22,8 +22,13 @@
 // gallery again into a temporary directory and fails, naming each file that
 // differs from --out, is missing from it or is not one a build writes, so a
 // change to a demo, to std/, to the runtime or to the compiler that forgot to
-// rebuild is caught. The gzip sizes come from node:zlib at level 9; a Node
-// whose zlib compresses differently changes them, and --check says so.
+// rebuild is caught. The gzip sizes come from node:zlib at level 9, and the
+// manifest records a hash of each gzip stream. Zlibs differ (macOS arm64's
+// Node compresses the same module to a few hundred bytes less than Linux's),
+// so where a module's bytes are the ones the manifest in --out records and
+// only this zlib's stream differs, the build keeps the recorded gzip figure
+// and says so on stderr: the page's figures move with the module, not with
+// the machine that rebuilt it.
 //
 // Swarm and terrain are not built: they run their simulation through
 // nish:parallel, which --profile wasm-host does not link (§20 records the
@@ -88,6 +93,38 @@ const SERVED = [
 const key = (file) => path.relative(root, file).split(path.sep).join("/")
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex")
+
+/** The manifest an earlier build left in --out, or null. */
+const recorded = (() => {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(out, MANIFEST), "utf8"))
+  } catch {
+    return null
+  }
+})()
+
+/**
+ * The gzip figure of the module `name`, whose bytes are `bytes`: this zlib's,
+ * or the recorded one where the module is the recorded one and only this
+ * zlib's stream differs.
+ */
+const gzipOf = (name, bytes) => {
+  const stream = zlib.gzipSync(bytes, { level: 9 })
+  const mine = { gzip: stream.length, gzipSha256: sha256(stream) }
+  const was = recorded?.demos?.find((d) => d.name === name)
+  if (
+    recorded?.outputs?.[`${name}.wasm`] !== sha256(bytes) ||
+    !Number.isInteger(was?.gzip) ||
+    typeof was?.gzipSha256 !== "string" ||
+    was.gzipSha256 === mine.gzipSha256
+  ) {
+    return mine
+  }
+  process.stderr.write(
+    `gfx-demos: ${name}: this zlib gzips the module to ${mine.gzip} B; keeping the recorded ${was.gzip} B\n`
+  )
+  return { gzip: was.gzip, gzipSha256: was.gzipSha256 }
+}
 
 /**
  * Every source the demos are built from: each web/<name>.ts and each file it
@@ -245,7 +282,7 @@ const build = (dir) => {
     record.demos.push({
       name: demo.name,
       raw: bytes.length,
-      gzip: zlib.gzipSync(bytes, { level: 9 }).length,
+      ...gzipOf(demo.name, bytes),
     })
   }
   fs.mkdirSync(path.join(dir, "nish"))

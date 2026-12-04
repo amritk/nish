@@ -4,31 +4,36 @@
     {
       "name": "raymarch",
       "raw": 119661,
-      "gzip": 48304
+      "gzip": 48304,
+      "gzipSha256": "815909c0c5d864ed423f1e8723af19a55f4b25208a790608bcc5c5bcfc28308b"
     },
     {
       "name": "diorama",
       "raw": 137943,
-      "gzip": 53972
+      "gzip": 53972,
+      "gzipSha256": "87e11aae29bf55d90990b6bf6ee5e98682ddf85f6a0c359bdd1c9d128cd17534"
     },
     {
       "name": "particles",
       "raw": 118690,
-      "gzip": 47134
+      "gzip": 47134,
+      "gzipSha256": "1c8211365214405a9b41bd3652753575464ea5fc9959c91316b17a55ebb2f4a5"
     },
     {
       "name": "sprites",
       "raw": 73624,
-      "gzip": 34823
+      "gzip": 34823,
+      "gzipSha256": "5e829d482003c22b40b6953a97cc43e3547ee403dd71aad1d0f5ca3b2b4b67df"
     },
     {
       "name": "styles",
       "raw": 101153,
-      "gzip": 41907
+      "gzip": 41907,
+      "gzipSha256": "564326b1e0313d95d662f5d61c4ed9410a69e468cdcea17d31c8b86bd1732b7f"
     }
   ],
   "inputs": {
-    "examples/gfx/demos/build.mjs": "66628915c01d51e1e08db954728026b58f1348196b7af77d17d6e5ca569bf8cd",
+    "examples/gfx/demos/build.mjs": "72a68cdf920f84e0f4713fa0ae40b7b46acac205c5ab10532e018eb40290c8f0",
     "examples/gfx/demos/chain.ts": "d7c870d99105a990219ccb5ec40788ea718c1242a1ae12731a7f5c857a397d8b",
     "examples/gfx/demos/diorama-run.ts": "99d2eb9186133502f881a8b912c7b6659dacd349bee5ea4f4c76f69a76bfa291",
     "examples/gfx/demos/diorama-scene.ts": "e9157e8e99282613ca41740482896d1868c9410db882ad8e7ff615df431f758c",
