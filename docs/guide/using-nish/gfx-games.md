@@ -782,6 +782,34 @@ their end and a frame leaves none behind; what does allocate is std's own:
 draw. `--ranks` paints each card one flat colour by the place the GPU
 ranking gave it, to see the order the cards draw in.
 
+### A sharp neon city
+
+`examples/gfx/demos/prism.ts` is a city of glass towers, each one hard-edged
+and outlined in neon, with gems spinning above them. One fragment shader
+raymarches the whole scene and lights it with hard shadows and up to two
+mirror bounces. It is drawn for sharpness: it renders at the window's full
+size, with no dynamic resolution, no depth of field and no style pass after
+it. Every edge line is as wide as one pixel's footprint at its distance, and
+preset 3, the default, supersamples each pixel 2 by 2. The camera circles the
+middle; a mouse drag or a touch turns the view, keys 1 to 4 pick a preset
+(march steps, samples a pixel, reflection bounces), and Tab steps through
+the [style chain](#style-chains).
+
+It takes the same `--scale S`, `--preset N`, `--grid`, `--drive` and
+`--held` flags as `raymarch.ts`, but `--scale` turns dynamic resolution on,
+because it is off by default. `--style` is `none` by default.
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/prism.ts --link prism
+./prism --windowed --hud
+./prism --offscreen --size 320x180 --time 2 --frames 3 --grid
+```
+
+As in the other demos, every number a frame reads lives in
+`examples/gfx/demos/prism-scene.ts`'s typed arrays. The step, scene and post
+hooks therefore hold no arena bytes at their end, and a frame leaves none
+behind.
+
 ## In a browser
 
 Compiled for `wasm32`, the same file runs in a page under `nish/page/gfx`,
