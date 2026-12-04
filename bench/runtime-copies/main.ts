@@ -19,7 +19,37 @@
 //   checked       an indexed read-modify-write loop, every access checked
 //   json-strings  a `JsonWriter` object of sixteen string members of 24 bytes
 //                 on average, the shape `nish_plain_base` scans
+//   ring-100      one echo of 100 bytes, an iteration, through a connection a
+//                 `NET_LISTEN_RING` listener accepted: a client descriptor
+//                 writes them, the slot reads them on `pollWait`'s word and
+//                 writes them back, and the client reads them. The receive
+//                 copies of runtime-net.c's slots and the send's copy into the
+//                 set's queue are the ones measured. One process, one loop.
+//   ring-65536    the same, 65,536 bytes an echo, which arrive in 2,048-byte
+//                 ring buffers
+//   epoll-100     ring-100 with a descriptor listener, the fallback's path
+//   epoll-65536   ring-65536 with a descriptor listener
+//
+// An echo case folds the first, middle and last byte of every echo and every
+// byte of the last, against the bytes it sent, so a stream that is reordered,
+// short or corrupted fails the checksum.
 
+import {
+  connectResult,
+  NET_LISTEN_RING,
+  netAddress,
+  netClose,
+  netLocalPort,
+  netRead,
+  netRingState,
+  netWrite,
+  pollAdd,
+  pollCreate,
+  pollWait,
+  tcpAccept,
+  tcpConnect,
+  tcpListenFlags,
+} from "nish:net"
 import { copyBytes } from "nish/bytes"
 import { JsonWriter } from "nish/json"
 import { foldStart, now, report } from "../crypto/lib/gen"
@@ -163,13 +193,179 @@ const jsonStrings = (w: JsonWriter, buf: u8[], k: string[], v: string[], seed: i
   return foldAll(mix(sum, end), buf, end)
 }
 
+/** `tcpListenFlags` flag 2: the accepted ends hold `TCP_NODELAY`, as `tcpConnect`'s do, so no echo waits out a delayed ACK. */
+const NODELAY: i32 = 2
+
+/** The echo's poll tokens: a slot handle and a descriptor are never negative. */
+const LISTENER: i32 = -1
+const CLIENT: i32 = -2
+
+/** A connected pair, a client descriptor and the connection its listener accepted, on one loop. */
+class EchoPair {
+  loop: i32
+  listener: i32
+  client: i32
+  server: i32
+  ready: i32[]
+  constructor(loop: i32, listener: i32, client: i32, server: i32) {
+    this.loop = loop
+    this.listener = listener
+    this.client = client
+    this.server = server
+    this.ready = new Array<i32>(16)
+  }
+}
+
+/** A listener (on rings when `ring`), a client connected to it and the accepted end; null on a failure, said on stderr. */
+const echoPair = (ring: boolean): EchoPair | null => {
+  const listener: i32 = tcpListenFlags("127.0.0.1", 0, 16, ring ? NET_LISTEN_RING | NODELAY : NODELAY)
+  if (listener < 0) {
+    writeError(`runtime-copies: tcpListenFlags answered ${listener}\n`)
+    return null
+  }
+  if (ring && netRingState() !== 1) {
+    writeError(`runtime-copies: rings refused (${netRingState()})\n`)
+    return null
+  }
+  const addr: u8[] = new Array<u8>(18)
+  netAddress(addr, "127.0.0.1", netLocalPort(listener))
+  const client: i32 = tcpConnect(addr)
+  if (client < 0 && client !== -115) {
+    writeError(`runtime-copies: tcpConnect answered ${client}\n`)
+    return null
+  }
+  const loop: i32 = pollCreate()
+  pollAdd(loop, listener, 1, LISTENER)
+  pollAdd(loop, client, 2, CLIENT)
+  const peer: u8[] = new Array<u8>(18)
+  const ready: i32[] = new Array<i32>(16)
+  let server: i32 = -1
+  let connected: boolean = false
+  for (let tries: i32 = 0; tries < 100 && (server < 0 || !connected); tries++) {
+    const n: i32 = pollWait(loop, ready, 100)
+    for (let k: i32 = 0; k < n; k++) {
+      if (ready[2 * k] === LISTENER && server < 0) {
+        const h: i32 = tcpAccept(listener, peer)
+        if (h >= 0) {
+          server = h
+        }
+      } else if (ready[2 * k] === CLIENT && !connected) {
+        connected = connectResult(client) === 0
+      }
+    }
+  }
+  if (server < 0 || !connected) {
+    writeError(`runtime-copies: no connection (accepted ${server}, connected ${connected})\n`)
+    return null
+  }
+  netClose(loop)
+  const echoLoop: i32 = pollCreate()
+  pollAdd(echoLoop, client, 1, CLIENT)
+  pollAdd(echoLoop, server, 1, server)
+  return new EchoPair(echoLoop, listener, client, server)
+}
+
+/**
+ * One echo of `size` bytes of `msg`: the client writes them, the server reads
+ * what `pollWait` says is ready and writes it back, and the client reads it
+ * into `back`. The answer folds `back`'s first, middle and last byte into
+ * `sum`, all of it when `last`, or 0 on a failure, said on stderr.
+ */
+const echo = (p: EchoPair, msg: u8[], mid: u8[], back: u8[], size: i32, seed: i32, last: boolean, sum: u32): u32 => {
+  msg[0] = toU8(seed & 255)
+  msg[size - 1] = toU8((seed >> 8) & 255)
+  let wrote: i32 = 0
+  let got: i32 = 0
+  let echoed: i32 = 0
+  let read: i32 = 0
+  let waits: i32 = 0
+  while (read < size) {
+    if (wrote < size) {
+      const n: i32 = netWrite(p.client, msg, wrote, size - wrote)
+      if (n > 0) {
+        wrote += n
+      } else if (n !== -11) {
+        writeError(`runtime-copies: the client's netWrite answered ${n}\n`)
+        return 0
+      }
+    }
+    if (echoed < got) {
+      const n: i32 = netWrite(p.server, mid, echoed, got - echoed)
+      if (n > 0) {
+        echoed += n
+      } else if (n !== -11) {
+        writeError(`runtime-copies: the server's netWrite answered ${n}\n`)
+        return 0
+      }
+    }
+    const n: i32 = pollWait(p.loop, p.ready, wrote < size || echoed < got ? 1 : 1000)
+    waits++
+    if (n < 0 || waits > 1000000) {
+      writeError(`runtime-copies: pollWait answered ${n} after ${waits} waits\n`)
+      return 0
+    }
+    for (let k: i32 = 0; k < n; k++) {
+      const token: i32 = p.ready[2 * k]
+      if (token === CLIENT) {
+        let r: i32 = netRead(p.client, back, read, size - read)
+        while (r > 0) {
+          read += r
+          r = read < size ? netRead(p.client, back, read, size - read) : -11
+        }
+        if (r !== -11) {
+          writeError(`runtime-copies: the client's netRead answered ${r}\n`)
+          return 0
+        }
+      } else if (token === p.server) {
+        let r: i32 = netRead(p.server, mid, got, size - got)
+        while (r > 0) {
+          got += r
+          r = got < size ? netRead(p.server, mid, got, size - got) : -11
+        }
+        if (r !== -11) {
+          writeError(`runtime-copies: the server's netRead answered ${r}\n`)
+          return 0
+        }
+      }
+    }
+  }
+  const checked: i32 = last ? size : 3
+  for (let k: i32 = 0; k < checked; k++) {
+    const i: i32 = last ? k : k === 0 ? 0 : k === 1 ? size / 2 : size - 1
+    if (back[i] !== msg[i]) {
+      writeError(`runtime-copies: echoed byte ${i} is ${back[i]}, sent ${msg[i]}\n`)
+      return 0
+    }
+  }
+  const h: u32 = mix(mix(mix(sum, toI32(back[0])), toI32(back[size / 2])), toI32(back[size - 1]))
+  return last ? foldAll(h, back, size) : h
+}
+
+/** The bytes an echo case (`ring-N` or `epoll-N`, N from 2 to 2^20) sends each iteration, or 0 for another case. */
+const echoSize = (name: string): i32 => {
+  const digits: string = name.startsWith("ring-") ? name.slice(5) : name.startsWith("epoll-") ? name.slice(6) : ""
+  if (digits.length === 0 || digits.length > 7) {
+    return 0
+  }
+  let n: i32 = 0
+  for (let i: i32 = 0; i < digits.length; i++) {
+    const d: i32 = digits.charCodeAt(i) - 48
+    if (d < 0 || d > 9) {
+      return 0
+    }
+    n = n * 10 + d
+  }
+  return n >= 2 && n <= 1048576 ? n : 0
+}
+
 /** Whether `name` is one of the cases. */
 const isCase = (name: string): boolean =>
   name === "chars" ||
   name === "small-copies" ||
   name === "grow" ||
   name === "checked" ||
-  name === "json-strings"
+  name === "json-strings" ||
+  echoSize(name) > 0
 
 export const main = (): i32 => {
   const name: string = process.argv.length > 1 ? process.argv[1] : "chars"
@@ -192,6 +388,32 @@ export const main = (): i32 => {
   const k: string[] = keys()
   const v: string[] = values()
   let sum: u32 = foldStart()
+  const size: i32 = echoSize(name)
+  if (size > 0) {
+    const p: EchoPair | null = echoPair(name.startsWith("ring"))
+    if (p === null) {
+      return 1
+    }
+    const msg: u8[] = new Array<u8>(size)
+    for (let i: i32 = 0; i < msg.length; i++) {
+      msg[i] = toU8((i * 31 + 7) & 255)
+    }
+    const mid: u8[] = new Array<u8>(size)
+    const back: u8[] = new Array<u8>(size)
+    const began: i64 = now()
+    for (let i: i32 = 0; i < iterations; i++) {
+      sum = echo(p, msg, mid, back, size, i, i === iterations - 1, sum)
+      if (sum === 0) {
+        return 1
+      }
+    }
+    report(sum, began)
+    netClose(p.client)
+    netClose(p.server)
+    netClose(p.loop)
+    netClose(p.listener)
+    return 0
+  }
   const started: i64 = now()
   for (let i: i32 = 0; i < iterations; i++) {
     if (name === "chars") {

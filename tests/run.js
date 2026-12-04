@@ -21889,6 +21889,8 @@ if (dealtHere("runtimeChecks")) {
         ["shutpool", "1,000 one-byte writes, each behind a repeated shutdown, hold at most five pool buffers (NURING-43)"],
         ["bigsend", "steady 64 KiB responses leave as one SEND per chained pool buffer and allocate nothing after a warm-up, a shutdown's included (NURING-51)"],
         ["netwrite", "netWrite2 through runtime-net.c's ring slots, and three back-to-back netWrites, each leave as one SEND (NURING-40)"],
+        ["keep", "a ring keeps at most half its buffers out past later waits, their bytes intact, and receives into all again once they are given back (NURING-61)"],
+        ["netviews", "runtime-net.c reads receives of 1,024 bytes or more in place, in order across 7-byte reads, and a pollWait, a close and a 4 MiB stream leave no buffer kept past its due (NURING-61)"],
       ]
       for (const [mode, what] of cc.status === 0 ? modes : []) {
         const run = spawnSync(exe, [mode], { encoding: "utf8", timeout: 180_000 })

@@ -100,12 +100,18 @@ enum {
 };
 
 struct nish_uring_event {
-  int32_t kind;
+  int16_t kind;
+  /* For a DATA event, its buffer's place among those the wait lent (fewer
+   * than EVENTS_MAX), which `nish_uring_keep` takes; unset for every other
+   * kind. It shares `kind`'s word so an event stays 24 bytes. */
+  int16_t lent;
   int32_t ring;
   int32_t slot;
   int32_t res;
   const uint8_t *data;
 };
+/* runtime-net.c declares the event again, and the size pins the two. */
+_Static_assert(sizeof(struct nish_uring_event) == 24 && offsetof(struct nish_uring_event, lent) == 2 && offsetof(struct nish_uring_event, data) == 16, "an event is 24 bytes");
 
 /* Sizes a set is opened with; a field of 0 takes its default. */
 struct nish_uring_opts {
@@ -163,6 +169,8 @@ int32_t nish_uring_close(struct nish_uring_set *s, int32_t ring, int32_t slot);
 int64_t nish_uring_queued(const struct nish_uring_set *s, int32_t ring, int32_t slot);
 int32_t nish_uring_full(const struct nish_uring_set *s);
 int32_t nish_uring_hold(struct nish_uring_set *s, int32_t ring, int32_t slot, int32_t on);
+int32_t nish_uring_keep(struct nish_uring_set *s, int32_t lent);
+void nish_uring_give(struct nish_uring_set *s, int32_t token);
 void nish_uring_stats(const struct nish_uring_set *s, struct nish_uring_stats *st);
 void nish_uring_destroy(struct nish_uring_set *s);
 
@@ -348,6 +356,10 @@ enum { UR_ACCEPT = 1, UR_RECV = 2, UR_SEND = 3, UR_CLOSE = 4, UR_CANCEL = 5, UR_
 #define ACCEPT_BACKOFF_MIN_MS 10
 #define ACCEPT_BACKOFF_MAX_MS 640
 #define EVENTS_MAX 256
+_Static_assert(EVENTS_MAX <= INT16_MAX, "an event's `lent` is an int16_t");
+/* A `lent_ring` entry whose buffer `nish_uring_keep` took, so the next wait
+ * does not give it back. */
+#define UR_KEPT UINT32_MAX
 
 /* One send's bytes, owned by the set until the kernel has taken all of them.
  * `next` queues it behind the slot's earlier sends; `prev_all`/`next_all`
@@ -401,6 +413,7 @@ struct ur_ring {
   uint8_t *bufs;
   size_t br_len, bufs_len;
   uint16_t br_tail;
+  uint32_t kept; /* buffers `nish_uring_keep` holds out of the ring */
   long live, accepting;
   /* Per slot, in one record: a send and its completion read the slot's
    * state, queue and count together, so they share one cache line rather
@@ -448,6 +461,7 @@ struct nish_uring_set {
   uint32_t lent_ring[EVENTS_MAX];
   uint16_t lent_bid[EVENTS_MAX];
   int nlent;
+  int lent_kept; /* whether `nish_uring_keep` took any of them */
   /* The one-shot POLL_ADD a direct wait arms on its caller's descriptor
    * (NURING-45): the descriptor, whether the poll is in the kernel, the
    * events it answered and not yet taken, and whether one failed, after
@@ -1208,7 +1222,7 @@ static int ur_transient_accept(int res) {
 static int ur_pressure_accept(int res) { return res == -ENOMEM || res == -ENOBUFS; }
 
 static void ur_event(struct nish_uring_event *ev, int kind, int ring, uint32_t slot, int res, const uint8_t *data) {
-  ev->kind = kind;
+  ev->kind = (int16_t)kind;
   ev->ring = ring;
   ev->slot = (int32_t)slot;
   ev->res = res;
@@ -1323,6 +1337,7 @@ static int ur_complete(struct nish_uring_set *s, int ri, const struct ur_cqe *c,
     s->nlent++;
     if (!more && !(r->sl[slot].st & ST_HELD)) ur_arm(r, slot);
     ur_event(ev, NISH_URING_DATA, ri, slot, res, r->bufs + (size_t)bid * s->buf_size);
+    ev->lent = (int16_t)(s->nlent - 1);
     return 1;
   }
   if (has_buf) ur_recycle(s, r, bid);
@@ -1568,7 +1583,13 @@ int32_t nish_uring_sleep_ms(const struct nish_uring_set *s, int32_t timeout_ms) 
  * recvs it parked, and submit the sends that found the SQ full. */
 static void ur_catch_up(struct nish_uring_set *s) {
   if (s->accept_paused) ur_top_up(s); /* accepting resumes once the back-off ends */
-  for (int i = 0; i < s->nlent; i++) ur_recycle(s, s->rings[s->lent_ring[i]], s->lent_bid[i]);
+  if (!s->lent_kept) {
+    for (int i = 0; i < s->nlent; i++) ur_recycle(s, s->rings[s->lent_ring[i]], s->lent_bid[i]);
+  } else {
+    for (int i = 0; i < s->nlent; i++)
+      if (s->lent_ring[i] != UR_KEPT) ur_recycle(s, s->rings[s->lent_ring[i]], s->lent_bid[i]);
+    s->lent_kept = 0;
+  }
   s->nlent = 0;
   for (int ri = 0; ri < s->nrings; ri++) {
     struct ur_ring *r = s->rings[ri];
@@ -1981,6 +2002,37 @@ int32_t nish_uring_hold(struct nish_uring_set *s, int32_t ring, int32_t slot, in
   return 0;
 }
 
+/* Keeps the buffer of the last wait's DATA event whose `lent` is `lent` out of
+ * the ring past the next wait, so the caller can read the bytes where the
+ * kernel put them rather than copy them out first. Answers a token for
+ * `nish_uring_give`, which puts the buffer back, or -1 when the buffer may
+ * not be kept: `lent` names none the last wait lent, or half the ring's
+ * buffers are kept already, the most a ring holds out so that its recvs
+ * always have the other half to receive into. The bytes stay at the event's
+ * `data` until the buffer is given back or the set is destroyed. A buffer
+ * belongs to its ring, not to the connection that filled it, so a close of
+ * that connection does not touch it. */
+int32_t nish_uring_keep(struct nish_uring_set *s, int32_t lent) {
+  if (lent < 0 || lent >= s->nlent || s->lent_ring[lent] == UR_KEPT) return -1;
+  uint32_t ri = s->lent_ring[lent];
+  struct ur_ring *r = s->rings[ri];
+  if (r->kept >= s->buf_count / 2) return -1;
+  r->kept++;
+  s->lent_ring[lent] = UR_KEPT;
+  s->lent_kept = 1;
+  return (int32_t)(ri << 16 | s->lent_bid[lent]);
+}
+
+/* Gives back a buffer `nish_uring_keep` kept, by its token. */
+void nish_uring_give(struct nish_uring_set *s, int32_t token) {
+  uint32_t ri = (uint32_t)token >> 16, bid = (uint32_t)token & 0xFFFF;
+  if (token < 0 || ri >= (uint32_t)s->nrings || bid >= s->buf_count) return;
+  struct ur_ring *r = s->rings[ri];
+  if (r->kept == 0) return;
+  r->kept--;
+  ur_recycle(s, r, bid);
+}
+
 void nish_uring_stats(const struct nish_uring_set *s, struct nish_uring_stats *st) {
   *st = s->stats;
   st->enters = 0;
@@ -2086,6 +2138,15 @@ int32_t nish_uring_hold(struct nish_uring_set *s, int32_t ring, int32_t slot, in
 void nish_uring_stats(const struct nish_uring_set *s, struct nish_uring_stats *st) {
   (void)s;
   memset(st, 0, sizeof *st);
+}
+int32_t nish_uring_keep(struct nish_uring_set *s, int32_t lent) {
+  (void)s;
+  (void)lent;
+  return -1;
+}
+void nish_uring_give(struct nish_uring_set *s, int32_t token) {
+  (void)s;
+  (void)token;
 }
 void nish_uring_destroy(struct nish_uring_set *s) { (void)s; }
 #endif

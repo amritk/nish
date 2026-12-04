@@ -33,10 +33,14 @@ inside the band is noise.
 | `grow` | A `u8[]` grown from empty to 4096 bytes by `push` | `nish_array_grow` in `hs256` |
 | `checked` | An indexed read-modify-write over a stride (`at = (at + 389) & 1023`) whose index the prover cannot bound | The checks that stay. It carries its one performance warning on purpose |
 | `json-strings` | A `JsonWriter` object of sixteen 24-byte string members (the mean; 17 to 29 bytes) | `nish_plain_base` in `http1-request json4k`, whose strings average 24 bytes |
+| `ring-100`, `ring-65536` | One echo an iteration of 100 or 65,536 bytes through a connection a `NET_LISTEN_RING` listener accepted: a client descriptor writes, the slot reads on `pollWait`'s word and writes the bytes back, and the client reads them. One process, one loop | `runtime-net.c`'s receive copies (the ring buffer into the connection's queue, the queue into the program's array) and `netWrite`'s copy into the send area |
+| `epoll-100`, `epoll-65536` | The same echoes through a descriptor listener | The fallback's path, which shares `pollWait` and `netRead` with the rings |
 
 Each case folds every byte it leaves behind, every iteration, into an FNV-1a
 checksum: the whole destination of `small-copies`, the whole grown array of
-`grow`, the whole JSON object of `json-strings`. The checksum of one iteration
+`grow`, the whole JSON object of `json-strings`. An echo case folds the first, middle and
+last byte of every echo and every byte of the last, against the bytes it
+sent. The checksum of one iteration
 is pinned in `run.mjs`, so a build that skips or misplaces work fails the pin.
 
 ## Pinned counts

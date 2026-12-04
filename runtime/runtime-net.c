@@ -280,22 +280,33 @@ int32_t nish_net_address(nish_array *out, const nish_str *host, int32_t port) {
    Readiness keeps the descriptor contract: a read with nothing queued, a write
    to a full send area and an accept with nothing accepted answer -11, and the
    loop reports a slot level-triggered, in the order it became ready. The set
-   receives on its own (a multishot recv per slot), so what arrives is copied
-   into the slot's receive queue at once and the ring's buffer goes back. A
-   write is copied into the set's send queue; `NR_AREA` bounds what one slot
-   may hold there (NURING-2), and a full area is -11 until the kernel has sent
-   enough. A full set, every ring's table full and no ring left to make, is
+   receives on its own (a multishot recv per slot). A receive of at least
+   `NR_VIEW_MIN` bytes that arrives while the slot's receive queue is empty
+   stays in the ring's buffer as a view
+   (`nish_uring_keep`), and `netRead` copies it straight into the caller's
+   array, one copy rather than two; the buffer goes back when the view is read
+   out, when the slot closes, or when the program next waits, which copies any
+   view still unread into the receive queue first, so a buffer is never held
+   across a wait the program did not see. Anything else, and anything a ring
+   will not lend (half its buffers are kept for receives), is copied into the
+   receive queue at once and the ring's buffer goes back. A write is copied
+   into the set's send queue; `NR_AREA` bounds what one slot may hold there
+   (NURING-2), and a full area is -11 until the kernel has sent enough. The
+   write keeps its copy: the program may reuse its array as soon as netWrite
+   returns. A full set, every ring's table full and no ring left to make, is
    -23 from `tcpAccept` (NURING-6): the connection waits in the backlog until a
    close frees a slot. */
 #if defined(__linux__)
 struct nish_uring_set;
 struct nish_uring_event {
-  int32_t kind;
+  int16_t kind;
+  int16_t lent;
   int32_t ring;
   int32_t slot;
   int32_t res;
   const uint8_t *data;
 };
+_Static_assert(sizeof(struct nish_uring_event) == 24 && offsetof(struct nish_uring_event, lent) == 2 && offsetof(struct nish_uring_event, data) == 16, "runtime-uring.c's event is 24 bytes");
 struct nish_uring_opts {
   int32_t slots;
   int32_t rings_max;
@@ -329,6 +340,8 @@ struct nish_uring_stats {
   int64_t pool_new, pool_held, pool_cached, enters;
 };
 void nish_uring_stats(const struct nish_uring_set *s, struct nish_uring_stats *st);
+int32_t nish_uring_keep(struct nish_uring_set *s, int32_t lent);
+void nish_uring_give(struct nish_uring_set *s, int32_t token);
 
 #define NR_BASE (1 << 20)
 #define NR_RINGS 64
@@ -353,6 +366,16 @@ void nish_uring_stats(const struct nish_uring_set *s, struct nish_uring_stats *s
 #define NR_SLOTS_MAX 16384
 #define NR_SLOTS_WIDE 65536
 #define NR_EVENTS 256
+/* The most received buffers a set reads in place (views, below) at once. */
+#define NR_VIEWS 512
+/* The fewest bytes a receive brings for it to be read in place: half the
+   ring's 2,048-byte buffer. A shorter one costs less to copy than a view
+   costs to keep and give back, and copying it gives its buffer back to the
+   ring at once, which a server of many connections sending small requests
+   wants. */
+#ifndef NR_VIEW_MIN
+#define NR_VIEW_MIN 1024
+#endif
 
 /* A loop's record of one virtual source, a slot or a ring listener: the loop
    it is in (-1 for none), what it watches and its token, and its place on
@@ -367,14 +390,34 @@ struct nr_vent {
 /* One slot's connection. `gen` counts the slot's closes; `lingering` is a
    close the program made while bytes were still queued, which ends when they
    are sent, the peer goes or a send fails. `wshut` is a shutdown of the
-   write side, after which a write answers -32 as send's EPIPE would. */
+   write side, after which a write answers -32 as send's EPIPE would.
+   What it has received and not yet read is `rbuf` from `roff` to `rlen`,
+   or, only while that is empty, its chain of views from `vhead` to `vtail`
+   (indices into the set's `views`, plus 1; 0 for none) holding `vbytes`.
+   The view fields sit in the record's padding, so a slot costs no more. */
 struct nr_conn {
   struct nr_vent v;
   uint32_t gen;
   uint8_t open, lingering, hup, wblocked, rheld, wshut;
+  uint16_t vhead;
   int32_t hup_res, werr;
+  uint32_t vbytes;
   uint8_t *rbuf;
   uint32_t rlen, roff, rcap;
+  uint16_t vtail;
+};
+_Static_assert(sizeof(void *) != 8 || sizeof(struct nr_conn) == 88, "the view fields fit nr_conn's padding");
+
+/* A view: received bytes a read copies from the ring's buffer itself, which
+   `nish_uring_keep` holds out of the ring until the read has taken them all
+   (`token` gives it back). `conn` is the slot it belongs to (NULL while the
+   record is free) and `next` the slot's next view, plus 1. */
+struct nr_view {
+  struct nr_conn *conn;
+  const uint8_t *data;
+  uint32_t off, len;
+  int32_t token;
+  uint16_t next;
 };
 
 /* The listeners a `NET_LISTEN_RING_SPREAD` listener accepts from: eight
@@ -400,6 +443,9 @@ struct nr_set {
   int64_t windows, window_waits; /* batch windows, and the ring waits inside them, for the stats line */
   uint8_t **rcache; /* first-size receive queues given back, reused last in, first out */
   uint32_t nrcache;
+  struct nr_view *views; /* NR_VIEWS of them, made at the first view */
+  uint16_t vfree;        /* the first free view, plus 1 */
+  uint32_t nviews;       /* views in use */
 };
 
 /* Receive queues of NR_RECV_FIRST bytes a set keeps for reuse. Nearly every
@@ -426,6 +472,118 @@ static void nr_rbuf_give(struct nr_set *S, struct nr_conn *c) {
   }
   free(c->rbuf);
   c->rbuf = NULL;
+}
+
+/* Views in use across every set: a pollWait with none spills nothing and
+   need not look at each set. */
+static uint32_t nr_views_live;
+
+/* Received bytes `c` holds and has not read: its queue's and its views'. */
+static uint32_t nr_unread(const struct nr_conn *c) { return c->rlen - c->roff + c->vbytes; }
+
+/* `c`'s first view given back to its ring and to the set's free list. */
+static void nr_view_drop(struct nr_set *S, struct nr_conn *c) {
+  uint16_t i = c->vhead;
+  struct nr_view *w = &S->views[i - 1];
+  nish_uring_give(S->u, w->token);
+  c->vbytes -= w->len - w->off;
+  c->vhead = w->next;
+  if (!c->vhead) c->vtail = 0;
+  w->conn = NULL;
+  w->next = S->vfree;
+  S->vfree = i;
+  S->nviews--;
+  nr_views_live--;
+}
+
+/* Every view of `c` given back, unread: a close's. */
+static void nr_views_drop(struct nr_set *S, struct nr_conn *c) {
+  while (c->vhead) nr_view_drop(S, c);
+}
+
+/* Reads in place what a DATA event brought, when the set has a view free and
+   its ring lets the buffer be kept; the caller has checked that it is at
+   least `NR_VIEW_MIN` bytes and that `c`'s queue is empty (so the views stay
+   in arrival order behind it). 1 when it did; 0 leaves the bytes to be
+   copied, as before views. */
+static int nr_view_take(struct nr_set *S, struct nr_conn *c, const struct nish_uring_event *e) {
+  if (!S->views) {
+    S->views = malloc(NR_VIEWS * sizeof *S->views);
+    if (!S->views) return 0;
+    for (uint32_t i = 0; i < NR_VIEWS; i++) {
+      S->views[i].conn = NULL;
+      S->views[i].next = (uint16_t)(i + 2 <= NR_VIEWS ? i + 2 : 0);
+    }
+    S->vfree = 1;
+  }
+  if (!S->vfree) return 0;
+  int32_t token = nish_uring_keep(S->u, e->lent);
+  if (token < 0) return 0;
+  uint16_t i = S->vfree;
+  struct nr_view *w = &S->views[i - 1];
+  S->vfree = w->next;
+  S->nviews++;
+  nr_views_live++;
+  w->conn = c;
+  w->data = e->data;
+  w->off = 0;
+  w->len = (uint32_t)e->res;
+  w->token = token;
+  w->next = 0;
+  if (c->vtail) S->views[c->vtail - 1].next = i; else c->vhead = i;
+  c->vtail = i;
+  c->vbytes += w->len;
+  return 1;
+}
+
+/* Copies `c`'s views into its queue, which is empty while it has any, and
+   gives their buffers back. -12 when the queue cannot be had, and the views
+   stay. */
+static int32_t nr_views_spill(struct nr_set *S, struct nr_conn *c) {
+  uint32_t n = c->vbytes;
+  if (!n) return 0;
+  c->rlen = c->roff = 0;
+  if (n > c->rcap) {
+    uint32_t nc = c->rcap ? c->rcap : NR_RECV_FIRST;
+    while (nc < n) nc *= 2;
+    uint8_t *p = c->rcap == 0 && nc == NR_RECV_FIRST ? nr_rbuf_take(S) : realloc(c->rbuf, nc);
+    if (!p) return -12;
+    c->rbuf = p;
+    c->rcap = nc;
+  }
+  while (c->vhead) {
+    struct nr_view *w = &S->views[c->vhead - 1];
+    memcpy(c->rbuf + c->rlen, w->data + w->off, w->len - w->off);
+    c->rlen += w->len - w->off;
+    nr_view_drop(S, c);
+  }
+  return 0;
+}
+
+/* A DATA event's receive for `c` when `c` has views or the receive may be
+   one: 1 when it is read in place, 0 when it is to be copied (and `c` has no
+   views left before it), or the fault that hangs the slot up: -105 past
+   `NR_RECV_MAX` unread, -12 when the views cannot be copied out. Out of line,
+   so a short receive to a slot with no views takes the path it took before
+   views. */
+__attribute__((noinline)) static int32_t nr_view_receive(struct nr_set *S, struct nr_conn *c, const struct nish_uring_event *e) {
+  uint32_t n = (uint32_t)e->res;
+  if ((uint64_t)nr_unread(c) + n > NR_RECV_MAX) return -105;
+  if (n >= NR_VIEW_MIN && c->rlen == c->roff && nr_view_take(S, c, e)) return 1;
+  /* Bytes that cannot be a view go behind the views in the queue. */
+  if (c->vhead && nr_views_spill(S, c) != 0) return -12;
+  return 0;
+}
+
+/* Every view of the set copied into its slot's queue, so no ring buffer
+   stays out longer than one `pollWait` of the program's: the views a wait
+   made are for the reads that answer it, and what those leave is copied as
+   it was before views. A view whose queue cannot be had stays for its read. */
+static void nr_views_spill_all(struct nr_set *S) {
+  for (uint32_t i = 0; i < NR_VIEWS && S->nviews > 0; i++) {
+    struct nr_conn *c = S->views[i].conn;
+    if (c && c->vhead == i + 1) (void)nr_views_spill(S, c);
+  }
 }
 
 static struct nr_set *nr_sets[NR_SETS];
@@ -469,14 +627,15 @@ static int32_t nr_bits(struct nr_vent *v) {
   }
   struct nr_conn *c = nr_conn_of(v);
   int32_t b = 0;
-  if (c->rlen > c->roff || c->hup || c->werr) b |= 1;
+  if (c->rlen > c->roff || c->vhead || c->hup || c->werr) b |= 1;
   if (nr_failed(c)) b |= 4;
   else if (!c->wblocked) b |= 2;
   return b;
 }
 
-/* Puts a source that has become ready at the tail of the list. */
-static void nr_touch(struct nr_vent *v) {
+/* Puts a source that has become ready at the tail of the list. Inlined: it
+   runs on every receive, and a call costs a small one more than its test. */
+static inline __attribute__((always_inline)) void nr_touch(struct nr_vent *v) {
   if (v->loop >= 0 && !v->listed && (nr_bits(v) & (v->events | 4))) nr_append(v);
 }
 
@@ -598,12 +757,15 @@ static void nr_dispatch(struct nr_set *S, const struct nish_uring_event *e) {
        so a read never runs past the failure it reports. */
     if (c->lingering || c->hup || e->res <= 0) return;
     uint32_t n = (uint32_t)e->res;
-    if ((uint64_t)(c->rlen - c->roff) + n > NR_RECV_MAX) {
-      c->hup = 1;
-      c->hup_res = -105;
-      nr_touch(&c->v);
-      return;
+    int32_t fault;
+    if (c->vhead || n >= NR_VIEW_MIN) {
+      fault = nr_view_receive(S, c, e);
+      if (fault > 0) goto queued;
+      if (fault < 0) goto failed;
     }
+    fault = -105;
+    if ((uint64_t)(c->rlen - c->roff) + n > NR_RECV_MAX) goto failed;
+    fault = -12;
     if (c->rlen + n > c->rcap) {
       if (c->roff > 0) {
         memmove(c->rbuf, c->rbuf + c->roff, c->rlen - c->roff);
@@ -614,19 +776,21 @@ static void nr_dispatch(struct nr_set *S, const struct nish_uring_event *e) {
         uint32_t nc = c->rcap ? c->rcap : NR_RECV_FIRST;
         while (nc < c->rlen + n) nc *= 2;
         uint8_t *p = c->rcap == 0 && nc == NR_RECV_FIRST ? nr_rbuf_take(S) : realloc(c->rbuf, nc);
-        if (!p) {
-          c->hup = 1;
-          c->hup_res = -12;
-          nr_touch(&c->v);
-          return;
-        }
+        if (!p) goto failed;
         c->rbuf = p;
         c->rcap = nc;
       }
     }
     memcpy(c->rbuf + c->rlen, e->data, n);
     c->rlen += n;
-    if (!c->rheld && c->rlen - c->roff >= NR_AREA && nish_uring_hold(S->u, e->ring, e->slot, 1) == 0) c->rheld = 1;
+    goto queued;
+  failed:
+    c->hup = 1;
+    c->hup_res = fault;
+    nr_touch(&c->v);
+    return;
+  queued:
+    if (!c->rheld && nr_unread(c) >= NR_AREA && nish_uring_hold(S->u, e->ring, e->slot, 1) == 0) c->rheld = 1;
   } else if (e->kind == 3) {
     /* The first hangup is the one a read reports: a later one, such as the
        kernel's after a -105 here, does not overwrite it (NURING-27). */
@@ -813,6 +977,7 @@ static int32_t nr_close_listener(struct nr_set *S) {
     if (!S->conns[ri]) continue;
     for (int32_t sl = 0; sl < S->slots; sl++) {
       nr_unregister(&S->conns[ri][sl].v);
+      if (S->nviews) nr_views_drop(S, &S->conns[ri][sl]);
       free(S->conns[ri][sl].rbuf);
     }
     free(S->conns[ri]);
@@ -829,6 +994,8 @@ static int32_t nr_close_listener(struct nr_set *S) {
   free(S->rcache);
   S->rcache = NULL;
   S->nrcache = 0;
+  free(S->views);
+  S->views = NULL;
   S->dead = 1;
   return close(S->listener) != 0 ? nish_net_fail() : 0;
 }
@@ -857,9 +1024,30 @@ static int32_t nr_accept(struct nr_set *S, nish_array *peer) {
   return nish_uring_full(S->u) ? -23 : -11;
 }
 
+/* `nr_read` from `c`'s views, which it has only while its queue is empty. */
+__attribute__((noinline)) static int32_t nr_read_views(struct nr_set *S, struct nr_conn *c, int32_t ring, int32_t slot,
+                                                       nish_array *buf, int64_t off, int64_t len) {
+  /* Straight from the ring's buffers into the program's array: one copy
+     where the queue takes two. Each buffer read to its end goes back. */
+  uint32_t n = 0;
+  while (c->vhead && n < len) {
+    struct nr_view *w = &S->views[c->vhead - 1];
+    uint32_t k = w->len - w->off;
+    if ((int64_t)k > len - n) k = (uint32_t)(len - n);
+    memcpy(buf->data + off + n, w->data + w->off, k);
+    w->off += k;
+    n += k;
+    c->vbytes -= k;
+    if (w->off == w->len) nr_view_drop(S, c);
+  }
+  if (c->rheld && c->vbytes < NR_AREA / 2 && nish_uring_hold(S->u, ring, slot, 0) == 0) c->rheld = 0;
+  if (!c->vhead && c->v.listed && !(nr_bits(&c->v) & (c->v.events | 4))) nr_unlist(&c->v);
+  return (int32_t)n;
+}
+
 static int32_t nr_read(struct nr_set *S, struct nr_conn *c, int32_t ring, int32_t slot, nish_array *buf, int64_t off,
                        int64_t len) {
-  if (c->rlen == c->roff && !c->hup) nr_pump(S);
+  if (c->rlen == c->roff && !c->vhead && !c->hup) nr_pump(S);
   uint32_t have = c->rlen - c->roff;
   if (have > 0) {
     uint32_t n = len < (int64_t)have ? (uint32_t)len : have;
@@ -880,6 +1068,7 @@ static int32_t nr_read(struct nr_set *S, struct nr_conn *c, int32_t ring, int32_
     }
     return (int32_t)n;
   }
+  if (c->vhead) return nr_read_views(S, c, ring, slot, buf, off, len);
   if (c->hup) return c->hup_res < 0 ? c->hup_res : 0;
   /* A failed send ends the read side too, as recv's error would. */
   if (c->werr) return c->werr;
@@ -934,6 +1123,7 @@ static int32_t nr_shutdown(struct nr_set *S, struct nr_conn *c, int32_t ring, in
 static int32_t nr_close(struct nr_set *S, struct nr_conn *c, int32_t ring, int32_t slot) {
   nr_unregister(&c->v);
   c->gen++;
+  nr_views_drop(S, c);
   c->roff = c->rlen = 0;
   nr_rbuf_give(S, c);
   c->rcap = 0;
@@ -1145,6 +1335,9 @@ static struct nr_set *nr_direct(int32_t loop, int32_t *watch) {
    is spent. */
 static int32_t nr_poll_wait(int32_t loop, int32_t *out, int max, int32_t timeout_ms) {
   int64_t deadline = timeout_ms > 0 ? nr_now_ms() + timeout_ms : 0;
+  if (nr_views_live)
+    for (int32_t i = 0; i < nr_nsets; i++)
+      if (!nr_sets[i]->dead && nr_sets[i]->nviews > 0) nr_views_spill_all(nr_sets[i]);
   for (;;) {
     nr_pump_all();
     int n = nr_collect(loop, out, max);

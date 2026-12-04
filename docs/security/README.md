@@ -552,7 +552,9 @@ the record that found it. The notes below the table name each such finding.
     PSS rise at 90,000 connections that no run here reproduces and the send
     pool explains at most about 6 MB of, is open and untested, and NURING-60
     (Low), a batch slice that overflowed into an unbounded `poll(2)`, is
-    fixed. The Total moves by them: fixed +1 Low, open +1 Low.
+    fixed. The Total moves by them: fixed +1 Low, open +1 Low. NURING-61
+    (Low), a receive read in place from a kept ring buffer, is decided and
+    moves no count.
 
 ## Fuzzed
 
