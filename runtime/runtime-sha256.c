@@ -9,38 +9,55 @@
  * hashes links no AES and one that encrypts no SHA-256. Section GC means a
  * program that never calls the kernel links none of this file.
  *
- * There are two paths and no portable one. x86-64 runs the SHA extensions
+ * There are three paths and no portable one. x86-64 runs the SHA extensions
  * (SHA-NI: `sha256rnds2`, `sha256msg1`, `sha256msg2`) with SSSE3's byte shuffle
  * and SSE4.1's word blend, compiled for those extensions alone with
  * `target(...)` so the binary stays a baseline binary; AArch64 runs the ARMv8
  * Cryptography Extension's SHA-256 instructions, likewise with
- * `target("+sha2")`. A machine without them, or a process with
- * `NISH_SHA256=soft`, runs the Nish code in std/crypto/sha256.ts instead: the
- * compiler keeps that code and branches on `nish_sha256_hw` at each call. Every
- * other target, wasm32 included, and a toolchain without the intrinsic headers
- * compile `nish_sha256_hw` to `return 0` and the kernel to a trap nothing
- * reaches, so a link that names it still resolves.
+ * `target("+sha2")`. An x86-64 CPU with AVX2 and BMI2 and no SHA-NI (Skylake to
+ * Cascade Lake servers) runs a third body, the message schedule four words at a
+ * time in vector registers and the rounds on `rorx`, compiled with
+ * `target("avx2,bmi,bmi2")` in a `noinline` function of its own so that the
+ * SHA-NI body stays legacy-SSE encoded for CPUs with SHA and no AVX (Goldmont).
+ * A machine with none of them, or a process with `NISH_SHA256=soft`, runs the
+ * Nish code in std/crypto/sha256.ts instead: the compiler keeps that code and
+ * branches on `nish_sha256_hw` at each call. `NISH_SHA256=avx2` asks for the
+ * AVX2 body even where SHA-NI is there, and gets the Nish code on a CPU without
+ * AVX2 and BMI2: it is how the body is tested and timed on SHA-NI hardware.
+ * Every other target, wasm32 included, and a toolchain without the intrinsic
+ * headers compile `nish_sha256_hw` to `return 0` and the kernel to a trap
+ * nothing reaches, so a link that names it still resolves.
  *
  * The kernel checks the guard `sha256Compress` runs its body under and returns
  * 0 without touching anything when it fails, so the caller runs the Nish
  * function, which panics with its own message: both paths fail the same way.
  *
- * Constant time: the kernel's branches are on array headers and `at`, which are
- * public, and its loads and stores are at addresses fixed by them; the
- * round-constant table is read whole, in order. tests/ct-asm-runtime.js reads
- * the `clang -O2` assembly of this file for both targets and holds the kernel
- * to that. The one branch on anything else is `nish_sha256_hw`'s, on the CPU's
- * feature bits and `NISH_SHA256` (docs/security/ct-verification.md).
+ * Constant time: the kernel's branches are on array headers, `at` and the AVX2
+ * body's round counter, which are public, and its loads and stores are at
+ * addresses fixed by them; the round-constant table is read whole, in order.
+ * tests/ct-asm-runtime.js reads the `clang -O2` assembly of this file for both
+ * targets, and for x86-64 at x86-64-v3, and holds the kernel and the AVX2 body
+ * it calls to that. The one branch on anything else is in `nish_sha256_hw` and
+ * the resolver it calls once, on the CPU's feature bits and `NISH_SHA256`
+ * (docs/security/ct-verification.md).
  *
- * Wiping: the kernel keeps no buffer of its own; the state and the message
- * words live in vector registers between the load from `src` and the store to
- * `h`. What sits in those registers, and what the register allocator spills,
- * no store from C can reach (docs/security/crypto-sha256-hw.md).
+ * Wiping: the SHA-NI and ARMv8 kernels keep no buffer of their own; the state
+ * and the message words live in vector registers between the load from `src`
+ * and the store to `h`. The AVX2 body writes W + K for the 64 rounds into the
+ * caller's schedule array `w`, the same 64 words the Nish body writes W into,
+ * so it adds no buffer the callers do not already wipe (std/crypto/hmac.ts
+ * wipes each hasher's `schedule` with its state and pending block).
+ * What sits in registers, and what the register allocator spills, no store
+ * from C can reach (docs/security/crypto-sha256-hw.md).
  *
  * The algorithm is FIPS 180-4 §6.2.2; the instruction sequences are the ones
  * the instructions are defined for, written here from Intel's "Intel SHA
  * Extensions" (S. Gulley et al., 2013) and Arm's description of SHA256H,
- * SHA256H2, SHA256SU0 and SHA256SU1 (Arm ARM, DDI 0487).
+ * SHA256H2, SHA256SU0 and SHA256SU1 (Arm ARM, DDI 0487). The AVX2 body's shape,
+ * the schedule in XMM registers interleaved with `rorx` rounds that read W + K
+ * from memory, is the one Intel's "Fast SHA-256 Implementations on Intel
+ * Architecture Processors" (J. Guilford et al., 2012) describes; its code is
+ * written here from FIPS 180-4, not copied.
  */
 #include <stddef.h>
 #include <stdint.h>
@@ -134,6 +151,113 @@ NISH_SHA256_INLINE void nish_sha256_block(char *state, const char *in) {
   _mm_storeu_si128((__m128i *)state, _mm_blend_epi16(feba, dchg, 0xf0));
   _mm_storeu_si128((__m128i *)(state + 16), _mm_alignr_epi8(dchg, feba, 8));
 }
+
+/* The second x86-64 body, for a CPU with AVX2 and BMI2 and no SHA-NI (Skylake
+   to Cascade Lake servers, Zen 1): the message schedule four words at a time in
+   XMM registers, the rounds on general registers with BMI2's `rorx`, which
+   rotates into a fresh register and leaves the flags alone, and BMI1's `andn`
+   for Ch. It is OpenSSL's and Intel's scheme ("Fast SHA-256 Implementations on
+   Intel Architecture Processors", J. Guilford et al., 2012), written here in C
+   from FIPS 180-4.
+
+   Its own target, and never inlined: inlined into `nish_sha256_compress` it
+   would make that function's SHA-NI body VEX-encoded, which a CPU with SHA-NI
+   and no AVX (Goldmont) cannot run. */
+#define NISH_SHA256_AVX2 __attribute__((target("avx2,bmi,bmi2"), NISH_SHA256_NO_LIBC))
+#define NISH_SHA256_AVX2_INLINE static inline __attribute__((always_inline)) NISH_SHA256_AVX2
+
+NISH_SHA256_AVX2_INLINE uint32_t nish_sha256_rotr(uint32_t x, int n) {
+  return (x >> n) | (x << (32 - n));
+}
+
+/* σ0 of (4.6) on four words. SSE has no 32-bit rotate: each is two shifts. */
+NISH_SHA256_AVX2_INLINE __m128i nish_sha256_sigma0(__m128i x) {
+  __m128i t = _mm_xor_si128(_mm_srli_epi32(x, 7), _mm_slli_epi32(x, 25));
+  t = _mm_xor_si128(t, _mm_srli_epi32(x, 18));
+  t = _mm_xor_si128(t, _mm_slli_epi32(x, 14));
+  return _mm_xor_si128(t, _mm_srli_epi32(x, 3));
+}
+
+/* σ1 of (4.7) on two words: `d` holds each twice, {x, x, y, y}, so a 64-bit
+   shift right by 17 or 19 leaves the word rotated in the low half of each pair.
+   The answers are in lanes 0 and 2; lanes 1 and 3 are junk the caller drops. */
+NISH_SHA256_AVX2_INLINE __m128i nish_sha256_sigma1(__m128i d) {
+  __m128i r = _mm_xor_si128(_mm_srli_epi32(d, 10), _mm_srli_epi64(d, 17));
+  return _mm_xor_si128(r, _mm_srli_epi64(d, 19));
+}
+
+/* (6.2) for the next four words, from the sixteen before them in x0 .. x3,
+   oldest first. W[t - 2] for the last two of the four is among the four
+   themselves, so σ1 runs twice: on the two words of x3 for the first pair, and
+   on the first pair's answers for the second. */
+NISH_SHA256_AVX2_INLINE __m128i nish_sha256_next(__m128i x0, __m128i x1, __m128i x2, __m128i x3) {
+  const __m128i low = _mm_set_epi64x(-1, 0x0b0a090803020100LL);  /* lanes 0, 2 to 0, 1; zero above */
+  const __m128i high = _mm_set_epi64x(0x0b0a090803020100LL, -1); /* lanes 0, 2 to 2, 3; zero below */
+  __m128i w = _mm_add_epi32(x0, _mm_alignr_epi8(x3, x2, 4));     /* W[t - 16] + W[t - 7] */
+  w = _mm_add_epi32(w, nish_sha256_sigma0(_mm_alignr_epi8(x1, x0, 4)));
+  w = _mm_add_epi32(w, _mm_shuffle_epi8(nish_sha256_sigma1(_mm_shuffle_epi32(x3, 0xfa)), low));
+  return _mm_add_epi32(w, _mm_shuffle_epi8(nish_sha256_sigma1(_mm_shuffle_epi32(w, 0x50)), high));
+}
+
+/* One round of (6.2) step 3 with the names turning instead of the values: the
+   caller passes the eight in the round's order. Ch is (e & f) + (~e & g), whose
+   two terms share no bit; Maj is b ^ ((a ^ b) & (b ^ c)), with b ^ c carried
+   from the round before, where it was that round's a ^ b. */
+#define NISH_SHA256_ROUND(a, b, c, d, e, f, g, h, i)                                                     \
+  do {                                                                                                   \
+    h += wk[i] + (e & f) + _andn_u32(e, g) +                                                             \
+         (nish_sha256_rotr(e, 6) ^ nish_sha256_rotr(e, 11) ^ nish_sha256_rotr(e, 25));                   \
+    d += h;                                                                                              \
+    uint32_t ab = a ^ b;                                                                                 \
+    h += (nish_sha256_rotr(a, 2) ^ nish_sha256_rotr(a, 13) ^ nish_sha256_rotr(a, 22)) + (b ^ (ab & bc)); \
+    bc = ab;                                                                                             \
+  } while (0)
+#define NISH_SHA256_ROUNDS8(i)                     \
+  NISH_SHA256_ROUND(a, b, c, d, e, f, g, h, i);     \
+  NISH_SHA256_ROUND(h, a, b, c, d, e, f, g, i + 1); \
+  NISH_SHA256_ROUND(g, h, a, b, c, d, e, f, i + 2); \
+  NISH_SHA256_ROUND(f, g, h, a, b, c, d, e, i + 3); \
+  NISH_SHA256_ROUND(e, f, g, h, a, b, c, d, i + 4); \
+  NISH_SHA256_ROUND(d, e, f, g, h, a, b, c, i + 5); \
+  NISH_SHA256_ROUND(c, d, e, f, g, h, a, b, i + 6); \
+  NISH_SHA256_ROUND(b, c, d, e, f, g, h, a, i + 7)
+
+/* One block. W + K for the sixty-four rounds goes to `wk`, the caller's `w`,
+   which the Nish path fills with W: the schedule for the next sixteen rounds is
+   computed while the eight before run, so the two halves overlap. */
+static NISH_SHA256_AVX2 __attribute__((noinline)) void nish_sha256_block_avx2(char *state,
+                                                                              uint32_t *wk,
+                                                                              const char *in) {
+  const __m128i bswap = _mm_set_epi64x(0x0c0d0e0f08090a0bLL, 0x0405060700010203LL);
+#define NISH_SHA256_WK(n, x) /* W + K for rounds 4n .. 4n + 3, indexed by word */ \
+  _mm_storeu_si128((__m128i *)(wk + 4 * (n)), _mm_add_epi32(x, _mm_load_si128((const __m128i *)(nish_sha256_k + 4 * (n)))))
+  __m128i x0 = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i *)in), bswap);
+  __m128i x1 = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i *)(in + 16)), bswap);
+  __m128i x2 = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i *)(in + 32)), bswap);
+  __m128i x3 = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i *)(in + 48)), bswap);
+  NISH_SHA256_WK(0, x0);
+  NISH_SHA256_WK(1, x1);
+  NISH_SHA256_WK(2, x2);
+  NISH_SHA256_WK(3, x3);
+  uint32_t *s = (uint32_t *)(void *)state;
+  uint32_t a = s[0], b = s[1], c = s[2], d = s[3], e = s[4], f = s[5], g = s[6], h = s[7];
+  uint32_t bc = b ^ c;
+  for (int t = 0; t < 48; t += 16) {
+    x0 = nish_sha256_next(x0, x1, x2, x3);
+    NISH_SHA256_WK(t / 4 + 4, x0);
+    x1 = nish_sha256_next(x1, x2, x3, x0);
+    NISH_SHA256_WK(t / 4 + 5, x1);
+    NISH_SHA256_ROUNDS8(t);
+    x2 = nish_sha256_next(x2, x3, x0, x1);
+    NISH_SHA256_WK(t / 4 + 6, x2);
+    x3 = nish_sha256_next(x3, x0, x1, x2);
+    NISH_SHA256_WK(t / 4 + 7, x3);
+    NISH_SHA256_ROUNDS8(t + 8);
+  }
+  NISH_SHA256_ROUNDS8(48);
+  NISH_SHA256_ROUNDS8(56);
+  s[0] += a, s[1] += b, s[2] += c, s[3] += d, s[4] += e, s[5] += f, s[6] += g, s[7] += h;
+}
 #else
 /* One block. SHA256H and SHA256H2 run four rounds on ABCD and EFGH together,
    each giving one half of the new state, with W + K for the four in their
@@ -162,13 +286,26 @@ NISH_SHA256_INLINE void nish_sha256_block(char *state, const char *in) {
 }
 #endif
 
+/* The answer: 0 until the first call, then 1 for the SHA-256 instructions, 2
+   for the Nish path or 3 for the AVX2 body, with runtime-aes.c's relaxed
+   atomics for the same reason. */
+static int32_t nish_sha256_answer;
+
 /* `sha256Compress`'s own guard, then the block. That guard reads the source's
    length through `toI32`, which saturates at 2^31 - 1, so it refuses a block
-   ending past that offset whatever the length: `at > INT32_MAX - 64`. */
+   ending past that offset whatever the length: `at > INT32_MAX - 64`. Which
+   body runs is the resolver's answer, read again here: the compiler calls this
+   only after `nish_sha256_hw` said 1 or 3. */
 NISH_SHA256_TARGET int32_t nish_sha256_compress(nish_array *h, const nish_array *w, const nish_array *src,
                                                 int32_t at) {
   if (h->len < 8 || w->len < 64 || at < 0 || at > INT32_MAX - 64 || src->len < 64 || (uint64_t)at > src->len - 64)
     return 0;
+#if defined(NISH_SHA256_X86)
+  if (__atomic_load_n(&nish_sha256_answer, __ATOMIC_RELAXED) == 3) {
+    nish_sha256_block_avx2(h->data, (uint32_t *)(void *)w->data, src->data + at);
+    return 1;
+  }
+#endif
   nish_sha256_block(h->data, src->data + at);
   return 1;
 }
@@ -184,6 +321,22 @@ static int32_t nish_sha256_cpu(void) {
   if ((c & bit_SSE4_1) == 0 || (c & bit_SSSE3) == 0) return 0;
   if (!__get_cpuid_count(7, 0, &a, &b, &c, &d)) return 0;
   return (b & bit_SHA) != 0;
+}
+
+/* Whether this CPU runs the AVX2 body: leaf 1's ECX has AVX (bit 28) and
+   OSXSAVE (bit 27), the OS saves the YMM state (XCR0 bits 1 and 2, read with
+   `xgetbv`), and leaf 7's EBX has AVX2 (bit 5), BMI1 (bit 3) and BMI2 (bit 8).
+   runtime-chacha20.c asks the same first three. */
+static int32_t nish_sha256_cpu_avx2(void) {
+  unsigned a, b, c, d;
+  if (!__get_cpuid(1, &a, &b, &c, &d)) return 0;
+  if ((c & bit_OSXSAVE) == 0 || (c & bit_AVX) == 0) return 0;
+  unsigned lo, hi;
+  __asm__("xgetbv" : "=a"(lo), "=d"(hi) : "c"(0));
+  (void)hi;
+  if ((lo & 6) != 6) return 0;
+  if (!__get_cpuid_count(7, 0, &a, &b, &c, &d)) return 0;
+  return (b & bit_AVX2) != 0 && (b & bit_BMI) != 0 && (b & bit_BMI2) != 0;
 }
 #elif defined(__linux__)
 /* Linux reports the ARMv8 SHA-256 instructions in the auxiliary vector:
@@ -212,21 +365,45 @@ static int32_t nish_sha256_cpu(void) {
 }
 #endif
 
-/* The answer: 0 until the first call, then 1 for the kernel or 2 for the Nish
-   path, with runtime-aes.c's relaxed atomics for the same reason. */
-static int32_t nish_sha256_answer;
+#if !defined(NISH_SHA256_X86)
+/* AArch64 has no second body: `NISH_SHA256=avx2` gets the Nish path there. */
+static int32_t nish_sha256_cpu_avx2(void) {
+  return 0;
+}
+#endif
+
+/* The first call's question, kept out of `nish_sha256_hw` so that function
+   stays small enough for the link's LTO to inline into `sha256Absorb`, as it
+   was before this file had a second body: a call there costs every block of
+   the Nish path about six instructions more (`bench/run.mjs --instructions`,
+   crypto-sha256). */
+static __attribute__((noinline, cold)) int32_t nish_sha256_resolve(void) {
+  /* `soft` pins the Nish path and never asks the CPU. `avx2` pins the AVX2
+     body even where the CPU has SHA-NI, so it can be tested and measured
+     there, and gets the Nish path where the CPU cannot run it. Anything else,
+     or nothing, means the best this machine has: SHA-NI, then AVX2. */
+  const char *pin = getenv("NISH_SHA256");
+  int soft = pin != 0 && pin[0] == 's' && pin[1] == 'o' && pin[2] == 'f' && pin[3] == 't' && pin[4] == 0;
+  int avx2 = pin != 0 && pin[0] == 'a' && pin[1] == 'v' && pin[2] == 'x' && pin[3] == '2' && pin[4] == 0;
+  int32_t answer;
+  if (soft) {
+    answer = 2;
+  } else if (avx2) {
+    answer = nish_sha256_cpu_avx2() ? 3 : 2;
+  } else {
+    answer = nish_sha256_cpu() ? 1 : nish_sha256_cpu_avx2() ? 3 : 2;
+  }
+  __atomic_store_n(&nish_sha256_answer, answer, __ATOMIC_RELAXED);
+  return answer;
+}
 
 int32_t nish_sha256_hw(void) {
   int32_t answer = __atomic_load_n(&nish_sha256_answer, __ATOMIC_RELAXED);
-  if (answer == 0) {
-    /* `soft` pins the Nish path and never asks the CPU; anything else, or
-       nothing, means the best this machine has. */
-    const char *pin = getenv("NISH_SHA256");
-    int soft = pin != 0 && pin[0] == 's' && pin[1] == 'o' && pin[2] == 'f' && pin[3] == 't' && pin[4] == 0;
-    answer = !soft && nish_sha256_cpu() ? 1 : 2;
-    __atomic_store_n(&nish_sha256_answer, answer, __ATOMIC_RELAXED);
-  }
-  return answer == 1;
+  if (answer == 0) answer = nish_sha256_resolve();
+  /* Spelled as two compares, not `answer & 1`: the shorter form cost the Nish
+     body `sha256Compress` 4 instructions a block under the same LTO link, which
+     lost a range it had kept for `at` (crypto-sha256, +0.1%). */
+  return answer == 1 || answer == 3;
 }
 
 #else
