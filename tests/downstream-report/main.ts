@@ -13,7 +13,7 @@
 // checks each answer, so a caller that handles every failure is what is built.
 import { filter, map, slice } from "nish/array"
 import { base64Encode } from "nish/base64"
-import { getU32LE, tryGetU32LE, tryCopyBytes, trySetU32LE } from "nish/bytes"
+import { getU32LE, setU32LE, tryGetU32LE, tryCopyBytes } from "nish/bytes"
 import { Style } from "nish/cli"
 import { Cli, PARSE_HELP, ParseResult, ROOT, finish } from "nish/cli-args"
 import { adler32, adler32Range, crc32 } from "nish/compress/checksum"
@@ -111,12 +111,15 @@ const textHelpers = (): i32 => {
 /** Bytes written and read back through `nish/bytes`, with and without the checked forms. */
 const bytesHelpers = (): i32 => {
   const b = new Array<u8>(16)
-  if (!trySetU32LE(b, 0, toU32(0x04030201))) {
+  if (b.length < 4) {
     return 1
   }
-  if (b.length < 4 || !trySetU32LE(b, 4, getU32LE(b, 0))) {
+  setU32LE(b, 0, toU32(0x04030201))
+  const first = getU32LE(b, 0)
+  if (b.length < 8) {
     return 1
   }
+  setU32LE(b, 4, first)
   const read = tryGetU32LE(b, 4)
   if (!read.ok || read.value !== toU32(0x04030201)) {
     return 1
