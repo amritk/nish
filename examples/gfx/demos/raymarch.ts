@@ -2,9 +2,12 @@
 // courtyard on the demo harness. The camera flies its spline; a mouse drag
 // or a touch turns the view; keys 1 to 4 pick a preset of march steps,
 // shadow samples and reflection bounces, and the HUD (F1) shows the scale
-// the frame drew at. The scene draws under dynamic resolution, into the top
-// left of the scene target and stretched over the window, so a slow frame
-// trades pixels for time.
+// the frame drew at. Then chain.ts restyles the frame: ink, outlining the
+// depth the scene writes into alpha, unless `--style` names another; Tab
+// steps through the styles. The scene draws under dynamic resolution, into
+// the top left of the scene target, so a slow frame trades pixels for time.
+//
+//   --style NAME none, neon, ink, pixel, riso or crt (ink by default)
 //
 //   --scale S    hold the scale at S, 0.25 to 1 in sixteenths
 //   --preset N   start on preset N, 1 to 4 (3 by default)
@@ -17,11 +20,12 @@
 // smoke: skip links SDL3 and wgpu-native, which the examples job does not install; tests/gfx.js runs it
 import { App, runApp } from "nish/gfx"
 import { gfxReadInput } from "nish/gfx/input"
-import { GFX_TARGET_SCENE, gfxPassPresent } from "nish/gfx/pass"
 import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
 import { argv } from "nish:process"
+import { chainDepthInAlpha, chainPost, chainSetup } from "./chain.ts"
 import {
   demoArgs,
+  demoDefaultStyle,
   demoFrame,
   demoFrameEnd,
   demoFrames,
@@ -47,20 +51,17 @@ const ROWS: i32 = 9
 // [0] the clock in steps; [1] the steps a second.
 const CLOCK = new Float64Array(2)
 
-/** Makes the scene's shader before the first frame. */
+/** Makes the scene's shader, then the style chain's targets and shaders, before the first frame; ink outlines the depth the scene writes into alpha. */
 const setup = (): void => {
   raymarchSetup()
+  chainSetup()
+  chainDepthInAlpha(true)
 }
 
 /** The scene: the camera at the clock, then the one draw. */
 const scene = (alpha: f64): void => {
   raymarchCamera(CLOCK[0] / CLOCK[1])
   raymarchDraw()
-}
-
-/** Presents the scene target, stretched over the window. */
-const post = (alpha: f64): void => {
-  gfxPassPresent(GFX_TARGET_SCENE)
 }
 
 /** A step: the input the harness, the HUD and the scene read, and the clock unless `--time` fixed it. */
@@ -128,6 +129,7 @@ export const main = (): i32 => {
     console.error(bad)
     return 2
   }
+  demoDefaultStyle("ink")
   let grid: boolean = false
   let scale: f64 = -1.0
   let value: boolean = false
@@ -159,7 +161,7 @@ export const main = (): i32 => {
   app.step = tick
   app.setup = setup
   app.scene = scene
-  app.post = post
+  app.post = chainPost
   app.title = "raymarch"
   app.dynamicResolution = true
   if (scale > 0.0) {

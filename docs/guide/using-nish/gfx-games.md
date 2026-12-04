@@ -457,6 +457,12 @@ the HUD shows the scale it drew at. Beside the harness's flags it takes
 `--scale S`, which holds the scale at `S` (0.25 to 1), `--preset N` (1 to
 4) and `--grid`, as `styles.ts` does; a value out of range exits 2.
 
+The frame goes through the [style chain](#style-chains) in ink by default, its
+outlines drawn from the ray distance the scene writes into alpha; Tab steps
+through the other styles and `--style NAME` starts on one. A style samples
+the scene at the window's size, so hold `--scale 1` while one is on;
+`--style none` presents the scene as drawn at any scale.
+
 ```sh
 NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/raymarch.ts --link raymarch
 ./raymarch --windowed --hud

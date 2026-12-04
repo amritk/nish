@@ -923,19 +923,30 @@ signed-distance function. The scene and the demo are original.
 - **Resolution.** The demo sets `dynamicResolution`, so S9's controller
   picks the scale and `gfxPassPresent` stretches the scene over the window;
   the HUD shows the scale. `--scale S` holds it, for a deterministic frame.
-- **The style chain.** The S13 chains are not yet shared with other demos,
-  so this stage draws the scene as rendered; the ink default with the
-  distance in alpha, and Tab through the other styles, follow once the
-  chain module is.
+- **The style chain.** `post` is `chain.ts`'s `chainPost`, after
+  `chainSetup` and `chainDepthInAlpha(true)`: the default style is ink
+  (`demoDefaultStyle("ink")`), whose outline reads the distance in alpha,
+  and `--style` or Tab picks another. The page module
+  `tests/gfx/raymarch-page.ts` presents the scene unstyled, because
+  `chain.ts` imports the demo harness, whose argument parsing and printing
+  do not link for a wasm-host page.
+- **Open: a style under dynamic resolution.** `chain.ts`'s passes sample
+  the scene target at `p.xy / u[0].xy`, the window's size, and do not read
+  `gfxPassScale()`, so a styled frame drawn below scale 1 shows the scene
+  in the target's top-left corner. `--style none` (which presents through
+  `gfxPassPresent`) and `--scale 1` draw correctly; the goldens run at
+  `--scale 1`. The fix belongs in `chain.ts`.
 - **The checks.** `tests/gfx/checks/raymarch.js`: the native frame at
   320x180, `--time 2` and `--scale 1`, read back as a 16 by 9 grid of cell
-  means and matched within 3 a channel against `tests/gfx/grids/raymarch.txt`;
+  means and matched within 3 a channel against `tests/gfx/grids/raymarch.txt`
+  (the ink style) and, with `--style none`, against
+  `tests/gfx/grids/raymarch-none.txt`, the two grids differing;
   `--preset 1` must draw another grid; a build with the fog ten times as
   thick must miss the golden; an out-of-range `--scale` or `--preset` exits
   2; 600 frames with the HUD leave no arena bytes behind and hold at most 48
   a draw; and `tests/gfx/raymarch-page.ts`, built for wasm32 and drawn by
-  `nish/page/gfx` in headless Chromium, must match the same golden and the
-  run's native grid.
+  `nish/page/gfx` in headless Chromium, must match the `--style none`
+  golden and the run's native `--style none` grid.
 
 ## Stages
 

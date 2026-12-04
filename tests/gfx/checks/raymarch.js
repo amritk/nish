@@ -2,11 +2,14 @@
 // courtyard drawn in one fragment shader. Its frame is drawn natively
 // offscreen at 320x180 at --time 2 and scale 1, and its readback, averaged
 // into a 16 by 9 grid that the program prints with --grid, is matched
-// against tests/gfx/grids/raymarch.txt; a build with the fog changed must
+// against tests/gfx/grids/raymarch.txt (the default ink style) and, drawn
+// with --style none, against tests/gfx/grids/raymarch-none.txt; a build with the fog changed must
 // miss it, and preset 1 must draw a different grid than preset 3. A
 // 600-frame run with the HUD must leave no arena bytes behind. The scene's
 // module, built for wasm32 by tests/gfx/raymarch-page.ts, is then drawn by
-// nish/page/gfx in headless Chromium and matched against the same golden.
+// nish/page/gfx in headless Chromium and matched against the none golden:
+// chain.ts imports harness.ts, which does not link for a wasm-host page, so
+// the page draws the scene unstyled.
 // Each check reads the program's printed lines and exit status, never a
 // tool's message. docs/security/gfx.md cites each check by its exact name.
 import fs from "node:fs"
@@ -152,6 +155,23 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     `${differs}\n${shown(ran)}`
   )
 
+  // The default style is ink, chain.ts's outline drawn from the depth the scene
+  // writes into alpha; --style none presents the scene target unchanged, the
+  // frame the wasm32 page draws, and it has its own golden.
+  const plain = spawnSync(exe, [...RUN, "--style", "none"], { encoding: "utf8", timeout: 120000 })
+  const plainGrid = gridOfRun(plain)
+  const plainDiffers = plain.status === 0 ? matchGrid("raymarch-none", plainGrid, TOLERANCE) : "not run"
+  check(
+    "gfx: examples/gfx/demos/raymarch.ts --style none reads back as tests/gfx/grids/raymarch-none.txt",
+    plainDiffers === null,
+    `${plainDiffers}\n${shown(plain)}`
+  )
+  check(
+    "gfx: examples/gfx/demos/raymarch.ts's default ink frame reads back a grid other than --style none's",
+    ran.status === 0 && plain.status === 0 && gridDifference(plainGrid, grid, TOLERANCE) !== null,
+    `ink:\n${grid}\nnone:\n${plainGrid}`
+  )
+
   // Preset 1 marches fewer steps, with fewer shadow samples and no bounce.
   const low = spawnSync(exe, [...RUN, "--preset", "1"], { encoding: "utf8", timeout: 120000 })
   check(
@@ -204,7 +224,7 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
       flownBench?.drawArenaBytes <= DRAW_ARENA_BYTES,
     shown(flown)
   )
-  return ran.status === 0 ? grid : null
+  return plain.status === 0 ? plainGrid : null
 }
 
 /** tests/gfx/raymarch-page.ts built for wasm32 and drawn by nish/page/gfx in headless Chromium. */
@@ -295,23 +315,23 @@ const browserChecks = ({ has, check, skip, shown, nish, root, buildDir }, native
   }
   // The browser's grid is matched, never written: the golden is the native frame's.
   const grid = meanGrid(pixels, WIDTH, HEIGHT)
-  const want = readGrid("raymarch")
+  const want = readGrid("raymarch-none")
   const differs =
-    want === null ? "no golden tests/gfx/grids/raymarch.txt" : gridDifference(want, grid, TOLERANCE)
+    want === null ? "no golden tests/gfx/grids/raymarch-none.txt" : gridDifference(want, grid, TOLERANCE)
   check(
-    "gfx: in the browser, tests/gfx/raymarch-page.ts's wasm32 frame reads back as tests/gfx/grids/raymarch.txt, the native golden",
+    "gfx: in the browser, tests/gfx/raymarch-page.ts's wasm32 frame reads back as tests/gfx/grids/raymarch-none.txt, the native --style none golden",
     differs === null,
     `${differs}\n${grid}`
   )
   if (nativeGrid === null) {
     skip(
-      "gfx: examples/gfx/demos/raymarch.ts was not drawn natively, so its browser grid is not matched against this run's native one"
+      "gfx: examples/gfx/demos/raymarch.ts --style none was not drawn natively, so its browser grid is not matched against this run's native one"
     )
     return
   }
   const fromNative = gridDifference(nativeGrid, grid, TOLERANCE)
   check(
-    "gfx: tests/gfx/raymarch-page.ts's browser frame matches examples/gfx/demos/raymarch.ts's native frame in this run",
+    "gfx: tests/gfx/raymarch-page.ts's browser frame matches examples/gfx/demos/raymarch.ts --style none's native frame in this run",
     fromNative === null,
     `${fromNative}\n${grid}`
   )

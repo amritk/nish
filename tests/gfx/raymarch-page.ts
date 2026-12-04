@@ -4,7 +4,10 @@
 // draws natively with `--time 2`, on preset 3, and presented by the `post`
 // hook. A page runs it through nish/page/gfx at 320 by 180 and reads
 // `drawn` once its frames are drawn; tests/gfx/checks/raymarch.js matches
-// the frame against the native golden.
+// the frame against the native `--style none` golden. The page draws the
+// scene unstyled: the style chain (examples/gfx/demos/chain.ts) imports
+// harness.ts, whose argument parsing and printing do not link for a
+// wasm-host page.
 import { App, GFX_PRESENT_FIFO, runApp } from "nish/gfx"
 import { GFX_TARGET_SCENE, gfxPassPresent } from "nish/gfx/pass"
 import { raymarchCamera, raymarchDraw, raymarchSetup } from "../../examples/gfx/demos/raymarch-scene.ts"

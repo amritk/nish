@@ -593,10 +593,12 @@ sites.
 rows for `examples/gfx/demos/raymarch.ts`, its golden ("gfx:
 examples/gfx/demos/raymarch.ts at 320x180, --time 2 and --scale 1 reads back
 as tests/gfx/grids/raymarch.txt, its --bench line naming demo raymarch at
-scale 1") with a fog mutant that must miss it, and the browser's draw of
+scale 1") with a fog mutant that must miss it, its unstyled golden ("gfx:
+examples/gfx/demos/raymarch.ts --style none reads back as
+tests/gfx/grids/raymarch-none.txt"), and the browser's draw of
 `tests/gfx/raymarch-page.ts` ("gfx: in the browser,
 tests/gfx/raymarch-page.ts's wasm32 frame reads back as
-tests/gfx/grids/raymarch.txt, the native golden").
+tests/gfx/grids/raymarch-none.txt, the native --style none golden").
 
 `tests/gfx/checks/perf.js` and `tests/gfx/checks/bench.js` add the checks
 the [performance layer](#nishgfxs-performance-layer-s9) section names: `gfx:
