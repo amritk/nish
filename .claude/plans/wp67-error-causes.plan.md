@@ -173,7 +173,7 @@ stages:
   - id: s6-guard
     title: WP67 S6 — the guard against a dropped cause
     goal: A return Err(x) in a branch narrowed to an error arm is a compile error unless x keeps the original, and the whole repo builds clean under it.
-    verification: node tests/run.js link && node scripts/gen-diagnostic-codes.mjs --check && node tests/run.js std && node tests/run.js guide, plus each examples/ program S0 counted rebuilt with build/nish
+    verification: node tests/run.js link && node scripts/gen-diagnostic-codes.mjs --check && node tests/run.js std && node tests/run.js guide && node tests/run.js res_context && node tests/run.js res_expect_chain && node tests/run.js wasi && node tests/run.js performance && node tests/nish-cmp.js && npm run check, plus each examples/ program S0 counted rebuilt with build/nish
     issue: 2583
     todos:
       - id: guard-check
@@ -184,6 +184,15 @@ stages:
         status: pending
       - id: guard-repo-clean
         content: Fix every hit S0 counted in examples/, tests/cases, tests/link and the guide snippets in the same PR — see WP67 S6 — the guard against a dropped cause
+        status: pending
+      - id: context-ok-no-alloc
+        content: Make r.context on an Ok return r itself instead of building Ok(r.value) (std/failure.ts, each context body), pinned by a .ll check that the Ok arm calls no nish_alloc_struct, with the nish-cmp DECLARED entries the IR move needs (owner's decision on #2702) — see WP67 S6 — the guard against a dropped cause
+        status: pending
+      - id: oom-expect-test
+        content: Add a Linux-only tests/run.js check that exhausts the heap with the ulimit -v / RLIMIT_AS pattern of runtime-region's oom-unlocks, fails an expect on a chain, and asserts the exact stderr and exit 1; ERRR-5 becomes Fixed in docs/security/error-render.md and its README row (owner's decision on #2741) — see WP67 S6 — the guard against a dropped cause
+        status: pending
+      - id: s6-plan-file
+        content: Bring the sixth run's refinement of this plan file from feature/wp67-error-causes/plan into the PR, on top of what S5 landed, and mark this stage's todos completed — see WP67 S6 — the guard against a dropped cause
         status: pending
   - id: s7-guide
     title: WP67 S7 — the user guide and the agents' idiom
@@ -433,6 +442,7 @@ These bind S1 to S7 and override the sketch above where they differ.
 - **S5 (§10).** Measured against S0's 159 lines; main now has 209 `Err(` lines in 27 files, so S5 re-measures first. The sites moved: fetch 3587, bcrypt 2090, regex 6041 and 6046; add `handler.ts:2727` (flattens) and the four drops; `sqlite.ts:428` needs no change.
 - **S6 (§10).** Reword NL2023's suggestion to offer `.context(...)`.
 - **Fifth run (#2699 takeover).** S3 merged outside the run as #2707 (`88b1096c`). S4 and S5 both depend only on S3 and own disjoint hand-edited files, so they are built in parallel; S6 waits for both (it owns `src/**`, as S4 does), and S7 for S6. S4 also owns `std/failure.ts` for a non-allocating per-link render, and the `error-render` row of `docs/security/README.md`; its verification adds `budget` and `performance` (CLAUDE.md: a `src/` change runs `performance`, a runtime `.text` change moves its budget). #2702 (acceptance criterion 3, an Ok's allocation) is still open and binds no stage.
+- **Sixth run (#2699 takeover, 2026-12-04).** S4 merged as #2727 (`00793430`). The owner decided on #2582 (comment 7406870566) to merge S5's #2726 once it takes in main and regenerates; the run does that through S5's worker and merges it at the gate with the decision's subject. S6 is built while S5 updates, against main, and takes in main once S5 lands, before it merges. The owner decided two follow-ups into this plan: #2741 (the heap-exhausted `expect` check, "built as one small stage or as part of S6") and #2702 (`r.context` on an `Ok` allocates; "fix it in S3", but S3 had merged, so S6 takes it as the next stage that owns the compiler, with `std/failure.ts`'s `context` bodies and the moved `res_context_*` goldens added to its Owns). S7 follows S6. S8 waits on a release carrying S1 to S6 and is not in this run.
 
 ## WP67 S1 — the Error base, the error-type rule and the Failure core
 
@@ -571,9 +581,15 @@ Moving fields to make room for the `Error` prefix, or turning a string error int
 
 ## WP67 S6 — the guard against a dropped cause
 
-**Owns:** `src/**`, new `tests/link/` negatives and positives for the guard, every file under `examples/`, `tests/cases/`, `tests/link/` and `docs/guide/` that S0's guard-hit inventory names, `docs/LANGUAGE.md`, `docs/wp67-error-causes.md`, the plan file (its own stage's todos), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`. Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`.
+**Owns:** `src/**`, new `tests/link/` negatives and positives for the guard, every file under `examples/`, `tests/cases/`, `tests/link/` and `docs/guide/` that S0's guard-hit inventory names (re-counted on main with S5 in), `docs/LANGUAGE.md`, `docs/wp67-error-causes.md`, `std/failure.ts` (only the Ok arm of each `context` body, #2702), the `.ll`, `.out` and `--emit-panics` goldens of existing `tests/cases/res_context_*` that the Ok-arm change moves, `bench/std-failure.*` and its `std-failure` row in `bench/instructions.json` (only a fall), `docs/security/error-render.md` and its row in `docs/security/README.md` (ERRR-5, #2741), the plan file (its own stage's todos, and the sixth run's refinement it carries to main), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`. Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`.
 
 **Depends on:** S4 and S5 merged (std lands clean first, and S6 owns `src/**` as S4 does).
+
+**Two owner decisions folded in (sixth run).**
+- **#2702, an `Ok` that allocates.** `r.context(...)` on an `Ok` returns `r` itself instead of building `Ok(r.value)` (`std/failure.ts`, each `context` body; three on main at lines 330, 355 and 379). A `.ll` check pins that the `Ok` arm calls no `nish_alloc_struct`, and the IR move gets its nish-cmp `DECLARED` entries. Acceptance criterion 3 keeps "an Ok allocates nothing".
+- **#2741, `expect` with the heap exhausted.** A Linux-only `tests/run.js` check, built on the `ulimit -v` / `RLIMIT_AS` pattern of runtime-region's oom-unlocks, exhausts the heap, fails an `expect` on a chain, and asserts the exact stderr and exit 1. ERRR-5 in `docs/security/error-render.md` becomes Fixed, citing the check.
+
+The PR's body carries `Fixes #2702` and `Fixes #2741` beside `Fixes #2583`.
 
 **What it checks.** Inside a branch where `r` is narrowed to its error arm (`isErr()`, `!r.ok`, or the else of `isOk()`), a `return Err(x)` is a compile error (D2) unless the original is *kept*. Kept means exactly one of:
 - `x` is `r.error` itself;
