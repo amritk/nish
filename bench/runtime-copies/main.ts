@@ -265,13 +265,30 @@ const echoPair = (ring: boolean): EchoPair | null => {
   return new EchoPair(echoLoop, listener, client, server)
 }
 
+/** The `k`th of an echo's three probed bytes: its first, middle and last. */
+const probeAt = (k: i32, size: i32): i32 => {
+  if (k === 0) {
+    return 0
+  }
+  return k === 1 ? size / 2 : size - 1
+}
+
 /**
  * One echo of `size` bytes of `msg`: the client writes them, the server reads
  * what `pollWait` says is ready and writes it back, and the client reads it
  * into `back`. The answer folds `back`'s first, middle and last byte into
  * `sum`, all of it when `last`, or 0 on a failure, said on stderr.
  */
-const echo = (p: EchoPair, msg: u8[], mid: u8[], back: u8[], size: i32, seed: i32, last: boolean, sum: u32): u32 => {
+const echo = (
+  p: EchoPair,
+  msg: u8[],
+  mid: u8[],
+  back: u8[],
+  size: i32,
+  seed: i32,
+  last: boolean,
+  sum: u32
+): u32 => {
   msg[0] = toU8(seed & 255)
   msg[size - 1] = toU8((seed >> 8) & 255)
   let wrote: i32 = 0
@@ -329,9 +346,9 @@ const echo = (p: EchoPair, msg: u8[], mid: u8[], back: u8[], size: i32, seed: i3
       }
     }
   }
-  const checked: i32 = last ? size : 3
-  for (let k: i32 = 0; k < checked; k++) {
-    const i: i32 = last ? k : k === 0 ? 0 : k === 1 ? size / 2 : size - 1
+  const probes: i32 = last ? size : 3
+  for (let k: i32 = 0; k < probes; k++) {
+    const i: i32 = last ? k : probeAt(k, size)
     if (back[i] !== msg[i]) {
       writeError(`runtime-copies: echoed byte ${i} is ${back[i]}, sent ${msg[i]}\n`)
       return 0
@@ -343,7 +360,12 @@ const echo = (p: EchoPair, msg: u8[], mid: u8[], back: u8[], size: i32, seed: i3
 
 /** The bytes an echo case (`ring-N` or `epoll-N`, N from 2 to 2^20) sends each iteration, or 0 for another case. */
 const echoSize = (name: string): i32 => {
-  const digits: string = name.startsWith("ring-") ? name.slice(5) : name.startsWith("epoll-") ? name.slice(6) : ""
+  let digits: string = ""
+  if (name.startsWith("ring-")) {
+    digits = name.slice(5)
+  } else if (name.startsWith("epoll-")) {
+    digits = name.slice(6)
+  }
   if (digits.length === 0 || digits.length > 7) {
     return 0
   }

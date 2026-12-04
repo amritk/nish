@@ -661,8 +661,16 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * **13,632 bytes** on 2026-12-02 with clang 18.1.3 on linux-x64, 13,638 before, once
  * `nr_decode` drops its ring-index range test, which the layout makes unreachable
  * (NURING-54): `nr_decode` -6. The budget is unchanged, leaving 192.
+ * **15,164 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 13,624 on `main` before,
+ * once a ring receive of at least 1,024 bytes into an empty queue stays in the ring's
+ * buffer as a view that `netRead` copies from once (NURING-61; 13,824 to 15,360):
+ * `nr_view_receive` 350, `nr_read_views` 267, `nr_views_spill` 212, `nr_view_drop` 139
+ * and `nr_views_drop` 38; `nr_pump` +183, the DATA dispatch's view branch; `nr_poll_wait`
+ * +116, the spill before a wait; `nish_net_read` +66, `nish_poll_ctl` +62,
+ * `nish_net_close` +57 and `nish_net_shutdown` +44, mostly `nr_touch` inlined, and
+ * `nr_bits` +7. The budget is the next 256-byte boundary, leaving 196.
  */
-const NET_TEXT_BUDGET = 13824
+const NET_TEXT_BUDGET = 15360
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-simd.c`
  * -- the byte searches that read a vector at a time (WP38 S1): `nish_str_index_of_any`
@@ -1006,6 +1014,11 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * release reads one field: `ur_service` +42, the cap computed at the accept;
  * `ur_make_ring` +10, its first value; `nish_uring_close` +4; `ur_release` -31, the cap
  * it no longer computes. Raised to the next 256-byte boundary, leaving 251.
+ * **11,004 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 10,757 on `main` before,
+ * once a DATA event's buffer may be kept past the next wait for `netRead` to copy from
+ * in place (NURING-61): `nish_uring_keep` 97 and `nish_uring_give` 53; `nish_uring_wait`
+ * +85, a kept buffer skipped when the lent ring is recycled; `ur_service` +12. The
+ * budget is unchanged, leaving 4: the next addition to this file measures and raises it.
  */
 const RUNTIME_URING_TEXT_BUDGET = 11008
 /**
