@@ -19,7 +19,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { gfxPrefix } from "./game.js"
-import { matchGrid, readGrid, gridDifference } from "../grid.js"
+import { matchGrid, readGrid, gridDifference, parseGrid } from "../grid.js"
 
 const DEMOS = path.join("examples", "gfx", "demos")
 const RUN = [
@@ -59,6 +59,34 @@ const MUTANT = ["let fog = 1.0 - exp(-0.0012 * t * t);", "let fog = 1.0 - exp(-0
 // by up to 18 on lavapipe. Each mutant below moves one by 124 or more, six
 // times this.
 const SCALE_TOLERANCE = 20
+
+// The largest channel difference between two grids' cells, or why they
+// cannot be compared, printed beside the checks so a run on any GPU shows
+// how far each sits from its tolerance.
+const worstCell = (want, got) => {
+  const a = parseGrid(want ?? "")
+  const b = parseGrid(got ?? "")
+  if (a.length === 0 || a.length !== b.length || a.some((row, i) => row.length !== b[i].length)) {
+    return "a grid of another shape"
+  }
+  let worst = 0
+  for (let row = 0; row < a.length; row++) {
+    for (let column = 0; column < a[row].length; column++) {
+      const x = a[row][column]
+      const y = b[row][column]
+      if (x === null || y === null) {
+        if (x !== y) {
+          return "a cell off the frame"
+        }
+        continue
+      }
+      for (let i = 0; i < 3; i++) {
+        worst = Math.max(worst, Math.abs(x[i] - y[i]))
+      }
+    }
+  }
+  return worst
+}
 
 // Two ways to lose dynamic resolution: the scene drawn over its whole target
 // rather than its top left, and chain.ts's passes told their target is the
@@ -265,6 +293,7 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     halfDiffers === null,
     `${halfDiffers}\n${shown(halfRan)}`
   )
+  const mutantWorst = []
   for (const [name, file, edits] of SCALE_MUTANTS) {
     const dir = path.join(buildDir, "raymarch-scale-mutant")
     const done = mutate(root, dir, edits, file)
@@ -274,6 +303,7 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
       scaleBuilt?.status === 0
         ? spawnSync(scaleExe, [...RUN, ...half], { encoding: "utf8", timeout: 120000 })
         : null
+    mutantWorst.push(scaleRan?.status === 0 ? worstCell(grid, gridOfRun(scaleRan)) : "not run")
     check(
       `gfx: examples/gfx/demos/raymarch.ts with ${name} misses its --scale 1 ink frame at --scale 0.5`,
       ran.status === 0 &&
@@ -282,6 +312,11 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
       done ? shown(scaleRan ?? scaleBuilt) : `a mutation's text is not in ${file} exactly once`
     )
   }
+
+  console.log(
+    `      raymarch worst cell: ink ${worstCell(readGrid("raymarch"), grid)} and none ${worstCell(readGrid("raymarch-none"), plainGrid)} from their goldens (tolerance ${TOLERANCE}); ` +
+      `ink at --scale 0.5 ${halfRan.status === 0 ? worstCell(grid, gridOfRun(halfRan)) : "not run"} from --scale 1 (tolerance ${SCALE_TOLERANCE}), its mutants ${mutantWorst.join(" and ")}`
+  )
 
   // The camera flies and the frame draws with no allocation.
   const long = ["--offscreen", "--size", "320x180", "--frames", "600", "--bench", "0", "--hud"]
