@@ -28721,7 +28721,10 @@ const DECLARED = [
     ["tests/link/crypto_sha256_window_try/main.ts", "main.ll"],
     ["tests/link/crypto_sha256_window_wrap_try/main.ts", "main.ll"],
     ["tests/link/crypto_sha512_tls_refusals/main.ts", "hmac.ll main.ll"],
-    ["tests/link/net_http3_server_refused_config/main.ts", "hmac.ll"],
+    ["tests/link/net_http3_server_refused_config/main.ts", "hmac.ll net_tls_common_client.ll net_tls_common_server.ll record.ll rsa-sign.ll"],
+    ["tests/link/net_http_direct_strict/main.ts", "client.ll hmac.ll record.ll rsa-sign.ll"],
+    ["tests/link/net_quic_reset_token_window/main.ts", "hmac.ll rsa-sign.ll"],
+    ["tests/link/net_tls_transcript_refused/main.ts", "hmac.ll main.ll"],
   ].flatMap(([program, files]) =>
     files.split(" ").map((file) => ({
       program,
