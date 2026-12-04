@@ -85,6 +85,7 @@ import {
   H1_DONE,
   H1_END,
   H1_ERROR,
+  H1_INVALID,
   H1_NEED_MORE,
   H1_POOL_FULL,
   H1_REQUEST,
@@ -202,7 +203,7 @@ export class ServeLimits {
    * server writes itself carry none: a `refuse` (404, or 405 with its
    * `Allow`) and 400, 413, 431, 500 and 503. Made into bytes once, when the
    * server starts, so it costs no work per request. A control byte in it
-   * panics as the server starts.
+   * makes `serveOn` return -22 (EINVAL) before it serves.
    */
   server: string = ""
 }
@@ -257,7 +258,7 @@ export class Request {
    * @returns the method as it came on the wire, such as `"GET"`
    */
   method(): string {
-    return String.fromBytes(this.raw.head, this.raw.methodStart, this.raw.methodEnd)
+    return serveText(this.raw.head, this.raw.methodStart, this.raw.methodEnd)
   }
 
   /**
@@ -265,7 +266,7 @@ export class Request {
    * @returns the raw path, such as `"/users/7"`
    */
   path(): string {
-    return String.fromBytes(this.raw.head, this.raw.targetStart, this.raw.pathEnd)
+    return serveText(this.raw.head, this.raw.targetStart, this.raw.pathEnd)
   }
 
   /**
@@ -295,8 +296,7 @@ export class Request {
 
   /** Route parameter `k` decoded into `out`, which holds its raw bytes, as text; empty for a malformed escape. */
   private paramText(k: i32, out: u8[]): string {
-    const n: i32 = this.raw.param(k, out)
-    return n < 0 ? "" : String.fromBytes(out, 0, n)
+    return serveText(out, 0, this.raw.param(k, out))
   }
 
   /**
@@ -370,8 +370,7 @@ export class Request {
       return ""
     }
     const out: u8[] = serveSpanBuffer(this.raw.queryValueStart, this.raw.queryValueEnd)
-    const n: i32 = this.raw.query(name, out)
-    return n < 0 ? "" : String.fromBytes(out, 0, n)
+    return serveText(out, 0, this.raw.query(name, out))
   }
 
   /**
@@ -386,7 +385,7 @@ export class Request {
     }
     const start: Result<i32, string> = this.raw.tryValueStart(i)
     const end: Result<i32, string> = this.raw.tryValueEnd(i)
-    return start.isErr() || end.isErr() ? "" : String.fromBytes(this.raw.head, start.value, end.value)
+    return start.isErr() || end.isErr() ? "" : serveText(this.raw.head, start.value, end.value)
   }
 
   /**
@@ -394,7 +393,7 @@ export class Request {
    * @returns the body's bytes as a string, empty for none
    */
   text(): string {
-    return String.fromBytes(this.raw.body, 0, this.raw.bodyLength)
+    return serveText(this.raw.body, 0, this.raw.bodyLength)
   }
 }
 
@@ -428,7 +427,7 @@ export class Response {
    * @returns this response, for a chain
    */
   text(s: string): Response {
-    return this.bytes("text/plain; charset=utf-8", serveBytes(s), toI32(0), toI32(s.length))
+    return this.written("text/plain; charset=utf-8", s)
   }
 
   /**
@@ -437,11 +436,22 @@ export class Response {
    * @returns this response, for a chain
    */
   json(s: string): Response {
-    return this.bytes("application/json", serveBytes(s), toI32(0), toI32(s.length))
+    return this.written("application/json", s)
+  }
+
+  /** Sets the body to `s`'s bytes, a window that is the whole buffer, with content type `type`. */
+  private written(type: string, s: string): Response {
+    const buf: u8[] = serveBytes(s)
+    const set: Result<Response, string> = this.tryBytes(type, buf, 0, toI32(buf.length))
+    return set.isOk() ? set.value : this
   }
 
   /**
-   * Sets a body of bytes with a content type.
+   * Sets a body of bytes with a content type. `[off, off + len)` must lie
+   * inside `buf`: a window contract (docs/LANGUAGE.md, "Panic sites"), so
+   * each call is a `window` site its caller proves, and a window the checker
+   * sees is outside `buf` is a compile error (NL2828). `tryBytes` answers a
+   * window the caller cannot prove as an `Err` instead.
    * @param type the `Content-Type` value
    * @param buf the buffer holding the body, kept by the response
    * @param off where the body starts in `buf`
@@ -449,11 +459,9 @@ export class Response {
    * @returns this response, for a chain
    */
   bytes(type: string, buf: u8[], off: i32, len: i32): Response {
+    serveWindow(buf, off, len)
     const set: Result<Response, string> = this.tryBytes(type, buf, off, len)
-    if (set.isErr()) {
-      panic(set.error)
-    }
-    return this
+    return set.isOk() ? set.value : this
   }
 
   /**
@@ -601,14 +609,17 @@ class ServeState {
   }
 }
 
-/** Makes `st`'s answer fields, with a `server` field of `server` unless it is "". */
-const serveFields = (st: ServeState, server: string): void => {
+/**
+ * Makes `st`'s answer fields, with a `server` field of `server` unless it is
+ * "". Answers false, making none, when `server` holds a control byte.
+ */
+const serveFields = (st: ServeState, server: string): boolean => {
   const type: u8[] = serveBytes("content-type")
   if (server !== "") {
     const value: u8[] = serveBytes(server)
     for (let i: i32 = 0; i < toI32(value.length); i++) {
       if (value[i] < 32 || value[i] === 127) {
-        panic(`serve: ServeLimits.server holds the control byte ${value[i]} at ${i}`)
+        return false
       }
     }
     const name: u8[] = serveBytes("server")
@@ -619,6 +630,7 @@ const serveFields = (st: ServeState, server: string): void => {
   }
   st.typedNames.push(type)
   st.typedValues.push(type)
+  return true
 }
 
 /**
@@ -785,9 +797,31 @@ const serveType = (st: ServeState, type: u8[], len: i32): i32 => {
     copy[j] = type[j]
   }
   cache.push(copy)
-  st.typeTexts.push(String.fromBytes(copy, 0, len))
+  st.typeTexts.push(serveText(copy, 0, len))
   return toI32(cache.length) - 1
 }
+
+/**
+ * The window guard `Response.bytes` calls first: it returns exactly when
+ * `buf[off]` to `buf[off + len - 1]` all lie in `buf`. Its shape is the
+ * `window` contract's (docs/LANGUAGE.md, "Panic sites"), so each call into
+ * `Response.bytes` holds the check as a `window` site of its own.
+ */
+const serveWindow = (buf: readonly u8[], off: i32, len: i32): void => {
+  const size: i32 = toI32(buf.length)
+  if (off < 0 || len < 0 || off > size || len > size - off) {
+    panic("Response.bytes: the body window lies outside its buffer")
+  }
+}
+
+/**
+ * `buf`'s bytes from `start` up to `end` as text, or "" when the span is not
+ * inside `buf`. The parser's spans and a decoder's lengths always are; the
+ * guard is what proves the copy's range, so no call here can stop the
+ * program, and a negative decoder answer (a malformed escape) reads as "".
+ */
+const serveText = (buf: u8[], start: i32, end: i32): string =>
+  start >= 0 && start <= end && end <= toI32(buf.length) ? String.fromBytes(buf, start, end) : ""
 
 /** A buffer as long as `[start, end)`, empty when `end` is not past `start`: the room a span's decoding never outgrows. */
 const serveSpanBuffer = (start: i32, end: i32): u8[] => {
@@ -1154,11 +1188,11 @@ class ServeConns {
     this.notAllowed = serveProblem(405, "Method Not Allowed")
     this.failed = serveProblem(SERVE_FAILED, "Internal Server Error")
     this.unavailable = serveProblem(503, "Service Unavailable")
+    // A failed pollCreate leaves its negative answer here, for serveOn to return.
     this.loop = pollCreate()
-    if (this.loop < 0) {
-      panic(`serve: pollCreate failed: ${this.loop}`)
+    if (this.loop >= 0) {
+      pollAdd(this.loop, listener, H1_WANT_READ, SERVE_LISTENER)
     }
-    pollAdd(this.loop, listener, H1_WANT_READ, SERVE_LISTENER)
   }
 
   /**
@@ -1918,7 +1952,10 @@ class ServeConns {
  * @param limits the caps; see `ServeLimits`
  * @param handle the program's answer to a request, run as its own task
  * @param stats where the server counts what it did, the caller's
- * @returns 0 once stopped
+ * @returns 0 once stopped; -22 (EINVAL), serving nothing, when `limits` holds
+ * a `connections` or `inFlight` below 1, a negative `responseBytes` or a
+ * control byte in `server`; or the negative error `pollCreate` or the wake
+ * socket's `unixSocketPair` answered
  */
 export const serveOn = async (
   listener: i32,
@@ -1928,18 +1965,22 @@ export const serveOn = async (
   stats: ServeStats
 ): Promise<i32> => {
   if (limits.connections < 1 || limits.inFlight < 1 || limits.responseBytes < 0) {
-    panic(
-      `serve: connections ${limits.connections} and inFlight ${limits.inFlight} need at least 1, responseBytes ${limits.responseBytes} at least 0`
-    )
+    return H1_INVALID
   }
-  const c: ServeConns = new ServeConns(limits, listener, router)
   const st: ServeState = new ServeState()
   st.deadline = limits.deadline
-  serveFields(st, limits.server)
+  if (!serveFields(st, limits.server)) {
+    return H1_INVALID
+  }
+  const c: ServeConns = new ServeConns(limits, listener, router)
+  if (c.loop < 0) {
+    return c.loop
+  }
   const fds: i32[] = [0, 0]
   const made: i32 = unixSocketPair(NET_UNIX_STREAM, fds)
   if (made < 0) {
-    panic(`serve: the wake socket could not be made: ${made}`)
+    netClose(c.loop)
+    return made
   }
   st.wakeFd = fds[1]
   pollAdd(c.loop, fds[0], H1_WANT_READ, SERVE_WAKE)
@@ -2093,7 +2134,8 @@ export const serveOn = async (
  * @param router the routes, added before the call; a request's `route` is the index `Router.add` answered
  * @param limits the caps; see `ServeLimits`
  * @param handle the program's answer to a request, run as its own task
- * @returns 0 once stopped, or the negative error `tcpListen` answered
+ * @returns 0 once stopped, the negative error `tcpListen` answered, or one
+ * `serveOn` answers for bad `limits` or a failed poll or wake socket
  */
 export const serve = async (
   port: i32,

@@ -46,6 +46,7 @@ import { Node, NodeKind } from "./nodes"
 import { ALLOW_PANICS_FLAG, DENY_MISUSE_FLAG } from "./options"
 import { ROOT_PACKAGE } from "./packages"
 import { CheckedProgram, FunctionSig, isArraySliceInstance } from "./program"
+import { isAtomicArrayMethod } from "./parallel"
 import { isSimdAccess } from "./simd"
 import { addJsonQuoted, StringBuilder } from "./strings"
 import { T_I32, T_STRING, TypeTable, isUnsigned } from "./types"
@@ -1053,6 +1054,15 @@ const sliceCheck = (sig: FunctionSig): Node | null => {
 }
 
 /**
+ * The element-index check of an `AtomicI32Array` or `AtomicI64Array` method,
+ * which its callers prove at each call (`isAtomicArrayMethod`, `PANIC_INDEX`,
+ * #2206): the whole declaration, so both the check the emitter writes and the
+ * body's `this.values[i]` that runs in its place under Node. Null for any
+ * other function.
+ */
+const atomicCheck = (sig: FunctionSig): Node | null => (isAtomicArrayMethod(sig) ? sig.decl : null)
+
+/**
  * Whether the function called `name` may panic; false for a runtime symbol,
  * and for a check its callers prove (`FunctionFacts.callerProven`).
  */
@@ -1158,8 +1168,10 @@ const keepSites = (
   // call into it is the site, and counting both would count the check twice.
   // A host that calls the guard by its symbol is a caller no site stands for,
   // so that guard lists its check as it is.
-  // An array slice's check is its callers' in the same way.
-  const held: Node | null = f.callerProven && !hostCalled ? (contractCheck(sig) ?? sliceCheck(sig)) : null
+  // An array slice's check is its callers' in the same way, and so is an
+  // atomic array element's index.
+  const held: Node | null =
+    f.callerProven && !hostCalled ? (contractCheck(sig) ?? sliceCheck(sig) ?? atomicCheck(sig)) : null
   for (const site of f.panicSites) {
     if (!isCallSite(site)) {
       // The list answers for a host's call too, so a host-callable forwarder
