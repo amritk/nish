@@ -1679,6 +1679,7 @@ const causeGuard = () =>
     "tests/link/reject_cause_dropped_interpolated/main.ts",
     "tests/link/reject_cause_dropped_is_err/main.ts",
     "tests/link/reject_cause_dropped_not_ok/main.ts",
+    "tests/link/reject_cause_dropped_shadowed/main.ts",
     "tests/link/reject_cause_dropped_ternary/main.ts",
     "tests/link/reject_cause_dropped_unnamed_error/main.ts",
   ]
@@ -1693,6 +1694,12 @@ const causeGuard = () =>
       file: "main.ll",
       changelog: CAUSE_GUARD,
       why: "`context` and `withContext` now hand an Ok `r` through retyped in place of building a new Ok, so the Ok arm's allocation and its copies go",
+    })
+    .concat({
+      program: "tests/link/context_ok_handed_through/main.ts",
+      file: "lib.ll",
+      changelog: CAUSE_GUARD,
+      why: "a positive new with this change: `context` hands its Ok receiver back as its answer, so a `Result` built in `g` and `h` now escapes to the heap where the reference kept it on a frame that returns",
     })
 
 /** The changelog words of WP67 S2, the class tag, context, timestamp and chain queries. */

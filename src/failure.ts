@@ -428,9 +428,6 @@ const rewrite = (
   }
   args.children = moved
   expr.children[0] = name
-  // The receiver moved from the member into the arguments, so the parents
-  // are linked again after checking: escape analysis reads its use from them.
-  program.gathered = true
   return callTemplate(ctx, expr, local, scope)
 }
 
@@ -478,6 +475,10 @@ export const checkResultContext = (ctx: CheckContext, call: Node, receiver: i32,
     return T_ERROR
   }
   const message = args.children[args.children.length - 1]
+  // `context` can hand its receiver back as its answer (#2702), so the
+  // receiver's new place in the arguments is linked again after checking:
+  // escape analysis reads its use from the parents.
+  ctx.program.gathered = true
   return rewrite(ctx, call, access, local, [access.children[0], code, message], false, scope)
 }
 
