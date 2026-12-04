@@ -46,8 +46,13 @@ The columns are:
 - one column per `--binary`.
 
 A hashing case adds `nish soft` and `v3 soft`, the same builds under
-`NISH_SHA256=soft`. That is the portable SHA-256 that a CPU without SHA-NI
-runs, such as the Xeon Platinum 8260.
+`NISH_SHA256=soft`, the portable SHA-256 a CPU with neither SHA-NI nor AVX2
+runs, and `nish avx2` and `v3 avx2`, the same builds under
+`NISH_SHA256=avx2`. That is the AVX2 and BMI2 body a CPU without SHA-NI runs,
+such as the Xeon Platinum 8260, forced here on a CPU that has SHA-NI. Each is
+given against its soft column (`nish avx2` against `nish soft`, `v3 avx2`
+against `v3 soft`) and `v3 soft` against `nish soft`. On a CPU without AVX2
+and BMI2 the avx2 columns run the portable code.
 
 **The band** is `nish-copy` against `nish`: the same bytes, so any
 difference between them is noise. It covers only byte-identical binaries. Two
@@ -132,8 +137,46 @@ What the numbers say:
 
   It counts 9.7% fewer instructions on `verify` and 16–17% fewer on
   `midstate`.
-- Under callgrind, the soft and SHA-NI columns count the same, so read the
-  soft path's cost from the timings alone.
+- Under callgrind, the soft and SHA-NI columns counted the same, so read the
+  soft path's cost from the timings alone. (That was before the AVX2 body:
+  valgrind reports AVX2 and BMI2 but not SHA-NI, so `--instructions` now
+  counts the AVX2 body in `nish` and `v3` and in the avx2 columns.)
+
+### The AVX2 body
+
+Measured on an Intel Xeon @ 2.30 GHz (4 threads; avx2, bmi2, sha_ni and
+avx512f all present), `--profile speed`, with the runtime that adds the AVX2
+body. The CPU has SHA-NI, so the avx2 columns force the body with
+`NISH_SHA256=avx2`; it was not measured on a CPU without SHA-NI. Two full
+runs of 14 rounds; each cell is the median ns a token, run 1 / run 2, and
+the change is against the soft column of the same build in the same run:
+
+| case | nish (sha-ni) | nish soft | nish avx2 | avx2 vs soft | v3 avx2 vs v3 soft | band |
+| --- | --- | --- | --- | --- | --- | --- |
+| verify 148 B | 751 / 752 | 1,043 / 1,045 | 990 / 990 | −5.1% / −5.3% | −2.4% / −2.3% | ±0.1% / ±0.1% |
+| verify 507 B | 2,142 / 2,136 | 3,163 / 3,165 | 2,987 / 2,982 | −5.6% / −5.8% | −3.7% / −3.7% | ±0.3% / ±0.1% |
+| midstate 104 B | 216 / 216 | 509 / 508 | 444 / 445 | −12.6% / −12.5% | −7.9% / −8.0% | ±0.0% / ±0.1% |
+| midstate 463 B | 434 / 433 | 1,455 / 1,457 | 1,236 / 1,236 | −15.1% / −15.2% | −9.4% / −9.3% | ±0.3% / ±0.2% |
+
+Instructions a token under callgrind (`--instructions`). Valgrind has no
+SHA-NI, so `nish` counts the AVX2 body, as `nish avx2` does:
+
+| case | nish soft | nish avx2 | v3 soft | v3 avx2 |
+| --- | --- | --- | --- | --- |
+| verify 148 B | 22,248 | 18,423 (−17.2%) | 20,737 | 18,589 (−10.4%) |
+| verify 507 B | 67,969 | 56,494 (−16.9%) | 61,923 | 55,479 (−10.4%) |
+| midstate 104 B | 11,346 | 7,521 (−33.7%) | 10,143 | 7,995 (−21.2%) |
+| midstate 463 B | 31,907 | 20,432 (−36.0%) | 27,118 | 20,674 (−23.8%) |
+
+- **Every hashing case is faster on the AVX2 body**, on both runs, far
+  outside the band: 5–6% on verify and 12–15% on midstate at the default
+  build.
+- **`midstate` gains most** because it is all compression; verify spends the
+  rest in base64url, the header and payload checks and the compare.
+- **At `--cpu x86-64-v3` the gain is smaller** (2–4% and 8–9%), because
+  LLVM already gives the Nish body `rorx` and `andn` there.
+- **The AVX2 body is not SHA-NI.** On this CPU the SHA-NI kernel verifies a
+  148-byte token in 751 ns against the AVX2 body's 990.
 
 ## Not pursued
 

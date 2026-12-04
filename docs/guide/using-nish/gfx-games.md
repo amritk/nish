@@ -548,14 +548,20 @@ NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/styles.ts --
 shader: a courtyard of pavilions over a mirrored floor, every pixel a ray
 marched through one signed-distance function. The architecture repeats
 every 8 units, joined to the floor with smooth minimums, and a sun that
-circles with the clock lights it with soft shadows, ambient occlusion,
-reflections, fog and a tone curve. A frame is one 64-byte `gfxUniform`
+circles with the clock lights it with soft shadows, ambient occlusion and
+reflections. The sky glows and haloes around the sun, the fog takes the
+sun's colour when you look toward it and lies thicker near the floor, and
+the gilt balls glow at their edges, from how close each ray passed them. A
+grade then splits warm highlights from teal shadows, darkens the corners
+and dithers away banding. A frame is one 64-byte `gfxUniform`
 write and one `gfxDraw(shader, 3)` into the scene target, and every number
 lives in the module's typed arrays: a frame leaves the arena as it found
 it.
 
-The camera flies a closed spline through the arches; drag the mouse or a
-finger to turn the view, and it eases back when you let go. Keys 1 to 4
+The camera flies a closed spline: low through the arches over the
+mirrored floor, up and slowly over the roofs, then back down, banking into
+its turns. Drag the mouse or a finger to turn the view, and it eases back
+when you let go. Keys 1 to 4
 pick a preset:
 
 | Preset | March steps | Shadow samples | Reflection bounces |
@@ -572,8 +578,9 @@ the HUD shows the scale it drew at. Beside the harness's flags it takes
 4) and `--grid`, as `styles.ts` does; a value that is missing, is not a
 number or is out of range exits 2. `--drive` plays a scripted run of keys,
 mouse drags and touch drags, and `--held` prints, at the end, the most arena
-bytes each hook holds when it returns and how many key events, mouse events
-and touched steps the run read.
+bytes each hook holds when it returns and how often each input path did
+its work: the keys that picked a preset, the presses that started a mouse
+drag and the steps a touch turned the view.
 
 The frame goes through the [style chain](#style-chains) in ink by default, its
 outlines drawn from the ray distance the scene writes into alpha; Tab steps
