@@ -425,6 +425,26 @@ const paletteOf = (root) => {
   )
 }
 
+/** The index of the palette ink an `rrggbb` key is within 1 a channel of, or -1. */
+const inkOf = (key, palette) => {
+  const rgb = [0, 2, 4].map((i) => Number.parseInt(key.slice(i, i + 2), 16))
+  return palette.findIndex((ink) => ink.every((v, i) => Math.abs(v - rgb[i]) <= 1))
+}
+
+/**
+ * Counts by `rrggbb` key summed by the palette ink each is within 1 of,
+ * keyed `ink N`; a key on no ink keeps its hex.
+ */
+const byInk = (counts, palette) => {
+  const out = new Map()
+  for (const [key, n] of counts) {
+    const ink = inkOf(key, palette)
+    const name = ink < 0 ? key : `ink ${ink}`
+    out.set(name, (out.get(name) ?? 0) + n)
+  }
+  return out
+}
+
 /**
  * The pixel run's inks against the palette and the golden: what the first of
  * "palette" (every pixel one of the 16 inks within 1), "mixed" (its ink
@@ -437,12 +457,14 @@ const inkVerdicts = (got, palette, golden) => {
     const why = got === null ? "no inks line" : "no golden inks"
     return { palette: why, mixed: why, set: why }
   }
-  const off = [...got.inks.keys()].filter((key) => {
-    const rgb = [0, 2, 4].map((i) => Number.parseInt(key.slice(i, i + 2), 16))
-    return !palette.some((ink) => ink.every((v, i) => Math.abs(v - rgb[i]) <= 1))
-  })
-  const missing = [...golden.inks].filter(([key, n]) => n >= INK_PIXELS && !got.inks.has(key)).map(([k]) => k)
-  const added = [...got.inks].filter(([key, n]) => n >= INK_PIXELS && !golden.inks.has(key)).map(([k]) => k)
+  const off = [...got.inks.keys()].filter((key) => inkOf(key, palette) < 0)
+  // The set is compared by palette ink, not by hex: a channel on a rounding
+  // tie reads 1 apart between rasterisers (ink 9's blue, 0.30, is 76.5 of
+  // 255: 4c on lavapipe, 4d on Metal).
+  const gotSet = byInk(got.inks, palette)
+  const goldenSet = byInk(golden.inks, palette)
+  const missing = [...goldenSet].filter(([key, n]) => n >= INK_PIXELS && !gotSet.has(key)).map(([k]) => k)
+  const added = [...gotSet].filter(([key, n]) => n >= INK_PIXELS && !goldenSet.has(key)).map(([k]) => k)
   let onPalette = null
   if (palette.length !== 16) {
     onPalette = `${palette.length} inks read from chain.ts`
