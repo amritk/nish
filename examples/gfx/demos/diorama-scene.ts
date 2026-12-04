@@ -68,7 +68,8 @@ import {
 // The uniforms every scene shader reads: u[0] and u[1] the clip x and y rows
 // of the blended projection times the view, already remapped to the part of
 // the target the pass scale draws; u[2] the view's depth row; u[3] the blend
-// (0 perspective, 1 orthographic), the clock, 0 and the character packed as
+// (0 perspective, 1 orthographic), the clock, 1 when the cards paint their
+// rank (`dioramaRanks`) and otherwise 0, and the character packed as
 // x + 16 + 64 * (left + 2 * moving). The ranking reads the same block at the
 // compute layout's binding.
 const UNIFORM_HEAD: string = `
@@ -580,12 +581,14 @@ fn depthKey(i: i32) -> f32 {
 
 // A card, one instance of the cards' draw: the quad of the card ranked at
 // its instance in world space, then its art, depth tested against the set's
-// depth in t1's alpha, bevelled, lit and shadowed.
+// depth in t1's alpha, bevelled, lit and shadowed; with u[3].z set, painted
+// one flat colour by the place the ranking gave it instead.
 const CARD_MAIN: string = `
 struct Card {
   @builtin(position) p: vec4<f32>,
   @location(0) w: vec3<f32>,
   @location(1) @interpolate(flat) id: i32,
+  @location(2) @interpolate(flat) place: i32,
 }
 @vertex fn vs(@builtin(vertex_index) i: u32, @builtin(instance_index) n: u32) -> Card {
   let id = clamp(i32(order[min(n, u32(COUNT - 1))]), 0, COUNT - 1);
@@ -601,6 +604,7 @@ struct Card {
   o.p = vec4<f32>(dot(u[0], p), dot(u[1], p), 0.5 * wc, wc);
   o.w = h;
   o.id = id;
+  o.place = i32(n);
   return o;
 }
 @fragment fn fs(v: Card) -> @location(0) vec4<f32> {
@@ -617,6 +621,10 @@ struct Card {
   let behind = textureLoad(t1, vec2<i32>(v.p.xy), 0);
   if (depth > behind.a + 0.006) {
     discard;
+  }
+  if (u[3].z > 0.5) {
+    let f = f32(v.place) / f32(COUNT - 1);
+    return vec4<f32>(f, fract(f * 5.0), 1.0 - f, depth);
   }
   let e = 0.004;
   let gx = shape(q + vec2<f32>(e, 0.0), a.w, b).w - shape(q - vec2<f32>(e, 0.0), a.w, b).w;
@@ -732,6 +740,9 @@ const POSE = new Float64Array(8)
 // [3..5] right, [6..8] up, [9..11] the eye.
 const UNIFORMS = new Float64Array(16)
 const AXES = new Float64Array(12)
+
+// 1 while the cards paint their rank (`dioramaRanks`), else 0.
+const RANKS = new Float64Array(1)
 
 // The shaders and the cards' target: [0] the set, [1] the copy, [2] the
 // cards, [3] the depth of field, [4] the target, [5] the cards' order, a
@@ -852,7 +863,7 @@ const tables = (): string => {
   return `${a.join("")});\n${b.join("")});\n`
 }
 
-/** Builds shader `slot`'s WGSL and returns the shader's id. */
+/** Compiles `wgsl` as a shader drawing into the scene's format and returns the shader's id. */
 const build = (wgsl: string): i32 => gfxShader(wgsl, GFX_FORMAT_SCENE)
 
 /**
@@ -1158,8 +1169,19 @@ const rows = (aspect: f64, scale: f64): void => {
   }
   UNIFORMS[12] = t
   UNIFORMS[13] = POSE[7]
-  UNIFORMS[14] = 0.0
+  UNIFORMS[14] = RANKS[0]
   UNIFORMS[15] = VIEW[7] + 16.0 + (VIEW[8] + VIEW[9] * 2.0) * 64.0
+}
+
+/**
+ * Paints each card one flat colour by the place the GPU ranking gave it, a
+ * debug view that pins the ranking itself: red rises and blue falls from the
+ * farthest card to the nearest, and green climbs five times as fast.
+ *
+ * @param on whether the cards paint their rank instead of their art
+ */
+export const dioramaRanks = (on: boolean): void => {
+  RANKS[0] = on ? 1.0 : 0.0
 }
 
 /**

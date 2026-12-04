@@ -1215,8 +1215,18 @@ orthographic side view. The scene and the demo are original.
   cells in the 3d, blend and 2d views 29, 45 and 74; 7, 9 and none missed in
   2d; 4, 11 and 26; and 37 in 2d alone, the only view with ties, against a
   tolerance of 3, in the recorded run on Linux (lavapipe), printed figures no check
-  asserts); an unknown `--view`, an out-of-range or malformed `--scale`, or
-  either flag with no value exits 2; 600 frames with the HUD under scripted input,
+  asserts). Those last two pin the ranking only through the art, so
+  `--ranks` paints each card one flat colour by the place the ranking gave
+  it (u[3].z in the uniform block): there is no reading a storage back, as
+  `gfxStorage` lives on the GPU only. Each view's `--style none --ranks`
+  frame is matched against `diorama-<view>-ranks.txt`, and both ranking
+  mutants must miss a view's by more than ten tolerances (30): on lavapipe
+  the nearest-first build misses by 161, 126 and 163 and the tie-break build
+  by 54 in 2d (0 in the others, which have no ties). An unknown `--view`, an
+  out-of-range or malformed `--scale`, either flag with no value, or `--drive`
+  at `DRIVE_WAIT` (80) steps a second or more exits 2, and builds with the
+  scale's range check or the view's name check gone draw the bad value and
+  exit 0; 600 frames with the HUD under scripted input,
   which steps once a frame so the run steps 600 times on any GPU, run every
   input path, leave no arena bytes behind, hold more than 0
   and at most 48 a draw and 0 at the end of each hook, and blend between
@@ -1224,7 +1234,9 @@ orthographic side view. The scene and the demo are original.
   recorded run), while builds whose blend lasts two seconds or half a second
   miss that (123 and 31 steps), a build with a second `SpriteBatch` and
   `Camera2D` holds more than 48 a draw, and builds whose step, scene or post
-  hook makes a string list hold more than 0 there.
+  hook makes a string list hold more than 0 there. The run makes one storage
+  and one compute shader in all (`--held storages`, `computes`), and a build
+  whose scene hook makes a storage makes more.
 - **Cost.** On Linux (lavapipe, llvmpipe on LLVM 20.1.2, a CPU rasterizer)
   a 600-frame run at 320x180, five draws and dispatches a frame, drew at a
   median 111.5 frames a second with 0.015 ms of CPU a frame (88.9 and 0.034

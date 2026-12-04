@@ -4,15 +4,22 @@
 // each pinned view (--view 3d, blend and 2d), and its readback, averaged into
 // a 16 by 9 grid that the program prints with --grid, is matched against
 // tests/gfx/grids/diorama-<view>.txt (the default ink style) and, drawn with
-// --style none, against tests/gfx/grids/diorama-<view>-none.txt. The three
+// --style none, against tests/gfx/grids/diorama-<view>-none.txt, and drawn
+// with --style none --ranks, each card one flat colour by the place the GPU
+// ranking gave it, against tests/gfx/grids/diorama-<view>-ranks.txt. The three
 // views must draw three different grids. A build with the cards' cut-out
-// test gone, one with their depth test against the set gone and one whose
-// GPU ranking draws them nearest first must each miss a golden. A 600-frame run
+// test gone, one with their depth test against the set gone, one whose
+// GPU ranking draws them nearest first and one whose ranking has no tie-break
+// must each miss a golden, and the two ranking mutants must miss a ranks
+// golden by more than RANK_MARGIN. A flag out of its range must be refused,
+// and refused no longer with its guard gone. A 600-frame run
 // with the HUD under scripted input (--drive) must reach every input path,
 // blend the camera in one second's steps and land it, leave no arena bytes
 // behind, its draw hold at most DRAW_ARENA_BYTES, and its step, scene and
-// post hooks hold none at their end (--held); a blend of another length and
-// a mutant that allocates in each hook must be caught. Each check reads the program's printed lines and
+// post hooks hold none at their end, and the run make one storage and one
+// compute shader (--held); a blend of another length, a mutant that
+// allocates in each hook and one that makes a storage each frame must be
+// caught, and --drive at a step rate too fast for its waits refused. Each check reads the program's printed lines and
 // exit status, never a tool's message. docs/security/gfx.md cites each check
 // by its exact name.
 import fs from "node:fs"
@@ -37,6 +44,9 @@ const RUN = [
   "--grid",
 ]
 
+// RUN without its --scale, for the refusals, so a bad --scale is the only one.
+const RUN_UNSCALED = RUN.filter((arg, i) => arg !== "--scale" && RUN[i - 1] !== "--scale")
+
 // The pinned views and their goldens' names.
 const VIEWS = [
   ["3d", "diorama-3d"],
@@ -51,6 +61,12 @@ const TOLERANCE = 3
 // The arena bytes a draw of diorama.ts holds between demoFrame and
 // demoFrameEnd: its SpriteBatch and Camera2D, as raymarch.ts's.
 const DRAW_ARENA_BYTES = 48
+
+// How far a ranking mutant's worst cell must sit from a --ranks golden: ten
+// tolerances, so a wrong ranking is not lost in a device's rounding. On
+// lavapipe the nearest-first mutant misses by 126 to 163 and the lost
+// tie-break by 54 (2d, where a layer's cards tie; 0 in the others).
+const RANK_MARGIN = 10 * TOLERANCE
 
 // Four ways to draw the cards wrong, each with the view it must show in:
 // the cut-out's outside drawn rather than discarded (every card a
@@ -75,11 +91,13 @@ const GRID_MUTANTS = [
     "its ranking drawing the nearest card first",
     "diorama-scene.ts",
     [["if (o > k || (o == k && j < i)) {", "if (o < k || (o == k && j < i)) {"]],
+    "ranks",
   ],
   [
     "its ranking without the tie-break by id",
     "diorama-scene.ts",
     [["if (o > k || (o == k && j < i)) {", "if (o > k) {"]],
+    "ranks",
   ],
 ]
 
@@ -131,6 +149,32 @@ const POST_ALLOC = [
 const SECOND_BATCH = [
   "  hudDraw(batch)\n  batch.end()\n",
   "  hudDraw(batch)\n  batch.end()\n  const extra = new SpriteBatch(new Camera2D(demoWidth(), demoHeight()))\n  extra.end()\n",
+]
+
+// The --scale range check and the --view name check, each gone, so a bad
+// value draws: the refusals are the guards', not the harness's.
+const SCALE_UNRANGED = ["if (!(n >= 0.25 && n <= 1.0)) {", "if (n !== n) {"]
+const VIEW_UNNAMED = [
+  "        console.error(`--view wants 3d, blend or 2d, not ${name}`)\n        return 2\n",
+  "        dioramaView(0)\n",
+]
+
+// The app stepping 120 times a second, past --drive's DRIVE_WAIT.
+const FAST_STEPS = [
+  "  CLOCK[1] = app.stepsPerSecond\n",
+  "  app.stepsPerSecond = 120\n  CLOCK[1] = app.stepsPerSecond\n",
+]
+
+// A storage made in the scene hook each frame, after setup.
+const SCENE_STORAGE = [
+  [
+    'import { GFX_PASS_COMPUTES_AT, GFX_PASS_STATE, GFX_PASS_STORAGES_AT } from "nish/gfx/pass"',
+    'import { GFX_PASS_COMPUTES_AT, GFX_PASS_STATE, GFX_PASS_STORAGES_AT, gfxStorage } from "nish/gfx/pass"',
+  ],
+  [
+    "  dioramaDraw()\n  holding(HELD_SCENE, start)",
+    "  dioramaDraw()\n  gfxStorage(4)\n  holding(HELD_SCENE, start)",
+  ],
 ]
 
 // The largest channel difference between two grids' cells, or why they
@@ -281,7 +325,22 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
       plainDiffers === null,
       `${plainDiffers}\n${shown(plain)}`
     )
-    worst.push(`${view} ${worstCell(readGrid(name), grid)}/${worstCell(readGrid(`${name}-none`), plainGrid)}`)
+    const ranked = spawnSync(exe, [...RUN, "--view", view, "--style", "none", "--ranks"], {
+      encoding: "utf8",
+      timeout: 120000,
+    })
+    const rankGrid = gridOfRun(ranked)
+    const rankDiffers = ranked.status === 0 ? matchGrid(`${name}-ranks`, rankGrid, TOLERANCE) : "not run"
+    check(
+      `gfx: examples/gfx/demos/diorama.ts --view ${view} --style none --ranks reads back as tests/gfx/grids/${name}-ranks.txt, which differs from tests/gfx/grids/${name}-none.txt`,
+      rankDiffers === null &&
+        readGrid(`${name}-none`) !== null &&
+        gridDifference(readGrid(`${name}-none`), rankGrid, TOLERANCE) !== null,
+      `${rankDiffers}\n${shown(ranked)}`
+    )
+    worst.push(
+      `${view} ${worstCell(readGrid(name), grid)}/${worstCell(readGrid(`${name}-none`), plainGrid)}/${worstCell(readGrid(`${name}-ranks`), rankGrid)}`
+    )
   }
 
   // The blend is one interpolated projection: halfway is neither end.
@@ -300,7 +359,8 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
   }
 
   // Each card mutant misses the golden of at least one view.
-  for (const [name, file, edits] of GRID_MUTANTS) {
+  const rankWorst = []
+  for (const [name, file, edits, ranks] of GRID_MUTANTS) {
     const dir = path.join(buildDir, "diorama-mutant")
     const applied = mutate(root, dir, edits, file)
     const mutantExe = path.join(buildDir, "diorama-mutant-exe")
@@ -319,8 +379,34 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     }
     check(`gfx: examples/gfx/demos/diorama.ts with ${name} misses a view's golden`, missed.length > 0, why)
     worst.push(`${name}: ${missed.length > 0 ? missed.join(", ") : "none missed"}`)
+    if (ranks === undefined) {
+      continue
+    }
+    // The ranking itself: the mutant's --ranks grid against the ranks goldens.
+    let most = 0
+    const cells = []
+    if (mutantBuilt?.status === 0) {
+      for (const [view, golden] of VIEWS) {
+        const ran = spawnSync(mutantExe, [...RUN, "--view", view, "--style", "none", "--ranks"], {
+          encoding: "utf8",
+          timeout: 120000,
+        })
+        const cell = ran.status === 0 ? worstCell(readGrid(`${golden}-ranks`), gridOfRun(ran)) : "not run"
+        cells.push(`${view} ${cell}`)
+        most = Math.max(most, Number.parseInt(cell, 10) || 0)
+        why = shown(ran)
+      }
+    }
+    check(
+      `gfx: examples/gfx/demos/diorama.ts with ${name} misses a view's --ranks golden by more than ${RANK_MARGIN} in a cell`,
+      most > RANK_MARGIN,
+      `${cells.join(", ")}\n${why}`
+    )
+    rankWorst.push(`${name}: ${cells.join(", ")}`)
   }
-  console.log(`      diorama worst cell (ink/none, tolerance ${TOLERANCE}): ${worst.join("; ")}`)
+  console.log(
+    `      diorama worst cell (ink/none/ranks, tolerance ${TOLERANCE}): ${worst.join("; ")}; ranking mutants against the ranks goldens (margin ${RANK_MARGIN}): ${rankWorst.join("; ")}`
+  )
 
   // A flag out of its range, malformed, unknown or missing its value is
   // refused before a frame is drawn.
@@ -329,7 +415,7 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     ["--scale", "0.1", "out of its range"],
     ["--scale", "0.5abc", "malformed"],
   ]) {
-    const refused = spawnSync(exe, [...RUN, flag, value], { encoding: "utf8", timeout: 120000 })
+    const refused = spawnSync(exe, [...RUN_UNSCALED, flag, value], { encoding: "utf8", timeout: 120000 })
     check(
       `gfx: examples/gfx/demos/diorama.ts ${flag} ${value} (${why}) exits 2 and draws nothing`,
       refused.status === 2 && benchOf(refused) === null,
@@ -337,7 +423,7 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     )
   }
   for (const flag of ["--view", "--scale"]) {
-    const missing = spawnSync(exe, [...RUN, flag], { encoding: "utf8", timeout: 120000 })
+    const missing = spawnSync(exe, [...RUN_UNSCALED, flag], { encoding: "utf8", timeout: 120000 })
     check(
       `gfx: examples/gfx/demos/diorama.ts ${flag} with no value exits 2 and draws nothing`,
       missing.status === 2 && benchOf(missing) === null,
@@ -374,19 +460,24 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     shown(flown)
   )
   check(
+    "gfx: 600 frames of examples/gfx/demos/diorama.ts under scripted input make one storage and one compute shader, in setup (--held storages, computes)",
+    flown.status === 0 && held?.storages === 1 && held?.computes === 1,
+    shown(flown)
+  )
+  check(
     "gfx: 600 frames of examples/gfx/demos/diorama.ts under scripted input blend the camera between its views in one second's steps and land it (--held blendSteps, landings)",
     flown.status === 0 && blendsInASecond(held),
     shown(flown)
   )
 
   // Each mutant must be caught by the field that measures it.
-  const mutantRun = (name, edits, file) => {
+  const mutantRun = (name, edits, file, args = LONG) => {
     const dir = path.join(buildDir, "diorama-alloc-mutant")
     const done = mutate(root, dir, edits, file)
     const allocExe = path.join(buildDir, "diorama-alloc-mutant-exe")
     const linked = done ? link(nish, root, prefix, path.join(dir, "diorama.ts"), allocExe) : null
     const heldRun =
-      linked?.status === 0 ? spawnSync(allocExe, LONG, { encoding: "utf8", timeout: 300000 }) : null
+      linked?.status === 0 ? spawnSync(allocExe, args, { encoding: "utf8", timeout: 300000 }) : null
     return {
       ran: heldRun,
       why: done ? shown(heldRun ?? linked) : `a mutation's text for ${name} is not in ${file} exactly once`,
@@ -422,6 +513,40 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     hookHeld !== null && hookHeld.postArenaBytes > 0,
     hookAlloc.why
   )
+  const storageRun = mutantRun("the scene's storage", SCENE_STORAGE, "diorama.ts")
+  const storageHeld = storageRun.ran?.status === 0 ? heldOf(storageRun.ran) : null
+  check(
+    "gfx: examples/gfx/demos/diorama.ts with a storage made in its scene hook makes more than one (--held storages)",
+    storageHeld !== null && storageHeld.storages > 1,
+    storageRun.why
+  )
+  const fast = mutantRun("the step rate", [FAST_STEPS], "diorama.ts")
+  check(
+    "gfx: examples/gfx/demos/diorama.ts --drive at 120 steps a second, past its DRIVE_WAIT, exits 2 and draws nothing",
+    fast.ran?.status === 2 && benchOf(fast.ran) === null,
+    fast.why
+  )
+  // Each refusal's guard gone: the bad value then draws and exits 0.
+  const unranged = mutantRun("the scale range", [SCALE_UNRANGED], "diorama.ts", [
+    ...RUN_UNSCALED,
+    "--scale",
+    "0.1",
+  ])
+  check(
+    "gfx: examples/gfx/demos/diorama.ts with its --scale range check gone draws at --scale 0.1 and exits 0",
+    unranged.ran?.status === 0 && benchOf(unranged.ran)?.demo === "diorama",
+    unranged.why
+  )
+  const unnamed = mutantRun("the view name", [VIEW_UNNAMED], "diorama.ts", [
+    ...RUN_UNSCALED,
+    "--view",
+    "bogus",
+  ])
+  check(
+    "gfx: examples/gfx/demos/diorama.ts with its --view name check gone draws at --view bogus and exits 0",
+    unnamed.ran?.status === 0 && benchOf(unnamed.ran)?.demo === "diorama",
+    unnamed.why
+  )
   const second = mutantRun("the second batch", [SECOND_BATCH], "diorama.ts")
   const secondBench = second.ran?.status === 0 ? benchOf(second.ran) : null
   check(
@@ -430,7 +555,7 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     second.why
   )
   console.log(
-    `      diorama held: ${JSON.stringify(held)}; blend mutants blendSteps ${blendSeen.join(", ")}; scene mutant sceneArenaBytes ${sceneHeld?.sceneArenaBytes ?? "not run"}, step and post mutant stepArenaBytes ${hookHeld?.stepArenaBytes ?? "not run"} postArenaBytes ${hookHeld?.postArenaBytes ?? "not run"}, second batch drawArenaBytes ${secondBench?.drawArenaBytes ?? "not run"}`
+    `      diorama held: ${JSON.stringify(held)}; blend mutants blendSteps ${blendSeen.join(", ")}; scene mutant sceneArenaBytes ${sceneHeld?.sceneArenaBytes ?? "not run"}, step and post mutant stepArenaBytes ${hookHeld?.stepArenaBytes ?? "not run"} postArenaBytes ${hookHeld?.postArenaBytes ?? "not run"}, second batch drawArenaBytes ${secondBench?.drawArenaBytes ?? "not run"}, scene storage storages ${storageHeld?.storages ?? "not run"}`
   )
 }
 

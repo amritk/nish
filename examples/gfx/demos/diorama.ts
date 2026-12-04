@@ -14,20 +14,24 @@
 //   --style NAME none, neon, ink, pixel, riso or crt (ink by default)
 //
 //   --view V     pin the view: 3d the orbit, blend halfway, 2d the side view
-//   --scale S    hold the scale at S, 0.25 to 1 in sixteenths
+//   --scale S    hold the scale at S, a number from 0.25 to 1
+//   --ranks      paint each card one flat colour by the place the GPU
+//                ranking gave it, so a grid pins the ranking itself
 //   --grid       after the run, print the last frame as a 16 by 9 grid of
 //                each cell's mean `r,g,b`, a row a line (offscreen only)
 //   --held       after the --bench line, print a JSON line of the most arena
 //                bytes a step (past gfxReadInput's), the scene hook, the post
 //                hook and gfxReadInput each held, over the frames from the
-//                third on, the events the steps read, the --drive steps, and
-//                how many steps each of the scene's input paths ran
+//                third on, the events the steps read, the --drive steps, how
+//                many steps each of the scene's input paths ran, and the
+//                storages and compute shaders the run made
 //   --drive      each step, push the next of a 24-step script into the input
 //                ring: a mouse drag, a touch drag, a tap, an arrow held, a
 //                touch held at the left, Space, `KEY_CHAR` 32 and a tap in
 //                the middle, so an offscreen run reaches every input path;
 //                it runs one step a frame, not 60 a second of wall time, so
-//                a run's steps are its frames on any GPU
+//                a run's steps are its frames on any GPU; it refuses a step
+//                rate of DRIVE_WAIT or more, exit 2
 //
 //   NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/diorama.ts --link build/diorama
 //   ./build/diorama --windowed
@@ -35,6 +39,7 @@
 // smoke: skip links SDL3 and wgpu-native, which the examples job does not install; tests/gfx.js runs it
 import { App, runApp } from "nish/gfx"
 import { GFX_EVENT_TOUCH, GfxInput, gfxPushInput, gfxReadInput } from "nish/gfx/input"
+import { GFX_PASS_COMPUTES_AT, GFX_PASS_STATE, GFX_PASS_STORAGES_AT } from "nish/gfx/pass"
 import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
 import {
   ACTION_MOVE,
@@ -80,6 +85,7 @@ import {
   dioramaDraw,
   dioramaHits,
   dioramaInput,
+  dioramaRanks,
   dioramaSetup,
   dioramaSize,
   dioramaStep,
@@ -130,8 +136,9 @@ const touchAt = (action: i32, x: i32): void => {
 }
 
 // The steps --drive waits after each tap that blends, so the blend lands
-// before the next input: more than a second's steps at any rate the harness
-// steps at. A round is its 24 input steps and the two waits.
+// before the next input: more than a second's steps while the app steps
+// fewer than DRIVE_WAIT times a second (60 by default); `main` refuses
+// --drive at a faster rate. A round is its 24 input steps and the two waits.
 const DRIVE_WAIT: i32 = 80
 const DRIVE_ROUND: i32 = 184
 
@@ -278,8 +285,8 @@ const tick = (): void => {
   holding(HELD_STEP, start)
 }
 
-/** `--drive`'s step: one a frame, whatever the frame took, so a run of N frames steps N times. */
-const tickOnce = (seconds: f64): void => {
+/** `--drive`'s step: one a frame, whatever the frame took, so a run of N frames steps N times; `_seconds`, the frame's time, goes unread. */
+const tickOnce = (_seconds: f64): void => {
   tick()
 }
 
@@ -352,6 +359,8 @@ export const main = (): i32 => {
       held = true
     } else if (flag === "--drive") {
       HELD[DRIVE] = 1.0
+    } else if (flag === "--ranks") {
+      dioramaRanks(true)
     } else if (flag === "--view") {
       if (i + 1 >= args.length) {
         console.error(`${flag} needs a value`)
@@ -409,6 +418,12 @@ export const main = (): i32 => {
   app.vsync = demoVsync()
   app.frames = demoFrames()
   CLOCK[1] = app.stepsPerSecond
+  if (HELD[DRIVE] !== 0.0 && CLOCK[1] >= toF64(DRIVE_WAIT)) {
+    console.error(
+      `--drive waits ${DRIVE_WAIT} steps for a blend of a second, so it wants fewer steps a second, not ${CLOCK[1]}`
+    )
+    return 2
+  }
   dioramaSize(app.width, app.height)
   // `--time T`: the clock stands at T seconds of steps.
   const time = demoTime()
@@ -422,7 +437,7 @@ export const main = (): i32 => {
   demoReport("diorama")
   if (held) {
     console.log(
-      `{"stepArenaBytes":${HELD[HELD_STEP]},"sceneArenaBytes":${HELD[HELD_SCENE]},"postArenaBytes":${HELD[HELD_POST]},"readArenaBytes":${HELD[HELD_READ]},"events":${HELD[HELD_EVENTS]},"keyEvents":${HELD[HELD_KEYS]},"mouseEvents":${HELD[HELD_MICE]},"touchSteps":${HELD[HELD_TOUCHES]},"driveSteps":${HELD[DRIVE_STEP]},"scenes":${HELD[HELD_SCENES]},"space":${dioramaHits(DIORAMA_HIT_SPACE)},"arrow":${dioramaHits(DIORAMA_HIT_ARROW)},"mouseDrag":${dioramaHits(DIORAMA_HIT_MOUSE)},"touchDrag":${dioramaHits(DIORAMA_HIT_ORBIT)},"touchWalk":${dioramaHits(DIORAMA_HIT_WALK)},"tap":${dioramaHits(DIORAMA_HIT_TAP)},"blendSteps":${HELD[BLEND_MOST]},"landings":${HELD[BLEND_LANDED]},"stepsPerSecond":${CLOCK[1]}}`
+      `{"stepArenaBytes":${HELD[HELD_STEP]},"sceneArenaBytes":${HELD[HELD_SCENE]},"postArenaBytes":${HELD[HELD_POST]},"readArenaBytes":${HELD[HELD_READ]},"events":${HELD[HELD_EVENTS]},"keyEvents":${HELD[HELD_KEYS]},"mouseEvents":${HELD[HELD_MICE]},"touchSteps":${HELD[HELD_TOUCHES]},"driveSteps":${HELD[DRIVE_STEP]},"scenes":${HELD[HELD_SCENES]},"space":${dioramaHits(DIORAMA_HIT_SPACE)},"arrow":${dioramaHits(DIORAMA_HIT_ARROW)},"mouseDrag":${dioramaHits(DIORAMA_HIT_MOUSE)},"touchDrag":${dioramaHits(DIORAMA_HIT_ORBIT)},"touchWalk":${dioramaHits(DIORAMA_HIT_WALK)},"tap":${dioramaHits(DIORAMA_HIT_TAP)},"blendSteps":${HELD[BLEND_MOST]},"landings":${HELD[BLEND_LANDED]},"stepsPerSecond":${CLOCK[1]},"storages":${GFX_PASS_STATE[GFX_PASS_STORAGES_AT]},"computes":${GFX_PASS_STATE[GFX_PASS_COMPUTES_AT]}}`
     )
   }
   if (grid && app.offscreen) {

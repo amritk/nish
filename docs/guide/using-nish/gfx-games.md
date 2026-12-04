@@ -674,7 +674,11 @@ NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/diorama.ts -
 ```
 
 Every number a frame reads lives in `examples/gfx/demos/diorama-scene.ts`'s
-typed arrays, so a step and a frame allocate nothing.
+typed arrays, so the step, scene and post hooks each hold no arena bytes at
+their end and a frame leaves none behind; what does allocate is std's own:
+`gfxReadInput`'s events for a step, and the HUD's batch, at most 48 bytes a
+draw. `--ranks` paints each card one flat colour by the place the GPU
+ranking gave it, to see the order the cards draw in.
 
 ## In a browser
 
