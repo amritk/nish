@@ -28399,6 +28399,18 @@ const DECLARED = [
     changelog: HKDF_ASCII_LABEL,
     why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it; the program landed on main beside that change, which declared hkdf.ll only for the programs it knew",
   },
+  {
+    program: "tests/link/std_bytes_write_window_proved/main.ts",
+    file: "exit",
+    changelog: "prove setU32LE's window under the same guard getU32LE passes",
+    why: "a builtin toU32 argument no longer drops the b.length >= 4 fact setU32LE's window is proven by, so --deny-panics builds what the seed refuses",
+  },
+  {
+    program: "tests/cases/file_size_large.ts",
+    file: "file_size_large.ll",
+    changelog: "prove setU32LE's window under the same guard getU32LE passes",
+    why: "the toI64(4) in fileReadAt's position argument no longer drops buf's literal length, so the window check before the read is proven and goes",
+  },
 ]
 
 /**
