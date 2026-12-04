@@ -742,17 +742,17 @@ function Compilation.tzdataText(this: Compilation, name: string, path: string, t
   calls: Compilation.libraryRoot isStdModule nish_array_grow nish_read_file_or_null nish_str_concat nish_str_eq normalizePath tzdataTablesText
   pointer this: size=296 writesThrough=false captured=false passedTo=Compilation.libraryRoot#0 Compilation.libraryRoot#0 Compilation.libraryRoot#0
   stackSites=1 stackLocals=1
-  callee +0:76 isStdModule -> @isStdModule
-  callee +0:88 Compilation.libraryRoot -> @Compilation.libraryRoot
-  local +3:11 zones: string | null (const)
-  callee +3:38 normalizePath -> @normalizePath
-  callee +3:55 Compilation.libraryRoot -> @Compilation.libraryRoot
-  local +7:11 sources: string[] (const)
-  local +8:16 unit: ModuleUnit (const)
-  callee +9:12 isStdModule -> @isStdModule
-  callee +9:24 Compilation.libraryRoot -> @Compilation.libraryRoot
-  local +13:11 tables: string | null (const)
-  callee +13:20 tzdataTablesText -> @tzdataTablesText
+  callee +0:8 isStdModule -> @isStdModule
+  callee +0:20 Compilation.libraryRoot -> @Compilation.libraryRoot
+  local +4:11 zones: string | null (const)
+  callee +4:38 normalizePath -> @normalizePath
+  callee +4:55 Compilation.libraryRoot -> @Compilation.libraryRoot
+  local +8:11 sources: string[] (const)
+  local +9:16 unit: ModuleUnit (const)
+  callee +10:12 isStdModule -> @isStdModule
+  callee +10:24 Compilation.libraryRoot -> @Compilation.libraryRoot
+  local +14:11 tables: string | null (const)
+  callee +14:20 tzdataTablesText -> @tzdataTablesText
 function Compilation.tzdataSettle(this: Compilation): boolean -> @Compilation.tzdataSettle [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -827,15 +827,15 @@ function Compilation.resolveSpecifier(this: Compilation, dir: string, specifier:
   callee +68:22 hasFile -> @hasFile
   callee +70:9 Compilation.recordTwin -> @Compilation.recordTwin
   local +72:13 std: ResolvedModule (const)
-  callee +75:13 wasmTwinOf -> @wasmTwinOf
-  callee +75:24 stdModuleName -> @stdModuleName
-  callee +75:38 Compilation.tzdataSpecifier -> @Compilation.tzdataSpecifier
-  callee +76:13 stdModuleName -> @stdModuleName
-  callee +76:27 Compilation.tzdataSpecifier -> @Compilation.tzdataSpecifier
-  local +83:13 resolvedPath: string (const)
-  callee +83:28 resolveModule -> @resolveModule
-  local +84:13 relative: ResolvedModule (const)
-  callee +92:12 Compilation.resolveBareSpecifier -> @Compilation.resolveBareSpecifier
+  callee +76:15 wasmTwinOf -> @wasmTwinOf
+  callee +76:26 stdModuleName -> @stdModuleName
+  callee +76:40 Compilation.tzdataSpecifier -> @Compilation.tzdataSpecifier
+  callee +77:15 stdModuleName -> @stdModuleName
+  callee +77:29 Compilation.tzdataSpecifier -> @Compilation.tzdataSpecifier
+  local +84:13 resolvedPath: string (const)
+  callee +84:28 resolveModule -> @resolveModule
+  local +85:13 relative: ResolvedModule (const)
+  callee +93:12 Compilation.resolveBareSpecifier -> @Compilation.resolveBareSpecifier
 function Compilation.resolveBareSpecifier(this: Compilation, dir: string, specifier: string): ResolvedModule -> @Compilation.resolveBareSpecifier [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: +0:7

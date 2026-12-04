@@ -71,7 +71,7 @@ function tzdataTablesText(template: string, zones: string, named: boolean, sourc
   sharedWrite: +0:5
   calls: StringMap.constructor StringMap.get StringMap.set StringSet.constructor StringSet.has TzdataTables.constructor nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq nish_str_from_i32 nish_str_index_of nish_str_index_of_from nish_str_new tzdataFold tzdataKeep tzdataQuote tzdataSpans
   pointer sources: size=0 writesThrough=false captured=false
-  stackSites=12 stackLocals=10
+  stackSites=11 stackLocals=11
   local -45:9 marker: i32 (const)
   local -41:9 quoted: StringSet (const)
   callee -41:18 new StringSet -> @StringSet.constructor
@@ -98,22 +98,22 @@ function tzdataTablesText(template: string, zones: string, named: boolean, sourc
   local -3:9 blobs: string[] (const)
   local -2:9 blobAt: i32[] (const)
   local -1:14 _: string (const)
-  local +2:7 k: i32 (let)
-  callee +4:19 StringSet.has -> @StringSet.has
-  callee +4:30 tzdataFold -> @tzdataFold
-  callee +5:7 tzdataKeep -> @tzdataKeep
-  callee +5:18 new TzdataTables -> @TzdataTables.constructor
-  callee +11:19 StringSet.has -> @StringSet.has
-  callee +11:30 tzdataFold -> @tzdataFold
-  callee +12:7 tzdataKeep -> @tzdataKeep
-  callee +12:18 new TzdataTables -> @TzdataTables.constructor
-  callee +12:92 StringMap.get -> @StringMap.get
-  local +16:9 quotedNames: string[] (const)
-  local +17:14 name: string (const)
-  callee +18:22 tzdataQuote -> @tzdataQuote
-  local +20:9 quotedTargets: string[] (const)
-  local +21:14 target: i32 (const)
-  local +24:9 quotedBlobs: string[] (const)
-  local +25:14 blob: string (const)
-  callee +26:22 tzdataQuote -> @tzdataQuote
-  local +28:9 lines: string[] (const)
+  local +2:9 tables: TzdataTables (const)
+  callee +2:18 new TzdataTables -> @TzdataTables.constructor
+  local +3:7 k: i32 (let)
+  callee +5:19 StringSet.has -> @StringSet.has
+  callee +5:30 tzdataFold -> @tzdataFold
+  callee +6:7 tzdataKeep -> @tzdataKeep
+  callee +12:19 StringSet.has -> @StringSet.has
+  callee +12:30 tzdataFold -> @tzdataFold
+  callee +13:7 tzdataKeep -> @tzdataKeep
+  callee +13:51 StringMap.get -> @StringMap.get
+  local +17:9 quotedNames: string[] (const)
+  local +18:14 name: string (const)
+  callee +19:22 tzdataQuote -> @tzdataQuote
+  local +21:9 quotedTargets: string[] (const)
+  local +22:14 target: i32 (const)
+  local +25:9 quotedBlobs: string[] (const)
+  local +26:14 blob: string (const)
+  callee +27:22 tzdataQuote -> @tzdataQuote
+  local +29:9 lines: string[] (const)
