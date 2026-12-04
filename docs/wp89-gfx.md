@@ -916,8 +916,8 @@ signed-distance function. The scene and the demo are original.
   sun's warm one toward it, and a height fog, integrated in closed form along
   the ray over a density falling off with height, thickens it near the
   floor. The march keeps its closest approach to the gilt balls, one `min` a
-  step, so each march's miss distance gives an edge glow for free: preset 1
-  pays nothing more than that `min`. `tone()` follows the filmic curve with
+  step, so each march's miss distance gives an edge glow with no second march.
+  `tone()` follows the filmic curve with
   a warm/teal split by luminance, a vignette and an interleaved-gradient
   dither of half a level; it reads only the colour, so alpha, the ink's
   depth, is as before.
@@ -984,8 +984,10 @@ signed-distance function. The scene and the demo are original.
   one whose chain passes scale their size by `gfxPassScale()`, must each
   miss it; 600 frames with the HUD under scripted input pick a preset by
   key, start a mouse drag and turn the view by touch, each counted by
-  `raymarchCount` in the `raymarchInput` branch that does it (a build whose
-  keys pick no preset must read events and count 0 picks), leave no arena
+  `raymarchCount` in the `raymarchInput` branch that does it (a touch only
+  in the step that turns the view, not the one that sets it down; builds
+  whose keys pick no preset, whose left press starts no drag or whose held
+  touch turns nothing must read events and count 0 of that path), leave no arena
   bytes behind, hold more than 0
   and at most 48 a draw and 0 at the end of each hook, while a build with
   a second `SpriteBatch` and `Camera2D` must hold more than 48 a draw and

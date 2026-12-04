@@ -45,8 +45,9 @@ import {
 
 /**
  * The scene's WGSL. u[0] is the drawn size, the camera's bank and tan of
- * half the vertical field of view; u[1] the camera and the march steps; u[2] where it
- * looks and the shadow samples; u[3] the sun's direction and the bounces.
+ * half the vertical field of view; u[1] the camera and the march steps;
+ * u[2] where it looks and the shadow samples; u[3] the sun's direction and
+ * the bounces.
  * Every loop has a constant bound and breaks on its uniform count, and the
  * shader samples no texture, so nothing sits in non-uniform control flow.
  */
@@ -536,10 +537,10 @@ export const raymarchInput = (input: GfxInput): void => {
   }
   const touch = input.touch(0)
   if (touch !== null && touch.down) {
-    COUNTS[RAYMARCH_TOUCH_STEPS] = COUNTS[RAYMARCH_TOUCH_STEPS] + 1.0
     if (VIEW[3] < 2.0) {
       VIEW[3] = 2.0
     } else {
+      COUNTS[RAYMARCH_TOUCH_STEPS] = COUNTS[RAYMARCH_TOUCH_STEPS] + 1.0
       VIEW[1] = VIEW[1] + (toF64(touch.x) - VIEW[4]) * 0.006
       VIEW[2] = clampPitch(VIEW[2] - (toF64(touch.y) - VIEW[5]) * 0.006)
     }

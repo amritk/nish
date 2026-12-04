@@ -62,7 +62,7 @@ const MUTANT = ["let fog = 1.0 - exp(-0.0012 * t * t);", "let fog = 1.0 - exp(-0
 // and macOS (Metal) CI: column 8, rows 3-4, the far arch's thin pillars
 // against the sun-lit sky losing their detail, every other cell within 16.
 // It was 40 until this scene; 34 left too little room. The two mutants below
-// moved one by 119 and 148 there, twice this.
+// moved one by 119 and 148 there, about twice this.
 const SCALE_TOLERANCE = 60
 
 // The largest channel difference between two grids' cells, or why they
@@ -133,6 +133,17 @@ const SECOND_BATCH = [
 // Keys 1 to 4 no longer pick a preset: the key test asks for a code past
 // them, so the steps still read the --drive key events and none picks.
 const KEY_UNPICKED = ["e.code >= 49 &&", "e.code >= 59 &&"]
+
+// The left button's press no longer starts a drag: the test asks for a
+// button no --drive event presses, so the moves that follow turn nothing.
+const MOUSE_UNPRESSED = [
+  "e.button === MOUSE_LEFT && e.action === ACTION_PRESS) {",
+  "e.button === MOUSE_LEFT + 7 && e.action === ACTION_PRESS) {",
+]
+
+// A held touch no longer turns the view: every touch step takes the first
+// touch's branch, which only marks the touch down.
+const TOUCH_UNTURNED = ["if (VIEW[3] < 2.0) {", "if (VIEW[3] < 9.0) {"]
 
 // The preset's range check gone: any number is taken.
 const PRESET_UNRANGED = ["!(n === 1.0 || n === 2.0 || n === 3.0 || n === 4.0)", "!(n === n)"]
@@ -472,6 +483,27 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
       unpickedHeld.mouseDrags > 0,
     unpicked.why
   )
+  const unpressed = mutantRun("the mouse press", [MOUSE_UNPRESSED], LONG, "raymarch-scene.ts")
+  const unpressedHeld = unpressed.ran?.status === 0 ? heldOf(unpressed.ran) : null
+  check(
+    "gfx: examples/gfx/demos/raymarch.ts with its left-button press no longer starting a drag counts 0 mouse drags (--held mouseDrags), so the count is the branch's and not the events'",
+    unpressedHeld !== null &&
+      unpressedHeld.events > 0 &&
+      unpressedHeld.mouseDrags === 0 &&
+      unpressedHeld.keyPicks > 0 &&
+      unpressedHeld.touchSteps > 0,
+    unpressed.ran?.status === 0 ? `held ${JSON.stringify(unpressedHeld)}` : unpressed.why
+  )
+  const unturned = mutantRun("the touch turn", [TOUCH_UNTURNED], LONG, "raymarch-scene.ts")
+  const unturnedHeld = unturned.ran?.status === 0 ? heldOf(unturned.ran) : null
+  check(
+    "gfx: examples/gfx/demos/raymarch.ts with a held touch no longer turning the view counts 0 touch steps (--held touchSteps), so the count is the turn's and not the touch's",
+    unturnedHeld !== null &&
+      unturnedHeld.events > 0 &&
+      unturnedHeld.touchSteps === 0 &&
+      unturnedHeld.mouseDrags > 0,
+    unturned.ran?.status === 0 ? `held ${JSON.stringify(unturnedHeld)}` : unturned.why
+  )
   const unranged = mutantRun("the preset range", [PRESET_UNRANGED], [...RUN, "--preset", "5"])
   check(
     "gfx: examples/gfx/demos/raymarch.ts with its preset range check gone draws at --preset 5 and exits 0",
@@ -479,7 +511,7 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     unranged.why
   )
   console.log(
-    `      raymarch held: ${JSON.stringify(held)}; scene mutant sceneArenaBytes ${sceneHeld?.sceneArenaBytes ?? "not run"}, step and post mutant stepArenaBytes ${hookHeld?.stepArenaBytes ?? "not run"} postArenaBytes ${hookHeld?.postArenaBytes ?? "not run"}, second batch drawArenaBytes ${secondBench?.drawArenaBytes ?? "not run"}, unpicked keys keyPicks ${unpickedHeld?.keyPicks ?? "not run"} of ${unpickedHeld?.events ?? "not run"} events`
+    `      raymarch held: ${JSON.stringify(held)}; scene mutant sceneArenaBytes ${sceneHeld?.sceneArenaBytes ?? "not run"}, step and post mutant stepArenaBytes ${hookHeld?.stepArenaBytes ?? "not run"} postArenaBytes ${hookHeld?.postArenaBytes ?? "not run"}, second batch drawArenaBytes ${secondBench?.drawArenaBytes ?? "not run"}, unpicked keys keyPicks ${unpickedHeld?.keyPicks ?? "not run"} of ${unpickedHeld?.events ?? "not run"} events, unpressed mouse mouseDrags ${unpressedHeld?.mouseDrags ?? "not run"}, unturned touch touchSteps ${unturnedHeld?.touchSteps ?? "not run"}`
   )
   return ran.status === 0 ? grid : null
 }
