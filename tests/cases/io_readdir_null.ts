@@ -4,7 +4,9 @@
 // narrowing is the ordinary one, so the result cannot be indexed unchecked.
 export const main = (): number => {
   mkdirSync("build");
-  writeFileSync("build/io_readdir_null.txt", "not a directory");
+  if (writeFileSync("build/io_readdir_null.txt", "not a directory").isErr()) {
+    return 1;
+  }
   console.log(`missing: ${readdirSync("build/no-such-directory") === null}`);
   console.log(`plain file: ${readdirSync("build/io_readdir_null.txt") === null}`);
   return 0;

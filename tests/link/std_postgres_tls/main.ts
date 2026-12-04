@@ -369,7 +369,6 @@ class App {
     this.h = new HttpHandler(new HandlerLimits(), tcpListen("127.0.0.1", 0, 4), router)
     this.stand = new Stand()
     this.roots = `${selfPath()}.roots.pem`
-    writeFileSync(this.roots, trustedRootPem)
   }
 
   turn(): void {
@@ -514,6 +513,9 @@ const injected = (app: App, answer: i32, label: string, alert: i32): void => {
 
 export const main = (): i32 => {
   const app = new App()
+  if (writeFileSync(app.roots, trustedRootPem).isErr()) {
+    return 1
+  }
   refusal(app)
   verified(app)
   refused(app, "a chain from a root the file does not hold", [strangerLeaf(), strangerRoot()], "", ALERT_UNKNOWN_CA)

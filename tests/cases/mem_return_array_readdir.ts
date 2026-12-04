@@ -47,7 +47,9 @@ const named = (d: string): string => {
 export const main = (): void => {
   mkdirSync("build");
   mkdirSync(dir);
-  writeFileSync(`${dir}/alpha_first_entry`, "a");
+  if (writeFileSync(`${dir}/alpha_first_entry`, "a").isErr()) {
+    return;
+  }
   const log = new Log();
   let keep = "";
   for (let i = 0; i < 3; i++) {

@@ -81,7 +81,10 @@ const checkpoint = (report: string, statm: string, argv: string[], pages: i64[],
   const read: boolean = residentPages(argv, statm, pages);
   const anon: i64 = read ? (pages[1] - pages[2]) * 4096 : n64(-1);
   const file: i64 = read ? pages[2] * 4096 : n64(-1);
-  appendFileSync(report, `at ${closed} mark ${mark} used ${used} anon ${anon} file ${file} live ${relay.live}\n`);
+  const appended = appendFileSync(report, `at ${closed} mark ${mark} used ${used} anon ${anon} file ${file} live ${relay.live}\n`);
+  if (appended.isErr()) {
+    writeError(`serve: the checkpoint at ${closed} was not written: errno ${appended.error}\n`);
+  }
 };
 
 /**
@@ -99,12 +102,16 @@ export const serve = (portFile: string, report: string, total: i32, every: i32):
   const entropy: u8[] = new Array<u8>(QUIC_LISTENER_ENTROPY_SIZE);
   crypto.getRandomValues(entropy).expect("no entropy");
   const relay: Relay = rigRelay(config, fd, entropy);
-  writeFileSync(report, "");
+  if (writeFileSync(report, "").isErr()) {
+    return 1;
+  }
   // Made before the first checkpoint, so that none of them allocates what outlives it.
   const statm: string = `${report}.statm`;
   const argv: string[] = ["sh", "-c", SOAK_STATM];
   const pages: i64[] = [n64(0), n64(0), n64(0)];
-  writeFileSync(portFile, `${netLocalPort(fd)}\n`);
+  if (writeFileSync(portFile, `${netLocalPort(fd)}\n`).isErr()) {
+    return 1;
+  }
   const key: Secret<u8[]> = secret(leafPrivate());
   const grantKey: Secret<u8[]> = secret(bytesOf(SECRET));
   const start: i64 = monotonicNanos() / 1000000;
@@ -135,6 +142,8 @@ export const serve = (portFile: string, report: string, total: i32, every: i32):
   }
   wipe(key);
   wipe(grantKey);
-  appendFileSync(report, `done ${closed} accepted ${relay.accepted} refused ${relay.refusedFull + relay.refusedPeer} up ${relay.forwardedUp} down ${relay.forwardedDown}\n`);
+  if (appendFileSync(report, `done ${closed} accepted ${relay.accepted} refused ${relay.refusedFull + relay.refusedPeer} up ${relay.forwardedUp} down ${relay.forwardedDown}\n`).isErr()) {
+    return 1;
+  }
   return 0;
 };

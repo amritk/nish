@@ -31,7 +31,8 @@
  *   - `toI32/toI64` from f64 saturate (NaN -> 0), integer conversions wrap.
  *   - `console.log(x)` never prints the `n` suffix of an i64 and writes
  *     synchronously so `process.exit` cannot lose output.
- *   - file I/O errors print `nish: cannot read <path>` and exit 1.
+ *   - the file builtins answer a Nish `Result` carrying the positive errno,
+ *     where Node's own calls throw.
  *   - a directory listing is sorted by UTF-8 bytes, which is `strcmp`'s order
  *     and not `Array#sort`'s UTF-16 one; `monotonicNanos` reads a clock whose
  *     origin is arbitrary, so two readings can agree with a native run and a

@@ -1,6 +1,6 @@
 {
   "note": [
-    "The panic sites std/ still holds, per module and per kind, counted by tests/run.js (the std-panics section) from each git-tracked std/ module's --emit-panics report: not proven, not allowed, not of kind call, oom or unchecked, deduped by module:line:col:kind.",
+    "The panic sites std/ still holds, per module and per kind, counted by tests/run.js (the std-panics section) from each git-tracked std/ module's --emit-panics report: not proven, not allowed, not of kind call, oom or unchecked, deduped by module:line:col:kind. The one exception is map-seed, which the report marks allowed but which is still counted, so the startup exit a Map or Set key brings stays visible here (docs/LANGUAGE.md, \"Panic sites\").",
     "More fails and names the sites of that module and kind; a module not listed here fails on its first site; fewer fails until this file is rewritten to the new count with node tests/run.js std-panics --update-std-panics, so the count only moves down.",
     "kept lists the functions whose explicit panic(...) stays, a contract violation where a Result would hand every caller a made-up value (docs/LANGUAGE.md, \"Panics the standard library keeps\"). explicit counts the panic sites of kept functions and the ones still to fix.",
     "residual lists, by module and function, the sites of other kinds that stay, each with its count by kind, its reason and the docs/security record that gives it; in a module with an entry the counted sites must equal the entries, function by function and kind by kind (WP83 S5)."
@@ -759,8 +759,8 @@
     },
     {
       "module": "std/temporal.ts",
-      "function": "temporalRangeError",
-      "reason": "a documented RangeError as JS Temporal throws for out-of-range fields or arithmetic; the …OrNull parsers and try… variants return the failure instead"
+      "function": "temporalThrow",
+      "reason": "a documented RangeError or TypeError as JS Temporal throws for out-of-range fields, arithmetic or an option it does not accept; the …OrNull parsers and try… variants return the failure instead"
     },
     {
       "module": "std/term-pixels.ts",

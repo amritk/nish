@@ -651,6 +651,16 @@ class EscapeAnalysis {
       if (isAllocatingBuiltin(builtin)) {
         this.sites.push(new Site(call, false))
       }
+      // `writeFileSync` and `appendFileSync` build the `Result` they answer
+      // as `Err(e)` builds one, so only a stable outcome stacks it.
+      // `readFileSync`'s is an arena site above with the string it reads.
+      if (
+        (builtin === "writeFileSync" || builtin === "appendFileSync") &&
+        this.table.isResult(program.nodeTypes[call.id])
+      ) {
+        this.sites.push(new Site(call, true))
+        return
+      }
       // `spawnPiped` and `spawnPipedWithin` grow `stdout` and `stderr` with
       // `nish_array_grow`, as `push` grows its receiver, so each is a push of
       // the call's.

@@ -10,7 +10,7 @@ const double = (x: f64): f64 => x * 2.0
 
 export const main = (): number => {
   const args = process.argv
-  if (args.length > 9) console.log(readFileSync(args[3]))
+  if (args.length > 9) console.log(readFileSync(args[3]).unwrapOr(""))
   const src: f64[] = []
   for (let i = 0; i < 1000000; i++) src.push(toF64(i))
   const dst: f64[] = []

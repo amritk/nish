@@ -48,7 +48,7 @@ import {
 } from "./emit-ops"
 import { numericLiteralValue, parseIntegerLiteral } from "./constants"
 import { emitStringLength, emitStringMethodCall, guardKeep } from "./emit-strings"
-import { intrinsicType } from "./emit-util"
+import { intrinsicType, omittedDefaults } from "./emit-util"
 import { internalErrorFor } from "./ice"
 import { isGuardedAccess } from "./parallel"
 import { Node, NodeKind } from "./nodes"
@@ -415,7 +415,19 @@ export const emitObjectLiteral = (emitter: Emitter, expr: Node): string => {
       storeField(emitter, info, obj, field, emitter.emitExpression(prop.children[0]))
     }
   }
+  emitOmittedDefaults(emitter, info, obj, expr)
   return obj
+}
+
+/**
+ * Store the default of each optional class field the literal `expr` leaves out,
+ * which only a field with one may be (`checkObjectLiteral`): a field set by
+ * name or copied by a spread keeps the value it was given.
+ */
+const emitOmittedDefaults = (emitter: Emitter, info: StructInfo, obj: string, expr: Node): void => {
+  for (const field of omittedDefaults(emitter.program, info, expr)) {
+    storeField(emitter, info, obj, field, initializerConstant(emitter, field))
+  }
 }
 
 /** `new C(...)`, or `new Array<T>(n)` and its typed-array aliases. */

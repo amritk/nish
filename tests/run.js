@@ -1586,9 +1586,6 @@ if (SHARD === 1) {
     "  call void @nish_panic_slice(i64 %0, i64 %1, i64 %2)",
     "  call void @nish_panic_div(i1 zeroext %0)",
     "  call void @nish_panic_overflow(i32 0)",
-    "  %1 = call i8* @nish_read_file(i8* %0)",
-    "  call void @nish_write_file(i8* %0, i8* %1)",
-    "  call void @nish_append_file(i8* %0, i8* %1)",
     "  call void @nish_write(i8* %0, i32 2, i1 true)\n  call void @nish_exit(i32 1)",
     "ffi.nul:\n  call void @nish_panic(i8* %0)",
     "ffi.nul.3:\n  call void @nish_panic(i8* %0)",
@@ -1599,6 +1596,9 @@ if (SHARD === 1) {
     "  call void @nish_write(i8* %0, i32 2, i1 false)",
     "  %1 = call i8* @nish_read_file_or_null(i8* %0)",
     "  %1 = call i32 @nish_random_fill(%struct.nish_array* %0)",
+    "  %2 = call i32 @nish_read_file(i8* %0, i8** %1)",
+    "  %2 = call i32 @nish_write_file(i8* %0, i8* %1)",
+    "  %2 = call i32 @nish_append_file(i8* %0, i8* %1)",
     "  call void @nish_exit(i32 %0)",
   ].filter((line) => panicOracle(define([line]), clean, null).failures.length > 0)
   check(
@@ -2064,6 +2064,139 @@ const { linkShard, sectionShard } = (() => {
 })()
 /** Whether this shard runs the dealt section `key`: the filter selects it and the deal gave it here. */
 const dealtHere = (key) => DEALT_SECTIONS[key].selected && SHARD === sectionShard(key)
+
+// ---- The --emit-panics kinds and the map-seed site, against docs/LANGUAGE.md ------
+
+// Every kind `panicKindName` in `src/panics.ts` can write into an
+// `--emit-panics` report has a row in docs/LANGUAGE.md's table under "Panic
+// sites", and the row's "Allowed by default" cell says what `isAllowed`
+// answers for the constants that name it: "yes", "no", or, for a name two
+// constants share with different answers (`misuse`, which `--deny-misuse`
+// turns into `PANIC_MISUSE_DENIED`), "yes" with the flag that withdraws it.
+// A constant with no `case` is written as the `default:` name. The source is
+// read as text, so the check also fails when it finds fewer than 20 names.
+if (SHARD === 1 && selects("panics", "deny_panics")) {
+  const source = fs.readFileSync(path.join(root, "src", "panics.ts"), "utf8")
+  const constants = [...source.matchAll(/^(?:export )?const (PANIC_[A-Z0-9_]+): i32 = \d+$/gm)].map((m) => m[1])
+  const switchAt = source.indexOf("const panicKindName = ")
+  const switchText = source.slice(switchAt, source.indexOf("\n}\n", switchAt))
+  /** Constant name to the kind name it is written as. */
+  const named = new Map()
+  let pending = []
+  let defaultName
+  for (const line of switchText.split("\n")) {
+    const kase = /^\s*case (PANIC_[A-Z0-9_]+):$/.exec(line)
+    const ret = /^\s*return "([a-z-]+)"$/.exec(line)
+    if (kase) pending.push(kase[1])
+    else if (/^\s*default:$/.test(line)) pending.push("default")
+    else if (ret) {
+      for (const c of pending) {
+        if (c === "default") defaultName = ret[1]
+        else named.set(c, ret[1])
+      }
+      pending = []
+    }
+  }
+  const allowAt = source.indexOf("const isAllowed = ")
+  const allowText = source.slice(allowAt, source.indexOf("\n\n", allowAt))
+  const allowedConstants = new Set([...allowText.matchAll(/\b(PANIC_[A-Z0-9_]+)\b/g)].map((m) => m[1]))
+  /** Kind name to the set of `isAllowed` answers of the constants it names. */
+  const answers = new Map()
+  for (const c of constants) {
+    const name = named.get(c) ?? defaultName
+    answers.set(name, (answers.get(name) ?? new Set()).add(allowedConstants.has(c)))
+  }
+  const docs = fs.readFileSync(path.join(root, "docs", "LANGUAGE.md"), "utf8")
+  const sectionAt = docs.indexOf("\n### Panic sites\n")
+  const section = docs.slice(sectionAt, docs.indexOf("\n### ", sectionAt + 1))
+  const rows = new Map(
+    [...section.matchAll(/^\| `([a-z-]+)` \| ([^|]+?) \| [^|]+ \|$/gm)].map((m) => [m[1], m[2]])
+  )
+  const wrong = []
+  for (const [name, set] of answers) {
+    const cell = rows.get(name)
+    const want = set.size === 2 ? "mixed" : set.has(true) ? "yes" : "no"
+    const said =
+      cell === undefined
+        ? "missing"
+        : cell === "yes"
+          ? "yes"
+          : cell === "no"
+            ? "no"
+            : cell.startsWith("yes, but not under `--deny-misuse`")
+              ? "mixed"
+              : `unreadable (${cell})`
+    if (said !== want) wrong.push(`${name}: the checker answers ${want}, the table ${said}`)
+  }
+  for (const name of rows.keys()) {
+    if (!answers.has(name)) wrong.push(`${name}: in the table, but no constant is written as it`)
+  }
+  check(
+    `--emit-panics: docs/LANGUAGE.md's table lists each of the ${answers.size} kinds src/panics.ts names, allowed as isAllowed says`,
+    answers.size >= 20 && answers.has("oom") && allowedConstants.size >= 4 && wrong.length === 0,
+    `${constants.length} constants, ${answers.size} names, ${allowedConstants.size} allowed constants, ${rows.size} rows\n${wrong.join("\n")}`
+  )
+}
+
+// The `map-seed` site is where docs/LANGUAGE.md says it is: one per
+// `probeTable` instantiation whose key the process's secret hashes, at its
+// `hashKey(key)` call in std/collections.ts, `"allowed": true`; a `string` and
+// an `i32` key each have one, an `f64` key none. Each program builds under
+// `--deny-panics`, as the guide's Maps and sets page says it does.
+if (SHARD === 1 && selects("map_seed", "panics")) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nish-map-seed-"))
+  const lines = fs.readFileSync(path.join(root, "std", "collections.ts"), "utf8").split("\n")
+  const probeAt = lines.findIndex((line) => line.startsWith("const probeTable = "))
+  const callAt = lines.findIndex((line, at) => at > probeAt && line.includes("hashKey(key)"))
+  const where = `${callAt + 1}:${lines[callAt].indexOf("hashKey(key)") + 1}`
+  const keys = [
+    { type: "string", key: '"a"', seeded: true },
+    { type: "i32", key: "3", seeded: true },
+    { type: "f64", key: "toF64(1) / toF64(2)", seeded: false },
+  ]
+  const wrong = []
+  for (const { type, key, seeded } of keys) {
+    const src = path.join(dir, `${type}.ts`)
+    const report = path.join(dir, `${type}.panics.json`)
+    fs.writeFileSync(
+      src,
+      `export const main = (): i32 => {\n  const m = new Map<${type}, i32>()\n  m.set(${key}, 1)\n  console.log(\`\${m.get(${key}) ?? 0}\`)\n  return 0\n}\n`
+    )
+    // strict: the check is that --deny-panics accepts an allowed map-seed site
+    const built = spawnSync(NISH, [src, "--deny-panics", "--emit-panics", report, "-o", path.join(dir, `${type}.ll`)], {
+      encoding: "utf8",
+    })
+    if (built.status !== 0) {
+      wrong.push(`Map<${type}, i32>: exit ${built.status}\n${built.stderr}`)
+      continue
+    }
+    const functions = JSON.parse(fs.readFileSync(report, "utf8")).functions
+    const sites = functions.flatMap((fn) =>
+      fn.panics.filter((site) => site.kind === "map-seed").map((site) => ({ fn, site }))
+    )
+    const probe = functions.find((fn) => fn.name === `probeTable<${type}>`)
+    const want = seeded ? [`probeTable<${type}> std/collections.ts:${where} allowed`] : []
+    const got = sites.map(
+      ({ fn, site }) => `${fn.name} ${fn.module}:${site.line}:${site.column}${site.allowed === true ? " allowed" : ""}`
+    )
+    if (probe === undefined) wrong.push(`Map<${type}, i32>: no probeTable<${type}> in the report`)
+    if (got.join("\n") !== want.join("\n")) {
+      wrong.push(`Map<${type}, i32>: map-seed sites\n  want: ${want.join(", ") || "none"}\n  got:  ${got.join(", ") || "none"}`)
+    }
+  }
+  const docs = fs.readFileSync(path.join(root, "docs", "LANGUAGE.md"), "utf8")
+  const entry = docs.slice(docs.indexOf("**`map-seed`**: "), docs.indexOf("- *What proves it away:*", docs.indexOf("**`map-seed`**: ")))
+  const said = ["`hashKey(key)`", "`probeTable`", "`probeTable<f64>` has no site", "`Map: the system's entropy source failed`", "exits with status 1"].filter(
+    (words) => !entry.replace(/\s+/g, " ").includes(words.replace(/\s+/g, " "))
+  )
+  if (said.length > 0) wrong.push(`docs/LANGUAGE.md's map-seed entry no longer says: ${said.join(", ")}`)
+  check(
+    `--emit-panics: map-seed is at std/collections.ts:${where} in probeTable<string> and probeTable<i32>, allowed, and absent for an f64 key`,
+    wrong.length === 0,
+    wrong.join("\n")
+  )
+  fs.rmSync(dir, { recursive: true, force: true })
+}
 
 // ---- The host builtins, against the clock, the kernel and Node (WP34 N3) ----------
 //
@@ -8175,8 +8308,9 @@ if (dealtHere("downstreamReport")) {
   // A site is open unless it is proven or of a kind that cannot panic: `oom`
   // (a failed allocation) or `unchecked` (a `nish:unsafe` read, which
   // LANGUAGE.md lists as allowed because it cannot panic). `allowed` is not
-  // read, so a `misuse` site is open. `map-seed` (a string-keyed Map's seed
-  // read, which exits only when the OS gives no randomness) is not open here:
+  // read, so a `misuse` site is open. `map-seed` (the startup seed a string,
+  // integer, boolean or enum Map or Set key needs, which exits only when the
+  // OS gives no randomness) is not open here:
   // no std/ change can prove it away, and the std-panics check already
   // counts and pins every std/ map-seed site in tests/std-panics.json.
   const open = (site) => site.kind !== "oom" && site.kind !== "unchecked" && site.kind !== "map-seed" && site.proven !== true
@@ -15944,16 +16078,20 @@ if (dealtHere("differential")) {
     d.stdout + d.stderr
   )
 
-  // The runner above is parallel, and `io_nish_import` and its twin write the
-  // same relative path by design, so what keeps one from reading the file the
-  // other just truncated is that every run has a working directory of its own
-  // (`cwdFor` in tests/differential/lib.js). The race it closed failed one run
-  // in twenty; this fails every run the isolation is gone, because each twin's
-  // file then lands somewhere other than its own directory.
-  const scratch = ["io_nish_import", "io_nish_import_global"].flatMap((name) =>
-    ["native", "node"].map((side) =>
-      path.join(cwdFor(`cases/${name}`, side), "build", "test", "io_nish_import.txt")
-    )
+  // The runner above is parallel, and corpus programs write by relative path,
+  // so what keeps one from reading a file another just truncated is that every
+  // run has a working directory of its own (`cwdFor` in
+  // tests/differential/lib.js). The race it closed failed one run in twenty;
+  // this fails every run the isolation is gone, because each file below then
+  // lands somewhere other than its own run's directory. The two programs are
+  // frozen ones that write a relative path (`io_nish_import` and its twin,
+  // which first needed the isolation, are registered in unfrozen.txt and no
+  // longer run).
+  const scratch = [
+    ["io_spawn_to", ["build", "io_spawn_to", "out.txt"]],
+    ["io_spawn_to_inherit", ["build", "io_spawn_to_inherit.err"]],
+  ].flatMap(([name, file]) =>
+    ["native", "node"].map((side) => path.join(cwdFor(`cases/${name}`, side), ...file))
   )
   const astray = scratch.filter((file) => !fs.existsSync(file))
   check(
@@ -17828,6 +17966,32 @@ if (dealtHere("cryptoChecks")) {
       "mul_high: under runtime/nish.mjs mulHigh on BigInts prints mul_high_basic.out's edge lines, a number operand throws a TypeError, and mulHighIsNative() is false",
       r.status === 0 && r.stdout === want,
       `exit ${r.status}\n--- want\n${want}\n--- got\n${r.stdout}${r.stderr}`
+    )
+  }
+
+  // ---- WP64 S4: `e!` emits nothing ----------------------------------------------------
+  // The non-null assertion is accepted only where the checker already types the
+  // read as never null (`checkProvedNonNull`), so it must change nothing about
+  // the program: the case's IR is the IR of the same source with every `!` read
+  // written without it, the module's name aside.
+  {
+    const dir = path.join(buildDir, "bang")
+    fs.mkdirSync(dir, { recursive: true })
+    const source = fs.readFileSync(path.join(casesDir, "obj_lit_field_default_bang.ts"), "utf8")
+    const bare = source.replace(/([A-Za-z)])!(?!=)/g, "$1")
+    const irOf = (name, text) => {
+      const file = path.join(dir, `${name}.ts`)
+      fs.writeFileSync(file, text)
+      const out = path.join(dir, `${name}.ll`)
+      const r = spawnNish([file, "-o", out], { cwd: root, encoding: "utf8" })
+      return r.status === 0 ? fs.readFileSync(out, "utf8").split("\n").slice(2).join("\n") : `${r.stdout}${r.stderr}`
+    }
+    const withBang = irOf("bang", source)
+    const without = irOf("bare", bare)
+    check(
+      "obj_lit_field_default_bang: the `!` reads emit nothing, the IR is the same source's without them",
+      bare !== source && withBang.includes("define") && withBang === without,
+      `--- with !\n${withBang}\n--- without\n${without}`
     )
   }
 
@@ -19870,10 +20034,17 @@ if (dealtHere("arrayChecks")) {
     const returnPart = (fn) =>
       fn.signature.slice("declare ".length, fn.signature.indexOf(`@${fn.name}(`)).trim()
 
-    /** A fresh allocation per call: `noalias` on a pointer return, as the runtime table uses it. */
+    /**
+     * A fresh allocation per call: `noalias` on a pointer return, as the runtime
+     * table uses it, or a string stored through a `writeonly` out-pointer, as
+     * `nish_read_file` hands back the text of `readFileSync`'s `Ok`.
+     */
     const allocatesFreshMemory = (fn) => {
       const ret = returnPart(fn)
-      return /\bnoalias\b/.test(ret) && /(?:i8\*|%struct\.nish_array\*)$/.test(ret)
+      return (
+        (/\bnoalias\b/.test(ret) && /(?:i8\*|%struct\.nish_array\*)$/.test(ret)) ||
+        /i8\*\* noundef nonnull nocapture writeonly\)$/.test(fn.signature)
+      )
     }
 
     /** builtin -> the first runtime symbol whose entry says the lowering allocates. */
@@ -20055,6 +20226,36 @@ if (dealtHere("arrayChecks")) {
           "terminalSize: a function returning its result keeps the arena (no nish_arena_release before the ret)",
           r.status === 0 &&
             body.includes("@nish_terminal_size(") &&
+            body.includes("@nish_str_concat(") &&
+            !body.includes("nish_arena_release"),
+          `${probeSrc}\n${ir}`
+        )
+        continue
+      }
+      // `readFileSync` answers a `Result<string, i32>`, through an out-parameter
+      // `@nish_read_file` fills (`i8**`), a shape the generator below does not
+      // write, so its probe is written out: the `Result` it returns holds the
+      // string the arena must keep.
+      if (builtin === "readFileSync") {
+        const probeSrc = [
+          "export const probe = (arg0: string): Result<string, i32> => {",
+          // biome-ignore lint/suspicious/noTemplateCurlyInString: Nish source text; the template is the program's
+          "  const label = `probe ${arg0}`;",
+          "  console.log(label);",
+          "  return readFileSync(arg0);",
+          "};",
+          "",
+        ].join("\n")
+        const probeTs = path.join(buildDir, "alloc_probe_readFileSync.ts")
+        const probeLl = path.join(buildDir, "alloc_probe_readFileSync.ll")
+        fs.writeFileSync(probeTs, probeSrc)
+        const r = spawnNish([probeTs, "-o", probeLl], { cwd: root, encoding: "utf8" })
+        const ir = r.status === 0 ? fs.readFileSync(probeLl, "utf8") : r.stderr
+        const body = ir.match(/^define [^\n]*@probe\([^\n]*\{\n([\s\S]*?)^\}/m)?.[1] ?? ""
+        check(
+          "readFileSync: a function returning its result keeps the arena (no nish_arena_release before the ret)",
+          r.status === 0 &&
+            body.includes(`@${symbol}(`) &&
             body.includes("@nish_str_concat(") &&
             !body.includes("nish_arena_release"),
           `${probeSrc}\n${ir}`
@@ -21892,6 +22093,8 @@ if (dealtHere("runtimeChecks")) {
         ["shutpool", "1,000 one-byte writes, each behind a repeated shutdown, hold at most five pool buffers (NURING-43)"],
         ["bigsend", "steady 64 KiB responses leave as one SEND per chained pool buffer and allocate nothing after a warm-up, a shutdown's included (NURING-51)"],
         ["netwrite", "netWrite2 through runtime-net.c's ring slots, and three back-to-back netWrites, each leave as one SEND (NURING-40)"],
+        ["keep", "a ring refuses a keep of a place its wait did not lend, keeps at most half its buffers out past later waits, their bytes intact, and receives into all again once they are given back (NURING-63)"],
+        ["netviews", "runtime-net.c reads receives of 1,024 bytes or more in place, in order across 7-byte reads and behind a short receive, and a pollWait, a close, a listener's close and a 4 MiB stream leave no buffer kept past its due (NURING-63)"],
       ]
       for (const [mode, what] of cc.status === 0 ? modes : []) {
         const run = spawnSync(exe, [mode], { encoding: "utf8", timeout: 180_000 })
@@ -21900,6 +22103,28 @@ if (dealtHere("runtimeChecks")) {
           continue
         }
         check(`uring: runtime-uring.c ${mode}: ${what}`, run.status === 0, `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}`)
+      }
+      // NURING-63's view cap: the same harness and runtime-net.c built with
+      // NR_VIEWS 4, so a few receives fill a set's views and the next must be
+      // copied (uring-test.c, `viewcap`).
+      {
+        const capExe = path.join(buildDir, "uring-test-viewcap")
+        const capCc = spawnSync(
+          "clang",
+          ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-DNR_VIEWS=4", "tests/runtime/uring-test.c", "runtime/runtime-net.c", "-Iruntime", "-o", capExe],
+          { cwd: root, encoding: "utf8" }
+        )
+        check("uring: tests/runtime/uring-test.c and runtime-net.c compile with NR_VIEWS 4 under -Werror", capCc.status === 0, capCc.stderr)
+        const run = capCc.status === 0 ? spawnSync(capExe, ["viewcap"], { encoding: "utf8", timeout: 120_000 }) : null
+        if (run && run.status === 77) {
+          skip(`uring: runtime-net.c viewcap: ${run.stdout.trim()}`)
+        } else if (run) {
+          check(
+            "uring: runtime-net.c viewcap: a set built with NR_VIEWS 4 fills its four views, copies the receives after them, never keeps more than four buffers, and reads every byte in order (NURING-63)",
+            run.status === 0,
+            `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}`
+          )
+        }
       }
       // The slot handle layout (runtime-net.c, "Slot handles"; NURING-54):
       // a harness written here includes runtime-net.c and decodes handles of
@@ -29701,8 +29926,8 @@ if (dealtHere("cliChecks")) {
       cookbookText
     )
     const cookbookJson = path.join(capsDir, "cookbook.json")
-    // The snippet exits and adds on purpose, so it builds as regen.sh builds
-    // it: with `--allow-panics`, named here because docs/ is strict otherwise.
+    // The snippet builds as regen.sh builds every snippet,
+    // with `--allow-panics`, named here because docs/ is strict otherwise.
     const cookbookRun = spawnSync(
       NISH,
       withAllowPanics(NISH, [
@@ -29730,8 +29955,8 @@ if (dealtHere("cliChecks")) {
       cookbookText
     )
     const cookbookSource = path.join(root, "docs", "cookbook", "builtin-capabilities.ts")
-    // The snippet exits and adds on purpose, so it builds as regen.sh builds
-    // it: with `--allow-panics`, named here because docs/ is strict otherwise.
+    // The snippet builds as regen.sh builds every snippet,
+    // with `--allow-panics`, named here because docs/ is strict otherwise.
     const refusedRun = spawnSync(
       NISH,
       withAllowPanics(NISH, [cookbookSource, ALLOW_PANICS, "-o", path.join(capsDir, "refused") + path.sep, "--deny", "fs.read"]),
@@ -29782,8 +30007,8 @@ if (dealtHere("cliChecks")) {
       shownLock === null ? "no caps_lock_growth capabilities-refusal block in docs/IR_COOKBOOK.md" : shown(lockRefusedRun)
     )
     const grantedDir = path.join(capsDir, "granted") + path.sep
-    // The snippet exits and adds on purpose, so it builds as regen.sh builds
-    // it: with `--allow-panics`, named here because docs/ is strict otherwise.
+    // The snippet builds as regen.sh builds every snippet,
+    // with `--allow-panics`, named here because docs/ is strict otherwise.
     const grantedRun = spawnSync(
       NISH,
       withAllowPanics(NISH, [cookbookSource, ALLOW_PANICS, "-o", grantedDir, "--allow", "fs.read", "--deny", "net"]),
@@ -31227,7 +31452,7 @@ if (dealtHere("cliChecks")) {
       const stdin = path.join(runDir, "stdin.ts")
       fs.writeFileSync(
         stdin,
-        'export const main = (): number => {\n  const text = readFileSync("/dev/stdin");\n  console.log(text.length);\n  return 0;\n};\n'
+        'export const main = (): number => {\n  const text = readFileSync("/dev/stdin").unwrapOr("");\n  console.log(text.length);\n  return 0;\n};\n'
       )
       const stdinFile = fs.openSync(path.join(root, "examples", "add.ts"), "r")
       const piped = spawnNish(["run", stdin], {
@@ -50732,10 +50957,11 @@ if (!only || "rt4_nofollow".includes(only) || "shim symlink".includes(only)) {
     console.log(\`spawn \${spawnSyncTo(["true"], target, "")}\`);
     return 0;
   }
-  if (mode === "append") {
-    appendFileSync(target, "through the link\\n");
-  } else {
-    writeFileSync(target, "through the link\\n");
+  const written =
+    mode === "append" ? appendFileSync(target, "through the link\\n") : writeFileSync(target, "through the link\\n");
+  if (written.isErr()) {
+    console.log(\`\${mode} refused: errno \${written.error}\`);
+    return 1;
   }
   console.log(\`\${mode} went through\`);
   return 0;
@@ -50771,8 +50997,8 @@ if (!only || "rt4_nofollow".includes(only) || "shim symlink".includes(only)) {
         { cwd: dir, encoding: "utf8" }
       )
     for (const [mode, refused] of [
-      ["write", "exit 1\nstdout: stderr: nish: cannot write link\n"],
-      ["append", "exit 1\nstdout: stderr: nish: cannot write link\n"],
+      ["write", "exit 1\nstdout: write refused: errno 40\nstderr: "],
+      ["append", "exit 1\nstdout: append refused: errno 40\nstderr: "],
       ["spawn", "exit 0\nstdout: spawn -1\nstderr: "],
     ]) {
       const runs = []
@@ -52808,6 +53034,152 @@ if (!only || "std_temporal_zoned".includes(only)) {
       `link/std_temporal_zoned: each of the ${judged.count} cases answers under Node's Temporal as expected.out says`,
       judged.count > 0 && judged.problems.length === 0,
       judged.problems.join("\n")
+    )
+  }
+}
+
+// The option bags' refusals (docs/wp64-temporal.md, S4): one program, built
+// once, raises each RangeError or TypeError an until, since, round, total or
+// with option bag can, picked by its first argument; each run must exit
+// nonzero with that message on stderr, so removing the guard turns the case
+// into an answer or another message. A run with no argument must answer, so
+// a build that fails every case fails this check too.
+if (!only || "std_temporal_options".includes(only)) {
+  const dir = path.join(buildDir, "temporal_options")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const entry = path.join(dir, "errors.ts")
+  fs.writeFileSync(
+    entry,
+    [
+      "import { AssignOptions, DifferenceOptions, PlainDateLike, PlainDateTimeLike, PlainTimeLike, RoundOptions, TotalOptions, durationFrom, plainDateFrom, plainDateTimeFrom, plainTimeFrom, zonedDateTimeFrom } from \"nish/temporal\"",
+      "",
+      "export const main = (): i32 => {",
+      "  const which: string = process.argv.length > 1 ? process.argv[1] : \"\"",
+      "  const date = plainDateFrom(\"2024-01-31\")",
+      "  const time = plainTimeFrom(\"12:34:56\")",
+      "  const hour = durationFrom(\"PT1H\")",
+      "  if (which === \"unit\") {",
+      "    const o: DifferenceOptions = { largestUnit: \"fortnight\" }",
+      "    console.log(date.until(date, o).toString())",
+      "  } else if (which === \"mode\") {",
+      "    const o: RoundOptions = { smallestUnit: \"minute\", roundingMode: \"sideways\" }",
+      "    console.log(time.round(o).toString())",
+      "  } else if (which === \"increment\") {",
+      "    const o: RoundOptions = { smallestUnit: \"minute\", roundingIncrement: 0 }",
+      "    console.log(time.round(o).toString())",
+      "  } else if (which === \"exceeds\") {",
+      "    const o: RoundOptions = { smallestUnit: \"minute\", roundingIncrement: 60 }",
+      "    console.log(time.round(o).toString())",
+      "  } else if (which === \"divide\") {",
+      "    const o: RoundOptions = { smallestUnit: \"minute\", roundingIncrement: 7 }",
+      "    console.log(time.round(o).toString())",
+      "  } else if (which === \"largest\") {",
+      "    const o: DifferenceOptions = { largestUnit: \"hour\" }",
+      "    console.log(date.until(date, o).toString())",
+      "  } else if (which === \"smallest\") {",
+      "    const o: DifferenceOptions = { smallestUnit: \"hour\" }",
+      "    console.log(date.until(date, o).toString())",
+      "  } else if (which === \"order\") {",
+      "    const o: DifferenceOptions = { largestUnit: \"day\", smallestUnit: \"year\" }",
+      "    console.log(date.until(date, o).toString())",
+      "  } else if (which === \"required\") {",
+      "    const o: RoundOptions = { roundingMode: \"ceil\" }",
+      "    console.log(time.round(o).toString())",
+      "  } else if (which === \"round-unit\") {",
+      "    const o: RoundOptions = { smallestUnit: \"day\" }",
+      "    console.log(time.round(o).toString())",
+      "  } else if (which === \"empty\") {",
+      "    const f: PlainDateLike = {}",
+      "    console.log(date.with(f).toString())",
+      "  } else if (which === \"time-empty\") {",
+      "    const f: PlainTimeLike = {}",
+      "    console.log(time.with(f).toString())",
+      "  } else if (which === \"datetime-empty\") {",
+      "    const f: PlainDateTimeLike = {}",
+      "    console.log(plainDateTimeFrom(\"2024-01-31T12:34:56\").with(f).toString())",
+      "  } else if (which === \"overflow\") {",
+      "    const f: PlainDateLike = { day: 40 }",
+      "    const o: AssignOptions = { overflow: \"clamp\" }",
+      "    console.log(date.with(f, o).toString())",
+      "  } else if (which === \"reject\") {",
+      "    const f: PlainDateLike = { day: 40 }",
+      "    const o: AssignOptions = { overflow: \"reject\" }",
+      "    console.log(date.with(f, o).toString())",
+      "  } else if (which === \"zero-day\") {",
+      "    const f: PlainDateLike = { day: 0 }",
+      "    console.log(date.with(f).toString())",
+      "  } else if (which === \"time-reject\") {",
+      "    const f: PlainTimeLike = { minute: 60 }",
+      "    const o: AssignOptions = { overflow: \"reject\" }",
+      "    console.log(time.with(f, o).toString())",
+      "  } else if (which === \"total-unit\") {",
+      "    const o: TotalOptions = { unit: \"\" }",
+      "    console.log(hour.total(o))",
+      "  } else if (which === \"total-relative\") {",
+      "    const o: TotalOptions = { unit: \"month\" }",
+      "    console.log(hour.total(o))",
+      "  } else if (which === \"duration-units\") {",
+      "    const o: RoundOptions = { roundingMode: \"ceil\" }",
+      "    console.log(hour.round(o).toString())",
+      "  } else if (which === \"duration-relative\") {",
+      "    const o: RoundOptions = { largestUnit: \"year\" }",
+      "    console.log(hour.round(o).toString())",
+      "  } else if (which === \"duration-auto\") {",
+      "    const o: RoundOptions = { smallestUnit: \"auto\" }",
+      "    console.log(hour.round(o).toString())",
+      "  } else if (which === \"zones\") {",
+      "    const a = zonedDateTimeFrom(\"2024-01-01T00:00+00:00[+00:00]\")",
+      "    const b = zonedDateTimeFrom(\"2024-01-02T00:00+05:30[+05:30]\")",
+      "    const o: DifferenceOptions = { largestUnit: \"day\" }",
+      "    console.log(a.until(b, o).toString())",
+      "  } else {",
+      "    console.log(\"valid\")",
+      "  }",
+      "  return 0",
+      "}",
+      "",
+    ].join("\n")
+  )
+  const exe = path.join(dir, "app")
+  const built = spawnSync(NISH, withAllowPanics(NISH, [entry, "--link", exe]), { cwd: root, encoding: "utf8" })
+  const env = { ...process.env, TZDIR: path.join(linkDir, "std_temporal_zoned", "zoneinfo") }
+  const valid = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", env }) : null
+  check(
+    "std_temporal_options: the refusal program builds and, with no case named, answers",
+    valid !== null && valid.status === 0 && valid.stdout === "valid\n",
+    valid === null ? `exit ${built.status}\n${built.stdout}${built.stderr}` : `exit ${valid.status}\n${valid.stdout}${valid.stderr}`
+  )
+  for (const [which, message] of [
+    ["unit", "PlainDate.until: fortnight is not a unit"],
+    ["mode", "PlainTime.round: sideways is not a rounding mode"],
+    ["increment", "PlainTime.round: roundingIncrement 0 is outside 1 to 1000000000"],
+    ["divide", "PlainTime.round: roundingIncrement 7 does not divide 60"],
+    ["exceeds", "PlainTime.round: roundingIncrement 60 exceeds 59"],
+    ["largest", "PlainDate.until: largestUnit hour is not allowed here"],
+    ["smallest", "PlainDate.until: smallestUnit hour is not allowed here"],
+    ["order", "PlainDate.until: largestUnit is smaller than smallestUnit"],
+    ["required", "PlainTime.round: smallestUnit is required"],
+    ["round-unit", "PlainTime.round: smallestUnit day is not allowed here"],
+    ["empty", "TypeError: PlainDate.with: name at least one field to change"],
+    ["time-empty", "TypeError: PlainTime.with: name at least one field to change"],
+    ["datetime-empty", "TypeError: PlainDateTime.with: name at least one field to change"],
+    ["overflow", "PlainDate.with: overflow clamp is not constrain or reject"],
+    ["reject", "PlainDate: day 40 is outside 1 to 31"],
+    ["zero-day", "PlainDate.with: month and day start at 1"],
+    ["time-reject", "PlainTime: minute 60 is outside 0 to 59"],
+    ["total-unit", "Duration.total: unit is required"],
+    ["total-relative", "Duration.total: years, months or weeks need a relativeTo date"],
+    ["duration-units", "Duration.round: smallestUnit or largestUnit is required"],
+    ["duration-relative", "Duration.round: years, months or weeks need a relativeTo date"],
+    ["duration-auto", "Duration.round: smallestUnit auto is not allowed here"],
+    ["zones", "ZonedDateTime.until: a largestUnit of a day or more needs both moments in one time zone"],
+  ]) {
+    const r = built.status === 0 ? spawnSync(exe, [which], { encoding: "utf8", env }) : null
+    check(
+      `std_temporal_options: ${which} raises "${message}"`,
+      r !== null && r.status !== 0 && r.stderr.includes(message),
+      r === null ? "the program did not build" : `exit ${r.status}\n${r.stdout}${r.stderr}`
     )
   }
 }

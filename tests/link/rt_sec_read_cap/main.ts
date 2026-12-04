@@ -23,8 +23,8 @@ export const main = (): number => {
   console.log(bytes === null ? "readFileBytesSync: null" : `readFileBytesSync: ${bytes.length} ${lastOf(bytes)}`);
   const text = readFileSyncOrNull(path);
   console.log(text === null ? "readFileSyncOrNull: null" : `readFileSyncOrNull: ${text.length}`);
-  // Last, because it is the reader that exits: `nish: cannot read <path>`, 1.
+  // readFileSync answers the errno, EFBIG (27).
   const sure = readFileSync(path);
-  console.log(`readFileSync: ${sure.length}`);
+  console.log(sure.isErr() ? `readFileSync: errno ${sure.error}` : `readFileSync: ${sure.value.length}`);
   return 0;
 };

@@ -1663,6 +1663,59 @@ const entropyResult = () =>
     why: "the program reads the Result crypto.getRandomValues now answers, which the reference refuses because its getRandomValues returns void and is a statement only",
   }))
 
+/** The changelog words of fallible-builtins' file stage: the file builtins answer a `Result` where they exited. */
+const FILE_BUILTINS_RESULT = "make readFileSync, writeFileSync and appendFileSync return a Result"
+const fileBuiltinsResult = () =>
+  [
+    "bench/cursor.ts",
+    "docs/cookbook/builtin-capabilities.ts",
+    "docs/cookbook/builtin-files.ts",
+    "docs/cookbook/builtin-nish-modules.ts",
+    "docs/cookbook/sandbox.ts",
+    "tests/cases/caps_fs_read.ts",
+    "tests/cases/caps_fs_write.ts",
+    "tests/cases/caps_generic.ts",
+    "tests/cases/cg_sec_exiting_runtime.ts",
+    "tests/cases/cg_sec_readdir_pass.ts",
+    "tests/cases/cg_sec_readdir_return.ts",
+    "tests/cases/io_create_exclusive.ts",
+    "tests/cases/io_files.ts",
+    "tests/cases/io_mkdir.ts",
+    "tests/cases/io_nish_import.ts",
+    "tests/cases/io_nish_import_global.ts",
+    "tests/cases/io_nish_rename.ts",
+    "tests/cases/io_readdir.ts",
+    "tests/cases/io_readdir_null.ts",
+    "tests/cases/io_rename.ts",
+    "tests/cases/io_streams.ts",
+    "tests/cases/io_unlink.ts",
+    "tests/cases/io_write_bytes.ts",
+    "tests/cases/io_write_file_mode.ts",
+    "tests/cases/mem_readdir_scope.ts",
+    "tests/cases/mem_return_array_readdir.ts",
+    "tests/cases/net_unix_fds.ts",
+    "tests/cases/net_unix_paths.ts",
+    "tests/cases/owner_checks.ts",
+    "tests/differential/corpus/io_missing_file.ts",
+    "tests/differential/corpus/io_roundtrip.ts",
+    "tests/link/break_settings/main.ts",
+    "tests/link/caps_dep_arg_granted/main.ts",
+    "tests/link/caps_package/main.ts",
+    "tests/link/crypto_pki_roots/main.ts",
+    "tests/link/net_fetch_async_https/main.ts",
+    "tests/link/net_fetch_async_https_flat/main.ts",
+    "tests/link/rt_sec_read_cap/main.ts",
+    "tests/link/sandbox_dep_exec_once_to/main.ts",
+    "tests/link/sandbox_dep_fs_scoped/main.ts",
+    "tests/link/sandbox_dep_fs_write_scoped/main.ts",
+    "tests/link/std_json_typed/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: FILE_BUILTINS_RESULT,
+    why: "the program reads the Result readFileSync, writeFileSync or appendFileSync now answers, which the reference refuses because its readFileSync answers a string and its writers return void and are statements only",
+  }))
+
 /** The changelog words of WP64 S2, the global `Temporal` bound to `nish/temporal`. */
 const TEMPORAL_GLOBAL = "the global Temporal bound to nish/temporal"
 const temporalGlobal = () =>
@@ -13893,6 +13946,10 @@ const EXIT_FACTS_DECLARED = Object.entries({
 /** The changelog words of hkdf-ascii-label, whose HKDF-Expand-Label refuses a label outside ASCII. */
 const HKDF_ASCII_LABEL = "refuse an HKDF-Expand-Label label outside ASCII"
 
+/** Why the seed refuses a program that declares an optional field with a default. */
+const OPTIONAL_DEFAULT_REFUSED =
+  "the program declares an optional field with a default, which the seed refuses (an optional field has no fixed slot there)"
+
 const DECLARED = [
   ...S14_DECLARED,
   ...LOOP_CARRIED_DECLARED,
@@ -16938,6 +16995,7 @@ const DECLARED = [
   ...targetFiles(),
   ...exportedBindings(),
   ...entropyResult(),
+  ...fileBuiltinsResult(),
   ...temporalGlobal(),
   {
     program: "tests/cases/cg_sec_element_store_moves.ts",
@@ -18128,6 +18186,56 @@ const DECLARED = [
     changelog: "the local time zone and Temporal.Now ISO functions",
     why: "the program imports `nish/temporal`, which gains ZonedDateTime and the Now functions (WP64 S3b, S3c), so it writes both tzif modules, the module's IR and the header gain the new exports, and main's IR declares their types",
   })),
+  // WP64 S4: an optional class field with a literal default is new, so the
+  // seed refuses the programs that declare one or use the global Temporal
+  // options bags, and `nish/temporal`'s new option classes move the types a
+  // Duration program's IR declares.
+  ...[
+    ["tests/cases/obj_lit_field_default.ts", OPTIONAL_DEFAULT_REFUSED],
+    ["docs/cookbook/cls-field-default.ts", OPTIONAL_DEFAULT_REFUSED],
+    [
+      "tests/link/temporal_global_until_options/main.ts",
+      "the program calls the global `Temporal`'s `until` with an options argument, which the seed refuses as outside the subset of Temporal it binds (and its `PlainDate` has no `with`)",
+    ],
+  ].map(([program, why]) => ({
+    program,
+    file: "exit",
+    changelog: "option bags for until, since, round, total and with",
+    why: `${why}, so only the candidate compiles it (WP64 S4)`,
+  })),
+  ...["tests/cases/obj_lit_field_default_bang.ts", "tests/cases/obj_lit_field_default_wide.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "option bags for until, since, round, total and with",
+    why: "the program reads an optional field with a default through the non-null assertion `!`, which the seed's parser does not know (it reads `!` as a syntax error), so only the candidate compiles it (WP64 S4)",
+  })),
+  ...["std_temporal_duration_min", "std_temporal_duration_min_ns", "std_temporal_hours_range"].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "main.ll",
+    changelog: "option bags for until, since, round, total and with",
+    why: "the program imports Duration from `nish/temporal`, whose round, total and with now take option classes (WP64 S4), so main's IR declares their struct types and the types after them are renumbered",
+  })),
+  // The programs that reach `nish/temporal` through the global `Temporal`,
+  // which the 0.55.0 seed compiles too: the module's methods take option
+  // classes, so its IR moves, and the program's header and IR declare the
+  // option and `*Like` classes ahead of the types they renumber.
+  ...[
+    ["docs/cookbook/builtin-temporal.ts", ["builtin-temporal.h", "builtin-temporal.ll", "temporal.ll"]],
+    ["tests/differential/corpus/temporal_global.ts", ["temporal_global.h", "temporal_global.ll", "temporal.ll"]],
+    ["tests/link/caps_temporal_now/main.ts", ["main.h", "temporal.ll"]],
+    ["tests/link/caps_temporal_zone/main.ts", ["main.h", "main.ll", "temporal.ll"]],
+    ["tests/link/temporal_global/main.ts", ["main.h", "main.ll", "temporal.ll"]],
+    ["tests/link/temporal_global_shadow/main.ts", ["main.h", "main.ll", "temporal.ll"]],
+  ].flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: "option bags for until, since, round, total and with",
+      why: file === "temporal.ll"
+        ? "the program reaches `nish/temporal` through the global `Temporal`, whose until, since, round, total and with now take option classes (WP64 S4), so the module's IR moves"
+        : "the program reaches `nish/temporal` through the global `Temporal`, whose until, since, round, total and with now take option classes (WP64 S4), so its header and IR declare the option and `*Like` classes and the types after them are renumbered",
+    }))
+  ),
   // WP28 C0: `nish.compat` and the `!nish.compat` metadata are new, so the
   // 0.39.0 seed refuses the key, reads no dependency's `nish` field, and
   // writes no dialect into the IR of a `--compat` build.
@@ -28426,6 +28534,18 @@ const DECLARED = [
     file: "hkdf.ll",
     changelog: HKDF_ASCII_LABEL,
     why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it; the program landed on main beside that change, which declared hkdf.ll only for the programs it knew",
+  },
+  {
+    program: "tests/link/std_bytes_write_window_proved/main.ts",
+    file: "exit",
+    changelog: "prove setU32LE's window under the same guard getU32LE passes",
+    why: "a builtin toU32 argument no longer drops the b.length >= 4 fact setU32LE's window is proven by, so --deny-panics builds what the seed refuses",
+  },
+  {
+    program: "tests/cases/file_size_large.ts",
+    file: "file_size_large.ll",
+    changelog: "prove setU32LE's window under the same guard getU32LE passes",
+    why: "the toI64(4) in fileReadAt's position argument no longer drops buf's literal length, so the window check before the read is proven and goes",
   },
 ]
 

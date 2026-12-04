@@ -62,7 +62,7 @@ const TOLERANCE = 3
 // and a dither, so a scene colour within 3 lands on another ink on another
 // rasteriser: at --time 40 the recorded grid (lavapipe on LLVM 20.1.2) was
 // 10 a channel from llvmpipe on LLVM 21.1.8 and from Metal in CI, which were
-// 9 apart, a margin of 2 docs/wp89-gfx.md §17 records as a risk. A grid
+// 9 apart, a margin of 2 docs/wp89-gfx.md §19 records as a risk. A grid
 // within 12 does not see a small shift of the inks (0.04 moves no cell past
 // 11), so the ink checks below read the frame's colours themselves.
 const PIXEL_TOLERANCE = 12

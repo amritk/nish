@@ -316,15 +316,15 @@ nish_str *nish_str_from_i64(int64_t v);
    symbol serves every unsigned width. */
 nish_str *nish_str_from_u64(uint64_t v);
 
-/* Process and file I/O (WP7). `nish_exit` never returns; the file functions
- * print a message to stderr and `_exit(1)` on a fatal error, the first panic
- * of a process only (`nish_panic_claim`).
+/* Process and file I/O (WP7). `nish_exit` never returns; `nish_read_file`,
+ * `nish_write_file` and `nish_append_file` answer 0 or a positive errno, which
+ * the builtin makes its `Result`, and never exit.
  *
  * Every function here that takes a path, a name or an argument vector refuses
  * one holding a NUL, answering as it answers a path that does not exist: the
  * kernel would read only the bytes before the NUL, which is a different path
  * from the one the program checked (docs/security/runtime.md, RT-3). A file
- * longer than 2^31 - 1 bytes is unreadable, as it is to `nish_read_file_or_null`
+ * longer than 2^31 - 1 bytes is unreadable (`EFBIG`), as it is to `nish_read_file_or_null`
  * and `nish_read_file_bytes` too, because no string or array may be longer
  * (RT-1). The two writers refuse a symbolic link as the last component of the
  * path rather than follow it (RT-4). Everything from here
@@ -335,11 +335,12 @@ nish_str *nish_str_from_u64(uint64_t v);
  * word, per process or — under `-DNISH_THREADS` — per thread. */
 double nish_random(void);
 void nish_exit(int32_t code);
-nish_str *nish_read_file(const nish_str *path);
-/* As above, but NULL instead of exiting when the file cannot be read. */
+/* 0 and the file in `*out`, or a positive errno and a null `*out`. */
+int32_t nish_read_file(const nish_str *path, nish_str **out);
+/* As above, but NULL where `nish_read_file` answers an errno. */
 nish_str *nish_read_file_or_null(const nish_str *path);
-void nish_write_file(const nish_str *path, const nish_str *data);
-void nish_append_file(const nish_str *path, const nish_str *data);
+int32_t nish_write_file(const nish_str *path, const nish_str *data);
+int32_t nish_append_file(const nish_str *path, const nish_str *data);
 
 /* ---- Arrays (WP4) -------------------------------------------------------
  * An Nish `T[]` (also spelled `Int32Array` / `Float64Array` /
@@ -564,7 +565,14 @@ void nish_argv_init(int32_t argc, char **argv);
  * (docs/security/json.md, JSON-13). A constructor the compiled module
  * registers fills it from `getentropy` before `main`, once per process, and
  * sets bit 0 of word 0 so a filled key is never all zero; nothing writes it
- * afterwards. A host must not change it while any table exists. */
+ * afterwards. A host must not change it while any table exists. An integer,
+ * `boolean` or enum key's hash uses a second key, `nish_int_hash_key`, which
+ * is not declared here: the compiled module defines it (linkonce_odr) and
+ * fills it the same way from its own constructor. When `getentropy` fails,
+ * either constructor calls `nish_panic` with "Map: the system's entropy
+ * source failed", which writes it to stderr and exits 1 before `main`.
+ * `--emit-panics` reports this as the `map-seed` site at the `hashKey` call
+ * in `std/collections.ts` (docs/LANGUAGE.md, "Panic sites"). */
 extern uint64_t nish_hash_key[2];
 
 /* ---- Directories and subprocesses (WP14 D4) -----------------------------

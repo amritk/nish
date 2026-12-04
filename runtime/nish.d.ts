@@ -1214,27 +1214,31 @@ declare function writeBytes(bytes: readonly u8[], off: i32, len: i32): i32;
  */
 declare function panic(message: string): never;
 /**
- * The whole file as one string; a path that cannot be read as one — missing, a
- * directory, a parent that cannot be searched — prints `nish: cannot read
- * <path>` to stderr and exits 1. A file longer than 2^31 - 1 bytes is one it
- * cannot read, in both number modes, as in Node. Paths are relative to the
- * working directory, and a NUL byte in `path` is refused as a missing path is.
- * A `wasm32` build has no file I/O and so no `readFileSync`.
+ * The whole file as one string, or the errno of the read that failed: `Err(2)`
+ * (ENOENT) for a missing path, `Err(13)` (EACCES), `Err(21)` (EISDIR) for a
+ * directory, `Err(20)` (ENOTDIR) for a parent that is not a directory. Never an
+ * exit and never a panic; a result the program drops is refused, so it
+ * handles the failure or passes it on with `.orReturn()`. A file longer than
+ * 2^31 - 1 bytes is one it cannot read (`Err(27)`, EFBIG), in both number
+ * modes. Paths are relative to the working directory, and a NUL byte in
+ * `path` is refused as a missing path is. Under Node and `--emit-ts` the
+ * answer is a Nish `Result` too, not the string Node's own call returns. A
+ * `wasm32` build has no file I/O and so no `readFileSync`.
  * Capability: fs.read.
  *
  * @param path the file to read.
- * @returns its contents.
+ * @returns `Ok` of its contents, or `Err` of a positive errno.
  */
-declare function readFileSync(path: string): string;
+declare function readFileSync(path: string): Result<string, i32>;
 /**
- * The same read, answering `null` for every path the other exits over: a
- * missing path, a directory, a parent that cannot be searched, a pipe with no
- * length to ask for. A program can therefore report the missing file itself and
- * carry on; the call subsumes an `existsSync` and has no time-of-check race.
- * The result is narrowed with `if (text !== null)` like any other nullable.
- * The 2^31 - 1 byte limit and the NUL rule of `readFileSync` apply.
- * Capability: fs.read.
+ * The same read, answering `null` for every path `readFileSync` answers an
+ * `Err` for: a missing path, a directory, a parent that cannot be searched, a
+ * pipe with no length to ask for. The call subsumes an `existsSync` and has no
+ * time-of-check race. The result is narrowed with `if (text !== null)` like
+ * any other nullable. The 2^31 - 1 byte limit and the NUL rule of
+ * `readFileSync` apply. Capability: fs.read.
  *
+ * @deprecated Use `readFileSync`, which answers a `Result` carrying the errno.
  * @param path the file to read.
  * @returns its contents, or `null`.
  */
@@ -1244,12 +1248,14 @@ declare function readFileSyncOrNull(path: string): string | null;
  * a byte of 0x80 or above and an invalid sequence all come back unchanged, and
  * `length` is the file's size — or `null` for exactly the paths
  * `readFileSyncOrNull` answers `null` for: missing, a directory, a parent that
- * cannot be searched. There is no exiting twin. The array is an ordinary arena
+ * cannot be searched. The array is an ordinary arena
  * `u8[]` with `length === capacity`, narrowed with `if (b !== null)`. A file
  * longer than 2^31 - 1 bytes is one it cannot read. A `wasm32` build has no file
  * I/O and so no `readFileBytesSync`. Under Node the answer is
  * `Array.from(fs.readFileSync(path))` or `null`. Capability: fs.read.
  *
+ * @deprecated Use `readFileSync`, which answers a `Result`; a native string
+ *   holds the file's bytes unchanged.
  * @param path the file to read.
  * @returns its bytes, or `null`.
  */
@@ -1305,34 +1311,40 @@ declare function fileSize(fd: i32): i64;
  */
 declare function fileClose(fd: i32): i32;
 /**
- * The file's contents replaced by `data`, created at 0644 when missing;
- * statement position. A symbolic link as the last component of the path is
- * refused rather than followed, natively and under Node alike (a Node
- * `writeFileSync` would follow it), and a path that cannot be written prints
- * `nish: cannot write <path>` and exits 1. The string's bytes are written as
- * they are. Capability: fs.write.
+ * The file's contents replaced by `data`, created at 0644 when missing. A
+ * symbolic link as the last component of the path is refused rather than
+ * followed, natively and under Node alike (a Node `writeFileSync` would follow
+ * it), with `Err(40)` (ELOOP). A path that cannot be written answers the
+ * errno: `Err(2)` (ENOENT) for a missing directory, `Err(13)` (EACCES),
+ * `Err(21)` (EISDIR). Never an exit and never a panic; a result the program
+ * drops is refused. The string's bytes are written as they are. Under Node
+ * and `--emit-ts` the answer is a Nish `Result` too, not Node's `undefined`.
+ * Capability: fs.write.
  *
  * @param path the file to write.
  * @param data its new contents.
+ * @returns `Ok()`, or `Err` of a positive errno.
  */
-declare function writeFileSync(path: string, data: string): void;
+declare function writeFileSync(path: string, data: string): Result<void, i32>;
 /**
- * `data` added at the end of the file, created at 0644 when missing; statement
- * position. A symbolic link as the last component is refused, as for
- * `writeFileSync`. Capability: fs.write.
+ * `data` added at the end of the file, created at 0644 when missing. A
+ * symbolic link as the last component is refused, and a failure answers its
+ * errno, as for `writeFileSync`. Capability: fs.write.
  *
  * @param path the file to extend.
  * @param data the text appended.
+ * @returns `Ok()`, or `Err` of a positive errno.
  */
-declare function appendFileSync(path: string, data: string): void;
+declare function appendFileSync(path: string, data: string): Result<void, i32>;
 /**
  * The file's contents replaced by `bytes`, created at 0644 when missing, the
  * array's bytes written as they are: `readFileBytesSync`'s other half. A
- * symbolic link as the last component is refused, as for `writeFileSync`. Where
- * `writeFileSync` exits, this answers, so a program can report the failure and
- * carry on. Never an exit and never a panic. A `wasm32` build refuses it.
+ * symbolic link as the last component is refused, as for `writeFileSync`.
+ * Never an exit and never a panic. A `wasm32` build refuses it.
  * Capability: fs.write.
  *
+ * @deprecated Use `writeFileSync`, which answers a `Result`; a native string
+ *   sends its bytes unchanged.
  * @param path the file to write.
  * @param bytes its new contents.
  * @returns the byte count (`bytes.length`), or a negative errno: `-2` ENOENT
@@ -1385,6 +1397,8 @@ declare function unlinkSync(path: string): i32;
  * and never a panic. A `wasm32` build refuses it, and a WASI build answers
  * `-ENOSYS`, as WASI has no file modes to set. Capability: fs.write.
  *
+ * @deprecated Use `writeFileSync`, which answers a `Result`. It writes at
+ *   0644, so set a narrower mode first some other way.
  * @param path the file to write.
  * @param data its new contents.
  * @param mode the file's mode, 0..0o777.
@@ -2827,11 +2841,11 @@ declare var crypto: {
  * Files and directories: read, write, rename, remove and list paths on the
  * host's file system.
  *
- *     import { readFileSyncOrNull, writeFileSyncMode, renameSync } from "nish:fs";
+ *     import { readFileSync, writeFileSync, renameSync } from "nish:fs";
  *
- *     const text = readFileSyncOrNull("config.json");
- *     if (text !== null) {
- *       if (writeFileSyncMode("token.tmp", text, 0o600) >= 0) renameSync("token.tmp", "token");
+ *     const text = readFileSync("config.json");
+ *     if (text.isOk()) {
+ *       if (writeFileSync("config.tmp", text.value).isOk()) renameSync("config.tmp", "config.bak");
  *     }
  *
  * Each export is the global of the same name, renamed: the compiler emits the
@@ -2839,6 +2853,8 @@ declare var crypto: {
  * The calls that answer an `i32` answer the same numbers under Node, where
  * `runtime/nish.mjs` turns the error Node throws into `-errno` from its `code`
  * (`ERR_INVALID_ARG_VALUE`, Node's refusal of a NUL in a path, is `-22`).
+ * `readFileSync`, `writeFileSync` and `appendFileSync` answer a `Result`
+ * instead, its `Err` the positive errno, on every host.
  *
  * A `wasm32` build has none of these, and a WASI build answers `-ENOSYS` from
  * the three that take a mode. Every negative errno is the platform's own,
@@ -2863,23 +2879,22 @@ declare var crypto: {
  */
 declare module "nish:fs" {
   /**
-   * Read the whole file as one arena string. A failure prints
-   * `nish: cannot read <path>` to stderr and exits 1; `readFileSyncOrNull` is
-   * the call that answers instead.
+   * Read the whole file as one arena string, or answer the errno of the read
+   * that failed (`Err(2)` for a missing path). Never an exit; a dropped
+   * result is refused.
    *
    * @param path The file to read.
-   * @returns The file's contents.
+   * @returns `Ok` of the file's contents, or `Err` of a positive errno.
    */
-  export function readFileSync(path: string): string;
+  export function readFileSync(path: string): Result<string, i32>;
   /**
-   * The same read as `readFileSync`, answering `null` where that call exits,
-   * so a program can report the missing file itself and carry on. `null` when
-   * the path cannot be read as a file: missing, a directory, a parent that
-   * cannot be searched, a pipe with no length to ask for. It subsumes an
-   * `existsSync` and has no time-of-check race; narrow the result with
-   * `if (text !== null)`. It answers `null` for exactly the paths
-   * `readFileSync` prints "cannot read" for.
+   * The same read as `readFileSync`, answering `null` where that call
+   * answers an `Err`: a missing path, a directory, a parent that cannot be
+   * searched, a pipe with no length to ask for. It subsumes an `existsSync`
+   * and has no time-of-check race; narrow the result with
+   * `if (text !== null)`.
    *
+   * @deprecated Use `readFileSync`, which answers a `Result` carrying the errno.
    * @param path The file to read.
    * @returns The file's contents, or `null` when it cannot be read as a file.
    */
@@ -2888,9 +2903,11 @@ declare module "nish:fs" {
    * The file's bytes, as they are on disk: nothing assumes UTF-8, so a zero
    * byte, a byte of `0x80` or above and an invalid sequence all come back
    * unchanged. The array is an ordinary arena `u8[]` whose `length` is the
-   * file's size and equals its capacity. There is no exiting twin. Under Node
-   * the answer is `Array.from(fs.readFileSync(path))` or `null`.
+   * file's size and equals its capacity. Under Node the answer is
+   * `Array.from(fs.readFileSync(path))` or `null`.
    *
+   * @deprecated Use `readFileSync`, which answers a `Result`; a native string
+   *   holds the file's bytes unchanged.
    * @param path The file to read.
    * @returns The bytes, or `null` for exactly the paths `readFileSyncOrNull`
    *   answers `null` for.
@@ -2939,29 +2956,33 @@ declare module "nish:fs" {
    */
   export function fileClose(fd: i32): i32;
   /**
-   * Create or truncate the file at mode `0644` and write `data`; a statement,
-   * not a value. A symbolic link as the last component of `path` is refused
-   * with `nish: cannot write <path>`, where Node follows it.
+   * Create or truncate the file at mode `0644` and write `data`. A symbolic
+   * link as the last component of `path` is refused with `Err(40)`, where Node
+   * follows it; any other failure answers its errno. A dropped result is
+   * refused.
    *
    * @param path The file to write.
    * @param data The bytes of the string, sent as they are.
+   * @returns `Ok()`, or `Err` of a positive errno.
    */
-  export function writeFileSync(path: string, data: string): void;
+  export function writeFileSync(path: string, data: string): Result<void, i32>;
   /**
-   * Create the file or append to it, and write `data`; a statement, not a
-   * value. A symbolic link as the last component of `path` is refused, as for
-   * `writeFileSync`.
+   * Create the file or append to it, and write `data`. A symbolic link as the
+   * last component of `path` is refused, and a failure answers its errno, as
+   * for `writeFileSync`.
    *
    * @param path The file to append to.
    * @param data The bytes of the string, sent as they are.
+   * @returns `Ok()`, or `Err` of a positive errno.
    */
-  export function appendFileSync(path: string, data: string): void;
+  export function appendFileSync(path: string, data: string): Result<void, i32>;
   /**
    * Create or truncate the file at mode `0644` and write the array's bytes as
    * they are: `readFileBytesSync`'s other half. A symbolic link as the last
-   * component is refused, as for `writeFileSync`. Where `writeFileSync` exits,
-   * this answers, and it never panics.
+   * component is refused, as for `writeFileSync`. It never panics.
    *
+   * @deprecated Use `writeFileSync`, which answers a `Result`; a native string
+   *   sends its bytes unchanged.
    * @param path The file to write.
    * @param bytes The bytes to write.
    * @returns `bytes.length`, or a negative errno: `-2` ENOENT for a missing
@@ -3010,6 +3031,8 @@ declare module "nish:fs" {
    * `renameSync` it over. A symbolic link as the last component is refused
    * with `-40` ELOOP, its target untouched. Never a panic.
    *
+   * @deprecated Use `writeFileSync`, which answers a `Result`. It writes at
+   *   0644, so set a narrower mode first some other way.
    * @param path The file to write.
    * @param data The bytes of the string, sent as they are.
    * @param mode The file's mode, `0..0o777`; the setuid, setgid and sticky
@@ -6838,10 +6861,11 @@ interface Set<T> {
  * `new Temporal.PlainTime(13, 5)`, `Temporal.Now.instant()` and a type written
  * `Temporal.PlainDate` are that module's functions and classes, so a program
  * that names them prints the same lines natively and under Node's own
- * `Temporal`. The subset is the ISO 8601 calendar with no time zones: each
- * method takes Temporal's defaults, and an options argument, a property bag or
- * a string where a `Temporal.Duration` or another value is taken is refused at
- * compile time with a message naming the spelling the subset has. A value out
+ * `Temporal`. The subset is the ISO 8601 calendar with no time zones: `until`,
+ * `since`, `round`, `total` and `with` take Temporal's options objects, and a
+ * property bag or a string where a `Temporal.Duration` or another value is
+ * taken is refused at compile time with a message naming the spelling the
+ * subset has. A value out
  * of range, or a string `from` cannot parse, panics with a message starting
  * `RangeError:`, as Temporal throws one.
  *
@@ -6860,6 +6884,71 @@ declare namespace Temporal {
      */
     function instant(): Instant;
   }
+
+  /** The options of `until` and `since`; a field left out keeps Temporal's default. */
+  interface DifferenceOptions {
+    /** The largest unit to answer in, `"year"` to `"nanosecond"`, or `"auto"` (the default) for the type's own. */
+    largestUnit?: string;
+    /** The smallest unit to answer in; the default is `"nanosecond"`. */
+    smallestUnit?: string;
+    /** The step `smallestUnit` rounds to, 1 (the default) or a divisor of the next unit up. */
+    roundingIncrement?: i32;
+    /** One of Temporal's nine rounding modes; the default is `"trunc"`. */
+    roundingMode?: string;
+  }
+
+  /** The options of `round`; `smallestUnit` (or, for a `Duration`, `largestUnit`) is required. */
+  interface RoundOptions {
+    /** The smallest unit to keep. */
+    smallestUnit?: string;
+    /** The largest unit a `Duration` balances up to. */
+    largestUnit?: string;
+    /** The step `smallestUnit` rounds to, 1 (the default) or a divisor of the next unit up. */
+    roundingIncrement?: i32;
+    /** One of Temporal's nine rounding modes; the default is `"halfExpand"`. */
+    roundingMode?: string;
+  }
+
+  /** The options of `Duration.total`. */
+  interface TotalOptions {
+    /** The unit to count in, `"day"` to `"nanosecond"`. */
+    unit: string;
+  }
+
+  /** How `with` treats a field out of range. */
+  interface AssignOptions {
+    /** `"constrain"` (the default) clamps the field; `"reject"` panics. */
+    overflow?: string;
+  }
+
+  /** The fields `PlainDate.with` replaces; one left out keeps this date's. */
+  interface PlainDateLike {
+    /** The year. */
+    year?: i32;
+    /** The month, 1 to 12. */
+    month?: i32;
+    /** The day of the month. */
+    day?: i32;
+  }
+
+  /** The fields `PlainTime.with` replaces; one left out keeps this time's. */
+  interface PlainTimeLike {
+    /** The hour, 0 to 23. */
+    hour?: i32;
+    /** The minute, 0 to 59. */
+    minute?: i32;
+    /** The second, 0 to 59. */
+    second?: i32;
+    /** The millisecond, 0 to 999. */
+    millisecond?: i32;
+    /** The microsecond, 0 to 999. */
+    microsecond?: i32;
+    /** The nanosecond, 0 to 999. */
+    nanosecond?: i32;
+  }
+
+  /** The fields `PlainDateTime.with` replaces; one left out keeps this date-time's. */
+  interface PlainDateTimeLike extends PlainDateLike, PlainTimeLike {}
 
   /** A calendar date in the ISO 8601 calendar, with no time and no time zone. */
   class PlainDate {
@@ -6943,15 +7032,24 @@ declare namespace Temporal {
     /**
      * The days from this date to `other`. Capability: none.
      * @param other The later date.
-     * @returns The difference, in days.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in days unless `options` names other units.
      */
-    until(other: PlainDate): Duration;
+    until(other: PlainDate, options?: DifferenceOptions): Duration;
     /**
      * The days from `other` to this date. Capability: none.
      * @param other The earlier date.
-     * @returns The difference, in days.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in days unless `options` names other units.
      */
-    since(other: PlainDate): Duration;
+    since(other: PlainDate, options?: DifferenceOptions): Duration;
+    /**
+     * This date with some fields replaced. Capability: none.
+     * @param fields The fields to replace.
+     * @param options `{ overflow: "reject" }` panics on a field out of range instead of constraining it.
+     * @returns The new date.
+     */
+    with(fields: PlainDateLike, options?: AssignOptions): PlainDate;
     /**
      * This date at a time of day. Capability: none.
      * @param time The time.
@@ -7028,15 +7126,30 @@ declare namespace Temporal {
     /**
      * The time from this one to `other`. Capability: none.
      * @param other The other time.
-     * @returns The difference, in hours and smaller units.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in hours and smaller units unless `options` names other units.
      */
-    until(other: PlainTime): Duration;
+    until(other: PlainTime, options?: DifferenceOptions): Duration;
     /**
      * The time from `other` to this one. Capability: none.
      * @param other The other time.
-     * @returns The difference, in hours and smaller units.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in hours and smaller units unless `options` names other units.
      */
-    since(other: PlainTime): Duration;
+    since(other: PlainTime, options?: DifferenceOptions): Duration;
+    /**
+     * This time rounded to `smallestUnit`. Capability: none.
+     * @param options The unit, increment and mode to round with.
+     * @returns The rounded time.
+     */
+    round(options: RoundOptions): PlainTime;
+    /**
+     * This time with some fields replaced. Capability: none.
+     * @param fields The fields to replace.
+     * @param options `{ overflow: "reject" }` panics on a field out of range instead of constraining it.
+     * @returns The new time.
+     */
+    with(fields: PlainTimeLike, options?: AssignOptions): PlainTime;
   }
 
   /** A calendar date and a wall-clock time, with no time zone. */
@@ -7165,15 +7278,30 @@ declare namespace Temporal {
     /**
      * The time from this date-time to `other`. Capability: none.
      * @param other The other date-time.
-     * @returns The difference, in days and smaller units.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in days and smaller units unless `options` names other units.
      */
-    until(other: PlainDateTime): Duration;
+    until(other: PlainDateTime, options?: DifferenceOptions): Duration;
     /**
      * The time from `other` to this date-time. Capability: none.
      * @param other The other date-time.
-     * @returns The difference, in days and smaller units.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in days and smaller units unless `options` names other units.
      */
-    since(other: PlainDateTime): Duration;
+    since(other: PlainDateTime, options?: DifferenceOptions): Duration;
+    /**
+     * This date-time rounded to `smallestUnit`. Capability: none.
+     * @param options The unit, increment and mode to round with.
+     * @returns The rounded date-time.
+     */
+    round(options: RoundOptions): PlainDateTime;
+    /**
+     * This date-time with some fields replaced. Capability: none.
+     * @param fields The fields to replace.
+     * @param options `{ overflow: "reject" }` panics on a field out of range instead of constraining it.
+     * @returns The new date-time.
+     */
+    with(fields: PlainDateTimeLike, options?: AssignOptions): PlainDateTime;
   }
 
   /** An amount of time in calendar and clock units, all of one sign. */
@@ -7276,6 +7404,18 @@ declare namespace Temporal {
      * @returns The difference, balanced up to its largest unit.
      */
     subtract(other: Duration): Duration;
+    /**
+     * This duration rounded and balanced, in days and smaller units. Capability: none.
+     * @param options The units, increment and mode to round with.
+     * @returns The rounded duration.
+     */
+    round(options: RoundOptions): Duration;
+    /**
+     * This duration as a count of one unit, day or smaller. Capability: none.
+     * @param options The unit to count in.
+     * @returns The count, with a fraction.
+     */
+    total(options: TotalOptions): f64;
   }
 
   /** An exact point in time, counted from the Unix epoch in nanoseconds. */
@@ -7340,14 +7480,22 @@ declare namespace Temporal {
     /**
      * The time from this instant to `other`. Capability: none.
      * @param other The other instant.
-     * @returns The difference, in seconds and smaller units.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in seconds and smaller units unless `options` names other units.
      */
-    until(other: Instant): Duration;
+    until(other: Instant, options?: DifferenceOptions): Duration;
     /**
      * The time from `other` to this instant. Capability: none.
      * @param other The other instant.
-     * @returns The difference, in seconds and smaller units.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in seconds and smaller units unless `options` names other units.
      */
-    since(other: Instant): Duration;
+    since(other: Instant, options?: DifferenceOptions): Duration;
+    /**
+     * This instant rounded to `smallestUnit`. Capability: none.
+     * @param options The unit, increment and mode to round with.
+     * @returns The rounded instant.
+     */
+    round(options: RoundOptions): Instant;
   }
 }
