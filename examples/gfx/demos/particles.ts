@@ -197,7 +197,7 @@ const DRAW_SPRITES: f64 = 1.0
 const IDS = new Int32Array(9)
 
 // The run's state, by the indices below.
-const STATE = new Float64Array(19)
+const STATE = new Float64Array(20)
 const COUNT: i32 = 0
 const CAP: i32 = 1
 const MODE: i32 = 2
@@ -223,6 +223,8 @@ const FRAME_MS: i32 = 16
 // The frame time and the period of `--frame-stall`, or 0 for none.
 const STALL_MS: i32 = 17
 const STALL_EVERY: i32 = 18
+// The draw's diagnostic probe, `--probe count` 1 or `--probe weight` 2.
+const PROBE: i32 = 19
 
 // The frame times of the automatic count's window, its settled frames in
 // order from 0.
@@ -246,7 +248,7 @@ const setup = (): void => {
   IDS[1] = gfxCompute(wgsl, "seed")
   IDS[2] = gfxCompute(wgsl, "step")
   IDS[3] = gfxCompute(wgsl, "attract")
-  IDS[4] = gfxShaderBlend(particleDrawWgsl(), GFX_FORMAT_SCENE, GFX_BLEND_ADD)
+  IDS[4] = gfxShaderBlend(particleDrawWgsl(toI32(STATE[PROBE])), GFX_FORMAT_SCENE, GFX_BLEND_ADD)
   const splat = particleSplatWgsl()
   IDS[6] = gfxCompute(splat, "clear")
   IDS[7] = gfxCompute(splat, "splat")
@@ -639,6 +641,12 @@ export const main = (): i32 => {
       return 2
     }
     STATE[FRAME_MS] = ms
+  }
+  const probe = flagValue(args, "--probe")
+  if (probe === "count") {
+    STATE[PROBE] = 1.0
+  } else if (probe === "weight") {
+    STATE[PROBE] = 2.0
   }
   const stallText = flagValue(args, "--frame-stall")
   if (stallText !== "") {

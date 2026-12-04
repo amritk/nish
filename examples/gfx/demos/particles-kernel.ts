@@ -596,8 +596,19 @@ struct Out {
  * is written a quarter step past k/255, not at it: k/255 times 255 can land
  * just under k, which a truncating conversion stores as k - 1 and a rounding
  * one as k, a step lost or kept per add. Inside the step both store k.
+ *
+ * A `probe` other than 0 is a diagnostic: 1 adds one step a fragment, so a
+ * pixel counts the dots drawn over it, and 2 adds the dot's falloff weight
+ * in sixteenths of a step, its colour left out.
  */
-export const particleDrawWgsl = (): string => `
+export const particleDrawWgsl = (probe: i32): string => {
+  let shade = "(round(in.colour * fall * 255.0) + 0.25) / 255.0"
+  if (probe === 1) {
+    shade = "vec3<f32>(1.25 / 255.0)"
+  } else if (probe === 2) {
+    shade = "vec3<f32>((round(fall * 16.0) + 0.25) / 255.0)"
+  }
+  return `
 struct Particle { pos: vec4<f32>, vel: vec4<f32> }
 @group(0) @binding(4) var<uniform> u: array<vec4<f32>, 4>;
 @group(0) @binding(6) var<storage, read> particles: array<Particle>;
@@ -624,6 +635,7 @@ ${PALETTE_WGSL}@vertex fn vs(@builtin(vertex_index) v: u32, @builtin(instance_in
 }
 @fragment fn fs(in: Out) -> @location(0) vec4<f32> {
   let fall = max(exp(-2.5 * dot(in.q, in.q)) - 0.082, 0.0);
-  return vec4<f32>((round(in.colour * fall * 255.0) + 0.25) / 255.0, 1.0);
+  return vec4<f32>(${shade}, 1.0);
 }
 `
+}

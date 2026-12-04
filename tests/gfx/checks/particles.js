@@ -443,6 +443,19 @@ const demoChecks = ({ check, skip, shown, nish, root, buildDir, prefix }) => {
       )
     }
   }
+  // A diagnostic, reverted before review: the sprites' attract grid drawn
+  // unstyled with each fragment adding one step (count) and its falloff in
+  // sixteenths of a step (weight), against lavapipe's grids.
+  for (const probe of ["count", "weight"]) {
+    const ran = run(
+      exe,
+      [...gridRun("sprites", SPRITES_COUNT, "attract"), "--style", "none", "--probe", probe],
+      120000
+    )
+    const got = ran.status === 0 ? gridOfRun(ran) : ""
+    const verdict = ran.status === 0 ? matchGrid(`particles-probe-${probe}-attract`, got, 0) : shown(ran)
+    console.log(`gfx probe ${probe}: ${verdict ?? "matches lavapipe's grid exactly"}\n${got}`)
+  }
   check(
     "gfx: the two modes of examples/gfx/demos/particles.ts read back as two different grids, and so do its two draws",
     grids["particles-attract"] !== grids["particles-flow"] &&
