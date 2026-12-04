@@ -14,6 +14,27 @@
 #   bash bench/http-server-ring/run.sh                          # 10k and 100k req/s, 5 rounds
 #   bash bench/http-server-ring/run.sh --quick                  # 1 round, 4 s windows
 #   bash bench/http-server-ring/run.sh --rates "10000" --rounds 3 --seconds 20
+#   bash bench/http-server-ring/run.sh --designs "ring ring-copy ring-batch ring-batch-copy" --batch "32 200"
+#
+# ring-batch and ring-batch-copy are ring with `HttpServerLimits.minEvents`
+# and `maxWaitUs` set to --batch's two figures (default "32 200"): a turn
+# gathers up to that many readiness events for at most that many
+# microseconds (`pollWaitBatchUs`). With --ref-compiler <nish> the same
+# server.ts is also built by that compiler, from its own package (runtime/
+# and std/ beside it), and designs ref and ref-batch run that build as ring
+# and ring-batch do: the way to set a change's runtime against another's in
+# one interleaved run. A batch design may carry its own figures as
+# `ring-batch@MIN/US` (or ref-batch@, ring-batch-copy@), so one run can set
+# several windows side by side; the label keeps the suffix.
+#
+# Every server runs with NISH_URING_STATS=1 and loadgen -s, so a ring design
+# prints its io_uring_enter count at both window edges; enters_req is their
+# difference over the window's answers (n/a on epoll, which has no ring).
+# sleeps_req is the servers' voluntary context switches over the window's
+# answers (/proc/<pid>/status), the times a server blocked in any wait:
+# io_uring_enter, poll(2) or epoll_wait. It is the one wake count that is
+# the same measure on every design and runtime: the pre-change runtime
+# waited out its batch slices in poll(2), which enters_req does not count.
 #
 # The load is loadgen.c here, a copy of bench/fd-limit/loadgen.c that sends
 # the route above and prints a mean (see its header). It counts a response
@@ -42,6 +63,8 @@ conns=1024
 slots=2048
 server_cpus=0
 designs="ring ring-copy epoll epoll-copy"
+batch="32 200"
+ref_compiler=""
 out="${TMPDIR:-/tmp}/http-server-ring"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -54,9 +77,11 @@ while [ $# -gt 0 ]; do
   --designs) designs="$2"; shift ;;
   --server-cpus) server_cpus="$2"; shift ;;
   --compiler) compiler_path="$2"; shift ;;
+  --batch) batch="$2"; shift ;;
+  --ref-compiler) ref_compiler="$2"; shift ;;
   --out) out="$2"; shift ;;
   *)
-    echo "usage: run.sh [--quick] [--rounds N] [--rates \"R ...\"] [--seconds S] [--warmup S] [--conns C] [--designs \"D ...\"] [--server-cpus LIST] [--compiler nish] [--out DIR]" >&2
+    echo "usage: run.sh [--quick] [--rounds N] [--rates \"R ...\"] [--seconds S] [--warmup S] [--conns C] [--designs \"D ...\"] [--server-cpus LIST] [--compiler nish] [--batch \"MIN US\"] [--ref-compiler nish] [--out DIR]" >&2
     exit 2
     ;;
   esac
@@ -92,6 +117,16 @@ nish_allow_panics "${compiler[@]}"
 "${compiler[@]}" ${allow_panics[@]+"${allow_panics[@]}"} "$root/bench/http-server-ring/server.ts" --link "$out/server" >/dev/null
 cp "$out/server" "$out/server-copy"
 cmp "$out/server" "$out/server-copy"
+if [ -n "$ref_compiler" ]; then
+  nish_compiler "$ref_compiler"
+  nish_allow_panics "${compiler[@]}"
+  "${compiler[@]}" ${allow_panics[@]+"${allow_panics[@]}"} "$root/bench/http-server-ring/server.ts" --link "$out/server-ref" >/dev/null
+fi
+read -r -a batch_args <<<"$batch"
+if [ "${#batch_args[@]}" -ne 2 ]; then
+  echo "run.sh: --batch takes two figures, minEvents and maxWaitUs: $batch" >&2
+  exit 2
+fi
 
 # Each run listens on a port of its own: a listener the last run closed may
 # still hold its port in TIME_WAIT.
@@ -102,16 +137,31 @@ trap cleanup EXIT
 
 # Starts design $1's server on a fresh port; sets pid and port.
 start() {
-  local bin="$out/server" ring=0
+  local bin="$out/server" ring=0 extra=() these=("${batch_args[@]}") base="$1"
   case "$1" in
+  *@*/*)
+    base="${1%@*}"
+    local spec="${1#*@}"
+    these=("${spec%/*}" "${spec#*/}")
+    ;;
+  esac
+  case "$base" in
   ring) ring=1 ;;
   ring-copy) bin="$out/server-copy" ring=1 ;;
+  ring-batch) ring=1 extra=("${these[@]}") ;;
+  ring-batch-copy) bin="$out/server-copy" ring=1 extra=("${these[@]}") ;;
+  ref) bin="$out/server-ref" ring=1 ;;
+  ref-batch) bin="$out/server-ref" ring=1 extra=("${these[@]}") ;;
   epoll) ;;
   epoll-copy) bin="$out/server-copy" ;;
   *) echo "run.sh: unknown design $1" >&2; exit 2 ;;
   esac
+  if [ ! -x "$bin" ]; then
+    echo "run.sh: design $1 needs --ref-compiler" >&2
+    exit 2
+  fi
   port=$((port + 1))
-  ${srv_pin[@]+"${srv_pin[@]}"} "$bin" "$port" "$slots" "$ring" >"$out/server.log" 2>&1 &
+  NISH_URING_STATS=1 ${srv_pin[@]+"${srv_pin[@]}"} "$bin" "$port" "$slots" "$ring" ${extra[@]+"${extra[@]}"} >"$out/server.log" 2>&1 &
   pid=$!
   for _ in $(seq 100); do
     if grep -q '^listening' "$out/server.log"; then break; fi
@@ -150,9 +200,12 @@ for round in $(seq "$rounds"); do
   for rate in $rates; do
     for design in "${order[@]}"; do
       start "$design"
-      line=$(${load_pin[@]+"${load_pin[@]}"} "$out/loadgen" -c "$conns" -r "$rate" -p "$port" -w "$warmup" -d "$seconds" -n "$pid" -b "$bytes" -l "$design")
+      line=$(${load_pin[@]+"${load_pin[@]}"} "$out/loadgen" -c "$conns" -r "$rate" -p "$port" -w "$warmup" -d "$seconds" -n "$pid" -b "$bytes" -l "$design" -s)
       stop
-      echo "round=$round rate=$rate $line" | tee -a "$results"
+      # The ring counters loadgen asked for at the window's two edges.
+      enters=$(grep '^uring-stats signal' "$out/server.log" | sed -n 's/.* enters=\([0-9]*\).*/\1/p' | tail -2 | tr '\n' ' ')
+      read -r e0 e1 <<<"$enters" || true
+      echo "round=$round rate=$rate $line enters=$(if [ -n "${e1:-}" ]; then echo $((e1 - e0)); else echo n/a; fi)" | tee -a "$results"
     done
   done
   # Rotate the order by one for the next round.
@@ -177,19 +230,28 @@ for (const rate of rates) {
   const by = {}
   for (const r of rows.filter((r) => r.rate === rate)) (by[r.label] ??= []).push(r)
   console.log(`\nrate ${rate} req/s`)
-  console.log("design      runs  rps_med   srv_us_med  p99_ms_med  mean_ms_med  max_ms_max  starved  lost  closed")
+  console.log("design               runs  rps_med   srv_us_med  enters_req  sleeps_req  p50_ms_med  p99_ms_med  mean_ms_med  max_ms_max  starved  lost  closed")
   const med = {}
   for (const [d, rs] of Object.entries(by)) {
     const m = (k) => median(rs.map((r) => Number(r[k])))
+    const er = median(rs.map((r) => Number(r.enters) / Number(r.answered)))
     med[d] = { srv: m("srv_us"), p99: m("p99_ms"), mean: m("mean_ms") }
     const sum = (k) => rs.reduce((a, r) => a + Number(r[k]), 0)
     const mx = Math.max(...rs.map((r) => Number(r.max_ms)))
-    console.log(`${d.padEnd(11)} ${String(rs.length).padStart(4)}  ${m("rps").toFixed(0).padStart(7)}  ${med[d].srv.toFixed(2).padStart(10)}  ${med[d].p99.toFixed(3).padStart(10)}  ${med[d].mean.toFixed(3).padStart(11)}  ${mx.toFixed(3).padStart(10)}  ${String(sum("starved")).padStart(7)}  ${String(sum("lat_lost")).padStart(4)}  ${String(sum("closed")).padStart(6)}`)
+    const ers = Number.isFinite(er) ? er.toFixed(3) : "n/a"
+    console.log(`${d.padEnd(20)} ${String(rs.length).padStart(4)}  ${m("rps").toFixed(0).padStart(7)}  ${med[d].srv.toFixed(2).padStart(10)}  ${ers.padStart(10)}  ${m("sleeps_req").toFixed(3).padStart(10)}  ${m("p50_ms").toFixed(3).padStart(10)}  ${med[d].p99.toFixed(3).padStart(10)}  ${med[d].mean.toFixed(3).padStart(11)}  ${mx.toFixed(3).padStart(10)}  ${String(sum("starved")).padStart(7)}  ${String(sum("lat_lost")).padStart(4)}  ${String(sum("closed")).padStart(6)}`)
   }
   const pct = (a, b) => `${(((a - b) / b) * 100).toFixed(1)}%`
-  for (const [d, c] of [["ring", "ring-copy"], ["epoll", "epoll-copy"]]) {
+  for (const [d, c] of [["ring", "ring-copy"], ["ring-batch", "ring-batch-copy"], ["epoll", "epoll-copy"]]) {
     if (med[d] && med[c]) console.log(`band ${d} vs ${c}: srv_us ${pct(med[c].srv, med[d].srv)}, p99 ${pct(med[c].p99, med[d].p99)}, mean ${pct(med[c].mean, med[d].mean)}`)
   }
-  if (med.ring && med.epoll) console.log(`ring vs epoll: srv_us ${pct(med.ring.srv, med.epoll.srv)}, p99 ${pct(med.ring.p99, med.epoll.p99)}, mean ${pct(med.ring.mean, med.epoll.mean)}`)
+  // A suffixed batch design is set against ring and against the reference
+  // runtime at the same window.
+  const pairs = [["ring", "epoll"], ["ring-batch", "ring"], ["ref-batch", "ref"], ["ring-batch", "ref-batch"]]
+  for (const d of Object.keys(med).filter((d) => d.startsWith("ring-batch@")))
+    pairs.push([d, "ring"], [d, d.replace("ring-batch@", "ref-batch@")])
+  for (const [a, b] of pairs) {
+    if (med[a] && med[b]) console.log(`${a} vs ${b}: srv_us ${pct(med[a].srv, med[b].srv)}, p99 ${pct(med[a].p99, med[b].p99)}, mean ${pct(med[a].mean, med[b].mean)}`)
+  }
 }
 EOF

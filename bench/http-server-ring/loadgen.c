@@ -54,9 +54,14 @@
  * out. Slab and TCP pages are the box's, so they count both ends of every
  * loopback connection.
  *
+ * With -s it sends each server pid SIGUSR1 just after each window edge is
+ * set, so a server run with NISH_URING_STATS=1 prints its ring counters
+ * (`uring-stats signal ... enters=`) at both edges, and their difference is
+ * the window's io_uring_enter calls (run.sh divides it by the answers).
+ *
  * Usage: loadgen -c <conns> -r <req/s> -p <port> -w <warmup s> -d <seconds>
  *                -n <server pid,pid,...> [-t <think s>] [-P <client processes>]
- *                [-l <label>] [-i <idle s>] -b <response bytes> */
+ *                [-l <label>] [-i <idle s>] [-s] -b <response bytes> */
 #define _GNU_SOURCE
 #include "common.h"
 
@@ -323,7 +328,7 @@ static void child(int k, long n, double rate, double think, int port) {
 
 struct sample {
   double t;
-  long ticks_user, ticks_sys, responses;
+  long ticks_user, ticks_sys, responses, sleeps;
   long long box_busy, box_softirq;
 };
 
@@ -425,15 +430,19 @@ static void take(struct sample *s, double t, const int *pids, int npids, int nch
   box_ticks(&s->box_busy, &s->box_softirq);
   s->responses = 0;
   for (int k = 0; k < nchild; k++) s->responses += sh->responses[k];
+  /* Each time a server blocked, in any wait (io_uring_enter, poll(2),
+     epoll_wait), whatever the runtime counts as an enter. */
+  s->sleeps = 0;
+  for (int i = 0; i < npids; i++) s->sleeps += status_kb(pids[i], "status", "voluntary_ctxt_switches:");
 }
 
 int main(int argc, char **argv) {
   long conns = 1000;
   double rate = 20000, warmup = 3, seconds = 10, think = 0, idle = 0;
-  int port = 8080, nchild = 0, npids = 0, opt;
+  int port = 8080, nchild = 0, npids = 0, opt, stats = 0;
   int pids[MAX_PIDS];
   const char *label = "run";
-  while ((opt = getopt(argc, argv, "c:r:p:w:d:n:P:l:t:i:b:")) != -1) {
+  while ((opt = getopt(argc, argv, "c:r:p:w:d:n:P:l:t:i:b:s")) != -1) {
     switch (opt) {
     case 'c': conns = atol(optarg); break;
     case 'r': rate = atof(optarg); break;
@@ -445,11 +454,12 @@ int main(int argc, char **argv) {
     case 't': think = atof(optarg); break;
     case 'i': idle = atof(optarg); break;
     case 'b': response_len = atol(optarg); break;
+    case 's': stats = 1; break;
     case 'n':
       for (char *t = strtok(optarg, ","); t && npids < MAX_PIDS; t = strtok(NULL, ",")) pids[npids++] = atoi(t);
       break;
     default:
-      fprintf(stderr, "usage: loadgen -c conns -r rate -p port -w warmup -d seconds -n pids [-t think] [-P procs] [-l label] [-i idle] -b bytes\n");
+      fprintf(stderr, "usage: loadgen -c conns -r rate -p port -w warmup -d seconds -n pids [-t think] [-P procs] [-l label] [-i idle] [-s] -b bytes\n");
       return 2;
     }
   }
@@ -516,9 +526,13 @@ int main(int argc, char **argv) {
    * the window and its count of answers, or in neither. */
   sh->win_lo = now();
   take(&a, sh->win_lo, pids, npids, nchild);
+  if (stats)
+    for (int i = 0; i < npids; i++) kill(pids[i], SIGUSR1);
   usleep((useconds_t)(seconds * 1e6));
   sh->win_hi = now();
   take(&b, sh->win_hi, pids, npids, nchild);
+  if (stats)
+    for (int i = 0; i < npids; i++) kill(pids[i], SIGUSR1);
 
   long rss = 0, pss = 0, fds = 0;
   for (int i = 0; i < npids; i++) {
@@ -607,10 +621,10 @@ int main(int argc, char **argv) {
   printf("label=%s conns=%ld up=%ld failed=%ld clients=%d connect_s=%.1f rps=%.0f srv_us=%.2f srv_user_us=%.2f "
          "srv_sys_us=%.2f box_us=%.2f softirq_us=%.2f srv_rss_mb=%.1f srv_pss_mb=%.1f srv_fds=%ld mem_used_mb=%ld "
          "tcp_mem_mb=%ld starved=%ld sent=%ld think_s=%.2f p50_ms=%s mean_ms=%s p99_ms=%s p999_ms=%s max_ms=%s "
-         "lat_n=%ld lat_lost=%ld send_failed=%ld closed=%ld win_lo=%.3f win_hi=%.3f\n",
+         "lat_n=%ld lat_lost=%ld send_failed=%ld closed=%ld answered=%.0f sleeps_req=%.3f win_lo=%.3f win_hi=%.3f\n",
          label, conns, up, failed, nchild, connect_s, req / dt, us_user + us_sys, us_user, us_sys, box_us, si_us,
          (double)rss / 1024, (double)pss / 1024, fds, used_mb, tcp_mb, starved, sent, think, ps[0], mean, ps[1], ps[2], ps[3],
-         lat_n, lat_lost, send_failed, closed, sh->win_lo, sh->win_hi);
+         lat_n, lat_lost, send_failed, closed, req, (double)(b.sleeps - a.sleeps) / req, sh->win_lo, sh->win_hi);
   if (idle > 0) {
     printf("label=%s conns=%ld up=%ld idle_s=%.1f base_rss_kb=%ld base_pss_kb=%ld base_slab_kb=%ld base_tcp_pages=%ld "
            "idle_rss_kb=%ld idle_pss_kb=%ld idle_slab_kb=%ld idle_tcp_pages=%ld\n",

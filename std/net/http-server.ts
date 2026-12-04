@@ -138,7 +138,16 @@ import { TlsServerConfig } from "nish/net/tls"
 import { TLS_RECORD_DONE, TLS_RECORD_SIGN } from "nish/net/tls/record-server"
 import { TLS_TCP_POOL_FULL } from "nish/net/tls-tcp"
 import { URL_DECODE_ALLOW_NUL, URL_DECODE_ERR_SPACE, URL_DECODE_FORM, percentDecode } from "nish/net/url"
-import { netLocalPort, pollAdd, pollCreate, pollModify, pollRemove, pollWait, udpRecvFrom } from "nish:net"
+import {
+  netLocalPort,
+  pollAdd,
+  pollCreate,
+  pollModify,
+  pollRemove,
+  pollWait,
+  pollWaitBatchUs,
+  udpRecvFrom,
+} from "nish:net"
 import { netClose, netRead, tcpAccept } from "nish:net"
 import { Secret } from "nish:secret"
 
@@ -235,6 +244,24 @@ export class HttpServerLimits {
   altSvcPort: i32 = 0
   /** The most readiness events one `wait` takes. */
   maxEvents: i32 = 256
+  /**
+   * How many readiness events a `wait` gathers once the first is ready,
+   * when `maxWaitUs` is above 0: on a loop of io_uring slots
+   * (`tcpListenFlags` flag 8) the turn returns when this many are ready or
+   * `maxWaitUs` has passed, whichever is first (`pollWaitBatchUs`), so a
+   * busy server pays one wait for many requests. 1, the default, returns at
+   * the first, as `pollWait` does. A turn with requests already queued, and
+   * a loop on descriptors, never waits for a batch. 1 to 65536; past
+   * `maxEvents` it gathers `maxEvents`.
+   */
+  minEvents: i32 = 1
+  /**
+   * Microseconds a `wait` holds a short batch open for `minEvents`, counted
+   * from the first ready event: the most latency batching adds to a request
+   * while the server is not busy enough to fill one. 0, the default, never
+   * waits. 0 to 1,000,000.
+   */
+  maxWaitUs: i32 = 0
   /** Bytes in the JSON scratch buffer. At least 256. */
   jsonBytes: i32 = 65536
 }
@@ -1172,6 +1199,10 @@ export class HttpServer {
   /** The cleartext HTTP/2 listener, -1 until `listenH2c`. */
   private h2cFd: i32 = -1
   private prefaceTimeout: i32 = 0
+  /** `HttpServerLimits.minEvents`: a turn's batch, with `maxWaitUs` above 0. */
+  private minEvents: i32 = 1
+  /** `HttpServerLimits.maxWaitUs`: how long a turn holds a short batch open, in microseconds. */
+  private maxWaitUs: i32 = 0
   private perConnection3: i32 = 1
   /** The HTTP/3 listener's UDP socket, or -1. */
   private h3Fd: i32 = -1
@@ -1201,6 +1232,8 @@ export class HttpServer {
     httpServerLimit("altSvcMaxAge", limits.altSvcMaxAge, 0, 2147483647)
     httpServerLimit("altSvcPort", limits.altSvcPort, 0, 65535)
     httpServerLimit("maxEvents", limits.maxEvents, 1, 65536)
+    httpServerLimit("minEvents", limits.minEvents, 1, 65536)
+    httpServerLimit("maxWaitUs", limits.maxWaitUs, 0, 1000000)
     httpServerLimit("jsonBytes", limits.jsonBytes, 256, HTTP_SERVER_MAX_BODY)
     this.router = router
     this.maxBody = limits.maxBody
@@ -1212,6 +1245,8 @@ export class HttpServer {
     this.bodyTimeout = toI64(limits.bodyTimeout) * HTTP_SERVER_NANOS_PER_MS
     this.idleTimeout = toI64(limits.idleTimeout) * HTTP_SERVER_NANOS_PER_MS
     this.prefaceTimeout = limits.prefaceTimeout
+    this.minEvents = limits.minEvents
+    this.maxWaitUs = limits.maxWaitUs
     this.requests = []
     this.free = []
     for (let k: i32 = 0; k < limits.requests; k++) {
@@ -1680,7 +1715,11 @@ export class HttpServer {
       }
     }
     timeout = this.sweepCap(now, timeout)
-    const n: i32 = pollWait(this.loop, this.readyFds, timeout)
+    // A turn with work in hand (timeout 0) takes what is ready and goes.
+    const n: i32 =
+      this.minEvents > 1 && this.maxWaitUs > 0 && timeout !== 0
+        ? pollWaitBatchUs(this.loop, this.readyFds, timeout, this.minEvents, this.maxWaitUs)
+        : pollWait(this.loop, this.readyFds, timeout)
     now = monotonicNanos()
     this.turnAt = now
     this.h3Readable = false
