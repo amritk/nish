@@ -667,7 +667,8 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * +173 (a ring step before its poll(2) fallback, inlined into `nr_poll_wait_batch`),
  * `nr_now_us` 49, the `pollWaitBatch` and `pollWaitBatchUs` entry points 15 and 8,
  * `nr_poll_wait` +31 for the wait's bound in microseconds. Raised to the next 256-byte
- * boundary, leaving 183.
+ * boundary, leaving 183. After the merge with `main`'s parked-recv FIFO the unit
+ * measures 13,942 (the same budget, leaving 138).
  */
 const NET_TEXT_BUDGET = 14080
 /**
@@ -1031,11 +1032,11 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * rings and the longest's peak; `ur_make_ring` +7; `ur_arm` -31 and `ur_service` -12, the
  * re-arm-all path they no longer take. It stays in this unit, where the rings live. The
  * budget is the next 256-byte boundary, leaving 100.
- * **@@MEASURE@@ bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 10,757 before, once
+ * **11,248 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 11,164 on `main` before, once
  * `nish_uring_wait_direct` takes `min_complete` capped by the CQ and its bound in
  * microseconds, raised to the caller's step only on a single ring with no watch and no
  * accept back-off (NURING-62): `nish_uring_wait_direct` +84. The budget is unchanged,
- * leaving 167.
+ * leaving 16.
  */
 const RUNTIME_URING_TEXT_BUDGET = 11264
 /**

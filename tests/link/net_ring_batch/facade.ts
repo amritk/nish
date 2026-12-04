@@ -72,6 +72,13 @@ const spelled = (text: string): string => {
   return out
 }
 
+/** `text` without its `Date` header's value, which moves with the clock. */
+const undated = (text: string): string => {
+  const at: i32 = text.indexOf("Date: ")
+  const end: i32 = at < 0 ? -1 : text.indexOf("\r\n", at)
+  return at < 0 || end < 0 ? text : text.substring(0, at) + text.substring(end)
+}
+
 /** Sends `c`'s request once its socket takes it, and reads what has come. */
 const step = (c: Client, request: u8[], buf: u8[]): void => {
   if (!c.sent) {
@@ -181,7 +188,7 @@ const serve = (batched: boolean): i32 => {
   }
   let same: boolean = true
   for (const c of clients) {
-    same = same && c.done && c.got === clients[0].got
+    same = same && c.done && undated(c.got) === undated(clients[0].got)
   }
   if (answered < CLIENTS || !same) {
     console.log(`${answered} of ${CLIENTS} answered, answers identical: ${same}`)
