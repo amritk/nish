@@ -13,16 +13,16 @@ stages:
     todos:
       - id: gap-root-cause
         content: Find which pass drops the proof under --link for jsonHex4, jsonTokDigitsExceed and bytesUtf8End — see Prove under --link what the open-world build proves
-        status: pending
+        status: completed
       - id: gap-fix
         content: Fix the cause in src/ranges.ts, src/visibility.ts or src/bounds.ts so a closed-world entry is never weaker than the open-world one — see Prove under --link what the open-world build proves
-        status: pending
+        status: completed
       - id: gap-check
         content: Add a tests/run.js check that builds the jsonField one-liner and the downstream-report program both ways and fails on a site proven open-world and open closed-world — see Tests
-        status: pending
+        status: completed
       - id: gap-known
         content: Drop the 15 unowned entries from tests/downstream-report/known.json — see Prove under --link what the open-world build proves
-        status: pending
+        status: completed
   - id: closed-world-measure
     title: Measure std panics under a closed-world link
     goal: std-panics counts each module's sites under --link as well as without it, and AEAD-5 and every doc comment that claims a full discharge state the mode they were measured in
@@ -32,13 +32,13 @@ stages:
     todos:
       - id: measure-pass
         content: Add a closed-world pass to the std-panics section of tests/run.js and its ceiling to tests/std-panics.json — see Measure std panics under a closed-world link
-        status: pending
+        status: completed
       - id: measure-chacha
         content: Reproduce vector's five std/crypto/chacha20poly1305.ts sites under --link, or record them as unreproduced in docs/security/crypto-aead.md — see Measure std panics under a closed-world link
-        status: pending
+        status: completed
       - id: measure-records
         content: Correct AEAD-5 in docs/security/crypto-aead.md, its docs/security/README.md row and the chacha20Poly1305TagMatch doc comment to name the build mode — see Measure std panics under a closed-world link
-        status: pending
+        status: completed
   - id: downstream-acceptance
     issue: 2513
     title: Close the std-panics-downstream acceptance follow-up
@@ -48,18 +48,18 @@ stages:
     todos:
       - id: accept-c1
         content: Re-check criterion 1 against main once closed-world-gap lands — see Close the std-panics-downstream acceptance follow-up
-        status: pending
+        status: completed
       - id: accept-c3-c5
         content: 'Record criteria 3 and 5 as met on #2513 with the owner''s rulings — see Close the std-panics-downstream acceptance follow-up'
-        status: pending
+        status: completed
       - id: accept-c6
         content: 'Name the copyBytes, checksumWindow and zlibWindow contracts on #2500 and record criterion 6 as met — see Close the std-panics-downstream acceptance follow-up'
-        status: pending
+        status: completed
   - id: setu32le-window
     issue: 2515
     title: Prove setU32LE's window under the same guard getU32LE passes
     goal: A setU32LE call under b.length >= 4 at offset 0 compiles with --deny-panics, as the matching getU32LE call does
-    verification: node tests/run.js bounds && node tests/run.js link && node tests/run.js downstream-report && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance
+    verification: node tests/run.js bounds && node tests/run.js link && node tests/run.js downstream-report && node tests/run.js std-panics && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/self/goldens.js && NISH=build/nish bash docs/cookbook/regen.sh --check && node tests/nish-cmp.js && node bench/run.mjs --instructions --check
     todos:
       - id: setu32le-prove
         content: Teach src/bounds.ts to discharge the setU32LE window the getU32LE window already discharges — see Prove setU32LE's window under the same guard getU32LE passes
@@ -73,7 +73,8 @@ stages:
   - id: residual-sites
     title: Prove or remove the threads.ts and serve.ts sites left from WP80
     goal: The unproven sites WP80's acceptance pass left in std/threads.ts and std/net/serve.ts are proven, answered as a code or Result, or each named with its owning issue
-    verification: node tests/run.js std-panics && node tests/run.js bounds && node tests/run.js link && npm run check && npm run lint && node bench/run.mjs --instructions --check
+    after: [setu32le-window]
+    verification: node tests/run.js std-panics && node tests/run.js bounds && node tests/run.js link && node tests/run.js downstream-report && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/security-scope.mjs && node scripts/gen-reference.mjs --check && node tests/self/goldens.js && NISH=build/nish bash docs/cookbook/regen.sh --check && node tests/nish-cmp.js && node bench/run.mjs --instructions --check
     issue: 2643
     todos:
       - id: residual-recount
@@ -139,6 +140,8 @@ The stage closes #2513 when every row is recorded.
 
 ## Prove setU32LE's window under the same guard getU32LE passes
 
+**Owns:** `src/**`, `tests/link/**`, `tests/downstream-report/**`, `tests/run.js`, `tests/std-panics.json`, `tests/nish-cmp.js`, `bench/instructions.json`, `docs/LANGUAGE.md`, `docs/guide/**`, `docs/wp*.md`, `docs/MASTER_PLAN.md` (generated, regenerated only: `tests/self/goldens/checked/**`, `tests/differential/**`, `tests/cases/*.ll`, `docs/IR_COOKBOOK.md`, `docs/reference/**` and its `scalar.config.json` routes, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `tests/emit-ts/**/*.expected.ts`). No `std/` file: the fix is the prover's.
+
 From #2515. Under `if (b.length >= 4)`, `getU32LE(b, 0)` compiles with `--deny-panics` and `setU32LE(b, 0, v)` is refused with NL2457, though both guard the same four-byte window with `bytesWindow` ([`std/bytes.ts`](../../std/bytes.ts), `getU32LE` and `setU32LE`). The difference is in how [`src/bounds.ts`](../../src/bounds.ts) carries the caller's guard into the call for a `void` writer; find it and close it, without raising any `bench/instructions.json` row.
 
 - A `tests/link` positive: the guarded `setU32LE(b, 0, v)` builds with `--link exe --deny-panics`.
@@ -148,6 +151,12 @@ From #2515. Under `if (b.length >= 4)`, `getU32LE(b, 0)` compiles with `--deny-p
 Done when both cases pass and the workaround is gone.
 
 ## Prove or remove the threads.ts and serve.ts sites left from WP80
+
+**Owns:** `std/threads.ts`, `std/net/serve.ts`, `src/**`, `tests/link/**`, `tests/cases/**`, `tests/postgres/serve-pool.ts`, `tests/fix/**`, `tests/downstream-report/**`, `bench/**`, `examples/**`, `docs/cookbook/**`, `tests/run.js`, `tests/std-panics.json`, `tests/nish-cmp.js`, `bench/instructions.json`, `docs/security/serve.md`, `docs/security/async.md`, `docs/security/README.md`, `docs/LANGUAGE.md`, `docs/guide/**`, `docs/wp*.md`, `docs/MASTER_PLAN.md` (generated, regenerated only: `tests/self/goldens/checked/**`, `tests/differential/**`, `tests/cases/*.ll`, `docs/IR_COOKBOOK.md`, `docs/reference/**` and its `scalar.config.json` routes, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `tests/emit-ts/**/*.expected.ts`). The callers listed are every importer of `nish/net/serve` outside `std/` on 2026-12-04, for a function whose panic becomes a `Result`.
+
+`std/threads.ts` keeps its exported signatures: its explicit panics are not this stage's (the contract-shaped `dstTooShort` and `slotOutOfRange` and its fault sites wait for WP96, #2500 to #2502; `scopeWithStack` is #2589's `thread-start-result`), and `std/crypto/bcrypt-batch.ts` imports it, a sensitive path no stage owns. A site that cannot go without changing a `threads.ts` signature is named in #2643 with a new issue that owns it.
+
+Starts after `setu32le-window` merges: both teach `src/bounds.ts`, so the two stages run one after the other, not side by side.
 
 From the WP80 acceptance pass on #2204. Its C2 table left two modules with sites no open stage owns: [`std/threads.ts`](../../std/threads.ts) (index sites on atomic element methods, plus fault, overflow and panic sites) and [`std/net/serve.ts`](../../std/net/serve.ts) (slice and panic sites). Counts move with every merge, so recount first with `--emit-panics` on main and write the per-site table into this stage's issue.
 
@@ -177,9 +186,23 @@ Each stage's `verification` line; the first stage's is the `src/` set from `CLAU
 
 Derived from the goals above, not given separately.
 
+### Run 1 (closed-world-gap, closed-world-measure, downstream-acceptance)
+
+Met or ruled on `main`; recorded on #2534 and #2549.
+
 1. `nish tests/downstream-report/main.ts --link exe --emit-panics` reports no `std/json.ts` or `std/json-tokenizer.ts` site, and `tests/downstream-report/known.json` holds only #2493's entries.
 2. The one-line `jsonField` program builds with `--link exe --deny-panics` and exits 0; for it and for `tests/downstream-report/main.ts`, no site is proven in the open-world build and open in the `--link` build.
 3. `node tests/run.js std-panics` counts each module's sites under `--link` as well as without it, against a ceiling in `tests/std-panics.json`, and fails when a site is added to either count.
 4. AEAD-5, its `docs/security/README.md` row and the `chacha20Poly1305TagMatch` doc comment name the build mode their count was taken in; vector's five `chacha20poly1305.ts` sites are either reproduced and fixed, or recorded as an open, unreproduced finding.
 5. No `bench/instructions.json` row rises, and `src/` gains no NL9007 warning.
 6. Each of #2513's criteria 1, 3, 5 and 6 is met or carries its ruling on #2513, #2500 names `copyBytes`, `checksumWindow` and `zlibWindow`, and #2513 is closed.
+
+### Run 2 (setu32le-window, residual-sites)
+
+1. Under `if (b.length >= 4)`, a program whose only std call is `setU32LE(b, 0, v)` builds with `--link exe --deny-panics`, exits 0 and reports no NL2457, as the same program calling `getU32LE(b, 0)` does.
+2. Under the same guard, `setU32LE(b, 1, v)` is still refused at build time, and a `tests/link` negative pins that refusal.
+3. `tests/downstream-report/main.ts` calls `setU32LE` directly with no `trySetU32LE` workaround, and `node tests/run.js downstream-report` passes on `main`.
+4. On `main`, `--emit-panics` lists no site in `std/threads.ts` or `std/net/serve.ts`, in an open-world build or a `--link` build, that #2643 does not name with its owning issue, and #2643 holds the per-site table.
+5. No site left those two files by becoming `misuse` or a new `kept` entry: each went by a proof, a compile-time contract or type, or a `Result` (or the module's existing code, `null` or `false`), per the 2026-11-29 panic policy on #2204; their `tests/std-panics.json` ceilings, open-world and `closedWorld`, equal the new counts.
+6. No `bench/instructions.json` row rises, and `src/` gains no NL9007 warning.
+7. A `std/net/serve.ts` or `std/threads.ts` export whose failure now answers a `Result` or code says so in its doc comment and in its `docs/guide/` page, and `docs/security/serve.md` records the change with the check that fails without it.
