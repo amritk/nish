@@ -8,7 +8,8 @@ sndbuf doubled 1
 quickack on: set
 quickack off: 0
 option 0: -22
-option 6: -22
+reserve on a connection: -95
+option 7: -22
 option -1: -22
 closed: -9
 pipe: -88

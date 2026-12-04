@@ -12325,6 +12325,19 @@ const cursorStepRowid = (why, filesByProgram) =>
     files.map((file) => ({ program, file, changelog: CURSOR_STEP_ROWID, why }))
   )
 
+/** The changelog words of openDatabase's `vfs` argument (std/sqlite.ts). */
+const OPEN_DATABASE_VFS = "openDatabase takes a vfs option"
+/**
+ * The programs that open a database move when openDatabase gains its `vfs`
+ * parameter: each call passes the default `""`, and sqlite.ll gains the
+ * argument's NUL check and its message. Compared only under `--no-sidecars`,
+ * where the wasm sidecar no longer hides them.
+ */
+const openDatabaseVfs = (why, filesByProgram) =>
+  Object.entries(filesByProgram).flatMap(([program, files]) =>
+    files.map((file) => ({ program, file, changelog: OPEN_DATABASE_VFS, why }))
+  )
+
 /** The release-note words of `jsonPutString` (std/json.ts). */
 const JSON_PUT_STRING = "jsonPutString"
 /** The release-note words of `Http1Server.tick` (std/net/http1-server.ts). */
@@ -15204,6 +15217,21 @@ const DECLARED = [
     "the program calls Cursor.nextRowid, which the reference's std/sqlite.ts does not have, so only the candidate compiles it",
     {
       "tests/link/std_sqlite_cursor_rowid/main.ts": ["exit"],
+    }
+  ),
+  ...openDatabaseVfs(
+    "std/sqlite.ts's openDatabase gains a vfs parameter, so every call passes a third argument and sqlite.ll checks it for a NUL byte before nishsqlite_open",
+    {
+      "bench/sqlite-feed/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_rowid/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_with_record/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_with_record_threads/main.ts": ["main.ll", "sqlite.ll"],
+    }
+  ),
+  ...openDatabaseVfs(
+    "the program passes openDatabase a vfs argument, which the reference's std/sqlite.ts does not take, so only the candidate compiles it",
+    {
+      "tests/link/std_sqlite_excl/main.ts": ["exit"],
     }
   ),
   ...wp84Deflate(

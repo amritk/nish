@@ -5135,13 +5135,19 @@ export const main = (): i32 => {
   `begin()`, `commit()` and `rollback()` are `exec` of `BEGIN`, `COMMIT` and
   `ROLLBACK`; pragmas, such as `journal_mode=WAL`, are SQL too. A binding is
   copied by SQLite, and `reset` keeps the bindings.
+- **`openDatabase(path, flags, vfs)` picks SQLite's VFS.** `vfs` is `""`
+  (the default, `unix`), `unix-excl`, `unix-dotfile` or `unix-none`; any other
+  name is `SQLITE_MISUSE`. `unix-excl` holds the file's lock from the first
+  statement until the program's last connection to it closes, keeps a WAL
+  database's index in memory rather than a `-shm` file, and makes any other
+  process that reads the file answer `SQLITE_BUSY`; the program's other
+  connections share the lock if they name `unix-excl` too. Under
+  `--profile wasi` it answers `SQLITE_IOERR_LOCK`
+  ([docs/sqlite-vfs.md](https://github.com/amritk/nish/blob/main/docs/sqlite-vfs.md)).
 - **`OPEN_URI` reads the name as a `file:` URI**, so its parameters reach
-  SQLite: `file:app.db?vfs=unix-excl` opens the file on SQLite's `unix-excl`
-  VFS. That VFS holds the file's lock from the first statement until the
-  program's last connection to it closes, keeps a WAL database's index in memory rather than a
-  `-shm` file, and makes any other process that reads the file answer
-  `SQLITE_BUSY`. Under `--profile wasi` it answers `SQLITE_IOERR_LOCK`. An
-  unknown VFS name fails the open ([docs/sqlite-vfs.md](https://github.com/amritk/nish/blob/main/docs/sqlite-vfs.md)).
+  SQLite: `file:app.db?vfs=unix-excl` opens the file on `unix-excl` too, and a
+  URI's `vfs=` wins over the argument. An unknown VFS name in a URI fails the
+  open.
 - **A handle is an `i32`** into tables the C adapter keeps per thread. `close`
   finalizes every statement the connection still has, and a handle used after
   `close` or `finalize` answers `SQLITE_MISUSE` rather than reaching freed

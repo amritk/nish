@@ -9,6 +9,7 @@ import {
   NET_LISTEN_RING,
   NET_LISTEN_RING_SPREAD,
   NET_LISTEN_RING_WIDE,
+  NET_RING_RESERVE,
   NET_SO_KEEPALIVE,
   NET_SO_RCVBUF,
   NET_SO_SNDBUF,
@@ -556,7 +557,7 @@ One of the `NET_*` option ids.
 <scalar-field name="value" type="i32" required>
 
 `0` or `1` for the switches, a byte count for the buffer
-  sizes.
+  sizes, a connection count for `NET_RING_RESERVE`.
 
 </scalar-field>
 
@@ -564,7 +565,10 @@ One of the `NET_*` option ids.
 
 `0`, or the failure: `-9` for a closed descriptor, `-88` for one
   that is not a socket, `-22` for any other `option`, and `-95` for
-  `NET_TCP_QUICKACK` off Linux.
+  `NET_TCP_QUICKACK` off Linux. `NET_RING_RESERVE` answers, in this
+  order, `-95` for a live slot handle and `-9` for a closed one whatever
+  the count, `-22` for a negative count, `-95` for any other descriptor
+  that is not a ring listener, and `-28` past the set's rings.
 
 </scalar-field>
 
@@ -1672,6 +1676,30 @@ The array the two descriptors are written into, as `fds[0]`
 `NET_LISTEN_RING_WIDE: i32`
 
 `tcpListenFlags` flag 16, with flag 8: rings of up to 65,536 slots rather than 16,384.
+
+</scalar-card>
+
+<scalar-card title="NET_​RING_​RESERVE" icon="phosphor/regular/hash">
+
+`NET_RING_RESERVE: i32`
+
+A ring listener's reserve, option id 6: `value` connections' worth of io_uring rings made
+now, their buffers and slot records written, so a burst of up to `value` connections lands
+in memory the process already holds. About 2.3 MiB a ring at 1,024 slots and 4.1 MiB at
+16,384, from the call on. `-95` for a connection's slot handle whatever the count, then `-22`
+for a negative count, `-95` for a socket that is not a `NET_LISTEN_RING` listener, and `-28`
+past the set's most rings, with none made. A failure part way (`-12`, `-24`, or under
+`--sandbox` `-28` once its premade rings are spent) keeps the rings made. Without it, rings
+are made as connections arrive.
+
+<scalar-code-group>
+
+```ts example.ts
+const l: i32 = tcpListenFlags("0.0.0.0", 8080, 4096, NET_LISTEN_RING)
+netSetOption(l, NET_RING_RESERVE, 10000) // -95 where rings are refused: serve anyway
+```
+
+</scalar-code-group>
 
 </scalar-card>
 

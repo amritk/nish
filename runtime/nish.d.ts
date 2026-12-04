@@ -2297,9 +2297,12 @@ declare function pollWaitBatch(loop: i32, ready: i32[], timeoutMs: i32, minEvent
  *
  * @param fd the socket.
  * @param option one of the `NET_*` ids below; any other is -22.
- * @param value the option's value: 0 or 1 for the switches, a byte count for the buffer sizes.
+ * @param value the option's value: 0 or 1 for the switches, a byte count for the buffer sizes,
+ *   a connection count for `NET_RING_RESERVE`.
  * @returns 0, or a negative errno (-9 a closed descriptor, -88 not a socket, -95 for
- *   `NET_TCP_QUICKACK` off Linux).
+ *   `NET_TCP_QUICKACK` off Linux; for `NET_RING_RESERVE`, in this order: -95 for a live slot
+ *   handle and -9 for a closed one whatever the count, -22 for a negative count, -95 for any
+ *   other descriptor that is not a ring listener, then -28 past the set's rings).
  */
 declare function netSetOption(fd: i32, option: i32, value: i32): i32;
 /**
@@ -2357,6 +2360,25 @@ declare const NET_SO_SNDBUF: i32;
  * value it stores. Capability: none.
  */
 declare const NET_SO_RCVBUF: i32;
+/**
+ * `netSetOption` id 6, a ring listener's reserve: `value` connections' worth of io_uring rings
+ * made now, each with its buffer pool and slot records written, so a burst of up to `value`
+ * connections is accepted into memory the process already holds rather than one that makes a
+ * ring, and faults its pages in, as it grows. 0 reserves nothing; without the call a set makes
+ * each ring when its connections arrive. A reserved ring costs memory from the call on:
+ * about 2.3 MiB at 1,024 slots and 4.1 MiB at 16,384 (2 MiB of receive buffers, about 200 KiB of
+ * submission and completion queues, and about 120 bytes a slot), and a set makes
+ * `ceil(value / slots)` of them, slots being the ring's width (`RLIMIT_NOFILE` up to 16,384, or
+ * 65,536 with `NET_LISTEN_RING_WIDE`). Answers 0, or, tested in this order: `-95` for a
+ * connection's slot handle (`-9` once it is closed), whatever `value` is; `-22` for a negative
+ * `value`; `-95` for a listener without `NET_LISTEN_RING` (a closed or unopened descriptor too),
+ * a listener a kernel without rings serves on descriptors, and on Darwin; `-28` for more
+ * connections than the set's most rings can hold, before any ring is made. A reserve that fails
+ * part way keeps the rings it made: the kernel's errno (`-12` with no memory, `-24` at the
+ * descriptor limit), or under `--sandbox` `-28` once the rings made before the program ran are
+ * spent. Capability: none.
+ */
+declare const NET_RING_RESERVE: i32;
 /**
  * A listening Unix stream socket at `path` (`@name`: Linux's abstract
  * namespace), its file mode 0600, so only its owner may connect. A Unix socket
@@ -3797,10 +3819,13 @@ declare module "nish:net" {
    * @param fd A socket.
    * @param option One of the `NET_*` option ids.
    * @param value `0` or `1` for the switches, a byte count for the buffer
-   *   sizes.
+   *   sizes, a connection count for `NET_RING_RESERVE`.
    * @returns `0`, or the failure: `-9` for a closed descriptor, `-88` for one
    *   that is not a socket, `-22` for any other `option`, and `-95` for
-   *   `NET_TCP_QUICKACK` off Linux.
+   *   `NET_TCP_QUICKACK` off Linux. `NET_RING_RESERVE` answers, in this
+   *   order, `-95` for a live slot handle and `-9` for a closed one whatever
+   *   the count, `-22` for a negative count, `-95` for any other descriptor
+   *   that is not a ring listener, and `-28` past the set's rings.
    */
   export function netSetOption(fd: i32, option: i32, value: i32): i32;
   /**
@@ -3843,6 +3868,20 @@ declare module "nish:net" {
   export const NET_SO_SNDBUF: i32;
   /** `SO_RCVBUF`, option id 5: the receive buffer, `value` in bytes; Linux doubles the value it stores. */
   export const NET_SO_RCVBUF: i32;
+  /**
+   * A ring listener's reserve, option id 6: `value` connections' worth of io_uring rings made
+   * now, their buffers and slot records written, so a burst of up to `value` connections lands
+   * in memory the process already holds. About 2.3 MiB a ring at 1,024 slots and 4.1 MiB at
+   * 16,384, from the call on. `-95` for a connection's slot handle whatever the count, then `-22`
+   * for a negative count, `-95` for a socket that is not a `NET_LISTEN_RING` listener, and `-28`
+   * past the set's most rings, with none made. A failure part way (`-12`, `-24`, or under
+   * `--sandbox` `-28` once its premade rings are spent) keeps the rings made. Without it, rings
+   * are made as connections arrive.
+   *
+   *     const l: i32 = tcpListenFlags("0.0.0.0", 8080, 4096, NET_LISTEN_RING)
+   *     netSetOption(l, NET_RING_RESERVE, 10000) // -95 where rings are refused: serve anyway
+   */
+  export const NET_RING_RESERVE: i32;
   /**
    * A listening Unix-domain stream socket at `path`, whose file is `0600`, so
    * only its owner may connect. A bind never replaces a file. Closing the
