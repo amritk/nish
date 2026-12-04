@@ -30,6 +30,8 @@
 # Every server runs with NISH_URING_STATS=1 and loadgen -s, so a ring design
 # prints its io_uring_enter count at both window edges; enters_req is their
 # difference over the window's answers (n/a on epoll, which has no ring).
+# req_win is the window's answers over the batch windows its server opened
+# in it (n/a where it opened none): how many requests one batch carried.
 # sleeps_req is the servers' voluntary context switches over the window's
 # answers (/proc/<pid>/status), the times a server blocked in any wait:
 # io_uring_enter, poll(2) or epoll_wait. It is the one wake count that is
@@ -209,9 +211,11 @@ for round in $(seq "$rounds"); do
       stop
       # The ring counters loadgen asked for at the window's two edges.
       enters=$({ grep '^uring-stats signal' "$out/server.log" || true; } | sed -n 's/.* enters=\([0-9]*\).*/\1/p' | tail -2 | tr '\n' ' ')
-      e0="" e1=""
+      windows=$({ grep '^uring-stats signal' "$out/server.log" || true; } | sed -n 's/.* windows=\([0-9]*\).*/\1/p' | tail -2 | tr '\n' ' ')
+      e0="" e1="" w0="" w1=""
       read -r e0 e1 <<<"$enters" || true
-      echo "round=$round rate=$rate $line enters=$(if [ -n "${e1:-}" ]; then echo $((e1 - e0)); else echo n/a; fi)" | tee -a "$results"
+      read -r w0 w1 <<<"$windows" || true
+      echo "round=$round rate=$rate $line enters=$(if [ -n "${e1:-}" ]; then echo $((e1 - e0)); else echo n/a; fi) windows=$(if [ -n "${w1:-}" ]; then echo $((w1 - w0)); else echo n/a; fi)" | tee -a "$results"
     done
   done
   # Rotate the order by one for the next round.
@@ -236,7 +240,7 @@ for (const rate of rates) {
   const by = {}
   for (const r of rows.filter((r) => r.rate === rate)) (by[r.label] ??= []).push(r)
   console.log(`\nrate ${rate} req/s`)
-  console.log("design               runs  rps_med   srv_us_med  enters_req  sleeps_req  p50_ms_med  p99_ms_med  mean_ms_med  max_ms_max  starved  lost  closed")
+  console.log("design               runs  rps_med   srv_us_med  enters_req  sleeps_req  req_win  p50_ms_med  p99_ms_med  mean_ms_med  max_ms_max  starved  lost  closed")
   const med = {}
   for (const [d, rs] of Object.entries(by)) {
     const m = (k) => median(rs.map((r) => Number(r[k])))
@@ -245,7 +249,9 @@ for (const rate of rates) {
     const sum = (k) => rs.reduce((a, r) => a + Number(r[k]), 0)
     const mx = Math.max(...rs.map((r) => Number(r.max_ms)))
     const ers = Number.isFinite(er) ? er.toFixed(3) : "n/a"
-    console.log(`${d.padEnd(20)} ${String(rs.length).padStart(4)}  ${m("rps").toFixed(0).padStart(7)}  ${med[d].srv.toFixed(2).padStart(10)}  ${ers.padStart(10)}  ${m("sleeps_req").toFixed(3).padStart(10)}  ${m("p50_ms").toFixed(3).padStart(10)}  ${med[d].p99.toFixed(3).padStart(10)}  ${med[d].mean.toFixed(3).padStart(11)}  ${mx.toFixed(3).padStart(10)}  ${String(sum("starved")).padStart(7)}  ${String(sum("lat_lost")).padStart(4)}  ${String(sum("closed")).padStart(6)}`)
+    const rw = median(rs.map((r) => Number(r.answered) / Number(r.windows)))
+    const rws = Number.isFinite(rw) ? rw.toFixed(1) : "n/a"
+    console.log(`${d.padEnd(20)} ${String(rs.length).padStart(4)}  ${m("rps").toFixed(0).padStart(7)}  ${med[d].srv.toFixed(2).padStart(10)}  ${ers.padStart(10)}  ${m("sleeps_req").toFixed(3).padStart(10)}  ${rws.padStart(7)}  ${m("p50_ms").toFixed(3).padStart(10)}  ${med[d].p99.toFixed(3).padStart(10)}  ${med[d].mean.toFixed(3).padStart(11)}  ${mx.toFixed(3).padStart(10)}  ${String(sum("starved")).padStart(7)}  ${String(sum("lat_lost")).padStart(4)}  ${String(sum("closed")).padStart(6)}`)
   }
   const pct = (a, b) => `${(((a - b) / b) * 100).toFixed(1)}%`
   for (const [d, c] of [["ring", "ring-copy"], ["ring-batch", "ring-batch-copy"], ["epoll", "epoll-copy"]]) {
