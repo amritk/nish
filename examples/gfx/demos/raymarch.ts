@@ -13,14 +13,30 @@
 //   --preset N   start on preset N, 1 to 4 (3 by default)
 //   --grid       after the run, print the last frame as a 16 by 9 grid of
 //                each cell's mean `r,g,b`, a row a line (offscreen only)
+//   --held       after the --bench line, print a JSON line of the most arena
+//                bytes a step (past gfxReadInput's), the scene hook, the post
+//                hook and gfxReadInput each held, over the frames from the
+//                third on
+//   --drive      each step, push a scripted key press (1 to 4 in turn), a
+//                mouse drag and a touch drag into the input ring, so an
+//                offscreen run reads input as a played one does
 //
 //   NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/raymarch.ts --link build/raymarch
 //   ./build/raymarch --windowed
 //   ./build/raymarch --offscreen --size 320x180 --time 2 --frames 3 --scale 1 --grid
 // smoke: skip links SDL3 and wgpu-native, which the examples job does not install; tests/gfx.js runs it
 import { App, runApp } from "nish/gfx"
-import { gfxReadInput } from "nish/gfx/input"
+import { GFX_EVENT_TOUCH, gfxPushInput, gfxReadInput } from "nish/gfx/input"
 import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
+import {
+  ACTION_MOVE,
+  ACTION_PRESS,
+  ACTION_RELEASE,
+  EVENT_KEY,
+  EVENT_MOUSE,
+  KEY_CHAR,
+  MOUSE_LEFT,
+} from "nish/term"
 import { argv } from "nish:process"
 import { chainDepthInAlpha, chainPost, chainSetup } from "./chain.ts"
 import {
@@ -39,6 +55,7 @@ import {
   demoTime,
   demoVsync,
   demoWidth,
+  numberOf,
 } from "./harness.ts"
 import { hudDraw, hudInput, hudSetup } from "./hud.ts"
 import { raymarchCamera, raymarchDraw, raymarchInput, raymarchPick, raymarchSetup } from "./raymarch-scene.ts"
@@ -51,6 +68,62 @@ const ROWS: i32 = 9
 // [0] the clock in steps; [1] the steps a second.
 const CLOCK = new Float64Array(2)
 
+// The arena the hooks outside draw hold, for --held: [0] the scene hooks
+// run; the most [1] a step held after gfxReadInput, [2] the scene hook, [3]
+// the post hook and [4] gfxReadInput itself, whose input std/gfx allocates;
+// [5] the input events the steps read, [6] 1 under --drive, [7] its steps.
+// Each is the arena mark at the hook's end less the one at its start: a
+// hook that reads Arena.mark gets no arena scope of its own, so what its
+// body allocates, and what a callee returns to it, is still held at its end.
+const HELD = new Float64Array(8)
+const HELD_SCENES: i32 = 0
+const HELD_STEP: i32 = 1
+const HELD_SCENE: i32 = 2
+const HELD_POST: i32 = 3
+const HELD_READ: i32 = 4
+const HELD_EVENTS: i32 = 5
+const DRIVE: i32 = 6
+const DRIVE_STEP: i32 = 7
+
+/** The drag's pointer `t` steps into it, from the left of the frame to the right. */
+const dragX = (t: i32): i32 => 40 + t * 12
+
+/**
+ * --drive's input for this step, a 40-step script: a key 1 to 4 pressed and
+ * let go, a mouse drag of 15 moves, then a touch drag of 10. It pushes into
+ * std/gfx's input ring, as the platform does, and allocates nothing.
+ */
+const drive = (): void => {
+  const step: i32 = toI32(HELD[DRIVE_STEP])
+  HELD[DRIVE_STEP] = HELD[DRIVE_STEP] + 1.0
+  const t: i32 = step % 40
+  if (t === 0) {
+    const code: i32 = 49 + ((step / 40) % 4)
+    gfxPushInput(EVENT_KEY, KEY_CHAR, code, 0, ACTION_PRESS, 0, 0)
+    gfxPushInput(EVENT_KEY, KEY_CHAR, code, 0, ACTION_RELEASE, 0, 0)
+  } else if (t === 2) {
+    gfxPushInput(EVENT_MOUSE, MOUSE_LEFT, 0, 0, ACTION_PRESS, dragX(0), 90)
+  } else if (t > 2 && t < 18) {
+    gfxPushInput(EVENT_MOUSE, MOUSE_LEFT, 0, 0, ACTION_MOVE, dragX(t - 2), 90 + t)
+  } else if (t === 18) {
+    gfxPushInput(EVENT_MOUSE, MOUSE_LEFT, 0, 0, ACTION_RELEASE, dragX(16), 108)
+  } else if (t === 22) {
+    gfxPushInput(GFX_EVENT_TOUCH, 1, 0, 0, ACTION_PRESS, dragX(0), 60)
+  } else if (t > 22 && t < 33) {
+    gfxPushInput(GFX_EVENT_TOUCH, 1, 0, 0, ACTION_MOVE, dragX(t - 22), 60 - (t - 22))
+  } else if (t === 33) {
+    gfxPushInput(GFX_EVENT_TOUCH, 1, 0, 0, ACTION_RELEASE, dragX(10), 50)
+  }
+}
+
+/** Records the bytes held since `start` as hook `at`'s, once two frames have drawn: the first two hold the pipelines' first use, as the harness's own measure skips them. */
+const holding = (at: i32, start: i64): void => {
+  const bytes: f64 = toF64(Arena.mark()) - toF64(start)
+  if (HELD[HELD_SCENES] > 2.0 && at >= 1 && at <= 4 && bytes > HELD[at]) {
+    HELD[at] = bytes
+  }
+}
+
 /** Makes the scene's shader, then the style chain's targets and shaders, before the first frame; ink outlines the depth the scene writes into alpha. */
 const setup = (): void => {
   raymarchSetup()
@@ -60,19 +133,37 @@ const setup = (): void => {
 
 /** The scene: the camera at the clock, then the one draw. */
 const scene = (alpha: f64): void => {
+  const start = Arena.mark()
+  HELD[HELD_SCENES] = HELD[HELD_SCENES] + 1.0
   raymarchCamera(CLOCK[0] / CLOCK[1])
   raymarchDraw()
+  holding(HELD_SCENE, start)
+}
+
+/** The style chain after the scene, measured as the scene is. */
+const post = (alpha: f64): void => {
+  const start = Arena.mark()
+  chainPost(alpha)
+  holding(HELD_POST, start)
 }
 
 /** A step: the input the harness, the HUD and the scene read, and the clock unless `--time` fixed it. */
 const tick = (): void => {
+  if (HELD[DRIVE] !== 0.0) {
+    drive()
+  }
+  const read = Arena.mark()
   const input = gfxReadInput()
+  holding(HELD_READ, read)
+  HELD[HELD_EVENTS] = HELD[HELD_EVENTS] + toF64(input.step.events.length)
+  const start = Arena.mark()
   demoInput(input)
   hudInput(input)
   raymarchInput(input)
   if (demoTime() < 0.0) {
     CLOCK[0] = CLOCK[0] + 1.0
   }
+  holding(HELD_STEP, start)
 }
 
 /** A frame: the HUD, the only sprites, over the scene. */
@@ -131,24 +222,36 @@ export const main = (): i32 => {
   }
   demoDefaultStyle("ink")
   let grid: boolean = false
+  let held: boolean = false
   let scale: f64 = -1.0
   let value: boolean = false
   for (let i: i32 = 1; i < args.length; i++) {
+    const flag = args[i]
     if (value) {
       value = false
-    } else if (args[i] === "--grid") {
+    } else if (flag === "--grid") {
       grid = true
-    } else if ((args[i] === "--scale" || args[i] === "--preset") && i + 1 < args.length) {
-      const n: f64 = parseFloat(args[i + 1])
-      if (args[i] === "--scale") {
+    } else if (flag === "--held") {
+      held = true
+    } else if (flag === "--drive") {
+      HELD[DRIVE] = 1.0
+    } else if (flag === "--scale" || flag === "--preset") {
+      if (i + 1 >= args.length) {
+        console.error(`${flag} needs a value`)
+        return 2
+      }
+      // numberOf reads `0.5abc` and `3x` as no number, as the harness's flags do.
+      const text = args[i + 1]
+      const n: f64 = numberOf(text)
+      if (flag === "--scale") {
         if (!(n >= 0.25 && n <= 1.0)) {
-          console.error(`--scale wants a number from 0.25 to 1, not ${args[i + 1]}`)
+          console.error(`--scale wants a number from 0.25 to 1, not ${text}`)
           return 2
         }
         scale = n
       } else {
         if (!(n === 1.0 || n === 2.0 || n === 3.0 || n === 4.0)) {
-          console.error(`--preset wants 1, 2, 3 or 4, not ${args[i + 1]}`)
+          console.error(`--preset wants 1, 2, 3 or 4, not ${text}`)
           return 2
         }
         raymarchPick(toI32(n))
@@ -161,7 +264,7 @@ export const main = (): i32 => {
   app.step = tick
   app.setup = setup
   app.scene = scene
-  app.post = chainPost
+  app.post = post
   app.title = "raymarch"
   app.dynamicResolution = true
   if (scale > 0.0) {
@@ -186,6 +289,11 @@ export const main = (): i32 => {
     return status
   }
   demoReport("raymarch")
+  if (held) {
+    console.log(
+      `{"stepArenaBytes":${HELD[HELD_STEP]},"sceneArenaBytes":${HELD[HELD_SCENE]},"postArenaBytes":${HELD[HELD_POST]},"readArenaBytes":${HELD[HELD_READ]},"events":${HELD[HELD_EVENTS]},"scenes":${HELD[HELD_SCENES]}}`
+    )
+  }
   if (grid && app.offscreen) {
     console.log(gridOf(app.pixels, toF64(app.width), toF64(app.height)))
   }

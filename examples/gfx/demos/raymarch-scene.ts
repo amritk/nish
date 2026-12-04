@@ -109,10 +109,10 @@ fn map(p: vec3<f32>) -> vec2<f32> {
   stone = min(stone, walls);
   stone = smin(stone, p.y, 0.3);
   let ball = length(vec3<f32>(l.x, p.y - h - 1.45, l.y)) - 0.45;
-  let floor = p.y;
+  let ground = p.y;
   var d = vec2<f32>(stone, 1.0);
-  if (floor < d.x + 0.002) {
-    d = vec2<f32>(floor, 0.0);
+  if (ground < d.x + 0.002) {
+    d = vec2<f32>(ground, 0.0);
   }
   if (ball < d.x) {
     d = vec2<f32>(ball, 2.0);
@@ -215,8 +215,10 @@ fn shade(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, m: f32, t: f32, sun: vec3<f3
   let ao = occlusion(p, n);
   let skylight = (0.5 + 0.5 * n.y) * ao;
   let bounce = clamp(-n.y * 0.5 + 0.5, 0.0, 1.0) * ao * clamp(1.0 - p.y * 0.2, 0.0, 1.0);
-  let half = normalize(sun - rd);
-  let spec = pow(max(dot(n, half), 1.0e-4), 48.0) * sunlight * shine;
+  // sun - rd is zero only looking straight back at the sun: kept off zero.
+  let toward = sun - rd;
+  let halfway = toward * inverseSqrt(max(dot(toward, toward), 1.0e-8));
+  let spec = pow(max(dot(n, halfway), 1.0e-4), 48.0) * sunlight * shine;
   var c = albedo * (vec3<f32>(2.6, 2.2, 1.7) * sunlight + vec3<f32>(0.28, 0.36, 0.52) * skylight +
     vec3<f32>(0.20, 0.15, 0.10) * bounce) + vec3<f32>(2.0, 1.7, 1.3) * spec;
   let fog = 1.0 - exp(-0.0012 * t * t);

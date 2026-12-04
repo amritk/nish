@@ -437,8 +437,9 @@ marched through one signed-distance function. The architecture repeats
 every 8 units, joined to the floor with smooth minimums, and a sun that
 circles with the clock lights it with soft shadows, ambient occlusion,
 reflections, fog and a tone curve. A frame is one 64-byte `gfxUniform`
-write and one `gfxDraw(shader, 3)` into the scene target, so a step and a
-frame allocate nothing.
+write and one `gfxDraw(shader, 3)` into the scene target, and every number
+lives in the module's typed arrays: a frame leaves the arena as it found
+it.
 
 The camera flies a closed spline through the arches; drag the mouse or a
 finger to turn the view, and it eases back when you let go. Keys 1 to 4
@@ -455,7 +456,10 @@ The scene draws under [dynamic resolution](#frame-rate-and-resolution)
 and is stretched over the window, so a slow frame trades pixels for time;
 the HUD shows the scale it drew at. Beside the harness's flags it takes
 `--scale S`, which holds the scale at `S` (0.25 to 1), `--preset N` (1 to
-4) and `--grid`, as `styles.ts` does; a value out of range exits 2.
+4) and `--grid`, as `styles.ts` does; a value that is missing, is not a
+number or is out of range exits 2. `--drive` plays a scripted run of keys,
+mouse drags and touch drags, and `--held` prints, at the end, the most arena
+bytes each hook holds when it returns.
 
 The frame goes through the [style chain](#style-chains) in ink by default, its
 outlines drawn from the ray distance the scene writes into alpha; Tab steps

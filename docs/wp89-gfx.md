@@ -914,7 +914,10 @@ signed-distance function. The scene and the demo are original.
 - **A frame.** One 16-float `gfxUniform` write and one `gfxDraw(shader, 3)`
   into `GFX_TARGET_SCENE` in the `scene` hook, presented in `post`; one
   shader, no target of its own. Every number lives in the module's typed
-  arrays, so a step and a frame allocate nothing.
+  arrays, so under scripted input (`--drive`) the step, scene and post
+  hooks each hold 0 arena bytes at their end (`--held`), a draw at most
+  48 with the HUD, and a frame leaves none behind; std's `gfxReadInput`
+  record (at most 1440 bytes in the recorded run) is freed by the loop each frame.
 - **The camera and the presets.** A closed Catmull-Rom spline of 13 points
   through the arches and over the roofs, 3 seconds a segment; a mouse drag
   or the first touch adds yaw and pitch, which ease back on release. Keys 1
@@ -927,9 +930,12 @@ signed-distance function. The scene and the demo are original.
   `chainSetup` and `chainDepthInAlpha(true)`: the default style is ink
   (`demoDefaultStyle("ink")`), whose outline reads the distance in alpha,
   and `--style` or Tab picks another. The page module
-  `tests/gfx/raymarch-page.ts` presents the scene unstyled, because
-  `chain.ts` imports the demo harness, whose argument parsing and printing
-  do not link for a wasm-host page.
+  `tests/gfx/raymarch-page.ts` draws it in ink too: the style state the
+  chain reads lives in `style-state.ts`, which imports nothing of the
+  harness, so the page asks for ink there and links `chain.ts` for
+  wasm32. Its functions are named `styleState*`, and `harness.ts`'s
+  `demoStyle`, `demoStyled` and `demoTime` call them, because an exported
+  name is one function in a whole program.
 - **A style under dynamic resolution.** `chain.ts` is unchanged and
   needs no scale term: `std/gfx.ts` sets each pass's viewport on a
   `gfxTargetScaled` target, as on the scene, to the top-left part the
@@ -944,14 +950,18 @@ signed-distance function. The scene and the demo are original.
   (the ink style) and, with `--style none`, against
   `tests/gfx/grids/raymarch-none.txt`, the two grids differing;
   `--preset 1` must draw another grid; a build with the fog ten times as
-  thick must miss the golden; an out-of-range `--scale` or `--preset` exits
-  2; ink at `--scale 0.5` must match the run's `--scale 1` ink grid within
+  thick must miss the golden; an out-of-range, malformed or missing `--scale` or
+  `--preset` exits 2, and a build with the preset's range check gone draws
+  at `--preset 5`; ink at `--scale 0.5` must match the run's `--scale 1` ink grid within
   20 (half against full resolution, not GPU against GPU, so not the styles' 3), while a build with the scene's scale dropped, and one whose chain
   passes scale their size by `gfxPassScale()`, must each miss it; 600
-  frames with the HUD leave no arena bytes behind and hold at most 48
-  a draw; and `tests/gfx/raymarch-page.ts`, built for wasm32 and drawn by
-  `nish/page/gfx` in headless Chromium, must match the `--style none`
-  golden and the run's native `--style none` grid.
+  frames with the HUD under scripted input leave no arena bytes behind,
+  hold at most 48 a draw and 0 at the end of each hook, while a build with
+  a second `SpriteBatch` and `Camera2D` holds 96 a draw and one whose scene
+  hook makes a string list holds 16 there; and
+  `tests/gfx/raymarch-page.ts`, built for wasm32 and drawn in ink by
+  `nish/page/gfx` in headless Chromium, must match the ink golden and the
+  run's native ink grid.
 
 ## Stages
 

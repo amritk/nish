@@ -52,6 +52,16 @@ import {
 } from "nish/gfx"
 import { GFX_PRESENT_FIFO, GFX_PRESENT_IMMEDIATE, GFX_PRESENT_MAILBOX } from "nish/gfx"
 import { GfxInput } from "nish/gfx/input"
+import {
+  DEMO_STYLES,
+  styleStateAsk,
+  styleStateDeclare,
+  styleStateDeclared,
+  styleStateDefault,
+  styleStateDrawn,
+  styleStateNext,
+  styleStateTime,
+} from "./style-state.ts"
 import { ACTION_PRESS, EVENT_KEY, KEY_ESCAPE, KEY_TAB } from "nish/term"
 
 /** The frame times the ring holds: the last 4,096. */
@@ -70,17 +80,6 @@ const OPT_FRAMES: i32 = 7
 const OPT_HUD: i32 = 8
 const OPT_STYLE: i32 = 9
 const OPT_CYCLE: i32 = 10
-
-/** The style chains `--style` names, from 0: none, neon, ink, pixel, riso, crt. */
-export const DEMO_STYLES: i32 = 6
-
-// The style chain: [STYLE_AT] the one drawn, an index below DEMO_STYLES,
-// [STYLE_DECLARED] 1 once a demo called demoStyled, and [STYLE_DEFAULT]
-// the one it starts on when `--style` is absent.
-const STYLE = new Float64Array(3)
-const STYLE_AT: i32 = 0
-const STYLE_DECLARED: i32 = 1
-const STYLE_DEFAULT: i32 = 2
 
 // The frame times in ms and each frame's frameCpuMs, rings of DEMO_RING,
 // and the scratch a statistic sorts in.
@@ -123,9 +122,12 @@ const NOT_GIVEN: f64 = -1.0
 /**
  * The value `--size` and the other numbers read, or -1 when `text` is empty
  * (which `Number` reads as 0) or no number. An infinity is a number, past
- * every flag's range.
+ * every flag's range. A demo reads its own flags' numbers with it too.
+ *
+ * @param text the flag's value
+ * @returns the number, or -1 for none
  */
-const numberOf = (text: string): f64 => {
+export const numberOf = (text: string): f64 => {
   const n = Number(text)
   // biome-ignore lint/suspicious/noSelfCompare: NaN is the only value that is not itself; Nish has no Number.isNaN
   return text !== "" && n === n ? n : NOT_GIVEN
@@ -165,6 +167,7 @@ export const demoArgs = (args: string[]): string => {
   OPT[OPT_HUD] = 0.0
   OPT[OPT_STYLE] = NOT_GIVEN
   OPT[OPT_CYCLE] = 0.0
+  styleStateAsk(NOT_GIVEN, NOT_GIVEN)
   const n: i32 = args.length
   // A flag that takes a value skips the argument after it.
   let skip: boolean = false
@@ -204,6 +207,7 @@ export const demoArgs = (args: string[]): string => {
       if (OPT[OPT_TIME] < 0.0 || OPT[OPT_TIME] > SECONDS_MAX) {
         return `--time takes seconds, 0 to 86400, not \`${value}\``
       }
+      styleStateAsk(OPT[OPT_STYLE], OPT[OPT_TIME])
       skip = true
     } else if (flag === "--frames") {
       OPT[OPT_FRAMES] = numberOf(value)
@@ -227,6 +231,7 @@ export const demoArgs = (args: string[]): string => {
         return `--style takes one of none, neon, ink, pixel, riso, crt, not \`${value}\``
       }
       OPT[OPT_STYLE] = toF64(at)
+      styleStateAsk(OPT[OPT_STYLE], OPT[OPT_TIME])
       skip = true
     } else if (flag === "--cycle") {
       OPT[OPT_CYCLE] = numberOf(value)
@@ -291,7 +296,7 @@ export const demoDefaultStyle = (name: string): boolean => {
   if (at < 0) {
     return false
   }
-  STYLE[STYLE_DEFAULT] = toF64(at)
+  styleStateDefault(at)
   return true
 }
 
@@ -301,25 +306,18 @@ export const demoDefaultStyle = (name: string): boolean => {
  * `demoArgs`; it starts at the style `--style` named, else at the
  * `demoDefaultStyle`.
  */
-export const demoStyled = (): void => {
-  STYLE[STYLE_DECLARED] = 1.0
-  STYLE[STYLE_AT] = OPT[OPT_STYLE] >= 0.0 ? OPT[OPT_STYLE] : STYLE[STYLE_DEFAULT]
-}
+export const demoStyled = (): void => styleStateDeclare()
 
 /**
  * The style chain to draw this frame.
  *
  * @returns an index from 0 to `DEMO_STYLES` - 1, 0 (none) until `demoStyled`
  */
-export const demoStyle = (): i32 => {
-  const at: i32 = toI32(STYLE[STYLE_AT])
-  return STYLE[STYLE_DECLARED] !== 0.0 && at >= 0 && at < DEMO_STYLES ? at : 0
-}
+export const demoStyle = (): i32 => styleStateDrawn()
 
 /** Steps to the next style chain, after crt back to none. It allocates nothing. */
 export const demoNextStyle = (): void => {
-  const next: f64 = toF64(demoStyle()) + 1.0
-  STYLE[STYLE_AT] = next >= toF64(DEMO_STYLES) ? 0.0 : next
+  styleStateNext()
 }
 
 /**
@@ -388,7 +386,7 @@ export const demoFrames = (): i32 =>
  *
  * @returns the time, or -1 when the clock runs
  */
-export const demoTime = (): f64 => OPT[OPT_TIME]
+export const demoTime = (): f64 => styleStateTime()
 
 /**
  * Whether `--hud` asked for the HUD at the start.
@@ -425,12 +423,7 @@ export const demoInput = (input: GfxInput): void => {
     if (e.type === EVENT_KEY && e.action === ACTION_PRESS && e.key === KEY_ESCAPE) {
       stopApp()
     }
-    if (
-      e.type === EVENT_KEY &&
-      e.action === ACTION_PRESS &&
-      e.key === KEY_TAB &&
-      STYLE[STYLE_DECLARED] !== 0.0
-    ) {
+    if (e.type === EVENT_KEY && e.action === ACTION_PRESS && e.key === KEY_TAB && styleStateDeclared()) {
       demoNextStyle()
     }
   }

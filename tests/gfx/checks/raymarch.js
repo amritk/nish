@@ -8,11 +8,13 @@
 // frame at --scale 0.5 must match the scale-1 one within SCALE_TOLERANCE,
 // and a build that loses dynamic resolution in the scene or in chain.ts's
 // passes must miss it. A
-// 600-frame run with the HUD must leave no arena bytes behind. The scene's
-// module, built for wasm32 by tests/gfx/raymarch-page.ts, is then drawn by
-// nish/page/gfx in headless Chromium and matched against the none golden:
-// chain.ts imports harness.ts, which does not link for a wasm-host page, so
-// the page draws the scene unstyled.
+// 600-frame run with the HUD under scripted input (--drive) must leave no
+// arena bytes behind, its draw hold at most DRAW_ARENA_BYTES, and its step,
+// scene and post hooks hold none at their end (--held); a mutant that
+// allocates in each must be caught. The scene's module and the ink chain,
+// built for wasm32 by tests/gfx/raymarch-page.ts, are then drawn by
+// nish/page/gfx in headless Chromium and matched against the ink golden:
+// chain.ts reads its style from style-state.ts, which links for a page.
 // Each check reads the program's printed lines and exit status, never a
 // tool's message. docs/security/gfx.md cites each check by its exact name.
 import fs from "node:fs"
@@ -56,7 +58,7 @@ const MUTANT = ["let fog = 1.0 - exp(-0.0012 * t * t);", "let fog = 1.0 - exp(-0
 // one. It is 20 rather than the styles' 3 because it compares a half-resolution
 // render against a full-resolution one in the same run, not one GPU against
 // another: half the rays and a quarter of the outline pixels move a cell's mean
-// by up to 18 on lavapipe. Each mutant below moves one by 124 or more, six
+// by up to 18, measured on both lavapipe and Metal. Each mutant below moves one by 124 or more, six
 // times this.
 const SCALE_TOLERANCE = 20
 
@@ -87,6 +89,35 @@ const worstCell = (want, got) => {
   }
   return worst
 }
+
+// The 600-frame run: the HUD, scripted input and each hook's held bytes.
+const LONG = [
+  "--offscreen",
+  "--size",
+  "320x180",
+  "--frames",
+  "600",
+  "--bench",
+  "0",
+  "--hud",
+  "--held",
+  "--drive",
+]
+
+// A string list made in the scene hook and kept to its end.
+const SCENE_ALLOC = [
+  "  raymarchDraw()\n  holding(HELD_SCENE, start)",
+  "  raymarchDraw()\n  const tag: string[] = [`${CLOCK[0]}`]\n  CLOCK[1] = CLOCK[1] + toF64(tag.length) - 1.0\n  holding(HELD_SCENE, start)",
+]
+
+// A second SpriteBatch and Camera2D in the frame, between demoFrame and demoFrameEnd.
+const SECOND_BATCH = [
+  "  hudDraw(batch)\n  batch.end()\n",
+  "  hudDraw(batch)\n  batch.end()\n  const extra = new SpriteBatch(new Camera2D(demoWidth(), demoHeight()))\n  extra.end()\n",
+]
+
+// The preset's range check gone: any number is taken.
+const PRESET_UNRANGED = ["!(n === 1.0 || n === 2.0 || n === 3.0 || n === 4.0)", "!(n === n)"]
 
 // Two ways to lose dynamic resolution: the scene drawn over its whole target
 // rather than its top left, and chain.ts's passes told their target is the
@@ -140,6 +171,16 @@ const link = (nish, root, prefix, file, exe) =>
 /** The run's --bench line parsed, or null. */
 const benchOf = (ran) => {
   const line = (ran.stdout ?? "").split("\n").find((l) => l.startsWith("{"))
+  try {
+    return line ? JSON.parse(line) : null
+  } catch {
+    return null
+  }
+}
+
+/** The run's --held line parsed, or null. */
+const heldOf = (ran) => {
+  const line = (ran.stdout ?? "").split("\n").find((l) => l.startsWith('{"stepArenaBytes"'))
   try {
     return line ? JSON.parse(line) : null
   } catch {
@@ -245,16 +286,27 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     `preset 3:\n${grid}\n${shown(low)}`
   )
 
-  // A flag out of its range is refused.
-  for (const [flag, value] of [
-    ["--scale", "0.1"],
-    ["--preset", "5"],
+  // A flag out of its range, malformed or missing its value is refused: the
+  // numbers are read whole by the harness's numberOf, never by a prefix.
+  for (const [flag, value, why] of [
+    ["--scale", "0.1", "out of its range"],
+    ["--preset", "5", "out of its range"],
+    ["--scale", "0.5abc", "malformed"],
+    ["--preset", "3x", "malformed"],
   ]) {
     const refused = spawnSync(exe, [...RUN, flag, value], { encoding: "utf8", timeout: 120000 })
     check(
-      `gfx: examples/gfx/demos/raymarch.ts ${flag} ${value} exits 2 and draws nothing`,
+      `gfx: examples/gfx/demos/raymarch.ts ${flag} ${value} (${why}) exits 2 and draws nothing`,
       refused.status === 2 && benchOf(refused) === null,
       shown(refused)
+    )
+  }
+  for (const flag of ["--scale", "--preset"]) {
+    const missing = spawnSync(exe, [...RUN, flag], { encoding: "utf8", timeout: 120000 })
+    check(
+      `gfx: examples/gfx/demos/raymarch.ts ${flag} with no value exits 2 and draws nothing`,
+      missing.status === 2 && benchOf(missing) === null,
+      shown(missing)
     )
   }
 
@@ -318,12 +370,18 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
       `ink at --scale 0.5 ${halfRan.status === 0 ? worstCell(grid, gridOfRun(halfRan)) : "not run"} from --scale 1 (tolerance ${SCALE_TOLERANCE}), its mutants ${mutantWorst.join(" and ")}`
   )
 
-  // The camera flies and the frame draws with no allocation.
-  const long = ["--offscreen", "--size", "320x180", "--frames", "600", "--bench", "0", "--hud"]
-  const flown = spawnSync(exe, long, { encoding: "utf8", timeout: 300000 })
+  // The camera flies for 600 frames under scripted input (--drive: a key, a
+  // mouse drag and a touch drag pushed into the input ring each 40 steps),
+  // and --held prints the most arena bytes each demo hook holds at its end:
+  // the step's input handling, the scene and the post chain. The draw is
+  // measured by the harness (drawArenaBytes), and allocsPerFrame is the
+  // arena's growth from one frame to the next. gfxReadInput's own record
+  // (readArenaBytes) is std's, freed by the loop's scope each frame.
+  const flown = spawnSync(exe, LONG, { encoding: "utf8", timeout: 300000 })
   const flownBench = benchOf(flown)
+  const held = heldOf(flown)
   check(
-    `gfx: 600 frames of examples/gfx/demos/raymarch.ts with the HUD leave no arena bytes behind (allocsPerFrame 0) and a draw holds more than 0 and at most ${DRAW_ARENA_BYTES} arena bytes (drawArenaBytes)`,
+    `gfx: 600 frames of examples/gfx/demos/raymarch.ts with the HUD under scripted input leave no arena bytes behind (allocsPerFrame 0) and a draw holds more than 0 and at most ${DRAW_ARENA_BYTES} arena bytes (drawArenaBytes)`,
     flown.status === 0 &&
       flownBench?.frames === 600 &&
       flownBench?.allocsPerFrame === 0 &&
@@ -331,7 +389,57 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
       flownBench?.drawArenaBytes <= DRAW_ARENA_BYTES,
     shown(flown)
   )
-  return plain.status === 0 ? plainGrid : null
+  check(
+    "gfx: 600 frames of examples/gfx/demos/raymarch.ts under scripted input read events, and its step, scene and post hooks each hold 0 arena bytes at their end (--held)",
+    flown.status === 0 &&
+      held?.scenes === 600 &&
+      held?.events > 0 &&
+      held?.stepArenaBytes === 0 &&
+      held?.sceneArenaBytes === 0 &&
+      held?.postArenaBytes === 0,
+    shown(flown)
+  )
+
+  // Each allocation mutant must be caught by the field that measures it, and
+  // a preset with its range check gone must draw where the real one refuses.
+  const mutantRun = (name, edits, args) => {
+    const dir = path.join(buildDir, "raymarch-alloc-mutant")
+    const done = mutate(root, dir, edits, "raymarch.ts")
+    const allocExe = path.join(buildDir, "raymarch-alloc-mutant-exe")
+    const linked = done ? link(nish, root, prefix, path.join(dir, "raymarch.ts"), allocExe) : null
+    const heldRun =
+      linked?.status === 0 ? spawnSync(allocExe, args, { encoding: "utf8", timeout: 300000 }) : null
+    return {
+      ran: heldRun,
+      why: done
+        ? shown(heldRun ?? linked)
+        : `a mutation's text for ${name} is not in raymarch.ts exactly once`,
+    }
+  }
+  const sceneAlloc = mutantRun("the scene allocation", [SCENE_ALLOC], LONG)
+  const sceneHeld = sceneAlloc.ran?.status === 0 ? heldOf(sceneAlloc.ran) : null
+  check(
+    "gfx: examples/gfx/demos/raymarch.ts with a string list made in its scene hook holds more than 0 arena bytes there (--held sceneArenaBytes)",
+    sceneHeld !== null && sceneHeld.sceneArenaBytes > 0,
+    sceneAlloc.why
+  )
+  const second = mutantRun("the second batch", [SECOND_BATCH], LONG)
+  const secondBench = second.ran?.status === 0 ? benchOf(second.ran) : null
+  check(
+    `gfx: examples/gfx/demos/raymarch.ts with a second SpriteBatch and Camera2D in its frame holds more than ${DRAW_ARENA_BYTES} arena bytes in a draw (drawArenaBytes)`,
+    secondBench !== null && secondBench.drawArenaBytes > DRAW_ARENA_BYTES,
+    second.why
+  )
+  const unranged = mutantRun("the preset range", [PRESET_UNRANGED], [...RUN, "--preset", "5"])
+  check(
+    "gfx: examples/gfx/demos/raymarch.ts with its preset range check gone draws at --preset 5 and exits 0",
+    unranged.ran?.status === 0 && benchOf(unranged.ran)?.demo === "raymarch",
+    unranged.why
+  )
+  console.log(
+    `      raymarch held: ${JSON.stringify(held)}; scene mutant sceneArenaBytes ${sceneHeld?.sceneArenaBytes ?? "not run"}, second batch drawArenaBytes ${secondBench?.drawArenaBytes ?? "not run"}`
+  )
+  return ran.status === 0 ? grid : null
 }
 
 /** tests/gfx/raymarch-page.ts built for wasm32 and drawn by nish/page/gfx in headless Chromium. */
@@ -422,23 +530,26 @@ const browserChecks = ({ has, check, skip, shown, nish, root, buildDir }, native
   }
   // The browser's grid is matched, never written: the golden is the native frame's.
   const grid = meanGrid(pixels, WIDTH, HEIGHT)
-  const want = readGrid("raymarch-none")
+  const want = readGrid("raymarch")
   const differs =
-    want === null ? "no golden tests/gfx/grids/raymarch-none.txt" : gridDifference(want, grid, TOLERANCE)
+    want === null ? "no golden tests/gfx/grids/raymarch.txt" : gridDifference(want, grid, TOLERANCE)
+  console.log(
+    `      raymarch browser worst cell: ${worstCell(want, grid)} from tests/gfx/grids/raymarch.txt, ${nativeGrid === null ? "not drawn" : worstCell(nativeGrid, grid)} from this run's native frame (tolerance ${TOLERANCE})`
+  )
   check(
-    "gfx: in the browser, tests/gfx/raymarch-page.ts's wasm32 frame reads back as tests/gfx/grids/raymarch-none.txt, the native --style none golden",
+    "gfx: in the browser, tests/gfx/raymarch-page.ts's wasm32 ink frame reads back as tests/gfx/grids/raymarch.txt, the native ink golden",
     differs === null,
     `${differs}\n${grid}`
   )
   if (nativeGrid === null) {
     skip(
-      "gfx: examples/gfx/demos/raymarch.ts --style none was not drawn natively, so its browser grid is not matched against this run's native one"
+      "gfx: examples/gfx/demos/raymarch.ts was not drawn natively, so its browser grid is not matched against this run's native one"
     )
     return
   }
   const fromNative = gridDifference(nativeGrid, grid, TOLERANCE)
   check(
-    "gfx: tests/gfx/raymarch-page.ts's browser frame matches examples/gfx/demos/raymarch.ts --style none's native frame in this run",
+    "gfx: tests/gfx/raymarch-page.ts's browser ink frame matches examples/gfx/demos/raymarch.ts's native ink frame in this run",
     fromNative === null,
     `${fromNative}\n${grid}`
   )

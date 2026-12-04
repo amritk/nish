@@ -17,7 +17,8 @@
 // A demo uses it in three calls:
 //   chainSetup()       from App.setup, after the demo's own targets and
 //                      shaders: declares the chain's, and the style state
-//                      (harness.ts's demoStyled), so Tab steps the style
+//                      (style-state.ts's styleStateDeclare, which
+//                      harness.ts's demoStyled calls), so Tab steps the style
 //   chainPost          as App.post: reads GFX_TARGET_SCENE, records the
 //                      style drawn this frame and presents its last pass
 //   chainDepthInAlpha  with true, ink outlines depth from the scene's alpha
@@ -47,7 +48,7 @@ import {
   gfxTargetScaled,
   gfxUniform,
 } from "nish/gfx/pass"
-import { demoStyle, demoStyled, demoTime } from "./harness.ts"
+import { styleStateDeclare, styleStateDrawn, styleStateTime } from "./style-state.ts"
 
 // Every pass shader's head: the one layout, and a triangle that covers the
 // target. u[0].xy is the pass's size; u[0].z and u[0].w a style's two
@@ -334,8 +335,8 @@ export const chainSetup = (): void => {
   IDS[ID_EIGHTH] = gfxTargetScaled(8, GFX_FORMAT_SCENE)
   IDS[ID_UP_QUARTER] = gfxTargetScaled(4, GFX_FORMAT_SCENE)
   UP_HALF[0] = gfxTargetScaled(2, GFX_FORMAT_SCENE)
-  demoStyled()
-  const time = demoTime()
+  styleStateDeclare()
+  const time = styleStateTime()
   CLOCK[0] = time >= 0.0 ? Math.floor(time * GRAIN_RATE) : 0.0
 }
 
@@ -372,7 +373,7 @@ const pass = (target: i32, shader: i32, first: i32, second: i32, z: f64, w: f64)
  * @param alpha the step's interpolation, which no chain reads
  */
 export const chainPost = (alpha: f64): void => {
-  const style: i32 = demoStyle()
+  const style: i32 = styleStateDrawn()
   const a: i32 = IDS[ID_A]
   const b: i32 = IDS[ID_B]
   if (style === 1) {
@@ -401,7 +402,7 @@ export const chainPost = (alpha: f64): void => {
   } else {
     gfxPassPresent(GFX_TARGET_SCENE)
   }
-  if (demoTime() < 0.0) {
+  if (styleStateTime() < 0.0) {
     CLOCK[0] = CLOCK[0] + 1.0
   }
 }
