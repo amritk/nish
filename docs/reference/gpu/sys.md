@@ -4,8 +4,11 @@
 
 ```ts
 import {
+  NISHGFX_BLEND_ADD,
   NISHGFX_BLEND_ALPHA,
   NISHGFX_BLEND_NONE,
+  NISHGFX_COMPUTE_STORAGES,
+  NISHGFX_COMPUTE_UNIFORM_BINDING,
   NISHGFX_ERROR_DEVICE_LOST,
   NISHGFX_ERROR_INTERNAL,
   NISHGFX_ERROR_MESSAGE_MAX,
@@ -86,8 +89,10 @@ import {
   nishgfx_compute_pass_dispatch,
   nishgfx_compute_pass_end,
   nishgfx_compute_pass_set_bind_group,
+  nishgfx_compute_pass_set_bind_group_offset,
   nishgfx_compute_pass_set_pipeline,
   nishgfx_compute_pipeline_create,
+  nishgfx_compute_pipeline_create_storage,
   nishgfx_compute_pipeline_release,
   nishgfx_device_lost,
   nishgfx_device_release,
@@ -286,6 +291,12 @@ Bind `group` at `index` for the pass's dispatches; a null group is ignored.
 
 </scalar-card>
 
+<scalar-card title="nishgfx_​compute_​pass_​set_​bind_​group_​offset" icon="phosphor/regular/function" href="#nishgfx_compute_pass_set_bind_group_offset">
+
+Bind `group` at `index` with one dynamic offset, for a layout of one dynamic-offset binding such as nishgfx_compute_pipeline_create_storage()'s; a null group is ignored.
+
+</scalar-card>
+
 <scalar-card title="nishgfx_​compute_​pass_​set_​pipeline" icon="phosphor/regular/function" href="#nishgfx_compute_pass_set_pipeline">
 
 Set the pipeline the pass's dispatches run.
@@ -295,6 +306,12 @@ Set the pipeline the pass's dispatches run.
 <scalar-card title="nishgfx_​compute_​pipeline_​create" icon="phosphor/regular/function" href="#nishgfx_compute_pipeline_create">
 
 A compute pipeline running `entry` of `shader`, with the bind group layout derived from the shader ("auto").
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​compute_​pipeline_​create_​storage" icon="phosphor/regular/function" href="#nishgfx_compute_pipeline_create_storage">
+
+A compute pipeline running `entry` of `shader` over an explicit layout: group 0 holds a read_write storage buffer at each binding 0 to count - 1 and a uniform buffer of at least NISHGFX_PASS_UNIFORM_BYTES at NISHGFX_COMPUTE_UNIFORM_BINDING, set with a dynamic offset (nishgfx_compute_pass_set_bind_group_offset()), each seen by the compute stage.
 
 </scalar-card>
 
@@ -1604,6 +1621,47 @@ the group
 
 </scalar-field>
 
+<a id="nishgfx_compute_pass_set_bind_group_offset" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_compute_pass_set_bind_group_offset
+
+Bind `group` at `index` with one dynamic offset, for a layout of one
+dynamic-offset binding such as nishgfx_compute_pipeline_create_storage()'s;
+a null group is ignored.
+
+```ts
+const nishgfx_compute_pass_set_bind_group_offset: (
+  pass: NishGfxComputePass,
+  index: u32,
+  group: NishGfxBindGroup | null,
+  offset: u32,
+) => void
+```
+
+<scalar-field name="pass" type="NishGfxComputePass" required>
+
+the pass
+
+</scalar-field>
+
+<scalar-field name="index" type="u32" required>
+
+the group's index, 0 to 3
+
+</scalar-field>
+
+<scalar-field name="group" type="NishGfxBindGroup | null" required>
+
+the group
+
+</scalar-field>
+
+<scalar-field name="offset" type="u32" required>
+
+the dynamic offset, in bytes, a multiple of 256
+
+</scalar-field>
+
 <a id="nishgfx_compute_pass_set_pipeline" style="scroll-margin-top: 65px"></a>
 
 ### nishgfx_compute_pass_set_pipeline
@@ -1667,6 +1725,58 @@ the `@compute` entry point's name
 the pipeline, or null for a null argument or when the device
 answers none; a pipeline the device refuses is reported through the
 device's error ring
+
+</scalar-field>
+
+<a id="nishgfx_compute_pipeline_create_storage" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_compute_pipeline_create_storage
+
+A compute pipeline running `entry` of `shader` over an explicit layout:
+group 0 holds a read_write storage buffer at each binding 0 to count - 1
+and a uniform buffer of at least NISHGFX_PASS_UNIFORM_BYTES at
+NISHGFX_COMPUTE_UNIFORM_BINDING, set with a dynamic offset
+(nishgfx_compute_pass_set_bind_group_offset()), each seen by the compute
+stage. A bind group over it comes from nishgfx_bind_group_new_compute().
+
+```ts
+const nishgfx_compute_pipeline_create_storage: (
+  device: NishGfxDevice,
+  shader: NishGfxShader,
+  entry: string,
+  count: u32,
+) => NishGfxComputePipeline | null
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device it lives on
+
+</scalar-field>
+
+<scalar-field name="shader" type="NishGfxShader" required>
+
+the module holding the entry point
+
+</scalar-field>
+
+<scalar-field name="entry" type="string" required>
+
+the `@compute` entry point's name
+
+</scalar-field>
+
+<scalar-field name="count" type="u32" required>
+
+the storage buffers, 1 to NISHGFX_COMPUTE_STORAGES
+
+</scalar-field>
+
+<scalar-field name="returns" type="NishGfxComputePipeline | null">
+
+the pipeline, or null for a null argument, a count out of range,
+or when the device answers none; a pipeline the device refuses is
+reported through the device's error ring
 
 </scalar-field>
 
@@ -2800,7 +2910,7 @@ the builder
 
 <scalar-field name="mode" type="u32" required>
 
-NISHGFX_BLEND_NONE or NISHGFX_BLEND_ALPHA
+NISHGFX_BLEND_NONE, NISHGFX_BLEND_ALPHA or NISHGFX_BLEND_ADD
 
 </scalar-field>
 
@@ -2873,7 +2983,8 @@ with it, whichever bindings its shader uses. Group 0 holds a filtering
 sampler at 0, a float 2D texture at each of 1 to 3, a uniform buffer of at
 least NISHGFX_PASS_UNIFORM_BYTES at 4 set with a dynamic offset
 (nishgfx_pass_set_bind_group_offset()), and a filtering sampler at 5, each
-seen by both stages. The device makes the layout the first time it is
+seen by both stages, and a read-only storage buffer at 6, seen by the
+vertex stage. The device makes the layout the first time it is
 asked for and keeps it until it is released.
 
 ```ts
@@ -3898,6 +4009,14 @@ class NishGfxWindow
 
 <scalar-grid cols="2">
 
+<scalar-card title="8" icon="phosphor/regular/hash">
+
+`NISHGFX_COMPUTE_STORAGES: i32`
+
+The most read_write storage buffers nishgfx_compute_pipeline_create_storage() lays out.
+
+</scalar-card>
+
 <scalar-card title="255" icon="phosphor/regular/hash">
 
 `NISHGFX_ERROR_MESSAGE_MAX: i32`
@@ -3920,6 +4039,14 @@ The smallest uniform block binding 4 of the pass layout takes, in bytes: 16 floa
 
 <scalar-grid cols="2">
 
+<scalar-card title="2" icon="phosphor/regular/hash">
+
+`NISHGFX_BLEND_ADD: i32`
+
+Additive: src * 1 + dst * 1, for colour and alpha both.
+
+</scalar-card>
+
 <scalar-card title="1" icon="phosphor/regular/hash">
 
 `NISHGFX_BLEND_ALPHA: i32`
@@ -3933,6 +4060,14 @@ Straight alpha: src * srcAlpha + dst * (1 - srcAlpha).
 `NISHGFX_BLEND_NONE: i32`
 
 The fragment's color replaces the target's.
+
+</scalar-card>
+
+<scalar-card title="8" icon="phosphor/regular/hash">
+
+`NISHGFX_COMPUTE_UNIFORM_BINDING: i32`
+
+The binding of the uniform block in nishgfx_compute_pipeline_create_storage()'s layout.
 
 </scalar-card>
 
