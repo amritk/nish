@@ -1091,20 +1091,25 @@ chain.ts's neon style. The WGSL and the uniform packing are in
 - **`--time`.** Under `--time T`, every frame seeds the particles again and
   steps them 40 times at clock T. Every frame is then the same picture,
   which is what the grids pin.
-- **The cost on lavapipe.** At 320x180 on CI's lavapipe:
+- **The cost on lavapipe.** At 320x180 on lavapipe (llvmpipe, LLVM 20,
+  256-bit), 30 frames a row:
 
-  | Count | fps | `cpuMsMedian` |
-  | --- | --- | --- |
-  | 1,024 | about 220 | 0.019 ms |
-  | 2^18 | about 7 | |
-  | 2^20 | about 2 | 0.038 ms |
-  | automatic, 120 frames | about 62 | |
+  | Count | splat fps | sprites fps | splat `cpuMsMedian` |
+  | --- | --- | --- | --- |
+  | 1,024 | about 180 | about 150 | 0.022 ms |
+  | 2^16 | about 117 | about 18 | |
+  | 2^18 | about 80 | about 7 | |
+  | 2^19 | about 50 | | |
+  | 2^20 | about 33 | about 2 | 0.043 ms |
+  | 2^21 | about 20 | | |
 
-  The 2^20 run's frames are bound by the software rasteriser drawing a
-  million additive quads. The CPU's recording stays flat. The automatic
-  count settles near 15,000 particles at 320x180 and near 9,000 at
-  960x540, within about a second of the start. Figures on a real
-  GPU are the owner's to record.
+  The sprites' frames are bound by the software rasteriser drawing one
+  additive quad a particle; the splat adds a particle with three atomic
+  adds and shades each pixel once. The CPU's recording stays flat in both.
+  With no `--count` the splat holds its start of 2^18 at about 78 fps, which
+  is inside the band where `autoCount` holds; under `--draw sprites` the
+  count falls from 2^18 within about a second and 120 frames run at about
+  65 fps. Figures on a real GPU are the owner's to record.
 - **The checks.** `tests/gfx/checks/particles.js` runs these checks:
   - **The kernels against a reference.** It runs
     `tests/gfx/particles-step.ts`, which seeds 1,024 particles, steps them
@@ -1131,10 +1136,12 @@ chain.ts's neon style. The WGSL and the uniform packing are in
   - **Flat CPU time.** A frame at 2^20 records in at most 4 times the CPU
     time of one at 1,024, or 0.25 ms. A build that walks every particle on
     the CPU each frame must fail that bound.
-  - **The automatic count.** 120 frames with no `--count` must run at an
-    `fpsMedian` at least 2 times that of 12 frames at `--count 262144`, the
-    count it starts from. A build whose count never moves must fail that
-    bound.
+  - **The automatic count.** Under `--draw sprites`, 120 frames with no
+    `--count` must run at an `fpsMedian` at least 2 times that of 12 frames
+    at `--count 262144`, the count it starts from. A build whose count never
+    moves must fail that bound. The count is chosen before the frame picks
+    its draw, so the splat moves it the same way; on lavapipe the splat
+    already holds 2^18, so only the sprites can show the fall there.
 
 ## Stages
 
@@ -1156,4 +1163,4 @@ chain.ts's neon style. The WGSL and the uniform packing are in
 | S13 | `examples/gfx/demos/chain.ts` and `styles.ts`: six style chains over a test scene on `std/gfx/pass.ts`, `--style`, `--cycle` and Tab, and the `style` and `chainGpuMs` fields of the `--bench` line (§13). |
 | S14 | `examples/gfx/demos/raymarch.ts`: a signed-distance scene in one fragment shader, its spline camera, presets and `--scale`, drawn natively and on a page (§14). |
 | S15a | `std/gfx/pass.ts`: storage buffers, compute shaders and their dispatches, instanced draws and additive blend, replayed natively and on a page (§15). |
-| S15 | `examples/gfx/demos/particles.ts`: up to 2^21 particles, the count fitted to the display's refresh, stepped by a compute shader and drawn in one instanced additive draw under the neon chain, in a strange-attractor mode and a curl-noise flow mode (§16). |
+| S15 | `examples/gfx/demos/particles.ts`: up to 2^21 particles, the count fitted to the display's refresh, stepped by a compute shader and drawn in one instanced additive draw under the neon chain, in a strange-attractor mode and a curl-noise flow mode (§16). The demo shipped splatting the particles into atomic sums by default, with the instanced draw behind `--draw sprites`; the plan's stage text changes to match in a later plan PR. |

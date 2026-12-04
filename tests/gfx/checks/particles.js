@@ -122,10 +122,13 @@ const FLAT_RATIO = 4
 const FLAT_FLOOR_MS = 0.25
 const FLAT_FRAMES = "30"
 
-// The automatic count's runs: frames with no --count, and frames fixed at the
-// count it starts from. On lavapipe at 320x180 the fixed run's fpsMedian was
-// 7.1 and 120 automatic frames' 62.1 (8.7 times): AUTO_RATIO leaves the rest
-// to a slower runner, and the mutant that never moves ran at 6.9.
+// The automatic count's runs, under --draw sprites: frames with no --count,
+// and frames fixed at the count it starts from. On lavapipe at 320x180 the
+// fixed run's fpsMedian was 7.0 and 120 automatic frames' 64.8 (9.2 times):
+// AUTO_RATIO leaves the rest to a slower runner. The count is chosen before
+// the frame picks its draw, so the splat moves it the same way, but lavapipe
+// splats the start count at about 79 fps, inside the band where it holds.
+const AUTO_DRAW = ["--draw", "sprites"]
 const AUTO_FRAMES = "120"
 const AUTO_FIXED = ["--count", "262144"]
 const AUTO_FIXED_FRAMES = "12"
@@ -227,13 +230,13 @@ const flatRuns = (exe) =>
     ])
   )
 
-/** The automatic count's two runs of `exe`: no --count, then --count fixed at its start. */
+/** The automatic count's two runs of `exe` under --draw sprites: no --count, then --count fixed at its start. */
 const autoRuns = (exe) =>
   [
     [AUTO_FRAMES, []],
     [AUTO_FIXED_FRAMES, AUTO_FIXED],
   ].map(([frames, extra]) =>
-    run(exe, ["--offscreen", "--size", "320x180", "--frames", frames, "--bench", "0", ...extra])
+    run(exe, ["--offscreen", "--size", "320x180", "--frames", frames, "--bench", "0", ...AUTO_DRAW, ...extra])
   )
 
 /** Whether the automatic run's fpsMedian is at least AUTO_RATIO times the fixed run's. */
@@ -483,7 +486,7 @@ const autoChecks = ({ check, skip, shown, nish, root, buildDir, prefix, exe }) =
     return
   }
   check(
-    `gfx: examples/gfx/demos/particles.ts with no --count runs ${AUTO_FRAMES} frames at 320x180 at an fpsMedian at least ${AUTO_RATIO} times that of --count 262144, the count it starts from`,
+    `gfx: examples/gfx/demos/particles.ts --draw sprites with no --count runs ${AUTO_FRAMES} frames at 320x180 at an fpsMedian at least ${AUTO_RATIO} times that of --count 262144, the count it starts from`,
     runs.every((r) => r.status === 0) && adapts(benches[0], benches[1]),
     runs.map((r) => (r.stdout ?? "").split("\n")[0] || shown(r)).join("\n")
   )
