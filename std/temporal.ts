@@ -2318,9 +2318,26 @@ class TemporalReader {
     return toI32(0 - toI64(year))
   }
 
-  /** Read a date: `YYYY-MM-DD`, `±YYYYYY-MM-DD`, or either without the dashes. */
+  /**
+   * Read a date: `YYYY-MM-DD`, `±YYYYYY-MM-DD`, or either without the dashes.
+   * It reads the year itself rather than through `readYear`, whose call costs
+   * the parse bench 0.29% of its instructions.
+   */
   readDate(): void {
-    const year: i32 = this.readYear()
+    const sign: i32 = this.peek(toI32(0))
+    let year: i32 = 0
+    if (sign === 43 || sign === 45) {
+      this.step()
+      year = this.digits(toI32(6))
+      if (sign !== 43 && year === 0) {
+        this.ok = false // -000000 is not a year
+      }
+      if (sign !== 43) {
+        year = toI32(0 - toI64(year))
+      }
+    } else {
+      year = this.digits(toI32(4))
+    }
     const extended: boolean = this.eat(toI32(45))
     const month: i32 = this.digits(toI32(2))
     if (extended && !this.eat(toI32(45))) {

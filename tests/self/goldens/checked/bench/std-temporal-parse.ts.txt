@@ -1566,20 +1566,24 @@ function TemporalReader.readYear(this: TemporalReader): i32 -> @nish.TemporalRea
   callee -5:23 TemporalReader.digits -> @nish.TemporalReader.digits
 function TemporalReader.readDate(this: TemporalReader): void -> @nish.TemporalReader.readDate [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
-  calls: nish.TemporalReader.digits nish.TemporalReader.eat nish.TemporalReader.readYear nish.temporalDaysInMonth
-  pointer this: size=56 writesThrough=true captured=false passedTo=nish.TemporalReader.readYear#0 nish.TemporalReader.eat#0 nish.TemporalReader.digits#0 nish.TemporalReader.eat#0 nish.TemporalReader.digits#0
+  sharedWrite: +0:9
+  calls: nish.TemporalReader.digits nish.TemporalReader.eat nish.TemporalReader.peek nish.TemporalReader.step nish.temporalDaysInMonth
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.TemporalReader.peek#0 nish.TemporalReader.step#0 nish.TemporalReader.digits#0 nish.TemporalReader.digits#0 nish.TemporalReader.eat#0 nish.TemporalReader.digits#0 nish.TemporalReader.eat#0 nish.TemporalReader.digits#0
   stackSites=0 stackLocals=0
-  local -4:11 year: i32 (const)
-  callee -4:23 TemporalReader.readYear -> @nish.TemporalReader.readYear
-  local -3:11 extended: boolean (const)
-  callee -3:31 TemporalReader.eat -> @nish.TemporalReader.eat
-  local -2:11 month: i32 (const)
-  callee -2:24 TemporalReader.digits -> @nish.TemporalReader.digits
-  callee -1:22 TemporalReader.eat -> @nish.TemporalReader.eat
-  local +2:11 day: i32 (const)
-  callee +2:22 TemporalReader.digits -> @nish.TemporalReader.digits
-  callee +6:53 temporalDaysInMonth -> @nish.temporalDaysInMonth
+  local -6:11 sign: i32 (const)
+  callee -6:23 TemporalReader.peek -> @nish.TemporalReader.peek
+  local -5:9 year: i32 (let)
+  callee -3:7 TemporalReader.step -> @nish.TemporalReader.step
+  callee -2:14 TemporalReader.digits -> @nish.TemporalReader.digits
+  callee +6:14 TemporalReader.digits -> @nish.TemporalReader.digits
+  local +8:11 extended: boolean (const)
+  callee +8:31 TemporalReader.eat -> @nish.TemporalReader.eat
+  local +9:11 month: i32 (const)
+  callee +9:24 TemporalReader.digits -> @nish.TemporalReader.digits
+  callee +10:22 TemporalReader.eat -> @nish.TemporalReader.eat
+  local +13:11 day: i32 (const)
+  callee +13:22 TemporalReader.digits -> @nish.TemporalReader.digits
+  callee +17:53 temporalDaysInMonth -> @nish.temporalDaysInMonth
 function TemporalReader.readTime(this: TemporalReader): void -> @nish.TemporalReader.readTime [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
