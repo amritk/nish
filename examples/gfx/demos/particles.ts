@@ -42,6 +42,9 @@
 //   --grid           after the run, print the last frame as a 16 by 9 grid
 //                    of each cell's mean `r,g,b`, a row a line (offscreen only)
 //
+// Under `--bench` with no `--grid`, a line after the bench line gives the
+// count the run ended at and the least it drew: `count 262144, least 65536`.
+//
 // Under `--time T` every frame seeds the particles again and steps them
 // TIME_STEPS times at the clock T, so every frame is the same picture.
 //
@@ -185,7 +188,7 @@ const DRAW_SPRITES: f64 = 1.0
 const IDS = new Int32Array(9)
 
 // The run's state, by the indices below.
-const STATE = new Float64Array(15)
+const STATE = new Float64Array(16)
 const COUNT: i32 = 0
 const CAP: i32 = 1
 const MODE: i32 = 2
@@ -204,6 +207,8 @@ const AUTO_FRAMES: i32 = 12
 const AUTO_SUM: i32 = 13
 // DRAW_SPLAT or DRAW_SPRITES.
 const DRAW: i32 = 14
+// The least count the automatic count has drawn, for the line after --bench.
+const LEAST: i32 = 15
 
 // The 16 floats a dispatch reads, written before each.
 const U = new Float32Array(16)
@@ -411,6 +416,7 @@ const autoStep = (ms: f64): void => {
   STATE[AUTO_SUM] = 0.0
   STATE[AUTO_FRAMES] = next === STATE[COUNT] ? AUTO_SETTLE : 0.0
   STATE[COUNT] = next
+  STATE[LEAST] = Math.min(STATE[LEAST], next)
 }
 
 /** The count after `+` (`up`) or `-`: doubled up to the storage, halved down to COUNT_MIN. */
@@ -512,7 +518,7 @@ const flagValue = (args: string[], flag: string): string => {
   return ""
 }
 
-/** Runs the particles on the harness: its flags and this demo's, the loop, then the --bench line and, with --grid, the grid. */
+/** Runs the particles on the harness: its flags and this demo's, the loop, then the --bench line and then, with --grid, the grid or, without it, the count line. */
 export const main = (): i32 => {
   const args = argv
   const bad = demoArgs(args)
@@ -559,6 +565,7 @@ export const main = (): i32 => {
     return 2
   }
   STATE[COUNT] = count
+  STATE[LEAST] = count
   STATE[CAP] = cap
   demoDefaultStyle("neon")
   hudSetup(demoHud())
@@ -582,6 +589,8 @@ export const main = (): i32 => {
   demoReport("particles")
   if (grid && app.offscreen) {
     console.log(gridOf(app.pixels, toF64(app.width), toF64(app.height)))
+  } else if (flagValue(args, "--bench") !== "") {
+    console.log(`count ${STATE[COUNT]}, least ${STATE[LEAST]}`)
   }
   return 0
 }

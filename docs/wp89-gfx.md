@@ -1129,7 +1129,10 @@ chain.ts's neon style. The WGSL and the uniform packing are in
     `tests/gfx/grids/particles-sprites-<mode>.txt`. The two modes' grids
     differ, and so do the two draws'. A build with the draw's palette
     changed misses both splat grids, and so does a build with no clear
-    dispatch before the splat.
+    dispatch before the splat. A sprite's fragment is rounded to whole
+    steps of the 8-bit scene: a dot's edge adds less than a step, and Metal
+    kept such adds where lavapipe rounded them away, a haze across the
+    attract grid. A failing grid names how many cells differ and the worst.
   - **No allocation.** 30 frames at 1,024 and at 2^20 leave no arena bytes
     behind, and a draw holds at most the HUD's 48. A frame that keeps a
     string in scope must hold more.
@@ -1141,7 +1144,11 @@ chain.ts's neon style. The WGSL and the uniform packing are in
     at `--count 262144`, the count it starts from. A build whose count never
     moves must fail that bound. The count is chosen before the frame picks
     its draw, so the splat moves it the same way; on lavapipe the splat
-    already holds 2^18, so only the sprites can show the fall there.
+    already holds 2^18, so only the sprites can show the fall there. Under
+    the splat, where 12 frames at 2^18 run at an `fpsMedian` inside the
+    band (60 Hz over 1.1 to over 0.7), the line after the `--bench` line,
+    `count N, least M`, must show 120 automatic frames never drew fewer
+    than 2^18. A build that reads each frame as twice as slow must fail it.
 
 ## Stages
 
