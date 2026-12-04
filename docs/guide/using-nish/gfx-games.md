@@ -486,6 +486,45 @@ no `main`, so a page module can draw it too: its `setup` hook calls
 `raymarchSetup` and its `scene` hook calls `raymarchCamera` and
 `raymarchDraw`.
 
+### The swarm demo
+
+`examples/gfx/demos/swarm.ts` steps a hundred thousand boids at 120 Hz on
+every core and draws them as paper cut-outs through the `riso` chain. The
+simulation is `examples/gfx/demos/swarm-sim.ts`: the boids are a struct of
+arrays, and a step sorts them into cells, then runs the neighbour kernel
+four lanes at a time with `nish:simd`, split across the cores with
+`parallelMapInto`. Each mode gives the same bits, so `--scalar` and
+`--threads 1` change only the speed.
+
+| Flag | What |
+| --- | --- |
+| `--count N` | Boids, a whole number from 1 to 1048576 (default 100000). |
+| `--threads 1` | Step on the calling thread only. |
+| `--scalar` | Step a lane at a time instead of four. |
+| `--no-draw` | Draw no boids, to time the step alone (`drawn 0`). |
+| `--grid` | As in `styles.ts`, print the last frame as a 16 by 9 grid. |
+
+A bad `--count` or `--threads` value prints one line to stderr and exits 2.
+After a run the demo prints `swarm count N steps N hash H drawn D`: a hash
+of every boid's place and velocity, then the boids a frame drew. A
+`SpriteBatch` holds at most `GFX_MAX_SPRITES` sprites, so a frame draws
+`min(count, 12288)` boids, spread evenly over the flock, in one instanced
+draw, and none under `--no-draw`; the step moves them all. The HUD shows the
+same count as `DRAWN D OF N`. A boid faster than the flock's floor speed is
+stretched and inked toward deep blue, every third drawn boid trails a streak
+from the rest of the cap when it is moving fast, and a boid in a sparse part
+of the world fades toward the paper. The camera covers the window: the world fills its longer
+side.
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/swarm.ts --link swarm --profile speed
+./swarm --windowed
+./swarm --offscreen --count 20000 --frames 300 --bench 0
+```
+
+`bench/gfx-swarm/run.mjs` times the step with nothing drawn, against a C
+copy of the same loop, and needs no GPU (`bench/README.md`).
+
 ## In a browser
 
 Compiled for `wasm32`, the same file runs in a page under `nish/page/gfx`,
