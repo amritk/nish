@@ -220,7 +220,9 @@ constructor stores by a top-level `this.cause = param` (`tests/link/cause_kept`)
 Interpolating `r.error` into a string does not keep it
 (`reject_cause_dropped_interpolated`). The rule holds only where `r`'s error
 arm is an error type (an `Error`, a class that starts with its prefix, a
-`string` or a string enum); a `Result<T, i32>` carries a code, not a chain.
+`string` or a string enum), whether or not the module names `Error` itself
+(`reject_cause_dropped_unnamed_error`); a `Result<T, i32>` carries a code,
+not a chain.
 Where the function returns a `Failure` and the new error is
 `Failure.internal(code, message)`, `--json` offers `r.context(code, message)`
 as the fix. There is no opt-out.

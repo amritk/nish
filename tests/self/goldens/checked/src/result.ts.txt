@@ -9,8 +9,8 @@ import narrow from "./expressions" -> function @narrow
 import isParameterValue from "./generics" -> function @isParameterValue
 import Node from "./nodes" -> struct Node
 import CheckedProgram from "./program" -> struct CheckedProgram
+import carriesChain from "./failure" -> function @carriesChain
 import checkResultContext from "./failure" -> function @checkResultContext
-import errorKind from "./failure" -> function @errorKind
 import failureError from "./failure" -> function @failureError
 import Edit from "./diagnostics" -> struct Edit
 import isResultConstructorCall from "./emit-result" -> function @isResultConstructorCall
@@ -265,8 +265,8 @@ function narrowResultTest(cond: Node, scope: Scope, table: TypeTable, whenTrue: 
 function errNarrowed(ctx: CheckContext, scope: Scope): Local[] -> @errNarrowed
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: scope
-  calls: TypeTable.errOf TypeTable.isResult TypeTable.stateOf errorKind holdsLocal nish_array_grow nish_panic_index
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=errorKind#0
+  calls: TypeTable.errOf TypeTable.isResult TypeTable.stateOf carriesChain holdsLocal nish_array_grow nish_panic_index
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=carriesChain#0
   pointer scope: size=56 writesThrough=true captured=true
   stackSites=1 stackLocals=1
   local +0:9 table: TypeTable (const)
@@ -279,8 +279,8 @@ function errNarrowed(ctx: CheckContext, scope: Scope): Local[] -> @errNarrowed
   local +10:15 type: i32 (const)
   callee +13:11 TypeTable.isResult -> @TypeTable.isResult
   callee +14:11 TypeTable.stateOf -> @TypeTable.stateOf
-  callee +15:11 errorKind -> @errorKind
-  callee +15:26 TypeTable.errOf -> @TypeTable.errOf
+  callee +15:11 carriesChain -> @carriesChain
+  callee +15:29 TypeTable.errOf -> @TypeTable.errOf
 function readsError(ctx: CheckContext, expr: Node, locals: Local[]): boolean -> @readsError
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: holdsLocal nish_panic_index nish_str_eq unwrapParens

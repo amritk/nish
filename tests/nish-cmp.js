@@ -1680,6 +1680,7 @@ const causeGuard = () =>
     "tests/link/reject_cause_dropped_is_err/main.ts",
     "tests/link/reject_cause_dropped_not_ok/main.ts",
     "tests/link/reject_cause_dropped_ternary/main.ts",
+    "tests/link/reject_cause_dropped_unnamed_error/main.ts",
   ]
     .map((program) => ({
       program,
@@ -1689,9 +1690,9 @@ const causeGuard = () =>
     }))
     .concat({
       program: "tests/link/cause_kept/main.ts",
-      file: "exit",
+      file: "main.ll",
       changelog: CAUSE_GUARD,
-      why: "a positive new with this change, keeping the cause each way NL2851 accepts; it calls `withContext` on a `Failure`, which the reference's std/ does not declare, so the reference refuses it",
+      why: "`context` and `withContext` now hand an Ok `r` through retyped in place of building a new Ok, so the Ok arm's allocation and its copies go",
     })
 
 /** The changelog words of WP67 S2, the class tag, context, timestamp and chain queries. */

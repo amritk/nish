@@ -19,6 +19,7 @@ import FAILURE_WRAP_LOCAL from "./std-modules" -> const FAILURE_WRAP_LOCAL
 import FAILURE_WRAP_TEXT_LOCAL from "./std-modules" -> const FAILURE_WRAP_TEXT_LOCAL
 import FAILURE_WRAP_ENUM_LOCAL from "./std-modules" -> const FAILURE_WRAP_ENUM_LOCAL
 import FAILURE_SPECIFIER from "./std-modules" -> const FAILURE_SPECIFIER
+import stdModuleName from "./std-modules" -> function @stdModuleName
 import FAILURE_FIND_CAUSE_LOCAL from "./std-modules" -> const FAILURE_FIND_CAUSE_LOCAL
 import FAILURE_FIND_CAUSE_TEXT_LOCAL from "./std-modules" -> const FAILURE_FIND_CAUSE_TEXT_LOCAL
 import FAILURE_HAS_CODE_LOCAL from "./std-modules" -> const FAILURE_HAS_CODE_LOCAL
@@ -96,6 +97,32 @@ function errorKind(ctx: CheckContext, type: i32): i32 -> @errorKind [exported]
   callee +4:26 TypeTable.isStruct -> @TypeTable.isStruct
   callee +4:54 TypeTable.isNullable -> @TypeTable.isNullable
   callee +7:33 coercesTo -> @coercesTo
+function isFailureError(info: StructInfo): boolean -> @isFailureError
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish_arena_mark nish_arena_release nish_str_eq stdModuleName
+  pointer info: size=184 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:24 stdModuleName -> @stdModuleName
+function reachesFailureError(info: StructInfo, depth: i32): boolean -> @reachesFailureError
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: isFailureError reachesFailureError
+  pointer info: size=184 writesThrough=false captured=false passedTo=isFailureError#0
+  stackSites=0 stackLocals=0
+  callee +0:7 isFailureError -> @isFailureError
+  local +6:14 iface: StructInfo (const)
+  callee +7:9 reachesFailureError -> @reachesFailureError
+function carriesChain(ctx: CheckContext, type: i32): boolean -> @carriesChain [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: type
+  calls: CheckedProgram.structByType TypeTable.isNullable TypeTable.isStruct errorKind reachesFailureError
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=errorKind#0
+  stackSites=0 stackLocals=0
+  callee +0:7 errorKind -> @errorKind
+  callee +3:8 TypeTable.isStruct -> @TypeTable.isStruct
+  callee +3:36 TypeTable.isNullable -> @TypeTable.isNullable
+  local +6:9 info: StructInfo | null (const)
+  callee +6:16 CheckedProgram.structByType -> @CheckedProgram.structByType
+  callee +7:27 reachesFailureError -> @reachesFailureError
 function notErrorMessage(ctx: CheckContext, what: string, type: i32): string -> @notErrorMessage
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: type
