@@ -40475,7 +40475,7 @@ server.on("exit", (code, sig) => {
     // than 100 of them bound the race's retries: before them, 9 of 3,600 runs
     // beside six CPU burners entered 510,051 to 775,993 times. After, 3,600
     // runs entered at most 44 times less their stale ones, with at most 30
-    // stale, and none failed.
+    // stale, and none failed (both before NURING-64's one-enter step).
     const tk = bb.exe === null ? null : spawnSync(bb.exe, ["trickle"], { encoding: "utf8", timeout: 60000, env: { ...process.env, NISH_URING_STATS: "1" } })
     const tkName = "net_ring: a pollWaitBatch window that bytes trickle into waits and pumps at most 8 times and enters the ring fewer than 50 times, its stale TASKRUN retries aside"
     if (tk !== null && tk.status === 2) {
