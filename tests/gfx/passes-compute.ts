@@ -6,8 +6,8 @@
 // the rest left of the frame, and `step`
 // moves every particle one cell right, both dispatched before the frame's
 // first pass, in that order. The draw then reads the storage at binding 6
-// by `instance_index`, 6 vertices an instance and no vertex buffer, and
-// adds half red to the scene's clear of a quarter blue. A frame draws 144
+// by `instance_index`, 6 vertices an instance and no vertex buffer, in
+// both its stages, and adds half red to the scene's clear of a quarter blue. A frame draws 144
 // particles over 5 workgroups when its index is even, 120 over 4 when odd.
 // Particle 119 is seeded on particle 118's cell, so one cell adds two
 // instances' red over the clear.
@@ -119,7 +119,10 @@ const SIM_WGSL: string = `
 }
 `
 
-// A particle a cell-sized quad, its colour the uniform block's second vector.
+// A particle a cell-sized quad, its colour the uniform block's second vector
+// scaled by particle 0's w, which `seed` sets to 1: both stages read the
+// storage at binding 6, so a pass layout that shows it to the vertex stage
+// alone refuses the draw, and the frame, which reads back black.
 const DRAW_WGSL: string = `
 @group(0) @binding(4) var<uniform> u: array<vec4<f32>, 4>;
 @group(0) @binding(6) var<storage, read> parts: array<vec4<f32>>;
@@ -139,7 +142,7 @@ struct Out {
   return out;
 }
 @fragment fn fs(in: Out) -> @location(0) vec4<f32> {
-  return in.colour;
+  return in.colour * parts[0].w;
 }
 `
 

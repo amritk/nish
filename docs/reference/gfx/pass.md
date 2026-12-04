@@ -291,7 +291,7 @@ Declares a storage buffer of `bytes`, zeroed, that compute shaders read and writ
 
 <scalar-card title="gfx​Storage​Bind" icon="phosphor/regular/function" href="#gfxstoragebind">
 
-Names the storage the next draws read at binding 6 (`GFX_STORAGE_BINDING`, `var<storage, read>`), until the next `gfxStorageBind` or `gfxPass`.
+Names the storage the next draws read at binding 6 (`GFX_STORAGE_BINDING`, `var<storage, read>`, in either stage), until the next bind or `gfxPass`.
 
 </scalar-card>
 
@@ -330,8 +330,8 @@ makes no GPU call.
 
 Every pass shader has one layout: binding 0 a linear sampler, 1 to 3
 textures, 4 a uniform block of 16 floats (`array<vec4<f32>, 4>`), 5 a
-nearest sampler, and 6 a read-only storage buffer
-(`var<storage, read>`), all in group 0. A draw has no vertex buffer; its
+nearest sampler, and 6 a read-only storage buffer (`var<storage, read>`)
+both stages read, all in group 0. A draw has no vertex buffer; its
 shader makes positions from `@builtin(vertex_index)`, so `gfxDraw(s, 3)`
 draws one triangle that covers the target, and `gfxDrawInstanced` draws
 its vertices once per `@builtin(instance_index)`. A texture binding
@@ -1048,7 +1048,7 @@ already has `GFX_MAX_STORAGES`
 ### gfxStorageBind
 
 Names the storage the next draws read at binding 6 (`GFX_STORAGE_BINDING`,
-`var<storage, read>`), until the next `gfxStorageBind` or `gfxPass`.
+`var<storage, read>`, in either stage), until the next bind or `gfxPass`.
 
 ```ts
 const gfxStorageBind: (storage: i32) => boolean

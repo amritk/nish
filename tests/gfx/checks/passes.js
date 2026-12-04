@@ -15,7 +15,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
-import { passesDrawable } from "../../../runtime/page-gfx.mjs"
+import { passesDrawable, passStorageStages } from "../../../runtime/page-gfx.mjs"
 import { gfxPrefix } from "./game.js"
 import { gridDifference, gridOf, matchGrid, parseGrid } from "../grid.js"
 
@@ -179,6 +179,19 @@ const pageChecks = ({ check }) => {
     "gfx: the page draws no frame a record already marked not ready",
     passesDrawable(unready) === false,
     ""
+  )
+  const stage = { VERTEX: 1, FRAGMENT: 2 }
+  const stages = [
+    [{ maxStorageBuffersPerShaderStage: 8 }, 3],
+    [{ maxStorageBuffersPerShaderStage: 8, maxStorageBuffersInVertexStage: 0 }, 2],
+    [{ maxStorageBuffersPerShaderStage: 8, maxStorageBuffersInFragmentStage: 0 }, 1],
+    [{ maxStorageBuffersPerShaderStage: 0, maxStorageBuffersInVertexStage: 4 }, 0],
+  ]
+  const seen = stages.map(([limits]) => passStorageStages(limits, stage))
+  check(
+    "gfx: the page's pass layout shows its storage to both stages, less each one the device's limits allow no storage buffer in",
+    seen.every((got, i) => got === stages[i][1]),
+    JSON.stringify(seen)
   )
 }
 

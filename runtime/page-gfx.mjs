@@ -912,6 +912,24 @@ const buildPassComputes = async (device, storage, storages, uniforms, stage) => 
 };
 
 /**
+ * The stages the pass layout's storage at `PASS_STORAGE_BINDING` is seen by,
+ * as `pass_storage_stages` in `runtime/gfx/nish-gfx.c` gives them: the vertex
+ * and the fragment stage, less each one the device allows no storage buffer
+ * in. A compatibility-mode adapter may allow none in either; a limit the
+ * device does not report allows one.
+ * @param {Record<string, number | undefined>} limits The device's limits.
+ * @param {{ VERTEX: number, FRAGMENT: number }} stage `GPUShaderStage`.
+ * @returns {number} The visibility.
+ */
+export const passStorageStages = (limits, stage) => {
+  if (limits.maxStorageBuffersPerShaderStage === 0) return 0;
+  let stages = stage.VERTEX | stage.FRAGMENT;
+  if (limits.maxStorageBuffersInVertexStage === 0) stages &= ~stage.VERTEX;
+  if (limits.maxStorageBuffersInFragmentStage === 0) stages &= ~stage.FRAGMENT;
+  return stages;
+};
+
+/**
  * Whether the frame's recorded passes can be drawn, as gfxPassesDrawable
  * answers natively: the frame ready, its counts in bounds, every target it
  * names declared, every shader it draws built, every uniform slot in the
@@ -1123,7 +1141,7 @@ export const createGfxPasses = async ({
         { binding: 5, visibility, sampler: { type: "filtering" } },
         {
           binding: PASS_STORAGE_BINDING,
-          visibility,
+          visibility: passStorageStages(device.limits, stage),
           buffer: { type: "read-only-storage" },
         },
       ],

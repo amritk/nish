@@ -530,9 +530,9 @@ the record that found it. The notes below the table name each such finding.
     and instanced draws) recorded GFX-18 (Low, open), a shader that compiles
     but declares bindings the fixed layout lacks, which fails as a device
     error at pipeline creation and no check provokes, and GFX-19 (Low,
-    open), the storage-creation failure no check reaches and the pass
-    layout's vertex-stage storage on an adapter that allows none: open +2
-    Low.
+    open), the storage-creation failure no check reaches and the native
+    pass layout's gate on an adapter that allows no storage buffer in a
+    stage: open +2 Low.
 35. MP-11 (Medium), a repeated-parameter check that was quadratic in a header
     line, and MP-12 (Low), a body cut after a CR refused as malformed, were
     fixed in the stage that wrote the record. MP-13 (Low) is open. MP-1 to

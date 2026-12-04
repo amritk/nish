@@ -320,7 +320,7 @@ block as `gfxUniform` left it at that dispatch, never a draw's, and counts
 against the 64 draws a frame.
 
 To draw it, `gfxStorageBind(storage)` names the storage the next draws
-read at binding 6, and `gfxDrawInstanced(shader, vertexCount, instances)`
+read at binding 6, in the vertex stage, the fragment stage or both, and `gfxDrawInstanced(shader, vertexCount, instances)`
 draws `vertexCount` vertices once for each of 1 to 4,194,304 instances. A
 shader reads its own element by `@builtin(instance_index)`, with no vertex
 buffer: a quad is 6 vertices an instance. Declare it with

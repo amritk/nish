@@ -58,9 +58,11 @@ this repository, so neither is listed in `THIRD_PARTY_NOTICES.md`.
   render pass: the plain `nishgfx_compute_pass_set_bind_group` passes no
   offsets, which that layout's dynamic uniform binding refuses. The offset
   is the caller's; `std/gfx` passes a uniform slot times 256 bytes.
-- The pass layout's entry 6 is a read-only storage buffer the vertex stage
-  reads; `std/gfx` binds a 256-byte placeholder there for a draw that binds
-  no storage.
+- The pass layout's entry 6 is a read-only storage buffer both stages
+  read, less a stage whose `maxStorageBuffersInVertexStage` or
+  `maxStorageBuffersInFragmentStage` limit is 0 (`pass_storage_stages`);
+  `std/gfx` binds a 256-byte placeholder there for a draw that binds no
+  storage.
 - A pipeline's blend is none, alpha, or `NISHGFX_BLEND_ADD`: source one,
   destination one, add, for colour and alpha alike.
 - A window's surface presents in Fifo with vsync and, without it, in Mailbox

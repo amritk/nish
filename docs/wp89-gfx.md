@@ -1001,7 +1001,11 @@ allocates nothing.
   `gfxDispatch` is the block that dispatch reads, in its own slot; a
   compute never sees a render draw's block.
 - **The draw.** Render entry 6 is a read-only storage buffer
-  (`var<storage, read>`), seen by the vertex stage. A shader reads its
+  (`var<storage, read>`), seen by the vertex and the fragment stage, less
+  either one the device allows no storage buffer in (a compatibility-mode
+  adapter may allow none; natively `pass_storage_stages` reads
+  `maxStorageBuffersInVertexStage` and `maxStorageBuffersInFragmentStage`,
+  and the page `passStorageStages` the same `device.limits`). A shader reads its
   instance's element of it by `@builtin(instance_index)`, with no vertex
   buffer; a quad is 6 vertices an instance. A draw with no
   `gfxStorageBind` reads a 256-byte placeholder.
