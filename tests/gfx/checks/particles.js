@@ -345,10 +345,11 @@ const SINK = [
 ]
 
 // A frame that walks every particle on the CPU, as a demo that simulated
-// them there would.
+// them there would. Its sum reaches an output, or the optimizer drops the
+// walk as dead.
 const CPU_WALK = [
   "  const count: i32 = toI32(STATE[COUNT])\n",
-  "  const count: i32 = toI32(STATE[COUNT])\n  let walk: f64 = 0.0\n  for (let k: i32 = 0; k < count; k++) {\n    walk = walk + Math.sin(toF64(k))\n  }\n  SINK[0] = walk\n",
+  '  const count: i32 = toI32(STATE[COUNT])\n  let walk: f64 = 0.0\n  for (let k: i32 = 0; k < count; k++) {\n    walk = walk + Math.sin(toF64(k))\n  }\n  if (walk === 0.5) {\n    console.error("walk")\n  }\n',
 ]
 
 // A frame that keeps a string in its scope.
@@ -721,7 +722,7 @@ const demoChecks = ({ check, skip, shown, nish, root, buildDir, prefix }) => {
   )
 
   const walkDir = path.join(buildDir, "particles-walk")
-  const walkApplied = mutateDemos(root, walkDir, "particles.ts", [SINK, CPU_WALK])
+  const walkApplied = mutateDemos(root, walkDir, "particles.ts", [CPU_WALK])
   const walkExe = path.join(buildDir, "particles-walk-exe")
   const walkBuilt = walkApplied ? link(nish, root, prefix, path.join(walkDir, "particles.ts"), walkExe) : null
   const walkRuns = walkBuilt?.status === 0 ? flatRuns(walkExe) : null
