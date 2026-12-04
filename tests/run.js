@@ -40268,6 +40268,46 @@ server.on("exit", (code, sig) => {
         uf === null ? `does not build\n${shown(bb.c)}` : `signal ${uf.signal}\n${shown(uf)}`
       )
     }
+    // `facade.ts`: HttpServerLimits.minEvents and maxWaitUs through
+    // HttpServer. `minzero` and `waitus` hand the constructor a value outside
+    // its range and read httpServerLimit's exact panic. `plain` and `batch`
+    // serve 16 real ring requests with the default limits and with minEvents
+    // 64 and maxWaitUs 300000: `batch` fails unless the first request, which
+    // cannot fill a window of 64, was held for the 300 ms bound, so removing
+    // the batch branch of `HttpServer.wait` fails it, and the two must answer
+    // byte for byte alike (the Date header aside).
+    const fc = build("net_ring_batch", "facade.ts", ["--allow-panics"])
+    const fcRun = (mode) => (fc.exe === null ? null : spawnSync(fc.exe, [mode], { encoding: "utf8", timeout: 60000 }))
+    const fcWhy = (r) => (r === null ? `does not build\n${shown(fc.c)}` : `signal ${r.signal}\n${shown(r)}`)
+    for (const [mode, want] of [
+      ["minzero", "HttpServer: limits.minEvents 0 is outside 1 to 65536"],
+      ["waitus", "HttpServer: limits.maxWaitUs 1000001 is outside 0 to 1000000"],
+    ]) {
+      const r = fcRun(mode)
+      check(
+        `net_ring: an HttpServer refuses ${mode === "minzero" ? "limits.minEvents = 0" : "limits.maxWaitUs = 1000001"} with httpServerLimit's message`,
+        r !== null && r.status === 1 && r.stderr.trim() === want,
+        fcWhy(r)
+      )
+    }
+    const fcPlain = fcRun("plain")
+    const fcBatch = fcRun("batch")
+    const fcName = "net_ring: an HttpServer with minEvents 64 and maxWaitUs 300000 holds a lone request for its window and answers 16 requests as the default limits do"
+    if ((fcPlain !== null && fcPlain.status === 2) || (fcBatch !== null && fcBatch.status === 2)) {
+      skip(`${fcName}: the kernel refused rings`)
+    } else {
+      const norm = (r) => (r === null ? null : r.stdout.replace(/Date: [^\\]*\\r/, "Date: X\\r"))
+      check(
+        fcName,
+        fcPlain !== null &&
+          fcBatch !== null &&
+          fcPlain.status === 0 &&
+          fcBatch.status === 0 &&
+          norm(fcPlain) === norm(fcBatch) &&
+          norm(fcBatch).startsWith("served 16: HTTP/1.1 200 OK"),
+        fcPlain === null || fcPlain.status !== 0 ? fcWhy(fcPlain) : fcWhy(fcBatch)
+      )
+    }
   }
 }
 
