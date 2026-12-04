@@ -20,8 +20,9 @@ node bench/sha256-block/run.mjs --compiler build/seed/bin/nish --cpu x86-64-v3  
 node bench/sha256-block/run.mjs --compiler build/seed/bin/nish --validate       # checksums only, no timing
 ```
 
-`--avx2` adds a `nish (avx2)` column. It needs a compiler built with
-`avx2.patch` ("An AVX2 message schedule" below).
+`--avx2` adds a `nish (avx2)` column, the AVX2 body forced with
+`NISH_SHA256=avx2` ("The AVX2 body" below). It refuses a CPU without AVX2 and
+BMI2.
 
 The `old=` comparator is `main.ts` built the way `run.mjs` builds it, by a
 compiler whose `std/` has the old body (a release from before the change):
@@ -36,7 +37,6 @@ tree's. They are the same file until a release changes it.
 | `main.ts` | Runs `main <kernel> <size> <iterations>` under `bench/crypto/README.md`'s contract. The kernels are `block` (`sha256` of a `size`-byte message), `hmac` (`hmacSha256` under a 32-byte key), `hs256` (`jwtSignString` then `JwtVerifier.verifyString`) and `pbkdf2` (`pbkdf2HmacSha256` with `size` iterations, 32 bytes out). |
 | `openssl.c` | `block` and `hmac` against libcrypto, built with `clang -O2`. Its `hmac` is the one-shot `HMAC(EVP_sha256(), …)`, which fetches the digest and keys a context on every call. |
 | `variants.mjs` | The rewrites of `sha256Compress` that "Trying to close the gap" times, as edits to `sha256.ts` that refuse a file of another shape. |
-| `avx2.patch` | The AVX2 message-schedule kernel "An AVX2 message schedule" measures, as a patch to `runtime/runtime-sha256.c`. |
 | `tsc.c` | The TSC's rate: rdtsc around a 500 ms `CLOCK_MONOTONIC` wait, best of five. |
 
 ## The OpenSSL masks
@@ -200,140 +200,152 @@ on this CPU:
 | hs256 | 50 `jwtSignString` + `verifyString` under an HS256 key | 974 | 0 |
 | pbkdf2 | 10 `pbkdf2HmacSha256` runs (`hmacCopySha256` per U_j) | 8774 | 0 |
 
-## An AVX2 message schedule (measured, not built)
+## The AVX2 body
 
-The question: does a C kernel pay on a CPU with AVX2 and no SHA-NI? The
-kernel would vectorise the message schedule and keep the rounds scalar. The
-bar was more than 10% over the Nish body, outside the noise band, on two
-runs, and that includes the 64-byte single-block case. **It does not clear
-the bar.** The kernel is kept as `avx2.patch`, and the runtime is unchanged.
+The question: does a C body pay on a CPU with AVX2 and BMI2 and no SHA-NI
+(Skylake-SP to Cascade Lake servers, the Xeon Platinum 8260 among them)? Those
+CPUs run the Nish body today for every hash, HMAC and HS256 verify. It ships
+in `runtime/runtime-sha256.c` as `nish_sha256_block_avx2`, behind the same
+`nish_sha256_hw` seam as the SHA-NI kernel.
 
-### The kernel
-
-`avx2.patch` adds `nish_sha256_block_avx2` to `runtime/runtime-sha256.c`:
+### The body
 
 - **The schedule.** It computes four schedule words per step in an xmm
-  register, with σ0 and σ1 as shifts and ors. σ1 runs in two halves, because
-  the upper two words of each step depend on the lower two.
-- **The rounds.** They stay scalar (`rorx`, `andn`) and interleave with the
-  schedule steps, so the vector work overlaps the round chain.
-- **No stack buffer.** It writes W[0..63] into the caller's `w`, as the Nish
-  body does. `std/crypto/hmac.ts` already wipes that buffer, so the kernel
-  leaves no schedule on the stack.
+  register, with σ0 and σ1 as shifts and ors, and stores W + K (not W) into
+  the caller's `w`, so each round reads one word instead of adding two. σ1
+  runs in two halves, because the upper two words of each step depend on the
+  lower two.
+- **The rounds.** They stay scalar on `rorx` and `andn`, eight at a time with
+  the names turning instead of the values. Ch is `(e & f) + andn(e, g)`, two
+  terms that share no bit. Maj is `b ^ ((a ^ b) & (b ^ c))`, with `b ^ c`
+  carried from the round before. The schedule for the next sixteen rounds
+  is computed between the eight rounds before it, so the vector work overlaps
+  the round chain. This is the shape Intel's "Fast SHA-256 Implementations on
+  Intel Architecture Processors" (Guilford et al., 2012) describes, written
+  from FIPS 180-4.
+- **No stack buffer.** The only stack stores in its `clang -O2` assembly are
+  its three pointer arguments. The 64 words of W + K go to the caller's `w`,
+  the array the Nish body writes W into, and `std/crypto/hmac.ts` already
+  wipes that.
 - **Constant time.** It has no branch or memory index that depends on the
-  data.
+  data. `tests/ct-asm-runtime.js` holds it to that at `-O2`, both for the
+  default x86-64 and at `x86-64-v3`.
 - **The CPU check.** CPUID leaf 1 must report AVX and OSXSAVE, `xgetbv` must
   show XMM and YMM state enabled, and CPUID leaf 7 must report AVX2, BMI1
   and BMI2.
 - **The resolver.** It answers 3 when the SHA-NI check fails and the AVX2
-  check passes. `NISH_SHA256=avx2` asks for 3 even on a SHA-NI CPU, and gets
-  the Nish body on a CPU without AVX2. `soft` still forces the Nish body, and
-  SHA-NI stays preferred.
-- **Builds.** It is `__attribute__((target("avx2,bmi,bmi2"), noinline))`, so
-  baseline x86-64 builds compile it without `-mavx2`. AArch64 and WASM builds
-  never see it.
+  check passes, so SHA-NI stays preferred. `NISH_SHA256=avx2` asks for 3
+  even on a SHA-NI CPU, and gets the Nish body on a CPU without AVX2.
+  `soft` still forces the Nish body.
+- **Builds.** It is `__attribute__((target("avx2,bmi,bmi2"), noinline))`,
+  so baseline x86-64 builds compile it without `-mavx2`. Because it is a
+  function of its own, the SHA-NI body stays legacy-SSE encoded for CPUs with
+  SHA and no AVX, such as Goldmont. AArch64 and wasm32 builds never see it.
 
-With the AVX2 path forced, it passes `tests/simd/sha256.c` (20,020 cases
-agree). It compiles warning-free for x86-64, aarch64-linux-gnu and
-wasm32-wasi.
+The earlier attempt (#1186) stored W and added K in every round. It was
+measured −5.3% and −9.9% on the 64-byte block at the default build, and
+about level at `x86-64-v3`, and was not built. This body is the one
+measured below.
 
 ### The numbers
 
-The CPU: Intel(R) Xeon(R) Processor @ 2.10GHz (avx2 yes, bmi2 yes, sha_ni
-yes, avx512f yes). TSC 2.100 GHz, 4 cores, OpenSSL 3.0.13. Each run is
-`run.mjs --avx2` with 14–16 interleaved rounds. Each cell is a median
-ns / TSC cycles, and "vs soft" is the median against `nish-soft`'s. The band
-is `nish-soft-copy` against `nish-soft`.
+The CPU: Intel(R) Xeon(R) Processor @ 2.30GHz (avx2 yes, bmi2 yes, sha_ni
+yes, avx512f yes), TSC 2.300 GHz, 4 cores, OpenSSL 3.0.13. It has SHA-NI, so
+`nish (avx2)` is the body forced with `NISH_SHA256=avx2`, not measured on a
+CPU without SHA-NI. Each run is `run.mjs --compiler build/nish --avx2` with
+14–16 interleaved rounds. Each cell is a minimum ns, and "vs soft" is the
+change against `nish-soft`'s minimum (run 1 / run 2). The band is
+`nish-soft-copy` against `nish-soft`.
 
 `main.ts` built for the default x86-64:
 
 | Case | nish-soft | nish (avx2) | vs soft | band | nish (sha-ni) |
 | --- | --- | --- | --- | --- | --- |
-| block 16 KiB, run 1 | 267.6 / 562 | 201.9 / 424 | −24.6% | ±5.5% | 58.0 / 122 |
-| block 16 KiB, run 2 | 221.7 / 466 | 202.6 / 425 | −8.6% | ±6.9% | 51.3 / 108 |
-| block 64 B, run 1 | 392.3 / 824 | 371.4 / 780 | −5.3% | ±6.2% | 219.7 / 461 |
-| block 64 B, run 2 | 367.3 / 771 | 330.8 / 695 | −9.9% | ±3.1% | 198.3 / 416 |
-| hmac-sha256 64 B, run 1 | 1787.6 | 1559.5 | −12.8% | ±1.4% | 978.9 |
-| hmac-sha256 64 B, run 2 | 1897.5 | 1650.8 | −13.0% | ±6.6% | 953.6 |
-| hs256 sign+verify, run 1 / 2 | 5637.1 / 5192.9 | 5632.7 / 4837.4 | −0.1% / −6.8% | ±4.2% / ±2.5% | 4732.1 / 3992.6 |
-| pbkdf2 1000, run 1 / 2 (µs) | 634.6 / 563.4 | 521.0 / 504.0 | −17.9% / −10.5% | ±4.3% / ±4.1% | 234.3 / 232.1 |
+| block 16 KiB | 157.5 / 157.5 | 130.8 / 130.7 | −17.0% / −17.0% | ±0.0% / ±0.1% | 36.1 / 36.1 |
+| block 64 B | 243.2 / 248.7 | 224.5 / 227.5 | −9.0% / −9.0% | ±0.4% / ±0.4% | 143.3 / 157.5 |
+| hmac-sha256 64 B | 1183.3 / 1199.5 | 1082.5 / 1084.5 | −9.9% / −9.6% | — | 653.7 / 689.2 |
+| hs256 sign+verify | 3436.0 / 3443.8 | 3288.5 / 3308.6 | −3.8% / −3.8% | — | 2793.4 / 2815.1 |
+| pbkdf2 1000 (µs) | 338.1 / 338.4 | 292.1 / 292.1 | −13.6% / −13.7% | — | 140.6 / 140.8 |
 
 `main.ts` built with `--cpu x86-64-v3`, as a server build would be:
 
 | Case | nish-soft | nish (avx2) | vs soft | band | nish (sha-ni) |
 | --- | --- | --- | --- | --- | --- |
-| block 16 KiB, run 1 | 199.1 / 418 | 201.9 / 424 | +1.4% | ±1.7% | 50.8 / 107 |
-| block 16 KiB, run 2 | 204.4 / 429 | 210.7 / 443 | +3.1% | ±0.3% | 48.4 / 102 |
-| block 64 B, run 1 | 330.4 / 694 | 326.7 / 686 | −1.1% | ±11.4% | 198.4 / 417 |
-| block 64 B, run 2 | 340.9 / 716 | 340.4 / 715 | −0.2% | ±0.8% | 195.6 / 411 |
-| hmac-sha256 64 B, run 1 / 2 | 1709.7 / 1634.0 | 1661.4 / 1653.7 | −2.8% / +1.2% | ±1.2% / ±1.7% | 937.4 / 931.6 |
-| hs256 sign+verify, run 1 / 2 | 5258.5 / 5111.5 | 5641.1 / 4920.6 | +7.3% / −3.7% | ±3.5% / ±3.3% | 4290.1 / 4012.4 |
-| pbkdf2 1000, run 1 / 2 (µs) | 492.1 / 505.6 | 519.4 / 504.8 | +5.5% / −0.2% | ±0.3% / ±0.6% | 230.7 / 229.6 |
+| block 16 KiB | 145.0 / 145.1 | 129.4 / 129.6 | −10.7% / −10.7% | ±0.0% / ±0.0% | 36.0 / 36.1 |
+| block 64 B | 239.2 / 238.5 | 226.5 / 226.8 | −5.1% / −5.0% | ±0.8% / ±0.2% | 154.3 / 158.8 |
+| hmac-sha256 64 B | 1154.1 / 1152.7 | 1080.4 / 1081.7 | −6.6% / −6.7% | — | 685.4 / 692.7 |
+| hs256 sign+verify | 3410.7 / 3409.4 | 3321.7 / 3305.8 | −2.3% / −2.6% | — | 2774.7 / 2787.6 |
+| pbkdf2 1000 (µs) | 338.0 / 338.4 | 309.5 / 309.5 | −8.3% / −8.5% | — | 153.3 / 153.1 |
 
-OpenSSL on the same runs, as 16 KiB / 64 B median ns a block. `openssl.c` is
-built the same way under both `--cpu` settings, so the v3 rows only re-measure
-the default ones:
+The bands of the last three rows are their `vs soft` column's own copy
+(±0.2% or less on every row). OpenSSL on the same runs, as 16 KiB / 64 B
+minimum ns a block: scalar 134.9 / 157.5, AVX2 114.2 / 141.2, SHA-NI 31.9 /
+57.6. The Nish AVX2 body is level with OpenSSL's scalar body (which already
+uses `rorx` on this CPU) on 16 KiB, and 14% behind its AVX2 body, which
+schedules two blocks at once in ymm registers.
 
-| Build | scalar | AVX2 | SHA-NI |
-| --- | --- | --- | --- |
-| default, run 1 | 208.0 / 285.6 | 173.3 / 215.9 | 45.8 / 82.4 |
-| default, run 2 | 192.1 / 225.5 | 155.7 / 203.5 | 42.9 / 78.9 |
-| v3, run 1 | 190.3 / 219.2 | 156.1 / 194.5 | 43.9 / 76.9 |
-| v3, run 2 | 192.1 / 215.3 | 154.9 / 193.1 | 44.4 / 79.0 |
+Per call, for `bench/crypto/hash`'s program at the default build, with
+`NISH_SHA256` set to `soft`, to `avx2`, and left unset (SHA-NI) on one
+binary. Time is the median ns a call of 11 interleaved rounds of about
+200 ms each, and the band is half the spread of those rounds. Instructions
+are counted by single-stepping the process under `ptrace`, so the SHA-NI
+column is real and not valgrind's:
 
-Instructions per block, under `valgrind --tool=callgrind`. Valgrind does not
-report SHA-NI, so the default path there takes the AVX2 kernel:
+| Call | soft ns | avx2 ns | sha-ni ns | soft ins | avx2 ins | sha-ni ins |
+| --- | --- | --- | --- | --- | --- | --- |
+| `sha256` 64 B | 500.9 (±11.4%) | 458.4 (−8.5%, ±2.3%) | 319.8 (±4.1%) | 7268 | 4720 (−35%) | 1330 |
+| `sha256` 1 KiB | 2871.5 (±1.8%) | 2389.9 (−16.8%, ±1.8%) | 834.7 (±3.9%) | 58485 | 36816 (−37%) | 7913 |
+| `sha256` 64 KiB | 161248.3 (±0.2%) | 133002.9 (−17.5%, ±0.1%) | 36564.1 (±4.1%) | 3499765 | 2193957 (−37%) | 451443 |
+| `hmacSha256` 64 B | 1177.4 (±3.0%) | 1075.6 (−8.6%, ±2.2%) | 653.3 (±6.7%) | 18351 | 12002 (−35%) | 3484 |
 
-| Message | default soft | default avx2 | v3 soft | v3 avx2 |
-| --- | --- | --- | --- | --- |
-| 64 B | 3765 | 2729 | 3168 | 2728 |
-| 16 KiB | 3475 | 2439 | 2889 | 2449 |
+The soft 64 B row's band is wide (±11.4%), so its −8.5% is read with the
+sha256-block 64 B row above (−9.0%, ±0.4%) rather than on its own.
 
-### Why it misses
+That is 3414 instructions a block for the Nish body and 2140 for the AVX2
+body (the 64 KiB call less the 1 KiB one, over their 1008 blocks).
 
-- **Fewer instructions, same time.** At v3 the kernel runs about 15% fewer
-  instructions a block than the Nish body, yet takes the same time. The 64
-  rounds are one dependency chain through `a` and `e`, and that chain sets
-  the time. The schedule, the part the kernel vectorises, already ran in the
-  chain's shadow.
-- **The v3 body already has the tricks.** At `--cpu x86-64-v3`, LLVM already
-  gives the Nish body `rorx` and `andn`, the instruction choices that make
-  OpenSSL's AVX2 body fast. That leaves the kernel only the schedule to win.
-- **The default build gains, but not enough.** Against a body built without
-  `rorx`, the kernel wins on the multi-block case (−24.6% and −8.6%) and on
-  HMAC (−13%). The 64-byte case is −5.3% and −9.9%, neither above 10%, and
-  run 1 is inside its band.
+### Why it is smaller at v3 and on one block
 
-### What shipping it would need
+- **The v3 body already has `rorx` and `andn`.** At `--cpu x86-64-v3`, LLVM
+  gives the Nish body the same instruction choices, which leaves the AVX2
+  body the schedule and the W + K add to win: −10.7% a block instead of −17%.
+- **One block is mostly not the block function.** A 64-byte `sha256`
+  compresses two blocks (the message and its padding) and spends the rest
+  in padding and the digest. HS256 verify adds base64url, JSON and the
+  compare around its HMAC.
+- **The rounds are one dependency chain.** It runs 37% fewer instructions
+  than the Nish body in 17% less time. The chain through `a` and `e` sets the
+  time, and the schedule, the part a vector unit can take, ran partly in its
+  shadow already.
 
-The kernel would also have to pass two gates in `tests/`, which this change
-does not own:
+### What shipping it took
 
 - **The `.text` budget.** `tests/runtime-budgets.js` holds
-  `clang -Oz -c runtime/runtime-sha256.c`'s `.text` to 512 bytes. It is 495
-  today, and 3453 with the patch.
-- **The call check.** `tests/ct-asm-runtime.js` refuses a call inside a listed
-  kernel, and `nish_sha256_compress` is listed. The AVX2 body has to be a
-  separate `noinline` function, because inlining it into the compress
-  function would compile the SHA-NI path with AVX enabled. The SSE
-  instructions would then be VEX-encoded and fault on a CPU with SHA and no
-  AVX, such as Goldmont.
+  `clang -Oz -c runtime/runtime-sha256.c`'s `.text` (its row in
+  `docs/wp7-runtime.md` has the measurement).
+- **The call check.** `tests/ct-asm-runtime.js` refuses a call inside a
+  listed kernel unless it can follow it, and `nish_sha256_compress` is
+  listed. The check follows the compress function's call into the AVX2 body
+  and reads that body with its labels, so the body's loop on its public round
+  counter passes as a kernel's own loop does.
+- **The instructions gate.** `bench/run.mjs --instructions` pins
+  `NISH_SHA256=soft`, so its crypto rows count the Nish body. The first
+  call's question lives in a `noinline`, `cold` function of its own, so the
+  link's LTO still inlines `nish_sha256_hw` into `sha256Absorb`; out of line,
+  it cost crypto-sha256 about six instructions a block.
 
 ### Rerunning it
 
 ```bash
-set -o pipefail
-git apply bench/sha256-block/avx2.patch
 npm run build
 node bench/sha256-block/run.mjs --compiler build/nish --avx2 --validate
-node bench/sha256-block/run.mjs --compiler build/nish --avx2 | tee build/sha256-avx2-default.txt
-node bench/sha256-block/run.mjs --compiler build/nish --avx2 --cpu x86-64-v3 | tee build/sha256-avx2-v3.txt
-git apply -R bench/sha256-block/avx2.patch && npm run build
+node bench/sha256-block/run.mjs --compiler build/nish --avx2 > build/sha256-avx2-default.txt
+node bench/sha256-block/run.mjs --compiler build/nish --avx2 --cpu x86-64-v3 > build/sha256-avx2-v3.txt
 ```
 
-On a CPU without SHA-NI, such as Cascade Lake (target B), `nish (sha-ni)`
-also runs the AVX2 kernel. On target B, the row to read is `nish (avx2)`
-against `nish-soft` on the 64 B row, at `--cpu x86-64-v3`.
+On a CPU without SHA-NI, such as Cascade Lake, `nish (sha-ni)` also runs the
+AVX2 body, since that is the best the CPU has. There the row to read is
+`nish (avx2)` against `nish-soft` on the 64 B row, at `--cpu x86-64-v3`.
 
 ## Multibuffer
 
