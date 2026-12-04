@@ -10,8 +10,10 @@ PASS  hkdfExpandLabelSha384Held answers true
 PASS  hkdfExpandLabelSha384Held is hkdfExpandLabelSha384
 PASS  and answers true into its own source
 PASS  and into its own source
+PASS  hkdfExpandLabelHeldInto writes 16 bytes at out[3]
 PASS  hkdfExpandLabelHeldInto at out[3] is hkdfExpandLabelInto there
 PASS  and leaves the bytes either side of its window zero
+PASS  and 48 bytes at out[3] under SHA-384
 PASS  and under SHA-384, 48 bytes at out[3]
 PASS  which are hkdfExpandLabelSha384's
 PASS  tlsHandshakeSecretHeld answers true
@@ -72,8 +74,9 @@ PASS  and it is quicKeyUpdateSecretInto's
 PASS  into its own source, a ratchet in place
 PASS  gives the same next secret
 PASS  quicKeysHeldInto under AES-256-GCM is quicKeysInto
+PASS  quicKeyUpdateSecretHeldInto takes a 48-byte secret
 PASS  quicKeyUpdateSecretHeldInto under SHA-384 is quicKeyUpdateSecretInto
 PASS  quicKeysHeldInto refuses a secret that is not its hash's length
 PASS  quicKeyUpdateSecretHeldInto refuses lengths that differ
 PASS  and a length that is no hash's
-crypto held derive: 78 passed, 0 failed, 0 skipped
+crypto held derive: 81 passed, 0 failed, 0 skipped

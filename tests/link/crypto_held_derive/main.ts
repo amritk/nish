@@ -223,7 +223,7 @@ const hkdfChecks = (t: Suite): void => {
   const held256: Secret<u8[]> = secret(copyOf(source256));
   const window256: u8[] = new Array<u8>(24);
   const window256Into: u8[] = new Array<u8>(24);
-  hkdfExpandLabelHeldInto(HkdfHash.Sha256, held256, "quic key", context, window256, at, n16);
+  t.ok("hkdfExpandLabelHeldInto writes 16 bytes at out[3]", hkdfExpandLabelHeldInto(HkdfHash.Sha256, held256, "quic key", context, window256, at, n16));
   hkdfExpandLabelInto(kdf, HkdfHash.Sha256, source256, "quic key", context, zero, contextLength, window256Into, at, n16);
   t.eqStr("hkdfExpandLabelHeldInto at out[3] is hkdfExpandLabelInto there", toHex(window256), toHex(window256Into));
   t.ok(
@@ -233,7 +233,7 @@ const hkdfChecks = (t: Suite): void => {
   const held384: Secret<u8[]> = secret(copyOf(prk));
   const window384: u8[] = new Array<u8>(55);
   const window384Into: u8[] = new Array<u8>(55);
-  hkdfExpandLabelHeldInto(HkdfHash.Sha384, held384, "c ap traffic", context, window384, at, l48);
+  t.ok("and 48 bytes at out[3] under SHA-384", hkdfExpandLabelHeldInto(HkdfHash.Sha384, held384, "c ap traffic", context, window384, at, l48));
   hkdfExpandLabelInto(kdf, HkdfHash.Sha384, prk, "c ap traffic", context, zero, contextLength, window384Into, at, l48);
   t.eqStr("and under SHA-384, 48 bytes at out[3]", toHex(window384), toHex(window384Into));
   t.ok(
@@ -430,7 +430,7 @@ const quicChecks = (t: Suite): void => {
   );
   const next48: Secret<u8[]> = heldOf(48);
   const next48Into: u8[] = new Array<u8>(48);
-  quicKeyUpdateSecretHeldInto(next48, held48);
+  t.ok("quicKeyUpdateSecretHeldInto takes a 48-byte secret", quicKeyUpdateSecretHeldInto(next48, held48));
   quicKeyUpdateSecretInto(kdf, QUIC_AEAD_AES_256_GCM, long, next48Into);
   t.eqStr("quicKeyUpdateSecretHeldInto under SHA-384 is quicKeyUpdateSecretInto", secretHex(next48), toHex(next48Into));
 
