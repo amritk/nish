@@ -80,10 +80,10 @@ const runGpu = (got: f32[]): Result<i32, GpuError> => {
   using step = createComputePipeline(gpu, shader, "step").orReturn()
   using seedGroup = createComputeBindGroup(gpu, seed, 0).orReturn()
   seedGroup.bindBuffer(0, particles).orReturn()
-  seedGroup.bindBuffer(1, params).orReturn()
+  seedGroup.bindBuffer(8, params).orReturn()
   using stepGroup = createComputeBindGroup(gpu, step, 0).orReturn()
   stepGroup.bindBuffer(0, particles).orReturn()
-  stepGroup.bindBuffer(1, params).orReturn()
+  stepGroup.bindBuffer(8, params).orReturn()
   const groups = (COUNT + PARTICLE_GROUP - 1) / PARTICLE_GROUP
   const u = new Array<f32>(16)
   seedUniforms(u, 0, COUNT, SEED)

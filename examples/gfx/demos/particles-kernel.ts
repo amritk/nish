@@ -38,7 +38,7 @@ export const FIELD_CONFINE: f64 = 3.0
 
 /**
  * The compute kernels' WGSL. Group 0 is binding 0, the particles (read_write), and
- * binding 1, the 16 floats of this dispatch:
+ * binding 8, the 16 floats of this dispatch:
  *   u[0] = (dt, drift, count, pointer pull)
  *   u[1] = (pointer x, pointer y, seed, unused)
  *   u[2] = (attractor 0 x, y, attractor 1 x, y)
@@ -49,7 +49,7 @@ export const FIELD_CONFINE: f64 = 3.0
 export const particleComputeWgsl = (): string => `
 struct Particle { pos: vec4<f32>, vel: vec4<f32> }
 @group(0) @binding(0) var<storage, read_write> particles: array<Particle>;
-@group(0) @binding(1) var<uniform> u: array<vec4<f32>, 4>;
+@group(0) @binding(8) var<uniform> u: array<vec4<f32>, 4>;
 
 const FREQ: f32 = ${FIELD_FREQ};
 const FLOW: f32 = ${FIELD_FLOW};
