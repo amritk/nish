@@ -1499,7 +1499,7 @@ function mpscRound(ring: MpscRing, src: u8[], dst: u8[], round: i32): i64 -> @mp
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.createRegion
-  calls: mpscRound nish.MpscRing.tryPop nish.SpscRing.tryPop nish.createRegion nish.initMpscRing nish.initSpscRing nish.mpscRingBytes nish.spscRingBytes nish.unlinkRegion nish_arena_mark nish_arena_release nish_panic nish_panic_overflow nish_print nish_str_from_i64 spscRound
+  calls: mpscRound nish.MpscRing.tryPop nish.SpscRing.tryPop nish.createRegion nish.initMpscRing nish.initSpscRing nish.mpscRingBytes nish.spscRingBytes nish.unlinkRegion nish_arena_mark nish_arena_release nish_panic nish_panic_chain nish_panic_overflow nish_print nish_str_from_i64 spscRound
   stackSites=2 stackLocals=2
   local +0:9 n: i32 (const)
   local +1:9 mpscAt: i32 (const)

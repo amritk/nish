@@ -87,9 +87,19 @@
  * It is the core's because both cases read the arena and its chunk list, and it took the
  * large Goose benchmarks' peak resident size from 392 to 179 MB (records), 358 to 162
  * (strlist) and 804 to 411 (words) (bench/goose/README.md).
+ *
+ * Raised by 489, to 2,587, for `nish_panic_chain` (WP67 S4,
+ * docs/wp67-error-causes.md): `expect` on an `Err` prints the error and one
+ * `caused by:` line per cause, from the stack, with its control bytes escaped, a
+ * link seen before or the 65th ending the walk. Measured 2,094 before and 2,587
+ * after on 2026-12-03 with clang 18.1.3 on linux-x64: `nish_panic_chain` 334 and
+ * `nish_write_escaped` 159. A visited test that re-walks the chain instead of
+ * keeping a 64-slot array measured 11 more, and one render for both link kinds 23
+ * more. It is the core's because a panic is: it claims the first panic and exits
+ * as `nish_panic` does, and `runtime.c` links alone.
  */
 // TEXT here is the .text section of the core runtime.c, not runtime-text.c (next).
-const RUNTIME_TEXT_BUDGET = 2098
+const RUNTIME_TEXT_BUDGET = 2587
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-text.c`:
  * strings (`nish_str_*`) and the number formatting (`nish_f64_format`, the Zmij tables'
@@ -254,8 +264,11 @@ const RUNTIME_OS_TEXT_BUDGET = 5888
  *
  * Raised by 290, to 2,300, for growing an array where it is and the reuse cap (as above),
  * measured 2,300 against 2,010 on 2026-11-17 with clang 18.1.3 on linux-x64.
+ *
+ * Raised by 504, to 2,804, for `nish_panic_chain` (as above), measured 2,804
+ * against 2,300 on 2026-12-03 with clang 18.1.3 on linux-x64.
  */
-const RUNTIME_THREADS_TEXT_BUDGET = 2300
+const RUNTIME_THREADS_TEXT_BUDGET = 2804
 /**
  * Ceilings on the sum of the `.text*` sections of `clang -Oz -DNISH_ARENA_RANGE=1 -c
  * runtime/runtime.c`, alone and with `-DNISH_THREADS=1`: the compact-class runtime of
@@ -282,9 +295,12 @@ const RUNTIME_THREADS_TEXT_BUDGET = 2300
  * and 290, and its guard that copies an array out of a range chunk instead of passing
  * the chunk to `realloc`, 53 and 56 more. Measured 2,695 and 2,917 against 2,094 and 2,300 for the
  * default build, which is byte-identical to main's.
+ *
+ * Raised to 3,188 and 3,421 (493 and 504 more) for `nish_panic_chain` (as above),
+ * measured on 2026-12-03 with clang 18.1.3 on linux-x64 against 2,695 and 2,917.
  */
-const RUNTIME_RANGE_TEXT_BUDGET = 2695
-const RUNTIME_RANGE_THREADS_TEXT_BUDGET = 2917
+const RUNTIME_RANGE_TEXT_BUDGET = 3188
+const RUNTIME_RANGE_THREADS_TEXT_BUDGET = 3421
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c
  * runtime/runtime-parallel.c` -- the half that divides a range of work across
@@ -1553,6 +1569,14 @@ export const WASM_HOST_SIZE_BUDGETS = [
  * and `sumI32` answer a `Result<i32, i32>` whose `Err` arm is the overflow, so their
  * `.d.ts` and loader read the Result word, and `squares` and `sumI64` check their
  * inputs instead of panicking, so both builds of the `.wasm` change.
+ *
+ * WP67 S4 moved the `--profile wasm` digest of arrays.ts and label.ts again, by
+ * 32 bytes raw each (3116 to 3148 and 14719 to 14751; `--profile wasm-host`, the
+ * `.d.ts` and the loader are unchanged): runtime-wasm.c defines
+ * nish_panic_chain, the panic `expect` calls to print the error and its causes,
+ * and `--export-all` keeps it in every module that links runtime-wasm.c. Built
+ * from the same IR, main's runtime-wasm.c gives the old digests and this one the
+ * new.
  */
 export const WASM_PLAIN_DIGESTS = [
   {
@@ -1566,7 +1590,7 @@ export const WASM_PLAIN_DIGESTS = [
     src: "examples/arrays.ts",
     dts: "e395d58a260c322bd8aa0a0aed484d5d23a1d1d52edda43a234c8783b629a48d",
     loader: "aade9a0e4c6e1788f274c90bd1b0bf4c5c2ff5cac0e6a14f17dffa3193cfee91",
-    wasm: "b679e8a9fbf0a32220b4e5bcfb4c722dc3effaa69bf884d78c3a04e9f3999746",
+    wasm: "f0cff0c6c805e245f56c5faf6bdc75b2cbcea913197ef3f7e08e9e21d0bc9f90",
     host: "0912699b41391eb55e60e13b5fbc560b01019fa95b79ad273163d0121b5cf29d",
   },
   {
@@ -1582,7 +1606,7 @@ export const WASM_PLAIN_DIGESTS = [
     src: "examples/label.ts",
     dts: "2908a99c7f6fbfdb2f974459751e1ef424fc31651f3d90905199af43572f7458",
     loader: "8c8c983e487e7fce8d39053ce902bf0ad83851e4263f5f177de7438bb25c755b",
-    wasm: "ea55629e5d04c0ce90835fc3879b71844a78cfc5a9ca2805b813292c602da76f",
+    wasm: "710e1b0fed61c43f871b560c16e177a5f151273c35190f49ed20df0d07f12d64",
     host: "ef8d59319dfcc282e9db6017e616dc07c6c65c913f388d00bdc9e0fe83a0b65f",
   },
 ]

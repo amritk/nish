@@ -591,6 +591,12 @@ export const panicTailCallees = (out: string[]): void => {
   out.push("nish_panic")
 }
 
+/** The runtime symbols an `expect`'s `Err` arm may call (`emitExpectPanic`), for the attribute pass. */
+export const expectTailCallees = (out: string[]): void => {
+  panicTailCallees(out)
+  out.push("nish_panic_chain")
+}
+
 /**
  * `value`, of type `from`, entering the range `to` (WP31 §6): one unsigned
  * compare, `sub` then `icmp ult` against the width of the range — the shape of

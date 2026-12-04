@@ -18953,6 +18953,42 @@ if (dealtHere("arrayChecks")) {
     }
   }
 
+  // WP67 S4: `expect` on an `Err` prints `message: `, the error, and one
+  // `caused by: ` line per further cause, escaped as `errorText` escapes, and
+  // stops at a link it has read or after 64 links. Each argument of
+  // `res_expect_chain` fails one `expect`; the location's directory is cut,
+  // since it is the path the case was compiled from. The `chain` arm puts DEL
+  // in a code and a control byte in a `Failure`'s message and in a cause's
+  // message, so dropping the escape at any of those writes fails the arm.
+  if (!only || "res_expect_chain".includes(only) || only === "panics") {
+    const chainLl = caseLl("res_expect_chain")
+    if (fs.existsSync(chainLl)) {
+      const exe = path.join(buildDir, "res_expect_chain")
+      const cc = linkNative(exe, chainLl)
+      const at = (line, col) => `(res_expect_chain.ts:${line}:${col})`
+      const steps = []
+      for (let i = 69; i > 69 - 64; i--) {
+        steps.push(`STEP: ${i} ${at(40, 9)}`)
+      }
+      for (const [arm, stdout, stderr] of [
+        ["chain", "", `load user: NOT\\x7fFOUND: no\\x02user ${at(29, 16)}\ncaused by: DbError: disk\\x01 gone\n`],
+        ["long", "7\n", `long chain: ${steps.join("\ncaused by: ")}\n(cause chain truncated)\n`],
+        ["loop", "7\n70\n", "looped: Loop: again\ncaused by: Loop: again\n(cause chain truncated)\n"],
+        ["string", "7\n70\n2\n", "read text: tab\\x09here\n"],
+        ["enum", "7\n70\n2\n1\n", "pick reason: odd\\x1bcode\n"],
+        ["class", "7\n70\n2\n1\n3\n", "open db: DbError: locked\n"],
+      ]) {
+        const run = cc.status === 0 ? spawnSync(exe, [arm], { encoding: "utf8" }) : null
+        const got = run === null ? "" : run.stderr.replace(/\([^()]*res_expect_chain\.ts:/g, "(res_expect_chain.ts:")
+        check(
+          `res_expect_chain: \`${arm}\` exits 1 with the error and its causes on stderr`,
+          run !== null && run.status === 1 && run.stdout === stdout && got === stderr,
+          run ? `exit ${run.status}\nstdout: ${run.stdout}\n--- expected\n${stderr}--- actual\n${got}` : String(cc.stderr)
+        )
+      }
+    }
+  }
+
   if (!only || "arrays".includes(only) || only.startsWith("arr")) {
     if (has("opt")) {
       for (const name of cases.filter((c) => c.startsWith("arr_") && (!only || c.includes(only)))) {
