@@ -151,11 +151,15 @@ struct TemporalReader (class) size=56 align=8
   method eat -> @nish.TemporalReader.eat
   method digits -> @nish.TemporalReader.digits
   method fractionDigits -> @nish.TemporalReader.fractionDigits
+  method readYear -> @nish.TemporalReader.readYear
   method readDate -> @nish.TemporalReader.readDate
   method readTime -> @nish.TemporalReader.readTime
   method readOffset -> @nish.TemporalReader.readOffset
   method readAnnotations -> @nish.TemporalReader.readAnnotations
   method readDateTime -> @nish.TemporalReader.readDateTime
+  method readYearMonth -> @nish.TemporalReader.readYearMonth
+  method readMonthDay -> @nish.TemporalReader.readMonthDay
+  method finishShort -> @nish.TemporalReader.finishShort
 struct PlainDate (class) size=72 align=8 exported
   field monthCode: string index=0 offset=0 readonly
   field calendarId: string index=1 offset=8 readonly
@@ -175,6 +179,7 @@ struct PlainDate (class) size=72 align=8 exported
   constructor -> @nish.PlainDate.constructor
   method toString -> @nish.PlainDate.toString
   method toJSON -> @nish.PlainDate.toJSON
+  method toLocaleString -> @nish.PlainDate.toLocaleString
   method equals -> @nish.PlainDate.equals
   method add -> @nish.PlainDate.add
   method subtract -> @nish.PlainDate.subtract
@@ -184,6 +189,36 @@ struct PlainDate (class) size=72 align=8 exported
   method with -> @nish.PlainDate.with
   method toPlainDateTime -> @nish.PlainDate.toPlainDateTime
   method toZonedDateTime -> @nish.PlainDate.toZonedDateTime
+struct PlainYearMonth (class) size=40 align=8 exported
+  field monthCode: string index=0 offset=0 readonly
+  field calendarId: string index=1 offset=8 readonly
+  field year: i32 index=2 offset=16 readonly
+  field month: i32 index=3 offset=20 readonly
+  field daysInMonth: i32 index=4 offset=24 readonly
+  field daysInYear: i32 index=5 offset=28 readonly
+  field monthsInYear: i32 index=6 offset=32 readonly
+  field inLeapYear: boolean index=7 offset=36 readonly
+  constructor -> @nish.PlainYearMonth.constructor
+  method toString -> @nish.PlainYearMonth.toString
+  method toJSON -> @nish.PlainYearMonth.toJSON
+  method toLocaleString -> @nish.PlainYearMonth.toLocaleString
+  method equals -> @nish.PlainYearMonth.equals
+  method add -> @nish.PlainYearMonth.add
+  method subtract -> @nish.PlainYearMonth.subtract
+  method until -> @nish.PlainYearMonth.until
+  method since -> @nish.PlainYearMonth.since
+  method toPlainDate -> @nish.PlainYearMonth.toPlainDate
+struct PlainMonthDay (class) size=24 align=8 exported
+  field monthCode: string index=0 offset=0 readonly
+  field calendarId: string index=1 offset=8 readonly
+  field month: i32 index=2 offset=16 readonly
+  field day: i32 index=3 offset=20 readonly
+  constructor -> @nish.PlainMonthDay.constructor
+  method toString -> @nish.PlainMonthDay.toString
+  method toJSON -> @nish.PlainMonthDay.toJSON
+  method toLocaleString -> @nish.PlainMonthDay.toLocaleString
+  method equals -> @nish.PlainMonthDay.equals
+  method toPlainDate -> @nish.PlainMonthDay.toPlainDate
 struct PlainTime (class) size=32 align=8 exported
   field hour: i32 index=0 offset=0 readonly
   field minute: i32 index=1 offset=4 readonly
@@ -195,6 +230,7 @@ struct PlainTime (class) size=32 align=8 exported
   constructor -> @nish.PlainTime.constructor
   method toString -> @nish.PlainTime.toString
   method toJSON -> @nish.PlainTime.toJSON
+  method toLocaleString -> @nish.PlainTime.toLocaleString
   method equals -> @nish.PlainTime.equals
   method add -> @nish.PlainTime.add
   method subtract -> @nish.PlainTime.subtract
@@ -228,6 +264,7 @@ struct PlainDateTime (class) size=104 align=8 exported
   constructor -> @nish.PlainDateTime.constructor
   method toString -> @nish.PlainDateTime.toString
   method toJSON -> @nish.PlainDateTime.toJSON
+  method toLocaleString -> @nish.PlainDateTime.toLocaleString
   method toPlainDate -> @nish.PlainDateTime.toPlainDate
   method toPlainTime -> @nish.PlainDateTime.toPlainTime
   method withPlainTime -> @nish.PlainDateTime.withPlainTime
@@ -255,6 +292,7 @@ struct Duration (class) size=88 align=8 exported
   constructor -> @nish.Duration.constructor
   method toString -> @nish.Duration.toString
   method toJSON -> @nish.Duration.toJSON
+  method toLocaleString -> @nish.Duration.toLocaleString
   method negated -> @nish.Duration.negated
   method abs -> @nish.Duration.abs
   method add -> @nish.Duration.add
@@ -268,6 +306,7 @@ struct Instant (class) size=24 align=8 exported
   constructor -> @nish.Instant.constructor
   method toString -> @nish.Instant.toString
   method toJSON -> @nish.Instant.toJSON
+  method toLocaleString -> @nish.Instant.toLocaleString
   method toZonedDateTimeISO -> @nish.Instant.toZonedDateTimeISO
   method equals -> @nish.Instant.equals
   method add -> @nish.Instant.add
@@ -316,6 +355,7 @@ struct ZonedDateTime (class) size=168 align=8 exported
   constructor -> @nish.ZonedDateTime.constructor
   method toString -> @nish.ZonedDateTime.toString
   method toJSON -> @nish.ZonedDateTime.toJSON
+  method toLocaleString -> @nish.ZonedDateTime.toLocaleString
   method equals -> @nish.ZonedDateTime.equals
   method add -> @nish.ZonedDateTime.add
   method subtract -> @nish.ZonedDateTime.subtract
@@ -1512,26 +1552,34 @@ function TemporalReader.fractionDigits(this: TemporalReader): i32 -> @nish.Tempo
   callee -2:12 TemporalReader.digitAt -> @nish.TemporalReader.digitAt
   callee +3:34 TemporalReader.peek -> @nish.TemporalReader.peek
   callee +5:7 TemporalReader.step -> @nish.TemporalReader.step
+function TemporalReader.readYear(this: TemporalReader): i32 -> @nish.TemporalReader.readYear [method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.TemporalReader.digits nish.TemporalReader.peek nish.TemporalReader.step
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.TemporalReader.peek#0 nish.TemporalReader.digits#0 nish.TemporalReader.step#0 nish.TemporalReader.digits#0
+  stackSites=0 stackLocals=0
+  local -10:11 sign: i32 (const)
+  callee -10:23 TemporalReader.peek -> @nish.TemporalReader.peek
+  callee -8:14 TemporalReader.digits -> @nish.TemporalReader.digits
+  callee -6:5 TemporalReader.step -> @nish.TemporalReader.step
+  local -5:11 year: i32 (const)
+  callee -5:23 TemporalReader.digits -> @nish.TemporalReader.digits
 function TemporalReader.readDate(this: TemporalReader): void -> @nish.TemporalReader.readDate [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:9
-  calls: nish.TemporalReader.digits nish.TemporalReader.eat nish.TemporalReader.peek nish.TemporalReader.step nish.temporalDaysInMonth
-  pointer this: size=56 writesThrough=true captured=false passedTo=nish.TemporalReader.peek#0 nish.TemporalReader.step#0 nish.TemporalReader.digits#0 nish.TemporalReader.digits#0 nish.TemporalReader.eat#0 nish.TemporalReader.digits#0 nish.TemporalReader.eat#0 nish.TemporalReader.digits#0
+  sharedWrite: +0:7
+  calls: nish.TemporalReader.digits nish.TemporalReader.eat nish.TemporalReader.readYear nish.temporalDaysInMonth
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.TemporalReader.readYear#0 nish.TemporalReader.eat#0 nish.TemporalReader.digits#0 nish.TemporalReader.eat#0 nish.TemporalReader.digits#0
   stackSites=0 stackLocals=0
-  local -6:11 sign: i32 (const)
-  callee -6:23 TemporalReader.peek -> @nish.TemporalReader.peek
-  local -5:9 year: i32 (let)
-  callee -3:7 TemporalReader.step -> @nish.TemporalReader.step
-  callee -2:14 TemporalReader.digits -> @nish.TemporalReader.digits
-  callee +6:14 TemporalReader.digits -> @nish.TemporalReader.digits
-  local +8:11 extended: boolean (const)
-  callee +8:31 TemporalReader.eat -> @nish.TemporalReader.eat
-  local +9:11 month: i32 (const)
-  callee +9:24 TemporalReader.digits -> @nish.TemporalReader.digits
-  callee +10:22 TemporalReader.eat -> @nish.TemporalReader.eat
-  local +13:11 day: i32 (const)
-  callee +13:22 TemporalReader.digits -> @nish.TemporalReader.digits
-  callee +17:53 temporalDaysInMonth -> @nish.temporalDaysInMonth
+  local -4:11 year: i32 (const)
+  callee -4:23 TemporalReader.readYear -> @nish.TemporalReader.readYear
+  local -3:11 extended: boolean (const)
+  callee -3:31 TemporalReader.eat -> @nish.TemporalReader.eat
+  local -2:11 month: i32 (const)
+  callee -2:24 TemporalReader.digits -> @nish.TemporalReader.digits
+  callee -1:22 TemporalReader.eat -> @nish.TemporalReader.eat
+  local +2:11 day: i32 (const)
+  callee +2:22 TemporalReader.digits -> @nish.TemporalReader.digits
+  callee +6:53 temporalDaysInMonth -> @nish.temporalDaysInMonth
 function TemporalReader.readTime(this: TemporalReader): void -> @nish.TemporalReader.readTime [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -1621,6 +1669,42 @@ function TemporalReader.readDateTime(this: TemporalReader): void -> @nish.Tempor
   callee -7:9 TemporalReader.readOffset -> @nish.TemporalReader.readOffset
   callee -3:7 TemporalReader.readAnnotations -> @nish.TemporalReader.readAnnotations
   callee -1:10 TemporalReader.done -> @nish.TemporalReader.done
+function TemporalReader.readYearMonth(this: TemporalReader): void -> @nish.TemporalReader.readYearMonth [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.TemporalReader.digits nish.TemporalReader.eat nish.TemporalReader.finishShort nish.TemporalReader.readYear
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.TemporalReader.readYear#0 nish.TemporalReader.eat#0 nish.TemporalReader.digits#0 nish.TemporalReader.finishShort#0
+  stackSites=0 stackLocals=0
+  local -4:11 year: i32 (const)
+  callee -4:23 TemporalReader.readYear -> @nish.TemporalReader.readYear
+  callee -3:5 TemporalReader.eat -> @nish.TemporalReader.eat
+  local -2:11 month: i32 (const)
+  callee -2:24 TemporalReader.digits -> @nish.TemporalReader.digits
+  callee +2:5 TemporalReader.finishShort -> @nish.TemporalReader.finishShort
+function TemporalReader.readMonthDay(this: TemporalReader): void -> @nish.TemporalReader.readMonthDay [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.TemporalReader.digits nish.TemporalReader.eat nish.TemporalReader.finishShort nish.temporalDaysInMonth
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.TemporalReader.eat#0 nish.TemporalReader.eat#0 nish.TemporalReader.digits#0 nish.TemporalReader.eat#0 nish.TemporalReader.digits#0 nish.TemporalReader.finishShort#0
+  stackSites=0 stackLocals=0
+  callee -1:9 TemporalReader.eat -> @nish.TemporalReader.eat
+  callee -1:33 TemporalReader.eat -> @nish.TemporalReader.eat
+  local +2:11 month: i32 (const)
+  callee +2:24 TemporalReader.digits -> @nish.TemporalReader.digits
+  callee +3:5 TemporalReader.eat -> @nish.TemporalReader.eat
+  local +4:11 day: i32 (const)
+  callee +4:22 TemporalReader.digits -> @nish.TemporalReader.digits
+  callee +5:53 temporalDaysInMonth -> @nish.temporalDaysInMonth
+  callee +8:5 TemporalReader.finishShort -> @nish.TemporalReader.finishShort
+function TemporalReader.finishShort(this: TemporalReader, year: i32, month: i32, day: i32): void -> @nish.TemporalReader.finishShort [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: day month year
+  calls: nish.TemporalReader.done nish.TemporalReader.readAnnotations
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.TemporalReader.readAnnotations#0 nish.TemporalReader.done#0
+  stackSites=0 stackLocals=0
+  callee +4:5 TemporalReader.readAnnotations -> @nish.TemporalReader.readAnnotations
+  callee +5:10 TemporalReader.done -> @nish.TemporalReader.done
 function temporalIsAnnotationKey(text: string, from: i32, to: i32): boolean -> @nish.temporalIsAnnotationKey
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: from text
@@ -1776,6 +1860,12 @@ function PlainDate.toString(this: PlainDate): string -> @nish.PlainDate.toString
   callee +4:22 temporalPutDate -> @nish.temporalPutDate
   callee +5:12 temporalText -> @nish.temporalText
 function PlainDate.toJSON(this: PlainDate): string -> @nish.PlainDate.toJSON [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.PlainDate.toString
+  pointer this: size=72 writesThrough=false captured=false passedTo=nish.PlainDate.toString#0
+  stackSites=0 stackLocals=0
+  callee +0:12 PlainDate.toString -> @nish.PlainDate.toString
+function PlainDate.toLocaleString(this: PlainDate): string -> @nish.PlainDate.toLocaleString [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.PlainDate.toString
   pointer this: size=72 writesThrough=false captured=false passedTo=nish.PlainDate.toString#0
@@ -1937,6 +2027,224 @@ function plainDateCompare(a: PlainDate, b: PlainDate): i32 -> @nish.plainDateCom
   stackSites=0 stackLocals=0
   callee +0:3 temporalSign -> @nish.temporalSign
   callee +0:16 temporalSub -> @nish.temporalSub
+function temporalYearMonthInLimits(year: i32, month: i32): boolean -> @nish.temporalYearMonthInLimits
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: year
+  calls: nish.temporalYearInRange
+  stackSites=0 stackLocals=0
+  callee +0:8 temporalYearInRange -> @nish.temporalYearInRange
+function temporalFirstOfMonth(what: string, year: i32, month: i32): i64 -> @nish.temporalFirstOfMonth
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  escaping: month year
+  calls: nish.temporalEpochDay nish.temporalRangeError nish_arena_mark nish_arena_release nish_str_concat
+  stackSites=0 stackLocals=0
+  local +0:9 day: i64 (const)
+  callee +0:20 temporalEpochDay -> @nish.temporalEpochDay
+  callee +2:5 temporalRangeError -> @nish.temporalRangeError
+function PlainYearMonth.constructor(this: PlainYearMonth, isoYear: i32, isoMonth: i32): void -> @nish.PlainYearMonth.constructor [exported constructor]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
+  escaping: isoMonth isoYear
+  calls: nish.temporalIsLeapYear nish.temporalMonthCode nish.temporalMonthLength nish.temporalRangeError nish.temporalYearMonthInLimits
+  pointer this: size=40 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee +0:43 temporalYearMonthInLimits -> @nish.temporalYearMonthInLimits
+  callee +1:7 temporalRangeError -> @nish.temporalRangeError
+  local +3:11 leap: boolean (const)
+  callee +3:27 temporalIsLeapYear -> @nish.temporalIsLeapYear
+  callee +6:22 temporalMonthCode -> @nish.temporalMonthCode
+  callee +8:24 temporalMonthLength -> @nish.temporalMonthLength
+function PlainYearMonth.toString(this: PlainYearMonth): string -> @nish.PlainYearMonth.toString [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.temporalPut2 nish.temporalPutByte nish.temporalPutYear nish.temporalText
+  pointer this: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 out: u8[] (const)
+  local +1:11 at: i32 (const)
+  callee +1:21 temporalPutByte -> @nish.temporalPutByte
+  callee +1:42 temporalPutYear -> @nish.temporalPutYear
+  callee +2:12 temporalText -> @nish.temporalText
+  callee +2:30 temporalPut2 -> @nish.temporalPut2
+function PlainYearMonth.toJSON(this: PlainYearMonth): string -> @nish.PlainYearMonth.toJSON [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.PlainYearMonth.toString
+  pointer this: size=40 writesThrough=false captured=false passedTo=nish.PlainYearMonth.toString#0
+  stackSites=0 stackLocals=0
+  callee +0:12 PlainYearMonth.toString -> @nish.PlainYearMonth.toString
+function PlainYearMonth.toLocaleString(this: PlainYearMonth): string -> @nish.PlainYearMonth.toLocaleString [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.PlainYearMonth.toString
+  pointer this: size=40 writesThrough=false captured=false passedTo=nish.PlainYearMonth.toString#0
+  stackSites=0 stackLocals=0
+  callee +0:12 PlainYearMonth.toString -> @nish.PlainYearMonth.toString
+function PlainYearMonth.equals(this: PlainYearMonth, other: PlainYearMonth): boolean -> @nish.PlainYearMonth.equals [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=40 writesThrough=false captured=false
+  pointer other: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function PlainYearMonth.add(this: PlainYearMonth, duration: Duration, options: AssignOptions | null): PlainYearMonth -> @nish.PlainYearMonth.add [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=40
+  calls: nish.PlainYearMonth.constructor nish.temporalAddToDate nish.temporalDateOfEpochDay nish.temporalFirstOfMonth nish.temporalNoTime nish.temporalRangeError nish.temporalRejects nish_alloc_struct
+  pointer this: size=40 writesThrough=false captured=false
+  pointer duration: size=88 writesThrough=false captured=false passedTo=nish.temporalNoTime#0
+  pointer options: size=8 writesThrough=false captured=false passedTo=nish.temporalRejects#1
+  stackSites=0 stackLocals=0
+  callee +0:5 temporalRejects -> @nish.temporalRejects
+  callee +1:57 temporalNoTime -> @nish.temporalNoTime
+  callee +2:7 temporalRangeError -> @nish.temporalRangeError
+  local +4:11 first: i64 (const)
+  callee +4:24 temporalFirstOfMonth -> @nish.temporalFirstOfMonth
+  local +5:11 moved: i64 (const)
+  callee +5:24 temporalAddToDate -> @nish.temporalAddToDate
+  local +6:11 date: PlainDate (const)
+  callee +6:29 temporalDateOfEpochDay -> @nish.temporalDateOfEpochDay
+  callee +7:12 new PlainYearMonth -> @nish.PlainYearMonth.constructor
+function PlainYearMonth.subtract(this: PlainYearMonth, duration: Duration, options: AssignOptions | null): PlainYearMonth -> @nish.PlainYearMonth.subtract [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=40
+  calls: nish.Duration.negated nish.PlainYearMonth.add
+  pointer this: size=40 writesThrough=false captured=false passedTo=nish.PlainYearMonth.add#0
+  pointer duration: size=88 writesThrough=false captured=false passedTo=nish.Duration.negated#0
+  pointer options: size=8 writesThrough=false captured=false passedTo=nish.PlainYearMonth.add#2
+  stackSites=0 stackLocals=0
+  callee +0:12 PlainYearMonth.add -> @nish.PlainYearMonth.add
+  callee +0:21 Duration.negated -> @nish.Duration.negated
+function PlainYearMonth.until(this: PlainYearMonth, other: PlainYearMonth, options: DifferenceOptions | null): Duration -> @nish.PlainYearMonth.until [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=88
+  calls: nish.temporalYearMonthDifference
+  pointer this: size=40 writesThrough=false captured=false passedTo=nish.temporalYearMonthDifference#1
+  pointer other: size=40 writesThrough=false captured=false passedTo=nish.temporalYearMonthDifference#2
+  pointer options: size=32 writesThrough=false captured=false passedTo=nish.temporalYearMonthDifference#3
+  stackSites=0 stackLocals=0
+  callee +0:12 temporalYearMonthDifference -> @nish.temporalYearMonthDifference
+function PlainYearMonth.since(this: PlainYearMonth, other: PlainYearMonth, options: DifferenceOptions | null): Duration -> @nish.PlainYearMonth.since [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=88
+  calls: nish.temporalYearMonthDifference
+  pointer this: size=40 writesThrough=false captured=false passedTo=nish.temporalYearMonthDifference#1
+  pointer other: size=40 writesThrough=false captured=false passedTo=nish.temporalYearMonthDifference#2
+  pointer options: size=32 writesThrough=false captured=false passedTo=nish.temporalYearMonthDifference#3
+  stackSites=0 stackLocals=0
+  callee +0:12 temporalYearMonthDifference -> @nish.temporalYearMonthDifference
+function PlainYearMonth.toPlainDate(this: PlainYearMonth, day: i32): PlainDate -> @nish.PlainYearMonth.toPlainDate [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=72
+  escaping: day
+  calls: nish.temporalRegulatedDate
+  pointer this: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 temporalRegulatedDate -> @nish.temporalRegulatedDate
+function temporalYearMonthDifference(what: string, a: PlainYearMonth, b: PlainYearMonth, options: DifferenceOptions | null, since: boolean): Duration -> @nish.temporalYearMonthDifference
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=88
+  escaping: since what
+  calls: nish.Duration.constructor nish.Duration.negated nish.PlainYearMonth.equals nish.temporalDifferenceSettings nish.temporalFirstOfMonth nish.temporalWallDifference nish_alloc_struct
+  pointer a: size=40 writesThrough=false captured=false passedTo=nish.PlainYearMonth.equals#0
+  pointer b: size=40 writesThrough=false captured=false passedTo=nish.PlainYearMonth.equals#1
+  pointer options: size=32 writesThrough=false captured=false passedTo=nish.temporalDifferenceSettings#1
+  stackSites=0 stackLocals=0
+  local +0:9 s: TemporalSettings | null (const)
+  callee +3:9 temporalDifferenceSettings -> @nish.temporalDifferenceSettings
+  callee +12:7 PlainYearMonth.equals -> @nish.PlainYearMonth.equals
+  callee +13:12 new Duration -> @nish.Duration.constructor
+  local +15:9 e1: i64 (const)
+  callee +15:19 temporalFirstOfMonth -> @nish.temporalFirstOfMonth
+  local +16:9 e2: i64 (const)
+  callee +16:19 temporalFirstOfMonth -> @nish.temporalFirstOfMonth
+  local +20:9 years: i64 (let)
+  local +21:9 months: i64 (let)
+  local +29:11 out: Duration (const)
+  callee +29:27 new Duration -> @nish.Duration.constructor
+  callee +30:20 Duration.negated -> @nish.Duration.negated
+  callee +32:10 temporalWallDifference -> @nish.temporalWallDifference
+function plainYearMonthFrom(text: string): PlainYearMonth -> @nish.plainYearMonthFrom [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
+  sharedWrite: via nish.plainYearMonthFromOrNull
+  escaping: text
+  calls: nish.PlainYearMonth.constructor nish.plainYearMonthFromOrNull nish.temporalRangeError nish_alloc_struct nish_str_concat
+  stackSites=0 stackLocals=0
+  local +0:9 ym: PlainYearMonth | null (const)
+  callee +0:37 plainYearMonthFromOrNull -> @nish.plainYearMonthFromOrNull
+  callee +2:5 temporalRangeError -> @nish.temporalRangeError
+  callee +3:12 new PlainYearMonth -> @nish.PlainYearMonth.constructor
+function plainYearMonthFromOrNull(text: string): PlainYearMonth | null -> @nish.plainYearMonthFromOrNull [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.TemporalReader.readYearMonth
+  escaping: text
+  calls: nish.PlainYearMonth.constructor nish.TemporalReader.constructor nish.TemporalReader.readYearMonth nish.temporalReadDateTime nish.temporalYearMonthInLimits nish_alloc_struct
+  stackSites=0 stackLocals=0
+  local +0:7 r: TemporalReader (let)
+  callee +0:27 temporalReadDateTime -> @nish.temporalReadDateTime
+  callee +2:9 new TemporalReader -> @nish.TemporalReader.constructor
+  callee +3:5 TemporalReader.readYearMonth -> @nish.TemporalReader.readYearMonth
+  callee +5:44 temporalYearMonthInLimits -> @nish.temporalYearMonthInLimits
+  callee +8:10 new PlainYearMonth -> @nish.PlainYearMonth.constructor
+function plainYearMonthCompare(a: PlainYearMonth, b: PlainYearMonth): i32 -> @nish.plainYearMonthCompare [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.temporalSign
+  pointer a: size=40 writesThrough=false captured=false
+  pointer b: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:52 temporalSign -> @nish.temporalSign
+function PlainMonthDay.constructor(this: PlainMonthDay, isoMonth: i32, isoDay: i32): void -> @nish.PlainMonthDay.constructor [exported constructor]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
+  escaping: isoDay isoMonth
+  calls: nish.temporalCheckDate nish.temporalMonthCode
+  pointer this: size=24 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee +0:5 temporalCheckDate -> @nish.temporalCheckDate
+  callee +3:22 temporalMonthCode -> @nish.temporalMonthCode
+function PlainMonthDay.toString(this: PlainMonthDay): string -> @nish.PlainMonthDay.toString [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.temporalPut2 nish.temporalPutByte nish.temporalText
+  pointer this: size=24 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 out: u8[] (const)
+  local +1:11 at: i32 (const)
+  callee +1:21 temporalPutByte -> @nish.temporalPutByte
+  callee +1:42 temporalPut2 -> @nish.temporalPut2
+  callee +2:12 temporalText -> @nish.temporalText
+  callee +2:30 temporalPut2 -> @nish.temporalPut2
+function PlainMonthDay.toJSON(this: PlainMonthDay): string -> @nish.PlainMonthDay.toJSON [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.PlainMonthDay.toString
+  pointer this: size=24 writesThrough=false captured=false passedTo=nish.PlainMonthDay.toString#0
+  stackSites=0 stackLocals=0
+  callee +0:12 PlainMonthDay.toString -> @nish.PlainMonthDay.toString
+function PlainMonthDay.toLocaleString(this: PlainMonthDay): string -> @nish.PlainMonthDay.toLocaleString [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.PlainMonthDay.toString
+  pointer this: size=24 writesThrough=false captured=false passedTo=nish.PlainMonthDay.toString#0
+  stackSites=0 stackLocals=0
+  callee +0:12 PlainMonthDay.toString -> @nish.PlainMonthDay.toString
+function PlainMonthDay.equals(this: PlainMonthDay, other: PlainMonthDay): boolean -> @nish.PlainMonthDay.equals [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=24 writesThrough=false captured=false
+  pointer other: size=24 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function PlainMonthDay.toPlainDate(this: PlainMonthDay, year: i32): PlainDate -> @nish.PlainMonthDay.toPlainDate [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=72
+  escaping: year
+  calls: nish.temporalRegulatedDate
+  pointer this: size=24 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 temporalRegulatedDate -> @nish.temporalRegulatedDate
+function plainMonthDayFrom(text: string): PlainMonthDay -> @nish.plainMonthDayFrom [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: via nish.plainMonthDayFromOrNull
+  escaping: text
+  calls: nish.PlainMonthDay.constructor nish.plainMonthDayFromOrNull nish.temporalRangeError nish_alloc_struct nish_str_concat
+  stackSites=0 stackLocals=0
+  local +0:9 md: PlainMonthDay | null (const)
+  callee +0:36 plainMonthDayFromOrNull -> @nish.plainMonthDayFromOrNull
+  callee +2:5 temporalRangeError -> @nish.temporalRangeError
+  callee +3:12 new PlainMonthDay -> @nish.PlainMonthDay.constructor
+function plainMonthDayFromOrNull(text: string): PlainMonthDay | null -> @nish.plainMonthDayFromOrNull [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.TemporalReader.readMonthDay
+  escaping: text
+  calls: nish.PlainMonthDay.constructor nish.TemporalReader.constructor nish.TemporalReader.readMonthDay nish.temporalReadDateTime nish_alloc_struct
+  stackSites=0 stackLocals=0
+  local +0:7 r: TemporalReader (let)
+  callee +0:27 temporalReadDateTime -> @nish.temporalReadDateTime
+  callee +2:9 new TemporalReader -> @nish.TemporalReader.constructor
+  callee +3:5 TemporalReader.readMonthDay -> @nish.TemporalReader.readMonthDay
+  callee +8:10 new PlainMonthDay -> @nish.PlainMonthDay.constructor
 function PlainTime.constructor(this: PlainTime, hour: i32, minute: i32, second: i32, millisecond: i32, microsecond: i32, nanosecond: i32): void -> @nish.PlainTime.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: hour microsecond millisecond minute nanosecond second
@@ -1956,6 +2264,12 @@ function PlainTime.toString(this: PlainTime): string -> @nish.PlainTime.toString
   callee +5:22 temporalPutTime -> @nish.temporalPutTime
   callee +6:12 temporalText -> @nish.temporalText
 function PlainTime.toJSON(this: PlainTime): string -> @nish.PlainTime.toJSON [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.PlainTime.toString
+  pointer this: size=32 writesThrough=false captured=false passedTo=nish.PlainTime.toString#0
+  stackSites=0 stackLocals=0
+  callee +0:12 PlainTime.toString -> @nish.PlainTime.toString
+function PlainTime.toLocaleString(this: PlainTime): string -> @nish.PlainTime.toLocaleString [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.PlainTime.toString
   pointer this: size=32 writesThrough=false captured=false passedTo=nish.PlainTime.toString#0
@@ -2150,6 +2464,12 @@ function PlainDateTime.toString(this: PlainDateTime): string -> @nish.PlainDateT
   callee +21:7 temporalPutByte -> @nish.temporalPutByte
   callee +27:12 temporalText -> @nish.temporalText
 function PlainDateTime.toJSON(this: PlainDateTime): string -> @nish.PlainDateTime.toJSON [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.PlainDateTime.toString
+  pointer this: size=104 writesThrough=false captured=false passedTo=nish.PlainDateTime.toString#0
+  stackSites=0 stackLocals=0
+  callee +0:12 PlainDateTime.toString -> @nish.PlainDateTime.toString
+function PlainDateTime.toLocaleString(this: PlainDateTime): string -> @nish.PlainDateTime.toLocaleString [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.PlainDateTime.toString
   pointer this: size=104 writesThrough=false captured=false passedTo=nish.PlainDateTime.toString#0
@@ -2442,6 +2762,12 @@ function Duration.toJSON(this: Duration): string -> @nish.Duration.toJSON [expor
   pointer this: size=88 writesThrough=false captured=false passedTo=nish.Duration.toString#0
   stackSites=0 stackLocals=0
   callee +0:12 Duration.toString -> @nish.Duration.toString
+function Duration.toLocaleString(this: Duration): string -> @nish.Duration.toLocaleString [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.Duration.toString
+  pointer this: size=88 writesThrough=false captured=false passedTo=nish.Duration.toString#0
+  stackSites=0 stackLocals=0
+  callee +0:12 Duration.toString -> @nish.Duration.toString
 function Duration.negated(this: Duration): Duration -> @nish.Duration.negated [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=88
   calls: nish.Duration.constructor nish.temporalNegField nish_alloc_struct
@@ -2719,6 +3045,12 @@ function Instant.toString(this: Instant): string -> @nish.Instant.toString [expo
   callee +26:12 temporalText -> @nish.temporalText
   callee +26:30 temporalPutByte -> @nish.temporalPutByte
 function Instant.toJSON(this: Instant): string -> @nish.Instant.toJSON [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.Instant.toString
+  pointer this: size=24 writesThrough=false captured=false passedTo=nish.Instant.toString#0
+  stackSites=0 stackLocals=0
+  callee +0:12 Instant.toString -> @nish.Instant.toString
+function Instant.toLocaleString(this: Instant): string -> @nish.Instant.toLocaleString [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Instant.toString
   pointer this: size=24 writesThrough=false captured=false passedTo=nish.Instant.toString#0
@@ -3116,6 +3448,12 @@ function ZonedDateTime.toString(this: ZonedDateTime): string -> @nish.ZonedDateT
   callee +0:51 temporalOffsetText -> @nish.temporalOffsetText
   callee +0:70 temporalOffsetToMinute -> @nish.temporalOffsetToMinute
 function ZonedDateTime.toJSON(this: ZonedDateTime): string -> @nish.ZonedDateTime.toJSON [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.ZonedDateTime.toString
+  pointer this: size=168 writesThrough=false captured=false passedTo=nish.ZonedDateTime.toString#0
+  stackSites=0 stackLocals=0
+  callee +0:12 ZonedDateTime.toString -> @nish.ZonedDateTime.toString
+function ZonedDateTime.toLocaleString(this: ZonedDateTime): string -> @nish.ZonedDateTime.toLocaleString [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.ZonedDateTime.toString
   pointer this: size=168 writesThrough=false captured=false passedTo=nish.ZonedDateTime.toString#0

@@ -49,6 +49,10 @@ const answer = (T, op, a, b, c) => {
         }
         throw e
       }
+    case "zdt.locale":
+      // Node's toLocaleString formats for a locale; this module's answers
+      // what toString does, so the engine's toString is the answer.
+      return zoned(a).toString()
     case "zdt.fields":
       return fields(zoned(a))
     case "zdt.hoursInDay":

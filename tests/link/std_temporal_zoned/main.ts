@@ -63,6 +63,9 @@ const answer = (op: string, a: string, b: string, c: string): string => {
     const z: ZonedDateTime | null = zonedDateTimeFromOrNull(a)
     return z === null ? "RangeError" : z.toString()
   }
+  if (op === "zdt.locale") {
+    return zonedDateTimeFrom(a).toLocaleString()
+  }
   if (op === "zdt.fields") {
     return zonedFields(zonedDateTimeFrom(a))
   }

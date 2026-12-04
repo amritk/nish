@@ -3358,8 +3358,18 @@ const temporalYearMonthDifference = (
   const e1: i64 = temporalFirstOfMonth(what, a.year, a.month)
   const e2: i64 = temporalFirstOfMonth(what, b.year, b.month)
   if (s === null) {
-    const months: i64 = (toI64(b.year) - toI64(a.year)) * 12 + toI64(b.month) - toI64(a.month)
-    const out: Duration = new Duration(months / 12, months % 12)
+    // The years and months apart, given one sign without a multiply the
+    // prover would have to bound.
+    let years: i64 = toI64(b.year) - toI64(a.year)
+    let months: i64 = toI64(b.month) - toI64(a.month)
+    if (years > 0 && months < 0) {
+      years = years - 1
+      months = months + 12
+    } else if (years < 0 && months > 0) {
+      years = years + 1
+      months = months - 12
+    }
+    const out: Duration = new Duration(years, months)
     return since ? out.negated() : out
   }
   return temporalWallDifference(e1, 0, e2, 0, s, since)
@@ -3411,7 +3421,7 @@ export const plainYearMonthFromOrNull = (text: string): PlainYearMonth | null =>
  * @returns the order of the two
  */
 export const plainYearMonthCompare = (a: PlainYearMonth, b: PlainYearMonth): i32 =>
-  a.year !== b.year ? (a.year < b.year ? -1 : 1) : temporalSign(toI64(a.month) - toI64(b.month))
+  temporalSign(a.year !== b.year ? toI64(a.year) - toI64(b.year) : toI64(a.month) - toI64(b.month))
 
 // ---------------------------------------------------------------------------
 // PlainMonthDay

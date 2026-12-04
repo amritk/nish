@@ -113,3 +113,4 @@ zdt.round|2024-11-03T01:40-05:00[America/New_York]|smallestUnit=hour,roundingMod
 zdt.round|2024-01-15T12:34:56.789[Asia/Kolkata]|smallestUnit=minute,roundingIncrement=15 => 2024-01-15T12:30:00+05:30[Asia/Kolkata]
 zdt.round|2024-01-15T12:34:56.789[Asia/Kolkata]|smallestUnit=millisecond,roundingMode=trunc => 2024-01-15T12:34:56.789+05:30[Asia/Kolkata]
 zdt.round|2024-10-06T01:45[Australia/Lord_Howe]|smallestUnit=hour => 2024-10-06T02:30:00+11:00[Australia/Lord_Howe]
+zdt.locale|2024-03-10T02:30:00[America/New_York] => 2024-03-10T03:30:00-04:00[America/New_York]

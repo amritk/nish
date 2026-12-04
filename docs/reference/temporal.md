@@ -14,8 +14,10 @@ import {
   PlainDateLike,
   PlainDateTime,
   PlainDateTimeLike,
+  PlainMonthDay,
   PlainTime,
   PlainTimeLike,
+  PlainYearMonth,
   RoundOptions,
   TotalOptions,
   ZonedDateTime,
@@ -38,9 +40,14 @@ import {
   plainDateTimeCompare,
   plainDateTimeFrom,
   plainDateTimeFromOrNull,
+  plainMonthDayFrom,
+  plainMonthDayFromOrNull,
   plainTimeCompare,
   plainTimeFrom,
   plainTimeFromOrNull,
+  plainYearMonthCompare,
+  plainYearMonthFrom,
+  plainYearMonthFromOrNull,
   tryPlainDate,
   tryPlainDateFrom,
   tryZonedDateTimeFrom,
@@ -182,6 +189,18 @@ export const main = (): i32 => {
 
 </scalar-card>
 
+<scalar-card title="plain​Month​Day​From" icon="phosphor/regular/function" href="#plainmonthdayfrom">
+
+`Temporal.PlainMonthDay.from(text)`: a month-day string such as `12-25`, `--12-25` or `1225`, or any date-time string, whose year and time are dropped.
+
+</scalar-card>
+
+<scalar-card title="plain​Month​Day​From​Or​Null" icon="phosphor/regular/function" href="#plainmonthdayfromornull">
+
+`plainMonthDayFrom`, answering `null` instead of panicking on a string it refuses.
+
+</scalar-card>
+
 <scalar-card title="plain​Time​Compare" icon="phosphor/regular/function" href="#plaintimecompare">
 
 `Temporal.PlainTime.compare(a, b)`: -1, 0 or 1 as `a` is earlier than, the same as, or later than `b`.
@@ -197,6 +216,24 @@ export const main = (): i32 => {
 <scalar-card title="plain​Time​From​Or​Null" icon="phosphor/regular/function" href="#plaintimefromornull">
 
 `plainTimeFrom`, answering `null` instead of panicking on a string it refuses.
+
+</scalar-card>
+
+<scalar-card title="plain​Year​Month​Compare" icon="phosphor/regular/function" href="#plainyearmonthcompare">
+
+`Temporal.PlainYearMonth.compare(a, b)`: -1, 0 or 1 as `a` is before, the same as, or after `b`.
+
+</scalar-card>
+
+<scalar-card title="plain​Year​Month​From" icon="phosphor/regular/function" href="#plainyearmonthfrom">
+
+`Temporal.PlainYearMonth.from(text)`: a year-month string such as `2024-01`, `202401` or `+012345-01`, or any date-time string, whose day and time are dropped.
+
+</scalar-card>
+
+<scalar-card title="plain​Year​Month​From​Or​Null" icon="phosphor/regular/function" href="#plainyearmonthfromornull">
+
+`plainYearMonthFrom`, answering `null` instead of panicking on a string it refuses.
 
 </scalar-card>
 
@@ -284,6 +321,12 @@ The fields `PlainDateTime.with` replaces; each one left out keeps the date-time'
 
 </scalar-card>
 
+<scalar-card title="Plain​Month​Day" icon="phosphor/regular/cube" href="#plainmonthday">
+
+A day of a month with no year, such as a birthday: `Temporal.PlainMonthDay` in the ISO 8601 calendar, whose reference year is the leap year 1972, so `02-29` is one.
+
+</scalar-card>
+
 <scalar-card title="Plain​Time" icon="phosphor/regular/cube" href="#plaintime">
 
 A time of day with no date and no time zone: `Temporal.PlainTime`.
@@ -293,6 +336,12 @@ A time of day with no date and no time zone: `Temporal.PlainTime`.
 <scalar-card title="Plain​Time​Like" icon="phosphor/regular/cube" href="#plaintimelike">
 
 The fields `PlainTime.with` replaces; each one left out keeps the time's own.
+
+</scalar-card>
+
+<scalar-card title="Plain​Year​Month" icon="phosphor/regular/cube" href="#plainyearmonth">
+
+A month of a year with no day: `Temporal.PlainYearMonth` in the ISO 8601 calendar.
 
 </scalar-card>
 
@@ -316,16 +365,19 @@ A moment in a time zone: `Temporal.ZonedDateTime` in the ISO 8601 calendar.
 
 </scalar-grid>
 
-<scalar-detail title="Six types, each immutable">
+<scalar-detail title="Eight types, each immutable">
 
 `PlainDate`, `PlainTime` and `PlainDateTime`
-are wall-clock values with no time zone; `Instant` is an exact point on the
+are wall-clock values with no time zone, and `PlainYearMonth` and
+`PlainMonthDay` are a date with its day or its year left out (`2024-01`,
+`12-25`); `Instant` is an exact point on the
 UTC timeline; `ZonedDateTime` is an instant in a time zone (`UTC`, a fixed
 offset, or an IANA zone read from `$TZDIR`, else `/usr/share/zoneinfo`);
 `Duration` is ten signed fields, `years` to `nanoseconds`.
 Every method answers a new value. A field reads as Temporal's getter of the
 same name does (`d.year`, `d.dayOfWeek`, `t.nanosecond`), and the string
-forms are Temporal's byte for byte.
+forms are Temporal's byte for byte. `toLocaleString()` answers what
+`toString()` does: this module formats for no locale.
 
 </scalar-detail>
 
@@ -360,10 +412,11 @@ Temporal refuses panics with its `RangeError`.
 
 <scalar-detail title="What is not here yet">
 
-**What is not here yet** (`docs/wp64-temporal.md` §6): `PlainYearMonth`,
-`PlainMonthDay`, the `ZonedDateTime` bags (`{ disambiguation: "reject" }`,
-its `with`), `relativeTo` for a `Duration`'s calendar units,
-calendars other than `iso8601`, `toLocaleString`, and `epochNanoseconds`,
+**What is not here yet** (`docs/wp64-temporal.md` §6): `with` on a
+`PlainYearMonth` or `PlainMonthDay`, the `ZonedDateTime` bags
+(`{ disambiguation: "reject" }`, its `with`), `relativeTo` for a
+`Duration`'s calendar units, calendars other than `iso8601`, locale-aware
+formatting, and `epochNanoseconds`,
 which is a `bigint` in JavaScript. An `Instant` is any nanosecond in
 Temporal's range of ±10^8 days from 1970, held as `i64` seconds and `i32`
 nanoseconds; a `Duration`'s fields are `i64`, which is narrower than
@@ -828,6 +881,52 @@ the date-time, or `null`
 
 </scalar-field>
 
+### plainMonthDayFrom
+
+`Temporal.PlainMonthDay.from(text)`: a month-day string such as `12-25`,
+`--12-25` or `1225`, or any date-time string, whose year and time are
+dropped. The calendar must be `iso8601`, and a `Z` is refused. Panics with
+a `RangeError` on anything else.
+
+```ts
+const plainMonthDayFrom: (text: string) => PlainMonthDay
+```
+
+<scalar-field name="text" type="string" required>
+
+such as `12-25` or `2024-12-25`
+
+</scalar-field>
+
+<scalar-field name="returns" type="PlainMonthDay">
+
+the month-day
+
+</scalar-field>
+
+### plainMonthDayFromOrNull
+
+`plainMonthDayFrom`, answering `null` instead of panicking on a string it
+refuses. Not part of Temporal.
+
+```ts
+const plainMonthDayFromOrNull: (
+  text: string,
+) => PlainMonthDay | null
+```
+
+<scalar-field name="text" type="string" required>
+
+the string to parse
+
+</scalar-field>
+
+<scalar-field name="returns" type="PlainMonthDay | null">
+
+the month-day, or `null`
+
+</scalar-field>
+
 ### plainTimeCompare
 
 `Temporal.PlainTime.compare(a, b)`: -1, 0 or 1 as `a` is earlier than, the
@@ -900,6 +999,82 @@ the string to parse
 <scalar-field name="returns" type="PlainTime | null">
 
 the time, or `null`
+
+</scalar-field>
+
+### plainYearMonthCompare
+
+`Temporal.PlainYearMonth.compare(a, b)`: -1, 0 or 1 as `a` is before, the
+same as, or after `b`.
+
+```ts
+const plainYearMonthCompare: (
+  a: PlainYearMonth,
+  b: PlainYearMonth,
+) => i32
+```
+
+<scalar-field name="a" type="PlainYearMonth" required>
+
+the first year-month
+
+</scalar-field>
+
+<scalar-field name="b" type="PlainYearMonth" required>
+
+the second year-month
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the order of the two
+
+</scalar-field>
+
+### plainYearMonthFrom
+
+`Temporal.PlainYearMonth.from(text)`: a year-month string such as
+`2024-01`, `202401` or `+012345-01`, or any date-time string, whose day
+and time are dropped. The calendar must be `iso8601`, and a `Z` is
+refused. Panics with a `RangeError` on anything else.
+
+```ts
+const plainYearMonthFrom: (text: string) => PlainYearMonth
+```
+
+<scalar-field name="text" type="string" required>
+
+such as `2024-01` or `2024-01-15T12:00`
+
+</scalar-field>
+
+<scalar-field name="returns" type="PlainYearMonth">
+
+the year-month
+
+</scalar-field>
+
+### plainYearMonthFromOrNull
+
+`plainYearMonthFrom`, answering `null` instead of panicking on a string it
+refuses. Not part of Temporal.
+
+```ts
+const plainYearMonthFromOrNull: (
+  text: string,
+) => PlainYearMonth | null
+```
+
+<scalar-field name="text" type="string" required>
+
+the string to parse
+
+</scalar-field>
+
+<scalar-field name="returns" type="PlainYearMonth | null">
+
+the year-month, or `null`
 
 </scalar-field>
 
@@ -1129,6 +1304,7 @@ class Duration
 | `round(options: RoundOptions): Duration` | This duration rounded to `roundingIncrement` of `smallestUnit` and balanced up to `largestUnit`, each day counted as 24 hours, as Temporal's `Duration.prototype.round` does without `relativeTo`. One of the two units is required; `largestUnit` left out or `"auto"` is the larger of `smallestUnit` and this duration's largest non-zero unit. Panics with a `RangeError` when the duration has years, months or weeks, or either unit is one, whose length depends on a date. |
 | `subtract(other: Duration): Duration` | This duration minus `other`: `add` of its negation. |
 | `toJSON(): string` | The same string as `toString`. |
+| `toLocaleString(): string` | The same string as `toString`: this module formats for no locale. |
 | `toString(): string` | The duration as ISO 8601 writes it: `P1Y2M3W4DT5H6M7.008S`, `-PT90M`, and `PT0S` when blank. The seconds and their fractions are written as one decimal number, so `PT1.5S` reads back as 1 second and 500 milliseconds. |
 | `total(options: TotalOptions): f64` | This duration counted in `unit`, each day as 24 hours, as Temporal's `Duration.prototype.total` does without `relativeTo`: `PT1H30M` is 1.5 hours. Panics with a `RangeError` when the duration has years, months or weeks, or `unit` is one, whose length depends on a date. |
 
@@ -1151,6 +1327,7 @@ class Instant
 | `since(other: Instant, options: DifferenceOptions \| null = null): Duration` | The time from `other` to this instant: `other.until(this)` without options, and with them the difference to `other` rounded with the mode's ceiling and floor swapped, then negated, as Temporal's `since` reads them. |
 | `subtract(duration: Duration): Instant` | This instant moved back by `duration`: `add` of its negation. |
 | `toJSON(): string` | The same string as `toString`. |
+| `toLocaleString(): string` | The same string as `toString`: this module formats for no locale. |
 | `toString(): string` | The instant in UTC as Temporal writes it: `2024-01-15T09:05:00Z`, with the fraction of the second to as many digits as it needs. |
 | `toZonedDateTimeISO(timeZoneId: string): ZonedDateTime` | This instant in a time zone. Panics with a `RangeError` when `timeZoneId` names no zone. |
 | `until(other: Instant, options: DifferenceOptions \| null = null): Duration` | The time from this instant to `other` in seconds and smaller units (Temporal's default `largestUnit: "second"`). |
@@ -1186,6 +1363,7 @@ class PlainDate
 | `since(other: PlainDate, options: DifferenceOptions \| null = null): Duration` | The days from `other` to this date: `other.until(this)` without options, and with them the difference to `other` rounded with the mode's ceiling and floor swapped, then negated, as Temporal's `since` reads them. |
 | `subtract(duration: Duration): PlainDate` | This date moved back by `duration`: `add` of its negation. |
 | `toJSON(): string` | The same string as `toString`, which is what `JSON.stringify` writes. |
+| `toLocaleString(): string` | The same string as `toString`: this module formats for no locale. |
 | `toPlainDateTime(time: PlainTime): PlainDateTime` | This date at `time`. |
 | `toString(): string` | The date as Temporal writes it: `2024-01-15`, or `+012345-01-15` for a year past 9999 or before 0. |
 | `toZonedDateTime(timeZoneId: string): ZonedDateTime` | The first instant of this date in a time zone: midnight, or, where the zone skips midnight that day, the instant it skips it. Panics with a `RangeError` when `timeZoneId` names no zone. |
@@ -1246,6 +1424,7 @@ class PlainDateTime
 | `since(other: PlainDateTime, options: DifferenceOptions \| null = null): Duration` | The time from `other` to this date-time: `other.until(this)` without options, and with them the difference to `other` rounded with the mode's ceiling and floor swapped, then negated, as Temporal's `since` reads them. |
 | `subtract(duration: Duration): PlainDateTime` | This date-time moved back by `duration`: `add` of its negation. |
 | `toJSON(): string` | The same string as `toString`. |
+| `toLocaleString(): string` | The same string as `toString`: this module formats for no locale. |
 | `toPlainDate(): PlainDate` | The date part. |
 | `toPlainTime(): PlainTime` | The time part. |
 | `toString(): string` | The date-time as Temporal writes it: `2024-01-15T09:05:00`, with the fraction of the second to as many digits as it needs. |
@@ -1275,6 +1454,28 @@ class PlainDateTimeLike
 | `second?: i32` | The second, 0 to 59. |
 | `year?: i32` | The year. |
 
+### PlainMonthDay
+
+A day of a month with no year, such as a birthday: `Temporal.PlainMonthDay`
+in the ISO 8601 calendar, whose reference year is the leap year 1972, so
+`02-29` is one.
+
+```ts
+class PlainMonthDay
+```
+
+| Member | |
+| --- | --- |
+| `new PlainMonthDay(isoMonth: i32, isoDay: i32)` | The day `isoMonth-isoDay`, as `new Temporal.PlainMonthDay(m, d)`. Panics with a `RangeError` when the fields name no day of 1972. |
+| `readonly calendarId: string` | The calendar, always `iso8601`. |
+| `readonly day: i32` | The day of the month, from 1. |
+| `readonly monthCode: string` | The month as Temporal codes it: `M01` to `M12`. |
+| `equals(other: PlainMonthDay): boolean` | Whether `other` is the same month and day. |
+| `toJSON(): string` | The same string as `toString`, which is what `JSON.stringify` writes. |
+| `toLocaleString(): string` | The same string as `toString`: this module formats for no locale. |
+| `toPlainDate(year: i32): PlainDate` | This day in `year`, as `toPlainDate({ year })`: 02-29 in a common year is 02-28. Panics with a `RangeError` for a date outside Temporal's range. |
+| `toString(): string` | The month and day as Temporal writes them: `12-25`. |
+
 ### PlainTime
 
 A time of day with no date and no time zone: `Temporal.PlainTime`.
@@ -1298,6 +1499,7 @@ class PlainTime
 | `since(other: PlainTime, options: DifferenceOptions \| null = null): Duration` | The time from `other` to this time: `other.until(this)` without options, and with them the difference to `other` rounded with the mode's ceiling and floor swapped, then negated, as Temporal's `since` reads them. |
 | `subtract(duration: Duration): PlainTime` | This time moved back by `duration`: `add` of its negation. |
 | `toJSON(): string` | The same string as `toString`. |
+| `toLocaleString(): string` | The same string as `toString`: this module formats for no locale. |
 | `toString(): string` | The time as Temporal writes it: `09:05:00`, with the fraction of the second to as many digits as it needs (`09:05:00.25`). |
 | `until(other: PlainTime, options: DifferenceOptions \| null = null): Duration` | The time from this time to `other` on the same day, in hours and smaller units (Temporal's default `largestUnit: "hour"`). |
 | `with(fields: PlainTimeLike, options: AssignOptions \| null = null): PlainTime` | This time with the fields `fields` names replaced. With `overflow: "constrain"`, the default, a field past its range is clamped to it; with `"reject"` it raises a `RangeError`. Naming no field raises a `TypeError`. |
@@ -1319,6 +1521,36 @@ class PlainTimeLike
 | `minute?: i32` | The minute, 0 to 59. |
 | `nanosecond?: i32` | The nanosecond, 0 to 999. |
 | `second?: i32` | The second, 0 to 59. |
+
+### PlainYearMonth
+
+A month of a year with no day: `Temporal.PlainYearMonth` in the ISO 8601
+calendar. Every field is Temporal's getter of the same name.
+
+```ts
+class PlainYearMonth
+```
+
+| Member | |
+| --- | --- |
+| `new PlainYearMonth(isoYear: i32, isoMonth: i32)` | The month `isoYear-isoMonth`, as `new Temporal.PlainYearMonth(y, m)`. Panics with a `RangeError` when the month is not 1 to 12, or the year-month is outside Temporal's range of -271821-04 to +275760-09. |
+| `readonly calendarId: string` | The calendar, always `iso8601`. |
+| `readonly daysInMonth: i32` | Days in this month. |
+| `readonly daysInYear: i32` | Days in this year: 365 or 366. |
+| `readonly inLeapYear: boolean` | Whether this year is a leap year. |
+| `readonly month: i32` | The month, 1 to 12. |
+| `readonly monthCode: string` | The month as Temporal codes it: `M01` to `M12`. |
+| `readonly monthsInYear: i32` | Months in a year: 12. |
+| `readonly year: i32` | The year; negative before 1 BCE's year 0. |
+| `add(duration: Duration, options: AssignOptions \| null = null): PlainYearMonth` | This year-month moved by the years and months of `duration`. Panics with a `RangeError` when `duration` has weeks, days or time, when `overflow` is not `constrain` or `reject`, or when the first of either month is outside Temporal's range. |
+| `equals(other: PlainYearMonth): boolean` | Whether `other` is the same year-month. |
+| `since(other: PlainYearMonth, options: DifferenceOptions \| null = null): Duration` | The years and months from `other` to this year-month, as Temporal's `since` reads its options. |
+| `subtract(duration: Duration, options: AssignOptions \| null = null): PlainYearMonth` | This year-month moved back by the years and months of `duration`: `add(duration.negated(), options)`. |
+| `toJSON(): string` | The same string as `toString`, which is what `JSON.stringify` writes. |
+| `toLocaleString(): string` | The same string as `toString`: this module formats for no locale. |
+| `toPlainDate(day: i32): PlainDate` | The date on `day` of this month, as `toPlainDate({ day })`: a day past the month's end is its last day. Panics with a `RangeError` for a day under 1 or a date outside Temporal's range. |
+| `toString(): string` | The year-month as Temporal writes it: `2024-01`, or `+012345-01` for a year past 9999 or before 0. |
+| `until(other: PlainYearMonth, options: DifferenceOptions \| null = null): Duration` | The years and months from this year-month to `other`. Without options the answer is in years and months; with them, the largest and smallest units are a month or a year, rounded as Temporal's `until` does. |
 
 ### RoundOptions
 
@@ -1398,6 +1630,7 @@ class ZonedDateTime
 | `subtract(duration: Duration): ZonedDateTime` | This moment moved back by `duration`: `add` of its negation. |
 | `toInstant(): Instant` | The instant, without its zone. |
 | `toJSON(): string` | The same string as `toString`. |
+| `toLocaleString(): string` | The same string as `toString`: this module formats for no locale. |
 | `toPlainDate(): PlainDate` | The wall-clock date. |
 | `toPlainDateTime(): PlainDateTime` | The wall-clock date and time. |
 | `toPlainTime(): PlainTime` | The wall-clock time. |
