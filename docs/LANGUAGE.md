@@ -277,7 +277,17 @@ Every other type is a pointer, 8 bytes and 8-aligned, to:
   out as clang lays out the same C struct. It is **passed and returned** as
   one `i64` when both payloads are scalars of at most 4 bytes, and as
   `{ i1, i32, i32 }`, the tag and one slot per arm, between two non-exported
-  functions of one module. In C, a `nish_result_<T>_<E>_word` by value, and a
+  functions of one module. One whose payloads are both scalars but too wide
+  for the word (an `i64`, `u64` or `f64` arm) is passed and returned as
+  `{ i1, i64, i64 }` between any two Nish functions, across modules and into
+  `std/` included, so it is never allocated in an arena; only a host boundary
+  keeps the pointer for it: a root-package export the build describes to a
+  host (`--emit-header`, `--emit-napi`, a wasm module's exports), every
+  function under `--no-strict-exports`, and a foreign function. A `std/`
+  export is never described, so it passes the arms in those builds too, and a
+  plain native build's exports pass them as well: only the listing
+  `--emit-header` writes (or `--no-strict-exports`) is the C contract for a
+  wide `Result`. In C, a `nish_result_<T>_<E>_word` by value, and a
   `struct nish_result_<T>_<E> *` otherwise.
 
 A function type, `(x: T) => U`, written inline on a parameter of a
@@ -14545,7 +14555,7 @@ const tally = (rows: string[]): i32 => {
   | stored into an element, `xs[i] = v` | likewise | NL2420 | `reject_using_arena_element` |
   | stored into memory any other way: handed to a callee that keeps it, held by an object or array literal | always: the escape analysis stops following a stored value | NL2421 | `reject_using_arena_stored` |
   | `push` onto an array | the array is not a `const` the block binds to a fresh array, whatever is pushed: a `push` moves the array's storage into the arena | NL2422 | `reject_using_arena_push` |
-  | `return v`, `r.orReturn()` | `v` is not older than the block; `orReturn()` unless the function returns a `Result` packed into a register, whose payloads are numbers | NL2423 | `reject_using_arena_return`, `reject_using_arena_or_return`, `reject_using_arena_declarator_or_return` |
+  | `return v`, `r.orReturn()` | `v` is not older than the block; `orReturn()` unless the function returns its `Result` by value: both payloads numbers, booleans or enums, and, for an `i64`, `u64` or `f64` payload, a function no host boundary exports | NL2423 | `reject_using_arena_return`, `reject_using_arena_or_return`, `reject_using_arena_declarator_or_return` |
   | a call to a function that stores an allocation into memory | always | NL2424 | `reject_using_arena_callee_stores` |
   | a call the analysis has no facts for | always; every callee has facts today | NL2425 | — |
   | `s.spawn(...)` on a scope declared outside the block | always: the task runs, and stores, when that scope joins, after the release | NL2427 | `reject_using_arena_spawn` |
@@ -16630,7 +16640,7 @@ by the caller.
     The hints are a `const` inside the loop when only the pass reads the value,
     or numbers kept across passes and the value built once after the loop
     (`tests/cases/perf_arena_pass_drop`). An `Ok(...)` or `Err(...)` inside
-    a loop is such an allocation unless its `Result` is passed by value, so a
+    a loop is such an allocation unless its `Result` fits the packed word, so a
     `let r` given a new one on every pass is reported, and so is one assigned
     over another inside the pass (NL9003). Reported whatever the local was
     declared holding and whatever the function returns, since the dropped

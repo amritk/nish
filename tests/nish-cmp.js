@@ -14106,6 +14106,21 @@ const DECLARED = [
     changelog: "pollWaitBatchUs, a batch window in microseconds",
     why: "the program calls pollWaitBatchUs from nish:net, which is new in this release, so the reference refuses it",
   })),
+  // #2776: an all-scalar Result too wide for the packed word crosses a Nish
+  // call as { i1, i64, i64 }, so a module that declares a std/ method
+  // returning Result<i64, i32> declares it by value.
+  {
+    program: "bench/sqlite-feed/main.ts",
+    file: "rec.ll",
+    changelog: "pass all-scalar Results by value between Nish functions",
+    why: "rec.ll declares Cursor.nextRowid and Cursor.previousRowid, whose Result<i64, i32> the candidate returns as { i1, i64, i64 } where the reference returns an arena pointer",
+  },
+  {
+    program: "tests/cases/result_wide_scalars.ts",
+    file: "result_wide_scalars.ll",
+    changelog: "pass all-scalar Results by value between Nish functions",
+    why: "a program new with this change, pinning Result<u64, i32> and Result<f64, i32> through calls, function values and methods; the candidate passes each as { i1, i64, i64 } where the reference allocates a %struct.nish_result and passes its pointer, so every function's signature and body differs",
+  },
   // #2496: the case that drives openHttp3Server's config check is a corpus
   // program new with that PR, so the reference builds it against its own std/.
   ...["http3-frame.ll", "main.ll", "peer.ll", "tls.ll"].map((file) => ({

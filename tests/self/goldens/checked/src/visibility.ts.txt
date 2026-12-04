@@ -38,6 +38,12 @@ function buildsPageModule(opts: Options): boolean -> @buildsPageModule [exported
   stackSites=0 stackLocals=0
   callee +0:3 isFreestandingWasmBuild -> @isFreestandingWasmBuild
   callee +0:65 isWasmBuild -> @isWasmBuild
+function hostDescribesExports(opts: Options): boolean -> @hostDescribesExports [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: buildsWasmModule
+  pointer opts: size=256 writesThrough=false captured=false passedTo=buildsWasmModule#0
+  stackSites=0 stackLocals=0
+  callee +0:3 buildsWasmModule -> @buildsWasmModule
 function declaresForeign(programs: CheckedProgram[]): boolean -> @declaresForeign
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FunctionSig.foreign

@@ -668,7 +668,7 @@ by the caller.
     The hints are a `const` inside the loop when only the pass reads the value,
     or numbers kept across passes and the value built once after the loop
     (`tests/cases/perf_arena_pass_drop`). An `Ok(...)` or `Err(...)` inside
-    a loop is such an allocation unless its `Result` is passed by value, so a
+    a loop is such an allocation unless its `Result` fits the packed word, so a
     `let r` given a new one on every pass is reported, and so is one assigned
     over another inside the pass (NL9003). Reported whatever the local was
     declared holding and whatever the function returns, since the dropped

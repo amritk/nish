@@ -15283,6 +15283,227 @@ int main(void) {
         rowidDebugRun.stdout === fs.readFileSync(path.join(root, rowidDir, "expected.out"), "utf8"),
       rowidDebug.stderr + (rowidDebugRun ? rowidDebugRun.stdout.slice(-2000) + rowidDebugRun.stderr : "")
     )
+    // A Result<i64, i32> from nextRowid and previousRowid lands in no arena:
+    // its payloads are both scalars, so it passes by value between Nish
+    // functions as its arms, `{ i1, i64, i64 }`, and the caller's loop holds no
+    // allocation per call however long it runs. The program is the reported
+    // shape: a method that pages a 100-row table with nextRowid, holding each
+    // answer in a const read by an if / else if / else chain, then calls
+    // previousRowid once; it stores a string into a field on a path the run
+    // never takes, so it keeps no per-call scope of its own, and it is called
+    // from a `while (true)` loop that breaks after 100,000 passes. That is
+    // 2,100,000 Results, 24 bytes each while they were arena structs. It then
+    // reads its own VmHWM.
+    //
+    // The bound. At --profile speed on Linux x64 this program peaked at
+    // 51,940 to 51,956 kB over three runs built by the 0.57.0 seed, which kept
+    // every Result, and at 2,744 to 2,812 kB once they pass by value. 8,192 kB
+    // is under three times the fixed figure and under a sixth of the leaking
+    // one: about 230,000 Results held anywhere (5,380 kB of headroom over 24
+    // bytes each) fail it.
+    // The IR half names where the arena struct went: none of the four
+    // functions on the path allocates one, and the three std ones return the
+    // arms, not a pointer.
+    if (process.platform !== "linux") {
+      skip("sqlite-link: the by-value Result check reads VmHWM from /proc, which only Linux has")
+    } else {
+      const RESULT_HWM_KB = 8192
+      const wideDir = path.join(sqDir, "wide-result")
+      fs.mkdirSync(wideDir, { recursive: true })
+      const wideSrc = path.join(wideDir, "main.ts")
+      fs.writeFileSync(
+        wideSrc,
+        `import { fileOpen, fileReadAt } from "nish:fs"
+import { Cursor, OPEN_CREATE, OPEN_READWRITE, SQLITE_DONE, openDatabase } from "nish/sqlite"
+
+/** The kB /proc/self/status gives as VmHWM, or -1. */
+const peakKb = (): i64 => {
+  const fd: i32 = fileOpen("/proc/self/status")
+  const buf: u8[] = new Array<u8>(8192)
+  const got: i32 = fd < 0 ? 0 : fileReadAt(fd, buf, 0, 8192, 0)
+  const field: string = "VmHWM:"
+  for (let at: i32 = 0; at + 6 < got && at + 6 < buf.length; at++) {
+    let same: boolean = true
+    for (let j: i32 = 0; j < 6 && same; j++) {
+      same = toI32(buf[at + j]) === field.charCodeAt(j)
+    }
+    if (same) {
+      let kb: i64 = 0
+      for (let k: i32 = at + 6; k < got && k < buf.length; k++) {
+        const c: i32 = toI32(buf[k])
+        if (c >= 48 && c <= 57) {
+          kb = kb * 10 + toI64(c - 48)
+        } else if (kb > 0) {
+          return kb
+        }
+      }
+    }
+  }
+  return -1
+}
+
+class Feed {
+  ids: i64[] = []
+  last: string = ""
+  verbose: boolean = false
+  page(ix: Cursor): i32 {
+    let n: i32 = 0
+    let on = true
+    let ok = true
+    const first = ix.first()
+    if (first.isErr() || !first.value) {
+      return -1
+    }
+    while (on && n < 20) {
+      const s = ix.nextRowid()
+      if (s.isOk()) {
+        this.ids[n] = s.value
+        n++
+      } else if (s.error === SQLITE_DONE) {
+        on = false
+      } else {
+        ok = false
+        on = false
+      }
+      if (this.verbose) {
+        this.last = \`\${n}\`
+      }
+    }
+    const q = ix.previousRowid()
+    if (q.isOk()) {
+      n = n + (q.value === toI64(20) ? 1 : 0)
+    } else if (q.error !== SQLITE_DONE) {
+      return -1
+    }
+    return ok ? n : -1
+  }
+}
+
+export const main = (): i32 => {
+  const opened = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE)
+  if (opened.isErr()) {
+    return 1
+  }
+  const db = opened.value
+  if (db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT)").isErr()) {
+    return 1
+  }
+  const fill = "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM c WHERE x<100) INSERT INTO t SELECT x, 'n' FROM c"
+  if (db.exec(fill).isErr() || db.beginRead().isErr()) {
+    return 1
+  }
+  const oc = db.openCursor("t", "id,name")
+  if (oc.isErr()) {
+    return 1
+  }
+  const cur = oc.value
+  const feed = new Feed()
+  // Read from /proc, so no fold can know it is false and drop the store.
+  feed.verbose = peakKb() < 0
+  for (let k = 0; k < 20; k++) {
+    feed.ids.push(toI64(0))
+  }
+  let total: i64 = 0
+  let i: i32 = 0
+  while (true) {
+    const got = feed.page(cur)
+    total = total + toI64(got)
+    i++
+    if (i >= 100000) {
+      break
+    }
+  }
+  console.log(\`total \${total} peak \${peakKb()}\`)
+  return 0
+}
+`
+      )
+      const wideExe = path.join(wideDir, "wide")
+      const wideBuilt = spawnNish([wideSrc, "-o", wideDir + path.sep, "--link", wideExe, "--profile", "speed"], {
+        cwd: root,
+        encoding: "utf8",
+        env: env(),
+      })
+      const wideRun = wideBuilt.status === 0 ? spawnSync(wideExe, [], { encoding: "utf8", timeout: 120_000 }) : null
+      const wideOut = /^total (\d+) peak (-?\d+)\n$/.exec(wideRun?.stdout ?? "")
+      check(
+        `sqlite-link: 2,100,000 nextRowid and previousRowid Results from a method that returns each 21 keep VmHWM under ${RESULT_HWM_KB} kB`,
+        wideRun !== null &&
+          wideRun.status === 0 &&
+          wideOut !== null &&
+          wideOut[1] === "2100000" &&
+          Number(wideOut[2]) > 0 &&
+          Number(wideOut[2]) < RESULT_HWM_KB,
+        wideBuilt.stderr.slice(-2000) + (wideRun ? `exit ${wideRun.status} ${wideRun.signal ?? ""} ${wideRun.stdout} ${wideRun.stderr}` : "")
+      )
+      // Each function's body, from its `define` to the closing brace.
+      const bodies = (file) => {
+        const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : ""
+        const out = new Map()
+        for (const m of text.matchAll(/^define [^\n]*@([\w.]+)\([^\n]*\n([\s\S]*?)^\}$/gm)) {
+          out.set(m[1], m[2])
+        }
+        return out
+      }
+      const sqliteIr = bodies(path.join(wideDir, "sqlite.ll"))
+      const mainIr = bodies(path.join(wideDir, "main.ll"))
+      const wideFns = [
+        ["nish.steppedRowid", sqliteIr],
+        ["nish.Cursor.nextRowid", sqliteIr],
+        ["nish.Cursor.previousRowid", sqliteIr],
+        ["Feed.page", mainIr],
+      ]
+      const allocating = wideFns.filter(([name, ir]) => !ir.has(name) || ir.get(name).includes("@nish_alloc_struct"))
+      check(
+        "sqlite-link: steppedRowid, nextRowid, previousRowid and their caller allocate no Result struct",
+        wideBuilt.status === 0 && allocating.length === 0,
+        `missing or allocating: ${allocating.map(([name]) => name).join(", ")}`
+      )
+      const sqliteText = fs.existsSync(path.join(wideDir, "sqlite.ll"))
+        ? fs.readFileSync(path.join(wideDir, "sqlite.ll"), "utf8")
+        : ""
+      const notArms = ["nish.steppedRowid", "nish.Cursor.nextRowid", "nish.Cursor.previousRowid"].filter(
+        (name) => !new RegExp(`^define (internal )?\\{ i1, i64, i64 \\} @${name.replaceAll(".", "\\.")}\\(`, "m").test(sqliteText)
+      )
+      check(
+        "sqlite-link: steppedRowid, nextRowid and previousRowid return { i1, i64, i64 }, not a pointer",
+        wideBuilt.status === 0 && notArms.length === 0,
+        `not returning the arms: ${notArms.join(", ")}`
+      )
+      // A build that describes its exports to a host (a wasi module, a C
+      // header, a Node-API shim) keeps the pointer only for the root's own
+      // exports, which the host is handed; std's exports are not described,
+      // so nextRowid stays by value there too.
+      const hostDir = path.join(wideDir, "host")
+      fs.mkdirSync(hostDir, { recursive: true })
+      const hostSrc = path.join(hostDir, "lib.ts")
+      fs.writeFileSync(
+        hostSrc,
+        `import { Cursor } from "nish/sqlite"
+
+export const rowid = (cur: Cursor): Result<i64, i32> => {
+  return cur.nextRowid()
+};
+`
+      )
+      for (const [label, flags] of [
+        ["--profile wasi", ["--profile", "wasi"]],
+        ["--emit-header", ["--emit-header", path.join(hostDir, "header", "lib.h")]],
+        ["--emit-napi", ["--emit-napi", path.join(hostDir, "napi", "shim.c")]],
+      ]) {
+        const out = path.join(hostDir, label.replace(/^--(profile )?/, "").replace("emit-", ""))
+        fs.mkdirSync(out, { recursive: true })
+        const built = spawnNish([hostSrc, "-o", out + path.sep, ...flags], { cwd: root, encoding: "utf8", env: env() })
+        const read = (name) => (fs.existsSync(path.join(out, name)) ? fs.readFileSync(path.join(out, name), "utf8") : "")
+        check(
+          `sqlite-link: under ${label}, std's nextRowid returns { i1, i64, i64 } and the root's described rowid export keeps the pointer`,
+          built.status === 0 &&
+            /^define (internal )?\{ i1, i64, i64 \} @nish\.Cursor\.nextRowid\(/m.test(read("sqlite.ll")) &&
+            /^define [^\n]*%struct\.nish_result\.i64\.i32\* @rowid\(/m.test(read("lib.ll")),
+          built.stderr.slice(-2000)
+        )
+      }
+    }
     // Cursor.record, RowRecord and reopenCursor under SQLite's asserts: the
     // record copy reads the payload as SQLite's own accessors do, overflow
     // pages included, and every reopen closes the cursor it replaces.
@@ -27715,6 +27936,274 @@ if (dealtHere("cliChecks")) {
         String(resCc.stderr) + (resRun ? String(resRun.stdout) + String(resRun.stderr) : "")
       )
     }
+
+    // An all-scalar Result too wide for the word, Result<i64, i32>, passes
+    // between Nish functions by value as its arms `{ i1, i64, i64 }`. That is
+    // a private calling convention: an export under --emit-header keeps the
+    // arena pointer the header has always declared, both ways, and a private
+    // function the export calls (and that calls it back) converts at the edge.
+    const wideSrc = path.join(interopDir, "res_wide.ts")
+    fs.writeFileSync(
+      wideSrc,
+      `const halve = (n: i64): Result<i64, i32> => {
+  if (n % toI64(2) !== toI64(0)) {
+    return Err(toI32(n));
+  }
+  return Ok(n / toI64(2));
+};
+
+export const describeWide = (r: Result<i64, i32>): i64 => {
+  if (r.isErr()) {
+    return -toI64(r.error);
+  }
+  return r.value;
+};
+
+const relay = (r: Result<i64, i32>): i64 => (describeWide(r) < toI64(0) ? toI64(-1) : toI64(1));
+
+export const halfWide = (n: i64): Result<i64, i32> => halve(n);
+
+export const roundTrip = (n: i64): i64 => relay(halve(n));
+`
+    )
+    const wide = emit(wideSrc, ["--emit-header", sidecar("res_wide", "h")])
+    const wideHeader = wide.status === 0 ? fs.readFileSync(sidecar("res_wide", "h"), "utf8") : ""
+    const wideIr = wide.status === 0 ? fs.readFileSync(sidecar("res_wide", "ll"), "utf8") : ""
+    check(
+      "res_wide.h keeps the arena pointer for a Result<i64, i32> export, returned and passed",
+      wideHeader.includes("struct nish_result_i64_i32 *halfWide(int64_t n);") &&
+        wideHeader.includes("int64_t describeWide(struct nish_result_i64_i32 *r);") &&
+        wideHeader.includes("int64_t roundTrip(int64_t n);"),
+      wide.stderr + wideHeader
+    )
+    check(
+      "res_wide.ll passes Result<i64, i32> as { i1, i64, i64 } between private functions and as a pointer at the exports",
+      /^define internal \{ i1, i64, i64 \} @halve\(/m.test(wideIr) &&
+        /^define internal noundef i64 @relay\(\{ i1, i64, i64 \} %r\)/m.test(wideIr) &&
+        /^define [^\n]*%struct\.nish_result\.i64\.i32\* @halfWide\(/m.test(wideIr) &&
+        /^define noundef i64 @describeWide\(%struct\.nish_result\.i64\.i32\* /m.test(wideIr),
+      wideIr.split("\n").filter((l) => l.startsWith("define")).join("\n")
+    )
+    // The golden case tests/cases/result_wide_scalars runs Result<u64, i32>
+    // and Result<f64, i32> through a call, a parameter, a function value and a
+    // method; its IR must carry each as the arms, never a struct pointer.
+    const scalarsIr = fs.readFileSync(path.join("tests", "cases", "result_wide_scalars.ll"), "utf8")
+    const scalarsSigs = [
+      /^define internal \{ i1, i64, i64 \} @big\(i64 /m,
+      /^define internal \{ i1, i64, i64 \} @scale\(double /m,
+      /^define internal \{ i1, i64, i64 \} @relayF\(\{ i1, i64, i64 \} %r\)/m,
+      /^define internal \{ i1, i64, i64 \} @Meter\.read\(/m,
+      /^define internal \{ i1, i64, i64 \} @Meter\.half\([^\n]*\{ i1, i64, i64 \} %r\)/m,
+      /^define internal \{ i1, i64, i64 \} @\$ref\.[^\n]*\.res\.u64\.i32\./m,
+      /^define internal \{ i1, i64, i64 \} @\$ref\.[^\n]*\.res\.f64\.i32\./m,
+    ]
+    check(
+      "result_wide_scalars.ll passes Result<u64, i32> and Result<f64, i32> as { i1, i64, i64 } through calls, parameters, function values and methods",
+      scalarsSigs.every((re) => re.test(scalarsIr)) && !scalarsIr.includes("@nish_alloc_struct"),
+      scalarsSigs.filter((re) => !re.test(scalarsIr)).join(", ")
+    )
+    if (wide.status === 0) {
+      const wideDriver = path.join(interopDir, "res_wide_driver.c")
+      fs.writeFileSync(
+        wideDriver,
+        [
+          "#include <stdio.h>",
+          '#include "res_wide.h"',
+          "int main(void) {",
+          "  for (int64_t n = 8; n <= 9; n++) {",
+          "    struct nish_result_i64_i32 *r = halfWide(n);",
+          '    printf("halfWide(%lld) %s %lld via %lld round %lld\\n", (long long)n, r->ok ? "ok" : "err",',
+          "           r->ok ? (long long)r->value : (long long)r->error, (long long)describeWide(r),",
+          "           (long long)roundTrip(n));",
+          "  }",
+          "  /* a Result the C side builds itself, handed to Nish by pointer */",
+          "  struct nish_result_i64_i32 made = { true, 5000000000LL, 0 };",
+          '  printf("C-built %lld ", (long long)describeWide(&made));',
+          "  made.ok = false; made.error = 7;",
+          '  printf("%lld\\n", (long long)describeWide(&made));',
+          "  nish_free_arena();",
+          "  return 0;",
+          "}",
+          "",
+        ].join("\n")
+      )
+      const wideExe = path.join(interopDir, "res_wide_driver")
+      const wideCc = spawnSync(
+        "clang",
+        [
+          ...strictC,
+          "-O2",
+          sidecar("res_wide", "ll"),
+          path.join(runtimeDir, "runtime.c"),
+          path.join(runtimeDir, "runtime-text.c"),
+          wideDriver,
+          "-o",
+          wideExe,
+        ],
+        { cwd: root }
+      )
+      const wideRun = wideCc.status === 0 ? spawnSync(wideExe) : null
+      check(
+        "a -Werror C driver calls a Result<i64, i32> export in and out by pointer while Nish-to-Nish calls pass it by value",
+        wideRun !== null &&
+          String(wideRun.stdout).trim().split("\n").join(" | ") ===
+            "halfWide(8) ok 4 via 4 round 1 | halfWide(9) err 9 via -9 round -1 | C-built 5000000000 -7",
+        String(wideCc.stderr) + (wideRun ? String(wideRun.stdout) + String(wideRun.stderr) : "")
+      )
+    }
+
+    // A generic function's and a generic class's instances are listed in the
+    // header like any export, so they keep the pointer too: they are created
+    // after pass 1, and a `described` mark set before they existed left them
+    // by value while the header declared the pointer. `both` is a root export
+    // calling them, so caller and callee must agree as well.
+    const wideGenSrc = path.join(interopDir, "res_wide_gen.ts")
+    fs.writeFileSync(
+      wideGenSrc,
+      `export const pick = <T>(x: T, n: i64): Result<i64, i32> => {
+  if (n > toI64(0)) {
+    return Ok(n);
+  }
+  return Err(1);
+};
+
+export class Box<T> {
+  v: T;
+  constructor(v: T) {
+    this.v = v;
+  }
+  get(n: i64): Result<i64, i32> {
+    if (n > toI64(0)) {
+      return Ok(n);
+    }
+    return Err(2);
+  }
+}
+
+export const both = (n: i64): i64 => {
+  const r = pick(toI32(1), n);
+  const s = new Box<i32>(1).get(n);
+  if (!r.isOk() || !s.isOk()) {
+    return toI64(-1);
+  }
+  return r.value === s.value ? r.value : toI64(0);
+};
+`
+    )
+    const wideGen = emit(wideGenSrc, ["--emit-header", sidecar("res_wide_gen", "h")])
+    const wideGenHeader = wideGen.status === 0 ? fs.readFileSync(sidecar("res_wide_gen", "h"), "utf8") : ""
+    const wideGenIr = wideGen.status === 0 ? fs.readFileSync(sidecar("res_wide_gen", "ll"), "utf8") : ""
+    const wideGenWasiDir = path.join(interopDir, "res_wide_gen_wasi")
+    fs.mkdirSync(wideGenWasiDir, { recursive: true })
+    const wideGenWasi = spawnNish([wideGenSrc, "-o", wideGenWasiDir + path.sep, "--profile", "wasi"], { cwd: root })
+    const wideGenWasiLl = path.join(wideGenWasiDir, "res_wide_gen.ll")
+    const wideGenWasiIr = wideGenWasi.status === 0 && fs.existsSync(wideGenWasiLl) ? fs.readFileSync(wideGenWasiLl, "utf8") : ""
+    const wideGenPointer = [
+      /^define [^\n]*%struct\.nish_result\.i64\.i32\* @pick\$i32\(/m,
+      /^define [^\n]*%struct\.nish_result\.i64\.i32\* @Box\$i32\.get\(/m,
+    ]
+    check(
+      "res_wide_gen: a generic function's and a generic method's instances keep the pointer in the .ll, under --emit-header and --profile wasi, as res_wide_gen.h declares them",
+      wideGenHeader.includes('struct nish_result_i64_i32 *nish_gen_pick_i32(int32_t x, int64_t n) NISH_SYMBOL("pick$i32");') &&
+        wideGenHeader.includes(
+          'struct nish_result_i64_i32 *nish_gen_Box_i32_get(struct nish_gen_Box_i32 *this_, int64_t n) NISH_SYMBOL("Box$i32.get");'
+        ) &&
+        wideGenPointer.every((re) => re.test(wideGenIr) && re.test(wideGenWasiIr)),
+      wideGen.stderr +
+        String(wideGenWasi.stderr) +
+        [wideGenIr, wideGenWasiIr].map((ir) => ir.split("\n").filter((l) => l.startsWith("define")).join("\n")).join("\n--\n")
+    )
+    if (wideGen.status === 0) {
+      const wideGenDriver = path.join(interopDir, "res_wide_gen_driver.c")
+      fs.writeFileSync(
+        wideGenDriver,
+        [
+          "#include <stdio.h>",
+          '#include "res_wide_gen.h"',
+          "int main(void) {",
+          "  struct nish_result_i64_i32 *r = nish_gen_pick_i32(1, 6);",
+          "  struct nish_result_i64_i32 *e = nish_gen_pick_i32(1, -3);",
+          '  printf("%s %lld | %s %lld | both %lld\\n", r->ok ? "ok" : "err", (long long)(r->ok ? r->value : r->error),',
+          '         e->ok ? "ok" : "err", (long long)(e->ok ? e->value : e->error), (long long)both(6));',
+          "  nish_free_arena();",
+          "  return 0;",
+          "}",
+          "",
+        ].join("\n")
+      )
+      const wideGenExe = path.join(interopDir, "res_wide_gen_driver")
+      const wideGenCc = spawnSync(
+        "clang",
+        [
+          ...strictC,
+          "-O2",
+          sidecar("res_wide_gen", "ll"),
+          path.join(runtimeDir, "runtime.c"),
+          path.join(runtimeDir, "runtime-text.c"),
+          wideGenDriver,
+          "-o",
+          wideGenExe,
+        ],
+        { cwd: root }
+      )
+      const wideGenRun = wideGenCc.status === 0 ? spawnSync(wideGenExe) : null
+      check(
+        "a -Werror C driver calls a generic Result<i64, i32> instance by pointer, as the header declares it",
+        wideGenRun !== null && String(wideGenRun.stdout).trim() === "ok 6 | err 1 | both 6",
+        String(wideGenCc.stderr) + (wideGenRun ? String(wideGenRun.stdout) + String(wideGenRun.stderr) : "")
+      )
+    }
+
+    // A task's entry is called from `nish/threads` with the Result as the
+    // module passes it, its arms; an entry exported under --emit-header takes
+    // the arena pointer instead. The spawn converts on the spawning thread, so
+    // without that conversion the task reads the arms as a pointer and crashes.
+    const taskSrc = path.join(interopDir, "res_wide_task.ts")
+    fs.writeFileSync(
+      taskSrc,
+      `// keep is private, orZero is exported: under --emit-header the export takes
+// the arena pointer and the private one the arms.
+import { scope } from "nish/threads";
+
+const keep = (r: Result<i64, i32>): i64 => r.unwrapOr(toI64(-1));
+
+export const orZero = (r: Result<i64, i32>): i64 => r.unwrapOr(toI64(0));
+
+export const main = (): i32 => {
+  const out: i64[] = [toI64(0), toI64(0), toI64(0)];
+  const good: Result<i64, i32> = Ok(toI64(50000) * toI64(100000));
+  const bad: Result<i64, i32> = Err(7);
+  {
+    using s = scope();
+    s.spawn(keep, good, out, 0);
+    s.spawn(orZero, good, out, 1);
+    s.spawn(orZero, bad, out, 2);
+  }
+  console.log(\`\${out[0]} \${out[1]} \${out[2]}\`);
+  return 0;
+};
+`
+    )
+    const taskExe = path.join(interopDir, "res_wide_task.exe")
+    const taskBuild = spawnNish(
+      [
+        taskSrc,
+        "--allow-panics",
+        "--emit-header",
+        sidecar("res_wide_task", "h"),
+        "-o",
+        path.join(interopDir, "res_wide_task") + path.sep,
+        "--link",
+        taskExe,
+      ],
+      { cwd: root, encoding: "utf8" }
+    )
+    const taskRun = taskBuild.status === 0 ? spawnSync(taskExe, { encoding: "utf8" }) : null
+    check(
+      "a spawned task whose entry is a Result<i64, i32> export under --emit-header reads the Result it was handed",
+      taskRun !== null && taskRun.status === 0 && taskRun.stdout === "5000000000 5000000000 0\n",
+      String(taskBuild.stderr) + (taskRun ? `exit ${taskRun.status}\n${taskRun.stdout}${taskRun.stderr}` : "")
+    )
     const resShim = res.status === 0 ? fs.readFileSync(sidecar("res_export", "napi.c"), "utf8") : ""
     check(
       "res_export.napi.c boxes a by-value Result as { ok, value } / { ok, error } and skips the pointer ones",
