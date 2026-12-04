@@ -1610,6 +1610,7 @@ const stdErrorCauses = () =>
     .concat(
       [
         ["bench/postgres/main.ts", ["ct.ll"]],
+        ["bench/sqlite-feed/main.ts", ["bytes.ll", "out.ll", "rec.ll"]],
         ["tests/link/std_sqlite_cursor_record/main.ts", ["testing.ll"]],
         ["tests/link/std_sqlite_cursor_rowid/main.ts", ["main.ll", "sqlite.ll", "testing.ll"]],
         ["tests/link/std_sqlite_with_record/main.ts", ["sqlite.ll", "testing.ll"]],
