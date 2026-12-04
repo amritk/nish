@@ -116,6 +116,15 @@ export class FunctionSig {
    */
   hidden: boolean
   /**
+   * A host is handed this function by the build's description of its
+   * exports (the wasm loader and `.d.ts`, the `--emit-header` listing, the
+   * N-API shims): a root-package function its own module defines, which is
+   * what `externalFunctions` in `src/interop-abi.ts` lists. Only such a
+   * function takes the host's `Result` ABI under `hostCallsExports`; a std
+   * or dependency export is called only by Nish (`markHostDescribed`).
+   */
+  described: boolean
+  /**
    * WP29: an arrow written as a function argument and lifted into a function
    * of its own. Its body was checked where the arrow was written, into the
    * enclosing function's side tables, so pass 2 skips it.
@@ -342,7 +351,7 @@ export class FunctionSig {
    * the host's, whatever its visibility, since C wrote the other side.
    */
   resultAbi(table: TypeTable): i32 {
-    return this.foreign() ? ABI_HOST : table.resultAbi(this.visibleOutside())
+    return this.foreign() ? ABI_HOST : table.resultAbi(this.visibleOutside(), this.described)
   }
 
   /**
@@ -416,6 +425,7 @@ export class FunctionSig {
     this.instance = null
     this.compileTime = []
     this.hidden = false
+    this.described = false
     this.lifted = false
     this.refTag = 0
     this.refHidden = false

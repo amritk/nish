@@ -15286,22 +15286,28 @@ int main(void) {
     // A Result<i64, i32> from nextRowid and previousRowid lands in no arena:
     // its payloads are both scalars, so it passes by value between Nish
     // functions as its arms, `{ i1, i64, i64 }`, and the caller's loop holds no
-    // allocation per call however long it runs. The program pages a 100-row
-    // table 2,100,000 times from a method that returns to its caller each 21
-    // calls -- the shape whose arena kept every Result, 24 bytes a call, until
-    // the run ended -- then reads its own VmHWM.
+    // allocation per call however long it runs. The program is the reported
+    // shape: a method that pages a 100-row table with nextRowid, holding each
+    // answer in a const read by an if / else if / else chain, then calls
+    // previousRowid once; it stores a string into a field on a path the run
+    // never takes, so it keeps no per-call scope of its own, and it is called
+    // from a `while (true)` loop that breaks after 100,000 passes. That is
+    // 2,100,000 Results, 24 bytes each while they were arena structs. It then
+    // reads its own VmHWM.
     //
-    // The bound. At --profile speed on Linux x64 the program peaked at
-    // 51,948 kB with each Result in the arena and 2,664 kB once they pass by
-    // value; the next()+rowid() loop the same walk could be written as peaks at
-    // 2,680 kB. 16,384 kB is six times the fixed figure and under a third of
-    // the leaking one, so 100,000 more Results held anywhere fail it.
+    // The bound. At --profile speed on Linux x64 this program peaked at
+    // 51,932 to 52,000 kB over three runs built by the 0.55.0 seed, which kept
+    // every Result, and at 2,744 to 2,760 kB once they pass by value. 8,192 kB
+    // is under three times the fixed figure and under a sixth of the leaking
+    // one: about 230,000 Results held anywhere (5,432 kB of headroom over 24
+    // bytes each) fail it.
     // The IR half names where the arena struct went: none of the four
-    // functions on the path allocates one.
+    // functions on the path allocates one, and the three std ones return the
+    // arms, not a pointer.
     if (process.platform !== "linux") {
       skip("sqlite-link: the by-value Result check reads VmHWM from /proc, which only Linux has")
     } else {
-      const RESULT_HWM_KB = 16384
+      const RESULT_HWM_KB = 8192
       const wideDir = path.join(sqDir, "wide-result")
       fs.mkdirSync(wideDir, { recursive: true })
       const wideSrc = path.join(wideDir, "main.ts")
@@ -15338,6 +15344,7 @@ const peakKb = (): i64 => {
 
 class Feed {
   ids: i64[] = []
+  last: string = ""
   page(ix: Cursor): i32 {
     let n: i32 = 0
     let on = true
@@ -15356,6 +15363,9 @@ class Feed {
       } else {
         ok = false
         on = false
+      }
+      if (n < 0) {
+        this.last = \`\${n}\`
       }
     }
     const q = ix.previousRowid()
@@ -15385,13 +15395,20 @@ export const main = (): i32 => {
   if (oc.isErr()) {
     return 1
   }
+  const cur = oc.value
   const feed = new Feed()
   for (let k = 0; k < 20; k++) {
     feed.ids.push(toI64(0))
   }
   let total: i64 = 0
-  for (let i = 0; i < 100000; i++) {
-    total = total + toI64(feed.page(oc.value))
+  let i: i32 = 0
+  while (true) {
+    const got = feed.page(cur)
+    total = total + toI64(got)
+    i++
+    if (i >= 100000) {
+      break
+    }
   }
   console.log(\`total \${total} peak \${peakKb()}\`)
   return 0
@@ -15439,6 +15456,50 @@ export const main = (): i32 => {
         wideBuilt.status === 0 && allocating.length === 0,
         `missing or allocating: ${allocating.map(([name]) => name).join(", ")}`
       )
+      const sqliteText = fs.existsSync(path.join(wideDir, "sqlite.ll"))
+        ? fs.readFileSync(path.join(wideDir, "sqlite.ll"), "utf8")
+        : ""
+      const notArms = ["nish.steppedRowid", "nish.Cursor.nextRowid", "nish.Cursor.previousRowid"].filter(
+        (name) => !new RegExp(`^define (internal )?\\{ i1, i64, i64 \\} @${name.replaceAll(".", "\\.")}\\(`, "m").test(sqliteText)
+      )
+      check(
+        "sqlite-link: steppedRowid, nextRowid and previousRowid return { i1, i64, i64 }, not a pointer",
+        wideBuilt.status === 0 && notArms.length === 0,
+        `not returning the arms: ${notArms.join(", ")}`
+      )
+      // A build that describes its exports to a host (a wasi module, a C
+      // header, a Node-API shim) keeps the pointer only for the root's own
+      // exports, which the host is handed; std's exports are not described,
+      // so nextRowid stays by value there too.
+      const hostDir = path.join(wideDir, "host")
+      fs.mkdirSync(hostDir, { recursive: true })
+      const hostSrc = path.join(hostDir, "lib.ts")
+      fs.writeFileSync(
+        hostSrc,
+        `import { Cursor } from "nish/sqlite"
+
+export function rowid(cur: Cursor): Result<i64, i32> {
+  return cur.nextRowid()
+}
+`
+      )
+      for (const [label, flags] of [
+        ["--profile wasi", ["--profile", "wasi"]],
+        ["--emit-header", ["--emit-header", path.join(hostDir, "header", "lib.h")]],
+        ["--emit-napi", ["--emit-napi", path.join(hostDir, "napi", "shim.c")]],
+      ]) {
+        const out = path.join(hostDir, label.replace(/^--(profile )?/, "").replace("emit-", ""))
+        fs.mkdirSync(out, { recursive: true })
+        const built = spawnNish([hostSrc, "-o", out + path.sep, ...flags], { cwd: root, encoding: "utf8", env: env() })
+        const read = (name) => (fs.existsSync(path.join(out, name)) ? fs.readFileSync(path.join(out, name), "utf8") : "")
+        check(
+          `sqlite-link: under ${label}, std's nextRowid returns { i1, i64, i64 } and the root's described rowid export keeps the pointer`,
+          built.status === 0 &&
+            /^define (internal )?\{ i1, i64, i64 \} @nish\.Cursor\.nextRowid\(/m.test(read("sqlite.ll")) &&
+            /^define [^\n]*%struct\.nish_result\.i64\.i32\* @rowid\(/m.test(read("lib.ll")),
+          built.stderr.slice(-2000)
+        )
+      }
     }
     // Cursor.record, RowRecord and reopenCursor under SQLite's asserts: the
     // record copy reads the payload as SQLite's own accessors do, overflow
@@ -27823,6 +27884,24 @@ export const roundTrip = (n: i64): i64 => relay(halve(n));
         /^define [^\n]*%struct\.nish_result\.i64\.i32\* @halfWide\(/m.test(wideIr) &&
         /^define noundef i64 @describeWide\(%struct\.nish_result\.i64\.i32\* /m.test(wideIr),
       wideIr.split("\n").filter((l) => l.startsWith("define")).join("\n")
+    )
+    // The golden case tests/cases/result_wide_scalars runs Result<u64, i32>
+    // and Result<f64, i32> through a call, a parameter, a function value and a
+    // method; its IR must carry each as the arms, never a struct pointer.
+    const scalarsIr = fs.readFileSync(path.join("tests", "cases", "result_wide_scalars.ll"), "utf8")
+    const scalarsSigs = [
+      /^define internal \{ i1, i64, i64 \} @big\(i64 /m,
+      /^define internal \{ i1, i64, i64 \} @scale\(double /m,
+      /^define internal \{ i1, i64, i64 \} @relayF\(\{ i1, i64, i64 \} %r\)/m,
+      /^define internal \{ i1, i64, i64 \} @Meter\.read\(/m,
+      /^define internal \{ i1, i64, i64 \} @Meter\.half\([^\n]*\{ i1, i64, i64 \} %r\)/m,
+      /^define internal \{ i1, i64, i64 \} @\$ref\.[^\n]*\.res\.u64\.i32\./m,
+      /^define internal \{ i1, i64, i64 \} @\$ref\.[^\n]*\.res\.f64\.i32\./m,
+    ]
+    check(
+      "result_wide_scalars.ll passes Result<u64, i32> and Result<f64, i32> as { i1, i64, i64 } through calls, parameters, function values and methods",
+      scalarsSigs.every((re) => re.test(scalarsIr)) && !scalarsIr.includes("@nish_alloc_struct"),
+      scalarsSigs.filter((re) => !re.test(scalarsIr)).join(", ")
     )
     if (wide.status === 0) {
       const wideDriver = path.join(interopDir, "res_wide_driver.c")

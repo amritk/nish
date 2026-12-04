@@ -1271,7 +1271,7 @@ export class Emitter {
     const optimize = this.opts.optimizeAttributes
     // A function another module defines is visible outside it, so it takes
     // that ABI whatever this module's view of its signature says.
-    const abi = sig.foreign() ? ABI_HOST : this.table.resultAbi(true)
+    const abi = sig.foreign() ? ABI_HOST : this.table.resultAbi(true, sig.described)
     const params: string[] = []
     let i = 0
     while (i < sig.paramNames.length) {

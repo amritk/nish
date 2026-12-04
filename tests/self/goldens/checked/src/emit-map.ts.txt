@@ -67,7 +67,7 @@ function mapIntrinsicOf(sig: FunctionSig): i32 -> @mapIntrinsicOf [exported]
 function seedsHashKey(table: TypeTable, sig: FunctionSig): boolean -> @seedsHashKey [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isStruct isFloat nish_panic_index
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isStruct#0
+  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.isStruct#0
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 instance: Instantiation | null (const)
@@ -646,8 +646,8 @@ function valueOperand(emitter: Emitter, sig: FunctionSig, index: i32, value: str
   callee +1:15 FunctionSig.resultAbi -> @FunctionSig.resultAbi
   local +2:9 passed: string (const)
   callee +2:18 TypeTable.passesResultByValue -> @TypeTable.passesResultByValue
-  callee +2:65 packResultObject -> @packResultObject
-  callee +3:13 Emitter.llvmAbi -> @Emitter.llvmAbi
+  callee +3:7 packResultObject -> @packResultObject
+  callee +5:13 Emitter.llvmAbi -> @Emitter.llvmAbi
 function emitMaybeLocal(emitter: Emitter, local: Local, decl: Node): void -> @emitMaybeLocal [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -1229,7 +1229,7 @@ function emitMapRoute(emitter: Emitter, sig: FunctionSig, values: string[]): str
 function routeOwnerOf(table: TypeTable, sig: FunctionSig): StructInfo | null -> @routeOwnerOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.struct TypeTable.isStruct TypeTable.nameOf nish_panic_index
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isStruct#0 TypeTable.nameOf#0
+  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.isStruct#0 TypeTable.nameOf#0
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 instance: Instantiation | null (const)
@@ -1241,7 +1241,7 @@ function fusedCalleesOf(program: CheckedProgram, table: TypeTable, call: Node): 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: FusionTable.roleOf TypeTable.isMaybe isMapRoute methodsNamed nish_array_grow nish_panic_index routeCalleesOf valueReaderOf
   pointer program: size=936 writesThrough=false captured=false
-  pointer table: size=184 writesThrough=false captured=false passedTo=routeCalleesOf#0 TypeTable.isMaybe#0
+  pointer table: size=176 writesThrough=false captured=false passedTo=routeCalleesOf#0 TypeTable.isMaybe#0
   pointer call: size=40 writesThrough=false captured=false
   stackSites=3 stackLocals=0
   local +0:9 sig: FunctionSig | null (const)
@@ -1267,7 +1267,7 @@ function isMapRoute(sig: FunctionSig): boolean -> @isMapRoute [exported]
 function routeCalleesOf(table: TypeTable, sig: FunctionSig): FunctionSig[] -> @routeCalleesOf [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: mapIntrinsicOf methodsNamed routeOwnerOf
-  pointer table: size=184 writesThrough=false captured=false passedTo=routeOwnerOf#0
+  pointer table: size=176 writesThrough=false captured=false passedTo=routeOwnerOf#0
   pointer sig: size=336 writesThrough=false captured=false passedTo=routeOwnerOf#1 mapIntrinsicOf#0
   stackSites=2 stackLocals=0
   callee +0:3 methodsNamed -> @methodsNamed

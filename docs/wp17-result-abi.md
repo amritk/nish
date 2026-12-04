@@ -1,9 +1,10 @@
 # WP17: `Result` across the ABI
 
 **Status: complete** (#8, with the private per-arm ABI of §4 following under
-WP15, and the wide all-scalar arms under #2776). [wp16-results.md](wp16-results.md) §2 shipped `Result<T, E>` as a
-pointer to an arena struct and left three things: return small `Result`s by
-value; let a `Result` cross the host boundary (`--emit-header`, `--emit-dts`,
+WP15, and the wide all-scalar arms under #2776).
+[wp16-results.md](wp16-results.md) §2 shipped `Result<T, E>` as a pointer to an
+arena struct and left three things: return small `Result`s by value; let a
+`Result` cross the host boundary (`--emit-header`, `--emit-dts`,
 `--emit-napi`); and describe its fields in DWARF. The last two needed no ABI
 decision; the first did, and this note records it. The normative rules are in
 [LANGUAGE.md](LANGUAGE.md#result-and-error-handling) and the IR in
@@ -201,8 +202,22 @@ the rest of the lowering already reads. `TypeTable.passesResultByValue` and
 | ABI (`FunctionSig.resultAbi`) | who | word-sized `Result` | wide all-scalar `Result` |
 | --- | --- | --- | --- |
 | `ABI_PRIVATE` | not exported, `--strict-exports` | `{ i1, i32, i32 }` | `{ i1, i64, i64 }` |
-| `ABI_MODULE` | exported, seen only by Nish callers (a `std/` method included) | packed `i64` | `{ i1, i64, i64 }` |
-| `ABI_HOST` | an export under `--emit-header`, `--emit-napi`, a wasm module build or `--no-strict-exports`; a foreign function | packed `i64` | the arena pointer, as before |
+| `ABI_MODULE` | exported and seen only by Nish callers: every export of a plain native build, and every `std/` or dependency export in any build | packed `i64` | `{ i1, i64, i64 }` |
+| `ABI_HOST` | a root-package export the build describes to a host (`--emit-header`, `--emit-napi`, a wasm module build); every function under `--no-strict-exports`; a foreign function | packed `i64` | the arena pointer, as before |
+
+`FunctionSig.described` marks the functions a host is handed: the root
+package's own non-foreign definitions outside a host source
+(`markHostDescribed` in `src/compilation.ts`), which covers every function
+`--emit-header` lists. A `std/`
+method is never described, so `Cursor.nextRowid` passes the arms under a wasi,
+`--emit-header` or `--emit-napi` build too; the `sqlite-link` block of
+`tests/run.js` pins all three (`under --profile wasi, std's nextRowid returns
+{ i1, i64, i64 } …`).
+
+A plain native build describes nothing to a host, so its exported wide
+`Result` is now the aggregate too: only the listing `--emit-header` writes
+(or `--no-strict-exports`, under which every function keeps the pointer) is
+the C contract for it.
 
 So the C header, the N-API shim, the `.d.ts` and `--no-strict-exports` keep the
 ABI they had: `halfWide` in the WP17 block of `tests/run.js` returns
@@ -225,21 +240,6 @@ Measured on Linux x64, `--profile speed`, 10M calls (`leak6` / `ctl6`):
   nested `Result`) in either arm. It stays the arena pointer, and
   `--emit-header` declares the in-memory struct and a pointer to it. A wide
   all-scalar one stays the pointer only at a host boundary (§4).
-
-The audit #2776 ran over `std/` for `Result`s a hot loop could pile into an
-arena:
-
-| function | `Result` | verdict |
-| --- | --- | --- |
-| `Cursor.nextRowid`, `previousRowid` (`steppedRowid`) | `Result<i64, i32>` | was the arena pointer; now the wide arms (§4): 231,024 kB → 2,664 kB over 10M calls |
-| the other `Database`, `Statement` and `Cursor` methods | `Result<void \| boolean \| i32, i32>` | already the word or the private arms; no allocation |
-| `Cursor.withRecord<R>` | `Result<R, i32>` | by value when `R` is a scalar; the pointer otherwise |
-| `tryGetU32LE`, `tryGetU64LE`, `tryGetI32LE`, `tryGetI64LE` (`std/bytes.ts`) | `Result<…, string>` | **still the arena pointer**: the string error arm is a pointer. 10M calls each of `tryGetU64LE` and `tryGetI64LE` in one frame peak at 705,072 kB, before and after this change |
-| any `Result<f64, …>` or `Result<f32, …>` in `std/` | — | none exists |
-
-The `tryGet*` family is the next shape (a pointer arm by value) and is left to a
-later stage; a caller in a hot loop reads through `getU64LE` after its own
-bounds test meanwhile.
 - **A `Result` in a field or an array element**, which has to outlive the
   frame. That is why a by-value *parameter* is not trivial: the callee unpacks
   the word into an object, and if any use stores that pointer somewhere
@@ -250,6 +250,21 @@ bounds test meanwhile.
   word exists only at the boundary: the callee packs where it would have
   allocated, and the caller unpacks into the entry-block object the rest of the
   lowering already understands.
+
+The audit #2776 ran over `std/` for `Result`s a hot loop could pile into an
+arena:
+
+| function | `Result` | verdict |
+| --- | --- | --- |
+| `Cursor.nextRowid`, `previousRowid` (`steppedRowid`) | `Result<i64, i32>` | was the arena pointer; now the wide arms (§4) in every build: 231,024 kB → 2,664 kB over 10M calls |
+| the other `Database`, `Statement` and `Cursor` methods | `Result<void \| boolean \| i32, i32>` | already the word or the private arms; no allocation |
+| `Cursor.withRecord<R>` | `Result<R, i32>` | by value when `R` is a scalar; the pointer otherwise |
+| `tryGetU32LE`, `tryGetU64LE`, `tryGetI32LE`, `tryGetI64LE` (`std/bytes.ts`) | `Result<…, string>` | **still the arena pointer**: the string error arm is a pointer. 10M calls each of `tryGetU64LE` and `tryGetI64LE` in one frame peak at 705,072 kB, before and after this change |
+| any `Result<f64, …>` or `Result<f32, …>` in `std/` | — | none exists |
+
+The `tryGet*` family is the next shape (a pointer arm by value) and is left to a
+later stage; a caller in a hot loop reads through `getU64LE` after its own
+bounds test meanwhile.
 
 ## 6. Both compilers
 

@@ -417,17 +417,18 @@ const entryOperands = (
     }
     const nish = param >= 0 && param < body.paramTypes.length ? body.paramTypes[param] : -1
     const from = types[j]
+    const value = values[j]
     if (nish < 0 || !table.isResult(nish) || from === emitter.llvmAbi(nish, abi)) {
       outTypes.push(from)
-      outValues.push(values[j])
+      outValues.push(value)
     } else {
       const object =
         from === emitter.llvm(nish)
-          ? values[j]
+          ? value
           : unpackReturnedResult(
               emitter,
               nish,
-              values[j],
+              value,
               false,
               from === RESULT_ARMS || from === RESULT_WIDE_ARMS ? ABI_PRIVATE : ABI_HOST
             )

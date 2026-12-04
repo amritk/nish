@@ -258,31 +258,32 @@ function TaskOperands.constructor(this: TaskOperands, types: string[], values: s
 function entryOperands(emitter: Emitter, body: FunctionSig, types: string[], values: string[], written: i32): TaskOperands -> @entryOperands
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: +0:7
-  calls: Emitter.llvm Emitter.llvmAbi FunctionSig.resultAbi TaskOperands.constructor TypeTable.isResult TypeTable.passesResultByValue nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_eq packResultObject unpackReturnedResult
+  calls: Emitter.llvm Emitter.llvmAbi FunctionSig.resultAbi TaskOperands.constructor TypeTable.isResult TypeTable.passesResultByValue nish_alloc_struct nish_array_grow nish_panic_overflow nish_str_eq packResultObject unpackReturnedResult
   pointer emitter: size=432 writesThrough=false captured=false passedTo=Emitter.llvmAbi#0 Emitter.llvm#0 unpackReturnedResult#0 Emitter.llvmAbi#0 packResultObject#0
   pointer body: size=336 writesThrough=false captured=false passedTo=FunctionSig.resultAbi#0
   pointer types: size=0 writesThrough=false captured=false
-  pointer values: size=0 writesThrough=true captured=false
+  pointer values: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -11:9 table: TypeTable (const)
-  local -10:9 abi: i32 (const)
-  callee -10:15 FunctionSig.resultAbi -> @FunctionSig.resultAbi
-  local -9:9 args: i32 (const)
-  local -8:9 outTypes: string[] (const)
-  local -7:9 outValues: string[] (const)
-  local -6:7 j: i32 (let)
-  local -4:11 param: i32 (const)
-  local -3:11 nish: i32 (const)
-  local -2:11 from: string (const)
+  local -17:9 table: TypeTable (const)
+  local -16:9 abi: i32 (const)
+  callee -16:15 FunctionSig.resultAbi -> @FunctionSig.resultAbi
+  local -15:9 args: i32 (const)
+  local -14:9 outTypes: string[] (const)
+  local -13:9 outValues: string[] (const)
+  local -12:7 j: i32 (let)
+  local -10:9 param: i32 (let)
+  local -4:11 nish: i32 (const)
+  local -3:11 from: string (const)
+  local -2:11 value: string (const)
   callee -1:22 TypeTable.isResult -> @TypeTable.isResult
   callee -1:55 Emitter.llvmAbi -> @Emitter.llvmAbi
   local +3:13 object: string (const)
   callee +4:18 Emitter.llvm -> @Emitter.llvm
   callee +6:13 unpackReturnedResult -> @unpackReturnedResult
   callee +13:21 Emitter.llvmAbi -> @Emitter.llvmAbi
-  callee +14:22 TypeTable.passesResultByValue -> @TypeTable.passesResultByValue
-  callee +14:61 packResultObject -> @packResultObject
-  callee +18:10 new TaskOperands -> @TaskOperands.constructor
+  callee +15:9 TypeTable.passesResultByValue -> @TypeTable.passesResultByValue
+  callee +15:48 packResultObject -> @packResultObject
+  callee +20:10 new TaskOperands -> @TaskOperands.constructor
 function emitSpawnTask(emitter: Emitter, task: FunctionSig, types: string[], values: string[]): void -> @emitSpawnTask [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via capturesOf
@@ -290,7 +291,7 @@ function emitSpawnTask(emitter: Emitter, task: FunctionSig, types: string[], val
   pointer emitter: size=432 writesThrough=false captured=false passedTo=taskEntryOf#0 storeOf#0 Emitter.llvm#0 entryOperands#0 countSenders#0 Emitter.llvm#0 Emitter.useRuntime#0 taskRun#0 taskFinish#0
   pointer task: size=336 writesThrough=true captured=true passedTo=capturesOf#0 storesAnswer#0 arityOf#0 taskEntryOf#1 storeOf#1
   pointer types: size=0 writesThrough=true captured=false passedTo=entryOperands#2 taskFinish#4
-  pointer values: size=0 writesThrough=true captured=false passedTo=entryOperands#3
+  pointer values: size=0 writesThrough=false captured=false passedTo=entryOperands#3
   stackSites=2 stackLocals=2
   local +0:9 caller: FunctionSig | null (const)
   local +1:9 captured: i32 (const)

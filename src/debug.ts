@@ -711,9 +711,70 @@ export class DebugInfo {
     return ref
   }
 
-  /** The type a call boundary really carries (WP17: packed, for a small `Result`). */
-  abiTypeRef(type: i32): string {
-    return this.table.resultByValue(type) ? this.resultWord(type) : this.typeRef(type)
+  /**
+   * The shape of an all-scalar `Result` too wide for the word that crosses a
+   * Nish call by value (`RESULT_WIDE_ARMS`, `{ i1, i64, i64 }`): the flag,
+   * then each payload in a 64-bit slot of its own, as the aggregate holds them.
+   */
+  resultWideArms(type: i32): string {
+    const key = `${this.table.mangle(type)}.wide`
+    const known = this.typeKeys.get(key, -1)
+    if (known >= 0) {
+      return this.typeRefs[known]
+    }
+    const layout = resultLayout(this.table, type, this.pointerBits / 8)
+    const ref = this.module.reserveMetadata()
+    const members: string[] = []
+    members.push(this.member("ok", ref, this.typeRef(T_BOOL), 8, 0, "", 0))
+    if (layout.hasValue) {
+      members.push(
+        this.member(
+          "value",
+          ref,
+          this.typeRef(layout.valueType),
+          bitsOfIn(this.table, layout.valueType),
+          64,
+          "",
+          0
+        )
+      )
+    }
+    if (layout.errorType !== T_VOID) {
+      members.push(
+        this.member(
+          "error",
+          ref,
+          this.typeRef(layout.errorType),
+          bitsOfIn(this.table, layout.errorType),
+          128,
+          "",
+          0
+        )
+      )
+    }
+    const elements = this.module.addMetadata(`!{${members.join(", ")}}`)
+    this.module.setMetadata(
+      ref,
+      `distinct !DICompositeType(tag: DW_TAG_structure_type, name: ${quote(`${layout.name}.wide`)}, file: ${this.file}, size: 192, align: 64, elements: ${elements})`
+    )
+    this.setTypeRef(key, ref)
+    return ref
+  }
+
+  /**
+   * The type a call boundary of ABI `abi` really carries: the packed word for
+   * a small `Result` (WP17), the wide arms for an all-scalar one that crosses
+   * by value there, and otherwise the type itself (a pointer, for a `Result`
+   * a host may call with).
+   */
+  abiTypeRef(type: i32, abi: i32): string {
+    if (this.table.resultByValue(type)) {
+      return this.resultWord(type)
+    }
+    if (this.table.isResult(type) && this.table.passesResultByValue(type, abi)) {
+      return this.resultWideArms(type)
+    }
+    return this.typeRef(type)
   }
 
   // ---- Functions --------------------------------------------------------------
@@ -746,12 +807,12 @@ export class DebugInfo {
     if (artificial) {
       types.push(this.typeRef(T_I32))
     } else {
-      types.push(this.abiTypeRef(sig.returnType))
+      types.push(this.abiTypeRef(sig.returnType, abi))
       let k = 0
       while (k < sig.paramTypes.length) {
         // WP29: a compile-time function parameter has no LLVM parameter to describe.
         if (!sig.isCompileTime(k)) {
-          types.push(this.abiTypeRef(sig.paramTypes[k]))
+          types.push(this.abiTypeRef(sig.paramTypes[k], abi))
         }
         k = k + 1
       }
@@ -785,7 +846,7 @@ export class DebugInfo {
       const isThis = sig.owner !== null && i === 0
       const extra = isThis ? ", flags: DIFlagArtificial | DIFlagObjectPointer" : ""
       const variable = this.module.addMetadata(
-        `!DILocalVariable(name: ${quote(sig.paramNames[i])}, arg: ${arg}, scope: ${this.subprogram}, file: ${this.file}, line: ${line}, type: ${this.abiTypeRef(sig.paramTypes[i])}${extra})`
+        `!DILocalVariable(name: ${quote(sig.paramNames[i])}, arg: ${arg}, scope: ${this.subprogram}, file: ${this.file}, line: ${line}, type: ${this.abiTypeRef(sig.paramTypes[i], abi)}${extra})`
       )
       // `paramValue`'s spelling, written inline: a call there is one more arena string per parameter (NL9011).
       fn.emit(

@@ -693,6 +693,13 @@ class EscapeAnalysis {
     }
   }
 
+  /**
+   * Whether a value of `type` is a pointer into the arena. For a `Result` it
+   * answers by type alone, so it is true of an all-scalar one too wide for
+   * the word: whether that one crosses a call by value depends on the
+   * callee's ABI (`passesResultByValue`), which a caller asks first, as
+   * `visitCall` does.
+   */
   isPointerResult(type: i32): boolean {
     const inner = this.table.stripNull(type)
     // A `Result` (WP16) is a pointer into the arena like the others, so a call

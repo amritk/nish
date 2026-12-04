@@ -433,6 +433,16 @@ export class TypeTable {
    * the report they make has to know whether it is owed as a `--json` object.
    */
   json: boolean
+  /**
+   * The build's half of `resultAbi`, copied from `Options` by `Compilation`
+   * as `json` is, because escape analysis, the attributes and the emitter all
+   * ask it and not all of them hold the options. `hostCallsAll`: under
+   * `--no-strict-exports` every function has external linkage, so a host may
+   * call any of them. `hostCallsExports`: the build describes its exports to a
+   * host (`hostDescribesExports`), so a host may call an exported one.
+   */
+  hostCallsAll: boolean
+  hostCallsExports: boolean
   /** The variant ids of each union, ascending; a union's `refs` entry indexes this. */
   unions: i32[][]
   /** Each union's tags, parallel to `unions`. */
@@ -445,16 +455,6 @@ export class TypeTable {
    * `resolveReferences` has numbered them. `-g` names its enumerators from it.
    */
   fnRefMembers: string[][]
-  /**
-   * The build's half of `resultAbi`, copied from `Options` by `Compilation`
-   * as `json` is, because escape analysis, the attributes and the emitter all
-   * ask it and not all of them hold the options. `hostCallsAll`: under
-   * `--no-strict-exports` every function has external linkage, so a host may
-   * call any of them. `hostCallsExports`: the build describes its exports to a
-   * host (`hostDescribesExports`), so a host may call an exported one.
-   */
-  hostCallsAll: boolean
-  hostCallsExports: boolean
 
   constructor() {
     this.json = false
@@ -1471,17 +1471,19 @@ export class TypeTable {
   /**
    * The `Result` ABI of a function whose own module is (`visibleOutside`
    * false) or is not the only one that may call it. A host may call it only
-   * where `hostCallsAll` or `hostCallsExports` says so; everywhere else every
-   * caller is a Nish function this compilation emits.
+   * where `hostCallsAll` says so, or where `hostCallsExports` does and the
+   * build's description of its exports lists it (`described`,
+   * `FunctionSig.described`); everywhere else every caller is a Nish function
+   * this compilation emits.
    */
-  resultAbi(visibleOutside: boolean): i32 {
+  resultAbi(visibleOutside: boolean, described: boolean): i32 {
     if (this.hostCallsAll) {
       return ABI_HOST
     }
     if (!visibleOutside) {
       return ABI_PRIVATE
     }
-    return this.hostCallsExports ? ABI_HOST : ABI_MODULE
+    return this.hostCallsExports && described ? ABI_HOST : ABI_MODULE
   }
 
   /**

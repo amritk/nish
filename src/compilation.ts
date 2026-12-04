@@ -1545,6 +1545,31 @@ export class Compilation {
    * every module and then the errors are answered together: a broken signature
    * never reaches body checking and a broken body never reaches the emitter.
    */
+  /**
+   * Marks the functions a build that describes its exports hands a host
+   * (`FunctionSig.described`): the root package's own, outside a host module,
+   * as `externalFunctions` in `src/interop-abi.ts` lists them. Before
+   * anything asks a signature its `Result` ABI, so its callers, its body and
+   * every `declare` of it agree. The marking may name more than the listing
+   * (an `internal` or handle-naming function), which only keeps the pointer
+   * where nothing needed it; a std or dependency function is never marked, so
+   * its all-scalar `Result` crosses by value in a wasi, N-API or
+   * `--emit-header` build as in any other.
+   */
+  private markHostDescribed(): void {
+    for (const unit of this.modules) {
+      const program = unit.checker.program
+      if (unit.packageName !== ROOT_PACKAGE || program.source.host) {
+        continue
+      }
+      for (const sig of program.functions) {
+        if (sig.definedIn(program.source) && !sig.foreign()) {
+          sig.described = true
+        }
+      }
+    }
+  }
+
   check(): boolean {
     if (this.sink.hasErrors()) {
       return false // pass 1 and module resolution ran during load
@@ -1553,6 +1578,7 @@ export class Compilation {
     if (this.sink.hasErrors()) {
       return false
     }
+    this.markHostDescribed()
     // Before anything records: a `noPanic` list turns the recording on.
     const manifest = this.rootManifest()
     const nish = this.readRootNish(manifest)

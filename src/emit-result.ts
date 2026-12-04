@@ -555,7 +555,7 @@ export const emitResultReturn = (emitter: Emitter, value: string): void => {
   if (sig === null) {
     process.exit(internalErrorFor("emitter: a `Result` return outside a function", emitter.opts.json))
   }
-  const abi = emitter.llvmAbi(sig.returnType, emitter.table.resultAbi(sig.visibleOutside()))
+  const abi = emitter.llvmAbi(sig.returnType, sig.resultAbi(emitter.table))
   emitter.fn.emit(`ret ${abi} ${value}`)
 }
 
@@ -618,7 +618,7 @@ const emitOrReturn = (emitter: Emitter, expr: Node, receiver: i32): string => {
 
   emitter.fn.placeBlock(errBlock)
   const error = loadSlot(emitter, layout, object, layout.errorIndex, layout.errorType)
-  const returnAbi = emitter.table.resultAbi(sig.visibleOutside())
+  const returnAbi = sig.resultAbi(emitter.table)
   if (emitter.table.passesResultByValue(returnType, returnAbi)) {
     const propagated = emitter.table.travelsAsArms(returnType, returnAbi)
       ? armsForArm(emitter, returnType, false, error, true)

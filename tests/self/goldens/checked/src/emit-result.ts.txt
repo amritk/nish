@@ -37,7 +37,7 @@ function resultTypeDecl(table: TypeTable, type: i32): string -> @resultTypeDecl 
   sharedWrite: via TypeTable.llvmType
   escaping: type
   calls: TypeTable.errOf TypeTable.llvmType TypeTable.okOf TypeTable.resultStructName nish_alloc_struct nish_array_grow nish_str_concat
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.okOf#0 TypeTable.llvmType#0 TypeTable.llvmType#0 TypeTable.errOf#0 TypeTable.resultStructName#0
+  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.okOf#0 TypeTable.llvmType#0 TypeTable.llvmType#0 TypeTable.errOf#0 TypeTable.resultStructName#0
   stackSites=1 stackLocals=1
   local +0:9 ok: i32 (const)
   callee +0:14 TypeTable.okOf -> @TypeTable.okOf
@@ -182,7 +182,7 @@ function isResultConstructorCall(program: CheckedProgram, table: TypeTable, call
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isResult nish_panic_index nish_str_eq
   pointer program: size=936 writesThrough=false captured=false
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isResult#0
+  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.isResult#0
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 callee: Node (const)
@@ -298,20 +298,20 @@ function packResultObject(emitter: Emitter, type: i32, object: string, abi: i32)
   pointer emitter: size=432 writesThrough=false captured=false passedTo=armsForObject#0 packObject#0
   stackSites=0 stackLocals=0
   callee +0:3 TypeTable.travelsAsArms -> @TypeTable.travelsAsArms
-  callee +0:44 armsForObject -> @armsForObject
-  callee +0:83 packObject -> @packObject
+  callee +1:7 armsForObject -> @armsForObject
+  callee +2:7 packObject -> @packObject
 function armsTypeOf(table: TypeTable, type: i32): string -> @armsTypeOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: TypeTable.resultByValue
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.resultByValue#0
+  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.resultByValue#0
   stackSites=0 stackLocals=0
   callee +0:3 TypeTable.resultByValue -> @TypeTable.resultByValue
 function slotTypeOf(table: TypeTable, type: i32): string -> @slotTypeOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: TypeTable.resultByValue
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.resultByValue#0
+  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.resultByValue#0
   stackSites=0 stackLocals=0
   callee +0:62 TypeTable.resultByValue -> @TypeTable.resultByValue
 function unpackResult(emitter: Emitter, type: i32, word: string, stack: boolean): string -> @unpackResult
@@ -468,15 +468,14 @@ function unpackReturnedResult(emitter: Emitter, type: i32, value: string, stack:
 function emitResultReturn(emitter: Emitter, value: string): void -> @emitResultReturn [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_exit
-  calls: Emitter.llvmAbi FunctionSig.visibleOutside IRFunction.emit TypeTable.resultAbi internalErrorFor nish_exit nish_str_concat
+  calls: Emitter.llvmAbi FunctionSig.resultAbi IRFunction.emit internalErrorFor nish_exit nish_str_concat
   pointer emitter: size=432 writesThrough=false captured=false passedTo=Emitter.llvmAbi#0
   stackSites=0 stackLocals=0
   local +0:9 sig: FunctionSig | null (const)
   callee +2:18 internalErrorFor -> @internalErrorFor
   local +4:9 abi: string (const)
   callee +4:15 Emitter.llvmAbi -> @Emitter.llvmAbi
-  callee +4:47 TypeTable.resultAbi -> @TypeTable.resultAbi
-  callee +4:71 FunctionSig.visibleOutside -> @FunctionSig.visibleOutside
+  callee +4:47 FunctionSig.resultAbi -> @FunctionSig.resultAbi
   callee +5:3 IRFunction.emit -> @IRFunction.emit
 function emitResultReturningCall(emitter: Emitter, call: string, type: i32, site: Node, abi: i32): string -> @emitResultReturningCall [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -510,7 +509,7 @@ function emitOrReturn(emitter: Emitter, expr: Node, receiver: i32): string -> @e
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_exit
   escaping: receiver
-  calls: Emitter.emitExpression Emitter.emitScopeExit Emitter.llvm FunctionSig.visibleOutside IRFunction.emit IRFunction.newBlock IRFunction.placeBlock TypeTable.passesResultByValue TypeTable.resultAbi TypeTable.travelsAsArms armsForArm construct declareResultTypes emitResultReturn internalErrorFor loadOk loadSlot nish_exit nish_panic_index nish_str_concat packArm resultLayoutOf
+  calls: Emitter.emitExpression Emitter.emitScopeExit Emitter.llvm FunctionSig.resultAbi IRFunction.emit IRFunction.newBlock IRFunction.placeBlock TypeTable.passesResultByValue TypeTable.travelsAsArms armsForArm construct declareResultTypes emitResultReturn internalErrorFor loadOk loadSlot nish_exit nish_panic_index nish_str_concat packArm resultLayoutOf
   pointer emitter: size=432 writesThrough=true captured=false passedTo=declareResultTypes#0 declareResultTypes#0 resultLayoutOf#0 Emitter.emitExpression#0 loadOk#0 loadSlot#0 armsForArm#0 packArm#0 Emitter.emitScopeExit#0 emitResultReturn#0 construct#0 Emitter.emitScopeExit#0 Emitter.llvm#0 loadSlot#0
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -535,8 +534,7 @@ function emitOrReturn(emitter: Emitter, expr: Node, receiver: i32): string -> @e
   local +16:9 error: string (const)
   callee +16:17 loadSlot -> @loadSlot
   local +17:9 returnAbi: i32 (const)
-  callee +17:21 TypeTable.resultAbi -> @TypeTable.resultAbi
-  callee +17:45 FunctionSig.visibleOutside -> @FunctionSig.visibleOutside
+  callee +17:21 FunctionSig.resultAbi -> @FunctionSig.resultAbi
   callee +18:7 TypeTable.passesResultByValue -> @TypeTable.passesResultByValue
   local +19:11 propagated: string (const)
   callee +19:24 TypeTable.travelsAsArms -> @TypeTable.travelsAsArms
@@ -691,7 +689,7 @@ function resultMethodName(program: CheckedProgram, table: TypeTable, call: Node)
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isResult nish_panic_index nish_str_eq
   pointer program: size=936 writesThrough=false captured=false
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isResult#0
+  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.isResult#0
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 access: Node (const)

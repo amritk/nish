@@ -109,7 +109,7 @@ function fieldAlign(table: TypeTable, field: FieldInfo, pointer: i32): i32 -> @f
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: pointer
   calls: FieldInfo.inline TypeTable.alignWithPointer TypeTable.refOf
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.alignWithPointer#0 TypeTable.alignWithPointer#0 TypeTable.alignWithPointer#0 TypeTable.refOf#0
+  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.alignWithPointer#0 TypeTable.alignWithPointer#0 TypeTable.alignWithPointer#0 TypeTable.refOf#0
   pointer field: size=112 writesThrough=false captured=false passedTo=FieldInfo.inline#0
   stackSites=0 stackLocals=0
   local +0:9 nested: StructInfo | null (const)
@@ -123,7 +123,7 @@ function fieldWidth(table: TypeTable, field: FieldInfo, pointer: i32): i32 -> @f
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: pointer
   calls: FieldInfo.inline TypeTable.alignWithPointer TypeTable.refOf fieldAlign nish_panic_overflow roundUpTo
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.alignWithPointer#0 TypeTable.alignWithPointer#0 fieldAlign#0 TypeTable.alignWithPointer#0 TypeTable.refOf#0
+  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.alignWithPointer#0 TypeTable.alignWithPointer#0 fieldAlign#0 TypeTable.alignWithPointer#0 TypeTable.refOf#0
   pointer field: size=112 writesThrough=false captured=false passedTo=FieldInfo.inline#0 fieldAlign#1
   stackSites=0 stackLocals=0
   local +0:9 nested: StructInfo | null (const)
@@ -182,7 +182,7 @@ function narrowedSize(table: TypeTable, info: StructInfo, target: i32, wasm: boo
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: target
   calls: fieldAlign fieldWidth isLinkTo nish_panic_overflow roundUpTo
-  pointer table: size=184 writesThrough=false captured=false passedTo=isLinkTo#0 fieldAlign#0 fieldWidth#0
+  pointer table: size=176 writesThrough=false captured=false passedTo=isLinkTo#0 fieldAlign#0 fieldWidth#0
   pointer info: size=184 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 pointer: i32 (const)
@@ -199,7 +199,7 @@ function narrowedSize(table: TypeTable, info: StructInfo, target: i32, wasm: boo
 function isLinkTo(table: TypeTable, field: FieldInfo, target: i32): boolean -> @isLinkTo [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FieldInfo.inline TypeTable.stripNull
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.stripNull#0
+  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.stripNull#0
   pointer field: size=112 writesThrough=false captured=false passedTo=FieldInfo.inline#0
   stackSites=0 stackLocals=0
   callee +0:45 FieldInfo.inline -> @FieldInfo.inline
@@ -752,7 +752,7 @@ function layoutClass(program: CheckedProgram, table: TypeTable, type: i32): Stru
   escaping: type
   calls: CheckedProgram.struct TypeTable.isStruct TypeTable.nameOf
   pointer program: size=936 writesThrough=false captured=false passedTo=CheckedProgram.struct#0
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isStruct#0 TypeTable.nameOf#0
+  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.isStruct#0 TypeTable.nameOf#0
   stackSites=0 stackLocals=0
   callee +0:20 TypeTable.isStruct -> @TypeTable.isStruct
   local +3:9 info: StructInfo | null (const)
@@ -784,7 +784,7 @@ function foreignCountWidth(program: CheckedProgram, table: TypeTable, type: i32)
   escaping: type
   calls: isUnsignedScalar layoutClass nish_panic_index
   pointer program: size=936 writesThrough=false captured=false passedTo=layoutClass#0
-  pointer table: size=184 writesThrough=false captured=false passedTo=layoutClass#1
+  pointer table: size=176 writesThrough=false captured=false passedTo=layoutClass#1
   stackSites=0 stackLocals=0
   callee +0:7 isUnsignedScalar -> @isUnsignedScalar
   local +3:9 info: StructInfo | null (const)
@@ -1037,7 +1037,7 @@ function noteStructTypes(table: TypeTable, type: i32, out: i32[]): void -> @note
   sharedWrite: via addStructType
   escaping: type
   calls: TypeTable.errOf TypeTable.isResult TypeTable.isStruct TypeTable.isUnion TypeTable.okOf TypeTable.refOf TypeTable.variantsOf addStructType noteStructTypes
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isStruct#0 TypeTable.isResult#0 noteStructTypes#0 TypeTable.okOf#0 noteStructTypes#0 TypeTable.errOf#0 TypeTable.isUnion#0 TypeTable.variantsOf#0 noteStructTypes#0 TypeTable.refOf#0 noteStructTypes#0
+  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.isStruct#0 TypeTable.isResult#0 noteStructTypes#0 TypeTable.okOf#0 noteStructTypes#0 TypeTable.errOf#0 TypeTable.isUnion#0 TypeTable.variantsOf#0 noteStructTypes#0 TypeTable.refOf#0 noteStructTypes#0
   pointer out: size=0 writesThrough=true captured=false passedTo=addStructType#0 noteStructTypes#2 noteStructTypes#2 noteStructTypes#2 noteStructTypes#2
   stackSites=0 stackLocals=0
   callee +0:7 TypeTable.isStruct -> @TypeTable.isStruct
@@ -1058,7 +1058,7 @@ function signatureStructTypes(table: TypeTable, sig: FunctionSig, out: i32[]): v
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via noteStructTypes
   calls: nish_panic_index noteStructTypes
-  pointer table: size=184 writesThrough=false captured=false passedTo=noteStructTypes#0 noteStructTypes#0
+  pointer table: size=176 writesThrough=false captured=false passedTo=noteStructTypes#0 noteStructTypes#0
   pointer sig: size=336 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false passedTo=noteStructTypes#2 noteStructTypes#2
   stackSites=0 stackLocals=0
@@ -1069,7 +1069,7 @@ function referencedStructTypes(table: TypeTable, info: StructInfo, out: i32[]): 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via noteStructTypes
   calls: noteStructTypes signatureStructTypes
-  pointer table: size=184 writesThrough=false captured=false passedTo=noteStructTypes#0 signatureStructTypes#0 signatureStructTypes#0
+  pointer table: size=176 writesThrough=false captured=false passedTo=noteStructTypes#0 signatureStructTypes#0 signatureStructTypes#0
   pointer info: size=184 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false passedTo=noteStructTypes#2 signatureStructTypes#2 signatureStructTypes#2
   stackSites=0 stackLocals=0
