@@ -14,6 +14,7 @@ import isFractional from "./constants" -> function @isFractional
 import numericLiteralValue from "./constants" -> function @numericLiteralValue
 import parseIntegerLiteral from "./constants" -> function @parseIntegerLiteral
 import TWO_53 from "./constants" -> const TWO_53
+import UNPROVED_BANG from "./constants" -> const UNPROVED_BANG
 import nullableOfChecked from "./annotations" -> function @nullableOfChecked
 import resolveType from "./annotations" -> function @resolveType
 import captureOuter from "./generics" -> function @captureOuter
@@ -65,6 +66,7 @@ import structOf from "./members" -> function @structOf
 import FLAG_ACCESSOR from "./nodes" -> const FLAG_ACCESSOR
 import FLAG_ANGLE from "./nodes" -> const FLAG_ANGLE
 import FLAG_CONST from "./nodes" -> const FLAG_CONST
+import FLAG_DEFINITE from "./nodes" -> const FLAG_DEFINITE
 import FLAG_OBJECT_SPREAD from "./nodes" -> const FLAG_OBJECT_SPREAD
 import FLAG_OPTIONAL from "./nodes" -> const FLAG_OPTIONAL
 import FLAG_SATISFIES from "./nodes" -> const FLAG_SATISFIES
@@ -619,35 +621,56 @@ function readAsBase(ctx: CheckContext, type: i32, keepsRange: boolean): i32 -> @
   pointer ctx: size=464 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:23 TypeTable.baseOf -> @TypeTable.baseOf
-function computeType(ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32 -> @computeType
+function checkProvedNonNull(ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32 -> @checkProvedNonNull
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkExpression
   escaping: want
-  calls: CheckContext.errorType CheckContext.textOf checkArrayLiteral checkBinary checkCall checkConditional checkElement checkExpression checkIdentifier checkMember checkNew checkNull checkNumericLiteral checkObjectLiteral checkTemplate checkThis checkUnary nish_panic_index nish_str_concat refuseValueArrow
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 checkNumericLiteral#0 CheckContext.errorType#0 checkTemplate#0 checkNull#0 checkIdentifier#0 checkThis#0 checkUnary#0 checkBinary#0 checkConditional#0 checkCall#0 checkNew#0 checkMember#0 checkElement#0 checkArrayLiteral#0 checkObjectLiteral#0 refuseValueArrow#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.textOf#0
-  pointer expr: size=40 writesThrough=true captured=true passedTo=checkNumericLiteral#1 checkNumericLiteral#4 CheckContext.errorType#1 checkTemplate#1 checkNull#1 checkIdentifier#1 checkThis#1 checkUnary#1 checkBinary#1 checkConditional#1 checkCall#1 checkNew#1 checkMember#1 checkElement#1 checkArrayLiteral#1 checkObjectLiteral#1 refuseValueArrow#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.textOf#1
-  pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 checkTemplate#2 checkIdentifier#2 checkThis#2 checkUnary#2 checkBinary#2 checkConditional#2 checkCall#2 checkNew#2 checkMember#2 checkElement#2 checkArrayLiteral#2 checkObjectLiteral#2 refuseValueArrow#2
+  calls: CheckContext.errorType CheckedProgram.structByType StructInfo.field TypeTable.isNullable checkExpression isOptionalChain nish_panic_index unwrapParens
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 CheckContext.errorType#0
+  pointer expr: size=40 writesThrough=false captured=false passedTo=CheckContext.errorType#1
+  pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2
   stackSites=0 stackLocals=0
-  callee +0:14 checkExpression -> @checkExpression
-  callee +2:14 checkNumericLiteral -> @checkNumericLiteral
-  callee +4:14 CheckContext.errorType -> @CheckContext.errorType
-  callee +11:14 checkTemplate -> @checkTemplate
-  callee +17:14 checkNull -> @checkNull
-  callee +19:14 checkIdentifier -> @checkIdentifier
-  callee +21:14 checkThis -> @checkThis
-  callee +23:14 checkUnary -> @checkUnary
-  callee +25:14 checkBinary -> @checkBinary
-  callee +27:14 checkConditional -> @checkConditional
-  callee +29:14 checkCall -> @checkCall
-  callee +31:14 checkNew -> @checkNew
-  callee +33:14 checkMember -> @checkMember
-  callee +35:14 checkElement -> @checkElement
-  callee +42:14 checkArrayLiteral -> @checkArrayLiteral
-  callee +47:14 checkObjectLiteral -> @checkObjectLiteral
-  callee +51:7 refuseValueArrow -> @refuseValueArrow
-  callee +57:14 CheckContext.errorType -> @CheckContext.errorType
-  callee +62:14 CheckContext.errorType -> @CheckContext.errorType
-  callee +62:62 CheckContext.textOf -> @CheckContext.textOf
+  local +0:9 type: i32 (const)
+  callee +0:16 checkExpression -> @checkExpression
+  local +4:9 read: Node (const)
+  callee +4:16 unwrapParens -> @unwrapParens
+  callee +7:41 isOptionalChain -> @isOptionalChain
+  local +9:11 info: StructInfo | null (const)
+  callee +9:18 CheckedProgram.structByType -> @CheckedProgram.structByType
+  local +10:11 field: FieldInfo | null (const)
+  callee +10:60 StructInfo.field -> @StructInfo.field
+  callee +11:46 TypeTable.isNullable -> @TypeTable.isNullable
+  callee +15:10 CheckContext.errorType -> @CheckContext.errorType
+function computeType(ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32 -> @computeType
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via checkProvedNonNull
+  escaping: want
+  calls: CheckContext.errorType CheckContext.textOf checkArrayLiteral checkBinary checkCall checkConditional checkElement checkExpression checkIdentifier checkMember checkNew checkNull checkNumericLiteral checkObjectLiteral checkProvedNonNull checkTemplate checkThis checkUnary nish_panic_index nish_str_concat refuseValueArrow
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkProvedNonNull#0 checkExpression#0 checkNumericLiteral#0 CheckContext.errorType#0 checkTemplate#0 checkNull#0 checkIdentifier#0 checkThis#0 checkUnary#0 checkBinary#0 checkConditional#0 checkCall#0 checkNew#0 checkMember#0 checkElement#0 checkArrayLiteral#0 checkObjectLiteral#0 refuseValueArrow#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.textOf#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=checkProvedNonNull#1 checkNumericLiteral#1 checkNumericLiteral#4 CheckContext.errorType#1 checkTemplate#1 checkNull#1 checkIdentifier#1 checkThis#1 checkUnary#1 checkBinary#1 checkConditional#1 checkCall#1 checkNew#1 checkMember#1 checkElement#1 checkArrayLiteral#1 checkObjectLiteral#1 refuseValueArrow#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.textOf#1
+  pointer scope: size=56 writesThrough=true captured=true passedTo=checkProvedNonNull#2 checkExpression#2 checkTemplate#2 checkIdentifier#2 checkThis#2 checkUnary#2 checkBinary#2 checkConditional#2 checkCall#2 checkNew#2 checkMember#2 checkElement#2 checkArrayLiteral#2 checkObjectLiteral#2 refuseValueArrow#2
+  stackSites=0 stackLocals=0
+  callee +0:16 checkProvedNonNull -> @checkProvedNonNull
+  callee +2:14 checkExpression -> @checkExpression
+  callee +4:14 checkNumericLiteral -> @checkNumericLiteral
+  callee +6:14 CheckContext.errorType -> @CheckContext.errorType
+  callee +13:14 checkTemplate -> @checkTemplate
+  callee +19:14 checkNull -> @checkNull
+  callee +21:14 checkIdentifier -> @checkIdentifier
+  callee +23:14 checkThis -> @checkThis
+  callee +25:14 checkUnary -> @checkUnary
+  callee +27:14 checkBinary -> @checkBinary
+  callee +29:14 checkConditional -> @checkConditional
+  callee +31:14 checkCall -> @checkCall
+  callee +33:14 checkNew -> @checkNew
+  callee +35:14 checkMember -> @checkMember
+  callee +37:14 checkElement -> @checkElement
+  callee +44:14 checkArrayLiteral -> @checkArrayLiteral
+  callee +49:14 checkObjectLiteral -> @checkObjectLiteral
+  callee +53:7 refuseValueArrow -> @refuseValueArrow
+  callee +59:14 CheckContext.errorType -> @CheckContext.errorType
+  callee +64:14 CheckContext.errorType -> @CheckContext.errorType
+  callee +64:62 CheckContext.textOf -> @CheckContext.textOf
 function checkNumericLiteral(ctx: CheckContext, expr: Node, want: i32, negated: boolean, at: Node): i32 -> @checkNumericLiteral [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkRangedLiteral

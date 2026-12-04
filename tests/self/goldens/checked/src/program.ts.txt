@@ -246,10 +246,11 @@ struct FieldInfo (class) size=112 align=8 exported
   field wireName: string index=14 offset=64
   field nested: StructInfo | null index=15 offset=72
   field link: boolean index=16 offset=80
-  field cLength: i32 index=17 offset=84
-  field initNew: StructInfo | null index=18 offset=88
-  field initArgs: FieldInfo[] index=19 offset=96
-  field errorClass: StructInfo | null index=20 offset=104
+  field optional: boolean index=17 offset=81
+  field cLength: i32 index=18 offset=84
+  field initNew: StructInfo | null index=19 offset=88
+  field initArgs: FieldInfo[] index=20 offset=96
+  field errorClass: StructInfo | null index=21 offset=104
   constructor -> @FieldInfo.constructor
   method inline -> @FieldInfo.inline
 struct OwnedField (class) size=40 align=8 exported

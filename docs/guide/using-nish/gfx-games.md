@@ -638,6 +638,102 @@ NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/swarm.ts --l
 `bench/gfx-swarm/run.mjs` times the step with nothing drawn, against a C
 copy of the same loop, and needs no GPU (`bench/README.md`).
 
+### The terrain demo
+
+`examples/gfx/demos/terrain.ts` draws a landscape on the CPU, one ray a
+column on every core, and presents it through the framebuffer. The
+landscape is `examples/gfx/demos/terrain-sim.ts`: a 2048 by 2048 height and
+colour map made once from ridged noise, carved by a river valley and lit by
+a low sun whose shadow sweeps the ground. The camera flies a closed path
+through the valley, 64 seconds a lap; hold the left button to steer it, and
+on release it eases back to the path. Pixel art is the default style;
+`--style none` shows full colour.
+
+A frame renders at a share of the window, its scale, and is drawn
+stretched over it. With no `--scale` the scale is automatic: it starts at
+1/2 and moves toward the size whose frame fits the display's refresh, read
+from the median of each quarter second's frame work (the CPU time, not the
+wait for the display, so under `--vsync` it still sees a fast machine), so a
+few slow frames do not lower it. `+` and `-` step it by 1/8 and turn the
+automatic scale off. The framebuffer is at most 960 by 540, so on a larger
+window the frame renders at most that size, and the automatic scale stops at
+that share.
+
+| Flag | What |
+| --- | --- |
+| `--scale S` | A fixed scale, 0.125 to 1. |
+| `--grid` | As in `styles.ts`, print the last frame as a 16 by 9 grid (offscreen only). |
+
+Without `--vsync` the automatic scale steers on the interval between
+frames, which holds the work other threads do for a frame (on a CPU-only
+host the style chain, upload and present run there); under `--vsync` the
+interval is the refresh, so it steers on `frameCpuMs()`, the loop's own
+work. Four more flags time frames for a test instead of measuring them:
+`--frame-ms MS` times every frame at MS, `--frame-work MS` times its work
+apart from its interval, `--frame-stall MS/EVERY` makes every EVERY-th
+frame take MS, and `--frame-cost FULL[/AT/LATER]` times a frame at FULL ms
+times the share it draws squared (the scale, or less where the framebuffer's
+960 by 540 cap is reached first), LATER from frame AT on. A bad value
+of any of these flags prints one line to stderr and exits 2. After a
+`--bench` run the demo prints `scale S, least L, moves M`: the scale it ended
+at and the least it drew at, in 64ths, and how many times it changed. With
+`--grid`, a line `inks rrggbb:count ... other:count mixed:count` follows the
+grid: the colours drawn and their pixel counts, the most common first (up to
+32), the pixels of any other, and how often a row changes colour.
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/terrain.ts --link terrain --profile speed
+./terrain --windowed
+./terrain --offscreen --size 320x180 --time 30 --frames 3 --scale 1 --bench 0 --grid
+```
+
+`bench/gfx-terrain/run.mjs` times the frame at 1080p, 1440p and 2160p in its
+own buffer, against a C port of the same renderer, and needs no GPU
+(`bench/README.md`). Its figures exclude the upload, the present and the
+pixel-art chain.
+
+### A paper diorama
+
+`examples/gfx/demos/diorama.ts` is a paper theatre on a table. A
+raymarched set (ground, a trench of rippling water, a ridge of cliffs, a
+lit sky) stands under forty cut-out cards: clouds, pines, trees, houses
+with lit windows, bushes, rocks, swaying grass and a walking character.
+Each card's art is a signed-distance shape in its fragment shader, so there
+is no image asset; a card is cut out along its shape, depth tested against
+the set, lit with the set's shadow on it and casts its own. Each frame a
+compute shader ranks the cards back to front on the GPU, and the forty are
+one instanced draw that reads that order, so no depth buffer is needed.
+
+The camera orbits in perspective with depth of field. Space blends it, in
+one second, to an orthographic side view, one projection interpolated
+between the two, where the arrows walk the character and the layers slide
+past each other in parallax; Space again blends back. A mouse or touch drag
+turns the orbit, a tap toggles the view, and in the side view a touch held
+at the left or right third walks.
+
+Beside the harness's flags it takes `--view V`, which pins the camera
+(`3d` the orbit, `blend` halfway, `2d` the side view), `--scale S` (0.25 to
+1) and `--grid`, as `raymarch.ts` does; a value that is missing, unknown or
+out of range exits 2. `--drive` plays a scripted run of every input path,
+and `--held` prints the most arena bytes each hook holds when it returns,
+how many steps each input path ran and how many steps a blend took. Its
+frame goes through the [style chain](#style-chains) in ink by default,
+outlining the depth the scene writes into alpha; `--style pixel` turns the
+side view retro.
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/diorama.ts --link diorama
+./diorama --windowed --hud
+./diorama --offscreen --size 320x180 --time 2 --frames 3 --scale 1 --grid --view 2d
+```
+
+Every number a frame reads lives in `examples/gfx/demos/diorama-scene.ts`'s
+typed arrays, so the step, scene and post hooks each hold no arena bytes at
+their end and a frame leaves none behind; what does allocate is std's own:
+`gfxReadInput`'s events for a step, and the HUD's batch, at most 48 bytes a
+draw. `--ranks` paints each card one flat colour by the place the GPU
+ranking gave it, to see the order the cards draw in.
+
 ## In a browser
 
 Compiled for `wasm32`, the same file runs in a page under `nish/page/gfx`,

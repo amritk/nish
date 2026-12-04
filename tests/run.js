@@ -2065,6 +2065,139 @@ const { linkShard, sectionShard } = (() => {
 /** Whether this shard runs the dealt section `key`: the filter selects it and the deal gave it here. */
 const dealtHere = (key) => DEALT_SECTIONS[key].selected && SHARD === sectionShard(key)
 
+// ---- The --emit-panics kinds and the map-seed site, against docs/LANGUAGE.md ------
+
+// Every kind `panicKindName` in `src/panics.ts` can write into an
+// `--emit-panics` report has a row in docs/LANGUAGE.md's table under "Panic
+// sites", and the row's "Allowed by default" cell says what `isAllowed`
+// answers for the constants that name it: "yes", "no", or, for a name two
+// constants share with different answers (`misuse`, which `--deny-misuse`
+// turns into `PANIC_MISUSE_DENIED`), "yes" with the flag that withdraws it.
+// A constant with no `case` is written as the `default:` name. The source is
+// read as text, so the check also fails when it finds fewer than 20 names.
+if (SHARD === 1 && selects("panics", "deny_panics")) {
+  const source = fs.readFileSync(path.join(root, "src", "panics.ts"), "utf8")
+  const constants = [...source.matchAll(/^(?:export )?const (PANIC_[A-Z0-9_]+): i32 = \d+$/gm)].map((m) => m[1])
+  const switchAt = source.indexOf("const panicKindName = ")
+  const switchText = source.slice(switchAt, source.indexOf("\n}\n", switchAt))
+  /** Constant name to the kind name it is written as. */
+  const named = new Map()
+  let pending = []
+  let defaultName
+  for (const line of switchText.split("\n")) {
+    const kase = /^\s*case (PANIC_[A-Z0-9_]+):$/.exec(line)
+    const ret = /^\s*return "([a-z-]+)"$/.exec(line)
+    if (kase) pending.push(kase[1])
+    else if (/^\s*default:$/.test(line)) pending.push("default")
+    else if (ret) {
+      for (const c of pending) {
+        if (c === "default") defaultName = ret[1]
+        else named.set(c, ret[1])
+      }
+      pending = []
+    }
+  }
+  const allowAt = source.indexOf("const isAllowed = ")
+  const allowText = source.slice(allowAt, source.indexOf("\n\n", allowAt))
+  const allowedConstants = new Set([...allowText.matchAll(/\b(PANIC_[A-Z0-9_]+)\b/g)].map((m) => m[1]))
+  /** Kind name to the set of `isAllowed` answers of the constants it names. */
+  const answers = new Map()
+  for (const c of constants) {
+    const name = named.get(c) ?? defaultName
+    answers.set(name, (answers.get(name) ?? new Set()).add(allowedConstants.has(c)))
+  }
+  const docs = fs.readFileSync(path.join(root, "docs", "LANGUAGE.md"), "utf8")
+  const sectionAt = docs.indexOf("\n### Panic sites\n")
+  const section = docs.slice(sectionAt, docs.indexOf("\n### ", sectionAt + 1))
+  const rows = new Map(
+    [...section.matchAll(/^\| `([a-z-]+)` \| ([^|]+?) \| [^|]+ \|$/gm)].map((m) => [m[1], m[2]])
+  )
+  const wrong = []
+  for (const [name, set] of answers) {
+    const cell = rows.get(name)
+    const want = set.size === 2 ? "mixed" : set.has(true) ? "yes" : "no"
+    const said =
+      cell === undefined
+        ? "missing"
+        : cell === "yes"
+          ? "yes"
+          : cell === "no"
+            ? "no"
+            : cell.startsWith("yes, but not under `--deny-misuse`")
+              ? "mixed"
+              : `unreadable (${cell})`
+    if (said !== want) wrong.push(`${name}: the checker answers ${want}, the table ${said}`)
+  }
+  for (const name of rows.keys()) {
+    if (!answers.has(name)) wrong.push(`${name}: in the table, but no constant is written as it`)
+  }
+  check(
+    `--emit-panics: docs/LANGUAGE.md's table lists each of the ${answers.size} kinds src/panics.ts names, allowed as isAllowed says`,
+    answers.size >= 20 && answers.has("oom") && allowedConstants.size >= 4 && wrong.length === 0,
+    `${constants.length} constants, ${answers.size} names, ${allowedConstants.size} allowed constants, ${rows.size} rows\n${wrong.join("\n")}`
+  )
+}
+
+// The `map-seed` site is where docs/LANGUAGE.md says it is: one per
+// `probeTable` instantiation whose key the process's secret hashes, at its
+// `hashKey(key)` call in std/collections.ts, `"allowed": true`; a `string` and
+// an `i32` key each have one, an `f64` key none. Each program builds under
+// `--deny-panics`, as the guide's Maps and sets page says it does.
+if (SHARD === 1 && selects("map_seed", "panics")) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nish-map-seed-"))
+  const lines = fs.readFileSync(path.join(root, "std", "collections.ts"), "utf8").split("\n")
+  const probeAt = lines.findIndex((line) => line.startsWith("const probeTable = "))
+  const callAt = lines.findIndex((line, at) => at > probeAt && line.includes("hashKey(key)"))
+  const where = `${callAt + 1}:${lines[callAt].indexOf("hashKey(key)") + 1}`
+  const keys = [
+    { type: "string", key: '"a"', seeded: true },
+    { type: "i32", key: "3", seeded: true },
+    { type: "f64", key: "toF64(1) / toF64(2)", seeded: false },
+  ]
+  const wrong = []
+  for (const { type, key, seeded } of keys) {
+    const src = path.join(dir, `${type}.ts`)
+    const report = path.join(dir, `${type}.panics.json`)
+    fs.writeFileSync(
+      src,
+      `export const main = (): i32 => {\n  const m = new Map<${type}, i32>()\n  m.set(${key}, 1)\n  console.log(\`\${m.get(${key}) ?? 0}\`)\n  return 0\n}\n`
+    )
+    // strict: the check is that --deny-panics accepts an allowed map-seed site
+    const built = spawnSync(NISH, [src, "--deny-panics", "--emit-panics", report, "-o", path.join(dir, `${type}.ll`)], {
+      encoding: "utf8",
+    })
+    if (built.status !== 0) {
+      wrong.push(`Map<${type}, i32>: exit ${built.status}\n${built.stderr}`)
+      continue
+    }
+    const functions = JSON.parse(fs.readFileSync(report, "utf8")).functions
+    const sites = functions.flatMap((fn) =>
+      fn.panics.filter((site) => site.kind === "map-seed").map((site) => ({ fn, site }))
+    )
+    const probe = functions.find((fn) => fn.name === `probeTable<${type}>`)
+    const want = seeded ? [`probeTable<${type}> std/collections.ts:${where} allowed`] : []
+    const got = sites.map(
+      ({ fn, site }) => `${fn.name} ${fn.module}:${site.line}:${site.column}${site.allowed === true ? " allowed" : ""}`
+    )
+    if (probe === undefined) wrong.push(`Map<${type}, i32>: no probeTable<${type}> in the report`)
+    if (got.join("\n") !== want.join("\n")) {
+      wrong.push(`Map<${type}, i32>: map-seed sites\n  want: ${want.join(", ") || "none"}\n  got:  ${got.join(", ") || "none"}`)
+    }
+  }
+  const docs = fs.readFileSync(path.join(root, "docs", "LANGUAGE.md"), "utf8")
+  const entry = docs.slice(docs.indexOf("**`map-seed`**: "), docs.indexOf("- *What proves it away:*", docs.indexOf("**`map-seed`**: ")))
+  const said = ["`hashKey(key)`", "`probeTable`", "`probeTable<f64>` has no site", "`Map: the system's entropy source failed`", "exits with status 1"].filter(
+    (words) => !entry.replace(/\s+/g, " ").includes(words.replace(/\s+/g, " "))
+  )
+  if (said.length > 0) wrong.push(`docs/LANGUAGE.md's map-seed entry no longer says: ${said.join(", ")}`)
+  check(
+    `--emit-panics: map-seed is at std/collections.ts:${where} in probeTable<string> and probeTable<i32>, allowed, and absent for an f64 key`,
+    wrong.length === 0,
+    wrong.join("\n")
+  )
+  fs.rmSync(dir, { recursive: true, force: true })
+}
+
 // ---- The host builtins, against the clock, the kernel and Node (WP34 N3) ----------
 //
 // What a golden cannot say about `Date.now`, `crypto.getRandomValues`,
@@ -8175,8 +8308,9 @@ if (dealtHere("downstreamReport")) {
   // A site is open unless it is proven or of a kind that cannot panic: `oom`
   // (a failed allocation) or `unchecked` (a `nish:unsafe` read, which
   // LANGUAGE.md lists as allowed because it cannot panic). `allowed` is not
-  // read, so a `misuse` site is open. `map-seed` (a string-keyed Map's seed
-  // read, which exits only when the OS gives no randomness) is not open here:
+  // read, so a `misuse` site is open. `map-seed` (the startup seed a string,
+  // integer, boolean or enum Map or Set key needs, which exits only when the
+  // OS gives no randomness) is not open here:
   // no std/ change can prove it away, and the std-panics check already
   // counts and pins every std/ map-seed site in tests/std-panics.json.
   const open = (site) => site.kind !== "oom" && site.kind !== "unchecked" && site.kind !== "map-seed" && site.proven !== true
@@ -17835,6 +17969,32 @@ if (dealtHere("cryptoChecks")) {
     )
   }
 
+  // ---- WP64 S4: `e!` emits nothing ----------------------------------------------------
+  // The non-null assertion is accepted only where the checker already types the
+  // read as never null (`checkProvedNonNull`), so it must change nothing about
+  // the program: the case's IR is the IR of the same source with every `!` read
+  // written without it, the module's name aside.
+  {
+    const dir = path.join(buildDir, "bang")
+    fs.mkdirSync(dir, { recursive: true })
+    const source = fs.readFileSync(path.join(casesDir, "obj_lit_field_default_bang.ts"), "utf8")
+    const bare = source.replace(/([A-Za-z)])!(?!=)/g, "$1")
+    const irOf = (name, text) => {
+      const file = path.join(dir, `${name}.ts`)
+      fs.writeFileSync(file, text)
+      const out = path.join(dir, `${name}.ll`)
+      const r = spawnNish([file, "-o", out], { cwd: root, encoding: "utf8" })
+      return r.status === 0 ? fs.readFileSync(out, "utf8").split("\n").slice(2).join("\n") : `${r.stdout}${r.stderr}`
+    }
+    const withBang = irOf("bang", source)
+    const without = irOf("bare", bare)
+    check(
+      "obj_lit_field_default_bang: the `!` reads emit nothing, the IR is the same source's without them",
+      bare !== source && withBang.includes("define") && withBang === without,
+      `--- with !\n${withBang}\n--- without\n${without}`
+    )
+  }
+
   // ---- WP18: generics ---------------------------------------------------------------
   // The acceptance test of the whole package, and a golden cannot express it: an
   // instantiation's `define` must be *byte-identical* to the `define` of the
@@ -21910,9 +22070,9 @@ if (dealtHere("runtimeChecks")) {
         ["beyond", "3,000 connections held at once under RLIMIT_NOFILE 1,024, in three rings, fewer than 64 descriptors"],
         ["move", "an accept or a close that moves the accepting job to a ring the wait passed leaves nothing queued in user space when the wait returns"],
         ["nowake", "a client that connects while a wait of -1 sleeps on a ring whose eventfd is gone is accepted by the sleep's bound (NURING-8)"],
-        ["stale", "an idle set whose IORING_SQ_TASKRUN stays up with no task work enters at most once per UR_SLEEP_MAX_MS, not once per wait, and with its eventfd gone still accepts a client within a second (NURING-63)"],
+        ["stale", "an idle set whose IORING_SQ_TASKRUN stays up with no task work enters at most once per UR_SLEEP_MAX_MS, not once per wait, and with its eventfd gone still accepts a client within a second (NURING-65)"],
         ["hupheld", "a slot whose recv a reset ended, held and let go, arms nothing and reports no second hangup (NURING-27)"],
-        ["direct", "a direct wait on the ring (IORING_ENTER_EXT_ARG) sleeps its bound idle, ends early on its minimum, waits the bound out short of it, answers a watched pipe by POLL_ADD, does not sleep while that answer is untaken, and a ring without EXT_ARG is refused it (NURING-45)"],
+        ["direct", "a direct wait on the ring (IORING_ENTER_EXT_ARG) sleeps its bound idle, ends early on its minimum, waits the bound out short of it, ends at a bound of 300 microseconds, sleeps a caller's longer bound past UR_SLEEP_MAX_MS in one enter, answers a watched pipe by POLL_ADD, does not sleep while that answer is untaken, keeps UR_SLEEP_MAX_MS while it watches one, and a ring without EXT_ARG is refused it (NURING-45)"],
         ["direct_rings", "a set of several rings takes the direct wait only while busy, sleeps in its first ring for at most the busy bound, goes back to its descriptor once a sleep finds nothing, and still takes a byte that arrives on its second ring alone (NURING-55)"],
         ["reserve", "a reserve makes the rings for its connections up front with their buffers and slot records resident, refuses a count past rings_max with nothing made, takes a prefault's EINVAL as done, answers a prefault's ENOMEM after it made a second ring with that ring kept, and takes the one ring of a --sandbox pool and answers -ENOSPC with that ring kept, keeps the direct wait of a set with one ring in use, and a burst fills the reserved rings in order and makes none (NURING-62)"],
         ["netreserve", "runtime-net.c's reserve of 8,193 connections answers -24 with the ring it made kept when two descriptors are left, -12 with the ring it made kept when a connection table cannot be had, then makes three rings of 4,096 slots with buffers, slot records, parked and send lists resident, makes and writes one connection table a ring, and makes none again for rings that have one (NURING-62)"],
@@ -21934,6 +22094,8 @@ if (dealtHere("runtimeChecks")) {
         ["shutpool", "1,000 one-byte writes, each behind a repeated shutdown, hold at most five pool buffers (NURING-43)"],
         ["bigsend", "steady 64 KiB responses leave as one SEND per chained pool buffer and allocate nothing after a warm-up, a shutdown's included (NURING-51)"],
         ["netwrite", "netWrite2 through runtime-net.c's ring slots, and three back-to-back netWrites, each leave as one SEND (NURING-40)"],
+        ["keep", "a ring refuses a keep of a place its wait did not lend, keeps at most half its buffers out past later waits, their bytes intact, and receives into all again once they are given back (NURING-63)"],
+        ["netviews", "runtime-net.c reads receives of 1,024 bytes or more in place, in order across 7-byte reads and behind a short receive, and a pollWait, a close, a listener's close and a 4 MiB stream leave no buffer kept past its due (NURING-63)"],
       ]
       for (const [mode, what] of cc.status === 0 ? modes : []) {
         const run = spawnSync(exe, [mode], { encoding: "utf8", timeout: 180_000 })
@@ -21942,6 +22104,28 @@ if (dealtHere("runtimeChecks")) {
           continue
         }
         check(`uring: runtime-uring.c ${mode}: ${what}`, run.status === 0, `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}`)
+      }
+      // NURING-63's view cap: the same harness and runtime-net.c built with
+      // NR_VIEWS 4, so a few receives fill a set's views and the next must be
+      // copied (uring-test.c, `viewcap`).
+      {
+        const capExe = path.join(buildDir, "uring-test-viewcap")
+        const capCc = spawnSync(
+          "clang",
+          ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-DNR_VIEWS=4", "tests/runtime/uring-test.c", "runtime/runtime-net.c", "-Iruntime", "-o", capExe],
+          { cwd: root, encoding: "utf8" }
+        )
+        check("uring: tests/runtime/uring-test.c and runtime-net.c compile with NR_VIEWS 4 under -Werror", capCc.status === 0, capCc.stderr)
+        const run = capCc.status === 0 ? spawnSync(capExe, ["viewcap"], { encoding: "utf8", timeout: 120_000 }) : null
+        if (run && run.status === 77) {
+          skip(`uring: runtime-net.c viewcap: ${run.stdout.trim()}`)
+        } else if (run) {
+          check(
+            "uring: runtime-net.c viewcap: a set built with NR_VIEWS 4 fills its four views, copies the receives after them, never keeps more than four buffers, and reads every byte in order (NURING-63)",
+            run.status === 0,
+            `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}`
+          )
+        }
       }
       // The slot handle layout (runtime-net.c, "Slot handles"; NURING-54):
       // a harness written here includes runtime-net.c and decodes handles of
@@ -30101,7 +30285,7 @@ if (dealtHere("cliChecks")) {
       "zlib-each":
         "std/compress/deflate.ts:909:14: layout: Deflater (std): 3 no saving that pays: ZlibCompressor saves 8 → 4, not Deflater itself, 264 → 264 bytes",
       "request-slot":
-        "std/net/http-server.ts:247:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 224 → 224 bytes",
+        "std/net/http-server.ts:274:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 224 → 224 bytes",
     }
     for (const [base, want] of Object.entries(holderWant)) {
       const file = `tests/layout/compact-bench/${base}.ts`
@@ -40212,7 +40396,7 @@ server.on("exit", (code, sig) => {
     const bb = build("net_ring_batch", "batch.ts")
     const skips = { 2: "the kernel refused rings", 3: "the kernel takes no seccomp filter", 4: "its io_uring has no IORING_FEAT_EXT_ARG" }
     const batchName =
-      "net_ring: pollWaitBatch on ring slots answers a full batch at once, a short one at maxWaitMs, an idle one at its timeout and caps a batch at ready's room, with every epoll wait refused"
+      "net_ring: pollWaitBatch on ring slots answers a full batch at once, a short one at maxWaitMs, a short one at a pollWaitBatchUs window of 300 us in under a millisecond, an idle one at its timeout and caps a batch at ready's room, with every epoll wait refused"
     const br = bb.exe !== null && ne !== null && ne.status === 0 ? spawnSync(noepoll, [bb.exe], { encoding: "utf8", timeout: 60000 }) : null
     if (!known) {
       skip(`${batchName}: noepoll.c names the epoll waits on x86_64 and aarch64 only, not ${process.arch}`)
@@ -40276,19 +40460,22 @@ server.on("exit", (code, sig) => {
     }
     // `batch.ts trickle`: 16 bytes arrive 10 ms apart into one wait for 16
     // with a maxWaitMs of 400. Its two `signal` stats lines, before and after
-    // the wait, bound what the window did: it sleeps in at most eight slices
-    // and pumps once after each, so it waits and pumps at most 8 times, and
-    // the stretch from before the first byte to after the reads enters the
-    // ring fewer than 50 times: 4 waits and 39 enters in each of 10 runs. The
-    // window it replaced, which slept on the ring for the rest of `min`, woke
-    // once per byte: 16 waits and 62 enters in each of 10 runs. An enter that
-    // found IORING_SQ_TASKRUN stale (`taskrun_stale`, NURING-63) is the
-    // kernel's race, not the window's, and comes at most once per 10 ms or
-    // completion: those are left out of the 50, and fewer than 100 of them
-    // bound the race's retries: before them, 9 of 3,600 runs beside six CPU
-    // burners entered 510,051 to 775,993 times. After, 3,600 runs entered at
-    // most 44 times less their stale ones, with at most 30 stale, and none
-    // failed.
+    // the wait, bound what the window did: each step is one enter for the
+    // bytes still missing, bounded by a slice (an eighth of the window), and
+    // pumps once after it, so it waits and pumps at most 8 times, and the
+    // stretch from before the first byte to after the reads enters the ring
+    // fewer than 50 times: 4 waits and 40 enters in each of 5 runs (39 when
+    // the steps slept in poll(2) without entering). A step cut to
+    // UR_SLEEP_MAX_MS waited 16 times and entered 72; the window before that,
+    // which slept on the ring for one completion at a time, woke once per
+    // byte: 16 waits and 62 enters.
+    // An enter that found IORING_SQ_TASKRUN stale (`taskrun_stale`,
+    // NURING-65) is the kernel's race, not the window's, and comes at most
+    // once per 10 ms or completion: those are left out of the 50, and fewer
+    // than 100 of them bound the race's retries: before them, 9 of 3,600 runs
+    // beside six CPU burners entered 510,051 to 775,993 times. After, 3,600
+    // runs entered at most 44 times less their stale ones, with at most 30
+    // stale, and none failed.
     const tk = bb.exe === null ? null : spawnSync(bb.exe, ["trickle"], { encoding: "utf8", timeout: 60000, env: { ...process.env, NISH_URING_STATS: "1" } })
     const tkName = "net_ring: a pollWaitBatch window that bytes trickle into waits and pumps at most 8 times and enters the ring fewer than 50 times, its stale TASKRUN retries aside"
     if (tk !== null && tk.status === 2) {
@@ -40313,9 +40500,10 @@ server.on("exit", (code, sig) => {
       )
     }
     // `batch.ts unfilled`: one byte into a wait for 16 with a maxWaitMs of
-    // 400, so the window is never filled and sleeps its 400 ms out in slices
-    // of 50: it must wait 6 to 8 times. A window of one 400 ms sleep waits
-    // once and one of 16 slices waits 16 times; both fail.
+    // 400, so the window is never filled and sleeps its 400 ms out in enters
+    // bounded by slices of 50: it must wait 6 to 8 times (8 in each of 5
+    // runs). A window of one 400 ms sleep waits once, and one whose enters
+    // are cut to UR_SLEEP_MAX_MS waits 40 times; both fail.
     const uf = bb.exe === null ? null : spawnSync(bb.exe, ["unfilled"], { encoding: "utf8", timeout: 60000, env: { ...process.env, NISH_URING_STATS: "1" } })
     const ufName = "net_ring: a pollWaitBatch window that is never filled sleeps its maxWaitMs out in 6 to 8 slices"
     if (uf !== null && uf.status === 2) {
@@ -40335,6 +40523,61 @@ server.on("exit", (code, sig) => {
           b[1] - a[1] >= 6 &&
           b[1] - a[1] <= 8,
         uf === null ? `does not build\n${shown(bb.c)}` : `signal ${uf.signal}\n${shown(uf)}`
+      )
+    }
+    // `facade.ts`: HttpServerLimits.minEvents and maxWaitUs through
+    // HttpServer. `minzero` and `waitus` hand the constructor a value outside
+    // its range and read httpServerLimit's exact panic. `plain` and `batch`
+    // serve 16 real ring requests with the default limits and with minEvents
+    // 64 and maxWaitUs 300000: `batch` fails unless the first request, which
+    // cannot fill a window of 64, was held for the 300 ms bound, so removing
+    // the batch branch of `HttpServer.wait` fails it, and the two must answer
+    // byte for byte alike (the Date header aside).
+    const fc = build("net_ring_batch", "facade.ts", ["--allow-panics"])
+    const fcRun = (mode) => (fc.exe === null ? null : spawnSync(fc.exe, [mode], { encoding: "utf8", timeout: 60000 }))
+    const fcWhy = (r) => (r === null ? `does not build\n${shown(fc.c)}` : `signal ${r.signal}\n${shown(r)}`)
+    for (const [mode, want] of [
+      ["minzero", "HttpServer: limits.minEvents 0 is outside 1 to 65536"],
+      ["waitus", "HttpServer: limits.maxWaitUs 1000001 is outside 0 to 1000000"],
+    ]) {
+      const r = fcRun(mode)
+      check(
+        `net_ring: an HttpServer refuses ${mode === "minzero" ? "limits.minEvents = 0" : "limits.maxWaitUs = 1000001"} with httpServerLimit's message`,
+        r !== null && r.status === 1 && r.stderr.trim() === want,
+        fcWhy(r)
+      )
+    }
+    // `queued`: a wait with requests already queued (timeout 0) does not hold
+    // its turn for a 300 ms window. Without `&& timeout !== 0` in
+    // HttpServer.wait, the one new request is a batch of 1 and the wait takes
+    // the window.
+    const fcQ = fcRun("queued")
+    const fcQName = "net_ring: an HttpServer with minEvents 64 and maxWaitUs 300000 does not hold a wait that has requests queued"
+    if (fcQ !== null && fcQ.status === 2) {
+      skip(`${fcQName}: the kernel refused rings`)
+    } else {
+      check(
+        fcQName,
+        fcQ !== null && fcQ.status === 0 && fcQ.stdout.includes("queued: a wait with requests queued did not hold its turn"),
+        fcWhy(fcQ)
+      )
+    }
+    const fcPlain = fcRun("plain")
+    const fcBatch = fcRun("batch")
+    const fcName = "net_ring: an HttpServer with minEvents 64 and maxWaitUs 300000 holds a lone request for its window and answers 16 requests as the default limits do"
+    if ((fcPlain !== null && fcPlain.status === 2) || (fcBatch !== null && fcBatch.status === 2)) {
+      skip(`${fcName}: the kernel refused rings`)
+    } else {
+      const norm = (r) => (r === null ? null : r.stdout.replace(/Date: [^\\]*\\r/, "Date: X\\r"))
+      check(
+        fcName,
+        fcPlain !== null &&
+          fcBatch !== null &&
+          fcPlain.status === 0 &&
+          fcBatch.status === 0 &&
+          norm(fcPlain) === norm(fcBatch) &&
+          norm(fcBatch).startsWith("served 16: HTTP/1.1 200 OK"),
+        fcPlain === null || fcPlain.status !== 0 ? fcWhy(fcPlain) : fcWhy(fcBatch)
       )
     }
   }
@@ -52859,6 +53102,152 @@ if (!only || "std_temporal_zoned".includes(only)) {
       `link/std_temporal_zoned: each of the ${judged.count} cases answers under Node's Temporal as expected.out says`,
       judged.count > 0 && judged.problems.length === 0,
       judged.problems.join("\n")
+    )
+  }
+}
+
+// The option bags' refusals (docs/wp64-temporal.md, S4): one program, built
+// once, raises each RangeError or TypeError an until, since, round, total or
+// with option bag can, picked by its first argument; each run must exit
+// nonzero with that message on stderr, so removing the guard turns the case
+// into an answer or another message. A run with no argument must answer, so
+// a build that fails every case fails this check too.
+if (!only || "std_temporal_options".includes(only)) {
+  const dir = path.join(buildDir, "temporal_options")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const entry = path.join(dir, "errors.ts")
+  fs.writeFileSync(
+    entry,
+    [
+      "import { AssignOptions, DifferenceOptions, PlainDateLike, PlainDateTimeLike, PlainTimeLike, RoundOptions, TotalOptions, durationFrom, plainDateFrom, plainDateTimeFrom, plainTimeFrom, zonedDateTimeFrom } from \"nish/temporal\"",
+      "",
+      "export const main = (): i32 => {",
+      "  const which: string = process.argv.length > 1 ? process.argv[1] : \"\"",
+      "  const date = plainDateFrom(\"2024-01-31\")",
+      "  const time = plainTimeFrom(\"12:34:56\")",
+      "  const hour = durationFrom(\"PT1H\")",
+      "  if (which === \"unit\") {",
+      "    const o: DifferenceOptions = { largestUnit: \"fortnight\" }",
+      "    console.log(date.until(date, o).toString())",
+      "  } else if (which === \"mode\") {",
+      "    const o: RoundOptions = { smallestUnit: \"minute\", roundingMode: \"sideways\" }",
+      "    console.log(time.round(o).toString())",
+      "  } else if (which === \"increment\") {",
+      "    const o: RoundOptions = { smallestUnit: \"minute\", roundingIncrement: 0 }",
+      "    console.log(time.round(o).toString())",
+      "  } else if (which === \"exceeds\") {",
+      "    const o: RoundOptions = { smallestUnit: \"minute\", roundingIncrement: 60 }",
+      "    console.log(time.round(o).toString())",
+      "  } else if (which === \"divide\") {",
+      "    const o: RoundOptions = { smallestUnit: \"minute\", roundingIncrement: 7 }",
+      "    console.log(time.round(o).toString())",
+      "  } else if (which === \"largest\") {",
+      "    const o: DifferenceOptions = { largestUnit: \"hour\" }",
+      "    console.log(date.until(date, o).toString())",
+      "  } else if (which === \"smallest\") {",
+      "    const o: DifferenceOptions = { smallestUnit: \"hour\" }",
+      "    console.log(date.until(date, o).toString())",
+      "  } else if (which === \"order\") {",
+      "    const o: DifferenceOptions = { largestUnit: \"day\", smallestUnit: \"year\" }",
+      "    console.log(date.until(date, o).toString())",
+      "  } else if (which === \"required\") {",
+      "    const o: RoundOptions = { roundingMode: \"ceil\" }",
+      "    console.log(time.round(o).toString())",
+      "  } else if (which === \"round-unit\") {",
+      "    const o: RoundOptions = { smallestUnit: \"day\" }",
+      "    console.log(time.round(o).toString())",
+      "  } else if (which === \"empty\") {",
+      "    const f: PlainDateLike = {}",
+      "    console.log(date.with(f).toString())",
+      "  } else if (which === \"time-empty\") {",
+      "    const f: PlainTimeLike = {}",
+      "    console.log(time.with(f).toString())",
+      "  } else if (which === \"datetime-empty\") {",
+      "    const f: PlainDateTimeLike = {}",
+      "    console.log(plainDateTimeFrom(\"2024-01-31T12:34:56\").with(f).toString())",
+      "  } else if (which === \"overflow\") {",
+      "    const f: PlainDateLike = { day: 40 }",
+      "    const o: AssignOptions = { overflow: \"clamp\" }",
+      "    console.log(date.with(f, o).toString())",
+      "  } else if (which === \"reject\") {",
+      "    const f: PlainDateLike = { day: 40 }",
+      "    const o: AssignOptions = { overflow: \"reject\" }",
+      "    console.log(date.with(f, o).toString())",
+      "  } else if (which === \"zero-day\") {",
+      "    const f: PlainDateLike = { day: 0 }",
+      "    console.log(date.with(f).toString())",
+      "  } else if (which === \"time-reject\") {",
+      "    const f: PlainTimeLike = { minute: 60 }",
+      "    const o: AssignOptions = { overflow: \"reject\" }",
+      "    console.log(time.with(f, o).toString())",
+      "  } else if (which === \"total-unit\") {",
+      "    const o: TotalOptions = { unit: \"\" }",
+      "    console.log(hour.total(o))",
+      "  } else if (which === \"total-relative\") {",
+      "    const o: TotalOptions = { unit: \"month\" }",
+      "    console.log(hour.total(o))",
+      "  } else if (which === \"duration-units\") {",
+      "    const o: RoundOptions = { roundingMode: \"ceil\" }",
+      "    console.log(hour.round(o).toString())",
+      "  } else if (which === \"duration-relative\") {",
+      "    const o: RoundOptions = { largestUnit: \"year\" }",
+      "    console.log(hour.round(o).toString())",
+      "  } else if (which === \"duration-auto\") {",
+      "    const o: RoundOptions = { smallestUnit: \"auto\" }",
+      "    console.log(hour.round(o).toString())",
+      "  } else if (which === \"zones\") {",
+      "    const a = zonedDateTimeFrom(\"2024-01-01T00:00+00:00[+00:00]\")",
+      "    const b = zonedDateTimeFrom(\"2024-01-02T00:00+05:30[+05:30]\")",
+      "    const o: DifferenceOptions = { largestUnit: \"day\" }",
+      "    console.log(a.until(b, o).toString())",
+      "  } else {",
+      "    console.log(\"valid\")",
+      "  }",
+      "  return 0",
+      "}",
+      "",
+    ].join("\n")
+  )
+  const exe = path.join(dir, "app")
+  const built = spawnSync(NISH, withAllowPanics(NISH, [entry, "--link", exe]), { cwd: root, encoding: "utf8" })
+  const env = { ...process.env, TZDIR: path.join(linkDir, "std_temporal_zoned", "zoneinfo") }
+  const valid = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", env }) : null
+  check(
+    "std_temporal_options: the refusal program builds and, with no case named, answers",
+    valid !== null && valid.status === 0 && valid.stdout === "valid\n",
+    valid === null ? `exit ${built.status}\n${built.stdout}${built.stderr}` : `exit ${valid.status}\n${valid.stdout}${valid.stderr}`
+  )
+  for (const [which, message] of [
+    ["unit", "PlainDate.until: fortnight is not a unit"],
+    ["mode", "PlainTime.round: sideways is not a rounding mode"],
+    ["increment", "PlainTime.round: roundingIncrement 0 is outside 1 to 1000000000"],
+    ["divide", "PlainTime.round: roundingIncrement 7 does not divide 60"],
+    ["exceeds", "PlainTime.round: roundingIncrement 60 exceeds 59"],
+    ["largest", "PlainDate.until: largestUnit hour is not allowed here"],
+    ["smallest", "PlainDate.until: smallestUnit hour is not allowed here"],
+    ["order", "PlainDate.until: largestUnit is smaller than smallestUnit"],
+    ["required", "PlainTime.round: smallestUnit is required"],
+    ["round-unit", "PlainTime.round: smallestUnit day is not allowed here"],
+    ["empty", "TypeError: PlainDate.with: name at least one field to change"],
+    ["time-empty", "TypeError: PlainTime.with: name at least one field to change"],
+    ["datetime-empty", "TypeError: PlainDateTime.with: name at least one field to change"],
+    ["overflow", "PlainDate.with: overflow clamp is not constrain or reject"],
+    ["reject", "PlainDate: day 40 is outside 1 to 31"],
+    ["zero-day", "PlainDate.with: month and day start at 1"],
+    ["time-reject", "PlainTime: minute 60 is outside 0 to 59"],
+    ["total-unit", "Duration.total: unit is required"],
+    ["total-relative", "Duration.total: years, months or weeks need a relativeTo date"],
+    ["duration-units", "Duration.round: smallestUnit or largestUnit is required"],
+    ["duration-relative", "Duration.round: years, months or weeks need a relativeTo date"],
+    ["duration-auto", "Duration.round: smallestUnit auto is not allowed here"],
+    ["zones", "ZonedDateTime.until: a largestUnit of a day or more needs both moments in one time zone"],
+  ]) {
+    const r = built.status === 0 ? spawnSync(exe, [which], { encoding: "utf8", env }) : null
+    check(
+      `std_temporal_options: ${which} raises "${message}"`,
+      r !== null && r.status !== 0 && r.stderr.includes(message),
+      r === null ? "the program did not build" : `exit ${r.status}\n${r.stdout}${r.stderr}`
     )
   }
 }

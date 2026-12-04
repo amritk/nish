@@ -526,8 +526,8 @@ function refuseTemporalBag(ctx: CheckContext, info: StructInfo, method: Function
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   escaping: name
-  calls: CheckContext.error CheckedProgram.struct TypeTable.typeName nish_panic_index nish_str_concat nish_str_eq temporalMethodMessage
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  calls: CheckContext.error CheckedProgram.struct TypeTable.typeName isOptionsBag nish_panic_index nish_str_concat nish_str_eq temporalMethodMessage
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=isOptionsBag#0 CheckContext.error#0
   pointer info: size=184 writesThrough=false captured=false
   pointer method: size=336 writesThrough=false captured=false
   pointer args: size=40 writesThrough=false captured=false
@@ -539,8 +539,19 @@ function refuseTemporalBag(ctx: CheckContext, info: StructInfo, method: Function
   local +5:7 i: i32 (let)
   local +7:11 arg: Node (const)
   local +8:9 what: string (let)
+  callee +11:49 isOptionsBag -> @isOptionsBag
   callee +17:7 CheckContext.error -> @CheckContext.error
   callee +17:22 temporalMethodMessage -> @temporalMethodMessage
+function isOptionsBag(ctx: CheckContext, param: i32): boolean -> @isOptionsBag
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: param
+  calls: CheckedProgram.structByType TypeTable.stripNull
+  pointer ctx: size=464 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 info: StructInfo | null (const)
+  callee +0:16 CheckedProgram.structByType -> @CheckedProgram.structByType
+  callee +0:41 TypeTable.stripNull -> @TypeTable.stripNull
+  local +4:14 field: FieldInfo (const)
 function temporalClassOf(ctx: CheckContext, expr: Node, scope: Scope): string -> @temporalClassOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
@@ -811,11 +822,11 @@ function checkObjectLiteral(ctx: CheckContext, expr: Node, scope: Scope, want: i
   callee +99:40 TypeTable.typeName -> @TypeTable.typeName
   callee +99:115 TypeTable.typeName -> @TypeTable.typeName
   local +106:14 field: FieldInfo (const)
-  callee +107:10 namedIn -> @namedIn
-  callee +107:40 namedIn -> @namedIn
-  callee +108:7 CheckContext.error -> @CheckContext.error
-  callee +110:33 TypeTable.typeName -> @TypeTable.typeName
-  callee +115:3 recordSpreadCopies -> @recordSpreadCopies
+  callee +110:29 namedIn -> @namedIn
+  callee +110:59 namedIn -> @namedIn
+  callee +111:7 CheckContext.error -> @CheckContext.error
+  callee +113:33 TypeTable.typeName -> @TypeTable.typeName
+  callee +118:3 recordSpreadCopies -> @recordSpreadCopies
 function checkMemberAssignment(ctx: CheckContext, expr: Node, scope: Scope): i32 -> @checkMemberAssignment [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3

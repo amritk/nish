@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1026
+export const RULE_COUNT: i32 = 1028
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -217,6 +217,8 @@ const diagnosticRules = (): string[] => [
   "NL2482",
   "` of a handle `h` lent to a parameter or bound by `using`, passed straight to a `declare function` or bound once to a `const`, so that no name for it outlives the object or reaches a second close",
   "NL2562",
+  "a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove",
+  "NL2850",
   "; a constructor or method is named after its class, so two classes that share a name anywhere in the program cannot both declare it, whether or not either is exported; rename one of the classes",
   "NL3022",
   " and cannot be stored in an array element: a value that may be missing is never in memory; store a default with `??`, or bind it to a `const` and store it where `!== undefined` has narrowed it",
@@ -409,6 +411,8 @@ const diagnosticRules = (): string[] => [
   "NL2681",
   ": a C struct layout stays in the module that declares it and is lent only to a `declare function`, so no header, `.d.ts` or N-API binding describes it",
   "NL2756",
+  ": an optional field's default must be a literal (a number, a string, a boolean or `null`), which every object literal that leaves the field out stores",
+  "NL2849",
   "` is set again while it may still hold a `Secret`: a `Secret` field is set once, in its class's constructor, and the key it held would be lost unwiped",
   "NL2543",
   "` function and is called only through an import of it, so that each module that gives up a check or defines a wrap says so at its top: add `import { ",

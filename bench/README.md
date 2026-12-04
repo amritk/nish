@@ -3387,6 +3387,31 @@ suite.
   a barrier. It is not pinned by a budget. The instruction suite's `gfx-swarm` row
   (`bench/instructions.json`) counts seeding 10,000 boids and one SIMD step
   of them on one thread.
+- `gfx-terrain/`: the terrain demo's frame (WP89 S17,
+  `examples/gfx/demos/terrain-sim.ts`) drawn into the bench's own buffer
+  with nothing presented, so no GPU is needed, at 1920x1080, 2560x1440 and
+  3840x2160 on 1, 2, 4 and every core (a count past the host's cores is
+  dropped, so each column names the threads it ran on)
+  (`node bench/gfx-terrain/run.mjs [--runs N] [--frames N] [--side N] [--sizes WxH,...] [--threads N,...]`):
+  the Nish renderer, its thread count set by `NISH_NUM_THREADS`, and
+  `frame.c`, a port this bench wrote as its C twin, built with clang at
+  `-O3 -ffp-contract=off` with pthreads (`--threads`). The table is each
+  way's median megapixels and frames a second over 30 frames of a 2048-texel
+  map; making the map is not timed. **The figures are the render alone: they
+  exclude the upload, the present and the pixel-art chain**, and the demo
+  presents at most 960 by 540, so they are not the demo's frame rate at
+  those sizes. Every way must print the same hash at a size, or the run exits
+  1, and `tests/gfx/checks/terrain.js` holds the C twin to the Nish renderer
+  with no GPU ("gfx: bench/gfx-terrain/frame.c built at -O3 -ffp-contract=off
+  and run on one thread prints the hash bench/gfx-terrain/main.ts prints, for
+  a 256-texel map at 320x180", and the same with pthreads). The C twin is
+  not a like-for-like ceiling: its threads write the frame in place, with no
+  answers to copy, and stay alive across frames. It is not pinned by a
+  budget. The instruction suite's `gfx-terrain` row
+  (`bench/instructions.json`) counts making a 256-texel map and 128 320x180
+  frames of it: its `n` is the frames, so the frames are about 73% of the
+  count (the map about 538 million instructions, a frame about 11 million)
+  and a change to the renderer moves the row.
 
 ## Other files
 

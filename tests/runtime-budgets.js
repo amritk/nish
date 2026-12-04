@@ -667,8 +667,27 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * which takes option 6 on a ring listener and inlines `nr_reserve`, the call to the ring
  * layer and each reserved ring's connection records allocated and written a page at a
  * time. Raised to the next 256-byte boundary, leaving 189.
+ *
+ * **15,431 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 13,891 on `main` before,
+ * once a ring receive of at least 1,024 bytes into an empty queue stays in the ring's
+ * buffer as a view that `netRead` copies from once (NURING-63; 14,080 to 15,616):
+ * `nr_view_receive` 350, `nr_read_views` 267, `nr_views_spill` 212, `nr_view_drop` 139
+ * and `nr_views_drop` 38; `nr_pump` +183, the DATA dispatch's view branch; `nr_poll_wait`
+ * +116, the spill before a wait; `nish_net_read` +66, `nish_poll_ctl` +62,
+ * `nish_net_close` +57 and `nish_net_shutdown` +44, mostly `nr_touch` inlined (its own
+ * copy -41); `nr_rbuf_take` +40; and `nr_bits` +7. The budget is
+ * the next 256-byte boundary, leaving 185.
+ *
+ * **15,704 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 15,431 on `main` before,
+ * once a batch window's step is one ring enter with the missing pairs as `min_complete`
+ * and the window runs in microseconds, `pollWaitBatchUs` (NURING-64): the batch loop
+ * +173 (a ring step before its poll(2) fallback, inlined into `nr_poll_wait_batch`),
+ * `nr_now_us` 49, the `pollWaitBatch` and `pollWaitBatchUs` entry points 15 and 8,
+ * `nr_poll_wait` +31 for the wait's bound in microseconds, 273 in all. With the read in
+ * place above merged in the unit measures 15,704, past the 15,616 ceiling: raised to
+ * 15,872, the next 256-byte boundary, leaving 168.
  */
-const NET_TEXT_BUDGET = 14080
+const NET_TEXT_BUDGET = 15872
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-simd.c`
  * -- the byte searches that read a vector at a time (WP38 S1): `nish_str_index_of_any`
@@ -1037,14 +1056,28 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * `MADV_POPULATE_WRITE` over a page-aligned range; `ur_top_up` +13 and
  * `nish_uring_open` +8, the count of rings in use kept beside the count made. Raised to
  * the next 256-byte boundary, leaving 4.
- * **11,843 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 11,516 before, once an
- * enter that finds IORING_SQ_TASKRUN stale holds the ring off it for the NURING-8 bound
- * (NURING-63; 11,520 to 12,032): `nish_uring_sleep_ms` +147, the bound cut to what is
- * left of it since the stale mark; `ur_service` +106, the mark set, cleared and counted;
- * `ur_due` 63 and `ur_flagged` 17, the flags with a fresh stale TASKRUN dropped, now out
- * of line; `nish_uring_wait` -6. Raised to the next 256-byte boundary, leaving 189.
+ * **11,770 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 11,516 on `main` before,
+ * once a DATA event's buffer may be kept past the next wait for `netRead` to copy from
+ * in place (NURING-63): `nish_uring_keep` 97 and `nish_uring_give` 53; `nish_uring_wait`
+ * +95, a kept buffer skipped when the lent ring is recycled and counted taken by
+ * `ur_free_bufs` (+6), inlined in it; `ur_service` +9. Raised to the next 256-byte
+ * boundary, leaving 6.
+ *
+ * **11,854 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 11,770 on `main` before,
+ * once `nish_uring_wait_direct` takes `min_complete` capped by the CQ and its bound in
+ * microseconds, raised to the caller's step only on a single ring with no watch and no
+ * accept back-off (NURING-64): `nish_uring_wait_direct` +84. With the keep and give
+ * above merged in the unit measures 11,854, past the 11,776 ceiling: raised to 12,032,
+ * the next 256-byte boundary, leaving 178.
+ *
+ * **12,177 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 11,854 on `main` before,
+ * once an enter that finds IORING_SQ_TASKRUN stale holds the ring off it for the NURING-8
+ * bound (NURING-65): `nish_uring_sleep_ms` +147, the bound cut to what is left of it since
+ * the stale mark; `ur_service` +106, the mark set, cleared and counted; `ur_due` 63 and
+ * `ur_flagged` 17, the flags with a fresh stale TASKRUN dropped, now out of line;
+ * `nish_uring_wait` -10. Raised to 12,288, the next 256-byte boundary, leaving 111.
  */
-const RUNTIME_URING_TEXT_BUDGET = 12032
+const RUNTIME_URING_TEXT_BUDGET = 12288
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-region.c`
  * -- the regions of docs/wp46-long-running-memory.md (stage 1, the runtime): the handle

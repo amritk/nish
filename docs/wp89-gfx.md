@@ -1152,6 +1152,254 @@ allocates nothing.
   `tests/gfx/triangle.c` checks the shim's storage counts and null
   arguments.
 
+## 17. The diorama demo (S18)
+
+`examples/gfx/demos/diorama.ts` runs `examples/gfx/demos/diorama-scene.ts`
+on the demo harness: a paper theatre of forty cut-out cards over a
+raymarched set, its camera blending between a perspective orbit and an
+orthographic side view. The scene and the demo are original.
+
+- **The set.** One fragment shader marches a slab of ground with a
+  water-filled trench across it and a ridge of cliffs behind, lit by a low
+  sun with soft shadows and ambient occlusion; the water ripples, reflects
+  the set and the cards over it, and shows the trench floor through it.
+  Alpha is the depth along the view over the far plane.
+- **The cards.** Forty quads on vertical planes, six vertices each; their places, sizes and kinds are WGSL constant arrays.
+  Each card's art is a signed-distance shape evaluated in its fragment
+  shader, so there is no image asset. A card discards outside its shape,
+  discards where the set's depth is nearer than its own, is bevelled at its
+  cut edge, lit by the sun with the set's and the other cards' shadows on it,
+  and casts a soft shadow onto the set and the cards behind it.
+- **The order.** A compute shader ranks the cards on the GPU each frame:
+  one `gfxDispatch` of a 64-wide workgroup, where card i's place is how many
+  cards are farther along the view, or as far with a lower id, and it writes
+  i at that place in a `gfxStorage` buffer. The cards are then one
+  `gfxDrawInstanced` of six vertices and forty instances, whose vertex
+  shader reads its card's id from that buffer (`gfxStorageBind`) at its
+  `instance_index`. The GPU keeps primitive order within a draw, so the
+  cards paint back to front, the nearer over the farther, and no depth
+  buffer is needed. The rank is a total order, depth then id: cards on one
+  layer tie in the side view, which looks straight across the layers, and
+  draw in id order, so the frame is deterministic. A card is opaque, cut out
+  by `discard`, and writes the depth into alpha for the depth of field, so
+  its shader uses `GFX_BLEND_NONE`: alpha blending would weigh its colour by
+  that depth, and back to front the nearer card simply overwrites. This
+  retired the CPU sort (`diorama-sort.ts`, a stable insertion sort feeding
+  forty `gfxUniform` and `gfxDraw` pairs): it showed no S15a feature, cost
+  a draw a card (43 draws and dispatches a frame, now 5), and kept a second
+  copy of each card's place in TypeScript beside the WGSL tables the
+  shaders read.
+- **A frame.** The ranking dispatch, then three passes in the `scene` hook:
+  the set into `GFX_TARGET_SCENE`; a second scaled target with a copy of the
+  set and the cards' instanced draw over it; a
+  depth-of-field gather back into the scene target, keeping the depth in
+  alpha; then `chain.ts`'s `chainPost` (ink by default, after
+  `chainDepthInAlpha(true)`). Every number lives in the scene module's
+  typed arrays, so under scripted keys, mouse drags, touch drags, a touch
+  walk and taps (`--drive`) the step, scene and post hooks each hold 0
+  arena bytes at their end (`--held`), a draw more than 0 and at most 48
+  with the HUD, and a frame leaves none behind.
+- **The blend.** Space or a tap blends the camera in one second
+  (`BLEND_SECONDS`) between the orbit and the side view: one projection
+  matrix interpolated between perspective and orthographic, so the scene
+  flattens into a side-scroller where the arrows walk the character and the
+  layers slide in parallax. `--view` pins it at `3d`, `blend` (halfway) or
+  `2d`, for a deterministic frame.
+- **The checks.** `tests/gfx/checks/diorama.js`: each view's
+  frame at 320x180, `--time 2` and `--scale 1`, read back as a 16 by 9 grid
+  and matched within 3 a channel against `tests/gfx/grids/diorama-<view>.txt`
+  (ink) and `diorama-<view>-none.txt` (`--style none`), the three views
+  differing pairwise; builds with the cut-out test gone, the depth test
+  against the set gone, the ranking drawing the nearest card first or the
+  ranking without its tie-break by id must each miss a view's golden (worst
+  cells in the 3d, blend and 2d views 29, 45 and 74; 7, 9 and none missed in
+  2d; 4, 11 and 26; and 37 in 2d alone, the only view with ties, against a
+  tolerance of 3, in the recorded run on Linux (lavapipe), printed figures no check
+  asserts). Those last two pin the ranking only through the art, so
+  `--ranks` paints each card one flat colour by the place the ranking gave
+  it (u[3].z in the uniform block): there is no reading a storage back, as
+  `gfxStorage` lives on the GPU only. Each view's `--style none --ranks`
+  frame is matched against `diorama-<view>-ranks.txt`, and both ranking
+  mutants must miss a view's by more than ten tolerances (30): on lavapipe
+  the nearest-first build misses by 161, 126 and 163 and the tie-break build
+  by 54 in 2d (0 in the others, which have no ties). An unknown `--view`, an
+  out-of-range or malformed `--scale`, either flag with no value, or `--drive`
+  at `DRIVE_WAIT` (80) steps a second or more exits 2, and builds with the
+  scale's range check or the view's name check gone draw the bad value and
+  exit 0; 600 frames with the HUD under scripted input,
+  which steps once a frame so the run steps 600 times on any GPU, run every
+  input path, leave no arena bytes behind, hold more than 0
+  and at most 48 a draw and 0 at the end of each hook, and blend between
+  the views in one second's steps and land (60 steps and 4 landings in the
+  recorded run), while builds whose blend lasts two seconds or half a second
+  miss that (123 and 31 steps), a build with a second `SpriteBatch` and
+  `Camera2D` holds more than 48 a draw, and builds whose step, scene or post
+  hook makes a string list hold more than 0 there. The run makes one storage
+  and one compute shader in all (`--held storages`, `computes`), and a build
+  whose scene hook makes a storage makes more.
+- **Cost.** On Linux (lavapipe, llvmpipe on LLVM 20.1.2, a CPU rasterizer)
+  a 600-frame run at 320x180, five draws and dispatches a frame, drew at a
+  median 111.5 frames a second with 0.015 ms of CPU a frame (88.9 and 0.034
+  with the earlier CPU sort and a draw per card); at 640x360 34.9, and at
+  1280x720 9.5 (8.1 in the side view). These are software-rendered figures and no check asserts
+  them; a real GPU's are the owner's to record.
+
+## 19. The terrain demo (S17)
+
+`examples/gfx/demos/terrain.ts` draws a landscape on the CPU and presents
+it through the framebuffer of S8. The landscape is
+`examples/gfx/demos/terrain-sim.ts`, which the demo and
+`bench/gfx-terrain/main.ts` share. `terrainInit` makes a 2048 by 2048
+height and colour map once:
+
+1. ridged noise over a warped fractal base;
+2. the camera's path carved in as a river valley;
+3. each texel's band lit by a low sun, with its shadow swept over the
+   ground.
+
+`terrainRender` casts one ray a column, front to back, fogged by distance,
+with the sky and the sun's glow filling what is left. Columns go out in
+bands, one call of `parallelMapInto` each. The camera flies a closed path
+of `TERRAIN_PERIOD` (64) seconds, and holding the left button steers it.
+
+- **The render size.** A frame renders at `scale` of the window, from 1/8
+  to 1 in 64ths, capped at `GFX_FRAMEBUFFER_MAX_WIDTH` by
+  `GFX_FRAMEBUFFER_MAX_HEIGHT` (960 by 540) with the window's aspect kept,
+  and is presented stretched. Pixel art (`--style pixel`) is the default
+  chain and suits the cap; `--style none` gives full colour.
+- **The automatic scale.** Unless `--scale` fixes it, the scale starts at
+  1/2. Once a window's frames add up to 250 ms, it moves toward the
+  scale whose frame takes 0.85 of the display's period (60 Hz when
+  the display reports none, or when the frame is timed by a flag).
+  Without `--vsync` it steers on the interval between frames: on a
+  CPU-only host (lavapipe, llvmpipe) the style chain, the upload and the
+  present run on other threads, which `frameCpuMs()`, the loop thread's
+  time, leaves out, so steering on it would climb past the refresh. Under
+  `--vsync` it steers on `frameCpuMs()`, since there the interval sits at
+  the period whatever the work and would hold a fast machine at 1/2. It
+  moves by the square root
+  of the aimed time over the window's median frame, since a frame's
+  pixels grow as the scale's square, clamped to 0.5 and 1.41 a step. A
+  median inside 0.7 to 1.1 of the period holds it, and the two frames
+  after a move are not measured. The median, not the mean, keeps a few
+  stalls in a window of fast frames from lowering it. Above the cap the
+  scale changes nothing, so the controller stops at the cap's share
+  (1/2 on a 1920 by 1080 window). The hidden `--frame-ms`, `--frame-work`,
+  `--frame-stall MS/EVERY` and `--frame-cost FULL[/AT/LATER]` flags time
+  frames by a figure, so the controller's checks never depend on the
+  runner's speed; `--frame-work` times the work apart from the interval,
+  and `--frame-cost` closes the loop, a frame costing FULL ms times the
+  drawn share squared (LATER from frame AT on). `+` and `-` step the scale by
+  1/8 and turn the automatic scale off.
+- **The same bits everywhere.** Every value is an f64 computed in one
+  order. The renderer answers one hash on any thread count, and the C twin
+  `bench/gfx-terrain/frame.c`, built with `-O3 -ffp-contract=off`, answers
+  the same hash and grid on one thread and on pthreads. The demo's frame at
+  `--style none --scale 1` is the bench's frame at the same `--time`.
+- **Allocation.** A frame allocates nothing that outlives it
+  (`allocsPerFrame` 0). The bands' answers, their list, the batch and the
+  camera live in the frame's arena, which the draw frees when it returns.
+  `drawArenaBytes` is pinned at `--size 64x36 --scale 1`, where a draw
+  holds 9,800 bytes in one arena chunk. `Arena.mark()` is an address, so a
+  draw large enough to span two chunks reads as their distance, not its
+  size (12,755,408 at 320x180). `parallelMapInto` may not run inside a
+  `using` arena, so the frame's own scope frees the bands' answers.
+- **The bench.** `bench/gfx-terrain/run.mjs` draws the frame offscreen
+  with no GPU at 1920x1080, 2560x1440 and 3840x2160, on 1, 2, 4 and every
+  core, in Nish and in the C twin on pthreads; a count past the host's
+  cores is dropped, so each column names the threads it ran on. It prints megapixels and
+  frames a second, the median of three runs of 30 frames. **The figures are
+  the render alone: they exclude the upload, the present and the
+  pixel-art chain.** It exits 1 when two ways' hashes differ at a size.
+  The C twin is a port the bench wrote, not a like-for-like ceiling: its
+  threads write the frame in place, with no answers to copy, and stay
+  alive across frames. The
+  instruction count of 128 320x180 frames of a 256-texel map, maps
+  included, is the `gfx-terrain` row of `bench/instructions.json`
+  (1,942,865,835 in this container): its `n` is the frames, not the map,
+  because making the map costs about 538 million instructions and a frame
+  about 11 million, so the frames are about 73% of the count and a
+  renderer change moves the row.
+- **The checks.** `tests/gfx/checks/terrain.js`.
+  - **With no GPU:**
+    - the bench's frame at 320x180 and `--time 40`, where the camera faces
+      the sun, matched within 3 a channel against
+      `tests/gfx/grids/terrain-bench.txt`;
+    - six builds that each take out a look (the fog, the slope light, the
+      shadows, the snow, the ridges, the sun's glow), which must each miss
+      the grid;
+    - the bench's hash on one thread and on three;
+    - the arena bytes the bench holds past its first frame over 3 frames
+      of a 256-texel map at 320x180, which must be 0 ("gfx:
+      bench/gfx-terrain/main.ts holds 0 arena bytes past its first frame
+      ... (held)"), and a build whose loop makes a string each frame,
+      which must hold more (32 in the recorded run);
+    - the C twin's hash and grid, plain and on pthreads, held to the
+      bench's ("gfx: bench/gfx-terrain/frame.c built at -O3
+      -ffp-contract=off and run on one thread prints the hash
+      bench/gfx-terrain/main.ts prints, for a 256-texel map at 320x180" and
+      its siblings), and a build with the slope light's gain changed, which
+      must print another hash.
+  - **On the GPU:**
+    - the demo's frame against `terrain-pixel.txt` and, under `--style
+      none`, against the bench's golden `terrain-bench.txt` and the bench's
+      live grid. The pixel frame is held within 12 a channel, not 3: the
+      palette snap turns a scene colour within 3 into another ink on
+      another rasteriser, and the grid recorded on lavapipe (LLVM 20.1.2)
+      read 10 from llvmpipe (LLVM 21.1.8) and from Metal in CI, which read
+      9 apart. **That margin of 2 is a known risk:** a driver whose snap
+      lands 3 further out fails the grid with no change to the demo. The
+      demo's own pixel and `--style none` frames must differ by more than
+      12 in at least 100 of 144 cells (125 measured on lavapipe);
+    - the pixel frame's colours, from the `inks` line `--grid` prints:
+      every pixel one of `chain.ts`'s 16 inks within 1 a channel, with no
+      other; its colour changing along the rows within half to twice the
+      7,460 times of `tests/gfx/grids/terrain-inks.txt`; and every ink of
+      that golden on 100 pixels or more drawn, with no new ink on that
+      many. Four builds of `chain.ts` must each fail one: dither off
+      (1,208 changes; the grid misses by 47 in 82 cells), the inks shifted
+      by 0.04 (off the palette; the grid stays within 11, which is why the
+      inks are read), the snap bypassed (off the palette; the grid misses
+      by 36 in 123) and ink 9 drawn as ink 10 (`45a84c`, 144 pixels, gone;
+      the grid misses by 13 in 1 cell). Measured on lavapipe; at `--time`
+      39.5 and 40.2 inks of 144 to 272 pixels fell to 16 to 64, which is
+      why the set holds only inks of 100 or more;
+    - malformed `--scale`, `--frame-ms`, `--frame-work`, `--frame-stall` and `--frame-cost`
+      values, each bound on each side and each flag with no value, each of
+      which must exit 2;
+    - the automatic scale over 120 frames at 64x36, each case's end scale,
+      least scale and number of moves: 16 ms holds it at 32/64 (no move),
+      40 ms lowers it to 8/64 (3), 5 ms raises it to 63/64 (2), and 5 ms
+      with a 200 ms stall every 7th frame raises it to 64/64 and never
+      lowers it (3). In closed loop, a frame of 40 ms a full share settles
+      at 38/64 in one move, and one that slows to 80 ms at frame 60 settles
+      at 27/64 in two. A 1920 by 1080 run of 10 ms frames holds at the
+      cap's 32/64 and never moves, and a 3840 by 2160 run of 16 ms frames
+      starts at the cap's 16/64 and never moves. With `--frame-work`
+      timing the work apart from the interval, 40 ms intervals of 2 ms work
+      lower it to 8/64 (3) without `--vsync`, and 16 ms intervals of 5 ms
+      work raise it to 64/64 (3) under `--vsync`, which the steering reads
+      offscreen too. Builds that move it inside the band, step it the wrong
+      way, step it linearly (45/64 in 5 moves, and 23/64 in 6 after the
+      slowdown), read the window's mean, drop the window's clamp to the cap
+      (one move past the cap) or the frame's (one move down to it), steer on
+      the work without vsync or on the larger of interval and work under it
+      must each fail the case they break;
+    - 300 frames at 64x36, which must leave no arena bytes behind and
+      hold at most 10,240 a draw, and a build whose frame grows a string,
+      which must hold more (12,340).
+
+Open items:
+
+- **The 960 by 540 present cap.** The framebuffer presents at most
+  `GFX_FRAMEBUFFER_MAX_WIDTH` by `GFX_FRAMEBUFFER_MAX_HEIGHT`, so on a
+  1080p or larger window the demo renders at most 960 by 540 and stretches
+  it. The bench renders 1080p, 1440p and 2160p into its own buffer, which
+  is why its figures exclude the present. Lifting the cap is a change to
+  `std/gfx/framebuffer.ts`, outside this stage.
+- **wasm32 has one thread.** On a page, `parallelMapInto` runs every band
+  on the calling thread, so the frame takes about the cores' count times
+  as long and the automatic scale settles lower.
 
 ## Stages
 
@@ -1174,3 +1422,5 @@ allocates nothing.
 | S14 | `examples/gfx/demos/raymarch.ts`: a signed-distance scene in one fragment shader, its spline camera, presets and `--scale`, drawn natively and on a page (§14). |
 | S15a | `std/gfx/pass.ts`: storage buffers, compute shaders and their dispatches, instanced draws and additive blend, replayed natively and on a page (§16). |
 | S16 | `examples/gfx/demos/swarm.ts` and `swarm-sim.ts`: a hundred thousand boids stepped on every core with `nish:simd`, drawn as cut-outs through the riso chain, and `bench/gfx-swarm` against a C twin (§15). |
+| S17 | `examples/gfx/demos/terrain.ts` and `terrain-sim.ts`: a landscape rendered on the CPU a column band a thread, presented at the size the automatic scale allows through the pixel-art chain, and `bench/gfx-terrain` against a C twin (§19). |
+| S18 | `examples/gfx/demos/diorama.ts`: forty cut-out cards ranked back to front on the GPU and drawn instanced over a raymarched set, depth of field, and a one-second blend between a perspective orbit and an orthographic side view (§17). |

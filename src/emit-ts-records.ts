@@ -43,7 +43,7 @@
 // the composer, which this row tells by setting `walk.instanceChoice`.
 
 import { isSortInstance } from "./arrays"
-import { isOptionalChain } from "./emit-util"
+import { bigLiteral, isOptionalChain, omittedDefaults } from "./emit-util"
 import { Operands, splice, Walk } from "./emit-ts-edits"
 import { failureCallRow, failureClassRow, failureTypeRow } from "./emit-ts-failure"
 import {
@@ -56,9 +56,10 @@ import {
   patternNamesStart,
   patternOf,
 } from "./nodes"
-import { CheckedProgram, STRUCT_INTERFACE } from "./program"
-import { K_ARRAY, T_BOOL, T_CPTR, T_I64, T_U64 } from "./types"
+import { CheckedProgram, FieldInfo, STRUCT_INTERFACE } from "./program"
+import { K_ARRAY, T_BOOL, T_CPTR, T_F32, T_I64, T_U64 } from "./types"
 import { STORAGE_NAMESPACE } from "./emit-ts-storage"
+import { jsonQuote } from "./strings"
 import { arrayMethodOfLocal } from "./std-modules"
 
 /** Whether `type` is a record an array holds inline: an interface no class implements. */
@@ -651,6 +652,8 @@ export const recordsRow = (walk: Walk, node: Node, operands: Operands): string |
       return checkedPattern(walk, node, operands)
     case NodeKind.ForOf:
       return checkedPatternHead(walk, node, operands)
+    case NodeKind.Object:
+      return defaultsRow(walk, node, operands)
     case NodeKind.TypeRef:
       return failureTypeRow(walk, node)
     case NodeKind.Class:
@@ -658,6 +661,80 @@ export const recordsRow = (walk: Walk, node: Node, operands: Operands): string |
     default:
       return null
   }
+}
+
+/**
+ * An object literal of a class that leaves optional fields out
+ * (`omittedDefaults`), with each default written straight after the last entry,
+ * before any comma or comment that follows it: under
+ * Node a plain object has no class initializer to fill them, and after every
+ * spread a default cannot be overwritten by a field the spread's value has and
+ * the class lacks, which the native copy never reads either.
+ */
+const defaultsRow = (walk: Walk, node: Node, operands: Operands): string | null => {
+  const type = walk.typeAt(node)
+  if (type <= T_CPTR) {
+    return null
+  }
+  const info = walk.program.structByType(type)
+  if (info === null) {
+    return null
+  }
+  const omitted: FieldInfo[] = omittedDefaults(walk.program, info, node)
+  if (omitted.length === 0) {
+    return null
+  }
+  const parts: string[] = []
+  for (const field of omitted) {
+    const init = field.initializer
+    if (init !== null) {
+      parts.push(`${field.name}: ${defaultText(init, field.type)}`)
+    }
+  }
+  const text = operands.any ? splice(walk, node, operands) : walk.spanOf(node)
+  const entries = node.children.length
+  if (entries === 0) {
+    // `{}`: before the closing `}`, which follows any comment on its own line.
+    const at = text.length - 1
+    return `${text.substring(0, at)} ${parts.join(", ")} ${text.substring(at)}`
+  }
+  // Straight after the last entry, before any comma or comment that follows
+  // it: `splice` keeps the source text after the last child as it was, so the
+  // entry ends that many bytes before the literal does.
+  const at = text.length - (node.end - node.children[entries - 1].end)
+  return `${text.substring(0, at)}, ${parts.join(", ")}${text.substring(at)}`
+}
+
+/**
+ * An optional field's default as TypeScript: `collectField` keeps it to a
+ * literal, so it is written again from the tree, not cut from a module the
+ * literal may not be in, and at a 64-bit integer type as a `bigint`.
+ */
+const defaultText = (init: Node, type: i32): string => {
+  switch (init.kind) {
+    case NodeKind.Number:
+      return numberDefault(init.text, type)
+    case NodeKind.Unary:
+      return `-${numberDefault(init.children[0].text, type)}`
+    case NodeKind.String:
+      return jsonQuote(init.text)
+    case NodeKind.Template:
+      return jsonQuote(init.children[0].text)
+    case NodeKind.True:
+      return "true"
+    case NodeKind.False:
+      return "false"
+    default:
+      return "null"
+  }
+}
+
+/** A number default at `type`: a `bigint` at a 64-bit integer, the nearest float at f32. */
+const numberDefault = (text: string, type: i32): string => {
+  if (type === T_I64 || type === T_U64) {
+    return bigLiteral(text)
+  }
+  return type === T_F32 ? `Math.fround(${text})` : text
 }
 
 /**

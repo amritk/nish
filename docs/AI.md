@@ -3623,7 +3623,11 @@ emitting code that cannot compile.
 
 Every module of the program's own package is held to no panic by default:
 every place it could stop with a panic is an error (NL2457) until a proof
-removes it; out of memory is the one kind allowed. `--allow-panics` relaxes
+removes it. Four kinds are allowed, because no guard removes them or the
+module opted in: `oom` (out of memory), `unchecked` (a `nish:unsafe` read),
+`misuse` (a `nish:panic` call, allowed unless `--deny-misuse` is passed) and
+`map-seed` (a `Map` or `Set` key's secret, drawn before `main`).
+`--allow-panics` relaxes
 that to the modules the root `package.json` lists in
 `"nish": { "noPanic": [...] }`, and `--deny-panics` spells the default out.
 **Fix a refusal; do not relax it.** Keep the default, add the guard the error
@@ -3655,7 +3659,10 @@ its fix, and there are five:
 - **Read the list**: `nish file.ts --allow-panics --emit-panics panics.json`
   writes every site per function, proven or not, and the `"panics"` of
   `--emit-capabilities` the same. Pass `--allow-panics` to get it: a build the
-  default refuses writes neither file.
+  default refuses writes neither file. A tool that reads the list tells an
+  allowed site by its `"allowed": true`, not by its kind's name: the kinds
+  grow, and `misuse` is allowed in one build and not under `--deny-misuse`
+  ([the table of kinds](LANGUAGE.md#panic-sites)).
 
 <!-- nish:ok --deny-panics -->
 ```ts
@@ -3705,8 +3712,9 @@ that cannot panic. The exception is a function whose first statements are
 own parameters (a [`contract`](LANGUAGE.md#panic-sites) site): a call whose
 arguments the caller proves in range passes, as with
 `routerDecode(t, 0, toI32(t.length), out)`, when every call to it in the
-program is proven. The standard library is not yet panic-free, so `Map`,
-`Set`, `split` and the `JSON` reads are refused in the scope for now;
+program is proven. The standard library is not yet panic-free, so `split`
+and the `JSON` reads are refused in the scope for now (`Map` and `Set` are
+not: their one site, `map-seed`, is allowed);
 a program that needs them builds with `--allow-panics`, and says why where it
 is built.
 `uncheckedGet` and `uncheckedSet` are not proofs, but
