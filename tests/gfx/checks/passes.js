@@ -115,6 +115,11 @@ const REFUSALS = [
   ["a dispatch of a dead compute shader", [dispatch(1, 0), pass(0), draw(0, 1)]],
   ["a dispatch of a compute shader never declared", [dispatch(2, 0), pass(0), draw(0, 1)]],
   ["a dispatch of uniform slot 64", [dispatch(0, 64), pass(0), draw(0, 1)]],
+  ["a dispatch of 65536 workgroups along x", [dispatch(0, 0, 65536, 1, 1), pass(0), draw(0, 1)]],
+  ["a dispatch of 65536 workgroups along y", [dispatch(0, 0, 1, 65536, 1), pass(0), draw(0, 1)]],
+  ["a dispatch of 65536 workgroups along z", [dispatch(0, 0, 1, 1, 65536), pass(0), draw(0, 1)]],
+  ["a dispatch of 0 workgroups along z", [dispatch(0, 0, 1, 1, 0), pass(0), draw(0, 1)]],
+  ["a dispatch of 1.5 workgroups along x", [dispatch(0, 0, 1.5, 1, 1), pass(0), draw(0, 1)]],
 ]
 
 /** passesDrawable over fake storage: the frame it draws and each it refuses. */
@@ -133,11 +138,12 @@ const pageChecks = ({ check }) => {
   const computed = storageOf([
     dispatch(0, 0, 4, 2, 1),
     dispatch(0, 1, 1, 1, 1),
+    dispatch(0, 3, 65535, 65535, 65535),
     pass(SCENE),
     draw(0, 2, -1, -1, -1, 6, 4194304, STORAGES - 1),
   ])
   check(
-    "gfx: the page draws a frame of two dispatches of a built compute shader and an instanced draw of 4194304 reading a storage it made",
+    "gfx: the page draws a frame of three dispatches of a built compute shader, one of 65535 workgroups on each axis, and an instanced draw of 4194304 reading a storage it made",
     passesDrawable(computed, STORAGES) === true && computed.GFX_PASS_STATE[READY_AT] === 1,
     JSON.stringify(Array.from(computed.GFX_PASS_STATE))
   )
@@ -556,10 +562,11 @@ const trailChecks = (helpers) => {
 
 // The 16 by 9 grid tests/gfx/passes-compute.ts draws, as cells lit by a
 // particle (1) or showing only the clear (0): each particle stepped one cell
-// right of its seed, from column 1 of rows 0 to 6 and row 7's columns 1 to 8.
+// right of its seed, from column 1 of rows 0 to 6 and row 7's columns 1 to
+// 7: particle 119 is seeded on 118's cell, so row 7 ends a column early.
 const COMPUTE_LIT = [
   ...Array.from({ length: 7 }, () => "0111111111111111"),
-  "0111111110000000",
+  "0111111100000000",
   "0000000000000000",
 ]
 
@@ -599,13 +606,39 @@ const COMPUTE_REFUSALS = [
   "a game declares 8 storages and a 9th answers -1",
   "a game declares 8 compute shaders and a 9th answers -1",
   "gfxShaderBlend refuses a blend no GFX_BLEND_* names",
-  "a dispatch of 65,536 workgroups on an axis is refused",
+  "a dispatch of 65,536 workgroups along x, y or z is refused, one past its cap",
   "a dispatch of 0 workgroups on an axis is refused",
   "a dispatch of a dead compute shader is refused",
   "a dispatch of a compute shader never declared, id 8 or -1, is refused",
   "gfxStorageBind refuses a storage never declared, id 8 or -2",
   "gfxDrawInstanced refuses 0 instances",
+  "a dispatch of 65,535 workgroups along each axis, its cap, is taken",
+  "gfxDrawInstanced takes 4,194,304 instances, its cap",
 ]
+
+/**
+ * The cell two additive instances overlap, row 7's column 7, against its
+ * neighbour of one: twice the red over the same clear.
+ *
+ * @param {Function} check the suite's check
+ * @param {string} where how the grid was drawn
+ * @param {string} grid the grid drawn
+ */
+const computeOverlapCheck = (check, where, grid) => {
+  const row = parseGrid(grid)[7] ?? []
+  const one = row[6]
+  const two = row[7]
+  check(
+    `gfx: ${where}, two instances drawn on one cell add their red twice over the clear, and one instance once`,
+    Array.isArray(one) &&
+      Array.isArray(two) &&
+      Math.abs(one[0] - 128) <= 2 &&
+      two[0] >= 253 &&
+      Math.abs(one[2] - 64) <= 2 &&
+      Math.abs(two[2] - 64) <= 2,
+    grid
+  )
+}
 
 /**
  * The refusals, compute and frame lines tests/gfx/passes-compute.ts's
@@ -613,7 +646,7 @@ const COMPUTE_REFUSALS = [
  */
 const computeCountChecks = (check, where, answered, detail) => {
   const lines = answered.split("\n")
-  const refused = /^refused ([01]{15})$/.exec(lines[0] ?? "")
+  const refused = /^refused ([01]{17})$/.exec(lines[0] ?? "")
   for (const [i, what] of COMPUTE_REFUSALS.entries()) {
     check(`gfx: ${where}, ${what}`, refused !== null && refused[1][i] === "1", detail)
   }
@@ -625,6 +658,11 @@ const computeCountChecks = (check, where, answered, detail) => {
   check(
     `gfx: ${where}, gfxComputeError of an id no gfxCompute declared answers GFX_COMPUTE_UNDECLARED`,
     / undeclared 1$/.test(lines[1] ?? ""),
+    detail
+  )
+  check(
+    `gfx: ${where}, the scene hook's dispatches, uniforms, binds and instanced draws hold no arena bytes at its end over its start, summed over every frame`,
+    / scene 0$/.test(lines[2] ?? ""),
     detail
   )
 }
@@ -644,7 +682,7 @@ const computeChecks = (helpers) => {
     computeCountChecks(check, "natively", ran.stdout, ran.stdout)
     check(
       "gfx: natively, 4 frames of compute passes draw with only the two refused frames not ready, and leave the arena as they found it",
-      lines.includes("frames 4 unready 2 leftover 0"),
+      lines.includes("frames 4 unready 2 leftover 0 scene 0"),
       ran.stdout
     )
     nativeGrid = gridLines(ran.stdout)
@@ -654,6 +692,7 @@ const computeChecks = (helpers) => {
       lit.join("\n") === COMPUTE_LIT.join("\n"),
       `lit:\n${lit.join("\n")}\n${nativeGrid}`
     )
+    computeOverlapCheck(check, "natively", nativeGrid)
     const differs = matchGrid("passes-compute-native", nativeGrid, TOLERANCE)
     check(
       "gfx: natively, the instanced additive draw of the stepped storage reads back as tests/gfx/grids/passes-compute-native.txt",
@@ -665,8 +704,8 @@ const computeChecks = (helpers) => {
       timeout: 300000,
     })
     check(
-      "gfx: natively, 600 frames of compute dispatches and instanced draws, their counts changing each frame, leave the arena as they found it",
-      long.status === 0 && long.stdout.split("\n").includes("frames 600 unready 2 leftover 0"),
+      "gfx: natively, 600 frames of compute dispatches and instanced draws, their counts changing each frame, leave the arena as they found it, and no scene hook holds a byte",
+      long.status === 0 && long.stdout.split("\n").includes("frames 600 unready 2 leftover 0 scene 0"),
       shown(long)
     )
   }
@@ -725,6 +764,7 @@ const computeChecks = (helpers) => {
     lit.join("\n") === COMPUTE_LIT.join("\n"),
     `lit:\n${lit.join("\n")}\n${grid}`
   )
+  computeOverlapCheck(check, "in the browser", grid)
   const differs = matchGrid("passes-compute-chromium", grid, TOLERANCE)
   check(
     "gfx: in the browser, the instanced additive draw of the stepped storage reads back as tests/gfx/grids/passes-compute-chromium.txt",

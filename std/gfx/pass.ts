@@ -230,6 +230,7 @@ export const GFX_PASS_COMPUTES_AT: i32 = 17
 /** `GFX_PASS_STATE`'s slot of the number of storage buffers declared. */
 export const GFX_PASS_STORAGES_AT: i32 = 18
 
+/** `GFX_PASS_STATE`'s slot of whether the frame has recorded a `gfxPass`, after which a dispatch is refused. */
 const GFX_PASS_PASSED_AT: i32 = 19
 
 /**

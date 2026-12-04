@@ -494,17 +494,17 @@ storage tables, and the shim rows by `tests/gfx/triangle.c`.
 
 | Bound | Where | Check that fails without it |
 | --- | --- | --- |
-| A storage is 1 to 134,217,728 bytes; the cap itself is taken | `gfxStorage` (`std/gfx/pass.ts:529`) | "gfx: natively, gfxStorage refuses 0 bytes", "… refuses 134,217,729 bytes, one past its cap" and, with `>=` in place of `>`, "… takes 134,217,728 bytes, its cap" |
-| A game declares at most 8 storages and 8 compute shaders; the 9th of each answers -1 | `gfxStorage` (`:532`), `gfxCompute` (`:565`) | "gfx: natively, a game declares 8 storages and a 9th answers -1" and "… 8 compute shaders and a 9th answers -1". With `GFX_MAX_STORAGES` or `GFX_MAX_COMPUTES` raised to 9, or the guard removed, the table store is an index the prover cannot discharge, and the link of `tests/gfx/passes-compute-native.ts` fails, so "gfx: tests/gfx/passes-compute-native.ts links natively" fails |
-| A pipeline's blend is none, alpha or add; any other is refused | `gfxShaderBlend` (`:457`), `nishgfx_pipeline_desc_blend` (`runtime/gfx/nish-gfx.c:982`) | "gfx: natively, gfxShaderBlend refuses a blend no GFX_BLEND_* names"; in the shim, "gfx: the shim refuses … an unnamed filter, blend or step, … takes the additive blend …", which reads `blends 2` without `NISHGFX_BLEND_ADD` |
-| `gfxComputeError` reads the message table only for a declared id, and answers `GFX_COMPUTE_UNDECLARED` for one never declared, 8 or past | `gfxComputeError` (`:622`) | "gfx: natively, gfxComputeError of an id no gfxCompute declared answers GFX_COMPUTE_UNDECLARED": without `state < 0` the run reads `undeclared 0` |
-| A dispatch is recorded only before the frame's first `gfxPass` | `gfxDispatch` (`:943`) | "gfx: natively, a dispatch recorded after the frame's first gfxPass is refused" |
-| A dispatch needs a declared compute shader that built | `gfxDispatch` (`:947`) | "gfx: natively, a dispatch of a dead compute shader is refused" without `state === GFX_SHADER_DEAD`, and "… a dispatch of a compute shader never declared, id 8 or -1, is refused" without `state < 0` |
-| A dispatch is of 1 to 65,535 workgroups on each axis | `gfxDispatch` (`:950`) | "gfx: natively, a dispatch of 65,536 workgroups on an axis is refused" and "… a dispatch of 0 workgroups on an axis is refused" |
-| A dispatch takes one of the frame's 64 uniform slots; the 65th dispatch is refused | `gfxDispatch` (`:953-956`) | "gfx: natively, a frame that records 65 dispatches keeps 64 and refuses the 65th" |
-| A draw is of 1 to 4,194,304 instances | `gfxDrawInstanced` (`:849`) | "gfx: natively, gfxDrawInstanced refuses 4,194,305 instances, one past its cap" without the cap, and "… gfxDrawInstanced refuses 0 instances" without `instances < 1` |
-| A draw binds only a declared storage, or none (-1) | `gfxStorageBind` (`:794`) | "gfx: natively, gfxStorageBind refuses a storage never declared, id 8 or -2" |
-| The page draws a frame only if every draw is of 1 to 4,194,304 instances and binds a storage the device made or none, and every dispatch names a declared, built compute shader, a uniform slot 0 to 63, and a device that made a storage | `passesDrawable` (`runtime/page-gfx.mjs:964-967`, `:972-985`) | "gfx: the page refuses to draw a frame with ${what}, and marks it not ready", for each of: a draw of 0 instances; a draw of 4194305 instances; a draw binding a storage the device did not make; a dispatch of a dead compute shader; a dispatch of a compute shader never declared; a dispatch of uniform slot 64; and "gfx: the page refuses to draw a frame with a dispatch when the device made no storage, and marks it not ready". A frame at the caps is drawn: "gfx: the page draws a frame of two dispatches of a built compute shader and an instanced draw of 4194304 reading a storage it made" |
+| A storage is 1 to 134,217,728 bytes; the cap itself is taken | `gfxStorage` (`std/gfx/pass.ts:530`) | "gfx: natively, gfxStorage refuses 0 bytes", "… refuses 134,217,729 bytes, one past its cap" and, with `>=` in place of `>`, "… takes 134,217,728 bytes, its cap" |
+| A game declares at most 8 storages and 8 compute shaders; the 9th of each answers -1 | `gfxStorage` (`:533`), `gfxCompute` (`:566`) | "gfx: natively, a game declares 8 storages and a 9th answers -1" and "… 8 compute shaders and a 9th answers -1". With `GFX_MAX_STORAGES` or `GFX_MAX_COMPUTES` raised to 9, or the guard removed, the table store is an index the prover cannot discharge, and the link of `tests/gfx/passes-compute-native.ts` fails, so "gfx: tests/gfx/passes-compute-native.ts links natively" fails |
+| A pipeline's blend is none, alpha or add; any other is refused | `gfxShaderBlend` (`:458`), `nishgfx_pipeline_desc_blend` (`runtime/gfx/nish-gfx.c:982`) | "gfx: natively, gfxShaderBlend refuses a blend no GFX_BLEND_* names"; in the shim, "gfx: the shim refuses … an unnamed filter, blend or step, … takes the additive blend …", which reads `blends 2` without `NISHGFX_BLEND_ADD` |
+| `gfxComputeError` reads the message table only for a declared id, and answers `GFX_COMPUTE_UNDECLARED` for one never declared, 8 or past | `gfxComputeError` (`:623`) | "gfx: natively, gfxComputeError of an id no gfxCompute declared answers GFX_COMPUTE_UNDECLARED": without `state < 0` the run reads `undeclared 0` |
+| A dispatch is recorded only before the frame's first `gfxPass` | `gfxDispatch` (`:944`) | "gfx: natively, a dispatch recorded after the frame's first gfxPass is refused" |
+| A dispatch needs a declared compute shader that built | `gfxDispatch` (`:948`) | "gfx: natively, a dispatch of a dead compute shader is refused" without `state === GFX_SHADER_DEAD`, and "… a dispatch of a compute shader never declared, id 8 or -1, is refused" without `state < 0` |
+| A dispatch is of 1 to 65,535 workgroups on each axis; the cap itself is taken | `gfxDispatch` (`:951`) | "gfx: natively, a dispatch of 65,536 workgroups along x, y or z is refused, one past its cap" (it tries each axis at 65,536; with any one axis's test gone it reads 0) and "… a dispatch of 0 workgroups on an axis is refused"; with `>=` in place of `>`, "… a dispatch of 65,535 workgroups along each axis, its cap, is taken" |
+| A dispatch takes one of the frame's 64 uniform slots; the 65th dispatch is refused | `gfxDispatch` (`:954-957`) | "gfx: natively, a frame that records 65 dispatches keeps 64 and refuses the 65th" |
+| A draw is of 1 to 4,194,304 instances | `gfxDrawInstanced` (`:850`) | "gfx: natively, gfxDrawInstanced refuses 4,194,305 instances, one past its cap" without the cap, "… gfxDrawInstanced takes 4,194,304 instances, its cap" with `>=` in place of `>`, and "… gfxDrawInstanced refuses 0 instances" without `instances < 1` |
+| A draw binds only a declared storage, or none (-1) | `gfxStorageBind` (`:795`) | "gfx: natively, gfxStorageBind refuses a storage never declared, id 8 or -2" |
+| The page draws a frame only if every draw is of 1 to 4,194,304 instances and binds a storage the device made or none, and every dispatch names a declared, built compute shader, a uniform slot 0 to 63, 1 to 65,535 whole workgroups on each axis, and a device that made a storage | `passesDrawable` (`runtime/page-gfx.mjs:965-968`, `:974-993`) | "gfx: the page refuses to draw a frame with ${what}, and marks it not ready", for each of: a draw of 0 instances; a draw of 4194305 instances; a draw binding a storage the device did not make; a dispatch of a dead compute shader; a dispatch of a compute shader never declared; a dispatch of uniform slot 64; a dispatch of 65536 workgroups along x, along y and along z; a dispatch of 0 workgroups along z; a dispatch of 1.5 workgroups along x; and "gfx: the page refuses to draw a frame with a dispatch when the device made no storage, and marks it not ready". A frame at the caps is drawn: "gfx: the page draws a frame of three dispatches of a built compute shader, one of 65535 workgroups on each axis, and an instanced draw of 4194304 reading a storage it made", which, with `<` in place of `<=` against `PASS_MAX_WORKGROUPS` or `PASS_MAX_INSTANCES`, the page refuses |
 | A compute layout is of 1 to 8 storages, on a device, shader and entry that are not null | `nishgfx_compute_pipeline_create_storage` (`runtime/gfx/nish-gfx.c:1615`) | "gfx: nishgfx_compute_pipeline_create_storage refuses 0 and 9 storages and a null device, shader or entry, and builds 1 and 8": without `count < 1` it reads `refused 4`, without the cap of 8 the triangle crashes (exit 139) on the layout array, and without the null entry test it reads `refused 4` |
 
 A dispatch reads the uniform block set before it, never a later draw's:
@@ -513,13 +513,40 @@ uniform block as it stood at its own dispatch and not the draw's: every
 particle shows one cell right of its seed", and its browser twin. A frame
 allocates nothing: "gfx: natively, 600 frames of compute dispatches and
 instanced draws, their counts changing each frame, leave the arena as they
-found it" holds the arena mark across the frames. The storage and compute
+found it, and no scene hook holds a byte" holds the arena mark from one
+frame's draw hook to the next, which spans the scene hook and the replay,
+and the program sums what each `scene` call holds at its end over its
+start, which reads `scene 0`; the loop releases a frame's own bytes, so
+the mark measures what a frame keeps. "gfx: natively, the scene hook's
+dispatches, uniforms, binds and instanced draws hold no arena bytes at its
+end over its start, summed over every frame" and its browser twin check
+the sum on every run. Two instances drawn on one cell add: particle 119 is
+seeded on 118's cell, and "gfx: natively, two instances drawn on one cell
+add their red twice over the clear, and one instance once" and its browser
+twin read row 7's column 7 at full red against column 6's half, both over
+the clear's blue; with `GFX_BLEND_ALPHA` in place of `GFX_BLEND_ADD` the
+two read the same.
+
+A storage the device refuses to make refuses every storage, natively and on
+the page: the page makes them all or none (`buildPassStorages`,
+`runtime/page-gfx.mjs:780`), and the native runner takes the device's
+errors after making them, apart from the setup's and the groups' before it,
+and any error sets `GfxPassStorages.refused` (`std/gfx.ts`), so `count()`
+answers 0 on both. Then every compute shader is dead with "a compute shader
+needs at least one gfxStorage the device made", its dispatches and every
+draw binding a storage are refused, and the run goes on. Before, the native
+runner left the error queued: the first compute shader took it as its own
+message, or, with none declared, the run ended with the error. No device
+here refuses a storage within the caps, so no check reaches this path
+(GFX-19). The storage and compute
 tables are module-level typed arrays of fixed size
-(`std/gfx/pass.ts:270-273`), and the storages, compute pipelines and their
+(`std/gfx/pass.ts:271-274`), and the storages, compute pipelines and their
 bind groups are made before the first frame.
 
-The record's open finding for this stage is GFX-18 (a compute or render
-shader that compiles against bindings the fixed layout does not have).
+The record's open findings for this stage are GFX-18 (a compute or render
+shader that compiles against bindings the fixed layout does not have) and
+GFX-19 (the storage-creation failure no check reaches, and the pass
+layout's vertex-stage storage on a device that allows none).
 
 ## Findings
 
@@ -543,6 +570,7 @@ shader that compiles against bindings the fixed layout does not have).
 | GFX-16 | Low | `gfxPassesDrawable` (`std/gfx.ts:3184`), `GFX_MAX_TARGET_SIDE` (`std/gfx/pass.ts`) | Two things are read only from the code. The native replay checks each record again before it draws (a shader the table holds as usable, a target it has, a uniform slot and the counts), behind the recording's own refusals: no check reaches it with a record the recording let through, so removing it leaves the section green. And a target side is held to 16384, the shim's own limit, not the adapter's: an adapter whose `maxTextureDimension2D` is lower (WebGPU's default is 8192) refuses a larger target as a device error, not as a -1 from `gfxTarget`. `nishgfx_pass_set_viewport` (`runtime/gfx/nish-gfx.c`) sets no viewport for a null pass, a negative corner, a side not above 0, or NaN, and `gfxShaderError`'s test of the shader's state answers `""` for a declared shader that compiled, whose message bytes are zero in any case, so removing that test changes nothing a check sees. `BindGroup.bindTarget` (`std/gpu/texture.ts:274`, and its `wasm32` copy) answers `GPU_ERROR_USAGE` for a target with no texture; nish/gfx never hands it one, and no check does. A game with neither a `scene` nor a `post` hook makes no pass resources: `GfxPassKit` (`std/gfx.ts:860`) and, without dynamic resolution, the scene target's sprite pipeline are made only when `hooks` (`:843`) is true, and the page skips `createGfxPasses` the same way (`runtime/page-gfx.mjs:1657`), but no check counts the resources a hookless game makes, so making them for every game leaves the section green. | **Open.** Untested: the replay's re-check is defence in depth, no adapter here has a limit below 16384, and no check counts a hookless game's pass resources. |
 | GFX-17 | Low | `GfxPassKit.groupFor` (`std/gfx.ts:2889`) | The replay caches 16 bind groups, keyed by the three targets a draw binds, and takes a slot round robin on a miss. A frame whose draws bind more than 16 distinct triples makes a group for each miss, up to one a draw, 64 a frame, every frame: a GPU object made and dropped per draw, which `gfxPassGroupsRebuilt` counts. It is bounded (64 a frame, each released before its slot is reused) but not free, and no check binds more than 3 triples, so the size 16 is pinned by no check. | **Open.** Recorded: the count is the program's to read. |
 | GFX-18 | Low | `GfxPassCompute` (`std/gfx.ts:2964`), `buildPassComputes` (`runtime/page-gfx.mjs:824`) | A compute shader whose WGSL compiles but declares a binding the fixed layout does not have (a storage past the declared count, a read_write storage at 6 in a render shader, a uniform block at another binding) fails at pipeline creation, as a device error rather than a compile error. Both replays drain that error into the shader's message and mark it dead, as they do for WGSL that does not compile, so its dispatches are refused. Read only from the code: the checks give a shader that does not compile, never one that compiles against the wrong layout. | **Open.** Untested: a check that declares one storage and dispatches a shader reading binding 1 would reach it. |
+| GFX-19 | Low | `GfxPassStorages` (`std/gfx.ts`), `buildPassStorages` (`runtime/page-gfx.mjs:780`), pass-layout entry 6 (`nishgfx_pipeline_desc_pass_layout`, `runtime/gfx/nish-gfx.c:1032`; `createGfxPasses`, `runtime/page-gfx.mjs:1125`) | Two paths no check reaches. A storage the device refuses to make, within the recorder's caps, refuses every storage on both sides, so the compute shaders are dead with `GFX_COMPUTE_NO_STORAGE` and the run goes on; no device here refuses one, so that path, natively and on the page, is read only from the code. And the pass layout gives every render shader a read-only storage at binding 6 that the vertex stage reads, whether or not the game declares a storage: an adapter whose `maxStorageBuffersInVertexStage` is 0 (WebGPU's compatibility mode allows that) refuses the layout, so on it a game with passes draws none, not only one that binds a storage. The layout is not gated on the limit. | **Open.** Untested: no adapter here refuses a storage within the caps or allows no vertex-stage storage; the layout could carry entry 6 only when a storage is declared. |
 
 ## Trust model
 

@@ -53,6 +53,11 @@ this repository, so neither is listed in `THIRD_PARTY_NOTICES.md`.
   buffers (`count` 1 to `NISHGFX_COMPUTE_STORAGES`, 8) and binding 8 a
   64-byte uniform block at a dynamic offset. It refuses any other count and
   a null device, shader or entry.
+- `nishgfx_compute_pass_set_bind_group_offset` binds a compute group with
+  one dynamic offset, as `nishgfx_pass_set_bind_group_offset` does for a
+  render pass: the plain `nishgfx_compute_pass_set_bind_group` passes no
+  offsets, which that layout's dynamic uniform binding refuses. The offset
+  is the caller's; `std/gfx` passes a uniform slot times 256 bytes.
 - The pass layout's entry 6 is a read-only storage buffer the vertex stage
   reads; `std/gfx` binds a 256-byte placeholder there for a draw that binds
   no storage.

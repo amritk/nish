@@ -1026,7 +1026,12 @@ allocates nothing.
   `std/gpu`'s public API is unchanged: only `std/gpu/sys.ts` is
   regenerated for the new shim declarations.
 - **What the shim adds.** `nishgfx_compute_pipeline_create_storage`,
-  `NISHGFX_BLEND_ADD` and pass-layout entry 6, with no new libc call.
+  `nishgfx_compute_pass_set_bind_group_offset`, `NISHGFX_BLEND_ADD` and
+  pass-layout entry 6, with no new libc call. The offset bind is needed
+  because a compute shader's uniform block at binding 8 has a dynamic
+  offset: `nishgfx_compute_pass_set_bind_group` passes no offsets, which a
+  layout with a dynamic binding refuses, so each dispatch binds its group
+  with its one offset, its uniform slot times 256 bytes.
   `nish-gfx.c`'s `.text` at -O2 (clang 18, x86-64) goes from 18,250 to
   19,162 bytes (+912); the shim has no ceiling in
   `tests/runtime-budgets.js`.

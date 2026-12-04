@@ -103,6 +103,7 @@ const PASS_MAX_COMPUTES = 8;
 const PASS_MAX_STORAGES = 8;
 const PASS_MAX_STORAGE_BYTES = 134217728;
 const PASS_MAX_INSTANCES = 4194304;
+const PASS_MAX_WORKGROUPS = 65535;
 const PASS_STORAGE_BINDING = 6;
 const PASS_COMPUTE_UNIFORM_BINDING = 8;
 // The 256-byte storage a draw with no gfxStorageBind reads at binding 6.
@@ -983,6 +984,13 @@ export const passesDrawable = (s, storages = 0) => {
         Number.isInteger(slot) &&
         slot >= 0 &&
         slot < PASS_MAX_DRAWS;
+      for (let axis = 2; ok && axis < 5; axis++) {
+        const groups = commands[at + axis];
+        ok =
+          Number.isInteger(groups) &&
+          groups >= 1 &&
+          groups <= PASS_MAX_WORKGROUPS;
+      }
     } else {
       ok = false;
     }
