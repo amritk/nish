@@ -17,12 +17,15 @@
 // capped at GFX_FRAMEBUFFER_MAX_WIDTH by GFX_FRAMEBUFFER_MAX_HEIGHT with the
 // window's aspect kept. With no `--scale` it is automatic: it starts at
 // SCALE_START and, every AUTO_WINDOW_MS of frames, moves toward the scale
-// whose frame's work fits the display's refresh (60 Hz when it reports
-// none), by the square root of the aimed time over the window's median work,
-// since a frame's cost goes with its area. The work is `frameCpuMs`, the
-// loop's time a frame up to recording it, not the interval between frames:
-// under vsync the interval is the refresh however fast the frame is, and
-// would hold a fast machine's scale where it started. The median, not the
+// whose frame's time fits the display's refresh (60 Hz when it reports
+// none), by the square root of the aimed time over the window's median time,
+// since a frame's cost goes with its area. Without `--vsync` the time is the
+// interval between frames, which holds everything the frame costs: on a
+// CPU-only host the style chain, the upload and the present run on other
+// threads, and `frameCpuMs`, the loop thread's own time, leaves them out and
+// would climb the scale past the refresh. Under `--vsync` it is
+// `frameCpuMs`: there the interval is the refresh however fast the frame is,
+// and would hold a fast machine's scale where it started. The median, not the
 // mean, so a few stalls in a window of fast frames do not lower it. Above the
 // framebuffer's cap a larger scale draws nothing more, so the automatic scale
 // stops at the cap's share of the window. `+` and `-` step the scale by
@@ -32,9 +35,13 @@
 //   --frame-ms MS    time every frame as MS milliseconds, more than 0 up to
 //                    1000, for the automatic scale only: a test of the
 //                    controller that no runner's speed decides
+//   --frame-work MS  time every frame's work, the part `frameCpuMs` reads, as
+//                    MS milliseconds, more than 0 up to 1000, apart from its
+//                    interval, which the other flags time
 //   --frame-stall MS/EVERY  time every EVERYth frame (2 to 1000) as MS instead
 //   --frame-cost FULL[/AT/LATER]  time every frame as FULL milliseconds (more
-//                    than 0 up to 1000) times the share squared, the cost of a
+//                    than 0 up to 1000) times the drawn share squared (the
+//                    scale, or less at the framebuffer's cap), the cost of a
 //                    frame that goes with its area, and from frame AT (a whole
 //                    1 to 100000) as LATER: the controller's closed loop on a
 //                    simulated CPU, which wins over --frame-ms
@@ -142,7 +149,8 @@ const PITCH_MOST: f64 = 0.18
 // [CLOCK] the camera's seconds, [YAW] and [PITCH] the view now,
 // [AIM_YAW] and [AIM_PITCH] where the pointer steers it, [HELD] 1 while
 // the left button is down, [MOVES] the automatic scale's moves, [COST_FULL],
-// [COST_AT] and [COST_LATER] `--frame-cost` (0 without).
+// [COST_AT] and [COST_LATER] `--frame-cost` (0 without), [FRAME_WORK]
+// `--frame-work` (0 without).
 const STATE = new Float64Array(20)
 const SCALE: i32 = 0
 const LEAST: i32 = 1
@@ -163,6 +171,7 @@ const MOVES: i32 = 15
 const COST_FULL: i32 = 16
 const COST_AT: i32 = 17
 const COST_LATER: i32 = 18
+const FRAME_WORK: i32 = 19
 
 /** The window's frame times, the first `measured` of them this window. */
 const WINDOW = new Float64Array(AUTO_WINDOW_MAX)
@@ -264,14 +273,18 @@ const autoScale = (scale: f64, frameMs: f64, periodMs: f64): f64 => {
 }
 
 /**
- * Adds the last frame's work, `ms`, to the automatic scale's window, and its
+ * Adds the last frame's time, `ms`, to the automatic scale's window, and its
  * interval, `wallMs`, to the window's length, and once the window is full
- * moves the scale by the window's median work, to at most `top`.
+ * moves the scale by the window's median time, to at most `top`. A frame
+ * with no time is not counted, so every counted frame has its WINDOW slot.
  */
 const autoStep = (ms: f64, wallMs: f64, top: f64): void => {
+  if (!(ms > 0.0)) {
+    return
+  }
   const frames: f64 = STATE[AUTO_FRAMES] + 1.0
   STATE[AUTO_FRAMES] = frames
-  if (frames <= AUTO_SETTLE || !(ms > 0.0)) {
+  if (frames <= AUTO_SETTLE) {
     return
   }
   const sum: f64 = STATE[AUTO_SUM] + Math.max(wallMs, ms)
@@ -341,6 +354,9 @@ const frame = (alpha: f64): void => {
       ms = STATE[FRAME_MS] > 0.0 ? STATE[FRAME_MS] : frameTimeMs()
     }
     let work: f64 = STATE[COST_FULL] > 0.0 || STATE[FRAME_MS] > 0.0 ? ms : frameCpuMs()
+    if (STATE[FRAME_WORK] > 0.0) {
+      work = STATE[FRAME_WORK]
+    }
     if (stalled) {
       ms = STATE[STALL_MS]
       work = STATE[STALL_MS]
@@ -348,7 +364,8 @@ const frame = (alpha: f64): void => {
     if (STATE[AUTO] !== 0.0) {
       const top: f64 = autoTop(w, h)
       STATE[SCALE] = Math.min(STATE[SCALE], top)
-      autoStep(work, ms, top)
+      const steer: f64 = demoVsync() ? work : ms
+      autoStep(steer, ms, top)
     }
     const dt: f64 = Math.min(Math.max(ms / 1000.0, 0.0), DT_MAX)
     STATE[CLOCK] = STATE[CLOCK] + dt
@@ -530,6 +547,15 @@ export const main = (): i32 => {
         return 2
       }
       STATE[FRAME_MS] = v
+    } else if (flag === "--frame-work") {
+      const v: f64 = valueAfter(args, i)
+      if (!(v > 0.0 && v <= 1000.0)) {
+        console.error(
+          `--frame-work takes milliseconds, more than 0 up to 1000, not ${i + 1 < args.length ? args[i + 1] : "nothing"}`
+        )
+        return 2
+      }
+      STATE[FRAME_WORK] = v
     } else if (flag === "--frame-stall") {
       const text: string = i + 1 < args.length ? args[i + 1] : ""
       const slash: i32 = text.indexOf("/")

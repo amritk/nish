@@ -1269,22 +1269,27 @@ of `TERRAIN_PERIOD` (64) seconds, and holding the left button steers it.
   chain and suits the cap; `--style none` gives full colour.
 - **The automatic scale.** Unless `--scale` fixes it, the scale starts at
   1/2. Once a window's frames add up to 250 ms, it moves toward the
-  scale whose frame work takes 0.85 of the display's period (60 Hz when
-  the display reports none, or when the frame is timed by a flag). It
-  steers on `frameCpuMs()`, the loop's work a frame, not the interval
-  between frames, which under `--vsync` sits at the period whatever the
-  work and would hold a fast machine at 1/2. It moves by the square root
+  scale whose frame takes 0.85 of the display's period (60 Hz when
+  the display reports none, or when the frame is timed by a flag).
+  Without `--vsync` it steers on the interval between frames: on a
+  CPU-only host (lavapipe, llvmpipe) the style chain, the upload and the
+  present run on other threads, which `frameCpuMs()`, the loop thread's
+  time, leaves out, so steering on it would climb past the refresh. Under
+  `--vsync` it steers on `frameCpuMs()`, since there the interval sits at
+  the period whatever the work and would hold a fast machine at 1/2. It
+  moves by the square root
   of the aimed time over the window's median frame, since a frame's
   pixels grow as the scale's square, clamped to 0.5 and 1.41 a step. A
   median inside 0.7 to 1.1 of the period holds it, and the two frames
   after a move are not measured. The median, not the mean, keeps a few
   stalls in a window of fast frames from lowering it. Above the cap the
   scale changes nothing, so the controller stops at the cap's share
-  (1/2 on a 1920 by 1080 window). The hidden `--frame-ms`, `--frame-stall
-  MS/EVERY` and `--frame-cost FULL[/AT/LATER]` flags time frames by a
-  figure, so the controller's checks never depend on the runner's speed;
-  `--frame-cost` closes the loop, a frame costing FULL ms times the
-  share squared (LATER from frame AT on). `+` and `-` step the scale by
+  (1/2 on a 1920 by 1080 window). The hidden `--frame-ms`, `--frame-work`,
+  `--frame-stall MS/EVERY` and `--frame-cost FULL[/AT/LATER]` flags time
+  frames by a figure, so the controller's checks never depend on the
+  runner's speed; `--frame-work` times the work apart from the interval,
+  and `--frame-cost` closes the loop, a frame costing FULL ms times the
+  drawn share squared (LATER from frame AT on). `+` and `-` step the scale by
   1/8 and turn the automatic scale off.
 - **The same bits everywhere.** Every value is an f64 computed in one
   order. The renderer answers one hash on any thread count, and the C twin
@@ -1359,7 +1364,7 @@ of `TERRAIN_PERIOD` (64) seconds, and holding the left button steers it.
       the grid misses by 13 in 1 cell). Measured on lavapipe; at `--time`
       39.5 and 40.2 inks of 144 to 272 pixels fell to 16 to 64, which is
       why the set holds only inks of 100 or more;
-    - malformed `--scale`, `--frame-ms`, `--frame-stall` and `--frame-cost`
+    - malformed `--scale`, `--frame-ms`, `--frame-work`, `--frame-stall` and `--frame-cost`
       values, each bound on each side and each flag with no value, each of
       which must exit 2;
     - the automatic scale over 120 frames at 64x36, each case's end scale,
@@ -1369,13 +1374,17 @@ of `TERRAIN_PERIOD` (64) seconds, and holding the left button steers it.
       lowers it (3). In closed loop, a frame of 40 ms a full share settles
       at 38/64 in one move, and one that slows to 80 ms at frame 60 settles
       at 27/64 in two. A 1920 by 1080 run of 10 ms frames holds at the
-      cap's 32/64 and never moves. Builds that move it inside the band,
-      step it the wrong way, step it linearly (45/64 in 5 moves, and 23/64
-      in 6 after the slowdown), read the window's mean or drop the cap's
-      clamp (one move past the cap) must each fail the case they break.
-      The `--vsync` case, where the interval sits at the period while the
-      work is short, has no check: an offscreen run has no display to wait
-      on, so it is untested;
+      cap's 32/64 and never moves, and a 3840 by 2160 run of 16 ms frames
+      starts at the cap's 16/64 and never moves. With `--frame-work`
+      timing the work apart from the interval, 40 ms intervals of 2 ms work
+      lower it to 8/64 (3) without `--vsync`, and 16 ms intervals of 5 ms
+      work raise it to 64/64 (3) under `--vsync`, which the steering reads
+      offscreen too. Builds that move it inside the band, step it the wrong
+      way, step it linearly (45/64 in 5 moves, and 23/64 in 6 after the
+      slowdown), read the window's mean, drop the window's clamp to the cap
+      (one move past the cap) or the frame's (one move down to it), steer on
+      the work without vsync or on the larger of interval and work under it
+      must each fail the case they break;
     - 300 frames at 64x36, which must leave no arena bytes behind and
       hold at most 10,240 a draw, and a build whose frame grows a string,
       which must hold more (12,340).

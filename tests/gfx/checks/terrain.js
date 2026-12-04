@@ -19,9 +19,13 @@
 // closed-loop --frame-cost so no check depends on the runner's speed, holds
 // at 16 ms, lowers at 40 ms, raises at 5 ms, rides out a stall every 7th
 // frame, settles where a frame's cost meets the period, follows a mid-run
-// slowdown, and never moves past the 960x540 cap; builds that move it inside
-// the band, step it the wrong way or linearly, read the window's mean or drop
-// the cap's clamp miss those. A run leaves no arena bytes behind a frame, and
+// slowdown, and never moves past the 960x540 cap; with --frame-work timing
+// the work apart from the interval, it steers on the interval without
+// --vsync (40 ms intervals of 2 ms work lower it) and on the work under it
+// (16 ms intervals of 5 ms work raise it). Builds that move it inside the
+// band, step it the wrong way or linearly, read the window's mean, drop
+// either of the cap's clamps or steer on the wrong time miss those. A run
+// leaves no arena bytes behind a frame, and
 // a build whose frame keeps a string holds more a draw.
 // Each check reads the program's printed lines and exit status, never a
 // tool's message. docs/security/gfx.md cites each check by its exact name.
@@ -153,7 +157,8 @@ const LOOK_MUTANTS = [
 ]
 
 // Each refused before the GPU opens: each bound docs/security/gfx.md lists
-// for --scale (an eighth up to 1), --frame-ms (more than 0 up to 1000),
+// for --scale (an eighth up to 1), --frame-ms and --frame-work (more than 0
+// up to 1000),
 // --frame-stall (MS more than 0 up to 1000, EVERY a whole 2 to 1000) and
 // --frame-cost (FULL and LATER more than 0 up to 1000, AT a whole 1 to
 // 100000), on both sides, and each flag with no value.
@@ -168,6 +173,10 @@ const BAD_FLAGS = [
   ["--frame-ms", "1001"],
   ["--frame-ms", "NaN"],
   ["--frame-ms"],
+  ["--frame-work", "0"],
+  ["--frame-work", "1001"],
+  ["--frame-work", "NaN"],
+  ["--frame-work"],
   ["--frame-stall", "5"],
   ["--frame-stall", "5/1"],
   ["--frame-stall", "5/2.5"],
@@ -190,8 +199,10 @@ const BAD_FLAGS = [
 // assumes; the scale starts at 32 64ths and the output's last line is
 // `scale S, least L, moves M`, M the times it changed. --frame-ms times every
 // frame alike; --frame-cost closes the loop, a frame costing FULL ms times
-// the share squared (its pixels), LATER from frame AT on: a smooth scale
-// settles in a move or two and does not hunt.
+// the drawn share squared (its pixels), LATER from frame AT on: a smooth
+// scale settles in a move or two and does not hunt. --frame-work times the
+// work apart from the interval, as a CPU-only host's frame (the chain, upload
+// and present on other threads) or a vsync-held one does.
 const AUTO_RUN = ["--offscreen", "--size", "64x36", "--frames", "120", "--bench", "0"]
 const CAP_RUN = ["--offscreen", "--size", "1920x1080", "--frames", "40", "--bench", "0", "--style", "none"]
 const AUTO_CASES = [
@@ -229,6 +240,33 @@ const AUTO_CASES = [
     "1920x1080 frames of 10 ms hold the scale at the 960x540 cap's 32 64ths and never move it",
     [...CAP_RUN, "--frame-ms", "10"],
     { scale: 32, least: 32, moves: 0 },
+  ],
+  [
+    "40 ms intervals of 2 ms work without vsync lower the scale to 8 64ths",
+    [...AUTO_RUN, "--frame-ms", "40", "--frame-work", "2"],
+    { scale: 8, least: 8, moves: 3 },
+  ],
+  [
+    "16 ms intervals of 5 ms work under --vsync raise the scale to 64 64ths",
+    [...AUTO_RUN, "--vsync", "--frame-ms", "16", "--frame-work", "5"],
+    { scale: 64, least: 32, moves: 3 },
+  ],
+  [
+    "3840x2160 frames of 16 ms start at the 960x540 cap's 16 64ths and never move it",
+    [
+      "--offscreen",
+      "--size",
+      "3840x2160",
+      "--frames",
+      "40",
+      "--bench",
+      "0",
+      "--style",
+      "none",
+      "--frame-ms",
+      "16",
+    ],
+    { scale: 16, least: 16, moves: 0 },
   ],
 ]
 
@@ -277,6 +315,26 @@ const AUTO_MUTANTS = [
       "const next: f64 = autoScale(STATE[SCALE], typical, 1000.0 / hz)",
     ],
     6,
+  ],
+  // The frame's clamp: without it a window past twice the cap starts above
+  // its top and the window's clamp moves it once.
+  [
+    "no clamp to the cap's share before a frame",
+    ["      STATE[SCALE] = Math.min(STATE[SCALE], top)\n", ""],
+    9,
+  ],
+  // Without vsync the work leaves out what other threads spend on the frame.
+  [
+    "a scale steered on the work without vsync",
+    ["const steer: f64 = demoVsync() ? work : ms", "const steer: f64 = work"],
+    7,
+  ],
+  // Under vsync the interval is the refresh however light the work, so the
+  // larger of the two is the interval there.
+  [
+    "a scale steered on the larger of the interval and the work under vsync",
+    ["const steer: f64 = demoVsync() ? work : ms", "const steer: f64 = Math.max(ms, work)"],
+    8,
   ],
 ]
 
@@ -633,13 +691,13 @@ export default (harness) => {
   if (built.status !== 0) {
     return
   }
-  // A malformed --scale, --frame-ms, --frame-stall or --frame-cost is refused before the GPU opens.
+  // A malformed --scale, --frame-ms, --frame-work, --frame-stall or --frame-cost is refused before the GPU opens.
   const refusals = BAD_FLAGS.map((argv) => [argv, spawnSync(exe, argv, { encoding: "utf8", timeout: 60000 })])
   const accepted = refusals.filter(
     ([, ran]) => !(ran.status === 2 && ran.stdout === "" && ran.stderr.trim().split("\n").length === 1)
   )
   check(
-    "gfx: a malformed --scale, --frame-ms, --frame-stall or --frame-cost value of examples/gfx/demos/terrain.ts (below its least or past its top on each side, NaN, missing, too few parts or a fraction for a count) exits 2 with one line on stderr and nothing on stdout",
+    "gfx: a malformed --scale, --frame-ms, --frame-work, --frame-stall or --frame-cost value of examples/gfx/demos/terrain.ts (below its least or past its top on each side, NaN, missing, too few parts or a fraction for a count) exits 2 with one line on stderr and nothing on stdout",
     accepted.length === 0,
     accepted.map(([argv, ran]) => `${argv.join(" ")}: ${shown(ran)}`).join("\n")
   )
@@ -731,7 +789,7 @@ export default (harness) => {
     )
   })
 
-  // The automatic scale, by --frame-ms and --frame-cost, and its mutants.
+  // The automatic scale, by --frame-ms, --frame-work and --frame-cost, and its mutants.
   const sameScale = (got, want) =>
     got !== null && got.scale === want.scale && got.least === want.least && got.moves === want.moves
   for (const [name, args, wantScale] of AUTO_CASES) {

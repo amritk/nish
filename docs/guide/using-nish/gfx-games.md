@@ -664,10 +664,16 @@ that share.
 | `--scale S` | A fixed scale, 0.125 to 1. |
 | `--grid` | As in `styles.ts`, print the last frame as a 16 by 9 grid (offscreen only). |
 
-Three more flags time frames for a test instead of measuring them:
-`--frame-ms MS` times every frame at MS, `--frame-stall MS/EVERY` makes
-every EVERY-th frame take MS, and `--frame-cost FULL[/AT/LATER]` times a
-frame at FULL ms times the scale squared, LATER from frame AT on. A bad value
+Without `--vsync` the automatic scale steers on the interval between
+frames, which holds the work other threads do for a frame (on a CPU-only
+host the style chain, upload and present run there); under `--vsync` the
+interval is the refresh, so it steers on `frameCpuMs()`, the loop's own
+work. Four more flags time frames for a test instead of measuring them:
+`--frame-ms MS` times every frame at MS, `--frame-work MS` times its work
+apart from its interval, `--frame-stall MS/EVERY` makes every EVERY-th
+frame take MS, and `--frame-cost FULL[/AT/LATER]` times a frame at FULL ms
+times the share it draws squared (the scale, or less where the framebuffer's
+960 by 540 cap is reached first), LATER from frame AT on. A bad value
 of any of these flags prints one line to stderr and exits 2. After a
 `--bench` run the demo prints `scale S, least L, moves M`: the scale it ended
 at and the least it drew at, in 64ths, and how many times it changed. With
