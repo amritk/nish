@@ -661,15 +661,16 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * **13,632 bytes** on 2026-12-02 with clang 18.1.3 on linux-x64, 13,638 before, once
  * `nr_decode` drops its ring-index range test, which the layout makes unreachable
  * (NURING-54): `nr_decode` -6. The budget is unchanged, leaving 192.
- * **15,164 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 13,624 on `main` before,
+ * **15,209 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 13,669 on `main` before,
  * once a ring receive of at least 1,024 bytes into an empty queue stays in the ring's
- * buffer as a view that `netRead` copies from once (NURING-61; 13,824 to 15,360):
+ * buffer as a view that `netRead` copies from once (NURING-62; 13,824 to 15,360):
  * `nr_view_receive` 350, `nr_read_views` 267, `nr_views_spill` 212, `nr_view_drop` 139
  * and `nr_views_drop` 38; `nr_pump` +183, the DATA dispatch's view branch; `nr_poll_wait`
  * +116, the spill before a wait; `nish_net_read` +66, `nish_poll_ctl` +62,
  * `nish_net_close` +57 and `nish_net_shutdown` +44, mostly `nr_touch` inlined (its own
  * copy -41); `nr_rbuf_take` +40; and `nr_bits` +7. (`main` was 13,632 above less 8 from
- * #2705's `pollWaitBatch` change.) The budget is the next 256-byte boundary, leaving 196.
+ * #2705's `pollWaitBatch` change and plus 45 from #2742's parked receives.) The budget is
+ * the next 256-byte boundary, leaving 151.
  */
 const NET_TEXT_BUDGET = 15360
 /**
@@ -1024,13 +1025,22 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * release reads one field: `ur_service` +42, the cap computed at the accept;
  * `ur_make_ring` +10, its first value; `nish_uring_close` +4; `ur_release` -31, the cap
  * it no longer computes. Raised to the next 256-byte boundary, leaving 251.
- * **11,004 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 10,757 on `main` before,
+ * **11,164 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 10,757 before, once a
+ * recv that ends with -ENOBUFS is parked on its ring's FIFO and each wait wakes at most
+ * as many of the oldest as the ring has buffers free, with one single-shot recv each
+ * (NURING-61; 11,008 to 11,264): `nish_uring_wait` +295, the free-buffer count over the
+ * CQ, the unpark loop and the single-shot recv inlined in it; `ur_park` +95, the push onto
+ * the FIFO; `nish_uring_stats` +53, the -ENOBUFS count, the queues' lengths summed over the
+ * rings and the longest's peak; `ur_make_ring` +7; `ur_arm` -31 and `ur_service` -12, the
+ * re-arm-all path they no longer take. It stays in this unit, where the rings live.
+ * **11,418 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 11,164 on `main` before,
  * once a DATA event's buffer may be kept past the next wait for `netRead` to copy from
- * in place (NURING-61): `nish_uring_keep` 97 and `nish_uring_give` 53; `nish_uring_wait`
- * +85, a kept buffer skipped when the lent ring is recycled; `ur_service` +12. The
- * budget is unchanged, leaving 4: the next addition to this file measures and raises it.
+ * in place (NURING-62): `nish_uring_keep` 97 and `nish_uring_give` 53; `nish_uring_wait`
+ * +95, a kept buffer skipped when the lent ring is recycled and counted taken by
+ * `ur_free_bufs` (+6), inlined in it; `ur_service` +9. Raised to the next 256-byte
+ * boundary, leaving 102.
  */
-const RUNTIME_URING_TEXT_BUDGET = 11008
+const RUNTIME_URING_TEXT_BUDGET = 11520
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-region.c`
  * -- the regions of docs/wp46-long-running-memory.md (stage 1, the runtime): the handle

@@ -21880,7 +21880,8 @@ if (dealtHere("runtimeChecks")) {
         ["taskrun", "a burst of 100 queued on one ring is taken by one wait, entering again while IORING_SQ_TASKRUN is up"],
         ["taskrun1", "the same burst with taskrun_worth 1, entering again while any entry reaps a completion, is taken by one wait too"],
         ["overflow", "a CQ of 8 under 256 clients overflows and is drained"],
-        ["nobufs", "a recv that runs out of provided buffers is re-armed, not closed"],
+        ["nobufs", "a recv that runs out of provided buffers is parked and woken again, not closed"],
+        ["parked", "a recv out of buffers is parked on a FIFO, each wait wakes at most as many as the ring has buffers free, oldest first, with each connection's bytes in order, and a slot closed and reused while parked stays on it once (NURING-61)"],
         ["short", "an 8 MiB send the kernel takes short arrives whole and in order"],
         ["reset", "a send the peer resets fails once as SEND_FAILED, and its record is freed once"],
         ["coalesce", "a head+body response and three back-to-back writes each leave as one SEND (NURING-40)"],
@@ -21889,8 +21890,8 @@ if (dealtHere("runtimeChecks")) {
         ["shutpool", "1,000 one-byte writes, each behind a repeated shutdown, hold at most five pool buffers (NURING-43)"],
         ["bigsend", "steady 64 KiB responses leave as one SEND per chained pool buffer and allocate nothing after a warm-up, a shutdown's included (NURING-51)"],
         ["netwrite", "netWrite2 through runtime-net.c's ring slots, and three back-to-back netWrites, each leave as one SEND (NURING-40)"],
-        ["keep", "a ring refuses a keep of a place its wait did not lend, keeps at most half its buffers out past later waits, their bytes intact, and receives into all again once they are given back (NURING-61)"],
-        ["netviews", "runtime-net.c reads receives of 1,024 bytes or more in place, in order across 7-byte reads and behind a short receive, and a pollWait, a close, a listener's close and a 4 MiB stream leave no buffer kept past its due (NURING-61)"],
+        ["keep", "a ring refuses a keep of a place its wait did not lend, keeps at most half its buffers out past later waits, their bytes intact, and receives into all again once they are given back (NURING-62)"],
+        ["netviews", "runtime-net.c reads receives of 1,024 bytes or more in place, in order across 7-byte reads and behind a short receive, and a pollWait, a close, a listener's close and a 4 MiB stream leave no buffer kept past its due (NURING-62)"],
       ]
       for (const [mode, what] of cc.status === 0 ? modes : []) {
         const run = spawnSync(exe, [mode], { encoding: "utf8", timeout: 180_000 })
@@ -21900,7 +21901,7 @@ if (dealtHere("runtimeChecks")) {
         }
         check(`uring: runtime-uring.c ${mode}: ${what}`, run.status === 0, `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}`)
       }
-      // NURING-61's view cap: the same harness and runtime-net.c built with
+      // NURING-62's view cap: the same harness and runtime-net.c built with
       // NR_VIEWS 4, so a few receives fill a set's views and the next must be
       // copied (uring-test.c, `viewcap`).
       {
@@ -21916,7 +21917,7 @@ if (dealtHere("runtimeChecks")) {
           skip(`uring: runtime-net.c viewcap: ${run.stdout.trim()}`)
         } else if (run) {
           check(
-            "uring: runtime-net.c viewcap: a set built with NR_VIEWS 4 fills its four views, copies the receives after them, never keeps more than four buffers, and reads every byte in order (NURING-61)",
+            "uring: runtime-net.c viewcap: a set built with NR_VIEWS 4 fills its four views, copies the receives after them, never keeps more than four buffers, and reads every byte in order (NURING-62)",
             run.status === 0,
             `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}`
           )
@@ -39920,16 +39921,17 @@ server.on("exit", (code, sig) => {
       } else {
         const line = (why, run = on) => {
           const m = new RegExp(
-            `^uring-stats ${why} port=\\d+ sends=(\\d+) pool_new=(\\d+) pool_held=(\\d+) pool_cached=(\\d+) live=(\\d+) slots=(\\d+) enters=(\\d+) windows=(\\d+) window_waits=(\\d+)$`,
+            `^uring-stats ${why} port=\\d+ sends=(\\d+) pool_new=(\\d+) pool_held=(\\d+) pool_cached=(\\d+) live=(\\d+) slots=(\\d+) enters=(\\d+) windows=(\\d+) window_waits=(\\d+) nobufs=(\\d+) parked=(\\d+) parked_peak=(\\d+) parked_rearms=(\\d+)$`,
             "m"
           ).exec(run?.err ?? "")
           return m === null ? null : m.slice(1).map(Number)
         }
         const sig = line("signal")
         const end = line("close")
-        // [sends, pool_new, pool_held, pool_cached, live, slots, enters, windows, window_waits]
+        // [sends, pool_new, pool_held, pool_cached, live, slots, enters, windows, window_waits,
+        //  nobufs, parked, parked_peak, parked_rearms]
         check(
-          "net_ring: NISH_URING_STATS=1 prints a ring set's sends, pool buffers, live slots, slots, enters and batch windows on SIGUSR1 and at the listener's close",
+          "net_ring: NISH_URING_STATS=1 prints a ring set's sends, pool buffers, live slots, slots, enters, batch windows and parked recvs on SIGUSR1 and at the listener's close",
           on !== null &&
             on.why === "exit 0" &&
             sig !== null &&
@@ -39947,7 +39949,11 @@ server.on("exit", (code, sig) => {
             sig[6] >= 1 &&
             end[6] >= sig[6] &&
             end[7] >= sig[7] &&
-            end[8] >= sig[8],
+            end[8] >= sig[8] &&
+            end[9] >= sig[9] &&
+            end[10] <= end[11] &&
+            end[11] >= sig[11] &&
+            end[12] >= sig[12],
           on === null ? `does not compile and link\n${shown(b.c)}` : `${on.why}\nstdout: ${on.out}\nstderr: ${on.err}`
         )
         const off = drive("")
@@ -40246,7 +40252,7 @@ server.on("exit", (code, sig) => {
     if (tk !== null && tk.status === 2) {
       skip(`${tkName}: the kernel refused rings`)
     } else {
-      const lines = [...(tk?.stderr ?? "").matchAll(/^uring-stats signal port=\d+ .* enters=(\d+) windows=(\d+) window_waits=(\d+)$/gm)].map((m) =>
+      const lines = [...(tk?.stderr ?? "").matchAll(/^uring-stats signal port=\d+ .* enters=(\d+) windows=(\d+) window_waits=(\d+) /gm)].map((m) =>
         m.slice(1).map(Number)
       )
       const [a, b] = lines.length === 2 ? lines : [null, null]
@@ -40272,7 +40278,7 @@ server.on("exit", (code, sig) => {
     if (uf !== null && uf.status === 2) {
       skip(`${ufName}: the kernel refused rings`)
     } else {
-      const lines = [...(uf?.stderr ?? "").matchAll(/^uring-stats signal port=\d+ .* windows=(\d+) window_waits=(\d+)$/gm)].map((m) =>
+      const lines = [...(uf?.stderr ?? "").matchAll(/^uring-stats signal port=\d+ .* windows=(\d+) window_waits=(\d+) /gm)].map((m) =>
         m.slice(1).map(Number)
       )
       const [a, b] = lines.length === 2 ? lines : [null, null]
