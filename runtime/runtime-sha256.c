@@ -229,29 +229,29 @@ static NISH_SHA256_AVX2 __attribute__((noinline)) void nish_sha256_block_avx2(ch
                                                                               uint32_t *wk,
                                                                               const char *in) {
   const __m128i bswap = _mm_set_epi64x(0x0c0d0e0f08090a0bLL, 0x0405060700010203LL);
-  const __m128i *k = (const __m128i *)nish_sha256_k;
-  __m128i *out = (__m128i *)wk;
+#define NISH_SHA256_WK(n, x) /* W + K for rounds 4n .. 4n + 3, indexed by word */ \
+  _mm_storeu_si128((__m128i *)(wk + 4 * (n)), _mm_add_epi32(x, _mm_load_si128((const __m128i *)(nish_sha256_k + 4 * (n)))))
   __m128i x0 = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i *)in), bswap);
   __m128i x1 = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i *)(in + 16)), bswap);
   __m128i x2 = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i *)(in + 32)), bswap);
   __m128i x3 = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i *)(in + 48)), bswap);
-  _mm_storeu_si128(out, _mm_add_epi32(x0, _mm_load_si128(k)));
-  _mm_storeu_si128(out + 1, _mm_add_epi32(x1, _mm_load_si128(k + 1)));
-  _mm_storeu_si128(out + 2, _mm_add_epi32(x2, _mm_load_si128(k + 2)));
-  _mm_storeu_si128(out + 3, _mm_add_epi32(x3, _mm_load_si128(k + 3)));
+  NISH_SHA256_WK(0, x0);
+  NISH_SHA256_WK(1, x1);
+  NISH_SHA256_WK(2, x2);
+  NISH_SHA256_WK(3, x3);
   uint32_t *s = (uint32_t *)(void *)state;
   uint32_t a = s[0], b = s[1], c = s[2], d = s[3], e = s[4], f = s[5], g = s[6], h = s[7];
   uint32_t bc = b ^ c;
   for (int t = 0; t < 48; t += 16) {
     x0 = nish_sha256_next(x0, x1, x2, x3);
-    _mm_storeu_si128(out + t / 4 + 4, _mm_add_epi32(x0, _mm_load_si128(k + t / 4 + 4)));
+    NISH_SHA256_WK(t / 4 + 4, x0);
     x1 = nish_sha256_next(x1, x2, x3, x0);
-    _mm_storeu_si128(out + t / 4 + 5, _mm_add_epi32(x1, _mm_load_si128(k + t / 4 + 5)));
+    NISH_SHA256_WK(t / 4 + 5, x1);
     NISH_SHA256_ROUNDS8(t);
     x2 = nish_sha256_next(x2, x3, x0, x1);
-    _mm_storeu_si128(out + t / 4 + 6, _mm_add_epi32(x2, _mm_load_si128(k + t / 4 + 6)));
+    NISH_SHA256_WK(t / 4 + 6, x2);
     x3 = nish_sha256_next(x3, x0, x1, x2);
-    _mm_storeu_si128(out + t / 4 + 7, _mm_add_epi32(x3, _mm_load_si128(k + t / 4 + 7)));
+    NISH_SHA256_WK(t / 4 + 7, x3);
     NISH_SHA256_ROUNDS8(t + 8);
   }
   NISH_SHA256_ROUNDS8(48);
