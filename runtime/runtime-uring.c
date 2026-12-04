@@ -153,6 +153,7 @@ struct nish_uring_stats {
   int64_t parked_peak; /* the longest any ring's FIFO has been */
   int64_t parked_rearms; /* wakes of parked recvs, oldest first, within the free buffers;
                             * one that found the SQ full and parked again counts too */
+  int64_t taskrun_stale; /* enters for IORING_SQ_TASKRUN that found no task work (`ur_due`) */
 };
 
 struct nish_uring_set;
@@ -406,6 +407,9 @@ struct ur_ring {
   size_t ring_len, sqes_len;
   uint32_t sq_entries, sq_local_tail, to_submit;
   int64_t enters; /* io_uring_enter calls, for the stats' `enters` */
+  /* When an enter for IORING_SQ_TASKRUN last found the flag stale, or 0
+   * (`ur_due`). */
+  int64_t stale_ms;
   struct ur_buf *br;
   uint8_t *bufs;
   size_t br_len, bufs_len;
@@ -510,6 +514,11 @@ static int ur_errno(long rc) { return rc < 0 ? -errno : (int)rc; }
  * MADV_POPULATE_WRITE does, or ENOMEM. */
 #ifndef UR_SYS_MADVISE
 #define UR_SYS_MADVISE(p, len, advice) madvise(p, len, advice)
+#endif
+/* The ring's IORING_SQ flags; uring-test.c raises IORING_SQ_TASKRUN with no
+ * task work behind it, as the kernel's race leaves it (`ur_due`). */
+#ifndef UR_SQ_FLAGS
+#define UR_SQ_FLAGS(r) __atomic_load_n((r)->sq_flags, __ATOMIC_ACQUIRE)
 #endif
 
 static int ur_setup(uint32_t entries, struct ur_params *p) { return ur_errno(UR_SYS_SETUP(entries, p)); }
@@ -1425,6 +1434,7 @@ static int ur_reap(struct nish_uring_set *s, int ri, struct nish_uring_event *ev
   struct ur_ring *r = s->rings[ri];
   int n = 0;
   uint32_t head = *r->cq_head;
+  if (head != __atomic_load_n(r->cq_tail, __ATOMIC_ACQUIRE)) r->stale_ms = 0;
   for (;;) {
     uint32_t tail = __atomic_load_n(r->cq_tail, __ATOMIC_ACQUIRE);
     if (head == tail || n >= cap) break;
@@ -1437,6 +1447,30 @@ static int ur_reap(struct nish_uring_set *s, int ri, struct nish_uring_event *ev
   }
   return n;
 }
+
+/* The longest sleep on a set: the kernel's eventfd signal can be lost
+ * (NURING-8), so the timer is what wakes a sleeper to service a ring the
+ * kernel flagged. 10 ms bounds a lost wake's delay; idle, it costs a set 100
+ * wakes a second. */
+#define UR_SLEEP_MAX_MS 10
+
+/* The flags that ask for an enter now: deferred task work for one of the
+ * ring's completions to post (IORING_SQ_TASKRUN) or completions the CQ had no
+ * room for (IORING_SQ_CQ_OVERFLOW). Its eventfd may say nothing of either.
+ * The kernel can leave TASKRUN up with no task work: `io_req_local_work_add`
+ * queues the work and only then raises the flag, so the enter that runs the
+ * work can lower the flag between the two, and an enter that finds no work
+ * never lowers it again. A TASKRUN that an enter found stale (it reaped
+ * nothing, and the flag stayed up) asks again only UR_SLEEP_MAX_MS later,
+ * the bound on a lost wake, or after a completion: taken as work at once, it
+ * held a wait at an enter a pass until real work came (NURING-63). */
+static uint32_t ur_due(const struct ur_ring *r) {
+  uint32_t f = UR_SQ_FLAGS(r) & (UR_SQ_TASKRUN | UR_SQ_CQ_OVERFLOW);
+  if ((f & UR_SQ_TASKRUN) && r->stale_ms && ur_now_ms() - r->stale_ms < UR_SLEEP_MAX_MS) f &= ~UR_SQ_TASKRUN;
+  return f;
+}
+
+static int ur_flagged(const struct ur_ring *r) { return ur_due(r) != 0; }
 
 /* Task-work entries a service makes after the first while they keep paying:
  * one after which fewer than the set's `taskrun_worth` completions were
@@ -1468,9 +1502,17 @@ static int ur_service(struct nish_uring_set *s, int ri, struct nish_uring_event 
     n += ur_reap(s, ri, ev + n, cap - n);
     int rc = ur_flush(r);
     if (n >= cap) break;
-    if (entered && *r->cq_head - mark < s->taskrun_worth) break;
-    uint32_t flags = __atomic_load_n(r->sq_flags, __ATOMIC_ACQUIRE);
-    if (flags & (UR_SQ_TASKRUN | UR_SQ_CQ_OVERFLOW)) {
+    uint32_t up = UR_SQ_FLAGS(r);
+    if (!(up & UR_SQ_TASKRUN)) r->stale_ms = 0;
+    if (entered && *r->cq_head - mark < s->taskrun_worth) {
+      if (*r->cq_head == mark && (up & UR_SQ_TASKRUN)) {
+        r->stale_ms = ur_now_ms();
+        s->stats.taskrun_stale++;
+      }
+      break;
+    }
+    uint32_t flags = ur_due(r);
+    if (flags) {
       entered++;
       mark = *r->cq_head;
       if (flags & UR_SQ_TASKRUN) s->stats.taskrun_reentries++;
@@ -1584,13 +1626,6 @@ int32_t nish_uring_add_listener(struct nish_uring_set *s, int32_t fd) {
   return 0;
 }
 
-/* Whether the kernel holds work for one of the ring's completions to post:
- * deferred task work (IORING_SQ_TASKRUN) or completions the CQ had no room
- * for (IORING_SQ_CQ_OVERFLOW). Its eventfd may say nothing of either. */
-static int ur_flagged(const struct ur_ring *r) {
-  return (__atomic_load_n(r->sq_flags, __ATOMIC_ACQUIRE) & (UR_SQ_TASKRUN | UR_SQ_CQ_OVERFLOW)) != 0;
-}
-
 /* Whether servicing the ring could do anything: completions to reap, work
  * the kernel flagged (every ring has TASKRUN_FLAG, so deferred task work
  * shows here), or submissions and marked sends to hand over. A ring with none
@@ -1598,12 +1633,6 @@ static int ur_flagged(const struct ur_ring *r) {
 static int ur_has_work(const struct ur_ring *r) {
   return r->to_submit || r->nmarked || ur_flagged(r) || *r->cq_head != __atomic_load_n(r->cq_tail, __ATOMIC_ACQUIRE);
 }
-
-/* The longest sleep on a set: the kernel's eventfd signal can be lost
- * (NURING-8), so the timer is what wakes a sleeper to service a ring the
- * kernel flagged. 10 ms bounds a lost wake's delay; idle, it costs a set 100
- * wakes a second. */
-#define UR_SLEEP_MAX_MS 10
 
 /* The longest a busy set of several rings sleeps in its first ring, whose
  * enter the other rings' completions do not end (`nish_uring_wait_direct`). */
@@ -1616,20 +1645,26 @@ static int ur_has_work(const struct ur_ring *r) {
  * that every ring has room for again. A parked recv counts as work: with the
  * CQ empty and nothing lent every buffer is free, so the next wait re-arms
  * at least one (NURING-61). Otherwise answers `timeout_ms` cut to
- * UR_SLEEP_MAX_MS. Submissions the kernel refused, and what waits on them, are
+ * UR_SLEEP_MAX_MS, and to what is left of it since an enter found a ring's
+ * TASKRUN stale, so that ring is entered again within the bound (`ur_due`,
+ * NURING-63). Submissions the kernel refused, and what waits on them, are
  * retried after that bound, not at once, so a refusal that persists does not
  * spin the caller. */
 int32_t nish_uring_sleep_ms(const struct nish_uring_set *s, int32_t timeout_ms) {
   int room = 1, parked = 0;
+  int32_t bound = UR_SLEEP_MAX_MS;
   for (int ri = 0; ri < s->nused; ri++) {
     const struct ur_ring *r = s->rings[ri];
     if (ur_flagged(r) || *r->cq_head != __atomic_load_n(r->cq_tail, __ATOMIC_ACQUIRE)) return 0;
     if (r->nmarked) return 0;
     if (r->to_submit) room = 0;
     if (r->nparked) parked = 1;
+    if (r->stale_ms && (UR_SQ_FLAGS(r) & UR_SQ_TASKRUN)) {
+      int64_t left = r->stale_ms + UR_SLEEP_MAX_MS - ur_now_ms();
+      if (left < bound) bound = left < 0 ? 0 : (int32_t)left;
+    }
   }
   if (s->nlent || (room && (parked || s->stalled_sends))) return 0;
-  int32_t bound = UR_SLEEP_MAX_MS;
   if (s->accept_paused) {
     int64_t left = s->resume_ms - ur_now_ms();
     if (left <= 0) return 0;
@@ -1646,7 +1681,7 @@ int32_t nish_uring_sleep_ms(const struct nish_uring_set *s, int32_t timeout_ms) 
  * list, which user space cannot see: while the ring flags one, no buffer is
  * counted free. */
 static uint32_t ur_free_bufs(const struct nish_uring_set *s, const struct ur_ring *r) {
-  if (__atomic_load_n(r->sq_flags, __ATOMIC_ACQUIRE) & UR_SQ_CQ_OVERFLOW) return 0;
+  if (UR_SQ_FLAGS(r) & UR_SQ_CQ_OVERFLOW) return 0;
   uint32_t tail = __atomic_load_n(r->cq_tail, __ATOMIC_ACQUIRE), taken = 0;
   for (uint32_t h = *r->cq_head; h != tail && taken < s->buf_count; h++)
     if (r->cqes[h & *r->cq_mask].flags & UR_CQE_F_BUFFER) taken++;

@@ -327,7 +327,7 @@ void nish_uring_destroy(struct nish_uring_set *s);
 struct nish_uring_stats {
   int64_t rings, live, accepting, slots, taskrun_reentries, overflow_drains, nobufs_rearms, send_requeues;
   int64_t accept_errors, accept_pauses, bound_violations, max_accepting_rings, direct_waits, sends;
-  int64_t pool_new, pool_held, pool_cached, enters, parked, parked_peak, parked_rearms;
+  int64_t pool_new, pool_held, pool_cached, enters, parked, parked_peak, parked_rearms, taskrun_stale;
 };
 void nish_uring_stats(const struct nish_uring_set *s, struct nish_uring_stats *st);
 
@@ -711,11 +711,13 @@ static void nr_stats_print(const struct nr_set *S, const char *why) {
   nish_uring_stats(S->u, &st);
   dprintf(2,
           "uring-stats %s port=%d sends=%lld pool_new=%lld pool_held=%lld pool_cached=%lld live=%lld slots=%lld "
-          "enters=%lld windows=%lld window_waits=%lld nobufs=%lld parked=%lld parked_peak=%lld parked_rearms=%lld\n",
+          "enters=%lld windows=%lld window_waits=%lld nobufs=%lld parked=%lld parked_peak=%lld parked_rearms=%lld "
+          "taskrun_stale=%lld\n",
           why, (int)S->port, (long long)st.sends, (long long)st.pool_new, (long long)st.pool_held,
           (long long)st.pool_cached, (long long)st.live, (long long)st.slots, (long long)st.enters,
           (long long)S->windows, (long long)S->window_waits, (long long)st.nobufs_rearms,
-          (long long)st.parked, (long long)st.parked_peak, (long long)st.parked_rearms);
+          (long long)st.parked, (long long)st.parked_peak, (long long)st.parked_rearms,
+          (long long)st.taskrun_stale);
 }
 
 static void nr_pump_all(void) {

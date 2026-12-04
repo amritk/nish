@@ -1037,8 +1037,14 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * `MADV_POPULATE_WRITE` over a page-aligned range; `ur_top_up` +13 and
  * `nish_uring_open` +8, the count of rings in use kept beside the count made. Raised to
  * the next 256-byte boundary, leaving 4.
+ * **11,843 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 11,516 before, once an
+ * enter that finds IORING_SQ_TASKRUN stale holds the ring off it for the NURING-8 bound
+ * (NURING-63; 11,520 to 12,032): `nish_uring_sleep_ms` +147, the bound cut to what is
+ * left of it since the stale mark; `ur_service` +106, the mark set, cleared and counted;
+ * `ur_due` 63 and `ur_flagged` 17, the flags with a fresh stale TASKRUN dropped, now out
+ * of line; `nish_uring_wait` -6. Raised to the next 256-byte boundary, leaving 189.
  */
-const RUNTIME_URING_TEXT_BUDGET = 11520
+const RUNTIME_URING_TEXT_BUDGET = 12032
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-region.c`
  * -- the regions of docs/wp46-long-running-memory.md (stage 1, the runtime): the handle
