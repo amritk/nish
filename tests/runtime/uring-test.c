@@ -131,9 +131,13 @@ extern void *__libc_calloc(size_t k, size_t n);
 extern void *__libc_realloc(void *p, size_t n);
 static volatile int ut_counting;
 static volatile long ut_allocs;
-/* `netreserve` refuses every calloc while `ut_calloc_fails` is set, and
- * keeps the callocs made while `ut_calloc_keeps` is set, up to eight. */
-static volatile int ut_calloc_fails, ut_calloc_keeps, ut_ncallocs;
+/* `netreserve` refuses, while `ut_calloc_refuse` is set, every calloc of
+ * that many elements whose size is none of a ring's slot arrays' (a
+ * connection table), counting them in `ut_refused`, so a ring is still made
+ * and only its table fails; and it keeps the callocs made while
+ * `ut_calloc_keeps` is set, up to eight. */
+static volatile int ut_calloc_keeps, ut_ncallocs, ut_refused;
+static volatile size_t ut_calloc_refuse, ut_ring_sizes[3];
 static void *ut_calloc_at[8];
 static size_t ut_calloc_len[8];
 void *malloc(size_t n) {
@@ -142,7 +146,11 @@ void *malloc(size_t n) {
 }
 void *calloc(size_t k, size_t n) {
   if (ut_counting) ut_allocs++;
-  if (ut_calloc_fails) return NULL;
+  if (ut_calloc_refuse && k == ut_calloc_refuse && n != ut_ring_sizes[0] && n != ut_ring_sizes[1] &&
+      n != ut_ring_sizes[2]) {
+    ut_refused++;
+    return NULL;
+  }
   void *p = __libc_calloc(k, n);
   if (ut_calloc_keeps && p && ut_ncallocs < 8) {
     ut_calloc_at[ut_ncallocs] = p;
@@ -1447,6 +1455,39 @@ static int reserve(void) {
   if (nish_uring_reserve(s, 9) != -ENOSPC || s->nrings != 1)
     return fail("a reserve past rings_max * slots was not -ENOSPC with nothing made");
   if (nish_uring_reserve(s, 0) != 1 || s->nrings != 1) return fail("a reserve of 0 made a ring");
+
+  /* A prefault's errno other than EINVAL is the answer, and the ring the
+   * reserve made before it stays: 4 connections make a second ring, then
+   * the first ring's prefault fails. */
+  madvise_errno = ENOMEM;
+  rc = nish_uring_reserve(s, 4);
+  madvise_errno = 0;
+  if (rc != -ENOMEM || s->nrings != 2) {
+    fprintf(stderr, "uring-test: reserve(4) with madvise ENOMEM answered %d with %d rings\n", rc, s->nrings);
+    return fail("a prefault answered ENOMEM was not -ENOMEM with the ring it made kept");
+  }
+
+  /* Under --sandbox a ring comes from the premade pool: a pool of one ring
+   * and a reserve wanting two more takes that ring, then answers -ENOSPC,
+   * within rings_max, and the ring it took stays. */
+  struct ur_ring *pr;
+  struct ur_sizes z = {s->slots, s->buf_count, s->buf_size, s->sq_entries, s->cq_entries};
+  if (ur_make_ring(&z, 0, &pr) < 0) return fail("a ring for the pool");
+  int made = ur_pool.made, pn = ur_pool.n, pnext = ur_pool.next;
+  ur_pool.made = 1;
+  ur_pool.n = 1;
+  ur_pool.next = 0;
+  ur_pool.rings[0] = pr;
+  rc = nish_uring_reserve(s, 8);
+  ur_pool.made = made;
+  ur_pool.n = pn;
+  ur_pool.next = pnext;
+  if (ur_pool.rings[0]) return fail("a reserve under a pool of one ring did not take it");
+  if (rc != -ENOSPC || s->nrings != 3 || s->rings[2] != pr) {
+    fprintf(stderr, "uring-test: reserve(8) under a pool of one ring answered %d with %d rings\n", rc, s->nrings);
+    return fail("a reserve past a pool of one ring was not -ENOSPC with the pool's ring kept");
+  }
+
   rc = nish_uring_reserve(s, 6);
   if (rc != 3 || s->nrings != 3 || s->nused != 1) {
     fprintf(stderr, "uring-test: reserve(6) answered %d with %d rings, %d used\n", rc, s->nrings, s->nused);
@@ -1460,28 +1501,11 @@ static int reserve(void) {
   if (nish_uring_reserve(s, 4) != 3 || s->nrings != 3) return fail("a smaller reserve after a larger one changed the set");
 
   /* A kernel without MADV_POPULATE_WRITE answers EINVAL: the rings stand and
-   * fault in at first use. Any other errno is the answer, and the rings made
-   * are kept. */
+   * fault in at first use. */
   madvise_errno = EINVAL;
   rc = nish_uring_reserve(s, 6);
   madvise_errno = 0;
   if (rc != 3 || s->nrings != 3) return fail("a prefault answered EINVAL failed the reserve");
-  madvise_errno = ENOMEM;
-  rc = nish_uring_reserve(s, 6);
-  madvise_errno = 0;
-  if (rc != -ENOMEM || s->nrings != 3) return fail("a prefault answered ENOMEM was not -ENOMEM with the rings kept");
-
-  /* Under --sandbox a ring comes from the premade pool: a spent pool answers
-   * -ENOSPC part way, within rings_max, and the rings made stay. */
-  int made = ur_pool.made, pn = ur_pool.n, pnext = ur_pool.next;
-  ur_pool.made = 1;
-  ur_pool.n = 0;
-  ur_pool.next = 0;
-  rc = nish_uring_reserve(s, 8);
-  ur_pool.made = made;
-  ur_pool.n = pn;
-  ur_pool.next = pnext;
-  if (rc != -ENOSPC || s->nrings != 3) return fail("a reserve past a spent pool was not -ENOSPC with the rings kept");
 
   /* One ring in use: the direct wait is a single ring's, idle or not. */
   if (s->rings[0]->ext_arg) {
@@ -1508,13 +1532,14 @@ static int reserve(void) {
 }
 
 /* runtime-net.c's NET_RING_RESERVE (`nr_reserve`): beside the set's rings
- * it makes each ring's connection table and writes its pages, and a table
- * it cannot have answers -12 with the rings kept. The descriptor limit is
- * set to 4,096, so a ring has 4,096 slots, and every allocation of a page or
- * more is a mapping of its own: fresh zero pages that are resident only once
+ * it makes each ring's connection table and writes its pages, a table it
+ * already has it leaves, and a ring or table it cannot have answers -24 or
+ * -12 with the rings made before it kept. The descriptor limit is set to
+ * 4,096, so a ring has 4,096 slots, and every allocation of a page or more
+ * is a mapping of its own: fresh zero pages that are resident only once
  * written, so the residency of the slot records and of each table is the
- * reserve's work and not the heap's. No connection is accepted, so neither
- * ring has a table before the reserve: its first accept would make one. */
+ * reserve's work and not the heap's. No connection is accepted, so no ring
+ * has a table before the reserve: its first accept would make one. */
 static int netreserve(void) {
   int p = nish_uring_probe();
   if (probe_skips(p)) return SKIP;
@@ -1542,31 +1567,69 @@ static int netreserve(void) {
   }
   struct nish_uring_set *s = ut_last_set;
   if (s->slots != 4096) return fail("a ring under a limit of 4,096 descriptors did not have 4,096 slots");
-  int32_t conns = (int32_t)s->slots + 1;
-  if (nish_uring_reserve(s, conns) != 2) return fail("a reserve of a ring's slots and one made no second ring");
-  for (int i = 0; i < 2; i++) {
+  if (s->nrings != 1) return fail("a ring listener did not open with one ring");
+  /* Three rings: a ring's slots twice over and one. */
+  int32_t conns = 2 * (int32_t)s->slots + 1;
+
+  /* Two descriptors left, one ring's (its io_uring and its eventfd): the
+   * reserve makes the second ring, and the third's io_uring_setup answers
+   * EMFILE. */
+  static int held[4096];
+  int nheld = 0;
+  while (nheld < 4096) {
+    int d = dup(2);
+    if (d < 0) break;
+    held[nheld++] = d;
+  }
+  if (nheld < 2 || errno != EMFILE) return fail("the descriptor table did not fill");
+  close(held[--nheld]);
+  close(held[--nheld]);
+  int32_t rc = nish_net_set_option(l, 6, conns);
+  while (nheld > 0) close(held[--nheld]);
+  if (rc != -24 || s->nrings != 2) {
+    fprintf(stderr, "uring-test: with two descriptors left the reserve answered %d with %d rings\n", rc, s->nrings);
+    return fail("a reserve out of descriptors was not -24 with the ring it made kept");
+  }
+
+  /* Ring callocs pass and a connection table is refused: the reserve makes
+   * the third ring, then answers -12 for the first table. */
+  struct ur_ring *r0 = s->rings[0];
+  ut_ring_sizes[0] = sizeof *r0->sl;
+  ut_ring_sizes[1] = sizeof *r0->parked;
+  ut_ring_sizes[2] = sizeof *r0->mlist;
+  ut_calloc_refuse = (size_t)s->slots;
+  rc = nish_net_set_option(l, 6, conns);
+  ut_calloc_refuse = 0;
+  if (rc != -12 || s->nrings != 3 || ut_refused != 1) {
+    fprintf(stderr, "uring-test: with a table refused the reserve answered %d with %d rings, %d refused\n", rc, s->nrings,
+            ut_refused);
+    return fail("a connection table that could not be had was not -12 with the ring made before it kept");
+  }
+
+  ut_calloc_keeps = 1;
+  rc = nish_net_set_option(l, 6, conns);
+  ut_calloc_keeps = 0;
+  if (rc != 0 || s->nrings != 3 || ut_ncallocs != 3) {
+    fprintf(stderr, "uring-test: the reserve answered %d with %d rings and %d callocs\n", rc, s->nrings, ut_ncallocs);
+    return fail("a reserve of three rings did not make one connection table a ring");
+  }
+  for (int i = 0; i < 3; i++) {
     struct ur_ring *r = s->rings[i];
     if (!resident(r->bufs, r->bufs_len) || !resident(r->sl, s->slots * sizeof *r->sl) ||
         !resident(r->parked, s->slots * sizeof *r->parked) || !resident(r->mlist, s->slots * sizeof *r->mlist))
       return fail("a reserved ring's buffers, slot records, parked list or send list were not resident");
+    if (!resident(ut_calloc_at[i], ut_calloc_len[i])) return fail("a reserved ring's connection table was not resident");
   }
-  /* The rings stand, so the tables are the only allocation left. */
-  ut_calloc_fails = 1;
-  int32_t rc = nish_net_set_option(l, 6, conns);
-  ut_calloc_fails = 0;
-  if (rc != -12 || s->nrings != 2) {
-    fprintf(stderr, "uring-test: with calloc refused the reserve answered %d with %d rings\n", rc, s->nrings);
-    return fail("a connection table that could not be had was not -12 with the rings kept");
-  }
+
+  /* Again: every ring has its table, so the reserve allocates none. */
+  ut_ncallocs = 0;
   ut_calloc_keeps = 1;
   rc = nish_net_set_option(l, 6, conns);
   ut_calloc_keeps = 0;
-  if (rc != 0 || ut_ncallocs != 2) {
-    fprintf(stderr, "uring-test: the reserve answered %d with %d callocs\n", rc, ut_ncallocs);
-    return fail("a reserve of two rings did not make one connection table a ring");
+  if (rc != 0 || s->nrings != 3 || ut_ncallocs != 0) {
+    fprintf(stderr, "uring-test: a second reserve answered %d with %d rings and %d callocs\n", rc, s->nrings, ut_ncallocs);
+    return fail("a reserve of rings that have their tables made a table again");
   }
-  for (int i = 0; i < 2; i++)
-    if (!resident(ut_calloc_at[i], ut_calloc_len[i])) return fail("a reserved ring's connection table was not resident");
   nish_net_close(l);
   free(host);
   return 0;
