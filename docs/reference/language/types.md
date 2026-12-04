@@ -132,8 +132,14 @@ Every other type is a pointer, 8 bytes and 8-aligned, to:
   out as clang lays out the same C struct. It is **passed and returned** as
   one `i64` when both payloads are scalars of at most 4 bytes, and as
   `{ i1, i32, i32 }`, the tag and one slot per arm, between two non-exported
-  functions of one module. In C, a `nish_result_<T>_<E>_word` by value, and a
-  `struct nish_result_<T>_<E> *` otherwise.
+  functions of one module. One whose payloads are both scalars but too wide
+  for the word (an `i64`, `u64` or `f64` arm) is passed and returned as
+  `{ i1, i64, i64 }` between any two Nish functions, across modules and into
+  `std/` included, so it is never allocated in an arena; only a host boundary
+  (`--emit-header`, `--emit-napi`, a wasm module's exports,
+  `--no-strict-exports`, a foreign function) keeps the pointer for it. In C, a
+  `nish_result_<T>_<E>_word` by value, and a `struct nish_result_<T>_<E> *`
+  otherwise.
 
 A function type, `(x: T) => U`, written inline on a parameter of a
 top-level function is no value at all: it has no LLVM type and no parameter,

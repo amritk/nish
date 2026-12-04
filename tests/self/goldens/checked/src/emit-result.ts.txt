@@ -19,9 +19,11 @@ import K_ARRAY from "./types" -> const K_ARRAY
 import K_NULLABLE from "./types" -> const K_NULLABLE
 import K_RESULT from "./types" -> const K_RESULT
 import RESULT_ARMS from "./types" -> const RESULT_ARMS
+import RESULT_WIDE_ARMS from "./types" -> const RESULT_WIDE_ARMS
 import RESULT_PAYLOAD_SHIFT from "./types" -> const RESULT_PAYLOAD_SHIFT
 import T_BOOL from "./types" -> const T_BOOL
 import T_F32 from "./types" -> const T_F32
+import T_F64 from "./types" -> const T_F64
 import T_STRING from "./types" -> const T_STRING
 import T_VOID from "./types" -> const T_VOID
 import TypeTable from "./types" -> struct TypeTable
@@ -35,7 +37,7 @@ function resultTypeDecl(table: TypeTable, type: i32): string -> @resultTypeDecl 
   sharedWrite: via TypeTable.llvmType
   escaping: type
   calls: TypeTable.errOf TypeTable.llvmType TypeTable.okOf TypeTable.resultStructName nish_alloc_struct nish_array_grow nish_str_concat
-  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.okOf#0 TypeTable.llvmType#0 TypeTable.llvmType#0 TypeTable.errOf#0 TypeTable.resultStructName#0
+  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.okOf#0 TypeTable.llvmType#0 TypeTable.llvmType#0 TypeTable.errOf#0 TypeTable.resultStructName#0
   stackSites=1 stackLocals=1
   local +0:9 ok: i32 (const)
   callee +0:14 TypeTable.okOf -> @TypeTable.okOf
@@ -180,7 +182,7 @@ function isResultConstructorCall(program: CheckedProgram, table: TypeTable, call
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isResult nish_panic_index nish_str_eq
   pointer program: size=936 writesThrough=false captured=false
-  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.isResult#0
+  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isResult#0
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 callee: Node (const)
@@ -268,11 +270,11 @@ function packObject(emitter: Emitter, type: i32, object: string): string -> @pac
   local +17:9 tag: string (const)
   callee +17:15 IRFunction.emitValue -> @IRFunction.emitValue
   callee +18:10 IRFunction.emitValue -> @IRFunction.emitValue
-function emitPackedResult(emitter: Emitter, expr: Node, type: i32, isPrivate: boolean): string -> @emitPackedResult [exported]
+function emitPackedResult(emitter: Emitter, expr: Node, type: i32, abi: i32): string -> @emitPackedResult [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via declareResultTypes
-  escaping: isPrivate type
-  calls: Emitter.emitExpression armsForArm declareResultTypes isResultConstructorCall nish_panic_index nish_str_eq packArm packResultObject
+  escaping: abi type
+  calls: Emitter.emitExpression TypeTable.travelsAsArms armsForArm declareResultTypes isResultConstructorCall nish_panic_index nish_str_eq packArm packResultObject
   pointer emitter: size=432 writesThrough=true captured=false passedTo=declareResultTypes#0 Emitter.emitExpression#0 armsForArm#0 packArm#0 packResultObject#0 Emitter.emitExpression#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=isResultConstructorCall#2 Emitter.emitExpression#1
   stackSites=0 stackLocals=0
@@ -283,19 +285,35 @@ function emitPackedResult(emitter: Emitter, expr: Node, type: i32, isPrivate: bo
   local +4:11 payload: string (const)
   callee +4:34 Emitter.emitExpression -> @Emitter.emitExpression
   local +5:11 isOk: boolean (const)
+  callee +6:9 TypeTable.travelsAsArms -> @TypeTable.travelsAsArms
   callee +7:14 armsForArm -> @armsForArm
   callee +9:12 packArm -> @packArm
   callee +11:10 packResultObject -> @packResultObject
   callee +11:42 Emitter.emitExpression -> @Emitter.emitExpression
-function packResultObject(emitter: Emitter, type: i32, object: string, isPrivate: boolean): string -> @packResultObject [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+function packResultObject(emitter: Emitter, type: i32, object: string, abi: i32): string -> @packResultObject [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via armsForObject
-  escaping: object type
-  calls: armsForObject packObject
+  escaping: abi object type
+  calls: TypeTable.travelsAsArms armsForObject packObject
   pointer emitter: size=432 writesThrough=false captured=false passedTo=armsForObject#0 packObject#0
   stackSites=0 stackLocals=0
-  callee +0:15 armsForObject -> @armsForObject
-  callee +0:54 packObject -> @packObject
+  callee +0:3 TypeTable.travelsAsArms -> @TypeTable.travelsAsArms
+  callee +0:44 armsForObject -> @armsForObject
+  callee +0:83 packObject -> @packObject
+function armsTypeOf(table: TypeTable, type: i32): string -> @armsTypeOf
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: type
+  calls: TypeTable.resultByValue
+  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.resultByValue#0
+  stackSites=0 stackLocals=0
+  callee +0:3 TypeTable.resultByValue -> @TypeTable.resultByValue
+function slotTypeOf(table: TypeTable, type: i32): string -> @slotTypeOf
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: type
+  calls: TypeTable.resultByValue
+  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.resultByValue#0
+  stackSites=0 stackLocals=0
+  callee +0:62 TypeTable.resultByValue -> @TypeTable.resultByValue
 function unpackResult(emitter: Emitter, type: i32, word: string, stack: boolean): string -> @unpackResult
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via declareResultTypes
@@ -326,81 +344,93 @@ function privateAbi(opts: Options, exported: boolean): boolean -> @privateAbi [e
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer opts: size=256 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function armsFor(isOk: boolean): string -> @armsFor
+function armsFor(isOk: boolean, slot: string): string -> @armsFor
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat
   stackSites=0 stackLocals=0
   local +0:9 flag: string (const)
-function payloadToSlot(emitter: Emitter, type: i32, value: string): string -> @payloadToSlot
+function payloadToSlot(emitter: Emitter, type: i32, value: string, slot: string): string -> @payloadToSlot
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via IRFunction.emitValue
+  sharedWrite: via Emitter.llvm
   escaping: type value
   calls: Emitter.llvm IRFunction.emitValue TypeTable.kindOf nish_str_concat nish_str_eq
   pointer emitter: size=432 writesThrough=false captured=false passedTo=Emitter.llvm#0
   stackSites=0 stackLocals=0
-  callee +0:7 TypeTable.kindOf -> @TypeTable.kindOf
-  callee +3:7 TypeTable.kindOf -> @TypeTable.kindOf
-  callee +4:12 IRFunction.emitValue -> @IRFunction.emitValue
-  local +6:9 from: string (const)
-  callee +6:16 Emitter.llvm -> @Emitter.llvm
-  callee +10:10 IRFunction.emitValue -> @IRFunction.emitValue
-function slotToPayload(emitter: Emitter, type: i32, slot: string): string -> @slotToPayload
+  local +0:9 kind: i32 (const)
+  callee +0:16 TypeTable.kindOf -> @TypeTable.kindOf
+  local +4:7 from: string (let)
+  callee +4:14 Emitter.llvm -> @Emitter.llvm
+  local +5:7 bits: string (let)
+  local +7:11 width: string (const)
+  callee +8:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +14:10 IRFunction.emitValue -> @IRFunction.emitValue
+function slotToPayload(emitter: Emitter, type: i32, value: string, slot: string): string -> @slotToPayload
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.llvm
-  escaping: slot type
+  escaping: type value
   calls: Emitter.llvm IRFunction.emitValue TypeTable.kindOf nish_str_concat nish_str_eq
   pointer emitter: size=432 writesThrough=false captured=false passedTo=Emitter.llvm#0
   stackSites=0 stackLocals=0
-  local +0:9 isF32: boolean (const)
-  callee +0:17 TypeTable.kindOf -> @TypeTable.kindOf
-  local +1:9 to: string (const)
-  callee +1:30 Emitter.llvm -> @Emitter.llvm
-  local +2:9 bits: string (const)
-  callee +2:38 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +4:12 IRFunction.emitValue -> @IRFunction.emitValue
+  local +0:9 kind: i32 (const)
+  callee +0:16 TypeTable.kindOf -> @TypeTable.kindOf
+  local +1:9 isFloat: boolean (const)
+  local +2:9 llvm: string (const)
+  callee +2:16 Emitter.llvm -> @Emitter.llvm
+  local +3:7 to: string (let)
+  local +7:9 bits: string (const)
+  callee +7:38 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +9:12 IRFunction.emitValue -> @IRFunction.emitValue
 function armsForArm(emitter: Emitter, type: i32, isOk: boolean, payload: string, hasPayload: boolean): string -> @armsForArm
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via payloadToSlot
   escaping: isOk payload type
-  calls: IRFunction.emitValue TypeTable.errOf TypeTable.kindOf TypeTable.okOf armsFor nish_str_concat nish_str_from_i32 payloadToSlot
+  calls: IRFunction.emitValue TypeTable.errOf TypeTable.kindOf TypeTable.okOf armsFor armsTypeOf nish_str_concat nish_str_from_i32 payloadToSlot slotTypeOf
   pointer emitter: size=432 writesThrough=false captured=false passedTo=payloadToSlot#0
   stackSites=0 stackLocals=0
   local +0:9 payloadType: i32 (const)
   callee +0:30 TypeTable.okOf -> @TypeTable.okOf
   callee +0:57 TypeTable.errOf -> @TypeTable.errOf
-  callee +1:22 TypeTable.kindOf -> @TypeTable.kindOf
-  callee +2:12 armsFor -> @armsFor
-  local +4:9 slot: string (const)
-  callee +4:16 payloadToSlot -> @payloadToSlot
-  local +5:9 index: i32 (const)
-  callee +6:10 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +6:61 armsFor -> @armsFor
+  local +1:9 slotType: string (const)
+  callee +1:20 slotTypeOf -> @slotTypeOf
+  callee +2:22 TypeTable.kindOf -> @TypeTable.kindOf
+  callee +3:12 armsFor -> @armsFor
+  local +5:9 slot: string (const)
+  callee +5:16 payloadToSlot -> @payloadToSlot
+  local +6:9 index: i32 (const)
+  local +7:9 arms: string (const)
+  callee +7:16 armsTypeOf -> @armsTypeOf
+  callee +8:10 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +8:54 armsFor -> @armsFor
 function armsForObject(emitter: Emitter, type: i32, object: string): string -> @armsForObject
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via loadOk
   escaping: object type
-  calls: IRFunction.emitValue loadOk loadSlot nish_str_concat payloadToSlot resultLayoutOf
+  calls: IRFunction.emitValue armsTypeOf loadOk loadSlot nish_str_concat payloadToSlot resultLayoutOf slotTypeOf
   pointer emitter: size=432 writesThrough=false captured=false passedTo=resultLayoutOf#0 loadOk#0 payloadToSlot#0 loadSlot#0 payloadToSlot#0 loadSlot#0
   stackSites=0 stackLocals=0
   local +0:9 layout: ResultLayout (const)
   callee +0:18 resultLayoutOf -> @resultLayoutOf
-  local +1:9 ok: string (const)
-  callee +1:14 loadOk -> @loadOk
-  local +2:7 arms: string (let)
-  callee +2:14 IRFunction.emitValue -> @IRFunction.emitValue
-  local +3:9 error: string (const)
-  callee +3:17 payloadToSlot -> @payloadToSlot
-  callee +6:5 loadSlot -> @loadSlot
-  local +9:11 value: string (const)
-  callee +9:19 payloadToSlot -> @payloadToSlot
-  callee +12:7 loadSlot -> @loadSlot
-  callee +14:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +16:10 IRFunction.emitValue -> @IRFunction.emitValue
+  local +1:9 armsType: string (const)
+  callee +1:20 armsTypeOf -> @armsTypeOf
+  local +2:9 slotType: string (const)
+  callee +2:20 slotTypeOf -> @slotTypeOf
+  local +3:9 ok: string (const)
+  callee +3:14 loadOk -> @loadOk
+  local +4:7 arms: string (let)
+  callee +4:14 IRFunction.emitValue -> @IRFunction.emitValue
+  local +5:9 error: string (const)
+  callee +5:17 payloadToSlot -> @payloadToSlot
+  callee +8:5 loadSlot -> @loadSlot
+  local +12:11 value: string (const)
+  callee +12:19 payloadToSlot -> @payloadToSlot
+  callee +15:7 loadSlot -> @loadSlot
+  callee +18:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +20:10 IRFunction.emitValue -> @IRFunction.emitValue
 function unpackArms(emitter: Emitter, type: i32, arms: string, stack: boolean): string -> @unpackArms
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via declareResultTypes
   escaping: stack type
-  calls: IRFunction.emitValue allocateResultIn declareResultTypes nish_str_concat resultLayoutOf slotToPayload storeSlot
+  calls: IRFunction.emitValue allocateResultIn armsTypeOf declareResultTypes nish_str_concat resultLayoutOf slotToPayload slotTypeOf storeSlot
   pointer emitter: size=432 writesThrough=false captured=false passedTo=declareResultTypes#0 resultLayoutOf#0 allocateResultIn#0 storeSlot#0 slotToPayload#0 storeSlot#0 slotToPayload#0 storeSlot#0
   stackSites=0 stackLocals=0
   callee +0:3 declareResultTypes -> @declareResultTypes
@@ -408,45 +438,50 @@ function unpackArms(emitter: Emitter, type: i32, arms: string, stack: boolean): 
   callee +1:18 resultLayoutOf -> @resultLayoutOf
   local +2:9 object: string (const)
   callee +2:18 allocateResultIn -> @allocateResultIn
-  local +3:9 ok: string (const)
-  callee +3:14 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +4:3 storeSlot -> @storeSlot
-  local +6:11 slot: string (const)
-  callee +6:18 IRFunction.emitValue -> @IRFunction.emitValue
-  local +7:11 value: string (const)
-  callee +7:19 slotToPayload -> @slotToPayload
-  callee +8:5 storeSlot -> @storeSlot
-  local +10:9 errSlot: string (const)
-  callee +10:19 IRFunction.emitValue -> @IRFunction.emitValue
-  local +11:9 error: string (const)
-  callee +11:17 slotToPayload -> @slotToPayload
-  callee +12:3 storeSlot -> @storeSlot
-function unpackReturnedResult(emitter: Emitter, type: i32, value: string, stack: boolean, isPrivate: boolean): string -> @unpackReturnedResult [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  local +3:9 armsType: string (const)
+  callee +3:20 armsTypeOf -> @armsTypeOf
+  local +4:9 slotType: string (const)
+  callee +4:20 slotTypeOf -> @slotTypeOf
+  local +5:9 ok: string (const)
+  callee +5:14 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +6:3 storeSlot -> @storeSlot
+  local +8:11 slot: string (const)
+  callee +8:18 IRFunction.emitValue -> @IRFunction.emitValue
+  local +9:11 value: string (const)
+  callee +9:19 slotToPayload -> @slotToPayload
+  callee +10:5 storeSlot -> @storeSlot
+  local +12:9 errSlot: string (const)
+  callee +12:19 IRFunction.emitValue -> @IRFunction.emitValue
+  local +13:9 error: string (const)
+  callee +13:17 slotToPayload -> @slotToPayload
+  callee +14:3 storeSlot -> @storeSlot
+function unpackReturnedResult(emitter: Emitter, type: i32, value: string, stack: boolean, abi: i32): string -> @unpackReturnedResult [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via unpackArms
-  escaping: stack type value
-  calls: unpackArms unpackResult
+  escaping: abi stack type value
+  calls: TypeTable.travelsAsArms unpackArms unpackResult
   pointer emitter: size=432 writesThrough=false captured=false passedTo=unpackArms#0 unpackResult#0
   stackSites=0 stackLocals=0
-  callee +0:12 unpackArms -> @unpackArms
-  callee +2:10 unpackResult -> @unpackResult
+  callee +0:7 TypeTable.travelsAsArms -> @TypeTable.travelsAsArms
+  callee +1:12 unpackArms -> @unpackArms
+  callee +3:10 unpackResult -> @unpackResult
 function emitResultReturn(emitter: Emitter, value: string): void -> @emitResultReturn [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_exit
-  calls: Emitter.llvmAbi FunctionSig.visibleOutside IRFunction.emit internalErrorFor nish_exit nish_str_concat privateAbi
+  calls: Emitter.llvmAbi FunctionSig.visibleOutside IRFunction.emit TypeTable.resultAbi internalErrorFor nish_exit nish_str_concat
   pointer emitter: size=432 writesThrough=false captured=false passedTo=Emitter.llvmAbi#0
   stackSites=0 stackLocals=0
   local +0:9 sig: FunctionSig | null (const)
   callee +2:18 internalErrorFor -> @internalErrorFor
   local +4:9 abi: string (const)
   callee +4:15 Emitter.llvmAbi -> @Emitter.llvmAbi
-  callee +4:47 privateAbi -> @privateAbi
-  callee +4:72 FunctionSig.visibleOutside -> @FunctionSig.visibleOutside
+  callee +4:47 TypeTable.resultAbi -> @TypeTable.resultAbi
+  callee +4:71 FunctionSig.visibleOutside -> @FunctionSig.visibleOutside
   callee +5:3 IRFunction.emit -> @IRFunction.emit
-function emitResultReturningCall(emitter: Emitter, call: string, type: i32, site: Node, isPrivate: boolean): string -> @emitResultReturningCall [exported]
+function emitResultReturningCall(emitter: Emitter, call: string, type: i32, site: Node, abi: i32): string -> @emitResultReturningCall [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitValue
-  escaping: call isPrivate type
+  escaping: abi call type
   calls: Emitter.isStackSite IRFunction.emitValue unpackReturnedResult
   pointer emitter: size=432 writesThrough=false captured=false passedTo=unpackReturnedResult#0 Emitter.isStackSite#0
   pointer site: size=40 writesThrough=false captured=false passedTo=Emitter.isStackSite#1
@@ -475,7 +510,7 @@ function emitOrReturn(emitter: Emitter, expr: Node, receiver: i32): string -> @e
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_exit
   escaping: receiver
-  calls: Emitter.emitExpression Emitter.emitScopeExit Emitter.llvm FunctionSig.visibleOutside IRFunction.emit IRFunction.newBlock IRFunction.placeBlock TypeTable.resultByValue armsForArm construct declareResultTypes emitResultReturn internalErrorFor loadOk loadSlot nish_exit nish_panic_index nish_str_concat packArm privateAbi resultLayoutOf
+  calls: Emitter.emitExpression Emitter.emitScopeExit Emitter.llvm FunctionSig.visibleOutside IRFunction.emit IRFunction.newBlock IRFunction.placeBlock TypeTable.passesResultByValue TypeTable.resultAbi TypeTable.travelsAsArms armsForArm construct declareResultTypes emitResultReturn internalErrorFor loadOk loadSlot nish_exit nish_panic_index nish_str_concat packArm resultLayoutOf
   pointer emitter: size=432 writesThrough=true captured=false passedTo=declareResultTypes#0 declareResultTypes#0 resultLayoutOf#0 Emitter.emitExpression#0 loadOk#0 loadSlot#0 armsForArm#0 packArm#0 Emitter.emitScopeExit#0 emitResultReturn#0 construct#0 Emitter.emitScopeExit#0 Emitter.llvm#0 loadSlot#0
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -499,21 +534,23 @@ function emitOrReturn(emitter: Emitter, expr: Node, receiver: i32): string -> @e
   callee +15:3 IRFunction.placeBlock -> @IRFunction.placeBlock
   local +16:9 error: string (const)
   callee +16:17 loadSlot -> @loadSlot
-  callee +17:7 TypeTable.resultByValue -> @TypeTable.resultByValue
-  local +18:11 propagated: string (const)
-  callee +18:24 privateAbi -> @privateAbi
-  callee +18:49 FunctionSig.visibleOutside -> @FunctionSig.visibleOutside
-  callee +19:9 armsForArm -> @armsForArm
-  callee +20:9 packArm -> @packArm
-  callee +21:5 Emitter.emitScopeExit -> @Emitter.emitScopeExit
-  callee +22:5 emitResultReturn -> @emitResultReturn
-  local +24:11 propagated: string (const)
-  callee +24:24 construct -> @construct
-  callee +25:5 Emitter.emitScopeExit -> @Emitter.emitScopeExit
-  callee +26:5 IRFunction.emit -> @IRFunction.emit
-  callee +26:28 Emitter.llvm -> @Emitter.llvm
-  callee +29:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +33:10 loadSlot -> @loadSlot
+  local +17:9 returnAbi: i32 (const)
+  callee +17:21 TypeTable.resultAbi -> @TypeTable.resultAbi
+  callee +17:45 FunctionSig.visibleOutside -> @FunctionSig.visibleOutside
+  callee +18:7 TypeTable.passesResultByValue -> @TypeTable.passesResultByValue
+  local +19:11 propagated: string (const)
+  callee +19:24 TypeTable.travelsAsArms -> @TypeTable.travelsAsArms
+  callee +20:9 armsForArm -> @armsForArm
+  callee +21:9 packArm -> @packArm
+  callee +22:5 Emitter.emitScopeExit -> @Emitter.emitScopeExit
+  callee +23:5 emitResultReturn -> @emitResultReturn
+  local +25:11 propagated: string (const)
+  callee +25:24 construct -> @construct
+  callee +26:5 Emitter.emitScopeExit -> @Emitter.emitScopeExit
+  callee +27:5 IRFunction.emit -> @IRFunction.emit
+  callee +27:28 Emitter.llvm -> @Emitter.llvm
+  callee +30:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +34:10 loadSlot -> @loadSlot
 function emitUnwrapOr(emitter: Emitter, expr: Node, receiver: i32): string -> @emitUnwrapOr
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via declareResultTypes
@@ -654,7 +691,7 @@ function resultMethodName(program: CheckedProgram, table: TypeTable, call: Node)
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isResult nish_panic_index nish_str_eq
   pointer program: size=936 writesThrough=false captured=false
-  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.isResult#0
+  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isResult#0
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 access: Node (const)

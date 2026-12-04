@@ -360,11 +360,11 @@ function messageFor(code: i32, connection: string | null): string -> @nish.messa
   local +0:9 primary: i32 (const)
   callee +7:12 describe -> @nish.describe
 function steppedRowid(h: i32, r: i64): Result<i64, i32> -> @nish.steppedRowid
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nishsqlite_cursor_step_status
   escaping: h r
-  calls: nish_alloc_struct nishsqlite_cursor_step_status
-  stackSites=0 stackLocals=0
+  calls: nishsqlite_cursor_step_status
+  stackSites=3 stackLocals=0
   local +0:9 status: i32 (const)
   callee +0:23 nishsqlite_cursor_step_status -> @nishsqlite_cursor_step_status
 function moved(r: i32): Result<boolean, i32> -> @nish.moved
@@ -758,19 +758,19 @@ function Cursor.previous(this: Cursor): Result<boolean, i32> -> @nish.Cursor.pre
   callee +0:12 moved -> @nish.moved
   callee +0:18 nishsqlite_cursor_previous -> @nishsqlite_cursor_previous
 function Cursor.nextRowid(this: Cursor): Result<i64, i32> -> @nish.Cursor.nextRowid [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.steppedRowid
   calls: nish.steppedRowid nishsqlite_cursor_next_rowid
   pointer this: size=16 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
   callee +0:12 steppedRowid -> @nish.steppedRowid
   callee +0:38 nishsqlite_cursor_next_rowid -> @nishsqlite_cursor_next_rowid
 function Cursor.previousRowid(this: Cursor): Result<i64, i32> -> @nish.Cursor.previousRowid [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.steppedRowid
   calls: nish.steppedRowid nishsqlite_cursor_previous_rowid
   pointer this: size=16 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
   callee +0:12 steppedRowid -> @nish.steppedRowid
   callee +0:38 nishsqlite_cursor_previous_rowid -> @nishsqlite_cursor_previous_rowid
 function Cursor.seekRowid(this: Cursor, rowid: i64): Result<boolean, i32> -> @nish.Cursor.seekRowid [exported method]
