@@ -3212,8 +3212,8 @@ ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0
 
 A native program uses the CPU's own instructions for three of these where
 the CPU has them, and gives the same bytes either way: `nish/crypto/sha256`
-compresses each block with SHA-NI on x86-64 or the ARMv8 SHA-256
-instructions on AArch64, `nish/crypto/aes` runs AES-NI or the ARMv8 AES
+compresses each block with SHA-NI on x86-64 (or, on an x86-64 without it,
+AVX2 and BMI2) or the ARMv8 SHA-256 instructions on AArch64, `nish/crypto/aes` runs AES-NI or the ARMv8 AES
 instructions, and `nish/crypto/chacha20poly1305` makes ChaCha20's keystream
 eight blocks at a time with AVX2 on x86-64, or four with NEON on AArch64 (a
 message of 256 bytes or more; a shorter one stays on the Nish code).
@@ -3221,7 +3221,9 @@ message of 256 bytes or more; a shorter one stays on the Nish code).
 The program checks the CPU once, when it first hashes or encrypts. Setting
 `NISH_SHA256=soft`, `NISH_AES=soft` or `NISH_CHACHA20=soft` in the environment
 the program starts in keeps that primitive on its portable Nish code, which is
-how to compare the two paths or rule one out; any other value is ignored. A
+how to compare the two paths or rule one out. `NISH_SHA256=avx2` runs SHA-256's
+AVX2 code even on a CPU with SHA-NI, to measure it there, and the portable code
+on a CPU without AVX2 and BMI2. Any other value is ignored. A
 WebAssembly build always takes the portable code.
 
 A password-derived key is a `Secret` on both sides of `pbkdf2HmacSha256`, and

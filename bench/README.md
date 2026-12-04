@@ -438,11 +438,11 @@ Wall time on a virtual machine moves by more than a codegen regression of a few
 percent, so a regression can hide in the noise of the table above. What the
 compiler emits is also caught by a number that does not move:
 the instructions each program executes, counted by valgrind's cachegrind.
-`bench/instructions.json` holds one count for each of the sixty-nine programs: the
+`bench/instructions.json` holds one count for each of the seventy programs: the
 first eight above (`treesum` is not counted), the four map layout prototypes, the three `Map` measurements,
 the seven AWFY ports, twelve crypto kernels (the nine of
 `bench/crypto/`'s families with HMAC-SHA-256 and HKDF-SHA-256, and
-`bench/jwt-verify`'s HS256 `verify`) and thirty-three programs that drive the
+`bench/jwt-verify`'s HS256 `verify`) and thirty-four programs that drive the
 std/ modules the panic ratchet counts (`std-threads`, `std-json-typed`,
 `std-cli-args`, `std-http1`, `std-router`, `std-ring`, `std-net-quic-packet`, `std-net-tls-record`,
 `std-net-dns-message`, `std-net-http2-frame`, `pg-codec` and `pg-carrier`
@@ -459,7 +459,8 @@ a browser game draws and plays through, `std-temporal-arith`, `std-temporal-form
 empty, grown again in place and read back node by node, `std-yaml-json-load` for
 `YamlJsonLoader` filling a fresh document from anchored and merged YAML, `std-regex` for
 `nish/regex`'s compile, `test` and `findAll` with and without a literal prefix, and `std-text`
-for `nish/text`'s `splitLines`, `trim` and `indexOfAny`; `--only std` names them, and the pool is pinned to one thread
+for `nish/text`'s `splitLines`, `trim` and `indexOfAny`, and `json-feed` for twenty-object feeds written
+from `copyBytes` fragments, `jsonPutString` and `putDecimalI32`; `--only std` names them, and the pool is pinned to one thread
 with `NISH_NUM_THREADS=1` so a runner's core count does not move the count). `npm test`
 fails when any of them runs more than 0.1% above its count.
 
@@ -474,7 +475,7 @@ listed. The file only shrinks: a line with no real reason, a line whose module a
 program now reaches, and a longer list than the check pins all fail.
 
 ```bash
-node bench/run.mjs --instructions            # count all sixty-nine and print them against the baseline
+node bench/run.mjs --instructions            # count all seventy and print them against the baseline
 node bench/run.mjs --instructions --check    # ...and exit 1 when one is more than the tolerance above it
 node bench/run.mjs --instructions --update   # rewrite the counts in bench/instructions.json
 node bench/run.mjs --instructions --update --raise fib --why "..."   # ...letting fib rise, recorded in `raises`
@@ -566,7 +567,7 @@ If one does not, it exits 2 and names the count it misread.
 **Raising a baseline.** `--update` writes the counts it measured, the valgrind
 version and the commit, and leaves the sizes and the tolerance alone. The
 file-level `commit` and `valgrind` describe every count, so only an update of
-all sixty-nine restamps them. `--update --only Queens` stamps a `commit` and
+all seventy restamps them. `--update --only Queens` stamps a `commit` and
 `valgrind` on the Queens entry alone, and the next full update clears them. Those two
 are edited by hand. A count falls, or appears for a new row with no stored
 count, without anything more. A count can rise only when it is named:
@@ -3315,8 +3316,9 @@ in is in parentheses.
 
 - [`sha256-block/`](sha256-block/README.md): SHA-256 compression, HMAC and
   HS256, against OpenSSL. Its section
-  [An AVX2 message schedule](sha256-block/README.md#an-avx2-message-schedule-measured-not-built)
-  measures the vector schedule (#1186).
+  [The AVX2 body](sha256-block/README.md#the-avx2-body)
+  measures the body that runs on AVX2 without SHA-NI (an earlier one,
+  #1186, was measured and not built).
 - [`http1-conn/`](http1-conn/README.md): `Http1Connection` per request on one
   connection, over a cold pool and over an idle `Http1Server` pool with
   `idleInput`, and the peak RSS of one idle connection; `bytes.ts` counts
@@ -3336,10 +3338,13 @@ in is in parentheses.
 ## Games: nish/gfx
 
 Two programs time `nish/gfx` (WP89 S9) on the gfx job's software GPU,
-lavapipe. `tests/gfx/checks/bench.js` runs each once in `node tests/run.js gfx`
-and pins the budgets below; neither is part of the instruction suite, which
-has no GPU. Both need SDL3 and wgpu-native (`sh scripts/fetch-gfx.sh`) and
-exit 77 when no GPU adapter answers.
+lavapipe, and a third (WP89 S16) times a demo's simulation with no GPU.
+`tests/gfx/checks/bench.js` runs the first two once each in
+`node tests/run.js gfx` and pins the budgets below; neither of those two is
+part of the instruction suite, which has no GPU, and both need SDL3 and
+wgpu-native (`sh scripts/fetch-gfx.sh`) and exit 77 when no GPU adapter
+answers. The third needs neither, and its step is a row of the instruction
+suite.
 
 - `gfx-sprites/`: 10,000 sprites a frame through a `SpriteBatch`, offscreen,
   for 1000 frames (`node bench/gfx-sprites/run.mjs [--runs N] [--sprites N]`).
@@ -3361,6 +3366,27 @@ exit 77 when no GPU adapter answers.
   seconds, each latency at most 100 ms. Measured, three runs: 0 ms of CPU
   (the kernel counts in 10 ms ticks), input to frame 2.14 to 2.34 ms,
   `requestRedraw()` to frame 0.57 to 1.15 ms.
+- `gfx-swarm/`: the swarm demo's step (WP89 S16,
+  `examples/gfx/demos/swarm-sim.ts`) with nothing drawn, so no GPU is
+  needed, timed in five ways at 25,000, 100,000, 250,000 and 1,000,000 boids
+  (`node bench/gfx-swarm/run.mjs [--runs N] [--steps N] [--sizes N,...]`):
+  the Nish step a lane at a time on one thread, four lanes at a time with
+  `nish:simd` on one thread and on every core through `parallelMapInto`, and
+  `step.c`, a loop this bench wrote as its C twin, built with clang at
+  `-O3 -ffp-contract=off` on one thread and with pthreads on every core. The
+  table is each way's median milliseconds a step. Every way must print the
+  scalar one-thread run's hash at its size, or the run exits 1, and
+  `tests/gfx/checks/swarm.js` holds the C twin to the Nish step with no GPU
+  ("gfx: bench/gfx-swarm/step.c built at -O3 -ffp-contract=off and stepped
+  on one thread prints the hash bench/gfx-swarm/main.ts prints a lane at a
+  time on one thread, for 2000 boids and 120 steps", and the same with
+  pthreads on 3 threads and at 2003 boids). The C twin is not a like-for-like
+  ceiling: it skips the copy of each position before the step (the demo's OX
+  and OY), and on pthreads its threads write the new velocities in place,
+  with no answers to fill and unpack, and stay alive across steps, meeting at
+  a barrier. It is not pinned by a budget. The instruction suite's `gfx-swarm` row
+  (`bench/instructions.json`) counts seeding 10,000 boids and one SIMD step
+  of them on one thread.
 
 ## Other files
 

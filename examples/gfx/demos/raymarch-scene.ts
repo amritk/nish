@@ -44,9 +44,10 @@ import {
 } from "nish/term"
 
 /**
- * The scene's WGSL. u[0] is the drawn size, the clock and tan of half the
- * vertical field of view; u[1] the camera and the march steps; u[2] where it
- * looks and the shadow samples; u[3] the sun's direction and the bounces.
+ * The scene's WGSL. u[0] is the drawn size, the camera's bank and tan of
+ * half the vertical field of view; u[1] the camera and the march steps;
+ * u[2] where it looks and the shadow samples; u[3] the sun's direction and
+ * the bounces.
  * Every loop has a constant bound and breaks on its uniform count, and the
  * shader samples no texture, so nothing sits in non-uniform control flow.
  */
@@ -94,8 +95,10 @@ fn arcade(along: f32, across: f32, y: f32) -> f32 {
 fn height(cell: vec2<f32>) -> f32 {
   return 2.6 + 3.0 * hash(cell);
 }
-// The distance to the scene and the material: 0 floor, 1 stone, 2 gilt.
-fn map(p: vec3<f32>) -> vec2<f32> {
+// The distance to the scene, the material (0 floor, 1 stone, 2 gilt) and
+// the distance to the gilt alone, which the march keeps the least of for
+// the gilt's glow; every other caller reads .x or .xy.
+fn map(p: vec3<f32>) -> vec3<f32> {
   let cell = floor((p.xz + vec2<f32>(CELL * 0.5)) / CELL);
   let l = p.xz - cell * CELL;
   let h = height(cell);
@@ -110,12 +113,12 @@ fn map(p: vec3<f32>) -> vec2<f32> {
   stone = smin(stone, p.y, 0.3);
   let ball = length(vec3<f32>(l.x, p.y - h - 1.45, l.y)) - 0.45;
   let ground = p.y;
-  var d = vec2<f32>(stone, 1.0);
+  var d = vec3<f32>(stone, 1.0, ball);
   if (ground < d.x + 0.002) {
-    d = vec2<f32>(ground, 0.0);
+    d = vec3<f32>(ground, 0.0, ball);
   }
   if (ball < d.x) {
-    d = vec2<f32>(ball, 2.0);
+    d = vec3<f32>(ball, 2.0, ball);
   }
   return d;
 }
@@ -131,25 +134,28 @@ fn normal(p: vec3<f32>) -> vec3<f32> {
     e.xyy * map(p + e.xyy).x + e.yyx * map(p + e.yyx).x +
     e.yxy * map(p + e.yxy).x + e.xxx * map(p + e.xxx).x);
 }
-// The ray's distance to its first hit and that hit's material; a distance
-// below 0 for none within FAR or the steps.
-fn march(ro: vec3<f32>, rd: vec3<f32>, steps: i32) -> vec2<f32> {
+// The ray's distance to its first hit, that hit's material and the nearest
+// the ray passed to the gilt on its way, one min a step; a distance below 0
+// for no hit within FAR or the steps.
+fn march(ro: vec3<f32>, rd: vec3<f32>, steps: i32) -> vec3<f32> {
   var t = 0.02;
+  var near = 1.0e3;
   for (var i = 0; i < 256; i = i + 1) {
     if (i >= steps) {
       break;
     }
     let q = ro + rd * t;
     let h = map(q);
+    near = min(near, h.z);
     if (h.x < 0.0008 * t) {
-      return vec2<f32>(t, h.y);
+      return vec3<f32>(t, h.y, near);
     }
     t = t + min(h.x, edge(q)) * 0.85;
     if (t > FAR) {
       break;
     }
   }
-  return vec2<f32>(-1.0, 0.0);
+  return vec3<f32>(-1.0, 0.0, near);
 }
 fn shadow(ro: vec3<f32>, rd: vec3<f32>, samples: i32) -> f32 {
   var lit = 1.0;
@@ -184,12 +190,25 @@ fn occlusion(p: vec3<f32>, n: vec3<f32>) -> f32 {
   }
   return clamp(1.0 - 2.2 * occ, 0.0, 1.0);
 }
+// The sky: a warm horizon under a blue zenith, the horizon warmer toward
+// the sun, then the sun's disc, a tight glow round it and a wide halo.
 fn sky(rd: vec3<f32>, sun: vec3<f32>) -> vec3<f32> {
   let up = clamp(rd.y, 0.0, 1.0);
-  var c = mix(vec3<f32>(0.86, 0.80, 0.72), vec3<f32>(0.30, 0.46, 0.74), sqrt(up));
   let s = max(dot(rd, sun), 0.0);
-  c = c + vec3<f32>(1.0, 0.78, 0.50) * (0.25 * s * s * s * s + 6.0 * smoothstep(0.9975, 0.9990, s));
+  let horizon = mix(vec3<f32>(0.80, 0.80, 0.80), vec3<f32>(1.0, 0.80, 0.62), s * s);
+  var c = mix(horizon, vec3<f32>(0.26, 0.42, 0.74), sqrt(up));
+  let s4 = s * s * s * s;
+  let s16 = s4 * s4 * s4 * s4;
+  let s128 = pow(s, 128.0);
+  c = c + vec3<f32>(1.0, 0.74, 0.46) * (0.22 * s4 + 0.35 * s16) + vec3<f32>(1.0, 0.86, 0.64) * 1.2 * s128;
+  c = c + vec3<f32>(1.0, 0.90, 0.75) * 8.0 * smoothstep(0.9975, 0.9990, s);
   return c;
+}
+// The fog's colour along 'rd': the sky's horizon, lit golden toward the sun.
+fn haze(rd: vec3<f32>, sun: vec3<f32>) -> vec3<f32> {
+  let s = max(dot(rd, sun), 0.0);
+  let s2 = s * s;
+  return mix(vec3<f32>(0.66, 0.70, 0.76), vec3<f32>(1.25, 0.92, 0.62), s2 * s2 * 0.85 + 0.1);
 }
 // A hit's colour: sun, sky and bounce light over the material, then fog.
 fn shade(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, m: f32, t: f32, sun: vec3<f32>, samples: i32) -> vec3<f32> {
@@ -222,17 +241,36 @@ fn shade(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, m: f32, t: f32, sun: vec3<f3
   var c = albedo * (vec3<f32>(2.6, 2.2, 1.7) * sunlight + vec3<f32>(0.28, 0.36, 0.52) * skylight +
     vec3<f32>(0.20, 0.15, 0.10) * bounce) + vec3<f32>(2.0, 1.7, 1.3) * spec;
   let fog = 1.0 - exp(-0.0012 * t * t);
-  return mix(c, sky(rd, sun), fog);
+  // Height fog, thickest at the floor and thinning a unit up: its density
+  // integrated along the ray from where it started, 'p' less t along rd.
+  let y0 = max(p.y - rd.y * t, 0.0);
+  let dy = rd.y * t;
+  let along = select(1.0, (1.0 - exp(-dy)) / dy, abs(dy) > 1.0e-3);
+  let low = 1.0 - exp(-0.035 * exp(-y0) * t * along);
+  let thick = 1.0 - (1.0 - fog) * (1.0 - low);
+  return mix(c, haze(rd, sun), thick);
 }
-fn tone(x: vec3<f32>) -> vec3<f32> {
+// The filmic curve, then the grade: shadows toward teal and highlights
+// toward warm, a vignette from 'uv', the pixel over the drawn size, and a
+// dither of under one 8-bit step from the pixel 'p', so the sky's gradient
+// does not band. The alpha the fragment writes is not touched.
+fn tone(x: vec3<f32>, uv: vec2<f32>, p: vec2<f32>) -> vec3<f32> {
   let y = max(x, vec3<f32>(0.0));
-  return clamp((y * (2.51 * y + 0.03)) / (y * (2.43 * y + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+  var c = clamp((y * (2.51 * y + 0.03)) / (y * (2.43 * y + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+  let l = dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
+  c = c * mix(vec3<f32>(0.90, 1.0, 1.08), vec3<f32>(1.07, 1.0, 0.90), smoothstep(0.1, 0.8, l));
+  let v = 16.0 * uv.x * uv.y * (1.0 - uv.x) * (1.0 - uv.y);
+  c = c * (0.62 + 0.38 * pow(clamp(v, 0.0, 1.0), 0.3));
+  let noise = fract(52.9829189 * fract(dot(p, vec2<f32>(0.06711056, 0.00583715))));
+  return clamp(c + vec3<f32>((noise - 0.5) / 255.0), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 @fragment fn fs(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {
   let size = u[0].xy;
   let ndc = vec2<f32>(2.0 * p.x / size.x - 1.0, 1.0 - 2.0 * p.y / size.y);
   let forward = normalize(u[2].xyz);
-  let right = normalize(cross(forward, vec3<f32>(0.0, 1.0, 0.0)));
+  let level = normalize(cross(forward, vec3<f32>(0.0, 1.0, 0.0)));
+  let roll = u[0].z;
+  let right = level * cos(roll) + cross(level, forward) * sin(roll);
   let up = cross(right, forward);
   let lens = u[0].w;
   var rd = normalize(forward + right * (ndc.x * lens * size.x / size.y) + up * (ndc.y * lens));
@@ -244,8 +282,12 @@ fn tone(x: vec3<f32>) -> vec3<f32> {
   var c = vec3<f32>(0.0);
   var mask = vec3<f32>(1.0);
   var depth = 1.0;
+  var glow = 0.0;
   for (var b = 0; b < 3; b = b + 1) {
     let hit = march(ro, rd, select(steps / 2, steps, b == 0));
+    // The gilt's glow: brightest where the ray grazed a ball, faded by
+    // what the bounce keeps.
+    glow = glow + mask.g * exp(-5.0 * max(hit.z, 0.0));
     if (hit.x < 0.0) {
       c = c + mask * sky(rd, sun);
       break;
@@ -270,20 +312,23 @@ fn tone(x: vec3<f32>) -> vec3<f32> {
     ro = q + n * 0.02;
     rd = reflect(rd, n);
   }
-  return vec4<f32>(tone(c), depth);
+  c = c + vec3<f32>(1.0, 0.62, 0.22) * 0.28 * glow;
+  return vec4<f32>(tone(c, p.xy / size, p.xy), depth);
 }
 `
 
-// The camera's spline: 13 points, x y z each, a closed loop that threads
-// the arches at walking height and climbs over the roofs. Each segment
-// takes SEGMENT_SECONDS.
+// The camera's spline: 13 points, x y z each, a closed loop that skims the
+// mirrored floor through the arches, climbs, glides slowly over the roofs
+// and dives back down. SEGMENTS holds the seconds each segment from point i
+// to i + 1 takes, so the low pass is quick and the roofs are slow.
 const PATH = new Float64Array(39)
+const SEGMENTS = new Float64Array(13)
 const POINTS: i32 = 13
-const SEGMENT_SECONDS: f64 = 3.0
 
-// Where the clock's zero stands on the loop, in segments: past the first
-// arch, so the opening seconds look down a corridor rather than into a wall.
-const PATH_START: f64 = 1.0
+// How far the camera banks into a turn, in radians per radian the path
+// turns over the next segment, and the most it banks either way.
+const BANK: f64 = 0.55
+const BANK_LIMIT: f64 = 0.4
 
 // The presets keys 1 to 4 pick: march steps, shadow samples, bounces.
 const PRESETS = new Float64Array(12)
@@ -305,17 +350,32 @@ const PITCH_LIMIT: f64 = 1.2
 // Scratch for a spline sample, x y z.
 const AT = new Float64Array(3)
 
+// What each input path did, counted in the branch that does it, for
+// raymarch.ts's --held: [0] the keys that picked a preset, [1] the left
+// presses that started a mouse drag, [2] the steps a touch drove the view.
+const COUNTS = new Float64Array(3)
+
+/** The keys that picked a preset, for raymarchCount. */
+export const RAYMARCH_KEY_PICKS: i32 = 0
+
+/** The left presses that started a mouse drag, for raymarchCount. */
+export const RAYMARCH_MOUSE_DRAGS: i32 = 1
+
+/** The steps a touch drove the view in, for raymarchCount. */
+export const RAYMARCH_TOUCH_STEPS: i32 = 2
+
 // The frame's sixteen uniforms, written by raymarchCamera.
 const UNIFORMS = new Float64Array(16)
 
 // The scene's shader id, from raymarchSetup.
 const SHADER = new Int32Array(1)
 
-/** Point `i` of the spline at `x`, `y`, `z`. */
-const pathPoint = (i: i32, x: f64, y: f64, z: f64): void => {
+/** Point `i` of the spline at `x`, `y`, `z`, the segment from it to the next taking `seconds`. */
+const pathPoint = (i: i32, x: f64, y: f64, z: f64, seconds: f64): void => {
   PATH[i * 3] = x
   PATH[i * 3 + 1] = y
   PATH[i * 3 + 2] = z
+  SEGMENTS[i] = seconds
 }
 
 /** Preset `i`, 0 to 3: `steps` march steps, `samples` shadow samples, `bounces` reflections. */
@@ -356,6 +416,38 @@ const splineAt = (s: f64): void => {
   }
 }
 
+/** Where the clock at `seconds` stands on the loop, in segments from point 0 (the corridor's start): each segment takes its SEGMENTS seconds. */
+const segmentAt = (seconds: f64): f64 => {
+  let loop: f64 = 0.0
+  for (let i: i32 = 0; i < POINTS; i++) {
+    loop = loop + SEGMENTS[i]
+  }
+  if (!(loop > 0.0)) {
+    return 0.0
+  }
+  let left: f64 = seconds - Math.floor(seconds / loop) * loop
+  for (let at: i32 = 0; at < POINTS; at++) {
+    const take: f64 = SEGMENTS[at]
+    if (left < take) {
+      return toF64(at) + left / take
+    }
+    left = left - take
+  }
+  return 0.0
+}
+
+/** The heading, about y, of the chord from the spline at `s` to `s + 0.4`; AT holds the spline at `s + 0.4` after. */
+const headingAt = (s: f64): f64 => {
+  splineAt(s)
+  const x: f64 = AT[0]
+  const z: f64 = AT[2]
+  splineAt(s + 0.4)
+  return Math.atan2(AT[2] - z, AT[0] - x)
+}
+
+/** `a` wrapped into -pi to pi. */
+const wrapAngle = (a: f64): f64 => a - Math.round(a / (2.0 * Math.PI)) * 2.0 * Math.PI
+
 /** Field `field` of the preset drawn: 0 the march steps, 1 the shadow samples, 2 the bounces. */
 const presetField = (field: i32): f64 => {
   const at: i32 = toI32((toF64(raymarchPreset()) - 1.0) * 3.0 + toF64(field))
@@ -368,19 +460,19 @@ const presetField = (field: i32): f64 => {
  * @returns the shader's id
  */
 export const raymarchSetup = (): i32 => {
-  pathPoint(0, 4.0, 1.1, -12.0)
-  pathPoint(1, 4.0, 1.0, -8.0)
-  pathPoint(2, 4.0, 1.1, -4.0)
-  pathPoint(3, 4.0, 1.0, 0.0)
-  pathPoint(4, 4.0, 1.5, 4.0)
-  pathPoint(5, 4.0, 8.5, 12.0)
-  pathPoint(6, 20.0, 9.5, 12.0)
-  pathPoint(7, 20.0, 9.0, -4.0)
-  pathPoint(8, 20.0, 1.2, -12.0)
-  pathPoint(9, 16.0, 1.0, -12.0)
-  pathPoint(10, 12.0, 1.1, -12.0)
-  pathPoint(11, 8.0, 1.0, -12.0)
-  pathPoint(12, 5.0, 1.1, -13.0)
+  pathPoint(0, 4.0, 0.9, -13.0, 2.0)
+  pathPoint(1, 4.0, 0.5, -8.0, 2.0)
+  pathPoint(2, 4.2, 0.45, -4.0, 2.0)
+  pathPoint(3, 4.0, 0.55, 0.0, 2.4)
+  pathPoint(4, 4.0, 1.6, 4.0, 3.0)
+  pathPoint(5, 4.0, 8.5, 12.0, 5.0)
+  pathPoint(6, 20.0, 9.5, 12.0, 5.0)
+  pathPoint(7, 20.0, 9.0, -4.0, 3.0)
+  pathPoint(8, 20.0, 1.2, -12.0, 2.6)
+  pathPoint(9, 16.0, 1.0, -12.0, 2.4)
+  pathPoint(10, 12.0, 1.1, -12.0, 2.4)
+  pathPoint(11, 8.0, 1.0, -12.0, 2.2)
+  pathPoint(12, 5.0, 1.0, -13.5, 2.0)
   preset(0, 48.0, 8.0, 0.0)
   preset(1, 80.0, 16.0, 1.0)
   preset(2, 128.0, 24.0, 1.0)
@@ -425,9 +517,11 @@ export const raymarchInput = (input: GfxInput): void => {
       e.code <= 52
     ) {
       VIEW[0] = toF64(e.code) - 48.0
+      COUNTS[RAYMARCH_KEY_PICKS] = COUNTS[RAYMARCH_KEY_PICKS] + 1.0
     }
     if (e.type === EVENT_MOUSE && e.button === MOUSE_LEFT && e.action === ACTION_PRESS) {
       VIEW[3] = 1.0
+      COUNTS[RAYMARCH_MOUSE_DRAGS] = COUNTS[RAYMARCH_MOUSE_DRAGS] + 1.0
       VIEW[4] = toF64(input.mouseX)
       VIEW[5] = toF64(input.mouseY)
     }
@@ -446,6 +540,7 @@ export const raymarchInput = (input: GfxInput): void => {
     if (VIEW[3] < 2.0) {
       VIEW[3] = 2.0
     } else {
+      COUNTS[RAYMARCH_TOUCH_STEPS] = COUNTS[RAYMARCH_TOUCH_STEPS] + 1.0
       VIEW[1] = VIEW[1] + (toF64(touch.x) - VIEW[4]) * 0.006
       VIEW[2] = clampPitch(VIEW[2] - (toF64(touch.y) - VIEW[5]) * 0.006)
     }
@@ -461,6 +556,15 @@ export const raymarchInput = (input: GfxInput): void => {
 }
 
 /**
+ * How often one input path ran, counted in the branch that runs it since
+ * the program started.
+ *
+ * @param path RAYMARCH_KEY_PICKS, RAYMARCH_MOUSE_DRAGS or RAYMARCH_TOUCH_STEPS
+ * @returns the count, or 0 for any other path
+ */
+export const raymarchCount = (path: i32): f64 => (path >= 0 && path < COUNTS.length ? COUNTS[path] : 0.0)
+
+/**
  * Sets the frame's uniforms for the clock at `seconds`: the camera on the
  * spline looking along it, turned by the player's drag, the sun circling,
  * and the preset's counts.
@@ -468,7 +572,12 @@ export const raymarchInput = (input: GfxInput): void => {
  * @param seconds the clock
  */
 export const raymarchCamera = (seconds: f64): void => {
-  const s: f64 = seconds / SEGMENT_SECONDS + PATH_START
+  const s: f64 = segmentAt(seconds)
+  // The bank: the turn from this chord's heading to the next one's. A
+  // heading that grows turns toward the screen's right, so the camera rolls
+  // its right side down into it.
+  const turn: f64 = wrapAngle(headingAt(s + 0.4) - headingAt(s))
+  const roll: f64 = Math.max(-BANK_LIMIT, Math.min(BANK_LIMIT, -turn * BANK))
   splineAt(s + 0.4)
   const ax: f64 = AT[0]
   const ay: f64 = AT[1]
@@ -487,7 +596,7 @@ export const raymarchCamera = (seconds: f64): void => {
   const pitch: f64 = clampPitch(Math.atan2(fy, Math.sqrt(fx * fx + fz * fz)) + VIEW[2])
   const flat: f64 = Math.cos(pitch)
   const sunAngle: f64 = seconds * 0.11 + 0.7
-  UNIFORMS[2] = seconds
+  UNIFORMS[2] = roll
   UNIFORMS[3] = LENS
   UNIFORMS[4] = AT[0]
   UNIFORMS[5] = AT[1]

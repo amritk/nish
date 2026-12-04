@@ -435,14 +435,20 @@ NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/styles.ts --
 shader: a courtyard of pavilions over a mirrored floor, every pixel a ray
 marched through one signed-distance function. The architecture repeats
 every 8 units, joined to the floor with smooth minimums, and a sun that
-circles with the clock lights it with soft shadows, ambient occlusion,
-reflections, fog and a tone curve. A frame is one 64-byte `gfxUniform`
+circles with the clock lights it with soft shadows, ambient occlusion and
+reflections. The sky glows and haloes around the sun, the fog takes the
+sun's colour when you look toward it and lies thicker near the floor, and
+the gilt balls glow at their edges, from how close each ray passed them. A
+grade then splits warm highlights from teal shadows, darkens the corners
+and dithers away banding. A frame is one 64-byte `gfxUniform`
 write and one `gfxDraw(shader, 3)` into the scene target, and every number
 lives in the module's typed arrays: a frame leaves the arena as it found
 it.
 
-The camera flies a closed spline through the arches; drag the mouse or a
-finger to turn the view, and it eases back when you let go. Keys 1 to 4
+The camera flies a closed spline: low through the arches over the
+mirrored floor, up and slowly over the roofs, then back down, banking into
+its turns. Drag the mouse or a finger to turn the view, and it eases back
+when you let go. Keys 1 to 4
 pick a preset:
 
 | Preset | March steps | Shadow samples | Reflection bounces |
@@ -459,8 +465,9 @@ the HUD shows the scale it drew at. Beside the harness's flags it takes
 4) and `--grid`, as `styles.ts` does; a value that is missing, is not a
 number or is out of range exits 2. `--drive` plays a scripted run of keys,
 mouse drags and touch drags, and `--held` prints, at the end, the most arena
-bytes each hook holds when it returns and how many key events, mouse events
-and touched steps the run read.
+bytes each hook holds when it returns and how often each input path did
+its work: the keys that picked a preset, the presses that started a mouse
+drag and the steps a touch turned the view.
 
 The frame goes through the [style chain](#style-chains) in ink by default, its
 outlines drawn from the ray distance the scene writes into alpha; Tab steps
@@ -478,6 +485,45 @@ The scene itself is `examples/gfx/demos/raymarch-scene.ts`, a module with
 no `main`, so a page module can draw it too: its `setup` hook calls
 `raymarchSetup` and its `scene` hook calls `raymarchCamera` and
 `raymarchDraw`.
+
+### The swarm demo
+
+`examples/gfx/demos/swarm.ts` steps a hundred thousand boids at 120 Hz on
+every core and draws them as paper cut-outs through the `riso` chain. The
+simulation is `examples/gfx/demos/swarm-sim.ts`: the boids are a struct of
+arrays, and a step sorts them into cells, then runs the neighbour kernel
+four lanes at a time with `nish:simd`, split across the cores with
+`parallelMapInto`. Each mode gives the same bits, so `--scalar` and
+`--threads 1` change only the speed.
+
+| Flag | What |
+| --- | --- |
+| `--count N` | Boids, a whole number from 1 to 1048576 (default 100000). |
+| `--threads 1` | Step on the calling thread only. |
+| `--scalar` | Step a lane at a time instead of four. |
+| `--no-draw` | Draw no boids, to time the step alone (`drawn 0`). |
+| `--grid` | As in `styles.ts`, print the last frame as a 16 by 9 grid. |
+
+A bad `--count` or `--threads` value prints one line to stderr and exits 2.
+After a run the demo prints `swarm count N steps N hash H drawn D`: a hash
+of every boid's place and velocity, then the boids a frame drew. A
+`SpriteBatch` holds at most `GFX_MAX_SPRITES` sprites, so a frame draws
+`min(count, 12288)` boids, spread evenly over the flock, in one instanced
+draw, and none under `--no-draw`; the step moves them all. The HUD shows the
+same count as `DRAWN D OF N`. A boid faster than the flock's floor speed is
+stretched and inked toward deep blue, every third drawn boid trails a streak
+from the rest of the cap when it is moving fast, and a boid in a sparse part
+of the world fades toward the paper. The camera covers the window: the world fills its longer
+side.
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/swarm.ts --link swarm --profile speed
+./swarm --windowed
+./swarm --offscreen --count 20000 --frames 300 --bench 0
+```
+
+`bench/gfx-swarm/run.mjs` times the step with nothing drawn, against a C
+copy of the same loop, and needs no GPU (`bench/README.md`).
 
 ### A paper diorama
 
