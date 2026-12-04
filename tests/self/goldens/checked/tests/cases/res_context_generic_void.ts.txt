@@ -268,25 +268,25 @@ function Failure<AppCode>.constructor(this: Failure<AppCode>, code: AppCode, mes
   callee +1:21 failureCodeType<AppCode> -> @nish.failureCodeType$en$AppCode
 function resultContextText<i32, AppCode>(r: Result<i32, string>, code: AppCode, message: string, shown: boolean, location: string): Result<i32, Failure<AppCode>> -> @nish.resultContextText$i32$en$AppCode [exported instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
-  escaping: code location message shown
+  escaping: code location message r shown
   calls: nish.Failure$en$AppCode.constructor nish.textError nish_alloc_struct
-  pointer r: size=16 writesThrough=false captured=false
+  pointer r: size=16 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:14 new Failure<AppCode> -> @nish.Failure$en$AppCode.constructor
   callee +0:44 textError -> @nish.textError
 function resultContextTextVoid<AppCode>(r: Result<void, string>, code: AppCode, message: string, shown: boolean, location: string): Result<void, Failure<AppCode>> -> @nish.resultContextTextVoid$en$AppCode [exported instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
-  escaping: code location message shown
+  escaping: code location message r shown
   calls: nish.Failure$en$AppCode.constructor nish.textError nish_alloc_struct
-  pointer r: size=16 writesThrough=false captured=false
+  pointer r: size=16 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:14 new Failure<AppCode> -> @nish.Failure$en$AppCode.constructor
   callee +0:44 textError -> @nish.textError
 function resultContextText<i32, string>(r: Result<i32, string>, code: string, message: string, shown: boolean, location: string): Result<i32, Failure<string>> -> @nish.resultContextText$i32$str [exported instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
-  escaping: code location message shown
+  escaping: code location message r shown
   calls: nish.Failure$str.constructor nish.textError nish_alloc_struct
-  pointer r: size=16 writesThrough=false captured=false
+  pointer r: size=16 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:14 new Failure<string> -> @nish.Failure$str.constructor
   callee +0:44 textError -> @nish.textError

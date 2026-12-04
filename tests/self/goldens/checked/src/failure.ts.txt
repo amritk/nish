@@ -41,6 +41,7 @@ import RESULT_CONTEXT_TEXT_LOCAL from "./std-modules" -> const RESULT_CONTEXT_TE
 import RESULT_CONTEXT_TEXT_VOID_LOCAL from "./std-modules" -> const RESULT_CONTEXT_TEXT_VOID_LOCAL
 import RESULT_CONTEXT_VOID_LOCAL from "./std-modules" -> const RESULT_CONTEXT_VOID_LOCAL
 import Scope from "./symbols" -> struct Scope
+import R_OK from "./types" -> const R_OK
 import T_ERROR from "./types" -> const T_ERROR
 import T_STRING from "./types" -> const T_STRING
 import T_VOID from "./types" -> const T_VOID
@@ -293,6 +294,20 @@ function rewrite(ctx: CheckContext, expr: Node, access: Node, local: string, wri
   callee -5:55 siteOf -> @siteOf
   callee -4:3 CheckedProgram.grewNodes -> @CheckedProgram.grewNodes
   callee +4:10 callTemplate -> @callTemplate
+function handsOkThrough(ctx: CheckContext, value: Node, got: i32, want: i32): boolean -> @handsOkThrough [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: got want
+  calls: CheckedProgram.isFailure TypeTable.isResult TypeTable.okOf TypeTable.stateOf
+  pointer ctx: size=464 writesThrough=false captured=false
+  pointer value: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 table: TypeTable (const)
+  callee +2:5 CheckedProgram.isFailure -> @CheckedProgram.isFailure
+  callee +4:5 TypeTable.isResult -> @TypeTable.isResult
+  callee +5:5 TypeTable.isResult -> @TypeTable.isResult
+  callee +6:5 TypeTable.stateOf -> @TypeTable.stateOf
+  callee +7:5 TypeTable.okOf -> @TypeTable.okOf
+  callee +7:25 TypeTable.okOf -> @TypeTable.okOf
 function checkResultContext(ctx: CheckContext, call: Node, receiver: i32, scope: Scope): i32 -> @checkResultContext [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.errorType

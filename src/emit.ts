@@ -124,6 +124,7 @@ import {
   emitResultReturningCall,
   isResultConstructorCall,
   privateAbi,
+  retypeOkResult,
   unpackReturnedResult,
 } from "./emit-result"
 import {
@@ -1621,13 +1622,22 @@ export class Emitter {
       emitResultReturn(this, packed)
       return
     }
-    const type = this.typeOf(value)
+    let type = this.typeOf(value)
     // WP6: a tail call is marked `tail` and takes the scope release with it,
     // ahead of the call, so this `return` emits none of its own. Decided
     // before the expression is lowered, because that is when `emitCall` needs
     // the answer.
     const sunk = this.planTailCall(value)
-    const result = this.emitExpression(value)
+    let result = this.emitExpression(value)
+    // #2702: a `context` body's Ok handed through under its new error type.
+    if (
+      value.kind === NodeKind.Ident &&
+      this.table.isResult(type) &&
+      this.table.errOf(type) !== this.table.errOf(sig.returnType)
+    ) {
+      result = retypeOkResult(this, type, sig.returnType, result)
+      type = sig.returnType
+    }
     if (!sunk) {
       this.emitScopeExit()
     }

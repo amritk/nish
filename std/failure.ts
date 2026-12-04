@@ -327,7 +327,8 @@ export const resultContext = <T, E, C>(
   location: string
 ): Result<T, Failure<C>> => {
   if (r.ok) {
-    return Ok(r.value)
+    // @ts-expect-error On its Ok arm `r` is the answer: Nish hands it through unbuilt, so an Ok allocates nothing (#2702).
+    return r
   }
   // @ts-expect-error The checker routes here only an `E` that is `Error` or implements it; Nish checks each instantiation.
   return Err(new Failure<C>(code, message, r.error, shown, location, [], false, 0))
@@ -352,7 +353,8 @@ export const resultContextText = <T, C>(
   location: string
 ): Result<T, Failure<C>> => {
   if (r.ok) {
-    return Ok(r.value)
+    // @ts-expect-error On its Ok arm `r` is the answer: Nish hands it through unbuilt, so an Ok allocates nothing (#2702).
+    return r
   }
   return Err(new Failure<C>(code, message, textError(r.error), shown, location, [], false, 0))
 }
@@ -376,7 +378,8 @@ export const resultContextEnum = <T, E, C>(
   location: string
 ): Result<T, Failure<C>> => {
   if (r.ok) {
-    return Ok(r.value)
+    // @ts-expect-error On its Ok arm `r` is the answer: Nish hands it through unbuilt, so an Ok allocates nothing (#2702).
+    return r
   }
   return Err(new Failure<C>(code, message, textError(String(r.error)), shown, location, [], false, 0))
 }
@@ -399,7 +402,8 @@ export const resultContextVoid = <E, C>(
   location: string
 ): Result<void, Failure<C>> => {
   if (r.ok) {
-    return Ok()
+    // @ts-expect-error On its Ok arm `r` is the answer: Nish hands it through unbuilt, so an Ok allocates nothing (#2702).
+    return r
   }
   // @ts-expect-error The checker routes here only an `E` that is `Error` or implements it; Nish checks each instantiation.
   return Err(new Failure<C>(code, message, r.error, shown, location, [], false, 0))
@@ -423,7 +427,8 @@ export const resultContextTextVoid = <C>(
   location: string
 ): Result<void, Failure<C>> => {
   if (r.ok) {
-    return Ok()
+    // @ts-expect-error On its Ok arm `r` is the answer: Nish hands it through unbuilt, so an Ok allocates nothing (#2702).
+    return r
   }
   return Err(new Failure<C>(code, message, textError(r.error), shown, location, [], false, 0))
 }
@@ -446,7 +451,8 @@ export const resultContextEnumVoid = <E, C>(
   location: string
 ): Result<void, Failure<C>> => {
   if (r.ok) {
-    return Ok()
+    // @ts-expect-error On its Ok arm `r` is the answer: Nish hands it through unbuilt, so an Ok allocates nothing (#2702).
+    return r
   }
   return Err(new Failure<C>(code, message, textError(String(r.error)), shown, location, [], false, 0))
 }

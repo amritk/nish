@@ -1563,6 +1563,29 @@ const failureExpect = () =>
       )
     )
 
+/** The changelog words of WP67 S6, the guard against a dropped cause (NL2851). */
+const CAUSE_GUARD = "refuse a return Err that drops a narrowed failure"
+const causeGuard = () =>
+  [
+    "tests/link/reject_cause_dropped_else_ok/main.ts",
+    "tests/link/reject_cause_dropped_interpolated/main.ts",
+    "tests/link/reject_cause_dropped_is_err/main.ts",
+    "tests/link/reject_cause_dropped_not_ok/main.ts",
+    "tests/link/reject_cause_dropped_ternary/main.ts",
+  ]
+    .map((program) => ({
+      program,
+      file: "exit",
+      changelog: CAUSE_GUARD,
+      why: "a negative new with this change: its `return Err(...)` in a branch narrowed to `r`'s error arm keeps nothing of `r.error`, which NL2851 refuses and the reference builds",
+    }))
+    .concat({
+      program: "tests/link/cause_kept/main.ts",
+      file: "exit",
+      changelog: CAUSE_GUARD,
+      why: "a positive new with this change, keeping the cause each way NL2851 accepts; it calls `withContext` on a `Failure`, which the reference's std/ does not declare, so the reference refuses it",
+    })
+
 /** The changelog words of WP67 S2, the class tag, context, timestamp and chain queries. */
 const FAILURE_QUERIES = "the class tag, context, timestamp and chain queries"
 const failureQueries = () =>
@@ -17000,6 +17023,7 @@ const DECLARED = [
   ...failureQueries(),
   ...failureRender(),
   ...failureExpect(),
+  ...causeGuard(),
   ...targetFiles(),
   ...exportedBindings(),
   ...entropyResult(),

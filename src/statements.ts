@@ -56,6 +56,7 @@ import { recordGuardFusion } from "./fusion"
 import { builtinNameOf, isOptionalChain, unwrapParens } from "./emit-util"
 import { terminatesControlFlow } from "./builtins"
 import { checkKeptCause, rejectDiscardedResult } from "./result"
+import { handsOkThrough } from "./failure"
 import { isCompatOptional, optionalParameterMessage, parameterFormHereMessage } from "./declarations"
 import {
   FLAG_ABSTRACT,
@@ -346,7 +347,12 @@ export const checkReturnValue = (ctx: CheckContext, value: Node, scope: Scope): 
   const current = ctx.current
   const want = current === null ? T_ERROR : current.returnType
   const got = checkExpression(ctx, value, scope, want)
-  if (got !== T_ERROR && want !== T_ERROR && !ctx.table.assignable(got, want)) {
+  if (
+    got !== T_ERROR &&
+    want !== T_ERROR &&
+    !ctx.table.assignable(got, want) &&
+    !handsOkThrough(ctx, value, got, want)
+  ) {
     ctx.error(
       value,
       `Return type mismatch: function returns ${ctx.table.typeName(want)} but expression is ${ctx.table.typeName(got)}`

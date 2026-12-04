@@ -62,6 +62,7 @@ import unwrapParens from "./emit-util" -> function @unwrapParens
 import terminatesControlFlow from "./builtins" -> function @terminatesControlFlow
 import checkKeptCause from "./result" -> function @checkKeptCause
 import rejectDiscardedResult from "./result" -> function @rejectDiscardedResult
+import handsOkThrough from "./failure" -> function @handsOkThrough
 import isCompatOptional from "./declarations" -> function @isCompatOptional
 import optionalParameterMessage from "./declarations" -> function @optionalParameterMessage
 import parameterFormHereMessage from "./declarations" -> function @parameterFormHereMessage
@@ -246,20 +247,21 @@ function checkReturn(ctx: CheckContext, stmt: Node, scope: Scope): boolean -> @c
 function checkReturnValue(ctx: CheckContext, value: Node, scope: Scope): void -> @checkReturnValue [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkExpression
-  calls: CheckContext.error TypeTable.assignable TypeTable.typeName checkExpression checkKeptCause nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 CheckContext.error#0 checkKeptCause#0
-  pointer value: size=40 writesThrough=true captured=true passedTo=checkExpression#1 CheckContext.error#1 checkKeptCause#1
+  calls: CheckContext.error TypeTable.assignable TypeTable.typeName checkExpression checkKeptCause handsOkThrough nish_str_concat
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 handsOkThrough#0 CheckContext.error#0 checkKeptCause#0
+  pointer value: size=40 writesThrough=true captured=true passedTo=checkExpression#1 handsOkThrough#1 CheckContext.error#1 checkKeptCause#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 checkKeptCause#3
   stackSites=0 stackLocals=0
   local +0:9 current: FunctionSig | null (const)
   local +1:9 want: i32 (const)
   local +2:9 got: i32 (const)
   callee +2:15 checkExpression -> @checkExpression
-  callee +3:47 TypeTable.assignable -> @TypeTable.assignable
-  callee +4:5 CheckContext.error -> @CheckContext.error
-  callee +6:49 TypeTable.typeName -> @TypeTable.typeName
-  callee +6:95 TypeTable.typeName -> @TypeTable.typeName
-  callee +11:5 checkKeptCause -> @checkKeptCause
+  callee +6:6 TypeTable.assignable -> @TypeTable.assignable
+  callee +7:6 handsOkThrough -> @handsOkThrough
+  callee +9:5 CheckContext.error -> @CheckContext.error
+  callee +11:49 TypeTable.typeName -> @TypeTable.typeName
+  callee +11:95 TypeTable.typeName -> @TypeTable.typeName
+  callee +16:5 checkKeptCause -> @checkKeptCause
 function checkVoidConciseBody(ctx: CheckContext, body: Node, scope: Scope, written: boolean): void -> @checkVoidConciseBody [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3

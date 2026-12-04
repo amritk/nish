@@ -20320,45 +20320,38 @@ entry:
   ret void
 }
 
-define internal noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.$Failure$en$ConfigCode* @nish.resultContextText$i32$en$ConfigCode(%struct.nish_result.i32.str* noundef nonnull align 8 dereferenceable(16) readonly nocapture %r, i32 noundef %code, i8* noundef nonnull noalias readonly align 8 %message, i1 noundef zeroext %shown, i8* noundef nonnull noalias readonly align 8 %location) #0 {
+define internal noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.$Failure$en$ConfigCode* @nish.resultContextText$i32$en$ConfigCode(%struct.nish_result.i32.str* noundef nonnull align 8 dereferenceable(16) %r, i32 noundef %code, i8* noundef nonnull noalias readonly align 8 %message, i1 noundef zeroext %shown, i8* noundef nonnull noalias readonly align 8 %location) #0 {
 entry:
   %0 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %r, i32 0, i32 0
   %1 = load i1, i1* %0, align 1
   br i1 %1, label %if.then, label %if.end
 
 if.then:
-  %2 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %r, i32 0, i32 1
-  %3 = load i32, i32* %2, align 4
-  %4 = call i8* @nish_alloc_struct(i64 16)
-  %5 = bitcast i8* %4 to %struct.nish_result.i32.$Failure$en$ConfigCode*
-  %6 = getelementptr inbounds %struct.nish_result.i32.$Failure$en$ConfigCode, %struct.nish_result.i32.$Failure$en$ConfigCode* %5, i32 0, i32 0
-  store i1 true, i1* %6, align 1
-  %7 = getelementptr inbounds %struct.nish_result.i32.$Failure$en$ConfigCode, %struct.nish_result.i32.$Failure$en$ConfigCode* %5, i32 0, i32 1
-  store i32 %3, i32* %7, align 4
-  ret %struct.nish_result.i32.$Failure$en$ConfigCode* %5
+  %2 = bitcast %struct.nish_result.i32.str* %r to %struct.nish_result.i32.$Failure$en$ConfigCode*
+  ret %struct.nish_result.i32.$Failure$en$ConfigCode* %2
 
 if.end:
-  %8 = call i8* @nish_alloc_struct(i64 72)
-  %9 = bitcast i8* %8 to %struct.Failure$en$ConfigCode*
-  %10 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %r, i32 0, i32 2
-  %11 = load i8*, i8** %10, align 8
-  %12 = call %struct.Error* @nish.textError(i8* %11)
-  %13 = call i8* @nish_alloc_struct(i64 24)
-  %14 = bitcast i8* %13 to %struct.nish_array*
-  %15 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %14, i64 0, i32 0
-  store i64 0, i64* %15, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %16 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %14, i64 0, i32 1
-  store i64 0, i64* %16, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %17 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %14, i64 0, i32 2
-  store i8* null, i8** %17, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  call void @nish.Failure$en$ConfigCode.constructor(%struct.Failure$en$ConfigCode* %9, i32 %code, i8* %message, %struct.Error* %12, i1 %shown, i8* %location, %struct.nish_array* %14, i1 false, double 0x0000000000000000)
-  %18 = call i8* @nish_alloc_struct(i64 16)
-  %19 = bitcast i8* %18 to %struct.nish_result.i32.$Failure$en$ConfigCode*
-  %20 = getelementptr inbounds %struct.nish_result.i32.$Failure$en$ConfigCode, %struct.nish_result.i32.$Failure$en$ConfigCode* %19, i32 0, i32 0
-  store i1 false, i1* %20, align 1
-  %21 = getelementptr inbounds %struct.nish_result.i32.$Failure$en$ConfigCode, %struct.nish_result.i32.$Failure$en$ConfigCode* %19, i32 0, i32 2
-  store %struct.Failure$en$ConfigCode* %9, %struct.Failure$en$ConfigCode** %21, align 8
-  ret %struct.nish_result.i32.$Failure$en$ConfigCode* %19
+  %3 = call i8* @nish_alloc_struct(i64 72)
+  %4 = bitcast i8* %3 to %struct.Failure$en$ConfigCode*
+  %5 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %r, i32 0, i32 2
+  %6 = load i8*, i8** %5, align 8
+  %7 = call %struct.Error* @nish.textError(i8* %6)
+  %8 = call i8* @nish_alloc_struct(i64 24)
+  %9 = bitcast i8* %8 to %struct.nish_array*
+  %10 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %9, i64 0, i32 0
+  store i64 0, i64* %10, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %11 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %9, i64 0, i32 1
+  store i64 0, i64* %11, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %12 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %9, i64 0, i32 2
+  store i8* null, i8** %12, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  call void @nish.Failure$en$ConfigCode.constructor(%struct.Failure$en$ConfigCode* %4, i32 %code, i8* %message, %struct.Error* %7, i1 %shown, i8* %location, %struct.nish_array* %9, i1 false, double 0x0000000000000000)
+  %13 = call i8* @nish_alloc_struct(i64 16)
+  %14 = bitcast i8* %13 to %struct.nish_result.i32.$Failure$en$ConfigCode*
+  %15 = getelementptr inbounds %struct.nish_result.i32.$Failure$en$ConfigCode, %struct.nish_result.i32.$Failure$en$ConfigCode* %14, i32 0, i32 0
+  store i1 false, i1* %15, align 1
+  %16 = getelementptr inbounds %struct.nish_result.i32.$Failure$en$ConfigCode, %struct.nish_result.i32.$Failure$en$ConfigCode* %14, i32 0, i32 2
+  store %struct.Failure$en$ConfigCode* %4, %struct.Failure$en$ConfigCode** %16, align 8
+  ret %struct.nish_result.i32.$Failure$en$ConfigCode* %14
 }
 
 define internal noundef nonnull align 8 i8* @nish.failureCodeText$en$ConfigCode(i32 noundef %_code) #1 {

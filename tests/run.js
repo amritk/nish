@@ -19175,6 +19175,42 @@ if (dealtHere("arrayChecks")) {
     }
   }
 
+  // #2702: `r.context(...)` on an `Ok` hands `r` through under its new error
+  // type, so the Ok arm allocates nothing: a retyped pointer for a boxed
+  // `Result`, and for a packed one (an enum error) a rebuild from the frame
+  // object, which the return no longer forces onto the heap.
+  if (!only || "res_context".includes(only)) {
+    const contextBody = (ir, fn) => {
+      const at = ir.search(new RegExp(`^define [^\\n]*@nish\\.${fn}\\$`, "m"))
+      const end = ir.indexOf("\n}\n", at)
+      return at < 0 || end < 0 ? "" : ir.slice(at, end)
+    }
+    const okArm = (body) => {
+      const at = body.indexOf("\nif.then:")
+      const end = body.indexOf("\nif.end:", at)
+      return at < 0 || end < 0 ? "" : body.slice(at, end)
+    }
+    const okLl = caseLl("res_context_ok")
+    if (fs.existsSync(okLl)) {
+      const arm = okArm(contextBody(fs.readFileSync(okLl, "utf8"), "resultContextText"))
+      check(
+        "res_context_ok: `context`'s Ok arm returns `r` retyped, with no nish_alloc_struct",
+        arm.includes("bitcast %struct.nish_result.") && !arm.includes("nish_alloc_struct"),
+        arm
+      )
+    }
+    const enumLl = caseLl("res_context_enum")
+    if (fs.existsSync(enumLl)) {
+      const body = contextBody(fs.readFileSync(enumLl, "utf8"), "resultContextEnum")
+      const entry = body.slice(0, body.indexOf("\nif.then:"))
+      check(
+        "res_context_enum: a packed `r` handed through stays a frame object, not a heap one",
+        body !== "" && entry.includes("= alloca %struct.nish_result.") && !entry.includes("nish_alloc_struct"),
+        entry
+      )
+    }
+  }
+
   // WP67 S4: `expect` on an `Err` prints `message: `, the error, and one
   // `caused by: ` line per further cause, escaped as `errorText` escapes, and
   // stops at a link it has read or after 64 links. Each argument of

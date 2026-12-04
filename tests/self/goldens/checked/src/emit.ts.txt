@@ -95,6 +95,7 @@ import emitResultReturn from "./emit-result" -> function @emitResultReturn
 import emitResultReturningCall from "./emit-result" -> function @emitResultReturningCall
 import isResultConstructorCall from "./emit-result" -> function @isResultConstructorCall
 import privateAbi from "./emit-result" -> function @privateAbi
+import retypeOkResult from "./emit-result" -> function @retypeOkResult
 import unpackReturnedResult from "./emit-result" -> function @unpackReturnedResult
 import emitFusedCall from "./emit-map" -> function @emitFusedCall
 import emitChainStatement from "./emit-map" -> function @emitChainStatement
@@ -1118,8 +1119,8 @@ function Emitter.emitReturn(this: Emitter, stmt: Node): void -> @Emitter.emitRet
 function Emitter.emitReturnValue(this: Emitter, value: Node): void -> @Emitter.emitReturnValue [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_exit
-  calls: Emitter.emitExpression Emitter.emitScopeExit Emitter.llvm Emitter.planTailCall Emitter.typeOf FunctionSig.visibleOutside IRFunction.emit TypeTable.resultByValue emitAccumulateTail emitPackedResult emitResultReturn internalErrorFor nish_exit nish_str_concat privateAbi
-  pointer this: size=432 writesThrough=true captured=false passedTo=emitAccumulateTail#0 emitPackedResult#0 Emitter.emitScopeExit#0 emitResultReturn#0 Emitter.typeOf#0 Emitter.planTailCall#0 Emitter.emitExpression#0 Emitter.emitScopeExit#0 Emitter.llvm#0
+  calls: Emitter.emitExpression Emitter.emitScopeExit Emitter.llvm Emitter.planTailCall Emitter.typeOf FunctionSig.visibleOutside IRFunction.emit TypeTable.errOf TypeTable.isResult TypeTable.resultByValue emitAccumulateTail emitPackedResult emitResultReturn internalErrorFor nish_exit nish_str_concat privateAbi retypeOkResult
+  pointer this: size=432 writesThrough=true captured=false passedTo=emitAccumulateTail#0 emitPackedResult#0 Emitter.emitScopeExit#0 emitResultReturn#0 Emitter.typeOf#0 Emitter.planTailCall#0 Emitter.emitExpression#0 retypeOkResult#0 Emitter.emitScopeExit#0 Emitter.llvm#0
   pointer value: size=40 writesThrough=true captured=true passedTo=emitAccumulateTail#2 emitPackedResult#1 Emitter.typeOf#1 Emitter.planTailCall#1 Emitter.emitExpression#1
   stackSites=0 stackLocals=0
   local +0:11 sig: FunctionSig | null (const)
@@ -1133,16 +1134,20 @@ function Emitter.emitReturnValue(this: Emitter, value: Node): void -> @Emitter.e
   callee +17:31 FunctionSig.visibleOutside -> @FunctionSig.visibleOutside
   callee +19:7 Emitter.emitScopeExit -> @Emitter.emitScopeExit
   callee +20:7 emitResultReturn -> @emitResultReturn
-  local +23:11 type: i32 (const)
-  callee +23:18 Emitter.typeOf -> @Emitter.typeOf
+  local +23:9 type: i32 (let)
+  callee +23:16 Emitter.typeOf -> @Emitter.typeOf
   local +28:11 sunk: boolean (const)
   callee +28:18 Emitter.planTailCall -> @Emitter.planTailCall
-  local +29:11 result: string (const)
-  callee +29:20 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +31:7 Emitter.emitScopeExit -> @Emitter.emitScopeExit
-  callee +38:7 IRFunction.emit -> @IRFunction.emit
-  callee +40:7 IRFunction.emit -> @IRFunction.emit
-  callee +40:27 Emitter.llvm -> @Emitter.llvm
+  local +29:9 result: string (let)
+  callee +29:18 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +33:7 TypeTable.isResult -> @TypeTable.isResult
+  callee +34:7 TypeTable.errOf -> @TypeTable.errOf
+  callee +34:34 TypeTable.errOf -> @TypeTable.errOf
+  callee +36:16 retypeOkResult -> @retypeOkResult
+  callee +40:7 Emitter.emitScopeExit -> @Emitter.emitScopeExit
+  callee +47:7 IRFunction.emit -> @IRFunction.emit
+  callee +49:7 IRFunction.emit -> @IRFunction.emit
+  callee +49:27 Emitter.llvm -> @Emitter.llvm
 function Emitter.emitVariableDeclarations(this: Emitter, list: Node): void -> @Emitter.emitVariableDeclarations [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.emitVariableDeclaration

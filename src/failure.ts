@@ -60,7 +60,7 @@ import {
   RESULT_CONTEXT_VOID_LOCAL,
 } from "./std-modules"
 import { Scope } from "./symbols"
-import { T_ERROR, T_STRING, T_VOID } from "./types"
+import { R_OK, T_ERROR, T_STRING, T_VOID } from "./types"
 
 /** What kind of error type a type is: not one, a string or enum, or an `Error` object. */
 const ERROR_NONE: i32 = 0
@@ -387,6 +387,25 @@ const rewrite = (
   args.children = moved
   expr.children[0] = name
   return callTemplate(ctx, expr, local, scope)
+}
+
+/**
+ * `return r` in `std/failure.ts`, where `r` is narrowed to its Ok arm and the
+ * function answers a `Result` with the same Ok type and another error: the
+ * `context` bodies hand an Ok through rather than build a new one (#2702).
+ * The emitter retypes the pointer, or rebuilds the Ok where the two layouts
+ * differ (`retypeOkResult`).
+ */
+export const handsOkThrough = (ctx: CheckContext, value: Node, got: i32, want: i32): boolean => {
+  const table = ctx.table
+  return (
+    ctx.program.isFailure() &&
+    value.kind === NodeKind.Ident &&
+    table.isResult(got) &&
+    table.isResult(want) &&
+    table.stateOf(got) === R_OK &&
+    table.okOf(got) === table.okOf(want)
+  )
 }
 
 /**
