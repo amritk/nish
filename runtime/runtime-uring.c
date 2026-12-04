@@ -2023,7 +2023,9 @@ int32_t nish_uring_keep(struct nish_uring_set *s, int32_t lent) {
   return (int32_t)(ri << 16 | s->lent_bid[lent]);
 }
 
-/* Gives back a buffer `nish_uring_keep` kept, by its token. */
+/* Gives back a buffer `nish_uring_keep` kept, by its token, once: the token
+ * names a ring and a buffer and no keep, so a second give of it would recycle
+ * a buffer the ring already holds. */
 void nish_uring_give(struct nish_uring_set *s, int32_t token) {
   uint32_t ri = (uint32_t)token >> 16, bid = (uint32_t)token & 0xFFFF;
   if (token < 0 || ri >= (uint32_t)s->nrings || bid >= s->buf_count) return;

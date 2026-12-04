@@ -251,7 +251,8 @@ against the pinned checksums.
 | `epoll-65536` | 688 | 684 | −0.6% |
 
 `ring-100` pays 35 instructions for the size test and the view checks on a
-path that still copies. The epoll cases are unchanged; on them the kernel's
+path that still copies. The epoll cases, which take no view, move by 4
+instructions (0.6%); on them the kernel's
 `read` does the copy, which cachegrind does not count, so both sizes cost the
 same. On this container, `node bench/run.mjs --instructions --check` fails on
 `main`'s own build: on Storage, std-text, std-ring, std-http1 and
@@ -274,8 +275,8 @@ sha_ni. Ubuntu clang 18.
 | `epoll-100` | 2,709.3 (2,623.4–4,103.1) | 3,050.2 (2,636.7–3,889.2) | +12.6% | ±0.4%, ±10.2% |
 | `epoll-65536` | 11,293.2 (10,858.0–12,918.8) | 11,024.6 (10,808.8–11,803.2) | −2.4% | ±2.5%, ±0.4% |
 
-`ring-65536` is 4.1% faster: outside nish's ±0.5% band, inside base's ±3.8%
-by 0.3 points. The other three move inside a band. An earlier run of the same
+`ring-65536` is 4.1% faster: outside both nish's ±0.5% band and base's ±3.8%,
+the latter by 0.3 points. The other three move inside a band. An earlier run of the same
 build measured `ring-65536` at 27,125 against 29,122, 6.9% faster.
 
 `bench/http-server-ring --quick` (102-byte responses, so no view is taken)

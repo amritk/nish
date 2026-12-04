@@ -667,8 +667,9 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * `nr_view_receive` 350, `nr_read_views` 267, `nr_views_spill` 212, `nr_view_drop` 139
  * and `nr_views_drop` 38; `nr_pump` +183, the DATA dispatch's view branch; `nr_poll_wait`
  * +116, the spill before a wait; `nish_net_read` +66, `nish_poll_ctl` +62,
- * `nish_net_close` +57 and `nish_net_shutdown` +44, mostly `nr_touch` inlined, and
- * `nr_bits` +7. The budget is the next 256-byte boundary, leaving 196.
+ * `nish_net_close` +57 and `nish_net_shutdown` +44, mostly `nr_touch` inlined (its own
+ * copy -41); `nr_rbuf_take` +40; and `nr_bits` +7. (`main` was 13,632 above less 8 from
+ * #2705's `pollWaitBatch` change.) The budget is the next 256-byte boundary, leaving 196.
  */
 const NET_TEXT_BUDGET = 15360
 /**

@@ -367,7 +367,9 @@ void nish_uring_give(struct nish_uring_set *s, int32_t token);
 #define NR_SLOTS_WIDE 65536
 #define NR_EVENTS 256
 /* The most received buffers a set reads in place (views, below) at once. */
+#ifndef NR_VIEWS
 #define NR_VIEWS 512
+#endif
 /* The fewest bytes a receive brings for it to be read in place: half the
    ring's 2,048-byte buffer. A shorter one costs less to copy than a view
    costs to keep and give back, and copying it gives its buffer back to the

@@ -141,8 +141,10 @@ void *realloc(void *p, size_t n) {
 /* runtime-net.c, linked beside this file for `netwrite`, opens its sets
  * through the wrapper below, which keeps the last one for its stats. */
 #define nish_uring_open ut_uring_open_real
+#define nish_uring_give ut_uring_give_real
 #include "../../runtime/runtime-uring.c"
 #undef nish_uring_open
+#undef nish_uring_give
 
 #include <dirent.h>
 #include <errno.h>
@@ -171,6 +173,14 @@ int32_t nish_uring_open(struct nish_uring_set **out, int32_t listener, const str
   int32_t r = ut_uring_open_real(out, listener, opts);
   if (r >= 0) ut_last_set = *out;
   return r;
+}
+/* Every give runtime-net.c makes, counted for `netviews`' listener close,
+ * which destroys the set whose kept count would otherwise show it. */
+static uint32_t ut_gives;
+void nish_uring_give(struct nish_uring_set *s, int32_t token);
+void nish_uring_give(struct nish_uring_set *s, int32_t token) {
+  ut_gives++;
+  ut_uring_give_real(s, token);
 }
 /* runtime-host.c owns the signal descriptor; no mode here makes one, so
  * runtime-net.c's direct wait watches none and a close notes nothing. */
@@ -2211,6 +2221,9 @@ static int keep(void) {
   for (int k = 0; k < KP_BUFS / 2; k++) {
     int lent = keep_next(s, fd, msg, &kept[k]);
     if (lent < -1) return 1;
+    /* Before the half-ring cap, so only the place check refuses it. */
+    if (k == 0 && (nish_uring_keep(s, s->nlent) != -1 || nish_uring_keep(s, -1) != -1))
+      return fail("a keep of a place the wait did not lend was not refused");
     tokens[k] = nish_uring_keep(s, lent);
     if (tokens[k] < 0) return fail("a keep within half the ring was refused");
     if (nish_uring_keep(s, lent) != -1) return fail("a buffer was kept twice");
@@ -2364,6 +2377,17 @@ static int netviews(void) {
   if (nv_kept() != 0) return fail("a buffer stayed kept once its bytes were all read");
   printf("netviews: a pollWait spills every view, and later bytes follow in order\n");
 
+  /* A short receive behind a view spills it into the queue first, so its
+     bytes follow the view's: one write of 2,148 bytes is received as a full
+     buffer, read in place, and 100 bytes after it, in the same pump (a read
+     pumps only once its views are drained), and every byte comes back in
+     order. */
+  if (write(fd, out, 2048 + 100) != 2048 + 100) return fail("client write");
+  poll(NULL, 0, 50);
+  if (nv_read(h, out, 2048 + 100, 7, NULL) != 0) return 1;
+  if (nv_kept() != 0) return fail("a buffer stayed kept once its bytes were all read");
+  printf("netviews: a short receive behind a view follows it, in order\n");
+
   /* A 100-byte receive is copied, not kept. */
   if (write(fd, out, 100) != 100) return fail("client write");
   poll(NULL, 0, 50);
@@ -2416,7 +2440,8 @@ static int netviews(void) {
   deadline = now_ms() + 60000;
   for (;;) {
     if (now_ms() > deadline) return fail("the stream did not arrive");
-    int32_t r = nish_net_read(h, &rd, 0, sizeof in);
+    /* Fewer bytes than a buffer holds, so a read leaves a view part-read and kept. */
+    int32_t r = nish_net_read(h, &rd, 0, 1000);
     if (r == -11) continue;
     if (r < 0) return fail("netRead failed during the stream");
     if (r == 0) break;
@@ -2431,12 +2456,92 @@ static int netviews(void) {
   if (waitpid(child, &status, 0) != child || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
     return fail("the streaming client failed");
   if (got != NV_STREAM) return fail("the stream ended short");
+  if (most == 0) return fail("the stream took no view");
   printf("netviews: 4 MiB in order, at most %u buffers kept after a read\n", most);
   nish_net_close(h);
   if (nv_kept() != 0) return fail("a close left its views' buffers kept");
+
+  /* A listener's close gives back every view its slots hold. */
+  h = nv_accept(l, &fd);
+  if (h < 0) return 1;
+  if (write(fd, out, NV_BIG) != NV_BIG) return fail("client write");
+  poll(NULL, 0, 50);
+  if (nv_read(h, out, 7, 7, NULL) != 0) return 1;
+  uint32_t held = nv_kept();
+  if (held == 0) return fail("the receives before the listener's close took no view");
+  uint32_t gives = ut_gives;
+  nish_net_close(l);
+  if (ut_gives - gives != held) return fail("a listener's close left its views' buffers kept");
+  close(fd);
+  printf("netviews: a listener's close gives its %u views back\n", held);
+  free(host);
+  return 0;
+}
+
+/* NURING-61's view cap, under a build of runtime-net.c with -DNR_VIEWS=4
+ * (tests/run.js makes it): four buffers' receives fill the set's four views;
+ * then 12,000 bytes in one write, more than four receives in one pump, are
+ * copied past the fourth, never leaving more than four buffers kept, and every
+ * byte comes back in order. */
+static int viewcap(void) {
+#ifndef NR_VIEWS
+  printf("viewcap needs runtime-net.c and this file built with -DNR_VIEWS=4\n");
+  return SKIP;
+#else
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(60);
+  nish_str *host = malloc(sizeof *host + 9);
+  if (!host) return fail("malloc");
+  host->len = 9;
+  memcpy(host->data, "127.0.0.1", 9);
+  int32_t l = nish_tcp_listen_flags(host, 0, 64, 8);
+  if (l < 0) return fail("a ring listener was refused");
+  if (nish_net_ring_state() != 1 || !ut_last_set) {
+    printf("runtime-net.c made no ring (state %d)\n", nish_net_ring_state());
+    return SKIP;
+  }
+  int fd;
+  int32_t h = nv_accept(l, &fd);
+  if (h < 0) return 1;
+  static uint8_t out[NV_BIG * 2];
+  for (int i = 0; i < (int)sizeof out; i++) out[i] = pattern(5, i);
+  /* Four buffers' worth fills the set's four views. */
+  if (write(fd, out, 4 * 2048) != 4 * 2048) return fail("client write");
+  poll(NULL, 0, 50);
+  if (nv_read(h, out, 7, 7, NULL) != 0) return 1;
+  uint32_t most = nv_kept();
+  if (most != NR_VIEWS) return fail("four buffers' receives did not fill the set's views");
+  if (nv_read(h, out + 7, 4 * 2048 - 7, 4096, NULL) != 0) return 1;
+  if (nv_kept() != 0) return fail("a buffer stayed kept once its bytes were all read");
+  /* 12,000 bytes in one write come in more than four receives of at least
+     1,024 bytes in one pump: the fifth finds no view free and is copied,
+     behind the four views it spills, and no read leaves more than NR_VIEWS
+     buffers kept. */
+  if (write(fd, out, sizeof out) != (ssize_t)sizeof out) return fail("client write");
+  poll(NULL, 0, 50);
+  static uint8_t in[7];
+  nish_array rd = {sizeof in, sizeof in, (char *)in};
+  int got = 0;
+  long long deadline = now_ms() + 5000;
+  while (got < (int)sizeof out) {
+    if (now_ms() > deadline) return fail("the bytes did not arrive");
+    int32_t r = nish_net_read(h, &rd, 0, sizeof in);
+    if (r == -11) continue;
+    if (r <= 0) return fail("netRead failed or ended early");
+    if (memcmp(in, out + got, (size_t)r) != 0) return fail("netRead's bytes were not those written, in order");
+    got += r;
+    if (nv_kept() > NR_VIEWS) return fail("a set read more receives in place than NR_VIEWS");
+  }
+  if (nv_kept() != 0) return fail("a buffer stayed kept once its bytes were all read");
+  printf("viewcap: %u views filled, the rest copied, every byte in order\n", most);
+  nish_net_close(h);
+  close(fd);
   nish_net_close(l);
   free(host);
   return 0;
+#endif
 }
 
 int main(int argc, char **argv) {
@@ -2461,6 +2566,7 @@ int main(int argc, char **argv) {
   if (strcmp(argv[1], "netwrite") == 0) return netwrite();
   if (strcmp(argv[1], "keep") == 0) return keep();
   if (strcmp(argv[1], "netviews") == 0) return netviews();
+  if (strcmp(argv[1], "viewcap") == 0) return viewcap();
   static const struct mode modes[] = {
       {"beyond", {0, 8, 0, 0, 0, 0, 0}, 3000, 1024, 0, 64, 0, 0, 0},
       {"bound", {8, 1, 0, 0, 0, 0, 0}, 50, 0, 1, 64, 0, 0, 0},
