@@ -63,6 +63,7 @@ const INK_MUTANT = ["    case 0:\n      return 1.0\n", "    case 0:\n      retur
 // A frame that allocates: a string built into the frame's scope each draw.
 const FRAME_ALLOC = [
   "  const batch = new SpriteBatch(camera)\n",
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: Nish source text; the template is the program's
   '  const batch = new SpriteBatch(camera)\n  const label: string = "boids " + `${swarmCount()}`\n  CFG[CFG_MODE] = CFG[CFG_MODE] + toF64(label.length) * 0.0\n',
 ]
 
@@ -111,10 +112,10 @@ const gridOfRun = (ran) => {
   return at < 0 ? "" : lines.slice(at + 1).join("\n")
 }
 
-/** The `swarm count N steps N ... hash H` line's count, steps and hash, or null. */
+/** The `swarm count N steps N ... hash H [drawn D]` line's count, steps, hash and drawn count, or null. */
 const swarmOf = (ran) => {
-  const m = (ran.stdout ?? "").match(/^swarm count (\d+) steps (\d+)\b.*\bhash (\d+)/m)
-  return m ? { count: m[1], steps: m[2], hash: m[3] } : null
+  const m = (ran.stdout ?? "").match(/^swarm count (\d+) steps (\d+)\b.*\bhash (\d+)(?: drawn (\d+))?/m)
+  return m ? { count: m[1], steps: m[2], hash: m[3], drawn: m[4] ?? null } : null
 }
 
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
@@ -163,6 +164,12 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
     differs === null,
     `${differs}\n${shown(first)}`
   )
+  const firstSwarm = first.status === 0 ? swarmOf(first) : null
+  check(
+    "gfx: examples/gfx/demos/swarm.ts steps 100000 boids and draws a stride sample of GFX_MAX_SPRITES 16384 of them a frame (drawn 16384)",
+    firstSwarm?.count === "100000" && firstSwarm?.drawn === "16384",
+    shown(first)
+  )
   const mutantDir = path.join(buildDir, "swarm-mutant")
   const applied = mutate(root, mutantDir, "swarm.ts", [INK_MUTANT])
   const mutantExe = path.join(buildDir, "swarm-mutant-exe")
@@ -202,12 +209,13 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
     const ran = spawnSync(exe, [...HASH_RUN, ...flags], { encoding: "utf8", timeout: 120000 })
     const got = ran.status === 0 ? swarmOf(ran) : null
     check(
-      `gfx: examples/gfx/demos/swarm.ts stepped ${name} (${flags.join(" ") || "no flags"}) prints the hash bench/gfx-swarm/main.ts prints a lane at a time on one thread, for ${HASH_COUNT} boids and ${HASH_STEPS} steps`,
+      `gfx: examples/gfx/demos/swarm.ts stepped ${name} (${flags.join(" ") || "no flags"}) prints the hash bench/gfx-swarm/main.ts prints a lane at a time on one thread, for ${HASH_COUNT} boids and ${HASH_STEPS} steps, drawing all ${HASH_COUNT}`,
       reference !== null &&
         got !== null &&
         got.count === HASH_COUNT &&
         got.steps === HASH_STEPS &&
-        got.hash === reference.hash,
+        got.hash === reference.hash &&
+        got.drawn === HASH_COUNT,
       `bench: ${JSON.stringify(reference)}\n${shown(ran)}`
     )
   }

@@ -19,8 +19,9 @@
 //   --grid        after the run, print the last frame as a 16 by 9 grid of
 //                 each cell's mean `r,g,b`, a row a line (offscreen only)
 //
-// After the run it prints `swarm count N steps N hash H`, the hash
-// bench/gfx-swarm/main.ts prints for the same count and steps.
+// After the run it prints `swarm count N steps N hash H drawn D`: the hash
+// bench/gfx-swarm/main.ts prints for the same count and steps, then the
+// boids a frame drew, a stride sample of the swarm.
 //
 //   NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/swarm.ts --link build/swarm --profile speed
 //   ./build/swarm --windowed
@@ -350,7 +351,9 @@ export const main = (): i32 => {
   if (status !== 0) {
     return status
   }
-  console.log(`swarm count ${swarmCount()} steps ${swarmSteps()} hash ${swarmHash()}`)
+  console.log(
+    `swarm count ${swarmCount()} steps ${swarmSteps()} hash ${swarmHash()} drawn ${toI32(CFG[CFG_DRAWN])}`
+  )
   demoReport("swarm")
   if (grid && app.offscreen) {
     console.log(gridOf(app.pixels, toF64(app.width), toF64(app.height)))

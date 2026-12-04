@@ -448,8 +448,8 @@ four lanes at a time with `nish:simd`, split across the cores with
 | `--grid` | As in `styles.ts`, print the last frame as a 16 by 9 grid. |
 
 A bad `--count` or `--threads` value prints one line to stderr and exits 2.
-After a run the demo prints `swarm count N steps N hash H`, a hash of every
-boid's place and velocity. A `SpriteBatch` holds at most `GFX_MAX_SPRITES`
+After a run the demo prints `swarm count N steps N hash H drawn D`: a hash
+of every boid's place and velocity, then the boids a frame drew. A `SpriteBatch` holds at most `GFX_MAX_SPRITES`
 sprites, so a frame draws `min(count, GFX_MAX_SPRITES)` boids, spread evenly
 over the flock, in one instanced draw; the step moves them all.
 

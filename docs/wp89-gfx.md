@@ -908,9 +908,9 @@ every boid.
 - **The modes.** The kernel runs four lanes at a time with `nish:simd` or
   a lane at a time (`--scalar`), on every core through `parallelMapInto`
   or on the calling thread (`--threads 1`). Every mode answers the same
-  bits: after a run the demo prints `swarm count N steps N hash H`, and the
-  checks hold all four modes to the hash the bench prints a lane at a time
-  on one thread.
+  bits: after a run the demo prints `swarm count N steps N hash H drawn D`,
+  and the checks hold all four modes to the hash the bench prints a lane at
+  a time on one thread.
 - **The draw.** One texture, a cut-out `main` adds before the run, so one
   `SpriteBatch` and one instanced draw, each boid at its place between the
   last two steps, turned to its heading and inked by it among the riso
