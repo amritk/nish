@@ -106,6 +106,19 @@ if (pid > 0) {
 It is `process.spawn` in the capability report too. See
 [Children and the machine](../../reference/language/builtins.md#children-and-the-machine-spawn-kill-waitpid-availableparallelism-totalmemory).
 
+`readFileSync`, `writeFileSync` and `appendFileSync` answer a `Result`: the
+contents (or `Ok()` for a write), or `Err` of the positive errno, such as `2`
+for a missing path or `13` for one you may not read. A program may not drop
+it; it handles the failure or passes it on:
+
+<!-- nish:ok -->
+```ts
+const size = (path: string): Result<number, i32> => {
+  const text = readFileSync(path).orReturn()
+  return Ok(text.length)
+}
+```
+
 `nish:fs` is where a program replaces a file in one step: write the new
 contents beside the target, then `renameSync` the temporary over it, so a
 reader sees the old file or the new one and never half of either.
@@ -2848,7 +2861,8 @@ variable, `if (off < 0 || off > toI32(b.length) - 4)` before a 4-byte read. A
 call whose offset nothing tests keeps its check, and its build needs
 `--allow-panics`. Compute the value to write into a local before the test,
 since any call between the test and the read makes the compiler forget the
-array's length.
+array's length. The conversions `toI32`, `toI64`, `toU32` and `toU64` are
+not calls here: `setU32LE(b, 0, toU32(n))` after `if (b.length >= 4)` builds.
 
 Natively every function answers for every value. Under Node the `u16` and
 `u32` functions are expected to answer the same, but the 64-bit ones, the

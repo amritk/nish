@@ -809,6 +809,23 @@ const STD_COUNTED = [
 ]
 
 /**
+ * The nish/gfx programs counted with nothing drawn: each is its `entry`,
+ * compiled where it stands (it imports its demo's simulation by a relative
+ * path, so it is not copied as `bench/<name>.ts` is), and run with `args`
+ * built from the `n` bench/instructions.json names. The count takes in the
+ * seeding and the process's start, a small part of it. `--only gfx` names
+ * them all.
+ */
+const GFX_COUNTED = [
+  {
+    name: "gfx-swarm",
+    entry: "bench/gfx-swarm/main.ts",
+    what: "seeding n boids and one SIMD swarmStep of them on one thread",
+    args: (n) => ["--count", String(n), "--steps", "1", "--threads", "1"],
+  },
+]
+
+/**
  * Every counted program, in bench/instructions.json's order, with the file its
  * build compiles: `bench/<name>.ts` for most, the one AWFY harness for the AWFY
  * rows and a family's `main.ts` for the crypto kernels.
@@ -828,6 +845,7 @@ const countedEntries = () => {
       args: [],
     })),
     ...STD_COUNTED.map(own),
+    ...GFX_COUNTED.map((b) => ({ name: b.name, entry: b.entry, args: [] })),
   ]
 }
 
@@ -922,10 +940,18 @@ const runInstructions = () => {
     fail(`bench/instructions.json must list ${names.join(", ")} in that order; it lists ${listed.join(", ")}`)
   }
   // `awfy`, `maps` and `crypto` name their whole group, as they do outside
-  // --instructions; `std` names the std/ programs, which only this mode runs.
+  // --instructions; `std` and `gfx` name the std/ and nish/gfx programs,
+  // which only this mode counts.
   const wanted = (name, group) => !opts.only || opts.only.has(name) || (group !== "" && opts.only.has(group))
   for (const name of opts.only ?? []) {
-    if (name !== "awfy" && name !== "maps" && name !== "crypto" && name !== "std" && !names.includes(name)) {
+    if (
+      name !== "awfy" &&
+      name !== "maps" &&
+      name !== "crypto" &&
+      name !== "std" &&
+      name !== "gfx" &&
+      !names.includes(name)
+    ) {
       fail(`unknown benchmark \`${name}\``)
     }
   }
@@ -1028,6 +1054,25 @@ const countRows = (valgrind, baseline, counted, wanted, runs) => {
       exe: cryptoExe.get(b.family),
       args: [b.kernel, String(size), String(iterations)],
     })
+  }
+  for (const b of GFX_COUNTED.filter((x) => wanted(x.name, "gfx"))) {
+    const n = baseline.programs[b.name].n
+    const exe = path.join(dir, b.name)
+    run(
+      nishc.cmd,
+      compileArgv(nishc, [
+        b.entry,
+        "-o",
+        `${rel(path.join(src, b.name))}${path.sep}`,
+        "--link",
+        rel(exe),
+        "--profile",
+        "speed",
+      ]),
+      `${b.name}/instructions`
+    )
+    jobs.push({ name: b.name, size: `n=${n}`, exe, args: b.args(n) })
+    process.stderr.write(".")
   }
   process.stderr.write(" ok; counting")
 

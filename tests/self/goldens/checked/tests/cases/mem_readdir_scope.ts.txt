@@ -11,9 +11,9 @@ function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_mkdir
   calls: listOf nish_arena_mark nish_arena_release nish_mkdir nish_panic_index nish_print nish_str_concat nish_str_from_i32 nish_write_file
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
   local +0:9 dir: string (const)
-  local +3:9 entries: string[] | null (const)
-  callee +3:19 listOf -> @listOf
-  local +8:7 filler: string (let)
-  local +9:12 i: i32 (let)
+  local +5:9 entries: string[] | null (const)
+  callee +5:19 listOf -> @listOf
+  local +10:7 filler: string (let)
+  local +11:12 i: i32 (let)

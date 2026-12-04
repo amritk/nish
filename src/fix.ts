@@ -17,6 +17,7 @@
 // the file the earlier one produced, reports it again if it still applies. A
 // fix whose own edits overlap is dropped every round.
 
+import { writeTextFile } from "./files"
 import { Compilation, ModuleUnit } from "./compilation"
 import { Diagnostic, Edit } from "./diagnostics"
 import { StringSet } from "./map"
@@ -179,7 +180,7 @@ const rewriteFile = (diagnostics: Diagnostic[], target: FixTarget): boolean => {
   if (edits.length === 0) {
     return false
   }
-  writeFileSync(target.path, applyEdits(unit.source.text, edits))
+  writeTextFile(target.path, applyEdits(unit.source.text, edits))
   // stderr, like `wrote <file>`: stdout belongs to `--json`.
   console.error(`fixed ${unit.name} (${edits.length} edit${edits.length === 1 ? "" : "s"})`)
   return true

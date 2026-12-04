@@ -12,7 +12,9 @@ export const main = (): number => {
   mkdirSync("build");
   const dir = "build/mem_readdir_scope";
   mkdirSync(dir);
-  writeFileSync(`${dir}/only.txt`, "x");
+  if (writeFileSync(`${dir}/only.txt`, "x").isErr()) {
+    return 1;
+  }
   const entries = listOf(dir);
   if (entries === null) {
     console.log("unreadable");

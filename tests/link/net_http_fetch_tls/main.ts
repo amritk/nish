@@ -88,10 +88,14 @@ const runClient = (ports: i32[], proxy: i32, trusted: string, stranger: string, 
   t.check(bodyOf(b) === "GET /again HTTP/1.1" && conn(b) === conn(a), "and the next fetch reuses the TLS connection");
   const ip: HttpResponse | null = client.fetch(get(`https://127.0.0.1:${ports[0]}/ip`));
   t.check(bodyOf(ip) === "GET /ip HTTP/1.1" && conn(ip) !== conn(b), "an IP literal is matched against the certificate's IP name, on its own connection");
-  writeFileSync(trusted, strangerRootPem);
+  if (writeFileSync(trusted, strangerRootPem).isErr()) {
+    return 1;
+  }
   const cached: HttpResponse | null = client.fetch(get(`${good}/cached`));
   t.check(bodyOf(cached) === "GET /cached HTTP/1.1" && conn(cached) !== conn(ip), "a client reads its roots once, not again for each connection");
-  writeFileSync(trusted, trustedRootPem);
+  if (writeFileSync(trusted, trustedRootPem).isErr()) {
+    return 1;
+  }
   const once: HttpResponse | null = fetchSync(get(`${good}/once`), options);
   t.check(bodyOf(once) === "GET /once HTTP/1.1", "fetchSync fetches over https too");
   const told: HttpResponse | null = client.fetch(get(`${good}/notified-${conn(once)}`));
@@ -238,8 +242,12 @@ export const main = (): i32 => {
   const self: string = selfPath();
   const trusted: string = `${self}.roots.pem`;
   const stranger: string = `${self}.stranger.pem`;
-  writeFileSync(trusted, trustedRootPem);
-  writeFileSync(stranger, strangerRootPem);
+  if (writeFileSync(trusted, trustedRootPem).isErr()) {
+    return 1;
+  }
+  if (writeFileSync(stranger, strangerRootPem).isErr()) {
+    return 1;
+  }
   const servers: Servers = new Servers();
   const s: Site[] = servers.sites;
   const pid: i32 = spawn([self, "client", `${s[0].port}`, `${s[1].port}`, `${s[2].port}`, `${s[3].port}`, `${servers.proxyPort}`, trusted, stranger, `${self}.missing.pem`]);

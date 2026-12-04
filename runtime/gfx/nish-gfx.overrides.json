@@ -20,6 +20,7 @@
     "nishgfx_pass_set_bind_group": { "group": { "nullable": true } },
     "nishgfx_pass_set_bind_group_offset": { "group": { "nullable": true } },
     "nishgfx_compute_pass_set_bind_group": { "group": { "nullable": true } },
+    "nishgfx_compute_pass_set_bind_group_offset": { "group": { "nullable": true } },
     "nishgfx_pass_set_vertex_buffer": { "buffer": { "nullable": true } },
     "nishgfx_pass_set_index_buffer": { "buffer": { "nullable": true } }
   }

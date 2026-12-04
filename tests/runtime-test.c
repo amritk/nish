@@ -80,9 +80,9 @@ void *nish_guard_keep(void *old, const void *s);
 void *nish_cross_keep(void *v, uint64_t esize, uint64_t mark);
 void nish_cross_begin(void *state, void **list);
 void nish_cross_end(void *state);
-nish_str *nish_read_file(const nish_str *);
-void nish_write_file(const nish_str *, const nish_str *);
-void nish_append_file(const nish_str *, const nish_str *);
+int32_t nish_read_file(const nish_str *, nish_str **);
+int32_t nish_write_file(const nish_str *, const nish_str *);
+int32_t nish_append_file(const nish_str *, const nish_str *);
 /* runtime-host.c (WP34 N3). */
 int32_t nish_signal_fd(void);
 int32_t nish_read_signal(int32_t fd);
@@ -1523,8 +1523,8 @@ static void test_security(void) {
   mkdir(dir, 0777);
 
   /* RT-1: a file of 2^31 bytes (sparse, so it costs no disk) is unreadable:
-     null from the two readers that answer null, and an exit from the one
-     that exits. Under i32 mode its length would read back as -2^31. */
+     null from the two readers that answer null, and EFBIG from readFileSync.
+     Under i32 mode its length would read back as -2^31. */
   snprintf(path, sizeof path, "%s/big.bin", dir);
   int big = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
   sec_check(big >= 0 && ftruncate(big, 2147483648LL) == 0, "RT-1", "a sparse 2^31-byte file could not be made");
@@ -1535,13 +1535,8 @@ static void test_security(void) {
   child = fork();
   if (child == 0) _exit(nish_read_file_bytes(lit(path)) == NULL ? 0 : 3);
   sec_check(sec_status(child) == 0, "RT-1", "readFileBytesSync of a 2^31-byte file was not null");
-  child = fork();
-  if (child == 0) {
-    close(2);
-    nish_read_file(lit(path));
-    _exit(3);
-  }
-  sec_check(sec_status(child) == 1, "RT-1", "readFileSync of a 2^31-byte file did not exit 1");
+  nish_str *unread = NULL;
+  sec_check(nish_read_file(lit(path), &unread) == EFBIG, "RT-1", "readFileSync of a 2^31-byte file was not EFBIG");
   unlink(path);
 
   /* RT-2: no string past 2^31 - 1 bytes. The header says 2^31 - 1 and the
@@ -1605,10 +1600,9 @@ static void test_security(void) {
   sec_check(sec_status(child) == 42, "RT-2", "a + b of exactly 2^31 - 1 bytes was refused");
 
   /* A file of exactly 2^31 - 1 bytes, sparse. The arena starts eight bytes
-     short of the faulting pages, so the header is written, `pread` answers
-     EFAULT without a byte, and the NUL after the bytes read faults: after
-     the limit, with the whole block allocated. Refused, the reader answers
-     null and the child exits 0. */
+     short of the faulting pages, so the header is written and `pread`
+     answers EFAULT without a byte: after the limit, with the whole block
+     allocated. Refused at the limit, the reader answers EFBIG instead. */
   snprintf(path, sizeof path, "%s/longest.bin", dir);
   big = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
   sec_check(big >= 0 && ftruncate(big, SEC_MAX) == 0, "RT-1", "a sparse (2^31 - 1)-byte file could not be made");
@@ -1618,9 +1612,10 @@ static void test_security(void) {
     close(2);
     nish_str *name = lit(path);
     sec_arena_at(SEC_PAGE - 8, 8 + (uint64_t)SEC_MAX + 1);
-    _exit(nish_read_file_or_null(name) == NULL ? 0 : 3);
+    nish_str *got;
+    _exit(nish_read_file(name, &got) == EFAULT ? 0 : 3);
   }
-  sec_check(sec_status(child) == 42, "RT-1", "readFileSyncOrNull of exactly 2^31 - 1 bytes was refused");
+  sec_check(sec_status(child) == 0, "RT-1", "readFileSync of exactly 2^31 - 1 bytes was refused");
   unlink(path);
   munmap(sec_space, 2 * SEC_HALF);
 
@@ -1655,13 +1650,11 @@ static void test_security(void) {
   sec_check(nish_spawn_to(&argv3, nish_str_new(path, n + 5), lit("")) == -1, "RT-3",
             "spawnSyncTo wrote stdout to the path before the NUL");
   sec_check(access(path, F_OK) != 0, "RT-3", "spawnSyncTo created the file before the NUL");
-  child = fork();
-  if (child == 0) {
-    close(2);
-    nish_write_file(nish_str_new(path, n + 5), lit("written"));
-    _exit(3);
-  }
-  sec_check(sec_status(child) == 1 && access(path, F_OK) != 0, "RT-3", "writeFileSync wrote the file before the NUL");
+  sec_check(nish_write_file(nish_str_new(path, n + 5), lit("written")) == ENOENT && access(path, F_OK) != 0, "RT-3",
+            "writeFileSync wrote the file before the NUL");
+  sec_check(nish_append_file(nish_str_new(path, n + 5), lit("written")) == ENOENT && access(path, F_OK) != 0, "RT-3",
+            "appendFileSync wrote the file before the NUL");
+  sec_check(nish_read_file(nul, &unread) == ENOENT, "RT-3", "readFileSync read the file before the NUL");
   sec_check(nish_spawn(&argv3) == 0, "RT-3", "spawnSync of a plain `true` stopped working");
   sec_check(nish_lstat_owner_mode(nul) == -1 && !nish_is_executable(nish_str_new("/bin/sh\0x", 9)), "RT-3",
             "the RT-9 primitives answered for the path before the NUL");
@@ -1675,20 +1668,8 @@ static void test_security(void) {
   nish_write_file(lit(target), lit("keep"));
   unlink(link_path);
   sec_check(symlink("target.txt", link_path) == 0, "RT-4", "the symbolic link could not be made");
-  for (int append = 0; append < 2; append++) {
-    child = fork();
-    if (child == 0) {
-      close(2);
-      if (append) {
-        nish_append_file(lit(link_path), lit(" and more"));
-      } else {
-        nish_write_file(lit(link_path), lit("overwritten"));
-      }
-      _exit(3);
-    }
-    sec_check(sec_status(child) == 1, "RT-4",
-              append ? "appendFileSync followed a link" : "writeFileSync followed a link");
-  }
+  sec_check(nish_write_file(lit(link_path), lit("overwritten")) == ELOOP, "RT-4", "writeFileSync followed a link");
+  sec_check(nish_append_file(lit(link_path), lit(" and more")) == ELOOP, "RT-4", "appendFileSync followed a link");
   sec_check(nish_spawn_to(&argv3, lit(link_path), lit("")) == -1, "RT-4", "spawnSyncTo opened stdout through a link");
   sec_check(sec_file_is(target, "keep"), "RT-4", "the file behind the link was changed");
   sec_check(sec_file_is(link_path, "keep"), "RT-4", "reading through a link stopped working");
@@ -1902,7 +1883,8 @@ static void test_security(void) {
 
   /* RT-13: a `pread` or a `write` that a signal interrupts before it moves a
      byte is retried. The read stopped there and answered "" for the whole
-     file; the write said `cannot write` and exited, so it runs in a child. */
+     file; the write answered EINTR. The write runs in a child, so the hooks
+     it arms cannot reach a later check. */
   snprintf(path, sizeof path, "%s/eintr.txt", dir);
   nish_write_file(lit(path), lit("hello"));
   sec_pread_eintr = 1;
@@ -1915,9 +1897,9 @@ static void test_security(void) {
     close(2);
     sec_write_eintr = 1;
     sec_write_max = 2;
-    nish_write_file(lit(path), lit("again"));
+    int32_t e = nish_write_file(lit(path), lit("again"));
     sec_write_max = 0;
-    _exit(sec_file_is(path, "again") ? 0 : 3);
+    _exit(e == 0 && sec_file_is(path, "again") ? 0 : 3);
   }
   sec_check(sec_status(child) == 0, "RT-13", "writeFileSync failed on an interrupted write");
 
@@ -2362,14 +2344,23 @@ int main(void) {
   }
   assert(distinct > 990);
 
-  /* Files: write, append, read back. */
+  /* Files: write, append, read back, each answering 0; a failure answers its
+     errno and does not exit. */
   nish_str *path = nish_str_new("build/test/runtime_test.txt", 27);
-  nish_write_file(path, nish_str_new("alpha\n", 6));
-  nish_append_file(path, nish_str_new("beta\n", 5));
-  expect_str(nish_read_file(path), "alpha\nbeta\n", "read back");
-  nish_write_file(path, nish_str_new("", 0));
-  expect_str(nish_read_file(path), "", "empty file");
+  nish_str *text = NULL;
+  assert(nish_write_file(path, nish_str_new("alpha\n", 6)) == 0);
+  assert(nish_append_file(path, nish_str_new("beta\n", 5)) == 0);
+  assert(nish_read_file(path, &text) == 0);
+  expect_str(text, "alpha\nbeta\n", "read back");
+  assert(nish_write_file(path, nish_str_new("", 0)) == 0);
+  assert(nish_read_file(path, &text) == 0);
+  expect_str(text, "", "empty file");
   unlink(path->data);
+  assert(nish_read_file(path, &text) == ENOENT);
+  assert(nish_read_file(nish_str_new("build", 5), &text) == EISDIR);
+  nish_str *nowhere = nish_str_new("build/test/no-such-dir/x.txt", 28);
+  assert(nish_write_file(nowhere, nish_str_new("x", 1)) == ENOENT);
+  assert(nish_append_file(nowhere, nish_str_new("x", 1)) == ENOENT);
 
   /* WP4 arrays: grow doubles cap (4 from empty), keeps len and the elements, 8-aligned.
      The block is the last one bumped from the arena, so the first doubling

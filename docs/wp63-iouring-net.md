@@ -371,7 +371,7 @@ caller is written against:
   of stream. That is one copy, the same one `read(2)` makes. A receive of at
   least 1,024 bytes that finds the connection's queue empty is read straight
   from its provided buffer, which the ring keeps out of rotation until the
-  read takes the last byte, a close or the next `pollWait` (NURING-62);
+  read takes the last byte, a close or the next `pollWait` (NURING-63);
   a shorter one is first copied into the connection's queue, which gives its
   buffer back at once.
 - **`netWrite(conn, buf, off, n)`** copies into a per-connection send area

@@ -1663,6 +1663,59 @@ const entropyResult = () =>
     why: "the program reads the Result crypto.getRandomValues now answers, which the reference refuses because its getRandomValues returns void and is a statement only",
   }))
 
+/** The changelog words of fallible-builtins' file stage: the file builtins answer a `Result` where they exited. */
+const FILE_BUILTINS_RESULT = "make readFileSync, writeFileSync and appendFileSync return a Result"
+const fileBuiltinsResult = () =>
+  [
+    "bench/cursor.ts",
+    "docs/cookbook/builtin-capabilities.ts",
+    "docs/cookbook/builtin-files.ts",
+    "docs/cookbook/builtin-nish-modules.ts",
+    "docs/cookbook/sandbox.ts",
+    "tests/cases/caps_fs_read.ts",
+    "tests/cases/caps_fs_write.ts",
+    "tests/cases/caps_generic.ts",
+    "tests/cases/cg_sec_exiting_runtime.ts",
+    "tests/cases/cg_sec_readdir_pass.ts",
+    "tests/cases/cg_sec_readdir_return.ts",
+    "tests/cases/io_create_exclusive.ts",
+    "tests/cases/io_files.ts",
+    "tests/cases/io_mkdir.ts",
+    "tests/cases/io_nish_import.ts",
+    "tests/cases/io_nish_import_global.ts",
+    "tests/cases/io_nish_rename.ts",
+    "tests/cases/io_readdir.ts",
+    "tests/cases/io_readdir_null.ts",
+    "tests/cases/io_rename.ts",
+    "tests/cases/io_streams.ts",
+    "tests/cases/io_unlink.ts",
+    "tests/cases/io_write_bytes.ts",
+    "tests/cases/io_write_file_mode.ts",
+    "tests/cases/mem_readdir_scope.ts",
+    "tests/cases/mem_return_array_readdir.ts",
+    "tests/cases/net_unix_fds.ts",
+    "tests/cases/net_unix_paths.ts",
+    "tests/cases/owner_checks.ts",
+    "tests/differential/corpus/io_missing_file.ts",
+    "tests/differential/corpus/io_roundtrip.ts",
+    "tests/link/break_settings/main.ts",
+    "tests/link/caps_dep_arg_granted/main.ts",
+    "tests/link/caps_package/main.ts",
+    "tests/link/crypto_pki_roots/main.ts",
+    "tests/link/net_fetch_async_https/main.ts",
+    "tests/link/net_fetch_async_https_flat/main.ts",
+    "tests/link/rt_sec_read_cap/main.ts",
+    "tests/link/sandbox_dep_exec_once_to/main.ts",
+    "tests/link/sandbox_dep_fs_scoped/main.ts",
+    "tests/link/sandbox_dep_fs_write_scoped/main.ts",
+    "tests/link/std_json_typed/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: FILE_BUILTINS_RESULT,
+    why: "the program reads the Result readFileSync, writeFileSync or appendFileSync now answers, which the reference refuses because its readFileSync answers a string and its writers return void and are statements only",
+  }))
+
 /** The changelog words of WP64 S2, the global `Temporal` bound to `nish/temporal`. */
 const TEMPORAL_GLOBAL = "the global Temporal bound to nish/temporal"
 const temporalGlobal = () =>
@@ -12325,6 +12378,19 @@ const cursorStepRowid = (why, filesByProgram) =>
     files.map((file) => ({ program, file, changelog: CURSOR_STEP_ROWID, why }))
   )
 
+/** The changelog words of openDatabase's `vfs` argument (std/sqlite.ts). */
+const OPEN_DATABASE_VFS = "openDatabase takes a vfs option"
+/**
+ * The programs that open a database move when openDatabase gains its `vfs`
+ * parameter: each call passes the default `""`, and sqlite.ll gains the
+ * argument's NUL check and its message. Compared only under `--no-sidecars`,
+ * where the wasm sidecar no longer hides them.
+ */
+const openDatabaseVfs = (why, filesByProgram) =>
+  Object.entries(filesByProgram).flatMap(([program, files]) =>
+    files.map((file) => ({ program, file, changelog: OPEN_DATABASE_VFS, why }))
+  )
+
 /** The release-note words of `jsonPutString` (std/json.ts). */
 const JSON_PUT_STRING = "jsonPutString"
 /** The release-note words of `Http1Server.tick` (std/net/http1-server.ts). */
@@ -15202,6 +15268,21 @@ const DECLARED = [
       "tests/link/std_sqlite_cursor_rowid/main.ts": ["exit"],
     }
   ),
+  ...openDatabaseVfs(
+    "std/sqlite.ts's openDatabase gains a vfs parameter, so every call passes a third argument and sqlite.ll checks it for a NUL byte before nishsqlite_open",
+    {
+      "bench/sqlite-feed/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_rowid/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_with_record/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_with_record_threads/main.ts": ["main.ll", "sqlite.ll"],
+    }
+  ),
+  ...openDatabaseVfs(
+    "the program passes openDatabase a vfs argument, which the reference's std/sqlite.ts does not take, so only the candidate compiles it",
+    {
+      "tests/link/std_sqlite_excl/main.ts": ["exit"],
+    }
+  ),
   ...wp84Deflate(
     "WP84 S2 proves std/compress/deflate.ts's panic sites but its contract's five (guards before each read, a Deflater that marks a store which would not fit and answers DEFLATE_NO_ROOM, a Huffman build that answers DEFLATE_ERR_HUFFMAN), so Deflater gains its overrun field and the deflate and inflate code moves wherever it is reached",
     {
@@ -16910,6 +16991,7 @@ const DECLARED = [
   ...targetFiles(),
   ...exportedBindings(),
   ...entropyResult(),
+  ...fileBuiltinsResult(),
   ...temporalGlobal(),
   {
     program: "tests/cases/cg_sec_element_store_moves.ts",
@@ -28398,6 +28480,18 @@ const DECLARED = [
     file: "hkdf.ll",
     changelog: HKDF_ASCII_LABEL,
     why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it; the program landed on main beside that change, which declared hkdf.ll only for the programs it knew",
+  },
+  {
+    program: "tests/link/std_bytes_write_window_proved/main.ts",
+    file: "exit",
+    changelog: "prove setU32LE's window under the same guard getU32LE passes",
+    why: "a builtin toU32 argument no longer drops the b.length >= 4 fact setU32LE's window is proven by, so --deny-panics builds what the seed refuses",
+  },
+  {
+    program: "tests/cases/file_size_large.ts",
+    file: "file_size_large.ll",
+    changelog: "prove setU32LE's window under the same guard getU32LE passes",
+    why: "the toI64(4) in fileReadAt's position argument no longer drops buf's literal length, so the window check before the read is proven and goes",
   },
 ]
 

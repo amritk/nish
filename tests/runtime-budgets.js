@@ -661,18 +661,23 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * **13,632 bytes** on 2026-12-02 with clang 18.1.3 on linux-x64, 13,638 before, once
  * `nr_decode` drops its ring-index range test, which the layout makes unreachable
  * (NURING-54): `nr_decode` -6. The budget is unchanged, leaving 192.
- * **15,209 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 13,669 on `main` before,
+ * **13,891 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 13,669 on `main` before
+ * (`nr_stats_print` +45 there, NURING-61), once a ring listener may reserve its rings at
+ * startup, `NET_RING_RESERVE` (NURING-62; 13,824 to 14,080): `nish_net_set_option` +222,
+ * which takes option 6 on a ring listener and inlines `nr_reserve`, the call to the ring
+ * layer and each reserved ring's connection records allocated and written a page at a
+ * time. Raised to the next 256-byte boundary, leaving 189.
+ * **15,431 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 13,891 on `main` before,
  * once a ring receive of at least 1,024 bytes into an empty queue stays in the ring's
- * buffer as a view that `netRead` copies from once (NURING-62; 13,824 to 15,360):
+ * buffer as a view that `netRead` copies from once (NURING-63; 14,080 to 15,616):
  * `nr_view_receive` 350, `nr_read_views` 267, `nr_views_spill` 212, `nr_view_drop` 139
  * and `nr_views_drop` 38; `nr_pump` +183, the DATA dispatch's view branch; `nr_poll_wait`
  * +116, the spill before a wait; `nish_net_read` +66, `nish_poll_ctl` +62,
  * `nish_net_close` +57 and `nish_net_shutdown` +44, mostly `nr_touch` inlined (its own
- * copy -41); `nr_rbuf_take` +40; and `nr_bits` +7. (`main` was 13,632 above less 8 from
- * #2705's `pollWaitBatch` change and plus 45 from #2742's parked receives.) The budget is
- * the next 256-byte boundary, leaving 151.
+ * copy -41); `nr_rbuf_take` +40; and `nr_bits` +7. The budget is
+ * the next 256-byte boundary, leaving 185.
  */
-const NET_TEXT_BUDGET = 15360
+const NET_TEXT_BUDGET = 15616
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-simd.c`
  * -- the byte searches that read a vector at a time (WP38 S1): `nish_str_index_of_any`
@@ -1032,15 +1037,23 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * CQ, the unpark loop and the single-shot recv inlined in it; `ur_park` +95, the push onto
  * the FIFO; `nish_uring_stats` +53, the -ENOBUFS count, the queues' lengths summed over the
  * rings and the longest's peak; `ur_make_ring` +7; `ur_arm` -31 and `ur_service` -12, the
- * re-arm-all path they no longer take. It stays in this unit, where the rings live.
- * **11,418 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 11,164 on `main` before,
+ * re-arm-all path they no longer take. It stays in this unit, where the rings live. The
+ * budget is the next 256-byte boundary, leaving 100.
+ * **11,516 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 11,164 before, once a
+ * set may reserve its rings ahead of need (NURING-62; 11,264 to 11,520):
+ * `nish_uring_reserve` 221, which checks the count against `rings_max`, makes the rings
+ * and faults each one's buffers, slot records and parked FIFO in; `ur_prefault` 110, the
+ * `MADV_POPULATE_WRITE` over a page-aligned range; `ur_top_up` +13 and
+ * `nish_uring_open` +8, the count of rings in use kept beside the count made. Raised to
+ * the next 256-byte boundary, leaving 4.
+ * **11,770 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 11,516 on `main` before,
  * once a DATA event's buffer may be kept past the next wait for `netRead` to copy from
- * in place (NURING-62): `nish_uring_keep` 97 and `nish_uring_give` 53; `nish_uring_wait`
+ * in place (NURING-63): `nish_uring_keep` 97 and `nish_uring_give` 53; `nish_uring_wait`
  * +95, a kept buffer skipped when the lent ring is recycled and counted taken by
  * `ur_free_bufs` (+6), inlined in it; `ur_service` +9. Raised to the next 256-byte
- * boundary, leaving 102.
+ * boundary, leaving 6.
  */
-const RUNTIME_URING_TEXT_BUDGET = 11520
+const RUNTIME_URING_TEXT_BUDGET = 11776
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-region.c`
  * -- the regions of docs/wp46-long-running-memory.md (stage 1, the runtime): the handle

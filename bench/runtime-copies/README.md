@@ -232,7 +232,7 @@ bytes never changes. A set holds at most 512 views and a ring keeps at most
 half its buffers. The views still unread when the program next waits are
 copied into the receive buffer before that wait, so a ring never runs short
 of buffers. A close drops its slot's views
-(`docs/security/net-uring.md`, NURING-62).
+(`docs/security/net-uring.md`, NURING-63).
 
 The send path keeps its copy. `netWrite` returns before the send completes,
 and the program may reuse its array at once, so the runtime cannot send from
