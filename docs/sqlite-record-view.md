@@ -11,9 +11,11 @@ to a copy for a record that spills onto overflow pages
 ([docs/sqlite-cursor.md](sqlite-cursor.md#the-surface)).
 
 This note measures what such an in-place read could save, for three row
-shapes, before that stage is built. Its last section gives the verdict.
-Every figure here is from the base commit, 4a982fe8, plus the bench code of
-the pull request that adds this note (its squash commit on `main`).
+shapes, before that stage is built, and its "Verdict" gives the advice.
+Every figure up to that section is from the base commit, 4a982fe8, plus the
+bench code of the pull request that adds this note (its squash commit on
+`main`). The last section measures the built `Cursor.withRecord` from the
+adopt stage's bench code and corrects the verdict's figures.
 
 ## The walk
 
@@ -318,19 +320,24 @@ is argued from instruction counts alone: the `with-record` stage measures
 the closure's cost first, and the threshold stands only if the saving at one
 KB, about 125 Ir, still exceeds it.
 
-## The closure's cost, measured by the `with-record` stage
+## The closure's cost, measured by the adopt stage
 
-The stage measured `Cursor.withRecord(fn)` against `Cursor.record` before
-writing its guide page, at commit 0271e451 (the stage's runtime and `std/`
-commit, which a squash merge drops), with the method above: callgrind over
-the whole run of a copy of `bench/sqlite/main.ts` built with
-`--allow-panics`. The copy lives outside the repository and `bench/` is
-unchanged, so no commit `main` can reach reproduces these figures: the
-adopt stage, which owns `bench/sqlite/`, is to measure them again from a
-bench in the repository and replace this table. The copy adds a mode `notesview` to
-the `notes` reader whose one change is how a row's bytes are reached:
-`read` copies with `cur.record(this.buf)` as the bench does, and `readView`
-reads the record in place,
+The `with-record` stage first measured `Cursor.withRecord(fn)` against
+`Cursor.record` at commit 0271e451, from a copy of `bench/sqlite/main.ts`
+outside the repository, and read a fixed cost of 50.6 Ir a row from it. No
+commit `main` can reach reproduces those figures, so the adopt stage
+measured them again from the bench in the repository. The figures below
+replace them. They come from this PR's bench code (its squash commit on
+`main`), built with the PR's compiler, `std/` and runtime, which are
+`main`'s at 14be0bfe: the PR changes only `bench/` and documentation. The
+copy path's "before" is `main` at 7752edf1, the commit before `withRecord`
+landed, with its own bench code. The machine is not the one above: a 4-core
+Intel Xeon @ 2.10GHz VM, Linux 6.18.44, Ubuntu clang 18.1.3, SQLite
+3.54.1, valgrind 3.22.0.
+
+`bench/sqlite`'s `notesview` mode is the `notes` walk with one change, how
+a row's bytes are reached. `NoteRecord.read` copies with
+`cur.record(this.buf)`, and `readView` reads the record in place:
 
 ```ts
 readView(cur: Cursor, f: Fold): boolean {
@@ -341,50 +348,150 @@ readView(cur: Cursor, f: Fold): boolean {
 }
 ```
 
-and both hand the bytes to the same `decode`, the bench's header walk taking
+Both hand the bytes to the same `decode`, the header walk taking
 `readonly u8[]`. The rowid is read before the call, since every handle call
-inside it answers `MISUSE`.
+inside it answers `MISUSE`. `node bench/sqlite/run.mjs` times
+`notes-small-view`, `notes-kb-view` and `notes-overflow-view` beside the
+copying workloads and checks that each prints its copying twin's checksum.
+
+### Instructions
 
 ```
-valgrind --tool=callgrind ./nish notes     build/bench/sqlite/notes-<shape>.db <calls>
-valgrind --tool=callgrind ./nish notesview build/bench/sqlite/notes-<shape>.db <calls>
+valgrind --tool=callgrind build/bench/sqlite/nish notes     build/bench/sqlite/notes-<shape>.db <calls>
+valgrind --tool=callgrind build/bench/sqlite/nish notesview build/bench/sqlite/notes-<shape>.db <calls>
 ```
 
 with small at 2,000 calls (40,000 rows), kb at 500 (10,000) and overflow at
-200 (4,000). Each pair printed the same checksum. Whole-run instructions
-divided by rows:
+200 (4,000), on the binary `run.mjs` builds (`--link`, no `-g`), and the same
+`notes` runs on 7752edf1's. Each shape's three runs printed the same
+checksum (small 3797774699, kb 901629304, overflow 707151430). Whole-run
+instructions divided by rows:
 
-| Shape | `record` Ir/row | `withRecord` Ir/row | Change |
+| Shape | `record`, 7752edf1 | `record`, this PR | `withRecord`, this PR | `withRecord` − `record` |
+| --- | ---: | ---: | ---: | ---: |
+| small | 1,915.7 | 1,909.6 | 1,910.2 | +0.6 (+0.03%) |
+| kb | 2,726.7 | 2,720.5 | 2,473.6 | −246.9 (−9.1%) |
+| overflow | 3,154.0 | 3,147.9 | 3,200.3 | +52.4 (+1.7%) |
+
+**The copy path is no slower.** `record` reads 6.1 to 6.2 Ir a row fewer at
+this PR than at 7752edf1 on every shape. The saving is outside
+`Cursor.record`: `node bench/sqlite/profile.mjs` at this PR counts its steps
+as the table [above](#where-the-instructions-go) does at 4a982fe8, 187.4 Ir a
+row on small and 432.6 on kb, with memcpy at 55.0 and 302.7, and 905.0 on
+overflow against 903.5 (its overflow step 762.2 against 760.8).
+
+**The fixed cost is 55.7 Ir a row.** It is inferred, not counted: the copy a
+shape saves less the gain it shows, with the copy from the same commit's
+profile. Small's 55.0 Ir copy plus its 0.6 Ir loss is 55.6, and kb's 302.7
+less its 246.9 gain is 55.8. The two shapes agree to 0.2 Ir, so the lend,
+the closure call and the give-back cost the same whatever the record's
+length. 0271e451's copy read 50.6, about 5 Ir less.
+
+### Time
+
+`node bench/sqlite/run.mjs --no-rust --only notes-small,notes-kb,notes-overflow,notes-small-view,notes-kb-view,notes-overflow-view`,
+12 rounds, ns a call of 20 rows. The band is the build against its
+byte-identical copy; "− record" is the view's median less its copying twin's,
+in the same rounds.
+
+| Workload | Median (min) | IQR | Band, min / median | − record, median |
+| --- | ---: | ---: | ---: | ---: |
+| notes-small | 3,662 (3,545) | 421 | 1.1% / 4.1% | |
+| notes-small-view | 3,684 (3,522) | 429 | 0.8% / 1.3% | +22 (+0.6%) |
+| notes-kb | 16,257 (13,308) | 2,960 | 0.8% / 6.2% | |
+| notes-kb-view | 16,380 (14,190) | 2,987 | 3.1% / 9.2% | +122 (+0.8%) |
+| notes-overflow | 39,574 (34,402) | 7,691 | 0.6% / 0.3% | |
+| notes-overflow-view | 38,006 (33,376) | 5,756 | 2.8% / 0.1% | −1,568 (−4.0%) |
+
+No difference here is outside both the band and the IQRs. kb's 9.1% fewer
+instructions do not show in time: its views' median band is 9.2%. Overflow's
+−4.0% is outside its 0.1% median band but less than either IQR, and its
+instructions rose, so this run does not separate it from noise. The copy
+path against 7752edf1, run separately with the same command less the views,
+reads 3,754 (3,600), 15,671 (13,732) and 41,234 (35,024) ns at the median
+(min) on small, kb and overflow: −2.5%, +3.7% and −4.0% at this PR, each
+inside the larger of the two runs' median bands (2.4% and 4.1%, 5.3% and
+6.2%) or, for overflow, their IQRs (6,105 and 7,691).
+
+### The contest feed
+
+`bench/sqlite-feed` ([bench/README.md](../bench/README.md#the-contest-feed))
+answers the twelve-dollar server challenge's `GET /feed` as the contest
+submission does, against the same answer written from records read in place.
+`before` is the submission's reader: each of the 20 posts and its author is
+copied by `Cursor.record` into the submission's `Rec`, whose header walk has
+a fast path for its own fields. `after` seeks the same rows and reads each
+with `withRecord`, decoding the lent view with the same fast path. Both
+write the same 4,793-byte answer, about 240 bytes a post with its author;
+`--validate` checks that the two answers are the same bytes and that they
+parse to what the challenge's reference query gives. Each post is two records, so a feed of 20 posts is 40
+`record` or `withRecord` calls. `overflow.db` is the same database with 40
+bodies widened to 6,000 to 24,000 bytes, the 20 the feed reads among them, so
+every body the feed reads spills.
+
+Callgrind, the `--link` binary, 2,000 feeds on `feed.db` and 200 on
+`overflow.db`, whole run divided by posts. Both forms print the same
+checksum (2684643718 and 3774960132):
+
+| Database | `before` Ir/post | `after` Ir/post | `after` − `before` |
 | --- | ---: | ---: | ---: |
-| small | 1,923.1 | 1,918.7 | −4.4 |
-| kb | 2,735.2 | 2,483.2 | −252.0 |
-| overflow | 3,166.1 | 3,213.5 | +47.4 |
+| feed.db | 4,357.2 | 4,469.3 | +112.1 (+2.6%) |
+| overflow.db | 110,886.7 | 108,074.7 | −2,812.1 (−2.5%) |
 
-So the lend, the closure call and the give-back together cost 50.6 Ir a
-row on both on-page shapes. That figure is inferred, not counted: it is the
-copy a shape saves less the gain it shows (small's 55.0 Ir copy less its
-4.4 Ir gain, and kb's 302.6 Ir copy less its 252.0). A `-g` build's self
-costs on small name where it goes, but they do not add up to it:
-`nishsqlite_cursor_lend` 57 Ir a row, `record_of` (inlined into the copying
-path, a call here) 23, `nishsqlite_cursor_give_back` 19 and the arrow 23,
-122 in all, against the copying path's `nishsqlite_cursor_record` 56 and
-`memcpy` 51, with the reader's own frame 16 lower. A `-g` build inlines
-differently from the measured one, so these show where the cost sits, not
-its size.
+`node bench/sqlite-feed/run.mjs`, 12 rounds, ns a feed of 20 posts; the band
+is each form's copy against its build:
 
-**Verdict: the one-KB threshold stands.** The fixed cost, 50.6 Ir, is
-below the about 128 Ir the copy costs at one KB (27.6 Ir plus 0.0978 Ir a
-byte), so a reader of on-page rows of one KB or more gains: about 77 Ir a
-row at one KB by that line, and 252 Ir a row, 9.2% of the profiled run's
-instructions divided by its rows, on kb's rows of about 2.8 KB. On small
-rows the closure costs nearly all the copy saves: withRecord is 4.4 Ir a
-row (0.2%) faster there, too little to recommend a switch, so `record`
-stays the reader for small rows. By the same line the copy costs the same
-50.6 Ir at about 235 bytes, so the break-even is well below one KB. The
-advice stays at one KB because no shape between small's 104 bytes and kb's
-2.8 KB was run: the gain there is read off a line fitted to two points,
-and below one KB it is under 77 Ir a row, about 3% of a row's read at
-most, a gain a reader's closure is not worth until measured. An overflow
-record is copied either way, into the cursor's buffer instead of the
-caller's, so withRecord pays its fixed cost and saves nothing: overflow
-rows read 47.4 Ir (1.5%) slower, and `record` stays their reader too.
+| Database | `before` median (min), IQR | `after` median (min), IQR | after / before | Band, before; after |
+| --- | ---: | ---: | ---: | ---: |
+| feed.db | 4,890.1 (4,615.6), 271.0 | 5,004.2 (4,711.5), 416.7 | 1.023 | −0.4%; +0.2% |
+| overflow.db | 302,370 (294,786), 12,823 | 294,970 (284,448), 5,484 | 0.976 | +0.7%; +1.9% |
+
+**On the contest's rows `withRecord` loses.** The feed reads 2.3% slower at
+the median, outside both bands though inside `after`'s IQR, and runs 112 Ir a
+post more, about 56 for each record. That is far more than the walk's 0.6
+Ir a row on records of similar length. A `-g` build's self costs show where
+it sits, not its size, since a `-g` build inlines differently. Divided by
+posts:
+
+- `after` adds `nishsqlite_cursor_lend` (114 Ir) and
+  `nishsqlite_cursor_give_back` (38), and spends 76 more in `record_of`.
+- `before` spends `nishsqlite_cursor_record` (130) and `memcpy` (41) on the
+  copy.
+- The decoders are within 56 Ir of each other, and `after`'s is the cheaper:
+  `Fields.read` 307 against `Rec.read`'s 363.
+
+The two forms differ in more than the read, though: `after`'s two arrows,
+and its writes from the view rather than from `Rec`'s buffer, are frames
+`before` does not have. So the 56 Ir a record is the cost of reaching
+`withRecord` from this reader's shape, not of the lend alone.
+
+An earlier version of the `after` form decoded the view with a general
+header walk, without the submission's fast path. It read 341.6 Ir a post
+more than `before`, timed at 1.048. About 152 Ir of that was the decoder, not
+the lend; matching the decoders gives the figures above.
+
+On `overflow.db`, where every post spills, `after` is 2,812 Ir a post (2.5%)
+and 2.4% in time below `before`, outside both bands. Both forms copy those
+records, `record` into `Rec`'s buffer and `withRecord` into the cursor's.
+This note does not break down where the 2,812 Ir go.
+
+Two rules of the checker shaped the `after` form. A method a lent view
+reaches must be declared before the method that lends it. A lent view may
+reach at most 8 distinct signature and parameter pairs (`LEND_DEPTH` in
+`src/module-storage.ts`; NL2842 past it), so the fast path is written inline
+in `Fields.read` rather than split into helpers.
+
+**Verdict: the one-KB threshold stands; `record` stays the reader for small
+rows, and the contest's reader keeps `record`.** The fixed cost is 55.7 Ir,
+not 50.6. By the copy's line (27.6 Ir plus 0.0978 Ir a byte), the copy costs
+that much at about 287 bytes, not 235, which is about small's 280-byte mean,
+where the walk measured +0.6 Ir. At 1,000 bytes the copy is about 125 Ir, so
+an on-page reader gains about 70 Ir a row there by the line, and kb's 2.8 KB
+rows measured 246.9 Ir a row (9.1% of the run). The advice stays at one KB
+for the reason it was given: no shape between small and kb was run, and below
+one KB the line promises under 70 Ir a row, about what the contest feed lost
+to its reader's shape, 56 Ir a record. On small rows the walk shows no
+gain and the contest feed a loss of 2.3%, so a small-row reader keeps
+`record`. On overflow rows the walk reads 52.4 Ir a row (1.7%) more, and the
+contest feed, whose other work per post differs, 2.5% fewer. Neither shows
+a reason to switch an overflow reader, and `record` stays their reader too.

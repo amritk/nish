@@ -384,7 +384,7 @@ int main(int argc, char **argv) {
   if (argc == 3 && strcmp(argv[1], "options") == 0) return options(argv[2]);
   if (argc == 4 && strcmp(argv[1], "notes-seed") == 0) return notes_seed(argv[2], argv[3]);
   if (argc != 4) {
-    fprintf(stderr, "usage: twin seed <db> <schema.sql> [<seed> <users> <posts> <likes>] | twin notes-seed <db> <small|kb|overflow> | twin options <db> | twin <lookup|feed|insert|insert-txn|notes> <db> <count>\n");
+    fprintf(stderr, "usage: twin seed <db> <schema.sql> [<seed> <users> <posts> <likes>] | twin notes-seed <db> <small|kb|overflow> | twin options <db> | twin <lookup|feed|insert|insert-txn|notes|notesview> <db> <count>\n");
     return 2;
   }
   const char *mode = argv[1];
@@ -461,7 +461,9 @@ int main(int argc, char **argv) {
     sqlite3_finalize(st);
     exec(db, "DELETE FROM posts WHERE id > 500000");
     exec(db, "PRAGMA wal_checkpoint(TRUNCATE)");
-  } else if (strcmp(mode, "notes") == 0) {
+  } else if (strcmp(mode, "notes") == 0 || strcmp(mode, "notesview") == 0) {
+    /* notesview: main.ts reads each row in place with Cursor.withRecord; C has
+       one read path, so it runs notes. */
     /* Untimed: the table's last id, which bounds the walks' starts. */
     sqlite3_stmt *last = prepare(db, "SELECT max(id) FROM notes");
     int rows_in = sqlite3_step(last) == SQLITE_ROW ? sqlite3_column_int(last, 0) : 0;

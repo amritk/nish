@@ -243,6 +243,9 @@ const walks = (wide) =>
 // `twin notes-seed` makes): a call seeks a random id and reads 20 consecutive
 // rows, Nish with one Cursor.record call a row and its own header walk, C
 // with `id >= ? ORDER BY id LIMIT 20`. twin.rs has no such mode (`noRust`).
+// notes-*-view is the same walk with one Cursor.withRecord call a row, which
+// reads the record in place (`notesview`); its answer must be the record
+// walk's (`same`), and twin.c, with one read path, runs it as `notes`.
 const ALL_WORKLOADS = [
   { name: "lookup", count: validate ? 2000 : 200000 },
   { name: "feed", count: validate ? 50 : 10000 },
@@ -255,6 +258,30 @@ const ALL_WORKLOADS = [
   { name: "notes-small", mode: "notes", db: "small", count: validate ? 50 : 20000, noRust: true },
   { name: "notes-kb", mode: "notes", db: "kb", count: validate ? 50 : 5000, noRust: true },
   { name: "notes-overflow", mode: "notes", db: "overflow", count: validate ? 50 : 2000, noRust: true },
+  {
+    name: "notes-small-view",
+    mode: "notesview",
+    db: "small",
+    count: validate ? 50 : 20000,
+    same: "notes-small",
+    noRust: true,
+  },
+  {
+    name: "notes-kb-view",
+    mode: "notesview",
+    db: "kb",
+    count: validate ? 50 : 5000,
+    same: "notes-kb",
+    noRust: true,
+  },
+  {
+    name: "notes-overflow-view",
+    mode: "notesview",
+    db: "overflow",
+    count: validate ? 50 : 2000,
+    same: "notes-overflow",
+    noRust: true,
+  },
   { name: "insert", count: validate ? 500 : 20000 },
   { name: "insert-txn", count: validate ? 2000 : 100000 },
 ]
