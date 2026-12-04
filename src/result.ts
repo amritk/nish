@@ -26,6 +26,7 @@ import { CheckedProgram } from "./program"
 import { checkResultContext, errorKind, failureError } from "./failure"
 import { Edit } from "./diagnostics"
 import { isResultConstructorCall } from "./emit-result"
+import { holdsLocal } from "./escape"
 import { unwrapParens } from "./emit-util"
 import {
   ERROR_ENUM_LOCAL,
@@ -433,7 +434,7 @@ const errNarrowed = (ctx: CheckContext, scope: Scope): Local[] => {
     let i = 0
     while (i < at.narrowedVars.length) {
       const local = at.narrowedVars[i]
-      if (!holds(seen, local)) {
+      if (!holdsLocal(seen, local)) {
         seen.push(local)
         const type = at.narrowedTypes[i]
         if (
@@ -463,17 +464,7 @@ const readsError = (ctx: CheckContext, expr: Node, locals: Local[]): boolean => 
     return false
   }
   const local = ctx.program.nodeLocals[receiver.id]
-  return local !== null && holds(locals, local)
-}
-
-/** Whether `locals` holds `local`, by identity. */
-const holds = (locals: Local[], local: Local): boolean => {
-  for (const each of locals) {
-    if (each === local) {
-      return true
-    }
-  }
-  return false
+  return local !== null && holdsLocal(locals, local)
 }
 
 /**

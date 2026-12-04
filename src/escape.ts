@@ -2103,7 +2103,7 @@ export const analyzeEscapes = (
 // (`netAllocates`), or the bracket would be two runtime calls around nothing.
 
 /** Whether `list` holds `local`, by identity. */
-const holdsLocal = (list: Local[], local: Local): boolean => {
+export const holdsLocal = (list: Local[], local: Local): boolean => {
   for (const candidate of list) {
     if (candidate === local) {
       return true

@@ -1142,7 +1142,7 @@ function analyzeEscapes(unit: AnalysisUnit, table: TypeTable, sig: FunctionSig, 
   callee +31:52 namesNestedFunction -> @namesNestedFunction
   callee +32:5 EscapeAnalysis.decideElementParams -> @EscapeAnalysis.decideElementParams
   callee +32:40 FunctionSig.writtenArity -> @FunctionSig.writtenArity
-function holdsLocal(list: Local[], local: Local): boolean -> @holdsLocal
+function holdsLocal(list: Local[], local: Local): boolean -> @holdsLocal [exported]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer list: size=0 writesThrough=false captured=false
   pointer local: size=64 writesThrough=false captured=false
