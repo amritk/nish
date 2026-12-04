@@ -595,7 +595,10 @@ examples/gfx/demos/raymarch.ts at 320x180, --time 2 and --scale 1 reads back
 as tests/gfx/grids/raymarch.txt, its --bench line naming demo raymarch at
 scale 1") with a fog mutant that must miss it, its unstyled golden ("gfx:
 examples/gfx/demos/raymarch.ts --style none reads back as
-tests/gfx/grids/raymarch-none.txt"), and the browser's draw of
+tests/gfx/grids/raymarch-none.txt"), its ink frame under dynamic
+resolution ("gfx: examples/gfx/demos/raymarch.ts's ink frame at --scale 0.5
+matches its --scale 1 frame in this run within 24") with two mutants that
+must miss it, and the browser's draw of
 `tests/gfx/raymarch-page.ts` ("gfx: in the browser,
 tests/gfx/raymarch-page.ts's wasm32 frame reads back as
 tests/gfx/grids/raymarch-none.txt, the native --style none golden").

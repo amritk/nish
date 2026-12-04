@@ -930,12 +930,14 @@ signed-distance function. The scene and the demo are original.
   `tests/gfx/raymarch-page.ts` presents the scene unstyled, because
   `chain.ts` imports the demo harness, whose argument parsing and printing
   do not link for a wasm-host page.
-- **Open: a style under dynamic resolution.** `chain.ts`'s passes sample
-  the scene target at `p.xy / u[0].xy`, the window's size, and do not read
-  `gfxPassScale()`, so a styled frame drawn below scale 1 shows the scene
-  in the target's top-left corner. `--style none` (which presents through
-  `gfxPassPresent`) and `--scale 1` draw correctly; the goldens run at
-  `--scale 1`. The fix belongs in `chain.ts`.
+- **A style under dynamic resolution.** `chain.ts` is unchanged and
+  needs no scale term: `std/gfx.ts` sets each pass's viewport on a
+  `gfxTargetScaled` target, as on the scene, to the top-left part the
+  frame's scale draws, while `gfxPassWidth()` reports the whole target. So
+  a pass's `p.xy / u[0].xy` runs from 0 to the scale and reads the corner
+  the scene drew. Ink at `--scale 0.5` matches the `--scale 1` frame within
+  18 a channel. Scaling the chain's coordinates by `gfxPassScale()` would
+  apply the scale twice; a mutant that does so misses the frame.
 - **The checks.** `tests/gfx/checks/raymarch.js`: the native frame at
   320x180, `--time 2` and `--scale 1`, read back as a 16 by 9 grid of cell
   means and matched within 3 a channel against `tests/gfx/grids/raymarch.txt`
@@ -943,7 +945,10 @@ signed-distance function. The scene and the demo are original.
   `tests/gfx/grids/raymarch-none.txt`, the two grids differing;
   `--preset 1` must draw another grid; a build with the fog ten times as
   thick must miss the golden; an out-of-range `--scale` or `--preset` exits
-  2; 600 frames with the HUD leave no arena bytes behind and hold at most 48
+  2; ink at `--scale 0.5` must match the run's `--scale 1` ink grid within
+  24, while a build with the scene's scale dropped, and one whose chain
+  passes scale their size by `gfxPassScale()`, must each miss it; 600
+  frames with the HUD leave no arena bytes behind and hold at most 48
   a draw; and `tests/gfx/raymarch-page.ts`, built for wasm32 and drawn by
   `nish/page/gfx` in headless Chromium, must match the `--style none`
   golden and the run's native `--style none` grid.

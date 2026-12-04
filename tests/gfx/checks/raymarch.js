@@ -4,7 +4,10 @@
 // into a 16 by 9 grid that the program prints with --grid, is matched
 // against tests/gfx/grids/raymarch.txt (the default ink style) and, drawn
 // with --style none, against tests/gfx/grids/raymarch-none.txt; a build with the fog changed must
-// miss it, and preset 1 must draw a different grid than preset 3. A
+// miss it, and preset 1 must draw a different grid than preset 3. The ink
+// frame at --scale 0.5 must match the scale-1 one within SCALE_TOLERANCE,
+// and a build that loses dynamic resolution in the scene or in chain.ts's
+// passes must miss it. A
 // 600-frame run with the HUD must leave no arena bytes behind. The scene's
 // module, built for wasm32 by tests/gfx/raymarch-page.ts, is then drawn by
 // nish/page/gfx in headless Chromium and matched against the none golden:
@@ -49,8 +52,34 @@ const DRAW_ARENA_BYTES = 48
 // The fog ten times as thick: the corridor's far end goes to sky.
 const MUTANT = ["let fog = 1.0 - exp(-0.0012 * t * t);", "let fog = 1.0 - exp(-0.012 * t * t);"]
 
-/** The demos copied to `dir` with `edit` applied to raymarch-scene.ts: whether it applied. */
-const mutate = (root, dir, [from, to]) => {
+// How far a cell of the --scale 0.5 ink frame may differ from the scale-1
+// one: half the rays and a quarter of the outline pixels move a cell's mean
+// by up to 18 on lavapipe; each mutant below moves one by over 120.
+const SCALE_TOLERANCE = 24
+
+// Two ways to lose dynamic resolution: the scene drawn over its whole target
+// rather than its top left, and chain.ts's passes told their target is the
+// part the scale draws, so their uv runs over the whole scene and past the
+// corner it drew.
+const SCALE_MUTANTS = [
+  [
+    "the scene's pass scale dropped",
+    "raymarch-scene.ts",
+    [["const scale: f64 = gfxPassScale()", "const scale: f64 = 1.0"]],
+  ],
+  [
+    "chain.ts's pass size scaled by gfxPassScale()",
+    "chain.ts",
+    [
+      ["  gfxPassHeight,\n", "  gfxPassHeight,\n  gfxPassScale,\n"],
+      ["gfxUniform(0, toF64(gfxPassWidth()))", "gfxUniform(0, toF64(gfxPassWidth()) * gfxPassScale())"],
+      ["gfxUniform(1, toF64(gfxPassHeight()))", "gfxUniform(1, toF64(gfxPassHeight()) * gfxPassScale())"],
+    ],
+  ],
+]
+
+/** The demos copied to `dir` with each `[from, to]` of `edits` applied once to `file`: whether each applied. */
+const mutate = (root, dir, edits, file = "raymarch-scene.ts") => {
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
   for (const name of fs.readdirSync(path.join(root, DEMOS))) {
@@ -58,10 +87,15 @@ const mutate = (root, dir, [from, to]) => {
       fs.copyFileSync(path.join(root, DEMOS, name), path.join(dir, name))
     }
   }
-  const file = path.join(dir, "raymarch-scene.ts")
-  const text = fs.readFileSync(file, "utf8")
-  fs.writeFileSync(file, text.replace(from, to))
-  return text.split(from).length === 2
+  const at = path.join(dir, file)
+  let text = fs.readFileSync(at, "utf8")
+  let applied = true
+  for (const [from, to] of edits) {
+    applied = applied && text.split(from).length === 2
+    text = text.replace(from, to)
+  }
+  fs.writeFileSync(at, text)
+  return applied
 }
 
 /** `file` linked to `exe` against the gfx libraries in `prefix`. */
@@ -195,7 +229,7 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
 
   // The scene with the fog changed misses its golden.
   const mutantDir = path.join(buildDir, "raymarch-mutant")
-  const applied = mutate(root, mutantDir, MUTANT)
+  const applied = mutate(root, mutantDir, [MUTANT])
   const mutantExe = path.join(buildDir, "raymarch-mutant-exe")
   const mutantBuilt = applied
     ? link(nish, root, prefix, path.join(mutantDir, "raymarch.ts"), mutantExe)
@@ -210,6 +244,41 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
       gridDifference(want, gridOfRun(mutantRan), TOLERANCE) !== null,
     applied ? shown(mutantRan ?? mutantBuilt) : "the fog's text is not in raymarch-scene.ts exactly once"
   )
+
+  // Dynamic resolution: at --scale 0.5 the scene fills the top left half of
+  // each side of its target, and every gfxTargetScaled pass of the ink chain
+  // draws the same part of its own, so the presented frame is the scale-1
+  // frame at half the detail. Each mutant breaks one side of that and must
+  // miss: the scene drawn over its whole target, and chain.ts's passes
+  // reading the scene as if it filled its target.
+  const half = ["--scale", "0.5"]
+  const halfRan = spawnSync(exe, [...RUN, ...half], { encoding: "utf8", timeout: 120000 })
+  const halfDiffers =
+    ran.status === 0 && halfRan.status === 0 && benchOf(halfRan)?.scale === 0.5
+      ? gridDifference(grid, gridOfRun(halfRan), SCALE_TOLERANCE)
+      : "not run"
+  check(
+    `gfx: examples/gfx/demos/raymarch.ts's ink frame at --scale 0.5 matches its --scale 1 frame in this run within ${SCALE_TOLERANCE}`,
+    halfDiffers === null,
+    `${halfDiffers}\n${shown(halfRan)}`
+  )
+  for (const [name, file, edits] of SCALE_MUTANTS) {
+    const dir = path.join(buildDir, "raymarch-scale-mutant")
+    const done = mutate(root, dir, edits, file)
+    const scaleExe = path.join(buildDir, "raymarch-scale-mutant-exe")
+    const scaleBuilt = done ? link(nish, root, prefix, path.join(dir, "raymarch.ts"), scaleExe) : null
+    const scaleRan =
+      scaleBuilt?.status === 0
+        ? spawnSync(scaleExe, [...RUN, ...half], { encoding: "utf8", timeout: 120000 })
+        : null
+    check(
+      `gfx: examples/gfx/demos/raymarch.ts with ${name} misses its --scale 1 ink frame at --scale 0.5`,
+      ran.status === 0 &&
+        scaleRan?.status === 0 &&
+        gridDifference(grid, gridOfRun(scaleRan), SCALE_TOLERANCE) !== null,
+      done ? shown(scaleRan ?? scaleBuilt) : `a mutation's text is not in ${file} exactly once`
+    )
+  }
 
   // The camera flies and the frame draws with no allocation.
   const long = ["--offscreen", "--size", "320x180", "--frames", "600", "--bench", "0", "--hud"]

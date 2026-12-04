@@ -459,9 +459,9 @@ the HUD shows the scale it drew at. Beside the harness's flags it takes
 
 The frame goes through the [style chain](#style-chains) in ink by default, its
 outlines drawn from the ray distance the scene writes into alpha; Tab steps
-through the other styles and `--style NAME` starts on one. A style samples
-the scene at the window's size, so hold `--scale 1` while one is on;
-`--style none` presents the scene as drawn at any scale.
+through the other styles and `--style NAME` starts on one, at any scale:
+each pass of a style draws, like the scene, only the part of its target the
+scale keeps. `--style none` presents the scene unstyled.
 
 ```sh
 NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/raymarch.ts --link raymarch
