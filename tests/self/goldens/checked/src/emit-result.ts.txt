@@ -3,12 +3,18 @@
 entry: src/emit-result.ts src/emit.ts src/failure-seams.ts src/emit-classes.ts src/emit-builtins.ts src/builtins.ts src/annotations.ts src/secret.ts src/attributes.ts src/emit-secret.ts src/ir.ts src/strings.ts src/map.ts src/runtime.ts src/program.ts src/region.ts src/branding.ts src/std-modules.ts src/paths.ts src/context.ts src/diagnostics.ts std/cli.ts src/codes.ts src/lexer.ts src/tokens.ts src/nodes.ts src/symbols.ts src/types.ts src/ice.ts src/nish-modules.ts src/packages.ts src/panics.ts src/bounds.ts src/members.ts src/temporal-global.ts src/overloads.ts src/declarations.ts src/checker.ts src/accumulate.ts src/escape.ts src/emit-util.ts src/emit-arrays.ts src/arrays.ts src/simd.ts src/constants.ts src/async-check.ts src/expressions.ts src/defaults.ts src/parser.ts src/generics.ts src/c-symbols.ts src/json-typed.ts src/handles.ts src/parallel.ts src/parents.ts src/shm-window.ts src/region-check.ts src/region-rules.ts src/structs.ts src/failure.ts src/result.ts src/fnrefs.ts src/visibility.ts src/options.ts src/validator.ts src/module-storage.ts src/emit-ops.ts src/emit-control.ts src/emit-parallel.ts src/emit-map.ts src/emit-strings.ts src/kernels.ts src/emit-root.ts src/tbaa.ts src/assignment.ts src/script.ts src/hygiene.ts src/statements.ts src/fusion.ts src/loop-flow.ts src/host-module.ts src/caller-contract.ts src/fault-contract.ts src/fault-eval.ts src/window-contract.ts src/capabilities.ts src/contract-violation.ts src/target.ts src/emit-region.ts src/emit-shm-window.ts src/emit-json.ts src/emit-async.ts src/debug.ts src/emit-fnrefs.ts src/emit-accumulate.ts src/compat.ts
 import Emitter from "./emit" -> struct Emitter
 import emitPanicTail from "./emit-builtins" -> function @emitPanicTail
+import errorTagConstant from "./emit-classes" -> function @errorTagConstant
+import FAILURE_TAG from "./emit-classes" -> const FAILURE_TAG
+import structInfoOf from "./emit-classes" -> function @structInfoOf
+import emitEnumStringOf from "./emit-strings" -> function @emitEnumStringOf
 import internalErrorFor from "./ice" -> function @internalErrorFor
 import ResultLayout from "./result" -> struct ResultLayout
 import resultLayout from "./result" -> function @resultLayout
 import Node from "./nodes" -> struct Node
 import Options from "./options" -> struct Options
 import CheckedProgram from "./program" -> struct CheckedProgram
+import FAILURE_SPECIFIER from "./std-modules" -> const FAILURE_SPECIFIER
+import stdModuleName from "./std-modules" -> function @stdModuleName
 import K_ARRAY from "./types" -> const K_ARRAY
 import K_NULLABLE from "./types" -> const K_NULLABLE
 import K_RESULT from "./types" -> const K_RESULT
@@ -16,6 +22,7 @@ import RESULT_ARMS from "./types" -> const RESULT_ARMS
 import RESULT_PAYLOAD_SHIFT from "./types" -> const RESULT_PAYLOAD_SHIFT
 import T_BOOL from "./types" -> const T_BOOL
 import T_F32 from "./types" -> const T_F32
+import T_STRING from "./types" -> const T_STRING
 import T_VOID from "./types" -> const T_VOID
 import TypeTable from "./types" -> struct TypeTable
 function resultTypeName(layout: ResultLayout): string -> @resultTypeName
@@ -546,12 +553,53 @@ function emitUnwrapOr(emitter: Emitter, expr: Node, receiver: i32): string -> @e
   local +21:9 ty: string (const)
   callee +21:14 Emitter.llvm -> @Emitter.llvm
   callee +22:10 IRFunction.emitValue -> @IRFunction.emitValue
+function isErrorObject(emitter: Emitter, type: i32): boolean -> @isErrorObject
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via structInfoOf
+  escaping: type
+  calls: StructInfo.field TypeTable.isNullable TypeTable.isStruct nish_arena_mark nish_arena_release nish_str_eq stdModuleName structInfoOf
+  pointer emitter: size=432 writesThrough=false captured=false passedTo=structInfoOf#0
+  stackSites=0 stackLocals=0
+  local +0:9 table: TypeTable (const)
+  callee +1:8 TypeTable.isStruct -> @TypeTable.isStruct
+  callee +1:32 TypeTable.isNullable -> @TypeTable.isNullable
+  local +4:9 info: StructInfo (const)
+  callee +4:16 structInfoOf -> @structInfoOf
+  local +5:9 name: FieldInfo | null (const)
+  callee +5:16 StructInfo.field -> @StructInfo.field
+  callee +13:26 stdModuleName -> @stdModuleName
+function emitExpectPanic(emitter: Emitter, layout: ResultLayout, object: string, message: string): void -> @emitExpectPanic
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via isErrorObject
+  escaping: message object
+  calls: Emitter.llvm Emitter.useRuntime IRFunction.emit IRFunction.emitValue TypeTable.enumStrings emitEnumStringOf emitPanicTail errorTagConstant isErrorObject loadSlot nish_str_concat
+  pointer emitter: size=432 writesThrough=false captured=false passedTo=isErrorObject#0 emitPanicTail#0 loadSlot#0 emitEnumStringOf#0 Emitter.llvm#0 errorTagConstant#0 Emitter.useRuntime#0
+  pointer layout: size=56 writesThrough=false captured=false passedTo=loadSlot#1
+  stackSites=0 stackLocals=0
+  local +0:9 type: i32 (const)
+  local +1:9 text: boolean (const)
+  callee +1:37 TypeTable.enumStrings -> @TypeTable.enumStrings
+  callee +2:17 isErrorObject -> @isErrorObject
+  callee +3:5 emitPanicTail -> @emitPanicTail
+  local +6:9 error: string (const)
+  callee +6:17 loadSlot -> @loadSlot
+  local +8:7 words: string (let)
+  local +10:11 value: string (const)
+  callee +10:47 emitEnumStringOf -> @emitEnumStringOf
+  local +13:11 head: string (const)
+  callee +13:18 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +13:50 Emitter.llvm -> @Emitter.llvm
+  local +14:11 tag: string (const)
+  callee +14:17 errorTagConstant -> @errorTagConstant
+  callee +17:3 IRFunction.emit -> @IRFunction.emit
+  callee +17:32 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +18:3 IRFunction.emit -> @IRFunction.emit
 function emitExpect(emitter: Emitter, expr: Node, receiver: i32): string -> @emitExpect
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via declareResultTypes
   escaping: receiver
-  calls: Emitter.emitExpression IRFunction.emit IRFunction.newBlock IRFunction.placeBlock declareResultTypes emitPanicTail loadOk loadSlot nish_panic_index nish_str_concat resultLayoutOf
-  pointer emitter: size=432 writesThrough=true captured=false passedTo=declareResultTypes#0 resultLayoutOf#0 Emitter.emitExpression#0 loadOk#0 emitPanicTail#0 Emitter.emitExpression#0 loadSlot#0
+  calls: Emitter.emitExpression IRFunction.emit IRFunction.newBlock IRFunction.placeBlock declareResultTypes emitExpectPanic loadOk loadSlot nish_panic_index nish_str_concat resultLayoutOf
+  pointer emitter: size=432 writesThrough=true captured=false passedTo=declareResultTypes#0 resultLayoutOf#0 Emitter.emitExpression#0 loadOk#0 emitExpectPanic#0 Emitter.emitExpression#0 loadSlot#0
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 declareResultTypes -> @declareResultTypes
@@ -568,8 +616,8 @@ function emitExpect(emitter: Emitter, expr: Node, receiver: i32): string -> @emi
   callee +6:16 loadOk -> @loadOk
   callee +7:3 IRFunction.emit -> @IRFunction.emit
   callee +9:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +10:3 emitPanicTail -> @emitPanicTail
-  callee +10:26 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +10:3 emitExpectPanic -> @emitExpectPanic
+  callee +10:44 Emitter.emitExpression -> @Emitter.emitExpression
   callee +12:3 IRFunction.placeBlock -> @IRFunction.placeBlock
   callee +16:10 loadSlot -> @loadSlot
 function emitDiscriminantTest(emitter: Emitter, expr: Node, receiver: i32, positive: boolean): string -> @emitDiscriminantTest
