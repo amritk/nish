@@ -299,6 +299,14 @@ export class Options {
    */
   deterministic: boolean
   /**
+   * WP64 S6: `--embed-tzdata`, 0 when it was not given, 1 for every zone and
+   * 2 for `--embed-tzdata=named`, only the zones the program's modules spell.
+   * Set, `nish/temporal-tzdata` resolves to `nish/temporal-tzdata-embedded`,
+   * whose tables `Compilation.embedTzdataText` writes from
+   * `std/temporal-tzdata.zones`.
+   */
+  embedTzdata: i32
+  /**
    * WP37: `--sandbox`, 0 when it was not given, 1 for strict and 2 for
    * `--sandbox=best-effort`. The entry wrapper passes it to `nish_sandbox`
    * from `.preinit_array`; 0 leaves the IR byte for byte what it was.
@@ -414,6 +422,7 @@ export class Options {
     this.allowCapabilities = -1
     this.denyCapabilities = 0
     this.deterministic = false
+    this.embedTzdata = 0
     this.sandbox = 0
     this.sandboxCapabilities = 0
     this.sandboxNetRings = 0

@@ -18,7 +18,8 @@
  * `PlainMonthDay` are a date with its day or its year left out (`2024-01`,
  * `12-25`); `Instant` is an exact point on the
  * UTC timeline; `ZonedDateTime` is an instant in a time zone (`UTC`, a fixed
- * offset, or an IANA zone read from `$TZDIR`, else `/usr/share/zoneinfo`);
+ * offset, or an IANA zone read from `$TZDIR`, else `/usr/share/zoneinfo`, or
+ * compiled in by `--embed-tzdata`);
  * `Duration` is ten signed fields, `years` to `nanoseconds`.
  * Every method answers a new value. A field reads as Temporal's getter of the
  * same name does (`d.year`, `d.dayOfWeek`, `t.nanosecond`), and the string
@@ -61,7 +62,7 @@
  */
 
 import { TzifZone } from "nish/temporal-tzif"
-import { tzifLoad, tzifPathFor } from "nish/temporal-tzif-load"
+import { TzdataFound, tzdataFind, tzdataMissNote } from "nish/temporal-tzdata"
 import {
   addWrapping,
   asU8x16,
@@ -5581,8 +5582,10 @@ export const nowInstant = (): Instant => {
 
 // ---------------------------------------------------------------------------
 // ZonedDateTime: an instant in a time zone. A zone is UTC or a fixed offset,
-// which never touch the file system, or an IANA zone read from the zoneinfo
-// directory by `nish/temporal-tzif-load` (`$TZDIR`, else /usr/share/zoneinfo).
+// which never touch the file system, or an IANA zone found by
+// `nish/temporal-tzdata`: read from the zoneinfo directory (`$TZDIR`, else
+// /usr/share/zoneinfo), or, under `--embed-tzdata`, from the copy of the
+// database compiled into the program.
 // ---------------------------------------------------------------------------
 
 /** What an instant resolves to when a disambiguation of `reject` refuses: outside every range. */
@@ -5644,73 +5647,9 @@ class TemporalZone {
   }
 }
 
-/** Whether `a` and `b` are the same, ignoring the case of ASCII letters. */
-const temporalSameFolded = (a: string, b: string): boolean => {
-  if (a.length !== b.length) {
-    return false
-  }
-  for (let i: i32 = 0; i < toI32(a.length); i++) {
-    let x: i32 = temporalCharAt(a, i)
-    let y: i32 = temporalCharAt(b, i)
-    if (x >= 65 && x <= 90) {
-      x = x + 32
-    }
-    if (y >= 65 && y <= 90) {
-      y = y + 32
-    }
-    if (x !== y) {
-      return false
-    }
-  }
-  return true
-}
-
-/**
- * The id as the zoneinfo directory spells it, each `/` component matched
- * against its directory's entries ignoring case, or `null` when one has no
- * match. Called only on an id `tzifPathFor` accepts, so no component is
- * empty, `.` or `..`.
- */
-const temporalZoneFolded = (id: string): string | null => {
-  const env: string | null = getenv("TZDIR")
-  const root: string = env === null || env.length === 0 ? "/usr/share/zoneinfo" : env
-  const found: string[] = []
-  const n: i32 = toI32(id.length)
-  let start: i32 = 0
-  while (start <= n) {
-    let end: i32 = toI32(id.indexOf("/", start))
-    if (end < 0 || end > n) {
-      end = n
-    }
-    // Never true (`indexOf` answers at or after `start`); it bounds `substring`.
-    if (start < 0 || start > end || start > toI32(id.length) || end > toI32(id.length)) {
-      return null
-    }
-    const part: string = id.substring(start, end)
-    start = end + 1
-    const dir: string = found.length === 0 ? root : `${root}/${found.join("/")}`
-    const entries: string[] | null = readdirSync(dir)
-    if (entries === null) {
-      return null
-    }
-    let match: string | null = null
-    for (const e of entries) {
-      if (match === null && temporalSameFolded(e, part)) {
-        match = e
-      }
-    }
-    if (match === null) {
-      return null
-    }
-    found.push(match)
-  }
-  const out: string = found.join("/")
-  return out
-}
-
 /**
  * The zone an id names: `UTC` in any case, an offset `±HH`, `±HHMM` or
- * `±HH:MM`, or an IANA name read from the zoneinfo directory, matched
+ * `±HH:MM`, or an IANA name `nish/temporal-tzdata` finds, matched
  * ignoring case when the exact name is not there. A link keeps the name it
  * was asked by.
  *
@@ -5733,26 +5672,18 @@ const temporalZoneFor = (id: string): TemporalZone | null => {
     const out: u8[] = new Array<u8>(8)
     return new TemporalZone(temporalText(out, temporalPutOffset(out, 0, fixed, false)), fixed, null)
   }
-  if (!temporalIsTimeZoneName(id, 0, n) || tzifPathFor(id) === null) {
+  if (!temporalIsTimeZoneName(id, 0, n)) {
     return null
   }
-  const exact: TzifZone | null = tzifLoad(id)
-  if (exact !== null) {
-    return new TemporalZone(id, 0, exact)
-  }
-  const folded: string | null = temporalZoneFolded(id)
-  if (folded === null) {
-    return null
-  }
-  const zone: TzifZone | null = tzifLoad(folded)
-  return zone === null ? null : new TemporalZone(folded, 0, zone)
+  const found: TzdataFound | null = tzdataFind(id)
+  return found === null ? null : new TemporalZone(found.name, 0, found.zone)
 }
 
 /** `temporalZoneFor`, panicking with a `RangeError` on an id that is not a zone. */
 const temporalZoneOf = (id: string): TemporalZone => {
   const zone: TemporalZone | null = temporalZoneFor(id)
   if (zone === null) {
-    temporalRangeError(`ZonedDateTime: "${id}" is not a time zone`)
+    temporalRangeError(`ZonedDateTime: "${id}" is not a time zone${tzdataMissNote()}`)
     return new TemporalZone("UTC", 0, null)
   }
   return zone
@@ -5837,8 +5768,9 @@ const temporalDayStart = (zone: TemporalZone, epochDay: i64): i64 => {
  * A moment in a time zone: `Temporal.ZonedDateTime` in the ISO 8601
  * calendar. The zone is `UTC`, a fixed offset such as `+05:30`, or an IANA
  * name such as `America/New_York` read from the zoneinfo directory
- * (`$TZDIR`, else `/usr/share/zoneinfo`); an IANA zone does not build for
- * `wasm32`. Every field is Temporal's getter of the same name.
+ * (`$TZDIR`, else `/usr/share/zoneinfo`). A `wasm32` or `--deterministic`
+ * build reaches an IANA zone only with `--embed-tzdata`, which compiles the
+ * database into the program. Every field is Temporal's getter of the same name.
  */
 export class ZonedDateTime {
   /** The zone's id: `UTC`, `±HH:MM`, or an IANA name such as `America/New_York`. */

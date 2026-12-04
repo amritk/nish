@@ -97,6 +97,7 @@ export const helpText = (style: Style, guide: string): string => {
   menu.row("--deny-misuse", "", "refuse a nish:panic misuse call too")
   menu.row("--deny-retention", "", "refuse retained arena memory in your package")
   menu.row("--deterministic", "", "same float bits everywhere, no clock or I/O")
+  menu.row("--embed-tzdata[=named]", "", "compile in the time zones (named: only its own)")
   menu.row("--sandbox[=best-effort]", "", "confine a Linux binary to what main reaches")
   menu.row("--update-capability-lock", "", "record what each dependency reaches")
 
