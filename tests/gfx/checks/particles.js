@@ -66,13 +66,16 @@ const GRID_RUN = [
   "--bench",
   "0",
   "--count",
-  "65536",
+  "1048576",
   "--grid",
 ]
 
 // How far a cell's mean may differ in a channel from its golden. Each cell
-// averages 20 by 20 pixels of 65,536 additive dots after 40 steps, so a
-// device's rounding moves a dot, not a cell's mean, by more than styles.js's 3.
+// averages 20 by 20 pixels of 2^20 additive dots after 40 steps of a chaotic
+// map, so a device's rounding moves a dot, not a cell's mean, by more than
+// styles.js's 3. At 65,536 dots Metal moved a sparse cell by 7; on lavapipe
+// the attractor's sine scaled by 1.0001 moved a cell by up to 9 at 65,536 and
+// by 2 at 2^20.
 const GRID_TOLERANCE = 6
 
 // The arena bytes a draw holds between demoFrame and demoFrameEnd: the HUD's
@@ -294,7 +297,7 @@ const demoChecks = ({ check, skip, shown, nish, root, buildDir, prefix }) => {
         ? matchGrid(`particles-${mode}`, grids[mode], GRID_TOLERANCE)
         : shown(ran)
     check(
-      `gfx: examples/gfx/demos/particles.ts --mode ${mode} with 65536 particles at 320x180 and --time 2 reads back as tests/gfx/grids/particles-${mode}.txt in the neon style`,
+      `gfx: examples/gfx/demos/particles.ts --mode ${mode} with 1048576 particles at 320x180 and --time 2 reads back as tests/gfx/grids/particles-${mode}.txt in the neon style`,
       verdict === null,
       verdict ?? ""
     )

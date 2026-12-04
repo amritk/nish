@@ -1100,7 +1100,7 @@ chain.ts's neon style. The WGSL and the uniform packing are in
     `tests/gfx/particles-reference.ts`, the same arithmetic in Nish. One
     mutant of each kernel must miss: the attractors' falloff, the noise's y
     derivative, the map's c term and the respawn share.
-  - **The demo's grids.** Each mode, at 65,536 particles, 320x180 and
+  - **The demo's grids.** Each mode, at 2^20 particles, 320x180 and
     `--time 2`, matches `tests/gfx/grids/particles-<mode>.txt`. The two
     modes' grids differ, and a build with the draw's palette changed misses
     both.
