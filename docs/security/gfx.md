@@ -369,6 +369,8 @@ link of `tests/gfx/harness-stats.ts`, which the compiler refuses.
 | A draw of `examples/gfx/demos/styles.ts` with the HUD shown holds more than 0 and at most 48 arena bytes while it runs, over 600 frames that switch style every 50 draws, and a frame leaves none behind, on Linux (lavapipe) and macOS (Metal): CI's gfx job runs the check on both, and 48 is the figure on both. A switch allocates nothing that outlives its draw | the chains' targets and shaders, made by `chainSetup` (`examples/gfx/demos/chain.ts`) in `App.setup`; `demoNextStyle` | "gfx: 600 frames of examples/gfx/demos/styles.ts --cycle 50 leave no arena bytes behind (allocsPerFrame 0) and a draw holds more than 0 and at most 48 arena bytes (drawArenaBytes)", and "gfx: a style switch in examples/gfx/demos/styles.ts that keeps a string in the frame holds more than 48 arena bytes a draw over 600 frames of --cycle 50" for the mutation |
 | A draw of `examples/gfx/demos/raymarch.ts` with the HUD shown holds more than 0 and at most 48 arena bytes while it runs, over 600 frames with the camera flying under scripted keys, mouse drags and touch drags (`--drive`), and a frame leaves none behind, on Linux (lavapipe); the run picks a preset by key, starts a mouse drag and turns the view by touch, each counted by `raymarchCount` in the branch of `raymarchInput` that does it (a touch in the steps that turn the view, not the one that sets it down), and builds whose keys pick no preset, whose left press starts no drag or whose held touch turns nothing each read events and count 0 of that path; its step, scene and post hooks each hold 0 arena bytes at their end (`--held`): its uniforms, path and presets live in `raymarch-scene.ts`'s module typed arrays. What std's `gfxReadInput` makes for a step is freed by the loop each frame and is not counted against the hooks. A build whose frame makes a second `SpriteBatch` and `Camera2D` holds more than 48 in a draw, and builds whose step, scene or post hook makes a string list hold more than 0 there. The checks assert only those bounds; the figures the recorded run printed and no check asserts are `gfxReadInput`'s 1440 bytes a step, the second batch's 96 and the scene list's 16 | `raymarchCamera`, `raymarchDraw`, `raymarchInput` and `raymarchCount`; `step`, `scene`, `post` and `frame` in `raymarch.ts` | "gfx: 600 frames of examples/gfx/demos/raymarch.ts with the HUD under scripted input leave no arena bytes behind (allocsPerFrame 0) and a draw holds more than 0 and at most 48 arena bytes (drawArenaBytes)" and "gfx: 600 frames of examples/gfx/demos/raymarch.ts under scripted input pick a preset by key, start a mouse drag and turn the view by touch, each counted in raymarch-scene.ts's branch that does it, the --drive script reaching its end, and its step, scene and post hooks each hold 0 arena bytes at their end (--held)", against "gfx: examples/gfx/demos/raymarch.ts with its keys no longer picking a preset reads input events and counts 0 key picks (--held keyPicks), so the count is the branch's and not the events'", "gfx: examples/gfx/demos/raymarch.ts with its left-button press no longer starting a drag counts 0 mouse drags (--held mouseDrags), so the count is the branch's and not the events'", "gfx: examples/gfx/demos/raymarch.ts with a held touch no longer turning the view counts 0 touch steps (--held touchSteps), so the count is the turn's and not the touch's", "gfx: examples/gfx/demos/raymarch.ts with a second SpriteBatch and Camera2D in its frame holds more than 48 arena bytes in a draw (drawArenaBytes)", "gfx: examples/gfx/demos/raymarch.ts with a string list made in its step hook holds more than 0 arena bytes there (--held stepArenaBytes)", "gfx: examples/gfx/demos/raymarch.ts with a string list made in its scene hook holds more than 0 arena bytes there (--held sceneArenaBytes)" and "gfx: examples/gfx/demos/raymarch.ts with a string list made in its post hook holds more than 0 arena bytes there (--held postArenaBytes)" |
 | A `--scale` outside 0.25 to 1 or a `--preset` not 1, 2, 3 or 4 is refused, and so is either flag with no value or a value that does not read as a number (`0.5abc`, `3x`): a line on stderr, exit 2, no `--bench` line. With the preset's range check gone, `--preset 5` draws and exits 0 | `main` in `examples/gfx/demos/raymarch.ts`, `numberOf` in `examples/gfx/demos/harness.ts` | "gfx: examples/gfx/demos/raymarch.ts --scale 0.1 (out of its range) exits 2 and draws nothing", "gfx: examples/gfx/demos/raymarch.ts --preset 5 (out of its range) exits 2 and draws nothing", the same for `--scale 0.5abc` and `--preset 3x` (malformed), "gfx: examples/gfx/demos/raymarch.ts --scale with no value exits 2 and draws nothing" and its `--preset` twin, against "gfx: examples/gfx/demos/raymarch.ts with its preset range check gone draws at --preset 5 and exits 0" |
+| A `--count` of `examples/gfx/demos/swarm.ts` outside 1 to 1048576 (`SWARM_MAX`, the length of every array `swarm-sim.ts` holds) or not whole, and a `--threads` but 1, is refused: a line on stderr, exit 2, nothing on stdout, before the GPU opens | `main` in `examples/gfx/demos/swarm.ts` | "gfx: a malformed --count or --threads value of examples/gfx/demos/swarm.ts (0, past 1048576, a fraction, NaN, empty, missing, --threads 2) exits 2 with one line on stderr and nothing on stdout" |
+| A draw of `examples/gfx/demos/swarm.ts` holds more than 0 and at most 48 arena bytes while it runs, over 300 frames that step 20000 boids live, and a frame leaves none behind: the camera and the batch are the draw's, and one `Sprite` is reused for every boid. A parallel step's scratch lives in an arena its `using` scope frees, so the 300 frames' net growth is 0 (allocsPerFrame 0) | the frame in `examples/gfx/demos/swarm.ts`; `swarmStep`'s scratch arena in `swarm-sim.ts` | "gfx: 300 frames of examples/gfx/demos/swarm.ts stepping 20000 boids live leave no arena bytes behind (allocsPerFrame 0) and a draw holds more than 0 and at most 48 arena bytes (drawArenaBytes)", and "gfx: a frame of examples/gfx/demos/swarm.ts that keeps a string holds more than 48 arena bytes a draw over 300 live frames" for the mutation |
 
 The `drawArenaBytes` row's mutation made `hudDraw` give the batch a new
 `Camera2D`: the camera outlives `hudDraw` in the draw's batch, the draw
@@ -688,6 +690,47 @@ mutants differed by 119 and 148) with two mutants that must miss it, and the bro
 `tests/gfx/raymarch-page.ts`, styled in ink through `chain.ts` ("gfx: in the
 browser, tests/gfx/raymarch-page.ts's wasm32 ink frame reads back as
 tests/gfx/grids/raymarch.txt, the native ink golden").
+
+`tests/gfx/checks/swarm.js` adds the swarm demo's two rows in the [demo
+harness](#the-demo-harness-s12) section, and checks that hold its step to
+one answer with no GPU. "gfx: bench/gfx-swarm/main.ts --scalar --threads 1
+steps 2000 boids 120 steps and prints their hash" makes the reference, and
+"gfx: bench/gfx-swarm/main.ts stepped <mode> (<flags>) prints the hash it
+prints a lane at a time on one thread, for 2003 boids and 120 steps" holds
+the bench's other 3 modes (SIMD on one thread, scalar and SIMD on every
+core) to it at a count no multiple of four. "gfx: bench/gfx-swarm/main.ts
+built with a SIMD lane mask that lets lanes past a run's end in swarm-sim.ts
+and stepped --threads 1 prints another hash than it prints a lane at a time on
+one thread, for 2003 boids and 120 steps" and the same check "built with a
+parallel unpack that stops one place short in swarm-sim.ts and stepped
+--scalar" are its mutations. "gfx: bench/gfx-swarm/step.c built at -O3
+-ffp-contract=off and stepped <how> prints the hash bench/gfx-swarm/main.ts
+prints a lane at a time on one thread, for <count> boids and 120 steps", for
+each of on one thread and with pthreads on 3 threads at 2000 and 2003 boids,
+holds the C twin to it, and "gfx: bench/gfx-swarm/step.c with one op of steer
+changed prints another hash than bench/gfx-swarm/main.ts, for 2000 boids and
+120 steps" is its mutation; with no C compiler they skip. The hash is of
+every boid's position and velocity: the position before the last step (OX,
+OY) is not hashed, as step.c keeps none. With a GPU, "gfx:
+examples/gfx/demos/swarm.ts stepped <mode> (<flags>) prints the hash
+bench/gfx-swarm/main.ts prints a lane at a time on one thread, for 2000
+boids and 120 steps, drawing all 2000" holds the demo's 4 modes (scalar and
+SIMD, on one thread and on every core) to the same reference. "gfx:
+examples/gfx/demos/swarm.ts steps 100000 boids and draws a stride sample of
+BODY_MAX 12288 of them a frame (drawn 12288), leaving the rest of
+GFX_MAX_SPRITES to their streaks" and "gfx:
+examples/gfx/demos/swarm.ts --no-draw steps 2000 boids and draws none of
+them (drawn 0)" hold its drawn count. "gfx: examples/gfx/demos/swarm.ts,
+100000 boids at 320x180 and --time 4, reads back as
+tests/gfx/grids/swarm-riso.txt, its --bench line naming style riso" pins its
+picture, and "gfx: examples/gfx/demos/swarm.ts with one ink changed misses
+tests/gfx/grids/swarm-riso.txt" its mutation. "gfx:
+examples/gfx/demos/swarm.ts with its speed tint pinned to the heading's ink
+misses tests/gfx/grids/swarm-riso.txt", "… with its speed stretch pinned to
+the rest size …", "… with no streaks …" and "… with every density cell read
+as crowded …" each fail when one of the picture's four readings is removed,
+and "… with its camera fitting the world inside the frame …" when its cover
+camera is.
 
 `tests/gfx/checks/perf.js` and `tests/gfx/checks/bench.js` add the checks
 the [performance layer](#nishgfxs-performance-layer-s9) section names: `gfx:
