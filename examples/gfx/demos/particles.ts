@@ -12,7 +12,8 @@
 //
 // With no `--count` the count is automatic: it starts at AUTO_START and,
 // every AUTO_WINDOW_MS, moves toward the count whose frame fits the
-// display's refresh (60 Hz when the display reports none), so the demo
+// display's refresh (60 Hz when the display reports none), judged by the
+// window's median frame so a stall does not lower it, so the demo
 // stays smooth on a software rasterizer and fills a fast GPU, up to
 // AUTO_CAP. Frame time is the measure, so under `--vsync` it only lowers
 // the count. `+` (or `=`) doubles the particles drawn and `-` halves them,
@@ -50,7 +51,8 @@
 //
 // `--frame-ms MS`, for tests, reads every frame as taking MS against the
 // 60 Hz default, in place of the clock and the display, so the automatic
-// count moves the same on every device.
+// count moves the same on every device. `--frame-stall MS/EVERY` then reads
+// every EVERY-th frame as taking MS instead, a stall the count must ride out.
 //
 //   NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/particles.ts --link build/particles
 //   ./build/particles --windowed
@@ -144,6 +146,9 @@ const AUTO_WINDOW_MS: f64 = 250.0
 const AUTO_SETTLE: f64 = 2.0
 const AUTO_DOWN: f64 = 0.25
 const AUTO_UP: f64 = 2.0
+// The most frames a window keeps: a window this long closes short of
+// AUTO_WINDOW_MS.
+const AUTO_WINDOW_MAX: i32 = 1024
 // The refresh rate assumed when the display reports none.
 const HZ_DEFAULT: f64 = 60.0
 // The seed every particle's start is hashed from.
@@ -192,7 +197,7 @@ const DRAW_SPRITES: f64 = 1.0
 const IDS = new Int32Array(9)
 
 // The run's state, by the indices below.
-const STATE = new Float64Array(17)
+const STATE = new Float64Array(19)
 const COUNT: i32 = 0
 const CAP: i32 = 1
 const MODE: i32 = 2
@@ -215,6 +220,13 @@ const DRAW: i32 = 14
 const LEAST: i32 = 15
 // The frame time `--frame-ms` gives, or 0 for the clock's.
 const FRAME_MS: i32 = 16
+// The frame time and the period of `--frame-stall`, or 0 for none.
+const STALL_MS: i32 = 17
+const STALL_EVERY: i32 = 18
+
+// The frame times of the automatic count's window, its settled frames in
+// order from 0.
+const WINDOW = new Float64Array(AUTO_WINDOW_MAX)
 
 // The 16 floats a dispatch reads, written before each.
 const U = new Float32Array(16)
@@ -341,7 +353,13 @@ const scene = (alpha: f64): void => {
       seed(U, toI32(STATE[CAP]))
       STATE[SEEDED] = 1.0
     }
-    const ms: f64 = STATE[FRAME_MS] > 0.0 ? STATE[FRAME_MS] : frameTimeMs()
+    const stalled: boolean =
+      STATE[STALL_EVERY] > 0.0 &&
+      Math.floor((STATE[FRAME] + 1.0) / STATE[STALL_EVERY]) * STATE[STALL_EVERY] === STATE[FRAME] + 1.0
+    let ms: f64 = STATE[FRAME_MS] > 0.0 ? STATE[FRAME_MS] : frameTimeMs()
+    if (stalled) {
+      ms = STATE[STALL_MS]
+    }
     if (STATE[AUTO] !== 0.0) {
       autoStep(ms)
     }
@@ -387,24 +405,56 @@ const scene = (alpha: f64): void => {
 }
 
 /**
- * The automatic count after a window whose frames took `meanMs` each, against
+ * The middle of the window's first `n` frame times, the lower of the two for
+ * an even `n`. A stall moves a window's mean by its whole length over the
+ * window's frames, and its median not at all while fewer than half of the
+ * frames stall: a window of 5 ms frames and one of 200 ms has a mean of
+ * 24.5 ms in ten frames, which would lower the count, and a median of 5.
+ */
+const windowMedian = (n: i32): f64 => {
+  const last: i32 = n < WINDOW.length ? n : WINDOW.length
+  const middle: f64 = Math.floor(toF64(last - 1) / 2.0)
+  for (let i: i32 = 0; i < last; i++) {
+    const v: f64 = WINDOW[i]
+    let below: f64 = 0.0
+    let same: f64 = 0.0
+    for (let j: i32 = 0; j < last; j++) {
+      if (WINDOW[j] < v) {
+        below = below + 1.0
+      } else if (WINDOW[j] === v) {
+        same = same + 1.0
+      }
+    }
+    if (below <= middle && middle < below + same) {
+      return v
+    }
+  }
+  return 0.0
+}
+
+/**
+ * The automatic count after a window whose median frame took `frameMs`, against
  * a refresh period of `periodMs`: unchanged inside the band, else scaled by
- * the aimed time over the mean (the frame's cost is mostly the particles'),
+ * the aimed time over that frame (its cost is mostly the particles'),
  * by at most AUTO_DOWN and AUTO_UP, in whole 1,024s from COUNT_MIN to `cap`.
  */
-const autoCount = (count: f64, meanMs: f64, periodMs: f64, cap: f64): f64 => {
-  if (!(meanMs > 0.0) || !(periodMs > 0.0)) {
+const autoCount = (count: f64, frameMs: f64, periodMs: f64, cap: f64): f64 => {
+  if (!(frameMs > 0.0) || !(periodMs > 0.0)) {
     return count
   }
-  if (meanMs <= periodMs * AUTO_HIGH && meanMs >= periodMs * AUTO_LOW) {
+  if (frameMs <= periodMs * AUTO_HIGH && frameMs >= periodMs * AUTO_LOW) {
     return count
   }
-  const scale: f64 = Math.min(Math.max((periodMs * AUTO_AIM) / meanMs, AUTO_DOWN), AUTO_UP)
+  const scale: f64 = Math.min(Math.max((periodMs * AUTO_AIM) / frameMs, AUTO_DOWN), AUTO_UP)
   const next: f64 = Math.floor((count * scale) / 1024.0) * 1024.0
   return Math.min(Math.max(next, toF64(COUNT_MIN)), cap)
 }
 
-/** Adds the last frame's `ms` to the automatic count's window and, once the window is full, moves the count. */
+/**
+ * Adds the last frame's `ms` to the automatic count's window and, once the
+ * window is full, moves the count by the window's median frame, not its
+ * mean, so a few stalls in a window of fast frames do not lower it.
+ */
 const autoStep = (ms: f64): void => {
   const frames: f64 = STATE[AUTO_FRAMES] + 1.0
   STATE[AUTO_FRAMES] = frames
@@ -414,11 +464,16 @@ const autoStep = (ms: f64): void => {
   const sum: f64 = STATE[AUTO_SUM] + ms
   STATE[AUTO_SUM] = sum
   const measured: f64 = frames - AUTO_SETTLE
-  if (sum < AUTO_WINDOW_MS || measured < 3.0) {
+  const at: i32 = toI32(measured) - 1
+  if (at >= 0 && at < WINDOW.length) {
+    WINDOW[at] = ms
+  }
+  if ((sum < AUTO_WINDOW_MS && measured < toF64(AUTO_WINDOW_MAX)) || measured < 3.0) {
     return
   }
   const hz: f64 = STATE[FRAME_MS] === 0.0 && frameRefreshHz() > 0.0 ? frameRefreshHz() : HZ_DEFAULT
-  const next: f64 = autoCount(STATE[COUNT], sum / measured, 1000.0 / hz, STATE[CAP])
+  const typical: f64 = windowMedian(toI32(measured))
+  const next: f64 = autoCount(STATE[COUNT], typical, 1000.0 / hz, STATE[CAP])
   STATE[AUTO_SUM] = 0.0
   STATE[AUTO_FRAMES] = next === STATE[COUNT] ? AUTO_SETTLE : 0.0
   STATE[COUNT] = next
@@ -578,6 +633,22 @@ export const main = (): i32 => {
       return 2
     }
     STATE[FRAME_MS] = ms
+  }
+  const stallText = flagValue(args, "--frame-stall")
+  if (stallText !== "") {
+    const parts = stallText.split("/")
+    const stallMs = parts.length === 2 ? Number(parts[0]) : 0.0
+    const every = parts.length === 2 ? Number(parts[1]) : 0.0
+    if (
+      !(stallMs > 0.0 && stallMs <= 1000.0 && every >= 2.0 && every <= 1000.0 && Math.floor(every) === every)
+    ) {
+      console.error(
+        `--frame-stall takes MS/EVERY, MS more than 0 up to 1000 and EVERY a whole 2 to 1000, not ${stallText}`
+      )
+      return 2
+    }
+    STATE[STALL_MS] = stallMs
+    STATE[STALL_EVERY] = every
   }
   STATE[COUNT] = count
   STATE[LEAST] = count

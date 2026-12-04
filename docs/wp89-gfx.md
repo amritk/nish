@@ -1155,8 +1155,14 @@ chain.ts's neon style. The WGSL and the uniform packing are in
     line after the `--bench` line, `count N, least M`, must show that an
     in-band 16 ms never lowers the count from 2^18 in 120 frames, a slow
     40 ms lowers it, and a fast 5 ms raises it to the cap of 2^21 and no
-    further in 240. A build that reads each frame as twice as slow must
-    fail the first, and one whose count never moves the third.
+    further in 240. A window moves the count by its median frame, not its
+    mean, so stalls among fast frames do not lower it (Metal's automatic
+    run at a 194 fps median fell to 1,024 on its slow frames under the
+    mean): 5 ms frames with `--frame-stall 200/10`, a 200 ms frame every
+    tenth, must still reach the cap in 240 without falling below 2^18. A
+    build that reads each frame as twice as slow must fail the first, one
+    whose count never moves the third, and one that takes the window's
+    mean the stalled run.
 
 ## Stages
 

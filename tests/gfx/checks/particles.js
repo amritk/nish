@@ -148,6 +148,12 @@ const AUTO_FAST_FRAMES = "600"
 // its frame time, its frames, and what its count line must show from the
 // start of 262144. A 5 ms window of 250 ms is 50 frames after the 2 the
 // demo skips, so 240 frames make four doublings, the last held at the cap.
+// The stalled run reads every tenth frame of 5 ms as 200 ms instead, about
+// one stall in each window: their mean of 24.5 ms would lower the count, and
+// the median the demo moves by is 5 ms, so it raises it as the fast run does.
+// A stall every 30 frames leaves a mean near 11.5 ms, at the band's lower
+// edge of 11.7, where the plain mean holds or raises the count too, so that
+// pattern could not tell the two apart.
 const AUTO_START = 262144
 const AUTO_CAP = 2097152
 const AUTO_STEPS = [
@@ -159,6 +165,13 @@ const AUTO_STEPS = [
   ],
   ["a slow frame lowers it", "40", "120", (_count, least) => least < AUTO_START],
   [`a fast frame raises it to ${AUTO_CAP} and no further`, "5", "240", (count) => count === AUTO_CAP],
+  [
+    "a fast frame with a 200 ms stall every 10 frames still raises it",
+    "5",
+    "240",
+    (count, least) => least >= AUTO_START && count === AUTO_CAP,
+    ["--frame-stall", "200/10"],
+  ],
 ]
 // The automatic count that reads each frame as twice what it took: an
 // in-band frame then lowers it.
@@ -166,6 +179,10 @@ const AUTO_SLOW = ["      autoStep(ms)\n", "      autoStep(ms * 2.0)\n"]
 
 // The automatic count that never moves: a fast frame then does not raise it.
 const AUTO_STILL = ["      autoStep(ms)\n", "      STATE[AUTO_SUM] = STATE[AUTO_SUM] + 0.0 * ms\n"]
+
+// The automatic count moved by its window's mean frame, not its median: a
+// stalled window of fast frames then lowers it.
+const AUTO_MEAN = ["windowMedian(toI32(measured))", "sum / measured"]
 
 // The demo's frame without the clear dispatch: the sums keep the frames
 // before, so the third frame is brighter than its golden.
@@ -273,7 +290,7 @@ const countsOf = (ran) => {
 
 /** Each of AUTO_STEPS run on `exe` under the splat: its name, its count line and whether that line shows what it must. */
 const stepRuns = (exe) =>
-  AUTO_STEPS.map(([name, ms, frames, holds]) => {
+  AUTO_STEPS.map(([name, ms, frames, holds, extra = []]) => {
     const ran = run(exe, [
       "--offscreen",
       "--size",
@@ -286,11 +303,14 @@ const stepRuns = (exe) =>
       "splat",
       "--frame-ms",
       ms,
+      ...extra,
     ])
     const counts = ran.status === 0 ? countsOf(ran) : null
     return {
       name,
-      line: counts ? `--frame-ms ${ms}: count ${counts[0]}, least ${counts[1]}` : null,
+      line: counts
+        ? `--frame-ms ${ms}${extra.length > 0 ? ` ${extra.join(" ")}` : ""}: count ${counts[0]}, least ${counts[1]}`
+        : null,
       ran,
       ok: counts !== null && holds(counts[0], counts[1]),
     }
@@ -545,6 +565,7 @@ const stepChecks = ({ check, shown, nish, root, buildDir, prefix, exe }) => {
   for (const [what, edit, step, dir] of [
     ["reads each frame as twice as slow", AUTO_SLOW, 0, "particles-slow"],
     ["never moves", AUTO_STILL, 2, "particles-still-steps"],
+    ["takes its window's mean frame", AUTO_MEAN, 3, "particles-mean-steps"],
   ]) {
     const mutantDir = path.join(buildDir, dir)
     const applied = mutateDemos(root, mutantDir, "particles.ts", [edit])
