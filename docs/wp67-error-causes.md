@@ -678,8 +678,12 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   teaches the drop, to offer `.context(...)`.
   **As built:** NL2851, in `checkKeptCause` (`src/result.ts`), called on every
   `return` value and concise arrow body. It fires only where the narrowed
-  error arm is an error type (`errorKind`): a `Result<T, i32>` or a numeric
-  enum carries a code, so `docs/guide/standard-library.md`'s errno
+  error arm carries a chain (`carriesChain`, `src/failure.ts`): an error type
+  by `errorKind`, or a class whose `implements` reaches `std/failure.ts`'s
+  `Error`, even in a module whose text never names `Error` and so is given no
+  import of it, as a `sqlite.md` snippet reading a `SqliteError` off
+  `prepare` is (`tests/link/reject_cause_dropped_unnamed_error`). A
+  `Result<T, i32>` or a numeric enum carries a code, so `docs/guide/standard-library.md`'s errno
   pass-through is not a hit. `std/failure.ts`, which builds the chains, is not
   held to it. A ternary's arms are judged under what its test proves. The
   `--json` fix rewrites `Err(Failure.internal(code, message))` to

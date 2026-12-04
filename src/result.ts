@@ -23,7 +23,7 @@ import { checkExpression, narrow } from "./expressions"
 import { isParameterValue } from "./generics"
 import { Node, NodeKind } from "./nodes"
 import { CheckedProgram } from "./program"
-import { checkResultContext, errorKind, failureError } from "./failure"
+import { carriesChain, checkResultContext, failureError } from "./failure"
 import { Edit } from "./diagnostics"
 import { isResultConstructorCall } from "./emit-result"
 import { holdsLocal } from "./escape"
@@ -441,7 +441,7 @@ const errNarrowed = (ctx: CheckContext, scope: Scope): Local[] => {
           type !== NARROWED_NONE &&
           table.isResult(type) &&
           table.stateOf(type) === R_ERR &&
-          errorKind(ctx, table.errOf(type)) !== 0
+          carriesChain(ctx, table.errOf(type))
         ) {
           out.push(local)
         }
@@ -551,22 +551,13 @@ const keepsCause = (ctx: CheckContext, expr: Node, locals: Local[]): boolean => 
 }
 
 /**
- * The three `std/` modules whose dropped causes WP67 S5 fixes (#2726). Held
- * out until S5 is on `main`; removed before S6 merges.
- */
-const awaitsStdFix = (path: string): boolean =>
-  path.endsWith("std/term-pixels.ts") ||
-  path.endsWith("std/sqlite.ts") ||
-  path.endsWith("std/crypto/bcrypt.ts")
-
-/**
  * NL2851: a `return Err(x)` where a `Result` local reads as its error arm
  * must keep that error in `x`, or the failure that brought control here is
  * lost. Called with the checked value of every `return` and concise arrow
  * body. `std/failure.ts` builds the chains themselves, so it is not held to it.
  */
 export const checkKeptCause = (ctx: CheckContext, value: Node, want: i32, scope: Scope): void => {
-  if (ctx.program.isFailure() || awaitsStdFix(ctx.source.path)) {
+  if (ctx.program.isFailure()) {
     return
   }
   keptCauseIn(ctx, value, want, scope)

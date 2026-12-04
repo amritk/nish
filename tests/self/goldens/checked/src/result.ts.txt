@@ -331,21 +331,16 @@ function keepsCause(ctx: CheckContext, expr: Node, locals: Local[]): boolean -> 
   callee +31:19 causeParameter -> @causeParameter
   local +32:11 args: Node[] (const)
   callee +33:49 keepsCause -> @keepsCause
-function awaitsStdFix(path: string): boolean -> @awaitsStdFix
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_at
-  stackSites=0 stackLocals=0
 function checkKeptCause(ctx: CheckContext, value: Node, want: i32, scope: Scope): void -> @checkKeptCause [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via keptCauseIn
   escaping: want
-  calls: CheckedProgram.isFailure awaitsStdFix keptCauseIn
+  calls: CheckedProgram.isFailure keptCauseIn
   pointer ctx: size=464 writesThrough=true captured=false passedTo=keptCauseIn#0
   pointer value: size=40 writesThrough=true captured=true passedTo=keptCauseIn#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=keptCauseIn#3
   stackSites=0 stackLocals=0
   callee +0:7 CheckedProgram.isFailure -> @CheckedProgram.isFailure
-  callee +0:34 awaitsStdFix -> @awaitsStdFix
   callee +3:3 keptCauseIn -> @keptCauseIn
 function keptCauseIn(ctx: CheckContext, value: Node, want: i32, scope: Scope): void -> @keptCauseIn
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true

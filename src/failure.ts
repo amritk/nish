@@ -37,6 +37,7 @@ import {
   FAILURE_WRAP_TEXT_LOCAL,
   FAILURE_WRAP_ENUM_LOCAL,
   FAILURE_SPECIFIER,
+  stdModuleName,
   FAILURE_FIND_CAUSE_LOCAL,
   FAILURE_FIND_CAUSE_TEXT_LOCAL,
   FAILURE_HAS_CODE_LOCAL,
@@ -117,6 +118,47 @@ export const errorKind = (ctx: CheckContext, type: i32): i32 => {
     return ERROR_NONE
   }
   return type === error.type || coercesTo(ctx, type, error.type) ? ERROR_OBJECT : ERROR_NONE
+}
+
+/** Whether `info` is `std/failure.ts`'s own `Error` interface, whichever module asks. */
+const isFailureError = (info: StructInfo): boolean =>
+  info.instance === null &&
+  info.name === "Error" &&
+  info.origin.dependency === "" &&
+  info.origin.path === stdModuleName(FAILURE_SPECIFIER)
+
+/** Whether `info` is `std/failure.ts`'s `Error` or lists it, directly or through an interface it lists, in `implements`. */
+const reachesFailureError = (info: StructInfo, depth: i32): boolean => {
+  if (isFailureError(info)) {
+    return true
+  }
+  if (depth > 8) {
+    return false
+  }
+  for (const iface of info.implementsInfos) {
+    if (reachesFailureError(iface, depth + 1)) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * Whether `type` is an error type in the sense of `errorKind`, or a class
+ * that implements `std/failure.ts`'s `Error` in a module that never names
+ * `Error` and so was given no import of it (a `SqliteError` read off a
+ * `Result` from `std/sqlite.ts`): the guard against a dropped cause holds
+ * of either, since each carries a chain.
+ */
+export const carriesChain = (ctx: CheckContext, type: i32): boolean => {
+  if (errorKind(ctx, type) !== ERROR_NONE) {
+    return true
+  }
+  if (!ctx.table.isStruct(type) || ctx.table.isNullable(type)) {
+    return false
+  }
+  const info = ctx.program.structByType(type)
+  return info !== null && reachesFailureError(info, 0)
 }
 
 /** The refusal of a value of type `type` where an error is wanted; `what` names the place. */
