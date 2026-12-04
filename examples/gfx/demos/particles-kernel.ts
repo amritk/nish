@@ -592,7 +592,10 @@ struct Out {
  * edge adds far less than a step (0.0703 intensity at 2^16 particles, times
  * 0.3 for a slow one, times 0.06 at a corner pixel), and a device rounds or
  * keeps such an add as its blender likes: Metal kept them and drew a haze
- * lavapipe rounded away. A whole step adds the same on every device.
+ * lavapipe rounded away. A whole step adds the same on every device, and it
+ * is written a quarter step past k/255, not at it: k/255 times 255 can land
+ * just under k, which a truncating conversion stores as k - 1 and a rounding
+ * one as k, a step lost or kept per add. Inside the step both store k.
  */
 export const particleDrawWgsl = (): string => `
 struct Particle { pos: vec4<f32>, vel: vec4<f32> }
@@ -621,6 +624,6 @@ ${PALETTE_WGSL}@vertex fn vs(@builtin(vertex_index) v: u32, @builtin(instance_in
 }
 @fragment fn fs(in: Out) -> @location(0) vec4<f32> {
   let fall = max(exp(-2.5 * dot(in.q, in.q)) - 0.082, 0.0);
-  return vec4<f32>(round(in.colour * fall * 255.0) / 255.0, 1.0);
+  return vec4<f32>((round(in.colour * fall * 255.0) + 0.25) / 255.0, 1.0);
 }
 `

@@ -1132,7 +1132,9 @@ chain.ts's neon style. The WGSL and the uniform packing are in
     dispatch before the splat. A sprite's fragment is rounded to whole
     steps of the 8-bit scene: a dot's edge adds less than a step, and Metal
     kept such adds where lavapipe rounded them away, a haze across the
-    attract grid. A failing grid names how many cells differ and the worst.
+    attract grid. Each step is written a quarter step past k/255, where a
+    truncating and a rounding store both keep k. A failing grid names how
+    many cells differ and the worst.
   - **No allocation.** 30 frames at 1,024 and at 2^20 leave no arena bytes
     behind, and a draw holds at most the HUD's 48. A frame that keeps a
     string in scope must hold more.
