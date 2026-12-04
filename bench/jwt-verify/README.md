@@ -46,8 +46,13 @@ The columns are:
 - one column per `--binary`.
 
 A hashing case adds `nish soft` and `v3 soft`, the same builds under
-`NISH_SHA256=soft`. That is the portable SHA-256 that a CPU without SHA-NI
-runs, such as the Xeon Platinum 8260.
+`NISH_SHA256=soft`, the portable SHA-256 a CPU with neither SHA-NI nor AVX2
+runs, and `nish avx2` and `v3 avx2`, the same builds under
+`NISH_SHA256=avx2`. That is the AVX2 and BMI2 body a CPU without SHA-NI runs,
+such as the Xeon Platinum 8260, forced here on a CPU that has SHA-NI. Each is
+given against its soft column (`nish avx2` against `nish soft`, `v3 avx2`
+against `v3 soft`) and `v3 soft` against `nish soft`. On a CPU without AVX2
+and BMI2 the avx2 columns run the portable code.
 
 **The band** is `nish-copy` against `nish`: the same bytes, so any
 difference between them is noise. It covers only byte-identical binaries. Two
@@ -132,8 +137,10 @@ What the numbers say:
 
   It counts 9.7% fewer instructions on `verify` and 16–17% fewer on
   `midstate`.
-- Under callgrind, the soft and SHA-NI columns count the same, so read the
-  soft path's cost from the timings alone.
+- Under callgrind, the soft and SHA-NI columns counted the same, so read the
+  soft path's cost from the timings alone. (That was before the AVX2 body:
+  valgrind reports AVX2 and BMI2 but not SHA-NI, so `--instructions` now
+  counts the AVX2 body in `nish` and `v3` and in the avx2 columns.)
 
 ## Not pursued
 
