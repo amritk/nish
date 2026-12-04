@@ -4456,7 +4456,7 @@ The commit that adds this section changes only `runtime/sqlite/nish-sqlite.c`:
 - An exported cursor call finds its handle with one compare against the last handle its thread looked up.
 - `unlocked_cursor_rowid`, behind `nishsqlite_cursor_rowid` and the step-and-rowid calls, reads an index entry's integer rowid off its record in place when the whole record is in the page's local payload and its header length is one byte (`docs/sqlite-cursor.md`, "The hot path").
 
-The before side is main at `830416bf`, which is also this section's bench code. The after side is that commit with the runtime of the commit that adds this section; the compiler, `std/`, bench code and SQLite 3.54.1 are the same on both sides. Each run ran both sides back to back on the same host: Intel Xeon @ 2.30GHz, 4 logical cores, Linux 6.18.44, Ubuntu clang 18.1.3, valgrind 3.22.
+The before side is main at `830416bf`, which is also this section's bench code. The after side is that commit with the `runtime/sqlite/nish-sqlite.c` of the commit that adds this section; the compiler, `std/`, bench code and SQLite 3.54.1 are the same on both sides. Each run ran both sides back to back on the same host: Intel Xeon @ 2.30GHz, 4 logical cores, Linux 6.18.44, Ubuntu clang 18.1.3, valgrind 3.22.
 
 `node bench/sqlite/run.mjs --instructions`, three before/after pairs. `feed-cursor-walk`, instructions per call:
 
