@@ -785,14 +785,17 @@ ranking gave it, to see the order the cards draw in.
 ### A sharp neon city
 
 `examples/gfx/demos/prism.ts` is a city of glass towers, each one hard-edged
-and outlined in neon, with gems spinning above them. One fragment shader
-raymarches the whole scene and lights it with hard shadows and up to two
-mirror bounces. It is drawn for sharpness: it renders at the window's full
+and outlined in neon, round a wireframe cube turning about a gem. One
+fragment shader traces the whole scene and lights it with hard shadows and
+up to two mirror bounces. Each tower is a box, so a ray walks the grid cells
+it crosses and meets each box in closed form instead of marching up to it:
+a view across the city costs little more than one into the open middle. It
+is drawn for sharpness: it renders at the window's full
 size, with no dynamic resolution, no depth of field and no style pass after
 it. Every edge line is as wide as one pixel's footprint at its distance, and
 preset 3, the default, supersamples each pixel 2 by 2. The camera circles the
 middle; a mouse drag or a touch turns the view, keys 1 to 4 pick a preset
-(march steps, samples a pixel, reflection bounces), and Tab steps through
+(trace steps, samples a pixel, reflection bounces), and Tab steps through
 the [style chain](#style-chains).
 
 It takes the same `--scale S`, `--preset N`, `--grid`, `--drive` and

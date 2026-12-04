@@ -1,6 +1,6 @@
 // The prism scene: a neon city of glass prisms on a mirrored grid, under a
-// striped sun on the horizon, every pixel a ray marched through one
-// signed-distance function in one fragment shader. It is drawn for
+// striped sun on the horizon, every pixel a ray traced through it in one
+// fragment shader. It is drawn for
 // sharpness: every surface is an exact box, frame or octahedron with no
 // smooth blend, the shadows are hard, nothing is blurred after the fact,
 // and every line on it (the prisms' lit edges, the floor's grid, the
@@ -10,10 +10,13 @@
 //
 // The city repeats every 4 units in x and z. Each cell's prism, if it has
 // one, takes its size, its colour and its phase from an integer hash of
-// the cell, and its height rides a wave that rolls out from the middle. The
-// march steps no further than the edge of the cell it is in, so a prism in
-// the next cell is never stepped over and every cell needs only its own.
-// The floor is a plane the ray meets in closed form, not by marching. In
+// the cell, and its height rides a wave that rolls out from the middle.
+// Every prism is a box inside its cell, so a ray walks the cells it crosses
+// in order and meets each one's box in closed form: the first box it meets
+// is the nearest, and a ray costs the cells it crosses, not the march steps
+// a grazing ray would take along a tower's face. That keeps a view across
+// the city about as cheap as one into the open middle. The floor is a
+// plane the ray meets in closed form too, and only the core is marched. In
 // the middle a wireframe cube turns around a dark octahedron and lights
 // what is near it; the camera circles them in a ring road the city leaves
 // open. The alpha it writes is the first ray's distance over FAR, 1 for
@@ -21,7 +24,7 @@
 //
 // A frame is one 64-byte uniform write and one draw of three vertices. A
 // mouse drag or a touch turns the view and lets it ease back on release.
-// Keys 1 to 4 pick a preset of march steps, samples a pixel and reflection
+// Keys 1 to 4 pick a preset of trace steps, samples a pixel and reflection
 // bounces. Every number the frame reads lives in this module's typed arrays,
 // so a step and a frame allocate nothing.
 //
@@ -52,7 +55,7 @@ import {
 
 /**
  * The scene's WGSL. u[0] is the drawn size, the clock in seconds and tan of
- * half the vertical field of view; u[1] the camera and the march steps;
+ * half the vertical field of view; u[1] the camera and the trace steps;
  * u[2] where it looks and the samples a pixel takes along each side; u[3]
  * the sun's direction and the bounces.
  * Every loop has a constant bound and breaks on its uniform count, and the
@@ -124,69 +127,132 @@ fn prism(c: vec2<f32>) -> vec4<f32> {
   let height = max(tall + (0.5 + 0.25 * tall) * wave, 0.3);
   return vec4<f32>(0.65 + 0.6 * g, 0.65 + 0.6 * fract(g * 7.13), height, floor(fract(h * 7.0) * 3.0));
 }
-// The distance to the scene above the floor, and the material: 1 a prism,
-// 2 the cube, 3 the gem.
-fn map(p: vec3<f32>) -> vec2<f32> {
-  var d = vec2<f32>(1.0e5, 1.0);
-  let c = floor(p.xz / CELL);
-  let s = prism(c);
-  if (s.x > 0.0) {
-    let l = vec3<f32>(p.x - (c.x + 0.5) * CELL, p.y - s.z * 0.5, p.z - (c.y + 0.5) * CELL);
-    d.x = box3(l, vec3<f32>(s.x, s.z * 0.5, s.y));
-  }
-  let k = p - CORE;
-  let r = length(k);
-  if (r > 3.0) {
-    d.x = min(d.x, r - 2.8);
-  } else {
-    let f = frame3(cubeAt(k), vec3<f32>(1.5), 0.07);
-    if (f < d.x) {
-      d = vec2<f32>(f, 2.0);
-    }
-    let q = abs(gemAt(k));
-    let o = (q.x + q.y + q.z - 0.9) * 0.57735027;
-    if (o < d.x) {
-      d = vec2<f32>(o, 3.0);
-    }
+// The core's distance at 'k' from CORE, and its material: 2 the cube, 3
+// the gem.
+fn core(k: vec3<f32>) -> vec2<f32> {
+  var d = vec2<f32>(frame3(cubeAt(k), vec3<f32>(1.5), 0.07), 2.0);
+  let q = abs(gemAt(k));
+  let o = (q.x + q.y + q.z - 0.9) * 0.57735027;
+  if (o < d.x) {
+    d = vec2<f32>(o, 3.0);
   }
   return d;
 }
-// The first hit along 'rd' from 'ro' within 'steps': its distance and its
-// material, 0 the floor; -1 for none. No step leaves the cell it starts in.
+// Cell 'c''s prism 's' as a box: its middle, and in w nothing.
+fn middle(c: vec2<f32>, s: vec4<f32>) -> vec3<f32> {
+  return vec3<f32>((c.x + 0.5) * CELL, s.z * 0.5, (c.y + 0.5) * CELL);
+}
+// The near distance at which a ray from 'ro', 'inv' one over its
+// direction, enters the box 'b' half wide about 'm', 0 if it starts
+// inside; -1 if it misses. The slabs' closed form, exact to the pixel.
+fn hitBox(ro: vec3<f32>, inv: vec3<f32>, m: vec3<f32>, b: vec3<f32>) -> f32 {
+  let n = (m - ro) * inv;
+  let k = abs(inv) * b;
+  let tn = max(max(n.x - k.x, n.y - k.y), n.z - k.z);
+  let tf = min(min(n.x + k.x, n.y + k.y), n.z + k.z);
+  return select(-1.0, max(tn, 0.0), tn <= tf && tf > 0.0);
+}
+// The first hit along 'rd' from 'ro': its distance and its material, 0 the
+// floor, 1 a prism, 2 the cube, 3 the gem; -1 for none. Every prism is an
+// axis-aligned box inside its cell, so the ray walks the cells it crosses
+// in order, at most 'steps' of them, and meets each one's box in closed
+// form: the first box it meets is the nearest, with no marching and nothing
+// stepped over. Above TOP it skips the walk, and only the core, inside a
+// sphere 2.8 round, is marched, for no more than 'steps' steps.
 fn trace(ro: vec3<f32>, rd: vec3<f32>, steps: i32) -> vec2<f32> {
   let ground = select(FAR + 1.0, -ro.y / rd.y, rd.y < -1.0e-5);
-  let end = min(ground, FAR);
-  let dir = select(rd.xz, vec2<f32>(1.0e-5), abs(rd.xz) < vec2<f32>(1.0e-5));
-  var t = 0.0;
-  for (var i = 0; i < 400; i = i + 1) {
-    if (i >= steps || t >= end) {
-      break;
+  let inv = 1.0 / select(rd, vec3<f32>(1.0e-6), abs(rd) < vec3<f32>(1.0e-6));
+  // Among the prisms from 'enter' until 'leave', below TOP.
+  var enter = 0.0;
+  var leave = min(ground, FAR);
+  if (ro.y > TOP) {
+    enter = select(FAR + 1.0, (TOP - ro.y) * inv.y, rd.y < -1.0e-5);
+  } else if (rd.y > 1.0e-5) {
+    leave = min(leave, (TOP - ro.y) * inv.y);
+  }
+  var hit = vec2<f32>(-1.0, 0.0);
+  if (enter < leave) {
+    let ahead = inv.xz > vec2<f32>(0.0);
+    var c = floor((ro.xz + rd.xz * enter) / CELL);
+    let walk = select(vec2<f32>(-1.0), vec2<f32>(1.0), ahead);
+    // The distance to the next line of cells in x and in z.
+    var next = ((c + select(vec2<f32>(0.0), vec2<f32>(1.0), ahead)) * CELL - ro.xz) * inv.xz;
+    let across = CELL * abs(inv.xz);
+    var t = enter;
+    for (var i = 0; i < 400; i = i + 1) {
+      if (i >= steps || t >= leave) {
+        break;
+      }
+      let s = prism(c);
+      if (s.x > 0.0) {
+        let b = hitBox(ro, inv, middle(c, s), vec3<f32>(s.x, s.z * 0.5, s.y));
+        if (b >= 0.0 && b < leave) {
+          hit = vec2<f32>(b, 1.0);
+          leave = b;
+          break;
+        }
+      }
+      if (next.x < next.y) {
+        t = next.x;
+        next.x = next.x + across.x;
+        c.x = c.x + walk.x;
+      } else {
+        t = next.y;
+        next.y = next.y + across.y;
+        c.y = c.y + walk.y;
+      }
     }
-    let p = ro + rd * t;
-    if (p.y > TOP && rd.y >= 0.0) {
-      return vec2<f32>(-1.0, 0.0);
+  }
+  // The core, marched only where the ray is inside its sphere and nearer
+  // than any prism it met.
+  let k = ro - CORE;
+  let kd = dot(k, rd);
+  let h = kd * kd - dot(k, k) + 2.8 * 2.8;
+  if (h > 0.0) {
+    var t = max(-kd - sqrt(h), 0.0);
+    let out = min(-kd + sqrt(h), leave);
+    for (var i = 0; i < 400; i = i + 1) {
+      if (i >= steps || t >= out) {
+        break;
+      }
+      let m = core(ro + rd * t - CORE);
+      if (m.x < 2.0e-4 * (1.0 + t)) {
+        return vec2<f32>(t, m.y);
+      }
+      t = t + max(m.x, 2.0e-3);
     }
-    let m = map(p);
-    if (m.x < 2.0e-4 * (1.0 + t)) {
-      return vec2<f32>(t, m.y);
-    }
-    let cell = floor(p.xz / CELL) * CELL;
-    let side = cell + select(vec2<f32>(0.0), vec2<f32>(CELL), dir > vec2<f32>(0.0));
-    let out = (side - p.xz) / dir;
-    let exit = select(min(out.x, out.y), 1.0e5, p.y > TOP);
-    t = t + max(min(m.x, exit + 2.0e-3), 2.0e-3);
+  }
+  if (hit.x >= 0.0) {
+    return hit;
   }
   if (ground <= FAR) {
     return vec2<f32>(ground, 0.0);
   }
   return vec2<f32>(-1.0, 0.0);
 }
+// The surface's normal at 'p': the floor's is up, a prism's is its box's
+// face, the one 'p' is furthest out on, and the core's is its distance's
+// slope.
 fn normal(p: vec3<f32>, mat: f32) -> vec3<f32> {
   if (mat < 0.5) {
     return vec3<f32>(0.0, 1.0, 0.0);
   }
+  if (mat < 1.5) {
+    let c = floor(p.xz / CELL);
+    let s = prism(c);
+    let l = (p - middle(c, s)) / vec3<f32>(s.x, s.z * 0.5, s.y);
+    let a = abs(l);
+    if (a.x >= a.y && a.x >= a.z) {
+      return vec3<f32>(sign(l.x), 0.0, 0.0);
+    }
+    if (a.y >= a.z) {
+      return vec3<f32>(0.0, sign(l.y), 0.0);
+    }
+    return vec3<f32>(0.0, 0.0, sign(l.z));
+  }
+  let k = p - CORE;
   let e = vec2<f32>(5.0e-4, -5.0e-4);
-  return normalize(e.xyy * map(p + e.xyy).x + e.yyx * map(p + e.yyx).x + e.yxy * map(p + e.yxy).x + e.xxx * map(p + e.xxx).x);
+  return normalize(e.xyy * core(k + e.xyy).x + e.yyx * core(k + e.yyx).x + e.yxy * core(k + e.yxy).x + e.xxx * core(k + e.xxx).x);
 }
 // How much of a pixel 'w' wide a line 'h' half wide covers at 'd' from its
 // middle: a box filter, which dims a line thinner than its pixel instead of
@@ -380,7 +446,8 @@ fn curve(x: vec3<f32>) -> vec3<f32> {
 }
 `
 
-// The presets keys 1 to 4 pick: march steps, samples along a pixel's side,
+// The presets keys 1 to 4 pick: trace steps (the cells a ray walks, and
+// the steps it marches through the core), samples along a pixel's side,
 // reflection bounces.
 const PRESETS = new Float64Array(12)
 
@@ -419,7 +486,7 @@ const UNIFORMS = new Float64Array(16)
 // The scene's shader id, from prismSetup.
 const SHADER = new Int32Array(1)
 
-/** Preset `i`, 0 to 3: `steps` march steps, `side` samples along a pixel's side, `bounces` reflections. */
+/** Preset `i`, 0 to 3: `steps` trace steps, `side` samples along a pixel's side, `bounces` reflections. */
 const preset = (i: i32, steps: f64, side: f64, bounces: f64): void => {
   PRESETS[i * 3] = steps
   PRESETS[i * 3 + 1] = side
@@ -429,7 +496,7 @@ const preset = (i: i32, steps: f64, side: f64, bounces: f64): void => {
 /** `a` held within PITCH_LIMIT either way. */
 const clampPitch = (a: f64): f64 => Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, a))
 
-/** Field `field` of the preset drawn: 0 the march steps, 1 the samples along a side, 2 the bounces. */
+/** Field `field` of the preset drawn: 0 the trace steps, 1 the samples along a side, 2 the bounces. */
 const presetField = (field: i32): f64 => {
   const at: i32 = toI32((toF64(prismPreset()) - 1.0) * 3.0 + toF64(field))
   return at >= 0 && at < PRESETS.length ? PRESETS[at] : 0.0

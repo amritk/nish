@@ -4,7 +4,7 @@
 // for, so every pixel on screen is one the shader traced; preset 3, the
 // default, supersamples each pixel 2 by 2. The camera circles the middle;
 // a mouse drag or a touch turns the view; keys 1 to 4 pick a preset of
-// march steps, samples a pixel and reflection bounces, and the HUD (F1)
+// trace steps, samples a pixel and reflection bounces, and the HUD (F1)
 // shows the frame's cost. Tab steps through chain.ts's styles, which read
 // the depth the scene writes into alpha.
 //
