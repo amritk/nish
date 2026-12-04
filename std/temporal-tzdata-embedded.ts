@@ -30,6 +30,7 @@ export class TzdataFound {
   readonly zone: TzifZone
 
   /**
+   * A zone found under the name `name`.
    * @param name The id as the database spells it.
    * @param zone The zone's transitions and rule.
    */

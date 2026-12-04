@@ -277,6 +277,12 @@ same float bits everywhere, no clock or I/O
 
 </scalar-field>
 
+<scalar-field name="--embed-tzdata[=named]">
+
+compile in the time zones (named: only its own)
+
+</scalar-field>
+
 <scalar-field name="--sandbox[=best-effort]">
 
 confine a Linux binary to what main reaches

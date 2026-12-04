@@ -22,7 +22,7 @@
                   { "function": "zonedDateTimeFrom", "at": "std/temporal.ts:6457:35", "calls": "zonedDateTimeFromOrNull" },
                   { "function": "zonedDateTimeFromOrNull", "at": "std/temporal.ts:6481:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:123:7", "calls": "tzifPathFor" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:124:7", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
@@ -30,7 +30,7 @@
                   { "function": "zonedDateTimeFrom", "at": "std/temporal.ts:6457:35", "calls": "zonedDateTimeFromOrNull" },
                   { "function": "zonedDateTimeFromOrNull", "at": "std/temporal.ts:6481:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:126:34", "calls": "tzifLoad" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:127:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
@@ -64,17 +64,17 @@
               "capabilities": ["env", "fs.read"],
               "witnesses": {
                 "env": [
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:123:7", "calls": "tzifPathFor" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:124:7", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:126:34", "calls": "tzifLoad" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:127:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/temporal-tzdata.ts:128:12", "allowed": true },
-                { "kind": "oom", "at": "std/temporal-tzdata.ts:135:33", "allowed": true }
+                { "kind": "oom", "at": "std/temporal-tzdata.ts:129:12", "allowed": true },
+                { "kind": "oom", "at": "std/temporal-tzdata.ts:136:33", "allowed": true }
               ]
             },
             {
@@ -542,7 +542,7 @@
                   { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5956:45", "calls": "temporalZoneOf" },
                   { "function": "temporalZoneOf", "at": "std/temporal.ts:5780:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:123:7", "calls": "tzifPathFor" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:124:7", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
@@ -550,7 +550,7 @@
                   { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5956:45", "calls": "temporalZoneOf" },
                   { "function": "temporalZoneOf", "at": "std/temporal.ts:5780:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:126:34", "calls": "tzifLoad" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:127:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
@@ -681,14 +681,14 @@
                   { "function": "PlainDate.toZonedDateTime", "at": "std/temporal.ts:3077:32", "calls": "temporalZoneOf" },
                   { "function": "temporalZoneOf", "at": "std/temporal.ts:5780:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:123:7", "calls": "tzifPathFor" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:124:7", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
                   { "function": "PlainDate.toZonedDateTime", "at": "std/temporal.ts:3077:32", "calls": "temporalZoneOf" },
                   { "function": "temporalZoneOf", "at": "std/temporal.ts:5780:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:126:34", "calls": "tzifLoad" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:127:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
@@ -902,14 +902,14 @@
                   { "function": "PlainDateTime.toZonedDateTime", "at": "std/temporal.ts:4137:32", "calls": "temporalZoneOf" },
                   { "function": "temporalZoneOf", "at": "std/temporal.ts:5780:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:123:7", "calls": "tzifPathFor" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:124:7", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
                   { "function": "PlainDateTime.toZonedDateTime", "at": "std/temporal.ts:4137:32", "calls": "temporalZoneOf" },
                   { "function": "temporalZoneOf", "at": "std/temporal.ts:5780:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:126:34", "calls": "tzifLoad" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:127:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
@@ -1255,7 +1255,7 @@
                   { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5956:45", "calls": "temporalZoneOf" },
                   { "function": "temporalZoneOf", "at": "std/temporal.ts:5780:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:123:7", "calls": "tzifPathFor" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:124:7", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
@@ -1263,7 +1263,7 @@
                   { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5956:45", "calls": "temporalZoneOf" },
                   { "function": "temporalZoneOf", "at": "std/temporal.ts:5780:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:126:34", "calls": "tzifLoad" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:127:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
@@ -1291,14 +1291,14 @@
                   { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5956:45", "calls": "temporalZoneOf" },
                   { "function": "temporalZoneOf", "at": "std/temporal.ts:5780:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:123:7", "calls": "tzifPathFor" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:124:7", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
                   { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5956:45", "calls": "temporalZoneOf" },
                   { "function": "temporalZoneOf", "at": "std/temporal.ts:5780:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:126:34", "calls": "tzifLoad" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:127:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
@@ -1359,7 +1359,7 @@
                   { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5956:45", "calls": "temporalZoneOf" },
                   { "function": "temporalZoneOf", "at": "std/temporal.ts:5780:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:123:7", "calls": "tzifPathFor" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:124:7", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
@@ -1367,7 +1367,7 @@
                   { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5956:45", "calls": "temporalZoneOf" },
                   { "function": "temporalZoneOf", "at": "std/temporal.ts:5780:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:126:34", "calls": "tzifLoad" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:127:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
@@ -1389,7 +1389,7 @@
                   { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5956:45", "calls": "temporalZoneOf" },
                   { "function": "temporalZoneOf", "at": "std/temporal.ts:5780:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:123:7", "calls": "tzifPathFor" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:124:7", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
@@ -1397,7 +1397,7 @@
                   { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5956:45", "calls": "temporalZoneOf" },
                   { "function": "temporalZoneOf", "at": "std/temporal.ts:5780:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:126:34", "calls": "tzifLoad" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:127:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
@@ -1455,7 +1455,7 @@
                   { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5956:45", "calls": "temporalZoneOf" },
                   { "function": "temporalZoneOf", "at": "std/temporal.ts:5780:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:123:7", "calls": "tzifPathFor" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:124:7", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
@@ -1463,7 +1463,7 @@
                   { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5956:45", "calls": "temporalZoneOf" },
                   { "function": "temporalZoneOf", "at": "std/temporal.ts:5780:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:126:34", "calls": "tzifLoad" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:127:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
@@ -1484,7 +1484,7 @@
                   { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5956:45", "calls": "temporalZoneOf" },
                   { "function": "temporalZoneOf", "at": "std/temporal.ts:5780:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:123:7", "calls": "tzifPathFor" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:124:7", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
@@ -1493,7 +1493,7 @@
                   { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5956:45", "calls": "temporalZoneOf" },
                   { "function": "temporalZoneOf", "at": "std/temporal.ts:5780:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:126:34", "calls": "tzifLoad" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:127:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
@@ -1595,7 +1595,7 @@
                   { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5956:45", "calls": "temporalZoneOf" },
                   { "function": "temporalZoneOf", "at": "std/temporal.ts:5780:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:123:7", "calls": "tzifPathFor" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:124:7", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
@@ -1603,7 +1603,7 @@
                   { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5956:45", "calls": "temporalZoneOf" },
                   { "function": "temporalZoneOf", "at": "std/temporal.ts:5780:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:126:34", "calls": "tzifLoad" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:127:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
@@ -2124,14 +2124,14 @@
                   { "function": "tryZonedDateTimeFrom", "at": "std/temporal.ts:6505:35", "calls": "zonedDateTimeFromOrNull" },
                   { "function": "zonedDateTimeFromOrNull", "at": "std/temporal.ts:6481:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:123:7", "calls": "tzifPathFor" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:124:7", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
                   { "function": "tryZonedDateTimeFrom", "at": "std/temporal.ts:6505:35", "calls": "zonedDateTimeFromOrNull" },
                   { "function": "zonedDateTimeFromOrNull", "at": "std/temporal.ts:6481:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:126:34", "calls": "tzifLoad" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:127:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
@@ -2160,14 +2160,14 @@
                   { "function": "zonedDateTimeFrom", "at": "std/temporal.ts:6457:35", "calls": "zonedDateTimeFromOrNull" },
                   { "function": "zonedDateTimeFromOrNull", "at": "std/temporal.ts:6481:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:123:7", "calls": "tzifPathFor" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:124:7", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
                   { "function": "zonedDateTimeFrom", "at": "std/temporal.ts:6457:35", "calls": "zonedDateTimeFromOrNull" },
                   { "function": "zonedDateTimeFromOrNull", "at": "std/temporal.ts:6481:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:126:34", "calls": "tzifLoad" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:127:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
@@ -2187,13 +2187,13 @@
                 "env": [
                   { "function": "zonedDateTimeFromOrNull", "at": "std/temporal.ts:6481:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:123:7", "calls": "tzifPathFor" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:124:7", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
                   { "function": "zonedDateTimeFromOrNull", "at": "std/temporal.ts:6481:37", "calls": "temporalZoneFor" },
                   { "function": "temporalZoneFor", "at": "std/temporal.ts:5774:37", "calls": "tzdataFind" },
-                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:126:34", "calls": "tzifLoad" },
+                  { "function": "tzdataFind", "at": "std/temporal-tzdata.ts:127:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
