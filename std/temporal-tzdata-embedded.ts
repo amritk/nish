@@ -88,7 +88,8 @@ const tzdataEmbeddedSextet = (c: i32): i32 => {
  */
 const tzdataEmbeddedDecode = (text: string): u8[] | null => {
   const n: i32 = toI32(text.length)
-  if (n % 4 !== 0) {
+  // No zone's TZif is near 2^30 bytes; the cap bounds `i + 3` below.
+  if (n % 4 !== 0 || n > 1073741824) {
     return null
   }
   const out: u8[] = []
@@ -139,6 +140,7 @@ export const tzdataFind = (id: string): TzdataFound | null => {
   if (at < 0 || at >= toI32(names.length) || at >= toI32(targets.length)) {
     return null
   }
+  const name: string = names[at]
   const blob: i32 = targets[at]
   if (blob < 0 || blob >= toI32(blobs.length)) {
     return null
@@ -148,7 +150,7 @@ export const tzdataFind = (id: string): TzdataFound | null => {
     return null
   }
   const zone: TzifZone | null = tzifParse(bytes)
-  return zone === null ? null : new TzdataFound(names[at], zone)
+  return zone === null ? null : new TzdataFound(name, zone)
 }
 
 /**

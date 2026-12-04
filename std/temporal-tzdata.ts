@@ -76,20 +76,21 @@ const tzdataSameFolded = (a: string, b: string): boolean => {
 const tzdataFolded = (id: string): string | null => {
   const env: string | null = getenv("TZDIR")
   const root: string = env === null || env.length === 0 ? "/usr/share/zoneinfo" : env
+  // The id's `/` components, built a byte at a time, so no cut can panic.
+  const parts: string[] = []
+  let piece: string[] = []
+  for (let i: i32 = 0; i < toI32(id.length); i++) {
+    const c: i32 = tzdataCharAt(id, i)
+    if (c === 47) {
+      parts.push(piece.join(""))
+      piece = []
+    } else if (c >= 0) {
+      piece.push(String.fromCharCode(c))
+    }
+  }
+  parts.push(piece.join(""))
   const found: string[] = []
-  const n: i32 = toI32(id.length)
-  let start: i32 = 0
-  while (start <= n) {
-    let end: i32 = toI32(id.indexOf("/", start))
-    if (end < 0 || end > n) {
-      end = n
-    }
-    // Never true (`indexOf` answers at or after `start`); it bounds `substring`.
-    if (start < 0 || start > end || start > toI32(id.length) || end > toI32(id.length)) {
-      return null
-    }
-    const part: string = id.substring(start, end)
-    start = end + 1
+  for (const part of parts) {
     const dir: string = found.length === 0 ? root : `${root}/${found.join("/")}`
     const entries: string[] | null = readdirSync(dir)
     if (entries === null) {
