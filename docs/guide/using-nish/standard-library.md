@@ -2848,7 +2848,8 @@ variable, `if (off < 0 || off > toI32(b.length) - 4)` before a 4-byte read. A
 call whose offset nothing tests keeps its check, and its build needs
 `--allow-panics`. Compute the value to write into a local before the test,
 since any call between the test and the read makes the compiler forget the
-array's length.
+array's length. The conversions `toI32`, `toI64`, `toU32` and `toU64` are
+not calls here: `setU32LE(b, 0, toU32(n))` after `if (b.length >= 4)` builds.
 
 Natively every function answers for every value. Under Node the `u16` and
 `u32` functions are expected to answer the same, but the 64-bit ones, the

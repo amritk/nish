@@ -1642,7 +1642,11 @@ call's is
   never proven (`window_kept_field`), and neither is one a statement or a
   later argument between the test and the call shortens or rebinds
   (`window_kept_pop`, `window_kept_alias_call`, `window_kept_later_argument`,
-  `window_kept_rebound`; `window_kept_control` is each with nothing between). The guard's `panic` stays listed
+  `window_kept_rebound`; `window_kept_control` is each with nothing between).
+  A builtin `toI32`, `toI64`, `toU32` or `toU64` argument does neither:
+  `setU32LE(b, 0, toU32(v))` behind `b.length >= 4` is proven
+  (`std_bytes_write_window_proved`; `std_bytes_write_window_unproven` keeps
+  offset 1 refused). The guard's `panic` stays listed
   at its own line; a call no longer reaches it, so the site at the call is the
   only one the caller answers for.
 
