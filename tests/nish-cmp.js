@@ -18114,6 +18114,12 @@ const DECLARED = [
     changelog: "option bags for until, since, round, total and with",
     why: `the program uses ${what}, which the seed refuses (an optional field has no fixed slot there, and it has no global \`Temporal\`), so only the candidate compiles it (WP64 S4)`,
   })),
+  {
+    program: "tests/cases/obj_lit_field_default_bang.ts",
+    file: "exit",
+    changelog: "option bags for until, since, round, total and with",
+    why: "the program reads an optional field with a default through the non-null assertion `!`, which the seed's parser does not know (it reads `!` as a syntax error), so only the candidate compiles it (WP64 S4)",
+  },
   ...["std_temporal_duration_min", "std_temporal_duration_min_ns", "std_temporal_hours_range"].map((name) => ({
     program: `tests/link/${name}/main.ts`,
     file: "main.ll",
