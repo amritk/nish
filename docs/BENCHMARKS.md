@@ -4450,6 +4450,87 @@ The gap columns are as the script printed them, from unrounded timings, so a gap
 | C cursor mt | 121,714 | 6,085.7 |
 
 **The build executes 9,928 more instructions a call than the C cursor twin (8.2% of the twin's count), 496.4 a walked row; the `--threads` build 13,776 more than its twin (11.3%), 688.8 a row.** Both sides walk the same B-tree with the same moves and seeks, so the difference is what the Nish side runs around them. On `6f7a3c5e` three runs printed the same twin counts and 131,440 for the build and 135,479 for the `--threads` build; main's merge of #2670 (`Cursor.nextRowid`, which rewrote the adapter's rowid read) moved them to the figures above, and #2683 and #2688 left them there.
+### After the one-compare handle lookup and the in-place index rowid read
+
+The commit that adds this section changes only `runtime/sqlite/nish-sqlite.c`:
+- An exported cursor call finds its handle with one compare against the last handle its thread looked up.
+- `unlocked_cursor_rowid`, behind `nishsqlite_cursor_rowid` and the step-and-rowid calls, reads an index entry's integer rowid off its record in place when the whole record is in the page's local payload and its header length is one byte (`docs/sqlite-cursor.md`, "The hot path").
+
+The before side is main at `830416bf`, which is also this section's bench code. The after side is that commit with the `runtime/sqlite/nish-sqlite.c` of the commit that adds this section; the compiler, `std/`, bench code and SQLite 3.54.1 are the same on both sides. Each run ran both sides back to back on the same host: Intel Xeon @ 2.30GHz, 4 logical cores, Linux 6.18.44, Ubuntu clang 18.1.3, valgrind 3.22.
+
+`node bench/sqlite/run.mjs --instructions`, three before/after pairs. `feed-cursor-walk`, instructions per call:
+
+| Pair | Build, before → after | `--threads` build, before → after | C cursor | C cursor mt |
+| --- | --- | --- | --- | --- |
+| 1 | 131,215 → 129,413 (−1,802) | 135,275 → 133,353 (−1,922) | 122,388 | 122,604 |
+| 2 | 131,431 → 129,629 (−1,802) | 135,495 → 133,573 (−1,922) | 121,503 | 121,719 |
+| 3 | 131,431 → 129,629 (−1,802) | 135,495 → 133,573 (−1,922) | 121,503 | 121,719 |
+
+**The build executes 1,802 fewer instructions a call (1.4%) and the `--threads` build 1,922 fewer (1.4%), in every pair.**
+- In pairs 2 and 3, the build's gap to its C cursor twin falls from 9,928 to 8,126, and the `--threads` build's from 13,776 to 11,854.
+- Per walked row, the build falls from 6,571.6 to 6,481.5 instructions and the `--threads` build from 6,774.8 to 6,678.7.
+
+Pair 1 counts every side, including the twins, about 900 instructions higher than pairs 2 and 3. The checkouts were the same in every pair, so the shift is the host's: cachegrind counts the instructions the program runs on the CPU it finds, and libc picks its string and memory routines by that CPU's features. Pair 1's gaps are 8,827 → 7,025 and 12,671 → 10,749. Pairs 2 and 3 match the twin counts in the table above to within 5 instructions. A count is compared only within its pair.
+
+The same three pairs of `node bench/sqlite/run.mjs` (30 rounds each), before then after in each pair. `feed-cursor-walk`, ns per call, min / median (IQR); the band is the build against its byte-identical copy:
+
+| Pair | Side | Build | Copy | C cursor | Band, min / median | Build − C cursor, min / median |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | before | 8,739 / 9,715 (2,443) | 8,715 / 9,363 (1,746) | 8,450 / 8,800 (1,621) | 25 / 352 | +289 / +915 |
+| 1 | after | 8,702 / 9,472 (3,203) | 8,679 / 9,330 (3,498) | 8,450 / 9,565 (1,984) | 23 / 143 | +252 / −92 |
+| 2 | before | 8,714 / 9,398 (1,383) | 8,731 / 9,525 (3,060) | 8,441 / 9,333 (2,717) | 17 / 127 | +273 / +65 |
+| 2 | after | 8,695 / 9,571 (1,655) | 8,702 / 9,395 (2,477) | 8,496 / 9,712 (3,052) | 7 / 176 | +199 / −141 |
+| 3 | before | 8,711 / 9,578 (1,351) | 8,747 / 9,857 (3,765) | 8,447 / 9,645 (1,787) | 37 / 278 | +263 / −67 |
+| 3 | after | 8,657 / 8,951 (1,333) | 8,717 / 9,094 (1,166) | 8,427 / 8,746 (1,446) | 61 / 143 | +230 / +205 |
+
+The same pairs' `SQLITE_THREADSAFE=2` group:
+
+| Pair | Side | `--threads` build | C cursor mt | `--threads` build − C cursor mt, min / median |
+| --- | --- | --- | --- | --- |
+| 1 | before | 8,761 / 9,525 (2,618) | 8,379 / 9,416 (2,245) | +381 / +109 |
+| 1 | after | 8,733 / 9,993 (2,342) | 8,386 / 9,049 (1,510) | +347 / +945 |
+| 2 | before | 8,776 / 9,647 (3,266) | 8,388 / 9,032 (1,505) | +388 / +615 |
+| 2 | after | 8,685 / 9,259 (1,924) | 8,290 / 9,604 (2,632) | +395 / −345 |
+| 3 | before | 8,762 / 10,284 (3,602) | 8,373 / 9,005 (1,401) | +388 / +1,279 |
+| 3 | after | 8,735 / 9,355 (1,519) | 8,423 / 8,855 (1,399) | +312 / +500 |
+
+**At the min, the build's gap to its twin falls in every pair (289 → 252, 273 → 199, 263 → 230 ns), and the `--threads` build's falls in two of three (381 → 347, 388 → 395, 388 → 312).**
+- The build's own min falls in every pair, by 37, 19 and 54 ns; the `--threads` build's by 28, 91 and 27.
+- These runs were noisier than those above: every IQR is 1,166 ns or more. So no median here resolves the change, and the median gaps swing in sign within a side.
+- The instruction counts are the measurement of this change; the timings show no slowdown.
+
+The other workloads, the same three pairs: the least min and the median of the three medians, before → after, ns per call:
+
+| Workload | Build, min / median | `--threads` build, min / median |
+| --- | --- | --- |
+| `lookup` | 4,580 → 4,767 / 5,708 → 5,690 | 4,908 → 4,697 / 5,806 → 5,765 |
+| `feed` | 15,405 → 15,011 / 17,436 → 16,076 | 15,579 → 15,371 / 17,363 → 16,726 |
+| `feed-cursor-count` | 6,651 → 6,555 / 7,348 → 7,188 | — |
+| `feed-cursor-row` | 8,975 → 8,578 / 9,961 → 9,718 | — |
+| `feed-cursor` | 10,512 → 10,436 / 12,029 → 11,464 | — |
+| `walk-next` | 2,188 → 2,063 / 2,893 → 2,739 | 2,249 → 2,095 / 2,863 → 2,814 |
+| `walk-next-rowid` | 2,149 → 1,968 / 2,735 → 2,589 | 2,106 → 2,031 / 2,847 → 2,675 |
+| `walk-previous` | 2,068 → 1,871 / 2,787 → 2,621 | 2,149 → 1,943 / 2,768 → 2,674 |
+| `walk-previous-rowid` | 2,089 → 1,880 / 2,787 → 2,589 | 2,073 → 1,983 / 2,757 → 2,607 |
+| `walk-seek-up` | 2,108 → 2,064 / 2,700 → 2,514 | 2,157 → 1,960 / 2,706 → 2,648 |
+| `walk-seek-down` | 2,066 → 1,848 / 2,682 → 2,679 | 2,127 → 2,088 / 2,712 → 2,616 |
+| `walk-next-wide` | 258,361 → 220,671 / 313,248 → 295,847 | 266,066 → 230,648 / 330,809 → 309,582 |
+| `walk-next-rowid-wide` | 254,433 → 248,944 / 312,570 → 305,433 | 268,316 → 239,420 / 324,027 → 301,062 |
+| `walk-previous-wide` | 252,265 → 228,319 / 301,222 → 289,239 | 257,763 → 231,677 / 327,239 → 298,929 |
+| `walk-previous-rowid-wide` | 256,983 → 226,922 / 324,210 → 296,189 | 258,145 → 232,056 / 317,000 → 298,884 |
+| `walk-seek-up-wide` | 257,592 → 228,804 / 339,904 → 296,088 | 265,874 → 223,290 / 331,297 → 302,897 |
+| `walk-seek-down-wide` | 250,261 → 222,748 / 314,785 → 282,224 | 252,291 → 227,250 / 311,172 → 299,257 |
+| `notes-small` | 3,897 → 3,724 / 4,800 → 4,595 | 3,795 → 3,782 / 4,788 → 4,768 |
+| `notes-kb` | 15,640 → 15,190 / 21,350 → 20,071 | 16,101 → 16,328 / 21,799 → 21,146 |
+| `notes-overflow` | 42,629 → 38,353 / 55,777 → 56,270 | 39,648 → 38,116 / 57,773 → 56,788 |
+| `insert` | 13,941 → 14,234 / 16,127 → 15,544 | 14,231 → 14,210 / 15,972 → 16,318 |
+| `insert-txn` | 4,151 → 4,219 / 4,967 → 4,965 | 4,426 → 4,311 / 5,040 → 5,192 |
+
+**No workload rises at both its min and its median, in either group.** Seven figures rise:
+- Build, three at the min: `lookup` +187, `insert` +293 and `insert-txn` +68 ns. Each is smaller than the largest band, build against copy, that the same workload printed in these six runs (284, 483 and 205 ns).
+- Build, one at the median: `notes-overflow` +493 ns, against a largest band of 1,851.
+- `--threads` build: `notes-kb` +227 at the min, and `insert` +346 and `insert-txn` +152 at the median. That group has no copy and so no band, but each rise is smaller than every IQR its workload printed in that group (at least 1,866, 1,323 and 450 ns).
+- Every `walk-*` workload falls at both its min and its median in both groups.
 <!-- sqlite-cursor:end -->
 
 <!-- sqlite-vfs:begin -->

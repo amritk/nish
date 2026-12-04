@@ -14290,6 +14290,40 @@ int main(void) {
       )
     }
 
+    // An index cursor's rowid, read in place off the record's end by
+    // rowid() and by nextRowid's step-and-read, against SQL's rowid at
+    // every integer width, past a two-byte record header and
+    // off an overflowing record; and SQLITE_MISUSE from a cursor call while
+    // the adapter's last-handle cache names that cursor: closed, its read
+    // ended, from another thread, a forged generation of its slot.
+    // tests/runtime/sqlite-rowid-test.c is one unit with the adapter.
+    {
+      const exe = path.join(sqDir, "rowid-cache")
+      const built = spawnSync(
+        "clang",
+        [
+          "-O1",
+          "-w",
+          `-I${path.join(root, "runtime", "sqlite")}`,
+          "-DSQLITE_OMIT_SHARED_CACHE",
+          "-DSQLITE_THREADSAFE=2",
+          "-DNISH_THREADS=1",
+          path.join(root, "tests", "runtime", "sqlite-rowid-test.c"),
+          "-o",
+          exe,
+          "-lpthread",
+          "-lm",
+        ],
+        { encoding: "utf8" }
+      )
+      const ran = built.status === 0 ? spawnSync(exe, [path.join(sqDir, "rowid-cache.db")], { encoding: "utf8" }) : null
+      check(
+        "sqlite-link: an index cursor's rowid is SQL's at every integer width, and a cached cursor handle answers SQLITE_MISUSE once closed, its read ended, from another thread, lent or forged",
+        ran !== null && ran.status === 0 && ran.stdout === "156\n",
+        built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr}` : "")
+      )
+    }
+
     // The adapter's own record decoding (row_of, field_value, the index
     // rowid's fast path and cursor_record) against corrupt records, under
     // AddressSanitizer: tests/link/std_sqlite_cursor_record/corrupt-record.c

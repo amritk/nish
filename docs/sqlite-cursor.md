@@ -256,7 +256,9 @@ anything other than a plain read runs:
 
 Since every route that ends the read invalidates as it does so, a cursor whose
 slot is live is inside its read. A cursor call therefore checks one thing: that
-its handle names a live slot (`slot_of`, an index and a generation compare). It
+its handle names a live slot (`cursor_of`: one compare with the handle the
+thread found last, and on a miss `slot_of`, an index and a generation compare;
+[the hot path](#the-hot-path)). It
 reads no transaction state. A handle carried to another thread under
 `--threads` indexes that thread's own table: it names that thread's cursor of
 the same index and generation if there is one (a thread's first cursor has the
@@ -423,7 +425,7 @@ TEXT or BLOB read as an integer) through `sqlite3VdbeSerialGet` and
 `sqlite3_value_int64`, so every answer is the one a `Mem` gave before. An
 index entry's `rowid()` is read off the record's end without the walk, as
 `sqlite3VdbeIdxRowid` reads it: the header's last byte is the rowid's serial
-type. `readRow` (`nishsqlite_cursor_read_row`) calls nothing the
+type ([The hot path](#the-hot-path) has the in-place read). `readRow` (`nishsqlite_cursor_read_row`) calls nothing the
 per-column reads do not: under the connection's mutex, taken once for the
 row, it reads the header once and each chosen column with `field_value`.
 `record` (`nishsqlite_cursor_record`) copies the payload with
@@ -563,6 +565,95 @@ inherent:
 
 `tests/link/std_sqlite_cursor_feed/feed-fetches.c` counts `beginRead`, the
 walk down the rowids and the leaf-edge gap with `sqlite3_db_status`.
+
+## The hot path
+
+A cursor call answers for its handle with one compare and one load when the
+handle is the one the thread's last call named. The adapter keeps, per thread
+(`NISH_TLS`, `_Thread_local` under `--threads`), the last handle a lookup
+answered and its cursor object (`nishsqlite_last_h`, `nishsqlite_last_cur`):
+`cursor_of` compares the handle with the first and returns the second, and on
+a miss `cursor_lookup` makes the full slot check (index, live slot,
+generation) and fills the pair only when that check finds the cursor. The pair
+holds nothing else. Every place a cursor slot goes back, `unlocked_cursor_close`
+and `cursors_invalidate` (`endRead`, `exec`, a writing `step`, the authorizer
+and the rollback hook), clears it before the slot is given, so a cached handle
+names a live cursor or nothing: a closed, invalidated or other thread's cursor
+misses the cache and the slot check answers `SQLITE_MISUSE`, and a forged
+handle equals the cached one only if it is that cursor's own handle. Handle 0
+compares equal to the cleared pair, whose cursor is NULL, so it is
+`SQLITE_MISUSE` too. `withRecord`'s lend (`nishsqlite_cursor_lend`) hides the
+thread's tables for its callback by setting their lengths to 0, which the pair
+would answer past, so the lend clears it too; inside the callback every handle,
+the lent cursor's own included, misses and the slot check answers
+`SQLITE_MISUSE`.
+
+`clang -O2 -S -Iruntime -Iruntime/sqlite -DSQLITE_OMIT_SHARED_CACHE
+-DSQLITE_THREADSAFE=0 runtime/sqlite/nish-sqlite.c` gives `nishsqlite_cursor_next` (the default build):
+
+```asm
+nishsqlite_cursor_next:
+	pushq	%rbx
+	cmpl	%edi, nishsqlite_last_h(%rip)
+	jne	.LBB416_2
+	movq	nishsqlite_last_cur(%rip), %rbx
+.LBB416_3:
+	movl	$-21, %eax
+	testq	%rbx, %rbx
+	je	.LBB416_6
+	cmpl	$0, 176(%rbx)
+	je	.LBB416_6
+	movq	24(%rbx), %rdi
+	callq	sqlite3BtreeNext
+	...
+.LBB416_6:
+	popq	%rbx
+	retq
+.LBB416_2:
+	callq	cursor_lookup
+	movq	%rax, %rbx
+	jmp	.LBB416_3
+```
+
+`THREADSAFE=0` defines `sqlite3_mutex_enter` and `sqlite3_mutex_leave` as
+empty, so `NISH_SQLITE_LOCKED` compiles to nothing there. `THREADSAFE=2` (the
+`--threads` build) keeps both calls, each behind a NULL test of the mutex the
+cursor read at open; the same compile with `-DSQLITE_THREADSAFE=2` gives:
+
+```asm
+	movq	8(%r14), %rbx
+	testq	%rbx, %rbx
+	je	.LBB420_5
+	movq	%rbx, %rdi
+	callq	*sqlite3Config+128(%rip)
+	...
+	testq	%rbx, %rbx
+	je	.LBB420_10
+.LBB420_9:
+	movq	%rbx, %rdi
+	callq	*sqlite3Config+144(%rip)
+```
+
+Multi-thread mode allocates no connection mutex, so the mutex is NULL and both
+calls are skipped at run time; the adapter changes nothing here. With
+`-DNISH_THREADS=1` the compare and the load read the pair through `%fs`
+(`cmpl %edi, %fs:nishsqlite_last_h@TPOFF`).
+
+An index entry's `rowid()` is read in place when the record is all on its
+page and its header-length varint is one byte (a header under 128 bytes): the
+header's last byte is the serial type, and a type of 1 to 6 names a 1, 2, 3,
+4, 6 or 8-byte big-endian integer at the record's end, read with one 8-byte
+`memcpy` and `__builtin_bswap64` when the record is at least 8 bytes long and
+byte by byte otherwise, then sign-extended from its width. Anything else (a
+longer header, a record on overflow pages, a rowid of serial type 8 or 9, or a
+header longer than the record) takes the old path: `record_of`,
+`getVarint32` and `serial_int`. `nextRowid` and `previousRowid` read through
+the same function (`step_rowid` calls `unlocked_cursor_rowid`), so an index
+walk by either takes the in-place read too. The answer is the same either way;
+`tests/runtime/sqlite-rowid-test.c` walks an index of each kind (records of 3
+to 11 bytes, a 130-column header, keys on overflow pages) at every integer
+width, by `next` and `rowid` and again by `nextRowid`, and checks every rowid
+against SQL's.
 
 ## The build decision
 
