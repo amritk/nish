@@ -371,6 +371,8 @@ link of `tests/gfx/harness-stats.ts`, which the compiler refuses.
 | A `--scale` outside 0.25 to 1 or a `--preset` not 1, 2, 3 or 4 is refused, and so is either flag with no value or a value that does not read as a number (`0.5abc`, `3x`): a line on stderr, exit 2, no `--bench` line. With the preset's range check gone, `--preset 5` draws and exits 0 | `main` in `examples/gfx/demos/raymarch.ts`, `numberOf` in `examples/gfx/demos/harness.ts` | "gfx: examples/gfx/demos/raymarch.ts --scale 0.1 (out of its range) exits 2 and draws nothing", "gfx: examples/gfx/demos/raymarch.ts --preset 5 (out of its range) exits 2 and draws nothing", the same for `--scale 0.5abc` and `--preset 3x` (malformed), "gfx: examples/gfx/demos/raymarch.ts --scale with no value exits 2 and draws nothing" and its `--preset` twin, against "gfx: examples/gfx/demos/raymarch.ts with its preset range check gone draws at --preset 5 and exits 0" |
 | A `--count` of `examples/gfx/demos/swarm.ts` outside 1 to 1048576 (`SWARM_MAX`, the length of every array `swarm-sim.ts` holds) or not whole, and a `--threads` but 1, is refused: a line on stderr, exit 2, nothing on stdout, before the GPU opens | `main` in `examples/gfx/demos/swarm.ts` | "gfx: a malformed --count or --threads value of examples/gfx/demos/swarm.ts (0, past 1048576, a fraction, NaN, empty, missing, --threads 2) exits 2 with one line on stderr and nothing on stdout" |
 | A draw of `examples/gfx/demos/swarm.ts` holds more than 0 and at most 48 arena bytes while it runs, over 300 frames that step 20000 boids live, and a frame leaves none behind: the camera and the batch are the draw's, and one `Sprite` is reused for every boid. A parallel step's scratch lives in an arena its `using` scope frees, so the 300 frames' net growth is 0 (allocsPerFrame 0) | the frame in `examples/gfx/demos/swarm.ts`; `swarmStep`'s scratch arena in `swarm-sim.ts` | "gfx: 300 frames of examples/gfx/demos/swarm.ts stepping 20000 boids live leave no arena bytes behind (allocsPerFrame 0) and a draw holds more than 0 and at most 48 arena bytes (drawArenaBytes)", and "gfx: a frame of examples/gfx/demos/swarm.ts that keeps a string holds more than 48 arena bytes a draw over 300 live frames" for the mutation |
+| A `--scale` of `examples/gfx/demos/terrain.ts` outside 1/8 to 1, a `--frame-ms` or `--frame-work` not more than 0 and up to 1000, a `--frame-stall` that is not `MS/EVERY` with MS more than 0 up to 1000 and EVERY a whole 2 to 1000, and a `--frame-cost` that is not `FULL` or `FULL/AT/LATER` with FULL and LATER more than 0 up to 1000 and AT a whole 1 to 100000, or any of them with no value, is refused: a line on stderr, exit 2, nothing on stdout, before the GPU opens. Each bound has a case on each side: `--scale` 0.1 and 0.124, `--frame-stall` 1001/7 and 5/1001, `--frame-cost` 0, 1001, 40/60, 40/0/80, 40/100001/80, 40/1.5/80, 40/60/0 and 40/60/1001 | `main` in `examples/gfx/demos/terrain.ts` | "gfx: a malformed --scale, --frame-ms, --frame-work, --frame-stall or --frame-cost value of examples/gfx/demos/terrain.ts (below its least or past its top on each side, NaN, missing, too few parts or a fraction for a count) exits 2 with one line on stderr and nothing on stdout" |
+| A draw of `examples/gfx/demos/terrain.ts` at 64x36 and `--scale 1` holds more than 0 and at most 10240 arena bytes while it runs, over 300 frames, and a frame leaves none behind (allocsPerFrame 0): the bands' answers, their list, the batch and the camera live in the frame's scope, which frees them when the draw returns. The bound is pinned at 64x36 because `Arena.mark()` is an address: a draw that spans two arena chunks reads as their distance, not its size | the frame in `examples/gfx/demos/terrain.ts`; `terrainRender` in `terrain-sim.ts` | "gfx: 300 frames of examples/gfx/demos/terrain.ts at 64x36 leave no arena bytes behind (allocsPerFrame 0) and a draw holds more than 0 and at most 10240 arena bytes (drawArenaBytes)", and "gfx: a frame of examples/gfx/demos/terrain.ts that grows a string holds more than 10240 arena bytes a draw over 300 frames at 64x36" for the mutation (12340 in the recorded run; the demo held 9800) |
 | A draw of `examples/gfx/demos/diorama.ts` with the HUD shown holds more than 0 and at most 48 arena bytes while it runs, over 600 frames under scripted keys, mouse drags, touch drags, a touch walk and taps (`--drive`), and a frame leaves none behind, on Linux (lavapipe); the run reaches every input path, and its step, scene and post hooks each hold 0 arena bytes at their end (`--held`): its uniforms and camera live in `diorama-scene.ts`'s module typed arrays, and the cards' order is ranked on the GPU into a storage buffer, the run making one storage and one compute shader in all (`--held storages`, `computes`). A build whose frame makes a second `SpriteBatch` and `Camera2D` holds more than 48 in a draw, builds whose step, scene or post hook makes a string list hold more than 0 there, and a build whose scene hook makes a storage makes more than one. The checks assert only those bounds; the figures the recorded run printed and no check asserts are `gfxReadInput`'s 1504 bytes a step, the second batch's 96, the scene and step lists' 16 and the post list's 32 | `dioramaStep` and `dioramaDraw`; `step`, `scene`, `post` and `frame` in `examples/gfx/demos/diorama.ts` | "gfx: 600 frames of examples/gfx/demos/diorama.ts with the HUD under scripted input leave no arena bytes behind (allocsPerFrame 0) and a draw holds more than 0 and at most 48 arena bytes (drawArenaBytes)" and "gfx: 600 frames of examples/gfx/demos/diorama.ts under scripted input step 600 times, run every input path (Space, an arrow, a mouse drag, a touch drag, a touch walk and a tap), and its step, scene and post hooks each hold 0 arena bytes at their end (--held)" and "gfx: 600 frames of examples/gfx/demos/diorama.ts under scripted input make one storage and one compute shader, in setup (--held storages, computes)", against "gfx: examples/gfx/demos/diorama.ts with a second SpriteBatch and Camera2D in its frame holds more than 48 arena bytes in a draw (drawArenaBytes)", "gfx: examples/gfx/demos/diorama.ts with a string list made in its step hook holds more than 0 arena bytes there (--held stepArenaBytes)", "gfx: examples/gfx/demos/diorama.ts with a string list made in its scene hook holds more than 0 arena bytes there (--held sceneArenaBytes)" and "gfx: examples/gfx/demos/diorama.ts with a string list made in its post hook holds more than 0 arena bytes there (--held postArenaBytes)" and "gfx: examples/gfx/demos/diorama.ts with a storage made in its scene hook makes more than one (--held storages)" |
 | A `--view` not `3d`, `blend` or `2d`, a `--scale` outside 0.25 to 1 or one that does not read as a number (`0.5abc`), and either flag with no value are refused: a line on stderr, exit 2, no `--bench` line; so is `--drive` at a step rate of `DRIVE_WAIT` (80) or more, whose blend would land inside its wait. With the scale's range check gone `--scale 0.1` draws and exits 0, and with the view's name check gone `--view bogus` does; each run passes only the flag under test, with no other `--scale` | `main` in `examples/gfx/demos/diorama.ts`, `numberOf` in `examples/gfx/demos/harness.ts` | "gfx: examples/gfx/demos/diorama.ts --view bogus (unknown) exits 2 and draws nothing", "gfx: examples/gfx/demos/diorama.ts --scale 0.1 (out of its range) exits 2 and draws nothing", "gfx: examples/gfx/demos/diorama.ts --scale 0.5abc (malformed) exits 2 and draws nothing", "gfx: examples/gfx/demos/diorama.ts --view with no value exits 2 and draws nothing", "gfx: examples/gfx/demos/diorama.ts --scale with no value exits 2 and draws nothing" and "gfx: examples/gfx/demos/diorama.ts --drive at 120 steps a second, past its DRIVE_WAIT, exits 2 and draws nothing", against "gfx: examples/gfx/demos/diorama.ts with its --scale range check gone draws at --scale 0.1 and exits 0" and "gfx: examples/gfx/demos/diorama.ts with its --view name check gone draws at --view bogus and exits 0" |
 
@@ -769,6 +771,74 @@ the rest size …", "… with no streaks …" and "… with every density cell r
 as crowded …" each fail when one of the picture's four readings is removed,
 and "… with its camera fitting the world inside the frame …" when its cover
 camera is.
+
+`tests/gfx/checks/terrain.js` adds the terrain demo's two rows in the [demo
+harness](#the-demo-harness-s12) section, and checks that hold its renderer
+to one picture with no GPU. "gfx: bench/gfx-terrain/main.ts draws a
+2048-texel map at 320x180 and --time 40 that reads back as
+tests/gfx/grids/terrain-bench.txt" pins the picture within 3 a channel, and
+"gfx: bench/gfx-terrain/main.ts built with <look> in terrain-sim.ts misses
+tests/gfx/grids/terrain-bench.txt", for each of no fog, its slope light
+flat, no shadows, no snow, no ridges and no sun glow, each fail when one
+look is removed. "gfx: bench/gfx-terrain/main.ts draws a 256-texel map at
+320x180 to the same hash on one thread and on three (NISH_NUM_THREADS)"
+holds the bands to one answer. "gfx: bench/gfx-terrain/main.ts holds 0
+arena bytes past its first frame over 3 frames of a 256-texel map at
+320x180 (held)" pins the bench's frames to no growth, and "gfx:
+bench/gfx-terrain/main.ts with a string made each frame holds more than 0
+arena bytes past its first frame over 3 frames (held)" is its mutation (32
+in the recorded run). "gfx: bench/gfx-terrain/frame.c built at -O3
+-ffp-contract=off and run <how> prints the hash bench/gfx-terrain/main.ts
+prints, for a 256-texel map at 320x180" and "gfx: bench/gfx-terrain/frame.c
+run <how> prints the grid bench/gfx-terrain/main.ts prints, cell for cell,
+for a 2048-texel map at 320x180 and --time 40", each on one thread and with
+pthreads, hold the C twin to it, and "gfx: bench/gfx-terrain/frame.c with
+its slope light's gain changed prints another hash than
+bench/gfx-terrain/main.ts, for a 256-texel map at 320x180" is its mutation;
+with no C compiler they skip. With a GPU, "gfx: examples/gfx/demos/terrain.ts
+at 320x180, --scale 1 and --time 40 reads back as
+tests/gfx/grids/terrain-pixel.txt, its --bench line naming style pixel"
+holds the pixel frame within 12 a channel, the spread the palette snap
+showed across lavapipe and Metal, which read 10 apart: a margin of 2, a
+known risk. "gfx: examples/gfx/demos/terrain.ts's pixel and --style none
+frames at --time 40 differ by more than 12 in at least 100 of 144 cells, so
+that tolerance still sees the style chain" compares the demo's own two
+frames (125 cells in the recorded run). "gfx: examples/gfx/demos/terrain.ts
+--style none at 320x180, --scale 1 and --time 40 reads back as
+tests/gfx/grids/terrain-bench.txt" and "gfx: examples/gfx/demos/terrain.ts
+--style none presents the frame bench/gfx-terrain/main.ts draws, its grid
+within 3 of the bench's in every channel" pin what it presents unstyled.
+The pixel frame's colours are read from the `inks` line its `--grid` run
+prints: "gfx: examples/gfx/demos/terrain.ts at 320x180, --scale 1 and
+--time 40 draws only chain.ts's 16 inks, each within 1 a channel, and no
+other colour", "... changes ink along its rows within half to twice as
+often as tests/gfx/grids/terrain-inks.txt" and "... draws every ink of
+tests/gfx/grids/terrain-inks.txt on 100 pixels or more, and no other on
+that many". "gfx: examples/gfx/demos/terrain.ts with chain.ts built with
+<mutant> fails "<ink check>"" is their mutation, each on a copy of
+`chain.ts`: its dither off fails the changes (1,208 against 7,460), its
+inks shifted by 0.04 and its palette snap bypassed fail the palette, and
+its ink 9 drawn as ink 10 fails the set. "gfx:
+examples/gfx/demos/terrain.ts's automatic scale: <case> (<flags>),
+allocating nothing a frame" holds the automatic scale's end scale, least
+scale and moves for 10 cases: 16 ms frames hold it at 32 64ths, 40 ms lower
+it to 8 in 3 moves, 5 ms raise it to 63 in 2, 5 ms with a 200 ms stall
+every 7th raise it to 64 and never lower it, a frame costing 40 ms a full
+share (`--frame-cost`, a cost that grows as the share's square) settles at
+38 in one move and at 27 in two when it slows to 80 at frame 60, and
+1920x1080 frames of 10 ms hold it at the 960x540 cap's 32 and never move
+it, 3840x2160 frames of 16 ms start at the cap's 16 and never move it, 40 ms
+intervals of 2 ms work (`--frame-work`) without vsync lower it to 8 in 3
+moves, and 16 ms intervals of 5 ms work under `--vsync` raise it to 64 in 3.
+"gfx: examples/gfx/demos/terrain.ts built with <mutant> fails "<case>"
+(<flags>)" is each case's mutation: a scale that moves inside the band
+(the 16 ms case), a scale stepped the wrong way (the 40 ms and 5 ms
+cases), a window read by its mean (the stall case), a scale stepped
+linearly (both `--frame-cost` cases), no clamp to the cap's share (the
+1920x1080 case), no clamp to it before a frame (the 3840x2160 case), a scale
+steered on the work without vsync (the 2 ms work case, where on a CPU-only
+host the chain, upload and present run outside `frameCpuMs`) and one
+steered on the larger of the interval and the work under vsync (the 5 ms work case).
 
 `tests/gfx/checks/diorama.js` adds the [demo harness](#the-demo-harness-s12)
 rows for `examples/gfx/demos/diorama.ts`: a golden per view

@@ -25,7 +25,7 @@
 //                       rewrites only their two tables and keeps the rest
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 68 programs executes
+//     --instructions    count the instructions each of the 69 programs executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
 //                       fail when one exceeds its baseline by more than the
@@ -822,6 +822,15 @@ const GFX_COUNTED = [
     entry: "bench/gfx-swarm/main.ts",
     what: "seeding n boids and one SIMD swarmStep of them on one thread",
     args: (n) => ["--count", String(n), "--steps", "1", "--threads", "1"],
+  },
+  {
+    name: "gfx-terrain",
+    entry: "bench/gfx-terrain/main.ts",
+    what: "making the maps of a 256-texel side and drawing n 320x180 terrain frames of them",
+    // n frames, not a wider map: making a 256-texel map costs about 538
+    // million instructions and a frame about 11 million, so at n = 128 the
+    // frames are about 73% of the count and a renderer change moves the row.
+    args: (n) => ["--side", "256", "--size", "320x180", "--frames", String(n)],
   },
 ]
 
