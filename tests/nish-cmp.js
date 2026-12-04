@@ -28691,8 +28691,8 @@ const DECLARED = [
     why: "a test program new in this change: Response.bytes is now a window contract, so a window the checker sees outside buf is refused with NL2828, where the seed's Response.bytes checks it at run time and builds the program",
   },
   // WP83 S7: Sha256.absorbWindow is removed and HmacSha256.tagInto absorbs
-  // its inner digest with absorbWhole, so a module that imports nish/crypto/hmac
-  // no longer declares absorbWindow and renumbers what follows.
+  // its inner digest with absorbWhole, so a module that reaches nish/crypto/sha256
+  // or nish/crypto/hmac no longer declares absorbWindow and renumbers what follows.
   ...[
     ["tests/link/crypto_hkdf_expand_label_ascii/main.ts", "hmac.ll"],
     ["tests/link/crypto_hkdf_expand_label_secret_ascii/main.ts", "hmac.ll"],
@@ -28708,6 +28708,20 @@ const DECLARED = [
     ["tests/link/crypto_hmac_scratch_sha384_key_window_try/main.ts", "hmac.ll"],
     ["tests/link/crypto_hmac_scratch_sha384_tag_window_try/main.ts", "hmac.ll"],
     ["tests/link/crypto_hmac_scratch_sha384_update_refusals/main.ts", "hmac.ll"],
+    ["tests/link/crypto_hmac_scratch_tag_window_try/main.ts", "hmac.ll main.ll"],
+    ["tests/link/crypto_hmac_sha256_update_after_digest_into_try/main.ts", "hmac.ll main.ll"],
+    ["tests/link/crypto_hmac_sha256_update_after_digest_try/main.ts", "hmac.ll main.ll"],
+    ["tests/link/crypto_hmac_sha256_window_try/main.ts", "hmac.ll main.ll"],
+    ["tests/link/crypto_hmac_sha384_update_after_digest_try/main.ts", "hmac.ll"],
+    ["tests/link/crypto_hmac_sha384_window_try/main.ts", "hmac.ll"],
+    ["tests/link/crypto_hmac_sha512_refusals/main.ts", "hmac.ll"],
+    ["tests/link/crypto_pki_roots_skipped_cap/main.ts", "hmac.ll rsa-sign.ll"],
+    ["tests/link/crypto_sha256_update_after_digest_into_try/main.ts", "main.ll"],
+    ["tests/link/crypto_sha256_update_after_digest_try/main.ts", "main.ll"],
+    ["tests/link/crypto_sha256_window_try/main.ts", "main.ll"],
+    ["tests/link/crypto_sha256_window_wrap_try/main.ts", "main.ll"],
+    ["tests/link/crypto_sha512_tls_refusals/main.ts", "hmac.ll main.ll"],
+    ["tests/link/net_http3_server_refused_config/main.ts", "hmac.ll"],
   ].flatMap(([program, files]) =>
     files.split(" ").map((file) => ({
       program,
