@@ -963,10 +963,13 @@ signed-distance function. The scene and the demo are original.
   frame's scale draws, while `gfxPassWidth()` reports the whole target. So
   a pass's `p.xy / u[0].xy` runs from 0 to the scale and reads the corner
   the scene drew. Ink at `--scale 0.5` differed from the `--scale 1` frame
-  by at most 34 a channel in the recorded run on Linux (lavapipe), the
-  far arch's thin pillars against the sun-lit sky losing their detail; the
-  check allows 60, and its two mutants moved a cell by 119 and 148. Scaling the chain's coordinates by `gfxPassScale()` would
-  apply the scale twice; a mutant that does so misses the frame.
+  by at most 34 a channel in the recorded runs on Linux (lavapipe) and
+  macOS (Metal) CI, in column 8, rows 3-4: the far arch's thin pillars
+  against the sun-lit sky losing their detail, with every other cell
+  within 16. The check's tolerance went from 40 to 60 for that margin; its
+  two mutants moved a cell by 119 and 148. Scaling the chain's coordinates
+  by `gfxPassScale()` would apply the scale twice; a mutant that does so
+  misses the frame.
 - **The checks.** `tests/gfx/checks/raymarch.js`: the native frame at
   320x180, `--time 2` and `--scale 1`, read back as a 16 by 9 grid of cell
   means and matched within 3 a channel against `tests/gfx/grids/raymarch.txt`

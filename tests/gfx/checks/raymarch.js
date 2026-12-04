@@ -58,9 +58,11 @@ const MUTANT = ["let fog = 1.0 - exp(-0.0012 * t * t);", "let fog = 1.0 - exp(-0
 // one. It is 60 rather than the styles' 3 because it compares a
 // half-resolution render against a full-resolution one in the same run, not
 // one GPU against another: half the rays and a quarter of the outline pixels
-// moved a cell's mean by at most 34 in the recorded run on Linux (lavapipe),
-// the far arch's thin pillars against the sun-lit sky losing their detail.
-// The two mutants below moved one by 119 and 148 there, twice this.
+// moved a cell's mean by at most 34 in the recorded runs on Linux (lavapipe)
+// and macOS (Metal) CI: column 8, rows 3-4, the far arch's thin pillars
+// against the sun-lit sky losing their detail, every other cell within 16.
+// It was 40 until this scene; 34 left too little room. The two mutants below
+// moved one by 119 and 148 there, twice this.
 const SCALE_TOLERANCE = 60
 
 // The largest channel difference between two grids' cells, or why they

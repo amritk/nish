@@ -598,7 +598,10 @@ examples/gfx/demos/raymarch.ts --style none reads back as
 tests/gfx/grids/raymarch-none.txt"), its ink frame under dynamic
 resolution ("gfx: examples/gfx/demos/raymarch.ts's ink frame at --scale 0.5
 matches its --scale 1 frame in this run within 60"; the recorded run on
-Linux (lavapipe) differed by at most 34, its mutants by 119 and 148) with two mutants that must miss it, and the browser's draw of
+Linux (lavapipe) and macOS (Metal) CI each differed by at most 34, in the
+far arch's thin pillars against the sun-lit sky (column 8, rows 3-4; every
+other cell within 16), which is why the tolerance went from 40 to 60; its
+mutants differed by 119 and 148) with two mutants that must miss it, and the browser's draw of
 `tests/gfx/raymarch-page.ts`, styled in ink through `chain.ts` ("gfx: in the
 browser, tests/gfx/raymarch-page.ts's wasm32 ink frame reads back as
 tests/gfx/grids/raymarch.txt, the native ink golden").
