@@ -18,13 +18,16 @@
 // side-scroller where the arrows walk the character and the layers slide
 // past each other in parallax. Space again blends back.
 //
-// A frame is four passes: the set into the scene target, writing its depth
-// into alpha; a copy of it into a second target with the cards drawn over it
-// back to front (each card's id one uniform, its quad six vertices); then a
-// depth-of-field gather back into the scene target, which keeps the depth in
-// alpha for chain.ts's ink outlines. Every number the frame reads lives in
-// this module's typed arrays, and the cards are sorted in place, so a step
-// and a frame allocate nothing.
+// A frame is one compute dispatch and three passes. The dispatch ranks the
+// cards by their depth along the view on the GPU, farthest first, into a
+// storage buffer of forty ids. Then the set is drawn into the scene target,
+// writing its depth into alpha; a copy of it into a second target, with all
+// forty cards drawn over it in one instanced draw, six vertices an instance,
+// each instance reading its card's id from the ranked order, so they paint
+// back to front; then a depth-of-field gather back into the scene target,
+// which keeps the depth in alpha for chain.ts's ink outlines. Every number
+// the frame reads lives in this module's typed arrays, so a step and a
+// frame allocate nothing.
 //
 // diorama.ts runs it on the demo harness, and tests/gfx/checks/diorama.js
 // reads its grids.
@@ -35,12 +38,17 @@ import {
   GFX_LOAD_CLEAR,
   GFX_TARGET_SCENE,
   gfxBind,
+  gfxCompute,
+  gfxDispatch,
   gfxDraw,
+  gfxDrawInstanced,
   gfxPass,
   gfxPassHeight,
   gfxPassScale,
   gfxPassWidth,
   gfxShader,
+  gfxStorage,
+  gfxStorageBind,
   gfxTargetScaled,
   gfxUniform,
 } from "nish/gfx/pass"
@@ -56,13 +64,13 @@ import {
   KEY_SPACE,
   MOUSE_LEFT,
 } from "nish/term"
-import { dioramaSort } from "./diorama-sort.ts"
 
 // The uniforms every scene shader reads: u[0] and u[1] the clip x and y rows
 // of the blended projection times the view, already remapped to the part of
 // the target the pass scale draws; u[2] the view's depth row; u[3] the blend
-// (0 perspective, 1 orthographic), the clock, the card drawn and the
-// character packed as x + 16 + 64 * (left + 2 * moving).
+// (0 perspective, 1 orthographic), the clock, 0 and the character packed as
+// x + 16 + 64 * (left + 2 * moving). The ranking reads the same block at the
+// compute layout's binding.
 const UNIFORM_HEAD: string = `
 @group(0) @binding(4) var<uniform> u: array<vec4<f32>, 4>;
 `
@@ -71,6 +79,18 @@ const UNIFORM_HEAD: string = `
 // colour and depth.
 const TEXTURE_HEAD: string = `
 @group(0) @binding(1) var t1: texture_2d<f32>;
+`
+
+// The ranking's view of the uniforms and the order it writes, card ids
+// drawn first to last.
+const RANK_HEAD: string = `
+@group(0) @binding(8) var<uniform> u: array<vec4<f32>, 4>;
+@group(0) @binding(0) var<storage, read_write> order: array<u32>;
+`
+
+// The cards' view of the ranked order.
+const ORDER_HEAD: string = `
+@group(0) @binding(6) var<storage, read> order: array<u32>;
 `
 
 // The fullscreen triangle's vertex shader, with the pixel's position in
@@ -532,15 +552,43 @@ const COPY_MAIN: string = `
 }
 `
 
-// A card: the quad of u[3].z's card in world space, then its art, depth
-// tested against the set's depth in t1's alpha, bevelled, lit and shadowed.
+// The ranking, one invocation a card: its place is how many cards stand
+// farther along the view than its middle, or as far with a lower id, so the
+// places are 0 to 39, each once, and a tie draws in id order every frame.
+const RANK_MAIN: string = `
+fn depthKey(i: i32) -> f32 {
+  let a = cardAt(i);
+  let c = vec3<f32>(a.x, a.y + 0.5 * CARD_B[clamp(i, 0, COUNT - 1)].y, a.z);
+  return dot(u[2].xyz, c) + u[2].w;
+}
+@compute @workgroup_size(64) fn rank(@builtin(global_invocation_id) g: vec3<u32>) {
+  let i = i32(g.x);
+  if (i >= COUNT) {
+    return;
+  }
+  let k = depthKey(i);
+  var place = 0;
+  for (var j = 0; j < COUNT; j = j + 1) {
+    let o = depthKey(j);
+    if (o > k || (o == k && j < i)) {
+      place = place + 1;
+    }
+  }
+  order[place] = u32(i);
+}
+`
+
+// A card, one instance of the cards' draw: the quad of the card ranked at
+// its instance in world space, then its art, depth tested against the set's
+// depth in t1's alpha, bevelled, lit and shadowed.
 const CARD_MAIN: string = `
 struct Card {
   @builtin(position) p: vec4<f32>,
   @location(0) w: vec3<f32>,
+  @location(1) @interpolate(flat) id: i32,
 }
-@vertex fn vs(@builtin(vertex_index) i: u32) -> Card {
-  let id = clamp(i32(u[3].z), 0, COUNT - 1);
+@vertex fn vs(@builtin(vertex_index) i: u32, @builtin(instance_index) n: u32) -> Card {
+  let id = clamp(i32(order[min(n, u32(COUNT - 1))]), 0, COUNT - 1);
   let a = cardAt(id);
   let b = CARD_B[id];
   let cx = select(0.0, 1.0, i == 1u || i == 3u || i == 4u);
@@ -552,10 +600,11 @@ struct Card {
   var o: Card;
   o.p = vec4<f32>(dot(u[0], p), dot(u[1], p), 0.5 * wc, wc);
   o.w = h;
+  o.id = id;
   return o;
 }
 @fragment fn fs(v: Card) -> @location(0) vec4<f32> {
-  let id = clamp(i32(u[3].z), 0, COUNT - 1);
+  let id = v.id;
   let a = cardAt(id);
   let b = CARD_B[id];
   let q = vec2<f32>((v.w.x - a.x) / b.y, (v.w.y - a.y) / b.y);
@@ -645,10 +694,6 @@ const KIND_HERO: f64 = 7.0
 /** The character's card. */
 export const DIORAMA_HERO: i32 = 39
 
-// The cards' draw order, sorted each frame, and each card's depth along the view.
-const ORDER = new Int32Array(40)
-const KEYS = new Float64Array(40)
-
 // The view's state:
 //  [0] the blend drawn, 0 the orbit to 1 the side view, and [1] where it is
 //  headed; [2] the yaw and [3] the pitch a drag added; [4] what drags them,
@@ -688,9 +733,10 @@ const POSE = new Float64Array(8)
 const UNIFORMS = new Float64Array(16)
 const AXES = new Float64Array(12)
 
-// The shaders and the cards' target: [0] the set, [1] the copy, [2] a card,
-// [3] the depth of field, [4] the target.
-const IDS = new Int32Array(5)
+// The shaders and the cards' target: [0] the set, [1] the copy, [2] the
+// cards, [3] the depth of field, [4] the target, [5] the cards' order, a
+// storage of forty u32 ids, and [6] the compute shader that ranks them.
+const IDS = new Int32Array(7)
 
 // The cotangent of half the vertical field of view, 45 degrees.
 const LENS: f64 = 2.414213562373095
@@ -810,30 +856,33 @@ const tables = (): string => {
 const build = (wgsl: string): i32 => gfxShader(wgsl, GFX_FORMAT_SCENE)
 
 /**
- * Makes the diorama's four shaders and the target the cards are drawn into,
- * and puts the character at the centre in the orbit; call it from the app's
+ * Makes the diorama's four shaders, the compute shader that ranks the
+ * cards, the storage it ranks them into and the target the cards are drawn
+ * into, and puts the character at the centre in the orbit; call it from the app's
  * setup. The WGSL is built here, so this allocates; nothing after it does.
  *
- * @returns how many bytes of WGSL the four shaders hold
+ * @returns how many bytes of WGSL the five shaders hold
  */
 export const dioramaSetup = (): i32 => {
   layout()
   const common: string = tables() + DIORAMA_COMMON_WGSL
   const set: string = UNIFORM_HEAD + FULLSCREEN + common + SET_MAIN
   const copy: string = TEXTURE_HEAD + FULLSCREEN + COPY_MAIN
-  const cards: string = UNIFORM_HEAD + TEXTURE_HEAD + common + CARD_MAIN
+  const cards: string = UNIFORM_HEAD + TEXTURE_HEAD + ORDER_HEAD + common + CARD_MAIN
+  const ranks: string = RANK_HEAD + common + RANK_MAIN
   const dof: string = TEXTURE_HEAD + FULLSCREEN + DOF_MAIN
   IDS[0] = build(set)
   IDS[1] = build(copy)
   IDS[2] = build(cards)
   IDS[3] = build(dof)
   IDS[4] = gfxTargetScaled(1, GFX_FORMAT_SCENE)
-  for (let i: i32 = 0; i < DIORAMA_CARDS; i++) {
-    ORDER[i] = i
-  }
+  IDS[5] = gfxStorage(DIORAMA_CARDS * 4)
+  IDS[6] = gfxCompute(ranks, "rank")
   VIEW[18] = 960.0
   VIEW[19] = 540.0
-  return toI32(toF64(set.length) + toF64(copy.length) + toF64(cards.length) + toF64(dof.length))
+  return toI32(
+    toF64(set.length) + toF64(copy.length) + toF64(cards.length) + toF64(dof.length) + toF64(ranks.length)
+  )
 }
 
 /**
@@ -1114,47 +1163,19 @@ const rows = (aspect: f64, scale: f64): void => {
 }
 
 /**
- * Card `id`'s x as the frame draws it: a cloud drifts with the clock and
- * wraps, and the character stands where it has walked to.
- *
- * @param id the card
- * @param seconds the clock
- * @returns its x
- */
-export const dioramaCardX = (id: i32, seconds: f64): f64 => {
-  const kind: f64 = cardField(id, 3)
-  if (kind === KIND_CLOUD) {
-    const d: f64 = cardField(id, 0) + 0.25 * seconds
-    return d - Math.floor((d + 16.0) / 32.0) * 32.0
-  }
-  return kind === KIND_HERO ? VIEW[7] : cardField(id, 0)
-}
-
-/** Each card's depth along the view into KEYS, from its middle, then ORDER sorted far to near. */
-const sortCards = (): void => {
-  for (let id: i32 = 0; id < DIORAMA_CARDS && id < KEYS.length; id++) {
-    const x: f64 = dioramaCardX(id, POSE[7])
-    const y: f64 = cardField(id, 1) + cardField(id, 5) * 0.5
-    const z: f64 = cardField(id, 2)
-    KEYS[id] = AXES[0] * (x - AXES[9]) + AXES[1] * (y - AXES[10]) + AXES[2] * (z - AXES[11])
-  }
-  dioramaSort(ORDER, KEYS, DIORAMA_CARDS)
-}
-
-/**
- * The card drawn `i`th this frame, farthest first.
- *
- * @param i the place in the order
- * @returns the card's id, or -1 outside the order
- */
-export const dioramaOrder = (i: i32): i32 => (i >= 0 && i < ORDER.length ? ORDER[i] : -1)
-
-/**
- * Draws the frame: the set into the scene target, a copy of it into the
- * cards' target with the cards over it back to front, then the depth of
- * field back into the scene target.
+ * Draws the frame: the cards ranked by depth on the GPU, the set into the
+ * scene target, a copy of it into the cards' target with the cards over it
+ * in one instanced draw, back to front, then the depth of field back into
+ * the scene target.
  */
 export const dioramaDraw = (): void => {
+  // The ranking reads only the depth row and u[3], which do not hang on the
+  // target's shape, so it is dispatched before the first pass sizes it.
+  rows(1.0, 1.0)
+  for (let i: i32 = 8; i < 16; i++) {
+    gfxUniform(i, UNIFORMS[i])
+  }
+  gfxDispatch(IDS[6], 1, 1, 1)
   gfxPass(GFX_TARGET_SCENE, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
   const scale: f64 = gfxPassScale()
   const width: f64 = Math.max(toF64(gfxPassWidth()), 1.0)
@@ -1164,14 +1185,11 @@ export const dioramaDraw = (): void => {
     gfxUniform(i, UNIFORMS[i])
   }
   gfxDraw(IDS[0], 3)
-  sortCards()
   gfxPass(IDS[4], GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
   gfxBind(1, GFX_TARGET_SCENE)
   gfxDraw(IDS[1], 3)
-  for (let i: i32 = 0; i < DIORAMA_CARDS && i < ORDER.length; i++) {
-    gfxUniform(14, toF64(ORDER[i]))
-    gfxDraw(IDS[2], 6)
-  }
+  gfxStorageBind(IDS[5])
+  gfxDrawInstanced(IDS[2], 6, DIORAMA_CARDS)
   gfxPass(GFX_TARGET_SCENE, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
   gfxBind(1, IDS[4])
   const drawnW: f64 = Math.floor(width * scale)

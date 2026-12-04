@@ -646,9 +646,9 @@ lit sky) stands under forty cut-out cards: clouds, pines, trees, houses
 with lit windows, bushes, rocks, swaying grass and a walking character.
 Each card's art is a signed-distance shape in its fragment shader, so there
 is no image asset; a card is cut out along its shape, depth tested against
-the set, lit with the set's shadow on it and casts its own. The cards are
-sorted back to front each frame, in place, by
-`examples/gfx/demos/diorama-sort.ts`, so no depth buffer is needed.
+the set, lit with the set's shadow on it and casts its own. Each frame a
+compute shader ranks the cards back to front on the GPU, and the forty are
+one instanced draw that reads that order, so no depth buffer is needed.
 
 The camera orbits in perspective with depth of field. Space blends it, in
 one second, to an orthographic side view, one projection interpolated

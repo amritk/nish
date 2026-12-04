@@ -7,14 +7,12 @@
 // --style none, against tests/gfx/grids/diorama-<view>-none.txt. The three
 // views must draw three different grids. A build with the cards' cut-out
 // test gone, one with their depth test against the set gone and one whose
-// sort draws them nearest first must each miss a golden. A 600-frame run
+// GPU ranking draws them nearest first must each miss a golden. A 600-frame run
 // with the HUD under scripted input (--drive) must reach every input path,
 // blend the camera in one second's steps and land it, leave no arena bytes
 // behind, its draw hold at most DRAW_ARENA_BYTES, and its step, scene and
 // post hooks hold none at their end (--held); a blend of another length and
-// a mutant that allocates in each hook must be caught. The sort itself is
-// run by tests/gfx/diorama-sort.ts, and a sort turned nearest first
-// must make it print "bad". Each check reads the program's printed lines and
+// a mutant that allocates in each hook must be caught. Each check reads the program's printed lines and
 // exit status, never a tool's message. docs/security/gfx.md cites each check
 // by its exact name.
 import fs from "node:fs"
@@ -57,8 +55,9 @@ const DRAW_ARENA_BYTES = 48
 // Three ways to draw the cards wrong, each with the view it must show in:
 // the cut-out's outside drawn rather than discarded (every card a
 // rectangle), the depth test against the set gone (cards drawn through the
-// cliffs and ground in front of them), and the sort turned nearest first
-// (farther cards painted over nearer ones).
+// cliffs and ground in front of them), and the compute shader's ranking
+// turned nearest first (farther cards painted over nearer ones by the
+// instanced draw, which reads its order).
 const GRID_MUTANTS = [
   [
     "the cards' cut-out test gone",
@@ -71,9 +70,9 @@ const GRID_MUTANTS = [
     [["if (depth > behind.a + 0.006) {", "if (depth > 1e9) {"]],
   ],
   [
-    "its sort drawing the nearest card first",
-    "diorama-sort.ts",
-    [["if (dioramaKey(keys, prev) >= depth) {", "if (dioramaKey(keys, prev) <= depth) {"]],
+    "its ranking drawing the nearest card first",
+    "diorama-scene.ts",
+    [["if (o > k || (o == k && j < i)) {", "if (o < k || (o == k && j < i)) {"]],
   ],
 ]
 
@@ -217,45 +216,6 @@ const blendsInASecond = (held) =>
   held.landings > 0 &&
   held.blendSteps >= held.stepsPerSecond &&
   held.blendSteps <= held.stepsPerSecond + 1
-
-/** tests/gfx/diorama-sort.ts, linked and run, and the same with the sort turned nearest first. */
-const sortChecks = ({ check, shown, nish, root, buildDir }) => {
-  const exe = path.join(buildDir, "diorama-sort")
-  const test = path.join("tests", "gfx", "diorama-sort.ts")
-  const built = spawnSync(nish, [test, "--link", exe], { cwd: root, encoding: "utf8" })
-  const ran = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 60000 }) : built
-  const lines = (ran.stdout ?? "").split("\n").filter((l) => l !== "")
-  check(
-    "gfx: tests/gfx/diorama-sort.ts runs examples/gfx/demos/diorama-sort.ts's sort and prints ok on each of its eight lines",
-    ran.status === 0 && lines.length === 8 && lines.every((l) => l.startsWith("ok ")),
-    shown(ran)
-  )
-
-  // The mutant keeps the test's relative import: both files are copied to
-  // the same places under one directory.
-  const dir = path.join(buildDir, "diorama-sort-mutant")
-  fs.rmSync(dir, { recursive: true, force: true })
-  const testCopy = path.join(dir, test)
-  const sortCopy = path.join(dir, DEMOS, "diorama-sort.ts")
-  fs.mkdirSync(path.dirname(testCopy), { recursive: true })
-  fs.mkdirSync(path.dirname(sortCopy), { recursive: true })
-  fs.copyFileSync(path.join(root, test), testCopy)
-  const [from, to] = GRID_MUTANTS[2][2][0]
-  const text = fs.readFileSync(path.join(root, DEMOS, "diorama-sort.ts"), "utf8")
-  const applied = text.split(from).length === 2
-  fs.writeFileSync(sortCopy, text.replace(from, to))
-  const mutantExe = path.join(buildDir, "diorama-sort-mutant-exe")
-  const mutantBuilt = applied
-    ? spawnSync(nish, [testCopy, "--link", mutantExe], { cwd: root, encoding: "utf8" })
-    : null
-  const mutantRan =
-    mutantBuilt?.status === 0 ? spawnSync(mutantExe, [], { encoding: "utf8", timeout: 60000 }) : null
-  check(
-    "gfx: tests/gfx/diorama-sort.ts with the sort turned nearest first prints bad and exits 1",
-    mutantRan?.status === 1 && (mutantRan.stdout ?? "").split("\n").some((l) => l.startsWith("bad ")),
-    applied ? shown(mutantRan ?? mutantBuilt) : "the sort's comparison is not in diorama-sort.ts exactly once"
-  )
-}
 
 /** The native frames, their mutants, the flags, the blend and the allocations. */
 const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
@@ -469,6 +429,5 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
 
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default (helpers) => {
-  sortChecks(helpers)
   nativeChecks(helpers)
 }
