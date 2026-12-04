@@ -1,18 +1,20 @@
 %struct.ParseError = type { i8*, i8*, %struct.Error*, i32 }
 %struct.Error = type { i8*, i8*, %struct.Error* }
 %struct.FailureField = type { i8*, i8* }
+%struct.PublicFailure = type { i8*, i8* }
 %struct.PlainError = type { i8*, i8*, %struct.Error* }
 %struct.nish_result.i32.$ParseError = type { i1, i32, %struct.ParseError* }
+%struct.nish_array = type { i64, i64, i8* }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
-@.str.0 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"ParseError\00" }, align 8
-@.str.1 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"empty input\00" }, align 8
-@.str.2 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"nothing read\00" }, align 8
-@.str.3 = private unnamed_addr constant { i64, [1 x i8] } { i64 0, [1 x i8] c"\00" }, align 8
-@.str.4 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c" at \00" }, align 8
-@.str.5 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c": \00" }, align 8
-@.str.6 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"none\00" }, align 8
-@.str.7 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"Error\00" }, align 8
+@.errname.ParseError = linkonce_odr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"ParseError\00" }, align 8
+@.str.0 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"empty input\00" }, align 8
+@.str.1 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"nothing read\00" }, align 8
+@.str.2 = private unnamed_addr constant { i64, [1 x i8] } { i64 0, [1 x i8] c"\00" }, align 8
+@.str.3 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c" at \00" }, align 8
+@.str.4 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c": \00" }, align 8
+@.str.5 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"none\00" }, align 8
+@.errname.PlainError = linkonce_odr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"Error\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
@@ -50,7 +52,7 @@ slow:
 define internal void @ParseError.constructor(%struct.ParseError* noundef nonnull noalias align 8 dereferenceable(32) nocapture %this, i8* noundef nonnull noalias readonly align 8 %message, i32 noundef %offset, %struct.Error* noundef align 8 %cause) #0 {
 entry:
   %0 = getelementptr inbounds %struct.ParseError, %struct.ParseError* %this, i32 0, i32 0
-  store i8* bitcast ({ i64, [11 x i8] }* @.str.0 to i8*), i8** %0, align 8
+  store i8* bitcast ({ i64, [11 x i8] }* @.errname.ParseError to i8*), i8** %0, align 8
   %1 = getelementptr inbounds %struct.ParseError, %struct.ParseError* %this, i32 0, i32 1
   store i8* %message, i8** %1, align 8
   %2 = getelementptr inbounds %struct.ParseError, %struct.ParseError* %this, i32 0, i32 3
@@ -71,8 +73,8 @@ entry:
 if.then:
   %4 = call i8* @nish_alloc_struct(i64 32)
   %5 = bitcast i8* %4 to %struct.ParseError*
-  %6 = call %struct.Error* @nish.newError(i8* bitcast ({ i64, [13 x i8] }* @.str.2 to i8*), %struct.Error* null)
-  call void @ParseError.constructor(%struct.ParseError* %5, i8* bitcast ({ i64, [12 x i8] }* @.str.1 to i8*), i32 0, %struct.Error* %6)
+  %6 = call %struct.Error* @nish.newError(i8* bitcast ({ i64, [13 x i8] }* @.str.1 to i8*), %struct.Error* null)
+  call void @ParseError.constructor(%struct.ParseError* %5, i8* bitcast ({ i64, [12 x i8] }* @.str.0 to i8*), i32 0, %struct.Error* %6)
   %7 = call i8* @nish_alloc_struct(i64 16)
   %8 = bitcast i8* %7 to %struct.nish_result.i32.$ParseError*
   %9 = getelementptr inbounds %struct.nish_result.i32.$ParseError, %struct.nish_result.i32.$ParseError* %8, i32 0, i32 0
@@ -100,7 +102,7 @@ entry:
   %e.addr = alloca %struct.Error*, align 8
   %c.addr = alloca %struct.Error*, align 8
   %arena.mark = call i64 @nish_arena_mark()
-  %0 = call %struct.nish_result.i32.$ParseError* @parse(i8* bitcast ({ i64, [1 x i8] }* @.str.3 to i8*))
+  %0 = call %struct.nish_result.i32.$ParseError* @parse(i8* bitcast ({ i64, [1 x i8] }* @.str.2 to i8*))
   store %struct.nish_result.i32.$ParseError* %0, %struct.nish_result.i32.$ParseError** %r.addr, align 8
   %1 = load %struct.nish_result.i32.$ParseError*, %struct.nish_result.i32.$ParseError** %r.addr, align 8
   %2 = getelementptr inbounds %struct.nish_result.i32.$ParseError, %struct.nish_result.i32.$ParseError* %1, i32 0, i32 0
@@ -126,7 +128,7 @@ if.end:
   %13 = load %struct.Error*, %struct.Error** %e.addr, align 8
   %14 = getelementptr inbounds %struct.Error, %struct.Error* %13, i32 0, i32 0
   %15 = load i8*, i8** %14, align 8
-  %16 = call i8* @nish_str_concat(i8* %15, i8* bitcast ({ i64, [5 x i8] }* @.str.4 to i8*))
+  %16 = call i8* @nish_str_concat(i8* %15, i8* bitcast ({ i64, [5 x i8] }* @.str.3 to i8*))
   %17 = load %struct.nish_result.i32.$ParseError*, %struct.nish_result.i32.$ParseError** %r.addr, align 8
   %18 = getelementptr inbounds %struct.nish_result.i32.$ParseError, %struct.nish_result.i32.$ParseError* %17, i32 0, i32 2
   %19 = load %struct.ParseError*, %struct.ParseError** %18, align 8
@@ -134,7 +136,7 @@ if.end:
   %21 = load i32, i32* %20, align 4
   %22 = call i8* @nish_str_from_i32(i32 %21)
   %23 = call i8* @nish_str_concat(i8* %16, i8* %22)
-  %24 = call i8* @nish_str_concat(i8* %23, i8* bitcast ({ i64, [3 x i8] }* @.str.5 to i8*))
+  %24 = call i8* @nish_str_concat(i8* %23, i8* bitcast ({ i64, [3 x i8] }* @.str.4 to i8*))
   %25 = load %struct.Error*, %struct.Error** %e.addr, align 8
   %26 = getelementptr inbounds %struct.Error, %struct.Error* %25, i32 0, i32 1
   %27 = load i8*, i8** %26, align 8
@@ -151,7 +153,7 @@ cond.false:
   %31 = load %struct.Error*, %struct.Error** %c.addr, align 8
   %32 = getelementptr inbounds %struct.Error, %struct.Error* %31, i32 0, i32 0
   %33 = load i8*, i8** %32, align 8
-  %34 = call i8* @nish_str_concat(i8* %33, i8* bitcast ({ i64, [3 x i8] }* @.str.5 to i8*))
+  %34 = call i8* @nish_str_concat(i8* %33, i8* bitcast ({ i64, [3 x i8] }* @.str.4 to i8*))
   %35 = load %struct.Error*, %struct.Error** %c.addr, align 8
   %36 = getelementptr inbounds %struct.Error, %struct.Error* %35, i32 0, i32 1
   %37 = load i8*, i8** %36, align 8
@@ -159,7 +161,7 @@ cond.false:
   br label %cond.end
 
 cond.end:
-  %39 = phi i8* [ bitcast ({ i64, [5 x i8] }* @.str.6 to i8*), %cond.true ], [ %38, %cond.false ]
+  %39 = phi i8* [ bitcast ({ i64, [5 x i8] }* @.str.5 to i8*), %cond.true ], [ %38, %cond.false ]
   call void @nish_print(i8* %39)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
@@ -175,7 +177,7 @@ entry:
 define internal void @nish.PlainError.constructor(%struct.PlainError* noundef nonnull noalias align 8 dereferenceable(24) nocapture %this, i8* noundef nonnull noalias readonly align 8 %message, %struct.Error* noundef align 8 %cause) #0 {
 entry:
   %0 = getelementptr inbounds %struct.PlainError, %struct.PlainError* %this, i32 0, i32 0
-  store i8* bitcast ({ i64, [6 x i8] }* @.str.7 to i8*), i8** %0, align 8
+  store i8* bitcast ({ i64, [6 x i8] }* @.errname.PlainError to i8*), i8** %0, align 8
   %1 = getelementptr inbounds %struct.PlainError, %struct.PlainError* %this, i32 0, i32 1
   store i8* %message, i8** %1, align 8
   %2 = getelementptr inbounds %struct.PlainError, %struct.PlainError* %this, i32 0, i32 2

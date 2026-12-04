@@ -6,23 +6,38 @@ A game's own render passes: WGSL shaders it writes, targets it draws them into, 
 
 ```ts
 import {
+  GFX_BLEND_ADD,
+  GFX_BLEND_ALPHA,
+  GFX_BLEND_NONE,
   GFX_COMMAND_FLOATS,
+  GFX_COMPUTE_INTS,
+  GFX_COMPUTE_UNDECLARED,
+  GFX_COMPUTE_UNIFORM_BINDING,
   GFX_FORMAT_RGBA8,
   GFX_FORMAT_RGBA8_SRGB,
   GFX_FORMAT_SCENE,
   GFX_LOAD_CLEAR,
   GFX_LOAD_KEEP,
   GFX_MAX_COMMANDS,
+  GFX_MAX_COMPUTES,
   GFX_MAX_DRAWS,
+  GFX_MAX_INSTANCES,
   GFX_MAX_PASS_VERTICES,
   GFX_MAX_SHADERS,
   GFX_MAX_SHADER_BYTES,
+  GFX_MAX_STORAGES,
+  GFX_MAX_STORAGE_BYTES,
   GFX_MAX_TARGETS,
   GFX_MAX_TARGET_SIDE,
+  GFX_MAX_WORKGROUPS,
+  GFX_OP_DISPATCH,
   GFX_OP_DRAW,
   GFX_OP_PASS,
   GFX_PASS_COMMANDS,
   GFX_PASS_COMMANDS_AT,
+  GFX_PASS_COMPUTES,
+  GFX_PASS_COMPUTES_AT,
+  GFX_PASS_COMPUTE_ERRORS,
   GFX_PASS_DRAWS_AT,
   GFX_PASS_GROUPS_BUILT_AT,
   GFX_PASS_PRESENT_AT,
@@ -35,6 +50,8 @@ import {
   GFX_PASS_SLOT_FLOATS,
   GFX_PASS_SPLIT_AT,
   GFX_PASS_STATE,
+  GFX_PASS_STORAGES,
+  GFX_PASS_STORAGES_AT,
   GFX_PASS_TARGETS,
   GFX_PASS_TARGETS_AT,
   GFX_PASS_UNIFORMS,
@@ -45,12 +62,20 @@ import {
   GFX_SHADER_INTS,
   GFX_SHADER_PENDING,
   GFX_SHADER_UNDECLARED,
+  GFX_STORAGE_BINDING,
   GFX_TARGET_FLOATS,
   GFX_TARGET_SCENE,
   gfxBind,
+  gfxCompute,
+  gfxComputeError,
+  gfxDispatch,
   gfxDraw,
+  gfxDrawInstanced,
   gfxPass,
   gfxPassBeginFrame,
+  gfxPassComputeBuilt,
+  gfxPassComputeEntry,
+  gfxPassComputeSource,
   gfxPassGroupsRebuilt,
   gfxPassHeight,
   gfxPassMarkPost,
@@ -64,7 +89,10 @@ import {
   gfxPassWidth,
   gfxPassesReady,
   gfxShader,
+  gfxShaderBlend,
   gfxShaderError,
+  gfxStorage,
+  gfxStorageBind,
   gfxTarget,
   gfxTargetScaled,
   gfxUniform,
@@ -105,9 +133,33 @@ Names the target the next draws sample at `binding`, until the next `gfxBind` of
 
 </scalar-card>
 
+<scalar-card title="gfx​Compute" icon="phosphor/regular/function" href="#gfxcompute">
+
+Declares a compute shader: the `@compute` entry `entry` of `wgsl`, in the compute layout (storage `i` at `@binding(i)`, the uniform block at `GFX_COMPUTE_UNIFORM_BINDING`, group 0).
+
+</scalar-card>
+
+<scalar-card title="gfx​Compute​Error" icon="phosphor/regular/function" href="#gfxcomputeerror">
+
+Why `compute`'s WGSL did not build, once the runner has tried it, as `gfxShaderError` reports a shader's: the first `GFX_SHADER_ERROR_BYTES` bytes of the device's message.
+
+</scalar-card>
+
+<scalar-card title="gfx​Dispatch" icon="phosphor/regular/function" href="#gfxdispatch">
+
+Records a dispatch of `compute` over `x` by `y` by `z` workgroups, reading the uniform block as it is now at `GFX_COMPUTE_UNIFORM_BINDING`.
+
+</scalar-card>
+
 <scalar-card title="gfx​Draw" icon="phosphor/regular/function" href="#gfxdraw">
 
 Draws `vertexCount` vertices of `shader` into the open pass, sampling the bound targets and reading the uniform block as it is now.
+
+</scalar-card>
+
+<scalar-card title="gfx​Draw​Instanced" icon="phosphor/regular/function" href="#gfxdrawinstanced">
+
+Draws `vertexCount` vertices of `shader` `instances` times into the open pass, as `gfxDraw` does: the shader tells the instances apart by `@builtin(instance_index)`, typically to read its own element of the storage `gfxStorageBind` named, with no vertex buffer.
 
 </scalar-card>
 
@@ -120,6 +172,24 @@ Opens a pass into `target`: the draws that follow, until the next `gfxPass`, dra
 <scalar-card title="gfx​Pass​Begin​Frame" icon="phosphor/regular/function" href="#gfxpassbeginframe">
 
 For a runner: begins a frame's recording, with nothing recorded, the scene presented, the frame ready, and the uniform block and bindings cleared.
+
+</scalar-card>
+
+<scalar-card title="gfx​Pass​Compute​Built" icon="phosphor/regular/function" href="#gfxpasscomputebuilt">
+
+For a runner: records whether `compute` built, and for one that did not, the first bytes of why.
+
+</scalar-card>
+
+<scalar-card title="gfx​Pass​Compute​Entry" icon="phosphor/regular/function" href="#gfxpasscomputeentry">
+
+For a runner: the entry point's name of `compute`, as `gfxCompute` took it.
+
+</scalar-card>
+
+<scalar-card title="gfx​Pass​Compute​Source" icon="phosphor/regular/function" href="#gfxpasscomputesource">
+
+For a runner: the WGSL of `compute`, as `gfxCompute` took it.
 
 </scalar-card>
 
@@ -149,7 +219,7 @@ Names the target the window shows this frame, stretched over it: the scene unles
 
 <scalar-card title="gfx​Pass​Reset" icon="phosphor/regular/function" href="#gfxpassreset">
 
-For a runner: forgets every target and shader, before a game's `setup`.
+For a runner: forgets every target, shader, compute shader and storage, before a game's `setup`.
 
 </scalar-card>
 
@@ -201,9 +271,27 @@ Declares a shader: WGSL with a vertex entry `vs` and a fragment entry `fs`, in t
 
 </scalar-card>
 
+<scalar-card title="gfx​Shader​Blend" icon="phosphor/regular/function" href="#gfxshaderblend">
+
+Declares a shader as `gfxShader` does, whose colour blends with the target's by `blend`: `GFX_BLEND_ADD` adds both colour and alpha (src one, dst one, add), so overlapping instances of a particle draw brighten where they overlap, in any order.
+
+</scalar-card>
+
 <scalar-card title="gfx​Shader​Error" icon="phosphor/regular/function" href="#gfxshadererror">
 
 Why `shader`'s WGSL did not compile, once the runner has tried it: the first `GFX_SHADER_ERROR_BYTES` bytes of the device's message.
+
+</scalar-card>
+
+<scalar-card title="gfx​Storage" icon="phosphor/regular/function" href="#gfxstorage">
+
+Declares a storage buffer of `bytes`, zeroed, that compute shaders read and write at `@binding(id)` and pass shaders read at binding 6 after a `gfxStorageBind`.
+
+</scalar-card>
+
+<scalar-card title="gfx​Storage​Bind" icon="phosphor/regular/function" href="#gfxstoragebind">
+
+Names the storage the next draws read at binding 6 (`GFX_STORAGE_BINDING`, `var<storage, read>`), until the next `gfxStorageBind` or `gfxPass`.
 
 </scalar-card>
 
@@ -221,7 +309,7 @@ Declares a target that follows the scene's size: each side the scene's divided b
 
 <scalar-card title="gfx​Uniform" icon="phosphor/regular/function" href="#gfxuniform">
 
-Sets float `index` of the uniform block the next draw takes, binding 4: `array<vec4<f32>, 4>`, so float `i` is component `i % 4` of vector `i / 4`.
+Sets float `index` of the uniform block the next draw or dispatch takes, binding 4: `array<vec4<f32>, 4>`, so float `i` is component `i % 4` of vector `i / 4`; a compute shader reads it at `GFX_COMPUTE_UNIFORM_BINDING`.
 
 </scalar-card>
 
@@ -241,16 +329,32 @@ makes no GPU call.
 </scalar-callout>
 
 Every pass shader has one layout: binding 0 a linear sampler, 1 to 3
-textures, 4 a uniform block of 16 floats (`array<vec4<f32>, 4>`), and
-5 a nearest sampler, all in group 0. A draw has no vertex buffer; its
+textures, 4 a uniform block of 16 floats (`array<vec4<f32>, 4>`), 5 a
+nearest sampler, and 6 a read-only storage buffer
+(`var<storage, read>`), all in group 0. A draw has no vertex buffer; its
 shader makes positions from `@builtin(vertex_index)`, so `gfxDraw(s, 3)`
-draws one triangle that covers the target. A binding nothing was bound
-to reads a 1 by 1 placeholder.
+draws one triangle that covers the target, and `gfxDrawInstanced` draws
+its vertices once per `@builtin(instance_index)`. A texture binding
+nothing was bound to reads a 1 by 1 placeholder, and binding 6 with no
+`gfxStorageBind` reads a 256-byte one.
+
+A game's own GPU work is a compute shader over storage buffers, both
+declared in `App.setup`: `gfxStorage` declares a buffer, `gfxCompute` a
+`@compute` entry of a WGSL module. A compute shader's layout is group 0
+with storage `i` at `@binding(i)` as `var<storage, read_write>`, for
+every storage declared (a shader reads any subset), and the uniform
+block at `@binding(8)` (`GFX_COMPUTE_UNIFORM_BINDING`). `gfxDispatch`
+records a dispatch, before the frame's first `gfxPass`; it takes a
+uniform block like a draw and counts against `GFX_MAX_DRAWS`. The runner
+runs every dispatch, in the order recorded, in one compute pass before
+the frame's first render pass, so a draw reads what the frame's
+dispatches wrote, with no readback.
 
 A frame that records something wrong (a bad id, a draw whose shader
 writes another format than its pass's target, a draw that samples the
-target it draws into, a shader whose WGSL did not compile, or more than
-`GFX_MAX_COMMANDS` commands or `GFX_MAX_DRAWS` draws) is not ready: the
+target it draws into, a shader whose WGSL did not compile, a dispatch
+after a `gfxPass`, or more than `GFX_MAX_COMMANDS` commands or
+`GFX_MAX_DRAWS` draws and dispatches) is not ready: the
 runner draws none of its passes and shows the scene as the sprites drew
 it. `gfxPassesReady` tells the game. The module is pure: no capability,
 no I/O.
@@ -285,6 +389,116 @@ an unknown target
 
 </scalar-field>
 
+### gfxCompute
+
+Declares a compute shader: the `@compute` entry `entry` of `wgsl`, in the
+compute layout (storage `i` at `@binding(i)`, the uniform block at
+`GFX_COMPUTE_UNIFORM_BINDING`, group 0). Call it from `App.setup`. Two
+entries of one module are two calls, two ids. The runner compiles it once
+`setup` returns; WGSL that does not compile, or a game with no storage,
+marks it dead rather than ending the game, and `gfxComputeError` reads
+why.
+
+```ts
+const gfxCompute: (wgsl: string, entry: string) => i32
+```
+
+<scalar-field name="wgsl" type="string" required>
+
+the module's source
+
+</scalar-field>
+
+<scalar-field name="entry" type="string" required>
+
+the name of its `@compute` entry point
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the compute shader's id, or -1 for an empty source or entry, a
+game that already has `GFX_MAX_COMPUTES`, or WGSL and entry names past
+`GFX_MAX_SHADER_BYTES` in all, with every shader's
+
+</scalar-field>
+
+### gfxComputeError
+
+Why `compute`'s WGSL did not build, once the runner has tried it, as
+`gfxShaderError` reports a shader's: the first `GFX_SHADER_ERROR_BYTES`
+bytes of the device's message. It allocates the string, so read it once,
+not every frame.
+
+```ts
+const gfxComputeError: (compute: i32) => string
+```
+
+<scalar-field name="compute" type="i32" required>
+
+the compute shader's id
+
+</scalar-field>
+
+<scalar-field name="returns" type="string">
+
+the message, "" for one that built or is not built yet, or
+`GFX_COMPUTE_UNDECLARED` for an id no `gfxCompute` answered
+
+</scalar-field>
+
+### gfxDispatch
+
+Records a dispatch of `compute` over `x` by `y` by `z` workgroups,
+reading the uniform block as it is now at `GFX_COMPUTE_UNIFORM_BINDING`.
+Record it before the frame's first `gfxPass`: the runner runs the
+frame's dispatches in one compute pass, in the order recorded, before
+its first render pass. A dispatch takes a uniform block like a draw and
+counts against `GFX_MAX_DRAWS`. The counts may change from frame to
+frame.
+
+```ts
+const gfxDispatch: (
+  compute: i32,
+  x: i32,
+  y: i32,
+  z: i32,
+) => boolean
+```
+
+<scalar-field name="compute" type="i32" required>
+
+a declared compute shader
+
+</scalar-field>
+
+<scalar-field name="x" type="i32" required>
+
+workgroups along x, 1 to `GFX_MAX_WORKGROUPS`
+
+</scalar-field>
+
+<scalar-field name="y" type="i32" required>
+
+workgroups along y, 1 to `GFX_MAX_WORKGROUPS`
+
+</scalar-field>
+
+<scalar-field name="z" type="i32" required>
+
+workgroups along z, 1 to `GFX_MAX_WORKGROUPS`
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+false, and the frame is not ready, for a frame that has recorded
+a `gfxPass`, an unknown or dead compute shader, a count out of range, or
+a frame with `GFX_MAX_DRAWS` draws and dispatches or `GFX_MAX_COMMANDS`
+commands already
+
+</scalar-field>
+
 ### gfxDraw
 
 Draws `vertexCount` vertices of `shader` into the open pass, sampling
@@ -311,14 +525,56 @@ the vertices, 1 to `GFX_MAX_PASS_VERTICES`
 false, and the frame is not ready, for no open pass, an
 unknown or dead shader, a format other than the target's, a bound target
 that is the pass's own, a count out of range, or a frame with
-`GFX_MAX_DRAWS` draws or `GFX_MAX_COMMANDS` commands already
+`GFX_MAX_DRAWS` draws and dispatches or `GFX_MAX_COMMANDS` commands already
+
+</scalar-field>
+
+### gfxDrawInstanced
+
+Draws `vertexCount` vertices of `shader` `instances` times into the open
+pass, as `gfxDraw` does: the shader tells the instances apart by
+`@builtin(instance_index)`, typically to read its own element of the
+storage `gfxStorageBind` named, with no vertex buffer. A count may change
+from frame to frame.
+
+```ts
+const gfxDrawInstanced: (
+  shader: i32,
+  vertexCount: i32,
+  instances: i32,
+) => boolean
+```
+
+<scalar-field name="shader" type="i32" required>
+
+a declared shader whose format is the pass's target's
+
+</scalar-field>
+
+<scalar-field name="vertexCount" type="i32" required>
+
+the vertices of each instance, 1 to `GFX_MAX_PASS_VERTICES`
+
+</scalar-field>
+
+<scalar-field name="instances" type="i32" required>
+
+the instances, 1 to `GFX_MAX_INSTANCES`
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+false, and the frame is not ready, for `instances` out of range
+and for each refusal of `gfxDraw`
 
 </scalar-field>
 
 ### gfxPass
 
 Opens a pass into `target`: the draws that follow, until the next
-`gfxPass`, draw into it. Clears the bindings the next draw samples.
+`gfxPass`, draw into it. Clears the bindings the next draw samples and
+the storage it reads. After it, the frame takes no `gfxDispatch`.
 
 ```ts
 const gfxPass: (
@@ -390,6 +646,77 @@ the fraction of each side of the scene the frame draws
 
 </scalar-field>
 
+### gfxPassComputeBuilt
+
+For a runner: records whether `compute` built, and for one that did not,
+the first bytes of why.
+
+```ts
+const gfxPassComputeBuilt: (
+  compute: i32,
+  built: boolean,
+  message: u8[],
+) => void
+```
+
+<scalar-field name="compute" type="i32" required>
+
+the compute shader's id
+
+</scalar-field>
+
+<scalar-field name="built" type="boolean" required>
+
+whether its pipeline built
+
+</scalar-field>
+
+<scalar-field name="message" type="u8[]" required>
+
+the device's message, ended by a 0 or by its length
+
+</scalar-field>
+
+### gfxPassComputeEntry
+
+For a runner: the entry point's name of `compute`, as `gfxCompute` took it.
+
+```ts
+const gfxPassComputeEntry: (compute: i32) => string
+```
+
+<scalar-field name="compute" type="i32" required>
+
+the compute shader's id
+
+</scalar-field>
+
+<scalar-field name="returns" type="string">
+
+the name, or "" for no compute shader
+
+</scalar-field>
+
+### gfxPassComputeSource
+
+For a runner: the WGSL of `compute`, as `gfxCompute` took it.
+
+```ts
+const gfxPassComputeSource: (compute: i32) => string
+```
+
+<scalar-field name="compute" type="i32" required>
+
+the compute shader's id
+
+</scalar-field>
+
+<scalar-field name="returns" type="string">
+
+its source, or "" for no compute shader
+
+</scalar-field>
+
 ### gfxPassGroupsRebuilt
 
 The bind groups the runner made for the last frame's draws: one each
@@ -456,7 +783,8 @@ false, and the frame is not ready, for an unknown target
 
 ### gfxPassReset
 
-For a runner: forgets every target and shader, before a game's `setup`.
+For a runner: forgets every target, shader, compute shader and storage,
+before a game's `setup`.
 
 ```ts
 const gfxPassReset: () => void
@@ -602,7 +930,8 @@ Declares a shader: WGSL with a vertex entry `vs` and a fragment entry
 `fs`, in the pass layout, writing `colorFormat`. Call it from
 `App.setup`. The runner compiles it once `setup` returns; WGSL that
 does not compile marks the shader dead rather than ending the game, and
-`gfxShaderError` reads why.
+`gfxShaderError` reads why. Its colour replaces the target's; see
+`gfxShaderBlend` for one that blends.
 
 ```ts
 const gfxShader: (wgsl: string, colorFormat: i32) => i32
@@ -628,6 +957,47 @@ a game that already has `GFX_MAX_SHADERS`, or WGSL past
 
 </scalar-field>
 
+### gfxShaderBlend
+
+Declares a shader as `gfxShader` does, whose colour blends with the
+target's by `blend`: `GFX_BLEND_ADD` adds both colour and alpha
+(src one, dst one, add), so overlapping instances of a particle draw
+brighten where they overlap, in any order.
+
+```ts
+const gfxShaderBlend: (
+  wgsl: string,
+  colorFormat: i32,
+  blend: i32,
+) => i32
+```
+
+<scalar-field name="wgsl" type="string" required>
+
+the shader's source
+
+</scalar-field>
+
+<scalar-field name="colorFormat" type="i32" required>
+
+the format of the targets it draws into: `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB`
+
+</scalar-field>
+
+<scalar-field name="blend" type="i32" required>
+
+`GFX_BLEND_NONE`, `GFX_BLEND_ALPHA` or `GFX_BLEND_ADD`
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the shader's id, or -1 for an unknown blend, an empty source, an
+unknown format, a game that already has `GFX_MAX_SHADERS`, or WGSL past
+`GFX_MAX_SHADER_BYTES` in all
+
+</scalar-field>
+
 ### gfxShaderError
 
 Why `shader`'s WGSL did not compile, once the runner has tried it: the
@@ -648,6 +1018,51 @@ the shader's id
 
 the message, "" for a shader that compiled or is not built
 yet, or `GFX_SHADER_UNDECLARED` for an id no `gfxShader` answered
+
+</scalar-field>
+
+### gfxStorage
+
+Declares a storage buffer of `bytes`, zeroed, that compute shaders read
+and write at `@binding(id)` and pass shaders read at binding 6 after a
+`gfxStorageBind`. Call it from `App.setup`; the runner makes it once
+`setup` returns, and it lives on the GPU only: nothing reads it back.
+
+```ts
+const gfxStorage: (bytes: i32) => i32
+```
+
+<scalar-field name="bytes" type="i32" required>
+
+its size, 1 to `GFX_MAX_STORAGE_BYTES`, rounded up to a multiple of 4
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the storage's id, or -1 for a size out of range or a game that
+already has `GFX_MAX_STORAGES`
+
+</scalar-field>
+
+### gfxStorageBind
+
+Names the storage the next draws read at binding 6 (`GFX_STORAGE_BINDING`,
+`var<storage, read>`), until the next `gfxStorageBind` or `gfxPass`.
+
+```ts
+const gfxStorageBind: (storage: i32) => boolean
+```
+
+<scalar-field name="storage" type="i32" required>
+
+a declared storage, or -1 for the placeholder
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+false, and the frame is not ready, for an unknown storage
 
 </scalar-field>
 
@@ -720,10 +1135,11 @@ format, or a game that already has `GFX_MAX_TARGETS`
 
 ### gfxUniform
 
-Sets float `index` of the uniform block the next draw takes, binding 4:
+Sets float `index` of the uniform block the next draw or dispatch takes, binding 4:
 `array<vec4<f32>, 4>`, so float `i` is component `i % 4` of vector
-`i / 4`. The block keeps its floats from draw to draw within a frame,
-and starts each frame at 0.
+`i / 4`; a compute shader reads it at `GFX_COMPUTE_UNIFORM_BINDING`. The
+block keeps its floats from draw to draw within a frame, and starts each
+frame at 0.
 
 ```ts
 const gfxUniform: (index: i32, value: f64) => boolean
@@ -751,11 +1167,59 @@ false for an index past 0 to 15, which sets nothing
 
 <scalar-grid cols="2">
 
-<scalar-card title="8" icon="phosphor/regular/hash">
+<scalar-card title="2" icon="phosphor/regular/hash">
+
+`GFX_BLEND_ADD: i32`
+
+Additive: the shader's colour and alpha added to the target's (src one, dst one, add).
+
+</scalar-card>
+
+<scalar-card title="1" icon="phosphor/regular/hash">
+
+`GFX_BLEND_ALPHA: i32`
+
+Straight alpha: the shader's colour times its alpha, over the target's times one less its alpha.
+
+</scalar-card>
+
+<scalar-card title="0" icon="phosphor/regular/hash">
+
+`GFX_BLEND_NONE: i32`
+
+A shader's colour replaces the target's.
+
+</scalar-card>
+
+<scalar-card title="9" icon="phosphor/regular/hash">
 
 `GFX_COMMAND_FLOATS: i32`
 
 The floats of one recorded command.
+
+</scalar-card>
+
+<scalar-card title="4" icon="phosphor/regular/hash">
+
+`GFX_COMPUTE_INTS: i32`
+
+The ints of one compute shader's entry in `GFX_PASS_COMPUTES`.
+
+</scalar-card>
+
+<scalar-card title="&quot;no such compute shader&quot;" icon="phosphor/regular/hash">
+
+`GFX_COMPUTE_UNDECLARED: string`
+
+What `gfxComputeError` answers for an id below 0, past the last, or never declared.
+
+</scalar-card>
+
+<scalar-card title="8" icon="phosphor/regular/hash">
+
+`GFX_COMPUTE_UNIFORM_BINDING: i32`
+
+The binding a compute shader reads its dispatch's uniform block at, past the `GFX_MAX_STORAGES` storages.
 
 </scalar-card>
 
@@ -812,11 +1276,27 @@ The passes and draws one frame records at most, together.
 
 </scalar-card>
 
+<scalar-card title="8" icon="phosphor/regular/hash">
+
+`GFX_MAX_COMPUTES: i32`
+
+The compute shaders a game declares at most.
+
+</scalar-card>
+
 <scalar-card title="64" icon="phosphor/regular/hash">
 
 `GFX_MAX_DRAWS: i32`
 
 The draws one frame records at most; each takes one uniform block.
+
+</scalar-card>
+
+<scalar-card title="4,194,304" icon="phosphor/regular/hash">
+
+`GFX_MAX_INSTANCES: i32`
+
+The instances one `gfxDrawInstanced` makes at most.
 
 </scalar-card>
 
@@ -846,6 +1326,23 @@ The bytes of WGSL every shader a game declares has, together, at most.
 
 <scalar-card title="8" icon="phosphor/regular/hash">
 
+`GFX_MAX_STORAGES: i32`
+
+The storage buffers a game declares at most.
+
+</scalar-card>
+
+<scalar-card title="134,217,728" icon="phosphor/regular/hash">
+
+`GFX_MAX_STORAGE_BYTES: i32`
+
+The bytes one storage buffer holds at most, inclusive: 128 MiB, WebGPU's
+default `maxStorageBufferBindingSize`, which every device grants.
+
+</scalar-card>
+
+<scalar-card title="8" icon="phosphor/regular/hash">
+
 `GFX_MAX_TARGETS: i32`
 
 The targets a game declares at most.
@@ -860,11 +1357,27 @@ The widest or tallest target, in pixels.
 
 </scalar-card>
 
+<scalar-card title="65,535" icon="phosphor/regular/hash">
+
+`GFX_MAX_WORKGROUPS: i32`
+
+The workgroups one dispatch runs along each axis at most: WebGPU's default `maxComputeWorkgroupsPerDimension`.
+
+</scalar-card>
+
+<scalar-card title="3" icon="phosphor/regular/hash">
+
+`GFX_OP_DISPATCH: i32`
+
+A command that dispatches: its compute shader, workgroups along x, y and z, and uniform slot.
+
+</scalar-card>
+
 <scalar-card title="2" icon="phosphor/regular/hash">
 
 `GFX_OP_DRAW: i32`
 
-A command that draws: its shader, vertex count, uniform slot and three textures.
+A command that draws: its shader, vertex count, uniform slot, three textures, instances and storage.
 
 </scalar-card>
 
@@ -883,7 +1396,10 @@ A command that opens a pass: its target, load and colour.
 The frame's commands, `GFX_COMMAND_FLOATS` floats each: a pass is
 `GFX_OP_PASS`, its target, its load, then its colour's red, green, blue
 and alpha; a draw is `GFX_OP_DRAW`, its shader, its vertex count, its
-uniform slot, then the targets bound at 1, 2 and 3 (-1 for none).
+uniform slot, the targets bound at 1, 2 and 3 (-1 for none), its
+instances, and the storage bound at 6 (-1 for none); a dispatch is
+`GFX_OP_DISPATCH`, its compute shader, its workgroups along x, y and z,
+and its uniform slot.
 
 </scalar-card>
 
@@ -892,6 +1408,34 @@ uniform slot, then the targets bound at 1, 2 and 3 (-1 for none).
 `GFX_PASS_COMMANDS_AT: i32`
 
 `GFX_PASS_STATE`'s slot of the frame's command count.
+
+</scalar-card>
+
+<scalar-card title="GFX_​PASS_​COMPUTES" icon="phosphor/regular/hash">
+
+`GFX_PASS_COMPUTES: Int32Array<ArrayBuffer>`
+
+The declared compute shaders, `GFX_COMPUTE_INTS` ints each: the first
+byte of its WGSL in `GFX_PASS_SHADER_BYTES`, the first byte of its entry
+point's name (which follows the WGSL), the past-last byte of that name,
+and its state, `GFX_SHADER_PENDING`, `GFX_SHADER_BUILT` or
+`GFX_SHADER_DEAD`.
+
+</scalar-card>
+
+<scalar-card title="17" icon="phosphor/regular/hash">
+
+`GFX_PASS_COMPUTES_AT: i32`
+
+`GFX_PASS_STATE`'s slot of the number of compute shaders declared.
+
+</scalar-card>
+
+<scalar-card title="GFX_​PASS_​COMPUTE_​ERRORS" icon="phosphor/regular/hash">
+
+`GFX_PASS_COMPUTE_ERRORS: Int32Array<ArrayBuffer>`
+
+Each compute shader's compile error, `GFX_SHADER_ERROR_BYTES` bytes each, one byte an int, ended by a 0.
 
 </scalar-card>
 
@@ -941,8 +1485,9 @@ uniform slot, then the targets bound at 1, 2 and 3 (-1 for none).
 
 The declared shaders, `GFX_SHADER_INTS` ints each: the first and the
 past-last byte of its WGSL in `GFX_PASS_SHADER_BYTES`, the format it
-writes, and its state, `GFX_SHADER_PENDING`, `GFX_SHADER_BUILT` or
-`GFX_SHADER_DEAD`.
+writes, its state, `GFX_SHADER_PENDING`, `GFX_SHADER_BUILT` or
+`GFX_SHADER_DEAD`, and its blend, `GFX_BLEND_NONE`, `GFX_BLEND_ALPHA` or
+`GFX_BLEND_ADD`.
 
 </scalar-card>
 
@@ -958,7 +1503,7 @@ writes, and its state, `GFX_SHADER_PENDING`, `GFX_SHADER_BUILT` or
 
 `GFX_PASS_SHADER_BYTES: Int32Array<ArrayBuffer>`
 
-The declared shaders' WGSL, one byte an int, one after another.
+The declared shaders' and compute shaders' WGSL, one byte an int, one after another.
 
 </scalar-card>
 
@@ -994,9 +1539,26 @@ The recorder's state: the frame's command and draw counts, the target it
 presents, whether it is ready, the open pass's size, the scene's size,
 scale and format, the open pass's target, where the post hook's commands
 begin, whether the scene hook drew into the scene, how many targets,
-shaders and WGSL bytes were declared, and the bind groups the runner
-rebuilt this frame. The `GFX_PASS_*_AT` constants name the slots a
-runner reads.
+shaders and WGSL bytes were declared, the bind groups the runner
+rebuilt this frame, how many compute shaders and storages were declared,
+and whether the frame has recorded a `gfxPass`. The `GFX_PASS_*_AT`
+constants name the slots a runner reads.
+
+</scalar-card>
+
+<scalar-card title="GFX_​PASS_​STORAGES" icon="phosphor/regular/hash">
+
+`GFX_PASS_STORAGES: Float64Array<ArrayBuffer>`
+
+The declared storage buffers' sizes in bytes, each a multiple of 4.
+
+</scalar-card>
+
+<scalar-card title="18" icon="phosphor/regular/hash">
+
+`GFX_PASS_STORAGES_AT: i32`
+
+`GFX_PASS_STATE`'s slot of the number of storage buffers declared.
 
 </scalar-card>
 
@@ -1023,7 +1585,8 @@ fixed size), and its format.
 `GFX_PASS_UNIFORMS: Float32Array<ArrayBuffer>`
 
 The frame's uniform blocks, `GFX_PASS_SLOT_FLOATS` floats a slot: one
-slot a draw, in order. A draw's block is the first `GFX_PASS_UNIFORM_FLOATS` of its slot.
+slot a draw or dispatch, in order. A command's block is the first
+`GFX_PASS_UNIFORM_FLOATS` of its slot.
 
 </scalar-card>
 
@@ -1059,7 +1622,7 @@ The bytes of a shader's compile error `gfxShaderError` keeps, at most.
 
 </scalar-card>
 
-<scalar-card title="4" icon="phosphor/regular/hash">
+<scalar-card title="5" icon="phosphor/regular/hash">
 
 `GFX_SHADER_INTS: i32`
 
@@ -1080,6 +1643,14 @@ A shader declared, its pipeline not built yet.
 `GFX_SHADER_UNDECLARED: string`
 
 What `gfxShaderError` answers for an id below 0, past the last, or never declared.
+
+</scalar-card>
+
+<scalar-card title="6" icon="phosphor/regular/hash">
+
+`GFX_STORAGE_BINDING: i32`
+
+The binding a pass shader reads the storage `gfxStorageBind` names at, as `var<storage, read>`.
 
 </scalar-card>
 

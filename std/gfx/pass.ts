@@ -33,16 +33,32 @@
  * makes no GPU call.
  *
  * Every pass shader has one layout: binding 0 a linear sampler, 1 to 3
- * textures, 4 a uniform block of 16 floats (`array<vec4<f32>, 4>`), and
- * 5 a nearest sampler, all in group 0. A draw has no vertex buffer; its
+ * textures, 4 a uniform block of 16 floats (`array<vec4<f32>, 4>`), 5 a
+ * nearest sampler, and 6 a read-only storage buffer
+ * (`var<storage, read>`), all in group 0. A draw has no vertex buffer; its
  * shader makes positions from `@builtin(vertex_index)`, so `gfxDraw(s, 3)`
- * draws one triangle that covers the target. A binding nothing was bound
- * to reads a 1 by 1 placeholder.
+ * draws one triangle that covers the target, and `gfxDrawInstanced` draws
+ * its vertices once per `@builtin(instance_index)`. A texture binding
+ * nothing was bound to reads a 1 by 1 placeholder, and binding 6 with no
+ * `gfxStorageBind` reads a 256-byte one.
+ *
+ * A game's own GPU work is a compute shader over storage buffers, both
+ * declared in `App.setup`: `gfxStorage` declares a buffer, `gfxCompute` a
+ * `@compute` entry of a WGSL module. A compute shader's layout is group 0
+ * with storage `i` at `@binding(i)` as `var<storage, read_write>`, for
+ * every storage declared (a shader reads any subset), and the uniform
+ * block at `@binding(8)` (`GFX_COMPUTE_UNIFORM_BINDING`). `gfxDispatch`
+ * records a dispatch, before the frame's first `gfxPass`; it takes a
+ * uniform block like a draw and counts against `GFX_MAX_DRAWS`. The runner
+ * runs every dispatch, in the order recorded, in one compute pass before
+ * the frame's first render pass, so a draw reads what the frame's
+ * dispatches wrote, with no readback.
  *
  * A frame that records something wrong (a bad id, a draw whose shader
  * writes another format than its pass's target, a draw that samples the
- * target it draws into, a shader whose WGSL did not compile, or more than
- * `GFX_MAX_COMMANDS` commands or `GFX_MAX_DRAWS` draws) is not ready: the
+ * target it draws into, a shader whose WGSL did not compile, a dispatch
+ * after a `gfxPass`, or more than `GFX_MAX_COMMANDS` commands or
+ * `GFX_MAX_DRAWS` draws and dispatches) is not ready: the
  * runner draws none of its passes and shows the scene as the sprites drew
  * it. `gfxPassesReady` tells the game. The module is pure: no capability,
  * no I/O.
@@ -65,6 +81,30 @@ export const GFX_MAX_TARGET_SIDE: i32 = 16384
 
 /** The vertices one draw makes at most. */
 export const GFX_MAX_PASS_VERTICES: i32 = 65536
+
+/** The instances one `gfxDrawInstanced` makes at most. */
+export const GFX_MAX_INSTANCES: i32 = 4194304
+
+/** The storage buffers a game declares at most. */
+export const GFX_MAX_STORAGES: i32 = 8
+
+/**
+ * The bytes one storage buffer holds at most, inclusive: 128 MiB, WebGPU's
+ * default `maxStorageBufferBindingSize`, which every device grants.
+ */
+export const GFX_MAX_STORAGE_BYTES: i32 = 134217728
+
+/** The compute shaders a game declares at most. */
+export const GFX_MAX_COMPUTES: i32 = 8
+
+/** The workgroups one dispatch runs along each axis at most: WebGPU's default `maxComputeWorkgroupsPerDimension`. */
+export const GFX_MAX_WORKGROUPS: i32 = 65535
+
+/** The binding a pass shader reads the storage `gfxStorageBind` names at, as `var<storage, read>`. */
+export const GFX_STORAGE_BINDING: i32 = 6
+
+/** The binding a compute shader reads its dispatch's uniform block at, past the `GFX_MAX_STORAGES` storages. */
+export const GFX_COMPUTE_UNIFORM_BINDING: i32 = 8
 
 /** The bytes of WGSL every shader a game declares has, together, at most. */
 export const GFX_MAX_SHADER_BYTES: i32 = 65536
@@ -106,11 +146,23 @@ export const GFX_PASS_SLOT_FLOATS: i32 = 64
 /** A command that opens a pass: its target, load and colour. */
 export const GFX_OP_PASS: i32 = 1
 
-/** A command that draws: its shader, vertex count, uniform slot and three textures. */
+/** A command that draws: its shader, vertex count, uniform slot, three textures, instances and storage. */
 export const GFX_OP_DRAW: i32 = 2
 
+/** A command that dispatches: its compute shader, workgroups along x, y and z, and uniform slot. */
+export const GFX_OP_DISPATCH: i32 = 3
+
 /** The floats of one recorded command. */
-export const GFX_COMMAND_FLOATS: i32 = 8
+export const GFX_COMMAND_FLOATS: i32 = 9
+
+/** A shader's colour replaces the target's. */
+export const GFX_BLEND_NONE: i32 = 0
+
+/** Straight alpha: the shader's colour times its alpha, over the target's times one less its alpha. */
+export const GFX_BLEND_ALPHA: i32 = 1
+
+/** Additive: the shader's colour and alpha added to the target's (src one, dst one, add). */
+export const GFX_BLEND_ADD: i32 = 2
 
 /** A shader declared, its pipeline not built yet. */
 export const GFX_SHADER_PENDING: i32 = 0
@@ -124,8 +176,14 @@ export const GFX_SHADER_DEAD: i32 = 2
 /** What `gfxShaderError` answers for an id below 0, past the last, or never declared. */
 export const GFX_SHADER_UNDECLARED: string = "no such shader"
 
+/** What `gfxComputeError` answers for an id below 0, past the last, or never declared. */
+export const GFX_COMPUTE_UNDECLARED: string = "no such compute shader"
+
 /** The ints of one shader's entry in `GFX_PASS_SHADERS`. */
-export const GFX_SHADER_INTS: i32 = 4
+export const GFX_SHADER_INTS: i32 = 5
+
+/** The ints of one compute shader's entry in `GFX_PASS_COMPUTES`. */
+export const GFX_COMPUTE_INTS: i32 = 4
 
 /** The floats of one target's entry in `GFX_PASS_TARGETS`. */
 export const GFX_TARGET_FLOATS: i32 = 4
@@ -166,16 +224,25 @@ const GFX_PASS_BYTES_AT: i32 = 15
 /** `GFX_PASS_STATE`'s slot of the bind groups the runner rebuilt this frame. */
 export const GFX_PASS_GROUPS_BUILT_AT: i32 = 16
 
+/** `GFX_PASS_STATE`'s slot of the number of compute shaders declared. */
+export const GFX_PASS_COMPUTES_AT: i32 = 17
+
+/** `GFX_PASS_STATE`'s slot of the number of storage buffers declared. */
+export const GFX_PASS_STORAGES_AT: i32 = 18
+
+const GFX_PASS_PASSED_AT: i32 = 19
+
 /**
  * The recorder's state: the frame's command and draw counts, the target it
  * presents, whether it is ready, the open pass's size, the scene's size,
  * scale and format, the open pass's target, where the post hook's commands
  * begin, whether the scene hook drew into the scene, how many targets,
- * shaders and WGSL bytes were declared, and the bind groups the runner
- * rebuilt this frame. The `GFX_PASS_*_AT` constants name the slots a
- * runner reads.
+ * shaders and WGSL bytes were declared, the bind groups the runner
+ * rebuilt this frame, how many compute shaders and storages were declared,
+ * and whether the frame has recorded a `gfxPass`. The `GFX_PASS_*_AT`
+ * constants name the slots a runner reads.
  */
-export const GFX_PASS_STATE = new Float64Array(17)
+export const GFX_PASS_STATE = new Float64Array(20)
 
 /**
  * The declared targets, `GFX_TARGET_FLOATS` floats each: the width and
@@ -187,39 +254,56 @@ export const GFX_PASS_TARGETS = new Float64Array(8 * 4)
 /**
  * The declared shaders, `GFX_SHADER_INTS` ints each: the first and the
  * past-last byte of its WGSL in `GFX_PASS_SHADER_BYTES`, the format it
- * writes, and its state, `GFX_SHADER_PENDING`, `GFX_SHADER_BUILT` or
+ * writes, its state, `GFX_SHADER_PENDING`, `GFX_SHADER_BUILT` or
+ * `GFX_SHADER_DEAD`, and its blend, `GFX_BLEND_NONE`, `GFX_BLEND_ALPHA` or
+ * `GFX_BLEND_ADD`.
+ */
+export const GFX_PASS_SHADERS = new Int32Array(16 * 5)
+
+/**
+ * The declared compute shaders, `GFX_COMPUTE_INTS` ints each: the first
+ * byte of its WGSL in `GFX_PASS_SHADER_BYTES`, the first byte of its entry
+ * point's name (which follows the WGSL), the past-last byte of that name,
+ * and its state, `GFX_SHADER_PENDING`, `GFX_SHADER_BUILT` or
  * `GFX_SHADER_DEAD`.
  */
-export const GFX_PASS_SHADERS = new Int32Array(16 * 4)
+export const GFX_PASS_COMPUTES = new Int32Array(8 * 4)
 
-/** The declared shaders' WGSL, one byte an int, one after another. */
+/** The declared storage buffers' sizes in bytes, each a multiple of 4. */
+export const GFX_PASS_STORAGES = new Float64Array(8)
+
+/** The declared shaders' and compute shaders' WGSL, one byte an int, one after another. */
 export const GFX_PASS_SHADER_BYTES = new Int32Array(65536)
-
-/** The ints `GFX_PASS_SHADER_ERRORS` holds: `GFX_SHADER_ERROR_BYTES` for each of `GFX_MAX_SHADERS`. */
-const GFX_PASS_ERROR_TOTAL: i32 = 4096
 
 /** Each shader's compile error, `GFX_SHADER_ERROR_BYTES` bytes each, one byte an int, ended by a 0. */
 export const GFX_PASS_SHADER_ERRORS = new Int32Array(4096)
+
+/** Each compute shader's compile error, `GFX_SHADER_ERROR_BYTES` bytes each, one byte an int, ended by a 0. */
+export const GFX_PASS_COMPUTE_ERRORS = new Int32Array(8 * 256)
 
 /**
  * The frame's commands, `GFX_COMMAND_FLOATS` floats each: a pass is
  * `GFX_OP_PASS`, its target, its load, then its colour's red, green, blue
  * and alpha; a draw is `GFX_OP_DRAW`, its shader, its vertex count, its
- * uniform slot, then the targets bound at 1, 2 and 3 (-1 for none).
+ * uniform slot, the targets bound at 1, 2 and 3 (-1 for none), its
+ * instances, and the storage bound at 6 (-1 for none); a dispatch is
+ * `GFX_OP_DISPATCH`, its compute shader, its workgroups along x, y and z,
+ * and its uniform slot.
  */
-export const GFX_PASS_COMMANDS = new Float64Array(256 * 8)
+export const GFX_PASS_COMMANDS = new Float64Array(256 * 9)
 
 /**
  * The frame's uniform blocks, `GFX_PASS_SLOT_FLOATS` floats a slot: one
- * slot a draw, in order. A draw's block is the first `GFX_PASS_UNIFORM_FLOATS` of its slot.
+ * slot a draw or dispatch, in order. A command's block is the first
+ * `GFX_PASS_UNIFORM_FLOATS` of its slot.
  */
 export const GFX_PASS_UNIFORMS = new Float32Array(64 * 64)
 
 /** The block the next draw takes, as `gfxUniform` fills it. */
 const GFX_PASS_PENDING = new Float32Array(16)
 
-/** The targets the next draw samples at bindings 1, 2 and 3, -1 for none. */
-const GFX_PASS_BINDS = new Int32Array(3)
+/** The targets the next draw samples at bindings 1, 2 and 3, then the storage it reads at 6, -1 for none. */
+const GFX_PASS_BINDS = new Int32Array(4)
 
 /** Marks the frame not ready and answers false, for a refused record. */
 const gfxPassRefuse = (): boolean => {
@@ -342,7 +426,8 @@ export const gfxTargetScaled = (divisor: i32, format: i32): i32 => {
  * `fs`, in the pass layout, writing `colorFormat`. Call it from
  * `App.setup`. The runner compiles it once `setup` returns; WGSL that
  * does not compile marks the shader dead rather than ending the game, and
- * `gfxShaderError` reads why.
+ * `gfxShaderError` reads why. Its colour replaces the target's; see
+ * `gfxShaderBlend` for one that blends.
  *
  * @param wgsl the shader's source
  * @param colorFormat the format of the targets it draws into: `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB`
@@ -350,16 +435,29 @@ export const gfxTargetScaled = (divisor: i32, format: i32): i32 => {
  * a game that already has `GFX_MAX_SHADERS`, or WGSL past
  * `GFX_MAX_SHADER_BYTES` in all
  */
-export const gfxShader = (wgsl: string, colorFormat: i32): i32 => {
+export const gfxShader = (wgsl: string, colorFormat: i32): i32 =>
+  gfxShaderBlend(wgsl, colorFormat, GFX_BLEND_NONE)
+
+/**
+ * Declares a shader as `gfxShader` does, whose colour blends with the
+ * target's by `blend`: `GFX_BLEND_ADD` adds both colour and alpha
+ * (src one, dst one, add), so overlapping instances of a particle draw
+ * brighten where they overlap, in any order.
+ *
+ * @param wgsl the shader's source
+ * @param colorFormat the format of the targets it draws into: `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB`
+ * @param blend `GFX_BLEND_NONE`, `GFX_BLEND_ALPHA` or `GFX_BLEND_ADD`
+ * @returns the shader's id, or -1 for an unknown blend, an empty source, an
+ * unknown format, a game that already has `GFX_MAX_SHADERS`, or WGSL past
+ * `GFX_MAX_SHADER_BYTES` in all
+ */
+export const gfxShaderBlend = (wgsl: string, colorFormat: i32, blend: i32): i32 => {
   const format = gfxPassResolve(colorFormat)
   const n: f64 = GFX_PASS_STATE[GFX_PASS_SHADERS_AT]
-  const used: f64 = GFX_PASS_STATE[GFX_PASS_BYTES_AT]
-  const length: i32 = toI32(wgsl.length)
-  if (format < 0 || length < 1 || !(n >= 0.0) || n >= toF64(GFX_MAX_SHADERS) || !(used >= 0.0)) {
+  if (blend !== GFX_BLEND_NONE && blend !== GFX_BLEND_ALPHA && blend !== GFX_BLEND_ADD) {
     return -1
   }
-  const start: i32 = toI32(used)
-  if (start < 0 || start > GFX_MAX_SHADER_BYTES || length > GFX_MAX_SHADER_BYTES - start) {
+  if (format < 0 || !(n >= 0.0) || n >= toF64(GFX_MAX_SHADERS)) {
     return -1
   }
   const id: i32 = toI32(n)
@@ -367,21 +465,19 @@ export const gfxShader = (wgsl: string, colorFormat: i32): i32 => {
     return -1
   }
   const at: i32 = id * GFX_SHADER_INTS
-  if (at < 0 || at + 3 >= toI32(GFX_PASS_SHADERS.length)) {
+  if (at < 0 || at + 4 >= toI32(GFX_PASS_SHADERS.length)) {
     return -1
   }
-  let to: i32 = start
-  for (let i: i32 = 0; i < length; i++) {
-    if (to < 0 || to >= GFX_MAX_SHADER_BYTES) {
-      break
-    }
-    GFX_PASS_SHADER_BYTES[to] = toI32(wgsl.charCodeAt(i))
-    to++
+  const start: i32 = toI32(GFX_PASS_STATE[GFX_PASS_BYTES_AT])
+  const to = gfxPassCopyBytes(wgsl)
+  if (to < 0) {
+    return -1
   }
   GFX_PASS_SHADERS[at] = start
   GFX_PASS_SHADERS[at + 1] = to
   GFX_PASS_SHADERS[at + 2] = format
   GFX_PASS_SHADERS[at + 3] = GFX_SHADER_PENDING
+  GFX_PASS_SHADERS[at + 4] = blend
   const errorAt: i32 = id * GFX_SHADER_ERROR_BYTES
   if (errorAt >= 0 && errorAt < toI32(GFX_PASS_SHADER_ERRORS.length)) {
     GFX_PASS_SHADER_ERRORS[errorAt] = 0
@@ -389,6 +485,173 @@ export const gfxShader = (wgsl: string, colorFormat: i32): i32 => {
   GFX_PASS_STATE[GFX_PASS_SHADERS_AT] = n + 1.0
   GFX_PASS_STATE[GFX_PASS_BYTES_AT] = toF64(to)
   return id
+}
+
+/**
+ * Copies `text`'s bytes into `GFX_PASS_SHADER_BYTES` after those already
+ * declared, without claiming them.
+ *
+ * @returns the past-last byte, or -1 for empty text or text past `GFX_MAX_SHADER_BYTES` in all
+ */
+const gfxPassCopyBytes = (text: string): i32 => {
+  const used: f64 = GFX_PASS_STATE[GFX_PASS_BYTES_AT]
+  const length: i32 = toI32(text.length)
+  if (length < 1 || !(used >= 0.0)) {
+    return -1
+  }
+  const start: i32 = toI32(used)
+  if (start < 0 || start > GFX_MAX_SHADER_BYTES || length > GFX_MAX_SHADER_BYTES - start) {
+    return -1
+  }
+  let to: i32 = start
+  for (let i: i32 = 0; i < length; i++) {
+    if (to < 0 || to >= GFX_MAX_SHADER_BYTES) {
+      return -1
+    }
+    GFX_PASS_SHADER_BYTES[to] = toI32(text.charCodeAt(i))
+    to++
+  }
+  return to
+}
+
+/**
+ * Declares a storage buffer of `bytes`, zeroed, that compute shaders read
+ * and write at `@binding(id)` and pass shaders read at binding 6 after a
+ * `gfxStorageBind`. Call it from `App.setup`; the runner makes it once
+ * `setup` returns, and it lives on the GPU only: nothing reads it back.
+ *
+ * @param bytes its size, 1 to `GFX_MAX_STORAGE_BYTES`, rounded up to a multiple of 4
+ * @returns the storage's id, or -1 for a size out of range or a game that
+ * already has `GFX_MAX_STORAGES`
+ */
+export const gfxStorage = (bytes: i32): i32 => {
+  const n: f64 = GFX_PASS_STATE[GFX_PASS_STORAGES_AT]
+  if (bytes < 1 || bytes > GFX_MAX_STORAGE_BYTES) {
+    return -1
+  }
+  if (!(n >= 0.0) || n >= toF64(GFX_MAX_STORAGES)) {
+    return -1
+  }
+  const id: i32 = toI32(n)
+  if (id < 0 || id >= GFX_MAX_STORAGES || id >= toI32(GFX_PASS_STORAGES.length)) {
+    return -1
+  }
+  GFX_PASS_STORAGES[id] = Math.ceil(toF64(bytes) / 4.0) * 4.0
+  GFX_PASS_STATE[GFX_PASS_STORAGES_AT] = n + 1.0
+  return id
+}
+
+/** Whether `storage` is a storage the game declared. */
+const gfxPassStorageDeclared = (storage: i32): boolean =>
+  storage >= 0 && storage < GFX_MAX_STORAGES && toF64(storage) < GFX_PASS_STATE[GFX_PASS_STORAGES_AT]
+
+/**
+ * Declares a compute shader: the `@compute` entry `entry` of `wgsl`, in the
+ * compute layout (storage `i` at `@binding(i)`, the uniform block at
+ * `GFX_COMPUTE_UNIFORM_BINDING`, group 0). Call it from `App.setup`. Two
+ * entries of one module are two calls, two ids. The runner compiles it once
+ * `setup` returns; WGSL that does not compile, or a game with no storage,
+ * marks it dead rather than ending the game, and `gfxComputeError` reads
+ * why.
+ *
+ * @param wgsl the module's source
+ * @param entry the name of its `@compute` entry point
+ * @returns the compute shader's id, or -1 for an empty source or entry, a
+ * game that already has `GFX_MAX_COMPUTES`, or WGSL and entry names past
+ * `GFX_MAX_SHADER_BYTES` in all, with every shader's
+ */
+export const gfxCompute = (wgsl: string, entry: string): i32 => {
+  const n: f64 = GFX_PASS_STATE[GFX_PASS_COMPUTES_AT]
+  if (!(n >= 0.0) || n >= toF64(GFX_MAX_COMPUTES)) {
+    return -1
+  }
+  const id: i32 = toI32(n)
+  if (id < 0 || id >= GFX_MAX_COMPUTES) {
+    return -1
+  }
+  const at: i32 = id * GFX_COMPUTE_INTS
+  if (at < 0 || at + 3 >= toI32(GFX_PASS_COMPUTES.length)) {
+    return -1
+  }
+  const used: f64 = GFX_PASS_STATE[GFX_PASS_BYTES_AT]
+  const start: i32 = toI32(used)
+  const entryStart = gfxPassCopyBytes(wgsl)
+  if (entryStart < 0) {
+    return -1
+  }
+  GFX_PASS_STATE[GFX_PASS_BYTES_AT] = toF64(entryStart)
+  const end = gfxPassCopyBytes(entry)
+  if (end < 0) {
+    GFX_PASS_STATE[GFX_PASS_BYTES_AT] = used
+    return -1
+  }
+  GFX_PASS_COMPUTES[at] = start
+  GFX_PASS_COMPUTES[at + 1] = entryStart
+  GFX_PASS_COMPUTES[at + 2] = end
+  GFX_PASS_COMPUTES[at + 3] = GFX_SHADER_PENDING
+  const errorAt: i32 = id * GFX_SHADER_ERROR_BYTES
+  if (errorAt >= 0 && errorAt < toI32(GFX_PASS_COMPUTE_ERRORS.length)) {
+    GFX_PASS_COMPUTE_ERRORS[errorAt] = 0
+  }
+  GFX_PASS_STATE[GFX_PASS_COMPUTES_AT] = n + 1.0
+  GFX_PASS_STATE[GFX_PASS_BYTES_AT] = toF64(end)
+  return id
+}
+
+/** `compute`'s state, `GFX_SHADER_PENDING`, `GFX_SHADER_BUILT` or `GFX_SHADER_DEAD`, or -1 for no compute shader. */
+const gfxPassComputeState = (compute: i32): i32 => {
+  if (compute < 0 || compute >= GFX_MAX_COMPUTES || toF64(compute) >= GFX_PASS_STATE[GFX_PASS_COMPUTES_AT]) {
+    return -1
+  }
+  const at: i32 = compute * GFX_COMPUTE_INTS + 3
+  return at < toI32(GFX_PASS_COMPUTES.length) ? GFX_PASS_COMPUTES[at] : toI32(-1)
+}
+
+/**
+ * Why `compute`'s WGSL did not build, once the runner has tried it, as
+ * `gfxShaderError` reports a shader's: the first `GFX_SHADER_ERROR_BYTES`
+ * bytes of the device's message. It allocates the string, so read it once,
+ * not every frame.
+ *
+ * @param compute the compute shader's id
+ * @returns the message, "" for one that built or is not built yet, or
+ * `GFX_COMPUTE_UNDECLARED` for an id no `gfxCompute` answered
+ */
+export const gfxComputeError = (compute: i32): string => {
+  const state = gfxPassComputeState(compute)
+  if (state < 0 || compute < 0 || compute >= GFX_MAX_COMPUTES) {
+    return GFX_COMPUTE_UNDECLARED
+  }
+  return state === GFX_SHADER_DEAD
+    ? gfxPassErrorText(GFX_PASS_COMPUTE_ERRORS, compute * GFX_SHADER_ERROR_BYTES)
+    : ""
+}
+
+/** The 0-ended message at `start` of `errors`, at most `GFX_SHADER_ERROR_BYTES` bytes. */
+const gfxPassErrorText = (errors: Int32Array, start: i32): string => {
+  const total: i32 = toI32(errors.length)
+  let n: i32 = 0
+  let at: i32 = start
+  for (let i: i32 = 0; i < GFX_SHADER_ERROR_BYTES; i++) {
+    if (at < 0 || at >= total) {
+      break
+    }
+    if (errors[at] === 0) {
+      break
+    }
+    n++
+    at++
+  }
+  const bytes = new Array<u8>(n)
+  at = start
+  for (let i: i32 = 0; i < n && i < toI32(bytes.length); i++) {
+    if (at < 0 || at >= total) {
+      break
+    }
+    bytes[i] = toU8(errors[at])
+    at++
+  }
+  return String.fromBytes(bytes, 0, toI32(bytes.length))
 }
 
 /**
@@ -407,29 +670,7 @@ export const gfxShaderError = (shader: i32): string => {
   if (gfxPassShaderState(shader) !== GFX_SHADER_DEAD) {
     return ""
   }
-  const start: i32 = shader * GFX_SHADER_ERROR_BYTES
-  let n: i32 = 0
-  let at: i32 = start
-  for (let i: i32 = 0; i < GFX_SHADER_ERROR_BYTES; i++) {
-    if (at < 0 || at >= GFX_PASS_ERROR_TOTAL) {
-      break
-    }
-    if (GFX_PASS_SHADER_ERRORS[at] === 0) {
-      break
-    }
-    n++
-    at++
-  }
-  const bytes = new Array<u8>(n)
-  at = start
-  for (let i: i32 = 0; i < n && i < toI32(bytes.length); i++) {
-    if (at < 0 || at >= GFX_PASS_ERROR_TOTAL) {
-      break
-    }
-    bytes[i] = toU8(GFX_PASS_SHADER_ERRORS[at])
-    at++
-  }
-  return String.fromBytes(bytes, 0, toI32(bytes.length))
+  return gfxPassErrorText(GFX_PASS_SHADER_ERRORS, shader * GFX_SHADER_ERROR_BYTES)
 }
 
 /** `shader`'s state, `GFX_SHADER_PENDING`, `GFX_SHADER_BUILT` or `GFX_SHADER_DEAD`, or -1 for no shader. */
@@ -441,8 +682,8 @@ const gfxPassShaderState = (shader: i32): i32 => {
   return at < toI32(GFX_PASS_SHADERS.length) ? GFX_PASS_SHADERS[at] : toI32(-1)
 }
 
-/** Appends a command of `op` and six operands, or answers false when the frame has `GFX_MAX_COMMANDS`. */
-const gfxPassPut = (op: i32, a: f64, b: f64, c: f64, d: f64, e: f64, f: f64): boolean => {
+/** Appends a command of `op` and eight operands, or answers false when the frame has `GFX_MAX_COMMANDS`. */
+const gfxPassPut = (op: i32, a: f64, b: f64, c: f64, d: f64, e: f64, f: f64, g: f64, h: f64): boolean => {
   const n: f64 = GFX_PASS_STATE[GFX_PASS_COMMANDS_AT]
   if (!(n >= 0.0) || n >= toF64(GFX_MAX_COMMANDS)) {
     return false
@@ -452,7 +693,7 @@ const gfxPassPut = (op: i32, a: f64, b: f64, c: f64, d: f64, e: f64, f: f64): bo
     return false
   }
   const at: i32 = index * GFX_COMMAND_FLOATS
-  if (at < 0 || at + 6 >= toI32(GFX_PASS_COMMANDS.length)) {
+  if (at < 0 || at + 8 >= toI32(GFX_PASS_COMMANDS.length)) {
     return false
   }
   GFX_PASS_COMMANDS[at] = toF64(op)
@@ -462,6 +703,8 @@ const gfxPassPut = (op: i32, a: f64, b: f64, c: f64, d: f64, e: f64, f: f64): bo
   GFX_PASS_COMMANDS[at + 4] = d
   GFX_PASS_COMMANDS[at + 5] = e
   GFX_PASS_COMMANDS[at + 6] = f
+  GFX_PASS_COMMANDS[at + 7] = g
+  GFX_PASS_COMMANDS[at + 8] = h
   GFX_PASS_STATE[GFX_PASS_COMMANDS_AT] = n + 1.0
   return true
 }
@@ -483,7 +726,8 @@ const gfxPassSide = (target: i32, height: boolean): f64 => {
 
 /**
  * Opens a pass into `target`: the draws that follow, until the next
- * `gfxPass`, draw into it. Clears the bindings the next draw samples.
+ * `gfxPass`, draw into it. Clears the bindings the next draw samples and
+ * the storage it reads. After it, the frame takes no `gfxDispatch`.
  *
  * @param target a declared target, or `GFX_TARGET_SCENE`
  * @param load `GFX_LOAD_CLEAR` to clear the target first, or `GFX_LOAD_KEEP`
@@ -498,11 +742,12 @@ export const gfxPass = (target: i32, load: i32, r: f64, g: f64, b: f64, a: f64):
   GFX_PASS_STATE[GFX_PASS_TARGET_AT] = -1.0
   GFX_PASS_STATE[GFX_PASS_WIDTH_AT] = 0.0
   GFX_PASS_STATE[GFX_PASS_HEIGHT_AT] = 0.0
+  GFX_PASS_STATE[GFX_PASS_PASSED_AT] = 1.0
   gfxPassClearBinds()
   if (!gfxPassTargetKnown(target) || (load !== GFX_LOAD_CLEAR && load !== GFX_LOAD_KEEP)) {
     return gfxPassRefuse()
   }
-  if (!gfxPassPut(GFX_OP_PASS, toF64(target), toF64(load), r, g, b, a)) {
+  if (!gfxPassPut(GFX_OP_PASS, toF64(target), toF64(load), r, g, b, a, 0.0, 0.0)) {
     return gfxPassRefuse()
   }
   GFX_PASS_STATE[GFX_PASS_TARGET_AT] = toF64(target)
@@ -511,9 +756,9 @@ export const gfxPass = (target: i32, load: i32, r: f64, g: f64, b: f64, a: f64):
   return true
 }
 
-/** Unbinds bindings 1 to 3. */
+/** Unbinds bindings 1 to 3 and the storage. */
 const gfxPassClearBinds = (): void => {
-  for (let i: i32 = 0; i < 3 && i < toI32(GFX_PASS_BINDS.length); i++) {
+  for (let i: i32 = 0; i < 4 && i < toI32(GFX_PASS_BINDS.length); i++) {
     GFX_PASS_BINDS[i] = -1
   }
 }
@@ -539,10 +784,28 @@ export const gfxBind = (binding: i32, target: i32): boolean => {
 }
 
 /**
- * Sets float `index` of the uniform block the next draw takes, binding 4:
+ * Names the storage the next draws read at binding 6 (`GFX_STORAGE_BINDING`,
+ * `var<storage, read>`), until the next `gfxStorageBind` or `gfxPass`.
+ *
+ * @param storage a declared storage, or -1 for the placeholder
+ * @returns false, and the frame is not ready, for an unknown storage
+ */
+export const gfxStorageBind = (storage: i32): boolean => {
+  if (storage !== -1 && !gfxPassStorageDeclared(storage)) {
+    return gfxPassRefuse()
+  }
+  if (toI32(GFX_PASS_BINDS.length) > 3) {
+    GFX_PASS_BINDS[3] = storage
+  }
+  return true
+}
+
+/**
+ * Sets float `index` of the uniform block the next draw or dispatch takes, binding 4:
  * `array<vec4<f32>, 4>`, so float `i` is component `i % 4` of vector
- * `i / 4`. The block keeps its floats from draw to draw within a frame,
- * and starts each frame at 0.
+ * `i / 4`; a compute shader reads it at `GFX_COMPUTE_UNIFORM_BINDING`. The
+ * block keeps its floats from draw to draw within a frame, and starts each
+ * frame at 0.
  *
  * @param index the float, 0 to 15
  * @param value its value
@@ -565,9 +828,56 @@ export const gfxUniform = (index: i32, value: f64): boolean => {
  * @returns false, and the frame is not ready, for no open pass, an
  * unknown or dead shader, a format other than the target's, a bound target
  * that is the pass's own, a count out of range, or a frame with
- * `GFX_MAX_DRAWS` draws or `GFX_MAX_COMMANDS` commands already
+ * `GFX_MAX_DRAWS` draws and dispatches or `GFX_MAX_COMMANDS` commands already
  */
-export const gfxDraw = (shader: i32, vertexCount: i32): boolean => {
+export const gfxDraw = (shader: i32, vertexCount: i32): boolean => gfxPassDraw(shader, vertexCount, 1)
+
+/**
+ * Draws `vertexCount` vertices of `shader` `instances` times into the open
+ * pass, as `gfxDraw` does: the shader tells the instances apart by
+ * `@builtin(instance_index)`, typically to read its own element of the
+ * storage `gfxStorageBind` named, with no vertex buffer. A count may change
+ * from frame to frame.
+ *
+ * @param shader a declared shader whose format is the pass's target's
+ * @param vertexCount the vertices of each instance, 1 to `GFX_MAX_PASS_VERTICES`
+ * @param instances the instances, 1 to `GFX_MAX_INSTANCES`
+ * @returns false, and the frame is not ready, for `instances` out of range
+ * and for each refusal of `gfxDraw`
+ */
+export const gfxDrawInstanced = (shader: i32, vertexCount: i32, instances: i32): boolean => {
+  if (instances < 1 || instances > GFX_MAX_INSTANCES) {
+    return gfxPassRefuse()
+  }
+  return gfxPassDraw(shader, vertexCount, instances)
+}
+
+/** The next free uniform slot, taken by a draw or a dispatch, or -1 for a frame with `GFX_MAX_DRAWS`. */
+const gfxPassNextSlot = (): i32 => {
+  const draws: f64 = GFX_PASS_STATE[GFX_PASS_DRAWS_AT]
+  if (!(draws >= 0.0) || draws >= toF64(GFX_MAX_DRAWS)) {
+    return -1
+  }
+  const slot: i32 = toI32(draws)
+  return slot >= 0 && slot < GFX_MAX_DRAWS ? slot : toI32(-1)
+}
+
+/** Copies the pending uniform block into `slot` and claims it. */
+const gfxPassTakeSlot = (slot: i32): void => {
+  if (slot < 0 || slot >= GFX_MAX_DRAWS) {
+    return
+  }
+  const base: i32 = slot * GFX_PASS_SLOT_FLOATS
+  for (let i: i32 = 0; i < GFX_PASS_UNIFORM_FLOATS && i < toI32(GFX_PASS_PENDING.length); i++) {
+    if (base + i >= 0 && base + i < toI32(GFX_PASS_UNIFORMS.length)) {
+      GFX_PASS_UNIFORMS[base + i] = GFX_PASS_PENDING[i]
+    }
+  }
+  GFX_PASS_STATE[GFX_PASS_DRAWS_AT] = toF64(slot) + 1.0
+}
+
+/** `gfxDraw` and `gfxDrawInstanced`: records a draw of `instances`, already in range. */
+const gfxPassDraw = (shader: i32, vertexCount: i32, instances: i32): boolean => {
   const target: i32 = toI32(GFX_PASS_STATE[GFX_PASS_TARGET_AT])
   const state = gfxPassShaderState(shader)
   if (target < 0 || shader < 0 || shader >= GFX_MAX_SHADERS || state < 0 || state === GFX_SHADER_DEAD) {
@@ -588,12 +898,8 @@ export const gfxDraw = (shader: i32, vertexCount: i32): boolean => {
       return gfxPassRefuse()
     }
   }
-  const draws: f64 = GFX_PASS_STATE[GFX_PASS_DRAWS_AT]
-  if (!(draws >= 0.0) || draws >= toF64(GFX_MAX_DRAWS)) {
-    return gfxPassRefuse()
-  }
-  const slot: i32 = toI32(draws)
-  if (slot < 0 || slot >= GFX_MAX_DRAWS) {
+  const slot = gfxPassNextSlot()
+  if (slot < 0 || toI32(GFX_PASS_BINDS.length) < 4) {
     return gfxPassRefuse()
   }
   if (
@@ -604,18 +910,56 @@ export const gfxDraw = (shader: i32, vertexCount: i32): boolean => {
       toF64(slot),
       toF64(GFX_PASS_BINDS[0]),
       toF64(GFX_PASS_BINDS[1]),
-      toF64(GFX_PASS_BINDS[2])
+      toF64(GFX_PASS_BINDS[2]),
+      toF64(instances),
+      toF64(GFX_PASS_BINDS[3])
     )
   ) {
     return gfxPassRefuse()
   }
-  const base: i32 = slot * GFX_PASS_SLOT_FLOATS
-  for (let i: i32 = 0; i < GFX_PASS_UNIFORM_FLOATS && i < toI32(GFX_PASS_PENDING.length); i++) {
-    if (base + i >= 0 && base + i < toI32(GFX_PASS_UNIFORMS.length)) {
-      GFX_PASS_UNIFORMS[base + i] = GFX_PASS_PENDING[i]
-    }
+  gfxPassTakeSlot(slot)
+  return true
+}
+
+/**
+ * Records a dispatch of `compute` over `x` by `y` by `z` workgroups,
+ * reading the uniform block as it is now at `GFX_COMPUTE_UNIFORM_BINDING`.
+ * Record it before the frame's first `gfxPass`: the runner runs the
+ * frame's dispatches in one compute pass, in the order recorded, before
+ * its first render pass. A dispatch takes a uniform block like a draw and
+ * counts against `GFX_MAX_DRAWS`. The counts may change from frame to
+ * frame.
+ *
+ * @param compute a declared compute shader
+ * @param x workgroups along x, 1 to `GFX_MAX_WORKGROUPS`
+ * @param y workgroups along y, 1 to `GFX_MAX_WORKGROUPS`
+ * @param z workgroups along z, 1 to `GFX_MAX_WORKGROUPS`
+ * @returns false, and the frame is not ready, for a frame that has recorded
+ * a `gfxPass`, an unknown or dead compute shader, a count out of range, or
+ * a frame with `GFX_MAX_DRAWS` draws and dispatches or `GFX_MAX_COMMANDS`
+ * commands already
+ */
+export const gfxDispatch = (compute: i32, x: i32, y: i32, z: i32): boolean => {
+  if (GFX_PASS_STATE[GFX_PASS_PASSED_AT] !== 0.0) {
+    return gfxPassRefuse()
   }
-  GFX_PASS_STATE[GFX_PASS_DRAWS_AT] = draws + 1.0
+  const state = gfxPassComputeState(compute)
+  if (state < 0 || state === GFX_SHADER_DEAD) {
+    return gfxPassRefuse()
+  }
+  if (x < 1 || y < 1 || z < 1 || x > GFX_MAX_WORKGROUPS || y > GFX_MAX_WORKGROUPS || z > GFX_MAX_WORKGROUPS) {
+    return gfxPassRefuse()
+  }
+  const slot = gfxPassNextSlot()
+  if (slot < 0) {
+    return gfxPassRefuse()
+  }
+  if (
+    !gfxPassPut(GFX_OP_DISPATCH, toF64(compute), toF64(x), toF64(y), toF64(z), toF64(slot), 0.0, 0.0, 0.0)
+  ) {
+    return gfxPassRefuse()
+  }
+  gfxPassTakeSlot(slot)
   return true
 }
 
@@ -720,6 +1064,7 @@ export const gfxPassBeginFrame = (scale: f64): void => {
   GFX_PASS_STATE[GFX_PASS_TARGET_AT] = -1.0
   GFX_PASS_STATE[GFX_PASS_SPLIT_AT] = 0.0
   GFX_PASS_STATE[GFX_PASS_SCENE_DRAWN_AT] = 0.0
+  GFX_PASS_STATE[GFX_PASS_PASSED_AT] = 0.0
   gfxPassClearBinds()
   for (let i: i32 = 0; i < GFX_PASS_UNIFORM_FLOATS && i < toI32(GFX_PASS_PENDING.length); i++) {
     GFX_PASS_PENDING[i] = 0.0
@@ -772,26 +1117,53 @@ export const gfxPassShaderBuilt = (shader: i32, built: boolean, message: u8[]): 
   if (at < toI32(GFX_PASS_SHADERS.length)) {
     GFX_PASS_SHADERS[at] = built ? GFX_SHADER_BUILT : GFX_SHADER_DEAD
   }
-  const start: i32 = shader * GFX_SHADER_ERROR_BYTES
+  gfxPassErrorWrite(GFX_PASS_SHADER_ERRORS, shader * GFX_SHADER_ERROR_BYTES, built, message)
+}
+
+/** Writes `message`, or nothing when `built`, at `start` of `errors`, ended by a 0. */
+const gfxPassErrorWrite = (errors: Int32Array, start: i32, built: boolean, message: u8[]): void => {
+  const total: i32 = toI32(errors.length)
   let to: i32 = start
   for (let i: i32 = 0; !built && i < toI32(message.length) && i < GFX_SHADER_ERROR_BYTES - 1; i++) {
-    if (message[i] === 0 || to < 0 || to >= GFX_PASS_ERROR_TOTAL) {
+    if (message[i] === 0 || to < 0 || to >= total) {
       break
     }
-    GFX_PASS_SHADER_ERRORS[to] = toI32(message[i])
+    errors[to] = toI32(message[i])
     to++
   }
-  if (to >= 0 && to < GFX_PASS_ERROR_TOTAL) {
-    GFX_PASS_SHADER_ERRORS[to] = 0
+  if (to >= 0 && to < total) {
+    errors[to] = 0
   }
 }
 
 /**
- * For a runner: forgets every target and shader, before a game's `setup`.
+ * For a runner: records whether `compute` built, and for one that did not,
+ * the first bytes of why.
+ *
+ * @param compute the compute shader's id
+ * @param built whether its pipeline built
+ * @param message the device's message, ended by a 0 or by its length
+ */
+export const gfxPassComputeBuilt = (compute: i32, built: boolean, message: u8[]): void => {
+  if (gfxPassComputeState(compute) < 0 || compute < 0 || compute >= GFX_MAX_COMPUTES) {
+    return
+  }
+  const at: i32 = compute * GFX_COMPUTE_INTS + 3
+  if (at >= 0 && at < toI32(GFX_PASS_COMPUTES.length)) {
+    GFX_PASS_COMPUTES[at] = built ? GFX_SHADER_BUILT : GFX_SHADER_DEAD
+  }
+  gfxPassErrorWrite(GFX_PASS_COMPUTE_ERRORS, compute * GFX_SHADER_ERROR_BYTES, built, message)
+}
+
+/**
+ * For a runner: forgets every target, shader, compute shader and storage,
+ * before a game's `setup`.
  */
 export const gfxPassReset = (): void => {
   GFX_PASS_STATE[GFX_PASS_TARGETS_AT] = 0.0
   GFX_PASS_STATE[GFX_PASS_SHADERS_AT] = 0.0
+  GFX_PASS_STATE[GFX_PASS_COMPUTES_AT] = 0.0
+  GFX_PASS_STATE[GFX_PASS_STORAGES_AT] = 0.0
   GFX_PASS_STATE[GFX_PASS_BYTES_AT] = 0.0
   GFX_PASS_STATE[GFX_PASS_GROUPS_BUILT_AT] = 0.0
   gfxPassBeginFrame(1.0)
@@ -808,8 +1180,13 @@ export const gfxPassShaderSource = (shader: i32): string => {
     return ""
   }
   const at: i32 = shader * GFX_SHADER_INTS
-  const start: i32 = GFX_PASS_SHADERS[at]
-  const end: i32 = GFX_PASS_SHADERS[at + 1]
+  return at >= 0 && at + 1 < toI32(GFX_PASS_SHADERS.length)
+    ? gfxPassBytesText(GFX_PASS_SHADERS[at], GFX_PASS_SHADERS[at + 1])
+    : ""
+}
+
+/** The bytes from `start` to before `end` of `GFX_PASS_SHADER_BYTES`, as a string, or "" for a range past them. */
+const gfxPassBytesText = (start: i32, end: i32): string => {
   if (start < 0 || end < start || end > GFX_MAX_SHADER_BYTES) {
     return ""
   }
@@ -827,4 +1204,36 @@ export const gfxPassShaderSource = (shader: i32): string => {
     from++
   }
   return String.fromBytes(bytes, 0, toI32(bytes.length))
+}
+
+/**
+ * For a runner: the WGSL of `compute`, as `gfxCompute` took it.
+ *
+ * @param compute the compute shader's id
+ * @returns its source, or "" for no compute shader
+ */
+export const gfxPassComputeSource = (compute: i32): string => {
+  if (gfxPassComputeState(compute) < 0 || compute < 0 || compute >= GFX_MAX_COMPUTES) {
+    return ""
+  }
+  const at: i32 = compute * GFX_COMPUTE_INTS
+  return at >= 0 && at + 1 < toI32(GFX_PASS_COMPUTES.length)
+    ? gfxPassBytesText(GFX_PASS_COMPUTES[at], GFX_PASS_COMPUTES[at + 1])
+    : ""
+}
+
+/**
+ * For a runner: the entry point's name of `compute`, as `gfxCompute` took it.
+ *
+ * @param compute the compute shader's id
+ * @returns the name, or "" for no compute shader
+ */
+export const gfxPassComputeEntry = (compute: i32): string => {
+  if (gfxPassComputeState(compute) < 0 || compute < 0 || compute >= GFX_MAX_COMPUTES) {
+    return ""
+  }
+  const at: i32 = compute * GFX_COMPUTE_INTS
+  return at >= 0 && at + 2 < toI32(GFX_PASS_COMPUTES.length)
+    ? gfxPassBytesText(GFX_PASS_COMPUTES[at + 1], GFX_PASS_COMPUTES[at + 2])
+    : ""
 }

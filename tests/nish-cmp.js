@@ -1512,6 +1512,134 @@ const failureCoreExitFacts = () =>
     }))
   )
 
+/** The changelog words of WP67 S3, rendering an error's chain of causes. */
+const FAILURE_RENDER = "render a cause chain"
+const failureRender = () =>
+  [
+    "tests/cases/err_chain_generic.ts",
+    "tests/cases/err_chain_object.ts",
+    "tests/cases/err_chain_text.ts",
+    "tests/cases/err_chain_truncated.ts",
+    "tests/cases/failure_render_log_json.ts",
+    "tests/cases/failure_render_public.ts",
+    "tests/link/failure_render_json_quote/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: FAILURE_RENDER,
+    why: "the program names `errorChain`, `errorText`, `toLogJson`, `toPublic` or `toPublicJson`, which are new in this release, so the reference refuses it",
+  }))
+
+/** The changelog words of WP67 S4, `expect` printing the error and its causes. */
+const FAILURE_EXPECT = "expect prints the error and every cause"
+const failureExpect = () =>
+  [
+    ["tests/cases/arr_bounds_lazy_expect.ts", ["arr_bounds_lazy_expect.ll"]],
+    ["tests/cases/panics_expect.ts", ["panics_expect.ll"]],
+    ["tests/cases/res_unwrap.ts", ["res_unwrap.ll"]],
+    ["tests/cases/res_void.ts", ["res_void.ll"]],
+    // a wasm32 program, compared only under --no-sidecars
+    ["tests/link/ffi_handle_owned/main.ts", ["main.ll"]],
+  ]
+    .flatMap(([program, files]) =>
+      files.map((file) => ({
+        program,
+        file,
+        changelog: FAILURE_EXPECT,
+        why: "an `expect` on an Err calls `nish_panic_chain` with its message and the error (the text, or the error object and the Failure tag) in place of `nish_panic` with the message alone, so the declaration and each Err arm's lines move",
+      }))
+    )
+    .concat(
+      [
+        ["tests/cases/res_expect_chain.ts", ["res_expect_chain.h", "res_expect_chain.ll"]],
+        ["docs/cookbook/err-expect-chain.ts", ["err-expect-chain.h", "err-expect-chain.ll"]],
+      ].flatMap(([program, files]) =>
+        files.map((file) => ({
+          program,
+          file,
+          changelog: FAILURE_EXPECT,
+          why: "a program new with this change; the reference builds it against its own std/, whose `Failure<C>` lacks the code's text and code type fields and whose `PublicFailure` is not declared, and lowers its `expect` to `nish_panic` with the message alone, so the struct lines and every Err arm differ",
+        }))
+      )
+    )
+
+/** The changelog words of WP67 S2, the class tag, context, timestamp and chain queries. */
+const FAILURE_QUERIES = "the class tag, context, timestamp and chain queries"
+const failureQueries = () =>
+  [
+    "tests/cases/failure_context_fields.ts",
+    "tests/cases/failure_query_find_cause.ts",
+    "tests/cases/failure_query_generic.ts",
+    "tests/cases/failure_query_has_code.ts",
+    "tests/cases/failure_query_chain_limit.ts",
+    "tests/cases/failure_query_has_code_enum.ts",
+    "tests/cases/failure_time_stamp.ts",
+    "docs/cookbook/err-failure-find-cause.ts",
+    "tests/link/failure_find_cause_code_type/main.ts",
+    "tests/link/failure_time_caps/main.ts",
+    "tests/link/failure_context_caps/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: FAILURE_QUERIES,
+    why: "the program names the Error base, `Failure`, `withContext`, `withTime`, `hasCode` or `findCause`, which are new in this release, so the reference refuses it",
+  }))
+    .concat(
+      [
+        ["bench/std-failure.ts", ["std-failure.h", "std-failure.ll"]],
+        ["docs/cookbook/err-error-base.ts", ["err-error-base.h", "err-error-base.ll"]],
+        ["docs/cookbook/err-failure-context.ts", ["err-failure-context.h", "err-failure-context.ll"]],
+        ["tests/cases/error_base_cause_string.ts", ["error_base_cause_string.h", "error_base_cause_string.ll"]],
+        ["tests/cases/error_base_emit_ts.ts", ["error_base_emit_ts.h", "error_base_emit_ts.ll"]],
+        ["tests/cases/error_base_implements.ts", ["error_base_implements.h", "error_base_implements.ll"]],
+        ["tests/cases/error_base_new.ts", ["error_base_new.h", "error_base_new.ll"]],
+        ["tests/cases/error_base_new_cause.ts", ["error_base_new_cause.h", "error_base_new_cause.ll"]],
+        ["tests/cases/error_base_widen.ts", ["error_base_widen.h", "error_base_widen.ll"]],
+        ["tests/cases/error_tag_class.ts", ["error_tag_class.h", "error_tag_class.ll"]],
+        ["tests/cases/error_tag_failure.ts", ["error_tag_failure.h", "error_tag_failure.ll"]],
+        ["tests/cases/error_tag_prefixes.ts", ["error_tag_prefixes.h", "error_tag_prefixes.ll"]],
+        ["tests/cases/failure_core_from_class.ts", ["failure_core_from_class.h", "failure_core_from_class.ll"]],
+        ["tests/cases/failure_core_from_enum.ts", ["failure_core_from_enum.h", "failure_core_from_enum.ll"]],
+        ["tests/cases/failure_core_from_failure.ts", ["failure_core_from_failure.h", "failure_core_from_failure.ll"]],
+        ["tests/cases/failure_core_from_string.ts", ["failure_core_from_string.h", "failure_core_from_string.ll"]],
+        ["tests/cases/failure_core_generic.ts", ["failure_core_generic.h", "failure_core_generic.ll"]],
+        ["tests/cases/failure_core_generic_from.ts", ["failure_core_generic_from.h", "failure_core_generic_from.ll"]],
+        ["tests/cases/failure_core_generic_wrap.ts", ["failure_core_generic_wrap.h", "failure_core_generic_wrap.ll"]],
+        ["tests/cases/failure_core_internal.ts", ["failure_core_internal.h", "failure_core_internal.ll"]],
+        ["tests/cases/failure_core_location.ts", ["failure_core_location.h", "failure_core_location.ll"]],
+        ["tests/cases/failure_core_own_code.ts", ["failure_core_own_code.h", "failure_core_own_code.ll"]],
+        ["tests/cases/failure_core_public.ts", ["failure_core_public.h", "failure_core_public.ll"]],
+        ["tests/cases/failure_core_wrap.ts", ["failure_core_wrap.h", "failure_core_wrap.ll"]],
+        ["tests/cases/res_context_class.ts", ["res_context_class.h", "res_context_class.ll"]],
+        ["tests/cases/res_context_code.ts", ["res_context_code.h", "res_context_code.ll"]],
+        ["tests/cases/res_context_enum.ts", ["res_context_enum.h", "res_context_enum.ll"]],
+        ["tests/cases/res_context_failure.ts", ["res_context_failure.h", "res_context_failure.ll"]],
+        ["tests/cases/res_context_generic_void.ts", ["res_context_generic_void.h", "res_context_generic_void.ll"]],
+        ["tests/cases/res_context_ok.ts", ["res_context_ok.h", "res_context_ok.ll"]],
+        ["tests/cases/res_context_string.ts", ["res_context_string.h", "res_context_string.ll"]],
+        ["tests/link/error_cross_module/main.ts", ["db.ll", "main.h", "main.ll"]],
+      ].flatMap(([program, files]) =>
+        files.map((file) => ({
+          program,
+          file,
+          changelog: FAILURE_QUERIES,
+          why: file.endsWith(".h")
+            ? "the header lays out `Failure<C>` with its two new fields, the code's text and its code type, and declares the `Failure<string>` struct, so every error struct's lines after them move"
+            : "an error class's `name` is now its class tag, a linkonce_odr `@.errname.<Class>` constant in place of a private string, and `Failure<C>` gains two `i8*` fields, the code's text and its code type, so the strings renumber and the struct and its field indices move",
+        }))
+      )
+    )
+    .concat(
+      ["tests/link/error_tag_assign/main.ts", "tests/link/error_tag_generic/main.ts", "tests/link/error_tag_init/main.ts"].map(
+        (program) => ({
+          program,
+          file: "exit",
+          changelog: FAILURE_QUERIES,
+          why: "an error class's `name` is now its class tag, initialised where it is declared to the class's own name and assigned nowhere else, and only `Failure<C>` may be a generic error class, so the candidate refuses what the reference compiled",
+        })
+      )
+    )
+
 /** The changelog words of entropy-result's builtin-result stage, a `crypto.getRandomValues` that answers a `Result`. */
 const ENTROPY_RESULT = "getRandomValues returns a Result instead of exiting"
 const entropyResult = () =>
@@ -16776,10 +16904,25 @@ const DECLARED = [
   ...typedBuffers(),
   ...failureCore(),
   ...failureCoreExitFacts(),
+  ...failureQueries(),
+  ...failureRender(),
+  ...failureExpect(),
   ...targetFiles(),
   ...exportedBindings(),
   ...entropyResult(),
   ...temporalGlobal(),
+  {
+    program: "tests/cases/cg_sec_element_store_moves.ts",
+    file: "cg_sec_element_store_moves.ll",
+    changelog: "store into an inline element where the right side left it",
+    why: "a store into a field of an inline array element takes the element's address again after a right side that may resize the array, and skips the store when the element left it, so retake.store and retake.done blocks join each such store (CG-14)",
+  },
+  {
+    program: "tests/link/reject_element_store_moves/main.ts",
+    file: "exit",
+    changelog: "store into an inline element where the right side left it",
+    why: "a field store whose right side visibly pushes to, pops or splices the receiver's array is refused with NL2848, which the reference compiled (CG-14)",
+  },
   {
     program: "tests/cases/net_window_guarded_len.ts",
     file: "exit",

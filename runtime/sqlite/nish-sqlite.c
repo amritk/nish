@@ -257,8 +257,9 @@ typedef struct nishsqlite_conn {
  * view a `withRecord` call reads, and the table lengths the lend hid. While
  * `nishsqlite_lending` is set the thread's three tables read as empty, so
  * every handle lookup answers NULL and every call that names a handle answers
- * SQLITE_MISUSE, with no check on any call's path; `nishsqlite_open` checks
- * the flag, the one entry point that names no handle. */
+ * SQLITE_MISUSE, with no check on any call's path (the lend clears the
+ * cursor lookup's cached pair, which would answer past them); `nishsqlite_open`
+ * checks the flag, the one entry point that names no handle. */
 static NISH_TLS nish_array nishsqlite_window;
 static NISH_TLS int32_t nishsqlite_lending;
 static NISH_TLS int32_t nishsqlite_lend_rc;
@@ -728,8 +729,28 @@ static void cursor_free(nishsqlite_cursor *cur) {
   sqlite3_free(cur);
 }
 
+/* The handle `cursor_of` last found and its cursor, so a run of calls on one
+ * cursor makes one compare and one load before its work. A handle's
+ * generation is never reused (`slot_give`), so the pair stays true until its
+ * slot is given back, and every place that gives a cursor slot back clears
+ * it first (`cursor_forget`), as does a lend, which hides the slots. It
+ * holds only the adapter's own handle and object, never a row or a
+ * position: a read's end frees its cursors and so clears it. It is the
+ * thread's own, like the tables, so a handle from another thread still
+ * names nothing here. While it holds no cursor the
+ * handle is 0, which no live cursor has and whose cursor is NULL, so the
+ * compare alone refuses 0. */
+static NISH_TLS int32_t nishsqlite_last_h;
+static NISH_TLS nishsqlite_cursor *nishsqlite_last_cur;
+
+static inline void cursor_forget(void) {
+  nishsqlite_last_h = 0;
+  nishsqlite_last_cur = NULL;
+}
+
 static void cursors_invalidate(nishsqlite_conn *c) {
   if (c->ncursors == 0) return;
+  cursor_forget();
   sqlite3_mutex *mx = sqlite3_db_mutex(c->db);
   sqlite3_mutex_enter(mx);
   nishsqlite_table *t = &nishsqlite_cursors;
@@ -746,10 +767,20 @@ static void cursors_invalidate(nishsqlite_conn *c) {
 /* The cursor `h` names, or NULL: the one check a cursor call makes. A cursor
  * whose read has ended, by whatever route, is already gone from its slot,
  * because every route invalidates the connection's cursors as it ends the read
- * (`nishsqlite_rolled_back`), so a live slot is a cursor inside its read. */
-static inline nishsqlite_cursor *cursor_of(int32_t h) {
+ * (`nishsqlite_rolled_back`), so a live slot is a cursor inside its read. The
+ * handle used last is answered from the cache; any other goes through its
+ * slot, and a live one becomes the cached pair. */
+static __attribute__((noinline)) nishsqlite_cursor *cursor_lookup(int32_t h) {
   nishsqlite_slot *s = slot_of(&nishsqlite_cursors, h);
-  return s ? s->p : NULL;
+  if (s == NULL) return NULL;
+  nishsqlite_last_h = h;
+  nishsqlite_last_cur = s->p;
+  return s->p;
+}
+
+static inline nishsqlite_cursor *cursor_of(int32_t h) {
+  if (__builtin_expect(h == nishsqlite_last_h, 1)) return nishsqlite_last_cur;
+  return cursor_lookup(h);
 }
 
 /* Runs the adapter's own SQL, which the authorizer lets through unwatched. */
@@ -1109,6 +1140,7 @@ static int32_t unlocked_cursor_open(int32_t h, const char *name, const char *col
 static int32_t unlocked_cursor_close(nishsqlite_cursor *cur, int32_t h) {
   if (cur == NULL) return SQLITE_MISUSE;
   cur->conn->ncursors--;
+  cursor_forget();
   cursor_free(cur);
   slot_give(&nishsqlite_cursors, h);
   return SQLITE_OK;
@@ -1459,10 +1491,32 @@ static int64_t unlocked_cursor_rowid(nishsqlite_cursor *cur) {
    * integer's being one byte. Any other record takes the walk below. */
   if (!cur->unpacked) {
     if (sqlite3BtreeCursorHasMoved(cur->bt)) return 0;
-    u32 sz = 0;
+    /* The common record first, read in place: all on its page, a one-byte
+     * header, and a rowid of serial type 1 to 6, which is the last
+     * `sqlite3SmallTypeSizes[t]` bytes, big-endian and signed. Eight bytes
+     * ending at the record's end are inside it when it is that long, so one
+     * load, a byte swap and a shift read it; a shorter record has its bytes
+     * gathered. Types 8 and 9, a longer header and a record that leaves its
+     * page take the read below. */
+    u32 sz = sqlite3BtreePayloadSize(cur->bt), amt = 0;
+    const u8 *a = sqlite3BtreePayloadFetch(cur->bt, &amt);
+    if (amt >= sz && sz >= 3 && a[0] < 0x80 && a[0] >= 3 && a[0] <= sz) {
+      u32 t = a[a[0] - 1];
+      if (t - 1 < 6 && sz >= a[0] + sqlite3SmallTypeSizes[t]) {
+        u32 shift = 64 - 8 * (u32)sqlite3SmallTypeSizes[t];
+        uint64_t v = 0;
+        if (sz >= 8) {
+          memcpy(&v, a + sz - 8, 8);
+          v = __builtin_bswap64(v); /* the runtime is little-endian (readRow, below) */
+        } else {
+          for (u32 i = sz - sqlite3SmallTypeSizes[t]; i < sz; i++) v = v << 8 | a[i];
+        }
+        return (int64_t)(v << shift) >> shift;
+      }
+    }
     const void *p = NULL;
     if (record_of(cur, &sz, &p) != SQLITE_OK) return 0;
-    const u8 *a = p;
+    a = p;
     u32 hdr = 0;
     if (sz >= 3) getVarint32NR(a, hdr);
     if (hdr >= 3 && hdr <= sz) {
@@ -1830,6 +1884,10 @@ nish_array *nishsqlite_cursor_lend(int32_t h) {
   nishsqlite_hidden[1] = nishsqlite_stmts.len;
   nishsqlite_hidden[2] = nishsqlite_cursors.len;
   nishsqlite_dbs.len = nishsqlite_stmts.len = nishsqlite_cursors.len = 0;
+  /* The cached pair names the lent cursor (this lookup filled it) and would
+   * answer it past the hidden tables; with the tables empty no lookup fills it
+   * again until the give-back. */
+  cursor_forget();
   return &nishsqlite_window;
 }
 
