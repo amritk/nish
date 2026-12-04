@@ -9632,8 +9632,10 @@ path or resize the array, and a path fact ends at:
     `push` or `pop` the array or store a new value in the field, and a `pop`
     through a second holder of the same array is a call too
     (`arr_path_callee_pop`, `arr_path_callee_string`, `arr_path_alias_shrink`).
-    `charCodeAt` and the builtin `toI32` call nothing, as they do for a
-    local; what else a call may do is its summary, below.
+    `charCodeAt` and the builtin `toI32`, `toI64`, `toU32` and `toU64` call
+    nothing, as they do for a local (`std_bytes_write_window_proved`: a
+    `toU32` argument keeps the length its window is proven by); what else a
+    call may do is its summary, below.
 
 A path is never built through a link whose **declared** type is nullable —
 the root's included — whatever a guard narrowed it to, and neither is one
@@ -17427,7 +17429,11 @@ call's is
   never proven (`window_kept_field`), and neither is one a statement or a
   later argument between the test and the call shortens or rebinds
   (`window_kept_pop`, `window_kept_alias_call`, `window_kept_later_argument`,
-  `window_kept_rebound`; `window_kept_control` is each with nothing between). The guard's `panic` stays listed
+  `window_kept_rebound`; `window_kept_control` is each with nothing between).
+  A builtin `toI32`, `toI64`, `toU32` or `toU64` argument does neither:
+  `setU32LE(b, 0, toU32(v))` behind `b.length >= 4` is proven
+  (`std_bytes_write_window_proved`; `std_bytes_write_window_unproven` keeps
+  offset 1 refused). The guard's `panic` stays listed
   at its own line; a call no longer reaches it, so the site at the call is the
   only one the caller answers for.
 
