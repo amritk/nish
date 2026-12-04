@@ -52,6 +52,7 @@ const SEPARATE: f64 = 0.12
 const WALL: f64 = 6
 const MARGIN: f64 = 2
 const VMIN: f64 = 1.5
+const SWARM_VMIN: f64 = 1.5 [exported]
 const VMAX: f64 = 4
 const SWARM_DT: f64 = 0.008333334 [exported]
 const SWARM_HZ: f64 = 120 [exported]

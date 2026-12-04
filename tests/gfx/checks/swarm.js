@@ -3,7 +3,9 @@
 // The demo is drawn natively offscreen at 320x180 at a fixed --time, and its
 // readback, averaged into a 16 by 9 grid that the program prints with --grid,
 // is matched against tests/gfx/grids/swarm-riso.txt; a build with one ink
-// changed must miss it. The hash the demo prints after the run must equal
+// changed must miss it, and so must one with any of the frame's four
+// readings of the flock taken out: the speed tint, the speed stretch, the
+// streaks and the density fade. The hash the demo prints after the run must equal
 // the one bench/gfx-swarm/main.ts prints for the same count and steps, a
 // lane at a time on one thread, in every one of the demo's four step modes.
 // Before any of that, with no GPU: the bench answers that hash in all four
@@ -95,6 +97,25 @@ const BAD_FLAGS = [
 
 // One ink changed: the rose's red, the first of inkOf's nine channels.
 const INK_MUTANT = ["    case 0:\n      return 1.0\n", "    case 0:\n      return 0.1\n"]
+
+// Each of the frame's readings of the flock taken out, one at a time: the
+// tint pinned to the heading's ink, the cut-out pinned to its rest size, no
+// streak drawn, and every cell read as crowded.
+const READING_MUTANTS = [
+  [
+    "its speed tint pinned to the heading's ink",
+    ["      const over: f64 = fast * FAST_INK\n", "      const over: f64 = fast * 0.0\n"],
+  ],
+  [
+    "its speed stretch pinned to the rest size",
+    ["      const stretch: f64 = fast * STRETCH\n", "      const stretch: f64 = fast * 0.0\n"],
+  ],
+  ["no streaks", ["      if (k % 3 === 0 && fast > 0.0) {\n", "      if (k % 3 === 0 && fast > 2.0) {\n"]],
+  [
+    "every density cell read as crowded",
+    ["  return ratio >= 1.0 ? 1.0 : ratio\n", "  return ratio >= 1.0 ? 1.0 : 1.0\n"],
+  ],
+]
 
 // A frame that allocates: a string built into the frame's scope each draw.
 const FRAME_ALLOC = [
@@ -336,8 +357,8 @@ export default (harness) => {
   )
   const firstSwarm = first.status === 0 ? swarmOf(first) : null
   check(
-    "gfx: examples/gfx/demos/swarm.ts steps 100000 boids and draws a stride sample of GFX_MAX_SPRITES 16384 of them a frame (drawn 16384)",
-    firstSwarm?.count === "100000" && firstSwarm?.drawn === "16384",
+    "gfx: examples/gfx/demos/swarm.ts steps 100000 boids and draws a stride sample of BODY_MAX 12288 of them a frame (drawn 12288), leaving the rest of GFX_MAX_SPRITES to their streaks",
+    firstSwarm?.count === "100000" && firstSwarm?.drawn === "12288",
     shown(first)
   )
   const undrawn = spawnSync(exe, [...HASH_RUN, "--no-draw"], { encoding: "utf8", timeout: 120000 })
@@ -361,6 +382,23 @@ export default (harness) => {
       gridDifference(want, gridOfRun(mutantRan), TOLERANCE) !== null,
     applied ? shown(mutantRan ?? mutantBuilt) : "the ink mutation's text is not in swarm.ts exactly once"
   )
+  READING_MUTANTS.forEach(([name, edit], n) => {
+    const dir = path.join(buildDir, `swarm-reading-${n}`)
+    const editApplied = mutate(root, dir, "swarm.ts", [edit])
+    const readingExe = path.join(buildDir, `swarm-reading-${n}-exe`)
+    const readingBuilt = editApplied ? link(nish, root, prefix, path.join(dir, "swarm.ts"), readingExe) : null
+    const readingRan =
+      readingBuilt?.status === 0 ? spawnSync(readingExe, RUN, { encoding: "utf8", timeout: 300000 }) : null
+    check(
+      `gfx: examples/gfx/demos/swarm.ts with ${name} misses tests/gfx/grids/swarm-riso.txt`,
+      readingRan?.status === 0 &&
+        want !== null &&
+        gridDifference(want, gridOfRun(readingRan), TOLERANCE) !== null,
+      editApplied
+        ? shown(readingRan ?? readingBuilt)
+        : `the mutation for ${name} is not in swarm.ts exactly once`
+    )
+  })
 
   // Every step mode answers the bench's scalar one-thread hash.
   for (const [name, flags] of MODES) {

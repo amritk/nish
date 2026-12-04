@@ -990,8 +990,16 @@ every boid.
   `SpriteBatch` and one instanced draw, each boid at its place between the
   last two steps, turned to its heading and inked by it among the riso
   chain's three spot inks. A batch holds `GFX_MAX_SPRITES` sprites, so a
-  frame draws `min(count, GFX_MAX_SPRITES)` boids spread evenly over the
-  ids, the same boids every frame; the step moves all of them. The drawn
+  frame draws `min(count, BODY_MAX)` boids (12288) spread evenly over the
+  ids, the same boids every frame; the step moves all of them.
+- **The readings.** Speed above the flock's floor (`SWARM_VMIN`), as the
+  square root of its share of `SPEED_SPAN`, stretches a boid (up to twice
+  as long, a third thinner) and inks it toward a deep blue. Every third
+  fast boid trails a streak behind it, drawn before its body, so streaks
+  take at most 4096 of the cap's 16384 beside 12288 bodies. A 32 by 32
+  density grid, counted each frame from the drawn boids into module
+  storage, fades a boid in a cell under twice the mean toward the paper.
+  The camera covers the frame: the world square fills its longer side. The drawn
   count is one constant, set in `main` after the flags are read: 0 under
   `--no-draw`, which steps the boids and draws none. The HUD shows it as
   `DRAWN D OF N`, a line `hudCount` adds to the HUD of a demo that calls
@@ -1014,8 +1022,10 @@ every boid.
 - **The checks.** `tests/gfx/checks/swarm.js`: 100000 boids at 320x180 and
   `--time 4`, read back as a 16 by 9 grid and matched within 3 a channel
   against `tests/gfx/grids/swarm-riso.txt`, against a build with one ink
-  changed, which must miss it; the hash of 2000 boids after 120 steps in
-  each of the four modes against the bench's; the drawn count, 16384 of
+  changed, which must miss it, and against four builds that each remove
+  a reading (the speed tint, the stretch, the streaks, the density fade),
+  which must each miss it; the hash of 2000 boids after 120 steps in
+  each of the four modes against the bench's; the drawn count, 12288 of
   100000 and 0 under `--no-draw`; and 300 live frames of 20000 boids, which
   must leave no arena bytes behind and hold at most 48 a draw, against a
   build whose frame keeps a string, which must hold more. With no GPU,
@@ -1027,6 +1037,15 @@ every boid.
   siblings. A SIMD lane-mask edit, a parallel-unpack edit and a one-op
   edit to step.c's `steer` must each change the hash. The hash leaves out
   the positions before the last step (OX, OY), which step.c does not keep.
+
+Open items:
+
+- **A streak for every boid.** The cap of 16384 sprites a batch leaves
+  room for one streak to three bodies. Once S15a's instancing lifts the
+  cap, every fast boid trails one and every boid is drawn.
+- **The density grid's cost.** It is counted on the calling thread from
+  the drawn sample, 12288 boids a frame; at 100000 drawn it would want the
+  step's parallel pass.
 
 ## Stages
 

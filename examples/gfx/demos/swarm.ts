@@ -6,10 +6,16 @@
 //
 // A frame draws the boids in one SpriteBatch, one texture and so one
 // instanced draw, each at its place between the last two steps (`alpha`),
-// turned to its heading and tinted by it among three spot inks. The batch
-// holds GFX_MAX_SPRITES sprites at most, so a frame draws
-// min(count, GFX_MAX_SPRITES) boids spread evenly over the ids, the same
-// boids every frame; the step moves all of them. The HUD (F1) is the
+// turned to its heading and tinted by it among three spot inks. A boid
+// faster than the flock's floor speed is stretched and inked over toward a
+// deep blue, so a surge through the flock reads as a dark streaking wave.
+// Every third fast boid trails a streak, as long as its speed, and a boid
+// in a sparse cell of a 32 by 32 density grid fades toward the paper, so
+// the crowd reads darker than its edges. The camera covers the frame: the
+// world square fills its longer side. The batch holds GFX_MAX_SPRITES
+// sprites at most, so a frame draws min(count, BODY_MAX) boids spread
+// evenly over the ids, the same boids every frame, and the streaks take
+// the rest of the cap; the step moves all of them. The HUD (F1) is the
 // batch's overlay, drawn over the styled scene. Tab steps the style.
 //
 //   --count N     boids, 1 to 1048576 (default 100000)
@@ -55,6 +61,7 @@ import { hudCount, hudDraw, hudInput, hudSetup } from "./hud.ts"
 import {
   SWARM_HZ,
   SWARM_MAX,
+  SWARM_VMIN,
   SwarmMode,
   swarmCount,
   swarmHash,
@@ -83,6 +90,40 @@ const CUT: i32 = 16
  */
 const BOID_LENGTH: f64 = 3.2
 const BOID_WIDTH: f64 = 1.6
+/**
+ * The speeds above SWARM_VMIN a gathered flock spreads over: at 120 steps
+ * nearly every boid is within 0.02 of it, by 3600 they reach about 0.4 past
+ * it, where a boid draws at its fastest.
+ */
+const SPEED_SPAN: f64 = 0.4
+/** How far a boid at its fastest stretches: its length grows by this share and its width shrinks by a third of it. */
+const STRETCH: f64 = 1.0
+/** How far a boid at its fastest is inked over in FAST_R, FAST_G and FAST_B, from 0 (its heading's ink) to 1. */
+const FAST_INK: f64 = 0.8
+/** The overprint ink a fast boid is drawn toward: a deep blue, darker than the three heading inks, so a surge reads as a dark wave. */
+const FAST_R: f64 = 0.16
+const FAST_G: f64 = 0.14
+const FAST_B: f64 = 0.52
+/**
+ * The bodies a frame draws at most: three quarters of GFX_MAX_SPRITES, so
+ * that every third body's streak (BODY_MAX / 3 of them, rounded up) fits in
+ * the rest.
+ */
+const BODY_MAX: i32 = (GFX_MAX_SPRITES / 4) * 3
+/** A streak's length behind its boid, in the boid's own (stretched) lengths. */
+const STREAK_LENGTH: f64 = 2.5
+/** A streak's width, in the boid's width. */
+const STREAK_WIDTH: f64 = 0.45
+/** A streak's alpha behind a boid at its fastest; a slower one's fades with it, and one at the floor speed draws none. */
+const STREAK_ALPHA: f64 = 0.55
+/** The density grid's cells a side: the world square cut into DENSITY_CELLS * DENSITY_CELLS cells. */
+const DENSITY_CELLS: i32 = 32
+/** A cell holding this many times the mean of the drawn boids inks its boids in full. */
+const DENSE_FULL: f64 = 2.0
+/** How much of its ink a boid alone in its cell keeps: the rest fades to the paper. */
+const SPARSE_INK: f64 = 0.3
+/** Each density cell's drawn boids this frame, row by row; filled before the boids are drawn. */
+const DENSITY = new Float64Array(1024) // DENSITY_CELLS * DENSITY_CELLS
 
 // [CFG_MODE] the step's SwarmMode, [CFG_DRAW] 1 to draw the boids,
 // [CFG_TEXTURE] the cut-out's texture, [CFG_DRAWN] the boids a frame draws.
@@ -184,6 +225,39 @@ const modeOf = (n: f64): SwarmMode => {
   return SwarmMode.SimdParallel
 }
 
+/**
+ * How fast boid `i` goes, from 0 at SWARM_VMIN (or at rest) to 1 at
+ * SPEED_SPAN past it and beyond, square-rooted so the first surge shows.
+ */
+const fastOf = (i: i32): f64 => {
+  const over: f64 = (Math.hypot(swarmVx(i), swarmVy(i)) - SWARM_VMIN) / SPEED_SPAN
+  if (over <= 0.0) {
+    return 0.0
+  }
+  return over >= 1.0 ? 1.0 : Math.sqrt(over)
+}
+
+/** The density cell, 0 to DENSITY_CELLS * DENSITY_CELLS - 1, of world point (`x`, `y`) in a world `side` wide. */
+const cellOf = (x: f64, y: f64, side: f64): i32 => {
+  const cells: f64 = toF64(DENSITY_CELLS)
+  const scale: f64 = side > 0.0 ? cells / side : 0.0
+  const cx: f64 = Math.min(Math.max(Math.floor(x * scale), 0.0), cells - 1.0)
+  const cy: f64 = Math.min(Math.max(Math.floor(y * scale), 0.0), cells - 1.0)
+  return toI32(cy * cells + cx)
+}
+
+/**
+ * How crowded cell `c` is, from 0 empty to 1 at DENSE_FULL times the mean of
+ * `drawn` boids spread over every cell.
+ */
+const denseOf = (c: i32, drawn: i32): f64 => {
+  const held: f64 = c >= 0 && c < DENSITY.length ? DENSITY[c] : 0.0
+  const mean: f64 = toF64(drawn) / toF64(DENSITY.length)
+  const full: f64 = mean * DENSE_FULL
+  const ratio: f64 = full > 0.0 ? held / full : 0.0
+  return ratio >= 1.0 ? 1.0 : ratio
+}
+
 /** The ink of a heading `h` in radians: one of `inkOf`'s rows, `channel` 0 to 2, the inks blended by nearness. */
 const ink = (h: f64, channel: i32): f64 => {
   let sum: f64 = 0.0
@@ -211,7 +285,9 @@ const frame = (alpha: f64): void => {
   const camera = new Camera2D(w, h)
   camera.x = side / 2.0
   camera.y = side / 2.0
-  camera.zoom = side > 0.0 ? Math.min(w, h) / side : 1.0
+  // Cover the frame: the world square fills the longer side, so a wide frame
+  // shows its middle band and no paper past its walls.
+  camera.zoom = side > 0.0 ? Math.max(w, h) / side : 1.0
   const batch = new SpriteBatch(camera)
   batch.clear(PAPER_R, PAPER_G, PAPER_B)
   const t: f64 = demoTime() < 0.0 ? alpha : 0.0
@@ -219,16 +295,66 @@ const frame = (alpha: f64): void => {
     const count: f64 = toF64(swarmCount())
     const drawn: i32 = toI32(CFG[CFG_DRAWN])
     const s = new Sprite(toI32(CFG[CFG_TEXTURE]), BOID_LENGTH, BOID_WIDTH)
+    // Each drawn boid's density cell counted first, so a boid's ink can
+    // read how crowded its cell is.
+    for (let c: i32 = 0; c < DENSITY.length; c++) {
+      DENSITY[c] = 0.0
+    }
+    for (let k: i32 = 0; k < drawn; k++) {
+      const i: i32 = toI32(Math.floor((toF64(k) * count) / toF64(drawn)))
+      const c: i32 = cellOf(swarmX(i, t), swarmY(i, t), side)
+      if (c >= 0 && c < DENSITY.length) {
+        DENSITY[c] = DENSITY[c] + 1.0
+      }
+    }
     for (let k: i32 = 0; k < drawn; k++) {
       // Spread evenly over the ids: the same boids every frame.
       const i: i32 = toI32(Math.floor((toF64(k) * count) / toF64(drawn)))
-      const heading: f64 = Math.atan2(swarmVy(i), swarmVx(i))
-      s.x = swarmX(i, t)
-      s.y = swarmY(i, t)
+      const vx: f64 = swarmVx(i)
+      const vy: f64 = swarmVy(i)
+      const heading: f64 = Math.atan2(vy, vx)
+      const x: f64 = swarmX(i, t)
+      const y: f64 = swarmY(i, t)
+      const fast: f64 = fastOf(i)
+      const over: f64 = fast * FAST_INK
+      const stretch: f64 = fast * STRETCH
+      const longer: f64 = 1.0 + stretch
+      // A third as much thinner as longer, so the cut-out keeps its weight.
+      const narrow: f64 = stretch / 3.0
+      const thinner: f64 = 1.0 - narrow
+      const length: f64 = BOID_LENGTH * longer
       s.rotation = heading
-      s.r = ink(heading, 0)
-      s.g = ink(heading, 1)
-      s.b = ink(heading, 2)
+      // Every third body trails a streak in the fast ink when it moves past
+      // the floor speed, drawn first so the body sits on it.
+      if (k % 3 === 0 && fast > 0.0) {
+        const tail: f64 = length * STREAK_LENGTH
+        const back: f64 = (length + tail) / 2.0
+        s.x = x - Math.cos(heading) * back
+        s.y = y - Math.sin(heading) * back
+        s.width = tail
+        s.height = BOID_WIDTH * STREAK_WIDTH
+        s.r = FAST_R
+        s.g = FAST_G
+        s.b = FAST_B
+        s.a = STREAK_ALPHA * fast
+        batch.draw(s)
+      }
+      // A boid in a sparse cell fades toward the paper, one in a crowd keeps
+      // its full ink.
+      const dense: f64 = denseOf(cellOf(x, y, side), drawn)
+      const sparse: f64 = 1.0 - SPARSE_INK
+      const inked: f64 = SPARSE_INK + sparse * dense
+      const r: f64 = ink(heading, 0) + (FAST_R - ink(heading, 0)) * over
+      const g: f64 = ink(heading, 1) + (FAST_G - ink(heading, 1)) * over
+      const b: f64 = ink(heading, 2) + (FAST_B - ink(heading, 2)) * over
+      s.x = x
+      s.y = y
+      s.width = length
+      s.height = BOID_WIDTH * thinner
+      s.r = PAPER_R + (r - PAPER_R) * inked
+      s.g = PAPER_G + (g - PAPER_G) * inked
+      s.b = PAPER_B + (b - PAPER_B) * inked
+      s.a = 1.0
       batch.draw(s)
     }
   }
@@ -327,7 +453,7 @@ export const main = (): i32 => {
   CFG[CFG_TEXTURE] = toF64(texture)
   swarmInit(count)
   // `--no-draw` draws no boids, so it reports none drawn.
-  const sample: i32 = swarmCount() < GFX_MAX_SPRITES ? swarmCount() : GFX_MAX_SPRITES
+  const sample: i32 = swarmCount() < BODY_MAX ? swarmCount() : BODY_MAX
   CFG[CFG_DRAWN] = CFG[CFG_DRAW] !== 0.0 ? toF64(sample) : 0.0
   demoDefaultStyle("riso")
   hudSetup(demoHud())

@@ -631,13 +631,18 @@ bench/gfx-swarm/main.ts prints a lane at a time on one thread, for 2000
 boids and 120 steps, drawing all 2000" holds the demo's 4 modes (scalar and
 SIMD, on one thread and on every core) to the same reference. "gfx:
 examples/gfx/demos/swarm.ts steps 100000 boids and draws a stride sample of
-GFX_MAX_SPRITES 16384 of them a frame (drawn 16384)" and "gfx:
+BODY_MAX 12288 of them a frame (drawn 12288), leaving the rest of
+GFX_MAX_SPRITES to their streaks" and "gfx:
 examples/gfx/demos/swarm.ts --no-draw steps 2000 boids and draws none of
 them (drawn 0)" hold its drawn count. "gfx: examples/gfx/demos/swarm.ts,
 100000 boids at 320x180 and --time 4, reads back as
 tests/gfx/grids/swarm-riso.txt, its --bench line naming style riso" pins its
 picture, and "gfx: examples/gfx/demos/swarm.ts with one ink changed misses
-tests/gfx/grids/swarm-riso.txt" its mutation.
+tests/gfx/grids/swarm-riso.txt" its mutation. "gfx:
+examples/gfx/demos/swarm.ts with its speed tint pinned to the heading's ink
+misses tests/gfx/grids/swarm-riso.txt", "… with its speed stretch pinned to
+the rest size …", "… with no streaks …" and "… with every density cell read
+as crowded …" each fail when one of the picture's four readings is removed.
 
 `tests/gfx/checks/perf.js` and `tests/gfx/checks/bench.js` add the checks
 the [performance layer](#nishgfxs-performance-layer-s9) section names: `gfx:

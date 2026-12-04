@@ -105,6 +105,8 @@ const SEPARATE: f64 = 0.12
 const WALL: f64 = 6.0
 const MARGIN: f64 = 2.0
 const VMIN: f64 = 1.5
+/** The slowest a moving boid goes: the step lifts a slower one to it. */
+export const SWARM_VMIN: f64 = VMIN
 const VMAX: f64 = 4.0
 /** The fixed step, 1/120 s. */
 export const SWARM_DT: f64 = 0.008333334
