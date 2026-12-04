@@ -2595,7 +2595,7 @@ export class Compilation {
           source,
           site,
           hops,
-          `\`${sig.sourceName}\` reaches the host's time zone database, which \`--deterministic\` refuses: its zone files differ between hosts`
+          `\`${sig.sourceName}\` reaches the host's time zone database, which \`--deterministic\` refuses, since its zone files differ between hosts`
         )
       ) {
         return

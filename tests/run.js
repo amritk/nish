@@ -1898,6 +1898,10 @@ const DEALT_SECTIONS = {
     name: "the file_ programs under --profile wasi",
     selected: !only || "file_".includes(only) || only.startsWith("file_") || "wasi".includes(only),
   },
+  temporalTzdata: {
+    name: "the --embed-tzdata section (WP64 S6)",
+    selected: selects("std_temporal_tzdata", "embed-tzdata", "wasi"),
+  },
   fnref: { name: "the fnref section", selected: selects("fnref", "fnref_debug_check") },
   netTlsTcp: { name: "the net_tls_tcp section", selected: selects("net_tls_tcp") },
   http2: { name: "the net_http2_cleartext section", selected: selects("net_http2_cleartext") },
@@ -4088,6 +4092,127 @@ if (dealtHere("fileWasi")) {
       `skipped: file_: no WASI sysroot${has("wasm-ld") ? "" : " and no wasm-ld"} (set WASI_SYSROOT): the wasi builds of the file-window cases are not run`
     )
   }
+}
+
+// ---- The embedded time zone database (WP64 S6) -----------------------------------
+//
+// `--embed-tzdata` compiles the IANA zones into the program in place of the
+// host's zone files. The program tests/link/std_temporal_tzdata_embedded runs
+// natively there; here the same source is built with `--profile wasi`, every
+// zone and only the named ones, run by examples/wasi-host.mjs, and held to
+// that native run's `expected.out`. The rest are native: a `--deterministic`
+// build with the flag runs, a zone the source never names misses under
+// `named` with a note naming the full flag, and a wasm32 build that reaches
+// the host's database at two sites is refused once.
+if (dealtHere("temporalTzdata")) {
+  const tzDir = path.join(buildDir, "temporal-tzdata")
+  fs.rmSync(tzDir, { recursive: true, force: true })
+  fs.mkdirSync(tzDir, { recursive: true })
+  const embedDir = path.join(linkDir, "std_temporal_tzdata_embedded")
+  const embedSource = path.join(embedDir, "main.ts")
+  const embedWant = fs.readFileSync(path.join(embedDir, "expected.out"), "utf8")
+  if (WASI_SYSROOT && has("wasm-ld")) {
+    for (const flag of ["--embed-tzdata", "--embed-tzdata=named"]) {
+      const out = path.join(tzDir, flag.endsWith("named") ? "named" : "all")
+      const module = `${out}.wasm`
+      const built = spawnNish([embedSource, "-o", out + path.sep, "--link", module, "--profile", "wasi", flag], {
+        cwd: root,
+        encoding: "utf8",
+      })
+      const ran =
+        built.status === 0
+          ? spawnSync("node", ["--no-warnings", "examples/wasi-host.mjs", module], {
+              cwd: root,
+              encoding: "utf8",
+              timeout: 60000,
+            })
+          : built
+      check(
+        `std_temporal_tzdata: the \`--profile wasi ${flag}\` build (sysroot ${WASI_SYSROOT}) resolves IANA zones and prints the native run's lines`,
+        ran.status === 0 && ran.stdout === embedWant,
+        shown(ran)
+      )
+    }
+  } else {
+    skip(
+      `skipped: std_temporal_tzdata: no WASI sysroot${has("wasm-ld") ? "" : " and no wasm-ld"} (set WASI_SYSROOT): the wasi builds with --embed-tzdata are not run`
+    )
+  }
+  const detDir = path.join(tzDir, "deterministic")
+  const detBuilt = spawnNish(
+    [embedSource, "-o", detDir + path.sep, "--link", path.join(detDir, "app"), "--deterministic", "--embed-tzdata=named"],
+    { cwd: root, encoding: "utf8" }
+  )
+  const detRan = detBuilt.status === 0 ? spawnSync(path.join(detDir, "app"), [], { encoding: "utf8" }) : detBuilt
+  check(
+    "std_temporal_tzdata: a `--deterministic --embed-tzdata=named` build compiles and prints the zones its source names",
+    detRan.status === 0 && detRan.stdout === embedWant,
+    shown(detRan)
+  )
+  // A zone built at run time is not quoted, so `named` leaves it out.
+  const missSource = path.join(tzDir, "miss.ts")
+  fs.writeFileSync(
+    missSource,
+    [
+      'import { instantFrom } from "nish/temporal"',
+      "",
+      "export const main = (): void => {",
+      '  const city = "Tokyo"',
+      '  console.log(instantFrom("2024-01-01T00:00:00Z").toZonedDateTimeISO("Asia/" + city).toString())',
+      "}",
+      "",
+    ].join("\n")
+  )
+  for (const flag of ["--embed-tzdata", "--embed-tzdata=named"]) {
+    const out = path.join(tzDir, flag.endsWith("named") ? "miss-named" : "miss-all")
+    const built = spawnNish([missSource, "-o", out + path.sep, "--link", path.join(out, "app"), flag], {
+      cwd: root,
+      encoding: "utf8",
+    })
+    const ran = built.status === 0 ? spawnSync(path.join(out, "app"), [], { encoding: "utf8" }) : built
+    if (flag.endsWith("named")) {
+      check(
+        "std_temporal_tzdata: under `--embed-tzdata=named` a zone the source never names misses, and the RangeError names `--embed-tzdata`",
+        built.status === 0 &&
+          ran.status !== 0 &&
+          ran.stderr.includes(
+            '"Asia/Tokyo" is not a time zone (this build embeds only the zones its source names: build with --embed-tzdata for every zone)'
+          ),
+        shown(ran)
+      )
+    } else {
+      check(
+        "std_temporal_tzdata: under `--embed-tzdata` the same zone, built at run time, resolves",
+        ran.status === 0 && ran.stdout === "2024-01-01T09:00:00+09:00[Asia/Tokyo]\n",
+        shown(ran)
+      )
+    }
+  }
+  // Two sites reach the host's database: one refusal names the flag.
+  const twiceSource = path.join(tzDir, "twice.ts")
+  fs.writeFileSync(
+    twiceSource,
+    [
+      'import { instantFrom, zonedDateTimeFrom } from "nish/temporal"',
+      "",
+      "export const main = (): void => {",
+      '  console.log(zonedDateTimeFrom("2024-03-10T12:00:00-04:00[America/New_York]").toString())',
+      '  console.log(instantFrom("2024-01-01T00:00:00Z").toZonedDateTimeISO("Europe/Paris").toString())',
+      "}",
+      "",
+    ].join("\n")
+  )
+  const twiceDir = path.join(tzDir, "twice")
+  const twice = spawnNish(
+    [twiceSource, "-o", twiceDir + path.sep, "--link", path.join(twiceDir, "app"), "--target", "wasm32", "--json"],
+    { cwd: root, encoding: "utf8" }
+  )
+  const twiceCodes = twice.stdout.split("\n").filter((line) => line.includes('"severity":"error"'))
+  check(
+    "std_temporal_tzdata: a wasm32 build that reaches the host's database at two sites is refused once, with NL2851",
+    twice.status === 1 && twiceCodes.length === 1 && twiceCodes[0].includes('"code":"NL2851"'),
+    shown(twice)
+  )
 }
 
 // WP44 §9 Q7: the checker refuses the four file builtins on a wasm32 target
