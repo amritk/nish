@@ -1,0 +1,6 @@
+NOT_FOUND: outer (tests/cases/err_chain_generic.ts:13:13)
+caused by: NOT_FOUND: gone (tests/cases/err_chain_generic.ts:13:13)
+text
+NOT_FOUND
+2 1
+{"code":"INTERNAL","message":"An unexpected error occurred"} true

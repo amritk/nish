@@ -14,7 +14,7 @@ declare void @nish_arena_release(i64 noundef) #0
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #0
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #0
 declare noundef double @nish_parse_number(i8* noundef nonnull readonly align 8 nocapture, i32 noundef) #0
-declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #3
+declare void @nish_panic_chain(i8* noundef nonnull readonly align 8 nocapture, i8* readonly nocapture, i8* readonly nocapture, i8* readonly nocapture) #3
 declare i32 @llvm.fptosi.sat.i32.f64(double) #4
 
 define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #5 {
@@ -97,14 +97,16 @@ res.end:
   br i1 %9, label %res.ok.1, label %res.panic
 
 res.panic:
-  call void @nish_panic(i8* bitcast ({ i64, [15 x i8] }* @.str.3 to i8*))
+  %10 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %7, i32 0, i32 2
+  %11 = load i8*, i8** %10, align 8
+  call void @nish_panic_chain(i8* bitcast ({ i64, [15 x i8] }* @.str.3 to i8*), i8* %11, i8* null, i8* null)
   unreachable
 
 res.ok.1:
-  %10 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %7, i32 0, i32 1
-  %11 = load i32, i32* %10, align 4
-  %12 = call i8* @nish_str_from_i32(i32 %11)
-  call void @nish_print(i8* %12)
+  %12 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %7, i32 0, i32 1
+  %13 = load i32, i32* %12, align 4
+  %14 = call i8* @nish_str_from_i32(i32 %13)
+  call void @nish_print(i8* %14)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }

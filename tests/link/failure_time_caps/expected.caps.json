@@ -1,0 +1,155 @@
+{
+  "version": 1,
+  "entry": "main.ts",
+  "deterministic": false,
+  "capabilities": ["clock"],
+  "packages": [
+    {
+      "name": "<root>",
+      "capabilities": ["clock"],
+      "modules": [
+        {
+          "path": "main.ts",
+          "capabilities": ["clock"],
+          "functions": [
+            {
+              "name": "main",
+              "exported": true,
+              "capabilities": ["clock"],
+              "witnesses": {
+                "clock": [
+                  { "function": "main", "at": "main.ts:7:19", "calls": "stamp" },
+                  { "function": "stamp", "at": "stamp.ts:7:65", "calls": "failureWithTime<AppCode>" },
+                  { "function": "failureWithTime<AppCode>", "at": "std/failure.ts:480:85", "calls": "Date.now" }
+                ]
+              },
+              "panics": []
+            }
+          ]
+        },
+        {
+          "path": "stamp.ts",
+          "capabilities": ["clock"],
+          "functions": [
+            {
+              "name": "stamp",
+              "exported": true,
+              "capabilities": ["clock"],
+              "witnesses": {
+                "clock": [
+                  { "function": "stamp", "at": "stamp.ts:7:65", "calls": "failureWithTime<AppCode>" },
+                  { "function": "failureWithTime<AppCode>", "at": "std/failure.ts:480:85", "calls": "Date.now" }
+                ]
+              },
+              "panics": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "nish",
+      "capabilities": ["clock"],
+      "modules": [
+        {
+          "path": "std/failure.ts",
+          "capabilities": ["clock"],
+          "functions": [
+            {
+              "name": "Failure<AppCode>.constructor",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Failure<string>.constructor",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "FailureField.constructor",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "PublicFailure.constructor",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "failureErrorChain",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/failure.ts:799:27", "allowed": true }
+              ]
+            },
+            {
+              "name": "failureErrorText",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/failure.ts:834:7", "allowed": true },
+                { "kind": "oom", "at": "std/failure.ts:837:7", "allowed": true },
+                { "kind": "oom", "at": "std/failure.ts:837:18", "allowed": true },
+                { "kind": "oom", "at": "std/failure.ts:839:7", "allowed": true },
+                { "kind": "oom", "at": "std/failure.ts:839:18", "allowed": true },
+                { "kind": "oom", "at": "std/failure.ts:842:10", "allowed": true }
+              ]
+            },
+            {
+              "name": "failureHasCode",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/failure.ts:502:5", "allowed": true }
+              ]
+            },
+            {
+              "name": "failureNew<AppCode>",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/failure.ts:252:3", "allowed": true },
+                { "kind": "oom", "at": "std/failure.ts:252:56", "allowed": true }
+              ]
+            },
+            {
+              "name": "failureWithTime<AppCode>",
+              "exported": true,
+              "capabilities": ["clock"],
+              "witnesses": {
+                "clock": [
+                  { "function": "failureWithTime<AppCode>", "at": "std/failure.ts:480:85", "calls": "Date.now" }
+                ]
+              },
+              "panics": [
+                { "kind": "oom", "at": "std/failure.ts:480:3", "allowed": true }
+              ]
+            },
+            {
+              "name": "newError",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/failure.ts:208:74", "allowed": true }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+main.ts:19:7: error: Class `Plain` implements `Error` and `Named`, whose `name` is not `readonly`: an error class's `name` is its tag, so every interface it implements declares `readonly name`

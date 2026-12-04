@@ -841,6 +841,75 @@ __attribute__((noreturn)) void nish_panic(const nish_str *s) {
   exit(1);
 }
 
+/* `r.expect(message)` on an `Err` whose error has a text or is an `Error`
+   (WP67 S4, docs/wp67-error-causes.md §10): `message: <link 0>`, then one
+   `caused by: <link n>` line per further link, each rendered as
+   std/failure.ts's `renderLink` does, then `exit(1)`, the first panic only.
+   It writes in pieces from the stack and allocates nothing, so a panic under
+   memory pressure still says why. `text` is a `string` or enum error's text
+   (and `head` null); else `head` is the first `Error` link. A link's words
+   are its fields' pointers in declaration order (`Error`: name, message,
+   cause; `Failure` adds codeText at 3 and location at 5, std/failure.ts's
+   field order, which tests/cases/res_expect_chain pins). A link is a
+   `Failure` when its name field is `failure_tag`, `Failure`'s class tag.
+   A control byte or DEL prints as `\xHH`, and the walk stops at a link it
+   has seen or after 64 (std/failure.ts's CHAIN_LIMIT). */
+#define NISH_CHAIN_LIMIT 64
+static void nish_write_escaped(const void *str) {
+  const nish_str *s = (const nish_str *)str;
+  static const char hex[] = "0123456789abcdef";
+  uint64_t start = 0;
+  for (uint64_t i = 0; i < s->len; i++) {
+    unsigned char c = (unsigned char)s->data[i];
+    if (c >= 32 && c != 127) continue;
+    char esc[4] = {'\\', 'x', hex[c >> 4], hex[c & 15]};
+    nish_write_all(2, s->data + start, i - start);
+    nish_write_all(2, esc, 4);
+    start = i + 1;
+  }
+  nish_write_all(2, s->data + start, s->len - start);
+}
+__attribute__((noreturn)) void nish_panic_chain(const nish_str *msg, const nish_str *text,
+                                                const void *head, const void *failure_tag) {
+  nish_panic_claim();
+  nish_write(msg, 2, 0);
+  if (text) {
+    nish_write_all(2, ": ", 2);
+    nish_write_escaped(text);
+  }
+  const void *seen[NISH_CHAIN_LIMIT];
+  int32_t count = 0;
+  for (const void *const *link = (const void *const *)head; link;
+       link = (const void *const *)link[2]) {
+    _Bool visited = 0;
+    for (int32_t i = 0; i < count; i++) visited |= seen[i] == link;
+    if (visited || count >= NISH_CHAIN_LIMIT) {
+      nish_write_all(2, "\n(cause chain truncated)", 24);
+      break;
+    }
+    seen[count] = link;
+    if (count++ == 0) nish_write_all(2, ": ", 2);
+    else nish_write_all(2, "\ncaused by: ", 12);
+    if (link[0] == failure_tag) {
+      nish_write_escaped(link[3]);
+      nish_write_all(2, ": ", 2);
+      nish_write_escaped(link[1]);
+      nish_write_all(2, " (", 2);
+      nish_write_escaped(link[5]);
+      nish_write_all(2, ")", 1);
+    } else {
+      nish_write_escaped(link[0]);
+      nish_write_all(2, ": ", 2);
+      nish_write_escaped(link[1]);
+    }
+  }
+  nish_write_all(2, "\n", 1);
+#ifdef NISH_FUZZ_ABORT
+  abort();
+#endif
+  exit(1);
+}
+
 /* ---- Math.random: xorshift64*, seeded lazily from time and pid. The shifts
    and the multiplier are Marsaglia's and Vigna's published constants, which
    are public domain.
