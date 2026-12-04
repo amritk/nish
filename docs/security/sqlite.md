@@ -541,7 +541,15 @@ write transaction) byte for byte as the default does" pins the same rows from
 both builds, through a cursor opened in a read transaction (the shape it passes is
 kept) and in a write transaction (none is kept). That
 check fails when the cursor's encoding check asks `PRAGMA main.encoding`,
-which the opt-in compiles out. It saves 3,344 bytes of `.text` (0.3%) in
+which the opt-in compiles out. It builds with no compiler warning: "sqlite-link:
+under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, runtime/sqlite/ compiles with no
+compiler warning, and no opt-in link prints one" reads the stderr of the link
+that compiles `runtime/sqlite/` under the option, and fails on a
+`#define SQLITE_OMIT_UTF16 2` added to `nish-sqlite.c` under
+`#ifdef SQLITE_OMIT_UTF16` (`-Wmacro-redefined`). The compile turns on no
+warning group past clang's defaults (`-Wall` is not among its flags), so
+the check sees only those: an unused static
+function, which needs `-Wunused-function`, passes it unwarned. It saves 3,344 bytes of `.text` (0.3%) in
 `tests/link/std_sqlite` linked under `speed` and 2,192 (0.4%) under `size`.
 It can cost time on `insert`. Over five interleaved runs of
 `node bench/sqlite/run.mjs --no-rust --only lookup,feed,insert,insert-txn`
