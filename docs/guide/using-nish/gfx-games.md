@@ -25,6 +25,9 @@ is a whole game that uses the sprites, and
 runs a [`nish/page/game`](browser-games.md) game in a window with a frame of
 pixels.
 
+The [gfx demos gallery](https://nishlang.com/demos/) runs the `examples/gfx`
+demos in the browser, each with its WebAssembly size on its card.
+
 ## The loop
 
 A game is three hooks and an `App` that holds them. `step` runs at a fixed

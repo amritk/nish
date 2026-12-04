@@ -1,15 +1,18 @@
 // The game of examples/gfx/sprites.ts: its hooks and its atlas, apart from
 // the entry so tests/gfx/sprites-offscreen.ts can run the same game
 // offscreen. See sprites.ts for what it draws. Every export of a program is
-// the program's, so `step` and `draw` here are what the page calls, and no
-// export hands out an App, whose hooks are this program's own.
+// the program's, so `step` here is what the page calls, and no export hands
+// out an App, whose hooks are this program's own. The frame is `drawFrame`,
+// not `draw`, so an entry may export a `draw` of its own: sprites.ts's calls
+// it, and the gallery's (examples/gfx/demos/web/sprites.ts) draws the HUD
+// over `drawInto`.
 import { gfxAddTexture } from "nish/gfx/texture"
 import { Camera2D, SpriteBatch, TextureAtlas } from "nish/gfx/sprite"
 
 /** The scene's side in world units. */
 export const SIZE: i32 = 64
 
-// The step count, and the atlas's texture: storage, so `step` and `draw`
+// The step count, and the atlas's texture: storage, so `step` and `drawFrame`
 // read what `main` set however the runner calls them.
 const STATE = new Float64Array(2)
 // Typed constants: a bare literal handed to a method is a `number`.
@@ -30,14 +33,14 @@ export const step = (): void => {
  *
  * @param alpha how far the frame lies past the last step
  */
-export const draw = (alpha: f64): void => {
+export const drawFrame = (alpha: f64): void => {
   const batch = new SpriteBatch(new Camera2D(toF64(SIZE), toF64(SIZE)))
   drawInto(batch, alpha)
   batch.end()
 }
 
 /**
- * Draws the scene into `batch`, which the caller ends: what `draw` draws, for
+ * Draws the scene into `batch`, which the caller ends: what `drawFrame` draws, for
  * a caller that draws more over it, as examples/gfx/demos/sprites.ts's HUD does.
  *
  * @param batch the frame's batch, its camera `SIZE` units square

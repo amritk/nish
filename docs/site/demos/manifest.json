@@ -1,0 +1,92 @@
+{
+  "compiler": "nish 0.56.0",
+  "demos": [
+    {
+      "name": "raymarch",
+      "raw": 119661,
+      "gzip": 48304
+    },
+    {
+      "name": "diorama",
+      "raw": 137943,
+      "gzip": 53972
+    },
+    {
+      "name": "particles",
+      "raw": 118690,
+      "gzip": 47134
+    },
+    {
+      "name": "sprites",
+      "raw": 73624,
+      "gzip": 34823
+    },
+    {
+      "name": "styles",
+      "raw": 101153,
+      "gzip": 41907
+    }
+  ],
+  "inputs": {
+    "examples/gfx/demos/build.mjs": "1c6a256c9cbee6e14193c7b9a826566f4e7e07f0806816c3d936c8dbd3e8dafe",
+    "examples/gfx/demos/chain.ts": "d7c870d99105a990219ccb5ec40788ea718c1242a1ae12731a7f5c857a397d8b",
+    "examples/gfx/demos/diorama-run.ts": "99d2eb9186133502f881a8b912c7b6659dacd349bee5ea4f4c76f69a76bfa291",
+    "examples/gfx/demos/diorama-scene.ts": "e9157e8e99282613ca41740482896d1868c9410db882ad8e7ff615df431f758c",
+    "examples/gfx/demos/gallery-list.mjs": "987955b59fa2f55d85acc1b1029745c25c2ce09407f97777ba26168dac3da1ac",
+    "examples/gfx/demos/harness.ts": "ef97f7cd41b1cc1593956d3769712c103932eb22fda9f4474d12ef03c06b637c",
+    "examples/gfx/demos/hud.ts": "7b0602b56036593470b2594c792ebb023cbbc467094e4a2a102335f6893fdc2a",
+    "examples/gfx/demos/particles-kernel.ts": "d90c6b002f18447b50a32bd6029398808f8b3a089c242f29e4cc311f9aacfbfc",
+    "examples/gfx/demos/particles-run.ts": "7eeb557836bd71a3d6e14f5904fb65e9f60eeaeb5b2247e162fb9f952ab29988",
+    "examples/gfx/demos/raymarch-scene.ts": "c7f94585fc07756e55396f7d9a5b18628cfa8fe800b82cef664fe22231c354b1",
+    "examples/gfx/demos/style-state.ts": "5ba711d85b7509d5c35103ab2f3faf896ff6a4eb6bc0576ad6cce148c0760f8f",
+    "examples/gfx/demos/test-scene.ts": "aa872b5276f862c10d074594b4f978d15c809973de7fb972d395a1a99dba8ef2",
+    "examples/gfx/demos/web/diorama.ts": "1a7eaa11c048fc722896594ab258cf99e2f13bb2a747f07b80c7a444a41703f0",
+    "examples/gfx/demos/web/gallery.mjs": "78f97194f4c7aadb14dfcff625c344454429e4a94d524e854b0228d89c0cba1e",
+    "examples/gfx/demos/web/index.html": "99e499175b5bc2b3a8655d19fc94f88c925475b2014c826d449ca9af1e756104",
+    "examples/gfx/demos/web/particles.ts": "97bda7f983aeea954384d266840133b73abebdf62e02205b8b0cfc33d0cefed3",
+    "examples/gfx/demos/web/raymarch.ts": "00a7c7671b109f3cdfaf7f1f22ebedb9c708fc7789bdfa5537fe87dd1ad3d689",
+    "examples/gfx/demos/web/sprites.ts": "e35b43af286f713e6d2704fcc4c110674088020033f192bbea4218055f7d8239",
+    "examples/gfx/demos/web/styles.ts": "df5efc022662691d6e243a85cd50c3ccf4db91e17bc170f05c6e18e9fc191135",
+    "examples/gfx/sprites-game.ts": "de9ce1d93364a60a7c362c10ca1fa2faea0c6a592b27b6244e705bd79d4b1483",
+    "runtime/page-gfx.mjs": "5448ebff3c6a4ba6a777515352de1bc03b1bf0d18548abe7b47baecf9f5eab21",
+    "runtime/page.mjs": "30a94f7965d6d44ad58053e4b3d42028c797c1afab5f914a20c63e433ff31d7c",
+    "runtime/runtime-wasm.c": "41a763af264a12f953d9d3ef0f56169f504fecbe48f153e813777f176ed7c1b1",
+    "scripts/build.sh": "57da3e337383ca3f68eeea2973d9f2caa468d168181765bcd200bb668e553b70",
+    "std/base64.ts": "c04d2d5dc0adc6e81b1524f0a33898083b283db5e94242d35759798bf4cbb6d8",
+    "std/gfx.ts": "921d75e9a5770274b4da0e351778250a93b6f1720646a7283acd4dc52d6e8b45",
+    "std/gfx/clock.ts": "0282edeec7a5e05a61c1ce007c41205d386a2ad5bf3061e3d25f534494580306",
+    "std/gfx/framebuffer.ts": "fd95390a5131356e99aeef03a6552f70bfe038a8addca09e88a6ba34769d763a",
+    "std/gfx/input.ts": "dd20331015ad2b93081c7f61c58ee0d9835f17440ddbd438cab675d6c742455f",
+    "std/gfx/pass.ts": "d669c8eaaa48866788f24e200db541fe8a881a9fc9eae34b70e6e1c775e438cb",
+    "std/gfx/scale.ts": "e2093b9d6396dd38674036775920ce2d84695fb03f4ff8eb5cfd725612dd2377",
+    "std/gfx/sprite.ts": "5d048e2c6aed580801d2c138b1f16182b1fb692a5292d9f75f22771f8a114117",
+    "std/gfx/texture.ts": "656dec6a446b2589b087f5c334d19f85dd555bf580adc2c354e987e782e319d6",
+    "std/gpu/buffer.ts": "a539e1304b13c91baac589bf70ea463f4b13a861d56665cff3c439f81fc7b90a",
+    "std/gpu/context.ts": "67acbae55f609a7bd652bc1af3340d6a2e3eeeab666399448cb76d31007799ca",
+    "std/gpu/frame.ts": "7b7b77af9be611cb621c6468016d4bfa4e0b174ae054c9d31224dbaa72293c64",
+    "std/gpu/pipeline.ts": "8879f4251cd3de7d82674a2b0aa0fe3a8b0f2563fb4d8964c93a4af5daea96ec",
+    "std/gpu/sys.ts": "684256e3ef871d080188cb328dea9289390f62a7738c0519209dc708c58599a0",
+    "std/gpu/texture.ts": "4e6cfc2b1ebf602e197acaa1ce58ecb9fb30c9ae3a3fb9306c63763ffcf15d4c",
+    "std/host/ring.ts": "62a49a15338588f0bc2ffe2c3298d01cbd888661b1e033fddcc7ee1de3f795ae",
+    "std/input.ts": "3f8c9ab34f172ad387160339f8f2ce35b22f944f02e617c2d26982396563cdc7",
+    "std/raster.ts": "446e0a3fda78505377009ae4cb5b6b961b0a0bcf685d0ddee746afe38cc71711",
+    "std/term-pixels.ts": "0d4c3120db222ec1c257cb0447a37333ba17b6eb59da020d4fefb7b99abefc75",
+    "std/term.ts": "d676c66ab1c2c7e2205af5d7268b4b061238a64fc1e619cbb82511747eae0229"
+  },
+  "outputs": {
+    "index.html": "a2f170c8d82146c0683b17bfa57939dbc227700a14d07702ee6b0b5d7eddab82",
+    "gallery.mjs": "1c2563e471c4690db8396261660802c15d461eae2ddeb1bed766a8048269654f",
+    "nish/page-gfx.mjs": "5448ebff3c6a4ba6a777515352de1bc03b1bf0d18548abe7b47baecf9f5eab21",
+    "nish/page.mjs": "30a94f7965d6d44ad58053e4b3d42028c797c1afab5f914a20c63e433ff31d7c",
+    "raymarch.wasm": "2a82cce348f9d587d9b0fbd3ddc3c1b8a96e89a73c100ac1bdbcf5a8f59803f4",
+    "raymarch.mjs": "e8c3a925eeb9e191db355771541b0f6324de95bdb70f36371b34fa7c5d24574b",
+    "diorama.wasm": "22a984ab6cd0b1f79b58e0cb0ff5d48ee053e2aa87104978de8ea40441f299fe",
+    "diorama.mjs": "d55b86aa4623beaf4ff929bb71f0b2d99004982aefc672d22699e7b65ba34e3a",
+    "particles.wasm": "e8358e1a9850a08ec31c787894c393392eef9a0f71dbc0c4dc82db524e10f0f5",
+    "particles.mjs": "3a2ed56dc7c0d8acd62ec0d10dd30c30f3fc9b520219fc176b27ef8854789133",
+    "sprites.wasm": "807d6b84d3d613903f7548d7e138f50005f775a6e7000ef9ca402b7315a04653",
+    "sprites.mjs": "4c3e7bbfe54048c18ddbd6dfdd3ed3e6d362c0809f66bfb46325a3c61c50ccc9",
+    "styles.wasm": "dcb1cb4c0447cdf4fc98c1704801ad8e799a1f7e4fcd4be571e441b2dd24fe32",
+    "styles.mjs": "bbd1df3177203683f258183f4a2a12d0cfe58e7e3b3c592c04f4a636ac018f9c"
+  }
+}

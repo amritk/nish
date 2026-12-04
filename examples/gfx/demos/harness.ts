@@ -1,8 +1,12 @@
 // The demo harness (WP89 S12): the flags, frame timing and benchmark line
-// every nish/gfx demo shares. A demo's `main` hands `argv` to `demoArgs`,
-// calls `demoStart` and sets its App from the harness's getters, calls `demoFrame` first thing in `draw`
-// and `demoFrameEnd` last, `demoInput` once a step, and prints `demoReport`
-// once `runApp` returns. A hook reaches no object made outside it, so everything the
+// every nish/gfx demo shares. A demo's `main` hands `argv` to cli.ts's
+// `demoArgs`, calls `demoStart` and sets its App from the harness's getters,
+// calls `demoFrame` first thing in `draw` and `demoFrameEnd` last,
+// `demoInput` once a step, and prints cli.ts's `demoReport` once `runApp`
+// returns. This module reads no `argv`, calls no `Number` and prints
+// nothing (those are cli.ts's), so a gallery page entry
+// (examples/gfx/demos/web/) links it for `--profile wasm-host`, calling
+// `demoReset` where a demo calls `demoArgs`. A hook reaches no object made outside it, so everything the
 // harness keeps is module storage, allocated before the first frame: the
 // ring of the last 4,096 frame times among it.
 //
@@ -66,19 +70,20 @@ import { ACTION_PRESS, EVENT_KEY, KEY_ESCAPE, KEY_TAB } from "nish/term"
 /** The frame times the ring holds: the last 4,096. */
 export const DEMO_RING: i32 = 4096
 
-// The options demoArgs read. A BENCH, TIME, FRAMES, WIDTH or HEIGHT of -1 is "not given".
-const OPT = new Float64Array(11)
-const OPT_BENCH: i32 = 0
-const OPT_VSYNC: i32 = 1
-const OPT_WINDOWED: i32 = 2
-const OPT_OFFSCREEN: i32 = 3
-const OPT_WIDTH: i32 = 4
-const OPT_HEIGHT: i32 = 5
-const OPT_TIME: i32 = 6
-const OPT_FRAMES: i32 = 7
-const OPT_HUD: i32 = 8
-const OPT_STYLE: i32 = 9
-const OPT_CYCLE: i32 = 10
+// The options cli.ts's demoArgs reads, or demoReset's when no flags are read
+// (a page). A BENCH, TIME, FRAMES, WIDTH or HEIGHT of -1 is "not given".
+export const OPT = new Float64Array(11)
+export const OPT_BENCH: i32 = 0
+export const OPT_VSYNC: i32 = 1
+export const OPT_WINDOWED: i32 = 2
+export const OPT_OFFSCREEN: i32 = 3
+export const OPT_WIDTH: i32 = 4
+export const OPT_HEIGHT: i32 = 5
+export const OPT_TIME: i32 = 6
+export const OPT_FRAMES: i32 = 7
+export const OPT_HUD: i32 = 8
+export const OPT_STYLE: i32 = 9
+export const OPT_CYCLE: i32 = 10
 
 // The frame times in ms and each frame's frameCpuMs, rings of DEMO_RING,
 // and the scratch a statistic sorts in.
@@ -116,45 +121,18 @@ export const STAT_LOW1_FPS: i32 = 1
 /** `demoStat`'s index of the 99th percentile frame time, in ms. */
 export const STAT_P99_MS: i32 = 2
 
-const NOT_GIVEN: f64 = -1.0
-
-/**
- * The value `--size` and the other numbers read, or -1 when `text` is empty
- * (which `Number` reads as 0) or no number. An infinity is a number, past
- * every flag's range. A demo reads its own flags' numbers with it too.
- *
- * @param text the flag's value
- * @returns the number, or -1 for none
- */
-export const numberOf = (text: string): f64 => {
-  const n = Number(text)
-  // biome-ignore lint/suspicious/noSelfCompare: NaN is the only value that is not itself; Nish has no Number.isNaN
-  return text !== "" && n === n ? n : NOT_GIVEN
-}
-
-/** The most seconds `--bench` and `--time` take: a day, so `--time`'s steps stay a count a loop runs. */
-const SECONDS_MAX: f64 = 86400.0
+/** The value of an option no flag gave. */
+export const NOT_GIVEN: f64 = -1.0
 
 /** The largest `--size` side, the largest target `nishgfx_offscreen_create` takes. */
-const SIDE_MAX: f64 = 16384.0
-
-/** Whether `n` is a whole number from `low` to `high`. */
-const whole = (n: f64, low: f64, high: f64): boolean => n >= low && n <= high && Math.floor(n) === n
+export const SIDE_MAX: f64 = 16384.0
 
 /**
- * Reads the demo flags. A flag it does not know is skipped, so a demo may
- * add its own. `main` calls it with `argv`; a test with a list of its own.
- * A flag that takes a value refuses a missing one and one out of its range
- * (a flag, an empty string or NaN in its place is no number, and an infinity
- * is past every range): `--bench` and `--time` take 0 to 86400 seconds,
- * `--frames` a whole number from 0 (no limit) to 2147483647, `--size` two
- * whole sides of 1 to 16384 around an `x`.
- *
- * @param args the command line, `args[0]` the program
- * @returns "" when every flag read, else a line for stderr naming the flag
- *   and its value: the demo exits 2
+ * Sets every option to its value with no flags: no `--bench`, no `--size`,
+ * fullscreen, no vsync, the HUD hidden and the demo's own style. cli.ts's
+ * `demoArgs` calls it first; a page, which reads no flags, calls it instead.
  */
-export const demoArgs = (args: string[]): string => {
+export const demoReset = (): void => {
   OPT[OPT_BENCH] = NOT_GIVEN
   OPT[OPT_VSYNC] = 0.0
   OPT[OPT_WINDOWED] = 0.0
@@ -167,80 +145,6 @@ export const demoArgs = (args: string[]): string => {
   OPT[OPT_STYLE] = NOT_GIVEN
   OPT[OPT_CYCLE] = 0.0
   styleStateAsk(NOT_GIVEN, NOT_GIVEN)
-  const n: i32 = args.length
-  // A flag that takes a value skips the argument after it.
-  let skip: boolean = false
-  for (let i: i32 = 1; i < n && i < args.length; i++) {
-    if (skip) {
-      skip = false
-      continue
-    }
-    const flag = args[i]
-    const value = i + 1 < args.length ? args[i + 1] : ""
-    const takes: boolean =
-      flag === "--bench" ||
-      flag === "--time" ||
-      flag === "--frames" ||
-      flag === "--size" ||
-      flag === "--style" ||
-      flag === "--cycle"
-    if (takes && i + 1 >= n) {
-      return `${flag} needs a value`
-    }
-    if (flag === "--vsync") {
-      OPT[OPT_VSYNC] = 1.0
-    } else if (flag === "--windowed") {
-      OPT[OPT_WINDOWED] = 1.0
-    } else if (flag === "--offscreen") {
-      OPT[OPT_OFFSCREEN] = 1.0
-    } else if (flag === "--hud") {
-      OPT[OPT_HUD] = 1.0
-    } else if (flag === "--bench") {
-      OPT[OPT_BENCH] = numberOf(value)
-      if (OPT[OPT_BENCH] < 0.0 || OPT[OPT_BENCH] > SECONDS_MAX) {
-        return `--bench takes seconds, 0 to 86400, not \`${value}\``
-      }
-      skip = true
-    } else if (flag === "--time") {
-      OPT[OPT_TIME] = numberOf(value)
-      if (OPT[OPT_TIME] < 0.0 || OPT[OPT_TIME] > SECONDS_MAX) {
-        return `--time takes seconds, 0 to 86400, not \`${value}\``
-      }
-      styleStateAsk(OPT[OPT_STYLE], OPT[OPT_TIME])
-      skip = true
-    } else if (flag === "--frames") {
-      OPT[OPT_FRAMES] = numberOf(value)
-      if (!whole(OPT[OPT_FRAMES], 0.0, 2147483647.0)) {
-        return `--frames takes a whole number, 0 or more, not \`${value}\``
-      }
-      skip = true
-    } else if (flag === "--size") {
-      const x = value.indexOf("x")
-      if (x > 0 && x < value.length) {
-        OPT[OPT_WIDTH] = numberOf(value.substring(0, x))
-        OPT[OPT_HEIGHT] = numberOf(value.substring(x + 1))
-      }
-      if (x <= 0 || !whole(OPT[OPT_WIDTH], 1.0, SIDE_MAX) || !whole(OPT[OPT_HEIGHT], 1.0, SIDE_MAX)) {
-        return `--size takes WxH, each side a whole number from 1 to 16384, not \`${value}\``
-      }
-      skip = true
-    } else if (flag === "--style") {
-      const at: i32 = demoStyleIndex(value)
-      if (at < 0) {
-        return `--style takes one of none, neon, ink, pixel, riso, crt, not \`${value}\``
-      }
-      OPT[OPT_STYLE] = toF64(at)
-      styleStateAsk(OPT[OPT_STYLE], OPT[OPT_TIME])
-      skip = true
-    } else if (flag === "--cycle") {
-      OPT[OPT_CYCLE] = numberOf(value)
-      if (!whole(OPT[OPT_CYCLE], 0.0, 2147483647.0)) {
-        return `--cycle takes a whole number of draws, 0 or more, not \`${value}\``
-      }
-      skip = true
-    }
-  }
-  return ""
 }
 
 /**
@@ -670,14 +574,15 @@ export const demoAdapter = (): string => {
 }
 
 /**
- * Prints the bench line under `--bench`, once `runApp` has returned: one
- * JSON object of the run's statistics on stdout.
+ * The bench line under `--bench`, once `runApp` has returned: one JSON
+ * object of the run's statistics, which cli.ts's `demoReport` prints.
  *
  * @param demo the demo's name
+ * @returns the line, or "" when `--bench` was not given
  */
-export const demoReport = (demo: string): void => {
+export const demoBenchLine = (demo: string): string => {
   if (OPT[OPT_BENCH] < 0.0) {
-    return
+    return ""
   }
   const count: i32 = toI32(RUN[RUN_COUNT])
   frameStats(TIMES, count)
@@ -712,5 +617,5 @@ export const demoReport = (demo: string): void => {
     `"allocsPerFrame":${jsonNumber(allocs)}`,
     `"drawArenaBytes":${jsonNumber(held)}`,
   ]
-  console.log(`{${fields.join(",")}}`)
+  return `{${fields.join(",")}}`
 }

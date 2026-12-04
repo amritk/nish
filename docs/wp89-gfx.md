@@ -1598,6 +1598,101 @@ Open items:
   on the calling thread, so the frame takes about the cores' count times
   as long and the automatic scale settles lower.
 
+## 20. The gallery (S19)
+
+`examples/gfx/demos/build.mjs` builds the demos for the page into
+`docs/site/demos/`, which the docs site serves at
+[nishlang.com/demos/](https://nishlang.com/demos/). Each demo is compiled
+`--target wasm32 --deterministic` and linked `--profile wasm-host`, beside
+its generated loader; the page is `web/index.html` with a card per demo, and
+`web/gallery.mjs`, which starts the chosen demo full-window through
+`nish/page/gfx`'s `startGfx` with the HUD on. `manifest.json` records each
+module's size raw and gzipped, the compiler's version and a hash of every
+input and served file. The output is committed and generated; `--check`
+builds it again into a temporary directory and fails, naming each file that
+differs, is missing or is not one the build writes.
+
+**The page entries.** A native demo reads its flags through `cli.ts`, whose
+argv and printing do not link for `--profile wasm-host`, and `nish/page/gfx`
+calls a module's `start` and `draw` by name, which a native entry does not
+export. So each demo has a page entry, `web/<name>.ts`, that only wires the
+modules the native entry runs to those names. To share them, S19 moved the
+flag parsing out of `harness.ts` into `cli.ts`, the diorama's and the
+particles' hooks out of their entries into `diorama-run.ts` and
+`particles-run.ts`, and renamed `sprites-game.ts`'s `draw` to `drawFrame`, so
+that the page entry can export a `draw` of its own. The native output does
+not move: `node tests/run.js gfx` passes as before, the mutation checks
+retargeted to the files the code moved to.
+
+| Page | What it drops, against the native entry |
+| --- | --- |
+| raymarch | `--scale`, `--preset`, `--grid`, `--held`, `--drive` and the harness flags (`--size`, `--bench` and the rest, which no page entry reads); it draws at a fixed 480 by 270 and steps the preset by frame time (below). Keys 1 to 4, a drag and a touch work as natively. |
+| diorama | `--view`, `--scale`, `--ranks`, `--grid`, `--held` and `--drive`; it draws at a fixed 320 by 180. Space, the arrows, a drag and a tap work as natively. |
+| particles | the flags: the count is automatic, the mode attract and the draw the splat; M, D, `+` and `-` still change them. |
+| sprites | `--time`, which only tests fix the clock with. |
+| styles | `--style` and `--cycle`: it cycles the styles every 180 draws, and Tab steps by hand. |
+
+The sizes the first build printed, under Node 22's zlib at level 9:
+
+| Demo | wasm | gzipped |
+| --- | --- | --- |
+| raymarch | 119,661 B | 48,304 B |
+| diorama | 137,943 B | 53,972 B |
+| particles | 118,690 B | 47,134 B |
+| sprites | 73,624 B | 34,823 B |
+| styles | 101,153 B | 41,907 B |
+
+**The checks.** `node tests/run.js gfx-demos`, a dealt section, runs
+`tests/gfx-demos/check.mjs`. It checks:
+
+- that the committed build is current, and its twin, that a build with one
+  module byte changed and a stray file is refused naming both;
+- that the manifest and each card state the size `build.mjs` printed, and
+  its twin, that a card a byte off is found;
+- that each demo's module runs 120 frames in headless Chromium through
+  `nish/page/gfx` with no device error, and that frame 120 is not blank:
+  at least 4 colours and a hundredth of its pixels lit, a test whose twins
+  refuse an all-black frame and a frame of one colour;
+- that the page's sprites card fetches only `sprites.wasm` and its loader,
+  runs it and draws a frame that is not blank, and that Escape ends it;
+- that with no WebGPU adapter the page says so, disables every card and a
+  click fetches no module.
+
+SwiftShader loses the device on a real canvas context in a container
+(`tests/gfx/chromium.js`), so the page check gives the page's canvases a
+context that presents into a texture it reads back; the rest is the served
+page's own code. Under SwiftShader 120 frames took 28.5 s for raymarch at
+480 by 270 with the automatic preset, 24.7 s for the diorama at 320 by 180
+and about 10 s for the particles.
+
+**Left off: swarm and terrain.** Both run their simulation through
+`nish:parallel`, which `--profile wasm-host` does not link. The swarm's page
+build fails with `wasm-ld-18: error: /tmp/1-641af2.o: undefined symbol:
+nish_parallel_range`; the terrain's with undefined `nish_cross_begin`,
+`nish_cross_end`, `nish_cross_keep`, `nish_cross_adopt` and
+`nish_parallel_range`. The page says why they are not there.
+
+Open items:
+
+- **No dynamic resolution on a page.** The wasm32 twin holds the scale at 1
+  (§6), so the raymarch and the diorama draw at a fixed small backing size
+  that CSS stretches to the window, and the raymarch steps its preset by
+  frame time instead: every 30 frames it lowers the preset while the
+  window's median frame misses 20.8 ms, and raises it, never past the last
+  preset it lowered from, while the median is under 10 ms. The diorama's
+  320 by 180 frame took about 200 ms under SwiftShader where 480 by 270
+  took 430. Each entry sets its size in `start` alone, so a page with
+  dynamic resolution changes only that; it is a change to `std/gfx` and
+  `runtime/`, outside this stage.
+- **The swarm and the terrain on a page** wait on `nish:parallel` linking
+  for `--profile wasm-host`. §19's note that `parallelMapInto` runs every
+  band on the calling thread on a page holds for the wasm32 twin's source,
+  not yet for a page build.
+- **The gzip sizes are Node's.** `--check` compares the gzipped size the
+  build computes with `node:zlib`, so a Node whose zlib compresses
+  differently changes `manifest.json` and the cards and fails `--check`;
+  rebuild under the Node CI pins.
+
 ## Stages
 
 | Stage | What |
@@ -1622,3 +1717,4 @@ Open items:
 | S16 | `examples/gfx/demos/swarm.ts` and `swarm-sim.ts`: a hundred thousand boids stepped on every core with `nish:simd`, drawn as cut-outs through the riso chain, and `bench/gfx-swarm` against a C twin (§15). |
 | S17 | `examples/gfx/demos/terrain.ts` and `terrain-sim.ts`: a landscape rendered on the CPU a column band a thread, presented at the size the automatic scale allows through the pixel-art chain, and `bench/gfx-terrain` against a C twin (§19). |
 | S18 | `examples/gfx/demos/diorama.ts`: forty cut-out cards ranked back to front on the GPU and drawn instanced over a raymarched set, depth of field, and a one-second blend between a perspective orbit and an orthographic side view (§17). |
+| S19 | `examples/gfx/demos/build.mjs` and the gallery in `docs/site/demos/`: each demo that links for `--profile wasm-host` in the page, full-window through `nish/page/gfx`, with its size (§20). |

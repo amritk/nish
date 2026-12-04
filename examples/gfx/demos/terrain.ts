@@ -76,8 +76,8 @@ import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
 import { ACTION_PRESS, ACTION_RELEASE, EVENT_KEY, EVENT_MOUSE, KEY_CHAR, MOUSE_LEFT } from "nish/term"
 import { argv } from "nish:process"
 import { chainPost, chainSetup } from "./chain.ts"
+import { demoArgs, demoReport } from "./cli.ts"
 import {
-  demoArgs,
   demoDefaultStyle,
   demoFrame,
   demoFrameEnd,
@@ -87,7 +87,6 @@ import {
   demoHud,
   demoInput,
   demoOffscreen,
-  demoReport,
   demoStart,
   demoTime,
   demoVsync,
