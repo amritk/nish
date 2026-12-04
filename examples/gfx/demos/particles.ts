@@ -412,13 +412,19 @@ const scene = (alpha: f64): void => {
  * 24.5 ms in ten frames, which would lower the count, and a median of 5.
  */
 const windowMedian = (n: i32): f64 => {
-  const last: i32 = n < WINDOW.length ? n : WINDOW.length
-  const middle: f64 = Math.floor(toF64(last - 1) / 2.0)
-  for (let i: i32 = 0; i < last; i++) {
+  const last: f64 = Math.min(toF64(n), toF64(WINDOW.length))
+  const middle: f64 = Math.floor((last - 1.0) / 2.0)
+  for (let i: i32 = 0; i < WINDOW.length; i++) {
+    if (toF64(i) >= last) {
+      break
+    }
     const v: f64 = WINDOW[i]
     let below: f64 = 0.0
     let same: f64 = 0.0
-    for (let j: i32 = 0; j < last; j++) {
+    for (let j: i32 = 0; j < WINDOW.length; j++) {
+      if (toF64(j) >= last) {
+        break
+      }
       if (WINDOW[j] < v) {
         below = below + 1.0
       } else if (WINDOW[j] === v) {
@@ -464,7 +470,7 @@ const autoStep = (ms: f64): void => {
   const sum: f64 = STATE[AUTO_SUM] + ms
   STATE[AUTO_SUM] = sum
   const measured: f64 = frames - AUTO_SETTLE
-  const at: i32 = toI32(measured) - 1
+  const at: i32 = toI32(measured - 1.0)
   if (at >= 0 && at < WINDOW.length) {
     WINDOW[at] = ms
   }
@@ -636,9 +642,13 @@ export const main = (): i32 => {
   }
   const stallText = flagValue(args, "--frame-stall")
   if (stallText !== "") {
-    const parts = stallText.split("/")
-    const stallMs = parts.length === 2 ? Number(parts[0]) : 0.0
-    const every = parts.length === 2 ? Number(parts[1]) : 0.0
+    const slash: i32 = stallText.indexOf("/")
+    let stallMs: f64 = 0.0
+    let every: f64 = 0.0
+    if (slash > 0 && slash < 1000) {
+      stallMs = Number(stallText.substring(0, slash))
+      every = Number(stallText.substring(slash + 1, stallText.length))
+    }
     if (
       !(stallMs > 0.0 && stallMs <= 1000.0 && every >= 2.0 && every <= 1000.0 && Math.floor(every) === every)
     ) {
