@@ -2065,6 +2065,139 @@ const { linkShard, sectionShard } = (() => {
 /** Whether this shard runs the dealt section `key`: the filter selects it and the deal gave it here. */
 const dealtHere = (key) => DEALT_SECTIONS[key].selected && SHARD === sectionShard(key)
 
+// ---- The --emit-panics kinds and the map-seed site, against docs/LANGUAGE.md ------
+
+// Every kind `panicKindName` in `src/panics.ts` can write into an
+// `--emit-panics` report has a row in docs/LANGUAGE.md's table under "Panic
+// sites", and the row's "Allowed by default" cell says what `isAllowed`
+// answers for the constants that name it: "yes", "no", or, for a name two
+// constants share with different answers (`misuse`, which `--deny-misuse`
+// turns into `PANIC_MISUSE_DENIED`), "yes" with the flag that withdraws it.
+// A constant with no `case` is written as the `default:` name. The source is
+// read as text, so the check also fails when it finds fewer than 20 names.
+if (SHARD === 1 && selects("panics", "deny_panics")) {
+  const source = fs.readFileSync(path.join(root, "src", "panics.ts"), "utf8")
+  const constants = [...source.matchAll(/^(?:export )?const (PANIC_[A-Z0-9_]+): i32 = \d+$/gm)].map((m) => m[1])
+  const switchAt = source.indexOf("const panicKindName = ")
+  const switchText = source.slice(switchAt, source.indexOf("\n}\n", switchAt))
+  /** Constant name to the kind name it is written as. */
+  const named = new Map()
+  let pending = []
+  let defaultName
+  for (const line of switchText.split("\n")) {
+    const kase = /^\s*case (PANIC_[A-Z0-9_]+):$/.exec(line)
+    const ret = /^\s*return "([a-z-]+)"$/.exec(line)
+    if (kase) pending.push(kase[1])
+    else if (/^\s*default:$/.test(line)) pending.push("default")
+    else if (ret) {
+      for (const c of pending) {
+        if (c === "default") defaultName = ret[1]
+        else named.set(c, ret[1])
+      }
+      pending = []
+    }
+  }
+  const allowAt = source.indexOf("const isAllowed = ")
+  const allowText = source.slice(allowAt, source.indexOf("\n\n", allowAt))
+  const allowedConstants = new Set([...allowText.matchAll(/\b(PANIC_[A-Z0-9_]+)\b/g)].map((m) => m[1]))
+  /** Kind name to the set of `isAllowed` answers of the constants it names. */
+  const answers = new Map()
+  for (const c of constants) {
+    const name = named.get(c) ?? defaultName
+    answers.set(name, (answers.get(name) ?? new Set()).add(allowedConstants.has(c)))
+  }
+  const docs = fs.readFileSync(path.join(root, "docs", "LANGUAGE.md"), "utf8")
+  const sectionAt = docs.indexOf("\n### Panic sites\n")
+  const section = docs.slice(sectionAt, docs.indexOf("\n### ", sectionAt + 1))
+  const rows = new Map(
+    [...section.matchAll(/^\| `([a-z-]+)` \| ([^|]+?) \| [^|]+ \|$/gm)].map((m) => [m[1], m[2]])
+  )
+  const wrong = []
+  for (const [name, set] of answers) {
+    const cell = rows.get(name)
+    const want = set.size === 2 ? "mixed" : set.has(true) ? "yes" : "no"
+    const said =
+      cell === undefined
+        ? "missing"
+        : cell === "yes"
+          ? "yes"
+          : cell === "no"
+            ? "no"
+            : cell.startsWith("yes, but not under `--deny-misuse`")
+              ? "mixed"
+              : `unreadable (${cell})`
+    if (said !== want) wrong.push(`${name}: the checker answers ${want}, the table ${said}`)
+  }
+  for (const name of rows.keys()) {
+    if (!answers.has(name)) wrong.push(`${name}: in the table, but no constant is written as it`)
+  }
+  check(
+    `--emit-panics: docs/LANGUAGE.md's table lists each of the ${answers.size} kinds src/panics.ts names, allowed as isAllowed says`,
+    answers.size >= 20 && answers.has("oom") && allowedConstants.size >= 4 && wrong.length === 0,
+    `${constants.length} constants, ${answers.size} names, ${allowedConstants.size} allowed constants, ${rows.size} rows\n${wrong.join("\n")}`
+  )
+}
+
+// The `map-seed` site is where docs/LANGUAGE.md says it is: one per
+// `probeTable` instantiation whose key the process's secret hashes, at its
+// `hashKey(key)` call in std/collections.ts, `"allowed": true`; a `string` and
+// an `i32` key each have one, an `f64` key none. Each program builds under
+// `--deny-panics`, as the guide's Maps and sets page says it does.
+if (SHARD === 1 && selects("map_seed", "panics")) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nish-map-seed-"))
+  const lines = fs.readFileSync(path.join(root, "std", "collections.ts"), "utf8").split("\n")
+  const probeAt = lines.findIndex((line) => line.startsWith("const probeTable = "))
+  const callAt = lines.findIndex((line, at) => at > probeAt && line.includes("hashKey(key)"))
+  const where = `${callAt + 1}:${lines[callAt].indexOf("hashKey(key)") + 1}`
+  const keys = [
+    { type: "string", key: '"a"', seeded: true },
+    { type: "i32", key: "3", seeded: true },
+    { type: "f64", key: "toF64(1) / toF64(2)", seeded: false },
+  ]
+  const wrong = []
+  for (const { type, key, seeded } of keys) {
+    const src = path.join(dir, `${type}.ts`)
+    const report = path.join(dir, `${type}.panics.json`)
+    fs.writeFileSync(
+      src,
+      `export const main = (): i32 => {\n  const m = new Map<${type}, i32>()\n  m.set(${key}, 1)\n  console.log(\`\${m.get(${key}) ?? 0}\`)\n  return 0\n}\n`
+    )
+    // strict: the check is that --deny-panics accepts an allowed map-seed site
+    const built = spawnSync(NISH, [src, "--deny-panics", "--emit-panics", report, "-o", path.join(dir, `${type}.ll`)], {
+      encoding: "utf8",
+    })
+    if (built.status !== 0) {
+      wrong.push(`Map<${type}, i32>: exit ${built.status}\n${built.stderr}`)
+      continue
+    }
+    const functions = JSON.parse(fs.readFileSync(report, "utf8")).functions
+    const sites = functions.flatMap((fn) =>
+      fn.panics.filter((site) => site.kind === "map-seed").map((site) => ({ fn, site }))
+    )
+    const probe = functions.find((fn) => fn.name === `probeTable<${type}>`)
+    const want = seeded ? [`probeTable<${type}> std/collections.ts:${where} allowed`] : []
+    const got = sites.map(
+      ({ fn, site }) => `${fn.name} ${fn.module}:${site.line}:${site.column}${site.allowed === true ? " allowed" : ""}`
+    )
+    if (probe === undefined) wrong.push(`Map<${type}, i32>: no probeTable<${type}> in the report`)
+    if (got.join("\n") !== want.join("\n")) {
+      wrong.push(`Map<${type}, i32>: map-seed sites\n  want: ${want.join(", ") || "none"}\n  got:  ${got.join(", ") || "none"}`)
+    }
+  }
+  const docs = fs.readFileSync(path.join(root, "docs", "LANGUAGE.md"), "utf8")
+  const entry = docs.slice(docs.indexOf("**`map-seed`**: "), docs.indexOf("- *What proves it away:*", docs.indexOf("**`map-seed`**: ")))
+  const said = ["`hashKey(key)`", "`probeTable`", "`probeTable<f64>` has no site", "`Map: the system's entropy source failed`", "exits with status 1"].filter(
+    (words) => !entry.replace(/\s+/g, " ").includes(words.replace(/\s+/g, " "))
+  )
+  if (said.length > 0) wrong.push(`docs/LANGUAGE.md's map-seed entry no longer says: ${said.join(", ")}`)
+  check(
+    `--emit-panics: map-seed is at std/collections.ts:${where} in probeTable<string> and probeTable<i32>, allowed, and absent for an f64 key`,
+    wrong.length === 0,
+    wrong.join("\n")
+  )
+  fs.rmSync(dir, { recursive: true, force: true })
+}
+
 // ---- The host builtins, against the clock, the kernel and Node (WP34 N3) ----------
 //
 // What a golden cannot say about `Date.now`, `crypto.getRandomValues`,
@@ -8175,8 +8308,9 @@ if (dealtHere("downstreamReport")) {
   // A site is open unless it is proven or of a kind that cannot panic: `oom`
   // (a failed allocation) or `unchecked` (a `nish:unsafe` read, which
   // LANGUAGE.md lists as allowed because it cannot panic). `allowed` is not
-  // read, so a `misuse` site is open. `map-seed` (a string-keyed Map's seed
-  // read, which exits only when the OS gives no randomness) is not open here:
+  // read, so a `misuse` site is open. `map-seed` (the startup seed a string,
+  // integer, boolean or enum Map or Set key needs, which exits only when the
+  // OS gives no randomness) is not open here:
   // no std/ change can prove it away, and the std-panics check already
   // counts and pins every std/ map-seed site in tests/std-panics.json.
   const open = (site) => site.kind !== "oom" && site.kind !== "unchecked" && site.kind !== "map-seed" && site.proven !== true
