@@ -628,6 +628,16 @@ const isStdTwin = (module) => module.endsWith(STD_TWIN_SUFFIX)
  */
 const STD_HOST_MODULES = ["std/gpu/web.ts"]
 
+/**
+ * The std/ modules whose classes take their meaning from being the library's
+ * module: `markAtomicClass` (src/parallel.ts) makes `AtomicI32` and the atomic
+ * arrays atomic only when `isThreadsModule` sees `nish/threads`, so the same
+ * file built as a program's root is ordinary classes whose bodies have index,
+ * overflow and fault sites no importer of `nish/threads` can reach. The panic
+ * sweep builds these through an importer, as every caller sees them.
+ */
+const STD_IDENTITY_MODULES = ["std/threads.ts"]
+
 /** Whether `module` builds only for wasm32: a twin, or a host module the twins import. */
 const stdWasmOnly = (module) => isStdTwin(module) || STD_HOST_MODULES.includes(module)
 
@@ -7863,7 +7873,7 @@ if (dealtHere("stdPanics")) {
         withAllowPanics(NISH, [entry, ...target, "--emit-panics", path.join(out, "panics.json"), "-o", `${out}/`, "--json"]),
         { cwd: root, encoding: "utf8" }
       )
-    if (stdWasmOnly(module)) {
+    if (stdWasmOnly(module) || STD_IDENTITY_MODULES.includes(module)) {
       return compile(stdImporter(module, path.join(out, "importer.ts")))
     }
     const direct = await compile(module)
