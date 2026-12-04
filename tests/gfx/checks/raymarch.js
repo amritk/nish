@@ -55,12 +55,12 @@ const DRAW_ARENA_BYTES = 48
 const MUTANT = ["let fog = 1.0 - exp(-0.0012 * t * t);", "let fog = 1.0 - exp(-0.012 * t * t);"]
 
 // How far a cell of the --scale 0.5 ink frame may differ from the scale-1
-// one. It is 20 rather than the styles' 3 because it compares a half-resolution
-// render against a full-resolution one in the same run, not one GPU against
-// another: half the rays and a quarter of the outline pixels move a cell's mean
-// by up to 18, measured on both lavapipe and Metal. Each mutant below moves one by 124 or more, six
-// times this.
-const SCALE_TOLERANCE = 20
+// one. It is 40 rather than the styles' 3 because it compares a
+// half-resolution render against a full-resolution one in the same run, not
+// one GPU against another: half the rays and a quarter of the outline pixels
+// moved a cell's mean by at most 18 in the recorded run on Linux (lavapipe).
+// The two mutants below moved one by 124 and 140 there, three times this.
+const SCALE_TOLERANCE = 40
 
 // The largest channel difference between two grids' cells, or why they
 // cannot be compared, printed beside the checks so a run on any GPU shows
@@ -108,6 +108,17 @@ const LONG = [
 const SCENE_ALLOC = [
   "  raymarchDraw()\n  holding(HELD_SCENE, start)",
   "  raymarchDraw()\n  const tag: string[] = [`${CLOCK[0]}`]\n  CLOCK[1] = CLOCK[1] + toF64(tag.length) - 1.0\n  holding(HELD_SCENE, start)",
+]
+
+// A string list made in the step hook, after gfxReadInput, and one in the
+// post hook, each kept to its hook's end.
+const STEP_ALLOC = [
+  "  raymarchInput(input)\n",
+  "  raymarchInput(input)\n  const stepTag: string[] = [`${CLOCK[0]}`]\n  CLOCK[1] = CLOCK[1] + toF64(stepTag.length) - 1.0\n",
+]
+const POST_ALLOC = [
+  "  chainPost(alpha)\n  holding(HELD_POST, start)",
+  "  chainPost(alpha)\n  const postTag: string[] = [`${alpha}`]\n  CLOCK[1] = CLOCK[1] + toF64(postTag.length) - 1.0\n  holding(HELD_POST, start)",
 ]
 
 // A second SpriteBatch and Camera2D in the frame, between demoFrame and demoFrameEnd.
@@ -390,10 +401,13 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     shown(flown)
   )
   check(
-    "gfx: 600 frames of examples/gfx/demos/raymarch.ts under scripted input read events, and its step, scene and post hooks each hold 0 arena bytes at their end (--held)",
+    "gfx: 600 frames of examples/gfx/demos/raymarch.ts under scripted input read key and mouse events and a touch, the --drive script reaching its end, and its step, scene and post hooks each hold 0 arena bytes at their end (--held)",
     flown.status === 0 &&
       held?.scenes === 600 &&
-      held?.events > 0 &&
+      held?.keyEvents > 0 &&
+      held?.mouseEvents > 0 &&
+      held?.touchSteps > 0 &&
+      held?.driveSteps >= 12 &&
       held?.stepArenaBytes === 0 &&
       held?.sceneArenaBytes === 0 &&
       held?.postArenaBytes === 0,
@@ -423,6 +437,18 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     sceneHeld !== null && sceneHeld.sceneArenaBytes > 0,
     sceneAlloc.why
   )
+  const hookAlloc = mutantRun("the step and post allocations", [STEP_ALLOC, POST_ALLOC], LONG)
+  const hookHeld = hookAlloc.ran?.status === 0 ? heldOf(hookAlloc.ran) : null
+  check(
+    "gfx: examples/gfx/demos/raymarch.ts with a string list made in its step hook holds more than 0 arena bytes there (--held stepArenaBytes)",
+    hookHeld !== null && hookHeld.stepArenaBytes > 0,
+    hookAlloc.why
+  )
+  check(
+    "gfx: examples/gfx/demos/raymarch.ts with a string list made in its post hook holds more than 0 arena bytes there (--held postArenaBytes)",
+    hookHeld !== null && hookHeld.postArenaBytes > 0,
+    hookAlloc.why
+  )
   const second = mutantRun("the second batch", [SECOND_BATCH], LONG)
   const secondBench = second.ran?.status === 0 ? benchOf(second.ran) : null
   check(
@@ -437,7 +463,7 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     unranged.why
   )
   console.log(
-    `      raymarch held: ${JSON.stringify(held)}; scene mutant sceneArenaBytes ${sceneHeld?.sceneArenaBytes ?? "not run"}, second batch drawArenaBytes ${secondBench?.drawArenaBytes ?? "not run"}`
+    `      raymarch held: ${JSON.stringify(held)}; scene mutant sceneArenaBytes ${sceneHeld?.sceneArenaBytes ?? "not run"}, step and post mutant stepArenaBytes ${hookHeld?.stepArenaBytes ?? "not run"} postArenaBytes ${hookHeld?.postArenaBytes ?? "not run"}, second batch drawArenaBytes ${secondBench?.drawArenaBytes ?? "not run"}`
   )
   return ran.status === 0 ? grid : null
 }

@@ -17,8 +17,8 @@
 // A demo uses it in three calls:
 //   chainSetup()       from App.setup, after the demo's own targets and
 //                      shaders: declares the chain's, and the style state
-//                      (style-state.ts's styleStateDeclare, which
-//                      harness.ts's demoStyled calls), so Tab steps the style
+//                      (style-state.ts's styleStateDeclare), so Tab steps
+//                      the style
 //   chainPost          as App.post: reads GFX_TARGET_SCENE, records the
 //                      style drawn this frame and presents its last pass
 //   chainDepthInAlpha  with true, ink outlines depth from the scene's alpha

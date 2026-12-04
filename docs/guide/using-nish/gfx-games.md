@@ -459,7 +459,8 @@ the HUD shows the scale it drew at. Beside the harness's flags it takes
 4) and `--grid`, as `styles.ts` does; a value that is missing, is not a
 number or is out of range exits 2. `--drive` plays a scripted run of keys,
 mouse drags and touch drags, and `--held` prints, at the end, the most arena
-bytes each hook holds when it returns.
+bytes each hook holds when it returns and how many key events, mouse events
+and touched steps the run read.
 
 The frame goes through the [style chain](#style-chains) in ink by default, its
 outlines drawn from the ray distance the scene writes into alpha; Tab steps

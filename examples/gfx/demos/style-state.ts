@@ -1,16 +1,17 @@
 // The style chain's state (WP89 S14), moved out of harness.ts so that
 // chain.ts, which reads it, links without the harness's flags, timing and
 // printing: a wasm32 page draws the chain with only this module. harness.ts
-// writes what `--style` and `--time` asked for here, and its demoStyle,
-// demoStyled and demoTime answer with styleStateDrawn, styleStateDeclare and
-// styleStateTime: an exported name is one function in the whole program.
+// writes what `--style` and `--time` asked for here, its demoStyle and
+// demoTime answer with styleStateDrawn and styleStateTime, and chain.ts's
+// chainSetup calls styleStateDeclare: an exported name is one function in
+// the whole program.
 // smoke: skip has no main; examples/gfx/demos/styles.ts runs it
 
 /** The style chains `--style` names, from 0: none, neon, ink, pixel, riso, crt. */
 export const DEMO_STYLES: i32 = 6
 
 // [STYLE_AT] the chain drawn, an index below DEMO_STYLES; [STYLE_DECLARED]
-// 1 once a demo called demoStyled; [STYLE_DEFAULT] the one it starts on
+// 1 once styleStateDeclare ran; [STYLE_DEFAULT] the one it starts on
 // when `--style` is absent; [STYLE_ASKED] the one `--style` named and
 // [STYLE_TIME] the seconds `--time` fixed, each -1 for none.
 const STYLE = new Float64Array(5)

@@ -28,7 +28,7 @@
 //   cpuMsMedian the median of frameCpuMs, the loop thread's work a frame
 //   gpuMsMedian null: no timestamp query is read back
 //   style       the style chain the run ended on: "none" in a demo that
-//               declared no chain (demoStyled)
+//               declared no chain (chain.ts's chainSetup)
 //   chainGpuMs  null: the chain's passes are not timed on the GPU either
 //   allocsPerFrame the arena bytes a frame leaves behind: the growth of the
 //                  arena mark at demoFrame from the second draw to the last,
@@ -55,7 +55,6 @@ import { GfxInput } from "nish/gfx/input"
 import {
   DEMO_STYLES,
   styleStateAsk,
-  styleStateDeclare,
   styleStateDeclared,
   styleStateDefault,
   styleStateDrawn,
@@ -286,7 +285,7 @@ export const demoStyleIndex = (name: string): i32 => {
 
 /**
  * Sets the style chain a demo starts on when `--style` is absent: none
- * until a demo calls this. Call it before `demoStyled`.
+ * until a demo calls this. Call it before chain.ts's `chainSetup`.
  *
  * @param name a name as `--style` takes it
  * @returns false, leaving the default as it was, for a name no chain has
@@ -301,17 +300,9 @@ export const demoDefaultStyle = (name: string): boolean => {
 }
 
 /**
- * Declares that the demo draws a style chain: from here on Tab steps to the
- * next style and the bench line names the one drawn. Call it after
- * `demoArgs`; it starts at the style `--style` named, else at the
- * `demoDefaultStyle`.
- */
-export const demoStyled = (): void => styleStateDeclare()
-
-/**
  * The style chain to draw this frame.
  *
- * @returns an index from 0 to `DEMO_STYLES` - 1, 0 (none) until `demoStyled`
+ * @returns an index from 0 to `DEMO_STYLES` - 1, 0 (none) until chain.ts's `chainSetup`
  */
 export const demoStyle = (): i32 => styleStateDrawn()
 
@@ -410,7 +401,7 @@ export const demoResized = (width: i32, height: i32): void => {
 
 /**
  * Reads a step's input: notes a resize, an Escape press ends the run, and
- * in a demo that called `demoStyled` a Tab press steps to the next style.
+ * in a demo whose chain.ts `chainSetup` ran a Tab press steps to the next style.
  * Call it once a step with what `gfxReadInput` answered.
  *
  * @param input the step's input

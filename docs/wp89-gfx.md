@@ -914,10 +914,12 @@ signed-distance function. The scene and the demo are original.
 - **A frame.** One 16-float `gfxUniform` write and one `gfxDraw(shader, 3)`
   into `GFX_TARGET_SCENE` in the `scene` hook, presented in `post`; one
   shader, no target of its own. Every number lives in the module's typed
-  arrays, so under scripted input (`--drive`) the step, scene and post
-  hooks each hold 0 arena bytes at their end (`--held`), a draw at most
-  48 with the HUD, and a frame leaves none behind; std's `gfxReadInput`
-  record (at most 1440 bytes in the recorded run) is freed by the loop each frame.
+  arrays, so under scripted keys, mouse drags and touch drags (`--drive`)
+  the step, scene and post hooks each hold 0 arena bytes at their end
+  (`--held`), a draw more than 0 and at most 48 with the HUD, and a frame
+  leaves none behind; std's `gfxReadInput` record is freed by the loop
+  each frame (1440 bytes a step in the recorded run, a printed figure no
+  check asserts).
 - **The camera and the presets.** A closed Catmull-Rom spline of 13 points
   through the arches and over the roofs, 3 seconds a segment; a mouse drag
   or the first touch adds yaw and pitch, which ease back on release. Keys 1
@@ -933,16 +935,18 @@ signed-distance function. The scene and the demo are original.
   `tests/gfx/raymarch-page.ts` draws it in ink too: the style state the
   chain reads lives in `style-state.ts`, which imports nothing of the
   harness, so the page asks for ink there and links `chain.ts` for
-  wasm32. Its functions are named `styleState*`, and `harness.ts`'s
-  `demoStyle`, `demoStyled` and `demoTime` call them, because an exported
-  name is one function in a whole program.
+  wasm32. Its functions are named `styleState*`: `harness.ts`'s
+  `demoStyle` and `demoTime` call them, and `chain.ts`'s `chainSetup`
+  calls `styleStateDeclare`, because an exported name is one function
+  in a whole program.
 - **A style under dynamic resolution.** `chain.ts` is unchanged and
   needs no scale term: `std/gfx.ts` sets each pass's viewport on a
   `gfxTargetScaled` target, as on the scene, to the top-left part the
   frame's scale draws, while `gfxPassWidth()` reports the whole target. So
   a pass's `p.xy / u[0].xy` runs from 0 to the scale and reads the corner
-  the scene drew. Ink at `--scale 0.5` matches the `--scale 1` frame within
-  18 a channel. Scaling the chain's coordinates by `gfxPassScale()` would
+  the scene drew. Ink at `--scale 0.5` differed from the `--scale 1` frame
+  by at most 18 a channel in the recorded run on Linux (lavapipe); the
+  check allows 40. Scaling the chain's coordinates by `gfxPassScale()` would
   apply the scale twice; a mutant that does so misses the frame.
 - **The checks.** `tests/gfx/checks/raymarch.js`: the native frame at
   320x180, `--time 2` and `--scale 1`, read back as a 16 by 9 grid of cell
@@ -952,13 +956,17 @@ signed-distance function. The scene and the demo are original.
   `--preset 1` must draw another grid; a build with the fog ten times as
   thick must miss the golden; an out-of-range, malformed or missing `--scale` or
   `--preset` exits 2, and a build with the preset's range check gone draws
-  at `--preset 5`; ink at `--scale 0.5` must match the run's `--scale 1` ink grid within
-  20 (half against full resolution, not GPU against GPU, so not the styles' 3), while a build with the scene's scale dropped, and one whose chain
-  passes scale their size by `gfxPassScale()`, must each miss it; 600
-  frames with the HUD under scripted input leave no arena bytes behind,
-  hold at most 48 a draw and 0 at the end of each hook, while a build with
-  a second `SpriteBatch` and `Camera2D` holds 96 a draw and one whose scene
-  hook makes a string list holds 16 there; and
+  at `--preset 5`; ink at `--scale 0.5` must match the run's `--scale 1`
+  ink grid within 40 (half against full resolution, not GPU against GPU,
+  so not the styles' 3), while a build with the scene's scale dropped, and
+  one whose chain passes scale their size by `gfxPassScale()`, must each
+  miss it; 600 frames with the HUD under scripted input read key events,
+  mouse events and a touch, leave no arena bytes behind, hold more than 0
+  and at most 48 a draw and 0 at the end of each hook, while a build with
+  a second `SpriteBatch` and `Camera2D` must hold more than 48 a draw and
+  builds whose step, scene or post hook makes a string list more than 0
+  there (96 and 16 in the recorded run, printed figures no check
+  asserts); and
   `tests/gfx/raymarch-page.ts`, built for wasm32 and drawn in ink by
   `nish/page/gfx` in headless Chromium, must match the ink golden and the
   run's native ink grid.
