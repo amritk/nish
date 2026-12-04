@@ -1419,7 +1419,7 @@ chain.ts's neon style. The WGSL and the uniform packing are in
     the held frame, and the count must lower a second time after frame 600
     and not move in the last 300 of 1,200 frames. A build whose hold spans
     up to twice the drop's frame keeps it held at 75 ms, and must fail that.
-  - **The flags.** `main` refuses, with exit status 2 before any frame, a
+  - **The flags.** `main` refuses, with exit status 2, a
     `--count` that is not a whole number from 1 to 4,194,304, a
     `--frame-ms` or `--frame-cost` not above 0 and at most 1,000, a
     `--frame-stall MS/EVERY` whose MS is not above 0 and at most 1,000 or
