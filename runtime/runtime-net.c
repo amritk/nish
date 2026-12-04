@@ -325,7 +325,8 @@ int32_t nish_uring_fd(const struct nish_uring_set *s);
 int32_t nish_uring_add_listener(struct nish_uring_set *s, int32_t fd);
 int32_t nish_uring_sleep_ms(const struct nish_uring_set *s, int32_t timeout_ms);
 int32_t nish_uring_wait(struct nish_uring_set *s, int32_t timeout_ms, struct nish_uring_event *ev, int32_t cap);
-int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32_t min_complete, int32_t timeout_ms);
+int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32_t min_complete, int64_t timeout_us,
+                               int64_t bound_us);
 int32_t nish_uring_poll_events(struct nish_uring_set *s, int32_t take);
 int32_t nish_uring_send(struct nish_uring_set *s, int32_t ring, int32_t slot, const uint8_t *p, int32_t n);
 int32_t nish_uring_close(struct nish_uring_set *s, int32_t ring, int32_t slot);
@@ -1393,7 +1394,7 @@ static int32_t nr_poll_wait(int32_t loop, int32_t *out, int max, int32_t timeout
        descriptor is ready; that read takes the place of NURING-18's share. */
     struct nr_set *D = room > 0 ? nr_direct(loop, &watch) : NULL;
     if (D) {
-      int rc = nish_uring_wait_direct(D->u, watch, 1, t);
+      int rc = nish_uring_wait_direct(D->u, watch, 1, t < 0 ? -1 : (int64_t)t * 1000, 0);
       if (rc != -EOPNOTSUPP) {
         if (rc < 0) {
           errno = -rc;
@@ -1438,20 +1439,44 @@ static int32_t nr_poll_wait(int32_t loop, int32_t *out, int max, int32_t timeout
 #endif
 
 #if defined(__linux__)
-/* A batch's second wait: `n` pairs are in `out`, and it sleeps on the one
-   live set, up to `max_wait_ms`, until `min` are ready or `max` fill it. It
-   sleeps in at most eight slices, each an eighth of `max_wait_ms` rounded
-   up, without entering the ring, and after each slice pumps the set once and
-   collects once, so a window costs at most eight pumps however its
-   completions trickle in: a wait on the ring itself would wake, run its
-   deferred task work and pump once per completion, sends' included. Its
-   `min` is checked at the end of a slice, so a window can outlast the moment
-   `min` became ready by up to one slice. It reads no epoll set, so an
-   ordinary descriptor that becomes ready meanwhile waits for the next call,
-   at most `max_wait_ms`; on a direct loop the slice's poll(2) on
-   `signalFd()` ends the batch as soon as it answers, and the next call
-   reports it. */
-static int nr_batch(int32_t loop, int32_t *out, int n, int max, int32_t min, int32_t max_wait_ms) {
+static int64_t nr_now_us(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return (int64_t)t.tv_sec * 1000000 + t.tv_nsec / 1000;
+}
+
+/* A batch's second wait: `n` pairs are in `out`, and it waits on the one
+   live set, up to `max_wait_us`, until `min` are ready or `max` fill it.
+   Each step is one enter on the set's ring (`nish_uring_wait_direct`) that
+   submits what is queued and sleeps until the completions still missing,
+   `min - n`, are in or the step's bound, carried in nanoseconds, comes:
+   whichever is first. Then it pumps the set once and collects once. A step's
+   bound is what is left of the window, at most a slice (an eighth of the
+   window, but never under the ring's UR_SLEEP_MAX_MS), so a window that is
+   never filled costs at most eight enters, as many as it took pumps when it
+   slept its slices in poll(2). A loop that watches `signalFd()` keeps
+   UR_SLEEP_MAX_MS a step: the poll's one completion ends no enter that waits
+   for more, so the bound is what hears it. A completion is not always an
+   event (a send's is not, and a second recv on a slot already ready adds
+   none), so a window whose count was met by such completions enters again
+   for what is still missing; a window whose completions trickle in returns
+   from one enter per step, not once per completion. With work already
+   queued (completions not yet reaped, buffers lent, a send marked) the enter
+   does not sleep, and the pump takes it.
+
+   The ring wait is refused on a kernel without IORING_FEAT_EXT_ARG, on a
+   restricted ring that must watch `signalFd()`, and on a set of several
+   rings once a sleep in its first ring found nothing (NURING-55; while busy,
+   such a set sleeps there at most UR_DIRECT_BUSY_MS a step). Then, and after
+   a ring wait that answered without entering and whose pump found nothing
+   new, a step sleeps a slice instead, as before: an eighth of the window,
+   rounded up to a whole millisecond, with poll(2) on `signalFd()` alone, so
+   a window costs at most eight such pumps and cannot spin. It reads no
+   epoll set, so an ordinary descriptor that becomes ready meanwhile waits for
+   the next call, at most the window; on a direct loop the ring's POLL_ADD on
+   `signalFd()`, or the slice's poll(2), ends the batch as soon as it answers,
+   and the next call reports it. */
+static int nr_batch(int32_t loop, int32_t *out, int n, int max, int32_t min, int64_t max_wait_us) {
   struct nr_set *S = NULL;
   for (int32_t i = 0; i < nr_nsets; i++) {
     if (nr_sets[i]->dead) continue;
@@ -1460,27 +1485,37 @@ static int nr_batch(int32_t loop, int32_t *out, int n, int max, int32_t min, int
   }
   if (!S) return n;
   /* A loop no virtual source has joined has nothing the ring can add, so it
-     answers as `pollWait` did rather than sleep out `max_wait_ms`. */
+     answers as `pollWait` did rather than sleep out the window. */
   int held = nr_loops_spilled;
   for (int32_t i = 0; i < nr_nloops; i++)
     if (nr_loops[i] == loop) held = 1;
   if (!held) return n;
   int32_t watch = -1;
   int direct = nr_direct(loop, &watch) == S;
-  /* Widened before the add: an int `max_wait_ms + 7` overflows past
-     INT32_MAX - 7, and the negative slice it wrapped to made poll(2) wait
-     with no bound. min(left, slice) is at most ceil(INT32_MAX / 8), so
-     poll(2)'s int timeout holds it. */
-  int64_t end = nr_now_ms() + (int64_t)max_wait_ms;
-  int64_t slice = ((int64_t)max_wait_ms + 7) / 8;
+  if (!direct) watch = -1;
+  /* max_wait_us is at most INT32_MAX * 1000 (`pollWaitBatch`'s milliseconds),
+     so neither the end nor a slice overflows, and a slice in milliseconds,
+     at most ceil(INT32_MAX / 8) + 1, fits poll(2)'s int timeout. */
+  int64_t end = nr_now_us() + max_wait_us;
+  int64_t slice = (max_wait_us + 7) / 8;
   S->windows++;
   while (n < min && n < max) {
-    int64_t left = end - nr_now_ms();
+    int64_t left = end - nr_now_us();
     if (left <= 0) break;
     S->window_waits++;
+    int want = (min < max ? min : max) - n;
+    int rc = nish_uring_wait_direct(S->u, watch, want, left, slice);
+    if (rc >= 0) {
+      nr_pump(S);
+      int got = nr_collect_from(loop, out + 2 * n, max - n, 1);
+      n += got;
+      if (watch >= 0 && nish_uring_poll_events(S->u, 0)) break;
+      if (rc == 1 || got > 0) continue;
+    }
     /* poll(2) ignores a negative descriptor, so with no watch this sleeps. */
-    struct pollfd p = {direct ? watch : -1, POLLIN, 0};
-    int woke = poll(&p, 1, (int)(left < slice ? left : slice)) > 0;
+    int64_t ms = ((left < slice ? left : slice) + 999) / 1000;
+    struct pollfd p = {watch, POLLIN, 0};
+    int woke = poll(&p, 1, (int)ms) > 0;
     nr_pump(S);
     n += nr_collect_from(loop, out + 2 * n, max - n, 1);
     if (woke) break;
@@ -2273,26 +2308,38 @@ int32_t nish_poll_wait(int32_t loop, nish_array *ready, int32_t timeout_ms) {
 #endif
 }
 
-/* `pollWaitBatch(loop, ready, timeoutMs, minEvents, maxWaitMs)`: wait as
+/* `pollWaitBatchUs(loop, ready, timeoutMs, minEvents, maxWaitUs)`: wait as
    `pollWait` does for the first event, then, on a loop with one ring set,
-   up to `maxWaitMs` more until `minEvents` are ready (nr_batch). */
-int32_t nish_poll_wait_batch(int32_t loop, nish_array *ready, int32_t timeout_ms, int32_t min_events,
-                             int32_t max_wait_ms) {
+   up to `max_wait_us` more until `minEvents` are ready (nr_batch). */
+static int32_t nr_poll_wait_batch(int32_t loop, nish_array *ready, int32_t timeout_ms, int32_t min_events,
+                                  int64_t max_wait_us) {
 #if defined(__linux__)
   uint64_t room = ready->len / 2;
-  if (nr_nsets > 0 && min_events > 1 && max_wait_ms > 0 && room > 0) {
+  if (nr_nsets > 0 && min_events > 1 && max_wait_us > 0 && room > 0) {
     int max = room < NISH_POLL_CHUNK ? (int)room : NISH_POLL_CHUNK;
     int32_t *out = (int32_t *)ready->data;
     nr_epoch++;
     int n = nr_poll_wait(loop, out, max, timeout_ms);
     if (n <= 0 || n >= min_events || n >= max) return n;
-    return nr_batch(loop, out, n, max, min_events, max_wait_ms);
+    return nr_batch(loop, out, n, max, min_events, max_wait_us);
   }
 #else
   (void)min_events;
-  (void)max_wait_ms;
+  (void)max_wait_us;
 #endif
   return nish_poll_wait(loop, ready, timeout_ms);
+}
+
+/* `pollWaitBatch`: the window in milliseconds, widened before the multiply
+   so INT32_MAX stays a window, not an overflow. */
+int32_t nish_poll_wait_batch(int32_t loop, nish_array *ready, int32_t timeout_ms, int32_t min_events,
+                             int32_t max_wait_ms) {
+  return nr_poll_wait_batch(loop, ready, timeout_ms, min_events, (int64_t)max_wait_ms * 1000);
+}
+
+int32_t nish_poll_wait_batch_us(int32_t loop, nish_array *ready, int32_t timeout_ms, int32_t min_events,
+                                int32_t max_wait_us) {
+  return nr_poll_wait_batch(loop, ready, timeout_ms, min_events, max_wait_us);
 }
 
 /* The Unix-domain address `path` names into `s`, its length into `n`, and 1

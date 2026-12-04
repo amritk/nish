@@ -171,7 +171,8 @@ int32_t nish_uring_open(struct nish_uring_set **out, int32_t listener, const str
 int32_t nish_uring_fd(const struct nish_uring_set *s);
 int32_t nish_uring_sleep_ms(const struct nish_uring_set *s, int32_t timeout_ms);
 int32_t nish_uring_wait(struct nish_uring_set *s, int32_t timeout_ms, struct nish_uring_event *ev, int32_t cap);
-int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32_t min_complete, int32_t timeout_ms);
+int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32_t min_complete, int64_t timeout_us,
+                               int64_t bound_us);
 int32_t nish_uring_poll_events(struct nish_uring_set *s, int32_t take);
 int32_t nish_uring_send(struct nish_uring_set *s, int32_t ring, int32_t slot, const uint8_t *p, int32_t n);
 int32_t nish_uring_close(struct nish_uring_set *s, int32_t ring, int32_t slot);
@@ -1787,12 +1788,23 @@ again:
 
 /* Sleep on the set's one ring itself rather than on `nish_uring_fd`: one
  * io_uring_enter that submits what is queued and waits for `min_complete`
- * completions (at least 1, at most the CQ's size) or until a timeout passes,
- * the timeout `nish_uring_sleep_ms` allows for `timeout_ms`, carried in
- * IORING_ENTER_EXT_ARG. With DEFER_TASKRUN the enter runs the ring's task
- * work itself, so no eventfd signal is waited for and none can be lost; the
- * NURING-8 bound is kept all the same, so a ring the kernel flags without a
- * completion is still serviced within UR_SLEEP_MAX_MS. A `watch_fd` of 0 or
+ * completions (at least 1, at most the CQ's size) or until a timeout passes:
+ * `timeout_us` microseconds (-1 for ever) cut to the bound
+ * `nish_uring_sleep_ms` allows, carried to the nanosecond in
+ * IORING_ENTER_EXT_ARG, so a batch window shorter than a millisecond is one
+ * enter that ends at its count or its bound, whichever comes first. With
+ * DEFER_TASKRUN the enter runs the ring's task work itself, so no eventfd
+ * signal is waited for and none can be lost; the NURING-8 bound is kept all
+ * the same, so a ring the kernel flags without a completion is still
+ * serviced within UR_SLEEP_MAX_MS. A caller that has already chosen to wait
+ * longer for its count, a batch window's step, passes that longer bound in
+ * `bound_us` (0 or less keeps UR_SLEEP_MAX_MS): a window of 400 ms then
+ * costs eight enters, not forty, and a flagged ring waits no longer than it
+ * did when the window slept its slices in poll(2) without entering at all.
+ * A set of several rings, or one whose accepting is backing off, keeps its
+ * shorter bound whatever `bound_us` says, and so does a wait that watches
+ * `watch_fd`: the poll's one completion ends no enter that waits for more,
+ * so the bound is what hears it. A `watch_fd` of 0 or
  * more is watched by a one-shot POLL_ADD in the ring, armed once and taken
  * with `nish_uring_poll_events` (NURING-45), so a caller that also waits on one
  * descriptor, `signalFd()`, needs no epoll set beside the ring.
@@ -1809,15 +1821,17 @@ again:
  * enter, which also gathers the first ring's completions for up to the
  * bound; idle, the set sleeps as long as before.
  *
- * Answers 0 after a sleep or when there is work to do now, and the caller
- * then takes events with `nish_uring_wait(s, 0, ...)`; -EOPNOTSUPP when a set
+ * Answers 1 after an enter (whether it slept, met its count or was ended by
+ * a timeout or a signal) and 0 when there was work to do now and it did not
+ * enter; either way the caller then takes events with
+ * `nish_uring_wait(s, 0, ...)`; -EOPNOTSUPP when a set
  * of several rings has had no events since its last direct sleep, the
  * kernel lacks IORING_FEAT_EXT_ARG (before 5.11), or `watch_fd` cannot be
  * watched (a restricted ring, a poll that failed, or one still armed on
  * another descriptor), and the caller sleeps on `nish_uring_fd` as before;
- * or the enter's negative errno. A timeout or a signal ends the sleep with
- * 0, as epoll_wait's would. */
-int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32_t min_complete, int32_t timeout_ms) {
+ * or the enter's negative errno. */
+int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32_t min_complete, int64_t timeout_us,
+                               int64_t bound_us) {
   int multi = s->nused > 1;
   if (multi) {
     if (s->events_seen == s->events_at_direct) return -EOPNOTSUPP;
@@ -1852,12 +1866,14 @@ int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32
       if (s->rings[ri]->to_submit) (void)ur_flush(s->rings[ri]);
     }
   }
-  int32_t t = nish_uring_sleep_ms(s, timeout_ms);
+  if (timeout_us == 0) return 0;
+  int64_t t = (int64_t)nish_uring_sleep_ms(s, multi ? UR_DIRECT_BUSY_MS : -1) * 1000;
   if (t == 0) return 0;
-  if (multi && (t < 0 || t > UR_DIRECT_BUSY_MS)) t = UR_DIRECT_BUSY_MS;
+  if (!multi && !s->accept_paused && watch_fd < 0 && bound_us > t) t = bound_us;
+  if (timeout_us > 0 && timeout_us < t) t = timeout_us;
   struct {
     int64_t sec, nsec;
-  } ts = {t / 1000, (int64_t)(t % 1000) * 1000000};
+  } ts = {t / 1000000, (t % 1000000) * 1000};
   struct {
     uint64_t sigmask;
     uint32_t sigmask_sz, min_wait_usec;
@@ -1870,7 +1886,7 @@ int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32
   int rc = ur_errno(syscall(__NR_io_uring_enter, r->fd, r->to_submit, want, UR_ENTER_GETEVENTS | UR_ENTER_EXT_ARG,
                             &arg, sizeof arg));
   if (rc > 0) r->to_submit -= (uint32_t)rc > r->to_submit ? r->to_submit : (uint32_t)rc;
-  if (rc >= 0 || rc == -ETIME || rc == -EINTR || rc == -EBUSY || rc == -EAGAIN) return 0;
+  if (rc >= 0 || rc == -ETIME || rc == -EINTR || rc == -EBUSY || rc == -EAGAIN) return 1;
   return rc;
 }
 
@@ -2271,11 +2287,13 @@ int32_t nish_uring_wait(struct nish_uring_set *s, int32_t timeout_ms, struct nis
   (void)cap;
   return -38;
 }
-int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32_t min_complete, int32_t timeout_ms) {
+int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32_t min_complete, int64_t timeout_us,
+                               int64_t bound_us) {
   (void)s;
   (void)watch_fd;
   (void)min_complete;
-  (void)timeout_ms;
+  (void)timeout_us;
+  (void)bound_us;
   return -38;
 }
 int32_t nish_uring_poll_events(struct nish_uring_set *s, int32_t take) {

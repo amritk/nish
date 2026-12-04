@@ -554,6 +554,8 @@ that would let in more:
 | `idleTimeout` | 60 000 ms | an HTTP/2 connection, over TLS or h2c, with no open stream closes |
 | `prefaceTimeout` | 10 000 ms | an h2c connection that has not sent its preface closes |
 | `jsonBytes` | 64 KiB | `sendJson` answers 500 |
+| `minEvents` | 1 | a ring server's `wait` gathers this many events before it serves them, with `maxWaitUs` |
+| `maxWaitUs` | 0 µs | the longest a `wait` holds a short batch open; 0 never waits |
 
 An HTTP/1.1 connection is held to its own `Http1Config` caps as well, which
 may be tighter: a target past its `maxTarget` is answered 414.
@@ -568,6 +570,22 @@ the first time it is used, and holds its body whole. A body grows in steps:
 up to `T`, the smaller of 64 KiB and `maxBody`, it doubles; past `T` it moves
 once into an array of exactly `maxBody`. So the bodies a server holds stay
 below `requests` times `maxBody + 3T`, beside the heads.
+
+`minEvents` and `maxWaitUs` trade latency for CPU on a server whose
+listener takes io_uring slots (`tcpListenFlags` flag 8). With both set,
+`minEvents` above 1 and `maxWaitUs` above 0, a `wait` that has to sleep
+holds the first ready event for up to `maxWaitUs` microseconds while more
+arrive, then serves them all in one turn
+([`pollWaitBatchUs`](networking.md#taking-events-in-batches-pollwaitbatch-and-pollwaitbatchus)).
+A `wait` with requests already queued, and a server on plain descriptors,
+never holds. `minEvents` is 1 to 65536, and one wait takes at most 64;
+`maxWaitUs` is 0 to 1,000,000. Leave them at their defaults unless the
+server is busy: a window that the load does not fill only adds latency. On
+`bench/http-server-ring` at 100,000 requests a second, 32 and 200 cut the
+server's sleeps a request by about four in five and its CPU a request by
+about a fifth, and raised the median latency from 0.04 ms to 0.33 ms; at
+10,000 a second the same window about doubled the CPU a request
+([the benchmarks](../../BENCHMARKS.md#batch-windows-in-microseconds-pollwaitbatchus)).
 
 ## Stopping gracefully
 

@@ -22071,7 +22071,7 @@ if (dealtHere("runtimeChecks")) {
         ["move", "an accept or a close that moves the accepting job to a ring the wait passed leaves nothing queued in user space when the wait returns"],
         ["nowake", "a client that connects while a wait of -1 sleeps on a ring whose eventfd is gone is accepted by the sleep's bound (NURING-8)"],
         ["hupheld", "a slot whose recv a reset ended, held and let go, arms nothing and reports no second hangup (NURING-27)"],
-        ["direct", "a direct wait on the ring (IORING_ENTER_EXT_ARG) sleeps its bound idle, ends early on its minimum, waits the bound out short of it, answers a watched pipe by POLL_ADD, does not sleep while that answer is untaken, and a ring without EXT_ARG is refused it (NURING-45)"],
+        ["direct", "a direct wait on the ring (IORING_ENTER_EXT_ARG) sleeps its bound idle, ends early on its minimum, waits the bound out short of it, ends at a bound of 300 microseconds, sleeps a caller's longer bound past UR_SLEEP_MAX_MS in one enter, answers a watched pipe by POLL_ADD, does not sleep while that answer is untaken, keeps UR_SLEEP_MAX_MS while it watches one, and a ring without EXT_ARG is refused it (NURING-45)"],
         ["direct_rings", "a set of several rings takes the direct wait only while busy, sleeps in its first ring for at most the busy bound, goes back to its descriptor once a sleep finds nothing, and still takes a byte that arrives on its second ring alone (NURING-55)"],
         ["reserve", "a reserve makes the rings for its connections up front with their buffers and slot records resident, refuses a count past rings_max with nothing made, takes a prefault's EINVAL as done, answers a prefault's ENOMEM after it made a second ring with that ring kept, and takes the one ring of a --sandbox pool and answers -ENOSPC with that ring kept, keeps the direct wait of a set with one ring in use, and a burst fills the reserved rings in order and makes none (NURING-62)"],
         ["netreserve", "runtime-net.c's reserve of 8,193 connections answers -24 with the ring it made kept when two descriptors are left, -12 with the ring it made kept when a connection table cannot be had, then makes three rings of 4,096 slots with buffers, slot records, parked and send lists resident, makes and writes one connection table a ring, and makes none again for rings that have one (NURING-62)"],
@@ -30284,7 +30284,7 @@ if (dealtHere("cliChecks")) {
       "zlib-each":
         "std/compress/deflate.ts:909:14: layout: Deflater (std): 3 no saving that pays: ZlibCompressor saves 8 → 4, not Deflater itself, 264 → 264 bytes",
       "request-slot":
-        "std/net/http-server.ts:247:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 224 → 224 bytes",
+        "std/net/http-server.ts:274:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 224 → 224 bytes",
     }
     for (const [base, want] of Object.entries(holderWant)) {
       const file = `tests/layout/compact-bench/${base}.ts`
@@ -40395,7 +40395,7 @@ server.on("exit", (code, sig) => {
     const bb = build("net_ring_batch", "batch.ts")
     const skips = { 2: "the kernel refused rings", 3: "the kernel takes no seccomp filter", 4: "its io_uring has no IORING_FEAT_EXT_ARG" }
     const batchName =
-      "net_ring: pollWaitBatch on ring slots answers a full batch at once, a short one at maxWaitMs, an idle one at its timeout and caps a batch at ready's room, with every epoll wait refused"
+      "net_ring: pollWaitBatch on ring slots answers a full batch at once, a short one at maxWaitMs, a short one at a pollWaitBatchUs window of 300 us in under a millisecond, an idle one at its timeout and caps a batch at ready's room, with every epoll wait refused"
     const br = bb.exe !== null && ne !== null && ne.status === 0 ? spawnSync(noepoll, [bb.exe], { encoding: "utf8", timeout: 60000 }) : null
     if (!known) {
       skip(`${batchName}: noepoll.c names the epoll waits on x86_64 and aarch64 only, not ${process.arch}`)
@@ -40459,12 +40459,15 @@ server.on("exit", (code, sig) => {
     }
     // `batch.ts trickle`: 16 bytes arrive 10 ms apart into one wait for 16
     // with a maxWaitMs of 400. Its two `signal` stats lines, before and after
-    // the wait, bound what the window did: it sleeps in at most eight slices
-    // and pumps once after each, so it waits and pumps at most 8 times, and
-    // the stretch from before the first byte to after the reads enters the
-    // ring fewer than 50 times: 4 waits and 39 enters in each of 10 runs. The
-    // window it replaced, which slept on the ring for the rest of `min`, woke
-    // once per byte: 16 waits and 62 enters in each of 10 runs.
+    // the wait, bound what the window did: each step is one enter for the
+    // bytes still missing, bounded by a slice (an eighth of the window), and
+    // pumps once after it, so it waits and pumps at most 8 times, and the
+    // stretch from before the first byte to after the reads enters the ring
+    // fewer than 50 times: 4 waits and 40 enters in each of 5 runs (39 when
+    // the steps slept in poll(2) without entering). A step cut to
+    // UR_SLEEP_MAX_MS waited 16 times and entered 72; the window before that,
+    // which slept on the ring for one completion at a time, woke once per
+    // byte: 16 waits and 62 enters.
     const tk = bb.exe === null ? null : spawnSync(bb.exe, ["trickle"], { encoding: "utf8", timeout: 60000, env: { ...process.env, NISH_URING_STATS: "1" } })
     const tkName = "net_ring: a pollWaitBatch window that bytes trickle into waits and pumps at most 8 times and enters the ring fewer than 50 times"
     if (tk !== null && tk.status === 2) {
@@ -40488,9 +40491,10 @@ server.on("exit", (code, sig) => {
       )
     }
     // `batch.ts unfilled`: one byte into a wait for 16 with a maxWaitMs of
-    // 400, so the window is never filled and sleeps its 400 ms out in slices
-    // of 50: it must wait 6 to 8 times. A window of one 400 ms sleep waits
-    // once and one of 16 slices waits 16 times; both fail.
+    // 400, so the window is never filled and sleeps its 400 ms out in enters
+    // bounded by slices of 50: it must wait 6 to 8 times (8 in each of 5
+    // runs). A window of one 400 ms sleep waits once, and one whose enters
+    // are cut to UR_SLEEP_MAX_MS waits 40 times; both fail.
     const uf = bb.exe === null ? null : spawnSync(bb.exe, ["unfilled"], { encoding: "utf8", timeout: 60000, env: { ...process.env, NISH_URING_STATS: "1" } })
     const ufName = "net_ring: a pollWaitBatch window that is never filled sleeps its maxWaitMs out in 6 to 8 slices"
     if (uf !== null && uf.status === 2) {
@@ -40510,6 +40514,61 @@ server.on("exit", (code, sig) => {
           b[1] - a[1] >= 6 &&
           b[1] - a[1] <= 8,
         uf === null ? `does not build\n${shown(bb.c)}` : `signal ${uf.signal}\n${shown(uf)}`
+      )
+    }
+    // `facade.ts`: HttpServerLimits.minEvents and maxWaitUs through
+    // HttpServer. `minzero` and `waitus` hand the constructor a value outside
+    // its range and read httpServerLimit's exact panic. `plain` and `batch`
+    // serve 16 real ring requests with the default limits and with minEvents
+    // 64 and maxWaitUs 300000: `batch` fails unless the first request, which
+    // cannot fill a window of 64, was held for the 300 ms bound, so removing
+    // the batch branch of `HttpServer.wait` fails it, and the two must answer
+    // byte for byte alike (the Date header aside).
+    const fc = build("net_ring_batch", "facade.ts", ["--allow-panics"])
+    const fcRun = (mode) => (fc.exe === null ? null : spawnSync(fc.exe, [mode], { encoding: "utf8", timeout: 60000 }))
+    const fcWhy = (r) => (r === null ? `does not build\n${shown(fc.c)}` : `signal ${r.signal}\n${shown(r)}`)
+    for (const [mode, want] of [
+      ["minzero", "HttpServer: limits.minEvents 0 is outside 1 to 65536"],
+      ["waitus", "HttpServer: limits.maxWaitUs 1000001 is outside 0 to 1000000"],
+    ]) {
+      const r = fcRun(mode)
+      check(
+        `net_ring: an HttpServer refuses ${mode === "minzero" ? "limits.minEvents = 0" : "limits.maxWaitUs = 1000001"} with httpServerLimit's message`,
+        r !== null && r.status === 1 && r.stderr.trim() === want,
+        fcWhy(r)
+      )
+    }
+    // `queued`: a wait with requests already queued (timeout 0) does not hold
+    // its turn for a 300 ms window. Without `&& timeout !== 0` in
+    // HttpServer.wait, the one new request is a batch of 1 and the wait takes
+    // the window.
+    const fcQ = fcRun("queued")
+    const fcQName = "net_ring: an HttpServer with minEvents 64 and maxWaitUs 300000 does not hold a wait that has requests queued"
+    if (fcQ !== null && fcQ.status === 2) {
+      skip(`${fcQName}: the kernel refused rings`)
+    } else {
+      check(
+        fcQName,
+        fcQ !== null && fcQ.status === 0 && fcQ.stdout.includes("queued: a wait with requests queued did not hold its turn"),
+        fcWhy(fcQ)
+      )
+    }
+    const fcPlain = fcRun("plain")
+    const fcBatch = fcRun("batch")
+    const fcName = "net_ring: an HttpServer with minEvents 64 and maxWaitUs 300000 holds a lone request for its window and answers 16 requests as the default limits do"
+    if ((fcPlain !== null && fcPlain.status === 2) || (fcBatch !== null && fcBatch.status === 2)) {
+      skip(`${fcName}: the kernel refused rings`)
+    } else {
+      const norm = (r) => (r === null ? null : r.stdout.replace(/Date: [^\\]*\\r/, "Date: X\\r"))
+      check(
+        fcName,
+        fcPlain !== null &&
+          fcBatch !== null &&
+          fcPlain.status === 0 &&
+          fcBatch.status === 0 &&
+          norm(fcPlain) === norm(fcBatch) &&
+          norm(fcBatch).startsWith("served 16: HTTP/1.1 200 OK"),
+        fcPlain === null || fcPlain.status !== 0 ? fcWhy(fcPlain) : fcWhy(fcBatch)
       )
     }
   }
