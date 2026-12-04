@@ -28439,6 +28439,12 @@ const DECLARED = [
     changelog: "prove setU32LE's window under the same guard getU32LE passes",
     why: "the toI64(4) in fileReadAt's position argument no longer drops buf's literal length, so the window check before the read is proven and goes",
   },
+  {
+    program: "tests/link/net_serve_bytes_window/main.ts",
+    file: "exit",
+    changelog: "prove or remove the threads.ts and serve.ts sites left from WP80",
+    why: "a test program new in this change: Response.bytes is now a window contract, so a window the checker sees outside buf is refused with NL2828, where the seed's Response.bytes checks it at run time and builds the program",
+  },
 ]
 
 /**
