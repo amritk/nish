@@ -15944,16 +15944,20 @@ if (dealtHere("differential")) {
     d.stdout + d.stderr
   )
 
-  // The runner above is parallel, and `io_nish_import` and its twin write the
-  // same relative path by design, so what keeps one from reading the file the
-  // other just truncated is that every run has a working directory of its own
-  // (`cwdFor` in tests/differential/lib.js). The race it closed failed one run
-  // in twenty; this fails every run the isolation is gone, because each twin's
-  // file then lands somewhere other than its own directory.
-  const scratch = ["io_nish_import", "io_nish_import_global"].flatMap((name) =>
-    ["native", "node"].map((side) =>
-      path.join(cwdFor(`cases/${name}`, side), "build", "test", "io_nish_import.txt")
-    )
+  // The runner above is parallel, and corpus programs write by relative path,
+  // so what keeps one from reading a file another just truncated is that every
+  // run has a working directory of its own (`cwdFor` in
+  // tests/differential/lib.js). The race it closed failed one run in twenty;
+  // this fails every run the isolation is gone, because each file below then
+  // lands somewhere other than its own run's directory. The two programs are
+  // frozen ones that write a relative path (`io_nish_import` and its twin,
+  // which first needed the isolation, are registered in unfrozen.txt and no
+  // longer run).
+  const scratch = [
+    ["io_spawn_to", ["build", "io_spawn_to", "out.txt"]],
+    ["io_spawn_to_inherit", ["build", "io_spawn_to_inherit.err"]],
+  ].flatMap(([name, file]) =>
+    ["native", "node"].map((side) => path.join(cwdFor(`cases/${name}`, side), ...file))
   )
   const astray = scratch.filter((file) => !fs.existsSync(file))
   check(

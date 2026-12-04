@@ -8,9 +8,9 @@
 
 /** `text`'s bytes: a Nish string's `charCodeAt` is its UTF-8 byte. */
 const textBytes = (text: string): u8[] => {
-  const bytes = new Array<u8>(text.length)
+  const bytes: u8[] = []
   for (let i = 0; i < text.length; i++) {
-    bytes[i] = toU8(text.charCodeAt(i))
+    bytes.push(toU8(text.charCodeAt(i)))
   }
   return bytes
 }
