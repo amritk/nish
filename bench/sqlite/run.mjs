@@ -688,7 +688,11 @@ const vfsVariant = spec?.vfs === undefined ? [] : [spec.vfs]
 const runOnce = (bin, w) => {
   const file = w.db === undefined ? db : notesDb(w.db)
   const mode = w.mode ?? w.name
-  const m = parsed(bin, w.name, runWorkload(bin, mode, file, w.count, process.env, bin === exeVariant ? vfsVariant : []))
+  const m = parsed(
+    bin,
+    w.name,
+    runWorkload(bin, mode, file, w.count, process.env, bin === exeVariant ? vfsVariant : [])
+  )
   return { answer: `rows ${m[1]} checksum ${m[2]} count ${m[4]}`, ns: Number(m[5]) / w.count }
 }
 
