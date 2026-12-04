@@ -213,6 +213,7 @@ bindings are fixed, in group 0:
 | 1, 2, 3 | the targets `gfxBind` names, `texture_2d<f32>` |
 | 4 | the uniform block, `var<uniform> u: array<vec4<f32>, 4>` |
 | 5 | a nearest sampler |
+| 6 | the storage `gfxStorageBind` names, `var<storage, read>` |
 
 Its entries are `vs` and `fs`, and it writes the format it was declared
 with. A full-target triangle needs no vertex buffer:
@@ -298,6 +299,118 @@ A frame's records go into fixed tables, and the targets, pipelines and bind
 groups are made before the first frame, so the passes allocate nothing. In a
 browser, `nish/page/gfx` draws the same records on WebGPU and refuses the
 same frames.
+
+## Compute on the GPU
+
+A game can step a simulation on the GPU each frame and draw it from there,
+with nothing read back. In `app.setup`, `gfxStorage(bytes)` declares a
+storage buffer, zeroed, of 1 to 134,217,728 bytes (up to 8 of them), and
+`gfxCompute(wgsl, entry)` a compute shader: the `@compute` entry `entry` of
+a WGSL module (up to 8). Two entries of one module, a `seed` and a `step`,
+are two calls and two ids over the same storage. A compute shader's
+bindings are fixed, in group 0: storage `i` at `@binding(i)` as
+`var<storage, read_write>` for every storage the game declared, and the
+uniform block at `@binding(8)`.
+
+In `scene`, `gfxDispatch(compute, x, y, z)` records a dispatch of 1 to
+65535 workgroups an axis, before the frame's first `gfxPass`. The runner
+runs every dispatch of the frame, in the order recorded, before any pass,
+so the frame's draws read what they wrote. Each dispatch reads the uniform
+block as `gfxUniform` left it at that dispatch, never a draw's, and counts
+against the 64 draws a frame.
+
+To draw it, `gfxStorageBind(storage)` names the storage the next draws
+read at binding 6, and `gfxDrawInstanced(shader, vertexCount, instances)`
+draws `vertexCount` vertices once for each of 1 to 4,194,304 instances. A
+shader reads its own element by `@builtin(instance_index)`, with no vertex
+buffer: a quad is 6 vertices an instance. Declare it with
+`gfxShaderBlend(wgsl, format, GFX_BLEND_ADD)` and overlapping instances add
+up (source one, destination one, for colour and alpha), in any order. The
+workgroups and the instances can change from frame to frame, and nothing
+allocates.
+
+<!-- nish:ok -->
+```ts
+import { App, runApp } from "nish/gfx"
+import {
+  GFX_BLEND_ADD,
+  GFX_FORMAT_SCENE,
+  GFX_LOAD_CLEAR,
+  GFX_TARGET_SCENE,
+  gfxCompute,
+  gfxDispatch,
+  gfxDrawInstanced,
+  gfxPass,
+  gfxShaderBlend,
+  gfxStorage,
+  gfxStorageBind,
+  gfxUniform,
+} from "nish/gfx/pass"
+
+const COUNT: i32 = 4096
+const SIM: string = `
+@group(0) @binding(0) var<storage, read_write> parts: array<vec4<f32>>;
+@group(0) @binding(8) var<uniform> u: array<vec4<f32>, 4>;
+@compute @workgroup_size(64) fn step(@builtin(global_invocation_id) id: vec3<u32>) {
+  let i = id.x;
+  let a = f32(i) * 0.01 + u[0].x;
+  parts[i] = vec4<f32>(cos(a) * f32(i) / 4096.0, sin(a) * f32(i) / 4096.0, 0.0, 1.0);
+}
+`
+const DOTS: string = `
+@group(0) @binding(6) var<storage, read> parts: array<vec4<f32>>;
+@vertex fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> @builtin(position) vec4<f32> {
+  var corners = array<vec2<f32>, 6>(
+    vec2<f32>(0.0, 0.0), vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 1.0),
+    vec2<f32>(0.0, 1.0), vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0)
+  );
+  return vec4<f32>(parts[i].xy + corners[v] * 0.004, 0.0, 1.0);
+}
+@fragment fn fs() -> @location(0) vec4<f32> {
+  return vec4<f32>(0.05, 0.03, 0.01, 1.0);
+}
+`
+const IDS = new Int32Array(3)
+const TIME = new Float64Array(1)
+const BLACK: f64 = 0.0
+const OPAQUE: f64 = 1.0
+const TICK: f64 = 0.01
+
+const draw = (alpha: f64): void => {}
+
+const setup = (): void => {
+  IDS[0] = gfxStorage(COUNT * 16)
+  IDS[1] = gfxCompute(SIM, "step")
+  IDS[2] = gfxShaderBlend(DOTS, GFX_FORMAT_SCENE, GFX_BLEND_ADD)
+}
+
+const scene = (alpha: f64): void => {
+  TIME[0] = TIME[0] + TICK
+  gfxUniform(0, TIME[0])
+  gfxDispatch(IDS[1], COUNT / 64, 1, 1)
+  gfxPass(GFX_TARGET_SCENE, GFX_LOAD_CLEAR, BLACK, BLACK, BLACK, OPAQUE)
+  gfxStorageBind(IDS[0])
+  gfxDrawInstanced(IDS[2], 6, COUNT)
+}
+
+export const main = (): i32 => {
+  const app = new App(draw)
+  app.setup = setup
+  app.scene = scene
+  return runApp(app)
+}
+```
+
+A storage of 0 bytes or past the cap, and a compute shader with an empty
+source or entry, answer -1. A dispatch after the frame's first `gfxPass`,
+of a compute shader that did not compile, or with 0 or too many
+workgroups; a draw of 0 or more than 4,194,304 instances; and a bind of a
+storage never declared answer false and mark the frame not ready, as the
+other refusals do. WGSL that does not compile marks the compute shader
+dead, and `gfxComputeError(compute)` reads why, as `gfxShaderError` does
+for a shader; it answers `GFX_COMPUTE_UNDECLARED` (`"no such compute
+shader"`) for an id never declared. In a browser, `nish/page/gfx` runs the
+same dispatches on WebGPU and refuses the same frames.
 
 ## Frame rate and resolution
 

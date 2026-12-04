@@ -95,8 +95,20 @@ const PASS_UNIFORM_FLOATS = 16;
 const PASS_SLOT_BYTES = 256;
 const PASS_OP_PASS = 1;
 const PASS_OP_DRAW = 2;
-const PASS_COMMAND_FLOATS = 8;
-const PASS_SHADER_INTS = 4;
+const PASS_OP_DISPATCH = 3;
+const PASS_COMMAND_FLOATS = 9;
+const PASS_SHADER_INTS = 5;
+const PASS_COMPUTE_INTS = 4;
+const PASS_MAX_COMPUTES = 8;
+const PASS_MAX_STORAGES = 8;
+const PASS_MAX_STORAGE_BYTES = 134217728;
+const PASS_MAX_INSTANCES = 4194304;
+const PASS_STORAGE_BINDING = 6;
+const PASS_COMPUTE_UNIFORM_BINDING = 8;
+// The 256-byte storage a draw with no gfxStorageBind reads at binding 6.
+const PASS_STORAGE_PLACEHOLDER_BYTES = 256;
+const PASS_BLEND_ALPHA = 1;
+const PASS_BLEND_ADD = 2;
 const PASS_TARGET_FLOATS = 4;
 const PASS_SHADER_BUILT = 1;
 const PASS_SHADER_DEAD = 2;
@@ -118,6 +130,12 @@ const PASS_TARGETS = 13;
 const PASS_SHADERS = 14;
 const PASS_BYTES = 15;
 const PASS_GROUPS_BUILT = 16;
+const PASS_COMPUTES = 17;
+const PASS_STORAGES = 18;
+const PASS_PASSED = 19;
+// std/gfx.ts's messages for a compute shader the runner cannot make.
+const PASS_COMPUTE_NO_STORAGE =
+  "a compute shader needs at least one gfxStorage the device made";
 // The storage a game that draws its own passes keeps.
 const PASS_STORAGE = [
   "GFX_PASS_STATE",
@@ -125,6 +143,9 @@ const PASS_STORAGE = [
   "GFX_PASS_SHADERS",
   "GFX_PASS_SHADER_BYTES",
   "GFX_PASS_SHADER_ERRORS",
+  "GFX_PASS_COMPUTES",
+  "GFX_PASS_STORAGES",
+  "GFX_PASS_COMPUTE_ERRORS",
   "GFX_PASS_COMMANDS",
   "GFX_PASS_UNIFORMS",
   "GFX_PASS_PENDING",
@@ -550,6 +571,7 @@ const passBeginFrame = (s, scale) => {
   st[PASS_TARGET] = -1;
   st[PASS_SPLIT] = 0;
   st[PASS_SCENE_DRAWN] = 0;
+  st[PASS_PASSED] = 0;
   s.GFX_PASS_BINDS.fill(-1);
   s.GFX_PASS_PENDING.fill(0, 0, PASS_UNIFORM_FLOATS);
 };
@@ -588,7 +610,10 @@ const passReset = (s, format, width, height) => {
   const st = s.GFX_PASS_STATE;
   st[PASS_TARGETS] = 0;
   st[PASS_SHADERS] = 0;
+  st[PASS_COMPUTES] = 0;
+  st[PASS_STORAGES] = 0;
   st[PASS_BYTES] = 0;
+  st[PASS_GROUPS_BUILT] = 0;
   passBeginFrame(s, 1);
   st[PASS_SCENE_FORMAT] =
     format === PASS_FORMAT_RGBA8_SRGB ? format : PASS_FORMAT_RGBA8;
@@ -648,6 +673,7 @@ const buildPassShaders = async (device, storage, layout) => {
     s = storage();
     const at = id * PASS_SHADER_INTS;
     const [start, end, format] = s.GFX_PASS_SHADERS.subarray(at, at + 3);
+    const blend = passBlend(s.GFX_PASS_SHADERS[at + 4]);
     // One byte a slot of an Int32Array: narrowed to bytes, then decoded.
     const code = decoder.decode(
       Uint8Array.from(s.GFX_PASS_SHADER_BYTES.subarray(start, end)),
@@ -666,7 +692,11 @@ const buildPassShaders = async (device, storage, layout) => {
           fragment: {
             module,
             entryPoint: "fs",
-            targets: [{ format: passFormat(format) }],
+            targets: [
+              blend === null
+                ? { format: passFormat(format) }
+                : { format: passFormat(format), blend },
+            ],
           },
           primitive: { topology: "triangle-list" },
         });
@@ -687,19 +717,197 @@ const buildPassShaders = async (device, storage, layout) => {
     s = storage();
     s.GFX_PASS_SHADERS[at + 3] =
       pipeline === null ? PASS_SHADER_DEAD : PASS_SHADER_BUILT;
-    const bytes = pipeline === null ? encoder.encode(why) : new Uint8Array(0);
-    const errors = s.GFX_PASS_SHADER_ERRORS;
-    let to = id * PASS_SHADER_ERROR_BYTES;
-    for (
-      let i = 0;
-      i < bytes.length && i < PASS_SHADER_ERROR_BYTES - 1 && bytes[i] !== 0;
-      i++
-    ) {
-      errors[to++] = bytes[i];
-    }
-    errors[to] = 0;
+    passErrorWrite(s.GFX_PASS_SHADER_ERRORS, id, pipeline === null ? why : "");
   }
   return pipelines;
+};
+
+/**
+ * gfxPassShaderBuilt's and gfxPassComputeBuilt's message: the first bytes
+ * of `why` at `id`'s place in `errors`, ended by a 0.
+ */
+const passErrorWrite = (errors, id, why) => {
+  const bytes = new TextEncoder().encode(why);
+  let to = id * PASS_SHADER_ERROR_BYTES;
+  for (
+    let i = 0;
+    i < bytes.length && i < PASS_SHADER_ERROR_BYTES - 1 && bytes[i] !== 0;
+    i++
+  ) {
+    errors[to++] = bytes[i];
+  }
+  errors[to] = 0;
+};
+
+/**
+ * A shader's blend, as nishgfx_shader_new_blend makes it: none, alpha
+ * (src-alpha over one-minus-src-alpha), or additive (one plus one), the
+ * alpha channel one over one-minus-src-alpha or one plus one.
+ *
+ * @returns the WebGPU blend state, or null for none
+ */
+const passBlend = (mode) => {
+  if (mode === PASS_BLEND_ADD) {
+    return {
+      color: { operation: "add", srcFactor: "one", dstFactor: "one" },
+      alpha: { operation: "add", srcFactor: "one", dstFactor: "one" },
+    };
+  }
+  if (mode === PASS_BLEND_ALPHA) {
+    return {
+      color: {
+        operation: "add",
+        srcFactor: "src-alpha",
+        dstFactor: "one-minus-src-alpha",
+      },
+      alpha: {
+        operation: "add",
+        srcFactor: "one",
+        dstFactor: "one-minus-src-alpha",
+      },
+    };
+  }
+  return null;
+};
+
+/**
+ * Makes each storage `setup` declared, zeroed, as std/gfx.ts's
+ * GfxPassStorages does: all of them or, if the device refuses any, none.
+ *
+ * @returns the buffers, empty when any was refused
+ */
+const buildPassStorages = async (device, storage, usage) => {
+  const s = storage();
+  const n = Math.min(
+    PASS_MAX_STORAGES,
+    Math.max(0, s.GFX_PASS_STATE[PASS_STORAGES]),
+  );
+  const made = [];
+  let ok = true;
+  device.pushErrorScope("validation");
+  device.pushErrorScope("out-of-memory");
+  for (let id = 0; ok && id < n; id++) {
+    const bytes = s.GFX_PASS_STORAGES[id];
+    ok = bytes >= 4 && bytes <= PASS_MAX_STORAGE_BYTES;
+    if (ok) {
+      try {
+        made.push(
+          device.createBuffer({
+            size: bytes,
+            usage: usage.STORAGE | usage.COPY_DST,
+          }),
+        );
+      } catch {
+        ok = false;
+      }
+    }
+  }
+  const oom = await device.popErrorScope();
+  const invalid = await device.popErrorScope();
+  if (!ok || oom !== null || invalid !== null) {
+    for (const b of made) {
+      b.destroy();
+    }
+    return [];
+  }
+  return made;
+};
+
+/**
+ * Compiles each compute shader `setup` declared into a pipeline of the
+ * compute layout (storage i read-write at binding i, the uniform block at
+ * binding 8), with its bind group over every storage, and records whether
+ * it built and why not: gfxPassComputeBuilt.
+ *
+ * @returns each compute shader's `{ pipeline, group }`, or null for a dead one
+ */
+const buildPassComputes = async (device, storage, storages, uniforms, stage) => {
+  let s = storage();
+  const n = Math.min(
+    PASS_MAX_COMPUTES,
+    Math.max(0, s.GFX_PASS_STATE[PASS_COMPUTES]),
+  );
+  const out = [];
+  if (n === 0) {
+    return out;
+  }
+  const decoder = new TextDecoder();
+  let layout = null;
+  let groupLayout = null;
+  if (storages.length > 0) {
+    const entries = storages.map((_, binding) => ({
+      binding,
+      visibility: stage.COMPUTE,
+      buffer: { type: "storage" },
+    }));
+    entries.push({
+      binding: PASS_COMPUTE_UNIFORM_BINDING,
+      visibility: stage.COMPUTE,
+      buffer: {
+        type: "uniform",
+        hasDynamicOffset: true,
+        minBindingSize: PASS_UNIFORM_FLOATS * 4,
+      },
+    });
+    groupLayout = device.createBindGroupLayout({ entries });
+    layout = device.createPipelineLayout({ bindGroupLayouts: [groupLayout] });
+  }
+  for (let id = 0; id < n; id++) {
+    s = storage();
+    const at = id * PASS_COMPUTE_INTS;
+    const [start, entryAt, end] = s.GFX_PASS_COMPUTES.subarray(at, at + 3);
+    const bytes = (from, to) =>
+      decoder.decode(Uint8Array.from(s.GFX_PASS_SHADER_BYTES.subarray(from, to)));
+    const code = bytes(start, entryAt);
+    const entryPoint = bytes(entryAt, end);
+    let made = null;
+    let why = layout === null ? PASS_COMPUTE_NO_STORAGE : "";
+    if (layout !== null) {
+      device.pushErrorScope("validation");
+      try {
+        const module = device.createShaderModule({ code });
+        const info = await module.getCompilationInfo?.();
+        why = info?.messages?.find((m) => m.type === "error")?.message ?? "";
+        if (why === "") {
+          const pipeline = await device.createComputePipelineAsync({
+            layout,
+            compute: { module, entryPoint },
+          });
+          const group = device.createBindGroup({
+            layout: groupLayout,
+            entries: [
+              ...storages.map((buffer, binding) => ({
+                binding,
+                resource: { buffer },
+              })),
+              {
+                binding: PASS_COMPUTE_UNIFORM_BINDING,
+                resource: { buffer: uniforms, size: PASS_UNIFORM_FLOATS * 4 },
+              },
+            ],
+          });
+          made = { pipeline, group };
+        }
+      } catch (e) {
+        why = String(e?.message ?? e);
+        made = null;
+      }
+      const scoped = await device.popErrorScope();
+      if (scoped !== null) {
+        why = why === "" ? String(scoped.message) : why;
+        made = null;
+      }
+      if (made === null && why === "") {
+        why = "the compute shader did not build";
+      }
+    }
+    out.push(made);
+    s = storage();
+    s.GFX_PASS_COMPUTES[at + 3] =
+      made === null ? PASS_SHADER_DEAD : PASS_SHADER_BUILT;
+    passErrorWrite(s.GFX_PASS_COMPUTE_ERRORS, id, made === null ? why : "");
+  }
+  return out;
 };
 
 /**
@@ -709,8 +917,9 @@ const buildPassShaders = async (device, storage, layout) => {
  * block, and no draw sampling the target its own pass draws into. A frame
  * that cannot is marked not ready, which `gfxPassesReady` reads.
  */
-export const passesDrawable = (s) => {
+export const passesDrawable = (s, storages = 0) => {
   const st = s.GFX_PASS_STATE;
+  const computes = st[PASS_COMPUTES];
   const commands = s.GFX_PASS_COMMANDS;
   const shaders = s.GFX_PASS_SHADERS;
   const targets = st[PASS_TARGETS];
@@ -739,6 +948,8 @@ export const passesDrawable = (s) => {
     } else if (op === PASS_OP_DRAW) {
       const shader = commands[at + 1];
       const slot = commands[at + 3];
+      const instances = commands[at + 7];
+      const bound = commands[at + 8];
       ok =
         target !== -1 &&
         Number.isInteger(shader) &&
@@ -749,11 +960,29 @@ export const passesDrawable = (s) => {
         commands[at + 2] >= 1 &&
         Number.isInteger(slot) &&
         slot >= 0 &&
-        slot < PASS_MAX_DRAWS;
+        slot < PASS_MAX_DRAWS &&
+        Number.isInteger(instances) &&
+        instances >= 1 &&
+        instances <= PASS_MAX_INSTANCES &&
+        (bound === -1 || (Number.isInteger(bound) && bound >= 0 && bound < storages));
       for (let b = 4; ok && b < 7; b++) {
         const t = commands[at + b];
         ok = t !== target && (t === -1 || has(t));
       }
+    } else if (op === PASS_OP_DISPATCH) {
+      const compute = commands[at + 1];
+      const slot = commands[at + 5];
+      ok =
+        Number.isInteger(compute) &&
+        compute >= 0 &&
+        compute < computes &&
+        compute < PASS_MAX_COMPUTES &&
+        s.GFX_PASS_COMPUTES[compute * PASS_COMPUTE_INTS + 3] ===
+          PASS_SHADER_BUILT &&
+        storages > 0 &&
+        Number.isInteger(slot) &&
+        slot >= 0 &&
+        slot < PASS_MAX_DRAWS;
     } else {
       ok = false;
     }
@@ -817,13 +1046,21 @@ export const createGfxPasses = async ({
   height,
   canvasFormat,
 }) => {
-  const usage = globalThis.GPUBufferUsage ?? { UNIFORM: 0x40, COPY_DST: 0x8 };
+  const usage = globalThis.GPUBufferUsage ?? {
+    UNIFORM: 0x40,
+    STORAGE: 0x80,
+    COPY_DST: 0x8,
+  };
   const tex = globalThis.GPUTextureUsage ?? {
     TEXTURE_BINDING: 0x4,
     COPY_DST: 0x2,
     RENDER_ATTACHMENT: 0x10,
   };
-  const stage = globalThis.GPUShaderStage ?? { VERTEX: 0x1, FRAGMENT: 0x2 };
+  const stage = globalThis.GPUShaderStage ?? {
+    VERTEX: 0x1,
+    FRAGMENT: 0x2,
+    COMPUTE: 0x4,
+  };
   const storage = () => game.views().storage;
   const format = String(canvasFormat).endsWith("-srgb")
     ? PASS_FORMAT_RGBA8_SRGB
@@ -876,6 +1113,11 @@ export const createGfxPasses = async ({
           },
         },
         { binding: 5, visibility, sampler: { type: "filtering" } },
+        {
+          binding: PASS_STORAGE_BINDING,
+          visibility,
+          buffer: { type: "read-only-storage" },
+        },
       ],
     });
     const layout = device.createPipelineLayout({
@@ -887,6 +1129,20 @@ export const createGfxPasses = async ({
       usage: usage.UNIFORM | usage.COPY_DST,
     });
     made.push(uniforms);
+    const storagePlaceholder = device.createBuffer({
+      size: PASS_STORAGE_PLACEHOLDER_BYTES,
+      usage: usage.STORAGE,
+    });
+    made.push(storagePlaceholder);
+    const storages = await buildPassStorages(device, storage, usage);
+    made.push(...storages);
+    const computes = await buildPassComputes(
+      device,
+      storage,
+      storages,
+      uniforms,
+      stage,
+    );
     const linear = device.createSampler({
       magFilter: "linear",
       minFilter: "linear",
@@ -914,6 +1170,9 @@ export const createGfxPasses = async ({
       groupLayout,
       shaders,
       uniforms,
+      storagePlaceholder,
+      storages,
+      computes,
       linear,
       nearest,
       upscale,
@@ -1056,24 +1315,26 @@ export const createGfxRenderer = ({
     }
     return g;
   };
-  // The bind groups of the last sixteen texture triples a draw bound, by
-  // round robin: each made once and reused while its triple recurs. Each
-  // miss counts in GFX_PASS_STATE's groups-built slot.
+  // The bind groups of the last sixteen texture triples and storages a draw
+  // bound, by round robin: each made once and reused while its key recurs.
+  // Each miss counts in GFX_PASS_STATE's groups-built slot.
   const GROUPS = 16;
-  const groupKeys = new Int32Array(GROUPS * 3).fill(-2);
+  const groupKeys = new Int32Array(GROUPS * 4).fill(-2);
   const groups = new Array(GROUPS).fill(null);
   let groupCursor = 0;
-  const groupFor = (st, b1, b2, b3) => {
+  const groupFor = (st, b1, b2, b3, sb) => {
     for (let g = 0; g < GROUPS; g++) {
       if (
-        groupKeys[3 * g] === b1 &&
-        groupKeys[3 * g + 1] === b2 &&
-        groupKeys[3 * g + 2] === b3
+        groupKeys[4 * g] === b1 &&
+        groupKeys[4 * g + 1] === b2 &&
+        groupKeys[4 * g + 2] === b3 &&
+        groupKeys[4 * g + 3] === sb
       ) {
         return groups[g];
       }
     }
     const bound = (t) => (t === -1 ? placeholderView : viewOf(t));
+    const buffer = sb === -1 ? passes.storagePlaceholder : passes.storages[sb];
     const g = groupCursor;
     groupCursor = (groupCursor + 1) % GROUPS;
     st[PASS_GROUPS_BUILT]++;
@@ -1089,12 +1350,35 @@ export const createGfxRenderer = ({
           resource: { buffer: passes.uniforms, size: PASS_UNIFORM_FLOATS * 4 },
         },
         { binding: 5, resource: passes.nearest },
+        { binding: PASS_STORAGE_BINDING, resource: { buffer } },
       ],
     });
-    groupKeys[3 * g] = b1;
-    groupKeys[3 * g + 1] = b2;
-    groupKeys[3 * g + 2] = b3;
+    groupKeys[4 * g] = b1;
+    groupKeys[4 * g + 1] = b2;
+    groupKeys[4 * g + 2] = b3;
+    groupKeys[4 * g + 3] = sb;
     return groups[g];
+  };
+  // gfxReplayDispatches: every DISPATCH, in record order, in one compute
+  // pass before the frame's first render pass.
+  const replayDispatches = (encoder, s, to) => {
+    const commands = s.GFX_PASS_COMMANDS;
+    let pass = null;
+    for (let c = 0; c < to; c++) {
+      const at = c * PASS_COMMAND_FLOATS;
+      if (commands[at] === PASS_OP_DISPATCH) {
+        const made = passes.computes[commands[at + 1]];
+        pass ??= encoder.beginComputePass();
+        pass.setPipeline(made.pipeline);
+        pass.setBindGroup(0, made.group, [commands[at + 5] * PASS_SLOT_BYTES]);
+        pass.dispatchWorkgroups(
+          commands[at + 2],
+          commands[at + 3],
+          commands[at + 4],
+        );
+      }
+    }
+    pass?.end();
   };
   // gfxReplay: the commands `from` up to `to`, each PASS a render pass on
   // its target and each DRAW after it a draw of its shader.
@@ -1128,7 +1412,7 @@ export const createGfxRenderer = ({
             ? passes.scene
             : passes.targets[commands[at + 1]];
         if (made) pass.setViewport(0, 0, made.width, made.height, 0, 1);
-      } else if (pass !== null) {
+      } else if (pass !== null && commands[at] === PASS_OP_DRAW) {
         pass.setPipeline(passes.shaders[commands[at + 1]]);
         pass.setBindGroup(
           0,
@@ -1137,10 +1421,11 @@ export const createGfxRenderer = ({
             commands[at + 4],
             commands[at + 5],
             commands[at + 6],
+            commands[at + 8],
           ),
           [commands[at + 3] * PASS_SLOT_BYTES],
         );
-        pass.draw(commands[at + 2]);
+        pass.draw(commands[at + 2], commands[at + 7]);
       }
     }
     pass?.end();
@@ -1256,7 +1541,7 @@ export const createGfxRenderer = ({
       const sceneRuns =
         f[FRAME_OVERLAY] >= 1 ? Math.min(f[FRAME_OVERLAY] - 1, total) : total;
       const st = s.GFX_PASS_STATE;
-      const ready = passesDrawable(s);
+      const ready = passesDrawable(s, passes.storages.length);
       st[PASS_GROUPS_BUILT] = 0;
       if (ready) {
         const draws = st[PASS_DRAWS];
@@ -1269,6 +1554,7 @@ export const createGfxRenderer = ({
             draws * PASS_SLOT_BYTES,
           );
         }
+        replayDispatches(encoder, s, st[PASS_COMMANDS]);
         replay(encoder, s, 0, st[PASS_SPLIT]);
       }
       const keep = ready && st[PASS_SCENE_DRAWN] !== 0;

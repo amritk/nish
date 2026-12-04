@@ -438,7 +438,8 @@ export const gfxTargetScaled = (divisor: i32, format: i32): i32 => {
  * a game that already has `GFX_MAX_SHADERS`, or WGSL past
  * `GFX_MAX_SHADER_BYTES` in all
  */
-export const gfxShader = (wgsl: string, colorFormat: i32): i32 => gfxShaderBlend(wgsl, colorFormat, GFX_BLEND_NONE)
+export const gfxShader = (wgsl: string, colorFormat: i32): i32 =>
+  gfxShaderBlend(wgsl, colorFormat, GFX_BLEND_NONE)
 
 /**
  * Declares a shader as `gfxShader` does, whose colour blends with the
@@ -621,10 +622,12 @@ const gfxPassComputeState = (compute: i32): i32 => {
  */
 export const gfxComputeError = (compute: i32): string => {
   const state = gfxPassComputeState(compute)
-  if (state < 0) {
+  if (state < 0 || compute < 0 || compute >= GFX_MAX_COMPUTES) {
     return GFX_COMPUTE_UNDECLARED
   }
-  return state === GFX_SHADER_DEAD ? gfxPassErrorText(GFX_PASS_COMPUTE_ERRORS, compute * GFX_SHADER_ERROR_BYTES) : ""
+  return state === GFX_SHADER_DEAD
+    ? gfxPassErrorText(GFX_PASS_COMPUTE_ERRORS, compute * GFX_SHADER_ERROR_BYTES)
+    : ""
 }
 
 /** The 0-ended message at `start` of `errors`, at most `GFX_SHADER_ERROR_BYTES` bytes. */
@@ -954,7 +957,9 @@ export const gfxDispatch = (compute: i32, x: i32, y: i32, z: i32): boolean => {
   if (slot < 0) {
     return gfxPassRefuse()
   }
-  if (!gfxPassPut(GFX_OP_DISPATCH, toF64(compute), toF64(x), toF64(y), toF64(z), toF64(slot), 0.0, 0.0, 0.0)) {
+  if (
+    !gfxPassPut(GFX_OP_DISPATCH, toF64(compute), toF64(x), toF64(y), toF64(z), toF64(slot), 0.0, 0.0, 0.0)
+  ) {
     return gfxPassRefuse()
   }
   gfxPassTakeSlot(slot)

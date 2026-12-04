@@ -895,6 +895,74 @@ harness uses. Its six styles, each original WGSL:
   and Metal, with or without switching), against a build whose switch keeps a string
   in the frame, which must hold more.
 
+## 14. Compute, storage and instanced draws in the pass API (S15a)
+
+`std/gfx/pass.ts` lets a `runApp` game step a simulation on the GPU with its
+own compute shader each frame and draw it with one instanced draw, with no
+readback. As in §12, everything is made before the first frame and a frame
+allocates nothing.
+
+- **The hooks.** `App.setup` declares storage buffers (`gfxStorage(bytes)`)
+  and compute shaders (`gfxCompute(wgsl, entry)`), and a shader can blend
+  additively (`gfxShaderBlend(wgsl, format, GFX_BLEND_ADD)`). A frame's
+  hooks record dispatches (`gfxDispatch(compute, x, y, z)`), name the
+  storage the next draws read (`gfxStorageBind`) and draw it
+  (`gfxDrawInstanced(shader, vertices, instances)`).
+- **The compute layout.** Group 0: storage `i` at `@binding(i)` as
+  `var<storage, read_write>` for every storage the game declared (1 to
+  `GFX_MAX_STORAGES`, 8), and a 64-byte uniform block at `@binding(8)` read
+  at a dynamic offset. The shim builds it with
+  `nishgfx_compute_pipeline_create_storage(device, shader, entry, count)`,
+  which refuses a count outside 1 to 8. A shader reads any subset.
+- **One module, two entries.** A module's `seed` and `step` entries are two
+  `gfxCompute` ids over the same storage; dispatched in one frame they run
+  in the order recorded.
+- **The dispatches.** A dispatch is recorded before the frame's first
+  `gfxPass` and counts against `GFX_MAX_DRAWS` (64). The runner runs every
+  dispatch of the frame, in record order, in one compute pass before the
+  render passes, so a draw reads what the frame's dispatches wrote.
+- **The uniform a dispatch reads.** The `gfxUniform` set before a
+  `gfxDispatch` is the block that dispatch reads, in its own slot; a
+  compute never sees a render draw's block.
+- **The draw.** Render entry 6 is a read-only storage buffer
+  (`var<storage, read>`), seen by the vertex stage. A shader reads its
+  instance's element of it by `@builtin(instance_index)`, with no vertex
+  buffer; a quad is 6 vertices an instance. A draw with no
+  `gfxStorageBind` reads a 256-byte placeholder.
+- **Additive blend.** `GFX_BLEND_ADD` (`NISHGFX_BLEND_ADD`, 2) is source
+  one, destination one, add, for colour and alpha alike.
+- **Per-frame counts.** A dispatch's workgroups and a draw's instances may
+  change from frame to frame with no allocation.
+- **The capacities.** 8 storages of 1 to 134,217,728 bytes each (inclusive:
+  WebGPU's default `maxStorageBufferBindingSize`; the cap is accepted on
+  lavapipe and in Chromium), 8 compute shaders, 65,535 workgroups an axis,
+  4,194,304 instances a draw.
+- **The refusals.** A storage of 0 bytes or past the cap, and a compute
+  with an empty source or entry or past a capacity, answer -1. A dispatch
+  after the frame's first `gfxPass`, of an unknown or dead compute shader,
+  with a count out of range, or past 64 draws and dispatches; a draw of 0
+  or more than 4,194,304 instances; and a bind of an unknown storage answer
+  false and mark the frame not ready. WGSL that does not compile marks the
+  compute dead, and `gfxComputeError` reads why, as `gfxShaderError` does.
+- **The replay.** Natively `std/gfx` replays the dispatches through the
+  shim; on a page `runtime/page-gfx.mjs` builds the computes and storages
+  directly on WebGPU and refuses the same frames (`passesDrawable`).
+  `std/gpu`'s public API is unchanged: only `std/gpu/sys.ts` is
+  regenerated for the new shim declarations.
+- **What the shim adds.** `nishgfx_compute_pipeline_create_storage`,
+  `NISHGFX_BLEND_ADD` and pass-layout entry 6, with no new libc call.
+  `nish-gfx.c`'s `.text` at -O2 (clang 18, x86-64) goes from 18,250 to
+  19,162 bytes (+912); the shim has no ceiling in
+  `tests/runtime-budgets.js`.
+- **The checks.** `tests/gfx/checks/passes.js` runs
+  `tests/gfx/passes-compute.ts` natively and in Chromium: each refusal, the
+  two entries' record order and the uniform each reads, a 16 by 9 grid of
+  the instanced additive draw matched under lavapipe and in Chromium
+  (`tests/gfx/grids/passes-compute-*.txt`), and 600 frames natively, their
+  counts changing each frame, that leave the arena as they found it.
+  `tests/gfx/triangle.c` checks the shim's storage counts and null
+  arguments.
+
 ## Stages
 
 | Stage | What |
@@ -913,3 +981,4 @@ harness uses. Its six styles, each original WGSL:
 | S12 | `examples/gfx/demos/`: the demo harness, its `--bench` line and the HUD; `frameScale`, `framePresentMode`, `frameRefreshHz`, `frameTimeMs`, `adapterName` and `stopApp` (§11). |
 | S12b | `std/gfx/pass.ts`: a game's own WGSL passes into the scene and a post chain into the surface, replayed natively and on a page (§12). |
 | S13 | `examples/gfx/demos/chain.ts` and `styles.ts`: six style chains over a test scene on `std/gfx/pass.ts`, `--style`, `--cycle` and Tab, and the `style` and `chainGpuMs` fields of the `--bench` line (§13). |
+| S15a | `std/gfx/pass.ts`: storage buffers, compute shaders and their dispatches, instanced draws and additive blend, replayed natively and on a page (§14). |
