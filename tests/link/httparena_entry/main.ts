@@ -914,18 +914,25 @@ const h2Field = (block: u8[], name: string): string => {
   return "";
 };
 
+/** Writes `text` to `path`, and fails a check when it cannot. */
+const put = (t: Suite, path: string, text: string): void => {
+  if (writeFileSync(path, text).isErr()) {
+    t.ok(`${path} is written`, false);
+  }
+};
+
 /** Writes the static root: reset.css with a gzip and a stand-in br sibling, app.js and manifest.json. */
-const writeStaticRoot = (): void => {
+const writeStaticRoot = (t: Suite): void => {
   mkdirSync(STATIC_ROOT);
-  writeFileSync(`${STATIC_ROOT}/reset.css`, RESET_CSS);
+  put(t, `${STATIC_ROOT}/reset.css`, RESET_CSS);
   const css: u8[] = ascii(RESET_CSS);
   const room: i32 = gzipFixedBound(toI32(css.length));
   const packed: u8[] = new Array<u8>(room);
   const end: i32 = new GzipFixedCompressor().compress(css, ZERO, toI32(css.length), packed, ZERO, room);
   writeFileBytesSync(`${STATIC_ROOT}/reset.css.gz`, packed.slice(0, end > 0 ? end : 0));
-  writeFileSync(`${STATIC_ROOT}/reset.css.br`, RESET_BR);
-  writeFileSync(`${STATIC_ROOT}/app.js`, "console.log(1);\n");
-  writeFileSync(`${STATIC_ROOT}/manifest.json`, '{"name":"arena"}\n');
+  put(t, `${STATIC_ROOT}/reset.css.br`, RESET_BR);
+  put(t, `${STATIC_ROOT}/app.js`, "console.log(1);\n");
+  put(t, `${STATIC_ROOT}/manifest.json`, '{"name":"arena"}\n');
 };
 
 /** Stream 1's answer to `request` on a new connection to `port`, over TLS 1.3 offering `h2` when `tls`. */
@@ -1054,9 +1061,9 @@ export const main = (): i32 => {
     return t.done();
   }
   mkdirSync(CERTS);
-  writeFileSync(`${CERTS}/server.crt`, rsaCertPem());
-  writeFileSync(`${CERTS}/server.key`, rsaKeyPkcs8());
-  writeStaticRoot();
+  put(t, `${CERTS}/server.crt`, rsaCertPem());
+  put(t, `${CERTS}/server.key`, rsaKeyPkcs8());
+  writeStaticRoot(t);
   const sup: i32 = spawn([
     "env",
     `DATABASE_URL=postgres://bench:bench@127.0.0.1:${db[1]}/benchmark`,

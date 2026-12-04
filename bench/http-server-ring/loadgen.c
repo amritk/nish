@@ -1,8 +1,17 @@
 /* A copy of bench/fd-limit/loadgen.c for bench/http-server-ring (WP71 S3),
- * changed in three places: the request is `GET /baseline11?a=1&b=2`
+ * changed in four places: the request is `GET /baseline11?a=1&b=2`
  * (common.h here), a response is counted at the -b <bytes> run.sh measures
- * instead of a fixed 129, and the line gains `mean_ms`, the mean of the
- * window's latencies, summed exactly rather than read from the histogram.
+ * instead of a fixed 129, the line gains `mean_ms`, the mean of the
+ * window's latencies, summed exactly rather than read from the histogram,
+ * and -B <body bytes> sends `POST /baseline11?a=1&b=2` with a body of that
+ * many '0' digits instead, an upload that fills more than one of the
+ * server's receive buffers (the ring's ENOBUFS load). With -B each socket's
+ * send buffer is set to hold a whole request, so a send to a connection with
+ * nothing outstanding goes whole, and a connection whose buffer the kernel
+ * caps below that (net.core.wmem_max) is refused at connect with EMSGSIZE;
+ * a send that still went short counts in send_failed. -U sends the first server pid SIGUSR1 as the window opens
+ * and again as it closes, so a ring server run with NISH_URING_STATS=1 prints
+ * its counters at both edges (SIGUSR1 ends a server that does not catch it).
  * What follows is the original's description.
  *
  * The load generator for the descriptor-limit prototypes. It opens C keep-alive
@@ -54,9 +63,14 @@
  * out. Slab and TCP pages are the box's, so they count both ends of every
  * loopback connection.
  *
+ * With -s it sends each server pid SIGUSR1 just after each window edge is
+ * set, so a server run with NISH_URING_STATS=1 prints its ring counters
+ * (`uring-stats signal ... enters=`) at both edges, and their difference is
+ * the window's io_uring_enter calls (run.sh divides it by the answers).
+ *
  * Usage: loadgen -c <conns> -r <req/s> -p <port> -w <warmup s> -d <seconds>
  *                -n <server pid,pid,...> [-t <think s>] [-P <client processes>]
- *                [-l <label>] [-i <idle s>] -b <response bytes> */
+ *                [-l <label>] [-i <idle s>] [-s] [-B <body bytes>] [-U] -b <response bytes> */
 #define _GNU_SOURCE
 #include "common.h"
 
@@ -101,6 +115,9 @@ struct shared {
 static struct shared *sh;
 /* The bytes of one response, from -b. */
 static long response_len;
+/* The request every send writes: common.h's GET, or with -B a POST with a body. */
+static const char *request = REQUEST;
+static size_t request_len = REQUEST_LEN;
 
 static double now(void) {
   struct timespec ts;
@@ -137,7 +154,7 @@ static double lat_value(int b) {
 static int in_window(double t) { return sh->win_lo > 0 && t >= sh->win_lo && (sh->win_hi == 0 || t < sh->win_hi); }
 
 static int send_request(struct conn *c, int k, double t) {
-  if (send(c->fd, REQUEST, REQUEST_LEN, MSG_NOSIGNAL) != (ssize_t)REQUEST_LEN) {
+  if (send(c->fd, request, request_len, MSG_NOSIGNAL) != (ssize_t)request_len) {
     sh->send_failed[k]++;
     return 0;
   }
@@ -154,6 +171,18 @@ static int start_connect(struct conn *c, int ep, uint32_t idx, struct sockaddr_i
   setsockopt(fd, IPPROTO_IP, IP_BIND_ADDRESS_NO_PORT, &one, sizeof one);
   struct linger lg = {1, 0};
   setsockopt(fd, SOL_SOCKET, SO_LINGER, &lg, sizeof lg);
+  if (request_len > REQUEST_LEN) {
+    int sndbuf = (int)request_len + 4096, got = 0;
+    socklen_t gl = sizeof got;
+    setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &sndbuf, sizeof sndbuf);
+    /* Linux caps the size at net.core.wmem_max and reports it doubled: a
+     * buffer that cannot hold the whole request would send it short and
+     * leave half a request on the wire, so refuse the connection. */
+    if (getsockopt(fd, SOL_SOCKET, SO_SNDBUF, &got, &gl) != 0 || got / 2 < sndbuf) {
+      close(fd);
+      return -EMSGSIZE;
+    }
+  }
   if (bind(fd, (struct sockaddr *)src, sizeof *src) != 0) {
     int e = errno;
     close(fd);
@@ -323,7 +352,7 @@ static void child(int k, long n, double rate, double think, int port) {
 
 struct sample {
   double t;
-  long ticks_user, ticks_sys, responses;
+  long ticks_user, ticks_sys, responses, sleeps;
   long long box_busy, box_softirq;
 };
 
@@ -425,15 +454,21 @@ static void take(struct sample *s, double t, const int *pids, int npids, int nch
   box_ticks(&s->box_busy, &s->box_softirq);
   s->responses = 0;
   for (int k = 0; k < nchild; k++) s->responses += sh->responses[k];
+  /* Each time a server blocked, in any wait (io_uring_enter, poll(2),
+     epoll_wait), whatever the runtime counts as an enter. */
+  s->sleeps = 0;
+  for (int i = 0; i < npids; i++) s->sleeps += status_kb(pids[i], "status", "voluntary_ctxt_switches:");
 }
 
 int main(int argc, char **argv) {
   long conns = 1000;
   double rate = 20000, warmup = 3, seconds = 10, think = 0, idle = 0;
-  int port = 8080, nchild = 0, npids = 0, opt;
+  int port = 8080, nchild = 0, npids = 0, opt, stats = 0;
+  long body = 0;
+  int usr1 = 0;
   int pids[MAX_PIDS];
   const char *label = "run";
-  while ((opt = getopt(argc, argv, "c:r:p:w:d:n:P:l:t:i:b:")) != -1) {
+  while ((opt = getopt(argc, argv, "c:r:p:w:d:n:P:l:t:i:b:sB:U")) != -1) {
     switch (opt) {
     case 'c': conns = atol(optarg); break;
     case 'r': rate = atof(optarg); break;
@@ -445,17 +480,34 @@ int main(int argc, char **argv) {
     case 't': think = atof(optarg); break;
     case 'i': idle = atof(optarg); break;
     case 'b': response_len = atol(optarg); break;
+    case 's': stats = 1; break;
+    case 'B': body = atol(optarg); break;
+    case 'U': usr1 = 1; break;
     case 'n':
       for (char *t = strtok(optarg, ","); t && npids < MAX_PIDS; t = strtok(NULL, ",")) pids[npids++] = atoi(t);
       break;
     default:
-      fprintf(stderr, "usage: loadgen -c conns -r rate -p port -w warmup -d seconds -n pids [-t think] [-P procs] [-l label] [-i idle] -b bytes\n");
+      fprintf(stderr, "usage: loadgen -c conns -r rate -p port -w warmup -d seconds -n pids [-t think] [-P procs] [-l label] [-i idle] [-s] [-B body] [-U] -b bytes\n");
       return 2;
     }
   }
   if (response_len <= 0) {
     fprintf(stderr, "loadgen: -b <response bytes> is required\n");
     return 2;
+  }
+  if (body < 0 || body > (1 << 20)) {
+    fprintf(stderr, "loadgen: -B %ld is outside 0 .. 1048576\n", body);
+    return 2;
+  }
+  if (body > 0) {
+    char head[160];
+    int h = snprintf(head, sizeof head, "POST /baseline11?a=1&b=2 HTTP/1.1\r\nHost: 127.0.0.1:8080\r\nContent-Length: %ld\r\n\r\n", body);
+    char *r = malloc((size_t)h + (size_t)body);
+    if (!r) return 1;
+    memcpy(r, head, (size_t)h);
+    memset(r + h, '0', (size_t)body);
+    request = r;
+    request_len = (size_t)h + (size_t)body;
   }
   if (think > 0 && warmup < think) {
     /* The first requests spread over the first think seconds: a window that
@@ -515,10 +567,16 @@ int main(int argc, char **argv) {
    * [win_lo, win_hi): a request sent while take() reads /proc is either in
    * the window and its count of answers, or in neither. */
   sh->win_lo = now();
+  if (usr1 && npids > 0) kill(pids[0], SIGUSR1);
   take(&a, sh->win_lo, pids, npids, nchild);
+  if (stats)
+    for (int i = 0; i < npids; i++) kill(pids[i], SIGUSR1);
   usleep((useconds_t)(seconds * 1e6));
   sh->win_hi = now();
+  if (usr1 && npids > 0) kill(pids[0], SIGUSR1);
   take(&b, sh->win_hi, pids, npids, nchild);
+  if (stats)
+    for (int i = 0; i < npids; i++) kill(pids[i], SIGUSR1);
 
   long rss = 0, pss = 0, fds = 0;
   for (int i = 0; i < npids; i++) {
@@ -607,10 +665,10 @@ int main(int argc, char **argv) {
   printf("label=%s conns=%ld up=%ld failed=%ld clients=%d connect_s=%.1f rps=%.0f srv_us=%.2f srv_user_us=%.2f "
          "srv_sys_us=%.2f box_us=%.2f softirq_us=%.2f srv_rss_mb=%.1f srv_pss_mb=%.1f srv_fds=%ld mem_used_mb=%ld "
          "tcp_mem_mb=%ld starved=%ld sent=%ld think_s=%.2f p50_ms=%s mean_ms=%s p99_ms=%s p999_ms=%s max_ms=%s "
-         "lat_n=%ld lat_lost=%ld send_failed=%ld closed=%ld win_lo=%.3f win_hi=%.3f\n",
+         "lat_n=%ld lat_lost=%ld send_failed=%ld closed=%ld answered=%.0f sleeps_req=%.3f win_lo=%.3f win_hi=%.3f\n",
          label, conns, up, failed, nchild, connect_s, req / dt, us_user + us_sys, us_user, us_sys, box_us, si_us,
          (double)rss / 1024, (double)pss / 1024, fds, used_mb, tcp_mb, starved, sent, think, ps[0], mean, ps[1], ps[2], ps[3],
-         lat_n, lat_lost, send_failed, closed, sh->win_lo, sh->win_hi);
+         lat_n, lat_lost, send_failed, closed, req, (double)(b.sleeps - a.sleeps) / req, sh->win_lo, sh->win_hi);
   if (idle > 0) {
     printf("label=%s conns=%ld up=%ld idle_s=%.1f base_rss_kb=%ld base_pss_kb=%ld base_slab_kb=%ld base_tcp_pages=%ld "
            "idle_rss_kb=%ld idle_pss_kb=%ld idle_slab_kb=%ld idle_tcp_pages=%ld\n",

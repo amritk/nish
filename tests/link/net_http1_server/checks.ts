@@ -1038,10 +1038,13 @@ export const serverChecks = (): i32 => {
     "a second piece of a head leaves its clock where the first piece started it",
     slowSlot >= 0 && lb.plain.connection(slowSlot).headTimed && lb.plain.connection(slowSlot).headSince === slowSince
   );
-  t.eqI32("a head that has just begun is not past headTimeout", lb.plain.expire(monotonicNanos()), ZERO);
+  // Each instant is counted from the head's own clock, not the wall's, so a
+  // runner that stalls between the pieces does not age the head past the
+  // 500 ms `headTimeout` before the first check.
+  t.eqI32("a head that has just begun is not past headTimeout", lb.plain.expire(slowSince + toI64(250000000)), ZERO);
   t.eqI32(
     "a head still unfinished past headTimeout closes its slot, though the slot is not idle",
-    lb.plain.expire(monotonicNanos() + toI64(750000000)),
+    lb.plain.expire(slowSince + toI64(750000000)),
     toI32(1)
   );
   t.ok("and its client sees the end, while the kept-alive client's slot stays open", lb.awaitEnd(slow) && lb.plain.busy() === 1);
@@ -1243,8 +1246,9 @@ export const serverChecks = (): i32 => {
     "a second TLS record of a head leaves its clock where it started",
     slSlot >= 0 && lb.secure.connection(slSlot).headTimed && lb.secure.connection(slSlot).headSince === slSince
   );
-  t.eqI32("a TLS head that has just begun is not past headTimeout", lb.secure.expire(monotonicNanos()), ZERO);
-  t.eqI32("a TLS head still unfinished past headTimeout closes its slot", lb.secure.expire(monotonicNanos() + toI64(750000000)), toI32(1));
+  // From the head's clock, as the plain head's checks are.
+  t.eqI32("a TLS head that has just begun is not past headTimeout", lb.secure.expire(slSince + toI64(250000000)), ZERO);
+  t.eqI32("a TLS head still unfinished past headTimeout closes its slot", lb.secure.expire(slSince + toI64(750000000)), toI32(1));
   t.ok("and its client sees the end", lb.awaitEnd(sl.index) && lb.secure.busy() === 0);
 
   // A record trickled a byte at a time hands the connection no plaintext
@@ -1254,10 +1258,12 @@ export const serverChecks = (): i32 => {
   const sealed: u8[] = sealOne(rec.write, TLS_CONTENT_APPLICATION_DATA, ascii("GET /hello HTTP/1.1\r\nHost: a\r\n\r\n"), ZERO);
   lb.send(rec.index, range(sealed, ZERO, toI32(3)));
   settleLonger(lb);
-  t.eqI32("a TLS record that has just begun is not past headTimeout", lb.secure.expire(monotonicNanos()), ZERO);
+  const recSlot: i32 = tlsTimedSlot(lb);
+  const recSince: i64 = recSlot >= 0 ? lb.secure.connection(recSlot).headSince : toI64(-1);
+  t.eqI32("a TLS record that has just begun is not past headTimeout", lb.secure.expire(recSince + toI64(250000000)), ZERO);
   t.eqI32(
     "a TLS record still unfinished past headTimeout closes its slot, though it has handed over no plaintext",
-    lb.secure.expire(monotonicNanos() + toI64(750000000)),
+    lb.secure.expire(recSince + toI64(750000000)),
     toI32(1)
   );
   t.ok("and its client sees the end", lb.awaitEnd(rec.index) && lb.secure.busy() === 0);

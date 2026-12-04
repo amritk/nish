@@ -213,6 +213,7 @@ bindings are fixed, in group 0:
 | 1, 2, 3 | the targets `gfxBind` names, `texture_2d<f32>` |
 | 4 | the uniform block, `var<uniform> u: array<vec4<f32>, 4>` |
 | 5 | a nearest sampler |
+| 6 | the storage `gfxStorageBind` names, `var<storage, read>` |
 
 Its entries are `vs` and `fs`, and it writes the format it was declared
 with. A full-target triangle needs no vertex buffer:
@@ -298,6 +299,118 @@ A frame's records go into fixed tables, and the targets, pipelines and bind
 groups are made before the first frame, so the passes allocate nothing. In a
 browser, `nish/page/gfx` draws the same records on WebGPU and refuses the
 same frames.
+
+## Compute on the GPU
+
+A game can step a simulation on the GPU each frame and draw it from there,
+with nothing read back. In `app.setup`, `gfxStorage(bytes)` declares a
+storage buffer, zeroed, of 1 to 134,217,728 bytes (up to 8 of them), and
+`gfxCompute(wgsl, entry)` a compute shader: the `@compute` entry `entry` of
+a WGSL module (up to 8). Two entries of one module, a `seed` and a `step`,
+are two calls and two ids over the same storage. A compute shader's
+bindings are fixed, in group 0: storage `i` at `@binding(i)` as
+`var<storage, read_write>` for every storage the game declared, and the
+uniform block at `@binding(8)`.
+
+In `scene`, `gfxDispatch(compute, x, y, z)` records a dispatch of 1 to
+65535 workgroups an axis, before the frame's first `gfxPass`. The runner
+runs every dispatch of the frame, in the order recorded, before any pass,
+so the frame's draws read what they wrote. Each dispatch reads the uniform
+block as `gfxUniform` left it at that dispatch, never a draw's, and counts
+against the 64 draws a frame.
+
+To draw it, `gfxStorageBind(storage)` names the storage the next draws
+read at binding 6, in the vertex stage, the fragment stage or both, and `gfxDrawInstanced(shader, vertexCount, instances)`
+draws `vertexCount` vertices once for each of 1 to 4,194,304 instances. A
+shader reads its own element by `@builtin(instance_index)`, with no vertex
+buffer: a quad is 6 vertices an instance. Declare it with
+`gfxShaderBlend(wgsl, format, GFX_BLEND_ADD)` and overlapping instances add
+up (source one, destination one, for colour and alpha), in any order. The
+workgroups and the instances can change from frame to frame, and nothing
+allocates.
+
+<!-- nish:ok -->
+```ts
+import { App, runApp } from "nish/gfx"
+import {
+  GFX_BLEND_ADD,
+  GFX_FORMAT_SCENE,
+  GFX_LOAD_CLEAR,
+  GFX_TARGET_SCENE,
+  gfxCompute,
+  gfxDispatch,
+  gfxDrawInstanced,
+  gfxPass,
+  gfxShaderBlend,
+  gfxStorage,
+  gfxStorageBind,
+  gfxUniform,
+} from "nish/gfx/pass"
+
+const COUNT: i32 = 4096
+const SIM: string = `
+@group(0) @binding(0) var<storage, read_write> parts: array<vec4<f32>>;
+@group(0) @binding(8) var<uniform> u: array<vec4<f32>, 4>;
+@compute @workgroup_size(64) fn step(@builtin(global_invocation_id) id: vec3<u32>) {
+  let i = id.x;
+  let a = f32(i) * 0.01 + u[0].x;
+  parts[i] = vec4<f32>(cos(a) * f32(i) / 4096.0, sin(a) * f32(i) / 4096.0, 0.0, 1.0);
+}
+`
+const DOTS: string = `
+@group(0) @binding(6) var<storage, read> parts: array<vec4<f32>>;
+@vertex fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> @builtin(position) vec4<f32> {
+  var corners = array<vec2<f32>, 6>(
+    vec2<f32>(0.0, 0.0), vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 1.0),
+    vec2<f32>(0.0, 1.0), vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0)
+  );
+  return vec4<f32>(parts[i].xy + corners[v] * 0.004, 0.0, 1.0);
+}
+@fragment fn fs() -> @location(0) vec4<f32> {
+  return vec4<f32>(0.05, 0.03, 0.01, 1.0);
+}
+`
+const IDS = new Int32Array(3)
+const TIME = new Float64Array(1)
+const BLACK: f64 = 0.0
+const OPAQUE: f64 = 1.0
+const TICK: f64 = 0.01
+
+const draw = (alpha: f64): void => {}
+
+const setup = (): void => {
+  IDS[0] = gfxStorage(COUNT * 16)
+  IDS[1] = gfxCompute(SIM, "step")
+  IDS[2] = gfxShaderBlend(DOTS, GFX_FORMAT_SCENE, GFX_BLEND_ADD)
+}
+
+const scene = (alpha: f64): void => {
+  TIME[0] = TIME[0] + TICK
+  gfxUniform(0, TIME[0])
+  gfxDispatch(IDS[1], COUNT / 64, 1, 1)
+  gfxPass(GFX_TARGET_SCENE, GFX_LOAD_CLEAR, BLACK, BLACK, BLACK, OPAQUE)
+  gfxStorageBind(IDS[0])
+  gfxDrawInstanced(IDS[2], 6, COUNT)
+}
+
+export const main = (): i32 => {
+  const app = new App(draw)
+  app.setup = setup
+  app.scene = scene
+  return runApp(app)
+}
+```
+
+A storage of 0 bytes or past the cap, and a compute shader with an empty
+source or entry, answer -1. A dispatch after the frame's first `gfxPass`,
+of a compute shader that did not compile, or with 0 or too many
+workgroups; a draw of 0 or more than 4,194,304 instances; and a bind of a
+storage never declared answer false and mark the frame not ready, as the
+other refusals do. WGSL that does not compile marks the compute shader
+dead, and `gfxComputeError(compute)` reads why, as `gfxShaderError` does
+for a shader; it answers `GFX_COMPUTE_UNDECLARED` (`"no such compute
+shader"`) for an id never declared. In a browser, `nish/page/gfx` runs the
+same dispatches on WebGPU and refuses the same frames.
 
 ## Frame rate and resolution
 
@@ -428,6 +541,246 @@ NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/styles.ts --
 ./styles --windowed --style neon
 ./styles --offscreen --frames 600 --cycle 50 --bench 0
 ```
+
+### A raymarched scene
+
+`examples/gfx/demos/raymarch.ts` draws a whole scene in one fragment
+shader: a courtyard of pavilions over a mirrored floor, every pixel a ray
+marched through one signed-distance function. The architecture repeats
+every 8 units, joined to the floor with smooth minimums, and a sun that
+circles with the clock lights it with soft shadows, ambient occlusion and
+reflections. The sky glows and haloes around the sun, the fog takes the
+sun's colour when you look toward it and lies thicker near the floor, and
+the gilt balls glow at their edges, from how close each ray passed them. A
+grade then splits warm highlights from teal shadows, darkens the corners
+and dithers away banding. A frame is one 64-byte `gfxUniform`
+write and one `gfxDraw(shader, 3)` into the scene target, and every number
+lives in the module's typed arrays: a frame leaves the arena as it found
+it.
+
+The camera flies a closed spline: low through the arches over the
+mirrored floor, up and slowly over the roofs, then back down, banking into
+its turns. Drag the mouse or a finger to turn the view, and it eases back
+when you let go. Keys 1 to 4
+pick a preset:
+
+| Preset | March steps | Shadow samples | Reflection bounces |
+| --- | --- | --- | --- |
+| 1 | 48 | 8 | 0 |
+| 2 | 80 | 16 | 1 |
+| 3 (the default) | 128 | 24 | 1 |
+| 4 | 200 | 48 | 2 |
+
+The scene draws under [dynamic resolution](#frame-rate-and-resolution)
+and is stretched over the window, so a slow frame trades pixels for time;
+the HUD shows the scale it drew at. Beside the harness's flags it takes
+`--scale S`, which holds the scale at `S` (0.25 to 1), `--preset N` (1 to
+4) and `--grid`, as `styles.ts` does; a value that is missing, is not a
+number or is out of range exits 2. `--drive` plays a scripted run of keys,
+mouse drags and touch drags, and `--held` prints, at the end, the most arena
+bytes each hook holds when it returns and how often each input path did
+its work: the keys that picked a preset, the presses that started a mouse
+drag and the steps a touch turned the view.
+
+The frame goes through the [style chain](#style-chains) in ink by default, its
+outlines drawn from the ray distance the scene writes into alpha; Tab steps
+through the other styles and `--style NAME` starts on one, at any scale:
+each pass of a style draws, like the scene, only the part of its target the
+scale keeps. `--style none` presents the scene unstyled.
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/raymarch.ts --link raymarch
+./raymarch --windowed --hud
+./raymarch --offscreen --size 320x180 --time 2 --frames 3 --scale 1 --grid
+```
+
+The scene itself is `examples/gfx/demos/raymarch-scene.ts`, a module with
+no `main`, so a page module can draw it too: its `setup` hook calls
+`raymarchSetup` and its `scene` hook calls `raymarchCamera` and
+`raymarchDraw`.
+
+### Particles
+
+`examples/gfx/demos/particles.ts` simulates and draws up to two million
+particles on the GPU with [compute shaders](#compute-on-the-gpu), and runs the neon
+style chain over them. It has two modes; M or Space switches between them:
+
+| Mode | What it draws |
+| --- | --- |
+| `attract` | Every particle moves through a Clifford strange attractor each frame. The map's four parameters morph through a set of presets. Holding the left button bends the map toward the pointer. |
+| `flow` | The particles follow the curl of a drifting noise field and three orbiting attractors. Holding the left button adds a fourth attractor at the pointer. |
+
+Each particle is 32 bytes in one storage buffer. `App.setup` creates the
+storage, the compute shaders, the draws and the chain. After that, each
+frame does the same work, writing one small uniform block before each
+dispatch or draw:
+
+1. Dispatches one compute shader that clears a buffer of sums, one `u32`
+   per colour channel per pixel.
+2. Dispatches a second that steps the particles.
+3. Dispatches a third that splats each particle into its pixel: it adds
+   the particle's colour, as a whole number, into that pixel's sums with
+   `atomicAdd`. Whole-number adds give the same sums in any order, so the
+   picture does not flicker with the GPU's scheduling.
+4. Draws one full-screen triangle that reads the sums and tone-maps them.
+
+D switches to the sprite draw, which skips steps 1, 3 and 4: it steps the
+particles and draws each one as one additive quad instead. `--draw sprites` starts in it. A
+frame allocates nothing in either draw, and its CPU time does not grow with
+the count.
+
+The count is automatic unless you fix it. It starts at 262,144, and about
+four times a second it moves toward the count whose frame fits the
+display's refresh, or 60 Hz when the display reports none. A fast GPU grows
+it to 2,097,152. A machine that draws on the CPU, such as lavapipe, holds
+about 262,144 splatted particles at about 80 fps; drawn as sprites, it
+brings the count down to some thousands and stays smooth. When fewer
+particles do not speed the frame, as when the machine itself stalls, the
+count stops falling instead of emptying the screen. `--count N` fixes the count
+from the start. `+` doubles the particles drawn and `-` halves them, which
+also fixes the count. The range runs from 1,024 up to 2,097,152, or four
+times `--count` when you give one, and never past 4,194,304.
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/particles.ts --link particles
+./particles --windowed
+./particles --windowed --mode flow --count 262144
+```
+
+### The swarm demo
+
+`examples/gfx/demos/swarm.ts` steps a hundred thousand boids at 120 Hz on
+every core and draws them as paper cut-outs through the `riso` chain. The
+simulation is `examples/gfx/demos/swarm-sim.ts`: the boids are a struct of
+arrays, and a step sorts them into cells, then runs the neighbour kernel
+four lanes at a time with `nish:simd`, split across the cores with
+`parallelMapInto`. Each mode gives the same bits, so `--scalar` and
+`--threads 1` change only the speed.
+
+| Flag | What |
+| --- | --- |
+| `--count N` | Boids, a whole number from 1 to 1048576 (default 100000). |
+| `--threads 1` | Step on the calling thread only. |
+| `--scalar` | Step a lane at a time instead of four. |
+| `--no-draw` | Draw no boids, to time the step alone (`drawn 0`). |
+| `--grid` | As in `styles.ts`, print the last frame as a 16 by 9 grid. |
+
+A bad `--count` or `--threads` value prints one line to stderr and exits 2.
+After a run the demo prints `swarm count N steps N hash H drawn D`: a hash
+of every boid's place and velocity, then the boids a frame drew. A
+`SpriteBatch` holds at most `GFX_MAX_SPRITES` sprites, so a frame draws
+`min(count, 12288)` boids, spread evenly over the flock, in one instanced
+draw, and none under `--no-draw`; the step moves them all. The HUD shows the
+same count as `DRAWN D OF N`. A boid faster than the flock's floor speed is
+stretched and inked toward deep blue, every third drawn boid trails a streak
+from the rest of the cap when it is moving fast, and a boid in a sparse part
+of the world fades toward the paper. The camera covers the window: the world fills its longer
+side.
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/swarm.ts --link swarm --profile speed
+./swarm --windowed
+./swarm --offscreen --count 20000 --frames 300 --bench 0
+```
+
+`bench/gfx-swarm/run.mjs` times the step with nothing drawn, against a C
+copy of the same loop, and needs no GPU (`bench/README.md`).
+
+### The terrain demo
+
+`examples/gfx/demos/terrain.ts` draws a landscape on the CPU, one ray a
+column on every core, and presents it through the framebuffer. The
+landscape is `examples/gfx/demos/terrain-sim.ts`: a 2048 by 2048 height and
+colour map made once from ridged noise, carved by a river valley and lit by
+a low sun whose shadow sweeps the ground. The camera flies a closed path
+through the valley, 64 seconds a lap; hold the left button to steer it, and
+on release it eases back to the path. Pixel art is the default style;
+`--style none` shows full colour.
+
+A frame renders at a share of the window, its scale, and is drawn
+stretched over it. With no `--scale` the scale is automatic: it starts at
+1/2 and moves toward the size whose frame fits the display's refresh, read
+from the median of each quarter second's frame work (the CPU time, not the
+wait for the display, so under `--vsync` it still sees a fast machine), so a
+few slow frames do not lower it. `+` and `-` step it by 1/8 and turn the
+automatic scale off. The framebuffer is at most 960 by 540, so on a larger
+window the frame renders at most that size, and the automatic scale stops at
+that share.
+
+| Flag | What |
+| --- | --- |
+| `--scale S` | A fixed scale, 0.125 to 1. |
+| `--grid` | As in `styles.ts`, print the last frame as a 16 by 9 grid (offscreen only). |
+
+Without `--vsync` the automatic scale steers on the interval between
+frames, which holds the work other threads do for a frame (on a CPU-only
+host the style chain, upload and present run there); under `--vsync` the
+interval is the refresh, so it steers on `frameCpuMs()`, the loop's own
+work. Four more flags time frames for a test instead of measuring them:
+`--frame-ms MS` times every frame at MS, `--frame-work MS` times its work
+apart from its interval, `--frame-stall MS/EVERY` makes every EVERY-th
+frame take MS, and `--frame-cost FULL[/AT/LATER]` times a frame at FULL ms
+times the share it draws squared (the scale, or less where the framebuffer's
+960 by 540 cap is reached first), LATER from frame AT on. A bad value
+of any of these flags prints one line to stderr and exits 2. After a
+`--bench` run the demo prints `scale S, least L, moves M`: the scale it ended
+at and the least it drew at, in 64ths, and how many times it changed. With
+`--grid`, a line `inks rrggbb:count ... other:count mixed:count` follows the
+grid: the colours drawn and their pixel counts, the most common first (up to
+32), the pixels of any other, and how often a row changes colour.
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/terrain.ts --link terrain --profile speed
+./terrain --windowed
+./terrain --offscreen --size 320x180 --time 30 --frames 3 --scale 1 --bench 0 --grid
+```
+
+`bench/gfx-terrain/run.mjs` times the frame at 1080p, 1440p and 2160p in its
+own buffer, against a C port of the same renderer, and needs no GPU
+(`bench/README.md`). Its figures exclude the upload, the present and the
+pixel-art chain.
+
+### A paper diorama
+
+`examples/gfx/demos/diorama.ts` is a paper theatre on a table. A
+raymarched set (ground, a trench of rippling water, a ridge of cliffs, a
+lit sky) stands under forty cut-out cards: clouds, pines, trees, houses
+with lit windows, bushes, rocks, swaying grass and a walking character.
+Each card's art is a signed-distance shape in its fragment shader, so there
+is no image asset; a card is cut out along its shape, depth tested against
+the set, lit with the set's shadow on it and casts its own. Each frame a
+compute shader ranks the cards back to front on the GPU, and the forty are
+one instanced draw that reads that order, so no depth buffer is needed.
+
+The camera orbits in perspective with depth of field. Space blends it, in
+one second, to an orthographic side view, one projection interpolated
+between the two, where the arrows walk the character and the layers slide
+past each other in parallax; Space again blends back. A mouse or touch drag
+turns the orbit, a tap toggles the view, and in the side view a touch held
+at the left or right third walks.
+
+Beside the harness's flags it takes `--view V`, which pins the camera
+(`3d` the orbit, `blend` halfway, `2d` the side view), `--scale S` (0.25 to
+1) and `--grid`, as `raymarch.ts` does; a value that is missing, unknown or
+out of range exits 2. `--drive` plays a scripted run of every input path,
+and `--held` prints the most arena bytes each hook holds when it returns,
+how many steps each input path ran and how many steps a blend took. Its
+frame goes through the [style chain](#style-chains) in ink by default,
+outlining the depth the scene writes into alpha; `--style pixel` turns the
+side view retro.
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/diorama.ts --link diorama
+./diorama --windowed --hud
+./diorama --offscreen --size 320x180 --time 2 --frames 3 --scale 1 --grid --view 2d
+```
+
+Every number a frame reads lives in `examples/gfx/demos/diorama-scene.ts`'s
+typed arrays, so the step, scene and post hooks each hold no arena bytes at
+their end and a frame leaves none behind; what does allocate is std's own:
+`gfxReadInput`'s events for a step, and the HUD's batch, at most 48 bytes a
+draw. `--ranks` paints each card one flat colour by the place the GPU
+ranking gave it, to see the order the cards draw in.
 
 ## In a browser
 

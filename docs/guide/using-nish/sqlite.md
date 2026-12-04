@@ -80,15 +80,15 @@ When no other process reads the file while the program has it open, SQLite's
 once, at the first statement, and holds the lock until the last connection
 to it in this program closes.
 A WAL database then keeps its index in memory, so there is no `-shm` file
-beside it. Name the VFS in a `file:` URI and add `OPEN_URI`:
+beside it. Name the VFS as `openDatabase`'s third argument:
 
 <!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
-import { OPEN_CREATE, OPEN_READWRITE, OPEN_URI, openDatabase } from "nish/sqlite";
+import { OPEN_CREATE, OPEN_READWRITE, openDatabase } from "nish/sqlite";
 
 export const main = (): i32 => {
-  const opened = openDatabase("file:app.db?vfs=unix-excl", OPEN_READWRITE | OPEN_CREATE | OPEN_URI);
+  const opened = openDatabase("app.db", OPEN_READWRITE | OPEN_CREATE, "unix-excl");
   if (opened.isErr()) {
     console.error(opened.error.message);
     return 1;
@@ -102,11 +102,21 @@ export const main = (): i32 => {
 };
 ```
 
+The argument takes `""` (the default, also spelled `"unix"`), `"unix-excl"`,
+`"unix-dotfile"` or `"unix-none"`. Any other name fails the open with
+`SQLITE_MISUSE`. A `file:` URI with `vfs=unix-excl`, opened with `OPEN_URI`,
+does the same, and its `vfs=` wins over the argument.
+
 Three things change:
 
 - **Another process cannot use the file.** While it is open, any other process
-  that reads it gets `SQLITE_BUSY`. That includes the `sqlite3` shell and a
-  backup tool.
+  that reads it gets `SQLITE_BUSY`. That includes a separate checkpointer
+  process, the `sqlite3` shell and a backup tool.
+- **The program's connections share the lock.** The lock belongs to the
+  process, so every connection the program opens to the file uses it, if it
+  names `"unix-excl"` too. A `nish:threads` task cannot open a connection, so
+  the second connection runs on the thread that opened the first. A connection that names another VFS
+  can release the lock when it finishes, and let another process in.
 - **The log is checkpointed from inside the program.** Two things can do it:
   the connection's automatic checkpoint, or a second connection on the same
   thread that runs `PRAGMA wal_checkpoint`. A `nish:threads` task cannot open a

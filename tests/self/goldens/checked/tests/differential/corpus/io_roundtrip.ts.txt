@@ -11,11 +11,11 @@ function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_write_file
   calls: lines nish_append_file nish_arena_mark nish_arena_release nish_print nish_read_file nish_str_concat nish_str_eq nish_str_from_i32 nish_write_file
-  stackSites=0 stackLocals=0
+  stackSites=6 stackLocals=0
   local +0:9 path: string (const)
-  local +3:9 text: string (const)
-  callee +7:23 lines -> @lines
-  local +8:9 again: string (const)
-  callee +10:25 lines -> @lines
-  local +11:12 i: i32 (let)
-  local +18:9 utf: string (const)
+  local +4:9 text: string (const)
+  callee +8:27 lines -> @lines
+  local +11:9 again: string (const)
+  callee +13:25 lines -> @lines
+  local +14:12 i: i32 (let)
+  local +27:9 utf: string (const)

@@ -4135,9 +4135,12 @@ const lazyResultMethod = (ctx: CheckContext, call: Node): string => {
 /**
  * A call that is lowered inline and calls nothing, so it cannot reach an array
  * and move its `len`: the one exception to "any call drops every array length
- * fact". `charCodeAt` is a load. The builtin `toI32` is a cast or one
- * `llvm.fptosi.sat`, and without it `const m: i32 = toI32(ys.length)` would
- * drop the fact `const n: i32 = toI32(xs.length)` recorded one line above.
+ * fact". `charCodeAt` is a load. The builtin `toI32`, `toI64`, `toU32` and
+ * `toU64` (`isQuietConversion`) are each a cast or one `llvm.fpto*.sat`:
+ * without them `const m: i32 = toI32(ys.length)` would drop the fact
+ * `const n: i32 = toI32(xs.length)` recorded one line above, and the
+ * `toU32(7)` argument of `setU32LE(b, 0, toU32(7))` would drop the
+ * `b.length >= 4` its window is proven by.
  * `uncheckedGet` and `uncheckedSet` are the load and the store `xs[i]` and
  * `xs[i] = v` are, less the check (`isUncheckedElementCall`), and without them
  * the rewrite of one access in `a[at[0]] + b[at[1]]` would un-prove the other.
@@ -4145,7 +4148,7 @@ const lazyResultMethod = (ctx: CheckContext, call: Node): string => {
  */
 export const callsNothing = (ctx: CheckContext, call: Node): boolean =>
   isCharCodeAt(ctx, call) ||
-  isBuiltinToI32(ctx.program, call) ||
+  isQuietConversion(ctx.program, call) ||
   isUncheckedElementCall(ctx.program, call) ||
   isSimdCall(ctx.program, call)
 

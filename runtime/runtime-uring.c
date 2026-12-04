@@ -51,11 +51,15 @@
  * `nish_uring_sleep_ms` answers.
  *
  * **A connection is a (ring, slot) pair.** Its recv is multishot; a recv the
- * kernel ends with -ENOBUFS (every buffer lent out) is parked and re-armed on
- * the next `nish_uring_wait`, after the buffers lent by the last one are back,
- * never closed. A send copies its bytes, and a slot keeps one send in flight
- * so that a short send's remainder, which is re-queued, goes out before the
- * bytes queued behind it. A close cancels the slot's armed recv (closing a
+ * kernel ends with -ENOBUFS (every buffer lent out) is parked, never closed:
+ * it joins its ring's FIFO, and each `nish_uring_wait`, once the buffers lent
+ * by the last one are back, wakes at most as many of the oldest as the ring
+ * has buffers free, with one single-shot recv each, leaving the rest parked
+ * in order (NURING-61). Re-arming every parked recv at once had each one the
+ * buffers could not cover end with -ENOBUFS again, wait after wait, under a
+ * burst. A send copies its bytes, and a slot keeps one send in flight so that
+ * a short send's remainder, which is re-queued, goes out before the bytes
+ * queued behind it. A close cancels the slot's armed recv (closing a
  * fixed slot does not, and the recv would keep the socket alive) and then
  * closes the slot. Every completion carries the slot's generation, which the
  * close moves on, so a completion that arrives after the close, or after the
@@ -100,12 +104,18 @@ enum {
 };
 
 struct nish_uring_event {
-  int32_t kind;
+  int16_t kind;
+  /* For a DATA event, its buffer's place among those the wait lent (fewer
+   * than EVENTS_MAX), which `nish_uring_keep` takes; unset for every other
+   * kind. It shares `kind`'s word so an event stays 24 bytes. */
+  int16_t lent;
   int32_t ring;
   int32_t slot;
   int32_t res;
   const uint8_t *data;
 };
+/* runtime-net.c declares the event again, and the size pins the two. */
+_Static_assert(sizeof(struct nish_uring_event) == 24 && offsetof(struct nish_uring_event, lent) == 2 && offsetof(struct nish_uring_event, data) == 16, "an event is 24 bytes");
 
 /* Sizes a set is opened with; a field of 0 takes its default. */
 struct nish_uring_opts {
@@ -133,7 +143,7 @@ struct nish_uring_stats {
   int64_t slots;
   int64_t taskrun_reentries;
   int64_t overflow_drains;
-  int64_t nobufs_rearms;
+  int64_t nobufs_rearms; /* -ENOBUFS completions on recvs the caller does not hold */
   int64_t send_requeues;
   int64_t accept_errors;
   int64_t accept_pauses;
@@ -145,6 +155,11 @@ struct nish_uring_stats {
   int64_t pool_held;   /* pool buffers that queued bytes hold now */
   int64_t pool_cached; /* pool buffers on the rings' free lists now */
   int64_t enters;      /* io_uring_enter calls on the set's rings, direct waits included */
+  int64_t parked;      /* recvs waiting for buffers on the rings' FIFOs now */
+  int64_t parked_peak; /* the longest any ring's FIFO has been */
+  int64_t parked_rearms; /* wakes of parked recvs, oldest first, within the free buffers;
+                            * one that found the SQ full and parked again counts too */
+  int64_t taskrun_stale; /* enters for IORING_SQ_TASKRUN that found no task work (`ur_due`) */
 };
 
 struct nish_uring_set;
@@ -152,17 +167,21 @@ struct nish_uring_set;
 int32_t nish_uring_probe(void);
 int32_t nish_uring_premake(int32_t n, int32_t slots, int32_t *fds);
 int32_t nish_uring_pooled(void);
+int32_t nish_uring_reserve(struct nish_uring_set *s, int32_t conns);
 int32_t nish_uring_open(struct nish_uring_set **out, int32_t listener, const struct nish_uring_opts *opts);
 int32_t nish_uring_fd(const struct nish_uring_set *s);
 int32_t nish_uring_sleep_ms(const struct nish_uring_set *s, int32_t timeout_ms);
 int32_t nish_uring_wait(struct nish_uring_set *s, int32_t timeout_ms, struct nish_uring_event *ev, int32_t cap);
-int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32_t min_complete, int32_t timeout_ms);
+int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32_t min_complete, int64_t timeout_us,
+                               int64_t bound_us);
 int32_t nish_uring_poll_events(struct nish_uring_set *s, int32_t take);
 int32_t nish_uring_send(struct nish_uring_set *s, int32_t ring, int32_t slot, const uint8_t *p, int32_t n);
 int32_t nish_uring_close(struct nish_uring_set *s, int32_t ring, int32_t slot);
 int64_t nish_uring_queued(const struct nish_uring_set *s, int32_t ring, int32_t slot);
 int32_t nish_uring_full(const struct nish_uring_set *s);
 int32_t nish_uring_hold(struct nish_uring_set *s, int32_t ring, int32_t slot, int32_t on);
+int32_t nish_uring_keep(struct nish_uring_set *s, int32_t lent);
+void nish_uring_give(struct nish_uring_set *s, int32_t token);
 void nish_uring_stats(const struct nish_uring_set *s, struct nish_uring_stats *st);
 void nish_uring_destroy(struct nish_uring_set *s);
 
@@ -348,6 +367,10 @@ enum { UR_ACCEPT = 1, UR_RECV = 2, UR_SEND = 3, UR_CLOSE = 4, UR_CANCEL = 5, UR_
 #define ACCEPT_BACKOFF_MIN_MS 10
 #define ACCEPT_BACKOFF_MAX_MS 640
 #define EVENTS_MAX 256
+_Static_assert(EVENTS_MAX <= INT16_MAX, "an event's `lent` is an int16_t");
+/* A `lent_ring` entry whose buffer `nish_uring_keep` took, so the next wait
+ * does not give it back. */
+#define UR_KEPT UINT32_MAX
 
 /* One send's bytes, owned by the set until the kernel has taken all of them.
  * `next` queues it behind the slot's earlier sends; `prev_all`/`next_all`
@@ -397,18 +420,30 @@ struct ur_ring {
   size_t ring_len, sqes_len;
   uint32_t sq_entries, sq_local_tail, to_submit;
   int64_t enters; /* io_uring_enter calls, for the stats' `enters` */
+  /* When an enter for IORING_SQ_TASKRUN last found the flag stale, or 0
+   * (`ur_due`). */
+  int64_t stale_ms;
   struct ur_buf *br;
   uint8_t *bufs;
   size_t br_len, bufs_len;
   uint16_t br_tail;
+  uint32_t kept; /* buffers `nish_uring_keep` holds out of the ring */
   long live, accepting;
   /* Per slot, in one record: a send and its completion read the slot's
    * state, queue and count together, so they share one cache line rather
    * than each taking one of four arrays (measured: three misses a request
    * at 150,000 connections). */
   struct ur_slot *sl;
-  uint32_t *parked;           /* slots whose recv waits for buffers */
-  uint32_t nparked;
+  /* Slots whose recv waits for buffers, oldest at `phead`: a ring of
+   * `slots` entries, one per slot at most, for ST_PARKED marks a slot that is
+   * on it. A slot closed or reused while on it keeps the mark and its place;
+   * the wait that reaches it drops it, or re-arms the slot's new connection
+   * if that one needs it. */
+  uint32_t *parked;
+  uint32_t phead, nparked, pcap, ppeak;
+  /* The last wait's unpark left a slot parked for want of buffers: a recv
+   * that then takes bytes rejoins the back rather than going multishot. */
+  uint8_t starved;
   /* IORING_FEAT_EXT_ARG: an enter can carry its own timeout, so a sleeper
    * can wait on the ring itself (nish_uring_wait_direct). A restricted ring
    * may not take POLL_ADD, so it watches no descriptor for its caller. */
@@ -434,6 +469,12 @@ struct nish_uring_set {
   uint32_t slots, buf_count, buf_size, sq_entries, cq_entries;
   uint32_t taskrun_worth; /* `nish_uring_opts.taskrun_worth`, defaulted */
   int nrings, rings_max, acceptor;
+  /* The rings that have ever accepted, always rings [0, nused): a ring is
+   * first used when it becomes the acceptor, and ur_top_up moves the job to
+   * the next ring with room, which an unused ring always has. The rings past
+   * it are ones `nish_uring_reserve` made ahead of need; they hold nothing,
+   * so a wait passes them by and the set waits as one of `nused` rings. */
+  int nused;
   int accept_stopped;
   /* Accepting waits until `resume_ms` after an accept found memory short; the
    * wait doubles from ACCEPT_BACKOFF_MIN_MS while it keeps failing and starts
@@ -448,6 +489,7 @@ struct nish_uring_set {
   uint32_t lent_ring[EVENTS_MAX];
   uint16_t lent_bid[EVENTS_MAX];
   int nlent;
+  int lent_kept; /* whether `nish_uring_keep` took any of them */
   /* The one-shot POLL_ADD a direct wait arms on its caller's descriptor
    * (NURING-45): the descriptor, whether the poll is in the kernel, the
    * events it answered and not yet taken, and whether one failed, after
@@ -482,6 +524,16 @@ static int ur_errno(long rc) { return rc < 0 ? -errno : (int)rc; }
  * which the kernel gives only when memory is short. */
 #ifndef UR_ACCEPT_RES
 #define UR_ACCEPT_RES(res) (res)
+#endif
+/* A reserve's prefault; uring-test.c answers it EINVAL, as a kernel before
+ * MADV_POPULATE_WRITE does, or ENOMEM. */
+#ifndef UR_SYS_MADVISE
+#define UR_SYS_MADVISE(p, len, advice) madvise(p, len, advice)
+#endif
+/* The ring's IORING_SQ flags; uring-test.c raises IORING_SQ_TASKRUN with no
+ * task work behind it, as the kernel's race leaves it (`ur_due`). */
+#ifndef UR_SQ_FLAGS
+#define UR_SQ_FLAGS(r) __atomic_load_n((r)->sq_flags, __ATOMIC_ACQUIRE)
 #endif
 
 static int ur_setup(uint32_t entries, struct ur_params *p) { return ur_errno(UR_SYS_SETUP(entries, p)); }
@@ -674,6 +726,17 @@ static void ur_recycle(struct nish_uring_set *s, struct ur_ring *r, uint32_t bid
   __atomic_store_n(&r->br[0].resv, r->br_tail, __ATOMIC_RELEASE);
 }
 
+/* Put a slot at the back of its ring's parked FIFO, unless it is on it
+ * already. The FIFO holds `slots` entries and a slot is on it at most once,
+ * so it cannot overflow. */
+static void ur_park(struct ur_ring *r, uint32_t slot) {
+  if (r->sl[slot].st & ST_PARKED) return;
+  r->sl[slot].st |= ST_PARKED;
+  uint32_t at = r->phead + r->nparked;
+  r->parked[at >= r->pcap ? at - r->pcap : at] = slot;
+  if (++r->nparked > r->ppeak) r->ppeak = r->nparked;
+}
+
 /* Arm a slot's multishot recv, or park it for the next wait when the SQ has
  * no room. A slot that has hung up is not armed: a recv on its socket would
  * answer 0 once the kernel has handed over the reset, and a second hangup
@@ -682,16 +745,36 @@ static void ur_arm(struct ur_ring *r, uint32_t slot) {
   if (r->sl[slot].st & ST_HUP) return;
   struct ur_sqe *e = ur_sqe(r);
   if (!e) {
-    if (!(r->sl[slot].st & ST_PARKED)) {
-      r->sl[slot].st |= ST_PARKED;
-      r->parked[r->nparked++] = slot;
-    }
+    ur_park(r, slot);
     return;
   }
   e->opcode = UR_OP_RECV;
   e->fd = (int32_t)slot;
   e->flags = UR_SQE_FIXED_FILE | UR_SQE_BUFFER_SELECT;
   e->ioprio = UR_RECV_MULTISHOT;
+  e->buf_group = BGID;
+  e->user_data = ur_tag(UR_RECV, r->sl[slot].st, slot);
+  r->sl[slot].st |= ST_ARMED;
+}
+
+/* One recv into one provided buffer, flagged MSG_DONTWAIT so the kernel
+ * answers it at submit, -EAGAIN with no buffer taken when the socket holds
+ * nothing, rather than waiting on it: how a parked slot is woken (NURING-61).
+ * A multishot recv here would take buffers for as long as the socket has
+ * bytes and the ring has buffers, so under a burst it ran the ring dry and
+ * ended with -ENOBUFS again, every time. It carries the multishot recv's tag,
+ * so a hold or close cancels it the same way; its completion never has
+ * UR_CQE_F_MORE, so it reads as a multishot recv that ended. */
+static void ur_arm1(struct ur_ring *r, uint32_t slot) {
+  struct ur_sqe *e = ur_sqe(r);
+  if (!e) {
+    ur_park(r, slot);
+    return;
+  }
+  e->opcode = UR_OP_RECV;
+  e->fd = (int32_t)slot;
+  e->flags = UR_SQE_FIXED_FILE | UR_SQE_BUFFER_SELECT;
+  e->op_flags = MSG_DONTWAIT;
   e->buf_group = BGID;
   e->user_data = ur_tag(UR_RECV, r->sl[slot].st, slot);
   r->sl[slot].st |= ST_ARMED;
@@ -863,6 +946,7 @@ static int ur_make_ring(const struct ur_sizes *z, int restricted, struct ur_ring
   /* Per-slot state: generation and flags, send queues, parked recvs. */
   r->sl = calloc(z->slots, sizeof *r->sl);
   r->parked = calloc(z->slots, sizeof *r->parked);
+  r->pcap = z->slots;
   r->mlist = calloc(z->slots, sizeof *r->mlist);
   if (!r->sl || !r->parked || !r->mlist) {
     rc = -ENOMEM;
@@ -1059,6 +1143,7 @@ static void ur_top_up(struct nish_uring_set *s) {
       if (j < 0) return;
       s->acceptor = j;
     }
+    if (s->acceptor >= s->nused) s->nused = s->acceptor + 1;
     r = s->rings[s->acceptor];
   }
   /* ACCEPT_DEPTH on each listener, each new accept on the one with the
@@ -1079,7 +1164,7 @@ static void ur_top_up(struct nish_uring_set *s) {
     s->lin[li]++;
   }
   long accepting = 0, rings = 0;
-  for (int i = 0; i < s->nrings; i++) {
+  for (int i = 0; i < s->nused; i++) {
     accepting += s->rings[i]->accepting;
     rings += s->rings[i]->accepting > 0;
   }
@@ -1208,7 +1293,7 @@ static int ur_transient_accept(int res) {
 static int ur_pressure_accept(int res) { return res == -ENOMEM || res == -ENOBUFS; }
 
 static void ur_event(struct nish_uring_event *ev, int kind, int ring, uint32_t slot, int res, const uint8_t *data) {
-  ev->kind = kind;
+  ev->kind = (int16_t)kind;
   ev->ring = ring;
   ev->slot = (int32_t)slot;
   ev->res = res;
@@ -1273,7 +1358,7 @@ static int ur_complete(struct nish_uring_set *s, int ri, const struct ur_cqe *c,
     if (res >= 0 && (uint32_t)res < s->slots) {
       uint32_t at = (uint32_t)res;
       s->backoff_ms = 0;
-      r->sl[at].st = (r->sl[at].st & ~(ST_ARMED | ST_PARKED | ST_HELD | ST_HUP)) | ST_OPEN;
+      r->sl[at].st = (r->sl[at].st & ~(ST_ARMED | ST_HELD | ST_HUP)) | ST_OPEN;
       r->live++;
       r->pool_cap = ur_pool_cap(r);
       s->stats.live++;
@@ -1321,8 +1406,16 @@ static int ur_complete(struct nish_uring_set *s, int ri, const struct ur_cqe *c,
     s->lent_ring[s->nlent] = (uint32_t)ri;
     s->lent_bid[s->nlent] = (uint16_t)bid;
     s->nlent++;
-    if (!more && !(r->sl[slot].st & ST_HELD)) ur_arm(r, slot);
+    /* A recv that ended with bytes may have more. While the last unpark
+     * left others waiting for buffers it queues behind them, so the ring's
+     * buffers go round the parked slots one at a time; otherwise it goes
+     * back to multishot. */
+    if (!more && !(r->sl[slot].st & ST_HELD)) {
+      if (r->starved) ur_park(r, slot);
+      else ur_arm(r, slot);
+    }
     ur_event(ev, NISH_URING_DATA, ri, slot, res, r->bufs + (size_t)bid * s->buf_size);
+    ev->lent = (int16_t)(s->nlent - 1);
     return 1;
   }
   if (has_buf) ur_recycle(s, r, bid);
@@ -1333,13 +1426,16 @@ static int ur_complete(struct nish_uring_set *s, int ri, const struct ur_cqe *c,
     if (!(r->sl[slot].st & ST_HELD)) ur_arm(r, slot);
     return 0;
   }
+  /* A woken parked recv (ur_arm1) whose socket had nothing: no bytes
+   * wait, so a multishot recv takes no buffer until some come. */
+  if (!more && res == -EAGAIN) {
+    if (!(r->sl[slot].st & ST_HELD)) ur_arm(r, slot);
+    return 0;
+  }
   if (!more && res == -ENOBUFS && (r->sl[slot].st & ST_HELD)) return 0;
   if (res == -ENOBUFS) {
     s->stats.nobufs_rearms++;
-    if (!more && !(r->sl[slot].st & ST_PARKED)) {
-      r->sl[slot].st |= ST_PARKED;
-      r->parked[r->nparked++] = slot;
-    }
+    if (!more) ur_park(r, slot);
     return 0;
   }
   if (more) return 0;
@@ -1354,6 +1450,7 @@ static int ur_reap(struct nish_uring_set *s, int ri, struct nish_uring_event *ev
   struct ur_ring *r = s->rings[ri];
   int n = 0;
   uint32_t head = *r->cq_head;
+  if (head != __atomic_load_n(r->cq_tail, __ATOMIC_ACQUIRE)) r->stale_ms = 0;
   for (;;) {
     uint32_t tail = __atomic_load_n(r->cq_tail, __ATOMIC_ACQUIRE);
     if (head == tail || n >= cap) break;
@@ -1366,6 +1463,30 @@ static int ur_reap(struct nish_uring_set *s, int ri, struct nish_uring_event *ev
   }
   return n;
 }
+
+/* The longest sleep on a set: the kernel's eventfd signal can be lost
+ * (NURING-8), so the timer is what wakes a sleeper to service a ring the
+ * kernel flagged. 10 ms bounds a lost wake's delay; idle, it costs a set 100
+ * wakes a second. */
+#define UR_SLEEP_MAX_MS 10
+
+/* The flags that ask for an enter now: deferred task work for one of the
+ * ring's completions to post (IORING_SQ_TASKRUN) or completions the CQ had no
+ * room for (IORING_SQ_CQ_OVERFLOW). Its eventfd may say nothing of either.
+ * The kernel can leave TASKRUN up with no task work: `io_req_local_work_add`
+ * queues the work and only then raises the flag, so the enter that runs the
+ * work can lower the flag between the two, and an enter that finds no work
+ * never lowers it again. A TASKRUN that an enter found stale (it reaped
+ * nothing, and the flag stayed up) asks again only UR_SLEEP_MAX_MS later,
+ * the bound on a lost wake, or after a completion: taken as work at once, it
+ * held a wait at an enter a pass until real work came (NURING-65). */
+static uint32_t ur_due(const struct ur_ring *r) {
+  uint32_t f = UR_SQ_FLAGS(r) & (UR_SQ_TASKRUN | UR_SQ_CQ_OVERFLOW);
+  if ((f & UR_SQ_TASKRUN) && r->stale_ms && ur_now_ms() - r->stale_ms < UR_SLEEP_MAX_MS) f &= ~UR_SQ_TASKRUN;
+  return f;
+}
+
+static int ur_flagged(const struct ur_ring *r) { return ur_due(r) != 0; }
 
 /* Task-work entries a service makes after the first while they keep paying:
  * one after which fewer than the set's `taskrun_worth` completions were
@@ -1397,9 +1518,17 @@ static int ur_service(struct nish_uring_set *s, int ri, struct nish_uring_event 
     n += ur_reap(s, ri, ev + n, cap - n);
     int rc = ur_flush(r);
     if (n >= cap) break;
-    if (entered && *r->cq_head - mark < s->taskrun_worth) break;
-    uint32_t flags = __atomic_load_n(r->sq_flags, __ATOMIC_ACQUIRE);
-    if (flags & (UR_SQ_TASKRUN | UR_SQ_CQ_OVERFLOW)) {
+    uint32_t up = UR_SQ_FLAGS(r);
+    if (!(up & UR_SQ_TASKRUN)) r->stale_ms = 0;
+    if (entered && *r->cq_head - mark < s->taskrun_worth) {
+      if (*r->cq_head == mark && (up & UR_SQ_TASKRUN)) {
+        r->stale_ms = ur_now_ms();
+        s->stats.taskrun_stale++;
+      }
+      break;
+    }
+    uint32_t flags = ur_due(r);
+    if (flags) {
       entered++;
       mark = *r->cq_head;
       if (flags & UR_SQ_TASKRUN) s->stats.taskrun_reentries++;
@@ -1476,6 +1605,7 @@ int32_t nish_uring_open(struct nish_uring_set **out, int32_t listener, const str
     free(s);
     return rc;
   }
+  s->nused = 1;
   ur_top_up(s);
   (void)ur_flush(s->rings[0]);
   *out = s;
@@ -1512,13 +1642,6 @@ int32_t nish_uring_add_listener(struct nish_uring_set *s, int32_t fd) {
   return 0;
 }
 
-/* Whether the kernel holds work for one of the ring's completions to post:
- * deferred task work (IORING_SQ_TASKRUN) or completions the CQ had no room
- * for (IORING_SQ_CQ_OVERFLOW). Its eventfd may say nothing of either. */
-static int ur_flagged(const struct ur_ring *r) {
-  return (__atomic_load_n(r->sq_flags, __ATOMIC_ACQUIRE) & (UR_SQ_TASKRUN | UR_SQ_CQ_OVERFLOW)) != 0;
-}
-
 /* Whether servicing the ring could do anything: completions to reap, work
  * the kernel flagged (every ring has TASKRUN_FLAG, so deferred task work
  * shows here), or submissions and marked sends to hand over. A ring with none
@@ -1526,12 +1649,6 @@ static int ur_flagged(const struct ur_ring *r) {
 static int ur_has_work(const struct ur_ring *r) {
   return r->to_submit || r->nmarked || ur_flagged(r) || *r->cq_head != __atomic_load_n(r->cq_tail, __ATOMIC_ACQUIRE);
 }
-
-/* The longest sleep on a set: the kernel's eventfd signal can be lost
- * (NURING-8), so the timer is what wakes a sleeper to service a ring the
- * kernel flagged. 10 ms bounds a lost wake's delay; idle, it costs a set 100
- * wakes a second. */
-#define UR_SLEEP_MAX_MS 10
 
 /* The longest a busy set of several rings sleeps in its first ring, whose
  * enter the other rings' completions do not end (`nish_uring_wait_direct`). */
@@ -1541,21 +1658,30 @@ static int ur_has_work(const struct ur_ring *r) {
  * the longest it wants (`timeout_ms`, -1 for ever). Answers 0 while a wait has
  * work it can do now: a ring the kernel flagged, completions not yet reaped,
  * buffers the last wait lent, or recvs parked or sends stalled on a full SQ
- * that every ring has room for again. Otherwise answers `timeout_ms` cut to
- * UR_SLEEP_MAX_MS. Submissions the kernel refused, and what waits on them, are
+ * that every ring has room for again. A parked recv counts as work: with the
+ * CQ empty and nothing lent every buffer not kept is free, at least half the
+ * ring (NURING-63), so the next wait re-arms at least one (NURING-61).
+ * Otherwise answers `timeout_ms` cut to UR_SLEEP_MAX_MS, and to what is left
+ * of it since an enter found a ring's TASKRUN stale, so that ring is entered
+ * again within the bound (`ur_due`, NURING-65). Submissions the kernel
+ * refused, and what waits on them, are
  * retried after that bound, not at once, so a refusal that persists does not
  * spin the caller. */
 int32_t nish_uring_sleep_ms(const struct nish_uring_set *s, int32_t timeout_ms) {
   int room = 1, parked = 0;
-  for (int ri = 0; ri < s->nrings; ri++) {
+  int32_t bound = UR_SLEEP_MAX_MS;
+  for (int ri = 0; ri < s->nused; ri++) {
     const struct ur_ring *r = s->rings[ri];
     if (ur_flagged(r) || *r->cq_head != __atomic_load_n(r->cq_tail, __ATOMIC_ACQUIRE)) return 0;
     if (r->nmarked) return 0;
     if (r->to_submit) room = 0;
     if (r->nparked) parked = 1;
+    if (r->stale_ms && (UR_SQ_FLAGS(r) & UR_SQ_TASKRUN)) {
+      int64_t left = r->stale_ms + UR_SLEEP_MAX_MS - ur_now_ms();
+      if (left < bound) bound = left < 0 ? 0 : (int32_t)left;
+    }
   }
   if (s->nlent || (room && (parked || s->stalled_sends))) return 0;
-  int32_t bound = UR_SLEEP_MAX_MS;
   if (s->accept_paused) {
     int64_t left = s->resume_ms - ur_now_ms();
     if (left <= 0) return 0;
@@ -1564,28 +1690,79 @@ int32_t nish_uring_sleep_ms(const struct nish_uring_set *s, int32_t timeout_ms) 
   return timeout_ms < 0 || timeout_ms > bound ? bound : timeout_ms;
 }
 
-/* What the last wait left to do: give back the buffers it lent, re-arm the
- * recvs it parked, and submit the sends that found the SQ full. */
-static void ur_catch_up(struct nish_uring_set *s) {
-  if (s->accept_paused) ur_top_up(s); /* accepting resumes once the back-off ends */
-  for (int i = 0; i < s->nlent; i++) ur_recycle(s, s->rings[s->lent_ring[i]], s->lent_bid[i]);
-  s->nlent = 0;
-  for (int ri = 0; ri < s->nrings; ri++) {
-    struct ur_ring *r = s->rings[ri];
-    uint32_t n = r->nparked;
-    r->nparked = 0;
-    for (uint32_t i = 0; i < n; i++) {
-      uint32_t slot = r->parked[i];
-      r->sl[slot].st &= ~ST_PARKED;
-      if ((r->sl[slot].st & (ST_OPEN | ST_ARMED | ST_HELD)) == ST_OPEN) ur_arm(r, slot);
+/* The ring's provided buffers not taken now: all of them less those
+ * `nish_uring_keep` holds out of the ring and those that completions still in
+ * the CQ carry. Under DEFER_TASKRUN the kernel takes a buffer only inside
+ * this process's own enter, and every buffer a wait lent and no one kept is
+ * back once ur_catch_up has recycled it, so the count is exact then. A
+ * completion the CQ had no room for holds its buffer on the kernel's overflow
+ * list, which user space cannot see: while the ring flags one, no buffer is
+ * counted free. */
+static uint32_t ur_free_bufs(const struct nish_uring_set *s, const struct ur_ring *r) {
+  if (UR_SQ_FLAGS(r) & UR_SQ_CQ_OVERFLOW) return 0;
+  uint32_t tail = __atomic_load_n(r->cq_tail, __ATOMIC_ACQUIRE), taken = r->kept;
+  for (uint32_t h = *r->cq_head; h != tail && taken < s->buf_count; h++)
+    if (r->cqes[h & *r->cq_mask].flags & UR_CQE_F_BUFFER) taken++;
+  return s->buf_count - taken;
+}
+
+/* Wake the oldest parked recvs, one single-shot recv each (ur_arm1), at most
+ * as many as the ring has buffers free (NURING-61): each takes one buffer at
+ * most, so the wakes alone ask for no more buffers than are free (a
+ * multishot recv submitted in the same enter may take some first, and a wake
+ * that then finds none is parked again). The rest stay parked, in
+ * order, for the next wait. An entry whose slot was closed, is held, has hung
+ * up or was armed again since (a new connection in the slot) is dropped
+ * without costing a buffer. */
+static void ur_unpark(struct nish_uring_set *s, struct ur_ring *r) {
+  uint32_t budget = ur_free_bufs(s, r);
+  r->starved = 0;
+  while (r->nparked) {
+    uint32_t slot = r->parked[r->phead];
+    uint32_t st = r->sl[slot].st;
+    int arm = (st & (ST_OPEN | ST_ARMED | ST_HELD | ST_HUP)) == ST_OPEN;
+    if (arm && budget == 0) {
+      r->starved = 1;
+      break;
+    }
+    r->sl[slot].st = st & ~ST_PARKED;
+    r->phead = r->phead + 1 == r->pcap ? 0 : r->phead + 1;
+    r->nparked--;
+    if (!arm) continue;
+    budget--;
+    s->stats.parked_rearms++;
+    ur_arm1(r, slot);
+    /* No SQ room even after a flush: ur_arm1 put it back, at the back of
+     * the FIFO; the rest wait for the next wait rather than cycle. */
+    if (r->sl[slot].st & ST_PARKED) {
+      r->starved = 1;
+      break;
     }
   }
+}
+
+/* What the last wait left to do: give back the buffers it lent, re-arm the
+ * recvs it parked as far as the free buffers go, and submit the sends that
+ * found the SQ full. */
+static void ur_catch_up(struct nish_uring_set *s) {
+  if (s->accept_paused) ur_top_up(s); /* accepting resumes once the back-off ends */
+  if (!s->lent_kept) {
+    for (int i = 0; i < s->nlent; i++) ur_recycle(s, s->rings[s->lent_ring[i]], s->lent_bid[i]);
+  } else {
+    for (int i = 0; i < s->nlent; i++)
+      if (s->lent_ring[i] != UR_KEPT) ur_recycle(s, s->rings[s->lent_ring[i]], s->lent_bid[i]);
+    s->lent_kept = 0;
+  }
+  s->nlent = 0;
+  for (int ri = 0; ri < s->nused; ri++)
+    if (s->rings[ri]->nparked) ur_unpark(s, s->rings[ri]);
+    else s->rings[ri]->starved = 0;
   /* Scanning every slot of every ring costs rings * slots, but only after a
    * send found the SQ full, which a queue of `sq_entries` (1,024 by default)
    * makes rare; keeping a list of the stalled slots would cost every send. */
   if (s->stalled_sends) {
     s->stalled_sends = 0;
-    for (int ri = 0; ri < s->nrings; ri++)
+    for (int ri = 0; ri < s->nused; ri++)
       for (uint32_t slot = 0; slot < s->slots; slot++)
         if (s->rings[ri]->sl[slot].first) ur_send_head(s->rings[ri], slot, s);
   }
@@ -1598,7 +1775,7 @@ static void ur_catch_up(struct nish_uring_set *s) {
  * user space while the caller sleeps on `nish_uring_fd`. A refused flush
  * leaves them queued for the next wait, as ur_flush says. */
 static void ur_submit_queued(struct nish_uring_set *s) {
-  for (int ri = 0; ri < s->nrings; ri++) {
+  for (int ri = 0; ri < s->nused; ri++) {
     ur_send_marked(s, s->rings[ri]);
     if (s->rings[ri]->to_submit) (void)ur_flush(s->rings[ri]);
   }
@@ -1618,7 +1795,7 @@ int32_t nish_uring_wait(struct nish_uring_set *s, int32_t timeout_ms, struct nis
 again:
   ur_catch_up(s);
   int n = 0;
-  for (int ri = 0; ri < s->nrings && n < cap; ri++)
+  for (int ri = 0; ri < s->nused && n < cap; ri++)
     if (ur_has_work(s->rings[ri])) n += ur_service(s, ri, ev + n, cap - n);
   ur_submit_queued(s);
   s->events_seen += (uint64_t)n;
@@ -1637,7 +1814,7 @@ again:
     (void)ur_enter(r, 0, 0, UR_ENTER_GETEVENTS);
     n += ur_service(s, (int)ri, ev + n, cap - n);
   }
-  for (int ri = 0; ri < s->nrings && n < cap; ri++)
+  for (int ri = 0; ri < s->nused && n < cap; ri++)
     if (ur_flagged(s->rings[ri])) n += ur_service(s, ri, ev + n, cap - n);
   ur_submit_queued(s);
   s->events_seen += (uint64_t)n;
@@ -1647,18 +1824,30 @@ again:
 
 /* Sleep on the set's one ring itself rather than on `nish_uring_fd`: one
  * io_uring_enter that submits what is queued and waits for `min_complete`
- * completions (at least 1, at most the CQ's size) or until a timeout passes,
- * the timeout `nish_uring_sleep_ms` allows for `timeout_ms`, carried in
- * IORING_ENTER_EXT_ARG. With DEFER_TASKRUN the enter runs the ring's task
- * work itself, so no eventfd signal is waited for and none can be lost; the
- * NURING-8 bound is kept all the same, so a ring the kernel flags without a
- * completion is still serviced within UR_SLEEP_MAX_MS. A `watch_fd` of 0 or
+ * completions (at least 1, at most the CQ's size) or until a timeout passes:
+ * `timeout_us` microseconds (-1 for ever) cut to the bound
+ * `nish_uring_sleep_ms` allows, carried to the nanosecond in
+ * IORING_ENTER_EXT_ARG, so a batch window shorter than a millisecond is one
+ * enter that ends at its count or its bound, whichever comes first. With
+ * DEFER_TASKRUN the enter runs the ring's task work itself, so no eventfd
+ * signal is waited for and none can be lost; the NURING-8 bound is kept all
+ * the same, so a ring the kernel flags without a completion is still
+ * serviced within UR_SLEEP_MAX_MS. A caller that has already chosen to wait
+ * longer for its count, a batch window's step, passes that longer bound in
+ * `bound_us` (0 or less keeps UR_SLEEP_MAX_MS): a window of 400 ms then
+ * costs eight enters, not forty, and a flagged ring waits no longer than it
+ * did when the window slept its slices in poll(2) without entering at all.
+ * A set of several rings, or one whose accepting is backing off, keeps its
+ * shorter bound whatever `bound_us` says, and so does a wait that watches
+ * `watch_fd`: the poll's one completion ends no enter that waits for more,
+ * so the bound is what hears it. A `watch_fd` of 0 or
  * more is watched by a one-shot POLL_ADD in the ring, armed once and taken
  * with `nish_uring_poll_events` (NURING-45), so a caller that also waits on one
  * descriptor, `signalFd()`, needs no epoll set beside the ring.
  *
- * A set of several rings sleeps in its first ring too, but only while it is
- * busy: the other rings' completions cannot end that sleep, so it lasts at
+ * A set of several rings in use (`nused`; rings reserved ahead of need and
+ * not yet used do not count) sleeps in its first ring too, but only while
+ * it is busy: the other rings' completions cannot end that sleep, so it lasts at
  * most UR_DIRECT_BUSY_MS, and their queued submissions are handed to the
  * kernel first. It is busy while its waits have handed out events since its
  * last such sleep; once a sleep is followed by none, the next call answers
@@ -1668,16 +1857,18 @@ again:
  * enter, which also gathers the first ring's completions for up to the
  * bound; idle, the set sleeps as long as before.
  *
- * Answers 0 after a sleep or when there is work to do now, and the caller
- * then takes events with `nish_uring_wait(s, 0, ...)`; -EOPNOTSUPP when a set
+ * Answers 1 after an enter (whether it slept, met its count or was ended by
+ * a timeout or a signal) and 0 when there was work to do now and it did not
+ * enter; either way the caller then takes events with
+ * `nish_uring_wait(s, 0, ...)`; -EOPNOTSUPP when a set
  * of several rings has had no events since its last direct sleep, the
  * kernel lacks IORING_FEAT_EXT_ARG (before 5.11), or `watch_fd` cannot be
  * watched (a restricted ring, a poll that failed, or one still armed on
  * another descriptor), and the caller sleeps on `nish_uring_fd` as before;
- * or the enter's negative errno. A timeout or a signal ends the sleep with
- * 0, as epoll_wait's would. */
-int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32_t min_complete, int32_t timeout_ms) {
-  int multi = s->nrings > 1;
+ * or the enter's negative errno. */
+int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32_t min_complete, int64_t timeout_us,
+                               int64_t bound_us) {
+  int multi = s->nused > 1;
   if (multi) {
     if (s->events_seen == s->events_at_direct) return -EOPNOTSUPP;
     s->events_at_direct = s->events_seen;
@@ -1706,17 +1897,19 @@ int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32
    * caller's pump to send them. */
   ur_send_marked(s, r);
   if (multi) {
-    for (int ri = 1; ri < s->nrings; ri++) {
+    for (int ri = 1; ri < s->nused; ri++) {
       ur_send_marked(s, s->rings[ri]);
       if (s->rings[ri]->to_submit) (void)ur_flush(s->rings[ri]);
     }
   }
-  int32_t t = nish_uring_sleep_ms(s, timeout_ms);
+  if (timeout_us == 0) return 0;
+  int64_t t = (int64_t)nish_uring_sleep_ms(s, multi ? UR_DIRECT_BUSY_MS : -1) * 1000;
   if (t == 0) return 0;
-  if (multi && (t < 0 || t > UR_DIRECT_BUSY_MS)) t = UR_DIRECT_BUSY_MS;
+  if (!multi && !s->accept_paused && watch_fd < 0 && bound_us > t) t = bound_us;
+  if (timeout_us > 0 && timeout_us < t) t = timeout_us;
   struct {
     int64_t sec, nsec;
-  } ts = {t / 1000, (int64_t)(t % 1000) * 1000000};
+  } ts = {t / 1000000, (t % 1000000) * 1000};
   struct {
     uint64_t sigmask;
     uint32_t sigmask_sz, min_wait_usec;
@@ -1729,7 +1922,7 @@ int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32
   int rc = ur_errno(syscall(__NR_io_uring_enter, r->fd, r->to_submit, want, UR_ENTER_GETEVENTS | UR_ENTER_EXT_ARG,
                             &arg, sizeof arg));
   if (rc > 0) r->to_submit -= (uint32_t)rc > r->to_submit ? r->to_submit : (uint32_t)rc;
-  if (rc >= 0 || rc == -ETIME || rc == -EINTR || rc == -EBUSY || rc == -EAGAIN) return 0;
+  if (rc >= 0 || rc == -ETIME || rc == -EINTR || rc == -EBUSY || rc == -EAGAIN) return 1;
   return rc;
 }
 
@@ -1913,7 +2106,7 @@ int32_t nish_uring_close(struct nish_uring_set *s, int32_t ring, int32_t slot) {
   e->flags = UR_SQE_CQE_SKIP_SUCCESS;
   e->user_data = ur_tag(UR_CLOSE, st, (uint32_t)slot);
   ur_drop_sends(s, r, (uint32_t)slot);
-  r->sl[slot].st = (((ST_GEN(st) + 1) & GEN_MASK) << 8) | (st & ST_MARKED);
+  r->sl[slot].st = (((ST_GEN(st) + 1) & GEN_MASK) << 8) | (st & (ST_MARKED | ST_PARKED));
   r->live--;
   r->pool_cap = ur_pool_cap(r);
   s->stats.live--;
@@ -1951,6 +2144,59 @@ int32_t nish_uring_full(const struct nish_uring_set *s) {
   return 1;
 }
 
+#ifndef MADV_POPULATE_WRITE
+#define MADV_POPULATE_WRITE 23
+#endif
+
+/* Fault in the pages of [p, p + len) for writing now rather than at first
+ * use. MADV_POPULATE_WRITE (5.14, below the 6.1 floor) writes no byte, so it
+ * is safe on buffers the kernel may be filling, and the range is widened to
+ * whole pages, each of which the allocation already has mapped. A kernel
+ * that does not know the advice (EINVAL) leaves the pages to fault later;
+ * any other failure, ENOMEM above all, is the answer. */
+static int ur_prefault(void *p, size_t len) {
+  if (!p || len == 0) return 0;
+  long pg = sysconf(_SC_PAGESIZE);
+  uintptr_t m = pg > 0 ? (uintptr_t)pg - 1 : 4095;
+  uintptr_t a = (uintptr_t)p & ~m;
+  uintptr_t b = ((uintptr_t)p + len + m) & ~m;
+  if (UR_SYS_MADVISE((void *)a, b - a, MADV_POPULATE_WRITE) == 0) return 0;
+  return errno == EINVAL ? 0 : -errno;
+}
+
+/* Make the set's rings ahead of need, enough for `conns` connections, and
+ * fault in each one's memory now: its receive buffers (`buf_count` times
+ * `buf_size`, 2 MiB by default, which the kernel otherwise faults in as the
+ * first receives land) and its per-slot records. The SQ, CQ and SQEs are
+ * mapped populated already, and the buffer ring is written as it is filled.
+ * A set grows on demand without it (ur_top_up); a reserve moves that growth,
+ * and the page faults and compaction it can stall on, from a burst of
+ * connections to the call. A reserved ring is not used until the acceptor
+ * reaches it, and a wait passes it by until then (`nused`).
+ *
+ * Answers the set's ring count; -EINVAL for a negative `conns`; -ENOSPC,
+ * nothing made, when `conns` needs more than `rings_max` rings; or the
+ * errno of the ring that could not be made or faulted in, with the rings
+ * made before it kept: the set grows past them on demand as before. */
+int32_t nish_uring_reserve(struct nish_uring_set *s, int32_t conns) {
+  if (conns < 0) return -EINVAL;
+  int64_t want = ((int64_t)conns + s->slots - 1) / s->slots;
+  if (want > s->rings_max) return -ENOSPC;
+  while (s->nrings < want) {
+    int rc = ur_add_ring(s);
+    if (rc < 0) return rc;
+  }
+  for (int64_t i = 0; i < want; i++) {
+    struct ur_ring *r = s->rings[i];
+    int rc = ur_prefault(r->bufs, r->bufs_len);
+    if (rc == 0) rc = ur_prefault(r->sl, (size_t)s->slots * sizeof *r->sl);
+    if (rc == 0) rc = ur_prefault(r->parked, (size_t)s->slots * sizeof *r->parked);
+    if (rc == 0) rc = ur_prefault(r->mlist, (size_t)s->slots * sizeof *r->mlist);
+    if (rc < 0) return rc;
+  }
+  return s->nrings;
+}
+
 /* Hold (`on` 1) or let go (`on` 0) a slot's receive. A hold cancels the
  * slot's multishot recv by its tag, not by its descriptor, so the slot's sends
  * in flight go on, and keeps it from being armed again; the bytes the kernel
@@ -1981,10 +2227,49 @@ int32_t nish_uring_hold(struct nish_uring_set *s, int32_t ring, int32_t slot, in
   return 0;
 }
 
+/* Keeps the buffer of the last wait's DATA event whose `lent` is `lent` out of
+ * the ring past the next wait, so the caller can read the bytes where the
+ * kernel put them rather than copy them out first. Answers a token for
+ * `nish_uring_give`, which puts the buffer back, or -1 when the buffer may
+ * not be kept: `lent` names none the last wait lent, or half the ring's
+ * buffers are kept already, the most a ring holds out so that its recvs
+ * always have the other half to receive into. The bytes stay at the event's
+ * `data` until the buffer is given back or the set is destroyed. A buffer
+ * belongs to its ring, not to the connection that filled it, so a close of
+ * that connection does not touch it. */
+int32_t nish_uring_keep(struct nish_uring_set *s, int32_t lent) {
+  if (lent < 0 || lent >= s->nlent || s->lent_ring[lent] == UR_KEPT) return -1;
+  uint32_t ri = s->lent_ring[lent];
+  struct ur_ring *r = s->rings[ri];
+  if (r->kept >= s->buf_count / 2) return -1;
+  r->kept++;
+  s->lent_ring[lent] = UR_KEPT;
+  s->lent_kept = 1;
+  return (int32_t)(ri << 16 | s->lent_bid[lent]);
+}
+
+/* Gives back a buffer `nish_uring_keep` kept, by its token, once: the token
+ * names a ring and a buffer and no keep, so a second give of it would recycle
+ * a buffer the ring already holds. */
+void nish_uring_give(struct nish_uring_set *s, int32_t token) {
+  uint32_t ri = (uint32_t)token >> 16, bid = (uint32_t)token & 0xFFFF;
+  if (token < 0 || ri >= (uint32_t)s->nrings || bid >= s->buf_count) return;
+  struct ur_ring *r = s->rings[ri];
+  if (r->kept == 0) return;
+  r->kept--;
+  ur_recycle(s, r, bid);
+}
+
 void nish_uring_stats(const struct nish_uring_set *s, struct nish_uring_stats *st) {
   *st = s->stats;
   st->enters = 0;
-  for (int i = 0; i < s->nrings; i++) st->enters += s->rings[i]->enters;
+  st->parked = 0;
+  st->parked_peak = 0;
+  for (int i = 0; i < s->nrings; i++) {
+    st->enters += s->rings[i]->enters;
+    st->parked += s->rings[i]->nparked;
+    if (s->rings[i]->ppeak > st->parked_peak) st->parked_peak = s->rings[i]->ppeak;
+  }
 }
 
 /* Close every ring, which ends whatever the kernel still held, and free the
@@ -2012,6 +2297,11 @@ int32_t nish_uring_premake(int32_t n, int32_t slots, int32_t *fds) {
   return -38;
 }
 int32_t nish_uring_pooled(void) { return 0; }
+int32_t nish_uring_reserve(struct nish_uring_set *s, int32_t conns) {
+  (void)s;
+  (void)conns;
+  return -38;
+}
 int32_t nish_uring_open(struct nish_uring_set **out, int32_t listener, const struct nish_uring_opts *opts) {
   (void)listener;
   (void)opts;
@@ -2033,11 +2323,13 @@ int32_t nish_uring_wait(struct nish_uring_set *s, int32_t timeout_ms, struct nis
   (void)cap;
   return -38;
 }
-int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32_t min_complete, int32_t timeout_ms) {
+int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32_t min_complete, int64_t timeout_us,
+                               int64_t bound_us) {
   (void)s;
   (void)watch_fd;
   (void)min_complete;
-  (void)timeout_ms;
+  (void)timeout_us;
+  (void)bound_us;
   return -38;
 }
 int32_t nish_uring_poll_events(struct nish_uring_set *s, int32_t take) {
@@ -2086,6 +2378,15 @@ int32_t nish_uring_hold(struct nish_uring_set *s, int32_t ring, int32_t slot, in
 void nish_uring_stats(const struct nish_uring_set *s, struct nish_uring_stats *st) {
   (void)s;
   memset(st, 0, sizeof *st);
+}
+int32_t nish_uring_keep(struct nish_uring_set *s, int32_t lent) {
+  (void)s;
+  (void)lent;
+  return -1;
+}
+void nish_uring_give(struct nish_uring_set *s, int32_t token) {
+  (void)s;
+  (void)token;
 }
 void nish_uring_destroy(struct nish_uring_set *s) { (void)s; }
 #endif

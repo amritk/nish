@@ -25,7 +25,7 @@
 //                       rewrites only their two tables and keeps the rest
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 68 programs executes
+//     --instructions    count the instructions each of the 69 programs executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
 //                       fail when one exceeds its baseline by more than the
@@ -802,6 +802,36 @@ const STD_COUNTED = [
     name: "temporal-tzif",
     what: "tzifParse of three zic builds of two zones and an edited file, and each zone's offsets, transitions and candidates",
   },
+  {
+    name: "json-feed",
+    what: "feeds of twenty post objects written from copyBytes fragments, jsonPutString strings and putDecimalI32 ids",
+  },
+]
+
+/**
+ * The nish/gfx programs counted with nothing drawn: each is its `entry`,
+ * compiled where it stands (it imports its demo's simulation by a relative
+ * path, so it is not copied as `bench/<name>.ts` is), and run with `args`
+ * built from the `n` bench/instructions.json names. The count takes in the
+ * seeding and the process's start, a small part of it. `--only gfx` names
+ * them all.
+ */
+const GFX_COUNTED = [
+  {
+    name: "gfx-swarm",
+    entry: "bench/gfx-swarm/main.ts",
+    what: "seeding n boids and one SIMD swarmStep of them on one thread",
+    args: (n) => ["--count", String(n), "--steps", "1", "--threads", "1"],
+  },
+  {
+    name: "gfx-terrain",
+    entry: "bench/gfx-terrain/main.ts",
+    what: "making the maps of a 256-texel side and drawing n 320x180 terrain frames of them",
+    // n frames, not a wider map: making a 256-texel map costs about 538
+    // million instructions and a frame about 11 million, so at n = 128 the
+    // frames are about 73% of the count and a renderer change moves the row.
+    args: (n) => ["--side", "256", "--size", "320x180", "--frames", String(n)],
+  },
 ]
 
 /**
@@ -824,6 +854,7 @@ const countedEntries = () => {
       args: [],
     })),
     ...STD_COUNTED.map(own),
+    ...GFX_COUNTED.map((b) => ({ name: b.name, entry: b.entry, args: [] })),
   ]
 }
 
@@ -918,10 +949,18 @@ const runInstructions = () => {
     fail(`bench/instructions.json must list ${names.join(", ")} in that order; it lists ${listed.join(", ")}`)
   }
   // `awfy`, `maps` and `crypto` name their whole group, as they do outside
-  // --instructions; `std` names the std/ programs, which only this mode runs.
+  // --instructions; `std` and `gfx` name the std/ and nish/gfx programs,
+  // which only this mode counts.
   const wanted = (name, group) => !opts.only || opts.only.has(name) || (group !== "" && opts.only.has(group))
   for (const name of opts.only ?? []) {
-    if (name !== "awfy" && name !== "maps" && name !== "crypto" && name !== "std" && !names.includes(name)) {
+    if (
+      name !== "awfy" &&
+      name !== "maps" &&
+      name !== "crypto" &&
+      name !== "std" &&
+      name !== "gfx" &&
+      !names.includes(name)
+    ) {
       fail(`unknown benchmark \`${name}\``)
     }
   }
@@ -1024,6 +1063,25 @@ const countRows = (valgrind, baseline, counted, wanted, runs) => {
       exe: cryptoExe.get(b.family),
       args: [b.kernel, String(size), String(iterations)],
     })
+  }
+  for (const b of GFX_COUNTED.filter((x) => wanted(x.name, "gfx"))) {
+    const n = baseline.programs[b.name].n
+    const exe = path.join(dir, b.name)
+    run(
+      nishc.cmd,
+      compileArgv(nishc, [
+        b.entry,
+        "-o",
+        `${rel(path.join(src, b.name))}${path.sep}`,
+        "--link",
+        rel(exe),
+        "--profile",
+        "speed",
+      ]),
+      `${b.name}/instructions`
+    )
+    jobs.push({ name: b.name, size: `n=${n}`, exe, args: b.args(n) })
+    process.stderr.write(".")
   }
   process.stderr.write(" ok; counting")
 

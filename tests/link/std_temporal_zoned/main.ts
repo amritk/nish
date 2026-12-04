@@ -4,9 +4,11 @@
 // tests/run.js again with TZDIR set to the vendored zoneinfo/, and by
 // `check.mjs` against Node's own `Temporal`, wherever Node has one.
 import {
+  DifferenceOptions,
   instantFrom,
   plainDateFrom,
   plainDateTimeFrom,
+  RoundOptions,
   ZonedDateTime,
   durationFrom,
   zonedDateTimeCompare,
@@ -22,8 +24,41 @@ const zonedFields = (z: ZonedDateTime): string =>
 /** A transition's answer: the moment's string, or `null` when there is none. */
 const transition = (z: ZonedDateTime | null): string => (z === null ? "null" : z.toString())
 
-/** What the case `op` answers for its arguments `a` and `b`. */
-const answer = (op: string, a: string, b: string): string => {
+/** The value `key` has in the options `c`, written `key=value,key=value`, or `fallback`. */
+const opt = (c: string, key: string, fallback: string): string => {
+  let rest: string = c
+  while (rest.length > 0) {
+    const comma: i32 = toI32(rest.indexOf(","))
+    const item: string = comma < 0 ? rest : rest.substring(0, comma)
+    const eq: i32 = toI32(item.indexOf("="))
+    if (eq >= 0 && item.substring(0, eq) === key) {
+      return item.substring(eq + 1, toI32(item.length))
+    }
+    rest = comma < 0 ? "" : rest.substring(comma + 1, toI32(rest.length))
+  }
+  return fallback
+}
+
+/** The difference options `c` spells, or `null` (none) when it is empty. */
+const difference = (c: string): DifferenceOptions | null =>
+  c.length === 0
+    ? null
+    : {
+        largestUnit: opt(c, "largestUnit", "auto"),
+        smallestUnit: opt(c, "smallestUnit", ""),
+        roundingIncrement: parseInt(opt(c, "roundingIncrement", "1")),
+        roundingMode: opt(c, "roundingMode", "trunc"),
+      }
+
+/** The rounding options `c` spells. */
+const rounding = (c: string): RoundOptions => ({
+  smallestUnit: opt(c, "smallestUnit", ""),
+  roundingIncrement: parseInt(opt(c, "roundingIncrement", "1")),
+  roundingMode: opt(c, "roundingMode", "halfExpand"),
+})
+
+/** What the case `op` answers for its arguments `a` and `b` and its options `c`. */
+const answer = (op: string, a: string, b: string, c: string): string => {
   if (op === "zdt") {
     const z: ZonedDateTime | null = zonedDateTimeFromOrNull(a)
     return z === null ? "RangeError" : z.toString()
@@ -50,10 +85,10 @@ const answer = (op: string, a: string, b: string): string => {
     return zonedDateTimeFrom(a).subtract(durationFrom(b)).toString()
   }
   if (op === "zdt.until") {
-    return zonedDateTimeFrom(a).until(zonedDateTimeFrom(b)).toString()
+    return zonedDateTimeFrom(a).until(zonedDateTimeFrom(b), difference(c)).toString()
   }
   if (op === "zdt.since") {
-    return zonedDateTimeFrom(a).since(zonedDateTimeFrom(b)).toString()
+    return zonedDateTimeFrom(a).since(zonedDateTimeFrom(b), difference(c)).toString()
   }
   if (op === "zdt.compare") {
     return `${zonedDateTimeCompare(zonedDateTimeFrom(a), zonedDateTimeFrom(b))}`
@@ -79,6 +114,9 @@ const answer = (op: string, a: string, b: string): string => {
   if (op === "datetime.zoned") {
     return plainDateTimeFrom(a).toZonedDateTime(b).toString()
   }
+  if (op === "zdt.round") {
+    return zonedDateTimeFrom(a).round(rounding(b)).toString()
+  }
   return `unknown operation ${op}`
 }
 
@@ -95,11 +133,17 @@ export const main = (): i32 => {
     const second: i32 = toI32(rest.indexOf("|"))
     let a: string = rest
     let b: string = ""
+    let c: string = ""
     if (second >= 0 && second <= rest.length) {
       a = rest.substring(0, second)
       b = rest.substring(second + 1, toI32(rest.length))
+      const third: i32 = toI32(b.indexOf("|"))
+      if (third >= 0 && third <= b.length) {
+        c = b.substring(third + 1, toI32(b.length))
+        b = b.substring(0, third)
+      }
     }
-    console.log(`${line} => ${answer(op, a, b)}`)
+    console.log(`${line} => ${answer(op, a, b, c)}`)
   }
   return 0
 }

@@ -161,6 +161,48 @@ two's largest unit (`P1D` plus `PT25H` is `P2DT1H`). A duration with years,
 months or weeks cannot be added or compared that way, because how long a
 month is depends on which one.
 
+## Options
+
+`until`, `since`, `round`, `Duration`'s `total` and `with` take an options
+object, as in Temporal. Write only the fields you change; each one you leave
+out keeps Temporal's default:
+
+- **`until` and `since`** take `largestUnit`, `smallestUnit`,
+  `roundingIncrement` and `roundingMode` (Temporal's nine modes, `trunc` by
+  default).
+- **`round`** takes `smallestUnit`, which it needs, and `roundingIncrement`
+  and `roundingMode` (`halfExpand` by default). A `Duration` also takes
+  `largestUnit`, and needs one of the two units.
+- **`total`** takes the `unit` to count in.
+- **`with`** takes the fields to replace, such as `{ day: 1 }`, then
+  `{ overflow: "reject" }` to panic on a day past the month's end instead of
+  constraining it.
+
+A unit, mode or increment Temporal refuses panics with its `RangeError`. A
+`Duration` with years, months or weeks needs `relativeTo` to round or total,
+which this module does not have yet, so its `round` and `total` work in days
+and smaller.
+
+<!-- allow-panics: calls `std/temporal.ts` code that keeps panic sites no proof removes yet -->
+<!-- nish:ok --allow-panics -->
+```ts
+export const main = (): number => {
+  const start = Temporal.PlainDate.from("2024-01-15");
+  const end = Temporal.PlainDate.from("2024-03-20");
+  console.log(start.until(end).toString()); // P65D
+  console.log(start.until(end, { largestUnit: "month" }).toString()); // P2M5D
+  console.log(start.until(end, { smallestUnit: "month", roundingMode: "halfExpand" }).toString()); // P2M
+
+  const t = Temporal.PlainTime.from("13:47:31");
+  console.log(t.round({ smallestUnit: "minute" }).toString()); // 13:48:00
+  console.log(Temporal.Duration.from("PT1H30M").total({ unit: "minute" })); // 90
+
+  const last = Temporal.PlainDate.from("2024-01-31");
+  console.log(last.with({ month: 2 }).toString()); // 2024-02-29
+  return 0;
+};
+```
+
 ## Time zones
 
 A `ZonedDateTime` is an exact instant read in a time zone: the date and time a
@@ -247,10 +289,10 @@ zone file. Reading it needs the `env` and
 The global is the part of `Temporal` that `nish/temporal` implements. A call
 outside it does not compile, and the error names the spelling that does:
 
-- **An options argument or a property bag**, as in
-  `Temporal.PlainDate.from({ year: 2024, month: 2, day: 29 })` or
-  `d.until(e, { largestUnit: "month" })`. Write the string form or
-  `new Temporal.PlainDate(2024, 2, 29)`.
+- **A property bag where a value goes, or an options argument to `from`**,
+  as in `Temporal.PlainDate.from({ year: 2024, month: 2, day: 29 })` or
+  `d.add({ days: 1 })`. Write the string form,
+  `new Temporal.PlainDate(2024, 2, 29)` or `Temporal.Duration.from("P1D")`.
 - **A string where Temporal would parse one**, as in `d.add("P1D")`. Write
   `d.add(Temporal.Duration.from("P1D"))`.
 - **A member the global does not have**, such as `Temporal.ZonedDateTime`
@@ -279,8 +321,19 @@ These parts of `Temporal` are not in this module yet:
   and then ignored, as Temporal does. `Temporal.Now.zonedDateTimeISO` and
   the other zoned `Temporal.Now` members are missing from the global: import
   `nowZonedDateTimeISO` and its siblings from `nish/temporal`.
-- **Option bags.** `until` with `{ largestUnit: "year" }`, `round`, `total`
-  and `with` are missing. Each method uses Temporal's defaults.
+- **Some options.** `ZonedDateTime` has no `with` and takes no
+  `disambiguation`, and a `Duration`'s `round` and `total` take no
+  `relativeTo`, so they cannot work in years, months or weeks.
+- **Zone aliases in `until` and `since`.** Two `ZonedDateTime`s compare
+  their zones by name, so `US/Eastern` and `America/New_York`, which
+  Temporal treats as one zone, count as two: a `largestUnit` of a day or
+  more panics as it does for different zones.
+- **The least `i32` as a `with` field.** That value marks a field left out,
+  so it reads as absent: `with({ year: -2147483648, month: 1 })` keeps the
+  year, and `with({ year: -2147483648 })` alone panics with a `TypeError`
+  (name at least one field to change). Temporal raises a `RangeError` for
+  that year, and constrains `{ hour: -2147483648 }` on a `PlainTime` to
+  `00:00`.
 - **Other calendars.** Only `iso8601` is read: a `[u-ca=japanese]` annotation
   is refused by `plainDateFrom` and `plainDateTimeFrom`. `instantFrom` and
   `plainTimeFrom` ignore it, as Temporal does, because neither type holds a

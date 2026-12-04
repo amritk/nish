@@ -3,7 +3,9 @@ import { argv } from "nish:process"
 import { write } from "nish:io"
 
 export const main = (): number => {
-  writeFileSync("build/cookbook/out.txt", `${argv.length}\n`)
-  write(readFileSync("build/cookbook/out.txt"))
+  if (writeFileSync("build/cookbook/out.txt", `${argv.length}\n`).isErr()) {
+    return 1
+  }
+  write(readFileSync("build/cookbook/out.txt").unwrapOr(""))
   return 0
 }

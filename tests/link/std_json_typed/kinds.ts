@@ -456,7 +456,11 @@ export const jtKindsChecks = (t: Suite): void => {
  * kept as its digits.
  */
 export const jtKindsRoundTripFile = (path: string): i32 => {
-  for (const line of splitLines(readFileSync(path))) {
+  const text = readFileSync(path)
+  if (text.isErr()) {
+    return 1
+  }
+  for (const line of splitLines(text.value)) {
     if (line.length === 0) {
       continue;
     }
