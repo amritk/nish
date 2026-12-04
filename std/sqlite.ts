@@ -359,6 +359,9 @@ const moved = (r: i32): Result<boolean, i32> => {
  *   such as `SQLITE_CANTOPEN` for a file that cannot be opened.
  */
 export const openDatabase = (path: string, flags: i32, vfs: string = ""): Result<Database, SqliteError> => {
+  if (vfs.indexOf("\u0000") >= 0) {
+    return Err(new SqliteError(SQLITE_MISUSE, "bad parameter or other API misuse"))
+  }
   const h: i32 = nishsqlite_open(path, flags, vfs)
   if (h < 0) {
     const code: i32 = -h

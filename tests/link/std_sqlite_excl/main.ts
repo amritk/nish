@@ -85,6 +85,11 @@ export const main = (): i32 => {
       console.log(`vfs "${vfs}": misuse ${refused.error.code === SQLITE_MISUSE}, ${refused.error.message}`);
     }
   }
+  const nul = openDatabase(PATH, OPEN_READWRITE | OPEN_CREATE, "unix-excl\u0000x");
+  console.log(`vfs "unix-excl\\0x": misuse ${nul.isErr() && nul.error.code === SQLITE_MISUSE}, ${nul.isErr() ? nul.error.message : "opened"}`);
+  if (nul.isOk() && nul.value.close().isErr()) {
+    return 1;
+  }
   const named = openDatabase(PATH, OPEN_READWRITE | OPEN_CREATE, "unix");
   console.log(`vfs "unix": opens ${named.isOk()}`);
   if (named.isOk() && named.value.close().isErr()) {
