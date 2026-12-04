@@ -1296,12 +1296,12 @@ const temporalCheckIncrement = (what: string, inc: i32, maximum: i64, inclusive:
     temporalRangeError(`${what}: roundingIncrement ${inc} is outside 1 to 1000000000`)
     return
   }
-  if (maximum === 0) {
-    return
-  }
   const most: i64 = inclusive ? maximum : temporalSub(maximum, 1)
-  if (toI64(inc) > most || (inc >= 2 && temporalFloorMod(maximum, toI64(inc)) !== 0)) {
-    temporalRangeError(`${what}: roundingIncrement ${inc} does not divide ${maximum}`)
+  const over = toI64(inc) > most
+  if (maximum !== 0 && (over || (inc >= 2 && temporalFloorMod(maximum, toI64(inc)) !== 0))) {
+    temporalRangeError(
+      `${what}: roundingIncrement ${inc} ${over ? `exceeds ${most}` : `does not divide ${maximum}`}`
+    )
   }
 }
 

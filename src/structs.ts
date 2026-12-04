@@ -914,7 +914,9 @@ const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void =>
         ctx.error(initializer, notLiteral)
       }
     } else if (initializer.kind !== NodeKind.New) {
-      checkLiteralInitializer(ctx, field, initializer, what, notLiteral, false)
+      // An optional field's default is new and has no history of wrapping, so
+      // it is held to its type as a parameter's default is: `2.0` is no u64.
+      checkLiteralInitializer(ctx, field, initializer, what, notLiteral, optional)
     }
     // A `new` waits for every constructor's signature (`resolveNewInitializers`).
     // The field keeps its initializer even when that initializer was refused.

@@ -13880,6 +13880,10 @@ const EXIT_FACTS_DECLARED = Object.entries({
 /** The changelog words of hkdf-ascii-label, whose HKDF-Expand-Label refuses a label outside ASCII. */
 const HKDF_ASCII_LABEL = "refuse an HKDF-Expand-Label label outside ASCII"
 
+/** Why the seed refuses a program that declares an optional field with a default. */
+const OPTIONAL_DEFAULT_REFUSED =
+  "the program declares an optional field with a default, which the seed refuses (an optional field has no fixed slot there)"
+
 const DECLARED = [
   ...S14_DECLARED,
   ...LOOP_CARRIED_DECLARED,
@@ -18105,21 +18109,24 @@ const DECLARED = [
   // options bags, and `nish/temporal`'s new option classes move the types a
   // Duration program's IR declares.
   ...[
-    ["tests/cases/obj_lit_field_default.ts", "an optional field with a default"],
-    ["docs/cookbook/cls-field-default.ts", "an optional field with a default"],
-    ["tests/link/temporal_global_until_options/main.ts", "the global `Temporal`"],
-  ].map(([program, what]) => ({
+    ["tests/cases/obj_lit_field_default.ts", OPTIONAL_DEFAULT_REFUSED],
+    ["docs/cookbook/cls-field-default.ts", OPTIONAL_DEFAULT_REFUSED],
+    [
+      "tests/link/temporal_global_until_options/main.ts",
+      "the program calls the global `Temporal`'s `until` with an options argument, which the seed refuses as outside the subset of Temporal it binds (and its `PlainDate` has no `with`)",
+    ],
+  ].map(([program, why]) => ({
     program,
     file: "exit",
     changelog: "option bags for until, since, round, total and with",
-    why: `the program uses ${what}, which the seed refuses (an optional field has no fixed slot there, and it has no global \`Temporal\`), so only the candidate compiles it (WP64 S4)`,
+    why: `${why}, so only the candidate compiles it (WP64 S4)`,
   })),
-  {
-    program: "tests/cases/obj_lit_field_default_bang.ts",
+  ...["tests/cases/obj_lit_field_default_bang.ts", "tests/cases/obj_lit_field_default_wide.ts"].map((program) => ({
+    program,
     file: "exit",
     changelog: "option bags for until, since, round, total and with",
     why: "the program reads an optional field with a default through the non-null assertion `!`, which the seed's parser does not know (it reads `!` as a syntax error), so only the candidate compiles it (WP64 S4)",
-  },
+  })),
   ...["std_temporal_duration_min", "std_temporal_duration_min_ns", "std_temporal_hours_range"].map((name) => ({
     program: `tests/link/${name}/main.ts`,
     file: "main.ll",

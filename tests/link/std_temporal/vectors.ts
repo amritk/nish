@@ -240,6 +240,7 @@ export const temporalVectors = (): string[] => [
   // Differences with options: the largest unit, then rounding to the smallest
   // by an increment and a mode, measured from the receiver.
   "date.until|2024-01-31|2025-03-15|largestUnit=year",
+  "date.until|2024-01-31|2025-03-15|largestUnit=years,smallestUnit=days",
   "date.until|2024-01-31|2025-03-15|largestUnit=month",
   "date.until|2024-01-31|2025-03-15|largestUnit=week",
   "date.since|2024-01-31|2025-03-15|largestUnit=year",

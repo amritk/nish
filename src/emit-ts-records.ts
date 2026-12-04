@@ -43,7 +43,7 @@
 // the composer, which this row tells by setting `walk.instanceChoice`.
 
 import { isSortInstance } from "./arrays"
-import { isOptionalChain, omittedDefaults } from "./emit-util"
+import { bigLiteral, isOptionalChain, omittedDefaults } from "./emit-util"
 import { Operands, splice, Walk } from "./emit-ts-edits"
 import { failureCallRow, failureClassRow, failureTypeRow } from "./emit-ts-failure"
 import {
@@ -732,7 +732,7 @@ const defaultText = (init: Node, type: i32): string => {
 /** A number default at `type`: a `bigint` at a 64-bit integer, the nearest float at f32. */
 const numberDefault = (text: string, type: i32): string => {
   if (type === T_I64 || type === T_U64) {
-    return `${text}n`
+    return bigLiteral(text)
   }
   return type === T_F32 ? `Math.fround(${text})` : text
 }

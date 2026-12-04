@@ -328,9 +328,12 @@ These parts of `Temporal` are not in this module yet:
   their zones by name, so `US/Eastern` and `America/New_York`, which
   Temporal treats as one zone, count as two: a `largestUnit` of a day or
   more panics as it does for different zones.
-- **The least `i32` as a `with` field.** `with({ year: -2147483648 })`
-  keeps the year, since that value marks a field left out. Temporal raises a
-  `RangeError` for it.
+- **The least `i32` as a `with` field.** That value marks a field left out,
+  so it reads as absent: `with({ year: -2147483648, month: 1 })` keeps the
+  year, and `with({ year: -2147483648 })` alone panics with a `TypeError`
+  (name at least one field to change). Temporal raises a `RangeError` for
+  that year, and constrains `{ hour: -2147483648 }` on a `PlainTime` to
+  `00:00`.
 - **Other calendars.** Only `iso8601` is read: a `[u-ca=japanese]` annotation
   is refused by `plainDateFrom` and `plainDateTimeFrom`. `instantFrom` and
   `plainTimeFrom` ignore it, as Temporal does, because neither type holds a

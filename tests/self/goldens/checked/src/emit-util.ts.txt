@@ -267,3 +267,13 @@ function literalSets(program: CheckedProgram, expr: Node, name: string): boolean
   stackSites=0 stackLocals=0
   local +0:14 prop: Node (const)
   local +5:13 copy: SpreadCopy | null (const)
+function hasFraction(text: string): boolean -> @hasFraction [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_at nish_str_index_of nish_str_index_of_from
+  stackSites=0 stackLocals=0
+function bigLiteral(text: string): string -> @bigLiteral [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: text
+  calls: hasFraction nish_str_concat
+  stackSites=0 stackLocals=0
+  callee +0:7 hasFraction -> @hasFraction

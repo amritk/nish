@@ -214,6 +214,7 @@ instant.until|1969-12-31T23:59:59.75Z|1970-01-01T00:00:00.25Z => PT0.5S
 instant.compare|2024-01-15T09:05Z|2024-01-15T10:05+01:00 => 0
 instant.compare|2024-01-15T09:05Z|2024-01-15T09:05:00.000000001Z => -1
 date.until|2024-01-31|2025-03-15|largestUnit=year => P1Y1M15D
+date.until|2024-01-31|2025-03-15|largestUnit=years,smallestUnit=days => P1Y1M15D
 date.until|2024-01-31|2025-03-15|largestUnit=month => P13M15D
 date.until|2024-01-31|2025-03-15|largestUnit=week => P58W3D
 date.since|2024-01-31|2025-03-15|largestUnit=year => -P1Y1M15D

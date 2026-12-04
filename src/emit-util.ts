@@ -472,3 +472,20 @@ const literalSets = (program: CheckedProgram, expr: Node, name: string): boolean
   }
   return false
 }
+
+/** Whether a decimal literal has a fraction or an exponent. */
+export const hasFraction = (text: string): boolean =>
+  !text.startsWith("0x") &&
+  !text.startsWith("0X") &&
+  (text.indexOf(".") >= 0 || text.indexOf("e") >= 0 || text.indexOf("E") >= 0)
+
+/**
+ * A number literal's text as a `bigint` literal: `1e3` and `2.0` are no
+ * `bigint` literals, so a fraction or exponent goes through `BigInt(...)`.
+ */
+export const bigLiteral = (text: string): string => {
+  if (hasFraction(text)) {
+    return `BigInt(${text})`
+  }
+  return `${text}n`
+}

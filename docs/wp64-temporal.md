@@ -292,8 +292,11 @@ These are all recorded on the guide page.
   `America/New_York` are two zones, so a `largestUnit` of `day` or more
   panics where Temporal answers.
 - **An in-band "left out" (S4).** `with` marks a field left out with the
-  least `i32` (`TEMPORAL_ABSENT_FIELD`), so `with({ year: -2147483648 })`
-  keeps the year where Temporal raises a `RangeError`. Node here has no
+  least `i32` (`TEMPORAL_ABSENT_FIELD`), so that value reads as absent:
+  `with({ year: -2147483648, month: 1 })` keeps the year, and
+  `with({ year: -2147483648 })` alone is a `TypeError` (no field to change).
+  Temporal raises a `RangeError` for that year, and constrains
+  `{ hour: -2147483648 }` on a `PlainTime` to `00:00`. Node here has no
   `Temporal`, so the difference is recorded, not pinned.
 - **Rounding modes pinned (S4).** All nine modes have vectors in
   `tests/link/std_temporal/vectors.ts`. The `expand`, `halfCeil` and
