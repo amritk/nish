@@ -14060,6 +14060,9 @@ const HKDF_ASCII_LABEL = "refuse an HKDF-Expand-Label label outside ASCII"
 const OPTIONAL_DEFAULT_REFUSED =
   "the program declares an optional field with a default, which the seed refuses (an optional field has no fixed slot there)"
 
+/** The changelog words of WP83 S7, which removes Sha256.absorbWindow. */
+const CRYPTO_REVIEW_LEFTOVERS = "crypto and TLS review leftovers from the examples-strict run"
+
 const DECLARED = [
   ...S14_DECLARED,
   ...LOOP_CARRIED_DECLARED,
@@ -28687,6 +28690,32 @@ const DECLARED = [
     changelog: "prove or remove the threads.ts and serve.ts sites left from WP80",
     why: "a test program new in this change: Response.bytes is now a window contract, so a window the checker sees outside buf is refused with NL2828, where the seed's Response.bytes checks it at run time and builds the program",
   },
+  // WP83 S7: Sha256.absorbWindow is removed and HmacSha256.tagInto absorbs
+  // its inner digest with absorbWhole, so a module that imports nish/crypto/hmac
+  // no longer declares absorbWindow and renumbers what follows.
+  ...[
+    ["tests/link/crypto_hkdf_expand_label_ascii/main.ts", "hmac.ll"],
+    ["tests/link/crypto_hkdf_expand_label_secret_ascii/main.ts", "hmac.ll"],
+    ["tests/link/crypto_hkdf_held_ascii/main.ts", "hmac.ll"],
+    ["tests/link/crypto_hkdf_held_into_output_try/main.ts", "hmac.ll"],
+    ["tests/link/crypto_hkdf_held_label_try/main.ts", "hmac.ll"],
+    ["tests/link/crypto_hkdf_scratch_label_ascii/main.ts", "hmac.ll main.ll"],
+    ["tests/link/crypto_hkdf_scratch_label_context_try/main.ts", "hmac.ll main.ll"],
+    ["tests/link/crypto_hkdf_scratch_label_label_try/main.ts", "hmac.ll main.ll"],
+    ["tests/link/crypto_hkdf_scratch_label_length_try/main.ts", "hmac.ll main.ll"],
+    ["tests/link/crypto_hkdf_scratch_label_secret_try/main.ts", "hmac.ll main.ll"],
+    ["tests/link/crypto_hmac_scratch_key_window_try/main.ts", "hmac.ll main.ll"],
+    ["tests/link/crypto_hmac_scratch_sha384_key_window_try/main.ts", "hmac.ll"],
+    ["tests/link/crypto_hmac_scratch_sha384_tag_window_try/main.ts", "hmac.ll"],
+    ["tests/link/crypto_hmac_scratch_sha384_update_refusals/main.ts", "hmac.ll"],
+  ].flatMap(([program, files]) =>
+    files.split(" ").map((file) => ({
+      program,
+      file,
+      changelog: CRYPTO_REVIEW_LEFTOVERS,
+      why: "std/crypto/sha256.ts drops Sha256.absorbWindow and std/crypto/hmac.ts's tagInto calls absorbWhole in its place, so this module no longer declares absorbWindow and its later declarations and attribute groups are renumbered",
+    }))
+  ),
 ]
 
 /**
