@@ -15296,10 +15296,10 @@ int main(void) {
     // reads its own VmHWM.
     //
     // The bound. At --profile speed on Linux x64 this program peaked at
-    // 51,932 to 51,948 kB over three runs built by the 0.56.0 seed, which kept
-    // every Result, and at 2,744 to 2,752 kB once they pass by value. 8,192 kB
+    // 51,940 to 51,956 kB over three runs built by the 0.57.0 seed, which kept
+    // every Result, and at 2,744 to 2,812 kB once they pass by value. 8,192 kB
     // is under three times the fixed figure and under a sixth of the leaking
-    // one: about 230,000 Results held anywhere (5,440 kB of headroom over 24
+    // one: about 230,000 Results held anywhere (5,380 kB of headroom over 24
     // bytes each) fail it.
     // The IR half names where the arena struct went: none of the four
     // functions on the path allocates one, and the three std ones return the
