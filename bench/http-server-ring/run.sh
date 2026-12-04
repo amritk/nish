@@ -135,9 +135,10 @@ pid=""
 cleanup() { if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; fi; }
 trap cleanup EXIT
 
-# Starts design $1's server on a fresh port; sets pid and port.
+# Starts design $1's server on a fresh port; sets pid, port and ring.
 start() {
-  local bin="$out/server" ring=0 extra=() these=("${batch_args[@]}") base="$1"
+  local bin="$out/server" extra=() these=("${batch_args[@]}") base="$1"
+  ring=0 # global: the rounds read it
   case "$1" in
   *@*/*)
     base="${1%@*}"
@@ -200,10 +201,15 @@ for round in $(seq "$rounds"); do
   for rate in $rates; do
     for design in "${order[@]}"; do
       start "$design"
-      line=$(${load_pin[@]+"${load_pin[@]}"} "$out/loadgen" -c "$conns" -r "$rate" -p "$port" -w "$warmup" -d "$seconds" -n "$pid" -b "$bytes" -l "$design" -s)
+      # Only a ring server installs the SIGUSR1 handler that prints its
+      # counters; the signal's default action would end an epoll one.
+      stats=()
+      if [ "$ring" = 1 ]; then stats=(-s); fi
+      line=$(${load_pin[@]+"${load_pin[@]}"} "$out/loadgen" -c "$conns" -r "$rate" -p "$port" -w "$warmup" -d "$seconds" -n "$pid" -b "$bytes" -l "$design" ${stats[@]+"${stats[@]}"})
       stop
       # The ring counters loadgen asked for at the window's two edges.
-      enters=$(grep '^uring-stats signal' "$out/server.log" | sed -n 's/.* enters=\([0-9]*\).*/\1/p' | tail -2 | tr '\n' ' ')
+      enters=$({ grep '^uring-stats signal' "$out/server.log" || true; } | sed -n 's/.* enters=\([0-9]*\).*/\1/p' | tail -2 | tr '\n' ' ')
+      e0="" e1=""
       read -r e0 e1 <<<"$enters" || true
       echo "round=$round rate=$rate $line enters=$(if [ -n "${e1:-}" ]; then echo $((e1 - e0)); else echo n/a; fi)" | tee -a "$results"
     done

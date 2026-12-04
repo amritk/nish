@@ -252,7 +252,7 @@ export class HttpServerLimits {
    * busy server pays one wait for many requests. 1, the default, returns at
    * the first, as `pollWait` does. A turn with requests already queued, and
    * a loop on descriptors, never waits for a batch. 1 to 65536; past
-   * `maxEvents` it gathers `maxEvents`.
+   * `maxEvents`, or past 64, the most one wait takes, it gathers that many.
    */
   minEvents: i32 = 1
   /**
