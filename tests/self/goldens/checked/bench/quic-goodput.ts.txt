@@ -4138,16 +4138,16 @@ function HmacSha256.tagInto(this: HmacSha256, out: u8[], at: i32): void -> @nish
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Sha256.digestInto
   escaping: at
-  calls: nish.Sha256.absorbWindow nish.Sha256.digestInto nish.hmacWipeSha256 nish.wipe$arr.u8
+  calls: nish.Sha256.absorbWhole nish.Sha256.digestInto nish.hmacWipeSha256 nish.wipe$arr.u8
   pointer this: size=24 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.Sha256.digestInto#1
   stackSites=0 stackLocals=0
   callee +0:5 Sha256.digestInto -> @nish.Sha256.digestInto
-  callee +6:5 Sha256.absorbWindow -> @nish.Sha256.absorbWindow
-  callee +7:5 wipe<u8[]> -> @nish.wipe$arr.u8
-  callee +8:5 Sha256.digestInto -> @nish.Sha256.digestInto
+  callee +5:5 Sha256.absorbWhole -> @nish.Sha256.absorbWhole
+  callee +6:5 wipe<u8[]> -> @nish.wipe$arr.u8
+  callee +7:5 Sha256.digestInto -> @nish.Sha256.digestInto
+  callee +8:5 hmacWipeSha256 -> @nish.hmacWipeSha256
   callee +9:5 hmacWipeSha256 -> @nish.hmacWipeSha256
-  callee +10:5 hmacWipeSha256 -> @nish.hmacWipeSha256
 function HmacSha384.constructor(this: HmacSha384, key: u8[]): void -> @nish.HmacSha384.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.hmacKeySha384
@@ -4872,7 +4872,6 @@ struct Sha256 (class) size=40 align=8 exported
   method updateAll -> @nish.Sha256.updateAll
   method tryUpdateAll -> @nish.Sha256.tryUpdateAll
   method absorbWhole -> @nish.Sha256.absorbWhole
-  method absorbWindow -> @nish.Sha256.absorbWindow
   method copy -> @nish.Sha256.copy
   method digest -> @nish.Sha256.digest
   method digestInto -> @nish.Sha256.digestInto
@@ -5334,15 +5333,6 @@ function Sha256.absorbWhole(this: Sha256, data: u8[]): void -> @nish.Sha256.abso
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.sha256AbsorbWhole#1
   stackSites=0 stackLocals=0
   callee +0:5 sha256AbsorbWhole -> @nish.sha256AbsorbWhole
-function Sha256.absorbWindow(this: Sha256, data: u8[], off: i32, len: i32): void -> @nish.Sha256.absorbWindow [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.sha256Absorb
-  escaping: len off
-  calls: nish.sha256Absorb
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.sha256Absorb#0
-  pointer data: size=0 writesThrough=false captured=false passedTo=nish.sha256Absorb#1
-  stackSites=0 stackLocals=0
-  callee +0:5 sha256Absorb -> @nish.sha256Absorb
 function Sha256.copy(this: Sha256): Sha256 -> @nish.Sha256.copy [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
   sharedWrite: +0:7
