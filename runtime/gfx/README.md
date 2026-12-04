@@ -48,6 +48,23 @@ this repository, so neither is listed in `THIRD_PARTY_NOTICES.md`.
   the same bounded wait, and refuses, before any GPU work, a range past the
   buffer, a length past `dst` or off a multiple of 4, and a buffer without
   CopySrc.
+- `nishgfx_compute_pipeline_create_storage` lays a compute shader out for
+  `std/gfx/pass.ts`: group 0, bindings 0 to `count - 1` read_write storage
+  buffers (`count` 1 to `NISHGFX_COMPUTE_STORAGES`, 8) and binding 8 a
+  64-byte uniform block at a dynamic offset. It refuses any other count and
+  a null device, shader or entry.
+- `nishgfx_compute_pass_set_bind_group_offset` binds a compute group with
+  one dynamic offset, as `nishgfx_pass_set_bind_group_offset` does for a
+  render pass: the plain `nishgfx_compute_pass_set_bind_group` passes no
+  offsets, which that layout's dynamic uniform binding refuses. The offset
+  is the caller's; `std/gfx` passes a uniform slot times 256 bytes.
+- The pass layout's entry 6 is a read-only storage buffer both stages
+  read, less a stage whose `maxStorageBuffersInVertexStage` or
+  `maxStorageBuffersInFragmentStage` limit is 0 (`pass_storage_stages`);
+  `std/gfx` binds a 256-byte placeholder there for a draw that binds no
+  storage.
+- A pipeline's blend is none, alpha, or `NISHGFX_BLEND_ADD`: source one,
+  destination one, add, for colour and alpha alike.
 - A window's surface presents in Fifo with vsync and, without it, in Mailbox
   where the surface offers it, then Immediate, then Fifo;
   `nishgfx_surface_present_mode` reports the mode it chose.

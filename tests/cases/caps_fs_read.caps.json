@@ -32,7 +32,6 @@
                 ]
               },
               "panics": [
-                { "kind": "call", "at": "caps_fs_read.ts:10:15", "callee": "sizeOf", "via": "io-exit" },
                 { "kind": "oom", "at": "caps_fs_read.ts:11:3", "allowed": true }
               ]
             }

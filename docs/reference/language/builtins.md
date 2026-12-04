@@ -63,7 +63,7 @@ and `io_nish_import_global` and comparing the two bodies.
 `netLocalPort`, `tcpListen`, `tcpListenFlags`, `tcpAccept`, `netRead`,
 `netWrite`, `netWrite2`, `netShutdown`, `netClose`, `netMss`,
 `netSetOption` and its option ids `NET_TCP_NODELAY`, `NET_TCP_QUICKACK`,
-`NET_SO_KEEPALIVE`, `NET_SO_SNDBUF`, `NET_SO_RCVBUF`, `tcpConnect`,
+`NET_SO_KEEPALIVE`, `NET_SO_SNDBUF`, `NET_SO_RCVBUF`, `NET_RING_RESERVE`, `tcpConnect`,
 `connectResult`, `udpBind`, `udpSendTo`, `udpRecvFrom`, `pollCreate`,
 `pollAdd`, `pollModify`, `pollRemove`, `pollWait`, `pollWaitBatch`,
 `pollWaitBatchUs`, `unixListen`, `unixListenMode`, `unixConnect`, `unixAccept`, `unixSocketPair`, `sendFd`,
@@ -1856,11 +1856,11 @@ Reference: [`nish:fs`](../nish-fs.md).
 
 | Function | Takes | Gives | Effect |
 | --- | --- | --- | --- |
-| `readFileSync` | `string` | `string` | write |
+| `readFileSync` | `string` | `Result<string, i32>` | write |
 | `readFileSyncOrNull` | `string` | `string \| null` | write |
 | `readFileBytesSync` | `string` | `u8[] \| null` | write |
-| `writeFileSync` | `string, string` | `void` | write |
-| `appendFileSync` | `string, string` | `void` | write |
+| `writeFileSync` | `string, string` | `Result<void, i32>` | write |
+| `appendFileSync` | `string, string` | `Result<void, i32>` | write |
 | `writeFileBytesSync` | `string, readonly u8[]` | `i32` | write |
 | `renameSync` | `string, string` | `i32` | write |
 | `unlinkSync` | `string` | `i32` | write |
@@ -1872,23 +1872,36 @@ Reference: [`nish:fs`](../nish-fs.md).
 | `fileSize` | `i32` | `i64` | write |
 | `fileClose` | `i32` | `i32` | write |
 
-**`readFileSync(path: string): string`** reads the whole file as one arena
-string. A failure prints `nish: cannot read <path>` to stderr and exits 1.
+**`readFileSync(path: string): Result<string, i32>`** reads the whole file
+as one arena string, or answers `Err` of the positive errno of the read that
+failed: `2` (ENOENT) for a missing path, `13` (EACCES), `20` (ENOTDIR), `21`
+(EISDIR) for a directory, `27` (EFBIG) for a file longer than 2^31 - 1 bytes.
+It never exits or panics on an I/O error (only running out of memory for the
+string ends the program), and a result the program drops is refused, as any
+`Result` is: the program handles the failure, or passes it on with
+`.orReturn()`. The errno is the target's own number, so a WASI build answers
+WASI's numbering (ENOENT is 44 there). Under Node and `--emit-ts` the answer
+is a Nish `Result` too, where Node's own call returns the string or throws.
+Node's longest string is shorter than native's (about 512 MiB, its
+`ERR_STRING_TOO_LONG`), so under Node a file between that and 2^31 - 1 bytes
+answers `Err(27)` where a native build reads it.
 
-- *Tests:* `io_files`; `reject_readfile_number`
-  (`` `readFileSync` expects an argument of type string, got i32 ``).
+- *Tests:* `io_files`, `panics_io_exit`, `rt_sec_read_cap`;
+  `reject_readfile_number`
+  (`` `readFileSync` expects an argument of type string, got i32 ``),
+  `reject_read_result_discarded`.
 
 **`readFileSyncOrNull(path: string): string | null`** is the same read,
-with `null` where the other exits (WP14 B3): `null` for exactly the set of
-paths `readFileSync` prints `nish: cannot read <path>` for, a **directory**
-included. The result is narrowed with `if (text !== null)` like any other
+with `null` where the other answers `Err` (WP14 B3): `null` for exactly the
+set of paths `readFileSync` answers an `Err` for, a **directory** included.
+It is deprecated in favour of `readFileSync`, whose `Err` carries the errno. The result is narrowed with `if (text !== null)` like any other
 nullable.
 
 - *Tests:* `io_streams`; `reject_readfile_or_null_unchecked`.
 
 **`readFileBytesSync(path: string): u8[] | null`** answers the file's
 **bytes**, as they are on disk, or `null` for exactly the paths
-`readFileSyncOrNull` answers `null` for; there is no exiting twin. The
+`readFileSyncOrNull` answers `null` for. The
 result is an ordinary arena `u8[]` with `length === capacity`, narrowed with
 `if (b !== null)`. A `wasm32` build has no `readFileBytesSync`, as it has no
 `readFileSync`. The TypeScript reading is class A (WP34 N2).
@@ -1897,24 +1910,25 @@ result is an ordinary arena `u8[]` with `length === capacity`, narrowed with
   `reject_bytes_read_unchecked`, `reject_bytes_read_arity` (NL2061),
   `reject_bytes_read_type` (NL2268).
 
-**`writeFileSync(path: string, data: string): void`** creates or truncates
-the file (`0644`) and writes; it is used in statement position. A symbolic
-link as the last component of `path` is refused
-(`nish: cannot write <path>`), where Node follows it.
+**`writeFileSync(path: string, data: string): Result<void, i32>`** creates
+or truncates the file (`0644`) and writes, answering `Ok()` or `Err` of the
+positive errno: `2` (ENOENT) for a missing directory, `13` (EACCES), `21`
+(EISDIR). A symbolic link as the last component of `path` is refused with
+`Err(40)` (ELOOP), where Node follows it. It never exits or panics on an
+I/O error, and a dropped result is refused, as for `readFileSync`.
 
-- *Tests:* `io_files`.
+- *Tests:* `io_files`, `panics_io_exit`; `reject_write_result_discarded`.
 
-**`appendFileSync(path: string, data: string): void`** creates or appends
-and writes; it is used in statement position. A symbolic link as the last
-component is refused, as for `writeFileSync`.
+**`appendFileSync(path: string, data: string): Result<void, i32>`** creates
+or appends and writes, answering as `writeFileSync` does. A symbolic link as
+the last component is refused, as for `writeFileSync`.
 
-- *Tests:* `io_files`.
+- *Tests:* `io_files`; `reject_append_result_discarded`.
 
 **`writeFileBytesSync(path: string, bytes: readonly u8[]): i32`** creates or
 truncates the file (`0644`) and writes the array's bytes as they are. A
-symbolic link as the last component is refused (`-40` ELOOP). Where
-`writeFileSync` exits, this **answers** `bytes.length` or a negative errno,
-never a panic.
+symbolic link as the last component is refused (`-40` ELOOP). It
+**answers** `bytes.length` or a negative errno, never a panic.
 
 - *Tests:* `io_write_file_bytes`, `io_write_bytes`;
   `reject_write_file_bytes_arity`, `reject_write_file_bytes_type` (NL2268),
@@ -2067,8 +2081,8 @@ Paths are relative to the working directory. `readFileSync`,
 `readFileSyncOrNull` and `readFileBytesSync` treat a file longer than
 2^31 − 1 bytes as one they cannot read, in both number modes, which matches
 Node. Every path, name and argument a builtin hands the OS that holds a NUL
-byte is refused as a missing path is — `null`, `false`, `-1` or
-`cannot …`, whichever that builtin answers — where Node refuses it by
+byte is refused as a missing path is — `null`, `false`, `-1`, `cannot …`
+or `Err` of ENOENT, whichever that builtin answers — where Node refuses it by
 throwing ([docs/security/runtime.md](../../security/runtime.md), RT-1, RT-3, RT-4). These are globals, not
 `import { readFileSync } from "fs"` (bare imports are rejected), and so are
 `write`, `writeError` and `panic` above. A user function of the same name
@@ -2959,7 +2973,7 @@ when that moved the arena no further than one message did).
 
 ### Socket options
 
-`netSetOption`'s `option` is one of five ids `nish:net` exports, each an `i32`
+`netSetOption`'s `option` is one of six ids `nish:net` exports, each an `i32`
 and each a global too. They are the runtime's own numbers, not the kernel's,
 so a program reads the same on Linux and Darwin, and the runtime maps each to
 its level and name; there is no raw passthrough, because a level, a name and a
@@ -2972,6 +2986,33 @@ length the program spells is an untyped call into the kernel.
 | `NET_SO_KEEPALIVE` | `3` | `SOL_SOCKET`, `SO_KEEPALIVE` | `1` probes an idle connection |
 | `NET_SO_SNDBUF` | `4` | `SOL_SOCKET`, `SO_SNDBUF` | bytes; Linux doubles the value it stores |
 | `NET_SO_RCVBUF` | `5` | `SOL_SOCKET`, `SO_RCVBUF` | bytes; Linux doubles the value it stores |
+| `NET_RING_RESERVE` | `6` | a `NET_LISTEN_RING` listener's ring set, not a socket option; answered in this order: **`-95`** for a connection's slot handle (**`-9`** once closed) whatever the value, **`-22`** for a negative value, **`-95`** for any other descriptor that is not a ring listener and on Darwin | connections: the set makes `ceil(value / slots)` rings now, their buffers and slot records written; **`-28`** past the set's most rings, with none made; a failure part way keeps the rings made |
+
+A ring set makes its rings as connections arrive: the first at `listen`, and
+the next when the one taking accepts is full. Each ring maps its submission and
+completion queues, registers a file table of one entry a slot and allocates a
+receive buffer pool, so a server that grows through a burst allocates and
+faults in pages exactly when it is busiest. `NET_RING_RESERVE` moves that to
+startup: called once on the listener, before the first accept, it makes the
+rings `value` connections need and writes their pages, and the set fills them
+in order. A ring reserved and not yet used costs a wait nothing, since a wait
+visits only the rings in use. What it costs is memory, held from the call on:
+about 2.3 MiB a ring at 1,024 slots and 4.1 MiB at 16,384, which is 2 MiB of
+receive buffers (1,024 of 2 KiB), about 200 KiB of queues and about 120 bytes
+a slot (the kernel's file table entry, the ring's slot record and the
+connection record). A ring's slots are `RLIMIT_NOFILE`, up to 16,384, or
+65,536 with `NET_LISTEN_RING_WIDE`, and a set holds at most 64 narrow rings or
+16 wide ones; `-28` past that makes none. A reserve that fails part way (a
+ring or table there is no memory for, `-12`, the descriptor limit, `-24`, or
+under `--sandbox` the rings the sandbox made before the program ran running
+out, `-28`) keeps the rings it made, and the set uses them as it would have.
+The descriptor is tested before the count: a connection's slot handle answers
+`-95`, or `-9` once closed, whatever the value; then a negative value answers
+`-22`, on a plain listener too; then any other descriptor that is not a ring
+listener answers `-95`. Without the call, nothing is
+reserved. Its `-95` is the answer a
+program takes as "serve anyway": a kernel that refuses rings serves the
+listener on descriptors, where there is nothing to reserve (`net_ring_reserve`).
 
 An id is read as a value, as `platform` is: it folds to its number in the IR,
 cannot be assigned, and is not a [module constant](declarations.md#module-constants), so a
@@ -4239,7 +4280,7 @@ whole.
   loop-idiom pass makes a `memset` of that loop by itself when the value is a
   repeated byte, zero above all, which `tests/run.js` checks on
   `bytes_fill_zero`.
-- **Both are statements**, as `writeFileSync` is: `` `set` returns void and
+- **Both are statements**, as `console.log` is: `` `set` returns void and
   can only be used as a statement `` (`reject_bytes_set_value`,
   `reject_bytes_fill_value_position`). `set` answers
   `undefined` in JavaScript and `fill` answers the array the program already

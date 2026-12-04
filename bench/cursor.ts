@@ -58,7 +58,12 @@ export const main = (): number => {
     console.log("usage: cursor <file>")
     return 2
   }
-  const text = readFileSync(process.argv[1])
+  const read = readFileSync(process.argv[1])
+  if (read.isErr()) {
+    console.log(`cannot read ${process.argv[1]}: errno ${read.error}`)
+    return 1
+  }
+  const text = read.value
   let checksum: i64 = 0
   let pass = 0
   while (pass < PASSES) {

@@ -393,18 +393,37 @@ static int nishsqlite_authorize(void *user, int action, const char *a, const cha
   (SQLITE_OPEN_READONLY | SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE |         \
    SQLITE_OPEN_URI | SQLITE_OPEN_MEMORY | SQLITE_OPEN_NOFOLLOW)
 
+/* The VFSes `nishsqlite_open` takes by name: those SQLite's os_unix.c
+ * registers on every Unix build. Darwin's locking-style ones, `memdb` and any
+ * VFS a program registers itself are not on it. */
+static const char *const nishsqlite_vfs_names[] = {"unix", "unix-excl", "unix-dotfile", "unix-none"};
+
 /* A handle, or the negated extended code with its message kept for
  * `nishsqlite_open_errmsg`. The flags are SQLite's, less those this build
  * has no use for, and must hold READONLY, READWRITE or READWRITE|CREATE:
- * anything else is SQLITE_MISUSE, where SQLite leaves it undefined. */
-int32_t nishsqlite_open(const char *path, int32_t flags) {
+ * anything else is SQLITE_MISUSE, where SQLite leaves it undefined. `vfs` is
+ * NULL or "" for SQLite's default VFS, or one of `nishsqlite_vfs_names`; any
+ * other name is SQLITE_MISUSE before SQLite looks it up, so the option never
+ * reaches a VFS that is not SQLite's. A `vfs=` in a URI path still wins over
+ * it, as SQLite has it. */
+int32_t nishsqlite_open(const char *path, int32_t flags, const char *vfs) {
   int32_t mode = flags & 7;
   if (nishsqlite_lending || (flags & ~NISH_SQLITE_OPEN_FLAGS) != 0 || (mode != 1 && mode != 2 && mode != 6)) {
     strcpy(nishsqlite_open_message, sqlite3_errstr(SQLITE_MISUSE));
     return -SQLITE_MISUSE;
   }
+  if (vfs != NULL && vfs[0] == 0) vfs = NULL;
+  if (vfs != NULL) {
+    size_t i = 0, n = sizeof nishsqlite_vfs_names / sizeof nishsqlite_vfs_names[0];
+    while (i < n && strcmp(vfs, nishsqlite_vfs_names[i]) != 0) i++;
+    if (i == n) {
+      sqlite3_snprintf(sizeof nishsqlite_open_message, nishsqlite_open_message,
+                       "openDatabase takes unix, unix-excl, unix-dotfile or unix-none, not %.64s", vfs);
+      return -SQLITE_MISUSE;
+    }
+  }
   sqlite3 *db = NULL;
-  int rc = sqlite3_open_v2(path, &db, flags | SQLITE_OPEN_EXRESCODE, NULL);
+  int rc = sqlite3_open_v2(path, &db, flags | SQLITE_OPEN_EXRESCODE, vfs);
   if (rc == SQLITE_OK) {
     nishsqlite_conn *c = calloc(1, sizeof *c);
     int32_t h = c ? slot_take(&nishsqlite_dbs, c, 0) : 0;

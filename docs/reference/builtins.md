@@ -20,7 +20,7 @@ The success value.
 
 <scalar-card title="append​File​Sync" icon="phosphor/regular/function" href="#appendfilesync">
 
-`data` added at the end of the file, created at 0644 when missing; statement position.
+`data` added at the end of the file, created at 0644 when missing.
 
 </scalar-card>
 
@@ -344,13 +344,13 @@ The file's bytes as they are on disk — nothing assumes UTF-8, so a zero byte, 
 
 <scalar-card title="read​File​Sync" icon="phosphor/regular/function" href="#readfilesync">
 
-The whole file as one string; a path that cannot be read as one — missing, a directory, a parent that cannot be searched — prints `nish: cannot read <path>` to stderr and exits 1.
+The whole file as one string, or the errno of the read that failed: `Err(2)` (ENOENT) for a missing path, `Err(13)` (EACCES), `Err(21)` (EISDIR) for a directory, `Err(20)` (ENOTDIR) for a parent that is not a directory.
 
 </scalar-card>
 
 <scalar-card title="read​File​Sync​Or​Null" icon="phosphor/regular/function" href="#readfilesyncornull">
 
-The same read, answering `null` for every path the other exits over: a missing path, a directory, a parent that cannot be searched, a pipe with no length to ask for.
+The same read, answering `null` for every path `readFileSync` answers an `Err` for: a missing path, a directory, a parent that cannot be searched, a pipe with no length to ask for.
 
 </scalar-card>
 
@@ -698,7 +698,7 @@ The file's contents replaced by `bytes`, created at 0644 when missing, the array
 
 <scalar-card title="write​File​Sync" icon="phosphor/regular/function" href="#writefilesync">
 
-The file's contents replaced by `data`, created at 0644 when missing; statement position.
+The file's contents replaced by `data`, created at 0644 when missing.
 
 </scalar-card>
 
@@ -941,12 +941,15 @@ a `Result<void, E>` on its success arm.
 
 ### appendFileSync
 
-`data` added at the end of the file, created at 0644 when missing; statement
-position. A symbolic link as the last component is refused, as for
-`writeFileSync`. Capability: fs.write.
+`data` added at the end of the file, created at 0644 when missing. A
+symbolic link as the last component is refused, and a failure answers its
+errno, as for `writeFileSync`. Capability: fs.write.
 
 ```ts
-const appendFileSync: (path: string, data: string) => void
+const appendFileSync: (
+  path: string,
+  data: string,
+) => Result<void, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -958,6 +961,12 @@ the file to extend.
 <scalar-field name="data" type="string" required>
 
 the text appended.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
+
+`Ok()`, or `Err` of a positive errno.
 
 </scalar-field>
 
@@ -2068,14 +2077,17 @@ one of the `NET_*` ids below; any other is -22.
 
 <scalar-field name="value" type="i32" required>
 
-the option's value: 0 or 1 for the switches, a byte count for the buffer sizes.
+the option's value: 0 or 1 for the switches, a byte count for the buffer sizes,
+  a connection count for `NET_RING_RESERVE`.
 
 </scalar-field>
 
 <scalar-field name="returns" type="i32">
 
 0, or a negative errno (-9 a closed descriptor, -88 not a socket, -95 for
-  `NET_TCP_QUICKACK` off Linux).
+  `NET_TCP_QUICKACK` off Linux; for `NET_RING_RESERVE`, in this order: -95 for a live slot
+  handle and -9 for a closed one whatever the count, -22 for a negative count, -95 for any
+  other descriptor that is not a ring listener, then -28 past the set's rings).
 
 </scalar-field>
 
@@ -2742,7 +2754,7 @@ The file's bytes as they are on disk — nothing assumes UTF-8, so a zero byte,
 a byte of 0x80 or above and an invalid sequence all come back unchanged, and
 `length` is the file's size — or `null` for exactly the paths
 `readFileSyncOrNull` answers `null` for: missing, a directory, a parent that
-cannot be searched. There is no exiting twin. The array is an ordinary arena
+cannot be searched. The array is an ordinary arena
 `u8[]` with `length === capacity`, narrowed with `if (b !== null)`. A file
 longer than 2^31 - 1 bytes is one it cannot read. A `wasm32` build has no file
 I/O and so no `readFileBytesSync`. Under Node the answer is
@@ -2766,16 +2778,20 @@ its bytes, or `null`.
 
 ### readFileSync
 
-The whole file as one string; a path that cannot be read as one — missing, a
-directory, a parent that cannot be searched — prints `nish: cannot read
-<path>` to stderr and exits 1. A file longer than 2^31 - 1 bytes is one it
-cannot read, in both number modes, as in Node. Paths are relative to the
-working directory, and a NUL byte in `path` is refused as a missing path is.
-A `wasm32` build has no file I/O and so no `readFileSync`.
+The whole file as one string, or the errno of the read that failed: `Err(2)`
+(ENOENT) for a missing path, `Err(13)` (EACCES), `Err(21)` (EISDIR) for a
+directory, `Err(20)` (ENOTDIR) for a parent that is not a directory. Never an
+exit and never a panic; a result the program drops is refused, so it
+handles the failure or passes it on with `.orReturn()`. A file longer than
+2^31 - 1 bytes is one it cannot read (`Err(27)`, EFBIG), in both number
+modes. Paths are relative to the working directory, and a NUL byte in
+`path` is refused as a missing path is. Under Node and `--emit-ts` the
+answer is a Nish `Result` too, not the string Node's own call returns. A
+`wasm32` build has no file I/O and so no `readFileSync`.
 Capability: fs.read.
 
 ```ts
-const readFileSync: (path: string) => string
+const readFileSync: (path: string) => Result<string, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -2784,21 +2800,20 @@ the file to read.
 
 </scalar-field>
 
-<scalar-field name="returns" type="string">
+<scalar-field name="returns" type="Result&lt;string, i32&gt;">
 
-its contents.
+`Ok` of its contents, or `Err` of a positive errno.
 
 </scalar-field>
 
 ### readFileSyncOrNull
 
-The same read, answering `null` for every path the other exits over: a
-missing path, a directory, a parent that cannot be searched, a pipe with no
-length to ask for. A program can therefore report the missing file itself and
-carry on; the call subsumes an `existsSync` and has no time-of-check race.
-The result is narrowed with `if (text !== null)` like any other nullable.
-The 2^31 - 1 byte limit and the NUL rule of `readFileSync` apply.
-Capability: fs.read.
+The same read, answering `null` for every path `readFileSync` answers an
+`Err` for: a missing path, a directory, a parent that cannot be searched, a
+pipe with no length to ask for. The call subsumes an `existsSync` and has no
+time-of-check race. The result is narrowed with `if (text !== null)` like
+any other nullable. The 2^31 - 1 byte limit and the NUL rule of
+`readFileSync` apply. Capability: fs.read.
 
 ```ts
 const readFileSyncOrNull: (path: string) => string | null
@@ -4923,9 +4938,8 @@ the text written.
 
 The file's contents replaced by `bytes`, created at 0644 when missing, the
 array's bytes written as they are: `readFileBytesSync`'s other half. A
-symbolic link as the last component is refused, as for `writeFileSync`. Where
-`writeFileSync` exits, this answers, so a program can report the failure and
-carry on. Never an exit and never a panic. A `wasm32` build refuses it.
+symbolic link as the last component is refused, as for `writeFileSync`.
+Never an exit and never a panic. A `wasm32` build refuses it.
 Capability: fs.write.
 
 ```ts
@@ -4957,15 +4971,21 @@ the byte count (`bytes.length`), or a negative errno: `-2` ENOENT
 
 ### writeFileSync
 
-The file's contents replaced by `data`, created at 0644 when missing;
-statement position. A symbolic link as the last component of the path is
-refused rather than followed, natively and under Node alike (a Node
-`writeFileSync` would follow it), and a path that cannot be written prints
-`nish: cannot write <path>` and exits 1. The string's bytes are written as
-they are. Capability: fs.write.
+The file's contents replaced by `data`, created at 0644 when missing. A
+symbolic link as the last component of the path is refused rather than
+followed, natively and under Node alike (a Node `writeFileSync` would follow
+it), with `Err(40)` (ELOOP). A path that cannot be written answers the
+errno: `Err(2)` (ENOENT) for a missing directory, `Err(13)` (EACCES),
+`Err(21)` (EISDIR). Never an exit and never a panic; a result the program
+drops is refused. The string's bytes are written as they are. Under Node
+and `--emit-ts` the answer is a Nish `Result` too, not Node's `undefined`.
+Capability: fs.write.
 
 ```ts
-const writeFileSync: (path: string, data: string) => void
+const writeFileSync: (
+  path: string,
+  data: string,
+) => Result<void, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -4977,6 +4997,12 @@ the file to write.
 <scalar-field name="data" type="string" required>
 
 its new contents.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
+
+`Ok()`, or `Err` of a positive errno.
 
 </scalar-field>
 
@@ -5790,6 +5816,29 @@ each ring once a pass, so fewer, wider rings cost it less; each slot costs about
 ring up front, about 7 MB for a ring of 65,536. A ring listener under `--sandbox` takes rings
 made before its filter, at the narrow width. Without `NET_LISTEN_RING` it is -22. Inert on
 Darwin. Capability: none.
+
+</scalar-card>
+
+<scalar-card title="NET_​RING_​RESERVE" icon="phosphor/regular/hash">
+
+`NET_RING_RESERVE: i32`
+
+`netSetOption` id 6, a ring listener's reserve: `value` connections' worth of io_uring rings
+made now, each with its buffer pool and slot records written, so a burst of up to `value`
+connections is accepted into memory the process already holds rather than one that makes a
+ring, and faults its pages in, as it grows. 0 reserves nothing; without the call a set makes
+each ring when its connections arrive. A reserved ring costs memory from the call on:
+about 2.3 MiB at 1,024 slots and 4.1 MiB at 16,384 (2 MiB of receive buffers, about 200 KiB of
+submission and completion queues, and about 120 bytes a slot), and a set makes
+`ceil(value / slots)` of them, slots being the ring's width (`RLIMIT_NOFILE` up to 16,384, or
+65,536 with `NET_LISTEN_RING_WIDE`). Answers 0, or, tested in this order: `-95` for a
+connection's slot handle (`-9` once it is closed), whatever `value` is; `-22` for a negative
+`value`; `-95` for a listener without `NET_LISTEN_RING` (a closed or unopened descriptor too),
+a listener a kernel without rings serves on descriptors, and on Darwin; `-28` for more
+connections than the set's most rings can hold, before any ring is made. A reserve that fails
+part way keeps the rings it made: the kernel's errno (`-12` with no memory, `-24` at the
+descriptor limit), or under `--sandbox` `-28` once the rings made before the program ran are
+spent. Capability: none.
 
 </scalar-card>
 

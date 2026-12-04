@@ -2,7 +2,8 @@
 // harness. It reads, in the window's top-left corner, the frames a second,
 // the loop thread's CPU time a frame, the scale dynamic resolution drew at,
 // the present mode the surface gave, the style chain drawn (none in a demo
-// with no chain) and the GPU adapter's name, over a graph
+// with no chain), the GPU adapter's name and, in a demo that calls
+// `hudCount`, the objects a frame drew of how many, over a graph
 // of the last 240 frame times against the display's refresh interval (60 Hz
 // when the display reports none).
 //
@@ -159,6 +160,29 @@ export const hudSetup = (shown: boolean): void => {
   HUD[HUD_SHOWN] = shown ? 1.0 : 0.0
 }
 
+// [COUNT_SET] 1 once a demo calls hudCount, then [COUNT_DRAWN] of [COUNT_OF].
+const COUNT = new Float64Array(3)
+const COUNT_SET: i32 = 0
+const COUNT_DRAWN: i32 = 1
+const COUNT_OF: i32 = 2
+// The most a reading (frames a second, ms, scale) and a count show.
+const READING_MOST: f64 = 999999.0
+const COUNT_MOST: f64 = 99999999.0
+
+/**
+ * Adds a line `DRAWN D OF N` under the adapter's name: what a demo that draws
+ * a sample of its objects drew a frame, out of how many. A demo that never
+ * calls it draws the HUD without the line, at the size it always had.
+ *
+ * @param drawn the objects a frame draws
+ * @param of the objects there are
+ */
+export const hudCount = (drawn: f64, of: f64): void => {
+  COUNT[COUNT_SET] = 1.0
+  COUNT[COUNT_DRAWN] = drawn
+  COUNT[COUNT_OF] = of
+}
+
 /**
  * Whether the HUD is shown.
  *
@@ -226,12 +250,15 @@ const text = (batch: SpriteBatch, s: Sprite, words: string, x: f64, y: f64): f64
   return at
 }
 
-/** `value` with `decimals` places, from window pixels `x`, `y`; answers the `x` after it. */
-const number = (batch: SpriteBatch, s: Sprite, value: f64, decimals: i32, x: f64, y: f64): f64 => {
+/**
+ * `value` with `decimals` places, at most `most`, from window pixels `x`, `y`;
+ * answers the `x` after it.
+ */
+const number = (batch: SpriteBatch, s: Sprite, value: f64, decimals: i32, most: f64, x: f64, y: f64): f64 => {
   let at: f64 = x
   let v: f64 = value > 0.0 ? value : 0.0
-  if (v > 999999.0) {
-    v = 999999.0
+  if (v > most) {
+    v = most
   }
   let scale: f64 = 1.0
   for (let i: i32 = 0; i < decimals; i++) {
@@ -296,7 +323,8 @@ export const hudDraw = (batch: SpriteBatch): void => {
   VIEW[VIEW_UNIT] = cam.viewWidth / (zoom * windowW)
   const line: f64 = toF64(CELL_H) * PIXEL + 2.0
   const panelW: f64 = MARGIN * 2.0 + toF64(HUD_GRAPH_FRAMES) * 2.0
-  const panelH: f64 = MARGIN * 3.0 + line * 6.0 + GRAPH_HEIGHT
+  const counted: boolean = COUNT[COUNT_SET] !== 0.0
+  const panelH: f64 = MARGIN * 3.0 + line * (counted ? 7.0 : 6.0) + GRAPH_HEIGHT
   box(batch, 0.0, 0.0, panelW, panelH, 0.0, 0.0, 0.0, 0.6)
   const s = new Sprite(toI32(HUD[HUD_FONT] - 1.0), 1.0, 1.0)
   s.originX = 0.0
@@ -304,14 +332,14 @@ export const hudDraw = (batch: SpriteBatch): void => {
   const ms: f64 = recentMs(30)
   let y: f64 = MARGIN
   let x: f64 = text(batch, s, "FPS ", MARGIN, y)
-  number(batch, s, ms > 0.0 ? 1000.0 / ms : 0.0, 1, x, y)
+  number(batch, s, ms > 0.0 ? 1000.0 / ms : 0.0, 1, READING_MOST, x, y)
   y = y + line
   x = text(batch, s, "CPU ", MARGIN, y)
-  x = number(batch, s, frameCpuMs(), 2, x, y)
+  x = number(batch, s, frameCpuMs(), 2, READING_MOST, x, y)
   text(batch, s, " MS", x, y)
   y = y + line
   x = text(batch, s, "SCALE ", MARGIN, y)
-  number(batch, s, frameScale(), 2, x, y)
+  number(batch, s, frameScale(), 2, READING_MOST, x, y)
   y = y + line
   x = text(batch, s, "PRESENT ", MARGIN, y)
   text(batch, s, presentModeName(framePresentMode()), x, y)
@@ -324,6 +352,13 @@ export const hudDraw = (batch: SpriteBatch): void => {
   x = MARGIN
   for (let i: i32 = 0; i < n && i < name.length; i++) {
     x = glyph(batch, s, toI32(name[i]), x, y)
+  }
+  if (counted) {
+    y = y + line
+    x = text(batch, s, "DRAWN ", MARGIN, y)
+    x = number(batch, s, COUNT[COUNT_DRAWN], 0, COUNT_MOST, x, y)
+    x = text(batch, s, " OF ", x, y)
+    number(batch, s, COUNT[COUNT_OF], 0, COUNT_MOST, x, y)
   }
   y = y + line + MARGIN
   // The graph: a bar a frame, the newest at the right, and a line at the

@@ -25,6 +25,7 @@
  * section) runs each recorded `F` natively on the argument and compares the
  * text.
  */
+import { appendTextFile } from "./files"
 import { isFractional, parseIntegerLiteral } from "./constants"
 import { FLAG_POSTFIX, Node, NodeKind } from "./nodes"
 import { CheckedProgram, FunctionSig, ROLE_FUNCTION, StructInfo } from "./program"
@@ -976,7 +977,7 @@ const recordFaultEval = (
   const source = jsonQuote(origin === null ? "" : origin.path)
   const argument = jsonQuote(literal === null ? "" : literalSource(literal))
   const said = jsonQuote(answer === null ? "unknown" : answer)
-  appendFileSync(
+  appendTextFile(
     file,
     `{"module":${source},"function":${jsonQuote(f.sourceName)},"argument":${argument},"answer":${said},` +
       `"known":${answer === null ? "false" : "true"},"f64":${f64Mode ? "true" : "false"}}\n`

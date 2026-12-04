@@ -4,7 +4,6 @@
 
 declare i64 @pwrite(i32, i8*, i64, i64)
 declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #1
-declare void @nish_panic_index(i64 noundef, i64 noundef) #1
 
 define noundef i32 @inlinePop() #0 {
 entry:
@@ -37,37 +36,29 @@ entry:
   %15 = load %struct.nish_array*, %struct.nish_array** %buf.addr, align 8
   %16 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %15, i64 0, i32 0
   %17 = load i64, i64* %16, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %18 = icmp eq i64 %17, 0
-  br i1 %18, label %pop.empty, label %pop.ok
-
-pop.empty:
-  call void @nish_panic_index(i64 0, i64 0)
-  unreachable
-
-pop.ok:
-  %19 = sub i64 %17, 1
-  store i64 %19, i64* %16, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %20 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %15, i64 0, i32 2
-  %21 = load i8*, i8** %20, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %22 = bitcast i8* %21 to i8*
-  %23 = getelementptr inbounds i8, i8* %22, i64 %19
-  %24 = load i8, i8* %23, align 1, !alias.scope !4, !noalias !3, !tbaa !14
-  %25 = zext i8 %24 to i64
-  %26 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %9, i64 0, i32 0
-  %27 = load i64, i64* %26, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %28 = icmp ule i64 %14, %27
-  br i1 %28, label %ffi.ok, label %ffi.length
+  %18 = sub i64 %17, 1
+  store i64 %18, i64* %16, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %19 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %15, i64 0, i32 2
+  %20 = load i8*, i8** %19, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %21 = bitcast i8* %20 to i8*
+  %22 = getelementptr inbounds i8, i8* %21, i64 %18
+  %23 = load i8, i8* %22, align 1, !alias.scope !4, !noalias !3, !tbaa !14
+  %24 = zext i8 %23 to i64
+  %25 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %9, i64 0, i32 0
+  %26 = load i64, i64* %25, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %27 = icmp ule i64 %14, %26
+  br i1 %27, label %ffi.ok, label %ffi.length
 
 ffi.length:
   call void @nish_panic(i8* bitcast ({ i64, [71 x i8] }* @.str.0 to i8*))
   unreachable
 
 ffi.ok:
-  %29 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %9, i64 0, i32 2
-  %30 = load i8*, i8** %29, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %31 = call i64 @pwrite(i32 -1, i8* %30, i64 %14, i64 %25)
-  %32 = trunc i64 %31 to i32
-  ret i32 %32
+  %28 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %9, i64 0, i32 2
+  %29 = load i8*, i8** %28, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %30 = call i64 @pwrite(i32 -1, i8* %29, i64 %14, i64 %24)
+  %31 = trunc i64 %30 to i32
+  ret i32 %31
 }
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }

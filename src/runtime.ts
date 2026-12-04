@@ -594,14 +594,14 @@ export class RuntimeTable {
     )
     exit.noreturn = true
     this.add(exit)
-    // The file calls are not `willreturn`: `nish_read_file` exits on a missing,
-    // unreadable or too long file, the writers on one they cannot open or
-    // write, and every one of them, `nish_read_file_or_null` included, blocks
-    // in `open()` on a FIFO until something opens its other end.
+    // The file calls answer 0 or a positive errno, which the builtin makes its
+    // `Result`, `nish_read_file` its string through the out-pointer. None is
+    // `willreturn`: every one of them, `nish_read_file_or_null` included,
+    // blocks in `open()` on a FIFO until something opens its other end.
     this.add(
       mayNotReturn(
         "nish_read_file",
-        `declare noalias noundef nonnull align 8 i8* @nish_read_file(${STR_NOCAP})`,
+        `declare noundef i32 @nish_read_file(${STR_NOCAP}, i8** noundef nonnull nocapture writeonly)`,
         EFFECT_WRITE
       )
     )
@@ -615,14 +615,14 @@ export class RuntimeTable {
     this.add(
       mayNotReturn(
         "nish_write_file",
-        `declare void @nish_write_file(${STR_NOCAP}, ${STR_NOCAP})`,
+        `declare noundef i32 @nish_write_file(${STR_NOCAP}, ${STR_NOCAP})`,
         EFFECT_WRITE
       )
     )
     this.add(
       mayNotReturn(
         "nish_append_file",
-        `declare void @nish_append_file(${STR_NOCAP}, ${STR_NOCAP})`,
+        `declare noundef i32 @nish_append_file(${STR_NOCAP}, ${STR_NOCAP})`,
         EFFECT_WRITE
       )
     )

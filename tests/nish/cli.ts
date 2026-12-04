@@ -157,6 +157,17 @@ const readOrEmpty = (path: string): string => {
 };
 
 /**
+ * Writes `text` to `path`. A fixture that cannot be written says so on stderr,
+ * and the checks that compile or read it then fail on its absence.
+ */
+const put = (path: string, text: string): void => {
+  const written = writeFileSync(path, text);
+  if (written.isErr()) {
+    console.error(`cannot write ${path}: errno ${written.error}`);
+  }
+};
+
+/**
  * Whether `env(1)` is here and honours the `NAME=value` operands these checks
  * need. It runs `env` under itself so that one utility answers for both halves
  * and `--version`, which is GNU-only, stays out of it.
@@ -367,13 +378,13 @@ class Cli {
  * edited for its own reasons would move it.
  */
 const writeFixtures = (): void => {
-  writeFileSync(
+  put(
     `${WORK}/${FIXTURE_OK}`,
     ["export const main = (): number => {", "  return 0;", "};", ""].join("\n")
   );
   // Two errors, one per line, so the object count and their order are both claims
   // this file can make: a string plus an i32, then an i32 initialised with a string.
-  writeFileSync(
+  put(
     `${WORK}/${FIXTURE_BAD}`,
     [
       "export const test = (): number => {",
@@ -385,12 +396,12 @@ const writeFixtures = (): void => {
     ].join("\n")
   );
   // `==` at line 2, columns 12 to 14: the fix's position is pinned to the column.
-  writeFileSync(
+  put(
     `${WORK}/${FIXTURE_FIX}`,
     ["export const same = (a: i32, b: i32): boolean => {", "  return a == b;", "};", ""].join("\n")
   );
-  writeFileSync(`${WORK}/${FIXTURE_DENY}`, "export const at = (xs: i32[], i: i32): i32 => xs[i];\n");
-  writeFileSync(
+  put(`${WORK}/${FIXTURE_DENY}`, "export const at = (xs: i32[], i: i32): i32 => xs[i];\n");
+  put(
     `${WORK}/${FIXTURE_RETAIN}`,
     [
       "export const last = (n: i32): i32 => {",
@@ -403,7 +414,7 @@ const writeFixtures = (): void => {
       "",
     ].join("\n")
   );
-  writeFileSync(
+  put(
     `${WORK}/${FIXTURE_NOFIX}`,
     ["export const fail = (): i32 => {", '  throw new Error("no");', "};", ""].join("\n")
   );
@@ -412,7 +423,7 @@ const writeFixtures = (): void => {
   // it past the iteration — which the compiler says, on a program that compiles.
   // The same array is zero-filled here and a row of holes in TypeScript, so
   // under `--warn-portability` it is a WP33 portability warning as well.
-  writeFileSync(
+  put(
     `${WORK}/${FIXTURE_WARN}`,
     [
       "export const test = (): number => {",
@@ -611,7 +622,7 @@ const checkDiagnosticColour = (t: Suite, cli: Cli, env: boolean): void => {
 
   // A syntax error is an error: its label is red like `error:`.
   const syntax = `${WORK}/colour-syntax.ts`;
-  writeFileSync(syntax, ["export const test = (): number => {", "  const x: i32 = (1;", "  return 0;", "};", ""].join("\n"));
+  put(syntax, ["export const test = (): number => {", "  const x: i32 = (1;", "  return 0;", "};", ""].join("\n"));
   const syntaxPlain = cli.run("colour_syntax_plain", plainEnv, [syntax, "-o", `${WORK}/colour.ll`]);
   const syntaxPainted = cli.run("colour_syntax", forced, [syntax, "-o", `${WORK}/colour.ll`]);
   t.containsAll("a syntax error's label is red", syntaxPainted.stderr, [
@@ -629,7 +640,7 @@ const checkDiagnosticColour = (t: Suite, cli: Cli, env: boolean): void => {
   manyLines.push("  return 0;");
   manyLines.push("};");
   manyLines.push("");
-  writeFileSync(many, manyLines.join("\n"));
+  put(many, manyLines.join("\n"));
   const manyPlain = cli.run("colour_many_plain", plainEnv, [many, "-o", `${WORK}/colour.ll`]);
   const manyPainted = cli.run("colour_many", forced, [many, "-o", `${WORK}/colour.ll`]);
   t.contains("more errors than the cap end in a faint cut-off line", manyPainted.stderr, `${esc}2m...and 2 more errors${esc}0m\n${esc}2m22 errors${esc}0m\n`);
@@ -659,7 +670,7 @@ const checkDiagnosticColour = (t: Suite, cli: Cli, env: boolean): void => {
   // A tab and a two-byte character before the span: the caret is placed on the
   // plain line, so stripping the escapes leaves it under the span.
   const wide = `${WORK}/colour-wide.ts`;
-  writeFileSync(
+  put(
     wide,
     ["export const test = (): number => {", '\tconst e = "\u00e9"; const x: i32 = e;', "  return 0;", "};", ""].join("\n")
   );
@@ -810,7 +821,7 @@ const checkFixField = (t: Suite, cli: Cli): void => {
   }
 
   const copy = `${WORK}/fix_copy.ts`;
-  writeFileSync(copy, readOrEmpty(`${WORK}/${FIXTURE_FIX}`));
+  put(copy, readOrEmpty(`${WORK}/${FIXTURE_FIX}`));
   const fixed = cli.plain("fix_apply", ["--fix", "--json", copy]);
   t.eqI32("--fix exits 0 once every diagnostic is fixed", fixed.status, 0);
   t.eqStr("and prints no object, because none is left", trim(fixed.stdout), "");
@@ -824,7 +835,7 @@ const checkFixField = (t: Suite, cli: Cli): void => {
   // compile that follows the fix, so it is refused like a product rather than
   // dropped, whichever of the two comes first (#433).
   const unfixed = `${WORK}/fix_target.ts`;
-  writeFileSync(unfixed, readOrEmpty(`${WORK}/${FIXTURE_FIX}`));
+  put(unfixed, readOrEmpty(`${WORK}/${FIXTURE_FIX}`));
   const withTarget = cli.plain("fix_target", [unfixed, "--fix", "--target", "wasm32-wasi"]);
   t.eqI32("--fix with --target is a usage error, exit 2", withTarget.status, 2);
   t.eqBool(
@@ -852,7 +863,7 @@ const checkFixField = (t: Suite, cli: Cli): void => {
   // A flag the check reads still runs with `--fix`: `--no-stack-alloc` steers
   // the escape analysis behind the arena diagnostics `--fix` reports.
   const accepted = `${WORK}/fix_stack.ts`;
-  writeFileSync(accepted, readOrEmpty(`${WORK}/${FIXTURE_FIX}`));
+  put(accepted, readOrEmpty(`${WORK}/${FIXTURE_FIX}`));
   const withStack = cli.plain("fix_no_stack_alloc", ["--fix", "--no-stack-alloc", accepted]);
   t.eqI32("--fix with --no-stack-alloc is accepted, exit 0", withStack.status, 0);
   t.contains("and fixes the file", readOrEmpty(accepted), "return a === b;");
@@ -1054,8 +1065,8 @@ const checkCapabilityPolicy = (t: Suite, cli: Cli, env: boolean): void => {
 
   // An open build is judged on every function a host can call, in every
   // module: here a second root's export, behind a header, with no `main`.
-  writeFileSync(`${WORK}/policy_entry.ts`, "export const answer = (): i32 => 42;\n");
-  writeFileSync(`${WORK}/policy_lib.ts`, "export const stamp = (): f64 => Date.now();\n");
+  put(`${WORK}/policy_entry.ts`, "export const answer = (): i32 => 42;\n");
+  put(`${WORK}/policy_lib.ts`, "export const stamp = (): f64 => Date.now();\n");
   const library = cli.plain("policy_library", [
     `${WORK}/policy_entry.ts`,
     `${WORK}/policy_lib.ts`,
@@ -1074,7 +1085,7 @@ const checkCapabilityPolicy = (t: Suite, cli: Cli, env: boolean): void => {
     }
   }
   // One object per refused capability, in source order like every diagnostic.
-  writeFileSync(
+  put(
     `${WORK}/policy_two.ts`,
     [
       "export const main = (): number => {",
@@ -1169,7 +1180,7 @@ const checkSandboxUsage = (t: Suite, cli: Cli): void => {
   const fixBestEffort = cli.plain("sandbox_fix_best_effort", [source, "--sandbox=best-effort", "--fix"]);
   t.eqI32("`--sandbox=best-effort --fix` is a usage error, exit 2", fixBestEffort.status, 2);
   t.contains("and quotes the flag as given", fixBestEffort.stderr, "`--sandbox=best-effort` cannot be used with --fix");
-  writeFileSync(`${WORK}/sandbox_no_main.ts`, "export const answer = (): i32 => 42;\n");
+  put(`${WORK}/sandbox_no_main.ts`, "export const answer = (): i32 => 42;\n");
   const noMain = cli.plain("sandbox_no_main", [`${WORK}/sandbox_no_main.ts`, "--sandbox", "-o", `${WORK}/sandbox_no_main.ll`]);
   t.eqI32("`--sandbox` on an entry with no `main` is a usage error, exit 2", noMain.status, 2);
   t.contains("and says there is no `main` to confine from", noMain.stderr, "confines a program from its `main`");
@@ -1653,12 +1664,12 @@ const writeEnginesFixture = (name: string, range: string): string => {
   mkdirSync(dir);
   mkdirSync(`${dir}/node_modules`);
   mkdirSync(pkg);
-  writeFileSync(
+  put(
     `${pkg}/package.json`,
     `{ "name": "pkg_edge", "version": "1.0.0", "engines": { "nish": "${range}" }, "exports": { ".": { "nish": "./index.ts" } } }\n`
   );
-  writeFileSync(`${pkg}/index.ts`, "export const seed = (): i32 => 7;\n");
-  writeFileSync(`${dir}/main.ts`, 'import { seed } from "pkg_edge";\n\nexport const main = (): i32 => seed();\n');
+  put(`${pkg}/index.ts`, "export const seed = (): i32 => 7;\n");
+  put(`${dir}/main.ts`, 'import { seed } from "pkg_edge";\n\nexport const main = (): i32 => seed();\n');
   return `${dir}/main.ts`;
 };
 
@@ -1755,7 +1766,7 @@ const removeTree = (path: string): void => {
 
 /** `text` at `path`, made executable: `writeFileSync` creates every file `0644`. */
 const writeExecutable = (path: string, text: string): void => {
-  writeFileSync(path, text);
+  put(path, text);
   spawnSyncTo(["chmod", "755", path], `${WORK}/chmod.out`, `${WORK}/chmod.err`);
 };
 
@@ -1778,7 +1789,7 @@ const hexOf = (bytes: u8[]): string => {
 
 /** A program that says it ran and answers 7, so a run of the wrong binary cannot pass for it. */
 const writeRunFixture = (path: string): void => {
-  writeFileSync(
+  put(
     path,
     ["export const main = (): number => {", '  console.log("cli-sec ran");', "  return 7;", "};", ""].join("\n")
   );
@@ -1791,7 +1802,7 @@ const writeRunFixture = (path: string): void => {
  */
 const checkRunQuiet = (t: Suite, cli: Cli, cache: string): void => {
   const script = `${WORK}/run-quiet.ts`;
-  writeFileSync(
+  put(
     script,
     [
       "export const main = (): number => {",
@@ -1864,7 +1875,7 @@ const checkRunCache = (t: Suite, cli: Cli, env: boolean): void => {
   // mkdir fail with ENOTDIR.
   const blocked = `${abs}/sec-blocked`;
   removeTree(blocked);
-  writeFileSync(blocked, "not a directory\n");
+  put(blocked, "not a directory\n");
   const unmade = cli.run("sec_mkdir", [`XDG_CACHE_HOME=${blocked}`], ["run", script]);
   t.eqI32("CLI-10: a cache root that cannot be made is refused with the toolchain band", unmade.status, 3);
   t.contains("CLI-10: and says it could not be created", unmade.stderr, `run: cannot create ${blocked}/nish/run`);
@@ -1892,7 +1903,7 @@ const checkRunCache = (t: Suite, cli: Cli, env: boolean): void => {
       entries[0],
       keyBytes === null ? "(no key)" : hexOf(sha256(keyBytes))
     );
-    writeFileSync(`${entry}/key`, "nish 0.0.0\nrun sec-tamper\nnot this run's key\n");
+    put(`${entry}/key`, "nish 0.0.0\nrun sec-tamper\nnot this run's key\n");
     writeExecutable(`${entry}/sec-tamper`, "#!/bin/sh\necho PLANTED\nexit 0\n");
     const relinked = cli.run("sec_relink", [`XDG_CACHE_HOME=${tamperCache}`], ["run", tamper]);
     t.eqI32("an entry whose key is not this run's is relinked, not started", relinked.status, 7);
@@ -1909,7 +1920,7 @@ const checkRunCache = (t: Suite, cli: Cli, env: boolean): void => {
       mkdirSync(stubs);
       writeExecutable(`${stubs}/mv`, '#!/bin/sh\n/bin/mv "$@" || exit 1\nkill -9 $PPID\n');
       const otherKey = "nish 0.0.0\nrun sec-tamper\nanother program's key\n";
-      writeFileSync(`${entry}/key`, otherKey);
+      put(`${entry}/key`, otherKey);
       cli.run("sec_killed", [`XDG_CACHE_HOME=${tamperCache}`, `PATH=${stubs}:${path}`], ["run", tamper]);
       t.eqBool(
         "CLI-5: a run killed after its binary is moved in leaves no other program's key beside it",
@@ -1980,10 +1991,10 @@ const checkPackageRoot = (t: Suite, cli: Cli): void => {
     return;
   }
   const marker = `${planted}/build-sh-ran`;
-  writeFileSync(`${planted}/scripts/build.sh`, `touch '${marker}'\nexit 0\n`);
-  writeFileSync(`${planted}/std/planted.ts`, "export const plantedOnly = (): number => 1;\n");
-  writeFileSync(`${planted}/main.ts`, ["export const main = (): number => {", "  return 0;", "};", ""].join("\n"));
-  writeFileSync(
+  put(`${planted}/scripts/build.sh`, `touch '${marker}'\nexit 0\n`);
+  put(`${planted}/std/planted.ts`, "export const plantedOnly = (): number => 1;\n");
+  put(`${planted}/main.ts`, ["export const main = (): number => {", "  return 0;", "};", ""].join("\n"));
+  put(
     `${planted}/uses-std.ts`,
     [
       'import { plantedOnly } from "nish/planted";',
@@ -2193,7 +2204,7 @@ const checkPackageRootOwner = (t: Suite, cli: Cli, env: boolean): void => {
     t.fail("CLI-9: the package root's owner", `cannot copy ${cli.label}: ${readOrEmpty(`${WORK}/cp.err`)}`);
     return;
   }
-  writeFileSync(`${pkg}/scripts/build.sh`, `touch '${marker}'\nexit 1\n`);
+  put(`${pkg}/scripts/build.sh`, `touch '${marker}'\nexit 1\n`);
   const source = `${abs}/${FIXTURE_OK}`;
   const linkArgs: string[] = [source, "-o", `${abs}/sec-shared.ll`, "--link", `${abs}/sec-shared`];
 
@@ -2220,9 +2231,9 @@ const checkPackageRootOwner = (t: Suite, cli: Cli, env: boolean): void => {
   // must not read it from the refused root's `std/`, and must say why rather
   // than report a module that is not there.
   mkdirSync(`${pkg}/std`);
-  writeFileSync(`${pkg}/std/planted.ts`, "export const plantedOnly = (): number => 1;\n");
+  put(`${pkg}/std/planted.ts`, "export const plantedOnly = (): number => 1;\n");
   const usesStd = `${abs}/sec-shared-std.ts`;
-  writeFileSync(
+  put(
     usesStd,
     [
       'import { plantedOnly } from "nish/planted";',
@@ -2282,9 +2293,9 @@ const checkPackageRootOwner = (t: Suite, cli: Cli, env: boolean): void => {
   chmodTo("755", dirDecoy);
   chmodTo("755", `${dirDecoy}/bin/nish`);
   chmodTo("755", pkg);
-  writeFileSync(`${decoy}/bin/nish`, "#!/bin/sh\nexit 0\n");
-  writeFileSync(`${decoy}/scripts/build.sh`, `touch '${decoyMarker}'\nexit 1\n`);
-  writeFileSync(`${dirDecoy}/scripts/build.sh`, `touch '${dirDecoyMarker}'\nexit 1\n`);
+  put(`${decoy}/bin/nish`, "#!/bin/sh\nexit 0\n");
+  put(`${decoy}/scripts/build.sh`, `touch '${decoyMarker}'\nexit 1\n`);
+  put(`${dirDecoy}/scripts/build.sh`, `touch '${dirDecoyMarker}'\nexit 1\n`);
   // strict: FIXTURE_OK has no panic site, so it builds with or without the flag.
   spawnSyncTo(
     inDirectory("/", followedBy(["env", `PATH=${dirDecoy}/bin:${decoy}/bin:${pkg}/bin:${path}`, "nish"], linkArgs)),

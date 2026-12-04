@@ -998,6 +998,161 @@ signed-distance function. The scene and the demo are original.
   `nish/page/gfx` in headless Chromium, must match the ink golden and the
   run's native ink grid.
 
+## 15. The swarm demo (S16)
+
+`examples/gfx/demos/swarm.ts` steps a hundred thousand boids at 120 Hz and
+draws them as paper cut-outs through the `riso` chain of §13. The
+simulation is `examples/gfx/demos/swarm-sim.ts`, which the demo and
+`bench/gfx-swarm/main.ts` share: the boids are a struct of arrays, and a
+step sorts them into cells by a counting sort, runs the neighbour kernel
+(separation, alignment and cohesion within a radius of 1), then moves
+every boid.
+
+- **The modes.** The kernel runs four lanes at a time with `nish:simd` or
+  a lane at a time (`--scalar`), on every core through `parallelMapInto`
+  or on the calling thread (`--threads 1`). Every mode answers the same
+  bits: after a run the demo prints `swarm count N steps N hash H drawn D`,
+  and the checks hold all four modes to the hash the bench prints a lane at
+  a time on one thread.
+- **The draw.** One texture, a cut-out `main` adds before the run, so one
+  `SpriteBatch` and one instanced draw, each boid at its place between the
+  last two steps, turned to its heading and inked by it among the riso
+  chain's three spot inks. A batch holds `GFX_MAX_SPRITES` sprites, so a
+  frame draws `min(count, BODY_MAX)` boids (12288) spread evenly over the
+  ids, the same boids every frame; the step moves all of them.
+- **The readings.** Speed above the flock's floor (`SWARM_VMIN`), as the
+  square root of its share of `SPEED_SPAN`, stretches a boid (up to twice
+  as long, a third thinner) and inks it toward a deep blue. Every third
+  drawn boid trails a streak behind it when it is fast, drawn before its
+  body, so streaks take at most 4096 of the cap's 16384 beside 12288 bodies. A 32 by 32
+  density grid, counted each frame from the drawn boids into module
+  storage, fades a boid in a cell under twice the mean toward the paper.
+  The camera covers the frame: the world square fills its longer side. The drawn
+  count is one constant, set in `main` after the flags are read: 0 under
+  `--no-draw`, which steps the boids and draws none. The HUD shows it as
+  `DRAWN D OF N`, a line `hudCount` adds to the HUD of a demo that calls
+  it.
+- **Allocation.** A frame allocates nothing that outlives it: the camera
+  and the batch are the frame's arena, freed when the draw returns
+  (`allocsPerFrame` 0, `drawArenaBytes` 48 on lavapipe), and one `Sprite`
+  is reused for every boid. A parallel step keeps the places and answers
+  arrays `parallelMapInto` reads and writes in an arena its `using` scope
+  frees, so a frame's net growth is 0 (`allocsPerFrame` 0).
+- **The bench.** `bench/gfx-swarm/` times a step five ways: scalar and
+  SIMD on one thread, SIMD on every core, and a C twin, a loop the bench
+  wrote, built with `-O3 -ffp-contract=off` on one thread and on pthreads.
+  `run.mjs` exits 1 when a way's hash differs from the scalar one-thread
+  run's at its size. The C twin is not a like-for-like ceiling: it skips
+  the copy of each position before the step (OX and OY), and on pthreads
+  its threads write the new velocities in place, with no answers to fill
+  and unpack, and stay alive across steps. Its instruction count is the
+  `gfx-swarm` row of `bench/instructions.json`.
+- **The checks.** `tests/gfx/checks/swarm.js`: 100000 boids at 320x180 and
+  `--time 4`, read back as a 16 by 9 grid and matched within 3 a channel
+  against `tests/gfx/grids/swarm-riso.txt`, against a build with one ink
+  changed, which must miss it, and against four builds that each remove
+  a reading (the speed tint, the stretch, the streaks, the density fade),
+  which must each miss it; the hash of 2000 boids after 120 steps in
+  each of the four modes against the bench's; the drawn count, 12288 of
+  100000 and 0 under `--no-draw`; and 300 live frames of 20000 boids, which
+  must leave no arena bytes behind and hold at most 48 a draw, against a
+  build whose frame keeps a string, which must hold more. With no GPU,
+  the bench's three other modes are held to its scalar one-thread hash at
+  2003 boids, and the C twin, built on one thread and on pthreads, at 2000
+  and 2003: "gfx: bench/gfx-swarm/step.c built at -O3 -ffp-contract=off
+  and stepped on one thread prints the hash bench/gfx-swarm/main.ts prints
+  a lane at a time on one thread, for 2000 boids and 120 steps" and its
+  siblings. A SIMD lane-mask edit, a parallel-unpack edit and a one-op
+  edit to step.c's `steer` must each change the hash. The hash leaves out
+  the positions before the last step (OX, OY), which step.c does not keep.
+
+Open items:
+
+- **A streak for every boid.** The cap of 16384 sprites a batch leaves
+  room for one streak to three bodies. Once S15a's instancing lifts the
+  cap, every fast boid can trail one and every boid can be drawn.
+- **The density grid's cost.** It is counted on the calling thread from
+  the drawn sample, 12288 boids a frame; at 100000 drawn it would want the
+  step's parallel pass.
+
+## 16. Compute, storage and instanced draws in the pass API (S15a)
+
+`std/gfx/pass.ts` lets a `runApp` game step a simulation on the GPU with its
+own compute shader each frame and draw it with one instanced draw, with no
+readback. As in §12, everything is made before the first frame and a frame
+allocates nothing.
+
+- **The hooks.** `App.setup` declares storage buffers (`gfxStorage(bytes)`)
+  and compute shaders (`gfxCompute(wgsl, entry)`), and a shader can blend
+  additively (`gfxShaderBlend(wgsl, format, GFX_BLEND_ADD)`). A frame's
+  hooks record dispatches (`gfxDispatch(compute, x, y, z)`), name the
+  storage the next draws read (`gfxStorageBind`) and draw it
+  (`gfxDrawInstanced(shader, vertices, instances)`).
+- **The compute layout.** Group 0: storage `i` at `@binding(i)` as
+  `var<storage, read_write>` for every storage the game declared (1 to
+  `GFX_MAX_STORAGES`, 8), and a 64-byte uniform block at `@binding(8)` read
+  at a dynamic offset. The shim builds it with
+  `nishgfx_compute_pipeline_create_storage(device, shader, entry, count)`,
+  which refuses a count outside 1 to 8. A shader reads any subset.
+- **One module, two entries.** A module's `seed` and `step` entries are two
+  `gfxCompute` ids over the same storage; dispatched in one frame they run
+  in the order recorded.
+- **The dispatches.** A dispatch is recorded before the frame's first
+  `gfxPass` and counts against `GFX_MAX_DRAWS` (64). The runner runs every
+  dispatch of the frame, in record order, in one compute pass before the
+  render passes, so a draw reads what the frame's dispatches wrote.
+- **The uniform a dispatch reads.** The `gfxUniform` set before a
+  `gfxDispatch` is the block that dispatch reads, in its own slot; a
+  compute never sees a render draw's block.
+- **The draw.** Render entry 6 is a read-only storage buffer
+  (`var<storage, read>`), seen by the vertex and the fragment stage, less
+  either one the device allows no storage buffer in (a compatibility-mode
+  adapter may allow none; natively `pass_storage_stages` reads
+  `maxStorageBuffersInVertexStage` and `maxStorageBuffersInFragmentStage`,
+  and the page `passStorageStages` the same `device.limits`). A shader reads its
+  instance's element of it by `@builtin(instance_index)`, with no vertex
+  buffer; a quad is 6 vertices an instance. A draw with no
+  `gfxStorageBind` reads a 256-byte placeholder.
+- **Additive blend.** `GFX_BLEND_ADD` (`NISHGFX_BLEND_ADD`, 2) is source
+  one, destination one, add, for colour and alpha alike.
+- **Per-frame counts.** A dispatch's workgroups and a draw's instances may
+  change from frame to frame with no allocation.
+- **The capacities.** 8 storages of 1 to 134,217,728 bytes each (inclusive:
+  WebGPU's default `maxStorageBufferBindingSize`; the cap is accepted on
+  lavapipe and in Chromium), 8 compute shaders, 65,535 workgroups an axis,
+  4,194,304 instances a draw.
+- **The refusals.** A storage of 0 bytes or past the cap, and a compute
+  with an empty source or entry or past a capacity, answer -1. A dispatch
+  after the frame's first `gfxPass`, of an unknown or dead compute shader,
+  with a count out of range, or past 64 draws and dispatches; a draw of 0
+  or more than 4,194,304 instances; and a bind of an unknown storage answer
+  false and mark the frame not ready. WGSL that does not compile marks the
+  compute dead, and `gfxComputeError` reads why, as `gfxShaderError` does.
+- **The replay.** Natively `std/gfx` replays the dispatches through the
+  shim; on a page `runtime/page-gfx.mjs` builds the computes and storages
+  directly on WebGPU and refuses the same frames (`passesDrawable`).
+  `std/gpu`'s public API is unchanged: only `std/gpu/sys.ts` is
+  regenerated for the new shim declarations.
+- **What the shim adds.** `nishgfx_compute_pipeline_create_storage`,
+  `nishgfx_compute_pass_set_bind_group_offset`, `NISHGFX_BLEND_ADD` and
+  pass-layout entry 6, with no new libc call. The offset bind is needed
+  because a compute shader's uniform block at binding 8 has a dynamic
+  offset: `nishgfx_compute_pass_set_bind_group` passes no offsets, which a
+  layout with a dynamic binding refuses, so each dispatch binds its group
+  with its one offset, its uniform slot times 256 bytes.
+  `nish-gfx.c`'s `.text` at -O2 (clang 18, x86-64) goes from 18,250 to
+  19,162 bytes (+912); the shim has no ceiling in
+  `tests/runtime-budgets.js`.
+- **The checks.** `tests/gfx/checks/passes.js` runs
+  `tests/gfx/passes-compute.ts` natively and in Chromium: each refusal, the
+  two entries' record order and the uniform each reads, a 16 by 9 grid of
+  the instanced additive draw matched under lavapipe and in Chromium
+  (`tests/gfx/grids/passes-compute-*.txt`), and 600 frames natively, their
+  counts changing each frame, that leave the arena as they found it.
+  `tests/gfx/triangle.c` checks the shim's storage counts and null
+  arguments.
+
+
 ## Stages
 
 | Stage | What |
@@ -1017,3 +1172,5 @@ signed-distance function. The scene and the demo are original.
 | S12b | `std/gfx/pass.ts`: a game's own WGSL passes into the scene and a post chain into the surface, replayed natively and on a page (§12). |
 | S13 | `examples/gfx/demos/chain.ts` and `styles.ts`: six style chains over a test scene on `std/gfx/pass.ts`, `--style`, `--cycle` and Tab, and the `style` and `chainGpuMs` fields of the `--bench` line (§13). |
 | S14 | `examples/gfx/demos/raymarch.ts`: a signed-distance scene in one fragment shader, its spline camera, presets and `--scale`, drawn natively and on a page (§14). |
+| S15a | `std/gfx/pass.ts`: storage buffers, compute shaders and their dispatches, instanced draws and additive blend, replayed natively and on a page (§16). |
+| S16 | `examples/gfx/demos/swarm.ts` and `swarm-sim.ts`: a hundred thousand boids stepped on every core with `nish:simd`, drawn as cut-outs through the riso chain, and `bench/gfx-swarm` against a C twin (§15). |

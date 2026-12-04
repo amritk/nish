@@ -9,6 +9,11 @@ export const main = (): i32 => {
   if (args.length < 2) {
     return 0;
   }
-  console.log(writeMark(args[1]));
+  const mark = writeMark(args[1]);
+  if (mark < 0) {
+    console.error(`cannot write ${args[1]}: errno ${-mark}`);
+    return 1;
+  }
+  console.log(mark);
   return 0;
 };

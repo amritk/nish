@@ -33,8 +33,8 @@
 //                                  -march=native, against the C twin (nish
 //                                  refuses --cpu native, so this is C only)
 //                   unix-excl      a byte-identical copy of the build that
-//                                  opens the database as
-//                                  `file:<db>?vfs=unix-excl`: SQLite's
+//                                  opens the database with openDatabase's
+//                                  vfs argument "unix-excl": SQLite's
 //                                  unix-excl VFS, the wal-index in heap and
 //                                  no -shm, against the default unix VFS,
 //                                  still WAL and synchronous=NORMAL
@@ -485,8 +485,8 @@ cursorTwin("st", twinCursor)
 const schema = path.join(here, "schema.sql")
 
 /** One run of `bin`'s workload `name` on `database`, as `run` runs it: its stdout. */
-const runWorkload = (bin, name, database, count, env = process.env) =>
-  run(bin, [name, database, String(count)], `${path.basename(bin)} ${name}`, env)
+const runWorkload = (bin, name, database, count, env = process.env, vfs = []) =>
+  run(bin, [name, database, String(count), ...vfs], `${path.basename(bin)} ${name}`, env)
 const LINE = /^rows (\d+) checksum (\d+) failed (-?\d+) count (\d+) ns (\d+)$/
 /** What a workload's run printed, refused unless it read rows and nothing failed. */
 const parsed = (bin, name, out) => {
@@ -681,18 +681,18 @@ for (const shape of new Set(WORKLOADS.flatMap((w) => (w.db === undefined ? [] : 
   }
 }
 
-// What the variant binary opens: the database as a `file:` URI on its VFS,
-// the path's `?` and `#` escaped so they stay in it. Every other binary opens
-// the path.
-const dbVariant = (file) =>
-  spec?.vfs === undefined
-    ? file
-    : `file:${encodeURI(file).replace(/\?/g, "%3F").replace(/#/g, "%23")}?vfs=${spec.vfs}`
+// The VFS the variant binary names as main.ts's fourth argument, which it
+// hands to openDatabase; every other binary opens the path on the default.
+const vfsVariant = spec?.vfs === undefined ? [] : [spec.vfs]
 /** One run of `bin` on workload `w`: what it read, and its ns per call. */
 const runOnce = (bin, w) => {
   const file = w.db === undefined ? db : notesDb(w.db)
   const mode = w.mode ?? w.name
-  const m = parsed(bin, w.name, runWorkload(bin, mode, bin === exeVariant ? dbVariant(file) : file, w.count))
+  const m = parsed(
+    bin,
+    w.name,
+    runWorkload(bin, mode, file, w.count, process.env, bin === exeVariant ? vfsVariant : [])
+  )
   return { answer: `rows ${m[1]} checksum ${m[2]} count ${m[4]}`, ns: Number(m[5]) / w.count }
 }
 
@@ -785,8 +785,9 @@ if (instructions) {
         `--cachegrind-out-file=${out}`,
         bin,
         w.name,
-        bin === exeVariant ? dbVariant(db) : db,
+        db,
         String(count),
+        ...(bin === exeVariant ? vfsVariant : []),
       ],
       { cwd: root, encoding: "utf8", env: {} }
     )

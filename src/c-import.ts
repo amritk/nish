@@ -21,6 +21,7 @@
 // `src/c-import-model.ts`).
 // The security record is `docs/security/c-import.md`.
 
+import { writeTextFile } from "./files"
 import { CLI } from "./branding"
 import { StringMap, StringSet } from "./map"
 import { basename, dirname } from "./paths"
@@ -3675,6 +3676,6 @@ export const cImport = (argv: string[]): i32 => {
     console.error("c-import: a name or value the module would hold is not plain ASCII; nothing written")
     return 1
   }
-  writeFileSync(args.out, text)
+  writeTextFile(args.out, text)
   return 0
 }

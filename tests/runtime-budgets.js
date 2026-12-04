@@ -661,16 +661,23 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * **13,632 bytes** on 2026-12-02 with clang 18.1.3 on linux-x64, 13,638 before, once
  * `nr_decode` drops its ring-index range test, which the layout makes unreachable
  * (NURING-54): `nr_decode` -6. The budget is unchanged, leaving 192.
+ * **13,891 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 13,669 on `main` before
+ * (`nr_stats_print` +45 there, NURING-61), once a ring listener may reserve its rings at
+ * startup, `NET_RING_RESERVE` (NURING-62; 13,824 to 14,080): `nish_net_set_option` +222,
+ * which takes option 6 on a ring listener and inlines `nr_reserve`, the call to the ring
+ * layer and each reserved ring's connection records allocated and written a page at a
+ * time. Raised to the next 256-byte boundary, leaving 189.
  * **13,897 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 13,624 on `main` before,
  * once a batch window's step is one ring enter with the missing pairs as `min_complete`
- * and the window runs in microseconds, `pollWaitBatchUs` (NURING-62): the batch loop
+ * and the window runs in microseconds, `pollWaitBatchUs` (NURING-63): the batch loop
  * +173 (a ring step before its poll(2) fallback, inlined into `nr_poll_wait_batch`),
  * `nr_now_us` 49, the `pollWaitBatch` and `pollWaitBatchUs` entry points 15 and 8,
  * `nr_poll_wait` +31 for the wait's bound in microseconds. Raised to the next 256-byte
- * boundary, leaving 183. After the merge with `main`'s parked-recv FIFO the unit
- * measures 13,942 (the same budget, leaving 138).
+ * boundary, leaving 183. With `main`'s parked-recv FIFO and the startup reserve above
+ * merged in the unit measures 14,164, past the 14,080 ceiling: raised to 14,336, the next
+ * 256-byte boundary, leaving 172.
  */
-const NET_TEXT_BUDGET = 14080
+const NET_TEXT_BUDGET = 14336
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-simd.c`
  * -- the byte searches that read a vector at a time (WP38 S1): `nish_str_index_of_any`
@@ -1032,13 +1039,21 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * rings and the longest's peak; `ur_make_ring` +7; `ur_arm` -31 and `ur_service` -12, the
  * re-arm-all path they no longer take. It stays in this unit, where the rings live. The
  * budget is the next 256-byte boundary, leaving 100.
+ * **11,516 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 11,164 before, once a
+ * set may reserve its rings ahead of need (NURING-62; 11,264 to 11,520):
+ * `nish_uring_reserve` 221, which checks the count against `rings_max`, makes the rings
+ * and faults each one's buffers, slot records and parked FIFO in; `ur_prefault` 110, the
+ * `MADV_POPULATE_WRITE` over a page-aligned range; `ur_top_up` +13 and
+ * `nish_uring_open` +8, the count of rings in use kept beside the count made. Raised to
+ * the next 256-byte boundary, leaving 4.
  * **11,248 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 11,164 on `main` before, once
  * `nish_uring_wait_direct` takes `min_complete` capped by the CQ and its bound in
  * microseconds, raised to the caller's step only on a single ring with no watch and no
- * accept back-off (NURING-62): `nish_uring_wait_direct` +84. The budget is unchanged,
- * leaving 16.
+ * accept back-off (NURING-63): `nish_uring_wait_direct` +84. With the startup reserve
+ * above merged in the unit measures 11,600, past the 11,520 ceiling: raised to 11,776, the
+ * next 256-byte boundary, leaving 176.
  */
-const RUNTIME_URING_TEXT_BUDGET = 11264
+const RUNTIME_URING_TEXT_BUDGET = 11776
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-region.c`
  * -- the regions of docs/wp46-long-running-memory.md (stage 1, the runtime): the handle
