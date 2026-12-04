@@ -24,9 +24,23 @@ const textBytes = (text: string): u8[] => {
  */
 export const writeTextFile = (path: string, text: string): void => {
   if (writeFileBytesSync(path, textBytes(text)) < 0) {
-    console.error(`nish: cannot write ${path}`)
-    process.exit(1)
+    process.exit(cannotWrite(path))
   }
+}
+
+/**
+ * Report that `path` could not be written, and answer the exit status.
+ *
+ * The message and the exit stay in two functions, as `internalError` keeps
+ * them: `console.error` followed by a literal `process.exit(1)` is the IR
+ * shape of a panic tail, and the `--emit-panics` oracle reads it as one.
+ *
+ * @param path the file that could not be written
+ * @returns 1, the status `writeFileSync` exited with
+ */
+const cannotWrite = (path: string): i32 => {
+  console.error(`nish: cannot write ${path}`)
+  return 1
 }
 
 /**

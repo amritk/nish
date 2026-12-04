@@ -4852,7 +4852,7 @@ function stageModules(outputs: string[], irs: string[], recipe: string, link: st
 function keepModules(staged: StagedModules): void -> @keepModules
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via makeDirectory
-  calls: makeDirectory nish_arena_release nish_array_grow nish_panic_index nish_spawn_to nish_str_concat writeTextFile
+  calls: makeDirectory nish_array_grow nish_panic_index nish_spawn_to nish_str_concat writeTextFile
   pointer staged: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 move: string[] (const)
