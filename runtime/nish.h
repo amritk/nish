@@ -565,7 +565,14 @@ void nish_argv_init(int32_t argc, char **argv);
  * (docs/security/json.md, JSON-13). A constructor the compiled module
  * registers fills it from `getentropy` before `main`, once per process, and
  * sets bit 0 of word 0 so a filled key is never all zero; nothing writes it
- * afterwards. A host must not change it while any table exists. */
+ * afterwards. A host must not change it while any table exists. An integer,
+ * `boolean` or enum key's hash uses a second key, `nish_int_hash_key`, which
+ * is not declared here: the compiled module defines it (linkonce_odr) and
+ * fills it the same way from its own constructor. When `getentropy` fails,
+ * either constructor calls `nish_panic` with "Map: the system's entropy
+ * source failed", which writes it to stderr and exits 1 before `main`.
+ * `--emit-panics` reports this as the `map-seed` site at the `hashKey` call
+ * in `std/collections.ts` (docs/LANGUAGE.md, "Panic sites"). */
 extern uint64_t nish_hash_key[2];
 
 /* ---- Directories and subprocesses (WP14 D4) -----------------------------
