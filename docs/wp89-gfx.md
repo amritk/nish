@@ -946,7 +946,7 @@ signed-distance function. The scene and the demo are original.
   `--preset 1` must draw another grid; a build with the fog ten times as
   thick must miss the golden; an out-of-range `--scale` or `--preset` exits
   2; ink at `--scale 0.5` must match the run's `--scale 1` ink grid within
-  24, while a build with the scene's scale dropped, and one whose chain
+  20 (half against full resolution, not GPU against GPU, so not the styles' 3), while a build with the scene's scale dropped, and one whose chain
   passes scale their size by `gfxPassScale()`, must each miss it; 600
   frames with the HUD leave no arena bytes behind and hold at most 48
   a draw; and `tests/gfx/raymarch-page.ts`, built for wasm32 and drawn by

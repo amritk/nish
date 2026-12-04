@@ -53,9 +53,12 @@ const DRAW_ARENA_BYTES = 48
 const MUTANT = ["let fog = 1.0 - exp(-0.0012 * t * t);", "let fog = 1.0 - exp(-0.012 * t * t);"]
 
 // How far a cell of the --scale 0.5 ink frame may differ from the scale-1
-// one: half the rays and a quarter of the outline pixels move a cell's mean
-// by up to 18 on lavapipe; each mutant below moves one by over 120.
-const SCALE_TOLERANCE = 24
+// one. It is 20 rather than the styles' 3 because it compares a half-resolution
+// render against a full-resolution one in the same run, not one GPU against
+// another: half the rays and a quarter of the outline pixels move a cell's mean
+// by up to 18 on lavapipe. Each mutant below moves one by 124 or more, six
+// times this.
+const SCALE_TOLERANCE = 20
 
 // Two ways to lose dynamic resolution: the scene drawn over its whole target
 // rather than its top left, and chain.ts's passes told their target is the
