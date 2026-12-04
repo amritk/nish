@@ -37,8 +37,9 @@
  * addresses fixed by them; the round-constant table is read whole, in order.
  * tests/ct-asm-runtime.js reads the `clang -O2` assembly of this file for both
  * targets, and for x86-64 at x86-64-v3, and holds the kernel and the AVX2 body
- * it calls to that. The one branch on anything else is `nish_sha256_hw`'s, on
- * the CPU's feature bits and `NISH_SHA256` (docs/security/ct-verification.md).
+ * it calls to that. The one branch on anything else is in `nish_sha256_hw` and
+ * the resolver it calls once, on the CPU's feature bits and `NISH_SHA256`
+ * (docs/security/ct-verification.md).
  *
  * Wiping: the SHA-NI and ARMv8 kernels keep no buffer of their own; the state
  * and the message words live in vector registers between the load from `src`
@@ -371,25 +372,37 @@ static int32_t nish_sha256_cpu_avx2(void) {
 }
 #endif
 
+/* The first call's question, kept out of `nish_sha256_hw` so that function
+   stays small enough for the link's LTO to inline into `sha256Absorb`, as it
+   was before this file had a second body: a call there costs every block of
+   the Nish path about six instructions more (`bench/run.mjs --instructions`,
+   crypto-sha256). */
+static __attribute__((noinline, cold)) int32_t nish_sha256_resolve(void) {
+  /* `soft` pins the Nish path and never asks the CPU. `avx2` pins the AVX2
+     body even where the CPU has SHA-NI, so it can be tested and measured
+     there, and gets the Nish path where the CPU cannot run it. Anything else,
+     or nothing, means the best this machine has: SHA-NI, then AVX2. */
+  const char *pin = getenv("NISH_SHA256");
+  int soft = pin != 0 && pin[0] == 's' && pin[1] == 'o' && pin[2] == 'f' && pin[3] == 't' && pin[4] == 0;
+  int avx2 = pin != 0 && pin[0] == 'a' && pin[1] == 'v' && pin[2] == 'x' && pin[3] == '2' && pin[4] == 0;
+  int32_t answer;
+  if (soft) {
+    answer = 2;
+  } else if (avx2) {
+    answer = nish_sha256_cpu_avx2() ? 3 : 2;
+  } else {
+    answer = nish_sha256_cpu() ? 1 : nish_sha256_cpu_avx2() ? 3 : 2;
+  }
+  __atomic_store_n(&nish_sha256_answer, answer, __ATOMIC_RELAXED);
+  return answer;
+}
+
 int32_t nish_sha256_hw(void) {
   int32_t answer = __atomic_load_n(&nish_sha256_answer, __ATOMIC_RELAXED);
-  if (answer == 0) {
-    /* `soft` pins the Nish path and never asks the CPU. `avx2` pins the AVX2
-       body even where the CPU has SHA-NI, so it can be tested and measured
-       there, and gets the Nish path where the CPU cannot run it. Anything else,
-       or nothing, means the best this machine has: SHA-NI, then AVX2. */
-    const char *pin = getenv("NISH_SHA256");
-    int soft = pin != 0 && pin[0] == 's' && pin[1] == 'o' && pin[2] == 'f' && pin[3] == 't' && pin[4] == 0;
-    int avx2 = pin != 0 && pin[0] == 'a' && pin[1] == 'v' && pin[2] == 'x' && pin[3] == '2' && pin[4] == 0;
-    if (soft) {
-      answer = 2;
-    } else if (avx2) {
-      answer = nish_sha256_cpu_avx2() ? 3 : 2;
-    } else {
-      answer = nish_sha256_cpu() ? 1 : nish_sha256_cpu_avx2() ? 3 : 2;
-    }
-    __atomic_store_n(&nish_sha256_answer, answer, __ATOMIC_RELAXED);
-  }
+  if (answer == 0) answer = nish_sha256_resolve();
+  /* Spelled as two compares, not `answer & 1`: the shorter form cost the Nish
+     body `sha256Compress` 4 instructions a block under the same LTO link, which
+     lost a range it had kept for `at` (crypto-sha256, +0.1%). */
   return answer == 1 || answer == 3;
 }
 
