@@ -634,7 +634,9 @@ four times a second it moves toward the count whose frame fits the
 display's refresh, or 60 Hz when the display reports none. A fast GPU grows
 it to 2,097,152. A machine that draws on the CPU, such as lavapipe, holds
 about 262,144 splatted particles at about 80 fps; drawn as sprites, it
-brings the count down to some thousands and stays smooth. `--count N` fixes the count
+brings the count down to some thousands and stays smooth. When fewer
+particles do not speed the frame, as when the machine itself stalls, the
+count stops falling instead of emptying the screen. `--count N` fixes the count
 from the start. `+` doubles the particles drawn and `-` halves them, which
 also fixes the count. The range runs from 1,024 up to 2,097,152, or four
 times `--count` when you give one, and never past 4,194,304.

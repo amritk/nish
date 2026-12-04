@@ -13,7 +13,8 @@
 // With no `--count` the count is automatic: it starts at AUTO_START and,
 // every AUTO_WINDOW_MS, moves toward the count whose frame fits the
 // display's refresh (60 Hz when the display reports none), judged by the
-// window's median frame so a stall does not lower it, so the demo
+// window's median frame so a stall does not lower it, and lowers it again
+// only while lowering speeds the frame, so the demo
 // stays smooth on a software rasterizer and fills a fast GPU, up to
 // AUTO_CAP. Frame time is the measure, so under `--vsync` it only lowers
 // the count. `+` (or `=`) doubles the particles drawn and `-` halves them,
@@ -149,6 +150,10 @@ const AUTO_UP: f64 = 2.0
 // The most frames a window keeps: a window this long closes short of
 // AUTO_WINDOW_MS.
 const AUTO_WINDOW_MAX: i32 = 1024
+// A drop helped when the next slow window's median is under AUTO_HELPED of
+// the one that made it; a frame past AUTO_WORSE of that one lowers it anyway.
+const AUTO_HELPED: f64 = 0.75
+const AUTO_WORSE: f64 = 2.0
 // The refresh rate assumed when the display reports none.
 const HZ_DEFAULT: f64 = 60.0
 // The seed every particle's start is hashed from.
@@ -197,7 +202,7 @@ const DRAW_SPRITES: f64 = 1.0
 const IDS = new Int32Array(9)
 
 // The run's state, by the indices below.
-const STATE = new Float64Array(19)
+const STATE = new Float64Array(20)
 const COUNT: i32 = 0
 const CAP: i32 = 1
 const MODE: i32 = 2
@@ -223,6 +228,9 @@ const FRAME_MS: i32 = 16
 // The frame time and the period of `--frame-stall`, or 0 for none.
 const STALL_MS: i32 = 17
 const STALL_EVERY: i32 = 18
+// The median frame of the window that last lowered the automatic count, or 0
+// since a raise.
+const DROP_MS: i32 = 19
 
 // The frame times of the automatic count's window, its settled frames in
 // order from 0.
@@ -479,11 +487,34 @@ const autoStep = (ms: f64): void => {
   }
   const hz: f64 = STATE[FRAME_MS] === 0.0 && frameRefreshHz() > 0.0 ? frameRefreshHz() : HZ_DEFAULT
   const typical: f64 = windowMedian(toI32(measured))
-  const next: f64 = autoCount(STATE[COUNT], typical, 1000.0 / hz, STATE[CAP])
+  const next: f64 = held(STATE[COUNT], autoCount(STATE[COUNT], typical, 1000.0 / hz, STATE[CAP]), typical)
   STATE[AUTO_SUM] = 0.0
   STATE[AUTO_FRAMES] = next === STATE[COUNT] ? AUTO_SETTLE : 0.0
   STATE[COUNT] = next
   STATE[LEAST] = Math.min(STATE[LEAST], next)
+}
+
+/**
+ * The automatic count's `next` from `count` after a window whose median frame
+ * took `frameMs`, held at `count` when the last drop did not speed the frame:
+ * then the frame's cost is not the particles (a stalled device, a slow
+ * chain), and lowering again only empties the screen. A frame past
+ * AUTO_WORSE of the last drop's lowers it anyway. Records the drop it makes.
+ */
+const held = (count: f64, next: f64, frameMs: f64): f64 => {
+  const last: f64 = STATE[DROP_MS]
+  if (next > count) {
+    STATE[DROP_MS] = 0.0
+    return next
+  }
+  if (next === count) {
+    return next
+  }
+  if (last > 0.0 && frameMs >= last * AUTO_HELPED && frameMs <= last * AUTO_WORSE) {
+    return count
+  }
+  STATE[DROP_MS] = frameMs
+  return next
 }
 
 /** The count after `+` (`up`) or `-`: doubled up to the storage, halved down to COUNT_MIN. */

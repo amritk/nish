@@ -1167,11 +1167,14 @@ chain.ts's neon style. The WGSL and the uniform packing are in
   This lets the count drawn move, down to 1,024, with no new storage.
 - **The automatic count.** With no `--count`, the count starts at 2^18 and
   tracks the display. Every 250 ms of frames, skipping the two after a
-  move, `autoCount` compares the mean frame time with the refresh period
-  (`frameRefreshHz`, or 60 Hz when the display reports none). Inside 0.7 to
-  1.1 of the period it holds. Outside, it scales the count by 0.85 of the
-  period over the mean, by a factor of 0.25 to 2, in whole 1,024s, between
-  1,024 and the storage. Under `--vsync` the frame time cannot fall below
+  move, `autoCount` compares the window's median frame time with the
+  refresh period (`frameRefreshHz`, or 60 Hz when the display reports
+  none). Inside 0.7 to 1.1 of the period it holds. Outside, it scales the
+  count by 0.85 of the period over the median, by a factor of 0.25 to 2, in
+  whole 1,024s, between 1,024 and the storage. A drop must help: while a
+  slow window's median stays within 0.75 to 2 times the one that made the
+  last drop, `held` keeps the count, since a frame that fewer particles do
+  not speed is not the particles' cost (a stalled device, a slow chain). Under `--vsync` the frame time cannot fall below
   the period, so the count only falls. `+` doubles the count and `-` halves
   it, and either fixes it; `--count N` fixes it from the start.
 - **Two modes.**
@@ -1277,7 +1280,11 @@ chain.ts's neon style. The WGSL and the uniform packing are in
     tenth, must still reach the cap in 240 without falling below 2^18. A
     build that reads each frame as twice as slow must fail the first, one
     whose count never moves the third, and one that takes the window's
-    mean the stalled run.
+    mean the stalled run. A drop that does not speed the frame is not
+    repeated: 120 frames at 40 ms must lower the count once and hold it
+    above a quarter of 2^18 (Metal's automatic run, its runner stalling,
+    fell to 1,024 by repeated drops), and a build that lowers again after
+    such a drop must fail that run.
 
 ## Stages
 

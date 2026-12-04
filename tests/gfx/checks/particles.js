@@ -156,6 +156,8 @@ const AUTO_FAST_FRAMES = "600"
 // pattern could not tell the two apart.
 const AUTO_START = 262144
 const AUTO_CAP = 2097152
+// The most one window lowers the count by: the demo's AUTO_DOWN.
+const AUTO_DOWN = 0.25
 const AUTO_STEPS = [
   [
     "an in-band frame never lowers it",
@@ -172,6 +174,14 @@ const AUTO_STEPS = [
     (count, least) => least >= AUTO_START && count === AUTO_CAP,
     ["--frame-stall", "200/10"],
   ],
+  // A frame the particles do not cost, as a stalled runner's: the first drop
+  // does not speed it, so the count holds there and never falls to its floor.
+  [
+    "a slow frame that lowering does not speed lowers it once",
+    "40",
+    "120",
+    (count, least) => least < AUTO_START && least > AUTO_START * AUTO_DOWN && count === least,
+  ],
 ]
 // The automatic count that reads each frame as twice what it took: an
 // in-band frame then lowers it.
@@ -183,6 +193,10 @@ const AUTO_STILL = ["      autoStep(ms)\n", "      STATE[AUTO_SUM] = STATE[AUTO_
 // The automatic count moved by its window's mean frame, not its median: a
 // stalled window of fast frames then lowers it.
 const AUTO_MEAN = ["windowMedian(toI32(measured))", "sum / measured"]
+
+// The automatic count that lowers again after a drop that did not speed the
+// frame: a slow frame the particles do not cost then walks it to its floor.
+const AUTO_UNHELD = ["AUTO_WORSE) {\n    return count\n", "AUTO_WORSE) {\n    return next\n"]
 
 // The demo's frame without the clear dispatch: the sums keep the frames
 // before, so the third frame is brighter than its golden.
@@ -566,6 +580,7 @@ const stepChecks = ({ check, shown, nish, root, buildDir, prefix, exe }) => {
     ["reads each frame as twice as slow", AUTO_SLOW, 0, "particles-slow"],
     ["never moves", AUTO_STILL, 2, "particles-still-steps"],
     ["takes its window's mean frame", AUTO_MEAN, 3, "particles-mean-steps"],
+    ["lowers again after a drop that did not help", AUTO_UNHELD, 4, "particles-unheld-steps"],
   ]) {
     const mutantDir = path.join(buildDir, dir)
     const applied = mutateDemos(root, mutantDir, "particles.ts", [edit])
