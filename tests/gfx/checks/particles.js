@@ -200,7 +200,10 @@ const AUTO_STEPS = [
     AUTO_SETTLED_FRAMES,
     ["--frame-ms", "40"],
     (count, least, _most, moved) =>
-      least < AUTO_START && least > AUTO_START * AUTO_DOWN && count === least && quiet(AUTO_SETTLED_FRAMES, moved),
+      least < AUTO_START &&
+      least > AUTO_START * AUTO_DOWN &&
+      count === least &&
+      quiet(AUTO_SETTLED_FRAMES, moved),
   ],
   // A frame the count sets, as a CPU-only machine's: 5 ms for AUTO_START is
   // under the band, so the count climbs, past where a doubling overshoots

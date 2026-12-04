@@ -374,12 +374,12 @@ const scene = (alpha: f64): void => {
     const stalled: boolean =
       STATE[STALL_EVERY] > 0.0 &&
       Math.floor((STATE[FRAME] + 1.0) / STATE[STALL_EVERY]) * STATE[STALL_EVERY] === STATE[FRAME] + 1.0
-    let ms: f64 =
-      STATE[FRAME_MS] > 0.0
-        ? STATE[FRAME_MS]
-        : STATE[FRAME_COST] > 0.0
-          ? (STATE[FRAME_COST] * STATE[COUNT]) / toF64(AUTO_START)
-          : frameTimeMs()
+    let ms: f64 = frameTimeMs()
+    if (STATE[FRAME_MS] > 0.0) {
+      ms = STATE[FRAME_MS]
+    } else if (STATE[FRAME_COST] > 0.0) {
+      ms = (STATE[FRAME_COST] * STATE[COUNT]) / toF64(AUTO_START)
+    }
     if (stalled) {
       ms = STATE[STALL_MS]
     }
