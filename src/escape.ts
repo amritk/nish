@@ -1870,7 +1870,10 @@ export const marksTailCall = (
   argTypes: i32[],
   facts: FactsTable
 ): boolean => {
-  if (table.passesResultByValue(callee.returnType, callee.resultAbi(table)) || reclaimsReturnedString(callee, facts)) {
+  if (
+    table.passesResultByValue(callee.returnType, callee.resultAbi(table)) ||
+    reclaimsReturnedString(callee, facts)
+  ) {
     return false
   }
   if (argTypes.length > callee.paramTypes.length) {
@@ -2499,7 +2502,14 @@ export const decideLoopScopes = (
   // A function that allocates nothing, itself or through a callee, has no
   // pass to reclaim and no loop the arena-loop diagnostic could name.
   if (body !== null && f.allocates) {
-    collectLoopScopes(unit, table, f, facts, table.passesResultByValue(sig.returnType, sig.resultAbi(table)), body)
+    collectLoopScopes(
+      unit,
+      table,
+      f,
+      facts,
+      table.passesResultByValue(sig.returnType, sig.resultAbi(table)),
+      body
+    )
   }
 }
 

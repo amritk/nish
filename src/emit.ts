@@ -252,7 +252,16 @@ import {
 } from "./runtime"
 import { Local, STORAGE_PARAM } from "./symbols"
 import { HARDENING_ATTRS, hardeningModuleFlags, resolveTarget, targetHeader, zeroBasedLinks } from "./target"
-import { ABI_HOST, accessAlign, isForeignBuffer, isHostWindow, T_I32, T_STRING, T_VOID, TypeTable } from "./types"
+import {
+  ABI_HOST,
+  accessAlign,
+  isForeignBuffer,
+  isHostWindow,
+  T_I32,
+  T_STRING,
+  T_VOID,
+  TypeTable,
+} from "./types"
 import { isWasmBuild } from "./visibility"
 
 /**

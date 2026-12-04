@@ -736,13 +736,7 @@ export class DebugInfo {
    * Reading a function's position off the arrow is what made the two compilers
    * disagree about three `!DILocation` columns (tests/cases/dbg_arrow).
    */
-  beginFunction(
-    fn: IRFunction,
-    sig: FunctionSig,
-    artificial: boolean,
-    name: string,
-    abi: i32
-  ): void {
+  beginFunction(fn: IRFunction, sig: FunctionSig, artificial: boolean, name: string, abi: i32): void {
     // WP51 §5.3: a reference's dispatcher is shared by every call whose set is
     // the same, so it has no source line of its own: it is artificial, and its
     // code carries line 0 in its own scope, the convention for generated code.

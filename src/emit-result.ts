@@ -344,7 +344,9 @@ export const emitPackedResult = (emitter: Emitter, expr: Node, type: i32, abi: i
 
 /** The word, or the arms, for a by-value `Result` already in memory at `object`. */
 export const packResultObject = (emitter: Emitter, type: i32, object: string, abi: i32): string =>
-  emitter.table.travelsAsArms(type, abi) ? armsForObject(emitter, type, object) : packObject(emitter, type, object)
+  emitter.table.travelsAsArms(type, abi)
+    ? armsForObject(emitter, type, object)
+    : packObject(emitter, type, object)
 
 /** The arms' LLVM type: `RESULT_ARMS`, or `RESULT_WIDE_ARMS` for a `Result` the word cannot hold. */
 const armsTypeOf = (table: TypeTable, type: i32): string =>

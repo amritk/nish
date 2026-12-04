@@ -685,7 +685,9 @@ export const noEntryOperand = (emitter: Emitter, read: FunctionSig): string => {
 const valueOperand = (emitter: Emitter, sig: FunctionSig, index: i32, value: string): string => {
   const type = sig.paramTypes[index]
   const abi = sig.resultAbi(emitter.table)
-  const passed = emitter.table.passesResultByValue(type, abi) ? packResultObject(emitter, type, value, abi) : value
+  const passed = emitter.table.passesResultByValue(type, abi)
+    ? packResultObject(emitter, type, value, abi)
+    : value
   return `${emitter.llvmAbi(type, abi)} ${passed}`
 }
 

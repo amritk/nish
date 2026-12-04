@@ -7913,13 +7913,7 @@ export const paramAttributes = (
  * `abi` is the function's `ABI_*` kind, which decides whether a `Result` comes
  * back as the word, as its arms (WP15 §7b) or as a pointer.
  */
-export const returnAttributes = (
-  table: TypeTable,
-  type: i32,
-  deref: i32,
-  abi: i32,
-  align: i32
-): string[] => {
+export const returnAttributes = (table: TypeTable, type: i32, deref: i32, abi: i32, align: i32): string[] => {
   const attrs: string[] = []
   const kind = table.kindOf(type)
   if (type === T_VOID) {

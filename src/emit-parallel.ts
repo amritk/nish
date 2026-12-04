@@ -409,7 +409,12 @@ const entryOperands = (
   const outValues: string[] = []
   let j = 0
   while (j < types.length && j < values.length) {
-    const param = j < args ? j : j >= written ? args + j - written : -1
+    let param = -1
+    if (j < args) {
+      param = j
+    } else if (j >= written) {
+      param = args + j - written
+    }
     const nish = param >= 0 && param < body.paramTypes.length ? body.paramTypes[param] : -1
     const from = types[j]
     if (nish < 0 || !table.isResult(nish) || from === emitter.llvmAbi(nish, abi)) {
@@ -427,7 +432,9 @@ const entryOperands = (
               from === RESULT_ARMS || from === RESULT_WIDE_ARMS ? ABI_PRIVATE : ABI_HOST
             )
       outTypes.push(emitter.llvmAbi(nish, abi))
-      outValues.push(table.passesResultByValue(nish, abi) ? packResultObject(emitter, nish, object, abi) : object)
+      outValues.push(
+        table.passesResultByValue(nish, abi) ? packResultObject(emitter, nish, object, abi) : object
+      )
     }
     j = j + 1
   }

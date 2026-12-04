@@ -281,7 +281,7 @@ export const RESULT_WIDE_ARMS: string = "{ i1, i64, i64 }"
  */
 export const ABI_PRIVATE: i32 = 0
 /** Other modules of this program call it too: the word for a packable `Result`, the arms for a wide one. */
-export const ABI_MODULE: i32 = 1
+const ABI_MODULE: i32 = 1
 /**
  * A host may call it: a `--no-strict-exports` build, or an export of a build
  * that describes its exports to a host (a sidecar, or a wasm module). A wide
