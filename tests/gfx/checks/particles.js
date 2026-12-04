@@ -137,8 +137,11 @@ const AUTO_FIXED_FRAMES = "12"
 const AUTO_RATIO = 2
 // The fpsMedian above which the start count already fits the frame: the
 // demo's 60 Hz default over its AUTO_LOW of 0.7, where it raises the count
-// instead. Metal held 262144 at 357 fps, so there the lowering is not run.
+// instead. Metal held 262144 at 357 to 619 fps; there the check is that
+// AUTO_FAST_FRAMES automatic frames end above the start, as 120 frames at
+// 619 fps do not fill one 250 ms window.
 const AUTO_HELD_FPS = 60 / 0.7
+const AUTO_FAST_FRAMES = "600"
 // The automatic count under `--frame-ms`, a synthetic frame time against
 // the 60 Hz default, whose band is 60 Hz's 16.7 ms over the demo's AUTO_LOW
 // of 0.7 to over its AUTO_HIGH of 1.1, 11.7 to 18.3 ms. Each run: its name,
@@ -526,7 +529,7 @@ const demoChecks = ({ check, skip, shown, nish, root, buildDir, prefix }) => {
     walkBenches[0] !== null && walkBenches[1] !== null && !flat(walkBenches[0], walkBenches[1]),
     walkDetail(walkApplied, walkRuns, walkBuilt, shown)
   )
-  autoChecks({ check, skip, shown, nish, root, buildDir, prefix, exe })
+  autoChecks({ check, shown, nish, root, buildDir, prefix, exe })
   stepChecks({ check, shown, nish, root, buildDir, prefix, exe })
 }
 
@@ -561,27 +564,56 @@ const stepChecks = ({ check, shown, nish, root, buildDir, prefix, exe }) => {
 }
 
 /** The automatic count's checks: it lowers a count the frame cannot hold, and its mutant that never moves does not. */
-const autoChecks = ({ check, skip, shown, nish, root, buildDir, prefix, exe }) => {
+const autoChecks = ({ check, shown, nish, root, buildDir, prefix, exe }) => {
   const runs = autoRuns(exe)
   const benches = runs.map(benchOf)
-  if (benches[1] !== null && benches[1].fpsMedian > AUTO_HELD_FPS) {
-    skip(
-      `gfx: ${benches[1].adapter} holds --count 262144 at an fpsMedian of ${benches[1].fpsMedian.toFixed(1)}, above ${AUTO_HELD_FPS.toFixed(1)}, so examples/gfx/demos/particles.ts's automatic count is not lowered and its two checks are not run`
+  const fast = benches[1] !== null && benches[1].fpsMedian > AUTO_HELD_FPS
+  const fastRun = (binary) =>
+    run(binary, [
+      "--offscreen",
+      "--size",
+      "320x180",
+      "--frames",
+      AUTO_FAST_FRAMES,
+      "--bench",
+      "0",
+      ...AUTO_DRAW,
+    ])
+  const raises = (ran) => ran.status === 0 && (countsOf(ran)?.[0] ?? 0) > AUTO_START
+  if (fast) {
+    const ran = fastRun(exe)
+    check(
+      `gfx: examples/gfx/demos/particles.ts --draw sprites with no --count, on ${benches[1].adapter}, which runs --count ${AUTO_START} at an fpsMedian of ${benches[1].fpsMedian.toFixed(1)}, above ${AUTO_HELD_FPS.toFixed(1)}, ends ${AUTO_FAST_FRAMES} frames above ${AUTO_START}, the count it starts from`,
+      raises(ran),
+      (ran.stdout ?? "")
+        .split("\n")
+        .filter((l) => l.startsWith("{") || l.startsWith("count "))
+        .join("\n") || shown(ran)
     )
-    return
+  } else {
+    check(
+      `gfx: examples/gfx/demos/particles.ts --draw sprites with no --count runs ${AUTO_FRAMES} frames at 320x180 at an fpsMedian at least ${AUTO_RATIO} times that of --count ${AUTO_START}, the count it starts from`,
+      runs.every((r) => r.status === 0) && adapts(benches[0], benches[1]),
+      runs.map((r) => (r.stdout ?? "").split("\n")[0] || shown(r)).join("\n")
+    )
   }
-  check(
-    `gfx: examples/gfx/demos/particles.ts --draw sprites with no --count runs ${AUTO_FRAMES} frames at 320x180 at an fpsMedian at least ${AUTO_RATIO} times that of --count 262144, the count it starts from`,
-    runs.every((r) => r.status === 0) && adapts(benches[0], benches[1]),
-    runs.map((r) => (r.stdout ?? "").split("\n")[0] || shown(r)).join("\n")
-  )
   const stillDir = path.join(buildDir, "particles-still")
   const stillApplied = mutateDemos(root, stillDir, "particles.ts", [AUTO_STILL])
   const stillExe = path.join(buildDir, "particles-still-exe")
   const stillBuilt = stillApplied
     ? link(nish, root, prefix, path.join(stillDir, "particles.ts"), stillExe)
     : null
-  const stillRuns = stillBuilt?.status === 0 ? autoRuns(stillExe) : null
+  const built = stillBuilt?.status === 0
+  if (fast) {
+    const ran = built ? fastRun(stillExe) : null
+    check(
+      "gfx: examples/gfx/demos/particles.ts with an automatic count that never moves fails the automatic count's raise above its start",
+      ran !== null && ran.status === 0 && countsOf(ran) !== null && !raises(ran),
+      walkDetail(stillApplied, ran ? [ran] : null, stillBuilt, shown) + (ran ? `\n${ran.stdout}` : "")
+    )
+    return
+  }
+  const stillRuns = built ? autoRuns(stillExe) : null
   const stillBenches = stillRuns ? stillRuns.map(benchOf) : [null, null]
   check(
     "gfx: examples/gfx/demos/particles.ts with an automatic count that never moves fails the automatic count's fpsMedian bound",

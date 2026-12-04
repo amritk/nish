@@ -1142,7 +1142,10 @@ chain.ts's neon style. The WGSL and the uniform packing are in
   - **The automatic count.** Under `--draw sprites`, 120 frames with no
     `--count` must run at an `fpsMedian` at least 2 times that of 12 frames
     at `--count 262144`, the count it starts from. A build whose count never
-    moves must fail that bound. The count is chosen before the frame picks
+    moves must fail that bound. On a device that runs `--count 262144`
+    above that band (Metal ran it at 619 fps), 600 automatic frames must
+    instead end above 2^18, and the build whose count never moves must
+    fail that. The count is chosen before the frame picks
     its draw, so the splat moves it the same way; on lavapipe the splat
     already holds 2^18, so only the sprites can show the fall there. The
     controller is also checked apart from any device's speed: the test-only
