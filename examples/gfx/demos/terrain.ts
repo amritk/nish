@@ -16,23 +16,38 @@
 // The render size is a share of the window, `scale`, from SCALE_MIN to 1,
 // capped at GFX_FRAMEBUFFER_MAX_WIDTH by GFX_FRAMEBUFFER_MAX_HEIGHT with the
 // window's aspect kept. With no `--scale` it is automatic: it starts at
-// SCALE_START and, every AUTO_WINDOW_MS, moves toward the scale whose frame
-// fits the display's refresh (60 Hz when it reports none), by the square
-// root of the aimed time over the window's median frame, since a frame's
-// cost goes with its area. The median, not the mean, so a few stalls in a
-// window of fast frames do not lower it. `+` and `-` step the scale by
-// SCALE_STEP and turn the automatic scale off.
+// SCALE_START and, every AUTO_WINDOW_MS of frames, moves toward the scale
+// whose frame's work fits the display's refresh (60 Hz when it reports
+// none), by the square root of the aimed time over the window's median work,
+// since a frame's cost goes with its area. The work is `frameCpuMs`, the
+// loop's time a frame up to recording it, not the interval between frames:
+// under vsync the interval is the refresh however fast the frame is, and
+// would hold a fast machine's scale where it started. The median, not the
+// mean, so a few stalls in a window of fast frames do not lower it. Above the
+// framebuffer's cap a larger scale draws nothing more, so the automatic scale
+// stops at the cap's share of the window. `+` and `-` step the scale by
+// KEY_STEP, an eighth, and turn the automatic scale off.
 //
 //   --scale S        a fixed scale, SCALE_MIN to 1 (the automatic one is off)
 //   --frame-ms MS    time every frame as MS milliseconds, more than 0 up to
 //                    1000, for the automatic scale only: a test of the
 //                    controller that no runner's speed decides
 //   --frame-stall MS/EVERY  time every EVERYth frame (2 to 1000) as MS instead
+//   --frame-cost FULL[/AT/LATER]  time every frame as FULL milliseconds (more
+//                    than 0 up to 1000) times the share squared, the cost of a
+//                    frame that goes with its area, and from frame AT (a whole
+//                    1 to 100000) as LATER: the controller's closed loop on a
+//                    simulated CPU, which wins over --frame-ms
 //   --grid           after the run, print the last frame as a 16 by 9 grid
-//                    of each cell's mean `r,g,b`, a row a line (offscreen only)
+//                    of each cell's mean `r,g,b`, a row a line, then
+//                    `inks` and the frame's colours as `rrggbb:count`, most
+//                    first, at most INKS_MOST of them, the rest as
+//                    `other:count`, and `mixed:count`, the pixels whose
+//                    left neighbour is another colour (offscreen only)
 //
-// After a `--bench` run without `--grid` it prints `scale S, least L`: the
-// scale the run ended at and the least it drew at, in 64ths.
+// After a `--bench` run without `--grid` it prints `scale S, least L, moves
+// M`: the scale the run ended at, the least it drew at, in 64ths, and how
+// many times the automatic scale moved.
 //
 // On wasm32 there is no second thread: `parallelMapInto` runs every band on
 // the calling thread, so the frame takes about the cores' count times as
@@ -42,7 +57,7 @@
 //   ./build/terrain --windowed
 //   ./build/terrain --offscreen --size 320x180 --time 30 --frames 3 --scale 1 --bench 0 --grid
 // smoke: skip links SDL3 and wgpu-native, which the examples job does not install; tests/gfx.js runs it
-import { App, frameRefreshHz, frameTimeMs, runApp } from "nish/gfx"
+import { App, frameCpuMs, frameRefreshHz, frameTimeMs, runApp } from "nish/gfx"
 import {
   GFX_FRAMEBUFFER,
   GFX_FRAMEBUFFER_MAX_HEIGHT,
@@ -85,6 +100,12 @@ const SCALE_START: f64 = 0.5
 const SCALE_MIN: f64 = 0.125
 /** The scale moves in whole steps of this: 64ths. */
 const SCALE_STEP: f64 = 1.0 / 64.0
+/** What `+` and `-` move the scale by: an eighth. */
+const KEY_STEP: f64 = 1.0 / 8.0
+/** The most colours `--grid`'s `inks` line names; the rest are `other`. */
+const INKS_MOST: i32 = 32
+/** The digits of the `inks` line's hex colours. */
+const HEX_DIGITS: string = "0123456789abcdef"
 
 /** The share of the refresh period the automatic scale aims a frame at. */
 const AUTO_AIM: f64 = 0.85
@@ -120,8 +141,9 @@ const PITCH_MOST: f64 = 0.18
 // [STALL_MS] and [STALL_EVERY] `--frame-stall`, [FRAME] frames drawn,
 // [CLOCK] the camera's seconds, [YAW] and [PITCH] the view now,
 // [AIM_YAW] and [AIM_PITCH] where the pointer steers it, [HELD] 1 while
-// the left button is down.
-const STATE = new Float64Array(16)
+// the left button is down, [MOVES] the automatic scale's moves, [COST_FULL],
+// [COST_AT] and [COST_LATER] `--frame-cost` (0 without).
+const STATE = new Float64Array(20)
 const SCALE: i32 = 0
 const LEAST: i32 = 1
 const AUTO: i32 = 2
@@ -137,6 +159,10 @@ const PITCH: i32 = 11
 const AIM_YAW: i32 = 12
 const AIM_PITCH: i32 = 13
 const HELD: i32 = 14
+const MOVES: i32 = 15
+const COST_FULL: i32 = 16
+const COST_AT: i32 = 17
+const COST_LATER: i32 = 18
 
 /** The window's frame times, the first `measured` of them this window. */
 const WINDOW = new Float64Array(AUTO_WINDOW_MAX)
@@ -163,10 +189,10 @@ const tick = (): void => {
     if (e.type === EVENT_KEY && e.action === ACTION_PRESS && e.key === KEY_CHAR) {
       if (e.code === 43 || e.code === 61) {
         STATE[AUTO] = 0.0
-        STATE[SCALE] = stepped(STATE[SCALE] + SCALE_STEP * 8.0)
+        STATE[SCALE] = stepped(STATE[SCALE] + KEY_STEP)
       } else if (e.code === 45) {
         STATE[AUTO] = 0.0
-        STATE[SCALE] = stepped(STATE[SCALE] - SCALE_STEP * 8.0)
+        STATE[SCALE] = stepped(STATE[SCALE] - KEY_STEP)
       }
     } else if (e.type === EVENT_MOUSE && e.button === MOUSE_LEFT) {
       if (e.action === ACTION_PRESS) {
@@ -238,16 +264,17 @@ const autoScale = (scale: f64, frameMs: f64, periodMs: f64): f64 => {
 }
 
 /**
- * Adds the last frame's `ms` to the automatic scale's window and, once the
- * window is full, moves the scale by the window's median frame.
+ * Adds the last frame's work, `ms`, to the automatic scale's window, and its
+ * interval, `wallMs`, to the window's length, and once the window is full
+ * moves the scale by the window's median work, to at most `top`.
  */
-const autoStep = (ms: f64): void => {
+const autoStep = (ms: f64, wallMs: f64, top: f64): void => {
   const frames: f64 = STATE[AUTO_FRAMES] + 1.0
   STATE[AUTO_FRAMES] = frames
   if (frames <= AUTO_SETTLE || !(ms > 0.0)) {
     return
   }
-  const sum: f64 = STATE[AUTO_SUM] + ms
+  const sum: f64 = STATE[AUTO_SUM] + Math.max(wallMs, ms)
   STATE[AUTO_SUM] = sum
   const measured: f64 = frames - AUTO_SETTLE
   const at: i32 = toI32(measured - 1.0)
@@ -257,24 +284,35 @@ const autoStep = (ms: f64): void => {
   if ((sum < AUTO_WINDOW_MS && measured < toF64(AUTO_WINDOW_MAX)) || measured < 3.0) {
     return
   }
-  const hz: f64 = STATE[FRAME_MS] === 0.0 && frameRefreshHz() > 0.0 ? frameRefreshHz() : HZ_DEFAULT
+  const synthetic: boolean = STATE[FRAME_MS] > 0.0 || STATE[COST_FULL] > 0.0
+  const hz: f64 = !synthetic && frameRefreshHz() > 0.0 ? frameRefreshHz() : HZ_DEFAULT
   const typical: f64 = windowMedian(toI32(measured))
-  const next: f64 = autoScale(STATE[SCALE], typical, 1000.0 / hz)
+  const next: f64 = Math.min(autoScale(STATE[SCALE], typical, 1000.0 / hz), top)
   STATE[AUTO_SUM] = 0.0
   STATE[AUTO_FRAMES] = next === STATE[SCALE] ? AUTO_SETTLE : 0.0
+  STATE[MOVES] = next === STATE[SCALE] ? STATE[MOVES] : STATE[MOVES] + 1.0
   STATE[SCALE] = next
   STATE[LEAST] = Math.min(STATE[LEAST], next)
 }
+
+/** The share of a `w` by `h` window the framebuffer's cap allows, the window's aspect kept. */
+const capOf = (w: f64, h: f64): f64 =>
+  Math.min(toF64(GFX_FRAMEBUFFER_MAX_WIDTH) / w, toF64(GFX_FRAMEBUFFER_MAX_HEIGHT) / h)
 
 /**
  * The share of the window the frame renders: the scale, or less where the
  * framebuffer's cap is reached first, so the window's aspect is kept.
  */
-const shareOf = (w: f64, h: f64): f64 =>
-  Math.min(
-    STATE[SCALE],
-    Math.min(toF64(GFX_FRAMEBUFFER_MAX_WIDTH) / w, toF64(GFX_FRAMEBUFFER_MAX_HEIGHT) / h)
-  )
+const shareOf = (w: f64, h: f64): f64 => Math.min(STATE[SCALE], capOf(w, h))
+
+/**
+ * The highest scale the automatic one takes in a `w` by `h` window: the
+ * cap's share in whole SCALE_STEPs down, from SCALE_MIN to 1. Above it a
+ * larger scale renders the same frame, and the controller would climb on
+ * frames that do not grow.
+ */
+const autoTop = (w: f64, h: f64): f64 =>
+  Math.min(Math.max(Math.floor(capOf(w, h) / SCALE_STEP) * SCALE_STEP, SCALE_MIN), 1.0)
 
 /**
  * A frame: the clock and the automatic scale moved by the last frame's
@@ -295,12 +333,22 @@ const frame = (alpha: f64): void => {
     const stalled: boolean =
       STATE[STALL_EVERY] > 0.0 &&
       Math.floor((STATE[FRAME] + 1.0) / STATE[STALL_EVERY]) * STATE[STALL_EVERY] === STATE[FRAME] + 1.0
-    let ms: f64 = STATE[FRAME_MS] > 0.0 ? STATE[FRAME_MS] : frameTimeMs()
+    const drawn: f64 = shareOf(w, h)
+    const late: boolean = STATE[COST_AT] > 0.0 && STATE[FRAME] + 1.0 >= STATE[COST_AT]
+    const cost: f64 = (late ? STATE[COST_LATER] : STATE[COST_FULL]) * drawn * drawn
+    let ms: f64 = cost
+    if (STATE[COST_FULL] <= 0.0) {
+      ms = STATE[FRAME_MS] > 0.0 ? STATE[FRAME_MS] : frameTimeMs()
+    }
+    let work: f64 = STATE[COST_FULL] > 0.0 || STATE[FRAME_MS] > 0.0 ? ms : frameCpuMs()
     if (stalled) {
       ms = STATE[STALL_MS]
+      work = STATE[STALL_MS]
     }
     if (STATE[AUTO] !== 0.0) {
-      autoStep(ms)
+      const top: f64 = autoTop(w, h)
+      STATE[SCALE] = Math.min(STATE[SCALE], top)
+      autoStep(work, ms, top)
     }
     const dt: f64 = Math.min(Math.max(ms / 1000.0, 0.0), DT_MAX)
     STATE[CLOCK] = STATE[CLOCK] + dt
@@ -363,6 +411,88 @@ const gridOf = (pixels: u8[], width: f64, height: f64): string => {
   return lines.join("\n")
 }
 
+/**
+ * `pixels`, an RGBA frame `width` wide, as `inks rrggbb:count ...`: its
+ * colours, most first, at most INKS_MOST of them, then `other:count` for the
+ * pixels of every colour past those, then `mixed:count` for the pixels whose
+ * left neighbour in their row is another colour, which a dither raises.
+ * Colours are kept in the order first seen and a colour seen once the slots
+ * are full counts as other, so a frame of more than INKS_MOST colours names
+ * only some of them.
+ */
+const inksOf = (pixels: u8[], width: f64): string => {
+  const keys = new Float64Array(INKS_MOST)
+  const counts = new Float64Array(INKS_MOST)
+  let used: i32 = 0
+  let other: f64 = 0.0
+  let mixed: f64 = 0.0
+  let before: f64 = -1.0
+  for (let i: i32 = 0; i < pixels.length - 2; i++) {
+    if (i % 4 === 0) {
+      const key: f64 = toF64(pixels[i]) * 65536.0 + toF64(pixels[i + 1]) * 256.0 + toF64(pixels[i + 2])
+      const at: f64 = toF64(i) / 4.0
+      if (at - Math.floor(at / width) * width > 0.0 && key !== before) {
+        mixed = mixed + 1.0
+      }
+      before = key
+      let found: boolean = false
+      for (let k: i32 = 0; k < keys.length && k < counts.length; k++) {
+        if (k >= used) {
+          break
+        }
+        if (keys[k] === key) {
+          counts[k] = counts[k] + 1.0
+          found = true
+          break
+        }
+      }
+      if (!found) {
+        if (used >= 0 && used < keys.length && used < counts.length) {
+          keys[used] = key
+          counts[used] = 1.0
+          used++
+        } else {
+          other = other + 1.0
+        }
+      }
+    }
+  }
+  const parts: string[] = ["inks"]
+  const taken = new Float64Array(INKS_MOST)
+  for (let n: i32 = 0; n < INKS_MOST; n++) {
+    let best: i32 = -1
+    let bestCount: f64 = 0.0
+    let bestKey: f64 = 0.0
+    for (let k: i32 = 0; k < keys.length && k < counts.length && k < taken.length; k++) {
+      if (k >= used) {
+        break
+      }
+      if (taken[k] === 0.0 && (best < 0 || counts[k] > bestCount)) {
+        best = k
+        bestCount = counts[k]
+        bestKey = keys[k]
+      }
+    }
+    if (best < 0 || best >= taken.length) {
+      break
+    }
+    taken[best] = 1.0
+    let hex: string = ""
+    let rest: f64 = bestKey
+    for (let d: i32 = 0; d < 6; d++) {
+      const digit: i32 = toI32(rest - Math.floor(rest / 16.0) * 16.0)
+      if (digit >= 0 && digit < HEX_DIGITS.length) {
+        hex = `${HEX_DIGITS.substring(digit, digit + 1)}${hex}`
+      }
+      rest = Math.floor(rest / 16.0)
+    }
+    parts.push(`${hex}:${bestCount}`)
+  }
+  parts.push(`other:${other}`)
+  parts.push(`mixed:${mixed}`)
+  return parts.join(" ")
+}
+
 /** The number after flag `at` in `args`, or -1 when there is none. */
 const valueAfter = (args: string[], at: i32): f64 => (at + 1 < args.length ? Number(args[at + 1]) : -1.0)
 
@@ -417,6 +547,32 @@ export const main = (): i32 => {
       }
       STATE[STALL_MS] = ms
       STATE[STALL_EVERY] = every
+    } else if (flag === "--frame-cost") {
+      const text: string = i + 1 < args.length ? args[i + 1] : ""
+      const first: i32 = text.indexOf("/")
+      const rest: string = first >= 0 && first < text.length ? text.substring(first + 1, text.length) : ""
+      const second: i32 = rest.indexOf("/")
+      const full: f64 = Number(first >= 0 ? text.substring(0, first) : text)
+      const at: f64 = second >= 0 ? Number(rest.substring(0, second)) : 0.0
+      const later: f64 =
+        second >= 0 && second < rest.length ? Number(rest.substring(second + 1, rest.length)) : 0.0
+      const lateOk: boolean =
+        first < 0 ||
+        (second >= 0 &&
+          at >= 1.0 &&
+          at <= 100000.0 &&
+          Math.floor(at) === at &&
+          later > 0.0 &&
+          later <= 1000.0)
+      if (!(full > 0.0 && full <= 1000.0 && lateOk)) {
+        console.error(
+          `--frame-cost takes FULL or FULL/AT/LATER: FULL and LATER more than 0 up to 1000, AT a whole 1 to 100000, not ${text}`
+        )
+        return 2
+      }
+      STATE[COST_FULL] = full
+      STATE[COST_AT] = at
+      STATE[COST_LATER] = later
     }
   }
   STATE[LEAST] = STATE[SCALE]
@@ -447,8 +603,11 @@ export const main = (): i32 => {
   demoReport("terrain")
   if (grid && app.offscreen) {
     console.log(gridOf(app.pixels, toF64(app.width), toF64(app.height)))
+    console.log(inksOf(app.pixels, toF64(app.width)))
   } else if (!grid) {
-    console.log(`scale ${Math.round(STATE[SCALE] * 64.0)}, least ${Math.round(STATE[LEAST] * 64.0)}`)
+    console.log(
+      `scale ${Math.round(STATE[SCALE] * 64.0)}, least ${Math.round(STATE[LEAST] * 64.0)}, moves ${STATE[MOVES]}`
+    )
   }
   return 0
 }

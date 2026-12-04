@@ -826,8 +826,11 @@ const GFX_COUNTED = [
   {
     name: "gfx-terrain",
     entry: "bench/gfx-terrain/main.ts",
-    what: "making the maps of an n-texel side and drawing one 320x180 terrain frame",
-    args: (n) => ["--side", String(n), "--size", "320x180", "--frames", "1"],
+    what: "making the maps of a 256-texel side and drawing n 320x180 terrain frames of them",
+    // n frames, not a wider map: making a 256-texel map costs about 538
+    // million instructions and a frame about 11 million, so at n = 128 the
+    // frames are about 73% of the count and a renderer change moves the row.
+    args: (n) => ["--side", "256", "--size", "320x180", "--frames", String(n)],
   },
 ]
 

@@ -652,19 +652,28 @@ on release it eases back to the path. Pixel art is the default style;
 A frame renders at a share of the window, its scale, and is drawn
 stretched over it. With no `--scale` the scale is automatic: it starts at
 1/2 and moves toward the size whose frame fits the display's refresh, read
-from the median frame of each quarter second, so a few slow frames do not
-lower it. `+` and `-` step it by 1/64 and turn the automatic scale off. The
-framebuffer is at most 960 by 540, so on a larger window the frame renders
-at most that size.
+from the median of each quarter second's frame work (the CPU time, not the
+wait for the display, so under `--vsync` it still sees a fast machine), so a
+few slow frames do not lower it. `+` and `-` step it by 1/8 and turn the
+automatic scale off. The framebuffer is at most 960 by 540, so on a larger
+window the frame renders at most that size, and the automatic scale stops at
+that share.
 
 | Flag | What |
 | --- | --- |
 | `--scale S` | A fixed scale, 0.125 to 1. |
 | `--grid` | As in `styles.ts`, print the last frame as a 16 by 9 grid (offscreen only). |
 
-A bad `--scale` value prints one line to stderr and exits 2. After a
-`--bench` run the demo prints `scale S, least L`: the scale it ended at and
-the least it drew at, in 64ths.
+Three more flags time frames for a test instead of measuring them:
+`--frame-ms MS` times every frame at MS, `--frame-stall MS/EVERY` makes
+every EVERY-th frame take MS, and `--frame-cost FULL[/AT/LATER]` times a
+frame at FULL ms times the scale squared, LATER from frame AT on. A bad value
+of any of these flags prints one line to stderr and exits 2. After a
+`--bench` run the demo prints `scale S, least L, moves M`: the scale it ended
+at and the least it drew at, in 64ths, and how many times it changed. With
+`--grid`, a line `inks rrggbb:count ... other:count mixed:count` follows the
+grid: the colours drawn and their pixel counts, the most common first (up to
+32), the pixels of any other, and how often a row changes colour.
 
 ```sh
 NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/terrain.ts --link terrain --profile speed

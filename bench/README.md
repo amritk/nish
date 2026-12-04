@@ -3390,7 +3390,8 @@ suite.
 - `gfx-terrain/`: the terrain demo's frame (WP89 S17,
   `examples/gfx/demos/terrain-sim.ts`) drawn into the bench's own buffer
   with nothing presented, so no GPU is needed, at 1920x1080, 2560x1440 and
-  3840x2160 on 1, 2, 4 and every core
+  3840x2160 on 1, 2, 4 and every core (a count past the host's cores is
+  dropped, so each column names the threads it ran on)
   (`node bench/gfx-terrain/run.mjs [--runs N] [--frames N] [--side N] [--sizes WxH,...] [--threads N,...]`):
   the Nish renderer, its thread count set by `NISH_NUM_THREADS`, and
   `frame.c`, a port this bench wrote as its C twin, built with clang at
@@ -3407,8 +3408,10 @@ suite.
   not a like-for-like ceiling: its threads write the frame in place, with no
   answers to copy, and stay alive across frames. It is not pinned by a
   budget. The instruction suite's `gfx-terrain` row
-  (`bench/instructions.json`) counts making a 256-texel map and one 320x180
-  frame of it.
+  (`bench/instructions.json`) counts making a 256-texel map and 128 320x180
+  frames of it: its `n` is the frames, so the frames are about 73% of the
+  count (the map about 538 million instructions, a frame about 11 million)
+  and a change to the renderer moves the row.
 
 ## Other files
 

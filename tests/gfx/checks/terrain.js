@@ -10,20 +10,26 @@
 // bench/gfx-terrain/run.mjs builds it, answers the same hash and grid plain
 // and with pthreads; a one-op edit to the C misses the hash.
 // Then on the GPU: the demo's frame, at --scale 1, reads back as
-// tests/gfx/grids/terrain-pixel.txt by default and terrain-none.txt under
-// --style none, and the latter matches the bench's grid. The automatic
-// scale, driven by --frame-ms so no check depends on the runner's speed,
-// holds at 16 ms, lowers at 40 ms, raises at 5 ms and rides out a stall
-// every 7th frame; builds that move it inside the band, step it the wrong
-// way or read the window's mean miss those. A run leaves no arena bytes
-// behind a frame, and a build whose frame keeps a string holds more a draw.
+// tests/gfx/grids/terrain-pixel.txt by default and as the bench's golden under
+// --style none, and the two differ in most cells. The pixel frame's own
+// colours are read too: only the palette's 16 inks, mixed along its rows as
+// the dither mixes them, the golden terrain-inks.txt's set; builds with the
+// dither off, the inks shifted, the snap bypassed or one ink drawn as
+// another miss those. The automatic scale, driven by --frame-ms or the
+// closed-loop --frame-cost so no check depends on the runner's speed, holds
+// at 16 ms, lowers at 40 ms, raises at 5 ms, rides out a stall every 7th
+// frame, settles where a frame's cost meets the period, follows a mid-run
+// slowdown, and never moves past the 960x540 cap; builds that move it inside
+// the band, step it the wrong way or linearly, read the window's mean or drop
+// the cap's clamp miss those. A run leaves no arena bytes behind a frame, and
+// a build whose frame keeps a string holds more a draw.
 // Each check reads the program's printed lines and exit status, never a
 // tool's message. docs/security/gfx.md cites each check by its exact name.
 import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { gfxPrefix } from "./game.js"
-import { matchGrid, readGrid, gridDifference } from "../grid.js"
+import { matchGrid, readGrid, gridDifference, parseGrid, updatingGrids } from "../grid.js"
 
 const DEMOS = path.join("examples", "gfx", "demos")
 const BENCH = path.join("bench", "gfx-terrain")
@@ -56,12 +62,69 @@ const TOLERANCE = 3
 // and a dither, so a scene colour within 3 lands on another ink on another
 // rasteriser: at --time 40 the recorded grid (lavapipe on LLVM 20.1.2) was
 // 10 a channel from llvmpipe on LLVM 21.1.8 and from Metal in CI, which were
-// 9 apart. The --style none frame misses the pixel grid by more than 12 in
-// 125 of its 144 cells, and a check below holds that it misses.
+// 9 apart, a margin of 2 docs/wp89-gfx.md §17 records as a risk. A grid
+// within 12 does not see a small shift of the inks (0.04 moves no cell past
+// 11), so the ink checks below read the frame's colours themselves.
 const PIXEL_TOLERANCE = 12
+
+// The cells over PIXEL_TOLERANCE between the demo's own pixel and --style
+// none frames: 125 of 144 measured on lavapipe, so at least 100 holds that
+// the pixel grid's tolerance still tells the chain's frame from the scene.
+const PIXEL_APART_CELLS = 100
+
+// The pixel run's `inks` line against tests/gfx/grids/terrain-inks.txt: an
+// ink drawn on fewer pixels than this may come and go between rasterisers
+// (at --time 39.5 and 40.2, inks of 144 to 272 pixels fell to 16 to 64), so
+// only inks on at least this many in the golden must be drawn at all, and a
+// run may add no ink on this many that the golden lacks.
+const INK_PIXELS = 100
+const INKS_GOLDEN = path.join(import.meta.dirname, "..", "grids", "terrain-inks.txt")
+
+// The pixel chain's mutants, in chain.ts, each with the ink check it must
+// fail. Against terrain-pixel.txt at 12 (lavapipe): dither off misses by 47
+// in 82 cells and snap bypassed by 36 in 123, but inks shifted 0.04 come
+// within 11 in every cell and ink 9 drawn as ink 10 misses by 13 in 1, which
+// is why the inks are read. The base frame (320x180, --time 40) draws 11
+// inks and changes ink 7460 times along its rows; dither off changes 1208.
+const PIXEL_MUTANTS = [
+  [
+    "its dither off",
+    [["(bayer(vec2<u32>(p.xy)) - 0.5) * u[0].z", "(bayer(vec2<u32>(p.xy)) - 0.5) * u[0].z * 0.0"]],
+    "mixed",
+  ],
+  [
+    "its inks shifted by 0.04",
+    [["      best = PALETTE[i];", "      best = PALETTE[i] + vec3<f32>(0.04, 0.0, -0.04);"]],
+    "palette",
+  ],
+  [
+    "its palette snap bypassed",
+    [["return vec4<f32>(best, 1.0);\n}\n`\n\n// A copy", "return vec4<f32>(c, 1.0);\n}\n`\n\n// A copy"]],
+    "palette",
+  ],
+  [
+    "its ink 9 drawn as ink 10",
+    [
+      [
+        "vec3<f32>(0.27, 0.66, 0.30), vec3<f32>(0.62, 0.85, 0.42)",
+        "vec3<f32>(0.62, 0.85, 0.42), vec3<f32>(0.62, 0.85, 0.42)",
+      ],
+    ],
+    "set",
+  ],
+]
 
 // The hash checks' map and frame: a 256-texel map makes fast.
 const HASH_RUN = ["--side", "256", "--size", "320x180", "--frames", "1", "--time", TIME]
+
+// Three frames, so the bench's held (the arena bytes past its first frame)
+// spans two, and a loop that makes a string each frame: held 32 in the
+// recorded run.
+const HELD_RUN = ["--side", "256", "--size", "320x180", "--frames", "3", "--time", TIME]
+const HELD_MUTANT = [
+  "    if (!drawOne(w, h, time)) {",
+  "    if (!drawOne(w, h, time) || `${f}`.length < 0) {",
+]
 
 // The arena bytes a draw of terrain.ts holds between demoFrame and
 // demoFrameEnd at --size 64x36 --scale 1: the renderer's eight column bands'
@@ -89,32 +152,83 @@ const LOOK_MUTANTS = [
   ["no sun glow", ["255.0 * glow * 0.9", "255.0 * glow * 0.0"]],
 ]
 
-// Each refused before the GPU opens.
+// Each refused before the GPU opens: each bound docs/security/gfx.md lists
+// for --scale (an eighth up to 1), --frame-ms (more than 0 up to 1000),
+// --frame-stall (MS more than 0 up to 1000, EVERY a whole 2 to 1000) and
+// --frame-cost (FULL and LATER more than 0 up to 1000, AT a whole 1 to
+// 100000), on both sides, and each flag with no value.
 const BAD_FLAGS = [
   ["--scale", "0"],
+  ["--scale", "0.1"],
+  ["--scale", "0.124"],
   ["--scale", "2"],
   ["--scale", "NaN"],
   ["--scale"],
   ["--frame-ms", "0"],
   ["--frame-ms", "1001"],
   ["--frame-ms", "NaN"],
+  ["--frame-ms"],
   ["--frame-stall", "5"],
   ["--frame-stall", "5/1"],
   ["--frame-stall", "5/2.5"],
   ["--frame-stall", "0/7"],
+  ["--frame-stall", "1001/7"],
+  ["--frame-stall", "5/1001"],
+  ["--frame-stall"],
+  ["--frame-cost", "0"],
+  ["--frame-cost", "1001"],
+  ["--frame-cost", "40/60"],
+  ["--frame-cost", "40/0/80"],
+  ["--frame-cost", "40/100001/80"],
+  ["--frame-cost", "40/1.5/80"],
+  ["--frame-cost", "40/60/0"],
+  ["--frame-cost", "40/60/1001"],
+  ["--frame-cost"],
 ]
 
-// The automatic scale's runs: 120 frames, each timed at --frame-ms, against
-// the 60 Hz period an offscreen run assumes. The scale starts at 32 64ths.
+// The automatic scale's runs, against the 60 Hz period a synthetic run
+// assumes; the scale starts at 32 64ths and the output's last line is
+// `scale S, least L, moves M`, M the times it changed. --frame-ms times every
+// frame alike; --frame-cost closes the loop, a frame costing FULL ms times
+// the share squared (its pixels), LATER from frame AT on: a smooth scale
+// settles in a move or two and does not hunt.
 const AUTO_RUN = ["--offscreen", "--size", "64x36", "--frames", "120", "--bench", "0"]
+const CAP_RUN = ["--offscreen", "--size", "1920x1080", "--frames", "40", "--bench", "0", "--style", "none"]
 const AUTO_CASES = [
-  ["16 ms frames hold the scale at 32 64ths", ["--frame-ms", "16"], { scale: 32, least: 32 }],
-  ["40 ms frames lower the scale to 8 64ths", ["--frame-ms", "40"], { scale: 8, least: 8 }],
-  ["5 ms frames raise the scale to 63 64ths", ["--frame-ms", "5"], { scale: 63, least: 32 }],
+  [
+    "16 ms frames hold the scale at 32 64ths",
+    [...AUTO_RUN, "--frame-ms", "16"],
+    { scale: 32, least: 32, moves: 0 },
+  ],
+  [
+    "40 ms frames lower the scale to 8 64ths",
+    [...AUTO_RUN, "--frame-ms", "40"],
+    { scale: 8, least: 8, moves: 3 },
+  ],
+  [
+    "5 ms frames raise the scale to 63 64ths",
+    [...AUTO_RUN, "--frame-ms", "5"],
+    { scale: 63, least: 32, moves: 2 },
+  ],
   [
     "5 ms frames with a 200 ms stall every 7th raise the scale to 64 64ths and never lower it",
-    ["--frame-ms", "5", "--frame-stall", "200/7"],
-    { scale: 64, least: 32 },
+    [...AUTO_RUN, "--frame-ms", "5", "--frame-stall", "200/7"],
+    { scale: 64, least: 32, moves: 3 },
+  ],
+  [
+    "a frame costing 40 ms a full share settles at 38 64ths in one move",
+    [...AUTO_RUN, "--frame-cost", "40"],
+    { scale: 38, least: 32, moves: 1 },
+  ],
+  [
+    "a frame costing 40 ms a full share, slowing to 80 at frame 60, settles at 27 64ths in two moves",
+    [...AUTO_RUN, "--frame-cost", "40/60/80"],
+    { scale: 27, least: 27, moves: 2 },
+  ],
+  [
+    "1920x1080 frames of 10 ms hold the scale at the 960x540 cap's 32 64ths and never move it",
+    [...CAP_RUN, "--frame-ms", "10"],
+    { scale: 32, least: 32, moves: 0 },
   ],
 ]
 
@@ -142,6 +256,27 @@ const AUTO_MUTANTS = [
     "a window read by its mean",
     ["const typical: f64 = windowMedian(toI32(measured))", "const typical: f64 = sum / measured"],
     3,
+  ],
+  // Linear in the time, not its square root: it overshoots and hunts (45
+  // 64ths in 5 moves, and 23 in 6 after the slowdown).
+  [
+    "a scale stepped linearly",
+    ["Math.sqrt((periodMs * AUTO_AIM) / frameMs)", "((periodMs * AUTO_AIM) / frameMs)"],
+    4,
+  ],
+  [
+    "a scale stepped linearly",
+    ["Math.sqrt((periodMs * AUTO_AIM) / frameMs)", "((periodMs * AUTO_AIM) / frameMs)"],
+    5,
+  ],
+  // No clamp to the cap's share: the scale wanders where it changes nothing.
+  [
+    "no clamp to the cap's share",
+    [
+      "const next: f64 = Math.min(autoScale(STATE[SCALE], typical, 1000.0 / hz), top)",
+      "const next: f64 = autoScale(STATE[SCALE], typical, 1000.0 / hz)",
+    ],
+    6,
   ],
 ]
 
@@ -175,14 +310,18 @@ const mutate = (root, dir, name, edits) => {
 
 /**
  * bench/gfx-terrain/main.ts copied to `dir`, importing the terrain-sim.ts
- * beside it there, linked to `exe`: the build's result, or null when the
- * import's text is not in main.ts exactly once.
+ * beside it there, with `edit` ([from, to]) made to it when given, linked to
+ * `exe`: the build's result, or null when the import's or the edit's text is
+ * not in main.ts exactly once.
  */
-const linkBenchIn = (nish, root, dir, exe) => {
+const linkBenchIn = (nish, root, dir, exe, edit = null) => {
   const from = "../../examples/gfx/demos/terrain-sim.ts"
-  const text = fs.readFileSync(path.join(root, BENCH, "main.ts"), "utf8")
-  if (text.split(from).length !== 2) {
+  let text = fs.readFileSync(path.join(root, BENCH, "main.ts"), "utf8")
+  if (text.split(from).length !== 2 || (edit !== null && text.split(edit[0]).length !== 2)) {
     return null
+  }
+  if (edit !== null) {
+    text = text.replace(edit[0], edit[1])
   }
   const main = path.join(dir, "bench-main.ts")
   fs.writeFileSync(main, text.replace(from, "./terrain-sim.ts"))
@@ -220,17 +359,107 @@ const benchOf = (ran) => {
   }
 }
 
-/** The grid the run printed after its --bench line. */
+/** The grid the run printed after its --bench line, up to its `inks` line. */
 const gridOfRun = (ran) => {
   const lines = (ran.stdout ?? "").split("\n")
   const at = lines.findIndex((l) => l.startsWith("{"))
-  return at < 0 ? "" : lines.slice(at + 1).join("\n")
+  return at < 0
+    ? ""
+    : lines
+        .slice(at + 1)
+        .filter((l) => !l.startsWith("inks "))
+        .join("\n")
 }
 
-/** The `scale S, least L` line's two 64ths, or null. */
+/** The `scale S, least L, moves M` line's three counts, or null. */
 const scaleOf = (ran) => {
-  const m = (ran?.stdout ?? "").match(/^scale (\d+), least (\d+)$/m)
-  return m ? { scale: Number(m[1]), least: Number(m[2]) } : null
+  const m = (ran?.stdout ?? "").match(/^scale (\d+), least (\d+), moves (\d+)$/m)
+  return m ? { scale: Number(m[1]), least: Number(m[2]), moves: Number(m[3]) } : null
+}
+
+/** How many cells of two equal-shaped grids differ by more than `tolerance` in a channel. */
+const cellsApart = (want, got, tolerance) => {
+  const a = parseGrid(want)
+  const b = parseGrid(got)
+  let n = 0
+  for (const [r, row] of a.entries()) {
+    for (const [c, x] of row.entries()) {
+      const y = b[r]?.[c]
+      n += x === null || !y || x.some((v, i) => !(Math.abs(v - y[i]) <= tolerance)) ? 1 : 0
+    }
+  }
+  return n
+}
+
+/** An `inks rrggbb:N ... other:N mixed:N` line parsed: its inks, other and mixed, or null. */
+const inksOfLine = (line) => {
+  if (!line?.startsWith("inks ")) {
+    return null
+  }
+  const inks = new Map()
+  let other = null
+  let mixed = null
+  for (const token of line.trim().split(" ").slice(1)) {
+    const [key, count] = token.split(":")
+    if (key === "other") {
+      other = Number(count)
+    } else if (key === "mixed") {
+      mixed = Number(count)
+    } else if (/^[0-9a-f]{6}$/.test(key)) {
+      inks.set(key, Number(count))
+    }
+  }
+  return other === null || mixed === null ? null : { inks, other, mixed }
+}
+
+/** The run's `inks` line parsed, or null. */
+const inksOf = (ran) => inksOfLine((ran?.stdout ?? "").split("\n").find((l) => l.startsWith("inks ")))
+
+/** chain.ts's PIXEL_WGSL palette, each ink as 0..255 RGB. */
+const paletteOf = (root) => {
+  const text = fs.readFileSync(path.join(root, DEMOS, "chain.ts"), "utf8")
+  const from = text.indexOf("const PALETTE")
+  const body = from < 0 ? "" : text.slice(from, text.indexOf(");", from))
+  return [...body.matchAll(/vec3<f32>\(([\d.]+), ([\d.]+), ([\d.]+)\)/g)].map((m) =>
+    [1, 2, 3].map((i) => Math.round(255 * Number(m[i])))
+  )
+}
+
+/**
+ * The pixel run's inks against the palette and the golden: what the first of
+ * "palette" (every pixel one of the 16 inks within 1), "mixed" (its ink
+ * changes along its rows within half to twice the golden's) and "set" (the
+ * golden's inks of INK_PIXELS or more drawn, and no new one that many) it
+ * fails, each null when it holds.
+ */
+const inkVerdicts = (got, palette, golden) => {
+  if (got === null || golden === null) {
+    const why = got === null ? "no inks line" : "no golden inks"
+    return { palette: why, mixed: why, set: why }
+  }
+  const off = [...got.inks.keys()].filter((key) => {
+    const rgb = [0, 2, 4].map((i) => Number.parseInt(key.slice(i, i + 2), 16))
+    return !palette.some((ink) => ink.every((v, i) => Math.abs(v - rgb[i]) <= 1))
+  })
+  const missing = [...golden.inks].filter(([key, n]) => n >= INK_PIXELS && !got.inks.has(key)).map(([k]) => k)
+  const added = [...got.inks].filter(([key, n]) => n >= INK_PIXELS && !golden.inks.has(key)).map(([k]) => k)
+  let onPalette = null
+  if (palette.length !== 16) {
+    onPalette = `${palette.length} inks read from chain.ts`
+  } else if (got.other !== 0 || off.length > 0) {
+    onPalette = `other ${got.other}, off the palette: ${off.join(" ")}`
+  }
+  return {
+    palette: onPalette,
+    mixed:
+      got.mixed >= golden.mixed / 2 && got.mixed <= golden.mixed * 2
+        ? null
+        : `mixed ${got.mixed}, the golden's ${golden.mixed}`,
+    set:
+      missing.length > 0 || added.length > 0
+        ? `missing ${missing.join(" ")}, added ${added.join(" ")}`
+        : null,
+  }
 }
 
 /**
@@ -281,6 +510,31 @@ const renderChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     "gfx: bench/gfx-terrain/main.ts draws a 256-texel map at 320x180 to the same hash on one thread and on three (NISH_NUM_THREADS)",
     reference !== null && reference.side === "256" && threeGot !== null && threeGot.hash === reference.hash,
     `${shown(one ?? benchBuilt)}\n${shown(three ?? benchBuilt)}`
+  )
+
+  // The bench's frames leave nothing in the arena past the first.
+  const heldOf = (ran) => {
+    const m = (ran?.stdout ?? "").match(/^terrain side \d+ size \S+ frames (\d+)\b.*\bheld (\S+)$/m)
+    return m ? { frames: Number(m[1]), held: Number(m[2]) } : null
+  }
+  const heldRan = benchBuilt.status === 0 ? run(benchExe, HELD_RUN) : null
+  const held = heldOf(heldRan)
+  check(
+    "gfx: bench/gfx-terrain/main.ts holds 0 arena bytes past its first frame over 3 frames of a 256-texel map at 320x180 (held)",
+    held !== null && held.frames === 3 && held.held === 0,
+    shown(heldRan ?? benchBuilt)
+  )
+  const heldDir = path.join(buildDir, "terrain-bench-held")
+  mutate(root, heldDir, "terrain-sim.ts", [])
+  const heldExe = path.join(buildDir, "terrain-bench-held-exe")
+  const heldBuilt = linkBenchIn(nish, root, heldDir, heldExe, HELD_MUTANT)
+  const heldMutant = heldBuilt?.status === 0 ? heldOf(run(heldExe, HELD_RUN)) : null
+  check(
+    "gfx: bench/gfx-terrain/main.ts with a string made each frame holds more than 0 arena bytes past its first frame over 3 frames (held)",
+    heldMutant !== null && heldMutant.held > 0,
+    heldBuilt === null
+      ? "the held mutation's text is not in bench/gfx-terrain/main.ts exactly once"
+      : `${JSON.stringify(heldMutant)}\n${shown(heldBuilt)}`
   )
 
   // The C twin, built as bench/gfx-terrain/run.mjs builds it, answers the
@@ -357,13 +611,13 @@ export default (harness) => {
   if (built.status !== 0) {
     return
   }
-  // A malformed --scale, --frame-ms or --frame-stall is refused before the GPU opens.
+  // A malformed --scale, --frame-ms, --frame-stall or --frame-cost is refused before the GPU opens.
   const refusals = BAD_FLAGS.map((argv) => [argv, spawnSync(exe, argv, { encoding: "utf8", timeout: 60000 })])
   const accepted = refusals.filter(
     ([, ran]) => !(ran.status === 2 && ran.stdout === "" && ran.stderr.trim().split("\n").length === 1)
   )
   check(
-    "gfx: a malformed --scale, --frame-ms or --frame-stall value of examples/gfx/demos/terrain.ts (0, past its top, NaN, missing, a stall with no slash, a fraction or 1 for EVERY) exits 2 with one line on stderr and nothing on stdout",
+    "gfx: a malformed --scale, --frame-ms, --frame-stall or --frame-cost value of examples/gfx/demos/terrain.ts (below its least or past its top on each side, NaN, missing, too few parts or a fraction for a count) exits 2 with one line on stderr and nothing on stdout",
     accepted.length === 0,
     accepted.map(([argv, ran]) => `${argv.join(" ")}: ${shown(ran)}`).join("\n")
   )
@@ -389,9 +643,11 @@ export default (harness) => {
   const plain = run(exe, [...RUN, "--style", "none"])
   const plainBench = benchOf(plain)
   const plainGrid = plain.status === 0 && plainBench?.style === "none" ? gridOfRun(plain) : null
-  const plainDiffers = plainGrid === null ? "not run" : matchGrid("terrain-none", plainGrid, TOLERANCE)
+  const benchWant = readGrid("terrain-bench")
+  const plainDiffers =
+    plainGrid === null || benchWant === null ? "not run" : gridDifference(benchWant, plainGrid, TOLERANCE)
   check(
-    `gfx: examples/gfx/demos/terrain.ts --style none at 320x180, --scale 1 and --time ${TIME} reads back as tests/gfx/grids/terrain-none.txt`,
+    `gfx: examples/gfx/demos/terrain.ts --style none at 320x180, --scale 1 and --time ${TIME} reads back as tests/gfx/grids/terrain-bench.txt`,
     plainDiffers === null,
     `${plainDiffers}\n${shown(plain)}`
   )
@@ -402,43 +658,83 @@ export default (harness) => {
     sameDiffers === null,
     `${sameDiffers}\n${shown(plain)}`
   )
-  const pixelWant = readGrid("terrain-pixel")
+  const pixelGrid = first.status === 0 ? gridOfRun(first) : null
+  const apart =
+    pixelGrid !== null && plainGrid !== null ? cellsApart(pixelGrid, plainGrid, PIXEL_TOLERANCE) : 0
   check(
-    `gfx: examples/gfx/demos/terrain.ts --style none misses tests/gfx/grids/terrain-pixel.txt within its ${PIXEL_TOLERANCE}, so that tolerance still sees the style chain`,
-    plainGrid !== null &&
-      pixelWant !== null &&
-      gridDifference(pixelWant, plainGrid, PIXEL_TOLERANCE) !== null,
-    shown(plain)
+    `gfx: examples/gfx/demos/terrain.ts's pixel and --style none frames at --time ${TIME} differ by more than ${PIXEL_TOLERANCE} in at least ${PIXEL_APART_CELLS} of 144 cells, so that tolerance still sees the style chain`,
+    apart >= PIXEL_APART_CELLS,
+    `${apart} cells apart\n${shown(first)}\n${shown(plain)}`
   )
 
-  // The automatic scale, by --frame-ms, and its mutants.
-  const autoRuns = AUTO_CASES.map(([, flags]) => run(exe, [...AUTO_RUN, ...flags]))
-  AUTO_CASES.forEach(([name, flags, wantScale], n) => {
-    const ran = autoRuns[n]
-    const got = ran.status === 0 ? scaleOf(ran) : null
+  // The pixel frame's inks: only the palette's, its dither's mix, and the
+  // golden's set. UPDATE_GFX_GRIDS=1 rewrites the golden from this run.
+  const palette = paletteOf(root)
+  const firstInks = inksOf(first)
+  if (updatingGrids() && firstInks !== null) {
+    const line = (first.stdout ?? "").split("\n").find((l) => l.startsWith("inks "))
+    if (!fs.existsSync(INKS_GOLDEN) || fs.readFileSync(INKS_GOLDEN, "utf8").trim() !== line.trim()) {
+      fs.writeFileSync(INKS_GOLDEN, `${line.trim()}\n`)
+    }
+  }
+  const goldenInks = fs.existsSync(INKS_GOLDEN)
+    ? inksOfLine(fs.readFileSync(INKS_GOLDEN, "utf8").trim())
+    : null
+  const verdicts = inkVerdicts(firstInks, palette, goldenInks)
+  const INK_CHECKS = {
+    palette: "draws only chain.ts's 16 inks, each within 1 a channel, and no other colour",
+    mixed: "changes ink along its rows within half to twice as often as tests/gfx/grids/terrain-inks.txt",
+    set: `draws every ink of tests/gfx/grids/terrain-inks.txt on ${INK_PIXELS} pixels or more, and no other on that many`,
+  }
+  for (const [part, what] of Object.entries(INK_CHECKS)) {
     check(
-      `gfx: examples/gfx/demos/terrain.ts --frame-ms: ${name} over 120 frames (${flags.join(" ")}), allocating nothing a frame`,
-      got !== null &&
-        got.scale === wantScale.scale &&
-        got.least === wantScale.least &&
-        benchOf(ran)?.allocsPerFrame === 0,
-      shown(ran)
+      `gfx: examples/gfx/demos/terrain.ts at 320x180, --scale 1 and --time ${TIME} ${what}`,
+      verdicts[part] === null,
+      `${verdicts[part]}\n${shown(first)}`
+    )
+  }
+  PIXEL_MUTANTS.forEach(([what, edits, part], n) => {
+    const dir = path.join(buildDir, `terrain-pixel-${n}`)
+    const applied = mutate(root, dir, "chain.ts", edits)
+    const mutantExe = path.join(buildDir, `terrain-pixel-${n}-exe`)
+    const mutantBuilt = applied ? link(nish, root, prefix, path.join(dir, "terrain.ts"), mutantExe) : null
+    const ran = mutantBuilt?.status === 0 ? run(mutantExe, RUN) : null
+    const got = ran?.status === 0 ? inkVerdicts(inksOf(ran), palette, goldenInks) : null
+    check(
+      `gfx: examples/gfx/demos/terrain.ts with chain.ts built with ${what} fails "${INK_CHECKS[part]}"`,
+      got !== null && goldenInks !== null && got[part] !== null,
+      applied
+        ? `${got?.[part]}\n${shown(ran ?? mutantBuilt)}`
+        : `the mutation for ${what} is not in chain.ts exactly once`
     )
   })
-  AUTO_MUTANTS.forEach(([what, edit, against], n) => {
-    const [name, flags, wantScale] = AUTO_CASES[against]
+
+  // The automatic scale, by --frame-ms and --frame-cost, and its mutants.
+  const sameScale = (got, want) =>
+    got !== null && got.scale === want.scale && got.least === want.least && got.moves === want.moves
+  for (const [name, args, wantScale] of AUTO_CASES) {
+    const ran = run(exe, args)
+    const got = ran.status === 0 ? scaleOf(ran) : null
+    check(
+      `gfx: examples/gfx/demos/terrain.ts's automatic scale: ${name} (${args.slice(1).join(" ")}), allocating nothing a frame`,
+      sameScale(got, wantScale) && benchOf(ran)?.allocsPerFrame === 0,
+      shown(ran)
+    )
+  }
+  for (const [n, [what, edit, against]] of AUTO_MUTANTS.entries()) {
+    const [name, args, wantScale] = AUTO_CASES[against]
     const dir = path.join(buildDir, `terrain-auto-${n}`)
     const applied = mutate(root, dir, "terrain.ts", [edit])
     const mutantExe = path.join(buildDir, `terrain-auto-${n}-exe`)
     const mutantBuilt = applied ? link(nish, root, prefix, path.join(dir, "terrain.ts"), mutantExe) : null
-    const ran = mutantBuilt?.status === 0 ? run(mutantExe, [...AUTO_RUN, ...flags]) : null
+    const ran = mutantBuilt?.status === 0 ? run(mutantExe, args) : null
     const got = ran?.status === 0 ? scaleOf(ran) : null
     check(
-      `gfx: examples/gfx/demos/terrain.ts built with ${what} fails "${name}" (${flags.join(" ")})`,
-      got !== null && (got.scale !== wantScale.scale || got.least !== wantScale.least),
+      `gfx: examples/gfx/demos/terrain.ts built with ${what} fails "${name}" (${args.slice(1).join(" ")})`,
+      got !== null && !sameScale(got, wantScale),
       applied ? shown(ran ?? mutantBuilt) : `the mutation for ${what} is not in terrain.ts exactly once`
     )
-  })
+  }
 
   // A run allocates nothing a frame, and a draw holds only its bands' answers,
   // its batch and its camera.

@@ -40,9 +40,14 @@ const counts = [
     flag("--threads", `1,2,4,${cores}`)
       .split(",")
       .map(Number)
-      .filter((n) => n >= 1)
+      .filter((n) => Number.isInteger(n) && n >= 1 && n <= cores)
   ),
 ].sort((a, b) => a - b)
+// A count past the host's cores runs no more threads than it has, so it is
+// dropped and each column names the threads it ran on.
+if (counts.length === 0) {
+  counts.push(cores)
+}
 const compiler = flag("--compiler", path.join(root, "build", "nish"))
 const cc = process.env.CC || "clang"
 
