@@ -523,7 +523,9 @@ its `cause` is the `HttpClientFault` the failing step recorded, now exported
 and itself an `Error` whose `message` is the sentence without the code's
 name. Before, the fault's code and sentence were folded into one string and
 the fault was dropped. `message` is the same text `text` held, and `text`
-stays, equal to it, so a caller's log line does not change; the redaction
+stays, set to it by the constructor, so a caller's log line does not change.
+`text` is still assignable, as it was, so a caller that writes it can make
+the two differ; nothing in std writes it after the constructor; the redaction
 of HF-8 applies to the fault's sentence before either is built, so the
 cause carries nothing the message did not. A caller that wraps the error in
 a `Failure` reaches both links with `findCause`, and `errorChain` prints

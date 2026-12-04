@@ -572,10 +572,11 @@ Moving fields to make room for the `Error` prefix, or turning a string error int
 
 - `HttpClientFault` is exported, implements `Error` (its `text` is now `message`), and is `FetchError`'s cause. `FetchError` keeps `text` as an alias of `message` so existing readers still compile; `FetchSyncClient.errorText` stays, since it is the sync client's own out-parameter, not a `Result`.
 - `SqliteError`, `PgError` and `ShmError` implement `Error` with a null `cause`: the SQLite code, the server's response and the errno are where each failure starts. Every existing field keeps its type and mutability.
-- bcrypt's lane parse error at the old 2090 is no longer rebuilt from the parser's text: the parsers answer the bare reason and each caller prefixes it once. The 374 parse error and temporal 1961 have no underlying failure, so they get no cause.
+- bcrypt's parse errors are built once, where they are found: `bcryptParse` and `bcryptParseHash` take the lane and answer `bcryptWhy(lane, reason)`, and every caller passes the `Err` up whole, so neither the old 915 nor the old 2090 reads a narrowed error into a template. The text is unchanged and there is no cause. The 374 parse error and temporal 1961 have no underlying failure, so they get no cause.
+- `sqlite.ts` `reopenCursor` reads the close's code out before building its `SqliteError`, so all three std hits in S0's guard inventory (bcrypt 2090, sqlite 456, term-pixels 371) are guard-clean; term-pixels' was already a pass-through.
 - regex compile errors and `handler.ts` stay strings: the message and byte offset are the whole failure.
 - term-io's raw-mode refusal now carries the runtime's errno; no test reaches it (recorded in `docs/security/term.md`).
-- One `tests/link/std_*_cause` case per changed module (fetch, sqlite, shm, postgres, bcrypt, term-pixels) shows `findCause` or `errorChain` reaching the std error.
+- One `tests/link/std_*_cause` case per changed module: fetch, sqlite, shm and postgres show `findCause` or `errorChain` reaching the std error; bcrypt and term-pixels have no cause, so theirs pin the message text, and their records say "Untested until S6" for the shape.
 
 ## WP67 S6 — the guard against a dropped cause
 

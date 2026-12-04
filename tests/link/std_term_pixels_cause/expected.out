@@ -1,3 +1,2 @@
 tryFramebuffer: a negative size, -1 × 4
-Error: no canvas
-Error: tryFramebuffer: a negative size, -1 × 4
+tryFramebuffer: 65536 × 65536 is more than 2^31 - 1 pixels

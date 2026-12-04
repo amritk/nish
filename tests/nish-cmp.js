@@ -1577,10 +1577,8 @@ const stdErrorCauses = () =>
   )
     .concat(
       [
-        "tests/link/std_bcrypt_cause/main.ts",
         "tests/link/std_fetch_cause/main.ts",
         "tests/link/std_postgres_cause/main.ts",
-        "tests/link/std_term_pixels_cause/main.ts",
       ].map((program) => ({
         program,
         file: "exit",
@@ -1588,6 +1586,14 @@ const stdErrorCauses = () =>
         why: "the program reads a std error's chain with `errorChain` or `findCause`, names the newly exported `HttpClientFault`, or uses `PgError` as a cause, which this release allows, so the reference refuses it",
       }))
     )
+    .concat([
+      {
+        program: "tests/link/std_term_pixels_cause/main.ts",
+        file: "term-pixels.ll",
+        changelog: "break-web builds without --allow-panics",
+        why: "std/term-pixels.ts's Framebuffer constructor and resize floor their array length with a test the prover reads, so the length check and its panic block leave term-pixels.ll, as in std_term_pixels_try",
+      },
+    ])
 
 /** The changelog words of WP67 S2, the class tag, context, timestamp and chain queries. */
 const FAILURE_QUERIES = "the class tag, context, timestamp and chain queries"

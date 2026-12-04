@@ -503,10 +503,11 @@ function Database.reopenCursor(this: Database, cur: Cursor, name: string, column
   stackSites=1 stackLocals=1
   local +0:11 closed: Result<void, i32> (const)
   callee +0:20 Cursor.close -> @nish.Cursor.close
-  callee +2:18 Database.error -> @nish.Database.error
-  local +4:11 h: Result<i32, SqliteError> (const)
-  callee +4:15 Database.cursorHandle -> @nish.Database.cursorHandle
-  callee +8:5 Cursor.rebind -> @nish.Cursor.rebind
+  local +1:11 code: i32 (const)
+  callee +3:18 Database.error -> @nish.Database.error
+  local +5:11 h: Result<i32, SqliteError> (const)
+  callee +5:15 Database.cursorHandle -> @nish.Database.cursorHandle
+  callee +9:5 Cursor.rebind -> @nish.Cursor.rebind
 function Database.prepare(this: Database, sql: string): Result<Statement, SqliteError> -> @nish.Database.prepare [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nishsqlite_prepare

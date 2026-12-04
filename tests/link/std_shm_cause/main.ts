@@ -18,6 +18,9 @@ export const main = (): i32 => {
     return 2
   }
   console.log(`${e.name} ${e.code === SHM_INVALID} ${e.cause === null}`)
-  console.log(errorChain(f).length)
+  const lines = errorChain(f)
+  for (let i = 0; i < lines.length; i++) {
+    console.log(lines[i])
+  }
   return 0
 }

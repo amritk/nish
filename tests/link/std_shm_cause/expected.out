@@ -1,2 +1,3 @@
 ShmError true true
-2
+MAP: no shared ring (tests/link/std_shm_cause/main.ts:15:13)
+ShmError: Invalid argument

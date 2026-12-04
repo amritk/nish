@@ -1412,16 +1412,26 @@ The parallel `-c` steps interleave their output. Running
 `opt -passes='lto-pre-link<O3>' -print-changed -filter-print-funcs=nish.bcryptBody`
 on the emitted `.ll` gives the pass-by-pass trace in one stream.
 
-## WP67 S5: a lane's parse error is prefixed once
+## WP67 S5: a parse error is built once, where it is found
 
-`bcryptVerifyN` answered a malformed lane by folding the parser's string
-into a second one (`bcrypt: lane 2: ` around `bcryptParseHash`'s text, its
-own `bcrypt: ` cut off first). `bcryptParse` and `bcryptParseHash` now
-answer the bare reason, and each caller adds its prefix once: `bcryptVerify`
-adds `"bcrypt: "` and `bcryptVerifyN` adds `` `bcrypt: lane ${k}: ` ``. The text is byte for byte what it was,
-so the lane rows of `tests/link/crypto_bcrypt_width` still hold;
-`tests/link/std_bcrypt_cause` ("link/std_bcrypt_cause: exits with 0 and stdout matches expected.out") keeps the lane's
-error as a cause under the caller's and prints the chain.
+`bcryptVerifyN` answered a malformed lane by rebuilding the parser's string
+inside the branch that saw the `Err` (`bcrypt: lane 2: ` around
+`bcryptParseHash`'s text, its own `bcrypt: ` cut off first). That is the
+shape WP67 S6's guard refuses: a narrowed `Err` read into a new string.
+`bcryptParse` and `bcryptParseHash` now take the lane (-1 for
+`bcryptVerify`) and build the whole message where they find the problem,
+through `bcryptWhy`, only on the error path; `bcryptVerify` and
+`bcryptVerifyN` pass that `Err` up as it is. A parse error is where the
+failure starts, so there is no lower error to keep and it gets no cause.
+
+The text is byte for byte what it was, so no run tells the old shape from
+the new: the lane messages are pinned by `tests/link/crypto_bcrypt_width`
+("a short hash in lane 2 is an Err naming it", "a bad salt character in
+lane 4 is an Err naming it") and `tests/link/std_bcrypt_cause` ("link/std_bcrypt_cause: exits with 0 and stdout matches expected.out"), which
+also pins a reason found inside `bcryptParse` for `bcryptVerify` and for a
+lane, so a caller that prefixed the message again fails it. **Untested
+until S6:** that the branch keeps the error rather than rebuilding it is
+checked only by S6's guard, which refuses the old shape.
 
 `bcryptHash`'s refusal of a salt the encoder cannot read stays a sentence of
 its own: the encoder answers null with no detail, so there is no lower error
