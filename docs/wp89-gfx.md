@@ -995,8 +995,8 @@ every boid.
 - **The readings.** Speed above the flock's floor (`SWARM_VMIN`), as the
   square root of its share of `SPEED_SPAN`, stretches a boid (up to twice
   as long, a third thinner) and inks it toward a deep blue. Every third
-  fast boid trails a streak behind it, drawn before its body, so streaks
-  take at most 4096 of the cap's 16384 beside 12288 bodies. A 32 by 32
+  drawn boid trails a streak behind it when it is fast, drawn before its
+  body, so streaks take at most 4096 of the cap's 16384 beside 12288 bodies. A 32 by 32
   density grid, counted each frame from the drawn boids into module
   storage, fades a boid in a cell under twice the mean toward the paper.
   The camera covers the frame: the world square fills its longer side. The drawn
@@ -1042,7 +1042,7 @@ Open items:
 
 - **A streak for every boid.** The cap of 16384 sprites a batch leaves
   room for one streak to three bodies. Once S15a's instancing lifts the
-  cap, every fast boid trails one and every boid is drawn.
+  cap, every fast boid can trail one and every boid can be drawn.
 - **The density grid's cost.** It is counted on the calling thread from
   the drawn sample, 12288 boids a frame; at 100000 drawn it would want the
   step's parallel pass.

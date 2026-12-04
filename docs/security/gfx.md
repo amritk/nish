@@ -642,7 +642,9 @@ tests/gfx/grids/swarm-riso.txt" its mutation. "gfx:
 examples/gfx/demos/swarm.ts with its speed tint pinned to the heading's ink
 misses tests/gfx/grids/swarm-riso.txt", "… with its speed stretch pinned to
 the rest size …", "… with no streaks …" and "… with every density cell read
-as crowded …" each fail when one of the picture's four readings is removed.
+as crowded …" each fail when one of the picture's four readings is removed,
+and "… with its camera fitting the world inside the frame …" when its cover
+camera is.
 
 `tests/gfx/checks/perf.js` and `tests/gfx/checks/bench.js` add the checks
 the [performance layer](#nishgfxs-performance-layer-s9) section names: `gfx:

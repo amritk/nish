@@ -9,9 +9,9 @@
 // turned to its heading and tinted by it among three spot inks. A boid
 // faster than the flock's floor speed is stretched and inked over toward a
 // deep blue, so a surge through the flock reads as a dark streaking wave.
-// Every third fast boid trails a streak, as long as its speed, and a boid
-// in a sparse cell of a 32 by 32 density grid fades toward the paper, so
-// the crowd reads darker than its edges. The camera covers the frame: the
+// Every third drawn boid trails a streak, as long as its speed, when it is
+// moving fast, and a boid in a sparse cell of a 32 by 32 density grid
+// fades toward the paper, so the crowd reads darker than its edges. The camera covers the frame: the
 // world square fills its longer side. The batch holds GFX_MAX_SPRITES
 // sprites at most, so a frame draws min(count, BODY_MAX) boids spread
 // evenly over the ids, the same boids every frame, and the streaks take

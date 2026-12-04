@@ -504,9 +504,9 @@ of every boid's place and velocity, then the boids a frame drew. A
 `min(count, 12288)` boids, spread evenly over the flock, in one instanced
 draw, and none under `--no-draw`; the step moves them all. The HUD shows the
 same count as `DRAWN D OF N`. A boid faster than the flock's floor speed is
-stretched and inked toward deep blue, every third fast boid trails a streak
-from the rest of the cap, and a boid in a sparse part of the world fades
-toward the paper. The camera covers the window: the world fills its longer
+stretched and inked toward deep blue, every third drawn boid trails a streak
+from the rest of the cap when it is moving fast, and a boid in a sparse part
+of the world fades toward the paper. The camera covers the window: the world fills its longer
 side.
 
 ```sh

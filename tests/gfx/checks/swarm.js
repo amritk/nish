@@ -3,9 +3,9 @@
 // The demo is drawn natively offscreen at 320x180 at a fixed --time, and its
 // readback, averaged into a 16 by 9 grid that the program prints with --grid,
 // is matched against tests/gfx/grids/swarm-riso.txt; a build with one ink
-// changed must miss it, and so must one with any of the frame's four
-// readings of the flock taken out: the speed tint, the speed stretch, the
-// streaks and the density fade. The hash the demo prints after the run must equal
+// changed must miss it, and so must one with the cover camera or any of
+// the frame's four readings of the flock taken out: the speed tint, the
+// speed stretch, the streaks and the density fade. The hash the demo prints after the run must equal
 // the one bench/gfx-swarm/main.ts prints for the same count and steps, a
 // lane at a time on one thread, in every one of the demo's four step modes.
 // Before any of that, with no GPU: the bench answers that hash in all four
@@ -99,9 +99,17 @@ const BAD_FLAGS = [
 const INK_MUTANT = ["    case 0:\n      return 1.0\n", "    case 0:\n      return 0.1\n"]
 
 // Each of the frame's readings of the flock taken out, one at a time: the
+// camera fitting the world inside the frame instead of covering it, the
 // tint pinned to the heading's ink, the cut-out pinned to its rest size, no
 // streak drawn, and every cell read as crowded.
 const READING_MUTANTS = [
+  [
+    "its camera fitting the world inside the frame",
+    [
+      "  camera.zoom = side > 0.0 ? Math.max(w, h) / side : 1.0\n",
+      "  camera.zoom = side > 0.0 ? Math.min(w, h) / side : 1.0\n",
+    ],
+  ],
   [
     "its speed tint pinned to the heading's ink",
     ["      const over: f64 = fast * FAST_INK\n", "      const over: f64 = fast * 0.0\n"],
