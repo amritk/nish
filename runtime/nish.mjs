@@ -181,6 +181,7 @@ provide("NET_TCP_QUICKACK", 2);
 provide("NET_SO_KEEPALIVE", 3);
 provide("NET_SO_SNDBUF", 4);
 provide("NET_SO_RCVBUF", 5);
+provide("NET_RING_RESERVE", 6);
 provide("NET_UNIX_UNLINK_STALE", 1);
 provide("NET_UNIX_STREAM", 1);
 provide("NET_UNIX_SEQPACKET", 2);

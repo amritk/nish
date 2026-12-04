@@ -2062,14 +2062,16 @@ one of the `NET_*` ids below; any other is -22.
 
 <scalar-field name="value" type="i32" required>
 
-the option's value: 0 or 1 for the switches, a byte count for the buffer sizes.
+the option's value: 0 or 1 for the switches, a byte count for the buffer sizes,
+  a connection count for `NET_RING_RESERVE`.
 
 </scalar-field>
 
 <scalar-field name="returns" type="i32">
 
 0, or a negative errno (-9 a closed descriptor, -88 not a socket, -95 for
-  `NET_TCP_QUICKACK` off Linux).
+  `NET_TCP_QUICKACK` off Linux; for `NET_RING_RESERVE`, -28 past the set's rings and -95 for a
+  descriptor that is not a ring listener).
 
 </scalar-field>
 
@@ -5713,6 +5715,25 @@ each ring once a pass, so fewer, wider rings cost it less; each slot costs about
 ring up front, about 7 MB for a ring of 65,536. A ring listener under `--sandbox` takes rings
 made before its filter, at the narrow width. Without `NET_LISTEN_RING` it is -22. Inert on
 Darwin. Capability: none.
+
+</scalar-card>
+
+<scalar-card title="NET_​RING_​RESERVE" icon="phosphor/regular/hash">
+
+`NET_RING_RESERVE: i32`
+
+`netSetOption` id 6, a ring listener's reserve: `value` connections' worth of io_uring rings
+made now, each with its buffer pool and slot records written, so a burst of up to `value`
+connections is accepted into memory the process already holds rather than one that makes a
+ring, and faults its pages in, as it grows. 0 reserves nothing; without the call a set makes
+each ring when its connections arrive. A reserved ring costs memory from the call on:
+about 2.3 MiB at 1,024 slots and 4.1 MiB at 16,384 (2 MiB of receive buffers, about 200 KiB of
+submission and completion queues, and about 120 bytes a slot), and a set makes
+`ceil(value / slots)` of them, slots being the ring's width (`RLIMIT_NOFILE` up to 16,384, or
+65,536 with `NET_LISTEN_RING_WIDE`). Answers 0, `-22` for a negative `value`, `-28` for more
+connections than the set's rings can hold (none is made), `-95` for a listener without
+`NET_LISTEN_RING` (a closed or unopened descriptor too), a connection's slot handle, a listener
+a kernel without rings serves on descriptors, and on Darwin. Capability: none.
 
 </scalar-card>
 

@@ -3457,7 +3457,7 @@ if (!only || "net_tcp_connect".includes(only)) {
 
 // `netSetOption` under the prelude, by its global spelling for the reason
 // `net_tcp_reuseport`'s check gives: the call throws, naming itself, and the
-// five option ids read as the numbers a native build folds them to
+// six option ids read as the numbers a native build folds them to
 // (`tests/cases/net_set_option` is the native half).
 if (!only || "net_set_option".includes(only)) {
   const optionDir = path.join(buildDir, "net-prelude")
@@ -3466,11 +3466,11 @@ if (!only || "net_set_option".includes(only)) {
   fs.writeFileSync(
     idsEntry,
     "export const main = (): number => " +
-      "NET_TCP_NODELAY * 10000 + NET_TCP_QUICKACK * 1000 + NET_SO_KEEPALIVE * 100 + NET_SO_SNDBUF * 10 + NET_SO_RCVBUF === 12345 ? 0 : 1;\n"
+      "NET_TCP_NODELAY * 100000 + NET_TCP_QUICKACK * 10000 + NET_SO_KEEPALIVE * 1000 + NET_SO_SNDBUF * 100 + NET_SO_RCVBUF * 10 + NET_RING_RESERVE === 123456 ? 0 : 1;\n"
   )
   const ids = runUnderPrelude(idsEntry, [])
   check(
-    "net_set_option: under the prelude the option ids read 1 to 5, as natively",
+    "net_set_option: under the prelude the option ids read 1 to 6, as natively",
     ids.status === 0,
     shown(ids)
   )
@@ -21872,6 +21872,7 @@ if (dealtHere("runtimeChecks")) {
         ["hupheld", "a slot whose recv a reset ended, held and let go, arms nothing and reports no second hangup (NURING-27)"],
         ["direct", "a direct wait on the ring (IORING_ENTER_EXT_ARG) sleeps its bound idle, ends early on its minimum, waits the bound out short of it, answers a watched pipe by POLL_ADD, does not sleep while that answer is untaken, and a ring without EXT_ARG is refused it (NURING-45)"],
         ["direct_rings", "a set of several rings takes the direct wait only while busy, sleeps in its first ring for at most the busy bound, goes back to its descriptor once a sleep finds nothing, and still takes a byte that arrives on its second ring alone (NURING-55)"],
+        ["reserve", "a reserve makes the rings for its connections up front with their buffers and slot records resident, refuses a count past rings_max with nothing made, keeps the direct wait of a set with one ring in use, and a burst fills the reserved rings in order and makes none (NURING-61)"],
         ["shutclose", "a close waits for its slot's shutdown, which io-wq resolves late, so the slot's next connection reads no end of the stream (NURING-39)"],
         ["closesend", "a close cancels its slot's send in flight by the send's tag, not the slot's descriptor, so a peer that stopped reading still reaches the end of the stream"],
         ["listeners", "a set given a second listener keeps accepts in flight on both and takes clients waiting on either, and holds at most eight (NURING-57)"],
@@ -39714,7 +39715,9 @@ if (!only || "net_fd_limit".includes(only)) {
 // descriptor, which waits with room for 64 and with room for one must still
 // report (NURING-18); `reset.ts` reads a slot whose peer reset it until
 // netRead answers the reset, and netWrite must then answer an errno
-// (NURING-23); `transient.ts` runs under `ulimit -n 32` with one
+// (NURING-23); `reserve.ts` reserves rings for 3,000 connections under a
+// limit of 1,024 before it accepts, and the burst must make no ring past them
+// (NURING-61); `transient.ts` runs under `ulimit -n 32` with one
 // descriptor free, so the io_uring probe answers -24, and netRingState() must
 // stay 0 and the next ring listen open rings (NURING-20), and with rings open
 // a later set whose open answers -24 must fall back to descriptors
@@ -39953,6 +39956,19 @@ server.on("exit", (code, sig) => {
         const m = /^idle: (-?\d+) bytes per connection$/m.exec(out)
         return m !== null && Number(m[1]) < 1536
       }
+    )
+    // NURING-61: NET_RING_RESERVE makes, before the first accept, the rings
+    // 3,000 connections need at 1,024 slots, and the burst then makes none.
+    // Its refusals are pinned beside it: -22, -28 with no ring made, -95 for
+    // a plain listener, a closed descriptor and a live slot, -9 for a dead one.
+    ring(
+      "net_ring: NET_RING_RESERVE makes a listener's rings before the first accept, and 3,000 connections make no ring past them (NURING-61)",
+      "net_ring_reserve",
+      "reserve.ts",
+      1024,
+      3000,
+      "echo",
+      "reserved 3000 connections in 3 rings and served them with no ring made\n"
     )
     const fullRan = ring(
       "net_ring: a full set answers -23, a closed handle -9, and the freed slot is taken again",

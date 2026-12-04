@@ -1372,6 +1372,89 @@ static int direct_rings(void) {
   return 0;
 }
 
+/* Whether every page of [p, p + len) is resident: what a reserve faulted
+ * in up front. */
+static int resident(const void *p, size_t len) {
+  long pg = sysconf(_SC_PAGESIZE);
+  uintptr_t a = (uintptr_t)p & ~((uintptr_t)pg - 1);
+  size_t n = ((uintptr_t)p + len - a + (size_t)pg - 1) / (size_t)pg;
+  unsigned char *v = malloc(n);
+  if (!v || mincore((void *)a, n * (size_t)pg, v) != 0) {
+    free(v);
+    return 0;
+  }
+  int all = 1;
+  for (size_t i = 0; i < n; i++) all &= v[i] & 1;
+  free(v);
+  return all;
+}
+
+/* `nish_uring_reserve`: the rings for a count of connections made up front
+ * and their memory resident, a count past `rings_max` refused with nothing
+ * made, and the reserved rings used only as the acceptor reaches them: until
+ * then the set waits as the rings it uses, so an idle set of one ring in use
+ * keeps the direct wait, and a burst that fills them makes no ring. */
+static int reserve(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(30);
+  socklen_t al = sizeof(struct sockaddr_in);
+  struct sockaddr_in a;
+  int l = socket(AF_INET, SOCK_STREAM, 0);
+  memset(&a, 0, sizeof a);
+  a.sin_family = AF_INET;
+  a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  if (l < 0 || bind(l, (struct sockaddr *)&a, sizeof a) != 0 || listen(l, 64) != 0 ||
+      getsockname(l, (struct sockaddr *)&a, &al) != 0)
+    return fail("listener");
+  struct nish_uring_set *s;
+  struct nish_uring_opts o = {2, 4, 0, 0, 0, 0, 0};
+  int rc = nish_uring_open(&s, l, &o);
+  if (rc < 0) {
+    fprintf(stderr, "uring-test: open answered %d\n", rc);
+    return 1;
+  }
+  if (nish_uring_reserve(s, -1) != -EINVAL) return fail("a negative reserve was not -EINVAL");
+  if (nish_uring_reserve(s, 9) != -ENOSPC || s->nrings != 1)
+    return fail("a reserve past rings_max * slots was not -ENOSPC with nothing made");
+  if (nish_uring_reserve(s, 0) != 1 || s->nrings != 1) return fail("a reserve of 0 made a ring");
+  rc = nish_uring_reserve(s, 6);
+  if (rc != 3 || s->nrings != 3 || s->nused != 1) {
+    fprintf(stderr, "uring-test: reserve(6) answered %d with %d rings, %d used\n", rc, s->nrings, s->nused);
+    return fail("a reserve of 6 connections at 2 slots a ring did not make 3 rings, 1 in use");
+  }
+  for (int i = 0; i < 3; i++) {
+    struct ur_ring *r = s->rings[i];
+    if (!resident(r->bufs, r->bufs_len) || !resident(r->sl, s->slots * sizeof *r->sl))
+      return fail("a reserved ring's buffers or slot records were not resident");
+  }
+  if (nish_uring_reserve(s, 4) != 3 || s->nrings != 3) return fail("a smaller reserve after a larger one changed the set");
+
+  /* One ring in use: the direct wait is a single ring's, idle or not. */
+  if (s->rings[0]->ext_arg) {
+    if (nish_uring_wait_direct(s, -1, 1, 5) != 0 || nish_uring_wait_direct(s, -1, 1, 5) != 0)
+      return fail("an idle set with reserved rings and one in use was refused the direct wait");
+  }
+
+  /* Five clients fill the three rings in order; the burst makes no ring. */
+  int c[5], ring[5];
+  for (int i = 0; i < 5; i++) {
+    c[i] = socket(AF_INET, SOCK_STREAM, 0);
+    if (c[i] < 0 || connect(c[i], (const struct sockaddr *)&a, sizeof a) != 0) return fail("client connect");
+    if (via_fd(s, NISH_URING_ACCEPTED, 1, &ring[i], NULL) != 1) return fail("a client was not accepted");
+  }
+  if (s->nrings != 3 || s->nused != 3 || ring[4] != 2)
+    return fail("five clients at 2 slots a ring did not land in the three reserved rings");
+  if (write(c[4], "r", 1) != 1) return fail("client write");
+  int at = -1;
+  if (via_fd(s, NISH_URING_DATA, 1, &at, NULL) != 1 || at != 2) return fail("a byte to the third, reserved ring did not arrive");
+  nish_uring_destroy(s);
+  for (int i = 0; i < 5; i++) close(c[i]);
+  close(l);
+  return 0;
+}
+
 static int direct(void) {
   int p = nish_uring_probe();
   if (probe_skips(p)) return SKIP;
@@ -2162,6 +2245,7 @@ int main(int argc, char **argv) {
   if (strcmp(argv[1], "listeners") == 0) return listeners();
   if (strcmp(argv[1], "direct") == 0) return direct();
   if (strcmp(argv[1], "direct_rings") == 0) return direct_rings();
+  if (strcmp(argv[1], "reserve") == 0) return reserve();
   if (strcmp(argv[1], "coalesce") == 0) return coalesce();
   if (strcmp(argv[1], "inflight") == 0) return inflight();
   if (strcmp(argv[1], "pool") == 0) return pool();

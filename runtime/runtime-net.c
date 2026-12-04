@@ -308,6 +308,7 @@ struct nish_uring_opts {
 int32_t nish_uring_probe(void);
 int32_t nish_uring_premake(int32_t n, int32_t slots, int32_t *fds);
 int32_t nish_uring_pooled(void);
+int32_t nish_uring_reserve(struct nish_uring_set *s, int32_t conns);
 int32_t nish_uring_open(struct nish_uring_set **out, int32_t listener, const struct nish_uring_opts *opts);
 int32_t nish_uring_fd(const struct nish_uring_set *s);
 int32_t nish_uring_add_listener(struct nish_uring_set *s, int32_t fd);
@@ -730,6 +731,32 @@ static struct nr_set *nr_listener(int32_t fd) {
   for (int32_t i = 0; i < nr_nsets; i++)
     if (!nr_sets[i]->dead && nr_sets[i]->listener == fd) return nr_sets[i];
   return NULL;
+}
+
+/* `netSetOption(fd, NET_RING_RESERVE, conns)` on a ring listener: the set's
+   rings for `conns` connections made now, with their memory touched
+   (nish_uring_reserve), and each ring's connection table beside them, which
+   nr_dispatch otherwise allocates at the ring's first accept. The table is
+   written a byte a page, through a volatile pointer so the stores are not
+   dropped as stores of a zero calloc already made: a calloc this large is
+   fresh zero pages that would fault in at first use. Answers 0, or
+   nish_uring_reserve's errno, or -12 for a table that could not be had;
+   what was made by then stays with the set. */
+static int32_t nr_reserve(struct nr_set *S, int32_t conns) {
+  int32_t made = nish_uring_reserve(S->u, conns);
+  if (made < 0) return made;
+  int32_t want = conns == 0 ? 0 : (int32_t)(((int64_t)conns + S->slots - 1) / S->slots);
+  long pg = sysconf(_SC_PAGESIZE);
+  size_t step = pg > 0 ? (size_t)pg : 4096;
+  for (int32_t ri = 0; ri < want && ri < NR_RINGS; ri++) {
+    if (S->conns[ri]) continue;
+    size_t len = (size_t)S->slots * sizeof(struct nr_conn);
+    S->conns[ri] = calloc((size_t)S->slots, sizeof(struct nr_conn));
+    if (!S->conns[ri]) return -12;
+    volatile uint8_t *b = (volatile uint8_t *)(void *)S->conns[ri];
+    for (size_t i = 0; i < len; i += step) b[i] = 0;
+  }
+  return 0;
 }
 
 /* Whether `r`, from the probe or the first set's open, refuses io_uring for
@@ -1668,8 +1695,9 @@ int32_t nish_net_close(int32_t fd) {
 
 /* `netSetOption(fd, option, value)`: one option from a whitelist, named by
    the runtime's own id rather than a level and an option number, so a
-   program can set these five and nothing else. `value` is 0 or 1 for the
-   flags and a byte count for the buffers, passed to the kernel as it is
+   program can set these five, and a ring listener's reserve, and nothing
+   else. `value` is 0 or 1 for the flags and a byte count for the buffers,
+   passed to the kernel as it is
    (Linux stores twice a buffer size, to cover its bookkeeping). Linux does
    not keep quick-ACK mode: the kernel leaves it of its own accord, so a
    server that wants it on or off sets it again after each response. */
@@ -1682,6 +1710,17 @@ int32_t nish_net_set_option(int32_t fd, int32_t option, int32_t value) {
     return nr_decode(fd, &S, &ring, &slot) ? -95 : -9;
   }
 #endif
+  /* NET_RING_RESERVE is the ring listener's, not a socket option: -22 for a
+     negative count, -95 for any descriptor that has no ring set, the epoll
+     fallback's and every other platform's listeners included. */
+  if (option == 6) {
+    if (value < 0) return -22;
+#if defined(__linux__)
+    struct nr_set *R = nr_nsets > 0 ? nr_listener(fd) : NULL;
+    if (R) return nr_reserve(R, value);
+#endif
+    return -95;
+  }
   int level = SOL_SOCKET;
   int name;
   switch (option) {

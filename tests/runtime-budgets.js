@@ -661,8 +661,14 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * **13,632 bytes** on 2026-12-02 with clang 18.1.3 on linux-x64, 13,638 before, once
  * `nr_decode` drops its ring-index range test, which the layout makes unreachable
  * (NURING-54): `nr_decode` -6. The budget is unchanged, leaving 192.
+ * **13,849 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 13,632 before, once a
+ * ring listener may reserve its rings at startup, `NET_RING_RESERVE` (NURING-61; 13,824
+ * to 14,080): `nish_net_set_option` +217, which takes option 6 on a ring listener and
+ * inlines `nr_reserve`, the call to the ring layer and each reserved ring's connection
+ * records allocated and written a page at a time. Raised to the next 256-byte boundary,
+ * leaving 231.
  */
-const NET_TEXT_BUDGET = 13824
+const NET_TEXT_BUDGET = 14080
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-simd.c`
  * -- the byte searches that read a vector at a time (WP38 S1): `nish_str_index_of_any`
@@ -1006,8 +1012,15 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * release reads one field: `ur_service` +42, the cap computed at the accept;
  * `ur_make_ring` +10, its first value; `nish_uring_close` +4; `ur_release` -31, the cap
  * it no longer computes. Raised to the next 256-byte boundary, leaving 251.
+ * **11,109 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 10,757 before, once a
+ * set may reserve its rings ahead of need (NURING-61; 11,008 to 11,264):
+ * `nish_uring_reserve` 221, which checks the count against `rings_max`, makes the rings
+ * and faults each one's buffers and slot records in; `ur_prefault` 110, the
+ * `MADV_POPULATE_WRITE` over a page-aligned range; `ur_top_up` +13 and
+ * `nish_uring_open` +8, the count of rings in use kept beside the count made. Raised to
+ * the next 256-byte boundary, leaving 155.
  */
-const RUNTIME_URING_TEXT_BUDGET = 11008
+const RUNTIME_URING_TEXT_BUDGET = 11264
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-region.c`
  * -- the regions of docs/wp46-long-running-memory.md (stage 1, the runtime): the handle
