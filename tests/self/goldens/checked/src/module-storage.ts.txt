@@ -9,6 +9,7 @@ import storesInlineElements from "./emit-util" -> function @storesInlineElements
 import unwrapParens from "./emit-util" -> function @unwrapParens
 import FLAG_ASYNC from "./nodes" -> const FLAG_ASYNC
 import Node from "./nodes" -> struct Node
+import unwrapGrouping from "./nodes" -> function @unwrapGrouping
 import isCollectionStruct from "./generics" -> function @isCollectionStruct
 import CheckedProgram from "./program" -> struct CheckedProgram
 import ConstInfo from "./program" -> struct ConstInfo
@@ -43,17 +44,17 @@ struct LendQueue (class) size=24 align=8
   method add -> @LendQueue.add
 function isStorageNew(init: Node, typedElement: i32): boolean -> @isStorageNew [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_index nish_str_eq unwrapParens
-  pointer init: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  calls: nish_panic_index nish_str_eq unwrapGrouping
+  pointer init: size=40 writesThrough=true captured=true passedTo=unwrapGrouping#0
   stackSites=0 stackLocals=0
   local +0:9 expr: Node (const)
-  callee +0:16 unwrapParens -> @unwrapParens
+  callee +0:16 unwrapGrouping -> @unwrapGrouping
 function storageNewNode(init: Node): Node -> @storageNewNode [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
-  calls: unwrapParens
-  pointer init: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  calls: unwrapGrouping
+  pointer init: size=40 writesThrough=true captured=true passedTo=unwrapGrouping#0
   stackSites=0 stackLocals=0
-  callee +0:53 unwrapParens -> @unwrapParens
+  callee +0:53 unwrapGrouping -> @unwrapGrouping
 function checkStorage(ctx: CheckContext, info: ConstInfo): Node | null -> @checkStorage [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

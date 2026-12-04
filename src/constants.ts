@@ -204,7 +204,6 @@ export const isFractional = (text: string): boolean => {
 /** The name a diagnostic gives a folded value's type. */
 const valueTypeName = (ctx: CheckContext, value: ConstValue): string => ctx.table.typeName(value.type)
 
-/** Report against the module that *declared* the constant, not the one folding it. */
 /**
  * The refusal of an `e!` the checker cannot prove (`checkProvedNonNull` in
  * `src/expressions.ts`). A constant's initialiser is folded, never checked,
@@ -213,6 +212,7 @@ const valueTypeName = (ctx: CheckContext, value: ConstValue): string => ctx.tabl
 export const UNPROVED_BANG: string =
   "a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove"
 
+/** Report against the module that *declared* the constant, not the one folding it. */
 const reject = (ctx: CheckContext, info: ConstInfo, node: Node, message: string): ConstValue => {
   ctx.sink.report(info.origin, node.start, node.end, message)
   return new ConstValue(T_ERROR)

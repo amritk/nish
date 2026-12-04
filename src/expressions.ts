@@ -928,12 +928,9 @@ const checkProvedNonNull = (ctx: CheckContext, expr: Node, scope: Scope, want: i
   if (read.kind === NodeKind.Member && !isOptionalChain(read)) {
     // Only a class field can be `optional` (`src/structs.ts`).
     const info = ctx.program.structByType(ctx.program.nodeTypes[read.children[0].id])
-    if (info !== null) {
-      for (const field of info.fields) {
-        if (field.name === read.text && field.optional && !ctx.table.isNullable(field.type)) {
-          return type
-        }
-      }
+    const field: FieldInfo | null = info === null ? null : info.field(read.text)
+    if (field !== null && field.optional && !ctx.table.isNullable(field.type)) {
+      return type
     }
   }
   return ctx.errorType(expr, UNPROVED_BANG)

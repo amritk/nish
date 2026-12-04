@@ -1,0 +1,1 @@
+Module constant `CELLS` must be a number, boolean, string, or a `readonly` array of numbers written out as a literal, not i32[]; there is no top-level code to build anything else

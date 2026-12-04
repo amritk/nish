@@ -79,6 +79,7 @@ import {
   isPlainSlot,
   patternReceiverName,
   patternSlotName,
+  unwrapGrouping,
 } from "./nodes"
 import {
   TOK_AMP,
@@ -2344,12 +2345,9 @@ export class Parser {
       list.children.push(declaration)
       return
     }
-    let base = declaration.children[2]
     // An `e!` stays: bound to the hidden `const`, it is checked, and refused
     // unless proved, as anywhere else.
-    while (base.kind === NodeKind.Paren && (base.flags & FLAG_DEFINITE) === 0) {
-      base = base.children[0]
-    }
+    let base = unwrapGrouping(declaration.children[2])
     const root = fieldPathRoot(base)
     const direct =
       declaration.children[1].kind === NodeKind.Empty && root !== null && readsDirectly(pattern, root.text)
@@ -4403,8 +4401,9 @@ export class Parser {
         node.flags = flags
       } else if (this.at(TOK_BANG) && flags === 0 && !this.newlineBefore()) {
         // `e!`, TypeScript's non-null assertion: a `Paren` marked
-        // `FLAG_DEFINITE`, which every walk already reads straight through,
-        // for the checker to accept only where it proves `e` is never null
+        // `FLAG_DEFINITE`, which the emitter reads straight through (a pass
+        // that matches shape before the checker uses `unwrapGrouping`), for
+        // the checker to accept only where it proves `e` is never null
         // (`checkProvedNonNull`). On the next line, `!` starts a new
         // statement, as TypeScript has it.
         this.advance()

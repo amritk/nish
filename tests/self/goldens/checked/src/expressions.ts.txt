@@ -622,10 +622,10 @@ function readAsBase(ctx: CheckContext, type: i32, keepsRange: boolean): i32 -> @
   stackSites=0 stackLocals=0
   callee +0:23 TypeTable.baseOf -> @TypeTable.baseOf
 function checkProvedNonNull(ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32 -> @checkProvedNonNull
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkExpression
   escaping: want
-  calls: CheckContext.errorType CheckedProgram.structByType TypeTable.isNullable checkExpression isOptionalChain nish_panic_index nish_str_eq unwrapParens
+  calls: CheckContext.errorType CheckedProgram.structByType StructInfo.field TypeTable.isNullable checkExpression isOptionalChain nish_panic_index unwrapParens
   pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 CheckContext.errorType#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=CheckContext.errorType#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2
@@ -637,9 +637,10 @@ function checkProvedNonNull(ctx: CheckContext, expr: Node, scope: Scope, want: i
   callee +7:41 isOptionalChain -> @isOptionalChain
   local +9:11 info: StructInfo | null (const)
   callee +9:18 CheckedProgram.structByType -> @CheckedProgram.structByType
-  local +11:18 field: FieldInfo (const)
-  callee +12:60 TypeTable.isNullable -> @TypeTable.isNullable
-  callee +18:10 CheckContext.errorType -> @CheckContext.errorType
+  local +10:11 field: FieldInfo | null (const)
+  callee +10:60 StructInfo.field -> @StructInfo.field
+  callee +11:46 TypeTable.isNullable -> @TypeTable.isNullable
+  callee +15:10 CheckContext.errorType -> @CheckContext.errorType
 function computeType(ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32 -> @computeType
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkProvedNonNull
