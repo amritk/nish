@@ -117,6 +117,18 @@ export const buildsWasmModule = (opts: Options): boolean => isWasmBuild(opts) ||
 export const buildsPageModule = (opts: Options): boolean =>
   isFreestandingWasmBuild(opts) || (opts.emitDts.length > 0 && !isWasmBuild(opts))
 
+/**
+ * Whether the build describes its exports to a host, which then calls them by
+ * that description: a sidecar (`--emit-header`, `--emit-dts`, `--emit-napi`)
+ * or a wasm module. An exported function there keeps the `Result` ABI the
+ * description states (`TypeTable.resultAbi`).
+ */
+export const hostDescribesExports = (opts: Options): boolean =>
+  buildsWasmModule(opts) ||
+  opts.emitHeader.length > 0 ||
+  opts.emitNapi.length > 0 ||
+  opts.emitNapiAsync.length > 0
+
 /** Whether any module of the program declares a C function. */
 const declaresForeign = (programs: CheckedProgram[]): boolean => {
   for (const program of programs) {

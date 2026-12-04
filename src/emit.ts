@@ -252,7 +252,7 @@ import {
 } from "./runtime"
 import { Local, STORAGE_PARAM } from "./symbols"
 import { HARDENING_ATTRS, hardeningModuleFlags, resolveTarget, targetHeader, zeroBasedLinks } from "./target"
-import { accessAlign, isForeignBuffer, isHostWindow, T_I32, T_STRING, T_VOID, TypeTable } from "./types"
+import { ABI_HOST, accessAlign, isForeignBuffer, isHostWindow, T_I32, T_STRING, T_VOID, TypeTable } from "./types"
 import { isWasmBuild } from "./visibility"
 
 /**
@@ -424,7 +424,7 @@ export class Emitter {
   /** Under `ASYNC_ALL`, each member's frame head, operand count and ABI, for the answers. */
   asyncHeads: string[]
   asyncCounts: i32[]
-  asyncPrivates: boolean[]
+  asyncAbis: i32[]
   /** Under `ASYNC_ALL`, each member's lane slot: its region's handle while it waits, else 0. */
   asyncLanes: string[]
   /** The poll block of each await of the function being emitted, in state order. */
@@ -456,7 +456,7 @@ export class Emitter {
     this.asyncMember = 0
     this.asyncHeads = []
     this.asyncCounts = []
-    this.asyncPrivates = []
+    this.asyncAbis = []
     this.asyncLanes = []
     this.asyncPolls = []
     this.tailCallId = -1
@@ -627,7 +627,7 @@ export class Emitter {
     const params: IRParam[] = []
     // A non-exported function uses the private per-arm `Result` ABI; the
     // condition is the linkage one below, and the two must not drift.
-    const isPrivate = privateAbi(this.opts, sig.visibleOutside())
+    const abi = sig.resultAbi(this.table)
     const looped = emitsAsLoop(this, sig, facts)
     let i = 0
     while (i < sig.paramNames.length) {
@@ -641,21 +641,21 @@ export class Emitter {
       const type = sig.paramTypes[i]
       let attrs: string[] = []
       if (optimize) {
-        attrs = paramAttributes(this.table, name, type, facts, isPrivate)
+        attrs = paramAttributes(this.table, name, type, facts, abi)
       }
-      params.push(new IRParam(looped ? incomingName(name) : name, this.llvmAbi(type, isPrivate), attrs))
+      params.push(new IRParam(looped ? incomingName(name) : name, this.llvmAbi(type, abi), attrs))
       i = i + 1
     }
     // WP29: the captures of the arrows an instance was given, which it passes
     // on to the arrow or to the next instance (`capturesOf`).
-    const capAttrs = this.captureParamAttributes(sig, isPrivate)
+    const capAttrs = this.captureParamAttributes(sig, abi)
     let captured = 0
-    for (const type of this.captureParamTypes(sig, isPrivate)) {
+    for (const type of this.captureParamTypes(sig, abi)) {
       const attrs: string[] = optimize && captured < capAttrs.length ? capAttrs[captured] : []
       params.push(new IRParam(captureParamName(captured), type, attrs))
       captured = captured + 1
     }
-    this.fn = new IRFunction(sig.name, params, this.llvmAbi(sig.returnType, isPrivate))
+    this.fn = new IRFunction(sig.name, params, this.llvmAbi(sig.returnType, abi))
     // Linkage: exported functions are always external (they are the module's
     // ABI). Every other function is `internal` unless --no-strict-exports.
     // WP29: a function another module's instantiation calls is `hidden`
@@ -677,7 +677,7 @@ export class Emitter {
         this.table,
         sig.returnType,
         facts.returnDeref,
-        isPrivate,
+        abi,
         facts.returnAlign
       )
       this.fn.attrGroup = this.module.attrGroupFor(functionAttributes(facts))
@@ -709,7 +709,7 @@ export class Emitter {
     // `-g`: the DISubprogram, the function's default location, and the parameters' dbg.value calls.
     const debug = this.debug
     if (debug !== null) {
-      debug.beginFunction(this.fn, sig, false, "", isPrivate)
+      debug.beginFunction(this.fn, sig, false, "", abi)
     }
     // WP31 §9: a host may call this function, so its ranged parameters are
     // checked here, before anything is allocated, and its callers skip theirs.
@@ -727,13 +727,13 @@ export class Emitter {
     i = 0
     while (i < sig.paramNames.length) {
       const name = sig.paramNames[i]
-      if (this.table.resultByValue(sig.paramTypes[i])) {
+      if (this.table.passesResultByValue(sig.paramTypes[i], abi)) {
         const object = unpackReturnedResult(
           this,
           sig.paramTypes[i],
           paramValue(name),
           facts.isStackParam(name),
-          isPrivate
+          abi
         )
         this.paramObjectNames.push(name)
         this.paramObjectValues.push(object)
@@ -973,7 +973,7 @@ export class Emitter {
     // `-g`: an artificial subprogram at the user's `main`, so `break main` lands somewhere sensible.
     const debug = this.debug
     if (debug !== null) {
-      debug.beginFunction(fn, userMain, true, "main", false)
+      debug.beginFunction(fn, userMain, true, "main", ABI_HOST)
     }
     // WP37: the check comes first, before anything the program runs, so a C
     // library that skipped `.preinit_array` never runs the program unconfined.
@@ -1182,11 +1182,11 @@ export class Emitter {
       params.push(
         isForeignBuffer(this.table, sig.paramTypes[i])
           ? "i8*"
-          : foreignExtended(this.llvmAbi(sig.paramTypes[i], false), false)
+          : foreignExtended(this.llvmAbi(sig.paramTypes[i], ABI_HOST), false)
       )
       i = i + 1
     }
-    const result = foreignExtended(this.llvmAbi(sig.returnType, false), true)
+    const result = foreignExtended(this.llvmAbi(sig.returnType, ABI_HOST), true)
     const declared = `declare ${result} @${sig.name}(${params.join(", ")})`
     const origin = sig.origin
     return origin !== null && origin.host ? this.hostDeclarationFor(sig) : declared
@@ -1246,13 +1246,13 @@ export class Emitter {
       `"wasm-import-module"="host"`,
       `"wasm-import-name"="${sig.name}"`,
     ])
-    const result = this.llvmAbi(sig.returnType, false)
+    const result = this.llvmAbi(sig.returnType, ABI_HOST)
     const extended = isNarrowAbi(result) ? `zeroext ${result}` : result
     return `declare ${extended} @${sig.name}(${params.join(", ")}) ${group}`
   }
 
   hostAbi(type: i32): string {
-    const abi = this.llvmAbi(type, false)
+    const abi = this.llvmAbi(type, ABI_HOST)
     return isNarrowAbi(abi) ? `${abi} zeroext` : abi
   }
 
@@ -1260,6 +1260,9 @@ export class Emitter {
     const facts = this.factsFor(sig)
     this.declareSignatureTypes(sig)
     const optimize = this.opts.optimizeAttributes
+    // A function another module defines is visible outside it, so it takes
+    // that ABI whatever this module's view of its signature says.
+    const abi = sig.foreign() ? ABI_HOST : this.table.resultAbi(true)
     const params: string[] = []
     let i = 0
     while (i < sig.paramNames.length) {
@@ -1267,18 +1270,18 @@ export class Emitter {
         i = i + 1
         continue
       }
-      const parts: string[] = [this.llvmAbi(sig.paramTypes[i], false)]
+      const parts: string[] = [this.llvmAbi(sig.paramTypes[i], abi)]
       if (optimize) {
-        for (const attr of paramAttributes(this.table, sig.paramNames[i], sig.paramTypes[i], facts, false)) {
+        for (const attr of paramAttributes(this.table, sig.paramNames[i], sig.paramTypes[i], facts, abi)) {
           parts.push(attr)
         }
       }
       params.push(parts.join(" "))
       i = i + 1
     }
-    const capAttrs = this.captureParamAttributes(sig, false)
+    const capAttrs = this.captureParamAttributes(sig, abi)
     let captured = 0
-    for (const type of this.captureParamTypes(sig, false)) {
+    for (const type of this.captureParamTypes(sig, abi)) {
       const parts: string[] = [type]
       if (optimize && captured < capAttrs.length) {
         for (const attr of capAttrs[captured]) {
@@ -1294,13 +1297,13 @@ export class Emitter {
         this.table,
         sig.returnType,
         facts.returnDeref,
-        false,
+        abi,
         facts.returnAlign
       )) {
         ret.push(attr)
       }
     }
-    ret.push(this.llvmAbi(sig.returnType, false))
+    ret.push(this.llvmAbi(sig.returnType, abi))
     const group = optimize ? ` ${this.module.attrGroupFor(functionAttributes(facts))}` : ""
     return `declare ${ret.join(" ")} @${sig.name}(${params.join(", ")})${group}`
   }
@@ -1610,13 +1613,9 @@ export class Emitter {
     // WP17: a small `Result` leaves in a register. It is built before the
     // scope release, because the object it may be read out of is arena memory
     // the release reclaims.
-    if (this.table.resultByValue(sig.returnType)) {
-      const packed = emitPackedResult(
-        this,
-        value,
-        sig.returnType,
-        privateAbi(this.opts, sig.visibleOutside())
-      )
+    const returnAbi = sig.resultAbi(this.table)
+    if (this.table.passesResultByValue(sig.returnType, returnAbi)) {
+      const packed = emitPackedResult(this, value, sig.returnType, returnAbi)
       this.emitScopeExit()
       emitResultReturn(this, packed)
       return
@@ -2001,7 +2000,7 @@ export class Emitter {
     const operandTypes: string[] = []
     const operandValues: string[] = []
     // A non-exported callee takes and answers one slot per arm (WP15).
-    const calleePrivate = privateAbi(this.opts, sig.visibleOutside())
+    const calleeAbi = sig.resultAbi(this.table)
     const passed: string[] = []
     let i = 0
     while (i < args.children.length) {
@@ -2016,8 +2015,8 @@ export class Emitter {
       // as the word, exactly as a `return` of one is — or as the arms when the
       // callee uses the private ABI.
       const want = sig.paramTypes[i]
-      let value = this.table.resultByValue(want)
-        ? emitPackedResult(this, args.children[i], want, calleePrivate)
+      let value = this.table.passesResultByValue(want, calleeAbi)
+        ? emitPackedResult(this, args.children[i], want, calleeAbi)
         : this.emitArgument(args.children[i], sig, i)
       // WP27 S3.1: C takes the bytes, not the header (`emitForeignString`). A
       // host function takes the header too, and `emitHostString` splits it
@@ -2028,10 +2027,10 @@ export class Emitter {
       // #1755: a narrow C argument is widened here, at the call, as at the
       // `declare` (`foreignExtended`).
       // The attribute is a literal, so the pass allocates only the operand.
-      const operandAbi = this.llvmAbi(want, calleePrivate)
+      const operandAbi = this.llvmAbi(want, calleeAbi)
       const widened = sig.foreign() && isNarrowAbi(operandAbi) ? " zeroext" : ""
       operands.push(`${operandAbi}${widened} ${value}`)
-      operandTypes.push(this.llvmAbi(want, calleePrivate))
+      operandTypes.push(this.llvmAbi(want, calleeAbi))
       operandValues.push(value)
       passed.push(value)
       i = i + 1
@@ -2040,7 +2039,7 @@ export class Emitter {
     const written = sig.writtenArity()
     for (let k = args.children.length; k < written; k = k + 1) {
       const value = defaultValue(this, sig, k, passed)
-      const type = this.llvmAbi(sig.paramTypes[k], calleePrivate)
+      const type = this.llvmAbi(sig.paramTypes[k], calleeAbi)
       operands.push(`${type} ${value}`)
       operandTypes.push(type)
       operandValues.push(value)
@@ -2049,7 +2048,7 @@ export class Emitter {
     // WP29: the values of the arrow's captures, after everything written.
     const captures = capturesOf(sig)
     for (const slot of captures) {
-      const type = this.llvmAbi(slot.type(), calleePrivate)
+      const type = this.llvmAbi(slot.type(), calleeAbi)
       const value = this.captureValue(slot)
       operands.push(`${type} ${value}`)
       operandTypes.push(type)
@@ -2057,7 +2056,7 @@ export class Emitter {
     }
     // WP49: a call to a function that awaits starts its frame (`src/emit-async.ts`).
     if (suspends(sig)) {
-      return emitAsyncCall(this, expr, sig, operandTypes, operandValues, calleePrivate, asyncMode)
+      return emitAsyncCall(this, expr, sig, operandTypes, operandValues, calleeAbi, asyncMode)
     }
     // WP32: `hashKey` and `sameKey` are lowered in place, per key type.
     if (mapIntrinsicOf(sig) !== MAP_NONE) {
@@ -2107,7 +2106,7 @@ export class Emitter {
       if (keepSize < 0) {
         return routed
       }
-      return keepElement(this, this.llvmAbi(sig.returnType, calleePrivate), routed, keepSize, keepMark)
+      return keepElement(this, this.llvmAbi(sig.returnType, calleeAbi), routed, keepSize, keepMark)
     }
     // WP38 S1: `nish/text`'s walk is the runtime kernel (`src/kernels.ts`),
     // which allocates nothing, so there is no bracket to open.
@@ -2182,7 +2181,7 @@ export class Emitter {
     // WP27 S5: in a program naming `cErrno`, errno is 0 going into C and
     // saved coming out, before the result is marshalled.
     const errno = sig.foreign() && !hostFunction(sig) && this.program.capturesErrno ? this.zeroErrno() : ""
-    const returnAbi = this.llvmAbi(sig.returnType, calleePrivate)
+    const returnAbi = this.llvmAbi(sig.returnType, calleeAbi)
     const callResult = sig.foreign() ? foreignExtended(returnAbi, true) : returnAbi
     const call = `${marker}call ${callResult} @${sig.name}(${operands.join(", ")})`
     if (sig.returnType === T_VOID) {
@@ -2196,8 +2195,8 @@ export class Emitter {
     }
     // WP17: a small `Result` comes back in a register; unpack it into the
     // caller's own object, which is what every other construct reads.
-    if (this.table.resultByValue(sig.returnType)) {
-      return emitResultReturningCall(this, call, sig.returnType, expr, calleePrivate)
+    if (this.table.passesResultByValue(sig.returnType, calleeAbi)) {
+      return emitResultReturningCall(this, call, sig.returnType, expr, calleeAbi)
     }
     let answer = this.fn.emitValue(call)
     this.saveErrno(errno)
@@ -2220,7 +2219,7 @@ export class Emitter {
       )
     }
     if (keepSize >= 0) {
-      return keepElement(this, this.llvmAbi(sig.returnType, calleePrivate), answer, keepSize, mark)
+      return keepElement(this, this.llvmAbi(sig.returnType, calleeAbi), answer, keepSize, mark)
     }
     return this.endReclaim(mark, answer)
   }
@@ -2323,8 +2322,8 @@ export class Emitter {
    * method call, which builds its operands itself (`emitCall` in
    * `src/emit-classes.ts`).
    */
-  captureOperands(sig: FunctionSig, isPrivate: boolean): string[] {
-    const types = this.captureParamTypes(sig, isPrivate)
+  captureOperands(sig: FunctionSig, abi: i32): string[] {
+    const types = this.captureParamTypes(sig, abi)
     const slots = capturesOf(sig)
     const out: string[] = []
     let k = 0
@@ -2341,13 +2340,13 @@ export class Emitter {
    * captures are parameters of its signature already, and for every function
    * that was given no capturing arrow.
    */
-  captureParamTypes(sig: FunctionSig, isPrivate: boolean): string[] {
+  captureParamTypes(sig: FunctionSig, abi: i32): string[] {
     const out: string[] = []
     if (sig.lifted) {
       return out
     }
     for (const slot of capturesOf(sig)) {
-      out.push(this.llvmAbi(slot.type(), isPrivate))
+      out.push(this.llvmAbi(slot.type(), abi))
     }
     return out
   }
@@ -2363,7 +2362,7 @@ export class Emitter {
    * parameter too, and it gets the arrow parameter's attributes. Otherwise
    * nothing is claimed but `noundef`.
    */
-  captureParamAttributes(sig: FunctionSig, isPrivate: boolean): string[][] {
+  captureParamAttributes(sig: FunctionSig, abi: i32): string[][] {
     const out: string[][] = []
     if (sig.lifted) {
       return out
@@ -2380,7 +2379,7 @@ export class Emitter {
             target.sig.paramNames[target.index],
             target.sig.paramTypes[target.index],
             facts,
-            isPrivate
+            abi
           )
         )
       }
@@ -2434,8 +2433,8 @@ export class Emitter {
   }
 
   /** The LLVM type at a call boundary: `i64` for a `Result` the ABI packs (WP17). */
-  llvmAbi(type: i32, isPrivate: boolean): string {
-    return this.table.llvmAbiType(type, isPrivate)
+  llvmAbi(type: i32, abi: i32): string {
+    return this.table.llvmAbiType(type, abi)
   }
 
   /**

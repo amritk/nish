@@ -1,7 +1,7 @@
 # WP17: `Result` across the ABI
 
 **Status: complete** (#8, with the private per-arm ABI of §4 following under
-WP15). [wp16-results.md](wp16-results.md) §2 shipped `Result<T, E>` as a
+WP15, and the wide all-scalar arms under #2776). [wp16-results.md](wp16-results.md) §2 shipped `Result<T, E>` as a
 pointer to an arena struct and left three things: return small `Result`s by
 value; let a `Result` cross the host boundary (`--emit-header`, `--emit-dts`,
 `--emit-napi`); and describe its fields in DWARF. The last two needed no ABI
@@ -34,8 +34,9 @@ little-endian, so bit 0 of the word is byte 0 of the struct.
 
 `TypeTable.resultByValue` in `src/types.ts` is the one place that decides. The
 payloads that qualify are `void`, `boolean`, `u8`, `u16`, `i32`, `u32` and
-`f32`; `i64`, `u64` and `f64` are too wide, and a string, array, class,
-nullable or nested `Result` is a pointer that would need the whole word.
+`f32`; `i64`, `u64` and `f64` are too wide for the word (they pass as wider arms
+instead, §4), and a string, array, class, nullable or nested `Result` is a
+pointer that would need the whole word.
 
 ## 2. Why not the other two
 
@@ -180,10 +181,65 @@ are untouched.
 
 Current figures are in [BENCHMARKS.md](BENCHMARKS.md).
 
+### Wide all-scalar `Result`s: the arms without the word (#2776)
+
+§1's word stops at four-byte payloads, and until #2776 everything past it was
+the arena pointer, between Nish functions too. A loop that called
+`Cursor.nextRowid()` (`Result<i64, i32>`) kept one 24-byte arena struct per
+call in its caller's arena until that caller returned: 231,024 kB peak RSS over
+10M calls, against 2,728 kB for the same walk written `next()` plus `rowid()`.
+
+A `Result` whose payloads are both scalars (`void`, `boolean`, any integer,
+`f32`, `f64`, an enum) that the word cannot hold now crosses every boundary
+between Nish functions as its arms, `{ i1, i64, i64 }` (`RESULT_WIDE_ARMS`,
+an `f32`/`f64` arm through a bitcast): the callee builds the aggregate where it
+would have allocated, and the caller unpacks it into the entry-block `alloca`
+the rest of the lowering already reads. `TypeTable.passesResultByValue` and
+`travelsAsArms` in `src/types.ts` decide, from the type and the function's
+`resultAbi`:
+
+| ABI (`FunctionSig.resultAbi`) | who | word-sized `Result` | wide all-scalar `Result` |
+| --- | --- | --- | --- |
+| `ABI_PRIVATE` | not exported, `--strict-exports` | `{ i1, i32, i32 }` | `{ i1, i64, i64 }` |
+| `ABI_MODULE` | exported, seen only by Nish callers (a `std/` method included) | packed `i64` | `{ i1, i64, i64 }` |
+| `ABI_HOST` | an export under `--emit-header`, `--emit-napi`, a wasm module build or `--no-strict-exports`; a foreign function | packed `i64` | the arena pointer, as before |
+
+So the C header, the N-API shim, the `.d.ts` and `--no-strict-exports` keep the
+ABI they had: `halfWide` in the WP17 block of `tests/run.js` returns
+`struct nish_result_i64_i32 *` to a C driver while the private functions it
+calls pass the arms. Where a call joins two ABIs — a `nish/threads` task whose
+entry is an export under `--emit-header` — the spawn converts the operand on
+the spawning thread (`entryOperands` in `src/emit-parallel.ts`).
+
+Measured on Linux x64, `--profile speed`, 10M calls (`leak6` / `ctl6`):
+
+| | peak RSS | instructions per step |
+| --- | --- | --- |
+| `nextRowid` before | 231,024 kB | 152.80 |
+| `nextRowid` after | 2,664 kB | 138.69 |
+| `next()` + `rowid()` | 2,728 kB | 141.30 |
+
 ## 5. What is *not* by value
 
-- **Large `Result`s**, by §1's rule. They stay the arena pointer, and
-  `--emit-header` declares the in-memory struct and a pointer to it.
+- **A `Result` with a pointer payload** (a string, array, class, nullable or
+  nested `Result`) in either arm. It stays the arena pointer, and
+  `--emit-header` declares the in-memory struct and a pointer to it. A wide
+  all-scalar one stays the pointer only at a host boundary (§4).
+
+The audit #2776 ran over `std/` for `Result`s a hot loop could pile into an
+arena:
+
+| function | `Result` | verdict |
+| --- | --- | --- |
+| `Cursor.nextRowid`, `previousRowid` (`steppedRowid`) | `Result<i64, i32>` | was the arena pointer; now the wide arms (§4): 231,024 kB → 2,664 kB over 10M calls |
+| the other `Database`, `Statement` and `Cursor` methods | `Result<void \| boolean \| i32, i32>` | already the word or the private arms; no allocation |
+| `Cursor.withRecord<R>` | `Result<R, i32>` | by value when `R` is a scalar; the pointer otherwise |
+| `tryGetU32LE`, `tryGetU64LE`, `tryGetI32LE`, `tryGetI64LE` (`std/bytes.ts`) | `Result<…, string>` | **still the arena pointer**: the string error arm is a pointer. 10M calls each of `tryGetU64LE` and `tryGetI64LE` in one frame peak at 705,072 kB, before and after this change |
+| any `Result<f64, …>` or `Result<f32, …>` in `std/` | — | none exists |
+
+The `tryGet*` family is the next shape (a pointer arm by value) and is left to a
+later stage; a caller in a hot loop reads through `getU64LE` after its own
+bounds test meanwhile.
 - **A `Result` in a field or an array element**, which has to outlive the
   frame. That is why a by-value *parameter* is not trivial: the callee unpacks
   the word into an object, and if any use stores that pointer somewhere

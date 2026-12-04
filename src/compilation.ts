@@ -247,6 +247,7 @@ import {
   buildModeOf,
   buildsPageModule,
   buildsWasmModule,
+  hostDescribesExports,
   hostVisible,
   isFreestandingWasmBuild,
   isWasmBuild,
@@ -608,6 +609,8 @@ export class Compilation {
     this.opts = opts
     this.table = new TypeTable()
     this.table.json = opts.json
+    this.table.hostCallsAll = !opts.strictExports
+    this.table.hostCallsExports = hostDescribesExports(opts)
     this.sink = new DiagnosticSink()
     this.runtime = new RuntimeTable()
     this.modules = []

@@ -36,7 +36,7 @@ import {
   isSecretModule,
 } from "./std-modules"
 import { Local } from "./symbols"
-import { T_F32, T_F64, TypeTable } from "./types"
+import { ABI_HOST, T_F32, T_F64, TypeTable } from "./types"
 
 /** What a `FunctionSig` is: a free function, a method, or a constructor. */
 export const ROLE_FUNCTION: i32 = 0
@@ -335,6 +335,14 @@ export class FunctionSig {
    */
   visibleOutside(): boolean {
     return this.exported || this.hidden
+  }
+
+  /**
+   * The `Result` ABI its calls use (`TypeTable.resultAbi`): a C function's is
+   * the host's, whatever its visibility, since C wrote the other side.
+   */
+  resultAbi(table: TypeTable): i32 {
+    return this.foreign() ? ABI_HOST : table.resultAbi(this.visibleOutside())
   }
 
   /**

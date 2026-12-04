@@ -741,7 +741,7 @@ export class DebugInfo {
     sig: FunctionSig,
     artificial: boolean,
     name: string,
-    privateAbi: boolean
+    abi: i32
   ): void {
     // WP51 §5.3: a reference's dispatcher is shared by every call whose set is
     // the same, so it has no source line of its own: it is artificial, and its
@@ -795,7 +795,7 @@ export class DebugInfo {
       )
       // `paramValue`'s spelling, written inline: a call there is one more arena string per parameter (NL9011).
       fn.emit(
-        `call void @llvm.dbg.value(metadata ${this.table.llvmAbiType(sig.paramTypes[i], privateAbi)} %${sig.paramNames[i]}${paramSuffix(sig.paramNames[i])}, metadata ${variable}, metadata !DIExpression())`
+        `call void @llvm.dbg.value(metadata ${this.table.llvmAbiType(sig.paramTypes[i], abi)} %${sig.paramNames[i]}${paramSuffix(sig.paramNames[i])}, metadata ${variable}, metadata !DIExpression())`
       )
       i = i + 1
     }

@@ -15292,7 +15292,7 @@ int main(void) {
     // the run ended -- then reads its own VmHWM.
     //
     // The bound. At --profile speed on Linux x64 the program peaked at
-    // 51,948 kB with each Result in the arena and 2,7xx kB once they pass by
+    // 51,948 kB with each Result in the arena and 2,664 kB once they pass by
     // value; the next()+rowid() loop the same walk could be written as peaks at
     // 2,680 kB. 16,384 kB is six times the fixed figure and under a third of
     // the leaking one, so 100,000 more Results held anywhere fail it.
@@ -27776,6 +27776,154 @@ if (dealtHere("cliChecks")) {
         String(resCc.stderr) + (resRun ? String(resRun.stdout) + String(resRun.stderr) : "")
       )
     }
+
+    // An all-scalar Result too wide for the word, Result<i64, i32>, passes
+    // between Nish functions by value as its arms `{ i1, i64, i64 }`. That is
+    // a private calling convention: an export under --emit-header keeps the
+    // arena pointer the header has always declared, both ways, and a private
+    // function the export calls (and that calls it back) converts at the edge.
+    const wideSrc = path.join(interopDir, "res_wide.ts")
+    fs.writeFileSync(
+      wideSrc,
+      `const halve = (n: i64): Result<i64, i32> => {
+  if (n % toI64(2) !== toI64(0)) {
+    return Err(toI32(n));
+  }
+  return Ok(n / toI64(2));
+};
+
+export const describeWide = (r: Result<i64, i32>): i64 => {
+  if (r.isErr()) {
+    return -toI64(r.error);
+  }
+  return r.value;
+};
+
+const relay = (r: Result<i64, i32>): i64 => (describeWide(r) < toI64(0) ? toI64(-1) : toI64(1));
+
+export const halfWide = (n: i64): Result<i64, i32> => halve(n);
+
+export const roundTrip = (n: i64): i64 => relay(halve(n));
+`
+    )
+    const wide = emit(wideSrc, ["--emit-header", sidecar("res_wide", "h")])
+    const wideHeader = wide.status === 0 ? fs.readFileSync(sidecar("res_wide", "h"), "utf8") : ""
+    const wideIr = wide.status === 0 ? fs.readFileSync(sidecar("res_wide", "ll"), "utf8") : ""
+    check(
+      "res_wide.h keeps the arena pointer for a Result<i64, i32> export, returned and passed",
+      wideHeader.includes("struct nish_result_i64_i32 *halfWide(int64_t n);") &&
+        wideHeader.includes("int64_t describeWide(struct nish_result_i64_i32 *r);") &&
+        wideHeader.includes("int64_t roundTrip(int64_t n);"),
+      wide.stderr + wideHeader
+    )
+    check(
+      "res_wide.ll passes Result<i64, i32> as { i1, i64, i64 } between private functions and as a pointer at the exports",
+      /^define internal \{ i1, i64, i64 \} @halve\(/m.test(wideIr) &&
+        /^define internal noundef i64 @relay\(\{ i1, i64, i64 \} %r\)/m.test(wideIr) &&
+        /^define [^\n]*%struct\.nish_result\.i64\.i32\* @halfWide\(/m.test(wideIr) &&
+        /^define noundef i64 @describeWide\(%struct\.nish_result\.i64\.i32\* /m.test(wideIr),
+      wideIr.split("\n").filter((l) => l.startsWith("define")).join("\n")
+    )
+    if (wide.status === 0) {
+      const wideDriver = path.join(interopDir, "res_wide_driver.c")
+      fs.writeFileSync(
+        wideDriver,
+        [
+          "#include <stdio.h>",
+          '#include "res_wide.h"',
+          "int main(void) {",
+          "  for (int64_t n = 8; n <= 9; n++) {",
+          "    struct nish_result_i64_i32 *r = halfWide(n);",
+          '    printf("halfWide(%lld) %s %lld via %lld round %lld\\n", (long long)n, r->ok ? "ok" : "err",',
+          "           r->ok ? (long long)r->value : (long long)r->error, (long long)describeWide(r),",
+          "           (long long)roundTrip(n));",
+          "  }",
+          "  /* a Result the C side builds itself, handed to Nish by pointer */",
+          "  struct nish_result_i64_i32 made = { true, 5000000000LL, 0 };",
+          '  printf("C-built %lld ", (long long)describeWide(&made));',
+          "  made.ok = false; made.error = 7;",
+          '  printf("%lld\\n", (long long)describeWide(&made));',
+          "  nish_free_arena();",
+          "  return 0;",
+          "}",
+          "",
+        ].join("\n")
+      )
+      const wideExe = path.join(interopDir, "res_wide_driver")
+      const wideCc = spawnSync(
+        "clang",
+        [
+          ...strictC,
+          "-O2",
+          sidecar("res_wide", "ll"),
+          path.join(runtimeDir, "runtime.c"),
+          path.join(runtimeDir, "runtime-text.c"),
+          wideDriver,
+          "-o",
+          wideExe,
+        ],
+        { cwd: root }
+      )
+      const wideRun = wideCc.status === 0 ? spawnSync(wideExe) : null
+      check(
+        "a -Werror C driver calls a Result<i64, i32> export in and out by pointer while Nish-to-Nish calls pass it by value",
+        wideRun !== null &&
+          String(wideRun.stdout).trim().split("\n").join(" | ") ===
+            "halfWide(8) ok 4 via 4 round 1 | halfWide(9) err 9 via -9 round -1 | C-built 5000000000 -7",
+        String(wideCc.stderr) + (wideRun ? String(wideRun.stdout) + String(wideRun.stderr) : "")
+      )
+    }
+
+    // A task's entry is called from `nish/threads` with the Result as the
+    // module passes it, its arms; an entry exported under --emit-header takes
+    // the arena pointer instead. The spawn converts on the spawning thread, so
+    // without that conversion the task reads the arms as a pointer and crashes.
+    const taskSrc = path.join(interopDir, "res_wide_task.ts")
+    fs.writeFileSync(
+      taskSrc,
+      `// keep is private, orZero is exported: under --emit-header the export takes
+// the arena pointer and the private one the arms.
+import { scope } from "nish/threads";
+
+const keep = (r: Result<i64, i32>): i64 => r.unwrapOr(toI64(-1));
+
+export const orZero = (r: Result<i64, i32>): i64 => r.unwrapOr(toI64(0));
+
+export const main = (): i32 => {
+  const out: i64[] = [toI64(0), toI64(0), toI64(0)];
+  const good: Result<i64, i32> = Ok(toI64(50000) * toI64(100000));
+  const bad: Result<i64, i32> = Err(7);
+  {
+    using s = scope();
+    s.spawn(keep, good, out, 0);
+    s.spawn(orZero, good, out, 1);
+    s.spawn(orZero, bad, out, 2);
+  }
+  console.log(\`\${out[0]} \${out[1]} \${out[2]}\`);
+  return 0;
+};
+`
+    )
+    const taskExe = path.join(interopDir, "res_wide_task")
+    const taskBuild = spawnNish(
+      [
+        taskSrc,
+        "--allow-panics",
+        "--emit-header",
+        sidecar("res_wide_task", "h"),
+        "-o",
+        path.join(interopDir, "res_wide_task") + path.sep,
+        "--link",
+        taskExe,
+      ],
+      { cwd: root, encoding: "utf8" }
+    )
+    const taskRun = taskBuild.status === 0 ? spawnSync(taskExe, { encoding: "utf8" }) : null
+    check(
+      "a spawned task whose entry is a Result<i64, i32> export under --emit-header reads the Result it was handed",
+      taskRun !== null && taskRun.status === 0 && taskRun.stdout === "5000000000 5000000000 0\n",
+      String(taskBuild.stderr) + (taskRun ? `exit ${taskRun.status}\n${taskRun.stdout}${taskRun.stderr}` : "")
+    )
     const resShim = res.status === 0 ? fs.readFileSync(sidecar("res_export", "napi.c"), "utf8") : ""
     check(
       "res_export.napi.c boxes a by-value Result as { ok, value } / { ok, error } and skips the pointer ones",

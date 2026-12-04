@@ -2171,7 +2171,9 @@ const isPointerParam = (table: TypeTable, type: i32): boolean => {
   // attribute is undefined behaviour rather than a missed optimisation.
   const inner = table.stripNull(type)
   if (table.isResult(inner)) {
-    return !table.resultByValue(inner)
+    // An all-scalar `Result` travels by value everywhere but a host boundary,
+    // so no pointer fact is claimed for it on either side.
+    return !table.resultByValue(inner) && !table.resultAllScalar(inner)
   }
   return table.isStruct(inner) || table.isArray(inner)
 }
@@ -4224,7 +4226,7 @@ class FactCollector {
       // call has to be reported here, because the callee no longer makes it.
       const callee = program.nodeCallees[node.id]
       if (callee !== null) {
-        if (table.resultByValue(callee.returnType)) {
+        if (table.passesResultByValue(callee.returnType, callee.resultAbi(table))) {
           if (!this.facts.isStackSite(node)) {
             this.facts.callees.add("nish_alloc_struct")
           }
@@ -7803,13 +7805,13 @@ export const paramAttributes = (
   name: string,
   type: i32,
   f: FunctionFacts,
-  privateAbi: boolean
+  abi: i32
 ): string[] => {
   const attrs: string[] = []
-  // `noundef` on everything except a by-value `Result` under the private ABI
-  // (WP15 §7b), whose dead arm's slot is deliberately `undef` — and `noundef`
-  // on an aggregate is about every element of it, not just the live one.
-  if (!privateAbi || !table.resultByValue(type)) {
+  // `noundef` on everything except a `Result` travelling as its arms (WP15
+  // §7b), whose dead arm's slot is deliberately `undef` — and `noundef` on an
+  // aggregate is about every element of it, not just the live one.
+  if (!table.travelsAsArms(type, abi)) {
     attrs.push("noundef")
   }
   // See the header comment: every pointer fact here is proved by `collectFacts`
@@ -7864,10 +7866,10 @@ export const paramAttributes = (
     }
     return attrs
   }
-  if (kind === K_RESULT && table.resultByValue(type)) {
-    // WP17: a small `Result` arrives packed in an `i64`, so none of the
-    // pointer facts are about it; `noundef` alone, as for any scalar — or
-    // nothing at all under the private ABI, as above.
+  if (kind === K_RESULT && table.passesResultByValue(type, abi)) {
+    // WP17: a small `Result` arrives packed in an `i64`, and an all-scalar one
+    // as its arms, so none of the pointer facts are about it; `noundef` alone,
+    // as for any scalar — or nothing at all for the arms, as above.
     return attrs
   }
   if (kind === K_RESULT) {
@@ -7908,14 +7910,14 @@ export const paramAttributes = (
 
 /**
  * `deref` is the struct size for struct-returning functions, 0 otherwise;
- * `privateAbi` is whether this function answers a by-value `Result` as the
- * arms rather than the word (WP15 §7b).
+ * `abi` is the function's `ABI_*` kind, which decides whether a `Result` comes
+ * back as the word, as its arms (WP15 §7b) or as a pointer.
  */
 export const returnAttributes = (
   table: TypeTable,
   type: i32,
   deref: i32,
-  privateAbi: boolean,
+  abi: i32,
   align: i32
 ): string[] => {
   const attrs: string[] = []
@@ -7926,7 +7928,7 @@ export const returnAttributes = (
   // The private ABI's arms are the one shape in the language that is not
   // fully defined: the arm that is not live is `undef` by construction, so
   // they carry no `noundef` at all (WP15 §7b).
-  if (privateAbi && table.resultByValue(type)) {
+  if (table.travelsAsArms(type, abi)) {
     return attrs
   }
   attrs.push("noundef")
@@ -7945,7 +7947,7 @@ export const returnAttributes = (
     attrs.push(`dereferenceable(${ARRAY_HEADER_BYTES})`)
     return attrs
   }
-  if (kind === K_RESULT && table.resultByValue(type)) {
+  if (kind === K_RESULT && table.passesResultByValue(type, abi)) {
     // WP17: a small `Result` comes back packed in an `i64`, so none of the
     // pointer facts are about it; the word is always fully defined, because
     // the dead arm is discarded by a `select` before it is shifted in.
