@@ -46,7 +46,8 @@
 //
 // Under `--bench` with no `--grid`, a line after the bench line gives the
 // count the run ended at, the least it drew, the most, and the frame it last
-// moved at: `count 262144, least 65536, most 524288, moved 40`.
+// moved at and how many moves it made:
+// `count 262144, least 65536, most 524288, moved 40, moves 2`.
 //
 // Under `--time T` every frame seeds the particles again and steps them
 // TIME_STEPS times at the clock T, so every frame is the same picture.
@@ -58,6 +59,8 @@
 // `--frame-cost MS` reads each frame as MS for every AUTO_START particles
 // drawn, a frame the particles' count sets, as on a machine whose only
 // device is its CPU: the count must settle where that frame fits.
+// `--frame-rise FRAME/TIMES` multiplies that cost by TIMES from frame FRAME
+// on, a load that worsens after the count settles: it must lower again.
 //
 //   NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/particles.ts --link build/particles
 //   ./build/particles --windowed
@@ -206,7 +209,7 @@ const DRAW_SPRITES: f64 = 1.0
 const IDS = new Int32Array(9)
 
 // The run's state, by the indices below.
-const STATE = new Float64Array(23)
+const STATE = new Float64Array(26)
 const COUNT: i32 = 0
 const CAP: i32 = 1
 const MODE: i32 = 2
@@ -233,7 +236,7 @@ const FRAME_MS: i32 = 16
 const STALL_MS: i32 = 17
 const STALL_EVERY: i32 = 18
 // The median frame of the window that last lowered the automatic count, or 0
-// since a raise.
+// since a raise or a window in the band.
 const DROP_MS: i32 = 19
 // The most particles the automatic count drew, for `--bench`'s count line.
 const MOST: i32 = 20
@@ -241,6 +244,12 @@ const MOST: i32 = 20
 const FRAME_COST: i32 = 21
 // The frame the automatic count last moved at, for `--bench`'s count line.
 const MOVED: i32 = 22
+// The frame `--frame-rise` starts at and its multiple of `--frame-cost`, or 0
+// for none.
+const RISE_FRAME: i32 = 23
+const RISE_TIMES: i32 = 24
+// The automatic count's moves, for `--bench`'s count line.
+const MOVES: i32 = 25
 
 // The frame times of the automatic count's window, its settled frames in
 // order from 0.
@@ -378,7 +387,8 @@ const scene = (alpha: f64): void => {
     if (STATE[FRAME_MS] > 0.0) {
       ms = STATE[FRAME_MS]
     } else if (STATE[FRAME_COST] > 0.0) {
-      ms = (STATE[FRAME_COST] * STATE[COUNT]) / toF64(AUTO_START)
+      const rise: f64 = STATE[RISE_TIMES] > 0.0 && STATE[FRAME] >= STATE[RISE_FRAME] ? STATE[RISE_TIMES] : 1.0
+      ms = (STATE[FRAME_COST] * rise * STATE[COUNT]) / toF64(AUTO_START)
     }
     if (stalled) {
       ms = STATE[STALL_MS]
@@ -508,6 +518,7 @@ const autoStep = (ms: f64): void => {
   STATE[AUTO_FRAMES] = next === STATE[COUNT] ? AUTO_SETTLE : 0.0
   if (next !== STATE[COUNT]) {
     STATE[MOVED] = STATE[FRAME]
+    STATE[MOVES] = STATE[MOVES] + 1.0
   }
   STATE[COUNT] = next
   STATE[LEAST] = Math.min(STATE[LEAST], next)
@@ -519,7 +530,9 @@ const autoStep = (ms: f64): void => {
  * took `frameMs`, held at `count` when the last drop did not speed the frame:
  * then the frame's cost is not the particles (a stalled device, a slow
  * chain), and lowering again only empties the screen. A frame past
- * AUTO_WORSE of the last drop's lowers it anyway. Records the drop it makes.
+ * AUTO_WORSE of the last drop's lowers it anyway. Records the drop it makes,
+ * and forgets it once a window lands in the band (or at the floor or the
+ * cap): a later slowdown is a new load, judged afresh, not the old drop's.
  */
 const held = (count: f64, next: f64, frameMs: f64): f64 => {
   const last: f64 = STATE[DROP_MS]
@@ -528,6 +541,7 @@ const held = (count: f64, next: f64, frameMs: f64): f64 => {
     return next
   }
   if (next === count) {
+    STATE[DROP_MS] = 0.0
     return next
   }
   if (last > 0.0 && frameMs >= last * AUTO_HELPED && frameMs <= last * AUTO_WORSE) {
@@ -636,12 +650,37 @@ const flagValue = (args: string[], flag: string): string => {
   return ""
 }
 
+/** Whether `flag` is one of this demo's flags that take a value. */
+const valued = (flag: string): boolean =>
+  flag === "--count" ||
+  flag === "--mode" ||
+  flag === "--draw" ||
+  flag === "--frame-ms" ||
+  flag === "--frame-cost" ||
+  flag === "--frame-stall" ||
+  flag === "--frame-rise"
+
+/** The last of `args` when it is a flag of this demo's that takes a value, so none follows it, or "". */
+const valueless = (args: string[]): string => {
+  const at: i32 = args.length - 1
+  if (at < 1 || at >= args.length) {
+    return ""
+  }
+  const last: string = args[at]
+  return valued(last) ? last : ""
+}
+
 /** Runs the particles on the harness: its flags and this demo's, the loop, then the --bench line and then, with --grid, the grid or, without it, the count line. */
 export const main = (): i32 => {
   const args = argv
   const bad = demoArgs(args)
   if (bad !== "") {
     console.error(bad)
+    return 2
+  }
+  const bare = valueless(args)
+  if (bare !== "") {
+    console.error(`${bare} takes a value`)
     return 2
   }
   let grid: boolean = false
@@ -720,6 +759,28 @@ export const main = (): i32 => {
     STATE[STALL_MS] = stallMs
     STATE[STALL_EVERY] = every
   }
+  const riseText = flagValue(args, "--frame-rise")
+  if (riseText !== "") {
+    const slash: i32 = riseText.indexOf("/")
+    let at: f64 = 0.0
+    let times: f64 = 0.0
+    if (slash > 0 && slash < 1000) {
+      at = Number(riseText.substring(0, slash))
+      times = Number(riseText.substring(slash + 1, riseText.length))
+    }
+    if (!(at >= 1.0 && at <= 100000.0 && Math.floor(at) === at && times > 1.0 && times <= 16.0)) {
+      console.error(
+        `--frame-rise takes FRAME/TIMES, FRAME a whole 1 to 100000 and TIMES more than 1 up to 16, not ${riseText}`
+      )
+      return 2
+    }
+    if (!(STATE[FRAME_COST] > 0.0)) {
+      console.error("--frame-rise needs --frame-cost")
+      return 2
+    }
+    STATE[RISE_FRAME] = at
+    STATE[RISE_TIMES] = times
+  }
   STATE[COUNT] = count
   STATE[LEAST] = count
   STATE[MOST] = count
@@ -747,7 +808,9 @@ export const main = (): i32 => {
   if (grid && app.offscreen) {
     console.log(gridOf(app.pixels, toF64(app.width), toF64(app.height)))
   } else if (flagValue(args, "--bench") !== "") {
-    console.log(`count ${STATE[COUNT]}, least ${STATE[LEAST]}, most ${STATE[MOST]}, moved ${STATE[MOVED]}`)
+    console.log(
+      `count ${STATE[COUNT]}, least ${STATE[LEAST]}, most ${STATE[MOST]}, moved ${STATE[MOVED]}, moves ${STATE[MOVES]}`
+    )
   }
   return 0
 }

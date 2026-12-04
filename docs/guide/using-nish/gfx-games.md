@@ -612,20 +612,20 @@ style chain over them. It has two modes; M or Space switches between them:
 
 Each particle is 32 bytes in one storage buffer. `App.setup` creates the
 storage, the compute shaders, the draws and the chain. After that, each
-frame does the same work:
+frame does the same work, writing one small uniform block before each
+dispatch or draw:
 
-1. Writes one uniform block.
-2. Dispatches one compute shader that steps the particles.
-3. Dispatches a second that clears a buffer of sums, one `u32` per colour
-   channel per pixel.
-4. Dispatches a third that splats each particle into its pixel: it adds
+1. Dispatches one compute shader that clears a buffer of sums, one `u32`
+   per colour channel per pixel.
+2. Dispatches a second that steps the particles.
+3. Dispatches a third that splats each particle into its pixel: it adds
    the particle's colour, as a whole number, into that pixel's sums with
    `atomicAdd`. Whole-number adds give the same sums in any order, so the
    picture does not flicker with the GPU's scheduling.
-5. Draws one full-screen triangle that reads the sums and tone-maps them.
+4. Draws one full-screen triangle that reads the sums and tone-maps them.
 
-D switches to the sprite draw, which skips steps 3 to 5 and draws each
-particle as one additive quad instead. `--draw sprites` starts in it. A
+D switches to the sprite draw, which skips steps 1, 3 and 4: it steps the
+particles and draws each one as one additive quad instead. `--draw sprites` starts in it. A
 frame allocates nothing in either draw, and its CPU time does not grow with
 the count.
 

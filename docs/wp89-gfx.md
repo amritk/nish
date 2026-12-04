@@ -1265,7 +1265,8 @@ chain.ts's neon style. The WGSL and the uniform packing are in
   whole 1,024s, between 1,024 and the storage. A drop must help: while a
   slow window's median stays within 0.75 to 2 times the one that made the
   last drop, `held` keeps the count, since a frame that fewer particles do
-  not speed is not the particles' cost (a stalled device, a slow chain). Under `--vsync` the frame time cannot fall below
+  not speed is not the particles' cost (a stalled device, a slow chain). The hold ends when a window lands in the band, at the floor or at
+  the cap, so a load that worsens later is judged afresh. Under `--vsync` the frame time cannot fall below
   the period, so the count only falls. `+` doubles the count and `-` halves
   it, and either fixes it; `--count N` fixes it from the start.
 - **Two modes.**
@@ -1277,15 +1278,15 @@ chain.ts's neon style. The WGSL and the uniform packing are in
   - `flow` integrates the curl of a drifting two-octave gradient noise plus three
     orbiting attractors, with the pointer as a fourth while the button is
     held.
-- **A frame.** The default draw, the splat, does this each frame:
-  1. Writes one uniform block.
+- **A frame.** The default draw, the splat, does this each frame, writing
+  one uniform block before each dispatch or draw:
+  1. Dispatches a clear of the sums: one `u32` per channel per scene pixel.
   2. Dispatches the step, `count / 256` workgroups rounded up.
-  3. Dispatches a clear of the sums: one `u32` per channel per scene pixel.
-  4. Dispatches the splat, one invocation a particle. Each adds its colour,
+  3. Dispatches the splat, one invocation a particle. Each adds its colour,
      times `splatScale(count)` and rounded, into its pixel's three sums with
      `atomicAdd`. Integer adds commute, so the sums are the same whatever
      order the invocations run in.
-  5. Draws one full-screen triangle whose fragment shader reads the sums
+  4. Draws one full-screen triangle whose fragment shader reads the sums
      (storage binding 6), divides them by the scale, so they read in
      particles, and tone-maps the brightest, `m`, as `1 - exp(-sqrt(m k))`.
 
@@ -1351,47 +1352,80 @@ chain.ts's neon style. The WGSL and the uniform packing are in
     time of one at 1,024, or 0.25 ms. A build that walks every particle on
     the CPU each frame must fail that bound.
   - **The automatic count.** Under `--draw sprites`, 120 frames with no
-    `--count` must run at an `fpsMedian` at least 2 times that of 12 frames
-    at `--count 262144`, the count it starts from. A build whose count never
-    moves must fail that bound. On a device that runs `--count 262144`
-    above that band (Metal ran it at 619 fps), 600 automatic frames must
-    instead raise it above 2^18 at some frame, and the build whose count
-    never moves must fail that. The run may end lower: a shared runner that
-    slows after the raise lowers it again, as the count must. That live
-    check proves only that the count follows a real device's speed upward;
-    it does not prove that the count settles, which the synthetic runs
-    below pin on every runner alike. The count is chosen before the frame picks
-    its draw, so the splat moves it the same way; on lavapipe the splat
-    already holds 2^18, so only the sprites can show the fall there. The
-    controller is also checked apart from any device's speed: the test-only
-    `--frame-ms MS` reads every frame as taking MS against 60 Hz, and the
-    line after the `--bench` line, `count N, least M, most K, moved F` (F
-    the frame the count last moved at), must show that an in-band 16 ms
-    never lowers the count from 2^18 in 120 frames, a slow 40 ms lowers it,
-    and a fast 5 ms raises it to the cap of 2^21 and no further, with no
-    move in the last 300 of 600 frames. A window moves the count by its median frame, not its
-    mean, so stalls among fast frames do not lower it (Metal's automatic
-    run at a 194 fps median fell to 1,024 on its slow frames under the
-    mean): 5 ms frames with `--frame-stall 200/10`, a 200 ms frame every
-    tenth, must still reach the cap in 240 without falling below 2^18. A
-    build that reads each frame as twice as slow must fail the first, one
-    whose count never moves the third, and one that takes the window's
-    mean the stalled run. A drop that does not speed the frame is not
-    repeated: 600 frames at 40 ms must lower the count once and hold it
-    above a quarter of 2^18, with no move in the last 300 (Metal's
-    automatic run, its runner stalling, fell to 1,024 by repeated drops),
-    and a build that lowers again after such a drop must fail that run.
-    The test-only `--frame-cost MS` reads each frame as MS for every 2^18
-    particles drawn, a frame the count sets, as on a machine whose only
-    device is its CPU, so these runs show that the count settles. At 5 ms
-    the count must rise into the 11.7 to 18.3 ms band (742,400, at
-    14.2 ms) and not move in the last 300 of 600 frames; a build that
+    `--count` must end at a count that lands: at the floor of 1,024 or the
+    cap of 2^21, or at a count where 12 fixed frames run in the 60 Hz band
+    widened by 1.5 each way, 7.8 to 27.5 ms (on lavapipe 262,144 runs at
+    7 fps and the automatic run at about 65). A build whose count never
+    moves must fail that; on a device where `--count 262144` already lands
+    it would not, so there that build is held to the synthetic fast run
+    below instead. On a device that runs `--count 262144` above the band
+    (Metal ran it at 619 fps), 600 automatic frames must instead raise it
+    above 2^18 at some frame, and the build whose count never moves must
+    fail that. The run may end lower: a shared runner that slows after the
+    raise lowers it again, as the count must. Both live checks name the
+    device and its rate in their output, not their name. They prove only
+    that the count follows a real device's speed; that it settles, the
+    synthetic runs below pin on every runner alike. The count is chosen
+    before the frame picks its draw, so the splat moves it the same way; on
+    lavapipe the splat already holds 2^18, so only the sprites can show the
+    fall there. The controller is checked apart from any device's speed:
+    the test-only `--frame-ms MS` reads every frame as taking MS against
+    60 Hz, and the line after the `--bench` line,
+    `count N, least M, most K, moved F, moves V` (F the frame the count
+    last moved at, V how many times it moved), must show that an in-band
+    16 ms never lowers the count from 2^18 in 120 frames, and a fast 5 ms
+    raises it to the cap of 2^21 and no further, with no move in the last
+    300 of 600 frames. A window moves the count by its median frame, not
+    its mean, so stalls among fast frames do not lower it (Metal's
+    automatic run at a 194 fps median fell to 1,024 on its slow frames
+    under the mean): 5 ms frames with `--frame-stall 200/10`, a 200 ms
+    frame every tenth, must still reach the cap in 240 without falling
+    below 2^18. A build that reads each frame as twice as slow must fail
+    the in-band run, one whose count never moves the fast run, and one
+    that takes the window's mean the stalled run. A drop that does not
+    speed the frame is not repeated: 600 frames at 40 ms must lower the
+    count once and hold it above a quarter of 2^18, with no move in the
+    last 300 (Metal's automatic run, its runner stalling, fell to 1,024 by
+    repeated drops), and a build that lowers again after such a drop must
+    fail that run. The test-only `--frame-cost MS` reads each frame as MS
+    for every 2^18 particles drawn, a frame the count sets, as on a machine
+    whose only device is its CPU, so these runs show that the count
+    settles. At 5 ms the count must rise into the 11.7 to 18.3 ms band
+    (742,400, at 14.2 ms), drawing no more than 2^20 on the way, in at most
+    5 moves, and not move in the last 300 of 600 frames; a build that
     doubles or quarters the count instead of moving it toward its aim
     overshoots the band each way and must fail that. At 1,000 ms, a
     machine 60 times too slow for 2^18, the count must fall to where its
-    frame fits (4,096, at 15.6 ms) and stay there for the last 300 of 600
-    frames; a build that holds after a drop that did speed the frame stops
-    at 65,536 and must fail that.
+    frame fits (4,096, at 15.6 ms) in at most 5 moves and stay there for
+    the last 300 of 600 frames; a build that holds after a drop that did
+    speed the frame stops at 65,536 and must fail that. The hold is
+    forgotten once a window lands in the band, so a load that worsens
+    later is judged afresh: the test-only `--frame-rise FRAME/TIMES`
+    multiplies `--frame-cost` by TIMES from frame FRAME on, and at 500 ms
+    doubled at frame 600 the count, settled at 7,168 (13.7 ms), must lower
+    again after frame 600, to where its frame fits (3,072, at 11.7 ms), and
+    not move in the last 300 of 1,200 frames. A build that keeps the last
+    drop's frame after the count settles holds 7,168 at 27.3 ms, inside
+    that drop's hold, and must fail that.
+  - **The flags.** `main` refuses, with exit status 2 before any frame, a
+    `--count` that is not a whole number from 1 to 4,194,304, a
+    `--frame-ms` or `--frame-cost` not above 0 and at most 1,000, a
+    `--frame-stall MS/EVERY` whose MS is not above 0 and at most 1,000 or
+    whose EVERY is not a whole number from 2 to 1,000, a
+    `--frame-rise FRAME/TIMES` whose FRAME is not a whole number from 1 to
+    100,000 or whose TIMES is not above 1 and at most 16, a `--frame-rise`
+    with no `--frame-cost`, and a flag that takes a value given last with
+    none. A check runs each, and a build with every one of those guards
+    removed must exit with another status on all seven.
+  - **Not pinned off Metal.** Two fixes to the draws came from Metal's
+    grids and no check here fails without them. A still particle takes
+    the base hue in the splat and the sprites (the `moving` select), because Metal's `atan2(0, 0)`
+    gave a hue no other device did; the step check's particles all move,
+    and on a device whose `atan2(0, 0)` is 0 the unguarded hue is the
+    same. Each 8-bit step is written a quarter step past k/255, so a
+    truncating store keeps k; lavapipe rounds, and the step check never
+    runs the sprites' fragment. Both are recorded open in
+    `docs/security/gfx.md` (GFX-20).
 
 ## Stages
 
