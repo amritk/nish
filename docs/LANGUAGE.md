@@ -8732,9 +8732,11 @@ A pattern over `await` is refused with ``A pattern may destructure an `await` on
 ### Expression statements
 
 Any expression may be a statement; its value is discarded *(CLI only)*.
-`console.log(...)`, `process.exit(...)`, `writeFileSync(...)` and
-`appendFileSync(...)` return `void` and may appear *only* as statements
-(`can only be used as a statement`, `tests/cases/reject_console_log_as_value`).
+`console.log(...)` and `process.exit(...)` return `void` and may appear
+*only* as statements (`can only be used as a statement`,
+`tests/cases/reject_console_log_as_value`). `writeFileSync(...)` and
+`appendFileSync(...)` answer a `Result<void, i32>`, which may not be
+discarded ([Result and error handling](#result-and-error-handling)): handle it or pass it on with `.orReturn()`.
 
 ### `return`
 
@@ -11762,11 +11764,11 @@ Reference: [`nish:fs`](reference/nish-fs.md).
 
 | Function | Takes | Gives | Effect |
 | --- | --- | --- | --- |
-| `readFileSync` | `string` | `string` | write |
+| `readFileSync` | `string` | `Result<string, i32>` | write |
 | `readFileSyncOrNull` | `string` | `string \| null` | write |
 | `readFileBytesSync` | `string` | `u8[] \| null` | write |
-| `writeFileSync` | `string, string` | `void` | write |
-| `appendFileSync` | `string, string` | `void` | write |
+| `writeFileSync` | `string, string` | `Result<void, i32>` | write |
+| `appendFileSync` | `string, string` | `Result<void, i32>` | write |
 | `writeFileBytesSync` | `string, readonly u8[]` | `i32` | write |
 | `renameSync` | `string, string` | `i32` | write |
 | `unlinkSync` | `string` | `i32` | write |
@@ -11778,23 +11780,36 @@ Reference: [`nish:fs`](reference/nish-fs.md).
 | `fileSize` | `i32` | `i64` | write |
 | `fileClose` | `i32` | `i32` | write |
 
-**`readFileSync(path: string): string`** reads the whole file as one arena
-string. A failure prints `nish: cannot read <path>` to stderr and exits 1.
+**`readFileSync(path: string): Result<string, i32>`** reads the whole file
+as one arena string, or answers `Err` of the positive errno of the read that
+failed: `2` (ENOENT) for a missing path, `13` (EACCES), `20` (ENOTDIR), `21`
+(EISDIR) for a directory, `27` (EFBIG) for a file longer than 2^31 - 1 bytes.
+It never exits or panics on an I/O error (only running out of memory for the
+string ends the program), and a result the program drops is refused, as any
+`Result` is: the program handles the failure, or passes it on with
+`.orReturn()`. The errno is the target's own number, so a WASI build answers
+WASI's numbering (ENOENT is 44 there). Under Node and `--emit-ts` the answer
+is a Nish `Result` too, where Node's own call returns the string or throws.
+Node's longest string is shorter than native's (about 512 MiB, its
+`ERR_STRING_TOO_LONG`), so under Node a file between that and 2^31 - 1 bytes
+answers `Err(27)` where a native build reads it.
 
-- *Tests:* `io_files`; `reject_readfile_number`
-  (`` `readFileSync` expects an argument of type string, got i32 ``).
+- *Tests:* `io_files`, `panics_io_exit`, `rt_sec_read_cap`;
+  `reject_readfile_number`
+  (`` `readFileSync` expects an argument of type string, got i32 ``),
+  `reject_read_result_discarded`.
 
 **`readFileSyncOrNull(path: string): string | null`** is the same read,
-with `null` where the other exits (WP14 B3): `null` for exactly the set of
-paths `readFileSync` prints `nish: cannot read <path>` for, a **directory**
-included. The result is narrowed with `if (text !== null)` like any other
+with `null` where the other answers `Err` (WP14 B3): `null` for exactly the
+set of paths `readFileSync` answers an `Err` for, a **directory** included.
+It is deprecated in favour of `readFileSync`, whose `Err` carries the errno. The result is narrowed with `if (text !== null)` like any other
 nullable.
 
 - *Tests:* `io_streams`; `reject_readfile_or_null_unchecked`.
 
 **`readFileBytesSync(path: string): u8[] | null`** answers the file's
 **bytes**, as they are on disk, or `null` for exactly the paths
-`readFileSyncOrNull` answers `null` for; there is no exiting twin. The
+`readFileSyncOrNull` answers `null` for. The
 result is an ordinary arena `u8[]` with `length === capacity`, narrowed with
 `if (b !== null)`. A `wasm32` build has no `readFileBytesSync`, as it has no
 `readFileSync`. The TypeScript reading is class A (WP34 N2).
@@ -11803,24 +11818,25 @@ result is an ordinary arena `u8[]` with `length === capacity`, narrowed with
   `reject_bytes_read_unchecked`, `reject_bytes_read_arity` (NL2061),
   `reject_bytes_read_type` (NL2268).
 
-**`writeFileSync(path: string, data: string): void`** creates or truncates
-the file (`0644`) and writes; it is used in statement position. A symbolic
-link as the last component of `path` is refused
-(`nish: cannot write <path>`), where Node follows it.
+**`writeFileSync(path: string, data: string): Result<void, i32>`** creates
+or truncates the file (`0644`) and writes, answering `Ok()` or `Err` of the
+positive errno: `2` (ENOENT) for a missing directory, `13` (EACCES), `21`
+(EISDIR). A symbolic link as the last component of `path` is refused with
+`Err(40)` (ELOOP), where Node follows it. It never exits or panics on an
+I/O error, and a dropped result is refused, as for `readFileSync`.
 
-- *Tests:* `io_files`.
+- *Tests:* `io_files`, `panics_io_exit`; `reject_write_result_discarded`.
 
-**`appendFileSync(path: string, data: string): void`** creates or appends
-and writes; it is used in statement position. A symbolic link as the last
-component is refused, as for `writeFileSync`.
+**`appendFileSync(path: string, data: string): Result<void, i32>`** creates
+or appends and writes, answering as `writeFileSync` does. A symbolic link as
+the last component is refused, as for `writeFileSync`.
 
-- *Tests:* `io_files`.
+- *Tests:* `io_files`; `reject_append_result_discarded`.
 
 **`writeFileBytesSync(path: string, bytes: readonly u8[]): i32`** creates or
 truncates the file (`0644`) and writes the array's bytes as they are. A
-symbolic link as the last component is refused (`-40` ELOOP). Where
-`writeFileSync` exits, this **answers** `bytes.length` or a negative errno,
-never a panic.
+symbolic link as the last component is refused (`-40` ELOOP). It
+**answers** `bytes.length` or a negative errno, never a panic.
 
 - *Tests:* `io_write_file_bytes`, `io_write_bytes`;
   `reject_write_file_bytes_arity`, `reject_write_file_bytes_type` (NL2268),
@@ -11973,8 +11989,8 @@ Paths are relative to the working directory. `readFileSync`,
 `readFileSyncOrNull` and `readFileBytesSync` treat a file longer than
 2^31 − 1 bytes as one they cannot read, in both number modes, which matches
 Node. Every path, name and argument a builtin hands the OS that holds a NUL
-byte is refused as a missing path is — `null`, `false`, `-1` or
-`cannot …`, whichever that builtin answers — where Node refuses it by
+byte is refused as a missing path is — `null`, `false`, `-1`, `cannot …`
+or `Err` of ENOENT, whichever that builtin answers — where Node refuses it by
 throwing ([docs/security/runtime.md](security/runtime.md), RT-1, RT-3, RT-4). These are globals, not
 `import { readFileSync } from "fs"` (bare imports are rejected), and so are
 `write`, `writeError` and `panic` above. A user function of the same name
@@ -14142,7 +14158,7 @@ whole.
   loop-idiom pass makes a `memset` of that loop by itself when the value is a
   repeated byte, zero above all, which `tests/run.js` checks on
   `bytes_fill_zero`.
-- **Both are statements**, as `writeFileSync` is: `` `set` returns void and
+- **Both are statements**, as `console.log` is: `` `set` returns void and
   can only be used as a statement `` (`reject_bytes_set_value`,
   `reject_bytes_fill_value_position`). `set` answers
   `undefined` in JavaScript and `fill` answers the array the program already
@@ -17178,8 +17194,8 @@ by the caller.
 
 A compiled program can stop with exit 1 in more places than the `panic` calls
 its author wrote: a bounds check the checker could not prove away, an integer
-division, a value entering a range, `r.expect`, a `readFileSync` of a file that
-is not there. Each such place is a **panic site**, and
+division, a value entering a range, `r.expect`, an allocation that runs out
+of memory. Each such place is a **panic site**, and
 `--emit-panics <file.json>` lists them all, per function, after the checker's
 whole-program proofs have run. A site is listed exactly where the emitter
 writes a check that can fail or calls into the runtime where it exits; it is
@@ -17349,13 +17365,10 @@ integer, a `u32` under `--number-mode i32`)
 - *What proves it away:* nothing; `unwrapOr` and `orReturn` are not sites
   (`tests/cases/panics_expect`)
 
-**`io-exit`**: `readFileSync`, `writeFileSync` and `appendFileSync`, which
-exit inside the runtime on failure
-
-- *What proves it away:* nothing; `readFileSyncOrNull` is the twin that
-  answers `null` instead (`tests/cases/panics_io_exit`).
-  `crypto.getRandomValues` is not one: it answers a `Result`
-  (`tests/link/deny_panics_entropy`)
+There is no `io-exit` kind any more: `readFileSync`, `writeFileSync` and
+`appendFileSync` answer a `Result` carrying the errno, as
+`crypto.getRandomValues` does, so none of them is a site
+(`tests/cases/panics_io_exit`, `tests/link/deny_panics_entropy`).
 
 **`thread-stack`**: a `scopeWithStack(bytes)` call from `nish/threads`, whose
 scope's join exits inside the runtime when the system cannot give a task's

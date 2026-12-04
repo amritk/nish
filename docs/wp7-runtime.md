@@ -68,8 +68,9 @@ dates from WP3, and only an *intended* non-return clears the attribute.
 
 **Files.** `readFileSync`, `writeFileSync` and `appendFileSync` are globals,
 not `fs` imports. Their string parameters are `nocapture readonly`, so passing
-a parameter to one of them does not make it escape. A failure prints
-`nish: cannot read <path>` and exits 1. All three now live in
+a parameter to one of them does not make it escape. A failure printed
+`nish: cannot read <path>` and exited 1 until #2591, which made each answer a
+`Result` carrying the errno. All three now live in
 `runtime-os.c`, and the security audit later added NUL refusal and
 `O_NOFOLLOW` ([security/runtime.md](security/runtime.md)).
 

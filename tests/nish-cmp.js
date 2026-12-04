@@ -1663,6 +1663,59 @@ const entropyResult = () =>
     why: "the program reads the Result crypto.getRandomValues now answers, which the reference refuses because its getRandomValues returns void and is a statement only",
   }))
 
+/** The changelog words of fallible-builtins' file stage: the file builtins answer a `Result` where they exited. */
+const FILE_BUILTINS_RESULT = "make readFileSync, writeFileSync and appendFileSync return a Result"
+const fileBuiltinsResult = () =>
+  [
+    "bench/cursor.ts",
+    "docs/cookbook/builtin-capabilities.ts",
+    "docs/cookbook/builtin-files.ts",
+    "docs/cookbook/builtin-nish-modules.ts",
+    "docs/cookbook/sandbox.ts",
+    "tests/cases/caps_fs_read.ts",
+    "tests/cases/caps_fs_write.ts",
+    "tests/cases/caps_generic.ts",
+    "tests/cases/cg_sec_exiting_runtime.ts",
+    "tests/cases/cg_sec_readdir_pass.ts",
+    "tests/cases/cg_sec_readdir_return.ts",
+    "tests/cases/io_create_exclusive.ts",
+    "tests/cases/io_files.ts",
+    "tests/cases/io_mkdir.ts",
+    "tests/cases/io_nish_import.ts",
+    "tests/cases/io_nish_import_global.ts",
+    "tests/cases/io_nish_rename.ts",
+    "tests/cases/io_readdir.ts",
+    "tests/cases/io_readdir_null.ts",
+    "tests/cases/io_rename.ts",
+    "tests/cases/io_streams.ts",
+    "tests/cases/io_unlink.ts",
+    "tests/cases/io_write_bytes.ts",
+    "tests/cases/io_write_file_mode.ts",
+    "tests/cases/mem_readdir_scope.ts",
+    "tests/cases/mem_return_array_readdir.ts",
+    "tests/cases/net_unix_fds.ts",
+    "tests/cases/net_unix_paths.ts",
+    "tests/cases/owner_checks.ts",
+    "tests/differential/corpus/io_missing_file.ts",
+    "tests/differential/corpus/io_roundtrip.ts",
+    "tests/link/break_settings/main.ts",
+    "tests/link/caps_dep_arg_granted/main.ts",
+    "tests/link/caps_package/main.ts",
+    "tests/link/crypto_pki_roots/main.ts",
+    "tests/link/net_fetch_async_https/main.ts",
+    "tests/link/net_fetch_async_https_flat/main.ts",
+    "tests/link/rt_sec_read_cap/main.ts",
+    "tests/link/sandbox_dep_exec_once_to/main.ts",
+    "tests/link/sandbox_dep_fs_scoped/main.ts",
+    "tests/link/sandbox_dep_fs_write_scoped/main.ts",
+    "tests/link/std_json_typed/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: FILE_BUILTINS_RESULT,
+    why: "the program reads the Result readFileSync, writeFileSync or appendFileSync now answers, which the reference refuses because its readFileSync answers a string and its writers return void and are statements only",
+  }))
+
 /** The changelog words of WP64 S2, the global `Temporal` bound to `nish/temporal`. */
 const TEMPORAL_GLOBAL = "the global Temporal bound to nish/temporal"
 const temporalGlobal = () =>
@@ -16938,6 +16991,7 @@ const DECLARED = [
   ...targetFiles(),
   ...exportedBindings(),
   ...entropyResult(),
+  ...fileBuiltinsResult(),
   ...temporalGlobal(),
   {
     program: "tests/cases/cg_sec_element_store_moves.ts",

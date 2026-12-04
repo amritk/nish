@@ -9,7 +9,9 @@ export const main = (): number => {
   console.log(`already there: ${mkdirSync(dir)}`);
   console.log(`no parent: ${mkdirSync("build/test/io_mkdir_absent/child")}`);
   const file = "build/test/io_mkdir_file";
-  writeFileSync(file, "not a directory\n");
+  if (writeFileSync(file, "not a directory\n").isErr()) {
+    return 1;
+  }
   console.log(`over a file: ${mkdirSync(file)}`);
   return 0;
 };

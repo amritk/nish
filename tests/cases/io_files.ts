@@ -1,11 +1,28 @@
-// writeFileSync / appendFileSync / readFileSync. The path is relative to the
-// working directory (the test harness runs from the repository root).
+// readFileSync / writeFileSync / appendFileSync answer a `Result`: the value
+// on success, a positive errno on failure, and the program goes on either
+// way. The path is relative to the working directory (the test harness runs
+// from the repository root).
 export const main = (): number => {
   const path = "build/test/io_files.txt";
-  writeFileSync(path, "hello\n");
-  appendFileSync(path, "world\n");
+  if (writeFileSync(path, "hello\n").isErr()) {
+    return 1;
+  }
+  if (appendFileSync(path, "world\n").isErr()) {
+    return 1;
+  }
   const text = readFileSync(path);
-  console.log(text.length);
-  console.log(text);
+  if (text.isErr()) {
+    return 1;
+  }
+  console.log(text.value.length);
+  console.log(text.value);
+  // A missing file is ENOENT (2).
+  const missing = readFileSync("build/test/io_files-no-such-file.txt");
+  console.log(missing.isErr() ? missing.error : -1);
+  // A directory is EISDIR (21) on every host, root or not.
+  const refused = writeFileSync("build/test", "x");
+  console.log(refused.isErr() ? refused.error : -1);
+  const notAppended = appendFileSync("build/test", "x");
+  console.log(notAppended.isErr() ? notAppended.error : -1);
   return 0;
 };

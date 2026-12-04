@@ -114,7 +114,9 @@ const run = (args: ServeArgs, chain: u8[][], key: Secret<u8[]>): i32 => {
   server.h2.logging = true;
   const hash: string = certificateHash(chain[0]);
   if (args.hashFile !== "") {
-    writeFileSync(args.hashFile, `${hash}\n`);
+    if (writeFileSync(args.hashFile, `${hash}\n`).isErr()) {
+      return 1;
+    }
   }
   console.log(server.ports());
   console.log(`sha256 ${hash}`);

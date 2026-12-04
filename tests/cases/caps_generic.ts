@@ -8,7 +8,7 @@ export const pick = <T>(x: T, f: (v: T) => T): T => f(x);
 const double = (n: i32): i32 => n * 2;
 
 const firstLine = (path: string): string => {
-  const text = readFileSync(path);
+  const text = readFileSync(path).unwrapOr("");
   const end = text.indexOf("\n");
   return end < 0 ? text : text.substring(0, end);
 };
