@@ -560,10 +560,13 @@ allocates it again.
   on `NISHGFX_EVENT_DISPLAY_CHANGED`, SDL's
   `SDL_EVENT_WINDOW_DISPLAY_CHANGED`, sets `App.refreshHz` and hands it to
   the controller, which budgets against 60 Hz while it reads 0. The browser
-  twin leaves `refreshHz` at 0: its scale stays 1. No display here reports
+  twin leaves `refreshHz` at 0: as S9 shipped it, its scale stayed 1; S19
+  runs the page's own controller and hands the twin its scale (§20). No
+  display here reports
   a rate, so the nonzero path is untested (GFX-13 in
   `docs/security/gfx.md`).
-- **Input, deferred.** GPU time per frame where the adapter has
+- **Input, deferred** (as S9 shipped it; S19 times a page's frames by the
+  GPU's work through `onSubmittedWorkDone`, see §20). GPU time per frame where the adapter has
   `WGPUFeatureName_TimestampQuery` (`webgpu.h:650`; `"timestamp-query"` in
   the browser): a pair of timestamp writes at the scene pass's start and end,
   resolved into a buffer (`wgpuCommandEncoderResolveQuerySet`,
@@ -1734,7 +1737,11 @@ Open items:
   0.25 floor (240 by 135) has fewer pixels than either. The controller's
   first frames are at the ceiling, so a CPU-only adapter draws about eight
   slow frames before the first drop; starting at the floor and rising would
-  trade those for a minute of rising frames on a real GPU. The raymarch
+  trade those for the rise to the ceiling on a real GPU: (1 − 0.25) / (1/16)
+  = 12 steps, each held 30 frames after the last move and then 60 frames
+  under budget (`SCALE_HOLD_FRAMES`, `SCALE_UNDER_FRAMES` in
+  `runtime/page-gfx.mjs`), so 12 × (30 + 60) = 1080 frames, 1080 / 60 =
+  18 s at 60 Hz. The raymarch
   still steps its preset by frame time, but only at the floor: every 30
   frames there it lowers the preset while the window's median frame misses
   20.8 ms, and raises it, never past the last preset it lowered from, while
@@ -1742,6 +1749,16 @@ Open items:
   against the page's `ScaleController`, so a drift between the two is read
   only from the code (GFX-12). The page budgets against 60 Hz: it reads no
   display rate.
+- **A frame's time includes no queue wait.** With two frames in flight, a
+  frame queued behind another is timed from that one's settle, not its own
+  start, so the controller reads each frame's own GPU work (the check "a
+  frame queued behind another is timed from that one's settle" in
+  `tests/gfx/checks/game.js`).
+- **A device that never settles holds the gate.** `startGfx` stops the game
+  and calls `onError` when `device.lost` resolves, but no check loses a
+  device under a running game (the handler is pinned by source), and a
+  device that neither loses nor settles its work holds the `workDone` gate
+  with no bound: GFX-21 in `docs/security/gfx.md`.
 - **The swarm and the terrain on a page** are a separate stage, which runs
   their simulation on real wasm threads (shared memory and workers) rather
   than linking `nish:parallel` for `--profile wasm-host`. §19's note that

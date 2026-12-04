@@ -143,8 +143,8 @@ a scheduler whose first frame is due
 
 ### frameCpuMs
 
-The last frame's CPU time in milliseconds natively. The page does not
-time its frames, so in the browser it is always 0.
+The last frame's CPU time in milliseconds natively. The page times a
+frame by the GPU's work, not the CPU's, so in the browser it is always 0.
 
 ```ts
 const frameCpuMs: () => f64

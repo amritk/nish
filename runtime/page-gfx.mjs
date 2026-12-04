@@ -459,10 +459,14 @@ export class ScaleController {
  * With `hooks` and an app that asked for `dynamicResolution`, a
  * `ScaleController` picks each frame's scale, as the native loop's does: the
  * frame writes it into GFX_APP for `frameScale()`, records its passes at it,
- * and hands `render` the scene's active sides. A frame's time is from its
- * start until `workDone()` (the queue's `onSubmittedWorkDone`) settles, or
- * its time on the CPU without one; `frameMs` (a number, or a function asked
- * once a frame) above 0 stands in for a frame's time, for tests.
+ * and hands `render` the scene's active sides. A frame's time runs until
+ * `workDone()` (the queue's `onSubmittedWorkDone`) settles, from the later of
+ * its start and the previous frame's settle: with frames in flight, a frame
+ * queued behind another is not charged the other's GPU time. Without
+ * `workDone` it is the frame's time on the CPU. A rejected `workDone` settles
+ * the frame as a resolved one does. `frameMs` (a number, or a function asked
+ * once a frame) above 0 stands in for a frame's time, and `now()` is the
+ * clock, for tests.
  *
  * With `workDone`, at most `framesInFlight` frames are on the GPU at once: a
  * turn that finds that many unsettled draws nothing and counts as a wait, so
@@ -479,6 +483,7 @@ export const createGfxLoop = ({
   hooks = false,
   workDone = null,
   frameMs = 0,
+  now = () => globalThis.performance?.now?.() ?? Date.now(),
   onError = (e) => {
     throw e;
   },
@@ -489,7 +494,6 @@ export const createGfxLoop = ({
     hooks && settings.dynamicResolution
       ? new ScaleController(settings.minScale, settings.maxScale, SCALE_FALLBACK_HZ)
       : null;
-  const now = () => globalThis.performance?.now?.() ?? Date.now();
   const sched = new FrameScheduler(settings.stepsPerSecond, settings.maxStepsPerFrame, settings.mode);
   const hasStep = typeof game.step === "function";
   const hasUpdate = typeof game.update === "function";
@@ -498,6 +502,8 @@ export const createGfxLoop = ({
   const stats = { frames: 0, steps: 0, waits: 0, callbacks: 0 };
   /** Frames handed to the GPU whose `workDone()` has not settled. */
   let inFlight = 0;
+  /** When the last of those settled: the GPU was busy with it until then. */
+  let lastSettleMs = Number.NEGATIVE_INFINITY;
 
   const takeRedraw = () => {
     const app = storage().GFX_APP;
@@ -572,11 +578,19 @@ export const createGfxLoop = ({
           const timed = controller !== null && !(fixed > 0);
           const settle = () => {
             inFlight--;
+            const endMs = now();
             if (timed && running) {
-              controller.observe(now() - startMs);
+              controller.observe(endMs - Math.max(startMs, lastSettleMs));
             }
+            lastSettleMs = endMs;
           };
-          Promise.resolve(workDone()).then(settle, settle);
+          // A thenable's own then, so a test's settles run when it says.
+          const work = workDone();
+          if (typeof work?.then === "function") {
+            work.then(settle, settle);
+          } else {
+            Promise.resolve(work).then(settle, settle);
+          }
         } else if (controller !== null && !(fixed > 0)) {
           controller.observe(now() - startMs);
         }
@@ -2241,7 +2255,12 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
       listeners.push([target, type, f, opts]);
     }
   };
+  let stopped = false;
   const stop = () => {
+    if (stopped) {
+      return;
+    }
+    stopped = true;
     loop?.stop();
     for (const [target, type, f, opts] of listeners) {
       target.removeEventListener(type, f, opts);
@@ -2274,6 +2293,16 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     workDone: () => device.queue.onSubmittedWorkDone(),
     frameMs: options.frameMs ?? 0,
   });
+  // A lost device never settles its queue's work, so the loop would wait on
+  // it forever: the game stops and the loss reaches onError. stop()'s own
+  // destroy() resolves `lost` too, which finds the game stopped.
+  Promise.resolve(device.lost)
+    .then((info) => {
+      if (!stopped && info !== undefined) {
+        fail(new Error(`nish/page/gfx: the WebGPU device was lost: ${info?.message ?? info?.reason ?? ""}`));
+      }
+    })
+    .catch(() => {});
   on(canvas, "keydown", input.keyDown);
   on(canvas, "keyup", input.keyUp);
   on(canvas, "pointerdown", (e) => {

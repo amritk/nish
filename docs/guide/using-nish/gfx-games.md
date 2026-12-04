@@ -429,30 +429,34 @@ picks.
 `frameCpuMs()` answers the last frame's CPU time in milliseconds, measured
 on the loop's thread from the turn's start through `update`, `draw` and the
 sprite upload. The GPU's own time is not in it, nor the wait for the
-display.
+display. It is native only: in a browser it answers 0.
 
 With `app.dynamicResolution = true` (false by default) each frame is drawn
 into a target smaller than the window and stretched over it, and the scale
 of each side moves between `app.minScale` (0.5) and `app.maxScale` (1) in
 sixteenths: frames that run over 85% of the refresh interval lower it, and
 frames with room raise it again, one step at a time; `app.scale` is the
-last frame's. The controller is `ScaleController` in `nish/gfx/scale`. It
-reads `frameCpuMs()`, so a scene the GPU is slow to fill while the CPU is
-quick keeps its scale. The refresh interval is the display's:
+last frame's. The controller is `ScaleController` in `nish/gfx/scale`.
+Natively it reads `frameCpuMs()`, so a scene the GPU is slow to fill while
+the CPU is quick keeps its scale. The refresh interval is the display's:
 `app.refreshHz` is its rate, read when the loop starts and again when the
 window moves to another display, or 0 where the display reports none, and
 then the controller budgets against 60 Hz. In a browser the page runs the
-same controller: a frame's time runs from its start until the GPU reports its
-work done, the budget is 60 Hz's and `app.refreshHz` is 0, and at most
-`framesInFlight` frames are drawing at once, so a slow adapter lowers the
-scale after its first few frames rather than queueing frames at full size.
+same controller on the GPU's time instead: a frame's time runs until the GPU
+reports its work done, from the frame's start or, when it was queued behind
+another, from that one's end. The budget is 60 Hz's and `app.refreshHz` is
+0, and at most `framesInFlight` frames are drawing at once, so a slow adapter
+lowers the scale after its first few frames rather than queueing frames at
+full size.
 
 `bench/gfx-sprites` draws 10,000 sprites a frame and `bench/gfx-idle` times a
 waiting app; [`bench/README.md`](https://github.com/amritk/nish/blob/main/bench/README.md#games-nishgfx) has
 their figures.
 
 A hook holds no `App`, so the loop's status has getters a hook can call:
-`frameScale()` is `app.scale` (1 before the first frame),
+`frameScale()` is the scale this frame draws at, as `app.scale` is
+(natively 1 before the first frame; in a browser the page's scale under
+`dynamicResolution` and 1 without it),
 `framePresentMode()` is `app.presentMode`, `frameRefreshHz()` is
 `app.refreshHz`, `frameTimeMs()` is the milliseconds from the last frame's
 start to this one's on the loop's own clock (0 on the first frame, and never
@@ -460,8 +464,9 @@ clamped as the steps are), and `adapterName(out)` copies the GPU adapter's name 
 `u8[]`, cut to its length, and answers the bytes copied (0 before `runApp`
 opens the GPU). `stopApp()` ends the loop after the frame being drawn, which
 is presented first, and `runApp` then returns 0 as it does when the window
-closes. In a browser the getters answer 1, 0, 0 and 0, and `stopApp` does
-nothing: the page runs the loop.
+closes. In a browser `framePresentMode()`, `frameRefreshHz()` and
+`adapterName(out)` answer 0, `frameTimeMs()` is the page's own frame clock,
+and `stopApp` does nothing: the page runs the loop.
 
 ## Measuring a demo
 

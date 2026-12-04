@@ -204,15 +204,22 @@ export interface GfxLoopOptions {
   readonly hooks?: boolean;
   /**
    * Settles when the GPU has finished the frame's work, so dynamic resolution
-   * times a frame to it; without it a frame's time is its time on the CPU.
-   * With it, at most `framesInFlight` frames are unsettled at once: a later
-   * turn draws nothing and counts as a wait.
+   * times a frame to it, from the later of its start and the previous
+   * frame's settle; without it a frame's time is its time on the CPU. With
+   * it, at most `framesInFlight` frames are unsettled at once: a later turn
+   * draws nothing and counts as a wait. A rejection settles the frame too.
    *
    * @returns a promise of the work's end
    */
-  readonly workDone?: (() => Promise<unknown>) | null;
+  readonly workDone?: (() => PromiseLike<unknown>) | null;
   /** Above 0, every frame's time in milliseconds, for tests: a number, or a function asked once a frame. */
   readonly frameMs?: number | (() => number);
+  /**
+   * The clock frames are timed by, in milliseconds: `performance.now()` by default, a fake one in tests.
+   *
+   * @returns the time now
+   */
+  readonly now?: () => number;
 }
 
 /** The dynamic-resolution controller, the page's twin of std/gfx/scale.ts's. */

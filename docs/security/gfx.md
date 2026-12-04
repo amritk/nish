@@ -357,10 +357,27 @@ scale is the one the frame wrote to GFX_APP for frameScale()" and "gfx:
 nish/page/gfx's createGfxLoop with dynamicResolution: 1200 frames forced to
 1 ms then raise it back to 1 at the full 960x540" each fail with the
 controller taken out of the loop. The loop times a frame to its
-`onSubmittedWorkDone` and keeps at most `framesInFlight` frames unsettled:
-"gfx: nish/page/gfx's createGfxLoop with workDone draws framesInFlight (2)
-frames on a queue that never finishes, then counts each later turn as a wait"
-draws all 10 turns with that gate removed. Its bounds are the same `minScale` and
+`onSubmittedWorkDone`: "gfx: nish/page/gfx's createGfxLoop with workDone: a
+timed controller lowers the scale below 1 when each frame's work settles 100
+ms after its start on the clock" leaves the scale at 1 with the settle's
+`observe` removed. A frame queued behind another is timed from that one's
+settle: "gfx: nish/page/gfx's createGfxLoop with workDone: a frame queued
+behind another is timed from that one's settle, so two 10 ms frames in flight
+read 10 ms, not 20" reads 11 ms smoothed when timed from the frame's start.
+The loop keeps at most `framesInFlight` frames unsettled: "gfx: nish/page/gfx's
+createGfxLoop with workDone draws framesInFlight (2) frames on a queue that
+never finishes, then counts each later turn as a wait" draws all 10 turns
+with that gate removed, and "gfx: nish/page/gfx's createGfxLoop with workDone:
+a workDone that rejects frees its frame's slot, so ten turns each draw a frame
+and none waits" draws 2 and waits 8 with the rejection's settle removed.
+`startGfx` passes the device queue's `onSubmittedWorkDone` as `workDone`, and
+stops the game with an `onError` when the device is lost, since a lost
+device's work never settles and the gate would wait on it forever. Both are
+source pins: "gfx: nish/page/gfx's startGfx hands its loop the device queue's
+onSubmittedWorkDone as workDone" and "gfx: nish/page/gfx's startGfx stops the
+game and calls onError when the device is lost, unless it stopped first" each
+fail with their line removed. No check yet loses a device under a running
+game; that is GFX-21. Its bounds are the same `minScale` and
 `maxScale` rules, held by `scaleBound`; no check replays tests/gfx/scale.ts's
 cases against the page's copy, so a drift between the two is GFX-12's kind:
 read only from the code. The two bounds read only from the code are GFX-12; the refresh rate the
@@ -632,6 +649,7 @@ splat's green channel changed misses the Nish reference", must miss it.
 | GFX-18 | Low | `GfxPassCompute` (`std/gfx.ts:3014`), `buildPassComputes` (`runtime/page-gfx.mjs:825`) | A compute shader whose WGSL compiles but declares a binding the fixed layout does not have (a storage past the declared count, a read_write storage at 6 in a render shader, a uniform block at another binding) fails at pipeline creation, as a device error rather than a compile error. Both replays drain that error into the shader's message and mark it dead, as they do for WGSL that does not compile, so its dispatches are refused. Read only from the code: the checks give a shader that does not compile, never one that compiles against the wrong layout. | **Open.** Untested: a check that declares one storage and dispatches a shader reading binding 1 would reach it. |
 | GFX-19 | Low | `GfxPassStorages` (`std/gfx.ts`), `buildPassStorages` (`runtime/page-gfx.mjs:780`), pass-layout entry 6 (`pass_storage_stages`, `runtime/gfx/nish-gfx.c:1012`; `passStorageStages`, `runtime/page-gfx.mjs:924`) | Two paths no check reaches. A storage the device refuses to make, within the recorder's caps, refuses every storage on both sides, so the compute shaders are dead with `GFX_COMPUTE_NO_STORAGE` and the run goes on; no device here refuses one, so that path, natively and on the page, is read only from the code. And the pass layout's read-only storage at binding 6 is seen by the vertex and the fragment stage, less each one whose `maxStorageBuffersInVertexStage` or `maxStorageBuffersInFragmentStage` is 0 (WebGPU's compatibility mode allows either), so on such an adapter the layout is still made and only a shader that reads the storage in that stage is refused. Both stages reading it is checked: the draw of `tests/gfx/passes-compute.ts` reads the storage in its fragment stage too, and with entry 6 seen by the vertex stage alone the native grid reads back black, `unready 3`, and the page counts `unready 4`, failing "gfx: natively, the instanced additive draw of the stepped storage reads back as tests/gfx/grids/passes-compute-native.txt" and "gfx: nish/page/gfx draws 4 frames or more of tests/gfx/passes-compute.ts with no device error, and only the two refused frames not ready". The page's limit gate is checked by "gfx: the page's pass layout shows its storage to both stages, less each one the device's limits allow no storage buffer in"; the native gate, which reads the same two limits from `wgpuDeviceGetLimits`, is read only from the code, since no adapter here reports either as 0. | **Open.** Untested: no adapter here refuses a storage within the caps, and the native limit gate has no adapter that reports a 0 to reach it. |
 | GFX-20 | Low | the splat's and the sprites' hue, and the sprites' fragment (`examples/gfx/demos/particles-kernel.ts:494-495`, `:623-624`, `:633`) | Two fixes to the draws came from Metal's grids, and no check here fails without them. A still particle takes the base hue through the `moving` select, because Metal's `atan2(0, 0)` gave a hue no other device did; and each 8-bit step is written a quarter step past k/255 (the `+ 0.25`), so a device that truncates the store keeps k. | **Open.** Untested: the step check's particles all move, a device whose `atan2(0, 0)` is 0 draws the same hue unguarded, and the step check never runs the sprites' fragment; lavapipe rounds the store, and a quarter step is under its grid tolerance. Only Metal's grids have shown either difference. |
+| GFX-21 | Low | `startGfx`'s `device.lost` handler and `createGfxLoop`'s `workDone` gate (`runtime/page-gfx.mjs`) | A lost device never settles its queue's `onSubmittedWorkDone`, so the gate that holds `framesInFlight` frames unsettled would wait on it forever, drawing nothing. `startGfx` stops the game and passes the loss to `onError` when `device.lost` resolves while it runs; its own `stop()` destroys the device, which resolves `lost` too, and is told apart by the `stopped` flag. The handler is pinned by its source ("gfx: nish/page/gfx's startGfx stops the game and calls onError when the device is lost, unless it stopped first"); nothing loses a device under a running game, and a device that is not lost but never settles its work, a browser fault, still holds the gate with no bound. | **Open.** Untested: no browser here loses a device on request; a fake device whose `lost` resolves under a started game, with a renderer stand-in, would drive the handler. |
 
 ## Trust model
 
