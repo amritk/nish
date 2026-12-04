@@ -17784,8 +17784,8 @@ only a wrong program reaches
   caller contract, window guard or fault guard (its callers must prove it; see
   [Panics the standard library keeps](#panics-the-standard-library-keeps)),
   `"callee","via"` for `call` and `"allowed": true` for a kind the default
-rule allows (the table above: `oom`, `unchecked`, `map-seed`, and `misuse`
-when not under `--deny-misuse`). Lines and
+  rule allows (the table above: `oom`, `unchecked`, `map-seed`, and `misuse`
+  when not under `--deny-misuse`). Lines and
   columns are 1-based, in the units a diagnostic uses. The `wrote <file>` line
   is on stderr, like the IR's. It is written once the program is checked: a
   program that does not compile writes none, and `--emit-checked` writes it
