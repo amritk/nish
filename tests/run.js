@@ -15285,7 +15285,7 @@ int main(void) {
     )
     // A Result<i64, i32> from nextRowid and previousRowid lands in no arena:
     // its payloads are both scalars, so it passes by value between Nish
-    // functions as its arms, `{ i1, i64, i32 }`, and the caller's loop holds no
+    // functions as its arms, `{ i1, i64, i64 }`, and the caller's loop holds no
     // allocation per call however long it runs. The program pages a 100-row
     // table 2,100,000 times from a method that returns to its caller each 21
     // calls -- the shape whose arena kept every Result, 24 bytes a call, until
@@ -27904,7 +27904,7 @@ export const main = (): i32 => {
 };
 `
     )
-    const taskExe = path.join(interopDir, "res_wide_task")
+    const taskExe = path.join(interopDir, "res_wide_task.exe")
     const taskBuild = spawnNish(
       [
         taskSrc,
