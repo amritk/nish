@@ -685,9 +685,11 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   `--json` fix rewrites `Err(Failure.internal(code, message))` to
   `r.context(code, message)` where that answers the function's type. Of §4.2's
   hits, `ffi_opaque_result` and the `ConfigError.BadPort` example are fixed;
-  the four `sqlite.md` hits do not fire on `main` while `SqliteError` is not
-  an error type, and the three `std/` hits are S5's, skipped by
-  `awaitsStdFix` until S5 merges. Two issues rode along: `r.context` on an
+  with S5 in, `SqliteError` implements `Error`, so the guard fires on six
+  `sqlite.md` snippets (§4.2's four and two added since), each of which now
+  answers a `SqliteError`, handing on `prepare`'s or `openCursor`'s own and
+  turning a bare code into one with `error(code)`; S5 removed the three
+  `std/` hits, so no `std/` code is exempt but `std/failure.ts`. Two issues rode along: `r.context` on an
   Ok now hands `r` through retyped (`handsOkThrough` in `src/failure.ts`,
   `retypeOkResult` in `src/emit-result.ts`) instead of allocating a fresh Ok
   (#2702; `std-failure` falls 4.8%), and ERRR-5's `expect` with the heap
