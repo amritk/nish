@@ -594,8 +594,8 @@ no `main`, so a page module can draw it too: its `setup` hook calls
 
 ### Particles
 
-`examples/gfx/demos/particles.ts` simulates and draws a million particles
-on the GPU with [compute shaders](#compute-on-the-gpu), and runs the neon
+`examples/gfx/demos/particles.ts` simulates and draws up to two million
+particles on the GPU with [compute shaders](#compute-on-the-gpu), and runs the neon
 style chain over them. It has two modes; M or Space switches between them:
 
 | Mode | What it draws |
@@ -612,8 +612,15 @@ each frame does the same work:
 3. Draws them as one instanced quad each.
 
 A frame allocates nothing, and its CPU time does not grow with the count.
-`+` doubles the particles drawn and `-` halves them. The range runs from
-1,024 up to four times `--count`, and never past 4,194,304.
+
+The count is automatic unless you fix it. It starts at 262,144, and about
+four times a second it moves toward the count whose frame fits the
+display's refresh, or 60 Hz when the display reports none. A fast GPU grows
+it to 2,097,152. A machine that draws on the CPU, such as lavapipe, brings
+it down to some thousands and stays smooth. `--count N` fixes the count
+from the start. `+` doubles the particles drawn and `-` halves them, which
+also fixes the count. The range runs from 1,024 up to 2,097,152, or four
+times `--count` when you give one, and never past 4,194,304.
 
 ```sh
 NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/particles.ts --link particles

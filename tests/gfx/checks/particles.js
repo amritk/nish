@@ -88,6 +88,18 @@ const FLAT_RATIO = 4
 const FLAT_FLOOR_MS = 0.25
 const FLAT_FRAMES = "30"
 
+// The automatic count's runs: frames with no --count, and frames fixed at the
+// count it starts from. On lavapipe at 320x180 the fixed run's fpsMedian was
+// 7.1 and 120 automatic frames' 62.1 (8.7 times): AUTO_RATIO leaves the rest
+// to a slower runner, and the mutant that never moves ran at 6.9.
+const AUTO_FRAMES = "120"
+const AUTO_FIXED = ["--count", "262144"]
+const AUTO_FIXED_FRAMES = "12"
+const AUTO_RATIO = 2
+
+// The automatic count that never moves.
+const AUTO_STILL = ["      autoStep(ms)\n", "      STATE[AUTO_SUM] = STATE[AUTO_SUM] + 0.0 * ms\n"]
+
 // The draw's palette changed: every lit cell's colour moves.
 const PALETTE = ["let phase = vec3<f32>(0.0, 0.18, 0.42);", "let phase = vec3<f32>(0.5, 0.18, 0.42);"]
 
@@ -159,6 +171,19 @@ const flatRuns = (exe) =>
       `${count}`,
     ])
   )
+
+/** The automatic count's two runs of `exe`: no --count, then --count fixed at its start. */
+const autoRuns = (exe) =>
+  [
+    [AUTO_FRAMES, []],
+    [AUTO_FIXED_FRAMES, AUTO_FIXED],
+  ].map(([frames, extra]) =>
+    run(exe, ["--offscreen", "--size", "320x180", "--frames", frames, "--bench", "0", ...extra])
+  )
+
+/** Whether the automatic run's fpsMedian is at least AUTO_RATIO times the fixed run's. */
+const adapts = (auto, fixed) =>
+  auto !== null && fixed !== null && fixed.fpsMedian > 0 && auto.fpsMedian >= AUTO_RATIO * fixed.fpsMedian
 
 /** Whether the larger count's cpuMsMedian stays within the flat bound of the smaller's. */
 const flat = (small, large) =>
@@ -357,12 +382,37 @@ const demoChecks = ({ check, skip, shown, nish, root, buildDir, prefix }) => {
     walkBenches[0] !== null && walkBenches[1] !== null && !flat(walkBenches[0], walkBenches[1]),
     walkDetail(walkApplied, walkRuns, walkBuilt, shown)
   )
+  autoChecks({ check, shown, nish, root, buildDir, prefix, exe })
 }
 
-/** Why the CPU walk mutant's check failed: the walk not applied, its build (through `shown`), or its runs' --bench lines. */
+/** The automatic count's checks: it lowers a count the frame cannot hold, and its mutant that never moves does not. */
+const autoChecks = ({ check, shown, nish, root, buildDir, prefix, exe }) => {
+  const runs = autoRuns(exe)
+  const benches = runs.map(benchOf)
+  check(
+    `gfx: examples/gfx/demos/particles.ts with no --count runs ${AUTO_FRAMES} frames at 320x180 at an fpsMedian at least ${AUTO_RATIO} times that of --count 262144, the count it starts from`,
+    runs.every((r) => r.status === 0) && adapts(benches[0], benches[1]),
+    runs.map((r) => (r.stdout ?? "").split("\n")[0] || shown(r)).join("\n")
+  )
+  const stillDir = path.join(buildDir, "particles-still")
+  const stillApplied = mutateDemos(root, stillDir, "particles.ts", [AUTO_STILL])
+  const stillExe = path.join(buildDir, "particles-still-exe")
+  const stillBuilt = stillApplied
+    ? link(nish, root, prefix, path.join(stillDir, "particles.ts"), stillExe)
+    : null
+  const stillRuns = stillBuilt?.status === 0 ? autoRuns(stillExe) : null
+  const stillBenches = stillRuns ? stillRuns.map(benchOf) : [null, null]
+  check(
+    "gfx: examples/gfx/demos/particles.ts with an automatic count that never moves fails the automatic count's fpsMedian bound",
+    stillBenches[0] !== null && stillBenches[1] !== null && !adapts(stillBenches[0], stillBenches[1]),
+    walkDetail(stillApplied, stillRuns, stillBuilt, shown)
+  )
+}
+
+/** Why a particles.ts mutant's check failed: its edit not applied, its build (through `shown`), or its runs' --bench lines. */
 const walkDetail = (applied, runs, built, shown) => {
   if (!applied) {
-    return "the walk's text is not in particles.ts exactly once"
+    return "the mutation's text is not in particles.ts exactly once"
   }
   if (!runs) {
     return shown(built)

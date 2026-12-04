@@ -1041,15 +1041,24 @@ allocates nothing.
 ## 16. The particles demo (S15)
 
 `examples/gfx/demos/particles.ts` is the first demo built on §15. It
-simulates 2^20 particles (`--count`) on the GPU and draws them under
+simulates up to 2^21 particles on the GPU and draws them under
 chain.ts's neon style. The WGSL and the uniform packing are in
 `examples/gfx/demos/particles-kernel.ts`.
 
 - **The particle.** Each particle is 32 bytes, two `vec4<f32>`: a position
-  with a colour layer, and a velocity. Setup makes one storage of four times `--count` particles,
-  at most 2^22 (`GFX_MAX_STORAGE_BYTES` over 32, which is also
-  `GFX_MAX_INSTANCES`). This lets `+` double the count drawn and `-` halve
-  it, down to 1,024, with no new storage.
+  with a colour layer, and a velocity. Setup makes one storage of 2^21
+  particles, or of four times `--count` when it is given, at most 2^22
+  (`GFX_MAX_STORAGE_BYTES` over 32, which is also `GFX_MAX_INSTANCES`).
+  This lets the count drawn move, down to 1,024, with no new storage.
+- **The automatic count.** With no `--count`, the count starts at 2^18 and
+  tracks the display. Every 250 ms of frames, skipping the two after a
+  move, `autoCount` compares the mean frame time with the refresh period
+  (`frameRefreshHz`, or 60 Hz when the display reports none). Inside 0.7 to
+  1.1 of the period it holds. Outside, it scales the count by 0.85 of the
+  period over the mean, by a factor of 0.25 to 2, in whole 1,024s, between
+  1,024 and the storage. Under `--vsync` the frame time cannot fall below
+  the period, so the count only falls. `+` doubles the count and `-` halves
+  it, and either fixes it; `--count N` fixes it from the start.
 - **Two modes.**
   - `attract` maps every particle through a Clifford attractor each frame.
     The map's parameters morph through presets, and the left button bends
@@ -1075,10 +1084,14 @@ chain.ts's neon style. The WGSL and the uniform packing are in
   | Count | fps | `cpuMsMedian` |
   | --- | --- | --- |
   | 1,024 | about 220 | 0.019 ms |
+  | 2^18 | about 7 | |
   | 2^20 | about 2 | 0.038 ms |
+  | automatic, 120 frames | about 62 | |
 
   The 2^20 run's frames are bound by the software rasteriser drawing a
-  million additive quads. The CPU's recording stays flat. Figures on a real
+  million additive quads. The CPU's recording stays flat. The automatic
+  count settles near 15,000 particles at 320x180 and near 9,000 at
+  960x540, within about a second of the start. Figures on a real
   GPU are the owner's to record.
 - **The checks.** `tests/gfx/checks/particles.js` runs these checks:
   - **The kernels against a reference.** It runs
@@ -1097,6 +1110,10 @@ chain.ts's neon style. The WGSL and the uniform packing are in
   - **Flat CPU time.** A frame at 2^20 records in at most 4 times the CPU
     time of one at 1,024, or 0.25 ms. A build that walks every particle on
     the CPU each frame must fail that bound.
+  - **The automatic count.** 120 frames with no `--count` must run at an
+    `fpsMedian` at least 2 times that of 12 frames at `--count 262144`, the
+    count it starts from. A build whose count never moves must fail that
+    bound.
 
 ## Stages
 
@@ -1118,4 +1135,4 @@ chain.ts's neon style. The WGSL and the uniform packing are in
 | S13 | `examples/gfx/demos/chain.ts` and `styles.ts`: six style chains over a test scene on `std/gfx/pass.ts`, `--style`, `--cycle` and Tab, and the `style` and `chainGpuMs` fields of the `--bench` line (§13). |
 | S14 | `examples/gfx/demos/raymarch.ts`: a signed-distance scene in one fragment shader, its spline camera, presets and `--scale`, drawn natively and on a page (§14). |
 | S15a | `std/gfx/pass.ts`: storage buffers, compute shaders and their dispatches, instanced draws and additive blend, replayed natively and on a page (§15). |
-| S15 | `examples/gfx/demos/particles.ts`: 2^20 particles stepped by a compute shader and drawn in one instanced additive draw under the neon chain, in a strange-attractor mode and a curl-noise flow mode (§16). |
+| S15 | `examples/gfx/demos/particles.ts`: up to 2^21 particles, the count fitted to the display's refresh, stepped by a compute shader and drawn in one instanced additive draw under the neon chain, in a strange-attractor mode and a curl-noise flow mode (§16). |

@@ -10,15 +10,21 @@
 //            orbiting attractors; holding the left button adds a fourth at
 //            the pointer
 //
-// `+` (or `=`) doubles the particles drawn and `-` halves them, from 1,024
-// up to the storage setup made, four times `--count` (at most 2^22). Setup
+// With no `--count` the count is automatic: it starts at AUTO_START and,
+// every AUTO_WINDOW_MS, moves toward the count whose frame fits the
+// display's refresh (60 Hz when the display reports none), so the demo
+// stays smooth on a software rasterizer and fills a fast GPU, up to
+// AUTO_CAP. Frame time is the measure, so under `--vsync` it only lowers
+// the count. `+` (or `=`) doubles the particles drawn and `-` halves them,
+// which ends the automatic count, from 1,024 up to the storage setup made:
+// AUTO_CAP, or four times `--count` (at most 2^22). Setup
 // makes the storage, the three compute shaders, the draw and the chain
 // before the first frame; a frame then writes one uniform block, dispatches
 // one compute shader over the particles and draws them with one instanced
 // additive draw, so it allocates nothing and its CPU time does not grow
 // with the count.
 //
-//   --count N        the particles drawn at the start (default 1048576)
+//   --count N        the particles drawn at the start, fixed (default: automatic)
 //   --mode M         attract or flow (default attract)
 //   --grid           after the run, print the last frame as a 16 by 9 grid
 //                    of each cell's mean `r,g,b`, a row a line (offscreen only)
@@ -30,7 +36,7 @@
 //   ./build/particles --windowed
 //   ./build/particles --offscreen --size 320x180 --time 2 --frames 3 --count 65536 --grid
 // smoke: skip links SDL3 and wgpu-native, which the examples job does not install; tests/gfx.js runs it
-import { App, frameTimeMs, runApp } from "nish/gfx"
+import { App, frameRefreshHz, frameTimeMs, runApp } from "nish/gfx"
 import { gfxReadInput } from "nish/gfx/input"
 import {
   GFX_BLEND_ADD,
@@ -90,12 +96,27 @@ const WIDTH: i32 = 960
 const HEIGHT: i32 = 540
 const COLUMNS: i32 = 16
 const ROWS: i32 = 9
-// The particles drawn at the start, the fewest `-` leaves, and the most the
+// The fewest particles `-` or the automatic count leaves, and the most the
 // storage holds: GFX_MAX_STORAGE_BYTES over PARTICLE_BYTES, which is also
 // GFX_MAX_INSTANCES.
-const COUNT_DEFAULT: i32 = 1048576
 const COUNT_MIN: i32 = 1024
 const COUNT_MAX: i32 = 4194304
+// The automatic count's start and its storage (64 MiB of particles); the
+// frame time it aims for, as a share of the refresh period, and the band
+// around that it leaves alone; how long it measures before each move, the
+// frames it skips after one (the move's own frame), and the most one move
+// scales the count down or up.
+const AUTO_START: i32 = 262144
+const AUTO_CAP: i32 = 2097152
+const AUTO_AIM: f64 = 0.85
+const AUTO_HIGH: f64 = 1.1
+const AUTO_LOW: f64 = 0.7
+const AUTO_WINDOW_MS: f64 = 250.0
+const AUTO_SETTLE: f64 = 2.0
+const AUTO_DOWN: f64 = 0.25
+const AUTO_UP: f64 = 2.0
+// The refresh rate assumed when the display reports none.
+const HZ_DEFAULT: f64 = 60.0
 // The seed every particle's start is hashed from.
 const SEED: i32 = 7
 // The steps each frame takes under `--time`, and their dt: with the seed,
@@ -133,7 +154,7 @@ const MODE_ATTRACT: f64 = 1.0
 const IDS = new Int32Array(5)
 
 // The run's state, by the indices below.
-const STATE = new Float64Array(12)
+const STATE = new Float64Array(15)
 const COUNT: i32 = 0
 const CAP: i32 = 1
 const MODE: i32 = 2
@@ -145,6 +166,11 @@ const POINTER_X: i32 = 7
 const POINTER_Y: i32 = 8
 const BEND_X: i32 = 9
 const BEND_Y: i32 = 10
+// 1 while the count is automatic; the frames and their ms summed since its
+// last move, the first AUTO_SETTLE of them skipped.
+const AUTO: i32 = 11
+const AUTO_FRAMES: i32 = 12
+const AUTO_SUM: i32 = 13
 
 // The 16 floats a dispatch reads, written before each.
 const U = new Float32Array(16)
@@ -214,12 +240,12 @@ const scaleY = (): f64 => (FIT * Math.min(demoWidth(), demoHeight())) / Math.max
  * dispatch's block as it is written.
  */
 const scene = (alpha: f64): void => {
-  const count: i32 = toI32(STATE[COUNT])
   const fixed: f64 = demoTime()
   if (fixed >= 0.0) {
-    seed(U, count)
+    const fixedCount: i32 = toI32(STATE[COUNT])
+    seed(U, fixedCount)
     for (let k: i32 = 0; k < TIME_STEPS; k++) {
-      advance(U, count, fixed, TIME_DT, k)
+      advance(U, fixedCount, fixed, TIME_DT, k)
     }
     STATE[CLOCK] = fixed
   } else {
@@ -228,15 +254,19 @@ const scene = (alpha: f64): void => {
       STATE[SEEDED] = 1.0
     }
     const ms: f64 = frameTimeMs()
+    if (STATE[AUTO] !== 0.0) {
+      autoStep(ms)
+    }
     const dt: f64 = Math.min(Math.max(ms / 1000.0, 0.0), DT_MAX)
     STATE[CLOCK] = STATE[CLOCK] + dt
     const target: f64 = STATE[HELD] > 0.0 ? 1.0 : 0.0
     const ease: f64 = Math.min(dt * EASE, 1.0)
     STATE[BEND_X] = STATE[BEND_X] + (STATE[POINTER_X] * target - STATE[BEND_X]) * ease
     STATE[BEND_Y] = STATE[BEND_Y] + (STATE[POINTER_Y] * target - STATE[BEND_Y]) * ease
-    advance(U, count, STATE[CLOCK], dt, toI32(STATE[FRAME]))
+    advance(U, toI32(STATE[COUNT]), STATE[CLOCK], dt, toI32(STATE[FRAME]))
     STATE[FRAME] = STATE[FRAME] >= 1048575.0 ? 0.0 : STATE[FRAME] + 1.0
   }
+  const count: i32 = toI32(STATE[COUNT])
   gfxPass(GFX_TARGET_SCENE, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
   const w: f64 = Math.max(demoWidth(), 1.0)
   const h: f64 = Math.max(demoHeight(), 1.0)
@@ -252,6 +282,44 @@ const scene = (alpha: f64): void => {
   gfxUniform(7, STATE[MODE] === MODE_ATTRACT ? GAIN_ATTRACT : GAIN_FLOW)
   gfxStorageBind(IDS[0])
   gfxDrawInstanced(IDS[4], 6, count)
+}
+
+/**
+ * The automatic count after a window whose frames took `meanMs` each, against
+ * a refresh period of `periodMs`: unchanged inside the band, else scaled by
+ * the aimed time over the mean (the frame's cost is mostly the particles'),
+ * by at most AUTO_DOWN and AUTO_UP, in whole 1,024s from COUNT_MIN to `cap`.
+ */
+const autoCount = (count: f64, meanMs: f64, periodMs: f64, cap: f64): f64 => {
+  if (!(meanMs > 0.0) || !(periodMs > 0.0)) {
+    return count
+  }
+  if (meanMs <= periodMs * AUTO_HIGH && meanMs >= periodMs * AUTO_LOW) {
+    return count
+  }
+  const scale: f64 = Math.min(Math.max((periodMs * AUTO_AIM) / meanMs, AUTO_DOWN), AUTO_UP)
+  const next: f64 = Math.floor((count * scale) / 1024.0) * 1024.0
+  return Math.min(Math.max(next, toF64(COUNT_MIN)), cap)
+}
+
+/** Adds the last frame's `ms` to the automatic count's window and, once the window is full, moves the count. */
+const autoStep = (ms: f64): void => {
+  const frames: f64 = STATE[AUTO_FRAMES] + 1.0
+  STATE[AUTO_FRAMES] = frames
+  if (frames <= AUTO_SETTLE || !(ms > 0.0)) {
+    return
+  }
+  const sum: f64 = STATE[AUTO_SUM] + ms
+  STATE[AUTO_SUM] = sum
+  const measured: f64 = frames - AUTO_SETTLE
+  if (sum < AUTO_WINDOW_MS || measured < 3.0) {
+    return
+  }
+  const hz: f64 = frameRefreshHz() > 0.0 ? frameRefreshHz() : HZ_DEFAULT
+  const next: f64 = autoCount(STATE[COUNT], sum / measured, 1000.0 / hz, STATE[CAP])
+  STATE[AUTO_SUM] = 0.0
+  STATE[AUTO_FRAMES] = next === STATE[COUNT] ? AUTO_SETTLE : 0.0
+  STATE[COUNT] = next
 }
 
 /** The count after `+` (`up`) or `-`: doubled up to the storage, halved down to COUNT_MIN. */
@@ -272,8 +340,10 @@ const tick = (): void => {
     const e = events[i]
     if (e.type === EVENT_KEY && e.action === ACTION_PRESS) {
       if (e.key === KEY_CHAR && (e.code === 43 || e.code === 61)) {
+        STATE[AUTO] = 0.0
         STATE[COUNT] = resized(STATE[COUNT], true)
       } else if (e.key === KEY_CHAR && e.code === 45) {
+        STATE[AUTO] = 0.0
         STATE[COUNT] = resized(STATE[COUNT], false)
       } else if (e.key === KEY_SPACE || (e.key === KEY_CHAR && (e.code === 109 || e.code === 77))) {
         STATE[MODE] = STATE[MODE] === MODE_ATTRACT ? MODE_FLOW : MODE_ATTRACT
@@ -363,7 +433,9 @@ export const main = (): i32 => {
       grid = true
     }
   }
-  let count: f64 = toF64(COUNT_DEFAULT)
+  let count: f64 = toF64(AUTO_START)
+  let cap: f64 = toF64(AUTO_CAP)
+  STATE[AUTO] = 1.0
   const countText = flagValue(args, "--count")
   if (countText !== "") {
     const n = Number(countText)
@@ -372,6 +444,8 @@ export const main = (): i32 => {
       return 2
     }
     count = n
+    cap = Math.min(count * 4.0, toF64(COUNT_MAX))
+    STATE[AUTO] = 0.0
   }
   const mode = flagValue(args, "--mode")
   if (mode === "flow") {
@@ -383,7 +457,7 @@ export const main = (): i32 => {
     return 2
   }
   STATE[COUNT] = count
-  STATE[CAP] = Math.min(count * 4.0, toF64(COUNT_MAX))
+  STATE[CAP] = cap
   demoDefaultStyle("neon")
   hudSetup(demoHud())
   const app = new App(frame)

@@ -540,7 +540,9 @@ answers 0 workgroups for a count outside that range, so `cap * 32` and the
 workgroup count cannot overflow. The compiler's no-panic proof refuses the
 program without them. No run reaches either one, because `main` refuses a
 `--count` that is not a whole number from 1 to 4,194,304, and no check
-drives that refusal.
+drives that refusal. The automatic count is clamped by `autoCount` to
+1,024 up to the storage's capacity; that clamp is read from the code and is
+untested too, since no run's frame time drives the count to either end.
 
 The kernels' arithmetic is checked against a Nish reference, not trusted:
 "gfx: the particles kernels' seed and 60 steps of 1024 particles on the GPU
