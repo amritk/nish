@@ -107,7 +107,7 @@ Make a `Response` with its status and give it one body:
 | --- | --- |
 | `new Response(s).text(str)` | `text/plain; charset=utf-8` |
 | `new Response(s).json(str)` | `application/json` |
-| `new Response(s).bytes(type, buf, off, len)` | `type`, with `len` bytes of `buf` from `off`; an empty `type` sends the body with no `Content-Type` |
+| `new Response(s).bytes(type, buf, off, len)` | `type`, with `len` bytes of `buf` from `off`; an empty `type` sends the body with no `Content-Type`. The window must lie inside `buf`: the compiler refuses one it sees outside (NL2828), and `tryBytes`, with the same arguments, answers an `Err` instead |
 | `new Response(204)` | none, and no body |
 
 `refuse(req)` answers a request no route took the way the router says: 404,
@@ -237,8 +237,13 @@ One field is not a cap: `server`, "" by default, names the server. Set, every
 `Response` your handler returns carries it as a `server` field in its head
 (`limits.server = "nish"` writes `server: nish`); the answers the server writes
 itself carry none: a `refuse(req)` (404, or 405 with its `Allow`) and 400, 413,
-431, 500 and 503. The server makes it into bytes once, as it starts, and panics
-there if it holds a control byte such as CR or LF.
+431, 500 and 503. The server makes it into bytes once, as it starts.
+
+`serve` and `serveOn` return -22 (EINVAL) as they start, serving nothing, when
+the limits cannot be served with: a `connections` or `inFlight` below 1, a
+negative `responseBytes`, or a `server` holding a control byte such as CR or
+LF. They return a failed poll set's or wake socket's negative error the same
+way, and `serve` returns `tcpListen`'s.
 
 Each request's task runs in a memory region of its own, and everything it
 allocates goes when it answers, so the server's arena stays flat however many
