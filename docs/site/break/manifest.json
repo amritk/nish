@@ -27,12 +27,12 @@
     "std/random.ts": "ca09ff71df26311dadeda12fd3d4e7976c310a5aef8a1ecc5934a04f6596239e",
     "std/raster.ts": "446e0a3fda78505377009ae4cb5b6b961b0a0bcf685d0ddee746afe38cc71711",
     "std/synth.ts": "ab54dc2da8ae24809c7f61cca540e1830406c07c1ce5624baabd602deee7e7e7",
-    "std/term-pixels.ts": "0d4c3120db222ec1c257cb0447a37333ba17b6eb59da020d4fefb7b99abefc75",
+    "std/term-pixels.ts": "fc8e17c3ef149adca57dec0a8ae0bad46c0e1062c6f0bfa9bd0a7c4e620acd44",
     "std/term-rate.ts": "3c38ead3c452db3232754b0f485bd35bea5672c6a1f502259c16e8c8797b1644",
     "std/term.ts": "d676c66ab1c2c7e2205af5d7268b4b061238a64fc1e619cbb82511747eae0229"
   },
   "outputs": {
-    "game.wasm": "d21a5564ff0b7edecaed029093fa3c165a4b0755097353ccaf241b7c6d7cc9f8",
+    "game.wasm": "02d9d2b0e4c6995aa29671e99665fa7fb7390dc51b99a494d8066a415feae066",
     "game.mjs": "88c49b00831090b98a28c3f5a1136515085c8b593fd1ef0cacd05624aed92789",
     "break.mjs": "30b71116a94aced439fd9b8ee25e6a17f2d848e9180bc762495a087ed09bfcba",
     "shell.mjs": "2bb2fb7b950350816c98365191bffe45d0d4f4a8ac21380645d7b40b099ae50a",
