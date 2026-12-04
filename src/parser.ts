@@ -2345,7 +2345,9 @@ export class Parser {
       return
     }
     let base = declaration.children[2]
-    while (base.kind === NodeKind.Paren) {
+    // An `e!` stays: bound to the hidden `const`, it is checked, and refused
+    // unless proved, as anywhere else.
+    while (base.kind === NodeKind.Paren && (base.flags & FLAG_DEFINITE) === 0) {
       base = base.children[0]
     }
     const root = fieldPathRoot(base)

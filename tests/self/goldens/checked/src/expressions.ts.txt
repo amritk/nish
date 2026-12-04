@@ -14,6 +14,7 @@ import isFractional from "./constants" -> function @isFractional
 import numericLiteralValue from "./constants" -> function @numericLiteralValue
 import parseIntegerLiteral from "./constants" -> function @parseIntegerLiteral
 import TWO_53 from "./constants" -> const TWO_53
+import UNPROVED_BANG from "./constants" -> const UNPROVED_BANG
 import nullableOfChecked from "./annotations" -> function @nullableOfChecked
 import resolveType from "./annotations" -> function @resolveType
 import captureOuter from "./generics" -> function @captureOuter
@@ -91,7 +92,6 @@ import temporalOutsideMessage from "./temporal-global" -> function @temporalOuts
 import CheckedProgram from "./program" -> struct CheckedProgram
 import FieldInfo from "./program" -> struct FieldInfo
 import FunctionSig from "./program" -> struct FunctionSig
-import STRUCT_CLASS from "./program" -> const STRUCT_CLASS
 import StructInfo from "./program" -> struct StructInfo
 import TemplateInfo from "./program" -> struct TemplateInfo
 import coercesTo from "./structs" -> function @coercesTo
@@ -130,7 +130,6 @@ import R_UNKNOWN from "./types" -> const R_UNKNOWN
 const WANT_RANGE: i32 = -3 [exported]
 const WANT_INFERRED: i32 = -4 [exported]
 const MEMBERS_NONE: i32 = -2
-const UNPROVED_BANG: string = "a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove"
 const MEMO_WIDTH: i32 = 6
 const WANT_MAYBE: i32 = -2 [exported]
 const IN_LET: string = " and cannot be held in a `let`: only a `const` is narrowed, because a `let` can be assigned; bind it with `const` and test it with `!== undefined`, or give it a default with `??`"
@@ -626,7 +625,7 @@ function checkProvedNonNull(ctx: CheckContext, expr: Node, scope: Scope, want: i
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkExpression
   escaping: want
-  calls: CheckContext.errorType CheckedProgram.structByType TypeTable.isNullable checkExpression nish_panic_index nish_str_eq unwrapParens
+  calls: CheckContext.errorType CheckedProgram.structByType TypeTable.isNullable checkExpression isOptionalChain nish_panic_index nish_str_eq unwrapParens
   pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 CheckContext.errorType#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=CheckContext.errorType#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2
@@ -635,11 +634,12 @@ function checkProvedNonNull(ctx: CheckContext, expr: Node, scope: Scope, want: i
   callee +0:16 checkExpression -> @checkExpression
   local +4:9 read: Node (const)
   callee +4:16 unwrapParens -> @unwrapParens
-  local +6:11 info: StructInfo | null (const)
-  callee +6:18 CheckedProgram.structByType -> @CheckedProgram.structByType
-  local +8:18 field: FieldInfo (const)
-  callee +9:60 TypeTable.isNullable -> @TypeTable.isNullable
-  callee +15:10 CheckContext.errorType -> @CheckContext.errorType
+  callee +7:41 isOptionalChain -> @isOptionalChain
+  local +9:11 info: StructInfo | null (const)
+  callee +9:18 CheckedProgram.structByType -> @CheckedProgram.structByType
+  local +11:18 field: FieldInfo (const)
+  callee +12:60 TypeTable.isNullable -> @TypeTable.isNullable
+  callee +18:10 CheckContext.errorType -> @CheckContext.errorType
 function computeType(ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32 -> @computeType
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkProvedNonNull

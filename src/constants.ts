@@ -22,7 +22,7 @@
 import { outsideAsyncMessage } from "./async-check"
 import { CheckContext } from "./context"
 import { withoutSeparators } from "./lexer"
-import { Node, NodeKind } from "./nodes"
+import { FLAG_DEFINITE, Node, NodeKind } from "./nodes"
 import { unwrapParens } from "./emit-util"
 import { acceptStorageLength, checkStorage } from "./module-storage"
 import { ConstInfo } from "./program"
@@ -205,6 +205,14 @@ export const isFractional = (text: string): boolean => {
 const valueTypeName = (ctx: CheckContext, value: ConstValue): string => ctx.table.typeName(value.type)
 
 /** Report against the module that *declared* the constant, not the one folding it. */
+/**
+ * The refusal of an `e!` the checker cannot prove (`checkProvedNonNull` in
+ * `src/expressions.ts`). A constant's initialiser is folded, never checked,
+ * so `fold` refuses every `!` with it: no constant reads a class's field.
+ */
+export const UNPROVED_BANG: string =
+  "a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove"
+
 const reject = (ctx: CheckContext, info: ConstInfo, node: Node, message: string): ConstValue => {
   ctx.sink.report(info.origin, node.start, node.end, message)
   return new ConstValue(T_ERROR)
@@ -389,6 +397,9 @@ const foldTable = (ctx: CheckContext, info: ConstInfo): void => {
 const fold = (ctx: CheckContext, info: ConstInfo, expr: Node, expected: i32): ConstValue => {
   switch (expr.kind) {
     case NodeKind.Paren:
+      if ((expr.flags & FLAG_DEFINITE) !== 0) {
+        return reject(ctx, info, expr, UNPROVED_BANG)
+      }
       return fold(ctx, info, expr.children[0], expected)
     case NodeKind.String:
       return stringValue(expr.text)

@@ -7046,7 +7046,8 @@ const swap = (p: Pair): Pair => ({ first: p.second, second: p.first });
   `tsc --strict` checks, holds each directive to a real error).
 - A **non-null assertion** `e!` is accepted only on a read Nish already
   types as never null: in this release, a read of a class's optional field
-  with a default, `o.unit!`, through `.` (not `?.`), with or without
+  with a default, `o.unit!`, through `.` with no `?.` anywhere in the
+  chain, with or without
   parentheses around the read (`(o.unit)!`). The `!` changes nothing: the
   value, its type and the IR are the read's without it
   (`tests/cases/obj_lit_field_default_bang`, whose `tests/run.js` check
@@ -7054,11 +7055,13 @@ const swap = (p: Pair): Pair => ({ first: p.second, second: p.first });
   there for `tsc --strict`, which reads such a field as `T | undefined`, and
   `--emit-ts` keeps it. Anywhere else the assertion would claim what the
   checker cannot prove, so a `!` after a required field, a nullable field,
-  a local or an optional chain is
+  a local, any link of an optional chain (`o?.inner.unit!`), a module
+  constant's initialiser or a destructuring's right-hand side is
   `` a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove ``
   (NL2850; `reject_bang_required_field`, `reject_bang_nullable_field`,
   `reject_bang_local`, `reject_bang_optional_chain`,
-  `tests/link/bang_unproved`): narrow a nullable value with `=== null`
+  `reject_bang_chain_later_link`, `reject_bang_constant`,
+  `reject_bang_destructure`, `tests/link/bang_unproved`): narrow a nullable value with `=== null`
   instead. A `!` after the expression is the assertion only on the same
   line — on the next line it is the prefix `!` of a new statement — and an
   asserted read cannot be assigned to (`o.unit! = "x"` is

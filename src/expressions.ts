@@ -25,7 +25,14 @@ import {
 } from "./secret"
 import { LANGUAGE } from "./branding"
 import { Edit } from "./diagnostics"
-import { caseValue, isFractional, numericLiteralValue, parseIntegerLiteral, TWO_53 } from "./constants"
+import {
+  caseValue,
+  isFractional,
+  numericLiteralValue,
+  parseIntegerLiteral,
+  TWO_53,
+  UNPROVED_BANG,
+} from "./constants"
 import { nullableOfChecked, resolveType } from "./annotations"
 import {
   captureOuter,
@@ -107,7 +114,7 @@ import {
   temporalFromMessage,
   temporalOutsideMessage,
 } from "./temporal-global"
-import { CheckedProgram, FieldInfo, FunctionSig, STRUCT_CLASS, StructInfo, TemplateInfo } from "./program"
+import { CheckedProgram, FieldInfo, FunctionSig, StructInfo, TemplateInfo } from "./program"
 import { coercesTo } from "./structs"
 import { isUndefined, isUndefinedType, undefinedForbidden } from "./validator"
 import { simdCompareMessage, simdImportMessage } from "./simd"
@@ -900,10 +907,6 @@ export const refuseNarrowingStore = (ctx: CheckContext, value: Node, slot: i32, 
 const readAsBase = (ctx: CheckContext, type: i32, keepsRange: boolean): i32 =>
   keepsRange ? type : ctx.table.baseOf(type)
 
-/** The refusal of an `e!` the checker cannot prove. */
-const UNPROVED_BANG: string =
-  "a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove"
-
 /**
  * `e!`, TypeScript's non-null assertion, accepted only where Nish's own type
  * for `e` is already never null: a `.` read of a class's optional field with a
@@ -920,9 +923,12 @@ const checkProvedNonNull = (ctx: CheckContext, expr: Node, scope: Scope, want: i
     return type
   }
   const read = unwrapParens(expr.children[0])
-  if (read.kind === NodeKind.Member && (read.flags & FLAG_OPTIONAL) === 0) {
+  // `isOptionalChain`, not the read's own flag: `o?.inner.unit` is
+  // `undefined` when `o` is null, whichever link wrote the `?.`.
+  if (read.kind === NodeKind.Member && !isOptionalChain(read)) {
+    // Only a class field can be `optional` (`src/structs.ts`).
     const info = ctx.program.structByType(ctx.program.nodeTypes[read.children[0].id])
-    if (info !== null && info.kind === STRUCT_CLASS) {
+    if (info !== null) {
       for (const field of info.fields) {
         if (field.name === read.text && field.optional && !ctx.table.isNullable(field.type)) {
           return type

@@ -1590,35 +1590,35 @@ function Parser.lowerPattern(this: Parser, declaration: Node, list: Node): void 
   local -2:11 pattern: Node (const)
   callee -1:9 awaitsInitializer -> @awaitsInitializer
   local +3:9 base: Node (let)
-  local +7:11 root: Node | null (const)
-  callee +7:18 fieldPathRoot -> @fieldPathRoot
-  local +8:11 direct: boolean (const)
-  callee +9:75 readsDirectly -> @readsDirectly
-  local +12:11 written: Node (const)
-  local +14:13 hidden: Node (const)
-  callee +14:22 Parser.node -> @Parser.node
-  callee +15:21 patternReceiverName -> @patternReceiverName
-  local +21:11 first: i32 (const)
-  local +22:14 i: i32 (let)
-  local +23:13 slot: Node (const)
-  callee +24:12 isPlainSlot -> @isPlainSlot
-  local +27:13 object: boolean (const)
-  local +30:13 read: Node (const)
-  callee +30:20 Parser.node -> @Parser.node
-  callee +37:28 copyPath -> @copyPath
-  local +39:15 at: Node (const)
-  local +40:15 receiver: Node (const)
-  callee +40:26 Parser.node -> @Parser.node
-  local +47:15 index: Node (const)
-  callee +47:23 Parser.node -> @Parser.node
-  local +51:13 name: Node (const)
-  callee +51:20 patternSlotName -> @patternSlotName
-  local +52:13 bound: Node (const)
-  callee +52:21 Parser.node -> @Parser.node
-  local +55:13 head: boolean (const)
-  local +56:13 named: Node (const)
-  callee +56:21 Parser.node -> @Parser.node
-  callee +63:27 Parser.empty -> @Parser.empty
+  local +9:11 root: Node | null (const)
+  callee +9:18 fieldPathRoot -> @fieldPathRoot
+  local +10:11 direct: boolean (const)
+  callee +11:75 readsDirectly -> @readsDirectly
+  local +14:11 written: Node (const)
+  local +16:13 hidden: Node (const)
+  callee +16:22 Parser.node -> @Parser.node
+  callee +17:21 patternReceiverName -> @patternReceiverName
+  local +23:11 first: i32 (const)
+  local +24:14 i: i32 (let)
+  local +25:13 slot: Node (const)
+  callee +26:12 isPlainSlot -> @isPlainSlot
+  local +29:13 object: boolean (const)
+  local +32:13 read: Node (const)
+  callee +32:20 Parser.node -> @Parser.node
+  callee +39:28 copyPath -> @copyPath
+  local +41:15 at: Node (const)
+  local +42:15 receiver: Node (const)
+  callee +42:26 Parser.node -> @Parser.node
+  local +49:15 index: Node (const)
+  callee +49:23 Parser.node -> @Parser.node
+  local +53:13 name: Node (const)
+  callee +53:20 patternSlotName -> @patternSlotName
+  local +54:13 bound: Node (const)
+  callee +54:21 Parser.node -> @Parser.node
+  local +57:13 head: boolean (const)
+  local +58:13 named: Node (const)
+  callee +58:21 Parser.node -> @Parser.node
+  callee +65:27 Parser.empty -> @Parser.empty
 function Parser.parsePatternElement(this: Parser): Node -> @Parser.parsePatternElement [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
   sharedWrite: +0:7
