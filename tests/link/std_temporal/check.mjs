@@ -218,7 +218,8 @@ const ENGINE_DIFFERENCES = new Map([
 const REFUSALS = new Map([
   ["ym.add|-271821-04|P1M", "ym-first"],
   ["ym.add|+275760-09|P1M", "ym-ceiling"],
-  ["ym.subtract|+275760-09|P1M", "ym-back"],
+  ["ym.subtract|-271821-05|P1M", "ym-floor"],
+  ["ym.add|-271821-05|-P1M", "ym-floor-add"],
   ["ym.until|-271821-04|2024-01", "ym-until-first"],
 ])
 
