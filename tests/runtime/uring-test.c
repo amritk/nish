@@ -6,10 +6,10 @@
  *
  * The layer is included rather than linked so the test reaches it without a
  * header (S2 adds the declarations to runtime-net.c). Each mode but
- * `fallback`, `move`, `nowake`, `hupheld` and `nomem` forks an echo server that drives one set on
+ * `fallback`, `move`, `nowake`, `stale`, `hupheld` and `nomem` forks an echo server that drives one set on
  * a listener the parent made, and the parent plays every client; `move`
  * drives its set and its clients in one process, so it can check the set
- * between waits, as `nomem` does, and `nowake` and `hupheld` fork only their client. The server sets its own
+ * between waits, as `nomem` does, and `nowake`, `stale` and `hupheld` fork only their client. The server sets its own
  * RLIMIT_NOFILE, so what the check proves does not depend on the runner's
  * limits, only on the hard limit letting the parent hold its clients.
  *
@@ -50,6 +50,11 @@
  *    for good would leave it (NURING-8). A client that connects while a wait
  *    of -1 sleeps is still accepted, within a second: the sleep's bound, not
  *    the eventfd, ends it.
+ *  - `stale`: IORING_SQ_TASKRUN is held up with no task work behind it, as
+ *    the kernel can leave it (NURING-65). An idle set enters about once per
+ *    UR_SLEEP_MAX_MS, not once per wait, and with ring 0's eventfd
+ *    unregistered a client that connects is still accepted within a second:
+ *    the retry after the bound, not the eventfd, takes it.
  *  - `hupheld`: a client sends a few bytes and resets. Once the set has
  *    reported the reset's hangup (-ECONNRESET), holding the slot's recv and
  *    letting it go must arm nothing: a recv armed again on the reset socket
@@ -130,6 +135,11 @@ static int test_accept_res(int res);
 #include <stddef.h>
 static int test_madvise(void *p, size_t len, int advice);
 #define UR_SYS_MADVISE(p, len, advice) test_madvise(p, len, advice)
+/* `stale` holds IORING_SQ_TASKRUN up with no task work behind it, as the
+ * kernel's race between queueing task work and running it leaves the flag
+ * (NURING-65). */
+static volatile int ut_stale;
+#define UR_SQ_FLAGS(r) (__atomic_load_n((r)->sq_flags, __ATOMIC_ACQUIRE) | (ut_stale ? UR_SQ_TASKRUN : 0u))
 /* `bigsend` counts every heap allocation the process makes while it counts,
  * whoever makes it: malloc, calloc and realloc are replaced here and pass to
  * glibc's own, so a plain malloc anywhere in the send path is counted. */
@@ -219,7 +229,7 @@ void nish_uring_give(struct nish_uring_set *s, int32_t token) {
  * runtime-net.c's direct wait watches none and a close notes nothing. */
 int32_t nish_signal_fd_made(void) { return -1; }
 void nish_signal_fd_closing(int32_t fd) { (void)fd; }
-#define UR_UNREGISTER_EVENTFD 5 /* IORING_UNREGISTER_EVENTFD, which only `nowake` calls */
+#define UR_UNREGISTER_EVENTFD 5 /* IORING_UNREGISTER_EVENTFD, which only `nowake` and `stale` call */
 
 /* What the hooks force. HOOK_NONE passes every call to the kernel. */
 enum hook { HOOK_NONE, HOOK_EINVAL, HOOK_WANT_COOP, HOOK_NO_NODROP, HOOK_NO_SEND, HOOK_NO_EXT_ARG, HOOK_PBUF_RESV };
@@ -1445,6 +1455,90 @@ static int nowake(void) {
   }
   if (took > 1200) {
     fprintf(stderr, "uring-test: the accept took %lld ms for a client that connected after 200\n", took);
+    return 1;
+  }
+  nish_uring_destroy(s);
+  close(l);
+  return 0;
+}
+
+/* A TASKRUN flag that stays up with no task work behind it (NURING-65): taken
+ * as work at once, every wait entered and every sleep answered 0, so an idle
+ * set spun on io_uring_enter; never taken again, a completion the flag stood
+ * for would wait for an eventfd signal the kernel may lose (NURING-8). */
+static int stale(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(10);
+  int l = socket(AF_INET, SOCK_STREAM, 0);
+  struct sockaddr_in a = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
+  socklen_t al = sizeof a;
+  if (l < 0 || bind(l, (struct sockaddr *)&a, sizeof a) != 0 || listen(l, 64) != 0 ||
+      getsockname(l, (struct sockaddr *)&a, &al) != 0)
+    return fail("listener");
+  struct nish_uring_set *s;
+  struct nish_uring_opts o = {8, 1, 0, 0, 0, 0, 0};
+  int rc = nish_uring_open(&s, l, &o);
+  if (rc < 0) {
+    fprintf(stderr, "uring-test: open answered %d\n", rc);
+    return 1;
+  }
+  struct nish_uring_event ev[EVENTS_MAX];
+  if (nish_uring_wait(s, 0, ev, EVENTS_MAX) != 0) return fail("a wait found events with no client connecting");
+  ut_stale = 1;
+  struct ur_ring *r = s->rings[0];
+  int64_t e0 = r->enters;
+  long long t0 = now_ms();
+  long passes = 0;
+  while (now_ms() - t0 < 300) {
+    struct pollfd pq = {nish_uring_fd(s), POLLIN, 0};
+    if (poll(&pq, 1, nish_uring_sleep_ms(s, 50)) < 0) return fail("poll on the set's descriptor");
+    if (nish_uring_wait(s, 0, ev, EVENTS_MAX) != 0) return fail("an idle wait found events");
+    passes++;
+  }
+  int64_t idle = r->enters - e0;
+  printf("stale: %lld enters in %ld idle passes of 300 ms, %lld found the flag stale\n", (long long)idle, passes,
+         (long long)s->stats.taskrun_stale);
+  if (idle > 60) {
+    fprintf(stderr, "uring-test: an idle set with a stale TASKRUN entered %lld times in 300 ms\n", (long long)idle);
+    return 1;
+  }
+  if (idle < 5 || s->stats.taskrun_stale < 5) {
+    fprintf(stderr, "uring-test: a stale TASKRUN was entered %lld times in 300 ms, %lld counted stale\n", (long long)idle,
+            (long long)s->stats.taskrun_stale);
+    return 1;
+  }
+  rc = ur_register(r->fd, UR_UNREGISTER_EVENTFD, NULL, 0);
+  if (rc < 0) {
+    fprintf(stderr, "uring-test: unregistering the eventfd answered %d\n", rc);
+    return 1;
+  }
+  pid_t kid = fork();
+  if (kid < 0) return fail("fork");
+  if (kid == 0) {
+    struct timespec d = {0, 100 * 1000 * 1000};
+    nanosleep(&d, NULL);
+    int c = socket(AF_INET, SOCK_STREAM, 0);
+    if (c < 0 || connect(c, (const struct sockaddr *)&a, sizeof a) != 0) _exit(1);
+    pause();
+    _exit(0);
+  }
+  t0 = now_ms();
+  long long took = 0;
+  int n = 0;
+  while (n == 0 && took <= 1100) {
+    struct pollfd pq = {nish_uring_fd(s), POLLIN, 0};
+    if (poll(&pq, 1, nish_uring_sleep_ms(s, -1)) < 0) return fail("poll on the set's descriptor");
+    n = nish_uring_wait(s, 0, ev, EVENTS_MAX);
+    took = now_ms() - t0;
+  }
+  kill(kid, SIGKILL);
+  waitpid(kid, NULL, 0);
+  ut_stale = 0;
+  if (n != 1 || ev[0].kind != NISH_URING_ACCEPTED) {
+    fprintf(stderr, "uring-test: with a stale TASKRUN and no eventfd, a wait answered %d (first kind %d) in %lld ms, not one accept\n",
+            n, n > 0 ? (int)ev[0].kind : -1, took);
     return 1;
   }
   nish_uring_destroy(s);
@@ -3058,6 +3152,7 @@ int main(int argc, char **argv) {
   if (strcmp(argv[1], "fallback") == 0) return fallback();
   if (strcmp(argv[1], "move") == 0) return move();
   if (strcmp(argv[1], "nowake") == 0) return nowake();
+  if (strcmp(argv[1], "stale") == 0) return stale();
   if (strcmp(argv[1], "hupheld") == 0) return hupheld();
   if (strcmp(argv[1], "nomem") == 0) return nomem();
   if (strcmp(argv[1], "shutclose") == 0) return shutclose();

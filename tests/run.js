@@ -22080,6 +22080,7 @@ if (dealtHere("runtimeChecks")) {
         ["beyond", "3,000 connections held at once under RLIMIT_NOFILE 1,024, in three rings, fewer than 64 descriptors"],
         ["move", "an accept or a close that moves the accepting job to a ring the wait passed leaves nothing queued in user space when the wait returns"],
         ["nowake", "a client that connects while a wait of -1 sleeps on a ring whose eventfd is gone is accepted by the sleep's bound (NURING-8)"],
+        ["stale", "an idle set whose IORING_SQ_TASKRUN stays up with no task work enters at most once per UR_SLEEP_MAX_MS, not once per wait, and with its eventfd gone still accepts a client within a second (NURING-65)"],
         ["hupheld", "a slot whose recv a reset ended, held and let go, arms nothing and reports no second hangup (NURING-27)"],
         ["direct", "a direct wait on the ring (IORING_ENTER_EXT_ARG) sleeps its bound idle, ends early on its minimum, waits the bound out short of it, ends at a bound of 300 microseconds, sleeps a caller's longer bound past UR_SLEEP_MAX_MS in one enter, answers a watched pipe by POLL_ADD, does not sleep while that answer is untaken, keeps UR_SLEEP_MAX_MS while it watches one, and a ring without EXT_ARG is refused it (NURING-45)"],
         ["direct_rings", "a set of several rings takes the direct wait only while busy, sleeps in its first ring for at most the busy bound, goes back to its descriptor once a sleep finds nothing, and still takes a byte that arrives on its second ring alone (NURING-55)"],
@@ -40136,7 +40137,7 @@ server.on("exit", (code, sig) => {
       } else {
         const line = (why, run = on) => {
           const m = new RegExp(
-            `^uring-stats ${why} port=\\d+ sends=(\\d+) pool_new=(\\d+) pool_held=(\\d+) pool_cached=(\\d+) live=(\\d+) slots=(\\d+) enters=(\\d+) windows=(\\d+) window_waits=(\\d+) nobufs=(\\d+) parked=(\\d+) parked_peak=(\\d+) parked_rearms=(\\d+)$`,
+            `^uring-stats ${why} port=\\d+ sends=(\\d+) pool_new=(\\d+) pool_held=(\\d+) pool_cached=(\\d+) live=(\\d+) slots=(\\d+) enters=(\\d+) windows=(\\d+) window_waits=(\\d+) nobufs=(\\d+) parked=(\\d+) parked_peak=(\\d+) parked_rearms=(\\d+) taskrun_stale=(\\d+)$`,
             "m"
           ).exec(run?.err ?? "")
           return m === null ? null : m.slice(1).map(Number)
@@ -40144,7 +40145,7 @@ server.on("exit", (code, sig) => {
         const sig = line("signal")
         const end = line("close")
         // [sends, pool_new, pool_held, pool_cached, live, slots, enters, windows, window_waits,
-        //  nobufs, parked, parked_peak, parked_rearms]
+        //  nobufs, parked, parked_peak, parked_rearms, taskrun_stale]
         check(
           "net_ring: NISH_URING_STATS=1 prints a ring set's sends, pool buffers, live slots, slots, enters, batch windows and parked recvs on SIGUSR1 and at the listener's close",
           on !== null &&
@@ -40478,12 +40479,19 @@ server.on("exit", (code, sig) => {
     // UR_SLEEP_MAX_MS waited 16 times and entered 72; the window before that,
     // which slept on the ring for one completion at a time, woke once per
     // byte: 16 waits and 62 enters.
+    // An enter that found IORING_SQ_TASKRUN stale (`taskrun_stale`,
+    // NURING-65) is the kernel's race, not the window's, and comes at most
+    // once per 10 ms or completion: those are left out of the 50, and fewer
+    // than 100 of them bound the race's retries: before them, 9 of 3,600 runs
+    // beside six CPU burners entered 510,051 to 775,993 times. After, 3,600
+    // runs entered at most 44 times less their stale ones, with at most 30
+    // stale, and none failed (both before NURING-64's one-enter step).
     const tk = bb.exe === null ? null : spawnSync(bb.exe, ["trickle"], { encoding: "utf8", timeout: 60000, env: { ...process.env, NISH_URING_STATS: "1" } })
-    const tkName = "net_ring: a pollWaitBatch window that bytes trickle into waits and pumps at most 8 times and enters the ring fewer than 50 times"
+    const tkName = "net_ring: a pollWaitBatch window that bytes trickle into waits and pumps at most 8 times and enters the ring fewer than 50 times, its stale TASKRUN retries aside"
     if (tk !== null && tk.status === 2) {
       skip(`${tkName}: the kernel refused rings`)
     } else {
-      const lines = [...(tk?.stderr ?? "").matchAll(/^uring-stats signal port=\d+ .* enters=(\d+) windows=(\d+) window_waits=(\d+) /gm)].map((m) =>
+      const lines = [...(tk?.stderr ?? "").matchAll(/^uring-stats signal port=\d+ .* enters=(\d+) windows=(\d+) window_waits=(\d+) .* taskrun_stale=(\d+)$/gm)].map((m) =>
         m.slice(1).map(Number)
       )
       const [a, b] = lines.length === 2 ? lines : [null, null]
@@ -40496,7 +40504,8 @@ server.on("exit", (code, sig) => {
           b[1] - a[1] === 1 &&
           b[2] - a[2] >= 1 &&
           b[2] - a[2] <= 8 &&
-          b[0] - a[0] < 50,
+          b[0] - a[0] - (b[3] - a[3]) < 50 &&
+          b[3] - a[3] < 100,
         tk === null ? `does not build\n${shown(bb.c)}` : `signal ${tk.signal}\n${shown(tk)}`
       )
     }

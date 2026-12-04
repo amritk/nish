@@ -1069,8 +1069,15 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * accept back-off (NURING-64): `nish_uring_wait_direct` +84. With the keep and give
  * above merged in the unit measures 11,854, past the 11,776 ceiling: raised to 12,032,
  * the next 256-byte boundary, leaving 178.
+ *
+ * **12,177 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 11,854 on `main` before,
+ * once an enter that finds IORING_SQ_TASKRUN stale holds the ring off it for the NURING-8
+ * bound (NURING-65): `nish_uring_sleep_ms` +147, the bound cut to what is left of it since
+ * the stale mark; `ur_service` +106, the mark set, cleared and counted; `ur_due` 63 and
+ * `ur_flagged` 17, the flags with a fresh stale TASKRUN dropped, now out of line;
+ * `nish_uring_wait` -10. Raised to 12,288, the next 256-byte boundary, leaving 111.
  */
-const RUNTIME_URING_TEXT_BUDGET = 12032
+const RUNTIME_URING_TEXT_BUDGET = 12288
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-region.c`
  * -- the regions of docs/wp46-long-running-memory.md (stage 1, the runtime): the handle
