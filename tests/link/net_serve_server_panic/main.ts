@@ -22,11 +22,13 @@ export async function main(): Promise<i32> {
   const named: ServeLimits = new ServeLimits()
   named.maxRequests = 1
   named.server = "nish\r\nx-injected: 1"
-  console.log(`control byte: ${await serveOn(listener, router, named, answer, new ServeStats())}`)
+  const bad: i32 = await serveOn(listener, router, named, answer, new ServeStats())
+  console.log(`control byte: ${bad}`)
   const none: ServeLimits = new ServeLimits()
   none.maxRequests = 1
   none.connections = 0
-  console.log(`no connections: ${await serveOn(listener, router, none, answer, new ServeStats())}`)
+  const empty: i32 = await serveOn(listener, router, none, answer, new ServeStats())
+  console.log(`no connections: ${empty}`)
   netClose(listener)
   return 0
 }
