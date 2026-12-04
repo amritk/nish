@@ -19244,6 +19244,66 @@ if (dealtHere("arrayChecks")) {
           run ? `exit ${run.status}\nstdout: ${run.stdout}\n--- expected\n${stderr}--- actual\n${got}` : String(cc.stderr)
         )
       }
+      // ERRR-5: the chain prints with the heap spent. A preloaded `write`
+      // caps RLIMIT_AS at the first write to stderr, which comes after
+      // `nish_panic_chain` has written its message, then mallocs blocks from
+      // 4096 bytes down to 1 until each size fails and prints `spent` to stdout.
+      // A malloc in the walk gets NULL, and an arena that needs a new chunk
+      // panics `nish: out of memory`; either breaks the exact stderr below.
+      // An arena allocation that fits the chunk already held is not caught.
+      // Linux only: macOS does not enforce RLIMIT_AS.
+      if (process.platform === "linux" && HAS_CLANG && cc.status === 0) {
+        const spendC = path.join(buildDir, "errr5_spend.c")
+        const spendSo = path.join(buildDir, "errr5_spend.so")
+        fs.writeFileSync(
+          spendC,
+          [
+            "#define _GNU_SOURCE",
+            "#include <dlfcn.h>",
+            "#include <stdio.h>",
+            "#include <stdlib.h>",
+            "#include <sys/resource.h>",
+            "#include <unistd.h>",
+            "static int spent;",
+            "ssize_t write(int fd, const void *p, size_t n) {",
+            "  static ssize_t (*real)(int, const void *, size_t);",
+            '  if (!real) real = (ssize_t (*)(int, const void *, size_t))dlsym(RTLD_NEXT, "write");',
+            "  if (fd == 2 && !spent) {",
+            "    spent = 1;",
+            '    FILE *f = fopen("/proc/self/statm", "r");',
+            "    unsigned long pages = 0;",
+            '    if (f && fscanf(f, "%lu", &pages) == 1) {',
+            "      fclose(f);",
+            "      rlim_t cap = (rlim_t)pages * (rlim_t)sysconf(_SC_PAGESIZE) + ((rlim_t)1 << 20);",
+            "      struct rlimit lim = { cap, cap };",
+            "      if (setrlimit(RLIMIT_AS, &lim) == 0) {",
+            "        /* Kept in a volatile, or the compiler drops a malloc whose block is unused. */",
+            "        for (size_t size = 4096; size > 0; size /= 2)",
+            "          for (void *volatile s = malloc(size); s; s = malloc(size)) {}",
+            '        real(1, "spent\\n", 6);',
+            "      }",
+            "    }",
+            "  }",
+            "  return real(fd, p, n);",
+            "}",
+            "",
+          ].join("\n")
+        )
+        const so = spawnSync("clang", ["-shared", "-fPIC", "-O2", "-Wall", "-Werror", spendC, "-o", spendSo, "-ldl"], {
+          encoding: "utf8",
+        })
+        const run =
+          so.status === 0
+            ? spawnSync(exe, ["chain"], { encoding: "utf8", timeout: 60000, env: { ...process.env, LD_PRELOAD: spendSo } })
+            : null
+        const got = run === null ? "" : run.stderr.replace(/\([^()]*res_expect_chain\.ts:/g, "(res_expect_chain.ts:")
+        const want = `load user: NOT\\x7fFOUND: no\\x02user ${at(29, 16)}\ncaused by: DbError: disk\\x01 gone\n`
+        check(
+          "res_expect_chain: `chain` prints the whole chain and exits 1 with malloc and the address space spent",
+          run !== null && run.status === 1 && run.stdout === "spent\n" && got === want,
+          run ? `exit ${run.status} ${run.signal ?? ""}\nstdout: ${run.stdout}\n--- expected\n${want}--- actual\n${got}` : so.stderr
+        )
+      }
     }
   }
 
