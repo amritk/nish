@@ -1569,6 +1569,14 @@ export const WASM_HOST_SIZE_BUDGETS = [
  * and `sumI32` answer a `Result<i32, i32>` whose `Err` arm is the overflow, so their
  * `.d.ts` and loader read the Result word, and `squares` and `sumI64` check their
  * inputs instead of panicking, so both builds of the `.wasm` change.
+ *
+ * WP67 S4 moved the `--profile wasm` digest of arrays.ts and label.ts again, by
+ * 32 bytes raw each (3116 to 3148 and 14719 to 14751; `--profile wasm-host`, the
+ * `.d.ts` and the loader are unchanged): runtime-wasm.c defines
+ * nish_panic_chain, the panic `expect` calls to print the error and its causes,
+ * and `--export-all` keeps it in every module that links runtime-wasm.c. Built
+ * from the same IR, main's runtime-wasm.c gives the old digests and this one the
+ * new.
  */
 export const WASM_PLAIN_DIGESTS = [
   {
@@ -1582,7 +1590,7 @@ export const WASM_PLAIN_DIGESTS = [
     src: "examples/arrays.ts",
     dts: "e395d58a260c322bd8aa0a0aed484d5d23a1d1d52edda43a234c8783b629a48d",
     loader: "aade9a0e4c6e1788f274c90bd1b0bf4c5c2ff5cac0e6a14f17dffa3193cfee91",
-    wasm: "b679e8a9fbf0a32220b4e5bcfb4c722dc3effaa69bf884d78c3a04e9f3999746",
+    wasm: "f0cff0c6c805e245f56c5faf6bdc75b2cbcea913197ef3f7e08e9e21d0bc9f90",
     host: "0912699b41391eb55e60e13b5fbc560b01019fa95b79ad273163d0121b5cf29d",
   },
   {
@@ -1598,7 +1606,7 @@ export const WASM_PLAIN_DIGESTS = [
     src: "examples/label.ts",
     dts: "2908a99c7f6fbfdb2f974459751e1ef424fc31651f3d90905199af43572f7458",
     loader: "8c8c983e487e7fce8d39053ce902bf0ad83851e4263f5f177de7438bb25c755b",
-    wasm: "ea55629e5d04c0ce90835fc3879b71844a78cfc5a9ca2805b813292c602da76f",
+    wasm: "710e1b0fed61c43f871b560c16e177a5f151273c35190f49ed20df0d07f12d64",
     host: "ef8d59319dfcc282e9db6017e616dc07c6c65c913f388d00bdc9e0fe83a0b65f",
   },
 ]
