@@ -15478,9 +15478,9 @@ export const main = (): i32 => {
         hostSrc,
         `import { Cursor } from "nish/sqlite"
 
-export function rowid(cur: Cursor): Result<i64, i32> {
+export const rowid = (cur: Cursor): Result<i64, i32> => {
   return cur.nextRowid()
-}
+};
 `
       )
       for (const [label, flags] of [
