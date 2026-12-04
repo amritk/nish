@@ -1263,10 +1263,12 @@ chain.ts's neon style. The WGSL and the uniform packing are in
   none). Inside 0.7 to 1.1 of the period it holds. Outside, it scales the
   count by 0.85 of the period over the median, by a factor of 0.25 to 2, in
   whole 1,024s, between 1,024 and the storage. A drop must help: while a
-  slow window's median stays within 0.75 to 2 times the one that made the
-  last drop, `held` keeps the count, since a frame that fewer particles do
+  slow window's median stays within 0.75 to 1.25 times the one that made
+  the last drop, `held` keeps the count, since a frame that fewer particles do
   not speed is not the particles' cost (a stalled device, a slow chain). The hold ends when a window lands in the band, at the floor or at
-  the cap, so a load that worsens later is judged afresh. Under `--vsync` the frame time cannot fall below
+  the cap, so a load that worsens later is judged afresh, and when a
+  window runs past 1.25 times the held frame, a worse load that lowers the
+  count again. Under `--vsync` the frame time cannot fall below
   the period, so the count only falls. `+` doubles the count and `-` halves
   it, and either fixes it; `--count N` fixes it from the start.
 - **Two modes.**
@@ -1352,10 +1354,14 @@ chain.ts's neon style. The WGSL and the uniform packing are in
     time of one at 1,024, or 0.25 ms. A build that walks every particle on
     the CPU each frame must fail that bound.
   - **The automatic count.** Under `--draw sprites`, 120 frames with no
-    `--count` must end at a count that lands: at the floor of 1,024 or the
-    cap of 2^21, or at a count where 12 fixed frames run in the 60 Hz band
-    widened by 1.5 each way, 7.8 to 27.5 ms (on lavapipe 262,144 runs at
-    7 fps and the automatic run at about 65). A build whose count never
+    `--count` must end at a count that lands: at the cap of 2^21; at the
+    floor of 1,024 only when 12 fixed frames at 262,144 ran above the band,
+    so the count had to fall; at a count where 12 fixed frames run in the
+    60 Hz band widened by 1.5 each way, 7.8 to 27.5 ms (on lavapipe 262,144
+    runs at 7 fps and the automatic run at about 65); or lowered once and
+    held where fixed frames run no faster than 0.75 of 262,144's, a drop
+    that did not help, as on a device whose frame is mostly not the
+    particles. A build whose count never
     moves must fail that; on a device where `--count 262144` already lands
     it would not, so there that build is held to the synthetic fast run
     below instead. On a device that runs `--count 262144` above the band
@@ -1391,7 +1397,7 @@ chain.ts's neon style. The WGSL and the uniform packing are in
     for every 2^18 particles drawn, a frame the count sets, as on a machine
     whose only device is its CPU, so these runs show that the count
     settles. At 5 ms the count must rise into the 11.7 to 18.3 ms band
-    (742,400, at 14.2 ms), drawing no more than 2^20 on the way, in at most
+    (742,400, at 14.2 ms), drawing below 2^20 on the way, in at most
     5 moves, and not move in the last 300 of 600 frames; a build that
     doubles or quarters the count instead of moving it toward its aim
     overshoots the band each way and must fail that. At 1,000 ms, a
@@ -1401,12 +1407,18 @@ chain.ts's neon style. The WGSL and the uniform packing are in
     speed the frame stops at 65,536 and must fail that. The hold is
     forgotten once a window lands in the band, so a load that worsens
     later is judged afresh: the test-only `--frame-rise FRAME/TIMES`
-    multiplies `--frame-cost` by TIMES from frame FRAME on, and at 500 ms
+    multiplies `--frame-ms` or `--frame-cost` by TIMES from frame FRAME
+    on, and at 500 ms
     doubled at frame 600 the count, settled at 7,168 (13.7 ms), must lower
     again after frame 600, to where its frame fits (3,072, at 11.7 ms), and
     not move in the last 300 of 1,200 frames. A build that keeps the last
     drop's frame after the count settles holds 7,168 at 27.3 ms, inside
-    that drop's hold, and must fail that.
+    that drop's hold, and must fail that. A held count meets a worse load
+    too: at `--frame-ms 40` with `--frame-rise 600/1.875`, the frame held
+    at 40 ms after one drop takes 75 ms from frame 600, past 1.25 times
+    the held frame, and the count must lower a second time after frame 600
+    and not move in the last 300 of 1,200 frames. A build whose hold spans
+    up to twice the drop's frame keeps it held at 75 ms, and must fail that.
   - **The flags.** `main` refuses, with exit status 2 before any frame, a
     `--count` that is not a whole number from 1 to 4,194,304, a
     `--frame-ms` or `--frame-cost` not above 0 and at most 1,000, a
@@ -1414,9 +1426,11 @@ chain.ts's neon style. The WGSL and the uniform packing are in
     whose EVERY is not a whole number from 2 to 1,000, a
     `--frame-rise FRAME/TIMES` whose FRAME is not a whole number from 1 to
     100,000 or whose TIMES is not above 1 and at most 16, a `--frame-rise`
-    with no `--frame-cost`, and a flag that takes a value given last with
-    none. A check runs each, and a build with every one of those guards
-    removed must exit with another status on all seven.
+    with neither `--frame-cost` nor `--frame-ms`, and a flag that takes a
+    value given last with none or given an empty one. A check crosses each
+    bound just past its edge (20 runs), nine runs just inside the edges
+    must exit 0, and for each of the seven guards a build with only that
+    guard removed must exit with another status on every run it refuses.
   - **Not pinned off Metal.** Two fixes to the draws came from Metal's
     grids and no check here fails without them. A still particle takes
     the base hue in the splat and the sprites (the `moving` select), because Metal's `atan2(0, 0)`

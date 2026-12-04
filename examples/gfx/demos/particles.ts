@@ -59,8 +59,9 @@
 // `--frame-cost MS` reads each frame as MS for every AUTO_START particles
 // drawn, a frame the particles' count sets, as on a machine whose only
 // device is its CPU: the count must settle where that frame fits.
-// `--frame-rise FRAME/TIMES` multiplies that cost by TIMES from frame FRAME
-// on, a load that worsens after the count settles: it must lower again.
+// `--frame-rise FRAME/TIMES` multiplies that frame or that cost by TIMES
+// from frame FRAME on, a load that worsens after the count settles or holds:
+// it must lower again.
 //
 //   NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/particles.ts --link build/particles
 //   ./build/particles --windowed
@@ -158,9 +159,11 @@ const AUTO_UP: f64 = 2.0
 // AUTO_WINDOW_MS.
 const AUTO_WINDOW_MAX: i32 = 1024
 // A drop helped when the next slow window's median is under AUTO_HELPED of
-// the one that made it; a frame past AUTO_WORSE of that one lowers it anyway.
+// the one that made it; a frame past AUTO_WORSE of that one is a worse load
+// and lowers it again. The count holds only while its frame stays within a
+// quarter of the drop's either way.
 const AUTO_HELPED: f64 = 0.75
-const AUTO_WORSE: f64 = 2.0
+const AUTO_WORSE: f64 = 1.25
 // The refresh rate assumed when the display reports none.
 const HZ_DEFAULT: f64 = 60.0
 // The seed every particle's start is hashed from.
@@ -384,10 +387,10 @@ const scene = (alpha: f64): void => {
       STATE[STALL_EVERY] > 0.0 &&
       Math.floor((STATE[FRAME] + 1.0) / STATE[STALL_EVERY]) * STATE[STALL_EVERY] === STATE[FRAME] + 1.0
     let ms: f64 = frameTimeMs()
+    const rise: f64 = STATE[RISE_TIMES] > 0.0 && STATE[FRAME] >= STATE[RISE_FRAME] ? STATE[RISE_TIMES] : 1.0
     if (STATE[FRAME_MS] > 0.0) {
-      ms = STATE[FRAME_MS]
+      ms = STATE[FRAME_MS] * rise
     } else if (STATE[FRAME_COST] > 0.0) {
-      const rise: f64 = STATE[RISE_TIMES] > 0.0 && STATE[FRAME] >= STATE[RISE_FRAME] ? STATE[RISE_TIMES] : 1.0
       ms = (STATE[FRAME_COST] * rise * STATE[COUNT]) / toF64(AUTO_START)
     }
     if (stalled) {
@@ -536,11 +539,7 @@ const autoStep = (ms: f64): void => {
  */
 const held = (count: f64, next: f64, frameMs: f64): f64 => {
   const last: f64 = STATE[DROP_MS]
-  if (next > count) {
-    STATE[DROP_MS] = 0.0
-    return next
-  }
-  if (next === count) {
+  if (next >= count) {
     STATE[DROP_MS] = 0.0
     return next
   }
@@ -660,10 +659,15 @@ const valued = (flag: string): boolean =>
   flag === "--frame-stall" ||
   flag === "--frame-rise"
 
-/** The last of `args` when it is a flag of this demo's that takes a value, so none follows it, or "". */
+/** The first of `args` that is a flag of this demo's that takes a value with none after it, or an empty one, or "". */
 const valueless = (args: string[]): string => {
+  for (let i: i32 = 1; i < args.length - 1; i++) {
+    if (valued(args[i]) && args[i + 1] === "") {
+      return args[i]
+    }
+  }
   const at: i32 = args.length - 1
-  if (at < 1 || at >= args.length) {
+  if (at < 1) {
     return ""
   }
   const last: string = args[at]
@@ -774,8 +778,8 @@ export const main = (): i32 => {
       )
       return 2
     }
-    if (!(STATE[FRAME_COST] > 0.0)) {
-      console.error("--frame-rise needs --frame-cost")
+    if (!(STATE[FRAME_COST] > 0.0 || STATE[FRAME_MS] > 0.0)) {
+      console.error("--frame-rise needs --frame-cost or --frame-ms")
       return 2
     }
     STATE[RISE_FRAME] = at

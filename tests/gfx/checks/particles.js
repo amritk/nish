@@ -138,6 +138,9 @@ const AUTO_FIXED = ["--count", "262144"]
 const AUTO_FIXED_FRAMES = "12"
 const AUTO_LAND_SLACK = 1.5
 const AUTO_FLOOR = 1024
+// The demo's AUTO_HELPED: a drop whose frame stays above this share of the
+// one before did not help.
+const AUTO_HELPED = 0.75
 // The fpsMedian above which the start count already fits the frame: the
 // demo's 60 Hz default over its AUTO_LOW of 0.7, where it raises the count
 // instead. Metal held 262144 at 357 to 619 fps; there the check is that
@@ -225,7 +228,7 @@ const AUTO_STEPS = [
     ["--frame-cost", "5"],
     (count, least, most, moved, moves) =>
       least === AUTO_START &&
-      most < 2 * 524288 &&
+      most < 1048576 &&
       fits(5, count) &&
       moves <= AUTO_MOVES &&
       quiet(AUTO_SETTLED_FRAMES, moved),
@@ -242,8 +245,8 @@ const AUTO_STEPS = [
   ],
   // A load that worsens after the count settled, as a device that slows: the
   // 500 ms cost settles at 7168 by frame 19, and from AUTO_RISE_FRAME each
-  // frame costs twice that, 27.3 ms, inside the 0.75 to 2 times of the last
-  // drop's 31.3 ms that holds a drop which did not help. The count must
+  // frame costs twice that, 27.3 ms, inside the 0.75 to 1.25 times of the
+  // last drop's 31.3 ms that holds a drop which did not help. The count must
   // lower again (to 3072, at 11.7 ms) and settle there.
   [
     `a frame of 500 ms per ${AUTO_START} particles that doubles at frame ${AUTO_RISE_FRAME}, after the count settled, lowers it again to where it fits and holds it there for the last ${AUTO_QUIET} of ${AUTO_RISE_FRAME * 2} frames`,
@@ -254,6 +257,21 @@ const AUTO_STEPS = [
       moved > AUTO_RISE_FRAME &&
       fits(1000, count) &&
       moves <= AUTO_MOVES &&
+      quiet(`${AUTO_RISE_FRAME * 2}`, moved),
+  ],
+  // A load that worsens while a drop is held, as a stalled device that slows
+  // further: the 40 ms frame is held after one drop, and from AUTO_RISE_FRAME
+  // it takes 75 ms, past 1.25 times the held 40, so the count lowers again
+  // (to about a quarter) and holds there.
+  [
+    `a slow frame held after a drop that did not help, that worsens from 40 to 75 ms at frame ${AUTO_RISE_FRAME}, lowers it again and holds it for the last ${AUTO_QUIET} of ${AUTO_RISE_FRAME * 2} frames`,
+    `${AUTO_RISE_FRAME * 2}`,
+    ["--frame-ms", "40", "--frame-rise", `${AUTO_RISE_FRAME}/1.875`],
+    (count, least, _most, moved, moves) =>
+      moves === 2 &&
+      moved > AUTO_RISE_FRAME &&
+      count === least &&
+      count > AUTO_FLOOR &&
       quiet(`${AUTO_RISE_FRAME * 2}`, moved),
   ],
 ]
@@ -286,34 +304,70 @@ const AUTO_OVERHELD = ["frameMs >= last * AUTO_HELPED && ", "frameMs >= 0.0 && "
 
 // The automatic count that keeps its last drop's frame after it settles: a
 // load that then worsens within that drop's hold is held, not lowered.
-const AUTO_STALE = ["  if (next === count) {\n    STATE[DROP_MS] = 0.0\n", "  if (next === count) {\n"]
+const AUTO_STALE = ["  if (next >= count) {\n    STATE[DROP_MS] = 0.0\n", "  if (next >= count) {\n"]
+
+// The automatic count whose hold never ends: held after a drop, it meets a
+// load twice as slow and stays held, as a hold up to twice the drop's frame
+// did.
+const AUTO_ENDLESS = ["const AUTO_WORSE: f64 = 1.25", "const AUTO_WORSE: f64 = 2.0"]
 
 // The demo's flags out of range, each run with a guard in main that must
 // refuse it with exit status 2 before any frame: its name, its flags, and
-// the guard's condition, which UNGUARDED replaces with one no value meets.
+// the guard (a key of UNGUARDED) that refuses it. Each bound is crossed
+// just past its edge, and ACCEPTED holds the run just inside it.
 const REFUSALS = [
-  ["--count 1.5", ["--count", "1.5"]],
-  ["--frame-ms 0", ["--frame-ms", "0"]],
-  ["--frame-cost 1001", ["--frame-cost", "1001"]],
-  ["--frame-stall 0/10", ["--frame-stall", "0/10"]],
-  ["--frame-rise 10/1", ["--frame-cost", "5", "--frame-rise", "10/1"]],
-  ["--frame-rise 10/2 with no --frame-cost", ["--frame-rise", "10/2"]],
-  ["--frame-ms with no value after it, last", ["--frame-ms"]],
+  ["--count 0", ["--count", "0"], "count"],
+  ["--count 4194305", ["--count", "4194305"], "count"],
+  ["--count 1.5", ["--count", "1.5"], "count"],
+  ["--frame-ms 0", ["--frame-ms", "0"], "ms"],
+  ["--frame-ms 1001", ["--frame-ms", "1001"], "ms"],
+  ["--frame-cost 0", ["--frame-cost", "0"], "cost"],
+  ["--frame-cost 1001", ["--frame-cost", "1001"], "cost"],
+  ["--frame-stall 0/10", ["--frame-stall", "0/10"], "stall"],
+  ["--frame-stall 1001/10", ["--frame-stall", "1001/10"], "stall"],
+  ["--frame-stall 5/1", ["--frame-stall", "5/1"], "stall"],
+  ["--frame-stall 5/1001", ["--frame-stall", "5/1001"], "stall"],
+  ["--frame-stall 5/2.5", ["--frame-stall", "5/2.5"], "stall"],
+  ["--frame-rise 0/2", ["--frame-cost", "5", "--frame-rise", "0/2"], "rise"],
+  ["--frame-rise 100001/2", ["--frame-cost", "5", "--frame-rise", "100001/2"], "rise"],
+  ["--frame-rise 1.5/2", ["--frame-cost", "5", "--frame-rise", "1.5/2"], "rise"],
+  ["--frame-rise 10/1", ["--frame-cost", "5", "--frame-rise", "10/1"], "rise"],
+  ["--frame-rise 10/16.5", ["--frame-cost", "5", "--frame-rise", "10/16.5"], "rise"],
+  ["--frame-rise 10/2 with no --frame-cost or --frame-ms", ["--frame-rise", "10/2"], "needs"],
+  ["--frame-ms with no value after it, last", ["--frame-ms"], "valueless"],
+  ['--count "", an empty value', ["--count", ""], "valueless"],
 ]
-// The demo with every guard of REFUSALS removed: each refused run then
-// draws its frames and exits 0, or fails past the flags, never with 2.
-const UNGUARDED = [
-  ["if (!(n >= 1.0 && n <= toF64(COUNT_MAX) && Math.floor(n) === n)) {", "if (n < -1.0) {"],
-  ["if (!(ms > 0.0 && ms <= 1000.0)) {", "if (ms < -1.0) {"],
-  ["if (!(cost > 0.0 && cost <= 1000.0)) {", "if (cost < -1.0) {"],
-  [
+// The runs just inside each bound REFUSALS crosses: each draws its frames
+// and exits 0.
+const ACCEPTED = [
+  ["--count 1", ["--count", "1"]],
+  ["--count 4194304", ["--count", "4194304"]],
+  ["--frame-ms 1000", ["--frame-ms", "1000"]],
+  ["--frame-cost 1000", ["--frame-cost", "1000"]],
+  ["--frame-stall 1000/2", ["--frame-stall", "1000/2"]],
+  ["--frame-stall 1/1000", ["--frame-stall", "1/1000"]],
+  ["--frame-rise 1/16", ["--frame-cost", "5", "--frame-rise", "1/16"]],
+  ["--frame-rise 100000/1.5", ["--frame-cost", "5", "--frame-rise", "100000/1.5"]],
+  ["--frame-rise 10/2 with --frame-ms", ["--frame-ms", "16", "--frame-rise", "10/2"]],
+]
+// Each guard of REFUSALS, by its key, and the edit that removes it alone:
+// each run that guard refuses then draws its frames and exits 0, or fails
+// past the flags, never with 2.
+const UNGUARDED = {
+  count: ["if (!(n >= 1.0 && n <= toF64(COUNT_MAX) && Math.floor(n) === n)) {", "if (n < -1.0) {"],
+  ms: ["if (!(ms > 0.0 && ms <= 1000.0)) {", "if (ms < -1.0) {"],
+  cost: ["if (!(cost > 0.0 && cost <= 1000.0)) {", "if (cost < -1.0) {"],
+  stall: [
     "!(stallMs > 0.0 && stallMs <= 1000.0 && every >= 2.0 && every <= 1000.0 && Math.floor(every) === every)",
     "stallMs < -1.0",
   ],
-  ["!(at >= 1.0 && at <= 100000.0 && Math.floor(at) === at && times > 1.0 && times <= 16.0)", "at < -1.0"],
-  ["if (!(STATE[FRAME_COST] > 0.0)) {", "if (STATE[FRAME_COST] < -1.0) {"],
-  ['if (bare !== "") {', 'if (bare === "-") {'],
-]
+  rise: [
+    "!(at >= 1.0 && at <= 100000.0 && Math.floor(at) === at && times > 1.0 && times <= 16.0)",
+    "at < -1.0",
+  ],
+  needs: ["if (!(STATE[FRAME_COST] > 0.0 || STATE[FRAME_MS] > 0.0)) {", "if (STATE[FRAME_COST] < -1.0) {"],
+  valueless: ['if (bare !== "") {', 'if (bare === "-") {'],
+}
 // The refused runs' frames under UNGUARDED, offscreen and few.
 const REFUSAL_RUN = ["--offscreen", "--size", "320x180", "--frames", "2"]
 
@@ -456,8 +510,17 @@ const stepRuns = (exe, only = AUTO_STEPS.map((_, i) => i)) =>
     }
   })
 
-/** The count `exe`'s automatic run ended at, and the fixed run at that count's frame in ms (null at the floor or the cap, which need none): with whether the count lands, and the lines it was judged on. */
-const autoLanding = (exe) => {
+/**
+ * The count `exe`'s automatic run ended at, and the fixed run at that count's
+ * frame in ms (null at the cap, which needs none): with whether the count
+ * lands, and the lines it was judged on. `startMs` is the fixed AUTO_START
+ * run's frame. The floor lands only when that frame was above the band, so a
+ * count lowered there had to fall. A count lowered once and held lands when
+ * its fixed frame is no faster than AUTO_HELPED of the start's: the drop did
+ * not help, as on a device whose frame is mostly not the particles, and the
+ * demo holds rather than empty the screen.
+ */
+const autoLanding = (exe, startMs) => {
   const ran = run(exe, [
     "--offscreen",
     "--size",
@@ -477,8 +540,15 @@ const autoLanding = (exe) => {
   }
   const count = counts[0]
   const line = `auto ended at count ${count} (least ${counts[1]}, most ${counts[2]}, moves ${counts[4]})`
-  if (count <= AUTO_FLOOR || count >= AUTO_CAP) {
-    return { lands: true, detail: `${line}, at the ${count <= AUTO_FLOOR ? "floor" : "cap"}` }
+  if (count >= AUTO_CAP) {
+    return { lands: true, detail: `${line}, at the cap` }
+  }
+  const start = startMs === null ? "no fixed start frame" : `fixed ${AUTO_START} at ${startMs.toFixed(2)} ms`
+  if (count <= AUTO_FLOOR) {
+    return {
+      lands: startMs !== null && startMs > AUTO_LAND[1],
+      detail: `${line}, at the floor; ${start}, band ${AUTO_LAND[0].toFixed(2)} to ${AUTO_LAND[1].toFixed(2)} ms`,
+    }
   }
   const fixed = run(exe, [
     "--offscreen",
@@ -494,9 +564,17 @@ const autoLanding = (exe) => {
   ])
   const bench = benchOf(fixed)
   const ms = bench !== null && bench.fpsMedian > 0 ? 1000 / bench.fpsMedian : null
+  const inBand = ms !== null && ms >= AUTO_LAND[0] && ms <= AUTO_LAND[1]
+  const unhelped =
+    counts[4] === 1 &&
+    counts[1] === count &&
+    count < AUTO_START &&
+    ms !== null &&
+    startMs !== null &&
+    ms >= startMs * AUTO_HELPED
   return {
-    lands: fixed.status === 0 && ms !== null && ms >= AUTO_LAND[0] && ms <= AUTO_LAND[1],
-    detail: `${line}; fixed there: ${ms === null ? shownFixed(fixed) : `${ms.toFixed(2)} ms a frame on ${bench.adapter}`}, band ${AUTO_LAND[0].toFixed(2)} to ${AUTO_LAND[1].toFixed(2)} ms`,
+    lands: fixed.status === 0 && (inBand || unhelped),
+    detail: `${line}; fixed there: ${ms === null ? shownFixed(fixed) : `${ms.toFixed(2)} ms a frame on ${bench.adapter}`}, band ${AUTO_LAND[0].toFixed(2)} to ${AUTO_LAND[1].toFixed(2)} ms; ${start}${unhelped ? ", held after a drop that did not help" : ""}`,
   }
 }
 
@@ -737,7 +815,7 @@ const demoChecks = ({ check, skip, shown, nish, root, buildDir, prefix }) => {
   refusalChecks({ check, shown, nish, root, buildDir, prefix, exe })
 }
 
-/** Each of REFUSALS exits 2 on the demo, and none does with UNGUARDED's guards removed. */
+/** Each of REFUSALS exits 2 on the demo and none does with its own guard removed alone; each of ACCEPTED exits 0. */
 const refusalChecks = ({ check, shown, nish, root, buildDir, prefix, exe }) => {
   for (const [name, flags] of REFUSALS) {
     const ran = run(exe, [...REFUSAL_RUN, ...flags], 60000)
@@ -747,21 +825,31 @@ const refusalChecks = ({ check, shown, nish, root, buildDir, prefix, exe }) => {
       `exit ${ran.status}: ${(ran.stderr ?? "").trim()}`
     )
   }
-  const mutantDir = path.join(buildDir, "particles-unguarded")
-  const applied = mutateDemos(root, mutantDir, "particles.ts", UNGUARDED)
-  const mutantExe = path.join(buildDir, "particles-unguarded-exe")
-  const built = applied ? link(nish, root, prefix, path.join(mutantDir, "particles.ts"), mutantExe) : null
-  for (const [name, flags] of REFUSALS) {
-    const ran = built?.status === 0 ? run(mutantExe, [...REFUSAL_RUN, ...flags], 120000) : null
-    let detail = "a guard's text is not in particles.ts exactly once"
-    if (applied) {
-      detail = ran ? `exit ${ran.status}: ${(ran.stderr ?? "").trim()}` : shown(built)
-    }
+  for (const [name, flags] of ACCEPTED) {
+    const ran = run(exe, [...REFUSAL_RUN, ...flags], 120000)
     check(
-      `gfx: examples/gfx/demos/particles.ts with its flag guards removed does not refuse ${name} with exit status 2`,
-      ran !== null && ran.status !== null && ran.status !== 2,
-      detail
+      `gfx: examples/gfx/demos/particles.ts takes ${name}, just inside its bound, and exits 0`,
+      ran.status === 0,
+      `exit ${ran.status}: ${(ran.stderr ?? "").trim()}`
     )
+  }
+  for (const [key, edit] of Object.entries(UNGUARDED)) {
+    const mutantDir = path.join(buildDir, `particles-unguarded-${key}`)
+    const applied = mutateDemos(root, mutantDir, "particles.ts", [edit])
+    const mutantExe = path.join(buildDir, `particles-unguarded-${key}-exe`)
+    const built = applied ? link(nish, root, prefix, path.join(mutantDir, "particles.ts"), mutantExe) : null
+    for (const [name, flags] of REFUSALS.filter((r) => r[2] === key)) {
+      const ran = built?.status === 0 ? run(mutantExe, [...REFUSAL_RUN, ...flags], 120000) : null
+      let detail = "the guard's text is not in particles.ts exactly once"
+      if (applied) {
+        detail = ran ? `exit ${ran.status}: ${(ran.stderr ?? "").trim()}` : shown(built)
+      }
+      check(
+        `gfx: examples/gfx/demos/particles.ts with only its ${key} guard removed does not refuse ${name} with exit status 2`,
+        ran !== null && ran.status !== null && ran.status !== 2,
+        detail
+      )
+    }
   }
 }
 
@@ -782,6 +870,7 @@ const stepChecks = ({ check, shown, nish, root, buildDir, prefix, exe }) => {
     ["doubles or quarters it, not toward its aim", AUTO_BANG, 4, "particles-bang-steps"],
     ["holds after a drop that helped", AUTO_OVERHELD, 5, "particles-overheld-steps"],
     ["keeps its last drop's frame after it settles", AUTO_STALE, 6, "particles-stale-steps"],
+    ["holds a drop up to twice its frame", AUTO_ENDLESS, 7, "particles-endless-steps"],
   ]) {
     const mutantDir = path.join(buildDir, dir)
     const applied = mutateDemos(root, mutantDir, "particles.ts", [edit])
@@ -805,6 +894,7 @@ const autoChecks = ({ check, shown, nish, root, buildDir, prefix, exe }) => {
   const runs = autoRuns(exe)
   const benches = runs.map(benchOf)
   const fast = benches[1] !== null && benches[1].fpsMedian > AUTO_HELD_FPS
+  const startMs = benches[1] !== null && benches[1].fpsMedian > 0 ? 1000 / benches[1].fpsMedian : null
   const fastRun = (binary) =>
     run(binary, [
       "--offscreen",
@@ -833,9 +923,9 @@ const autoChecks = ({ check, shown, nish, root, buildDir, prefix, exe }) => {
       }`
     )
   } else {
-    const landing = autoLanding(exe)
+    const landing = autoLanding(exe, startMs)
     check(
-      `gfx: examples/gfx/demos/particles.ts --draw sprites with no --count ends ${AUTO_FRAMES} frames at 320x180 at a count whose frame lands in the band (${AUTO_LAND[0].toFixed(1)} to ${AUTO_LAND[1].toFixed(1)} ms), or at the floor or the cap`,
+      `gfx: examples/gfx/demos/particles.ts --draw sprites with no --count ends ${AUTO_FRAMES} frames at 320x180 at a count whose frame lands in the band (${AUTO_LAND[0].toFixed(1)} to ${AUTO_LAND[1].toFixed(1)} ms), at the cap, at the floor from a start above the band, or held after one drop that did not speed the frame`,
       landing.lands,
       `${runs.map((r) => (r.stdout ?? "").split("\n")[0] || shown(r)).join("\n")}\n${landing.detail}`
     )
@@ -859,7 +949,6 @@ const autoChecks = ({ check, shown, nish, root, buildDir, prefix, exe }) => {
   // Where the start count already lands on this device, a count that never
   // moves lands too: there the mutant is judged on the synthetic fast step,
   // which moves the count whatever the device.
-  const startMs = benches[1] !== null && benches[1].fpsMedian > 0 ? 1000 / benches[1].fpsMedian : null
   if (startMs !== null && startMs >= AUTO_LAND[0] && startMs <= AUTO_LAND[1]) {
     const steps = built ? stepRuns(stillExe, [1]) : null
     check(
@@ -869,7 +958,7 @@ const autoChecks = ({ check, shown, nish, root, buildDir, prefix, exe }) => {
     )
     return
   }
-  const landing = built ? autoLanding(stillExe) : null
+  const landing = built ? autoLanding(stillExe, startMs) : null
   check(
     "gfx: examples/gfx/demos/particles.ts with an automatic count that never moves fails the automatic count's landing in the band",
     landing !== null && !landing.lands,
