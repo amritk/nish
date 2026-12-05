@@ -447,6 +447,8 @@ export default (harness) => {
   check(
     `gfx: a frame of examples/gfx/demos/swarm.ts that keeps a string holds more than ${DRAW_ARENA_BYTES} arena bytes a draw over 300 live frames`,
     allocBench !== null && allocBench.drawArenaBytes > DRAW_ARENA_BYTES,
-    allocApplied ? shown(allocRan ?? allocBuilt) : "the frame mutation's text is not in swarm-run.ts exactly once"
+    allocApplied
+      ? shown(allocRan ?? allocBuilt)
+      : "the frame mutation's text is not in swarm-run.ts exactly once"
   )
 }
