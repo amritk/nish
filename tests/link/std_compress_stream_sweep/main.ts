@@ -140,7 +140,10 @@ class Sweep {
     let ended: boolean = false
     let op: i32 = 0
     while (true) {
-      if (pos < len) pos += rd.feed(src, pos, min(chunk, len - pos))
+      let took: i32 = 0
+      if (pos < len) took = rd.feed(src, pos, min(chunk, len - pos))
+      if (took < 0) return took
+      pos += took
       if (pos === len && !ended) {
         rd.endInput()
         ended = true
@@ -149,7 +152,8 @@ class Sweep {
       if (r > 0) op += r
       else if (r === GZIP_END) return op
       else if (r !== GZIP_NEED_INPUT) return r
-      else if (ended) return STALLED
+      // Asking for input it was not given, or after the last of it, is a stall.
+      else if (ended || took === 0) return STALLED
     }
   }
 
