@@ -123,11 +123,13 @@ work each verify does follows from the parameters:
   TLS 1.3, and draft-ietf-cose-dilithium for JOSE and COSE.
 - It is category 3, which matches ML-KEM-768 in S3.
 - Its signature (3,309 bytes) fits the chain and handshake limits `std` has
-  today, but not three signature-size bounds that §4 names: the JWT
+  today, but not two signature-size bounds that §4 names: the JWT
   decoder's 1,024-byte buffer and its 1,368-character text check, which M3
-  raises, and the TLS server's 72-byte `TLS_ECDSA_SIGNATURE_MAX`, which M5
-  widens. SLH-DSA-192f and SLH-DSA-256f also overflow the TLS handshake limit;
-  128f fits it.
+  raises. The TLS server also estimates its flight's size from a 72-byte
+  signature (`TLS_ECDSA_SIGNATURE_MAX`). That is a first allocation, not a
+  limit: the buffer already grows for a 512-byte RSA-PSS signature, and M5
+  updates the estimate. SLH-DSA-192f and SLH-DSA-256f also overflow the TLS
+  handshake limit; 128f fits it.
 
 ML-DSA-44 and ML-DSA-87 are the same algorithm with other table entries (k,
 l, η, γ1, γ2, τ, ω). Verifying them too is cheap in code but doubles the
@@ -140,8 +142,9 @@ floating-point arithmetic that is hard to make constant-time.
 **Verify first.** A verifier holds no secret: there is no `Secret<u8[]>`, no
 `wipe` and no constant-time obligation, so its record is short and its test
 is a vector file. It also serves the two consumers in §1 that need no TLS
-peer: a chain from a private CA, and a JWT from an issuer that `std` does
-not run.
+peer: `nish/crypto/x509` with `nish/crypto/pki`, for a chain from a private
+CA, and `nish/crypto/jwt`, for a token from an issuer that `std` does not
+run.
 
 **Sign as its own stage (M4).** A signer brings with it everything that
 `docs/security/README.md` and CLAUDE.md's "Secret material in `std/crypto`"
@@ -223,9 +226,11 @@ development certificate gains nothing from a post-quantum signature.
   beside the five schemes it offers today, gains that scheme.
 - The server's `sign` dispatch in `std/net/tls.ts` gains an ML-DSA signer,
   so it needs M4.
-- The server sizes its handshake flight for a signature of at most
-  `TLS_ECDSA_SIGNATURE_MAX` (72 bytes, in `std/net/tls.ts`). M5 widens that
-  bound to 3,309 for an ML-DSA key.
+- `tlsFlightCapacity` in `std/net/tls.ts` estimates the server's first
+  flight with a 72-byte signature (`TLS_ECDSA_SIGNATURE_MAX`). The estimate
+  only sizes the first allocation: the buffer already grows past it for a
+  512-byte RSA-PSS signature. M5 updates the estimate to 3,309 bytes for an
+  ML-DSA key.
 - Size: a Certificate message with a leaf and one intermediate is about two
   of the 5,261-byte bodies above. Its CertificateVerify adds 3,309 bytes, and
   `TLS_MAX_HANDSHAKE_MESSAGE` (65,536) holds all of it. The same limit is
@@ -246,9 +251,9 @@ Each stage is one PR, and each needs S2 (SHA-3) merged.
 | --- | --- | --- |
 | **M1** | `std/crypto/mldsa.ts`, verify only. Spec first: `specs/fips204-mldsa.md`, `contracts/fips204-mldsa.json` and `test/spec/fips204-mldsa.ts`, before any code, as S2 and S3 do. NIST ACVP ML-DSA sigVer vectors, plus Wycheproof's ML-DSA verify files if they cover the malformed-hint and out-of-range z cases. `tests/link/crypto_mldsa`, `docs/security/crypto-mldsa.md` with its index row, a `bench/instructions.json` row, and the guide and reference pages. | S2 merged; the contract's `check` and `mutate` pass |
 | **M2** | x509 and pki as §4 says, and the six limbo cases | M1; the records `crypto-x509.md` and `crypto-pki.md` updated |
-| **M3** | jwt verify: `JWT_ALG_ML_DSA_65`, `jwtMlDsa65Key`, and `JWT_MAX_SIGNATURE` raised to 3,309 | M1; `crypto-jwt.md` updated |
+| **M3** | jwt verify: `JWT_ALG_ML_DSA_65`, `jwtMlDsa65Key`, `JWT_MAX_SIGNATURE` raised to 3,309, and the 1,368-character signature-text check raised to 4,412 | M1; `crypto-jwt.md` updated |
 | **M4** | KeyGen and Sign: `Secret` seed and key, hedged randomness as a parameter, every intermediate wiped, `tests/ct-asm.js` cases for the rejection loop, ACVP keyGen and sigGen vectors; `jwtMlDsa65SigningKey` | M1, and the owner starting it |
-| **M5** | TLS: client verify, `signature_algorithms`, server signing | M2 and M4, and a peer CI can run |
+| **M5** | TLS: client verify, `signature_algorithms`, server signing, and `tlsFlightCapacity`'s signature estimate updated to 3,309 bytes | M2 and M4, and a peer CI can run |
 
 The M1 API sketch, shaped like `ed25519Verify`:
 
@@ -294,7 +299,7 @@ SLH-DSA is deferred for these reasons:
 - Its 192f and 256f sets overflow the TLS handshake limit (§4), and even its
   smallest signature (128s) overflows the default JWT limit.
 - Its small sets sign very slowly (§2).
-- None of the four consumers in §1 is a case where its one advantage, a
+- None of the five consumers in §1 is a case where its one advantage, a
   hash-only assumption, is what a caller has asked for.
 
 That advantage is real for a root key that must stay trustworthy for
