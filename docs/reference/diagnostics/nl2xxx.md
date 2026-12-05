@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 842 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 843 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -16096,4 +16096,12 @@ The message of an error contains:
 
 ```log
 …a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove
+```
+
+## NL2851
+
+The message of an error contains:
+
+```log
+…: build with `--embed-tzdata` to compile the IANA time zones into the program, or `--embed-tzdata=named` for only the zones it names — the chain that reaches it: …
 ```

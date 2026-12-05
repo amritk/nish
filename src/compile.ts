@@ -1143,6 +1143,10 @@ const commandMain = (): number => {
       opts.optimizeAttributes = false
     } else if (value === "--deterministic") {
       opts.deterministic = true
+    } else if (value === "--embed-tzdata") {
+      opts.embedTzdata = 1
+    } else if (value === "--embed-tzdata=named") {
+      opts.embedTzdata = 2
     } else if (value === "--compat") {
       opts.compat = true
       opts.compatFlag = true
