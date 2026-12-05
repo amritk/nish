@@ -69,21 +69,21 @@ function generateDts(compilation: Compilation, fns: ExternalFunction[], dtsFile:
   callee +39:19 storageLayouts -> @storageLayouts
   callee +41:5 pushAll -> @pushAll
   callee +41:20 layoutTypes -> @layoutTypes
-  local +67:7 count: i32 (let)
-  local +68:14 fn: ExternalFunction (const)
-  local +69:11 skip: string (const)
-  callee +69:18 wasmSkipReason -> @wasmSkipReason
-  callee +71:18 tsSignatureLine -> @tsSignatureLine
-  local +74:11 params: string[] (const)
-  local +75:9 i: i32 (let)
-  callee +77:47 wasmType -> @wasmType
-  callee +81:16 docComment -> @docComment
-  callee +83:12 jsExportName -> @jsExportName
-  callee +83:59 wasmType -> @wasmType
-  local +91:9 specifiers: string[] (const)
-  callee +91:22 hostSpecifiers -> @hostSpecifiers
-  callee +93:5 pushAll -> @pushAll
-  callee +93:20 importsType -> @importsType
+  local +76:7 count: i32 (let)
+  local +77:14 fn: ExternalFunction (const)
+  local +78:11 skip: string (const)
+  callee +78:18 wasmSkipReason -> @wasmSkipReason
+  callee +80:18 tsSignatureLine -> @tsSignatureLine
+  local +83:11 params: string[] (const)
+  local +84:9 i: i32 (let)
+  callee +86:47 wasmType -> @wasmType
+  callee +90:16 docComment -> @docComment
+  callee +92:12 jsExportName -> @jsExportName
+  callee +92:59 wasmType -> @wasmType
+  local +100:9 specifiers: string[] (const)
+  callee +100:22 hostSpecifiers -> @hostSpecifiers
+  callee +102:5 pushAll -> @pushAll
+  callee +102:20 importsType -> @importsType
 function panicTypes(): string[] -> @panicTypes
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow

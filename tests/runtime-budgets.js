@@ -1516,6 +1516,42 @@ export const RUNTIME_BUDGETS = [
 ].map(([src, budget, constant, flags, baseline = null]) => ({ src, budget, constant, flags, baseline }))
 
 /**
+ * Ceilings on the wasm32 `CODE` section of the threaded runtime that `scripts/build.sh
+ * --profile wasm-host --threads` links for a page running `nish:parallel` on Web Workers
+ * (WP89 S19b, docs/wp89-gfx.md §21): each unit compiled as build.sh compiles it, with
+ * `-matomics -DNISH_WASM_THREADS` and the host profile's `-DNISH_WASM_HOST`, at `-Oz`, and
+ * measured by `llvm-size -A` (a wasm object has no `.text`; its code is the `CODE`
+ * section). The native rows above do not cover these builds.
+ *
+ * Measured 2026-12-05 with clang 18.1.3 on linux-x64. runtime-wasm.c is 1,802 bytes under
+ * the host profile without threads and 3,464 with them: the locked size-class heap with its
+ * 16-byte header (`nish_wasm_malloc`, `_calloc`, `_free` and the spinlock), runtime.c's
+ * chunk list in place of the single arena chunk, the recorded worker panic and its replay
+ * on the main thread, and the exports the page's pool calls (`nish_thread_block`). The
+ * parallel unit is the spinlocked queue, the `wait32` sleep of a worker, `nish_worker_run`
+ * with its stack canary, and the partitioner and scope, 1,791 bytes: a lock's contended
+ * path and the channels are left out of this build (§21, "Left out"), 615 bytes; the cross unit is its threaded form compiled for wasm32.
+ */
+export const WASM_THREADS_CODE_BUDGETS = [
+  ["runtime/runtime-wasm.c", 3464],
+  ["runtime/runtime-parallel.c", 1791],
+  ["runtime/runtime-cross.c", 1936],
+].map(([src, budget]) => ({ src, budget }))
+
+/** The flags `scripts/build.sh` compiles the threaded wasm-host runtime with (`wasm_compile`, `host_define`, `tls`). */
+export const WASM_THREADS_CODE_FLAGS = [
+  "--target=wasm32-unknown-unknown",
+  "-Oz",
+  "-mbulk-memory",
+  "-ffp-contract=off",
+  "-matomics",
+  "-DNISH_WASM_THREADS",
+  "-DNISH_WASM_HOST",
+  "-DNISH_THREADS=1",
+  "-ftls-model=initial-exec",
+]
+
+/**
  * The page's bytes under `--profile wasm-host` (WP50 stage 1, docs/wp50-wasm-host.md):
  * for each example, the ceilings on the three files a page ships -- the `.wasm`, the
  * `--emit-dts` loader and the `--inline` module -- raw, after `gzip -9` and after

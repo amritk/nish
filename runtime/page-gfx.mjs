@@ -2149,6 +2149,196 @@ const compileFrom = async (href) => {
   return W.compile(await r.arrayBuffer());
 };
 
+// ---- Wasm threads (docs/wp89-gfx.md §21). A module linked `--threads`
+// imports its memory, shared, as env.memory, and runs nish:parallel's pieces
+// on a pool of Web Workers, each an instance of the same module on that
+// memory with its own stack and thread-local block. Shared memory needs a
+// cross-origin isolated page; any other page gets an unshared copy of the
+// module (the one flag in its import that says "shared" cleared) and no
+// workers, and runs every piece on its one thread.
+
+/**
+ * Each worker's stack: the main thread's, scripts/build.sh's `-z stack-size`
+ * (tests/gfx-demos pins the two equal), since a worker runs the same pieces.
+ * It is a block of the shared heap with no guard page below it; the runtime
+ * keeps a canary word at its low end and panics when a piece wrote over it.
+ */
+const WORKER_STACK = 65536;
+/** runtime-parallel.c's NISH_PAR_MAX: the pool's slots. */
+const WORKERS_MAX = 64;
+
+/** A LEB128 unsigned number at `at`: [value, the offset after it]. */
+const leb = (bytes, at) => {
+  let value = 0;
+  let scale = 1;
+  for (;;) {
+    if (at >= bytes.length) {
+      throw new TypeError("nish/page/gfx: the module's import section is cut short");
+    }
+    const b = bytes[at++];
+    value += (b & 0x7f) * scale;
+    scale *= 128;
+    if ((b & 0x80) === 0) {
+      return [value, at];
+    }
+  }
+};
+
+/**
+ * The env.memory import of the module `bytes`: its limits and the offset of
+ * their flags byte, or null when it imports no memory.
+ */
+const memoryImport = (bytes) => {
+  let at = 8;
+  while (at < bytes.length) {
+    const id = bytes[at];
+    const [size, body] = leb(bytes, at + 1);
+    if (id === 2) {
+      let [count, p] = leb(bytes, body);
+      for (; count > 0; count -= 1) {
+        const names = [];
+        for (const _ of [0, 1]) {
+          const [n, q] = leb(bytes, p);
+          names.push(new TextDecoder().decode(bytes.subarray(q, q + n)));
+          p = q + n;
+        }
+        const kind = bytes[p++];
+        if (kind === 0) {
+          p = leb(bytes, p)[1];
+        } else if (kind === 1 || kind === 2) {
+          p += kind === 1 ? 1 : 0;
+          const flags = bytes[p];
+          const [initial, q] = leb(bytes, p + 1);
+          const [maximum, r] = flags & 1 ? leb(bytes, q) : [undefined, q];
+          if (kind === 2 && names[0] === "env" && names[1] === "memory") {
+            return { flags: p, shared: (flags & 2) !== 0, initial, maximum };
+          }
+          p = r;
+        } else if (kind === 3) {
+          p += 2;
+        } else {
+          p = leb(bytes, p + 1)[1];
+        }
+      }
+      return null;
+    }
+    at = body + size;
+  }
+  return null;
+};
+
+/** The worker's script: an instance of the module on the page's memory, running pieces until the page ends it. */
+const WORKER_SOURCE = `
+onmessage = async ({ data: { module, memory, index, block, stack } }) => {
+  const host = () => {
+    throw new Error("nish/page/gfx: a worker reached a page import");
+  };
+  const imports = {};
+  for (const i of WebAssembly.Module.imports(module)) {
+    imports[i.module] ??= {};
+    imports[i.module][i.name] = i.kind === "memory" ? memory : host;
+  }
+  let e;
+  try {
+    e = (await WebAssembly.instantiate(module, imports)).exports;
+  } catch (err) {
+    postMessage({ up: false, why: String(err) });
+    return;
+  }
+  const align = e.__tls_align.value;
+  e.__stack_pointer.value = (block + stack) & ~15;
+  e.__wasm_init_tls((block + stack + align - 1) & ~(align - 1));
+  postMessage({ up: true });
+  try {
+    e.nish_worker_run(index, block);
+  } catch {
+    e.nish_worker_failed();
+  }
+};
+`;
+
+/** How many workers the page asked for: `options.workers`, else `?workers=N`, else null. */
+const workersAsked = (options) => {
+  const asked = options.workers ?? new URLSearchParams(globalThis.location?.search ?? "").get("workers");
+  if (asked === null || asked === undefined || asked === "") {
+    return null;
+  }
+  const n = Number(asked);
+  return Number.isInteger(n) && n >= 0 ? Math.min(n, WORKERS_MAX) : null;
+};
+
+/**
+ * The module to load and the imports to load it with: for a module that
+ * imports no memory, `compiled` itself; for a `--threads` one, a shared memory
+ * and the number of workers to start, or, on a page that is not cross-origin
+ * isolated, an unshared copy and none.
+ */
+const threadsOf = async (compiled, href, options) => {
+  const W = globalThis.WebAssembly;
+  const wants = W.Module.imports(compiled).some((i) => i.module === "env" && i.name === "memory" && i.kind === "memory");
+  if (!wants) {
+    return { module: compiled, memory: null, workers: 0, reason: "single-threaded build" };
+  }
+  const bytes = new Uint8Array(await (await globalThis.fetch(href)).arrayBuffer());
+  const limits = memoryImport(bytes);
+  if (limits === null || limits.maximum === undefined) {
+    throw new TypeError("nish/page/gfx: the module imports a memory with no maximum; was it linked by scripts/build.sh --threads?");
+  }
+  const { initial, maximum } = limits;
+  const isolated = globalThis.crossOriginIsolated === true && typeof globalThis.Worker === "function";
+  if (limits.shared && isolated) {
+    const memory = new W.Memory({ initial, maximum, shared: true });
+    const cores = Math.max(1, Number(globalThis.navigator?.hardwareConcurrency) || 1);
+    const workers = workersAsked(options) ?? Math.min(cores - 1, WORKERS_MAX);
+    return { module: compiled, memory, workers, reason: workers === 0 ? "no workers asked for" : "" };
+  }
+  // Atomics on unshared memory are valid; with no worker no thread waits.
+  const copy = bytes.slice();
+  copy[limits.flags] &= ~2;
+  const memory = new W.Memory({ initial, maximum });
+  return { module: await W.compile(copy), memory, workers: 0, reason: "not cross-origin isolated" };
+};
+
+/**
+ * Starts `count` workers on `module` and `memory`, each with a block the
+ * loaded module's `threads.block` gives; resolves once every one runs, with
+ * the workers and the low end of each one's stack. Stops asking for more when
+ * a block cannot be had.
+ */
+const startWorkers = async (module, memory, threads, count) => {
+  const url = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: "text/javascript" }));
+  const workers = [];
+  const stacks = [];
+  try {
+    const ups = [];
+    for (let index = 0; index < count; index += 1) {
+      const block = threads.block(WORKER_STACK + threads.tlsSize + threads.tlsAlign);
+      if (block === 0) {
+        break;
+      }
+      const worker = new Worker(url);
+      workers.push(worker);
+      stacks.push(block);
+      ups.push(
+        new Promise((resolve, reject) => {
+          worker.onmessage = ({ data }) => (data.up ? resolve() : reject(new Error(`nish/page/gfx: a worker did not start: ${data.why}`)));
+          worker.onerror = (e) => reject(new Error(`nish/page/gfx: a worker did not start: ${e.message ?? e}`));
+        })
+      );
+      worker.postMessage({ module, memory, index, block, stack: WORKER_STACK });
+    }
+    await Promise.all(ups);
+  } catch (e) {
+    for (const worker of workers) {
+      worker.terminate();
+    }
+    throw e;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  return { workers, stacks };
+};
+
 /**
  * Loads the nish/gfx game at `wasmUrl`, runs its `start`, and runs its loop
  * on `canvas`.
@@ -2162,9 +2352,15 @@ const compileFrom = async (href) => {
  * "no-adapter". A throw from the module (a panic) stops the loop and reaches
  * `options.onError`.
  *
+ * A module linked `--threads` runs nish:parallel's pieces on Web Workers the
+ * page starts, one fewer than `navigator.hardwareConcurrency` unless
+ * `options.workers` or the page's `?workers=N` says otherwise, on a shared
+ * memory; a page that is not cross-origin isolated runs them on its one
+ * thread. The game's `threads` says which.
+ *
  * @param canvas - the canvas to draw on
  * @param wasmUrl - the module's URL, read against the page's base URL
- * @param options - the loader, its imports, the GPU, the error callback
+ * @param options - the loader, its imports, the GPU, the workers, the error callback
  * @returns the running game
  */
 export const startGfx = async (canvas, wasmUrl, options = {}) => {
@@ -2178,7 +2374,12 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
   if (typeof loader?.load !== "function") {
     throw new TypeError("nish/page/gfx: the loader has no load(source) export; pass the module's generated .mjs as options.loader");
   }
-  const game = await loader.load(compiled, options.imports);
+  const threading = await threadsOf(compiled, url.href, options);
+  const imports =
+    threading.memory === null
+      ? options.imports
+      : { ...options.imports, env: { ...options.imports?.env, memory: threading.memory } };
+  const game = await loader.load(threading.module, imports);
   for (const name of ["start", "draw"]) {
     if (typeof game[name] !== "function") {
       throw new TypeError(`nish/page/gfx: the module has no export \`${name}\`; a nish/gfx game exports start and draw`);
@@ -2189,7 +2390,27 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
       throw new TypeError(`nish/page/gfx: the module keeps no \`${name}\`; does it import nish/gfx?`);
     }
   }
-  game.start();
+  // The workers run before start(): a game may run its first pieces there.
+  const { workers, stacks } =
+    threading.workers > 0 && game.threads !== undefined
+      ? await startWorkers(threading.module, threading.memory, game.threads, threading.workers)
+      : { workers: [], stacks: [] };
+  const threads = {
+    count: 1 + workers.length,
+    reason: workers.length > 0 ? "" : threading.reason || "no memory for a worker's stack",
+    stacks,
+  };
+  const ending = () => {
+    for (const worker of workers) {
+      worker.terminate();
+    }
+  };
+  try {
+    game.start();
+  } catch (e) {
+    ending();
+    throw e;
+  }
   // A game that imports nish/gfx/pass and exports a `scene` or `post` hook
   // draws its own passes.
   const hooks =
@@ -2197,12 +2418,14 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     (typeof game.scene === "function" || typeof game.post === "function");
   const settings = readSettings(game.views().storage.GFX_APP);
   if (!settings.started) {
+    ending();
     throw new TypeError("nish/page/gfx: `start` returned without calling runApp");
   }
   const gpu = options.gpu ?? globalThis.navigator?.gpu ?? null;
   const adapter = gpu === null ? null : await gpu.requestAdapter().catch(() => null);
   const device = adapter === null ? null : await adapter.requestDevice().catch(() => null);
   if (device === null) {
+    ending();
     const e = new Error("nish/page/gfx: no WebGPU adapter answers");
     e.code = "no-adapter";
     throw e;
@@ -2236,6 +2459,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     });
   } catch (e) {
     device.destroy();
+    ending();
     throw e;
   }
 
@@ -2269,6 +2493,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     observer?.disconnect?.();
     renderer.destroy();
     device.destroy();
+    ending();
   };
   // The error is reported even when stop() throws.
   const fail = (e) => {
@@ -2344,6 +2569,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     module: game,
     device,
     settings,
+    threads,
     get stats() {
       return loop.stats;
     },

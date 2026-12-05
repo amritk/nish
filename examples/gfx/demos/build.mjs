@@ -39,9 +39,12 @@
 // LLVM), and the check compares the bytes they write, so a toolchain that
 // writes other bytes fails --check rather than being named in the manifest.
 //
-// Swarm and terrain are not built: they run their simulation through
-// nish:parallel, which --profile wasm-host does not link (§20 records the
-// link errors), and the page says so.
+// Swarm and terrain (DEMOS' `threads`) run their simulation through
+// nish:parallel: they are compiled and linked --threads (docs/wp89-gfx.md
+// §21), which links runtime-parallel.c and runtime-cross.c on a shared
+// memory. The page runs their pieces on a worker pool only when it is cross-
+// origin isolated; web/coi-sw.js, a service worker scoped to the gallery,
+// gives a static host's responses the two headers that make it so.
 import { createHash } from "node:crypto"
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
@@ -94,6 +97,7 @@ const PAGE = ["page-gfx.mjs", "page.mjs"]
 const SERVED = [
   "index.html",
   "gallery.mjs",
+  "coi-sw.js",
   ...PAGE.map((f) => `nish/${f}`),
   ...DEMOS.flatMap(({ name }) => [`${name}.wasm`, `${name}.mjs`]),
 ]
@@ -174,8 +178,12 @@ const inputs = () => {
     path.join(here, "build.mjs"),
     path.join(here, "gallery-list.mjs"),
     path.join(web, "gallery.mjs"),
+    path.join(web, "coi-sw.js"),
     path.join(web, "index.html"),
     path.join(root, "runtime", "runtime-wasm.c"),
+    path.join(root, "runtime", "runtime-parallel.c"),
+    path.join(root, "runtime", "runtime-cross.c"),
+    path.join(root, "runtime", "nish.h"),
     path.join(root, "scripts", "build.sh"),
     ...PAGE.map((f) => path.join(root, "runtime", f)),
   ]
@@ -237,12 +245,13 @@ const PAGE_FROM = '"../../../../runtime/page-gfx.mjs"'
 const CARDS = "<!-- CARDS -->"
 
 /** One demo's card: its title, line and size, and the name gallery.mjs starts. */
-const card = ({ name, title, hue, line }, raw, gzip) =>
+const card = ({ name, title, hue, line, threads }, raw, gzip) =>
   [
     `<button class="card" type="button" data-demo="${name}" style="--hue: ${hue}">`,
     `<h2>${title}</h2>`,
     `<p>${line}</p>`,
     `<span class="size" data-raw="${raw}" data-gzip="${gzip}">${sizeText(raw, gzip)}</span>`,
+    ...(threads ? [`<span class="threads" data-threads="">wasm threads: shown when it runs</span>`] : []),
     "</button>",
   ].join("\n")
 
@@ -269,6 +278,7 @@ const build = (dir) => {
       "--target",
       "wasm32",
       "--deterministic",
+      ...(demo.threads ? ["--threads"] : []),
       "--emit-dts",
       path.join(dir, `${demo.name}.d.ts`),
       "-o",
@@ -294,6 +304,7 @@ const build = (dir) => {
       wasm,
       "--profile",
       "wasm-host",
+      ...(demo.threads ? ["--threads"] : []),
     ])
     // Only the module and its loader are served.
     for (const name of [`ll-${demo.name}`, `${demo.name}.d.ts`, `${demo.name}.wasm.sites.json`]) {
@@ -311,6 +322,7 @@ const build = (dir) => {
     fs.copyFileSync(path.join(root, "runtime", file), path.join(dir, "nish", file))
   }
   fs.writeFileSync(path.join(dir, "gallery.mjs"), gallery.replace(PAGE_FROM, '"./nish/page-gfx.mjs"'))
+  fs.copyFileSync(path.join(web, "coi-sw.js"), path.join(dir, "coi-sw.js"))
   const cards = DEMOS.map((demo, i) => card(demo, record.demos[i].raw, record.demos[i].gzip)).join("\n")
   fs.writeFileSync(
     path.join(dir, "index.html"),

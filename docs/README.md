@@ -99,6 +99,7 @@ An open package's work is its parent issue under the
 | [wp71-httparena.md](wp71-httparena.md) | Proposed, design only. An HttpArena entry, the benchmark that took TechEmpower's place: how its board scores (21 profiles across HTTP/1.1, HTTP/2, HTTP/3, gRPC and WebSocket, 0 for one not joined, beside its database and gateway boards), the rules a framework entry follows, each profile against what `std/net` has, and the packages the rest waits on. |
 | [wp72-grpc.md](wp72-grpc.md) | Proposed, design only. gRPC over the HTTP/2 server: protobuf's wire format as `nish/net/protobuf`, trailers on the `nish/net/http-server` façade, and unary calls as `nish/net/grpc`, each attacker-facing module with its record; generated messages and streaming deferred. |
 | [wp73-brotli.md](wp73-brotli.md) | Proposed, design only. Brotli, measured first against gzip's levels by HttpArena's `json-comp` formula, then an encoder in `nish/compress/brotli` and `br` as a response coding in `nish/net/http-compress`; a decoder deferred. |
+| [wp-pq-signatures.md](wp-pq-signatures.md) | Proposed, design only. Post-quantum signatures: ML-DSA-65 (FIPS 204) chosen over SLH-DSA, verify-only first in `nish/crypto/x509`, `nish/crypto/pki` and `nish/crypto/jwt` with signing and TLS as later gated stages, and SLH-DSA deferred with what would bring it back. |
 
 Two notes record a stage of WP39 rather than a package of their own:
 
