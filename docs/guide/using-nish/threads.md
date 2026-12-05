@@ -675,8 +675,7 @@ deeper than that faults. A type checker walking a deep tree is the usual
 case. `scopeWithStack(bytes)` is a scope whose tasks each run on a thread with
 at least `bytes` of stack:
 
-<!-- allow-panics: starts a sized scope, whose join exits when the system cannot give a thread its stack, which nothing proves away -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { scopeWithStack } from "nish/threads";
 

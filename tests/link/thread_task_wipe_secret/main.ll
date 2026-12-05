@@ -2,6 +2,7 @@
 %struct.Secret$arr.u8 = type { %struct.nish_array* }
 %struct.ThreadScope = type { i32 }
 %struct.Secret$$Pair = type { %struct.Pair* }
+%struct.nish_result.void.i32 = type { i1, i32 }
 %struct.nish_array = type { i64, i64, i8* }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
@@ -15,6 +16,7 @@ declare void @nish.ThreadScope.spawn$i32$i32$fn.7.literal(%struct.ThreadScope* n
 declare void @nish.ThreadScope.spawn$i32$i32$fn.7.scratch(%struct.ThreadScope* noundef nonnull align 8 dereferenceable(4), i32 noundef, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef) #1
 declare void @nish.ThreadScope.spawn$i32$i32$fn.6.record(%struct.ThreadScope* noundef nonnull align 8 dereferenceable(4), i32 noundef, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef) #1
 declare void @nish.ThreadScope.spawn$i32$i32$fn.7.cleared(%struct.ThreadScope* noundef nonnull align 8 dereferenceable(4), i32 noundef, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef) #1
+declare noundef i64 @nish.ThreadScope.join(%struct.ThreadScope* noundef nonnull readonly align 8 dereferenceable(4) nocapture) #0
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
 declare void @nish_free_arena() #0
 declare noundef i64 @nish_arena_mark() #0

@@ -3163,7 +3163,8 @@ const judgeJoins = (
         }
       }
       if (at < 0 || joins.length > 1) {
-        const kept: Node | null = at < 0 ? null : statementJoin(program, stmts[at], local)
+        const kept: Node | null =
+          at >= 0 && at < stmts.length ? statementJoin(program, stmts[at], local) : null
         for (const join of joins) {
           if (kept === null || kept !== join) {
             out.push(new ScopeFinding(join, joinPlaceMessage(name)))
@@ -3171,7 +3172,7 @@ const judgeJoins = (
         }
         continue
       }
-      for (let j = i + 1; j < at; j++) {
+      for (let j = i + 1; j < at && j < stmts.length; j++) {
         const exit = blockExit(program, table, stmts[j], 0, 0)
         if (exit !== null) {
           out.push(new ScopeFinding(exit, exitBeforeJoinMessage(name)))

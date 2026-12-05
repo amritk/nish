@@ -1850,21 +1850,21 @@ function judgeJoins(program: CheckedProgram, table: TypeTable, block: Node, scop
   local +5:16 j: i32 (let)
   callee +6:13 statementJoin -> @statementJoin
   local +11:15 kept: Node | null (const)
-  callee +11:51 statementJoin -> @statementJoin
-  local +12:20 join: Node (const)
-  callee +14:22 new ScopeFinding -> @ScopeFinding.constructor
-  callee +14:45 joinPlaceMessage -> @joinPlaceMessage
-  local +19:16 j: i32 (let)
-  local +20:15 exit: Node | null (const)
-  callee +20:22 blockExit -> @blockExit
-  callee +22:20 new ScopeFinding -> @ScopeFinding.constructor
-  callee +22:43 exitBeforeJoinMessage -> @exitBeforeJoinMessage
-  local +25:13 after: Node[] (const)
-  local +26:16 j: i32 (let)
-  callee +27:9 usesIn -> @usesIn
-  local +29:18 use: Node (const)
-  callee +30:18 new ScopeFinding -> @ScopeFinding.constructor
-  callee +30:40 joinPlaceMessage -> @joinPlaceMessage
+  callee +12:42 statementJoin -> @statementJoin
+  local +13:20 join: Node (const)
+  callee +15:22 new ScopeFinding -> @ScopeFinding.constructor
+  callee +15:45 joinPlaceMessage -> @joinPlaceMessage
+  local +20:16 j: i32 (let)
+  local +21:15 exit: Node | null (const)
+  callee +21:22 blockExit -> @blockExit
+  callee +23:20 new ScopeFinding -> @ScopeFinding.constructor
+  callee +23:43 exitBeforeJoinMessage -> @exitBeforeJoinMessage
+  local +26:13 after: Node[] (const)
+  local +27:16 j: i32 (let)
+  callee +28:9 usesIn -> @usesIn
+  local +30:18 use: Node (const)
+  callee +31:18 new ScopeFinding -> @ScopeFinding.constructor
+  callee +31:40 joinPlaceMessage -> @joinPlaceMessage
 function walkScopes(program: CheckedProgram, node: Node, parents: Node[], table: TypeTable, scopeType: i32, arenas: Local[], out: ScopeFinding[]): void -> @walkScopes
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
