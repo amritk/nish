@@ -189,8 +189,11 @@ export const tzdataTablesText = (
   }
   k = 0
   for (const linkName of linkNames) {
-    if (k >= 0 && k < linkTargets.length && (!named || quoted.has(tzdataFold(linkName)))) {
-      tzdataKeep(tables, zoneBlobs, linkName, zoneAt.get(linkTargets[k], -1))
+    if (k >= 0 && k < linkTargets.length) {
+      const linkTarget = linkTargets[k]
+      if (!named || quoted.has(tzdataFold(linkName))) {
+        tzdataKeep(tables, zoneBlobs, linkName, zoneAt.get(linkTarget, -1))
+      }
     }
     k = k + 1
   }
