@@ -22,8 +22,8 @@ import { gfxReadInput } from "nish/gfx/input"
 import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
 import { argv } from "nish:process"
 import { chainPost, chainSetup } from "./chain.ts"
+import { demoArgs, demoReport } from "./cli.ts"
 import {
-  demoArgs,
   demoCycle,
   demoFrame,
   demoFrameEnd,
@@ -34,7 +34,6 @@ import {
   demoInput,
   demoNextStyle,
   demoOffscreen,
-  demoReport,
   demoStart,
   demoVsync,
   demoWidth,

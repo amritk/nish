@@ -111,6 +111,12 @@ export interface GfxSettings {
   readonly width: number;
   /** The canvas's backing height in pixels. */
   readonly height: number;
+  /** Whether the app asked for `dynamicResolution`. */
+  readonly dynamicResolution: boolean;
+  /** The smallest scale dynamic resolution draws at. */
+  readonly minScale: number;
+  /** The largest scale dynamic resolution draws at. */
+  readonly maxScale: number;
 }
 
 /**
@@ -164,8 +170,13 @@ export interface GfxLoopOptions {
    *
    * @param storage - the storage views after `draw`
    * @param part - which of the frames in flight this frame writes
+   * @param active - the scene's sides this frame draws, under dynamic resolution
    */
-  readonly render?: (storage: Record<string, ArrayLike<number>>, part: number) => void;
+  readonly render?: (
+    storage: Record<string, ArrayLike<number>>,
+    part: number,
+    active: { readonly width: number; readonly height: number },
+  ) => void;
   /** Runs at the top of every frame callback, due or not. */
   readonly poll?: () => void;
   /** True keeps callbacks coming while the loop waits, as a connected gamepad does. */
@@ -191,6 +202,58 @@ export interface GfxLoopOptions {
   readonly onError?: (error: unknown) => void;
   /** True runs the module's `scene` and `post` exports after `draw`: a game that draws its own passes. */
   readonly hooks?: boolean;
+  /**
+   * Settles when the GPU has finished the frame's work, so dynamic resolution
+   * times a frame to it, from the later of its start and the previous
+   * frame's settle; without it a frame's time is its time on the CPU. With
+   * it, at most `framesInFlight` frames are unsettled at once: a later turn
+   * draws nothing and counts as a wait. A rejection settles the frame too.
+   *
+   * @returns a promise of the work's end
+   */
+  readonly workDone?: (() => PromiseLike<unknown>) | null;
+  /** Above 0, every frame's time in milliseconds, for tests: a number, or a function asked once a frame. */
+  readonly frameMs?: number | (() => number);
+  /**
+   * The clock frames are timed by, in milliseconds: `performance.now()` by default, a fake one in tests.
+   *
+   * @returns the time now
+   */
+  readonly now?: () => number;
+}
+
+/** The dynamic-resolution controller, the page's twin of std/gfx/scale.ts's. */
+export declare class ScaleController {
+  /**
+   * @param minScale - the smallest scale
+   * @param maxScale - the largest scale
+   * @param refreshHz - the display's rate, whose frame is the target
+   */
+  constructor(minScale: number, maxScale: number, refreshHz: number);
+  /** The smallest scale. */
+  readonly minScale: number;
+  /** The largest scale. */
+  readonly maxScale: number;
+  /** The scale the next frame draws at. */
+  readonly scale: number;
+  /** The frame time it aims under, in milliseconds. */
+  readonly targetMs: number;
+  /** How many times the scale has moved. */
+  readonly changes: number;
+  /**
+   * Takes a frame's time and moves the scale when frames run long or short.
+   *
+   * @param ms - the frame's time in milliseconds
+   * @returns the scale the next frame draws at
+   */
+  observe(ms: number): number;
+  /**
+   * A side's pixels at the scale.
+   *
+   * @param n - the side at a scale of 1
+   * @returns the side at the scale, at least 1
+   */
+  side(n: number): number;
 }
 
 /** A loop `createGfxLoop` started. */
@@ -203,6 +266,8 @@ export interface GfxLoop {
   readonly stats: GfxStats;
   /** Whether the loop runs: false after `stop()` or an error. */
   readonly running: boolean;
+  /** The dynamic-resolution controller, or null when the frames draw at 1. */
+  readonly controller: ScaleController | null;
   /** Asks for a frame, as an event does. */
   request(): void;
   /** Schedules a callback if none is, without asking for a frame. */
@@ -308,6 +373,8 @@ export interface GfxOptions {
   readonly imports?: object;
   /** The WebGPU entry point, a `GPU`: `navigator.gpu` by default. */
   readonly gpu?: unknown;
+  /** Above 0, every frame's time in milliseconds for dynamic resolution, in place of the GPU's: for tests. */
+  readonly frameMs?: number;
   /**
    * Called once when the module throws (a panic); the game has already stopped.
    * Without it the error is logged.
@@ -329,6 +396,8 @@ export interface GfxGame {
   readonly stats: GfxStats;
   /** Whether the loop runs: false after `stop()` or an error. */
   readonly running: boolean;
+  /** The dynamic-resolution controller, or null when the game draws at 1. */
+  readonly controller: ScaleController | null;
   /** Asks for a frame, as `requestRedraw()` does from inside the module. */
   request(): void;
   /** Ends the loop, removes the listeners and destroys the device. */
@@ -373,8 +442,13 @@ export interface GfxRenderer {
    *
    * @param storage - the storage views after `draw`
    * @param part - which of the frames in flight this frame writes
+   * @param active - the scene's sides this frame draws, its whole size when absent
    */
-  render(storage: Record<string, ArrayLike<number>>, part: number): void;
+  render(
+    storage: Record<string, ArrayLike<number>>,
+    part: number,
+    active?: { readonly width: number; readonly height: number } | null,
+  ): void;
   /** Destroys the buffers and textures it made. */
   destroy(): void;
 }

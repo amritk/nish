@@ -40,8 +40,8 @@ import { Camera2D, GFX_MAX_SPRITES, Sprite, SpriteBatch } from "nish/gfx/sprite"
 import { gfxAddTexture } from "nish/gfx/texture"
 import { argv } from "nish:process"
 import { chainPost, chainSetup } from "./chain.ts"
+import { demoArgs, demoReport } from "./cli.ts"
 import {
-  demoArgs,
   demoDefaultStyle,
   demoFrame,
   demoFrameEnd,
@@ -51,7 +51,6 @@ import {
   demoHud,
   demoInput,
   demoOffscreen,
-  demoReport,
   demoStart,
   demoTime,
   demoVsync,

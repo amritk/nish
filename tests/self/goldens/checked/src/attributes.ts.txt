@@ -1247,15 +1247,16 @@ function compactStruct(program: CheckedProgram, table: TypeTable, type: i32): St
 function isPointerParam(table: TypeTable, type: i32): boolean -> @isPointerParam
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
-  calls: TypeTable.isArray TypeTable.isResult TypeTable.isStruct TypeTable.resultByValue TypeTable.stripNull
-  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.stripNull#0 TypeTable.isResult#0 TypeTable.resultByValue#0 TypeTable.isStruct#0 TypeTable.isArray#0
+  calls: TypeTable.isArray TypeTable.isResult TypeTable.isStruct TypeTable.resultAllScalar TypeTable.resultByValue TypeTable.stripNull
+  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.stripNull#0 TypeTable.isResult#0 TypeTable.resultByValue#0 TypeTable.resultAllScalar#0 TypeTable.isStruct#0 TypeTable.isArray#0
   stackSites=0 stackLocals=0
   local +0:9 inner: i32 (const)
   callee +0:17 TypeTable.stripNull -> @TypeTable.stripNull
   callee +1:7 TypeTable.isResult -> @TypeTable.isResult
-  callee +2:13 TypeTable.resultByValue -> @TypeTable.resultByValue
-  callee +4:10 TypeTable.isStruct -> @TypeTable.isStruct
-  callee +4:35 TypeTable.isArray -> @TypeTable.isArray
+  callee +4:13 TypeTable.resultByValue -> @TypeTable.resultByValue
+  callee +4:44 TypeTable.resultAllScalar -> @TypeTable.resultAllScalar
+  callee +6:10 TypeTable.isStruct -> @TypeTable.isStruct
+  callee +6:35 TypeTable.isArray -> @TypeTable.isArray
 function FactCollector.constructor(this: FactCollector, unit: AnalysisUnit, table: TypeTable, opts: Options, sig: FunctionSig, facts: FunctionFacts, known: FactsTable | null): void -> @FactCollector.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: facts known opts sig table unit
@@ -2548,14 +2549,15 @@ function FactCollector.collectClassFacts(this: FactCollector, node: Node): void 
 function FactCollector.collectResultFacts(this: FactCollector, node: Node): void -> @FactCollector.collectResultFacts [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
-  calls: FactCollector.addCallees FactCollector.isStackOwned FactCollector.noteSite FunctionFacts.isStackSite ParentTable.parentOf StringSet.add TypeTable.isResult TypeTable.resultByValue expectTailCallees isResultConstructorCall nish_panic_index nish_str_eq resultMethodName
+  calls: FactCollector.addCallees FactCollector.isStackOwned FactCollector.noteSite FunctionFacts.isStackSite FunctionSig.resultAbi ParentTable.parentOf StringSet.add TypeTable.isResult TypeTable.passesResultByValue expectTailCallees isResultConstructorCall nish_panic_index nish_str_eq resultMethodName
   pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.noteSite#0 FactCollector.isStackOwned#0 FactCollector.addCallees#0 FactCollector.isStackOwned#0
   pointer node: size=40 writesThrough=true captured=true passedTo=FunctionFacts.isStackSite#1 resultMethodName#2 FactCollector.noteSite#1 isResultConstructorCall#2 FunctionFacts.isStackSite#1 ParentTable.parentOf#1
   stackSites=1 stackLocals=1
   local -14:11 program: CheckedProgram (const)
   local -13:11 table: TypeTable (const)
   local -6:13 callee: FunctionSig | null (const)
-  callee -4:13 TypeTable.resultByValue -> @TypeTable.resultByValue
+  callee -4:13 TypeTable.passesResultByValue -> @TypeTable.passesResultByValue
+  callee -4:58 FunctionSig.resultAbi -> @FunctionSig.resultAbi
   callee -3:16 FunctionFacts.isStackSite -> @FunctionFacts.isStackSite
   callee -2:13 StringSet.add -> @StringSet.add
   local +4:13 method: string (const)
@@ -4163,37 +4165,37 @@ function functionAttributes(f: FunctionFacts): string[] -> @functionAttributes [
   pointer f: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 attrs: string[] (const)
-function paramAttributes(table: TypeTable, name: string, type: i32, f: FunctionFacts, privateAbi: boolean): string[] -> @paramAttributes [exported]
+function paramAttributes(table: TypeTable, name: string, type: i32, f: FunctionFacts, abi: i32): string[] -> @paramAttributes [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: name type
-  calls: FunctionFacts.pointerParam StringSet.has TypeTable.isFnRef TypeTable.kindOf TypeTable.refOf TypeTable.resultByValue nish_array_grow nish_str_concat nish_str_eq nish_str_from_i32
-  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.resultByValue#0 TypeTable.kindOf#0 TypeTable.resultByValue#0 TypeTable.isFnRef#0 TypeTable.refOf#0 TypeTable.refOf#0
+  escaping: abi name type
+  calls: FunctionFacts.pointerParam StringSet.has TypeTable.isFnRef TypeTable.kindOf TypeTable.passesResultByValue TypeTable.refOf TypeTable.travelsAsArms nish_array_grow nish_str_concat nish_str_eq nish_str_from_i32
+  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.travelsAsArms#0 TypeTable.kindOf#0 TypeTable.passesResultByValue#0 TypeTable.isFnRef#0 TypeTable.refOf#0 TypeTable.refOf#0
   pointer f: size=472 writesThrough=false captured=false passedTo=FunctionFacts.pointerParam#0
   stackSites=0 stackLocals=0
   local +0:9 attrs: string[] (const)
-  callee +4:23 TypeTable.resultByValue -> @TypeTable.resultByValue
+  callee +4:8 TypeTable.travelsAsArms -> @TypeTable.travelsAsArms
   local +9:9 pointer: PointerParamFacts | null (const)
   callee +9:19 FunctionFacts.pointerParam -> @FunctionFacts.pointerParam
   local +10:9 kind: i32 (const)
   callee +10:16 TypeTable.kindOf -> @TypeTable.kindOf
   callee +20:10 StringSet.has -> @StringSet.has
-  callee +59:28 TypeTable.resultByValue -> @TypeTable.resultByValue
+  callee +59:28 TypeTable.passesResultByValue -> @TypeTable.passesResultByValue
   callee +81:30 TypeTable.isFnRef -> @TypeTable.isFnRef
   callee +81:44 TypeTable.refOf -> @TypeTable.refOf
   callee +86:9 TypeTable.refOf -> @TypeTable.refOf
   local +93:11 uncaptured: boolean (const)
   callee +93:64 StringSet.has -> @StringSet.has
-function returnAttributes(table: TypeTable, type: i32, deref: i32, privateAbi: boolean, align: i32): string[] -> @returnAttributes [exported]
+function returnAttributes(table: TypeTable, type: i32, deref: i32, abi: i32, align: i32): string[] -> @returnAttributes [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: type
-  calls: TypeTable.isFnRef TypeTable.kindOf TypeTable.refOf TypeTable.resultByValue nish_array_grow nish_str_concat nish_str_from_i32
-  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 TypeTable.resultByValue#0 TypeTable.resultByValue#0 TypeTable.isFnRef#0 TypeTable.refOf#0
+  escaping: abi type
+  calls: TypeTable.isFnRef TypeTable.kindOf TypeTable.passesResultByValue TypeTable.refOf TypeTable.travelsAsArms nish_array_grow nish_str_concat nish_str_from_i32
+  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 TypeTable.travelsAsArms#0 TypeTable.passesResultByValue#0 TypeTable.isFnRef#0 TypeTable.refOf#0
   stackSites=0 stackLocals=0
   local +0:9 attrs: string[] (const)
   local +1:9 kind: i32 (const)
   callee +1:16 TypeTable.kindOf -> @TypeTable.kindOf
-  callee +8:21 TypeTable.resultByValue -> @TypeTable.resultByValue
-  callee +27:28 TypeTable.resultByValue -> @TypeTable.resultByValue
+  callee +8:7 TypeTable.travelsAsArms -> @TypeTable.travelsAsArms
+  callee +27:28 TypeTable.passesResultByValue -> @TypeTable.passesResultByValue
   callee +43:31 TypeTable.isFnRef -> @TypeTable.isFnRef
   callee +43:45 TypeTable.refOf -> @TypeTable.refOf
 function listenFlagsValue(program: CheckedProgram, node: Node): i32 -> @listenFlagsValue
