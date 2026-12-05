@@ -1,0 +1,186 @@
+{
+  "version": "0.58.0",
+  "date": "2026-12-05",
+  "tag": "v0.58.0",
+  "range": {
+    "from": "v0.57.0",
+    "to": "cd228e6f2"
+  },
+  "entries": [
+    {
+      "id": "wp67-s5-std-keeps-every-cause-2726",
+      "type": "feat",
+      "scope": "std",
+      "breaking": false,
+      "title": "WP67 S5 — std keeps every cause",
+      "body": "The std error classes a caller wraps now implement `Error` (`name`, `message`, `cause` first), so `findCause` and `errorChain` reach the std failure underneath an application's own. `FetchError` keeps the client's fault as its `cause` instead of flattening its text into a string; `HttpClientFault` is exported with doc comments, and `FetchError.text` stays as an alias of `message`. `SqliteError`, `PgError` and `ShmError` implement `Error` with a null `cause`, keeping every existing field's type and mutability.\n\nbcrypt builds each parse error once, through a `bcryptWhy(lane, reason)` helper, and returns the parser's `Err` as it is instead of rebuilding it in a template; the text and the failing inputs are unchanged. `std/sqlite.ts`, `std/term-pixels.ts` and `std/term-io.ts` no longer read a narrowed error into a new one, and the raw-mode refusal carries the runtime's errno. Regex compile errors, `std/net/handler.ts` and `std/temporal.ts` stay strings: their message is the whole failure.\n\nTests: tests/link/std_*_cause\nRefs: docs/wp67-error-causes.md\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "3bf9032"
+      ],
+      "pr": 2726,
+      "author": "Redis Stasa",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "plainyearmonth-plainmonthday-and-tolocalestring-as-tostring-wp64-s5",
+      "type": "feat",
+      "scope": "std",
+      "breaking": false,
+      "title": "PlainYearMonth, PlainMonthDay and toLocaleString as toString (WP64 S5)",
+      "body": "Adds Temporal.PlainYearMonth and PlainMonthDay to nish/temporal, with from, add, subtract, until, since, equals, with and toPlainDate, and a toLocaleString on each class that answers its toString. PlainYearMonth arithmetic starts from the first of the month in both directions, as the current spec's AddDurationToYearMonth does, checked against Node 26.\n\nFixes #1978",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "0ec4c9f"
+      ],
+      "pr": 2778,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "pass-all-scalar-results-by-value-between-nish",
+      "type": "fix",
+      "scope": "codegen",
+      "breaking": false,
+      "title": "pass all-scalar Results by value between Nish functions",
+      "body": "A Result whose payloads are both scalars but too wide for the packed word\n(an i64, u64 or f64 arm, such as Cursor.nextRowid's Result<i64, i32>) used\nto cross every call as a pointer to an arena-allocated struct, so a\nlong-running loop over nextRowid/previousRowid grew memory by one 24-byte\nstruct per row. Such a Result now crosses every call between Nish functions,\nstd/ and other modules included, as { i1, i64, i64 } and never reaches an\narena. Only a function a host is handed keeps the pointer ABI: a root export\nin a build that describes its exports (--emit-header, --emit-napi, a wasm\nmodule), every function under --no-strict-exports, and a foreign function.\nExported generic functions and generic class methods keep the pointer their\nheader line declares.\n\nThe fix is in the lowering (src/types.ts passesResultByValue/travelsAsArms,\nFunctionSig.resultAbi), not a special case for the two Cursor methods.\ndocs/wp17-result-abi.md section 4 records the ABI table and the audit of\nevery std/ small-Result API. std/bytes.ts tryGet*LE keep a pointer (their\nerror arm is a string) and are left for a later stage.\n\nMeasured: 10M nextRowid/previousRowid calls peak at 2,664 kB, down from 231,024 kB (control next()+rowid(): 2,728 kB); 138.69 instructions per step, down from 152.80 (control: 141.30); bench/instructions 72/72 rows unchanged; bench/sqlite within run-to-run spread\nRefs: docs/wp17-result-abi.md, docs/LANGUAGE.md\nTests: tests/cases/result_wide_scalars, tests/run.js sqlite-link (VmHWM under 8192 kB), tests/run.js interop res_wide_gen\nVerified: pr-adversary 3 rounds plus sync delta, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "4c28783"
+      ],
+      "pr": 2779,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "add-the-gfx-prism-demo-a-sharp-raymarched",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "add the gfx prism demo, a sharp raymarched neon city",
+      "body": "* feat(interop): add the gfx prism demo, a sharp raymarched neon city\n\nA city of glass towers outlined in neon, with spinning gems, raymarched in\none fragment shader with hard shadows and up to two mirror bounces. It is\ndrawn for sharpness: full window size, no dynamic resolution, no depth of\nfield and no style pass by default, edge lines one pixel footprint wide,\nand the default preset supersamples 2 by 2 with each sample tone-mapped\nbefore the average.\n\nTests: tests/gfx/checks/prism.js, tests/gfx/grids/prism.txt\n\n* perf(interop): trace the prism demo's towers as boxes cell by cell\n\nEvery tower in the prism demo is an axis-aligned box inside its grid\ncell, so a ray now walks the cells it crosses and meets each box in\nclosed form instead of sphere-marching toward it. A view across the\ncity used to cost the march steps a grazing ray takes along each face;\nnow it costs the cells crossed. Only the core is still marched, inside\nits bounding sphere, and a tower's normal is its box face instead of\nfour distance samples. The frame is the same to the eye; edge lines\nmove by under a pixel where the march stopped short of the face.\n\nMeasured: 2.7x to 2.9x fpsMedian at six fixed views (480x270, preset 3, llvmpipe, 20 frames): 4.7 to 13.4 looking down the road, 6.4 to 18.2 at the default view",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "b90fce7"
+      ],
+      "pr": 2777,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "plan-wp98-a-browser-playground-2789",
+      "type": "docs",
+      "breaking": false,
+      "title": "plan WP98, a browser playground",
+      "body": "Plans playground.nishlang.com: the real compiler, clang and wasm-ld, all as wasm, build a visitor's program to wasm32 and run it in a worker. Seven stages, filed as #2817 and #2783 to #2788 under #2782. YoWASP's LLVM ships v1; our own WebAssembly-only LLVM build is developed alongside it in S6.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "6ce19d8"
+      ],
+      "pr": 2789,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "compile-the-runtime-once-per-process-and-deal",
+      "type": "ci",
+      "scope": "runner",
+      "breaking": false,
+      "title": "compile the runtime once per process and deal six shards",
+      "body": "The golden-corpus `runner` job timed out at 20 minutes on the 0.56.0 Release PR. Each golden case recompiled all 18 runtime/*.c units and tests/driver.c on its own clang line. Now each runner process compiles them once per variant (threads, arena range), with the same flags, and links every case against the objects.\n\nThe runner also prints a TIME line per link program. `node scripts/shard-costs.mjs --runner --write <log>...` turns those lines into tests/runner-costs.json, which the runner and --check-runner read before tests/shard-costs.json. The job deals six shards instead of three, and a tests/run.js check fails if --check-runner's count drifts from the shard list. The timeout stays at 20 minutes.",
+      "metrics": [
+        "one third of the corpus, 4 jobs on 4 cores: 13m13s before, 6m08s after, 18,444 passed both times"
+      ],
+      "refs": [],
+      "tests": [
+        "tests/run.js \"ci.yml: the `runner` job's --check-runner deals as many slices as its shard list\""
+      ],
+      "commits": [
+        "4c2713a"
+      ],
+      "pr": 2821,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "add-the-gfx-demos-gallery-2774",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "add the gfx demos gallery",
+      "body": "* feat(interop): add the gfx demos gallery\n\nexamples/gfx/demos/build.mjs builds raymarch, diorama, particles, sprites\nand styles for wasm32 under the wasm-host profile into docs/site/demos/,\nserved at /demos/, and writes a manifest of each module's raw and gzipped\nsize; --check rebuilds into a temporary directory and fails on any\ndifference. The gallery page shows one card per demo with its size and\nstarts it full-window through nish/page/gfx; with no WebGPU adapter it says\nso and starts nothing. Each demo's page entry under web/ wires the shared\nmodules the native harness also uses. Swarm and terrain are left off: they\nneed nish:parallel, which a wasm-host build does not link yet.\n\nRefs: docs/wp89-gfx.md#20-the-gallery-s19\nTests: tests/gfx-demos/check.mjs\n\nFixes #2572\n\n* build(interop): rebuild the gfx demos manifest after the build script's rename\n\n* test(gfx): hold the gallery's gzip figures and no-WebGPU page on macOS\n\nmacOS arm64's Node zlib gzips the demo modules to up to 784 bytes less\nthan Linux's, so build.mjs --check, the manifest and the cards failed there.\nThe manifest now records a hash of each gzip stream; where a module's bytes\nare the recorded ones and only the local zlib's stream differs, the build\nkeeps the recorded figure and says so, and the check holds the figure exact\nunder the recorded zlib and within 3% under another, with a twin for the\nkept figure.\n\nmacOS's Chromium answers a WebGPU adapter without the WebGPU flags, and no\nlaunch flag hides the API, so the no-WebGPU page run removes navigator.gpu\nbefore the page's scripts run, and checks instead of skipping.\n\nTests: tests/gfx-demos/check.mjs\n\n* test(gfx): count the sections before gfxDemos right in its comment\n\nThe comment above the gfxDemos section said twelve sections come before it; there are thirteen.\n\n* test(gfx): name where a demo module differs in build.mjs --check\n\nbuild.mjs --check now names, for a .wasm that is not the file this build\nwrites, the section whose bytes differ, how many of its bytes differ and\nthe offset and bytes of the first, so a run on another host says where\nits module parts from Linux's.\n\nThis corrects the earlier reading of the macOS gfx job: its smaller gzip\nfigures are not a different zlib over the same module. The macOS arm64\nbuild writes modules of the same size with different bytes, so --check,\nthe manifest figures and the cards fail there; the cause is open in\ndocs/wp89-gfx.md section 20.\n\nTests: tests/gfx-demos/check.mjs\n\n* fix(gfx): link a demo's modules in an order its checkout path does not change\n\nnish names a std module's .ll file after its absolute path, so build.mjs's\nname sort linked the demos' modules in an order that followed the checkout\npath, and the macOS runner built the same-sized modules with other bytes.\nThe modules now link in the order of their bytes' sha256: a build from\n/home/user/nish and one from /Users/runner/work/nish/nish give identical\nmodules for all five demos.\n\n* docs(gfx): say what the terrain's wasm32 page build does\n\nThe terrain's header said a wasm32 build runs every band on one thread; a page build (--profile wasm-host) does not link, since that profile has no nish:parallel. The comment now says so and points to docs/wp89-gfx.md §20.\n\n* feat(cli): scale the gallery's demos with dynamic resolution on the page\n\nThe page loop runs the native ScaleController: a frame is timed to the\nqueue's onSubmittedWorkDone, at most framesInFlight frames are on the GPU\nat once, and the wasm32 twin draws at the page's frameScale(). Raymarch and\ndiorama start at 960x540 and drop to a quarter on a slow adapter.\n\nThe gallery manifest no longer records the compiler's version, so the\nrelease bump does not stale it; a click on a re-enabled card with no WebGPU\nreaches the adapter guard; the raymarch and diorama cards describe the\ncontrols they have; a second click while the adapter settles starts nothing\nbeside the first.\n\nTests: tests/gfx-demos/check.mjs, tests/gfx/checks/perf.js, tests/gfx/checks/game.js\n\n* docs(cli): regenerate the gfx.wasm32 reference and format the gfx checks\n\n* fix(runtime): time a page frame from the previous settle and stop on a lost device\n\ncreateGfxLoop times a frame queued behind another from that frame's settle,\nso two frames in flight read their own GPU work, not the queue wait. A\nrejected workDone settles its frame and frees the slot. startGfx stops the\ngame and calls onError when the WebGPU device is lost. New game.js checks\nfail when each guard is removed; the guide and the WP89 note now say what\nthe browser getters answer, and GFX-21 records the device-loss path and a\ndevice that never settles.\n\nTests: tests/gfx/checks/game.js\n\n* fix(runtime): rebuild the demo gallery's page-gfx.mjs copy\n\ndocs/site/demos carries runtime/page-gfx.mjs; the rebuild takes in the frame timing and device-loss change.\n\n* fix(runtime): report a page error even when stopping the game throws\n\nstartGfx's fail() reports through onError or the console in a finally, so a\nthrow from stop() no longer hides the error, and the device-loss handler\nsends a throw from onError to the console instead of dropping it. The\nsecurity record no longer states that a lost device never settles its\nwork: that is unverified, and the handler stops the game either way. The\nsource pins read startGfx without its comments, anchor the workDone pin to\nthe createGfxLoop argument and fail when stop() stops setting or testing\nits stopped flag.\n\nTests: tests/gfx/checks/game.js\n\n* fix(interop): build the prism demo on the demo CLI after the main merge\n\nThe prism demo from main imported demoArgs, demoReport and numberOf from\nthe harness; on this branch they live in cli.ts. The gallery's manifest\ntakes main's std/term-pixels.ts hash; its outputs are unchanged.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "ced15bb"
+      ],
+      "pr": 2774,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "the-browser-compiler-reads-the-standard-library-2819",
+      "type": "feat",
+      "scope": "cli",
+      "breaking": false,
+      "title": "the browser compiler reads the standard library",
+      "body": "nish.wasm in a page could compile only a program with no library imports: the in-memory filesystem held the sources the page handed over and nothing else. web/modules.mjs now walks a program's imports before the compile starts, with a read that may be a fetch, and gathers its relative modules, the nish/x modules it imports, their wasm twins, the sources behind nish:secret and nish:region, and the modules the checker binds with no import (naming Map loads nish/collections). web/wasi.mjs preopens / beside ., so the compiler, running as plain nish, finds nish/x at /std/x.ts. The playground and the Node driver both use the walk, and the IR is the native compiler's byte for byte.",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "tests/run.js \"web: nish.wasm with std/ read by web/modules.mjs ...\"",
+        "tests/run.js \"web: web/modules.mjs reads every library module the checker binds with no import\""
+      ],
+      "commits": [
+        "c90123b"
+      ],
+      "pr": 2819,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "sync-wp89-s-plan-with-the-stages-filed",
+      "type": "docs",
+      "scope": "plan",
+      "breaking": false,
+      "title": "sync WP89's plan with the stages filed since",
+      "body": "Adds S3b, S5a, S5a-standard, S5b, S12b, S14b, S15a and S19b from their issues, marks every closed stage's todos done, and records what S15 and S19 shipped: the particles' default splat and fitted count, and the gallery's page entries and page dynamic resolution, with swarm and terrain moved to S19b.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "4564be4"
+      ],
+      "pr": 2822,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "plan-wp99-first-class-c-c-and-rust",
+      "type": "docs",
+      "breaking": false,
+      "title": "plan WP99, first-class C, C++ and Rust interop",
+      "body": "Adds the WP99 plan and design note for native interop with C, C++ and Rust, with decisions D1 to D11 settled and its stages filed as issues under amritk/nish#2790.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "cd228e6"
+      ],
+      "pr": 2812,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    }
+  ]
+}

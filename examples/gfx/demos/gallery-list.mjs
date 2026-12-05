@@ -5,7 +5,9 @@
 
 /**
  * The demos the gallery shows, in its order: each is web/<name>.ts, with the
- * title, line and card colour its card shows.
+ * title, line and card colour its card shows. A `threads` demo runs
+ * nish:parallel and is built `--threads`: on a cross-origin isolated page its
+ * pieces run on a pool of workers, and its card says how many threads ran.
  */
 export const DEMOS = [
   {
@@ -37,6 +39,20 @@ export const DEMOS = [
     title: "Styles",
     hue: "#5c2a4a",
     line: "One scene through every post-processing style the demos share: CRT, ink, pixel, bloom and more. Tab steps through them.",
+  },
+  {
+    name: "swarm",
+    title: "Swarm",
+    hue: "#5c4a1f",
+    line: "A flock of boids stepped in bands across wasm threads by nish:parallel, each band on a worker of the page's pool, and drawn as one instanced batch. Add ?workers=N to pick the pool's size.",
+    threads: true,
+  },
+  {
+    name: "terrain",
+    title: "Terrain",
+    hue: "#2a4a5c",
+    line: "A heightfield eroded and shaded in rows split across wasm threads by nish:parallel, then lit and fogged on the GPU. Add ?workers=N to pick the pool's size.",
+    threads: true,
   },
 ]
 

@@ -5,6 +5,13 @@
 // Close, Escape or the demo's own quit ends it. With no WebGPU adapter the
 // page says so and starts nothing: the adapter is asked before any module is
 // fetched.
+//
+// Swarm and terrain are built --threads (docs/wp89-gfx.md §21): their pieces
+// run on a pool of Web Workers only on a cross-origin isolated page. Where the
+// host does not isolate the page, coi-sw.js does: the page registers it and
+// reloads once, and a page that is still not isolated runs those demos on one
+// thread. Each threaded card says how many threads its last run had, and the
+// page's ?workers=N picks the pool's size.
 import { startGfx } from "./nish/page-gfx.mjs"
 
 const body = document.body
@@ -16,6 +23,29 @@ const cards = [...document.querySelectorAll(".card")]
 let game = null
 /** Counts the starts, so a start that a later one replaced stops its own game. */
 let starts = 0
+
+/** Puts the page under coi-sw.js and reloads it once, when the host does not isolate it. */
+const isolate = async () => {
+  if (globalThis.crossOriginIsolated === true || navigator.serviceWorker === undefined || !isSecureContext) {
+    return
+  }
+  try {
+    await navigator.serviceWorker.register("coi-sw.js")
+    await navigator.serviceWorker.ready
+    // One reload a session: a page the worker controls and that is still not
+    // isolated (a browser without the headers' support) runs on one thread.
+    if (sessionStorage.getItem("nish-coi") === null && game === null) {
+      sessionStorage.setItem("nish-coi", "1")
+      location.reload()
+    }
+  } catch {
+    // No service worker (a private window, storage off): one thread.
+  }
+}
+
+/** What a threaded card says of its demo's last run. */
+const threadText = ({ count, reason }) =>
+  count > 1 ? `wasm threads: ${count} (the page and ${count - 1} workers)` : `wasm threads: 1 (${reason})`
 
 /** Shows `text` in the notice, in `state`. */
 const say = (state, text) => {
@@ -77,6 +107,11 @@ const run = async (name) => {
       return
     }
     game = started
+    const threads = document.querySelector(`.card[data-demo="${name}"] .threads`)
+    if (threads !== null && started.threads !== undefined) {
+      threads.textContent = threadText(started.threads)
+      threads.dataset.threads = String(started.threads.count)
+    }
     const watch = () => {
       if (game !== started) {
         return
@@ -107,6 +142,7 @@ addEventListener("keydown", (e) => {
     end()
   }
 })
+isolate()
 adapter.then((ok) => {
   if (!ok) {
     for (const card of cards) {

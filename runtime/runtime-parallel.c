@@ -35,9 +35,20 @@
  */
 #include "nish.h"
 
+#ifdef NISH_WASM_THREADS
+/* The browser's threads (docs/wp89-gfx.md, section 21): Web Workers on one
+ * shared memory, which the page's loader starts (runtime/page-gfx.mjs).
+ * A freestanding module has no libc, so the heap is runtime-wasm.c's. */
+#define NISH_PAR_WASM 1
+#define malloc(n) nish_wasm_malloc(n)
+#define calloc(n, each) nish_wasm_calloc((n), (each))
+#define free(p) nish_wasm_free(p)
+#define memcpy(d, s, n) __builtin_memcpy((d), (s), (n))
+#else
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#endif
 
 #if defined(NISH_THREADS) && !defined(__wasi__) && !defined(__wasm__)
 #define NISH_PAR_REAL 1
@@ -47,6 +58,11 @@
 #ifdef __GLIBC__
 #include <malloc.h> /* `mallopt` and `malloc_trim`, for the pool */
 #endif
+#endif
+/* Either pool: what divides a region and runs a scope's tasks is the same
+ * code over both, and only the queue and the threads under it differ. */
+#if defined(NISH_PAR_REAL) || defined(NISH_PAR_WASM)
+#define NISH_PAR_POOL 1
 #endif
 
 /* The ceiling on how many threads one region may use. A fixed bound keeps the
@@ -80,6 +96,11 @@
  * decides how many threads a loop is divided into. */
 static int64_t nish_cpu_cached = 0;
 
+#ifdef NISH_PAR_WASM
+/* How many workers have entered `nish_worker_run`. */
+static int32_t nish_wasm_workers = 0;
+#endif
+
 #ifdef NISH_PAR_REAL
 /* What `nish_cpu_prime` read before `--sandbox` confined the process, or 0. */
 static int64_t nish_cpu_ceiling = 0;
@@ -96,6 +117,11 @@ int64_t nish_cpu_count(void) {
    * the primed ceiling bounds it where the cgroup read is now refused. */
   n = nish_cpu_online();
   if (nish_cpu_ceiling != 0 && nish_cpu_ceiling < n) n = nish_cpu_ceiling;
+#elif defined(NISH_PAR_WASM)
+  /* The workers the page has started so far, and this thread: not cached,
+   * since they register one by one after the module starts, and a page that
+   * is not cross-origin isolated never starts any. */
+  return 1 + __atomic_load_n(&nish_wasm_workers, __ATOMIC_ACQUIRE);
 #else
   n = 1;
 #endif
@@ -116,7 +142,7 @@ void nish_cpu_prime(void) {
 #endif
 }
 
-#ifdef NISH_PAR_REAL
+#ifdef NISH_PAR_POOL
 /* Non-zero inside a region, so a body that itself calls `nish_parallel_range`
  * runs its range on one thread instead of multiplying the thread count by the
  * nesting depth. Thread-local, so the guard is per worker rather than a lock.
@@ -137,11 +163,18 @@ static NISH_TLS int nish_pool_thread = 0;
 typedef struct nish_job {
   struct nish_job *next;
   void (*run)(struct nish_job *);
+#ifdef NISH_PAR_REAL
   union {
     int64_t *pending; /* pooled */
     pthread_t th;     /* unpooled */
   };
+#else
+  int64_t *pending;
+#endif
 } nish_job;
+#endif
+
+#ifdef NISH_PAR_REAL
 
 /* The workers, started once and parked between calls, and the one queue they
  * take jobs from. It is strictly first in, first out, and the thread that
@@ -459,7 +492,126 @@ static void nish_jobs_run(nish_job *lead, nish_job *rest) {
   }
   nish_par_depth--;
 }
+#endif
 
+#ifdef NISH_PAR_WASM
+/* ---- The browser's pool (docs/wp89-gfx.md, section 21) ----
+ *
+ * The page's loader starts the workers, each a Web Worker that instantiates
+ * this module on the same shared memory and calls `nish_worker_run` with its
+ * index, which never returns. The queue is the native pool's -- first in,
+ * first out, the caller draining it too -- under a spinlock, since every
+ * critical section is a few loads and stores. A worker with nothing to do
+ * waits on `nish_wq_seq`, which every hand-in bumps; the main thread of a
+ * page may not wait (`memory.atomic.wait32` throws there), so a caller spins
+ * until its count reaches 0, watching for a worker's panic as it does. */
+static int32_t nish_wq_lock;
+static nish_job *nish_wq_head, *nish_wq_tail;
+static int32_t nish_wq_seq;
+/* Pieces of a region each worker ran: the gallery's check that more than one
+ * worker drew a frame (tests/gfx-demos) reads them, through
+ * `nish_worker_pieces`. */
+static int32_t nish_wq_pieces[NISH_PAR_MAX];
+static NISH_TLS int32_t nish_wq_index = -1;
+
+static nish_job *nish_wq_take(void) {
+  nish_wasm_lock(&nish_wq_lock);
+  nish_job *j = nish_wq_head;
+  if (j) {
+    __atomic_store_n(&nish_wq_head, j->next, __ATOMIC_RELAXED);
+    if (!j->next) nish_wq_tail = 0;
+  }
+  nish_wasm_unlock(&nish_wq_lock);
+  return j;
+}
+
+/* The release orders the job's writes before its caller reads 0. */
+static void nish_job_done(nish_job *j) { __atomic_sub_fetch(j->pending, 1, __ATOMIC_RELEASE); }
+
+static void nish_jobs_run(nish_job *lead, nish_job *rest) {
+  int64_t pending = 0;
+  int pooled = rest && nish_par_depth == 0 && __atomic_load_n(&nish_wasm_workers, __ATOMIC_ACQUIRE) > 0;
+  if (pooled) {
+    nish_job *last = 0;
+    for (nish_job *j = rest; j; j = j->next) {
+      j->pending = &pending;
+      pending++;
+      last = j;
+    }
+    nish_wasm_lock(&nish_wq_lock);
+    if (nish_wq_tail) nish_wq_tail->next = rest;
+    else __atomic_store_n(&nish_wq_head, rest, __ATOMIC_RELAXED);
+    nish_wq_tail = last;
+    __atomic_fetch_add(&nish_wq_seq, 1, __ATOMIC_RELEASE);
+    nish_wasm_unlock(&nish_wq_lock);
+    __builtin_wasm_memory_atomic_notify(&nish_wq_seq, (uint32_t)pending);
+  }
+  nish_par_depth++;
+  lead->run(lead);
+  if (pooled) {
+    nish_job *j;
+    while ((j = nish_wq_take())) {
+      j->run(j);
+      nish_job_done(j);
+    }
+    while (__atomic_load_n(&pending, __ATOMIC_ACQUIRE) != 0)
+      if (__atomic_load_n(&nish_wasm_failed, __ATOMIC_ACQUIRE)) nish_wasm_replay();
+  } else {
+    for (nish_job *j = rest; j; j = j->next) j->run(j);
+  }
+  nish_par_depth--;
+}
+
+/* The word `nish_worker_run` writes at the low end of a worker's stack. A
+ * worker's stack is a block of the shared heap with no guard below it, so a
+ * piece that overflows it writes over the heap; the word is a canary, read
+ * after every piece, which turns an overflow that crossed it into a panic
+ * the page reports. One that skips it (a frame larger than the word's
+ * distance from the overflow) is not caught: docs/security/gfx.md, GFX-23. */
+#define NISH_WQ_CANARY 0x6e697368u
+static const char nish_wq_overflow[] = "a worker's piece overflowed its stack";
+
+/* A worker's whole life: its script calls this once, with its index and the
+ * low end of its stack. It runs at depth 1, as a native worker does, so a
+ * region inside a job runs inline. An index past the pool's ceiling returns
+ * at once and runs nothing. */
+void nish_worker_run(int32_t index, uint32_t stack) {
+  if (index < 0 || index >= NISH_PAR_MAX) return;
+  volatile uint32_t *canary = (volatile uint32_t *)(uintptr_t)stack;
+  *canary = NISH_WQ_CANARY;
+  nish_wasm_worker = 1;
+  nish_par_depth = 1;
+  nish_pool_thread = 1;
+  nish_wq_index = index;
+  __atomic_fetch_add(&nish_wasm_workers, 1, __ATOMIC_RELEASE);
+  for (;;) {
+    int32_t seq = __atomic_load_n(&nish_wq_seq, __ATOMIC_ACQUIRE);
+    nish_job *j = nish_wq_take();
+    if (!j) {
+      /* A frame's next region usually follows at once: look a while before
+         sleeping, as the native pool does (NISH_POOL_SPIN). */
+      for (int i = 0; i < 2048 && !__atomic_load_n(&nish_wq_head, __ATOMIC_RELAXED); i++) {
+      }
+      if (!__atomic_load_n(&nish_wq_head, __ATOMIC_RELAXED))
+        __builtin_wasm_memory_atomic_wait32(&nish_wq_seq, seq, -1);
+      continue;
+    }
+    j->run(j);
+    if (*canary != NISH_WQ_CANARY) nish_wasm_die(0, -1, nish_wq_overflow, sizeof nish_wq_overflow - 1, 0, 0);
+    nish_reset_arena();
+    if (nish_arena.cap > 65536) nish_free_arena();
+    nish_job_done(j);
+  }
+}
+
+/* How many pieces of a region worker `index` has run, or -1 past the pool. */
+int32_t nish_worker_pieces(int32_t index) {
+  if (index < 0 || index >= NISH_PAR_MAX) return -1;
+  return __atomic_load_n(&nish_wq_pieces[index], __ATOMIC_RELAXED);
+}
+#endif
+
+#ifdef NISH_PAR_POOL
 /* A divided region: `pieces` contiguous pieces of `[0, len)`, at most one
  * element apart in size, which the threads running it claim one at a time off
  * `next`. It lives in the caller's frame until every piece has run. */
@@ -496,6 +648,9 @@ static void nish_par_run(nish_job *j) {
     if (nish_pool_thread) {
       nish_reset_arena();
       if (nish_arena.cap > 65536) nish_free_arena();
+#ifdef NISH_PAR_WASM
+      __atomic_fetch_add(&nish_wq_pieces[nish_wq_index], 1, __ATOMIC_RELAXED);
+#endif
     }
   }
 }
@@ -522,7 +677,7 @@ void nish_pool_disable(void) {
 
 void nish_parallel_range(nish_par_body body, void *ctx, int64_t len, int64_t grain) {
   if (len <= 0) return;
-#ifdef NISH_PAR_REAL
+#ifdef NISH_PAR_POOL
   if (grain < 1) grain = 1;
   /* Never more threads than there is work for at the requested granularity,
    * and never more than the machine has. */
@@ -587,7 +742,7 @@ void nish_parallel_range(nish_par_body body, void *ctx, int64_t len, int64_t gra
  * joins it, so the list needs no lock, and scopes may nest: a join takes its
  * own scope's tasks out of the list and leaves the rest. */
 typedef struct nish_task {
-#ifdef NISH_PAR_REAL
+#ifdef NISH_PAR_POOL
   nish_job job;
 #endif
   struct nish_task *next;
@@ -600,7 +755,7 @@ typedef struct nish_task {
 
 static NISH_TLS nish_task *nish_tasks = 0;
 
-#ifdef NISH_PAR_REAL
+#ifdef NISH_PAR_POOL
 static void nish_task_run(nish_job *j) {
   nish_task *t = (nish_task *)j;
   t->run(t->payload);
@@ -611,9 +766,13 @@ static void nish_task_run(nish_job *j) {
  * task list and a channel's buffer are the two, and neither has a way to go on
  * without the memory. */
 static void nish_par_oom(void) {
+#ifdef NISH_PAR_WASM
+  nish_wasm_oom();
+#else
   nish_panic_claim();
   (void)!write(2, "nish: out of memory\n", 20);
   nish_fatal_exit();
+#endif
 }
 
 void nish_scope_spawn(void *scope, nish_task_fn run, nish_task_fn finish, const void *payload, int64_t size) {
@@ -626,7 +785,7 @@ void nish_scope_spawn(void *scope, nish_task_fn run, nish_task_fn finish, const 
   t->scope = scope;
   t->run = run;
   t->finish = finish;
-#ifdef NISH_PAR_REAL
+#ifdef NISH_PAR_POOL
   t->job.run = nish_task_run;
 #endif
   memcpy(t->payload, payload, (size_t)size);
@@ -644,7 +803,7 @@ void nish_scope_join(void *scope) {
     if (t->scope == scope) {
       *link = t->next;
       t->next = mine;
-#ifdef NISH_PAR_REAL
+#ifdef NISH_PAR_POOL
       t->job.next = (nish_job *)mine;
 #endif
       mine = t;
@@ -668,6 +827,10 @@ void nish_scope_join(void *scope) {
      * inside another job (`nish_jobs_run`). */
     nish_jobs_run(&mine->job, mine->job.next);
   }
+#elif defined(NISH_PAR_WASM)
+  /* A worker's stack is the page's to size: `scopeWithStack` runs as `scope`
+   * does. */
+  nish_jobs_run(&mine->job, mine->job.next);
 #else
   for (nish_task *t = mine; t; t = t->next) t->run(t->payload);
 #endif
@@ -680,6 +843,12 @@ void nish_scope_join(void *scope) {
     free(t);
   }
 }
+
+/* The wasm threads configuration (NISH_PAR_WASM) defines neither a lock's
+ * contended path nor a channel: a program that uses either fails at the
+ * page's link, which names the symbol (docs/wp89-gfx.md, section 21, "Left
+ * out"). Both would wait, and the page's main thread may not. */
+#ifndef NISH_PAR_WASM
 
 /* ---- A lock's contended path (wp29 P3) ----
  *
@@ -825,3 +994,5 @@ int32_t nish_channel_receive(int64_t *state, int64_t *out) {
   *state = NISH_CHANNEL_DRAINED;
   return 0;
 }
+
+#endif /* !NISH_PAR_WASM */

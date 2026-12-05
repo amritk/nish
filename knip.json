@@ -17,6 +17,7 @@
     "bin/*.js",
     "web/*.mjs",
     "examples/**/*.{ts,mjs}",
+    "examples/gfx/demos/web/coi-sw.js",
     "docs/*.mjs",
     "docs/site/*.js",
     "docs/cookbook/**/*.ts",
