@@ -113,7 +113,13 @@ import {
   roundOrder,
   roundsFor,
 } from "../bench/json-compare/rounds.mjs"
+import { blockingStdio } from "./stdio.js"
 const require = createRequire(import.meta.url)
+
+// Before the first line is printed: a non-blocking pipe queues what the
+// reader is not ready for, and `summarise()`'s `process.exit` drops the queue
+// (tests/stdio.js; the "stdio:" checks below prove it).
+blockingStdio()
 
 const root = path.resolve(import.meta.dirname, "..")
 // What the wasm page tests run a host module with an `enum` under: see tests/ts-transform.js.
@@ -49529,6 +49535,69 @@ if (selects("ci.yml", "ci-verdict", "release.yml")) {
       `binaries needs: ${needsOf(job("binaries"))}\nrelease if: ${ifOf(job("release"))}`
   )
 }
+// The test shards' logs stopped partway through the link results, green, with
+// no summary line and no PASS line after the cut (tests/stdio.js says why).
+// Proved the way it broke: a child prints a burst much larger than a pipe
+// holds into a reader that is not yet reading, runs synchronous work, prints
+// a last line and calls `process.exit`. Read from the bytes that arrive,
+// never from a tool's message. The first check shows the harness reproduces
+// the loss, so the second's whole output is the helper's doing.
+if (selects("stdio")) {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), "nish-stdio-"))
+  try {
+    const LINES = 20000
+    const child = path.join(work, "child.mjs")
+    fs.writeFileSync(
+      child,
+      [
+        'import { spawnSync } from "node:child_process"',
+        `import { blockingStdio } from ${JSON.stringify(pathToFileURL(path.join(root, "tests", "stdio.js")).href)}`,
+        'if (process.argv[2] === "blocking") blockingStdio()',
+        `for (let i = 0; i < ${LINES - 1}; i++) console.log(\`PASS  burst line \${i}\`)`,
+        'spawnSync(process.execPath, ["-e", "setTimeout(() => {}, 200)"])',
+        'console.log("END")',
+        "process.exit(0)",
+        "",
+      ].join("\n")
+    )
+    const through = (mode) => {
+      const out = path.join(work, `out.${mode}`)
+      const run = spawnSync(
+        "bash",
+        ["-c", '"$1" "$2" "$3" | { sleep 1; cat; } > "$4"; exit "${PIPESTATUS[0]}"', "bash", process.execPath, child, mode, out],
+        { stdio: "ignore" }
+      )
+      const lines = fs.existsSync(out) ? fs.readFileSync(out, "utf8").split("\n").slice(0, -1) : []
+      return { status: run.status, lines }
+    }
+    const plain = through("plain")
+    check(
+      "stdio: a non-blocking stdout pipe loses its tail to process.exit behind a slow reader",
+      plain.status === 0 && plain.lines.length < LINES && plain.lines.at(-1) !== "END",
+      `exit status ${plain.status}, ${plain.lines.length} of ${LINES} line(s), last ${JSON.stringify(plain.lines.at(-1))}`
+    )
+    const blocking = through("blocking")
+    check(
+      "stdio: blockingStdio() writes every line before process.exit, behind a slow reader",
+      blocking.status === 0 && blocking.lines.length === LINES && blocking.lines.at(-1) === "END",
+      `exit status ${blocking.status}, ${blocking.lines.length} of ${LINES} line(s), last ${JSON.stringify(blocking.lines.at(-1))}`
+    )
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true })
+  }
+  // And this run took it: where its stdout is a pipe, as on CI, the
+  // descriptor's flags (the kernel's, from /proc) have no O_NONBLOCK.
+  if (process.platform === "linux" && fs.fstatSync(1).isFIFO()) {
+    const flags = /^flags:\s*([0-7]+)$/m.exec(fs.readFileSync("/proc/self/fdinfo/1", "utf8"))?.[1]
+    const O_NONBLOCK = 0o4000
+    check(
+      "stdio: this run's stdout pipe is blocking",
+      flags !== undefined && (parseInt(flags, 8) & O_NONBLOCK) === 0,
+      `fd 1 flags ${flags}`
+    )
+  }
+}
+
 // #1836: the stored console log of shard 8 has stopped partway through the
 // link programs in green runs, taking the summary line with it. The Test step
 // keeps the whole log in a file and the next step copies the results into the
@@ -49551,6 +49620,35 @@ if (selects("ci.yml", "ci-test-summary")) {
       !/pipefail|\|\|\s*(true|:)(\s|$)/m.test(testStep),
     `Test step:\n${testStep || "(not found)"}`
   )
+  // The step's own script, run with `npm` a shell function that prints a log
+  // and returns a status, under the `bash -e` the runner uses: a log cut
+  // before its summary line fails the step although npm exited 0 (the shards
+  // that lost their tail went green this way), and a whole one does not.
+  // Read from the step's exit status alone.
+  const runBody = /^ {8}run: \|\n((?: {10}.*\n?)+)/m.exec(testStep)?.[1]?.replace(/^ {10}/gm, "") ?? ""
+  const stepWork = fs.mkdtempSync(path.join(os.tmpdir(), "nish-test-step-"))
+  try {
+    const stepExit = (log, npmStatus) =>
+      spawnSync(
+        "bash",
+        ["-e", "-c", `npm() { printf '%s' "$FAKE_LOG"; return "$FAKE_STATUS"; }\n${runBody}`],
+        {
+          env: { ...process.env, RUNNER_TEMP: stepWork, SHARD: "1", FAKE_LOG: log, FAKE_STATUS: String(npmStatus) },
+          stdio: "ignore",
+        }
+      ).status
+    const whole = "PASS  a: passes\n\n2 passed, 0 failed, 1 skipped, 3 delegated.\n\nNote: 1 section(s) were skipped\n"
+    const cut = "PASS  a: passes\nPASS  link/std_sqlite: llvm-as acc"
+    const failed = "FAIL  a: fails\n\n1 passed, 1 failed.\n"
+    const got = [stepExit(whole, 0), stepExit(cut, 0), stepExit(failed, 1)]
+    check(
+      "ci.yml: the Test step fails on a log with no summary line though npm exited 0, and passes a whole one",
+      runBody !== "" && got[0] === 0 && got[1] === 1 && got[2] === 1,
+      `step exit status: whole log ${got[0]}, cut log ${got[1]}, failing log ${got[2]}\n${runBody || "(no run: body)"}`
+    )
+  } finally {
+    fs.rmSync(stepWork, { recursive: true, force: true })
+  }
   // After a failed Test step too, since that is when the FAIL lines matter,
   // and in every shard; `continue-on-error` is not needed, since it exits 0.
   check(
