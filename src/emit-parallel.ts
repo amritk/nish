@@ -64,7 +64,8 @@ import {
   TemplateInfo,
   elementStride,
 } from "./program"
-import { T_STRING } from "./types"
+import { packResultObject, unpackReturnedResult } from "./emit-result"
+import { ABI_HOST, ABI_PRIVATE, RESULT_ARMS, RESULT_WIDE_ARMS, T_STRING } from "./types"
 
 /**
  * The grain the region in `caller` is divided at: for a map, the one its body
@@ -373,6 +374,74 @@ const taskEntryOf = (emitter: Emitter, task: FunctionSig): FunctionSig => {
   return body
 }
 
+/** A task payload's operands, in payload order, and their LLVM types. */
+class TaskOperands {
+  types: string[]
+  values: string[]
+
+  constructor(types: string[], values: string[]) {
+    this.types = types
+    this.values = values
+  }
+}
+
+/**
+ * The spawn instance's operands as `entry` takes them. The instance and its
+ * `runTask` lower a `Result` in their own ABI, which need not be `entry`'s: an
+ * exported `entry` under `--emit-header` takes a pointer where the instance
+ * passes arms. `<spawn>$run` calls `entry` with what the payload holds, so a
+ * `Result` the two ABIs lower differently is converted here, on the thread
+ * that spawns, into an object of the caller's arena when `entry` wants a
+ * pointer: the scope joins before that arena is rewound. Operands `entry` is
+ * not given (a destination and its index) stay as they are.
+ */
+const entryOperands = (
+  emitter: Emitter,
+  body: FunctionSig,
+  types: string[],
+  values: string[],
+  written: i32
+): TaskOperands => {
+  const table = emitter.table
+  const abi = body.resultAbi(table)
+  const args = written > 0 ? 1 : 0
+  const outTypes: string[] = []
+  const outValues: string[] = []
+  let j = 0
+  while (j < types.length && j < values.length) {
+    let param = -1
+    if (j < args) {
+      param = j
+    } else if (j >= written) {
+      param = args + j - written
+    }
+    const nish = param >= 0 && param < body.paramTypes.length ? body.paramTypes[param] : -1
+    const from = types[j]
+    const value = values[j]
+    if (nish < 0 || !table.isResult(nish) || from === emitter.llvmAbi(nish, abi)) {
+      outTypes.push(from)
+      outValues.push(value)
+    } else {
+      const object =
+        from === emitter.llvm(nish)
+          ? value
+          : unpackReturnedResult(
+              emitter,
+              nish,
+              value,
+              false,
+              from === RESULT_ARMS || from === RESULT_WIDE_ARMS ? ABI_PRIVATE : ABI_HOST
+            )
+      outTypes.push(emitter.llvmAbi(nish, abi))
+      outValues.push(
+        table.passesResultByValue(nish, abi) ? packResultObject(emitter, nish, object, abi) : object
+      )
+    }
+    j = j + 1
+  }
+  return new TaskOperands(outTypes, outValues)
+}
+
 /**
  * The task in place of `runTask(arg, dst, at)`, `runWith(arg)` or
  * `runThunk()`, whose lowered operands are `types` and `values` (the task
@@ -403,8 +472,11 @@ export const emitSpawnTask = (
   const body = taskEntryOf(emitter, task)
   const store: FunctionSig | null = stores ? storeOf(emitter, task) : null
   const result = emitter.llvm(body.returnType)
+  // WP29 P3 counts senders on the argument as the instance received it.
+  const arg = written > 0 ? values[0] : ""
+  const lowered = entryOperands(emitter, body, types, values, written)
   const fields: string[] = []
-  for (const type of types) {
+  for (const type of lowered.types) {
     fields.push(type)
   }
   if (store !== null) {
@@ -414,16 +486,15 @@ export const emitSpawnTask = (
   const fn = emitter.fn
   const slot = fn.emitAlloca("task.payload", payloadType, emitter.opts.optimizeAttributes ? 8 : 0)
   let i = 0
-  while (i < types.length && i < values.length) {
+  while (i < lowered.types.length && i < lowered.values.length) {
     // Read before the call below, which ends the length facts.
-    const type = types[i]
-    const value = values[i]
+    const type = lowered.types[i]
+    const value = lowered.values[i]
     const at = fn.emitValue(`getelementptr inbounds ${payloadType}, ${payloadType}* ${slot}, i32 0, i32 ${i}`)
     fn.emit(`store ${type} ${value}, ${type}* ${at}${slotAlign(type)}`)
     i = i + 1
   }
   // WP29 P3: every channel the task may send on stays open until it returns.
-  const arg = written > 0 ? values[0] : ""
   countSenders(emitter, fn, caller, arg, 1)
   const raw = fn.emitValue(`bitcast ${payloadType}* ${slot} to i8*`)
   const scope = fn.emitValue(`bitcast ${emitter.llvm(caller.paramTypes[0])} %this to i8*`)
@@ -433,7 +504,7 @@ export const emitSpawnTask = (
   fn.emit(
     `call void ${emitter.useRuntime("nish_scope_spawn")}(i8* ${scope}, void (i8*)* @${run}, void (i8*)* @${finish}, i8* ${raw}, i64 ${size})`
   )
-  const inputs = new TaskInputs(payloadType, types, written > 0 ? 1 : 0, written)
+  const inputs = new TaskInputs(payloadType, lowered.types, written > 0 ? 1 : 0, written)
   emitter.module.addFunction(taskRun(emitter, run, caller, body, inputs, result, store !== null))
   emitter.module.addFunction(taskFinish(emitter, finish, store, payloadType, types, result, body.returnType))
 }
@@ -923,8 +994,9 @@ const closeNative = (
   value: string,
   tested: boolean
 ): void => {
-  const param = emitter.llvmAbi(close.paramTypes[0], false)
-  const result = emitter.llvmAbi(close.returnType, false)
+  const abi = close.resultAbi(emitter.table)
+  const param = emitter.llvmAbi(close.paramTypes[0], abi)
+  const result = emitter.llvmAbi(close.returnType, abi)
   const call = `call ${result} @${close.name}(${param} ${value})`
   if (!tested) {
     emitDropped(emitter, call, result)

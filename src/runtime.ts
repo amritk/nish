@@ -594,14 +594,14 @@ export class RuntimeTable {
     )
     exit.noreturn = true
     this.add(exit)
-    // The file calls are not `willreturn`: `nish_read_file` exits on a missing,
-    // unreadable or too long file, the writers on one they cannot open or
-    // write, and every one of them, `nish_read_file_or_null` included, blocks
-    // in `open()` on a FIFO until something opens its other end.
+    // The file calls answer 0 or a positive errno, which the builtin makes its
+    // `Result`, `nish_read_file` its string through the out-pointer. None is
+    // `willreturn`: every one of them, `nish_read_file_or_null` included,
+    // blocks in `open()` on a FIFO until something opens its other end.
     this.add(
       mayNotReturn(
         "nish_read_file",
-        `declare noalias noundef nonnull align 8 i8* @nish_read_file(${STR_NOCAP})`,
+        `declare noundef i32 @nish_read_file(${STR_NOCAP}, i8** noundef nonnull nocapture writeonly)`,
         EFFECT_WRITE
       )
     )
@@ -615,14 +615,14 @@ export class RuntimeTable {
     this.add(
       mayNotReturn(
         "nish_write_file",
-        `declare void @nish_write_file(${STR_NOCAP}, ${STR_NOCAP})`,
+        `declare noundef i32 @nish_write_file(${STR_NOCAP}, ${STR_NOCAP})`,
         EFFECT_WRITE
       )
     )
     this.add(
       mayNotReturn(
         "nish_append_file",
-        `declare void @nish_append_file(${STR_NOCAP}, ${STR_NOCAP})`,
+        `declare noundef i32 @nish_append_file(${STR_NOCAP}, ${STR_NOCAP})`,
         EFFECT_WRITE
       )
     )
@@ -1159,6 +1159,15 @@ export class RuntimeTable {
         EFFECT_WRITE
       )
     )
+    // `pollWaitBatchUs` is the same wait with its window in microseconds.
+    this.add(
+      new RuntimeFunction(
+        "nish_poll_wait_batch_us",
+        `declare noundef i32 @nish_poll_wait_batch_us(i32 noundef, ${NET_BUFFER}, i32 noundef, i32 noundef, i32 noundef)`,
+        attrs1("nounwind"),
+        EFFECT_WRITE
+      )
+    )
     // The Unix-domain calls. Listening, connecting and the pair never wait
     // (the connect is non-blocking, as `tcpConnect`'s is); the accept is
     // `nounwind` alone, as `tcpAccept` is.
@@ -1278,6 +1287,18 @@ export class RuntimeTable {
     )
     panic.noreturn = true
     this.addWrites(WRITES_PANIC, panic)
+    // WP67 S4: `r.expect(message)` on an error with a text or an `Error`:
+    // the message, the error and each cause, written in pieces from the
+    // stack, then `exit(1)`. The text, the head link and `Failure`'s class
+    // tag may each be null.
+    const panicChain = new RuntimeFunction(
+      "nish_panic_chain",
+      `declare void @nish_panic_chain(${STR_NOCAP}, i8* readonly nocapture, i8* readonly nocapture, i8* readonly nocapture)`,
+      attrs3("nounwind", "noreturn", "cold"),
+      EFFECT_WRITE
+    )
+    panicChain.noreturn = true
+    this.addWrites(WRITES_PANIC, panicChain)
     // Bounds-check failure: prints "index out of range: <idx> >= <len>" and exits 1.
     const panicIndex = new RuntimeFunction(
       "nish_panic_index",

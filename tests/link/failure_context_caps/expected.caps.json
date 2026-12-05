@@ -75,12 +75,42 @@
               "panics": []
             },
             {
+              "name": "PublicFailure.constructor",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "failureErrorChain",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/failure.ts:799:27", "allowed": true }
+              ]
+            },
+            {
+              "name": "failureErrorText",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/failure.ts:834:7", "allowed": true },
+                { "kind": "oom", "at": "std/failure.ts:837:7", "allowed": true },
+                { "kind": "oom", "at": "std/failure.ts:837:18", "allowed": true },
+                { "kind": "oom", "at": "std/failure.ts:839:7", "allowed": true },
+                { "kind": "oom", "at": "std/failure.ts:839:18", "allowed": true },
+                { "kind": "oom", "at": "std/failure.ts:842:10", "allowed": true }
+              ]
+            },
+            {
               "name": "failureFindCause<DbError>",
               "exported": true,
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/failure.ts:519:5", "allowed": true }
+                { "kind": "oom", "at": "std/failure.ts:538:5", "allowed": true }
               ]
             },
             {
@@ -89,7 +119,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/failure.ts:483:5", "allowed": true }
+                { "kind": "oom", "at": "std/failure.ts:502:5", "allowed": true }
               ]
             },
             {
@@ -98,11 +128,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/failure.ts:446:35", "allowed": true },
-                { "kind": "oom", "at": "std/failure.ts:448:5", "allowed": true },
-                { "kind": "oom", "at": "std/failure.ts:450:3", "allowed": true },
-                { "kind": "oom", "at": "std/failure.ts:450:16", "allowed": true },
-                { "kind": "oom", "at": "std/failure.ts:451:10", "allowed": true }
+                { "kind": "oom", "at": "std/failure.ts:465:35", "allowed": true },
+                { "kind": "oom", "at": "std/failure.ts:467:5", "allowed": true },
+                { "kind": "oom", "at": "std/failure.ts:469:3", "allowed": true },
+                { "kind": "oom", "at": "std/failure.ts:469:16", "allowed": true },
+                { "kind": "oom", "at": "std/failure.ts:470:10", "allowed": true }
               ]
             },
             {
@@ -111,8 +141,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/failure.ts:253:18", "allowed": true },
-                { "kind": "oom", "at": "std/failure.ts:253:72", "allowed": true }
+                { "kind": "oom", "at": "std/failure.ts:272:18", "allowed": true },
+                { "kind": "oom", "at": "std/failure.ts:272:72", "allowed": true }
               ]
             },
             {
@@ -121,7 +151,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/failure.ts:189:74", "allowed": true }
+                { "kind": "oom", "at": "std/failure.ts:208:74", "allowed": true }
               ]
             }
           ]

@@ -9,7 +9,7 @@ function parsePort(text: string): Result<i32, string> -> @parsePort
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: nish_arena_mark nish_arena_release nish_panic nish_print nish_str_from_i32 parsePort
+  calls: nish_arena_mark nish_arena_release nish_panic nish_panic_chain nish_print nish_str_from_i32 parsePort
   stackSites=0 stackLocals=0
   callee +0:15 parsePort -> @parsePort
   callee +1:15 parsePort -> @parsePort

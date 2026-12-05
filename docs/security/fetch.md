@@ -514,3 +514,23 @@ stderr how the server closed and what the client saw. These survive, and stay:
   all-zero random still completes a handshake with a loopback server, since
   nothing checks it there; RFC 8446 §4.1.2 requires it to be fresh, and it
   is kept.
+
+## WP67 S5: a failed fetch keeps its fault
+
+`FetchError` implements `Error` (`name`, `message`, `cause`, then `code`).
+A failed async `fetch` answers `new FetchError(fault.code, message, fault)`:
+its `cause` is the `HttpClientFault` the failing step recorded, now exported
+and itself an `Error` whose `message` is the sentence without the code's
+name. Before, the fault's code and sentence were folded into one string and
+the fault was dropped. `message` is the same text `text` held, and `text`
+stays, set to it by the constructor, so a caller's log line does not change.
+`text` is still assignable, as it was, so a caller that writes it can make
+the two differ; nothing in std writes it after the constructor; the redaction
+of HF-8 applies to the fault's sentence before either is built, so the
+cause carries nothing the message did not. A caller that wraps the error in
+a `Failure` reaches both links with `findCause`, and `errorChain` prints
+them: `tests/link/std_fetch_cause` ("link/std_fetch_cause: exits with 0 and stdout matches expected.out").
+
+`FetchSyncClient` keeps its `error` code and `errorText` string: it answers
+no `Result`, so there is no error object to carry a cause, and its callers
+read the two fields.

@@ -12,12 +12,12 @@ function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_mkdir
   calls: nish_arena_mark nish_arena_release nish_euid nish_is_executable nish_lstat_owner_mode nish_mkdir nish_print nish_str_from_i64 nish_write_file ownerOf typeOf
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
   local +0:9 file: string (const)
-  local +2:9 me: i64 (const)
-  local +4:9 om: i64 (const)
-  callee +6:15 ownerOf -> @ownerOf
-  callee +8:15 typeOf -> @typeOf
-  callee +9:15 typeOf -> @typeOf
-  local +12:9 highUid: i64 (const)
-  callee +13:15 ownerOf -> @ownerOf
+  local +4:9 me: i64 (const)
+  local +6:9 om: i64 (const)
+  callee +8:15 ownerOf -> @ownerOf
+  callee +10:15 typeOf -> @typeOf
+  callee +11:15 typeOf -> @typeOf
+  local +14:9 highUid: i64 (const)
+  callee +15:15 ownerOf -> @ownerOf

@@ -12,7 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-int32_t nishsqlite_open(const char *, int32_t);
+int32_t nishsqlite_open(const char *, int32_t, const char *);
 int32_t nishsqlite_exec(int32_t, const char *);
 int32_t nishsqlite_close(int32_t);
 int32_t nishsqlite_begin_read(int32_t);
@@ -53,7 +53,7 @@ int main(int argc, char **argv) {
   if (argc < 2) return 2;
   const char *path = argv[1];
   remove(path);
-  int32_t db = nishsqlite_open(path, 6);
+  int32_t db = nishsqlite_open(path, 6, 0);
   /* Small rows read on their page, and long ones copied off their overflow
      pages into the cursor's buffer, which is where a read past the record
      would land outside any allocation. */
@@ -80,7 +80,7 @@ int main(int argc, char **argv) {
         f = fopen(path, "wb");
         if (!f || fwrite(img, 1, n, f) != n) return 5;
         fclose(f);
-        db = nishsqlite_open(path, 2);
+        db = nishsqlite_open(path, 2, 0);
         if (db <= 0) continue;
         if (nishsqlite_begin_read(db) == 0) {
           walk(db, "t", "a,b,c,d", 4);

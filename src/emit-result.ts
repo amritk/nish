@@ -41,19 +41,25 @@
 
 import { Emitter } from "./emit"
 import { emitPanicTail } from "./emit-builtins"
+import { errorTagConstant, FAILURE_TAG, structInfoOf } from "./emit-classes"
+import { emitEnumStringOf } from "./emit-strings"
 import { internalErrorFor } from "./ice"
 import { ResultLayout, resultLayout } from "./result"
 import { Node, NodeKind } from "./nodes"
 import { Options } from "./options"
 import { CheckedProgram } from "./program"
+import { FAILURE_SPECIFIER, stdModuleName } from "./std-modules"
 import {
   K_ARRAY,
   K_NULLABLE,
   K_RESULT,
   RESULT_ARMS,
+  RESULT_WIDE_ARMS,
   RESULT_PAYLOAD_SHIFT,
   T_BOOL,
   T_F32,
+  T_F64,
+  T_STRING,
   T_VOID,
   TypeTable,
 } from "./types"
@@ -173,10 +179,12 @@ const construct = (
 }
 
 /**
- * The `Result` a builtin answers from a runtime status (`crypto.getRandomValues`):
- * `Ok(value)` when `status` is 0, `Err(status)` otherwise. Both payloads are
- * stored and the discriminant is the comparison, so the call is straight-line
- * code with no branch; the arm the discriminant rules out is never read.
+ * The `Result` a builtin answers from a runtime status (`crypto.getRandomValues`,
+ * `readFileSync`): `Ok(value)` when `status` is 0, `Err(status)` otherwise.
+ * Both payloads are stored and the discriminant is the comparison, so the call
+ * is straight-line code with no branch; the arm the discriminant rules out is
+ * never read. A `Result<void, E>` (`writeFileSync`) has no value slot, and
+ * `value` is unused.
  */
 export const emitStatusResult = (
   emitter: Emitter,
@@ -190,7 +198,9 @@ export const emitStatusResult = (
   const object = allocateResult(emitter, layout, site)
   const ok = emitter.fn.emitValue(`icmp eq i32 ${status}, 0`)
   storeSlot(emitter, layout, object, layout.okIndex, T_BOOL, ok)
-  storeSlot(emitter, layout, object, layout.valueIndex, layout.valueType, value)
+  if (layout.hasValue) {
+    storeSlot(emitter, layout, object, layout.valueIndex, layout.valueType, value)
+  }
   storeSlot(emitter, layout, object, layout.errorIndex, layout.errorType, status)
   return object
 }
@@ -317,24 +327,33 @@ const packObject = (emitter: Emitter, type: i32, object: string): string => {
  * runs before the arena scope is released, because the object it may be read
  * out of is arena memory the release reclaims.
  */
-export const emitPackedResult = (emitter: Emitter, expr: Node, type: i32, isPrivate: boolean): string => {
+export const emitPackedResult = (emitter: Emitter, expr: Node, type: i32, abi: i32): string => {
   declareResultTypes(emitter, type)
   if (expr.kind === NodeKind.Call && isResultConstructorCall(emitter.program, emitter.table, expr)) {
     const args = expr.children[1]
     const hasPayload = args.children.length > 0
     const payload = hasPayload ? emitter.emitExpression(args.children[0]) : ""
     const isOk = expr.children[0].text === "Ok"
-    if (isPrivate) {
+    if (emitter.table.travelsAsArms(type, abi)) {
       return armsForArm(emitter, type, isOk, payload, hasPayload)
     }
     return packArm(emitter, type, isOk, payload, hasPayload)
   }
-  return packResultObject(emitter, type, emitter.emitExpression(expr), isPrivate)
+  return packResultObject(emitter, type, emitter.emitExpression(expr), abi)
 }
 
-/** The word, or the private ABI's arms, for a by-value `Result` already in memory at `object`. */
-export const packResultObject = (emitter: Emitter, type: i32, object: string, isPrivate: boolean): string =>
-  isPrivate ? armsForObject(emitter, type, object) : packObject(emitter, type, object)
+/** The word, or the arms, for a by-value `Result` already in memory at `object`. */
+export const packResultObject = (emitter: Emitter, type: i32, object: string, abi: i32): string =>
+  emitter.table.travelsAsArms(type, abi)
+    ? armsForObject(emitter, type, object)
+    : packObject(emitter, type, object)
+
+/** The arms' LLVM type: `RESULT_ARMS`, or `RESULT_WIDE_ARMS` for a `Result` the word cannot hold. */
+const armsTypeOf = (table: TypeTable, type: i32): string =>
+  table.resultByValue(type) ? RESULT_ARMS : RESULT_WIDE_ARMS
+
+/** One payload slot of `armsTypeOf`. */
+const slotTypeOf = (table: TypeTable, type: i32): string => (table.resultByValue(type) ? "i32" : "i64")
 
 /**
  * The caller's half: materialise the word as the object every other construct
@@ -387,38 +406,48 @@ const unpackResult = (emitter: Emitter, type: i32, word: string, stack: boolean)
  */
 export const privateAbi = (opts: Options, exported: boolean): boolean => opts.strictExports && !exported
 
-/** The tag with both payload slots still `undef`; the live arm fills one in. */
-const armsFor = (isOk: boolean): string => {
+/** The tag with both payload slots, of type `slot`, still `undef`; the live arm fills one in. */
+const armsFor = (isOk: boolean, slot: string): string => {
   const flag = isOk ? "true" : "false"
-  return `{ i1 ${flag}, i32 undef, i32 undef }`
+  return `{ i1 ${flag}, ${slot} undef, ${slot} undef }`
 }
 
 /**
- * Widen one payload to its own slot. `f32` goes through a bitcast rather than
- * a conversion, for the same reason `payloadToWord` does: the slot carries the
- * bits the caller stored, not a number the ABI is free to round.
+ * Widen one payload to its own slot of type `slot` (`i32`, or `i64` in the
+ * wide arms). A float goes through a bitcast rather than a conversion, for the
+ * same reason `payloadToWord` does: the slot carries the bits the caller
+ * stored, not a number the ABI is free to round.
  */
-const payloadToSlot = (emitter: Emitter, type: i32, value: string): string => {
-  if (emitter.table.kindOf(type) === T_VOID) {
+const payloadToSlot = (emitter: Emitter, type: i32, value: string, slot: string): string => {
+  const kind = emitter.table.kindOf(type)
+  if (kind === T_VOID) {
     return "undef"
   }
-  if (emitter.table.kindOf(type) === T_F32) {
-    return emitter.fn.emitValue(`bitcast float ${value} to i32`)
+  let from = emitter.llvm(type)
+  let bits = value
+  if (kind === T_F32 || kind === T_F64) {
+    const width = kind === T_F32 ? "i32" : "i64"
+    bits = emitter.fn.emitValue(`bitcast ${from} ${value} to ${width}`)
+    from = width
   }
-  const from = emitter.llvm(type)
-  if (from === "i32") {
-    return value
+  if (from === slot) {
+    return bits
   }
-  return emitter.fn.emitValue(`zext ${from} ${value} to i32`)
+  return emitter.fn.emitValue(`zext ${from} ${bits} to ${slot}`)
 }
 
-/** The inverse: the low bits of a slot, read back as the payload type. */
-const slotToPayload = (emitter: Emitter, type: i32, slot: string): string => {
-  const isF32 = emitter.table.kindOf(type) === T_F32
-  const to = isF32 ? "i32" : emitter.llvm(type)
-  const bits = to === "i32" ? slot : emitter.fn.emitValue(`trunc i32 ${slot} to ${to}`)
-  if (isF32) {
-    return emitter.fn.emitValue(`bitcast i32 ${bits} to float`)
+/** The inverse: the low bits of a slot of type `slot`, read back as the payload type. */
+const slotToPayload = (emitter: Emitter, type: i32, value: string, slot: string): string => {
+  const kind = emitter.table.kindOf(type)
+  const isFloat = kind === T_F32 || kind === T_F64
+  const llvm = emitter.llvm(type)
+  let to = llvm
+  if (isFloat) {
+    to = kind === T_F32 ? "i32" : "i64"
+  }
+  const bits = to === slot ? value : emitter.fn.emitValue(`trunc ${slot} ${value} to ${to}`)
+  if (isFloat) {
+    return emitter.fn.emitValue(`bitcast ${to} ${bits} to ${llvm}`)
   }
   return bits
 }
@@ -440,12 +469,14 @@ const armsForArm = (
   hasPayload: boolean
 ): string => {
   const payloadType = isOk ? emitter.table.okOf(type) : emitter.table.errOf(type)
+  const slotType = slotTypeOf(emitter.table, type)
   if (!hasPayload || emitter.table.kindOf(payloadType) === T_VOID) {
-    return armsFor(isOk)
+    return armsFor(isOk, slotType)
   }
-  const slot = payloadToSlot(emitter, payloadType, payload)
+  const slot = payloadToSlot(emitter, payloadType, payload, slotType)
   const index = isOk ? 1 : 2
-  return emitter.fn.emitValue(`insertvalue ${RESULT_ARMS} ${armsFor(isOk)}, i32 ${slot}, ${index}`)
+  const arms = armsTypeOf(emitter.table, type)
+  return emitter.fn.emitValue(`insertvalue ${arms} ${armsFor(isOk, slotType)}, ${slotType} ${slot}, ${index}`)
 }
 
 /**
@@ -456,22 +487,26 @@ const armsForArm = (
  */
 const armsForObject = (emitter: Emitter, type: i32, object: string): string => {
   const layout = resultLayoutOf(emitter, type)
+  const armsType = armsTypeOf(emitter.table, type)
+  const slotType = slotTypeOf(emitter.table, type)
   const ok = loadOk(emitter, layout, object)
-  let arms = emitter.fn.emitValue(`insertvalue ${RESULT_ARMS} undef, i1 ${ok}, 0`)
+  let arms = emitter.fn.emitValue(`insertvalue ${armsType} undef, i1 ${ok}, 0`)
   const error = payloadToSlot(
     emitter,
     layout.errorType,
-    loadSlot(emitter, layout, object, layout.errorIndex, layout.errorType)
+    loadSlot(emitter, layout, object, layout.errorIndex, layout.errorType),
+    slotType
   )
   if (layout.hasValue) {
     const value = payloadToSlot(
       emitter,
       layout.valueType,
-      loadSlot(emitter, layout, object, layout.valueIndex, layout.valueType)
+      loadSlot(emitter, layout, object, layout.valueIndex, layout.valueType),
+      slotType
     )
-    arms = emitter.fn.emitValue(`insertvalue ${RESULT_ARMS} ${arms}, i32 ${value}, 1`)
+    arms = emitter.fn.emitValue(`insertvalue ${armsType} ${arms}, ${slotType} ${value}, 1`)
   }
-  return emitter.fn.emitValue(`insertvalue ${RESULT_ARMS} ${arms}, i32 ${error}, 2`)
+  return emitter.fn.emitValue(`insertvalue ${armsType} ${arms}, ${slotType} ${error}, 2`)
 }
 
 /**
@@ -484,15 +519,17 @@ const unpackArms = (emitter: Emitter, type: i32, arms: string, stack: boolean): 
   declareResultTypes(emitter, type)
   const layout = resultLayoutOf(emitter, type)
   const object = allocateResultIn(emitter, layout, stack)
-  const ok = emitter.fn.emitValue(`extractvalue ${RESULT_ARMS} ${arms}, 0`)
+  const armsType = armsTypeOf(emitter.table, type)
+  const slotType = slotTypeOf(emitter.table, type)
+  const ok = emitter.fn.emitValue(`extractvalue ${armsType} ${arms}, 0`)
   storeSlot(emitter, layout, object, layout.okIndex, T_BOOL, ok)
   if (layout.hasValue) {
-    const slot = emitter.fn.emitValue(`extractvalue ${RESULT_ARMS} ${arms}, 1`)
-    const value = slotToPayload(emitter, layout.valueType, slot)
+    const slot = emitter.fn.emitValue(`extractvalue ${armsType} ${arms}, 1`)
+    const value = slotToPayload(emitter, layout.valueType, slot, slotType)
     storeSlot(emitter, layout, object, layout.valueIndex, layout.valueType, value)
   }
-  const errSlot = emitter.fn.emitValue(`extractvalue ${RESULT_ARMS} ${arms}, 2`)
-  const error = slotToPayload(emitter, layout.errorType, errSlot)
+  const errSlot = emitter.fn.emitValue(`extractvalue ${armsType} ${arms}, 2`)
+  const error = slotToPayload(emitter, layout.errorType, errSlot, slotType)
   storeSlot(emitter, layout, object, layout.errorIndex, layout.errorType, error)
   return object
 }
@@ -503,9 +540,9 @@ export const unpackReturnedResult = (
   type: i32,
   value: string,
   stack: boolean,
-  isPrivate: boolean
+  abi: i32
 ): string => {
-  if (isPrivate) {
+  if (emitter.table.travelsAsArms(type, abi)) {
     return unpackArms(emitter, type, value, stack)
   }
   return unpackResult(emitter, type, value, stack)
@@ -518,7 +555,7 @@ export const emitResultReturn = (emitter: Emitter, value: string): void => {
   if (sig === null) {
     process.exit(internalErrorFor("emitter: a `Result` return outside a function", emitter.opts.json))
   }
-  const abi = emitter.llvmAbi(sig.returnType, privateAbi(emitter.opts, sig.visibleOutside()))
+  const abi = emitter.llvmAbi(sig.returnType, sig.resultAbi(emitter.table))
   emitter.fn.emit(`ret ${abi} ${value}`)
 }
 
@@ -532,10 +569,10 @@ export const emitResultReturningCall = (
   call: string,
   type: i32,
   site: Node,
-  isPrivate: boolean
+  abi: i32
 ): string => {
   const returned = emitter.fn.emitValue(call)
-  return unpackReturnedResult(emitter, type, returned, emitter.isStackSite(site), isPrivate)
+  return unpackReturnedResult(emitter, type, returned, emitter.isStackSite(site), abi)
 }
 
 // ---- `r.ok` / `r.value` / `r.error` ---------------------------------------
@@ -581,8 +618,9 @@ const emitOrReturn = (emitter: Emitter, expr: Node, receiver: i32): string => {
 
   emitter.fn.placeBlock(errBlock)
   const error = loadSlot(emitter, layout, object, layout.errorIndex, layout.errorType)
-  if (emitter.table.resultByValue(returnType)) {
-    const propagated = privateAbi(emitter.opts, sig.visibleOutside())
+  const returnAbi = sig.resultAbi(emitter.table)
+  if (emitter.table.passesResultByValue(returnType, returnAbi)) {
+    const propagated = emitter.table.travelsAsArms(returnType, returnAbi)
       ? armsForArm(emitter, returnType, false, error, true)
       : packArm(emitter, returnType, false, error, true)
     emitter.emitScopeExit()
@@ -628,9 +666,60 @@ const emitUnwrapOr = (emitter: Emitter, expr: Node, receiver: i32): string => {
 }
 
 /**
- * `r.expect(message)`: the message on stderr and exit 1, the same ending
- * `panic(message)` and an out-of-range index have. `nish_panic` is `noreturn`,
- * which is what makes the `unreachable` legal.
+ * Whether the error type `type` is `std/failure.ts`'s `Error` or a class
+ * that implements it (its `name` is a class tag, `markErrorTag`): an object
+ * whose first three words are its name, message and cause.
+ */
+const isErrorObject = (emitter: Emitter, type: i32): boolean => {
+  const table = emitter.table
+  if (!table.isStruct(type) || table.isNullable(type)) {
+    return false
+  }
+  const info = structInfoOf(emitter, type)
+  const name = info.field("name")
+  if (name !== null && name.errorClass !== null) {
+    return true
+  }
+  return (
+    info.instance === null &&
+    info.name === "Error" &&
+    info.origin.dependency === "" &&
+    info.origin.path === stdModuleName(FAILURE_SPECIFIER)
+  )
+}
+
+/**
+ * The `Err` arm of `r.expect(message)` (WP67 S4): `message: <error>` and a
+ * `caused by:` line per further link, through `nish_panic_chain`, for an
+ * error with a text (a `string` or a string enum) or an `Error` object; any
+ * other error type (a number) prints `message` alone, as before.
+ */
+const emitExpectPanic = (emitter: Emitter, layout: ResultLayout, object: string, message: string): void => {
+  const type = layout.errorType
+  const text = type === T_STRING || emitter.table.enumStrings(type) !== null
+  if (!text && !isErrorObject(emitter, type)) {
+    emitPanicTail(emitter, message)
+    return
+  }
+  const error = loadSlot(emitter, layout, object, layout.errorIndex, type)
+  // A text error has no link to walk, so it takes no `Failure` tag either.
+  let words = ""
+  if (text) {
+    const value = type === T_STRING ? error : emitEnumStringOf(emitter, type, error)
+    words = `i8* ${value}, i8* null, i8* null`
+  } else {
+    const head = emitter.fn.emitValue(`bitcast ${emitter.llvm(type)} ${error} to i8*`)
+    const tag = errorTagConstant(emitter, FAILURE_TAG, "Failure")
+    words = `i8* null, i8* ${head}, i8* ${tag}`
+  }
+  emitter.fn.emit(`call void ${emitter.useRuntime("nish_panic_chain")}(i8* ${message}, ${words})`)
+  emitter.fn.emit("unreachable")
+}
+
+/**
+ * `r.expect(message)`: on an `Err`, the message, the error and its causes on
+ * stderr and exit 1 (`emitExpectPanic`). The panic is `noreturn`, which is
+ * what makes the `unreachable` legal.
  */
 const emitExpect = (emitter: Emitter, expr: Node, receiver: i32): string => {
   declareResultTypes(emitter, receiver)
@@ -643,7 +732,7 @@ const emitExpect = (emitter: Emitter, expr: Node, receiver: i32): string => {
   emitter.fn.emit(`br i1 ${flag}, label %${okBlock.label}, label %${errBlock.label}`)
 
   emitter.fn.placeBlock(errBlock)
-  emitPanicTail(emitter, emitter.emitExpression(expr.children[1].children[0]))
+  emitExpectPanic(emitter, layout, object, emitter.emitExpression(expr.children[1].children[0]))
 
   emitter.fn.placeBlock(okBlock)
   if (!layout.hasValue) {

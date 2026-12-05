@@ -1,0 +1,227 @@
+{
+  "version": "0.56.0",
+  "date": "2026-12-04",
+  "tag": "v0.56.0",
+  "range": {
+    "from": "v0.55.0",
+    "to": "5187046d6"
+  },
+  "entries": [
+    {
+      "id": "the-class-tag-context-timestamp-and-chain-queries",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "the class tag, context, timestamp and chain queries",
+      "body": "Every class that implements `Error` now carries a class tag: its `name`, a `readonly` field initialised where it is declared to the class's own name. An assignment to it anywhere else (NL2843), a generic error class other than `Failure<C>` (NL2844), and an interface an error class implements whose `name` is not `readonly` (NL2845) are refused.\n\n`e.withContext(key, value)` returns a copy of a `Failure` with one more key-value field, kept in order beside any earlier field with the same key. `e.withTime()` returns a copy stamped with `Date.now()`: only a program that calls it holds `CAP_CLOCK`, and it is refused on wasm32.\n\n`e.hasCode(code)` answers whether any `Failure` in the cause chain carries that code, and `findCause(e)` returns the first link whose class is the declared type at its use (`const db: DbError | null = findCause(err)`), or `null`. A bare `findCause(e)` is refused (NL2846), as is a query called with the wrong number of arguments (NL2847). Both walks stop at a link they have read before, and after 64 links. Under `--emit-ts`, a generic whose `findCause` target is a `Failure<K>` that its instances spell differently is refused with NL4013.\n\nA `Failure` now stores its code's text and its class tag, so it grows from 64 to 80 bytes.\n\nMeasured: bench/std-failure 286,132,213 instructions against 281,779,605 for main's compiler in the same container (+1.5%), recorded in bench/instructions.json raises\nRefs: docs/wp67-error-causes.md, docs/LANGUAGE.md, docs/guide/language/errors.md\nTests: tests/cases/error_tag_*, tests/cases/failure_context_*, tests/cases/failure_query_*, tests/cases/failure_time_*, tests/link/error_tag_*, tests/link/failure_*\nFixes #2579",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "ae3e787"
+      ],
+      "pr": 2700,
+      "author": "Redis Stasa",
+      "date": "2026-12-02"
+    },
+    {
+      "id": "plan-lazy-http-2-stream-state-for-h2c",
+      "type": "docs",
+      "breaking": false,
+      "title": "plan lazy HTTP/2 stream state for h2c by preface (WP39 G7)",
+      "body": "Adds WP39 stage lazy-h2-streams (#2703): a listenHttp1 that takes h2c peers by preface gives a slot its HTTP/2 stream table only on the preface match and takes it back on close, so idle HTTP/1.1 connections no longer pay for stream state.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "8965032"
+      ],
+      "pr": 2704,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-02"
+    },
+    {
+      "id": "widen-pollwaitbatch-s-slice-sum-and-correct-the",
+      "type": "fix",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "widen pollWaitBatch's slice sum and correct the batch window's records",
+      "body": "pollWaitBatch summed its window's slice as `(max_wait_ms + 7) / 8` in int, so a maxWaitMs within 7 of INT32_MAX overflowed and poll(2) got a negative timeout, an unbounded wait. The sum and the end are now taken in 64 bits; a preloaded poll(2) check fails on a negative timeout (NURING-60).\n\nThe records #2278 merged before its review fixes now state what their runs show. Plain pollWait against main shows no difference this run can resolve (it is one workload, and per-round spread is wide). At 90,000 connections the batch window entered the ring more often than the 1 ms nap, and its p50 is higher at level CPU. The send pool explains at most about 6 MB of the reported 55 to 75 MB PSS rise, and at least 14 MB is unplaced (NURING-59, open). pollWaitBatch's reference text says minEvents is checked once per slice of maxWaitMs / 8.",
+      "metrics": [],
+      "refs": [
+        "#2278",
+        "#2276"
+      ],
+      "tests": [
+        "tests/link/net_ring_batch"
+      ],
+      "commits": [
+        "102be1d"
+      ],
+      "pr": 2705,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-02"
+    },
+    {
+      "id": "store-into-an-inline-element-where-the-right",
+      "type": "fix",
+      "scope": "codegen",
+      "breaking": false,
+      "title": "store into an inline element where the right side left it",
+      "body": "A store into a field of an inline array element took the element's address before its right side ran, so a right side that pushed past a 64 KB block wrote into the memory realloc freed (CG-14). The store now takes the address again after the right side, skips it when the element left the array, and drops a store into pop()'s result. A store whose right side visibly mutates the receiver's array is refused with NL2848. An element reference held in a local across a hidden push stays open as CG-15.",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "tests/cases/cg_sec_element_store_moves",
+        "tests/link/reject_element_store_moves"
+      ],
+      "commits": [
+        "029feb0"
+      ],
+      "pr": 2706,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-02"
+    },
+    {
+      "id": "make-the-gfx-demo-style-chain-a-module",
+      "type": "refactor",
+      "scope": "interop",
+      "breaking": false,
+      "title": "make the gfx demo style chain a module every demo uses",
+      "body": "The six demo style chains move out of examples/gfx/demos/styles.ts into examples/gfx/demos/chain.ts, which any demo on the harness can use: chainSetup() in App.setup, chainPost as App.post, and chainDepthInAlpha(on) to outline depth read from the scene's alpha. harness.ts gains demoDefaultStyle(name), the style a demo starts on when --style is absent. The film-grain clock now advances per draw in chainPost.",
+      "metrics": [],
+      "refs": [
+        "#2566"
+      ],
+      "tests": [],
+      "commits": [
+        "abd5fc3"
+      ],
+      "pr": 2698,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-03"
+    },
+    {
+      "id": "wp67-s3-render-a-cause-chain-errorchain-errortext",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "WP67 S3 — render a cause chain (errorChain, errorText, toLogJson, toPublic)",
+      "body": "* feat(checker): WP67 S3 — render a cause chain (errorChain, errorText, toLogJson, toPublic)\n\nAn error's chain of causes can now be written out for a person, a log or a\nclient. `errorChain(e)` gives one line per link, `CODE: message (location)`\nfor a `Failure` and `Name: message` for any other error, and `errorText(e)`\njoins them with `caused by:`. `f.toLogJson()` writes the chain as one JSON\nobject with its context and time, and `f.toPublic()` / `f.toPublicJson()`\ngive what a client may see: the code and message of a failure made public,\nand `INTERNAL` with a fixed message for any other.\n\nEvery walk stops at a link it has already read and after 64 links, and says\nso. A control byte in rendered text is written `\\xHH`, so a link is one\nline; every JSON string is quoted as `JSON.stringify` quotes it. Each\nspelling is rewritten in the checker into a call of a `std/failure.ts`\nbody, as the S2 queries are, and `Failure<C>`'s fields are reordered so an\nenum failure is 72 bytes. The record is docs/security/error-render.md.\n\nRefs: docs/wp67-error-causes.md, docs/security/error-render.md\nTests: tests/cases/err_chain_*, tests/cases/failure_render_*, tests/link/failure_render_json_quote, tests/link/failure_render_arity\n\n* fix(checker): declare errorChain and errorText generic over the error type\n\ntsc refused errorChain(e) on a generic error E against the Error | string\nparameter; the declarations now take any E, as the checker does (it refuses\na non-error with NL2831).",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "88b1096"
+      ],
+      "pr": 2707,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-03"
+    },
+    {
+      "id": "plan-wp97-nish-in-vite-apps-and-vite",
+      "type": "docs",
+      "scope": "plan",
+      "breaking": false,
+      "title": "plan WP97, Nish in Vite apps and Vite-based frameworks",
+      "body": "* docs(plan): plan WP97, Nish in Vite apps and Vite-based frameworks\n\nAdds the WP97 plan: a socket-free dispatch entry over the HTTP/1.1\ncodec, byte and string async addon exports (WP24 S4 moved here), a\nnish/node Fetch adapter, server entries in nish/vite, a framework-neutral\nstore with React, Vue and Solid bindings, a plain Vite SSR example and a\nguide page with a recipe per Vite meta-framework.\n\n* docs(plan): file WP97 as issues, ready at the end of the queue\n\nRecords the parent (#2716) and stage issues (#2717-#2724) in the plan,\nmarks it ready and places it last on the Roadmap at priority 310.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "58c680c"
+      ],
+      "pr": 2725,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-03"
+    },
+    {
+      "id": "plan-post-quantum-key-exchange-in-tls-and",
+      "type": "docs",
+      "breaking": false,
+      "title": "plan post-quantum key exchange in TLS and a 2048-bit RSA floor",
+      "body": "Adds the post-quantum plan (#2708): raise rsaParsePublicKey's floor to\n2048 bits, add SHA-3/SHAKE and ML-KEM-768 to std/crypto, offer and accept\nthe hybrid X25519MLKEM768 group on the TLS client, server and QUIC, and\ndesign post-quantum signatures. Stages are filed as #2709 to #2714 and the\nplan sits on the Roadmap at priority 85, ready.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "713d719"
+      ],
+      "pr": 2715,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-03"
+    },
+    {
+      "id": "wp67-s4-expect-prints-the-error-and-every",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP67 S4 — expect prints the error and every cause",
+      "body": "`r.expect(msg)` on an `Err` now prints `msg: <error>` to stderr, then one `caused by: <link>` line for each further cause in the error's chain. Each link renders as S3 renders a failure. A `string` or string-enum error prints as its text. An error that is neither text nor an error object prints the message alone, as before.\n\nControl bytes in the error and its causes print as `\\xHH`. A chain that loops, or runs past 64 links, ends with `(cause chain truncated)`. On wasm32 the pieces go to the host as one message of at most 4,096 bytes. The printing itself allocates nothing; a computed message is built before it. Exit status 1, the first-panic claim and `NISH_FUZZ_ABORT` are unchanged.\n\nThe runtime's core `.text` at -Oz grows from 2,094 to 2,587 bytes. The budgets and their `docs/wp7-runtime.md` rows move with it.\n\nTests: tests/cases/res_expect_chain\nRefs: docs/security/error-render.md\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "0079343"
+      ],
+      "pr": 2727,
+      "author": "Redis Stasa",
+      "date": "2026-12-03"
+    },
+    {
+      "id": "pin-no-warning-for-the-sqlite-omit-utf16",
+      "type": "test",
+      "scope": "sqlite",
+      "breaking": false,
+      "title": "pin \"no warning\" for the SQLITE_OMIT_UTF16 opt-in build",
+      "body": "The opt-in sqlite-link checks read only link status and stdout, so a\nchange that made runtime/sqlite/ warn under -DSQLITE_OMIT_UTF16 passed\nthem. A new check reads the stderr of the link that compiles\nruntime/sqlite/ under the option (it also requires that link to have\ncompiled every unit, so a cache hit cannot pass it vacuously) and of\nevery later opt-in link, and fails on any \"warning:\" line.\n\nFixes #2693",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "tests/run.js sqlite-link"
+      ],
+      "commits": [
+        "d5a537d"
+      ],
+      "pr": 2729,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-03"
+    },
+    {
+      "id": "one-compare-cursor-handle-lookup-and-an-inline",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "one-compare cursor handle lookup and an inline index-rowid read",
+      "body": "* perf(runtime): one-compare cursor handle lookup and an inline index-rowid read\n\nWIP: a per-thread cache of the last cursor handle in cursor_of, cleared\nwherever a cursor slot is given back, and an in-place read of an index\nrecord's trailing integer rowid.\n\n* test(runtime): index-rowid widths and cached-handle MISUSE against SQL\n\n* docs(runtime): record the cursor hot path and its .text\n\ndocs/sqlite-cursor.md gains \"The hot path\": the per-thread (handle, cursor)\npair a cursor call compares against, where it is filled and cleared, the\nhit path's instructions under both THREADSAFE builds, and the in-place read\nof an index cursor's integer rowid. docs/security/sqlite.md says why the\ncached pair cannot answer a stale, closed, invalidated, foreign or forged\nhandle, cites the check that proves each, and names the in-place read's\nthree bounds on a corrupt record as read from the code and untested.\n\nnish-sqlite.c less sqlite3.c moves from 11,157 to 11,399 bytes at -Oz, so\nRUNTIME_SQLITE_TEXT_BUDGET rises from 11,264 to 11,520 with its\ndocs/wp7-runtime.md row.\n\nRefs: docs/sqlite-cursor.md#the-hot-path\nPart of #2641\n\n* docs(runtime): re-measure the cursor hot path's .text on main's adapter\n\n#2672 took 38 bytes off the adapter, so the change's +242 now lands at\n11,361 from 11,119; the quoted asm's labels move with the merged unit.\n\n* test(runtime): walk each index by nextRowid too, and re-measure over #2670\n\nThe rowid test now walks every index a second time by nextRowid's\nstep-and-read, which reads an index cursor's rowid through the same in-place\npath as rowid(), and compares 156 rowids against SQL. The sqlite unit's\n.text is re-measured on main with Cursor.nextRowid and previousRowid:\n11,261 before, 11,503 after, under the 11,520 ceiling.\n\nTests: tests/runtime/sqlite-rowid-test.c\n\n* docs(runtime): nextRowid and previousRowid take the in-place index rowid read\n\nBoth step and read through unlocked_cursor_rowid, so an index walk by either reads its rowid off the record's end, and the rowid test walks each index by nextRowid too.\n\n* docs(runtime): record the in-place rowid read's untested bounds as SQL-3\n\nThe three bounds the in-place index-rowid read keeps on a corrupt record\nare read from the code only, so they go under the SQLite record's open\nfindings as SQL-3, with what each read does without them and why the\ncorrupt-record walk's AddressSanitizer silence rests on the page cache's\nslack rather than on the bounds. The handle test forges the top\ngeneration, 0x7fff, too, and records of a NULL key are 3 to 11 bytes.\n\n* docs(runtime): count SQL-3 in the SQLite security index row\n\nThe SQLite record now holds two open Low findings, SQL-2 and SQL-3, so its index row counts both.\n\n* test(runtime): forged index records for the in-place rowid read's bounds\n\nIndex records with header lengths 0, 1 and 2, and records shorter than their\nrowid's type says, must each answer 0 by rowid and nextRowid. The security\nrecord names the header-length minimum, says which bounds the test covers and\nkeeps the two it cannot provoke under SQL-3.\n\n* test(runtime): name the forged-record walk apart from main's forged handles\n\n* docs(runtime): record the cursor hot path's feed-cursor-walk figures\n\nThree interleaved before/after pairs against main at 830416bf: the build\nruns 1,802 fewer instructions a feed-cursor-walk call and the --threads\nbuild 1,922 fewer, its gap to the C cursor twin falls by as much, and no\nother bench/sqlite workload rises at both its min and its median.\n\n* docs(runtime): name the one file the after side changes",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "5617ad3"
+      ],
+      "pr": 2690,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-03"
+    },
+    {
+      "id": "read-bench-sqlite-and-a-contest-shaped-feed",
+      "type": "perf",
+      "scope": "interop",
+      "breaking": false,
+      "title": "read bench/sqlite and a contest-shaped feed with Cursor.withRecord",
+      "body": "bench/sqlite reads its notes table with Cursor.withRecord beside record, on small, several-KB and overflow rows, and a new bench/sqlite-feed ports the contest feed reader to compare the two on its rows. withRecord saves 9.1% of instructions a row on several-KB rows, is flat on small rows, and only adds its fixed cost of about 56 instructions on overflow rows, which still copy. The copy path is no slower in instructions.",
+      "metrics": [],
+      "refs": [
+        "docs/sqlite-record-view.md"
+      ],
+      "tests": [],
+      "commits": [
+        "5187046"
+      ],
+      "pr": 2695,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-03"
+    }
+  ]
+}

@@ -1512,6 +1512,165 @@ const failureCoreExitFacts = () =>
     }))
   )
 
+/** The changelog words of WP67 S3, rendering an error's chain of causes. */
+const FAILURE_RENDER = "render a cause chain"
+const failureRender = () =>
+  [
+    "tests/cases/err_chain_generic.ts",
+    "tests/cases/err_chain_object.ts",
+    "tests/cases/err_chain_text.ts",
+    "tests/cases/err_chain_truncated.ts",
+    "tests/cases/failure_render_log_json.ts",
+    "tests/cases/failure_render_public.ts",
+    "tests/link/failure_render_json_quote/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: FAILURE_RENDER,
+    why: "the program names `errorChain`, `errorText`, `toLogJson`, `toPublic` or `toPublicJson`, which are new in this release, so the reference refuses it",
+  }))
+
+/** The changelog words of WP67 S5: the std error classes keep their cause. */
+const STD_CAUSES = "std keeps every cause"
+const stdErrorCauses = () =>
+  [
+    ["bench/httparena/main.ts", ["protobuf.ll"]],
+    [
+      "tests/link/httparena_entry/main.ts",
+      [
+        "crypto_p256_plain.ll",
+        "crypto_x25519_plain.ll",
+        "fixtures.ll",
+        "hex.ll",
+        "keys.ll",
+        "net_tls_common_client.ll",
+        "net_tls_common_server.ll",
+        "protobuf.ll",
+        "secrets.ll",
+        "typed.ll",
+      ],
+    ],
+    ["tests/link/net_fetch_async_https/main.ts", ["certs.ll", "hex.ll"]],
+    ["tests/link/net_fetch_async_https_flat/main.ts", ["certs.ll", "hex.ll"]],
+    ["tests/link/net_fetch_async_policy/main.ts", ["server.ll"]],
+    ["tests/link/net_http_fetch/main.ts", ["main.ll"]],
+    ["tests/link/net_http_fetch_f64/main.ts", ["main.ll"]],
+    ["tests/link/net_http_fetch_tls/main.ts", ["certs.ll", "hex.ll"]],
+    ["tests/link/net_outbound/main.ts", ["main.ll"]],
+    ["tests/link/net_outbound_f64/main.ts", ["main.ll"]],
+    ["tests/link/net_serve_pg/main.ts", ["server.ll"]],
+    ["tests/link/std_postgres_async/main.ts", ["server.ll"]],
+    ["tests/link/std_postgres_async_cancel/main.ts", ["server.ll"]],
+    ["tests/link/std_postgres_async_flat/main.ts", ["server.ll"]],
+    ["tests/link/std_postgres_async_pipeline/main.ts", ["server.ll"]],
+    ["tests/link/std_postgres_replay/main.ts", ["fuzz.ll"]],
+    ["tests/link/std_postgres_tls/main.ts", ["certs.ll", "hex.ll"]],
+    ["tests/link/std_postgres_unix_target/main.ts", ["main.ll"]],
+    ["tests/link/tfb_async_db/main.ts", ["server.ll"]],
+  ].flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: STD_CAUSES,
+      why: "`FetchError` and `PgError` now implement `Error`, and `FetchError` keeps `HttpClientFault` as its cause, so every module of a program that imports std/net/fetch.ts or std/net/postgres.ts declares the `Error`, `FailureField` and `PublicFailure` structs ahead of its own and its lines move",
+    }))
+  )
+    .concat(
+      [
+        "tests/link/std_fetch_cause/main.ts",
+        "tests/link/std_postgres_cause/main.ts",
+      ].map((program) => ({
+        program,
+        file: "exit",
+        changelog: STD_CAUSES,
+        why: "the program reads a std error's chain with `errorChain` or `findCause`, names the newly exported `HttpClientFault`, or uses `PgError` as a cause, which this release allows, so the reference refuses it",
+      }))
+    )
+    .concat([
+      {
+        program: "tests/link/std_term_pixels_cause/main.ts",
+        file: "term-pixels.ll",
+        changelog: STD_CAUSES,
+        why: "std/term-pixels.ts moves `Framebuffer.tryResize`'s body into a `pixelsTryResize` helper that takes the name its `Err` starts with, so `tryFramebuffer` returns the resize's own `Err` and term-pixels.ll gains that function and renumbers every line after it",
+      },
+    ])
+    // Compared only under --no-sidecars: a default run reports these
+    // programs as refused by both for their sidecars.
+    .concat(
+      [
+        "tests/link/std_shm_cause/main.ts",
+        "tests/link/std_sqlite_cause/main.ts",
+      ].map((program) => ({
+        program,
+        file: "exit",
+        changelog: STD_CAUSES,
+        why: "the program uses `ShmError` or `SqliteError` as a cause, which this release allows because both now implement `Error`, so the reference refuses it",
+      }))
+    )
+    .concat(
+      [
+        ["bench/postgres/main.ts", ["ct.ll"]],
+        ["bench/sqlite-feed/main.ts", ["bytes.ll", "out.ll", "rec.ll"]],
+        ["tests/link/std_sqlite_cursor_record/main.ts", ["testing.ll"]],
+        ["tests/link/std_sqlite_cursor_rowid/main.ts", ["main.ll", "sqlite.ll", "testing.ll"]],
+        ["tests/link/std_sqlite_with_record/main.ts", ["sqlite.ll", "testing.ll"]],
+        ["tests/link/std_sqlite_with_record_threads/main.ts", ["sqlite.ll", "testing.ll"]],
+      ].flatMap(([program, files]) =>
+        files.map((file) => ({
+          program,
+          file,
+          changelog: STD_CAUSES,
+          why: "`SqliteError`, `ShmError` and `PgError` now implement `Error`, with `name`, `message` and `cause` as their first fields, so every module of a program that imports std/sqlite.ts, std/sync/shm.ts or std/net/postgres.ts declares the `Error`, `FailureField` and `PublicFailure` structs ahead of its own, the error struct's fields move, and its lines move",
+        }))
+      )
+    )
+    .concat(
+      [
+        "tests/link/std_sqlite_with_record/main.ts",
+        "tests/link/std_sqlite_with_record_threads/main.ts",
+        "tests/link/sync_shm/main.ts",
+        "tests/link/sync_shm_window/main.ts",
+      ].map((program) => ({
+        program,
+        file: "main.ll",
+        changelog: FAILURE_EXPECT,
+        why: "moved by two stages: `SqliteError` and `ShmError` now implement `Error`, so the module declares the `Error`, `FailureField` and `PublicFailure` structs and the error struct's fields move (std keeps every cause), and each `expect` on an Err calls `nish_panic_chain` with its message and the error in place of `nish_panic` with the message alone",
+      }))
+    )
+
+/** The changelog words of WP67 S4, `expect` printing the error and its causes. */
+const FAILURE_EXPECT = "expect prints the error and every cause"
+const failureExpect = () =>
+  [
+    ["tests/cases/arr_bounds_lazy_expect.ts", ["arr_bounds_lazy_expect.ll"]],
+    ["tests/cases/panics_expect.ts", ["panics_expect.ll"]],
+    ["tests/cases/res_unwrap.ts", ["res_unwrap.ll"]],
+    ["tests/cases/res_void.ts", ["res_void.ll"]],
+    // a wasm32 program, compared only under --no-sidecars
+    ["tests/link/ffi_handle_owned/main.ts", ["main.ll"]],
+  ]
+    .flatMap(([program, files]) =>
+      files.map((file) => ({
+        program,
+        file,
+        changelog: FAILURE_EXPECT,
+        why: "an `expect` on an Err calls `nish_panic_chain` with its message and the error (the text, or the error object and the Failure tag) in place of `nish_panic` with the message alone, so the declaration and each Err arm's lines move",
+      }))
+    )
+    .concat(
+      [
+        ["tests/cases/res_expect_chain.ts", ["res_expect_chain.h", "res_expect_chain.ll"]],
+        ["docs/cookbook/err-expect-chain.ts", ["err-expect-chain.h", "err-expect-chain.ll"]],
+      ].flatMap(([program, files]) =>
+        files.map((file) => ({
+          program,
+          file,
+          changelog: FAILURE_EXPECT,
+          why: "a program new with this change; the reference builds it against its own std/, whose `Failure<C>` lacks the code's text and code type fields and whose `PublicFailure` is not declared, and lowers its `expect` to `nish_panic` with the message alone, so the struct lines and every Err arm differ",
+        }))
+      )
+    )
+
 /** The changelog words of WP67 S2, the class tag, context, timestamp and chain queries. */
 const FAILURE_QUERIES = "the class tag, context, timestamp and chain queries"
 const failureQueries = () =>
@@ -1612,8 +1771,63 @@ const entropyResult = () =>
     why: "the program reads the Result crypto.getRandomValues now answers, which the reference refuses because its getRandomValues returns void and is a statement only",
   }))
 
+/** The changelog words of fallible-builtins' file stage: the file builtins answer a `Result` where they exited. */
+const FILE_BUILTINS_RESULT = "make readFileSync, writeFileSync and appendFileSync return a Result"
+const fileBuiltinsResult = () =>
+  [
+    "bench/cursor.ts",
+    "docs/cookbook/builtin-capabilities.ts",
+    "docs/cookbook/builtin-files.ts",
+    "docs/cookbook/builtin-nish-modules.ts",
+    "docs/cookbook/sandbox.ts",
+    "tests/cases/caps_fs_read.ts",
+    "tests/cases/caps_fs_write.ts",
+    "tests/cases/caps_generic.ts",
+    "tests/cases/cg_sec_exiting_runtime.ts",
+    "tests/cases/cg_sec_readdir_pass.ts",
+    "tests/cases/cg_sec_readdir_return.ts",
+    "tests/cases/io_create_exclusive.ts",
+    "tests/cases/io_files.ts",
+    "tests/cases/io_mkdir.ts",
+    "tests/cases/io_nish_import.ts",
+    "tests/cases/io_nish_import_global.ts",
+    "tests/cases/io_nish_rename.ts",
+    "tests/cases/io_readdir.ts",
+    "tests/cases/io_readdir_null.ts",
+    "tests/cases/io_rename.ts",
+    "tests/cases/io_streams.ts",
+    "tests/cases/io_unlink.ts",
+    "tests/cases/io_write_bytes.ts",
+    "tests/cases/io_write_file_mode.ts",
+    "tests/cases/mem_readdir_scope.ts",
+    "tests/cases/mem_return_array_readdir.ts",
+    "tests/cases/net_unix_fds.ts",
+    "tests/cases/net_unix_paths.ts",
+    "tests/cases/owner_checks.ts",
+    "tests/differential/corpus/io_missing_file.ts",
+    "tests/differential/corpus/io_roundtrip.ts",
+    "tests/link/break_settings/main.ts",
+    "tests/link/caps_dep_arg_granted/main.ts",
+    "tests/link/caps_package/main.ts",
+    "tests/link/crypto_pki_roots/main.ts",
+    "tests/link/net_fetch_async_https/main.ts",
+    "tests/link/net_fetch_async_https_flat/main.ts",
+    "tests/link/rt_sec_read_cap/main.ts",
+    "tests/link/sandbox_dep_exec_once_to/main.ts",
+    "tests/link/sandbox_dep_fs_scoped/main.ts",
+    "tests/link/sandbox_dep_fs_write_scoped/main.ts",
+    "tests/link/std_json_typed/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: FILE_BUILTINS_RESULT,
+    why: "the program reads the Result readFileSync, writeFileSync or appendFileSync now answers, which the reference refuses because its readFileSync answers a string and its writers return void and are statements only",
+  }))
+
 /** The changelog words of WP64 S2, the global `Temporal` bound to `nish/temporal`. */
 const TEMPORAL_GLOBAL = "the global Temporal bound to nish/temporal"
+/** The changelog words of WP64 S5, the year-month and month-day classes. */
+const TEMPORAL_YEAR_MONTH = "PlainYearMonth, PlainMonthDay and toLocaleString as toString"
 const temporalGlobal = () =>
   [
     "docs/cookbook/builtin-temporal.ts",
@@ -12274,6 +12488,19 @@ const cursorStepRowid = (why, filesByProgram) =>
     files.map((file) => ({ program, file, changelog: CURSOR_STEP_ROWID, why }))
   )
 
+/** The changelog words of openDatabase's `vfs` argument (std/sqlite.ts). */
+const OPEN_DATABASE_VFS = "openDatabase takes a vfs option"
+/**
+ * The programs that open a database move when openDatabase gains its `vfs`
+ * parameter: each call passes the default `""`, and sqlite.ll gains the
+ * argument's NUL check and its message. Compared only under `--no-sidecars`,
+ * where the wasm sidecar no longer hides them.
+ */
+const openDatabaseVfs = (why, filesByProgram) =>
+  Object.entries(filesByProgram).flatMap(([program, files]) =>
+    files.map((file) => ({ program, file, changelog: OPEN_DATABASE_VFS, why }))
+  )
+
 /** The release-note words of `jsonPutString` (std/json.ts). */
 const JSON_PUT_STRING = "jsonPutString"
 /** The release-note words of `Http1Server.tick` (std/net/http1-server.ts). */
@@ -13829,6 +14056,10 @@ const EXIT_FACTS_DECLARED = Object.entries({
 /** The changelog words of hkdf-ascii-label, whose HKDF-Expand-Label refuses a label outside ASCII. */
 const HKDF_ASCII_LABEL = "refuse an HKDF-Expand-Label label outside ASCII"
 
+/** Why the seed refuses a program that declares an optional field with a default. */
+const OPTIONAL_DEFAULT_REFUSED =
+  "the program declares an optional field with a default, which the seed refuses (an optional field has no fixed slot there)"
+
 const DECLARED = [
   ...S14_DECLARED,
   ...LOOP_CARRIED_DECLARED,
@@ -13836,6 +14067,29 @@ const DECLARED = [
   ...RSA_PSS_SERVER_DECLARED,
   ...CONSTANT_CONTRACTS_DECLARED,
   ...CONTRACT_BREAKS_DECLARED,
+  // The microsecond batch window: its pin and its cookbook entry name the
+  // builtin the 0.56.0 seed does not have.
+  ...["tests/cases/net_poll_batch_us.ts", "docs/cookbook/builtin-net-poll-batch-us.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "pollWaitBatchUs, a batch window in microseconds",
+    why: "the program calls pollWaitBatchUs from nish:net, which is new in this release, so the reference refuses it",
+  })),
+  // #2776: an all-scalar Result too wide for the packed word crosses a Nish
+  // call as { i1, i64, i64 }, so a module that declares a std/ method
+  // returning Result<i64, i32> declares it by value.
+  {
+    program: "bench/sqlite-feed/main.ts",
+    file: "rec.ll",
+    changelog: "pass all-scalar Results by value between Nish functions",
+    why: "rec.ll declares Cursor.nextRowid and Cursor.previousRowid, whose Result<i64, i32> the candidate returns as { i1, i64, i64 } where the reference returns an arena pointer",
+  },
+  {
+    program: "tests/cases/result_wide_scalars.ts",
+    file: "result_wide_scalars.ll",
+    changelog: "pass all-scalar Results by value between Nish functions",
+    why: "a program new with this change, pinning Result<u64, i32> and Result<f64, i32> through calls, function values and methods; the candidate passes each as { i1, i64, i64 } where the reference allocates a %struct.nish_result and passes its pointer, so every function's signature and body differs",
+  },
   // #2496: the case that drives openHttp3Server's config check is a corpus
   // program new with that PR, so the reference builds it against its own std/.
   ...["http3-frame.ll", "main.ll", "peer.ll", "tls.ll"].map((file) => ({
@@ -15149,6 +15403,21 @@ const DECLARED = [
     "the program calls Cursor.nextRowid, which the reference's std/sqlite.ts does not have, so only the candidate compiles it",
     {
       "tests/link/std_sqlite_cursor_rowid/main.ts": ["exit"],
+    }
+  ),
+  ...openDatabaseVfs(
+    "std/sqlite.ts's openDatabase gains a vfs parameter, so every call passes a third argument and sqlite.ll checks it for a NUL byte before nishsqlite_open",
+    {
+      "bench/sqlite-feed/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_rowid/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_with_record/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_with_record_threads/main.ts": ["main.ll", "sqlite.ll"],
+    }
+  ),
+  ...openDatabaseVfs(
+    "the program passes openDatabase a vfs argument, which the reference's std/sqlite.ts does not take, so only the candidate compiles it",
+    {
+      "tests/link/std_sqlite_excl/main.ts": ["exit"],
     }
   ),
   ...wp84Deflate(
@@ -16854,9 +17123,13 @@ const DECLARED = [
   ...failureCore(),
   ...failureCoreExitFacts(),
   ...failureQueries(),
+  ...failureRender(),
+  ...failureExpect(),
+  ...stdErrorCauses(),
   ...targetFiles(),
   ...exportedBindings(),
   ...entropyResult(),
+  ...fileBuiltinsResult(),
   ...temporalGlobal(),
   {
     program: "tests/cases/cg_sec_element_store_moves.ts",
@@ -18047,6 +18320,71 @@ const DECLARED = [
     changelog: "the local time zone and Temporal.Now ISO functions",
     why: "the program imports `nish/temporal`, which gains ZonedDateTime and the Now functions (WP64 S3b, S3c), so it writes both tzif modules, the module's IR and the header gain the new exports, and main's IR declares their types",
   })),
+  // WP64 S4: an optional class field with a literal default is new, so the
+  // seed refuses the programs that declare one or use the global Temporal
+  // options bags, and `nish/temporal`'s new option classes move the types a
+  // Duration program's IR declares.
+  ...[
+    ["tests/cases/obj_lit_field_default.ts", OPTIONAL_DEFAULT_REFUSED],
+    ["docs/cookbook/cls-field-default.ts", OPTIONAL_DEFAULT_REFUSED],
+    [
+      "tests/link/temporal_global_until_options/main.ts",
+      "the program calls the global `Temporal`'s `until` with an options argument, which the seed refuses as outside the subset of Temporal it binds (and its `PlainDate` has no `with`)",
+    ],
+  ].map(([program, why]) => ({
+    program,
+    file: "exit",
+    changelog: "option bags for until, since, round, total and with",
+    why: `${why}, so only the candidate compiles it (WP64 S4)`,
+  })),
+  ...["tests/cases/obj_lit_field_default_bang.ts", "tests/cases/obj_lit_field_default_wide.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "option bags for until, since, round, total and with",
+    why: "the program reads an optional field with a default through the non-null assertion `!`, which the seed's parser does not know (it reads `!` as a syntax error), so only the candidate compiles it (WP64 S4)",
+  })),
+  ...["std_temporal_duration_min", "std_temporal_duration_min_ns", "std_temporal_hours_range"].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "main.ll",
+    changelog: "option bags for until, since, round, total and with",
+    why: "the program imports Duration from `nish/temporal`, whose round, total and with now take option classes (WP64 S4), so main's IR declares their struct types and the types after them are renumbered",
+  })),
+  // The programs that reach `nish/temporal` through the global `Temporal`,
+  // which the 0.55.0 seed compiles too: the module's methods take option
+  // classes, so its IR moves, and the program's header and IR declare the
+  // option and `*Like` classes ahead of the types they renumber.
+  ...[
+    ["docs/cookbook/builtin-temporal.ts", ["builtin-temporal.h", "builtin-temporal.ll", "temporal.ll"]],
+    ["tests/differential/corpus/temporal_global.ts", ["temporal_global.h", "temporal_global.ll", "temporal.ll"]],
+    ["tests/link/caps_temporal_now/main.ts", ["main.h", "temporal.ll"]],
+    ["tests/link/caps_temporal_zone/main.ts", ["main.h", "main.ll", "temporal.ll"]],
+    ["tests/link/temporal_global/main.ts", ["main.h", "main.ll", "temporal.ll"]],
+    ["tests/link/temporal_global_shadow/main.ts", ["main.h", "main.ll", "temporal.ll"]],
+  ].flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: "option bags for until, since, round, total and with",
+      why: file === "temporal.ll"
+        ? "the program reaches `nish/temporal` through the global `Temporal`, whose until, since, round, total and with now take option classes (WP64 S4), so the module's IR moves"
+        : "the program reaches `nish/temporal` through the global `Temporal`, whose until, since, round, total and with now take option classes (WP64 S4), so its header and IR declare the option and `*Like` classes and the types after them are renumbered",
+    }))
+  ),
+  // WP64 S5: `nish/temporal` gains PlainYearMonth, PlainMonthDay and a
+  // toLocaleString on each class, so a program that reaches the module
+  // through the global `Temporal` writes its new types and declarations.
+  ...[
+    ["tests/link/temporal_global_until_options/main.ts", ["main.h", "main.ll", "temporal.ll"]],
+  ].flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: TEMPORAL_YEAR_MONTH,
+      why: file === "temporal.ll"
+        ? "the program reaches `nish/temporal` through the global `Temporal`, and the module gains PlainYearMonth, PlainMonthDay and toLocaleString (WP64 S5), so its IR declares their struct types and methods"
+        : "the program reaches `nish/temporal` through the global `Temporal`, and the module gains PlainYearMonth, PlainMonthDay and toLocaleString (WP64 S5), so its header declares the new classes and its IR the toLocaleString methods, and the types and declarations after them move",
+    }))
+  ),
   // WP28 C0: `nish.compat` and the `!nish.compat` metadata are new, so the
   // 0.39.0 seed refuses the key, reads no dependency's `nish` field, and
   // writes no dialect into the IR of a `--compat` build.
@@ -28335,10 +28673,34 @@ const DECLARED = [
     why: "the bench imports putDecimalI32 and putDecimalI64, which the seed's nish/bytes does not export",
   },
   {
+    program: "bench/json-feed.ts",
+    file: "exit",
+    changelog: PUT_DECIMAL,
+    why: "the bench imports putDecimalI32, which the seed's nish/bytes does not export",
+  },
+  {
     program: "tests/link/net_http3_server_refused_config/main.ts",
     file: "hkdf.ll",
     changelog: HKDF_ASCII_LABEL,
     why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it; the program landed on main beside that change, which declared hkdf.ll only for the programs it knew",
+  },
+  {
+    program: "tests/link/std_bytes_write_window_proved/main.ts",
+    file: "exit",
+    changelog: "prove setU32LE's window under the same guard getU32LE passes",
+    why: "a builtin toU32 argument no longer drops the b.length >= 4 fact setU32LE's window is proven by, so --deny-panics builds what the seed refuses",
+  },
+  {
+    program: "tests/cases/file_size_large.ts",
+    file: "file_size_large.ll",
+    changelog: "prove setU32LE's window under the same guard getU32LE passes",
+    why: "the toI64(4) in fileReadAt's position argument no longer drops buf's literal length, so the window check before the read is proven and goes",
+  },
+  {
+    program: "tests/link/net_serve_bytes_window/main.ts",
+    file: "exit",
+    changelog: "prove or remove the threads.ts and serve.ts sites left from WP80",
+    why: "a test program new in this change: Response.bytes is now a window contract, so a window the checker sees outside buf is refused with NL2828, where the seed's Response.bytes checks it at run time and builds the program",
   },
 ]
 

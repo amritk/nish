@@ -5,14 +5,21 @@
 //
 //   GET /baseline11?a=<n>&b=<n>  the decimal sum a + b as text/plain, read
 //                                with `HttpServerRequest.query`
+//   POST /baseline11?a=<n>&b=<n> the same sum, the body read whole by the
+//                                façade and not looked at: an upload, as
+//                                loadgen -B sends, that takes more than one
+//                                of the ring's receive buffers
 //   anything else                404, or 405 with its Allow
 //
-// Usage: server <port> <slots> <ring>. With <ring> 1 the listener is opened
+// Usage: server <port> <slots> <ring> [<minEvents> <maxWaitUs>]. With <ring> 1 the listener is opened
 // with `tcpListenFlags` flag 8 (`NET_LISTEN_RING`), so its connections live
 // in io_uring slots; with 0 it is opened with flag 0, on descriptors. It
 // prints `listening <port> rings <netRingState()>` once the server is built
 // (1 when the kernel took rings, 0 when it was not asked) and serves until it
-// is killed.
+// is killed. <minEvents> and <maxWaitUs>, 1 and 0 when left out, are
+// `HttpServerLimits.minEvents` and `maxWaitUs`: with both above their
+// defaults a turn on ring slots gathers up to <minEvents> readiness events
+// for at most <maxWaitUs> microseconds (`pollWaitBatchUs`).
 import { NET_LISTEN_RING, netRingState, tcpListenFlags } from "nish:net"
 import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-server"
 import { Http1Config } from "nish/net/http1-server"
@@ -78,15 +85,17 @@ const bytes = (text: string): u8[] => {
 
 export const main = (): i32 => {
   const argv: string[] = process.argv
-  if (argv.length < 4) {
-    console.log("usage: server <port> <slots> <ring 0|1>")
+  if (argv.length !== 4 && argv.length !== 6) {
+    console.log("usage: server <port> <slots> <ring 0|1> [<minEvents> <maxWaitUs>]")
     return 2
   }
   const port: i32 = argNumber(argv[1])
   const slots: i32 = argNumber(argv[2])
   const ring: boolean = argv[3] === "1"
-  if (port < 0 || slots < 0) {
-    console.log("usage: server <port> <slots> <ring 0|1>")
+  const minEvents: i32 = argv.length === 6 ? argNumber(argv[4]) : 1
+  const maxWaitUs: i32 = argv.length === 6 ? argNumber(argv[5]) : 0
+  if (port < 0 || slots < 0 || minEvents < 1 || minEvents > 65536 || maxWaitUs < 0 || maxWaitUs > 1000000) {
+    console.log("usage: server <port> <slots> <ring 0|1> [<minEvents> <maxWaitUs>]")
     return 2
   }
   const listener: i32 = tcpListenFlags("127.0.0.1", port, 4096, ring ? NET_LISTEN_RING : 0)
@@ -96,8 +105,11 @@ export const main = (): i32 => {
   }
   const router = new Router(new RouterLimits())
   const BASELINE: i32 = router.add("GET", "/baseline11")
+  const UPLOAD: i32 = router.add("POST", "/baseline11")
   const limits = new HttpServerLimits()
   limits.requests = REQUESTS
+  limits.minEvents = minEvents
+  limits.maxWaitUs = maxWaitUs
   const server = new HttpServer(limits, router)
   server.listenHttp1(listener, new Http1Config(), slots)
   console.log(`listening ${port} rings ${netRingState()}`)
@@ -108,7 +120,7 @@ export const main = (): i32 => {
     server.wait(WAIT_MS)
     while (server.ready()) {
       const r: HttpServerRequest = server.take()
-      if (r.route === BASELINE) {
+      if (r.route === BASELINE || r.route === UPLOAD) {
         const a: i32 = decimal(value, r.query("a", value))
         const b: i32 = decimal(value, r.query("b", value))
         server.send(r, 200, textPlain, body, 0, digits(a + b, body))

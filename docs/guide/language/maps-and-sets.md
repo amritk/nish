@@ -3,9 +3,18 @@
 `Map<K, V>` stores a value under each key and `Set<T>` keeps each value once.
 They behave as JavaScript's do: entries come back in the order they were
 inserted, and keys are compared as `===` compares them, except that every
-`NaN` is the same key. Both are always available, with no import, and their
-code in `std/collections.ts` keeps no panic site, so a program that uses them
-builds under the default. The full rules are in the reference under [`Map` and `Set`](../../reference/language/builtins.md#map-and-set).
+`NaN` is the same key. Both are always available, with no import, and a
+program that uses them builds under the default.
+
+A `string`, integer, `boolean` or enum key is hashed with a secret the program
+draws from the system's entropy source when it starts, before `main`, so
+another program cannot pick keys that collide. If the entropy source fails,
+the program prints `Map: the system's entropy source failed` and exits with
+status 1 before any of its code runs. `--emit-panics` lists this as a
+[`map-seed`](../../reference/language/semantics-decisions.md#panic-sites) site at the hash call in
+`std/collections.ts`, once for each key type that uses a secret, with
+`"allowed": true`, so `--deny-panics` accepts it. An `f64`, `f32` or class key
+uses no secret and has no site. The full rules are in the reference under [`Map` and `Set`](../../reference/language/builtins.md#map-and-set).
 
 ## Making and filling one
 

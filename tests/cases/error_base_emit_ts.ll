@@ -1,8 +1,10 @@
 %struct.ParseError = type { i8*, i8*, %struct.Error*, i32 }
 %struct.Error = type { i8*, i8*, %struct.Error* }
 %struct.FailureField = type { i8*, i8* }
+%struct.PublicFailure = type { i8*, i8* }
 %struct.PlainError = type { i8*, i8*, %struct.Error* }
 %struct.nish_result.i32.$ParseError = type { i1, i32, %struct.ParseError* }
+%struct.nish_array = type { i64, i64, i8* }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
 @.errname.ParseError = linkonce_odr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"ParseError\00" }, align 8

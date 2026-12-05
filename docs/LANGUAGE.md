@@ -277,7 +277,17 @@ Every other type is a pointer, 8 bytes and 8-aligned, to:
   out as clang lays out the same C struct. It is **passed and returned** as
   one `i64` when both payloads are scalars of at most 4 bytes, and as
   `{ i1, i32, i32 }`, the tag and one slot per arm, between two non-exported
-  functions of one module. In C, a `nish_result_<T>_<E>_word` by value, and a
+  functions of one module. One whose payloads are both scalars but too wide
+  for the word (an `i64`, `u64` or `f64` arm) is passed and returned as
+  `{ i1, i64, i64 }` between any two Nish functions, across modules and into
+  `std/` included, so it is never allocated in an arena; only a host boundary
+  keeps the pointer for it: a root-package export the build describes to a
+  host (`--emit-header`, `--emit-napi`, a wasm module's exports), every
+  function under `--no-strict-exports`, and a foreign function. A `std/`
+  export is never described, so it passes the arms in those builds too, and a
+  plain native build's exports pass them as well: only the listing
+  `--emit-header` writes (or `--no-strict-exports`) is the C contract for a
+  wide `Result`. In C, a `nish_result_<T>_<E>_word` by value, and a
   `struct nish_result_<T>_<E> *` otherwise.
 
 A function type, `(x: T) => U`, written inline on a parameter of a
@@ -1431,7 +1441,7 @@ still costs something against C and Rust, are in
 | `r.error` | `E`, only where it proved `isErr()` | `res_basic`; `reject_result_error_in_ok_arm` |
 | `r.orReturn()` | `T` when ok; otherwise `return Err(r.error)` from the enclosing function — Rust's `?` | `res_propagate`, `res_by_value_propagate`; `reject_result_propagate_plain`, `reject_result_propagate_error_type` |
 | `r.unwrapOr(d)` | `T` when ok, `d` otherwise | `res_unwrap` |
-| `r.expect(message)` | `T` when ok; otherwise `message` on stderr and exit 1, the same ending `panic` has | `res_unwrap`, `res_void` |
+| `r.expect(message)` | `T` when ok; otherwise `message: ` and the error on stderr, then one `caused by: ` line per further [cause](#the-error-base-and-failure), rendered as `errorText` renders a link, and exit 1, the same ending `panic` has. An error that is neither text nor an error object (`Result<T, i32>`) prints `message` alone, as `--emit-ts` does for every error. The printing allocates nothing, though a computed `message` is built before it; the walk stops at a visited link or after 64 with `(cause chain truncated)` | `res_unwrap`, `res_void`, `res_expect_chain` |
 | `r.context(code, message)`, `r.context(message)` | the same `Result` when ok; otherwise `Err` of a new [`Failure`](#the-error-base-and-failure) with `code` and `message` whose `cause` is the error, so the original is kept. `E` must be an [error type](#the-error-base-and-failure); the one-argument form's code is `FailureCode.Internal` | `res_context_string`, `res_context_enum`, `res_context_class`, `res_context_failure`, `res_context_code`, `res_context_ok` |
 
 There is deliberately no `unwrap()`: `expect(message)` says the same thing and
@@ -1672,8 +1682,28 @@ enum `E` matches a `Failure` whose code is one of `E`'s texts, and a
 there, so a code type TypeScript cannot see is told apart only natively
 (`tests/link/failure_find_cause_code_type`).
 
+**Rendering a chain.** Five more spellings write a chain out:
+
+| Spelling | Answers | Test |
+| --- | --- | --- |
+| `errorChain(e)` | a `string[]`, one line per link of `e`'s chain, `e` first: a `Failure` as `CODE: message (location)`, any other error as `name: message`, a `string` or string-enum error as its text | `err_chain_object`, `err_chain_text` |
+| `errorText(e)` | `errorChain(e)`'s lines joined, each after the first on its own line behind `caused by: ` | `err_chain_object` |
+| `f.toLogJson()` | one line of JSON: the head's `name`, `code`, `message`, `public`, `location`, `time` (ISO 8601, when stamped) and `context` (a repeated key an array), then a `cause` array of the links below it, a non-`Failure` link as its `name` and `message` | `failure_render_log_json` |
+| `f.toPublic()` | a `PublicFailure` holding the head's code and message when it was made public (`Failure.public`, `wrapPublic`), else `INTERNAL` and `An unexpected error occurred`; context, location and causes stay behind | `failure_render_public` |
+| `f.toPublicJson()` | `f.toPublic()` as `{"code":...,"message":...}` | `failure_render_public`, `tests/link/failure_render_json_quote` |
+
+The walk is `findCause`'s: it stops at a link it has already read and after
+64 links, and then ends with a `(cause chain truncated)` line, or
+`"truncated":true` after the JSON `cause` array (`err_chain_truncated`). In a
+rendered line each C0 control byte and DEL is written `\xHH`, so a message
+cannot start a line of its own; a backslash and every other byte are kept. The
+JSON forms quote as `JSON.stringify` does. `errorChain` and `errorText` take an
+error, a `string` or a string enum, inside a generic too; each spelling takes
+exactly its own arguments (NL2847, NL2831, `tests/link/failure_render_arity`).
+`PublicFailure` is a class a program may name and construct.
+
 A program does not import any of this. Naming `Error`, `Failure`,
-`FailureCode` or `FailureField`, or calling one of the spellings above, loads
+`FailureCode`, `FailureField` or `PublicFailure`, or calling one of the spellings above, loads
 the bodies from an internal standard module, `std/failure.ts`, which is
 compiled into each module that uses it; a program that names none of them
 loads nothing.
@@ -6916,13 +6946,19 @@ export const main = (): i32 => {
   `begin()`, `commit()` and `rollback()` are `exec` of `BEGIN`, `COMMIT` and
   `ROLLBACK`; pragmas, such as `journal_mode=WAL`, are SQL too. A binding is
   copied by SQLite, and `reset` keeps the bindings.
+- **`openDatabase(path, flags, vfs)` picks SQLite's VFS.** `vfs` is `""`
+  (the default, `unix`), `unix-excl`, `unix-dotfile` or `unix-none`; any other
+  name is `SQLITE_MISUSE`. `unix-excl` holds the file's lock from the first
+  statement until the program's last connection to it closes, keeps a WAL
+  database's index in memory rather than a `-shm` file, and makes any other
+  process that reads the file answer `SQLITE_BUSY`; the program's other
+  connections share the lock if they name `unix-excl` too. Under
+  `--profile wasi` it answers `SQLITE_IOERR_LOCK`
+  ([docs/sqlite-vfs.md](sqlite-vfs.md)).
 - **`OPEN_URI` reads the name as a `file:` URI**, so its parameters reach
-  SQLite: `file:app.db?vfs=unix-excl` opens the file on SQLite's `unix-excl`
-  VFS. That VFS holds the file's lock from the first statement until the
-  program's last connection to it closes, keeps a WAL database's index in memory rather than a
-  `-shm` file, and makes any other process that reads the file answer
-  `SQLITE_BUSY`. Under `--profile wasi` it answers `SQLITE_IOERR_LOCK`. An
-  unknown VFS name fails the open ([docs/sqlite-vfs.md](sqlite-vfs.md)).
+  SQLite: `file:app.db?vfs=unix-excl` opens the file on `unix-excl` too, and a
+  URI's `vfs=` wins over the argument. An unknown VFS name in a URI fails the
+  open.
 - **A handle is an `i32`** into tables the C adapter keeps per thread. `close`
   finalizes every statement the connection still has, and a handle used after
   `close` or `finalize` answers `SQLITE_MISUSE` rather than reaching freed
@@ -6991,6 +7027,61 @@ const swap = (p: Pair): Pair => ({ first: p.second, second: p.first });
   (`tests/cases/reject_struct_field_empty_array`). A value of the wrong type
   is `` Field `code` of `IoError` expects a value of type i32, got f64 ``
   (`reject_struct_field_f64`).
+- An **optional class field with a default**, `unit?: string = "day"`,
+  may be left out of an object literal, which then stores the default; a
+  field set by name or copied by a spread keeps the value it was given
+  (`tests/cases/obj_lit_field_default`). It is how an options bag such as
+  Temporal's `{ largestUnit: "year" }` has a fixed layout and is still
+  written with only the options a caller sets. The field keeps its slot and
+  its type — the `?` adds no `undefined` — and `new` stores the same default
+  a literal does. The default is a literal of the field's type — a number
+  (a `-` before one included), a string, a template with no substitution,
+  `true`, `false` or `null` — so every literal that leaves the field out
+  stores the same constant; anything else, `[]`, `new Map()`, a call or a
+  name, is
+  `` Field `items` of class `Opts`: an optional field's default must be a literal (a number, a string, a boolean or `null`), which every object literal that leaves the field out stores ``
+  (NL2849; `reject_class_optional_default_array`,
+  `reject_class_optional_default_call`,
+  `tests/link/class_optional_default_not_literal`), and a literal of another
+  type is refused as any field initializer's is
+  (`reject_class_optional_default_type`). A `?` field needs the default — a
+  bare `unit?: string`, and a `?` on an interface field, are still
+  `cannot be optional (every field has a fixed slot)` — and a field without
+  `?` is still missing when left out, initializer or not
+  (`reject_class_optional_default_required`, `reject_class_literal_default`).
+  This is where Nish and TypeScript part: `tsc --strict` reads the source's
+  field as `T | undefined` (TS18048 on `o.step * 2`), Nish as `T`.
+  `--emit-ts` keeps the `?`, so its output reads the field as `tsc` does,
+  and writes each literal with the defaults it left out after its last
+  entry, before any comma or comment that follows it, so a field Node reads
+  holds the default, not `undefined`. Source meant to check under
+  `tsc --strict` writes each such read `o.step!`, which tells `tsc` what
+  Nish already knows and emits nothing (the next rule); the older
+  spelling, `// @ts-expect-error` on the line before, is ignored by Nish
+  and still accepted (`obj_lit_field_default` in the emit-ts corpus, which
+  `tsc --strict` checks, holds each directive to a real error).
+- A **non-null assertion** `e!` is accepted only on a read Nish already
+  types as never null: in this release, a read of a class's optional field
+  with a default, `o.unit!`, through `.` with no `?.` anywhere in the
+  chain, with or without
+  parentheses around the read (`(o.unit)!`). The `!` changes nothing: the
+  value, its type and the IR are the read's without it
+  (`tests/cases/obj_lit_field_default_bang`, whose `tests/run.js` check
+  compiles the source with every `!` removed and compares the IR). It is
+  there for `tsc --strict`, which reads such a field as `T | undefined`, and
+  `--emit-ts` keeps it. Anywhere else the assertion would claim what the
+  checker cannot prove, so a `!` after a required field, a nullable field,
+  a local, any link of an optional chain (`o?.inner.unit!`), a module
+  constant's initialiser or a destructuring's right-hand side is
+  `` a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove ``
+  (NL2850; `reject_bang_required_field`, `reject_bang_nullable_field`,
+  `reject_bang_local`, `reject_bang_optional_chain`,
+  `reject_bang_chain_later_link`, `reject_bang_constant`,
+  `reject_bang_destructure`, `tests/link/bang_unproved`): narrow a nullable value with `=== null`
+  instead. A `!` after the expression is the assertion only on the same
+  line — on the next line it is the prefix `!` of a new statement — and an
+  asserted read cannot be assigned to (`o.unit! = "x"` is
+  `Only simple variables can be assigned`).
 - A **nullable context** gives an object literal the struct inside it:
   wherever one of the contexts above expects `E | null` — a declared local,
   a `return`, an arrow's concise body, a ternary arm whose other arm is
@@ -8706,9 +8797,11 @@ A pattern over `await` is refused with ``A pattern may destructure an `await` on
 ### Expression statements
 
 Any expression may be a statement; its value is discarded *(CLI only)*.
-`console.log(...)`, `process.exit(...)`, `writeFileSync(...)` and
-`appendFileSync(...)` return `void` and may appear *only* as statements
-(`can only be used as a statement`, `tests/cases/reject_console_log_as_value`).
+`console.log(...)` and `process.exit(...)` return `void` and may appear
+*only* as statements (`can only be used as a statement`,
+`tests/cases/reject_console_log_as_value`). `writeFileSync(...)` and
+`appendFileSync(...)` answer a `Result<void, i32>`, which may not be
+discarded ([Result and error handling](#result-and-error-handling)): handle it or pass it on with `.orReturn()`.
 
 ### `return`
 
@@ -9612,8 +9705,10 @@ path or resize the array, and a path fact ends at:
     `push` or `pop` the array or store a new value in the field, and a `pop`
     through a second holder of the same array is a call too
     (`arr_path_callee_pop`, `arr_path_callee_string`, `arr_path_alias_shrink`).
-    `charCodeAt` and the builtin `toI32` call nothing, as they do for a
-    local; what else a call may do is its summary, below.
+    `charCodeAt` and the builtin `toI32`, `toI64`, `toU32` and `toU64` call
+    nothing, as they do for a local (`std_bytes_write_window_proved`: a
+    `toU32` argument keeps the length its window is proven by); what else a
+    call may do is its summary, below.
 
 A path is never built through a link whose **declared** type is nullable —
 the root's included — whatever a guard narrowed it to, and neither is one
@@ -9941,10 +10036,10 @@ and `io_nish_import_global` and comparing the two bodies.
 `netLocalPort`, `tcpListen`, `tcpListenFlags`, `tcpAccept`, `netRead`,
 `netWrite`, `netWrite2`, `netShutdown`, `netClose`, `netMss`,
 `netSetOption` and its option ids `NET_TCP_NODELAY`, `NET_TCP_QUICKACK`,
-`NET_SO_KEEPALIVE`, `NET_SO_SNDBUF`, `NET_SO_RCVBUF`, `tcpConnect`,
+`NET_SO_KEEPALIVE`, `NET_SO_SNDBUF`, `NET_SO_RCVBUF`, `NET_RING_RESERVE`, `tcpConnect`,
 `connectResult`, `udpBind`, `udpSendTo`, `udpRecvFrom`, `pollCreate`,
 `pollAdd`, `pollModify`, `pollRemove`, `pollWait`, `pollWaitBatch`,
-`unixListen`, `unixListenMode`, `unixConnect`, `unixAccept`, `unixSocketPair`, `sendFd`,
+`pollWaitBatchUs`, `unixListen`, `unixListenMode`, `unixConnect`, `unixAccept`, `unixSocketPair`, `sendFd`,
 `recvFd`, `peerCredentials`, `netRingState` and the constants
 `NET_UNIX_UNLINK_STALE`, `NET_UNIX_STREAM`, `NET_UNIX_SEQPACKET`,
 `NET_LISTEN_RING`, `NET_LISTEN_RING_WIDE`, `NET_LISTEN_RING_SPREAD`. Each is a global too
@@ -10263,8 +10358,9 @@ that imports `nish/temporal`.
 **What is outside the subset is refused, naming the spelling it has**
 (NL2830). That is:
 
-- an options argument, `d.until(e, { largestUnit: "month" })`;
-- a property bag, `Temporal.PlainDate.from({ year: 2024, month: 2, day: 29 })`
+- an argument past the ones a method declares, `d.until(e, {}, 1)`, and an
+  options argument to `from`;
+- a property bag where a value is taken, `Temporal.PlainDate.from({ year: 2024, month: 2, day: 29 })`
   or `d.add({ days: 1 })`;
 - a string where Temporal would parse one, `d.add("P1D")` or
   `d.until("2024-03-01")`;
@@ -10273,9 +10369,16 @@ that imports `nish/temporal`.
 - `new Temporal.Instant(...)`, whose argument is a `bigint`;
 - `Temporal` used as a value, `const T = Temporal`.
 
-Each method takes Temporal's defaults: `until` and `since` answer in days for
-a date or a date-time, hours for a time and seconds for an instant, and `add`
-constrains a day past a month's end.
+**An options bag is an object literal.** `until`, `since`, `round`,
+`Duration`'s `total` and `with` take Temporal's options as `nish/temporal`'s
+options classes (`DifferenceOptions`, `RoundOptions`, `TotalOptions`,
+`AssignOptions`, and `PlainDateLike`, `PlainTimeLike` and
+`PlainDateTimeLike` for `with`'s fields), whose fields are optional with a
+default (see "Interfaces and object literals"), so `d.until(e, { largestUnit: "month" })`
+names only the options it changes. Left out, each method takes Temporal's
+defaults: `until` and `since` answer in days for a date or a date-time, hours
+for a time and seconds for an instant, and `add` and `with` constrain a day
+past a month's end. A unit, mode or increment Temporal refuses panics.
 
 **A failure is a panic.** Where Temporal throws a `RangeError`, a value out of
 range, a string `from` cannot parse, a duration with mixed signs, the program
@@ -10285,8 +10388,9 @@ panics with a message that starts `RangeError:`. `nish/temporal`'s
 
 - *Lowering:* an ordinary call of `nish/temporal`'s function or constructor.
 - *Tests:* `tests/link/temporal_global` and its emit-ts twin
-  `tests/differential/corpus/temporal_global.ts`; the negatives
-  `tests/link/temporal_global_options`,
+  `tests/differential/corpus/temporal_global.ts`,
+  `tests/link/temporal_global_until_options`; the negatives
+  `tests/link/temporal_global_options`, `temporal_global_until_extra`,
   `temporal_global_method_bag`, `temporal_global_method_string`,
   `temporal_global_outside`, `temporal_global_new_instant`.
 
@@ -11734,11 +11838,11 @@ Reference: [`nish:fs`](reference/nish-fs.md).
 
 | Function | Takes | Gives | Effect |
 | --- | --- | --- | --- |
-| `readFileSync` | `string` | `string` | write |
+| `readFileSync` | `string` | `Result<string, i32>` | write |
 | `readFileSyncOrNull` | `string` | `string \| null` | write |
 | `readFileBytesSync` | `string` | `u8[] \| null` | write |
-| `writeFileSync` | `string, string` | `void` | write |
-| `appendFileSync` | `string, string` | `void` | write |
+| `writeFileSync` | `string, string` | `Result<void, i32>` | write |
+| `appendFileSync` | `string, string` | `Result<void, i32>` | write |
 | `writeFileBytesSync` | `string, readonly u8[]` | `i32` | write |
 | `renameSync` | `string, string` | `i32` | write |
 | `unlinkSync` | `string` | `i32` | write |
@@ -11750,23 +11854,36 @@ Reference: [`nish:fs`](reference/nish-fs.md).
 | `fileSize` | `i32` | `i64` | write |
 | `fileClose` | `i32` | `i32` | write |
 
-**`readFileSync(path: string): string`** reads the whole file as one arena
-string. A failure prints `nish: cannot read <path>` to stderr and exits 1.
+**`readFileSync(path: string): Result<string, i32>`** reads the whole file
+as one arena string, or answers `Err` of the positive errno of the read that
+failed: `2` (ENOENT) for a missing path, `13` (EACCES), `20` (ENOTDIR), `21`
+(EISDIR) for a directory, `27` (EFBIG) for a file longer than 2^31 - 1 bytes.
+It never exits or panics on an I/O error (only running out of memory for the
+string ends the program), and a result the program drops is refused, as any
+`Result` is: the program handles the failure, or passes it on with
+`.orReturn()`. The errno is the target's own number, so a WASI build answers
+WASI's numbering (ENOENT is 44 there). Under Node and `--emit-ts` the answer
+is a Nish `Result` too, where Node's own call returns the string or throws.
+Node's longest string is shorter than native's (about 512 MiB, its
+`ERR_STRING_TOO_LONG`), so under Node a file between that and 2^31 - 1 bytes
+answers `Err(27)` where a native build reads it.
 
-- *Tests:* `io_files`; `reject_readfile_number`
-  (`` `readFileSync` expects an argument of type string, got i32 ``).
+- *Tests:* `io_files`, `panics_io_exit`, `rt_sec_read_cap`;
+  `reject_readfile_number`
+  (`` `readFileSync` expects an argument of type string, got i32 ``),
+  `reject_read_result_discarded`.
 
 **`readFileSyncOrNull(path: string): string | null`** is the same read,
-with `null` where the other exits (WP14 B3): `null` for exactly the set of
-paths `readFileSync` prints `nish: cannot read <path>` for, a **directory**
-included. The result is narrowed with `if (text !== null)` like any other
+with `null` where the other answers `Err` (WP14 B3): `null` for exactly the
+set of paths `readFileSync` answers an `Err` for, a **directory** included.
+It is deprecated in favour of `readFileSync`, whose `Err` carries the errno. The result is narrowed with `if (text !== null)` like any other
 nullable.
 
 - *Tests:* `io_streams`; `reject_readfile_or_null_unchecked`.
 
 **`readFileBytesSync(path: string): u8[] | null`** answers the file's
 **bytes**, as they are on disk, or `null` for exactly the paths
-`readFileSyncOrNull` answers `null` for; there is no exiting twin. The
+`readFileSyncOrNull` answers `null` for. The
 result is an ordinary arena `u8[]` with `length === capacity`, narrowed with
 `if (b !== null)`. A `wasm32` build has no `readFileBytesSync`, as it has no
 `readFileSync`. The TypeScript reading is class A (WP34 N2).
@@ -11775,24 +11892,25 @@ result is an ordinary arena `u8[]` with `length === capacity`, narrowed with
   `reject_bytes_read_unchecked`, `reject_bytes_read_arity` (NL2061),
   `reject_bytes_read_type` (NL2268).
 
-**`writeFileSync(path: string, data: string): void`** creates or truncates
-the file (`0644`) and writes; it is used in statement position. A symbolic
-link as the last component of `path` is refused
-(`nish: cannot write <path>`), where Node follows it.
+**`writeFileSync(path: string, data: string): Result<void, i32>`** creates
+or truncates the file (`0644`) and writes, answering `Ok()` or `Err` of the
+positive errno: `2` (ENOENT) for a missing directory, `13` (EACCES), `21`
+(EISDIR). A symbolic link as the last component of `path` is refused with
+`Err(40)` (ELOOP), where Node follows it. It never exits or panics on an
+I/O error, and a dropped result is refused, as for `readFileSync`.
 
-- *Tests:* `io_files`.
+- *Tests:* `io_files`, `panics_io_exit`; `reject_write_result_discarded`.
 
-**`appendFileSync(path: string, data: string): void`** creates or appends
-and writes; it is used in statement position. A symbolic link as the last
-component is refused, as for `writeFileSync`.
+**`appendFileSync(path: string, data: string): Result<void, i32>`** creates
+or appends and writes, answering as `writeFileSync` does. A symbolic link as
+the last component is refused, as for `writeFileSync`.
 
-- *Tests:* `io_files`.
+- *Tests:* `io_files`; `reject_append_result_discarded`.
 
 **`writeFileBytesSync(path: string, bytes: readonly u8[]): i32`** creates or
 truncates the file (`0644`) and writes the array's bytes as they are. A
-symbolic link as the last component is refused (`-40` ELOOP). Where
-`writeFileSync` exits, this **answers** `bytes.length` or a negative errno,
-never a panic.
+symbolic link as the last component is refused (`-40` ELOOP). It
+**answers** `bytes.length` or a negative errno, never a panic.
 
 - *Tests:* `io_write_file_bytes`, `io_write_bytes`;
   `reject_write_file_bytes_arity`, `reject_write_file_bytes_type` (NL2268),
@@ -11945,8 +12063,8 @@ Paths are relative to the working directory. `readFileSync`,
 `readFileSyncOrNull` and `readFileBytesSync` treat a file longer than
 2^31 − 1 bytes as one they cannot read, in both number modes, which matches
 Node. Every path, name and argument a builtin hands the OS that holds a NUL
-byte is refused as a missing path is — `null`, `false`, `-1` or
-`cannot …`, whichever that builtin answers — where Node refuses it by
+byte is refused as a missing path is — `null`, `false`, `-1`, `cannot …`
+or `Err` of ENOENT, whichever that builtin answers — where Node refuses it by
 throwing ([docs/security/runtime.md](security/runtime.md), RT-1, RT-3, RT-4). These are globals, not
 `import { readFileSync } from "fs"` (bare imports are rejected), and so are
 `write`, `writeError` and `panic` above. A user function of the same name
@@ -12767,7 +12885,7 @@ process's io_uring rings, not a descriptor, so a process holds connections
 past its `RLIMIT_NOFILE`. Its `peer` is written as zeros.
 
 - `netRead`, `netWrite`, `netWrite2`, `netClose`, `netLocalPort`,
-  `pollAdd`, `pollModify`, `pollRemove`, `pollWait` and `pollWaitBatch` take a slot handle as
+  `pollAdd`, `pollModify`, `pollRemove`, `pollWait`, `pollWaitBatch` and `pollWaitBatchUs` take a slot handle as
   they take a descriptor, with the same readiness contract: `-11` until
   `pollWait` reports it, then progress. A slot is in one loop at a time: a
   `pollAdd` to a second loop answers `-17` until the first loop removes it
@@ -12837,7 +12955,7 @@ when that moved the arena no further than one message did).
 
 #### Socket options
 
-`netSetOption`'s `option` is one of five ids `nish:net` exports, each an `i32`
+`netSetOption`'s `option` is one of six ids `nish:net` exports, each an `i32`
 and each a global too. They are the runtime's own numbers, not the kernel's,
 so a program reads the same on Linux and Darwin, and the runtime maps each to
 its level and name; there is no raw passthrough, because a level, a name and a
@@ -12850,6 +12968,33 @@ length the program spells is an untyped call into the kernel.
 | `NET_SO_KEEPALIVE` | `3` | `SOL_SOCKET`, `SO_KEEPALIVE` | `1` probes an idle connection |
 | `NET_SO_SNDBUF` | `4` | `SOL_SOCKET`, `SO_SNDBUF` | bytes; Linux doubles the value it stores |
 | `NET_SO_RCVBUF` | `5` | `SOL_SOCKET`, `SO_RCVBUF` | bytes; Linux doubles the value it stores |
+| `NET_RING_RESERVE` | `6` | a `NET_LISTEN_RING` listener's ring set, not a socket option; answered in this order: **`-95`** for a connection's slot handle (**`-9`** once closed) whatever the value, **`-22`** for a negative value, **`-95`** for any other descriptor that is not a ring listener and on Darwin | connections: the set makes `ceil(value / slots)` rings now, their buffers and slot records written; **`-28`** past the set's most rings, with none made; a failure part way keeps the rings made |
+
+A ring set makes its rings as connections arrive: the first at `listen`, and
+the next when the one taking accepts is full. Each ring maps its submission and
+completion queues, registers a file table of one entry a slot and allocates a
+receive buffer pool, so a server that grows through a burst allocates and
+faults in pages exactly when it is busiest. `NET_RING_RESERVE` moves that to
+startup: called once on the listener, before the first accept, it makes the
+rings `value` connections need and writes their pages, and the set fills them
+in order. A ring reserved and not yet used costs a wait nothing, since a wait
+visits only the rings in use. What it costs is memory, held from the call on:
+about 2.3 MiB a ring at 1,024 slots and 4.1 MiB at 16,384, which is 2 MiB of
+receive buffers (1,024 of 2 KiB), about 200 KiB of queues and about 120 bytes
+a slot (the kernel's file table entry, the ring's slot record and the
+connection record). A ring's slots are `RLIMIT_NOFILE`, up to 16,384, or
+65,536 with `NET_LISTEN_RING_WIDE`, and a set holds at most 64 narrow rings or
+16 wide ones; `-28` past that makes none. A reserve that fails part way (a
+ring or table there is no memory for, `-12`, the descriptor limit, `-24`, or
+under `--sandbox` the rings the sandbox made before the program ran running
+out, `-28`) keeps the rings it made, and the set uses them as it would have.
+The descriptor is tested before the count: a connection's slot handle answers
+`-95`, or `-9` once closed, whatever the value; then a negative value answers
+`-22`, on a plain listener too; then any other descriptor that is not a ring
+listener answers `-95`. Without the call, nothing is
+reserved. Its `-95` is the answer a
+program takes as "serve anyway": a kernel that refuses rings serves the
+listener on descriptors, where there is nothing to reserve (`net_ring_reserve`).
 
 An id is read as a value, as `platform` is: it folds to its number in the IR,
 cannot be assigned, and is not a [module constant](#module-constants), so a
@@ -13016,6 +13161,7 @@ by `tcpAccept` on a datagram socket instead, above.
 | `pollRemove` | `i32, i32` | `i32` | write |
 | `pollWait` | `i32, i32[], i32` | `i32` | write |
 | `pollWaitBatch` | `i32, i32[], i32, i32, i32` | `i32` | write |
+| `pollWaitBatchUs` | `i32, i32[], i32, i32, i32` | `i32` | write |
 
 **`pollCreate(): i32`** answers a loop: a descriptor, close-on-exec, that
 watches others.
@@ -13070,27 +13216,56 @@ batches. It writes and answers as `pollWait` does.
   next. A loop whose only descriptor is `signalFd()` hears the signal as
   soon as it arrives (below); where it does not (another descriptor in the
   loop, or a `signalFd()` already closed), the signal too waits up to `maxWaitMs`.
-- The second wait checks `minEvents` once per slice of `maxWaitMs / 8`,
-  rounded up, so a batch may end **up to one slice after** `minEvents`
-  became ready, and within about a millisecond of `maxWaitMs`.
+- The second wait sleeps in the ring itself and wakes **as soon as the
+  ring holds as many completions as pairs are still missing**, or at the
+  end of a step: a slice of `maxWaitMs / 8`, rounded up, or 10 ms where that
+  is longer, cut to what is left of the window. A completion is not always a
+  pair (a send's completion is none), so a step can end short of
+  `minEvents`; the next step waits for what is still missing. The batch
+  ends within a step of `maxWaitMs`.
+- On a loop that watches `signalFd()`, on a listener whose accepting is
+  backing off, and on one grown past its first ring, a step is at most
+  10 ms (1 ms past the first ring), so the signal ends the batch within one.
 - A `minEvents` of 1 or less, a `maxWaitMs` of 0 or less, a loop with no
   live ring listener or with two of them, and Darwin, answer exactly as
   `pollWait` does. A `ready` shorter than 2 answers `-22`.
-- *Lowering:* `nish_poll_wait_batch`; not `willreturn`. The second wait is
-  at most eight `poll(2)` sleeps, one per slice, plus one for each signal
-  handler that interrupts a slice, on `signalFd()` when the
-  loop waits directly and on nothing otherwise, each followed by one pump of
-  the ring and one collect, so a window costs at most eight pumps (plus
-  one per interrupting signal) however its completions trickle in.
+- *Lowering:* `nish_poll_wait_batch`; not `willreturn`. Each step is one
+  `io_uring_enter` with a `min_complete` of the pairs still missing (at
+  most the completion queue's size) and a timeout to the nanosecond, then
+  one pump of the ring and one collect, so a window that fills costs as
+  many enters as its completions take to arrive in groups of the missing
+  count, and one that does not fill costs at most eight, plus one for each
+  signal that interrupts a step. A kernel before 5.11 (no timed enter), or
+  a step the ring cannot take, sleeps that step in `poll(2)` instead, in
+  whole milliseconds, on `signalFd()` when the loop waits directly and on
+  nothing otherwise.
 - *Tests:* `net_poll_batch`, `link/net_ring_batch`;
   `reject_net_poll_batch_readonly`, `reject_net_poll_batch_arity`,
   `reject_net_poll_batch_wasm`, `reject_net_poll_batch_wasi`.
 
+**`pollWaitBatchUs(loop: i32, ready: i32[], timeoutMs: i32, minEvents: i32,
+maxWaitUs: i32): i32`** is `pollWaitBatch` with the second wait's window in
+**microseconds**, so a server can gather a batch for a fraction of a
+millisecond: under load a window of 100 to 500 µs fills or nearly fills,
+and the latency it adds stays under the network's own. Everything else is
+`pollWaitBatch`'s: the first wait, the steps, the signal and the cases that
+answer as `pollWait` does (a `maxWaitUs` of 0 or less among them).
+
+- A window shorter than 10 ms is one enter unless completions end it
+  early. Where a step falls back to `poll(2)`, it sleeps a whole
+  millisecond, so the window is then at least that.
+- *Lowering:* `nish_poll_wait_batch_us`; not `willreturn`.
+  `pollWaitBatch(l, r, t, m, w)` is `pollWaitBatchUs(l, r, t, m, w * 1000)`
+  for a `w` up to 2,147,483.
+- *Tests:* `net_poll_batch_us`, `link/net_ring_batch`;
+  `reject_net_poll_batch_us_readonly`, `reject_net_poll_batch_us_arity`,
+  `reject_net_poll_batch_us_wasm`, `reject_net_poll_batch_us_wasi`.
+
 **A ring loop sleeps on its ring.** On Linux, a loop whose only sources are
 the slots of one `NET_LISTEN_RING` listener, plus at most `signalFd()`
 watched for reading, sleeps in `io_uring_enter` on that listener's ring
-rather than on an eventfd in its epoll set, for `pollWait` and
-`pollWaitBatch` alike; `signalFd()` is then watched by a poll in the ring.
+rather than on an eventfd in its epoll set, for `pollWait`,
+`pollWaitBatch` and `pollWaitBatchUs` alike; `signalFd()` is then watched by a poll in the ring.
 Nothing a program sees changes but the cost of a wait. A kernel before 5.11,
 a listener that has grown past its first ring, a second listener, any other
 descriptor in the loop, `signalFd()` beside a ring a `--sandbox` filter
@@ -14087,7 +14262,7 @@ whole.
   loop-idiom pass makes a `memset` of that loop by itself when the value is a
   repeated byte, zero above all, which `tests/run.js` checks on
   `bytes_fill_zero`.
-- **Both are statements**, as `writeFileSync` is: `` `set` returns void and
+- **Both are statements**, as `console.log` is: `` `set` returns void and
   can only be used as a statement `` (`reject_bytes_set_value`,
   `reject_bytes_fill_value_position`). `set` answers
   `undefined` in JavaScript and `fill` answers the array the program already
@@ -14348,7 +14523,7 @@ const tally = (rows: string[]): i32 => {
   | stored into an element, `xs[i] = v` | likewise | NL2420 | `reject_using_arena_element` |
   | stored into memory any other way: handed to a callee that keeps it, held by an object or array literal | always: the escape analysis stops following a stored value | NL2421 | `reject_using_arena_stored` |
   | `push` onto an array | the array is not a `const` the block binds to a fresh array, whatever is pushed: a `push` moves the array's storage into the arena | NL2422 | `reject_using_arena_push` |
-  | `return v`, `r.orReturn()` | `v` is not older than the block; `orReturn()` unless the function returns a `Result` packed into a register, whose payloads are numbers | NL2423 | `reject_using_arena_return`, `reject_using_arena_or_return`, `reject_using_arena_declarator_or_return` |
+  | `return v`, `r.orReturn()` | `v` is not older than the block; `orReturn()` unless the function returns its `Result` by value: both payloads numbers, booleans or enums, and, for an `i64`, `u64` or `f64` payload, a function no host boundary exports | NL2423 | `reject_using_arena_return`, `reject_using_arena_or_return`, `reject_using_arena_declarator_or_return` |
   | a call to a function that stores an allocation into memory | always | NL2424 | `reject_using_arena_callee_stores` |
   | a call the analysis has no facts for | always; every callee has facts today | NL2425 | — |
   | `s.spawn(...)` on a scope declared outside the block | always: the task runs, and stores, when that scope joins, after the release | NL2427 | `reject_using_arena_spawn` |
@@ -16433,7 +16608,7 @@ by the caller.
     The hints are a `const` inside the loop when only the pass reads the value,
     or numbers kept across passes and the value built once after the loop
     (`tests/cases/perf_arena_pass_drop`). An `Ok(...)` or `Err(...)` inside
-    a loop is such an allocation unless its `Result` is passed by value, so a
+    a loop is such an allocation unless its `Result` fits the packed word, so a
     `let r` given a new one on every pass is reported, and so is one assigned
     over another inside the pass (NL9003). Reported whatever the local was
     declared holding and whatever the function returns, since the dropped
@@ -17123,15 +17298,53 @@ by the caller.
 
 A compiled program can stop with exit 1 in more places than the `panic` calls
 its author wrote: a bounds check the checker could not prove away, an integer
-division, a value entering a range, `r.expect`, a `readFileSync` of a file that
-is not there. Each such place is a **panic site**, and
+division, a value entering a range, `r.expect`, an allocation that runs out
+of memory. Each such place is a **panic site**, and
 `--emit-panics <file.json>` lists them all, per function, after the checker's
 whole-program proofs have run. A site is listed exactly where the emitter
 writes a check that can fail or calls into the runtime where it exits; it is
 `"proven": true` where a proof table lets the emitter leave the check out, and
 a function whose sites are all proven (or `oom`) has no panic path in its IR
 — `npm test` holds every golden in `tests/cases/` and `tests/link/` to that
-(`tests/panics-oracle.js`). The kinds:
+(`tests/panics-oracle.js`).
+
+Every kind the report can name, and whether the default rule allows it: an
+allowed site is listed with `"allowed": true`, never makes a function one that
+may panic, and is never refused under `--deny-panics`. A consumer of the report
+reads each site's `"allowed"` rather than keeping its own list of kinds, since
+a later release may add one (`tests/run.js` fails when this table and the
+checker disagree):
+
+| Kind | Allowed by default | Why |
+| --- | --- | --- |
+| `index` | no | a bounds check that can fail; a proof or a guard removes it |
+| `pop` | no | an empty-array check that can fail |
+| `slice` | no | a range check that can fail |
+| `divide` | no | a zero or `MIN / -1` divisor check that can fail |
+| `overflow` | no | a signed overflow check that can fail |
+| `range` | no | an `integer<Lo, Hi>` check that can fail |
+| `array-length` | no | a length check that can fail |
+| `panic` | no | the author's own `panic` call |
+| `expect` | no | `expect` on an `Err` |
+| `thread-stack` | no | the runtime exits when the system cannot give a task's thread its stack |
+| `async-poller` | no | the runtime exits when it cannot create the system's poller |
+| `async-wait` | no | the runtime exits when the poller's wait fails |
+| `map-seed` | yes | it fails closed at startup, before any of the program's code runs, so no caller has an error to answer |
+| `parallel-length` | no | a length check that can fail |
+| `spawn-slot` | no | a check that `at` is a slot of `dst`, which can fail |
+| `window` | no | a window guard that can fail |
+| `fault` | no | a fault guard that can fail |
+| `contract` | no | a caller contract that can fail |
+| `ffi-nul` | no | a check for a NUL byte inside the string, which can fail |
+| `ffi-null` | no | a `NULL` check that can fail |
+| `ffi-length` | no | a length check that can fail |
+| `region` | no | a handle check that can fail |
+| `call` | no | a call into a function that may panic |
+| `unchecked` | yes | the `nish:unsafe` import is the module's opt-in; nothing is checked |
+| `misuse` | yes, but not under `--deny-misuse` | the `nish:panic` import is the module's opt-in; `--deny-misuse` withdraws it |
+| `oom` | yes | every allocation can fail and no guard in the source prevents it |
+
+The kinds:
 
 **`index`**: `a[i]`, read or written, and `s.charCodeAt(i)`: `i` outside
 `[0, length)`; a `nish:simd` load or store whose lanes `i` to `i + N - 1`
@@ -17294,13 +17507,10 @@ integer, a `u32` under `--number-mode i32`)
 - *What proves it away:* nothing; `unwrapOr` and `orReturn` are not sites
   (`tests/cases/panics_expect`)
 
-**`io-exit`**: `readFileSync`, `writeFileSync` and `appendFileSync`, which
-exit inside the runtime on failure
-
-- *What proves it away:* nothing; `readFileSyncOrNull` is the twin that
-  answers `null` instead (`tests/cases/panics_io_exit`).
-  `crypto.getRandomValues` is not one: it answers a `Result`
-  (`tests/link/deny_panics_entropy`)
+There is no `io-exit` kind any more: `readFileSync`, `writeFileSync` and
+`appendFileSync` answer a `Result` carrying the errno, as
+`crypto.getRandomValues` does, so none of them is a site
+(`tests/cases/panics_io_exit`, `tests/link/deny_panics_entropy`).
 
 **`thread-stack`**: a `scopeWithStack(bytes)` call from `nish/threads`, whose
 scope's join exits inside the runtime when the system cannot give a task's
@@ -17330,12 +17540,23 @@ also an `async-wait` site, at the same place as its `async-poller` one
   with an error instead (`tests/link/panics_async_exits`,
   `tests/link/deny_panics_async`)
 
-**`map-seed`**: the `hashKey` call inside `std/collections.ts` for a `Map` or
-`Set` key the process's secret hashes: a `string`, an integer, a `boolean` or
-an enum. The secret is drawn from the system's entropy source before `main`,
-and a program whose source fails exits there. An `f64`, `f32` or class key
-hashes without it and is not a site. Every seeded key type shares the one
-call in `std/collections.ts`, so `tests/std-panics.json` counts it once
+**`map-seed`**: the `hashKey(key)` call in `probeTable` in
+`std/collections.ts`, listed once per `probeTable` instantiation whose key the
+process's secret hashes: a `string`, an integer, a `boolean` or an enum. An
+`f64`, `f32` or class key hashes without it, so `probeTable<f64>` has no site.
+There are two secrets, each 128 bits and filled from `getentropy` by a
+constructor the compiled module registers to run before `main`: the string
+key, `nish_hash_key`, which the runtime defines, and the integer key,
+`nish_int_hash_key`, which the module defines itself; a module fills only the
+one its key types need. When the entropy source fails, the constructor
+panics with `Map: the system's entropy source failed`: a native build writes
+it and a newline to stderr and exits with status 1 (the `--profile wasm`
+runtime hands it to the page's panic import, and a freestanding `wasm32`
+build traps), before `main` and before any of the program's code runs. The
+exit happens whether or not the program ever reaches the call: the
+constructor has no source position of its own, so the report attributes it to
+the call that needs the key. Every seeded key type shares that one call, so
+`tests/std-panics.json` counts it once
 
 - *What proves it away:* nothing, and nothing needs to: the program fails
   closed at startup, before any of its code runs, so no caller has an error to
@@ -17407,7 +17628,11 @@ call's is
   never proven (`window_kept_field`), and neither is one a statement or a
   later argument between the test and the call shortens or rebinds
   (`window_kept_pop`, `window_kept_alias_call`, `window_kept_later_argument`,
-  `window_kept_rebound`; `window_kept_control` is each with nothing between). The guard's `panic` stays listed
+  `window_kept_rebound`; `window_kept_control` is each with nothing between).
+  A builtin `toI32`, `toI64`, `toU32` or `toU64` argument does neither:
+  `setU32LE(b, 0, toU32(v))` behind `b.length >= 4` is proven
+  (`std_bytes_write_window_proved`; `std_bytes_write_window_unproven` keeps
+  offset 1 refused). The guard's `panic` stays listed
   at its own line; a call no longer reaches it, so the site at the call is the
   only one the caller answers for.
 
@@ -17662,7 +17887,9 @@ only a wrong program reaches
   `"proven"` for a check, `"obligation": true` for the unproven `panic` of a
   caller contract, window guard or fault guard (its callers must prove it; see
   [Panics the standard library keeps](#panics-the-standard-library-keeps)),
-  `"callee","via"` for `call` and `"allowed": true` for `oom`, `unchecked`, `map-seed` and `misuse` (not under `--deny-misuse`). Lines and
+  `"callee","via"` for `call` and `"allowed": true` for a kind the default
+  rule allows (the table above: `oom`, `unchecked`, `map-seed`, and `misuse`
+  when not under `--deny-misuse`). Lines and
   columns are 1-based, in the units a diagnostic uses. The `wrote <file>` line
   is on stderr, like the IR's. It is written once the program is checked: a
   program that does not compile writes none, and `--emit-checked` writes it

@@ -338,7 +338,7 @@ first ring listener reads it when it opens. Then `kill -USR1` the process and
 the loop's next `pollWait` prints one line a ring listener on stderr:
 
 ```log
-uring-stats signal port=8080 sends=3000 pool_new=497 pool_held=0 pool_cached=68 live=3000 slots=3072 enters=9120 windows=410 window_waits=820
+uring-stats signal port=8080 sends=3000 pool_new=497 pool_held=0 pool_cached=68 live=3000 slots=3072 enters=9120 windows=410 window_waits=820 nobufs=0 parked=0 parked_peak=0 parked_rearms=0 taskrun_stale=0
 ```
 
 `sends` counts the sends the rings have made, `pool_new` the send buffers
@@ -346,8 +346,17 @@ they have allocated, `pool_held` those queued on a connection now and
 `pool_cached` those kept for reuse; `live` is the open connections and
 `slots` the slots the rings hold. `enters` counts the
 `io_uring_enter` calls on the listener's rings, `windows` the
-`pollWaitBatch` calls that opened a batch window on it and `window_waits`
-the sleeps those windows took. Closing a ring listener prints its line
+`pollWaitBatch` and `pollWaitBatchUs` calls that opened a batch window on it and `window_waits`
+the sleeps those windows took. `nobufs` counts the receives that found
+every one of the ring's receive buffers lent out; each such connection waits
+its turn on a queue, `parked` is how many wait now over all the rings,
+`parked_peak` the longest any one ring's queue has been, and `parked_rearms`
+counts the turns given to waiting connections. Each wait wakes at most as many as the
+ring has buffers free, oldest first, so a burst of uploads past the buffers
+slows those connections down without losing or reordering a byte.
+`taskrun_stale` counts the times the kernel flagged a ring as having work
+for it and the ring found none; each such ring is looked at again within
+10 ms rather than on every wait. Closing a ring listener prints its line
 once more, marked `close`. The handler, once installed, stays for the rest
 of the process; after the last ring listener closes, `SIGUSR1` prints
 nothing. Without the variable the runtime installs no handler and `SIGUSR1`
@@ -477,7 +486,7 @@ an `Err` with the reason; for an index the route lacks, the request's
 `param` answers `HANDLER_ABSENT`, `paramDecimal` -1 and `paramIs` `false`.
 [Your first API server](api-server.md) walks through a whole one.
 
-### Taking events in batches: `pollWaitBatch`
+### Taking events in batches: `pollWaitBatch` and `pollWaitBatchUs`
 
 A busy ring server wakes once per event if its loop waits with `pollWait`:
 each wait answers the one connection that is ready, the program serves it,
@@ -512,19 +521,52 @@ export const main = (): i32 => {
 - `ready`'s length caps the batch. A `ready` of 8 answers at most 4 pairs
   whatever `minEvents` asks for.
 - `maxWaitMs` is what the batch costs in latency. The second wait sleeps
-  in at most eight slices of `maxWaitMs / 8`, rounded up (one more for
-  each signal that interrupts a slice), and takes what
-  the ring finished after each, so the batch can end up to one slice after
-  `minEvents` became ready. It watches no other descriptor, so any other
-  descriptor in the loop, `signalFd()` included, may be reported up to
-  `maxWaitMs` late. On a loop whose only other descriptor is `signalFd()`
-  a signal ends the batch at once, unless `signalFd()` was closed; then it
-  too waits up to `maxWaitMs`.
+  in the ring and wakes once the ring has finished as many operations as
+  pairs are still missing, so a batch that fills ends then, not at the
+  window's end. A send's completion counts too, so a wake can come short of
+  `minEvents`, and the wait goes on for the rest. A window that does not
+  fill is slept out in steps of `maxWaitMs / 8` or 10 ms, whichever is
+  longer, so at most eight.
+- The second wait watches no other descriptor, so any other descriptor in
+  the loop, `signalFd()` included, may be reported up to `maxWaitMs` late.
+  On a loop whose only other descriptor is `signalFd()`, a signal ends the
+  batch within 10 ms, unless `signalFd()` was closed; then it too waits up
+  to `maxWaitMs`.
 - With no ring listener, with a `minEvents` of 1 or a `maxWaitMs` of 0, and
   on macOS, it is `pollWait`.
 - The runtime fills a batch from at most 64 events, so a `minEvents` above
   64 waits as 64 does. A process with two or more open ring listeners does
   not batch: each call answers as `pollWait` would.
+
+A millisecond is long next to a request a server answers in tens of
+microseconds. `pollWaitBatchUs(loop, ready, timeoutMs, minEvents,
+maxWaitUs)` is the same call with the window in microseconds:
+
+<!-- nish:ok -->
+```ts
+import { NET_LISTEN_RING, netClose, pollAdd, pollCreate, pollWaitBatchUs, tcpListenFlags } from "nish:net";
+
+export const main = (): i32 => {
+  const listener = tcpListenFlags("127.0.0.1", 0, 1024, NET_LISTEN_RING);
+  if (listener < 0) {
+    return 1;
+  }
+  const loop = pollCreate();
+  pollAdd(loop, listener, 1, -1);
+  const ready: i32[] = new Array<i32>(64);
+  // Up to 100 ms for a first event, then up to 200 µs more for 32 of them.
+  const n = pollWaitBatchUs(loop, ready, 100, 32, 200);
+  console.log(n === 0 ? "idle" : `${n} ready`);
+  netClose(listener);
+  netClose(loop);
+  return 0;
+};
+```
+
+A window under 10 ms is one sleep in the ring unless the batch fills
+first. Pick one by load. A window that fills, or nearly fills, saves
+wakes and CPU. One that a light load does not fill costs a wake at its
+end, so it buys nothing. Measure before you set it (below).
 
 `HttpHandler` takes the same two numbers through its limits:
 `HandlerLimits.minEvents` (default 1) and `HandlerLimits.maxWaitMs` (default
@@ -544,10 +586,68 @@ run-to-run noise, and added about 2 ms to the median latency at both
 
 A loop that holds nothing but one ring listener's connections, and at most
 `signalFd()`, waits on the ring itself on Linux 5.11 and later, with either
-call, while the listener has not grown a second ring. With `signalFd()` in
+call, while the listener uses one ring (rings it reserved and has not
+filled yet do not count). With `signalFd()` in
 the loop it also needs a ring `--sandbox` does not restrict and a
 `signalFd()` the program has not closed. Otherwise the call waits as before;
 nothing about the answers changes, only the cost of the wait.
+
+<a id="reserving-rings-for-a-burst-net_ring_reserve"></a>
+
+### Reserving rings for a burst: `NET_RING_RESERVE`
+
+A ring listener makes its rings as connections arrive: the first when it
+opens, the next when the one taking connections is full. Each new ring maps
+its queues, registers its slots with the kernel and sets up a pool of receive
+buffers, so a server that grows through a burst asks for memory, and faults
+it in, at the moment it is busiest. `netSetOption(listener, NET_RING_RESERVE,
+n)` makes the rings `n` connections need at once, with their buffers and slot
+records written, and the burst then fills them in order:
+
+<!-- nish:ok -->
+```ts
+import { NET_LISTEN_RING, NET_RING_RESERVE, netClose, netSetOption, tcpListenFlags } from "nish:net";
+
+export const main = (): i32 => {
+  const listener = tcpListenFlags("127.0.0.1", 0, 1024, NET_LISTEN_RING);
+  if (listener < 0) {
+    return 1;
+  }
+  // Rings for 4,096 connections now, rather than as they arrive.
+  const reserved = netSetOption(listener, NET_RING_RESERVE, 4096);
+  console.log(reserved === 0 ? "reserved" : `no reserve (${reserved}); rings, if any, grow on demand`);
+  netClose(listener);
+  return 0;
+};
+```
+
+What a reserve costs is memory, from the call on, whether connections come
+or not. A ring is about 2.3 MiB once its pages are written at 1,024 slots and
+4.1 MiB at 16,384: 2 MiB of receive buffers, about 200 KiB of queues and
+about 120 bytes a slot. A ring has as many slots as the descriptor limit, up
+to 16,384, so a reserve of 10,000 under a `nofile` limit of 1,024 makes ten
+rings, about 23 MiB; under a limit of 16,384 it makes one, about 4.1 MiB.
+Rings reserved and not yet used cost the loop nothing: a wait visits only the
+rings in use. Without the call nothing is reserved, as before.
+
+- It answers `0`, or `-28` when `n` is more than the listener's rings can
+  hold (64 rings, or 16 with `NET_LISTEN_RING_WIDE`), and then makes none.
+- Under `--sandbox` the rings come from those the sandbox made before the
+  program started; a reserve past them answers `-28` and keeps the rings it
+  took. A ring or table there is no memory for answers `-12`, and the
+  descriptor limit `-24`; the rings made before it stay, used as
+  connections arrive.
+- The socket is checked before `n`: a connection's own handle answers `-95`
+  (`-9` once closed) whatever `n` is. Then a negative `n` is `-22`, on any
+  other socket.
+- Then any other socket that is not a ring listener answers `-95`: a listener
+  without the flag, one the kernel refused rings for and serves on
+  descriptors, and on macOS. Take `-95` as "serve anyway"; there is nothing
+  to reserve.
+
+Reserve once, before the first accept, for the burst the server expects to
+take at once, not for every connection it will ever hold: rings past the
+reserve are still made as before.
 
 Rings are off by default. What one ring process costs against five processes
 on descriptors, with an SQLite lookup per request, is measured in
@@ -556,7 +656,7 @@ on descriptors, with an SQLite lookup per request, is measured in
 ## Socket options: `netSetOption`
 
 `netSetOption(fd, option, value)` sets one option on a socket. The option is
-one of five ids `nish:net` exports, and any other number answers `-22`:
+one of six ids `nish:net` exports, and any other number answers `-22`:
 
 | Option | `value` |
 | --- | --- |
@@ -565,6 +665,7 @@ one of five ids `nish:net` exports, and any other number answers `-22`:
 | `NET_SO_KEEPALIVE` | `1` probes a connection that has gone quiet |
 | `NET_SO_SNDBUF` | the send buffer, in bytes (Linux stores twice the value) |
 | `NET_SO_RCVBUF` | the receive buffer, in bytes (Linux stores twice the value) |
+| `NET_RING_RESERVE` | connections to make a ring listener's rings for now ([above](#reserving-rings-for-a-burst-net_ring_reserve)); `-95` on a connection whatever the value, then `-22` for a negative value, then `-95` on any other socket |
 
 It answers `0`, or a negative error: `-9` for a closed descriptor, `-88` for
 one that is not a socket.

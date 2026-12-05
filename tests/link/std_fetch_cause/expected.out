@@ -1,0 +1,4 @@
+fetch: true true
+fault: true not an absolute http or https URL: ftp://127.0.0.1/file
+FetchError: url: not an absolute http or https URL: ftp://127.0.0.1/file
+HttpClientFault: not an absolute http or https URL: ftp://127.0.0.1/file

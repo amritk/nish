@@ -20,7 +20,7 @@ The success value.
 
 <scalar-card title="append​File​Sync" icon="phosphor/regular/function" href="#appendfilesync">
 
-`data` added at the end of the file, created at 0644 when missing; statement position.
+`data` added at the end of the file, created at 0644 when missing.
 
 </scalar-card>
 
@@ -69,6 +69,18 @@ All-ones of the operands' type when `a === b`, zero otherwise, without a branch;
 <scalar-card title="ct​Select" icon="phosphor/regular/function" href="#ctselect">
 
 `(a & mask) | (b & ~mask)` with the mask hidden from the optimiser, so it is never turned into a branch: `a` for an all-ones mask, `b` for zero.
+
+</scalar-card>
+
+<scalar-card title="error​Chain" icon="phosphor/regular/function" href="#errorchain">
+
+`e`'s cause chain, one rendered line per link, head first: a `Failure` as `CODE: message (location)`, any other error as `name: message`, a string or an enum error as its text.
+
+</scalar-card>
+
+<scalar-card title="error​Text" icon="phosphor/regular/function" href="#errortext">
+
+`errorChain(e)` as one text: the head's line, then `caused by: ` and each link's line, one per line.
 
 </scalar-card>
 
@@ -312,6 +324,12 @@ Wait as `pollWait` does, up to `timeoutMs` for the first event, and then up to `
 
 </scalar-card>
 
+<scalar-card title="poll​Wait​Batch​Us" icon="phosphor/regular/function" href="#pollwaitbatchus">
+
+`pollWaitBatch` with the batch's window in microseconds, for a server whose requests take microseconds and whose batch bound must not cost a millisecond of latency.
+
+</scalar-card>
+
 <scalar-card title="read​CString" icon="phosphor/regular/function" href="#readcstring">
 
 The `NUL`-terminated bytes at `p`, copied into a new string of the program's own: undefined behaviour unless `p` is a live C string, since nothing proves the bytes end (a dangling or freed pointer, or a buffer with no `NUL`).
@@ -326,13 +344,13 @@ The file's bytes as they are on disk — nothing assumes UTF-8, so a zero byte, 
 
 <scalar-card title="read​File​Sync" icon="phosphor/regular/function" href="#readfilesync">
 
-The whole file as one string; a path that cannot be read as one — missing, a directory, a parent that cannot be searched — prints `nish: cannot read <path>` to stderr and exits 1.
+The whole file as one string, or the errno of the read that failed: `Err(2)` (ENOENT) for a missing path, `Err(13)` (EACCES), `Err(21)` (EISDIR) for a directory, `Err(20)` (ENOTDIR) for a parent that is not a directory.
 
 </scalar-card>
 
 <scalar-card title="read​File​Sync​Or​Null" icon="phosphor/regular/function" href="#readfilesyncornull">
 
-The same read, answering `null` for every path the other exits over: a missing path, a directory, a parent that cannot be searched, a pipe with no length to ask for.
+The same read, answering `null` for every path `readFileSync` answers an `Err` for: a missing path, a directory, a parent that cannot be searched, a pipe with no length to ask for.
 
 </scalar-card>
 
@@ -680,7 +698,7 @@ The file's contents replaced by `bytes`, created at 0644 when missing, the array
 
 <scalar-card title="write​File​Sync" icon="phosphor/regular/function" href="#writefilesync">
 
-The file's contents replaced by `data`, created at 0644 when missing; statement position.
+The file's contents replaced by `data`, created at 0644 when missing.
 
 </scalar-card>
 
@@ -699,6 +717,12 @@ An error with a code from `C` (a string enum, or `string`), a message, the error
 <scalar-card title="Failure​Field" icon="phosphor/regular/cube" href="#failurefield">
 
 One key and value a `Failure` carries beside its message.
+
+</scalar-card>
+
+<scalar-card title="Public​Failure" icon="phosphor/regular/cube" href="#publicfailure">
+
+The code and message of a failure that a caller may be shown.
 
 </scalar-card>
 
@@ -917,12 +941,15 @@ a `Result<void, E>` on its success arm.
 
 ### appendFileSync
 
-`data` added at the end of the file, created at 0644 when missing; statement
-position. A symbolic link as the last component is refused, as for
-`writeFileSync`. Capability: fs.write.
+`data` added at the end of the file, created at 0644 when missing. A
+symbolic link as the last component is refused, and a failure answers its
+errno, as for `writeFileSync`. Capability: fs.write.
 
 ```ts
-const appendFileSync: (path: string, data: string) => void
+const appendFileSync: (
+  path: string,
+  data: string,
+) => Result<void, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -934,6 +961,12 @@ the file to extend.
 <scalar-field name="data" type="string" required>
 
 the text appended.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
+
+`Ok()`, or `Err` of a positive errno.
 
 </scalar-field>
 
@@ -1207,6 +1240,53 @@ the value a zero mask selects.
 <scalar-field name="returns" type="T">
 
 `a` or `b`, chosen without a branch.
+
+</scalar-field>
+
+### errorChain
+
+`e`'s cause chain, one rendered line per link, head first: a `Failure` as
+`CODE: message (location)`, any other error as `name: message`, a string
+or an enum error as its text. Control characters are written as `\xHH`.
+The walk stops at a link it has read before and after 64 links, and then
+adds `(cause chain truncated)`. `E` is any error type, a generic one
+included; the checker refuses a value that is not an error (NL2831).
+Capability: none.
+
+```ts
+const errorChain: <E>(e: E) => string[]
+```
+
+<scalar-field name="e" type="E" required>
+
+the error whose chain is rendered.
+
+</scalar-field>
+
+<scalar-field name="returns" type="string[]">
+
+the rendered lines.
+
+</scalar-field>
+
+### errorText
+
+`errorChain(e)` as one text: the head's line, then `caused by: ` and each
+link's line, one per line. Capability: none.
+
+```ts
+const errorText: <E>(e: E) => string
+```
+
+<scalar-field name="e" type="E" required>
+
+the error whose chain is rendered.
+
+</scalar-field>
+
+<scalar-field name="returns" type="string">
+
+the rendered text.
 
 </scalar-field>
 
@@ -1997,14 +2077,17 @@ one of the `NET_*` ids below; any other is -22.
 
 <scalar-field name="value" type="i32" required>
 
-the option's value: 0 or 1 for the switches, a byte count for the buffer sizes.
+the option's value: 0 or 1 for the switches, a byte count for the buffer sizes,
+  a connection count for `NET_RING_RESERVE`.
 
 </scalar-field>
 
 <scalar-field name="returns" type="i32">
 
 0, or a negative errno (-9 a closed descriptor, -88 not a socket, -95 for
-  `NET_TCP_QUICKACK` off Linux).
+  `NET_TCP_QUICKACK` off Linux; for `NET_RING_RESERVE`, in this order: -95 for a live slot
+  handle and -9 for a closed one whatever the count, -22 for a negative count, -95 for any
+  other descriptor that is not a ring listener, then -28 past the set's rings).
 
 </scalar-field>
 
@@ -2493,10 +2576,12 @@ how many pairs, at most `ready.length / 2` and at most 64 (the rest stay ready f
 ### pollWaitBatch
 
 Wait as `pollWait` does, up to `timeoutMs` for the first event, and then up to `maxWaitMs`
-more for `minEvents` pairs, so a busy ring loop takes its events in batches. `minEvents` is
-checked once per slice of `maxWaitMs / 8`, rounded up, so the wait may end up to one slice
-after `minEvents` pairs became ready. An idle loop is not woken every `maxWaitMs`: the second
-wait starts only once an event is in.
+more for `minEvents` pairs, so a busy ring loop takes its events in batches. On a ring loop the
+second wait is one io_uring enter that returns when the completions still missing are in or the
+window ends, whichever is first, and does not sleep when work is already queued; a kernel
+without timed waits, and a set of several rings once idle, check `minEvents` once per slice of
+`maxWaitMs / 8`, rounded up, instead. An idle loop is not woken every `maxWaitMs`: the second
+wait starts only once an event is in. `pollWaitBatchUs` takes the window in microseconds.
 The batch counts the slots and listeners of a `NET_LISTEN_RING` listener; a loop with no ring
 listener, and Darwin, answer as `pollWait` does. A descriptor that becomes ready during the
 second wait, `signalFd()` included, is reported at most `maxWaitMs` late. `minEvents` of 1 or
@@ -2542,6 +2627,75 @@ the pairs a batch waits for once the first is in.
 <scalar-field name="maxWaitMs" type="i32" required>
 
 the most milliseconds the batch waits after the first event.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+how many pairs, at most `ready.length / 2` and at most 64, 0 on a timeout, or a
+  negative errno.
+
+</scalar-field>
+
+### pollWaitBatchUs
+
+`pollWaitBatch` with the batch's window in microseconds, for a server whose requests take
+microseconds and whose batch bound must not cost a millisecond of latency. Waits as `pollWait`
+does, up to `timeoutMs` for the first event, and then up to `maxWaitUs` more for `minEvents`
+pairs. On a ring loop that second wait is one io_uring enter with `minEvents` less the pairs
+already in as its minimum completions, capped by the ring, and a timeout to the nanosecond: it
+returns at whichever comes first, and does not sleep when work is already queued. Completions
+that are not events (a send's) can meet that minimum, and the wait then enters again for what is
+still missing until the window ends. An idle loop is not woken every `maxWaitUs`: the second
+wait starts only once an event is in. Where the ring cannot wait with a timeout (a kernel
+without `IORING_FEAT_EXT_ARG`, a restricted ring watching `signalFd()`, an idle set of several
+rings) the window is slept in slices of `maxWaitUs / 8` rounded up to whole milliseconds, so a
+short window there costs up to a millisecond a slice. The batch counts the slots and listeners
+of a `NET_LISTEN_RING` listener; a loop with no ring listener, and Darwin, answer as `pollWait`
+does. A descriptor that becomes ready during the second wait, `signalFd()` included, is
+reported at most `maxWaitUs` late, or the next millisecond in the slices. `minEvents` of 1 or
+less, or a `maxWaitUs` of 0 or less, is `pollWait`. Not callable in a `scope()` task or a
+parallel body. A call that writes `ready` is refused in a scope's region on an array a task may
+read, as `fill` is. Refused at compile time on wasm32 and the WASI profile (NL2404).
+Capability: net.
+
+```ts
+const pollWaitBatchUs: (
+  loop: i32,
+  ready: i32[],
+  timeoutMs: i32,
+  minEvents: i32,
+  maxWaitUs: i32,
+) => i32
+```
+
+<scalar-field name="loop" type="i32" required>
+
+the loop from `pollCreate`.
+
+</scalar-field>
+
+<scalar-field name="ready" type="i32[]" required>
+
+receives the pairs; shorter than 2 is -22. Its length caps the batch.
+
+</scalar-field>
+
+<scalar-field name="timeoutMs" type="i32" required>
+
+the most milliseconds to wait for the first event; negative: forever (-1).
+
+</scalar-field>
+
+<scalar-field name="minEvents" type="i32" required>
+
+the pairs a batch waits for once the first is in.
+
+</scalar-field>
+
+<scalar-field name="maxWaitUs" type="i32" required>
+
+the most microseconds the batch waits after the first event.
 
 </scalar-field>
 
@@ -2600,7 +2754,7 @@ The file's bytes as they are on disk — nothing assumes UTF-8, so a zero byte,
 a byte of 0x80 or above and an invalid sequence all come back unchanged, and
 `length` is the file's size — or `null` for exactly the paths
 `readFileSyncOrNull` answers `null` for: missing, a directory, a parent that
-cannot be searched. There is no exiting twin. The array is an ordinary arena
+cannot be searched. The array is an ordinary arena
 `u8[]` with `length === capacity`, narrowed with `if (b !== null)`. A file
 longer than 2^31 - 1 bytes is one it cannot read. A `wasm32` build has no file
 I/O and so no `readFileBytesSync`. Under Node the answer is
@@ -2624,16 +2778,20 @@ its bytes, or `null`.
 
 ### readFileSync
 
-The whole file as one string; a path that cannot be read as one — missing, a
-directory, a parent that cannot be searched — prints `nish: cannot read
-<path>` to stderr and exits 1. A file longer than 2^31 - 1 bytes is one it
-cannot read, in both number modes, as in Node. Paths are relative to the
-working directory, and a NUL byte in `path` is refused as a missing path is.
-A `wasm32` build has no file I/O and so no `readFileSync`.
+The whole file as one string, or the errno of the read that failed: `Err(2)`
+(ENOENT) for a missing path, `Err(13)` (EACCES), `Err(21)` (EISDIR) for a
+directory, `Err(20)` (ENOTDIR) for a parent that is not a directory. Never an
+exit and never a panic; a result the program drops is refused, so it
+handles the failure or passes it on with `.orReturn()`. A file longer than
+2^31 - 1 bytes is one it cannot read (`Err(27)`, EFBIG), in both number
+modes. Paths are relative to the working directory, and a NUL byte in
+`path` is refused as a missing path is. Under Node and `--emit-ts` the
+answer is a Nish `Result` too, not the string Node's own call returns. A
+`wasm32` build has no file I/O and so no `readFileSync`.
 Capability: fs.read.
 
 ```ts
-const readFileSync: (path: string) => string
+const readFileSync: (path: string) => Result<string, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -2642,21 +2800,20 @@ the file to read.
 
 </scalar-field>
 
-<scalar-field name="returns" type="string">
+<scalar-field name="returns" type="Result&lt;string, i32&gt;">
 
-its contents.
+`Ok` of its contents, or `Err` of a positive errno.
 
 </scalar-field>
 
 ### readFileSyncOrNull
 
-The same read, answering `null` for every path the other exits over: a
-missing path, a directory, a parent that cannot be searched, a pipe with no
-length to ask for. A program can therefore report the missing file itself and
-carry on; the call subsumes an `existsSync` and has no time-of-check race.
-The result is narrowed with `if (text !== null)` like any other nullable.
-The 2^31 - 1 byte limit and the NUL rule of `readFileSync` apply.
-Capability: fs.read.
+The same read, answering `null` for every path `readFileSync` answers an
+`Err` for: a missing path, a directory, a parent that cannot be searched, a
+pipe with no length to ask for. The call subsumes an `existsSync` and has no
+time-of-check race. The result is narrowed with `if (text !== null)` like
+any other nullable. The 2^31 - 1 byte limit and the NUL rule of
+`readFileSync` apply. Capability: fs.read.
 
 ```ts
 const readFileSyncOrNull: (path: string) => string | null
@@ -4781,9 +4938,8 @@ the text written.
 
 The file's contents replaced by `bytes`, created at 0644 when missing, the
 array's bytes written as they are: `readFileBytesSync`'s other half. A
-symbolic link as the last component is refused, as for `writeFileSync`. Where
-`writeFileSync` exits, this answers, so a program can report the failure and
-carry on. Never an exit and never a panic. A `wasm32` build refuses it.
+symbolic link as the last component is refused, as for `writeFileSync`.
+Never an exit and never a panic. A `wasm32` build refuses it.
 Capability: fs.write.
 
 ```ts
@@ -4815,15 +4971,21 @@ the byte count (`bytes.length`), or a negative errno: `-2` ENOENT
 
 ### writeFileSync
 
-The file's contents replaced by `data`, created at 0644 when missing;
-statement position. A symbolic link as the last component of the path is
-refused rather than followed, natively and under Node alike (a Node
-`writeFileSync` would follow it), and a path that cannot be written prints
-`nish: cannot write <path>` and exits 1. The string's bytes are written as
-they are. Capability: fs.write.
+The file's contents replaced by `data`, created at 0644 when missing. A
+symbolic link as the last component of the path is refused rather than
+followed, natively and under Node alike (a Node `writeFileSync` would follow
+it), with `Err(40)` (ELOOP). A path that cannot be written answers the
+errno: `Err(2)` (ENOENT) for a missing directory, `Err(13)` (EACCES),
+`Err(21)` (EISDIR). Never an exit and never a panic; a result the program
+drops is refused. The string's bytes are written as they are. Under Node
+and `--emit-ts` the answer is a Nish `Result` too, not Node's `undefined`.
+Capability: fs.write.
 
 ```ts
-const writeFileSync: (path: string, data: string) => void
+const writeFileSync: (
+  path: string,
+  data: string,
+) => Result<void, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -4835,6 +4997,12 @@ the file to write.
 <scalar-field name="data" type="string" required>
 
 its new contents.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
+
+`Ok()`, or `Err` of a positive errno.
 
 </scalar-field>
 
@@ -4922,6 +5090,9 @@ class Failure<C = FailureCode>
 | `readonly time: f64` | Unix milliseconds, meaningful only where `timed` is `true`. |
 | `readonly timed: boolean` | Whether `time` holds a time; `false` when built. |
 | `hasCode(code: string): boolean` | Whether this failure, or a `Failure` further down its cause chain, has a code whose text is `code`. `nish` takes it on any error, where a string or an enum error answers `false`. The walk stops at a link it has read before and after 64 links. Capability: none. |
+| `toLogJson(): string` | This failure and its cause chain as one line of JSON for a log: the head's `name`, `code`, `message`, `public`, `location`, `time` when stamped, and `context` (keys in order, a repeated key an array), then a `cause` array of the links below it. The walk stops at a link it has read before and after 64 links, and then writes `"truncated":true`. Capability: none. |
+| `toPublic(): PublicFailure` | What a caller outside the program may be shown: this failure's code and message when `public` is true, else `INTERNAL` and `An unexpected error occurred`. Capability: none. |
+| `toPublicJson(): string` | `toPublic()` as JSON, `{"code":...,"message":...}`. Capability: none. |
 | `withContext(key: string, value: string): Failure<C>` | A copy of this failure carrying one more key and value. A key already there is kept, and the new pair goes after it; `location` stays the original call site. Capability: none. |
 | `withTime(): Failure<C>` | A copy of this failure stamped with the wall clock, `Date.now()`. Capability: clock; refused on `wasm32`. |
 | `wrap<D>(code: D, message: string): Failure<D>` | A new head over this failure, whose message stays inside the program. Capability: none. |
@@ -4943,6 +5114,20 @@ class FailureField
 | `new FailureField(key: string, value: string)` | A field. Capability: none. |
 | `readonly key: string` | The field's name. |
 | `readonly value: string` | The field's text. |
+
+### PublicFailure
+
+The code and message of a failure that a caller may be shown.
+
+```ts
+class PublicFailure
+```
+
+| Member | |
+| --- | --- |
+| `new PublicFailure(code: string, message: string)` | A public view. |
+| `readonly code: string` | The code's text, or `INTERNAL`. |
+| `readonly message: string` | The message, or `An unexpected error occurred`. |
 
 ## Interfaces
 
@@ -5631,6 +5816,29 @@ each ring once a pass, so fewer, wider rings cost it less; each slot costs about
 ring up front, about 7 MB for a ring of 65,536. A ring listener under `--sandbox` takes rings
 made before its filter, at the narrow width. Without `NET_LISTEN_RING` it is -22. Inert on
 Darwin. Capability: none.
+
+</scalar-card>
+
+<scalar-card title="NET_​RING_​RESERVE" icon="phosphor/regular/hash">
+
+`NET_RING_RESERVE: i32`
+
+`netSetOption` id 6, a ring listener's reserve: `value` connections' worth of io_uring rings
+made now, each with its buffer pool and slot records written, so a burst of up to `value`
+connections is accepted into memory the process already holds rather than one that makes a
+ring, and faults its pages in, as it grows. 0 reserves nothing; without the call a set makes
+each ring when its connections arrive. A reserved ring costs memory from the call on:
+about 2.3 MiB at 1,024 slots and 4.1 MiB at 16,384 (2 MiB of receive buffers, about 200 KiB of
+submission and completion queues, and about 120 bytes a slot), and a set makes
+`ceil(value / slots)` of them, slots being the ring's width (`RLIMIT_NOFILE` up to 16,384, or
+65,536 with `NET_LISTEN_RING_WIDE`). Answers 0, or, tested in this order: `-95` for a
+connection's slot handle (`-9` once it is closed), whatever `value` is; `-22` for a negative
+`value`; `-95` for a listener without `NET_LISTEN_RING` (a closed or unopened descriptor too),
+a listener a kernel without rings serves on descriptors, and on Darwin; `-28` for more
+connections than the set's most rings can hold, before any ring is made. A reserve that fails
+part way keeps the rings it made: the kernel's errno (`-12` with no memory, `-24` at the
+descriptor limit), or under `--sandbox` `-28` once the rings made before the program ran are
+spent. Capability: none.
 
 </scalar-card>
 

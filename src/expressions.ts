@@ -25,7 +25,14 @@ import {
 } from "./secret"
 import { LANGUAGE } from "./branding"
 import { Edit } from "./diagnostics"
-import { caseValue, isFractional, numericLiteralValue, parseIntegerLiteral, TWO_53 } from "./constants"
+import {
+  caseValue,
+  isFractional,
+  numericLiteralValue,
+  parseIntegerLiteral,
+  TWO_53,
+  UNPROVED_BANG,
+} from "./constants"
 import { nullableOfChecked, resolveType } from "./annotations"
 import {
   captureOuter,
@@ -80,6 +87,7 @@ import {
   FLAG_ACCESSOR,
   FLAG_ANGLE,
   FLAG_CONST,
+  FLAG_DEFINITE,
   FLAG_OBJECT_SPREAD,
   FLAG_OPTIONAL,
   FLAG_SATISFIES,
@@ -112,7 +120,9 @@ import { isUndefined, isUndefinedType, undefinedForbidden } from "./validator"
 import { simdCompareMessage, simdImportMessage } from "./simd"
 import {
   checkFailureStatic,
+  checkErrorRender,
   checkFindCause,
+  isErrorRender,
   isFailureStatic,
   isFindCause,
   isRetargetable,
@@ -897,9 +907,41 @@ export const refuseNarrowingStore = (ctx: CheckContext, value: Node, slot: i32, 
 const readAsBase = (ctx: CheckContext, type: i32, keepsRange: boolean): i32 =>
   keepsRange ? type : ctx.table.baseOf(type)
 
+/**
+ * `e!`, TypeScript's non-null assertion, accepted only where Nish's own type
+ * for `e` is already never null: a `.` read of a class's optional field with a
+ * default (`unit?: string = "day"`), which every object literal that leaves
+ * it out stores. TypeScript types that read as `T | undefined`, so a program
+ * meant to typecheck there too writes `options.unit!`; here it changes
+ * nothing, and the emitter reads straight through the `Paren` it is. Anything
+ * else is refused, since a `!` the checker does not prove would be a
+ * promise it never checks.
+ */
+const checkProvedNonNull = (ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32 => {
+  const type = checkExpression(ctx, expr.children[0], scope, want)
+  if (type === T_ERROR) {
+    return type
+  }
+  const read = unwrapParens(expr.children[0])
+  // `isOptionalChain`, not the read's own flag: `o?.inner.unit` is
+  // `undefined` when `o` is null, whichever link wrote the `?.`.
+  if (read.kind === NodeKind.Member && !isOptionalChain(read)) {
+    // Only a class field can be `optional` (`src/structs.ts`).
+    const info = ctx.program.structByType(ctx.program.nodeTypes[read.children[0].id])
+    const field: FieldInfo | null = info === null ? null : info.field(read.text)
+    if (field !== null && field.optional && !ctx.table.isNullable(field.type)) {
+      return type
+    }
+  }
+  return ctx.errorType(expr, UNPROVED_BANG)
+}
+
 const computeType = (ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32 => {
   switch (expr.kind) {
     case NodeKind.Paren:
+      if ((expr.flags & FLAG_DEFINITE) !== 0) {
+        return checkProvedNonNull(ctx, expr, scope, want)
+      }
       return checkExpression(ctx, expr.children[0], scope, want)
     case NodeKind.Number:
       return checkNumericLiteral(ctx, expr, want, false, expr)
@@ -4213,6 +4255,10 @@ const checkCall = (ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
   // WP67 S2: `const c: C | null = findCause(e)`, whose `C` is `want`'s.
   if (isFindCause(ctx, expr, scope)) {
     return checkFindCause(ctx, expr, scope, want)
+  }
+  // WP67 S3: `errorChain(e)` and `errorText(e)`.
+  if (isErrorRender(ctx, expr, scope)) {
+    return checkErrorRender(ctx, expr, scope)
   }
   // WP67: a call `src/failure.ts` rewrote, in a generic body checked again.
   if (isRetargetable(callee) && !retargetFailure(ctx, expr, scope)) {

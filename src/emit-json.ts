@@ -79,7 +79,7 @@ import {
   structInfoOf,
 } from "./emit-classes"
 import { emitLibraryCopies, libraryReach, mapIntrinsicOf, noEntryOperand } from "./emit-map"
-import { privateAbi } from "./emit-result"
+import { unpackReturnedResult } from "./emit-result"
 import { emitEnumStringOf } from "./emit-strings"
 import { internalErrorFor } from "./ice"
 import { IRBlock, IRFunction, IRParam } from "./ir"
@@ -305,11 +305,14 @@ const jsonNoEntry = (emitter: Emitter, map: StructInfo, name: string): string =>
 
 /** `call <ret> @sig(<operands>)`, answering its value or `"void"`. */
 const jsonCallSig = (emitter: Emitter, sig: FunctionSig, operands: string[]): string => {
-  const isPrivate = privateAbi(emitter.opts, sig.visibleOutside())
-  const call = `call ${emitter.llvmAbi(sig.returnType, isPrivate)} @${sig.name}(${operands.join(", ")})`
+  const abi = sig.resultAbi(emitter.table)
+  const call = `call ${emitter.llvmAbi(sig.returnType, abi)} @${sig.name}(${operands.join(", ")})`
   if (sig.returnType === T_VOID) {
     emitter.fn.emit(call)
     return "void"
+  }
+  if (emitter.table.passesResultByValue(sig.returnType, abi)) {
+    return unpackReturnedResult(emitter, sig.returnType, emitter.fn.emitValue(call), false, abi)
   }
   const mark = emitter.beginReclaim(sig)
   return emitter.endReclaim(mark, emitter.fn.emitValue(call))

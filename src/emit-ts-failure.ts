@@ -1,6 +1,6 @@
 // `--emit-ts` for WP67's error calls (docs/wp67-error-causes.md). The checker
-// rewrote each `new Error(...)`, `Failure.*(...)`, `wrap`, `wrapPublic` and
-// `r.context(...)` in place into a call of a `std/failure.ts` template under a
+// rewrote each `new Error(...)`, `Failure.*(...)`, `wrap`, `wrapPublic`,
+// `r.context(...)`, and the queries and renderers of S2 and S3, in place into a call of a `std/failure.ts` template under a
 // dotted local (`src/failure.ts`), with arguments no source text spells: the
 // default code, the visibility and the call site. This row writes each back
 // out: `new Error` as the platform's own, every other call as the template it
@@ -24,9 +24,15 @@ import {
   ERROR_ENUM_LOCAL,
   ERROR_NEW_LOCAL,
   ERROR_TEXT_LOCAL,
+  FAILURE_CHAIN_ENUM_LOCAL,
+  FAILURE_CHAIN_LOCAL,
+  FAILURE_CHAIN_TEXT_LOCAL,
   FAILURE_FIND_CAUSE_LOCAL,
   FAILURE_FIND_CAUSE_TEXT_LOCAL,
   FAILURE_HAS_CODE_LOCAL,
+  FAILURE_RENDER_ENUM_LOCAL,
+  FAILURE_RENDER_LOCAL,
+  FAILURE_RENDER_TEXT_LOCAL,
   FAILURE_SPECIFIER,
   FAILURE_WRAP_ENUM_LOCAL,
   FAILURE_WRAP_LOCAL,
@@ -101,8 +107,12 @@ export const failureCallRow = (walk: Walk, node: Node): string | null => {
       return seam
     }
   }
-  if (callee.text === "findCause" && walk.untyped) {
-    // As written, `findCause(e)` names no template: only its declared type does.
+  if (
+    (callee.text === "findCause" || callee.text === "errorChain" || callee.text === "errorText") &&
+    walk.untyped
+  ) {
+    // As written, `findCause(e)` names no template: only its declared type
+    // does; `errorChain(e)` and `errorText(e)` name one only by `e`'s type.
     walk.missType()
     return null
   }
@@ -122,6 +132,9 @@ export const failureCallRow = (walk: Walk, node: Node): string | null => {
     return `((h: unknown, c: string): boolean => typeof h === "object" && h !== null ? ${has}(h as ${error}, c) : false)(${head}, ${argument(walk, list, 1)})`
   }
   if (walk.inInstance) {
+    if (isRenderLocal(callee.text)) {
+      return renderCall(walk, callee.text, argument(walk, list, 0))
+    }
     const uniform = instanceTemplate(callee.text)
     if (uniform !== "") {
       return instanceCall(walk, list, uniform)
@@ -245,6 +258,33 @@ const emittedTagText = (info: StructInfo): string => {
   const init: Node | null = field === null ? null : field.initializer
   return init !== null && init.kind === NodeKind.String ? init.text : ""
 }
+
+/**
+ * `errorChain(e)` or `errorText(e)` inside a generic instance, `local` being
+ * whichever template the last instance picked: one copy for every instance,
+ * so the head's kind is told at run time. An object is walked; a string or
+ * an enum member, which is its text there, takes the enum template, whose
+ * `String(head)` reads both. `local` is one `isRenderLocal` holds of.
+ */
+const renderCall = (walk: Walk, local: string, head: string): string => {
+  const chain = isChainLocal(local)
+  const object = chain ? "failureErrorChain" : "failureErrorText"
+  const text = chain ? "failureErrorChainEnum" : "failureErrorTextEnum"
+  const result = chain ? "string[]" : "string"
+  const error = walk.failureType("Error")
+  return `((h: unknown): ${result} => typeof h === "object" && h !== null ? ${walk.failureName(object)}(h as ${error}) : ${walk.failureName(text)}(h))(${head})`
+}
+
+/** Whether `local` is one of `errorChain`'s three templates. */
+const isChainLocal = (local: string): boolean =>
+  local === FAILURE_CHAIN_LOCAL || local === FAILURE_CHAIN_TEXT_LOCAL || local === FAILURE_CHAIN_ENUM_LOCAL
+
+/** Whether `local` is one of the six templates `errorChain` and `errorText` become. */
+const isRenderLocal = (local: string): boolean =>
+  isChainLocal(local) ||
+  local === FAILURE_RENDER_LOCAL ||
+  local === FAILURE_RENDER_TEXT_LOCAL ||
+  local === FAILURE_RENDER_ENUM_LOCAL
 
 /**
  * The object template every instance of a generic body writes for `local`,
@@ -374,7 +414,10 @@ const unrewritten = (callee: Node): boolean => {
     method === "context" ||
     method === "withContext" ||
     method === "withTime" ||
-    method === "hasCode"
+    method === "hasCode" ||
+    method === "toLogJson" ||
+    method === "toPublic" ||
+    method === "toPublicJson"
   ) {
     return true
   }

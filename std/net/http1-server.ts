@@ -2052,7 +2052,10 @@ export class Http1Connection {
       } else {
         this.headMisses = 0
         this.headOff = this.date.formats()
+        this.headShape(status, framing, code, count)
       }
+    } else {
+      this.headShape(status, framing, code, count)
     }
     return this.begin(close, framing, empty)
   }
@@ -2115,6 +2118,25 @@ export class Http1Connection {
   }
 
   /**
+   * Records the shape of the final head just written (its status, framing,
+   * `Connection` and number of fields) as the head the next is compared
+   * with, and drops the kept head's bytes. Called for every final head
+   * written, kept or not, including while keeping is off, so that whether
+   * the next head counts as a repeat depends on the head written before it,
+   * not on where a second turned. Answers whether the shape repeats the last.
+   */
+  private headShape(status: i32, framing: i32, connection: i32, fields: i32): boolean {
+    const again: boolean =
+      status === this.headStatus && connection === this.headConnection && fields === this.headFields
+    this.headStatus = status
+    this.headFraming = framing
+    this.headConnection = connection
+    this.headFields = fields
+    this.headLength = 0
+    return again
+  }
+
+  /**
    * Records the final head just written at `output[start .. end)`, with what
    * it was written from, for `sameHead`. Its bytes are kept only when the
    * head before it had the same status, `Connection` and number of fields,
@@ -2141,13 +2163,7 @@ export class Http1Connection {
   ): void {
     const n: i32 = http1ServerSub(end, start)
     const fields: i32 = toI32(names.length)
-    const again: boolean =
-      status === this.headStatus && connection === this.headConnection && fields === this.headFields
-    this.headStatus = status
-    this.headFraming = framing
-    this.headConnection = connection
-    this.headFields = fields
-    this.headLength = 0
+    const again: boolean = this.headShape(status, framing, connection, fields)
     if (n < 0 || n > H1_HEAD_KEEP || fields > H1_HEAD_FIELDS) {
       return
     }

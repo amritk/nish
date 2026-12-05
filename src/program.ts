@@ -36,7 +36,7 @@ import {
   isSecretModule,
 } from "./std-modules"
 import { Local } from "./symbols"
-import { T_F32, T_F64, TypeTable } from "./types"
+import { ABI_HOST, T_F32, T_F64, TypeTable } from "./types"
 
 /** What a `FunctionSig` is: a free function, a method, or a constructor. */
 export const ROLE_FUNCTION: i32 = 0
@@ -115,6 +115,15 @@ export class FunctionSig {
    * because the `declare` the other module writes is the public one.
    */
   hidden: boolean
+  /**
+   * A host is handed this function by the build's description of its
+   * exports (the wasm loader and `.d.ts`, the `--emit-header` listing, the
+   * N-API shims): a root-package function its own module defines, which is
+   * what `externalFunctions` in `src/interop-abi.ts` lists. Only such a
+   * function takes the host's `Result` ABI under `hostCallsExports`; a std
+   * or dependency export is called only by Nish (`markHostDescribed`).
+   */
+  described: boolean
   /**
    * WP29: an arrow written as a function argument and lifted into a function
    * of its own. Its body was checked where the arrow was written, into the
@@ -338,6 +347,14 @@ export class FunctionSig {
   }
 
   /**
+   * The `Result` ABI its calls use (`TypeTable.resultAbi`): a C function's is
+   * the host's, whatever its visibility, since C wrote the other side.
+   */
+  resultAbi(table: TypeTable): i32 {
+    return this.foreign() ? ABI_HOST : table.resultAbi(this.visibleOutside(), this.described)
+  }
+
+  /**
    * The body, or `null` when the declaration has none. A `BLOCK` for every
    * form but the concise arrow body (`=> n * 2`), which is the expression it
    * returns (docs/wp22-arrow-functions.md §4); the two callers that want a
@@ -408,6 +425,7 @@ export class FunctionSig {
     this.instance = null
     this.compileTime = []
     this.hidden = false
+    this.described = false
     this.lifted = false
     this.refTag = 0
     this.refHidden = false
@@ -1172,6 +1190,12 @@ export class FieldInfo {
    */
   link: boolean
   /**
+   * `unit?: string = "day"`, a class field marked `?` with a literal
+   * initializer: an object literal of the class may leave it out and store
+   * the initializer instead (`checkObjectLiteral`, `omittedDefaults`).
+   */
+  optional: boolean
+  /**
    * WP66 S4: the element count of a fixed-length array field of a layout
    * class, `h: Record<integer<0, 4>, u32>` for C's `unsigned h[5]`, or -1
    * for any other field. `type` is then the element's type: the LLVM member
@@ -1215,6 +1239,7 @@ export class FieldInfo {
     this.offset = 0
     this.readonly = false
     this.initializer = null
+    this.optional = false
     this.initializerValue = 0
     this.decl = decl
     this.inlineCapacity = -1

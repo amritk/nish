@@ -414,7 +414,13 @@ export class PgConfig {
 }
 
 /** A server's ErrorResponse or NoticeResponse: the fields a program acts on. */
-export class PgError {
+export class PgError implements Error {
+  /** The class's name, `PgError`. */
+  readonly name: string = "PgError"
+  /** The primary message. */
+  readonly message: string
+  /** Always null: the server's response is where the failure starts. */
+  readonly cause: Error | null = null
   /**
    * ERROR, FATAL or PANIC; WARNING, NOTICE, DEBUG, INFO or LOG for a notice.
    * Never localised, unless the server sent no `V` field (before 9.6) and the
@@ -423,8 +429,6 @@ export class PgError {
   readonly severity: string
   /** The SQLSTATE, five characters: `23505` is a unique violation. */
   readonly code: string
-  /** The primary message. */
-  readonly message: string
   /** The detail, or "". */
   readonly detail: string
   /** The hint, or "". */
@@ -456,9 +460,9 @@ export class PgError {
     constraint: string,
     position: string
   ) {
+    this.message = message
     this.severity = severity
     this.code = code
-    this.message = message
     this.detail = detail
     this.hint = hint
     this.constraint = constraint

@@ -15,8 +15,12 @@ export const test = (): number => {
   mkdirSync("build");
   const dir = "build/cg_sec_readdir_return";
   mkdirSync(dir);
-  writeFileSync(`${dir}/alpha_first_entry`, "a");
-  writeFileSync(`${dir}/beta_second_entry`, "b");
+  if (writeFileSync(`${dir}/alpha_first_entry`, "a").isErr()) {
+    return 1;
+  }
+  if (writeFileSync(`${dir}/beta_second_entry`, "b").isErr()) {
+    return 1;
+  }
   const a = first(dir);
   const q = "QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ";
   const junk = `${q}${q}${q}${q}${q}${q}${parseInt("1")}`;

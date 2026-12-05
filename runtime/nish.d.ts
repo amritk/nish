@@ -389,7 +389,70 @@ declare class Failure<C = FailureCode> implements Error {
    * @returns whether a `Failure` in the chain carries it.
    */
   hasCode(code: string): boolean;
+  /**
+   * This failure and its cause chain as one line of JSON for a log: the
+   * head's `name`, `code`, `message`, `public`, `location`, `time` when
+   * stamped, and `context` (keys in order, a repeated key an array), then a
+   * `cause` array of the links below it. The walk stops at a link it has
+   * read before and after 64 links, and then writes `"truncated":true`.
+   * Capability: none.
+   *
+   * @returns the JSON text.
+   */
+  toLogJson(): string;
+  /**
+   * What a caller outside the program may be shown: this failure's code and
+   * message when `public` is true, else `INTERNAL` and
+   * `An unexpected error occurred`. Capability: none.
+   *
+   * @returns the public view.
+   */
+  toPublic(): PublicFailure;
+  /**
+   * `toPublic()` as JSON, `{"code":...,"message":...}`. Capability: none.
+   *
+   * @returns the JSON text.
+   */
+  toPublicJson(): string;
 }
+
+/** The code and message of a failure that a caller may be shown. */
+declare class PublicFailure {
+  /** The code's text, or `INTERNAL`. */
+  readonly code: string;
+  /** The message, or `An unexpected error occurred`. */
+  readonly message: string;
+  /**
+   * A public view.
+   *
+   * @param code the code's text.
+   * @param message the message.
+   */
+  constructor(code: string, message: string);
+}
+
+/**
+ * `e`'s cause chain, one rendered line per link, head first: a `Failure` as
+ * `CODE: message (location)`, any other error as `name: message`, a string
+ * or an enum error as its text. Control characters are written as `\xHH`.
+ * The walk stops at a link it has read before and after 64 links, and then
+ * adds `(cause chain truncated)`. `E` is any error type, a generic one
+ * included; the checker refuses a value that is not an error (NL2831).
+ * Capability: none.
+ *
+ * @param e the error whose chain is rendered.
+ * @returns the rendered lines.
+ */
+declare function errorChain<E>(e: E): string[];
+
+/**
+ * `errorChain(e)` as one text: the head's line, then `caused by: ` and each
+ * link's line, one per line. Capability: none.
+ *
+ * @param e the error whose chain is rendered.
+ * @returns the rendered text.
+ */
+declare function errorText<E>(e: E): string;
 
 /**
  * The first link of `e`'s cause chain, `e` included, whose class is `C`, or
@@ -1151,27 +1214,31 @@ declare function writeBytes(bytes: readonly u8[], off: i32, len: i32): i32;
  */
 declare function panic(message: string): never;
 /**
- * The whole file as one string; a path that cannot be read as one — missing, a
- * directory, a parent that cannot be searched — prints `nish: cannot read
- * <path>` to stderr and exits 1. A file longer than 2^31 - 1 bytes is one it
- * cannot read, in both number modes, as in Node. Paths are relative to the
- * working directory, and a NUL byte in `path` is refused as a missing path is.
- * A `wasm32` build has no file I/O and so no `readFileSync`.
+ * The whole file as one string, or the errno of the read that failed: `Err(2)`
+ * (ENOENT) for a missing path, `Err(13)` (EACCES), `Err(21)` (EISDIR) for a
+ * directory, `Err(20)` (ENOTDIR) for a parent that is not a directory. Never an
+ * exit and never a panic; a result the program drops is refused, so it
+ * handles the failure or passes it on with `.orReturn()`. A file longer than
+ * 2^31 - 1 bytes is one it cannot read (`Err(27)`, EFBIG), in both number
+ * modes. Paths are relative to the working directory, and a NUL byte in
+ * `path` is refused as a missing path is. Under Node and `--emit-ts` the
+ * answer is a Nish `Result` too, not the string Node's own call returns. A
+ * `wasm32` build has no file I/O and so no `readFileSync`.
  * Capability: fs.read.
  *
  * @param path the file to read.
- * @returns its contents.
+ * @returns `Ok` of its contents, or `Err` of a positive errno.
  */
-declare function readFileSync(path: string): string;
+declare function readFileSync(path: string): Result<string, i32>;
 /**
- * The same read, answering `null` for every path the other exits over: a
- * missing path, a directory, a parent that cannot be searched, a pipe with no
- * length to ask for. A program can therefore report the missing file itself and
- * carry on; the call subsumes an `existsSync` and has no time-of-check race.
- * The result is narrowed with `if (text !== null)` like any other nullable.
- * The 2^31 - 1 byte limit and the NUL rule of `readFileSync` apply.
- * Capability: fs.read.
+ * The same read, answering `null` for every path `readFileSync` answers an
+ * `Err` for: a missing path, a directory, a parent that cannot be searched, a
+ * pipe with no length to ask for. The call subsumes an `existsSync` and has no
+ * time-of-check race. The result is narrowed with `if (text !== null)` like
+ * any other nullable. The 2^31 - 1 byte limit and the NUL rule of
+ * `readFileSync` apply. Capability: fs.read.
  *
+ * @deprecated Use `readFileSync`, which answers a `Result` carrying the errno.
  * @param path the file to read.
  * @returns its contents, or `null`.
  */
@@ -1181,12 +1248,14 @@ declare function readFileSyncOrNull(path: string): string | null;
  * a byte of 0x80 or above and an invalid sequence all come back unchanged, and
  * `length` is the file's size — or `null` for exactly the paths
  * `readFileSyncOrNull` answers `null` for: missing, a directory, a parent that
- * cannot be searched. There is no exiting twin. The array is an ordinary arena
+ * cannot be searched. The array is an ordinary arena
  * `u8[]` with `length === capacity`, narrowed with `if (b !== null)`. A file
  * longer than 2^31 - 1 bytes is one it cannot read. A `wasm32` build has no file
  * I/O and so no `readFileBytesSync`. Under Node the answer is
  * `Array.from(fs.readFileSync(path))` or `null`. Capability: fs.read.
  *
+ * @deprecated Use `readFileSync`, which answers a `Result`; a native string
+ *   holds the file's bytes unchanged.
  * @param path the file to read.
  * @returns its bytes, or `null`.
  */
@@ -1242,34 +1311,40 @@ declare function fileSize(fd: i32): i64;
  */
 declare function fileClose(fd: i32): i32;
 /**
- * The file's contents replaced by `data`, created at 0644 when missing;
- * statement position. A symbolic link as the last component of the path is
- * refused rather than followed, natively and under Node alike (a Node
- * `writeFileSync` would follow it), and a path that cannot be written prints
- * `nish: cannot write <path>` and exits 1. The string's bytes are written as
- * they are. Capability: fs.write.
+ * The file's contents replaced by `data`, created at 0644 when missing. A
+ * symbolic link as the last component of the path is refused rather than
+ * followed, natively and under Node alike (a Node `writeFileSync` would follow
+ * it), with `Err(40)` (ELOOP). A path that cannot be written answers the
+ * errno: `Err(2)` (ENOENT) for a missing directory, `Err(13)` (EACCES),
+ * `Err(21)` (EISDIR). Never an exit and never a panic; a result the program
+ * drops is refused. The string's bytes are written as they are. Under Node
+ * and `--emit-ts` the answer is a Nish `Result` too, not Node's `undefined`.
+ * Capability: fs.write.
  *
  * @param path the file to write.
  * @param data its new contents.
+ * @returns `Ok()`, or `Err` of a positive errno.
  */
-declare function writeFileSync(path: string, data: string): void;
+declare function writeFileSync(path: string, data: string): Result<void, i32>;
 /**
- * `data` added at the end of the file, created at 0644 when missing; statement
- * position. A symbolic link as the last component is refused, as for
- * `writeFileSync`. Capability: fs.write.
+ * `data` added at the end of the file, created at 0644 when missing. A
+ * symbolic link as the last component is refused, and a failure answers its
+ * errno, as for `writeFileSync`. Capability: fs.write.
  *
  * @param path the file to extend.
  * @param data the text appended.
+ * @returns `Ok()`, or `Err` of a positive errno.
  */
-declare function appendFileSync(path: string, data: string): void;
+declare function appendFileSync(path: string, data: string): Result<void, i32>;
 /**
  * The file's contents replaced by `bytes`, created at 0644 when missing, the
  * array's bytes written as they are: `readFileBytesSync`'s other half. A
- * symbolic link as the last component is refused, as for `writeFileSync`. Where
- * `writeFileSync` exits, this answers, so a program can report the failure and
- * carry on. Never an exit and never a panic. A `wasm32` build refuses it.
+ * symbolic link as the last component is refused, as for `writeFileSync`.
+ * Never an exit and never a panic. A `wasm32` build refuses it.
  * Capability: fs.write.
  *
+ * @deprecated Use `writeFileSync`, which answers a `Result`; a native string
+ *   sends its bytes unchanged.
  * @param path the file to write.
  * @param bytes its new contents.
  * @returns the byte count (`bytes.length`), or a negative errno: `-2` ENOENT
@@ -1322,6 +1397,8 @@ declare function unlinkSync(path: string): i32;
  * and never a panic. A `wasm32` build refuses it, and a WASI build answers
  * `-ENOSYS`, as WASI has no file modes to set. Capability: fs.write.
  *
+ * @deprecated Use `writeFileSync`, which answers a `Result`. It writes at
+ *   0644, so set a narrower mode first some other way.
  * @param path the file to write.
  * @param data its new contents.
  * @param mode the file's mode, 0..0o777.
@@ -2197,10 +2274,12 @@ declare function pollRemove(loop: i32, fd: i32): i32;
 declare function pollWait(loop: i32, ready: i32[], timeoutMs: i32): i32;
 /**
  * Wait as `pollWait` does, up to `timeoutMs` for the first event, and then up to `maxWaitMs`
- * more for `minEvents` pairs, so a busy ring loop takes its events in batches. `minEvents` is
- * checked once per slice of `maxWaitMs / 8`, rounded up, so the wait may end up to one slice
- * after `minEvents` pairs became ready. An idle loop is not woken every `maxWaitMs`: the second
- * wait starts only once an event is in.
+ * more for `minEvents` pairs, so a busy ring loop takes its events in batches. On a ring loop the
+ * second wait is one io_uring enter that returns when the completions still missing are in or the
+ * window ends, whichever is first, and does not sleep when work is already queued; a kernel
+ * without timed waits, and a set of several rings once idle, check `minEvents` once per slice of
+ * `maxWaitMs / 8`, rounded up, instead. An idle loop is not woken every `maxWaitMs`: the second
+ * wait starts only once an event is in. `pollWaitBatchUs` takes the window in microseconds.
  * The batch counts the slots and listeners of a `NET_LISTEN_RING` listener; a loop with no ring
  * listener, and Darwin, answer as `pollWait` does. A descriptor that becomes ready during the
  * second wait, `signalFd()` included, is reported at most `maxWaitMs` late. `minEvents` of 1 or
@@ -2219,6 +2298,36 @@ declare function pollWait(loop: i32, ready: i32[], timeoutMs: i32): i32;
  */
 declare function pollWaitBatch(loop: i32, ready: i32[], timeoutMs: i32, minEvents: i32, maxWaitMs: i32): i32;
 /**
+ * `pollWaitBatch` with the batch's window in microseconds, for a server whose requests take
+ * microseconds and whose batch bound must not cost a millisecond of latency. Waits as `pollWait`
+ * does, up to `timeoutMs` for the first event, and then up to `maxWaitUs` more for `minEvents`
+ * pairs. On a ring loop that second wait is one io_uring enter with `minEvents` less the pairs
+ * already in as its minimum completions, capped by the ring, and a timeout to the nanosecond: it
+ * returns at whichever comes first, and does not sleep when work is already queued. Completions
+ * that are not events (a send's) can meet that minimum, and the wait then enters again for what is
+ * still missing until the window ends. An idle loop is not woken every `maxWaitUs`: the second
+ * wait starts only once an event is in. Where the ring cannot wait with a timeout (a kernel
+ * without `IORING_FEAT_EXT_ARG`, a restricted ring watching `signalFd()`, an idle set of several
+ * rings) the window is slept in slices of `maxWaitUs / 8` rounded up to whole milliseconds, so a
+ * short window there costs up to a millisecond a slice. The batch counts the slots and listeners
+ * of a `NET_LISTEN_RING` listener; a loop with no ring listener, and Darwin, answer as `pollWait`
+ * does. A descriptor that becomes ready during the second wait, `signalFd()` included, is
+ * reported at most `maxWaitUs` late, or the next millisecond in the slices. `minEvents` of 1 or
+ * less, or a `maxWaitUs` of 0 or less, is `pollWait`. Not callable in a `scope()` task or a
+ * parallel body. A call that writes `ready` is refused in a scope's region on an array a task may
+ * read, as `fill` is. Refused at compile time on wasm32 and the WASI profile (NL2404).
+ * Capability: net.
+ *
+ * @param loop the loop from `pollCreate`.
+ * @param ready receives the pairs; shorter than 2 is -22. Its length caps the batch.
+ * @param timeoutMs the most milliseconds to wait for the first event; negative: forever (-1).
+ * @param minEvents the pairs a batch waits for once the first is in.
+ * @param maxWaitUs the most microseconds the batch waits after the first event.
+ * @returns how many pairs, at most `ready.length / 2` and at most 64, 0 on a timeout, or a
+ *   negative errno.
+ */
+declare function pollWaitBatchUs(loop: i32, ready: i32[], timeoutMs: i32, minEvents: i32, maxWaitUs: i32): i32;
+/**
  * Set one socket option from a whitelist: there is no raw level and option number, so a program
  * cannot pass a level, a name and a length through to the kernel. The ids are the runtime's own
  * numbers, the same on Linux and Darwin. Refused at compile time on wasm32 and the WASI profile
@@ -2234,9 +2343,12 @@ declare function pollWaitBatch(loop: i32, ready: i32[], timeoutMs: i32, minEvent
  *
  * @param fd the socket.
  * @param option one of the `NET_*` ids below; any other is -22.
- * @param value the option's value: 0 or 1 for the switches, a byte count for the buffer sizes.
+ * @param value the option's value: 0 or 1 for the switches, a byte count for the buffer sizes,
+ *   a connection count for `NET_RING_RESERVE`.
  * @returns 0, or a negative errno (-9 a closed descriptor, -88 not a socket, -95 for
- *   `NET_TCP_QUICKACK` off Linux).
+ *   `NET_TCP_QUICKACK` off Linux; for `NET_RING_RESERVE`, in this order: -95 for a live slot
+ *   handle and -9 for a closed one whatever the count, -22 for a negative count, -95 for any
+ *   other descriptor that is not a ring listener, then -28 past the set's rings).
  */
 declare function netSetOption(fd: i32, option: i32, value: i32): i32;
 /**
@@ -2294,6 +2406,25 @@ declare const NET_SO_SNDBUF: i32;
  * value it stores. Capability: none.
  */
 declare const NET_SO_RCVBUF: i32;
+/**
+ * `netSetOption` id 6, a ring listener's reserve: `value` connections' worth of io_uring rings
+ * made now, each with its buffer pool and slot records written, so a burst of up to `value`
+ * connections is accepted into memory the process already holds rather than one that makes a
+ * ring, and faults its pages in, as it grows. 0 reserves nothing; without the call a set makes
+ * each ring when its connections arrive. A reserved ring costs memory from the call on:
+ * about 2.3 MiB at 1,024 slots and 4.1 MiB at 16,384 (2 MiB of receive buffers, about 200 KiB of
+ * submission and completion queues, and about 120 bytes a slot), and a set makes
+ * `ceil(value / slots)` of them, slots being the ring's width (`RLIMIT_NOFILE` up to 16,384, or
+ * 65,536 with `NET_LISTEN_RING_WIDE`). Answers 0, or, tested in this order: `-95` for a
+ * connection's slot handle (`-9` once it is closed), whatever `value` is; `-22` for a negative
+ * `value`; `-95` for a listener without `NET_LISTEN_RING` (a closed or unopened descriptor too),
+ * a listener a kernel without rings serves on descriptors, and on Darwin; `-28` for more
+ * connections than the set's most rings can hold, before any ring is made. A reserve that fails
+ * part way keeps the rings it made: the kernel's errno (`-12` with no memory, `-24` at the
+ * descriptor limit), or under `--sandbox` `-28` once the rings made before the program ran are
+ * spent. Capability: none.
+ */
+declare const NET_RING_RESERVE: i32;
 /**
  * A listening Unix stream socket at `path` (`@name`: Linux's abstract
  * namespace), its file mode 0600, so only its owner may connect. A Unix socket
@@ -2742,11 +2873,11 @@ declare var crypto: {
  * Files and directories: read, write, rename, remove and list paths on the
  * host's file system.
  *
- *     import { readFileSyncOrNull, writeFileSyncMode, renameSync } from "nish:fs";
+ *     import { readFileSync, writeFileSync, renameSync } from "nish:fs";
  *
- *     const text = readFileSyncOrNull("config.json");
- *     if (text !== null) {
- *       if (writeFileSyncMode("token.tmp", text, 0o600) >= 0) renameSync("token.tmp", "token");
+ *     const text = readFileSync("config.json");
+ *     if (text.isOk()) {
+ *       if (writeFileSync("config.tmp", text.value).isOk()) renameSync("config.tmp", "config.bak");
  *     }
  *
  * Each export is the global of the same name, renamed: the compiler emits the
@@ -2754,6 +2885,8 @@ declare var crypto: {
  * The calls that answer an `i32` answer the same numbers under Node, where
  * `runtime/nish.mjs` turns the error Node throws into `-errno` from its `code`
  * (`ERR_INVALID_ARG_VALUE`, Node's refusal of a NUL in a path, is `-22`).
+ * `readFileSync`, `writeFileSync` and `appendFileSync` answer a `Result`
+ * instead, its `Err` the positive errno, on every host.
  *
  * A `wasm32` build has none of these, and a WASI build answers `-ENOSYS` from
  * the three that take a mode. Every negative errno is the platform's own,
@@ -2778,23 +2911,22 @@ declare var crypto: {
  */
 declare module "nish:fs" {
   /**
-   * Read the whole file as one arena string. A failure prints
-   * `nish: cannot read <path>` to stderr and exits 1; `readFileSyncOrNull` is
-   * the call that answers instead.
+   * Read the whole file as one arena string, or answer the errno of the read
+   * that failed (`Err(2)` for a missing path). Never an exit; a dropped
+   * result is refused.
    *
    * @param path The file to read.
-   * @returns The file's contents.
+   * @returns `Ok` of the file's contents, or `Err` of a positive errno.
    */
-  export function readFileSync(path: string): string;
+  export function readFileSync(path: string): Result<string, i32>;
   /**
-   * The same read as `readFileSync`, answering `null` where that call exits,
-   * so a program can report the missing file itself and carry on. `null` when
-   * the path cannot be read as a file: missing, a directory, a parent that
-   * cannot be searched, a pipe with no length to ask for. It subsumes an
-   * `existsSync` and has no time-of-check race; narrow the result with
-   * `if (text !== null)`. It answers `null` for exactly the paths
-   * `readFileSync` prints "cannot read" for.
+   * The same read as `readFileSync`, answering `null` where that call
+   * answers an `Err`: a missing path, a directory, a parent that cannot be
+   * searched, a pipe with no length to ask for. It subsumes an `existsSync`
+   * and has no time-of-check race; narrow the result with
+   * `if (text !== null)`.
    *
+   * @deprecated Use `readFileSync`, which answers a `Result` carrying the errno.
    * @param path The file to read.
    * @returns The file's contents, or `null` when it cannot be read as a file.
    */
@@ -2803,9 +2935,11 @@ declare module "nish:fs" {
    * The file's bytes, as they are on disk: nothing assumes UTF-8, so a zero
    * byte, a byte of `0x80` or above and an invalid sequence all come back
    * unchanged. The array is an ordinary arena `u8[]` whose `length` is the
-   * file's size and equals its capacity. There is no exiting twin. Under Node
-   * the answer is `Array.from(fs.readFileSync(path))` or `null`.
+   * file's size and equals its capacity. Under Node the answer is
+   * `Array.from(fs.readFileSync(path))` or `null`.
    *
+   * @deprecated Use `readFileSync`, which answers a `Result`; a native string
+   *   holds the file's bytes unchanged.
    * @param path The file to read.
    * @returns The bytes, or `null` for exactly the paths `readFileSyncOrNull`
    *   answers `null` for.
@@ -2854,29 +2988,33 @@ declare module "nish:fs" {
    */
   export function fileClose(fd: i32): i32;
   /**
-   * Create or truncate the file at mode `0644` and write `data`; a statement,
-   * not a value. A symbolic link as the last component of `path` is refused
-   * with `nish: cannot write <path>`, where Node follows it.
+   * Create or truncate the file at mode `0644` and write `data`. A symbolic
+   * link as the last component of `path` is refused with `Err(40)`, where Node
+   * follows it; any other failure answers its errno. A dropped result is
+   * refused.
    *
    * @param path The file to write.
    * @param data The bytes of the string, sent as they are.
+   * @returns `Ok()`, or `Err` of a positive errno.
    */
-  export function writeFileSync(path: string, data: string): void;
+  export function writeFileSync(path: string, data: string): Result<void, i32>;
   /**
-   * Create the file or append to it, and write `data`; a statement, not a
-   * value. A symbolic link as the last component of `path` is refused, as for
-   * `writeFileSync`.
+   * Create the file or append to it, and write `data`. A symbolic link as the
+   * last component of `path` is refused, and a failure answers its errno, as
+   * for `writeFileSync`.
    *
    * @param path The file to append to.
    * @param data The bytes of the string, sent as they are.
+   * @returns `Ok()`, or `Err` of a positive errno.
    */
-  export function appendFileSync(path: string, data: string): void;
+  export function appendFileSync(path: string, data: string): Result<void, i32>;
   /**
    * Create or truncate the file at mode `0644` and write the array's bytes as
    * they are: `readFileBytesSync`'s other half. A symbolic link as the last
-   * component is refused, as for `writeFileSync`. Where `writeFileSync` exits,
-   * this answers, and it never panics.
+   * component is refused, as for `writeFileSync`. It never panics.
    *
+   * @deprecated Use `writeFileSync`, which answers a `Result`; a native string
+   *   sends its bytes unchanged.
    * @param path The file to write.
    * @param bytes The bytes to write.
    * @returns `bytes.length`, or a negative errno: `-2` ENOENT for a missing
@@ -2925,6 +3063,8 @@ declare module "nish:fs" {
    * `renameSync` it over. A symbolic link as the last component is refused
    * with `-40` ELOOP, its target untouched. Never a panic.
    *
+   * @deprecated Use `writeFileSync`, which answers a `Result`. It writes at
+   *   0644, so set a narrower mode first some other way.
    * @param path The file to write.
    * @param data The bytes of the string, sent as they are.
    * @param mode The file's mode, `0..0o777`; the setuid, setgid and sticky
@@ -3707,9 +3847,11 @@ declare module "nish:net" {
   /**
    * Wait as `pollWait` does for the first event, and then, on a loop holding
    * a `NET_LISTEN_RING` listener's slots, up to `maxWaitMs` more for
-   * `minEvents` pairs, checked once per slice of `maxWaitMs / 8` rounded up:
-   * the wait may end up to one slice after they became ready. An idle loop is
-   * not woken every `maxWaitMs`.
+   * `minEvents` pairs: one io_uring enter that returns when they are in or
+   * the window ends, whichever is first. Where the ring cannot wait with a
+   * timeout, `minEvents` is checked once per slice of `maxWaitMs / 8`
+   * rounded up instead. An idle loop is not woken every `maxWaitMs`.
+   * `pollWaitBatchUs` takes the window in microseconds.
    * A descriptor that becomes ready during the second wait is reported at
    * most `maxWaitMs` late. A loop with no ring listener, and Darwin, answer
    * as `pollWait` does.
@@ -3727,6 +3869,30 @@ declare module "nish:net" {
    */
   export function pollWaitBatch(loop: i32, ready: i32[], timeoutMs: i32, minEvents: i32, maxWaitMs: i32): i32;
   /**
+   * `pollWaitBatch` with the window in microseconds. Waits as `pollWait`
+   * does for the first event, and then, on a loop holding a
+   * `NET_LISTEN_RING` listener's slots, up to `maxWaitUs` more for
+   * `minEvents` pairs: one io_uring enter whose minimum is the completions
+   * still missing and whose timeout is carried to the nanosecond, so a
+   * window shorter than a millisecond costs one enter and no sleep when work
+   * is already queued. Where the ring cannot wait with a timeout, the window
+   * is slept in slices of `maxWaitUs / 8` rounded up to whole milliseconds.
+   * An idle loop is not woken every `maxWaitUs`. A loop with no ring
+   * listener, and Darwin, answer as `pollWait` does.
+   *
+   * @param loop The loop.
+   * @param ready The array the pairs are written into; its length caps the
+   *   batch.
+   * @param timeoutMs The most milliseconds to wait for the first event; any
+   *   negative number waits forever.
+   * @param minEvents The pairs a batch waits for once the first is in.
+   * @param maxWaitUs The most microseconds the batch waits after the first
+   *   event.
+   * @returns The count of pairs, at most `ready.length / 2` and at most 64,
+   *   `0` on a timeout, or `-22` for a `ready` shorter than 2.
+   */
+  export function pollWaitBatchUs(loop: i32, ready: i32[], timeoutMs: i32, minEvents: i32, maxWaitUs: i32): i32;
+  /**
    * Set one socket option from a whitelist. There is no way to pass a raw
    * level and option number, because that would be an untyped call into the
    * kernel. Refused at compile time on wasm, and it throws under Node.
@@ -3734,10 +3900,13 @@ declare module "nish:net" {
    * @param fd A socket.
    * @param option One of the `NET_*` option ids.
    * @param value `0` or `1` for the switches, a byte count for the buffer
-   *   sizes.
+   *   sizes, a connection count for `NET_RING_RESERVE`.
    * @returns `0`, or the failure: `-9` for a closed descriptor, `-88` for one
    *   that is not a socket, `-22` for any other `option`, and `-95` for
-   *   `NET_TCP_QUICKACK` off Linux.
+   *   `NET_TCP_QUICKACK` off Linux. `NET_RING_RESERVE` answers, in this
+   *   order, `-95` for a live slot handle and `-9` for a closed one whatever
+   *   the count, `-22` for a negative count, `-95` for any other descriptor
+   *   that is not a ring listener, and `-28` past the set's rings.
    */
   export function netSetOption(fd: i32, option: i32, value: i32): i32;
   /**
@@ -3780,6 +3949,20 @@ declare module "nish:net" {
   export const NET_SO_SNDBUF: i32;
   /** `SO_RCVBUF`, option id 5: the receive buffer, `value` in bytes; Linux doubles the value it stores. */
   export const NET_SO_RCVBUF: i32;
+  /**
+   * A ring listener's reserve, option id 6: `value` connections' worth of io_uring rings made
+   * now, their buffers and slot records written, so a burst of up to `value` connections lands
+   * in memory the process already holds. About 2.3 MiB a ring at 1,024 slots and 4.1 MiB at
+   * 16,384, from the call on. `-95` for a connection's slot handle whatever the count, then `-22`
+   * for a negative count, `-95` for a socket that is not a `NET_LISTEN_RING` listener, and `-28`
+   * past the set's most rings, with none made. A failure part way (`-12`, `-24`, or under
+   * `--sandbox` `-28` once its premade rings are spent) keeps the rings made. Without it, rings
+   * are made as connections arrive.
+   *
+   *     const l: i32 = tcpListenFlags("0.0.0.0", 8080, 4096, NET_LISTEN_RING)
+   *     netSetOption(l, NET_RING_RESERVE, 10000) // -95 where rings are refused: serve anyway
+   */
+  export const NET_RING_RESERVE: i32;
   /**
    * A listening Unix-domain stream socket at `path`, whose file is `0600`, so
    * only its owner may connect. A bind never replaces a file. Closing the
@@ -6736,10 +6919,11 @@ interface Set<T> {
  * `new Temporal.PlainTime(13, 5)`, `Temporal.Now.instant()` and a type written
  * `Temporal.PlainDate` are that module's functions and classes, so a program
  * that names them prints the same lines natively and under Node's own
- * `Temporal`. The subset is the ISO 8601 calendar with no time zones: each
- * method takes Temporal's defaults, and an options argument, a property bag or
- * a string where a `Temporal.Duration` or another value is taken is refused at
- * compile time with a message naming the spelling the subset has. A value out
+ * `Temporal`. The subset is the ISO 8601 calendar with no time zones: `until`,
+ * `since`, `round`, `total` and `with` take Temporal's options objects, and a
+ * property bag or a string where a `Temporal.Duration` or another value is
+ * taken is refused at compile time with a message naming the spelling the
+ * subset has. A value out
  * of range, or a string `from` cannot parse, panics with a message starting
  * `RangeError:`, as Temporal throws one.
  *
@@ -6758,6 +6942,71 @@ declare namespace Temporal {
      */
     function instant(): Instant;
   }
+
+  /** The options of `until` and `since`; a field left out keeps Temporal's default. */
+  interface DifferenceOptions {
+    /** The largest unit to answer in, `"year"` to `"nanosecond"`, or `"auto"` (the default) for the type's own. */
+    largestUnit?: string;
+    /** The smallest unit to answer in; the default is `"nanosecond"`. */
+    smallestUnit?: string;
+    /** The step `smallestUnit` rounds to, 1 (the default) or a divisor of the next unit up. */
+    roundingIncrement?: i32;
+    /** One of Temporal's nine rounding modes; the default is `"trunc"`. */
+    roundingMode?: string;
+  }
+
+  /** The options of `round`; `smallestUnit` (or, for a `Duration`, `largestUnit`) is required. */
+  interface RoundOptions {
+    /** The smallest unit to keep. */
+    smallestUnit?: string;
+    /** The largest unit a `Duration` balances up to. */
+    largestUnit?: string;
+    /** The step `smallestUnit` rounds to, 1 (the default) or a divisor of the next unit up. */
+    roundingIncrement?: i32;
+    /** One of Temporal's nine rounding modes; the default is `"halfExpand"`. */
+    roundingMode?: string;
+  }
+
+  /** The options of `Duration.total`. */
+  interface TotalOptions {
+    /** The unit to count in, `"day"` to `"nanosecond"`. */
+    unit: string;
+  }
+
+  /** How `with` treats a field out of range. */
+  interface AssignOptions {
+    /** `"constrain"` (the default) clamps the field; `"reject"` panics. */
+    overflow?: string;
+  }
+
+  /** The fields `PlainDate.with` replaces; one left out keeps this date's. */
+  interface PlainDateLike {
+    /** The year. */
+    year?: i32;
+    /** The month, 1 to 12. */
+    month?: i32;
+    /** The day of the month. */
+    day?: i32;
+  }
+
+  /** The fields `PlainTime.with` replaces; one left out keeps this time's. */
+  interface PlainTimeLike {
+    /** The hour, 0 to 23. */
+    hour?: i32;
+    /** The minute, 0 to 59. */
+    minute?: i32;
+    /** The second, 0 to 59. */
+    second?: i32;
+    /** The millisecond, 0 to 999. */
+    millisecond?: i32;
+    /** The microsecond, 0 to 999. */
+    microsecond?: i32;
+    /** The nanosecond, 0 to 999. */
+    nanosecond?: i32;
+  }
+
+  /** The fields `PlainDateTime.with` replaces; one left out keeps this date-time's. */
+  interface PlainDateTimeLike extends PlainDateLike, PlainTimeLike {}
 
   /** A calendar date in the ISO 8601 calendar, with no time and no time zone. */
   class PlainDate {
@@ -6841,15 +7090,24 @@ declare namespace Temporal {
     /**
      * The days from this date to `other`. Capability: none.
      * @param other The later date.
-     * @returns The difference, in days.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in days unless `options` names other units.
      */
-    until(other: PlainDate): Duration;
+    until(other: PlainDate, options?: DifferenceOptions): Duration;
     /**
      * The days from `other` to this date. Capability: none.
      * @param other The earlier date.
-     * @returns The difference, in days.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in days unless `options` names other units.
      */
-    since(other: PlainDate): Duration;
+    since(other: PlainDate, options?: DifferenceOptions): Duration;
+    /**
+     * This date with some fields replaced. Capability: none.
+     * @param fields The fields to replace.
+     * @param options `{ overflow: "reject" }` panics on a field out of range instead of constraining it.
+     * @returns The new date.
+     */
+    with(fields: PlainDateLike, options?: AssignOptions): PlainDate;
     /**
      * This date at a time of day. Capability: none.
      * @param time The time.
@@ -6926,15 +7184,30 @@ declare namespace Temporal {
     /**
      * The time from this one to `other`. Capability: none.
      * @param other The other time.
-     * @returns The difference, in hours and smaller units.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in hours and smaller units unless `options` names other units.
      */
-    until(other: PlainTime): Duration;
+    until(other: PlainTime, options?: DifferenceOptions): Duration;
     /**
      * The time from `other` to this one. Capability: none.
      * @param other The other time.
-     * @returns The difference, in hours and smaller units.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in hours and smaller units unless `options` names other units.
      */
-    since(other: PlainTime): Duration;
+    since(other: PlainTime, options?: DifferenceOptions): Duration;
+    /**
+     * This time rounded to `smallestUnit`. Capability: none.
+     * @param options The unit, increment and mode to round with.
+     * @returns The rounded time.
+     */
+    round(options: RoundOptions): PlainTime;
+    /**
+     * This time with some fields replaced. Capability: none.
+     * @param fields The fields to replace.
+     * @param options `{ overflow: "reject" }` panics on a field out of range instead of constraining it.
+     * @returns The new time.
+     */
+    with(fields: PlainTimeLike, options?: AssignOptions): PlainTime;
   }
 
   /** A calendar date and a wall-clock time, with no time zone. */
@@ -7063,15 +7336,30 @@ declare namespace Temporal {
     /**
      * The time from this date-time to `other`. Capability: none.
      * @param other The other date-time.
-     * @returns The difference, in days and smaller units.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in days and smaller units unless `options` names other units.
      */
-    until(other: PlainDateTime): Duration;
+    until(other: PlainDateTime, options?: DifferenceOptions): Duration;
     /**
      * The time from `other` to this date-time. Capability: none.
      * @param other The other date-time.
-     * @returns The difference, in days and smaller units.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in days and smaller units unless `options` names other units.
      */
-    since(other: PlainDateTime): Duration;
+    since(other: PlainDateTime, options?: DifferenceOptions): Duration;
+    /**
+     * This date-time rounded to `smallestUnit`. Capability: none.
+     * @param options The unit, increment and mode to round with.
+     * @returns The rounded date-time.
+     */
+    round(options: RoundOptions): PlainDateTime;
+    /**
+     * This date-time with some fields replaced. Capability: none.
+     * @param fields The fields to replace.
+     * @param options `{ overflow: "reject" }` panics on a field out of range instead of constraining it.
+     * @returns The new date-time.
+     */
+    with(fields: PlainDateTimeLike, options?: AssignOptions): PlainDateTime;
   }
 
   /** An amount of time in calendar and clock units, all of one sign. */
@@ -7174,6 +7462,18 @@ declare namespace Temporal {
      * @returns The difference, balanced up to its largest unit.
      */
     subtract(other: Duration): Duration;
+    /**
+     * This duration rounded and balanced, in days and smaller units. Capability: none.
+     * @param options The units, increment and mode to round with.
+     * @returns The rounded duration.
+     */
+    round(options: RoundOptions): Duration;
+    /**
+     * This duration as a count of one unit, day or smaller. Capability: none.
+     * @param options The unit to count in.
+     * @returns The count, with a fraction.
+     */
+    total(options: TotalOptions): f64;
   }
 
   /** An exact point in time, counted from the Unix epoch in nanoseconds. */
@@ -7238,14 +7538,22 @@ declare namespace Temporal {
     /**
      * The time from this instant to `other`. Capability: none.
      * @param other The other instant.
-     * @returns The difference, in seconds and smaller units.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in seconds and smaller units unless `options` names other units.
      */
-    until(other: Instant): Duration;
+    until(other: Instant, options?: DifferenceOptions): Duration;
     /**
      * The time from `other` to this instant. Capability: none.
      * @param other The other instant.
-     * @returns The difference, in seconds and smaller units.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in seconds and smaller units unless `options` names other units.
      */
-    since(other: Instant): Duration;
+    since(other: Instant, options?: DifferenceOptions): Duration;
+    /**
+     * This instant rounded to `smallestUnit`. Capability: none.
+     * @param options The unit, increment and mode to round with.
+     * @returns The rounded instant.
+     */
+    round(options: RoundOptions): Instant;
   }
 }

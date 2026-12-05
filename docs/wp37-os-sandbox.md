@@ -661,8 +661,8 @@ the count, so it is not a way to weaken anything.
 `src/compile.ts:1400`), and so does `spawnSync` from a parent Nish program
 (`runtime/runtime-os.c:221-263`). A shell reports 159 as well. A Landlock
 refusal is not a kill: the call fails with `EACCES`, and the program's own
-error path runs: `readFileSync` prints `nish: cannot read <path>` and exits 1
-(`nish_io_fail`, `runtime/runtime-os.c:75-79`).
+error path runs: `readFileSync` answers `Err(13)`, and the program decides
+what to do with it.
 
 ## 5. The kernel version floor
 

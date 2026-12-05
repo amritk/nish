@@ -294,9 +294,9 @@ const loadAnswer = (
   head: string,
   operandCount: i32,
   site: Node,
-  calleePrivate: boolean
+  calleeAbi: i32
 ): string => {
-  const answer = emitter.llvmAbi(sig.returnType, calleePrivate)
+  const answer = emitter.llvmAbi(sig.returnType, calleeAbi)
   if (answer === "void") {
     return "void"
   }
@@ -304,8 +304,8 @@ const loadAnswer = (
   const frame = fn.emitValue(`bitcast i8* ${base} to ${head}*`)
   const at = fn.emitValue(`getelementptr inbounds ${head}, ${head}* ${frame}, i32 0, i32 ${operandCount + 1}`)
   const value = fn.emitValue(`load ${answer}, ${answer}* ${at}`)
-  if (emitter.table.resultByValue(sig.returnType)) {
-    return unpackReturnedResult(emitter, sig.returnType, value, emitter.isStackSite(site), calleePrivate)
+  if (emitter.table.passesResultByValue(sig.returnType, calleeAbi)) {
+    return unpackReturnedResult(emitter, sig.returnType, value, emitter.isStackSite(site), calleeAbi)
   }
   return value
 }
@@ -322,13 +322,13 @@ export const emitAsyncCall = (
   sig: FunctionSig,
   operandTypes: string[],
   operandValues: string[],
-  calleePrivate: boolean,
+  calleeAbi: i32,
   mode: i32
 ): string => {
   const registry = emitter.asyncRegistry
   const fn = emitter.fn
   const id = registry.idOf(sig.name)
-  const head = frameHead(operandTypes, emitter.llvmAbi(sig.returnType, calleePrivate))
+  const head = frameHead(operandTypes, emitter.llvmAbi(sig.returnType, calleeAbi))
   declareResume(emitter, sig)
   if (mode === ASYNC_ALL) {
     const base = kidBase(emitter, emitter.asyncGroup, emitter.asyncMember)
@@ -363,7 +363,7 @@ export const emitAsyncCall = (
     emitter.asyncLanes.push(lane)
     emitter.asyncHeads.push(head)
     emitter.asyncCounts.push(operandTypes.length)
-    emitter.asyncPrivates.push(calleePrivate)
+    emitter.asyncAbis.push(calleeAbi)
     return ""
   }
   if (mode === ASYNC_SPAWN) {
@@ -380,7 +380,7 @@ export const emitAsyncCall = (
   storeHead(emitter, "%async.kids", head, operandTypes, operandValues)
   const names: string[] = [sig.name]
   emitPoll(emitter, group, names)
-  return loadAnswer(emitter, sig, "%async.kids", head, operandTypes.length, expr, calleePrivate)
+  return loadAnswer(emitter, sig, "%async.kids", head, operandTypes.length, expr, calleeAbi)
 }
 
 /**
@@ -581,7 +581,7 @@ export const emitAwaitAll = (emitter: Emitter, decl: Node): void => {
   const values: string[] = []
   emitter.asyncHeads = []
   emitter.asyncCounts = []
-  emitter.asyncPrivates = []
+  emitter.asyncAbis = []
   emitter.asyncLanes = []
   let member = 0
   for (const call of calls) {
@@ -615,7 +615,7 @@ export const emitAwaitAll = (emitter: Emitter, decl: Node): void => {
         emitter.asyncHeads[member],
         emitter.asyncCounts[member],
         call,
-        emitter.asyncPrivates[member]
+        emitter.asyncAbis[member]
       )
       member = member + 1
     }
