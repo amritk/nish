@@ -1675,7 +1675,9 @@ const failureExpect = () =>
 const CAUSE_GUARD = "refuse a return Err that drops a narrowed failure"
 const causeGuard = () =>
   [
+    "tests/link/reject_cause_dropped_constructor/main.ts",
     "tests/link/reject_cause_dropped_else_ok/main.ts",
+    "tests/link/reject_cause_dropped_helper/main.ts",
     "tests/link/reject_cause_dropped_interpolated/main.ts",
     "tests/link/reject_cause_dropped_is_err/main.ts",
     "tests/link/reject_cause_dropped_not_ok/main.ts",
@@ -1689,12 +1691,6 @@ const causeGuard = () =>
       changelog: CAUSE_GUARD,
       why: "a negative new with this change: its `return Err(...)` in a branch narrowed to `r`'s error arm keeps nothing of `r.error`, which NL2851 refuses and the reference builds",
     }))
-    .concat({
-      program: "tests/link/cause_kept/main.ts",
-      file: "main.ll",
-      changelog: CAUSE_GUARD,
-      why: "`context` and `withContext` now hand an Ok `r` through retyped in place of building a new Ok, so the Ok arm's allocation and its copies go",
-    })
     .concat({
       program: "tests/link/context_ok_handed_through/main.ts",
       file: "lib.ll",
