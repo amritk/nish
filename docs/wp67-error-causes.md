@@ -1,8 +1,10 @@
 # WP67: Error as the base, Failure for applications, and every error keeps its cause
 
-**Status: S1 to S4 built** (the `Error` base, the error-type rule, the
+**Status: S1 to S7 built** (the `Error` base, the error-type rule, the
 `Failure` core and `r.context`; the class tag, context, time and the chain
-queries; rendering a chain; `expect` printing the chain); S5 to S8 proposed. The stages are in §10 and on
+queries; rendering a chain; `expect` printing the chain; std keeping its
+causes; the guard; the user guide); S8, the compiler adopting causes for its
+own errors, waits on a release. The stages are in §10 and on
 [the tracking issue](https://github.com/amritk/nish/issues/2576).
 [LANGUAGE.md](LANGUAGE.md#the-error-base-and-failure) is normative for what S1
 built.
@@ -25,7 +27,7 @@ one error type to another, in three places:
 
 | Where | What happens today | Evidence |
 | --- | --- | --- |
-| A conversion in user code | The original is dropped. The guide teaches it: `if (r.isErr()) { return Err(ConfigError.BadPort); }` | [`docs/guide/language/errors.md`](guide/language/errors.md#passing-a-failure-up), line 263 |
+| A conversion in user code | The original is dropped. Before S7 the guide taught it: `if (r.isErr()) { return Err(ConfigError.BadPort); }`. It now shows that form as the NL2851 refusal and teaches `.context(ConfigError.BadPort, "bad port").orReturn()` | [`docs/guide/language/errors.md`](guide/language/errors.md#reporting-it-as-your-own-error-with-its-cause) |
 | std wrapping | A lower failure's text is folded into a message string, or the lower failure is replaced | §4.1: 5 sites flatten and 4 drop, for example `std/net/fetch.ts:3587`, `std/crypto/bcrypt.ts:2090`, `std/regex.ts:6041` |
 | `r.expect(message)` | Prints only `message`: the error never reaches stderr | §5, P9: `r.expect("boom")` prints `boom`, and `nish_panic` (`runtime/runtime.c:835`) writes one string |
 
@@ -672,6 +674,28 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   4968 → `6041` (and `6046`). Add `handler.ts:2727` (flattens) and the four
   drops to its list; `sqlite.ts:428` keeps its code and needs no change.
   Every walk is a builtin or a class's own `cause` field (P1).
+  **As built (#2726):** `FetchError` keeps its client fault
+  (`HttpClientFault`, now exported) as its `cause`, and `SqliteError`,
+  `PgError`, `ShmError` and `HttpClientFault` implement `Error`; bcrypt builds
+  each parse message once and returns its `Err` whole, `term-pixels` reuses
+  the resize's `Err`, and `term-io`'s raw-mode refusal carries the errno.
+  **Departure (owner's decision on #2827).** Three sites §4.1 lists as S5's
+  stayed strings:
+  - `std/net/handler.ts:2727`,
+    `` Err(`HttpHandler: pollCreate failed: ${loop}`) ``, because its message
+    is the whole failure (#2726): `pollCreate` answers a negative number, not
+    an error, so there is no failure under it to keep as a cause.
+  - `std/regex.ts:6041` and `6046`, the compile errors
+    `` `regex: ${p.error} at byte ${p.errorAt}` `` and
+    `` `regex: ${error}` ``, for the same reason: the parser's message and
+    byte offset are the whole failure. The owner decided on #2826 that they
+    move to a `RegexError` that implements `Error` and carries the message
+    and the byte offset as fields, with its callers and the regex security
+    record. That is a follow-up outside this WP's stages (#2826).
+
+  `std/temporal.ts`'s sites have no failure under them, and bcrypt's
+  salt refusal (`bcrypt.ts:375`, §4.1's `374`) follows a decoder that answers
+  `null` with no detail, so those stay strings too, as §4.1 allowed.
 - **S6 — the guard.** Nine hits (§4.2), five of them guide snippets. `src/`
   has none, so the guard covers `src/` from the start. **Added:** reword
   NL2023's suggestion (`src/result.ts:266`, `src/codes.ts:1114`), which
@@ -718,7 +742,12 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   Ok answered a pointer into a dead frame
   (`tests/link/context_ok_handed_through`), and ERRR-5's `expect` with the heap
   spent has its Linux test (#2741, `docs/security/error-render.md`).
-- **S7 — the guide.** As planned.
+- **S7 — the guide.** Built as planned:
+  [the errors page](guide/language/errors.md) teaches a class that
+  implements `Error` for a library and `Failure` for an application, the
+  chain, logging and the client form, and the guard, and its
+  `ConfigError.BadPort` example keeps its cause; [`AI.md`](AI.md) carries the
+  same idiom.
 - **S8 — the compiler.** After a release ships S1 to S6. The guard already
   holds for `src/` (S6), so S8 is the adoption: the compiler's own errors keep
   their causes.
