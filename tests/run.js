@@ -23436,6 +23436,36 @@ int main(void) {
   // is named for the profile, and inside the unfiltered pipeline block the filter ran
   // nothing and reported 0 failed.
   if (!only || "wasi".includes(only)) {
+    // web/modules.mjs reads the library a compile in the page needs before it
+    // starts, and the modules the checker binds with no import are a list it
+    // keeps by hand. Every `new ImportBinding(X_SPECIFIER, ...)` in src/ is such
+    // a binding (an import the source spelled passes a variable instead), so
+    // each one's module is in `IMPLICIT`, or is `nish/temporal`, which the file
+    // reads for a source that names `Temporal`. A site that passes some other
+    // constant fails this too, rather than slipping past it.
+    {
+      const { IMPLICIT } = await import(pathToFileURL(path.join(root, "web/modules.mjs")).href)
+      const sources = fs
+        .readdirSync(path.join(root, "src"))
+        .filter((file) => file.endsWith(".ts"))
+        .map((file) => fs.readFileSync(path.join(root, "src", file), "utf8"))
+        .join("\n")
+      const constants = new Map(
+        [...sources.matchAll(/^export const ([A-Z_]+): string = "(nish\/[^"]+)"/gm)].map((m) => [m[1], m[2]])
+      )
+      const unread = [...sources.matchAll(/new ImportBinding\(\s*([A-Za-z_]+)\s*,/g)]
+        .map((m) => m[1])
+        .filter((arg) => arg !== "specifier")
+        .filter((arg) => {
+          const module = constants.get(arg)
+          return module === undefined || (module !== "nish/temporal" && !IMPLICIT.includes(module))
+        })
+      check(
+        "web: web/modules.mjs reads every library module the checker binds with no import",
+        unread.length === 0,
+        `not read for every program: ${unread.join(", ")}`
+      )
+    }
     if (WASI_SYSROOT && has("wasm-ld")) {
       // Compiled here rather than read from section A, which a filter may not have run.
       const argvEchoLl = path.join(buildDir, "wasi_argv_echo.ll")
@@ -23489,6 +23519,43 @@ int main(void) {
           worker.status === 0 && String(worker.stdout) === fs.readFileSync(referenceLl, "utf8"),
           String(worker.stderr)
         )
+
+        // The library in the page: web/modules.mjs reads `std/` before the
+        // compile starts, `nish/json` and its imports for merge-patch, and for
+        // wordcount `nish/map` and the `nish/collections` that naming `Map`
+        // loads with no import. The target is named on both sides: an empty one
+        // is the machine the compiler runs on, which under WASI is no x86 host
+        // (`dispatchesRounding` in src/emit-builtins.ts).
+        for (const name of ["merge-patch", "wordcount"]) {
+          const target = "x86_64-unknown-linux-gnu"
+          const referenceDir = path.join(buildDir, `web_${name}`)
+          fs.rmSync(referenceDir, { recursive: true, force: true })
+          execFileSync(NISH, withAllowPanics(NISH, [`examples/${name}.ts`, "--target", target, "-o", `${referenceDir}/`]), {
+            cwd: root,
+            stdio: "pipe",
+          })
+          const want = fs
+            .readdirSync(referenceDir)
+            .sort()
+            .map((file) => [file, fs.readFileSync(path.join(referenceDir, file), "utf8")])
+          const run = spawnSync("node", ["web/compile.mjs", compilerWasm, `examples/${name}.ts`, "--target", target], {
+            cwd: root,
+          })
+          // One module prints bare; several print each under a `; ---- out/<file> ----` line.
+          const parts = String(run.stdout).split(/^; ---- out\/(.*) ----\n/m)
+          const got =
+            parts.length === 1
+              ? [[want.length === 1 ? want[0][0] : "", parts[0]]]
+              : parts
+                  .slice(1)
+                  .reduce((pairs, part, i) => (i % 2 === 0 ? [...pairs, [part]] : (pairs.at(-1).push(part), pairs)), [])
+                  .sort((a, b) => (a[0] < b[0] ? -1 : 1))
+          check(
+            `web: nish.wasm with std/ read by web/modules.mjs emits the native compiler's IR for examples/${name}.ts, every module byte for byte`,
+            run.status === 0 && JSON.stringify(got) === JSON.stringify(want),
+            `${String(run.stderr)}\nnative wrote ${want.map(([file]) => file).join(", ")}; the worker ${got.map(([file]) => file).join(", ")}`
+          )
+        }
       }
     } else {
       skip(
