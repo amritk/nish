@@ -144,7 +144,17 @@ Classical asymmetric algorithms stay: hybrid mode needs X25519, and nothing here
 - **Interop peer is Go.** The container's and CI's OpenSSL is 3.0.13, which has no ML-KEM. CI already installs Go 1.26 (`.github/workflows/ci.yml:379`), and its `crypto/tls` speaks X25519MLKEM768. Without Go the check is a counted skip.
 - **Spec-first even though FIPS 202 and 203 are not RFCs.** Both modules get a `specs/` file, a contract and a `test/spec` pin, as [`contracts/README.md`](../../contracts/README.md) requires for RFC modules. S4 and S5 cite draft-ietf-tls-ecdhe-mlkem, and `scripts/rfc-specs.mjs` only reads `RFC` citations, so no `rfc-unspecified.txt` line is needed.
 
+## Ownership
+
+Stages run in this order: S1, S2 and S6 at once; S3 once S2 has merged; S4 once S3 has merged; S5 once S4 has merged. S2 merges after S1 (a merge-order edge, not a development one), so S2 takes S1's changes to the shared files below in its update before merging.
+
+**Shared files (each stage adds or edits only its own entries, rows or sentences, and a conflict in them is resolved by keeping both sides):** `tests/run.js`, `tests/nish-cmp.js` (`DECLARED` entries for the stage's own IR moves), `tests/shard-costs.json`, `bench/instructions.json` (the stage's own rows; a raise only with `--raise … --why`), `docs/security/README.md` (the stage's own Areas row and footnote), `std/README.md` (the stage's module rows), `docs/guide/using-nish/standard-library.md` (the stage's module rows and examples), `scripts/undocumented.txt` (removals only).
+
+**Generated (regenerate with the repo's tooling, never hand-edit or hand-merge):** `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`.
+
 ## PQ S1 — raise the RSA public-key floor to 2048 bits
+
+**Owns:** `std/crypto/rsa.ts`, `std/crypto/pki.ts`, `std/crypto/jwt.ts`, `std/net/tls/verify.ts`, `tests/link/crypto_rsa*/**`, `tests/link/crypto_jwt*/**`, `tests/link/crypto_pki*/**`, `tests/link/net_tls_rsa_server/**`, `tests/link/net_tls_client_tcp/**`, `docs/security/crypto-rsa.md`, `docs/security/crypto-pki.md`, `docs/security/crypto-jwt.md`, `docs/guide/using-nish/tls-certificates.md`, `docs/guide/using-nish/auth.md`, the docs that quote these files' line numbers (`docs/wp48-layout-survey.txt`, `docs/wp68-shared-libraries.md`), its own entries in the shared files, and the generated files.
 
 - In [`std/crypto/rsa.ts`](../../std/crypto/rsa.ts), set `RSA_MIN_BITS = 2048` and add `rsaParsePublicKeyBits(der: u8[], minBits: i32): RsaPublicKey | null` (minBits clamped to 1024–8192). `rsaParsePublicKey(der)` becomes `rsaParsePublicKeyBits(der, RSA_MIN_BITS)`.
 - [`std/crypto/pki.ts`](../../std/crypto/pki.ts) (619, 1219) and [`std/net/tls/verify.ts`](../../std/net/tls/verify.ts) (191, 216) call it with 1024, so a 1024-bit key still answers `PKI_ERR_WEAK_KEY` and not a bad signature.
@@ -153,6 +163,8 @@ Classical asymmetric algorithms stay: hybrid mode needs X25519, and nothing here
 - Commit as `fix!(crypto)`: the change refuses keys at runtime that used to be accepted.
 
 ## PQ S2 — SHA-3 and SHAKE (FIPS 202) in std/crypto/sha3
+
+**Owns:** `std/crypto/sha3.ts` (new), `specs/fips202-sha3.md` (new), `contracts/fips202-sha3.json` (new), `test/spec/fips202-sha3.ts` (new), `tests/link/crypto_sha3*/**` (new), `tests/cases/sha3_*` (new), `bench/crypto/hash/**`, `docs/security/crypto-sha3.md` (new), `docs/BENCHMARKS.md` (a SHA-3 row, if the bench is recorded there), its own entries in the shared files, and the generated files.
 
 - `std/crypto/sha3.ts`: Keccak-f[1600] on 25 `u64` lanes (wrapping by type, so no `nish:unsafe`), sponge with rate 136 or 72 (SHA3-256, SHA3-512), 168 or 136 (SHAKE128, SHAKE256), domain bytes `0x06` and `0x1F`.
 - API sketch, mirroring `sha256.ts`:
@@ -168,6 +180,8 @@ export class Shake256 { /* same */ }
 - Vectors: NIST CAVP `SHA3_256ShortMsg`, `LongMsg`, `Monte`, and `SHAKE128VariableOut`, built into the contract by `specs/fips202-sha3.md`.
 
 ## PQ S3 — ML-KEM-768 (FIPS 203) in std/crypto/mlkem
+
+**Owns:** `std/crypto/mlkem.ts` (new), `std/crypto/sha3.ts` (only what ML-KEM needs from it, e.g. a squeeze into a window), `specs/fips203-mlkem.md` (new), `contracts/fips203-mlkem.json` (new), `test/spec/fips203-mlkem.ts` (new), `tests/link/crypto_mlkem*/**` (new), `tests/link/crypto_sha3*/**`, `tests/cases/ct_asm_mlkem*` (new), `tests/cases/mlkem_*` (new), `tests/ct-asm.js`, `tests/ct-asm-runtime.js`, `bench/crypto/**` (an ML-KEM row), `docs/security/crypto-mlkem.md` (new), `docs/security/crypto-sha3.md`, `docs/security/ct-verification.md`, `docs/security/secret.md`, `docs/BENCHMARKS.md`, its own entries in the shared files, and the generated files.
 
 - `std/crypto/mlkem.ts`: q = 3329, n = 256, k = 3, η1 = η2 = 2, du = 10, dv = 4. NTT and inverse NTT with Barrett and Montgomery reduction on `i32`, `SamplePolyCBD`, `SampleNTT` from SHAKE128, `ByteEncode` and `ByteDecode`, K-PKE, then ML-KEM.
 - API sketch:
@@ -187,6 +201,8 @@ export const mlkem768Decaps = (dk: Secret<u8[]>, ct: u8[]): Secret<u8[]>   // im
 
 ## PQ S4 — X25519MLKEM768 on the TLS client
 
+**Owns:** `std/net/tls/codec.ts`, `std/net/tls/client.ts`, `std/net/tls/record-client.ts`, `std/net/tls-tcp.ts`, `std/net/fetch.ts`, `std/net/postgres-carrier.ts`, `std/crypto/mlkem.ts` (only what the client needs from it), `tests/link/net_tls_*/**`, `tests/link/httparena_entry/**`, `tests/link/net_fetch*/**`, `tests/link/std_postgres*/**`, `tests/fuzz/targets/tls-*.ts`, `tests/fuzz/**` corpora for those targets, `tests/interop/**` (the Go server program goes there), `docs/security/tls.md`, `docs/security/fetch.md`, `docs/security/postgres.md`, `docs/guide/using-nish/tls-client.md`, `docs/guide/using-nish/http-client.md`, `docs/guide/using-nish/postgres.md`, `docs/guide/using-nish/networking.md`, its own entries in the shared files, and the generated files.
+
 - `std/net/tls/codec.ts`: `TLS_GROUP_X25519MLKEM768 = 0x11EC`; client share is `ek (1184) || x25519 public (32)` = 1216 bytes; server share is `ct (1088) || x25519 public (32)` = 1120 bytes. ML-KEM comes first for this codepoint (unlike the other hybrids in the draft).
 - `std/net/tls/client.ts`: `tlsClientKnowsGroup` takes the new group. The client draws 64 more bytes of entropy for the ML-KEM seed. The shared secret fed to the key schedule is `K_mlkem (32) || x25519 secret (32)`. A HelloRetryRequest onto x25519 or P-256 wipes the ML-KEM decapsulation key, as `wipeUnpicked` does today for the unpicked key.
 - **The constructor changes.** `new TlsClient(config, clientRandom, x25519Private, p256Private)` ([`client.ts:382`](../../std/net/tls/client.ts)) takes all its randomness from the caller, so the ML-KEM seed (`d ‖ z`, 64 bytes) is a new parameter, held as `Secret<u8[]>` and wiped with the unpicked keys. That moves 19 call sites: `std/net/fetch.ts`, `std/net/tls-tcp.ts`, `std/net/postgres-carrier.ts` and `std/net/tls/record-client.ts`, plus `tests/link` (`net_tls_rsa_server`, `net_tls_client_refusals`, `net_tls_p256`, `net_tls_client_handshake`, `net_tls_client_record`, `httparena_entry`) and `tests/fuzz/targets/tls-server-flight.ts`. It is a public signature change, so the commit is `feat!(net)` and the guide's TLS page shows the new call.
@@ -197,12 +213,16 @@ export const mlkem768Decaps = (dk: Secret<u8[]>, ct: u8[]): Secret<u8[]>   // im
 
 ## PQ S5 — X25519MLKEM768 on the TLS server and QUIC
 
+**Owns:** `std/net/tls.ts`, `std/net/tls/**` (only what the server needs), `std/net/quic.ts`, `std/net/quic-*.ts`, `std/net/http3*.ts`, `std/crypto/mlkem.ts` (only what the server needs from it), `tests/link/net_tls_*/**`, `tests/link/net_quic*/**`, `tests/link/net_http3*/**`, `tests/link/net_loopback*/**`, `tests/fuzz/**` (TLS and QUIC targets and corpora), `tests/interop/**`, `bench/**` (the handshake programs whose rows move), `docs/security/tls.md`, `docs/security/quic.md`, `docs/security/quic-multicore.md`, `docs/security/http3.md`, `docs/guide/using-nish/http-server.md`, `docs/guide/using-nish/tls-certificates.md`, `docs/guide/using-nish/networking.md`, `docs/BENCHMARKS.md`, `docs/wp15-performance.md`, its own entries in the shared files, and the generated files.
+
 - `std/net/tls.ts` group choice (around 1849–1900): pick the hybrid group whenever the client lists it in `supported_groups`. With a hybrid share, use it. Without one, send a HelloRetryRequest for `0x11EC`, even when an x25519 share came (decided 2026-12-05). Go and BoringSSL take the x25519 share instead to save the round trip, but rustls 0.23.48 always prefers PQ, and we follow that: a client that can do PQ always gets it. The round trip only costs clients that list the group without sending its share, since browsers, Go and nish's own client send it first. A second ClientHello that still lacks the hybrid share is refused with `illegal_parameter`, as for any HRR the client did not honour. Encapsulate with 32 bytes of server entropy; refuse a client share of the wrong length with `illegal_parameter`.
 - `std/net/quic.ts`: `QUIC_CONN_ENTROPY_SIZE` grows from 104 to 136. Grep every pin of 104 and the layout comment at line 391.
 - A hybrid ClientHello is about 1.5 kB, which can span two Initial packets. Add a check that the server reassembles it (CRYPTO frames out of order too), and that the anti-amplification limit holds with the larger server flight.
 - Rerun `node tests/run.js performance`, and the handshake rows of `bench/instructions.json` (a raise must be recorded with `--raise` and a measured reason: ML-KEM adds work to every handshake by design).
 
 ## PQ S6 — design post-quantum signatures (ML-DSA, SLH-DSA)
+
+**Owns:** `docs/wp-pq-signatures.md` (new), and a link to it from `docs/MASTER_PLAN.md` or `docs/README.md` if the repo lists design notes there. Nothing else.
 
 Settled: this stage writes a design note only, and building waits for the owner's sign-off on it. Public web PKI does not issue ML-DSA certificates yet, so verification would only serve private PKI and JWTs. The note weighs ML-DSA-65 (FIPS 204) against SLH-DSA (FIPS 205) for size, speed and the assumptions each rests on. It also asks whether std needs signing or only verification, and lists the build stages. It does not build anything.
 
@@ -227,3 +247,24 @@ Settled: this stage writes a design note only, and building waits for the owner'
 ## Verification
 
 Each stage's `verification:` line, plus CI's nine `test` shards green on the PR's head with their skip counts read. S2, S3 and S5 also rerun `node bench/run.mjs --instructions --check`.
+
+## Merging
+
+S1 through S5 change `std/crypto` or `std/net/tls`, which is a crypto path. A run merges them only with the owner's authorization, recorded as a trusted `<!-- decision -->` comment on #2708. Without that, each stage ends as a reviewed, green PR waiting for the owner to merge it. S3, S4 and S5 start once the owner has merged the stage before them. S6 is a design note and merges on its gate.
+
+## Acceptance
+
+These are derived from the goals above, not given separately. Each one is settled by a command or a check on `main`, not by reading the diff.
+
+1. `rsaParsePublicKey` refuses a 1024-bit RSA public key and accepts a 2048-bit one. `pkiVerifyChain` on a chain with a 1024-bit RSA key still answers `PKI_ERR_WEAK_KEY`. Each refusal is pinned by a `tests/link` case that fails without the floor.
+2. `sha3_256`, `sha3_512`, SHAKE128 and SHAKE256 from `nish/crypto/sha3` reproduce the NIST CAVP short, long and Monte-Carlo vectors. A SHAKE output squeezed across several calls equals the one-shot output. `node tests/run.js spec` passes the FIPS 202 contract.
+3. ML-KEM-768 KeyGen, Encaps and Decaps from `nish/crypto/mlkem` reproduce the NIST ACVP vectors and the C2SP 10000-iteration accumulated vector.
+4. A tampered ciphertext decapsulates to the implicit-rejection key, not an error. An encapsulation key that fails the modulus check is refused, and so is a decapsulation key that fails the hash check.
+5. A `tests/ct-asm.js` fixture fails when ML-KEM's Decaps compare branches, and the `nish:secret` wipe check covers its decapsulation key and shared secret.
+6. A nish TLS client with the default config sends X25519MLKEM768 (0x11EC) as its first key share. It completes a handshake against a Go `crypto/tls` server restricted to that group. Go's absence is a counted skip, and the check fails if the group is removed.
+7. No `TlsClientConfig` in `std/`, Postgres's included, leaves X25519MLKEM768 out of its groups, and a `tests/run.js` check fails if one does.
+8. The nish TLS server picks X25519MLKEM768 when a client lists it. It answers a HelloRetryRequest when the client sent only an x25519 share, and completes a handshake with a Go `crypto/tls` client restricted to that group.
+9. Under QUIC, a hybrid ClientHello split across two Initial packets is reassembled and the handshake completes, and the server's amplification limit still holds.
+10. `docs/wp-pq-signatures.md` exists on `main` and names a choice between ML-DSA-65 and SLH-DSA, verify-only or also sign, and the stages a build would take.
+11. `docs/security/` has records for `sha3` and `mlkem` with index rows, and `tls.md` and `crypto-rsa.md` are updated. The guide and `docs/reference/` list the new modules, and `node scripts/security-scope.mjs` and `node scripts/gen-reference.mjs --check` pass on `main`.
+12. No `bench/instructions.json` row rises without a recorded `raises` entry, and CI is green on `main` after the last merge.
