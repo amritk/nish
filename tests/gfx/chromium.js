@@ -161,7 +161,7 @@ window.__done = (async () => {
  * The stand-in also takes the listener and focus calls `startGfx` makes, and
  * the page has no `ResizeObserver`, which observes only a real element.
  */
-const gfxPageOf = (frames, after, frameMs) => `<!doctype html>
+const gfxPageOf = (frames, after, frameMs, workers) => `<!doctype html>
 <meta charset="utf-8">
 <script type="module">
 import { startGfx } from "/runtime/page-gfx.mjs";
@@ -174,7 +174,7 @@ window.__done = (async () => {
   const failures = [];
   let game;
   try {
-    game = await startGfx(canvas, "/app/main.wasm", { loader, onError: (e) => failures.push(String(e)) });
+    game = await startGfx(canvas, "/app/main.wasm", { loader, onError: (e) => failures.push(String(e))${workers === null ? "" : `, workers: ${workers}`} });
   } catch (e) {
     if (e && e.code === "no-adapter") return { adapter: false };
     throw e;
@@ -190,8 +190,9 @@ window.__done = (async () => {
   const read = frame.texture === null ? { width: 0, height: 0, pixels: [] } : await readFrame(frame);
   const after = ${JSON.stringify(after)};
   const answered = after === null ? null : String(game.module[after]());
+  const pieces = game.module.threads === undefined ? null : Array.from({ length: game.threads.count - 1 }, (_, i) => game.module.threads.pieces(i));
   game.stop();
-  return { adapter: true, running, stats, settings: game.settings, format: frame.format, ...read, answered, errors, failures };
+  return { adapter: true, running, stats, settings: game.settings, format: frame.format, ...read, answered, errors, failures, threads: game.threads, pieces };
 })().catch((error) => ({ error: String((error && error.stack) || error) }));
 </script>
 `
@@ -199,16 +200,21 @@ window.__done = (async () => {
 /**
  * Serves `route` on 127.0.0.1: `route(pathname)` answers `{ html }`, `{ file }`
  * or null (a 404). Answers the server, its origin and `requested`, every
- * pathname asked for, in order.
+ * pathname asked for, in order. With `isolated`, every answer carries the
+ * headers that make a page cross-origin isolated, as a host serving wasm
+ * threads sends them (docs/wp89-gfx.md §21).
  */
-const serve = async (route) => {
+const serve = async (route, isolated = false) => {
   const requested = []
+  const extra = isolated
+    ? { "cross-origin-opener-policy": "same-origin", "cross-origin-embedder-policy": "require-corp" }
+    : {}
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, "http://127.0.0.1")
     requested.push(url.pathname)
     const found = route(url.pathname)
     if (found?.html !== undefined) {
-      res.writeHead(200, { "content-type": "text/html" })
+      res.writeHead(200, { "content-type": "text/html", ...extra })
       res.end(found.html)
       return
     }
@@ -219,6 +225,7 @@ const serve = async (route) => {
     }
     res.writeHead(200, {
       "content-type": TYPES[path.extname(found.file)] ?? "application/octet-stream",
+      ...extra,
     })
     res.end(fs.readFileSync(found.file))
   })
@@ -291,13 +298,14 @@ const connect = async (url) => {
  * no launch flag hides the API), and evaluates `expression` once the page has loaded, awaiting the promise it
  * gives. Answers `{ value, requested }` (the expression's value and every
  * pathname the page asked for), `{ skip }` when no Chromium is installed, or
- * `{ error }`.
+ * `{ error }`. With `isolated`, the page is served cross-origin isolated.
  */
 export const inChromium = async ({
   route,
   expression,
   at = "/",
   webgpu = true,
+  isolated = false,
   timeoutMs = 60000,
   chromium = findChromium(),
 }) => {
@@ -307,7 +315,7 @@ export const inChromium = async ({
     }
   }
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "nish-chromium-"))
-  const { server, origin, requested } = await serve(route)
+  const { server, origin, requested } = await serve(route, isolated)
   const browser = spawn(
     chromium,
     [
@@ -424,8 +432,11 @@ export const inChromium = async ({
  * `nish/gfx` game through runtime/page-gfx.mjs instead, waits for `frames`
  * frames, calls `after` when it is not null, and answers `{ adapter,
  * running, stats, settings, format, width, height, pixels, answered,
- * errors, failures }`, or `{ adapter: false }`. A frame may take `frameMs`
- * before the page stops waiting for the next.
+ * errors, failures, threads, pieces }`, or `{ adapter: false }`. A frame may take `frameMs`
+ * before the page stops waiting for the next. `workers` is passed to
+ * `startGfx`, and `isolated` serves the page cross-origin isolated; `threads`
+ * is the game's, and `pieces` how many pieces each worker ran, for a module
+ * linked `--threads` (else null).
  */
 export const readCanvas = async ({
   dir,
@@ -435,12 +446,15 @@ export const readCanvas = async ({
   page = "gpu",
   frames = 3,
   frameMs = 50,
+  workers = null,
+  isolated = false,
   timeoutMs = 60000 + frames * frameMs,
   chromium = findChromium(),
 }) => {
-  const html = page === "gfx" ? gfxPageOf(frames, after, frameMs) : pageOf(entry, side, after)
+  const html = page === "gfx" ? gfxPageOf(frames, after, frameMs, workers) : pageOf(entry, side, after)
   const answer = await inChromium({
     route: appRoute(dir, html),
+    isolated,
     expression: "window.__done",
     timeoutMs,
     chromium,

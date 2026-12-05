@@ -297,6 +297,23 @@ void nish_panic_claim(void);
    (scripts/fuzz.sh) it and `nish_panic` call `abort()`. */
 __attribute__((noreturn)) void nish_fatal_exit(void);
 extern void (*nish_fatal_hook)(void);
+/* The threaded wasm runtime's heap and lock (runtime-wasm.c, WP89 §21): a
+   freestanding module has no libc, so runtime-cross.c and runtime-parallel.c
+   allocate and lock through these, and end in `nish_wasm_oom`, a memory
+   panic the page reports, where natively they write to stderr and exit. */
+#ifdef NISH_WASM_THREADS
+void *nish_wasm_malloc(uint64_t n);
+void *nish_wasm_calloc(uint64_t count, uint64_t each);
+void nish_wasm_free(void *p);
+void nish_wasm_lock(int32_t *word);
+void nish_wasm_unlock(int32_t *word);
+__attribute__((noreturn)) void nish_wasm_oom(void);
+/* Set on a pool worker; and the first worker panic, which a join on the main
+   thread raises with `nish_wasm_replay`. */
+extern _Thread_local int32_t nish_wasm_worker;
+extern int32_t nish_wasm_failed;
+__attribute__((noreturn)) void nish_wasm_replay(void);
+#endif
 /* Number to string, as `${n}` does: decimal for integers, shortest round-trip (JS Number#toString) for f64. */
 nish_str *nish_str_from_i32(int32_t v);
 nish_str *nish_str_from_f64(double v);

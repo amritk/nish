@@ -16284,8 +16284,10 @@ if (dealtHere("breakWeb")) {
 // tests/gfx-demos/check.mjs runs its --check and a tampered twin, checks that
 // the manifest and each card state the size the build printed, runs each
 // demo's module 120 frames in headless Chromium through nish/page/gfx and
-// reads a frame that must not be blank, starts a demo from the page's own
-// card, and loads the page with no WebGPU, printing a line per check and one
+// reads a frame that must not be blank, runs each threaded demo (§21) on a
+// worker pool on an isolated page and on one thread on a page that is not,
+// starts a demo from the page's own card, loads the page with no WebGPU, and
+// runs the page's service worker, printing a line per check and one
 // `skip` line for each part a missing Chromium or adapter leaves unrun.
 if (dealtHere("gfxDemos")) {
   const res = spawnSync(process.execPath, [path.join(root, "tests", "gfx-demos", "check.mjs"), NISH], {
@@ -16293,10 +16295,10 @@ if (dealtHere("gfxDemos")) {
     encoding: "utf8",
   })
   // The count is pinned, as break-web's is: a check that goes missing is
-  // caught. A skip leaves the browser's checks unrun; the fourteen before them
-  // never need one.
-  const GFX_DEMOS_CHECKS = 28
-  const GFX_DEMOS_CHECKS_NO_BROWSER = 14
+  // caught. A skip leaves the browser's checks unrun; the sixteen before them
+  // and the service worker's after them never need one.
+  const GFX_DEMOS_CHECKS = 42
+  const GFX_DEMOS_CHECKS_NO_BROWSER = 17
   const lines = res.stdout.split("\n")
   const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
   const skips = lines.filter((line) => line.startsWith("skip "))

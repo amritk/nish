@@ -1094,6 +1094,46 @@ case "$profile" in
         *.ll) if grep -qE '^define void @nish_reset_arena\(' "$i"; then roots_wanted=1; round_wanted=1; fi ;;
       esac
     done
+    # Wasm threads (WP89 §21): wasm-host under --threads links nish:parallel's
+    # pool. runtime-parallel.c and runtime-cross.c are added for IR that runs a
+    # range, a scope or a cross-thread copy, compiled with NISH_WASM_THREADS
+    # beside runtime-wasm.c's locked heap; the memory is shared and imported
+    # (and exported again, so a loader reads it as before), and the page
+    # spawns the workers. A guarded program only: a worker's panic is raised
+    # on the main thread through the loader's `nish.panic`. Roots are refused:
+    # their reset empties one thread's arena while another allocates. Without
+    # --threads such IR is refused here, as regions are, rather than at the link.
+    wasm_threads=0
+    par_wanted=0
+    for i in ${inputs[@]+"${inputs[@]}"}; do
+      case "$i" in
+        *.ll) if grep -qE '@nish_(parallel_range|scope_|cross_)' "$i"; then par_wanted=1; fi ;;
+      esac
+    done
+    if [ "$threads" = 1 ] && [ "$profile" = wasm-host ]; then
+      if [ "$host_panics" = 0 ]; then
+        echo "error: --threads under --profile wasm-host needs a program whose loader guards panics (module storage or a host module): a worker's panic is raised through it" >&2
+        exit 2
+      fi
+      if [ "$roots_wanted" = 1 ]; then
+        echo "error: --threads under --profile wasm-host cannot link root storage: a root reset empties one thread's arena while another allocates" >&2
+        exit 2
+      fi
+      wasm_threads=1
+      round_wanted=1
+      if [ "$par_wanted" = 1 ]; then
+        for unit in parallel cross; do
+          named=0
+          for i in ${inputs[@]+"${inputs[@]}"}; do
+            case "$i" in */runtime-"$unit".c|runtime-"$unit".c) named=1 ;; esac
+          done
+          if [ "$named" = 0 ]; then inputs+=("$(cd "$(dirname "$0")/../runtime" && pwd)/runtime-$unit.c"); fi
+        done
+      fi
+    elif [ "$par_wanted" = 1 ]; then
+      echo "error: the IR runs nish:parallel, which the $profile profile links only as --profile wasm-host --threads" >&2
+      exit 2
+    fi
     if [ "$round_wanted" = 1 ] && [ "$wasm_named" = 0 ]; then
       inputs+=("$(cd "$(dirname "$0")/../runtime" && pwd)/runtime-wasm.c")
     fi
@@ -1101,6 +1141,7 @@ case "$profile" in
     # memory.fill/memory.copy instructions instead of libc calls the freestanding link lacks.
     wasm_compile=(-Wno-override-module --target=wasm32-unknown-unknown -Oz -nostdlib -mbulk-memory -ffp-contract=off)
     if [ "$roots_wanted" = 1 ]; then wasm_compile+=(-DNISH_WASM_ROOTS); fi
+    if [ "$wasm_threads" = 1 ]; then wasm_compile+=(-matomics -DNISH_WASM_THREADS); fi
     if [ "$profile" = wasm ]; then
       "$CC" "${wasm_compile[@]}" \
         ${tls[@]+"${tls[@]}"} \
@@ -1212,11 +1253,26 @@ case "$profile" in
           exports+=("-Wl,--export=$name")
         done
       fi
+      # A worker of the page's pool (runtime/page-gfx.mjs) sets its own
+      # stack and thread-local block, both from `nish_thread_block`, then runs
+      # `nish_worker_run` until the page closes it.
+      if [ "$wasm_threads" = 1 ]; then
+        for name in __stack_pointer __wasm_init_tls __tls_size __tls_align nish_thread_block \
+                    nish_worker_run nish_worker_failed nish_worker_pieces; do
+          exports+=("-Wl,--export=$name")
+        done
+      fi
       # shellcheck disable=SC2054 # -Wl,<flag> is one argument: the comma is the linker's
       memory=(-Wl,-z,stack-size=65536)
       if [ -n "$memory_mib" ]; then
         bytes=$((memory_mib * 1048576))
         memory+=("-Wl,--initial-memory=$bytes" "-Wl,--max-memory=$bytes")
+      elif [ "$wasm_threads" = 1 ]; then
+        # A shared memory declares its maximum; 1 GiB unless --memory names one.
+        memory+=("-Wl,--max-memory=1073741824")
+      fi
+      if [ "$wasm_threads" = 1 ]; then
+        memory+=(-Wl,--shared-memory -Wl,--import-memory -Wl,--export-memory)
       fi
       # binaryen's size pass is optional: the module is complete without it.
       # It runs twice when wasm-opt is installed. clang 18 runs it itself after
@@ -1254,7 +1310,11 @@ case "$profile" in
             -Wl,--no-entry ${exports[@]+"${exports[@]}"} "${memory[@]}" -Wl,--strip-all -Wl,--gc-sections \
             "${host_inputs[@]}" -o "$out"
           if command -v wasm-opt >/dev/null 2>&1; then
-            wasm-opt -Oz --enable-bulk-memory --strip-target-features "$out" -o "$out"
+            if [ "$wasm_threads" = 1 ]; then
+              wasm-opt -Oz --enable-bulk-memory --enable-threads --strip-target-features "$out" -o "$out"
+            else
+              wasm-opt -Oz --enable-bulk-memory --strip-target-features "$out" -o "$out"
+            fi
             wasm_opt="wasm-opt -Oz"
           else
             wasm_opt="no wasm-opt"
