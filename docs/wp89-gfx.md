@@ -1777,6 +1777,171 @@ Open items:
   differently changes `manifest.json` and the cards and fails `--check`;
   rebuild under the Node CI pins.
 
+## 21. The gallery on wasm threads (S19b)
+
+S19 left the swarm and the terrain off the page because `--profile wasm-host`
+links no `nish:parallel` (§20, "Left off"). This stage links it, on real
+threads: one shared, imported `WebAssembly.Memory`, a pool of Web Workers the
+page loader spawns, each running the same module, and atomics between them.
+A page that is not cross-origin isolated runs the same build on one thread,
+correctly, and its card says so. A port that runs one thread everywhere was
+ruled out by the owner.
+
+### The build
+
+`nish build --profile wasm-host --threads` (the flag the native profile
+already takes) changes the wasm arm of `scripts/build.sh`:
+
+- Every object compiles with `-matomics -mbulk-memory` and the `--threads`
+  defines (`-DNISH_THREADS=1 -ftls-model=initial-exec`), so `NISH_TLS`
+  variables are wasm TLS: one block per instance, laid out by `__tls_size`
+  and `__tls_align` and initialised by `__wasm_init_tls`.
+- The link adds `--shared-memory --import-memory --max-memory=<max>` and
+  exports `__stack_pointer`, `__wasm_init_tls`, `__tls_size`, `__tls_align`
+  and `__heap_base` beside the arena exports it exports today. The memory is
+  `env.memory`, created by the loader, never by the module. With a shared
+  memory, wasm-ld makes the data segments passive and runs them once, from
+  the first instance, behind an atomic flag (`__wasm_init_memory`), so a
+  worker's instantiation does not rewrite the main thread's data.
+- A shared memory must declare its maximum. A threaded build takes the
+  ceiling `memory_mib` gives, defaulting to 1 GiB: the browser reserves the
+  address range and commits only what `memory.grow` asks for.
+- `runtime-parallel.c` and `runtime-cross.c` are added when the IR names
+  `nish_parallel_range`, `nish_scope_*` or `nish_cross_*`, as the arm adds
+  the crypto and text runtimes today.
+- `wasm-opt` (`NISH_WASM_OPT=1`) gains `--enable-threads` and keeps the
+  target features of a threaded build.
+
+The rolling freeze holds: `src/` uses nothing new. The compiler change is
+the flag reaching the wasm arm, the loader's two fixes below, and nothing in
+codegen: `nish:parallel` already lowers to `nish_parallel_range` with a
+function pointer and a context, and a function pointer is a table index
+every instance of the module agrees on.
+
+### What the runtime becomes without libc
+
+A new configuration, `NISH_PAR_WASM` (`NISH_THREADS && __wasm__ &&
+__wasm_atomics__`), beside `NISH_PAR_REAL` (pthreads) and the sequential
+one:
+
+- **The queue.** The pthread pool's FIFO of `nish_job`s stays, guarded by a
+  spinlock on a shared word (`__c11_atomic` compare-exchange) instead of a
+  `pthread_mutex_t`. A worker with nothing to run parks with
+  `memory.atomic.wait32` on the queue's sequence word; a push bumps the word
+  and `memory.atomic.notify`s one waiter.
+- **The main thread never blocks.** A browser's main thread may not
+  `wait32` (it traps). The caller of `nish_parallel_range` runs piece 0 and
+  then claims pieces, as natively; at the join it spins on the region's
+  `pending` count, claiming pieces while any remain, so it waits only for
+  pieces already running on a worker. The bands are short (a frame's
+  simulation split eight ways a worker), so the spin is the frame's tail,
+  not an idle loop.
+- **`nish_cpu_count`** is one plus the workers that have registered, so a
+  page with no workers splits nothing and runs every band on the calling
+  thread, exactly the sequential configuration's answer.
+- **Scope spawn and join** run their tasks through the same queue, the
+  join spinning on the main thread as the range does. **Channels and
+  `nish_mutex_wait`** stay out of this configuration: a program that uses
+  them fails to link for `wasm-host`, naming the symbol, as the swarm did
+  before this stage. Neither demo uses them; a blocking receive on the main
+  thread would be a spin with no bound, which is a design question of its
+  own.
+- **Memory.** `runtime-wasm.c`'s arena is one bump region from
+  `__heap_base`, grown with `memory.grow`; threads need one arena each and
+  `runtime-cross.c` needs the native arena's chunk list and `malloc`/`free`.
+  Under `NISH_PAR_WASM`, `runtime-wasm.c` gets a page allocator: chunks of
+  at least 64 KiB, carved from a global high-water mark under a spinlock,
+  grown with `memory.grow` under the same lock, and returned to a locked
+  free list. Each thread's `nish_arena` (already `NISH_TLS`) is then a chunk
+  list over it, the native arena's layout (`nish_xchunk {next, cap}`), so
+  `runtime-cross.c` moves values between arenas unchanged. Its `malloc` and
+  `free` (the kept set, scope tasks) are a first-fit list on the same
+  allocator. A worker resets its arena between pieces and gives chunks past
+  the first back, as `runtime-parallel.c` does natively above 64 KiB.
+  `NISH_CROSS_LOCKED` takes the spinlock instead of a pthread mutex.
+- **A grown memory.** `memory.grow` on a shared memory replaces
+  `memory.buffer` on every thread. The loader takes its typed-array views
+  through a getter that rebuilds them when the buffer changed, and copies
+  out of a `SharedArrayBuffer` before `TextDecoder` (which refuses shared
+  views): the generated loader's `panicText` and `stringOut`, and
+  `runtime/page-gfx.mjs`'s shader-text reads.
+- **Panics off the main thread.** A worker that panics posts the panic's
+  text to the page, sets a shared `nish_par_panicked` word and returns; the
+  main thread's spin reads the word and traps, so the page shows the
+  worker's panic, not a hang. A band that calls a host import (a GPU call
+  from a worker) reaches a stub that panics with "host call off the main
+  thread".
+
+The new exported names (`nish_worker_run`, `nish_thread_block`, the
+allocator's entry points) are reserved in `src/c-symbols.ts`; the
+`.text` of `runtime-parallel.c`, `runtime-cross.c` and the threaded
+`runtime-wasm.c` at `-Oz` for `wasm32` get ceilings in
+`tests/runtime-budgets.js` and rows in `docs/wp7-runtime.md`, measured.
+
+### The worker pool
+
+`runtime/page-threads.mjs`, used by the page loader of a threaded build:
+
+1. The loader creates `new WebAssembly.Memory({initial, maximum, shared:
+   true})` and instantiates the module on the main thread as today.
+2. If `crossOriginIsolated` is true it spawns `min(hardwareConcurrency - 1,
+   15)` workers (`?threads=N` overrides, for the checks and the
+   measurement), each given the compiled `WebAssembly.Module` and the
+   memory by `postMessage`.
+3. For each worker the main thread asks the runtime for a block
+   (`nish_thread_block`: a stack the size the link gives the main thread,
+   64 KiB, plus `__tls_size` aligned to `__tls_align`), so blocks come from
+   the page allocator and not from the main thread's arena.
+4. The worker instantiates the module with `env.memory` and stub host
+   imports, sets its own `__stack_pointer` global to the top of its stack
+   (an instance's globals are its own), calls `__wasm_init_tls` with its
+   TLS, and calls `nish_worker_run`, which registers it and never returns:
+   it waits on the queue, runs pieces, resets its arena.
+5. The pool starts before the game's first frame; until a worker registers,
+   the count it adds is not there, so a band runs on fewer threads, never
+   on a worker that has not set up its stack.
+
+### Cross-origin isolation and the fallback
+
+`SharedArrayBuffer` crosses to a worker only on a cross-origin isolated
+page (COOP `same-origin` and COEP `require-corp`). Chromium checked here
+creates a shared `WebAssembly.Memory` on a page that is not isolated, and
+refuses only its `postMessage` ("SharedArrayBuffer transfer requires
+self.crossOriginIsolated"). So one build serves both: a page that is not
+isolated instantiates the threaded module on its own shared memory, spawns
+no workers, `nish_cpu_count` answers 1, and every band runs on the main
+thread. The card and the HUD show the thread count the game runs on:
+"8 threads", or "1 thread (page not isolated)".
+
+The gallery is served from `docs/site/` by a host this repository sets no
+headers on, so the gallery isolates itself with a service worker,
+`docs/site/demos/coi-sw.js`, scoped to `/demos/`: it re-serves each
+same-origin response with the two headers, and the gallery page registers
+it and reloads once when it was not yet in control. A host that sends the
+headers itself needs no shim, and the shim does nothing on an isolated
+page. A browser without service workers, or one that blocks them, gets the
+one-thread fallback. Whether Firefox and Safari construct a shared memory
+on a page that is not isolated is not checked here: if one refuses, that
+browser's card shows the error, and a second, non-shared build per demo
+would be the fix.
+
+### The demos and the checks
+
+`examples/gfx/demos/web/swarm.ts` and `web/terrain.ts` join the gallery
+list, with their cards, manifest rows and size lines. Both keep the page's
+automatic scale. The checks in `tests/gfx-demos`:
+
+- one serves the gallery with the two headers, runs each threaded demo for
+  its frames, and reads per-worker band counters the runtime keeps under
+  `--threads` (`nish_worker_pieces(i)`): more than one thread ran a band.
+  Its twin, the same page with `?threads=1`, fails that predicate;
+- one serves the gallery with no headers and no service worker: the demo
+  runs, every band ran on the main thread, and the card says one thread.
+
+The frame times, threaded and on one thread, are measured on the same page
+with `?threads=N` against `?threads=1` and recorded in this section with
+their method.
+
 ## Stages
 
 | Stage | What |
@@ -1802,3 +1967,4 @@ Open items:
 | S17 | `examples/gfx/demos/terrain.ts` and `terrain-sim.ts`: a landscape rendered on the CPU a column band a thread, presented at the size the automatic scale allows through the pixel-art chain, and `bench/gfx-terrain` against a C twin (§19). |
 | S18 | `examples/gfx/demos/diorama.ts`: forty cut-out cards ranked back to front on the GPU and drawn instanced over a raymarched set, depth of field, and a one-second blend between a perspective orbit and an orthographic side view (§17). |
 | S19 | `examples/gfx/demos/build.mjs` and the gallery in `docs/site/demos/`: each demo that links for `--profile wasm-host` in the page, full-window through `nish/page/gfx`, with its size (§20). |
+| S19b | The swarm and the terrain in the gallery on wasm threads: a shared, imported memory, a Web Worker pool the page loader spawns, and one thread on a page that is not cross-origin isolated (§21). |
