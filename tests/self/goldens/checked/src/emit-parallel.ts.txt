@@ -18,9 +18,11 @@ import loadLocal from "./emit-ops" -> function @loadLocal
 import isArenaCall from "./emit-util" -> function @isArenaCall
 import unwrapParens from "./emit-util" -> function @unwrapParens
 import Node from "./nodes" -> struct Node
+import Local from "./symbols" -> struct Local
 import capturesOf from "./parallel" -> function @capturesOf
 import isLockCall from "./parallel" -> function @isLockCall
 import isRegionEntry from "./parallel" -> function @isRegionEntry
+import isScopeJoin from "./parallel" -> function @isScopeJoin
 import mapGrain from "./parallel" -> function @mapGrain
 import parallelBodyOf from "./parallel" -> function @parallelBodyOf
 import parallelRoleOf from "./parallel" -> function @parallelRoleOf
@@ -35,6 +37,7 @@ import PAR_TASK from "./program" -> const PAR_TASK
 import StructInfo from "./program" -> struct StructInfo
 import TemplateInfo from "./program" -> struct TemplateInfo
 import elementStride from "./program" -> function @elementStride
+import emitStatusResult from "./emit-result" -> function @emitStatusResult
 import packResultObject from "./emit-result" -> function @packResultObject
 import unpackReturnedResult from "./emit-result" -> function @unpackReturnedResult
 import ABI_HOST from "./types" -> const ABI_HOST
@@ -75,7 +78,7 @@ function emitParallelRegion(emitter: Emitter, chunk: FunctionSig, types: string[
   sharedWrite: via nish_exit
   escaping: captured
   calls: Emitter.useRuntime IRFunction.emit IRFunction.emitAlloca IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock IRModule.addFunction beginTransfer chunkTrampoline internalErrorFor nish_alloc_struct nish_array_grow nish_exit nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq nish_str_from_i32 regionGrain regionKeepSize slotAlign
-  pointer emitter: size=432 writesThrough=false captured=false passedTo=regionKeepSize#0 beginTransfer#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 chunkTrampoline#0
+  pointer emitter: size=448 writesThrough=false captured=false passedTo=regionKeepSize#0 beginTransfer#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 chunkTrampoline#0
   pointer chunk: size=336 writesThrough=false captured=false passedTo=chunkTrampoline#2
   pointer types: size=0 writesThrough=false captured=false
   pointer values: size=0 writesThrough=false captured=false
@@ -151,7 +154,7 @@ function emitParallelRegion(emitter: Emitter, chunk: FunctionSig, types: string[
 function regionKeepSize(emitter: Emitter, caller: FunctionSig): i32 -> @regionKeepSize
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: crossingSize nish_panic_index nish_panic_overflow parallelRoleOf
-  pointer emitter: size=432 writesThrough=false captured=false passedTo=crossingSize#0
+  pointer emitter: size=448 writesThrough=false captured=false passedTo=crossingSize#0
   pointer caller: size=336 writesThrough=false captured=false passedTo=parallelRoleOf#0
   stackSites=0 stackLocals=0
   local +0:9 role: i32 (const)
@@ -162,7 +165,7 @@ function beginTransfer(emitter: Emitter, fn: IRFunction, list: string): string -
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitAlloca
   calls: Emitter.useRuntime IRFunction.emit IRFunction.emitAlloca IRFunction.emitValue nish_str_concat
-  pointer emitter: size=432 writesThrough=false captured=false passedTo=Emitter.useRuntime#0
+  pointer emitter: size=448 writesThrough=false captured=false passedTo=Emitter.useRuntime#0
   pointer fn: size=184 writesThrough=true captured=false passedTo=IRFunction.emitAlloca#0 IRFunction.emitValue#0 IRFunction.emit#0
   stackSites=0 stackLocals=0
   local +0:9 slot: string (const)
@@ -176,7 +179,7 @@ function chunkTrampoline(emitter: Emitter, name: string, chunk: FunctionSig, ctx
   sharedWrite: +0:5
   escaping: name
   calls: Emitter.useRuntime IRFunction.constructor IRFunction.emit IRFunction.emitValue IRModule.attrGroupFor IRParam.constructor beginTransfer nish_alloc_struct nish_array_grow nish_str_concat nish_str_from_i32 slotAlign
-  pointer emitter: size=432 writesThrough=false captured=false passedTo=beginTransfer#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0
+  pointer emitter: size=448 writesThrough=false captured=false passedTo=beginTransfer#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0
   pointer chunk: size=336 writesThrough=false captured=false
   pointer fieldTypes: size=0 writesThrough=false captured=false
   stackSites=3 stackLocals=3
@@ -232,7 +235,7 @@ function storeOf(emitter: Emitter, task: FunctionSig): FunctionSig -> @storeOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true returnDeref=336
   sharedWrite: via nish_exit
   calls: internalErrorFor nish_arena_mark nish_arena_release nish_exit nish_str_concat taskStoreOf
-  pointer emitter: size=432 writesThrough=false captured=false
+  pointer emitter: size=448 writesThrough=false captured=false
   pointer task: size=336 writesThrough=false captured=false passedTo=taskStoreOf#0
   stackSites=0 stackLocals=0
   local +0:9 store: FunctionSig | null (const)
@@ -242,7 +245,7 @@ function taskEntryOf(emitter: Emitter, task: FunctionSig): FunctionSig -> @taskE
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true returnDeref=336
   sharedWrite: via nish_exit
   calls: internalErrorFor nish_arena_mark nish_arena_release nish_exit nish_str_concat parallelBodyOf
-  pointer emitter: size=432 writesThrough=false captured=false
+  pointer emitter: size=448 writesThrough=false captured=false
   pointer task: size=336 writesThrough=false captured=false passedTo=parallelBodyOf#0
   stackSites=0 stackLocals=0
   local +0:9 body: FunctionSig | null (const)
@@ -259,7 +262,7 @@ function entryOperands(emitter: Emitter, body: FunctionSig, types: string[], val
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: +0:7
   calls: Emitter.llvm Emitter.llvmAbi FunctionSig.resultAbi TaskOperands.constructor TypeTable.isResult TypeTable.passesResultByValue nish_alloc_struct nish_array_grow nish_panic_overflow nish_str_eq packResultObject unpackReturnedResult
-  pointer emitter: size=432 writesThrough=false captured=false passedTo=Emitter.llvmAbi#0 Emitter.llvm#0 unpackReturnedResult#0 Emitter.llvmAbi#0 packResultObject#0
+  pointer emitter: size=448 writesThrough=false captured=false passedTo=Emitter.llvmAbi#0 Emitter.llvm#0 unpackReturnedResult#0 Emitter.llvmAbi#0 packResultObject#0
   pointer body: size=336 writesThrough=false captured=false passedTo=FunctionSig.resultAbi#0
   pointer types: size=0 writesThrough=false captured=false
   pointer values: size=0 writesThrough=false captured=false
@@ -288,7 +291,7 @@ function emitSpawnTask(emitter: Emitter, task: FunctionSig, types: string[], val
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via capturesOf
   calls: Emitter.llvm Emitter.useRuntime IRFunction.emit IRFunction.emitAlloca IRFunction.emitValue IRModule.addFunction TaskInputs.constructor arityOf capturesOf countSenders entryOperands internalErrorFor nish_alloc_struct nish_array_grow nish_exit nish_panic_index nish_panic_overflow nish_str_concat nish_str_from_i32 slotAlign storeOf storesAnswer taskEntryOf taskFinish taskRun
-  pointer emitter: size=432 writesThrough=false captured=false passedTo=taskEntryOf#0 storeOf#0 Emitter.llvm#0 entryOperands#0 countSenders#0 Emitter.llvm#0 Emitter.useRuntime#0 taskRun#0 taskFinish#0
+  pointer emitter: size=448 writesThrough=false captured=false passedTo=taskEntryOf#0 storeOf#0 Emitter.llvm#0 entryOperands#0 countSenders#0 Emitter.llvm#0 Emitter.useRuntime#0 taskRun#0 taskFinish#0
   pointer task: size=336 writesThrough=true captured=true passedTo=capturesOf#0 storesAnswer#0 arityOf#0 taskEntryOf#1 storeOf#1
   pointer types: size=0 writesThrough=true captured=false passedTo=entryOperands#2 taskFinish#4
   pointer values: size=0 writesThrough=false captured=false passedTo=entryOperands#3
@@ -365,7 +368,7 @@ function taskFunction(emitter: Emitter, name: string): IRFunction -> @taskFuncti
   sharedWrite: +0:5
   escaping: name
   calls: IRFunction.constructor IRModule.attrGroupFor IRParam.constructor nish_alloc_struct nish_array_grow
-  pointer emitter: size=432 writesThrough=false captured=false
+  pointer emitter: size=448 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local -2:9 attrs: string[] (const)
   local +2:9 params: IRParam[] (const)
@@ -393,7 +396,7 @@ function crossingSize(emitter: Emitter, type: i32): i32 -> @crossingSize
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: TypeTable.isArray TypeTable.refOf elementStride isScalarArgument
-  pointer emitter: size=432 writesThrough=false captured=false
+  pointer emitter: size=448 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 table: TypeTable (const)
   callee +4:7 TypeTable.isArray -> @TypeTable.isArray
@@ -406,7 +409,7 @@ function crossOut(emitter: Emitter, fn: IRFunction, type: string, value: string,
   sharedWrite: via IRFunction.emitValue
   escaping: value
   calls: Emitter.useRuntime IRFunction.emitValue nish_str_concat nish_str_eq nish_str_from_i32
-  pointer emitter: size=432 writesThrough=false captured=false passedTo=Emitter.useRuntime#0
+  pointer emitter: size=448 writesThrough=false captured=false passedTo=Emitter.useRuntime#0
   pointer fn: size=184 writesThrough=true captured=false passedTo=IRFunction.emitValue#0 IRFunction.emitValue#0 IRFunction.emitValue#0
   stackSites=0 stackLocals=0
   local +0:9 raw: string (const)
@@ -418,7 +421,7 @@ function crossOut(emitter: Emitter, fn: IRFunction, type: string, value: string,
 function elementKeepSize(emitter: Emitter, caller: FunctionSig | null, callee: FunctionSig): i32 -> @elementKeepSize [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: crossingSize nish_panic_index nish_panic_overflow nish_str_eq parallelBodyOf parallelRoleOf
-  pointer emitter: size=432 writesThrough=false captured=false passedTo=crossingSize#0
+  pointer emitter: size=448 writesThrough=false captured=false passedTo=crossingSize#0
   pointer caller: size=336 writesThrough=false captured=false passedTo=parallelBodyOf#0 parallelRoleOf#0
   pointer callee: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -433,7 +436,7 @@ function keepElement(emitter: Emitter, type: string, value: string, size: i32, m
   sharedWrite: via IRFunction.emitValue
   escaping: value
   calls: Emitter.useRuntime IRFunction.emitValue nish_str_concat nish_str_eq nish_str_from_i32
-  pointer emitter: size=432 writesThrough=false captured=false passedTo=Emitter.useRuntime#0
+  pointer emitter: size=448 writesThrough=false captured=false passedTo=Emitter.useRuntime#0
   stackSites=0 stackLocals=0
   local +0:9 fn: IRFunction (const)
   local +1:9 raw: string (const)
@@ -447,7 +450,7 @@ function crossIn(emitter: Emitter, fn: IRFunction, type: string, value: string, 
   sharedWrite: via IRFunction.emitValue
   escaping: value
   calls: Emitter.useRuntime IRFunction.emitValue nish_str_concat nish_str_eq nish_str_from_i32
-  pointer emitter: size=432 writesThrough=false captured=false passedTo=Emitter.useRuntime#0
+  pointer emitter: size=448 writesThrough=false captured=false passedTo=Emitter.useRuntime#0
   pointer fn: size=184 writesThrough=true captured=false passedTo=IRFunction.emitValue#0 IRFunction.emitValue#0 IRFunction.emitValue#0
   stackSites=0 stackLocals=0
   local +0:9 raw: string (const)
@@ -461,7 +464,7 @@ function taskRun(emitter: Emitter, name: string, spawn: FunctionSig, body: Funct
   sharedWrite: via taskFunction
   escaping: name result
   calls: Emitter.useRuntime IRFunction.emit IRFunction.emitValue countSenders crossOut crossingSize loadPayload nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 slotAlign taskFunction
-  pointer emitter: size=432 writesThrough=false captured=false passedTo=taskFunction#0 Emitter.useRuntime#0 crossingSize#0 crossOut#0 Emitter.useRuntime#0 Emitter.useRuntime#0 countSenders#0
+  pointer emitter: size=448 writesThrough=false captured=false passedTo=taskFunction#0 Emitter.useRuntime#0 crossingSize#0 crossOut#0 Emitter.useRuntime#0 Emitter.useRuntime#0 countSenders#0
   pointer spawn: size=336 writesThrough=false captured=false passedTo=countSenders#2
   pointer body: size=336 writesThrough=false captured=false
   pointer inputs: size=24 writesThrough=false captured=false
@@ -503,7 +506,7 @@ function taskFinish(emitter: Emitter, name: string, store: FunctionSig | null, p
   sharedWrite: via taskFunction
   escaping: answer name payloadType result
   calls: IRFunction.emit IRFunction.emitValue crossIn crossingSize loadPayload nish_panic_index nish_str_concat taskFunction
-  pointer emitter: size=432 writesThrough=false captured=false passedTo=taskFunction#0 crossingSize#0 crossIn#0
+  pointer emitter: size=448 writesThrough=false captured=false passedTo=taskFunction#0 crossingSize#0 crossIn#0
   pointer store: size=336 writesThrough=false captured=false
   pointer types: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -529,7 +532,7 @@ function lockWord(emitter: Emitter, info: StructInfo, name: string): FieldInfo -
   sharedWrite: via nish_exit
   escaping: name
   calls: StructInfo.field internalErrorFor nish_arena_mark nish_arena_release nish_exit nish_str_concat
-  pointer emitter: size=432 writesThrough=false captured=false
+  pointer emitter: size=448 writesThrough=false captured=false
   pointer info: size=184 writesThrough=false captured=false passedTo=StructInfo.field#0
   stackSites=0 stackLocals=0
   local +0:9 field: FieldInfo | null (const)
@@ -539,7 +542,7 @@ function emitLockBody(emitter: Emitter, sig: FunctionSig): void -> @emitLockBody
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_exit
   calls: Emitter.llvm Emitter.useRuntime IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock internalErrorFor loadField lockWord nish_exit nish_str_concat structFieldPointer structInfoOf
-  pointer emitter: size=432 writesThrough=true captured=false passedTo=lockWord#0 structInfoOf#0 loadField#0 structFieldPointer#0 lockWord#0 Emitter.useRuntime#0 Emitter.llvm#0
+  pointer emitter: size=448 writesThrough=true captured=false passedTo=lockWord#0 structInfoOf#0 loadField#0 structFieldPointer#0 lockWord#0 Emitter.useRuntime#0 Emitter.llvm#0
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 mutex: StructInfo | null (const)
@@ -574,7 +577,7 @@ function emitAtomicBody(emitter: Emitter, sig: FunctionSig): void -> @emitAtomic
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_exit
   calls: Emitter.llvm FieldInfo.inline IRFunction.emit IRFunction.emitValue StructInfo.field TypeTable.refOf atomicRmwOperation checkedFieldElement internalErrorFor loadField lockWord nish_exit nish_panic_index nish_str_concat nish_str_eq paramValue structFieldPointer
-  pointer emitter: size=432 writesThrough=true captured=false passedTo=Emitter.llvm#0 loadField#0 checkedFieldElement#0 lockWord#0 Emitter.llvm#0 structFieldPointer#0
+  pointer emitter: size=448 writesThrough=true captured=false passedTo=Emitter.llvm#0 loadField#0 checkedFieldElement#0 lockWord#0 Emitter.llvm#0 structFieldPointer#0
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 owner: StructInfo | null (const)
@@ -625,7 +628,7 @@ function openScope(emitter: Emitter, decl: Node): void -> @openScope [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: Emitter.llvm IRFunction.emitValue TypeTable.stripNull internalErrorFor isArenaCall isLockCall loadLocal lockWord nish_array_grow nish_exit nish_panic_index nish_str_concat openedHandle scopeSeals structFieldPointer structInfoOf unwrapParens
-  pointer emitter: size=432 writesThrough=false captured=false passedTo=loadLocal#0 structInfoOf#0 structFieldPointer#0 lockWord#0 Emitter.llvm#0 scopeSeals#0
+  pointer emitter: size=448 writesThrough=false captured=false passedTo=loadLocal#0 structInfoOf#0 structFieldPointer#0 lockWord#0 Emitter.llvm#0 scopeSeals#0
   pointer decl: size=40 writesThrough=false captured=false passedTo=scopeSeals#1
   stackSites=0 stackLocals=0
   local -11:9 local: Local | null (const)
@@ -649,11 +652,42 @@ function openScope(emitter: Emitter, decl: Node): void -> @openScope [exported]
   callee +10:53 TypeTable.stripNull -> @TypeTable.stripNull
   local +11:9 none: string[] (const)
   callee +12:73 scopeSeals -> @scopeSeals
+  local +13:9 scoped: Local | null (const)
+function isScopeJoinCall(emitter: Emitter, call: Node): boolean -> @isScopeJoinCall [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: isScopeJoin nish_panic_index
+  pointer emitter: size=448 writesThrough=false captured=false
+  pointer call: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 sig: FunctionSig | null (const)
+  callee +1:26 isScopeJoin -> @isScopeJoin
+function emitScopeTryJoin(emitter: Emitter, call: Node): string -> @emitScopeTryJoin [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: Emitter.typeOf Emitter.useRuntime IRFunction.emit IRFunction.emitValue emitStatusResult internalErrorFor nish_exit nish_panic_index nish_str_concat unwrapParens
+  pointer emitter: size=448 writesThrough=false captured=false passedTo=Emitter.useRuntime#0 Emitter.useRuntime#0 emitStatusResult#0 Emitter.typeOf#0
+  pointer call: size=40 writesThrough=false captured=false passedTo=Emitter.typeOf#1 emitStatusResult#4
+  stackSites=0 stackLocals=0
+  local -19:9 receiver: Node (const)
+  callee -19:20 unwrapParens -> @unwrapParens
+  local -18:9 local: Local | null (const)
+  local -17:7 i: i32 (let)
+  local -15:9 k: i32 (let)
+  local -13:13 open: Local | null (const)
+  callee -5:18 internalErrorFor -> @internalErrorFor
+  local -3:14 state: string (const)
+  callee -2:5 IRFunction.emit -> @IRFunction.emit
+  callee -2:34 Emitter.useRuntime -> @Emitter.useRuntime
+  local +1:9 status: string (const)
+  callee +1:18 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +2:17 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +4:10 emitStatusResult -> @emitStatusResult
+  callee +4:36 Emitter.typeOf -> @Emitter.typeOf
 function scopeSeals(emitter: Emitter, decl: Node): string[] -> @scopeSeals
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_exit
   calls: channelStateIn internalErrorFor loadLocal nish_array_grow nish_exit nish_panic_index
-  pointer emitter: size=432 writesThrough=false captured=false passedTo=channelStateIn#0 loadLocal#0
+  pointer emitter: size=448 writesThrough=false captured=false passedTo=channelStateIn#0 loadLocal#0
   pointer decl: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 seals: string[] (const)
@@ -668,7 +702,7 @@ function emitDropped(emitter: Emitter, call: string, result: string): void -> @e
   sharedWrite: via IRFunction.emit
   escaping: call
   calls: IRFunction.emit IRFunction.emitValue nish_str_eq
-  pointer emitter: size=432 writesThrough=false captured=false
+  pointer emitter: size=448 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:5 IRFunction.emit -> @IRFunction.emit
   callee +2:5 IRFunction.emitValue -> @IRFunction.emitValue
@@ -677,7 +711,7 @@ function closeHandle(emitter: Emitter, info: StructInfo, object: string, nullabl
   sharedWrite: via IRFunction.newBlock
   escaping: object
   calls: Emitter.llvm IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock closeHandle closeNative internalErrorFor loadField lockWord nish_exit nish_panic_index nish_str_concat
-  pointer emitter: size=432 writesThrough=true captured=false passedTo=Emitter.llvm#0 lockWord#0 loadField#0 closeHandle#0 closeNative#0
+  pointer emitter: size=448 writesThrough=true captured=false passedTo=Emitter.llvm#0 lockWord#0 loadField#0 closeHandle#0 closeNative#0
   pointer info: size=184 writesThrough=true captured=true passedTo=lockWord#1 loadField#1
   stackSites=0 stackLocals=0
   local +0:7 done: IRBlock | null (let)
@@ -708,7 +742,7 @@ function closeNative(emitter: Emitter, close: FunctionSig, type: i32, value: str
   sharedWrite: via Emitter.llvmAbi
   escaping: type
   calls: Emitter.llvm Emitter.llvmAbi FunctionSig.resultAbi IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock emitDropped nish_panic_index nish_str_at nish_str_concat nish_str_eq
-  pointer emitter: size=432 writesThrough=false captured=false passedTo=Emitter.llvmAbi#0 Emitter.llvmAbi#0 emitDropped#0 Emitter.llvm#0 emitDropped#0
+  pointer emitter: size=448 writesThrough=false captured=false passedTo=Emitter.llvmAbi#0 Emitter.llvmAbi#0 emitDropped#0 Emitter.llvm#0 emitDropped#0
   pointer close: size=336 writesThrough=false captured=false passedTo=FunctionSig.resultAbi#0
   stackSites=0 stackLocals=0
   local +0:9 abi: i32 (const)
@@ -738,7 +772,7 @@ function closeScope(emitter: Emitter, i: i32): void -> @closeScope
   sharedWrite: via closeHandle
   escaping: i
   calls: Emitter.useRuntime IRFunction.emit closeHandle nish_panic_index nish_str_concat
-  pointer emitter: size=432 writesThrough=true captured=false passedTo=closeHandle#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0
+  pointer emitter: size=448 writesThrough=true captured=false passedTo=closeHandle#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0
   stackSites=0 stackLocals=0
   local +0:9 handle: StructInfo | null (const)
   callee +2:5 closeHandle -> @closeHandle
@@ -754,7 +788,7 @@ function emitScopeJoins(emitter: Emitter, minLoops: i32, arenas: boolean): void 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via closeScope
   calls: closeScope nish_panic_index
-  pointer emitter: size=432 writesThrough=true captured=false passedTo=closeScope#0
+  pointer emitter: size=448 writesThrough=true captured=false passedTo=closeScope#0
   stackSites=0 stackLocals=0
   local +0:7 i: i32 (let)
   local +2:11 later: boolean (const)
@@ -763,7 +797,7 @@ function closeBlockScopes(emitter: Emitter, count: i32): void -> @closeBlockScop
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: IRBlock.terminated IRFunction.currentBlock closeScope nish_panic_index
-  pointer emitter: size=432 writesThrough=true captured=false passedTo=closeScope#0
+  pointer emitter: size=448 writesThrough=true captured=false passedTo=closeScope#0
   stackSites=0 stackLocals=0
   callee -8:8 IRBlock.terminated -> @IRBlock.terminated
   callee -8:8 IRFunction.currentBlock -> @IRFunction.currentBlock
@@ -773,13 +807,13 @@ function emitHeldReleases(emitter: Emitter): void -> @emitHeldReleases [exported
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via closeScope
   calls: closeScope nish_panic_index
-  pointer emitter: size=432 writesThrough=true captured=false passedTo=closeScope#0
+  pointer emitter: size=448 writesThrough=true captured=false passedTo=closeScope#0
   stackSites=0 stackLocals=0
   local +0:7 i: i32 (let)
   callee +3:7 closeScope -> @closeScope
 function holdsRelease(emitter: Emitter): boolean -> @holdsRelease [exported]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer emitter: size=432 writesThrough=false captured=false
+  pointer emitter: size=448 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 handle: StructInfo | null (const)
 function channelStateIn(emitter: Emitter, fn: IRFunction, type: i32, receiver: string): string -> @channelStateIn
@@ -787,7 +821,7 @@ function channelStateIn(emitter: Emitter, fn: IRFunction, type: i32, receiver: s
   sharedWrite: via structInfoOf
   escaping: type
   calls: IRFunction.emitValue StructInfo.field internalErrorFor nish_exit nish_str_concat nish_str_from_i32 structInfoOf
-  pointer emitter: size=432 writesThrough=false captured=false passedTo=structInfoOf#0
+  pointer emitter: size=448 writesThrough=false captured=false passedTo=structInfoOf#0
   pointer fn: size=184 writesThrough=true captured=false passedTo=IRFunction.emitValue#0
   stackSites=0 stackLocals=0
   local +0:9 info: StructInfo (const)
@@ -802,7 +836,7 @@ function senderStateIn(emitter: Emitter, fn: IRFunction, type: i32, arg: string,
   sharedWrite: via channelStateIn
   escaping: arg path type
   calls: Emitter.llvm IRFunction.emitValue StructInfo.field channelStateIn internalErrorFor nish_exit nish_str_concat nish_str_from_i32 structInfoOf
-  pointer emitter: size=432 writesThrough=false captured=false passedTo=channelStateIn#0 structInfoOf#0 Emitter.llvm#0 channelStateIn#0
+  pointer emitter: size=448 writesThrough=false captured=false passedTo=channelStateIn#0 structInfoOf#0 Emitter.llvm#0 channelStateIn#0
   pointer fn: size=184 writesThrough=true captured=false passedTo=channelStateIn#1 IRFunction.emitValue#0 IRFunction.emitValue#0 channelStateIn#1
   stackSites=0 stackLocals=0
   callee +0:12 channelStateIn -> @channelStateIn
@@ -824,7 +858,7 @@ function countSenders(emitter: Emitter, fn: IRFunction, spawn: FunctionSig, arg:
   sharedWrite: via senderStateIn
   escaping: arg
   calls: Emitter.useRuntime IRFunction.emit nish_panic_index nish_str_concat nish_str_from_i32 senderStateIn
-  pointer emitter: size=432 writesThrough=false captured=false passedTo=senderStateIn#0 Emitter.useRuntime#0
+  pointer emitter: size=448 writesThrough=false captured=false passedTo=senderStateIn#0 Emitter.useRuntime#0
   pointer fn: size=184 writesThrough=true captured=false passedTo=senderStateIn#1 IRFunction.emit#0
   pointer spawn: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -864,7 +898,7 @@ function emitChannelSendBody(emitter: Emitter, sig: FunctionSig): void -> @emitC
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_exit
   calls: Emitter.llvm Emitter.useRuntime IRFunction.emit IRFunction.emitValue channelStateIn internalErrorFor nish_exit nish_panic_index nish_str_concat paramValue widenToSlot
-  pointer emitter: size=432 writesThrough=false captured=false passedTo=channelStateIn#0 Emitter.llvm#0 Emitter.useRuntime#0 Emitter.useRuntime#0
+  pointer emitter: size=448 writesThrough=false captured=false passedTo=channelStateIn#0 Emitter.llvm#0 Emitter.useRuntime#0 Emitter.useRuntime#0
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 owner: StructInfo | null (const)
@@ -887,7 +921,7 @@ function emitChannelWalk(emitter: Emitter, stmt: Node): void -> @emitChannelWalk
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: DebugInfo.declareLocal Emitter.align Emitter.align8 Emitter.alignSuffix Emitter.emitExpression Emitter.emitStatement Emitter.llvm Emitter.setSlot Emitter.useRuntime IRBlock.terminated IRFunction.currentBlock IRFunction.emit IRFunction.emitAlloca IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock LoopTarget.constructor channelStateIn crossIn internalErrorFor narrowFromSlot nish_alloc_struct nish_array_grow nish_exit nish_panic_index nish_str_concat unwrapParens
-  pointer emitter: size=432 writesThrough=true captured=false passedTo=Emitter.llvm#0 Emitter.align#0 Emitter.setSlot#0 Emitter.emitExpression#0 channelStateIn#0 Emitter.useRuntime#0 Emitter.align8#0 crossIn#0 Emitter.alignSuffix#0 Emitter.emitStatement#0
+  pointer emitter: size=448 writesThrough=true captured=false passedTo=Emitter.llvm#0 Emitter.align#0 Emitter.setSlot#0 Emitter.emitExpression#0 channelStateIn#0 Emitter.useRuntime#0 Emitter.align8#0 crossIn#0 Emitter.alignSuffix#0 Emitter.emitStatement#0
   pointer stmt: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -37:9 decl: Node (const)

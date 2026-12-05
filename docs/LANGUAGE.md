@@ -17386,6 +17386,7 @@ checker disagree):
 | `array-length` | no | a length check that can fail |
 | `panic` | no | the author's own `panic` call |
 | `expect` | no | `expect` on an `Err` |
+| `thread-stack` | no | none is reported since #2592: a `scopeWithStack` scope's `s.join()` answers a thread that cannot start as an `Err`; the name stays so older reports keep their meaning |
 | `async-poller` | no | the runtime exits when it cannot create the system's poller |
 | `async-wait` | no | the runtime exits when the poller's wait fails |
 | `map-seed` | yes | it fails closed at startup, before any of the program's code runs, so no caller has an error to answer |
