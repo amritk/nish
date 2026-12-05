@@ -7941,6 +7941,28 @@ if (dealtHere("stdPanics")) {
     unreported.length === 0 && fresh.length === 0,
     fresh.join("\n")
   )
+  // fetch's read and write windows and `FetchPool`'s probe are refused by
+  // guards no caller reaches (docs/security/fetch.md, "Untested"): each guard
+  // is what proves the slice after it, so removing one leaves an unproven site
+  // in its function, which this names.
+  const fetchWindowFunctions = ["FetchPool.take", "httpClientReadRawAsync", "httpClientWriteRawAsync"]
+  const fetchWindows = reports
+    .flatMap((report) => report.functions)
+    .filter((fn) => fn.module === "std/net/fetch.ts" && fetchWindowFunctions.includes(fn.name))
+  const fetchWindowGaps = fetchWindows.flatMap((fn) =>
+    fn.panics
+      .filter((site) => ["index", "slice", "overflow"].includes(site.kind) && !site.proven)
+      .map((site) => `${fn.name}: ${site.kind} at std/net/fetch.ts:${site.line}:${site.column} is not proven`)
+  )
+  check(
+    `std-panics: fetch's read and write window guards and FetchPool's probe guard prove every slice in ${fetchWindowFunctions.join(", ")}`,
+    fetchWindowFunctions.every((name) =>
+      fetchWindows.some((fn) => fn.name === name && fn.panics.some((site) => site.kind === "slice"))
+    ) && fetchWindowGaps.length === 0,
+    fetchWindowGaps.length > 0
+      ? fetchWindowGaps.join("\n")
+      : `a function of ${fetchWindowFunctions.join(", ")} is missing from std/net/fetch.ts's report, or has no slice site`
+  )
   check(
     `std-panics: ${baselineName} is lowered wherever a count fell`,
     unreported.length === 0 && falls.length === 0,

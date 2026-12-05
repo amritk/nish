@@ -369,15 +369,26 @@ before each `netRead` and `netWrite`, as `readRaw` and `writeRaw` do, and
 after every `await` again, since a wait takes what the prover knew of a
 length (examples-strict S7b). A window outside its buffer is `HTTP_E_IO`
 ("a read asked for more than the read buffer holds", "the bytes to write lie
-outside their buffer") where the slice used to panic. **Untested:** every
-caller asks for at most `HTTP_CLIENT_READ_BYTES`, the buffer's size, and
-writes a window its entry test already checked, so no check reaches either
-answer.
+outside their buffer") where the slice used to panic. No caller reaches
+either answer at run time: every caller asks for at most
+`HTTP_CLIENT_READ_BYTES`, the buffer's size, and writes a window its entry
+test already checked. Each read guard, and the write's test inside its loop,
+is what proves the slice after it, so `tests/run.js`'s "std-panics: fetch's
+read and write window guards and FetchPool's probe guard prove every slice in
+FetchPool.take, httpClientReadRawAsync, httpClientWriteRawAsync" fails when
+one is removed (WP83 S7: each removal leaves an unproven slice at
+`httpClientReadRawAsync` or `httpClientWriteRawAsync`). **Untested:** the
+write's entry test proves no site, since the test inside the loop refuses the
+same windows; it alone refuses a negative `off` or `len`, which without it
+writes nothing and answers true, and no check passes one. Neither is the
+`at < 0` test after a write, which no window inside the buffer reaches.
 
 `FetchPool`'s idle-connection probe reads one byte only into a probe buffer
 that holds one (examples-strict S7b), where the read used to be unchecked.
-**Untested:** the pool allocates that buffer with one byte when it is built,
-so no check reaches the empty-buffer arm.
+The pool allocates that buffer with one byte when it is built, so no caller
+reaches the empty-buffer arm; the arm's `probe.length > 0` is what proves
+`FetchPool.take`'s slice of the probe, and the same `tests/run.js` check
+fails when it is removed (WP83 S7).
 
 **https.** The checks are in `tests/link/net_http_fetch_tls/main.ts`, run as
 `link/net_http_fetch_tls: exits with 0 and stdout matches expected.out`. Its
