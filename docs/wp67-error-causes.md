@@ -688,12 +688,18 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   held to it. A ternary's arms are judged under what its test proves. The
   `--json` fix rewrites `Err(Failure.internal(code, message))` to
   `r.context(code, message)` where that answers the function's type and no
-  inner local shadows `r` (`reject_cause_dropped_shadowed`). A call of a
-  function given `r.error` that answers an error object keeps it; converting
+  inner local shadows `r` (`reject_cause_dropped_shadowed`). Kept is the
+  plan's five forms and no more: a helper given `r.error` is refused whatever
+  its body does (`reject_cause_dropped_helper`), and a class constructor keeps
+  the cause only through its one top-level `this.cause = param`
+  (`reject_cause_dropped_constructor`). `new Error(r.error)` takes a string
+  error only, since an enum is no message; an enum error is kept as
+  `new Error(m, { cause: r.error })`. Converting
   the error to a code (`Err(ConfigError.BadPort)` in a function answering the
   enum) is a drop by design, and the rule reads only the returned expression,
-  so an error held in a local first is refused. Both are limits the guard
-  states rather than proves: a helper that discards its argument passes. Of §4.2's
+  so an error held in a local first is refused. Two returns it does not read:
+  a concise arrow with no written return type, and an `Err` held in a local
+  (`const out = Err(...); return out`). Of §4.2's
   hits, `ffi_opaque_result` and the `ConfigError.BadPort` example are fixed;
   with S5 in, `SqliteError` implements `Error`, so the guard fires on six
   `sqlite.md` snippets (§4.2's four and two added since), each of which now
@@ -702,7 +708,10 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   `std/` hits, so no `std/` code is exempt but `std/failure.ts`. Two issues rode along: `r.context` on an
   Ok now hands `r` through retyped (`handsOkThrough` in `src/failure.ts`,
   `retypeOkResult` in `src/emit-result.ts`) instead of allocating a fresh Ok
-  (#2702; `std-failure` falls 4.8%). The checker's rewrite of
+  when `r` is a boxed `Result`; a packed one (an enum error) still builds the
+  boxed Ok its new error type needs, though `r` itself now stays a frame
+  object (#2702; `std-failure` falls 5.67%, 286,132,213 instructions in
+  `bench/instructions.json` on `main` at 479d97212 to 269,909,922). The checker's rewrite of
   `r.context(...)` moves `r` into a call's arguments, so it now asks for the
   parent links to be taken again after checking; with the stale link escape
   analysis read `r` as a field read, kept it on the stack, and the retyped

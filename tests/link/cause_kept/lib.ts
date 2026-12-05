@@ -19,6 +19,14 @@ export const readCount = (ok: boolean): Result<i32, Error> => {
   return ok ? Ok(1) : Err(new Error("disk gone"));
 };
 
+export const parseCount = (ok: boolean): Result<i32, string> => {
+  return ok ? Ok(1) : Err("not a number");
+};
+
+export const readCode = (ok: boolean): Result<i32, AppCode> => {
+  return ok ? Ok(1) : Err(AppCode.Load);
+};
+
 export const fail = (ok: boolean): Result<i32, Failure<AppCode>> => {
   return ok ? Ok(1) : Err(Failure.internal(AppCode.Load, "no row"));
 };

@@ -27,7 +27,7 @@ import { carriesChain, checkResultContext, failureError } from "./failure"
 import { Edit } from "./diagnostics"
 import { isResultConstructorCall } from "./emit-result"
 import { holdsLocal } from "./escape"
-import { unwrapParens } from "./emit-util"
+import { isAssignmentOperator, unwrapParens } from "./emit-util"
 import {
   ERROR_ENUM_LOCAL,
   ERROR_NEW_LOCAL,
@@ -468,47 +468,74 @@ const readsError = (ctx: CheckContext, expr: Node, locals: Local[]): boolean => 
 }
 
 /**
- * The parameter a class's constructor stores in `this.cause` by a top-level
- * `this.cause = <param>`, or -1.
+ * The parameter a class's constructor stores in `this.cause` by its one
+ * top-level `this.cause = <param>`, or -1 when the body writes `this.cause`
+ * more than once or writes that parameter: either may replace the cause.
  */
 const causeParameter = (decl: Node): i32 => {
   const params = decl.children[0].children
+  let found = -1
   for (const stmt of decl.children[1].children) {
     if (stmt.kind !== NodeKind.ExprStmt) {
       continue
     }
     const assign = unwrapParens(stmt.children[0])
-    if (assign.kind !== NodeKind.Binary || assign.text !== "=") {
+    if (assign.kind !== NodeKind.Binary || assign.text !== "=" || !isThisCause(assign.children[0])) {
       continue
     }
-    const target = unwrapParens(assign.children[0])
     const value = unwrapParens(assign.children[1])
-    if (
-      target.kind !== NodeKind.Member ||
-      target.text !== "cause" ||
-      unwrapParens(target.children[0]).kind !== NodeKind.This ||
-      value.kind !== NodeKind.Ident
-    ) {
-      continue
+    if (found >= 0 || value.kind !== NodeKind.Ident) {
+      return -1
     }
     let i = 0
-    while (i < params.length) {
-      if (params[i].children[0].text === value.text) {
-        return i
-      }
+    while (i < params.length && params[i].children[0].text !== value.text) {
       i = i + 1
     }
+    if (i === params.length) {
+      return -1
+    }
+    found = i
   }
-  return -1
+  if (found < 0) {
+    return -1
+  }
+  // A second store to `this.cause`, or a write to the parameter, anywhere
+  // in the body may replace what the first store kept.
+  const name = params[found].children[0].text
+  return countWrites(decl.children[1], name) === 1 ? found : -1
+}
+
+/** Whether `target` is `this.cause`. */
+const isThisCause = (target: Node): boolean => {
+  const at = unwrapParens(target)
+  return (
+    at.kind === NodeKind.Member && at.text === "cause" && unwrapParens(at.children[0]).kind === NodeKind.This
+  )
+}
+
+/** The writes under `node` to `this.cause` or to the local `name`. */
+const countWrites = (node: Node, name: string): i32 => {
+  let n = 0
+  if (node.kind === NodeKind.Binary && isAssignmentOperator(node.text)) {
+    const target = unwrapParens(node.children[0])
+    if (isThisCause(target) || (target.kind === NodeKind.Ident && target.text === name)) {
+      n = n + 1
+    }
+  }
+  for (const child of node.children) {
+    n = n + countWrites(child, name)
+  }
+  return n
 }
 
 /**
  * Whether the checked error `expr` keeps one of `locals`' errors: the error
  * itself, a wrap of it (`e.wrap`, `e.wrapPublic`, `Failure.from`, with any
  * `withContext` or `withTime` after), `new Error(m, { cause: e })`, or
- * `new Error(e)` for a string or enum `e`, or `new C(...)` whose constructor
- * stores the argument it is given for `e` in `this.cause`, or a call of a
- * function given `e` that answers an error object. The `new Error`,
+ * `new Error(e)` for a string `e`, or `new C(...)` whose constructor
+ * stores the argument it is given for `e` in `this.cause`. Nothing else
+ * keeps it: a helper handed `e` may drop it, so `Err(mk(r.error))` is
+ * refused. The `new Error`,
  * wrap and query calls are read as the checker rewrote them, into calls of
  * `std/failure.ts`'s templates (`src/failure.ts`).
  */
@@ -521,7 +548,8 @@ const keepsCause = (ctx: CheckContext, expr: Node, locals: Local[]): boolean => 
     const callee = at.children[0].text
     const args = at.children[1].children
     if (callee === ERROR_NEW_LOCAL || callee === ERROR_TEXT_LOCAL || callee === ERROR_ENUM_LOCAL) {
-      // `new Error(e)` keeps a string or enum `e` as its message, read whole.
+      // `new Error(e)` keeps a string `e` as its message, read whole; a string
+      // or enum cause is the second argument of `newErrorText`/`newErrorEnum`.
       return args.length >= 2 && (readsError(ctx, args[0], locals) || keepsCause(ctx, args[1], locals))
     }
     if (
@@ -532,17 +560,6 @@ const keepsCause = (ctx: CheckContext, expr: Node, locals: Local[]): boolean => 
       callee === FAILURE_WITH_TIME_LOCAL
     ) {
       return args.length > 0 && keepsCause(ctx, args[0], locals)
-    }
-    // A function handed the error that answers an error object, not a
-    // string, is trusted to keep it: `Err(toAppError(r.error))`.
-    const answer = ctx.program.nodeTypes[at.id]
-    if (!ctx.table.isStruct(answer) || !carriesChain(ctx, answer)) {
-      return false
-    }
-    for (const arg of args) {
-      if (keepsCause(ctx, arg, locals)) {
-        return true
-      }
     }
     return false
   }

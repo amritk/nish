@@ -19397,9 +19397,10 @@ if (dealtHere("arrayChecks")) {
   }
 
   // #2702: `r.context(...)` on an `Ok` hands `r` through under its new error
-  // type, so the Ok arm allocates nothing: a retyped pointer for a boxed
-  // `Result`, and for a packed one (an enum error) a rebuild from the frame
-  // object, which the return no longer forces onto the heap.
+  // type. For a boxed `Result` the Ok arm allocates nothing: it answers `r`
+  // retyped. A packed one (an enum error) still allocates the boxed Ok its
+  // new error type needs, but `r` itself stays a frame object
+  // that the return no longer forces onto the heap.
   if (!only || "res_context".includes(only)) {
     const contextBody = (ir, fn) => {
       const at = ir.search(new RegExp(`^define [^\\n]*@nish\\.${fn}\\$`, "m"))
@@ -19411,11 +19412,20 @@ if (dealtHere("arrayChecks")) {
       const end = body.indexOf("\nif.end:", at)
       return at < 0 || end < 0 ? "" : body.slice(at, end)
     }
-    const okLl = caseLl("res_context_ok")
-    if (fs.existsSync(okLl)) {
-      const arm = okArm(contextBody(fs.readFileSync(okLl, "utf8"), "resultContextText"))
+    // Each boxed body, from the case that instantiates it.
+    for (const [name, fn] of [
+      ["res_context_ok", "resultContextText"],
+      ["res_context_class", "resultContext"],
+      ["res_context_failure", "resultContextVoid"],
+      ["res_context_generic_void", "resultContextTextVoid"],
+    ]) {
+      const ll = caseLl(name)
+      if (!fs.existsSync(ll)) {
+        continue
+      }
+      const arm = okArm(contextBody(fs.readFileSync(ll, "utf8"), fn))
       check(
-        "res_context_ok: `context`'s Ok arm returns `r` retyped, with no nish_alloc_struct",
+        `${name}: \`${fn}\`'s Ok arm returns \`r\` retyped, with no nish_alloc_struct`,
         arm.includes("bitcast %struct.nish_result.") && !arm.includes("nish_alloc_struct"),
         arm
       )
@@ -19428,6 +19438,12 @@ if (dealtHere("arrayChecks")) {
         "res_context_enum: a packed `r` handed through stays a frame object, not a heap one",
         body !== "" && entry.includes("= alloca %struct.nish_result.") && !entry.includes("nish_alloc_struct"),
         entry
+      )
+      const arm = okArm(body)
+      check(
+        "res_context_enum: a packed `r`'s Ok arm allocates the one boxed Ok its new error type needs",
+        arm.split("@nish_alloc_struct(").length === 2,
+        arm
       )
     }
   }
