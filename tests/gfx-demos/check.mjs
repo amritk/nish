@@ -217,15 +217,15 @@ for (const { name, threads } of DEMOS) {
   fs.copyFileSync(path.join(out, `${name}.mjs`), path.join(dir, "main.mjs"))
   // SwiftShader draws a raymarch frame in about 240 ms here; a frame may take
   // 400. A threaded demo runs on a cross-origin isolated page, on the pool the
-  // page sizes itself (one worker fewer than the cores): a forced pool larger
-  // than the machine starves the page's thread, which spins while a
-  // descheduled worker holds a piece, and on a 3-core runner drew too few
-  // frames in time.
+  // page sizes itself (one worker fewer than the cores), and a frame may take
+  // 800: on the macOS runner's Metal, swarm drew 110 and then 119 of its 120
+  // frames inside the 400 ms deadline, still drawing. The deadline only ends
+  // the wait on a page that stopped drawing.
   const answer = await readCanvas({
     dir,
     page: "gfx",
     frames: FRAMES,
-    frameMs: 400,
+    frameMs: threads ? 800 : 400,
     chromium,
     ...(threads ? { isolated: true } : {}),
   })
