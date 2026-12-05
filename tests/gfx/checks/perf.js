@@ -285,28 +285,55 @@ const windowChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
 }
 
 /**
- * nish/gfx's wasm32 twin: dynamicResolution is a documented no-op. The page
- * draws at the canvas's size, so the twin declares the fields with their
- * defaults and nothing in it reads them.
+ * nish/gfx's wasm32 twin. sceneResizes, presentMode and refreshHz are
+ * declared with their defaults and nothing in it reads them. Since S19 the
+ * page scales as the native loop does: the twin hands dynamicResolution and
+ * its bounds to the page through GFX_APP, and a frame's scale is the page's
+ * `frameScale()` under dynamicResolution and 1 without it.
  */
 const wasmChecks = ({ check, root }) => {
   const twin = fs.readFileSync(path.join(root, "std", "gfx.wasm32.ts"), "utf8")
   const reads = (field) =>
     twin.split("\n").filter((line) => line.includes(field) && !/^\s*(\*|\/\/|\/\*\*)/.test(line))
-  const fields = ["dynamicResolution", "minScale", "maxScale", "sceneResizes", "presentMode", "refreshHz"]
-  const stray = fields.flatMap((field) =>
-    reads(field).filter(
-      (line) => !new RegExp(`^\\s*(readonly\\s+)?${field}:|^\\s*this\\.${field} = `).test(line)
-    )
+  const declared = (field) => new RegExp(`^\\s*(readonly\\s+)?${field}:|^\\s*this\\.${field} = `)
+  const unread = ["sceneResizes", "presentMode", "refreshHz"]
+  const stray = unread.flatMap((field) => reads(field).filter((line) => !declared(field).test(line)))
+  check(
+    "gfx: std/gfx.wasm32.ts declares sceneResizes, presentMode and refreshHz and never reads them",
+    unread.every((field) => reads(field).length === 2) && stray.length === 0,
+    stray.join("\n") || unread.map((field) => `${field}: ${reads(field).length}`).join(", ")
+  )
+  // Each of dynamicResolution, minScale and maxScale: its declaration, its
+  // default and one store into GFX_APP for the page; dynamicResolution's
+  // one other read picks the frame's scale.
+  const stores = {
+    dynamicResolution: /^\s*GFX_APP\[GFX_APP_DYNAMIC\] = app\.dynamicResolution \? 1\.0 : 0\.0$/,
+    minScale: /^\s*GFX_APP\[GFX_APP_MIN_SCALE\] = app\.minScale$/,
+    maxScale: /^\s*GFX_APP\[GFX_APP_MAX_SCALE\] = app\.maxScale$/,
+  }
+  const picks = /^\s*app\.scale = app\.dynamicResolution \? frameScale\(\) : 1\.0$/
+  const handed = Object.entries(stores).flatMap(([field, store]) =>
+    reads(field).filter((line) => !declared(field).test(line) && !store.test(line) && !picks.test(line))
   )
   check(
-    "gfx: std/gfx.wasm32.ts declares dynamicResolution, its bounds, sceneResizes, presentMode and refreshHz and never reads them",
-    fields.every((field) => reads(field).length === 2) && stray.length === 0,
-    stray.join("\n") || fields.map((field) => `${field}: ${reads(field).length}`).join(", ")
+    "gfx: std/gfx.wasm32.ts hands dynamicResolution and its bounds to the page through GFX_APP and reads them nowhere else",
+    Object.entries(stores).every(
+      ([field, store]) => reads(field).filter((line) => store.test(line)).length === 1
+    ) &&
+      reads("dynamicResolution").length === 4 &&
+      reads("minScale").length === 3 &&
+      reads("maxScale").length === 3 &&
+      handed.length === 0,
+    handed.join("\n") ||
+      Object.keys(stores)
+        .map((field) => `${field}: ${reads(field).length}`)
+        .join(", ")
   )
   check(
-    "gfx: std/gfx.wasm32.ts holds scale at 1",
-    /this\.scale = 1\.0\b/.test(twin) && reads("scale =").length === 1,
+    "gfx: std/gfx.wasm32.ts draws a frame at the page's frameScale() under dynamicResolution and at 1 without it",
+    /this\.scale = 1\.0\b/.test(twin) &&
+      reads("scale =").length === 2 &&
+      reads("scale =").some((line) => picks.test(line)),
     reads("scale =").join("\n")
   )
 }

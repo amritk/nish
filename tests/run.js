@@ -1944,6 +1944,7 @@ const DEALT_SECTIONS = {
     selected: selects("nl9018", "unbounded_pass"),
   },
   breakWeb: { name: "the docs hero terminal's game: its build, page and trigger", selected: selects("break-web") },
+  gfxDemos: { name: "the gfx demos gallery: its build, sizes, frames and page", selected: selects("gfx-demos") },
   differential: { name: "the WP13 differential section", selected: selects("differential") },
   p256Seams: { name: "the p256 seam programs and the generated tables", selected: true, tail: true },
   netStartup: { name: "the net servers' startup links", selected: true, tail: true },
@@ -16275,6 +16276,48 @@ if (dealtHere("breakWeb")) {
     const rest = ok ? line.slice(3) : line.slice(7)
     const tab = rest.indexOf("\t")
     check(`break-web: ${tab < 0 ? rest : rest.slice(0, tab)}`, ok, tab < 0 ? "" : rest.slice(tab + 1))
+  }
+}
+
+// ---- gfx-demos: the gfx demos gallery (docs/wp89-gfx.md §20) ---------------------
+// examples/gfx/demos/build.mjs builds docs/site/demos, which is committed.
+// tests/gfx-demos/check.mjs runs its --check and a tampered twin, checks that
+// the manifest and each card state the size the build printed, runs each
+// demo's module 120 frames in headless Chromium through nish/page/gfx and
+// reads a frame that must not be blank, starts a demo from the page's own
+// card, and loads the page with no WebGPU, printing a line per check and one
+// `skip` line for each part a missing Chromium or adapter leaves unrun.
+if (dealtHere("gfxDemos")) {
+  const res = spawnSync(process.execPath, [path.join(root, "tests", "gfx-demos", "check.mjs"), NISH], {
+    cwd: root,
+    encoding: "utf8",
+  })
+  // The count is pinned, as break-web's is: a check that goes missing is
+  // caught. A skip leaves the browser's checks unrun; the fourteen before them
+  // never need one.
+  const GFX_DEMOS_CHECKS = 28
+  const GFX_DEMOS_CHECKS_NO_BROWSER = 14
+  const lines = res.stdout.split("\n")
+  const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
+  const skips = lines.filter((line) => line.startsWith("skip "))
+  const counted = lines.find((line) => line.startsWith("checks: "))
+  for (const line of skips) {
+    skip(line.slice("skip ".length))
+  }
+  check(
+    "gfx-demos: the checks ran to the end",
+    res.status === 0 &&
+      counted === `checks: ${results.length}` &&
+      (skips.length === 0
+        ? results.length === GFX_DEMOS_CHECKS
+        : results.length >= GFX_DEMOS_CHECKS_NO_BROWSER && results.length < GFX_DEMOS_CHECKS),
+    shown(res)
+  )
+  for (const line of results) {
+    const ok = line.startsWith("ok ")
+    const rest = ok ? line.slice(3) : line.slice(7)
+    const tab = rest.indexOf("\t")
+    check(`gfx-demos: ${(tab < 0 ? rest : rest.slice(0, tab)).replace(/^gfx-demos: /, "")}`, ok, tab < 0 ? "" : rest.slice(tab + 1))
   }
 }
 

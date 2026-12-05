@@ -309,6 +309,7 @@ const RECOGNIZERS = {
   h1Between: /^http1_between: /,
   unboundedPass: /^nl9018: /,
   breakWeb: /^break-web: /,
+  gfxDemos: /^gfx-demos: /,
 }
 /**
  * The check after the golden cases' own: a section before the link programs

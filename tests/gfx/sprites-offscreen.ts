@@ -6,7 +6,7 @@
 // answers, which the check reads as a skip.
 import { App, runApp } from "nish/gfx"
 import { GFX_RUN_WAIT_EVENTS } from "nish/gfx/clock"
-import { addAtlas, draw, SIZE, step } from "../../examples/gfx/sprites-game.ts"
+import { addAtlas, drawFrame, SIZE, step } from "../../examples/gfx/sprites-game.ts"
 
 const FRAMES: i32 = 5
 const FRAME_MS: f64 = 1000.0 / 60.0
@@ -22,7 +22,7 @@ const pixelAt = (pixels: u8[], x: i32, y: i32): string => {
 
 export const main = (): number => {
   addAtlas()
-  const app = new App(draw)
+  const app = new App(drawFrame)
   app.step = step
   app.offscreen = true
   app.width = SIZE
@@ -39,7 +39,7 @@ export const main = (): number => {
   console.log(`red ${pixelAt(app.pixels, 48, 16)}`)
   console.log(`green ${pixelAt(app.pixels, 16, 48)}`)
 
-  const idle = new App(draw)
+  const idle = new App(drawFrame)
   idle.step = step
   idle.offscreen = true
   idle.width = SIZE

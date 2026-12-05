@@ -44,8 +44,8 @@ import {
 } from "nish/term"
 import { argv } from "nish:process"
 import { chainDepthInAlpha, chainPost, chainSetup } from "./chain.ts"
+import { demoArgs, demoReport, numberOf } from "./cli.ts"
 import {
-  demoArgs,
   demoDefaultStyle,
   demoFrame,
   demoFrameEnd,
@@ -55,12 +55,10 @@ import {
   demoHud,
   demoInput,
   demoOffscreen,
-  demoReport,
   demoStart,
   demoTime,
   demoVsync,
   demoWidth,
-  numberOf,
 } from "./harness.ts"
 import { hudDraw, hudInput, hudSetup } from "./hud.ts"
 import {

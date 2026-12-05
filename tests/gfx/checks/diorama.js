@@ -128,7 +128,7 @@ const LONG = [
 // The input paths --held counts, each of which --drive must reach.
 const PATHS = ["space", "arrow", "mouseDrag", "touchDrag", "touchWalk", "tap"]
 
-// A string list made in the scene hook and kept to its end.
+// A string list made in the scene hook (diorama-run.ts) and kept to its end.
 const SCENE_ALLOC = [
   "  dioramaDraw()\n  holding(HELD_SCENE, start)",
   "  dioramaDraw()\n  const tag: string[] = [`${CLOCK[0]}`]\n  CLOCK[1] = CLOCK[1] + toF64(tag.length) - 1.0\n  holding(HELD_SCENE, start)",
@@ -161,8 +161,8 @@ const VIEW_UNNAMED = [
 
 // The app stepping 120 times a second, past --drive's DRIVE_WAIT.
 const FAST_STEPS = [
-  "  CLOCK[1] = app.stepsPerSecond\n",
-  "  app.stepsPerSecond = 120\n  CLOCK[1] = app.stepsPerSecond\n",
+  "  const stepsPerSecond: f64 = app.stepsPerSecond\n",
+  "  app.stepsPerSecond = 120\n  const stepsPerSecond: f64 = app.stepsPerSecond\n",
 ]
 
 // A storage made in the scene hook each frame, after setup.
@@ -494,14 +494,14 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
       run.why
     )
   }
-  const sceneAlloc = mutantRun("the scene allocation", [SCENE_ALLOC], "diorama.ts")
+  const sceneAlloc = mutantRun("the scene allocation", [SCENE_ALLOC], "diorama-run.ts")
   const sceneHeld = sceneAlloc.ran?.status === 0 ? heldOf(sceneAlloc.ran) : null
   check(
     "gfx: examples/gfx/demos/diorama.ts with a string list made in its scene hook holds more than 0 arena bytes there (--held sceneArenaBytes)",
     sceneHeld !== null && sceneHeld.sceneArenaBytes > 0,
     sceneAlloc.why
   )
-  const hookAlloc = mutantRun("the step and post allocations", [STEP_ALLOC, POST_ALLOC], "diorama.ts")
+  const hookAlloc = mutantRun("the step and post allocations", [STEP_ALLOC, POST_ALLOC], "diorama-run.ts")
   const hookHeld = hookAlloc.ran?.status === 0 ? heldOf(hookAlloc.ran) : null
   check(
     "gfx: examples/gfx/demos/diorama.ts with a string list made in its step hook holds more than 0 arena bytes there (--held stepArenaBytes)",
@@ -513,7 +513,7 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     hookHeld !== null && hookHeld.postArenaBytes > 0,
     hookAlloc.why
   )
-  const storageRun = mutantRun("the scene's storage", SCENE_STORAGE, "diorama.ts")
+  const storageRun = mutantRun("the scene's storage", SCENE_STORAGE, "diorama-run.ts")
   const storageHeld = storageRun.ran?.status === 0 ? heldOf(storageRun.ran) : null
   check(
     "gfx: examples/gfx/demos/diorama.ts with a storage made in its scene hook makes more than one (--held storages)",
@@ -547,7 +547,7 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     unnamed.ran?.status === 0 && benchOf(unnamed.ran)?.demo === "diorama",
     unnamed.why
   )
-  const second = mutantRun("the second batch", [SECOND_BATCH], "diorama.ts")
+  const second = mutantRun("the second batch", [SECOND_BATCH], "diorama-run.ts")
   const secondBench = second.ran?.status === 0 ? benchOf(second.ran) : null
   check(
     `gfx: examples/gfx/demos/diorama.ts with a second SpriteBatch and Camera2D in its frame holds more than ${DRAW_ARENA_BYTES} arena bytes in a draw (drawArenaBytes)`,

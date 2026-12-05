@@ -42,6 +42,13 @@ const APP_WIDTH = 7;
 const APP_HEIGHT = 8;
 // std/gfx.wasm32.ts's own slot: the frame's unclamped time, which frameTimeMs reads.
 const APP_FRAME_TIME = 9;
+// std/gfx.wasm32.ts's dynamic-resolution slots: whether the app asked for
+// it, its lowest and highest scale, and the scale the page draws this frame
+// at, which the page writes before the frame's hooks run.
+const APP_DYNAMIC = 10;
+const APP_MIN_SCALE = 11;
+const APP_MAX_SCALE = 12;
+const APP_SCALE = 13;
 
 // The storage nish/gfx declares, which the module's `layout` must name:
 // nish/gfx imports nish/gfx/sprite, which imports nish/gfx/texture.
@@ -320,8 +327,121 @@ export const readSettings = (app) => {
     fullscreen: app[APP_FULLSCREEN] === 1,
     width: Math.max(1, Math.min(16384, Math.floor(n(APP_WIDTH, 960)))),
     height: Math.max(1, Math.min(16384, Math.floor(n(APP_HEIGHT, 540)))),
+    dynamicResolution: app[APP_DYNAMIC] === 1,
+    minScale: n(APP_MIN_SCALE, SCALE_MIN),
+    maxScale: n(APP_MAX_SCALE, SCALE_MAX),
   };
 };
+
+// std/gfx/scale.ts's constants: the step a scale moves on, its default
+// bounds, the refresh rate assumed when none is known, the share of a frame
+// the work may take, the share under which the scale rises, the smoothing
+// weight, the frames over or under budget that move it, the frames a move
+// holds it, the longest frame it reads, and the largest side.
+const SCALE_STEP = 0.0625;
+const SCALE_MIN = 0.5;
+const SCALE_MAX = 1;
+const SCALE_FALLBACK_HZ = 60;
+const SCALE_BUDGET = 0.85;
+const SCALE_HEADROOM = 0.6;
+const SCALE_SMOOTHING = 0.1;
+const SCALE_OVER_FRAMES = 8;
+const SCALE_UNDER_FRAMES = 60;
+const SCALE_HOLD_FRAMES = 30;
+const SCALE_LONGEST_MS = 250;
+const SCALE_MAX_SIDE = 16384;
+
+/** gfxScaleBound: `x` down to a whole step in [STEP, 1], `fallback` for NaN. */
+const scaleBound = (x, fallback) => {
+  if (!(x >= SCALE_STEP)) {
+    return x !== x ? fallback : SCALE_STEP;
+  }
+  if (x >= 1) {
+    return 1;
+  }
+  return Math.floor(x / SCALE_STEP) * SCALE_STEP;
+};
+
+/**
+ * std/gfx/scale.ts's ScaleController, step for step: the scale a frame
+ * draws at, lowered while the smoothed frame time runs over the budget and
+ * raised a step while it runs well under it. The page's dynamic resolution
+ * is this, as the native loop's is the Nish one.
+ */
+export class ScaleController {
+  constructor(minScale = SCALE_MIN, maxScale = SCALE_MAX, refreshHz = SCALE_FALLBACK_HZ) {
+    const hi = scaleBound(maxScale, 1);
+    const lo = scaleBound(minScale, SCALE_MIN);
+    this.minScale = lo > hi ? hi : lo;
+    this.maxScale = hi;
+    this.scale = hi;
+    const hz = refreshHz > 1000 ? 1000 : refreshHz >= 1 ? refreshHz : SCALE_FALLBACK_HZ;
+    this.targetMs = 1000 / hz;
+    this.smoothedMs = 0;
+    this.over = 0;
+    this.under = 0;
+    this.hold = 0;
+    this.changes = 0;
+    this.primed = false;
+  }
+
+  /** Takes a frame's time in milliseconds and answers the scale the next frame draws at. */
+  observe(ms) {
+    if (!(ms > 0)) {
+      return this.scale;
+    }
+    const t = Math.min(ms, SCALE_LONGEST_MS);
+    if (this.primed) {
+      this.smoothedMs += SCALE_SMOOTHING * (t - this.smoothedMs);
+    } else {
+      this.smoothedMs = t;
+      this.primed = true;
+    }
+    if (this.hold > 0) {
+      this.hold--;
+      this.over = 0;
+      this.under = 0;
+      return this.scale;
+    }
+    const m = this.smoothedMs;
+    const budget = this.targetMs * SCALE_BUDGET;
+    if (m > budget) {
+      this.under = 0;
+      this.over = Math.min(this.over + 1, SCALE_OVER_FRAMES);
+      if (this.over >= SCALE_OVER_FRAMES) {
+        this.moveTo(this.scale * Math.sqrt(budget / m));
+      }
+    } else if (m < this.targetMs * SCALE_HEADROOM) {
+      this.over = 0;
+      this.under = Math.min(this.under + 1, SCALE_UNDER_FRAMES);
+      if (this.under >= SCALE_UNDER_FRAMES) {
+        this.moveTo(this.scale + SCALE_STEP);
+      }
+    } else {
+      this.over = 0;
+      this.under = 0;
+    }
+    return this.scale;
+  }
+
+  /** Moves the scale to `x`, bounded, and holds it there a while if it changed. */
+  moveTo(x) {
+    const next = Math.min(Math.max(scaleBound(x, this.scale), this.minScale), this.maxScale);
+    this.over = 0;
+    this.under = 0;
+    if (next !== this.scale) {
+      this.scale = next;
+      this.hold = SCALE_HOLD_FRAMES;
+      this.changes++;
+    }
+  }
+
+  /** The side `n` pixels long draws at under the scale: at least 1. */
+  side(n) {
+    const whole = Math.min(Math.max(n, 1), SCALE_MAX_SIDE);
+    return Math.max(1, Math.floor(whole * this.scale));
+  }
+}
 
 /**
  * The page's frame loop over a loaded module, with no GPU and no DOM of its
@@ -335,6 +455,23 @@ export const readSettings = (app) => {
  * draw nothing and count as `waits`. With `hooks` true, each frame after
  * `draw` runs the module's `scene` and `post` exports, when it has them, and
  * marks whether the sprites go into a scene the `scene` hook drew.
+ *
+ * With `hooks` and an app that asked for `dynamicResolution`, a
+ * `ScaleController` picks each frame's scale, as the native loop's does: the
+ * frame writes it into GFX_APP for `frameScale()`, records its passes at it,
+ * and hands `render` the scene's active sides. A frame's time runs until
+ * `workDone()` (the queue's `onSubmittedWorkDone`) settles, from the later of
+ * its start and the previous frame's settle: with frames in flight, a frame
+ * queued behind another is not charged the other's GPU time. Without
+ * `workDone` it is the frame's time on the CPU. A rejected `workDone` settles
+ * the frame as a resolved one does. `frameMs` (a number, or a function asked
+ * once a frame) above 0 stands in for a frame's time, and `now()` is the
+ * clock, for tests.
+ *
+ * With `workDone`, at most `framesInFlight` frames are on the GPU at once: a
+ * turn that finds that many unsettled draws nothing and counts as a wait, so
+ * a slow adapter is not handed a queue of frames drawn at a scale chosen
+ * before any of them was timed.
  */
 export const createGfxLoop = ({
   game,
@@ -344,18 +481,29 @@ export const createGfxLoop = ({
   requestFrame = (f) => globalThis.requestAnimationFrame(f),
   cancelFrame = (h) => globalThis.cancelAnimationFrame(h),
   hooks = false,
+  workDone = null,
+  frameMs = 0,
+  now = () => globalThis.performance?.now?.() ?? Date.now(),
   onError = (e) => {
     throw e;
   },
 }) => {
   const storage = () => game.views().storage;
   const settings = readSettings(storage().GFX_APP);
+  const controller =
+    hooks && settings.dynamicResolution
+      ? new ScaleController(settings.minScale, settings.maxScale, SCALE_FALLBACK_HZ)
+      : null;
   const sched = new FrameScheduler(settings.stepsPerSecond, settings.maxStepsPerFrame, settings.mode);
   const hasStep = typeof game.step === "function";
   const hasUpdate = typeof game.update === "function";
   let handle = null;
   let running = true;
   const stats = { frames: 0, steps: 0, waits: 0, callbacks: 0 };
+  /** Frames handed to the GPU whose `workDone()` has not settled. */
+  let inFlight = 0;
+  /** When the last of those settled: the GPU was busy with it until then. */
+  let lastSettleMs = Number.NEGATIVE_INFINITY;
 
   const takeRedraw = () => {
     const app = storage().GFX_APP;
@@ -379,7 +527,12 @@ export const createGfxLoop = ({
       if (takeRedraw()) {
         sched.request();
       }
-      if (sched.due()) {
+      if (inFlight >= settings.framesInFlight) {
+        // The GPU has not finished the frames already handed to it: drawing
+        // another would queue it behind them, so the turn waits.
+        stats.waits++;
+      } else if (sched.due()) {
+        const startMs = now();
         const lastMs = sched.clock.last;
         const started = sched.clock.started;
         const steps = sched.begin(nowMs);
@@ -401,15 +554,46 @@ export const createGfxLoop = ({
         s.GFX_FRAME[FRAME_OVERLAY] = 0;
         game.draw(sched.clock.alpha);
         // views() after each call: a memory that grew has a new buffer.
+        // The scene's sides this frame draws, as std/gfx.ts sizes them.
+        const active = {
+          width: controller?.side(settings.width) ?? settings.width,
+          height: controller?.side(settings.height) ?? settings.height,
+        };
         if (hooks) {
-          passBeginFrame(storage(), 1);
+          storage().GFX_APP[APP_SCALE] = controller?.scale ?? 1;
+          passBeginFrame(storage(), active.width / settings.width);
           game.scene?.(sched.clock.alpha);
           passMarkPost(storage());
           game.post?.(sched.clock.alpha);
         }
         s = storage();
-        render(s, stats.frames % settings.framesInFlight);
+        render(s, stats.frames % settings.framesInFlight, active);
         stats.frames++;
+        const fixed = controller === null ? 0 : typeof frameMs === "function" ? frameMs() : frameMs;
+        if (fixed > 0) {
+          controller.observe(fixed);
+        }
+        if (typeof workDone === "function") {
+          inFlight++;
+          const timed = controller !== null && !(fixed > 0);
+          const settle = () => {
+            inFlight--;
+            const endMs = now();
+            if (timed && running) {
+              controller.observe(endMs - Math.max(startMs, lastSettleMs));
+            }
+            lastSettleMs = endMs;
+          };
+          // A thenable's own then, so a test's settles run when it says.
+          const work = workDone();
+          if (typeof work?.then === "function") {
+            work.then(settle, settle);
+          } else {
+            Promise.resolve(work).then(settle, settle);
+          }
+        } else if (controller !== null && !(fixed > 0)) {
+          controller.observe(now() - startMs);
+        }
         if (takeRedraw()) {
           sched.request();
         }
@@ -435,6 +619,8 @@ export const createGfxLoop = ({
     settings,
     scheduler: sched,
     stats,
+    /** The frames' ScaleController, or null when the app draws at 1. */
+    controller,
     /** Asks for a frame: an event or a resize under `GFX_RUN_WAIT_EVENTS`. */
     request() {
       sched.request();
@@ -504,6 +690,12 @@ fn vs(@builtin(vertex_index) vi: u32, @location(0) place: vec4<f32>, @location(1
     o.color = tint;
     o.entry = table.e[t];
     o.which = 0u;
+  }
+  // Under dynamic resolution, the corner of the target the frame's scale
+  // draws: camera.b.zw is that scale on each side, 1 for the overlay.
+  let s = camera.b.zw;
+  if (s.x != 1.0 || s.y != 1.0) {
+    o.p = vec4<f32>((o.p.x + 1.0) * s.x - 1.0, 1.0 - (1.0 - o.p.y) * s.y, o.p.z, o.p.w);
   }
   return o;
 }
@@ -1243,6 +1435,9 @@ export const createGfxRenderer = ({
   const instances = device.createBuffer({ size: PART_BYTES * parts, usage: usage.VERTEX | usage.COPY_DST });
   const table = device.createBuffer({ size: TABLE_WORDS * 4, usage: usage.UNIFORM | usage.COPY_DST });
   const cameraBuffer = device.createBuffer({ size: 32, usage: usage.UNIFORM | usage.COPY_DST });
+  // The sprites drawn on the window, at a scale of 1: the overlay, or every
+  // sprite of a game with no passes.
+  const overlayCamera = device.createBuffer({ size: 32, usage: usage.UNIFORM | usage.COPY_DST });
   // Each part's last record is the framebuffer's: texture 256, written once.
   const framebufferRecord = new Float32Array(16);
   framebufferRecord[3] = FRAMEBUFFER_ENTRY;
@@ -1303,22 +1498,23 @@ export const createGfxRenderer = ({
       primitive: { topology: "triangle-list" },
     });
   const pipeline = spritePipeline(format);
-  const spriteGroup = (p) =>
+  const spriteGroup = (p, camera) =>
     device.createBindGroup({
       layout: p.getBindGroupLayout(0),
       entries: [
         { binding: 0, resource: { buffer: table } },
         { binding: 1, resource: atlas.createView() },
         { binding: 2, resource: frame.createView() },
-        { binding: 3, resource: { buffer: cameraBuffer } },
+        { binding: 3, resource: { buffer: camera } },
       ],
     });
-  const group = spriteGroup(pipeline);
+  const group = spriteGroup(pipeline, overlayCamera);
   // With passes, the sprites draw into the scene in its format, the
   // presented target is drawn over the window, and the overlay after it.
   const scenePipeline =
     passes === null ? null : spritePipeline(passes.sceneFormat);
-  const sceneGroup = scenePipeline === null ? null : spriteGroup(scenePipeline);
+  const sceneGroup =
+    scenePipeline === null ? null : spriteGroup(scenePipeline, cameraBuffer);
   const sceneView = passes?.scene.createView();
   const targetViews = passes?.targets.map((t) => t?.createView() ?? null) ?? [];
   const placeholderView = passes?.placeholder.createView();
@@ -1408,7 +1604,25 @@ export const createGfxRenderer = ({
   };
   // gfxReplay: the commands `from` up to `to`, each PASS a render pass on
   // its target and each DRAW after it a draw of its shader.
-  const replay = (encoder, s, from, to) => {
+  // gfxPassActiveSide: the part of target `t` a pass covers when the scene
+  // draws `active` pixels along a side, a scaled target's share of it.
+  const activeSide = (s, t, active, height) => {
+    if (t === PASS_TARGET_SCENE) {
+      return active;
+    }
+    if (!(t >= 0 && t < PASS_MAX_TARGETS)) {
+      return 0;
+    }
+    const at = t * PASS_TARGET_FLOATS;
+    const targets = s.GFX_PASS_TARGETS;
+    const whole = height ? targets[at + 1] : targets[at];
+    const divisor = targets[at + 2];
+    if (!(divisor >= 1)) {
+      return whole;
+    }
+    return Math.min(Math.max(Math.ceil(active / divisor), 1), whole);
+  };
+  const replay = (encoder, s, from, to, active) => {
     const commands = s.GFX_PASS_COMMANDS;
     let pass = null;
     for (let c = from; c < to; c++) {
@@ -1431,13 +1645,14 @@ export const createGfxRenderer = ({
             },
           ],
         });
-        // nishgfx_pass_set_viewport's twin: the page draws at a scale of
-        // 1, so the part of a target a pass covers is all of it.
-        const made =
-          commands[at + 1] === PASS_TARGET_SCENE
-            ? passes.scene
-            : passes.targets[commands[at + 1]];
-        if (made) pass.setViewport(0, 0, made.width, made.height, 0, 1);
+        // nishgfx_pass_set_viewport's twin: the draws cover the part of
+        // the target the frame's scale draws, held to the target's size, so
+        // what lies past it keeps its clear (docs/wp89-gfx.md, section 12).
+        const t = commands[at + 1];
+        const made = t === PASS_TARGET_SCENE ? passes.scene : passes.targets[t];
+        const w = Math.min(activeSide(s, t, active.width, false), made?.width ?? 0);
+        const h = Math.min(activeSide(s, t, active.height, true), made?.height ?? 0);
+        if (w >= 1 && h >= 1) pass.setViewport(0, 0, w, h, 0, 1);
       } else if (pass !== null && commands[at] === PASS_OP_DRAW) {
         pass.setPipeline(passes.shaders[commands[at + 1]]);
         pass.setBindGroup(
@@ -1462,7 +1677,7 @@ export const createGfxRenderer = ({
   const seen = new Int32Array(1 + MAX_TEXTURES);
   let firstFrame = true;
 
-  const render = (s, part) => {
+  const render = (s, part, active = null) => {
     const textures = s.GFX_TEXTURES ?? NO_TEXTURES;
     const count = textures[0];
     let changed = count !== seen[0];
@@ -1520,9 +1735,19 @@ export const createGfxRenderer = ({
     }
     view[4] = f[FRAME_CAMERA + 4] > 0 ? f[FRAME_CAMERA + 4] : 1;
     view[5] = f[FRAME_CAMERA + 5] > 0 ? f[FRAME_CAMERA + 5] : 1;
-    // The upscale's corner: the whole scene, as a page draws it at scale 1.
+    // The overlay's camera draws on the window at 1; the scene's, and the
+    // upscale's corner, at the share of the scene the frame draws.
     view[6] = 1;
     view[7] = 1;
+    device.queue.writeBuffer(overlayCamera, 0, view);
+    const sceneW = passes?.scene.width ?? 1;
+    const sceneH = passes?.scene.height ?? 1;
+    const sides = {
+      width: Math.min(Math.max(active?.width ?? sceneW, 1), sceneW),
+      height: Math.min(Math.max(active?.height ?? sceneH, 1), sceneH),
+    };
+    view[6] = sides.width / sceneW;
+    view[7] = sides.height / sceneH;
     device.queue.writeBuffer(cameraBuffer, 0, view);
     const { runs, instances: used } = frameRuns(s.GFX_RUNS);
     const offset = (part % parts) * PART_BYTES;
@@ -1581,7 +1806,7 @@ export const createGfxRenderer = ({
           );
         }
         replayDispatches(encoder, s, st[PASS_COMMANDS]);
-        replay(encoder, s, 0, st[PASS_SPLIT]);
+        replay(encoder, s, 0, st[PASS_SPLIT], sides);
       }
       const keep = ready && st[PASS_SCENE_DRAWN] !== 0;
       const scenePass = sprites(
@@ -1595,7 +1820,7 @@ export const createGfxRenderer = ({
       }
       scenePass.end();
       if (ready) {
-        replay(encoder, s, st[PASS_SPLIT], st[PASS_COMMANDS]);
+        replay(encoder, s, st[PASS_SPLIT], st[PASS_COMMANDS], sides);
       }
       const screen = encoder.beginRenderPass({
         colorAttachments: [
@@ -1627,6 +1852,7 @@ export const createGfxRenderer = ({
     instances.destroy();
     table.destroy();
     cameraBuffer.destroy();
+    overlayCamera.destroy();
     atlas.destroy();
     frame.destroy();
     passes?.destroy();
@@ -2029,7 +2255,12 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
       listeners.push([target, type, f, opts]);
     }
   };
+  let stopped = false;
   const stop = () => {
+    if (stopped) {
+      return;
+    }
+    stopped = true;
     loop?.stop();
     for (const [target, type, f, opts] of listeners) {
       target.removeEventListener(type, f, opts);
@@ -2039,12 +2270,16 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     renderer.destroy();
     device.destroy();
   };
+  // The error is reported even when stop() throws.
   const fail = (e) => {
-    stop();
-    if (typeof options.onError === "function") {
-      options.onError(e);
-    } else {
-      console.error(e);
+    try {
+      stop();
+    } finally {
+      if (typeof options.onError === "function") {
+        options.onError(e);
+      } else {
+        console.error(e);
+      }
     }
   };
   loop = createGfxLoop({
@@ -2057,7 +2292,23 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     },
     keepPolling: input.anyPad,
     onError: fail,
+    // A frame's time runs to the GPU finishing its work, the cost the
+    // scale answers; options.frameMs holds it fixed, for a check.
+    workDone: () => device.queue.onSubmittedWorkDone(),
+    frameMs: options.frameMs ?? 0,
   });
+  // The loop waits on any workDone that does not settle. Whether a browser
+  // settles a lost device's onSubmittedWorkDone is unverified, so a loss
+  // stops the game and reaches onError. stop()'s own destroy() resolves
+  // `lost` too, which finds the game stopped. A throw from onError itself
+  // goes to the console.
+  Promise.resolve(device.lost)
+    .then((info) => {
+      if (!stopped && info !== undefined) {
+        fail(new Error(`nish/page/gfx: the WebGPU device was lost: ${info?.message ?? info?.reason ?? ""}`));
+      }
+    })
+    .catch((e) => console.error(e));
   on(canvas, "keydown", input.keyDown);
   on(canvas, "keyup", input.keyUp);
   on(canvas, "pointerdown", (e) => {
@@ -2098,6 +2349,10 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     },
     get running() {
       return loop.running;
+    },
+    /** The dynamic-resolution controller, or null when the game draws at 1. */
+    get controller() {
+      return loop.controller;
     },
     /** Asks for a frame, as `requestRedraw()` does from inside the module. */
     request: () => loop.request(),
