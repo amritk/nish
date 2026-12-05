@@ -14,8 +14,8 @@ import { gfxReadInput } from "nish/gfx/input"
 import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
 import { argv } from "nish:process"
 import { addAtlas, drawInto, SIZE, step } from "../sprites-game.ts"
+import { demoArgs, demoReport } from "./cli.ts"
 import {
-  demoArgs,
   demoFrame,
   demoFrameEnd,
   demoFrames,
@@ -24,7 +24,6 @@ import {
   demoHud,
   demoInput,
   demoOffscreen,
-  demoReport,
   demoStart,
   demoTime,
   demoVsync,

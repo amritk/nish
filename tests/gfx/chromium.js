@@ -7,7 +7,8 @@
 // another binary. The page is served from http://127.0.0.1, a secure
 // context, which WebGPU requires.
 //
-// `readCanvas` is the export later stages import. Run as a script,
+// `readCanvas` is the export later stages import; `inChromium` opens any
+// served page, as tests/gfx-demos/check.mjs does the demos gallery. Run as a script,
 // `node tests/gfx/chromium.js <dir> [entry [--after name] | --gfx [--frames N] [--after name]]` prints its answer as JSON, so a
 // synchronous check in tests/gfx/checks/ can spawn it.
 import fs from "node:fs"
@@ -160,7 +161,7 @@ window.__done = (async () => {
  * The stand-in also takes the listener and focus calls `startGfx` makes, and
  * the page has no `ResizeObserver`, which observes only a real element.
  */
-const gfxPageOf = (frames, after) => `<!doctype html>
+const gfxPageOf = (frames, after, frameMs) => `<!doctype html>
 <meta charset="utf-8">
 <script type="module">
 import { startGfx } from "/runtime/page-gfx.mjs";
@@ -180,7 +181,7 @@ window.__done = (async () => {
   }
   const errors = [];
   game.device.addEventListener("uncapturederror", (e) => errors.push(String(e.error.message)));
-  const deadline = performance.now() + 20000 + ${frames} * 50;
+  const deadline = performance.now() + 20000 + ${frames} * ${frameMs};
   while (game.stats.frames < ${frames} && game.running && performance.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
@@ -195,35 +196,49 @@ window.__done = (async () => {
 </script>
 `
 
-/** Serves the page, `runtime/` and the files of `dir` on 127.0.0.1; answers the server and its origin. */
-const serve = async (dir, html) => {
+/**
+ * Serves `route` on 127.0.0.1: `route(pathname)` answers `{ html }`, `{ file }`
+ * or null (a 404). Answers the server, its origin and `requested`, every
+ * pathname asked for, in order.
+ */
+const serve = async (route) => {
+  const requested = []
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, "http://127.0.0.1")
-    let file = null
-    if (url.pathname === "/" || url.pathname === "/index.html") {
+    requested.push(url.pathname)
+    const found = route(url.pathname)
+    if (found?.html !== undefined) {
       res.writeHead(200, { "content-type": "text/html" })
-      res.end(html)
+      res.end(found.html)
       return
     }
-    const name = path.basename(url.pathname)
-    if (url.pathname === `/runtime/${name}`) {
-      file = path.join(ROOT, "runtime", name)
-    }
-    if (url.pathname === `/app/${name}`) {
-      file = path.join(dir, name)
-    }
-    if (file === null || !fs.existsSync(file)) {
+    if (!found?.file || !fs.existsSync(found.file) || !fs.statSync(found.file).isFile()) {
       res.writeHead(404)
       res.end()
       return
     }
     res.writeHead(200, {
-      "content-type": TYPES[path.extname(file)] ?? "application/octet-stream",
+      "content-type": TYPES[path.extname(found.file)] ?? "application/octet-stream",
     })
-    res.end(fs.readFileSync(file))
+    res.end(fs.readFileSync(found.file))
   })
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve))
-  return { server, origin: `http://127.0.0.1:${server.address().port}` }
+  return { server, origin: `http://127.0.0.1:${server.address().port}`, requested }
+}
+
+/** The route of readCanvas's pages: `html` at /, `runtime/` at /runtime/ and `dir` at /app/. */
+const appRoute = (dir, html) => (pathname) => {
+  if (pathname === "/" || pathname === "/index.html") {
+    return { html }
+  }
+  const name = path.basename(pathname)
+  if (pathname === `/runtime/${name}`) {
+    return { file: path.join(ROOT, "runtime", name) }
+  }
+  if (pathname === `/app/${name}`) {
+    return { file: path.join(dir, name) }
+  }
+  return null
 }
 
 /** A DevTools connection: `send(method, params, sessionId)` answers the result, `once(event)` the next event of that name. */
@@ -269,26 +284,21 @@ const connect = async (url) => {
 }
 
 /**
- * Runs `dir/main.wasm` (over the loader `dir/main.mjs` that `nish
- * --emit-dts` wrote) on a `side` x `side` canvas in headless Chromium, calls
- * `entry` through runtime/page-gpu.mjs's `runGpu`, and reads the frame
- * back; with `after`, `runGpu` calls that export once every read it started
- * has landed and `answered` is its answer. Answers `{ result, answered, adapter, label, format, width, height, pixels, errors }`
- * (pixels as RGBA bytes, row by row), `{ skip }` when no Chromium is
- * installed, or `{ error }`. With `page` "gfx" it starts the module as a
- * `nish/gfx` game through runtime/page-gfx.mjs instead, waits for `frames`
- * frames, calls `after` when it is not null, and answers `{ adapter,
- * running, stats, settings, format, width, height, pixels, answered,
- * errors, failures }`, or `{ adapter: false }`.
+ * Opens `at` (default "/") of `route`, served on 127.0.0.1 (see `serve`),
+ * in headless Chromium, with WEBGPU_FLAGS, or with `navigator.gpu` taken
+ * away before the page's scripts run when `webgpu` is false (a Chromium that
+ * ships WebGPU on, as macOS's does, answers an adapter without the flags, and
+ * no launch flag hides the API), and evaluates `expression` once the page has loaded, awaiting the promise it
+ * gives. Answers `{ value, requested }` (the expression's value and every
+ * pathname the page asked for), `{ skip }` when no Chromium is installed, or
+ * `{ error }`.
  */
-export const readCanvas = async ({
-  dir,
-  entry = "run",
-  after = null,
-  side = 32,
-  page = "gpu",
-  frames = 3,
-  timeoutMs = 60000 + frames * 50,
+export const inChromium = async ({
+  route,
+  expression,
+  at = "/",
+  webgpu = true,
+  timeoutMs = 60000,
   chromium = findChromium(),
 }) => {
   if (chromium === null) {
@@ -297,10 +307,7 @@ export const readCanvas = async ({
     }
   }
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "nish-chromium-"))
-  const { server, origin } = await serve(
-    dir,
-    page === "gfx" ? gfxPageOf(frames, after) : pageOf(entry, side, after)
-  )
+  const { server, origin, requested } = await serve(route)
   const browser = spawn(
     chromium,
     [
@@ -310,7 +317,7 @@ export const readCanvas = async ({
       "--no-default-browser-check",
       `--user-data-dir=${profile}`,
       "--remote-debugging-port=0",
-      ...WEBGPU_FLAGS,
+      ...(webgpu ? WEBGPU_FLAGS : []),
       "about:blank",
     ],
     // Its own process group, so the helpers it forks die with it.
@@ -345,13 +352,23 @@ export const readCanvas = async ({
           flatten: true,
         })
         await cdp.send("Page.enable", {}, sessionId)
+        if (!webgpu) {
+          await cdp.send(
+            "Page.addScriptToEvaluateOnNewDocument",
+            {
+              source:
+                'Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined, configurable: true })',
+            },
+            sessionId
+          )
+        }
         const loaded = cdp.once("Page.loadEventFired")
-        await cdp.send("Page.navigate", { url: `${origin}/` }, sessionId)
+        await cdp.send("Page.navigate", { url: `${origin}${at}` }, sessionId)
         await loaded
         const answer = await cdp.send(
           "Runtime.evaluate",
           {
-            expression: "window.__done",
+            expression,
             awaitPromise: true,
             returnByValue: true,
           },
@@ -360,7 +377,7 @@ export const readCanvas = async ({
         if (answer.exceptionDetails) {
           return { error: JSON.stringify(answer.exceptionDetails) }
         }
-        return answer.result.value ?? { error: "the page set no answer" }
+        return { value: answer.result.value, requested }
       } finally {
         cdp.close()
       }
@@ -394,6 +411,41 @@ export const readCanvas = async ({
       // The directory stays in os.tmpdir().
     }
   }
+}
+
+/**
+ * Runs `dir/main.wasm` (over the loader `dir/main.mjs` that `nish
+ * --emit-dts` wrote) on a `side` x `side` canvas in headless Chromium, calls
+ * `entry` through runtime/page-gpu.mjs's `runGpu`, and reads the frame
+ * back; with `after`, `runGpu` calls that export once every read it started
+ * has landed and `answered` is its answer. Answers `{ result, answered, adapter, label, format, width, height, pixels, errors }`
+ * (pixels as RGBA bytes, row by row), `{ skip }` when no Chromium is
+ * installed, or `{ error }`. With `page` "gfx" it starts the module as a
+ * `nish/gfx` game through runtime/page-gfx.mjs instead, waits for `frames`
+ * frames, calls `after` when it is not null, and answers `{ adapter,
+ * running, stats, settings, format, width, height, pixels, answered,
+ * errors, failures }`, or `{ adapter: false }`. A frame may take `frameMs`
+ * before the page stops waiting for the next.
+ */
+export const readCanvas = async ({
+  dir,
+  entry = "run",
+  after = null,
+  side = 32,
+  page = "gpu",
+  frames = 3,
+  frameMs = 50,
+  timeoutMs = 60000 + frames * frameMs,
+  chromium = findChromium(),
+}) => {
+  const html = page === "gfx" ? gfxPageOf(frames, after, frameMs) : pageOf(entry, side, after)
+  const answer = await inChromium({
+    route: appRoute(dir, html),
+    expression: "window.__done",
+    timeoutMs,
+    chromium,
+  })
+  return "value" in answer ? (answer.value ?? { error: "the page set no answer" }) : answer
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -365,7 +365,7 @@ const UNGUARDED = {
     "!(at >= 1.0 && at <= 100000.0 && Math.floor(at) === at && times > 1.0 && times <= 16.0)",
     "at < -1.0",
   ],
-  needs: ["if (!(STATE[FRAME_COST] > 0.0 || STATE[FRAME_MS] > 0.0)) {", "if (STATE[FRAME_COST] < -1.0) {"],
+  needs: ["if (!particlesSynthetic()) {", 'if (riseText === "-") {'],
   valueless: ['if (bare !== "") {', 'if (bare === "-") {'],
 }
 // The refused runs' frames under UNGUARDED, offscreen and few.
@@ -715,7 +715,7 @@ const demoChecks = ({ check, skip, shown, nish, root, buildDir, prefix }) => {
   )
 
   const clearDir = path.join(buildDir, "particles-no-clear")
-  const clearApplied = mutateDemos(root, clearDir, "particles.ts", [NO_CLEAR])
+  const clearApplied = mutateDemos(root, clearDir, "particles-run.ts", [NO_CLEAR])
   const clearExe = path.join(buildDir, "particles-no-clear-exe")
   const clearBuilt = clearApplied
     ? link(nish, root, prefix, path.join(clearDir, "particles.ts"), clearExe)
@@ -728,7 +728,7 @@ const demoChecks = ({ check, skip, shown, nish, root, buildDir, prefix }) => {
       ran?.status === 0 && want !== null && gridDifference(want, gridOfRun(ran), GRID_TOLERANCE) !== null,
       clearApplied
         ? shown(ran ?? clearBuilt)
-        : "the clear dispatch's text is not in particles.ts exactly once"
+        : "the clear dispatch's text is not in particles-run.ts exactly once"
     )
   }
 
@@ -771,7 +771,7 @@ const demoChecks = ({ check, skip, shown, nish, root, buildDir, prefix }) => {
   )
 
   const allocDir = path.join(buildDir, "particles-alloc")
-  const allocApplied = mutateDemos(root, allocDir, "particles.ts", [SINK, FRAME_ALLOC])
+  const allocApplied = mutateDemos(root, allocDir, "particles-run.ts", [SINK, FRAME_ALLOC])
   const allocExe = path.join(buildDir, "particles-alloc-exe")
   const allocBuilt = allocApplied
     ? link(nish, root, prefix, path.join(allocDir, "particles.ts"), allocExe)
@@ -796,11 +796,11 @@ const demoChecks = ({ check, skip, shown, nish, root, buildDir, prefix }) => {
     allocBench !== null && allocBench.drawArenaBytes > DRAW_ARENA_BYTES,
     allocApplied
       ? shown(allocRan ?? allocBuilt)
-      : "the frame mutation's text is not in particles.ts exactly once"
+      : "the frame mutation's text is not in particles-run.ts exactly once"
   )
 
   const walkDir = path.join(buildDir, "particles-walk")
-  const walkApplied = mutateDemos(root, walkDir, "particles.ts", [CPU_WALK])
+  const walkApplied = mutateDemos(root, walkDir, "particles-run.ts", [CPU_WALK])
   const walkExe = path.join(buildDir, "particles-walk-exe")
   const walkBuilt = walkApplied ? link(nish, root, prefix, path.join(walkDir, "particles.ts"), walkExe) : null
   const walkRuns = walkBuilt?.status === 0 ? flatRuns(walkExe) : null
@@ -873,11 +873,11 @@ const stepChecks = ({ check, shown, nish, root, buildDir, prefix, exe }) => {
     ["holds a drop up to twice its frame", AUTO_ENDLESS, 7, "particles-endless-steps"],
   ]) {
     const mutantDir = path.join(buildDir, dir)
-    const applied = mutateDemos(root, mutantDir, "particles.ts", [edit])
+    const applied = mutateDemos(root, mutantDir, "particles-run.ts", [edit])
     const mutantExe = path.join(buildDir, `${dir}-exe`)
     const built = applied ? link(nish, root, prefix, path.join(mutantDir, "particles.ts"), mutantExe) : null
     const runs = built?.status === 0 ? stepRuns(mutantExe, [step]) : null
-    let detail = "the mutation's text is not in particles.ts exactly once"
+    let detail = "the mutation's text is not in particles-run.ts exactly once"
     if (applied) {
       detail = runs ? runs.map((r) => r.line ?? shown(r.ran)).join("\n") : shown(built)
     }
@@ -931,7 +931,7 @@ const autoChecks = ({ check, shown, nish, root, buildDir, prefix, exe }) => {
     )
   }
   const stillDir = path.join(buildDir, "particles-still")
-  const stillApplied = mutateDemos(root, stillDir, "particles.ts", [AUTO_STILL])
+  const stillApplied = mutateDemos(root, stillDir, "particles-run.ts", [AUTO_STILL])
   const stillExe = path.join(buildDir, "particles-still-exe")
   const stillBuilt = stillApplied
     ? link(nish, root, prefix, path.join(stillDir, "particles.ts"), stillExe)
@@ -969,7 +969,7 @@ const autoChecks = ({ check, shown, nish, root, buildDir, prefix, exe }) => {
 /** Why a particles.ts mutant's check failed: its edit not applied, its build (through `shown`), or its runs' --bench lines. */
 const walkDetail = (applied, runs, built, shown) => {
   if (!applied) {
-    return "the mutation's text is not in particles.ts exactly once"
+    return "the mutation's text is not in particles-run.ts exactly once"
   }
   if (!runs) {
     return shown(built)

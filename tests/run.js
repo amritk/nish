@@ -1944,6 +1944,7 @@ const DEALT_SECTIONS = {
     selected: selects("nl9018", "unbounded_pass"),
   },
   breakWeb: { name: "the docs hero terminal's game: its build, page and trigger", selected: selects("break-web") },
+  gfxDemos: { name: "the gfx demos gallery: its build, sizes, frames and page", selected: selects("gfx-demos") },
   differential: { name: "the WP13 differential section", selected: selects("differential") },
   p256Seams: { name: "the p256 seam programs and the generated tables", selected: true, tail: true },
   netStartup: { name: "the net servers' startup links", selected: true, tail: true },
@@ -16278,6 +16279,48 @@ if (dealtHere("breakWeb")) {
   }
 }
 
+// ---- gfx-demos: the gfx demos gallery (docs/wp89-gfx.md §20) ---------------------
+// examples/gfx/demos/build.mjs builds docs/site/demos, which is committed.
+// tests/gfx-demos/check.mjs runs its --check and a tampered twin, checks that
+// the manifest and each card state the size the build printed, runs each
+// demo's module 120 frames in headless Chromium through nish/page/gfx and
+// reads a frame that must not be blank, starts a demo from the page's own
+// card, and loads the page with no WebGPU, printing a line per check and one
+// `skip` line for each part a missing Chromium or adapter leaves unrun.
+if (dealtHere("gfxDemos")) {
+  const res = spawnSync(process.execPath, [path.join(root, "tests", "gfx-demos", "check.mjs"), NISH], {
+    cwd: root,
+    encoding: "utf8",
+  })
+  // The count is pinned, as break-web's is: a check that goes missing is
+  // caught. A skip leaves the browser's checks unrun; the fourteen before them
+  // never need one.
+  const GFX_DEMOS_CHECKS = 28
+  const GFX_DEMOS_CHECKS_NO_BROWSER = 14
+  const lines = res.stdout.split("\n")
+  const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
+  const skips = lines.filter((line) => line.startsWith("skip "))
+  const counted = lines.find((line) => line.startsWith("checks: "))
+  for (const line of skips) {
+    skip(line.slice("skip ".length))
+  }
+  check(
+    "gfx-demos: the checks ran to the end",
+    res.status === 0 &&
+      counted === `checks: ${results.length}` &&
+      (skips.length === 0
+        ? results.length === GFX_DEMOS_CHECKS
+        : results.length >= GFX_DEMOS_CHECKS_NO_BROWSER && results.length < GFX_DEMOS_CHECKS),
+    shown(res)
+  )
+  for (const line of results) {
+    const ok = line.startsWith("ok ")
+    const rest = ok ? line.slice(3) : line.slice(7)
+    const tab = rest.indexOf("\t")
+    check(`gfx-demos: ${(tab < 0 ? rest : rest.slice(0, tab)).replace(/^gfx-demos: /, "")}`, ok, tab < 0 ? "" : rest.slice(tab + 1))
+  }
+}
+
 // ---- WP13: differential -------------------------------------------------------------
 // Every whole program in tests/cases and tests/differential/corpus is compiled by the
 // compiler under test, linked, and run natively, and its JavaScript -- the frozen
@@ -23505,6 +23548,36 @@ int main(void) {
   // is named for the profile, and inside the unfiltered pipeline block the filter ran
   // nothing and reported 0 failed.
   if (!only || "wasi".includes(only)) {
+    // web/modules.mjs reads the library a compile in the page needs before it
+    // starts, and the modules the checker binds with no import are a list it
+    // keeps by hand. Every `new ImportBinding(X_SPECIFIER, ...)` in src/ is such
+    // a binding (an import the source spelled passes a variable instead), so
+    // each one's module is in `IMPLICIT`, or is `nish/temporal`, which the file
+    // reads for a source that names `Temporal`. A site that passes some other
+    // constant fails this too, rather than slipping past it.
+    {
+      const { IMPLICIT } = await import(pathToFileURL(path.join(root, "web/modules.mjs")).href)
+      const sources = fs
+        .readdirSync(path.join(root, "src"))
+        .filter((file) => file.endsWith(".ts"))
+        .map((file) => fs.readFileSync(path.join(root, "src", file), "utf8"))
+        .join("\n")
+      const constants = new Map(
+        [...sources.matchAll(/^export const ([A-Z_]+): string = "(nish\/[^"]+)"/gm)].map((m) => [m[1], m[2]])
+      )
+      const unread = [...sources.matchAll(/new ImportBinding\(\s*([A-Za-z_]+)\s*,/g)]
+        .map((m) => m[1])
+        .filter((arg) => arg !== "specifier")
+        .filter((arg) => {
+          const module = constants.get(arg)
+          return module === undefined || (module !== "nish/temporal" && !IMPLICIT.includes(module))
+        })
+      check(
+        "web: web/modules.mjs reads every library module the checker binds with no import",
+        unread.length === 0,
+        `not read for every program: ${unread.join(", ")}`
+      )
+    }
     if (WASI_SYSROOT && has("wasm-ld")) {
       // Compiled here rather than read from section A, which a filter may not have run.
       const argvEchoLl = path.join(buildDir, "wasi_argv_echo.ll")
@@ -23558,6 +23631,43 @@ int main(void) {
           worker.status === 0 && String(worker.stdout) === fs.readFileSync(referenceLl, "utf8"),
           String(worker.stderr)
         )
+
+        // The library in the page: web/modules.mjs reads `std/` before the
+        // compile starts, `nish/json` and its imports for merge-patch, and for
+        // wordcount `nish/map` and the `nish/collections` that naming `Map`
+        // loads with no import. The target is named on both sides: an empty one
+        // is the machine the compiler runs on, which under WASI is no x86 host
+        // (`dispatchesRounding` in src/emit-builtins.ts).
+        for (const name of ["merge-patch", "wordcount"]) {
+          const target = "x86_64-unknown-linux-gnu"
+          const referenceDir = path.join(buildDir, `web_${name}`)
+          fs.rmSync(referenceDir, { recursive: true, force: true })
+          execFileSync(NISH, withAllowPanics(NISH, [`examples/${name}.ts`, "--target", target, "-o", `${referenceDir}/`]), {
+            cwd: root,
+            stdio: "pipe",
+          })
+          const want = fs
+            .readdirSync(referenceDir)
+            .sort()
+            .map((file) => [file, fs.readFileSync(path.join(referenceDir, file), "utf8")])
+          const run = spawnSync("node", ["web/compile.mjs", compilerWasm, `examples/${name}.ts`, "--target", target], {
+            cwd: root,
+          })
+          // One module prints bare; several print each under a `; ---- out/<file> ----` line.
+          const parts = String(run.stdout).split(/^; ---- out\/(.*) ----\n/m)
+          const got =
+            parts.length === 1
+              ? [[want.length === 1 ? want[0][0] : "", parts[0]]]
+              : parts
+                  .slice(1)
+                  .reduce((pairs, part, i) => (i % 2 === 0 ? [...pairs, [part]] : (pairs.at(-1).push(part), pairs)), [])
+                  .sort((a, b) => (a[0] < b[0] ? -1 : 1))
+          check(
+            `web: nish.wasm with std/ read by web/modules.mjs emits the native compiler's IR for examples/${name}.ts, every module byte for byte`,
+            run.status === 0 && JSON.stringify(got) === JSON.stringify(want),
+            `${String(run.stderr)}\nnative wrote ${want.map(([file]) => file).join(", ")}; the worker ${got.map(([file]) => file).join(", ")}`
+          )
+        }
       }
     } else {
       skip(
@@ -49274,6 +49384,19 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
       "github.ref_type == 'tag' || github.head_ref == 'release/next' || github.ref == 'refs/heads/release/next'" &&
       /^ {4}uses: \.\/\.github\/workflows\/ci\.yml$/m.test(ciJob(releaseYml, "ci")),
     `runner job's if: ${runnerIf || "(none)"}`
+  )
+
+  // The job deals its corpus over its `shard:` list and `--check-runner`
+  // checks a deal of as many slices as it names, so that count is the list's
+  // length too, or the deal checked is not the deal run. The self-hosting
+  // section holds the list to the `--shard "$SHARD/<n>"` it runs.
+  const runnerJob = ciJob(ciYmlText, "runner")
+  const runnerList = /^\s+shard: \[([\d, ]+)\]$/m.exec(runnerJob)
+  const checked = /--check-runner build\/nish-runner (\d+) /.exec(runnerJob)
+  check(
+    "ci.yml: the `runner` job's --check-runner deals as many slices as its shard list",
+    runnerList !== null && checked !== null && Number(checked[1]) === runnerList[1].split(",").length,
+    `shard list: ${runnerList ? runnerList[1] : "(none)"}, --check-runner ${checked ? checked[1] : "(none)"}`
   )
 
   // interop.yml's `build`, which every interop job needs, skips the Release
