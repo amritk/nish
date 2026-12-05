@@ -560,10 +560,13 @@ allocates it again.
   on `NISHGFX_EVENT_DISPLAY_CHANGED`, SDL's
   `SDL_EVENT_WINDOW_DISPLAY_CHANGED`, sets `App.refreshHz` and hands it to
   the controller, which budgets against 60 Hz while it reads 0. The browser
-  twin leaves `refreshHz` at 0: its scale stays 1. No display here reports
+  twin leaves `refreshHz` at 0: as S9 shipped it, its scale stayed 1; S19
+  runs the page's own controller and hands the twin its scale (§20). No
+  display here reports
   a rate, so the nonzero path is untested (GFX-13 in
   `docs/security/gfx.md`).
-- **Input, deferred.** GPU time per frame where the adapter has
+- **Input, deferred** (as S9 shipped it; S19 times a page's frames by the
+  GPU's work through `onSubmittedWorkDone`, see §20). GPU time per frame where the adapter has
   `WGPUFeatureName_TimestampQuery` (`webgpu.h:650`; `"timestamp-query"` in
   the browser): a pair of timestamp writes at the scene pass's start and end,
   resolved into a buffer (`wgpuCommandEncoderResolveQuerySet`,
@@ -589,11 +592,29 @@ Those constants are this note's choices, not measurements. S9's test feeds
 the controller synthetic frame times (a load step up, then down) and asserts
 that `s` converges inside its bounds and changes at most once per hold.
 
-The wasm32 twin keeps `dynamicResolution` and its bounds as fields it never
-reads and holds `scale` at 1: the page draws at the canvas's size. That was
-the cheaper option against carrying an offscreen target and its upscale pass
-through the command transport (§5), and S9's checks pin that the twin reads
-none of the fields.
+**On a page, since S19.** S9 shipped the wasm32 twin holding `scale` at 1;
+S19 reverses that, by the owner's decision, so the gallery scales as the
+native demos do. The twin stores `dynamicResolution`, `minScale` and
+`maxScale` into GFX_APP with the other settings, and a frame draws at
+`frameScale()`, the scale the page wrote for it (1 without
+`dynamicResolution`). The page's controller is `ScaleController` in
+`runtime/page-gfx.mjs`, a port of `nish/gfx/scale`'s with the same constants
+and bounds; `createGfxLoop` asks it for each frame's scale, records the
+frame's passes against an offscreen target sized by it (the pass API's
+viewport, as natively), and hands `render` the active sides it upscales from.
+A frame's time is from its start until the queue's `onSubmittedWorkDone`
+settles, so the page's input is GPU time, which the native loop defers; the
+budget is 60 Hz's, as the page reads no display rate. The loop keeps at most
+`framesInFlight` frames unsettled, so a slow adapter is not handed a queue
+of frames drawn at a scale chosen before any was timed. S9's two wasm32 pins
+are replaced by three (`tests/gfx/checks/perf.js`): the twin reads
+`sceneResizes`, `presentMode` and `refreshHz` nowhere; it hands
+`dynamicResolution` and its bounds to the page and reads them nowhere else;
+and it draws at `frameScale()` under `dynamicResolution` and at 1 without
+it. `tests/gfx/checks/game.js` drives the page's loop with forced frame
+times, a slow run that lowers the scale and a fast one that raises it back,
+and a queue that never finishes, which the loop stops feeding at
+`framesInFlight`.
 
 ## 7. The budgets S9 pins
 
@@ -1598,6 +1619,164 @@ Open items:
   on the calling thread, so the frame takes about the cores' count times
   as long and the automatic scale settles lower.
 
+## 20. The gallery (S19)
+
+`examples/gfx/demos/build.mjs` builds the demos for the page into
+`docs/site/demos/`, which the docs site serves at
+[nishlang.com/demos/](https://nishlang.com/demos/). Each demo is compiled
+`--target wasm32 --deterministic` and linked `--profile wasm-host`, beside
+its generated loader; the page is `web/index.html` with a card per demo, and
+`web/gallery.mjs`, which starts the chosen demo full-window through
+`nish/page/gfx`'s `startGfx` with the HUD on. `manifest.json` records each
+module's size raw and gzipped and a hash of every
+input and served file, but not the compiler's version: the release bump
+moves the version without rebuilding the gallery, so a version in the
+manifest would fail `--check` on every release PR, and a check builds the
+gallery with a faked version and finds the same bytes. The toolchain is not
+recorded either: the modules are linked by `scripts/build.sh` with the
+clang and wasm-ld on `PATH`, and `--check` compares the bytes they write, so
+a toolchain that writes other bytes fails the check rather than being named
+in the manifest. The output is committed and generated; `--check`
+builds it again into a temporary directory and fails, naming each file that
+differs, is missing or is not one the build writes.
+
+**The page entries.** A native demo reads its flags through `cli.ts`, whose
+argv and printing do not link for `--profile wasm-host`, and `nish/page/gfx`
+calls a module's `start` and `draw` by name, which a native entry does not
+export. So each demo has a page entry, `web/<name>.ts`, that only wires the
+modules the native entry runs to those names. To share them, S19 moved the
+flag parsing out of `harness.ts` into `cli.ts`, the diorama's and the
+particles' hooks out of their entries into `diorama-run.ts` and
+`particles-run.ts`, and renamed `sprites-game.ts`'s `draw` to `drawFrame`, so
+that the page entry can export a `draw` of its own. The native output does
+not move: `node tests/run.js gfx` passes as before, the mutation checks
+retargeted to the files the code moved to.
+
+| Page | What it drops, against the native entry |
+| --- | --- |
+| raymarch | `--scale`, `--preset`, `--grid`, `--held`, `--drive` and the harness flags (`--size`, `--bench` and the rest, which no page entry reads); it draws at 960 by 540 with dynamic resolution down to a quarter, and at that floor steps the preset by frame time as well (below). Keys 1 to 4, a drag and a touch work as natively. |
+| diorama | `--view`, `--scale`, `--ranks`, `--grid`, `--held` and `--drive`; it draws at 960 by 540 with dynamic resolution down to a quarter. Space, the arrows, a drag and a tap work as natively. |
+| particles | the flags: the count is automatic, the mode attract and the draw the splat; M, D, `+` and `-` still change them. |
+| sprites | `--time`, which only tests fix the clock with. |
+| styles | `--style` and `--cycle`: it cycles the styles every 180 draws, and Tab steps by hand. |
+
+The gzip figures are node:zlib's at level 9. The manifest records a hash
+of each gzip stream, and where a module's bytes are the ones it records and
+only the local zlib's stream differs, the build keeps the recorded figure and
+says so; the check holds the figure exact where its zlib's stream is the
+recorded one and within 3% where it is not. No such zlib has been seen.
+
+**The link order is the modules' hashes.** nish names a `std/` module's `.ll`
+file after the module's absolute path, and that path is the checkout's
+(`home_runner_work_nish_nish_std_input.ll` on the Linux runner,
+`Users_runner_work_nish_nish_std_input.ll` on the macOS one). The `.ll`
+files' contents are the same on both, but the first build linked them in
+the order of their names, and the link order lays the module out: the
+macOS arm64 gfx job built every module the Linux size with other bytes,
+and smaller gzip figures (raymarch 48,236 B against 48,304 B). A Linux
+build from a `/Users/runner/work/nish/nish` checkout reproduced those
+figures exactly. `build.mjs` now links the `.ll` files in the order of
+their bytes' sha256, so the module is the same from any checkout path: a
+build from `/home/user/nish` and one from `/Users/runner/work/nish/nish`
+give byte-identical modules for all five demos.
+
+The sizes the build prints, under Linux Node 22's zlib at level 9:
+
+| Demo | wasm | gzipped |
+| --- | --- | --- |
+| raymarch | 119,942 B | 48,107 B |
+| diorama | 138,169 B | 53,298 B |
+| particles | 118,883 B | 47,087 B |
+| sprites | 73,809 B | 34,739 B |
+| styles | 101,362 B | 41,744 B |
+
+**The checks.** `node tests/run.js gfx-demos`, a dealt section, runs
+`tests/gfx-demos/check.mjs`. It checks:
+
+- that the committed build is current, and its twin, that a build with one
+  module byte changed and a stray file is refused naming both, and the
+  section and offset of the byte;
+- that no file in `docs/site/demos` holds the compiler's version, and that
+  `--check` with a compiler answering `--version` with another version
+  still finds the build current (it fails with the version back in the
+  manifest);
+- that the manifest and each card state the size `build.mjs` printed, and
+  its twin, that a card a byte off is found; and that a build whose module
+  is unchanged keeps a recorded gzip figure that only another zlib wrote;
+- that each demo's module runs 120 frames in headless Chromium through
+  `nish/page/gfx` with no device error, and that frame 120 is not blank:
+  at least 4 colours and a hundredth of its pixels lit, a test whose twins
+  refuse an all-black frame and a frame of one colour;
+- that the page's sprites card fetches only `sprites.wasm` and its loader,
+  runs it and draws a frame that is not blank, and that Escape ends it;
+- that with no WebGPU the page says so, disables every card, and a click
+  on a card enabled again fetches no module: the click reaches `run`'s
+  adapter guard, so the check fails with the guard deleted. No Chromium flag hides the API (macOS's Chromium
+  answers an adapter without the WebGPU flags), so that run removes
+  `navigator.gpu` before the page's scripts run.
+
+SwiftShader loses the device on a real canvas context in a container
+(`tests/gfx/chromium.js`), so the page check gives the page's canvases a
+context that presents into a texture it reads back; the rest is the served
+page's own code. Under SwiftShader the diorama's first frames at 960 by 540
+take about 2 s each; the controller drops to the 0.25 floor after its eight
+slow frames, and 120 frames end about 24 s after the start.
+
+**Left off: swarm and terrain.** Both run their simulation through
+`nish:parallel`, which `--profile wasm-host` does not link. The swarm's page
+build fails with `wasm-ld-18: error: /tmp/1-641af2.o: undefined symbol:
+nish_parallel_range`; the terrain's with undefined `nish_cross_begin`,
+`nish_cross_end`, `nish_cross_keep`, `nish_cross_adopt` and
+`nish_parallel_range`. The page says why they are not there.
+
+Open items:
+
+- **Dynamic resolution on a page, as S19 ships it.** The raymarch and the
+  diorama start at 960 by 540, the native entries' size, which is the scale-1
+  ceiling: the fixed 480 by 270 and 320 by 180 sizes are gone, and the
+  0.25 floor (240 by 135) has fewer pixels than either. The controller's
+  first frames are at the ceiling, so a CPU-only adapter draws about eight
+  slow frames before the first drop; starting at the floor and rising would
+  trade those for the rise to the ceiling on a real GPU: (1 − 0.25) / (1/16)
+  = 12 steps, each held 30 frames after the last move and then 60 frames
+  under budget (`SCALE_HOLD_FRAMES`, `SCALE_UNDER_FRAMES` in
+  `runtime/page-gfx.mjs`), so 12 × (30 + 60) = 1080 frames, 1080 / 60 =
+  18 s at 60 Hz. The raymarch
+  still steps its preset by frame time, but only at the floor: every 30
+  frames there it lowers the preset while the window's median frame misses
+  20.8 ms, and raises it, never past the last preset it lowered from, while
+  the median is under 10 ms. No check replays `tests/gfx/scale.ts`'s cases
+  against the page's `ScaleController`, so a drift between the two is read
+  only from the code (GFX-12). The page budgets against 60 Hz: it reads no
+  display rate.
+- **A frame's time includes no queue wait.** With two frames in flight, a
+  frame queued behind another is timed from that one's settle, not its own
+  start, so the controller reads each frame's own GPU work (the check "a
+  frame queued behind another is timed from that one's settle" in
+  `tests/gfx/checks/game.js`).
+- **A device that never settles holds the gate.** `startGfx` stops the game
+  and calls `onError` when `device.lost` resolves, but no check loses a
+  device under a running game (the handler is pinned by source), and a
+  device that neither loses nor settles its work holds the `workDone` gate
+  with no bound. Whether a browser settles a lost device's
+  `onSubmittedWorkDone` is unverified: GFX-21 in `docs/security/gfx.md`.
+- **The swarm and the terrain on a page** are a separate stage, which runs
+  their simulation on real wasm threads (shared memory and workers) rather
+  than linking `nish:parallel` for `--profile wasm-host`. §19's note that
+  `parallelMapInto` runs every band on the calling thread on a page holds
+  for the wasm32 twin's source, not for a page build.
+- **Two clicks while the adapter settles.** `run` takes its start token
+  before it awaits the adapter, so a second click is a later start and the
+  first returns without starting a game beside it. No check clicks twice
+  inside that wait, so this is read only from `web/gallery.mjs`.
+- **One lost adapter skips the rest.** The check runs the demos in order
+  and stops at the first answer with no adapter, so the demos after it are
+  skips, which the run's skip count shows, not passes.
+- **The gzip sizes are Node's.** `--check` compares the gzipped size the
+  build computes with `node:zlib`, so a Node whose zlib compresses
+  differently changes `manifest.json` and the cards and fails `--check`;
+  rebuild under the Node CI pins.
+
 ## Stages
 
 | Stage | What |
@@ -1622,3 +1801,4 @@ Open items:
 | S16 | `examples/gfx/demos/swarm.ts` and `swarm-sim.ts`: a hundred thousand boids stepped on every core with `nish:simd`, drawn as cut-outs through the riso chain, and `bench/gfx-swarm` against a C twin (§15). |
 | S17 | `examples/gfx/demos/terrain.ts` and `terrain-sim.ts`: a landscape rendered on the CPU a column band a thread, presented at the size the automatic scale allows through the pixel-art chain, and `bench/gfx-terrain` against a C twin (§19). |
 | S18 | `examples/gfx/demos/diorama.ts`: forty cut-out cards ranked back to front on the GPU and drawn instanced over a raymarched set, depth of field, and a one-second blend between a perspective orbit and an orthographic side view (§17). |
+| S19 | `examples/gfx/demos/build.mjs` and the gallery in `docs/site/demos/`: each demo that links for `--profile wasm-host` in the page, full-window through `nish/page/gfx`, with its size (§20). |

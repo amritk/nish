@@ -1,0 +1,126 @@
+<!doctype html>
+<!-- The gallery's template: examples/gfx/demos/build.mjs writes the cards and
+     their sizes into CARDS and serves the page as docs/site/demos/index.html. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nish gfx demos</title>
+<meta name="description" content="Nish programs on nish/gfx, compiled to WebAssembly and drawn with WebGPU in the page.">
+<link rel="icon" href="../favicon-32.png">
+<style>
+:root {
+  --bg: #0b0d12;
+  --card: #151924;
+  --edge: #262c3a;
+  --ink: #e8ebf2;
+  --dim: #98a0b3;
+  --accent: #7cc4ff;
+  --warn: #ffb86b;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: radial-gradient(1200px 600px at 20% -10%, #1b2340 0%, var(--bg) 60%) fixed, var(--bg);
+  color: var(--ink);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+main { max-width: 1080px; margin: 0 auto; padding: 48px 16px 64px; }
+header a { color: var(--dim); text-decoration: none; font-size: 14px; }
+header a:hover { color: var(--ink); }
+h1 { font-size: clamp(28px, 5vw, 44px); line-height: 1.1; margin: 16px 0 8px; letter-spacing: -0.02em; }
+.lede { color: var(--dim); max-width: 680px; margin: 0 0 32px; }
+code { font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; }
+#notice {
+  display: none;
+  border: 1px solid var(--warn);
+  border-radius: 10px;
+  padding: 12px 16px;
+  margin: 0 0 24px;
+  color: var(--warn);
+}
+body[data-state="no-webgpu"] #notice, body[data-state="error"] #notice { display: block; }
+.cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: linear-gradient(160deg, var(--hue, #2a3350) 0%, var(--card) 55%);
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  padding: 20px;
+  cursor: pointer;
+  transition: transform 120ms ease, border-color 120ms ease;
+}
+.card:hover, .card:focus-visible { transform: translateY(-2px); border-color: var(--accent); outline: none; }
+.card:disabled { cursor: not-allowed; opacity: 0.55; transform: none; }
+.card h2 { margin: 0; font-size: 20px; }
+.card p { margin: 0; color: var(--dim); font-size: 15px; flex: 1; }
+.size { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent); }
+.foot { color: var(--dim); font-size: 14px; margin-top: 32px; }
+#stage { position: fixed; inset: 0; background: #000; display: none; z-index: 10; }
+#stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+#close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 11;
+  font: 14px system-ui, sans-serif;
+  color: var(--ink);
+  background: rgba(11, 13, 18, 0.7);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+body[data-state="running"] #stage { display: block; }
+body[data-state="running"] { overflow: hidden; }
+</style>
+</head>
+<body data-state="idle">
+<main>
+<header><a href="https://nishlang.com/">← Nish</a></header>
+<h1>gfx demos</h1>
+<p class="lede">Each demo is a Nish program on <code>nish/gfx</code>, compiled to WebAssembly and drawn with
+WebGPU in this page by <code>nish/page/gfx</code>. The size on each card is the whole module, raw and gzipped.
+Pick one to run it full-window; Escape or Close ends it. The heads-up display shows the frame time, and
+<kbd>Tab</kbd> steps through the styles.</p>
+<p id="notice" role="status"></p>
+<div class="cards">
+<button class="card" type="button" data-demo="raymarch" style="--hue: #3a2a5c">
+<h2>Raymarch</h2>
+<p>A signed-distance scene marched per pixel in a fragment shader: soft shadows, ambient occlusion and fog. Keys 1 to 4 pick a preset; drag or touch to turn the view, which eases back when let go. Tab changes the style, and the resolution drops on its own when frames run slow.</p>
+<span class="size" data-raw="119942" data-gzip="48107">119,942 B · 48,107 B gzipped</span>
+</button>
+<button class="card" type="button" data-demo="diorama" style="--hue: #5c3a2a">
+<h2>Diorama</h2>
+<p>A paper theatre of layered cards, lit and blurred with depth of field, then inked by a post-processing chain. Space or a tap switches between the orbit and the side view; drag to turn the orbit, and in the side view the arrows (or a touch held at either side) walk the character. Tab changes the style. The resolution drops on its own when frames run slow.</p>
+<span class="size" data-raw="138169" data-gzip="53298">138,169 B · 53,298 B gzipped</span>
+</button>
+<button class="card" type="button" data-demo="particles" style="--hue: #1f4a5c">
+<h2>Particles</h2>
+<p>Tens of thousands of particles stepped on the CPU in Nish and drawn as one instanced batch, with trails and a palette that drifts.</p>
+<span class="size" data-raw="118883" data-gzip="47087">118,883 B · 47,087 B gzipped</span>
+</button>
+<button class="card" type="button" data-demo="sprites" style="--hue: #2a5c3a">
+<h2>Sprites</h2>
+<p>A small sprite game: an atlas, a camera and a fixed-step clock, the building blocks of nish/gfx/sprite.</p>
+<span class="size" data-raw="73809" data-gzip="34739">73,809 B · 34,739 B gzipped</span>
+</button>
+<button class="card" type="button" data-demo="styles" style="--hue: #5c2a4a">
+<h2>Styles</h2>
+<p>One scene through every post-processing style the demos share: CRT, ink, pixel, bloom and more. Tab steps through them.</p>
+<span class="size" data-raw="101362" data-gzip="41744">101,362 B · 41,744 B gzipped</span>
+</button>
+</div>
+<p class="foot">The swarm and terrain demos are not here: they run their simulation on worker threads
+(<code>nish:parallel</code>), which a WebAssembly build for the page does not link yet.</p>
+</main>
+<div id="stage"><button id="close" type="button">Close</button></div>
+<script type="module" src="gallery.mjs"></script>
+</body>
+</html>

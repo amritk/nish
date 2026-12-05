@@ -36,14 +36,14 @@ const TZDATA_LOWER: string = "abcdefghijklmnopqrstuvwxyz"
 
 /** `text` with ASCII capitals lowered, as the library folds a zone name. */
 const tzdataFold = (text: string): string => {
-  let out = ""
+  const parts: string[] = []
   let i = 0
   while (i < text.length) {
     const c = text.charCodeAt(i)
-    out = out + (c >= 65 && c <= 90 ? TZDATA_LOWER.substring(c - 65, c - 64) : text.substring(i, i + 1))
+    parts.push(c >= 65 && c <= 90 ? TZDATA_LOWER.substring(c - 65, c - 64) : text.substring(i, i + 1))
     i = i + 1
   }
-  return out
+  return parts.join("")
 }
 
 /** Whether `c` opens a span a zone name is quoted in: a string's quote or a `[` annotation. */
@@ -61,7 +61,7 @@ const tzdataCloses = (c: i32): boolean => c === 34 || c === 39 || c === 96 || c 
  */
 const tzdataSpans = (text: string, into: StringSet): void => {
   let i = 0
-  while (i < text.length) {
+  while (i >= 0 && i < text.length) {
     if (tzdataOpens(text.charCodeAt(i))) {
       let j = i + 1
       while (j < text.length && j - i - 1 <= TZDATA_LONGEST_NAME) {
@@ -143,14 +143,17 @@ export const tzdataTablesText = (
   const linkNames: string[] = []
   const linkTargets: string[] = []
   let start = 0
-  while (start < zones.length) {
+  while (start >= 0 && start < zones.length) {
     const newline = zones.indexOf("\n", start)
     const end = newline < 0 ? zones.length : newline
+    if (end < start || end > zones.length) {
+      break
+    }
     const line = zones.substring(start, end)
     start = end + 1
     const first = line.indexOf(" ")
     const second = first < 0 ? -1 : line.indexOf(" ", first + 1)
-    if (second < 0) {
+    if (line.startsWith("#") || first <= 0 || second <= first || second >= line.length) {
       continue // the header, or the empty last line
     }
     const kind = line.substring(0, first)
@@ -182,7 +185,7 @@ export const tzdataTablesText = (
     k = k + 1
   }
   k = 0
-  while (k < linkNames.length) {
+  while (k < linkNames.length && k < linkTargets.length) {
     if (!named || quoted.has(tzdataFold(linkNames[k]))) {
       tzdataKeep(tables, zoneBlobs, linkNames[k], zoneAt.get(linkTargets[k], -1))
     }

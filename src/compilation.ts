@@ -255,6 +255,7 @@ import {
   buildModeOf,
   buildsPageModule,
   buildsWasmModule,
+  hostDescribesExports,
   hostVisible,
   isFreestandingWasmBuild,
   isWasmBuild,
@@ -525,6 +526,14 @@ export class Compilation {
   facts: FactsTable | null
   /** WP48: every module's compact class names, shared (`CheckContext.compactNames`). */
   compactNames: StringSet
+  /**
+   * `--embed-tzdata=named`: the modules whose import of the embedded time
+   * zone database waits until the load has read every other module, since
+   * its tables hold only the zones their text names (`tzdataSettle`), and
+   * the specifier each waits on.
+   */
+  tzdataWaiting: ModuleUnit[]
+  tzdataWaitingSpecifiers: string[]
   /** How many diagnostics Phase 0 reported, over every module loaded so far. */
   validationErrors: i32
   /**
@@ -536,14 +545,6 @@ export class Compilation {
   dumpOnly: boolean
   /** Whether the root manifest's `nish.host` was refused (NL2694-NL2696), which ends the load at the entry. */
   hostRefused: boolean
-  /**
-   * `--embed-tzdata=named`: the modules whose import of the embedded time
-   * zone database waits until the load has read every other module, since
-   * its tables hold only the zones their text names (`tzdataSettle`), and
-   * the specifier each waits on.
-   */
-  tzdataWaiting: ModuleUnit[]
-  tzdataWaitingSpecifiers: string[]
   /** Whether a refusal has already named `--embed-tzdata`, which one build names once (`refuseHostTzdata`). */
   tzdataRefused: boolean
   /**
@@ -626,6 +627,8 @@ export class Compilation {
     this.opts = opts
     this.table = new TypeTable()
     this.table.json = opts.json
+    this.table.hostCallsAll = !opts.strictExports
+    this.table.hostCallsExports = hostDescribesExports(opts)
     this.sink = new DiagnosticSink()
     this.runtime = new RuntimeTable()
     this.modules = []
@@ -1644,6 +1647,32 @@ export class Compilation {
   }
 
   /**
+   * Marks the functions a build that describes its exports hands a host
+   * (`FunctionSig.described`): the root package's own, outside a host module,
+   * as `externalFunctions` in `src/interop-abi.ts` lists them, generic
+   * instances included. After every instantiation is drained and before
+   * anything asks a signature its `Result` ABI, so its callers, its body and
+   * every `declare` of it agree. The marking may name more than the listing
+   * (an `internal` or handle-naming function), which only keeps the pointer
+   * where nothing needed it; a std or dependency function is never marked, so
+   * its all-scalar `Result` crosses by value in a wasi, N-API or
+   * `--emit-header` build as in any other.
+   */
+  private markHostDescribed(): void {
+    for (const unit of this.modules) {
+      const program = unit.checker.program
+      if (unit.packageName !== ROOT_PACKAGE || program.source.host) {
+        continue
+      }
+      for (const sig of program.functions) {
+        if (sig.definedIn(program.source) && !sig.foreign()) {
+          sig.described = true
+        }
+      }
+    }
+  }
+
+  /**
    * Passes 1b and 2 over every module. Each phase runs to completion over
    * every module and then the errors are answered together: a broken signature
    * never reaches body checking and a broken body never reaches the emitter.
@@ -1768,6 +1797,10 @@ export class Compilation {
         }
       }
     }
+    // Once every instantiation is drained, so a generic function's or
+    // class's instance, which `externalFunctions` lists like any function,
+    // is marked too; nothing asks a `Result` ABI before the facts below.
+    this.markHostDescribed()
     // WP50 §5.1: every storage element again, now that every implementer is
     // known, so none that gained one after the fold is laid out as pointers.
     for (const unit of this.modules) {

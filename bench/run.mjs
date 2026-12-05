@@ -237,13 +237,24 @@ const MAP_MEASURES = [
 /** The key counts the map tables are timed at: inside the last-level cache, and well outside it. */
 const MAP_SIZES = ["65536", "1048576"]
 
-/** The compiler flags `bench/<name>.ts` is built with, from its `.args` sidecar. */
+/**
+ * Flags a counted program is built with beyond its `.args` sidecar.
+ * `std-temporal-format` names no time zone, so building it with
+ * `--embed-tzdata=named` embeds no zone and leaves its work as it was, while
+ * the instruction-coverage rule sees a counted program reach
+ * `std/temporal-tzdata-embedded.ts`; the other two temporal programs still
+ * reach the host's `std/temporal-tzdata.ts`.
+ */
+const EXTRA_ARGS = { "std-temporal-format": ["--embed-tzdata=named"] }
+
+/** The compiler flags `bench/<name>.ts` is built with, from its `.args` sidecar and `EXTRA_ARGS`. */
 const sourceArgs = (name) => {
   const file = path.join(benchDir, `${name}.args`)
+  const extra = EXTRA_ARGS[name] ?? []
   if (!fs.existsSync(file)) {
-    return []
+    return extra
   }
-  return fs.readFileSync(file, "utf8").trim().split(/\s+/).filter(Boolean)
+  return [...fs.readFileSync(file, "utf8").trim().split(/\s+/).filter(Boolean), ...extra]
 }
 
 // ---- Options ------------------------------------------------------------------------

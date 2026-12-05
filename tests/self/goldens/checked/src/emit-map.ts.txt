@@ -25,7 +25,6 @@ import MAP_NONE from "./program" -> const MAP_NONE
 import MAP_RESERVE from "./program" -> const MAP_RESERVE
 import StructInfo from "./program" -> struct StructInfo
 import packResultObject from "./emit-result" -> function @packResultObject
-import privateAbi from "./emit-result" -> function @privateAbi
 import unpackReturnedResult from "./emit-result" -> function @unpackReturnedResult
 import isMapOwner from "./generics" -> function @isMapOwner
 import Local from "./symbols" -> struct Local
@@ -612,46 +611,43 @@ function loadMaybeValue(emitter: Emitter, parts: MaybeParts): string -> @loadMay
 function callValueAt(emitter: Emitter, read: FunctionSig, operands: string): string -> @callValueAt
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitValue
-  calls: Emitter.llvmAbi FunctionSig.visibleOutside IRFunction.emitValue TypeTable.resultByValue nish_str_concat noEntryOperand privateAbi unpackReturnedResult
+  calls: Emitter.llvmAbi FunctionSig.resultAbi IRFunction.emitValue TypeTable.passesResultByValue nish_str_concat noEntryOperand unpackReturnedResult
   pointer emitter: size=432 writesThrough=false captured=false passedTo=Emitter.llvmAbi#0 noEntryOperand#0 unpackReturnedResult#0
-  pointer read: size=336 writesThrough=false captured=false passedTo=FunctionSig.visibleOutside#0 noEntryOperand#1
+  pointer read: size=336 writesThrough=false captured=false passedTo=FunctionSig.resultAbi#0 noEntryOperand#1
   stackSites=0 stackLocals=0
-  local +0:9 isPrivate: boolean (const)
-  callee +0:21 privateAbi -> @privateAbi
-  callee +0:46 FunctionSig.visibleOutside -> @FunctionSig.visibleOutside
+  local +0:9 abi: i32 (const)
+  callee +0:15 FunctionSig.resultAbi -> @FunctionSig.resultAbi
   local +1:9 value: string (const)
   callee +1:17 IRFunction.emitValue -> @IRFunction.emitValue
   callee +2:13 Emitter.llvmAbi -> @Emitter.llvmAbi
-  callee +2:87 noEntryOperand -> @noEntryOperand
-  callee +4:8 TypeTable.resultByValue -> @TypeTable.resultByValue
+  callee +2:81 noEntryOperand -> @noEntryOperand
+  callee +4:8 TypeTable.passesResultByValue -> @TypeTable.passesResultByValue
   callee +7:10 unpackReturnedResult -> @unpackReturnedResult
 function noEntryOperand(emitter: Emitter, read: FunctionSig): string -> @noEntryOperand [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.llvmAbi
-  calls: Emitter.llvmAbi FunctionSig.visibleOutside nish_panic_index nish_str_concat privateAbi
+  calls: Emitter.llvmAbi FunctionSig.resultAbi nish_panic_index nish_str_concat
   pointer emitter: size=432 writesThrough=false captured=false passedTo=Emitter.llvmAbi#0
-  pointer read: size=336 writesThrough=false captured=false passedTo=FunctionSig.visibleOutside#0
+  pointer read: size=336 writesThrough=false captured=false passedTo=FunctionSig.resultAbi#0
   stackSites=0 stackLocals=0
   local +0:9 type: i32 (const)
   callee +1:13 Emitter.llvmAbi -> @Emitter.llvmAbi
-  callee +1:35 privateAbi -> @privateAbi
-  callee +1:60 FunctionSig.visibleOutside -> @FunctionSig.visibleOutside
+  callee +1:35 FunctionSig.resultAbi -> @FunctionSig.resultAbi
 function valueOperand(emitter: Emitter, sig: FunctionSig, index: i32, value: string): string -> @valueOperand
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via packResultObject
   escaping: index value
-  calls: Emitter.llvmAbi FunctionSig.visibleOutside TypeTable.resultByValue nish_panic_index nish_str_concat packResultObject privateAbi
+  calls: Emitter.llvmAbi FunctionSig.resultAbi TypeTable.passesResultByValue nish_panic_index nish_str_concat packResultObject
   pointer emitter: size=432 writesThrough=false captured=false passedTo=packResultObject#0 Emitter.llvmAbi#0
-  pointer sig: size=336 writesThrough=false captured=false passedTo=FunctionSig.visibleOutside#0
+  pointer sig: size=336 writesThrough=false captured=false passedTo=FunctionSig.resultAbi#0
   stackSites=0 stackLocals=0
   local +0:9 type: i32 (const)
-  local +1:9 isPrivate: boolean (const)
-  callee +1:21 privateAbi -> @privateAbi
-  callee +1:46 FunctionSig.visibleOutside -> @FunctionSig.visibleOutside
+  local +1:9 abi: i32 (const)
+  callee +1:15 FunctionSig.resultAbi -> @FunctionSig.resultAbi
   local +2:9 passed: string (const)
-  callee +2:18 TypeTable.resultByValue -> @TypeTable.resultByValue
-  callee +2:54 packResultObject -> @packResultObject
-  callee +3:13 Emitter.llvmAbi -> @Emitter.llvmAbi
+  callee +2:18 TypeTable.passesResultByValue -> @TypeTable.passesResultByValue
+  callee +3:7 packResultObject -> @packResultObject
+  callee +5:13 Emitter.llvmAbi -> @Emitter.llvmAbi
 function emitMaybeLocal(emitter: Emitter, local: Local, decl: Node): void -> @emitMaybeLocal [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -1181,9 +1177,9 @@ function emitInsertAt(emitter: Emitter, probe: FusedProbe, value: string): void 
 function emitMapRoute(emitter: Emitter, sig: FunctionSig, values: string[]): string -> @emitMapRoute
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_exit
-  calls: Emitter.llvm FunctionSig.visibleOutside IRFunction.currentBlock IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock MaybeParts.constructor TypeTable.resultByValue emitInsertAt emitProbeCall internalErrorFor loadMaybeValue mapIntrinsicOf nish_exit nish_panic_index nish_str_concat privateAbi routeOwnerOf tableMethod unpackReturnedResult
+  calls: Emitter.llvm FunctionSig.resultAbi IRFunction.currentBlock IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock MaybeParts.constructor TypeTable.passesResultByValue emitInsertAt emitProbeCall internalErrorFor loadMaybeValue mapIntrinsicOf nish_exit nish_panic_index nish_str_concat routeOwnerOf tableMethod unpackReturnedResult
   pointer emitter: size=432 writesThrough=false captured=false passedTo=Emitter.llvm#0 tableMethod#0 Emitter.llvm#0 unpackReturnedResult#0 emitProbeCall#0 tableMethod#0 Emitter.llvm#0 loadMaybeValue#0 tableMethod#0 emitInsertAt#0
-  pointer sig: size=336 writesThrough=false captured=false passedTo=routeOwnerOf#1 mapIntrinsicOf#0 FunctionSig.visibleOutside#0
+  pointer sig: size=336 writesThrough=false captured=false passedTo=routeOwnerOf#1 mapIntrinsicOf#0 FunctionSig.resultAbi#0
   pointer values: size=0 writesThrough=true captured=false
   stackSites=1 stackLocals=0
   local +0:9 owner: StructInfo | null (const)
@@ -1199,10 +1195,9 @@ function emitMapRoute(emitter: Emitter, sig: FunctionSig, values: string[]): str
   callee +8:53 Emitter.llvm -> @Emitter.llvm
   callee +13:7 internalErrorFor -> @internalErrorFor
   local +18:7 fallback: string (let)
-  callee +19:7 TypeTable.resultByValue -> @TypeTable.resultByValue
-  local +20:11 isPrivate: boolean (const)
-  callee +20:23 privateAbi -> @privateAbi
-  callee +20:48 FunctionSig.visibleOutside -> @FunctionSig.visibleOutside
+  local +19:9 abi: i32 (const)
+  callee +19:15 FunctionSig.resultAbi -> @FunctionSig.resultAbi
+  callee +20:7 TypeTable.passesResultByValue -> @TypeTable.passesResultByValue
   callee +21:16 unpackReturnedResult -> @unpackReturnedResult
   local +23:9 kept: FusedProbe (const)
   callee +23:16 emitProbeCall -> @emitProbeCall

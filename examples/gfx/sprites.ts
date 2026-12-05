@@ -11,7 +11,16 @@
 // adapter answers.
 // smoke: skip links SDL3 and wgpu-native, which the examples job does not install; tests/gfx.js runs it
 import { App, runApp } from "nish/gfx"
-import { addAtlas, draw, SIZE, step } from "./sprites-game.ts"
+import { addAtlas, drawFrame, SIZE, step } from "./sprites-game.ts"
+
+/**
+ * Draws the frame: the export nish/page/gfx calls by name.
+ *
+ * @param alpha how far the frame lies past the last step
+ */
+export const draw = (alpha: f64): void => {
+  drawFrame(alpha)
+}
 
 /**
  * Starts the game: what `main` runs, and what nish/page/gfx calls in a page.

@@ -274,6 +274,241 @@ const loopChecks = (check) => {
   }
 }
 
+// GFX_APP's dynamic-resolution slots, as std/gfx.wasm32.ts numbers them.
+const APP_WIDTH = 7
+const APP_HEIGHT = 8
+const APP_DYNAMIC = 10
+const APP_MIN_SCALE = 11
+const APP_MAX_SCALE = 12
+const APP_SCALE = 13
+
+/**
+ * createGfxLoop's ScaleController over a fake module that asked for
+ * dynamic resolution: forced slow frames lower the scale and the active
+ * sides `render` gets, and a run of fast ones raises them back to 1. Each
+ * check fails with the controller taken out of the loop, which leaves the
+ * scale at 1.
+ */
+const scaleLoopChecks = (check) => {
+  const p = "gfx: nish/page/gfx's createGfxLoop with dynamicResolution"
+  const f = fakeGame()
+  const app = f.game.views().storage.GFX_APP
+  app[APP_WIDTH] = 960
+  app[APP_HEIGHT] = 540
+  app[APP_DYNAMIC] = 1
+  app[APP_MIN_SCALE] = 0.25
+  app[APP_MAX_SCALE] = 1
+  const storage = f.game.views().storage
+  storage.GFX_PASS_STATE = new Float64Array(32)
+  storage.GFX_PASS_BINDS = new Float64Array(16)
+  storage.GFX_PASS_PENDING = new Float64Array(256)
+  storage.GFX_PASS_COMMANDS = new Float64Array(0)
+  const sides = []
+  let ms = 100
+  const loop = createGfxLoop({
+    ...f,
+    hooks: true,
+    frameMs: () => ms,
+    render: (_s, _part, active) => sides.push(active),
+  })
+  let t = 0
+  const run = (frames) => {
+    for (let i = 0; i < frames; i++) {
+      f.tick(t)
+      t += STEP
+    }
+  }
+  run(300)
+  const slow = loop.controller?.scale ?? 1
+  const slowSide = sides.at(-1)
+  const slowApp = app[APP_SCALE]
+  check(
+    `${p}: 300 frames forced to 100 ms lower the scale below 1, and render's active sides follow it`,
+    slow < 1 &&
+      slow >= 0.25 &&
+      slowSide.width === Math.floor(960 * slow) &&
+      slowSide.height === Math.floor(540 * slow),
+    JSON.stringify({ slow, slowSide })
+  )
+  check(
+    `${p}: the slowed scale is the one the frame wrote to GFX_APP for frameScale()`,
+    slow < 1 && slowApp === slow,
+    JSON.stringify({ slow, slowApp })
+  )
+  ms = 1
+  run(1200)
+  const fast = loop.controller?.scale ?? 1
+  const fastSide = sides.at(-1)
+  check(
+    `${p}: 1200 frames forced to 1 ms then raise it back to 1 at the full 960x540`,
+    slow < 1 && fast === 1 && fastSide.width === 960 && fastSide.height === 540 && app[APP_SCALE] === 1,
+    JSON.stringify({ slow, fast, fastSide })
+  )
+  loop.stop()
+
+  // A queue that never finishes: the loop hands it framesInFlight frames and
+  // then waits, rather than piling frames on a GPU that has not drawn them.
+  const g = fakeGame()
+  let asked = 0
+  const held = createGfxLoop({
+    ...g,
+    workDone: () => {
+      asked++
+      return new Promise(() => undefined)
+    },
+  })
+  for (let i = 0; i < 10; i++) {
+    g.tick(i * STEP)
+  }
+  check(
+    "gfx: nish/page/gfx's createGfxLoop with workDone draws framesInFlight (2) frames on a queue that never finishes, then counts each later turn as a wait",
+    held.stats.frames === 2 && held.stats.waits === 8 && g.counts.draws === 2 && asked === 2,
+    JSON.stringify({ stats: held.stats, draws: g.counts.draws, asked })
+  )
+  held.stop()
+  workDoneChecks(check)
+}
+
+/** A fake module that asked for dynamic resolution, with the pass storage `hooks` reads. */
+const dynamicGame = () => {
+  const f = fakeGame()
+  const storage = f.game.views().storage
+  const app = storage.GFX_APP
+  app[APP_WIDTH] = 960
+  app[APP_HEIGHT] = 540
+  app[APP_DYNAMIC] = 1
+  app[APP_MIN_SCALE] = 0.25
+  app[APP_MAX_SCALE] = 1
+  storage.GFX_PASS_STATE = new Float64Array(32)
+  storage.GFX_PASS_BINDS = new Float64Array(16)
+  storage.GFX_PASS_PENDING = new Float64Array(256)
+  storage.GFX_PASS_COMMANDS = new Float64Array(0)
+  return { f, app }
+}
+
+/**
+ * A `workDone` whose settles the check runs, in order, with no microtask
+ * between: `settle(true)` resolves the oldest unsettled frame's work and
+ * `settle(false)` rejects it; with none unsettled, it does nothing.
+ */
+const heldWork = () => {
+  const pending = []
+  return {
+    pending,
+    workDone: () => ({
+      // biome-ignore lint/suspicious/noThenProperty: a thenable the loop settles on, as it would a promise.
+      then: (onDone, onFail) => pending.push([onDone, onFail]),
+    }),
+    settle: (ok) => {
+      // A turn that waited handed the GPU nothing to settle.
+      if (pending.length === 0) {
+        return
+      }
+      const [onDone, onFail] = pending.shift()
+      // As a promise does, a settle with no handler for it runs nothing.
+      const handler = ok ? onDone : onFail
+      if (typeof handler === "function") {
+        handler()
+      }
+    },
+  }
+}
+
+/**
+ * createGfxLoop's frames timed to `workDone`, over a fake clock: the scale
+ * follows the GPU's time rather than the CPU's, a rejection frees its slot,
+ * a frame queued behind another is charged from that one's settle, and
+ * startGfx hands the loop the queue's onSubmittedWorkDone and stops on a
+ * lost device.
+ */
+const workDoneChecks = (check) => {
+  const p = "gfx: nish/page/gfx's createGfxLoop with workDone"
+  {
+    // Each frame's CPU part takes no time on the clock; its work settles
+    // 100 ms later, past the 60 Hz budget.
+    const { f, app } = dynamicGame()
+    const w = heldWork()
+    let clock = 0
+    const loop = createGfxLoop({ ...f, hooks: true, workDone: w.workDone, now: () => clock })
+    for (let i = 0; i < 60; i++) {
+      f.tick(i * STEP)
+      clock += 100
+      w.settle(true)
+    }
+    const scale = loop.controller?.scale ?? 1
+    check(
+      `${p}: a timed controller lowers the scale below 1 when each frame's work settles 100 ms after its start on the clock`,
+      scale < 1 && scale >= 0.25 && app[APP_SCALE] === scale && loop.stats.frames === 60,
+      JSON.stringify({ scale, appScale: app[APP_SCALE], stats: loop.stats })
+    )
+    loop.stop()
+  }
+  {
+    // Two frames in flight from t = 0: the first settles at 10 ms and the
+    // second at 20 ms. The second was queued behind the first, so its time
+    // is 10 ms, not the 20 ms since its start.
+    const { f } = dynamicGame()
+    const w = heldWork()
+    let clock = 0
+    const loop = createGfxLoop({ ...f, hooks: true, workDone: w.workDone, now: () => clock })
+    f.tick(0)
+    f.tick(STEP)
+    clock = 10
+    w.settle(true)
+    clock = 20
+    w.settle(true)
+    const smoothed = loop.controller?.smoothedMs
+    check(
+      `${p}: a frame queued behind another is timed from that one's settle, so two 10 ms frames in flight read 10 ms, not 20`,
+      loop.stats.frames === 2 && smoothed === 10,
+      JSON.stringify({ smoothed, stats: loop.stats })
+    )
+    loop.stop()
+  }
+  {
+    const f = fakeGame()
+    const w = heldWork()
+    const loop = createGfxLoop({ ...f, workDone: w.workDone })
+    for (let i = 0; i < 10; i++) {
+      f.tick(i * STEP)
+      w.settle(false)
+    }
+    check(
+      `${p}: a workDone that rejects frees its frame's slot, so ten turns each draw a frame and none waits`,
+      loop.stats.frames === 10 && loop.stats.waits === 0 && f.counts.draws === 10 && w.pending.length === 0,
+      JSON.stringify({ stats: loop.stats, draws: f.counts.draws })
+    )
+    loop.stop()
+  }
+  const source = fs.readFileSync(
+    path.join(import.meta.dirname, "..", "..", "..", "runtime", "page-gfx.mjs"),
+    "utf8"
+  )
+  // startGfx's code with its line comments taken out, so a comment cannot
+  // satisfy a pin.
+  const start = source.slice(source.indexOf("export const startGfx")).replace(/^\s*\/\/.*$/gm, "")
+  const loopArg = /\bloop = createGfxLoop\(\{([\s\S]*?)\n {2}\}\);/.exec(start)?.[1] ?? ""
+  check(
+    "gfx: nish/page/gfx's startGfx hands its loop the device queue's onSubmittedWorkDone as workDone",
+    /\bworkDone: \(\) => device\.queue\.onSubmittedWorkDone\(\),/.test(loopArg),
+    "no `workDone: () => device.queue.onSubmittedWorkDone()` in startGfx's createGfxLoop({...})"
+  )
+  check(
+    "gfx: nish/page/gfx's startGfx stops the game and calls onError when the device is lost, unless it stopped first",
+    /Promise\.resolve\(device\.lost\)\s*\.then\(\(info\) => \{\s*if \(!stopped && info !== undefined\) \{\s*fail\(/.test(
+      start
+    ) && /const stop = \(\) => \{\s*if \(stopped\) \{\s*return;\s*\}\s*stopped = true;/.test(start),
+    "no device.lost handler calling fail() unless stopped, or a stop() that does not set and test `stopped`"
+  )
+  check(
+    "gfx: nish/page/gfx's startGfx reports an error through onError or the console even when stop() throws",
+    /const fail = \(e\) => \{\s*try \{\s*stop\(\);\s*\} finally \{\s*if \(typeof options\.onError === "function"\) \{\s*options\.onError\(e\);\s*\} else \{\s*console\.error\(e\);/.test(
+      start
+    ) && /\.catch\(\(e\) => console\.error\(e\)\);/.test(start),
+    "fail() does not report in a finally after stop(), or the device.lost handler swallows a throw"
+  )
+}
+
 /** runtime/page-gfx.d.ts against a page using its exports, and the package that ships it. */
 const typeChecks = ({ check, shown, root, buildDir }) => {
   const dir = path.join(buildDir, "page-gfx")
@@ -908,6 +1143,7 @@ export default (helpers) => {
   boundsChecks(helpers)
   pageBoundsChecks(helpers.check)
   loopChecks(helpers.check)
+  scaleLoopChecks(helpers.check)
   typeChecks(helpers)
   nativeChecks(helpers)
   browserChecks(helpers)

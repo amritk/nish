@@ -61,7 +61,7 @@ The display's refresh rate: the page reports none, so in the browser it is alway
 
 <scalar-card title="frame​Scale" icon="phosphor/regular/function" href="#framescale">
 
-The scale the last frame was drawn at: the page always draws at the canvas's size, so in the browser it is always 1, as `App.scale` is.
+The scale this frame is drawn at: under `dynamicResolution` the page draws the scene into the corner of its target that the scale sets and stretches that over the canvas, as the native loop does, so it falls below 1 while frames run slow.
 
 </scalar-card>
 
@@ -143,8 +143,8 @@ a scheduler whose first frame is due
 
 ### frameCpuMs
 
-The last frame's CPU time in milliseconds natively. The page does not
-time its frames, so in the browser it is always 0.
+The last frame's CPU time in milliseconds natively. The page times a
+frame by the GPU's work, not the CPU's, so in the browser it is always 0.
 
 ```ts
 const frameCpuMs: () => f64
@@ -188,8 +188,10 @@ const frameRefreshHz: () => f64
 
 ### frameScale
 
-The scale the last frame was drawn at: the page always draws at the
-canvas's size, so in the browser it is always 1, as `App.scale` is.
+The scale this frame is drawn at: under `dynamicResolution` the page
+draws the scene into the corner of its target that the scale sets and
+stretches that over the canvas, as the native loop does, so it falls
+below 1 while frames run slow. Without it the page draws at 1.
 
 ```ts
 const frameScale: () => f64
@@ -197,7 +199,7 @@ const frameScale: () => f64
 
 <scalar-field name="returns" type="f64">
 
-1
+the scale, above 0 and at most 1
 
 </scalar-field>
 
@@ -305,25 +307,25 @@ class App
 | `new App(draw: GfxFrameHook)` | A game of one hook, `draw`, with every setting at its default. |
 | `adapter: string` | The name of the GPU adapter: always "" in the browser, where the page names none. |
 | `draw: GfxFrameHook` | Called once a frame after the steps, with how far the frame lies past the last step, 0 to below 1. |
-| `dynamicResolution: boolean` | Natively, draw each frame at a scale its CPU time sets and stretch it over the window. The page ignores it: a browser build always draws at the canvas's size, and `scale` stays 1. |
+| `dynamicResolution: boolean` | Draw each frame at a scale its time sets and stretch it over the window. The page times a frame from its start to the GPU finishing its work, and scales only a game with a `scene` or `post` hook, whose scene it draws into a target of the app's size, the scale-1 ceiling. |
 | `fakeFrameMs: f64` | Above 0, the clock reads turn `n` as `n * fakeFrameMs` milliseconds instead of the real time: for tests. |
 | `frames: i32` | The loop's turns before it returns, 0 for no limit: for tests. Under `GFX_RUN_WAIT_EVENTS` a turn that waits counts; one a window resize holds back, drawing nothing, does not. |
 | `framesDrawn: i32` | The frames drawn so far. |
 | `framesInFlight: i32` | The frames the GPU may be drawing while the next is written, 1 to `GFX_MAX_FRAMES_IN_FLIGHT`: 2 by default. |
 | `fullscreen: boolean` | Whether the window fills its display. |
 | `height: i32` | The window's height in pixels: 540 by default. |
-| `maxScale: f64` | The highest scale dynamic resolution draws at natively: 1 by default. The page ignores it. |
+| `maxScale: f64` | The highest scale dynamic resolution draws at: 1 by default. |
 | `maxStepsPerFrame: i32` | The most steps one frame runs: 8 by default. |
-| `minScale: f64` | The lowest scale dynamic resolution draws at natively: 0.5 by default. The page ignores it. |
+| `minScale: f64` | The lowest scale dynamic resolution draws at: 0.5 by default. |
 | `mode: i32` | `GFX_RUN_CONTINUOUS`, the default, or `GFX_RUN_WAIT_EVENTS`. |
 | `offscreen: boolean` | Draw with no window, into a target read back into `pixels` after the last frame: for tests. |
 | `pixels: u8[]` | Offscreen, the last frame's RGBA bytes, `width * height * 4`, once `runApp` returns. |
 | `post: GfxFrameHook \| null` | Called once a frame after the sprite batch is drawn into the scene, with the step fraction, or never when null: it records the post passes that read the scene and names the target the window shows with `gfxPassPresent`. |
 | `presentMode: i32` | How the window presents natively, a `GFX_PRESENT_*` mode: always 0 in the browser, whose canvas presents itself. |
 | `refreshHz: f64` | The display's refresh rate, which dynamic resolution budgets against: 0 here, where the page reports none. |
-| `scale: f64` | The scale the last frame was drawn at: always 1 in the browser. |
+| `scale: f64` | The scale the last frame was drawn at, under `runFrame`; the page's frames answer `frameScale()`. |
 | `scene: GfxFrameHook \| null` | Called once a frame after `draw`, with the step fraction, or never when null: it records the game's own passes into the scene, which the sprite batch is then drawn over. |
-| `sceneResizes: i32` | The times dynamic resolution remade its target for a new window size: always 0 in the browser. |
+| `sceneResizes: i32` | The times dynamic resolution remade its target for a new window size: always 0 in the browser, whose target is made once at the app's size. |
 | `setup: GfxHook \| null` | Called once, after the GPU opens and before the first frame, or never when null: where a game declares its pass targets and shaders (`gfxTarget`, `gfxShader` in `nish/gfx/pass`). |
 | `step: GfxHook \| null` | Called `stepsPerSecond` times a second, or never when null. |
 | `stepsPerSecond: f64` | The fixed steps a second, 1 to 10000: 60 by default. |

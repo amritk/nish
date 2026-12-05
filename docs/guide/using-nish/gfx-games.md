@@ -25,6 +25,9 @@ is a whole game that uses the sprites, and
 runs a [`nish/page/game`](browser-games.md) game in a window with a frame of
 pixels.
 
+The [gfx demos gallery](https://nishlang.com/demos/) runs the `examples/gfx`
+demos in the browser, each with its WebAssembly size on its card.
+
 ## The loop
 
 A game is three hooks and an `App` that holds them. `step` runs at a fixed
@@ -426,27 +429,34 @@ picks.
 `frameCpuMs()` answers the last frame's CPU time in milliseconds, measured
 on the loop's thread from the turn's start through `update`, `draw` and the
 sprite upload. The GPU's own time is not in it, nor the wait for the
-display.
+display. It is native only: in a browser it answers 0.
 
 With `app.dynamicResolution = true` (false by default) each frame is drawn
 into a target smaller than the window and stretched over it, and the scale
 of each side moves between `app.minScale` (0.5) and `app.maxScale` (1) in
 sixteenths: frames that run over 85% of the refresh interval lower it, and
 frames with room raise it again, one step at a time; `app.scale` is the
-last frame's. The controller is `ScaleController` in `nish/gfx/scale`. It
-reads `frameCpuMs()`, so a scene the GPU is slow to fill while the CPU is
-quick keeps its scale. The refresh interval is the display's:
+last frame's. The controller is `ScaleController` in `nish/gfx/scale`.
+Natively it reads `frameCpuMs()`, so a scene the GPU is slow to fill while
+the CPU is quick keeps its scale. The refresh interval is the display's:
 `app.refreshHz` is its rate, read when the loop starts and again when the
 window moves to another display, or 0 where the display reports none, and
-then the controller budgets against 60 Hz. In a browser the scale stays 1
-and `app.refreshHz` is 0.
+then the controller budgets against 60 Hz. In a browser the page runs the
+same controller on the GPU's time instead: a frame's time runs until the GPU
+reports its work done, from the frame's start or, when it was queued behind
+another, from that one's end. The budget is 60 Hz's and `app.refreshHz` is
+0, and at most `framesInFlight` frames are drawing at once, so a slow adapter
+lowers the scale after its first few frames rather than queueing frames at
+full size.
 
 `bench/gfx-sprites` draws 10,000 sprites a frame and `bench/gfx-idle` times a
 waiting app; [`bench/README.md`](https://github.com/amritk/nish/blob/main/bench/README.md#games-nishgfx) has
 their figures.
 
 A hook holds no `App`, so the loop's status has getters a hook can call:
-`frameScale()` is `app.scale` (1 before the first frame),
+`frameScale()` is the scale this frame draws at, as `app.scale` is
+(natively 1 before the first frame; in a browser the page's scale under
+`dynamicResolution` and 1 without it),
 `framePresentMode()` is `app.presentMode`, `frameRefreshHz()` is
 `app.refreshHz`, `frameTimeMs()` is the milliseconds from the last frame's
 start to this one's on the loop's own clock (0 on the first frame, and never
@@ -454,8 +464,9 @@ clamped as the steps are), and `adapterName(out)` copies the GPU adapter's name 
 `u8[]`, cut to its length, and answers the bytes copied (0 before `runApp`
 opens the GPU). `stopApp()` ends the loop after the frame being drawn, which
 is presented first, and `runApp` then returns 0 as it does when the window
-closes. In a browser the getters answer 1, 0, 0 and 0, and `stopApp` does
-nothing: the page runs the loop.
+closes. In a browser `framePresentMode()`, `frameRefreshHz()` and
+`adapterName(out)` answer 0, `frameTimeMs()` is the page's own frame clock,
+and `stopApp` does nothing: the page runs the loop.
 
 ## Measuring a demo
 
@@ -781,6 +792,37 @@ their end and a frame leaves none behind; what does allocate is std's own:
 `gfxReadInput`'s events for a step, and the HUD's batch, at most 48 bytes a
 draw. `--ranks` paints each card one flat colour by the place the GPU
 ranking gave it, to see the order the cards draw in.
+
+### A sharp neon city
+
+`examples/gfx/demos/prism.ts` is a city of glass towers, each one hard-edged
+and outlined in neon, round a wireframe cube turning about a gem. One
+fragment shader traces the whole scene and lights it with hard shadows and
+up to two mirror bounces. Each tower is a box, so a ray walks the grid cells
+it crosses and meets each box in closed form instead of marching up to it:
+a view across the city costs little more than one into the open middle. It
+is drawn for sharpness: it renders at the window's full
+size, with no dynamic resolution, no depth of field and no style pass after
+it. Every edge line is as wide as one pixel's footprint at its distance, and
+preset 3, the default, supersamples each pixel 2 by 2. The camera circles the
+middle; a mouse drag or a touch turns the view, keys 1 to 4 pick a preset
+(trace steps, samples a pixel, reflection bounces), and Tab steps through
+the [style chain](#style-chains).
+
+It takes the same `--scale S`, `--preset N`, `--grid`, `--drive` and
+`--held` flags as `raymarch.ts`, but `--scale` turns dynamic resolution on,
+because it is off by default. `--style` is `none` by default.
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/prism.ts --link prism
+./prism --windowed --hud
+./prism --offscreen --size 320x180 --time 2 --frames 3 --grid
+```
+
+As in the other demos, every number a frame reads lives in
+`examples/gfx/demos/prism-scene.ts`'s typed arrays. The step, scene and post
+hooks therefore hold no arena bytes at their end, and a frame leaves none
+behind.
 
 ## In a browser
 

@@ -56,9 +56,9 @@
 // M`: the scale the run ended at, the least it drew at, in 64ths, and how
 // many times the automatic scale moved.
 //
-// On wasm32 there is no second thread: `parallelMapInto` runs every band on
-// the calling thread, so the frame takes about the cores' count times as
-// long and the automatic scale settles lower.
+// A wasm32 build with `--profile wasm-host` (a page) fails to link: that
+// profile does not link `nish:parallel` (docs/wp89-gfx.md §20). In the
+// wasm32 twin's source, `parallelMapInto` runs each band on the one thread.
 //
 //   NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/terrain.ts --link build/terrain --profile speed
 //   ./build/terrain --windowed
@@ -76,8 +76,8 @@ import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
 import { ACTION_PRESS, ACTION_RELEASE, EVENT_KEY, EVENT_MOUSE, KEY_CHAR, MOUSE_LEFT } from "nish/term"
 import { argv } from "nish:process"
 import { chainPost, chainSetup } from "./chain.ts"
+import { demoArgs, demoReport } from "./cli.ts"
 import {
-  demoArgs,
   demoDefaultStyle,
   demoFrame,
   demoFrameEnd,
@@ -87,7 +87,6 @@ import {
   demoHud,
   demoInput,
   demoOffscreen,
-  demoReport,
   demoStart,
   demoTime,
   demoVsync,
