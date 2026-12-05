@@ -10,7 +10,14 @@ import { App, runApp } from "nish/gfx"
 import { chainPost } from "../chain.ts"
 import { demoDefaultStyle, demoHeight, demoReset, demoStart, demoWidth } from "../harness.ts"
 import { hudSetup } from "../hud.ts"
-import { SCALE_START, terrainBegin, terrainFrame, terrainScale, terrainSetup, terrainTick } from "../terrain-run.ts"
+import {
+  SCALE_START,
+  terrainBegin,
+  terrainFrame,
+  terrainScale,
+  terrainSetup,
+  terrainTick,
+} from "../terrain-run.ts"
 import { TERRAIN_SIDE_MAX, terrainInit } from "../terrain-sim.ts"
 
 const WIDTH: i32 = 960

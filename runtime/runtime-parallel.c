@@ -37,7 +37,7 @@
 
 #ifdef NISH_WASM_THREADS
 /* The browser's threads (docs/wp89-gfx.md, section 21): Web Workers on one
- * shared memory, which the page's loader starts (runtime/page-threads.mjs).
+ * shared memory, which the page's loader starts (runtime/page-gfx.mjs).
  * A freestanding module has no libc, so the heap is runtime-wasm.c's. */
 #define NISH_PAR_WASM 1
 #define malloc(n) nish_wasm_malloc(n)

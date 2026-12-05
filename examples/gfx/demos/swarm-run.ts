@@ -328,7 +328,11 @@ export const swarmBegin = (count: i32, draw: boolean, one: boolean, scalar: bool
     return 1
   }
   CFG[CFG_TEXTURE] = toF64(texture)
-  swarmInit(count < 1 ? 1 : count > SWARM_MAX ? SWARM_MAX : count)
+  let start: i32 = count < 1 ? 1 : count
+  if (start > SWARM_MAX) {
+    start = SWARM_MAX
+  }
+  swarmInit(start)
   // `--no-draw` draws no boids, so it reports none drawn.
   const sample: i32 = swarmCount() < BODY_MAX ? swarmCount() : BODY_MAX
   CFG[CFG_DRAWN] = CFG[CFG_DRAW] !== 0.0 ? toF64(sample) : 0.0
@@ -349,6 +353,5 @@ export const swarmAdvance = (steps: f64): void => {
 }
 
 /** The line a run ends with: `swarm count N steps N hash H drawn D`. */
-export const swarmReport = (): string => {
-  return `swarm count ${swarmCount()} steps ${swarmSteps()} hash ${swarmHash()} drawn ${toI32(CFG[CFG_DRAWN])}`
-}
+export const swarmReport = (): string =>
+  `swarm count ${swarmCount()} steps ${swarmSteps()} hash ${swarmHash()} drawn ${toI32(CFG[CFG_DRAWN])}`

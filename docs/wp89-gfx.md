@@ -1615,9 +1615,12 @@ Open items:
   it. The bench renders 1080p, 1440p and 2160p into its own buffer, which
   is why its figures exclude the present. Lifting the cap is a change to
   `std/gfx/framebuffer.ts`, outside this stage.
-- **wasm32 has one thread.** On a page, `parallelMapInto` runs every band
-  on the calling thread, so the frame takes about the cores' count times
-  as long and the automatic scale settles lower.
+- **wasm32 had one thread.** On a page built without `--threads`,
+  `parallelMapInto` runs every band on the calling thread, so the frame
+  takes about the cores' count times as long and the automatic scale
+  settles lower. S19b closes this for the gallery: the terrain is built
+  `--threads` and runs its bands on a Web Worker pool on a cross-origin
+  isolated page, and on one thread only on a page that is not (§21).
 
 ## 20. The gallery (S19)
 
@@ -1727,7 +1730,8 @@ slow frames, and 120 frames end about 24 s after the start.
 build fails with `wasm-ld-18: error: /tmp/1-641af2.o: undefined symbol:
 nish_parallel_range`; the terrain's with undefined `nish_cross_begin`,
 `nish_cross_end`, `nish_cross_keep`, `nish_cross_adopt` and
-`nish_parallel_range`. The page says why they are not there.
+`nish_parallel_range`. The page says why they are not there. S19b links
+them on wasm threads (§21).
 
 Open items:
 
@@ -1760,11 +1764,10 @@ Open items:
   device that neither loses nor settles its work holds the `workDone` gate
   with no bound. Whether a browser settles a lost device's
   `onSubmittedWorkDone` is unverified: GFX-21 in `docs/security/gfx.md`.
-- **The swarm and the terrain on a page** are a separate stage, which runs
-  their simulation on real wasm threads (shared memory and workers) rather
-  than linking `nish:parallel` for `--profile wasm-host`. §19's note that
-  `parallelMapInto` runs every band on the calling thread on a page holds
-  for the wasm32 twin's source, not for a page build.
+- **The swarm and the terrain on a page.** Closed by S19b (§21): both are
+  in the gallery, built `--threads`, and run their simulation on a Web
+  Worker pool over a shared memory; a page that is not cross-origin
+  isolated runs them on one thread and its card says so.
 - **Two clicks while the adapter settles.** `run` takes its start token
   before it awaits the adapter, so a second click is a later start and the
   first returns without starting a game beside it. No check clicks twice
@@ -1789,158 +1792,159 @@ ruled out by the owner.
 
 ### The build
 
-`nish build --profile wasm-host --threads` (the flag the native profile
-already takes) changes the wasm arm of `scripts/build.sh`:
+`nish --threads --target wasm32` and `scripts/build.sh --profile wasm-host
+--threads` (the flag the native profile already takes) change the wasm arm
+of `scripts/build.sh`:
 
-- Every object compiles with `-matomics -mbulk-memory` and the `--threads`
-  defines (`-DNISH_THREADS=1 -ftls-model=initial-exec`), so `NISH_TLS`
-  variables are wasm TLS: one block per instance, laid out by `__tls_size`
-  and `__tls_align` and initialised by `__wasm_init_tls`.
-- The link adds `--shared-memory --import-memory --max-memory=<max>` and
-  exports `__stack_pointer`, `__wasm_init_tls`, `__tls_size`, `__tls_align`
-  and `__heap_base` beside the arena exports it exports today. The memory is
-  `env.memory`, created by the loader, never by the module. With a shared
-  memory, wasm-ld makes the data segments passive and runs them once, from
-  the first instance, behind an atomic flag (`__wasm_init_memory`), so a
-  worker's instantiation does not rewrite the main thread's data.
-- A shared memory must declare its maximum. A threaded build takes the
-  ceiling `memory_mib` gives, defaulting to 1 GiB: the browser reserves the
-  address range and commits only what `memory.grow` asks for.
+- Every object compiles with `-matomics -DNISH_WASM_THREADS` beside the
+  `--threads` defines (`-DNISH_THREADS=1 -ftls-model=initial-exec`), so
+  `NISH_TLS` variables are wasm TLS: one block per instance, laid out by
+  `__tls_size` and `__tls_align` and initialised by `__wasm_init_tls`.
+- The link adds `--shared-memory --import-memory --export-memory` and
+  exports `__stack_pointer`, `__wasm_init_tls`, `__tls_size`,
+  `__tls_align`, `nish_thread_block`, `nish_worker_run`,
+  `nish_worker_failed` and `nish_worker_pieces`. The memory is `env.memory`,
+  created by the loader, never by the module, and exported again so the
+  generated loader reads it as before. With a shared memory, wasm-ld makes
+  the data segments passive and runs them once, from the first instance,
+  behind an atomic flag (`__wasm_init_memory`), so a worker's instantiation
+  does not rewrite the main thread's data.
+- A shared memory must declare its maximum: `--memory <MiB>` when given,
+  else 1 GiB. The browser reserves the range and commits only what
+  `memory.grow` asks for.
 - `runtime-parallel.c` and `runtime-cross.c` are added when the IR names
-  `nish_parallel_range`, `nish_scope_*` or `nish_cross_*`, as the arm adds
-  the crypto and text runtimes today.
-- `wasm-opt` (`NISH_WASM_OPT=1`) gains `--enable-threads` and keeps the
-  target features of a threaded build.
+  `nish_parallel_range`, `nish_scope_*` or `nish_cross_*`. Without
+  `--threads` such IR is refused under any wasm profile, naming the flag,
+  rather than failing at the link. Under `--threads` the arm refuses a
+  program whose loader does not guard panics (a worker's panic is raised
+  through `nish.panic`) and one that links root storage (a root reset
+  empties one thread's arena while another allocates).
 
 The rolling freeze holds: `src/` uses nothing new. The compiler change is
-the flag reaching the wasm arm, the loader's two fixes below, and nothing in
-codegen: `nish:parallel` already lowers to `nish_parallel_range` with a
-function pointer and a context, and a function pointer is a table index
-every instance of the module agrees on.
+the loader's (`src/interop-wasm.ts`: a `TextDecoder` read copies out of a
+`SharedArrayBuffer` first, which it refuses a view of) and its `.d.ts`
+(`src/interop-dts.ts`), and nothing in codegen: `nish:parallel` already
+lowers to `nish_parallel_range` with a function pointer and a context, and
+a function pointer is a table index every instance of the module agrees on.
 
 ### What the runtime becomes without libc
 
-A new configuration, `NISH_PAR_WASM` (`NISH_THREADS && __wasm__ &&
-__wasm_atomics__`), beside `NISH_PAR_REAL` (pthreads) and the sequential
-one:
+A new configuration, `NISH_PAR_WASM` (`NISH_WASM_THREADS`), beside
+`NISH_PAR_REAL` (pthreads) and the sequential one:
 
-- **The queue.** The pthread pool's FIFO of `nish_job`s stays, guarded by a
-  spinlock on a shared word (`__c11_atomic` compare-exchange) instead of a
-  `pthread_mutex_t`. A worker with nothing to run parks with
-  `memory.atomic.wait32` on the queue's sequence word; a push bumps the word
-  and `memory.atomic.notify`s one waiter.
+- **The queue.** The pthread pool's FIFO of jobs stays, guarded by a
+  spinlock on a shared word instead of a `pthread_mutex_t`. A worker with
+  nothing to run parks with `memory.atomic.wait32` on the queue's sequence
+  word `nish_wq_seq`; a push bumps the word and `memory.atomic.notify`s the
+  waiters.
 - **The main thread never blocks.** A browser's main thread may not
-  `wait32` (it traps). The caller of `nish_parallel_range` runs piece 0 and
-  then claims pieces, as natively; at the join it spins on the region's
-  `pending` count, claiming pieces while any remain, so it waits only for
-  pieces already running on a worker. The bands are short (a frame's
-  simulation split eight ways a worker), so the spin is the frame's tail,
-  not an idle loop.
-- **`nish_cpu_count`** is one plus the workers that have registered, so a
-  page with no workers splits nothing and runs every band on the calling
-  thread, exactly the sequential configuration's answer.
-- **Scope spawn and join** run their tasks through the same queue, the
-  join spinning on the main thread as the range does. **Channels and
-  `nish_mutex_wait`** stay out of this configuration: a program that uses
-  them fails to link for `wasm-host`, naming the symbol, as the swarm did
-  before this stage. Neither demo uses them; a blocking receive on the main
-  thread would be a spin with no bound, which is a design question of its
-  own.
-- **Memory.** `runtime-wasm.c`'s arena is one bump region from
-  `__heap_base`, grown with `memory.grow`; threads need one arena each and
-  `runtime-cross.c` needs the native arena's chunk list and `malloc`/`free`.
-  Under `NISH_PAR_WASM`, `runtime-wasm.c` gets a page allocator: chunks of
-  at least 64 KiB, carved from a global high-water mark under a spinlock,
-  grown with `memory.grow` under the same lock, and returned to a locked
-  free list. Each thread's `nish_arena` (already `NISH_TLS`) is then a chunk
-  list over it, the native arena's layout (`nish_xchunk {next, cap}`), so
-  `runtime-cross.c` moves values between arenas unchanged. Its `malloc` and
-  `free` (the kept set, scope tasks) are a first-fit list on the same
-  allocator. A worker resets its arena between pieces and gives chunks past
-  the first back, as `runtime-parallel.c` does natively above 64 KiB.
-  `NISH_CROSS_LOCKED` takes the spinlock instead of a pthread mutex.
+  `wait32` (it throws). The caller of `nish_parallel_range` runs pieces as
+  natively and at the join spins until its pieces are done, claiming
+  queued ones while any remain, so it waits only for pieces already running
+  on a worker. The spin has no bound: a worker the page terminates
+  mid-piece hangs the frame (GFX-22, open).
+- **`nish_cpu_count`** is one plus the workers registered so far, and is
+  not cached, so a page with no workers splits nothing and runs every piece
+  on the calling thread, the sequential configuration's answer.
+- **Scope spawn and join** run their tasks through the same queue, the join
+  running them on the calling thread as it can. **`nish_mutex_wait`** and
+  the channels spin rather than wait, since the main thread may not.
+- **Memory.** Under `NISH_WASM_THREADS`, `runtime-wasm.c` replaces the one
+  bump chunk past `__heap_base` with `runtime.c`'s chunk list, each chunk
+  from a locked size-class heap (`nish_wasm_malloc`, `_calloc`, `_free`,
+  a 16-byte header) grown with `memory.grow` under the same spinlock, so
+  each thread's `nish_arena` (already `NISH_TLS`) is its own and
+  `runtime-cross.c` moves values between them unchanged.
 - **A grown memory.** `memory.grow` on a shared memory replaces
-  `memory.buffer` on every thread. The loader takes its typed-array views
-  through a getter that rebuilds them when the buffer changed, and copies
-  out of a `SharedArrayBuffer` before `TextDecoder` (which refuses shared
-  views): the generated loader's `panicText` and `stringOut`, and
-  `runtime/page-gfx.mjs`'s shader-text reads.
-- **Panics off the main thread.** A worker that panics posts the panic's
-  text to the page, sets a shared `nish_par_panicked` word and returns; the
-  main thread's spin reads the word and traps, so the page shows the
-  worker's panic, not a hang. A band that calls a host import (a GPU call
-  from a worker) reaches a stub that panics with "host call off the main
-  thread".
+  `memory.buffer`'s length on every thread; the generated loader already
+  re-reads `memory.buffer` after every module call.
+- **Panics off the main thread.** A worker's `nish_wasm_die` records the
+  first panic in `nish_wasm_failed` (0 none, 1 being written, 2 recorded,
+  3 a bare trap, set by `nish_worker_failed` when the worker's call threw)
+  and stops; the main thread's join reads the word and raises the panic
+  with `nish_wasm_replay` through `nish.panic`, so the page shows the
+  worker's panic, not a hang. A piece that reaches a host import (a GPU
+  call from a worker) throws "a worker reached a page import".
 
-The new exported names (`nish_worker_run`, `nish_thread_block`, the
-allocator's entry points) are reserved in `src/c-symbols.ts`; the
-`.text` of `runtime-parallel.c`, `runtime-cross.c` and the threaded
-`runtime-wasm.c` at `-Oz` for `wasm32` get ceilings in
-`tests/runtime-budgets.js` and rows in `docs/wp7-runtime.md`, measured.
+The new names are the runtime's own (`nish_` ones, which NL2202 reserves,
+and the linker's `__`-prefixed TLS and stack exports, which
+`src/c-symbols.ts` reserves by prefix); the `c-symbols` section now compiles
+the threaded wasm32 runtime and holds what it defines and leaves undefined to
+that list. The `CODE` section of `runtime-wasm.c`, `runtime-parallel.c` and
+`runtime-cross.c` compiled as build.sh compiles them for a threads page, at
+`-Oz`, has ceilings in `tests/runtime-budgets.js`
+(`WASM_THREADS_CODE_BUDGETS`) and rows in `docs/wp7-runtime.md`.
 
 ### The worker pool
 
-`runtime/page-threads.mjs`, used by the page loader of a threaded build:
+In `runtime/page-gfx.mjs` (`nish/page/gfx`), which every gallery demo loads
+through:
 
-1. The loader creates `new WebAssembly.Memory({initial, maximum, shared:
-   true})` and instantiates the module on the main thread as today.
-2. If `crossOriginIsolated` is true it spawns `min(hardwareConcurrency - 1,
-   15)` workers (`?threads=N` overrides, for the checks and the
-   measurement), each given the compiled `WebAssembly.Module` and the
-   memory by `postMessage`.
+1. `threadsOf` reads the module's `env.memory` import. A module that
+   imports none is single-threaded and loads as before. For a threaded one
+   on a cross-origin isolated page with `Worker`, the loader creates
+   `new WebAssembly.Memory({initial, maximum, shared: true})` and
+   instantiates the module on the main thread.
+2. It starts `hardwareConcurrency - 1` workers, capped at 64
+   (`NISH_PAR_MAX`); `options.workers` or the page's `?workers=N` overrides
+   the count, for the checks and the measurement.
 3. For each worker the main thread asks the runtime for a block
-   (`nish_thread_block`: a stack the size the link gives the main thread,
-   64 KiB, plus `__tls_size` aligned to `__tls_align`), so blocks come from
-   the page allocator and not from the main thread's arena.
-4. The worker instantiates the module with `env.memory` and stub host
-   imports, sets its own `__stack_pointer` global to the top of its stack
-   (an instance's globals are its own), calls `__wasm_init_tls` with its
-   TLS, and calls `nish_worker_run`, which registers it and never returns:
-   it waits on the queue, runs pieces, resets its arena.
-5. The pool starts before the game's first frame; until a worker registers,
-   the count it adds is not there, so a band runs on fewer threads, never
-   on a worker that has not set up its stack.
+   (`nish_thread_block`: a 1 MiB stack, the main thread's
+   `-z stack-size`, plus `__tls_size` aligned to `__tls_align`) from the
+   locked heap, and stops asking when one cannot be had.
+4. The worker, a script from a `Blob` URL, instantiates the module with
+   `env.memory` and every other import a function that throws, sets its own
+   `__stack_pointer` global to the top of its stack (an instance's globals
+   are its own), calls `__wasm_init_tls` with its TLS, and calls
+   `nish_worker_run(index)`, which registers it and does not return: it
+   waits on the queue and runs pieces. An index outside 0 to 63 returns at
+   once.
+5. The pool starts before the game's first frame; until a worker
+   registers, the count it adds is not there, so a range splits across
+   fewer threads, never onto a worker that has not set up its stack. The
+   pool is terminated when the game stops. `game.threads` is
+   `{count, reason}`: the threads the game runs on, and why only one.
 
 ### Cross-origin isolation and the fallback
 
 `SharedArrayBuffer` crosses to a worker only on a cross-origin isolated
-page (COOP `same-origin` and COEP `require-corp`). Chromium checked here
-creates a shared `WebAssembly.Memory` on a page that is not isolated, and
-refuses only its `postMessage` ("SharedArrayBuffer transfer requires
-self.crossOriginIsolated"). So one build serves both: a page that is not
-isolated instantiates the threaded module on its own shared memory, spawns
-no workers, `nish_cpu_count` answers 1, and every band runs on the main
-thread. The card and the HUD show the thread count the game runs on:
-"8 threads", or "1 thread (page not isolated)".
+page (COOP `same-origin` and COEP `require-corp`). A page that is not
+isolated gets an unshared copy of the module: the loader clears the one
+flag in its memory import that says "shared", compiles the copy, gives it
+an unshared memory of the same limits and starts no worker (atomics on
+unshared memory are valid, and with no worker no thread waits).
+`nish_cpu_count` answers 1 and every piece runs on the main thread. Each
+threaded card says what its last run had: "wasm threads: 3 (the page and
+2 workers)", or "wasm threads: 1 (not cross-origin isolated)".
 
 The gallery is served from `docs/site/` by a host this repository sets no
 headers on, so the gallery isolates itself with a service worker,
-`docs/site/demos/coi-sw.js`, scoped to `/demos/`: it re-serves each
-same-origin response with the two headers, and the gallery page registers
-it and reloads once when it was not yet in control. A host that sends the
-headers itself needs no shim, and the shim does nothing on an isolated
-page. A browser without service workers, or one that blocks them, gets the
-one-thread fallback. Whether Firefox and Safari construct a shared memory
-on a page that is not isolated is not checked here: if one refuses, that
-browser's card shows the error, and a second, non-shared build per demo
-would be the fix.
+`docs/site/demos/coi-sw.js`: it re-serves each same-origin response with
+COOP, COEP and CORP, and leaves a cross-origin one alone; the gallery
+registers it and reloads once when the page is not yet isolated. A host
+that sends the headers itself needs no shim. A browser without service
+workers, or one that blocks them, or an insecure origin, gets the
+one-thread fallback.
 
 ### The demos and the checks
 
 `examples/gfx/demos/web/swarm.ts` and `web/terrain.ts` join the gallery
-list, with their cards, manifest rows and size lines. Both keep the page's
-automatic scale. The checks in `tests/gfx-demos`:
+list, built `--threads`, with their cards, manifest rows and size lines.
+Both keep the page's automatic scale. The checks in `tests/gfx-demos`,
+for each threaded demo:
 
-- one serves the gallery with the two headers, runs each threaded demo for
-  its frames, and reads per-worker band counters the runtime keeps under
-  `--threads` (`nish_worker_pieces(i)`): more than one thread ran a band.
-  Its twin, the same page with `?threads=1`, fails that predicate;
-- one serves the gallery with no headers and no service worker: the demo
-  runs, every band ran on the main thread, and the card says one thread.
+- served with the isolation headers and `?workers=3`, it runs its pieces
+  on more than one worker, read from the runtime's per-worker counters
+  (`nish_worker_pieces(i)`); its twin, the same page with its pool forced
+  to no worker, fails that predicate;
+- served with no headers, it runs on one thread, says why, and draws;
+- the gallery's swarm card on `?workers=2` says it ran on 3 threads, and
+  `coi-sw.js` answers a same-origin request with the headers that isolate
+  the page and leaves a cross-origin one alone.
 
-The frame times, threaded and on one thread, are measured on the same page
-with `?threads=N` against `?threads=1` and recorded in this section with
-their method.
+The frame time is measured on the isolated page with the pool at its
+default size against `?workers=0`, auto-scale on; the method and the
+figures are in the stage's pull request.
 
 ## Stages
 

@@ -62,6 +62,8 @@ import {
   TLS_TCP_START_BYTES,
   WASM_HOST_SIZE_BUDGETS,
   WASM_PLAIN_DIGESTS,
+  WASM_THREADS_CODE_BUDGETS,
+  WASM_THREADS_CODE_FLAGS,
 } from "./runtime-budgets.js"
 import { linkCompiler } from "./self/compiler-cache.js"
 import { baseKey as linkResultsBase, openLinkResults } from "./link-results.js"
@@ -38060,6 +38062,26 @@ if (dealtHere("cSymbols")) {
         wasm.error,
         none
       )
+      // The threaded wasm32 runtime (WP89 §21): `--profile wasm-host
+      // --threads` compiles runtime-wasm.c's locked heap with the pool's
+      // units, so what they define or leave undefined is held to the list too.
+      const wasmThreads = compileUnits(
+        ["runtime-wasm.c", "runtime-parallel.c", "runtime-cross.c"].map((f) => path.join(root, "runtime", f)),
+        ["--target=wasm32", "-O2", "-matomics", "-mbulk-memory", "-DNISH_WASM_HOST", "-DNISH_WASM_THREADS", "-DNISH_THREADS=1"],
+        "wasm-threads"
+      )
+      holds(
+        "the threaded wasm32 runtime leaves undefined",
+        wasmThreads.error === null ? symbolsIn(["-u"], wasmThreads.objects) : null,
+        wasmThreads.error,
+        none
+      )
+      holds(
+        "the threaded wasm32 runtime defines",
+        wasmThreads.error === null ? symbolsIn(["--defined-only", "-g"], wasmThreads.objects) : null,
+        wasmThreads.error,
+        none
+      )
       // The shim calls the program's own exports by name; those are the
       // program's, and NL3037 already holds them to the same list.
       const nodeInclude = path.join(path.dirname(process.execPath), "..", "include", "node")
@@ -45758,6 +45780,47 @@ if (!only || "runtime-budget".includes(only) || "wp7".includes(only)) {
         cc.status === 0 && sections.length > 0 && total <= budget,
         sizeFailure(cc, sz, sections, total, breakdown, budget, constant)
       )
+    }
+
+    // The threaded wasm32 runtime a `--profile wasm-host --threads` page links (WP89
+    // S19b): a wasm object has no `.text`, so its code is the `CODE` section `llvm-size`
+    // reads. The flags are build.sh's, and a drift from them would measure a build no
+    // page links.
+    const wasmCompile = /^\s*wasm_compile=\(([^)]*)\)$/m.exec(buildSh)?.[1].split(/\s+/) ?? []
+    const wasmThreadsFlags = [
+      ...wasmCompile,
+      ...(/if \[ "\$wasm_threads" = 1 \]; then wasm_compile\+=\(([^)]*)\); fi/.exec(buildSh)?.[1].split(/\s+/) ?? []),
+    ]
+    const wanted = WASM_THREADS_CODE_FLAGS.filter(
+      (flag) => !["-DNISH_WASM_HOST", "-DNISH_THREADS=1", "-ftls-model=initial-exec"].includes(flag)
+    )
+    check(
+      "runtime budgets: the threaded wasm32 rows compile with scripts/build.sh's wasm flags",
+      wanted.every((flag) => wasmThreadsFlags.includes(flag)) &&
+        /host_define=\(-DNISH_WASM_HOST\)/.test(buildSh) &&
+        /tls=\(-DNISH_THREADS=1 -ftls-model=initial-exec\)/.test(buildSh),
+      `build.sh: ${wasmThreadsFlags.join(" ")}\nWASM_THREADS_CODE_FLAGS: ${WASM_THREADS_CODE_FLAGS.join(" ")}`
+    )
+    const LLVM_SIZE = ["llvm-size", "llvm-size-18"].find(has)
+    if (LLVM_SIZE === undefined) {
+      skip("llvm-size not installed: the threaded wasm32 runtime's CODE budgets are not measured")
+    } else {
+      for (const { src, budget } of WASM_THREADS_CODE_BUDGETS) {
+        const obj = path.join(buildDir, `${path.basename(src, ".c")}_wasm_threads_budget.o`)
+        const cc = spawnSync("clang", [...WASM_THREADS_CODE_FLAGS, "-c", src, "-o", obj], { cwd: root, encoding: "utf8" })
+        const sz = cc.status === 0 ? spawnSync(LLVM_SIZE, ["-A", obj], { encoding: "utf8" }) : null
+        const code = /^CODE\s+(\d+)/m.exec(sz?.stdout ?? "")
+        const bytes = code === null ? null : Number(code[1])
+        check(
+          `${src.replace(/^runtime\//, "")} for wasm32 with threads: CODE at -Oz fits the ${budget} byte budget`,
+          bytes !== null && bytes <= budget,
+          cc.status !== 0
+            ? shown(cc)
+            : bytes === null
+              ? `no CODE section in ${LLVM_SIZE} -A:\n${sz?.stdout ?? ""}${sz?.stderr ?? ""}`
+              : `CODE ${bytes} over the ${budget} byte budget: raise its row in WASM_THREADS_CODE_BUDGETS (tests/runtime-budgets.js) and docs/wp7-runtime.md with the measurement, or shrink the addition`
+        )
+      }
     }
 
     // The size report CI attaches to every run prints these rows for a reader. It used

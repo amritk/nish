@@ -1185,7 +1185,9 @@ export const generateWasmLoader = (
       lines.push("  /** Decode a string result out of the arena as a JS string. */")
       lines.push("  const stringOut = (p) => {")
       lines.push("    const n = Number(new DataView(memory.buffer).getBigUint64(p >>> 0, true));")
-      lines.push(`    return decoder.decode(new Uint8Array(memory.buffer, (p >>> 0) + 8, n)${sharedCopy(compilation)});`)
+      lines.push(
+        `    return decoder.decode(new Uint8Array(memory.buffer, (p >>> 0) + 8, n)${sharedCopy(compilation)});`
+      )
       lines.push("  };")
     }
     lines.push("  /** After a call that writes through an array parameter: bring the arena bytes back. */")

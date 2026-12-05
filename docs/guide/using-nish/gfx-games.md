@@ -845,3 +845,40 @@ to end the game and `request()` to ask for a frame. A module that does not impor
 `nish/gfx` keeps none of its storage, and `startGfx` rejects it before
 `start` runs, naming the first name it lacks (``the module keeps no
 `GFX_FRAME`; does it import nish/gfx?``).
+
+### Threads in a browser
+
+A game that uses [`nish:parallel`](standard-library.md) runs its pieces on
+real threads in the page when both commands of
+[the build](browser-games.md#building) take `--threads`:
+
+```console
+$ nish game.ts --target wasm32 --threads --emit-dts out/game.d.ts -o ll/
+$ $NISH/scripts/build.sh ll/*.ll $NISH/runtime/runtime-wasm.c -o out/game.wasm \
+    --profile wasm-host --threads
+```
+
+The module then imports a shared memory (1 GiB at most, unless `--memory`
+names a size) and `startGfx` starts a pool of Web Workers on it, one fewer
+than `navigator.hardwareConcurrency`, at most 64. `startGfx(canvas, url,
+{ workers: N })`, or `?workers=N` in the page's address, picks the pool's
+size; `0` runs every piece on the page's own thread. Without `--threads`,
+a wasm build refuses a program that uses `nish:parallel`, naming the flag.
+
+Shared memory needs a page that is cross-origin isolated: served with
+`Cross-Origin-Opener-Policy: same-origin` and
+`Cross-Origin-Embedder-Policy: require-corp`. On any other page the same
+module runs on one thread, correctly, and more slowly. The game's
+`threads` says which, as `{ count, reason }`:
+
+```js
+const game = await startGfx(canvas, "game.wasm");
+console.log(game.threads); // { count: 8, reason: "" } or { count: 1, reason: "not cross-origin isolated" }
+```
+
+A host that cannot set those headers can use a service worker that adds
+them, as the gallery's
+[`coi-sw.js`](https://github.com/amritk/nish/blob/main/examples/gfx/demos/web/coi-sw.js)
+does. A piece runs on a worker, which has no page: it may not call a GPU
+or other page function, and one that does throws. A panic on a worker is
+raised on the page's thread, at the end of the range that ran it.
