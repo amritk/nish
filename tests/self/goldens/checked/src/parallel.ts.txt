@@ -1789,10 +1789,10 @@ function blockExit(program: CheckedProgram, table: TypeTable, node: Node, loops:
   local +0:9 kind: NodeKind (const)
   callee +13:33 resultMethodName -> @resultMethodName
   local +16:9 loop: i32 (const)
-  local +18:9 breakable: i32 (const)
-  local +19:14 child: Node (const)
-  local +20:11 exit: Node | null (const)
-  callee +20:18 blockExit -> @blockExit
+  local +20:9 breakable: i32 (const)
+  local +21:14 child: Node (const)
+  local +22:11 exit: Node | null (const)
+  callee +22:18 blockExit -> @blockExit
 function usesIn(program: CheckedProgram, node: Node, local: Local, out: Node[]): void -> @usesIn
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -1912,13 +1912,13 @@ function walkScopes(program: CheckedProgram, node: Node, parents: Node[], table:
   callee +47:13 scopeNotUsingMessage -> @scopeNotUsingMessage
   callee +47:34 boundNameOf -> @boundNameOf
   callee +48:13 usingEdits -> @usingEdits
-  callee +53:42 isSpawnReceiver -> @isSpawnReceiver
-  callee +53:81 isJoinReceiver -> @isJoinReceiver
-  callee +55:16 new ScopeFinding -> @ScopeFinding.constructor
-  callee +55:39 scopeEscapesMessage -> @scopeEscapesMessage
-  callee +59:5 judgeJoins -> @judgeJoins
-  local +62:14 child: Node (const)
-  callee +63:5 walkScopes -> @walkScopes
+  callee +55:10 isSpawnReceiver -> @isSpawnReceiver
+  callee +55:49 isJoinReceiver -> @isJoinReceiver
+  callee +58:16 new ScopeFinding -> @ScopeFinding.constructor
+  callee +58:39 scopeEscapesMessage -> @scopeEscapesMessage
+  callee +62:5 judgeJoins -> @judgeJoins
+  local +65:14 child: Node (const)
+  callee +66:5 walkScopes -> @walkScopes
 function scopeFindings(programs: CheckedProgram[], program: CheckedProgram, table: TypeTable, facts: FactsTable, summaries: ChannelSummaries): ScopeFinding[] -> @scopeFindings [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via TypeTable.structOf

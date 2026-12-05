@@ -3041,7 +3041,8 @@ const statementJoin = (program: CheckedProgram, stmt: Node, local: Local): Node 
     if (isJoinOf(program, at, local)) {
       return at
     }
-    expr = at.kind === NodeKind.Call && at.children[0].kind === NodeKind.Member ? at.children[0].children[0] : null
+    expr =
+      at.kind === NodeKind.Call && at.children[0].kind === NodeKind.Member ? at.children[0].children[0] : null
   }
   return null
 }
@@ -3076,7 +3077,9 @@ const blockExit = (
     return node
   }
   const loop =
-    kind === NodeKind.While || kind === NodeKind.Do || kind === NodeKind.For || kind === NodeKind.ForOf ? 1 : 0
+    kind === NodeKind.While || kind === NodeKind.Do || kind === NodeKind.For || kind === NodeKind.ForOf
+      ? 1
+      : 0
   const breakable = loop === 1 || kind === NodeKind.Switch ? 1 : 0
   for (const child of node.children) {
     const exit = blockExit(program, table, child, loops + loop, breaks + breakable)
@@ -3253,7 +3256,10 @@ const walkScopes = (
         )
       }
     } else if (
-      !(node.kind === NodeKind.Ident && (isSpawnReceiver(at, parents, depth) || isJoinReceiver(at, parents, depth)))
+      !(
+        node.kind === NodeKind.Ident &&
+        (isSpawnReceiver(at, parents, depth) || isJoinReceiver(at, parents, depth))
+      )
     ) {
       out.push(new ScopeFinding(node, scopeEscapesMessage()))
     }

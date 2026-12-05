@@ -945,7 +945,9 @@ export const emitScopeTryJoin = (emitter: Emitter, call: Node): string => {
     }
   }
   if (i < 0 || emitter.openScopeJoined[i]) {
-    process.exit(internalErrorFor("emitter: a scope's `join()` with no open scope to join", emitter.opts.json))
+    process.exit(
+      internalErrorFor("emitter: a scope's `join()` with no open scope to join", emitter.opts.json)
+    )
   }
   for (const state of emitter.openScopeSeals[i]) {
     emitter.fn.emit(`call void ${emitter.useRuntime("nish_channel_count")}(i64* ${state}, i64 -1)`)

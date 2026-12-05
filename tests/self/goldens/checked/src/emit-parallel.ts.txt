@@ -668,13 +668,13 @@ function emitScopeTryJoin(emitter: Emitter, call: Node): string -> @emitScopeTry
   pointer emitter: size=448 writesThrough=false captured=false passedTo=Emitter.useRuntime#0 Emitter.useRuntime#0 emitStatusResult#0 Emitter.typeOf#0
   pointer call: size=40 writesThrough=false captured=false passedTo=Emitter.typeOf#1 emitStatusResult#4
   stackSites=0 stackLocals=0
-  local -19:9 receiver: Node (const)
-  callee -19:20 unwrapParens -> @unwrapParens
-  local -18:9 local: Local | null (const)
-  local -17:7 i: i32 (let)
-  local -15:9 k: i32 (let)
-  local -13:13 open: Local | null (const)
-  callee -5:18 internalErrorFor -> @internalErrorFor
+  local -21:9 receiver: Node (const)
+  callee -21:20 unwrapParens -> @unwrapParens
+  local -20:9 local: Local | null (const)
+  local -19:7 i: i32 (let)
+  local -17:9 k: i32 (let)
+  local -15:13 open: Local | null (const)
+  callee -6:7 internalErrorFor -> @internalErrorFor
   local -3:14 state: string (const)
   callee -2:5 IRFunction.emit -> @IRFunction.emit
   callee -2:34 Emitter.useRuntime -> @Emitter.useRuntime
