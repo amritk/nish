@@ -44,10 +44,12 @@ both ends.
 
 Three facts from this table shape the design:
 
-- **Every signature `std` handles today is at most 512 bytes** (RSA-4096,
-  `RSA_SIGN_MAX_BITS`). Ed25519 and P-256 signatures are 64 bytes
-  (`ED25519_SIGNATURE_SIZE`, `P256_SIGNATURE_SIZE`). §2's signatures are about 5 to
-  100 times that (2,420 / 512 to 49,856 / 512), and §4 checks each limit they meet.
+- **Every signature `std` verifies today is at most 1,024 bytes** (RSA-8192,
+  `RSA_MAX_BITS` in `std/crypto/rsa.ts`), and every one it signs at most 512
+  (RSA-4096, `RSA_SIGN_MAX_BITS`). Ed25519 and P-256 signatures are 64 bytes
+  (`ED25519_SIGNATURE_SIZE`, `P256_SIGNATURE_SIZE`). §2's signatures are about
+  2.4 to 49 times the verify ceiling (2,420 / 1,024 to 49,856 / 1,024), and §4
+  checks each limit they meet.
 - **The TLS client already refuses a key kind that `pki` accepts.** An
   Ed25519 leaf passes `pkiSubscriberKeyCode` but fails `tlsVerifyKeyUsable`.
   ML-DSA can take the same route. The chain can accept it before TLS does, and
@@ -98,9 +100,10 @@ work each verify does follows from the parameters:
   seed with SHAKE128 (ExpandA). It then runs 18 256-point transforms (forward NTTs of z, c and
   t1 · 2^d, which is 5 + 1 + 6, and 6 inverse NTTs back to w′),
   hashes the message once with SHAKE256 and samples the challenge
-  (SampleInBall). All of this is fixed-size work: no loop depends on the
-  signature beyond ExpandA's rejection sampling, which depends only on the
-  public key.
+  (SampleInBall). Two loops run a variable number of times: ExpandA's
+  rejection sampling, driven by the public key, and SampleInBall's, driven by
+  the signature's c̃. Both read only public input, and the rest is
+  fixed-size work.
 - **SLH-DSA verify** walks WOTS+ hash chains through d hypertree layers. That
   is at most len · (w − 1) · d chain steps: 35 · 15 · 7 = 3,675 for 128s and
   35 · 15 · 22 = 11,550 for 128f. On top come the FORS trees and the Merkle
@@ -119,23 +122,26 @@ work each verify does follows from the parameters:
   draft-ietf-lamps-dilithium-certificates for X.509, draft-ietf-tls-mldsa for
   TLS 1.3, and draft-ietf-cose-dilithium for JOSE and COSE.
 - It is category 3, which matches ML-KEM-768 in S3.
-- Its signature (3,309 bytes) fits every size limit `std` has today but
-  one, the JWT decoder's private 1,024-byte buffer, which M3 raises (§4).
-  SLH-DSA's `f` sets overflow the TLS handshake limit as well.
+- Its signature (3,309 bytes) fits the chain and handshake limits `std` has
+  today, but not three signature-size bounds that §4 names: the JWT
+  decoder's 1,024-byte buffer and its 1,368-character text check, which M3
+  raises, and the TLS server's 72-byte `TLS_ECDSA_SIGNATURE_MAX`, which M5
+  widens. SLH-DSA-192f and SLH-DSA-256f also overflow the TLS handshake limit;
+  128f fits it.
 
 ML-DSA-44 and ML-DSA-87 are the same algorithm with other table entries (k,
 l, η, γ1, γ2, τ, ω). Verifying them too is cheap in code but doubles the
 vector set. §7 leaves that question to the owner. FN-DSA (Falcon, FIPS 206)
-stays out, as the plan has it: its signer samples with floating-point
-arithmetic that is hard to make constant-time.
+stays out too. This note's reason, not the plan's: its signer samples with
+floating-point arithmetic that is hard to make constant-time.
 
 ## 3. Verify only, or also sign
 
 **Verify first.** A verifier holds no secret: there is no `Secret<u8[]>`, no
 `wipe` and no constant-time obligation, so its record is short and its test
-is a vector file. It also serves every consumer in §1 that a quantum
-computer threatens: a chain from a private CA, and a JWT from an issuer that
-`std` does not run.
+is a vector file. It also serves the two consumers in §1 that need no TLS
+peer: a chain from a private CA, and a JWT from an issuer that `std` does
+not run.
 
 **Sign as its own stage (M4).** A signer brings with it everything that
 `docs/security/README.md` and CLAUDE.md's "Secret material in `std/crypto`"
@@ -149,7 +155,7 @@ ask for:
   taken as a parameter. This follows how `TlsClient` takes all its randomness
   from the caller.
 
-The only consumer that would sign today is `jwtSignKid`. TLS server signing
+The only consumer that would sign with ML-DSA is `jwtSignKid`. TLS server signing
 waits for M5. `x509MintSelfSigned` stays P-256 only: a self-signed
 development certificate gains nothing from a post-quantum signature.
 
@@ -177,8 +183,10 @@ development certificate gains nothing from a post-quantum signature.
   `X509_KEY_ML_DSA_65`, and a length check against the key size before the
   verify.
 - `PKI_MAX_SIGNATURES` (64) already caps the work an attacker's chain can
-  ask for. ML-DSA's verify is fixed-size work (§2), so the cap needs no
-  change. M2 still measures one chain at the cap and records the figure.
+  ask for. ML-DSA's verify is fixed-size work apart from two rejection
+  loops over public input (§2), so the cap should need no change. M2 measures
+  one chain at the cap, with the slowest case its vectors reach, and records
+  the figure.
 - **Decision for M2:** whether `pkiSubscriberKeyCode` accepts an ML-DSA leaf
   key. The recommendation is yes, as for Ed25519: `pki` judges the chain, and
   `tls/verify` keeps refusing the key until M5.
@@ -283,8 +291,8 @@ They share a shape, not code.
 SLH-DSA is deferred for these reasons:
 
 - Its signatures are 2.4 to 15 times ML-DSA-65's.
-- Its `f` sets overflow the TLS handshake limit (§4), and its smallest set
-  overflows the default JWT limit.
+- Its 192f and 256f sets overflow the TLS handshake limit (§4), and even its
+  smallest signature (128s) overflows the default JWT limit.
 - Its small sets sign very slowly (§2).
 - None of the four consumers in §1 is a case where its one advantage, a
   hash-only assumption, is what a caller has asked for.
