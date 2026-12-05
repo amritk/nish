@@ -113,8 +113,9 @@ export const runSuite = (): i32 => {
   t.ok("an empty key is refused", !parses(""));
   t.ok("an even modulus is refused", !parses(KEY_EVEN_N));
   // A 2047-bit modulus: key A's with its top byte 0x7f, so no leading zero.
-  t.ok("a 2047-bit modulus is refused", !parses(`3082010902820100${"7f"}${N_A_INT.slice(12)}0203010001`));
-  t.ok("the 2047-bit modulus reads under a 2047-bit floor", parsesFrom(`3082010902820100${"7f"}${N_A_INT.slice(12)}0203010001`, 2047));
+  const key2047 = `3082010902820100${"7f"}${N_A_INT.slice(12)}0203010001`;
+  t.ok("a 2047-bit modulus is refused", !parses(key2047));
+  t.ok("the 2047-bit modulus reads under a 2047-bit floor", parsesFrom(key2047, 2047));
   t.ok("a 1024-bit modulus is refused by rsaParsePublicKey", !parses(KEY_E));
   t.ok("a 1024-bit modulus reads under a 1024-bit floor", parsesFrom(KEY_E, 1024));
   t.ok("a 1024-bit modulus is refused under a 2048-bit floor", !parsesFrom(KEY_E, 2048));
