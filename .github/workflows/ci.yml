@@ -1508,8 +1508,10 @@ jobs:
     # cancelled at 20 minutes with no check failed, and in the green run
     # 47415225712 shard 1's runner processes took 975 to 1,089 s. Six shards
     # halve each one's corpus, the runner now compiles the runtime once per
-    # process rather than once per case, and it deals by its own measured
-    # costs (tests/runner-costs.json), so the bound stays 20.
+    # process rather than once per case (a third of the corpus with four jobs
+    # on four cores: 13m13s before, 6m08s after, every check passed both
+    # times), and it deals by its own measured costs (tests/runner-costs.json:
+    # 575.6 s of link programs to each sixth), so the bound stays 20.
     # The `/6` below, twice, is this list's length, and tests/run.js checks
     # that they agree.
     strategy:
