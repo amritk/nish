@@ -1,0 +1,298 @@
+# Post-quantum signatures: ML-DSA and SLH-DSA
+
+**Status: proposed, design only. Nothing here is built; building waits for
+the owner to accept or defer this note.** It is stage S6 of the post-quantum
+run (#2831, issue #2714). S1 to S5 of that run raise the RSA floor and add
+SHA-3, ML-KEM-768 and the hybrid X25519MLKEM768 group to TLS, which protects
+traffic recorded today. This note asks the matching question for
+signatures: which post-quantum signature `std/crypto` adds, whether it signs
+or only verifies, and where it plugs into `nish/crypto/x509`,
+`nish/crypto/pki`, `nish/net/tls/verify` and `nish/crypto/jwt`.
+
+## 0. The recommendation in brief
+
+1. **Add ML-DSA-65 (FIPS 204). Defer SLH-DSA (FIPS 205)**, with the trigger
+   that would bring it back named in §6.
+2. **Verify first, sign later.** Stages M1 to M3 verify only: the module, then
+   certificate chains, then JWTs. Signing is M4, a separate stage the owner
+   starts on its own.
+3. **TLS waits for a peer.** M5, an ML-DSA CertificateVerify on the client and
+   an ML-DSA signature from the server, starts only when CI can run a TLS
+   peer that offers it.
+4. **Reuse S2's SHAKE as it ships.** ML-DSA needs nothing from
+   `std/crypto/sha3.ts` beyond `Shake128` and `Shake256` with `absorb` and
+   `squeezeInto`.
+
+Unlike key exchange, a signature is not exposed to "harvest now, decrypt
+later". A recorded handshake signed with ECDSA today cannot be forged after
+the fact, because its verifier has already checked it. What a quantum
+computer threatens is a signature made *after* it runs, under a key that is
+still trusted then: a long-lived root, a JWT issuer's key, a firmware key.
+That is why this stage designs and does not build. It also explains the
+order in §5: it starts where a key lives longest and where `std` controls
+both ends.
+
+## 1. What `std` signs and verifies today
+
+| Consumer | Verifies | Signs | Where |
+| --- | --- | --- | --- |
+| `nish/crypto/x509` | parses `X509_SIG_ECDSA_SHA256`/`384`, `RSA_PKCS1_SHA256`/`384`/`512`, `RSA_PSS`, `ED25519`, and `RSA_PKCS1_SHA1` (named so it can be refused); keys `P256`, `P384`, `RSA`, `ED25519` | `x509MintSelfSigned`, P-256 only | `std/crypto/x509.ts` constants at the top, `x509SignatureAlgorithm`, `x509KeyType` |
+| `nish/crypto/pki` | chain signatures: ECDSA, RSA PKCS#1 and PSS, Ed25519; a leaf key of RSA, P-256, P-384 or Ed25519 | nothing | `pkiSignatureCode`, `pkiSubscriberKeyCode` in `std/crypto/pki.ts` |
+| `nish/net/tls/verify` | a CertificateVerify under ECDSA P-256, ECDSA P-384 or RSA-PSS. An Ed25519 leaf is refused with `bad_certificate` | nothing | `tlsVerifyCertificateVerify`, `tlsVerifyKeyUsable` |
+| TLS server (`nish/net/tls`) | nothing | CertificateVerify with P-256 or RSA-PSS | `std/net/tls.ts`, the `sign(priv, content)` methods |
+| `nish/crypto/jwt` | HS, RS, ES and EdDSA | HS256/384/512, ES256 and EdDSA | `JWT_ALG_*`, `jwtEd25519Key`, `jwtEd25519SigningKey`, `jwtSignKid` |
+
+Three facts from this table shape the design:
+
+- **Every signature `std` handles today is at most 512 bytes** (RSA-4096,
+  `RSA_SIGN_MAX_BITS`). Ed25519 and P-256 signatures are 64 bytes
+  (`ED25519_SIGNATURE_SIZE`, `P256_SIGNATURE_SIZE`). §2's sizes are 5 to 100
+  times that, and §4 checks each limit they meet.
+- **The TLS client already refuses a key kind that `pki` accepts.** An
+  Ed25519 leaf passes `pkiSubscriberKeyCode` but fails `tlsVerifyKeyUsable`.
+  ML-DSA can take the same route. The chain can accept it before TLS does, and
+  a TLS client still refuses an ML-DSA leaf with `bad_certificate` until M5.
+- **x509-limbo already has ML-DSA cases that `std` skips.**
+  `tests/link/crypto_pki_limbo/cases.ts` lists "6 for an ML-DSA key" among
+  the cases `generate.mjs` leaves out (its `has-mldsa` feature). That gives M2
+  an outside oracle for free.
+
+## 2. ML-DSA-65 and SLH-DSA, side by side
+
+Sizes are in bytes, from FIPS 204 Table 2 and FIPS 205 Table 2. The
+security category is NIST's: 1 is at least as hard to break as AES-128, 3
+as AES-192, 5 as AES-256.
+
+| Scheme | Category | Public key | Signature | Private key |
+| --- | --- | --- | --- | --- |
+| Ed25519 (today) | (none: broken by Shor) | 32 | 64 | 32 (seed) |
+| ML-DSA-44 | 2 | 1,312 | 2,420 | 2,560 (32-byte seed) |
+| **ML-DSA-65** | 3 | 1,952 | 3,309 | 4,032 (32-byte seed) |
+| ML-DSA-87 | 5 | 2,592 | 4,627 | 4,896 (32-byte seed) |
+| SLH-DSA-128s | 1 | 32 | 7,856 | 64 |
+| SLH-DSA-128f | 1 | 32 | 17,088 | 64 |
+| SLH-DSA-192s | 3 | 48 | 16,224 | 96 |
+| SLH-DSA-192f | 3 | 48 | 35,664 | 96 |
+| SLH-DSA-256s | 5 | 64 | 29,792 | 128 |
+| SLH-DSA-256f | 5 | 64 | 49,856 | 128 |
+
+Each SLH-DSA row has a SHA2 and a SHAKE variant with the same sizes.
+
+**What each rests on.**
+
+- **ML-DSA** rests on Module-LWE and a Module-SIS variant over the ring
+  Z_q[X]/(X^256 + 1), q = 8,380,417. It also treats SHAKE as a random oracle.
+  These lattice assumptions are newer than hash assumptions, and lattice
+  attacks still improve. This is the same family that ML-KEM (S3) already
+  bets `std`'s key exchange on.
+- **SLH-DSA** rests only on its hash function: SHA-256 or SHA-512 for the
+  SHA2 variants, SHAKE256 for the SHAKE variants. The assumptions are the
+  hash's preimage and second-preimage resistance and its use as a PRF. That
+  is the most conservative assumption on offer, which is why it is the usual
+  choice for a root key meant to outlive several algorithm generations.
+
+**What each costs.** Nothing is measured here, since nothing is built. The
+work each verify does follows from the parameters:
+
+- **ML-DSA-65 verify** expands a 6 × 5 matrix of polynomials from the public
+  seed with SHAKE128 (ExpandA). It then runs about a dozen 256-point NTTs,
+  hashes the message once with SHAKE256 and samples the challenge
+  (SampleInBall). All of this is fixed-size work: no loop depends on the
+  signature beyond ExpandA's rejection sampling, which depends only on the
+  public key.
+- **SLH-DSA verify** walks WOTS+ hash chains through d hypertree layers. That
+  is at most len · (w − 1) · d chain steps: 35 · 15 · 7 = 3,675 for 128s and
+  35 · 15 · 22 = 11,550 for 128f. On top come the FORS trees and the Merkle
+  authentication paths. Each step is one hash of a short input.
+- **SLH-DSA-128s signing** rebuilds each layer's Merkle tree of 2^9 WOTS+
+  keys. That is 7 · 512 · 35 · 15 = 1,881,600 chain steps before FORS, which
+  makes it the slowest of all these operations by orders of magnitude.
+- **ML-DSA signing** is a rejection loop. It draws a masking vector y,
+  computes the candidate signature, and starts over when a norm check fails,
+  on average about five times for ML-DSA-65 (FIPS 204's expected repetition
+  count for that set). Its timing must not leak the candidates it rejects.
+
+**Choice: ML-DSA-65.**
+
+- It is what the certificate and protocol profiles name first:
+  draft-ietf-lamps-dilithium-certificates for X.509, draft-ietf-tls-mldsa for
+  TLS 1.3, and draft-ietf-cose-dilithium for JOSE and COSE.
+- It is category 3, which matches ML-KEM-768 in S3.
+- Its signature (3,309 bytes) fits every limit `std` has today (§4).
+  SLH-DSA's `f` sets do not.
+
+ML-DSA-44 and ML-DSA-87 are the same algorithm with other table entries (k,
+l, η, γ1, γ2, τ, ω). Verifying them too is cheap in code but doubles the
+vector set. §7 leaves that question to the owner. FN-DSA (Falcon, FIPS 206)
+stays out, as the plan has it: its signer samples with floating-point
+arithmetic that is hard to make constant-time.
+
+## 3. Verify only, or also sign
+
+**Verify first.** A verifier holds no secret: there is no `Secret<u8[]>`, no
+`wipe` and no constant-time obligation, so its record is short and its test
+is a vector file. It also serves every consumer in §1 that a quantum
+computer threatens: a chain from a private CA, and a JWT from an issuer that
+`std` does not run.
+
+**Sign as its own stage (M4).** A signer brings with it everything that
+`docs/security/README.md` and CLAUDE.md's "Secret material in `std/crypto`"
+ask for:
+
+- The private key and the per-signature intermediates (s1, s2, t0, y, ρ″ and
+  the rejected candidates) are `Secret` and are wiped before return.
+- The rejection loop runs under the same `tests/ct-asm.js` checks that S3
+  adds for ML-KEM's decapsulation.
+- Signing is hedged with 32 bytes of caller randomness, the FIPS 204 default,
+  taken as a parameter. This follows how `TlsClient` takes all its randomness
+  from the caller.
+
+The only consumer that would sign today is `jwtSignKid`. TLS server signing
+waits for M5. `x509MintSelfSigned` stays P-256 only: a self-signed
+development certificate gains nothing from a post-quantum signature.
+
+## 4. Where ML-DSA-65 plugs in, and the limits it meets
+
+### `nish/crypto/x509` (M2)
+
+- A new `X509_SIG_ML_DSA_65` and `X509_KEY_ML_DSA_65`, both for id-ml-dsa-65,
+  OID 2.16.840.1.101.3.4.3.18, with parameters absent. The new branches go
+  in `x509SignatureAlgorithm` and `x509KeyType`, beside their
+  `x509OidEd25519()` branches.
+- The public key in the BIT STRING is the raw 1,952-byte encoding: no inner
+  DER, as with Ed25519.
+- The HashML-DSA OIDs and those of the other parameter sets stay
+  `X509_SIG_UNKNOWN`. The certificate profile signs with pure ML-DSA under an
+  empty context string.
+- Size: one ML-DSA-65 certificate carries 1,952 + 3,309 = 5,261 bytes of key
+  and signature before its names and extensions. `PKI_MAX_CHAIN_BYTES` (1 MiB)
+  holds about 190 of those, well above `PKI_MAX_CHAIN_CERTS` (128).
+
+### `nish/crypto/pki` (M2)
+
+- `pkiSignatureCode` gains an ML-DSA branch shaped like its Ed25519 one:
+  `PKI_ERR_UNSUPPORTED_ALGORITHM` when the issuer's key is not
+  `X509_KEY_ML_DSA_65`, and a length check against the key size before the
+  verify.
+- `PKI_MAX_SIGNATURES` (64) already caps the work an attacker's chain can
+  ask for. ML-DSA's verify is fixed-size work (§2), so the cap needs no
+  change. M2 still measures one chain at the cap and records the figure.
+- **Decision for M2:** whether `pkiSubscriberKeyCode` accepts an ML-DSA leaf
+  key. The recommendation is yes, as for Ed25519: `pki` judges the chain, and
+  `tls/verify` keeps refusing the key until M5.
+- `tests/link/crypto_pki_limbo/generate.mjs` stops skipping `has-mldsa`
+  cases, and its six cases join the 672 it runs now.
+- `docs/security/crypto-pki.md` loses "no ML-DSA key" from its list of what
+  limbo's run leaves out.
+
+### `nish/crypto/jwt` (M3 verify, M4 sign)
+
+- A new `JWT_ALG_ML_DSA_65`, whose `jwtAlgName` is `"ML-DSA-65"`, the JOSE
+  name in draft-ietf-cose-dilithium.
+- A new `jwtMlDsa65Key(pub)` takes the raw 1,952 bytes, as `jwtEd25519Key`
+  takes 32. M4 adds `jwtMlDsa65SigningKey(seed)`.
+- Size: a 3,309-byte signature is 4,412 base64url characters. The default
+  `JWT_MAX_TOKEN` (8,192) leaves 3,779 bytes for the header, the claims and
+  the two dots. That is enough for an access token. A verifier that expects
+  more raises `maxToken`, up to `JWT_MAX_TOKEN_LIMIT` (1 MiB).
+- SLH-DSA-128s's 7,856-byte signature would be 10,475 characters, over the
+  default before any claims. That is one more reason it is not the first
+  choice.
+
+### `nish/net/tls/verify` and the TLS server (M5, gated)
+
+- `tlsVerifyCertificateVerify` and `tlsVerifyKeyUsable` gain the
+  draft-ietf-tls-mldsa scheme for ML-DSA-65, code point 0x0905.
+- The client's `signature_algorithms` list, written in `std/net/tls/codec.ts`
+  beside the five schemes it offers today, gains that scheme.
+- The server's `sign` dispatch in `std/net/tls.ts` gains an ML-DSA signer,
+  so it needs M4.
+- Size: a Certificate message with a leaf and one intermediate is about two
+  of the 5,261-byte bodies above. Its CertificateVerify adds 3,309 bytes, and
+  `TLS_MAX_HANDSHAKE_MESSAGE` (65,536) holds all of it. The same limit is
+  what rules SLH-DSA's large sets out of TLS. Two certificates signed with
+  SLH-DSA-192f carry 2 · 35,664 = 71,328 bytes of signature, and with
+  SLH-DSA-256f 2 · 49,856 = 99,712. Both are past 65,536 before any key or
+  name.
+- **Gate:** the stage starts only when CI can run a TLS peer that offers the
+  scheme, as S4 and S5 test against Go. Until then, an ML-DSA leaf stays
+  `bad_certificate`, as an Ed25519 leaf is today. Web PKI issues no ML-DSA
+  certificates yet, so this costs no public server.
+
+## 5. The stages a build would take
+
+Each stage is one PR, and each needs S2 (SHA-3) merged.
+
+| Stage | What it adds | Gate |
+| --- | --- | --- |
+| **M1** | `std/crypto/mldsa.ts`, verify only. Spec first: `specs/fips204-mldsa.md`, `contracts/fips204-mldsa.json` and `test/spec/fips204-mldsa.ts`, before any code, as S2 and S3 do. NIST ACVP ML-DSA sigVer vectors, plus Wycheproof's ML-DSA verify files if they cover the malformed-hint and out-of-range z cases. `tests/link/crypto_mldsa`, `docs/security/crypto-mldsa.md` with its index row, a `bench/instructions.json` row, and the guide and reference pages. | S2 merged; the contract's `check` and `mutate` pass |
+| **M2** | x509 and pki as §4 says, and the six limbo cases | M1; the records `crypto-x509.md` and `crypto-pki.md` updated |
+| **M3** | jwt verify: `JWT_ALG_ML_DSA_65` and `jwtMlDsa65Key` | M1; `crypto-jwt.md` updated |
+| **M4** | KeyGen and Sign: `Secret` seed and key, hedged randomness as a parameter, every intermediate wiped, `tests/ct-asm.js` cases for the rejection loop, ACVP keyGen and sigGen vectors; `jwtMlDsa65SigningKey` | M1, and the owner starting it |
+| **M5** | TLS: client verify, `signature_algorithms`, server signing | M2 and M4, and a peer CI can run |
+
+The M1 API sketch, shaped like `ed25519Verify`:
+
+```ts
+export const MLDSA65_PUBLIC_KEY_SIZE: i32 = 1952
+export const MLDSA65_SIGNATURE_SIZE: i32 = 3309
+/** Pure ML-DSA-65 verify (FIPS 204 Algorithm 3) under context `ctx`, at most 255 bytes. */
+export const mldsa65Verify = (pub: u8[], msg: u8[], ctx: u8[], sig: u8[]): boolean
+```
+
+**What M1 takes from S2.**
+
+- ML-DSA uses SHAKE256 for H, which gives tr = H(pk), μ = H(tr ‖ M′) and the
+  commitment hash c̃. It also uses SHAKE256 for SampleInBall, and SHAKE128
+  for ExpandA. S2's `Shake128` and `Shake256`, with `absorb` and
+  `squeezeInto`, cover all of these.
+- `absorb` matters for verify. μ is hashed over the 0, |ctx|, ctx prefix and
+  then the message, so a 1 MiB chain's tbs streams through without a copy.
+- ExpandA's rejection sampler reads 3 bytes per candidate. It squeezes a
+  168-byte block at a time into a scratch array rather than calling
+  `squeezeInto` per candidate.
+- If M1 needs anything more from `sha3.ts`, such as a squeeze into a window,
+  it owns only that addition, as S3 does.
+- SLH-DSA's SHAKE variants would reuse the same classes. Its SHA2 variants
+  would reuse `std/crypto/sha256.ts`, `sha512.ts` and `hmac.ts` instead.
+
+**What M1 does not take from S3.** ML-KEM's NTT is a 7-layer, incomplete
+transform modulo 3,329. ML-DSA's is a complete 8-layer one modulo 8,380,417.
+They share a shape, not code.
+
+- ML-DSA's coefficients stay below 2^23, so a product of two fits in `i64`
+  with room to spare. Montgomery reduction then needs no wrap.
+- Where a reduction does wrap by design, it is `wrappingMul` from
+  `nish:unsafe` (CLAUDE.md, "A wrap is spelled, never cast").
+- Every coefficient index goes through `bounds.ts`, so a `--deny-panics`
+  caller sees no NL9007.
+
+## 6. SLH-DSA: deferred, and what would bring it back
+
+SLH-DSA is deferred for these reasons:
+
+- Its signatures are 2.4 to 15 times ML-DSA-65's.
+- Its `f` sets overflow the TLS handshake limit (§4), and its smallest set
+  overflows the default JWT limit.
+- Its small sets sign very slowly (§2).
+- None of the four consumers in §1 is a case where its one advantage, a
+  hash-only assumption, is what a caller has asked for.
+
+That advantage is real for a root key that must stay trustworthy for
+decades. It comes back when a caller needs one of these:
+
+- **A long-lived root or firmware key verified by `std`.** That means
+  SLH-DSA-SHA2-128s or SLH-DSA-SHAKE-128s, verify only. It would be one
+  stage: spec first, ACVP vectors, and an x509 OID from
+  draft-ietf-lamps-x509-slhdsa, with M2's pki branch.
+- **A lattice result that weakens ML-DSA.** Then SLH-DSA is the fallback,
+  and this note is revisited.
+
+## 7. Questions for the owner
+
+1. Accept ML-DSA-65 with M1 to M3 (verify only), or defer the whole package?
+2. Verify ML-DSA-44 and ML-DSA-87 too, in M1, or only when a caller names
+   one?
+3. Start M4 (signing) after M3, or only when a JWT issuer or a TLS server
+   asks for it?
+4. Is the deferral of SLH-DSA, with §6's triggers, the right call?
