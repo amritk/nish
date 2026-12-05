@@ -242,9 +242,11 @@ export const main = (): i32 => {
 ```
 
 There is no automatic conversion between error types. When a callee fails with
-one type and your function reports another, convert it yourself:
+one type and your function reports another, you convert it yourself, but not
+by throwing the callee's error away. Once a branch has narrowed `r` to its
+error, a `return Err(...)` there must keep `r.error`, and this one does not:
 
-<!-- nish:ok -->
+<!-- nish:err NL2851 -->
 ```ts
 enum ConfigError {
   BadPort,
@@ -272,8 +274,10 @@ export const main = (): i32 => {
 
 ## Keeping the cause: `Error` and `Failure`
 
-Converting by hand, as above, throws the original failure away: the caller of
-`loadPort` learns that the port was bad, never why. To keep it, give your
+Converting by hand, as above, would throw the original failure away: the
+caller of `loadPort` would learn that the port was bad, never why. The
+compiler refuses it with NL2851: `` the failure in `r` is dropped ``. To keep
+it, give your
 error a cause. Every error class starts with the three fields of
 TypeScript's own `Error`, `name`, `message` and `cause`, and `cause` is the
 error it wraps.

@@ -268,9 +268,9 @@ function Failure<FailureCode>.constructor(this: Failure<FailureCode>, code: Fail
   callee +1:21 failureCodeType<FailureCode> -> @nish.failureCodeType$en$FailureCode.2
 function resultContextText<i32, FailureCode>(r: Result<i32, string>, code: FailureCode, message: string, shown: boolean, location: string): Result<i32, Failure<FailureCode>> -> @nish.resultContextText$i32$en$FailureCode.2 [exported instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
-  escaping: code location message shown
+  escaping: code location message r shown
   calls: nish.Failure$en$FailureCode.2.constructor nish.textError nish_alloc_struct
-  pointer r: size=16 writesThrough=false captured=false
+  pointer r: size=16 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:14 new Failure<FailureCode> -> @nish.Failure$en$FailureCode.2.constructor
   callee +0:44 textError -> @nish.textError

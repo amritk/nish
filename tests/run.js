@@ -19451,6 +19451,58 @@ if (dealtHere("arrayChecks")) {
     }
   }
 
+  // #2702: `r.context(...)` on an `Ok` hands `r` through under its new error
+  // type. For a boxed `Result` the Ok arm allocates nothing: it answers `r`
+  // retyped. A packed one (an enum error) still allocates the boxed Ok its
+  // new error type needs, but `r` itself stays a frame object
+  // that the return no longer forces onto the heap.
+  if (!only || "res_context".includes(only)) {
+    const contextBody = (ir, fn) => {
+      const at = ir.search(new RegExp(`^define [^\\n]*@nish\\.${fn}\\$`, "m"))
+      const end = ir.indexOf("\n}\n", at)
+      return at < 0 || end < 0 ? "" : ir.slice(at, end)
+    }
+    const okArm = (body) => {
+      const at = body.indexOf("\nif.then:")
+      const end = body.indexOf("\nif.end:", at)
+      return at < 0 || end < 0 ? "" : body.slice(at, end)
+    }
+    // Each boxed body, from the case that instantiates it.
+    for (const [name, fn] of [
+      ["res_context_ok", "resultContextText"],
+      ["res_context_class", "resultContext"],
+      ["res_context_failure", "resultContextVoid"],
+      ["res_context_generic_void", "resultContextTextVoid"],
+    ]) {
+      const ll = caseLl(name)
+      if (!fs.existsSync(ll)) {
+        continue
+      }
+      const arm = okArm(contextBody(fs.readFileSync(ll, "utf8"), fn))
+      check(
+        `${name}: \`${fn}\`'s Ok arm returns \`r\` retyped, with no nish_alloc_struct`,
+        arm.includes("bitcast %struct.nish_result.") && !arm.includes("nish_alloc_struct"),
+        arm
+      )
+    }
+    const enumLl = caseLl("res_context_enum")
+    if (fs.existsSync(enumLl)) {
+      const body = contextBody(fs.readFileSync(enumLl, "utf8"), "resultContextEnum")
+      const entry = body.slice(0, body.indexOf("\nif.then:"))
+      check(
+        "res_context_enum: a packed `r` handed through stays a frame object, not a heap one",
+        body !== "" && entry.includes("= alloca %struct.nish_result.") && !entry.includes("nish_alloc_struct"),
+        entry
+      )
+      const arm = okArm(body)
+      check(
+        "res_context_enum: a packed `r`'s Ok arm allocates the one boxed Ok its new error type needs",
+        arm.split("@nish_alloc_struct(").length === 2,
+        arm
+      )
+    }
+  }
+
   // WP67 S4: `expect` on an `Err` prints `message: `, the error, and one
   // `caused by: ` line per further cause, escaped as `errorText` escapes, and
   // stops at a link it has read or after 64 links. Each argument of
@@ -19482,6 +19534,66 @@ if (dealtHere("arrayChecks")) {
           `res_expect_chain: \`${arm}\` exits 1 with the error and its causes on stderr`,
           run !== null && run.status === 1 && run.stdout === stdout && got === stderr,
           run ? `exit ${run.status}\nstdout: ${run.stdout}\n--- expected\n${stderr}--- actual\n${got}` : String(cc.stderr)
+        )
+      }
+      // ERRR-5: the chain prints with the heap spent. A preloaded `write`
+      // caps RLIMIT_AS at the first write to stderr, which comes after
+      // `nish_panic_chain` has written its message, then mallocs blocks from
+      // 4096 bytes down to 1 until each size fails and prints `spent` to stdout.
+      // A malloc in the walk gets NULL, and an arena that needs a new chunk
+      // panics `nish: out of memory`; either breaks the exact stderr below.
+      // An arena allocation that fits the chunk already held is not caught.
+      // Linux only: macOS does not enforce RLIMIT_AS.
+      if (process.platform === "linux" && HAS_CLANG && cc.status === 0) {
+        const spendC = path.join(buildDir, "errr5_spend.c")
+        const spendSo = path.join(buildDir, "errr5_spend.so")
+        fs.writeFileSync(
+          spendC,
+          [
+            "#define _GNU_SOURCE",
+            "#include <dlfcn.h>",
+            "#include <stdio.h>",
+            "#include <stdlib.h>",
+            "#include <sys/resource.h>",
+            "#include <unistd.h>",
+            "static int spent;",
+            "ssize_t write(int fd, const void *p, size_t n) {",
+            "  static ssize_t (*real)(int, const void *, size_t);",
+            '  if (!real) real = (ssize_t (*)(int, const void *, size_t))dlsym(RTLD_NEXT, "write");',
+            "  if (fd == 2 && !spent) {",
+            "    spent = 1;",
+            '    FILE *f = fopen("/proc/self/statm", "r");',
+            "    unsigned long pages = 0;",
+            '    if (f && fscanf(f, "%lu", &pages) == 1) {',
+            "      fclose(f);",
+            "      rlim_t cap = (rlim_t)pages * (rlim_t)sysconf(_SC_PAGESIZE) + ((rlim_t)1 << 20);",
+            "      struct rlimit lim = { cap, cap };",
+            "      if (setrlimit(RLIMIT_AS, &lim) == 0) {",
+            "        /* Kept in a volatile, or the compiler drops a malloc whose block is unused. */",
+            "        for (size_t size = 4096; size > 0; size /= 2)",
+            "          for (void *volatile s = malloc(size); s; s = malloc(size)) {}",
+            '        real(1, "spent\\n", 6);',
+            "      }",
+            "    }",
+            "  }",
+            "  return real(fd, p, n);",
+            "}",
+            "",
+          ].join("\n")
+        )
+        const so = spawnSync("clang", ["-shared", "-fPIC", "-O2", "-Wall", "-Werror", spendC, "-o", spendSo, "-ldl"], {
+          encoding: "utf8",
+        })
+        const run =
+          so.status === 0
+            ? spawnSync(exe, ["chain"], { encoding: "utf8", timeout: 60000, env: { ...process.env, LD_PRELOAD: spendSo } })
+            : null
+        const got = run === null ? "" : run.stderr.replace(/\([^()]*res_expect_chain\.ts:/g, "(res_expect_chain.ts:")
+        const want = `load user: NOT\\x7fFOUND: no\\x02user ${at(29, 16)}\ncaused by: DbError: disk\\x01 gone\n`
+        check(
+          "res_expect_chain: `chain` prints the whole chain and exits 1 with malloc and the address space spent",
+          run !== null && run.status === 1 && run.stdout === "spent\n" && got === want,
+          run ? `exit ${run.status} ${run.signal ?? ""}\nstdout: ${run.stdout}\n--- expected\n${want}--- actual\n${got}` : so.stderr
         )
       }
     }
