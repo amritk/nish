@@ -1,7 +1,7 @@
 ---
 name: Post-quantum key exchange in TLS, and a 2048-bit RSA floor
 overview: std/net/tls offers only x25519 and secp256r1, so every handshake it makes today can be recorded now and decrypted once a quantum computer runs Shor's algorithm. This adds SHA-3 and ML-KEM-768 to std/crypto, offers and accepts the hybrid X25519MLKEM768 group on the TLS client, the TLS server and QUIC, raises the RSA parser's floor from 1024 to 2048 bits, and leaves ML-DSA signatures to a design stage.
-priority: 85
+priority: -25
 labels: [ready]
 issue: 2708
 stages:
@@ -57,7 +57,7 @@ stages:
         content: Add the encapsulation-key modulus check and the decapsulation-key hash check of FIPS 203 §7.2 and §7.3 as refusals, each with a failing case — see PQ S3
         status: pending
       - id: pq-s3-ct
-        content: Make Decaps compare the re-encrypted ciphertext with ctEq and choose K or K-bar with ctSelect, and add a tests/ct-asm.js fixture that fails on a branching compare — see PQ S3
+        content: Make Decaps compare the re-encrypted ciphertext by OR-folding every byte difference into one u32 and taking ctEq of it with zero, choose K or K-bar word by word with ctSelect on that mask, and add a tests/ct-asm.js fixture that fails on a branching compare — see PQ S3
         status: pending
       - id: pq-s3-vectors
         content: Add tests/link/crypto_mlkem and crypto_mlkem_f64 with ACVP keyGen, encap and decap vectors, the C2SP 10000-iteration accumulated vector, and a mutate.py that kills each refusal — see PQ S3
@@ -77,23 +77,29 @@ stages:
       - id: pq-s4-client
         content: Teach std/net/tls/client.ts to generate the hybrid share from 64 more bytes of entropy, split the server share ML-KEM first then x25519, derive the 64-byte shared secret, and wipe the ML-KEM key when the server picks another group — see PQ S4
         status: pending
+      - id: pq-s4-entropy
+        content: Change the TlsClient constructor so it takes the 64-byte ML-KEM seed beside the x25519 and p256 keys, and move its 19 callers in std/net (fetch, tls-tcp, postgres-carrier, tls/record-client), tests/link and tests/fuzz — see PQ S4
+        status: pending
       - id: pq-s4-default
         content: Make the hybrid group the default first share in the client config, keeping x25519 and secp256r1 offered — see PQ S4
+        status: pending
+      - id: pq-s4-pins
+        content: Drop the classical-only groups pin in std/net/postgres-carrier.ts so Postgres gets the hybrid default, and add a tests/run.js check that fails when any std/ TlsClientConfig leaves X25519MLKEM768 out of its groups — see PQ S4
         status: pending
       - id: pq-s4-interop
         content: Add a tests/run.js check that builds a Go crypto/tls server offering only X25519MLKEM768 and completes a handshake with std/net/tls, a counted skip without Go, failing when the group is removed — see PQ S4
         status: pending
       - id: pq-s4-record
-        content: Update docs/security/tls.md and fetch.md with the new share, its lengths and the wipe, and the guide's TLS page — see PQ S4
+        content: Update docs/security/tls.md, fetch.md and postgres.md with the new share, its lengths and the wipe, and the guide's TLS page — see PQ S4
         status: pending
   - id: pq-s5-tls-server
     title: PQ S5 — X25519MLKEM768 on the TLS server and QUIC
-    goal: The TLS server on TCP and under QUIC prefers X25519MLKEM768 when a client offers it, encapsulates to its share and answers with a 1120-byte share, and a ClientHello that spans two QUIC Initial packets is reassembled and accepted.
+    goal: The TLS server on TCP and under QUIC picks X25519MLKEM768 whenever a client lists it, asking with a HelloRetryRequest when the client sent no hybrid share, encapsulates to its share and answers with a 1120-byte share, and a ClientHello that spans two QUIC Initial packets is reassembled and accepted.
     verification: node tests/run.js tls && node tests/run.js quic && node tests/run.js net_http3_server && node tests/run.js net_loopback && node tests/run.js wasi && node tests/run.js performance && node scripts/security-scope.mjs && npm run check && npm run lint && npm run lint:dead
     issue: 2713
     todos:
       - id: pq-s5-server
-        content: Accept and prefer the hybrid group in std/net/tls.ts's group choice, encapsulate with 32 bytes of server entropy, and send a HelloRetryRequest for it when the client offered it without a share — see PQ S5
+        content: Accept and prefer the hybrid group in std/net/tls.ts's group choice, encapsulate with 32 bytes of server entropy, and send a HelloRetryRequest for it when the client listed it without a share, even if an x25519 share came — see PQ S5
         status: pending
       - id: pq-s5-quic
         content: Grow QUIC_CONN_ENTROPY_SIZE in std/net/quic.ts for the encapsulation randomness and move every pin of 104 — see PQ S5
@@ -175,7 +181,7 @@ export const mlkem768Decaps = (dk: Secret<u8[]>, ct: u8[]): Secret<u8[]>   // im
 ```
 
 - `Encaps` answers `null` on an encapsulation key whose coefficients are not all below q (§7.2). `Decaps` refuses a `dk` whose embedded hash H(ek) does not match (§7.3), and a ciphertext of the wrong length.
-- Decaps re-encrypts and compares with `ctEq`, choosing K or J(z‖c) with `ctSelect`. Every intermediate holding the secret (s-hat, the message m', the re-encryption's noise) is wiped before return, per `nish:secret`.
+- Decaps re-encrypts and compares the two 1088-byte ciphertexts without a branch: OR every byte difference into one `u32`, then `ctEq(diff, 0)` gives the mask. `ctEq` and `ctSelect` are scalar builtins (`u32 | u64`, [`runtime/nish.d.ts`](../../runtime/nish.d.ts)), so K or J(z‖c) is chosen word by word with `ctSelect(mask, …)`. Never `timingSafeEqual`'s `boolean`, which hands the optimiser a branch. Every intermediate holding the secret (s-hat, the message m', the re-encryption's noise) is wiped before return, per `nish:secret`.
 - Vectors: NIST ACVP ML-KEM keyGen, encapDecap (AFT and VAL); C2SP CCTV "accumulated" 10,000-iteration vector; the "unlucky" vector that needs many SampleNTT rejections; and a modified-ciphertext vector that must take the implicit-rejection path.
 - Record: `docs/security/crypto-mlkem.md` names what was checked (the §7.2 and §7.3 refusals, the implicit-rejection branch, the wipe), each with the check that fails without it.
 
@@ -183,13 +189,15 @@ export const mlkem768Decaps = (dk: Secret<u8[]>, ct: u8[]): Secret<u8[]>   // im
 
 - `std/net/tls/codec.ts`: `TLS_GROUP_X25519MLKEM768 = 0x11EC`; client share is `ek (1184) || x25519 public (32)` = 1216 bytes; server share is `ct (1088) || x25519 public (32)` = 1120 bytes. ML-KEM comes first for this codepoint (unlike the other hybrids in the draft).
 - `std/net/tls/client.ts`: `tlsClientKnowsGroup` takes the new group. The client draws 64 more bytes of entropy for the ML-KEM seed. The shared secret fed to the key schedule is `K_mlkem (32) || x25519 secret (32)`. A HelloRetryRequest onto x25519 or P-256 wipes the ML-KEM decapsulation key, as `wipeUnpicked` does today for the unpicked key.
+- **The constructor changes.** `new TlsClient(config, clientRandom, x25519Private, p256Private)` ([`client.ts:382`](../../std/net/tls/client.ts)) takes all its randomness from the caller, so the ML-KEM seed (`d ‖ z`, 64 bytes) is a new parameter, held as `Secret<u8[]>` and wiped with the unpicked keys. That moves 19 call sites: `std/net/fetch.ts`, `std/net/tls-tcp.ts`, `std/net/postgres-carrier.ts` and `std/net/tls/record-client.ts`, plus `tests/link` (`net_tls_rsa_server`, `net_tls_client_refusals`, `net_tls_p256`, `net_tls_client_handshake`, `net_tls_client_record`, `httparena_entry`) and `tests/fuzz/targets/tls-server-flight.ts`. It is a public signature change, so the commit is `feat!(net)` and the guide's TLS page shows the new call.
 - Default config: `groups = [X25519MLKEM768, X25519, SECP256R1]`, `shareGroup = X25519MLKEM768`.
+- **No `std/` caller pins a classical-only list.** [`std/net/postgres-carrier.ts:1711`](../../std/net/postgres-carrier.ts) sets `config.groups = [TLS_GROUP_X25519, TLS_GROUP_SECP256R1]`, which would silently keep Postgres classical once the default moves. This is the same trap as rustls's `default-features = false`, which lost `prefer-post-quantum` without telling anyone. Drop the line, since the default already offers both. A `tests/run.js` check then compiles each `std/` module that builds a `TlsClientConfig` and fails when the offered groups lack `0x11EC`. It reads the ClientHello each writes, not the source text, so a multi-line or renamed assignment is still caught. Test programs under `tests/link` that narrow groups on purpose stay as they are.
 - `TLS_MAX_HANDSHAKE_MESSAGE` (65536) already covers the larger messages; check the client's own outbound buffer.
 - Interop: a Go program under `tests/` with `CurvePreferences: []tls.CurveID{tls.X25519MLKEM768}`, built with `GOTOOLCHAIN=local` like `bench/crypto/*/go`. It proves success by its exit status, not its message text (`.claude/testing.md`).
 
 ## PQ S5 — X25519MLKEM768 on the TLS server and QUIC
 
-- `std/net/tls.ts` group choice (around 1849–1900): prefer the hybrid group when it is offered with a share; if it is offered without one and x25519 is shared, take x25519 (no extra round trip), matching Go and BoringSSL. Encapsulate with 32 bytes of server entropy; refuse a client share of the wrong length with `illegal_parameter`.
+- `std/net/tls.ts` group choice (around 1849–1900): pick the hybrid group whenever the client lists it in `supported_groups`. With a hybrid share, use it. Without one, send a HelloRetryRequest for `0x11EC`, even when an x25519 share came (decided 2026-12-05). Go and BoringSSL take the x25519 share instead to save the round trip, but rustls 0.23.48 always prefers PQ, and we follow that: a client that can do PQ always gets it. The round trip only costs clients that list the group without sending its share, since browsers, Go and nish's own client send it first. A second ClientHello that still lacks the hybrid share is refused with `illegal_parameter`, as for any HRR the client did not honour. Encapsulate with 32 bytes of server entropy; refuse a client share of the wrong length with `illegal_parameter`.
 - `std/net/quic.ts`: `QUIC_CONN_ENTROPY_SIZE` grows from 104 to 136. Grep every pin of 104 and the layout comment at line 391.
 - A hybrid ClientHello is about 1.5 kB, which can span two Initial packets. Add a check that the server reassembles it (CRYPTO frames out of order too), and that the anti-amplification limit holds with the larger server flight.
 - Rerun `node tests/run.js performance`, and the handshake rows of `bench/instructions.json` (a raise must be recorded with `--raise` and a measured reason: ML-KEM adds work to every handshake by design).
@@ -214,7 +222,7 @@ Settled: this stage writes a design note only, and building waits for the owner'
 | S2 | `tests/link/crypto_sha256`, `contracts/rfc6234-sha256.json` | `tests/link/crypto_sha3{,_f64}`, `contracts/fips202-sha3.json` |
 | S3 | `tests/link/crypto_x25519`, `ct_asm` fixtures | `tests/link/crypto_mlkem{,_f64}`, `contracts/fips203-mlkem.json`, a ct_asm fixture |
 | S4 | the TLS client checks in `tests/run.js` | a Go-server interop check |
-| S5 | `net_quic_*`, `net_http3_server`, `net_loopback` | a split-Initial check and a Go-client interop check |
+| S5 | `net_quic_*`, `net_http3_server`, `net_loopback`, `net_tls_ext_hrr` | a split-Initial check, a Go-client interop check, and an HRR-for-hybrid check (x25519-only share, hybrid listed) |
 
 ## Verification
 
