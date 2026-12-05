@@ -9,8 +9,12 @@
  * `NISH_BOOTSTRAP` follows in `scripts/bootstrap.sh`. `--shard <i>/<n>` runs the
  * `i`th of `n` slices of the selected cases and link programs, so `n` CI jobs
  * share the corpus between them: the cases are dealt round-robin, and the link
- * programs by their `link` cost in `tests/shard-costs.json`, dearest first, each
- * to the slice with the least so far.
+ * programs by their cost, dearest first, each to the slice with the least so
+ * far. A program's cost is this runner's own seconds for it in
+ * `tests/runner-costs.json`, else its `link` cost in `tests/shard-costs.json`.
+ * The runner prints `TIME  link/<name> <ms> ms` after each program, which
+ * `node scripts/shard-costs.mjs --runner --write <log> ...` turns back into the
+ * first table.
  *
  * `--jobs <p>` runs that slice as `p` processes, one per core by default (at
  * most 8; at most 64 when given). Every check is a `spawnSyncTo` the runner
@@ -51,7 +55,9 @@
  *   - otherwise                the compile must succeed, and the emitted IR must
  *                              equal `<name>.ll` once the module header is stripped
  *   - `<name>.args` present    its contents are extra compiler flags
- *   - `<name>.out` present     the case is linked and run, and its stdout compared
+ *   - `<name>.out` present     the case is linked and run, and its stdout compared;
+ *                              against the runtime and `tests/driver.c` as objects
+ *                              each process compiles once per variant
  *   - `<name>.argv` present    command-line arguments for that run
  *   - `<name>.env` present     the environment for that run, layered over the
  *                              inherited one through `env(1)`
@@ -121,6 +127,8 @@ class Tools {
   env: boolean;
   /** Whether the compiler's `--help` lists `--allow-panics`. See `listsAllowPanics`. */
   allowPanics: boolean;
+  /** The runtime objects compiled so far, by `runtimeDir`; `[]` for a variant clang refused. */
+  runtimes: Map<string, string[]>;
 
   constructor(
     clang: boolean,
@@ -140,6 +148,7 @@ class Tools {
     const node = compiler.endsWith(".js") || compiler.endsWith(".mjs") || compiler.endsWith(".cjs");
     this.compiler = node ? ["node", compiler] : [compiler];
     this.allowPanics = listsAllowPanics(this.compiler, work);
+    this.runtimes = new Map<string, string[]>();
   }
 }
 
@@ -356,20 +365,29 @@ const linkNames = (): string[] => {
   return names;
 };
 
-/** The cost table `tests/run.js` deals its shards by; its `link` costs deal this runner's link programs. */
+/** The cost table `tests/run.js` deals its shards by; its `link` costs price what `RUNNER_COSTS` does not. */
 const SHARD_COSTS: string = "tests/shard-costs.json";
 
 /**
- * Each program's cost in hundredths of a second, by name: the `link` entries
- * of `SHARD_COSTS`, one `"name": seconds` per line, as `scripts/shard-costs.mjs`
- * writes them. A missing table reads as no entries, so every program costs its
- * floor and the deal still splits them by count.
+ * This runner's own seconds per link program, which `scripts/shard-costs.mjs
+ * --runner` writes from the `TIME` lines of its runs. `SHARD_COSTS` alone
+ * dealt it badly: a figure there is a gap in a pooled `tests/run.js` log, so
+ * `net_handler` read 6.7 s and `httparena_entry` 0 where each took 55 s and
+ * 97 s here, and the four parts of one slice took 975 to 1,089 s against 569
+ * to 690 s for another's (run 47415225712).
  */
-const linkCosts = (): Map<string, i32> => {
-  const costs = new Map<string, i32>();
-  const text = readFileSyncOrNull(SHARD_COSTS);
+const RUNNER_COSTS: string = "tests/runner-costs.json";
+
+/**
+ * Adds the `link` entries of the table at `path`, one `"name": seconds` per
+ * line as `scripts/shard-costs.mjs` writes them, to `costs` in hundredths of a
+ * second, keeping any entry `costs` holds already. A missing table adds
+ * nothing.
+ */
+const readLinkCosts = (path: string, costs: Map<string, i32>): void => {
+  const text = readFileSyncOrNull(path);
   if (text === null) {
-    return costs;
+    return;
   }
   let inLink = false;
   for (const raw of splitLines(text)) {
@@ -385,6 +403,10 @@ const linkCosts = (): Map<string, i32> => {
     if (!line.startsWith('"') || colon < 0) {
       continue;
     }
+    const name = line.substring(1, colon);
+    if (costs.has(name)) {
+      continue;
+    }
     const rest = trim(line.substring(colon + 2));
     const value = rest.endsWith(",") ? rest.substring(0, rest.length - 1) : rest;
     const dot = value.indexOf(".");
@@ -394,8 +416,20 @@ const linkCosts = (): Map<string, i32> => {
       const decimals = `${value.substring(dot + 1)}00`;
       hundredths += parseInt(decimals.substring(0, 2));
     }
-    costs.set(line.substring(1, colon), hundredths);
+    costs.set(name, hundredths);
   }
+};
+
+/**
+ * Each program's cost in hundredths of a second, by name: its `RUNNER_COSTS`
+ * entry, or for a program added since that table was measured, its
+ * `SHARD_COSTS` one. A program neither names costs its floor, so with no
+ * tables at all the deal still splits the programs by count.
+ */
+const linkCosts = (): Map<string, i32> => {
+  const costs = new Map<string, i32>();
+  readLinkCosts(RUNNER_COSTS, costs);
+  readLinkCosts(SHARD_COSTS, costs);
   return costs;
 };
 
@@ -536,6 +570,99 @@ const verifyIR = (t: Suite, tools: Tools, label: string, irPath: string, errBase
   }
 };
 
+/**
+ * The C runtime's translation units, the ones a direct `clang` line names (only
+ * `scripts/build.sh` pairs them for its callers): the core (arena, arrays, the
+ * panics), its strings and number formatting, the syscall wrappers, the worker
+ * pool (its sequential fallback without `-pthread`, linked for the CPU count
+ * `--sandbox` primes), the host calls (the wall clock, entropy, file times,
+ * signals), the sockets of `nish:net`, the byte searches that read a vector at
+ * a time, AES-GCM on the CPU's AES instructions, the SHA-256 block on its SHA
+ * instructions, CRC-32 on its CRC instructions, the stdin and terminal calls of
+ * `nish:term`, the byte-class runs of `nish/bytes` and the `--sandbox`
+ * confinement and the executor `spawn` parks async tasks on, split apart so
+ * each carries its own size budget.
+ */
+const runtimeUnits = (): string[] => [
+  "runtime/runtime.c",
+  "runtime/runtime-text.c",
+  "runtime/runtime-os.c",
+  "runtime/runtime-parallel.c",
+  "runtime/runtime-host.c",
+  "runtime/runtime-net.c",
+  "runtime/runtime-uring.c",
+  "runtime/runtime-simd.c",
+  "runtime/runtime-aes.c",
+  "runtime/runtime-sha256.c",
+  "runtime/runtime-chacha20.c",
+  "runtime/runtime-checksum.c",
+  "runtime/runtime-term.c",
+  "runtime/runtime-bytes.c",
+  "runtime/runtime-sandbox.c",
+  "runtime/runtime-shm.c",
+  "runtime/runtime-region.c",
+  "runtime/runtime-async.c",
+];
+
+/** Where this process keeps the runtime objects of one variant: its defines, named. */
+const runtimeDir = (tools: Tools, threaded: boolean, range: boolean): string =>
+  `${tools.work}/runtime-${threaded ? "threads" : "plain"}${range ? "-range" : ""}`;
+
+/**
+ * The objects of `runtimeUnits()` compiled with one variant's defines, and
+ * `tests/driver.c` beside them as `driver.o`, the way `tests/run.js`'s
+ * `runtimeObjects` builds them: compiled on this process's first case that
+ * links with those defines and kept for every later one. They are made again
+ * on every run, in this process's own work directory, so no stale object
+ * from an earlier tree is linked and no `--jobs` child writes one another is
+ * reading.
+ *
+ * Each unit gets `-O2 -ffp-contract=off` and the defines, as the one `clang`
+ * line that compiled the sources with the case gave it: `-O2` as every input
+ * had it, and no fused multiply-add the C did not write, as
+ * `scripts/build.sh` compiles every unit. `-pthread` goes on the compile too,
+ * since it defines `_REENTRANT` there.
+ *
+ * @returns the unit objects in `runtimeUnits()` order, or `[]` when clang refused
+ *   one, with what it said in `<runtimeDir>.err`.
+ */
+const runtimeObjects = (tools: Tools, threaded: boolean, range: boolean): string[] => {
+  const dir = runtimeDir(tools, threaded, range);
+  const built = tools.runtimes.get(dir);
+  if (built !== undefined) {
+    return built;
+  }
+  const objects: string[] = [];
+  let ok = mkdirSync(dir);
+  const sources = runtimeUnits();
+  sources.push("tests/driver.c");
+  for (const source of sources) {
+    if (!ok) {
+      break;
+    }
+    // Every source is one directory deep, `runtime/<unit>.c` or `tests/driver.c`.
+    const object = `${dir}/${source.substring(source.indexOf("/") + 1, source.length - 2)}.o`;
+    const argv: string[] = ["clang", "-O2", "-ffp-contract=off"];
+    if (threaded) {
+      argv.push("-DNISH_THREADS=1");
+      argv.push("-pthread");
+    }
+    if (range) {
+      argv.push("-DNISH_ARENA_RANGE=1");
+    }
+    for (const arg of ["-c", source, "-o", object]) {
+      argv.push(arg);
+    }
+    ok = spawnSyncTo(argv, "", `${dir}.err`) === 0;
+    if (ok && source !== "tests/driver.c") {
+      objects.push(object);
+    }
+  }
+  const kept: string[] = ok ? objects : [];
+  tools.runtimes.set(dir, kept);
+  return kept;
+};
+
 /** One `tests/cases/<name>.ts` and every sidecar beside it. */
 const runGoldenCase = (t: Suite, tools: Tools, name: string): void => {
   const source = readFileSyncOrNull(`${CASES}/${name}.ts`);
@@ -637,9 +764,11 @@ const runGoldenCase = (t: Suite, tools: Tools, name: string): void => {
     link.push("-pthread");
   }
   // WP48: a module with a compact class references `@nish_arena_range_abi`,
-  // which only the range runtime defines, as `tests/run.js` links it.
+  // which only the range runtime defines, as `tests/run.js` links it. The
+  // defines still reach a case's own driver, which includes `runtime/nish.h`.
   const ir = readFileSyncOrNull(irPath);
-  if (ir !== null && ir.indexOf("@nish_arena_range_abi") >= 0) {
+  const range = ir !== null && ir.indexOf("@nish_arena_range_abi") >= 0;
+  if (range) {
     link.push("-DNISH_ARENA_RANGE=1");
   }
   link.push(irPath);
@@ -650,39 +779,19 @@ const runGoldenCase = (t: Suite, tools: Tools, name: string): void => {
     // there and reading that as an `int` prints a number from another planet
     // (`tests/cases/str_f64_mode.c` is exactly that driver).
     const own = `${CASES}/${name}.c`;
-    link.push(readFileSyncOrNull(own) === null ? "tests/driver.c" : own);
+    link.push(readFileSyncOrNull(own) === null ? `${runtimeDir(tools, threaded, range)}/driver.o` : own);
   }
-  // The C runtime is several translation units: the core (arena, arrays, the
-  // panics), its strings and number formatting, the syscall wrappers, the worker
-  // pool (its sequential fallback without `-pthread`, linked for the CPU count
-  // `--sandbox` primes), the host calls (the wall clock, entropy, file times,
-  // signals), the sockets of `nish:net`, the byte searches that read a vector
-  // at a time, AES-GCM on the CPU's AES instructions, the SHA-256 block on its
-  // SHA instructions, CRC-32 on its CRC instructions, the stdin and terminal
-  // calls of `nish:term`, the byte-class runs of `nish/bytes` and the
-  // `--sandbox` confinement and the executor `spawn` parks async tasks on,
-  // split apart so each carries its own size budget.
-  // A direct `clang` line names them; only `scripts/build.sh` pairs them for
-  // its callers.
-  link.push("runtime/runtime.c");
-  link.push("runtime/runtime-text.c");
-  link.push("runtime/runtime-os.c");
-  link.push("runtime/runtime-parallel.c");
-  link.push("runtime/runtime-host.c");
-  link.push("runtime/runtime-net.c");
-  link.push("runtime/runtime-uring.c");
-  link.push("runtime/runtime-simd.c");
-  link.push("runtime/runtime-aes.c");
-  link.push("runtime/runtime-sha256.c");
-  link.push("runtime/runtime-chacha20.c");
-  link.push("runtime/runtime-checksum.c");
-  link.push("runtime/runtime-term.c");
-  link.push("runtime/runtime-bytes.c");
-  link.push("runtime/runtime-sandbox.c");
-  link.push("runtime/runtime-shm.c");
-  link.push("runtime/runtime-region.c");
-  link.push("runtime/runtime-async.c");
-  // As `scripts/build.sh` compiles every unit: no fused multiply-add the C did not write.
+  // The runtime and the driver come in as objects this process compiled once
+  // (`runtimeObjects`), not as sources: as sources, clang compiled all of
+  // `runtimeUnits()` again for every case, about 4 s of a case's 5.
+  const objects = runtimeObjects(tools, threaded, range);
+  if (objects.length === 0) {
+    t.fail(`${name}: links`, `the runtime did not compile: ${trim(readOrEmpty(runtimeDir(tools, threaded, range) + ".err"))}`);
+    return;
+  }
+  for (const object of objects) {
+    link.push(object);
+  }
   link.push("-ffp-contract=off");
   link.push("-lm");
   link.push("-o");
@@ -1355,7 +1464,10 @@ export const main = (): number => {
     for (const name of linksHere(filter, shard, shards, part, parts)) {
       const at = monotonicNanos();
       runLinkCase(t, tools, speedLink, name);
-      slow.record(`link/${name}`, monotonicNanos() - at);
+      const took = monotonicNanos() - at;
+      slow.record(`link/${name}`, took);
+      // What `scripts/shard-costs.mjs --runner` reads back into `RUNNER_COSTS`.
+      console.log(`TIME  link/${name} ${took / toI64(1000000)} ms`);
     }
   }
 

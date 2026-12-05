@@ -63,13 +63,24 @@
  *
  *   node scripts/shard-costs.mjs --check-runner <nish-runner> <slices> <parts>
  *
- * checks the deal the Nish runner (`tests/nish/run.ts`) makes from the same
- * table's `link` costs, through its `--list`: that the `<slices>` slices
+ * checks the deal the Nish runner (`tests/nish/run.ts`) makes from
+ * `tests/runner-costs.json`, and this table's `link` costs for a program that
+ * one does not name, through its `--list`: that the `<slices>` slices
  * cover the whole list once, that each slice's `<parts>` parts (what `--jobs`
  * runs as separate processes) cover that slice once, and that no slice or
  * part carries more link cost than the mean of its siblings plus the dearest
  * program among them, which a cost deal guarantees and the position deal it
  * replaced broke (504 s against a mean of 418 s on the last of three slices).
+ *
+ *   node scripts/shard-costs.mjs --runner [--write] <log> <log> ...
+ *
+ * prints (with `--write`, writes) `tests/runner-costs.json`, the runner's own
+ * seconds per link program: the median of the `TIME  link/<name> <ms> ms`
+ * lines the runner prints after each, over every log given. A log is a
+ * `runner` job's (its timestamps are skipped) or a local run's output. This
+ * table's figures are gaps in a pooled `tests/run.js` log and price the
+ * runner's programs badly (`RUNNER_COSTS` in `tests/nish/run.ts`), so the
+ * runner deals by its own and falls back to these.
  */
 import fs from "node:fs"
 import path from "node:path"
@@ -96,7 +107,11 @@ const checkRunner = (runner, slices, parts) => {
     }
     return r.stdout.split("\n").filter((l) => l.length > 0)
   }
-  const costs = JSON.parse(fs.readFileSync(path.join(root, "tests", "shard-costs.json"), "utf8")).link
+  // The runner's `linkCosts`: its own table's figure, else this table's.
+  const costs = {
+    ...JSON.parse(fs.readFileSync(path.join(root, "tests", "shard-costs.json"), "utf8")).link,
+    ...runnerCosts(),
+  }
   // tests/run.js's `linkFloor`, which the runner's `dealByCost` copies.
   const cost = (line) => {
     const name = line.slice("link ".length)
@@ -150,8 +165,56 @@ const checkRunner = (runner, slices, parts) => {
   )
 }
 
+/** `tests/runner-costs.json`'s `link` entries, or none when there is no such table. */
+function runnerCosts() {
+  const file = path.join(root, "tests", "runner-costs.json")
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")).link : {}
+}
+
+/**
+ * The `--runner` mode; see the header. Each `<log>` is a file the runner's
+ * output went to, a `runner` job's log as GitHub serves it or a local run's,
+ * and a program's seconds are the median of its `TIME` lines over them.
+ */
+const measureRunner = (logs, write) => {
+  if (logs.length === 0) {
+    console.error("usage: node scripts/shard-costs.mjs --runner [--write] <log> ...")
+    process.exit(2)
+  }
+  const seen = new Map()
+  for (const log of logs) {
+    for (const line of fs.readFileSync(log, "utf8").split("\n")) {
+      const m = /(?:^|Z )TIME {2}link\/(\S+) (\d+) ms$/.exec(line.trimEnd())
+      if (m) {
+        seen.set(m[1], [...(seen.get(m[1]) ?? []), Number(m[2]) / 1000])
+      }
+    }
+  }
+  if (seen.size === 0) {
+    console.error(`no TIME lines in ${logs.join(", ")}: give it the runner's output`)
+    process.exit(1)
+  }
+  const ordered = [...seen.keys()].sort()
+  const table = { link: Object.fromEntries(ordered.map((name) => [name, Math.round(median(seen.get(name)) * 10) / 10])) }
+  const text = `${JSON.stringify(table, null, 2)}\n`
+  if (write) {
+    fs.writeFileSync(path.join(root, "tests", "runner-costs.json"), text)
+    console.error(`wrote tests/runner-costs.json: ${seen.size} programs from ${logs.length} log(s)`)
+  } else {
+    process.stdout.write(text)
+  }
+}
+
 if (argv[0] === "--check-runner") {
   checkRunner(argv[1], Number(argv[2]), Number(argv[3]))
+  process.exit(0)
+}
+if (argv[0] === "--runner") {
+  const rest = argv.slice(1)
+  measureRunner(
+    rest.filter((a) => a !== "--write"),
+    rest.includes("--write")
+  )
   process.exit(0)
 }
 const write = argv.includes("--write")
@@ -549,7 +612,7 @@ const measureRun = (dir) => {
   return run
 }
 
-const median = (xs) => {
+function median(xs) {
   const s = [...xs].sort((a, b) => a - b)
   return s.length % 2 === 1 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2
 }
