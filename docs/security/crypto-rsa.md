@@ -205,12 +205,13 @@ each refusal rule in `std/crypto/rsa.ts` was replaced, one at a time, by
 `--allow-panics`, runs both, and restores the file in a `finally`. A rule is
 caught when either run exits nonzero. The script exits nonzero unless exactly
 the rules in its `UNCAUGHT` list go uncaught and every other rule is caught.
-The run on ccd6aab2, which raised the floor to 2048 bits and added
-`rsaParsePublicKeyBits` with its two clamp rules, printed "31 of 54 rules
-caught" and "every rule caught except those listed, each missed", and exited
-0, with the same 23 uncaught rules as the runs before it (c288673f9,
-3a3c0a5ab and 1ca886e8, each "29 of 52"). `git diff std/crypto/rsa.ts`
-was empty after each run.
+The run on the `std/crypto/rsa.ts` that raised the floor to 2048 bits and
+added `rsaParsePublicKeyBits` with its two clamp rules (git blob a8b983b9,
+which `git rev-parse <commit>:std/crypto/rsa.ts` names in any commit that
+carries it) printed "31 of 54 rules caught" and "every rule caught except
+those listed, each missed", and exited 0, with the same 23 uncaught rules as
+the runs before it (c288673f9, 3a3c0a5ab and 1ca886e8, each "29 of 52").
+`git diff std/crypto/rsa.ts` was empty after each run.
 
 These 31 rules were each caught, by a failing check or by a panic in the debug
 profile ("index out of range", or "attempt to add with overflow"):
