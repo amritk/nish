@@ -349,6 +349,41 @@ export const sha3Checks = (): i32 => {
     ].join("")
   );
 
+  // --- Near the rate, checked against hashlib -------------------------------
+  // One byte short of the rate puts the domain bits and the final bit in one
+  // byte (0x9f for SHAKE, 0x86 for SHA-3); a full rate pads a block of its own;
+  // one past the rate starts a second block.
+  t.eqStr(
+    "SHAKE128 of 167 bytes of a3, one short of the rate (checked against hashlib)",
+    hexOf(shake128(repeated(toU8(0xa3), 167), 32)),
+    "e783d770f81839ef4c1584c25275d85110fae5d7cb94ae5dbeebefb328c8034d"
+  );
+  t.eqStr(
+    "SHAKE128 of 168 bytes of a3, one rate (checked against hashlib)",
+    hexOf(shake128(repeated(toU8(0xa3), 168), 32)),
+    "4d24ec06f7d2b3a71ca0a1b0f3ac5ce970beebd83008e7497dd72cfc34c967aa"
+  );
+  t.eqStr(
+    "SHAKE256 of 135 bytes of a3, one short of the rate (checked against hashlib)",
+    hexOf(shake256(repeated(toU8(0xa3), 135), 32)),
+    "36acdc8ec09dad14523122174245fb10f297998ec08d524d65c90fe57ac0d006"
+  );
+  t.eqStr(
+    "SHAKE256 of 136 bytes of a3, one rate (checked against hashlib)",
+    hexOf(shake256(repeated(toU8(0xa3), 136), 32)),
+    "ed6a19aeeec3d80f588cc95d705e6c3244a0586d2b15fb0f27070f3002e864e0"
+  );
+  t.eqStr(
+    "SHA3-256 of 137 bytes of a3, one past the rate (checked against hashlib)",
+    hexOf(sha3_256(repeated(toU8(0xa3), 137))),
+    "e2fa06eaa22fe60106af67d5f6ea093fe58f07d2dcfb06d51057953f114849a7"
+  );
+  t.eqStr(
+    "SHA3-512 of 73 bytes of a3, one past the rate (checked against hashlib)",
+    hexOf(sha3_512(repeated(toU8(0xa3), 73))),
+    "b5d2e4263c9ee9c66993a29db88c04a479df53ad69fb6742dffb0789a14e35fe46bc0f3a8bac7a2b83335b9b4ebb05b07fce2960a790e628a1dde08eb6bb22e0"
+  );
+
   // --- Streaming ------------------------------------------------------------
   const streamMsg: u8[] = repeated(toU8(0xa3), 200);
   const streamWant: string = [
@@ -405,6 +440,36 @@ export const sha3Checks = (): i32 => {
   t.eqBool("squeezeInto running past the end answers false", squeeze128At(refused, out, 4, 5), false);
   t.eqBool("squeezeInto at the largest i32 answers false", squeeze128At(refused, out, 2147483647, 1), false);
   t.eqStr("a refused squeezeInto writes nothing", hexOf(out), untouched);
+  // A refusal before the first squeeze may not pad: the stream must still
+  // absorb, and its output be the whole message's.
+  const tail: u8[] = [toU8(1), toU8(2), toU8(3)];
+  const reopened: Shake128 = new Shake128();
+  reopened.absorb(streamMsg);
+  squeeze128At(reopened, out, -1, 4);
+  squeeze128At(reopened, out, 0, -1);
+  squeeze128At(reopened, out, 9, 0);
+  squeeze128At(reopened, out, 4, 5);
+  t.ok("absorb after refused squeezeIntos answers true", reopened.absorb(tail));
+  const extended: u8[] = bytesBetween(streamMsg, zero, 200);
+  for (const b of tail) {
+    extended.push(b);
+  }
+  t.eqStr(
+    "refused squeezeIntos before the first squeeze left the stream absorbing",
+    squeeze128InChunks(reopened, 16, 16),
+    hexOf(shake128(extended, 16))
+  );
+  // A refusal in the middle of the output leaves the next bytes where they were.
+  const midway: Shake128 = new Shake128();
+  midway.absorb(streamMsg);
+  const head: u8[] = repeated(toU8(0), 5);
+  squeeze128At(midway, head, 0, 5);
+  t.eqBool("squeezeInto mid-stream running past the end answers false", squeeze128At(midway, out, 4, 5), false);
+  t.eqStr(
+    "a refusal mid-stream did not advance the stream",
+    squeeze128InChunks(midway, 8, 8),
+    hexOf(bytesBetween(shake128(streamMsg, streamLength), 5, 13))
+  );
   t.ok("squeezeInto of no bytes at the very end answers true", squeeze128At(refused, out, 8, 0));
   t.ok("squeezeInto of the whole array answers true", squeeze128At(refused, out, 0, 8));
   t.eqStr("the refused calls did not advance the stream", hexOf(out), hexOf(bytesBetween(shake128(streamMsg, streamLength), zero, 8)));
@@ -419,12 +484,31 @@ export const sha3Checks = (): i32 => {
   t.eqBool("Shake256 absorb after a squeeze answers false", refused256.absorb(streamMsg), false);
   t.eqBool("Shake256 squeezeInto running past the end answers false", squeeze256At(refused256, out, 1, 8), false);
   t.eqStr("Shake256 of nothing squeezes the empty message's output", hexOf(out), hexOf(shake256(empty, 8)));
+  t.ok("Shake256 squeezeInto after its refusals answers true", squeeze256At(refused256, out, 0, 8));
+  t.eqStr(
+    "Shake256's refusals neither absorbed nor advanced the stream",
+    hexOf(out),
+    hexOf(bytesBetween(shake256(empty, 16), 8, 16))
+  );
   refused256.reset();
   refused256.absorb(streamMsg);
   t.eqStr("Shake256 reset starts a new message", squeeze256InChunks(refused256, 300, 300), shake256Want);
+  // A first squeeze of no bytes still pads: absorbing is over.
+  const padded: Shake128 = new Shake128();
+  padded.absorb(streamMsg);
+  t.ok("a first squeezeInto of no bytes answers true", squeeze128At(padded, out, 0, 0));
+  t.eqBool("absorb after a squeeze of no bytes answers false", padded.absorb(tail), false);
+  t.eqStr("a squeeze of no bytes padded the message as it was", squeeze128InChunks(padded, 16, 16), hexOf(shake128(streamMsg, 16)));
+  // reset part-way through a block drops the bytes not yet permuted.
+  const partial: Shake128 = new Shake128();
+  partial.absorb(tail);
+  partial.reset();
+  partial.absorb(streamMsg);
+  t.eqStr("reset mid-absorb starts a new message", squeeze128InChunks(partial, streamLength, streamLength), streamWant);
 
   // --- Lengths and fresh arrays ---------------------------------------------
   t.eqI32("shake128 with a negative length gives no bytes", toI32(shake128(streamMsg, -1).length), zero);
+  t.eqI32("shake256 with a negative length gives no bytes", toI32(shake256(streamMsg, -1).length), zero);
   t.eqI32("shake256 with a length of 0 gives no bytes", toI32(shake256(streamMsg, zero).length), zero);
   const first: u8[] = sha3_256(empty);
   const second: u8[] = sha3_256(empty);

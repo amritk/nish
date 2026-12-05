@@ -23,6 +23,12 @@ PASS  SHAKE256 (VariableOut COUNT = 1240, 250 bytes out)
 PASS  SHAKE256 of the empty message (SHAKE256ShortMsg Len = 0, 32 bytes out)
 PASS  SHAKE128 of 200 bytes of a3, 500 bytes out (checked against hashlib)
 PASS  SHAKE256 of 200 bytes of a3, 300 bytes out (checked against hashlib)
+PASS  SHAKE128 of 167 bytes of a3, one short of the rate (checked against hashlib)
+PASS  SHAKE128 of 168 bytes of a3, one rate (checked against hashlib)
+PASS  SHAKE256 of 135 bytes of a3, one short of the rate (checked against hashlib)
+PASS  SHAKE256 of 136 bytes of a3, one rate (checked against hashlib)
+PASS  SHA3-256 of 137 bytes of a3, one past the rate (checked against hashlib)
+PASS  SHA3-512 of 73 bytes of a3, one past the rate (checked against hashlib)
 PASS  the 500 bytes squeezed in one call
 PASS  the message absorbed a byte a call, squeezed a byte a call
 PASS  squeezed 7 bytes a call
@@ -39,6 +45,10 @@ PASS  squeezeInto starting past the end answers false
 PASS  squeezeInto running past the end answers false
 PASS  squeezeInto at the largest i32 answers false
 PASS  a refused squeezeInto writes nothing
+PASS  absorb after refused squeezeIntos answers true
+PASS  refused squeezeIntos before the first squeeze left the stream absorbing
+PASS  squeezeInto mid-stream running past the end answers false
+PASS  a refusal mid-stream did not advance the stream
 PASS  squeezeInto of no bytes at the very end answers true
 PASS  squeezeInto of the whole array answers true
 PASS  the refused calls did not advance the stream
@@ -51,9 +61,16 @@ PASS  Shake256 squeezeInto of the whole array answers true
 PASS  Shake256 absorb after a squeeze answers false
 PASS  Shake256 squeezeInto running past the end answers false
 PASS  Shake256 of nothing squeezes the empty message's output
+PASS  Shake256 squeezeInto after its refusals answers true
+PASS  Shake256's refusals neither absorbed nor advanced the stream
 PASS  Shake256 reset starts a new message
+PASS  a first squeezeInto of no bytes answers true
+PASS  absorb after a squeeze of no bytes answers false
+PASS  a squeeze of no bytes padded the message as it was
+PASS  reset mid-absorb starts a new message
 PASS  shake128 with a negative length gives no bytes
+PASS  shake256 with a negative length gives no bytes
 PASS  shake256 with a length of 0 gives no bytes
 PASS  each digest is a fresh array
 PASS  a SHA3-512 digest is SHA3_512_SIZE bytes long
-sha3: 58 passed, 0 failed, 0 skipped
+sha3: 75 passed, 0 failed, 0 skipped

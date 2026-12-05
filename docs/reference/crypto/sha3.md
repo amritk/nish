@@ -78,10 +78,11 @@ SHAKE256 (FIPS 202 §6.2) as a stream: `absorb` the message in as many parts as 
 <scalar-callout type="info">
 
 All four are one sponge (FIPS 202 §4) over the permutation Keccak-f[1600]
-(§3.3), and differ only in its rate and in the domain bits their padding
-starts with (§6.1, §6.2). The hashes give a fixed-length digest; the two
-extendable-output functions give as many bytes as their caller asks for,
-which is what ML-KEM and ML-DSA draw their matrices and noise from.
+(Keccak-p[1600, 24], §3.3 and §3.4), and differ only in its rate and in
+the domain bits their padding starts with (§6.1, §6.2). The hashes give a
+fixed-length digest; the two extendable-output functions give as many
+bytes as their caller asks for, which is what ML-KEM and ML-DSA draw their
+matrices and noise from.
 
 </scalar-callout>
 
@@ -227,7 +228,7 @@ class Shake128
 | --- | --- |
 | `new Shake128()` | An empty SHAKE128 stream, absorbing. |
 | `absorb(data: u8[]): boolean` | Absorbs all of `data` as the next part of the message. Once squeezing has begun the message is padded and closed, so this answers `false` and absorbs nothing; `reset` starts a new message. |
-| `reset(): void` | Starts a new, empty message: the state is zeroed and the stream absorbs again. |
+| `reset(): void` | Starts a new, empty message: the state is cleared, not securely wiped, and the stream absorbs again. |
 | `squeezeInto(out: u8[], at: i32, length: i32): boolean` | Writes the next `length` bytes of the output stream at `out[at .. at + length)`. The first call ends the message. A window outside `out` answers `false`, writes nothing and leaves the stream where it was, rather than writing the part that fits. |
 
 ### Shake256
@@ -245,7 +246,7 @@ class Shake256
 | --- | --- |
 | `new Shake256()` | An empty SHAKE256 stream, absorbing. |
 | `absorb(data: u8[]): boolean` | Absorbs all of `data` as the next part of the message. Once squeezing has begun the message is padded and closed, so this answers `false` and absorbs nothing; `reset` starts a new message. |
-| `reset(): void` | Starts a new, empty message: the state is zeroed and the stream absorbs again. |
+| `reset(): void` | Starts a new, empty message: the state is cleared, not securely wiped, and the stream absorbs again. |
 | `squeezeInto(out: u8[], at: i32, length: i32): boolean` | Writes the next `length` bytes of the output stream at `out[at .. at + length)`. The first call ends the message. A window outside `out` answers `false`, writes nothing and leaves the stream where it was, rather than writing the part that fits. |
 
 ## Constants

@@ -15,8 +15,8 @@ import { Args, baseOf, fold, foldStart, Inputs, inputs, now, parseArgs, report, 
 /** HKDF-Expand's output: the 42 bytes of RFC 5869's first test case. */
 const HKDF_OUT: i32 = 42
 
-/** SHA-256 (`which` 0), SHA-512 (1) or SHA3-256 (2) over the message, `iterations` times. */
-const digestLoop = (a: Args, which: i32): i32 => {
+/** `sha256` or `sha512` over the message, `iterations` times. */
+const digestLoop = (a: Args, wide: boolean): i32 => {
   const inp: Inputs = inputs(a.kernel, a.size, 0, 0, 0, a.size)
   const msg: u8[] = inp.msg
   const base: u8[] = baseOf(msg, 0)
@@ -24,15 +24,22 @@ const digestLoop = (a: Args, which: i32): i32 => {
   const started: i64 = now()
   for (let i: i32 = 0; i < a.iterations; i++) {
     tweak(msg, 0, base, i)
-    let digest: u8[] = []
-    if (which === 2) {
-      digest = sha3_256(msg)
-    } else if (which === 1) {
-      digest = sha512(msg)
-    } else {
-      digest = sha256(msg)
-    }
-    sum = fold(sum, digest)
+    sum = fold(sum, wide ? sha512(msg) : sha256(msg))
+  }
+  report(sum, started)
+  return 0
+}
+
+/** `sha3_256` over the message, `iterations` times: `digestLoop`'s loop with its own hash. */
+const sha3Loop = (a: Args): i32 => {
+  const inp: Inputs = inputs(a.kernel, a.size, 0, 0, 0, a.size)
+  const msg: u8[] = inp.msg
+  const base: u8[] = baseOf(msg, 0)
+  let sum: u32 = foldStart()
+  const started: i64 = now()
+  for (let i: i32 = 0; i < a.iterations; i++) {
+    tweak(msg, 0, base, i)
+    sum = fold(sum, sha3_256(msg))
   }
   report(sum, started)
   return 0
@@ -79,13 +86,13 @@ export const main = (): i32 => {
     return 2
   }
   if (a.kernel === "sha256") {
-    return digestLoop(a, 0)
+    return digestLoop(a, false)
   }
   if (a.kernel === "sha512") {
-    return digestLoop(a, 1)
+    return digestLoop(a, true)
   }
   if (a.kernel === "sha3-256") {
-    return digestLoop(a, 2)
+    return sha3Loop(a)
   }
   if (a.kernel === "hmac-sha256") {
     return hmacLoop(a)

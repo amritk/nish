@@ -3,10 +3,11 @@
  * defines them, in pure Nish.
  *
  * All four are one sponge (FIPS 202 §4) over the permutation Keccak-f[1600]
- * (§3.3), and differ only in its rate and in the domain bits their padding
- * starts with (§6.1, §6.2). The hashes give a fixed-length digest; the two
- * extendable-output functions give as many bytes as their caller asks for,
- * which is what ML-KEM and ML-DSA draw their matrices and noise from.
+ * (Keccak-p[1600, 24], §3.3 and §3.4), and differ only in its rate and in
+ * the domain bits their padding starts with (§6.1, §6.2). The hashes give a
+ * fixed-length digest; the two extendable-output functions give as many
+ * bytes as their caller asks for, which is what ML-KEM and ML-DSA draw their
+ * matrices and noise from.
  *
  *     import { sha3_256, shake128, Shake128 } from "nish/crypto/sha3";
  *
@@ -125,7 +126,7 @@ const sha3RoundConstant = (round: i32): u64 => {
 }
 
 /**
- * Keccak-f[1600] of FIPS 202 §3.3 (Keccak-p[1600, 24] of §3.3, Algorithm 7),
+ * Keccak-f[1600] of FIPS 202 §3.4, which is Keccak-p[1600, 24] (§3.3, Algorithm 7),
  * applied in place to the twenty-five lanes of `lanes`, lane (x, y) at index
  * x + 5y, each lane's bit z at bit z of its `u64` (§3.1.2, §B.1).
  *
@@ -316,9 +317,10 @@ class Sha3Sponge {
   lanes: u64[]
   /**
    * One block, sized for the widest rate (168 bytes) so that no rate can
-   * outgrow it; only its first `rate` bytes are used. While absorbing, its first `fill` bytes are
-   * input not yet XORed into the state; while squeezing, it is the rate part
-   * of the state as bytes, and its first `fill` bytes have been given out.
+   * outgrow it; only its first `rate` bytes are used. While absorbing, its
+   * first `fill` bytes are input not yet XORed into the state; while
+   * squeezing, it is the rate part of the state as bytes, and its first
+   * `fill` bytes have been given out.
    */
   block: u8[]
   /** The rate r of §4 in bytes: 168, 136 or 72. */
@@ -544,7 +546,12 @@ const sha3Squeeze = (s: Sha3Sponge, out: u8[], at: i32, length: i32): boolean =>
   return true
 }
 
-/** Puts a sponge back to empty: every lane and block byte zeroed, absorbing again. */
+/**
+ * Puts a sponge back to empty: every lane and block byte set to zero, absorbing
+ * again. The stores are plain ones, not the volatile wipe `nish:secret` pins,
+ * so an optimizer may drop them: this clears the state, it does not securely
+ * wipe it.
+ */
 const sha3Clear = (s: Sha3Sponge): void => {
   const lanes: u64[] = s.lanes
   for (let i: i32 = 0; i < toI32(lanes.length); i += 1) {
@@ -630,8 +637,8 @@ export const shake256 = (message: u8[], length: i32): u8[] =>
  * and then 20 gives the same 30 bytes as squeezing 30 at once.
  */
 export class Shake128 {
-  /** @internal The sponge, rate 168 bytes. */
-  sponge: Sha3Sponge
+  /** The sponge, rate 168 bytes. */
+  private sponge: Sha3Sponge
 
   /** An empty SHAKE128 stream, absorbing. */
   constructor() {
@@ -669,7 +676,10 @@ export class Shake128 {
     return sha3Squeeze(this.sponge, out, at, length)
   }
 
-  /** Starts a new, empty message: the state is zeroed and the stream absorbs again. */
+  /**
+   * Starts a new, empty message: the state is cleared, not securely wiped, and
+   * the stream absorbs again.
+   */
   reset(): void {
     sha3Clear(this.sponge)
   }
@@ -682,8 +692,8 @@ export class Shake128 {
  * and then 20 gives the same 30 bytes as squeezing 30 at once.
  */
 export class Shake256 {
-  /** @internal The sponge, rate 136 bytes. */
-  sponge: Sha3Sponge
+  /** The sponge, rate 136 bytes. */
+  private sponge: Sha3Sponge
 
   /** An empty SHAKE256 stream, absorbing. */
   constructor() {
@@ -721,7 +731,10 @@ export class Shake256 {
     return sha3Squeeze(this.sponge, out, at, length)
   }
 
-  /** Starts a new, empty message: the state is zeroed and the stream absorbs again. */
+  /**
+   * Starts a new, empty message: the state is cleared, not securely wiped, and
+   * the stream absorbs again.
+   */
   reset(): void {
     sha3Clear(this.sponge)
   }
