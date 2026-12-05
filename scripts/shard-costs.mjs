@@ -166,9 +166,14 @@ const checkRunner = (runner, slices, parts) => {
 }
 
 /** `tests/runner-costs.json`'s `link` entries, or none when there is no such table. */
-function runnerCosts() {
+const runnerCosts = () => {
   const file = path.join(root, "tests", "runner-costs.json")
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")).link : {}
+}
+
+const median = (xs) => {
+  const s = [...xs].sort((a, b) => a - b)
+  return s.length % 2 === 1 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2
 }
 
 /**
@@ -176,7 +181,7 @@ function runnerCosts() {
  * output went to, a `runner` job's log as GitHub serves it or a local run's,
  * and a program's seconds are the median of its `TIME` lines over them.
  */
-const measureRunner = (logs, write) => {
+const measureRunner = (logs, toFile) => {
   if (logs.length === 0) {
     console.error("usage: node scripts/shard-costs.mjs --runner [--write] <log> ...")
     process.exit(2)
@@ -195,9 +200,11 @@ const measureRunner = (logs, write) => {
     process.exit(1)
   }
   const ordered = [...seen.keys()].sort()
-  const table = { link: Object.fromEntries(ordered.map((name) => [name, Math.round(median(seen.get(name)) * 10) / 10])) }
+  const table = {
+    link: Object.fromEntries(ordered.map((name) => [name, Math.round(median(seen.get(name)) * 10) / 10])),
+  }
   const text = `${JSON.stringify(table, null, 2)}\n`
-  if (write) {
+  if (toFile) {
     fs.writeFileSync(path.join(root, "tests", "runner-costs.json"), text)
     console.error(`wrote tests/runner-costs.json: ${seen.size} programs from ${logs.length} log(s)`)
   } else {
@@ -610,11 +617,6 @@ const measureRun = (dir) => {
     }
   }
   return run
-}
-
-function median(xs) {
-  const s = [...xs].sort((a, b) => a - b)
-  return s.length % 2 === 1 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2
 }
 
 const measured = runs.map(measureRun)
