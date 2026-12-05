@@ -146,7 +146,7 @@ export const tzdataTablesText = (
   while (start >= 0 && start < zones.length) {
     const newline = zones.indexOf("\n", start)
     const end = newline < 0 ? zones.length : newline
-    if (end < start || end > zones.length) {
+    if (end < start || !(end >= 0 && end <= zones.length)) {
       break
     }
     const line = zones.substring(start, end)
@@ -155,6 +155,9 @@ export const tzdataTablesText = (
     const second = first < 0 ? -1 : line.indexOf(" ", first + 1)
     if (line.startsWith("#") || first <= 0 || second <= first || second >= line.length) {
       continue // the header, or the empty last line
+    }
+    if (!(first >= 0 && first <= line.length && second >= 0 && second <= line.length)) {
+      continue
     }
     const kind = line.substring(0, first)
     const name = line.substring(first + 1, second)
@@ -178,16 +181,16 @@ export const tzdataTablesText = (
   }
   const tables = new TzdataTables(names, targets, blobs, blobAt)
   let k = 0
-  while (k < zoneNames.length) {
-    if (!named || quoted.has(tzdataFold(zoneNames[k]))) {
-      tzdataKeep(tables, zoneBlobs, zoneNames[k], k)
+  for (const zoneName of zoneNames) {
+    if (!named || quoted.has(tzdataFold(zoneName))) {
+      tzdataKeep(tables, zoneBlobs, zoneName, k)
     }
     k = k + 1
   }
   k = 0
-  while (k < linkNames.length && k < linkTargets.length) {
-    if (!named || quoted.has(tzdataFold(linkNames[k]))) {
-      tzdataKeep(tables, zoneBlobs, linkNames[k], zoneAt.get(linkTargets[k], -1))
+  for (const linkName of linkNames) {
+    if (k >= 0 && k < linkTargets.length && (!named || quoted.has(tzdataFold(linkName)))) {
+      tzdataKeep(tables, zoneBlobs, linkName, zoneAt.get(linkTargets[k], -1))
     }
     k = k + 1
   }
