@@ -238,8 +238,7 @@ const rsaBitLength = (v: u8[]): i32 => {
  * @returns A new key whose modulus and exponent are copied out of `der`, or
  *   `null`.
  */
-export const rsaParsePublicKey = (der: u8[]): RsaPublicKey | null =>
-  rsaParsePublicKeyBits(der, RSA_MIN_BITS)
+export const rsaParsePublicKey = (der: u8[]): RsaPublicKey | null => rsaParsePublicKeyBits(der, RSA_MIN_BITS)
 
 /**
  * Reads a key as `rsaParsePublicKey` does, with a modulus floor of `minBits`

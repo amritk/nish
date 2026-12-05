@@ -28702,6 +28702,13 @@ const DECLARED = [
     changelog: "prove or remove the threads.ts and serve.ts sites left from WP80",
     why: "a test program new in this change: Response.bytes is now a window contract, so a window the checker sees outside buf is refused with NL2828, where the seed's Response.bytes checks it at run time and builds the program",
   },
+  // PQ S1: the tests call rsaParsePublicKeyBits, new with the 2048-bit floor.
+  ...["tests/link/crypto_rsa/main.ts", "tests/link/crypto_rsa_der_refusals/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "raise the RSA public-key floor to 2048 bits",
+    why: "the program calls rsaParsePublicKeyBits, which is new in this release, so the reference refuses it",
+  })),
 ]
 
 /**

@@ -36115,7 +36115,7 @@ function rsaParsePublicKey(der: u8[]): RsaPublicKey | null -> @nish.rsaParsePubl
   calls: nish.rsaParsePublicKeyBits
   pointer der: size=0 writesThrough=false captured=false passedTo=nish.rsaParsePublicKeyBits#0
   stackSites=0 stackLocals=0
-  callee +0:3 rsaParsePublicKeyBits -> @nish.rsaParsePublicKeyBits
+  callee +0:70 rsaParsePublicKeyBits -> @nish.rsaParsePublicKeyBits
 function rsaParsePublicKeyBits(der: u8[], minBits: i32): RsaPublicKey | null -> @nish.rsaParsePublicKeyBits [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: minBits
