@@ -516,7 +516,8 @@ export const main = (): i32 => {
 ```
 
 The surface: `Ok(v)` / `Ok()`, `Err(e)`, `r.isOk()`, `r.isErr()`, `r.ok`,
-`r.value`, `r.error`, `r.orReturn()`, `r.unwrapOr(d)`, `r.expect(msg)`. There
+`r.value`, `r.error`, `r.orReturn()`, `r.unwrapOr(d)`, `r.expect(msg)`,
+`r.context(code, msg)`. There
 is deliberately no `unwrap()` — `expect` insists on a reason — and no
 `map`/`andThen`, whose callbacks are usually closures, which a function
 reference cannot hold.
@@ -532,8 +533,10 @@ reference cannot hold.
    the failure.
 3. **Propagation is contagious.** `r.orReturn()` is legal only inside a
    function that itself returns a `Result` whose error arm accepts `E`. There
-   is no implicit error conversion — convert by hand with
-   `if (r.isErr()) { return Err(…); }`.
+   is no implicit error conversion, and converting by hand must keep the
+   failure as the new error's cause: a `return Err(x)` in a branch that
+   narrowed `r` to its error, where `x` does not carry `r.error`, is NL2851
+   (see "Errors keep their cause" below).
 
 <!-- nish:err NL2044 -->
 ```ts
@@ -558,6 +561,116 @@ The proof stays with `r`: `const y = r`, `c ? r : q` and `[r]` are plain
 `panic(message)` is the other ending: message to stderr, exit 1. It is for an
 invariant that cannot hold, not for a failure a caller should handle. It
 terminates control flow, so a non-`void` function may end with it.
+
+### Errors keep their cause
+
+Every error with a cause starts with TypeScript's `Error` fields, `name`,
+`message`, `cause`. Pick by who the error is for:
+
+- **An application uses `Failure<C>`**, a built-in: `C` is a string enum of
+  codes. `r.context(code, msg).orReturn()` converts and propagates in one
+  line; `Failure.internal(code, msg)` / `Failure.public(code, msg)` build one
+  fresh, `Failure.from(e, code, msg)` and `f.wrap(code, msg)` wrap a cause.
+  `new Failure` is refused.
+- **A library defines `class X implements Error`** with `readonly name`,
+  `message`, `cause: Error | null` as the **first three fields, in that
+  order**, then its own. `implements`, never `extends` (there is no
+  inheritance). `new Error(msg)` and `new Error(msg, { cause })` build a
+  plain one; never an object literal.
+
+<!-- nish:ok -->
+```ts
+enum ConfigError {
+  BadPort = "BAD_PORT",
+}
+
+const parsePort = (text: string): Result<i32, string> => {
+  if (text !== "8080") {
+    return Err(`cannot parse '${text}'`);
+  }
+  return Ok(8080);
+};
+
+const loadPort = (text: string): Result<i32, Failure<ConfigError>> => {
+  const port = parsePort(text).context(ConfigError.BadPort, "bad port").orReturn();
+  return Ok(port);
+};
+
+export const main = (): i32 => {
+  const r = loadPort("80x");
+  if (r.isErr()) {
+    console.error(errorText(r.error));   // BAD_PORT: bad port (main.ts:13:16)
+    return 1;                            // caused by: Error: cannot parse '80x'
+  }
+  return 0;
+};
+```
+
+<!-- nish:ok -->
+```ts
+class ParseError implements Error {
+  readonly name: string = "ParseError";
+  readonly message: string;
+  readonly cause: Error | null;
+  readonly offset: i32;
+
+  constructor(message: string, cause: Error | null, offset: i32) {
+    this.message = message;
+    this.cause = cause;
+    this.offset = offset;
+  }
+}
+
+const check = (text: string): Result<i32, string> => {
+  return text === "7" ? Ok(7) : Err(`'${text}' is not 7`);
+};
+
+export const parse = (text: string): Result<i32, ParseError> => {
+  const r = check(text);
+  if (r.isErr()) {
+    return Err(new ParseError("bad number", new Error(r.error), 0));
+  }
+  return Ok(r.value);
+};
+
+export const main = (): i32 => parse("7").unwrapOr(0) === 7 ? 0 : 1;
+```
+
+The guard (NL2851) accepts, in a narrowed error branch: `r.error`,
+`r.context(…)`, `r.error.wrap(…)`, `Failure.from(r.error, …)`,
+`new Error(msg, { cause: r.error })`, `new Error(r.error)` for a `string`
+error, and a `new` of your class whose constructor stores `r.error` in
+`cause`. Interpolating `` `${r.error}` `` into a message does **not** keep it.
+
+<!-- nish:err NL2851 -->
+```ts
+enum ConfigError {
+  BadPort = "BAD_PORT",
+}
+
+const parsePort = (text: string): Result<i32, string> => {
+  return text === "8080" ? Ok(8080) : Err("not a port");
+};
+
+const loadPort = (text: string): Result<i32, ConfigError> => {
+  const r = parsePort(text);
+  if (r.isErr()) {
+    return Err(ConfigError.BadPort);
+  }
+  return Ok(r.value);
+};
+
+export const main = (): i32 => loadPort("8080").unwrapOr(80) === 8080 ? 0 : 1;
+```
+
+Reading a chain: `e.hasCode("CODE")` searches every `Failure` link;
+`const p: ParseError | null = findCause(e)` finds a link by class (the
+declared type is required, NL2846); `errorText(e)` is one line per link;
+`f.toLogJson()` is one JSON line for a log; `f.toPublic()` /
+`f.toPublicJson()` show a client only a `Failure.public`/`wrapPublic` code
+and message, and `INTERNAL` otherwise. `Result<T, A | B>` with two error
+classes is refused (NL2523): use one class with a `kind` enum field, or one
+`Failure` code enum. Guide: `docs/guide/language/errors.md`.
 
 ## Absence: nullable types
 

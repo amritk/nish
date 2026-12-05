@@ -202,7 +202,7 @@ stages:
     todos:
       - id: guide-page
         content: Rewrite Passing a failure up in docs/guide/language/errors.md, add Error and Failure sections and the docs/AI.md idiom — see WP67 S7 — the user guide and the agents' idiom
-        status: pending
+        status: completed
       - id: roadmap-tick
         content: Mark in docs/wp67-error-causes.md and its docs/README.md row which stages landed (no docs/roadmap/ page, #1998) — see WP67 S7 — the user guide and the agents' idiom
         status: pending
