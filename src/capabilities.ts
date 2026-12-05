@@ -256,6 +256,7 @@ export const builtinCapability = (name: string): i32 => {
     name === "writeError" ||
     name === "writeBytes" ||
     name === "panic" ||
+    name === "misuse" ||
     name === "console.log" ||
     name === "console.error" ||
     name === "String.fromCharCode" ||

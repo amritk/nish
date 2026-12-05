@@ -252,6 +252,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/language/simd" }]
                 }
               },
+              "/panic-on-misuse": {
+                "type": "page",
+                "title": "Panicking on misuse",
+                "filepath": "docs/guide/language/panic-on-misuse.md",
+                "head": {
+                  "title": "Panicking on misuse · Nish",
+                  "meta": [{ "property": "og:title", "content": "Panicking on misuse" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/language/panic-on-misuse" }]
+                }
+              },
               "/async": {
                 "type": "page",
                 "title": "Async functions",
@@ -369,6 +379,26 @@
                   "title": "SQLite · Nish",
                   "meta": [{ "property": "og:title", "content": "SQLite" }],
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/sqlite" }]
+                }
+              },
+              "/gpu": {
+                "type": "page",
+                "title": "Drawing with the GPU",
+                "filepath": "docs/guide/using-nish/gpu.md",
+                "head": {
+                  "title": "Drawing with the GPU · Nish",
+                  "meta": [{ "property": "og:title", "content": "Drawing with the GPU" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gpu" }]
+                }
+              },
+              "/gfx-games": {
+                "type": "page",
+                "title": "Games with nish/gfx",
+                "filepath": "docs/guide/using-nish/gfx-games.md",
+                "head": {
+                  "title": "Games with nish/gfx · Nish",
+                  "meta": [{ "property": "og:title", "content": "Games with nish/gfx" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gfx-games" }]
                 }
               },
               "/networking": {
@@ -889,6 +919,21 @@
                           ]
                         }
                       },
+                      "/nish-panic": {
+                        "type": "page",
+                        "title": "nish:panic",
+                        "filepath": "docs/reference/nish-panic.md",
+                        "head": {
+                          "title": "nish:panic · Nish",
+                          "meta": [{ "property": "og:title", "content": "nish:panic" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/builtins/nish-panic"
+                            }
+                          ]
+                        }
+                      },
                       "/nish-process": {
                         "type": "page",
                         "title": "nish:process",
@@ -1078,6 +1123,36 @@
                           "meta": [{ "property": "og:title", "content": "temporal" }],
                           "links": [
                             { "rel": "canonical", "href": "https://nishlang.com/reference/library/temporal" }
+                          ]
+                        }
+                      },
+                      "/temporal-tzif": {
+                        "type": "page",
+                        "title": "temporal-tzif",
+                        "filepath": "docs/reference/temporal-tzif.md",
+                        "head": {
+                          "title": "temporal-tzif · Nish",
+                          "meta": [{ "property": "og:title", "content": "temporal-tzif" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/temporal-tzif"
+                            }
+                          ]
+                        }
+                      },
+                      "/temporal-tzif-load": {
+                        "type": "page",
+                        "title": "temporal-tzif-load",
+                        "filepath": "docs/reference/temporal-tzif-load.md",
+                        "head": {
+                          "title": "temporal-tzif-load · Nish",
+                          "meta": [{ "property": "og:title", "content": "temporal-tzif-load" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/temporal-tzif-load"
+                            }
                           ]
                         }
                       },
@@ -1374,8 +1449,8 @@
                         "title": "input",
                         "filepath": "docs/reference/input.md",
                         "head": {
-                          "title": "input · Nish",
-                          "meta": [{ "property": "og:title", "content": "input" }],
+                          "title": "input · Terminal and CLI · Nish",
+                          "meta": [{ "property": "og:title", "content": "input · Terminal and CLI" }],
                           "links": [
                             { "rel": "canonical", "href": "https://nishlang.com/reference/library/input" }
                           ]
@@ -1453,6 +1528,330 @@
                     "type": "group",
                     "title": "Graphics and sound",
                     "children": {
+                      "/gfx": {
+                        "type": "group",
+                        "title": "gfx",
+                        "children": {
+                          "/": {
+                            "type": "page",
+                            "title": "gfx",
+                            "filepath": "docs/reference/gfx.md",
+                            "head": {
+                              "title": "gfx · Nish",
+                              "meta": [{ "property": "og:title", "content": "gfx" }],
+                              "links": [
+                                { "rel": "canonical", "href": "https://nishlang.com/reference/library/gfx/" }
+                              ]
+                            }
+                          },
+                          "/clock": {
+                            "type": "page",
+                            "title": "clock",
+                            "filepath": "docs/reference/gfx/clock.md",
+                            "head": {
+                              "title": "clock · Nish",
+                              "meta": [{ "property": "og:title", "content": "clock" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/clock"
+                                }
+                              ]
+                            }
+                          },
+                          "/framebuffer": {
+                            "type": "page",
+                            "title": "framebuffer",
+                            "filepath": "docs/reference/gfx/framebuffer.md",
+                            "head": {
+                              "title": "framebuffer · Nish",
+                              "meta": [{ "property": "og:title", "content": "framebuffer" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/framebuffer"
+                                }
+                              ]
+                            }
+                          },
+                          "/input": {
+                            "type": "page",
+                            "title": "input",
+                            "filepath": "docs/reference/gfx/input.md",
+                            "head": {
+                              "title": "input · gfx · Nish",
+                              "meta": [{ "property": "og:title", "content": "input · gfx" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/input"
+                                }
+                              ]
+                            }
+                          },
+                          "/pass": {
+                            "type": "page",
+                            "title": "pass",
+                            "filepath": "docs/reference/gfx/pass.md",
+                            "head": {
+                              "title": "pass · Nish",
+                              "meta": [{ "property": "og:title", "content": "pass" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/pass"
+                                }
+                              ]
+                            }
+                          },
+                          "/scale": {
+                            "type": "page",
+                            "title": "scale",
+                            "filepath": "docs/reference/gfx/scale.md",
+                            "head": {
+                              "title": "scale · Nish",
+                              "meta": [{ "property": "og:title", "content": "scale" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/scale"
+                                }
+                              ]
+                            }
+                          },
+                          "/sprite": {
+                            "type": "page",
+                            "title": "sprite",
+                            "filepath": "docs/reference/gfx/sprite.md",
+                            "head": {
+                              "title": "sprite · Nish",
+                              "meta": [{ "property": "og:title", "content": "sprite" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/sprite"
+                                }
+                              ]
+                            }
+                          },
+                          "/texture": {
+                            "type": "page",
+                            "title": "texture",
+                            "filepath": "docs/reference/gfx/texture.md",
+                            "head": {
+                              "title": "texture · gfx · Nish",
+                              "meta": [{ "property": "og:title", "content": "texture · gfx" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/texture"
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "/gfx.wasm32": {
+                        "type": "page",
+                        "title": "gfx.wasm32",
+                        "filepath": "docs/reference/gfx.wasm32.md",
+                        "head": {
+                          "title": "gfx.wasm32 · Nish",
+                          "meta": [{ "property": "og:title", "content": "gfx.wasm32" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/gfx.wasm32"
+                            }
+                          ]
+                        }
+                      },
+                      "/gpu": {
+                        "type": "group",
+                        "title": "gpu",
+                        "children": {
+                          "/buffer": {
+                            "type": "page",
+                            "title": "buffer",
+                            "filepath": "docs/reference/gpu/buffer.md",
+                            "head": {
+                              "title": "buffer · Nish",
+                              "meta": [{ "property": "og:title", "content": "buffer" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gpu/buffer"
+                                }
+                              ]
+                            }
+                          },
+                          "/buffer.wasm32": {
+                            "type": "page",
+                            "title": "buffer.wasm32",
+                            "filepath": "docs/reference/gpu/buffer.wasm32.md",
+                            "head": {
+                              "title": "buffer.wasm32 · Nish",
+                              "meta": [{ "property": "og:title", "content": "buffer.wasm32" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gpu/buffer.wasm32"
+                                }
+                              ]
+                            }
+                          },
+                          "/context": {
+                            "type": "page",
+                            "title": "context",
+                            "filepath": "docs/reference/gpu/context.md",
+                            "head": {
+                              "title": "context · Nish",
+                              "meta": [{ "property": "og:title", "content": "context" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gpu/context"
+                                }
+                              ]
+                            }
+                          },
+                          "/context.wasm32": {
+                            "type": "page",
+                            "title": "context.wasm32",
+                            "filepath": "docs/reference/gpu/context.wasm32.md",
+                            "head": {
+                              "title": "context.wasm32 · Nish",
+                              "meta": [{ "property": "og:title", "content": "context.wasm32" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gpu/context.wasm32"
+                                }
+                              ]
+                            }
+                          },
+                          "/frame": {
+                            "type": "page",
+                            "title": "frame",
+                            "filepath": "docs/reference/gpu/frame.md",
+                            "head": {
+                              "title": "frame · Nish",
+                              "meta": [{ "property": "og:title", "content": "frame" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gpu/frame"
+                                }
+                              ]
+                            }
+                          },
+                          "/frame.wasm32": {
+                            "type": "page",
+                            "title": "frame.wasm32",
+                            "filepath": "docs/reference/gpu/frame.wasm32.md",
+                            "head": {
+                              "title": "frame.wasm32 · Nish",
+                              "meta": [{ "property": "og:title", "content": "frame.wasm32" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gpu/frame.wasm32"
+                                }
+                              ]
+                            }
+                          },
+                          "/pipeline": {
+                            "type": "page",
+                            "title": "pipeline",
+                            "filepath": "docs/reference/gpu/pipeline.md",
+                            "head": {
+                              "title": "pipeline · Nish",
+                              "meta": [{ "property": "og:title", "content": "pipeline" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gpu/pipeline"
+                                }
+                              ]
+                            }
+                          },
+                          "/pipeline.wasm32": {
+                            "type": "page",
+                            "title": "pipeline.wasm32",
+                            "filepath": "docs/reference/gpu/pipeline.wasm32.md",
+                            "head": {
+                              "title": "pipeline.wasm32 · Nish",
+                              "meta": [{ "property": "og:title", "content": "pipeline.wasm32" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gpu/pipeline.wasm32"
+                                }
+                              ]
+                            }
+                          },
+                          "/sys": {
+                            "type": "page",
+                            "title": "sys",
+                            "filepath": "docs/reference/gpu/sys.md",
+                            "head": {
+                              "title": "sys · Nish",
+                              "meta": [{ "property": "og:title", "content": "sys" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gpu/sys"
+                                }
+                              ]
+                            }
+                          },
+                          "/texture": {
+                            "type": "page",
+                            "title": "texture",
+                            "filepath": "docs/reference/gpu/texture.md",
+                            "head": {
+                              "title": "texture · gpu · Nish",
+                              "meta": [{ "property": "og:title", "content": "texture · gpu" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gpu/texture"
+                                }
+                              ]
+                            }
+                          },
+                          "/texture.wasm32": {
+                            "type": "page",
+                            "title": "texture.wasm32",
+                            "filepath": "docs/reference/gpu/texture.wasm32.md",
+                            "head": {
+                              "title": "texture.wasm32 · Nish",
+                              "meta": [{ "property": "og:title", "content": "texture.wasm32" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gpu/texture.wasm32"
+                                }
+                              ]
+                            }
+                          },
+                          "/web": {
+                            "type": "page",
+                            "title": "web",
+                            "filepath": "docs/reference/gpu/web.md",
+                            "head": {
+                              "title": "web · Nish",
+                              "meta": [{ "property": "og:title", "content": "web" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gpu/web"
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      },
                       "/raster": {
                         "type": "page",
                         "title": "raster",
@@ -1980,6 +2379,21 @@
                             {
                               "rel": "canonical",
                               "href": "https://nishlang.com/reference/library/net/http3-server"
+                            }
+                          ]
+                        }
+                      },
+                      "/multipart": {
+                        "type": "page",
+                        "title": "multipart",
+                        "filepath": "docs/reference/net/multipart.md",
+                        "head": {
+                          "title": "multipart · Nish",
+                          "meta": [{ "property": "og:title", "content": "multipart" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/net/multipart"
                             }
                           ]
                         }
@@ -2743,6 +3157,21 @@
                           ]
                         }
                       },
+                      "/rsa-sign": {
+                        "type": "page",
+                        "title": "rsa-sign",
+                        "filepath": "docs/reference/crypto/rsa-sign.md",
+                        "head": {
+                          "title": "rsa-sign · Nish",
+                          "meta": [{ "property": "og:title", "content": "rsa-sign" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/crypto/rsa-sign"
+                            }
+                          ]
+                        }
+                      },
                       "/scram": {
                         "type": "page",
                         "title": "scram",
@@ -3287,6 +3716,16 @@
                       "title": "nish:secret · Runtime and builtins · Nish",
                       "meta": [{ "property": "og:title", "content": "nish:secret · Runtime and builtins" }],
                       "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/secret" }]
+                    }
+                  },
+                  "/error-render": {
+                    "type": "page",
+                    "title": "Error chain rendering",
+                    "filepath": "docs/security/error-render.md",
+                    "head": {
+                      "title": "Error chain rendering · Nish",
+                      "meta": [{ "property": "og:title", "content": "Error chain rendering" }],
+                      "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/error-render" }]
                     }
                   },
                   "/term": {

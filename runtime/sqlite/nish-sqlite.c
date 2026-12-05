@@ -54,6 +54,145 @@
 
 #include "../nish.h"
 
+/* SQLite's page cache, pcache1, behind a wrapper that knows when a truncate
+ * has nothing to drop.
+ *
+ * pcache1 keeps `iMaxKey`, the largest page number it has held since the
+ * last truncate, so that a truncate after a commit scans only the hash
+ * slots from the database's end to `iMaxKey`; when that span is as wide as
+ * the hash table, it scans the whole table. When a B-tree split hands its
+ * new pages page numbers out of order, `balance_nonroot` swaps two of them
+ * through a free key, the lock-byte page's (262,145 at 4 KiB pages), and
+ * the rekey into it raises `iMaxKey` there for good. Every commit after
+ * such a split then scans every slot of the hash table, which grows with
+ * the cache: an index written at random keys splits often enough that, with
+ * a 64 MiB cache, that scan measured 1.5% of a write-heavy server's CPU.
+ *
+ * sqlite3.c is never edited and no SQLite struct is written (README.md), so
+ * the fix is a page cache of SQLite's public kind: the default methods, as
+ * SQLITE_CONFIG_GETPCACHE2 hands them out, behind a handle of our own that
+ * keeps `bound`, a key no page of the cache is above. A truncate whose limit
+ * is above `bound` has nothing to drop and is not passed on, so pcache1's
+ * scan runs only when there are pages to drop: after a rollback, say.
+ *
+ * Pages take keys only through a fetch and a rekey, so those raise `bound`.
+ * To bring it down after a split's swap, a page that takes a key above every
+ * other is "parked": `below` bounds every other page's key. When the parked
+ * page moves again, `bound` becomes the larger of `below` and its new key.
+ * With no page parked, `below` equals `bound`. So `below` bounds every page
+ * but the parked one, whose key is `bound`, and a fetch at or under `below`
+ * changes neither: that one compare is all a fetch pays on the read path,
+ * where every hit lands (a resident page is the parked one or at or under
+ * `below`). Only a key above `below` takes the call that parks it or raises
+ * `below`. The pager's reads fetch with a create flag set (getPageNormal
+ * passes 3), so testing that flag instead would skip nothing.
+ * Pages that leave (a discard, a shrink, a page pcache1 recycles) only make
+ * `bound` and `below` looser, never wrong. SQLite calls a cache's methods one
+ * at a time (each cache belongs to one pager, used under its connection's
+ * mutex), so the handle needs no lock of its own. */
+typedef struct nishsqlite_pcache {
+  sqlite3_pcache *base; /* the default cache's own handle */
+  unsigned int bound;   /* no page's key is above this */
+  unsigned int parked;  /* the key of a page above every other; 0 when none */
+  unsigned int below;   /* no page's key but the parked one's is above this; `bound` when none is parked */
+} nishsqlite_pcache;
+
+static sqlite3_pcache_methods2 nishsqlite_pcache_base;
+
+/* A page now holds `key`, which is above `below`: with no page parked that
+ * is above `bound` too, so the second branch has a page parked. Kept out of
+ * line, so a fetch at or under `below` runs one compare and no call. */
+static __attribute__((noinline)) void nishsqlite_pcache_raise(nishsqlite_pcache *c, unsigned int key) {
+  if (key > c->bound) {
+    c->below = c->bound;
+    c->parked = key;
+    c->bound = key;
+  } else if (key != c->parked) {
+    c->below = key;
+  }
+}
+
+static sqlite3_pcache *nishsqlite_pcache_create(int size, int extra, int purgeable) {
+  nishsqlite_pcache *c = sqlite3_malloc(sizeof *c);
+  if (c == NULL) return NULL;
+  c->base = nishsqlite_pcache_base.xCreate(size, extra, purgeable);
+  if (c->base == NULL) {
+    sqlite3_free(c);
+    return NULL;
+  }
+  c->bound = 0;
+  c->parked = 0;
+  c->below = 0;
+  return (sqlite3_pcache *)c;
+}
+
+static void nishsqlite_pcache_cachesize(sqlite3_pcache *p, int pages) {
+  nishsqlite_pcache_base.xCachesize(((nishsqlite_pcache *)p)->base, pages);
+}
+
+static int nishsqlite_pcache_pagecount(sqlite3_pcache *p) {
+  return nishsqlite_pcache_base.xPagecount(((nishsqlite_pcache *)p)->base);
+}
+
+static sqlite3_pcache_page *nishsqlite_pcache_fetch(sqlite3_pcache *p, unsigned int key, int create) {
+  nishsqlite_pcache *c = (nishsqlite_pcache *)p;
+  sqlite3_pcache_page *page = nishsqlite_pcache_base.xFetch(c->base, key, create);
+  if (page != NULL && key > c->below) nishsqlite_pcache_raise(c, key);
+  return page;
+}
+
+static void nishsqlite_pcache_unpin(sqlite3_pcache *p, sqlite3_pcache_page *page, int discard) {
+  nishsqlite_pcache_base.xUnpin(((nishsqlite_pcache *)p)->base, page, discard);
+}
+
+static void nishsqlite_pcache_rekey(sqlite3_pcache *p, sqlite3_pcache_page *page, unsigned int from,
+                                    unsigned int to) {
+  nishsqlite_pcache *c = (nishsqlite_pcache *)p;
+  nishsqlite_pcache_base.xRekey(c->base, page, from, to);
+  if (c->parked != 0 && from == c->parked) {
+    /* The parked page moves: every other page is at `below` or under. */
+    c->parked = 0;
+    c->bound = c->below;
+  }
+  if (to > c->below) nishsqlite_pcache_raise(c, to);
+}
+
+static void nishsqlite_pcache_truncate(sqlite3_pcache *p, unsigned int limit) {
+  nishsqlite_pcache *c = (nishsqlite_pcache *)p;
+  if (limit > c->bound) return;
+  nishsqlite_pcache_base.xTruncate(c->base, limit);
+  c->bound = limit > 0 ? limit - 1 : 0;
+  c->below = c->bound;
+  c->parked = 0;
+}
+
+static void nishsqlite_pcache_destroy(sqlite3_pcache *p) {
+  nishsqlite_pcache *c = (nishsqlite_pcache *)p;
+  nishsqlite_pcache_base.xDestroy(c->base);
+  sqlite3_free(c);
+}
+
+static void nishsqlite_pcache_shrink(sqlite3_pcache *p) {
+  nishsqlite_pcache_base.xShrink(((nishsqlite_pcache *)p)->base);
+}
+
+/* Before main, so before any thread can start SQLite: sqlite3_config is
+ * refused once SQLite is initialised and is not itself thread-safe. */
+__attribute__((constructor)) static void nishsqlite_pcache_install(void) {
+  if (sqlite3_config(SQLITE_CONFIG_GETPCACHE2, &nishsqlite_pcache_base) != SQLITE_OK) return;
+  sqlite3_pcache_methods2 methods = nishsqlite_pcache_base;
+  methods.xCreate = nishsqlite_pcache_create;
+  methods.xCachesize = nishsqlite_pcache_cachesize;
+  methods.xPagecount = nishsqlite_pcache_pagecount;
+  methods.xFetch = nishsqlite_pcache_fetch;
+  methods.xUnpin = nishsqlite_pcache_unpin;
+  methods.xRekey = nishsqlite_pcache_rekey;
+  methods.xTruncate = nishsqlite_pcache_truncate;
+  methods.xDestroy = nishsqlite_pcache_destroy;
+  methods.xShrink = nishsqlite_pcache_shrink;
+  sqlite3_config(SQLITE_CONFIG_PCACHE2, &methods);
+}
+
 typedef struct nishsqlite_slot {
   void *p;        /* the connection, statement or cursor; NULL while free */
   int32_t gen;    /* 1..32767, the high bits of the slot's handle */
@@ -113,6 +252,19 @@ typedef struct nishsqlite_conn {
 /* A statement that authorized SQLITE_SELECT and nothing off the allowlist: one
  * that may step while the connection's cursors stay open. */
 #define NISH_SQLITE_PLAIN 1
+
+/* The thread's lent record (`nishsqlite_cursor_lend`): the header of the one
+ * view a `withRecord` call reads, and the table lengths the lend hid. While
+ * `nishsqlite_lending` is set the thread's three tables read as empty, so
+ * every handle lookup answers NULL and every call that names a handle answers
+ * SQLITE_MISUSE, with no check on any call's path (the lend clears the
+ * cursor lookup's cached pair, which would answer past them); `nishsqlite_open`
+ * checks the flag, the one entry point that names no handle. */
+static NISH_TLS nish_array nishsqlite_window;
+static NISH_TLS int32_t nishsqlite_lending;
+static NISH_TLS int32_t nishsqlite_lend_rc;
+static NISH_TLS int32_t nishsqlite_hidden[3];
+static NISH_TLS sqlite3_mutex *nishsqlite_lend_mx;
 
 /* What the last failed `nishsqlite_open` said, kept because the connection it
  * came from is closed before the open answers. */
@@ -241,18 +393,37 @@ static int nishsqlite_authorize(void *user, int action, const char *a, const cha
   (SQLITE_OPEN_READONLY | SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE |         \
    SQLITE_OPEN_URI | SQLITE_OPEN_MEMORY | SQLITE_OPEN_NOFOLLOW)
 
+/* The VFSes `nishsqlite_open` takes by name: those SQLite's os_unix.c
+ * registers on every Unix build. Darwin's locking-style ones, `memdb` and any
+ * VFS a program registers itself are not on it. */
+static const char *const nishsqlite_vfs_names[] = {"unix", "unix-excl", "unix-dotfile", "unix-none"};
+
 /* A handle, or the negated extended code with its message kept for
  * `nishsqlite_open_errmsg`. The flags are SQLite's, less those this build
  * has no use for, and must hold READONLY, READWRITE or READWRITE|CREATE:
- * anything else is SQLITE_MISUSE, where SQLite leaves it undefined. */
-int32_t nishsqlite_open(const char *path, int32_t flags) {
+ * anything else is SQLITE_MISUSE, where SQLite leaves it undefined. `vfs` is
+ * NULL or "" for SQLite's default VFS, or one of `nishsqlite_vfs_names`; any
+ * other name is SQLITE_MISUSE before SQLite looks it up, so the option never
+ * reaches a VFS that is not SQLite's. A `vfs=` in a URI path still wins over
+ * it, as SQLite has it. */
+int32_t nishsqlite_open(const char *path, int32_t flags, const char *vfs) {
   int32_t mode = flags & 7;
-  if ((flags & ~NISH_SQLITE_OPEN_FLAGS) != 0 || (mode != 1 && mode != 2 && mode != 6)) {
+  if (nishsqlite_lending || (flags & ~NISH_SQLITE_OPEN_FLAGS) != 0 || (mode != 1 && mode != 2 && mode != 6)) {
     strcpy(nishsqlite_open_message, sqlite3_errstr(SQLITE_MISUSE));
     return -SQLITE_MISUSE;
   }
+  if (vfs != NULL && vfs[0] == 0) vfs = NULL;
+  if (vfs != NULL) {
+    size_t i = 0, n = sizeof nishsqlite_vfs_names / sizeof nishsqlite_vfs_names[0];
+    while (i < n && strcmp(vfs, nishsqlite_vfs_names[i]) != 0) i++;
+    if (i == n) {
+      sqlite3_snprintf(sizeof nishsqlite_open_message, nishsqlite_open_message,
+                       "openDatabase takes unix, unix-excl, unix-dotfile or unix-none, not %.64s", vfs);
+      return -SQLITE_MISUSE;
+    }
+  }
   sqlite3 *db = NULL;
-  int rc = sqlite3_open_v2(path, &db, flags | SQLITE_OPEN_EXRESCODE, NULL);
+  int rc = sqlite3_open_v2(path, &db, flags | SQLITE_OPEN_EXRESCODE, vfs);
   if (rc == SQLITE_OK) {
     nishsqlite_conn *c = calloc(1, sizeof *c);
     int32_t h = c ? slot_take(&nishsqlite_dbs, c, 0) : 0;
@@ -545,7 +716,9 @@ typedef struct nishsqlite_cursor {
   Btree *btree;        /* `main`, from sqlite3DbNameToBtree */
   BtCursor *bt;        /* in the same block, after this struct */
   KeyInfo *ki;         /* the record's fields, for the decoder and a seek */
-  UnpackedRecord *row; /* the current row, decoded on the first read of it */
+  const u8 *rec;       /* the current row's record, on its page or in `buf` */
+  u32 *ftype;          /* its fields' serial types, read from its header on the first read */
+  u32 *foff;           /* and where each field's bytes start in `rec` */
   Mem *key;            /* the seek key's `nkeyfields` values, in the block */
   UnpackedRecord seek; /* the key a seek or count hands SQLite: `key`, under `ki` */
   int32_t nkeyparts;   /* how many of them are set */
@@ -562,21 +735,41 @@ typedef struct nishsqlite_cursor {
   int32_t has_row;   /* the last move answered a row */
   int32_t unpacked;  /* `row` holds the current row */
   int32_t nfields;   /* the fields the current row's record holds */
+  int32_t step_rc;   /* the last `step_rowid`'s status, for `step_status` */
 } nishsqlite_cursor;
 
 static void cursor_free(nishsqlite_cursor *cur) {
   sqlite3 *db = cur->conn->db;
   sqlite3BtreeCloseCursor(cur->bt);
   for (int32_t i = 0; i < cur->nkeyfields; i++) sqlite3VdbeMemRelease(&cur->key[i]);
-  if (cur->row) sqlite3DbFree(db, cur->row);
   sqlite3KeyInfoUnref(cur->ki);
   sqlite3_free(cur->buf);
   sqlite3_free(cur->counts);
   sqlite3_free(cur);
 }
 
+/* The handle `cursor_of` last found and its cursor, so a run of calls on one
+ * cursor makes one compare and one load before its work. A handle's
+ * generation is never reused (`slot_give`), so the pair stays true until its
+ * slot is given back, and every place that gives a cursor slot back clears
+ * it first (`cursor_forget`), as does a lend, which hides the slots. It
+ * holds only the adapter's own handle and object, never a row or a
+ * position: a read's end frees its cursors and so clears it. It is the
+ * thread's own, like the tables, so a handle from another thread still
+ * names nothing here. While it holds no cursor the
+ * handle is 0, which no live cursor has and whose cursor is NULL, so the
+ * compare alone refuses 0. */
+static NISH_TLS int32_t nishsqlite_last_h;
+static NISH_TLS nishsqlite_cursor *nishsqlite_last_cur;
+
+static inline void cursor_forget(void) {
+  nishsqlite_last_h = 0;
+  nishsqlite_last_cur = NULL;
+}
+
 static void cursors_invalidate(nishsqlite_conn *c) {
   if (c->ncursors == 0) return;
+  cursor_forget();
   sqlite3_mutex *mx = sqlite3_db_mutex(c->db);
   sqlite3_mutex_enter(mx);
   nishsqlite_table *t = &nishsqlite_cursors;
@@ -593,10 +786,20 @@ static void cursors_invalidate(nishsqlite_conn *c) {
 /* The cursor `h` names, or NULL: the one check a cursor call makes. A cursor
  * whose read has ended, by whatever route, is already gone from its slot,
  * because every route invalidates the connection's cursors as it ends the read
- * (`nishsqlite_rolled_back`), so a live slot is a cursor inside its read. */
-static inline nishsqlite_cursor *cursor_of(int32_t h) {
+ * (`nishsqlite_rolled_back`), so a live slot is a cursor inside its read. The
+ * handle used last is answered from the cache; any other goes through its
+ * slot, and a live one becomes the cached pair. */
+static __attribute__((noinline)) nishsqlite_cursor *cursor_lookup(int32_t h) {
   nishsqlite_slot *s = slot_of(&nishsqlite_cursors, h);
-  return s ? s->p : NULL;
+  if (s == NULL) return NULL;
+  nishsqlite_last_h = h;
+  nishsqlite_last_cur = s->p;
+  return s->p;
+}
+
+static inline nishsqlite_cursor *cursor_of(int32_t h) {
+  if (__builtin_expect(h == nishsqlite_last_h, 1)) return nishsqlite_last_cur;
+  return cursor_lookup(h);
 }
 
 /* Runs the adapter's own SQL, which the authorizer lets through unwatched. */
@@ -643,8 +846,12 @@ static int main_in_read(sqlite3 *db) {
   return !sqlite3_get_autocommit(db) && sqlite3_txn_state(db, "main") >= SQLITE_TXN_READ;
 }
 
-/* Opens a read transaction on `main`: BEGIN, then a read of the schema table,
- * which is what takes the read lock (BEGIN alone defers it). The transaction
+/* Opens a read transaction on `main`: BEGIN, then `PRAGMA main.schema_version`,
+ * which is what takes the read lock (BEGIN alone defers it). The pragma reads
+ * the cookie from page 1, which taking the lock has already fetched; a SELECT
+ * on the schema table would open a cursor and fetch page 1 a second time. A
+ * stale schema needs no check here: `cursor_build` keys its shape cache on the
+ * cookie under this transaction and rereads the schema on a change. The transaction
  * is the snapshot every cursor of the connection reads until
  * `nishsqlite_end_read`. A transaction already open is SQLITE_MISUSE. */
 int32_t nishsqlite_begin_read(int32_t h) {
@@ -653,7 +860,7 @@ int32_t nishsqlite_begin_read(int32_t h) {
   cursors_invalidate(c);
   int rc = internal_run(c, &c->begin_st, "BEGIN");
   if (rc != SQLITE_OK) return rc;
-  rc = internal_run(c, &c->schema_st, "SELECT 1 FROM main.sqlite_schema LIMIT 1");
+  rc = internal_run(c, &c->schema_st, "PRAGMA main.schema_version");
   if (rc == SQLITE_OK && !main_in_read(c->db)) rc = SQLITE_ERROR;
   if (rc != SQLITE_OK && !sqlite3_get_autocommit(c->db)) internal_exec(c, "ROLLBACK");
   return rc;
@@ -813,17 +1020,16 @@ static int object_of(nishsqlite_conn *c, const char *name, int32_t *is_index, Pg
 }
 
 /* The encoding of `main` is UTF-8: the cursor's reads answer the stored bytes
- * as they are, so text in any other encoding is refused at open. */
+ * as they are, so text in any other encoding is refused at open. It reads the
+ * file's own text-encoding header (1 UTF-8, 2 and 3 UTF-16, 0 for a file with
+ * nothing written yet) rather than `PRAGMA main.encoding`, which
+ * SQLITE_OMIT_UTF16 compiles out and whose ENC(db) that build pins to UTF-8
+ * whatever the file holds. The caller holds a transaction on `main`. */
 static int main_is_utf8(nishsqlite_conn *c) {
-  sqlite3_stmt *st = NULL;
-  int rc = internal_prepare(c, "PRAGMA main.encoding", NULL, &st);
-  if (rc == SQLITE_OK) {
-    rc = internal_step(c, st);
-    const char *enc = rc == SQLITE_ROW ? (const char *)sqlite3_column_text(st, 0) : NULL;
-    rc = rc == SQLITE_ROW ? (enc && strcmp(enc, "UTF-8") == 0 ? SQLITE_OK : SQLITE_SCHEMA) : rc;
-  }
-  sqlite3_finalize(st);
-  return rc;
+  u32 enc = 0;
+  sqlite3BtreeGetMeta(sqlite3DbNameToBtree(c->db, "main"), BTREE_TEXT_ENCODING, &enc);
+  enc &= 3;
+  return enc == 0 || enc == SQLITE_UTF8 ? SQLITE_OK : SQLITE_SCHEMA;
 }
 
 /* Builds a cursor on `name`, a table or index of `main`, once its columns are
@@ -908,7 +1114,10 @@ build:;
   int32_t nkeyfields = is_index ? nkey : ncol;
   size_t head = ROUND8(sizeof(nishsqlite_cursor));
   size_t btsz = ROUND8((size_t)sqlite3BtreeCursorSize());
-  nishsqlite_cursor *cur = sqlite3_malloc64(head + btsz + (size_t)nkeyfields * sizeof(Mem));
+  size_t keysz = ROUND8((size_t)nkeyfields * sizeof(Mem));
+  /* Room for a record's fields: the key's, and an index entry's rowid after them. */
+  size_t fieldsz = (size_t)(nkeyfields + 1) * sizeof(u32);
+  nishsqlite_cursor *cur = sqlite3_malloc64(head + btsz + keysz + 2 * fieldsz);
   if (cur == NULL) {
     sqlite3KeyInfoUnref(ki);
     return -SQLITE_NOMEM;
@@ -921,6 +1130,8 @@ build:;
   sqlite3BtreeCursorZero(cur->bt);
   cur->ki = ki;
   cur->key = (Mem *)((u8 *)cur + head + btsz);
+  cur->ftype = (u32 *)((u8 *)cur + head + btsz + keysz);
+  cur->foff = cur->ftype + nkeyfields + 1;
   cur->nkeyfields = nkeyfields;
   for (int32_t i = 0; i < nkeyfields; i++) sqlite3VdbeMemInit(&cur->key[i], db, MEM_Null);
   cur->ncol = ncol;
@@ -929,9 +1140,7 @@ build:;
   cur->int_first = int_first;
   cur->seek.pKeyInfo = ki;
   cur->seek.aMem = cur->key;
-  cur->row = sqlite3VdbeAllocUnpackedRecord(ki);
-  rc = cur->row ? SQLITE_OK : SQLITE_NOMEM;
-  if (rc == SQLITE_OK) rc = sqlite3BtreeCursor(cur->btree, root, 0, is_index ? ki : NULL, cur->bt);
+  rc = sqlite3BtreeCursor(cur->btree, root, 0, is_index ? ki : NULL, cur->bt);
   int32_t hc = rc == SQLITE_OK ? slot_take(&nishsqlite_cursors, cur, c->self) : 0;
   if (hc == 0) {
     cursor_free(cur);
@@ -950,6 +1159,7 @@ static int32_t unlocked_cursor_open(int32_t h, const char *name, const char *col
 static int32_t unlocked_cursor_close(nishsqlite_cursor *cur, int32_t h) {
   if (cur == NULL) return SQLITE_MISUSE;
   cur->conn->ncursors--;
+  cursor_forget();
   cursor_free(cur);
   slot_give(&nishsqlite_cursors, h);
   return SQLITE_OK;
@@ -997,11 +1207,29 @@ static int32_t unlocked_cursor_previous(nishsqlite_cursor *cur) {
 }
 
 /* Moves a table cursor to the row `rowid`: 1 when it is there, 0 when not.
- * An index cursor is SQLITE_MISUSE. */
+ * An index cursor is SQLITE_MISUSE.
+ *
+ * SQLite's own seek steps forward when the target is the next rowid, and
+ * answers at once when it is the current one; anything else descends from the
+ * root, one page fetch per level below it. A walk down the rowids (newest
+ * first) seeks the row before each time, so here that case steps back within
+ * the leaf instead, and falls back to the full seek whenever the step does not
+ * land on `rowid` (a gap, the first row, or an error, which the seek then
+ * answers). At a gap whose next row begins a leaf, that costs two pages more
+ * than a plain descent: the step fetches the leaf before, and SQLite's seek
+ * steps forward from it again (docs/sqlite-cursor.md, "What a read fetches").
+ * It reads the cursor's state and key; it assigns no SQLite field, and moves
+ * the cursor only through SQLite's own functions, as `next` does. */
 static int32_t unlocked_cursor_seek_rowid(nishsqlite_cursor *cur, int64_t rowid) {
   if (cur == NULL || cur->is_index) return -SQLITE_MISUSE;
+  BtCursor *bt = cur->bt;
+  if (rowid < INT64_MAX && bt->eState == CURSOR_VALID &&
+      (bt->curFlags & BTCF_ValidNKey) != 0 && bt->info.nKey == rowid + 1) {
+    int rc = sqlite3BtreePrevious(bt, 0);
+    if (rc == SQLITE_OK && sqlite3BtreeIntegerKey(bt) == rowid) return moved(cur, rc, 1);
+  }
   int res = -1;
-  int rc = sqlite3BtreeTableMoveto(cur->bt, rowid, 0, &res);
+  int rc = sqlite3BtreeTableMoveto(bt, rowid, 0, &res);
   return moved(cur, rc, res == 0);
 }
 
@@ -1109,8 +1337,14 @@ static int record_of(nishsqlite_cursor *cur, u32 *sz, const void **p) {
   return SQLITE_OK;
 }
 
-/* The current row's record decoded into `row`, once per row. SQLITE_MISUSE
- * with no row, SQLITE_CORRUPT for a record longer than SQLite allows. */
+/* The current row's record header read into `ftype` and `foff`, once per
+ * row: each field's serial type and where its bytes start. The walk is
+ * `sqlite3VdbeRecordUnpack`'s, bound for bound, so it finds the fields that
+ * function would and no others, and like it a record whose last field runs
+ * past its end reads that field as NULL. What it skips is building a Mem
+ * per field: a column is decoded from its serial type when it is read
+ * (`field_value`). SQLITE_MISUSE with no row, SQLITE_CORRUPT for a record
+ * longer than SQLite allows. */
 static int row_of(nishsqlite_cursor *cur) {
   if (!cur->has_row) return SQLITE_MISUSE;
   if (cur->unpacked) return SQLITE_OK;
@@ -1120,41 +1354,101 @@ static int row_of(nishsqlite_cursor *cur) {
   int rc = record_of(cur, &sz, &p);
   if (rc != SQLITE_OK) return rc;
   cur->nfields = 0;
+  cur->rec = p;
   if (sz > 0) {
-    cur->row->nField = (u16)(cur->nkeyfields + 1);
-    sqlite3VdbeRecordUnpack((int)sz, p, cur->row);
-    cur->nfields = cur->row->nField;
+    const u8 *a = p;
+    u32 hdr, idx, d, u = 0, nfield = (u32)cur->nkeyfields + 1;
+    idx = getVarint32(a, hdr);
+    d = hdr;
+    while (idx < hdr && d <= sz) {
+      u32 t;
+      idx += getVarint32(&a[idx], t);
+      cur->ftype[u] = t;
+      cur->foff[u] = d;
+      d += sqlite3VdbeSerialTypeLen(t);
+      if (++u >= nfield) break;
+    }
+    if (d > sz && u) cur->ftype[u - 1] = 0;
+    cur->nfields = (int32_t)u;
   }
   cur->unpacked = 1;
   return SQLITE_OK;
 }
 
-/* Column `n` of the current row: NULL with `*rc` set when it cannot be read.
- * The INTEGER PRIMARY KEY column is the row's key, not a field of its record,
- * so it answers NULL with `*alias` set. A row whose record holds fewer fields
- * than `n` (one written before ALTER TABLE added the column) is SQLITE_SCHEMA. */
-static Mem *column_mem(nishsqlite_cursor *cur, int32_t n, int *alias, int *rc) {
+/* Field `n` of the current row's record, which `row_of` has read: its type
+ * as `sqlite3_value_type` answers it, with `*v` as `column_value` describes.
+ * Integers, NULL and text or blob bytes are read in place, as
+ * `sqlite3VdbeSerialGet` reads them; anything else (a REAL, or a text or
+ * blob read as an integer) goes through `sqlite3VdbeSerialGet` and SQLite's
+ * own conversion, so every answer is the one a Mem would give. */
+/* The integer of serial type `t` at `b`: 1 to 6 big-endian and signed, 8
+ * and 9 the constants 0 and 1, as `sqlite3VdbeSerialGet` reads them. Any
+ * other type is 0; the callers check the type first. */
+static int64_t serial_int(u32 t, const u8 *b) {
+  switch (t) {
+    case 1: return ONE_BYTE_INT(b);
+    case 2: return TWO_BYTE_INT(b);
+    case 3: return THREE_BYTE_INT(b);
+    case 4: return FOUR_BYTE_INT(b);
+    case 5: return SIX_BYTE_INT(b);
+    case 6: return (int64_t)sqlite3Get8byte(b);
+    case 9: return 1;
+    default: return 0;
+  }
+}
+
+static inline int32_t field_value(nishsqlite_cursor *cur, int32_t n, uint64_t *v, int bytes, uint8_t *buf, uint64_t room) {
+  u32 t = cur->ftype[n];
+  const u8 *b = cur->rec + cur->foff[n];
+  if (t >= 12 && bytes) {
+    *v = (t - 12) / 2;
+    if (*v > 0 && *v <= room) memcpy(buf, b, (size_t)*v);
+    return (t & 1) ? SQLITE_TEXT : SQLITE_BLOB;
+  }
+  if (t == 0 || t == 10 || t == 11) {
+    *v = 0;
+    return SQLITE_NULL;
+  }
+  if (t <= 9 && t != 7) {
+    *v = (uint64_t)serial_int(t, b);
+    return SQLITE_INTEGER;
+  }
+  Mem m;
+  memset(&m, 0, sizeof m);
+  m.enc = cur->ki->enc;
+  m.db = cur->ki->db;
+  sqlite3VdbeSerialGet(b, t, &m);
+  *v = (uint64_t)sqlite3_value_int64((sqlite3_value *)&m);
+  return sqlite3_value_type((sqlite3_value *)&m);
+}
+
+/* Whether column `n` of the current row can be read from its record: 0
+ * with `*rc` set when it cannot. The INTEGER PRIMARY KEY column is the row's
+ * key, not a field of its record, so it answers 0 with `*alias` set. A row
+ * whose record holds fewer fields than `n` (one written before ALTER TABLE
+ * added the column) is SQLITE_SCHEMA. */
+static int column_field(nishsqlite_cursor *cur, int32_t n, int *alias, int *rc) {
   *alias = 0;
   if (cur == NULL || !cur->has_row) {
     *rc = SQLITE_MISUSE;
-    return NULL;
+    return 0;
   }
   if (n < 0 || n >= cur->ncol) {
     *rc = SQLITE_RANGE;
-    return NULL;
+    return 0;
   }
   if (n == cur->alias) {
     *alias = 1;
     *rc = SQLITE_OK;
-    return NULL;
+    return 0;
   }
   *rc = row_of(cur);
-  if (*rc != SQLITE_OK) return NULL;
+  if (*rc != SQLITE_OK) return 0;
   if (n >= cur->nfields) {
     *rc = SQLITE_SCHEMA;
-    return NULL;
+    return 0;
   }
-  return &cur->row->aMem[n];
+  return 1;
 }
 
 /* Column `n`'s type, SQLITE_INTEGER to SQLITE_NULL, or the negated code, with
@@ -1167,24 +1461,14 @@ static Mem *column_mem(nishsqlite_cursor *cur, int32_t n, int *alias, int *rc) {
  * would convert it. */
 static int32_t column_value(nishsqlite_cursor *cur, int32_t n, uint64_t *v, int bytes, uint8_t *buf, uint64_t room) {
   int alias, rc;
-  Mem *m = column_mem(cur, n, &alias, &rc);
+  int ok = column_field(cur, n, &alias, &rc);
   if (alias) {
     if (sqlite3BtreeCursorHasMoved(cur->bt)) return -SQLITE_ABORT;
     *v = (uint64_t)sqlite3BtreeIntegerKey(cur->bt);
     return SQLITE_INTEGER;
   }
-  if (m == NULL) return -rc;
-  sqlite3_value *val = (sqlite3_value *)m;
-  int32_t type = sqlite3_value_type(val);
-  if (bytes && (type == SQLITE_TEXT || type == SQLITE_BLOB)) {
-    /* NULL for no bytes, so an empty value copies nothing. */
-    const void *p = sqlite3_value_blob(val);
-    *v = (uint32_t)sqlite3_value_bytes(val);
-    if (p != NULL && *v <= room) memcpy(buf, p, (size_t)*v);
-  } else {
-    *v = (uint64_t)sqlite3_value_int64(val);
-  }
-  return type;
+  if (!ok) return -rc;
+  return field_value(cur, n, v, bytes, buf, room);
 }
 
 static int32_t unlocked_cursor_column_type(nishsqlite_cursor *cur, int32_t n) {
@@ -1220,8 +1504,67 @@ static int32_t unlocked_cursor_column_into(nishsqlite_cursor *cur, int32_t c, ui
 static int64_t unlocked_cursor_rowid(nishsqlite_cursor *cur) {
   if (cur == NULL || !cur->has_row) return 0;
   if (!cur->is_index) return sqlite3BtreeCursorHasMoved(cur->bt) ? 0 : sqlite3BtreeIntegerKey(cur->bt);
+  /* An index entry's rowid is its record's last field, so it is read off
+   * the record's end, as `sqlite3VdbeIdxRowid` reads it, without walking
+   * the header: the header's last byte is the rowid's serial type, an
+   * integer's being one byte. Any other record takes the walk below. */
+  if (!cur->unpacked) {
+    if (sqlite3BtreeCursorHasMoved(cur->bt)) return 0;
+    /* The common record first, read in place: all on its page, a one-byte
+     * header, and a rowid of serial type 1 to 6, which is the last
+     * `sqlite3SmallTypeSizes[t]` bytes, big-endian and signed. Eight bytes
+     * ending at the record's end are inside it when it is that long, so one
+     * load, a byte swap and a shift read it; a shorter record has its bytes
+     * gathered. Types 8 and 9, a longer header and a record that leaves its
+     * page take the read below. */
+    u32 sz = sqlite3BtreePayloadSize(cur->bt), amt = 0;
+    const u8 *a = sqlite3BtreePayloadFetch(cur->bt, &amt);
+    if (amt >= sz && sz >= 3 && a[0] < 0x80 && a[0] >= 3 && a[0] <= sz) {
+      u32 t = a[a[0] - 1];
+      if (t - 1 < 6 && sz >= a[0] + sqlite3SmallTypeSizes[t]) {
+        u32 shift = 64 - 8 * (u32)sqlite3SmallTypeSizes[t];
+        uint64_t v = 0;
+        if (sz >= 8) {
+          memcpy(&v, a + sz - 8, 8);
+          v = __builtin_bswap64(v); /* the runtime is little-endian (readRow, below) */
+        } else {
+          for (u32 i = sz - sqlite3SmallTypeSizes[t]; i < sz; i++) v = v << 8 | a[i];
+        }
+        return (int64_t)(v << shift) >> shift;
+      }
+    }
+    const void *p = NULL;
+    if (record_of(cur, &sz, &p) != SQLITE_OK) return 0;
+    a = p;
+    u32 hdr = 0;
+    if (sz >= 3) getVarint32NR(a, hdr);
+    if (hdr >= 3 && hdr <= sz) {
+      u32 t = a[hdr - 1];
+      if (t >= 1 && t <= 9 && t != 7 && sz >= hdr + sqlite3SmallTypeSizes[t])
+        return serial_int(t, a + sz - sqlite3SmallTypeSizes[t]);
+    }
+  }
   if (row_of(cur) != SQLITE_OK || cur->nfields < cur->ncol) return 0;
-  return sqlite3_value_int64((sqlite3_value *)&cur->row->aMem[cur->ncol - 1]);
+  uint64_t v;
+  return field_value(cur, cur->ncol - 1, &v, 0, NULL, 0) < 0 ? 0 : (int64_t)v;
+}
+
+/* nextRowid and previousRowid: the step `next` or `previous` makes, then on
+ * a row the rowid `unlocked_cursor_rowid` reads, in one call. A rowid is any
+ * i64, so the answer cannot also carry the status: INT64_MIN answers every
+ * step that lands on no row, and `step_status` then tells the end
+ * (SQLITE_DONE), a failure (its code) and a row whose rowid is INT64_MIN
+ * (SQLITE_ROW) apart. The status lives in the cursor and is read in the
+ * same call pair, so it goes with the cursor when it closes or its read
+ * ends. */
+static int64_t step_rowid(nishsqlite_cursor *cur, int32_t r) {
+  if (cur == NULL) return INT64_MIN;
+  cur->step_rc = r == 1 ? SQLITE_ROW : r == 0 ? SQLITE_DONE : -r;
+  return r == 1 ? unlocked_cursor_rowid(cur) : INT64_MIN;
+}
+
+static int32_t unlocked_step_status(nishsqlite_cursor *cur) {
+  return cur == NULL ? SQLITE_MISUSE : cur->step_rc;
 }
 
 /* ---- Range counts ------------------------------------------------------- */
@@ -1402,8 +1745,37 @@ int32_t nishsqlite_cursor_column_into(int32_t h, int32_t c, uint8_t *buf, uint64
   NISH_SQLITE_CURSOR(int32_t, unlocked_cursor_column_into(cur, c, buf, n, at));
 }
 
+/* `rowid` keeps its read inline in a speed build, as it was before
+ * `step_rowid` became the read's second caller and clang outlined it: the
+ * extra call measured about 2% on the bench's feed-cursor-walk. A size
+ * build (wasm32, -Oz) keeps the one copy. The statement attribute needs
+ * clang 18; an older clang, or one without C's `[[...]]`, builds the call. */
+#if defined(__clang__) && __clang_major__ >= 18 && !defined(__OPTIMIZE_SIZE__)
+#define NISH_INLINE_CALL [[clang::always_inline]]
+#else
+#define NISH_INLINE_CALL
+#endif
+
 int64_t nishsqlite_cursor_rowid(int32_t h) {
-  NISH_SQLITE_CURSOR(int64_t, unlocked_cursor_rowid(cur));
+  nishsqlite_cursor *cur = cursor_of(h);
+  sqlite3_mutex *mx = cur ? cur->mutex : NULL;
+  sqlite3_mutex_enter(mx);
+  int64_t r;
+  NISH_INLINE_CALL r = unlocked_cursor_rowid(cur);
+  sqlite3_mutex_leave(mx);
+  return r;
+}
+
+int64_t nishsqlite_cursor_next_rowid(int32_t h) {
+  NISH_SQLITE_CURSOR(int64_t, step_rowid(cur, unlocked_cursor_next(cur)));
+}
+
+int64_t nishsqlite_cursor_previous_rowid(int32_t h) {
+  NISH_SQLITE_CURSOR(int64_t, step_rowid(cur, unlocked_cursor_previous(cur)));
+}
+
+int32_t nishsqlite_cursor_step_status(int32_t h) {
+  NISH_SQLITE_CURSOR(int32_t, unlocked_step_status(cur));
 }
 
 /* readRow: reads a list of columns of the current row in one call. `io` holds
@@ -1423,15 +1795,35 @@ int64_t nishsqlite_cursor_rowid(int32_t h) {
 #if defined(__BYTE_ORDER__) && __BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__
 #error "readRow's slots are little-endian"
 #endif
+/* `column_value` for each listed column, with the checks it repeats per
+ * column made once a row: the cursor's row, and its record's header, which
+ * is read only when a listed column is a field of the record. Each column
+ * answers what `column_value` would, in the same order, so the first refusal
+ * is the one a column-by-column read would meet. */
 static int32_t unlocked_cursor_read_row(nishsqlite_cursor *cur, uint8_t *io, uint64_t n, uint8_t *text, uint64_t ntext) {
   if (cur == NULL || !cur->has_row) return -SQLITE_MISUSE;
   uint64_t ncols = n / 11, need = 0;
   uint8_t *out = io + 2 * ncols;
+  int read = 0;
   for (uint64_t k = 0; k < ncols; k++, out += 9) {
+    int32_t c = io[2 * k] | (io[2 * k + 1] << 8);
     uint64_t v;
-    int32_t type = column_value(cur, io[2 * k] | (io[2 * k + 1] << 8), &v, 1, text + need, need <= ntext ? ntext - need : 0);
-    if (type < 0) return type;
-    if (type == SQLITE_TEXT || type == SQLITE_BLOB) need += v;
+    int32_t type;
+    if (c >= cur->ncol) return -SQLITE_RANGE;
+    if (c == cur->alias) {
+      if (sqlite3BtreeCursorHasMoved(cur->bt)) return -SQLITE_ABORT;
+      v = (uint64_t)sqlite3BtreeIntegerKey(cur->bt);
+      type = SQLITE_INTEGER;
+    } else {
+      if (!read) {
+        int rc = row_of(cur);
+        if (rc != SQLITE_OK) return -rc;
+        read = 1;
+      }
+      if (c >= cur->nfields) return -SQLITE_SCHEMA;
+      type = field_value(cur, c, &v, 1, text + need, need <= ntext ? ntext - need : 0);
+      if (type == SQLITE_TEXT || type == SQLITE_BLOB) need += v;
+    }
     out[0] = (uint8_t)type;
     memcpy(out + 1, &v, 8);
   }
@@ -1440,4 +1832,99 @@ static int32_t unlocked_cursor_read_row(nishsqlite_cursor *cur, uint8_t *io, uin
 
 int32_t nishsqlite_cursor_read_row(int32_t h, uint8_t *io, uint64_t n, uint8_t *text, uint64_t ntext) {
   NISH_SQLITE_CURSOR(int32_t, unlocked_cursor_read_row(cur, io, n, text, ntext));
+}
+
+/* Copies the current row's record, SQLite's record format whole (its header
+ * of varints, then its fields' bytes), into `buf`, `n` its length, and
+ * answers the record's length. A record longer than `n` copies nothing and
+ * answers its length all the same, so the caller grows `buf` and asks again.
+ * An index entry's record ends with its rowid; a table row's holds no
+ * INTEGER PRIMARY KEY, which is the row's key (`rowid`). SQLITE_MISUSE with
+ * no row, SQLITE_ABORT when the row has moved, SQLITE_CORRUPT for a record
+ * longer than SQLite allows, negated. */
+static int32_t unlocked_cursor_record(nishsqlite_cursor *cur, uint8_t *buf, uint64_t n) {
+  if (cur == NULL || !cur->has_row) return -SQLITE_MISUSE;
+  if (sqlite3BtreeCursorHasMoved(cur->bt)) return -SQLITE_ABORT;
+  u32 sz = sqlite3BtreePayloadSize(cur->bt);
+  if (sz > SQLITE_MAX_LENGTH) return -SQLITE_CORRUPT;
+  if (sz > n) return (int32_t)sz;
+  u32 amt = 0;
+  const void *p = sqlite3BtreePayloadFetch(cur->bt, &amt);
+  if (amt >= sz) {
+    if (sz > 0) memcpy(buf, p, sz);
+    return (int32_t)sz;
+  }
+  int rc = sqlite3BtreePayload(cur->bt, 0, sz, buf);
+  return rc == SQLITE_OK ? (int32_t)sz : -rc;
+}
+
+int32_t nishsqlite_cursor_record(int32_t h, uint8_t *buf, uint64_t n) {
+  NISH_SQLITE_CURSOR(int32_t, unlocked_cursor_record(cur, buf, n));
+}
+
+/* withRecord: lends the current row's record in place, SQLite's record format
+ * whole as `nishsqlite_cursor_record` copies it, as the thread's one window
+ * (`nishsqlite_window`): the bytes on the cursor's page, or the cursor's own
+ * copy (`record_of`) for a record that is not all on its page. The lend holds
+ * the connection's mutex and hides the thread's handle tables until
+ * `nishsqlite_cursor_give_back`, so nothing on the thread can move the
+ * cursor, end its read or free its page while the window points into it:
+ * every call that names a handle answers SQLITE_MISUSE, a second lend
+ * among them. NULL on a refusal, its code for `nishsqlite_lend_code`:
+ * SQLITE_MISUSE with no row, for a closed cursor or inside a lend,
+ * SQLITE_ABORT when the row has moved, SQLITE_CORRUPT for a record longer
+ * than SQLite allows, or what reading an overflow record answered. */
+static int unlocked_cursor_lend(nishsqlite_cursor *cur) {
+  if (cur == NULL || !cur->has_row) return SQLITE_MISUSE;
+  if (sqlite3BtreeCursorHasMoved(cur->bt)) return SQLITE_ABORT;
+  u32 sz = 0;
+  const void *p = NULL;
+  int rc = record_of(cur, &sz, &p);
+  if (rc != SQLITE_OK) return rc;
+  nishsqlite_window.len = sz;
+  nishsqlite_window.cap = sz;
+  nishsqlite_window.data = (char *)p;
+  return SQLITE_OK;
+}
+
+nish_array *nishsqlite_cursor_lend(int32_t h) {
+  nishsqlite_cursor *cur = cursor_of(h);
+  sqlite3_mutex *mx = cur ? cur->mutex : NULL;
+  sqlite3_mutex_enter(mx);
+  int rc = unlocked_cursor_lend(cur);
+  if (rc != SQLITE_OK) {
+    sqlite3_mutex_leave(mx);
+    nishsqlite_lend_rc = rc;
+    return NULL;
+  }
+  nishsqlite_lending = 1;
+  nishsqlite_lend_mx = mx;
+  nishsqlite_hidden[0] = nishsqlite_dbs.len;
+  nishsqlite_hidden[1] = nishsqlite_stmts.len;
+  nishsqlite_hidden[2] = nishsqlite_cursors.len;
+  nishsqlite_dbs.len = nishsqlite_stmts.len = nishsqlite_cursors.len = 0;
+  /* The cached pair names the lent cursor (this lookup filled it) and would
+   * answer it past the hidden tables; with the tables empty no lookup fills it
+   * again until the give-back. */
+  cursor_forget();
+  return &nishsqlite_window;
+}
+
+/* The code the thread's last refused lend answered. */
+int32_t nishsqlite_lend_code(void) { return nishsqlite_lend_rc; }
+
+/* Ends the lend: empties the window, so a view the program kept reads as
+ * empty, shows the tables again and leaves the mutex. SQLITE_MISUSE for a
+ * window that is not the thread's lent one. */
+int32_t nishsqlite_cursor_give_back(nish_array *window) {
+  if (!nishsqlite_lending || window != &nishsqlite_window) return SQLITE_MISUSE;
+  nishsqlite_window.len = 0;
+  nishsqlite_window.cap = 0;
+  nishsqlite_window.data = NULL;
+  nishsqlite_dbs.len = nishsqlite_hidden[0];
+  nishsqlite_stmts.len = nishsqlite_hidden[1];
+  nishsqlite_cursors.len = nishsqlite_hidden[2];
+  nishsqlite_lending = 0;
+  sqlite3_mutex_leave(nishsqlite_lend_mx);
+  return SQLITE_OK;
 }

@@ -3,7 +3,9 @@
  * (h2c, RFC 9113 §3.3): a pool of `Http2Connection`s, one per accepted
  * socket, for a program that owns its readiness loop. The client starts with
  * the 24-byte connection preface; there is no `Upgrade: h2c` (RFC 9113 §3.1
- * deprecates it) and no fallback to HTTP/1.1 on the same port.
+ * deprecates it), and the pool serves no HTTP/1.1 on its own port. One port
+ * for both is `nish/net/http-server`'s `listenHttp1` with `h2c`: the façade
+ * reads the preface itself and hands a matching socket over with `adopt`.
  *
  * **No confidentiality, no integrity.** Anyone on the path reads and edits
  * the traffic. Serve h2c only upstream of a TLS-terminating proxy, on
@@ -339,6 +341,33 @@ export class Http2CleartextServer {
     return s.at
   }
 
+  /**
+   * Takes `fd`, a connection the program accepted and has read the whole
+   * 24-byte preface from, into a free slot, as `accept` does, and feeds
+   * `preface` to its connection: the slot starts past its preface, so
+   * `expire` never closes it for one. The bytes are the connection's to
+   * check, which refuses any other 24 as a bad preface (RFC 9113 §3.4).
+   *
+   * @param fd The socket, which is this pool's from now on, whatever it answers.
+   * @param preface The 24 bytes read from `fd`, in order; a shorter array panics, as `feed` does.
+   * @returns The slot, 0 or more, that now holds the connection; or `H2C_POOL_FULL` when every slot is busy
+   *   (the socket is closed with nothing sent).
+   */
+  adopt(fd: i32, preface: u8[]): i32 {
+    const s: H2cSlot | null = this.take()
+    if (s === null) {
+      netClose(fd)
+      return H2C_POOL_FULL
+    }
+    s.conn.restart()
+    s.fd = fd
+    s.got = H2C_PREFACE_SIZE
+    s.since = monotonicNanos()
+    s.ended = false
+    s.conn.feed(preface, H2C_ZERO, H2C_PREFACE_SIZE)
+    return s.at
+  }
+
   /** A free slot for `accept`: a closed one first, then the next never used; null when every slot is busy. */
   private take(): H2cSlot | null {
     const free: H2cSlot[] = this.free
@@ -383,8 +412,17 @@ export class Http2CleartextServer {
     const preface: u8[] = s.preface
     const want: string = H2C_PREFACE
     let have: i32 = s.got
-    while (have >= 0 && have < H2C_PREFACE_SIZE) {
-      const n: i32 = netRead(s.fd, preface, have, H2C_PREFACE_SIZE - have)
+    // Spelled with the literal 24 (`H2C_PREFACE_SIZE`), and the buffer's
+    // length tested each turn after the last call, so the prover holds
+    // `[have, 24)` inside `preface`. The constructor makes it 24 bytes and
+    // `have` only grows from 0, so the test never fails; were it to, the
+    // slot is closed as for a failed read, never admitted short.
+    while (have < 24) {
+      if (have < 0 || toI32(preface.length) < 24) {
+        this.close(slot)
+        return false
+      }
+      const n: i32 = netRead(s.fd, preface, have, 24 - have)
       if (n === H2C_AGAIN) {
         return false
       }
@@ -392,8 +430,14 @@ export class Http2CleartextServer {
         this.close(slot)
         return false
       }
-      // `netRead` answers at most the 24 - `have` bytes it was asked for, so the unsigned sum is at most 24.
-      const end: i32 = toI32(toU32(have) + toU32(n))
+      // `netRead` answers at most the 24 - `have` bytes it was asked for, so the sum is at most 24. The test
+      // restates that with literals (`H2C_PREFACE_SIZE` is 24) for the bounds proof; a read that broke it
+      // would be a fault, and ends the connection as a failed read does.
+      if (have > 24 || n > 24) {
+        this.close(slot)
+        return false
+      }
+      const end: i32 = have + n
       for (let k: i32 = have; k < end; k++) {
         if (k < 0 || k >= toI32(preface.length) || k >= toI32(want.length)) {
           break
@@ -462,11 +506,18 @@ export class Http2CleartextServer {
     // The socket is read straight into the connection's input, so a byte is
     // copied once on its way in.
     while (!s.ended) {
-      const room: i32 = conn.inputTail()
-      if (room <= 0) {
+      // `inputTail` compacts the input and answers the room past its end:
+      // `input.length - end`, spelled here after the call so the prover
+      // holds the read's window inside the input.
+      if (conn.inputTail() <= 0) {
         break
       }
-      const n: i32 = netRead(s.fd, conn.input, conn.inputEnd, room)
+      const input: u8[] = conn.input
+      const end: i32 = conn.inputEnd
+      if (end < 0 || end >= toI32(input.length)) {
+        break
+      }
+      const n: i32 = netRead(s.fd, input, end, toI32(input.length) - end)
       if (n === H2C_AGAIN) {
         break
       }
@@ -510,11 +561,11 @@ export class Http2CleartextServer {
     while (conn.wantsWrite()) {
       const start: i32 = conn.outputStart
       const end: i32 = conn.outputEnd
-      if (start < 0 || end < start) {
+      if (start < 0 || end < start || end > toI32(conn.output.length)) {
         break
       }
-      // Both ends checked just above, so the unsigned difference is the span's length and does not wrap.
-      const n: i32 = netWrite(s.fd, conn.output, start, toI32(toU32(end) - toU32(start)))
+      // Both ends checked just above, so the difference is the span's length and cannot overflow.
+      const n: i32 = netWrite(s.fd, conn.output, start, end - start)
       if (n === H2C_AGAIN) {
         break
       }

@@ -599,16 +599,16 @@ function termBytesText(bytes: u8[], n: i32): string -> @nish.termBytesText
   stackSites=1 stackLocals=1
   local +0:9 held: i32 (const)
   local +1:7 end: i32 (let)
-  callee +8:7 termNativeStrings -> @nish.termNativeStrings
-  local +11:9 pieces: string[] (const)
-  local +12:7 i: i32 (let)
-  local +14:11 c: i32 (const)
-  local +20:11 width: i32 (const)
-  callee +20:24 termLeadWidth -> @nish.termLeadWidth
-  local +21:9 cp: i32 (let)
-  callee +21:52 termLeadBits -> @nish.termLeadBits
-  local +23:9 left: i32 (let)
-  local +33:13 v: i32 (const)
+  callee +7:7 termNativeStrings -> @nish.termNativeStrings
+  local +10:9 pieces: string[] (const)
+  local +11:7 i: i32 (let)
+  local +13:11 c: i32 (const)
+  local +19:11 width: i32 (const)
+  callee +19:24 termLeadWidth -> @nish.termLeadWidth
+  local +20:9 cp: i32 (let)
+  callee +20:52 termLeadBits -> @nish.termLeadBits
+  local +22:9 left: i32 (let)
+  local +32:13 v: i32 (const)
 function Screen.constructor(this: Screen, width: i32, height: i32, palette256: boolean): void -> @nish.Screen.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: height palette256 width
@@ -1621,12 +1621,13 @@ const SYNTH_NOISE: i32 = 2 [exported]
 const SYNTH_NOISE_SEED: i32 = 22695477
 const SYNTH_SAMPLE_LIMIT: f64 = 2147483647
 function synthSilence(seconds: f64, sampleRate: i32): f64[] -> @nish.synthSilence [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: llvm.fptosi.sat.i32.f64 nish_panic
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.fptosi.sat.i32.f64
   stackSites=0 stackLocals=0
   local +0:9 want: f64 (const)
-  local +1:9 n: i32 (const)
-  local +2:9 out: f64[] (const)
+  local +1:7 n: i32 (let)
+  local +3:11 k: i32 (const)
+  local +10:9 out: f64[] (const)
 function synthXorshift(x: i32): i32 -> @nish.synthXorshift
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -1676,7 +1677,7 @@ import synthSilence from "nish/synth" -> function @nish.synthSilence
 import synthTone from "nish/synth" -> function @nish.synthTone
 const RATE: i32 = 22050
 function sound(id: i32, shift: i32): i32 -> @sound
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.synthTone
   escaping: shift
   calls: nish.gameWriteSamples nish.synthSemitone nish.synthSilence nish.synthTone nish_arena_mark nish_arena_release

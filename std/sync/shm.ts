@@ -135,11 +135,15 @@ export const SHM_INVALID: i32 = 22
 export const SHM_TOO_MANY: i32 = 24
 
 /** Why a region could not be created, opened, unlinked or closed. */
-export class ShmError {
-  /** The errno, positive: `SHM_NOT_FOUND`, `SHM_EXISTS` and the rest. */
-  code: i32
+export class ShmError implements Error {
+  /** The class's name, `ShmError`. */
+  readonly name: string = "ShmError"
   /** What it means, such as `File exists`. */
   message: string
+  /** Always null: the errno is where the failure starts. */
+  readonly cause: Error | null = null
+  /** The errno, positive: `SHM_NOT_FOUND`, `SHM_EXISTS` and the rest. */
+  code: i32
 
   /**
    * The error for one errno, with its text: `strerror`'s, except that 95
@@ -157,11 +161,18 @@ export class ShmError {
 }
 
 /**
- * The errno a failed runtime call answered, negated back to positive. The
- * negation wraps through `u32`, so a stray `-2147483648` from C stays itself
- * instead of overflowing; the runtime only answers small errnos.
+ * The errno a failed runtime call answered, negated back to positive: `-rc`,
+ * spelled `~rc + 1`. The runtime only answers small errnos; a stray
+ * `-2147483648` from C, whose negation is past an `i32`, answers `2147483647`
+ * instead of overflowing, and the test with the literal is what proves the sum.
  */
-const shmErrno = (rc: i32): i32 => toI32(toU32(0) - toU32(rc))
+const shmErrno = (rc: i32): i32 => {
+  const m: i32 = ~rc
+  if (m < 0 || m > 2147483646) {
+    return 2147483647
+  }
+  return m + 1
+}
 
 /** `Ok()` for 0, the error for a negated errno. */
 const shmDone = (rc: i32): Result<void, ShmError> => {
@@ -175,6 +186,9 @@ const shmDone = (rc: i32): Result<void, ShmError> => {
  * Whether `name` keeps `createRegion`'s rules: 1 to 30 of
  * `A-Z a-z 0-9 . _ -`, not starting with `.`. The runtime checks them too;
  * checking here answers a NUL byte as `SHM_INVALID` before C would read it.
+ * Each caller also asks `name.indexOf("\u0000") < 0` itself, which is what
+ * proves the name NUL-free at the `declare function` call, so no `ffi-nul`
+ * panic is left there.
  */
 const shmNameOk = (name: string): boolean => {
   const n: i32 = toI32(name.length)
@@ -211,7 +225,7 @@ const shmNameOk = (name: string): boolean => {
  *   system gave
  */
 export const createRegion = (name: string, bytes: i32): Result<SharedRegion, ShmError> => {
-  if (!shmNameOk(name)) {
+  if (name.indexOf("\u0000") >= 0 || !shmNameOk(name)) {
     return Err(new ShmError(SHM_INVALID))
   }
   const h: i32 = nishshm_create(name, bytes)
@@ -235,7 +249,7 @@ export const createRegion = (name: string, bytes: i32): Result<SharedRegion, Shm
  *   system gave
  */
 export const openRegion = (name: string): Result<SharedRegion, ShmError> => {
-  if (!shmNameOk(name)) {
+  if (name.indexOf("\u0000") >= 0 || !shmNameOk(name)) {
     return Err(new ShmError(SHM_INVALID))
   }
   const h: i32 = nishshm_open(name)
@@ -254,7 +268,7 @@ export const openRegion = (name: string): Result<SharedRegion, ShmError> => {
  *   `SHM_INVALID`, code 95 on wasi, or the errno the system gave
  */
 export const unlinkRegion = (name: string): Result<void, ShmError> => {
-  if (!shmNameOk(name)) {
+  if (name.indexOf("\u0000") >= 0 || !shmNameOk(name)) {
     return Err(new ShmError(SHM_INVALID))
   }
   return shmDone(nishshm_unlink(name))

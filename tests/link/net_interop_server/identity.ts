@@ -32,7 +32,7 @@ export const mintKey = (): Secret<u8[]> => {
   const serial: u8[] = [toU8(1)];
   while (true) {
     const bytes: u8[] = new Array<u8>(32);
-    crypto.getRandomValues(bytes);
+    crypto.getRandomValues(bytes).expect("no entropy");
     const key: Secret<u8[]> = secret(bytes);
     if (x509MintSelfSigned(key, "localhost", toI64(0), MINTED_DAYS, serial) !== null) {
       return key;
@@ -44,7 +44,7 @@ export const mintKey = (): Secret<u8[]> => {
 /** A certificate for `key`, self-signed for `localhost` from `nowMs` less an hour for `MINTED_DAYS`, with a random serial; empty if minting failed. */
 export const mintCertificate = (key: Secret<u8[]>, nowMs: i64): u8[] => {
   const serial: u8[] = new Array<u8>(16);
-  crypto.getRandomValues(serial);
+  crypto.getRandomValues(serial).expect("no entropy");
   serial[0] = toU8((toI32(serial[0]) & 0x7f) | 1);
   const der: u8[] | null = x509MintSelfSigned(key, "localhost", nowMs - MINTED_SKEW, MINTED_DAYS, serial);
   return der === null ? [] : der;

@@ -1,0 +1,621 @@
+// The demo harness (WP89 S12): the flags, frame timing and benchmark line
+// every nish/gfx demo shares. A demo's `main` hands `argv` to cli.ts's
+// `demoArgs`, calls `demoStart` and sets its App from the harness's getters,
+// calls `demoFrame` first thing in `draw` and `demoFrameEnd` last,
+// `demoInput` once a step, and prints cli.ts's `demoReport` once `runApp`
+// returns. This module reads no `argv`, calls no `Number` and prints
+// nothing (those are cli.ts's), so a gallery page entry
+// (examples/gfx/demos/web/) links it for `--profile wasm-host`, calling
+// `demoReset` where a demo calls `demoArgs`. A hook reaches no object made outside it, so everything the
+// harness keeps is module storage, allocated before the first frame: the
+// ring of the last 4,096 frame times among it.
+//
+//   --bench SECONDS  stop after SECONDS of frames (0: run to --frames or the
+//                    window's close) and print one JSON line of statistics
+//   --vsync          wait for the display's refresh (off by default)
+//   --windowed       a window of --size rather than borderless fullscreen
+//   --offscreen      no window: draw into a target, for tests
+//   --size WxH       the window's or target's size (default the demo's)
+//   --time T         fix the simulation clock at T seconds: every frame the
+//                    same, for a screenshot or a pixel test
+//   --frames N       stop after N turns of the loop (0: no limit)
+//   --hud            start with the HUD shown (F1 toggles it)
+//   --style NAME     the style chain to start with, in a demo that has one
+//                    (none, neon, ink, pixel, riso, crt; Tab cycles them)
+//                    (default: the demo's demoDefaultStyle, else none)
+//   --cycle N        step to the next style every N draws (0: never)
+//
+// The bench line's statistics, over the frames in the ring:
+//   fpsMedian   1000 / the median frame time in ms
+//   fpsLow1     1000 / the mean of the slowest 1% of frame times (at least one)
+//   frameP99Ms  the 99th percentile frame time, by nearest rank
+//   cpuMsMedian the median of frameCpuMs, the loop thread's work a frame
+//   gpuMsMedian null: no timestamp query is read back
+//   style       the style chain the run ended on: "none" in a demo that
+//               declared no chain (chain.ts's chainSetup)
+//   chainGpuMs  null: the chain's passes are not timed on the GPU either
+//   allocsPerFrame the arena bytes a frame leaves behind: the growth of the
+//                  arena mark at demoFrame from the second draw to the last,
+//                  over the draws between, as bench/gfx-sprites pins it at 0
+//   drawArenaBytes the arena bytes a draw holds while it runs, the mean over
+//                  the timed draws: Arena.mark at demoFrame and again at
+//                  demoFrameEnd, inside the draw's scope
+// The first two draws are not in the ring: the first has no frame before it
+// (its time is 0), and the second's time is the first frame's, which holds
+// the pipelines' and the textures' first use. A run of N frames has N - 2.
+// The times are std/gfx's frameTimeMs, the loop's own unclamped clock, so
+// the harness calls no clock itself and builds for wasm32 too.
+import {
+  adapterName,
+  frameCpuMs,
+  framePresentMode,
+  frameRefreshHz,
+  frameScale,
+  frameTimeMs,
+  stopApp,
+} from "nish/gfx"
+import { GFX_PRESENT_FIFO, GFX_PRESENT_IMMEDIATE, GFX_PRESENT_MAILBOX } from "nish/gfx"
+import { GfxInput } from "nish/gfx/input"
+import {
+  DEMO_STYLES,
+  styleStateAsk,
+  styleStateDeclared,
+  styleStateDefault,
+  styleStateDrawn,
+  styleStateNext,
+  styleStateTime,
+} from "./style-state.ts"
+import { ACTION_PRESS, EVENT_KEY, KEY_ESCAPE, KEY_TAB } from "nish/term"
+
+/** The frame times the ring holds: the last 4,096. */
+export const DEMO_RING: i32 = 4096
+
+// The options cli.ts's demoArgs reads, or demoReset's when no flags are read
+// (a page). A BENCH, TIME, FRAMES, WIDTH or HEIGHT of -1 is "not given".
+export const OPT = new Float64Array(11)
+export const OPT_BENCH: i32 = 0
+export const OPT_VSYNC: i32 = 1
+export const OPT_WINDOWED: i32 = 2
+export const OPT_OFFSCREEN: i32 = 3
+export const OPT_WIDTH: i32 = 4
+export const OPT_HEIGHT: i32 = 5
+export const OPT_TIME: i32 = 6
+export const OPT_FRAMES: i32 = 7
+export const OPT_HUD: i32 = 8
+export const OPT_STYLE: i32 = 9
+export const OPT_CYCLE: i32 = 10
+
+// The frame times in ms and each frame's frameCpuMs, rings of DEMO_RING,
+// and the scratch a statistic sorts in.
+const TIMES = new Float64Array(4096)
+const CPU = new Float64Array(4096)
+const SORTED = new Float64Array(4096)
+
+// What the frames left: [RUN_DRAWS] the draws so far, [RUN_ELAPSED] the
+// milliseconds since the first draw, [RUN_COUNT] the times
+// in the ring, [RUN_HEAD] where the next goes, [RUN_ALLOC] the arena bytes
+// the timed draws allocated, [RUN_START] the arena mark at this draw's
+// demoFrame (-1 when the draw is not timed), [RUN_WIDTH] [RUN_HEIGHT] the
+// window's size from its last resize, 0 until one, [RUN_ALLOCATED] the draws
+// RUN_ALLOC sums, [RUN_MARK0] the arena mark at the second draw's
+// demoFrame, [RUN_MARK] at the latest.
+const RUN = new Float64Array(11)
+const RUN_DRAWS: i32 = 0
+const RUN_ELAPSED: i32 = 1
+const RUN_COUNT: i32 = 2
+const RUN_HEAD: i32 = 3
+const RUN_ALLOC: i32 = 4
+const RUN_START: i32 = 5
+const RUN_WIDTH: i32 = 6
+const RUN_HEIGHT: i32 = 7
+const RUN_ALLOCATED: i32 = 8
+const RUN_MARK0: i32 = 9
+const RUN_MARK: i32 = 10
+
+// The statistics frameStats answers: median ms, the 1% low in fps, p99 ms.
+const STATS = new Float64Array(3)
+/** `demoStat`'s index of the median frame time, in ms. */
+export const STAT_MEDIAN_MS: i32 = 0
+/** `demoStat`'s index of the 1% low, in frames a second. */
+export const STAT_LOW1_FPS: i32 = 1
+/** `demoStat`'s index of the 99th percentile frame time, in ms. */
+export const STAT_P99_MS: i32 = 2
+
+/** The value of an option no flag gave. */
+export const NOT_GIVEN: f64 = -1.0
+
+/** The largest `--size` side, the largest target `nishgfx_offscreen_create` takes. */
+export const SIDE_MAX: f64 = 16384.0
+
+/**
+ * Sets every option to its value with no flags: no `--bench`, no `--size`,
+ * fullscreen, no vsync, the HUD hidden and the demo's own style. cli.ts's
+ * `demoArgs` calls it first; a page, which reads no flags, calls it instead.
+ */
+export const demoReset = (): void => {
+  OPT[OPT_BENCH] = NOT_GIVEN
+  OPT[OPT_VSYNC] = 0.0
+  OPT[OPT_WINDOWED] = 0.0
+  OPT[OPT_OFFSCREEN] = 0.0
+  OPT[OPT_WIDTH] = NOT_GIVEN
+  OPT[OPT_HEIGHT] = NOT_GIVEN
+  OPT[OPT_TIME] = NOT_GIVEN
+  OPT[OPT_FRAMES] = NOT_GIVEN
+  OPT[OPT_HUD] = 0.0
+  OPT[OPT_STYLE] = NOT_GIVEN
+  OPT[OPT_CYCLE] = 0.0
+  styleStateAsk(NOT_GIVEN, NOT_GIVEN)
+}
+
+/**
+ * The name of style chain `at`, as `--style` takes it.
+ *
+ * @param at an index from 0 to `DEMO_STYLES` - 1
+ * @returns the name, or "none" for an index out of range
+ */
+export const demoStyleName = (at: i32): string => {
+  if (at === 1) {
+    return "neon"
+  }
+  if (at === 2) {
+    return "ink"
+  }
+  if (at === 3) {
+    return "pixel"
+  }
+  if (at === 4) {
+    return "riso"
+  }
+  if (at === 5) {
+    return "crt"
+  }
+  return "none"
+}
+
+/**
+ * The index of the style chain `name` names.
+ *
+ * @param name a name as `--style` takes it
+ * @returns its index, or -1 for a name no chain has
+ */
+export const demoStyleIndex = (name: string): i32 => {
+  for (let i: i32 = 0; i < DEMO_STYLES; i++) {
+    if (demoStyleName(i) === name) {
+      return i
+    }
+  }
+  return -1
+}
+
+/**
+ * Sets the style chain a demo starts on when `--style` is absent: none
+ * until a demo calls this. Call it before chain.ts's `chainSetup`.
+ *
+ * @param name a name as `--style` takes it
+ * @returns false, leaving the default as it was, for a name no chain has
+ */
+export const demoDefaultStyle = (name: string): boolean => {
+  const at: i32 = demoStyleIndex(name)
+  if (at < 0) {
+    return false
+  }
+  styleStateDefault(at)
+  return true
+}
+
+/**
+ * The style chain to draw this frame.
+ *
+ * @returns an index from 0 to `DEMO_STYLES` - 1, 0 (none) until chain.ts's `chainSetup`
+ */
+export const demoStyle = (): i32 => styleStateDrawn()
+
+/** Steps to the next style chain, after crt back to none. It allocates nothing. */
+export const demoNextStyle = (): void => {
+  styleStateNext()
+}
+
+/**
+ * The draws between style steps `--cycle` asked for.
+ *
+ * @returns the draws, 0 for no cycling
+ */
+export const demoCycle = (): i32 =>
+  OPT[OPT_CYCLE] >= 1.0 && OPT[OPT_CYCLE] <= 2147483647.0 ? toI32(Math.floor(OPT[OPT_CYCLE])) : 0
+
+/**
+ * Readies the frame timing and notes the window's size: call it after
+ * `demoArgs` and before `runApp`, then set the App's fields from
+ * `demoWidth`, `demoHeight`, `demoOffscreen`, `demoFullscreen`, `demoVsync`
+ * and `demoFrames`. (The harness takes no App: an exported function's App
+ * would hand its hooks to a host.)
+ *
+ * @param width the window's width without `--size`, in pixels
+ * @param height the window's height without `--size`, in pixels
+ */
+export const demoStart = (width: i32, height: i32): void => {
+  for (let i: i32 = 0; i < RUN.length; i++) {
+    RUN[i] = 0.0
+  }
+  RUN[RUN_START] = -1.0
+  const sized: boolean =
+    OPT[OPT_WIDTH] >= 1.0 &&
+    OPT[OPT_HEIGHT] >= 1.0 &&
+    OPT[OPT_WIDTH] <= SIDE_MAX &&
+    OPT[OPT_HEIGHT] <= SIDE_MAX
+  RUN[RUN_WIDTH] = sized ? Math.floor(OPT[OPT_WIDTH]) : toF64(width)
+  RUN[RUN_HEIGHT] = sized ? Math.floor(OPT[OPT_HEIGHT]) : toF64(height)
+}
+
+/**
+ * Whether `--offscreen` asked for no window.
+ *
+ * @returns `App.offscreen`'s value
+ */
+export const demoOffscreen = (): boolean => OPT[OPT_OFFSCREEN] !== 0.0
+
+/**
+ * Whether the window fills its display: unless `--windowed` or `--offscreen`.
+ *
+ * @returns `App.fullscreen`'s value
+ */
+export const demoFullscreen = (): boolean => OPT[OPT_OFFSCREEN] === 0.0 && OPT[OPT_WINDOWED] === 0.0
+
+/**
+ * Whether `--vsync` asked to wait for the display's refresh.
+ *
+ * @returns `App.vsync`'s value
+ */
+export const demoVsync = (): boolean => OPT[OPT_VSYNC] !== 0.0
+
+/**
+ * The loop's turns `--frames` asked for.
+ *
+ * @returns `App.frames`'s value, 0 for no limit
+ */
+export const demoFrames = (): i32 =>
+  OPT[OPT_FRAMES] >= 1.0 && OPT[OPT_FRAMES] <= 2147483647.0 ? toI32(Math.floor(OPT[OPT_FRAMES])) : 0
+
+/**
+ * The simulation time `--time` fixed, in seconds.
+ *
+ * @returns the time, or -1 when the clock runs
+ */
+export const demoTime = (): f64 => styleStateTime()
+
+/**
+ * Whether `--hud` asked for the HUD at the start.
+ *
+ * @returns true when it did
+ */
+export const demoHud = (): boolean => OPT[OPT_HUD] !== 0.0
+
+/**
+ * Notes the window's size from a step's input, as `GfxInput` gives it.
+ *
+ * @param width the window's width in pixels, 0 until a resize
+ * @param height the window's height in pixels, 0 until a resize
+ */
+export const demoResized = (width: i32, height: i32): void => {
+  if (width >= 1 && height >= 1) {
+    RUN[RUN_WIDTH] = toF64(width)
+    RUN[RUN_HEIGHT] = toF64(height)
+  }
+}
+
+/**
+ * Reads a step's input: notes a resize, an Escape press ends the run, and
+ * in a demo whose chain.ts `chainSetup` ran a Tab press steps to the next style.
+ * Call it once a step with what `gfxReadInput` answered.
+ *
+ * @param input the step's input
+ */
+export const demoInput = (input: GfxInput): void => {
+  demoResized(input.width, input.height)
+  const events = input.step.events
+  for (let i: i32 = 0; i < events.length; i++) {
+    const e = events[i]
+    if (e.type === EVENT_KEY && e.action === ACTION_PRESS && e.key === KEY_ESCAPE) {
+      stopApp()
+    }
+    if (e.type === EVENT_KEY && e.action === ACTION_PRESS && e.key === KEY_TAB && styleStateDeclared()) {
+      demoNextStyle()
+    }
+  }
+}
+
+/**
+ * The window's width as the harness last knew it: `--size`'s or the demo's
+ * until a resize.
+ *
+ * @returns pixels
+ */
+export const demoWidth = (): f64 => RUN[RUN_WIDTH]
+
+/**
+ * The window's height as the harness last knew it: `--size`'s or the demo's
+ * until a resize.
+ *
+ * @returns pixels
+ */
+export const demoHeight = (): f64 => RUN[RUN_HEIGHT]
+
+/**
+ * Times the frame: call it first thing in `draw`, and `demoFrameEnd` last.
+ * It records the time since the last draw and the last frame's CPU time in
+ * the rings, reads the arena's mark for `allocsPerFrame` and for
+ * `demoFrameEnd`, and under
+ * `--bench SECONDS` stops the loop once the seconds are up. It allocates
+ * nothing.
+ */
+export const demoFrame = (): void => {
+  const mark = Arena.mark()
+  const frameMs: f64 = frameTimeMs()
+  const draws: f64 = RUN[RUN_DRAWS]
+  RUN[RUN_START] = -1.0
+  if (draws === 0.0) {
+    RUN[RUN_ELAPSED] = 0.0
+  } else {
+    RUN[RUN_ELAPSED] = RUN[RUN_ELAPSED] + frameMs
+    if (draws === 1.0) {
+      RUN[RUN_MARK0] = toF64(mark)
+    }
+    RUN[RUN_MARK] = toF64(mark)
+    if (draws >= 2.0) {
+      RUN[RUN_START] = toF64(mark)
+      const head: i32 = toI32(RUN[RUN_HEAD])
+      if (head >= 0 && head < DEMO_RING) {
+        TIMES[head] = frameMs
+        CPU[head] = frameCpuMs()
+        RUN[RUN_HEAD] = head + 1 >= DEMO_RING ? 0.0 : toF64(head + 1)
+      } else {
+        RUN[RUN_HEAD] = 0.0
+      }
+      if (RUN[RUN_COUNT] < toF64(DEMO_RING)) {
+        RUN[RUN_COUNT] = RUN[RUN_COUNT] + 1.0
+      }
+    }
+  }
+  RUN[RUN_DRAWS] = draws + 1.0
+  const bench: f64 = OPT[OPT_BENCH]
+  if (bench > 0.0 && RUN[RUN_ELAPSED] / 1000.0 >= bench) {
+    stopApp()
+  }
+}
+
+/**
+ * Closes the frame's measurement: call it last in `draw`, after the batch
+ * has ended. For a timed draw it adds the arena bytes allocated since
+ * `demoFrame` to the run's sum, read before the draw's scope frees them, so
+ * a draw that allocates nothing adds 0. A callee's temporary that dies with
+ * the callee is freed by its own scope first and is not counted. It
+ * allocates nothing.
+ */
+export const demoFrameEnd = (): void => {
+  const start: f64 = RUN[RUN_START]
+  if (start >= 0.0) {
+    RUN[RUN_ALLOC] = RUN[RUN_ALLOC] + (toF64(Arena.mark()) - start)
+    RUN[RUN_ALLOCATED] = RUN[RUN_ALLOCATED] + 1.0
+    RUN[RUN_START] = -1.0
+  }
+}
+
+/**
+ * The frame times in the ring, in ms: the newest `count` of them, newest
+ * last, for a graph.
+ *
+ * @param back how many frames before the newest: 0 is the newest
+ * @returns the time, or 0 when the ring holds no frame that far back
+ */
+export const demoFrameMs = (back: i32): f64 => {
+  const count: i32 = toI32(RUN[RUN_COUNT])
+  const head: i32 = toI32(RUN[RUN_HEAD])
+  if (back < 0 || back >= count || back >= DEMO_RING || head < 0 || head > DEMO_RING) {
+    return 0.0
+  }
+  let at: i32 = head - 1 - back
+  if (at < 0) {
+    at = at + DEMO_RING
+  }
+  if (at >= 0 && at < TIMES.length) {
+    return TIMES[at]
+  }
+  return 0.0
+}
+
+/**
+ * The frame times in the ring.
+ *
+ * @returns 0 to `DEMO_RING`
+ */
+export const demoFrameCount = (): i32 => toI32(RUN[RUN_COUNT])
+
+/** The value at `rank` from the bottom of `SORTED[0..n)`, sorted first. */
+const sortScratch = (n: i32): void => {
+  for (let i: i32 = 1; i < DEMO_RING && i < n && i < SORTED.length; i++) {
+    const v: f64 = SORTED[i]
+    // Shift the larger ones up one, from i - 1 down, then put v in the gap.
+    let gap: i32 = i
+    for (let j: i32 = i - 1; j >= 0 && j < DEMO_RING && j < SORTED.length && SORTED[j] > v; j--) {
+      SORTED[j + 1] = SORTED[j]
+      gap = j
+    }
+    if (gap >= 0 && gap < SORTED.length) {
+      SORTED[gap] = v
+    }
+  }
+}
+
+/** The median of `SORTED[0..n)`, sorted: the middle one, or the mean of the middle two. */
+const sortedMedian = (n: i32): f64 => {
+  const mid: i32 = toI32(Math.floor(toF64(n) / 2.0))
+  if (n < 1 || mid < 0 || mid >= DEMO_RING || mid >= SORTED.length) {
+    return 0.0
+  }
+  if (n % 2 === 1 || mid < 1) {
+    return SORTED[mid]
+  }
+  return (SORTED[mid - 1] + SORTED[mid]) / 2.0
+}
+
+/**
+ * Computes the statistics of `count` frame times: the median, the 1% low and
+ * the 99th percentile, which `demoStat` then answers. It sorts a copy and
+ * allocates nothing.
+ *
+ * @param times frame times in ms, the first `count` of which are read
+ * @param count how many: at most `DEMO_RING`, and at most `times.length`
+ */
+export const frameStats = (times: Float64Array, count: i32): void => {
+  let n: i32 = count < DEMO_RING ? count : DEMO_RING
+  if (n > times.length) {
+    n = times.length
+  }
+  STATS[STAT_MEDIAN_MS] = 0.0
+  STATS[STAT_LOW1_FPS] = 0.0
+  STATS[STAT_P99_MS] = 0.0
+  if (n < 1 || n > DEMO_RING) {
+    return
+  }
+  for (let i: i32 = 0; i < DEMO_RING && i < n && i < SORTED.length && i < times.length; i++) {
+    SORTED[i] = times[i]
+  }
+  sortScratch(n)
+  STATS[STAT_MEDIAN_MS] = sortedMedian(n)
+  // The nearest rank: the smallest time at least 99% of the frames are within.
+  const rank: i32 = toI32(Math.floor(toF64(n * 99 + 99) / 100.0))
+  const at: i32 = rank >= 1 && rank <= n ? rank - 1 : n - 1
+  if (at >= 0 && at < SORTED.length) {
+    STATS[STAT_P99_MS] = SORTED[at]
+  }
+  // The slowest 1%, at least one frame: 1000 over their mean.
+  const slow: i32 = toI32(Math.floor(toF64(n + 99) / 100.0))
+  if (slow < 1 || slow > n) {
+    return
+  }
+  let sum: f64 = 0.0
+  for (let i: i32 = n - slow; i < n; i++) {
+    if (i >= 0 && i < SORTED.length) {
+      sum = sum + SORTED[i]
+    }
+  }
+  const mean: f64 = sum / toF64(slow)
+  STATS[STAT_LOW1_FPS] = mean > 0.0 ? 1000.0 / mean : 0.0
+}
+
+/**
+ * A statistic `frameStats` last computed.
+ *
+ * @param which `STAT_MEDIAN_MS`, `STAT_LOW1_FPS` or `STAT_P99_MS`
+ * @returns its value, 0 for any other index
+ */
+export const demoStat = (which: i32): f64 => {
+  if (which >= 0 && which < STATS.length) {
+    return STATS[which]
+  }
+  return 0.0
+}
+
+/**
+ * The present mode's name, as the bench line spells it.
+ *
+ * @param mode a `GFX_PRESENT_*` mode, or 0
+ * @returns `"fifo"`, `"immediate"`, `"mailbox"` or `"none"`
+ */
+export const presentModeName = (mode: i32): string => {
+  if (mode === GFX_PRESENT_FIFO) {
+    return "fifo"
+  }
+  if (mode === GFX_PRESENT_IMMEDIATE) {
+    return "immediate"
+  }
+  if (mode === GFX_PRESENT_MAILBOX) {
+    return "mailbox"
+  }
+  return "none"
+}
+
+/** `text` as a JSON string, its quotes, backslashes and control bytes escaped. */
+const jsonString = (text: string): string => {
+  const parts: string[] = ['"']
+  for (let i: i32 = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i)
+    if (c === 34 || c === 92) {
+      parts.push("\\")
+      parts.push(String.fromCharCode(c))
+    } else if (c < 32) {
+      parts.push(" ")
+    } else {
+      parts.push(String.fromCharCode(c))
+    }
+  }
+  parts.push('"')
+  return parts.join("")
+}
+
+/** `n` for JSON: a finite number, or 0. */
+const jsonNumber = (n: f64): string => (n < 1.0e300 && n > -1.0e300 ? `${n}` : "0")
+
+/**
+ * The adapter's name as `adapterName` copies it. Each byte becomes the
+ * character of that code, Latin-1 style: a non-ASCII name comes out
+ * garbled, and the 255-byte cut can split a UTF-8 sequence.
+ *
+ * @returns the name, "" when no adapter was opened
+ */
+export const demoAdapter = (): string => {
+  const bytes = new Array<u8>(256)
+  const n: i32 = adapterName(bytes)
+  const parts: string[] = []
+  for (let i: i32 = 0; i < n && i < bytes.length; i++) {
+    parts.push(String.fromCharCode(toI32(bytes[i])))
+  }
+  return parts.join("")
+}
+
+/**
+ * The bench line under `--bench`, once `runApp` has returned: one JSON
+ * object of the run's statistics, which cli.ts's `demoReport` prints.
+ *
+ * @param demo the demo's name
+ * @returns the line, or "" when `--bench` was not given
+ */
+export const demoBenchLine = (demo: string): string => {
+  if (OPT[OPT_BENCH] < 0.0) {
+    return ""
+  }
+  const count: i32 = toI32(RUN[RUN_COUNT])
+  frameStats(TIMES, count)
+  const median: f64 = STATS[STAT_MEDIAN_MS]
+  const low: f64 = STATS[STAT_LOW1_FPS]
+  const p99: f64 = STATS[STAT_P99_MS]
+  for (let i: i32 = 0; i < count && i < DEMO_RING; i++) {
+    SORTED[i] = CPU[i]
+  }
+  sortScratch(count)
+  const cpu: f64 = sortedMedian(count)
+  const draws: f64 = RUN[RUN_DRAWS]
+  const allocs: f64 = draws > 2.0 ? (RUN[RUN_MARK] - RUN[RUN_MARK0]) / (draws - 2.0) : 0.0
+  const measured: f64 = RUN[RUN_ALLOCATED]
+  const held: f64 = measured > 0.0 ? RUN[RUN_ALLOC] / measured : 0.0
+  const fields: string[] = [
+    `"demo":${jsonString(demo)}`,
+    `"adapter":${jsonString(demoAdapter())}`,
+    `"presentMode":${jsonString(presentModeName(framePresentMode()))}`,
+    `"width":${jsonNumber(RUN[RUN_WIDTH])}`,
+    `"height":${jsonNumber(RUN[RUN_HEIGHT])}`,
+    `"displayHz":${jsonNumber(frameRefreshHz())}`,
+    `"frames":${jsonNumber(RUN[RUN_DRAWS])}`,
+    `"fpsMedian":${jsonNumber(median > 0.0 ? 1000.0 / median : 0.0)}`,
+    `"fpsLow1":${jsonNumber(low)}`,
+    `"frameP99Ms":${jsonNumber(p99)}`,
+    `"cpuMsMedian":${jsonNumber(cpu)}`,
+    `"gpuMsMedian":null`,
+    `"style":${jsonString(demoStyleName(demoStyle()))}`,
+    `"chainGpuMs":null`,
+    `"scale":${jsonNumber(frameScale())}`,
+    `"allocsPerFrame":${jsonNumber(allocs)}`,
+    `"drawArenaBytes":${jsonNumber(held)}`,
+  ]
+  return `{${fields.join(",")}}`
+}

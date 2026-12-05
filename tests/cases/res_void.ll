@@ -11,7 +11,7 @@ declare void @nish_free_arena() #0
 declare noundef i64 @nish_arena_mark() #0
 declare void @nish_arena_release(i64 noundef) #0
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #0
-declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #3
+declare void @nish_panic_chain(i8* noundef nonnull readonly align 8 nocapture, i8* readonly nocapture, i8* readonly nocapture, i8* readonly nocapture) #3
 
 define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #4 {
 entry:
@@ -85,7 +85,9 @@ if.end:
   br i1 %10, label %res.ok, label %res.panic
 
 res.panic:
-  call void @nish_panic(i8* bitcast ({ i64, [14 x i8] }* @.str.1 to i8*))
+  %11 = getelementptr inbounds %struct.nish_result.void.str, %struct.nish_result.void.str* %8, i32 0, i32 1
+  %12 = load i8*, i8** %11, align 8
+  call void @nish_panic_chain(i8* bitcast ({ i64, [14 x i8] }* @.str.1 to i8*), i8* %12, i8* null, i8* null)
   unreachable
 
 res.ok:

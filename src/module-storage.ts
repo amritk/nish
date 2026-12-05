@@ -31,18 +31,20 @@
 import { parameterSpelling } from "./checker"
 import { CheckContext } from "./context"
 import { dottedName, isAssignmentOperator, storesInlineElements, unwrapParens } from "./emit-util"
-import { Node, NodeKind } from "./nodes"
+import { FLAG_ASYNC, Node, NodeKind, unwrapGrouping } from "./nodes"
 import { isCollectionStruct } from "./generics"
 import {
   CheckedProgram,
   ConstInfo,
   FunctionSig,
+  Instantiation,
   STRUCT_CLASS,
   STRUCT_INTERFACE,
   StructInfo,
   elementStride,
   inlineElementStruct,
 } from "./program"
+import { isWithRecordTemplate } from "./shm-window"
 import { rewrittenArrayMethod } from "./std-modules"
 import { T_BOOL, T_STRING, T_U8, TypeTable, isHostWindow, isNumeric } from "./types"
 
@@ -62,15 +64,18 @@ const STORAGE_MAX_BYTES: i32 = 268435456
  * `new Array<T>(n)` or `new Float32Array(n)` and the other typed arrays.
  */
 export const isStorageNew = (init: Node, typedElement: i32): boolean => {
-  const expr = unwrapParens(init)
+  const expr = unwrapGrouping(init)
   if (expr.kind !== NodeKind.New || expr.children[0].kind !== NodeKind.Ident) {
     return false
   }
   return expr.children[0].text === "Array" || typedElement >= 0
 }
 
-/** The storage `new` itself, past any parentheses. */
-export const storageNewNode = (init: Node): Node => unwrapParens(init)
+/**
+ * The storage `new` itself, past any parentheses but not past an `e!`, which
+ * leaves the initialiser a constant for `fold` to refuse.
+ */
+export const storageNewNode = (init: Node): Node => unwrapGrouping(init)
 
 /**
  * Check `info`'s element and the shape of its length, and answer the length
@@ -612,6 +617,10 @@ const refuseMethod = (ctx: CheckContext, info: ConstInfo, node: Node, method: st
 const checkStorageCall = (ctx: CheckContext, call: Node): void => {
   const callee = call.children[0]
   const args = call.children[1]
+  const withRecord = withRecordInstance(ctx, call)
+  if (withRecord !== null) {
+    checkWithRecordReader(ctx, withRecord, args)
+  }
   let pushesCopy = false
   const method =
     callee.kind === NodeKind.Ident && args.children.length > 0 ? rewrittenArrayMethod(callee.text) : ""
@@ -654,6 +663,71 @@ const checkStorageCall = (ctx: CheckContext, call: Node): void => {
       continue
     }
     checkStorageUses(ctx, arg)
+  }
+}
+
+/** The instance of `nish/sqlite`'s `Cursor.withRecord` `call` is bound to, or null. */
+const withRecordInstance = (ctx: CheckContext, call: Node): Instantiation | null => {
+  const sig = ctx.program.nodeCallees[call.id]
+  if (sig === null) {
+    return null
+  }
+  const instance = sig.instance
+  if (instance === null) {
+    return null
+  }
+  const template = instance.template
+  return template !== null && isWithRecordTemplate(template) ? instance : null
+}
+
+/** NL2842, for the view a reader is lent, which `what` names. */
+const recordViewMessage = (what: string): string =>
+  `The record view ${what} is lent only while the reader runs: \`withRecord\` empties it when the reader returns, so the reader, an arrow written in place or a top-level function named by reference, and each function or method it lends the view on to, only indexes it, reads its \`length\`, loops over it, calls a method that reads it, copies it (\`slice\`, \`String.fromBytes\`) or lends it on the same way — never binds, returns, stores or captures it in a nested arrow, passes it elsewhere, or is \`async\`; copy the bytes it needs with \`slice\`, or use \`Cursor.record\``
+
+/**
+ * The view `Cursor.withRecord` lends its reader is the row's record in place,
+ * emptied when the reader returns, so the reader may only read it there
+ * (`lentViewStays`). The reader is `args`'s one argument: an arrow written in
+ * place (a local function reference was written as one), checked through its
+ * body, or a top-level function named by reference, checked through its
+ * parameter as a function the view is lent on to. Any other value (a
+ * parameter, a field, a call's answer) has a body the checker cannot see from
+ * here, so it is refused: a generic wrapper that forwards its own `fn` would
+ * otherwise hand `withRecord` a reader no check ever reached.
+ */
+const checkWithRecordReader = (ctx: CheckContext, instance: Instantiation, args: Node): void => {
+  if (args.children.length !== 1) {
+    return
+  }
+  const reader = unwrapParens(args.children[0])
+  if (reader.kind === NodeKind.Arrow) {
+    if (reader.children[1].children.length !== 1) {
+      return
+    }
+    const param = reader.children[1].children[0]
+    const name = param.children[0].text
+    if (!lentViewStays(ctx, reader, name)) {
+      ctx.error(param, recordViewMessage(`\`${name}\``))
+    }
+    return
+  }
+  // The function the call bound `withRecord`'s `fn` to, never a lookup by
+  // name: a local reference spelled like a top-level function is passed as an
+  // arrow that calls it, and a forwarded parameter as the caller's arrow.
+  const template = instance.template
+  let bound: FunctionSig | null = null
+  if (template !== null && template.decl.children[1].children.length === 1) {
+    bound = instance.functionBindings.get(template.decl.children[1].children[0].children[0].text)
+  }
+  if (bound === null || bound.decl.kind !== NodeKind.FunctionDecl || bound.paramNames.length !== 1) {
+    const shown = reader.kind === NodeKind.Ident ? reader.text : dottedName(reader)
+    ctx.error(reader, recordViewMessage(shown !== "" ? `passed to \`${shown}\`` : "passed to this reader"))
+    return
+  }
+  const queue = new LendQueue(true)
+  queue.add(bound, bound.paramNames[0])
+  if (!lentQueueStays(ctx, queue)) {
+    ctx.error(reader, recordViewMessage(`\`${bound.paramNames[0]}\` of \`${bound.sourceName}\``))
   }
 }
 
@@ -725,10 +799,16 @@ const LEND_DEPTH: i32 = 8
 class LendQueue {
   sigs: FunctionSig[]
   names: string[]
+  /**
+   * Whether the array is a `withRecord` view (`lentViewStays`), which a method
+   * may take too and which no function it reaches may capture or answer later.
+   */
+  view: boolean
 
-  constructor() {
+  constructor(view: boolean) {
     this.sigs = []
     this.names = []
+    this.view = view
   }
 
   /** Appends `name` of `sig` unless it is listed already. */
@@ -779,15 +859,29 @@ const lendInPlaceMethod = (method: string): boolean =>
  * which refuses more than it must and never less.
  */
 const lentParamStays = (ctx: CheckContext, sig: FunctionSig, name: string): boolean => {
-  const queue = new LendQueue()
+  const queue = new LendQueue(false)
   queue.add(sig, name)
+  return lentQueueStays(ctx, queue)
+}
+
+/** Whether every parameter `queue` lists, and each it lends on to, keeps the array in place. */
+const lentQueueStays = (ctx: CheckContext, queue: LendQueue): boolean => {
   let k = 0
   while (k < queue.sigs.length && k < queue.names.length) {
     const next = queue.sigs[k]
-    if (k >= LEND_DEPTH || next.decl.kind !== NodeKind.FunctionDecl || next.decl.children.length < 4) {
+    const decl = next.decl
+    const kind = decl.kind
+    const home = homeContext(ctx, next)
+    const shaped = kind === NodeKind.FunctionDecl || (queue.view && kind === NodeKind.Method)
+    if (k >= LEND_DEPTH || home === null || !shaped || decl.children.length < 4) {
       return false
     }
-    if (!lentUsesStay(ctx, next, queue.names[k], next.decl.children[3], null, null, null, queue)) {
+    const name = queue.names[k]
+    const body = decl.children[3]
+    if (queue.view && ((decl.flags & FLAG_ASYNC) !== 0 || capturedByArrow(body, name))) {
+      return false
+    }
+    if (!lentUsesStay(ctx, home, decl, name, body, null, null, null, queue)) {
       return false
     }
     k = k + 1
@@ -796,12 +890,43 @@ const lentParamStays = (ctx: CheckContext, sig: FunctionSig, name: string): bool
 }
 
 /**
+ * Whether the reader `arrow` passed to `nish/sqlite`'s `Cursor.withRecord`
+ * keeps the view it is lent, its parameter `name`, in place, by the rules a
+ * lent typed-array parameter keeps (`lentParamStays`), and further: neither
+ * it nor a function it lends the view on to is `async` or mentions the view
+ * in a nested arrow, since the view is emptied, and its bytes may move, once
+ * the reader returns. A method of the reader's module may take the view on.
+ */
+const lentViewStays = (ctx: CheckContext, arrow: Node, name: string): boolean => {
+  const body = arrow.children[3]
+  if ((arrow.flags & FLAG_ASYNC) !== 0 || capturedByArrow(body, name)) {
+    return false
+  }
+  const queue = new LendQueue(true)
+  return lentUsesStay(ctx, ctx, arrow, name, body, null, null, null, queue) && lentQueueStays(ctx, queue)
+}
+
+/** Whether `name` is mentioned inside an arrow nested in `node`, a function's body. */
+const capturedByArrow = (node: Node, name: string): boolean => {
+  if (node.kind === NodeKind.Arrow) {
+    return lendNameMentioned(node, name, null)
+  }
+  for (const child of node.children) {
+    if (capturedByArrow(child, name)) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
  * `lentParamStays` over `node`, whose three nearest ancestors are `parent`,
  * `grand` and `great` (null past the body): a use is judged by those alone.
  */
 const lentUsesStay = (
   ctx: CheckContext,
-  sig: FunctionSig,
+  home: CheckContext,
+  decl: Node,
   name: string,
   node: Node,
   parent: Node | null,
@@ -810,10 +935,10 @@ const lentUsesStay = (
   queue: LendQueue
 ): boolean => {
   if (node.kind === NodeKind.Ident && node.text === name) {
-    return lentUseStays(ctx, sig, node, parent, grand, great, queue)
+    return lentUseStays(ctx, home, decl, node, parent, grand, great, queue)
   }
   for (const child of node.children) {
-    if (!lentUsesStay(ctx, sig, name, child, node, parent, grand, queue)) {
+    if (!lentUsesStay(ctx, home, decl, name, child, node, parent, grand, queue)) {
       return false
     }
   }
@@ -823,7 +948,8 @@ const lentUsesStay = (
 /** Whether one reference to a lent parameter, under `parent`, `grand` and `great`, keeps it in place. */
 const lentUseStays = (
   ctx: CheckContext,
-  sig: FunctionSig,
+  home: CheckContext,
+  decl: Node,
   use: Node,
   parent: Node | null,
   grand: Node | null,
@@ -880,9 +1006,32 @@ const lentUseStays = (
       )
     }
     // `String.fromBytes(xs, start, end)` copies the bytes into a new string.
-    return copiesBytes(grand, parent, use) || lentOnStays(ctx, sig, grand, use, queue)
+    return copiesBytes(grand, parent, use) || lentOnStays(ctx, home, decl, grand, use, queue)
   }
   return false
+}
+
+/**
+ * Whether a view passed to a method, `rec.decode(view)`, may stay in place: the
+ * method the checker bound the call to in `home`, a declared method of a class
+ * (never an interface's, which any implementer answers), with the view at a
+ * byte-array parameter, joins `queue`. A call `home` has not bound yet, in a
+ * body it has not checked, is refused, which refuses more than it must and
+ * never less.
+ */
+const lentToMethodStays = (home: CheckContext, call: Node, use: Node, queue: LendQueue): boolean => {
+  const next = home.program.nodeCallees[call.id]
+  const arg = call.children[1].children.indexOf(use)
+  if (next === null || next.owner === null || next.decl.kind !== NodeKind.Method || arg < 0) {
+    return false
+  }
+  // A method's signature lists its receiver first, as `this`.
+  const at = next.paramNames.length > 0 && next.paramNames[0] === "this" ? arg + 1 : arg
+  if (at >= next.paramNames.length || !lendableParameter(home, next, at)) {
+    return false
+  }
+  queue.add(next, next.paramNames[at])
+  return true
 }
 
 /** Whether `member`, a `.length` under `grand`, is the target of an assignment or `++`/`--`. */
@@ -954,14 +1103,17 @@ const homeContext = (ctx: CheckContext, sig: FunctionSig): CheckContext | null =
  */
 const lentOnStays = (
   ctx: CheckContext,
-  sig: FunctionSig,
+  home: CheckContext,
+  decl: Node,
   call: Node,
   use: Node,
   queue: LendQueue
 ): boolean => {
   const callee = call.children[0]
-  const home = homeContext(ctx, sig)
-  if (callee.kind !== NodeKind.Ident || home === null || lendCalleeShadowed(sig.decl, callee.text)) {
+  if (queue.view && callee.kind === NodeKind.Member) {
+    return lentToMethodStays(home, call, use, queue)
+  }
+  if (callee.kind !== NodeKind.Ident || lendCalleeShadowed(decl, callee.text)) {
     return false
   }
   // Resolved by name in `sig`'s module, whose body may not be checked yet; a

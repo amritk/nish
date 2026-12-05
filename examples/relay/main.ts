@@ -1,8 +1,7 @@
 // Opt-out (`--allow-panics`): relay keeps four deliberate `panic`s its link
-// tests pin (relay.ts, peers.ts), I/O calls that exit on failure
-// (`getRandomValues`, `writeFileSync`), UDP slices the checker cannot yet
-// bound, and index and overflow sites in its frame, grant and JSON parsers
-// that need real bounds rather than fallback values; its `std/net` and
+// tests pin (relay.ts, peers.ts), UDP slices the checker cannot yet bound,
+// and index and overflow sites in its frame, grant and JSON parsers that need
+// real bounds rather than fallback values; its `std/net` and
 // `std/crypto` calls reach their own sites too. Follow-up: rework those parsers
 // and the pinned panics into `Result`s, then build this program without
 // `--allow-panics`.
@@ -61,14 +60,12 @@ import { DEV_SECRET, RelayOptions, relayNamed, relayOptionsFromEnv, relayParseAr
 import { Relay, RelayConfig, relayQuicConfig } from "./relay"
 
 /**
- * `a + b` for two readings of the millisecond clock, `nowMs`'s nanoseconds
- * over a million and so far inside `i64`: the sum wraps through `u64` where
- * `+` would check, and a wrap past the `i64` ceiling stops at it.
+ * Milliseconds from `start` to `now`, two `nowMs` readings, or -1 for a pair
+ * out of order. Neither reading is negative and `now` is the later, so the
+ * difference is proven to fit: the poll is timed by what has passed, not by
+ * a deadline summed from the clock.
  */
-const msSum = (a: i64, b: i64): i64 => {
-  const sum: i64 = toI64(toU64(a) + toU64(b))
-  return a >= 0 && b >= 0 && sum < 0 ? toI64((toU64(1) << toU64(63)) - toU64(1)) : sum
-}
+const msSince = (start: i64, now: i64): i64 => (start >= 0 && now >= start ? now - start : -1)
 
 /** How often the certificate files are looked at for a renewal, ms (main.rs's `CERT_POLL_INTERVAL`). */
 const CERT_POLL_INTERVAL: i64 = 60000
@@ -77,13 +74,16 @@ const CERT_POLL_INTERVAL: i64 = 60000
 const USAGE: string =
   "usage: relay [--port N] [--bind ADDR] [--path /P] [--secret S] [--cert-out FILE] [--cert PEM --key PEM] [--san NAME]... [--offload]\n"
 
-/** `n` bytes of entropy. */
-const random = (n: i32): u8[] => {
+/** `n` bytes of entropy, or null when the operating system gives none. */
+const random = (n: i32): u8[] | null => {
   const out: u8[] = []
   while (toI32(out.length) < n) {
     out.push(toU8(0))
   }
-  crypto.getRandomValues(out)
+  if (crypto.getRandomValues(out).isErr()) {
+    secureZero(out)
+    return null
+  }
   return out
 }
 
@@ -139,20 +139,24 @@ const serveUntilPoll = (
   key: Secret<u8[]>,
   grantKey: Secret<u8[]>
 ): boolean => {
-  const nextPoll: i64 = msSum(nowMs(), CERT_POLL_INTERVAL)
+  const started: i64 = nowMs()
   let signalled: boolean = false
   while (!signalled) {
     const now: i64 = nowMs()
     let wait: i32 = relay.timeout(now)
     if (source.pem) {
-      // `nextPoll - now` in `u64`, where it cannot wrap once `nextPoll > now`, and never past the interval.
-      const gap: u64 = nextPoll > now ? toU64(nextPoll) - toU64(now) : 0
-      const untilPoll: i32 = toI32(gap < toU64(CERT_POLL_INTERVAL) ? gap : toU64(CERT_POLL_INTERVAL))
+      // What is left of the interval, never past it, and none once the readings are out of order.
+      const since: i64 = msSince(started, now)
+      const left: i64 = since < 0 || since >= CERT_POLL_INTERVAL ? 0 : CERT_POLL_INTERVAL - since
+      const untilPoll: i32 = toI32(left)
       wait = wait < 0 || untilPoll < wait ? untilPoll : wait
     }
     signalled = relay.step(now, wallMs(), key, grantKey, wait)
-    if (!signalled && source.pem && nowMs() >= nextPoll) {
-      return true
+    if (!signalled && source.pem) {
+      const since: i64 = msSince(started, nowMs())
+      if (since < 0 || since >= CERT_POLL_INTERVAL) {
+        return true
+      }
     }
   }
   return false
@@ -196,7 +200,7 @@ export const main = (): i32 => {
     return 2
   }
   let key: Secret<u8[]> = first
-  // At boot a file that cannot be written fails the start, exit 1 as `writeFileSync`'s was: a script waiting on it to pin the hash would otherwise wait forever.
+  // At boot a file that cannot be written fails the start, with exit 1: a script waiting on it to pin the hash would otherwise wait forever.
   if (!writeCertOut(o, id)) {
     wipe(key)
     return 1
@@ -221,12 +225,27 @@ export const main = (): i32 => {
   const config = new RelayConfig()
   config.path = o.path
   config.offload = o.offload
-  const quicConfig = relayQuicConfig(
-    id.chain,
-    random(QUIC_CONN_STATIC_KEY_SIZE),
-    random(QUIC_CONN_STATIC_KEY_SIZE)
-  )
-  const relay = new Relay(config, quicConfig, fd, new GrantVerifier(), random(QUIC_LISTENER_ENTROPY_SIZE))
+  const resetKey: u8[] | null = random(QUIC_CONN_STATIC_KEY_SIZE)
+  const retryKey: u8[] | null = random(QUIC_CONN_STATIC_KEY_SIZE)
+  const entropy: u8[] | null = random(QUIC_LISTENER_ENTROPY_SIZE)
+  if (resetKey === null || retryKey === null || entropy === null) {
+    // Without randomness the QUIC keys would be guessable: the relay refuses to start.
+    writeError("[relay] the operating system gave no randomness for the QUIC keys: refusing to run\n")
+    // The keys drawn before the refused one go too.
+    if (resetKey !== null) {
+      secureZero(resetKey)
+    }
+    if (retryKey !== null) {
+      secureZero(retryKey)
+    }
+    if (entropy !== null) {
+      secureZero(entropy)
+    }
+    wipe(key)
+    return 1
+  }
+  const quicConfig = relayQuicConfig(id.chain, resetKey, retryKey)
+  const relay = new Relay(config, quicConfig, fd, new GrantVerifier(), entropy)
   // The grant secret's bytes, held from here to the last `wipe` and exposed only to the HMAC.
   const grantKey: Secret<u8[]> = secret(httpFieldBytes(o.secret))
   // Without the signal descriptor SIGINT and SIGTERM would kill the process and no session would be

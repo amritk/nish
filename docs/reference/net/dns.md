@@ -95,8 +95,9 @@ TCP one, watches each under a token of the range it was given, and closes
 it when the try ends. It never waits, never reads the clock and never
 reads a file: the caller's loop owns all three, so a lookup costs a server
 nothing while it waits. Each send's query ID is drawn from
-`crypto.getRandomValues`, and every buffer it uses is made in its
-constructor.
+`crypto.getRandomValues`, and a try whose ID the operating system will
+not give fails unsent, so a lookup that gets none answers
+`DNS_RESOLVE_NO_ANSWER`. Every buffer it uses is made in its constructor.
 
 </scalar-detail>
 

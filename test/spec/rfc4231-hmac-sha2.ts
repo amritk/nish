@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: a7541e2573af085fbff3f11e641fbce72e73fa131c2891882d89cefd47e27271
+// vector-contract-sha256: 721be0f830875f3831fc6edd3554a5043ba86e1171bd2a600b9565bd4760528c
 
 import { Suite } from "nish/testing";
 import { hmacSha256, hmacSha256Secret, hmacSha384, hmacSha384Secret, hmacSha512, hmacSha512Secret } from "nish/crypto/hmac";
@@ -35,28 +35,33 @@ const hexPrefix = (bytes: u8[], n: i32): string => {
   }
   const head: u8[] = [];
   for (let i: i32 = 0; i < n; i += 1) {
-    head.push(bytes[i]);
+    if (i < bytes.length) {
+      head.push(bytes[i]);
+    }
   }
   return hexOf(head);
 };
 
 /** The bytes a lowercase hex string spells. */
 const unhex = (hex: string): u8[] => {
-  const n: i32 = toI32(hex.length) >> 1;
-  const out: u8[] = new Array<u8>(n);
-  for (let i: i32 = 0; i < n; i += 1) {
-    out[i] = toU8(nibble(hex.charCodeAt(2 * i)) * 16 + nibble(hex.charCodeAt(2 * i + 1)));
+  const out: u8[] = [];
+  const n: i32 = toI32(hex.length);
+  for (let i: i32 = 0; i < n - 1; i += 2) {
+    out.push(toU8((nibble(hex.charCodeAt(i)) << 4) | nibble(hex.charCodeAt(i + 1))));
   }
   return out;
 };
 
-/** One hex digit's value. */
+/** One lowercase hex digit's value (0 for any other character). */
 const nibble = (c: number): i32 => {
   const v: i32 = toI32(c);
-  if (v >= 97) {
+  if (v >= 97 && v <= 102) {
     return v - 87;
   }
-  return v - 48;
+  if (v >= 48 && v <= 57) {
+    return v - 48;
+  }
+  return 0;
 };
 
 /** Equal contents, or both null. */
@@ -64,12 +69,13 @@ const bytesEq = (a: u8[] | null, b: u8[] | null): boolean => {
   if (a === null || b === null) {
     return a === null && b === null;
   }
-  const n: i32 = toI32(a.length);
-  if (n !== toI32(b.length)) {
+  const x: u8[] = a;
+  const y: u8[] = b;
+  if (x.length !== y.length) {
     return false;
   }
-  for (let i: i32 = 0; i < n; i += 1) {
-    if (a[i] !== b[i]) {
+  for (let i: i32 = 0; i < toI32(x.length); i += 1) {
+    if (i < y.length && x[i] !== y[i]) {
       return false;
     }
   }
@@ -110,11 +116,11 @@ const bitwiseBytes = (a: u8[], b: u8[], k: i32): u8[] => {
   const out: u8[] = [];
   for (let i: i32 = 0; i < n; i += 1) {
     let x: i32 = 0;
-    if (i < na) {
+    if (i < na && i < a.length) {
       x = toI32(a[i]);
     }
     let y: i32 = 0;
-    if (i < nb) {
+    if (i < nb && i < b.length) {
       y = toI32(b[i]);
     }
     let z: i32 = x ^ y;
@@ -498,9 +504,11 @@ const clause_P_CONSTRUCTION_256 = (t: Suite): boolean => {
     "3b70a27cdad9c7d5f3a0f54267aba148db980c183bfae896b80fb063d6a4bb2dc61d3b0c1385eaa18eff39be723a4f12f5",
     "eb37e0c166605e5bce0f2c984bcd38aec35da073bd38720a5d547b145e5e38776fd9c1b386af8193d0636f16e39ae5015989ea3e0facd6784f9dec776823f58f5779b3d1dd5bbcea66a987e93c92ad4d2c0d37bc238584488ea9da58711891ed7e8554d1be2bc29611aa4d99d908f4cd171b77a850788582af7af4fcadb30c22c27a693b28dd0152a61b59516f84b992aeeed4bd31ddfaa22c076bba3f14ee649cd55d9d225e77e12c535b9806403c9a0403b64445b1b1bf04aa",
   ];
-  for (let i: i32 = 0; i < 33; i += 1) {
-    const v_key: u8[] = unhex(table_key[i]);
-    const v_text: u8[] = unhex(table_text[i]);
+  for (let i: i32 = 0; i < 33 && i < table_key.length && i < table_text.length; i += 1) {
+    const r_key: string = table_key[i];
+    const r_text: string = table_text[i];
+    const v_key: u8[] = unhex(r_key);
+    const v_text: u8[] = unhex(r_text);
     const holds: boolean = bytesEq(hmacSha256(v_key, v_text), sha256(concatBytes(bitwiseBytes(concatBytes(v_key, fillBytes(0, wrappingSub(64, toI32(v_key.length)))), fillBytes(92, 64), 0), sha256(concatBytes(bitwiseBytes(concatBytes(v_key, fillBytes(0, wrappingSub(64, toI32(v_key.length)))), fillBytes(54, 64), 0), v_text)))));
     if (!holds) {
       return t.fail("[P-CONSTRUCTION-256] HMAC-SHA-256 of a key of at most 64 bytes is the RFC 2104 construction over SHA-256 (R-HMAC-SHA256)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
@@ -587,9 +595,11 @@ const clause_P_LONG_KEY_256 = (t: Suite): boolean => {
     "35362c06601ce5abd91af41bbcac4ac1f8d905928a247884e31dd4c67c581aae2ae7e3b7b224f4016f7f736e76739e89039d238e4db268b44750e42db06d011fbe848c100b216376e4742df1df10492b9c01c40bd08c5f51",
     "9374ee1a27e7",
   ];
-  for (let i: i32 = 0; i < 33; i += 1) {
-    const v_key: u8[] = unhex(table_key[i]);
-    const v_text: u8[] = unhex(table_text[i]);
+  for (let i: i32 = 0; i < 33 && i < table_key.length && i < table_text.length; i += 1) {
+    const r_key: string = table_key[i];
+    const r_text: string = table_text[i];
+    const v_key: u8[] = unhex(r_key);
+    const v_text: u8[] = unhex(r_text);
     const holds: boolean = bytesEq(hmacSha256(v_key, v_text), hmacSha256(sha256(v_key), v_text));
     if (!holds) {
       return t.fail("[P-LONG-KEY-256] a key longer than 64 bytes gives the tag of its SHA-256 hash (R-HMAC-SHA256)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
@@ -676,9 +686,11 @@ const clause_P_SECRET_256 = (t: Suite): boolean => {
     "548572458c4ce90513261299d258d0278a039e11cfdce2882531b4b6fed51baaebafdd1ee7013fb02cf8144913bc44e8cab729526a9a64cc97756c51d3a9e2263f5d5092e3123e765405391cb799870cc61a472d9b1792cd03bfe3b1257a86476e0be39c274ee82cf8c899304eba13bb826b4f2dc02cb73a2ee23cb71d9cb6fd83e32d247390ba2b9b18b22491de8123dfc0f9209f58dbe8cb732e5a943390ee7c661a94f747f91fbfb6848ca0e8dee3701448c40b18187bb3",
     "08df68217c7e1f06967a33ad7f2fe903",
   ];
-  for (let i: i32 = 0; i < 33; i += 1) {
-    const v_key: u8[] = unhex(table_key[i]);
-    const v_text: u8[] = unhex(table_text[i]);
+  for (let i: i32 = 0; i < 33 && i < table_key.length && i < table_text.length; i += 1) {
+    const r_key: string = table_key[i];
+    const r_text: string = table_text[i];
+    const v_key: u8[] = unhex(r_key);
+    const v_text: u8[] = unhex(r_text);
     const holds: boolean = bytesEq(plain_hmacSha256Secret(v_key, v_text), hmacSha256(v_key, v_text));
     if (!holds) {
       return t.fail("[P-SECRET-256] hmacSha256Secret, given the key as a Secret, gives the tag hmacSha256 gives (R-HMAC-SHA256)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
@@ -765,9 +777,11 @@ const clause_P_CONSTRUCTION_384 = (t: Suite): boolean => {
     "8f896ac9",
     "2341085fbeb98fa1530f5922e570c21e68eeab4617d7584bb24d7f574ed05d13602ef143dbb2859cbe4290f7d62709adf50925a1c8b0cba13ef1e55a3358da2643d46b87e42b94f64a63672ef4c1736f81f6d8f677879cff39d3a735bbcb6dc922361e087ed23de8719b3e0260533f9305eb5bb1e6d958daf54d8374162421b675f58630ec2c9eed2d8f230fce6f0818a57f5165748d17181037d811639517f89a1d0461818dd18fbf5de8c437feac520a735f683c3d7a7ae3d159f719f6f5e7881a9b5e3408f5cdf2be8793828f6b70295b25554e96dd7a443a4f72defa77d4549761300b633c25f23c3dc5a830362dac0871419e9acbab0aa021dc724d3d6a5c17c18bedcfcb84bf85d701edf4eb031424eecb9763261854e9c049919716fb2f52b381e57f44ad",
   ];
-  for (let i: i32 = 0; i < 33; i += 1) {
-    const v_key: u8[] = unhex(table_key[i]);
-    const v_text: u8[] = unhex(table_text[i]);
+  for (let i: i32 = 0; i < 33 && i < table_key.length && i < table_text.length; i += 1) {
+    const r_key: string = table_key[i];
+    const r_text: string = table_text[i];
+    const v_key: u8[] = unhex(r_key);
+    const v_text: u8[] = unhex(r_text);
     const holds: boolean = bytesEq(hmacSha384(v_key, v_text), sha384(concatBytes(bitwiseBytes(concatBytes(v_key, fillBytes(0, wrappingSub(128, toI32(v_key.length)))), fillBytes(92, 128), 0), sha384(concatBytes(bitwiseBytes(concatBytes(v_key, fillBytes(0, wrappingSub(128, toI32(v_key.length)))), fillBytes(54, 128), 0), v_text)))));
     if (!holds) {
       return t.fail("[P-CONSTRUCTION-384] HMAC-SHA-384 of a key of at most 128 bytes is the RFC 2104 construction over SHA-384 (R-HMAC-SHA384)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
@@ -854,9 +868,11 @@ const clause_P_LONG_KEY_384 = (t: Suite): boolean => {
     "d0bbc59c3636592498520e1de1216f6d11d882d5c4b1e55657af40fe05",
     "6c4a49b6af704c987a9ef77d29ffcd3b819a1fe30086bb74e786112f0053cd90eb83771c67b7e396663f0c886f42e6fecb59636ff2c8c19caea8f4f32ae95da271ac942aaf6219da99d7ccfe9a2086eeecaf1530cb0b4280",
   ];
-  for (let i: i32 = 0; i < 33; i += 1) {
-    const v_key: u8[] = unhex(table_key[i]);
-    const v_text: u8[] = unhex(table_text[i]);
+  for (let i: i32 = 0; i < 33 && i < table_key.length && i < table_text.length; i += 1) {
+    const r_key: string = table_key[i];
+    const r_text: string = table_text[i];
+    const v_key: u8[] = unhex(r_key);
+    const v_text: u8[] = unhex(r_text);
     const holds: boolean = bytesEq(hmacSha384(v_key, v_text), hmacSha384(sha384(v_key), v_text));
     if (!holds) {
       return t.fail("[P-LONG-KEY-384] a key longer than 128 bytes gives the tag of its SHA-384 hash (R-HMAC-SHA384)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
@@ -943,9 +959,11 @@ const clause_P_SECRET_384 = (t: Suite): boolean => {
     "b7c7a980ab8838998fd6415ca0da00f8946503903cf254c219c0182af53e7588ba72c8b33c1bfac40418cd4148cad766c831536608f238a99140298d64883b933156ba33c5abe9e1696e8f87d70dec5cb978eaaaf5f47491d9374d40168fd2875a68ff9546d51a81f3b2926589647fa6047c369ad5587d5a9a56caa9d46c123b72f57a27ca2104e0b64aa7285a7d",
     "4a839eefd256d78066a4b544e3cc3cca8ee807d5d1b41dfffa33f8a0ddb6ab4b18af3a11728b8c9281a1e55b528d0e7cfea91ea864ea9981d2dd864d1b77d8be308de56e191711b1d8bfc8284e05c6f32d01734650c019a14235d29cb4319a0f275318ce0240d7b04423a5c4383a698a149a2a7cd541c8fe53326bd059ea6b2f5480d9e68432aeeacbe2a23305ec3a56de57ee202b4ef7df166b427677362bbe7e6adfb24d850d7742e63b83779fc493a6bb45e4d169041012e90018e0acd5c5cfd7",
   ];
-  for (let i: i32 = 0; i < 33; i += 1) {
-    const v_key: u8[] = unhex(table_key[i]);
-    const v_text: u8[] = unhex(table_text[i]);
+  for (let i: i32 = 0; i < 33 && i < table_key.length && i < table_text.length; i += 1) {
+    const r_key: string = table_key[i];
+    const r_text: string = table_text[i];
+    const v_key: u8[] = unhex(r_key);
+    const v_text: u8[] = unhex(r_text);
     const holds: boolean = bytesEq(plain_hmacSha384Secret(v_key, v_text), hmacSha384(v_key, v_text));
     if (!holds) {
       return t.fail("[P-SECRET-384] hmacSha384Secret, given the key as a Secret, gives the tag hmacSha384 gives (R-HMAC-SHA384)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
@@ -1032,9 +1050,11 @@ const clause_P_CONSTRUCTION_512 = (t: Suite): boolean => {
     "5f76b95d8a6444052962a374",
     "80254afec291",
   ];
-  for (let i: i32 = 0; i < 33; i += 1) {
-    const v_key: u8[] = unhex(table_key[i]);
-    const v_text: u8[] = unhex(table_text[i]);
+  for (let i: i32 = 0; i < 33 && i < table_key.length && i < table_text.length; i += 1) {
+    const r_key: string = table_key[i];
+    const r_text: string = table_text[i];
+    const v_key: u8[] = unhex(r_key);
+    const v_text: u8[] = unhex(r_text);
     const holds: boolean = bytesEq(hmacSha512(v_key, v_text), sha512(concatBytes(bitwiseBytes(concatBytes(v_key, fillBytes(0, wrappingSub(128, toI32(v_key.length)))), fillBytes(92, 128), 0), sha512(concatBytes(bitwiseBytes(concatBytes(v_key, fillBytes(0, wrappingSub(128, toI32(v_key.length)))), fillBytes(54, 128), 0), v_text)))));
     if (!holds) {
       return t.fail("[P-CONSTRUCTION-512] HMAC-SHA-512 of a key of at most 128 bytes is the RFC 2104 construction over SHA-512 (R-HMAC-SHA512)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
@@ -1121,9 +1141,11 @@ const clause_P_LONG_KEY_512 = (t: Suite): boolean => {
     "f342511d5bc384f76f3dd25f93ce440b3ae541001059a93cf090b3ad3707938e0c0b0c5de5ff2032f9fa2f4aad2daab8a9c520cd741909e01be3696cc06596610d7e37d72b1ad73acee8aa0adccf85be9409374e63f914125521c03f68",
     "11fa405c876edabc3340a5f4994cd579c996b94bf6af495d82e8bfd7a59694cf8ab48e5b26683bac9301f93bd8bc4f24047645df964dc2442fef4434aeb20e13d6f4f1dc8ca61b6c1f28f349e09555f127b652b1e2db78be97f7c97354de84ecfa3fb43e",
   ];
-  for (let i: i32 = 0; i < 33; i += 1) {
-    const v_key: u8[] = unhex(table_key[i]);
-    const v_text: u8[] = unhex(table_text[i]);
+  for (let i: i32 = 0; i < 33 && i < table_key.length && i < table_text.length; i += 1) {
+    const r_key: string = table_key[i];
+    const r_text: string = table_text[i];
+    const v_key: u8[] = unhex(r_key);
+    const v_text: u8[] = unhex(r_text);
     const holds: boolean = bytesEq(hmacSha512(v_key, v_text), hmacSha512(sha512(v_key), v_text));
     if (!holds) {
       return t.fail("[P-LONG-KEY-512] a key longer than 128 bytes gives the tag of its SHA-512 hash (R-HMAC-SHA512)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
@@ -1210,9 +1232,11 @@ const clause_P_SECRET_512 = (t: Suite): boolean => {
     "a56758f22757ff1349645e36accc890897d09948ed034d3a228647be42682591b15adf76d7298fb85a223044578697eb0b2d2f4e007b1320353ea6324ce44413c6ab7ba959bba12e94e86aa626c595a84b5f39bdd3cae4819ca70291444514",
     "54501ac5deb9944720a7",
   ];
-  for (let i: i32 = 0; i < 33; i += 1) {
-    const v_key: u8[] = unhex(table_key[i]);
-    const v_text: u8[] = unhex(table_text[i]);
+  for (let i: i32 = 0; i < 33 && i < table_key.length && i < table_text.length; i += 1) {
+    const r_key: string = table_key[i];
+    const r_text: string = table_text[i];
+    const v_key: u8[] = unhex(r_key);
+    const v_text: u8[] = unhex(r_text);
     const holds: boolean = bytesEq(plain_hmacSha512Secret(v_key, v_text), hmacSha512(v_key, v_text));
     if (!holds) {
       return t.fail("[P-SECRET-512] hmacSha512Secret, given the key as a Secret, gives the tag hmacSha512 gives (R-HMAC-SHA512)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
@@ -1307,9 +1331,11 @@ const clause_P_TAG_LEN = (t: Suite): boolean => {
     "cf16aa19f776583be6e548",
     "3afa96e1162157f5dfb189b6fe08947726c405a1608a131dfe6f3b2c7b83f31cabc6ee58f0190cf14a02b4e395732585eaccb63f27c101abd194f4fd967aa6cf3b1ed597cb88070c3aa084afb2952fdd5057f511732621d0a299e36958d619d35e0eb3ce9e5339b0e05bd0aeb25e2dce2eed6ae8b887b79b96abbc5902285ac9c35b1b129a25a9eb77e51bfc34d73a2b96d9106861f6a00e0f8c4ff714c82ce1c275ddd62baa224c9d856cef1665ca25124c3bad346714bedd188b440ce45e3f2ca45f6ada8f89b5",
   ];
-  for (let i: i32 = 0; i < 33; i += 1) {
-    const v_key: u8[] = unhex(table_key[i]);
-    const v_text: u8[] = unhex(table_text[i]);
+  for (let i: i32 = 0; i < 33 && i < table_key.length && i < table_text.length; i += 1) {
+    const r_key: string = table_key[i];
+    const r_text: string = table_text[i];
+    const v_key: u8[] = unhex(r_key);
+    const v_text: u8[] = unhex(r_text);
     const holds: boolean = ((toI32(hmacSha256(v_key, v_text).length) === 32) && (toI32(hmacSha384(v_key, v_text).length) === 48) && (toI32(hmacSha512(v_key, v_text).length) === 64));
     if (!holds) {
       return t.fail("[P-TAG-LEN] the tags are 32, 48 and 64 bytes, the hash output, for any key and message (R-HMAC-SHA256, R-HMAC-SHA384, R-HMAC-SHA512)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
@@ -1353,7 +1379,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_SECRET_512(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_TAG_LEN(t) ? "1" : "0"}`;
   const code: i32 = t.done();
-  const nonce: string = toI32(process.argv.length) > 1 ? process.argv[1] : "-";
+  const argv: string[] = process.argv;
+  const nonce: string = 1 < argv.length ? argv[1] : "-";
   console.log(`vector-done ${nonce} ${ran}`);
   return code;
 };

@@ -141,6 +141,7 @@ import {
 } from "nish/net/http-compress"
 import { netClose, netMss, netRead, netShutdown, netWrite, netWrite2, tcpAccept } from "nish:net"
 import {
+  HTTP1_BAD_WINDOW,
   HTTP1_BODY,
   HTTP1_CHUNKED,
   HTTP1_CLOSED,
@@ -154,7 +155,7 @@ import {
   HTTP1_UPGRADE,
   Http1Parser,
   http1BytesAre,
-  http1WriteChunk,
+  http1TryWriteChunk,
   http1WriteLastChunk,
   http1WriteResponseHead,
 } from "nish/net/http1-codec"
@@ -457,18 +458,40 @@ const http1ServerConfigFault = (config: Http1Config): string => {
   const one: i32 = 1
   const smallest: i32 = 64
   const output: i32 = 1024
-  const caps: string[] = [
-    http1ServerCapFault("maxTarget", config.maxTarget, one, big),
-    http1ServerCapFault("maxHeaderBytes", config.maxHeaderBytes, smallest, big),
-    http1ServerCapFault("maxHeaders", config.maxHeaders, one, big),
-    http1ServerCapFault("maxBody", config.maxBody, H1_ZERO, big),
-    http1ServerCapFault("chunkSize", config.chunkSize, one, big),
-    http1ServerCapFault("outputSize", config.outputSize, output, big),
-    http1ServerCapFault("maxMessage", config.maxMessage, H1_ZERO, big - H1_FRAME_HEADER),
-    http1ServerCapFault("idleTimeout", config.idleTimeout, one, big),
-    http1ServerCapFault("headTimeout", config.headTimeout, one, big),
-    http1ServerCapFault("lingerTimeout", config.lingerTimeout, one, big),
-    http1ServerCapFault("lingerBytes", config.lingerBytes, H1_ZERO, big),
+  // One cap at a time, the first fault answered: no list of the twelve
+  // answers is built, so a check that passes costs comparisons alone.
+  let fault: string = http1ServerCapFault("maxTarget", config.maxTarget, one, big)
+  if (fault.length === 0) {
+    fault = http1ServerCapFault("maxHeaderBytes", config.maxHeaderBytes, smallest, big)
+  }
+  if (fault.length === 0) {
+    fault = http1ServerCapFault("maxHeaders", config.maxHeaders, one, big)
+  }
+  if (fault.length === 0) {
+    fault = http1ServerCapFault("maxBody", config.maxBody, H1_ZERO, big)
+  }
+  if (fault.length === 0) {
+    fault = http1ServerCapFault("chunkSize", config.chunkSize, one, big)
+  }
+  if (fault.length === 0) {
+    fault = http1ServerCapFault("outputSize", config.outputSize, output, big)
+  }
+  if (fault.length === 0) {
+    fault = http1ServerCapFault("maxMessage", config.maxMessage, H1_ZERO, big - H1_FRAME_HEADER)
+  }
+  if (fault.length === 0) {
+    fault = http1ServerCapFault("idleTimeout", config.idleTimeout, one, big)
+  }
+  if (fault.length === 0) {
+    fault = http1ServerCapFault("headTimeout", config.headTimeout, one, big)
+  }
+  if (fault.length === 0) {
+    fault = http1ServerCapFault("lingerTimeout", config.lingerTimeout, one, big)
+  }
+  if (fault.length === 0) {
+    fault = http1ServerCapFault("lingerBytes", config.lingerBytes, H1_ZERO, big)
+  }
+  if (fault.length === 0) {
     // The buffers the peer's bytes fill grow by doubling and stop at 2^30
     // (`Http1Parser`'s input and head, `WsDecoder`'s input), so a cap whose
     // buffer could need more is refused here rather than reached by a peer:
@@ -476,19 +499,14 @@ const http1ServerConfigFault = (config: Http1Config): string => {
     // the input never holds more than the larger of the two lines or a chunk.
     // Each is at most 2^30 here, so the sum wraps only at 2^31, to a
     // negative the check refuses as it would the sum itself.
-    http1ServerCapFault(
+    fault = http1ServerCapFault(
       "maxTarget + maxHeaderBytes",
       toI32(toI64(config.maxTarget) + toI64(config.maxHeaderBytes)),
       one,
       big - H1_LINE_OVERHEAD
-    ),
-  ]
-  for (const fault of caps) {
-    if (fault.length > 0) {
-      return fault
-    }
+    )
   }
-  return ""
+  return fault
 }
 
 /** Panics unless every cap of `config` is one a connection can work with: a cap outside is the program's mistake. */
@@ -496,14 +514,6 @@ const http1ServerCheckCap = (config: Http1Config): void => {
   const fault: string = http1ServerConfigFault(config)
   if (fault.length > 0) {
     panic(fault)
-  }
-}
-
-/** Panics unless `buf[off .. off + len)` is inside `buf`: a window past its buffer is the caller's mistake. */
-const http1ServerCheckWindow = (what: string, buf: readonly u8[], off: i32, len: i32): void => {
-  const size: i32 = toI32(buf.length)
-  if (off < 0 || len < 0 || off > size || len > size - off) {
-    panic(`${what}: the window is outside the buffer`)
   }
 }
 
@@ -549,11 +559,49 @@ const http1ServerPast = (now: i64, since: i64, ms: i32): boolean =>
   now > since && toU64(now) - toU64(since) > toU64(ms) * toU64(1000000)
 
 /**
- * The `monotonicNanos` instant `ms` milliseconds after `at`. Worked in `u64`,
- * whose wrapping sum has the bits of the signed one: an instant is centuries
- * short of 2^63 and the timeout a checked cap, so neither wraps.
+ * The `monotonicNanos` instant `ms` milliseconds after `at`. An instant is
+ * centuries short of 2^63 and the timeout a checked cap, so the sum is exact;
+ * `http1ServerSum64` holds it at the `i64` range's ends only so that the
+ * bounds prover sees no sum that can overflow.
  */
-const http1ServerAfter = (at: i64, ms: i32): i64 => toI64(toU64(at) + toU64(ms) * toU64(1000000))
+const http1ServerAfter = (at: i64, ms: i32): i64 => http1ServerSum64(at, toI64(ms) * 1000000)
+
+/**
+ * `a + b`, held at the `i64` range's ends where the sum would leave it. Two
+ * values of opposite signs add in `i64`, as they cannot leave the range. Two
+ * of one sign add as magnitudes in `u64`, where they are below 2^64 and so
+ * exact: a sum of values at least 0 is the `u64` sum, and a sum of values
+ * below 0 is `-1 - ((-1 - a) + (-1 - b) + 1)`. Each magnitude is held below
+ * 2^63 before it is read back as an `i64`, so the read is exact too.
+ */
+const http1ServerSum64 = (a: i64, b: i64): i64 => {
+  if (a >= 0) {
+    if (b < 0) {
+      return a + b
+    }
+    const sum: u64 = toU64(a) + toU64(b)
+    return toI64(http1ServerBelow2p63(sum))
+  }
+  if (b >= 0) {
+    return a + b
+  }
+  const past: u64 = toU64(-1 - a) + toU64(-1 - b) + toU64(1)
+  const k: i64 = toI64(http1ServerBelow2p63(past))
+  if (k < 0) {
+    // Not taken: `k` is below 2^63. The test is what proves `-1 - k` fits.
+    return -1
+  }
+  return -1 - k
+}
+
+/** `x`, or 2^63 - 1 where `x` is larger: the most an `i64` holds. */
+const http1ServerBelow2p63 = (x: u64): u64 => {
+  const most: u64 = (toU64(1) << toU64(63)) - toU64(1)
+  if (x > most) {
+    return most
+  }
+  return x
+}
 
 /** Copies `src[off .. off + n)` to `out` at `at`, which the caller has made sure holds it, and answers where it ends. */
 const http1ServerCopy = (out: u8[], at: i32, src: readonly u8[], off: i32, n: i32): i32 => {
@@ -773,6 +821,71 @@ export class Http1Config {
 export const http1ConfigChecked = (config: Http1Config): Result<Http1Config, string> => {
   const fault: string = http1ServerConfigFault(config)
   return fault.length > 0 ? Err(fault) : Ok(config)
+}
+
+/** A copy of `config`, field for field: a snapshot whoever holds `config` cannot change. */
+const http1ConfigCopy = (config: Http1Config): Http1Config => {
+  const kept: Http1Config = new Http1Config()
+  kept.maxTarget = config.maxTarget
+  kept.maxHeaderBytes = config.maxHeaderBytes
+  kept.maxHeaders = config.maxHeaders
+  kept.maxBody = config.maxBody
+  kept.chunkSize = config.chunkSize
+  kept.outputSize = config.outputSize
+  kept.maxMessage = config.maxMessage
+  kept.idleTimeout = config.idleTimeout
+  kept.headTimeout = config.headTimeout
+  kept.lingerTimeout = config.lingerTimeout
+  kept.lingerBytes = config.lingerBytes
+  kept.idleInput = config.idleInput
+  return kept
+}
+
+/**
+ * A connection under a copy of `config`, checked once, the twin of
+ * `Http1Connection`'s constructor that refuses a cap outside what the
+ * connection can work with as an `Err` rather than panicking. The connection
+ * keeps the copy, so a later change to `config` does not reach it.
+ *
+ * @param config the caps the connection is held to, copied and checked now
+ * @param date the `Date` its responses carry, shared with other connections; null makes it one of its own
+ * @returns the connection, or the first cap outside its range, named with the range it must lie in
+ */
+export const http1ConnectionChecked = (
+  config: Http1Config,
+  date: HttpDate | null = null
+): Result<Http1Connection, string> => {
+  const kept: Http1Config = http1ConfigCopy(config)
+  const fault: string = http1ServerConfigFault(kept)
+  if (fault.length > 0) {
+    return Err(fault)
+  }
+  return Ok(new Http1Connection(kept, date))
+}
+
+/**
+ * A server pool under a copy of `config`, checked once, the twin of
+ * `Http1Server`'s constructor: a cap outside what a connection can work
+ * with is an `Err` here, where the constructor's pool would panic building
+ * its first connection. The pool keeps the copy, so a later change to
+ * `config` reaches none of its connections.
+ *
+ * @param config the caps every slot's connection is held to, copied and checked now
+ * @param listener the listening socket from `tcpListen`, which stays the program's to close
+ * @param size how many connections the pool serves at once; less than 1 counts as 1
+ * @returns the pool, or the first cap outside its range, named with the range it must lie in
+ */
+export const http1ServerChecked = (
+  config: Http1Config,
+  listener: i32,
+  size: i32
+): Result<Http1Server, string> => {
+  const kept: Http1Config = http1ConfigCopy(config)
+  const fault: string = http1ServerConfigFault(kept)
+  if (fault.length > 0) {
+    return Err(fault)
+  }
+  return Ok(new Http1Server(kept, listener, size))
 }
 
 /** The reason phrase a status is sent with; RFC 9112 §4 lets a client ignore it. */
@@ -1336,25 +1449,42 @@ export class Http1Connection {
   /**
    * Takes as much of `buf[off .. off + len)` as `inputRoom` allows and
    * answers how much; the rest is the caller's to feed again later. A window
-   * outside `buf` panics.
+   * outside `buf` takes nothing and answers `H1_INVALID`.
    *
    * @param buf the bytes the carrier read from the peer
    * @param off where in `buf` the new bytes start
    * @param len how many new bytes there are
-   * @returns how many of them the connection took, from `off`; the rest is the caller's to feed again
+   * @returns how many of them the connection took, from `off` (the rest is the caller's to feed again), or `H1_INVALID` for a window outside `buf`
    */
   feed(buf: u8[], off: i32, len: i32): i32 {
-    http1ServerCheckWindow("Http1Connection.feed", buf, off, len)
+    // A window outside `buf` is the caller's mistake, answered rather than
+    // read short; spelled inline so the prover keeps `off + len <= buf.length`.
+    if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {
+      return H1_INVALID
+    }
     const room: i32 = this.inputRoom()
     const n: i32 = len < room ? len : room
     if (n <= 0) {
       return 0
     }
     if (this.state === H1_S_WEBSOCKET) {
-      this.decoder().feed(buf, off, n)
+      // `[off, off + n)` lies inside the window checked above, as `n <= len`;
+      // spelled as `end - off` behind its test so the decoder's check is proven.
+      const ws: WsDecoder = this.decoder()
+      const end: i32 = toI32(toI64(off) + toI64(n))
+      if (off < 0 || off > end || end > toI32(buf.length)) {
+        this.abort()
+        return 0
+      }
+      ws.feed(buf, off, end - off)
     } else {
       this.unpark()
-      this.parser.feed(buf, off, n)
+      // In the window checked above, so `tryFeed` takes it; false would be a
+      // window it refused, and the connection could not go on.
+      if (!this.parser.tryFeed(buf, off, n)) {
+        this.abort()
+        return 0
+      }
     }
     return n
   }
@@ -1600,7 +1730,17 @@ export class Http1Connection {
           const p: Http1Parser = this.parser
           const ws: WsDecoder = this.decoder()
           ws.reset()
-          ws.feed(p.buf, p.start, p.buffered())
+          // What the parser holds past the head: its own buffer's window,
+          // tested so the decoder's window check is proven. A parser that
+          // broke it is a connection that cannot go on.
+          const held: u8[] = p.buf
+          const from: i32 = p.start
+          const end: i32 = toI32(toI64(from) + toI64(p.buffered()))
+          if (from < 0 || from > end || end > toI32(held.length)) {
+            this.abort()
+            return H1_ERROR
+          }
+          ws.feed(held, from, end - from)
           this.state = H1_S_WEBSOCKET
           return this.nextFrame()
         }
@@ -1912,7 +2052,10 @@ export class Http1Connection {
       } else {
         this.headMisses = 0
         this.headOff = this.date.formats()
+        this.headShape(status, framing, code, count)
       }
+    } else {
+      this.headShape(status, framing, code, count)
     }
     return this.begin(close, framing, empty)
   }
@@ -1975,6 +2118,25 @@ export class Http1Connection {
   }
 
   /**
+   * Records the shape of the final head just written (its status, framing,
+   * `Connection` and number of fields) as the head the next is compared
+   * with, and drops the kept head's bytes. Called for every final head
+   * written, kept or not, including while keeping is off, so that whether
+   * the next head counts as a repeat depends on the head written before it,
+   * not on where a second turned. Answers whether the shape repeats the last.
+   */
+  private headShape(status: i32, framing: i32, connection: i32, fields: i32): boolean {
+    const again: boolean =
+      status === this.headStatus && connection === this.headConnection && fields === this.headFields
+    this.headStatus = status
+    this.headFraming = framing
+    this.headConnection = connection
+    this.headFields = fields
+    this.headLength = 0
+    return again
+  }
+
+  /**
    * Records the final head just written at `output[start .. end)`, with what
    * it was written from, for `sameHead`. Its bytes are kept only when the
    * head before it had the same status, `Connection` and number of fields,
@@ -2001,13 +2163,7 @@ export class Http1Connection {
   ): void {
     const n: i32 = http1ServerSub(end, start)
     const fields: i32 = toI32(names.length)
-    const again: boolean =
-      status === this.headStatus && connection === this.headConnection && fields === this.headFields
-    this.headStatus = status
-    this.headFraming = framing
-    this.headConnection = connection
-    this.headFields = fields
-    this.headLength = 0
+    const again: boolean = this.headShape(status, framing, connection, fields)
     if (n < 0 || n > H1_HEAD_KEEP || fields > H1_HEAD_FIELDS) {
       return
     }
@@ -2055,16 +2211,20 @@ export class Http1Connection {
    * everything was taken, `H1_WRITE` says when to try the rest; `H1_AGAIN`
    * when nothing was. A response with no body takes everything and sends
    * nothing. `H1_CLOSED` with no response under way. A window outside `buf`
-   * panics. Once the bytes taken reach the `Content-Length`, the response is
+   * is `H1_INVALID`, before anything else is looked at. Once the bytes taken reach the `Content-Length`, the response is
    * finished whether or not `end` follows; a chunked body still needs `end`.
    *
    * @param buf the body bytes to send, which stay the caller's
    * @param off where in `buf` the window starts
    * @param len how many bytes the window holds
-   * @returns how many bytes from `off` were taken, or `H1_AGAIN`, `H1_INVALID` or `H1_CLOSED` as above
+   * @returns how many bytes from `off` were taken, or `H1_AGAIN`, `H1_INVALID` (a window outside `buf` among them) or `H1_CLOSED` as above
    */
   write(buf: readonly u8[], off: i32, len: i32): i32 {
-    http1ServerCheckWindow("Http1Connection.write", buf, off, len)
+    // A window outside `buf` is the caller's mistake, answered rather than
+    // read short; spelled inline so the prover keeps `off + len <= buf.length`.
+    if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {
+      return H1_INVALID
+    }
     if (this.response !== H1_R_BODY || this.state !== H1_S_HTTP) {
       return H1_CLOSED
     }
@@ -2090,7 +2250,12 @@ export class Http1Connection {
       return H1_AGAIN
     }
     if (chunked) {
-      this.outputEnd = http1WriteChunk(this.output, this.outputEnd, buf, off, take)
+      // The window was checked on entry, and `take` only shortens it.
+      const end: i32 = http1TryWriteChunk(this.output, this.outputEnd, buf, off, take)
+      if (end === HTTP1_BAD_WINDOW) {
+        return H1_INVALID
+      }
+      this.outputEnd = end
     } else {
       this.outputEnd = http1ServerCopy(this.output, this.outputEnd, buf, off, take)
       if (this.responseFraming >= 0) {
@@ -2119,16 +2284,21 @@ export class Http1Connection {
    * carrier) copy all of it: it is `write`, with the same bytes on the wire.
    * Answers what `write` answers, `H1_INVALID` for more than the response still
    * owes; `H1_CLOSED` also when the socket failed during the send, which aborts
-   * the connection. A window outside `buf` panics. As with `write`, a
+   * the connection. A window outside `buf` is `H1_INVALID`, before the
+   * socket or the response is looked at. As with `write`, a
    * `Content-Length` body sent in full needs no `end`.
    *
    * @param buf the body bytes to send, free for the caller to reuse once this returns
    * @param off where in `buf` the window starts
    * @param len how many bytes the window holds
-   * @returns how many bytes from `off` were sent or queued, or the error `write` would answer
+   * @returns how many bytes from `off` were sent or queued, or the error `write` would answer (`H1_INVALID` for a window outside `buf`)
    */
   sendBody(buf: readonly u8[], off: i32, len: i32): i32 {
-    http1ServerCheckWindow("Http1Connection.sendBody", buf, off, len)
+    // A window outside `buf` is the caller's mistake, answered rather than
+    // read short; spelled inline so the prover keeps `off + len <= buf.length`.
+    if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {
+      return H1_INVALID
+    }
     if (
       this.fd < 0 ||
       this.writeHeld ||
@@ -2145,13 +2315,14 @@ export class Http1Connection {
     const end: i32 = this.outputEnd
     // `0 <= start <= end <= output.length` holds for every queued window; one
     // that broke it would make `netWrite2` panic, so it ends the connection.
-    // `buf`'s window is checked above.
+    // `buf`'s window is the guard's above; no call comes between, so the
+    // prover still holds it, and `end - start` is spelled inline for the same.
     if (start < 0 || start > end || end > toI32(this.output.length)) {
       this.abort()
       return H1_CLOSED
     }
-    const pending: i32 = http1ServerSub(end, start)
-    const n: i32 = netWrite2(this.fd, this.output, start, pending, buf, off, len)
+    const pending: i32 = end - start
+    const n: i32 = netWrite2(this.fd, this.output, start, end - start, buf, off, len)
     if (n < 0 && n !== H1_AGAIN) {
       this.abort()
       return H1_CLOSED
@@ -2483,17 +2654,22 @@ export class Http1Connection {
    * continuations), a ping or a pong. Answers 0; `H1_INVALID` for a frame
    * `websocketWriteFrame` refuses, a close (that is `closeWebSocket`), or one
    * larger than the output; `H1_AGAIN` when it does not fit yet; `H1_CLOSED`
-   * when the slot is not an open WebSocket. A window outside `buf` panics.
+   * when the slot is not an open WebSocket. A window outside `buf` is
+   * `H1_INVALID`, before the slot's state is looked at.
    *
    * @param fin true when this frame ends its message; false for a fragment that continuations follow
    * @param opcode the frame's `WS_OP_` opcode: text, binary, continuation, ping or pong, never close
    * @param buf the payload bytes, copied into the output
    * @param off where in `buf` the window starts
    * @param len how many bytes the window holds
-   * @returns 0 once the frame is queued, else `H1_INVALID`, `H1_AGAIN` or `H1_CLOSED` as above
+   * @returns 0 once the frame is queued, else `H1_INVALID` (a window outside `buf` among them), `H1_AGAIN` or `H1_CLOSED` as above
    */
   sendFrame(fin: boolean, opcode: i32, buf: u8[], off: i32, len: i32): i32 {
-    http1ServerCheckWindow("Http1Connection.sendFrame", buf, off, len)
+    // A window outside `buf` is the caller's mistake, answered rather than
+    // read short; spelled inline so the prover keeps `off + len <= buf.length`.
+    if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {
+      return H1_INVALID
+    }
     if (this.state !== H1_S_WEBSOCKET) {
       return H1_CLOSED
     }
@@ -2769,6 +2945,8 @@ export class Http1Server {
   private expireAfter: i64 = 0
   /** How many calls of `expire` walked every slot, for a program measuring its cost. */
   expireScans: i32 = 0
+  /** The instant `tick` gave, in `monotonicNanos`; 0 while the server reads the clock itself. */
+  private ticked: i64 = 0
 
   /**
    * A pool of `size` slots, at least one, serving `config` on `listener`.
@@ -2782,7 +2960,9 @@ export class Http1Server {
    * @param size how many connections the pool serves at once; less than 1 counts as 1
    */
   constructor(config: Http1Config, listener: i32, size: i32) {
-    this.config = config
+    // A copy: the caps each connection is built under are the ones given
+    // here, whatever the caller sets on `config` later.
+    this.config = http1ConfigCopy(config)
     this.listener = listener
     this.connections = []
     this.at = []
@@ -2802,11 +2982,21 @@ export class Http1Server {
     this.peer = new Array<u8>(H1_ADDRESS_SIZE)
   }
 
-  /** A new connection on this pool's outputs and `Date`, appended to `connections`. */
-  private build(): Http1Connection {
-    const conn: Http1Connection = new Http1Connection(this.config, this.date)
+  /**
+   * A new connection on this pool's outputs and `Date`, appended to
+   * `connections`; null, building none, when the pool's caps are ones a
+   * connection cannot work with.
+   */
+  private build(): Http1Connection | null {
+    const config: Http1Config = this.config
+    const date: HttpDate = this.date
+    const fault: string = http1ServerConfigFault(config)
+    if (fault.length > 0) {
+      return null
+    }
+    const conn: Http1Connection = new Http1Connection(config, date)
     conn.pool = this.outputs
-    if (this.config.idleInput) {
+    if (config.idleInput) {
       conn.inputs = this.inputs
       conn.heads = this.heads
     }
@@ -2877,6 +3067,23 @@ export class Http1Server {
    * @returns the slot's connection, which the pool keeps; read its events and write its response through it
    */
   connection(slot: i32): Http1Connection {
+    const conn: Http1Connection | null = this.tryConnection(slot)
+    // Null only for a free slot when no connection could be built: the
+    // pool's caps are bad, which this constructor panics on.
+    return conn !== null ? conn : new Http1Connection(this.config, this.date)
+  }
+
+  /**
+   * The connection `slot` holds, as `connection` answers it, or null where
+   * `connection` would panic: the twin for a pool made by `new Http1Server`
+   * whose caps no connection can work with (`http1ServerChecked` makes a
+   * pool that never answers null). A free slot, or one out of range, names
+   * the first connection built, as `connection`'s does.
+   *
+   * @param slot the slot `accept` answered
+   * @returns the slot's connection, which the pool keeps; null when none could be built
+   */
+  tryConnection(slot: i32): Http1Connection | null {
     const conn: Http1Connection | null = this.attach(slot)
     if (conn !== null) {
       return conn
@@ -2964,7 +3171,11 @@ export class Http1Server {
     }
     const taken: Http1Connection | null = k >= 0 && k < toI32(connections.length) ? connections[k] : null
     // No spare: a new one, at the end of `connections`.
-    const conn: Http1Connection = taken !== null ? taken : this.build()
+    const conn: Http1Connection | null = taken !== null ? taken : this.build()
+    if (conn === null) {
+      // Bad caps: no connection, so the slot reads as closed.
+      return null
+    }
     if (taken === null) {
       k = toI32(this.connections.length) - 1
     }
@@ -3062,16 +3273,35 @@ export class Http1Server {
     this.armed[k] = H1_WANT_READ
     // The slot starts resting: it is given a connection when it first reads.
     this.at[k] = -1
-    this.rested[k] = monotonicNanos()
+    this.rested[k] = this.clock()
     this.owner[k] = this.accepts
-    // A serial only keys a kept head to its peer: in u64, which wraps where
-    // an i64 would be a site, after more accepts than a server ever sees.
-    this.accepts = toI64(toU64(this.accepts) + toU64(1))
+    // A serial only keys a kept head to its peer. It is held at 2^63 - 1
+    // rather than overflowing, after more accepts than a server ever sees.
+    this.accepts = http1ServerSum64(this.accepts, 1)
     // Once a connection, not a request, so a keep-alive request costs no
     // syscall: a path whose MSS moves after the handshake is not followed.
     const mss: i32 = netMss(fd)
     this.restedMss[k] = mss > 0 ? mss : 0
     return k
+  }
+
+  /**
+   * Sets the instant, in `monotonicNanos`, that the server stamps activity
+   * with until the next `tick`: a loop that calls it once a pass spares every
+   * `readable` and `flush` of the pass its own clock read, and a timeout,
+   * counted in seconds, moves by the pass's length at most. 0 goes back to
+   * reading the clock at each stamp, which is what a server that is never
+   * ticked does.
+   *
+   * @param now the current time in `monotonicNanos`, or 0
+   */
+  tick(now: i64): void {
+    this.ticked = now
+  }
+
+  /** The instant `tick` gave, or the clock when it gave none. */
+  private clock(): i64 {
+    return this.ticked !== 0 ? this.ticked : monotonicNanos()
   }
 
   /**
@@ -3109,8 +3339,14 @@ export class Http1Server {
         }
         break
       }
+      // `netRead` answers at most `want`; a count past the scratch is a
+      // broken read, and the connection is aborted rather than fed it.
+      if (n > toI32(scratch.length)) {
+        conn.abort()
+        break
+      }
       moved = true
-      conn.feed(scratch, H1_ZERO, n)
+      conn.feed(scratch, toI32(0), n)
       // A short read emptied the socket. The loop's readiness is
       // level-triggered, so more input, or the peer's close, wakes it again;
       // reading once more here would only answer -11, at the price of a
@@ -3120,7 +3356,7 @@ export class Http1Server {
       }
     }
     if (moved) {
-      const now: i64 = monotonicNanos()
+      const now: i64 = this.clock()
       conn.lastActive = now
       conn.headArrived(now)
     }
@@ -3200,7 +3436,7 @@ export class Http1Server {
     // sends (RFC 9112 §9.6), for `lingerTimeout` and `lingerBytes` at most.
     // Closed with those bytes unread, the socket would answer them with a
     // reset that can destroy the response before the client reads it (H1-2).
-    const now: i64 = monotonicNanos()
+    const now: i64 = this.clock()
     const conn: Http1Connection | null = this.attach(slot)
     if (conn === null || !conn.lingerStart(now) || netShutdown(conn.fd, H1_SHUT_WRITE) < 0) {
       return H1_DONE
@@ -3293,7 +3529,7 @@ export class Http1Server {
       conn.consume(n)
     }
     if (http1ServerSub(conn.outputEnd, conn.outputStart) < pending) {
-      conn.lastActive = monotonicNanos()
+      conn.lastActive = this.clock()
     }
     conn.release()
   }
@@ -3322,6 +3558,27 @@ export class Http1Server {
     }
     armed[slot] = interest
     return true
+  }
+
+  /**
+   * Frees `slot` without closing its socket, which is the caller's from now
+   * on: for a program that moves a connection this pool has accepted but
+   * not yet read to another carrier. A slot that has read, and so holds a
+   * connection, is not released.
+   *
+   * @param slot the slot to free, as `accept` answered it
+   * @returns the slot's socket, now the caller's to close; -1 for a free or unknown slot, or one that has read
+   */
+  release(slot: i32): i32 {
+    const fds: i32[] = this.fds
+    const at: i32[] = this.at
+    if (slot < 0 || slot >= toI32(fds.length) || slot >= toI32(at.length) || fds[slot] < 0 || at[slot] >= 0) {
+      return -1
+    }
+    const fd: i32 = fds[slot]
+    fds[slot] = H1_FREE
+    this.free.push(slot)
+    return fd
   }
 
   /**
@@ -3651,7 +3908,7 @@ export class Http1TlsServer {
    * Signs `slot`'s CertificateVerify with `key`, as `TlsTcpServer.signP256` does. Answers the interest.
    *
    * @param slot the slot whose handshake waits for its signature
-   * @param key the certificate's P-256 private key, which stays the caller's to wipe
+   * @param key the certificate's private key, P-256 or RSA as `signatureScheme` says, which stays the caller's to wipe
    * @returns the TLS interest bits the slot now waits for (`H1_WANT_` values), with `TLS_RECORD_DONE` once it should be closed
    */
   signP256(slot: i32, key: Secret<u8[]>): i32 {
@@ -3662,7 +3919,8 @@ export class Http1TlsServer {
   /**
    * Moves what TLS has decrypted for `slot` into its connection, as far as
    * the connection has room, and answers the connection's next event. A free
-   * slot, or one whose ALPN was another protocol, answers `H1_ERROR`.
+   * slot, or one whose ALPN was another protocol, answers `H1_ERROR`; so does
+   * a read TLS answered past the scratch buffer, which ends the connection.
    *
    * @param slot the slot `accept` answered
    * @returns the connection's next `H1_` event, as `Http1Connection.next` answers it
@@ -3685,7 +3943,12 @@ export class Http1TlsServer {
       if (n <= 0) {
         break
       }
-      conn.feed(this.scratch, H1_ZERO, n)
+      // `tls.read` answers at most `want`, so the window is in the scratch;
+      // were it not, `feed` answers `H1_INVALID` and the slot is ended.
+      if (conn.feed(this.scratch, H1_ZERO, n) < 0) {
+        conn.abort()
+        return H1_ERROR
+      }
     }
     // A held-back write finds its room here, as in `Http1Server.next`.
     if (conn.writeHeld) {

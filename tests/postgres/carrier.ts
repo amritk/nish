@@ -69,14 +69,15 @@ export const main = (): i32 => {
   const deadline: i64 = monotonicNanos() + THIRTY_SECONDS
   while (monotonicNanos() < deadline) {
     handler.wait(toI32(50))
-    while (handler.ready()) {
-      const req = handler.take()
+    let req = handler.take()
+    while (req !== null) {
       const body: u8[] = napDone ? done : inFlight
       handler.send(req, 200, contentType, body, toI32(0), toI32(body.length))
       if (!served) {
         console.log(napDone ? "http served after the query" : "http served while the query is in flight")
         served = true
       }
+      req = handler.take()
     }
     let event: i32 = carrier.next()
     while (event !== PG_CARRIER_NONE) {

@@ -464,7 +464,11 @@ export const step = (): void => {
   method and `X.length =` are
   `` Module storage `X` has a fixed length and a fixed place, so `X.m` is not available: index it, and keep a count beside it for the slots in use ``
   (NL2688, `reject_storage_push`, `_pop`, `_sort`, `_length_assign`).
-  `X[i]` and `X.length` are what remain.
+  `X[i]` and `X.length` are what remain. Because the length is fixed, an
+  index into `X` is proven as an index into a local array is: `X[3]` of a
+  storage of 4, or `X[i]` under `i < X.length`, or under `i < N` for the
+  constant `N` it was made with, keeps no check
+  ([panic sites](semantics-decisions.md#panic-sites)).
 - **Its name is a place, not a value.** Binding, returning, storing or
   passing `X` itself is
   `` Module storage `X` is a place, not a value: index it (`X[i]`) or read `X.length`, lend it only to a parameter declared `u8[]`, `Int32Array`, `Float32Array`, `Float64Array` or `BigInt64Array` or to a host function's buffer window, and never alias, return or store the array itself ``
@@ -2421,7 +2425,38 @@ export const main = (): i32 => {
   `` `f` cannot have a function type here: a function type may only annotate a parameter of a top-level function, which is monomorphised for each function it is given, and this is a parameter of a method or a constructor ``,
   with `a parameter of a function type` for the second
   (`tests/cases/reject_fnarg_method`, `reject_fnarg_nested`); a method or a
-  constructor takes a reference through an alias instead. Anywhere else — a
+  constructor takes a reference through an alias instead. Two `std/` methods
+  are the exceptions, each known by its package and path: `ThreadScope.spawn`
+  (`nish/threads`), whose task is named at the call, and
+  `Cursor.withRecord` (`nish/sqlite`), whose reader is named at the call and
+  is handed a lent record view. A method of the same name in another module
+  is refused as any other is.
+- **A lent record view stays in its reader.** `Cursor.withRecord(fn)` calls
+  `fn` with a `readonly u8[]` whose data is the row's record in SQLite's own
+  memory, and empties it when `fn` returns, so the reader keeps it in place
+  by the rule a [lent module storage](#module-storage) keeps: it may index
+  it, read its `length`, loop over it with `for of`, call a method that reads
+  it, copy it with `slice` or `String.fromBytes`, and lend it on to a
+  function or method of its program that keeps it in place the same way,
+  judged by that callee's own body for as many hops as it lends on.
+  Binding it under another name, returning it, storing it in a field,
+  capturing it in a nested arrow, passing it to a parameter that does any of
+  these, or lending it to an `async` function is
+  `` The record view `record` is lent only while the reader runs: `withRecord` empties it when the reader returns, so the reader, an arrow written in place or a top-level function named by reference, and each function or method it lends the view on to, only indexes it, reads its `length`, loops over it, calls a method that reads it, copies it (`slice`, `String.fromBytes`) or lends it on the same way — never binds, returns, stores or captures it in a nested arrow, passes it elsewhere, or is `async`; copy the bytes it needs with `slice`, or use `Cursor.record` ``
+  (NL2842, `tests/link/reject_with_record_view`; the reader that only reads
+  is `tests/link/std_sqlite_with_record`). The check keys on the callee being
+  `withRecord`, not on the reader's name or shape. A method of another module
+  that the view is lent to is judged by its own body, and one that keeps the
+  view is refused (`hoard.take(record)` in
+  `tests/link/reject_with_record_routes`, with a reader named through a
+  `const` alias, an imported reader, an assignment to an outer variable, a
+  push onto an outer array and a capture in the reader's own nested arrow).
+  The reader is an arrow written at the call, or a top-level function named
+  there (`cur.withRecord(firstByte)`), whose own body is judged the same way. Any
+  other reader, such as a function's own parameter `fn` it forwards
+  (`return c.withRecord(fn)`), has a body the check cannot see at the call, and is refused there with
+  `` The record view passed to `fn` is lent only while the reader runs: ... ``
+  (`tests/link/reject_with_record_forward`). Anywhere else — a
   field, a local, an array element, a return type, an alias — a function type
   is the type of a [function reference](#function-references), and what is
   stored there is checked against it:
@@ -2894,6 +2929,12 @@ they were made (`async_sleep`, `tests/link/async_timer_order`,
 closing the descriptor while a task waits on it does not end the wait, and
 the number's reuse cannot answer it ([`docs/security/async.md`](../../security/async.md),
 ASYNC-4).
+
+A `readable`, `writable`, `readableWithin` or `writableWithin` call is an
+[`async-poller` and an `async-wait` panic site](semantics-decisions.md#panic-sites), because the
+runtime exits when the system's poller cannot be made or its wait fails, so
+the default panic rule refuses it and the program builds only with
+`--allow-panics`. `sleep` is neither.
 
 ```ts
 import { readable, sleep, spawn } from "nish:async"
@@ -4439,12 +4480,34 @@ export const main = (): i32 => {
   element `i` held before it; and `compareExchange(i, expected, desired)`.
   `length` is a `readonly` field, fixed by `new AtomicI32Array(n)`, which
   makes `n` elements, each `0`; a negative `n` stops the program as
-  `new Array` of one does. `AtomicI64Array` is the same over `i64`, its index
+  `new Array` of one does, and `atomicI32ArrayChecked(n)` (with
+  `atomicI64ArrayChecked(n)`) returns the array as a `Result` instead, an
+  `Err` for a negative `n`. `AtomicI64Array` is the same over `i64`, its index
   still an `i32`.
 - **An index is checked as an array index is**: one out of range stops the
   program with `index out of range: 16 >= 16` and exit status 1, and never
   touches memory outside the buffer (`tests/link/atomic_array_out_of_range`).
-  The check is an ordinary one, which the prover may discharge.
+  The check is judged at each call, from the facts a guard or a loop leaves
+  on `i` and `a.length`: a call
+  under `i >= 0 && i < a.length`, or in a loop that keeps `i < a.length`, is a
+  proven `index` site of its caller, so `--deny-panics` accepts it
+  (`tests/link/atomic_index_proven`). Each fact is needed: a call with only
+  the lower bound, only the upper bound, or the upper bound against another
+  array's `length` stays unproven and is refused (`atomic_index_no_lower`,
+  `atomic_index_no_upper`, `atomic_index_other_length`, and
+  `atomic_index_unproven` with no guard at all). The index is judged as it
+  stands once it is evaluated, before the later arguments run, so a later
+  argument that rebinds it proves nothing (`atomic_index_later_arg`). The
+  method checks it in its body, after every argument has run, so what that
+  check passes on is known only past the call: a later argument's `x[i]`
+  learns nothing from it (`atomic_index_later_read`), and the call leaves
+  `0 <= i < a.length` behind only when no later argument assigns or calls
+  anything. Rebinding `a` after the guard drops its facts, as for an array
+  (`atomic_index_rebound`). The
+  method itself still lists its own `index` site, at its declaration, since
+  its body is the check; a caller does not inherit it (`callerProven`), so
+  the call is refused or accepted on its own proof, not as a `call` into the
+  method.
 - **Natively each method is the bounds check and then one instruction** on a
   `getelementptr` into the buffer: a `load atomic` or `store atomic ...
   seq_cst`, an `atomicrmw add`, `sub`, `min`, `max` or `xchg ... seq_cst`, or a
@@ -5001,8 +5064,19 @@ export const main = (): i32 => {
 - **`copyBytes` panics on a range outside its array.** A negative `count`, or
   a window that does not lie inside `src` or `dst`, panics
   `copyBytes: the range lies outside an array` before any byte is written
-  (`tests/link/std_bytes_copy_outside`). Overlapping ranges of one array copy
-  as if every byte were read before any was written, as `copyWithin` does.
+  (`tests/link/std_bytes_copy_outside`, `tests/link/std_bytes_copy_past_dst`,
+  and `std_bytes_copy_negative_count`, `_at` and `_from`). Overlapping ranges of
+  one array copy as if every byte were read before any was written, as
+  `copyWithin` does. The range test is a caller contract
+  (`src/caller-contract.ts`). Under `--deny-panics`, a call with a constant
+  `count` whose caller first tests that `at` and `from` are not negative and
+  that both windows fit is proven and compiles
+  (`tests/link/std_bytes_copy_proved`). Any other call is refused at the call
+  (`std_bytes_copy_unproven`, `_unproven_clause`, `_unproven_dst`). The proof
+  is per call: an unproven call elsewhere in the program, including the
+  untested ones in `nish/compress/gzip`, `nish/net/serve`, `nish/net/postgres`
+  and `nish/net/http-server`, leaves a proven call proven
+  (`tests/link/std_bytes_copy_held_mixed`, `std_bytes_copy_held_gzip`).
 - **`tryCopyBytes` answers `false` where `copyBytes` panics.** It takes the
   same arguments and checks the same ranges; a range `copyBytes` would panic
   on writes nothing and answers `false`, and every other copies and answers
@@ -5061,13 +5135,19 @@ export const main = (): i32 => {
   `begin()`, `commit()` and `rollback()` are `exec` of `BEGIN`, `COMMIT` and
   `ROLLBACK`; pragmas, such as `journal_mode=WAL`, are SQL too. A binding is
   copied by SQLite, and `reset` keeps the bindings.
+- **`openDatabase(path, flags, vfs)` picks SQLite's VFS.** `vfs` is `""`
+  (the default, `unix`), `unix-excl`, `unix-dotfile` or `unix-none`; any other
+  name is `SQLITE_MISUSE`. `unix-excl` holds the file's lock from the first
+  statement until the program's last connection to it closes, keeps a WAL
+  database's index in memory rather than a `-shm` file, and makes any other
+  process that reads the file answer `SQLITE_BUSY`; the program's other
+  connections share the lock if they name `unix-excl` too. Under
+  `--profile wasi` it answers `SQLITE_IOERR_LOCK`
+  ([docs/sqlite-vfs.md](https://github.com/amritk/nish/blob/main/docs/sqlite-vfs.md)).
 - **`OPEN_URI` reads the name as a `file:` URI**, so its parameters reach
-  SQLite: `file:app.db?vfs=unix-excl` opens the file on SQLite's `unix-excl`
-  VFS. That VFS holds the file's lock from the first statement until the
-  program's last connection to it closes, keeps a WAL database's index in memory rather than a
-  `-shm` file, and makes any other process that reads the file answer
-  `SQLITE_BUSY`. Under `--profile wasi` it answers `SQLITE_IOERR_LOCK`. An
-  unknown VFS name fails the open ([docs/sqlite-vfs.md](https://github.com/amritk/nish/blob/main/docs/sqlite-vfs.md)).
+  SQLite: `file:app.db?vfs=unix-excl` opens the file on `unix-excl` too, and a
+  URI's `vfs=` wins over the argument. An unknown VFS name in a URI fails the
+  open.
 - **A handle is an `i32`** into tables the C adapter keeps per thread. `close`
   finalizes every statement the connection still has, and a handle used after
   `close` or `finalize` answers `SQLITE_MISUSE` rather than reaching freed
@@ -5136,6 +5216,61 @@ const swap = (p: Pair): Pair => ({ first: p.second, second: p.first });
   (`tests/cases/reject_struct_field_empty_array`). A value of the wrong type
   is `` Field `code` of `IoError` expects a value of type i32, got f64 ``
   (`reject_struct_field_f64`).
+- An **optional class field with a default**, `unit?: string = "day"`,
+  may be left out of an object literal, which then stores the default; a
+  field set by name or copied by a spread keeps the value it was given
+  (`tests/cases/obj_lit_field_default`). It is how an options bag such as
+  Temporal's `{ largestUnit: "year" }` has a fixed layout and is still
+  written with only the options a caller sets. The field keeps its slot and
+  its type — the `?` adds no `undefined` — and `new` stores the same default
+  a literal does. The default is a literal of the field's type — a number
+  (a `-` before one included), a string, a template with no substitution,
+  `true`, `false` or `null` — so every literal that leaves the field out
+  stores the same constant; anything else, `[]`, `new Map()`, a call or a
+  name, is
+  `` Field `items` of class `Opts`: an optional field's default must be a literal (a number, a string, a boolean or `null`), which every object literal that leaves the field out stores ``
+  (NL2849; `reject_class_optional_default_array`,
+  `reject_class_optional_default_call`,
+  `tests/link/class_optional_default_not_literal`), and a literal of another
+  type is refused as any field initializer's is
+  (`reject_class_optional_default_type`). A `?` field needs the default — a
+  bare `unit?: string`, and a `?` on an interface field, are still
+  `cannot be optional (every field has a fixed slot)` — and a field without
+  `?` is still missing when left out, initializer or not
+  (`reject_class_optional_default_required`, `reject_class_literal_default`).
+  This is where Nish and TypeScript part: `tsc --strict` reads the source's
+  field as `T | undefined` (TS18048 on `o.step * 2`), Nish as `T`.
+  `--emit-ts` keeps the `?`, so its output reads the field as `tsc` does,
+  and writes each literal with the defaults it left out after its last
+  entry, before any comma or comment that follows it, so a field Node reads
+  holds the default, not `undefined`. Source meant to check under
+  `tsc --strict` writes each such read `o.step!`, which tells `tsc` what
+  Nish already knows and emits nothing (the next rule); the older
+  spelling, `// @ts-expect-error` on the line before, is ignored by Nish
+  and still accepted (`obj_lit_field_default` in the emit-ts corpus, which
+  `tsc --strict` checks, holds each directive to a real error).
+- A **non-null assertion** `e!` is accepted only on a read Nish already
+  types as never null: in this release, a read of a class's optional field
+  with a default, `o.unit!`, through `.` with no `?.` anywhere in the
+  chain, with or without
+  parentheses around the read (`(o.unit)!`). The `!` changes nothing: the
+  value, its type and the IR are the read's without it
+  (`tests/cases/obj_lit_field_default_bang`, whose `tests/run.js` check
+  compiles the source with every `!` removed and compares the IR). It is
+  there for `tsc --strict`, which reads such a field as `T | undefined`, and
+  `--emit-ts` keeps it. Anywhere else the assertion would claim what the
+  checker cannot prove, so a `!` after a required field, a nullable field,
+  a local, any link of an optional chain (`o?.inner.unit!`), a module
+  constant's initialiser or a destructuring's right-hand side is
+  `` a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove ``
+  (NL2850; `reject_bang_required_field`, `reject_bang_nullable_field`,
+  `reject_bang_local`, `reject_bang_optional_chain`,
+  `reject_bang_chain_later_link`, `reject_bang_constant`,
+  `reject_bang_destructure`, `tests/link/bang_unproved`): narrow a nullable value with `=== null`
+  instead. A `!` after the expression is the assertion only on the same
+  line — on the next line it is the prefix `!` of a new statement — and an
+  asserted read cannot be assigned to (`o.unit! = "x"` is
+  `Only simple variables can be assigned`).
 - A **nullable context** gives an object literal the struct inside it:
   wherever one of the contexts above expects `E | null` — a declared local,
   a `return`, an arrow's concise body, a ternary arm whose other arm is
@@ -5345,8 +5480,12 @@ declare i8* @strdup(i8*)
   `` `strlen`: argument 1 (s) holds a NUL byte, which C would read as the end of
   the string `` (`tests/cases/panics_ffi_nul`). That is the
   [`ffi-nul` panic site](semantics-decisions.md#panic-sites). A literal with no NUL in it is proved
-  at compile time, so `puts("hello")` has no check and no site; every other
-  string is checked with one scan of the bytes C is about to read anyway.
+  at compile time, so `puts("hello")` has no check and no site. So is a local
+  the code has searched for NUL and not assigned since: `s.indexOf("\u0000")
+  < 0` proves it in the branch it holds, and `s.indexOf("\u0000") >= 0` in
+  the branch it fails, so `if (s.indexOf("\u0000") >= 0) { return … }` before
+  the call leaves no check (`tests/link/ffi_nul_guarded`). Every other string
+  is checked with one scan of the bytes C is about to read anyway.
 - **`string | null` passes `NULL` for `null`**, and checks only a string.
 - **The declaration carries no attribute** for a string parameter: `nocapture`
   and `readonly` would restate the borrow as an LLVM fact the C body need not
@@ -5816,7 +5955,10 @@ declare function compress(
 **A class with a `CPtr` or `CPtr | null` field is a handle class: it owns the C
 resource the pointer names, and its `[Symbol.dispose]` names the C function
 that closes it** (`tests/cases/ffi_handle_positions`, `docs/wp53-ffi-buffers-handles.md`
-§4a–§4d).
+§4a–§4d). A class whose field is an opaque `declare class`, a `HostHandle` or
+another handle class is one too, and a handle class may own several such
+fields (WP89 S5a, `ffi_handle_owned`, `ffi_handle_host`,
+`tests/link/ffi_handle_owned`).
 
 ```ts
 declare function fopen(path: string, mode: string): CPtr | null;
@@ -5877,30 +6019,74 @@ through `_exit(1)`, which does not, so bytes written to a `FILE *` with
 `fwrite` and not yet flushed are lost on a bounds panic. Flush (`fflush`)
 before code that may panic when those bytes matter.
 
-- **The class.** Exactly one `CPtr` or `CPtr | null` field, `readonly` and with
-  no initialiser (`reject_ffi_handle_two_fields`, `_field_mutable`,
-  `_field_initialiser`). No type parameters, no `implements`, no `export`
-  (`_generic_class`, `_implements`, `_export`), and no `static readonly json`
-  (`_json`).
-- **The write.** The constructor writes the field once, as
+- **The class.** Each field it owns is a `CPtr`, an opaque `declare class`
+  (declared in its module or imported), a `HostHandle<K>` or another handle
+  class, each but a `HostHandle` perhaps `| null` (a `HostHandle` is a
+  scalar, whose none is `0`, so `Canvas | null` is refused like `i32 | null`:
+  `reject_ffi_handle_host_nullable`), `readonly` and with no initialiser
+  (`reject_ffi_handle_field_mutable`, `_field_initialiser`). A field that is
+  another handle class may not be one that holds this class, directly or
+  through another owner (`_owner_cycle`). No type parameters and no
+  `implements` (`_generic_class`, `_implements`), and no `static readonly
+  json` (`_json`). A handle class may be `export`ed, and an importing module
+  opens, lends, closes and owns it as its own module does: the close is the
+  exporting module's dispose, inlined (`tests/link/ffi_handle_owned`). The
+  entry module is the exception: its exports are C symbols, and a C caller
+  given or lent a handle runs no close, so it exports no handle class and no
+  function whose parameters or result name one: `` Handle
+  class `File` cannot cross an export of the entry module ``
+  (`tests/link/reject_handle_entry_export`). A library module's handle
+  class and the functions that name one link to its importers but stay out
+  of `--emit-header`, `--emit-dts` and `--emit-napi`
+  (`tests/link/ffi_handle_sidecar`).
+- **The write.** The constructor writes a native field once, as
   `this.file = g(...)` at its top level, with `g` a `declare function` and no
   exit before it (`_field_copy`, `_field_copy_twice`, `_field_copy_branch`,
-  `_field_copy_non_foreign`).
+  `_field_copy_non_foreign`). For a parent that may be `null`, the value may
+  be a conditional whose arms are each such a call or `null`,
+  `this.dev = i !== null ? dev_open(i) : null` (`ffi_handle_lent`,
+  `_field_copy_ternary`). It writes a field that owns another handle class
+  once, as `this.child = c` at its top level, where `c` is a constructor
+  parameter of that type or a handle opened right there (`new Child()` or a
+  factory call), or `null` for a `Child | null` field: `` The field `child` of
+  handle class `Owner` owns a handle and is written only once ``
+  (`tests/link/reject_handle_child_write`, `_walk_ctor_param`). A caller moves
+  a handle into that parameter only by opening it in the argument,
+  `new Owner(new Child())`; a handle it was lent stays the lender's
+  (`_walk_ctor_param`). No later argument of that `new` may leave the
+  function, as `.orReturn()` does, since the handle is open by then and the
+  owner that would close it is never built: `` A `Child` opened as an argument
+  of a `new` that takes ownership of it cannot be followed by an argument that
+  may leave the function `` (`tests/link/reject_handle_sink_leave`).
 - **The read.** The pointer is read only as `this.file` inside a method of the
-  class, passed straight to a `declare function` or bound once to a `const`
-  (`_field_read_outside`, `_field_other_instance`, `_field_alias_copy`,
-  `_field_alias_let`, `_field_position`): `` The pointer `file` of handle class
-  `File` cannot be used here ``.
+  class, or in its constructor once an earlier statement wrote it, so a child
+  is opened from its parent's pointer (`_field_position_ctor`), or, in a
+  constructor or method of any class, as `f.file` of a `File` lent to a
+  parameter or held by `using`, which stays open until the body returns
+  (`ffi_handle_lent`, `_field_lent_escape`). It is passed straight to a
+  `declare function` or bound once to a `const`, which is passed straight to
+  one or compared with `null` (`_field_read_outside`, `_field_other_instance`,
+  `_field_alias_copy`, `_field_alias_let`, `_field_position`): `` The pointer
+  `file` of handle class `File` cannot be used here ``. The pointer of a
+  handle a field owns, `this.child.file`, is not read: the child's own methods
+  read it.
 - **The close.** `[Symbol.dispose](): void` is `close(this.file);` or
   `const p = this.file; if (p !== null) { close(p); }` for a `declare
-  function` `close` of one parameter (`_no_dispose`, `_dispose_body`,
+  function` `close` of one parameter, once for each native field, the last
+  declared closed first (`_two_fields`). A field that is a handle class is not
+  closed by the dispose: the close walks the owned fields in the reverse of
+  their declaration, and closes a handle-class field in its place there by
+  its own class's closes, so `Stack`, declaring `pair` before `top`, closes
+  its pointer and then the `Pair`'s two (`ffi_handle_owned`); a class that owns only handle-class
+  fields has an empty dispose (`_no_dispose`, `_dispose_body`,
   `_dispose_arity`, `_dispose_arg_type`, `_dispose_unknown`, `_dispose_forms`,
   `_dispose_shapes`). A class declares one, with no modifier
   (`_dispose_twice`, `_dispose_static`). Nothing else may
   call that close on the field, in a method or in the constructor
   (`_close_call`), and `[Symbol.dispose]` is never called by name
   (`_dispose_call`).
-- **Where a `File` may be.** It is opened by `using` (once lowered), called
+- **Where a `File` may be.** It is opened by `using` (once lowered), returned
+  by a factory that opens it, moved into an owning field, called
   (`f.read()`), or lent to a parameter of type `File`, which may lend it on.
   Everything else is `` A `File` cannot be used here `` (`_position`): `new`
   outside a `using` initialiser, `this` leaving the constructor, a copy into
@@ -5908,12 +6094,23 @@ before code that may panic when those bytes matter.
   argument, a comparison (`_new_outside_using`, `_this_escapes`, `_alias`,
   `_array`, `_object_literal`, `_closure_capture`, `_builtin_arg`,
   `_walk_compare`).
-- **Where `File` may be written.** Only as the type of such a parameter. A
-  local's annotation, a field, a return, a `Result` arm, a nullable, a type
-  argument and an exported function's parameter are `` `File` is a handle
-  class, and its name may be written only as the type of a parameter that
-  borrows one `` (`_type_position`, `_field`, `_return`, `_result`,
-  `_nullable`, `_type_argument`, `_exported_param`).
+- **Where `File` may be written.** As the type of such a parameter, an
+  exported function's included; as the type of an owning field of a handle
+  class; and as the result of a factory: a top-level function, or a top-level
+  `const` arrow, whose result is `File`, `File | null` or `Result<File, E>`
+  and whose every `return` is a handle it opens: `new File(...)`, another
+  factory's call, `null`, `Ok(new File(...))` or an `Err`. Nish has no static
+  methods, so a method is never a factory. The caller opens a factory's result
+  with `using`: `using g = openGpu(1).expect("a device")` for a `Result`, and
+  `using p = openPool(2, 64)` for a `Pool | null`, tested against `null`
+  inside the block, which closes it only when it is not `null`
+  (`tests/link/ffi_handle_owned`). A local's
+  annotation, a field of a class that owns no handle, a method's result, a
+  type argument, and the result of a function that returns a handle it was
+  lent are refused: `` `File` is a handle class, and its name may be written
+  only as the type of a parameter that borrows one `` or `` A `File` cannot be
+  used here `` (`_type_position`, `_field`, `_return`, `_result`,
+  `_type_argument`, `_factory`).
 - **Not after its close, and not kept past a lend.** A `using` binding's scope
   is its block, which ends where the close is emitted, so a handle named after
   its block — after it, in the loop's next iteration, in a `do` loop's
@@ -6084,7 +6281,9 @@ declare i32 @clock_gettime(i32, %struct.Timespec*)
   nothing else**: no `readonly`, `static` or optional field (NL2747), no initializer,
   because `new` zero-fills (NL2748), no constructor, method, accessor or other
   member such as an index signature (NL2751, `reject_ffi_struct_index_signature`), no type parameter (NL2741, `reject_generic_declare_class`), no `extends` or `implements` (NL2750),
-  and no `export` (NL2746) — each pinned by a `reject_ffi_struct_*` case.
+  and no `export` (NL2746; an opaque one may be exported, see
+  [A binding exported from one module](#a-binding-exported-from-one-module)) —
+  each pinned by a `reject_ffi_struct_*` case.
 - **It stays in its module.** It cannot be a parameter or the return type of an
   exported function or an exported class's method, or a field of an exported
   class or interface: `` `declare class Point` cannot be a parameter of an
@@ -6224,6 +6423,71 @@ ffi.null:
   C by pointer like any other `declare class`. It is now an opaque pointer, and
   `new Db()` is NL2806: a program that built one declares the C function that
   makes it instead, or gives the class the fields C lays out.
+
+### A binding exported from one module
+
+**One module may hold a C library's binding and export it: an exported
+`declare function`, and an exported opaque `declare class`, are imported like
+any other export.** A module that imports one names the class in its types,
+passes it to the imported functions and calls them under the rules above, with
+the same `declare` and the same call in its own IR as a declaration it wrote
+itself (`tests/link/export_declare_handle`, `docs/wp89-gfx.md` S3b):
+
+```ts
+// sys.ts
+export declare class Counter {}
+export declare function counter_new(start: i32): Counter | null
+export declare function counter_bump(c: Counter, by: i32): i32
+export declare function counter_free(c: Counter): void
+
+// main.ts
+import { Counter, counter_new, counter_bump, counter_free } from "./sys"
+
+const c: Counter | null = counter_new(40)
+if (c !== null) {
+  console.log(counter_bump(c, 1))
+  counter_free(c)
+}
+```
+
+```llvm
+; main.ll
+declare i8* @counter_new(i32)
+declare i32 @counter_bump(i8*, i32)
+declare void @counter_free(i8*)
+  %0 = call i8* @counter_new(i32 40)
+  %4 = call i32 @counter_bump(i8* %3, i32 1)
+```
+
+- **The importer reaches `ffi`, not the binding's module.** The call is where
+  C runs, so the capability report and `expected.caps.json` charge `ffi` to the
+  function that makes it, through every function that calls that one, and
+  `--deny ffi` refuses the program with the chain from `main` to the call
+  (`tests/link/export_declare_deny_ffi`). The module that only declares the
+  binding reaches nothing.
+- **A `declare class` with fields stays in its module**:
+  `` `declare class Point` cannot be exported: it has fields, and a C struct
+  layout is built and read only in the module that declares it `` (NL2746,
+  `tests/link/export_declare_layout`), and an exported `declare function` that
+  takes one, `| null` or not, is refused as an exported function of this
+  program is (NL2756, `tests/link/export_declare_layout_param`,
+  `export_declare_layout_nullable`). Behind an array or in a `Result` arm it
+  is refused before that, because no `declare function` takes either
+  (`export_declare_layout_array`, `export_declare_layout_result`). Only an
+  opaque class, which every module holds as the same C pointer, crosses.
+- **A binding is not re-exported.** `export { counter_new } from "./sys"` is
+  refused as every re-export is (`tests/link/export_declare_reexport`), and
+  so is `import * as sys from "./sys"` (`tests/link/export_declare_namespace`):
+  a module that wants the binding imports it by name from the module that
+  declares it.
+- **It is a binding between modules of one program, and the program links the
+  C library** as it would for a declaration of its own. The symbol stays C's:
+  no module defines it, so `--emit-header`, `--emit-dts` and `--emit-napi`,
+  which describe the functions the program defines for a host, leave it out
+  however it is exported (`tests/link/export_declare_header`). The
+  `--emit-capabilities` report lists it under no module's functions either:
+  the `ffi` a call of it reaches is the caller's, witnessed at the call
+  (`tests/link/export_declare_handle`).
 
 ### `readStruct`: a struct out of memory C owns
 

@@ -1,7 +1,9 @@
 <!doctype html>
 <!-- A playground for nish compiled to wasm: type Nish, get LLVM IR.
-     Everything runs in the worker next door; this page only moves text. Serve
-     the directory (any static server) with nish.wasm beside these files. -->
+     Everything runs in the worker next door; this page only moves text, and
+     fetches the library modules a program imports from `../std/`. Serve the
+     repository's root (any static server) with nish.wasm beside these files,
+     and open /web/. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -45,6 +47,8 @@ export const main = (): i32 => {
       <pre id="output"></pre>
     </main>
     <script type="module">
+      import { collectModules } from "./modules.mjs";
+
       const worker = new Worker(new URL("./worker.mjs", import.meta.url), { type: "module" });
       const el = (id) => document.getElementById(id);
       const pending = new Map();
@@ -68,14 +72,30 @@ export const main = (): i32 => {
       el("status").textContent = "ready";
       el("compile").disabled = false;
 
+      // The library, one fetch per module for the life of the page: a program
+      // that imports `nish/json` reads it on its first compile and never again.
+      const library = new Map();
+      const read = (key) => {
+        if (!library.has(key)) {
+          library.set(
+            key,
+            fetch(new URL(`../${key}`, import.meta.url)).then((response) => (response.ok ? response.text() : null))
+          );
+        }
+        return library.get(key);
+      };
+
       async function compile() {
         el("status").textContent = "compiling…";
         const started = performance.now();
         const result = await send({
-          files: { "main.ts": el("source").value },
+          files: await collectModules({ "main.ts": el("source").value }, read),
+          // A directory, which takes one module or many (`planOutputs` in src/compile.ts).
+          output: "out/",
           args: el("flags").value.trim().split(/\s+/).filter(Boolean),
         });
-        const ir = Object.values(result.files).join("\n");
+        const written = Object.entries(result.files);
+        const ir = written.map(([name, text]) => (written.length > 1 ? `; ---- ${name} ----\n${text}` : text)).join("\n");
         el("output").textContent = result.status === 0 ? ir : result.stderr || result.stdout;
         el("output").className = result.status === 0 ? "" : "failed";
         el("status").textContent = `exit ${result.status} · ${Math.round(performance.now() - started)} ms`;

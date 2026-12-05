@@ -50,9 +50,17 @@ const FDFLAG_APPEND = 1 << 0
 /** The most one `crypto.getRandomValues` call fills, per the Web Crypto spec. */
 const RANDOM_CHUNK = 65536
 
-/** The preopened directory every relative path is resolved against. */
-const PREOPEN_FD = 3
-const PREOPEN_NAME = "."
+/**
+ * The two preopens, both the in-memory root: `.` for every relative path, and
+ * `/` for an absolute one. The compiler run as plain `nish` has no package
+ * root, so it reads `nish/<module>` from `/std/<module>.ts`
+ * (`findPackage` in `src/compile.ts`), and wasi-libc opens an absolute path
+ * only through a preopen whose name is a prefix of it.
+ */
+const PREOPENS = new Map([
+  [3, "."],
+  [4, "/"],
+])
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
@@ -171,9 +179,9 @@ export class WasiHost {
     // One streaming decoder per stream: C stdio flushes wherever its buffer
     // filled, which can land in the middle of a multi-byte character.
     this.streamDecoders = [null, new TextDecoder(), new TextDecoder()]
-    // 0, 1 and 2 are the standard streams; 3 is the preopened ".".
-    this.fds = new Map([[PREOPEN_FD, new OpenFile("", { directory: true })]])
-    this.nextFd = 4
+    // 0, 1 and 2 are the standard streams; 3 and 4 are the preopens.
+    this.fds = new Map([...PREOPENS.keys()].map((fd) => [fd, new OpenFile("", { directory: true })]))
+    this.nextFd = 5
   }
 
   /** The import object. `memory.buffer` is re-read on every use: it grows. */
@@ -399,19 +407,21 @@ export class WasiHost {
         return this.#filestat(open.path, open.directory, resultPointer)
       },
       fd_prestat_get: (fd, resultPointer) => {
-        if (fd !== PREOPEN_FD) {
+        const preopen = PREOPENS.get(fd)
+        if (preopen === undefined) {
           return EBADF
         }
         const view = this.#view
         view.setUint8(resultPointer, 0) // preopentype: dir
-        view.setUint32(resultPointer + 4, encoder.encode(PREOPEN_NAME).length, true)
+        view.setUint32(resultPointer + 4, encoder.encode(preopen).length, true)
         return ESUCCESS
       },
       fd_prestat_dir_name: (fd, pointer, length) => {
-        if (fd !== PREOPEN_FD) {
+        const preopen = PREOPENS.get(fd)
+        if (preopen === undefined) {
           return EBADF
         }
-        const name = encoder.encode(PREOPEN_NAME)
+        const name = encoder.encode(preopen)
         if (length < name.length) {
           return EINVAL
         }

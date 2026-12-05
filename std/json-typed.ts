@@ -823,8 +823,9 @@ export class JsonDecoder {
     const src: u8[] = tok.src
     // The width between the quotes is in `i64`, where it cannot wrap. The
     // opening quote is a byte of `src`, so the `+ 1` fits, and a byte `at`
-    // past it is in `src` only when `at` is below the bytes left; then the
-    // `u32` sum of two non-negative `i32`s is exact and below the length.
+    // past it is in `src` only when `at` is below the bytes left; then its
+    // index, `from + at`, is spelled as the length less the bytes after it,
+    // differences `src/bounds.ts` proves once each operand's sign is tested.
     if (
       toI64(n) !== toI64(tok.tokEnd) - toI64(start) - toI64(2) ||
       at < 0 ||
@@ -834,13 +835,18 @@ export class JsonDecoder {
     ) {
       return -1
     }
+    const length: i32 = toI32(src.length)
     const from: i32 = start + 1
-    const left: i32 = toI32(src.length) - from
-    if (at >= left) {
+    const left: i32 = length - from
+    if (left < 0 || at >= left) {
       return -1
     }
-    const i: i32 = toI32(toU32(from) + toU32(at))
-    if (i < 0 || i >= toI32(src.length)) {
+    const after: i32 = left - at
+    if (after <= 0) {
+      return -1
+    }
+    const i: i32 = length - after
+    if (i < 0 || i >= length) {
       return -1
     }
     return toI32(src[i])
@@ -890,20 +896,31 @@ export class JsonDecoder {
     }
     const start: i32 = tok.tokStart
     const end: i32 = tok.tokEnd
+    const src: u8[] = tok.src
     // In `i64`, where the width between the quotes cannot wrap. A string
     // token starts at a byte of the input and spans `n + 2` bytes, so the
-    // other tests always hold; they prove both quotes' moves fit.
-    if (toI64(n) === toI64(end) - toI64(start) - toI64(2) && start >= 0 && start < end && end > 0) {
-      // No escape, so the bytes between the quotes are the string's, copied
-      // once by `String.fromBytes`.
-      return String.fromBytes(tok.src, start + 1, end - 1)
+    // other tests always hold: they prove both quotes' moves fit, and that
+    // the bytes between the quotes are a window of `src`.
+    if (toI64(n) === toI64(end) - toI64(start) - toI64(2) && start >= 0 && end > 0) {
+      const to: i32 = end - 1
+      if (start < to && to < toI32(src.length)) {
+        const from: i32 = start + 1
+        // Never false, after `start < to`: it states the window's order for
+        // the slice. No escape, so the bytes between the quotes are the
+        // string's, copied once by `String.fromBytes`.
+        if (from <= to) {
+          return String.fromBytes(src, from, to)
+        }
+      }
     }
     // The unescaped bytes are a temporary: a caller that keeps only the string
     // it answers gives them back (the call-site reclaim, docs/LANGUAGE.md).
     const bytes: u8[] = jsonTypedZeroBytes(n)
     const at: i32 = 0
     tok.stringInto(bytes, at)
-    return String.fromBytes(bytes, 0, n)
+    // `bytes` is `n` long, and `stringInto` writes its elements without
+    // growing it: its own length is the window's end, which needs no proof.
+    return String.fromBytes(bytes, 0, toI32(bytes.length))
   }
 
   /**

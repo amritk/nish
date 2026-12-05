@@ -38,7 +38,7 @@ function divided(xs: i32[], i: i32): i32 -> @divided
   callee +0:51 pick -> @pick
 function argument(xs: i32[], i: i32): i32 -> @argument
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_overflow pick
+  calls: pick
   pointer xs: size=0 writesThrough=false captured=false passedTo=pick#0
   stackSites=0 stackLocals=0
   callee +0:46 pick -> @pick

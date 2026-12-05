@@ -1,1 +1,4 @@
 writing a 64-byte signature at sig[7] of 70 bytes
+refused: yes, sig[7] and sig[69] still 0xaa: yes
+the same signature at sig[6], the last window that fits
+signed: yes

@@ -41,11 +41,12 @@ import { isPureRuntime, SECRET_MAKE, SECRET_WIPE, secretRoleOf } from "./secret"
 import { isRegionIntrinsic } from "./region-check"
 import { isShmSource, isShmWindowIntrinsic } from "./shm-window"
 import { jsonRouteCallees, jsonRouteOf } from "./json-typed"
-import { openedHandle } from "./handles"
+import { openedHandle, ownedCloses } from "./handles"
 import { layoutClass } from "./structs"
 import {
   builtinCalleesNamed,
   checksRangesInPrologue,
+  expectTailCallees,
   identifierBuiltinCallees,
   identifierBuiltinCalleesNamed,
   isSpawnCall,
@@ -90,6 +91,7 @@ import {
   isStringMethodCall,
   isTemplateExpression,
   rangedStoreOf,
+  isTemporalStaticCall,
   receiverIsValue,
   methodReceiver,
   storesInlineElements,
@@ -120,6 +122,7 @@ import {
   isGuardedAccess,
   isLockMethod,
   isRegionEntry,
+  isSizedScope,
   isSpawnEntry,
   isThreadsModule,
   isVoidSpawn,
@@ -178,6 +181,7 @@ import {
   isMapRoute,
   mapIntrinsicOf,
   routeCalleesOf,
+  seedsHashKey,
   valueReaderOf,
   walkMethodsOf,
 } from "./emit-map"
@@ -185,6 +189,7 @@ import { isCollectionStruct } from "./generics"
 import { isSimdAccess, isSimdLoad } from "./simd"
 import {
   builtinPanicKind,
+  builtinTwinKind,
   PANIC_ARRAY_LENGTH,
   PANIC_CALL,
   PANIC_DIVIDE,
@@ -193,6 +198,7 @@ import {
   PANIC_FFI_NUL,
   PANIC_FFI_NULL,
   PANIC_INDEX,
+  PANIC_MAP_SEED,
   PANIC_OVERFLOW,
   PANIC_PARALLEL_LENGTH,
   PANIC_POP,
@@ -200,8 +206,16 @@ import {
   PANIC_REGION,
   PANIC_SLICE,
   PANIC_SPAWN_SLOT,
+  PANIC_THREAD_STACK,
+  PANIC_CONTRACT,
+  PANIC_FAULT,
+  PANIC_WINDOW,
   PanicSite,
 } from "./panics"
+import { isCallerContract } from "./caller-contract"
+import { faultLiteralProven, faultProven, isFaultGuard } from "./fault-contract"
+import { isWindowGuard } from "./window-contract"
+import { ContractBreak, contractViolation } from "./contract-violation"
 
 /** `sizeof(%struct.nish_array)`: `{ i64 len, i64 cap, i8* data }` (WP4 layout). */
 const ARRAY_HEADER_BYTES: i32 = 24
@@ -940,6 +954,14 @@ export class FunctionFacts {
    * the build asks for them (`Options.recordsPanics`).
    */
   panicSites: PanicSite[]
+  /**
+   * WP96 S4: the calls of this body whose constant arguments break their
+   * callee's contract, window or fault guard (`contractViolation`), each once,
+   * in walk order. Collected whatever `Options.recordsPanics` says, because the
+   * error holds under `--allow-panics` too; `Compilation.reportContractBreaks`
+   * reports them.
+   */
+  contractBreaks: ContractBreak[]
   /** `clearRecursiveWillReturn`'s visit number, from 1; 0 until the walk reaches this function. */
   cycleOrder: i32
   /** The lowest visit number this function reaches back to, in the same walk. */
@@ -952,9 +974,20 @@ export class FunctionFacts {
    * (`PANIC_SPAWN_SLOT`), or its `dstTooShort`, the length check of
    * `parallelMapInto`, proven at the map's call (`PANIC_PARALLEL_LENGTH`):
    * `src/panics.ts` follows no call into it. Its own `panic` is still listed,
-   * at its own line. Beside `onCycleStack`, so the two share a word.
+   * at its own line. An atomic array's element method is one too: its index
+   * check is listed at each call, proven by the guard or loop test around the
+   * call (#2206). So is a window guard, whose check is listed at each call
+   * into it or into a method that forwards to it (`PANIC_WINDOW`, #2296), and
+   * a fault guard, whose check is listed the same way (`PANIC_FAULT`).
+   * Beside `onCycleStack`, so the two share a word.
    */
   callerProven: boolean
+  /**
+   * #2296: the symbol of the window guard or fault guard this method forwards
+   * its arguments to, else `""`. A route into the method that names no call,
+   * such as a host's, reaches that guard's check (`src/panics.ts`).
+   */
+  forwardGuard: string
   // ---- WP35 capabilities (docs/wp35-capabilities.md) ----
   /**
    * The capabilities this function can reach, one bit each (`src/capabilities.ts`),
@@ -1028,7 +1061,9 @@ export class FunctionFacts {
     this.hoistedHeaders = []
     this.hoistedScopeStarts = []
     this.panicSites = []
+    this.contractBreaks = []
     this.callerProven = false
+    this.forwardGuard = ""
     this.cycleOrder = 0
     this.cycleLow = 0
     this.onCycleStack = false
@@ -1280,6 +1315,29 @@ const indexInList = (list: Node, node: Node): i32 => {
     i = i + 1
   }
   return -1
+}
+
+/**
+ * Whether a builtin call that writes an argument also hands it back:
+ * `crypto.getRandomValues(p)`'s `Result` holds `p` as its `Ok`, unless the
+ * call is only asked `.isOk()` or `.isErr()`, which read the tag and drop the
+ * `Result`.
+ */
+const keepsWrittenArgument = (unit: AnalysisUnit, table: TypeTable, call: Node): boolean => {
+  if (!table.isResult(unit.program.nodeTypes[call.id])) {
+    return false
+  }
+  const access = unit.parents.parentOf(call)
+  if (access === null || access.kind !== NodeKind.Member || access.children[0] !== call) {
+    return true
+  }
+  const test = unit.parents.parentOf(access)
+  return (
+    test === null ||
+    test.kind !== NodeKind.Call ||
+    test.children[0] !== access ||
+    (access.text !== "isOk" && access.text !== "isErr")
+  )
 }
 
 /**
@@ -1610,8 +1668,10 @@ const classifyArgumentUse = (unit: AnalysisUnit, table: TypeTable, list: Node, n
     // WP34 N3 and N5: `crypto.getRandomValues(p)` writes every element of
     // `p`, and `netRead(fd, p, off, len)` the range it reads into, and each
     // keeps nothing, as `p.fill(v)` would; without this `p` would be `readonly`.
+    // `crypto.getRandomValues`'s `Result` holds `p` as its `Ok`, so `p` is
+    // kept unless the call's one reader is `.isOk()` or `.isErr()`.
     if (isWrittenArgument(builtinArgumentLetters(program, owner), index)) {
-      return use(USE_WRITE)
+      return use(keepsWrittenArgument(unit, table, owner) ? USE_ESCAPE : USE_WRITE)
     }
     // `uncheckedGet(p, i)` (`nish:unsafe`) is one load of an element of `p`,
     // inline, and the element is a number, so `p` is read and kept by nothing
@@ -2111,7 +2171,9 @@ const isPointerParam = (table: TypeTable, type: i32): boolean => {
   // attribute is undefined behaviour rather than a missed optimisation.
   const inner = table.stripNull(type)
   if (table.isResult(inner)) {
-    return !table.resultByValue(inner)
+    // An all-scalar `Result` travels by value everywhere but a host boundary,
+    // so no pointer fact is claimed for it on either side.
+    return !table.resultByValue(inner) && !table.resultAllScalar(inner)
   }
   return table.isStruct(inner) || table.isArray(inner)
 }
@@ -2221,11 +2283,17 @@ class FactCollector {
 
   /**
    * A call into `callee`, a candidate `call` site the resolution keeps when
-   * the callee may panic. Two callees also hold a check their callers prove,
+   * the callee may panic. Three callees also hold a check their callers prove,
    * at the call, as a site of its own: a four-argument `spawn`'s slot, proven
-   * where `src/bounds.ts` proves `dst[at]` would be (`PANIC_SPAWN_SLOT`), and
+   * where `src/bounds.ts` proves `dst[at]` would be (`PANIC_SPAWN_SLOT`),
    * a `parallelMapInto` instance's length check, proven by `src.length <=
-   * dst.length` (`PANIC_PARALLEL_LENGTH`).
+   * dst.length` (`PANIC_PARALLEL_LENGTH`), and an atomic array's element
+   * method's index, proven by the guard or loop test around the call
+   * (`PANIC_INDEX`, #2206). A window contract's check is one more
+   * (`PANIC_WINDOW`, #2296), a fault contract's (`PANIC_FAULT`), and a
+   * caller contract's leading tests (`PANIC_CONTRACT`). Two calls are sites
+   * no caller proves: a sized scope's (`PANIC_THREAD_STACK`) and a seeded
+   * `hashKey` instance's (`PANIC_MAP_SEED`).
    */
   noteCall(node: Node, callee: FunctionSig): void {
     const proven = this.unit.program.nodeProvenIndex[node.id]
@@ -2240,7 +2308,83 @@ class FactCollector {
     if (parallelRoleOf(callee) === PAR_MAP) {
       this.noteSite(node, PANIC_PARALLEL_LENGTH, proven, "")
     }
+    if (isAtomicArrayMethod(callee)) {
+      this.noteSite(node, PANIC_INDEX, proven, "")
+    }
+    // A sized scope's join exits when a thread cannot have its stack
+    // (`nish_stack_fail`); the call that sizes the scope is the site.
+    if (isSizedScope(callee)) {
+      this.noteSite(node, PANIC_THREAD_STACK, false, "")
+    }
+    // A key the process's secret hashes is seeded before `main`, which exits
+    // when the entropy source fails (`seedHashKey`).
+    if (seedsHashKey(this.table, callee)) {
+      this.noteSite(node, PANIC_MAP_SEED, false, "")
+    }
+    // A window contract's check (#2296), proven where the window is, and at a
+    // forwarding method's own call into its guard, whose callers hold it.
+    let windowHeld = proven
+    if (callee.window.length > 0) {
+      const guard = this.sig.windowGuard
+      const forward = this.sig.windowForward
+      const forwards =
+        guard !== null && forward !== null && guard === callee && forward === node && isWindowGuard(callee)
+      windowHeld = proven || forwards
+      this.noteSite(node, PANIC_WINDOW, windowHeld, "")
+    }
+    // A fault contract's check (#2296), proven where the caller has run the
+    // same fault function on the same value and left, and at a forwarder's own
+    // call into its guard, whose callers hold it.
+    let faultHeld = false
+    if (callee.fault !== null) {
+      const guard = this.sig.faultGuard
+      const forward = this.sig.faultForward
+      const forwards =
+        guard !== null && forward !== null && guard === callee && forward === node && isFaultGuard(callee)
+      const checked = this.unit.program
+      const settled =
+        forwards ||
+        faultProven(checked, this.sig, node, callee) ||
+        faultLiteralProven(checked, this.sig, node, callee)
+      faultHeld = settled
+      this.noteSite(node, PANIC_FAULT, settled, "")
+    }
+    // A caller contract's leading tests (#2296), proven where `src/bounds.ts`
+    // proves each comparison false from the arguments.
+    if (isCallerContract(callee)) {
+      this.noteSite(node, PANIC_CONTRACT, proven, "")
+    }
+    this.noteContractBreak(node, callee, proven, windowHeld, faultHeld)
     this.noteSite(node, PANIC_CALL, false, callee.name)
+  }
+
+  /**
+   * WP96 S4: `node`'s call into `callee` when its constant arguments make the
+   * callee's contract, window or fault guard fire (`contractViolation`). A
+   * proven call cannot, nor can a guard the caller settles here (`windowHeld`,
+   * `faultHeld`: the fault check it ran and left on, as `noteSite` reads it).
+   * A node the walk meets again (a fused lookup's pieces) is kept once, and
+   * one that is no call or `new` (a `for...of` or a map read `walkMethodsOf`
+   * hands in) has no arguments to read.
+   */
+  noteContractBreak(
+    node: Node,
+    callee: FunctionSig,
+    proven: boolean,
+    windowHeld: boolean,
+    faultHeld: boolean
+  ): void {
+    if (proven || (callee.window.length === 0 && callee.fault === null && !isCallerContract(callee))) {
+      return
+    }
+    const breaks = this.facts.contractBreaks
+    if (breaks.length > 0 && breaks[breaks.length - 1].node === node) {
+      return
+    }
+    const message = contractViolation(this.unit.program, this.sig, node, callee, windowHeld, faultHeld)
+    if (message !== null) {
+      breaks.push(new ContractBreak(node, message))
+    }
   }
 
   /**
@@ -3688,6 +3832,13 @@ class FactCollector {
       const ctor = made.ctor
       if (ctor !== null) {
         this.addComposedCallee(ctor.name, site)
+        // A caller contract a field's `new` reaches (#2296): no proof reads an
+        // initializer's arguments, so its tests are an unproven `contract`
+        // site there, and the constructor is not held.
+        if (isCallerContract(ctor)) {
+          this.noteSite(init, PANIC_CONTRACT, false, "")
+          this.noteSite(init, PANIC_CALL, false, ctor.name)
+        }
       } else {
         this.noteInitializers(made, site)
       }
@@ -3705,14 +3856,12 @@ class FactCollector {
     if (info === null) {
       return
     }
-    const close = info.handleClose
-    if (close === null) {
-      return
-    }
-    this.facts.callees.add(close.name)
-    this.facts.wholeCallees.add(close.name)
-    if (this.known !== null) {
-      this.facts.offerCapability(CAP_FFI, close.sourceName, node, 0)
+    for (const close of ownedCloses(info)) {
+      this.facts.callees.add(close.name)
+      this.facts.wholeCallees.add(close.name)
+      if (this.known !== null) {
+        this.facts.offerCapability(CAP_FFI, close.sourceName, node, 0)
+      }
     }
   }
 
@@ -3740,7 +3889,11 @@ class FactCollector {
     let i = 0
     while (i < args.length && i < callee.paramTypes.length) {
       const arg = args[i]
-      if (!host && this.table.stripNull(callee.paramTypes[i]) === T_STRING && !foreignStringIsNulFree(arg)) {
+      if (
+        !host &&
+        this.table.stripNull(callee.paramTypes[i]) === T_STRING &&
+        !foreignStringIsNulFree(this.unit.program, arg)
+      ) {
         const checks: string[] = []
         foreignStringCallees(checks)
         this.addCallees(checks)
@@ -3872,7 +4025,7 @@ class FactCollector {
     }
     const args = node.children[1].children
     const constant = args.length === 1 && (args[0].kind === NodeKind.String || isNumericLiteral(args[0]))
-    if (constant && (name === "panic" || name === "process.exit")) {
+    if (constant && (name === "panic" || name === "misuse" || name === "process.exit")) {
       return
     }
     for (const symbol of symbols) {
@@ -3907,7 +4060,8 @@ class FactCollector {
     if (
       node.kind === NodeKind.Call &&
       node.children[0].kind === NodeKind.Member &&
-      !receiverIsValue(program, node.children[0].children[0])
+      !receiverIsValue(program, node.children[0].children[0]) &&
+      !isTemporalStaticCall(program, node)
     ) {
       const name = dottedName(node.children[0])
       const dotted = builtinCalleesNamed(program, table, this.opts, node, name)
@@ -3920,6 +4074,10 @@ class FactCollector {
       // WP34 N3: the entropy fill writes its argument's elements, which is
       // a write to a shared array unless the array is this function's own.
       this.noteWrittenArguments(node)
+      // Its `Result` is built where `Ok(v)` would build it.
+      if (name === "crypto.getRandomValues" && !this.facts.isStackSite(node)) {
+        this.facts.callees.add("nish_alloc_struct")
+      }
       return
     }
     if (node.kind === NodeKind.Binary && program.nodeTypes[node.children[0].id] === T_STRING) {
@@ -4068,7 +4226,7 @@ class FactCollector {
       // call has to be reported here, because the callee no longer makes it.
       const callee = program.nodeCallees[node.id]
       if (callee !== null) {
-        if (table.resultByValue(callee.returnType)) {
+        if (table.passesResultByValue(callee.returnType, callee.resultAbi(table))) {
           if (!this.facts.isStackSite(node)) {
             this.facts.callees.add("nish_alloc_struct")
           }
@@ -4092,7 +4250,7 @@ class FactCollector {
           this.facts.callees.add("nish_alloc_struct")
         } else if (method === "expect") {
           const tail: string[] = []
-          panicTailCallees(tail)
+          expectTailCallees(tail)
           this.addCallees(tail)
           const args = node.children[1].children
           if (this.facts.worldVia.length === 0 && (args.length === 0 || args[0].kind !== NodeKind.String)) {
@@ -4389,6 +4547,10 @@ class FactCollector {
     if (kind >= 0) {
       const checked = isSimdAccess(name) || kind === PANIC_SLICE
       this.noteSite(call, kind, checked && this.unit.program.nodeProvenIndex[call.id], "")
+      const twin = builtinTwinKind(kind)
+      if (twin >= 0) {
+        this.noteSite(call, twin, false, "")
+      }
     }
   }
 
@@ -4446,6 +4608,7 @@ class FactCollector {
     if (isExecutorCall(imported)) {
       this.facts.effect = EFFECT_WRITE
       this.facts.willReturn = false
+      this.noteBuiltinSite(node, imported)
       return
     }
     this.noteBuiltinSite(node, imported.length > 0 ? imported : node.children[0].text)
@@ -4565,7 +4728,12 @@ const collectStatedFacts = (
   const facts = new FunctionFacts(sig.paramNames, known === null || ownMemory ? 0 : nodeCount)
   facts.callerProven =
     ((sig.sourceName === "slotOutOfRange" || sig.sourceName === "dstTooShort") && isThreadsModule(program)) ||
-    isArraySliceInstance(sig)
+    isArraySliceInstance(sig) ||
+    isAtomicArrayMethod(sig) ||
+    isWindowGuard(sig) ||
+    isFaultGuard(sig)
+  const forwardGuard = sig.windowGuard !== null ? sig.windowGuard : sig.faultGuard
+  facts.forwardGuard = forwardGuard === null ? "" : forwardGuard.name
   facts.freshThis = sig.role === ROLE_CONSTRUCTOR
   facts.returnDeref = structSize(program, table, opts, sig.returnType)
   facts.returnAlign = pointerAlign(program, table, sig.returnType)
@@ -4633,7 +4801,9 @@ const collectStatedFacts = (
     applyStance(facts, markAtomic(facts))
     if (isAtomicArrayMethod(sig)) {
       // The element's index is checked as `a[i]`'s is, and an index out of
-      // range stops the program there.
+      // range stops the program there. The check is listed here, where its
+      // IR is, and again at each call, proven there as its callers prove it
+      // (`noteCall`, #2206): `callerProven` keeps a caller from inheriting it.
       facts.willReturn = false
       facts.callees.add("nish_panic_index")
       if (opts.recordsPanics()) {
@@ -7635,13 +7805,13 @@ export const paramAttributes = (
   name: string,
   type: i32,
   f: FunctionFacts,
-  privateAbi: boolean
+  abi: i32
 ): string[] => {
   const attrs: string[] = []
-  // `noundef` on everything except a by-value `Result` under the private ABI
-  // (WP15 §7b), whose dead arm's slot is deliberately `undef` — and `noundef`
-  // on an aggregate is about every element of it, not just the live one.
-  if (!privateAbi || !table.resultByValue(type)) {
+  // `noundef` on everything except a `Result` travelling as its arms (WP15
+  // §7b), whose dead arm's slot is deliberately `undef` — and `noundef` on an
+  // aggregate is about every element of it, not just the live one.
+  if (!table.travelsAsArms(type, abi)) {
     attrs.push("noundef")
   }
   // See the header comment: every pointer fact here is proved by `collectFacts`
@@ -7696,10 +7866,10 @@ export const paramAttributes = (
     }
     return attrs
   }
-  if (kind === K_RESULT && table.resultByValue(type)) {
-    // WP17: a small `Result` arrives packed in an `i64`, so none of the
-    // pointer facts are about it; `noundef` alone, as for any scalar — or
-    // nothing at all under the private ABI, as above.
+  if (kind === K_RESULT && table.passesResultByValue(type, abi)) {
+    // WP17: a small `Result` arrives packed in an `i64`, and an all-scalar one
+    // as its arms, so none of the pointer facts are about it; `noundef` alone,
+    // as for any scalar — or nothing at all for the arms, as above.
     return attrs
   }
   if (kind === K_RESULT) {
@@ -7740,16 +7910,10 @@ export const paramAttributes = (
 
 /**
  * `deref` is the struct size for struct-returning functions, 0 otherwise;
- * `privateAbi` is whether this function answers a by-value `Result` as the
- * arms rather than the word (WP15 §7b).
+ * `abi` is the function's `ABI_*` kind, which decides whether a `Result` comes
+ * back as the word, as its arms (WP15 §7b) or as a pointer.
  */
-export const returnAttributes = (
-  table: TypeTable,
-  type: i32,
-  deref: i32,
-  privateAbi: boolean,
-  align: i32
-): string[] => {
+export const returnAttributes = (table: TypeTable, type: i32, deref: i32, abi: i32, align: i32): string[] => {
   const attrs: string[] = []
   const kind = table.kindOf(type)
   if (type === T_VOID) {
@@ -7758,7 +7922,7 @@ export const returnAttributes = (
   // The private ABI's arms are the one shape in the language that is not
   // fully defined: the arm that is not live is `undef` by construction, so
   // they carry no `noundef` at all (WP15 §7b).
-  if (privateAbi && table.resultByValue(type)) {
+  if (table.travelsAsArms(type, abi)) {
     return attrs
   }
   attrs.push("noundef")
@@ -7777,7 +7941,7 @@ export const returnAttributes = (
     attrs.push(`dereferenceable(${ARRAY_HEADER_BYTES})`)
     return attrs
   }
-  if (kind === K_RESULT && table.resultByValue(type)) {
+  if (kind === K_RESULT && table.passesResultByValue(type, abi)) {
     // WP17: a small `Result` comes back packed in an `i64`, so none of the
     // pointer facts are about it; the word is always fully defined, because
     // the dead arm is discarded by a `select` before it is shifted in.

@@ -1,0 +1,634 @@
+{
+  "version": "0.51.0",
+  "date": "2026-11-29",
+  "tag": "v0.51.0",
+  "range": {
+    "from": "v0.50.0",
+    "to": "25ce128f6"
+  },
+  "entries": [
+    {
+      "id": "pin-the-webtransport-h3-invalid-guard-and-fix",
+      "type": "fix",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "pin the WebTransport H3_INVALID guard and fix http3 record counts",
+      "body": "* fix(runtime): pin the WebTransport H3_INVALID guard and fix http3 record counts\n\nnet_webtransport_write_window calls WebTransport.write on a stream the\nsession does not hold, so a window outside its buffer answers H3_INVALID\nfrom the WebTransport layer and the case fails once the guard is removed.\nHttp3Connection.readHeader's never-taken window guard now fails the\nconnection, as controlFrame's does, instead of returning a zero header.\nThe HTTP/3 record counts the slice and window sites the code has.\n\nTests: tests/link/net_webtransport_write_window\n\n* docs(runtime): name only the HTTP/3 server's sends in the panic-site count",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "9b6da51"
+      ],
+      "pr": 2457,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-28"
+    },
+    {
+      "id": "json-value-bulk-regrowth-with-one-new-array",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "json-value bulk regrowth with one new Array, and the std/ audit for push-loop copies",
+      "body": "jsonValueRoom and jsonValueRoomI32 now grow their buffer with one new Array and a guarded bulk set, replacing the per-element push loop that #2103 introduced. On the reported repro, parse cost drops below the 0.44.0 seed in both text and ranged modes. The std/ audit rewrote every other push-loop copy and fill to a guarded new Array plus a bulk copy, or recorded why it was left alone. The new lengths are proven non-negative rather than guarded by untested early returns. No panic site is added, and bench/instructions.json does not rise.\n\nVerified: pr-adversary 3 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "6c7da24"
+      ],
+      "pr": 2449,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-28"
+    },
+    {
+      "id": "declare-the-nish-cmp-moves-of-the-webtransport",
+      "type": "test",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "declare the nish-cmp moves of the WebTransport H3_INVALID guard",
+      "body": "Declares the 10 nish-cmp pairs the WebTransport H3_INVALID guard moved against seed 0.50.0 (http3.ll in http-app, net_http_app, net_http_server_ws and net_tls_rsa_server), and drops the S8 relay declarations the 0.50.0 seed already ships.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "8d3de63"
+      ],
+      "pr": 2461,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-28"
+    },
+    {
+      "id": "pin-caller-proof-exclusions-for-function-values-2459",
+      "type": "test",
+      "scope": "checker",
+      "breaking": false,
+      "title": "pin caller-proof exclusions for function values",
+      "body": "Pins the caller-contract cases the prover does not discharge for a function held as a value, with tests/link negatives and tests/cases positives, and aligns the NL2457 wording in src/panics.ts with docs/guide/errors.md.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "b119d81"
+      ],
+      "pr": 2459,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-28"
+    },
+    {
+      "id": "break-web-builds-without-allow-panics-2424",
+      "type": "fix",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "break-web builds without --allow-panics",
+      "body": "examples/break-web now builds under the no-panic default: its framebuffer keeps its fields private behind a Result factory, and the raster and random paths it reaches prove their indices or answer a Result, so the --allow-panics opt-out is gone.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "e227541"
+      ],
+      "pr": 2424,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-28"
+    },
+    {
+      "id": "counted-std-rows-that-grow-from-empty-after",
+      "type": "test",
+      "scope": "self",
+      "breaking": false,
+      "title": "counted std rows that grow from empty after one new Array, and a check that every std module is counted",
+      "body": "This adds six counted programs to the instruction gate. Each one grows a std structure from empty, so the bulk regrowth that #2449 rewrote with one new Array is now measured: std-json-value-parse, -reuse and -read, std-yaml-json-load, std-regex and std-text. Their baselines are CI's valgrind-3.26.0 counts.\n\nThe 19 existing rows that CI measured below their stored count are lowered to it. A new check compiles every counted program with its counted run's flags and fails when a scanned std module is reached by none of them and is missing from bench/instructions-exempt.txt. That file lists 42 modules, each with its reason.\n\nTests: tests/run.js instruction-coverage, instructions\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "21757b3"
+      ],
+      "pr": 2462,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-28"
+    },
+    {
+      "id": "http-app-builds-without-allow-panics-2460",
+      "type": "fix",
+      "scope": "interop",
+      "breaking": false,
+      "title": "http-app builds without --allow-panics",
+      "body": "examples/http-app now builds under the no-panic default. The gzip reader checks its trailer through Crc32.ofRange and inflates through deflate's window-tested paths. Those paths answer an error code for a window outside the input, where the old reads panicked. The --allow-panics opt-out is gone, and the gzip instruction baseline is raised to cover the added checks.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "1537abd"
+      ],
+      "pr": 2460,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-28"
+    },
+    {
+      "id": "add-crypto-trygetrandomvalues-an-entropy-builtin-that-answers",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "add crypto.tryGetRandomValues, an entropy builtin that answers instead of exiting",
+      "body": "crypto.tryGetRandomValues(bytes) fills bytes from the OS entropy source like\ncrypto.getRandomValues, but answers false when the source fails instead of\nexiting, so a program built under the no-panic default can turn the failure\ninto a Result. It is refused on wasm32, like its twin.",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "tests/cases/os_random_try",
+        "tests/link/deny_panics_entropy",
+        "tests/link/deny_panics_entropy_try"
+      ],
+      "commits": [
+        "8aeba6a"
+      ],
+      "pr": 2463,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-28"
+    },
+    {
+      "id": "prove-relay-s-http-3-and-webtransport-panic",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "prove relay's HTTP/3 and WebTransport panic sites or return a Result, and draw HTTP/3 and WebTransport entropy with crypto.tryGetRandomValues",
+      "body": "Stage S8b of examples-strict.\n\nhttp3-server.ts and webtransport.ts now prove their send-window and setup sites, or answer them through the new openHttp3Server and openWebTransport Results. listenHttp3 routes through openHttp3Server, and timeouts are checked at server start again. Entropy is drawn with crypto.tryGetRandomValues: a failed draw drops the Initial and counts it as starved, and the WebTransport room refuses the stream. hpack.ts is unchanged.\n\nPart of #2385",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "9fb2b36"
+      ],
+      "pr": 2464,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-28"
+    },
+    {
+      "id": "add-wp94-the-move-from-llvm-18-to",
+      "type": "docs",
+      "scope": "plan",
+      "breaking": false,
+      "title": "add WP94, the move from LLVM 18 to LLVM 21",
+      "body": "The plan for moving CI, the Dockerfiles and the install story from LLVM 18\nto LLVM 21, the default on Ubuntu 26.04 LTS. The work is four stages:\n- a non-blocking trial lane and a probe of what 21 changes;\n- code fixes that pass under both versions;\n- the switch, with every pinned measurement regenerated;\n- re-measuring the security records that state clang 18 figures.\nAfter the switch, LLVM 18 is best-effort. Filed as #2465 with stages\n#2466 to #2469.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "726065f"
+      ],
+      "pr": 2470,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-28"
+    },
+    {
+      "id": "add-wp95-rewriting-old-code-in-the-newer",
+      "type": "docs",
+      "scope": "plan",
+      "breaking": false,
+      "title": "add WP95, rewriting old code in the newer constructs, never slower",
+      "body": "WP95 rewrites the old idioms in src/, std/, examples/ and bench/ into the\nconstructs that shipped later: `??` and `?.`, for-of, enums for kind families,\ndestructuring, module-scoped private names, array methods, and Map, generics\nand function references in the compiler's own source. Nish-0 now admits any\nconstruct the seed compiles.\n\nThe IR may change. The gate is that no instruction row rises and\nbench/instructions.json gains no raises entry. S0 first builds the gates: an\nold-idiom ratchet, a same-IR report and a self-compile instruction row.\n\nTracked in #2476 (stages #2477-#2486) under the Roadmap issue #1849.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "094eeff"
+      ],
+      "pr": 2487,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-28"
+    },
+    {
+      "id": "std-panics-downstream-s3-json-json-tokenizer-and",
+      "type": "test",
+      "scope": "checker",
+      "breaking": false,
+      "title": "std panics downstream S3 — json, json-tokenizer and json-value",
+      "body": "Pins every json, json-tokenizer and json-value site that vector reaches as proven, with a tests/link case run under --deny-panics. No std/ file changes: each site was already proven on main.\n\nTests: tests/link/json_s3_no_panic\n\nPart of #2471",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "6a409fb"
+      ],
+      "pr": 2472,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-28"
+    },
+    {
+      "id": "take-wp95-s-feature-set-when-work-starts",
+      "type": "docs",
+      "scope": "plan",
+      "breaking": false,
+      "title": "take WP95's feature set when work starts, not when it was planned",
+      "body": "WP95's list of idioms was a snapshot of the language on 2026-11-28. S0 now\nfetches the latest release's seed when it starts and builds the feature table\nfrom CHANGELOG.md, docs/LANGUAGE.md and the plans closed since. A new todo,\ns0-new-features, gives each construct the stages miss either a rule, an S1\npair and a stage of its own, or a recorded reason it replaces nothing. Each\nlater stage checks for constructs released since S0, and S9 checks once more\nbefore the plan closes. Unbuilt work that has shipped by then is in scope.\n\nThe Nish-0 rewrite in S0 now follows the owner's decision that the compiler's\noutput may move, provided the moved programs' rows fall or hold.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "189763b"
+      ],
+      "pr": 2488,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-28"
+    },
+    {
+      "id": "copybytes-and-tofixed-are-caller-contracts-std-panics",
+      "type": "fix",
+      "scope": "checker",
+      "breaking": false,
+      "title": "copyBytes and toFixed are caller contracts (std panics downstream S1)",
+      "body": "copyBytes and toFixed open with a caller contract, so a caller that tests its range (or passes a constant digit count from 0 to 100) proves each call and no longer leaves an unproven site in its --emit-panics report. shiftTextAsciiRange's slice is proven, so asciiUpper and asciiLower leave none either. tryCopyBytes stays as the checked form. slice and sliceFrom move to stage s1b.\n\nTests: tests/link/std_bytes_copy_*, tests/link/std_text_to_fixed_*\nPart of #2471",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "cefa28c"
+      ],
+      "pr": 2474,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-28"
+    },
+    {
+      "id": "std-panics-downstream-s0-an-intentional-panic-the",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "std panics downstream S0 — an intentional panic the default rule allows",
+      "body": "Adds `misuse(message)` from a new builtin module, `nish:panic`: a panic its author meant, for a caller's misuse of an API that a fixed program never reaches. It lowers as `panic` does. The no-panic scope records it as a new site kind, `misuse`, and allows it by default, as it allows `oom` and `unchecked`: `--emit-panics` lists it with `allowed: true`, and it raises no NL2457 at the site and no NL2458 at its callers. The new `--deny-misuse` flag refuses it again. A caller, fault or window contract whose guard ends in `misuse` holds its callers to the guard's test, as one ending in `panic` does. Any package may import `nish:panic`.",
+      "metrics": [],
+      "refs": [
+        "docs/LANGUAGE.md",
+        "docs/guide/language/panic-on-misuse.md"
+      ],
+      "tests": [
+        "tests/cases/misuse_panic",
+        "tests/cases/misuse_denied",
+        "tests/cases/misuse_no_import",
+        "tests/link/misuse_allowed",
+        "tests/link/misuse_denied",
+        "tests/link/misuse_contract",
+        "tests/link/misuse_listed"
+      ],
+      "commits": [
+        "5ce5c14"
+      ],
+      "pr": 2475,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-28"
+    },
+    {
+      "id": "deflatedecompress-answers-deflate-err-window-for-a-window",
+      "type": "feat",
+      "scope": "std",
+      "breaking": true,
+      "breakingNote": "adler32, adler32Range and crc32 return i64 instead of u32, -1 for a window outside their array. Check for -1 before narrowing with toU32.",
+      "title": "deflateDecompress answers DEFLATE_ERR_WINDOW for a window outside its array; deflateCompress answers DEFLATE_ERR_LEVEL and DEFLATE_ERR_WINDOW instead of panicking; adler32 and crc32 answer -1 for a window outside their array",
+      "body": "Direct callers of the deflate and checksum exports no longer hit an unproven std panic: each bad window or level now answers an error value the caller checks.",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "tests/link/compress_compress_window",
+        "tests/link/compress_decompress_window",
+        "tests/link/compress_checksum_window"
+      ],
+      "commits": [
+        "4bb852a"
+      ],
+      "pr": 2473,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-28"
+    },
+    {
+      "id": "std-panics-downstream-s2-cli-args-declarations-and",
+      "type": "fix",
+      "scope": "cli",
+      "breaking": false,
+      "title": "std panics downstream S2 — cli-args declarations and reads",
+      "body": "Every Cli declaration panic and the bad-handle panics in checkFlag and checkArgument are now `misuse` from `nish:panic`, with their messages unchanged. A malformed spec or a foreign handle still stops the program with its message, but a caller of Cli or a ParseResult read no longer reaches an unproven site: the default rule allows a misuse site, and --deny-misuse refuses it. No signature changes; argv errors stay on the ParseResult error path.",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "tests/link/cli_args_misuse_spec",
+        "cli_args_misuse_flag_handle",
+        "cli_args_misuse_argument_handle",
+        "cli_args_misuse_denied"
+      ],
+      "commits": [
+        "d137258"
+      ],
+      "pr": 2491,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-28"
+    },
+    {
+      "id": "relay-s-quic-http-3-and-p-256",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "relay's QUIC, HTTP/3 and P-256 std sites stop panicking",
+      "body": "* fix(runtime): wip: guard std/net sites relay reaches with window and fault contracts\n\n* fix(runtime): refuse bad HTTP/3 configurations, listener windows and p256 sign windows without a panic\n\nAn Http3Connection whose configuration breaks a cap is failed from the start\nwith H3_INTERNAL_ERROR and names the rule in fault; QuicListener.handleWindow\ndrops a window outside its datagram; p256SignSha256Into answers false for a\nwindow outside its array; QpackDecoder takes a negative limit as 0. The\nsecurity records and std/README.md say so.\n\nTests: tests/link/net_http3_bad_*, net_webtransport_bad_sessions, _bad_datagrams, _bad_datagrams_off, net_quic_listener_bad_window, crypto_p256_sign_into_*, net_qpack_bad_limit\n\n* fix(runtime): drop p256's redundant message-window test and pin the listener window guard\n\np256SignSha256Into tests only its signature window: p256ShaInto already\nrefuses a message window outside its array before any nonce is derived.\nnet_quic_listener_bad_window gains a window one byte past a 1,200-byte\nunknown-version datagram, which the listener answers with version\nnegotiation if its window test is removed.\n\nTests: tests/link/net_quic_listener_bad_window, tests/link/crypto_p256_sign_into_message_window\n\n* fix(runtime): keep hpack's window guard free of an arena scope\n\nThe hpack window guard now panics with its caller's constant message, so a\nwindow inside its buffer allocates nothing and the guard costs no arena\nscope where it inlines; http3's QPACK calls name their zero offset as an\ni32 local so they compile under --number-mode f64.\n\n* test(runtime): move the HTTP/3 slot size by Http3Connection's fault field\n\nAn Http3Connection keeps `fault`, the rule a configuration breaks, where its\nconstructor panicked, so a built slot takes 8 bytes more: 111,496.\n\nTests: net_http3_server\n\n* test(runtime): declare relay's QUIC, HTTP/3 and P-256 std sites stop panicking in nish-cmp\n\nThe modules examples-strict S8c edits (qpack, quic-stream, quic, quic-listener,\nhttp3, hpack and p256) and the QUIC client program that calls\nQuicStreams.share write different IR, so each gets a file-wide nish-cmp\ndeclaration under the stage's changelog words.\n\n* test(runtime): pin QuicStreams.share's refusal and record S8c's untested arms\n\nQuicStreams.share answering false for pools of another buffer size is now\nreached by net_quic_stream's pool checks. The HTTP/3 and QUIC records name\nthe arms no test reaches (the ring copies, the frame-read and QPACK window\nguards), and H3-12 records that openHttp3Server does not run the\nconfiguration rules each connection now names in `fault`.\n\nTests: tests/link/net_quic_stream\n\n* test(runtime): regenerate std-panics after syncing main\n\n* fix(runtime): refuse a negative QPACK field-section limit and write no partial field\n\nQpackDecoder keeps a negative maxFieldSectionSize and every decode under it\nanswers QPACK_DECOMPRESSION_FAILED with the new QPACK_REASON_LIMIT, where it\nwas taken as 0. QpackEncoder reads every string's length and checks both\nwindows before the first byte of a field line, so a bad window writes no part\nof the field; hpack gains hpackHuffmanAppend, the encode loop without its\nwindow check. net_http3_bad_body_chunk now asserts the error code, the QUIC\nclose and the failure after restart.\n\nTests: tests/link/net_qpack_bad_limit, tests/link/net_http3_bad_body_chunk\n\n* chore(runtime): format QpackEncoder.encodeLine\n\n* test(self): regenerate checked goldens after QpackEncoder format\n\n* test(self): declare net_qpack_bad_limit's exit flip in nish-cmp",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "b5533a2"
+      ],
+      "pr": 2490,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-28"
+    },
+    {
+      "id": "http-get-json-s-crypto-and-tls-sites",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "http-get-json's crypto and TLS sites are proved or return a Result",
+      "body": "* fix(runtime): prove aes's state indices and encode a proxy credential without a panic\n\nWIP for examples-strict S7b: the bitsliced helpers and ghashMultiply test\ntheir arrays' lengths, aesGcmSeal's sealed length is proved, and fetch's\nProxy-Authorization value answers null for a credential too long to encode.\n\nPart of #2385\n\n* fix(runtime): HKDF-Expand-Label and the TLS schedule's held forms answer false for an argument out of range\n\nhkdfExpandLabelInto, hkdfExpandLabelSha256Held, hkdfExpandLabelSha384Held and\nhkdfExpandLabelHeldInto, and the TLS schedule's *Into and *Held steps, return\na boolean (tlsFinishedVerifyDataHeld and tlsHeldWindow a nullable array)\ninstead of panicking on a hash length, output length, label, context or\nwindow out of range, so a --deny-panics client reaches no panic through\nthem. TlsClient answers internal_error on a refusal. The panic tests become\ntests of the refusal, with the destination left untouched.\n\nTests: tests/link/crypto_hkdf_scratch_label_*, crypto_hkdf_held_*, crypto_tls_held_*\n\n* fix(runtime): http-get-json's hash, HMAC, PKI, buffer-pool and HTTP/1 feed sites return a result\n\nSHA-256, SHA-512 and HMAC update after the digest answers false instead of\npanicking, and the scratch HMAC classes report a window outside their buffer\nthe same way. pkiRootsSkip saturates at PKI_ROOTS_MAX_SKIPPED. BufferPool's\nconstructor no longer panics: a pool with a negative size or a ceiling at or\nbelow 0 lends none, and the new tryTake answers null where take panics, which\nthe TLS record layer turns into an internal-error alert. Http1ResponseParser\nrefuses a feed window outside its buffer with the new HTTP1_E_WINDOW (19).\n\nTests: tests/link/net_buffer_pool_try_take, tests/link/net_tls_record_pool_spent, tests/link/crypto_pki_roots_skipped_cap, tests/link/net_http1_client_feed_window*\n\n* test(runtime): the std-panics ratchet takes an empty residual list\n\nClearing std/crypto/aes.ts leaves no module with a residual entry, so the\nresidual comparison's self-checks build their entries from the counted sites\nof one module instead of the first listed entry, and an empty list passes.\n\n* docs(runtime): the security records name the sites S7b clears and the arms no check reaches\n\nThe AEAD, PKI, HMAC/SHA, TLS, fetch and HTTP/1 client records state what the stage changed. The proxy's credential error now also covers a pair too long to encode.\n\n* perf(runtime): aesLoad64 reads a whole block without a per-byte test\n\nGHASH loads every full block through aesLoad64; a block that lies wholly\ninside the data and below the end now takes eight loads and no per-byte\nwindow test, which offsets the cost of the AES state-length guards.\nThe length guards in aes.ts compare q.length directly, without toI32.\n\n* fix(runtime): the HMAC scratches mark a refused key on the outer hasher\n\nHmacSha256Scratch and HmacSha384Scratch kept a ready flag so that\nfinishInto writes no tag after a refused begin. The flag padded each\nscratch by eight bytes and grew every Http3Server slot by 16. The outer\nhasher's finished flag now carries the same state: a fresh scratch, a\nrefused key window, a wipe and a taken tag all leave it set, and\nfinishInto answers false until a begin keys the hashers again.\n\nTests: tests/link/crypto_hmac_scratch_key_window\n\n* chore(self): regenerate the reference pages and checked goldens for the crypto and TLS sites\n\nThe library reference and the checked goldens move with the std/ signatures\nthis stage changed; both are rewritten by their generators.\n\n* test(runtime): declare the nish-cmp moves of http-get-json's crypto and TLS sites\n\nThe link cases that read the new boolean and nullable answers, or name\nPKI_ROOTS_MAX_SKIPPED, HTTP1_E_WINDOW or BufferPool.tryTake, compile only\nagainst this release's std/, and the modules that call the changed hash,\nHKDF, HMAC, AES and buffer-pool code move their IR.\n\n* fix(runtime): the TLS record layer answers false when a key schedule step refuses\n\ninstall, advance and their held forms no longer drop the boolean that\ntlsTrafficKeysInto and HKDF-Expand-Label now answer: a refused step leaves\nthe direction cleared through the one install it already makes, so the\npinned wipe counts do not move.\n\n* fix(runtime): base64Encode and the async fetch's socket windows are proved\n\nbase64Encode sizes its array from a length it tests and ends its string at\nthe array's length, so neither the allocation nor the slice can panic. The\nasync client's netRead and netWrite calls test their window against the\nbuffer before each call and again after every await, as the sync client\ndoes; a window outside its buffer answers HTTP_E_IO.\n\n* test(runtime): keep BufferPool.take's leak panic and recount std's panic sites\n\n* test(runtime): regenerate goldens and declare the nish-cmp moves of the base64 and fetch proofs\n\n* fix(runtime): keep the panicking hash forms and add handled try twins on the TLS client path\n\nSha256, Sha384/512, the HMAC and HKDF helpers and the TLS transcript keep\ntheir void forms, which still panic on a bad window for every other caller.\nBoolean try twins carry the failure on http-get-json's path, where each\nfalse reaches an alert or a failure return.\n\n* fix(runtime): keep aes's pinned length tests in the ct_asm copies' form\n\n* fix(runtime): absorb whole arrays past the window tests where the hasher is the caller's own\n\nThe HMAC pads, key hashing and tags, the HKDF expansion, the sha512 and\nsha384 one-shots and Ed25519's challenge each hash whole arrays into a\nhasher they made and have not digested. They now call an internal\nabsorbWhole that has no window or finished test to fail, so the panicking\nupdate forms stay as they were for every other caller and no boolean is\ndropped.\n\n* fix(runtime): keep the old panicking forms' bodies beside their try twins\n\nThe void hkdf, hmac, sha256, sha512 and schedule forms keep main's bodies, so a\nbad window still panics at the inner hasher's counted site and no module gains\na panic site; the try forms stay on http-get-json's path. Adds\nlink/crypto_aes_short for the aes early returns.\n\n* fix(runtime): keep the HMAC digest-twice panic in the outer hasher, and answer a bad feed window first\n\nThe HMAC's second digest panics in its outer hasher's update again, as on\nmain, and the records and link cases say so. http1-client-codec's feed\nanswers HTTP1_E_WINDOW for a bad window before its state checks. The wipe\ncounts follow the try twins.\n\n* docs(guide): drop the --allow-panics opt-outs the TLS and codec snippets no longer need\n\nThe TLS client, record, certificate, codec and nish:secret snippets build\nstrict now; the fetch and OIDC snippets name the dns-config.ts site they\nstill reach. break-web is regenerated.\n\n* test(self): regenerate the std-panics baseline, reference and goldens after the main sync, and declare the try cases' nish-cmp moves\n\nThe merge of main lowered the std-panics total to 586. The B1 rework moved the\nboolean forms into the *_try link cases, so their exit declarations follow them.\n\n* test(self): keep the nish-cmp exit declarations of the sha256 wrap and sha512 try cases\n\n* fix(runtime): leave Ed25519's challenge hash on the update form\n\nstd/crypto/ed25519.ts is outside this stage's files and no signature change\nforced its edit, so its challenge hash goes back to main's update calls. The\ngoldens move back with it.\n\n* test(self): regenerate the std-panics baseline and break-web after the main sync\n\nMain took Inflater.decompress off the kept list; the merged baseline keeps that\nand this branch's crypto and TLS counts, for a total of 585.\n\n* test(self): lower the std-panics baseline after the main sync\n\nMain's cli-args declarations leave the kept list; the merged total is 571.\n\n* test(self): lower three instruction baselines and keep the pki guide opt-out\n\nstd-net-tls-record (-2.3%) and crypto-aes128gcm-seal (-4.7%) run faster\non this branch, while main counts both at their baselines; the\nstd-compress-inflate drop (-1.1%) reads the same on main, so it is not\nthis branch's. The three counts are CI's figures at 7a8009233.\n\nThe tls-certificates.md snippet keeps main's --allow-panics: built with\nmain's std it reaches std/crypto/sha512.ts:380 (through ed25519Challenge's\nSha512.update) and std/crypto/pki-roots.ts:114. The branch clears the\npki-roots site, so the reason now names only the sha512 reach.\n\n* perf(runtime): absorb an HMAC-SHA-256 tag's inner digest by window\n\nHmacSha256's unchecked tagInto absorbed the inner digest with the outer\nhasher's absorbWhole. That gave sha256Absorb's whole-array path a caller\non hmacSha256's route, and LTO lost the block offset's range in\nsha256Compress, so the panicking update loop kept a guard main's does\nnot (crypto-sha256 +0.106% on CI, past the 0.1% tolerance). tagInto now\nabsorbs through Sha256.absorbWindow, update's windowed absorb past its\nfinished test, which keeps the panic-free route and main's codegen. The\nregression is removed, not recorded: no raises entry.\n\nThe panicking update is unchanged. crypto-hkdf-sha256 and\nstd-net-http2-frame take CI's counts at 73c416345 (both ran below).\n\nMeasured: crypto-sha256 124,050,860 against 123,979,154 (+0.058%, was\n+0.106%); crypto-hkdf-sha256 274,009,825 locally, from 274,297,825 at\n73c416345 (-0.105%). Local valgrind is 3.22, CI's 3.26: node tests/run.js\ninstructions here also flags Storage, chacha20poly1305-seal, tls13 and\njwt-verify, at the same counts the unchanged 73c416345 gives locally.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "fb7d146"
+      ],
+      "pr": 2489,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-28"
+    },
+    {
+      "id": "list-an-array-slice-s-range-check-as",
+      "type": "fix",
+      "scope": "checker",
+      "breaking": false,
+      "title": "list an array slice's range check as its callers' and hold a caller contract at each proven call",
+      "body": "The range check of `slice` and `sliceFrom` is now a caller contract. `--emit-panics` lists it at the call, so a caller whose range is tested or proved sees no unproven `std/array.ts` site. An unproven range is still refused under `--deny-panics`.\n\nA caller contract is now held call by call. One unproven `copyBytes` call elsewhere, such as the untested calls in `nish/compress/gzip`, no longer takes the contract away from every proven call. Some contracts stay all or nothing: one with an unnamed use, a host-called root export, a forwarder or a forward's target, a contract given as a function argument, and a function taken as a value.\n\nTests: tests/link/std_array_slice_{proven,unproven,from_unproven}, tests/link/std_bytes_copy_held_{mixed,gzip,value,forward,ref,ref_field}\nVerified: pr-adversary 3 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "2832819"
+      ],
+      "pr": 2492,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-28"
+    },
+    {
+      "id": "add-wp96-and-move-the-std-panic-plans",
+      "type": "docs",
+      "scope": "plans",
+      "breaking": false,
+      "title": "add WP96 and move the std panic plans to compile error first, then Result",
+      "body": "* docs(plans): add WP80 S9 (http-app residual) and S10 (window forwarding), narrow S7\n\nS8 (#2370) freed file-server and prefork-server. S9 frees http-app from the\nthree sites it still reaches. S10 extends the window contract so a free\nfunction, an arrow const or a fixed-width literal length forwards it. S7 is\nnarrowed to std/bytes's fixed-width getters and setters and the byte-order\nguide snippet, built after S10. merge-patch keeps its opt-out.\n\nRefs: #2128, #2398, #2399, #2356\n\n* docs(plans): add WP96, a broken std contract is a compile error\n\nThe compiler work the std panic-free policy needs first: caller contracts\nthat compare against a constant, a compile-time evaluator for a fault\nguard's check on a literal argument, the std ratchet counting a contract's\npanic as the caller's obligation, and an always-on error for a call that\nprovably breaks a contract. Filed as #2499 with stages #2500 to #2503,\nfirst on the roadmap.\n\n* docs(plans): move the std panic plans to compile error first, then Result\n\nThe WP80 to WP87 plans drop kept and misuse panics for one order: a compile error where the compiler can know, then a Result, then a proof. WP80 S9 and S11 are re-sorted under it and each module's kept functions take a tier, with a typed route handle and a typed flag handle replacing the two cases once kept as misuse. The compiler work, constant-bound contracts and compile-time config checks, is WP96.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "d8b0508"
+      ],
+      "pr": 2504,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-29"
+    },
+    {
+      "id": "say-that-only-a-rise-fails-the-instructions",
+      "type": "docs",
+      "scope": "self",
+      "breaking": false,
+      "title": "say that only a rise fails the instructions check",
+      "body": "* chore: plan examples-strict, every example built without --allow-panics\n\nTen stages: two prover fixes (#2316, #2296), then each opted-out example\nand the std sites it reaches, then a guard against a new opt-out.\n\n* chore: split examples-strict S4, add S4b for term-probe and Framebuffer\n\n* chore: widen examples-strict S1 and S8 Owns after review\n\n* docs(plan): split examples-strict S7 into S7 and S7b; add S8b\n\n* docs(plan): add examples-strict S7e entropy builtin; split S7b into S7b and S7c\n\n* docs(plan): examples-strict worker briefs for S7e, S7b and S8b\n\n* docs(plan): examples-strict S8c stage and worker briefs for S8c and S9\n\nS9 splits: relay's own code stays S9; the std sites relay still reaches after #2464, in files no other open stage owns, become S8c. Both run beside S7b, and S9 opens its PR once S8c and S7b merge.\n\n* docs(self): examples-strict run report\n\nWhat merged, the acceptance verdicts and the escalated stages, beside the run's plan.\n\n* docs(self): say that only a rise fails the instructions check\n\nCLAUDE.md now states what bench/run.mjs --instructions --check does: a row\nthat rises past its tolerance fails, a fall only prints a note, and a raise\ngoes through --raise and --why, which record a raises entry that\nscripts/instruction-raises.mjs requires.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "631ac3a"
+      ],
+      "pr": 2506,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-29"
+    },
+    {
+      "id": "sha256-update-and-base64encode-stop-panicking-2498",
+      "type": "fix",
+      "scope": "runtime",
+      "breaking": true,
+      "title": "Sha256.update and base64Encode stop panicking",
+      "body": "Sha256.update and updateAll answer false, absorbing nothing, for a window outside the array or after the digest; a second Sha256 digest writes the same digest again. HmacSha256.update, HmacSha256Scratch.update and HmacSha256.digestInto answer a boolean, and a second HmacSha256.digest answers an empty array. base64EncodedLength and base64EncodeInto answer -1 where they panicked, and base64Encode answers string | null, null for an array longer than 1,610,612,733 bytes. The TLS transcript records a refused window and a HelloRetryRequest restart keeps that refusal, so handleFinished answers an internal-error alert. HmacSha384 and HmacSha512 still panic (follow-up #2493).",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "tests/link/net_tls_transcript_refused",
+        "tests/link/crypto_hmac_sha256_digest_into_*",
+        "tests/link/std_base64_if_fits"
+      ],
+      "commits": [
+        "d2d393d"
+      ],
+      "pr": 2498,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-29"
+    },
+    {
+      "id": "a-downstream-program-s-emit-panics-report-holds",
+      "type": "test",
+      "scope": "self",
+      "breaking": false,
+      "title": "a downstream program's --emit-panics report holds no unproven std site",
+      "body": "A new tests/run.js section, downstream-report, builds one program the way a\ndownstream user would. It imports std/cli-args, json, text, bytes, array and\ncrypto/sha256 as the vector example does, and calls adler32, adler32Range,\ncrc32, hkdfExtractSha256, hkdfExpandSha256, base64Encode, deflateCompress and\ndeflateDecompress directly. The build runs under the default panic rule with\n--emit-panics, and the program must exit 0 with no NL2458.\n\n--emit-panics lists every function of every compiled module, reached or not,\nso on main the report still holds 90 unproven std sites. None of them is in a\nfunction the program reaches. tests/downstream-report/known.json pins those 90\nas a ratchet, and each entry names its owner: #2493 (hkdf, hmac, sha512: 69),\nthe next stage (the deflate window panics: 6), or unowned with a reason (json\nprover gaps: 15). The check fails on a new site, on a fixed site still listed,\non a duplicate key and on an invalid owner, and names the entry in each case.\nThe `allowed` exemption is one predicate line, which the next stage drops.\n\nRefs #2471",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "d92cb81"
+      ],
+      "pr": 2510,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-29"
+    },
+    {
+      "id": "caller-contracts-compare-against-a-constant-2508",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "caller contracts compare against a constant",
+      "body": "A caller-contract guard (`if (…) { panic(…) }` leading a function) may now\ncompare an `i32` parameter with a constant: a decimal literal up to\n2147483647, `toI32` of one, or a folded `i32` module `const`, with `<`, `>`,\n`<=`, `>=`, `===` or `!==`, either side first. Each call carries the\ncomparison to its caller, and the panic is proven away once every call's\narguments make it false; a call nothing proves is still refused (NL2457).\nA module const passed where a contract needs a non-negative value now proves\nit too, which proves the TLS transport's read window and the deflate level\nchecks its callers inline: std's kept panics fall from 577 to 573.\n\nPart of #2499\nFixes #2500\n\nRefs: docs/LANGUAGE.md (the `contract` rule), docs/guide/language/errors.md\nTests: tests/link/caller_contract_const_{proven,eq,module,unproven,boundary,shadowed}\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "0f656df"
+      ],
+      "pr": 2508,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-29"
+    },
+    {
+      "id": "run-a-fault-guard-s-check-at-compile",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "run a fault guard's check at compile time on a literal",
+      "body": "A call whose fault guard's check function `F` is reached with literal\narguments is now proven when the compiler evaluates `F` on them and it\nanswers `\"\"`. The evaluator in `src/fault-eval.ts` runs a bounded subset\nof Nish: integer arithmetic that refuses to wrap, strings with `.length`\nand `.charCodeAt`, and free functions that forward a fault guard. It gives\nup and answers unknown on anything outside that subset, on a mutable object\n`const`, or past its step and string-size budget. Unknown is never a proof,\nso such a call stays unproven, as before. Route arity is proven this way,\nso `\"/users/:id\"` no longer keeps a panic site.\n\nPart of #2499\nFixes #2501\n\nRefs: docs/LANGUAGE.md (the `fault` rule), docs/guide/language/errors.md\nTests: tests/link/fault_contract_literal_*, tests/link/fault_contract_route_arity\nVerified: pr-adversary 3 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "9294dc6"
+      ],
+      "pr": 2509,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-29"
+    },
+    {
+      "id": "cli-args-and-deflate-answer-a-result-where",
+      "type": "fix",
+      "scope": "runtime",
+      "breaking": true,
+      "title": "cli-args and deflate answer a Result where they panicked",
+      "body": "std/cli-args.ts no longer panics on a declaration mistake. A malformed\nspec string, a reused id or a misplaced call keeps the first mistake on\nthe Cli (declarationError()), a handle-returning call answers the new\nNO_HANDLE (-1), and parse answers PARSE_ERROR with exit code 2 and the\nkept mistake as its message, so finish prints it and exits 2. A read\nthrough a foreign flag or argument handle answers unset. No public\nsignature changes; the break is the behaviour: a program that relied on\nthe panic now exits 2.\n\nstd/compress/deflate.ts drops its last window panics: Deflater.compress,\nFixedDeflater.compress and Inflater.inflate answer DEFLATE_ERR_WINDOW,\nthe code deflateCompress and decompressRange already answer, and write\nor read nothing. Part of the 0.51.0 std-panics-downstream work, following\nthe panic policy of #2128: a compile error first, then a Result, and std\nkeeps no misuse.",
+      "metrics": [],
+      "refs": [
+        "#2471"
+      ],
+      "tests": [
+        "tests/link/cli_args_mistake_sites",
+        "tests/link/compress_stream_window"
+      ],
+      "commits": [
+        "15c1580"
+      ],
+      "pr": 2511,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-29"
+    },
+    {
+      "id": "std-panics-lists-a-contract-s-own-panic",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "std-panics lists a contract's own panic as the caller's obligation, not as kept",
+      "body": "`--emit-panics` now marks a guard's own unproven `panic` with `\"obligation\": true`. A guard here is the leading check of a caller contract, or the branch of a window or fault guard. Every Nish call into such a guard is already a `contract`, `window` or `fault` site that its caller must prove, so that panic is the caller's obligation, not a site the standard library keeps.\n\n`tests/std-panics.json` gains an `obligations` map, by module and function. Its sites are counted there and no longer in `modules`, `kept` or `explicit`. The map is compared exactly, so a contract added or removed shows up in the diff and needs `--update-std-panics`, which now also drops a `kept` entry whose function has no counted panic left. Against main at 15c1580 the sweep finds 61 obligation sites and 163 kept entries. `docs/LANGUAGE.md` (\"Panics the standard library keeps\", and the `--emit-panics` key list) describes the key and the map.\n\nTests: the std-panics section (a planted module holding a caller contract, a window guard and a plain panic; the exact obligations comparison both ways; the update's pruning), tests/link/*/expected.panics\n\nPart of #2499\nFixes #2502\n\nVerified: pr-adversary 1 round, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "8fa9eee"
+      ],
+      "pr": 2507,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-29"
+    },
+    {
+      "id": "name-expected-panics-and-tests-run-js-pins",
+      "type": "docs",
+      "scope": "self",
+      "breaking": false,
+      "title": "name expected.panics and tests/run.js pins among std line moves",
+      "body": "An edit that adds or removes lines in a std/*.ts file also moves the\nlayout and panic-message pins in tests/run.js and the line and column of\nevery std site in tests/link/*/expected.panics, whose sites name the file\nas \"module\":\"std/<file>.ts\" rather than std/<file>.ts:LINE:COL. CLAUDE.md\nnow names both, the grep that finds them, and the flag that regenerates\nexpected.panics.\n\nRefs #2471",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "7d55676"
+      ],
+      "pr": 2516,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-29"
+    },
+    {
+      "id": "sha-512-384-and-hmac-answer-false-where",
+      "type": "fix",
+      "scope": "runtime",
+      "breaking": true,
+      "breakingNote": "`Sha512.update`, `Sha384.update`, `HmacSha384.update`, `HmacSha512.update`, the scratch classes' `begin`, `update` and `finishInto`, and `hmacKeyedInto` now return `boolean` instead of `void`. `HMAC_SHA256`, `HMAC_SHA384` and `HMAC_SHA512` are removed in favour of `HmacHash`.",
+      "title": "SHA-512/384 and HMAC answer false where they panicked, and the HMAC hash is an enum",
+      "body": "`Sha512`, `Sha384`, `HmacSha384`, `HmacSha512` and the HMAC scratch classes now answer `false`, absorbing nothing, where they panicked: on a window outside its array and on an `update` after `digest`. A second HMAC `digest` answers an empty tag. `hmacKeyedInto` answers `false` for a wiped key or a window outside its array, and `hmacKeyedVerify` answers `false` for a bad message window. This follows SHA-256's precedent: the `try*` methods stay as aliases of the same answer.\n\nThe HMAC hash selector is now `enum HmacHash { Sha256, Sha384, Sha512 }`. It replaces the `HMAC_SHA256`, `HMAC_SHA384` and `HMAC_SHA512` `i32` constants, so an unknown hash is a compile error instead of a runtime panic. `HmacKey.hash` and `new HmacKey(hash, key)` take the enum.\n\nThe std callers in jwt, ed25519, the TLS key schedule and QUIC check the answers. `std/crypto/sha512.ts` and `std/crypto/hmac.ts` leave the downstream panic report; `std/crypto/hkdf.ts` follows in the next stage.",
+      "metrics": [],
+      "refs": [
+        "#2493"
+      ],
+      "tests": [
+        "tests/link/crypto_hmac_sha512_refusals",
+        "tests/link/crypto_hmac_scratch_sha384_update_refusals",
+        "tests/link/crypto_sha512_absorb_all_spent"
+      ],
+      "commits": [
+        "cdfde5d"
+      ],
+      "pr": 2518,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-29"
+    },
+    {
+      "id": "gzip-answers-gzip-err-window-for-a-window",
+      "type": "fix",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "gzip answers GZIP_ERR_WINDOW for a window outside its array",
+      "body": "A window outside its array no longer panics in std/compress/gzip.ts: compress, decompress, write, flush, finish, feed and read answer GZIP_ERR_WINDOW (-21) before any state changes, as deflate answers DEFLATE_ERR_WINDOW. The negative-limit checks of GzipDecompressor.decompress and gzipDecompress and the max check of GzipReader.read become caller contracts, so examples/http-app builds without --allow-panics. Kept std panic sites fall from 238 to 237.\n\nTests: tests/link/std_gzip_window_codes\n\nFixes #2450\nRefs #2399",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "560258d"
+      ],
+      "pr": 2451,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-29"
+    },
+    {
+      "id": "refuse-a-call-whose-constants-break-its-contract",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "refuse a call whose constants break its contract",
+      "body": "A call to a std function whose arguments are compile-time constants is now checked against the callee's contract. When the constants break a requires clause, the call is refused with NL2828 (\"this call breaks `X`'s contract: ... holds for n = ...\"). When they reach a literal fault, it is refused with NL2829 (\"`X` refuses this argument: ...\"). A call on a branch the checker proves dead is refused too: dead code is no exemption from a contract. A call the prover has already settled is left alone, and a value read from an array stays unproven and is not refused.",
+      "metrics": [],
+      "refs": [
+        "#2505"
+      ],
+      "tests": [
+        "tests/link/contract_violation_*"
+      ],
+      "commits": [
+        "050b65d"
+      ],
+      "pr": 2521,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-29"
+    },
+    {
+      "id": "compare-every-compile-time-fault-answer-with-the",
+      "type": "test",
+      "scope": "checker",
+      "breaking": false,
+      "title": "compare every compile-time fault answer with the compiled F",
+      "body": "Every answer src/fault-eval.ts gives while compiling the tests/link cases and the std/ modules is now compared, as text, with what the compiled F prints natively on the same argument. A hidden test seam, --emit-fault-evals <file>, records one JSON line per answer from evaluateFault's single entry, so both callers (contract-violation, fault-contract) are covered. The tests/run.js fault-eval section builds a native probe per distinct known record, shows a planted wrong record is the only mismatch, and pins a floor of the F it compares. handlerLimitsFault has no compile-time answer (it is only called on a `new HandlerLimits()` value) and is named in docs/wp96-fault-eval.md as unreachable.\n\nTests: tests/run.js fault-eval\nFixes #2514\nRefs #2522\n\nVerified: pr-adversary 3 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "b6db6bf"
+      ],
+      "pr": 2523,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-29"
+    },
+    {
+      "id": "hkdf-takes-an-enum-hash-and-answers-false",
+      "type": "fix",
+      "scope": "runtime",
+      "breaking": true,
+      "title": "HKDF takes an enum hash and answers false or null where it panicked",
+      "body": "HKDF now takes its hash as an `HkdfHash` enum (`Sha256`, `Sha384`) where it took a byte length, so a wrong hash is a compile error. Every expand and extract that panicked now answers `false` (the `Into` and `Held` forms) or `null` (the forms that return bytes or a `Secret`). A range or window refusal returns before anything is derived, and an HMAC refusal zeroes what it wrote and wipes the scratch. The TLS key schedule (`std/net/tls/schedule.ts`, `tlsNextTrafficSecret`) answers `| null` or `boolean` in turn. TLS forwards a refusal as an `internal_error` alert and QUIC as a refused key update or a dropped packet. `std/crypto/hkdf.ts` has no open root or call site left in a downstream `--emit-panics` report.\n\nBREAKING CHANGE: `hkdfExpandInto`, `hkdfExtractInto`, `hkdfExpandLabelInto` and `hkdfExpandLabelHeldInto` take `HkdfHash` where they took `hashLength: i32`. The `Into` and `Held` forms return `boolean` where they returned `void`, `hkdfExpandLabelSha256/384` (and their `Secret` twins) return `| null`, and the TLS schedule's `Secret` and bytes forms return `| null`.\n\nTests: tests/cases/reject_hkdf_hash_i32, tests/link/crypto_hkdf_held_into_hash*, tests/link/crypto_hkdf_scratch\nRefs: docs/security/crypto-k1.md, docs/security/tls.md, docs/security/quic.md\n\nFixes #2493",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "25ce128"
+      ],
+      "pr": 2519,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-29"
+    }
+  ]
+}

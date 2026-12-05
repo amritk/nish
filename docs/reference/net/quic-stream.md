@@ -56,7 +56,7 @@ import {
 ```ts example.ts
 const pools = new QuicStreamPools(65536, 111, 64)         // 64 connections of 100 + 3 + 8 slots
 const streams = new QuicStreams(100, 3, 8, 65536, 1048576) // client bidi, client uni, own; bytes
-streams.share(pools)                                       // before any stream has borrowed
+streams.share(pools)                                       // before any stream has borrowed; false on a size mismatch
 streams.setPeerLimits(maxData, bidiLocal, bidiRemote, uni, maxStreamsBidi, maxStreamsUni)
 streams.prime(packetLength)                                // per packet, before its frames: fills the reserve
 const error: i64 = streams.onStream(frame.streamId, frame.offset, payload, frame.dataStart,
@@ -480,7 +480,7 @@ class QuicStreams
 | `reset(): void` | Frees every slot and puts every counter back, for a connection slot reused for another peer. Every buffer a stream still held goes back to its pool first. |
 | `resetStream(id: i64, code: i64): i32` | Resets stream `id`'s sending side with `code`. Answers `QUIC_STREAM_OK` or a `QUIC_STREAM_ERR_*`. |
 | `setPeerLimits(maxData: i64, bidiLocal: i64, bidiRemote: i64, uni: i64, maxStreamsBidi: i64, maxStreamsUni: i64): void` | Takes the peer's transport parameters (RFC 9000 §18.2): its limits on the streams this side opens, the credit each kind of stream starts with, and the connection's. |
-| `share(pools: QuicStreamPools): void` | Borrows the stream buffers from `pools` from now on, in place of the table's own: how a server's connections share one set. Call it before any stream has borrowed, or after `reset`. Panics when the pools' buffers are not `bufferSize` bytes. |
+| `share(pools: QuicStreamPools): boolean` | Borrows the stream buffers from `pools` from now on, in place of the table's own: how a server's connections share one set. Call it before any stream has borrowed, or after `reset`. Pools whose buffers are not `bufferSize` bytes are refused: the table keeps the pools it had and answers `false`. |
 | `slotOf(id: i64): i32` | The slot of stream `id`, or -1 when it is not open. |
 | `stopSending(id: i64, code: i64): i32` | Asks the peer to stop sending on stream `id`, with `code` (STOP_SENDING, §3.5). Answers `QUIC_STREAM_OK` or a `QUIC_STREAM_ERR_*`. |
 | `write(id: i64, buf: u8[], from: i32, length: i32, fin: boolean): i32` | Writes up to `length` bytes of `buf` from `from` to stream `id`, and its FIN when `fin` and every byte fit. Answers how many bytes it took — fewer than `length` when the send buffer is full, and the stream's event fires once acknowledgements free room — or a `QUIC_STREAM_ERR_*`. |

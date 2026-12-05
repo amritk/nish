@@ -1,0 +1,574 @@
+/*
+ * tests/gfx/triangle.c: the shim draws a triangle offscreen and reads it back.
+ *
+ * Built and run by tests/gfx.js. The draw needs no window, so it runs
+ * headless on lavapipe. Exit status: 0 drawn and checked; 77 no adapter (the
+ * section prints SKIP); anything else a failure, with the reason on stderr.
+ * After the draw it checks the shim's bounds: a readback buffer one byte
+ * short, an error message past 255 bytes and a drain into 8, 20 validation
+ * errors into the 16-entry error ring, a 17th vertex attribute and bind group
+ * entry, offscreen sizes of 0 and past 16384, 70 key presses into the 64-entry
+ * event ring of a window on SDL's offscreen video driver, a resize to a
+ * negative width, a key repeat, a NaN place and a null read.
+ */
+#include "nish-gfx.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <SDL3/SDL.h>
+
+#define W 64
+#define H 64
+
+static const char *wgsl =
+    "struct Out { @builtin(position) pos: vec4f, @location(0) color: vec3f };\n"
+    "@vertex fn vs(@location(0) p: vec2f, @location(1) c: vec3f) -> Out {\n"
+    "  var o: Out; o.pos = vec4f(p, 0.0, 1.0); o.color = c; return o;\n"
+    "}\n"
+    "@fragment fn fs(i: Out) -> @location(0) vec4f { return vec4f(i.color, 1.0); }\n";
+
+/* x, y, r, g, b: one red triangle covering the centre, not the corners. */
+static const float vertices[] = {
+    -0.5f, -0.5f, 1.0f, 0.0f, 0.0f,
+     0.5f, -0.5f, 1.0f, 0.0f, 0.0f,
+     0.0f,  0.5f, 1.0f, 0.0f, 0.0f,
+};
+
+static int fail(const char *what) {
+  fprintf(stderr, "triangle: %s\n", what);
+  return 1;
+}
+
+static int drain(NishGfxDevice *dev) {
+  char msg[NISHGFX_ERROR_MESSAGE_MAX + 1];
+  int n = 0, kind;
+  while ((kind = nishgfx_error_next(dev, msg, sizeof msg)) != NISHGFX_ERROR_NONE) {
+    fprintf(stderr, "triangle: device error %d: %s\n", kind, msg);
+    n++;
+  }
+  return n;
+}
+
+int main(void) {
+  NishGfxInstance *inst = nishgfx_instance_create();
+  if (inst == NULL) return fail("no instance");
+  NishGfxAdapter *adapter = nishgfx_adapter_request(inst, NULL, 0);
+  if (adapter == NULL) {
+    char msg[NISHGFX_ERROR_MESSAGE_MAX + 1] = "";
+    nishgfx_instance_error_next(inst, msg, sizeof msg);
+    printf("no adapter: %s\n", msg);
+    nishgfx_instance_release(inst);
+    return 77;
+  }
+  NishGfxDevice *dev = nishgfx_device_request(inst, adapter);
+  if (dev == NULL) return fail("no device");
+
+  NishGfxBufferDesc bd = {sizeof vertices, 0x20 /* Vertex */ | 0x8 /* CopyDst */, 0};
+  NishGfxBuffer *vb = nishgfx_buffer_create(dev, &bd, "triangle");
+  if (vb == NULL) return fail("no vertex buffer");
+  nishgfx_queue_write(dev, vb, 0, vertices, sizeof vertices);
+
+  NishGfxShader *shader = nishgfx_shader_create(dev, wgsl);
+  if (shader == NULL) return fail("no shader");
+  NishGfxPipelineDesc *pd = nishgfx_pipeline_desc_new(shader, "vs", "fs", 0x16 /* RGBA8Unorm */, 5 * sizeof(float));
+  if (pd == NULL) return fail("no pipeline builder");
+  nishgfx_pipeline_desc_attribute(pd, 0x1D /* Float32x2 */, 0, 0);
+  nishgfx_pipeline_desc_attribute(pd, 0x1E /* Float32x3 */, 2 * sizeof(float), 1);
+  NishGfxPipeline *pipeline = nishgfx_pipeline_create(dev, pd);
+  if (pipeline == NULL) return fail("no pipeline");
+
+  NishGfxOffscreen *off = nishgfx_offscreen_create(dev, W, H);
+  if (off == NULL) return fail("no offscreen target");
+  NishGfxEncoder *enc = nishgfx_encoder_create(dev);
+  NishGfxPass *pass = nishgfx_pass_begin(enc, nishgfx_offscreen_view(off), 0, 0.0, 0.0, 1.0, 1.0);
+  nishgfx_pass_set_pipeline(pass, pipeline);
+  nishgfx_pass_set_vertex_buffer(pass, 0, vb, 0, 0);
+  nishgfx_pass_draw(pass, 3, 1, 0, 0);
+  nishgfx_pass_end(pass);
+  nishgfx_encoder_submit(dev, enc);
+
+  static unsigned char pixels[W * H * 4];
+  memset(pixels, 0xa5, sizeof pixels);
+  if (nishgfx_offscreen_read(off, pixels, sizeof pixels - 1) != -1) return fail("a short buffer was not refused");
+  for (size_t i = 0; i < sizeof pixels; i++)
+    if (pixels[i] != 0xa5) return fail("a short buffer was not refused");
+  if (nishgfx_offscreen_read(off, pixels, sizeof pixels) != 0) return fail("readback failed");
+  if (drain(dev) != 0) return fail("the draw queued errors");
+
+  const unsigned char *centre = &pixels[(H / 2 * W + W / 2) * 4];
+  const unsigned char *corner = &pixels[0];
+  if (!(centre[0] == 255 && centre[1] == 0 && centre[2] == 0 && centre[3] == 255)) {
+    fprintf(stderr, "triangle: centre is %u,%u,%u,%u, not red\n", centre[0], centre[1], centre[2], centre[3]);
+    return 1;
+  }
+  if (!(corner[0] == 0 && corner[1] == 0 && corner[2] == 255 && corner[3] == 255)) {
+    fprintf(stderr, "triangle: corner is %u,%u,%u,%u, not the blue clear\n", corner[0], corner[1], corner[2],
+            corner[3]);
+    return 1;
+  }
+  printf("triangle: centre red, corner blue\n");
+
+  /* A shader naming an undefined 400-byte identifier: wgpu-native's message
+   * quotes it, so the ring keeps exactly NISHGFX_ERROR_MESSAGE_MAX bytes, and
+   * a drain into 8 bytes writes 7 and a NUL and nothing past them. */
+  {
+    char wgsl[600];
+    int n = snprintf(wgsl, sizeof wgsl, "@vertex fn vs() -> @builtin(position) vec4f { return ");
+    for (int i = 0; i < 400; i++) wgsl[n++] = 'q';
+    snprintf(wgsl + n, sizeof wgsl - n, "; }\n");
+    nishgfx_shader_release(nishgfx_shader_create(dev, wgsl));
+    nishgfx_shader_release(nishgfx_shader_create(dev, wgsl));
+    char kept_msg[NISHGFX_ERROR_MESSAGE_MAX + 2];
+    memset(kept_msg, 'x', sizeof kept_msg);
+    if (nishgfx_error_next(dev, kept_msg, sizeof kept_msg) != NISHGFX_ERROR_VALIDATION ||
+        strlen(kept_msg) != NISHGFX_ERROR_MESSAGE_MAX)
+      return fail("a long shader error was not kept at 255 bytes");
+    char small[16];
+    memset(small, 'x', sizeof small);
+    if (nishgfx_error_next(dev, small, 8) != NISHGFX_ERROR_VALIDATION || strlen(small) != 7 || small[8] != 'x')
+      return fail("a drain into 8 bytes wrote other than 7 and a NUL");
+    if (drain(dev) != 0) return fail("the shader errors queued more than two reports");
+    printf("triangle: a long error keeps 255 bytes, a drain into 8 keeps 7\n");
+  }
+
+  /* Each builder holds 16 entries and refuses the 17th. Building them is a
+   * validation error (no such locations or group), drained here uncounted. */
+  {
+    NishGfxPipelineDesc *full = nishgfx_pipeline_desc_new(shader, "vs", "fs", 0x16 /* RGBA8Unorm */, 0);
+    if (full == NULL) return fail("no pipeline builder");
+    int taken = 0;
+    for (uint32_t i = 0; i < 17; i++)
+      if (nishgfx_pipeline_desc_attribute(full, 0x1D /* Float32x2 */, 0, i) == 0) taken++;
+    nishgfx_pipeline_release(nishgfx_pipeline_create(dev, full));
+    NishGfxBindGroupDesc *group = nishgfx_bind_group_desc_new(pipeline, 0);
+    if (group == NULL) return fail("no bind group builder");
+    int bound = 0;
+    for (uint32_t i = 0; i < 17; i++)
+      if (nishgfx_bind_group_desc_buffer(group, i, vb, 0, 4) == 0) bound++;
+    nishgfx_bind_group_release(nishgfx_bind_group_create(dev, group));
+    char skip[NISHGFX_ERROR_MESSAGE_MAX + 1];
+    while (nishgfx_error_next(dev, skip, sizeof skip) != NISHGFX_ERROR_NONE) {
+    }
+    if (taken != 16 || bound != 16) {
+      fprintf(stderr, "triangle: builders took %d attributes and %d bindings, not 16 and 16\n", taken, bound);
+      return 1;
+    }
+    printf("triangle: builders took 16 attributes and 16 bindings\n");
+  }
+
+  /* One binding of size 0, the rest of the buffer: wgpu-native aborted the
+   * process on it ("invalid size") before the shim mapped it to
+   * WGPU_WHOLE_SIZE. The group is still invalid (the pipeline has no group
+   * 0), a validation report drained here. */
+  {
+    NishGfxBindGroupDesc *group = nishgfx_bind_group_desc_new(pipeline, 0);
+    if (group == NULL) return fail("no bind group builder");
+    if (nishgfx_bind_group_desc_buffer(group, 0, vb, 0, 0) != 0) return fail("a size-0 binding was refused");
+    nishgfx_bind_group_release(nishgfx_bind_group_create(dev, group));
+    char skip[NISHGFX_ERROR_MESSAGE_MAX + 1];
+    while (nishgfx_error_next(dev, skip, sizeof skip) != NISHGFX_ERROR_NONE) {
+    }
+    printf("triangle: a size-0 binding reached the device and the process lived\n");
+  }
+
+  /* nishgfx_buffer_new builds the descriptor nishgfx_buffer_create takes: a
+   * CopyDst | Vertex buffer takes a write with no report, and MapRead | Vertex
+   * is the one validation report, never an abort. */
+  {
+    drain(dev);
+    NishGfxBuffer *good = nishgfx_buffer_new(dev, 16, 0x8 /* CopyDst */ | 0x20 /* Vertex */, 0, "scalars");
+    if (good == NULL) return fail("nishgfx_buffer_new made no buffer");
+    const float four[4] = {1, 2, 3, 4};
+    nishgfx_queue_write(dev, good, 0, four, sizeof four);
+    nishgfx_buffer_release(good);
+    char what[NISHGFX_ERROR_MESSAGE_MAX + 1];
+    if (nishgfx_error_next(dev, what, sizeof what) != NISHGFX_ERROR_NONE)
+      return fail("a good nishgfx_buffer_new buffer was reported");
+    nishgfx_buffer_release(nishgfx_buffer_new(dev, 16, 0x1 /* MapRead */ | 0x20 /* Vertex */, 0, NULL));
+    if (nishgfx_error_next(dev, what, sizeof what) != NISHGFX_ERROR_VALIDATION ||
+        nishgfx_error_next(dev, what, sizeof what) != NISHGFX_ERROR_NONE)
+      return fail("a bad nishgfx_buffer_new usage was not one validation report");
+    printf("triangle: buffer_new from scalars takes a write, and a bad usage is one validation report\n");
+  }
+
+  /* nishgfx_buffer_read refuses, before any GPU work and with dst untouched,
+   * a NULL device, buffer or dst, an offset or length off a multiple of 4 or
+   * of 0, a range past the buffer (one whose offset + bytes wraps too), a
+   * length past dst's cap and a buffer made without CopySrc; an in-range read
+   * copies exactly the bytes asked for. dst holds 4 floats however small the
+   * cap passed, so a dropped cap guard writes inside it and shows as a 0
+   * answer, not as a stray write. */
+  {
+    drain(dev);
+    NishGfxBuffer *src = nishgfx_buffer_new(dev, 16, 0x8 /* CopyDst */ | 0x4 /* CopySrc */, 0, "readable");
+    NishGfxBuffer *sealed = nishgfx_buffer_new(dev, 16, 0x8 /* CopyDst */ | 0x80 /* Storage */, 0, "sealed");
+    if (src == NULL || sealed == NULL) return fail("the read buffers were not made");
+    const float four[4] = {1, 2, 3, 4};
+    nishgfx_queue_write(dev, src, 0, four, sizeof four);
+    nishgfx_queue_write(dev, sealed, 0, four, sizeof four);
+    float dst[4] = {9, 9, 9, 9};
+    struct {
+      const char *what;
+      NishGfxBuffer *buffer;
+      uint64_t offset;
+      void *dst;
+      size_t cap;
+      uint64_t bytes;
+      int32_t want;
+    } refused[] = {
+        {"a NULL buffer", NULL, 0, dst, sizeof dst, 16, NISHGFX_READ_NULL},
+        {"a NULL dst", src, 0, NULL, sizeof dst, 16, NISHGFX_READ_NULL},
+        {"0 bytes", src, 0, dst, sizeof dst, 0, NISHGFX_READ_ALIGN},
+        {"an offset of 2", src, 2, dst, sizeof dst, 4, NISHGFX_READ_ALIGN},
+        {"6 bytes", src, 0, dst, sizeof dst, 6, NISHGFX_READ_ALIGN},
+        {"12 bytes at 8", src, 8, dst, sizeof dst, 12, NISHGFX_READ_PAST_BUFFER},
+        {"4 bytes at 20", src, 20, dst, sizeof dst, 4, NISHGFX_READ_PAST_BUFFER},
+        {"2^64-4 bytes at 8", src, 8, dst, sizeof dst, UINT64_MAX - 3, NISHGFX_READ_PAST_BUFFER},
+        {"16 bytes into a cap of 8", src, 0, dst, 8, 16, NISHGFX_READ_PAST_DST},
+        {"a buffer without CopySrc", sealed, 0, dst, sizeof dst, 16, NISHGFX_READ_NOT_COPY_SRC},
+    };
+    if (nishgfx_buffer_read(NULL, src, 0, dst, sizeof dst, 16) != NISHGFX_READ_NULL)
+      return fail("nishgfx_buffer_read did not refuse a NULL device");
+    for (size_t i = 0; i < sizeof refused / sizeof refused[0]; i++) {
+      int32_t got = nishgfx_buffer_read(dev, refused[i].buffer, refused[i].offset, refused[i].dst, refused[i].cap,
+                                        refused[i].bytes);
+      if (got != refused[i].want) {
+        fprintf(stderr, "triangle: a read of %s answered %d, not %d\n", refused[i].what, got, refused[i].want);
+        return 1;
+      }
+    }
+    if (nishgfx_buffer_read_f32(dev, src, 0, dst, 2, 4) != NISHGFX_READ_PAST_DST ||
+        nishgfx_buffer_read_f32(dev, src, 0, dst, 4, UINT64_MAX / 4 + 1) != NISHGFX_READ_PAST_BUFFER ||
+        nishgfx_buffer_read_f32(dev, NULL, 0, dst, 4, 4) != NISHGFX_READ_NULL)
+      return fail("nishgfx_buffer_read_f32 did not refuse a count past its cap, past 2^62 or a NULL buffer");
+    for (int i = 0; i < 4; i++)
+      if (dst[i] != 9) return fail("a refused read wrote dst");
+    if (drain(dev) != 0) return fail("a refused read reached the device");
+    if (nishgfx_buffer_read(dev, src, 8, dst, sizeof dst, 8) != 0 || dst[0] != 3 || dst[1] != 4 || dst[2] != 9)
+      return fail("8 bytes at 8 did not read 3, 4 and leave the rest of dst");
+    if (nishgfx_buffer_read_f32(dev, src, 0, dst, 4, 4) != 0 || dst[0] != 1 || dst[3] != 4)
+      return fail("nishgfx_buffer_read_f32 did not read 1 to 4");
+    /* A cap of 2^62 floats is 2^64 bytes, which saturates rather than wrap
+     * to 0 and refuse an in-range read as past dst. */
+    dst[0] = 9;
+    if (nishgfx_buffer_read_f32(dev, src, 0, dst, (size_t)1 << 62, 4) != 0 || dst[0] != 1)
+      return fail("nishgfx_buffer_read_f32 did not saturate a cap of 2^62 floats and read 1 to 4");
+    nishgfx_buffer_release(src);
+    nishgfx_buffer_release(sealed);
+    if (drain(dev) != 0) return fail("an in-range read was reported");
+    printf("triangle: buffer_read refuses NULL, 0 or unaligned lengths, ranges past the buffer or dst and a buffer "
+           "without CopySrc, untouched, and reads an in-range one\n");
+  }
+
+  /* The shim refuses 0 and anything past 16384 a side before wgpu-native sees
+   * it. 16384 itself reaches the device, which may hold a lower limit
+   * (Metal's default is 8192): that is a reported error, never an abort. */
+  {
+    if (nishgfx_offscreen_create(dev, 16385, 1) != NULL || nishgfx_offscreen_create(dev, 1, 16385) != NULL ||
+        nishgfx_offscreen_create(dev, 0, 1) != NULL || nishgfx_offscreen_create(dev, 1, 0) != NULL)
+      return fail("an offscreen size of 0 or past 16384 was not refused");
+    NishGfxOffscreen *edge = nishgfx_offscreen_create(dev, 16384, 1);
+    if (edge == NULL) return fail("an offscreen target 16384 wide was refused");
+    nishgfx_offscreen_release(edge);
+    drain(dev);
+    printf("triangle: offscreen refuses 0 and 16385, hands 16384 to the device\n");
+  }
+
+  /* Textures, samplers and the bind group std/gpu fills one entry at a time
+   * (WP89 S5). The shim refuses a texture side of 0 or past 16384, a write of
+   * any length but width * height * 4, a filter it does not name, a blend it
+   * does not name, and a 17th binding; a binding set again replaces its entry
+   * and is not a 17th. None of these reaches wgpu-native. */
+  {
+    drain(dev);
+    if (nishgfx_texture_create(dev, 0, 1) != NULL || nishgfx_texture_create(dev, 1, 0) != NULL ||
+        nishgfx_texture_create(dev, 16385, 1) != NULL || nishgfx_texture_create(dev, 1, 16385) != NULL)
+      return fail("a texture side of 0 or past 16384 was not refused");
+    NishGfxTexture *tex = nishgfx_texture_create(dev, 2, 2);
+    if (tex == NULL) return fail("no 2x2 texture");
+    uint8_t texels[17] = {0};
+    if (nishgfx_texture_write(dev, tex, texels, 15) != -1 || nishgfx_texture_write(dev, tex, texels, 17) != -1)
+      return fail("a texture write of 15 or 17 bytes to a 2x2 texture was not refused");
+    if (nishgfx_texture_write(dev, tex, texels, 16) != 0) return fail("a 16-byte write to a 2x2 texture was refused");
+    if (nishgfx_sampler_create(dev, 2) != NULL) return fail("a sampler filter of 2 was not refused");
+    NishGfxSampler *sampler = nishgfx_sampler_create(dev, NISHGFX_FILTER_LINEAR);
+    if (sampler == NULL) return fail("no linear sampler");
+    NishGfxPipelineDesc *blended = nishgfx_pipeline_desc_new(shader, "vs", "fs", 0x16 /* RGBA8Unorm */, 0);
+    if (blended == NULL) return fail("no pipeline builder");
+    int blends = (nishgfx_pipeline_desc_blend(blended, 3) == -1) + (nishgfx_pipeline_desc_blend(blended, 1) == 0) +
+                 (nishgfx_pipeline_desc_blend(blended, NISHGFX_BLEND_ADD) == 0);
+    int steps = (nishgfx_pipeline_desc_step(blended, 0) == -1) + (nishgfx_pipeline_desc_step(blended, 3) == -1) +
+                (nishgfx_pipeline_desc_step(NULL, NISHGFX_STEP_INSTANCE) == -1) +
+                (nishgfx_pipeline_desc_step(blended, NISHGFX_STEP_INSTANCE) == 0) +
+                (nishgfx_pipeline_desc_step(blended, NISHGFX_STEP_VERTEX) == 0);
+    nishgfx_pipeline_release(nishgfx_pipeline_create(dev, blended));
+    NishGfxBindGroup *group = nishgfx_bind_group_new(dev, pipeline, 0);
+    if (group == NULL) return fail("no bind group");
+    int bound = 0;
+    for (uint32_t i = 0; i < 16; i++)
+      if (nishgfx_bind_group_sampler(group, i, sampler) == 0) bound++;
+    int again = nishgfx_bind_group_texture(group, 3, tex) == 0;
+    int past = (nishgfx_bind_group_sampler(group, 16, sampler) == -1) +
+               (nishgfx_bind_group_texture(group, 16, tex) == -1) + (nishgfx_bind_group_buffer(group, 16, vb, 0, 0) == -1);
+    /* An offscreen target's view binds as a texture's does: a 17th binding,
+     * a null target and a null group are refused, and binding 3 again is
+     * taken. A target is made only in RGBA8Unorm (0x16) or its sRGB twin
+     * (0x17), the four bytes a pixel the readback assumes: BGRA8Unorm (0x1b)
+     * is refused. */
+    int offs = (nishgfx_bind_group_offscreen(group, 16, off) == -1) + (nishgfx_bind_group_offscreen(group, 3, NULL) == -1) +
+               (nishgfx_bind_group_offscreen(NULL, 3, off) == -1) + (nishgfx_bind_group_offscreen(group, 3, off) == 0);
+    NishGfxOffscreen *srgb = nishgfx_offscreen_create_format(dev, 4, 4, 0x17);
+    offs += (srgb != NULL) + (nishgfx_offscreen_create_format(dev, 4, 4, 0x1b) == NULL);
+    if (srgb != NULL) nishgfx_offscreen_release(srgb);
+    nishgfx_bind_group_release(group);
+    nishgfx_sampler_release(sampler);
+    nishgfx_texture_release(tex);
+    char skip[NISHGFX_ERROR_MESSAGE_MAX + 1];
+    while (nishgfx_error_next(dev, skip, sizeof skip) != NISHGFX_ERROR_NONE) {
+    }
+    if (blends != 3 || steps != 5 || bound != 16 || !again || past != 3 || offs != 6) {
+      fprintf(stderr, "triangle: blends %d, steps %d, bound %d, again %d, past %d, offscreen %d: not 3, 5, 16, 1, 3, 6\n", blends,
+              steps, bound, again, past, offs);
+      return 1;
+    }
+    printf("triangle: textures refuse 0 and 16385, writes refuse 15 and 17 of 16 bytes, filter 2, blend 3 and steps 0 and 3 are refused and blend add taken, a group takes 16 bindings and refuses the 17th, and an offscreen target binds as a texture does and refuses a format but RGBA8\n");
+  }
+
+  /* A gfx pass compute shader's layout (WP89 S15a): read_write storages at
+   * bindings 0 to count - 1 and a dynamic uniform at 8. The shim refuses a
+   * count of 0 or past NISHGFX_COMPUTE_STORAGES, and a null device, shader or
+   * entry, before any reaches wgpu-native; 1 and 8 build. */
+  {
+    drain(dev);
+    static const char *step =
+        "@group(0) @binding(0) var<storage, read_write> cells: array<u32>;\n"
+        "@group(0) @binding(8) var<uniform> u: array<vec4<u32>, 4>;\n"
+        "@compute @workgroup_size(64) fn step(@builtin(global_invocation_id) id: vec3<u32>) {\n"
+        "  if (id.x < arrayLength(&cells)) { cells[id.x] = cells[id.x] + u[0].x; }\n"
+        "}\n";
+    NishGfxShader *cs = nishgfx_shader_create(dev, step);
+    if (cs == NULL) return fail("no compute shader");
+    int refused = (nishgfx_compute_pipeline_create_storage(dev, cs, "step", 0) == NULL) +
+                  (nishgfx_compute_pipeline_create_storage(dev, cs, "step", NISHGFX_COMPUTE_STORAGES + 1) == NULL) +
+                  (nishgfx_compute_pipeline_create_storage(NULL, cs, "step", 1) == NULL) +
+                  (nishgfx_compute_pipeline_create_storage(dev, NULL, "step", 1) == NULL) +
+                  (nishgfx_compute_pipeline_create_storage(dev, cs, NULL, 1) == NULL);
+    NishGfxComputePipeline *one = nishgfx_compute_pipeline_create_storage(dev, cs, "step", 1);
+    NishGfxComputePipeline *eight = nishgfx_compute_pipeline_create_storage(dev, cs, "step", NISHGFX_COMPUTE_STORAGES);
+    int built = (one != NULL) + (eight != NULL);
+    int errors = drain(dev);
+    if (one != NULL) nishgfx_compute_pipeline_release(one);
+    if (eight != NULL) nishgfx_compute_pipeline_release(eight);
+    nishgfx_shader_release(cs);
+    if (refused != 5 || built != 2 || errors != 0 || NISHGFX_COMPUTE_STORAGES != 8) {
+      fprintf(stderr, "triangle: compute layouts refused %d, built %d, errors %d: not 5, 2, 0\n", refused, built, errors);
+      return 1;
+    }
+    printf("triangle: a compute layout refuses 0 and 9 storages and a null device, shader or entry, and builds 1 and 8\n");
+  }
+
+  /* MapRead may only pair with CopyDst: each of these is a validation error. */
+  NishGfxBufferDesc bad = {16, 0x1 /* MapRead */ | 0x20 /* Vertex */, 0};
+  for (int i = 0; i < 20; i++) nishgfx_buffer_release(nishgfx_buffer_create(dev, &bad, NULL));
+  char msg[NISHGFX_ERROR_MESSAGE_MAX + 1];
+  int kept = 0;
+  while (nishgfx_error_next(dev, msg, sizeof msg) == NISHGFX_ERROR_VALIDATION) kept++;
+  unsigned dropped = nishgfx_errors_dropped(dev);
+  if (kept != NISHGFX_ERROR_RING || dropped != 4) {
+    fprintf(stderr, "triangle: error ring kept %d and dropped %u, not 16 and 4\n", kept, dropped);
+    return 1;
+  }
+  printf("triangle: error ring kept 16, dropped 4\n");
+
+  /* SDL's offscreen video driver: a window with no display. 70 key presses
+   * reach a 64-entry ring: a poll stops at the 64th and leaves the other 6
+   * in SDL's queue, so none is dropped and the next poll takes them. */
+  SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen");
+  NishGfxWindow *win = nishgfx_window_create("triangle", 64, 64);
+  if (win == NULL) {
+    fprintf(stderr, "triangle: no offscreen window: %s\n", SDL_GetError());
+    return 1;
+  }
+  nishgfx_events_poll(win);
+  NishGfxEvent ev;
+  while (nishgfx_event_next(win, &ev) != NISHGFX_EVENT_NONE) {
+  }
+  unsigned before = nishgfx_events_dropped(win);
+  for (int i = 0; i < 70; i++) {
+    SDL_Event key;
+    SDL_zero(key);
+    key.type = SDL_EVENT_KEY_DOWN;
+    key.key.key = (SDL_Keycode)('a' + i % 26);
+    if (!SDL_PushEvent(&key)) return fail("SDL refused a pushed key");
+  }
+  uint32_t first_poll = nishgfx_events_poll(win);
+  int keys = 0, ordered = 1;
+  while (nishgfx_event_next(win, &ev) == NISHGFX_EVENT_KEY_DOWN) {
+    if (ev.key != (uint32_t)('a' + keys % 26)) ordered = 0;
+    keys++;
+  }
+  uint32_t second_poll = nishgfx_events_poll(win);
+  int rest = 0;
+  while (nishgfx_event_next(win, &ev) == NISHGFX_EVENT_KEY_DOWN) {
+    if (ev.key != (uint32_t)('a' + (keys + rest) % 26)) ordered = 0;
+    rest++;
+  }
+  unsigned lost = nishgfx_events_dropped(win) - before;
+  if (first_poll != 64 || keys != NISHGFX_EVENT_RING || second_poll != 6 || rest != 6 || lost != 0 || !ordered) {
+    fprintf(stderr,
+            "triangle: a full ring took %u then %u (read %d then %d, ordered %d) and dropped %u, not 64, 6 and 0\n",
+            first_poll, second_poll, keys, rest, ordered, lost);
+    return 1;
+  }
+  printf("triangle: event ring took 64 in order, left 6 with SDL for the next poll, dropped 0\n");
+
+  /* A key SDL marks as a repeat reaches the ring with button 1, a first
+   * press with 0; a NaN place reads 0; a read into NULL is refused. */
+  {
+    SDL_Event in;
+    SDL_zero(in);
+    in.type = SDL_EVENT_KEY_DOWN;
+    in.key.key = (SDL_Keycode)'q';
+    if (!SDL_PushEvent(&in)) return fail("SDL refused a pushed key");
+    in.key.repeat = true;
+    if (!SDL_PushEvent(&in)) return fail("SDL refused a pushed repeat");
+    SDL_zero(in);
+    in.type = SDL_EVENT_MOUSE_MOTION;
+    in.motion.x = NAN;
+    in.motion.y = NAN;
+    if (!SDL_PushEvent(&in)) return fail("SDL refused a pushed motion");
+    nishgfx_events_poll(win);
+    int32_t words[NISHGFX_EVENT_WORDS];
+    int32_t pressed = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS);
+    int first = pressed == NISHGFX_EVENT_KEY_DOWN && words[2] == 0;
+    int32_t repeated = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS);
+    int again = repeated == NISHGFX_EVENT_KEY_DOWN && words[2] == 1;
+    int32_t moved = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS);
+    int nan_zero = moved == NISHGFX_EVENT_MOUSE_MOVE && words[4] == 0 && words[5] == 0;
+    int32_t null_read = nishgfx_event_read(win, NULL, NISHGFX_EVENT_WORDS);
+    if (!first || !again || !nan_zero || null_read != -1) {
+      fprintf(stderr, "triangle: press %d repeat %d nan %d null read %d\n", first, again, nan_zero, null_read);
+      return 1;
+    }
+    printf("triangle: a repeat key reads button 1 and a press 0, a NaN place reads 0, a read into NULL is -1\n");
+  }
+
+  /* A pixel size SDL reports below zero reaches the program as 0. */
+  {
+    SDL_Event size;
+    SDL_zero(size);
+    size.type = SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED;
+    size.window.data1 = -5;
+    size.window.data2 = 7;
+    if (!SDL_PushEvent(&size)) return fail("SDL refused a pushed resize");
+    nishgfx_events_poll(win);
+    uint32_t kind = NISHGFX_EVENT_NONE, w = 1, h = 0;
+    while ((kind = nishgfx_event_next(win, &ev)) != NISHGFX_EVENT_NONE)
+      if (kind == NISHGFX_EVENT_RESIZED) {
+        w = ev.width;
+        h = ev.height;
+      }
+    if (w != 0 || h != 7) {
+      fprintf(stderr, "triangle: a resize to -5 x 7 reached the ring as %u x %u, not 0 x 7\n", w, h);
+      return 1;
+    }
+    printf("triangle: a resize to -5 x 7 reads 0 x 7\n");
+  }
+
+  /* Touch and gamepads from outside: a finger's id keeps its low 31 bits and
+   * its place is scaled to the window's 64 x 64 pixels; a pad button or axis
+   * from a joystick in no slot, an added pad that cannot be opened and a
+   * removed one in no slot queue nothing. nishgfx_event_read refuses 9 words and saturates a place past an
+   * int32 and masks a key's top bit. */
+  {
+    while (nishgfx_event_next(win, &ev) != NISHGFX_EVENT_NONE) {
+    }
+    SDL_Event in;
+    SDL_zero(in);
+    in.type = SDL_EVENT_FINGER_DOWN;
+    in.tfinger.fingerID = (SDL_FingerID)0x180000005ull;
+    in.tfinger.x = 0.5f;
+    in.tfinger.y = 0.25f;
+    if (!SDL_PushEvent(&in)) return fail("SDL refused a pushed finger");
+    nishgfx_events_poll(win);
+    uint32_t kind = nishgfx_event_next(win, &ev);
+    int finger = kind == NISHGFX_EVENT_TOUCH_DOWN && ev.button == 5 && ev.x == 32.0f && ev.y == 16.0f;
+    int strays = 0;
+    SDL_zero(in);
+    in.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+    in.gbutton.which = (SDL_JoystickID)999;
+    in.gbutton.button = 0;
+    strays += SDL_PushEvent(&in) ? 1 : 0;
+    SDL_zero(in);
+    in.type = SDL_EVENT_GAMEPAD_AXIS_MOTION;
+    in.gaxis.which = (SDL_JoystickID)999;
+    in.gaxis.value = 100;
+    strays += SDL_PushEvent(&in) ? 1 : 0;
+    SDL_zero(in);
+    in.type = SDL_EVENT_GAMEPAD_ADDED;
+    in.gdevice.which = (SDL_JoystickID)999;
+    strays += SDL_PushEvent(&in) ? 1 : 0;
+    SDL_zero(in);
+    in.type = SDL_EVENT_GAMEPAD_REMOVED;
+    in.gdevice.which = (SDL_JoystickID)999;
+    strays += SDL_PushEvent(&in) ? 1 : 0;
+    uint32_t queued = nishgfx_events_poll(win);
+    int32_t words[NISHGFX_EVENT_WORDS];
+    SDL_zero(in);
+    in.type = SDL_EVENT_MOUSE_MOTION;
+    in.motion.x = 1e10f;
+    in.motion.y = -1e10f;
+    if (!SDL_PushEvent(&in)) return fail("SDL refused a pushed motion");
+    SDL_zero(in);
+    in.type = SDL_EVENT_KEY_DOWN;
+    in.key.key = (SDL_Keycode)0xffffffffu;
+    if (!SDL_PushEvent(&in)) return fail("SDL refused a pushed key");
+    nishgfx_events_poll(win);
+    int32_t short_read = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS - 1);
+    int32_t moved = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS);
+    int saturated = moved == NISHGFX_EVENT_MOUSE_MOVE && words[4] == INT32_MAX && words[5] == INT32_MIN;
+    int32_t keyed = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS);
+    int masked = keyed == NISHGFX_EVENT_KEY_DOWN && words[1] == INT32_MAX;
+    if (!finger || strays != 4 || queued != 0 || short_read != -1 || !saturated || !masked) {
+      fprintf(stderr,
+              "triangle: finger %d (kind %u button %u at %g,%g), strays pushed %d queued %u, short read %d, "
+              "saturated %d, masked %d\n",
+              finger, kind, ev.button, (double)ev.x, (double)ev.y, strays, queued, short_read, saturated, masked);
+      return 1;
+    }
+    printf("triangle: finger 5 at 32,16; a stray pad button, axis, add and remove queue nothing; a 9-word read is refused, "
+           "a place past an int32 saturates and a key's top bit is masked\n");
+  }
+
+  /* The offscreen driver is none of wayland, x11 or cocoa, so there is no
+   * WebGPU surface to make on its window: surface_create answers null and
+   * reports why on the instance's ring. */
+  {
+    char msg[NISHGFX_ERROR_MESSAGE_MAX + 1] = "";
+    while (nishgfx_instance_error_next(inst, msg, sizeof msg) != 0) {
+    }
+    NishGfxSurface *surf = nishgfx_surface_create(inst, win);
+    int32_t kind = nishgfx_instance_error_next(inst, msg, sizeof msg);
+    if (surf != NULL || kind != NISHGFX_ERROR_INTERNAL ||
+        strcmp(msg, "no WebGPU surface for SDL video driver \"offscreen\"") != 0) {
+      fprintf(stderr, "triangle: surface_create on the offscreen driver answered %p, %d \"%s\"\n", (void *)surf,
+              kind, msg);
+      if (surf != NULL) nishgfx_surface_release(surf);
+      return 1;
+    }
+    printf("triangle: the offscreen driver gets no surface, and the instance is told why\n");
+  }
+  nishgfx_window_release(win);
+
+  nishgfx_offscreen_release(off);
+  nishgfx_pipeline_release(pipeline);
+  nishgfx_shader_release(shader);
+  nishgfx_buffer_release(vb);
+  nishgfx_device_release(dev);
+  nishgfx_adapter_release(adapter);
+  nishgfx_instance_release(inst);
+  return 0;
+}

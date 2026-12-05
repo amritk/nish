@@ -431,6 +431,51 @@ if [ "$async_wanted" = 1 ] && [ -z "$objects_from" ]; then
     esac
   done
 fi
+# The graphics shim (runtime/gfx/) is selected by the IR the same way: a module
+# that declares one of its `nishgfx_*` functions gets runtime/gfx/'s units
+# compiled and linked against SDL3 and wgpu-native (`gfx_objects`). Any other
+# program compiles and links none of it, so its link line and binary stay as
+# they were. It is one rule with `callsGfx` in src/run-cache.ts, which keys a
+# run's binary on runtime/gfx/ and the libraries; change both or neither. The
+# libraries are not in the tree: they are read from $NISH_GFX_PREFIX/{include,lib},
+# or from build/gfx/<platform>/, where scripts/fetch-gfx.sh puts them.
+gfx_wanted=0
+if [ ${#lls[@]} -gt 0 ] && grep -Eq '^declare [^"]*@nishgfx_' "${lls[@]}"; then
+  gfx_wanted=1
+fi
+gfx_dir=""
+gfx_prefix=""
+if [ "$gfx_wanted" = 1 ]; then
+  case "$profile" in
+    debug|speed|size) ;;
+    *) echo "error: the module calls runtime/gfx/, which the $profile profile cannot link: SDL3 and wgpu-native are native libraries; use the debug, speed or size profile" >&2
+       exit 2 ;;
+  esac
+  gfx_dir="$(cd "$(dirname "$0")/../runtime/gfx" 2>/dev/null && pwd -P)" || gfx_dir=""
+  if [ -z "$gfx_dir" ]; then
+    echo "error: the module calls runtime/gfx/, and $(dirname "$0")/../runtime/gfx/ is not there" >&2
+    exit 2
+  fi
+  if [ -n "${NISH_GFX_PREFIX:-}" ]; then
+    gfx_prefix=$NISH_GFX_PREFIX
+  else
+    case "$(uname -s)-$(uname -m)" in
+      Linux-x86_64) gfx_platform=linux-x86_64 ;;
+      Linux-aarch64|Linux-arm64) gfx_platform=linux-aarch64 ;;
+      Darwin-x86_64) gfx_platform=macos-x86_64 ;;
+      Darwin-arm64) gfx_platform=macos-aarch64 ;;
+      *) echo "error: the module calls runtime/gfx/, and scripts/fetch-gfx.sh pins no SDL3 or wgpu-native for $(uname -s)-$(uname -m); set NISH_GFX_PREFIX to an install of both" >&2
+         exit 2 ;;
+    esac
+    gfx_prefix="$(cd "$(dirname "$0")/.." && pwd -P)/build/gfx/$gfx_platform"
+  fi
+  for need in include/SDL3/SDL.h include/webgpu/webgpu.h include/webgpu/wgpu.h lib/libSDL3.a lib/libwgpu_native.a; do
+    if [ ! -f "$gfx_prefix/$need" ]; then
+      echo "error: the module calls runtime/gfx/, and $gfx_prefix/$need is not there: run scripts/fetch-gfx.sh, or set NISH_GFX_PREFIX to an install of SDL3 and wgpu-native" >&2
+      exit 2
+    fi
+  done
+fi
 if [ "$sqlite_wanted" = 1 ] && [ -z "$sqlite_dir" ]; then
   echo "error: the module calls SQLite, and $(dirname "$0")/../runtime/sqlite/ is not there" >&2
   exit 2
@@ -705,6 +750,15 @@ case "$CC" in /*) ;; */*) CC="$(pwd)/$CC" ;; esac
 # path in it (-Iinclude) resolves against runtime/sqlite/, the directory every
 # unit is compiled from. A -D or -U in it for one of these names replaces the
 # default, so the compile does not warn about a macro defined twice.
+# SQLITE_OMIT_UTF16 is not a default, and NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16
+# is the documented opt-in (docs/guide/using-nish/cli.md). By nm it removes 20 of the
+# 22 sqlite3_*16 functions the default defines (sqlite3_column_bytes16 and
+# sqlite3_value_bytes16 stay), and SQLite then takes every database file to be
+# UTF-8, so a UTF-16 file with tables answers SQLITE_CORRUPT. For that it saves
+# about 3 KB of a linked program's .text (0.3% under speed, 0.4% under size),
+# and may cost time: bench/sqlite's insert median rose 6.3%, but how much is
+# not settled (docs/security/sqlite.md). tests/run.js pins both: the default
+# keeps sqlite3_column_text16, and the opt-in links nish/sqlite.
 if [ "$threads" = 1 ] && [ "$profile" != wasi ]; then sqlite_threadsafe=2; else sqlite_threadsafe=0; fi
 sqlite_extra=()
 read -r -a sqlite_extra <<< "${NISH_SQLITE_CFLAGS:-}"
@@ -775,6 +829,46 @@ sqlite_objects() {
     [ -f "$from/${unit%.c}.o" ] || { echo "error: --sqlite-from: $from/${unit%.c}.o is missing" >&2; exit 2; }
     inputs+=("$from/${unit%.c}.o")
   done < <(sqlite_unit_names)
+}
+
+# The units of runtime/gfx/, by name, in the order they are linked.
+gfx_unit_names() {
+  (cd -- "$gfx_dir" && for unit in *.c; do [ -f "$unit" ] && printf '%s\n' "$unit"; done)
+}
+# Adds the objects of runtime/gfx/ and the libraries they call to this link.
+# Each unit is compiled into the link's own directory, by its bare name from
+# inside runtime/gfx/ as sqlite_units does, with the flags given less -flto:
+# the shim is a thin layer over two native libraries, so there is nothing for
+# LTO to see through. The libraries are static archives; what else each needs
+# is the system's: on Linux, pthreads and dlopen (SDL opens its Wayland and
+# X11 client libraries at run time) and libm; on macOS, the frameworks SDL's
+# Cocoa driver and wgpu-native's Metal backend call. Nothing is added for a
+# module that does not call runtime/gfx/.
+gfx_libs=()
+gfx_objects() {
+  local unit flag
+  local -a flags
+  [ "$gfx_wanted" = 1 ] || return 0
+  make_work
+  mkdir -p -- "$work/gfx"
+  flags=()
+  for flag in "$@"; do
+    case "$flag" in -flto) ;; *) flags+=("$flag") ;; esac
+  done
+  while IFS= read -r unit; do
+    (cd -- "$gfx_dir" && exec "$CC" "${flags[@]}" -I. -I"$gfx_prefix/include" -c "$unit" -o "$work/gfx/${unit%.c}.o") ||
+      { echo "error: runtime/gfx/$unit did not compile" >&2; exit 1; }
+    inputs+=("$work/gfx/${unit%.c}.o")
+  done < <(gfx_unit_names)
+  gfx_libs=(-L"$gfx_prefix/lib" -lSDL3 -lwgpu_native)
+  case "$(uname -s)" in
+    Darwin)
+      for flag in Cocoa CoreFoundation CoreVideo Foundation IOKit Carbon Metal QuartzCore; do
+        gfx_libs+=(-framework "$flag")
+      done
+      gfx_libs+=(-weak_framework UniformTypeIdentifiers) ;;
+    *) gfx_libs+=(-pthread -ldl) ;;
+  esac
 }
 
 if [ -n "$sqlite_to" ]; then
@@ -855,7 +949,7 @@ fi
 # under `set -u` is a fatal "unbound variable" -- bash 4.4 made it legal, which is
 # why Linux never noticed. `pgo`, `elf`, `strip_flag` and `libs` are all empty on
 # ordinary builds, so please do not simplify these back.
-case "$profile" in debug|speed|size) sqlite_objects "${compile[@]}" ;; esac
+case "$profile" in debug|speed|size) sqlite_objects "${compile[@]}"; gfx_objects "${compile[@]}" ;; esac
 # A package's own C sources join the inputs here, after the runtime's halves
 # and SQLite were decided from the IR alone, so a source can neither stand in
 # for runtime.c nor be taken for one of its siblings. clang compiles each by
@@ -868,10 +962,10 @@ if [ ${#link_libs[@]} -gt 0 ] || [ ${#link_sources[@]} -gt 0 ]; then
 fi
 case "$profile" in
   debug)
-    "$CC" "${common[@]}" "${inputs[@]}" ${link_libs[@]+"${link_libs[@]}"} -lm -o "$out" ;;
+    "$CC" "${common[@]}" "${inputs[@]}" ${link_libs[@]+"${link_libs[@]}"} ${gfx_libs[@]+"${gfx_libs[@]}"} -lm -o "$out" ;;
   speed|size)
     "$CC" "${common[@]}" "${optimise[@]}" ${lto_parts[@]+"${lto_parts[@]}"} \
-      "${gc[@]}" ${strip_flag[@]+"${strip_flag[@]}"} "${inputs[@]}" ${link_libs[@]+"${link_libs[@]}"} -lm -o "$out" ;;
+      "${gc[@]}" ${strip_flag[@]+"${strip_flag[@]}"} "${inputs[@]}" ${link_libs[@]+"${link_libs[@]}"} ${gfx_libs[@]+"${gfx_libs[@]}"} -lm -o "$out" ;;
   wasm|wasm-host)
     # A region's chunks come from malloc, and the freestanding wasm runtime
     # (runtime-wasm.c) has none, so IR that makes or enters one is refused here
@@ -1000,6 +1094,46 @@ case "$profile" in
         *.ll) if grep -qE '^define void @nish_reset_arena\(' "$i"; then roots_wanted=1; round_wanted=1; fi ;;
       esac
     done
+    # Wasm threads (WP89 §21): wasm-host under --threads links nish:parallel's
+    # pool. runtime-parallel.c and runtime-cross.c are added for IR that runs a
+    # range, a scope or a cross-thread copy, compiled with NISH_WASM_THREADS
+    # beside runtime-wasm.c's locked heap; the memory is shared and imported
+    # (and exported again, so a loader reads it as before), and the page
+    # spawns the workers. A guarded program only: a worker's panic is raised
+    # on the main thread through the loader's `nish.panic`. Roots are refused:
+    # their reset empties one thread's arena while another allocates. Without
+    # --threads such IR is refused here, as regions are, rather than at the link.
+    wasm_threads=0
+    par_wanted=0
+    for i in ${inputs[@]+"${inputs[@]}"}; do
+      case "$i" in
+        *.ll) if grep -qE '@nish_(parallel_range|scope_|cross_)' "$i"; then par_wanted=1; fi ;;
+      esac
+    done
+    if [ "$threads" = 1 ] && [ "$profile" = wasm-host ]; then
+      if [ "$host_panics" = 0 ]; then
+        echo "error: --threads under --profile wasm-host needs a program whose loader guards panics (module storage or a host module): a worker's panic is raised through it" >&2
+        exit 2
+      fi
+      if [ "$roots_wanted" = 1 ]; then
+        echo "error: --threads under --profile wasm-host cannot link root storage: a root reset empties one thread's arena while another allocates" >&2
+        exit 2
+      fi
+      wasm_threads=1
+      round_wanted=1
+      if [ "$par_wanted" = 1 ]; then
+        for unit in parallel cross; do
+          named=0
+          for i in ${inputs[@]+"${inputs[@]}"}; do
+            case "$i" in */runtime-"$unit".c|runtime-"$unit".c) named=1 ;; esac
+          done
+          if [ "$named" = 0 ]; then inputs+=("$(cd "$(dirname "$0")/../runtime" && pwd)/runtime-$unit.c"); fi
+        done
+      fi
+    elif [ "$par_wanted" = 1 ]; then
+      echo "error: the IR runs nish:parallel, which the $profile profile links only as --profile wasm-host --threads" >&2
+      exit 2
+    fi
     if [ "$round_wanted" = 1 ] && [ "$wasm_named" = 0 ]; then
       inputs+=("$(cd "$(dirname "$0")/../runtime" && pwd)/runtime-wasm.c")
     fi
@@ -1007,6 +1141,7 @@ case "$profile" in
     # memory.fill/memory.copy instructions instead of libc calls the freestanding link lacks.
     wasm_compile=(-Wno-override-module --target=wasm32-unknown-unknown -Oz -nostdlib -mbulk-memory -ffp-contract=off)
     if [ "$roots_wanted" = 1 ]; then wasm_compile+=(-DNISH_WASM_ROOTS); fi
+    if [ "$wasm_threads" = 1 ]; then wasm_compile+=(-matomics -DNISH_WASM_THREADS); fi
     if [ "$profile" = wasm ]; then
       "$CC" "${wasm_compile[@]}" \
         ${tls[@]+"${tls[@]}"} \
@@ -1118,11 +1253,26 @@ case "$profile" in
           exports+=("-Wl,--export=$name")
         done
       fi
+      # A worker of the page's pool (runtime/page-gfx.mjs) sets its own
+      # stack and thread-local block, both from `nish_thread_block`, then runs
+      # `nish_worker_run` until the page closes it.
+      if [ "$wasm_threads" = 1 ]; then
+        for name in __stack_pointer __wasm_init_tls __tls_size __tls_align nish_thread_block \
+                    nish_worker_run nish_worker_failed nish_worker_pieces; do
+          exports+=("-Wl,--export=$name")
+        done
+      fi
       # shellcheck disable=SC2054 # -Wl,<flag> is one argument: the comma is the linker's
       memory=(-Wl,-z,stack-size=65536)
       if [ -n "$memory_mib" ]; then
         bytes=$((memory_mib * 1048576))
         memory+=("-Wl,--initial-memory=$bytes" "-Wl,--max-memory=$bytes")
+      elif [ "$wasm_threads" = 1 ]; then
+        # A shared memory declares its maximum; 1 GiB unless --memory names one.
+        memory+=("-Wl,--max-memory=1073741824")
+      fi
+      if [ "$wasm_threads" = 1 ]; then
+        memory+=("-Wl,--shared-memory" "-Wl,--import-memory" "-Wl,--export-memory")
       fi
       # binaryen's size pass is optional: the module is complete without it.
       # It runs twice when wasm-opt is installed. clang 18 runs it itself after
@@ -1160,7 +1310,11 @@ case "$profile" in
             -Wl,--no-entry ${exports[@]+"${exports[@]}"} "${memory[@]}" -Wl,--strip-all -Wl,--gc-sections \
             "${host_inputs[@]}" -o "$out"
           if command -v wasm-opt >/dev/null 2>&1; then
-            wasm-opt -Oz --enable-bulk-memory --strip-target-features "$out" -o "$out"
+            if [ "$wasm_threads" = 1 ]; then
+              wasm-opt -Oz --enable-bulk-memory --enable-threads --strip-target-features "$out" -o "$out"
+            else
+              wasm-opt -Oz --enable-bulk-memory --strip-target-features "$out" -o "$out"
+            fi
             wasm_opt="wasm-opt -Oz"
           else
             wasm_opt="no wasm-opt"

@@ -22,6 +22,7 @@
       "scripts/**/*.mjs",
       "scripts/**/*.js",
       ".claude/hooks/*.mjs",
+      "!examples/**/*.md",
       "!**/build",
       "!**/node_modules",
       "!tests/cases"
@@ -253,6 +254,19 @@
                 ]
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["std/gpu/sys.ts"],
+      "formatter": {
+        "enabled": false
+      },
+      "linter": {
+        "rules": {
+          "style": {
+            "useNamingConvention": "off"
           }
         }
       }

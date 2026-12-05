@@ -85,9 +85,9 @@ static int nish_cpu_has_avx2(void) {
    choosing its stops inside the shared block loop is a branch on the class in
    every block of the text loop JsonTokenizer runs, and a test on entry costs
    each path its loop unswitching at -O3 and a prologue's worth of bytes at
-   -Oz. Its base path is the 16-byte one on every machine, AVX2 or not: a
-   writer's strings are short, and a 32-byte copy would not fit the file's
-   ceiling. */
+   -Oz. Its run kernel's base path is the 16-byte one on every machine, AVX2
+   or not; the writer, nish_json_put_string, copies while it scans and has an
+   AVX2 walk of its own for a string over 32 bytes. */
 enum { NISH_RUN_BLANK = 0, NISH_RUN_DIGIT = 1, NISH_RUN_TEXT = 2, NISH_RUN_PLAIN = 3 };
 
 /* One path of a run kernel: the class, then the nish.h contract. The plain
@@ -247,13 +247,31 @@ static inline unsigned nish_run_stops_sse2(int cls, __m128i v) {
   return (unsigned)_mm_movemask_epi8(_mm_or_si128(stop, v));
 }
 
+/* The plain class's stops among the 16 bytes of `v`, a bit a byte. */
+static inline unsigned nish_plain_stops_v(__m128i v) {
+  __m128i stop = _mm_or_si128(_mm_or_si128(_mm_cmpeq_epi8(v, _mm_set1_epi8(0x22)), _mm_cmpeq_epi8(v, _mm_set1_epi8(0x5c))),
+                              _mm_cmpeq_epi8(_mm_min_epu8(v, _mm_set1_epi8(0x1f)), v));
+  return (unsigned)_mm_movemask_epi8(stop);
+}
+
+static inline unsigned nish_plain_stops_sse2(const uint8_t *p) {
+  return nish_plain_stops_v(_mm_loadu_si128((const __m128i *)p));
+}
+
+/* A span of 16 bytes or more ends with one block that overlaps the last one
+   rather than a byte at a time: it lies inside the span, and the bytes it
+   shares with the blocks already read are masked off, so a stop among them
+   is not found twice. */
 static int64_t nish_plain_base(int cls, const uint8_t *p, int64_t i, int64_t to) {
+  int64_t from = i;
   for (; to - i >= 16; i += 16) {
-    __m128i v = _mm_loadu_si128((const __m128i *)(p + i));
-    __m128i stop = _mm_or_si128(_mm_or_si128(_mm_cmpeq_epi8(v, _mm_set1_epi8(0x22)), _mm_cmpeq_epi8(v, _mm_set1_epi8(0x5c))),
-                                _mm_cmpeq_epi8(_mm_min_epu8(v, _mm_set1_epi8(0x1f)), v));
-    unsigned m = (unsigned)_mm_movemask_epi8(stop);
+    unsigned m = nish_plain_stops_sse2(p + i);
     if (m != 0) return i + __builtin_ctz(m);
+  }
+  if (i < to && to - from >= 16) {
+    int64_t at = to - 16;
+    unsigned m = nish_plain_stops_sse2(p + at) & (~0u << (i - at));
+    return m != 0 ? at + __builtin_ctz(m) : to;
   }
   return nish_plain_scalar(cls, p, i, to);
 }
@@ -357,12 +375,23 @@ static inline uint64_t nish_run_stops_neon(int cls, uint8x16_t v) {
   return vget_lane_u64(vreinterpret_u64_u8(vshrn_n_u16(vreinterpretq_u16_u8(stop), 4)), 0);
 }
 
+static inline uint64_t nish_plain_stops_neon(const uint8_t *p) {
+  uint8x16_t v = vld1q_u8(p);
+  uint8x16_t stop = vorrq_u8(vorrq_u8(vceqq_u8(v, vdupq_n_u8(0x22)), vceqq_u8(v, vdupq_n_u8(0x5c))), vcleq_u8(v, vdupq_n_u8(0x1f)));
+  return vget_lane_u64(vreinterpret_u64_u8(vshrn_n_u16(vreinterpretq_u16_u8(stop), 4)), 0);
+}
+
+/* The SSE2 path's overlapping last block, four mask bits a byte. */
 static int64_t nish_plain_base(int cls, const uint8_t *p, int64_t i, int64_t to) {
+  int64_t from = i;
   for (; to - i >= 16; i += 16) {
-    uint8x16_t v = vld1q_u8(p + i);
-    uint8x16_t stop = vorrq_u8(vorrq_u8(vceqq_u8(v, vdupq_n_u8(0x22)), vceqq_u8(v, vdupq_n_u8(0x5c))), vcleq_u8(v, vdupq_n_u8(0x1f)));
-    uint64_t m = vget_lane_u64(vreinterpret_u64_u8(vshrn_n_u16(vreinterpretq_u16_u8(stop), 4)), 0);
+    uint64_t m = nish_plain_stops_neon(p + i);
     if (m != 0) return i + (int64_t)(__builtin_ctzll(m) >> 2);
+  }
+  if (i < to && to - from >= 16) {
+    int64_t at = to - 16;
+    uint64_t m = nish_plain_stops_neon(p + at) & (~0ull << (4 * (i - at)));
+    return m != 0 ? at + (int64_t)(__builtin_ctzll(m) >> 2) : to;
   }
   return nish_plain_scalar(cls, p, i, to);
 }
@@ -427,16 +456,28 @@ static int64_t nish_run_base(int cls, const uint8_t *p, int64_t from, int64_t to
 #endif
 
 #if defined(NISH_RUN_CHOOSES)
-/* Which path `NISH_SIMD` and this machine pick: runtime-simd.c's
-   `nish_any_choose`, for the run kernels. */
-static nish_run_path nish_run_choose(void) {
+/* Which path `NISH_SIMD` and this machine pick, runtime-simd.c's
+   `nish_any_choose`: 0 for the scalar one, 1 for the base one, 2 for AVX2.
+   A number rather than a kernel, so the run kernels and the JSON writer each
+   map it to their own paths and neither links the other's. The writer has no
+   scalar walk on x86-64: under `NISH_SIMD=scalar` it takes the 16-byte SSE2
+   base walk, as under `base`. */
+static int nish_run_level(void) {
   const char *pin = getenv("NISH_SIMD");
-  if (pin != NULL && strcmp(pin, "scalar") == 0) return nish_run_scalar;
-  if (pin != NULL && strcmp(pin, "base") == 0) return nish_run_base;
+  if (pin != NULL && strcmp(pin, "scalar") == 0) return 0;
+  if (pin != NULL && strcmp(pin, "base") == 0) return 1;
 #if defined(NISH_SIMD_SSE2)
-  if (nish_cpu_has_avx2()) return nish_run_avx2;
+  if (nish_cpu_has_avx2()) return 2;
 #endif
-  return nish_run_base;
+  return 1;
+}
+
+static nish_run_path nish_run_choose(void) {
+  int level = nish_run_level();
+#if defined(NISH_SIMD_SSE2)
+  if (level == 2) return nish_run_avx2;
+#endif
+  return level == 0 ? nish_run_scalar : nish_run_base;
 }
 
 static int64_t nish_run_resolve(int cls, const uint8_t *p, int64_t from, int64_t to);
@@ -482,4 +523,353 @@ int64_t nish_bytes_skip_json_text(const uint8_t *p, int64_t from, int64_t to) {
 
 int64_t nish_bytes_skip_json_plain(const uint8_t *p, int64_t from, int64_t to) {
   return NISH_PLAIN_PATH(NISH_RUN_PLAIN, p, from, to);
+}
+
+/* One byte JSON escapes, at `buf[o]`: `\"`, `\\`, the five short escapes, or
+   `\u00XX` in lower-case hex, as std/json.ts's `jsonShortEscape` and
+   `jsonHexByte` spell them. Answers the new end, or -1 when it does not fit
+   before `cap`. */
+static int64_t nish_json_escape_byte(uint8_t *buf, int64_t o, int64_t cap, uint8_t c) {
+  uint8_t letter = c == 0x22 || c == 0x5c ? c
+                   : c == 0x0a           ? 'n'
+                   : c == 0x09           ? 't'
+                   : c == 0x0d           ? 'r'
+                   : c == 0x08           ? 'b'
+                   : c == 0x0c           ? 'f'
+                                         : 0;
+  if (letter) {
+    if (cap - o < 2) return -1;
+    buf[o] = 0x5c;
+    buf[o + 1] = letter;
+    return o + 2;
+  }
+  if (cap - o < 6) return -1;
+  static const char hex[] = "0123456789abcdef";
+  buf[o] = 0x5c;
+  buf[o + 1] = 'u';
+  buf[o + 2] = '0';
+  buf[o + 3] = '0';
+  buf[o + 4] = (uint8_t)hex[c >> 4];
+  buf[o + 5] = (uint8_t)hex[c & 15];
+  return o + 6;
+}
+
+#if defined(NISH_SIMD_SSE2)
+/* The stops among the `n` bytes at `p`, 4 <= n <= 16, as bits from 0 for
+   p[0]: read as two loads that may overlap, of 4, 8 or 16 bytes, never
+   outside the `n`. */
+static inline unsigned nish_json_stops_short(const uint8_t *p, int64_t n) {
+  if (n >= 8) {
+    unsigned m = nish_plain_stops_v(
+        _mm_unpacklo_epi64(_mm_loadl_epi64((const __m128i *)p), _mm_loadl_epi64((const __m128i *)(p + n - 8))));
+    return (m & 0xff) | (m >> 8) << (n - 8);
+  }
+  uint32_t a, b;
+  __builtin_memcpy(&a, p, 4);
+  __builtin_memcpy(&b, p + n - 4, 4);
+  unsigned m = nish_plain_stops_v(_mm_unpacklo_epi32(_mm_cvtsi32_si128((int)a), _mm_cvtsi32_si128((int)b)));
+  return (m & 0xf) | ((m >> 4) & 0xf) << (n - 4);
+}
+#endif
+
+/* The first byte of `p[i, to)` JSON escapes, or `to`: `skipJsonPlain`'s
+   answer. With SSE2 every window of 4 bytes or more is read in blocks that
+   lie inside it, the last overlapping the one before. */
+static inline int64_t nish_json_plain_end(const uint8_t *p, int64_t i, int64_t to) {
+#if defined(NISH_SIMD_SSE2)
+  int64_t n = to - i;
+  if (n >= 16) {
+    for (; to - i >= 16; i += 16) {
+      unsigned m = nish_plain_stops_sse2(p + i);
+      if (m != 0) return i + __builtin_ctz(m);
+    }
+    if (i == to) return to;
+    int64_t at = to - 16;
+    unsigned m = nish_plain_stops_sse2(p + at) & (~0u << (i - at));
+    return m != 0 ? at + __builtin_ctz(m) : to;
+  }
+  if (n >= 4) {
+    unsigned m = nish_json_stops_short(p + i, n);
+    return m != 0 ? i + __builtin_ctz(m) : to;
+  }
+#endif
+  while (i < to && p[i] >= 0x20 && p[i] != 0x22 && p[i] != 0x5c) i++;
+  return i;
+}
+
+/* `n` bytes from `s` to `d`, which do not overlap, in moves of 16, 8 or 4
+   bytes that may overlap one another, never outside the `n`. */
+static inline void nish_json_copy(uint8_t *d, const uint8_t *s, int64_t n) {
+  if (n >= 16) {
+    int64_t k = 0;
+    for (; n - k > 16; k += 16) __builtin_memcpy(d + k, s + k, 16);
+    __builtin_memcpy(d + n - 16, s + n - 16, 16);
+  } else if (n >= 8) {
+    uint64_t a, b;
+    __builtin_memcpy(&a, s, 8);
+    __builtin_memcpy(&b, s + n - 8, 8);
+    __builtin_memcpy(d, &a, 8);
+    __builtin_memcpy(d + n - 8, &b, 8);
+  } else if (n >= 4) {
+    uint32_t a, b;
+    __builtin_memcpy(&a, s, 4);
+    __builtin_memcpy(&b, s + n - 4, 4);
+    __builtin_memcpy(d, &a, 4);
+    __builtin_memcpy(d + n - 4, &b, 4);
+  } else {
+    for (int64_t k = 0; k < n; k++) d[k] = s[k];
+  }
+}
+
+/* The closing quote at `buf[o]`, `o` the end of a string's bytes or -1:
+   the end past it, or -1 when it does not fit. */
+static inline int32_t nish_json_close(uint8_t *buf, int64_t o, int64_t cap) {
+  if (o < 0 || o >= cap) return -1;
+  buf[o] = 0x22;
+  return (int32_t)(o + 1);
+}
+
+/* `s[i, to)` and the closing quote at `buf[o]`, each run's end found and the
+   run copied in two passes. */
+static inline int32_t nish_json_put_rest(uint8_t *buf, int64_t o, int32_t cap32, const uint8_t *s, int64_t i, int64_t to) {
+  int64_t cap = cap32; /* an int32 cap lets the escape check hoist cap - 2 */
+  while (i < to) {
+    int64_t j = nish_json_plain_end(s, i, to);
+    if (cap - o < j - i) return -1;
+    nish_json_copy(buf + o, s + i, j - i);
+    o += j - i;
+    if (j == to) break;
+    o = nish_json_escape_byte(buf, o, cap, s[j]);
+    if (o < 0) return -1;
+    i = j + 1;
+  }
+  return nish_json_close(buf, o, cap);
+}
+
+#if defined(NISH_SIMD_SSE2)
+/* The stop bytes of a block, as a vector of 0xff lanes. */
+static inline __m128i nish_plain_stop_lanes(__m128i v) {
+  __m128i stop = _mm_or_si128(_mm_cmpeq_epi8(v, _mm_set1_epi8(0x22)), _mm_cmpeq_epi8(v, _mm_set1_epi8(0x5c)));
+  return _mm_or_si128(stop, _mm_cmpeq_epi8(_mm_min_epu8(v, _mm_set1_epi8(0x1f)), v));
+}
+
+/* The fused walk of a string over 32 bytes, its quotes left to the caller:
+   `s[i, to)` written at `buf[o]` with its escapes. Answers the new end, or
+   -1 when it does not fit before `cap`.
+
+   Each block is stored before its stops are read, which is right for the
+   bytes before the first stop and harmless past it: the walk advances over
+   those only, and the escape or the next store writes the rest. Every byte
+   left needs one byte of room at least, so the walk answers -1 as soon as
+   the room is less than the bytes left, and while it is not, a block of the
+   bytes left fits. The last 1 to 15 bytes are one block ending at `to`,
+   which overlaps bytes already copied when the run since the last escape
+   (`run` its start) is 16 bytes long, and are found and copied in two
+   passes when it is not. */
+static __attribute__((noinline)) int32_t nish_json_put_base(uint8_t *buf, int64_t o, int64_t cap, const uint8_t *s, int64_t i,
+                                                           int64_t to) {
+  int64_t run = i;
+  for (;;) {
+    int64_t left = to - i, k = 0;
+    unsigned m;
+    if (cap - o < left) return -1;
+    for (; left - k >= 32; k += 32) {
+      __m128i a = _mm_loadu_si128((const __m128i *)(s + i + k)), b = _mm_loadu_si128((const __m128i *)(s + i + k + 16));
+      _mm_storeu_si128((__m128i *)(buf + o + k), a);
+      _mm_storeu_si128((__m128i *)(buf + o + k + 16), b);
+      __m128i sa = nish_plain_stop_lanes(a), sb = nish_plain_stop_lanes(b);
+      if (_mm_movemask_epi8(_mm_or_si128(sa, sb)) != 0) {
+        m = (unsigned)_mm_movemask_epi8(sa) | (unsigned)_mm_movemask_epi8(sb) << 16;
+        goto stop;
+      }
+    }
+    if (left - k >= 16) {
+      __m128i v = _mm_loadu_si128((const __m128i *)(s + i + k));
+      _mm_storeu_si128((__m128i *)(buf + o + k), v);
+      m = nish_plain_stops_v(v);
+      if (m != 0) goto stop;
+      k += 16;
+    }
+    i += k;
+    o += k;
+    if (i == to) return nish_json_close(buf, o, cap);
+    if (to - 16 >= run) {
+      int64_t back = 16 - (to - i);
+      __m128i v = _mm_loadu_si128((const __m128i *)(s + to - 16));
+      _mm_storeu_si128((__m128i *)(buf + o - back), v);
+      m = nish_plain_stops_v(v) >> back;
+      if (m == 0) return nish_json_close(buf, o + (to - i), cap);
+      k = 0;
+      goto stop;
+    }
+    {
+      int64_t j = nish_json_plain_end(s, i, to);
+      nish_json_copy(buf + o, s + i, j - i);
+      o += j - i;
+      if (j == to) return nish_json_close(buf, o, cap);
+      i = j;
+      goto escape;
+    }
+  stop:
+    k += __builtin_ctz(m);
+    i += k;
+    o += k;
+  escape:
+    o = nish_json_escape_byte(buf, o, cap, s[i]);
+    if (o < 0) return -1;
+    run = ++i;
+  }
+}
+
+/* A string of under 4 bytes, a byte at a time. */
+static __attribute__((noinline)) int32_t nish_json_put_tiny(uint8_t *buf, int64_t o, int64_t cap, const uint8_t *s, int64_t i,
+                                                           int64_t to) {
+  for (; i < to; i++) {
+    uint8_t c = s[i];
+    if (c >= 0x20 && c != 0x22 && c != 0x5c) {
+      if (o >= cap) return -1;
+      buf[o++] = c;
+    } else {
+      o = nish_json_escape_byte(buf, o, cap, c);
+      if (o < 0) return -1;
+    }
+  }
+  return nish_json_close(buf, o, cap);
+}
+
+/* A string of 4 to 32 bytes, copied whole as two blocks or moves that may
+   overlap; one mask of its stops says how much of the copy is right. The
+   bytes after its first stop go the two-pass way. */
+static __attribute__((noinline)) int32_t nish_json_put_short(uint8_t *buf, int64_t o, int64_t cap, const uint8_t *s, int64_t i,
+                                                            int64_t to) {
+  int64_t n = to - i;
+  unsigned m;
+  if (cap - o < n) return -1;
+  if (n >= 16) {
+    __m128i a = _mm_loadu_si128((const __m128i *)(s + i)), b = _mm_loadu_si128((const __m128i *)(s + to - 16));
+    _mm_storeu_si128((__m128i *)(buf + o), a);
+    _mm_storeu_si128((__m128i *)(buf + o + n - 16), b);
+    m = nish_plain_stops_v(a) | nish_plain_stops_v(b) << (n - 16);
+  } else {
+    nish_json_copy(buf + o, s + i, n);
+    m = nish_json_stops_short(s + i, n);
+  }
+  if (m == 0) return nish_json_close(buf, o + n, cap);
+  i += __builtin_ctz(m);
+  o = nish_json_escape_byte(buf, o + __builtin_ctz(m), cap, s[i]);
+  if (o < 0) return -1;
+  return nish_json_put_rest(buf, o, cap, s, i + 1, to);
+}
+
+/* Copies the 32 bytes at `s` to `d` and answers the mask of their stops,
+   shifted down by `back`. */
+__attribute__((target("avx2"))) static inline unsigned nish_json_stops32(const uint8_t *s, uint8_t *d, int64_t back) {
+  __m256i v = _mm256_loadu_si256((const __m256i *)s);
+  _mm256_storeu_si256((__m256i *)d, v);
+  __m256i stop = _mm256_or_si256(
+      _mm256_or_si256(_mm256_cmpeq_epi8(v, _mm256_set1_epi8(0x22)), _mm256_cmpeq_epi8(v, _mm256_set1_epi8(0x5c))),
+      _mm256_cmpeq_epi8(_mm256_min_epu8(v, _mm256_set1_epi8(0x1f)), v));
+  return (unsigned)_mm256_movemask_epi8(stop) >> back;
+}
+
+/* The base walk with 32-byte blocks: the last 1 to 31 bytes are one block
+   ending at `to` when the run since the last escape is 32 bytes long. When
+   it is not, they are a 16-byte block if 16 are left, then one block ending
+   at `to` when the run is 16 bytes long, and the short or tiny writer's way
+   when it is not. */
+__attribute__((target("avx2"), noinline)) static int32_t nish_json_put_avx2(uint8_t *buf, int64_t o, int64_t cap, const uint8_t *s,
+                                                                            int64_t i, int64_t to) {
+  int64_t run = i;
+  for (;;) {
+    int64_t left = to - i, k = 0;
+    unsigned m = 0;
+    if (cap - o < left) return -1;
+    for (; left - k >= 32; k += 32) {
+      m = nish_json_stops32(s + i + k, buf + o + k, 0);
+      if (m != 0) break;
+    }
+    if (m == 0) {
+      i += k;
+      o += k;
+      if (i == to) return nish_json_close(buf, o, cap);
+      if (to - 32 >= run) {
+        k = 32 - (to - i);
+        m = nish_json_stops32(s + to - 32, buf + o - k, k);
+        if (m == 0) return nish_json_close(buf, o + (to - i), cap);
+        k = 0;
+      } else {
+        if (to - i >= 16) {
+          __m128i v = _mm_loadu_si128((const __m128i *)(s + i));
+          _mm_storeu_si128((__m128i *)(buf + o), v);
+          m = nish_plain_stops_v(v);
+          if (m == 0) {
+            i += 16;
+            o += 16;
+            if (i == to) return nish_json_close(buf, o, cap);
+          }
+        }
+        if (m == 0) {
+          if (to - 16 < run) return to - i >= 4 ? nish_json_put_short(buf, o, cap, s, i, to) : nish_json_put_tiny(buf, o, cap, s, i, to);
+          k = 16 - (to - i);
+          __m128i v = _mm_loadu_si128((const __m128i *)(s + to - 16));
+          _mm_storeu_si128((__m128i *)(buf + o - k), v);
+          m = nish_plain_stops_v(v) >> k;
+          if (m == 0) return nish_json_close(buf, o + (to - i), cap);
+          k = 0;
+        }
+      }
+    }
+    k += __builtin_ctz(m);
+    i += k;
+    o = nish_json_escape_byte(buf, o + k, cap, s[i]);
+    if (o < 0) return -1;
+    run = ++i;
+  }
+}
+
+/* The walk a string over 32 bytes takes: at first the one that asks the run
+   kernels' chooser, which then stores the AVX2 walk, or the 16-byte SSE2 base
+   walk for `NISH_SIMD=base`, for a machine without AVX2 and for
+   `NISH_SIMD=scalar` too: the writer has no scalar walk on x86-64, so
+   `scalar` pins the base walk, not a byte loop. Read and written with relaxed
+   atomics, as `nish_run` is. */
+typedef int32_t (*nish_json_long_path)(uint8_t *buf, int64_t o, int64_t cap, const uint8_t *s, int64_t i, int64_t to);
+static int32_t nish_json_long_first(uint8_t *buf, int64_t o, int64_t cap, const uint8_t *s, int64_t i, int64_t to);
+static nish_json_long_path nish_json_long = nish_json_long_first;
+
+static __attribute__((noinline, cold)) int32_t nish_json_long_first(uint8_t *buf, int64_t o, int64_t cap, const uint8_t *s, int64_t i,
+                                                                   int64_t to) {
+  nish_json_long_path path = nish_run_level() == 2 ? nish_json_put_avx2 : nish_json_put_base;
+  __atomic_store_n(&nish_json_long, path, __ATOMIC_RELAXED);
+  return path(buf, o, cap, s, i, to);
+}
+#endif
+
+/* `jsonPutString`'s walk (std/json.ts; the emitter makes the call,
+   src/kernels.ts): `src[from, to)` as a JSON string, its quotes and escapes
+   included, written into `buf` from `at`. Answers the new end, or -1 when
+   `at` is negative or the text does not fit before `len`, the array's length
+   as the Nish code's `toI32` reads it; the bytes from `at` up to `len` may
+   then have been written, never one past it, and the caller's cursor has not
+   moved. The caller has checked `0 <= from <= to <= src's length`. Each walk
+   checks the room for the bytes it has left before it stores a block.
+
+   With SSE2, on every `NISH_SIMD` path, a string of under 4 bytes goes a
+   byte at a time, one of 4 to 32 is copied whole, as two blocks or moves
+   that may overlap, with one mask of its stops saying how much of the copy
+   is right, and a longer one takes the fused walk of the base or AVX2 path.
+   A string of 4 to 32 bytes with no escape runs no loop. Without SSE2 each
+   run's end is found and the run copied in two passes. */
+int32_t nish_json_put_string(uint8_t *buf, int32_t len, int32_t at, const uint8_t *src, int64_t from, int64_t to) {
+  int64_t o = at, i = from;
+  if (at < 0 || at >= len) return -1;
+  buf[o++] = 0x22;
+#if defined(NISH_SIMD_SSE2)
+  int64_t cap = len, n = to - from;
+  if (n > 32) return __atomic_load_n(&nish_json_long, __ATOMIC_RELAXED)(buf, o, cap, src, i, to);
+  if (n >= 4) return nish_json_put_short(buf, o, cap, src, i, to);
+  return nish_json_put_tiny(buf, o, cap, src, i, to);
+#else
+  return nish_json_put_rest(buf, o, len, src, i, to);
+#endif
 }

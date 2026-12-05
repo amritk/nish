@@ -11,9 +11,12 @@
 import { HpackCursor, hpackDecodeInteger } from "nish/net/hpack";
 
 export const main = (): i32 => {
+  // Read from an array, so the call has no constant argument the compiler
+  // refuses (docs/LANGUAGE.md, "Contracts a call must meet"): it panics when run.
+  const hidden: i32[] = [0];
   const block: u8[] = [0, 1];
   const c = new HpackCursor(block, 0, 2);
   console.log(`a 1-bit prefix: ${hpackDecodeInteger(c, 1)}`);
-  console.log(`unreachable: ${hpackDecodeInteger(c, 0)}`);
+  console.log(`unreachable: ${hpackDecodeInteger(c, hidden[0])}`);
   return 0;
 };

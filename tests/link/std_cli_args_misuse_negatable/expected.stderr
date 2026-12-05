@@ -1,1 +1,2 @@
-cli-args: negatable(--color): --no-color is already declared
+api: cli-args: negatable(--color): --no-color is already declared
+Run 'api --help' for usage.

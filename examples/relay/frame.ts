@@ -31,11 +31,10 @@
  * the empty string, as frame.rs reads it.
  *
  * **Encoding** writes into the caller's array at `at` and answers the frame's
- * length, or -1 when it does not fit; nothing allocates. A window outside its
- * array is the program's mistake and panics.
+ * length, or -1 when it does not fit or `at` lies outside its array; nothing
+ * allocates.
  */
 
-import { h3CheckWindow } from "nish/net/http3-frame"
 import { quicPacketCopy } from "nish/net/quic-packet"
 import { websocketIsUtf8 } from "nish/net/websocket"
 
@@ -68,10 +67,14 @@ export const CLOSE_IDLE: i32 = 5
 export const CLOSE_SHUTDOWN: i32 = 6
 export const CLOSE_PROTOCOL_ERROR: i32 = 7
 
-/** What `relayDecode` answers for a frame it cannot read. */
+/**
+ * What `relayDecode` answers for a frame it cannot read; `FRAME_WINDOW` is a
+ * window outside its buffer, the caller's mistake rather than the peer's.
+ */
 export const FRAME_TRUNCATED: i32 = -1
 export const FRAME_UNKNOWN_TYPE: i32 = -2
 export const FRAME_UNTERMINATED: i32 = -3
+export const FRAME_WINDOW: i32 = -4
 
 /** The fixed lengths of the frames the relay writes. */
 export const RELAY_HELLO_OK_SIZE: i32 = 7
@@ -137,11 +140,13 @@ const relaySentByRelay = (type: i32): boolean =>
 
 /**
  * Decodes the frame in `buf[off .. off + len)` into `f`: its type, or
- * `FRAME_TRUNCATED`, `FRAME_UNKNOWN_TYPE` or `FRAME_UNTERMINATED`. Never
- * copies; see the module comment.
+ * `FRAME_TRUNCATED`, `FRAME_UNKNOWN_TYPE`, `FRAME_UNTERMINATED` or, for a
+ * window outside `buf`, `FRAME_WINDOW`. Never copies; see the module comment.
  */
 export const relayDecode = (f: RelayFrame, buf: u8[], off: i32, len: i32): i32 => {
-  h3CheckWindow("relayDecode", buf, off, len)
+  if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {
+    return FRAME_WINDOW
+  }
   f.fromRelay = false
   f.textStart = off
   f.textLength = 0
@@ -203,7 +208,9 @@ const relayPut = (out: u8[], at: i32, v: i64, n: i32): void => {
 
 /** HELLO_OK: the session id and the largest payload the relay forwards. */
 export const relayEncodeHelloOk = (out: u8[], at: i32, sessionId: i64, maxPayload: i32): i32 => {
-  h3CheckWindow("relayEncodeHelloOk", out, at, 0)
+  if (at < 0 || at > toI32(out.length)) {
+    return -1
+  }
   if (toI32(out.length) - at < RELAY_HELLO_OK_SIZE) {
     return -1
   }
@@ -220,8 +227,12 @@ export const relayEncodeHelloOk = (out: u8[], at: i32, sessionId: i64, maxPayloa
  * buffer never leaks the previous payload into this one's length.
  */
 export const relayEncodeData = (out: u8[], at: i32, seq: i32, buf: u8[], off: i32, len: i32): i32 => {
-  h3CheckWindow("relayEncodeData", out, at, 0)
-  h3CheckWindow("relayEncodeData", buf, off, len)
+  if (at < 0 || at > toI32(out.length)) {
+    return -1
+  }
+  if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {
+    return -1
+  }
   if (toI32(out.length) - at - RELAY_DATA_HEADER < len) {
     return -1
   }
@@ -233,7 +244,9 @@ export const relayEncodeData = (out: u8[], at: i32, seq: i32, buf: u8[], off: i3
 
 /** PONG: the PING's id and clock echoed, and how long the PING spent in the relay. */
 export const relayEncodePong = (out: u8[], at: i32, id: i64, sentAtMicros: i64, dwellMicros: i64): i32 => {
-  h3CheckWindow("relayEncodePong", out, at, 0)
+  if (at < 0 || at > toI32(out.length)) {
+    return -1
+  }
   if (toI32(out.length) - at < RELAY_PONG_SIZE) {
     return -1
   }
@@ -249,7 +262,9 @@ export const relayEncodePong = (out: u8[], at: i32, id: i64, sentAtMicros: i64, 
  * relay writes is a literal); -1 for one that is not, or that does not fit.
  */
 export const relayEncodeClose = (out: u8[], at: i32, code: i32, reason: string): i32 => {
-  h3CheckWindow("relayEncodeClose", out, at, 0)
+  if (at < 0 || at > toI32(out.length)) {
+    return -1
+  }
   const n: i32 = toI32(reason.length)
   if (toI32(out.length) - at < n + 4) {
     return -1
@@ -275,7 +290,9 @@ export const relayEncodeStats = (
   fromClient: i64,
   fromUpstream: i64
 ): i32 => {
-  h3CheckWindow("relayEncodeStats", out, at, 0)
+  if (at < 0 || at > toI32(out.length)) {
+    return -1
+  }
   if (toI32(out.length) - at < RELAY_STATS_SIZE) {
     return -1
   }

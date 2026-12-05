@@ -8,7 +8,7 @@ The 12 codes of band 8. [Diagnostics](../diagnostics.md) says what a code promis
 
 The message of a warning `--warn-portability` turns on contains:
 
-```text
+```log
 …counts UTF-8 bytes here, and UTF-16 units in TypeScript…
 ```
 
@@ -23,7 +23,7 @@ export const main = (): number => {
 };
 ```
 
-```text
+```log
 `name.length` counts UTF-8 bytes here, and UTF-16 units in TypeScript, and `main` returns it as the exit code
 ```
 
@@ -31,7 +31,7 @@ export const main = (): number => {
 
 The message of a warning `--warn-portability` turns on contains:
 
-```text
+```log
 …panics here outside its receiver's bounds, where TypeScript clamps…
 ```
 
@@ -48,7 +48,7 @@ export const main = (): number => {
 };
 ```
 
-```text
+```log
 `s.slice(0, at)` panics here outside its receiver's bounds, where TypeScript clamps: `at` is not proven inside `[0, length]`, and `substring` clamps in both
 ```
 
@@ -56,7 +56,7 @@ export const main = (): number => {
 
 The message of a warning `--warn-portability` turns on contains:
 
-```text
+```log
 …is copied into the array here, and TypeScript stores the same object…
 ```
 
@@ -78,7 +78,7 @@ export const main = (): number => {
 };
 ```
 
-```text
+```log
 `p` is copied into the array here, and TypeScript stores the same object, so the later write `p.x = 9` (line 11) is not seen through `ps`
 ```
 
@@ -86,7 +86,7 @@ export const main = (): number => {
 
 The message of a warning `--warn-portability` turns on contains:
 
-```text
+```log
 …overwrites the element a reference still reads, and TypeScript replaces the object instead…
 ```
 
@@ -107,7 +107,7 @@ export const main = (): number => {
 };
 ```
 
-```text
+```log
 `ps[0] = { x: 3, y: 4 }` overwrites the element a reference still reads, and TypeScript replaces the object instead (`r`, line 11)
 ```
 
@@ -115,7 +115,7 @@ export const main = (): number => {
 
 The message of a warning `--warn-portability` turns on contains:
 
-```text
+```log
 …is filled with zeros here, and with holes in TypeScript…
 ```
 
@@ -130,7 +130,7 @@ export const main = (): number => {
 };
 ```
 
-```text
+```log
 `new Array<f64>(n)` is filled with zeros here, and with holes in TypeScript, which read back as `undefined`
 ```
 
@@ -138,7 +138,7 @@ export const main = (): number => {
 
 The message of a warning `--warn-portability` turns on contains:
 
-```text
+```log
 …truncates here, and TypeScript divides exactly
 ```
 
@@ -152,7 +152,7 @@ export const main = (): number => {
 };
 ```
 
-```text
+```log
 this `/` on i32 truncates here, and TypeScript divides exactly
 ```
 
@@ -160,7 +160,7 @@ this `/` on i32 truncates here, and TypeScript divides exactly
 
 The message of a warning `--warn-portability` turns on contains:
 
-```text
+```log
 …wraps here, and TypeScript keeps counting past the range
 ```
 
@@ -175,7 +175,7 @@ export const main = (): number => {
 };
 ```
 
-```text
+```log
 this `+` on u8 wraps here, and TypeScript keeps counting past the range
 ```
 
@@ -183,7 +183,7 @@ this `+` on u8 wraps here, and TypeScript keeps counting past the range
 
 The message of a warning `--warn-portability` turns on contains:
 
-```text
+```log
 …reads back signed here, and unsigned in TypeScript
 ```
 
@@ -197,7 +197,7 @@ export const main = (): number => {
 };
 ```
 
-```text
+```log
 this `>>>` on i32 reads back signed here, and unsigned in TypeScript
 ```
 
@@ -205,7 +205,7 @@ this `>>>` on i32 reads back signed here, and unsigned in TypeScript
 
 The message of a warning `--warn-portability` turns on contains:
 
-```text
+```log
 …is a 64-bit integer here, and a double in TypeScript…
 ```
 
@@ -219,7 +219,7 @@ export const main = (): number => {
 };
 ```
 
-```text
+```log
 `total` is a 64-bit integer here, and a double in TypeScript, which rounds past 2^53
 ```
 
@@ -227,7 +227,7 @@ export const main = (): number => {
 
 The message of a warning `--warn-portability` turns on contains:
 
-```text
+```log
 …follows the native NaN and signed-zero rules here, not JavaScript's
 ```
 
@@ -237,7 +237,7 @@ The message of a warning `--warn-portability` turns on contains:
 
 The message of a warning `--warn-portability` turns on contains:
 
-```text
+```log
 …prints a negative zero as 0 here, and Node's console prints -0
 ```
 
@@ -247,7 +247,7 @@ The message of a warning `--warn-portability` turns on contains:
 
 The message of a warning `--warn-portability` turns on contains:
 
-```text
+```log
 …is never instantiated, and its body needs the checker's types to translate…
 ```
 
@@ -264,6 +264,6 @@ const wide = <T>(xs: T[]): i64 => {
 export const main = (): number => 0
 ```
 
-```text
+```log
 `wide` is never instantiated, and its body needs the checker's types to translate: --emit-ts writes it as a stub that throws
 ```

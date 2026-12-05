@@ -28,6 +28,7 @@ import { annotationSpelling } from "./arrays"
 import { functionTypeHereMessage, isContextualLiteral, isFunctionParameter } from "./generics"
 import { isScalarArgument } from "./escape"
 import { isThreadsSource } from "./parallel"
+import { isSqliteSource } from "./shm-window"
 import {
   FLAG_COMPUTED,
   FLAG_DEFAULT,
@@ -40,7 +41,7 @@ import {
   Node,
   NodeKind,
 } from "./nodes"
-import { FieldInfo, FunctionSig, ImportBinding, ROLE_FUNCTION } from "./program"
+import { FieldInfo, FunctionSig, ImportBinding, ROLE_FUNCTION, ROLE_METHOD } from "./program"
 import { checkLiteralInitializer, foreignCountWidth, layoutClass, rejectOpaque } from "./structs"
 import {
   isForeignBuffer,
@@ -98,9 +99,13 @@ export const collectParams = (
       } else if ((param.flags & FLAG_SIGNATURE) !== 0 && sig.defaults.length > 0) {
         ctx.error(param, followsDefaultMessage(name))
       }
-      // One method may take one: `ThreadScope.spawn` in `nish/threads`, whose
-      // task is named at the call like a data-parallel body (WP29 P2).
-      if ((owner >= 0 && !isThreadsSource(ctx.program)) || foreign) {
+      // Two methods may take one: `ThreadScope.spawn` in `nish/threads`, whose
+      // task is named at the call like a data-parallel body (WP29 P2), and
+      // `Cursor.withRecord` in `nish/sqlite`, whose callee reads the lent
+      // record; no other method of `nish/sqlite` may.
+      const recordReader =
+        isSqliteSource(ctx.program) && sig.role === ROLE_METHOD && sig.decl.children[0].text === "withRecord"
+      if ((owner >= 0 && !isThreadsSource(ctx.program) && !recordReader) || foreign) {
         const what = foreign ? "a `declare function`" : "a method or a constructor"
         ctx.error(param.children[1], functionTypeHereMessage(name, what))
         continue
@@ -174,7 +179,9 @@ export const collectParams = (
       const where = sig.exported ? "a parameter of an exported function" : "a parameter of a method"
       rejectStoredMask(ctx, type, where, param.children[1])
     }
-    if (sig.exported) {
+    // WP89 S3b: an opaque class is a C pointer, which every module that
+    // imports the binding passes as one; a layout with fields stays refused.
+    if (sig.exported && !(foreign && ctx.table.isOpaque(ctx.table.stripNull(type)))) {
       const where =
         owner >= 0 ? "a parameter of an exported class's method" : "a parameter of an exported function"
       deferExportedLayout(ctx, type, where, param.children[1])
@@ -686,8 +693,9 @@ const refuseHostParameter = (ctx: CheckContext, sig: FunctionSig, decl: Node, na
 
 /**
  * The rules a `declare function` adds (WP27 S1, widened by S2, S3.1 and S3.2):
- * no body, not exported, a scalar or a `CPtr` in every position, and a
- * `string` or `string | null` as a parameter or as the result.
+ * no body, a scalar or a `CPtr` in every position, and a `string` or
+ * `string | null` as a parameter or as the result. WP89 S3b lets one be
+ * exported: an importing module calls it under these same rules.
  *
  * S2 adds a pointer coming back that the compiler must never mistake for one
  * of its own (`docs/wp27-ffi.md` §2, §3). S3.1 is the first pointer this
@@ -705,12 +713,6 @@ const refuseHostParameter = (ctx: CheckContext, sig: FunctionSig, decl: Node, na
 const checkForeignSignature = (ctx: CheckContext, sig: FunctionSig, decl: Node, name: string): void => {
   if (sig.body() !== null) {
     ctx.error(decl, "`declare function` declares a C function this program calls, so it must have no body")
-  }
-  if (sig.exported) {
-    ctx.error(
-      decl.children[0],
-      `\`declare function ${name}\` cannot be exported: it is a C function this program calls, not one it defines`
-    )
   }
   if (name === "syscall") {
     ctx.error(

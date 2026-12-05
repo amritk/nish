@@ -12,7 +12,7 @@
  *     // secureZero is a builtin and needs no import
  *
  *     const info = new TlsTicketKeyInfo()
- *     const key = tlsTicketKeyDraw(info, monotonicNanos())
+ *     const key = tlsTicketKeyDraw(info, monotonicNanos())  // null: the source failed, start no server
  *     const strikes = new TlsTicketStrikes(TLS_TICKET_STRIKES_DEFAULT)
  *
  *     // Issuing: `state` is a TlsTicketState the server filled from a finished handshake.
@@ -47,10 +47,10 @@
  * read them only inside `exposeWith`. Beside each key it keeps a
  * `TlsTicketKeyInfo` — the id, the time it was drawn, how many tickets it has
  * sealed, and its seal cap. `tlsTicketKeyDraw` draws a key into a record and
- * `tlsTicketKeyDue` says when to replace it. The rotation turn is the
- * program's, because a function hands back one `Secret` and may not reassign
- * a borrowed one: `wipe(previous)`, `previous = current`,
- * `previousInfo.copyFrom(currentInfo)`, `current = tlsTicketKeyDraw(currentInfo, now)`.
+ * `tlsTicketKeyDue` says when to replace it. The turn is the program's (a function hands back
+ * one `Secret`): `const drawn = tlsTicketKeyDraw(fresh, now)`; on `null` keep both keys and
+ * records, else `wipe(previous)`, `previous = current`, `previousInfo.copyFrom(currentInfo)`,
+ * `currentInfo.copyFrom(fresh)`, `current = drawn`.
  *
  * **What the module enforces from the record.** A key seals for 12 hours of
  * awake time after its draw and until its seal cap (2^30 tickets), and opens
@@ -86,6 +86,7 @@ import {
 } from "nish/crypto/chacha20poly1305"
 import { tlsSuiteHashLength } from "nish/net/tls/schedule"
 import { Secret, exposeWith, secret, wipe } from "nish:secret"
+import { wrappingAdd } from "nish:unsafe"
 
 /** A ticket key's id, sent in the clear at the head of each ticket it seals. */
 export const TLS_TICKET_KEY_ID_SIZE: i32 = 16
@@ -134,21 +135,21 @@ const TLS_TICKET_NAME_AT: i32 = 22
 
 /**
  * `a + b`, held at the `i64` range's ends rather than past them. Two values of one
- * sign sum within 2^64 of zero, so their sum in `u64` reads across the sign bit only
- * when it has left the range.
+ * sign sum within 2^64 of zero, so `wrappingAdd` crosses the sign bit only when the
+ * true sum has left the range: the wrap is how that is seen, and the sum is held instead.
  */
 const tlsTicketAdd = (a: i64, b: i64): i64 => {
   if (a >= 0) {
     if (b < 0) {
       return a + b
     }
-    const sum: i64 = toI64(toU64(a) + toU64(b))
-    return sum >= 0 ? sum : toI64((toU64(0) - toU64(1)) >> toU64(1))
+    const sum: i64 = wrappingAdd(a, b)
+    return sum >= 0 ? sum : toI64(-1) >>> toI64(1)
   }
   if (b >= 0) {
     return a + b
   }
-  const sum: i64 = toI64(toU64(a) + toU64(b))
+  const sum: i64 = wrappingAdd(a, b)
   return sum < 0 ? sum : toI64(toU64(1) << toU64(63))
 }
 
@@ -256,16 +257,23 @@ export class TlsTicketState {
 /**
  * Draws a fresh key: 32 random bytes moved into the `Secret` it answers, a
  * fresh random id in `info`, `now` as its creation time and a count of 0.
- * The seal cap is left as the program set it.
+ * The seal cap is left as the program set it. A source that fails answers
+ * `null` and leaves `info` as it was, so a program that keeps its old key
+ * keeps its record too. The id is drawn first; a failed key draw drops at
+ * most a prefix of key bytes, unwiped, that never become a key.
  *
  * @param info The record to fill for the new key; its old id, time and count are overwritten.
  * @param now The draw time, in `monotonicNanos()`.
- * @returns The new key, owned by the caller, who keeps it in a local and wipes it when it is replaced.
+ * @returns The new key, owned by the caller, who keeps it in a local and wipes it when it is replaced,
+ *   or `null` when the operating system gave no randomness.
  */
-export const tlsTicketKeyDraw = (info: TlsTicketKeyInfo, now: i64): Secret<u8[]> => {
+export const tlsTicketKeyDraw = (info: TlsTicketKeyInfo, now: i64): Secret<u8[]> | null => {
+  const id: u8[] = new Array<u8>(TLS_TICKET_KEY_ID_SIZE)
   const key: u8[] = new Array<u8>(TLS_TICKET_KEY_SIZE)
-  crypto.getRandomValues(key)
-  crypto.getRandomValues(info.id)
+  if (crypto.getRandomValues(id).isErr() || crypto.getRandomValues(key).isErr()) {
+    return null
+  }
+  info.id = id
   info.createdAt = now
   info.sealed = 0
   return secret(key)
@@ -442,7 +450,7 @@ const tlsTicketSealExposed = (key: u8[], input: u8[]): u8[] => {
  * Seals `state` under `key`, the key `info` describes, into `out` from index
  * 0, and answers the ticket's length; 0 when it seals nothing: a key past its
  * issue window or at its seal cap, a state `tlsTicketSize` refuses, or an
- * `out` too short. The issue time sealed is `now`, which is also written to
+ * `out` too short, or a nonce the operating system could not draw. The issue time sealed is `now`, which is also written to
  * `state.issuedAt`; the nonce is drawn fresh, and `info` counts the ticket.
  * The plaintext is built after the key id and nonce in one array, the one
  * `exposeWith` hands its function, and wiped once, after the seal and its
@@ -487,7 +495,9 @@ export const tlsTicketSeal = (
   const head: i32 = TLS_TICKET_KEY_ID_SIZE + TLS_TICKET_NONCE_SIZE
   const input: u8[] = new Array<u8>(toU16(head + plainLength))
   const nonce: u8[] = new Array<u8>(TLS_TICKET_NONCE_SIZE)
-  crypto.getRandomValues(nonce)
+  if (crypto.getRandomValues(nonce).isErr()) {
+    return 0 // no fresh nonce, no ticket: nothing secret is in `input` yet
+  }
   const nameAt: i32 = head + TLS_TICKET_NAME_AT
   const pskAt: i32 = nameAt + 1 + nameLength
   // `input` was made at the plaintext's size, so every field fits; a state

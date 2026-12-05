@@ -10,13 +10,16 @@
 import { HPACK_INDEX_NEVER, HpackEncoder } from "nish/net/hpack";
 
 export const main = (): i32 => {
+  // Read from an array, so the call has no constant argument the compiler
+  // refuses (docs/LANGUAGE.md, "Contracts a call must meet"): it panics when run.
+  const hidden: i32[] = [3];
   const enc = new HpackEncoder(4096);
   const name: u8[] = [97];
   const value: u8[] = [];
   const out: u8[] = [];
   enc.encodeField(out, name, value, HPACK_INDEX_NEVER, false);
   console.log(`never indexed: ${toI32(out.length)} bytes`);
-  enc.encodeField(out, name, value, 3, false);
+  enc.encodeField(out, name, value, hidden[0], false);
   console.log(`unreachable: ${toI32(out.length)} bytes`);
   return 0;
 };

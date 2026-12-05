@@ -55,16 +55,13 @@ nothing to hand back on success returns `Result<void, E>` and succeeds with
 | `r.error` | the `E`, only where a test proved `r` is a failure |
 | `r.orReturn()` | the `T`, or else return the failure from the current function |
 | `r.unwrapOr(d)` | the `T`, or `d` if `r` is a failure |
-| `r.expect(message)` | the `T`, or else print `message` and exit with status 1; refused by default, built under `--allow-panics` |
+| `r.expect(message)` | the `T`, or else print `message`, the error and each of its causes, and exit with status 1; refused by default, built under `--allow-panics` |
 
 An `expect` can end the program and no proof removes it, so by default the
-compiler refuses it, and this example builds with
-[`--allow-panics`](../using-nish/cli.md#asking-what-a-program-can-do). Testing `r.isOk()` before
-`r.value`, or `unwrapOr`, as the example's other lines do, builds under the
-default:
+compiler refuses it, as it does a [`panic`](#when-failure-is-not-an-option-panic).
+Testing `r.isOk()` before `r.value`, or `unwrapOr`, builds under the default:
 
-<!-- allow-panics: unwraps a `Result` with `expect` -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 const checkAge = (age: i32): Result<i32, string> => {
   if (age < 0) {
@@ -79,7 +76,6 @@ export const main = (): i32 => {
     console.log(`${r.value}`); // 30
   }
   console.log(`${checkAge(-1).unwrapOr(0)}`); // 0
-  console.log(`${checkAge(7).expect("7 is an age")}`); // 7
   return 0;
 };
 ```
@@ -274,6 +270,216 @@ export const main = (): i32 => {
 };
 ```
 
+## Keeping the cause: `Error` and `Failure`
+
+Converting by hand, as above, throws the original failure away: the caller of
+`loadPort` learns that the port was bad, never why. To keep it, give your
+error a cause. Every error class starts with the three fields of
+TypeScript's own `Error`, `name`, `message` and `cause`, and `cause` is the
+error it wraps.
+
+For an application, the built-in `Failure` class does this for you. It has a
+code from a string enum you declare, a message, the cause, and the place it
+was built. `r.context(code, message)` turns a failing `Result` into one that
+fails with a new `Failure` whose cause is the original:
+
+<!-- nish:ok -->
+```ts
+enum ConfigCode {
+  BadPort = "BAD_PORT",
+}
+
+const parsePort = (text: string): Result<i32, string> => {
+  if (text !== "8080") {
+    return Err(`cannot parse '${text}'`);
+  }
+  return Ok(8080);
+};
+
+const loadPort = (text: string): Result<i32, Failure<ConfigCode>> => {
+  const port = parsePort(text).context(ConfigCode.BadPort, "bad port").orReturn();
+  return Ok(port);
+};
+
+export const main = (): i32 => {
+  const r = loadPort("80x");
+  if (r.isErr()) {
+    const f = r.error;
+    console.error(`${String(f.code)}: ${f.message}`);
+    const cause = f.cause;
+    if (cause !== null) {
+      console.error(`  caused by: ${cause.message}`);
+    }
+    return 1;
+  }
+  return 0;
+};
+```
+
+This prints `BAD_PORT: bad port` and `  caused by: cannot parse '80x'` on
+stderr. A string or string-enum error becomes an `Error` link whose message is its
+text, so nothing is lost.
+
+You can also build a `Failure` directly:
+
+- `Failure.internal(code, message)`: a failure whose message stays inside
+  the program.
+- `Failure.public(code, message)`: one whose code and message may be shown to
+  a caller outside it, such as the client of a server.
+- `Failure.from(e, code, message)`, `f.wrap(code, message)` and
+  `f.wrapPublic(code, message)`: a new `Failure` whose cause is `e` or `f`.
+
+Every field is `readonly`, so a change is a new `Failure` wrapping the old.
+`f.location` is where it was built, as `file:line:col`. `new Failure(...)`
+is refused: use the factories, which record that call site.
+
+A library defines its own error class by implementing `Error`, with the three
+fields first, and then its own:
+
+<!-- nish:ok -->
+```ts
+class DbError implements Error {
+  readonly name: string = "DbError";
+  readonly message: string;
+  readonly cause: Error | null;
+  readonly sqlState: string;
+
+  constructor(message: string, cause: Error | null, sqlState: string) {
+    this.message = message;
+    this.cause = cause;
+    this.sqlState = sqlState;
+  }
+}
+
+export const main = (): i32 => {
+  const root = new Error("connection reset");
+  const e = new DbError("query failed", root, "08006");
+  const top = Failure.from(e, "LOAD", "cannot load the user");
+  console.log(`${top.message} <- ${e.message} <- ${root.message}`);
+  return 0;
+};
+```
+
+Any `Error` value walks the chain the same way, whatever class each link is,
+because every class starts with the same three fields. A `Result` can't fail
+with a union of two error classes. Use one class with a `kind` enum field
+after the three, or one `Failure` whose code enum lists the kinds:
+
+<!-- nish:err NL2523 -->
+```ts
+class NotFound implements Error {
+  readonly name: string = "NotFound";
+  readonly message: string = "not found";
+  readonly cause: Error | null = null;
+}
+
+class Denied implements Error {
+  readonly name: string = "Denied";
+  readonly message: string = "denied";
+  readonly cause: Error | null = null;
+}
+
+const find = (): Result<i32, NotFound | Denied> => Err(new NotFound());
+
+export const main = (): i32 => find().unwrapOr(0);
+```
+
+### Adding detail and asking the chain
+
+A `Failure` carries more than its message, and a caller can ask a chain of
+causes what it holds:
+
+- `f.withContext(key, value)` is a new `Failure` with the pair added to
+  `f.context`. A key already there is kept, and `location` stays where `f` was
+  built.
+- `f.withTime()` is a new `Failure` with `timed` true and `time` the current
+  Unix time in milliseconds. Reading the clock is a capability, `clock`, so a
+  sandboxed program has to grant it. It is refused on `--target wasm32`.
+- `e.hasCode(code)` is whether `e`, or any `Failure` in its chain of causes,
+  has the code whose text is `code`. It works on any error, a `string` or a
+  string enum.
+- `findCause(e)` is the first link in the chain whose class is the declared
+  type, or `null`. Write the type where the result goes: a bare
+  `findCause(e)` is refused because the compiler can't tell what to look for.
+
+<!-- nish:ok -->
+```ts
+enum AppCode { Load = "LOAD" }
+
+class DbError implements Error {
+  readonly name: string = "DbError";
+  readonly message: string;
+  readonly cause: Error | null;
+
+  constructor(message: string, cause: Error | null) {
+    this.message = message;
+    this.cause = cause;
+  }
+}
+
+export const main = (): i32 => {
+  const db = new DbError("query failed", null);
+  const top = Failure.from(db, AppCode.Load, "cannot load the user")
+    .withContext("user", "42");
+  console.log(`${top.hasCode("LOAD")}`);
+  for (const field of top.context) {
+    console.log(`${field.key}=${field.value}`);
+  }
+  const found: DbError | null = findCause(top);
+  if (found !== null) {
+    console.log(found.message);
+  }
+  return 0;
+};
+```
+
+`findCause` matches a link by its class, through the `name` every error
+class sets to its own constant, and a `Failure<C>` target matches only a
+`Failure` whose code type is `C`. The walk stops after 64 links, or when a
+link comes round again.
+
+### Printing a chain
+
+When the failure reaches someone, write the whole chain out:
+
+- `errorChain(e)` is one line per link, `e` first. A `Failure` reads
+  `CODE: message (location)`, any other error `name: message`, and a string
+  or enum error its own text.
+- `errorText(e)` is those lines as one string, each cause after
+  `caused by: `.
+- `f.toLogJson()` is one line of JSON for a log: the code, message,
+  location, context and, once stamped, the time, with a `cause` array of the
+  links below it.
+- `f.toPublic()` is what a client may see: the code and message of a failure
+  made with `Failure.public` or `wrapPublic`, and `INTERNAL` with a fixed
+  message for any other. `f.toPublicJson()` is that as JSON.
+
+<!-- nish:ok -->
+```ts
+enum AppCode { Load = "LOAD" }
+enum IoCode { Missing = "ENOENT" }
+
+export const main = (): i32 => {
+  const io = Failure.internal(IoCode.Missing, "no such file");
+  const top = io.wrap(AppCode.Load, "cannot load the config");
+  console.log(errorText(top));
+  console.log(top.toPublicJson());
+  return 0;
+};
+```
+
+prints:
+
+```log
+LOAD: cannot load the config (main.ts:6:15)
+caused by: ENOENT: no such file (main.ts:5:14)
+{"code":"INTERNAL","message":"An unexpected error occurred"}
+```
+
+A control character in a message is written `\x0a` and the like, so a
+message can't fake a line of its own. A walk that meets the same link twice,
+or runs past 64 links, stops and says `(cause chain truncated)`.
+
 ## When failure is not an option: `panic`
 
 `throw` is refused, with a message that names the two replacements:
@@ -291,11 +497,43 @@ it prints the message on stderr and ends the process with status 1. `panic`
 never returns, so a function may end with it where it would otherwise need a
 `return`. `r.expect(message)` is the same ending for a `Result` you are
 certain succeeded, and it insists on a reason, which is why there is no
-`unwrap()`. No proof removes a `panic` or an `expect`, so by default the
-compiler refuses both, and the program builds only with `--allow-panics`;
-return a `Result` instead where the program should build under the default.
+`unwrap()`. By default the compiler refuses a `panic` or an `expect` it
+cannot prove the program never reaches, and such a program builds only with
+`--allow-panics`; return a `Result` instead where the program should build
+under the default. No proof removes an `expect`, or a `panic` in the middle
+of a function like `daysIn` below.
 
-<!-- allow-panics: calls `panic` -->
+When an `expect` fails it prints its message, `: `, the error, and then one
+`caused by:` line for each cause the error keeps, so the reason the program
+stopped is on screen without a debugger:
+
+```text
+load config: CONFIG_INVALID: Unable to read settings (src/config.ts:12:10)
+caused by: IoError: No such file or directory
+```
+
+A `Failure` prints as `CODE: message (location)`, any other error class as
+`name: message`, and a `string` or string-enum error as its text. Control
+bytes in the error and its causes print as `\xHH`, and a chain that loops or runs past 64 links ends with
+`(cause chain truncated)`. The printing allocates nothing, so a literal
+message still reaches stderr when memory has run out; a message built with a
+template or `+` is built first, and that does allocate. An error that is
+neither text nor an error object, such as the `i32` of a `Result<T, i32>`,
+prints the message alone, and so does `expect` in a program built with
+`--emit-ts`.
+
+A few calls end the process when the system under them fails, and the default
+refuses them the same way: a `scopeWithStack` call from `nish/threads`, whose
+threads exit when the system cannot give one its stack, and a descriptor wait
+from `nish:async` (`readable`, `writable`, `readableWithin` or
+`writableWithin`), which exits when the system's poller cannot be made or its
+wait fails. No proof removes those, so such a program builds
+only with `--allow-panics` for now; a later release makes each failure one the
+program handles. A `Map` or `Set` keyed by a string, an integer, a `boolean` or an enum draws a
+secret from the system's entropy before `main` and stops the program at
+startup when it cannot; that ending is allowed, like running out of memory.
+
+<!-- allow-panics: shows a function that ends the program with `panic` -->
 <!-- nish:ok --allow-panics -->
 ```ts
 const daysIn = (month: i32): i32 => {
@@ -314,10 +552,147 @@ export const main = (): i32 => {
 };
 ```
 
+One `panic` can be proved away: a guard at the very start of a function,
+`if (…) { panic(message) }`, whose test compares only the function's own
+integer parameters with a constant (a number, `toI32` of one, or a module
+`const`, by `<`, `>`, `<=`, `>=`, `===` or `!==`), with each other or with an
+array's length. Each
+call then carries the guard's test to the caller, and when the arguments of
+every call in the program make the test false, the `panic` is never reached
+and the program builds under the default:
+
+<!-- nish:ok -->
+```ts
+const span = (buf: u8[], start: i32, end: i32): i32 => {
+  if (start < 0 || end < start || end > toI32(buf.length)) {
+    panic("span: the range is outside the buffer");
+  }
+  return end - start;
+};
+
+export const main = (): i32 => {
+  const b: u8[] = [104, 105, 10];
+  console.log(`${span(b, 0, 3)}`);   // 3
+  if (b.length >= 2) {
+    console.log(`${span(b, 1, 2)}`); // 1
+  }
+  return 0;
+};
+```
+
+The guard stays the function's own, and the default refuses it, when:
+
+- **one call proves nothing**: a single call whose arguments might make the
+  test true keeps the `panic` for every call;
+- **the function is a value**: a function kept in a field or a variable, or
+  handed to another function (`map(xs, f)`, `s.spawn(f, …)`), is called where
+  no caller's test can be seen;
+- **a host calls it**: a function exported for a host to call by its symbol
+  has callers the compiler never sees.
+
+A guard with a window shape, `(buf, off, len)`, is proved by its own rule
+([Panic sites](../../reference/language/semantics-decisions.md#panic-sites),
+`window`); the full rules for this one are under `contract` there.
+
+A *fault guard*, `const fault: string = F(p)` then
+`if (fault.length > 0) { panic(fault) }`, has its call proved when the
+caller runs the same `F` on the same value first and leaves on a fault, or
+when the value is a literal: a number, a string, a boolean or an object
+literal of those, written at the call or bound to a `const` (an object one
+whose fields are all `readonly`). The compiler then runs `F` on it while it
+compiles, and an empty answer proves the call: `checkSlots(4)`, whose `F`
+accepts `4`, needs no test before it. An answer that is not empty is an
+error, as the next section shows. A run that overflows, divides by zero
+or takes more than 100 000 steps proves nothing. The rules are under `fault`
+in [Panic sites](../../reference/language/semantics-decisions.md#panic-sites).
+
 There are no `map`, `andThen` or `orElse` methods on a `Result`, because they
 would take a callback, often one that captures a variable, which a
 [function reference](function-references.md) cannot hold; a test and
 `orReturn()` cover what they are for.
+
+## Contracts a call must meet
+
+A call whose constant arguments break its callee's contract is an error,
+under every rule: with `--allow-panics` or `--deny-panics`, and inside the
+no-panic scope or outside it. Such a call panics whenever it runs, so no
+flag lets it compile. When every operand of a guard's test is a constant at
+the call (a literal argument, a folded `const`, the length of an array
+literal) and the test holds, the error, NL2828, quotes the test and the
+values that make it hold:
+
+<!-- nish:err NL2828 -->
+```ts
+const level = (n: i32): i32 => {
+  if (n > 9) {
+    panic("level: n is above 9");
+  }
+  return n;
+};
+
+export const main = (): i32 => {
+  // error: this call breaks `level`'s contract: `n > 9` holds for `n = 12`
+  console.log(`${level(12)}`);
+  return 0;
+};
+```
+
+A window outside its buffer is refused the same way: `[1, 2, 3, 4]` at
+offset 3 for 2 bytes breaks `len > buf.length - off`. A fault guard whose `F`,
+run on a literal argument, answers a message is NL2829, which quotes that
+message:
+
+<!-- nish:err NL2829 -->
+```ts
+const slotsFault = (n: i32): string => (n <= 0 ? "the slot count is not positive" : "");
+
+const checkSlots = (n: i32): void => {
+  const fault: string = slotsFault(n);
+  if (fault.length > 0) {
+    panic(fault);
+  }
+};
+
+export const main = (): i32 => {
+  // error: `checkSlots` refuses this argument: the slot count is not positive
+  checkSlots(0);
+  return 0;
+};
+```
+
+A call the caller has already settled is not refused: where `main` runs
+`slotsFault(0)` itself and returns before `checkSlots(0)` on a message, the
+guard is proved as the previous section says, and the program compiles.
+
+**The rule looks at the call, not at whether it runs.** A call under a
+condition that is always false never runs, and is refused all the same:
+
+<!-- nish:err NL2828 -->
+```ts
+const take = (count: i32): i32 => {
+  if (count > 9) {
+    panic("take: the count is above 9");
+  }
+  return count;
+};
+
+const DEBUG: boolean = false;
+
+export const main = (): i32 => {
+  if (DEBUG) {
+    return take(12); // error, though `DEBUG` is false
+  }
+  return 0;
+};
+```
+
+`if (false) { ... }` is refused the same way. Delete the call, or pass it a
+value the compiler does not fold to a constant, such as one read from an
+array (`const counts: i32[] = [12]`, then `take(counts[0])`): that call is a
+panic site that may fire, left to the rules above.
+
+What the compiler cannot work out at compile time, an argument read from
+input, from an array or computed in a loop, is never this error.
 
 ## It still type-checks as TypeScript
 

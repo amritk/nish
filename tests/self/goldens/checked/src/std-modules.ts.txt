@@ -10,6 +10,36 @@ const DOT: i32 = 46
 const STD_DIR: string = "std"
 const WASM_TWIN_EXTENSION: string = ".wasm32.ts"
 const COLLECTIONS_SPECIFIER: string = "nish/collections" [exported]
+const FAILURE_SPECIFIER: string = "nish/failure" [exported]
+const ERROR_NEW_LOCAL: string = "Error.new" [exported]
+const ERROR_TEXT_LOCAL: string = "Error.text" [exported]
+const ERROR_ENUM_LOCAL: string = "Error.enum" [exported]
+const FAILURE_CODE_LOCAL: string = "FailureCode#library" [exported]
+const FAILURE_NEW_LOCAL: string = "Failure.new" [exported]
+const FAILURE_WRAP_LOCAL: string = "Failure.wrap" [exported]
+const FAILURE_WRAP_TEXT_LOCAL: string = "Failure.wrapText" [exported]
+const FAILURE_WRAP_ENUM_LOCAL: string = "Failure.wrapEnum" [exported]
+const FAILURE_WITH_CONTEXT_LOCAL: string = "Failure.withContext" [exported]
+const FAILURE_WITH_TIME_LOCAL: string = "Failure.withTime" [exported]
+const FAILURE_HAS_CODE_LOCAL: string = "Failure.hasCode" [exported]
+const FAILURE_HAS_CODE_TEXT_LOCAL: string = "Failure.hasCodeText" [exported]
+const FAILURE_FIND_CAUSE_LOCAL: string = "Failure.findCause" [exported]
+const FAILURE_FIND_CAUSE_TEXT_LOCAL: string = "Failure.findCauseText" [exported]
+const FAILURE_CHAIN_LOCAL: string = "Failure.errorChain" [exported]
+const FAILURE_CHAIN_TEXT_LOCAL: string = "Failure.errorChainText" [exported]
+const FAILURE_CHAIN_ENUM_LOCAL: string = "Failure.errorChainEnum" [exported]
+const FAILURE_RENDER_LOCAL: string = "Failure.errorText" [exported]
+const FAILURE_RENDER_TEXT_LOCAL: string = "Failure.errorTextText" [exported]
+const FAILURE_RENDER_ENUM_LOCAL: string = "Failure.errorTextEnum" [exported]
+const FAILURE_TO_LOG_JSON_LOCAL: string = "Failure.toLogJson" [exported]
+const FAILURE_TO_PUBLIC_LOCAL: string = "Failure.toPublic" [exported]
+const FAILURE_TO_PUBLIC_JSON_LOCAL: string = "Failure.toPublicJson" [exported]
+const RESULT_CONTEXT_LOCAL: string = "Result.context" [exported]
+const RESULT_CONTEXT_TEXT_LOCAL: string = "Result.contextText" [exported]
+const RESULT_CONTEXT_ENUM_LOCAL: string = "Result.contextEnum" [exported]
+const RESULT_CONTEXT_VOID_LOCAL: string = "Result.contextVoid" [exported]
+const RESULT_CONTEXT_TEXT_VOID_LOCAL: string = "Result.contextTextVoid" [exported]
+const RESULT_CONTEXT_ENUM_VOID_LOCAL: string = "Result.contextEnumVoid" [exported]
 const MAP_EXTRAS_SPECIFIER: string = "nish/map"
 const JSON_TYPED_SPECIFIER: string = "nish/json-typed"
 const SECRET_STD_SPECIFIER: string = "nish/secret" [exported]
@@ -59,6 +89,11 @@ function stdModuleNames(): string -> @stdModuleNames [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function isCollectionsModule(packageName: string, name: string): boolean -> @isCollectionsModule [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish_arena_mark nish_arena_release nish_str_eq stdModuleName
+  stackSites=0 stackLocals=0
+  callee +0:35 stdModuleName -> @stdModuleName
+function isFailureModule(packageName: string, name: string): boolean -> @isFailureModule [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish_arena_mark nish_arena_release nish_str_eq stdModuleName
   stackSites=0 stackLocals=0

@@ -28,7 +28,9 @@ import {
   TLS_STATE_WAIT_FINISHED,
   TLS_STATE_WAIT_SIGNATURE,
   TLS_STATE_WAIT_TICKET,
+  TlsKeySigner,
   TlsP256Signer,
+  TlsRsaSigner,
   TlsSecretPool,
   TlsServer,
   TlsServerConfig,
@@ -101,9 +103,21 @@ Wipes the bytes a `Secret` holds, for `exposeWith` to run on one secret of a hol
 
 </scalar-card>
 
+<scalar-card title="Tls​Key​Signer" icon="phosphor/regular/cube" href="#tlskeysigner">
+
+The CertificateVerify signer for a configuration's `signatureScheme`: a `TlsP256Signer` for `TLS_SIGNATURE_ECDSA_SECP256R1_SHA256`, a `TlsRsaSigner` for `TLS_SIGNATURE_RSA_PSS_RSAE_SHA256`, and for any other scheme none, so every signature answers `null` and the connection fails with `internal_error`.
+
+</scalar-card>
+
 <scalar-card title="Tls​P256​Signer" icon="phosphor/regular/cube" href="#tlsp256signer">
 
 Signs CertificateVerify inputs for `ecdsa_secp256r1_sha256` with nothing kept per signature: `tlsSignEcdsaP256`'s answer, made in a `P256SignScratch` and handed back in one of this signer's own arrays, one per DER length (8 to 72 bytes), since `TlsServer.sign` takes the signature's length from its array and stores what it computes, so a signature it is handed cannot be a temporary.
+
+</scalar-card>
+
+<scalar-card title="Tls​Rsa​Signer" icon="phosphor/regular/cube" href="#tlsrsasigner">
+
+Signs CertificateVerify inputs for `rsa_pss_rsae_sha256` (RFC 8446 §4.2.3) with nothing kept per signature: `rsaSignPssSha256Into` hashes in this signer's scratch, releases what it allocates, and writes the signature into this signer's own array of the key's length, which `TlsServer.sign` stores as it stores a P-256 one.
 
 </scalar-card>
 
@@ -142,7 +156,9 @@ space (RFC 9001 §4.1.3). Neither needs anything else from here.
 
 <scalar-detail title="Sans-IO">
 
-Nothing here reads a socket, a clock or the random device. The
+Nothing here reads a socket or a clock, and the random device
+only for a session ticket: its age obfuscation here and its seal nonce in
+`nish/net/tls/ticket`, where a failed draw seals and sends no ticket. The
 server random and the ephemeral private key (32 bytes, the x25519 key or,
 its top bit cleared, the secp256r1 scalar) are constructor arguments, so a test injects RFC 8448's and a server draws them with
 `crypto.getRandomValues`. Signing is handed off the same way: once the
@@ -414,6 +430,23 @@ The value to hand back, so a caller can wipe and answer in one expression.
 
 ## Classes
 
+### TlsKeySigner
+
+The CertificateVerify signer for a configuration's `signatureScheme`: a
+`TlsP256Signer` for `TLS_SIGNATURE_ECDSA_SECP256R1_SHA256`, a
+`TlsRsaSigner` for `TLS_SIGNATURE_RSA_PSS_RSAE_SHA256`, and for any other
+scheme none, so every signature answers `null` and the connection fails
+with `internal_error`. Only the one the scheme names is made.
+
+```ts
+class TlsKeySigner
+```
+
+| Member | |
+| --- | --- |
+| `new TlsKeySigner(scheme: i32)` | Makes the signer `scheme` names. |
+| `sign(priv: Secret<u8[]>, content: u8[]): u8[] \| null` | `content` signed under `priv` in the scheme this signer was made for, in the inner signer's own array; `null` for a key that is not of that kind, a signature that fails, or a scheme with no signer. |
+
 ### TlsP256Signer
 
 Signs CertificateVerify inputs for `ecdsa_secp256r1_sha256` with nothing
@@ -433,6 +466,25 @@ class TlsP256Signer
 | --- | --- |
 | `new TlsP256Signer()` | Makes the signer's scratch and one signature array per DER length, so a signature keeps nothing: the P-256 step releases what it allocates per call, and the DER is written into one of these arrays. |
 | `sign(priv: Secret<u8[]>, content: u8[]): u8[] \| null` | `tlsSignEcdsaP256(priv, content)`, byte for byte, in the array of this signer's that has its length; `null` for a malformed key. It keeps nothing: the P-256 signature releases what it allocated, and the DER is written in place. The key is borrowed. |
+
+### TlsRsaSigner
+
+Signs CertificateVerify inputs for `rsa_pss_rsae_sha256` (RFC 8446
+§4.2.3) with nothing kept per signature: `rsaSignPssSha256Into` hashes in
+this signer's scratch, releases what it allocates, and writes the
+signature into this signer's own array of the key's length, which
+`TlsServer.sign` stores as it stores a P-256 one. The array is made by the
+first signature with a key of a new length and kept, so a server with one
+key allocates it once. A carrier keeps one signer, not one per slot.
+
+```ts
+class TlsRsaSigner
+```
+
+| Member | |
+| --- | --- |
+| `new TlsRsaSigner()` | Makes the hashers; the signature array waits for the first key. |
+| `sign(priv: Secret<u8[]>, content: u8[]): u8[] \| null` | The `rsa_pss_rsae_sha256` signature of `content` under `priv`, in this signer's own array; `null` for a `Secret` that is not an RSA key from `rsaParsePrivateKey` or `x509ParseRsaPrivateKey`, and for a signature that fails the check against the public exponent. The key is borrowed. |
 
 ### TlsSecretPool
 
@@ -524,7 +576,7 @@ class TlsServer
 | `suite: i32` | The negotiated cipher suite, or 0 before the first ClientHello is read. |
 | `tickets: boolean` | Whether the carrier turned resumption on with `enableTickets`; kept across `restart`. |
 | `enableTickets(): void` | Turns resumption on: from the next ClientHello, a hello offering a ticket in `psk_dhe_ke` waits in `TLS_STATE_WAIT_TICKET` for `resume`, and a connection whose client lists `psk_dhe_ke` may be issued a ticket by `issue`. Kept across `restart`. A QUIC server never resumes, so on one this does nothing. |
-| `issue(key: Secret<u8[]>, info: TlsTicketKeyInfo, now: i64): boolean` | Once the handshake is done, at most once a connection: seals a ticket for it under `key`, which `info` describes, and writes the NewSessionTicket carrying it at the Application level, for the carrier to send under the server's application keys. Answers whether one was written: none is when tickets are off, the client did not list `psk_dhe_ke`, or the key does not seal. On a connected connection's first call the resumption master secret is wiped before it returns, written or not, so a carrier that issues no ticket still calls this, or `wipeResumption`.<br><br>Before the handshake is done, or on a second call, it answers false and touches nothing: a secret wiped then would leave no ticket to issue, and one wiped already has nothing left to wipe. |
+| `issue(key: Secret<u8[]>, info: TlsTicketKeyInfo, now: i64): boolean` | Once the handshake is done, at most once a connection: seals a ticket for it under `key`, which `info` describes, and writes the NewSessionTicket carrying it at the Application level, for the carrier to send under the server's application keys. Answers whether one was written: none is when tickets are off, the client did not list `psk_dhe_ke`, the key does not seal, or the operating system gave no randomness for its nonce or age obfuscation. On a connected connection's first call the resumption master secret is wiped before it returns, written or not, so a carrier that issues no ticket still calls this, or `wipeResumption`.<br><br>Before the handshake is done, or on a second call, it answers false and touches nothing: a secret wiped then would leave no ticket to issue, and one wiped already has nothing left to wipe. |
 | `known(index: i32): boolean` | Whether the handshake has derived secret `index` (`TLS_SECRET_*`) for this connection. |
 | `readKnown(level: i32): boolean` | Whether the secret the server *reads* `level` under — the client's traffic secret, `clientHandshake` or `clientApplication` of `secrets()` — is known yet. The Initial level has none: it is cleartext in TLS, and QUIC derives its own from the connection id. |
 | `receive(level: i32, data: u8[], off: i32, len: i32): i32` | Takes the handshake bytes `data[off .. off + len)` the client sent at `level`, a whole message, part of one or several, and handles every message they complete. Answers 0, or the alert the server fails with.<br><br>A level other than the one the state expects is `unexpected_message`, as is a byte left over once a message ends the client's flight: each of the three messages a client sends here (two ClientHellos and a Finished) is the last of its flight, and RFC 8446 §5.1 forbids a message to straddle a key change. A window outside `data` is `internal_error`, the caller's fault and not the peer's. Once the handshake is done, any further bytes are `unexpected_message` too: the post-handshake messages a client may send (KeyUpdate) belong to the record layer, which handles them itself. |
@@ -558,7 +610,7 @@ interface TlsServerConfig
 | `extraExtensions: u8[]` | Extensions this module does not interpret, already encoded (each a type, a length and a body), written first in EncryptedExtensions. Empty for none. Not for ALPN, `server_name` or `quic_transport_parameters`, which the server writes itself: a client refuses a repeated extension. A `record_size_limit` here replaces the one the server would write. |
 | `quic: boolean` | Whether the carrier is QUIC, which turns `quic_transport_parameters` on both ways. |
 | `quicTransportParameters: u8[]` | The server's transport parameters, opaque, sent in EncryptedExtensions only when `quic`. |
-| `signatureScheme: i32` | The signature scheme the caller's key signs with, sent in CertificateVerify: `TLS_SIGNATURE_ECDSA_SECP256R1_SHA256` for a P-256 key. A client that does not list it is refused with `handshake_failure`. |
+| `signatureScheme: i32` | The signature scheme the caller's key signs with, sent in CertificateVerify: `TLS_SIGNATURE_ECDSA_SECP256R1_SHA256` for a P-256 key, `TLS_SIGNATURE_RSA_PSS_RSAE_SHA256` for an RSA key of 2048 to 4096 bits (`TlsKeySigner` signs either). A client that does not list it is refused with `handshake_failure`. |
 
 ## Limits
 

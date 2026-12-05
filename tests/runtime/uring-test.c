@@ -6,10 +6,10 @@
  *
  * The layer is included rather than linked so the test reaches it without a
  * header (S2 adds the declarations to runtime-net.c). Each mode but
- * `fallback`, `move`, `nowake`, `hupheld` and `nomem` forks an echo server that drives one set on
+ * `fallback`, `move`, `nowake`, `stale`, `hupheld` and `nomem` forks an echo server that drives one set on
  * a listener the parent made, and the parent plays every client; `move`
  * drives its set and its clients in one process, so it can check the set
- * between waits, as `nomem` does, and `nowake` and `hupheld` fork only their client. The server sets its own
+ * between waits, as `nomem` does, and `nowake`, `stale` and `hupheld` fork only their client. The server sets its own
  * RLIMIT_NOFILE, so what the check proves does not depend on the runner's
  * limits, only on the hard limit letting the parent hold its clients.
  *
@@ -22,11 +22,20 @@
  *    runs at most 20 queued completions per enter (6.13 and later), so the
  *    set enters again while IORING_SQ_TASKRUN is up. On 6.18 and later the
  *    re-entry counter must also move; an older kernel without the cap passes
- *    either way.
+ *    either way. `taskrun1` is the same burst with `taskrun_worth` 1, which
+ *    re-enters while any entry reaps a completion: the burst is still taken
+ *    by one wait.
  *  - `overflow`: a CQ of 8 entries under 256 clients; FEAT_NODROP keeps what
  *    did not fit and the set drains it.
  *  - `nobufs`: 2 provided buffers under 64 clients; a recv the kernel ends
- *    with -ENOBUFS is re-armed, not closed.
+ *    with -ENOBUFS is parked and woken again, not closed.
+ *  - `parked`: 4 provided buffers under 32 clients that each send 8 KiB at
+ *    once, twice. A recv the kernel ends with -ENOBUFS joins the ring's parked
+ *    FIFO; each wait wakes at most as many as the ring has buffers free, the
+ *    oldest first, and the rest stay on it in order, so the parked count in
+ *    the stats is the FIFO's length. Every client's bytes arrive whole and in
+ *    order. A slot closed while parked keeps its mark, and the connection
+ *    accepted into it is woken by its one entry, never two (NURING-61).
  *  - `short`: one 8 MiB send to a client that is slow to read. The kernel
  *    takes it in pieces, and every byte arrives in order.
  *  - `reset`: one 64 MiB send to a client that resets the connection; the
@@ -41,6 +50,11 @@
  *    for good would leave it (NURING-8). A client that connects while a wait
  *    of -1 sleeps is still accepted, within a second: the sleep's bound, not
  *    the eventfd, ends it.
+ *  - `stale`: IORING_SQ_TASKRUN is held up with no task work behind it, as
+ *    the kernel can leave it (NURING-65). An idle set enters about once per
+ *    UR_SLEEP_MAX_MS, not once per wait, and with ring 0's eventfd
+ *    unregistered a client that connects is still accepted within a second:
+ *    the retry after the bound, not the eventfd, takes it.
  *  - `hupheld`: a client sends a few bytes and resets. Once the set has
  *    reported the reset's hangup (-ECONNRESET), holding the slot's recv and
  *    letting it go must arm nothing: a recv armed again on the reset socket
@@ -56,13 +70,27 @@
  *    IORING_ENTER_EXT_ARG enter that pollWait and pollWaitBatch use on a
  *    ring-only loop. Idle, it sleeps its whole bound and counts one direct
  *    wait. With two recvs' data in, a minimum of 2 is met before the bound,
- *    and a minimum of 4 with one in waits the bound out. A pipe watched by its
+ *    and a minimum of 4 with one in waits the bound out; a bound of 300
+ *    microseconds ends an idle enter well inside it. A pipe watched by its
  *    POLL_ADD is answered with POLLIN and held until taken, a wait meanwhile
  *    entering no sleep; it is armed again after, and a second descriptor is
  *    refused while it is armed. A ring without
  *    IORING_FEAT_EXT_ARG (a kernel before 5.11, forced by the setup hook)
  *    answers -EOPNOTSUPP, and its set still accepts through `nish_uring_wait`
  *    (NURING-45).
+ *  - `direct_rings`: a set of several rings (2 slots a ring) takes the
+ *    direct wait only while busy. With no events yet it answers
+ *    -EOPNOTSUPP, sending the caller to `nish_uring_fd`; after waits that
+ *    handed out events it sleeps in its first ring for at most
+ *    UR_DIRECT_BUSY_MS, not UR_SLEEP_MAX_MS; a sleep followed by no events
+ *    sends the next call back to the descriptor; and a byte that arrives on
+ *    a client of the second ring alone, while the first ring is the one slept
+ *    in, is still taken by the wait that follows (NURING-55).
+ *  - `listeners`: a set given a second listener (`nish_uring_add_listener`)
+ *    keeps accepts in flight on both, their counts adding up to the rings',
+ *    and accepts clients waiting on either. Its first ring's free slots are
+ *    all taken by the first listener's accepts, so the second's go to a
+ *    second ring. It holds at most UR_LISTENERS_MAX listeners (NURING-57).
  *  - `fallback`: io_uring refused or incomplete. A seccomp filter answers
  *    io_uring_setup with EPERM, ENOSYS or EINVAL, or io_uring_register with
  *    EPERM or EINVAL; the UR_SYS_SETUP and UR_SYS_REGISTER hooks answer
@@ -70,7 +98,9 @@
  *    opcode. The probe and the open answer what sends a caller to epoll
  *    (the errno, or -EOPNOTSUPP for a missing feature), with no set, the
  *    process alive and no descriptor leaked. A kernel that wants
- *    COOP_TASKRUN takes the second setup and the set opens on it.
+ *    COOP_TASKRUN takes the second setup and the set opens on it, and one
+ *    that refuses a provided-buffer ring with zero reserved words (Ubuntu's
+ *    6.8.0-136 and later) takes the retry with resv[0] set.
  *  - `coalesce`: 200 head+body responses, each two sends in one pass, as
  *    `netWrite2` makes them, and then three writes in one pass. Each leaves
  *    as one SEND; the mode prints the SENDs per response (NURING-40).
@@ -100,6 +130,16 @@ static long test_register(int fd, unsigned op, void *arg, unsigned nr);
  * kernel answer. */
 static int test_accept_res(int res);
 #define UR_ACCEPT_RES(res) test_accept_res(res)
+/* `reserve` answers the prefault's madvise with an errno of its choosing:
+ * EINVAL, as a kernel before MADV_POPULATE_WRITE does, or ENOMEM. */
+#include <stddef.h>
+static int test_madvise(void *p, size_t len, int advice);
+#define UR_SYS_MADVISE(p, len, advice) test_madvise(p, len, advice)
+/* `stale` holds IORING_SQ_TASKRUN up with no task work behind it, as the
+ * kernel's race between queueing task work and running it leaves the flag
+ * (NURING-65). */
+static volatile int ut_stale;
+#define UR_SQ_FLAGS(r) (__atomic_load_n((r)->sq_flags, __ATOMIC_ACQUIRE) | (ut_stale ? UR_SQ_TASKRUN : 0u))
 /* `bigsend` counts every heap allocation the process makes while it counts,
  * whoever makes it: malloc, calloc and realloc are replaced here and pass to
  * glibc's own, so a plain malloc anywhere in the send path is counted. */
@@ -109,25 +149,47 @@ extern void *__libc_calloc(size_t k, size_t n);
 extern void *__libc_realloc(void *p, size_t n);
 static volatile int ut_counting;
 static volatile long ut_allocs;
+/* `netreserve` refuses, while `ut_calloc_refuse` is set, every calloc of
+ * that many elements whose size is none of a ring's slot arrays' (a
+ * connection table), counting them in `ut_refused`, so a ring is still made
+ * and only its table fails; and it keeps the callocs made while
+ * `ut_calloc_keeps` is set, up to eight. */
+static volatile int ut_calloc_keeps, ut_ncallocs, ut_refused;
+static volatile size_t ut_calloc_refuse, ut_ring_sizes[3];
+static void *ut_calloc_at[8];
+static size_t ut_calloc_len[8];
 void *malloc(size_t n) {
   if (ut_counting) ut_allocs++;
   return __libc_malloc(n);
 }
 void *calloc(size_t k, size_t n) {
   if (ut_counting) ut_allocs++;
-  return __libc_calloc(k, n);
+  if (ut_calloc_refuse && k == ut_calloc_refuse && n != ut_ring_sizes[0] && n != ut_ring_sizes[1] &&
+      n != ut_ring_sizes[2]) {
+    ut_refused++;
+    return NULL;
+  }
+  void *p = __libc_calloc(k, n);
+  if (ut_calloc_keeps && p && ut_ncallocs < 8) {
+    ut_calloc_at[ut_ncallocs] = p;
+    ut_calloc_len[ut_ncallocs++] = k * n;
+  }
+  return p;
 }
 void *realloc(void *p, size_t n) {
   if (ut_counting) ut_allocs++;
   return __libc_realloc(p, n);
 }
-/* runtime-net.c, linked beside this file for `netwrite`, opens its sets
+/* runtime-net.c, linked beside this file for `netwrite` and `netreserve`, opens its sets
  * through the wrapper below, which keeps the last one for its stats. */
 #define nish_uring_open ut_uring_open_real
+#define nish_uring_give ut_uring_give_real
 #include "../../runtime/runtime-uring.c"
 #undef nish_uring_open
+#undef nish_uring_give
 
 #include <dirent.h>
+#include <malloc.h>
 #include <errno.h>
 #include <linux/audit.h>
 #include <linux/filter.h>
@@ -155,14 +217,22 @@ int32_t nish_uring_open(struct nish_uring_set **out, int32_t listener, const str
   if (r >= 0) ut_last_set = *out;
   return r;
 }
+/* Every give runtime-net.c makes, counted for `netviews`' listener close,
+ * which destroys the set whose kept count would otherwise show it. */
+static uint32_t ut_gives;
+void nish_uring_give(struct nish_uring_set *s, int32_t token);
+void nish_uring_give(struct nish_uring_set *s, int32_t token) {
+  ut_gives++;
+  ut_uring_give_real(s, token);
+}
 /* runtime-host.c owns the signal descriptor; no mode here makes one, so
  * runtime-net.c's direct wait watches none and a close notes nothing. */
 int32_t nish_signal_fd_made(void) { return -1; }
 void nish_signal_fd_closing(int32_t fd) { (void)fd; }
-#define UR_UNREGISTER_EVENTFD 5 /* IORING_UNREGISTER_EVENTFD, which only `nowake` calls */
+#define UR_UNREGISTER_EVENTFD 5 /* IORING_UNREGISTER_EVENTFD, which only `nowake` and `stale` call */
 
 /* What the hooks force. HOOK_NONE passes every call to the kernel. */
-enum hook { HOOK_NONE, HOOK_EINVAL, HOOK_WANT_COOP, HOOK_NO_NODROP, HOOK_NO_SEND, HOOK_NO_EXT_ARG };
+enum hook { HOOK_NONE, HOOK_EINVAL, HOOK_WANT_COOP, HOOK_NO_NODROP, HOOK_NO_SEND, HOOK_NO_EXT_ARG, HOOK_PBUF_RESV };
 static enum hook hook;
 static int setup_calls;
 static uint32_t setup_flags_seen[4];
@@ -192,7 +262,36 @@ static int test_accept_res(int res) {
   return res;
 }
 
+/* The errno `reserve` has the prefault's madvise answer, or 0 to pass it on. */
+static int madvise_errno;
+
+static int test_madvise(void *p, size_t len, int advice) {
+  if (madvise_errno) {
+    errno = madvise_errno;
+    return -1;
+  }
+  return madvise(p, len, advice);
+}
+
+/* PBUF_RING registrations HOOK_PBUF_RESV refused for all-zero reserved
+ * words, and those it passed on. */
+static int pbuf_zero_refused, pbuf_resv_passed;
+
 static long test_register(int fd, unsigned op, void *arg, unsigned nr) {
+  /* Ubuntu's 6.8.0-136 and later (Launchpad #2162843): all-zero reserved
+   * words are -EINVAL and a nonzero resv[0] is taken. The kernel underneath
+   * checks the other way, so what it is handed has them zeroed. */
+  if (hook == HOOK_PBUF_RESV && op == UR_REGISTER_PBUF_RING) {
+    struct ur_buf_reg reg = *(const struct ur_buf_reg *)arg;
+    if (reg.resv[0] == 0 && reg.resv[1] == 0 && reg.resv[2] == 0) {
+      pbuf_zero_refused++;
+      errno = EINVAL;
+      return -1;
+    }
+    pbuf_resv_passed++;
+    memset(reg.resv, 0, sizeof reg.resv);
+    return syscall(__NR_io_uring_register, fd, op, &reg, nr);
+  }
   long rc = syscall(__NR_io_uring_register, fd, op, arg, nr);
   if (rc >= 0 && hook == HOOK_NO_SEND && op == UR_REGISTER_PROBE)
     ((struct ur_probe *)arg)->ops[UR_OP_SEND].flags &= (uint16_t)~UR_OP_SUPPORTED;
@@ -430,6 +529,8 @@ static int serve(const struct mode *m, int listener, int base_fds) {
   }
   if (strcmp(m->name, "bound") == 0 && peak_live > 8) return fail("the bound let more than 8 in");
   if (m->hold) {
+    if (s->taskrun_worth != (m->opts.taskrun_worth ? (uint32_t)m->opts.taskrun_worth : UR_TASKRUN_WORTH))
+      return fail("the set did not take its taskrun_worth, or its default");
     if (st.rings != 1) return fail("the burst did not stay on one ring");
     /* The cap is measured on v6.18 (docs/wp63-iouring-net.md §2, item 4). */
     if (kernel_at_least(6, 18) && st.taskrun_reentries == 0)
@@ -623,7 +724,7 @@ static int fallback_coop(void) {
       _exit(1);
     }
     struct nish_uring_set *s = NULL;
-    struct nish_uring_opts o = {8, 1, 0, 0, 0, 0};
+    struct nish_uring_opts o = {8, 1, 0, 0, 0, 0, 0};
     int rc = nish_uring_open(&s, l, &o);
     if (rc != 0 || s == NULL) {
       fprintf(stderr, "uring-test: a kernel that wants COOP_TASKRUN made the open answer %d\n", rc);
@@ -638,6 +739,62 @@ static int fallback_coop(void) {
   int status;
   if (waitpid(pid, &status, 0) != pid) return fail("waitpid");
   if (!WIFEXITED(status)) return fail("the COOP_TASKRUN case died of a signal");
+  return WEXITSTATUS(status);
+}
+
+/* A kernel that refuses a provided-buffer ring with all-zero reserved words
+ * and takes one with resv[0] set, as Ubuntu's 6.8.0-136 and later do: the
+ * probe and the ring each retry once that way, and the set opens on it and
+ * serves a client, rather than sending the caller to epoll. */
+static int fallback_pbuf_resv(void) {
+  fflush(NULL);
+  pid_t pid = fork();
+  if (pid < 0) return fail("fork");
+  if (pid == 0) {
+    hook = HOOK_PBUF_RESV;
+    int l = socket(AF_INET, SOCK_STREAM, 0);
+    struct sockaddr_in a = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
+    socklen_t al = sizeof a;
+    if (l < 0 || bind(l, (struct sockaddr *)&a, sizeof a) != 0 || listen(l, 8) != 0 ||
+        getsockname(l, (struct sockaddr *)&a, &al) != 0)
+      _exit(fail("listener"));
+    int p = ur_probe_once();
+    if (p != 1) {
+      fprintf(stderr, "uring-test: a kernel that wants resv[0] set made the probe answer %d\n", p);
+      _exit(1);
+    }
+    struct nish_uring_set *s = NULL;
+    struct nish_uring_opts o = {8, 1, 0, 0, 0, 0, 0};
+    int rc = nish_uring_open(&s, l, &o);
+    if (rc != 0 || s == NULL) {
+      fprintf(stderr, "uring-test: a kernel that wants resv[0] set made the open answer %d\n", rc);
+      _exit(1);
+    }
+    /* The open probes again (the cache is nish_uring_probe's), so the probe
+     * and the ring make three registrations, each refused once. */
+    if (pbuf_zero_refused != 3 || pbuf_resv_passed != 3) {
+      fprintf(stderr, "uring-test: %d registrations refused for zero reserved words, %d retried with resv[0] set\n",
+              pbuf_zero_refused, pbuf_resv_passed);
+      _exit(fail("the probe and the ring did not each retry their refused registration once with resv[0] set"));
+    }
+    int c = socket(AF_INET, SOCK_STREAM, 0);
+    if (c < 0 || connect(c, (struct sockaddr *)&a, sizeof a) != 0 || write(c, "ping", 4) != 4) _exit(fail("client"));
+    struct nish_uring_event ev[EVENTS_MAX];
+    int got = 0;
+    for (int i = 0; i < 200 && !got; i++) {
+      int n = nish_uring_wait(s, 10, ev, EVENTS_MAX);
+      for (int k = 0; k < n; k++)
+        if (ev[k].kind == NISH_URING_DATA && ev[k].res == 4 && memcmp(ev[k].data, "ping", 4) == 0) got = 1;
+    }
+    if (!got) _exit(fail("the set opened on the retried ring received nothing"));
+    close(c);
+    nish_uring_destroy(s);
+    close(l);
+    _exit(0);
+  }
+  int status;
+  if (waitpid(pid, &status, 0) != pid) return fail("waitpid");
+  if (!WIFEXITED(status)) return fail("the resv[0] case died of a signal");
   return WEXITSTATUS(status);
 }
 
@@ -674,6 +831,8 @@ static int fallback(void) {
     else if (rc != 0) return rc;
   }
   int rc = fallback_coop();
+  if (rc != 0) return rc;
+  rc = fallback_pbuf_resv();
   if (rc != 0) return rc;
   if (no_seccomp) {
     printf("skip: seccomp filters are unavailable here; the hook cases passed\n");
@@ -730,7 +889,7 @@ static void move_dump(struct nish_uring_set *s, int client) {
             ri, (long)r->live, (long)r->accepting, r->to_submit, __atomic_load_n(r->sq_flags, __ATOMIC_ACQUIRE),
             __atomic_load_n(r->sq_head, __ATOMIC_ACQUIRE), r->sq_local_tail, *r->cq_head,
             __atomic_load_n(r->cq_tail, __ATOMIC_ACQUIRE), poll(&q, 1, 0));
-    for (uint32_t sl = 0; sl < s->slots; sl++) fprintf(stderr, "uring-test:   slot %u state %#x\n", sl, r->st[sl]);
+    for (uint32_t sl = 0; sl < s->slots; sl++) fprintf(stderr, "uring-test:   slot %u state %#x\n", sl, r->sl[sl].st);
     char path[64], buf[4096];
     snprintf(path, sizeof path, "/proc/self/fdinfo/%d", r->fd);
     FILE *f = fopen(path, "r");
@@ -814,7 +973,7 @@ static int move(void) {
       getsockname(l, (struct sockaddr *)&a, &al) != 0)
     return fail("listener");
   struct nish_uring_set *s;
-  struct nish_uring_opts o = {2, 2, 0, 0, 0, 0};
+  struct nish_uring_opts o = {2, 2, 0, 0, 0, 0, 0};
   int rc = nish_uring_open(&s, l, &o);
   if (rc < 0) {
     fprintf(stderr, "uring-test: open answered %d\n", rc);
@@ -844,6 +1003,333 @@ static int move(void) {
   return 0;
 }
 
+/* `parked`'s clients and what each slot has taken. The bytes a client sends
+ * depend on their offset's 256-byte block too, so a buffer delivered out of
+ * order reads wrong even where `pattern` would repeat. */
+#define PK_CLIENTS 32
+#define PK_BYTES 8192
+#define PK_BUFS 4
+static uint8_t pk_byte(int client, int i) { return (uint8_t)(client * 31 + i * 7 + (i >> 8) * 13 + 1); }
+static int pk_client[PK_CLIENTS + 1], pk_got[PK_CLIENTS + 1], pk_slot_client[PK_CLIENTS], pk_next = -1;
+static long pk_woke_max;
+
+/* One wait of `parked`, with its checks: no wait wakes more parked recvs
+ * than the ring has buffers, the parked FIFO is worked from its oldest end
+ * with the rest kept in order, and every byte lands at its client's next
+ * offset. `closed` is the one slot the caller closed while it was parked, or
+ * -1: its entry may be dropped without a wake. */
+static int pk_pump(struct nish_uring_set *s, int closed) {
+  struct ur_ring *r = s->rings[0];
+  uint32_t before[PK_CLIENTS], nb = r->nparked;
+  for (uint32_t i = 0; i < nb; i++) before[i] = r->parked[(r->phead + i) % r->pcap];
+  struct nish_uring_stats st;
+  nish_uring_stats(s, &st);
+  int64_t rearms = st.parked_rearms;
+  struct nish_uring_event ev[EVENTS_MAX];
+  int n = nish_uring_wait(s, 100, ev, EVENTS_MAX);
+  if (n < 0) {
+    fprintf(stderr, "uring-test: wait answered %d\n", n);
+    return 1;
+  }
+  nish_uring_stats(s, &st);
+  long woke = (long)(st.parked_rearms - rearms);
+  if (woke > pk_woke_max) pk_woke_max = woke;
+  if (woke > PK_BUFS) {
+    fprintf(stderr, "uring-test: one wait woke %ld parked recvs on a ring of %d buffers\n", woke, PK_BUFS);
+    return 1;
+  }
+  if (st.parked != (int64_t)r->nparked) return fail("the stats' parked count is not the FIFO's length");
+  /* What the wait left of the FIFO it started with is the newest part of it,
+   * in order, ahead of anything parked since. */
+  uint32_t k = nb;
+  if (r->nparked)
+    for (uint32_t i = 0; i < nb; i++)
+      if (before[i] == r->parked[r->phead]) k = i;
+  for (uint32_t j = 0; k + j < nb; j++)
+    if (j >= r->nparked || r->parked[(r->phead + j) % r->pcap] != before[k + j])
+      return fail("a wait left the parked FIFO out of order");
+  int dropped = 0;
+  for (uint32_t i = 0; i < k; i++) dropped += (int)before[i] == closed;
+  /* The closed slot's entry is dropped, or wakes its new connection when
+   * that one ran out of buffers too. */
+  if ((long)k != woke + dropped && (long)k != woke) {
+    fprintf(stderr, "uring-test: a wait took %u off the parked FIFO but woke %ld, the closed slot %s among them\n", k,
+            woke, dropped ? "dropped" : "not");
+    return 1;
+  }
+  for (int i = 0; i < n; i++) {
+    struct nish_uring_event *e = &ev[i];
+    if (e->ring != 0 || e->slot >= PK_CLIENTS) return fail("an event past the ring's 32 slots");
+    if (e->kind == NISH_URING_ACCEPTED) {
+      if (pk_next < 0) return fail("an accept arrived with no client connecting");
+      pk_slot_client[e->slot] = pk_next;
+      pk_client[pk_next] = (int)e->slot;
+      pk_next = -1;
+    } else if (e->kind == NISH_URING_DATA) {
+      int c = pk_slot_client[e->slot];
+      if (c < 0) return fail("bytes arrived on a slot with no client");
+      for (int b = 0; b < e->res; b++)
+        if (e->data[b] != pk_byte(c, pk_got[c] + b)) {
+          fprintf(stderr, "uring-test: client %d's byte %d arrived out of order\n", c, pk_got[c] + b);
+          return 1;
+        }
+      pk_got[c] += e->res;
+    } else {
+      fprintf(stderr, "uring-test: an event of kind %d where only accepts and bytes were due\n", (int)e->kind);
+      return 1;
+    }
+  }
+  return 0;
+}
+
+static int pk_send(int fd, int client) {
+  uint8_t out[PK_BYTES];
+  for (int i = 0; i < PK_BYTES; i++) out[i] = pk_byte(client, pk_got[client] + i);
+  return write(fd, out, PK_BYTES) == PK_BYTES ? 0 : fail("client write");
+}
+
+/* `parked`: one ring of 32 slots and four 256-byte buffers, under 32
+ * clients that each send 8 KiB at once, twice. Recvs run out of buffers
+ * and park; each wait wakes at most four of them, the oldest first, and
+ * every client's bytes arrive whole and in order (NURING-61). The FIFO must
+ * outgrow the buffers, so a wait that woke every parked recv at once fails.
+ * In the second round the newest parked slot is closed and its slot taken
+ * by a new client while its entry is still on the FIFO: the entry keeps its
+ * place, the FIFO holds the slot once, the entry costs no wake unless the
+ * new connection is parked too, and its bytes arrive whole. */
+static int parked(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(60);
+  int l = socket(AF_INET, SOCK_STREAM, 0);
+  struct sockaddr_in a = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
+  socklen_t al = sizeof a;
+  if (l < 0 || bind(l, (struct sockaddr *)&a, sizeof a) != 0 || listen(l, 64) != 0 ||
+      getsockname(l, (struct sockaddr *)&a, &al) != 0)
+    return fail("listener");
+  struct nish_uring_set *s;
+  struct nish_uring_opts o = {PK_CLIENTS, 1, 0, 0, PK_BUFS, 256, 0};
+  int rc = nish_uring_open(&s, l, &o);
+  if (rc < 0) {
+    fprintf(stderr, "uring-test: open answered %d\n", rc);
+    return 1;
+  }
+  int fds[PK_CLIENTS + 1];
+  for (int i = 0; i < PK_CLIENTS; i++) pk_slot_client[i] = -1;
+  /* Connect one at a time, so each accept names its client. */
+  for (int c = 0; c < PK_CLIENTS; c++) {
+    fds[c] = socket(AF_INET, SOCK_STREAM, 0);
+    if (fds[c] < 0 || connect(fds[c], (struct sockaddr *)&a, sizeof a) != 0) return fail("client connect");
+    pk_next = c;
+    for (long long deadline = now_ms() + 5000; pk_next >= 0;) {
+      if (now_ms() > deadline) return fail("a client was never accepted");
+      if (pk_pump(s, -1) != 0) return 1;
+    }
+  }
+  for (int round = 0; round < 2; round++) {
+    for (int c = 0; c < PK_CLIENTS; c++)
+      if (fds[c] >= 0 && pk_send(fds[c], c) != 0) return 1;
+    int closed = -1, want = 0;
+    long long deadline = now_ms() + 20000;
+    for (;;) {
+      if (now_ms() > deadline) return fail("the clients' bytes never all arrived");
+      if (pk_pump(s, closed) != 0) return 1;
+      struct ur_ring *r = s->rings[0];
+      if (round == 1 && closed < 0 && r->nparked >= 2) {
+        /* The newest parked slot: the FIFO reaches it after the waits below
+         * have reused it. */
+        uint32_t at = (r->phead + r->nparked - 1) % r->pcap;
+        closed = (int)r->parked[at];
+        int c = pk_slot_client[closed];
+        while ((rc = nish_uring_close(s, 0, (uint32_t)closed)) == -EAGAIN)
+          if (pk_pump(s, closed) != 0) return 1;
+        if (rc != 0) return fail("the close of a parked slot was refused");
+        if (!(r->sl[closed].st & ST_PARKED)) return fail("a close took a parked slot off the FIFO's marks");
+        close(fds[c]);
+        fds[c] = -1;
+        pk_slot_client[closed] = -1;
+        pk_got[c] = PK_BYTES * 2;
+        fds[PK_CLIENTS] = socket(AF_INET, SOCK_STREAM, 0);
+        if (fds[PK_CLIENTS] < 0 || connect(fds[PK_CLIENTS], (struct sockaddr *)&a, sizeof a) != 0)
+          return fail("client connect");
+        pk_next = PK_CLIENTS;
+        while (pk_next >= 0) {
+          if (now_ms() > deadline) return fail("the new client was never accepted");
+          if (pk_pump(s, closed) != 0) return 1;
+        }
+        if (pk_client[PK_CLIENTS] != closed) return fail("the new client did not take the closed slot");
+        if (!(r->sl[closed].st & ST_PARKED)) return fail("the new client's accept took its slot off the FIFO's marks");
+        if (pk_send(fds[PK_CLIENTS], PK_CLIENTS) != 0) return 1;
+        want = PK_BYTES;
+      }
+      int done = r->nparked == 0 && (round == 0 || closed >= 0) && pk_got[PK_CLIENTS] == want;
+      for (int c = 0; c < PK_CLIENTS; c++) done = done && pk_got[c] == PK_BYTES * (round + 1);
+      if (done) break;
+    }
+  }
+  struct nish_uring_stats st;
+  nish_uring_stats(s, &st);
+  printf("parked: peak %lld on the FIFO, %lld woken, %lld -ENOBUFS, at most %ld woken by one wait\n",
+         (long long)st.parked_peak, (long long)st.parked_rearms, (long long)st.nobufs_rearms, pk_woke_max);
+  if (st.nobufs_rearms == 0) return fail("four buffers never ran out");
+  if (st.parked_peak <= PK_BUFS) return fail("the FIFO never held more slots than the ring has buffers");
+  if (pk_woke_max == 0) return fail("no wait woke a parked recv");
+  nish_uring_destroy(s);
+  for (int c = 0; c <= PK_CLIENTS; c++)
+    if (fds[c] >= 0) close(fds[c]);
+  close(l);
+  return 0;
+}
+
+/* A listener on a loopback port of its own, for `listeners`. */
+static int loopback_listener(struct sockaddr_in *a) {
+  int l = socket(AF_INET, SOCK_STREAM, 0);
+  memset(a, 0, sizeof *a);
+  a->sin_family = AF_INET;
+  a->sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  socklen_t al = sizeof *a;
+  if (l < 0 || bind(l, (struct sockaddr *)a, sizeof *a) != 0 || listen(l, 64) != 0 ||
+      getsockname(l, (struct sockaddr *)a, &al) != 0)
+    return -1;
+  return l;
+}
+
+/* The accepts in flight on every ring of `s`. */
+static long accepts_in_flight(const struct nish_uring_set *s) {
+  long n = 0;
+  for (int i = 0; i < s->nrings; i++) n += s->rings[i]->accepting;
+  return n;
+}
+
+/* `listeners`: a set given a second listener keeps accepts in flight on
+ * both and takes clients from each. The two are on ports of their own, so
+ * the test chooses the queue a client waits in, where SO_REUSEPORT listeners
+ * of one port would leave that to the kernel's hash. The open puts its
+ * accepts on the first, and rings of 16 slots leave no room for the
+ * second's: the set must hand the job to a second ring, where the second
+ * listener gets accepts, rather than leave its clients waiting behind
+ * accepts on a listener no client reaches. A client of the second waits in
+ * the backlog for ever if it does not. Then the set holds at most
+ * UR_LISTENERS_MAX. */
+static int listeners(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(60);
+  struct sockaddr_in a0, a1;
+  int l0 = loopback_listener(&a0), l1 = loopback_listener(&a1);
+  if (l0 < 0 || l1 < 0) return fail("listener");
+  struct nish_uring_set *s;
+  struct nish_uring_opts o = {16, 2, 0, 0, 0, 0, 0};
+  int rc = nish_uring_open(&s, l0, &o);
+  if (rc < 0) {
+    fprintf(stderr, "uring-test: open answered %d\n", rc);
+    return 1;
+  }
+  if (nish_uring_add_listener(s, l1) != 0) return fail("a second listener was refused");
+  if (s->lin[0] == 0 || s->lin[1] == 0) return fail("a listener had no accept in flight");
+  if (s->nrings != 2 || s->acceptor != 1) return fail("the second listener's accepts did not move to a second ring");
+  int fds[6], ring, slot, on[2] = {0, 0};
+  for (int c = 0; c < 6; c++) {
+    if (move_accept(s, c, c % 2 ? &a1 : &a0, &fds[c], &ring, &slot) != 0) return 1;
+    if (s->lin[0] + s->lin[1] != (uint32_t)accepts_in_flight(s)) return fail("the listeners' accepts do not add up");
+    on[ring]++;
+  }
+  if (s->stats.live != 6) return fail("the set does not hold the six clients");
+  printf("clients accepted: %d on ring 0, %d on ring 1\n", on[0], on[1]);
+  int extra[UR_LISTENERS_MAX];
+  int n = 0;
+  for (; n < UR_LISTENERS_MAX; n++) {
+    struct sockaddr_in ax;
+    extra[n] = loopback_listener(&ax);
+    if (extra[n] < 0) return fail("listener");
+    if (nish_uring_add_listener(s, extra[n]) != 0) break;
+  }
+  if (n != UR_LISTENERS_MAX - 2 || s->nlisteners != UR_LISTENERS_MAX) return fail("the set did not hold exactly UR_LISTENERS_MAX listeners");
+  nish_uring_destroy(s);
+  for (int i = 0; i <= n && i < UR_LISTENERS_MAX; i++) close(extra[i]);
+  for (int c = 0; c < 6; c++) close(fds[c]);
+  close(l0);
+  close(l1);
+  return 0;
+}
+
+/* A close cancels what the slot still has in the kernel by each request's own
+ * tag, the armed recv's and the head send's, never by the slot's descriptor,
+ * whose match walks every request the ring holds. The send must still be
+ * cancelled, or it would keep the socket open after the close: client A does
+ * not read while the server queues 64 MiB, far more than the two sockets'
+ * buffers hold, so the send stays in the kernel; the server closes the slot,
+ * and A then reads to the end of the stream having received far less than
+ * the 64 MiB. */
+static int closesend(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(60);
+  int l = socket(AF_INET, SOCK_STREAM, 0);
+  struct sockaddr_in a = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
+  socklen_t al = sizeof a;
+  if (l < 0 || bind(l, (struct sockaddr *)&a, sizeof a) != 0 || listen(l, 64) != 0 ||
+      getsockname(l, (struct sockaddr *)&a, &al) != 0)
+    return fail("listener");
+  struct nish_uring_set *s;
+  struct nish_uring_opts o = {1, 1, 0, 0, 0, 0, 0};
+  int rc = nish_uring_open(&s, l, &o);
+  if (rc < 0) {
+    fprintf(stderr, "uring-test: open answered %d\n", rc);
+    return 1;
+  }
+  int fa, ra, sa;
+  if (move_accept(s, 0, &a, &fa, &ra, &sa) != 0) return 1;
+  enum { TOTAL = 64 << 20, CHUNK = 1 << 16 };
+  static uint8_t chunk[CHUNK];
+  memset(chunk, 'z', sizeof chunk);
+  long long deadline = now_ms() + 10000;
+  for (int sent = 0; sent < TOTAL;) {
+    int32_t n = nish_uring_send(s, ra, sa, chunk, CHUNK);
+    if (n < 0 && n != -EAGAIN) return fail("the send was refused");
+    if (n > 0) sent += n;
+    if (now_ms() > deadline) return fail("the sends were not queued");
+  }
+  /* Until the head send is in the kernel and the rest waits behind it. */
+  struct ur_send *q;
+  while ((q = s->rings[ra]->sl[sa].first) == NULL || !q->in_flight) {
+    if (now_ms() > deadline) return fail("the head send did not go in flight");
+    struct nish_uring_event ev[EVENTS_MAX];
+    if (nish_uring_wait(s, 0, ev, EVENTS_MAX) < 0) return fail("wait");
+  }
+  while ((rc = nish_uring_close(s, ra, sa)) == -EAGAIN) {
+    if (now_ms() > deadline) return fail("the close was refused");
+    struct nish_uring_event ev[EVENTS_MAX];
+    if (nish_uring_wait(s, 0, ev, EVENTS_MAX) < 0) return fail("wait");
+  }
+  if (rc != 0) return fail("the close answered an error");
+  for (int i = 0; i < 20; i++) {
+    struct nish_uring_event ev[EVENTS_MAX];
+    if (nish_uring_wait(s, 0, ev, EVENTS_MAX) < 0) return fail("wait");
+  }
+  long total = 0;
+  static uint8_t got[CHUNK];
+  for (;;) {
+    struct pollfd pq = {fa, POLLIN, 0};
+    if (poll(&pq, 1, 5000) <= 0) return fail("the client saw neither data nor the end of the stream: the close left the socket open");
+    ssize_t n = read(fa, got, sizeof got);
+    if (n == 0) break;
+    if (n < 0) {
+      if (errno == ECONNRESET) break;
+      return fail("client read");
+    }
+    total += n;
+    if (total >= TOTAL) return fail("the client read all 64 MiB: the close did not cancel the send in flight");
+  }
+  nish_uring_destroy(s);
+  close(fa);
+  close(l);
+  return 0;
+}
+
 /* A SHUTDOWN runs on io-wq, which looks the slot's file up only when it runs,
  * so a close must not free the slot while one is in flight (NURING-39). A
  * one-slot set accepts client A while client B waits in the backlog, queues
@@ -863,7 +1349,7 @@ static int shutclose(void) {
       getsockname(l, (struct sockaddr *)&a, &al) != 0)
     return fail("listener");
   struct nish_uring_set *s;
-  struct nish_uring_opts o = {1, 1, 0, 0, 0, 0};
+  struct nish_uring_opts o = {1, 1, 0, 0, 0, 0, 0};
   int rc = nish_uring_open(&s, l, &o);
   if (rc < 0) {
     fprintf(stderr, "uring-test: open answered %d\n", rc);
@@ -878,7 +1364,7 @@ static int shutclose(void) {
   /* Wait for the send, so the shutdown is the slot's head and in flight. */
   long long deadline = now_ms() + 5000;
   struct ur_send *q;
-  while ((q = s->rings[ra]->sq_first[sa]) != NULL && q->how < 0) {
+  while ((q = s->rings[ra]->sl[sa].first) != NULL && q->how < 0) {
     if (now_ms() > deadline) return fail("the send did not complete");
     struct nish_uring_event ev[EVENTS_MAX];
     if (nish_uring_wait(s, 0, ev, EVENTS_MAX) < 0) return fail("wait");
@@ -928,7 +1414,7 @@ static int nowake(void) {
       getsockname(l, (struct sockaddr *)&a, &al) != 0)
     return fail("listener");
   struct nish_uring_set *s;
-  struct nish_uring_opts o = {8, 1, 0, 0, 0, 0};
+  struct nish_uring_opts o = {8, 1, 0, 0, 0, 0, 0};
   int rc = nish_uring_open(&s, l, &o);
   if (rc < 0) {
     fprintf(stderr, "uring-test: open answered %d\n", rc);
@@ -976,6 +1462,90 @@ static int nowake(void) {
   return 0;
 }
 
+/* A TASKRUN flag that stays up with no task work behind it (NURING-65): taken
+ * as work at once, every wait entered and every sleep answered 0, so an idle
+ * set spun on io_uring_enter; never taken again, a completion the flag stood
+ * for would wait for an eventfd signal the kernel may lose (NURING-8). */
+static int stale(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(10);
+  int l = socket(AF_INET, SOCK_STREAM, 0);
+  struct sockaddr_in a = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
+  socklen_t al = sizeof a;
+  if (l < 0 || bind(l, (struct sockaddr *)&a, sizeof a) != 0 || listen(l, 64) != 0 ||
+      getsockname(l, (struct sockaddr *)&a, &al) != 0)
+    return fail("listener");
+  struct nish_uring_set *s;
+  struct nish_uring_opts o = {8, 1, 0, 0, 0, 0, 0};
+  int rc = nish_uring_open(&s, l, &o);
+  if (rc < 0) {
+    fprintf(stderr, "uring-test: open answered %d\n", rc);
+    return 1;
+  }
+  struct nish_uring_event ev[EVENTS_MAX];
+  if (nish_uring_wait(s, 0, ev, EVENTS_MAX) != 0) return fail("a wait found events with no client connecting");
+  ut_stale = 1;
+  struct ur_ring *r = s->rings[0];
+  int64_t e0 = r->enters;
+  long long t0 = now_ms();
+  long passes = 0;
+  while (now_ms() - t0 < 300) {
+    struct pollfd pq = {nish_uring_fd(s), POLLIN, 0};
+    if (poll(&pq, 1, nish_uring_sleep_ms(s, 50)) < 0) return fail("poll on the set's descriptor");
+    if (nish_uring_wait(s, 0, ev, EVENTS_MAX) != 0) return fail("an idle wait found events");
+    passes++;
+  }
+  int64_t idle = r->enters - e0;
+  printf("stale: %lld enters in %ld idle passes of 300 ms, %lld found the flag stale\n", (long long)idle, passes,
+         (long long)s->stats.taskrun_stale);
+  if (idle > 60) {
+    fprintf(stderr, "uring-test: an idle set with a stale TASKRUN entered %lld times in 300 ms\n", (long long)idle);
+    return 1;
+  }
+  if (idle < 5 || s->stats.taskrun_stale < 5) {
+    fprintf(stderr, "uring-test: a stale TASKRUN was entered %lld times in 300 ms, %lld counted stale\n", (long long)idle,
+            (long long)s->stats.taskrun_stale);
+    return 1;
+  }
+  rc = ur_register(r->fd, UR_UNREGISTER_EVENTFD, NULL, 0);
+  if (rc < 0) {
+    fprintf(stderr, "uring-test: unregistering the eventfd answered %d\n", rc);
+    return 1;
+  }
+  pid_t kid = fork();
+  if (kid < 0) return fail("fork");
+  if (kid == 0) {
+    struct timespec d = {0, 100 * 1000 * 1000};
+    nanosleep(&d, NULL);
+    int c = socket(AF_INET, SOCK_STREAM, 0);
+    if (c < 0 || connect(c, (const struct sockaddr *)&a, sizeof a) != 0) _exit(1);
+    pause();
+    _exit(0);
+  }
+  t0 = now_ms();
+  long long took = 0;
+  int n = 0;
+  while (n == 0 && took <= 1100) {
+    struct pollfd pq = {nish_uring_fd(s), POLLIN, 0};
+    if (poll(&pq, 1, nish_uring_sleep_ms(s, -1)) < 0) return fail("poll on the set's descriptor");
+    n = nish_uring_wait(s, 0, ev, EVENTS_MAX);
+    took = now_ms() - t0;
+  }
+  kill(kid, SIGKILL);
+  waitpid(kid, NULL, 0);
+  ut_stale = 0;
+  if (n != 1 || ev[0].kind != NISH_URING_ACCEPTED) {
+    fprintf(stderr, "uring-test: with a stale TASKRUN and no eventfd, a wait answered %d (first kind %d) in %lld ms, not one accept\n",
+            n, n > 0 ? (int)ev[0].kind : -1, took);
+    return 1;
+  }
+  nish_uring_destroy(s);
+  close(l);
+  return 0;
+}
+
 /* Open a one-ring set of 8 slots on a new loopback listener. */
 static int direct_open(int *l, struct sockaddr_in *a, struct nish_uring_set **s) {
   socklen_t al = sizeof *a;
@@ -986,7 +1556,7 @@ static int direct_open(int *l, struct sockaddr_in *a, struct nish_uring_set **s)
   if (*l < 0 || bind(*l, (struct sockaddr *)a, sizeof *a) != 0 || listen(*l, 64) != 0 ||
       getsockname(*l, (struct sockaddr *)a, &al) != 0)
     return fail("listener");
-  struct nish_uring_opts o = {8, 1, 0, 0, 0, 0};
+  struct nish_uring_opts o = {8, 1, 0, 0, 0, 0, 0};
   int rc = nish_uring_open(s, *l, &o);
   if (rc < 0) {
     fprintf(stderr, "uring-test: open answered %d\n", rc);
@@ -1000,7 +1570,7 @@ static int direct_open(int *l, struct sockaddr_in *a, struct nish_uring_set **s)
 static int direct_until(struct nish_uring_set *s, int watch, int kind) {
   long long deadline = now_ms() + 2000;
   while (now_ms() < deadline) {
-    int rc = nish_uring_wait_direct(s, watch, 1, 1000);
+    int rc = nish_uring_wait_direct(s, watch, 1, 1000000, 0);
     if (rc < 0) {
       fprintf(stderr, "uring-test: a direct wait answered %d\n", rc);
       return -1;
@@ -1011,6 +1581,349 @@ static int direct_until(struct nish_uring_set *s, int watch, int kind) {
       if (ev[i].kind == kind) return ev[i].slot;
   }
   return -1;
+}
+
+/* Take events through the set's descriptor, as a caller does when a direct
+ * wait answers -EOPNOTSUPP, until `want` of `kind` arrive within 2 seconds.
+ * Their rings and slots go to `ring` and `slot` when given. Answers how
+ * many arrived. */
+static int via_fd(struct nish_uring_set *s, int kind, int want, int *ring, int *slot) {
+  struct nish_uring_event ev[EVENTS_MAX];
+  int got = 0;
+  long long deadline = now_ms() + 2000;
+  while (got < want && now_ms() < deadline) {
+    struct pollfd q = {nish_uring_fd(s), POLLIN, 0};
+    if (poll(&q, 1, nish_uring_sleep_ms(s, 100)) < 0) return got;
+    int n = nish_uring_wait(s, 0, ev, EVENTS_MAX);
+    for (int i = 0; i < n && got < want; i++) {
+      if (ev[i].kind != kind) continue;
+      if (ring) ring[got] = ev[i].ring;
+      if (slot) slot[got] = ev[i].slot;
+      got++;
+    }
+  }
+  return got;
+}
+
+static int direct_rings(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(30);
+  socklen_t al = sizeof(struct sockaddr_in);
+  struct sockaddr_in a;
+  int l = socket(AF_INET, SOCK_STREAM, 0);
+  memset(&a, 0, sizeof a);
+  a.sin_family = AF_INET;
+  a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  if (l < 0 || bind(l, (struct sockaddr *)&a, sizeof a) != 0 || listen(l, 64) != 0 ||
+      getsockname(l, (struct sockaddr *)&a, &al) != 0)
+    return fail("listener");
+  struct nish_uring_set *s;
+  struct nish_uring_opts o = {2, 4, 0, 0, 0, 0, 0};
+  int rc = nish_uring_open(&s, l, &o);
+  if (rc < 0) {
+    fprintf(stderr, "uring-test: open answered %d\n", rc);
+    return 1;
+  }
+  if (!s->rings[0]->ext_arg) {
+    printf("skip: this kernel has no IORING_FEAT_EXT_ARG (before 5.11)\n");
+    return SKIP;
+  }
+
+  /* Three clients fill the first ring's 2 slots and spill into a second. */
+  int c[3], ring[3], slot[3];
+  for (int i = 0; i < 3; i++) {
+    c[i] = socket(AF_INET, SOCK_STREAM, 0);
+    if (c[i] < 0 || connect(c[i], (const struct sockaddr *)&a, sizeof a) != 0) return fail("client connect");
+    if (via_fd(s, NISH_URING_ACCEPTED, 1, &ring[i], &slot[i]) != 1) return fail("a client was not accepted");
+  }
+  int second = -1;
+  for (int i = 0; i < 3; i++)
+    if (ring[i] > 0) second = i;
+  if (s->nrings < 2 || second < 0) return fail("three clients at 2 slots a ring did not make a second ring");
+  struct nish_uring_event ev[EVENTS_MAX];
+  while (nish_uring_wait(s, 0, ev, EVENTS_MAX) > 0) {
+  }
+
+  /* Busy: the accepts were events, so the set sleeps in its first ring, for
+     the busy bound rather than UR_SLEEP_MAX_MS. An attempt the scheduler
+     stretches is tried again, up to 5 times, each after events. */
+  struct nish_uring_stats st;
+  int quick = 0;
+  for (int attempt = 0; attempt < 5 && !quick; attempt++) {
+    if (attempt > 0) {
+      if (write(c[0], "w", 1) != 1) return fail("client write");
+      if (via_fd(s, NISH_URING_DATA, 1, NULL, NULL) != 1) return fail("a byte on the first ring did not arrive");
+    }
+    nish_uring_stats(s, &st);
+    int64_t before = st.direct_waits;
+    long long t0 = now_ms();
+    if (nish_uring_wait_direct(s, -1, 1, 1000000, 0) != 1) return fail("a busy set of rings was refused the direct wait");
+    long long took = now_ms() - t0;
+    nish_uring_stats(s, &st);
+    if (st.direct_waits != before + 1) return fail("a busy set of rings did not sleep in its first ring");
+    quick = took < UR_SLEEP_MAX_MS - 1;
+  }
+  if (!quick) return fail("a busy set of rings slept the whole idle bound in its first ring 5 times");
+
+  /* That sleep handed out nothing, so the next call sends the caller back to
+     the set's descriptor, whose eventfds wake it for any ring. */
+  if (nish_uring_wait(s, 0, ev, EVENTS_MAX) != 0) return fail("events with no client writing");
+  if (nish_uring_wait_direct(s, -1, 1, 1000000, 0) != -EOPNOTSUPP)
+    return fail("an idle set of rings took the direct wait, which the other rings' completions cannot end");
+
+  /* Busy again, through the descriptor, on a byte to the first ring; then a
+     byte to a client of the second ring alone is taken by the wait after a
+     sleep in the first ring, which it did not wake. */
+  if (write(c[0], "v", 1) != 1) return fail("client write");
+  if (via_fd(s, NISH_URING_DATA, 1, NULL, NULL) != 1) return fail("a byte on the first ring did not arrive");
+  if (write(c[second], "s", 1) != 1) return fail("client write");
+  struct timespec d = {0, 20 * 1000 * 1000};
+  nanosleep(&d, NULL);
+  if (nish_uring_wait_direct(s, -1, 1, 1000000, 0) < 0) return fail("a busy set of rings was refused the direct wait");
+  int seen = 0;
+  long long deadline = now_ms() + 2000;
+  while (!seen && now_ms() < deadline) {
+    int n = nish_uring_wait(s, 0, ev, EVENTS_MAX);
+    for (int i = 0; i < n; i++) seen |= ev[i].kind == NISH_URING_DATA && ev[i].ring == ring[second];
+    if (!seen && n == 0) {
+      struct pollfd q = {nish_uring_fd(s), POLLIN, 0};
+      (void)poll(&q, 1, nish_uring_sleep_ms(s, 100));
+    }
+  }
+  if (!seen) return fail("a byte to the second ring was not taken after a sleep in the first");
+  nish_uring_destroy(s);
+  for (int i = 0; i < 3; i++) close(c[i]);
+  close(l);
+  return 0;
+}
+
+/* Whether every page of [p, p + len) is resident: what a reserve faulted
+ * in up front. */
+static int resident(const void *p, size_t len) {
+  long pg = sysconf(_SC_PAGESIZE);
+  uintptr_t a = (uintptr_t)p & ~((uintptr_t)pg - 1);
+  size_t n = ((uintptr_t)p + len - a + (size_t)pg - 1) / (size_t)pg;
+  unsigned char *v = malloc(n);
+  if (!v || mincore((void *)a, n * (size_t)pg, v) != 0) {
+    free(v);
+    return 0;
+  }
+  int all = 1;
+  for (size_t i = 0; i < n; i++) all &= v[i] & 1;
+  free(v);
+  return all;
+}
+
+/* `nish_uring_reserve`: the rings for a count of connections made up front
+ * and their memory resident, a count past `rings_max` refused with nothing
+ * made, and the reserved rings used only as the acceptor reaches them: until
+ * then the set waits as the rings it uses, so an idle set of one ring in use
+ * keeps the direct wait, and a burst that fills them makes no ring. */
+static int reserve(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(30);
+  socklen_t al = sizeof(struct sockaddr_in);
+  struct sockaddr_in a;
+  int l = socket(AF_INET, SOCK_STREAM, 0);
+  memset(&a, 0, sizeof a);
+  a.sin_family = AF_INET;
+  a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  if (l < 0 || bind(l, (struct sockaddr *)&a, sizeof a) != 0 || listen(l, 64) != 0 ||
+      getsockname(l, (struct sockaddr *)&a, &al) != 0)
+    return fail("listener");
+  struct nish_uring_set *s;
+  struct nish_uring_opts o = {2, 4, 0, 0, 0, 0, 0};
+  int rc = nish_uring_open(&s, l, &o);
+  if (rc < 0) {
+    fprintf(stderr, "uring-test: open answered %d\n", rc);
+    return 1;
+  }
+  if (nish_uring_reserve(s, -1) != -EINVAL) return fail("a negative reserve was not -EINVAL");
+  if (nish_uring_reserve(s, 9) != -ENOSPC || s->nrings != 1)
+    return fail("a reserve past rings_max * slots was not -ENOSPC with nothing made");
+  if (nish_uring_reserve(s, 0) != 1 || s->nrings != 1) return fail("a reserve of 0 made a ring");
+
+  /* A prefault's errno other than EINVAL is the answer, and the ring the
+   * reserve made before it stays: 4 connections make a second ring, then
+   * the first ring's prefault fails. */
+  madvise_errno = ENOMEM;
+  rc = nish_uring_reserve(s, 4);
+  madvise_errno = 0;
+  if (rc != -ENOMEM || s->nrings != 2) {
+    fprintf(stderr, "uring-test: reserve(4) with madvise ENOMEM answered %d with %d rings\n", rc, s->nrings);
+    return fail("a prefault answered ENOMEM was not -ENOMEM with the ring it made kept");
+  }
+
+  /* Under --sandbox a ring comes from the premade pool: a pool of one ring
+   * and a reserve wanting two more takes that ring, then answers -ENOSPC,
+   * within rings_max, and the ring it took stays. */
+  struct ur_ring *pr;
+  struct ur_sizes z = {s->slots, s->buf_count, s->buf_size, s->sq_entries, s->cq_entries};
+  if (ur_make_ring(&z, 0, &pr) < 0) return fail("a ring for the pool");
+  int made = ur_pool.made, pn = ur_pool.n, pnext = ur_pool.next;
+  ur_pool.made = 1;
+  ur_pool.n = 1;
+  ur_pool.next = 0;
+  ur_pool.rings[0] = pr;
+  rc = nish_uring_reserve(s, 8);
+  ur_pool.made = made;
+  ur_pool.n = pn;
+  ur_pool.next = pnext;
+  if (ur_pool.rings[0]) return fail("a reserve under a pool of one ring did not take it");
+  if (rc != -ENOSPC || s->nrings != 3 || s->rings[2] != pr) {
+    fprintf(stderr, "uring-test: reserve(8) under a pool of one ring answered %d with %d rings\n", rc, s->nrings);
+    return fail("a reserve past a pool of one ring was not -ENOSPC with the pool's ring kept");
+  }
+
+  rc = nish_uring_reserve(s, 6);
+  if (rc != 3 || s->nrings != 3 || s->nused != 1) {
+    fprintf(stderr, "uring-test: reserve(6) answered %d with %d rings, %d used\n", rc, s->nrings, s->nused);
+    return fail("a reserve of 6 connections at 2 slots a ring did not make 3 rings, 1 in use");
+  }
+  for (int i = 0; i < 3; i++) {
+    struct ur_ring *r = s->rings[i];
+    if (!resident(r->bufs, r->bufs_len) || !resident(r->sl, s->slots * sizeof *r->sl))
+      return fail("a reserved ring's buffers or slot records were not resident");
+  }
+  if (nish_uring_reserve(s, 4) != 3 || s->nrings != 3) return fail("a smaller reserve after a larger one changed the set");
+
+  /* A kernel without MADV_POPULATE_WRITE answers EINVAL: the rings stand and
+   * fault in at first use. */
+  madvise_errno = EINVAL;
+  rc = nish_uring_reserve(s, 6);
+  madvise_errno = 0;
+  if (rc != 3 || s->nrings != 3) return fail("a prefault answered EINVAL failed the reserve");
+
+  /* One ring in use: the direct wait is a single ring's, idle or not. */
+  if (s->rings[0]->ext_arg) {
+    if (nish_uring_wait_direct(s, -1, 1, 5000, 0) != 1 || nish_uring_wait_direct(s, -1, 1, 5000, 0) != 1)
+      return fail("an idle set with reserved rings and one in use was refused the direct wait");
+  }
+
+  /* Five clients fill the three rings in order; the burst makes no ring. */
+  int c[5], ring[5];
+  for (int i = 0; i < 5; i++) {
+    c[i] = socket(AF_INET, SOCK_STREAM, 0);
+    if (c[i] < 0 || connect(c[i], (const struct sockaddr *)&a, sizeof a) != 0) return fail("client connect");
+    if (via_fd(s, NISH_URING_ACCEPTED, 1, &ring[i], NULL) != 1) return fail("a client was not accepted");
+  }
+  if (s->nrings != 3 || s->nused != 3 || ring[4] != 2)
+    return fail("five clients at 2 slots a ring did not land in the three reserved rings");
+  if (write(c[4], "r", 1) != 1) return fail("client write");
+  int at = -1;
+  if (via_fd(s, NISH_URING_DATA, 1, &at, NULL) != 1 || at != 2) return fail("a byte to the third, reserved ring did not arrive");
+  nish_uring_destroy(s);
+  for (int i = 0; i < 5; i++) close(c[i]);
+  close(l);
+  return 0;
+}
+
+/* runtime-net.c's NET_RING_RESERVE (`nr_reserve`): beside the set's rings
+ * it makes each ring's connection table and writes its pages, a table it
+ * already has it leaves, and a ring or table it cannot have answers -24 or
+ * -12 with the rings made before it kept. The descriptor limit is set to
+ * 4,096, so a ring has 4,096 slots, and every allocation of a page or more
+ * is a mapping of its own: fresh zero pages that are resident only once
+ * written, so the residency of the slot records and of each table is the
+ * reserve's work and not the heap's. No connection is accepted, so no ring
+ * has a table before the reserve: its first accept would make one. */
+static int netreserve(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(60);
+  struct rlimit rl;
+  if (getrlimit(RLIMIT_NOFILE, &rl) != 0) return fail("getrlimit");
+  if (rl.rlim_max != RLIM_INFINITY && rl.rlim_max < 4096) {
+    printf("RLIMIT_NOFILE's hard limit, %lu, is below 4,096\n", (unsigned long)rl.rlim_max);
+    return SKIP;
+  }
+  /* Both limits: runtime-net.c raises the soft one to the hard one. */
+  rl.rlim_cur = rl.rlim_max = 4096;
+  if (setrlimit(RLIMIT_NOFILE, &rl) != 0) return fail("setrlimit");
+  if (mallopt(M_MMAP_THRESHOLD, 4096) != 1) return fail("mallopt");
+  nish_str *host = malloc(sizeof *host + 9);
+  if (!host) return fail("malloc");
+  host->len = 9;
+  memcpy(host->data, "127.0.0.1", 9);
+  int32_t l = nish_tcp_listen_flags(host, 0, 64, 8);
+  if (l < 0) return fail("a ring listener was refused");
+  if (nish_net_ring_state() != 1 || !ut_last_set) {
+    printf("runtime-net.c made no ring (state %d)\n", nish_net_ring_state());
+    return SKIP;
+  }
+  struct nish_uring_set *s = ut_last_set;
+  if (s->slots != 4096) return fail("a ring under a limit of 4,096 descriptors did not have 4,096 slots");
+  if (s->nrings != 1) return fail("a ring listener did not open with one ring");
+  /* Three rings: a ring's slots twice over and one. */
+  int32_t conns = 2 * (int32_t)s->slots + 1;
+
+  /* Two descriptors left, one ring's (its io_uring and its eventfd): the
+   * reserve makes the second ring, and the third's io_uring_setup answers
+   * EMFILE. */
+  static int held[4096];
+  int nheld = 0;
+  while (nheld < 4096) {
+    int d = dup(2);
+    if (d < 0) break;
+    held[nheld++] = d;
+  }
+  if (nheld < 2 || errno != EMFILE) return fail("the descriptor table did not fill");
+  close(held[--nheld]);
+  close(held[--nheld]);
+  int32_t rc = nish_net_set_option(l, 6, conns);
+  while (nheld > 0) close(held[--nheld]);
+  if (rc != -24 || s->nrings != 2) {
+    fprintf(stderr, "uring-test: with two descriptors left the reserve answered %d with %d rings\n", rc, s->nrings);
+    return fail("a reserve out of descriptors was not -24 with the ring it made kept");
+  }
+
+  /* Ring callocs pass and a connection table is refused: the reserve makes
+   * the third ring, then answers -12 for the first table. */
+  struct ur_ring *r0 = s->rings[0];
+  ut_ring_sizes[0] = sizeof *r0->sl;
+  ut_ring_sizes[1] = sizeof *r0->parked;
+  ut_ring_sizes[2] = sizeof *r0->mlist;
+  ut_calloc_refuse = (size_t)s->slots;
+  rc = nish_net_set_option(l, 6, conns);
+  ut_calloc_refuse = 0;
+  if (rc != -12 || s->nrings != 3 || ut_refused != 1) {
+    fprintf(stderr, "uring-test: with a table refused the reserve answered %d with %d rings, %d refused\n", rc, s->nrings,
+            ut_refused);
+    return fail("a connection table that could not be had was not -12 with the ring made before it kept");
+  }
+
+  ut_calloc_keeps = 1;
+  rc = nish_net_set_option(l, 6, conns);
+  ut_calloc_keeps = 0;
+  if (rc != 0 || s->nrings != 3 || ut_ncallocs != 3) {
+    fprintf(stderr, "uring-test: the reserve answered %d with %d rings and %d callocs\n", rc, s->nrings, ut_ncallocs);
+    return fail("a reserve of three rings did not make one connection table a ring");
+  }
+  for (int i = 0; i < 3; i++) {
+    struct ur_ring *r = s->rings[i];
+    if (!resident(r->bufs, r->bufs_len) || !resident(r->sl, s->slots * sizeof *r->sl) ||
+        !resident(r->parked, s->slots * sizeof *r->parked) || !resident(r->mlist, s->slots * sizeof *r->mlist))
+      return fail("a reserved ring's buffers, slot records, parked FIFO or send list were not resident");
+    if (!resident(ut_calloc_at[i], ut_calloc_len[i])) return fail("a reserved ring's connection table was not resident");
+  }
+
+  /* Again: every ring has its table, so the reserve allocates none. */
+  ut_ncallocs = 0;
+  ut_calloc_keeps = 1;
+  rc = nish_net_set_option(l, 6, conns);
+  ut_calloc_keeps = 0;
+  if (rc != 0 || s->nrings != 3 || ut_ncallocs != 0) {
+    fprintf(stderr, "uring-test: a second reserve answered %d with %d rings and %d callocs\n", rc, s->nrings, ut_ncallocs);
+    return fail("a reserve of rings that have their tables made a table again");
+  }
+  nish_net_close(l);
+  free(host);
+  return 0;
 }
 
 static int direct(void) {
@@ -1034,7 +1947,7 @@ static int direct(void) {
   nish_uring_stats(s, &st);
   int64_t before = st.direct_waits;
   long long t0 = now_ms();
-  if (nish_uring_wait_direct(s, -1, 1, 1000) != 0) return fail("an idle direct wait answered an error");
+  if (nish_uring_wait_direct(s, -1, 1, 1000000, 0) != 1) return fail("an idle direct wait answered an error");
   long long took = now_ms() - t0;
   nish_uring_stats(s, &st);
   if (st.direct_waits != before + 1) return fail("an idle direct wait did not count one direct wait");
@@ -1059,7 +1972,7 @@ static int direct(void) {
   if (nish_uring_send(s, 0, sl[0], (const uint8_t *)"z", 1) != 1) return fail("a send on an accepted slot");
   nish_uring_stats(s, &st);
   before = st.direct_waits;
-  if (nish_uring_wait_direct(s, -1, 1, 1000) != 0) return fail("a direct wait with a send queued answered an error");
+  if (nish_uring_wait_direct(s, -1, 1, 1000000, 0) != 1) return fail("a direct wait with a send queued answered an error");
   nish_uring_stats(s, &st);
   if (st.direct_waits != before + 1) return fail("a direct wait with a send queued did not enter the kernel");
   struct pollfd cq = {c[0], POLLIN, 0};
@@ -1079,14 +1992,14 @@ static int direct(void) {
     struct timespec d = {0, 20 * 1000 * 1000};
     nanosleep(&d, NULL);
     t0 = now_ms();
-    if (nish_uring_wait_direct(s, -1, 2, 1000) != 0) return fail("a direct wait for 2 answered an error");
+    if (nish_uring_wait_direct(s, -1, 2, 1000000, 0) < 0) return fail("a direct wait for 2 answered an error");
     took = now_ms() - t0;
     int data = 0;
     deadline = now_ms() + 2000;
     while (data < 2 && now_ms() < deadline) {
       int n = nish_uring_wait(s, 0, ev, EVENTS_MAX);
       for (int i = 0; i < n; i++) data += ev[i].kind == NISH_URING_DATA;
-      if (data < 2 && nish_uring_wait_direct(s, -1, 1, 100) < 0) return fail("direct wait");
+      if (data < 2 && nish_uring_wait_direct(s, -1, 1, 100000, 0) < 0) return fail("direct wait");
     }
     if (data != 2) return fail("the two clients' bytes did not both arrive");
     /* Under the bound's floor in whole milliseconds: a sleep of the whole
@@ -1110,7 +2023,7 @@ static int direct(void) {
     _exit(write(c[0], "t", 1) == 1 ? 0 : 1);
   }
   t0 = now_ms();
-  if (nish_uring_wait_direct(s, -1, 4, 1000) != 0) return fail("a direct wait for 4 answered an error");
+  if (nish_uring_wait_direct(s, -1, 4, 1000000, 0) != 1) return fail("a direct wait for 4 answered an error");
   took = now_ms() - t0;
   int ks;
   if (waitpid(kid, &ks, 0) != kid || !WIFEXITED(ks) || WEXITSTATUS(ks) != 0) return fail("the writing child");
@@ -1120,17 +2033,53 @@ static int direct(void) {
   }
   if (direct_until(s, -1, NISH_URING_DATA) < 0) return fail("the one client's byte did not arrive");
 
+  /* A bound in microseconds ends the enter at that bound, not at the next
+     whole millisecond or UR_SLEEP_MAX_MS: an idle wait for 4 given 300 us
+     enters once and is back well inside the idle bound. An attempt the
+     scheduler stretches is tried again, up to 5 times. */
+  int short_ok = 0;
+  for (int attempt = 0; attempt < 5 && !short_ok; attempt++) {
+    if (nish_uring_wait(s, 0, ev, EVENTS_MAX) < 0) return fail("reaping before the short wait");
+    nish_uring_stats(s, &st);
+    before = st.direct_waits;
+    t0 = now_ms();
+    if (nish_uring_wait_direct(s, -1, 4, 300, 0) != 1) return fail("an idle direct wait of 300 us did not enter");
+    took = now_ms() - t0;
+    nish_uring_stats(s, &st);
+    if (st.direct_waits != before + 1) return fail("an idle direct wait of 300 us did not count one direct wait");
+    short_ok = took < UR_SLEEP_MAX_MS / 2;
+  }
+  if (!short_ok) return fail("a direct wait of 300 us slept half the idle bound or more 5 times");
+
+  /* A longer `bound_us`, a batch window's slice, is one enter past
+     UR_SLEEP_MAX_MS: an idle wait given 4 times the bound sleeps it in one
+     enter, not four. Without the bound it would be back at UR_SLEEP_MAX_MS. */
+  if (nish_uring_wait(s, 0, ev, EVENTS_MAX) < 0) return fail("reaping before the long wait");
+  nish_uring_stats(s, &st);
+  before = st.direct_waits;
+  t0 = now_ms();
+  if (nish_uring_wait_direct(s, -1, 4, 4 * UR_SLEEP_MAX_MS * 1000, 4 * UR_SLEEP_MAX_MS * 1000) != 1)
+    return fail("an idle direct wait with a long bound did not enter");
+  took = now_ms() - t0;
+  nish_uring_stats(s, &st);
+  if (st.direct_waits != before + 1) return fail("an idle direct wait with a long bound did not count one direct wait");
+  if (took < 3 * UR_SLEEP_MAX_MS) {
+    fprintf(stderr, "uring-test: an idle direct wait bound at %d ms returned after %lld ms\n", 4 * UR_SLEEP_MAX_MS,
+            took);
+    return 1;
+  }
+
   /* The watched descriptor: a pipe, as `signalFd()` is. */
   int pp[2];
   if (pipe(pp) != 0) return fail("pipe");
-  if (nish_uring_wait_direct(s, pp[0], 1, 0) != 0) return fail("arming the poll answered an error");
+  if (nish_uring_wait_direct(s, pp[0], 1, 0, 0) != 0) return fail("arming the poll answered an error");
   if (!s->poll_armed || s->poll_fd != pp[0]) return fail("a direct wait watching a pipe armed no poll");
-  if (nish_uring_wait_direct(s, pp[1], 1, 0) != -EOPNOTSUPP)
+  if (nish_uring_wait_direct(s, pp[1], 1, 0, 0) != -EOPNOTSUPP)
     return fail("a second descriptor was taken while the poll was armed on the first");
   if (write(pp[1], "s", 1) != 1) return fail("pipe write");
   deadline = now_ms() + 2000;
   while (!(nish_uring_poll_events(s, 0) & POLLIN) && now_ms() < deadline)
-    if (nish_uring_wait_direct(s, pp[0], 1, 1000) < 0 || nish_uring_wait(s, 0, ev, EVENTS_MAX) < 0)
+    if (nish_uring_wait_direct(s, pp[0], 1, 1000000, 0) < 0 || nish_uring_wait(s, 0, ev, EVENTS_MAX) < 0)
       return fail("direct wait");
   if (!(nish_uring_poll_events(s, 0) & POLLIN)) return fail("the poll did not answer a readable pipe");
   /* An answered poll not yet taken is work to do now: a wait for 1,000 ms on
@@ -1139,15 +2088,33 @@ static int direct(void) {
   if (nish_uring_sleep_ms(s, 1000) == 0) return fail("the set was not idle before the answered-poll wait");
   nish_uring_stats(s, &st);
   before = st.direct_waits;
-  if (nish_uring_wait_direct(s, pp[0], 1, 1000) != 0) return fail("a wait with its poll answered answered an error");
+  if (nish_uring_wait_direct(s, pp[0], 1, 1000000, 0) != 0) return fail("a wait with its poll answered answered an error");
   nish_uring_stats(s, &st);
   if (st.direct_waits != before) return fail("a direct wait entered the kernel to sleep with its poll already answered");
-  if (nish_uring_wait_direct(s, pp[0], 1, 0) != 0 || s->poll_armed)
+  if (nish_uring_wait_direct(s, pp[0], 1, 0, 0) != 0 || s->poll_armed)
     return fail("a poll answered and not taken was armed again");
   if (!(nish_uring_poll_events(s, 1) & POLLIN) || nish_uring_poll_events(s, 0) != 0)
     return fail("taking the poll's events did not clear them");
-  if (nish_uring_wait_direct(s, pp[0], 1, 0) != 0 || !s->poll_armed)
+  if (nish_uring_wait_direct(s, pp[0], 1, 0, 0) != 0 || !s->poll_armed)
     return fail("a taken poll was not armed again");
+  /* A watched wait keeps UR_SLEEP_MAX_MS whatever longer bound it is given:
+     the poll's one completion ends no enter that waits for 4, so the bound is
+     what hears it. With the pipe drained and the poll re-armed, an idle wait
+     for 4 given 4 times the bound is back near the bound, not at 4 times it.
+     An attempt the scheduler stretches is tried again, up to 5 times. */
+  char drained;
+  if (read(pp[0], &drained, 1) != 1) return fail("draining the pipe");
+  (void)nish_uring_poll_events(s, 1);
+  int watched_ok = 0;
+  for (int attempt = 0; attempt < 5 && !watched_ok; attempt++) {
+    if (nish_uring_wait(s, 0, ev, EVENTS_MAX) < 0) return fail("reaping before the watched wait");
+    t0 = now_ms();
+    if (nish_uring_wait_direct(s, pp[0], 4, 4 * UR_SLEEP_MAX_MS * 1000, 4 * UR_SLEEP_MAX_MS * 1000) < 0)
+      return fail("a watched direct wait with a long bound answered an error");
+    took = now_ms() - t0;
+    watched_ok = took < 3 * UR_SLEEP_MAX_MS;
+  }
+  if (!watched_ok) return fail("a watched direct wait slept a longer bound than UR_SLEEP_MAX_MS 5 times");
   nish_uring_destroy(s);
   for (int i = 0; i < 2; i++) close(c[i]);
   close(pp[0]);
@@ -1158,7 +2125,7 @@ static int direct(void) {
   hook = HOOK_NO_EXT_ARG;
   if (direct_open(&l, &a, &s) != 0) return 1;
   hook = HOOK_NONE;
-  if (nish_uring_wait_direct(s, -1, 1, 0) != -EOPNOTSUPP) return fail("a ring without EXT_ARG took a direct wait");
+  if (nish_uring_wait_direct(s, -1, 1, 0, 0) != -EOPNOTSUPP) return fail("a ring without EXT_ARG took a direct wait");
   int fd = socket(AF_INET, SOCK_STREAM, 0);
   if (fd < 0 || connect(fd, (const struct sockaddr *)&a, sizeof a) != 0) return fail("client connect");
   int got = 0;
@@ -1190,7 +2157,7 @@ static int hupheld(void) {
       getsockname(l, (struct sockaddr *)&a, &al) != 0)
     return fail("listener");
   struct nish_uring_set *s;
-  struct nish_uring_opts o = {8, 1, 0, 0, 0, 0};
+  struct nish_uring_opts o = {8, 1, 0, 0, 0, 0, 0};
   int rc = nish_uring_open(&s, l, &o);
   if (rc < 0) {
     fprintf(stderr, "uring-test: open answered %d\n", rc);
@@ -1296,7 +2263,7 @@ static int nomem(void) {
       getsockname(l, (struct sockaddr *)&a, &al) != 0)
     return fail("listener");
   struct nish_uring_set *s;
-  struct nish_uring_opts o = {8, 1, 0, 0, 0, 0};
+  struct nish_uring_opts o = {8, 1, 0, 0, 0, 0, 0};
   int rc = nish_uring_open(&s, l, &o);
   if (rc < 0) {
     fprintf(stderr, "uring-test: open answered %d\n", rc);
@@ -1369,7 +2336,7 @@ static int inproc_open(int32_t slots, struct nish_uring_set **s, int *l, struct 
   if (*l < 0 || bind(*l, (struct sockaddr *)a, sizeof *a) != 0 || listen(*l, 64) != 0 ||
       getsockname(*l, (struct sockaddr *)a, &al) != 0)
     return fail("listener");
-  struct nish_uring_opts o = {slots, 1, 0, 0, 0, 0};
+  struct nish_uring_opts o = {slots, 1, 0, 0, 0, 0, 0};
   int rc = nish_uring_open(s, *l, &o);
   if (rc < 0) {
     fprintf(stderr, "uring-test: open answered %d\n", rc);
@@ -1789,6 +2756,395 @@ static int netwrite(void) {
   return 0;
 }
 
+#define KP_BUFS 8
+#define KP_MSG 1500
+
+/* One client write of KP_MSG bytes, which loopback hands the ring as one
+ * receive, and the waits until its DATA event comes. Answers the event's
+ * `lent`, or -2 on a failure it has reported. */
+static int keep_next(struct nish_uring_set *s, int fd, int msg, const uint8_t **data) {
+  uint8_t out[KP_MSG];
+  for (int i = 0; i < KP_MSG; i++) out[i] = pattern(msg, i);
+  if (write(fd, out, sizeof out) != (ssize_t)sizeof out) return fail("client write"), -2;
+  long long deadline = now_ms() + 5000;
+  while (now_ms() < deadline) {
+    struct nish_uring_event ev[EVENTS_MAX];
+    int n = nish_uring_wait(s, 10, ev, EVENTS_MAX);
+    if (n < 0) return fail("wait"), -2;
+    for (int i = 0; i < n; i++)
+      if (ev[i].kind == NISH_URING_DATA) {
+        if (ev[i].res != KP_MSG || memcmp(ev[i].data, out, KP_MSG) != 0)
+          return fail("a receive did not bring the write whole"), -2;
+        if (ev[i].lent < 0) return fail("a DATA event named no lent buffer"), -2;
+        *data = ev[i].data;
+        return ev[i].lent;
+      }
+  }
+  return fail("a write brought no DATA event"), -2;
+}
+
+/* `nish_uring_keep` keeps a received buffer out of the ring past the waits
+ * after it, at most half the ring's buffers at once, and `nish_uring_give`
+ * puts it back. On a ring of 8 buffers: four keeps succeed and a fifth is
+ * refused; a keep of a buffer kept already, of a place no wait lent, or of
+ * -1 is refused; the kept bytes stay as they came across 20 more receives,
+ * which the other four buffers take; and once given back, all eight buffers
+ * receive again. */
+static int keep(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(60);
+  struct nish_uring_set *s;
+  int l, fd, ring, slot;
+  struct sockaddr_in a;
+  l = socket(AF_INET, SOCK_STREAM, 0);
+  a = (struct sockaddr_in){.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
+  socklen_t al = sizeof a;
+  if (l < 0 || bind(l, (struct sockaddr *)&a, sizeof a) != 0 || listen(l, 64) != 0 ||
+      getsockname(l, (struct sockaddr *)&a, &al) != 0)
+    return fail("listener");
+  struct nish_uring_opts o = {4, 1, 0, 0, KP_BUFS, 0, 0};
+  int rc = nish_uring_open(&s, l, &o);
+  if (rc < 0) {
+    fprintf(stderr, "uring-test: open answered %d\n", rc);
+    return 1;
+  }
+  if (move_accept(s, 0, &a, &fd, &ring, &slot) != 0) return 1;
+  int one = 1;
+  setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+  int32_t tokens[KP_BUFS / 2];
+  const uint8_t *kept[KP_BUFS / 2];
+  int msg = 0;
+  for (int k = 0; k < KP_BUFS / 2; k++) {
+    int lent = keep_next(s, fd, msg, &kept[k]);
+    if (lent < -1) return 1;
+    /* Before the half-ring cap, so only the place check refuses it. */
+    if (k == 0 && (nish_uring_keep(s, s->nlent) != -1 || nish_uring_keep(s, -1) != -1))
+      return fail("a keep of a place the wait did not lend was not refused");
+    tokens[k] = nish_uring_keep(s, lent);
+    if (tokens[k] < 0) return fail("a keep within half the ring was refused");
+    if (nish_uring_keep(s, lent) != -1) return fail("a buffer was kept twice");
+    msg++;
+  }
+  if (s->rings[ring]->kept != KP_BUFS / 2) return fail("the ring does not count its kept buffers");
+  const uint8_t *d;
+  int lent = keep_next(s, fd, msg++, &d);
+  if (lent < -1) return 1;
+  if (nish_uring_keep(s, lent) != -1) return fail("a keep past half the ring was not refused");
+  if (nish_uring_keep(s, -1) != -1 || nish_uring_keep(s, lent + 1) != -1 || nish_uring_keep(s, 1 << 20) != -1)
+    return fail("a keep of a place the wait did not lend was not refused");
+  for (int r = 0; r < 20; r++)
+    if (keep_next(s, fd, msg++, &d) < -1) return 1;
+  for (int k = 0; k < KP_BUFS / 2; k++)
+    for (int i = 0; i < KP_MSG; i++)
+      if (kept[k][i] != pattern(k, i)) return fail("a kept buffer's bytes changed while it was kept");
+  for (int k = 0; k < KP_BUFS / 2; k++) nish_uring_give(s, tokens[k]);
+  if (s->rings[ring]->kept != 0) return fail("giving every kept buffer back left the ring counting some");
+  /* Eight receives held at once, which only all eight buffers can take: the
+     client writes them before the set waits, and they must all arrive. */
+  uint8_t out[KP_BUFS * KP_MSG];
+  for (int i = 0; i < (int)sizeof out; i++) out[i] = pattern(99, i);
+  if (write(fd, out, sizeof out) != (ssize_t)sizeof out) return fail("client write");
+  int got = 0;
+  long long deadline = now_ms() + 5000;
+  while (got < (int)sizeof out) {
+    if (now_ms() > deadline) return fail("the ring did not receive again once its buffers were given back");
+    struct nish_uring_event ev[EVENTS_MAX];
+    int n = nish_uring_wait(s, 10, ev, EVENTS_MAX);
+    if (n < 0) return fail("wait");
+    for (int i = 0; i < n; i++)
+      if (ev[i].kind == NISH_URING_DATA) {
+        if (got + ev[i].res > (int)sizeof out || memcmp(ev[i].data, out + got, (size_t)ev[i].res) != 0)
+          return fail("the receives after the give were not the bytes written, in order");
+        got += ev[i].res;
+      }
+  }
+  printf("keep: %d of %d buffers kept at once, the next refused\n", KP_BUFS / 2, KP_BUFS);
+  nish_uring_destroy(s);
+  close(fd);
+  close(l);
+  return 0;
+}
+
+static uint32_t nv_kept(void) {
+  uint32_t k = 0;
+  for (int i = 0; i < ut_last_set->nrings; i++) k += ut_last_set->rings[i]->kept;
+  return k;
+}
+
+static int32_t nv_accept(int32_t l, int *fd) {
+  struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons((uint16_t)nish_net_local_port(l)),
+                          .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
+  *fd = socket(AF_INET, SOCK_STREAM, 0);
+  if (*fd < 0 || connect(*fd, (const struct sockaddr *)&a, sizeof a) != 0) return fail("client connect"), -1;
+  int one = 1;
+  setsockopt(*fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+  char peer_data[64];
+  nish_array peer = {sizeof peer_data, sizeof peer_data, peer_data};
+  int32_t h;
+  long long deadline = now_ms() + 5000;
+  while ((h = nish_tcp_accept(l, &peer)) == -11) {
+    if (now_ms() > deadline) return fail("the ring listener accepted no client"), -1;
+    poll(NULL, 0, 1);
+  }
+  if (h < 0) return fail("netAccept was refused"), -1;
+  return h;
+}
+
+/* Reads `n` bytes from `h` in reads of at most `step`, the set pumping as
+ * the reads find nothing, and checks they are `want`. With `kept_seen`, it
+ * also notes whether any buffer was held as a view after a read. */
+static int nv_read(int32_t h, const uint8_t *want, int n, int step, int *kept_seen) {
+  static char in[1 << 16];
+  nish_array rd = {(int64_t)sizeof in, (int64_t)sizeof in, in};
+  long long deadline = now_ms() + 10000;
+  int got = 0;
+  while (got < n) {
+    if (now_ms() > deadline) return fail("netRead did not bring the bytes written");
+    int want_n = n - got < step ? n - got : step;
+    int32_t r = nish_net_read(h, &rd, 0, want_n);
+    if (r == -11) {
+      poll(NULL, 0, 1);
+      continue;
+    }
+    if (r <= 0) return fail("netRead failed or ended early");
+    if (memcmp(in, want + got, (size_t)r) != 0) return fail("netRead's bytes were not those written, in order");
+    got += r;
+    if (kept_seen && nv_kept() > 0) *kept_seen = 1;
+  }
+  return 0;
+}
+
+#define NV_BIG 6000
+#define NV_STREAM (4 << 20)
+
+/* NURING-63 through runtime-net.c's ring slots: a receive of at least
+ * NR_VIEW_MIN bytes that finds the connection's queue empty is read in place
+ * (a view, its buffer kept), not copied into the queue. Reads of 7 bytes
+ * across the views' boundaries bring every byte in order; a pollWait spills
+ * every view into its queue, so no buffer stays kept across a wait the
+ * program did not see, and bytes after it follow in order; a close gives a
+ * connection's views back; a 100-byte receive takes no view; and a 4 MiB
+ * stream from another process arrives in order with at most half the ring's
+ * buffers kept after any read. */
+static int netviews(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(120);
+  nish_str *host = malloc(sizeof *host + 9);
+  if (!host) return fail("malloc");
+  host->len = 9;
+  memcpy(host->data, "127.0.0.1", 9);
+  int32_t l = nish_tcp_listen_flags(host, 0, 64, 8);
+  if (l < 0) return fail("a ring listener was refused");
+  if (nish_net_ring_state() != 1 || !ut_last_set) {
+    printf("runtime-net.c made no ring (state %d)\n", nish_net_ring_state());
+    return SKIP;
+  }
+  int fd;
+  int32_t h = nv_accept(l, &fd);
+  if (h < 0) return 1;
+  static uint8_t out[NV_BIG * 2];
+  for (int i = 0; i < (int)sizeof out; i++) out[i] = pattern(1, i);
+
+  /* Views engage, and 7-byte reads cross their boundaries. */
+  if (write(fd, out, NV_BIG) != NV_BIG) return fail("client write");
+  poll(NULL, 0, 50);
+  int seen = 0;
+  if (nv_read(h, out, NV_BIG, 7, &seen) != 0) return 1;
+  if (!seen) return fail("no receive of at least 1,024 bytes was read in place");
+  if (nv_kept() != 0) return fail("a buffer stayed kept once its bytes were all read");
+  printf("netviews: 7-byte reads through views, every buffer given back\n");
+
+  /* A pollWait spills the views; what comes after it follows in order. */
+  int32_t loop = nish_poll_create();
+  if (loop < 0 || nish_poll_add(loop, h, 1, 0) != 0) return fail("pollAdd");
+  if (write(fd, out, NV_BIG) != NV_BIG) return fail("client write");
+  poll(NULL, 0, 50);
+  if (nv_read(h, out, 7, 7, NULL) != 0) return 1;
+  if (nv_kept() == 0) return fail("the second write's receives took no view");
+  int32_t ready_data[16];
+  nish_array ready = {16, 16, (char *)ready_data};
+  if (nish_poll_wait(loop, &ready, 0) < 0) return fail("pollWait");
+  if (nv_kept() != 0) return fail("a pollWait left a buffer kept");
+  if (write(fd, out + NV_BIG, NV_BIG) != NV_BIG) return fail("client write");
+  poll(NULL, 0, 50);
+  if (nv_read(h, out + 7, NV_BIG * 2 - 7, 4096, NULL) != 0) return 1;
+  if (nv_kept() != 0) return fail("a buffer stayed kept once its bytes were all read");
+  printf("netviews: a pollWait spills every view, and later bytes follow in order\n");
+
+  /* A short receive behind a view spills it into the queue first, so its
+     bytes follow the view's: one write of 2,148 bytes is received as a full
+     buffer, read in place, and 100 bytes after it, in the same pump (a read
+     pumps only once its views are drained), and every byte comes back in
+     order. The short receive is copied, not kept as a second view, so after
+     the pump at most the full buffer's view is kept. */
+  if (write(fd, out, 2048 + 100) != 2048 + 100) return fail("client write");
+  poll(NULL, 0, 50);
+  if (nv_read(h, out, 7, 7, NULL) != 0) return 1;
+  if (nv_kept() > 1) return fail("a short receive behind a view was read in place");
+  if (nv_read(h, out + 7, 2048 + 100 - 7, 7, NULL) != 0) return 1;
+  if (nv_kept() != 0) return fail("a buffer stayed kept once its bytes were all read");
+  printf("netviews: a short receive behind a view follows it, in order\n");
+
+  /* A 100-byte receive is copied, not kept. */
+  if (write(fd, out, 100) != 100) return fail("client write");
+  poll(NULL, 0, 50);
+  if (nv_read(h, out, 7, 7, NULL) != 0) return 1;
+  if (nv_kept() != 0) return fail("a 100-byte receive was read in place");
+  if (nv_read(h, out + 7, 93, 93, NULL) != 0) return 1;
+
+  /* A close with views unread gives their buffers back. */
+  if (write(fd, out, NV_BIG) != NV_BIG) return fail("client write");
+  poll(NULL, 0, 50);
+  if (nv_read(h, out, 7, 7, NULL) != 0) return 1;
+  if (nv_kept() == 0) return fail("the receives before the close took no view");
+  nish_net_close(h);
+  if (nv_kept() != 0) return fail("a close left its views' buffers kept");
+  close(fd);
+  printf("netviews: a close gives its views back\n");
+
+  /* A 4 MiB stream from another process. */
+  struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons((uint16_t)nish_net_local_port(l)),
+                          .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
+  pid_t child = fork();
+  if (child < 0) return fail("fork");
+  if (child == 0) {
+    int c = socket(AF_INET, SOCK_STREAM, 0);
+    if (c < 0 || connect(c, (const struct sockaddr *)&a, sizeof a) != 0) _exit(1);
+    static uint8_t buf[1 << 16];
+    for (int off = 0; off < NV_STREAM; off += (int)sizeof buf) {
+      for (int i = 0; i < (int)sizeof buf; i++) buf[i] = pattern(3, off + i);
+      for (int w = 0; w < (int)sizeof buf;) {
+        ssize_t r = write(c, buf + w, sizeof buf - (size_t)w);
+        if (r <= 0) _exit(1);
+        w += (int)r;
+      }
+    }
+    close(c);
+    _exit(0);
+  }
+  char peer_data[64];
+  nish_array peer = {sizeof peer_data, sizeof peer_data, peer_data};
+  long long deadline = now_ms() + 5000;
+  while ((h = nish_tcp_accept(l, &peer)) == -11) {
+    if (now_ms() > deadline) return fail("the ring listener accepted no client");
+    poll(NULL, 0, 1);
+  }
+  if (h < 0) return fail("netAccept was refused");
+  static char in[4096];
+  nish_array rd = {sizeof in, sizeof in, in};
+  uint32_t most = 0;
+  int got = 0;
+  deadline = now_ms() + 60000;
+  for (;;) {
+    if (now_ms() > deadline) return fail("the stream did not arrive");
+    /* Fewer bytes than a buffer holds, so a read leaves a view part-read and kept. */
+    int32_t r = nish_net_read(h, &rd, 0, 1000);
+    if (r == -11) continue;
+    if (r < 0) return fail("netRead failed during the stream");
+    if (r == 0) break;
+    for (int i = 0; i < r; i++)
+      if ((uint8_t)in[i] != pattern(3, got + i)) return fail("the stream's bytes were not those written, in order");
+    got += r;
+    uint32_t k = nv_kept();
+    if (k > most) most = k;
+    if (k > ut_last_set->buf_count / 2) return fail("more than half a ring's buffers were kept");
+  }
+  int status;
+  if (waitpid(child, &status, 0) != child || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
+    return fail("the streaming client failed");
+  if (got != NV_STREAM) return fail("the stream ended short");
+  if (most == 0) return fail("the stream took no view");
+  printf("netviews: 4 MiB in order, at most %u buffers kept after a read\n", most);
+  nish_net_close(h);
+  if (nv_kept() != 0) return fail("a close left its views' buffers kept");
+
+  /* A listener's close gives back every view its slots hold. */
+  h = nv_accept(l, &fd);
+  if (h < 0) return 1;
+  if (write(fd, out, NV_BIG) != NV_BIG) return fail("client write");
+  poll(NULL, 0, 50);
+  if (nv_read(h, out, 7, 7, NULL) != 0) return 1;
+  uint32_t held = nv_kept();
+  if (held == 0) return fail("the receives before the listener's close took no view");
+  uint32_t gives = ut_gives;
+  nish_net_close(l);
+  if (ut_gives - gives != held) return fail("a listener's close left its views' buffers kept");
+  close(fd);
+  printf("netviews: a listener's close gives its %u views back\n", held);
+  free(host);
+  return 0;
+}
+
+/* NURING-63's view cap, under a build of runtime-net.c with -DNR_VIEWS=4
+ * (tests/run.js makes it): four buffers' receives fill the set's four views;
+ * then 12,000 bytes in one write, more than four receives in one pump, are
+ * copied past the fourth, never leaving more than four buffers kept, and every
+ * byte comes back in order. */
+static int viewcap(void) {
+#ifndef NR_VIEWS
+  printf("viewcap needs runtime-net.c and this file built with -DNR_VIEWS=4\n");
+  return SKIP;
+#else
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(60);
+  nish_str *host = malloc(sizeof *host + 9);
+  if (!host) return fail("malloc");
+  host->len = 9;
+  memcpy(host->data, "127.0.0.1", 9);
+  int32_t l = nish_tcp_listen_flags(host, 0, 64, 8);
+  if (l < 0) return fail("a ring listener was refused");
+  if (nish_net_ring_state() != 1 || !ut_last_set) {
+    printf("runtime-net.c made no ring (state %d)\n", nish_net_ring_state());
+    return SKIP;
+  }
+  int fd;
+  int32_t h = nv_accept(l, &fd);
+  if (h < 0) return 1;
+  static uint8_t out[NV_BIG * 2];
+  for (int i = 0; i < (int)sizeof out; i++) out[i] = pattern(5, i);
+  /* Four buffers' worth fills the set's four views. */
+  if (write(fd, out, 4 * 2048) != 4 * 2048) return fail("client write");
+  poll(NULL, 0, 50);
+  if (nv_read(h, out, 7, 7, NULL) != 0) return 1;
+  uint32_t most = nv_kept();
+  if (most != NR_VIEWS) return fail("four buffers' receives did not fill the set's views");
+  if (nv_read(h, out + 7, 4 * 2048 - 7, 4096, NULL) != 0) return 1;
+  if (nv_kept() != 0) return fail("a buffer stayed kept once its bytes were all read");
+  /* 12,000 bytes in one write come in more than four receives of at least
+     1,024 bytes in one pump: the fifth finds no view free and is copied,
+     behind the four views it spills, and no read leaves more than NR_VIEWS
+     buffers kept. */
+  if (write(fd, out, sizeof out) != (ssize_t)sizeof out) return fail("client write");
+  poll(NULL, 0, 50);
+  static uint8_t in[7];
+  nish_array rd = {sizeof in, sizeof in, (char *)in};
+  int got = 0;
+  long long deadline = now_ms() + 5000;
+  while (got < (int)sizeof out) {
+    if (now_ms() > deadline) return fail("the bytes did not arrive");
+    int32_t r = nish_net_read(h, &rd, 0, sizeof in);
+    if (r == -11) continue;
+    if (r <= 0) return fail("netRead failed or ended early");
+    if (memcmp(in, out + got, (size_t)r) != 0) return fail("netRead's bytes were not those written, in order");
+    got += r;
+    if (nv_kept() > NR_VIEWS) return fail("a set read more receives in place than NR_VIEWS");
+  }
+  if (nv_kept() != 0) return fail("a buffer stayed kept once its bytes were all read");
+  printf("viewcap: %u views filled, the rest copied, every byte in order\n", most);
+  nish_net_close(h);
+  close(fd);
+  nish_net_close(l);
+  free(host);
+  return 0;
+#endif
+}
+
 int main(int argc, char **argv) {
   setvbuf(stdout, NULL, _IONBF, 0);
   signal(SIGPIPE, SIG_IGN);
@@ -1796,24 +3152,35 @@ int main(int argc, char **argv) {
   if (strcmp(argv[1], "fallback") == 0) return fallback();
   if (strcmp(argv[1], "move") == 0) return move();
   if (strcmp(argv[1], "nowake") == 0) return nowake();
+  if (strcmp(argv[1], "stale") == 0) return stale();
   if (strcmp(argv[1], "hupheld") == 0) return hupheld();
   if (strcmp(argv[1], "nomem") == 0) return nomem();
   if (strcmp(argv[1], "shutclose") == 0) return shutclose();
+  if (strcmp(argv[1], "closesend") == 0) return closesend();
+  if (strcmp(argv[1], "listeners") == 0) return listeners();
   if (strcmp(argv[1], "direct") == 0) return direct();
+  if (strcmp(argv[1], "direct_rings") == 0) return direct_rings();
+  if (strcmp(argv[1], "reserve") == 0) return reserve();
+  if (strcmp(argv[1], "netreserve") == 0) return netreserve();
   if (strcmp(argv[1], "coalesce") == 0) return coalesce();
   if (strcmp(argv[1], "inflight") == 0) return inflight();
   if (strcmp(argv[1], "pool") == 0) return pool();
   if (strcmp(argv[1], "shutpool") == 0) return shutpool();
   if (strcmp(argv[1], "bigsend") == 0) return bigsend();
   if (strcmp(argv[1], "netwrite") == 0) return netwrite();
+  if (strcmp(argv[1], "parked") == 0) return parked();
+  if (strcmp(argv[1], "keep") == 0) return keep();
+  if (strcmp(argv[1], "netviews") == 0) return netviews();
+  if (strcmp(argv[1], "viewcap") == 0) return viewcap();
   static const struct mode modes[] = {
-      {"beyond", {0, 8, 0, 0, 0, 0}, 3000, 1024, 0, 64, 0, 0, 0},
-      {"bound", {8, 1, 0, 0, 0, 0}, 50, 0, 1, 64, 0, 0, 0},
-      {"taskrun", {128, 1, 0, 0, 0, 0}, 100, 0, 0, 64, 0, 0, 1},
-      {"overflow", {512, 1, 8, 8, 0, 0}, 256, 0, 0, 64, 0, 0, 0},
-      {"nobufs", {128, 1, 0, 0, 2, 64}, 64, 0, 0, 1024, 0, 0, 0},
-      {"short", {8, 1, 0, 0, 0, 0}, 1, 0, 0, 1, 8 << 20, 0, 0},
-      {"reset", {8, 1, 0, 0, 0, 0}, 1, 0, 0, 1, 64 << 20, 1, 0},
+      {"beyond", {0, 8, 0, 0, 0, 0, 0}, 3000, 1024, 0, 64, 0, 0, 0},
+      {"bound", {8, 1, 0, 0, 0, 0, 0}, 50, 0, 1, 64, 0, 0, 0},
+      {"taskrun", {128, 1, 0, 0, 0, 0, 0}, 100, 0, 0, 64, 0, 0, 1},
+      {"taskrun1", {128, 1, 0, 0, 0, 0, 1}, 100, 0, 0, 64, 0, 0, 1},
+      {"overflow", {512, 1, 8, 8, 0, 0, 0}, 256, 0, 0, 64, 0, 0, 0},
+      {"nobufs", {128, 1, 0, 0, 2, 64, 0}, 64, 0, 0, 1024, 0, 0, 0},
+      {"short", {8, 1, 0, 0, 0, 0, 0}, 1, 0, 0, 1, 8 << 20, 0, 0},
+      {"reset", {8, 1, 0, 0, 0, 0, 0}, 1, 0, 0, 1, 64 << 20, 1, 0},
   };
   for (size_t i = 0; i < sizeof modes / sizeof modes[0]; i++)
     if (strcmp(argv[1], modes[i].name) == 0) return run_mode(&modes[i]);

@@ -1,0 +1,4 @@
+gzip: true
+deflate: true
+short: -1
+short anyway: true

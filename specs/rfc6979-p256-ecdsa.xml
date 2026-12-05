@@ -52,7 +52,7 @@ hash; <tt>p256SignSha256</tt> and <tt>p256VerifySha256</tt> take the message and
 with SHA-256. Key generation and signing return <tt>u8[] | null</tt>, null for a
 private key outside [1, q-1]; verification returns a boolean.</t>
       <t>Out of scope: p256Ecdh, Diffie-Hellman on P-256 (SEC 1 Section 3.3.1), which RFC 6979 does not describe</t>
-      <t>Out of scope: p256SignSha256Into, the same signature as p256SignSha256 written into a caller's array through a P256SignScratch, held by tests/link/crypto_p256; its message is a (msg, off, len) <tt>/* window */</tt> and its (out, at) an <tt>/* out 64 */</tt> write, but its first parameter is the class P256SignScratch, which vector 0.6.0 refuses in a ts-interface block ("<tt>P256SignScratch</tt> is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret&lt;u8[]&gt;, u16[], u32[], u64[], each optionally <tt>| null</tt>"), and it answers a boolean where an <tt>/* out CAP */</tt> write returns the end offset</t>
+      <t>Out of scope: p256SignSha256Into, the same signature as p256SignSha256 written into a caller's array through a P256SignScratch, held by tests/link/crypto_p256; its message is a (msg, off, len) <tt>/* window */</tt> and its (out, at) an <tt>/* out 64 */</tt> write, but its first parameter is the class P256SignScratch, which vector 0.7.0 refuses in a ts-interface block ("<tt>P256SignScratch</tt> is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret&lt;u8[]&gt;, u16[], u32[], u64[], each optionally <tt>| null</tt>"), and it answers a boolean where an <tt>/* out CAP */</tt> write returns the end offset</t>
       <t>Out of scope: P256SignScratch, the reusable scratch of p256SignSha256Into, a class and not a function</t>
       <t>Out of scope: P256_SCALAR_SIZE, an <tt>i32</tt> constant a vector or property cannot call; every property draws a 32-octet private key</t>
       <t>Out of scope: P256_POINT_SIZE, an <tt>i32</tt> constant a vector or property cannot call; P-PUB-FORM holds the 65-octet public key</t>
@@ -166,15 +166,15 @@ always HMAC-SHA-256 whatever the digest, so <tt>p256Sign</tt> cannot give them: 
 export of nish/crypto/p256 signs with the nonce of SHA-1, SHA-224, SHA-384
 or SHA-512. Their verification by <tt>p256Verify</tt> is not a vector either: its
 digest argument is H(m), which Section A.2.5 does not print, and vector
-0.6.0 has no Call literal for a value computed from a printed one (a
+0.7.0 has no Call literal for a value computed from a printed one (a
 <tt>sha384("sample")</tt> argument), so such a row cites nothing for its digest.</t>
       <t>For the same reason <tt>p256Sign</tt> has no vector of its own: its argument is
 the SHA-256 of "sample" or "test", which RFC 6979 does not print. P-DIGEST
 holds <tt>p256Sign</tt> over that digest equal to <tt>p256SignSha256</tt> over the
 message, for every key and message, so the two SHA-256 vectors of
-<tt>p256SignSha256</tt> fix <tt>p256Sign</tt>'s result on those digests. A vector 0.6.0
-derived argument (<tt>p256Sign(x = c9af…, sha256("sample"))</tt>, an argument that
-a reference function computes from a printed value) would cite it directly.</t>
+<tt>p256SignSha256</tt> fix <tt>p256Sign</tt>'s result on those digests. A derived argument, which vector 0.7.0 does not have
+(<tt>p256Sign(x = c9af…, sha256("sample"))</tt>, an argument that a reference
+function computes from a printed value), would cite it directly.</t>
       <t>DSA (Sections A.2.1 and A.2.2) and the other curves (Sections A.2.3,
 A.2.4 and A.2.6 to A.2.17) are not implemented.</t>
       <t>Three statements of RFC 6979 are not functional and hold no binding
@@ -199,7 +199,7 @@ tests/cases/ct_asm_p256.ts, recorded in docs/security/crypto-ecc.md.</t>
       <t>Section A.2.5's public key U = (Ux, Uy) is not a vector, and so neither
 are the verifications of its two SHA-256 signatures under it.
 <tt>p256PublicKey</tt> returns the uncompressed point, the octet 04 then Ux and
-Uy (SEC 1 Section 2.3.3), and RFC 6979 does not print the 04. Vector 0.6.0
+Uy (SEC 1 Section 2.3.3), and RFC 6979 does not print the 04. Vector 0.7.0
 binds every literal of a cited row to a whole printed value, so
 <tt>concat([04], Ux = 60fe…, Uy = 7903…)</tt> is refused ("the 1-byte
 expect.concat[0] is only part of a value printed in RFC §A.2.5"), and a row
@@ -400,7 +400,7 @@ dSQWiyUilqvo2eEBc0pq1ms7TQga8whQzrUwSEA54iRjxsXUbVRgCE41UW5e
 QqAsyRU0oLqS3aRRBt4eXVkCjPjgcEQKBsLTlG+ARJqsL+dw48Q85gOoPjA0
 F4sALQUdvXwMFnqljfLHn3CLfZCKzEUVIUiNpby04cyhzRYibrLZ40dgUnGQ
 3LBHj5XY8ZkGoA6uLmvCFVoDv1ETcQ2eFqKiB1dwaRilMmMrngKX4ImN2voL
-LuXuiRWmKrVgnfag3QEJhmsJ0KKnZZlskUMPOXgBb5H4V6yxN9siM8NNUBJb
+LuXuiRWmKrVgnfaw3QEJhmsJ0KKnZZlskUMPOXgBb5H4V6yxN9siM8NNUBJb
 6zHN2WdAjKFm2QxyDFA322iGzaIR/O9APhD1uvDXAMxzDZfWeGmNl9Z4KcS/
 lHf4Bgk9pRVIENbQx8DFDzLCZIU6AxLbsJlW5b2mrYGED3kj0pJ2YoRBHShQ
 PZieFLDm6owQCoxKYShFtq1pO7Di8lSsJfcgkZLqKq6vU0muZYNHVCCa/Kpu
@@ -442,57 +442,57 @@ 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
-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
-ud1+R7iDsNMZ9f7fyEa9NvTR+j8YhSP2uz4AAA==
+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
 
 -->
 

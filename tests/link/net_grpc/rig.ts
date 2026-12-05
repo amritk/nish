@@ -29,7 +29,7 @@ import { Http1Config } from "nish/net/http1-server"
 import { Http2Config } from "nish/net/http2"
 import { H2_ALPN } from "nish/net/http2-tls"
 import { ProtoReader, ProtoWriter, PROTO_OK } from "nish/net/protobuf"
-import { Router, RouterLimits } from "nish/net/router"
+import { RouteHandle, Router, RouterLimits } from "nish/net/router"
 import { tcpConfig } from "../net_tls_common/server"
 import { ZERO } from "../net_tls_record_common/bytes"
 
@@ -100,12 +100,12 @@ export class GrpcRig {
     router.add("POST", "/benchmark.BenchmarkService/Missing")
     router.add("POST", "/benchmark.BenchmarkService/Slow")
     router.add("POST", "/benchmark.BenchmarkService/Control")
-    router.add("POST", "/benchmark.BenchmarkService/SumAll")
+    const sumAll: RouteHandle = router.addRoute("POST", "/benchmark.BenchmarkService/SumAll")
     router.add("POST", "/benchmark.BenchmarkService/Count")
-    router.add("POST", "/benchmark.BenchmarkService/Echo")
+    const echo: RouteHandle = router.addRoute("POST", "/benchmark.BenchmarkService/Echo")
     this.h = new HttpServer(new HttpServerLimits(), router)
-    this.h.streamBody(SUM_ALL)
-    this.h.streamBody(ECHO)
+    this.h.streamBody(sumAll)
+    this.h.streamBody(echo)
     const limits = new GrpcLimits()
     limits.maxMessage = RIG_MAX_MESSAGE
     limits.maxTimeout = maxTimeout

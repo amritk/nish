@@ -88,7 +88,7 @@ nish hello.ts --link hello
 ./hello
 ```
 
-```
+```log
 wrote hello.ll
 linked hello: 4712 bytes (speed)
 hello from Nish
@@ -186,7 +186,7 @@ be a `boolean`. Ask for the fix:
 nish --fix check.ts
 ```
 
-```
+```log
 fixed check.ts (1 edit)
 ```
 
@@ -217,7 +217,7 @@ program that could panic: each place it cannot prove safe is a compile error,
 with the line and the guard that would prove it. This program, saved as
 `overflow.ts`, adds past the largest `i32`:
 
-<!-- allow-panics: it is the program that shows a panic at run time -->
+<!-- allow-panics: shows an overflow stopping the program at run time -->
 <!-- nish:ok --allow-panics -->
 ```ts
 export const main = (): i32 => {
@@ -246,7 +246,7 @@ number:
 nish run --allow-panics overflow.ts
 ```
 
-```
+```log
 attempt to add with overflow
 ```
 

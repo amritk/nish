@@ -31,6 +31,7 @@ import {
   NET_WORDS,
   netOption,
   netSignature,
+  PANIC_SPECIFIER,
   unsafeModule,
 } from "./nish-modules"
 import { Node, NodeKind } from "./nodes"
@@ -41,6 +42,7 @@ import { Scope } from "./symbols"
 import { layoutClass } from "./structs"
 import {
   isNumeric,
+  R_UNKNOWN,
   T_BOOL,
   T_CPTR,
   T_ERROR,
@@ -91,9 +93,13 @@ const isNamespace = (name: string): boolean =>
 export const dateRefusal = (what: string): string =>
   `\`${what}\` is refused: Nish has no \`Date\` object; the one \`Date\` member is \`Date.now()\`, the wall clock in milliseconds`
 
-/** The same for `crypto`, whose one member is the entropy source. */
+/**
+ * The same for `crypto`, whose one member is the entropy source, answering a
+ * `Result` instead of exiting.
+ */
 export const cryptoRefusal = (what: string): string =>
-  `\`${what}\` is refused: the one \`crypto\` member is \`crypto.getRandomValues(bytes)\``
+  `\`${what}\` is refused: the one \`crypto\` member is \`crypto.getRandomValues(bytes)\`, ` +
+  "which answers `Ok(bytes)` or `Err(errno)`"
 
 /**
  * Refuses a builtin that reaches the operating system when `refused`, on a wasm
@@ -112,7 +118,7 @@ const refuseWhen = (ctx: CheckContext, refused: boolean, call: Node, name: strin
  * target, so there they are refused here rather than failing to link. True
  * when the call was refused.
  */
-const refuseOnWasm = (ctx: CheckContext, call: Node, name: string): boolean =>
+export const refuseOnWasm = (ctx: CheckContext, call: Node, name: string): boolean =>
   refuseWhen(ctx, ctx.wasm, call, name)
 
 /**
@@ -233,7 +239,8 @@ export const isBuiltinFunction = (name: string): boolean => {
     name === "fileClose" ||
     isTermExport(name) ||
     isNetExport(name) ||
-    isUnsafeExport(name)
+    isUnsafeExport(name) ||
+    name === "misuse"
   )
 }
 
@@ -477,6 +484,14 @@ const checkUncheckedAccess = (ctx: CheckContext, call: Node, scope: Scope, name:
  */
 const unsafeImportMessage = (name: string): string =>
   `\`${name}\` is a \`${unsafeModule()}\` function and is called only through an import of it, so that each module that gives up a check or defines a wrap says so at its top: add \`import { ${name} } from "${unsafeModule()}"\``
+
+/**
+ * `misuse` is reached only through `nish:panic`, for the reason the unsafe
+ * functions are: the no-panic scope allows the site, and the import is what
+ * makes each module that takes that allowance say so at its top.
+ */
+const misuseImportMessage = (): string =>
+  `\`misuse\` is a \`${PANIC_SPECIFIER}\` name and is used only through an import of it: add \`import { misuse } from "${PANIC_SPECIFIER}"\``
 
 // ---- Namespace properties -----------------------------------------------------------
 
@@ -890,9 +905,11 @@ const checkDate = (ctx: CheckContext, call: Node, args: Node, name: string, memb
  * the kernel's CSPRNG. Only a `u8[]`, where the Web API takes any integer
  * typed array: the bytes are the unit a key or a nonce is written in, and a
  * wider element would make the byte order of the answer a fact about the
- * machine. A statement, where the Web API also answers its argument, because
- * the argument is already in the caller's hands and an alias of it as the
- * value would be a second name for one buffer.
+ * machine. It answers a `Result<u8[], i32>`: `Ok(bytes)`, the argument itself
+ * filled in place, as the Web API answers its argument, or `Err(errno)`, a
+ * positive errno, where the source fails or more than 65,536 bytes are asked
+ * for (`EINVAL`, 22). It never exits, so it is no panic site
+ * (`src/panics.ts`), and the must-use rule refuses a call that drops it.
  */
 const checkCrypto = (
   ctx: CheckContext,
@@ -908,8 +925,7 @@ const checkCrypto = (
   if (checkBuiltinArity(ctx, call, name, args, 1) && !refuseOnWasm(ctx, call, name)) {
     checkBuffer(ctx, args.children[0], scope, name, T_U8, true)
   }
-  requireStatementPosition(ctx, call, name)
-  return T_VOID
+  return ctx.table.resultOf(ctx.table.arrayOf(T_U8), T_I32, R_UNKNOWN)
 }
 
 /**
@@ -982,6 +998,9 @@ export const checkBuiltinFunction = (ctx: CheckContext, call: Node, scope: Scope
   const name = call.children[0].text
   if (isUnsafeExport(name)) {
     return ctx.errorType(call.children[0], unsafeImportMessage(name))
+  }
+  if (name === "misuse") {
+    return ctx.errorType(call.children[0], misuseImportMessage())
   }
   return checkBuiltinFunctionNamed(ctx, call, scope, name, -1)
 }
@@ -1090,11 +1109,17 @@ export const checkBuiltinFunctionNamed = (
     }
     return T_F64
   }
+  // `readFileSync`, `writeFileSync` and `appendFileSync` answer a `Result`
+  // whose `Err` is a positive errno, where Node throws: they never exit, so
+  // they are no panic site (`src/panics.ts`), and the must-use rule refuses a
+  // call that drops the answer.
   if (name === "readFileSync" || name === "readFileSyncOrNull") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
       checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
     }
-    return name === "readFileSync" ? T_STRING : ctx.table.nullableOf(T_STRING)
+    return name === "readFileSync"
+      ? ctx.table.resultOf(T_STRING, T_I32, R_UNKNOWN)
+      : ctx.table.nullableOf(T_STRING)
   }
   // WP34 N2. The file's bytes as they are on disk, for a DER key or a packet
   // capture: no UTF-8 is assumed, so a zero byte and a byte of 0x80 or above
@@ -1111,8 +1136,7 @@ export const checkBuiltinFunctionNamed = (
       checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
       checkArgumentType(ctx, args.children[1], scope, name, T_STRING)
     }
-    requireStatementPosition(ctx, call, name)
-    return T_VOID
+    return ctx.table.resultOf(T_VOID, T_I32, R_UNKNOWN)
   }
   if (name === "write" || name === "writeError") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
@@ -1121,7 +1145,9 @@ export const checkBuiltinFunctionNamed = (
     requireStatementPosition(ctx, call, name)
     return T_VOID
   }
-  if (name === "panic") {
+  // `misuse` is `panic` under another name: one check, one lowering, one
+  // exit. Only the no-panic scope tells them apart (`src/panics.ts`).
+  if (name === "panic" || name === "misuse") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
       checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
     }
@@ -1591,7 +1617,11 @@ export const terminatesControlFlow = (ctx: CheckContext, expr: Node): boolean =>
     // one still has to pass the test below.
     const imported = ctx.program.builtinImport(callee.text)
     if (imported !== null) {
-      return imported.canonical === "process.exit" || imported.canonical === "panic"
+      return (
+        imported.canonical === "process.exit" ||
+        imported.canonical === "panic" ||
+        imported.canonical === "misuse"
+      )
     }
     return callee.text === "panic" && ctx.signature("panic") === null
   }

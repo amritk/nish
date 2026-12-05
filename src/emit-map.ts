@@ -59,7 +59,7 @@ import {
   MAP_RESERVE,
   StructInfo,
 } from "./program"
-import { packResultObject, privateAbi, unpackReturnedResult } from "./emit-result"
+import { packResultObject, unpackReturnedResult } from "./emit-result"
 import { isMapOwner } from "./generics"
 import { Local, STORAGE_PARAM } from "./symbols"
 import { isUndefined } from "./validator"
@@ -71,6 +71,20 @@ import { intBits, isFloat, T_BOOL, T_F32, T_F64, T_I32, T_I64, T_STRING, TypeTab
 export const mapIntrinsicOf = (sig: FunctionSig): i32 => {
   const instance = sig.instance
   return instance === null ? MAP_NONE : instance.mapIntrinsic
+}
+
+/**
+ * Whether `sig` is a `hashKey` instance whose key the process's secret hashes
+ * (`hashOf`): a string, an integer, a `boolean` or an enum, each seeded before
+ * `main` (`seedHashKey`). A float or a class key hashes its bits unkeyed.
+ */
+export const seedsHashKey = (table: TypeTable, sig: FunctionSig): boolean => {
+  const instance = sig.instance
+  if (instance === null || instance.mapIntrinsic !== MAP_HASH_KEY || instance.typeArgs.length !== 1) {
+    return false
+  }
+  const key = instance.typeArgs[0]
+  return key === T_STRING || (!isFloat(key) && !table.isStruct(key))
 }
 
 /**
@@ -645,14 +659,14 @@ const loadMaybeValue = (emitter: Emitter, parts: MaybeParts): string => {
  * every other construct reads, as any other call's is (#233).
  */
 const callValueAt = (emitter: Emitter, read: FunctionSig, operands: string): string => {
-  const isPrivate = privateAbi(emitter.opts, read.visibleOutside())
+  const abi = read.resultAbi(emitter.table)
   const value = emitter.fn.emitValue(
-    `call ${emitter.llvmAbi(read.returnType, isPrivate)} @${read.name}(${operands}, ${noEntryOperand(emitter, read)})`
+    `call ${emitter.llvmAbi(read.returnType, abi)} @${read.name}(${operands}, ${noEntryOperand(emitter, read)})`
   )
-  if (!emitter.table.resultByValue(read.returnType)) {
+  if (!emitter.table.passesResultByValue(read.returnType, abi)) {
     return value
   }
-  return unpackReturnedResult(emitter, read.returnType, value, false, isPrivate)
+  return unpackReturnedResult(emitter, read.returnType, value, false, abi)
 }
 
 /**
@@ -664,15 +678,17 @@ const callValueAt = (emitter: Emitter, read: FunctionSig, operands: string): str
  */
 export const noEntryOperand = (emitter: Emitter, read: FunctionSig): string => {
   const type = read.paramTypes[read.paramTypes.length - 1]
-  return `${emitter.llvmAbi(type, privateAbi(emitter.opts, read.visibleOutside()))} zeroinitializer`
+  return `${emitter.llvmAbi(type, read.resultAbi(emitter.table))} zeroinitializer`
 }
 
 /** A `V` handed to `setValueAt` or `insertAt` as parameter `index` of `sig`: a packable `Result` goes as its word. */
 const valueOperand = (emitter: Emitter, sig: FunctionSig, index: i32, value: string): string => {
   const type = sig.paramTypes[index]
-  const isPrivate = privateAbi(emitter.opts, sig.visibleOutside())
-  const passed = emitter.table.resultByValue(type) ? packResultObject(emitter, type, value, isPrivate) : value
-  return `${emitter.llvmAbi(type, isPrivate)} ${passed}`
+  const abi = sig.resultAbi(emitter.table)
+  const passed = emitter.table.passesResultByValue(type, abi)
+    ? packResultObject(emitter, type, value, abi)
+    : value
+  return `${emitter.llvmAbi(type, abi)} ${passed}`
 }
 
 /**
@@ -1295,9 +1311,9 @@ const emitMapRoute = (emitter: Emitter, sig: FunctionSig, values: string[]): str
   // A packable `Result` argument arrived as the call's word (or arms): made
   // the object again, it is what `insertAt` is handed and what the `phi` joins.
   let fallback = values[2]
-  if (emitter.table.resultByValue(sig.paramTypes[2])) {
-    const isPrivate = privateAbi(emitter.opts, sig.visibleOutside())
-    fallback = unpackReturnedResult(emitter, sig.paramTypes[2], fallback, false, isPrivate)
+  const abi = sig.resultAbi(emitter.table)
+  if (emitter.table.passesResultByValue(sig.paramTypes[2], abi)) {
+    fallback = unpackReturnedResult(emitter, sig.paramTypes[2], fallback, false, abi)
   }
   const kept = emitProbeCall(emitter, -1, tableMethod(emitter, owner, "probe"), values[0], values[1])
   const ty = emitter.llvm(sig.returnType)

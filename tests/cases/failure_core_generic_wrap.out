@@ -1,0 +1,10 @@
+LOAD load failed <- no file false
+LOAD load failed <- short read false
+LOAD load failed <- short read false
+LOAD load failed <- no file false
+LOAD load failed <- no file true
+LOAD load failed <- short read true
+RAW coded false
+LOAD coded <- disk full false
+LOAD coded <- disk full true
+RAW coded true

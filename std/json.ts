@@ -112,7 +112,7 @@
  * (`docs/wp26-stdlib.md` §4).
  */
 
-import { skipJsonPlain, tryCopyBytes } from "nish/bytes"
+import { putDecimalI32, putDecimalI64, skipJsonPlain, tryCopyBytes } from "nish/bytes"
 
 const JSON_BACKSPACE: i32 = 8
 const JSON_TAB: i32 = 9
@@ -226,6 +226,25 @@ const jsonClosingQuote = (text: string, start: i32): i32 => {
 }
 
 /**
+ * Where the `count` bytes from `at` end, `at + count`, when they end by
+ * `length`; `-1` when any of the three is negative or they run past it. Written
+ * as differences, each of which `src/bounds.ts` proves, so the end needs no
+ * overflow check and no cast through `u32`. A `-1` means only a span that
+ * runs past `length` (a full writer); no sum of in-range values wraps to it.
+ */
+const jsonSpanEnd = (length: i32, at: i32, count: i32): i32 => {
+  if (length < 0 || at < 0 || count < 0) {
+    return -1
+  }
+  const room: i32 = length - at
+  if (room < 0) {
+    return -1
+  }
+  const gap: i32 = room - count
+  return gap < 0 ? -1 : length - gap
+}
+
+/**
  * The index just past the string literal whose opening quote is at `at`, or `-1`
  * when the quote is never closed. A backslash takes the byte after it with it,
  * which is all a scanner needs to know about escapes: `\"` cannot end the
@@ -240,8 +259,10 @@ const jsonEndOfString = (text: string, at: i32): i32 => {
     return -1
   }
   let i: i32 = at + 1
-  // The sum is below `length` where it is taken, so it cannot wrap.
-  const stop: i32 = i < length - JSON_INLINE_SCAN ? toI32(toU32(i) + toU32(JSON_INLINE_SCAN)) : length
+  // The first `JSON_INLINE_SCAN` bytes after the quote, or all of them when
+  // fewer are left.
+  const ahead: i32 = jsonSpanEnd(length, i, JSON_INLINE_SCAN)
+  const stop: i32 = ahead < 0 ? length : ahead
   // `i < length` follows from `i < stop`, and is there for the bounds proof.
   while (i < stop && i < length) {
     const code: i32 = toI32(text.charCodeAt(i))
@@ -262,8 +283,9 @@ const jsonEndOfString = (text: string, at: i32): i32 => {
     return -1
   }
   const quote: i32 = jsonClosingQuote(text, i)
-  // An index of `text`, so one past it cannot wrap.
-  return quote < 0 ? -1 : toI32(toU32(quote) + 1)
+  // A quote found is an index of `text`, so the second test never holds; it
+  // is the bound one past the quote is proved by.
+  return quote < 0 || quote >= length ? -1 : quote + 1
 }
 
 /**
@@ -305,8 +327,9 @@ const jsonEndOfValue = (text: string, at: i32): i32 => {
       const code: i32 = toI32(text.charCodeAt(i))
       if (code === JSON_QUOTE) {
         let j: i32 = i + 1
-        // The sum is below `length` where it is taken, so it cannot wrap.
-        const stop: i32 = j < length - JSON_INLINE_SCAN ? toI32(toU32(j) + toU32(JSON_INLINE_SCAN)) : length
+        // As `jsonEndOfString` bounds its inline scan.
+        const ahead: i32 = jsonSpanEnd(length, j, JSON_INLINE_SCAN)
+        const stop: i32 = ahead < 0 ? length : ahead
         let close: i32 = -1
         while (j < stop && j < length) {
           const inner: i32 = toI32(text.charCodeAt(j))
@@ -333,8 +356,12 @@ const jsonEndOfValue = (text: string, at: i32): i32 => {
             return -1
           }
         }
-        // An index of `text`, so one past it cannot wrap.
-        const after: i32 = toI32(toU32(close) + 1)
+        // A quote found is an index of `text`, so this never returns; it is
+        // the bound one past the quote is proved by.
+        if (close >= length) {
+          return -1
+        }
+        const after: i32 = close + 1
         if (depth === 0) {
           return after
         }
@@ -762,12 +789,12 @@ const jsonValueText = (object: string, member: JsonMember): string => {
   if (valueAt < 0 || valueEnd > toI32(object.length)) {
     return ""
   }
-  if (valueAt >= valueEnd) {
+  if (valueEnd <= 0 || valueAt >= valueEnd) {
     return ""
   }
   if (toI32(object.charCodeAt(valueAt)) === JSON_QUOTE) {
-    // `valueEnd > valueAt >= 0`, so one before it cannot wrap.
-    return jsonUnescape(object, valueAt + 1, toI32(toU32(valueEnd) - 1))
+    // `valueEnd > 0`, so one before it is a position in `object`.
+    return jsonUnescape(object, valueAt + 1, valueEnd - 1)
   }
   return object.substring(valueAt, valueEnd)
 }
@@ -918,12 +945,7 @@ const JSON_SLASH_N: i32 = 110
 const JSON_SLASH_R: i32 = 114
 const JSON_SLASH_T: i32 = 116
 const JSON_DIGIT_ZERO: i32 = 48
-const JSON_MINUS: i32 = 45
 const JSON_DECIMAL_BASE: i32 = 10
-/** The most decimal digits an `i64` has: `-9223372036854775808` has nineteen. */
-const JSON_I64_DIGITS: i32 = 19
-/** The most decimal digits an `i32` has: `-2147483648` has ten. */
-const JSON_I32_DIGITS: i32 = 10
 const JSON_LOWER_A: i32 = 97
 
 /**
@@ -1143,9 +1165,11 @@ export class JsonWriter {
    * @returns the byte count, `end - start`.
    */
   written(): i32 {
-    // In u32: `end` never falls below `start`, so the difference is the
-    // count itself and fits an `i32`.
-    return toI32(toU32(this.end) - toU32(this.start))
+    // `end` never falls below `start`, nor `start` below 0, so the test never
+    // holds; it is the bound the difference is proved by.
+    const start: i32 = this.start
+    const end: i32 = this.end
+    return start < 0 || end < start ? 0 : end - start
   }
 
   /**
@@ -1377,14 +1401,13 @@ export class JsonWriter {
    * @param v - the value to write.
    */
   i32(v: i32): void {
-    if (jsonWriterValueDue(this) && jsonWriterPutDigits(this, v, -1)) {
+    if (jsonWriterValueDue(this) && jsonWriterDigitsEnd(this, putDecimalI32(this.buf, this.end, v))) {
       jsonWriterValueDone(this)
     }
   }
 
   /**
-   * One past `i32`'s range is ten digits, so the last digit is split off in
-   * `u32` and the nine before it are an `i32`'s.
+   * `v` in decimal, as `String(v)` spells it.
    *
    * @param v - the value to write.
    */
@@ -1392,29 +1415,23 @@ export class JsonWriter {
     if (!jsonWriterValueDue(this)) {
       return
     }
-    // The largest `u32` whose digits fit an `i32`; a module constant cannot be a `u32`.
+    // One an `i32` holds takes `putDecimalI32`; past that, ten digits, `putDecimalI64`.
+    // A module constant cannot be a `u32`.
     const i32Max: u32 = 2147483647
-    let written: boolean = false
-    if (v <= i32Max) {
-      written = jsonWriterPutDigits(this, toI32(v), -1)
-    } else {
-      const ten: u32 = 10
-      const last: u32 = v % ten
-      written = jsonWriterPutDigits(this, toI32((v - last) / ten), toI32(last))
-    }
-    if (written) {
+    const end: i32 =
+      v <= i32Max ? putDecimalI32(this.buf, this.end, toI32(v)) : putDecimalI64(this.buf, this.end, toI64(v))
+    if (jsonWriterDigitsEnd(this, end)) {
       jsonWriterValueDone(this)
     }
   }
 
   /**
-   * The digits of `v`, the minimum included: the arithmetic stays on the
-   * negative side, where it fits.
+   * `v` in decimal, the minimum included, as `String(v)` spells it.
    *
    * @param v - the value to write.
    */
   i64(v: i64): void {
-    if (jsonWriterValueDue(this) && jsonWriterPutDigits64(this, v)) {
+    if (jsonWriterValueDue(this) && jsonWriterDigitsEnd(this, putDecimalI64(this.buf, this.end, v))) {
       jsonWriterValueDone(this)
     }
   }
@@ -1486,7 +1503,8 @@ export class JsonWriter {
     }
     const buf: u8[] = this.buf
     const at: i32 = this.end
-    if (at < 0 || at > toI32(buf.length) - len) {
+    const end: i32 = jsonSpanEnd(toI32(buf.length), at, len)
+    if (end < 0) {
       this.failed = JSON_WRITE_FULL
       return
     }
@@ -1496,8 +1514,7 @@ export class JsonWriter {
       this.failed = JSON_WRITE_FULL
       return
     }
-    // In u32, which cannot wrap: the test above keeps the sum within `buf`.
-    this.end = toI32(toU32(at) + toU32(len))
+    this.end = end
     jsonWriterValueDone(this)
   }
 }
@@ -1870,8 +1887,9 @@ const jsonWriterPutBytes = (w: JsonWriter, bytes: u8[], off: i32, len: i32): boo
   }
   buf[at] = toU8(JSON_QUOTE)
   at += 1
-  // In u32, which cannot wrap: the caller checked the window lies inside `bytes`.
-  const stop: i32 = toI32(toU32(off) + toU32(len))
+  // The caller checked the window lies inside `bytes`; were it not, `stop` is
+  // -1 and nothing is read.
+  const stop: i32 = jsonSpanEnd(toI32(bytes.length), off, len)
   for (let i: i32 = off; i >= 0 && i < stop && i < toI32(bytes.length); i += 1) {
     const code: i32 = toI32(bytes[i])
     if (jsonIsPlainByte(code)) {
@@ -1932,16 +1950,18 @@ const jsonWriterPutRuns = (w: JsonWriter, bytes: u8[], off: i32, len: i32): bool
   }
   buf[at] = toU8(JSON_QUOTE)
   at += 1
-  // In u32, which cannot wrap: the caller checked the window lies inside `bytes`.
-  const stop: i32 = toI32(toU32(off) + toU32(len))
+  // The caller checked the window lies inside `bytes`; were it not, `stop` is
+  // -1 and nothing is read.
+  const stop: i32 = jsonSpanEnd(toI32(bytes.length), off, len)
   let i: i32 = off
   while (i >= 0 && i < stop && i < toI32(bytes.length)) {
     const run: i32 = skipJsonPlain(bytes, i, stop)
-    // In u32, which cannot wrap: `skipJsonPlain` answers an index in
-    // `[i, stop]`, so the count is the run's length.
-    const count: i32 = toI32(toU32(run) - toU32(i))
+    // `skipJsonPlain` answers an index in `[i, stop]`, so the count is the
+    // run's length; the test is the bound the difference is proved by.
+    const count: i32 = run > i ? run - i : 0
     if (count > 0) {
-      if (at > cap - count) {
+      const end: i32 = jsonSpanEnd(cap, at, count)
+      if (end < 0) {
         w.failed = JSON_WRITE_FULL
         return false
       }
@@ -1949,8 +1969,7 @@ const jsonWriterPutRuns = (w: JsonWriter, bytes: u8[], off: i32, len: i32): bool
         w.failed = JSON_WRITE_FULL
         return false
       }
-      // In u32, which cannot wrap: the test above keeps the sum within `buf`.
-      at = toI32(toU32(at) + toU32(count))
+      at = end
       i = run
     }
     if (i < 0 || i >= stop || i >= toI32(bytes.length)) {
@@ -1994,100 +2013,16 @@ const jsonWriterPutRuns = (w: JsonWriter, bytes: u8[], off: i32, len: i32): bool
 }
 
 /**
- * The decimal digits of `v`, then `suffix` as one more digit when it is not
- * negative, at the cursor; all of them or, with `JSON_WRITE_FULL`, none.
- *
- * The digits are counted first and then written right to left, straight into
- * the buffer, from `|v|` as a `u32`, which holds the magnitude of every `i32`:
- * `-2147483648` needs no case of its own, and unsigned arithmetic cannot
- * overflow. Each step divides exactly, after taking the remainder off, which
- * keeps the step the same under Node, where `/` does not truncate.
+ * Moves the cursor to `end`, the answer of `putDecimalI32` or `putDecimalI64`
+ * at the cursor, or, for their -1, nothing written, fails with
+ * `JSON_WRITE_FULL`.
  */
-const jsonWriterPutDigits = (w: JsonWriter, v: i32, suffix: i32): boolean => {
-  const ten: u32 = 10
-  // `~v` is `-v - 1`, which is never negative for a negative `v`, so the
-  // magnitude is found without a wrap, the same natively and under Node.
-  let rest: u32 = v < 0 ? toU32(~v) + 1 : toU32(v)
-  let digits: i32 = 1
-  let bound: u32 = ten
-  while (digits < JSON_I32_DIGITS && rest >= bound) {
-    digits += 1
-    if (digits < JSON_I32_DIGITS) {
-      bound = bound * ten
-    }
-  }
-  const sign: i32 = v < 0 ? 1 : 0
-  const extra: i32 = suffix >= 0 ? 1 : 0
-  const buf: u8[] = w.buf
-  const cap: i32 = toI32(buf.length)
-  const at: i32 = w.end
-  // In u32, as every sum with `width` below, which cannot wrap: `width` is
-  // at most 12 bytes and `at` below `2^31`.
-  const width: u32 = toU32(sign) + toU32(digits) + toU32(extra)
-  if (at < 0 || at >= cap || toU32(at) + width > toU32(cap)) {
+const jsonWriterDigitsEnd = (w: JsonWriter, end: i32): boolean => {
+  if (end < 0) {
     w.failed = JSON_WRITE_FULL
     return false
   }
-  if (sign === 1) {
-    buf[at] = toU8(JSON_MINUS)
-  }
-  // The last byte of the number. The test above keeps every byte of it
-  // inside `buf`, so each `k` below is too, and the tests of `k` in the loop
-  // always hold.
-  let k: i32 = toI32(toU32(at) + width - 1)
-  if (extra === 1 && k >= 0 && k < toI32(buf.length)) {
-    buf[k] = toU8(toU32(JSON_DIGIT_ZERO) + toU32(suffix))
-    k -= 1
-  }
-  for (let left: i32 = digits; left > 0 && k >= 0 && k < toI32(buf.length); left -= 1) {
-    const digit: u32 = rest % ten
-    buf[k] = toU8(toU32(JSON_DIGIT_ZERO) + digit)
-    rest = (rest - digit) / ten
-    k -= 1
-  }
-  w.end = toI32(toU32(at) + width)
-  return true
-}
-
-/** `jsonWriterPutDigits` in 64 bits, for `i64`, from `|v|` as a `u64`, which likewise holds every magnitude. */
-const jsonWriterPutDigits64 = (w: JsonWriter, v: i64): boolean => {
-  // Built with `toU64`: under Node a `u64` is a BigInt, and a bare `10` would
-  // stay a number that `%` and `/` refuse to mix with one.
-  // The digits are counted against powers of ten, so the count costs a
-  // compare and a multiply per digit, not a divide.
-  const ten: u64 = toU64(10)
-  // `~v` is `-v - 1`, never negative for a negative `v`: no wrap, as above.
-  let rest: u64 = v < 0 ? toU64(~v) + toU64(1) : toU64(v)
-  let digits: i32 = 1
-  let bound: u64 = ten
-  while (digits < JSON_I64_DIGITS && rest >= bound) {
-    digits += 1
-    if (digits < JSON_I64_DIGITS) {
-      bound = bound * ten
-    }
-  }
-  const sign: i32 = v < 0 ? 1 : 0
-  const buf: u8[] = w.buf
-  const cap: i32 = toI32(buf.length)
-  const at: i32 = w.end
-  // In u32, as `jsonWriterPutDigits` sums it: at most 20 bytes.
-  const width: u32 = toU32(sign) + toU32(digits)
-  if (at < 0 || at >= cap || toU32(at) + width > toU32(cap)) {
-    w.failed = JSON_WRITE_FULL
-    return false
-  }
-  if (sign === 1) {
-    buf[at] = toU8(JSON_MINUS)
-  }
-  // The last byte of the number, as `jsonWriterPutDigits` finds it.
-  let k: i32 = toI32(toU32(at) + width - 1)
-  for (let left: i32 = digits; left > 0 && k >= 0 && k < toI32(buf.length); left -= 1) {
-    const digit: u64 = rest % ten
-    buf[k] = toU8(toU32(JSON_DIGIT_ZERO) + toU32(digit))
-    rest = (rest - digit) / ten
-    k -= 1
-  }
-  w.end = toI32(toU32(at) + width)
+  w.end = end
   return true
 }
 
@@ -2122,6 +2057,86 @@ const jsonPutF64Walk = (buf: u8[], at: i32, v: f64): i32 => {
     j += 1
   }
   return j
+}
+
+/**
+ * `src[from .. to)` as a JSON string, quotes included, in `dst` from `at`:
+ * the new end, or -1 when `at` is negative or the text does not fit before
+ * `dst.length`, when the bytes from `at` may have been written. The caller
+ * has checked `0 <= from <= to <= src.length`. Natively the compiler
+ * replaces the one call to it with the runtime's `nish_json_put_string`
+ * (`src/kernels.ts`), which copies sixteen bytes a block; as written, which
+ * is what Node and `--emit-ts` run, it is `jsonWriterPutBytes`'s loop.
+ */
+const jsonPutStringWalk = (dst: u8[], at: i32, src: readonly u8[], from: i32, to: i32): i32 => {
+  const cap: i32 = toI32(dst.length)
+  let o: i32 = at
+  if (o < 0 || o >= cap) {
+    return -1
+  }
+  dst[o] = toU8(JSON_QUOTE)
+  o += 1
+  for (let i: i32 = from; i >= 0 && i < to && i < toI32(src.length); i += 1) {
+    const code: i32 = toI32(src[i])
+    if (jsonIsPlainByte(code)) {
+      if (o < 0 || o >= cap) {
+        return -1
+      }
+      dst[o] = toU8(code)
+      o += 1
+      continue
+    }
+    const letter: i32 = jsonShortEscape(code)
+    if (letter !== 0) {
+      if (o < 0 || o >= cap - 1) {
+        return -1
+      }
+      dst[o] = toU8(JSON_BACKSLASH)
+      dst[o + 1] = toU8(letter)
+      o += 2
+      continue
+    }
+    if (o < 0 || o >= cap - 5) {
+      return -1
+    }
+    dst[o] = toU8(JSON_BACKSLASH)
+    dst[o + 1] = toU8(JSON_LETTER_U)
+    dst[o + 2] = toU8(JSON_DIGIT_ZERO)
+    dst[o + 3] = toU8(JSON_DIGIT_ZERO)
+    dst[o + 4] = toU8(jsonHexByte(code >> 4))
+    dst[o + 5] = toU8(jsonHexByte(code & 15))
+    o += 6
+  }
+  if (o < 0 || o >= cap) {
+    return -1
+  }
+  dst[o] = toU8(JSON_QUOTE)
+  return o + 1
+}
+
+/**
+ * `src[from .. from + len)`, UTF-8 or any bytes, as a JSON string with its
+ * quotes, written into `dst` from `at`, as `JsonWriter.stringBytes` writes a
+ * string value: `"`, `\` and the bytes below a space are escaped, the five
+ * with a short form as `\n`, `\t`, `\r`, `\b` and `\f` and the rest as
+ * `\u00XX`, and every other byte is copied as it is. It writes no comma or
+ * key, so a program that builds its JSON from pre-encoded pieces writes its
+ * strings with it. Natively the copy is the runtime's
+ * `nish_json_put_string`, sixteen bytes a block, and allocates nothing.
+ *
+ * @param dst - the buffer written into; it is never grown.
+ * @param at - where the opening quote goes.
+ * @param src - the bytes of the string.
+ * @param from - the offset in `src` of its first byte.
+ * @param len - how many bytes it is.
+ * @returns The index after the closing quote, or -1 when a window lies
+ *   outside its array or the string does not fit in `dst`: then the bytes
+ *   of `dst` from `at` may have been written, and the caller grows `dst` and
+ *   writes again from `at`.
+ */
+export const jsonPutString = (dst: u8[], at: i32, src: readonly u8[], from: i32, len: i32): i32 => {
+  const to: i32 = jsonSpanEnd(toI32(src.length), from, len)
+  return to < 0 ? -1 : jsonPutStringWalk(dst, at, src, from, to)
 }
 
 /** The digits `${v}` spells for a finite `v`, at the cursor; all of them or, with `JSON_WRITE_FULL`, none. */

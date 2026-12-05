@@ -48,21 +48,18 @@ To wait, make a loop with `pollCreate()`, watch each socket with
 `pollWait(loop, ready, timeoutMs)`. It fills `ready` with pairs, a token and
 its events, and answers how many, `0` when the timeout passed.
 
-The examples on this page build with
-[`--allow-panics`](cli.md#asking-what-a-program-can-do). The range of a
-`u8[]` that `netRead` and `netWrite` take is checked while the program runs
-unless the compiler can see the window is inside the buffer (`buf, 0,
-buf.length`, or an offset of 0 and a count tested with
+The range of a `u8[]` that `netRead` and `netWrite` take is checked while
+the program runs unless the compiler can see the window is inside the buffer
+(`buf, 0, buf.length`, or an offset of 0 and a count tested with
 `n >= 0 && n <= buf.length`, or a window `buf, start, end - start` under
-`start >= 0 && start <= end && end <= buf.length`); the servers built on
-`nish/net/prefork`, the
-HTTP handlers and `nish/net/dns` call standard-library code that keeps
-panic sites until the standard library is made panic-free;
-and some examples index arrays or add numbers without a guard, which a test
-such as `i < xs.length` before an index, or a bound on a sum, proves.
+`start >= 0 && start <= end && end <= buf.length`), so the examples test a
+count before they pass it on, as the echo below does. `nish/net/prefork` and
+`nish/net/dns` call standard-library code that keeps
+panic sites until the standard library is made panic-free, so the examples
+that use them build with
+[`--allow-panics`](cli.md#asking-what-a-program-can-do) for now.
 
-<!-- allow-panics: slices with bounds it does not test -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { netClose, netLocalPort, netRead, netWrite, pollAdd, pollCreate, pollWait, tcpAccept, tcpListen } from "nish:net";
 
@@ -84,7 +81,7 @@ export const main = (): i32 => {
       pollAdd(loop, conn, 1, 1);
       if (pollWait(loop, ready, 1000) > 0) {
         const n = netRead(conn, buf, 0, buf.length);
-        if (n > 0) {
+        if (n > 0 && n <= buf.length) {
           netWrite(conn, buf, 0, n);
         }
       }
@@ -118,8 +115,27 @@ head past `headTimeout` (30 s), by itself. A QUIC PING keeps the connection,
 not the slot. A WebTransport layer ends a session quiet past its
 `idleTimeout` and drops datagrams past `maxDatagramsPerSecond`; dropping is
 the whole defence, as datagrams may be lost anyway, so a burst never closes
-the session. Each limit has a default and is checked at start-up;
-[the standard library's `nish/net` section](standard-library.md#nishnet) has
+the session. Each limit has a default and is checked at start-up.
+`http1ServerChecked(config, listener, size)` checks an `Http1Config` once
+and answers a cap outside its range as an `Err`, where `new Http1Server`
+would panic building its first connection, and `server.tryConnection(slot)`
+answers null where `server.connection(slot)` would panic
+(`http1ConnectionChecked` is the same twin for one connection);
+`examples/file-server.ts` and `examples/prefork-server.ts` are built this way
+and need no `--allow-panics`. HTTP/3 has the same pair:
+`openHttp3Server(quicConfig, config, fd, size, entropy)` answers a slot count
+outside 1 to 65,536, or an `idleTimeout` or `headTimeout` below one
+millisecond, as an `Err`, where `new Http3Server` panics on either when the server is
+made. It also answers an `Err` for a configuration every connection would
+refuse (a cap out of range, WebTransport without QUIC datagrams, a connection
+window too small for the request streams), naming the rule as
+`http3ConfigFault(config, quicConfig)` does; `new Http3Server` accepts one,
+and then closes every connection it accepts with H3_INTERNAL_ERROR.
+`openWebTransport(config, h3)` answers a cap outside its range, or an
+`Http3Connection` with `webtransportSessions` 0, as an `Err`; over such a
+connection `new WebTransport` makes a layer with no sessions, which answers
+every request for one 501.
+[The standard library's `nish/net` section](standard-library.md#nishnet) has
 the details.
 
 ### Keeping a request loop's memory flat
@@ -321,8 +337,8 @@ variable `NISH_URING_STATS` set to anything but an empty string or `0`. The
 first ring listener reads it when it opens. Then `kill -USR1` the process and
 the loop's next `pollWait` prints one line a ring listener on stderr:
 
-```text
-uring-stats signal port=8080 sends=3000 pool_new=497 pool_held=0 pool_cached=68 live=3000 slots=3072 enters=9120 windows=410 window_waits=820
+```log
+uring-stats signal port=8080 sends=3000 pool_new=497 pool_held=0 pool_cached=68 live=3000 slots=3072 enters=9120 windows=410 window_waits=820 nobufs=0 parked=0 parked_peak=0 parked_rearms=0 taskrun_stale=0
 ```
 
 `sends` counts the sends the rings have made, `pool_new` the send buffers
@@ -330,8 +346,17 @@ they have allocated, `pool_held` those queued on a connection now and
 `pool_cached` those kept for reuse; `live` is the open connections and
 `slots` the slots the rings hold. `enters` counts the
 `io_uring_enter` calls on the listener's rings, `windows` the
-`pollWaitBatch` calls that opened a batch window on it and `window_waits`
-the sleeps those windows took. Closing a ring listener prints its line
+`pollWaitBatch` and `pollWaitBatchUs` calls that opened a batch window on it and `window_waits`
+the sleeps those windows took. `nobufs` counts the receives that found
+every one of the ring's receive buffers lent out; each such connection waits
+its turn on a queue, `parked` is how many wait now over all the rings,
+`parked_peak` the longest any one ring's queue has been, and `parked_rearms`
+counts the turns given to waiting connections. Each wait wakes at most as many as the
+ring has buffers free, oldest first, so a burst of uploads past the buffers
+slows those connections down without losing or reordering a byte.
+`taskrun_stale` counts the times the kernel flagged a ring as having work
+for it and the ring found none; each such ring is looked at again within
+10 ms rather than on every wait. Closing a ring listener prints its line
 once more, marked `close`. The handler, once installed, stays for the rest
 of the process; after the last ring listener closes, `SIGUSR1` prints
 nothing. Without the variable the runtime installs no handler and `SIGUSR1`
@@ -365,19 +390,19 @@ connections to another process with `sendFd` keeps descriptors.
 `nish/net/handler` takes the flag through its limits. Set
 `HandlerLimits.ring` and open the listener with `limits.listen(host, port,
 backlog, flags)`, which is `tcpListenFlags` with `NET_LISTEN_RING` added when
-`ring` is set, then hand it to `new HttpHandler(limits, listener, router)` as
-any listener. `HandlerLimits.slots` is then the cap on connections, not the
+`ring` is set, then hand it to `openHttpHandler(limits, listener, router)`,
+which answers a limit below its least, or a readiness loop it could not make,
+as an `Err`, as with any listener. `HandlerLimits.slots` is then the cap on connections, not the
 descriptor limit: set it to what the server should hold. When every ring slot
 is taken, the handler rests its listener on the `-23`, as it does on `-24`
 for descriptors, until a connection closes or 100 ms pass, so a full server
 waits rather than spin. `h.resting()` is true while it does, for a server
 that wants to log or count the times it is full:
 
-<!-- allow-panics: indexes an array without a guard the checker reads; calls `std/net/handler.ts`, `std/net/router.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
-import { HandlerLimits, HttpHandler } from "nish/net/handler";
-import { Router, RouterLimits } from "nish/net/router";
+import { HandlerLimits, openHttpHandler } from "nish/net/handler";
+import { RouterLimits, routerChecked } from "nish/net/router";
 import { netClose, netRingState } from "nish:net";
 
 export const main = (): i32 => {
@@ -388,7 +413,18 @@ export const main = (): i32 => {
   if (listener < 0) {
     return 1;
   }
-  const h = new HttpHandler(limits, listener, new Router(new RouterLimits()));
+  const router = routerChecked(new RouterLimits());
+  if (router.isErr()) {
+    netClose(listener);
+    return 1;
+  }
+  const opened = openHttpHandler(limits, listener, router.value);
+  if (opened.isErr()) {
+    console.error(opened.error);
+    netClose(listener);
+    return 1;
+  }
+  const h = opened.value;
   console.log(netRingState() === 1 ? "connections go into rings" : "descriptors");
   h.drain();
   netClose(listener);
@@ -396,7 +432,61 @@ export const main = (): i32 => {
 };
 ```
 
-### Taking events in batches: `pollWaitBatch`
+A handler that serves names its routes with `router.addRoute(method,
+pattern)`, which answers a `RouteHandle`, a value only the router makes
+(neither `new RouteHandle(...)` nor an object literal shaped like one
+compiles in your program), and takes each request with `h.take()`, which
+answers `null` when none is ready.
+A request's `route` is an `i32`, the route's index: it equals the `id` of the
+handle `addRoute` answered for the route it matched, so the program compares
+the two:
+
+<!-- nish:ok -->
+```ts
+import { HandlerLimits, openHttpHandler } from "nish/net/handler";
+import { RouterLimits, routerChecked } from "nish/net/router";
+import { netClose, tcpListen } from "nish:net";
+
+export const main = (): i32 => {
+  const made = routerChecked(new RouterLimits());
+  if (made.isErr()) {
+    return 1;
+  }
+  const router = made.value;
+  const hello = router.addRoute("GET", "/hello");
+  const listener = tcpListen("127.0.0.1", 0, 16);
+  if (listener < 0) {
+    return 1;
+  }
+  const opened = openHttpHandler(new HandlerLimits(), listener, router);
+  if (opened.isErr()) {
+    netClose(listener);
+    return 1;
+  }
+  const h = opened.value;
+  h.wait(0);
+  let r = h.take();
+  while (r !== null) {
+    if (r.route === hello.id) {
+      h.empty(r, 204);
+    } else {
+      h.refuse(r);
+    }
+    r = h.take();
+  }
+  h.drain();
+  netClose(listener);
+  return 0;
+};
+```
+
+The handler's answer methods answer `HANDLER_REFUSED` for a call they
+cannot make, such as a second answer to one request, and their `try` twins
+an `Err` with the reason; for an index the route lacks, the request's
+`param` answers `HANDLER_ABSENT`, `paramDecimal` -1 and `paramIs` `false`.
+[Your first API server](api-server.md) walks through a whole one.
+
+### Taking events in batches: `pollWaitBatch` and `pollWaitBatchUs`
 
 A busy ring server wakes once per event if its loop waits with `pollWait`:
 each wait answers the one connection that is ready, the program serves it,
@@ -431,19 +521,52 @@ export const main = (): i32 => {
 - `ready`'s length caps the batch. A `ready` of 8 answers at most 4 pairs
   whatever `minEvents` asks for.
 - `maxWaitMs` is what the batch costs in latency. The second wait sleeps
-  in at most eight slices of `maxWaitMs / 8`, rounded up (one more for
-  each signal that interrupts a slice), and takes what
-  the ring finished after each, so the batch can end up to one slice after
-  `minEvents` became ready. It watches no other descriptor, so any other
-  descriptor in the loop, `signalFd()` included, may be reported up to
-  `maxWaitMs` late. On a loop whose only other descriptor is `signalFd()`
-  a signal ends the batch at once, unless `signalFd()` was closed; then it
-  too waits up to `maxWaitMs`.
+  in the ring and wakes once the ring has finished as many operations as
+  pairs are still missing, so a batch that fills ends then, not at the
+  window's end. A send's completion counts too, so a wake can come short of
+  `minEvents`, and the wait goes on for the rest. A window that does not
+  fill is slept out in steps of `maxWaitMs / 8` or 10 ms, whichever is
+  longer, so at most eight.
+- The second wait watches no other descriptor, so any other descriptor in
+  the loop, `signalFd()` included, may be reported up to `maxWaitMs` late.
+  On a loop whose only other descriptor is `signalFd()`, a signal ends the
+  batch within 10 ms, unless `signalFd()` was closed; then it too waits up
+  to `maxWaitMs`.
 - With no ring listener, with a `minEvents` of 1 or a `maxWaitMs` of 0, and
   on macOS, it is `pollWait`.
 - The runtime fills a batch from at most 64 events, so a `minEvents` above
   64 waits as 64 does. A process with two or more open ring listeners does
   not batch: each call answers as `pollWait` would.
+
+A millisecond is long next to a request a server answers in tens of
+microseconds. `pollWaitBatchUs(loop, ready, timeoutMs, minEvents,
+maxWaitUs)` is the same call with the window in microseconds:
+
+<!-- nish:ok -->
+```ts
+import { NET_LISTEN_RING, netClose, pollAdd, pollCreate, pollWaitBatchUs, tcpListenFlags } from "nish:net";
+
+export const main = (): i32 => {
+  const listener = tcpListenFlags("127.0.0.1", 0, 1024, NET_LISTEN_RING);
+  if (listener < 0) {
+    return 1;
+  }
+  const loop = pollCreate();
+  pollAdd(loop, listener, 1, -1);
+  const ready: i32[] = new Array<i32>(64);
+  // Up to 100 ms for a first event, then up to 200 µs more for 32 of them.
+  const n = pollWaitBatchUs(loop, ready, 100, 32, 200);
+  console.log(n === 0 ? "idle" : `${n} ready`);
+  netClose(listener);
+  netClose(loop);
+  return 0;
+};
+```
+
+A window under 10 ms is one sleep in the ring unless the batch fills
+first. Pick one by load. A window that fills, or nearly fills, saves
+wakes and CPU. One that a light load does not fill costs a wake at its
+end, so it buys nothing. Measure before you set it (below).
 
 `HttpHandler` takes the same two numbers through its limits:
 `HandlerLimits.minEvents` (default 1) and `HandlerLimits.maxWaitMs` (default
@@ -463,10 +586,68 @@ run-to-run noise, and added about 2 ms to the median latency at both
 
 A loop that holds nothing but one ring listener's connections, and at most
 `signalFd()`, waits on the ring itself on Linux 5.11 and later, with either
-call, while the listener has not grown a second ring. With `signalFd()` in
+call, while the listener uses one ring (rings it reserved and has not
+filled yet do not count). With `signalFd()` in
 the loop it also needs a ring `--sandbox` does not restrict and a
 `signalFd()` the program has not closed. Otherwise the call waits as before;
 nothing about the answers changes, only the cost of the wait.
+
+<a id="reserving-rings-for-a-burst-net_ring_reserve"></a>
+
+### Reserving rings for a burst: `NET_RING_RESERVE`
+
+A ring listener makes its rings as connections arrive: the first when it
+opens, the next when the one taking connections is full. Each new ring maps
+its queues, registers its slots with the kernel and sets up a pool of receive
+buffers, so a server that grows through a burst asks for memory, and faults
+it in, at the moment it is busiest. `netSetOption(listener, NET_RING_RESERVE,
+n)` makes the rings `n` connections need at once, with their buffers and slot
+records written, and the burst then fills them in order:
+
+<!-- nish:ok -->
+```ts
+import { NET_LISTEN_RING, NET_RING_RESERVE, netClose, netSetOption, tcpListenFlags } from "nish:net";
+
+export const main = (): i32 => {
+  const listener = tcpListenFlags("127.0.0.1", 0, 1024, NET_LISTEN_RING);
+  if (listener < 0) {
+    return 1;
+  }
+  // Rings for 4,096 connections now, rather than as they arrive.
+  const reserved = netSetOption(listener, NET_RING_RESERVE, 4096);
+  console.log(reserved === 0 ? "reserved" : `no reserve (${reserved}); rings, if any, grow on demand`);
+  netClose(listener);
+  return 0;
+};
+```
+
+What a reserve costs is memory, from the call on, whether connections come
+or not. A ring is about 2.3 MiB once its pages are written at 1,024 slots and
+4.1 MiB at 16,384: 2 MiB of receive buffers, about 200 KiB of queues and
+about 120 bytes a slot. A ring has as many slots as the descriptor limit, up
+to 16,384, so a reserve of 10,000 under a `nofile` limit of 1,024 makes ten
+rings, about 23 MiB; under a limit of 16,384 it makes one, about 4.1 MiB.
+Rings reserved and not yet used cost the loop nothing: a wait visits only the
+rings in use. Without the call nothing is reserved, as before.
+
+- It answers `0`, or `-28` when `n` is more than the listener's rings can
+  hold (64 rings, or 16 with `NET_LISTEN_RING_WIDE`), and then makes none.
+- Under `--sandbox` the rings come from those the sandbox made before the
+  program started; a reserve past them answers `-28` and keeps the rings it
+  took. A ring or table there is no memory for answers `-12`, and the
+  descriptor limit `-24`; the rings made before it stay, used as
+  connections arrive.
+- The socket is checked before `n`: a connection's own handle answers `-95`
+  (`-9` once closed) whatever `n` is. Then a negative `n` is `-22`, on any
+  other socket.
+- Then any other socket that is not a ring listener answers `-95`: a listener
+  without the flag, one the kernel refused rings for and serves on
+  descriptors, and on macOS. Take `-95` as "serve anyway"; there is nothing
+  to reserve.
+
+Reserve once, before the first accept, for the burst the server expects to
+take at once, not for every connection it will ever hold: rings past the
+reserve are still made as before.
 
 Rings are off by default. What one ring process costs against five processes
 on descriptors, with an SQLite lookup per request, is measured in
@@ -475,7 +656,7 @@ on descriptors, with an SQLite lookup per request, is measured in
 ## Socket options: `netSetOption`
 
 `netSetOption(fd, option, value)` sets one option on a socket. The option is
-one of five ids `nish:net` exports, and any other number answers `-22`:
+one of six ids `nish:net` exports, and any other number answers `-22`:
 
 | Option | `value` |
 | --- | --- |
@@ -484,6 +665,7 @@ one of five ids `nish:net` exports, and any other number answers `-22`:
 | `NET_SO_KEEPALIVE` | `1` probes a connection that has gone quiet |
 | `NET_SO_SNDBUF` | the send buffer, in bytes (Linux stores twice the value) |
 | `NET_SO_RCVBUF` | the receive buffer, in bytes (Linux stores twice the value) |
+| `NET_RING_RESERVE` | connections to make a ring listener's rings for now ([above](#reserving-rings-for-a-burst-net_ring_reserve)); `-95` on a connection whatever the value, then `-22` for a negative value, then `-95` on any other socket |
 
 It answers `0`, or a negative error: `-9` for a closed descriptor, `-88` for
 one that is not a socket.
@@ -543,16 +725,15 @@ and a `NET_LISTEN_RING` slot handle.
 `-1` is not an error code, so check for a positive answer and fall back to a
 size of your own:
 
-<!-- allow-panics: does integer arithmetic nothing bounds -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { netMss } from "nish:net";
 
 // Bytes to gather before one write: four full segments, or 4096 when the
-// socket has no MSS to tell.
+// socket has no MSS to tell. An MSS is a 16-bit field, so four fit an `i32`.
 export const batchSize = (conn: i32): i32 => {
   const mss = netMss(conn);
-  return mss > 0 ? mss * 4 : 4096;
+  return mss > 0 && mss <= 65535 ? mss * 4 : 4096;
 };
 ```
 
@@ -568,17 +749,19 @@ fallback.
 A Nish server is one thread. To use every core of a multicore machine, run
 one copy of it per core, each with its own `SO_REUSEPORT` listener on the same
 port: that is what `nish/net/prefork` does. Call
-`preforkWorkers(process.argv)` at the top of `main`, before you open a
+`tryPreforkWorkers(process.argv)` at the top of `main`, before you open a
 listener:
 
-<!-- allow-panics: calls `std/net/prefork.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
 ```ts
 import { netClose, tcpListenFlags } from "nish:net";
-import { PREFORK_STOPPED, preforkWorkers } from "nish/net/prefork";
+import { PREFORK_STOPPED, tryPreforkWorkers } from "nish/net/prefork";
 
 export const main = (): i32 => {
-  const worker = preforkWorkers(process.argv);
+  const started = tryPreforkWorkers(process.argv);
+  if (!started.ok) {
+    return 1;
+  }
+  const worker = started.value;
   if (worker < 0) {
     // The process you started: every worker has exited.
     return worker === PREFORK_STOPPED ? 0 : 1;
@@ -595,7 +778,7 @@ export const main = (): i32 => {
 ```
 
 The program runs in two roles. The process you start becomes the supervisor:
-it starts the program again once per worker, and `preforkWorkers` answers it
+it starts the program again once per worker, and `tryPreforkWorkers` answers it
 only when they have all exited, with `-1` (`PREFORK_STOPPED`) after a shutdown
 or `-2` (`PREFORK_SPAWN_FAILED`) when a worker's first start failed or the
 supervisor could not set up its signal handling, in which case no worker
@@ -632,7 +815,9 @@ restart that is due). A negative number, a `tickMs` or `backoffMs` of zero,
 or a `backoffCapMs` below `backoffMs` stops the program with a panic naming
 the field; `tryPreforkWith(process.argv, config)` answers the same config as
 an `Err` with that reason instead, before any worker starts, and otherwise
-`Ok` with what `preforkWith` would. `examples/prefork-server.ts` is a whole HTTP server built this way:
+`Ok` with what `preforkWith` would; `tryPreforkWorkers(process.argv)` and
+`tryPreforkSupervise` are the same twins of `preforkWorkers` and
+`preforkSupervise`. `examples/prefork-server.ts` is a whole HTTP server built this way:
 each answer names the worker that sent it, so a few `curl`s show the spread.
 
 By default the workers are not pinned to cores. Each one binds the port with
@@ -657,16 +842,18 @@ Add `pin = true` and worker `k` also pins itself to CPU `k`
 worker on the CPU that received it, so a connection's packets and the worker
 that answers it share a core's caches:
 
-<!-- allow-panics: calls `std/net/prefork.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
 ```ts
-import { PREFORK_STOPPED, PreforkConfig, preforkListener, preforkWith } from "nish/net/prefork";
+import { PREFORK_STOPPED, PreforkConfig, preforkListener, tryPreforkWith } from "nish/net/prefork";
 
 export const main = (): i32 => {
   const config = new PreforkConfig();
   config.listenPort = 8080;
   config.pin = true;
-  const worker = preforkWith(process.argv, config);
+  const started = tryPreforkWith(process.argv, config);
+  if (!started.ok) {
+    return 1;
+  }
+  const worker = started.value;
   if (worker === PREFORK_STOPPED) {
     return 0;
   }
@@ -681,8 +868,8 @@ export const main = (): i32 => {
 
 Pinning is for a machine the server has to itself: each worker owns a core,
 so `workers` should be at most `availableParallelism()`, and on Linux **more pinned
-workers than CPUs stops the program with a panic** rather than doubling two
-workers up on one core. That count is `availableParallelism()`, which a
+workers than CPUs is refused**, an `Err` from `tryPreforkWith` and a panic
+from `preforkWith`, rather than doubling two workers up on one core. That count is `availableParallelism()`, which a
 container's CPU quota or `NISH_NUM_THREADS` lowers.
 
 A CPU outside the ones the program may run on (`taskset`, a container's cpuset)
@@ -692,8 +879,7 @@ and runs unpinned, and a connection received on CPU 4 or above, past the
 listeners, falls back to the kernel's hash. Run a pinned server on CPUs that
 start at 0. Off Linux the workers run unpinned and unsteered, and the
 supervisor says so on stderr. A `listenPort` outside `-1..65535`, a
-`listenBacklog` of 0 or less, or other `listenFlags` stop the program with a
-panic.
+`listenBacklog` of 0 or less, or other `listenFlags` are refused the same way.
 
 ### QUIC on every core: `listenUdp`
 
@@ -707,10 +893,8 @@ a datagram whose destination connection ID starts with byte `k` goes to worker
 the group's size with `preforkUdpCount(process.argv)`, and puts both in its
 `QuicServerConfig`, so every connection ID it hands out starts with `k`:
 
-<!-- allow-panics: calls `std/net/prefork.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
 ```ts
-import { PREFORK_STOPPED, PreforkConfig, preforkUdpCount, preforkUdpListener, preforkWith } from "nish/net/prefork";
+import { PREFORK_STOPPED, PreforkConfig, preforkUdpCount, preforkUdpListener, tryPreforkWith } from "nish/net/prefork";
 import { QuicServerConfig } from "nish/net/quic";
 
 /** Worker `worker`'s QUIC settings: every connection ID it issues starts with its index. */
@@ -724,7 +908,11 @@ export const main = (): i32 => {
   const config = new PreforkConfig();
   config.listenPort = 4433;
   config.listenUdp = true;
-  const worker = preforkWith(process.argv, config);
+  const started = tryPreforkWith(process.argv, config);
+  if (!started.ok) {
+    return 1;
+  }
+  const worker = started.value;
   if (worker === PREFORK_STOPPED) {
     return 0;
   }
@@ -742,7 +930,7 @@ A server that is not part of a group leaves `workerIndex` at `-1` and
 <= 255` stops the program with a panic when the `QuicListener` or
 `Http3Server` is built, naming the pair:
 
-```text
+```log
 nish/net/quic: workerIndex 2 and workerCount 2, not 0 <= k < n <= 255
 ```
 
@@ -858,7 +1046,7 @@ never block, so wait for one in the readiness loop alongside the listener.
 Where they are rides in one more argument, `--nish-prefork-channels=`, just
 before the worker's index; `preforkArgs` drops it with the index.
 
-<!-- allow-panics: slices with bounds it does not test; does integer arithmetic nothing bounds; calls `std/net/prefork.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/net/prefork.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { NET_UNIX_STREAM, netRead } from "nish:net";
@@ -878,7 +1066,8 @@ class Log {
 const heard = (log: Log, index: i32, fd: i32, events: i32): void => {
   const buf = new Array<u8>(256);
   while (netRead(fd, buf, 0, buf.length) > 0) {
-    log.lines = log.lines + 1;
+    const lines = log.lines;
+    log.lines = lines < 2147483647 ? lines + 1 : lines;
   }
 };
 
@@ -998,7 +1187,7 @@ it opens, and answers each lookup with the 18-byte addresses `tcpConnect` and
 tokens it owns and the time; it never waits and never reads the clock itself,
 so a slow lookup costs your other sockets nothing.
 
-<!-- allow-panics: builds an array whose length it does not bound; calls `panic`; indexes an array without a guard the checker reads; does integer arithmetic nothing bounds; calls `std/net/dns-config.ts`, `std/net/dns-resolver.ts`, `std/net/dns.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/bytes.ts`, `std/net/dns-config.ts`, `std/net/dns-resolver.ts`, `std/net/dns.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { DnsClient } from "nish/net/dns";
@@ -1019,16 +1208,23 @@ export const main = (): i32 => {
     console.log(`not started: ${lookup}`);
     return 1;
   }
-  const out: u8[] = new Array<u8>(16 * DNS_ADDRESS_BYTES);
+  // A length must be proven non-negative; a product with a constant is not.
+  const size = 16 * DNS_ADDRESS_BYTES;
+  if (size < 0) {
+    return 1;
+  }
+  const out: u8[] = new Array<u8>(size);
   const ttls: i32[] = new Array<i32>(16);
   const ready: i32[] = new Array<i32>(16);
   let found: i32 = dns.result(lookup, out, ttls);
   while (found === DNS_RESOLVE_PENDING) {
     const count: i32 = pollWait(loop, ready, dns.timeoutMs(monotonicNanos(), -1));
     const now: i64 = monotonicNanos();
-    for (let k: i32 = 0; k < count; k++) {
-      if (dns.owns(ready[2 * k])) {
-        dns.ready(ready[2 * k], ready[2 * k + 1], now);
+    // `ready` holds 8 pairs; the test on `at` proves both reads are inside it.
+    for (let k: i32 = 0; k < count && k < 8; k++) {
+      const at: i32 = 2 * k;
+      if (at + 1 < ready.length && dns.owns(ready[at])) {
+        dns.ready(ready[at], ready[at + 1], now);
       }
     }
     dns.tick(now);
@@ -1040,7 +1236,7 @@ export const main = (): i32 => {
   }
   // The first address, port 443 already in it, is what tcpConnect takes.
   const addr: u8[] = new Array<u8>(DNS_ADDRESS_BYTES);
-  for (let i: i32 = 0; i < DNS_ADDRESS_BYTES; i++) {
+  for (let i: i32 = 0; i < addr.length && i < out.length; i++) {
     addr[i] = out[i];
   }
   const fd: i32 = tcpConnect(addr);

@@ -4,7 +4,9 @@
 //
 // With no argument (`batch`): sixteen one-byte writes come back from one
 // wait for 16; one write and a wait for 16 with a `maxWaitMs` of 50 answers
-// the one event after that bound, not the 2,000 ms timeout; an idle wait for
+// the one event after that bound, not the 2,000 ms timeout; one write and a
+// `pollWaitBatchUs` window of 300 microseconds answers in under a
+// millisecond; an idle wait for
 // 4 answers 0 at its timeout; and a `ready` of 8 slots ends a wait for 16 at
 // 4 pairs without waiting. tests/run.js's `net_ring` section runs this mode
 // under `noepoll.c`, which makes every epoll wait answer EPERM: the loop holds
@@ -12,9 +14,12 @@
 // reached epoll would fail the run.
 //
 // With `signal`: the loop also watches `signalFd()`. One client writes, and
-// the program asks for 256 events with a `maxWaitMs` of 5,000 while a child
-// (this program, `killer <pid>`) sends it SIGTERM 300 ms later. The signal
-// must be reported well before the batch's bound.
+// the program asks for 256 events with a `maxWaitMs` of INT32_MAX, whose
+// slice sum `nr_batch` widens before it adds, while a child (this program,
+// `killer <pid>`) sends it SIGTERM 300 ms later. The signal must be reported
+// well before the batch's bound. tests/run.js runs this mode under
+// `polltimeout.c`, which fails it on a poll(2) timeout below -1: the slice
+// an int sum wrapped to.
 //
 // With `apart`: the ring listener is in no loop, and a second loop holds only
 // a UDP socket with one datagram due. A wait for 8 with a `maxWaitMs` of
@@ -35,12 +40,14 @@
 // runs it with NISH_URING_STATS=1: the program raises SIGUSR1 on itself
 // before and after the wait, and the two `signal` lines' `enters` and
 // `window_waits` show how often the window entered the ring and pumped. A
-// window that waits on the ring wakes once per byte; one that sleeps in
-// slices pumps at most eight times.
+// window that waits on the ring for one completion at a time wakes once per
+// byte; one whose enters wait for the bytes still missing, each bounded by a
+// slice (an eighth of the window), pumps at most eight times.
 //
 // With `unfilled`: the same, but the trickler writes one byte, so the window
 // for 16 is never filled and sleeps its whole `maxWaitMs` of 400 out: the
-// stats lines must show it slept in 6 to 8 slices, not one and not 16.
+// stats lines must show it slept in 6 to 8 slices, not one and not the 40 a
+// window whose enters were cut to the ring's 10 ms sleep bound takes.
 //
 // Exit 0 is a pass, 2 says the kernel refused rings (the section's skip), 5
 // that the UDP socket did not take the closed number (`reuse`'s skip), and 1
@@ -58,6 +65,7 @@ import {
   pollCreate,
   pollWait,
   pollWaitBatch,
+  pollWaitBatchUs,
   tcpAccept,
   tcpConnect,
   tcpListenFlags,
@@ -420,7 +428,7 @@ export const main = (): i32 => {
     }
     let waits: i32 = 0
     while (since(started) < 10000) {
-      const n: i32 = pollWaitBatch(loop, ready, 10000, 256, 5000)
+      const n: i32 = pollWaitBatch(loop, ready, 10000, 256, 2147483647)
       waits += 1
       if (n < 0) {
         console.log(`a wait for 256 answered ${n}`)
@@ -473,6 +481,30 @@ export const main = (): i32 => {
     return 1
   }
   console.log("batch: a wait for 16 with one due answered 1 at its maxWaitMs")
+
+  // One byte in, with a window of 300 microseconds through `pollWaitBatchUs`:
+  // the wait ends at that window, under a millisecond, not at a whole
+  // millisecond rounded up or at the ring's 10 ms sleep bound. An attempt
+  // the scheduler stretches is tried again, up to 5 times.
+  let micros: i64 = 1000000
+  for (let attempt: i32 = 0; attempt < 5 && micros >= 1000; attempt++) {
+    if (!poke(clients, 1)) {
+      console.log("a client's write did not take its byte")
+      return 1
+    }
+    t0 = monotonicNanos()
+    n = pollWaitBatchUs(loop, ready, 2000, CLIENTS, 300)
+    micros = (monotonicNanos() - t0) / 1000
+    if (n !== 1 || take(ready, n, buf) !== 1) {
+      console.log(`a wait for 16 with one byte due and a 300 us window answered ${n}`)
+      return 1
+    }
+  }
+  if (micros >= 1000) {
+    console.log(`a wait with a 300 us window took ${micros} us, a millisecond or more, five times`)
+    return 1
+  }
+  console.log("batch: a wait for 16 with one due answered 1 at its 300 us window")
 
   // Nothing in: the wait answers 0 at its timeout of 100 ms, with no second
   // wait of its maxWaitMs after it, which would take 150. An attempt the

@@ -4,6 +4,7 @@
  * of these throws a `NishNoHost`.
  */
 import type { f64, i32, i64, u8 } from "./numbers.js";
+import type { Result } from "./result.js";
 
 /** What an adapter installs: `exit` never returns, and `call` answers the builtin `name`. */
 export interface Host {
@@ -39,15 +40,18 @@ export declare function writeBytes(bytes: readonly u8[], off: i32, len: i32): i3
 export declare function panic(message: string): never;
 export declare function exit(code: i32): never;
 export declare function argv(): string[];
-export declare function readFileSync(path: string): string;
+/** `readFileSync(path)`: `Ok(text)`, or `Err(errno)`. */
+export declare function readFileSync(path: string): Result<string, i32>;
 export declare function readFileSyncOrNull(path: string): string | null;
 export declare function readFileBytesSync(path: string): u8[] | null;
 export declare function fileOpen(path: string): i32;
 export declare function fileReadAt(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): i32;
 export declare function fileSize(fd: i32): i64;
 export declare function fileClose(fd: i32): i32;
-export declare function writeFileSync(path: string, data: string): void;
-export declare function appendFileSync(path: string, data: string): void;
+/** `writeFileSync(path, data)`: `Ok`, or `Err(errno)`. */
+export declare function writeFileSync(path: string, data: string): Result<void, i32>;
+/** `appendFileSync(path, data)`: `Ok`, or `Err(errno)`. */
+export declare function appendFileSync(path: string, data: string): Result<void, i32>;
 export declare function writeFileBytesSync(path: string, bytes: readonly u8[]): i32;
 export declare function renameSync(from: string, to: string): i32;
 export declare function unlinkSync(path: string): i32;
@@ -82,8 +86,9 @@ export declare function geteuid(): i64;
 export declare function isExecutableSync(path: string): boolean;
 export declare function isTerminal(fd: i32): boolean;
 export declare function terminalSize(): i32[];
-/** `crypto.getRandomValues(bytes)` for a `u8[]`; a typed array goes straight through. */
-export declare function getRandomValues<T extends u8[] | Uint8Array>(bytes: T): T;
+/** `crypto.getRandomValues(bytes)` for a `u8[]`: `Ok(bytes)`, or `Err(22)` past 65,536 bytes. A typed array goes straight through. */
+export declare function getRandomValues(bytes: u8[]): Result<u8[], i32>;
+export declare function getRandomValues(bytes: Uint8Array): Uint8Array;
 /** These five have no synchronous reading: each throws, naming itself, and is typed as `runtime/nish.d.ts` types it. */
 export declare function spawn(argv: string[]): i32;
 export declare function spawnWithFds(argv: string[], fds: readonly i32[]): i32;

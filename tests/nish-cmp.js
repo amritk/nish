@@ -446,6 +446,7 @@ const STAGE4_STRING_EXPORTS = [
   "tests/link/net_webtransport_bad_streams_high/main.ts",
   "tests/link/net_webtransport_close_window/main.ts",
   "tests/link/net_webtransport_datagram_window/main.ts",
+  "tests/link/net_webtransport_write_window/main.ts",
   "tests/link/net_webtransport_f64/main.ts",
   "tests/link/net_webtransport_stream_window/main.ts",
   "tests/link/net_webtransport_whole_window/main.ts",
@@ -495,6 +496,11 @@ const declareStringExports = (moved, changelog, why) =>
  * for one release: the reseed that ships a change makes its entries match
  * nothing, the full run says so, and they go.
  */
+// #2457's subject: readHeader's window guard fails the connection.
+const H3_READ_HEADER_FAILS = "Pin the WebTransport H3_INVALID guard and fix http3 record counts"
+// The std/ push-loop audit lands under this PR's subject, which names the
+// one new Array each copy now makes.
+const ONE_NEW_ARRAY = "one new Array"
 const DNS_FALLBACK =
   "A DNS search fallback no longer masks a later NODATA, and resolveHost keeps an answered family at its timeout"
 const dnsFallback = (why, filesByProgram) =>
@@ -519,6 +525,10 @@ const asyncFetch = (why, filesByProgram) =>
   Object.entries(filesByProgram).flatMap(([program, files]) =>
     files.map((file) => ({ program, file, changelog: ASYNC_FETCH, why }))
   )
+// The held pipelined request behind a length-finished stream lands under
+// this PR's subject.
+const HANDLER_PIPELINED_STREAM_END =
+  "HttpHandler holds a length-finished stream's pipelined request until its end"
 // Echoing ECN counts lands under this PR's subject.
 const ECN_ECHO = "ECN counts in the QUIC server's ACKs"
 const ecnEcho = (why, filesByProgram) =>
@@ -1164,6 +1174,10 @@ const TLS_SERVER_MOVED = [
     "codec.ll http3-server.ll http3.ll main.h main.ll net_http3_peer.ll net_quic_conn_client.ll net_quic_conn_replay_server.ll net_tls_common_client.ll net_tls_common_server.ll net_webtransport_peer.ll quic-listener.ll quic.ll record-server.ll tls-tcp.ll tls.ll webtransport.ll",
   ],
   [
+    "tests/link/net_webtransport_write_window/main.ts",
+    "codec.ll http3-server.ll http3.ll main.h main.ll net_http3_peer.ll net_quic_conn_client.ll net_quic_conn_replay_server.ll net_tls_common_client.ll net_tls_common_server.ll net_webtransport_peer.ll quic-listener.ll quic.ll record-server.ll tls-tcp.ll tls.ll webtransport.ll",
+  ],
+  [
     "tests/link/net_webtransport_f64/main.ts",
     "closing.ll codec.ll data.ll golden.ll http3-server.ll http3.ll main.h net_http3_peer.ll net_quic_conn_client.ll net_quic_conn_common.ll net_quic_conn_replay_server.ll net_quic_stream_arena.ll net_quic_stream_common.ll net_tls_common_client.ll net_tls_common_server.ll net_webtransport_arena.ll net_webtransport_peer.ll quic-listener.ll quic.ll record-server.ll refusals.ll sessions.ll tls-tcp.ll tls.ll webtransport.ll",
   ],
@@ -1218,6 +1232,12 @@ const WP84_DEFLATE = "deflate and inflate's panic sites"
 const wp84Deflate = (why, filesByProgram) =>
   Object.entries(filesByProgram).flatMap(([program, files]) =>
     files.map((file) => ({ program, file, changelog: WP84_DEFLATE, why }))
+  )
+/** The changelog words of WP84 S3, which turns deflate's u32-wrapping sums into proven i32 ops or refusals. */
+const WP84_SUMS = "check deflate's sums instead of wrapping them"
+const wp84Sums = (why, filesByProgram) =>
+  Object.entries(filesByProgram).flatMap(([program, files]) =>
+    files.map((file) => ({ program, file, changelog: WP84_SUMS, why }))
   )
 /** The changelog words of WP83 S4, which clears the panic sites of x509, pki, pki-roots and x509-random. */
 const WP83_PKI = "X.509 and the PKI"
@@ -1306,6 +1326,9 @@ const sessionClock = byFinding("session clock")
 /** The changelog words of the loop-guarded additions (`emitAddGuards`, src/emit-arrays.ts). */
 const LOOP_GUARD = "counted loop's x + i for overflow once"
 const loopGuard = byFinding(LOOP_GUARD)
+/** The release-note words of the JSON feed S3 stage, which adds the decimal writers to nish/bytes. */
+const PUT_DECIMAL = "putDecimalI32 and putDecimalI64"
+const putDecimal = byFinding(PUT_DECIMAL)
 
 /** The changelog line of the stage that runs TLS in the Postgres carrier. */
 const PG_TLS = "Postgres over TLS in the carrier"
@@ -1424,6 +1447,690 @@ const typedBuffers = () =>
     file: "exit",
     changelog: TYPED_BUFFERS,
     why: "the program passes an f32[], i32[], u16[] or u32[] buffer to a declared C function, which the reference refuses because it lends only u8[]",
+  }))
+
+/** The changelog words of WP67 S1: the Error base, the error-type rule, `Failure` and `r.context`. */
+const FAILURE_CORE = "the Error base, the error-type rule and the Failure core"
+const failureCore = () =>
+  [
+    "tests/cases/error_base_cause_string.ts",
+    "tests/cases/error_base_emit_ts.ts",
+    "tests/cases/error_base_implements.ts",
+    "tests/cases/error_base_new.ts",
+    "tests/cases/error_base_new_cause.ts",
+    "tests/cases/error_base_widen.ts",
+    "tests/cases/failure_core_from_class.ts",
+    "tests/cases/failure_core_from_enum.ts",
+    "tests/cases/failure_core_from_failure.ts",
+    "tests/cases/failure_core_from_string.ts",
+    "tests/cases/failure_core_generic.ts",
+    "tests/cases/failure_core_generic_from.ts",
+    "tests/cases/failure_core_generic_wrap.ts",
+    "tests/cases/failure_core_internal.ts",
+    "tests/cases/failure_core_location.ts",
+    "tests/cases/failure_core_own_code.ts",
+    "tests/cases/failure_core_public.ts",
+    "tests/cases/failure_core_wrap.ts",
+    "tests/cases/res_context_class.ts",
+    "tests/cases/res_context_code.ts",
+    "tests/cases/res_context_enum.ts",
+    "tests/cases/res_context_failure.ts",
+    "tests/cases/res_context_generic_void.ts",
+    "tests/cases/res_context_ok.ts",
+    "tests/cases/res_context_string.ts",
+    "docs/cookbook/err-error-base.ts",
+    "docs/cookbook/err-failure-context.ts",
+    "tests/link/error_cross_module/main.ts",
+    "bench/std-failure.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: FAILURE_CORE,
+    why: "the program names the Error base, `new Error`, `Failure` or `r.context`, which are new in this release, so the reference refuses it",
+  }))
+
+/**
+ * The compiler modules WP67 S1 adds as corpus programs, whose IR the callee
+ * exit facts (#2560) move as they move every other `src/` program's.
+ */
+const failureCoreExitFacts = () =>
+  Object.entries({
+    "src/emit-ts-failure.ts": [
+      "bounds.ll",
+      "emit-ts-control.ll",
+      "emit-ts-edits.ll",
+      "parallel.ll",
+      ...EXIT_FACTS_SRC,
+    ],
+    "src/failure.ts": ["bounds.ll", "parallel.ll", ...EXIT_FACTS_SRC],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: EXIT_FACTS,
+      why: "a compiler module new with WP67 S1, in which a check a private method or module-local callee already made is now assumed after its call, so the check goes and the module's IR moves",
+    }))
+  )
+
+/** The changelog words of WP67 S3, rendering an error's chain of causes. */
+const FAILURE_RENDER = "render a cause chain"
+const failureRender = () =>
+  [
+    "tests/cases/err_chain_generic.ts",
+    "tests/cases/err_chain_object.ts",
+    "tests/cases/err_chain_text.ts",
+    "tests/cases/err_chain_truncated.ts",
+    "tests/cases/failure_render_log_json.ts",
+    "tests/cases/failure_render_public.ts",
+    "tests/link/failure_render_json_quote/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: FAILURE_RENDER,
+    why: "the program names `errorChain`, `errorText`, `toLogJson`, `toPublic` or `toPublicJson`, which are new in this release, so the reference refuses it",
+  }))
+
+/** The changelog words of WP67 S5: the std error classes keep their cause. */
+const STD_CAUSES = "std keeps every cause"
+const stdErrorCauses = () =>
+  [
+    ["bench/httparena/main.ts", ["protobuf.ll"]],
+    [
+      "tests/link/httparena_entry/main.ts",
+      [
+        "crypto_p256_plain.ll",
+        "crypto_x25519_plain.ll",
+        "fixtures.ll",
+        "hex.ll",
+        "keys.ll",
+        "net_tls_common_client.ll",
+        "net_tls_common_server.ll",
+        "protobuf.ll",
+        "secrets.ll",
+        "typed.ll",
+      ],
+    ],
+    ["tests/link/net_fetch_async_https/main.ts", ["certs.ll", "hex.ll"]],
+    ["tests/link/net_fetch_async_https_flat/main.ts", ["certs.ll", "hex.ll"]],
+    ["tests/link/net_fetch_async_policy/main.ts", ["server.ll"]],
+    ["tests/link/net_http_fetch/main.ts", ["main.ll"]],
+    ["tests/link/net_http_fetch_f64/main.ts", ["main.ll"]],
+    ["tests/link/net_http_fetch_tls/main.ts", ["certs.ll", "hex.ll"]],
+    ["tests/link/net_outbound/main.ts", ["main.ll"]],
+    ["tests/link/net_outbound_f64/main.ts", ["main.ll"]],
+    ["tests/link/net_serve_pg/main.ts", ["server.ll"]],
+    ["tests/link/std_postgres_async/main.ts", ["server.ll"]],
+    ["tests/link/std_postgres_async_cancel/main.ts", ["server.ll"]],
+    ["tests/link/std_postgres_async_flat/main.ts", ["server.ll"]],
+    ["tests/link/std_postgres_async_pipeline/main.ts", ["server.ll"]],
+    ["tests/link/std_postgres_replay/main.ts", ["fuzz.ll"]],
+    ["tests/link/std_postgres_tls/main.ts", ["certs.ll", "hex.ll"]],
+    ["tests/link/std_postgres_unix_target/main.ts", ["main.ll"]],
+    ["tests/link/tfb_async_db/main.ts", ["server.ll"]],
+  ].flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: STD_CAUSES,
+      why: "`FetchError` and `PgError` now implement `Error`, and `FetchError` keeps `HttpClientFault` as its cause, so every module of a program that imports std/net/fetch.ts or std/net/postgres.ts declares the `Error`, `FailureField` and `PublicFailure` structs ahead of its own and its lines move",
+    }))
+  )
+    .concat(
+      [
+        "tests/link/std_fetch_cause/main.ts",
+        "tests/link/std_postgres_cause/main.ts",
+      ].map((program) => ({
+        program,
+        file: "exit",
+        changelog: STD_CAUSES,
+        why: "the program reads a std error's chain with `errorChain` or `findCause`, names the newly exported `HttpClientFault`, or uses `PgError` as a cause, which this release allows, so the reference refuses it",
+      }))
+    )
+    .concat([
+      {
+        program: "tests/link/std_term_pixels_cause/main.ts",
+        file: "term-pixels.ll",
+        changelog: STD_CAUSES,
+        why: "std/term-pixels.ts moves `Framebuffer.tryResize`'s body into a `pixelsTryResize` helper that takes the name its `Err` starts with, so `tryFramebuffer` returns the resize's own `Err` and term-pixels.ll gains that function and renumbers every line after it",
+      },
+    ])
+    // Compared only under --no-sidecars: a default run reports these
+    // programs as refused by both for their sidecars.
+    .concat(
+      [
+        "tests/link/std_shm_cause/main.ts",
+        "tests/link/std_sqlite_cause/main.ts",
+      ].map((program) => ({
+        program,
+        file: "exit",
+        changelog: STD_CAUSES,
+        why: "the program uses `ShmError` or `SqliteError` as a cause, which this release allows because both now implement `Error`, so the reference refuses it",
+      }))
+    )
+    .concat(
+      [
+        ["bench/postgres/main.ts", ["ct.ll"]],
+        ["bench/sqlite-feed/main.ts", ["bytes.ll", "out.ll", "rec.ll"]],
+        ["tests/link/std_sqlite_cursor_record/main.ts", ["testing.ll"]],
+        ["tests/link/std_sqlite_cursor_rowid/main.ts", ["main.ll", "sqlite.ll", "testing.ll"]],
+        ["tests/link/std_sqlite_with_record/main.ts", ["sqlite.ll", "testing.ll"]],
+        ["tests/link/std_sqlite_with_record_threads/main.ts", ["sqlite.ll", "testing.ll"]],
+      ].flatMap(([program, files]) =>
+        files.map((file) => ({
+          program,
+          file,
+          changelog: STD_CAUSES,
+          why: "`SqliteError`, `ShmError` and `PgError` now implement `Error`, with `name`, `message` and `cause` as their first fields, so every module of a program that imports std/sqlite.ts, std/sync/shm.ts or std/net/postgres.ts declares the `Error`, `FailureField` and `PublicFailure` structs ahead of its own, the error struct's fields move, and its lines move",
+        }))
+      )
+    )
+    .concat(
+      [
+        "tests/link/std_sqlite_with_record/main.ts",
+        "tests/link/std_sqlite_with_record_threads/main.ts",
+        "tests/link/sync_shm/main.ts",
+        "tests/link/sync_shm_window/main.ts",
+      ].map((program) => ({
+        program,
+        file: "main.ll",
+        changelog: FAILURE_EXPECT,
+        why: "moved by two stages: `SqliteError` and `ShmError` now implement `Error`, so the module declares the `Error`, `FailureField` and `PublicFailure` structs and the error struct's fields move (std keeps every cause), and each `expect` on an Err calls `nish_panic_chain` with its message and the error in place of `nish_panic` with the message alone",
+      }))
+    )
+
+/** The changelog words of WP67 S4, `expect` printing the error and its causes. */
+const FAILURE_EXPECT = "expect prints the error and every cause"
+const failureExpect = () =>
+  [
+    ["tests/cases/arr_bounds_lazy_expect.ts", ["arr_bounds_lazy_expect.ll"]],
+    ["tests/cases/panics_expect.ts", ["panics_expect.ll"]],
+    ["tests/cases/res_unwrap.ts", ["res_unwrap.ll"]],
+    ["tests/cases/res_void.ts", ["res_void.ll"]],
+    // a wasm32 program, compared only under --no-sidecars
+    ["tests/link/ffi_handle_owned/main.ts", ["main.ll"]],
+  ]
+    .flatMap(([program, files]) =>
+      files.map((file) => ({
+        program,
+        file,
+        changelog: FAILURE_EXPECT,
+        why: "an `expect` on an Err calls `nish_panic_chain` with its message and the error (the text, or the error object and the Failure tag) in place of `nish_panic` with the message alone, so the declaration and each Err arm's lines move",
+      }))
+    )
+    .concat(
+      [
+        ["tests/cases/res_expect_chain.ts", ["res_expect_chain.h", "res_expect_chain.ll"]],
+        ["docs/cookbook/err-expect-chain.ts", ["err-expect-chain.h", "err-expect-chain.ll"]],
+      ].flatMap(([program, files]) =>
+        files.map((file) => ({
+          program,
+          file,
+          changelog: FAILURE_EXPECT,
+          why: "a program new with this change; the reference builds it against its own std/, whose `Failure<C>` lacks the code's text and code type fields and whose `PublicFailure` is not declared, and lowers its `expect` to `nish_panic` with the message alone, so the struct lines and every Err arm differ",
+        }))
+      )
+    )
+
+/** The changelog words of WP67 S2, the class tag, context, timestamp and chain queries. */
+const FAILURE_QUERIES = "the class tag, context, timestamp and chain queries"
+const failureQueries = () =>
+  [
+    "tests/cases/failure_context_fields.ts",
+    "tests/cases/failure_query_find_cause.ts",
+    "tests/cases/failure_query_generic.ts",
+    "tests/cases/failure_query_has_code.ts",
+    "tests/cases/failure_query_chain_limit.ts",
+    "tests/cases/failure_query_has_code_enum.ts",
+    "tests/cases/failure_time_stamp.ts",
+    "docs/cookbook/err-failure-find-cause.ts",
+    "tests/link/failure_find_cause_code_type/main.ts",
+    "tests/link/failure_time_caps/main.ts",
+    "tests/link/failure_context_caps/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: FAILURE_QUERIES,
+    why: "the program names the Error base, `Failure`, `withContext`, `withTime`, `hasCode` or `findCause`, which are new in this release, so the reference refuses it",
+  }))
+    .concat(
+      [
+        ["bench/std-failure.ts", ["std-failure.h", "std-failure.ll"]],
+        ["docs/cookbook/err-error-base.ts", ["err-error-base.h", "err-error-base.ll"]],
+        ["docs/cookbook/err-failure-context.ts", ["err-failure-context.h", "err-failure-context.ll"]],
+        ["tests/cases/error_base_cause_string.ts", ["error_base_cause_string.h", "error_base_cause_string.ll"]],
+        ["tests/cases/error_base_emit_ts.ts", ["error_base_emit_ts.h", "error_base_emit_ts.ll"]],
+        ["tests/cases/error_base_implements.ts", ["error_base_implements.h", "error_base_implements.ll"]],
+        ["tests/cases/error_base_new.ts", ["error_base_new.h", "error_base_new.ll"]],
+        ["tests/cases/error_base_new_cause.ts", ["error_base_new_cause.h", "error_base_new_cause.ll"]],
+        ["tests/cases/error_base_widen.ts", ["error_base_widen.h", "error_base_widen.ll"]],
+        ["tests/cases/error_tag_class.ts", ["error_tag_class.h", "error_tag_class.ll"]],
+        ["tests/cases/error_tag_failure.ts", ["error_tag_failure.h", "error_tag_failure.ll"]],
+        ["tests/cases/error_tag_prefixes.ts", ["error_tag_prefixes.h", "error_tag_prefixes.ll"]],
+        ["tests/cases/failure_core_from_class.ts", ["failure_core_from_class.h", "failure_core_from_class.ll"]],
+        ["tests/cases/failure_core_from_enum.ts", ["failure_core_from_enum.h", "failure_core_from_enum.ll"]],
+        ["tests/cases/failure_core_from_failure.ts", ["failure_core_from_failure.h", "failure_core_from_failure.ll"]],
+        ["tests/cases/failure_core_from_string.ts", ["failure_core_from_string.h", "failure_core_from_string.ll"]],
+        ["tests/cases/failure_core_generic.ts", ["failure_core_generic.h", "failure_core_generic.ll"]],
+        ["tests/cases/failure_core_generic_from.ts", ["failure_core_generic_from.h", "failure_core_generic_from.ll"]],
+        ["tests/cases/failure_core_generic_wrap.ts", ["failure_core_generic_wrap.h", "failure_core_generic_wrap.ll"]],
+        ["tests/cases/failure_core_internal.ts", ["failure_core_internal.h", "failure_core_internal.ll"]],
+        ["tests/cases/failure_core_location.ts", ["failure_core_location.h", "failure_core_location.ll"]],
+        ["tests/cases/failure_core_own_code.ts", ["failure_core_own_code.h", "failure_core_own_code.ll"]],
+        ["tests/cases/failure_core_public.ts", ["failure_core_public.h", "failure_core_public.ll"]],
+        ["tests/cases/failure_core_wrap.ts", ["failure_core_wrap.h", "failure_core_wrap.ll"]],
+        ["tests/cases/res_context_class.ts", ["res_context_class.h", "res_context_class.ll"]],
+        ["tests/cases/res_context_code.ts", ["res_context_code.h", "res_context_code.ll"]],
+        ["tests/cases/res_context_enum.ts", ["res_context_enum.h", "res_context_enum.ll"]],
+        ["tests/cases/res_context_failure.ts", ["res_context_failure.h", "res_context_failure.ll"]],
+        ["tests/cases/res_context_generic_void.ts", ["res_context_generic_void.h", "res_context_generic_void.ll"]],
+        ["tests/cases/res_context_ok.ts", ["res_context_ok.h", "res_context_ok.ll"]],
+        ["tests/cases/res_context_string.ts", ["res_context_string.h", "res_context_string.ll"]],
+        ["tests/link/error_cross_module/main.ts", ["db.ll", "main.h", "main.ll"]],
+      ].flatMap(([program, files]) =>
+        files.map((file) => ({
+          program,
+          file,
+          changelog: FAILURE_QUERIES,
+          why: file.endsWith(".h")
+            ? "the header lays out `Failure<C>` with its two new fields, the code's text and its code type, and declares the `Failure<string>` struct, so every error struct's lines after them move"
+            : "an error class's `name` is now its class tag, a linkonce_odr `@.errname.<Class>` constant in place of a private string, and `Failure<C>` gains two `i8*` fields, the code's text and its code type, so the strings renumber and the struct and its field indices move",
+        }))
+      )
+    )
+    .concat(
+      ["tests/link/error_tag_assign/main.ts", "tests/link/error_tag_generic/main.ts", "tests/link/error_tag_init/main.ts"].map(
+        (program) => ({
+          program,
+          file: "exit",
+          changelog: FAILURE_QUERIES,
+          why: "an error class's `name` is now its class tag, initialised where it is declared to the class's own name and assigned nowhere else, and only `Failure<C>` may be a generic error class, so the candidate refuses what the reference compiled",
+        })
+      )
+    )
+
+/** The changelog words of entropy-result's builtin-result stage, a `crypto.getRandomValues` that answers a `Result`. */
+const ENTROPY_RESULT = "getRandomValues returns a Result instead of exiting"
+const entropyResult = () =>
+  [
+    "tests/cases/os_random.ts",
+    "tests/cases/os_random_limit.ts",
+    "tests/cases/panics_io_exit.ts",
+    "docs/cookbook/builtin-host-entropy-result.ts",
+    "docs/cookbook/builtin-host-facts.ts",
+    "bench/httparena/main.ts",
+    "bench/postgres/main.ts",
+    "tests/link/deny_panics_entropy/main.ts",
+    "tests/link/httparena_entry/main.ts",
+    "tests/link/net_tls_ticket/main.ts",
+    "tests/link/net_tls_ticket_f64/main.ts",
+    "tests/link/tfb_entry/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: ENTROPY_RESULT,
+    why: "the program reads the Result crypto.getRandomValues now answers, which the reference refuses because its getRandomValues returns void and is a statement only",
+  }))
+
+/** The changelog words of fallible-builtins' file stage: the file builtins answer a `Result` where they exited. */
+const FILE_BUILTINS_RESULT = "make readFileSync, writeFileSync and appendFileSync return a Result"
+const fileBuiltinsResult = () =>
+  [
+    "bench/cursor.ts",
+    "docs/cookbook/builtin-capabilities.ts",
+    "docs/cookbook/builtin-files.ts",
+    "docs/cookbook/builtin-nish-modules.ts",
+    "docs/cookbook/sandbox.ts",
+    "tests/cases/caps_fs_read.ts",
+    "tests/cases/caps_fs_write.ts",
+    "tests/cases/caps_generic.ts",
+    "tests/cases/cg_sec_exiting_runtime.ts",
+    "tests/cases/cg_sec_readdir_pass.ts",
+    "tests/cases/cg_sec_readdir_return.ts",
+    "tests/cases/io_create_exclusive.ts",
+    "tests/cases/io_files.ts",
+    "tests/cases/io_mkdir.ts",
+    "tests/cases/io_nish_import.ts",
+    "tests/cases/io_nish_import_global.ts",
+    "tests/cases/io_nish_rename.ts",
+    "tests/cases/io_readdir.ts",
+    "tests/cases/io_readdir_null.ts",
+    "tests/cases/io_rename.ts",
+    "tests/cases/io_streams.ts",
+    "tests/cases/io_unlink.ts",
+    "tests/cases/io_write_bytes.ts",
+    "tests/cases/io_write_file_mode.ts",
+    "tests/cases/mem_readdir_scope.ts",
+    "tests/cases/mem_return_array_readdir.ts",
+    "tests/cases/net_unix_fds.ts",
+    "tests/cases/net_unix_paths.ts",
+    "tests/cases/owner_checks.ts",
+    "tests/differential/corpus/io_missing_file.ts",
+    "tests/differential/corpus/io_roundtrip.ts",
+    "tests/link/break_settings/main.ts",
+    "tests/link/caps_dep_arg_granted/main.ts",
+    "tests/link/caps_package/main.ts",
+    "tests/link/crypto_pki_roots/main.ts",
+    "tests/link/net_fetch_async_https/main.ts",
+    "tests/link/net_fetch_async_https_flat/main.ts",
+    "tests/link/rt_sec_read_cap/main.ts",
+    "tests/link/sandbox_dep_exec_once_to/main.ts",
+    "tests/link/sandbox_dep_fs_scoped/main.ts",
+    "tests/link/sandbox_dep_fs_write_scoped/main.ts",
+    "tests/link/std_json_typed/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: FILE_BUILTINS_RESULT,
+    why: "the program reads the Result readFileSync, writeFileSync or appendFileSync now answers, which the reference refuses because its readFileSync answers a string and its writers return void and are statements only",
+  }))
+
+/** The changelog words of WP64 S2, the global `Temporal` bound to `nish/temporal`. */
+const TEMPORAL_GLOBAL = "the global Temporal bound to nish/temporal"
+/** The changelog words of WP64 S5, the year-month and month-day classes. */
+const TEMPORAL_YEAR_MONTH = "PlainYearMonth, PlainMonthDay and toLocaleString as toString"
+const temporalGlobal = () =>
+  [
+    "docs/cookbook/builtin-temporal.ts",
+    "tests/differential/corpus/temporal_global.ts",
+    "tests/link/temporal_global/main.ts",
+    "tests/link/temporal_global_shadow/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: TEMPORAL_GLOBAL,
+    why: "the program names Temporal.PlainDate as a type and calls the global Temporal, which the reference refuses because its Temporal is no binding and a dotted type must be an enum member",
+  }))
+
+/** The changelog words of std-panics-downstream S4, a decompress that answers a bad window. */
+const DEFLATE_WINDOW = "deflateDecompress answers DEFLATE_ERR_WINDOW for a window outside its array"
+/** The changelog words of std-panics-downstream S4, a compress that answers a bad level or window. */
+const DEFLATE_LEVEL = "deflateCompress answers DEFLATE_ERR_LEVEL and DEFLATE_ERR_WINDOW instead of panicking"
+/** The changelog words of std-panics-downstream S4, checksums that answer a bad window. */
+const CHECKSUM_WINDOW = "adler32 and crc32 answer -1 for a window outside their array"
+const deflateWindow = () => [
+  {
+    program: "tests/link/compress_decompress_window/main.ts",
+    file: "exit",
+    changelog: DEFLATE_WINDOW,
+    why: "the program calls deflateDecompress under the default no-panic rule, which the candidate compiles because Inflater.decompress answers DEFLATE_ERR_WINDOW, and the reference refuses",
+  },
+  {
+    program: "tests/link/compress_compress_window/main.ts",
+    file: "exit",
+    changelog: DEFLATE_LEVEL,
+    why: "the program calls deflateCompress under the default no-panic rule, which the candidate compiles because deflateCompress checks the level and windows before it builds a Deflater, and the reference refuses",
+  },
+  ...[
+    "tests/link/std_compress/main.ts",
+    "tests/link/std_compress_adler_paths/main.ts",
+    "tests/link/std_compress_crc_paths/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: CHECKSUM_WINDOW,
+    why: "the program compares adler32's or crc32's result with an i64, which the candidate's i64 return allows and the reference, whose checksums return u32, refuses",
+  })),
+  {
+    program: "tests/link/compress_checksum_window/main.ts",
+    file: "main.ll",
+    changelog: CHECKSUM_WINDOW,
+    why: "a test program new in this change, printing adler32 and crc32 on bad windows; the reference declares both as returning i32 (a u32), the candidate as returning i64, so the calls and the prints of their results differ",
+  },
+]
+/** The changelog words of std panics downstream S1, two std panics that become caller contracts. */
+const S1_CONTRACTS = "copyBytes and toFixed are caller contracts"
+const s1Contracts = () => [
+  ...[
+    ["bench/std-json-value-parse.ts", "bytes.ll"],
+    ["bench/std-json-value-read.ts", "bytes.ll"],
+    ["bench/std-json-value-reuse.ts", "bytes.ll"],
+    ["bench/std-yaml-json-load.ts", "bytes.ll"],
+    ["tests/link/net_handler_dead_loop/main.ts", "bytes.ll"],
+    ["tests/link/net_http1_server_checked/main.ts", "bytes.ll"],
+    ["tests/link/std_bytes_window_proved/main.ts", "bytes.ll"],
+    ["tests/link/net_http_server_ws/main.ts", "std_bytes.ll"],
+    ["tests/link/net_tls_rsa_server/main.ts", "std_bytes.ll"],
+    ["tests/link/net_http3_server_ctor_timeout/main.ts", "bytes.ll"],
+    ["tests/link/net_http3_server_listen_wide/main.ts", "std_bytes.ll"],
+    ["tests/link/std_bytes_copy_negative_count/main.ts", "bytes.ll"],
+    ["tests/link/std_bytes_copy_negative_at/main.ts", "bytes.ll"],
+    ["tests/link/std_bytes_copy_negative_from/main.ts", "bytes.ll"],
+    ["tests/link/std_bytes_copy_past_dst/main.ts", "bytes.ll"],
+    ["tests/link/json_s3_no_panic/main.ts", "bytes.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: S1_CONTRACTS,
+    why: "std/bytes.ts's copyBytes opens with a caller-contract range test and calls the extracted copyBytesWalk, in place of calling tryCopyBytes, so the module that writes nish/bytes gains a function and renumbers its values",
+  })),
+  ...["tests/link/std_bytes_copy_proved/main.ts", "tests/link/std_text_to_fixed_proved/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: S1_CONTRACTS,
+    why: "the program calls copyBytes or toFixed under --deny-panics with a range or count it proves, which the candidate's caller contract accepts and the reference refuses as a panic",
+  })),
+]
+/** The changelog words of std panics downstream S1b, a caller contract held call by call. */
+const S1B_HELD = "a caller contract at each proven call"
+const s1bHeld = () => [
+  {
+    program: "tests/link/std_bytes_copy_held_gzip/main.ts",
+    file: "exit",
+    changelog: S1B_HELD,
+    why: "the program proves its copyBytes range and imports nish/compress/gzip, whose own copyBytes calls nothing proves; the candidate holds the contract per call and compiles it, and the reference, whose one unproven call takes the contract from every caller, refuses it",
+  },
+]
+/** The changelog words of entropy-result's TLS, x509, DNS and fetch stage, whose callers answer a failed draw. */
+const ROUTES_TLS_CLIENTS = "a failure route for a failed entropy draw"
+const routesTlsClients = () =>
+  ["tests/link/net_http_direct_strict/main.ts", "tests/link/net_quic_reset_token_window/main.ts"]
+    .map((program) => ({
+      program,
+      file: "tls.ll",
+      changelog: ROUTES_TLS_CLIENTS,
+      why: "TlsRecordServer.issue draws its ticket age-add with crypto.tryGetRandomValues before it seals and answers false when the draw fails, so tls.ll declares nish_random_try_fill in place of nish_random_fill and gains the branch",
+    }))
+    .concat({
+      program: "tests/link/httparena_entry/main.ts",
+      file: "std_net_tls.ll",
+      changelog: ROUTES_TLS_CLIENTS,
+      why: "the HttpArena link test reaches std/net/tls through its TLS client, so its std_net_tls.ll takes the same TlsRecordServer.issue change: nish_random_try_fill in place of nish_random_fill, and the branch",
+    })
+    .concat(
+      ["tests/link/std_dns/main.ts", "tests/link/std_dns_caps/main.ts", "tests/link/std_dns_soak/main.ts"].map(
+        (program) => ({
+          program,
+          file: "main.h",
+          changelog: ROUTES_TLS_CLIENTS,
+          why: "DnsClient gains the `idDrawn` flag that records whether its query id draw succeeded, so the header laying it out has one more field and renumbers the ones after it",
+        })
+      )
+    )
+/** The changelog words of examples-strict S8b, whose Http3Server counts the Initials a failed entropy draw drops. */
+const S8B_ENTROPY = "draw HTTP/3 and WebTransport entropy with crypto.tryGetRandomValues"
+const s8bEntropy = () =>
+  ["tests/link/net_http_server_ws/main.ts", "tests/link/net_tls_rsa_server/main.ts"].map((program) => ({
+    program,
+    file: "main.h",
+    changelog: S8B_ENTROPY,
+    why: "Http3Server gains the `starved` counter of Initials dropped while the entropy source fails, so the header laying it out has one more field and renumbers the ones after it",
+  })).concat(
+    [
+      "gzip.ll",
+      "hkdf.ll",
+      "hmac.ll",
+      "hpack.ll",
+      "http-compress.ll",
+      "http3.ll",
+      "main.h",
+      "main.ll",
+      "peer.ll",
+      "zlib.ll",
+    ].map((file) => ({
+      program: "tests/link/net_http3_server_ctor_timeout/main.ts",
+      file,
+      changelog: S8B_ENTROPY,
+      why: "a test program new in this change, pinning the Http3Server constructor's timeout guard; the reference builds it against its own std/, so each file differs as the same file of net_http3_server_bad_idle_timeout, which imports the same modules, does",
+    })),
+    [
+      "gzip.ll",
+      "handler.ll",
+      "hkdf.ll",
+      "hmac.ll",
+      "hpack.ll",
+      "http-compress.ll",
+      "http3.ll",
+      "main.h",
+      "main.ll",
+      "peer.ll",
+      "taken.ll",
+      "zlib.ll",
+    ].map((file) => ({
+      program: "tests/link/net_http3_server_listen_wide/main.ts",
+      file,
+      changelog: S8B_ENTROPY,
+      why: "a test program new in this change, pinning that HttpServer.listenHttp3 opens its listener with openHttp3Server; the reference builds it against its own std/, so each file differs as the same file of net_http_server_h3_slots, which imports the same modules, does",
+    }))
+  )
+
+/** The changelog words of std panics downstream S0, `misuse` from `nish:panic`. */
+const MISUSE_PANIC = "an intentional panic the default rule allows"
+const misusePanic = () =>
+  ["tests/cases/misuse_panic.ts", "docs/cookbook/panic-misuse.ts", "tests/link/misuse_allowed/main.ts"].map(
+    (program) => ({
+      program,
+      file: "exit",
+      changelog: MISUSE_PANIC,
+      why: "the program imports `misuse` from `nish:panic`, which is new in this release, so the candidate compiles it and the reference refuses the import as an unknown builtin module",
+    }),
+  ).concat({
+    program: "tests/link/misuse_contract/main.ts",
+    file: "exit",
+    changelog: MISUSE_PANIC,
+    why: "the case compiles with `--deny-misuse` and imports `misuse` from `nish:panic`, both new in this release, so the candidate compiles it and the reference refuses the unknown flag",
+  })
+
+/** The changelog words of WP80 S11, gzip's window code. */
+const GZIP_WINDOW = "gzip answers GZIP_ERR_WINDOW for a window outside its array"
+const gzipWindow = () => [
+  {
+    program: "tests/link/std_gzip_window_codes/main.ts",
+    file: "exit",
+    changelog: GZIP_WINDOW,
+    why: "a test program new in this change, pinning that every gzip window outside its array answers GZIP_ERR_WINDOW; it imports that code, which the reference's std/compress/gzip.ts does not export, so the reference refuses it",
+  },
+]
+
+/** The changelog words of the std-panics-downstream S2 stage, the cli-args misuse sites. */
+const CLI_ARGS_MISUSE = "cli-args declarations and reads"
+const cliArgsMisuse = () => [
+  {
+    program: "tests/link/cli_args_misuse_denied/main.ts",
+    file: "exit",
+    changelog: CLI_ARGS_MISUSE,
+    why: "the case is new with this change and compiles with `--deny-misuse`, which the seed does not know, so the reference refuses the unknown flag",
+  },
+]
+
+/** The changelog words of std-panics-downstream S7: cli-args answers its declaration and read mistakes and the streaming deflate calls answer DEFLATE_ERR_WINDOW where they panicked. The change's commit subject carries these words verbatim. */
+const S7_PANIC_REVIEW = "cli-args and deflate answer a Result where they panicked"
+const s7PanicReview = () => [
+  ...[
+    ["cli_args_mistake_sites", "NO_HANDLE"],
+    ["cli_args_misuse_argument_handle", "NO_HANDLE"],
+    ["cli_args_misuse_flag_handle", "NO_HANDLE"],
+    ["cli_args_misuse_spec", "NO_HANDLE"],
+    ["std_cli_args_misuse", "Cli.declarationError"],
+    ["std_cli_args_misuse_default", "Cli.declarationError"],
+    ["std_cli_args_misuse_negatable", "Cli.declarationError"],
+    ["std_cli_args_misuse_negation", "Cli.declarationError"],
+    ["std_cli_args_misuse_required", "Cli.declarationError"],
+  ].map(([name, what]) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: S7_PANIC_REVIEW,
+    why: `the case reads \`${what}\` from nish/cli-args, which this change adds, so the seed's standard library has no such export and refuses it`,
+  })),
+  {
+    program: "tests/link/compress_stream_window/main.ts",
+    file: "exit",
+    changelog: S7_PANIC_REVIEW,
+    why: "the case imports DEFLATE_ERR_WINDOW from nish/compress/deflate, which this change exports, so the seed's standard library refuses it",
+  },
+  ...["cli-args.ll", "main.ll", "main.h"].map((file) => ({
+    program: "tests/link/std_cli_args_try/main.ts",
+    file,
+    changelog: S7_PANIC_REVIEW,
+    why: "std/cli-args.ts keeps its first declaration mistake and answers NO_HANDLE, PARSE_ERROR or an unset read where it panicked, so the `Cli` layout, the module's functions and the program's calls into them differ",
+  })),
+  {
+    program: "examples/api-cli/main.ts",
+    file: "main.h",
+    changelog: S7_PANIC_REVIEW,
+    why: "std/cli-args.ts's `Cli` gains the field that keeps its first declaration mistake, so the struct the header declares differs",
+  },
+]
+
+/** The changelog words of WP89 S3b, a module that exports its C bindings. */
+const EXPORTED_BINDINGS = "a module exports its C bindings"
+const exportedBindings = () =>
+  ["export_declare_handle", "export_declare_header"].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: EXPORTED_BINDINGS,
+    why: "the program imports an opaque `declare class` and the `declare function`s that take it from another module, which the candidate compiles and the reference refuses, because it lets no binding be exported",
+  }))
+
+/** The changelog words of WP89 S5a, a class that owns its native handles. */
+const OWNED_HANDLES = "a std class owns its native handles"
+const ownedHandles = () =>
+  [
+    "tests/cases/ffi_handle_host.ts",
+    "tests/cases/ffi_handle_owned.ts",
+    "tests/link/ffi_handle_owned/main.ts",
+    "docs/cookbook/decl-ffi-handle-owned.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: OWNED_HANDLES,
+    why: "the program declares a class that owns a native object and closes it with `[Symbol.dispose]` and `using`, which the candidate compiles and the reference refuses, because it lets only nish/threads' scope and lock and the builtin arena be disposed",
+  }))
+
+/** The changelog words of WP89 S5b, a handle class that opens a child from its parent's pointer. */
+const LENT_HANDLES = "a handle class opens a child from its parent's pointer"
+const lentHandles = () =>
+  ["tests/cases/ffi_handle_lent.ts", "tests/link/ffi_handle_lent/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: LENT_HANDLES,
+    why: "the program declares a handle class whose constructor opens a native object from the pointer of a handle lent to it, which the candidate compiles and the reference refuses, because its handle walk reads a native field only as `this.f` in a method, not in a constructor or through a lent handle",
+  }))
+
+/** The changelog words of WP89 S5, std/gpu's handle classes over the gfx shim. */
+const GPU_CORE = "std/gpu draws through handle classes"
+const gpuCore = () => [
+  ...["examples/gfx/triangle.ts", "tests/gfx/errors.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: GPU_CORE,
+    why: "the program imports nish/gpu/context and the other std/gpu modules this stage adds, so the reference's standard library has no such module and refuses it",
+  })),
+  {
+    program: "examples/gfx/clear.ts",
+    file: "sys.ll",
+    changelog: GPU_CORE,
+    why: "std/gpu/sys.ts gains the shim's texture, sampler, bind group, index buffer and device-lost bindings, so the module's declared structs and functions move",
+  },
+]
+
+/** The changelog words of #2625, nish/gfx's dynamic resolution and frame benches. */
+const GFX_FRAME_BENCHES = "nish/gfx dynamic resolution, present modes and frame benches"
+const gfxFrameBenches = () =>
+  ["bench/gfx-idle/main.ts", "bench/gfx-sprites/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: GFX_FRAME_BENCHES,
+    why: "the bench imports nish/gfx, which the reference's standard library does not have, so the reference refuses it; a default run hides this behind the sidecar build both compilers refuse",
   }))
 
 /** The changelog words of WP89 S6, a module file chosen by target. */
@@ -1614,6 +2321,9 @@ const s1PanicFree = byFinding(S1_PANIC_FREE)
 /** The changelog words of WP87 S2, which makes std's math, base64, random, regex, release, sqlite, testing and text modules panic-free. */
 const S2_REST_PANIC_FREE = "the remaining std modules panic-free"
 const s2RestPanicFree = byFinding(S2_REST_PANIC_FREE)
+/** The changelog words of WP86 S1, which makes std's JSON helpers, yaml-lines, yaml-write and yaml-json panic-free. */
+const WP86_S1_PANIC_FREE = "the JSON helpers and the YAML loader and writer panic-free"
+const wp86S1PanicFree = byFinding(WP86_S1_PANIC_FREE)
 /** WP87 S2's programs whose only move is testing.ll: `Suite` stops its tallies at the largest `i32` through `testingCount`. */
 const S2_REST_TESTING = [
   "bench/quic-goodput.ts",
@@ -1686,6 +2396,7 @@ const S2_REST_TESTING = [
   "tests/link/crypto_x509_f64/main.ts",
   "tests/link/crypto_x509_malformed/main.ts",
   "tests/link/crypto_x509_random/main.ts",
+  "tests/link/httparena_entry/main.ts",
   "tests/link/json_merge_patch/main.ts",
   "tests/link/json_presence/main.ts",
   "tests/link/net_buffer_pool/main.ts",
@@ -1867,6 +2578,7 @@ const S2_REST_TESTING = [
   "tests/link/net_webtransport_bad_streams_high/main.ts",
   "tests/link/net_webtransport_close_window/main.ts",
   "tests/link/net_webtransport_datagram_window/main.ts",
+  "tests/link/net_webtransport_write_window/main.ts",
   "tests/link/net_webtransport_f64/main.ts",
   "tests/link/net_webtransport_stream_window/main.ts",
   "tests/link/net_webtransport_whole_window/main.ts",
@@ -1909,6 +2621,7 @@ const S2_REST_TESTING = [
   "tests/link/std_postgres_replay/main.ts",
   "tests/link/std_postgres_unix_target/main.ts",
   "tests/link/std_raster/main.ts",
+  "tests/link/std_raster_trail_head/main.ts",
   "tests/link/std_scram/main.ts",
   "tests/link/std_term_events/main.ts",
   "tests/link/std_term_probe/main.ts",
@@ -1991,8 +2704,18 @@ const COMPRESS_PANIC_FREE = "make checksum, zlib and gzip panic-free"
 const TERM_TS_PANIC_FREE = "std/term.ts panic-free"
 /** The changelog words of WP87 S1: std/temporal.ts proves or drops its panic sites and gains Result forms. */
 const TEMPORAL_PANIC_FREE = "std/temporal.ts panic-free"
+/** The changelog words of WP86 S2: std/yaml.ts proves its indexes and arithmetic, and parseYaml builds under the no-panic default. */
+const YAML_PANIC_FREE = "make std/yaml.ts panic-free"
 /** The changelog words of WP85 S2: std's term-pixels, term-io, term-rate and term-probe modules prove or drop their panic sites. */
 const TERM_PANIC_FREE = "term-pixels, term-io, term-rate and term-probe panic-free"
+/** The changelog words of examples-strict S4b: Framebuffer's Result-returning factory and resize. */
+const TERM_TRY_FRAMEBUFFER = "add tryFramebuffer and Framebuffer.tryResize"
+/** The changelog words of examples-strict S7b (http-get-json's crypto and TLS sites). */
+const CRYPTO_TLS_SITES = "http-get-json's crypto and TLS sites"
+/** The changelog words of KDF S1: SHA-512/384 and HMAC answer `false` where they panicked. */
+const SHA512_HMAC_ANSWERS = "SHA-512/384 and HMAC answer false where they panicked"
+/** The changelog words of KDF S2: HKDF takes an `HkdfHash` and answers `false` or `null` where it panicked. */
+const HKDF_ANSWERS = "HKDF takes an enum hash and answers false or null where it panicked"
 /** The changelog words of the panic prover's named constants, masks, charCodeAt and down-counting loops. */
 const PROVER_READS = "named constants, masks, charCodeAt and down-counting loops in the panic prover"
 const proverReads = byFinding(PROVER_READS)
@@ -2011,6 +2734,7 @@ const PROVER_READS_FILES = {
   "bench/http-app-carrier.ts": ["chacha20poly1305.ll", "gzip.ll"],
   "bench/http1-request/main.ts": ["chacha20poly1305.ll", "gzip.ll"],
   "bench/http1-server.ts": ["chacha20poly1305.ll", "gzip.ll"],
+  "bench/httparena/main.ts": ["chacha20poly1305.ll"],
   "bench/lexer.ts": ["src_lexer.ll"],
   "bench/map-keys/main.ts": ["main.ll"],
   "bench/map-presize.ts": ["map-presize.ll"],
@@ -9233,6 +9957,7 @@ const PROVER_READS_FILES = {
   "tests/link/crypto_x509/main.ts": ["chacha20poly1305.ll"],
   "tests/link/crypto_x509_random/main.ts": ["x509-random.ll"],
   "tests/link/enum_export_uses/main.ts": ["main.ll"],
+  "tests/link/httparena_entry/main.ts": ["chacha20poly1305.ll"],
   "tests/link/map_extras_two_modules/main.ts": ["main.ll", "words.ll"],
   "tests/link/map_extras_user_names/main.ts": ["main.ll"],
   "tests/link/map_own_class/main.ts": ["unique.ll"],
@@ -10409,6 +11134,14 @@ const PROVER_READS_FILES = {
     "qpack.ll",
     "quic-conn-cid.ll",
   ],
+  "tests/link/net_webtransport_write_window/main.ts": [
+    "chacha20poly1305.ll",
+    "gzip.ll",
+    "http3-frame.ll",
+    "keys.ll",
+    "qpack.ll",
+    "quic-conn-cid.ll",
+  ],
   "tests/link/net_webtransport_f64/main.ts": [
     "chacha20poly1305.ll",
     "gzip.ll",
@@ -10577,6 +11310,65 @@ const serverTrailersDeclared = () =>
     why: "the program calls HttpServer.trailers, which the seed's std/net does not have, so only the candidate compiles it",
   }))
 
+/** The changelog words of WP39 G7, which serves HTTP/1.1 over TLS on nish/net/http-server. */
+const SERVER_H1_TLS = "HTTP/1.1 over TLS on the nish/net/http-server façade"
+/** WP39 G7's programs call `HttpServer.listenHttp1Tls`, which the seed's std/net does not have. */
+const serverH1TlsDeclared = () =>
+  ["", "_slots", "_twice", "_wait"].map((name) => ({
+    program: `tests/link/net_http_server_h1_tls${name}/main.ts`,
+    file: "exit",
+    changelog: SERVER_H1_TLS,
+    why: "the program calls HttpServer.listenHttp1Tls, which the seed's std/net does not have, so only the candidate compiles it",
+  }))
+
+/** The changelog words of WP39 G7, which takes an h2c peer by its preface on nish/net/http-server's HTTP/1.1 listener. */
+const SERVER_H2C_PREFACE = "an h2c peer by its preface on an opted-in HTTP/1.1 listener"
+/** WP39 G7's preface programs call `listenHttp1` with an `Http2Config` or `Http1Server.release`, which the seed's std/net does not have. */
+const serverH2cPrefaceDeclared = () =>
+  ["default_refused", "preface", "preface_drain", "preface_ended", "preface_full", "preface_h1"]
+    .concat(["preface_late", "preface_partial", "preface_pri", "preface_release", "preface_silent"])
+    .map((name) => ({
+      program: `tests/link/net_http_server_h2c_${name}/main.ts`,
+      file: "exit",
+      changelog: SERVER_H2C_PREFACE,
+      why: "the program calls HttpServer.listenHttp1 with a fourth argument or Http1Server.release, which the seed's std/net does not have, so only the candidate compiles it",
+    }))
+    .concat(
+      ["server.ll", "server.h", "handler.ll"].map((file) => ({
+        program: "bench/http-server-ring/server.ts",
+        file,
+        changelog: SERVER_H2C_PREFACE,
+        why: "HttpServerH1Slot gains the sniff's head, count and timestamp and is laid out widest first and Http1Server gains release, so the modules that lay out or declare the façade's HTTP/1.1 slots move",
+      }))
+    )
+    .concat(
+      [
+        ["", ["client.ll", "handler.ll", "main.h", "main.ll", "rig.ll"]],
+        ["_slots", ["handler.ll", "main.h", "main.ll", "taken.ll"]],
+        ["_twice", ["handler.ll", "main.h", "main.ll", "taken.ll"]],
+        ["_wait", ["handler.ll", "main.h", "main.ll", "taken.ll"]],
+      ].flatMap(([name, files]) =>
+        files.map((file) => ({
+          program: `tests/link/net_http_server_h1_tls${name}/main.ts`,
+          file,
+          changelog: SERVER_H2C_PREFACE,
+          why: "HttpServerH1Slot gains the sniff's head, count and timestamp and Http1Server gains release, so the modules that lay out or declare the façade's HTTP/1.1 slots move",
+        }))
+      )
+    )
+
+/** The changelog words of WP39 G7, which takes WebSockets on nish/net/http-server's HTTP/1.1 listeners. */
+const SERVER_WEBSOCKET = "WebSocket on the nish/net/http-server façade's HTTP/1.1 listener"
+/** WP39 G7's WebSocket program reads `HttpServerRequest.socket`, which the seed's std/net does not have. */
+const serverWebSocketDeclared = () => [
+  {
+    program: "tests/link/net_http_server_ws/main.ts",
+    file: "exit",
+    changelog: SERVER_WEBSOCKET,
+    why: "the program reads HttpServerRequest.socket and calls HttpServer.acceptWebSocket, which the seed's std/net does not have, so only the candidate compiles it",
+  },
+]
+
 /** The changelog words of WP82 S6, which proves or removes the HTTP/3 stack's panic sites. */
 const HTTP3_PANIC_FREE = "Make the std/net HTTP/3 stack panic-free"
 const http3PanicFree = (why, filesByProgram) =>
@@ -10627,6 +11419,8 @@ const wirePanicFreeDeclared = () => [
 // DECLARED: each names the program and the file this change moves, listed
 // from a nish-cmp run against the 0.44.0 seed with those files undeclared.
 const HASH_MAC_KDF = "hashes, MACs and key derivation"
+/** WP91 S3's release-note words: the squash subject carries them verbatim. */
+const WP91_S3 = "json, text, temporal, sqlite and sync"
 /** Why each module of WP83 S1 writes different IR. */
 const HASH_MAC_KDF_WHY = Object.fromEntries([
   ...["base64url", "hkdf", "hmac", "scram", "sha1", "sha256", "sha512"].map((name) => [
@@ -10972,6 +11766,7 @@ const HASH_MAC_KDF_CT_PROGRAMS = [
   "tests/link/net_webtransport_bad_streams_high/main.ts",
   "tests/link/net_webtransport_close_window/main.ts",
   "tests/link/net_webtransport_datagram_window/main.ts",
+  "tests/link/net_webtransport_write_window/main.ts",
   "tests/link/net_webtransport_f64/main.ts",
   "tests/link/net_webtransport_stream_window/main.ts",
   "tests/link/net_webtransport_whole_window/main.ts",
@@ -11229,6 +12024,7 @@ const HASH_MAC_KDF_MOVES = [
       "tests/link/net_webtransport_bad_streams_high/main.ts",
       "tests/link/net_webtransport_close_window/main.ts",
       "tests/link/net_webtransport_datagram_window/main.ts",
+      "tests/link/net_webtransport_write_window/main.ts",
       "tests/link/net_webtransport_f64/main.ts",
       "tests/link/net_webtransport_stream_window/main.ts",
       "tests/link/net_webtransport_whole_window/main.ts",
@@ -11680,7 +12476,2665 @@ const cursorReadRow = (why, filesByProgram) =>
     files.map((file) => ({ program, file, changelog: CURSOR_READ_ROW, why }))
   )
 
+/** The changelog words of the sqlite-step-rowid S1 stage, which adds `Cursor.nextRowid` and `Cursor.previousRowid`. */
+const CURSOR_STEP_ROWID = "Cursor.nextRowid and previousRowid — step and read the rowid in one call"
+/**
+ * The mains that reach nish/sqlite's Cursor move when it gains nextRowid,
+ * previousRowid and the step-status read behind them. Compared only under
+ * `--no-sidecars`, where the wasm sidecar no longer hides them.
+ */
+const cursorStepRowid = (why, filesByProgram) =>
+  Object.entries(filesByProgram).flatMap(([program, files]) =>
+    files.map((file) => ({ program, file, changelog: CURSOR_STEP_ROWID, why }))
+  )
+
+/** The changelog words of openDatabase's `vfs` argument (std/sqlite.ts). */
+const OPEN_DATABASE_VFS = "openDatabase takes a vfs option"
+/**
+ * The programs that open a database move when openDatabase gains its `vfs`
+ * parameter: each call passes the default `""`, and sqlite.ll gains the
+ * argument's NUL check and its message. Compared only under `--no-sidecars`,
+ * where the wasm sidecar no longer hides them.
+ */
+const openDatabaseVfs = (why, filesByProgram) =>
+  Object.entries(filesByProgram).flatMap(([program, files]) =>
+    files.map((file) => ({ program, file, changelog: OPEN_DATABASE_VFS, why }))
+  )
+
+/** The release-note words of `jsonPutString` (std/json.ts). */
+const JSON_PUT_STRING = "jsonPutString"
+/** The release-note words of `Http1Server.tick` (std/net/http1-server.ts). */
+const HTTP1_TICK = "Http1Server.tick"
+/** The changelog words of WP80 S6: std/threads.ts gains checked atomic array twins, std/json-typed.ts and std/net/websocket.ts prove their windows, and the histogram-atomic example drops `--allow-panics`. The change's commit subject carries these words verbatim, which is how the changelog check finds them. */
+const WP80_EXAMPLES_FREED = "histogram-atomic example without --allow-panics"
+/** The changelog words of #2457: `Http3Connection.readHeader` answers H3_INVALID for a header block outside its window, so the method writes its connection. The change's commit subject carries these words verbatim. */
+const WEBTRANSPORT_H3_INVALID = "WebTransport H3_INVALID guard"
+/** The changelog words of WP91 S1, which spells the cast wraps in std/compress, src/ and examples/. */
+const WP91_S1 = "compress, src/ and examples, and one check for every file"
+const wp91s1 = byFinding(WP91_S1)
+/** The changelog words of WP90 S1, the multipart/form-data reader. */
+const MULTIPART_BODIES = "multipart/form-data bodies"
+/** The changelog words of examples-strict S2 (#2296): a caller's proof discharges a std callee's leading contract guard. */
+const CALLER_CONTRACT = "a caller's proof discharges a std callee's contract panic"
+
+/** The release-note words of WP80 S10, window contracts forwarded from free functions, arrow consts and literal counts. */
+const WINDOW_FORWARD = "window contracts forward from free functions, arrow consts and literal lengths"
+/** The changelog words of WP80 S7: std/bytes.ts's fixed-width getters and setters check their window through the `bytesWindow` guard, so a caller that tests its window discharges the check. The change's commit subject carries these words verbatim. */
+const WP80_BYTES_WINDOW = "byte getters check their window"
+const S7_HTTP_APP = "http-app builds without --allow-panics"
+
+/** The changelog words of std-panics-downstream S5: Sha256.update's refusals answer false and base64Encode answers null for an over-long array. The change's commit subject carries these words verbatim. */
+const S5_CRYPTO_BASE64 = "Sha256.update and base64Encode stop panicking"
+
+/** The changelog words of examples-strict S8c: the std/net QUIC and HTTP/3 modules and std/crypto/p256.ts that relay reaches answer or prove where they panicked. The change's commit subject carries these words verbatim. */
+const S8C_RELAY_STD = "relay's QUIC, HTTP/3 and P-256 std sites stop panicking"
+
+/** The changelog words of WP80 S9: the std/net HTTP answer methods, router and codec windows answer codes or refuse at build time. The change's commit subject carries these words verbatim. */
+const S9_HTTP_PANICS = "http panics become Results"
+
+/** WP80 S12's release-note words, lower-case after the first word so they match the capitalised subject. */
+const S12_ROUTE_HANDLES = "route handles"
+/** The changelog words of WP80 S13 (#2551), which seals RouteHandle's constructor and takes the strict case's request. */
+const S13_SEALED_ROUTES = "an unforgeable RouteHandle"
+
+/** WP80 S14's release-note words: an object literal no longer builds a RouteHandle. The change's commit subject carries these words verbatim. */
+const S14_HANDLE_LITERAL = "object literal standing in for a RouteHandle"
+
+/**
+ * WP80 S14's moves. They are spread first into `DECLARED`, because the first
+ * matching entry names a difference and the WP49 stage 6 entries also match
+ * the two router tests' exit.
+ */
+const S14_DECLARED = [
+  {
+    program: "tests/link/net_router_handle_literal/main.ts",
+    file: "exit",
+    changelog: S14_HANDLE_LITERAL,
+    why: "a negative test new with this change: RouteHandle gains a method, added, so an object literal shaped like a handle is refused at build time in every position, where the reference's RouteHandle has no methods and the literal builds a handle the router answers for",
+  },
+  ...["tests/link/net_router/main.ts", "tests/link/net_router_f64/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: S14_HANDLE_LITERAL,
+    why: "the router tests call RouteHandle.added, which the reference's RouteHandle does not have, so the reference refuses what the candidate compiles",
+  })),
+]
+
+/** WP88 S3's release-note words, lower-case as in its subject. */
+const S3_WINDOW_ANSWERS = "window guards answer a code"
+
+/** WP80 S13's release-note words, from its squash subject, which 0.52.0 shipped before it and so left in the pending notes. */
+const S13_ROUTE_SEAL = "an unforgeable RouteHandle"
+
+/**
+ * examples-strict S8c's IR moves, one entry a module the change edits: each
+ * names the module's own file, so it covers that module in every program that
+ * links it and nothing else those programs write.
+ */
+const s8cRelayStdDeclared = () => [
+  ...[
+    ["qpack.ll", "std/net/qpack.ts's decoder answers QPACK_REASON_TRUNCATED and its encoder writes nothing for a window outside its buffer where they panicked, and its window guard takes the window contract's shape, so the module's strings, checks and panic blocks change"],
+    ["quic-stream.ll", "std/net/quic-stream.ts's `QuicStreams.share` answers false where pools of the wrong size panicked, and its ring copies go through tryCopyBytes and answer QUIC_ERROR_INTERNAL, so the module's checks, declares and strings change"],
+    ["quic.ll", "std/net/quic.ts gains `quicWorkerFault`, which answers the rule a worker configuration breaks, and `quicWorkerCheck` panics through it, so the module gains that function"],
+    ["quic-listener.ll", "std/net/quic-listener.ts's `handleWindow` drops a window outside its buffer unread instead of panicking, so the module's checks change"],
+    ["http3.ll", "std/net/http3.ts's `Http3Connection` keeps a `fault` naming the rule a configuration breaks and fails the connection with H3_INTERNAL_ERROR where its constructor panicked, so the class's layout and the module change"],
+    ["hpack.ll", "std/net/hpack.ts checks its Huffman and cursor windows through one guard in the window contract's shape with the caller's constant message, so the module's checks, strings and panic blocks change"],
+    ["p256.ll", "std/crypto/p256.ts's `p256SignSha256Into` answers false for a message or signature window outside its array where it panicked, so the module's checks and strings change"],
+    ["net_quic_conn_client.ll", "the program's module calls `QuicStreams.share`, which answers a boolean where it panicked, so the declare's return type and the strings it no longer names change"],
+  ].map(([file, why]) => ({ file, changelog: S8C_RELAY_STD, why })),
+  {
+    program: "tests/link/net_qpack_bad_limit/main.ts",
+    file: "exit",
+    changelog: S8C_RELAY_STD,
+    why: "the program imports QPACK_REASON_LIMIT from nish/net/qpack, which this change adds, so the seed's standard library has no such export and refuses it",
+  },
+]
+
+/**
+ * examples-strict S7's IR moves: the modules that declare or define the
+ * checksum, inflater, gzip/zlib and HMAC-SHA-256 functions the change adds.
+ */
+const s7HttpAppDeclared = () => [
+  ...[
+    "tests/link/net_tls_rsa_server/main.ts",
+  ].map((program) => ({
+    program,
+    file: "checks.ll",
+    changelog: S7_HTTP_APP,
+    why: "std/compress/checksum.ts adds Crc32.ofRange, which answers -1 for a window outside its array, so a module that declares nish/compress's functions declares one more and its declarations and attribute groups renumber",
+  })),
+  ...[
+    "tests/link/net_handler_dead_loop/main.ts",
+    "tests/link/net_http1_server_checked/main.ts",
+    "tests/link/net_http_server_h1_tls/main.ts",
+    "tests/link/net_http_server_h1_tls_slots/main.ts",
+    "tests/link/net_http_server_h1_tls_twice/main.ts",
+    "tests/link/net_http_server_h1_tls_wait/main.ts",
+    "tests/link/net_http_server_h2c_default_refused/main.ts",
+    "tests/link/net_http_server_h2c_preface/main.ts",
+    "tests/link/net_http_server_h2c_preface_drain/main.ts",
+    "tests/link/net_http_server_h2c_preface_ended/main.ts",
+    "tests/link/net_http_server_h2c_preface_full/main.ts",
+    "tests/link/net_http_server_h2c_preface_h1/main.ts",
+    "tests/link/net_http_server_h2c_preface_late/main.ts",
+    "tests/link/net_http_server_h2c_preface_partial/main.ts",
+    "tests/link/net_http_server_h2c_preface_pri/main.ts",
+    "tests/link/net_http_server_h2c_preface_release/main.ts",
+    "tests/link/net_http_server_h2c_preface_silent/main.ts",
+    "tests/link/net_http_server_ws/main.ts",
+    "tests/link/net_tls_rsa_server/main.ts",
+  ].map((program) => ({
+    program,
+    file: "gzip.ll",
+    changelog: S7_HTTP_APP,
+    why: "gzip's and zlib's readers check their trailers through Crc32.ofRange and adler32Range and inflate through deflate.ts's new Inflater.inflateAll, window and stored, which answer an error code for a window outside the input, so the module declares those functions and its declarations and attribute groups renumber",
+  })),
+  ...[
+    "tests/link/net_handler_dead_loop/main.ts",
+    "tests/link/net_http_server_ws/main.ts",
+  ].map((program) => ({
+    program,
+    file: "handler.ll",
+    changelog: S7_HTTP_APP,
+    why: "HttpBodyDecoder decodes through the new GzipDecompressor.decompressRange and ZlibDecompressor.decompressRange, which answer an error code for a window outside the body, and the inflater's new inflateAll, window and stored, so the module declares those functions and its declarations and attribute groups renumber",
+  })),
+  ...[
+    "tests/link/net_grpc/main.ts",
+    "tests/link/net_grpc_interop/main.ts",
+    "tests/link/net_handler_batch_limits/main.ts",
+    "tests/link/net_handler_bomb/main.ts",
+    "tests/link/net_handler_dead_loop/main.ts",
+    "tests/link/net_handler_open/main.ts",
+    "tests/link/net_handler_refused/main.ts",
+    "tests/link/net_handler_steps/main.ts",
+    "tests/link/net_handler_steps_split/main.ts",
+    "tests/link/net_handler_try_answers/main.ts",
+    "tests/link/net_http1_server_checked/main.ts",
+    "tests/link/net_http1_server_lend_park/main.ts",
+    "tests/link/net_http_server_h1_tls/main.ts",
+    "tests/link/net_http_server_h1_tls_slots/main.ts",
+    "tests/link/net_http_server_h1_tls_twice/main.ts",
+    "tests/link/net_http_server_h1_tls_wait/main.ts",
+    "tests/link/net_http_server_h2c_default_refused/main.ts",
+    "tests/link/net_http_server_h2c_preface/main.ts",
+    "tests/link/net_http_server_h2c_preface_drain/main.ts",
+    "tests/link/net_http_server_h2c_preface_ended/main.ts",
+    "tests/link/net_http_server_h2c_preface_full/main.ts",
+    "tests/link/net_http_server_h2c_preface_h1/main.ts",
+    "tests/link/net_http_server_h2c_preface_late/main.ts",
+    "tests/link/net_http_server_h2c_preface_partial/main.ts",
+    "tests/link/net_http_server_h2c_preface_pri/main.ts",
+    "tests/link/net_http_server_h2c_preface_release/main.ts",
+    "tests/link/net_http_server_h2c_preface_silent/main.ts",
+    "tests/link/net_http_server_steps/main.ts",
+    "tests/link/net_http_server_steps_full/main.ts",
+    "tests/link/net_http_server_steps_split/main.ts",
+    "tests/link/net_http_server_stream/main.ts",
+    "tests/link/net_http_server_trailers_after_end/main.ts",
+    "tests/link/net_http_server_trailers_ended/main.ts",
+    "tests/link/net_http_server_trailers_fields/main.ts",
+    "tests/link/net_http_server_trailers_h1/main.ts",
+    "tests/link/net_http_server_trailers_h3/main.ts",
+    "tests/link/net_http_server_trailers_short/main.ts",
+    "tests/link/net_http_server_trailers_unstarted/main.ts",
+    "tests/link/net_http_server_ws/main.ts",
+    "tests/link/net_serve_try/main.ts",
+    "tests/link/net_static/main.ts",
+    "tests/link/net_tls_rsa_server/main.ts",
+    "tests/link/std_http1_config_checked/main.ts",
+  ].map((program) => ({
+    program,
+    file: "hkdf.ll",
+    changelog: S7_HTTP_APP,
+    why: "HmacSha256.digest writes its fresh tag through the new private HmacSha256.tagInto, past digestInto's window test, so a module that inlines HMAC-SHA-256 declares tagInto and its declarations and attribute groups renumber",
+  })),
+  ...[
+    "tests/link/crypto_rsa_sign/main.ts",
+    "tests/link/crypto_rsa_sign_f64/main.ts",
+    "tests/link/crypto_rsa_sign_interop/main.ts",
+    "tests/link/net_handler_dead_loop/main.ts",
+    "tests/link/net_http1_server_checked/main.ts",
+    "tests/link/net_http_server_h1_tls/main.ts",
+    "tests/link/net_http_server_h1_tls_slots/main.ts",
+    "tests/link/net_http_server_h1_tls_twice/main.ts",
+    "tests/link/net_http_server_h1_tls_wait/main.ts",
+    "tests/link/net_http_server_h2c_default_refused/main.ts",
+    "tests/link/net_http_server_h2c_preface/main.ts",
+    "tests/link/net_http_server_h2c_preface_drain/main.ts",
+    "tests/link/net_http_server_h2c_preface_ended/main.ts",
+    "tests/link/net_http_server_h2c_preface_full/main.ts",
+    "tests/link/net_http_server_h2c_preface_h1/main.ts",
+    "tests/link/net_http_server_h2c_preface_late/main.ts",
+    "tests/link/net_http_server_h2c_preface_partial/main.ts",
+    "tests/link/net_http_server_h2c_preface_pri/main.ts",
+    "tests/link/net_http_server_h2c_preface_release/main.ts",
+    "tests/link/net_http_server_h2c_preface_silent/main.ts",
+    "tests/link/net_http_server_ws/main.ts",
+    "tests/link/net_tls_rsa_server/main.ts",
+  ].map((program) => ({
+    program,
+    file: "hmac.ll",
+    changelog: S7_HTTP_APP,
+    why: "HmacSha256.digest writes its fresh tag through the new private HmacSha256.tagInto, past digestInto's window test, so hmac.ll defines one more function and its attribute groups renumber",
+  })),
+  ...[
+    "tests/link/net_handler_dead_loop/main.ts",
+    "tests/link/net_http_server_ws/main.ts",
+  ].map((program) => ({
+    program,
+    file: "http-compress.ll",
+    changelog: S7_HTTP_APP,
+    why: "HttpBodyDecoder decodes through the new GzipDecompressor.decompressRange and ZlibDecompressor.decompressRange, which answer an error code for a window outside the body, and the inflater's new inflateAll, window and stored, so the module declares those functions and its declarations and attribute groups renumber",
+  })),
+  ...[
+    "tests/link/net_handler_dead_loop/main.ts",
+  ].map((program) => ({
+    program,
+    file: "main.ll",
+    changelog: S7_HTTP_APP,
+    why: "the program's handler decodes bodies with HttpBodyDecoder, which decodes through the new GzipDecompressor.decompressRange and ZlibDecompressor.decompressRange, which answer an error code for a window outside the body, and the inflater's new inflateAll, window and stored, so the module declares those functions and its declarations and attribute groups renumber, and Crc32.ofRange with them",
+  })),
+  ...[
+    "tests/link/net_http1_server_checked/main.ts",
+  ].map((program) => ({
+    program,
+    file: "main.ll",
+    changelog: S7_HTTP_APP,
+    why: "std/compress/checksum.ts adds Crc32.ofRange, which answers -1 for a window outside its array, so a module that declares nish/compress's functions declares one more and its declarations and attribute groups renumber",
+  })),
+  ...[
+    "tests/link/net_tls_rsa_server/main.ts",
+  ].map((program) => ({
+    program,
+    file: "net_http1_server_harness.ll",
+    changelog: S7_HTTP_APP,
+    why: "std/compress/checksum.ts adds Crc32.ofRange, which answers -1 for a window outside its array, so a module that declares nish/compress's functions declares one more and its declarations and attribute groups renumber",
+  })),
+  ...[
+    "tests/link/net_http_server_ws/main.ts",
+  ].map((program) => ({
+    program,
+    file: "ws.ll",
+    changelog: S7_HTTP_APP,
+    why: "std/compress/checksum.ts adds Crc32.ofRange, which answers -1 for a window outside its array, so a module that declares nish/compress's functions declares one more and its declarations and attribute groups renumber",
+  })),
+  ...[
+    "tests/link/net_handler_dead_loop/main.ts",
+    "tests/link/net_http1_server_checked/main.ts",
+    "tests/link/net_http_server_h1_tls/main.ts",
+    "tests/link/net_http_server_h1_tls_slots/main.ts",
+    "tests/link/net_http_server_h1_tls_twice/main.ts",
+    "tests/link/net_http_server_h1_tls_wait/main.ts",
+    "tests/link/net_http_server_h2c_default_refused/main.ts",
+    "tests/link/net_http_server_h2c_preface/main.ts",
+    "tests/link/net_http_server_h2c_preface_drain/main.ts",
+    "tests/link/net_http_server_h2c_preface_ended/main.ts",
+    "tests/link/net_http_server_h2c_preface_full/main.ts",
+    "tests/link/net_http_server_h2c_preface_h1/main.ts",
+    "tests/link/net_http_server_h2c_preface_late/main.ts",
+    "tests/link/net_http_server_h2c_preface_partial/main.ts",
+    "tests/link/net_http_server_h2c_preface_pri/main.ts",
+    "tests/link/net_http_server_h2c_preface_release/main.ts",
+    "tests/link/net_http_server_h2c_preface_silent/main.ts",
+    "tests/link/net_http_server_ws/main.ts",
+    "tests/link/net_tls_rsa_server/main.ts",
+  ].map((program) => ({
+    program,
+    file: "zlib.ll",
+    changelog: S7_HTTP_APP,
+    why: "gzip's and zlib's readers check their trailers through Crc32.ofRange and adler32Range and inflate through deflate.ts's new Inflater.inflateAll, window and stored, which answer an error code for a window outside the input, so the module declares those functions and its declarations and attribute groups renumber",
+  })),
+]
+/** WP91 S4: the cast wraps in std/net's HTTP, HPACK, URL and server modules, spelled. */
+const WP91_S4_NET_HTTP = "std/net HTTP, HPACK, URL and the server stack"
+
+/** The changelog words of examples-strict S1, indexes into module storage. */
+const STORAGE_INDEX = "prove index sites into module storage"
+/** Why each module examples-strict S1 moves writes different IR. */
+const STORAGE_INDEX_WHY = {
+  "manifest.ll":
+    "src/manifest.ts compares its nesting depth with a constant before it adds one, which now orders the two, so the manifest.ll module drops those overflow checks and renumbers its values",
+  "proto-parse.ll":
+    "src/proto-parse.ts compares its nesting depth with a constant before it adds one, which now orders the two, so the proto-parse.ll module drops those overflow checks and renumbers its values",
+  "bounds.ll":
+    "src/bounds.ts is the prover this change edits, so the bounds.ll module a program that compiles it writes moves with its source",
+  "lexer.ll":
+    "src/lexer.ts compares a character code with a folded module constant before it subtracts, which now orders the two, so the lexer.ll module drops those overflow checks and renumbers its values",
+}
+const storageIndex = () => [
+  ...Object.entries({
+    "src/build-cache.ts": ["manifest.ll"],
+    "src/capability-report.ts": ["manifest.ll"],
+    "src/compilation.ts": ["manifest.ll"],
+    "src/compile.ts": ["manifest.ll", "proto-parse.ll"],
+    "src/dump-checked.ts": ["manifest.ll"],
+    "src/dump.ts": ["manifest.ll"],
+    "src/emit-ts-control.ts": ["manifest.ll"],
+    "src/emit-ts-edits.ts": ["manifest.ll"],
+    "src/emit-ts-numbers.ts": ["manifest.ll"],
+    "src/emit-ts-records.ts": ["manifest.ll"],
+    "src/emit-ts-storage.ts": ["manifest.ll"],
+    "src/emit-ts-strings.ts": ["manifest.ll"],
+    "src/emit-ts.ts": ["manifest.ll"],
+    "src/fault-contract.ts": ["bounds.ll", "lexer.ll"],
+    "src/fix.ts": ["manifest.ll"],
+    "src/interop-abi.ts": ["manifest.ll"],
+    "src/interop-dts.ts": ["manifest.ll"],
+    "src/interop-header.ts": ["manifest.ll"],
+    "src/interop-napi.ts": ["manifest.ll"],
+    "src/interop-wasm.ts": ["manifest.ll"],
+    "src/manifest.ts": ["manifest.ll"],
+    "src/module-twins.ts": ["lexer.ll"],
+    "src/proto-cli.ts": ["lexer.ll", "manifest.ll", "proto-parse.ll"],
+    "src/proto-emit.ts": ["lexer.ll", "proto-parse.ll"],
+    "src/proto-lex.ts": ["lexer.ll"],
+    "src/proto-parse.ts": ["lexer.ll", "proto-parse.ll"],
+    "src/run-cache.ts": ["manifest.ll"],
+    "src/upgrade.ts": ["manifest.ll"],
+    "src/watch.ts": ["manifest.ll"],
+    "src/window-contract.ts": ["bounds.ll", "lexer.ll"],
+    "tests/cases/const_array_numeric.ts": ["const_array_numeric.ll"],
+    "tests/cases/storage_attributes.ts": ["storage_attributes.ll"],
+    "tests/cases/storage_lend.ts": ["storage_lend.ll"],
+    "tests/cases/storage_module.ts": ["storage_module.ll"],
+    "tests/differential/corpus/const_module.ts": ["const_module.ll"],
+    "tests/differential/corpus/const_modules/main.ts": ["main.ll"],
+    "tests/link/httparena_entry/main.ts": ["pg.ll"],
+    "tests/link/net_http2_stream/main.ts": ["main.ll"],
+    "tests/link/net_http_server_h1_tls/main.ts": ["peer.ll"],
+    "tests/link/net_protobuf/main.ts": ["checks.ll"],
+    "tests/link/net_protobuf_bad_depth/main.ts": ["main.ll"],
+    "tests/link/net_protobuf_f64/main.ts": ["checks.ll"],
+    "tests/link/module_target_std_twin/main.ts": ["lexer.ll", "manifest.ll"],
+    "tests/link/module_target_twin/main.ts": ["lexer.ll"],
+    "tests/link/storage_import_record/main.ts": ["cells.ll", "main.ll"],
+    "tests/link/storage_lend_import/main.ts": ["main.ll"],
+    "tests/link/storage_parallel_read/main.ts": ["main.ll"],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: STORAGE_INDEX,
+      why:
+        STORAGE_INDEX_WHY[file] ??
+        `the program indexes module storage or compares with a constant, which src/bounds.ts now proves, so ${file} drops those index or overflow checks and renumbers its values`,
+    }))
+  ),
+  {
+    file: "net_quic_conn_replay_server.ll",
+    changelog: STORAGE_INDEX,
+    why: "the QUIC replay server's helpers compare against folded module constants, which the prover now orders, so a dropped overflow check renumbers the module's attribute groups in every program that builds it",
+  },
+  {
+    file: "net_http3_peer.ll",
+    changelog: STORAGE_INDEX,
+    why: "a callee the HTTP/3 peer declares now proves its constant-guarded arithmetic, so its attribute group number moves in every program that builds the peer",
+  },
+  {
+    file: "chacha20poly1305.ll",
+    changelog: STORAGE_INDEX,
+    why: "chacha20Poly1305Open returns when the sealed length is below POLY1305_TAG_SIZE, a folded module constant the guard now orders, so `new Array<u8>(total - POLY1305_TAG_SIZE)` is proven non-negative and the module every importer writes drops that array-length check and its string",
+  },
+  {
+    program: "tests/cases/deny_panics_storage_index.ts",
+    file: "exit",
+    changelog: STORAGE_INDEX,
+    why: "the program indexes module storage under --deny-panics with every index bounded, which the candidate proves and the reference refuses as a site that may panic",
+  },
+  {
+    program: "tests/cases/deny_panics_storage_const_guard.ts",
+    file: "exit",
+    changelog: STORAGE_INDEX,
+    why: "the program adds 1 past a guard against a folded module constant under --deny-panics, which the candidate reads as an order and the reference refuses as an overflow that may panic",
+  },
+  {
+    program: "tests/cases/deny_panics_storage_local_const.ts",
+    file: "exit",
+    changelog: STORAGE_INDEX,
+    why: "the program indexes module storage past a guard against a function const under --deny-panics, which the candidate proves and the reference refuses as a site that may panic",
+  },
+]
+
+/** The changelog words of examples-strict S5: the wasm-arena example drops `--allow-panics`. */
+const ARENA_STRICT = "wasm-arena builds without --allow-panics"
+/** examples-strict S5: the arena programs the reference refuses once their smoke args drop the flag. */
+const arenaStrict = () =>
+  ["examples/wasm-arena/sim.ts", "examples/wasm-arena/replay.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: ARENA_STRICT,
+    why: "the arena's sim.ts now builds without --allow-panics: its loops index BODIES and SHOTS up to their caps and each helper handed an index tests it against the cap, which the candidate proves and the reference refuses as index sites that may panic",
+  }))
+
+/** The release-note words of TLS RSA S1, RSA-PSS CertificateVerify on the TLS and QUIC servers. */
+const RSA_PSS_SERVER = "RSA-PSS CertificateVerify under an RSA certificate"
+
+/** TLS RSA S1: what the RSA-PSS server signer moves in the corpus. */
+const RSA_PSS_SERVER_DECLARED = [
+  // std/net/tls.ts imports nish/crypto/rsa-sign for TlsRsaSigner, and
+  // std/crypto/x509.ts for x509ParseRsaPrivateKey; rsa-sign imports
+  // nish/crypto/hmac. Every program reaching either writes those modules.
+  ...[
+    ["examples/file-server.ts", "rsa-sign.ll"],
+    ["examples/http-app/main.ts", "rsa-sign.ll"],
+    ["examples/http-get-json.ts", "rsa-sign.ll"],
+    ["examples/prefork-server.ts", "rsa-sign.ll"],
+    ["examples/relay/main.ts", "rsa-sign.ll"],
+    ["bench/http-app-carrier.ts", "rsa-sign.ll"],
+    ["bench/http1-request/main.ts", "rsa-sign.ll"],
+    ["bench/httparena/main.ts", "rsa-sign.ll"],
+    ["tests/link/httparena_entry/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_handler_pipelined_stream/main.ts", "rsa-sign.ll"],
+    ["bench/http1-server.ts", "rsa-sign.ll"],
+    ["bench/pg-carrier.ts", "rsa-sign.ll"],
+    ["bench/quic-goodput.ts", "rsa-sign.ll"],
+    ["bench/std-http1.ts", "rsa-sign.ll"],
+    ["bench/techempower/main.ts", "rsa-sign.ll"],
+    ["tests/link/crypto_p256/main.ts", "hmac.ll rsa-sign.ll"],
+    ["tests/link/crypto_p256_f64/main.ts", "hmac.ll rsa-sign.ll"],
+    ["tests/link/crypto_pki/main.ts", "hmac.ll rsa-sign.ll"],
+    ["tests/link/crypto_pki_f64/main.ts", "hmac.ll rsa-sign.ll"],
+    ["tests/link/crypto_pki_limbo/main.ts", "hmac.ll rsa-sign.ll"],
+    ["tests/link/crypto_pki_malformed/main.ts", "hmac.ll rsa-sign.ll"],
+    ["tests/link/crypto_pki_roots/main.ts", "hmac.ll rsa-sign.ll"],
+    ["tests/link/crypto_x509/main.ts", "rsa-sign.ll"],
+    ["tests/link/crypto_x509_audit/main.ts", "hmac.ll rsa-sign.ll"],
+    ["tests/link/crypto_x509_f64/main.ts", "hmac.ll rsa-sign.ll"],
+    ["tests/link/crypto_x509_malformed/main.ts", "hmac.ll rsa-sign.ll"],
+    ["tests/link/crypto_x509_random/main.ts", "hmac.ll rsa-sign.ll"],
+    ["tests/link/net_fetch_async/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_fetch_async_deadline/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_fetch_async_dns_slow/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_fetch_async_flat/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_fetch_async_https/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_fetch_async_https_flat/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_fetch_async_overlap/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_fetch_async_policy/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_grpc/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_grpc_interop/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_handler/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_handler_batch_limits/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_handler_bomb/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_handler_descriptors/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_handler_limits_panic/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_handler_open/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_handler_overlong/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_handler_refused/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_handler_rest_close/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_handler_short/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_handler_steps/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_handler_steps_split/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_handler_try_answers/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_handler_unbegun/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http1_server/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http1_server_bad_config/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http1_server_bad_head/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http1_server_bad_head_timeout/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http1_server_bad_linger/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http1_server_bad_linger_bytes/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http1_server_bad_message/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http1_server_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http1_server_feed_window/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http1_server_frame_window/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http1_server_head_reuse/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http1_server_implicit_end/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http1_server_lend_park/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http1_server_send_body/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http1_server_send_body_window/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http1_server_write_window/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http2_bad_config_tls/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http2_cleartext/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http2_cleartext_bad_slots/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http2_cleartext_bad_timeout/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http2_tls/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http2_tls_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http3/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http3_bad_body_chunk/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http3_bad_config/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http3_bad_credit/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http3_bad_local_limit/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http3_bad_reset_budget/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http3_bad_uni_limit/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http3_bad_write_chunk/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http3_ecn/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http3_ecn_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http3_errors/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http3_errors_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http3_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http3_server/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http3_server_bad_config/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http3_server_bad_head_timeout/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http3_server_bad_idle_timeout/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http3_server_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http3_write_window/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_app/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_date/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_date_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_fetch/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_fetch_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_fetch_tls/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_bad_limit/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_bad_param/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_bad_watch/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_caps/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_carriers/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_end_short/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_end_unstarted/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_foreign/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h1_fields/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h1_head/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h1_slots/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h1_twice/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h2_connect/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h2_head/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h2_refused/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h2_slots/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h2_twice/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h2c/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h3_head/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h3_slots/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h3_twice/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h3_webtransport/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_lifecycle/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_matrix/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_start_fields/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_start_length/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_start_refused/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_start_status/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_start_twice/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_steps/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_steps_full/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_steps_split/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_stream/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_take_none/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_timeouts/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_trailers_after_end/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_trailers_ended/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_trailers_fields/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_trailers_h1/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_trailers_h3/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_trailers_short/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_trailers_unstarted/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_unbegun/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_wait_tls/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_write_long/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_write_unstarted/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_write_window/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_interop_server/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_interop_server_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_loopback/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_loopback_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_outbound/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_outbound_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_conn/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_conn_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_conn_replay/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_conn_replay_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_datagram/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_datagram_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_ecn/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_ecn_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_lifecycle/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_lifecycle_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_lifecycle_replay/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_lifecycle_replay_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_listener/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_listener_bad_window/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_listener_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_memory/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_memory_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_path/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_path_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_prefork/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_recovery/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_recovery_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_server_wipes/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_server_wipes_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_stream/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_stream_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_wipes/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_wipes_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_quic_worker/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_relay/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_relay_bad_hello/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_relay_bad_idle/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_relay_bad_path/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_relay_bad_per_peer/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_relay_bad_pool/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_relay_bad_rate/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_relay_bad_sessions/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_relay_bad_spare/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_relay_bad_stats/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_relay_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_relay_forged/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_relay_soak/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_serve/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_serve_burst/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_serve_deadline/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_serve_hangup/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_serve_head_drain/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_serve_lent_window/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_serve_pg/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_serve_pipelined_flat/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_serve_queued_wait/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_serve_raw/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_serve_server_field/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_serve_server_panic/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_serve_shutdown/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_serve_slot_reuse/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_serve_try/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_static/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_client_handshake/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_client_record/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_client_refusals/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_client_tcp/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_ecdsa/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_ecdsa_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_ext_alpn/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_ext_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_ext_hrr/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_ext_quic/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_ext_refusals/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_ext_sni/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_memory/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_memory_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_p256/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_psk_wire/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_psk_wire_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_record_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_record_refusals/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_record_rfc8448/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_record_size_limit/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_record_size_limit_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_record_tcp/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_record_tcp_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_resume/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_resume_bench/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_resume_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_rfc8448/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_rfc8448_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_wipes/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_tls_wipes_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_upstream/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_upstream_release/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_webtransport/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_webtransport_bad_datagrams/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_webtransport_bad_datagrams_off/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_webtransport_bad_idle/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_webtransport_bad_layer/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_webtransport_bad_pending/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_webtransport_bad_pending_high/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_webtransport_bad_rate/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_webtransport_bad_sessions/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_webtransport_bad_streams/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_webtransport_bad_streams_high/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_webtransport_close_window/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_webtransport_datagram_window/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_webtransport_write_window/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_webtransport_f64/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_webtransport_stream_window/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_webtransport_whole_window/main.ts", "rsa-sign.ll"],
+    ["tests/link/region_sessions_soak/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_http1_config_checked/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_http1_encoded_window/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_http1_end_head/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_http1_mss/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_http1_output_bytes/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_http_compress/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_postgres_async/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_postgres_async_cancel/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_postgres_async_caps_panic/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_postgres_async_depth_panic/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_postgres_async_double_release_panic/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_postgres_async_flat/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_postgres_async_pipeline/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_postgres_async_release_closed_panic/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_postgres_async_release_panic/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_postgres_async_seat_statement_panic/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_postgres_async_seat_ticket_panic/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_postgres_async_size_panic/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_postgres_carrier/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_postgres_carrier_attach_panic/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_postgres_carrier_batcher_panic/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_postgres_carrier_connection_panic/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_postgres_carrier_limits_panic/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_postgres_carrier_next_panic/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_postgres_carrier_request_panic/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_postgres_carrier_send_panic/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_postgres_tls/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_postgres_tls_roots_panic/main.ts", "rsa-sign.ll"],
+    ["tests/link/std_postgres_tls_unix_panic/main.ts", "rsa-sign.ll"],
+    ["tests/link/tfb_async_db/main.ts", "rsa-sign.ll"],
+    ["tests/link/tfb_async_entry/main.ts", "rsa-sign.ll"],
+    ["tests/link/tfb_db/main.ts", "rsa-sign.ll"],
+    ["tests/link/tfb_entry/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h1_tls/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h1_tls_slots/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h1_tls_twice/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h1_tls_wait/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h2c_default_refused/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h2c_preface/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h2c_preface_drain/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h2c_preface_ended/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h2c_preface_full/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h2c_preface_h1/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h2c_preface_late/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h2c_preface_partial/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h2c_preface_pri/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h2c_preface_release/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_http_server_h2c_preface_silent/main.ts", "rsa-sign.ll"],
+  ].flatMap(([program, files]) =>
+    files.split(" ").map((file) => ({
+      program,
+      file,
+      changelog: RSA_PSS_SERVER,
+      why: "std/net/tls.ts and std/crypto/x509.ts now import nish/crypto/rsa-sign (TlsRsaSigner, x509ParseRsaPrivateKey), which imports nish/crypto/hmac, so a program linking either writes rsa-sign.ll, and hmac.ll where nothing linked it before",
+    }))
+  ),
+  // TlsTcpServer and Http3Server hold a TlsKeySigner (P-256 or RSA-PSS)
+  // where they held a TlsP256Signer, so every module laying one out moves.
+  ...[
+    ["examples/http-app/main.ts", "http2-tls.ll"],
+    ["bench/httparena/main.ts", "http2-tls.ll tls.ll"],
+    ["tests/link/httparena_entry/main.ts", "http2-tls.ll tls.ll"],
+    ["tests/link/net_handler_pipelined_stream/main.ts", "tls.ll"],
+    ["tests/link/net_grpc/main.ts", "http2-tls.ll tls.ll"],
+    ["tests/link/net_grpc_interop/main.ts", "http2-tls.ll tls.ll"],
+    ["tests/link/net_handler_batch_limits/main.ts", "tls.ll"],
+    ["tests/link/net_handler_bomb/main.ts", "tls.ll"],
+    ["tests/link/net_handler_open/main.ts", "tls.ll"],
+    ["tests/link/net_handler_refused/main.ts", "tls.ll"],
+    ["tests/link/net_handler_steps/main.ts", "tls.ll"],
+    ["tests/link/net_handler_steps_split/main.ts", "tls.ll"],
+    ["tests/link/net_handler_try_answers/main.ts", "tls.ll"],
+    ["tests/link/net_http1_server_lend_park/main.ts", "tls.ll"],
+    ["tests/link/net_http_app/main.ts", "http2-tls.ll"],
+    ["tests/link/net_http_server_steps/main.ts", "http2-tls.ll net_http3_peer.ll tls.ll"],
+    ["tests/link/net_http_server_steps_full/main.ts", "http2-tls.ll tls.ll"],
+    ["tests/link/net_http_server_steps_split/main.ts", "http2-tls.ll tls.ll"],
+    ["tests/link/net_http_server_stream/main.ts", "http2-tls.ll tls.ll"],
+    ["tests/link/net_http_server_trailers_after_end/main.ts", "http2-tls.ll tls.ll"],
+    ["tests/link/net_http_server_trailers_ended/main.ts", "http2-tls.ll tls.ll"],
+    ["tests/link/net_http_server_trailers_fields/main.ts", "http2-tls.ll tls.ll"],
+    ["tests/link/net_http_server_trailers_h1/main.ts", "http2-tls.ll tls.ll"],
+    ["tests/link/net_http_server_trailers_h3/main.ts", "http2-tls.ll net_http3_peer.ll tls.ll"],
+    ["tests/link/net_http_server_trailers_short/main.ts", "http2-tls.ll tls.ll"],
+    ["tests/link/net_http_server_trailers_unstarted/main.ts", "http2-tls.ll tls.ll"],
+    ["tests/link/net_serve_try/main.ts", "tls.ll"],
+    ["tests/link/net_static/main.ts", "http2-tls.ll net_http3_peer.ll tls.ll"],
+    ["tests/link/std_http1_config_checked/main.ts", "tls.ll"],
+    ["tests/link/net_http_server_h1_tls/main.ts", "http2-tls.ll peer.ll tls.ll"],
+    ["tests/link/net_http_server_h1_tls_slots/main.ts", "http2-tls.ll tls.ll"],
+    ["tests/link/net_http_server_h1_tls_twice/main.ts", "http2-tls.ll tls.ll"],
+    ["tests/link/net_http_server_h1_tls_wait/main.ts", "http2-tls.ll tls.ll"],
+    [
+      "tests/link/net_http_server_h2c_default_refused/main.ts",
+      "http2-tls.ll main.h main.ll rig.ll taken.ll tls.ll",
+    ],
+    ["tests/link/net_http_server_h2c_preface/main.ts", "http2-tls.ll main.h main.ll rig.ll taken.ll tls.ll"],
+    [
+      "tests/link/net_http_server_h2c_preface_drain/main.ts",
+      "http2-tls.ll main.h main.ll rig.ll taken.ll tls.ll",
+    ],
+    [
+      "tests/link/net_http_server_h2c_preface_ended/main.ts",
+      "http2-tls.ll main.h main.ll rig.ll taken.ll tls.ll",
+    ],
+    [
+      "tests/link/net_http_server_h2c_preface_full/main.ts",
+      "http2-tls.ll main.h main.ll rig.ll taken.ll tls.ll",
+    ],
+    [
+      "tests/link/net_http_server_h2c_preface_h1/main.ts",
+      "http2-tls.ll main.h main.ll rig.ll taken.ll tls.ll",
+    ],
+    [
+      "tests/link/net_http_server_h2c_preface_late/main.ts",
+      "http2-tls.ll main.h main.ll rig.ll taken.ll tls.ll",
+    ],
+    [
+      "tests/link/net_http_server_h2c_preface_partial/main.ts",
+      "http2-tls.ll main.h main.ll rig.ll taken.ll tls.ll",
+    ],
+    [
+      "tests/link/net_http_server_h2c_preface_pri/main.ts",
+      "http2-tls.ll main.h main.ll rig.ll taken.ll tls.ll",
+    ],
+    ["tests/link/net_http_server_h2c_preface_release/main.ts", "main.h tls.ll"],
+    [
+      "tests/link/net_http_server_h2c_preface_silent/main.ts",
+      "http2-tls.ll main.h main.ll rig.ll taken.ll tls.ll",
+    ],
+  ].flatMap(([program, files]) =>
+    files.split(" ").map((file) => ({
+      program,
+      file,
+      changelog: RSA_PSS_SERVER,
+      why: "TlsTcpServer and Http3Server hold a TlsKeySigner, which picks TlsP256Signer or TlsRsaSigner by the configuration's signatureScheme, where they held a TlsP256Signer, so every module laying one of them out has new struct types and renumbers what follows",
+    }))
+  ),
+  // httparena_entry's pg module numbers its private constants after the TLS
+  // stack's, which now has one more.
+  {
+    program: "tests/link/httparena_entry/main.ts",
+    file: "pg.ll",
+    changelog: RSA_PSS_SERVER,
+    why: "the TLS stack the program links now has one more private constant, so pg.ll's constant numbered 77 is numbered 78; its bytes are unchanged",
+  },
+  // The wasm32 loader names storage globals by index; rsa-sign adds one.
+  ...[
+    "tests/link/net_http_server_caps/main.ts",
+    "tests/link/net_http_server_lifecycle/main.ts",
+    "tests/link/net_http_server_matrix/main.ts",
+    "tests/link/net_http_server_steps/main.ts",
+    "tests/link/net_http_server_timeouts/main.ts",
+  ].map((program) => ({
+    program,
+    file: "main.mjs",
+    changelog: RSA_PSS_SERVER,
+    why: "the TLS stack now links nish/crypto/rsa-sign, which adds a module storage global ahead of it, so the loader's quicClients storage global is renumbered from nish_storage_19 to nish_storage_20",
+  })),
+  // New tests of nish/crypto/rsa-sign, which the seed does not have.
+  ...[
+    "tests/link/crypto_rsa_sign/main.ts",
+    "tests/link/crypto_rsa_sign_f64/main.ts",
+    "tests/link/crypto_rsa_sign_interop/main.ts",
+    "tests/link/net_tls_rsa_server/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: RSA_PSS_SERVER,
+    why: "the program tests nish/crypto/rsa-sign, which is new with this change, so the seed's standard library has no such module and refuses it",
+  })),
+]
+
+/** WP80 S8's release-note words, a checked HTTP/1 server config and the twins the server examples call. */
+const CHECKED_CONFIG = "Http1Server caps once"
+const checkedConfig = (why, filesByProgram) =>
+  Object.entries(filesByProgram).flatMap(([program, files]) =>
+    files.map((file) => ({ program, file, changelog: CHECKED_CONFIG, why }))
+  )
+/** The changelog words of WP80 S9, which checks the handler's body decoder limit. */
+const DECODER_LIMIT = "HttpHandler builds its body decoder through a checked limit"
+const decoderLimit = (why, filesByProgram) =>
+  Object.entries(filesByProgram).flatMap(([program, files]) =>
+    files.map((file) => ({ program, file, changelog: DECODER_LIMIT, why }))
+  )
+/** WP91 S6's release-note words: std/crypto drops its cast wraps. The PR title, which the squash merge lands, carries them verbatim. */
+const WP91_S6 = "WP91 S6 — std/crypto"
+/** WP91 S5's release-note words: std/net drops its cast wraps. The change's commit subject carries them verbatim. */
+const WRAP_CASTS_NET = "std/net TLS, QUIC, PostgreSQL and DNS"
+/** Why each std/net module WP91 S5 rewrites writes different IR. */
+const WRAP_CASTS_NET_WHY = {
+  "quic-conn-ack.ll":
+    "std/net/quic-conn-ack.ts steps packet numbers by a countdown from 2^62 - 1 instead of a u64 cast wrap, so quic-conn-ack.ll changes",
+  "quic-conn-cid.ll":
+    "std/net/quic-conn-cid.ts counts sequence numbers by a countdown from 2^62 - 1 and indexes its ring through an i64 sum, so quic-conn-cid.ll changes",
+  "quic-datagram.ll":
+    "std/net/quic-datagram.ts indexes its ring through an i64 sum instead of a u32 cast wrap, so quic-datagram.ll changes",
+  "quic-frame.ll":
+    "std/net/quic-frame.ts takes ACK gaps, spans and range counts through checked helpers (`quicAckGap`, `quicAckSpan`, `quicFrameNext`), so quic-frame.ll changes",
+  "quic-recovery.ll":
+    "std/net/quic-recovery.ts saturates its sums, differences and products with nish:unsafe's wrapping operations instead of u64 casts, so quic-recovery.ll changes",
+  "quic-stream.ll":
+    "std/net/quic-stream.ts saturates its offset sums and differences with nish:unsafe's wrapping operations instead of u64 casts, so quic-stream.ll changes",
+  "record.ll":
+    "std/net/tls/record.ts steps its sequence numbers by a countdown from the RFC 8446 §5.3 limit (`tlsNextSequence`) instead of a u64 cast wrap, so record.ll changes",
+  "tls.ll":
+    "std/net/tls.ts takes its ClientHello and record lengths as proven i64 sums (`tlsSum`) instead of i32 casts through u32, so the tls.ll module a program reaching it writes changes",
+}
+/** Each corpus program WP91 S5 moves, with the std/net modules it moves, from a nish-cmp run (plain and --no-sidecars) against the 0.49.1 seed. */
+const WRAP_CASTS_NET_PROGRAMS = [
+  [
+    "bench/httparena/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/httparena_entry/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_grpc/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_grpc_interop/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_http_server_h1_tls/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_http_server_h1_tls_slots/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_http_server_h1_tls_twice/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_http_server_h1_tls_wait/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_http_server_h2c_default_refused/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_http_server_h2c_preface/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_http_server_h2c_preface_drain/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_http_server_h2c_preface_ended/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_http_server_h2c_preface_full/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_http_server_h2c_preface_h1/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_http_server_h2c_preface_late/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_http_server_h2c_preface_partial/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_http_server_h2c_preface_pri/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_http_server_h2c_preface_silent/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_http_server_steps/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_http_server_steps_full/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_http_server_steps_split/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_http_server_stream/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_http_server_trailers_after_end/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_http_server_trailers_ended/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_http_server_trailers_fields/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_http_server_trailers_h1/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_http_server_trailers_h3/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_http_server_trailers_short/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_http_server_trailers_unstarted/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  [
+    "tests/link/net_static/main.ts",
+    [
+      "quic-conn-ack.ll",
+      "quic-conn-cid.ll",
+      "quic-datagram.ll",
+      "quic-frame.ll",
+      "quic-recovery.ll",
+      "quic-stream.ll",
+      "record.ll",
+      "tls.ll",
+    ],
+  ],
+  ["tests/link/net_handler_batch_limits/main.ts", ["record.ll", "tls.ll"]],
+  ["tests/link/net_handler_bomb/main.ts", ["record.ll", "tls.ll"]],
+  ["tests/link/net_handler_open/main.ts", ["record.ll", "tls.ll"]],
+  ["tests/link/net_handler_pipelined_stream/main.ts", ["record.ll", "tls.ll"]],
+  ["tests/link/net_handler_refused/main.ts", ["record.ll", "tls.ll"]],
+  ["tests/link/net_handler_steps/main.ts", ["record.ll", "tls.ll"]],
+  ["tests/link/net_handler_steps_split/main.ts", ["record.ll", "tls.ll"]],
+  ["tests/link/net_handler_try_answers/main.ts", ["record.ll", "tls.ll"]],
+  ["tests/link/net_http1_server_lend_park/main.ts", ["record.ll", "tls.ll"]],
+  ["tests/link/net_http_server_h2c_preface_release/main.ts", ["record.ll", "tls.ll"]],
+  ["tests/link/net_serve_try/main.ts", ["record.ll", "tls.ll"]],
+  ["tests/link/std_http1_config_checked/main.ts", ["record.ll", "tls.ll"]],
+  ["tests/link/net_http_server_caps/main.ts", ["quic-datagram.ll", "quic-recovery.ll", "quic-stream.ll"]],
+  ["tests/link/net_http_server_carriers/main.ts", ["quic-datagram.ll", "quic-recovery.ll", "quic-stream.ll"]],
+  [
+    "tests/link/net_http_server_h2_refused/main.ts",
+    ["quic-datagram.ll", "quic-recovery.ll", "quic-stream.ll"],
+  ],
+  [
+    "tests/link/net_http_server_lifecycle/main.ts",
+    ["quic-datagram.ll", "quic-recovery.ll", "quic-stream.ll"],
+  ],
+  ["tests/link/net_http_server_matrix/main.ts", ["quic-datagram.ll", "quic-recovery.ll", "quic-stream.ll"]],
+  ["tests/link/net_http_server_timeouts/main.ts", ["quic-datagram.ll", "quic-recovery.ll", "quic-stream.ll"]],
+]
+
+// WP96 S1: a caller contract may compare a parameter with a constant, so the
+// std/ contracts written that way are proven at their calls: the TLS
+// transport's read window, whose offset is a module const, and deflate's
+// level. The callee loses its slice panic, so tls-tcp.ll moves in every
+// program that reaches it, and callers that inline it, or a deflate level
+// check, lose the panic branch too.
+const CONSTANT_CONTRACTS = "caller contracts compare against a constant"
+const CONSTANT_CONTRACTS_DECLARED = [
+  {
+    file: "tls-tcp.ll",
+    changelog: CONSTANT_CONTRACTS,
+    why: "a module const offset now proves the TLS transport's read window non-negative, so its nish_panic_slice branch goes wherever nish/net/tls-tcp is reached",
+  },
+  ...["caller_contract_const_eq", "caller_contract_const_module", "caller_contract_const_proven"].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: CONSTANT_CONTRACTS,
+    why: "a case new with this change whose contracts compare a parameter with a constant, which the reference does not prove, so it refuses the panic under the default",
+  })),
+  ...[
+    ["bench/crc32.ts", ["crc32.ll"]],
+    ["bench/http-app-carrier.ts", ["http-app-carrier.ll"]],
+    ["bench/std-compress-gzip.ts", ["std-compress-gzip.ll"]],
+    ["examples/relay/main.ts", ["relay.ll"]],
+    ["tests/link/httparena_entry/main.ts", ["main.ll"]],
+    ["tests/link/net_grpc/main.ts", ["client.ll", "rig.ll"]],
+    ["tests/link/net_grpc_interop/main.ts", ["net_grpc_client.ll", "rig.ll"]],
+    ["tests/link/net_handler_open/main.ts", ["main.ll"]],
+    ["tests/link/net_handler_overlong/main.ts", ["taken.ll"]],
+    ["tests/link/net_handler_refused/main.ts", ["taken.ll"]],
+    ["tests/link/net_handler_short/main.ts", ["taken.ll"]],
+    ["tests/link/net_handler_try_answers/main.ts", ["taken.ll"]],
+    ["tests/link/net_handler_unbegun/main.ts", ["taken.ll"]],
+    ["tests/link/net_http1_server/main.ts", ["harness.ll", "net_tls_record_tcp_harness.ll"]],
+    ["tests/link/net_http1_server_f64/main.ts", ["net_http1_server_harness.ll", "net_tls_record_tcp_harness.ll"]],
+    ["tests/link/net_http1_server_implicit_end/main.ts", ["main.ll"]],
+    ["tests/link/net_http1_server_send_body/main.ts", ["main.ll"]],
+    ["tests/link/net_http2_cleartext/main.ts", ["harness.ll", "net_tls_record_tcp_harness.ll"]],
+    ["tests/link/net_http2_tls/main.ts", ["harness.ll", "net_tls_record_tcp_harness.ll"]],
+    ["tests/link/net_http2_tls_f64/main.ts", ["net_http2_tls_harness.ll", "net_tls_record_tcp_harness.ll"]],
+    ["tests/link/net_http3_server_listen_wide/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server/main.ts", ["main.ll"]],
+    ["tests/link/net_http_server_bad_limit/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_bad_param/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_bad_watch/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_caps/main.ts", ["net_http_server_carriers_client.ll", "rows.ll"]],
+    ["tests/link/net_http_server_carriers/main.ts", ["client.ll"]],
+    ["tests/link/net_http_server_end_short/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_end_unstarted/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_foreign/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h1_fields/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h1_head/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h1_slots/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h1_tls/main.ts", ["client.ll", "main.ll"]],
+    ["tests/link/net_http_server_h1_tls_slots/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h1_tls_twice/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h1_tls_wait/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h1_twice/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h2_connect/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h2_head/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h2_refused/main.ts", ["net_http_server_carriers_client.ll"]],
+    ["tests/link/net_http_server_h2_slots/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h2_twice/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h2c/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h2c_preface_release/main.ts", ["main.ll"]],
+    ["tests/link/net_http_server_h3_head/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h3_slots/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h3_twice/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h3_webtransport/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_lifecycle/main.ts", ["net_http_server_carriers_client.ll", "rows.ll"]],
+    ["tests/link/net_http_server_matrix/main.ts", ["net_http_server_carriers_client.ll", "rows.ll"]],
+    ["tests/link/net_http_server_start_fields/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_start_length/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_start_refused/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_start_status/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_start_twice/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_steps/main.ts", ["main.ll", "net_http_server_carriers_client.ll", "rows.ll"]],
+    ["tests/link/net_http_server_stream/main.ts", ["client.ll"]],
+    ["tests/link/net_http_server_take_none/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_timeouts/main.ts", ["net_http_server_carriers_client.ll", "rows.ll"]],
+    ["tests/link/net_http_server_trailers_after_end/main.ts", ["taken-h2c.ll", "taken.ll"]],
+    ["tests/link/net_http_server_trailers_ended/main.ts", ["taken-h2c.ll", "taken.ll"]],
+    ["tests/link/net_http_server_trailers_fields/main.ts", ["taken-h2c.ll", "taken.ll"]],
+    ["tests/link/net_http_server_trailers_h1/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_trailers_h3/main.ts", ["net_http_server_carriers_client.ll"]],
+    ["tests/link/net_http_server_trailers_short/main.ts", ["taken-h2c.ll", "taken.ll"]],
+    ["tests/link/net_http_server_trailers_unstarted/main.ts", ["taken-h2c.ll", "taken.ll"]],
+    ["tests/link/net_http_server_unbegun/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_wait_tls/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_write_long/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_write_unstarted/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_write_window/main.ts", ["taken.ll"]],
+    ["tests/link/net_interop_server/main.ts", ["client.ll", "net_http1_server_harness.ll", "net_tls_record_tcp_harness.ll"]],
+    ["tests/link/net_interop_server_f64/main.ts", ["net_http1_server_harness.ll", "net_interop_server_client.ll", "net_tls_record_tcp_harness.ll"]],
+    ["tests/link/net_loopback/main.ts", ["net_http1_server_harness.ll", "net_tls_record_tcp_harness.ll", "tcp.ll"]],
+    ["tests/link/net_loopback_f64/main.ts", ["net_http1_server_harness.ll", "net_tls_record_tcp_harness.ll", "tcp.ll"]],
+    ["tests/link/net_quic_listener/main.ts", ["checks.ll"]],
+    ["tests/link/net_quic_listener_f64/main.ts", ["checks.ll"]],
+    ["tests/link/net_relay/main.ts", ["grants.ll", "relay.ll"]],
+    ["tests/link/net_relay_bad_hello/main.ts", ["grants.ll", "relay.ll"]],
+    ["tests/link/net_relay_bad_idle/main.ts", ["grants.ll", "relay.ll"]],
+    ["tests/link/net_relay_bad_path/main.ts", ["grants.ll", "relay.ll"]],
+    ["tests/link/net_relay_bad_per_peer/main.ts", ["grants.ll", "relay.ll"]],
+    ["tests/link/net_relay_bad_pool/main.ts", ["grants.ll", "relay.ll"]],
+    ["tests/link/net_relay_bad_rate/main.ts", ["grants.ll", "relay.ll"]],
+    ["tests/link/net_relay_bad_sessions/main.ts", ["grants.ll", "relay.ll"]],
+    ["tests/link/net_relay_bad_spare/main.ts", ["grants.ll", "relay.ll"]],
+    ["tests/link/net_relay_bad_stats/main.ts", ["grants.ll", "relay.ll"]],
+    ["tests/link/net_relay_f64/main.ts", ["grants.ll", "relay.ll"]],
+    ["tests/link/net_relay_forged/main.ts", ["grants.ll", "relay.ll"]],
+    ["tests/link/net_relay_soak/main.ts", ["grants.ll", "relay.ll"]],
+    ["tests/link/net_serve_queued_wait/main.ts", ["main.ll"]],
+    ["tests/link/net_static/main.ts", ["client.ll", "main.ll"]],
+    ["tests/link/net_tls_memory/main.ts", ["checks.ll"]],
+    ["tests/link/net_tls_memory_f64/main.ts", ["net_tls_memory_checks.ll"]],
+    ["tests/link/net_tls_p256/main.ts", ["main.ll"]],
+    ["tests/link/net_tls_record_tcp/main.ts", ["harness.ll"]],
+    ["tests/link/net_tls_record_tcp_f64/main.ts", ["harness.ll"]],
+    ["tests/link/net_tls_resume/main.ts", ["tcp.ll"]],
+    ["tests/link/net_tls_resume_f64/main.ts", ["tcp.ll"]],
+    ["tests/link/net_tls_wipes/main.ts", ["checks.ll"]],
+    ["tests/link/net_tls_wipes_f64/main.ts", ["checks.ll"]],
+    ["tests/link/net_upstream/main.ts", ["main.ll"]],
+    ["tests/link/std_base64_f64/main.ts", ["main.ll"]],
+    ["tests/link/std_host_game/main.ts", ["main.ll"]],
+    ["tests/link/std_postgres_async_flat/main.ts", ["main.ll"]],
+    ["tests/link/std_postgres_tls/main.ts", ["main.ll"]],
+    ["tests/link/std_term_pixels_f64/main.ts", ["main.ll"]],
+    ["tests/link/tfb_async_db/main.ts", ["async-db-server.ll", "backend.ll", "db-server.ll", "main.ll"]],
+    ["tests/link/tfb_db/main.ts", ["db-server.ll", "main.ll"]],
+    ["tests/link/tfb_entry/main.ts", ["harness.ll", "main.ll"]],
+  ].flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: CONSTANT_CONTRACTS,
+      why: "the module inlines a call into the TLS transport's read or a deflate level check, whose constant-compared contract is now proven, so its panic branch goes",
+    })),
+  ),
+]
+
+// WP96 S4: a call whose constant arguments make its window, caller contract
+// or fault guard fire is a compile error (NL2828, NL2829) under every rule,
+// so the new negatives that make one are refused by the candidate, which the
+// reference compiled.
+const CONTRACT_BREAKS = "refuse a call whose constants break its contract"
+const CONTRACT_BREAKS_DECLARED = [
+  "contract_violation_allow_panics",
+  "contract_violation_const",
+  "contract_violation_dead_branch",
+  "contract_violation_fault",
+  "contract_violation_generic",
+].map((name) => ({
+  program: `tests/link/${name}/main.ts`,
+  file: "exit",
+  changelog: CONTRACT_BREAKS,
+  why: "a negative new with this change: its call breaks a contract with a constant, which the candidate refuses at compile time and the reference compiles",
+}))
+
+/** Router perf S2's release-note words: the bounds prover reads loop-carried bounds in while loops and conjunctive conditions. The change's commit subject carries them verbatim. */
+const LOOP_CARRIED = "loop-carried bounds in while loops and conjunctive conditions"
+/** Router perf S2: a counter raised at most once a pass of a bounded loop is proven, so the overflow check on it goes and each listed module's IR moves. */
+const LOOP_CARRIED_DECLARED = Object.entries({
+      "tests/cases/arr_bounds_counter_per_pass.ts": ["arr_bounds_counter_per_pass.ll"],
+      "tests/cases/arr_bounds_while_conj.ts": ["arr_bounds_while_conj.ll"],
+      "tests/cases/arr_bounds_while_bound_moves.ts": ["arr_bounds_while_bound_moves.ll"],
+      "tests/cases/arr_bounds_while_router.ts": ["arr_bounds_while_router.ll"],
+      "tests/cases/cls_inline_array.ts": ["cls_inline_array.ll"],
+      "tests/cases/cls_inline_array_call.ts": ["cls_inline_array_call.ll"],
+      "tests/cases/ovf_proven_below.ts": ["ovf_proven_below.ll"],
+      "tests/cases/perf_bounds_toi32.ts": ["perf_bounds_toi32.ll"],
+      "tests/cases/perf_bounds_toi32_f64.ts": ["perf_bounds_toi32_f64.ll"],
+      "tests/cases/port_str_offset_roundtrip_quiet.ts": ["port_str_offset_roundtrip_quiet.ll"],
+      "tests/cases/port_utf8_offset_loop_bound.ts": ["port_utf8_offset_loop_bound.ll"],
+      "tests/cases/simd_byte_runs.ts": ["simd_byte_runs.ll"],
+      "tests/cases/union_narrowing_index.ts": ["union_narrowing_index.ll"],
+      "src/caller-contract.ts": ["attributes.ll", "loop-flow.ll", "parallel.ll"],
+      "src/contract-violation.ts": ["attributes.ll", "emit-async.ll", "expressions.ll", "loop-flow.ll", "parallel.ll"],
+      "src/fault-contract.ts": ["attributes.ll", "loop-flow.ll", "parallel.ll"],
+      "src/fault-eval.ts": ["attributes.ll", "emit-async.ll", "expressions.ll", "loop-flow.ll", "parallel.ll"],
+      "src/proto-cli.ts": ["attributes.ll", "compact-rule.ll", "fnref-places.ll", "loop-flow.ll", "parallel.ll", "portability-numbers.ll"],
+      "src/window-contract.ts": ["attributes.ll", "loop-flow.ll", "parallel.ll"],
+      "docs/cookbook/builtin-capabilities.ts": ["builtin-capabilities.ll"],
+      "docs/cookbook/str-bounds-toi32.ts": ["str-bounds-toi32.ll"],
+      "bench/jwt-verify/main.ts": ["old.ll"],
+      "bench/scan.ts": ["scan.ll"],
+      "bench/sqlite/main.ts": ["main.ll"],
+      "tests/link/async_recycle_fresh/main.ts": ["lib.ll"],
+      "tests/link/fault_contract_route_arity/main.ts": ["pool.ll"],
+      "tests/link/module_target_std_twin/main.ts": ["attributes.ll", "compact-rule.ll", "fnref-places.ll", "loop-flow.ll", "parallel.ll", "portability-numbers.ll"],
+      "tests/link/net_quic_reset_token_window/main.ts": ["main.ll"],
+      "tests/link/port_utf8_offset_quiet/main.ts": ["main.ll"],
+      "tests/link/std_random/main.ts": ["main.ll"],
+      "tests/link/std_text_split_lines_simd/main.ts": ["main.ll"],
+      "tests/link/thread_mutex_string/main.ts": ["main.ll"],
+      "tests/link/thread_scope_basic/main.ts": ["main.ll"],
+      "tests/link/thread_scope_nested_arena/main.ts": ["main.ll"],
+      "tests/link/thread_task_private/main.ts": ["main.ll"],
+}).flatMap(([program, files]) =>
+  files.map((file) => ({
+    program,
+    file,
+    changelog: LOOP_CARRIED,
+    why: program.startsWith("tests/cases/arr_bounds_")
+      ? "a case new with this change, whose loop-carried proofs the reference cannot make"
+      : "a counter raised at most once a pass of a bounded loop is now proven, so its overflow check goes and the module's IR moves",
+  }))
+)
+
+/** Router perf S3's release-note words: a caller assumes the facts every return of a private method or module-local function leaves. The change's commit subject carries them verbatim. */
+const EXIT_FACTS = "callee exit facts for private methods and module-local functions"
+/** The compiler modules whose module-local functions and private methods now leave exit facts their callers read, so an index or overflow check goes and the module's IR moves. */
+const EXIT_FACTS_SRC = [
+  "checker.ll",
+  "defaults.ll",
+  "emit-parallel.ll",
+  "generics.ll",
+  "handles.ll",
+  "overloads.ll",
+  "panics.ll",
+  "validator.ll",
+]
+/** Router perf S3: a fact every return of a private method or module-local function leaves is assumed after its call, so the listed modules drop checks the callee already made. */
+const EXIT_FACTS_DECLARED = Object.entries({
+  "tests/cases/arr_bounds_exit_fact.ts": ["arr_bounds_exit_fact.ll"],
+  "tests/cases/arr_bounds_exit_fact_exported.ts": ["arr_bounds_exit_fact_exported.ll"],
+  "tests/cases/arr_bounds_exit_fact_via.ts": ["arr_bounds_exit_fact_via.ll"],
+  "tests/cases/arr_bounds_exit_fact_recursive.ts": ["arr_bounds_exit_fact_recursive.ll"],
+  "tests/cases/panics_overflow_via.ts": ["panics_overflow_via.ll"],
+  "tests/cases/union_narrowing_index_const.ts": ["union_narrowing_index_const.ll"],
+  "tests/link/net_http_direct_strict/main.ts": ["router.ll"],
+  "tests/link/thread_scope_region_own_handoff/main.ts": ["main.ll"],
+  "src/caller-contract.ts": EXIT_FACTS_SRC,
+  "src/contract-violation.ts": ["bounds.ll", ...EXIT_FACTS_SRC],
+  "src/fault-contract.ts": EXIT_FACTS_SRC,
+  "src/fault-eval.ts": ["bounds.ll", ...EXIT_FACTS_SRC],
+  "src/proto-cli.ts": EXIT_FACTS_SRC,
+  "src/window-contract.ts": EXIT_FACTS_SRC,
+  "tests/link/module_target_std_twin/main.ts": EXIT_FACTS_SRC,
+}).flatMap(([program, files]) =>
+  files.map((file) => ({
+    program,
+    file,
+    changelog: EXIT_FACTS,
+    why: program.startsWith("tests/cases/arr_bounds_exit_fact")
+      ? "a case new with this change, whose callee exit facts the reference cannot use"
+      : program === "tests/link/net_http_direct_strict/main.ts"
+        ? "Router.lookup no longer repeats the target-range guard its private enter() leaves as an exit fact, so router.ll moves"
+        : "a check a private method or module-local callee already made is now assumed after its call, so the check goes and the module's IR moves",
+  }))
+)
+/** The changelog words of hkdf-ascii-label, whose HKDF-Expand-Label refuses a label outside ASCII. */
+const HKDF_ASCII_LABEL = "refuse an HKDF-Expand-Label label outside ASCII"
+
+/** Why the seed refuses a program that declares an optional field with a default. */
+const OPTIONAL_DEFAULT_REFUSED =
+  "the program declares an optional field with a default, which the seed refuses (an optional field has no fixed slot there)"
+
+/** The changelog words of s19b, whose threads build runs nish:parallel on wasm threads in the page. */
+const WASM_THREADS = "nish:parallel on wasm threads in the browser gallery"
+
+/**
+ * Every wasm32 threads program: its .mjs sidecar hands the page's worker pool
+ * the thread block, the TLS size and alignment and the worker pieces, and its
+ * .d.ts types that field; the string reader copies out of shared memory first.
+ */
+const WASM_THREADS_DECLARED = [
+  "bench/gfx-swarm/main.ts",
+  "bench/gfx-terrain/main.ts",
+  "bench/par-alloc.ts",
+  "bench/par-compute.ts",
+  "bench/par-heavy-fold.ts",
+  "bench/par-heavy.ts",
+  "bench/par-heavy4.ts",
+  "bench/par-histogram-atomic.ts",
+  "bench/par-histogram.ts",
+  "bench/par-nbody.ts",
+  "bench/par-regions.ts",
+  "bench/par-scale.ts",
+  "bench/par-short.ts",
+  "bench/par-single.ts",
+  "bench/std-threads.ts",
+  "docs/cookbook/par-alloc.ts",
+  "docs/cookbook/par-capture.ts",
+  "docs/cookbook/par-map.ts",
+  "docs/cookbook/thread-atomic-array.ts",
+  "docs/cookbook/thread-atomic.ts",
+  "docs/cookbook/thread-channel.ts",
+  "docs/cookbook/thread-cross.ts",
+  "docs/cookbook/thread-mutex.ts",
+  "docs/cookbook/thread-scope.ts",
+  "docs/cookbook/thread-task-arrow.ts",
+  "examples/histogram-atomic.ts",
+  "examples/histogram.ts",
+  "examples/tasks.ts",
+  "tests/cases/arr_header_tbaa_threads.ts",
+  "tests/cases/mem_loop_scope_threads.ts",
+  "tests/cases/mem_threads_arena.ts",
+  "tests/link/arena_using_exit_paths/main.ts",
+  "tests/link/atomic_array_checked/main.ts",
+  "tests/link/atomic_array_negative_index/main.ts",
+  "tests/link/atomic_array_negative_length/main.ts",
+  "tests/link/atomic_array_out_of_range/main.ts",
+  "tests/link/atomic_index_proven/main.ts",
+  "tests/link/caller_contract_value_spawn/main.ts",
+  "tests/link/caps_parallel/main.ts",
+  "tests/link/cf_label_dispose_threads/main.ts",
+  "tests/link/enum_member_type_parallel/main.ts",
+  "tests/link/fnarg_capture_forward/main.ts",
+  "tests/link/mem_capture_parallel_forward/main.ts",
+  "tests/link/mem_using_arena_map/main.ts",
+  "tests/link/module_private_spawn/main.ts",
+  "tests/link/panics_parallel_length/main.ts",
+  "tests/link/panics_thread_stack/main.ts",
+  "tests/link/par_alloc/main.ts",
+  "tests/link/par_atomic/main.ts",
+  "tests/link/par_atomic_array/main.ts",
+  "tests/link/par_capture/main.ts",
+  "tests/link/par_capture_large/main.ts",
+  "tests/link/par_dst_short/main.ts",
+  "tests/link/par_from/main.ts",
+  "tests/link/par_into_fresh_object/main.ts",
+  "tests/link/par_into_fresh_pipeline/main.ts",
+  "tests/link/par_into_fresh_reads/main.ts",
+  "tests/link/par_map/main.ts",
+  "tests/link/par_map_captured_strings/main.ts",
+  "tests/link/par_map_idle/main.ts",
+  "tests/link/par_map_join_mixed/main.ts",
+  "tests/link/par_map_join_small/main.ts",
+  "tests/link/par_map_large/main.ts",
+  "tests/link/par_map_new/main.ts",
+  "tests/link/par_map_read_capture/main.ts",
+  "tests/link/par_map_read_into/main.ts",
+  "tests/link/par_map_read_into_keys/main.ts",
+  "tests/link/par_map_reclaim/main.ts",
+  "tests/link/par_map_reclaim_escapes/main.ts",
+  "tests/link/par_map_reclaim_strings/main.ts",
+  "tests/link/par_map_release/main.ts",
+  "tests/link/par_map_string/main.ts",
+  "tests/link/par_map_table_reads/main.ts",
+  "tests/link/par_map_vector/main.ts",
+  "tests/link/par_panic_once/main.ts",
+  "tests/link/par_reduce/main.ts",
+  "tests/link/par_reduce_blocks/main.ts",
+  "tests/link/parallel_length_proven/main.ts",
+  "tests/link/port_num_capture_wide/main.ts",
+  "tests/link/port_rec_capture_copy/main.ts",
+  "tests/link/port_rec_capture_quiet/main.ts",
+  "tests/link/port_str_capture_offset/main.ts",
+  "tests/link/port_str_capture_result/main.ts",
+  "tests/link/port_utf8_offset_parallel_body/main.ts",
+  "tests/link/port_utf8_offset_parallel_from/main.ts",
+  "tests/link/port_utf8_offset_parallel_reduce/main.ts",
+  "tests/link/port_utf8_offset_quiet/main.ts",
+  "tests/link/port_utf8_offset_walk_limits/main.ts",
+  "tests/link/range_export_napi_async/main.ts",
+  "tests/link/simd_parallel_capture/main.ts",
+  "tests/link/spawn_slot_proven/main.ts",
+  "tests/link/std_random/main.ts",
+  "tests/link/storage_parallel_read/main.ts",
+  "tests/link/thread_adopt_lifetime/main.ts",
+  "tests/link/thread_atomic_array/main.ts",
+  "tests/link/thread_atomic_tasks/main.ts",
+  "tests/link/thread_atomic_unreached/main.ts",
+  "tests/link/thread_bcrypt_batch/main.ts",
+  "tests/link/thread_bcrypt_batcher/main.ts",
+  "tests/link/thread_bcrypt_task/main.ts",
+  "tests/link/thread_channel_ctor_reads/main.ts",
+  "tests/link/thread_channel_exit_paths/main.ts",
+  "tests/link/thread_channel_kinds/main.ts",
+  "tests/link/thread_channel_parent_drain/main.ts",
+  "tests/link/thread_channel_pipeline/main.ts",
+  "tests/link/thread_channel_string/main.ts",
+  "tests/link/thread_channel_string_many/main.ts",
+  "tests/link/thread_channel_two_producers/main.ts",
+  "tests/link/thread_host_facts_task/main.ts",
+  "tests/link/thread_mutex_contended/main.ts",
+  "tests/link/thread_mutex_counter/main.ts",
+  "tests/link/thread_mutex_exit_paths/main.ts",
+  "tests/link/thread_mutex_helper/main.ts",
+  "tests/link/thread_mutex_histogram/main.ts",
+  "tests/link/thread_mutex_null_store/main.ts",
+  "tests/link/thread_mutex_nullable_string/main.ts",
+  "tests/link/thread_mutex_or_return/main.ts",
+  "tests/link/thread_mutex_scalar/main.ts",
+  "tests/link/thread_mutex_string/main.ts",
+  "tests/link/thread_mutex_using_mixed/main.ts",
+  "tests/link/thread_no_strict_hidden_task/main.ts",
+  "tests/link/thread_panic_once/main.ts",
+  "tests/link/thread_private_prefixed_names/main.ts",
+  "tests/link/thread_scope_basic/main.ts",
+  "tests/link/thread_scope_exit_paths/main.ts",
+  "tests/link/thread_scope_libc_named_tasks/main.ts",
+  "tests/link/thread_scope_many_arrays/main.ts",
+  "tests/link/thread_scope_nested_arena/main.ts",
+  "tests/link/thread_scope_reclaim/main.ts",
+  "tests/link/thread_scope_reclaim_escapes/main.ts",
+  "tests/link/thread_scope_region_fresh_object/main.ts",
+  "tests/link/thread_scope_region_kept_own/main.ts",
+  "tests/link/thread_scope_region_map_get_or_insert/main.ts",
+  "tests/link/thread_scope_region_map_set/main.ts",
+  "tests/link/thread_scope_region_own_handoff/main.ts",
+  "tests/link/thread_scope_region_own_tables/main.ts",
+  "tests/link/thread_scope_region_param_lookup/main.ts",
+  "tests/link/thread_scope_region_read_back/main.ts",
+  "tests/link/thread_scope_region_set_add/main.ts",
+  "tests/link/thread_scope_task_map_reads/main.ts",
+  "tests/link/thread_sibling_disjoint_atomics/main.ts",
+  "tests/link/thread_sibling_disjoint_mutex/main.ts",
+  "tests/link/thread_sibling_disjoint_mutex_types/main.ts",
+  "tests/link/thread_stack_computed_small/main.ts",
+  "tests/link/thread_stack_deep/main.ts",
+  "tests/link/thread_stack_minimum/main.ts",
+  "tests/link/thread_task_arrow/main.ts",
+  "tests/link/thread_task_own_writes/main.ts",
+  "tests/link/thread_task_private/main.ts",
+  "tests/link/thread_task_release/main.ts",
+  "tests/link/thread_task_string/main.ts",
+  "tests/link/thread_task_void/main.ts",
+  "tests/link/thread_task_wipe/main.ts",
+  "tests/link/thread_task_wipe_secret/main.ts",
+  "tests/link/union_narrowing_capture/main.ts",
+].flatMap((program) => {
+  const base = program.slice(program.lastIndexOf("/") + 1, -".ts".length)
+  return [".mjs", ".d.ts"].map((ext) => ({
+    program,
+    file: base + ext,
+    changelog: WASM_THREADS,
+    why:
+      ext === ".mjs"
+        ? "the sidecar gains a threads field for the page's worker pool, and its string reader copies a shared-memory view before TextDecoder reads it"
+        : "the declaration types the sidecar's new threads field",
+  }))
+})
+
 const DECLARED = [
+  ...WASM_THREADS_DECLARED,
+  ...S14_DECLARED,
+  ...LOOP_CARRIED_DECLARED,
+  ...EXIT_FACTS_DECLARED,
+  ...RSA_PSS_SERVER_DECLARED,
+  ...CONSTANT_CONTRACTS_DECLARED,
+  ...CONTRACT_BREAKS_DECLARED,
+  // The microsecond batch window: its pin and its cookbook entry name the
+  // builtin the 0.56.0 seed does not have.
+  ...["tests/cases/net_poll_batch_us.ts", "docs/cookbook/builtin-net-poll-batch-us.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "pollWaitBatchUs, a batch window in microseconds",
+    why: "the program calls pollWaitBatchUs from nish:net, which is new in this release, so the reference refuses it",
+  })),
+  // #2776: an all-scalar Result too wide for the packed word crosses a Nish
+  // call as { i1, i64, i64 }, so a module that declares a std/ method
+  // returning Result<i64, i32> declares it by value.
+  {
+    program: "bench/sqlite-feed/main.ts",
+    file: "rec.ll",
+    changelog: "pass all-scalar Results by value between Nish functions",
+    why: "rec.ll declares Cursor.nextRowid and Cursor.previousRowid, whose Result<i64, i32> the candidate returns as { i1, i64, i64 } where the reference returns an arena pointer",
+  },
+  {
+    program: "tests/cases/result_wide_scalars.ts",
+    file: "result_wide_scalars.ll",
+    changelog: "pass all-scalar Results by value between Nish functions",
+    why: "a program new with this change, pinning Result<u64, i32> and Result<f64, i32> through calls, function values and methods; the candidate passes each as { i1, i64, i64 } where the reference allocates a %struct.nish_result and passes its pointer, so every function's signature and body differs",
+  },
+  // #2496: the case that drives openHttp3Server's config check is a corpus
+  // program new with that PR, so the reference builds it against its own std/.
+  ...["http3-frame.ll", "main.ll", "peer.ll", "tls.ll"].map((file) => ({
+    program: "tests/link/net_http3_server_refused_config/main.ts",
+    file,
+    changelog: "openHttp3Server refuses a config its connections refuse",
+    why: "a program new with this change, pinning the Err openHttp3Server answers for each rule a slot's Http3Connection checks; the reference builds it against its own std/, whose QpackEncoder.encodeField returns nothing, whose tls.ll has no nish_result.arr.u8.i32 and whose http3-frame.ll still formats its window panic, so each file differs as the same file of net_http3 and net_http3_server_bad_config, which import the same modules, does",
+  })),
+  // #2472: the S3 json pin is a corpus program new with this PR; S3 changes no std/ code.
+  ...["json-value.ll", "main.ll"].map((file) => ({
+    program: "tests/link/json_s3_no_panic/main.ts",
+    file,
+    changelog: "panics downstream S3 — json, json-tokenizer and json-value",
+    why: "a program new with this change, whose nish/json-value since the 0.50.0 reference regrows in bulk (#2449) and so declares llvm.memmove, moving every later line of json-value.ll, and whose main.ll declares JsonDocument.append and reserve under attribute group #1 rather than #0",
+  })),
+  // WP80 S9: a handler given a failed pollCreate answers HANDLER_NO_LOOP from
+  // wait, a constant the reference's std does not export.
+  {
+    program: "tests/link/net_handler_dead_loop/main.ts",
+    file: "exit",
+    changelog: DECODER_LIMIT,
+    why: "the case imports HANDLER_NO_LOOP, which nish/net/handler exports only from this change, so the reference refuses it",
+  },
+  // WP80 S9: HttpBodyDecoder's limit has a fault contract the handler checks
+  // first, and the handler decodes through tryDecode.
+  ...decoderLimit(
+    "HttpBodyDecoder's constructor opens with the httpCheckBodyDecoder fault guard and http-compress.ll gains httpBodyDecoderFault, so the module moves",
+    {
+      "bench/brotli/main.ts": ["http-compress.ll"],
+      "bench/http-app-carrier.ts": ["http-compress.ll"],
+      "bench/http1-conn/main.ts": ["http-compress.ll"],
+      "bench/http1-request/main.ts": ["http-compress.ll"],
+      "bench/http1-server.ts": ["http-compress.ll"],
+      "bench/httparena/main.ts": ["http-compress.ll"],
+      "bench/pg-carrier.ts": ["http-compress.ll"],
+      "bench/std-http1.ts": ["http-compress.ll"],
+      "bench/techempower/main.ts": ["http-compress.ll"],
+      "examples/file-server.ts": ["http-compress.ll"],
+      "examples/http-app/main.ts": ["http-compress.ll"],
+      "examples/prefork-server.ts": ["http-compress.ll"],
+      "examples/relay/main.ts": ["http-compress.ll"],
+      "tests/link/httparena_entry/main.ts": ["http-compress.ll"],
+      "tests/link/net_grpc/main.ts": ["http-compress.ll"],
+      "tests/link/net_grpc_interop/main.ts": ["http-compress.ll"],
+      "tests/link/net_handler/main.ts": ["http-compress.ll"],
+      "tests/link/net_handler_batch_limits/main.ts": ["http-compress.ll"],
+      "tests/link/net_handler_bomb/main.ts": ["http-compress.ll"],
+      "tests/link/net_handler_descriptors/main.ts": ["http-compress.ll"],
+      "tests/link/net_handler_limits_panic/main.ts": ["http-compress.ll"],
+      "tests/link/net_handler_open/main.ts": ["http-compress.ll"],
+      "tests/link/net_handler_overlong/main.ts": ["http-compress.ll"],
+      "tests/link/net_handler_pipelined_stream/main.ts": ["http-compress.ll"],
+      "tests/link/net_handler_refused/main.ts": ["http-compress.ll"],
+      "tests/link/net_handler_rest_close/main.ts": ["http-compress.ll"],
+      "tests/link/net_handler_short/main.ts": ["http-compress.ll"],
+      "tests/link/net_handler_steps/main.ts": ["http-compress.ll"],
+      "tests/link/net_handler_steps_split/main.ts": ["http-compress.ll"],
+      "tests/link/net_handler_try_answers/main.ts": ["http-compress.ll"],
+      "tests/link/net_handler_unbegun/main.ts": ["http-compress.ll"],
+      "tests/link/net_http1_server/main.ts": ["http-compress.ll"],
+      "tests/link/net_http1_server_bad_config/main.ts": ["http-compress.ll"],
+      "tests/link/net_http1_server_bad_head/main.ts": ["http-compress.ll"],
+      "tests/link/net_http1_server_bad_head_timeout/main.ts": ["http-compress.ll"],
+      "tests/link/net_http1_server_bad_linger/main.ts": ["http-compress.ll"],
+      "tests/link/net_http1_server_bad_linger_bytes/main.ts": ["http-compress.ll"],
+      "tests/link/net_http1_server_bad_message/main.ts": ["http-compress.ll"],
+      "tests/link/net_http1_server_checked/main.ts": ["http-compress.ll"],
+      "tests/link/net_http1_server_f64/main.ts": ["http-compress.ll"],
+      "tests/link/net_http1_server_feed_window/main.ts": ["http-compress.ll"],
+      "tests/link/net_http1_server_frame_window/main.ts": ["http-compress.ll"],
+      "tests/link/net_http1_server_head_reuse/main.ts": ["http-compress.ll"],
+      "tests/link/net_http1_server_implicit_end/main.ts": ["http-compress.ll"],
+      "tests/link/net_http1_server_lend_park/main.ts": ["http-compress.ll"],
+      "tests/link/net_http1_server_send_body/main.ts": ["http-compress.ll"],
+      "tests/link/net_http1_server_send_body_window/main.ts": ["http-compress.ll"],
+      "tests/link/net_http1_server_write_window/main.ts": ["http-compress.ll"],
+      "tests/link/net_http1_wire_refusals/main.ts": ["http-compress.ll"],
+      "tests/link/net_http2_bad_config_tls/main.ts": ["http-compress.ll"],
+      "tests/link/net_http2_cleartext/main.ts": ["http-compress.ll"],
+      "tests/link/net_http2_cleartext_bad_slots/main.ts": ["http-compress.ll"],
+      "tests/link/net_http2_cleartext_bad_timeout/main.ts": ["http-compress.ll"],
+      "tests/link/net_http2_tls/main.ts": ["http-compress.ll"],
+      "tests/link/net_http2_tls_f64/main.ts": ["http-compress.ll"],
+      "tests/link/net_http3/main.ts": ["http-compress.ll"],
+      "tests/link/net_http3_bad_body_chunk/main.ts": ["http-compress.ll"],
+      "tests/link/net_http3_bad_config/main.ts": ["http-compress.ll"],
+      "tests/link/net_http3_bad_credit/main.ts": ["http-compress.ll"],
+      "tests/link/net_http3_bad_local_limit/main.ts": ["http-compress.ll"],
+      "tests/link/net_http3_bad_reset_budget/main.ts": ["http-compress.ll"],
+      "tests/link/net_http3_bad_uni_limit/main.ts": ["http-compress.ll"],
+      "tests/link/net_http3_bad_write_chunk/main.ts": ["http-compress.ll"],
+      "tests/link/net_http3_ecn/main.ts": ["http-compress.ll"],
+      "tests/link/net_http3_ecn_f64/main.ts": ["http-compress.ll"],
+      "tests/link/net_http3_errors/main.ts": ["http-compress.ll"],
+      "tests/link/net_http3_errors_f64/main.ts": ["http-compress.ll"],
+      "tests/link/net_http3_f64/main.ts": ["http-compress.ll"],
+      "tests/link/net_http3_server/main.ts": ["http-compress.ll"],
+      "tests/link/net_http3_server_bad_config/main.ts": ["http-compress.ll"],
+      "tests/link/net_http3_server_bad_head_timeout/main.ts": ["http-compress.ll"],
+      "tests/link/net_http3_server_bad_idle_timeout/main.ts": ["http-compress.ll"],
+      "tests/link/net_http3_server_f64/main.ts": ["http-compress.ll"],
+      "tests/link/net_http3_write_window/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_app/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_date/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_date_f64/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_bad_limit/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_bad_param/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_bad_watch/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_caps/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_carriers/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_end_short/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_end_unstarted/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_foreign/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h1_fields/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h1_head/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h1_slots/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h1_tls/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h1_tls_slots/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h1_tls_twice/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h1_tls_wait/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h1_twice/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h2_connect/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h2_head/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h2_refused/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h2_slots/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h2_twice/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h2c/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h2c_default_refused/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h2c_preface/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h2c_preface_drain/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h2c_preface_ended/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h2c_preface_full/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h2c_preface_h1/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h2c_preface_late/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h2c_preface_partial/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h2c_preface_pri/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h2c_preface_release/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h2c_preface_silent/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h3_head/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h3_slots/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h3_twice/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_h3_webtransport/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_lifecycle/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_matrix/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_start_fields/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_start_length/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_start_refused/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_start_status/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_start_twice/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_steps/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_steps_full/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_steps_split/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_stream/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_take_none/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_timeouts/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_trailers_after_end/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_trailers_ended/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_trailers_fields/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_trailers_h1/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_trailers_h3/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_trailers_short/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_trailers_unstarted/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_unbegun/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_wait_tls/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_write_long/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_write_unstarted/main.ts": ["http-compress.ll"],
+      "tests/link/net_http_server_write_window/main.ts": ["http-compress.ll"],
+      "tests/link/net_interop_server/main.ts": ["http-compress.ll"],
+      "tests/link/net_interop_server_f64/main.ts": ["http-compress.ll"],
+      "tests/link/net_loopback/main.ts": ["http-compress.ll"],
+      "tests/link/net_loopback_f64/main.ts": ["http-compress.ll"],
+      "tests/link/net_quic_prefork/main.ts": ["http-compress.ll"],
+      "tests/link/net_quic_server_wipes/main.ts": ["http-compress.ll"],
+      "tests/link/net_quic_server_wipes_f64/main.ts": ["http-compress.ll"],
+      "tests/link/net_quic_worker/main.ts": ["http-compress.ll"],
+      "tests/link/net_relay/main.ts": ["http-compress.ll"],
+      "tests/link/net_relay_bad_hello/main.ts": ["http-compress.ll"],
+      "tests/link/net_relay_bad_idle/main.ts": ["http-compress.ll"],
+      "tests/link/net_relay_bad_path/main.ts": ["http-compress.ll"],
+      "tests/link/net_relay_bad_per_peer/main.ts": ["http-compress.ll"],
+      "tests/link/net_relay_bad_pool/main.ts": ["http-compress.ll"],
+      "tests/link/net_relay_bad_rate/main.ts": ["http-compress.ll"],
+      "tests/link/net_relay_bad_sessions/main.ts": ["http-compress.ll"],
+      "tests/link/net_relay_bad_spare/main.ts": ["http-compress.ll"],
+      "tests/link/net_relay_bad_stats/main.ts": ["http-compress.ll"],
+      "tests/link/net_relay_f64/main.ts": ["http-compress.ll"],
+      "tests/link/net_relay_forged/main.ts": ["http-compress.ll"],
+      "tests/link/net_relay_soak/main.ts": ["http-compress.ll"],
+      "tests/link/net_serve/main.ts": ["http-compress.ll"],
+      "tests/link/net_serve_burst/main.ts": ["http-compress.ll"],
+      "tests/link/net_serve_deadline/main.ts": ["http-compress.ll"],
+      "tests/link/net_serve_hangup/main.ts": ["http-compress.ll"],
+      "tests/link/net_serve_head_drain/main.ts": ["http-compress.ll"],
+      "tests/link/net_serve_idle_record/main.ts": ["http-compress.ll"],
+      "tests/link/net_serve_lent_window/main.ts": ["http-compress.ll"],
+      "tests/link/net_serve_pg/main.ts": ["http-compress.ll"],
+      "tests/link/net_serve_pipelined_flat/main.ts": ["http-compress.ll"],
+      "tests/link/net_serve_queued_wait/main.ts": ["http-compress.ll"],
+      "tests/link/net_serve_raw/main.ts": ["http-compress.ll"],
+      "tests/link/net_serve_rss_flat/main.ts": ["http-compress.ll"],
+      "tests/link/net_serve_server_field/main.ts": ["http-compress.ll"],
+      "tests/link/net_serve_server_panic/main.ts": ["http-compress.ll"],
+      "tests/link/net_serve_shutdown/main.ts": ["http-compress.ll"],
+      "tests/link/net_serve_slot_reuse/main.ts": ["http-compress.ll"],
+      "tests/link/net_serve_try/main.ts": ["http-compress.ll"],
+      "tests/link/net_static/main.ts": ["http-compress.ll"],
+      "tests/link/net_tls_rsa_server/main.ts": ["http-compress.ll"],
+      "tests/link/net_upstream/main.ts": ["http-compress.ll"],
+      "tests/link/net_upstream_release/main.ts": ["http-compress.ll"],
+      "tests/link/net_webtransport/main.ts": ["http-compress.ll"],
+      "tests/link/net_webtransport_bad_datagrams/main.ts": ["http-compress.ll"],
+      "tests/link/net_webtransport_bad_datagrams_off/main.ts": ["http-compress.ll"],
+      "tests/link/net_webtransport_bad_idle/main.ts": ["http-compress.ll"],
+      "tests/link/net_webtransport_bad_layer/main.ts": ["http-compress.ll"],
+      "tests/link/net_webtransport_bad_pending/main.ts": ["http-compress.ll"],
+      "tests/link/net_webtransport_bad_pending_high/main.ts": ["http-compress.ll"],
+      "tests/link/net_webtransport_bad_rate/main.ts": ["http-compress.ll"],
+      "tests/link/net_webtransport_bad_sessions/main.ts": ["http-compress.ll"],
+      "tests/link/net_webtransport_bad_streams/main.ts": ["http-compress.ll"],
+      "tests/link/net_webtransport_bad_streams_high/main.ts": ["http-compress.ll"],
+      "tests/link/net_webtransport_close_window/main.ts": ["http-compress.ll"],
+      "tests/link/net_webtransport_datagram_window/main.ts": ["http-compress.ll"],
+      "tests/link/net_webtransport_f64/main.ts": ["http-compress.ll"],
+      "tests/link/net_webtransport_stream_window/main.ts": ["http-compress.ll"],
+      "tests/link/net_webtransport_whole_window/main.ts": ["http-compress.ll"],
+      "tests/link/region_sessions_soak/main.ts": ["http-compress.ll"],
+      "tests/link/std_compress_f64/main.ts": ["http-compress.ll"],
+      "tests/link/std_http1_config_checked/main.ts": ["http-compress.ll"],
+      "tests/link/std_http1_encoded_window/main.ts": ["http-compress.ll"],
+      "tests/link/std_http1_end_head/main.ts": ["http-compress.ll"],
+      "tests/link/std_http1_mss/main.ts": ["http-compress.ll"],
+      "tests/link/std_http1_output_bytes/main.ts": ["http-compress.ll"],
+      "tests/link/std_http_compress/main.ts": ["http-compress.ll"],
+      "tests/link/std_postgres_async/main.ts": ["http-compress.ll"],
+      "tests/link/std_postgres_async_cancel/main.ts": ["http-compress.ll"],
+      "tests/link/std_postgres_async_caps_panic/main.ts": ["http-compress.ll"],
+      "tests/link/std_postgres_async_depth_panic/main.ts": ["http-compress.ll"],
+      "tests/link/std_postgres_async_double_release_panic/main.ts": ["http-compress.ll"],
+      "tests/link/std_postgres_async_flat/main.ts": ["http-compress.ll"],
+      "tests/link/std_postgres_async_pipeline/main.ts": ["http-compress.ll"],
+      "tests/link/std_postgres_async_release_closed_panic/main.ts": ["http-compress.ll"],
+      "tests/link/std_postgres_async_release_panic/main.ts": ["http-compress.ll"],
+      "tests/link/std_postgres_async_seat_statement_panic/main.ts": ["http-compress.ll"],
+      "tests/link/std_postgres_async_seat_ticket_panic/main.ts": ["http-compress.ll"],
+      "tests/link/std_postgres_async_size_panic/main.ts": ["http-compress.ll"],
+      "tests/link/std_postgres_carrier/main.ts": ["http-compress.ll"],
+      "tests/link/std_postgres_carrier_attach_panic/main.ts": ["http-compress.ll"],
+      "tests/link/std_postgres_carrier_batcher_panic/main.ts": ["http-compress.ll"],
+      "tests/link/std_postgres_carrier_connection_panic/main.ts": ["http-compress.ll"],
+      "tests/link/std_postgres_carrier_limits_panic/main.ts": ["http-compress.ll"],
+      "tests/link/std_postgres_carrier_next_panic/main.ts": ["http-compress.ll"],
+      "tests/link/std_postgres_carrier_request_panic/main.ts": ["http-compress.ll"],
+      "tests/link/std_postgres_carrier_send_panic/main.ts": ["http-compress.ll"],
+      "tests/link/std_postgres_tls/main.ts": ["http-compress.ll"],
+      "tests/link/std_postgres_tls_roots_panic/main.ts": ["http-compress.ll"],
+      "tests/link/std_postgres_tls_unix_panic/main.ts": ["http-compress.ll"],
+      "tests/link/tfb_async_db/main.ts": ["http-compress.ll"],
+      "tests/link/tfb_async_entry/main.ts": ["http-compress.ll"],
+      "tests/link/tfb_db/main.ts": ["http-compress.ll"],
+      "tests/link/tfb_entry/main.ts": ["http-compress.ll"],
+    }
+  ),
+  ...decoderLimit(
+    "HttpHandler copies through tryCopyBytes, builds its body decoder through handlerDecoder and decodes through tryDecode, so handler.ll moves",
+    {
+      "bench/http1-server.ts": ["handler.ll"],
+      "bench/httparena/main.ts": ["handler.ll"],
+      "bench/pg-carrier.ts": ["handler.ll"],
+      "examples/http-app/main.ts": ["handler.ll"],
+      "tests/link/httparena_entry/main.ts": ["handler.ll"],
+      "tests/link/net_grpc/main.ts": ["handler.ll"],
+      "tests/link/net_grpc_interop/main.ts": ["handler.ll"],
+      "tests/link/net_handler/main.ts": ["handler.ll"],
+      "tests/link/net_handler_batch_limits/main.ts": ["handler.ll"],
+      "tests/link/net_handler_bomb/main.ts": ["handler.ll"],
+      "tests/link/net_handler_descriptors/main.ts": ["handler.ll"],
+      "tests/link/net_handler_limits_panic/main.ts": ["handler.ll"],
+      "tests/link/net_handler_open/main.ts": ["handler.ll"],
+      "tests/link/net_handler_overlong/main.ts": ["handler.ll"],
+      "tests/link/net_handler_pipelined_stream/main.ts": ["handler.ll"],
+      "tests/link/net_handler_refused/main.ts": ["handler.ll"],
+      "tests/link/net_handler_rest_close/main.ts": ["handler.ll"],
+      "tests/link/net_handler_short/main.ts": ["handler.ll"],
+      "tests/link/net_handler_steps/main.ts": ["handler.ll"],
+      "tests/link/net_handler_steps_split/main.ts": ["handler.ll"],
+      "tests/link/net_handler_try_answers/main.ts": ["handler.ll"],
+      "tests/link/net_handler_unbegun/main.ts": ["handler.ll"],
+      "tests/link/net_http_app/main.ts": ["handler.ll"],
+      "tests/link/net_http_server/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_bad_limit/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_bad_param/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_bad_watch/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_caps/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_carriers/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_end_short/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_end_unstarted/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_foreign/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h1_fields/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h1_head/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h1_slots/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h1_tls/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h1_tls_slots/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h1_tls_twice/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h1_tls_wait/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h1_twice/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h2_connect/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h2_head/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h2_refused/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h2_slots/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h2_twice/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h2c/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h2c_default_refused/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h2c_preface/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h2c_preface_drain/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h2c_preface_ended/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h2c_preface_full/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h2c_preface_h1/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h2c_preface_late/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h2c_preface_partial/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h2c_preface_pri/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h2c_preface_silent/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h3_head/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h3_slots/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h3_twice/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h3_webtransport/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_lifecycle/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_matrix/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_start_fields/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_start_length/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_start_refused/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_start_status/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_start_twice/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_steps/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_steps_full/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_steps_split/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_stream/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_take_none/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_timeouts/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_trailers_after_end/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_trailers_ended/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_trailers_fields/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_trailers_h1/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_trailers_h3/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_trailers_short/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_trailers_unstarted/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_unbegun/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_wait_tls/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_write_long/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_write_unstarted/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_write_window/main.ts": ["handler.ll"],
+      "tests/link/net_serve/main.ts": ["handler.ll"],
+      "tests/link/net_serve_burst/main.ts": ["handler.ll"],
+      "tests/link/net_serve_deadline/main.ts": ["handler.ll"],
+      "tests/link/net_serve_hangup/main.ts": ["handler.ll"],
+      "tests/link/net_serve_head_drain/main.ts": ["handler.ll"],
+      "tests/link/net_serve_idle_record/main.ts": ["handler.ll"],
+      "tests/link/net_serve_lent_window/main.ts": ["handler.ll"],
+      "tests/link/net_serve_pg/main.ts": ["handler.ll"],
+      "tests/link/net_serve_pipelined_flat/main.ts": ["handler.ll"],
+      "tests/link/net_serve_queued_wait/main.ts": ["handler.ll"],
+      "tests/link/net_serve_raw/main.ts": ["handler.ll"],
+      "tests/link/net_serve_rss_flat/main.ts": ["handler.ll"],
+      "tests/link/net_serve_server_field/main.ts": ["handler.ll"],
+      "tests/link/net_serve_server_panic/main.ts": ["handler.ll"],
+      "tests/link/net_serve_shutdown/main.ts": ["handler.ll"],
+      "tests/link/net_serve_slot_reuse/main.ts": ["handler.ll"],
+      "tests/link/net_serve_try/main.ts": ["handler.ll"],
+      "tests/link/net_static/main.ts": ["handler.ll"],
+      "tests/link/net_tls_rsa_server/main.ts": ["handler.ll"],
+      "tests/link/net_upstream/main.ts": ["handler.ll"],
+      "tests/link/net_upstream_release/main.ts": ["handler.ll"],
+      "tests/link/std_postgres_async/main.ts": ["handler.ll"],
+      "tests/link/std_postgres_async_cancel/main.ts": ["handler.ll"],
+      "tests/link/std_postgres_async_caps_panic/main.ts": ["handler.ll"],
+      "tests/link/std_postgres_async_depth_panic/main.ts": ["handler.ll"],
+      "tests/link/std_postgres_async_double_release_panic/main.ts": ["handler.ll"],
+      "tests/link/std_postgres_async_flat/main.ts": ["handler.ll"],
+      "tests/link/std_postgres_async_pipeline/main.ts": ["handler.ll"],
+      "tests/link/std_postgres_async_release_closed_panic/main.ts": ["handler.ll"],
+      "tests/link/std_postgres_async_release_panic/main.ts": ["handler.ll"],
+      "tests/link/std_postgres_async_seat_statement_panic/main.ts": ["handler.ll"],
+      "tests/link/std_postgres_async_seat_ticket_panic/main.ts": ["handler.ll"],
+      "tests/link/std_postgres_async_size_panic/main.ts": ["handler.ll"],
+      "tests/link/std_postgres_carrier/main.ts": ["handler.ll"],
+      "tests/link/std_postgres_carrier_attach_panic/main.ts": ["handler.ll"],
+      "tests/link/std_postgres_carrier_batcher_panic/main.ts": ["handler.ll"],
+      "tests/link/std_postgres_carrier_connection_panic/main.ts": ["handler.ll"],
+      "tests/link/std_postgres_carrier_limits_panic/main.ts": ["handler.ll"],
+      "tests/link/std_postgres_carrier_next_panic/main.ts": ["handler.ll"],
+      "tests/link/std_postgres_carrier_request_panic/main.ts": ["handler.ll"],
+      "tests/link/std_postgres_carrier_send_panic/main.ts": ["handler.ll"],
+      "tests/link/std_postgres_tls/main.ts": ["handler.ll"],
+      "tests/link/std_postgres_tls_roots_panic/main.ts": ["handler.ll"],
+      "tests/link/std_postgres_tls_unix_panic/main.ts": ["handler.ll"],
+      "tests/link/tfb_async_db/main.ts": ["handler.ll"],
+      "tests/link/tfb_async_entry/main.ts": ["handler.ll"],
+      "tests/link/tfb_db/main.ts": ["handler.ll"],
+    }
+  ),
+  ...decoderLimit(
+    "http1TryWriteChunk's digit loop keeps its index inside the output, so http1-codec.ll moves",
+    {
+      "bench/http-app-carrier.ts": ["http1-codec.ll"],
+      "bench/http1-conn/main.ts": ["http1-codec.ll"],
+      "bench/http1-parse/main.ts": ["http1-codec.ll"],
+      "bench/http1-request/main.ts": ["http1-codec.ll"],
+      "bench/http1-server.ts": ["http1-codec.ll"],
+      "bench/httparena/main.ts": ["http1-codec.ll"],
+      "bench/pg-carrier.ts": ["http1-codec.ll"],
+      "bench/std-http1.ts": ["http1-codec.ll"],
+      "bench/techempower/main.ts": ["http1-codec.ll"],
+      "examples/file-server.ts": ["http1-codec.ll"],
+      "examples/http-app/main.ts": ["http1-codec.ll"],
+      "examples/http-get-json.ts": ["http1-codec.ll"],
+      "examples/prefork-server.ts": ["http1-codec.ll"],
+      "examples/relay/main.ts": ["http1-codec.ll"],
+      "tests/link/httparena_entry/main.ts": ["http1-codec.ll"],
+      "tests/link/net_fetch_async/main.ts": ["http1-codec.ll"],
+      "tests/link/net_fetch_async_deadline/main.ts": ["http1-codec.ll"],
+      "tests/link/net_fetch_async_dns_slow/main.ts": ["http1-codec.ll"],
+      "tests/link/net_fetch_async_flat/main.ts": ["http1-codec.ll"],
+      "tests/link/net_fetch_async_https/main.ts": ["http1-codec.ll"],
+      "tests/link/net_fetch_async_https_flat/main.ts": ["http1-codec.ll"],
+      "tests/link/net_fetch_async_overlap/main.ts": ["http1-codec.ll"],
+      "tests/link/net_fetch_async_policy/main.ts": ["http1-codec.ll"],
+      "tests/link/net_grpc/main.ts": ["http1-codec.ll"],
+      "tests/link/net_grpc_interop/main.ts": ["http1-codec.ll"],
+      "tests/link/net_handler/main.ts": ["http1-codec.ll"],
+      "tests/link/net_handler_batch_limits/main.ts": ["http1-codec.ll"],
+      "tests/link/net_handler_bomb/main.ts": ["http1-codec.ll"],
+      "tests/link/net_handler_descriptors/main.ts": ["http1-codec.ll"],
+      "tests/link/net_handler_limits_panic/main.ts": ["http1-codec.ll"],
+      "tests/link/net_handler_open/main.ts": ["http1-codec.ll"],
+      "tests/link/net_handler_overlong/main.ts": ["http1-codec.ll"],
+      "tests/link/net_handler_pipelined_stream/main.ts": ["http1-codec.ll"],
+      "tests/link/net_handler_refused/main.ts": ["http1-codec.ll"],
+      "tests/link/net_handler_rest_close/main.ts": ["http1-codec.ll"],
+      "tests/link/net_handler_short/main.ts": ["http1-codec.ll"],
+      "tests/link/net_handler_steps/main.ts": ["http1-codec.ll"],
+      "tests/link/net_handler_steps_split/main.ts": ["http1-codec.ll"],
+      "tests/link/net_handler_try_answers/main.ts": ["http1-codec.ll"],
+      "tests/link/net_handler_unbegun/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_chunk_window/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_client/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_client_f64/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_client_feed_window/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_client_feed_window_len/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_client_feed_window_off/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_f64/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_feed_window/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_parse_diff/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_server/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_server_bad_config/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_server_bad_head/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_server_bad_head_timeout/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_server_bad_linger/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_server_bad_linger_bytes/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_server_bad_message/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_server_checked/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_server_f64/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_server_feed_window/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_server_frame_window/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_server_head_reuse/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_server_implicit_end/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_server_lend_park/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_server_send_body/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_server_send_body_window/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_server_write_window/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_wire_refusals/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http1_write_chunk_window/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http2_bad_config_tls/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http2_cleartext/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http2_cleartext_bad_slots/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http2_cleartext_bad_timeout/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http2_tls/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http2_tls_f64/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http3/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http3_bad_body_chunk/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http3_bad_config/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http3_bad_credit/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http3_bad_local_limit/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http3_bad_reset_budget/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http3_bad_uni_limit/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http3_bad_write_chunk/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http3_ecn/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http3_ecn_f64/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http3_errors/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http3_errors_f64/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http3_f64/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http3_server/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http3_server_bad_config/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http3_server_bad_head_timeout/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http3_server_bad_idle_timeout/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http3_server_f64/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http3_write_window/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_app/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_date/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_date_f64/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_fetch/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_fetch_f64/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_fetch_tls/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_bad_limit/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_bad_param/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_bad_watch/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_caps/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_carriers/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_end_short/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_end_unstarted/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_foreign/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h1_fields/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h1_head/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h1_slots/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h1_tls/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h1_tls_slots/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h1_tls_twice/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h1_tls_wait/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h1_twice/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h2_connect/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h2_head/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h2_refused/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h2_slots/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h2_twice/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h2c/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h2c_default_refused/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h2c_preface/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h2c_preface_drain/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h2c_preface_ended/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h2c_preface_full/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h2c_preface_h1/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h2c_preface_late/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h2c_preface_partial/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h2c_preface_pri/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h2c_preface_release/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h2c_preface_silent/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h3_head/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h3_slots/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h3_twice/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_h3_webtransport/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_lifecycle/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_matrix/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_start_fields/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_start_length/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_start_refused/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_start_status/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_start_twice/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_steps/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_steps_full/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_steps_split/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_stream/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_take_none/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_timeouts/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_trailers_after_end/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_trailers_ended/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_trailers_fields/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_trailers_h1/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_trailers_h3/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_trailers_short/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_trailers_unstarted/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_unbegun/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_wait_tls/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_write_long/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_write_unstarted/main.ts": ["http1-codec.ll"],
+      "tests/link/net_http_server_write_window/main.ts": ["http1-codec.ll"],
+      "tests/link/net_interop_server/main.ts": ["http1-codec.ll"],
+      "tests/link/net_interop_server_f64/main.ts": ["http1-codec.ll"],
+      "tests/link/net_loopback/main.ts": ["http1-codec.ll"],
+      "tests/link/net_loopback_f64/main.ts": ["http1-codec.ll"],
+      "tests/link/net_outbound/main.ts": ["http1-codec.ll"],
+      "tests/link/net_outbound_f64/main.ts": ["http1-codec.ll"],
+      "tests/link/net_quic_prefork/main.ts": ["http1-codec.ll"],
+      "tests/link/net_quic_server_wipes/main.ts": ["http1-codec.ll"],
+      "tests/link/net_quic_server_wipes_f64/main.ts": ["http1-codec.ll"],
+      "tests/link/net_quic_worker/main.ts": ["http1-codec.ll"],
+      "tests/link/net_relay/main.ts": ["http1-codec.ll"],
+      "tests/link/net_relay_bad_hello/main.ts": ["http1-codec.ll"],
+      "tests/link/net_relay_bad_idle/main.ts": ["http1-codec.ll"],
+      "tests/link/net_relay_bad_path/main.ts": ["http1-codec.ll"],
+      "tests/link/net_relay_bad_per_peer/main.ts": ["http1-codec.ll"],
+      "tests/link/net_relay_bad_pool/main.ts": ["http1-codec.ll"],
+      "tests/link/net_relay_bad_rate/main.ts": ["http1-codec.ll"],
+      "tests/link/net_relay_bad_sessions/main.ts": ["http1-codec.ll"],
+      "tests/link/net_relay_bad_spare/main.ts": ["http1-codec.ll"],
+      "tests/link/net_relay_bad_stats/main.ts": ["http1-codec.ll"],
+      "tests/link/net_relay_encode_window/main.ts": ["http1-codec.ll"],
+      "tests/link/net_relay_f64/main.ts": ["http1-codec.ll"],
+      "tests/link/net_relay_forged/main.ts": ["http1-codec.ll"],
+      "tests/link/net_relay_frame_window/main.ts": ["http1-codec.ll"],
+      "tests/link/net_relay_grant_window/main.ts": ["http1-codec.ll"],
+      "tests/link/net_relay_json_window/main.ts": ["http1-codec.ll"],
+      "tests/link/net_relay_soak/main.ts": ["http1-codec.ll"],
+      "tests/link/net_router/main.ts": ["http1-codec.ll"],
+      "tests/link/net_router_f64/main.ts": ["http1-codec.ll"],
+      "tests/link/net_serve/main.ts": ["http1-codec.ll"],
+      "tests/link/net_serve_burst/main.ts": ["http1-codec.ll"],
+      "tests/link/net_serve_deadline/main.ts": ["http1-codec.ll"],
+      "tests/link/net_serve_hangup/main.ts": ["http1-codec.ll"],
+      "tests/link/net_serve_head_drain/main.ts": ["http1-codec.ll"],
+      "tests/link/net_serve_idle_record/main.ts": ["http1-codec.ll"],
+      "tests/link/net_serve_lent_window/main.ts": ["http1-codec.ll"],
+      "tests/link/net_serve_pg/main.ts": ["http1-codec.ll"],
+      "tests/link/net_serve_pipelined_flat/main.ts": ["http1-codec.ll"],
+      "tests/link/net_serve_queued_wait/main.ts": ["http1-codec.ll"],
+      "tests/link/net_serve_raw/main.ts": ["http1-codec.ll"],
+      "tests/link/net_serve_rss_flat/main.ts": ["http1-codec.ll"],
+      "tests/link/net_serve_server_field/main.ts": ["http1-codec.ll"],
+      "tests/link/net_serve_server_panic/main.ts": ["http1-codec.ll"],
+      "tests/link/net_serve_shutdown/main.ts": ["http1-codec.ll"],
+      "tests/link/net_serve_slot_reuse/main.ts": ["http1-codec.ll"],
+      "tests/link/net_serve_try/main.ts": ["http1-codec.ll"],
+      "tests/link/net_static/main.ts": ["http1-codec.ll"],
+      "tests/link/net_tls_rsa_server/main.ts": ["http1-codec.ll"],
+      "tests/link/net_upstream/main.ts": ["http1-codec.ll"],
+      "tests/link/net_upstream_release/main.ts": ["http1-codec.ll"],
+      "tests/link/net_websocket/main.ts": ["http1-codec.ll"],
+      "tests/link/net_websocket_f64/main.ts": ["http1-codec.ll"],
+      "tests/link/net_websocket_feed_window/main.ts": ["http1-codec.ll"],
+      "tests/link/net_websocket_frame_window/main.ts": ["http1-codec.ll"],
+      "tests/link/net_websocket_malformed_strict/main.ts": ["http1-codec.ll"],
+      "tests/link/net_websocket_utf8_window/main.ts": ["http1-codec.ll"],
+      "tests/link/net_websocket_write_window/main.ts": ["http1-codec.ll"],
+      "tests/link/net_webtransport/main.ts": ["http1-codec.ll"],
+      "tests/link/net_webtransport_bad_datagrams/main.ts": ["http1-codec.ll"],
+      "tests/link/net_webtransport_bad_datagrams_off/main.ts": ["http1-codec.ll"],
+      "tests/link/net_webtransport_bad_idle/main.ts": ["http1-codec.ll"],
+      "tests/link/net_webtransport_bad_layer/main.ts": ["http1-codec.ll"],
+      "tests/link/net_webtransport_bad_pending/main.ts": ["http1-codec.ll"],
+      "tests/link/net_webtransport_bad_pending_high/main.ts": ["http1-codec.ll"],
+      "tests/link/net_webtransport_bad_rate/main.ts": ["http1-codec.ll"],
+      "tests/link/net_webtransport_bad_sessions/main.ts": ["http1-codec.ll"],
+      "tests/link/net_webtransport_bad_streams/main.ts": ["http1-codec.ll"],
+      "tests/link/net_webtransport_bad_streams_high/main.ts": ["http1-codec.ll"],
+      "tests/link/net_webtransport_close_window/main.ts": ["http1-codec.ll"],
+      "tests/link/net_webtransport_datagram_window/main.ts": ["http1-codec.ll"],
+      "tests/link/net_webtransport_f64/main.ts": ["http1-codec.ll"],
+      "tests/link/net_webtransport_stream_window/main.ts": ["http1-codec.ll"],
+      "tests/link/net_webtransport_whole_window/main.ts": ["http1-codec.ll"],
+      "tests/link/region_sessions_soak/main.ts": ["http1-codec.ll"],
+      "tests/link/std_http1_config_checked/main.ts": ["http1-codec.ll"],
+      "tests/link/std_http1_encoded_window/main.ts": ["http1-codec.ll"],
+      "tests/link/std_http1_end_head/main.ts": ["http1-codec.ll"],
+      "tests/link/std_http1_mss/main.ts": ["http1-codec.ll"],
+      "tests/link/std_http1_output_bytes/main.ts": ["http1-codec.ll"],
+      "tests/link/std_http_compress/main.ts": ["http1-codec.ll"],
+      "tests/link/std_postgres_async/main.ts": ["http1-codec.ll"],
+      "tests/link/std_postgres_async_cancel/main.ts": ["http1-codec.ll"],
+      "tests/link/std_postgres_async_caps_panic/main.ts": ["http1-codec.ll"],
+      "tests/link/std_postgres_async_depth_panic/main.ts": ["http1-codec.ll"],
+      "tests/link/std_postgres_async_double_release_panic/main.ts": ["http1-codec.ll"],
+      "tests/link/std_postgres_async_flat/main.ts": ["http1-codec.ll"],
+      "tests/link/std_postgres_async_pipeline/main.ts": ["http1-codec.ll"],
+      "tests/link/std_postgres_async_release_closed_panic/main.ts": ["http1-codec.ll"],
+      "tests/link/std_postgres_async_release_panic/main.ts": ["http1-codec.ll"],
+      "tests/link/std_postgres_async_seat_statement_panic/main.ts": ["http1-codec.ll"],
+      "tests/link/std_postgres_async_seat_ticket_panic/main.ts": ["http1-codec.ll"],
+      "tests/link/std_postgres_async_size_panic/main.ts": ["http1-codec.ll"],
+      "tests/link/std_postgres_carrier/main.ts": ["http1-codec.ll"],
+      "tests/link/std_postgres_carrier_attach_panic/main.ts": ["http1-codec.ll"],
+      "tests/link/std_postgres_carrier_batcher_panic/main.ts": ["http1-codec.ll"],
+      "tests/link/std_postgres_carrier_connection_panic/main.ts": ["http1-codec.ll"],
+      "tests/link/std_postgres_carrier_limits_panic/main.ts": ["http1-codec.ll"],
+      "tests/link/std_postgres_carrier_next_panic/main.ts": ["http1-codec.ll"],
+      "tests/link/std_postgres_carrier_request_panic/main.ts": ["http1-codec.ll"],
+      "tests/link/std_postgres_carrier_send_panic/main.ts": ["http1-codec.ll"],
+      "tests/link/std_postgres_tls/main.ts": ["http1-codec.ll"],
+      "tests/link/std_postgres_tls_roots_panic/main.ts": ["http1-codec.ll"],
+      "tests/link/std_postgres_tls_unix_panic/main.ts": ["http1-codec.ll"],
+      "tests/link/tfb_async_db/main.ts": ["http1-codec.ll"],
+      "tests/link/tfb_async_entry/main.ts": ["http1-codec.ll"],
+      "tests/link/tfb_db/main.ts": ["http1-codec.ll"],
+      "tests/link/tfb_entry/main.ts": ["http1-codec.ll"],
+    }
+  ),
+  ...decoderLimit(
+    "StaticFiles copies its cache key and content-range field through tryCopyBytes, so static.ll moves",
+    {
+      "examples/http-app/main.ts": ["static.ll"],
+      "tests/link/net_http_app/main.ts": ["static.ll"],
+      "tests/link/net_static/main.ts": ["static.ll"],
+    }
+  ),
+  ...decoderLimit(
+    "HttpHandler.begin and gather now write the handler and keep answers a boolean, so the declarations of the modules that import the handler move",
+    {
+      "bench/http1-server.ts": ["http1-server.ll"],
+      "bench/pg-carrier.ts": ["pg-carrier.ll", "postgres-carrier.ll"],
+      "examples/http-app/main.ts": ["app.ll", "main.ll"],
+      "tests/link/net_handler/main.ts": ["main.ll"],
+      "tests/link/net_handler_batch_limits/main.ts": ["main.ll"],
+      "tests/link/net_handler_bomb/main.ts": ["main.ll"],
+      "tests/link/net_handler_descriptors/main.ts": ["main.ll"],
+      "tests/link/net_handler_limits_panic/main.ts": ["main.ll"],
+      "tests/link/net_handler_open/main.ts": ["main.ll"],
+      "tests/link/net_handler_overlong/main.ts": ["main.ll", "taken.ll"],
+      "tests/link/net_handler_pipelined_stream/main.ts": ["main.ll"],
+      "tests/link/net_handler_refused/main.ts": ["main.ll", "taken.ll"],
+      "tests/link/net_handler_rest_close/main.ts": ["main.ll"],
+      "tests/link/net_handler_short/main.ts": ["main.ll", "taken.ll"],
+      "tests/link/net_handler_steps/main.ts": ["main.ll"],
+      "tests/link/net_handler_steps_split/main.ts": ["main.ll"],
+      "tests/link/net_handler_try_answers/main.ts": ["main.ll", "taken.ll"],
+      "tests/link/net_handler_unbegun/main.ts": ["main.ll", "taken.ll"],
+      "tests/link/net_http_app/main.ts": ["app.ll", "main.ll"],
+      "tests/link/net_serve_pg/main.ts": ["postgres-carrier.ll"],
+      "tests/link/net_serve_queued_wait/main.ts": ["main.ll"],
+      "tests/link/net_static/main.ts": ["client.ll", "main.ll", "rig.ll"],
+      "tests/link/net_upstream/main.ts": ["main.ll", "upstream.ll"],
+      "tests/link/net_upstream_release/main.ts": ["main.ll", "upstream.ll"],
+      "tests/link/std_postgres_async/main.ts": ["postgres-carrier.ll"],
+      "tests/link/std_postgres_async_cancel/main.ts": ["postgres-carrier.ll"],
+      "tests/link/std_postgres_async_caps_panic/main.ts": ["postgres-carrier.ll"],
+      "tests/link/std_postgres_async_depth_panic/main.ts": ["postgres-carrier.ll"],
+      "tests/link/std_postgres_async_double_release_panic/main.ts": ["postgres-carrier.ll"],
+      "tests/link/std_postgres_async_flat/main.ts": ["postgres-carrier.ll"],
+      "tests/link/std_postgres_async_pipeline/main.ts": ["postgres-carrier.ll"],
+      "tests/link/std_postgres_async_release_closed_panic/main.ts": ["postgres-carrier.ll"],
+      "tests/link/std_postgres_async_release_panic/main.ts": ["postgres-carrier.ll"],
+      "tests/link/std_postgres_async_seat_statement_panic/main.ts": ["postgres-carrier.ll"],
+      "tests/link/std_postgres_async_seat_ticket_panic/main.ts": ["postgres-carrier.ll"],
+      "tests/link/std_postgres_async_size_panic/main.ts": ["postgres-carrier.ll"],
+      "tests/link/std_postgres_carrier/main.ts": ["main.ll", "postgres-carrier.ll"],
+      "tests/link/std_postgres_carrier_attach_panic/main.ts": ["main.ll", "postgres-carrier.ll"],
+      "tests/link/std_postgres_carrier_batcher_panic/main.ts": ["main.ll", "postgres-carrier.ll"],
+      "tests/link/std_postgres_carrier_connection_panic/main.ts": ["main.ll", "postgres-carrier.ll"],
+      "tests/link/std_postgres_carrier_limits_panic/main.ts": ["main.ll", "postgres-carrier.ll"],
+      "tests/link/std_postgres_carrier_next_panic/main.ts": ["main.ll", "postgres-carrier.ll"],
+      "tests/link/std_postgres_carrier_request_panic/main.ts": ["main.ll", "postgres-carrier.ll"],
+      "tests/link/std_postgres_carrier_send_panic/main.ts": ["main.ll", "postgres-carrier.ll"],
+      "tests/link/std_postgres_tls/main.ts": ["main.ll", "postgres-carrier.ll"],
+      "tests/link/std_postgres_tls_roots_panic/main.ts": ["main.ll", "postgres-carrier.ll"],
+      "tests/link/std_postgres_tls_unix_panic/main.ts": ["main.ll", "postgres-carrier.ll"],
+      "tests/link/tfb_async_db/main.ts": ["db-server.ll", "postgres-carrier.ll"],
+      "tests/link/tfb_db/main.ts": ["db-server.ll", "main.ll", "postgres-carrier.ll"],
+    }
+  ),
+  // WP80 S8: a checked HTTP/1 server config, and the router, handler and
+  // prefork twins the server examples call.
+  ...checkedConfig(
+    "Router's constructor checks its limits through routerCheckLimits and match checks its ranges before tryMatch, so router.ll and the modules that call into it move",
+    {
+      "bench/httparena/main.ts": ["router.ll"],
+      "tests/link/httparena_entry/main.ts": ["router.ll"],
+      "tests/link/net_grpc/main.ts": ["router.ll"],
+      "tests/link/net_grpc_interop/main.ts": ["router.ll"],
+      "tests/link/net_handler_batch_limits/main.ts": ["router.ll"],
+      "tests/link/net_handler_bomb/main.ts": ["router.ll"],
+      "tests/link/net_handler_open/main.ts": ["router.ll"],
+      "tests/link/net_handler_pipelined_stream/main.ts": ["router.ll"],
+      "tests/link/net_handler_refused/main.ts": ["router.ll"],
+      "tests/link/net_handler_steps/main.ts": ["router.ll"],
+      "tests/link/net_handler_steps_split/main.ts": ["router.ll"],
+      "tests/link/net_handler_try_answers/main.ts": ["router.ll"],
+      "tests/link/net_http_server_h1_tls/main.ts": ["router.ll"],
+      "tests/link/net_http_server_h1_tls_slots/main.ts": ["router.ll"],
+      "tests/link/net_http_server_h1_tls_twice/main.ts": ["router.ll"],
+      "tests/link/net_http_server_h1_tls_wait/main.ts": ["router.ll"],
+      "tests/link/net_http_server_h2c_default_refused/main.ts": ["router.ll"],
+      "tests/link/net_http_server_h2c_preface/main.ts": ["router.ll"],
+      "tests/link/net_http_server_h2c_preface_drain/main.ts": ["router.ll"],
+      "tests/link/net_http_server_h2c_preface_ended/main.ts": ["router.ll"],
+      "tests/link/net_http_server_h2c_preface_full/main.ts": ["router.ll"],
+      "tests/link/net_http_server_h2c_preface_h1/main.ts": ["router.ll"],
+      "tests/link/net_http_server_h2c_preface_late/main.ts": ["router.ll"],
+      "tests/link/net_http_server_h2c_preface_partial/main.ts": ["router.ll"],
+      "tests/link/net_http_server_h2c_preface_pri/main.ts": ["router.ll"],
+      "tests/link/net_http_server_h2c_preface_silent/main.ts": ["router.ll"],
+      "tests/link/net_http_server_steps/main.ts": ["router.ll"],
+      "tests/link/net_http_server_steps_full/main.ts": ["router.ll"],
+      "tests/link/net_http_server_steps_split/main.ts": ["router.ll"],
+      "tests/link/net_http_server_stream/main.ts": ["router.ll"],
+      "tests/link/net_http_server_trailers_after_end/main.ts": ["router.ll"],
+      "tests/link/net_http_server_trailers_ended/main.ts": ["router.ll"],
+      "tests/link/net_http_server_trailers_fields/main.ts": ["router.ll"],
+      "tests/link/net_http_server_trailers_h1/main.ts": ["router.ll"],
+      "tests/link/net_http_server_trailers_h3/main.ts": ["router.ll"],
+      "tests/link/net_http_server_trailers_short/main.ts": ["router.ll"],
+      "tests/link/net_http_server_trailers_unstarted/main.ts": ["router.ll"],
+      "tests/link/net_router/main.ts": ["steps.ll"],
+      "tests/link/net_router_f64/main.ts": ["steps.ll"],
+      "tests/link/net_router_use_unknown/main.ts": ["main.ll", "router.ll"],
+      "tests/link/net_serve_rss_flat/main.ts": ["router.ll"],
+      "tests/link/net_serve_try/main.ts": ["router.ll"],
+      "tests/link/net_static/main.ts": ["router.ll"],
+    }
+  ),
+  ...checkedConfig(
+    "Router gains the outside flag tryMatch leaves for match, so the C header that names Router's struct gains a bool field",
+    {
+      "tests/link/net_http_server_h2c_default_refused/main.ts": ["main.h"],
+      "tests/link/net_http_server_h2c_preface/main.ts": ["main.h"],
+      "tests/link/net_http_server_h2c_preface_drain/main.ts": ["main.h"],
+      "tests/link/net_http_server_h2c_preface_ended/main.ts": ["main.h"],
+      "tests/link/net_http_server_h2c_preface_full/main.ts": ["main.h"],
+      "tests/link/net_http_server_h2c_preface_h1/main.ts": ["main.h"],
+      "tests/link/net_http_server_h2c_preface_late/main.ts": ["main.h"],
+      "tests/link/net_http_server_h2c_preface_partial/main.ts": ["main.h"],
+      "tests/link/net_http_server_h2c_preface_pri/main.ts": ["main.h"],
+      "tests/link/net_http_server_h2c_preface_silent/main.ts": ["main.h"],
+      "tests/link/net_router_use_unknown/main.ts": ["main.h"],
+    }
+  ),
+  ...checkedConfig(
+    "HttpHandler matches through Router.tryMatch and tryParamCount, so handler.ll moves in every program that reaches std/net/handler.ts",
+    {
+      "tests/link/net_http_server_h2c_default_refused/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h2c_preface/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h2c_preface_drain/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h2c_preface_ended/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h2c_preface_full/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h2c_preface_h1/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h2c_preface_late/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h2c_preface_partial/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h2c_preface_pri/main.ts": ["handler.ll"],
+      "tests/link/net_http_server_h2c_preface_silent/main.ts": ["handler.ll"],
+      "tests/link/net_serve_rss_flat/main.ts": ["handler.ll"],
+    }
+  ),
+  ...checkedConfig(
+    "Http1Server takes its caps from an Http1Config snapshot it checks once, so HttpServer's HTTP/1 side lays out again and every module that reaches it moves",
+    {
+      "tests/link/net_http_server_h2c_default_refused/main.ts": ["main.ll", "rig.ll", "taken.ll"],
+      "tests/link/net_http_server_h2c_preface/main.ts": ["main.ll", "rig.ll", "taken.ll"],
+      "tests/link/net_http_server_h2c_preface_drain/main.ts": ["main.ll", "rig.ll", "taken.ll"],
+      "tests/link/net_http_server_h2c_preface_ended/main.ts": ["main.ll", "rig.ll", "taken.ll"],
+      "tests/link/net_http_server_h2c_preface_full/main.ts": ["main.ll", "rig.ll", "taken.ll"],
+      "tests/link/net_http_server_h2c_preface_h1/main.ts": ["main.ll", "rig.ll", "taken.ll"],
+      "tests/link/net_http_server_h2c_preface_late/main.ts": ["main.ll", "rig.ll", "taken.ll"],
+      "tests/link/net_http_server_h2c_preface_partial/main.ts": ["main.ll", "rig.ll", "taken.ll"],
+      "tests/link/net_http_server_h2c_preface_pri/main.ts": ["main.ll", "rig.ll", "taken.ll"],
+      "tests/link/net_http_server_h2c_preface_release/main.ts": ["main.ll"],
+      "tests/link/net_http_server_h2c_preface_silent/main.ts": ["main.ll", "rig.ll", "taken.ll"],
+    }
+  ),
+  {
+    program: "examples/prefork-server.ts",
+    file: "exit",
+    changelog: CHECKED_CONFIG,
+    why: "the example calls http1ServerChecked and tryConnection, which the seed's nish/net/http1-server does not export, so only the candidate compiles it",
+  },
+  {
+    program: "tests/link/net_http1_server_checked/main.ts",
+    file: "exit",
+    changelog: CHECKED_CONFIG,
+    why: "the program calls http1ConnectionChecked, which the seed's nish/net/http1-server does not export, so only the candidate compiles it",
+  },
+  {
+    program: "tests/link/net_prefork_try_supervise/main.ts",
+    file: "exit",
+    changelog: CHECKED_CONFIG,
+    why: "the program calls tryPreforkSupervise, which the seed's nish/net/prefork does not export, so only the candidate compiles it",
+  },
+  {
+    program: "tests/link/net_router_checked/main.ts",
+    file: "exit",
+    changelog: CHECKED_CONFIG,
+    why: "the program calls routerChecked, which the seed's nish/net/router does not export, so only the candidate compiles it",
+  },
+  // #2385 S3: arrays.ts's `squares` refuses an out-of-range count before
+  // `new Array`, which the candidate's strict default accepts.
+  {
+    program: "examples/arrays.ts",
+    file: "exit",
+    changelog: "add, multi and arrays build without --allow-panics",
+    why: "squares checks its count before `new Array`, which the candidate's strict default proves and the seed refuses as an array-length panic site",
+  },
   // #2297: the bounds walk proves `end - start` of two index locals with
   // `0 <= start <= end` cannot overflow, so `hasTwinWord`'s `i - from` and
   // the type table's `to - from` drop their overflow checks.
@@ -12000,6 +15454,10 @@ const DECLARED = [
         "crypto_p256_plain.ll",
         "crypto_x25519_plain.ll",
       ],
+      "tests/link/net_webtransport_write_window/main.ts": [
+        "crypto_p256_plain.ll",
+        "crypto_x25519_plain.ll",
+      ],
       "tests/link/net_webtransport_stream_window/main.ts": ["crypto_p256_plain.ll", "crypto_x25519_plain.ll"],
       "tests/link/net_webtransport_whole_window/main.ts": ["crypto_p256_plain.ll", "crypto_x25519_plain.ll"],
       "tests/link/net_write2/main.ts": ["main.ll"],
@@ -12112,6 +15570,34 @@ const DECLARED = [
       "tests/link/std_sqlite_cursor_row/main.ts": ["exit"],
     }
   ),
+  ...cursorStepRowid(
+    "std/sqlite.ts's Cursor gains nextRowid and previousRowid, which call nishsqlite_cursor_next_rowid or _previous_rowid and, on no row, _step_status, so a main that reaches a Cursor moves",
+    {
+      "tests/link/std_sqlite_cursor_count/main.ts": ["main.ll"],
+      "tests/link/std_sqlite_cursor_record/main.ts": ["main.ll"],
+    }
+  ),
+  ...cursorStepRowid(
+    "the program calls Cursor.nextRowid, which the reference's std/sqlite.ts does not have, so only the candidate compiles it",
+    {
+      "tests/link/std_sqlite_cursor_rowid/main.ts": ["exit"],
+    }
+  ),
+  ...openDatabaseVfs(
+    "std/sqlite.ts's openDatabase gains a vfs parameter, so every call passes a third argument and sqlite.ll checks it for a NUL byte before nishsqlite_open",
+    {
+      "bench/sqlite-feed/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_rowid/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_with_record/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_with_record_threads/main.ts": ["main.ll", "sqlite.ll"],
+    }
+  ),
+  ...openDatabaseVfs(
+    "the program passes openDatabase a vfs argument, which the reference's std/sqlite.ts does not take, so only the candidate compiles it",
+    {
+      "tests/link/std_sqlite_excl/main.ts": ["exit"],
+    }
+  ),
   ...wp84Deflate(
     "WP84 S2 proves std/compress/deflate.ts's panic sites but its contract's five (guards before each read, a Deflater that marks a store which would not fit and answers DEFLATE_NO_ROOM, a Huffman build that answers DEFLATE_ERR_HUFFMAN), so Deflater gains its overrun field and the deflate and inflate code moves wherever it is reached",
     {
@@ -12131,6 +15617,71 @@ const DECLARED = [
       "tests/link/std_compress_node/main.ts": ["main.h"],
       "tests/link/std_http1_encoded_window/main.ts": ["gzip.ll"],
       "tests/link/std_http1_output_bytes/main.ts": ["gzip.ll"],
+    }
+  ),
+  ...wp84Sums(
+    "WP84 S3 replaces std/compress/deflate.ts's u32-cast wrapping sums, masks and loop caps with i32 ops the prover discharges or a DEFLATE_ERR_* refusal, so the deflate and inflate code these programs reach through http-compress, gzip and zlib moves, and a main module or header that inlines or names it moves with it",
+    {
+      "bench/httparena/main.ts": [
+        "db.ll",
+        "gzip.ll",
+        "handler.ll",
+        "http-compress.ll",
+        "main.h",
+        "main.ll",
+        "server.ll",
+        "zlib.ll",
+      ],
+      "tests/link/httparena_entry/main.ts": [
+        "db.ll",
+        "gzip.ll",
+        "handler.ll",
+        "http-compress.ll",
+        "main.h",
+        "main.ll",
+        "server.ll",
+        "zlib.ll",
+      ],
+      "tests/link/net_grpc/main.ts": ["gzip.ll", "http-compress.ll", "zlib.ll"],
+      "tests/link/net_grpc_interop/main.ts": ["gzip.ll", "http-compress.ll", "zlib.ll"],
+      "tests/link/net_handler_batch_limits/main.ts": ["gzip.ll", "http-compress.ll", "zlib.ll"],
+      "tests/link/net_handler_bomb/main.ts": ["gzip.ll", "http-compress.ll", "zlib.ll"],
+      "tests/link/net_handler_open/main.ts": ["gzip.ll", "http-compress.ll", "zlib.ll"],
+      "tests/link/net_handler_refused/main.ts": ["gzip.ll", "http-compress.ll", "zlib.ll"],
+      "tests/link/net_handler_steps/main.ts": ["gzip.ll", "http-compress.ll", "zlib.ll"],
+      "tests/link/net_handler_steps_split/main.ts": ["gzip.ll", "http-compress.ll", "zlib.ll"],
+      "tests/link/net_handler_try_answers/main.ts": ["gzip.ll", "http-compress.ll", "zlib.ll"],
+      "tests/link/net_http1_server_lend_park/main.ts": ["gzip.ll", "http-compress.ll", "main.ll", "zlib.ll"],
+      "tests/link/net_http1_wire_refusals/main.ts": [
+        "gzip.ll",
+        "http-compress.ll",
+        "main.h",
+        "main.ll",
+        "zlib.ll",
+      ],
+      "tests/link/net_http_server_caps/main.ts": ["zlib.ll"],
+      "tests/link/net_http_server_carriers/main.ts": ["zlib.ll"],
+      "tests/link/net_http_server_h2_refused/main.ts": ["zlib.ll"],
+      "tests/link/net_http_server_lifecycle/main.ts": ["zlib.ll"],
+      "tests/link/net_http_server_matrix/main.ts": ["zlib.ll"],
+      "tests/link/net_http_server_steps/main.ts": ["gzip.ll", "http-compress.ll", "zlib.ll"],
+      "tests/link/net_http_server_steps_full/main.ts": ["gzip.ll", "http-compress.ll", "zlib.ll"],
+      "tests/link/net_http_server_steps_split/main.ts": ["gzip.ll", "http-compress.ll", "zlib.ll"],
+      "tests/link/net_http_server_stream/main.ts": ["gzip.ll", "http-compress.ll", "zlib.ll"],
+      "tests/link/net_http_server_timeouts/main.ts": ["zlib.ll"],
+      "tests/link/net_http_server_trailers_after_end/main.ts": ["gzip.ll", "http-compress.ll", "zlib.ll"],
+      "tests/link/net_http_server_trailers_ended/main.ts": ["gzip.ll", "http-compress.ll", "zlib.ll"],
+      "tests/link/net_http_server_trailers_fields/main.ts": ["gzip.ll", "http-compress.ll", "zlib.ll"],
+      "tests/link/net_http_server_trailers_h1/main.ts": ["gzip.ll", "http-compress.ll", "zlib.ll"],
+      "tests/link/net_http_server_trailers_h3/main.ts": ["gzip.ll", "http-compress.ll", "zlib.ll"],
+      "tests/link/net_http_server_trailers_short/main.ts": ["gzip.ll", "http-compress.ll", "zlib.ll"],
+      "tests/link/net_http_server_trailers_unstarted/main.ts": ["gzip.ll", "http-compress.ll", "zlib.ll"],
+      "tests/link/net_serve_try/main.ts": ["gzip.ll", "http-compress.ll", "zlib.ll"],
+      "tests/link/net_static/main.ts": ["gzip.ll", "http-compress.ll", "zlib.ll"],
+      "tests/link/std_compress_checked_sums/main.ts": ["main.h"],
+      "tests/link/std_compress_gzip_errors/main.ts": ["gzip.ll", "main.h", "zlib.ll"],
+      "tests/link/std_compress_sweep/main.ts": ["gzip.ll", "main.h", "zlib.ll"],
+      "tests/link/std_http1_config_checked/main.ts": ["gzip.ll", "http-compress.ll", "zlib.ll"],
     }
   ),
   // WP83 S4 first: `declaredFor` takes the first match, so no broader entry claims these moves.
@@ -12300,6 +15851,7 @@ const DECLARED = [
       "tests/link/net_webtransport_bad_streams_high/main.ts": ["pki-roots.ll", "pki.ll", "x509.ll"],
       "tests/link/net_webtransport_close_window/main.ts": ["pki-roots.ll", "pki.ll", "x509.ll"],
       "tests/link/net_webtransport_datagram_window/main.ts": ["pki-roots.ll", "pki.ll", "x509.ll"],
+      "tests/link/net_webtransport_write_window/main.ts": ["pki-roots.ll", "pki.ll", "x509.ll"],
       "tests/link/net_webtransport_f64/main.ts": ["pki-roots.ll", "pki.ll", "x509.ll"],
       "tests/link/net_webtransport_stream_window/main.ts": ["pki-roots.ll", "pki.ll", "x509.ll"],
       "tests/link/net_webtransport_whole_window/main.ts": ["pki-roots.ll", "pki.ll", "x509.ll"],
@@ -12336,6 +15888,7 @@ const DECLARED = [
     "this stage edits crypto_pki_malformed (the name-constraint cases), and in its main module the 0.42.0 seed gives PkiTrustStore's constructor declaration attribute group #0 where the candidate, like main's own compiler, gives #1",
     { "tests/link/crypto_pki_malformed/main.ts": ["main.ll"] }
   ),
+  ...s8cRelayStdDeclared(),
   ...s5PanicFreeDeclared(),
   ...s6ReadWindowsDeclared(),
   ...wirePanicFreeDeclared(),
@@ -12613,6 +16166,7 @@ const DECLARED = [
       "tests/link/net_webtransport_bad_streams_high/main.ts",
       "tests/link/net_webtransport_close_window/main.ts",
       "tests/link/net_webtransport_datagram_window/main.ts",
+      "tests/link/net_webtransport_write_window/main.ts",
       "tests/link/net_webtransport_f64/main.ts",
       "tests/link/net_webtransport_stream_window/main.ts",
       "tests/link/net_webtransport_whole_window/main.ts",
@@ -12920,6 +16474,7 @@ const DECLARED = [
       "tests/link/net_webtransport_bad_streams_high/main.ts",
       "tests/link/net_webtransport_close_window/main.ts",
       "tests/link/net_webtransport_datagram_window/main.ts",
+      "tests/link/net_webtransport_write_window/main.ts",
       "tests/link/net_webtransport_f64/main.ts",
       "tests/link/net_webtransport_stream_window/main.ts",
       "tests/link/net_webtransport_whole_window/main.ts",
@@ -13176,6 +16731,7 @@ const DECLARED = [
       "tests/link/net_webtransport_bad_streams_high/main.ts",
       "tests/link/net_webtransport_close_window/main.ts",
       "tests/link/net_webtransport_datagram_window/main.ts",
+      "tests/link/net_webtransport_write_window/main.ts",
       "tests/link/net_webtransport_f64/main.ts",
       "tests/link/net_webtransport_stream_window/main.ts",
       "tests/link/net_webtransport_whole_window/main.ts",
@@ -13237,6 +16793,9 @@ const DECLARED = [
   ),
   ...proverReadsDeclared(),
   ...serverTrailersDeclared(),
+  ...serverH1TlsDeclared(),
+  ...serverH2cPrefaceDeclared(),
+  ...serverWebSocketDeclared(),
   ...http3PanicFree(
     "a probe new with this change: it feeds malformed frames to std/net's HTTP/3 frame and QPACK readers, whose proved indexes and Results differ from the seed's, so each module it writes differs, the std/crypto ones it reaches included",
     {
@@ -13685,6 +17244,7 @@ const DECLARED = [
       "tests/link/net_webtransport_bad_streams_high/main.ts": ["buffer-pool.ll"],
       "tests/link/net_webtransport_close_window/main.ts": ["buffer-pool.ll"],
       "tests/link/net_webtransport_datagram_window/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_webtransport_write_window/main.ts": ["buffer-pool.ll"],
       "tests/link/net_webtransport_f64/main.ts": ["buffer-pool.ll"],
       "tests/link/net_webtransport_stream_window/main.ts": ["buffer-pool.ll"],
       "tests/link/net_webtransport_whole_window/main.ts": ["buffer-pool.ll"],
@@ -13738,7 +17298,73 @@ const DECLARED = [
   ...protobufModule(),
   ...protoClasses(),
   ...typedBuffers(),
+  ...failureCore(),
+  ...failureCoreExitFacts(),
+  ...failureQueries(),
+  ...failureRender(),
+  ...failureExpect(),
+  ...stdErrorCauses(),
   ...targetFiles(),
+  ...exportedBindings(),
+  ...entropyResult(),
+  ...fileBuiltinsResult(),
+  ...temporalGlobal(),
+  {
+    program: "tests/cases/cg_sec_element_store_moves.ts",
+    file: "cg_sec_element_store_moves.ll",
+    changelog: "store into an inline element where the right side left it",
+    why: "a store into a field of an inline array element takes the element's address again after a right side that may resize the array, and skips the store when the element left it, so retake.store and retake.done blocks join each such store (CG-14)",
+  },
+  {
+    program: "tests/link/reject_element_store_moves/main.ts",
+    file: "exit",
+    changelog: "store into an inline element where the right side left it",
+    why: "a field store whose right side visibly pushes to, pops or splices the receiver's array is refused with NL2848, which the reference compiled (CG-14)",
+  },
+  {
+    program: "tests/cases/net_window_guarded_len.ts",
+    file: "exit",
+    changelog: "prove a net-call window whose length is a guarded local",
+    why: "the case reads and writes a window whose length is a local a guard bounds by `buf.length - off`, which the reference's prover does not read, so under `--deny-panics` only the candidate compiles it (WP88 S1)",
+  },
+  // WP88 S1: pgAsyncRead refuses a `want` past the buffer's room before its
+  // netRead, which the prover reads as the read's window, so the read's
+  // window check and panic block leave postgres-async.ll and the guard's
+  // compare and early return join it.
+  ...byFinding("prove a net-call window whose length is a guarded local")(
+    "pgAsyncRead guards its read's length against the buffer's room, which proves the netRead window, so its window check and panic block leave the IR and the guard's compare and return join it",
+    {
+      "tests/link/net_serve_pg/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_cancel/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_caps_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_depth_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_double_release_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_flat/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_pipeline/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_release_closed_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_release_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_seat_statement_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_seat_ticket_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_size_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/tfb_async_db/main.ts": ["postgres-async.ll"],
+    }
+  ),
+  ...deflateWindow(),
+  ...s1Contracts(),
+  ...s1bHeld(),
+  ...s8bEntropy(),
+  ...routesTlsClients(),
+  ...misusePanic(),
+  ...gzipWindow(),
+  ...cliArgsMisuse(),
+  ...s7PanicReview(),
+  ...ownedHandles(),
+  ...lentHandles(),
+  ...gpuCore(),
+  ...gfxFrameBenches(),
+  ...storageIndex(),
+  ...arenaStrict(),
   {
     program: "tests/link/net_grpc/main.ts",
     file: "exit",
@@ -14345,6 +17971,7 @@ const DECLARED = [
       "tests/link/net_webtransport_bad_streams_high/main.ts": ["quic-conn-ack.ll", "quic-frame.ll"],
       "tests/link/net_webtransport_close_window/main.ts": ["quic-conn-ack.ll", "quic-frame.ll"],
       "tests/link/net_webtransport_datagram_window/main.ts": ["quic-conn-ack.ll", "quic-frame.ll"],
+      "tests/link/net_webtransport_write_window/main.ts": ["quic-conn-ack.ll", "quic-frame.ll"],
       "tests/link/net_webtransport_f64/main.ts": ["quic-conn-ack.ll", "quic-frame.ll"],
       "tests/link/net_webtransport_stream_window/main.ts": ["quic-conn-ack.ll", "quic-frame.ll"],
       "tests/link/net_webtransport_whole_window/main.ts": ["quic-conn-ack.ll", "quic-frame.ll"],
@@ -14613,6 +18240,7 @@ const DECLARED = [
     "tests/link/net_webtransport_bad_streams_high/main.ts": ["p256.ll", "p384.ll", "rsa.ll"],
     "tests/link/net_webtransport_close_window/main.ts": ["p256.ll", "p384.ll", "rsa.ll"],
     "tests/link/net_webtransport_datagram_window/main.ts": ["p256.ll", "p384.ll", "rsa.ll"],
+    "tests/link/net_webtransport_write_window/main.ts": ["p256.ll", "p384.ll", "rsa.ll"],
     "tests/link/net_webtransport_f64/main.ts": ["p256.ll", "p384.ll", "rsa.ll"],
     "tests/link/net_webtransport_stream_window/main.ts": ["p256.ll", "p384.ll", "rsa.ll"],
     "tests/link/net_webtransport_whole_window/main.ts": ["p256.ll", "p384.ll", "rsa.ll"],
@@ -14784,15 +18412,13 @@ const DECLARED = [
     why: "the program is built with --deny-panics and the `loadU8x16` and `store` in its `simd_mask` dependency are guarded, which the candidate records as proven sites; the 0.42.0 seed records it as unproven and fails on it, so only the candidate compiles it",
   },
   // WP43 S3: `nish/net/static` is a new module, so the 0.42.0 seed refuses
-  // every program that imports it, the http-app example's `--static` included.
-  ...["examples/http-app/main.ts", "tests/link/net_http_app/main.ts", "tests/link/net_static/main.ts"].map(
-    (program) => ({
-      program,
-      file: "exit",
-      changelog: "MIME types, ETag, Range and traversal refused",
-      why: "`nish/net/static` is new in this release, so the 0.42.0 seed's standard library has no such module (WP43 S3)",
-    })
-  ),
+  // every program that imports it.
+  ...["tests/link/net_http_app/main.ts", "tests/link/net_static/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "MIME types, ETag, Range and traversal refused",
+    why: "`nish/net/static` is new in this release, so the 0.42.0 seed's standard library has no such module (WP43 S3)",
+  })),
   // WP64 S1: `nish/temporal` is a new module, so the 0.40.1 seed's standard
   // library has none and refuses the program that tests it.
   {
@@ -14807,6 +18433,136 @@ const DECLARED = [
     changelog: "TC39 Temporal's dates, times, instants and durations",
     why: "the bench imports `nish/temporal`, which is new in this release, so the 0.40.1 seed refuses it (WP64 S1)",
   },
+  // WP64 S3a: `nish/temporal-tzif` and `nish/temporal-tzif-load` are new
+  // modules, so the seed's standard library has neither and refuses every
+  // program that imports them.
+  ...["tests/link/std_temporal_tzif/main.ts", "bench/temporal-tzif.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "the TZif and POSIX TZ zone reader",
+    why: "`nish/temporal-tzif` is new in this release, so the seed's standard library has no such module (WP64 S3a)",
+  })),
+  // WP64 S3b: `nish/temporal` gains ZonedDateTime, which loads its zone with
+  // `nish/temporal-tzif-load`, so every program that imports `nish/temporal`
+  // now writes both tzif modules, and its header lists the new class.
+  {
+    program: "tests/link/std_temporal_zoned/main.ts",
+    file: "exit",
+    changelog: "ZonedDateTime over UTC, offset and IANA zones",
+    why: "the program imports ZonedDateTime from `nish/temporal`, which is new in this release (WP64 S3b), so the seed's standard library refuses it",
+  },
+  ...["arith", "format", "parse"].flatMap((row) =>
+    [`std-temporal-${row}.h`, "temporal-tzif-load.ll", "temporal-tzif.ll"].map((file) => ({
+      program: `bench/std-temporal-${row}.ts`,
+      file,
+      changelog: "ZonedDateTime over UTC, offset and IANA zones",
+      why: "`nish/temporal` gains ZonedDateTime (WP64 S3b), which imports `nish/temporal-tzif-load` and `nish/temporal-tzif`, so the program writes both modules and its header declares the new class and its conversions",
+    }))
+  ),
+  ...[
+    "std_temporal",
+    "std_temporal_duration_min",
+    "std_temporal_duration_min_ns",
+    "std_temporal_hours_range",
+    "std_temporal_result",
+  ].flatMap((name) =>
+    ["main.h", "temporal-tzif-load.ll", "temporal-tzif.ll"].map((file) => ({
+      program: `tests/link/${name}/main.ts`,
+      file,
+      changelog: "ZonedDateTime over UTC, offset and IANA zones",
+      why: "`nish/temporal` gains ZonedDateTime (WP64 S3b), which imports `nish/temporal-tzif-load` and `nish/temporal-tzif`, so the program writes both modules and its header declares the new class and its conversions",
+    }))
+  ),
+  {
+    program: "tests/link/std_temporal_result/main.ts",
+    file: "main.ll",
+    changelog: "ZonedDateTime over UTC, offset and IANA zones",
+    why: "`nish/temporal` gains ZonedDateTime (WP64 S3b), so the program's IR declares the new class's struct types and the methods of it the module exports, and nothing else moves",
+  },
+  // WP64 S3c: `nish/temporal` gains the local zone and the Now ISO
+  // functions, so the seed refuses the grant cases that call them or parse a
+  // zoned string, and the one that uses only PlainDate writes the new
+  // exports and both tzif modules.
+  ...[
+    ["caps_temporal_now", "nowTimeZoneId"],
+    ["caps_temporal_zone", "ZonedDateTime"],
+  ].map(([name, fn]) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "the local time zone and Temporal.Now ISO functions",
+    why: `the program calls \`${fn}\` from \`nish/temporal\`, which the seed's standard library does not export, so the seed refuses it (WP64 S3c)`,
+  })),
+  ...["main.h", "main.ll", "temporal.ll", "temporal-tzif-load.ll", "temporal-tzif.ll"].map((file) => ({
+    program: "tests/link/caps_temporal_plain/main.ts",
+    file,
+    changelog: "the local time zone and Temporal.Now ISO functions",
+    why: "the program imports `nish/temporal`, which gains ZonedDateTime and the Now functions (WP64 S3b, S3c), so it writes both tzif modules, the module's IR and the header gain the new exports, and main's IR declares their types",
+  })),
+  // WP64 S4: an optional class field with a literal default is new, so the
+  // seed refuses the programs that declare one or use the global Temporal
+  // options bags, and `nish/temporal`'s new option classes move the types a
+  // Duration program's IR declares.
+  ...[
+    ["tests/cases/obj_lit_field_default.ts", OPTIONAL_DEFAULT_REFUSED],
+    ["docs/cookbook/cls-field-default.ts", OPTIONAL_DEFAULT_REFUSED],
+    [
+      "tests/link/temporal_global_until_options/main.ts",
+      "the program calls the global `Temporal`'s `until` with an options argument, which the seed refuses as outside the subset of Temporal it binds (and its `PlainDate` has no `with`)",
+    ],
+  ].map(([program, why]) => ({
+    program,
+    file: "exit",
+    changelog: "option bags for until, since, round, total and with",
+    why: `${why}, so only the candidate compiles it (WP64 S4)`,
+  })),
+  ...["tests/cases/obj_lit_field_default_bang.ts", "tests/cases/obj_lit_field_default_wide.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "option bags for until, since, round, total and with",
+    why: "the program reads an optional field with a default through the non-null assertion `!`, which the seed's parser does not know (it reads `!` as a syntax error), so only the candidate compiles it (WP64 S4)",
+  })),
+  ...["std_temporal_duration_min", "std_temporal_duration_min_ns", "std_temporal_hours_range"].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "main.ll",
+    changelog: "option bags for until, since, round, total and with",
+    why: "the program imports Duration from `nish/temporal`, whose round, total and with now take option classes (WP64 S4), so main's IR declares their struct types and the types after them are renumbered",
+  })),
+  // The programs that reach `nish/temporal` through the global `Temporal`,
+  // which the 0.55.0 seed compiles too: the module's methods take option
+  // classes, so its IR moves, and the program's header and IR declare the
+  // option and `*Like` classes ahead of the types they renumber.
+  ...[
+    ["docs/cookbook/builtin-temporal.ts", ["builtin-temporal.h", "builtin-temporal.ll", "temporal.ll"]],
+    ["tests/differential/corpus/temporal_global.ts", ["temporal_global.h", "temporal_global.ll", "temporal.ll"]],
+    ["tests/link/caps_temporal_now/main.ts", ["main.h", "temporal.ll"]],
+    ["tests/link/caps_temporal_zone/main.ts", ["main.h", "main.ll", "temporal.ll"]],
+    ["tests/link/temporal_global/main.ts", ["main.h", "main.ll", "temporal.ll"]],
+    ["tests/link/temporal_global_shadow/main.ts", ["main.h", "main.ll", "temporal.ll"]],
+  ].flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: "option bags for until, since, round, total and with",
+      why: file === "temporal.ll"
+        ? "the program reaches `nish/temporal` through the global `Temporal`, whose until, since, round, total and with now take option classes (WP64 S4), so the module's IR moves"
+        : "the program reaches `nish/temporal` through the global `Temporal`, whose until, since, round, total and with now take option classes (WP64 S4), so its header and IR declare the option and `*Like` classes and the types after them are renumbered",
+    }))
+  ),
+  // WP64 S5: `nish/temporal` gains PlainYearMonth, PlainMonthDay and a
+  // toLocaleString on each class, so a program that reaches the module
+  // through the global `Temporal` writes its new types and declarations.
+  ...[
+    ["tests/link/temporal_global_until_options/main.ts", ["main.h", "main.ll", "temporal.ll"]],
+  ].flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: TEMPORAL_YEAR_MONTH,
+      why: file === "temporal.ll"
+        ? "the program reaches `nish/temporal` through the global `Temporal`, and the module gains PlainYearMonth, PlainMonthDay and toLocaleString (WP64 S5), so its IR declares their struct types and methods"
+        : "the program reaches `nish/temporal` through the global `Temporal`, and the module gains PlainYearMonth, PlainMonthDay and toLocaleString (WP64 S5), so its header declares the new classes and its IR the toLocaleString methods, and the types and declarations after them move",
+    }))
+  ),
   // WP28 C0: `nish.compat` and the `!nish.compat` metadata are new, so the
   // 0.39.0 seed refuses the key, reads no dependency's `nish` field, and
   // writes no dialect into the IR of a `--compat` build.
@@ -15216,6 +18972,7 @@ const DECLARED = [
     ["bench/http-app-carrier.ts", "client.ll hkdf.ll hmac.ll record.ll"],
     ["bench/http1-request/main.ts", "client.ll hkdf.ll hmac.ll record.ll"],
     ["bench/http1-server.ts", "client.ll hkdf.ll hmac.ll record.ll"],
+    ["bench/httparena/main.ts", "hmac.ll"],
     ["bench/jwt-verify/main.ts", "hmac.ll jwt.ll main.ll"],
     ["bench/pg-batch-clock.ts", "hmac.ll"],
     ["bench/pg-decode/main.ts", "hmac.ll"],
@@ -15291,6 +19048,7 @@ const DECLARED = [
     ["tests/link/crypto_tls_held_hash/main.ts", "hkdf.ll hmac.ll"],
     ["tests/link/crypto_tls_held_length/main.ts", "hkdf.ll hmac.ll"],
     ["tests/link/crypto_x509/main.ts", "hkdf.ll hmac.ll record.ll"],
+    ["tests/link/httparena_entry/main.ts", "hmac.ll"],
     ["tests/link/net_fetch_async/main.ts", "client.ll hkdf.ll hmac.ll record.ll"],
     ["tests/link/net_fetch_async_deadline/main.ts", "client.ll hkdf.ll hmac.ll record.ll"],
     ["tests/link/net_fetch_async_dns_slow/main.ts", "client.ll hkdf.ll hmac.ll record.ll"],
@@ -15502,6 +19260,7 @@ const DECLARED = [
     ["tests/link/net_webtransport_bad_streams_high/main.ts", "hkdf.ll hmac.ll record.ll"],
     ["tests/link/net_webtransport_close_window/main.ts", "hkdf.ll hmac.ll record.ll"],
     ["tests/link/net_webtransport_datagram_window/main.ts", "hkdf.ll hmac.ll record.ll"],
+    ["tests/link/net_webtransport_write_window/main.ts", "hkdf.ll hmac.ll record.ll"],
     ["tests/link/net_webtransport_f64/main.ts", "hkdf.ll hmac.ll record.ll"],
     ["tests/link/net_webtransport_stream_window/main.ts", "hkdf.ll hmac.ll record.ll"],
     ["tests/link/net_webtransport_whole_window/main.ts", "hkdf.ll hmac.ll record.ll"],
@@ -15746,6 +19505,7 @@ const DECLARED = [
     "tests/link/std_host_game/main.ts": ["ring.ll"],
     "tests/link/std_host_ring/main.ts": ["main.ll", "ring.ll"],
     "tests/link/std_raster/main.ts": ["main.ll"],
+    "tests/link/std_raster_trail_head/main.ts": ["main.ll"],
     "tests/link/std_synth/main.ts": ["synth.ll"],
   }).flatMap(([program, files]) =>
     files.map((file) => ({
@@ -15755,6 +19515,34 @@ const DECLARED = [
       why: "nish/host/ring, nish/host/game, nish/raster and nish/synth prove every index and count the std-panics ratchet counted, so the modules gain range guards and helpers and drop panic paths, and a caller's declarations of the moved functions change attributes",
     }))
   ),
+  // examples-strict S6: RasterTrail's and RasterParticles' constructors take
+  // their capacity floor as a test instead of `Math.max`, so the prover sees
+  // each `new Array` length is positive and the length check and its panic
+  // block leave raster.ll, and a caller's declarations of the constructors
+  // change attributes.
+  ...Object.entries({
+    "bench/std-raster.ts": ["raster.ll", "std-raster.ll"],
+    "examples/game-starter/game.ts": ["raster.ll"],
+    "tests/link/std_host_game/main.ts": ["raster.ll"],
+    "tests/link/std_raster/main.ts": ["main.ll", "raster.ll"],
+    "tests/link/std_raster_trail_head/main.ts": ["main.ll", "raster.ll"],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: "break-web builds without --allow-panics",
+      why: "std/raster.ts's RasterTrail and RasterParticles constructors floor their capacity with a test instead of Math.max, so the prover sees each new Array length is positive, the length check and its panic block leave raster.ll, and a caller's declarations of the constructors change attributes",
+    }))
+  ),
+  // examples-strict S6: Framebuffer's constructor and resize floor the array
+  // length with a test, so its length check and panic block leave
+  // term-pixels.ll, and scaleFramebuffer states resize's size check at the call.
+  {
+    program: "tests/link/std_term_pixels_try/main.ts",
+    file: "term-pixels.ll",
+    changelog: "break-web builds without --allow-panics",
+    why: "std/term-pixels.ts's Framebuffer constructor and resize floor their array length with a test the prover reads, so the length check and its panic block leave term-pixels.ll, and scaleFramebuffer gains the size check resize makes, stated before its call",
+  },
   // forEach on an array, a Map or a Set is new, so the seed refuses the
   // programs that call it.
   ...[
@@ -15960,6 +19748,7 @@ const DECLARED = [
       "tests/link/net_webtransport_bad_streams_high/main.ts": ["main.h"],
       "tests/link/net_webtransport_close_window/main.ts": ["main.h"],
       "tests/link/net_webtransport_datagram_window/main.ts": ["main.h"],
+      "tests/link/net_webtransport_write_window/main.ts": ["main.h"],
       "tests/link/net_webtransport_f64/main.ts": ["main.h"],
       "tests/link/net_webtransport_stream_window/main.ts": ["main.h"],
       "tests/link/net_webtransport_whole_window/main.ts": ["main.h"],
@@ -16251,6 +20040,7 @@ const DECLARED = [
       "tests/link/net_webtransport_bad_streams_high/main.ts": ["http1-server.ll"],
       "tests/link/net_webtransport_close_window/main.ts": ["http1-server.ll"],
       "tests/link/net_webtransport_datagram_window/main.ts": ["http1-server.ll"],
+      "tests/link/net_webtransport_write_window/main.ts": ["http1-server.ll"],
       "tests/link/net_webtransport_f64/main.ts": ["http1-server.ll"],
       "tests/link/net_webtransport_stream_window/main.ts": ["http1-server.ll"],
       "tests/link/net_webtransport_whole_window/main.ts": ["http1-server.ll"],
@@ -17724,6 +21514,21 @@ const DECLARED = [
         "quic.ll",
         "webtransport.ll",
       ],
+      "tests/link/net_webtransport_write_window/main.ts": [
+        "http3-server.ll",
+        "http3.ll",
+        "main.h",
+        "main.ll",
+        "net_http3_peer.ll",
+        "net_quic_conn_client.ll",
+        "net_quic_conn_replay_server.ll",
+        "net_webtransport_peer.ll",
+        "quic-datagram.ll",
+        "quic-listener.ll",
+        "quic-recovery.ll",
+        "quic.ll",
+        "webtransport.ll",
+      ],
       "tests/link/net_webtransport_f64/main.ts": [
         "closing.ll",
         "data.ll",
@@ -18391,6 +22196,7 @@ const DECLARED = [
       "tests/link/net_webtransport_bad_streams_high/main.ts": ["http-fields.ll", "http1-codec.ll"],
       "tests/link/net_webtransport_close_window/main.ts": ["http-fields.ll", "http1-codec.ll"],
       "tests/link/net_webtransport_datagram_window/main.ts": ["http-fields.ll", "http1-codec.ll"],
+      "tests/link/net_webtransport_write_window/main.ts": ["http-fields.ll", "http1-codec.ll"],
       "tests/link/net_webtransport_f64/main.ts": ["http-fields.ll", "http1-codec.ll"],
       "tests/link/net_webtransport_stream_window/main.ts": ["http-fields.ll", "http1-codec.ll"],
       "tests/link/net_webtransport_whole_window/main.ts": ["http-fields.ll", "http1-codec.ll"],
@@ -18497,6 +22303,7 @@ const DECLARED = [
     "tests/link/net_webtransport_bad_streams_high/main.ts",
     "tests/link/net_webtransport_close_window/main.ts",
     "tests/link/net_webtransport_datagram_window/main.ts",
+    "tests/link/net_webtransport_write_window/main.ts",
     "tests/link/net_webtransport_f64/main.ts",
     "tests/link/net_webtransport_stream_window/main.ts",
     "tests/link/net_webtransport_whole_window/main.ts",
@@ -18680,6 +22487,7 @@ const DECLARED = [
         "json-value.ll",
       ],
       "bench/http1-server.ts": ["json-tokenizer.ll", "json-typed.ll", "json-value.ll"],
+      "bench/httparena/main.ts": ["json-value.ll"],
       "bench/json-compare/main.ts": ["json-tokenizer.ll", "json-typed.ll", "main.h", "main.ll"],
       "bench/json-tokenizer/main.ts": ["json-tokenizer.ll", "main.ll"],
       "bench/json-value/main.ts": ["json-tokenizer.ll", "json-value.ll", "loop.ll", "main.ll"],
@@ -18699,6 +22507,7 @@ const DECLARED = [
       ],
       "docs/cookbook/json-value.ts": ["json-tokenizer.ll", "json-value.ll", "std_json-value.ll"],
       "examples/merge-patch.ts": ["json-tokenizer.ll", "json-typed.ll", "merge-patch.h", "merge-patch.ll"],
+      "tests/link/httparena_entry/main.ts": ["json-value.ll"],
       "tests/link/json_merge_patch/main.ts": ["json-tokenizer.ll", "json-typed.ll", "main.h", "main.ll"],
       "tests/link/json_presence/main.ts": ["json-tokenizer.ll", "json-typed.ll", "main.h", "main.ll"],
       "tests/link/std_json_conformance/main.ts": ["conformance.ll", "json-tokenizer.ll", "rewrite.ll"],
@@ -18914,6 +22723,7 @@ const DECLARED = [
       "tests/link/net_webtransport_bad_streams_high/main.ts": ["exit"],
       "tests/link/net_webtransport_close_window/main.ts": ["exit"],
       "tests/link/net_webtransport_datagram_window/main.ts": ["exit"],
+      "tests/link/net_webtransport_write_window/main.ts": ["exit"],
       "tests/link/net_webtransport_f64/main.ts": ["exit"],
       "tests/link/net_webtransport_stream_window/main.ts": ["exit"],
       "tests/link/net_webtransport_whole_window/main.ts": ["exit"],
@@ -19235,6 +23045,7 @@ const DECLARED = [
       "tests/link/net_webtransport_bad_streams_high/main.ts": ["main.h", "websocket.ll"],
       "tests/link/net_webtransport_close_window/main.ts": ["main.h", "websocket.ll"],
       "tests/link/net_webtransport_datagram_window/main.ts": ["main.h", "websocket.ll"],
+      "tests/link/net_webtransport_write_window/main.ts": ["main.h", "websocket.ll"],
       "tests/link/net_webtransport_f64/main.ts": ["main.h", "websocket.ll"],
       "tests/link/net_webtransport_stream_window/main.ts": ["main.h", "websocket.ll"],
       "tests/link/net_webtransport_whole_window/main.ts": ["main.h", "websocket.ll"],
@@ -19424,6 +23235,7 @@ const DECLARED = [
       "tests/link/net_webtransport_bad_streams_high/main.ts": ["zlib.ll"],
       "tests/link/net_webtransport_close_window/main.ts": ["zlib.ll"],
       "tests/link/net_webtransport_datagram_window/main.ts": ["zlib.ll"],
+      "tests/link/net_webtransport_write_window/main.ts": ["zlib.ll"],
       "tests/link/net_webtransport_f64/main.ts": ["zlib.ll"],
       "tests/link/net_webtransport_stream_window/main.ts": ["zlib.ll"],
       "tests/link/net_webtransport_whole_window/main.ts": ["zlib.ll"],
@@ -20409,6 +24221,14 @@ const DECLARED = [
         "verify.ll",
         "x509.ll",
       ],
+      "tests/link/net_webtransport_write_window/main.ts": [
+        "main.h",
+        "pki-roots.ll",
+        "pki.ll",
+        "tls-tcp.ll",
+        "verify.ll",
+        "x509.ll",
+      ],
       "tests/link/net_webtransport_f64/main.ts": [
         "main.h",
         "pki-roots.ll",
@@ -20711,6 +24531,7 @@ const DECLARED = [
     "tests/link/net_webtransport_bad_streams_high/main.ts": ["quic-packet.ll", "quic-stream.ll"],
     "tests/link/net_webtransport_close_window/main.ts": ["quic-packet.ll", "quic-stream.ll"],
     "tests/link/net_webtransport_datagram_window/main.ts": ["quic-packet.ll", "quic-stream.ll"],
+    "tests/link/net_webtransport_write_window/main.ts": ["quic-packet.ll", "quic-stream.ll"],
     "tests/link/net_webtransport_f64/main.ts": ["quic-packet.ll", "quic-stream.ll"],
     "tests/link/net_webtransport_stream_window/main.ts": ["quic-packet.ll", "quic-stream.ll"],
     "tests/link/net_webtransport_whole_window/main.ts": ["quic-packet.ll", "quic-stream.ll"],
@@ -20720,7 +24541,9 @@ const DECLARED = [
     "examples/relay/main.ts": ["exit"],
     "bench/http-app-carrier.ts": ["prefork.ll"],
     "bench/http1-server.ts": ["prefork.ll"],
+    "bench/httparena/main.ts": ["prefork.ll"],
     "bench/techempower/main.ts": ["prefork.ll"],
+    "tests/link/httparena_entry/main.ts": ["prefork.ll"],
     "tests/link/net_http3/main.ts": ["exit"],
     "tests/link/net_http3_bad_body_chunk/main.ts": ["exit"],
     "tests/link/net_http3_bad_config/main.ts": ["exit"],
@@ -20800,6 +24623,7 @@ const DECLARED = [
     "tests/link/net_webtransport_bad_streams_high/main.ts": ["exit"],
     "tests/link/net_webtransport_close_window/main.ts": ["exit"],
     "tests/link/net_webtransport_datagram_window/main.ts": ["exit"],
+    "tests/link/net_webtransport_write_window/main.ts": ["exit"],
     "tests/link/net_webtransport_f64/main.ts": ["exit"],
     "tests/link/net_webtransport_stream_window/main.ts": ["exit"],
     "tests/link/net_webtransport_whole_window/main.ts": ["exit"],
@@ -22168,6 +25992,7 @@ const DECLARED = [
       "tests/link/net_webtransport_bad_streams_high/main.ts": ["bytes.ll", "hpack.ll"],
       "tests/link/net_webtransport_close_window/main.ts": ["bytes.ll", "hpack.ll"],
       "tests/link/net_webtransport_datagram_window/main.ts": ["bytes.ll", "hpack.ll"],
+      "tests/link/net_webtransport_write_window/main.ts": ["bytes.ll", "hpack.ll"],
       "tests/link/net_webtransport_f64/main.ts": ["bytes.ll", "hpack.ll"],
       "tests/link/net_webtransport_stream_window/main.ts": ["bytes.ll", "hpack.ll"],
       "tests/link/net_webtransport_whole_window/main.ts": ["bytes.ll", "hpack.ll"],
@@ -22508,6 +26333,14 @@ const DECLARED = [
     file: "exit",
     changelog: "caller-proven spawn slots",
     why: "the candidate proves the `parallelMapInto` call's `src.length <= dst.length` from the caller's guard and compiles the program under the default no-panic scope; the reference has no such proof and refuses it",
+  },
+  // #2206: an atomic array's element method has its index judged at the call,
+  // as `a[i]` is, so a guarded call is a proven site of its caller.
+  {
+    program: "tests/link/atomic_index_proven/main.ts",
+    file: "exit",
+    changelog: "prove atomic element indexes the code has checked",
+    why: "the candidate proves each atomic element call's index from the caller's guard or loop and compiles the program under its `noPanic` scope; the reference counts the method's own `index` site at every call and refuses it",
   },
   // WP72 S6a: a route marked `streamBody` takes its HTTP/2 body in pieces.
   // `Http2Stream` gains `held` and `owed`, so its struct moves in the header
@@ -23185,6 +27018,15 @@ const DECLARED = [
     "the program calls tryPlainDate, tryPlainDateFrom and PlainDate.tryAdd, which are new in this release (WP87 S1), so the seed's standard library has no such exports and refuses it",
     { "tests/link/std_temporal_result/main.ts": ["exit"] }
   ),
+  // WP86 S2: std/yaml.ts proves its panic sites.
+  ...byFinding(YAML_PANIC_FREE)(
+    "a program new with this change: it pins that parseYaml builds under the no-panic default, and links std/yaml.ts, whose YamlStream and YamlFlowWriter the seed's copy lays out differently and whose functions this change gives other attribute groups, so the program's module and header move",
+    { "tests/link/std_yaml_strict/main.ts": ["main.h", "main.ll"] }
+  ),
+  ...byFinding(YAML_PANIC_FREE)(
+    "the yaml parse bench declares std/yaml.ts's YamlStream methods, which this change leaves with no panic site and so gives other attribute groups, so the program's module and the header that lists those functions move",
+    { "bench/std-yaml-parse.ts": ["std-yaml-parse.h", "std-yaml-parse.ll"] }
+  ),
   // WP85 S2: the term modules prove or drop their panic sites.
   ...byFinding(TERM_PANIC_FREE)(
     "std/term-rate.ts, std/term-io.ts and std/term-probe.ts prove or drop their panic sites (WP85 S2): `RateController` keeps its fastest, up and level rates as i32 fields and saturates its counters, and the modules' bodies change, so each program's copy of those modules moves",
@@ -23251,6 +27093,412 @@ const DECLARED = [
       "tests/link/break_gfx/main.ts": ["main.h"],
       "tests/link/std_term_rate/main.ts": ["main.h"],
       "tests/link/std_term_rate_f64/main.ts": ["main.h"],
+    }
+  ),
+  // examples-strict S4b: Framebuffer's Result API and the term sites term-probe reaches.
+  ...byFinding(TERM_TRY_FRAMEBUFFER)(
+    "the program calls tryFramebuffer, Framebuffer.tryResize or base64EncodeIfFits, or reaches std/term-io.ts code that reads `PixelBytes.full`, which are new in this release (examples-strict S4b), so the seed's standard library has no such exports or field and refuses it",
+    {
+      "tests/link/break_game/main.ts": ["exit"],
+      "tests/link/break_gfx/main.ts": ["exit"],
+      "tests/link/std_base64_if_fits/main.ts": ["exit"],
+      "tests/link/std_term_pixels_try/main.ts": ["exit"],
+    }
+  ),
+  ...byFinding(TERM_TRY_FRAMEBUFFER)(
+    "Framebuffer gains tryResize, which returns a Result<void, string>, and its constructor checks the size through the rule tryFramebuffer shares (examples-strict S4b), so a module that lays out or constructs a Framebuffer declares the Result struct and its calls into the class move",
+    { "tests/link/std_term_pixels_negative_desync/main.ts": ["main.ll"] }
+  ),
+  // examples-strict S7b: http-get-json's crypto and TLS sites are proved or return a Result.
+  ...byFinding(CRYPTO_TLS_SITES)(
+    "aesBitslicedRound and ghashMultiply return early on a short array (examples-strict S7b), so their declarations take a different attribute group from the seed's",
+    { "tests/link/crypto_aes_short/main.ts": ["main.ll"] }
+  ),
+  ...byFinding(CRYPTO_TLS_SITES)(
+    "the program reads a boolean or nullable answer, or names an export (`PKI_ROOTS_MAX_SKIPPED`, `HTTP1_E_WINDOW`, `BufferPool.tryTake`), that is new in this release (examples-strict S7b), where the seed's standard library returns void or has no such export, so the seed refuses it",
+    {
+      "tests/link/crypto_held_derive/main.ts": ["exit"],
+      "tests/link/crypto_hkdf_held_into_hash_try/main.ts": ["exit"],
+      "tests/link/crypto_hkdf_held_into_output_try/main.ts": ["exit"],
+      "tests/link/crypto_hkdf_held_label_try/main.ts": ["exit"],
+      "tests/link/crypto_hkdf_scratch_label_context_try/main.ts": ["exit"],
+      "tests/link/crypto_hkdf_scratch_label_label_try/main.ts": ["exit"],
+      "tests/link/crypto_hkdf_scratch_label_length_try/main.ts": ["exit"],
+      "tests/link/crypto_hkdf_scratch_label_secret_try/main.ts": ["exit"],
+      "tests/link/crypto_hmac_scratch_key_window_try/main.ts": ["exit"],
+      "tests/link/crypto_hmac_scratch_sha384_key_window_try/main.ts": ["exit"],
+      "tests/link/crypto_hmac_scratch_sha384_tag_window_try/main.ts": ["exit"],
+      "tests/link/crypto_hmac_scratch_tag_window_try/main.ts": ["exit"],
+      "tests/link/crypto_hmac_sha256_update_after_digest_try/main.ts": ["exit"],
+      "tests/link/crypto_hmac_sha256_update_after_digest_into_try/main.ts": ["exit"],
+      "tests/link/crypto_hmac_sha256_window_try/main.ts": ["exit"],
+      "tests/link/crypto_hmac_sha384_update_after_digest_try/main.ts": ["exit"],
+      "tests/link/crypto_hmac_sha384_window_try/main.ts": ["exit"],
+      "tests/link/crypto_pki_roots_skipped_cap/main.ts": ["exit"],
+      "tests/link/crypto_sha256_update_after_digest_try/main.ts": ["exit"],
+      "tests/link/crypto_sha256_update_after_digest_into_try/main.ts": ["exit"],
+      "tests/link/crypto_sha256_window_try/main.ts": ["exit"],
+      "tests/link/crypto_sha256_window_wrap_try/main.ts": ["exit"],
+      "tests/link/crypto_sha512_spent_try/main.ts": ["exit"],
+      "tests/link/crypto_sha512_window_try/main.ts": ["exit"],
+      "tests/link/crypto_sha512_window_wrap_try/main.ts": ["exit"],
+      "tests/link/crypto_tls_held_hash/main.ts": ["exit"],
+      "tests/link/crypto_tls_held_length/main.ts": ["exit"],
+      "tests/link/net_buffer_pool_bad_new_ceiling/main.ts": ["exit"],
+      "tests/link/net_buffer_pool_bad_new_size/main.ts": ["exit"],
+      "tests/link/net_buffer_pool_try_take/main.ts": ["exit"],
+      "tests/link/net_http1_client_feed_window/main.ts": ["exit"],
+      "tests/link/net_http1_client_feed_window_len/main.ts": ["exit"],
+      "tests/link/net_http1_client_feed_window_off/main.ts": ["exit"],
+    }
+  ),
+  ...byFinding(SHA512_HMAC_ANSWERS)(
+    "the program reads the boolean that `Sha512`, `Sha384`, `Sha512Engine.absorbAll`, `HmacSha384`, `HmacSha512`, the HMAC scratches or `TlsTranscript.refused` answer in this release (KDF S1), where the seed's standard library returns void or panics, or has no such method, so the seed refuses it",
+    {
+      "tests/link/crypto_hmac_scratch_key_window/main.ts": ["exit"],
+      "tests/link/crypto_hmac_scratch_sha384_key_window/main.ts": ["exit"],
+      "tests/link/crypto_hmac_scratch_sha384_tag_window/main.ts": ["exit"],
+      "tests/link/crypto_hmac_scratch_sha384_update_refusals/main.ts": ["exit"],
+      "tests/link/crypto_hmac_scratch_tag_window/main.ts": ["exit"],
+      "tests/link/crypto_hmac_sha384_update_after_digest/main.ts": ["exit"],
+      "tests/link/crypto_hmac_sha384_window/main.ts": ["exit"],
+      "tests/link/crypto_hmac_sha512_refusals/main.ts": ["exit"],
+      "tests/link/crypto_sha512_absorb_all_spent/main.ts": ["exit"],
+      "tests/link/crypto_sha512_spent/main.ts": ["exit"],
+      "tests/link/crypto_sha512_tls_refusals/main.ts": ["exit"],
+      "tests/link/crypto_sha512_update_proven/main.ts": ["exit"],
+      "tests/link/crypto_sha512_window/main.ts": ["exit"],
+      "tests/link/crypto_sha512_window_wrap/main.ts": ["exit"],
+    }
+  ),
+  ...byFinding(HKDF_ANSWERS)(
+    "`tlsNextTrafficSecret` answers `Secret<u8[]> | null` in this release (KDF S2), where it returned a `Secret` and panicked on a refused expand, so the module that declares it drops the return's `nonnull`",
+    {
+      "bench/quic-goodput.ts": ["secrets.ll"],
+      "tests/link/crypto_x509/main.ts": ["secrets.ll"],
+      "tests/link/net_grpc_interop/main.ts": ["secrets.ll"],
+      "tests/link/net_grpc/main.ts": ["secrets.ll"],
+      "tests/link/net_http_date_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_http_date/main.ts": ["secrets.ll"],
+      "tests/link/net_http_server_caps/main.ts": ["secrets.ll"],
+      "tests/link/net_http_server_carriers/main.ts": ["secrets.ll"],
+      "tests/link/net_http_server_h1_tls/main.ts": ["secrets.ll"],
+      "tests/link/net_http_server_h2_refused/main.ts": ["secrets.ll"],
+      "tests/link/net_http_server_h3_head/main.ts": ["secrets.ll"],
+      "tests/link/net_http_server_h3_slots/main.ts": ["secrets.ll"],
+      "tests/link/net_http_server_h3_twice/main.ts": ["secrets.ll"],
+      "tests/link/net_http_server_h3_webtransport/main.ts": ["secrets.ll"],
+      "tests/link/net_http_server_lifecycle/main.ts": ["secrets.ll"],
+      "tests/link/net_http_server_matrix/main.ts": ["secrets.ll"],
+      "tests/link/net_http_server_steps/main.ts": ["secrets.ll"],
+      "tests/link/net_http_server_stream/main.ts": ["secrets.ll"],
+      "tests/link/net_http_server_timeouts/main.ts": ["secrets.ll"],
+      "tests/link/net_http_server_trailers_h3/main.ts": ["secrets.ll"],
+      "tests/link/net_http_server_ws/main.ts": ["secrets.ll"],
+      "tests/link/net_http1_server_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_http1_server/main.ts": ["secrets.ll"],
+      "tests/link/net_http2_tls_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_http2_tls/main.ts": ["secrets.ll"],
+      "tests/link/net_http3_ecn_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_http3_ecn/main.ts": ["secrets.ll"],
+      "tests/link/net_http3_errors_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_http3_errors/main.ts": ["secrets.ll"],
+      "tests/link/net_http3_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_http3_server_bad_config/main.ts": ["secrets.ll"],
+      "tests/link/net_http3_server_ctor_timeout/main.ts": ["secrets.ll"],
+      "tests/link/net_http3_server_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_http3_server_listen_wide/main.ts": ["secrets.ll"],
+      "tests/link/net_http3_server/main.ts": ["secrets.ll"],
+      "tests/link/net_http3_write_window/main.ts": ["secrets.ll"],
+      "tests/link/net_http3/main.ts": ["secrets.ll"],
+      "tests/link/net_interop_server_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_interop_server/main.ts": ["secrets.ll"],
+      "tests/link/net_loopback_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_loopback/main.ts": ["secrets.ll"],
+      "tests/link/net_quic_conn_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_quic_conn/main.ts": ["secrets.ll"],
+      "tests/link/net_quic_datagram_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_quic_datagram/main.ts": ["secrets.ll"],
+      "tests/link/net_quic_ecn_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_quic_ecn/main.ts": ["secrets.ll"],
+      "tests/link/net_quic_lifecycle_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_quic_lifecycle_replay_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_quic_lifecycle_replay/main.ts": ["secrets.ll"],
+      "tests/link/net_quic_lifecycle/main.ts": ["secrets.ll"],
+      "tests/link/net_quic_listener_bad_window/main.ts": ["secrets.ll"],
+      "tests/link/net_quic_listener_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_quic_listener/main.ts": ["secrets.ll"],
+      "tests/link/net_quic_memory_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_quic_memory/main.ts": ["secrets.ll"],
+      "tests/link/net_quic_path_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_quic_path/main.ts": ["secrets.ll"],
+      "tests/link/net_quic_prefork/main.ts": ["secrets.ll"],
+      "tests/link/net_quic_recovery_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_quic_recovery/main.ts": ["secrets.ll"],
+      "tests/link/net_quic_server_wipes_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_quic_server_wipes/main.ts": ["secrets.ll"],
+      "tests/link/net_quic_wipes_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_quic_wipes/main.ts": ["secrets.ll"],
+      "tests/link/net_quic_worker/main.ts": ["secrets.ll"],
+      "tests/link/net_relay_bad_hello/main.ts": ["secrets.ll"],
+      "tests/link/net_relay_bad_idle/main.ts": ["secrets.ll"],
+      "tests/link/net_relay_bad_path/main.ts": ["secrets.ll"],
+      "tests/link/net_relay_bad_per_peer/main.ts": ["secrets.ll"],
+      "tests/link/net_relay_bad_pool/main.ts": ["secrets.ll"],
+      "tests/link/net_relay_bad_rate/main.ts": ["secrets.ll"],
+      "tests/link/net_relay_bad_sessions/main.ts": ["secrets.ll"],
+      "tests/link/net_relay_bad_spare/main.ts": ["secrets.ll"],
+      "tests/link/net_relay_bad_stats/main.ts": ["secrets.ll"],
+      "tests/link/net_relay_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_relay_forged/main.ts": ["secrets.ll"],
+      "tests/link/net_relay_soak/main.ts": ["secrets.ll"],
+      "tests/link/net_relay/main.ts": ["secrets.ll"],
+      "tests/link/net_static/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_client_handshake/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_client_record/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_client_refusals/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_ecdsa_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_ecdsa/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_ext_alpn/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_ext_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_ext_hrr/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_ext_quic/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_ext_refusals/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_ext_sni/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_memory_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_memory/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_p256/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_psk_wire_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_psk_wire/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_record_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_record_refusals/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_record_rfc8448/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_record_size_limit_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_record_size_limit/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_record_tcp_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_record_tcp/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_resume_bench/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_resume_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_resume/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_rfc8448_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_rfc8448/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_rsa_server/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_wipes_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_tls_wipes/main.ts": ["secrets.ll"],
+      "tests/link/net_webtransport_bad_idle/main.ts": ["secrets.ll"],
+      "tests/link/net_webtransport_bad_pending_high/main.ts": ["secrets.ll"],
+      "tests/link/net_webtransport_bad_pending/main.ts": ["secrets.ll"],
+      "tests/link/net_webtransport_bad_rate/main.ts": ["secrets.ll"],
+      "tests/link/net_webtransport_bad_streams_high/main.ts": ["secrets.ll"],
+      "tests/link/net_webtransport_bad_streams/main.ts": ["secrets.ll"],
+      "tests/link/net_webtransport_close_window/main.ts": ["secrets.ll"],
+      "tests/link/net_webtransport_datagram_window/main.ts": ["secrets.ll"],
+      "tests/link/net_webtransport_f64/main.ts": ["secrets.ll"],
+      "tests/link/net_webtransport_stream_window/main.ts": ["secrets.ll"],
+      "tests/link/net_webtransport_whole_window/main.ts": ["secrets.ll"],
+      "tests/link/net_webtransport_write_window/main.ts": ["secrets.ll"],
+      "tests/link/net_webtransport/main.ts": ["secrets.ll"],
+    }
+  ),
+  ...byFinding(HKDF_ANSWERS)(
+    "`hkdfExpandLabelSha256`, `hkdfExpandLabelSha384` and their `Secret` twins answer `| null` in this release (KDF S2), where they panicked on a refused expand, so the module that declares them drops the return's `nonnull dereferenceable`",
+    {
+      "tests/link/crypto_hkdf_expand_label_empty_label/main.ts": ["main.ll"],
+      "tests/link/crypto_hkdf_expand_label_f64/main.ts": ["checks.ll"],
+      "tests/link/crypto_hkdf_expand_label_long_context_f64/main.ts": ["main.ll"],
+      "tests/link/crypto_hkdf_expand_label_long_context/main.ts": ["main.ll"],
+      "tests/link/crypto_hkdf_expand_label_long_label/main.ts": ["checks.ll", "main.ll"],
+      "tests/link/crypto_hkdf_expand_label_long_length/main.ts": ["main.ll"],
+      "tests/link/crypto_hkdf_expand_label_negative_length/main.ts": ["main.ll"],
+      "tests/link/crypto_hkdf_expand_label_secret_f64/main.ts": ["checks.ll"],
+      "tests/link/crypto_hkdf_expand_label_secret_short_sha384/main.ts": ["main.ll"],
+      "tests/link/crypto_hkdf_expand_label_secret_short/main.ts": ["main.ll"],
+      "tests/link/crypto_hkdf_expand_label_secret/main.ts": ["checks.ll"],
+      "tests/link/crypto_hkdf_expand_label_short_secret_sha384/main.ts": ["main.ll"],
+      "tests/link/crypto_hkdf_expand_label_short_secret/main.ts": ["main.ll"],
+      "tests/link/crypto_hkdf_expand_label/main.ts": ["checks.ll"],
+    }
+  ),
+  ...byFinding(HKDF_ANSWERS)(
+    "`tlsDeriveSecret` and `tlsFinishedVerifyData` answer `| null` in this release (KDF S2), where they panicked on a refused expand, so the module that declares them drops the return's `nonnull dereferenceable`",
+    {
+      "tests/link/net_tls_p256/main.ts": ["retry.ll"],
+    }
+  ),
+  ...byFinding(HKDF_ANSWERS)(
+    "the program uses `HkdfHash` or a boolean answer from an HKDF `Into` or `Held` form, which the reference's std/ does not have (KDF S2), so only the candidate compiles it",
+    {
+      "tests/link/crypto_hkdf_held_into_output/main.ts": ["exit"],
+      "tests/link/crypto_hkdf_held_label/main.ts": ["exit"],
+      "tests/link/crypto_hkdf_scratch_f64/main.ts": ["exit"],
+      "tests/link/crypto_hkdf_scratch_label_context/main.ts": ["exit"],
+      "tests/link/crypto_hkdf_scratch_label_label/main.ts": ["exit"],
+      "tests/link/crypto_hkdf_scratch_label_length/main.ts": ["exit"],
+      "tests/link/crypto_hkdf_scratch_label_secret/main.ts": ["exit"],
+      "tests/link/crypto_hkdf_scratch_long_f64/main.ts": ["exit"],
+      "tests/link/crypto_hkdf_scratch_output/main.ts": ["exit"],
+      "tests/link/crypto_hkdf_scratch/main.ts": ["exit"],
+      "tests/link/crypto_hkdf_wycheproof_f64/main.ts": ["exit"],
+      "tests/link/crypto_hkdf_wycheproof/main.ts": ["exit"],
+    }
+  ),
+  ...byFinding(HKDF_ANSWERS)(
+    "the program passes an `i32` hash length to `hkdfExpandInto`, which takes `HkdfHash` in this release (KDF S2), so the candidate refuses it with \"expected HkdfHash, got i32\" where the reference compiled it",
+    {
+      "tests/link/crypto_hkdf_scratch_hash/main.ts": ["exit"],
+    }
+  ),
+  ...byFinding(CRYPTO_TLS_SITES)(
+    "the HTTP/3 server reaches the changed buffer pool, HMAC scratch, HKDF and TLS record code, whose functions answer a boolean or a nullable buffer where they returned void or panicked (examples-strict S7b), so the modules that declare or call them move",
+    {
+      "tests/link/net_http3_server_ctor_timeout/main.ts": ["buffer-pool.ll", "net_quic_conn_client.ll", "net_tls_common_client.ll", "net_tls_common_server.ll", "quic-stream.ll", "record.ll", "rsa-sign.ll", "tls.ll"],
+      "tests/link/net_http3_server_listen_wide/main.ts": ["buffer-pool.ll", "http2-tls.ll", "net_quic_conn_client.ll", "net_tls_common_client.ll", "net_tls_common_server.ll", "net_tls_record_common_bytes.ll", "quic-stream.ll", "record.ll", "rsa-sign.ll", "tls.ll"],
+    }
+  ),
+  ...byFinding(CRYPTO_TLS_SITES)(
+    "base64Encode sizes its array from a length it tests and ends its string at the array's length (examples-strict S7b), so base64.ll's body moves",
+    {
+      "tests/link/std_base64_if_fits/main.ts": ["base64.ll"],
+      "tests/link/std_term_pixels_try/main.ts": ["base64.ll"],
+    }
+  ),
+  ...byFinding(CRYPTO_TLS_SITES)(
+    "BufferPool's constructor no longer panics on a bad size or ceiling and `take` goes through the new `tryTake`, which answers null when every buffer is lent or the size is bad (examples-strict S7b), so buffer-pool.ll's bodies move",
+    {
+      "tests/link/net_grpc/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_grpc_interop/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_handler_batch_limits/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_handler_bomb/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_handler_dead_loop/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_handler_open/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_handler_refused/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_handler_steps/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_handler_steps_split/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_handler_try_answers/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http1_server_checked/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http1_server_lend_park/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http2_stream/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_app/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_caps/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_carriers/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h1_tls/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h1_tls_slots/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h1_tls_twice/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h1_tls_wait/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h2_refused/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h2c_default_refused/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h2c_preface/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h2c_preface_drain/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h2c_preface_ended/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h2c_preface_full/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h2c_preface_h1/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h2c_preface_late/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h2c_preface_partial/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h2c_preface_pri/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h2c_preface_release/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h2c_preface_silent/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_lifecycle/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_matrix/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_steps/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_steps_full/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_steps_split/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_stream/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_timeouts/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_trailers_after_end/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_trailers_ended/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_trailers_fields/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_trailers_h1/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_trailers_h3/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_trailers_short/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_trailers_unstarted/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_ws/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_serve_try/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_static/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_tls_record_pool_spent/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_tls_rsa_server/main.ts": ["buffer-pool.ll"],
+      "tests/link/std_http1_config_checked/main.ts": ["buffer-pool.ll"],
+    }
+  ),
+  ...byFinding(CRYPTO_TLS_SITES)(
+    "std/crypto/aes proves its table and state indices in range and loads a 64-bit word through one fast path (examples-strict S7b), so the AES round and GHASH bodies and their attribute groups move",
+    {
+      "tests/link/crypto_aes/main.ts": ["suite.ll"],
+      "tests/link/crypto_aes_f64/main.ts": ["suite.ll"],
+    }
+  ),
+  ...byFinding(CRYPTO_TLS_SITES)(
+    "Sha256 and Sha512 `update` refuse after the digest and on a bad window and answer a boolean (examples-strict S7b), so their bodies and the RSA signer's calls into them move",
+    {
+      "tests/link/crypto_rsa_sign/main.ts": ["checks.ll", "rsa-sign.ll"],
+      "tests/link/crypto_rsa_sign_f64/main.ts": ["checks.ll", "rsa-sign.ll"],
+      "tests/link/crypto_rsa_sign_interop/main.ts": ["rsa-sign.ll"],
+      "tests/link/net_handler_dead_loop/main.ts": ["rsa-sign.ll"],
+      "tests/link/net_http1_server_checked/main.ts": ["rsa-sign.ll"],
+      "tests/link/net_http_server_ws/main.ts": ["rsa-sign.ll"],
+      "tests/link/net_tls_rsa_server/main.ts": ["rsa-sign.ll"],
+    }
+  ),
+  ...byFinding(CRYPTO_TLS_SITES)(
+    "HKDF-Expand-Label and the HMAC scratches answer a boolean instead of panicking on a bad label, length or window (examples-strict S7b), so hkdf.ll, hmac.ll and the callers that check them move",
+    {
+      "tests/link/net_tls_record_pool_spent/main.ts": ["hkdf.ll", "hmac.ll", "main.ll"],
+    }
+  ),
+  ...byFinding(CRYPTO_TLS_SITES)(
+    "the TLS key schedule and record layer check the boolean HKDF-Expand-Label, HMAC and hash answers that replace their panics (examples-strict S7b), so the record, handshake and carrier modules that inline or call them move",
+    {
+      "tests/link/net_grpc/main.ts": ["net_tls_common_client.ll", "net_tls_record_common_bytes.ll", "net_tls_record_common_client.ll", "peer.ll", "server.ll"],
+      "tests/link/net_grpc_interop/main.ts": ["net_tls_common_client.ll", "net_tls_record_common_bytes.ll", "net_tls_record_common_client.ll", "peer.ll", "server.ll"],
+      "tests/link/net_handler_batch_limits/main.ts": ["client.ll"],
+      "tests/link/net_handler_bomb/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_handler_dead_loop/main.ts": ["client.ll", "record.ll", "tls.ll"],
+      "tests/link/net_handler_open/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_handler_refused/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_handler_steps/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_handler_steps_split/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_handler_try_answers/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_http1_server_checked/main.ts": ["client.ll", "record.ll", "tls.ll"],
+      "tests/link/net_http1_server_lend_park/main.ts": ["client.ll"],
+      "tests/link/net_http2_stream/main.ts": ["peer.ll"],
+      "tests/link/net_http_app/main.ts": ["quic-stream.ll"],
+      "tests/link/net_http_server_caps/main.ts": ["net_http2_peer.ll"],
+      "tests/link/net_http_server_carriers/main.ts": ["net_http2_peer.ll"],
+      "tests/link/net_http_server_h1_tls/main.ts": ["net_quic_conn_client.ll", "net_tls_common_client.ll", "net_tls_common_server.ll", "net_tls_record_common_bytes.ll", "net_tls_record_common_client.ll"],
+      "tests/link/net_http_server_h1_tls_slots/main.ts": ["client.ll", "net_tls_record_common_bytes.ll", "server.ll"],
+      "tests/link/net_http_server_h1_tls_twice/main.ts": ["client.ll", "net_tls_record_common_bytes.ll", "server.ll"],
+      "tests/link/net_http_server_h1_tls_wait/main.ts": ["client.ll", "net_tls_record_common_bytes.ll", "server.ll"],
+      "tests/link/net_http_server_h2_refused/main.ts": ["net_http2_peer.ll"],
+      "tests/link/net_http_server_h2c_default_refused/main.ts": ["client.ll", "net_tls_record_common_bytes.ll", "peer.ll"],
+      "tests/link/net_http_server_h2c_preface/main.ts": ["client.ll", "net_tls_record_common_bytes.ll", "peer.ll"],
+      "tests/link/net_http_server_h2c_preface_drain/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_http_server_h2c_preface_ended/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_http_server_h2c_preface_full/main.ts": ["client.ll", "net_tls_record_common_bytes.ll", "peer.ll"],
+      "tests/link/net_http_server_h2c_preface_h1/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_http_server_h2c_preface_late/main.ts": ["client.ll", "net_tls_record_common_bytes.ll", "peer.ll"],
+      "tests/link/net_http_server_h2c_preface_partial/main.ts": ["client.ll", "net_tls_record_common_bytes.ll", "peer.ll"],
+      "tests/link/net_http_server_h2c_preface_pri/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_http_server_h2c_preface_release/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_http_server_h2c_preface_silent/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_http_server_lifecycle/main.ts": ["net_http2_peer.ll"],
+      "tests/link/net_http_server_matrix/main.ts": ["net_http2_peer.ll"],
+      "tests/link/net_http_server_steps/main.ts": ["net_http2_peer.ll", "net_quic_conn_client.ll", "net_tls_common_client.ll", "net_tls_common_server.ll", "net_tls_record_common_bytes.ll", "net_tls_record_common_client.ll", "net_tls_resume_client.ll"],
+      "tests/link/net_http_server_steps_full/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_http_server_steps_split/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_http_server_stream/main.ts": ["net_tls_common_client.ll", "net_tls_record_common_bytes.ll", "net_tls_record_common_client.ll", "peer.ll", "server.ll"],
+      "tests/link/net_http_server_timeouts/main.ts": ["net_http2_peer.ll"],
+      "tests/link/net_http_server_trailers_after_end/main.ts": ["client.ll", "net_tls_record_common_bytes.ll", "peer.ll"],
+      "tests/link/net_http_server_trailers_ended/main.ts": ["client.ll", "net_tls_record_common_bytes.ll", "peer.ll"],
+      "tests/link/net_http_server_trailers_fields/main.ts": ["client.ll", "net_tls_record_common_bytes.ll", "peer.ll"],
+      "tests/link/net_http_server_trailers_h1/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_http_server_trailers_h3/main.ts": ["net_http2_peer.ll", "net_quic_conn_client.ll", "net_tls_common_client.ll", "net_tls_common_server.ll", "net_tls_record_common_bytes.ll", "net_tls_record_common_client.ll", "net_tls_resume_client.ll"],
+      "tests/link/net_http_server_trailers_short/main.ts": ["client.ll", "net_tls_record_common_bytes.ll", "peer.ll"],
+      "tests/link/net_http_server_trailers_unstarted/main.ts": ["client.ll", "net_tls_record_common_bytes.ll", "peer.ll"],
+      "tests/link/net_http_server_ws/main.ts": ["http2-tls.ll", "net_tls_common_client.ll", "net_tls_record_common_bytes.ll", "net_tls_record_common_client.ll", "peer.ll", "quic-stream.ll", "record.ll", "server.ll", "tls.ll"],
+      "tests/link/net_serve_try/main.ts": ["client.ll"],
+      "tests/link/net_static/main.ts": ["net_http2_peer.ll", "net_quic_conn_client.ll", "net_tls_common_client.ll", "net_tls_common_server.ll", "net_tls_record_common_bytes.ll", "net_tls_record_common_client.ll", "net_tls_resume_client.ll"],
+      "tests/link/net_tls_record_pool_spent/main.ts": ["record.ll"],
+      "tests/link/net_tls_rsa_server/main.ts": ["http2-tls.ll", "net_http2_peer.ll", "net_quic_conn_client.ll", "net_tls_common_client.ll", "net_tls_common_server.ll", "net_tls_record_common_bytes.ll", "net_tls_record_common_client.ll", "net_tls_record_tcp_harness.ll", "quic-stream.ll", "record.ll", "tls.ll"],
+      "tests/link/std_http1_config_checked/main.ts": ["client.ll"],
     }
   ),
   // WP87 S2: std/math, base64, random, regex, release, sqlite, testing and
@@ -23390,6 +27638,1248 @@ const DECLARED = [
       "tests/link/sync_shm_window/main.ts": ["testing.ll"],
     }
   ),
+  ...wp86S1PanicFree(
+    "std/json-value gains `JsonDocument.keys` and drops its array-length panic, std/json-number gains `jsonNumberDifference`, and std/json-equal walks object keys through `keys`, so the JSON helpers' modules move (WP86 S1)",
+    {
+      "bench/std-json-equal.ts": ["json-equal.ll", "json-number.ll", "json-tokenizer.ll", "json-value.ll", "std-json-equal.ll"],
+    }
+  ),
+  ...wp86S1PanicFree(
+    "std/yaml-lines stops its columns at the largest `i32` (returning -1 past it), and std/yaml-json and std/yaml-write prove their counts and indexes, so the yaml modules and the JSON modules they reach move (WP86 S1)",
+    {
+      "bench/std-yaml-json.ts": ["json-tokenizer.ll", "json-value.ll", "std-yaml-json.h", "std-yaml-json.ll", "yaml-json.ll", "yaml-lines.ll", "yaml-write.ll"],
+      "tests/link/std_yaml_json/main.ts": ["yaml-lines.ll"],
+    }
+  ),
+  // `jsonPutString` is exported from std/json.ts and its walk is lowered to
+  // the runtime's `nish_json_put_string`, so every json.ll a program writes
+  // declares the kernel and defines the new function, and the module moves.
+  {
+    file: "json.ll",
+    changelog: JSON_PUT_STRING,
+    why: "std/json.ts gains jsonPutString, whose walk a native build lowers to the runtime's nish_json_put_string, so every json.ll declares the kernel and defines it, and the module moves",
+  },
+  // `Http1Server` gains `ticked`, so the struct grows 8 bytes and every
+  // module that lays it out or names its `dereferenceable` size moves.
+  {
+    file: "http-server.ll",
+    changelog: HTTP1_TICK,
+    why: "Http1Server gains `ticked` for Http1Server.tick, so the struct grows 8 bytes and the module that lays it out moves",
+  },
+  ...byFinding(HTTP1_TICK)(
+    "Http1Server gains `ticked` for Http1Server.tick, so the struct grows 8 bytes, and each module or header that lays it out or names its dereferenceable size moves",
+    {
+      "tests/link/net_grpc/main.ts": ["client.ll", "grpc.ll", "main.ll", "rig.ll"],
+      "tests/link/net_grpc_interop/main.ts": [
+        "grpc.ll",
+        "main.ll",
+        "net_grpc_client.ll",
+        "rig.ll",
+        "serve.ll",
+      ],
+      "tests/link/net_handler_batch_limits/main.ts": ["handler.ll", "main.h", "main.ll"],
+      "tests/link/net_http1_server_lend_park/main.ts": ["main.h"],
+      "tests/link/net_http_server_steps/main.ts": [
+        "main.ll",
+        "net_http_server_carriers_client.ll",
+        "rig.ll",
+        "rows.ll",
+      ],
+      "tests/link/net_http_server_steps_full/main.ts": ["main.ll"],
+      "tests/link/net_http_server_steps_split/main.ts": ["main.ll"],
+      "tests/link/net_http_server_stream/main.ts": ["client.ll", "main.ll", "rig.ll"],
+      "tests/link/net_http_server_trailers_after_end/main.ts": ["main.ll", "taken-h2c.ll", "taken.ll"],
+      "tests/link/net_http_server_trailers_ended/main.ts": ["main.ll", "taken-h2c.ll", "taken.ll"],
+      "tests/link/net_http_server_trailers_fields/main.ts": ["main.ll", "taken-h2c.ll", "taken.ll"],
+      "tests/link/net_http_server_trailers_h1/main.ts": ["main.ll", "taken.ll"],
+      "tests/link/net_http_server_trailers_h3/main.ts": [
+        "main.ll",
+        "net_http_server_carriers_client.ll",
+        "rig.ll",
+      ],
+      "tests/link/net_http_server_trailers_short/main.ts": ["main.ll", "taken-h2c.ll", "taken.ll"],
+      "tests/link/net_http_server_trailers_unstarted/main.ts": ["main.ll", "taken-h2c.ll", "taken.ll"],
+      "tests/link/net_static/main.ts": ["net_http_server_carriers_rig.ll"],
+      "tests/link/std_http1_config_checked/main.ts": ["main.h"],
+    }
+  ),
+  // WP39: HttpHandler.drive holds a pipelined request behind a stream that
+  // finishes on its length until that stream ends; the probe is new to the
+  // corpus.
+  ...[
+    "chacha20poly1305.ll",
+    "gzip.ll",
+    "handler.ll",
+    "hmac.ll",
+    "http-compress.ll",
+    "main.h",
+    "main.ll",
+    "testing.ll",
+    "zlib.ll",
+  ].map((file) => ({
+    program: "tests/link/net_handler_pipelined_stream/main.ts",
+    file,
+    changelog: HANDLER_PIPELINED_STREAM_END,
+    why: "the case is new to the corpus and the seed's std predates HttpHandler.drive's `unended` gate (#1556) and the HTTP stack this branch links, so every module it writes differs from the seed's",
+  })),
+  ...byFinding(WP80_EXAMPLES_FREED)(
+    "std/json-typed.ts tests the window of its string-field slice where the prover reads it, so json-typed.ll moves in every program that decodes a typed string field",
+    {
+      "docs/cookbook/json-union.ts": ["json-typed.ll"],
+      "tests/link/json_enum_string/main.ts": ["json-typed.ll"],
+      "tests/link/json_tagged_union/main.ts": ["json-typed.ll"],
+    }
+  ),
+  {
+    program: "tests/link/atomic_index_proven/main.ts",
+    file: "threads.ll",
+    changelog: WP80_EXAMPLES_FREED,
+    why: "AtomicI32Array's and AtomicI64Array's constructors forward their length to the shared `atomicArrayCheckLength` guard, and std/threads.ts gains their checked twins, so threads.ll moves",
+  },
+  {
+    program: "tests/link/atomic_array_checked/main.ts",
+    file: "exit",
+    changelog: WP80_EXAMPLES_FREED,
+    why: "the case is new with this change and imports std/threads.ts's checked twins atomicI32ArrayChecked and atomicI64ArrayChecked, which the seed's std/threads.ts does not export, so the reference refuses it",
+  },
+  // #2457: `Http3Connection.readHeader` answers H3_INVALID through `fail`, so its `this` is no longer readonly
+  ...byFinding(WEBTRANSPORT_H3_INVALID)(
+    "std/net/http3.ts has `Http3Connection.readHeader` call `fail(H3_INVALID)` for a header block outside its window, so the method writes its connection: its definition in http3.ll gains the call and loses `readonly` on `this`, which renumbers the rest of the module, and every module that declares it moves by that one attribute",
+    {
+      "examples/http-app/main.ts": ["http3.ll"],
+      "tests/link/net_grpc/main.ts": ["http3.ll"],
+      "tests/link/net_grpc_interop/main.ts": ["http3.ll"],
+      "tests/link/net_http_app/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h1_tls/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h1_tls_slots/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h1_tls_twice/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h1_tls_wait/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h2c_default_refused/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h2c_preface/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h2c_preface_drain/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h2c_preface_ended/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h2c_preface_full/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h2c_preface_h1/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h2c_preface_late/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h2c_preface_partial/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h2c_preface_pri/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h2c_preface_silent/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_steps/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_steps_full/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_steps_split/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_stream/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_trailers_after_end/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_trailers_ended/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_trailers_fields/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_trailers_h1/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_trailers_h3/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_trailers_short/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_trailers_unstarted/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_ws/main.ts": ["client.ll", "http3.ll", "main.ll", "rig.ll", "tls-client.ll"],
+      "tests/link/net_static/main.ts": ["http3.ll"],
+      "tests/link/net_tls_rsa_server/main.ts": ["h3.ll", "http3.ll", "main.ll"],
+    }
+  ),
+  // WP91 S4: std/net's HTTP modules drop their cast wraps for sums under
+  // guards the prover reads, so their IR moves in every program reaching them.
+  ...[
+    "bench/httparena/main.ts",
+    "tests/link/httparena_entry/main.ts",
+    "tests/link/net_grpc/main.ts",
+    "tests/link/net_grpc_interop/main.ts",
+    "tests/link/net_http2_stream/main.ts",
+    "tests/link/net_http_server_h1_tls/main.ts",
+    "tests/link/net_http_server_h1_tls_slots/main.ts",
+    "tests/link/net_http_server_h1_tls_twice/main.ts",
+    "tests/link/net_http_server_h1_tls_wait/main.ts",
+    "tests/link/net_http_server_h2c_default_refused/main.ts",
+    "tests/link/net_http_server_h2c_preface/main.ts",
+    "tests/link/net_http_server_h2c_preface_drain/main.ts",
+    "tests/link/net_http_server_h2c_preface_ended/main.ts",
+    "tests/link/net_http_server_h2c_preface_full/main.ts",
+    "tests/link/net_http_server_h2c_preface_h1/main.ts",
+    "tests/link/net_http_server_h2c_preface_late/main.ts",
+    "tests/link/net_http_server_h2c_preface_partial/main.ts",
+    "tests/link/net_http_server_h2c_preface_pri/main.ts",
+    "tests/link/net_http_server_h2c_preface_silent/main.ts",
+    "tests/link/net_http_server_steps/main.ts",
+    "tests/link/net_http_server_steps_full/main.ts",
+    "tests/link/net_http_server_steps_split/main.ts",
+    "tests/link/net_http_server_stream/main.ts",
+    "tests/link/net_http_server_trailers_after_end/main.ts",
+    "tests/link/net_http_server_trailers_ended/main.ts",
+    "tests/link/net_http_server_trailers_fields/main.ts",
+    "tests/link/net_http_server_trailers_h1/main.ts",
+    "tests/link/net_http_server_trailers_h3/main.ts",
+    "tests/link/net_http_server_trailers_short/main.ts",
+    "tests/link/net_http_server_trailers_unstarted/main.ts",
+    "tests/link/net_static/main.ts",
+  ].map((program) => ({
+    program,
+    file: "hpack.ll",
+    changelog: WP91_S4_NET_HTTP,
+    why: "std/net/hpack.ts spells its cast wraps as sums under guards the prover reads, a `wrappingAdd` for the deliberate wrap, or the codec's existing error, so the program's nish/net/hpack module has new compares and fewer conversions; its own module does not move",
+  })),
+  ...[
+    "bench/httparena/main.ts",
+    "tests/link/httparena_entry/main.ts",
+    "tests/link/net_grpc/main.ts",
+    "tests/link/net_grpc_interop/main.ts",
+    "tests/link/net_http_server_h1_tls/main.ts",
+    "tests/link/net_http_server_h1_tls_slots/main.ts",
+    "tests/link/net_http_server_h1_tls_twice/main.ts",
+    "tests/link/net_http_server_h1_tls_wait/main.ts",
+    "tests/link/net_http_server_h2c_default_refused/main.ts",
+    "tests/link/net_http_server_h2c_preface/main.ts",
+    "tests/link/net_http_server_h2c_preface_drain/main.ts",
+    "tests/link/net_http_server_h2c_preface_ended/main.ts",
+    "tests/link/net_http_server_h2c_preface_full/main.ts",
+    "tests/link/net_http_server_h2c_preface_h1/main.ts",
+    "tests/link/net_http_server_h2c_preface_late/main.ts",
+    "tests/link/net_http_server_h2c_preface_partial/main.ts",
+    "tests/link/net_http_server_h2c_preface_pri/main.ts",
+    "tests/link/net_http_server_h2c_preface_silent/main.ts",
+    "tests/link/net_http_server_steps/main.ts",
+    "tests/link/net_http_server_steps_full/main.ts",
+    "tests/link/net_http_server_steps_split/main.ts",
+    "tests/link/net_http_server_stream/main.ts",
+    "tests/link/net_http_server_trailers_after_end/main.ts",
+    "tests/link/net_http_server_trailers_ended/main.ts",
+    "tests/link/net_http_server_trailers_fields/main.ts",
+    "tests/link/net_http_server_trailers_h1/main.ts",
+    "tests/link/net_http_server_trailers_h3/main.ts",
+    "tests/link/net_http_server_trailers_short/main.ts",
+    "tests/link/net_http_server_trailers_unstarted/main.ts",
+    "tests/link/net_static/main.ts",
+  ].map((program) => ({
+    program,
+    file: "http2-tls.ll",
+    changelog: WP91_S4_NET_HTTP,
+    why: "std/net/http2-tls.ts writes its held byte count as the plain difference `end - start` under the guard `0 <= start <= end`, so the subtraction gains `nsw`, and the module's declaration of `HttpDate.current`, whose `httpDateWrite` std/net/http-fields.ts rewrites, carries a different attribute group",
+  })),
+  ...[
+    "tests/link/net_grpc/main.ts",
+    "tests/link/net_grpc_interop/main.ts",
+    "tests/link/net_proto_classes/main.ts",
+    "tests/link/net_protobuf/main.ts",
+    "tests/link/net_protobuf_bad_depth/main.ts",
+    "tests/link/net_protobuf_bad_field/main.ts",
+    "tests/link/net_protobuf_bad_group/main.ts",
+    "tests/link/net_protobuf_bad_length/main.ts",
+    "tests/link/net_protobuf_bad_reader_window/main.ts",
+    "tests/link/net_protobuf_bad_varint/main.ts",
+    "tests/link/net_protobuf_bad_writer_window/main.ts",
+    "tests/link/net_protobuf_f64/main.ts",
+  ].map((program) => ({
+    program,
+    file: "protobuf.ll",
+    changelog: WP91_S4_NET_HTTP,
+    why: "std/net/protobuf.ts names the zigzag sign mask of `sint32` and `sint64` as a `u32`/`u64` local that wraps by its type, so the decoders gain a local's alloca, store and load",
+  })),
+  ...[
+    "tests/link/net_http_server_h1_tls/main.ts",
+    "tests/link/net_http_server_h1_tls_slots/main.ts",
+    "tests/link/net_http_server_h1_tls_twice/main.ts",
+    "tests/link/net_http_server_h1_tls_wait/main.ts",
+    "tests/link/net_http_server_h2c_default_refused/main.ts",
+    "tests/link/net_http_server_h2c_preface/main.ts",
+    "tests/link/net_http_server_h2c_preface_drain/main.ts",
+    "tests/link/net_http_server_h2c_preface_ended/main.ts",
+    "tests/link/net_http_server_h2c_preface_full/main.ts",
+    "tests/link/net_http_server_h2c_preface_h1/main.ts",
+    "tests/link/net_http_server_h2c_preface_late/main.ts",
+    "tests/link/net_http_server_h2c_preface_partial/main.ts",
+    "tests/link/net_http_server_h2c_preface_pri/main.ts",
+    "tests/link/net_http_server_h2c_preface_release/main.ts",
+    "tests/link/net_http_server_h2c_preface_silent/main.ts",
+  ].map((program) => ({
+    program,
+    file: "http-compress.ll",
+    changelog: WP91_S4_NET_HTTP,
+    why: "std/net/http-compress.ts computes its segment count, q-value, kept length and identity head in i32 under guards the prover reads instead of casting them through u32, so the program's nish/net/http-compress module has new compares and fewer conversions",
+  })),
+  ...["tests/link/net_http_server_h1_tls/main.ts"].map((program) => ({
+    program,
+    file: "peer.ll",
+    changelog: WP91_S4_NET_HTTP,
+    why: "std/net/http-fields.ts's `httpDateWrite`, which `HttpDate.current` calls, spells its sums for the prover with this stage, so the module's declaration of `HttpDate.current` carries a different attribute group",
+  })),
+  ...[
+    "tests/link/net_hpack/main.ts",
+    "tests/link/net_hpack_bad_huffman_window/main.ts",
+    "tests/link/net_hpack_bad_indexing/main.ts",
+    "tests/link/net_hpack_bad_prefix_decode/main.ts",
+    "tests/link/net_hpack_bad_prefix_encode/main.ts",
+    "tests/link/net_hpack_bad_window/main.ts",
+    "tests/link/net_hpack_f64/main.ts",
+    "tests/link/net_hpack_malformed/main.ts",
+    "tests/link/net_hpack_negative_list_limit/main.ts",
+    "tests/link/net_hpack_negative_resize/main.ts",
+    "tests/link/net_hpack_negative_settings_limit/main.ts",
+    "tests/link/net_hpack_negative_table_size/main.ts",
+    "tests/link/net_http2_frame/main.ts",
+    "tests/link/net_http2_frame_f64/main.ts",
+    "tests/link/net_http3_malformed/main.ts",
+    "tests/link/net_qpack/main.ts",
+    "tests/link/net_qpack_bad_decoder_stream_window/main.ts",
+    "tests/link/net_qpack_bad_encoder_stream_window/main.ts",
+    "tests/link/net_qpack_bad_field_window/main.ts",
+    "tests/link/net_qpack_bad_limit/main.ts",
+    "tests/link/net_qpack_bad_stream_id/main.ts",
+    "tests/link/net_qpack_bad_value_window/main.ts",
+    "tests/link/net_qpack_bad_window/main.ts",
+    "tests/link/net_qpack_f64/main.ts",
+  ].map((program) => ({
+    program,
+    file: "main.h",
+    changelog: WP91_S4_NET_HTTP,
+    why: "std/net/hpack.ts keeps `HpackHuffman.baseRank` as a `u32[]`, so its Huffman ranks wrap by their type, and a header that lays out `HpackHuffman` comments the field as `u32[]` where it said `number[]`",
+  })),
+  {
+    program: "bench/std-net-http2-frame.ts",
+    file: "std-net-http2-frame.h",
+    changelog: WP91_S4_NET_HTTP,
+    why: "std/net/hpack.ts keeps `HpackHuffman.baseRank` as a `u32[]`, so its Huffman ranks wrap by their type, and a header that lays out `HpackHuffman` comments the field as `u32[]` where it said `number[]`",
+  },
+  ...[
+    "tests/link/net_http_server_steps/main.ts",
+    "tests/link/net_http_server_trailers_h3/main.ts",
+    "tests/link/net_static/main.ts",
+  ].map((program) => ({
+    program,
+    file: "net_http3_peer.ll",
+    changelog: WP91_S4_NET_HTTP,
+    why: "std/net/http-fields.ts's `httpDateWrite`, which `HttpDate.current` calls, spells its sums for the prover with this stage, so the module's declaration of `HttpDate.current` carries a different attribute group",
+  })),
+  // WP91 S6: Sha256's byte count is a `u64` that wraps by its type instead of
+  // an `i64` summed through a split `u64` cast, so the struct a C header
+  // declares for it changes type.
+  ...[
+    "tests/link/chacha20_hw_agree/main.ts",
+    "tests/link/crypto_hmac/main.ts",
+    "tests/link/crypto_hmac_f64/main.ts",
+    "tests/link/crypto_hmac_sha256_digest_into_negative/main.ts",
+    "tests/link/crypto_hmac_sha256_digest_into_past_end/main.ts",
+    "tests/link/crypto_hmac_sha256_digest_into_short/main.ts",
+    "tests/link/crypto_hmac_sha256_digest_into_twice/main.ts",
+    "tests/link/crypto_hmac_sha256_update_after_digest_into/main.ts",
+    "tests/link/crypto_p256_scratch/main.ts",
+    "tests/link/crypto_p384/main.ts",
+    "tests/link/crypto_sha256/main.ts",
+    "tests/link/crypto_sha256_copy_after_digest/main.ts",
+    "tests/link/crypto_sha256_digest_into_after_digest/main.ts",
+    "tests/link/crypto_sha256_digest_into_negative/main.ts",
+    "tests/link/crypto_sha256_digest_into_short/main.ts",
+    "tests/link/crypto_sha256_digest_into_window/main.ts",
+    "tests/link/crypto_sha256_digest_twice/main.ts",
+    "tests/link/crypto_sha256_f64/main.ts",
+    "tests/link/crypto_sha256_long_f64/main.ts",
+    "tests/link/crypto_sha256_update_after_digest/main.ts",
+    "tests/link/crypto_sha256_update_after_digest_into/main.ts",
+    "tests/link/crypto_sha256_window/main.ts",
+    "tests/link/crypto_sha256_window_wrap/main.ts",
+    "tests/link/net_http3_malformed/main.ts",
+    "tests/link/sha256_hw_agree/main.ts",
+    "tests/link/std_scram/main.ts",
+  ].map((program) => ({
+    program,
+    file: "main.h",
+    changelog: WP91_S6,
+    why: "`Sha256.total` is a `u64` rather than an `i64`, so the header declares it `uint64_t` instead of `int64_t`; its size and every offset stay as they were",
+  })),
+  ...[
+    "bench/std-net-quic-packet.ts",
+  ].map((program) => ({
+    program,
+    file: "std-net-quic-packet.h",
+    changelog: WP91_S6,
+    why: "`Sha256.total` is a `u64` rather than an `i64`, so the header declares it `uint64_t` instead of `int64_t`; its size and every offset stay as they were",
+  })),
+  ...[
+    "bench/std-net-tls-record.ts",
+  ].map((program) => ({
+    program,
+    file: "std-net-tls-record.h",
+    changelog: WP91_S6,
+    why: "`Sha256.total` is a `u64` rather than an `i64`, so the header declares it `uint64_t` instead of `int64_t`; its size and every offset stay as they were",
+  })),
+  ...[
+    "tests/link/crypto_jwt/main.ts",
+    "tests/link/crypto_jwt_f64/main.ts",
+    "tests/link/crypto_sha2_lengths/main.ts",
+    "tests/link/crypto_sha2_lengths_f64/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: WP91_S6,
+    why: "the case sets `Sha256.total` with `toU64`, and the seed's `Sha256.total` is an `i64`, so the reference refuses the assignment",
+  })),
+  ...Object.entries(WRAP_CASTS_NET_WHY).flatMap(([file, why]) =>
+    byFinding(WRAP_CASTS_NET)(
+      why,
+      Object.fromEntries(
+        WRAP_CASTS_NET_PROGRAMS.filter(([, files]) => files.includes(file)).map(([program]) => [
+          program,
+          [file],
+        ])
+      )
+    )
+  ),
+  ...wp91s1(
+    "std/compress/deflate.ts's `deflateHash` multiplies with `wrappingMul` from nish:unsafe instead of casting through `u32`, so deflate.ll moves in every program that compresses",
+    {
+      "bench/pg-carrier.ts": ["deflate.ll"],
+      "bench/std-compress-deflate.ts": ["deflate.ll"],
+      "bench/std-compress-gzip.ts": ["deflate.ll"],
+      "bench/std-compress-inflate.ts": ["deflate.ll"],
+      "bench/std-http1.ts": ["deflate.ll"],
+      "examples/file-server.ts": ["deflate.ll"],
+      "examples/http-app/main.ts": ["deflate.ll"],
+      "examples/prefork-server.ts": ["deflate.ll"],
+      "examples/relay/main.ts": ["deflate.ll"],
+      "tests/link/net_http1_server_checked/main.ts": ["deflate.ll"],
+      "tests/link/std_compress_deflate_bounds/main.ts": ["deflate.ll"],
+      "tests/link/std_compress_sweep/main.ts": ["deflate.ll"],
+      "tests/link/std_http1_config_checked/main.ts": ["deflate.ll"],
+    }
+  ),
+  ...wp91s1(
+    "each example's cast wrap is spelled with nish:unsafe's wrapping operations or replaced by a bound the prover reads, so the example's own module moves",
+    {
+      "examples/file-server.ts": ["file-server.ll"],
+      "examples/histogram-atomic.ts": ["histogram-atomic.ll"],
+      "examples/histogram.ts": ["histogram.ll"],
+      "examples/http-app/main.ts": ["main.ll"],
+      "examples/prefork-jobs.ts": ["prefork-jobs.ll"],
+      "examples/relay/main.ts": ["main.ll"],
+      "examples/term-probe.ts": ["term-probe.ll"],
+    }
+  ),
+  // WP91 S3: the cast wraps of std/json*, text, temporal, sqlite and sync
+  // become proven sums, refusals or spelled wraps.
+  ...["bench/httparena/main.ts", "tests/link/httparena_entry/main.ts"].map((program) => ({
+    program,
+    file: "json-tokenizer.ll",
+    changelog: WP91_S3,
+    why: "std/json-tokenizer.ts's jsonTokSigned takes a negative number's `u64` difference only from a magnitude of at least 1 instead of casting a wrapping one, so json-tokenizer.ll moves",
+  })),
+  {
+    program: "tests/link/std_temporal_result/main.ts",
+    file: "temporal.ll",
+    changelog: WP91_S3,
+    why: "std/temporal.ts's sums, differences and products go through temporalAdd, temporalSub and temporalMul, which raise a RangeError where the result leaves the i64 range instead of wrapping, so temporal.ll moves",
+  },
+  // Compared only under `--no-sidecars`: a default run reports this program
+  // refused by both, as WP80 S2's other ring programs.
+  ...["ring.ll", "shm.ll"].map((file) => ({
+    program: "tests/link/sync_ring_bytes_saturate/main.ts",
+    file,
+    changelog: WP91_S3,
+    why: "std/sync/ring.ts holds a byte size or offset past the i32 range at its end instead of wrapping it, and spells its counter arithmetic with wrappingAdd and wrappingSub, so ring.ll and the shm.ll it inlines move",
+  })),
+  ...["examples/prefork-jobs.ts", "bench/std-ring.ts", "tests/link/sync_ring_checked/main.ts"].flatMap(
+    (program) =>
+      ["ring.ll", "shm.ll"].map((file) => ({
+        program,
+        file,
+        changelog: WP91_S3,
+        why: "std/sync/ring.ts holds a byte size or offset past the i32 range at its end instead of wrapping it, keeps each ring's proven offsets in new i32 fields, and spells its counter arithmetic with wrappingAdd and wrappingSub, so ring.ll and the shm.ll it inlines move",
+      }))
+  ),
+  ...[
+    ["examples/prefork-jobs.ts", "prefork-jobs.ll"],
+    ["bench/std-ring.ts", "std-ring.ll"],
+    ["tests/link/sync_ring_checked/main.ts", "main.ll"],
+    ["tests/link/sync_ring_inplace/main.ts", "main.ll"],
+    ["tests/link/sync_ring_bytes_saturate/main.ts", "main.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: WP91_S3,
+    why: "SpscRing and MpscRing gain i32 fields for the offsets std/sync/ring.ts proves once (SpscRing 96 to 112 bytes, MpscRing 32 to 64), so a module laying either out has a new struct type and wider dereferenceable bounds",
+  })),
+  ...["docs/cookbook/json-union.ts", "tests/link/json_tagged_union/main.ts"].map((program) => ({
+    program,
+    file: "json-tokenizer.ll",
+    changelog: WP91_S3,
+    why: "std/json-tokenizer.ts's jsonTokSigned takes a negative number's `u64` difference only from a magnitude of at least 1 instead of casting a wrapping one, so json-tokenizer.ll moves",
+  })),
+  {
+    program: "tests/link/std_sqlite_cursor_record/main.ts",
+    file: "sqlite.ll",
+    changelog: WP91_S3,
+    why: "std/sqlite.ts negates a result code through sqliteNegated, refuses a record index past the i32 range and sums its column offsets in i64, instead of wrapping each through `u32` or `u64`, so sqlite.ll moves",
+  },
+  {
+    program: "tests/link/std_temporal_hours_range/main.ts",
+    file: "temporal.ll",
+    changelog: WP91_S3,
+    why: "the case is new with this change; std/temporal.ts's sums, differences and products go through temporalAdd, temporalSub and temporalMul, which raise a RangeError where the result leaves the i64 range instead of wrapping, so temporal.ll moves",
+  },
+  // WP91 S2: std/regex.ts drops its cast wraps for plain sums under guards
+  // the prover reads, which moves regex.ll in every program importing nish/regex.
+  ...[
+    "bench/regex/main.ts",
+    "tests/link/caps_dep_std_not_refused/main.ts",
+    "tests/link/std_json_format/main.ts",
+    "tests/link/std_regex/main.ts",
+    "tests/link/std_regex_f64/main.ts",
+    "tests/link/std_regex_node/main.ts",
+    "tests/link/std_regex_unicode/main.ts",
+    "tests/link/std_text_camel_case/main.ts",
+  ].map((program) => ({
+    program,
+    file: "regex.ll",
+    changelog: "WP91 S2 — std/regex.ts",
+    why: "std/regex.ts computes its sums in i32 under guards the prover reads instead of casting them through u32, and caps the text it matches below 2^31 - 2^20, so the program's nish/regex module has new compares and fewer conversions; its own module does not move",
+  })),
+  // WP90 S1: std/net/http-fields.ts gains `MediaType` and the media-type
+  // readers, and std/net/multipart.ts is new.
+  ...[
+    "tests/link/net_http2_stream/main.ts",
+    "tests/link/net_http_fields/main.ts",
+    "tests/link/net_http_fields_f64/main.ts",
+    "tests/link/net_http_server_h2c_default_refused/main.ts",
+    "tests/link/net_http_server_h2c_preface/main.ts",
+    "tests/link/net_http_server_h2c_preface_drain/main.ts",
+    "tests/link/net_http_server_h2c_preface_ended/main.ts",
+    "tests/link/net_http_server_h2c_preface_full/main.ts",
+    "tests/link/net_http_server_h2c_preface_h1/main.ts",
+    "tests/link/net_http_server_h2c_preface_late/main.ts",
+    "tests/link/net_http_server_h2c_preface_partial/main.ts",
+    "tests/link/net_http_server_h2c_preface_pri/main.ts",
+    "tests/link/net_http_server_h2c_preface_release/main.ts",
+    "tests/link/net_http_server_h2c_preface_silent/main.ts",
+  ].map((program) => ({
+    program,
+    file: "main.h",
+    changelog: MULTIPART_BODIES,
+    why: "std/net/http-fields.ts gains the `MediaType` class, so the header the program writes forward-declares `struct MediaType;`",
+  })),
+  {
+    program: "tests/link/net_media_type/main.ts",
+    file: "exit",
+    changelog: MULTIPART_BODIES,
+    why: "the case is new with this change and imports `mediaTypeParse`, `formDataDispositionParse` and `mediaTypeParam`, which the seed's std/net/http-fields.ts does not export, so the reference refuses it",
+  },
+  {
+    program: "tests/link/net_multipart_read/main.ts",
+    file: "exit",
+    changelog: MULTIPART_BODIES,
+    why: "the case is new with this change and imports nish/net/multipart, which the seed does not ship, so the reference refuses it",
+  },
+  {
+    program: "tests/cases/deny_panics_caller.ts",
+    file: "exit",
+    changelog: CALLER_CONTRACT,
+    why: "the case is new with this change: under `--deny-panics` its callers prove `count`'s leading range guard, which the candidate records as proven at each call, where the reference keeps the guard's `panic` and refuses the program",
+  },
+  {
+    program: "tests/link/caller_contract_proven/main.ts",
+    file: "exit",
+    changelog: CALLER_CONTRACT,
+    why: "the case is new with this change: every call into `sum` and `Span.width` proves the callee's leading guard, which the candidate records as proven, where the reference keeps each guard's `panic` and refuses the program",
+  },
+  ...Object.entries({
+    "src/caller-contract.ts": [
+      "bounds.ll",
+      "constants.ll",
+      "emit-async.ll",
+      "expressions.ll",
+      "lexer.ll",
+      "map.ll",
+      "types.ll",
+    ],
+    "src/fault-contract.ts": ["constants.ll", "emit-async.ll", "expressions.ll", "map.ll", "types.ll"],
+    "src/window-contract.ts": ["constants.ll", "emit-async.ll", "expressions.ll", "map.ll", "types.ll"],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: CALLER_CONTRACT,
+      why: `the program compiles src/program.ts and src/bounds.ts, which this change edits to carry and prove caller contracts, so the ${file} module it writes drops the array-length and overflow checks the prover now discharges and renumbers its strings and attribute groups`,
+    }))
+  ),
+  ...Object.entries({
+    "bench/httparena/main.ts": ["buffer-pool.ll", "bytes.ll", "client.ll"],
+    "tests/link/httparena_entry/main.ts": [
+      "buffer-pool.ll",
+      "client.ll",
+      "net_tls_record_common_bytes.ll",
+      "std_bytes.ll",
+    ],
+  }).flatMap(([program, files]) =>
+    [
+      ...files,
+      "ct.ll",
+      "hkdf.ll",
+      "http3-frame.ll",
+      "http3.ll",
+      "p384.ll",
+      "qpack.ll",
+      "scram.ll",
+    ].map((file) => ({
+      program,
+      file,
+      changelog: CALLER_CONTRACT,
+      why: `the server's calls into std/bytes.ts, std/crypto and std/net prove the ranges their callees guard (copyBytes and the array-length checks), which src/bounds.ts now reads, so ${file} drops those guards' panic strings and renumbers its strings and attribute groups`,
+    }))
+  ),
+  ...Object.entries({
+    "tests/link/net_handler_pipelined_stream/main.ts": [
+      "buffer-pool.ll",
+      "client.ll",
+      "ct.ll",
+      "hkdf.ll",
+      "net_tls_record_common_bytes.ll",
+      "p384.ll",
+      "std_bytes.ll",
+    ],
+    "tests/link/std_compress_checked_sums/main.ts": ["bytes.ll"],
+    "tests/link/std_compress_sweep/main.ts": ["bytes.ll", "main.ll"],
+    "tests/link/std_term_decoder_bounds/main.ts": ["main.h", "main.ll", "testing.ll"],
+    "tests/link/window_near_other_array/main.ts": ["sink.ll"],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: CALLER_CONTRACT,
+      why: `the program's calls prove the ranges their std callees guard, or index and size what an initializer or a guard bounds, which src/bounds.ts now reads, so ${file} drops those index, overflow and contract checks and renumbers its strings, types and attribute groups`,
+    }))
+  ),
+  ...[
+    "caller_contract_forward",
+    "caller_contract_forward_import",
+    "caller_contract_method_guard",
+    "caller_contract_shapes",
+  ].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: CALLER_CONTRACT,
+    why: "the case is new with this change: under `--deny-panics` its callers prove the callee's leading guard, which the candidate records as proven, where the reference keeps the guard's `panic` and refuses the program",
+  })),
+  ...[
+    "tests/link/window_contract_arrow_literal/main.ts",
+    "tests/link/window_contract_value_forward/main.ts",
+  ].map((program) => ({
+    program,
+    file: "main.ll",
+    changelog: WINDOW_FORWARD,
+    why: "the case is new with this change: its reader calls a window guard with a literal count, so the candidate proves the reads `b[off]` to `b[off + count - 1]` after the call and drops their bounds checks, which the seed keeps",
+  })),
+  {
+    program: "tests/link/window_contract_guard_facts/main.ts",
+    file: "main.ll",
+    changelog: WINDOW_FORWARD,
+    why: "the case is new with this change: each function calls a window guard as a statement, so the candidate proves the reads inside the guarded window (`b[off]` to `b[off + 3]`, and loops bounded by `len` or `off`) and drops their bounds checks, which the seed keeps",
+  },
+  // WP80 S7: std/bytes.ts's fixed-width getters and setters check their
+  // window through one guard, so bytes.ll moves in every program reaching them.
+  ...[
+    "bench/httparena/main.ts",
+    "bench/postgres/main.ts",
+    "bench/std-json-equal.ts",
+    "bench/std-yaml-json.ts",
+    "docs/cookbook/json-union.ts",
+    "examples/prefork-jobs.ts",
+    "tests/link/compact_json/main.ts",
+    "tests/link/json_tagged_union/main.ts",
+    "tests/link/net_handler_batch_limits/main.ts",
+    "tests/link/net_http1_server_lend_park/main.ts",
+    "tests/link/net_http1_wire_refusals/main.ts",
+    "tests/link/net_http2_stream/main.ts",
+    "tests/link/net_serve_idle_record/main.ts",
+    "tests/link/net_serve_rss_flat/main.ts",
+    "tests/link/net_serve_try/main.ts",
+    "tests/link/std_bytes_window_unproven/main.ts",
+    "tests/link/std_compress_checked_sums/main.ts",
+    "tests/link/std_compress_gzip_errors/main.ts",
+    "tests/link/std_compress_sweep/main.ts",
+    "tests/link/std_http1_config_checked/main.ts",
+    "tests/link/sync_ring/main.ts",
+    "tests/link/sync_ring_inplace_memmove/main.ts",
+    "tests/link/sync_shm_window/main.ts",
+  ].map((program) => ({
+    program,
+    file: "bytes.ll",
+    changelog: WP80_BYTES_WINDOW,
+    why: "std/bytes.ts's fixed-width getters and setters call the `bytesWindow` window guard in place of their per-byte bounds checks, so the guard's panic replaces the index panics in bytes.ll",
+  })),
+  ...[
+    "tests/link/httparena_entry/main.ts",
+    "tests/link/net_grpc/main.ts",
+    "tests/link/net_grpc_interop/main.ts",
+    "tests/link/net_handler_bomb/main.ts",
+    "tests/link/net_handler_open/main.ts",
+    "tests/link/net_handler_pipelined_stream/main.ts",
+    "tests/link/net_handler_refused/main.ts",
+    "tests/link/net_handler_steps/main.ts",
+    "tests/link/net_handler_steps_split/main.ts",
+    "tests/link/net_handler_try_answers/main.ts",
+    "tests/link/net_http_server_h1_tls/main.ts",
+    "tests/link/net_http_server_h1_tls_slots/main.ts",
+    "tests/link/net_http_server_h1_tls_twice/main.ts",
+    "tests/link/net_http_server_h1_tls_wait/main.ts",
+    "tests/link/net_http_server_h2c_default_refused/main.ts",
+    "tests/link/net_http_server_h2c_preface/main.ts",
+    "tests/link/net_http_server_h2c_preface_drain/main.ts",
+    "tests/link/net_http_server_h2c_preface_ended/main.ts",
+    "tests/link/net_http_server_h2c_preface_full/main.ts",
+    "tests/link/net_http_server_h2c_preface_h1/main.ts",
+    "tests/link/net_http_server_h2c_preface_late/main.ts",
+    "tests/link/net_http_server_h2c_preface_partial/main.ts",
+    "tests/link/net_http_server_h2c_preface_pri/main.ts",
+    "tests/link/net_http_server_h2c_preface_release/main.ts",
+    "tests/link/net_http_server_h2c_preface_silent/main.ts",
+    "tests/link/net_http_server_steps/main.ts",
+    "tests/link/net_http_server_steps_full/main.ts",
+    "tests/link/net_http_server_steps_split/main.ts",
+    "tests/link/net_http_server_stream/main.ts",
+    "tests/link/net_http_server_trailers_after_end/main.ts",
+    "tests/link/net_http_server_trailers_ended/main.ts",
+    "tests/link/net_http_server_trailers_fields/main.ts",
+    "tests/link/net_http_server_trailers_h1/main.ts",
+    "tests/link/net_http_server_trailers_h3/main.ts",
+    "tests/link/net_http_server_trailers_short/main.ts",
+    "tests/link/net_http_server_trailers_unstarted/main.ts",
+    "tests/link/net_static/main.ts",
+  ].map((program) => ({
+    program,
+    file: "std_bytes.ll",
+    changelog: WP80_BYTES_WINDOW,
+    why: "std/bytes.ts's fixed-width getters and setters call the `bytesWindow` window guard in place of their per-byte bounds checks, so the guard's panic replaces the index panics in std_bytes.ll",
+  })),
+  {
+    program: "tests/link/std_bytes_window_proved/main.ts",
+    file: "exit",
+    changelog: WP80_BYTES_WINDOW,
+    why: "the case is new with this change and builds under --deny-panics because its caller's window test discharges getU32BE's guard; the seed's std/bytes.ts keeps per-byte index panics no caller test reaches, so the reference refuses it",
+  },
+  {
+    program: "bench/std-compress-checksum.ts",
+    file: "std-compress-checksum.ll",
+    changelog: S7_HTTP_APP,
+    why: "std/compress/checksum.ts adds Crc32.ofRange and adler32Range, which answer -1 for a window outside its array, and gzip's and zlib's trailer checks call them, so the module that declares nish/compress's functions declares one more and its declarations and attribute groups renumber",
+  },
+  {
+    program: "tests/link/std_compress_gzip_files/main.ts",
+    file: "main.ll",
+    changelog: S7_HTTP_APP,
+    why: "std/compress/checksum.ts adds Crc32.ofRange, which answers -1 for a window outside its array, so the program's module, which declares nish/compress's functions, declares one more and its declarations and attribute groups renumber",
+  },
+  {
+    program: "tests/link/std_http_compress_window/main.ts",
+    file: "exit",
+    changelog: S7_HTTP_APP,
+    why: "the case is new with this change and calls adler32Range, which std/compress/checksum.ts adds; the seed's module has no such export, so the reference refuses it",
+  },
+  {
+    program: "examples/http-app/main.ts",
+    file: "exit",
+    changelog: S7_HTTP_APP,
+    why: "the example drops its --allow-panics opt-out now that the handler's body decoder and the fetch, url and HMAC calls it makes cannot panic, so the seed, whose gzip reader still can (std/compress/gzip.ts:97), refuses it as a strict module",
+  },
+  ...s7HttpAppDeclared(),
+  ...[
+    "examples/http-app/main.ts",
+    "tests/link/net_http_app/main.ts",
+    "tests/link/net_http_server_ws/main.ts",
+    "tests/link/net_tls_rsa_server/main.ts",
+  ].map((program) => ({
+    program,
+    file: "hpack.ll",
+    changelog: ONE_NEW_ARRAY,
+    why: "HpackWork.take makes a class's room with one new Array of a guarded size in place of a 65535-byte start grown by pushes, so hpack.ll gains the size local and loses the push loop",
+  })),
+  ...["tests/link/net_handler_dead_loop/main.ts", "tests/link/net_http_server_ws/main.ts"].flatMap((program) => [
+    {
+      program,
+      file: "handler.ll",
+      changelog: ONE_NEW_ARRAY,
+      why: "handlerInts, handlerFlags and handlerBytes allocate their n elements at once and handlerHead, which capped the first allocation at 65535 for the pushes after it, goes",
+    },
+    {
+      program,
+      file: "http-compress.ll",
+      changelog: ONE_NEW_ARRAY,
+      why: "HttpCompressor's constructor makes its output with one zeroed new Array of compressBound's length in place of a push loop, so http-compress.ll declares memset",
+    },
+  ]),
+  {
+    program: "tests/link/net_tls_rsa_server/main.ts",
+    file: "checks.ll",
+    changelog: ONE_NEW_ARRAY,
+    why: "websocketBytes makes its bytes with one new Array and no push loop, so wsEvent's second lb.peers[index] read after WsDecoder.feed keeps the first read's bounds check and checks.ll drops its own",
+  },
+  // The counted std programs bench/run.mjs gained after #2449 reach
+  // JsonDocument's regrowth, which the release still grows by pushes.
+  ...Object.entries({
+    "bench/std-json-value-parse.ts": ["json-value.ll", "std-json-value-parse.ll"],
+    "bench/std-json-value-read.ts": ["json-value.ll", "std-json-value-read.ll"],
+    "bench/std-json-value-reuse.ts": ["json-value.ll", "std-json-value-reuse.ll"],
+    "bench/std-yaml-json-load.ts": ["json-value.ll", "std-yaml-json-load.ll", "yaml-json.ll"],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: ONE_NEW_ARRAY,
+      why:
+        file === "json-value.ll"
+          ? "JsonDocument grows its node and string arrays with one new Array each and a memmove copy in place of a push loop, so json-value.ll declares memmove and its functions move"
+          : "JsonDocument.append and reserve gain an attribute group with the new regrowth, so the module declaring them renumbers its attribute reference",
+    }))
+  ),
+  ...Object.entries({
+    "examples/http-app/main.ts": ["http3.ll"],
+    "tests/link/net_http_app/main.ts": ["http3.ll"],
+    "tests/link/net_http_server_ws/main.ts": ["client.ll", "http3.ll", "main.ll", "rig.ll", "tls-client.ll"],
+    "tests/link/net_tls_rsa_server/main.ts": ["h3.ll", "http3.ll", "main.ll"],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: H3_READ_HEADER_FAILS,
+      why: "Http3Connection.readHeader's never-taken window guard fails the connection instead of answering a zero header, so http3.ll gains the fail call and every module declaring readHeader loses its readonly this",
+    }))
+  ),
+  {
+    program: "bench/std-base64-encode.ts",
+    file: "std-base64-encode.ll",
+    changelog: S5_CRYPTO_BASE64,
+    why: "base64Encode answers string | null, so the bench narrows its answer with === null before it compares it, and base64Encode's body is the shared base64EncodeGroups loop",
+  },
+  ...["base64.ll", "hkdf.ll", "hmac.ll", "main.ll"].map((file) => ({
+    program: "tests/link/crypto_hkdf_sha256_default/main.ts",
+    file,
+    changelog: S5_CRYPTO_BASE64,
+    why: "a test program new with this change; the reference builds it against its own std/base64.ts and std/crypto/sha256.ts, whose base64Encode answers a string and whose Sha256.update panics, so base64.ll, the Sha256 methods hmac.ll and hkdf.ll declare, and main.ll's narrowing of base64Encode's null differ",
+  })),
+  ...["base64.ll", "main.ll"].map((file) => ({
+    program: "tests/link/std_base64_encode_default/main.ts",
+    file,
+    changelog: S5_CRYPTO_BASE64,
+    why: "base64Encode answers null for an over-long array and shares base64EncodeGroups with base64EncodeInto and base64EncodeIfFits, so base64.ll differs, and main.ll narrows the null with !== null",
+  })),
+  {
+    program: "tests/link/std_base64_two_modules/main.ts",
+    file: "main.ll",
+    changelog: S5_CRYPTO_BASE64,
+    why: "base64Encode answers string | null, so checkBoth narrows its answer with !== null before comparing it",
+  },
+  ...["main.ll"].map((file) => ({
+    program: "tests/link/crypto_sha256_update_proven/main.ts",
+    file,
+    changelog: S5_CRYPTO_BASE64,
+    why: "a test program new with this change; the reference builds it against the 0.50.0 seed's std/crypto/sha256.ts, whose Sha256 has no tryUpdate and whose update panics, so the Sha256 methods main.ll declares differ",
+  })),
+  {
+    program: "bench/postgres/main.ts",
+    file: "scram.ll",
+    changelog: S5_CRYPTO_BASE64,
+    why: "Sha256.update's two refusals answer false in place of panicking, so the Sha256 methods scram.ll declares and the module after them move",
+  },
+  {
+    program: "bench/http1-conn/main.ts",
+    file: "rsa-sign.ll",
+    changelog: S5_CRYPTO_BASE64,
+    why: "Sha256.update's two refusals answer false in place of panicking; rsa-sign.ts hashes through Sha256, and the candidate writes rsa-sign.ll for this bench where the reference does not",
+  },
+  ...[
+    "tests/link/crypto_hmac_sha256_update_after_digest/main.ts",
+    "tests/link/crypto_hmac_sha256_window/main.ts",
+    "tests/link/crypto_sha256_update_after_digest/main.ts",
+    "tests/link/crypto_sha256_window/main.ts",
+    "tests/link/crypto_sha256_window_wrap/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: S5_CRYPTO_BASE64,
+    why: "Sha256.update and HmacSha256.update answer a boolean in place of void, so the program prints that answer in a template literal; the reference's update is void, and it refuses the void hole",
+  })),
+  {
+    program: "tests/link/net_quic_reset_token_window/main.ts",
+    file: "exit",
+    changelog: S5_CRYPTO_BASE64,
+    why: "a test program new with this change; quicConnResetTokenInto answers a boolean, and the reference's answers void, so it refuses the boolean binding",
+  },
+  {
+    program: "tests/link/net_tls_transcript_refused/main.ts",
+    file: "exit",
+    changelog: S5_CRYPTO_BASE64,
+    why: "a test program new with this change; it calls TlsTranscript.refused, which the reference's std/net/tls/schedule.ts does not have",
+  },
+  {
+    program: "tests/link/std_base64_negative_length/main.ts",
+    file: "main.ll",
+    changelog: S5_CRYPTO_BASE64,
+    why: "base64EncodedLength answers -1 for a negative length in place of panicking, so main.ll declares it with the attributes of a function that returns and writes nothing, and its attribute groups renumber",
+  },
+  ...[
+    "tests/link/net_handler_dead_loop/main.ts",
+    "tests/link/net_http1_server_checked/main.ts",
+    "tests/link/net_tls_record_pool_spent/main.ts",
+  ].map((program) => ({
+    program,
+    file: "main.h",
+    changelog: S5_CRYPTO_BASE64,
+    why: "TlsTranscript gains its wasRefused flag, laid out after the hashers with hashLength, so the struct the header declares for it changes",
+  })),
+  ...[
+    ["bench/http1-conn/main.ts", "hkdf.ll"],
+    ["tests/link/net_serve_idle_record/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_serve_rss_flat/main.ts", "hkdf.ll"],
+    ["tests/link/net_serve_rss_flat/main.ts", "rsa-sign.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: S5_CRYPTO_BASE64,
+    why: "Sha256.update and updateAll answer a boolean in place of void, so the Sha256 methods this module declares change; a --no-sidecars run compares these wasm32 programs' modules",
+  })),
+  ...[
+    "tests/link/net_handler_dead_loop/main.ts",
+    "tests/link/net_http3_server_listen_wide/main.ts",
+    "tests/link/net_http_server_ws/main.ts",
+    "tests/link/net_router_checked/main.ts",
+    "tests/link/net_tls_rsa_server/main.ts",
+  ].map((program) => ({
+    program,
+    file: "router.ll",
+    changelog: S9_HTTP_PANICS,
+    why: "Router.use answers a boolean in place of void, paramCount answers -1 for a route the table does not hold and refuses a negative one as a caller contract, and routerNoRoute goes, so every function after them in std/net/router.ts moves",
+  })),
+  {
+    program: "tests/link/net_router_checked/main.ts",
+    file: "main.ll",
+    changelog: S9_HTTP_PANICS,
+    why: "Router.use answers a boolean in place of void, so its declaration in the program's module changes",
+  },
+  {
+    program: "tests/link/net_router_checked/main.ts",
+    file: "main.h",
+    changelog: S12_ROUTE_HANDLES,
+    why: "Router.addRoute answers a RouteHandle, so the program's header declares struct RouteHandle and every struct after it moves",
+  },
+  ...[
+    "tests/link/net_handler_overlong/main.ts",
+    "tests/link/net_handler_short/main.ts",
+    "tests/link/net_handler_unbegun/main.ts",
+    "tests/link/net_http_direct_strict/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: S9_HTTP_PANICS,
+    why: "the HttpHandler answer methods answer HANDLER_REFUSED with the reason in whyRefused where they panicked, and the program prints whyRefused, which the reference's std/net/handler.ts does not have",
+  })),
+  {
+    program: "tests/link/net_router_param_count_refused/main.ts",
+    file: "exit",
+    changelog: S9_HTTP_PANICS,
+    why: "a negative test new with this change: Router.paramCount refuses a negative route as a caller contract, where the reference's paramCount panics at run time, so the candidate refuses what the reference compiles",
+  },
+  ...[
+    "tests/link/net_http_accept_encoding_window_refused/main.ts",
+    "tests/link/net_http_content_encoding_window_refused/main.ts",
+    "tests/link/net_http_compressor_level_refused/main.ts",
+    "tests/link/net_http_compress_window_refused/main.ts",
+    "tests/link/net_http_compress_anyway_window_refused/main.ts",
+    "tests/link/net_http_body_decoder_coding_refused/main.ts",
+    "tests/link/net_http1_write_chunk_refused/main.ts",
+    "tests/link/net_http1_chunk_refused/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: S9_HTTP_PANICS,
+    why: "a negative test new with this change: a constant that breaks the function's window, level or coding contract is refused at build time, where the reference's std/net reaches a run-time panic, so the candidate refuses what the reference compiles",
+  })),
+  ...["handler.ll", "main.h", "main.ll", "router.ll"].map((file) => ({
+    program: "tests/link/net_http_direct_strict/main.ts",
+    file,
+    changelog: S13_SEALED_ROUTES,
+    why: "the program takes its request with HttpHandler.take and asks Router.addRoute for a refused route where it built a RouteHandle past the table, and RouteHandle's constructor takes a RouteSeal, so std/net/router.ts and the program's modules move",
+  })),
+  {
+    program: "tests/link/net_router_handle_forged/main.ts",
+    file: "exit",
+    changelog: S13_SEALED_ROUTES,
+    why: "a negative test new with this change: RouteHandle's constructor takes a RouteSeal std/net/router.ts does not export, so the candidate refuses `new RouteHandle(router, 5)`, which the reference's two-argument constructor compiles",
+  },
+  {
+    program: "tests/link/net_http_compressor_direct/main.ts",
+    file: "http-compress.ll",
+    changelog: S9_HTTP_PANICS,
+    why: "the HttpCompressor constructor, compress, compressAnyway and HttpBodyDecoder.decode test their level, length, coding and window as leading caller contracts with one message each, where the reference panics with its own messages, so the module's strings and every function after them move",
+  },
+  ...["handler.ll", "main.h", "main.ll", "router.ll"].map((file) => ({
+    program: "tests/link/net_http_direct_strict/main.ts",
+    file,
+    changelog: S13_ROUTE_SEAL,
+    why: "std/net/router.ts declares an empty RouteSeal class that RouteHandle's constructor takes first, so the module and the program declare struct RouteSeal ahead of RouteHandle and every struct after it moves",
+  })),
+  {
+    program: "tests/link/net_router_handle_forged/main.ts",
+    file: "exit",
+    changelog: S13_ROUTE_SEAL,
+    why: "a negative test new with this change: new RouteHandle takes the RouteSeal only std/net/router.ts can make, so a program that builds one with the reference's two arguments, router and id, is refused, where the reference compiles it",
+  },
+  {
+    program: "tests/link/deny_panics_async/main.ts",
+    file: "exit",
+    changelog: "count the runtime's environment exits as panic sites",
+    why: "a negative test new with this change: a descriptor wait's poller create and wait failures exit, so an await of readable is an async-poller and async-wait panic site and --deny-panics refuses it, where the reference compiles it",
+  },
+  {
+    program: "tests/link/deny_panics_thread_stack/main.ts",
+    file: "exit",
+    changelog: "count the runtime's environment exits as panic sites",
+    why: "a negative test new with this change: a sized scope's join exits when a thread cannot get its stack, so scopeWithStack is a thread-stack panic site and --deny-panics refuses it, where the reference compiles it",
+  },
+  ...[
+    "examples/http-app/main.ts",
+    "tests/link/net_grpc/main.ts",
+    "tests/link/net_grpc_interop/main.ts",
+    "tests/link/net_http3_server_ctor_timeout/main.ts",
+    "tests/link/net_http3_server_listen_wide/main.ts",
+    "tests/link/net_http_app/main.ts",
+    "tests/link/net_http_server_h1_tls/main.ts",
+    "tests/link/net_http_server_h1_tls_slots/main.ts",
+    "tests/link/net_http_server_h1_tls_twice/main.ts",
+    "tests/link/net_http_server_h1_tls_wait/main.ts",
+    "tests/link/net_http_server_h2c_default_refused/main.ts",
+    "tests/link/net_http_server_h2c_preface/main.ts",
+    "tests/link/net_http_server_h2c_preface_drain/main.ts",
+    "tests/link/net_http_server_h2c_preface_ended/main.ts",
+    "tests/link/net_http_server_h2c_preface_full/main.ts",
+    "tests/link/net_http_server_h2c_preface_h1/main.ts",
+    "tests/link/net_http_server_h2c_preface_late/main.ts",
+    "tests/link/net_http_server_h2c_preface_partial/main.ts",
+    "tests/link/net_http_server_h2c_preface_pri/main.ts",
+    "tests/link/net_http_server_h2c_preface_silent/main.ts",
+    "tests/link/net_http_server_steps/main.ts",
+    "tests/link/net_http_server_steps_full/main.ts",
+    "tests/link/net_http_server_steps_split/main.ts",
+    "tests/link/net_http_server_stream/main.ts",
+    "tests/link/net_http_server_trailers_after_end/main.ts",
+    "tests/link/net_http_server_trailers_ended/main.ts",
+    "tests/link/net_http_server_trailers_fields/main.ts",
+    "tests/link/net_http_server_trailers_h1/main.ts",
+    "tests/link/net_http_server_trailers_h3/main.ts",
+    "tests/link/net_http_server_trailers_short/main.ts",
+    "tests/link/net_http_server_trailers_unstarted/main.ts",
+    "tests/link/net_http_server_ws/main.ts",
+    "tests/link/net_static/main.ts",
+    "tests/link/net_tls_rsa_server/main.ts",
+  ].map((program) => ({
+    program,
+    file: "http3-frame.ll",
+    changelog: S3_WINDOW_ANSWERS,
+    why: "h3ReadFrameHeader, h3ReadSettings and h3ReadIdPayload test their window inline and answer -1, H3_INTERNAL_ERROR or H3_FRAME_NONE where the reference calls h3CheckWindow, so the module drops their three name strings and every global and function after them moves",
+  })),
+  {
+    program: "tests/link/net_http3_frame_bad_window/main.ts",
+    file: "main.ll",
+    changelog: S3_WINDOW_ANSWERS,
+    why: "the program now calls h3ReadIdPayload, whose inline window test answers H3_FRAME_NONE where the reference calls h3CheckWindow, so its declaration takes the attribute group of functions that cannot reach a panic",
+  },
+  {
+    program: "tests/link/net_hpack_bad_prefix_decode/main.ts",
+    file: "main.ll",
+    changelog: S3_WINDOW_ANSWERS,
+    why: "HpackCursor.reset answers whether the window fits, so its declaration returns i1 where the reference's returns void, and the cursor's methods no longer reach a panic, so they take the attribute group of functions that cannot",
+  },
+  ...[
+    "tests/link/net_hpack_bad_huffman_window/main.ts",
+    "tests/link/net_qpack_bad_field_window/main.ts",
+    "tests/link/net_qpack_bad_value_window/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: S3_WINDOW_ANSWERS,
+    why: "the HPACK Huffman functions and QpackEncoder.encodeField answer HPACK_ERR_WINDOW or QPACK_BAD_WINDOW for a window outside their buffer where the reference panics in a window-contract guard, so a constant window the reference refuses at build time now compiles and answers the code",
+  })),
+  ...[
+    ["bench/httparena/main.ts", "grpc.ll"],
+    ["bench/httparena/main.ts", "static.ll"],
+    ["tests/link/httparena_entry/main.ts", "bench_httparena_server.ll"],
+    ["tests/link/httparena_entry/main.ts", "grpc.ll"],
+    ["tests/link/httparena_entry/main.ts", "net_tls_rsa_server_h3.ll"],
+    ["tests/link/httparena_entry/main.ts", "static.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: S3_WINDOW_ANSWERS,
+    why: "the module declares QpackEncoder.encodeField, which returns i64 (its QPACK_BAD_WINDOW answer) where the reference's returns void, and HpackCursor.reset, which returns i1 where the reference's returns void; HpackDecoder.working, HpackWork.constructor, HpackCursor.constructor and HpackCursor.reset no longer reach a panic, so their declarations take the other attribute group",
+  })),
+  {
+    program: "tests/link/httparena_entry/main.ts",
+    file: "h3.ll",
+    changelog: S3_WINDOW_ANSWERS,
+    why: "the module declares QpackEncoder.encodeField, which returns i64 (its QPACK_BAD_WINDOW answer) where the reference's returns void",
+  },
+  {
+    program: "tests/link/httparena_entry/main.ts",
+    file: "net_http2_peer.ll",
+    changelog: S3_WINDOW_ANSWERS,
+    why: "the module declares HpackCursor.reset, which returns i1 where the reference's returns void, and HpackDecoder.working, HpackWork.constructor, HpackCursor.constructor and HpackCursor.reset no longer reach a panic, so their declarations take the other attribute group",
+  },
+  // #2660 added this program and #2661 moved hkdf.ll; the two landed on main
+  // apart, so neither declared the other's file.
+  {
+    program: "tests/link/net_http3_server_refused_config/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/net_http3_server_refused_config/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "a program that links hkdf.ts, which gains hkdfLabelAscii for hkdfLabelOrNull and hkdfExpandLabelInto to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it; the program and the refusal landed in separate changes, so neither declared the pair",
+  },
+  {
+    program: "tests/link/crypto_hkdf_held_into_output_try/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_hkdf_held_label_try/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_hkdf_scratch_label_context_try/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_hkdf_scratch_label_label_try/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_hkdf_scratch_label_length_try/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_hkdf_scratch_label_secret_try/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_sha512_tls_refusals/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/net_http_direct_strict/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/net_quic_reset_token_window/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/net_tls_transcript_refused/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_hkdf_expand_label_ascii/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "a test program new in this change, pinning the non-ASCII label refusal; the reference builds it against its own std/, whose hkdf.ts has no hkdfLabelAscii",
+  },
+  {
+    program: "tests/link/crypto_hkdf_expand_label_secret_ascii/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "a test program new in this change, pinning the non-ASCII label refusal; the reference builds it against its own std/, whose hkdf.ts has no hkdfLabelAscii",
+  },
+  {
+    program: "tests/link/crypto_hkdf_held_ascii/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "a test program new in this change, pinning the non-ASCII label refusal; the reference builds it against its own std/, whose hkdf.ts has no hkdfLabelAscii",
+  },
+  {
+    program: "tests/link/crypto_hkdf_scratch_label_ascii/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "a test program new in this change, pinning the non-ASCII label refusal; the reference builds it against its own std/, whose hkdf.ts has no hkdfLabelAscii",
+  },
+  ...putDecimal(
+    "nish/bytes gains putDecimalI32, putDecimalI64, their helpers and the 200-byte digit-pair table, so the bytes.ll module every program linking nish/bytes writes defines them and renumbers its strings after the table",
+    {
+      "bench/brotli/main.ts": ["bytes.ll"],
+      "tests/link/compress_compress_window/main.ts": ["bytes.ll"],
+      "tests/link/compress_decompress_window/main.ts": ["bytes.ll"],
+      "tests/link/compress_stream_window/main.ts": ["bytes.ll"],
+      "tests/link/net_http3_server_refused_config/main.ts": ["bytes.ll"],
+      "tests/link/net_http_compressor_direct/main.ts": ["bytes.ll"],
+      "tests/link/net_http_direct_strict/main.ts": ["bytes.ll"],
+      "tests/link/net_quic_reset_token_window/main.ts": ["bytes.ll"],
+      "tests/link/std_bytes_copy_held_gzip/main.ts": ["bytes.ll"],
+      "tests/link/std_bytes_copy_proved/main.ts": ["bytes.ll"],
+      "tests/link/std_gzip_window_codes/main.ts": ["bytes.ll"],
+      "tests/link/std_http_compress_window/main.ts": ["bytes.ll"],
+      "tests/link/std_json_field_closed_world/main.ts": ["bytes.ll"],
+      "tests/link/std_json_writer_lengths/main.ts": ["bytes.ll"],
+    }
+  ),
+  {
+    program: "tests/link/std_bytes_decimal/main.ts",
+    file: "exit",
+    changelog: PUT_DECIMAL,
+    why: "a test program new in this change, pinning putDecimalI32 and putDecimalI64; the reference builds it against its own std/, whose nish/bytes has no such export, and refuses it",
+  },
+  {
+    program: "bench/wp68-decimal.ts",
+    file: "exit",
+    changelog: PUT_DECIMAL,
+    why: "the bench imports putDecimalI32 and putDecimalI64, which the seed's nish/bytes does not export",
+  },
+  {
+    program: "bench/json-feed.ts",
+    file: "exit",
+    changelog: PUT_DECIMAL,
+    why: "the bench imports putDecimalI32, which the seed's nish/bytes does not export",
+  },
+  {
+    program: "tests/link/net_http3_server_refused_config/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it; the program landed on main beside that change, which declared hkdf.ll only for the programs it knew",
+  },
+  {
+    program: "tests/link/std_bytes_write_window_proved/main.ts",
+    file: "exit",
+    changelog: "prove setU32LE's window under the same guard getU32LE passes",
+    why: "a builtin toU32 argument no longer drops the b.length >= 4 fact setU32LE's window is proven by, so --deny-panics builds what the seed refuses",
+  },
+  {
+    program: "tests/cases/file_size_large.ts",
+    file: "file_size_large.ll",
+    changelog: "prove setU32LE's window under the same guard getU32LE passes",
+    why: "the toI64(4) in fileReadAt's position argument no longer drops buf's literal length, so the window check before the read is proven and goes",
+  },
+  {
+    program: "tests/link/net_serve_bytes_window/main.ts",
+    file: "exit",
+    changelog: "prove or remove the threads.ts and serve.ts sites left from WP80",
+    why: "a test program new in this change: Response.bytes is now a window contract, so a window the checker sees outside buf is refused with NL2828, where the seed's Response.bytes checks it at run time and builds the program",
+  },
 ]
 
 /**

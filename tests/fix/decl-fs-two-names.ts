@@ -3,6 +3,8 @@
 // (#434). Its one edit rewrites the specifier once, in one round.
 import { readFileSync, writeFileSync } from 'fs'
 export const main = (): number => {
-  writeFileSync("out.txt", "x")
-  return readFileSync("out.txt").length
+  if (writeFileSync("out.txt", "x").isErr()) {
+    return 1
+  }
+  return readFileSync("out.txt").unwrapOr("").length
 }

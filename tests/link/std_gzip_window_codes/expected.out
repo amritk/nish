@@ -1,0 +1,41 @@
+PASS  compress: a negative offset in src
+PASS  fixed: a negative offset in src
+PASS  compress: a negative length in src
+PASS  fixed: a negative length in src
+PASS  compress: an offset past the end in src
+PASS  fixed: an offset past the end in src
+PASS  compress: a length past the end in src
+PASS  fixed: a length past the end in src
+PASS  compress: an overflowing end in src
+PASS  fixed: an overflowing end in src
+PASS  compress: a start past out
+PASS  compress: a negative start in out
+PASS  fixed: room past out
+PASS  fixed: negative room
+PASS  compress: a good window after the refusals
+PASS  fixed: a good window after the refusals
+PASS  decompress: an overflowing end in src
+PASS  decompress: a negative offset in src
+PASS  decompress: a length past src
+PASS  decompress: a start past out
+PASS  decompress: a good window after the refusals
+PASS  writer: write with a length past src
+PASS  writer: write with a start past out
+PASS  writer: flush with a negative start
+PASS  writer: finish with a start past out
+PASS  writer: a good write after the refusals
+PASS  writer: finish after the refusals
+PASS  writer: the body decodes whole
+PASS  reader: feed with a negative offset
+PASS  reader: feed with a negative length
+PASS  reader: feed with an offset past the end
+PASS  reader: feed with a length past the end
+PASS  reader: feed with an overflowing end
+PASS  reader: read with a negative start
+PASS  reader: read with max past out
+PASS  reader: read with an overflowing end
+PASS  reader: nothing was taken, so it needs input
+PASS  reader: feed takes the whole stream
+PASS  reader: the stream ends
+PASS  reader: every byte comes back
+gzip windows: 40 passed, 0 failed, 0 skipped

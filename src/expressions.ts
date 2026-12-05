@@ -25,7 +25,14 @@ import {
 } from "./secret"
 import { LANGUAGE } from "./branding"
 import { Edit } from "./diagnostics"
-import { caseValue, isFractional, numericLiteralValue, parseIntegerLiteral, TWO_53 } from "./constants"
+import {
+  caseValue,
+  isFractional,
+  numericLiteralValue,
+  parseIntegerLiteral,
+  TWO_53,
+  UNPROVED_BANG,
+} from "./constants"
 import { nullableOfChecked, resolveType } from "./annotations"
 import {
   captureOuter,
@@ -80,6 +87,7 @@ import {
   FLAG_ACCESSOR,
   FLAG_ANGLE,
   FLAG_CONST,
+  FLAG_DEFINITE,
   FLAG_OBJECT_SPREAD,
   FLAG_OPTIONAL,
   FLAG_SATISFIES,
@@ -100,10 +108,26 @@ import {
 } from "./fnrefs"
 import { ParentTable } from "./parents"
 import { cArrayField, isOptionalChain, unwrapParens } from "./emit-util"
+import {
+  TEMPORAL_GLOBAL,
+  temporalDotted,
+  temporalFromMessage,
+  temporalOutsideMessage,
+} from "./temporal-global"
 import { CheckedProgram, FieldInfo, FunctionSig, StructInfo, TemplateInfo } from "./program"
 import { coercesTo } from "./structs"
 import { isUndefined, isUndefinedType, undefinedForbidden } from "./validator"
 import { simdCompareMessage, simdImportMessage } from "./simd"
+import {
+  checkFailureStatic,
+  checkErrorRender,
+  checkFindCause,
+  isErrorRender,
+  isFailureStatic,
+  isFindCause,
+  isRetargetable,
+  retargetFailure,
+} from "./failure"
 import { Local, NARROWED_NONE, STORAGE_LOCAL, STORAGE_PARAM, Scope, sourceLocal } from "./symbols"
 import {
   intBits,
@@ -124,12 +148,16 @@ import {
 /**
  * The message for a name nothing binds. A variable of the entry module's
  * top-level code is a local of the `main` `src/script.ts` builds, so a function
- * that names one is told why it cannot see it.
+ * that names one is told why it cannot see it, and `Temporal` alone, which is
+ * bound only as the head of a dotted name, is told which names it binds.
  */
 const unknownIdentifier = (ctx: CheckContext, name: string): string => {
   const current = ctx.current
   if (current !== null && (current.decl.flags & FLAG_SCRIPT) === 0 && ctx.program.scriptLocals.has(name)) {
     return `\`${name}\` is a variable of the entry module's top-level code, which runs as \`main\`, so a function cannot read it; pass it as a parameter, or declare it as an annotated module \`const\` above the code`
+  }
+  if (name === TEMPORAL_GLOBAL) {
+    return temporalOutsideMessage(name)
   }
   return `Unknown identifier \`${name}\``
 }
@@ -173,7 +201,8 @@ export const refuseExpressionForm = (ctx: CheckContext, node: Node): void => {
       }
       break
     case NodeKind.New:
-      if (node.children[0].kind !== NodeKind.Ident) {
+      // WP64 S2: `new Temporal.PlainTime(13, 5)` is answered by `checkNew`.
+      if (node.children[0].kind !== NodeKind.Ident && temporalDotted(node.children[0]) === "") {
         ctx.error(node.children[0], "`new` requires a class name")
       }
       break
@@ -878,9 +907,41 @@ export const refuseNarrowingStore = (ctx: CheckContext, value: Node, slot: i32, 
 const readAsBase = (ctx: CheckContext, type: i32, keepsRange: boolean): i32 =>
   keepsRange ? type : ctx.table.baseOf(type)
 
+/**
+ * `e!`, TypeScript's non-null assertion, accepted only where Nish's own type
+ * for `e` is already never null: a `.` read of a class's optional field with a
+ * default (`unit?: string = "day"`), which every object literal that leaves
+ * it out stores. TypeScript types that read as `T | undefined`, so a program
+ * meant to typecheck there too writes `options.unit!`; here it changes
+ * nothing, and the emitter reads straight through the `Paren` it is. Anything
+ * else is refused, since a `!` the checker does not prove would be a
+ * promise it never checks.
+ */
+const checkProvedNonNull = (ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32 => {
+  const type = checkExpression(ctx, expr.children[0], scope, want)
+  if (type === T_ERROR) {
+    return type
+  }
+  const read = unwrapParens(expr.children[0])
+  // `isOptionalChain`, not the read's own flag: `o?.inner.unit` is
+  // `undefined` when `o` is null, whichever link wrote the `?.`.
+  if (read.kind === NodeKind.Member && !isOptionalChain(read)) {
+    // Only a class field can be `optional` (`src/structs.ts`).
+    const info = ctx.program.structByType(ctx.program.nodeTypes[read.children[0].id])
+    const field: FieldInfo | null = info === null ? null : info.field(read.text)
+    if (field !== null && field.optional && !ctx.table.isNullable(field.type)) {
+      return type
+    }
+  }
+  return ctx.errorType(expr, UNPROVED_BANG)
+}
+
 const computeType = (ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32 => {
   switch (expr.kind) {
     case NodeKind.Paren:
+      if ((expr.flags & FLAG_DEFINITE) !== 0) {
+        return checkProvedNonNull(ctx, expr, scope, want)
+      }
       return checkExpression(ctx, expr.children[0], scope, want)
     case NodeKind.Number:
       return checkNumericLiteral(ctx, expr, want, false, expr)
@@ -4191,10 +4252,31 @@ const checkCall = (ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
   if (callee.kind === NodeKind.Super) {
     return checkExpression(ctx, callee, scope, -1) // WP25: reports on the `super` token
   }
+  // WP67 S2: `const c: C | null = findCause(e)`, whose `C` is `want`'s.
+  if (isFindCause(ctx, expr, scope)) {
+    return checkFindCause(ctx, expr, scope, want)
+  }
+  // WP67 S3: `errorChain(e)` and `errorText(e)`.
+  if (isErrorRender(ctx, expr, scope)) {
+    return checkErrorRender(ctx, expr, scope)
+  }
+  // WP67: a call `src/failure.ts` rewrote, in a generic body checked again.
+  if (isRetargetable(callee) && !retargetFailure(ctx, expr, scope)) {
+    return T_ERROR
+  }
   if (callee.kind === NodeKind.Member) {
     const promised = promiseMethodMessage(ctx, callee, scope)
     if (promised !== "") {
       return ctx.errorType(expr, promised)
+    }
+    if (isFailureStatic(ctx, expr, scope)) {
+      return checkFailureStatic(ctx, expr, scope) // WP67: `Failure.public(code, message)`
+    }
+    // WP64 S2: `Temporal.PlainDate.from(s)` is the function `importTemporal`
+    // bound under that spelling, unless the module has a `Temporal` of its own.
+    const temporal = temporalDotted(callee)
+    if (temporal !== "" && !isValueReceiver(ctx, temporalRoot(callee), scope)) {
+      return checkTemporalCall(ctx, expr, temporal, scope)
     }
     // `value.method(...)` dispatches on the receiver's type; `console.log(...)`
     // is a dotted builtin, told apart by whether the receiver is a value.
@@ -4388,6 +4470,38 @@ const refuseForeignNullable = (
     `Argument ${i + 1} of \`${shown}\` is a \`${ctx.table.typeName(got)}\` the program holds: a nullable foreign parameter takes the literal \`null\` or a pointer narrowed with \`!== null\`, so C is never handed a null by a path nobody tested`
   )
   return true
+}
+
+/** The identifier a member chain starts at: `Temporal` in `Temporal.PlainDate.from`. */
+const temporalRoot = (expr: Node): Node => {
+  let root = expr
+  while (root.kind === NodeKind.Member) {
+    root = root.children[0]
+  }
+  return root
+}
+
+/**
+ * WP64 S2: a static of the global `Temporal`. One in the subset is an ordinary
+ * call of the `nish/temporal` function bound under its dotted spelling; a `from`
+ * takes exactly one ISO 8601 string, so a property bag or an options bag is
+ * refused with the spelling that works, as is a name outside the subset.
+ */
+const checkTemporalCall = (ctx: CheckContext, expr: Node, dotted: string, scope: Scope): i32 => {
+  const sig = ctx.signature(dotted)
+  if (sig === null) {
+    return ctx.errorType(expr.children[0], temporalOutsideMessage(dotted))
+  }
+  const args = expr.children[1].children
+  if (dotted.endsWith(".from")) {
+    if (args.length > 1) {
+      return ctx.errorType(args[1], temporalFromMessage(dotted, "an options argument"))
+    }
+    if (args.length === 1 && unwrapParens(args[0]).kind === NodeKind.Object) {
+      return ctx.errorType(args[0], temporalFromMessage(dotted, "an object"))
+    }
+  }
+  return checkDirectCall(ctx, expr, sig, dotted, scope)
 }
 
 /**

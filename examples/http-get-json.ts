@@ -1,12 +1,9 @@
-// Opt-out (`--allow-panics`): `FetchSyncClient.fetch` reaches the
-// `array-length` site in `std/net/url.ts`'s `urlBytesOf` and, on an `https:`
-// URL, the exit of `crypto.getRandomValues` in `std/net/fetch`'s TLS start;
-// the request write and `close` reach the range check of the `netWrite`
-// builtin and `HttpBodyReader.readAll` that of `netRead`, both in
-// `std/net/fetch`, which no proof discharges yet.
-// Follow-up: a non-exiting entropy draw, a proof of the `netRead` and
-// `netWrite` windows, and a bounded `urlBytesOf`, then build this file
-// without `--allow-panics`.
+// Opt-out (`--allow-panics`): `FetchSyncClient.fetch` resolves its host
+// through `std/net/{dns,dns-config,dns-resolver,dns-message}`, which keep
+// explicit contract `panic`s (`kept` in `tests/std-panics.json`: a window or
+// count the caller computes); the build reaches 39 of them and no other
+// unproven site. Follow-up: those calls answering a code, then build this
+// file without `--allow-panics`.
 //
 // Fetches a JSON document over HTTP or HTTPS with `nish/net/fetch` and
 // prints the fields named on the command line, or the whole document when

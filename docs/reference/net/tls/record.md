@@ -160,7 +160,7 @@ wipe.
 const tlsNextTrafficSecret: (
   hashLength: i32,
   trafficSecret: Secret<u8[]>,
-) => Secret<u8[]>
+) => Secret<u8[]> | null
 ```
 
 <scalar-field name="hashLength" type="i32" required>
@@ -175,9 +175,9 @@ The direction's current traffic secret. This function does not wipe it.
 
 </scalar-field>
 
-<scalar-field name="returns" type="Secret&lt;u8[]&gt;">
+<scalar-field name="returns" type="Secret&lt;u8[]&gt; | null">
 
-A fresh `Secret` holding the next traffic secret, which the caller owns and wipes.
+A fresh `Secret` holding the next traffic secret, which the caller owns and wipes, or `null` when `hashLength` is outside 0 to 255, so no `HkdfLabel` holds it, or the secret is shorter than the hash it names (SHA-384 for 48, SHA-256 for any other).
 
 </scalar-field>
 
@@ -327,7 +327,7 @@ class TlsRecordReader
 | `start: i32` | The first byte not yet consumed. |
 | `consume(n: i32): void` | Lets the first `n` held bytes go: the record `next` answered, once it is handled. When none are left the next record starts at the front; the buffer stays until `reset`. |
 | `next(): i32` | The length of the whole record at `start`, header included, once every byte of it is in; 0 before; or the alert negated for a header this layer refuses, as `tlsRecordLength` says. |
-| `push(data: u8[], off: i32, len: i32): i32` | Copies as many of `data[off .. off + len)` as fit and answers how many, after moving what is held to the front. A window outside `data` is `-TLS_ALERT_INTERNAL_ERROR`, and nothing is copied. |
+| `push(data: u8[], off: i32, len: i32): i32` | Copies as many of `data[off .. off + len)` as fit and answers how many, after moving what is held to the front. A window outside `data` is `-TLS_ALERT_INTERNAL_ERROR`, and nothing is copied; so is a first byte that finds a shared pool (`borrowFrom`) with every buffer lent. |
 | `reset(): void` | Forgets every byte, for a connection that starts again in the same slot, and gives the buffer back. |
 | `space(): i32` | How many bytes `push` would take now. |
 

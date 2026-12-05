@@ -19,7 +19,6 @@ declare noalias noundef nonnull align 8 i8* @nish_str_from_f64(double noundef) #
 declare void @nish_panic_index(i64 noundef, i64 noundef) #4
 declare extern_weak void @nish_panic_overflow(i32 noundef) #4
 declare void @nish_scope_join(i8* noundef nonnull) #1
-declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #5
 declare { i32, i1 } @llvm.smul.with.overflow.i32(i32, i32) #5
 
 define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #6 {
@@ -145,31 +144,25 @@ for.end.1:
 
 if.then.1:
   %16 = load i32, i32* %count.addr, align 4
-  %17 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %16, i32 1)
-  %18 = extractvalue { i32, i1 } %17, 0
-  %19 = extractvalue { i32, i1 } %17, 1
-  br i1 %19, label %ovf.fail, label %ovf.ok.1
-
-ovf.ok.1:
-  store i32 %18, i32* %count.addr, align 4
+  %17 = add nsw i32 %16, 1
+  store i32 %17, i32* %count.addr, align 4
   br label %if.end.1
 
 if.end.1:
   br label %for.inc
 
 for.inc:
-  %20 = load i32, i32* %k.addr, align 4
-  %21 = add nsw i32 %20, 1
-  store i32 %21, i32* %k.addr, align 4
+  %18 = load i32, i32* %k.addr, align 4
+  %19 = add nsw i32 %18, 1
+  store i32 %19, i32* %k.addr, align 4
   br label %for.cond
 
 for.end:
-  %22 = load i32, i32* %count.addr, align 4
-  ret i32 %22
+  %20 = load i32, i32* %count.addr, align 4
+  ret i32 %20
 
 ovf.fail:
-  %ovf.op = phi i32 [ 2, %for.cond.1 ], [ 0, %if.then.1 ]
-  call void @nish_panic_overflow(i32 %ovf.op)
+  call void @nish_panic_overflow(i32 2)
   unreachable
 }
 

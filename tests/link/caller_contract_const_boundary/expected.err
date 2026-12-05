@@ -1,0 +1,1 @@
+main.ts:91:18: error: this call breaks `below`'s contract: `n < 3` holds for `n = 2`

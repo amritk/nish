@@ -1,0 +1,1 @@
+main.ts:9:18: error: this call breaks `HttpCompressor.compress`'s contract: `off < 0` holds for `off = -1`

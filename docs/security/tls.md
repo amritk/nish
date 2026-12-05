@@ -129,14 +129,14 @@ resumption", what the tests pin and where the code departs from the design.
 
 | File | Functions |
 | --- | --- |
-| `std/net/tls.ts` | `TlsServer` (`restart`, `receive`, `reserveInput`, `reserveOutput`, `handleMessage`, `handleClientHello`, `ownRecordSizeLimit`, `chooseSuite`, `chooseAlpn`, `takeServerName`, `exchangeKeys`, `writeServerFlight`, `signatureInput`, `sign`, `handleFinished`, `fail`, `wipeResumption`, `enableTickets`, `ticketFits`, `selectTicket`, `bindTicket`, `saltFromEarly`, `resume`, `writeResumedFlight`, `writeResumedHello`, `masterSecretStep`, `resumptionPsk`, `writeTicket`, `issue`, `sent`, `takeOutput`, `clearOutput`, `secrets`, `known`, `readKnown`, `writeKnown`, `wipeSecret`, `wipeEphemeral`, `wipe`), `TlsSecretPool` (`zero`, `wipe`), `tlsExchange` and its `TlsExchangeWords`, `tlsServerStrikeProbe`, `tlsServerTicketCapacity`, `tlsSignEcdsaP256`, `tlsEcdsaDerSignature`, `TlsP256Signer` (`sign`), and the in-place DER writers both encoders share (`tlsEcdsaDerLength`, `tlsEcdsaDerInto`, `tlsDerIntegerLength`, `tlsDerIntegerInto`) |
+| `std/net/tls.ts` | `TlsServer` (`restart`, `receive`, `reserveInput`, `reserveOutput`, `handleMessage`, `handleClientHello`, `ownRecordSizeLimit`, `chooseSuite`, `chooseAlpn`, `takeServerName`, `exchangeKeys`, `writeServerFlight`, `signatureInput`, `sign`, `handleFinished`, `fail`, `wipeResumption`, `enableTickets`, `ticketFits`, `selectTicket`, `bindTicket`, `saltFromEarly`, `resume`, `writeResumedFlight`, `writeResumedHello`, `masterSecretStep`, `resumptionPsk`, `writeTicket`, `issue`, `sent`, `takeOutput`, `clearOutput`, `secrets`, `known`, `readKnown`, `writeKnown`, `wipeSecret`, `wipeEphemeral`, `wipe`), `TlsSecretPool` (`zero`, `wipe`), `tlsExchange` and its `TlsExchangeWords`, `tlsServerStrikeProbe`, `tlsServerTicketCapacity`, `tlsSignEcdsaP256`, `tlsEcdsaDerSignature`, `TlsP256Signer` (`sign`), `TlsRsaSigner` (`sign`, which signs through `rsaSignPssSha256Into`, recorded in [crypto-rsa.md](crypto-rsa.md)), `TlsKeySigner` (`sign`), and the in-place DER writers both encoders share (`tlsEcdsaDerLength`, `tlsEcdsaDerInto`, `tlsDerIntegerLength`, `tlsDerIntegerInto`) |
 | `std/net/tls/codec.ts` | `tlsReadClientHello` into a `TlsClientHelloView` and its readers (`tlsRead*`, `tlsReadServerName`, `tlsReadKeyShare`, `tlsReadAlpn`, `tlsReadRecordSizeLimit`, `tlsReadExtension`, `tlsMarkSeen`), `tlsParseClientHello`, the six `tlsWrite*` writers with their `tlsEncode*` wrappers, and `tlsWriteCertificateVerifyContent` / `tlsCertificateVerifyContent`; for the client, `tlsWriteClientHello` / `tlsEncodeClientHello`, and the readers into a `TlsServerFlightView` (`tlsReadServerHello`, `tlsServerHelloDowngrade`, `tlsReadEncryptedExtensions`, `tlsReadCertificate`, `tlsReadCertificateVerify`, `tlsReadNewSessionTicket`, `tlsCopyCertificates`, and under them `tlsFlightOpen`, `tlsFlightClose`, `tlsFlightRefuseExtension`, `tlsReadServerHelloExtension`, `tlsReadEncryptedExtension`, `tlsReadServerExtensions`) |
 | `std/net/tls/schedule.ts` | the key schedule (`tlsEarlySecret`, `tlsHandshakeSecret`, `tlsMasterSecret`, `tlsDeriveSecret`, `tlsExpandLabel`, `tlsExtract`, `tlsFinishedVerifyData`, `tlsTrafficKey`, `tlsTrafficIv`), its in-place forms (`tlsDeriveSecretInto`, `tlsMasterSecretInto`, `tlsFinishedVerifyDataInto`, `tlsTrafficKeysInto`) and `TlsTranscript` |
 | `std/net/tls/record.ts` (T2) | `tlsRecordLength`, `TlsRecordReader`, `TlsRecordProtection` (`install`, `reserve`, `derive`, `clear`, `nonceInto`, `seal`, `open`), `tlsNextTrafficSecret` |
 | `std/net/tls/record-server.ts` (T2) | `TlsRecordServer`: `receive`, `process`, `handleRecord`, `handleChangeCipherSpec`, `handleHandshake`, `handleApplicationRecord`, `handleAlert`, `handlePostHandshake`, `updateReadKeys`, `advance`, `pump`, `sendKeyUpdate`, `keyUpdate`, `read`, `write`, `writeCap`, `maxChunk`, `sealRecord`, `close`, `sealClose`, `sign`, `resume`, `issue`, `end`, `checkTruncation`, `abort`, `fail`, `wipeKeys`, `wipe`, `wipeTraffic`, `wipeRead`, `wipeWrite` |
 | `std/net/tls/client.ts` (the client) | `TlsClientConfig`, `tlsClientIsIpLiteral`, `TlsClient` (`start`, `writeHello`, `receive`, `drain`, `handleMessage`, `checkHello`, `handleServerHello`, `handleRetry`, `exchangeKeys`, `handleEncryptedExtensions`, `handleCertificate`, `handleCertificateVerify`, `authenticate`, `reject`, `handleFinished`, `handleTicket`, `peerCertificates`, `verifyScheme`, `verifyContent`, `verifySignature`, `alpn`, `expectedLevel`, `startTranscript`, `reserveInput`, `reserveOutput`, `takeOutput`, `clearOutput`, `sent`, `secrets`, `known`, `readKnown`, `writeKnown`, `fail`, `wipeKeys`, `wipeUnpicked`, `wipeSecret`, `wipe`) and the helpers under it (`tlsClientConfigFits`, `tlsClientKnowsSuite`, `tlsClientKnowsGroup`, `tlsClientIsAscii`; it shares `tlsIsZeroSecret` and `tlsZeroHeld` with `nish/net/tls` and `tlsCopyWindow` with the codec) |
 | `std/net/tls/record-client.ts` (the client) | `TlsRecordClient`: `receive`, `process`, `handleRecord`, `handleChangeCipherSpec`, `handleHandshake`, `handleApplicationRecord`, `handleAlert`, `handlePostHandshake`, `updateReadKeys`, `advance`, `pump`, `sealChangeCipherSpec`, `sealQueue`, `sealRecord`, `sealWith`, `sendKeyUpdate`, `keyUpdate`, `authenticate`, `reject`, `interest`, `read`, `write`, `consume`, `close`, `sealClose`, `sendAlert`, `end`, `checkTruncation`, `abort`, `fail`, `wipe`, `wipeRead`, `wipeWrite`; `tlsClientInstallHeld`, `tlsClientAdvanceHeld` |
-| `std/net/tls-tcp.ts` (T2) | `TlsTcpServer`: `accept`, `readable`, `writable`, `flush`, `read`, `write`, `sign`, `signP256`, `enableTickets`, `resume`, `issue`, `keyUpdate`, `close`; for the client, `TlsTcpClient` (`fd`, `open`, `failure`, `interest`, `connected`, `readable`, `writable`, `flush`, `read`, `write`, `keyUpdate`, `shutdown`, `close`), `tlsConnect` and `tlsConnectWith` |
+| `std/net/tls-tcp.ts` (T2) | `TlsTcpServer`: `accept`, `readable`, `writable`, `flush`, `read`, `write`, `sign`, `signKey`, `signP256`, `enableTickets`, `resume`, `issue`, `keyUpdate`, `close`; for the client, `TlsTcpClient` (`fd`, `open`, `failure`, `interest`, `connected`, `readable`, `writable`, `flush`, `read`, `write`, `keyUpdate`, `shutdown`, `close`), `tlsConnect` and `tlsConnectWith` |
 | `std/net/tls/verify.ts` (the client) | `tlsVerifyCertificateVerify`, `tlsVerifyKeyUsable`, `tlsClientChain`, `tlsClientVerdict`, `tlsClientAuthenticate`, `TlsClientTrust`, `tlsClientTrust`, `tlsClientSystemTrust` |
 
 Out of scope: the primitives underneath (`nish/crypto/*`, each with its own
@@ -235,8 +235,10 @@ them — and every traffic key and IV; the ServerHello, EncryptedExtensions,
 Certificate, CertificateVerify and Finished the server writes; the CertificateVerify input; and acceptance
 of the trace's client Finished, fed whole and a byte at a time.
 
-The trace signs with RSA-PSS, which the stack does not have and which is
-randomised, so its signature is injected through the hand-off and every byte
+The trace signs with RSA-PSS under a random salt. The stack signs RSA-PSS
+with a salt derived from the key and the message (RSA-S3 in
+[crypto-rsa.md](crypto-rsa.md)), so it cannot reproduce the trace's
+signature: that signature is injected through the hand-off and every byte
 after it is checked.
 
 The same server answering a ClientHello that offers only
@@ -249,6 +251,39 @@ model's client Finished and the resumption master secret after it, since RFC
 each of the three suites a client verifies the CertificateVerify with
 `p256VerifySha256` under the certificate's key, verifies the server's
 Finished, and is accepted with its own.
+
+**A production handshake also signs with RSA-PSS** under an RSA-2048
+certificate (`net_tls_rsa_server`). The stack's own client reads
+`rsa_pss_rsae_sha256` in the CertificateVerify, checks that the signature
+verifies under the certificate's key with a 32-byte salt and that one with a
+flipped bit does not ("the signature verifies under the certificate's key,
+salt 32", "a signature with one bit flipped does not"), and connects. The
+same check runs over QUIC ("HTTP/3: the handshake, its RSA-PSS signature
+verified"). A hello offering only ECDSA P-256 to this server is refused with
+`handshake_failure`, and the P-256 signer refuses the RSA key. Against
+OpenSSL, `tests/run.js` checks "net_tls_rsa_server: openssl s_client -tls1_3
+completes under the RSA certificate: TLSv1.3, an AEAD suite, peer signature
+RSA-PSS", the two curl checks ("... GETs the page over HTTP/1.1 under the RSA
+certificate" and "... over HTTP/2 under the RSA certificate"), and
+"net_tls_rsa_server: an s_client offering only ecdsa_secp256r1_sha256 is
+refused with handshake_failure". OpenSSL 3.0 prints the peer's scheme as
+`RSA-PSS` and 3.5 as `rsa_pss_rsae_sha256`; the checks accept either. Over
+QUIC, "net_tls_rsa_server: openssl s_client -quic -alpn h3 completes the QUIC
+handshake under the RSA certificate: an AEAD suite, peer signature RSA-PSS"
+and "net_tls_rsa_server: the HTTP/3 listener opens the s_client -quic
+connection, closes it and exits 0" meet a third-party QUIC client.
+**Untested** there:
+
+- `s_client -quic` came with OpenSSL 3.2, so on an older host both checks
+  skip with the version they found. CI's runner has 3.5.5. The container this
+  was written in has 3.0.13, so the two checks were first run on CI.
+- `s_client` only shakes hands over QUIC. No third-party client sends an
+  HTTP/3 request to the RSA server: the GET over HTTP/3 is the in-repo
+  client's ("HTTP/3: the handshake, its RSA-PSS signature verified"), and
+  curl's HTTP/3 build is not on the runner.
+- The refusal is checked only over TCP. No check offers only
+  `ecdsa_secp256r1_sha256` over `s_client -quic` and expects the RSA
+  listener to refuse it.
 
 **Every refusal is an alert** (`net_tls_ext_refusals`, and every case again
 under `f64` in `net_tls_ext_f64`):
@@ -410,6 +445,33 @@ KeyUpdate's next secret over both hashes match Python's `cryptography` and
   signature when none is due, a P-256 key that is not one, and a `TlsServer`
   that already refused its configuration or randomness. A handshake that
   fails before its ServerHello wipes the ephemeral key it never used.
+- *A spent pool or an HKDF refusal is `internal_error`, not a panic*
+  (examples-strict S7b). A `TlsRecordReader` that borrows from a shared pool
+  whose buffers are all lent answers `-TLS_ALERT_INTERNAL_ERROR` from `push`
+  and takes nothing, through `BufferPool.tryTake`; once a buffer comes back
+  the same push is taken (`tests/link/net_tls_record_pool_spent`, "exits with
+  0 and stdout matches expected.out"; without the test in `push` the pool
+  panics and the program exits 1). The schedule's held forms
+  (`tlsDeriveSecretHeld`, `tlsHandshakeSecretHeld`, `tlsMasterSecretHeld`,
+  `tlsFinishedVerifyDataHeld`) answer `false` or `null` for an argument out of
+  range instead of panicking, and `TlsClient` turns that into
+  `internal_error`. **Untested:** the client passes them only the pool's own
+  secrets and its own transcript hash, so no check reaches that arm through a
+  handshake; the held forms' own refusals are pinned by
+  `crypto_hkdf_held_into_hash`, `_into_output` and `crypto_hkdf_held_label`.
+  Every early return of `handleFinished`, the new `internal_error` arms
+  among them, goes back through `drain` to `fail`, whose `wipe` zeroes both
+  pools, the handshake secret with them. **Untested:** no check reaches
+  those arms, for the reason above.
+- *A refused key derivation leaves no partly written key* (examples-strict
+  S7b). `TlsRecordProtection`'s `derive`, `installHeld`, `advance` and
+  `advanceHeld` run the direction's `clear`, which zeroes its key, IV and AES
+  schedule, before they answer `false` for a secret `tlsTrafficKeysInto`,
+  `tlsTrafficKeysFromHeld` or the "traffic upd" step refuses. The wipe is
+  counted by the `tls` wipe groups (`TlsRecordServer.advance`,
+  `TlsRecordClient.updateReadKeys`, `tlsClientInstallHeld`), which drop if
+  the `clear` goes. **Untested:** the record layer passes them only secrets
+  of its own suite's hash length, so no check reaches a `false` from them.
 
 **The handshake goes on records the way RFC 8446 puts it there.** The flight
 waits for the signature and goes out as one record; everything after the
@@ -1383,18 +1445,46 @@ interop server does not.
   a leaked key opens holds either way: 14 hours of awake time, longer in wall
   time only by the time the machine slept.
 - **Rotation.** The program holds at most two keys, current and previous, in
-  locals. `tlsTicketKeyDraw(info, now): Secret<u8[]>` draws a fresh key and
-  id with `crypto.getRandomValues`, moves the key into a `Secret`, fills
-  `info` (new id, `now`, a count of 0) and returns the key;
+  locals. `tlsTicketKeyDraw(info, now): Secret<u8[]> | null` draws a fresh
+  id and key with `crypto.getRandomValues`, handling its `Err`, moves the key into a `Secret`,
+  fills `info` (new id, `now`, a count of 0) and returns the key. When the
+  operating system gives no randomness it answers `null` and leaves `info`
+  as it was, its id, time and count, so the caller can keep its current key
+  (#2559); `tlsTicketSeal` answers 0, no ticket, when its nonce cannot be
+  drawn, and `TlsRecordServer.issue` answers `false`, sealing and sending
+  none and leaving the key's count as it was, when its age obfuscation
+  cannot be, which it draws before the seal. A `TlsTcpClient` whose client
+  random or key shares cannot be drawn fails before it dials, `failure()`
+  `TLS_TCP_NO_ENTROPY`: no connection reaches the listener it was aimed at.
+  `tests/run.js`, "net_tls_ticket: with getrandom refused, tlsTicketKeyDraw
+  answers null with its info untouched and tlsTicketSeal answers 0, exit 0"
+  and "net_tls_resume: with getrandom refused, TlsRecordServer.issue answers
+  false with nothing sealed or sent, TlsTcpClient fails with
+  TLS_TCP_NO_ENTROPY and dials nothing, and fetchSync and fetch fail with
+  HTTP_E_TLS having sent no byte, exit 0", run each route under a seccomp filter that
+  refuses `getrandom` (all but the 16-octet draws, the map seed's and a key
+  id's, and for `net_tls_resume` the 12-octet seal nonce, so `issue`'s
+  4-octet age draw is the one refused); each fails with its route's check
+  removed. `net_tls_resume` prints what each property needs: `issue`'s
+  answer, whether it left bytes to send, the key's sealed count, and how
+  many connections its listener took, so letting the age draw fall through
+  to the seal fails it (`issue` answers true and sends), and so does
+  dropping the constructor's `abort()` and `return` together (the client
+  dials: 3 connections, not 2). The `return` alone is backed by `abort()`,
+  whose failed state the next guard also returns on.
   `tlsTicketKeyDue(info, now): boolean` says when the current key should be
   replaced.
 
   The turn itself is the caller's, because a function hands back at
   most one `Secret` and may not reassign a borrowed one (NL2429, NL2442,
-  NL2444): `wipe(previous)` if there is one, `previous = current`, copy the
-  current record into the previous one, then
-  `current = tlsTicketKeyDraw(currentInfo, now)`. A program written that way
-  compiles under `nish:secret` today. The interop server rotates that way.
+  NL2444): draw into a fresh record first, and only on a key `wipe(previous)`
+  if there is one, `previous = current`, copy the current record into the
+  previous one and the fresh one into the current, then `current` is the
+  drawn key. A program written that way compiles under `nish:secret` today.
+  The interop server rotates that way (`rotateTickets` in
+  `tests/link/net_interop_server/h2.ts`), and read from its code, a refused
+  draw moves neither record and the still-due current key is tried again next
+  turn; no check refuses the server's draw, so this is untested.
 - **A ticket under a retired or unknown key** fails to open — its key id
   names neither key — and the client gets a full handshake (§4.2.11: unknown
   PSKs SHOULD be ignored). So does every ticket after the process restarts,
@@ -1961,3 +2051,94 @@ as row 13's `decode_error`; RFC
 byte for byte) and by `net_tls_resume` and `net_tls_resume_f64` (every row,
 over `TlsRecordServer`, each with a negative case, and the same malformed
 modes with no `pre_shared_key`, end to end).
+
+## Addendum: a refused transcript window fails closed (S5, #2471)
+
+`Sha256.update` now answers `false` for a window outside its array, where
+it panicked. `TlsTranscript.update` reads that answer under SHA-256 and
+marks the transcript refused until the next `reset`
+(`net_tls_transcript_refused`; with the mark removed a bad window reads
+`refused: false`). A HelloRetryRequest restart (`restartWithMessageHash`,
+`tryRestartWithMessageHash`) keeps the mark: the same test prints `refused
+after restartWithMessageHash: true`, which reads `false` when the restart
+drops the saved flag. The server's `handleFinished` answers
+`TLS_ALERT_INTERNAL_ERROR` on a refused transcript instead of connecting.
+`tlsFinishedVerifyDataInto` answers `false` when its transcript-hash window
+is refused; the server marks its transcript refused on that answer, and
+`tlsBinderVerify` reads it as an unverified binder. Untested: every server
+transcript window is a message the server parsed or wrote whole, and the
+three `tlsFinishedVerifyDataInto` callers pass a 48-byte array at offset 0
+with a hash length of 32 or 48, so no handshake reaches the alert. Under
+SHA-384 a refused window still panicked until KDF S1 (below). Details:
+[crypto-k1.md](crypto-k1.md#addendum-hmac-sha-256-answers-its-refusals-s5-2471).
+
+## Addendum: SHA-384 transcripts and HMAC-SHA-384 refuse too (KDF S1, #2517)
+
+`Sha384.update` and `HmacSha384Scratch`'s `begin`, `update` and
+`finishInto` now answer `false` for a window outside its array, where they
+panicked. `TlsTranscript.update` reads `Sha384.update`'s answer as it reads
+`Sha256.update`'s, and marks the transcript refused
+(`crypto_sha512_tls_refusals`: a 48-byte transcript fed a window past its
+array prints `sha384 bad window refused: true`, and `false` with the mark
+removed). `tlsFinishedVerifyDataInto` answers `false` for a transcript-hash
+or output window outside its array under either hash: the same test prints
+`hash window past its array: false` and `out window past its array: false`
+for hash lengths 32 and 48, where before this stage both panicked under 48;
+with the `update` or the `finishInto` step dropped from the SHA-384 side's
+`&&` chain, its line reads `true`. The callers are unchanged: no handshake reaches these refusals, for
+the reason in the addendum above.
+
+## Addendum: HKDF answers its refusals, and the schedule passes them on (KDF S2, #2517)
+
+`std/crypto/hkdf.ts` no longer panics on its input: its windowed forms take
+the hash as `HkdfHash` rather than a length (a plain number is a compile
+error, `tests/cases/reject_hkdf_hash_i32`), the Expand-Label forms answer
+`null` and the `Into` and `Held` forms answer `false` for a label, context or
+length out of range, a short key or a window outside the output
+([crypto-k1.md](crypto-k1.md#addendum-hkdf-takes-an-enum-hash-and-answers-its-refusals-kdf-s2-2517)
+lists the check that pins each). `std/net/tls/schedule.ts` passes the
+answers on: the one-shot derivations (`tlsBinderKey`, `tlsHandshakeSalt`,
+`tlsMasterSecret`, `tlsTrafficKey`, `tlsTrafficIv` and their kin) answer
+`Secret<u8[]> | null`, `tlsFinishedVerifyData` answers `u8[] | null`, and
+the `Into` forms (`tlsPskEarlySecretInto`, `tlsBinderKeyInto`, …) answer
+`boolean`. `TlsServer`, `TlsClient` and `TlsRecordProtection` read each
+answer and take the `internal_error` (or `false`) arm the held forms already
+took, with the wipes that arm runs. That alert is deferred on the server's
+side, as S7b's transcript refusals are: a refused `deriveInto`,
+`saltFromEarly` or `masterSecretStep` calls `transcript.refuse()` and the
+handshake carries on, so the server's flight still goes out, and
+`handleFinished` answers `internal_error` when the client's Finished arrives
+(`std/net/tls.ts`, "A transcript window refused on the way here"), before
+any connection is made. **Untested:** the schedule passes the
+expand only its own fixed labels, a transcript hash of the suite's length and
+secrets it derived itself, so no handshake reaches the new arms; the
+refusals themselves are pinned in `std/crypto/hkdf.ts`'s cases.
+The new arms' wipes raise `tests/wipes/tls.js`'s pins for `TlsServer.writeTicket`
+(10 to 11) and `TlsServer.issue` (11 to 12), measured on this stage's head and
+moved with it: the one added is `secureZero(issuing.psk)` on the arm where
+`resumptionPsk` answers that its derive refused.
+
+## Addendum: the carrier's socket windows are proven (WP88 S4)
+
+`TlsTcpServer` and `TlsTcpClient` read into and write from the socket through
+four windows the prover now holds inside their buffers, so
+`std/net/tls-tcp.ts` keeps no `slice` site on a `netRead` or `netWrite` line
+(`tests/std-panics.json` drops its four).
+
+- `readable`, server and client: the read's length `want` is the smaller of
+  the record layer's room and `scratch.length`, and the loop's break test now
+  also refuses `want > scratch.length`, which that `min` never leaves true.
+- `send` (server) and `flush` (client): each turn reads the record layer's
+  `outputStart` and `outputEnd` into locals, ends the loop when `end <= start`,
+  and refuses `start < 0 || end > output.length` by aborting the connection
+  and ending the loop. The record layer keeps its output window inside
+  `output`, so that branch is never taken. The window was a clamped length
+  from a helper before; the helper is gone, and what is written is unchanged.
+
+The four buffers and windows are the carrier's or the record layer's own, so no
+program reaches the new branches: they are untested at run time. Each test is
+pinned by a copy of the module with it taken out, whose call's slice must come
+back unproven: `net_window_s4: tls-tcp TlsTcpServer.readable: …`,
+`TlsTcpClient.readable: …`, `TlsTcpServer.send: …` and `TlsTcpClient.flush: …
+taken out leaves that call's slice unproven`; `net_window_s4: std/net/tls-tcp.ts
+has no unproven slice on a net-call line` checks the module whole.

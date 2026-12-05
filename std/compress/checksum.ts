@@ -161,11 +161,32 @@ export class Crc32 {
     checksumWindow("Crc32.update", buf, off, len)
     return crc32Walk(this.table, this.braid, crc, buf, off, len)
   }
+
+  /**
+   * The CRC-32 of `buf[off .. end)` alone, a range given by its two ends:
+   * `update` from 0, or -1 for a range outside `buf`. It answers rather than
+   * panics, so the decoders under `nish/net/http-compress` reach no panic
+   * through it: a malformed body there is the peer's, never the program's.
+   *
+   * @internal Called by std/compress/gzip.ts's range decoder and header reader.
+   * @param buf The array that holds the bytes to checksum.
+   * @param off Where in `buf` the bytes start.
+   * @param end One past the last byte; `off` answers 0.
+   * @returns The CRC-32 of the range, as `update(0, buf, off, end - off)`
+   *   answers it; or -1 when `off` is negative, past `end`, or `end` is past
+   *   `buf`'s end.
+   */
+  ofRange(buf: u8[], off: i32, end: i32): i64 {
+    if (off < 0 || off > end || end > toI32(buf.length)) {
+      return -1
+    }
+    return toI64(crc32Walk(this.table, this.braid, toU32(0), buf, off, end - off))
+  }
 }
 
 /**
  * `Crc32.update`'s loop: the CRC-32 of the bytes `crc` was the CRC of,
- * followed by `buf[off .. off + len)`, a window its one caller has checked,
+ * followed by `buf[off .. off + len)`, a window its callers have checked,
  * over the two tables `Crc32`'s constructor built at their full size and
  * nothing replaces. Natively the compiler puts the call
  * behind a branch on `nish_crc32_hw` and hands the same window to the
@@ -260,16 +281,25 @@ const crc32Walk = (t: u32[], bt: u32[], crc: u32, buf: u8[], off: i32, len: i32)
 }
 
 /**
- * The CRC-32 of `buf[off .. off + len)`. It builds a `Crc32` for the one
- * call, which costs about as much as checksumming 5 KB: keep a `Crc32` for
- * anything repeated. A window outside `buf` panics.
+ * The CRC-32 of `buf[off .. off + len)`, or -1 for a window outside `buf`.
+ * It builds a `Crc32` for the one call, which costs about as much as
+ * checksumming 5 KB: keep a `Crc32` for anything repeated. It answers rather
+ * than panics, so a program that calls it builds under the default no-panic
+ * rule.
  *
  * @param buf The array that holds the bytes to checksum.
  * @param off Where in `buf` the bytes start.
  * @param len How many bytes to checksum; 0 answers 0.
- * @returns The CRC-32 of the window, the value gzip's trailer carries.
+ * @returns The CRC-32 of the window, the value gzip's trailer carries, as a
+ *   u32 widened to i64; or -1 when `off` or `len` is negative or the window
+ *   runs past `buf`'s end.
  */
-export const crc32 = (buf: u8[], off: i32, len: i32): u32 => new Crc32().update(toU32(0), buf, off, len)
+export const crc32 = (buf: u8[], off: i32, len: i32): i64 => {
+  if (off < 0 || len < 0 || off > toI32(buf.length) - len) {
+    return -1
+  }
+  return new Crc32().ofRange(buf, off, toI32(toI64(off) + toI64(len)))
+}
 
 /**
  * The Adler-32 of the bytes `adler` was the Adler-32 of, followed by
@@ -291,7 +321,7 @@ export const adler32Update = (adler: u32, buf: u8[], off: i32, len: i32): u32 =>
 
 /**
  * `adler32Update`'s loop: the Adler-32 of the bytes `adler` was the Adler-32
- * of, followed by `buf[off .. off + len)`, a window its one caller has
+ * of, followed by `buf[off .. off + len)`, a window its callers have
  * checked. Natively the compiler puts the call behind a branch on
  * `nish_adler32_hw` and hands the same window to the runtime's
  * `nish_adler32_update`, which runs it on SSSE3 or NEON vectors
@@ -331,11 +361,39 @@ const adler32Walk = (adler: u32, buf: u8[], off: i32, len: i32): u32 => {
 }
 
 /**
- * The Adler-32 of `buf[off .. off + len)`. A window outside `buf` panics.
+ * The Adler-32 of `buf[off .. off + len)`, or -1 for a window outside `buf`.
+ * It answers rather than panics, so a program that calls it builds under the
+ * default no-panic rule.
  *
  * @param buf The array that holds the bytes to checksum.
  * @param off Where in `buf` the bytes start.
  * @param len How many bytes to checksum; 0 answers 1.
- * @returns The Adler-32 of the window, the value zlib's trailer carries.
+ * @returns The Adler-32 of the window, the value zlib's trailer carries, as
+ *   a u32 widened to i64; or -1 when `off` or `len` is negative or the
+ *   window runs past `buf`'s end.
  */
-export const adler32 = (buf: u8[], off: i32, len: i32): u32 => adler32Update(toU32(1), buf, off, len)
+export const adler32 = (buf: u8[], off: i32, len: i32): i64 => {
+  if (off < 0 || len < 0 || off > toI32(buf.length) - len) {
+    return -1
+  }
+  return toI64(adler32Walk(toU32(1), buf, off, len))
+}
+
+/**
+ * `adler32` over `buf[off .. end)`, a range given by its two ends, or -1 for
+ * a range outside `buf`. It answers rather than panics, so the decoders
+ * under `nish/net/http-compress` reach no panic through it.
+ *
+ * @internal Called by std/compress/zlib.ts's range decoder.
+ * @param buf The array that holds the bytes to checksum.
+ * @param off Where in `buf` the bytes start.
+ * @param end One past the last byte to checksum; `off` answers 1.
+ * @returns The Adler-32 of the range, the value zlib's trailer carries; or
+ *   -1 when `off` is negative, past `end`, or `end` is past `buf`'s end.
+ */
+export const adler32Range = (buf: u8[], off: i32, end: i32): i64 => {
+  if (off < 0 || off > end || end > toI32(buf.length)) {
+    return -1
+  }
+  return toI64(adler32Walk(toU32(1), buf, off, end - off))
+}

@@ -190,22 +190,14 @@ const websocketAdd = (a: i32, b: i32): i32 => toI32(toI64(a) + toI64(b))
 const websocketSub = (a: i32, b: i32): i32 => toI32(toI64(a) - toI64(b))
 
 /**
- * A zeroed array of `n` bytes, or of none when `n` is below zero. Up to
- * 65535 bytes is one allocation; past that the array grows a byte at a time
- * from a 65535-byte start, which an `i32` length cannot make fail.
+ * A zeroed array of `n` bytes, or of none when `n` is below zero: one
+ * allocation, its length proven non-negative by the guard.
  */
 const websocketBytes = (n: i32): u8[] => {
   if (n < 0) {
     return []
   }
-  if (n <= 65535) {
-    return new Array<u8>(toU16(n))
-  }
-  const out: u8[] = new Array<u8>(65535)
-  for (let k: i32 = 65535; k < n; k += 1) {
-    out.push(0)
-  }
-  return out
+  return new Array<u8>(n)
 }
 
 /**
@@ -252,22 +244,33 @@ const websocketUtf8Run = (state: WsUtf8, buf: u8[], off: i32, len: i32): boolean
 }
 
 /**
+ * Whether `buf[off .. off + len)` is well-formed UTF-8, no character cut short
+ * at the end. The window is the caller's, already checked against `buf`, as
+ * for `websocketUtf8Run`: what `websocketIsUtf8` checks before it calls this.
+ */
+const websocketUtf8Whole = (buf: u8[], off: i32, len: i32): boolean => {
+  const state: WsUtf8 = new WsUtf8()
+  return websocketUtf8Run(state, buf, off, len) && state.need === 0
+}
+
+/**
  * Whether `buf[off .. off + len)` is well-formed UTF-8: what a whole text
  * message's payload, or a close frame's reason, must be (§8.1). A window
- * outside `buf` panics.
+ * outside `buf` is not: it answers false.
  *
  * @param buf The array holding the bytes.
  * @param off Where the bytes start in `buf`.
  * @param len How many bytes to check; 0 is valid UTF-8.
- * @returns True when the bytes are UTF-8 with no overlong form, surrogate or code point past U+10FFFF, and no character cut short at the end.
+ * @returns True when the bytes are UTF-8 with no overlong form, surrogate or code point past U+10FFFF, and no character cut short at the end;
+ *   false otherwise, and when `off` or `len` is negative or the window runs past `buf.length`.
  */
 export const websocketIsUtf8 = (buf: u8[], off: i32, len: i32): boolean => {
-  const size: i32 = toI32(buf.length)
-  if (off < 0 || len < 0 || off > size || len > size - off) {
-    panic("websocketIsUtf8: the window is outside the buffer")
+  // A window outside `buf` is the caller's mistake, answered rather than read
+  // short; spelled inline so the prover keeps `off + len <= buf.length`.
+  if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {
+    return false
   }
-  const state: WsUtf8 = new WsUtf8()
-  return websocketUtf8Run(state, buf, off, len) && state.need === 0
+  return websocketUtf8Whole(buf, off, len)
 }
 
 /**
@@ -345,17 +348,20 @@ export class WsDecoder {
 
   /**
    * Appends `data[off .. off + len)` to the input. A window outside `data`
-   * panics; after `WS_CLOSE` or `WS_ERROR` the input is dropped.
+   * fails the decoder, so `next()` answers `WS_ERROR` with close code 1011;
+   * after `WS_CLOSE` or `WS_ERROR` the input is dropped.
    * @param data The bytes read from the connection.
    * @param off Where the new bytes start in `data`.
-   * @param len How many bytes to append.
+   * @param len How many bytes to append; negative, or past `data.length` from `off`, fails the decoder.
    */
   feed(data: u8[], off: i32, len: i32): void {
-    const size: i32 = toI32(data.length)
-    if (off < 0 || len < 0 || off > size || len > size - off) {
-      panic("WsDecoder: the window is outside the buffer")
-    }
     if (this.state !== WS_S_FRAMES) {
+      return
+    }
+    // A window outside `data` is the caller's mistake, answered rather than
+    // read short: the decoder fails, as for any input it cannot take.
+    if (off < 0 || len < 0 || off > toI32(data.length) || len > toI32(data.length) - off) {
+      websocketFail(this, WS_CLOSE_INTERNAL_ERROR, "a window outside the bytes fed")
       return
     }
     // More than 2^31 - 1 bytes waiting is more than any message.
@@ -412,7 +418,8 @@ const websocketReserve = (d: WsDecoder, len: i32): boolean => {
     return true
   }
   const live: i32 = end - start
-  if (toI64(len) > toI64(2147483647) - toI64(live)) {
+  const most: i32 = 2147483647
+  if (toI64(len) > toI64(most) - toI64(live)) {
     return false
   }
   const need: i32 = websocketAdd(live, len)
@@ -536,8 +543,10 @@ const websocketReadClose = (d: WsDecoder, len: i32): i32 => {
   if (len === 1) {
     return websocketFail(d, WS_CLOSE_PROTOCOL_ERROR, "a close frame with a one-byte payload")
   }
-  // `control` holds 125 bytes and the frame's payload was copied into it.
-  if (len < 2 || toI32(payload.length) < 2) {
+  // `control` holds 125 bytes and the frame's payload was copied into it. The
+  // test against 2 proves the code's two bytes; the one against `len`, the
+  // reason's window.
+  if (len < 2 || toI32(payload.length) < 2 || toI32(payload.length) < len) {
     return websocketFail(d, WS_CLOSE_INTERNAL_ERROR, "a close frame payload that was not kept")
   }
   const code: i32 = (toI32(payload[0]) << 8) | toI32(payload[1])
@@ -545,7 +554,7 @@ const websocketReadClose = (d: WsDecoder, len: i32): i32 => {
     return websocketFail(d, WS_CLOSE_PROTOCOL_ERROR, "a close status code that may not be sent")
   }
   const reasonStart: i32 = 2
-  if (!websocketIsUtf8(payload, reasonStart, len - 2)) {
+  if (!websocketUtf8Whole(payload, reasonStart, len - 2)) {
     return websocketFail(d, WS_CLOSE_INVALID_DATA, "a close reason that is not UTF-8")
   }
   const parts: string[] = []
@@ -960,7 +969,7 @@ export const websocketClosePayload = (code: i32, reason: string): u8[] | null =>
     out.push(toU8(reason.charCodeAt(k)))
   }
   const reasonStart: i32 = 2
-  if (!websocketIsUtf8(out, reasonStart, n)) {
+  if (!websocketUtf8Whole(out, reasonStart, n)) {
     return null
   }
   return out

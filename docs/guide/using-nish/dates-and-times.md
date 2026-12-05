@@ -1,26 +1,34 @@
 # Dates and times
 
-`nish/temporal` gives Nish dates, times of day, exact instants and durations,
-under the names and the rules of JavaScript's
-[`Temporal`](https://tc39.es/proposal-temporal/docs/). A program that uses it
-reads them the same way natively and under Node. It is written in Nish and
-imported like any other library module
+The global `Temporal` gives Nish dates, times of day, exact instants and
+durations, under the names and the rules of JavaScript's
+[`Temporal`](https://tc39.es/proposal-temporal/docs/). You write
+`Temporal.PlainDate.from("2024-02-29")` with no import, and the same program
+prints the same lines natively and under Node, whose `Temporal` is the real
+one. Nish implements it in the library module `nish/temporal`, which you can
+also import by name
 ([`export` and `import`](../../reference/language/declarations.md#export-and-import)).
-Its reference is [`nish/temporal`](../../reference/temporal.md).
+Its reference is [`nish/temporal`](../../reference/temporal.md), and the
+global's rules are in the
+[language reference](../../reference/language/builtins.md#temporal).
 
 The language has no `Date` object: `Date.now()` is the only member it keeps
 ([the clock](../../reference/language/builtins.md#the-host-the-wall-clock-entropy-file-times-and-signals)).
-For anything beyond a timestamp in milliseconds, use this module.
+For anything beyond a timestamp in milliseconds, use `Temporal`.
 
 ## Five types
 
 | Type | Holds | Writes as |
 | --- | --- | --- |
-| `PlainDate` | a calendar date, no time, no zone | `2024-01-15` |
-| `PlainTime` | a time of day | `09:05:00.25` |
-| `PlainDateTime` | both, still with no zone | `2024-01-15T09:05:00` |
-| `Instant` | an exact point in time, to the nanosecond | `2024-01-15T09:05:00Z` |
-| `Duration` | years down to nanoseconds, each field signed | `P1Y2M3DT4H` |
+| `Temporal.PlainDate` | a calendar date, no time, no zone | `2024-01-15` |
+| `Temporal.PlainTime` | a time of day | `09:05:00.25` |
+| `Temporal.PlainDateTime` | both, still with no zone | `2024-01-15T09:05:00` |
+| `Temporal.Instant` | an exact point in time, to the nanosecond | `2024-01-15T09:05:00Z` |
+| `Temporal.Duration` | years down to nanoseconds, each field signed | `P1Y2M3DT4H` |
+
+Each name is also a type: `let due: Temporal.PlainDate` is the class
+`nish/temporal` exports as `PlainDate`, and a module that imports `PlainDate`
+gets the same type.
 
 Every value is immutable: `add` answers a new date rather than changing the one
 it was called on. The calendar is ISO 8601, the proleptic Gregorian one that
@@ -34,11 +42,9 @@ the standard library is made panic-free.
 <!-- allow-panics: calls `std/temporal.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
-import { Duration, plainDateFrom, PlainDate } from "nish/temporal";
-
 export const main = (): number => {
-  const due: PlainDate = plainDateFrom("2024-01-31");
-  const next: PlainDate = due.add(new Duration(0, 1)); // one month
+  const due: Temporal.PlainDate = Temporal.PlainDate.from("2024-01-31");
+  const next: Temporal.PlainDate = due.add(new Temporal.Duration(0, 1)); // one month
   console.log(next.toString()); // 2024-02-29
   console.log(`${next.dayOfWeek} ${next.weekOfYear} ${next.inLeapYear}`); // 4 9 true
   console.log(due.until(next).toString()); // P29D
@@ -52,10 +58,12 @@ Temporal's `overflow: "constrain"`, the default.
 
 ## Reading and writing strings
 
-Each type has a function that reads it, named after the type:
-`plainDateFrom`, `plainTimeFrom`, `plainDateTimeFrom`, `durationFrom` and
-`instantFrom`. In JavaScript the same calls are `Temporal.PlainDate.from` and
-so on. Nish classes have no `static` members, so here they are functions.
+Each type's `from` reads it: `Temporal.PlainDate.from`,
+`Temporal.PlainTime.from`, `Temporal.PlainDateTime.from`,
+`Temporal.Duration.from` and `Temporal.Instant.from`. Imported from
+`nish/temporal`, the same functions are `plainDateFrom`, `plainTimeFrom`,
+`plainDateTimeFrom`, `durationFrom` and `instantFrom`, because a Nish class has
+no `static` members.
 
 The strings are ISO 8601 with RFC 3339's offsets and RFC 9557's annotations,
 exactly as Temporal reads them:
@@ -69,8 +77,9 @@ exactly as Temporal reads them:
   fraction, as in `PT1.5H`.
 
 A string that Temporal refuses is a panic whose message starts `RangeError:`.
-To read input you do not trust, use the `...OrNull` twin, which answers `null`
-instead:
+To read input you do not trust, import the `...OrNull` twin, which answers
+`null` instead. It is not part of `Temporal`, so a program that uses it runs
+natively only:
 
 <!-- allow-panics: calls `std/temporal.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
@@ -132,57 +141,247 @@ instant.
 <!-- allow-panics: calls `std/temporal.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
-import { durationFrom, instantFrom, plainDateTimeFrom } from "nish/temporal";
-
 export const main = (): number => {
-  const start = plainDateTimeFrom("2024-01-15T09:00");
-  const end = start.add(durationFrom("PT39H30M"));
+  const start = Temporal.PlainDateTime.from("2024-01-15T09:00");
+  const end = start.add(Temporal.Duration.from("PT39H30M"));
   console.log(end.toString()); // 2024-01-17T00:30:00
   console.log(start.until(end).toString()); // P1DT15H30M
 
-  const sent = instantFrom("2024-01-15T09:05:00Z");
-  const seen = instantFrom("2024-01-15T10:06:01.5+01:00");
+  const sent = Temporal.Instant.from("2024-01-15T09:05:00Z");
+  const seen = Temporal.Instant.from("2024-01-15T10:06:01.5+01:00");
   console.log(sent.until(seen).toString()); // PT61.5S
   return 0;
 };
 ```
 
-Each type also has `equals` and a `compare` function (`plainDateCompare`, and
+Each type also has `equals` and a `compare` (`Temporal.PlainDate.compare`, and
 so on) that answers -1, 0 or 1, which is the comparator an array's `sort` takes.
 Durations add with `add`, which balances the result up to the larger of the
 two's largest unit (`P1D` plus `PT25H` is `P2DT1H`). A duration with years,
 months or weeks cannot be added or compared that way, because how long a
 month is depends on which one.
 
+## A month, or a day of the year
+
+Two more types hold part of a date. `PlainYearMonth` is a month of a year,
+`2024-01`, for a billing period or a card's expiry. `PlainMonthDay` is a day
+with no year, `12-25`, for a birthday or a holiday. Import both from
+`nish/temporal`; the global `Temporal` does not have them yet.
+
+<!-- allow-panics: calls `std/temporal.ts` code that keeps panic sites no proof removes yet -->
+<!-- nish:ok --allow-panics -->
+```ts
+import { Duration, PlainMonthDay, PlainYearMonth, plainMonthDayFrom, plainYearMonthFrom } from "nish/temporal";
+
+export const main = (): number => {
+  const start: PlainYearMonth = plainYearMonthFrom("2024-01");
+  const due: PlainYearMonth = start.add(new Duration(1, 2)); // a year and two months
+  console.log(due.toString()); // 2025-03
+  console.log(`${due.daysInMonth} ${start.inLeapYear}`); // 31 true
+  console.log(start.until(due).toString()); // P1Y2M
+  console.log(due.toPlainDate(31).toString()); // 2025-03-31
+
+  const leapDay: PlainMonthDay = plainMonthDayFrom("02-29");
+  console.log(leapDay.toPlainDate(2023).toString()); // 2023-02-28
+  return 0;
+};
+```
+
+A `PlainYearMonth` adds and subtracts years and months only: a duration with
+weeks, days or time panics with a `RangeError`. `until` and `since` answer
+years and months, `plainYearMonthCompare` orders two, and `toPlainDate` takes
+the day. A `PlainMonthDay` has `monthCode` and `day`, and takes any day of a
+leap year, so `02-29` is one; its `toPlainDate` takes the year and moves a day
+that year lacks back to the month's last. Both read a whole date too, and keep
+only their part: `plainYearMonthFrom("2024-01-15")` is `2024-01`.
+
+## Options
+
+`until`, `since`, `round`, `Duration`'s `total` and `with` take an options
+object, as in Temporal. Write only the fields you change; each one you leave
+out keeps Temporal's default:
+
+- **`until` and `since`** take `largestUnit`, `smallestUnit`,
+  `roundingIncrement` and `roundingMode` (Temporal's nine modes, `trunc` by
+  default).
+- **`round`** takes `smallestUnit`, which it needs, and `roundingIncrement`
+  and `roundingMode` (`halfExpand` by default). A `Duration` also takes
+  `largestUnit`, and needs one of the two units.
+- **`total`** takes the `unit` to count in.
+- **`with`** takes the fields to replace, such as `{ day: 1 }`, then
+  `{ overflow: "reject" }` to panic on a day past the month's end instead of
+  constraining it.
+
+A unit, mode or increment Temporal refuses panics with its `RangeError`. A
+`Duration` with years, months or weeks needs `relativeTo` to round or total,
+which this module does not have yet, so its `round` and `total` work in days
+and smaller.
+
+<!-- allow-panics: calls `std/temporal.ts` code that keeps panic sites no proof removes yet -->
+<!-- nish:ok --allow-panics -->
+```ts
+export const main = (): number => {
+  const start = Temporal.PlainDate.from("2024-01-15");
+  const end = Temporal.PlainDate.from("2024-03-20");
+  console.log(start.until(end).toString()); // P65D
+  console.log(start.until(end, { largestUnit: "month" }).toString()); // P2M5D
+  console.log(start.until(end, { smallestUnit: "month", roundingMode: "halfExpand" }).toString()); // P2M
+
+  const t = Temporal.PlainTime.from("13:47:31");
+  console.log(t.round({ smallestUnit: "minute" }).toString()); // 13:48:00
+  console.log(Temporal.Duration.from("PT1H30M").total({ unit: "minute" })); // 90
+
+  const last = Temporal.PlainDate.from("2024-01-31");
+  console.log(last.with({ month: 2 }).toString()); // 2024-02-29
+  return 0;
+};
+```
+
+## Time zones
+
+A `ZonedDateTime` is an exact instant read in a time zone: the date and time a
+clock there shows, its offset, and the zone's id. Import it from
+`nish/temporal`; the global `Temporal.ZonedDateTime` is not there yet.
+`zonedDateTimeFrom` reads a string with the zone in brackets, and
+`PlainDate.toZonedDateTime`, `PlainDateTime.toZonedDateTime` and
+`Instant.toZonedDateTimeISO` place a value in a zone:
+
+<!-- allow-panics: calls `std/temporal.ts` code that keeps panic sites no proof removes yet -->
+<!-- nish:ok --allow-panics -->
+```ts
+import { Duration, ZonedDateTime, zonedDateTimeFrom } from "nish/temporal";
+
+export const main = (): number => {
+  // 02:30 does not exist that night in New York: the clocks skip to 03:00.
+  const z: ZonedDateTime = zonedDateTimeFrom("2024-03-10T02:30:00[America/New_York]");
+  console.log(z.toString()); // 2024-03-10T03:30:00-04:00[America/New_York]
+  console.log(`${z.hoursInDay}`); // 23
+  const next: ZonedDateTime = z.add(new Duration(0, 0, 0, 1)); // one day
+  console.log(next.toString()); // 2024-03-11T03:30:00-04:00[America/New_York]
+  console.log(z.withTimeZone("UTC").toString()); // 2024-03-10T07:30:00+00:00[UTC]
+  return 0;
+};
+```
+
+A zone is `UTC`, a fixed offset such as `+05:30`, or an IANA id such as
+`Europe/Paris`. A local time a zone skips or repeats is resolved as Temporal's
+default, `disambiguation: "compatible"`, does: a skipped time moves forward by
+the gap, and a repeated one takes the earlier instant. Days and larger units
+move the clock time, so a day can be 23 or 25 hours; hours and smaller units
+move the instant. `until` and `since` answer hours and smaller, and work
+between two zones.
+
+An IANA zone is read from its TZif file in the directory `TZDIR` names, or
+`/usr/share/zoneinfo` when it is unset, each time a string or a call names it.
+A program that does so needs the `env` and `fs.read`
+[capabilities](cli.md#asking-what-a-program-can-do), and a zone the directory
+lacks is a `RangeError`, or `null` from `zonedDateTimeFromOrNull`. The value
+keeps its zone, so arithmetic on it reads no file. A `wasm32` build refuses a
+program that reaches `ZonedDateTime`, because it would read the zone at run
+time.
+
 ## The current time
 
-`nowInstant()` is `Temporal.Now.instant()`: the wall clock, to the nanosecond
-the system reports. It needs the `clock` capability, as `Date.now()` does.
-`instantFromEpochMilliseconds(Date.now())` gives the same instant to the
-millisecond.
+`Temporal.Now.instant()` is the wall clock, to the nanosecond the system
+reports. It needs the `clock` capability, as `Date.now()` does.
+`Temporal.Instant.fromEpochMilliseconds(Date.now())` gives the same instant to
+the millisecond.
+
+`nish/temporal` also has the rest of `Temporal.Now` as free functions:
+`nowZonedDateTimeISO`, `nowPlainDateTimeISO`, `nowPlainDateISO` and
+`nowPlainTimeISO` read the clock once and answer it in the zone they are
+given, and `nowTimeZoneId` answers the system's own zone. With no argument,
+or with `""`, the Now functions use that local zone. A zone they are given
+that is not one, such as `"Nowhere/Zone"`, is a panic whose message starts
+`RangeError:`, as it is in a `ZonedDateTime` string:
+
+<!-- allow-panics: calls `std/temporal.ts` code that keeps panic sites no proof removes yet -->
+<!-- nish:ok --allow-panics -->
+```ts
+import { nowPlainDateISO, nowTimeZoneId, nowZonedDateTimeISO } from "nish/temporal";
+
+export const main = (): number => {
+  console.log(nowTimeZoneId()); // America/New_York, say
+  console.log(nowZonedDateTimeISO().toString()); // the time here, with its offset and zone
+  console.log(nowPlainDateISO("Asia/Tokyo").toString()); // today's date in Tokyo
+  return 0;
+};
+```
+
+The local zone is the zone `TZ` names, as `America/New_York` or
+`:America/New_York`. When `TZ` is unset, or is not a zone name that loads, it
+is the zone the `/etc/localtime` link points at, read from its path after
+`/zoneinfo/`; when that does not load either, it is `UTC`. A path, an offset
+such as `+05:30` or a POSIX rule with its rule part, such as
+`EST5EDT,M3.2.0,M11.1.0`, in `TZ` is skipped, so finding the local zone never
+fails. A bare `EST5EDT` is a zone name, and is used where the system has that
+zone file. Reading it needs the `env` and
+`fs.read` capabilities, and the Now functions also need `clock`.
+
+## What the compiler refuses
+
+The global is the part of `Temporal` that `nish/temporal` implements. A call
+outside it does not compile, and the error names the spelling that does:
+
+- **A property bag where a value goes, or an options argument to `from`**,
+  as in `Temporal.PlainDate.from({ year: 2024, month: 2, day: 29 })` or
+  `d.add({ days: 1 })`. Write the string form,
+  `new Temporal.PlainDate(2024, 2, 29)` or `Temporal.Duration.from("P1D")`.
+- **A string where Temporal would parse one**, as in `d.add("P1D")`. Write
+  `d.add(Temporal.Duration.from("P1D"))`.
+- **A member the global does not have**, such as `Temporal.ZonedDateTime`
+  (import `ZonedDateTime` from `nish/temporal`) or
+  `Temporal.Now.plainDateISO()` (import `nowPlainDateISO` from `nish/temporal`).
+- **`new Temporal.Instant(...)`**, which takes a `bigint`. Use
+  `Temporal.Instant.from` or `Temporal.Instant.fromEpochMilliseconds`.
+
+<!-- nish:err NL2830 -->
+```ts
+export const main = (): number => {
+  const d = Temporal.PlainDate.from("2024-02-29");
+  console.log(d.add("P1D").toString()); // refused: pass a `Temporal.Duration`
+  return 0;
+};
+```
+
 
 ## What it does not do yet
 
 These parts of `Temporal` are not in this module yet:
 
-- **Time zones.** There is no `ZonedDateTime`, and no zone but UTC. An
-  `Instant` writes itself in UTC, and an offset in a string is applied to it,
-  but a bracketed zone such as `[Europe/Paris]` is read and then ignored.
-- **The global `Temporal`.** You import the classes and functions; you cannot
-  write `Temporal.PlainDate.from(...)`.
-- **Option bags.** `until` with `{ largestUnit: "year" }`, `round`, `total`
-  and `with` are missing. Each method uses Temporal's defaults.
+- **Time zones on the global and on `wasm32`.** `ZonedDateTime` is imported
+  from `nish/temporal` only, and does not build for `wasm32`. An `Instant`
+  writes itself in UTC, and a bracketed zone in an `Instant` string is read
+  and then ignored, as Temporal does. `Temporal.Now.zonedDateTimeISO` and
+  the other zoned `Temporal.Now` members are missing from the global: import
+  `nowZonedDateTimeISO` and its siblings from `nish/temporal`.
+- **Some options.** `ZonedDateTime` has no `with` and takes no
+  `disambiguation`, and a `Duration`'s `round` and `total` take no
+  `relativeTo`, so they cannot work in years, months or weeks.
+- **Zone aliases in `until` and `since`.** Two `ZonedDateTime`s compare
+  their zones by name, so `US/Eastern` and `America/New_York`, which
+  Temporal treats as one zone, count as two: a `largestUnit` of a day or
+  more panics as it does for different zones.
+- **The least `i32` as a `with` field.** That value marks a field left out,
+  so it reads as absent: `with({ year: -2147483648, month: 1 })` keeps the
+  year, and `with({ year: -2147483648 })` alone panics with a `TypeError`
+  (name at least one field to change). Temporal raises a `RangeError` for
+  that year, and constrains `{ hour: -2147483648 }` on a `PlainTime` to
+  `00:00`.
 - **Other calendars.** Only `iso8601` is read: a `[u-ca=japanese]` annotation
   is refused by `plainDateFrom` and `plainDateTimeFrom`. `instantFrom` and
   `plainTimeFrom` ignore it, as Temporal does, because neither type holds a
   calendar.
-- **`PlainYearMonth`, `PlainMonthDay` and `toLocaleString`.**
+- **`PlainYearMonth` and `PlainMonthDay` on the global.** Import them from
+  `nish/temporal`.
+- **Formatting for a locale.** `toLocaleString()` answers what `toString()`
+  does on every type, which ECMA-262 allows an engine without locale data.
+  Node's formats for the locale, so its line differs.
 - **`epochNanoseconds`,** which is a `bigint` in JavaScript. An `Instant` has
   `epochMilliseconds`.
 - **The constructors** of the `Plain*` types and `Duration` match Temporal's.
-  `new Instant(seconds, nanoseconds)` is this module's own, so build an
-  instant with `instantFrom` or `instantFromEpochMilliseconds` in a program
-  meant to run under Node too.
+  `new Instant(seconds, nanoseconds)` is `nish/temporal`'s own, so the global
+  refuses `new Temporal.Instant`.
 - **The least `i64` as `microseconds` or `nanoseconds`.** `new Duration`
   refuses it with a `RangeError`, because its negation does not fit in an
   `i64`, so `negated()` and `abs()` could not answer it. Temporal takes it, as

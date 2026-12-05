@@ -1,7 +1,7 @@
 %struct.nish_array = type { i64, i64, i8* }
 
-declare extern_weak void @nish_panic_overflow(i32 noundef) #1
-declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #2
+declare extern_weak void @nish_panic_overflow(i32 noundef) #2
+declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #3
 
 define noundef i32 @sumTo(i32 noundef %n) #0 {
 entry:
@@ -43,7 +43,7 @@ ovf.fail:
   unreachable
 }
 
-define noundef i32 @pairs(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %xs) #0 {
+define noundef i32 @pairs(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %xs) #1 {
 entry:
   %count.addr = alloca i32, align 4
   %i.addr = alloca i32, align 4
@@ -91,31 +91,22 @@ land.end:
 
 if.then:
   %24 = load i32, i32* %count.addr, align 4
-  %25 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %24, i32 1)
-  %26 = extractvalue { i32, i1 } %25, 0
-  %27 = extractvalue { i32, i1 } %25, 1
-  br i1 %27, label %ovf.fail, label %ovf.ok
-
-ovf.ok:
-  store i32 %26, i32* %count.addr, align 4
+  %25 = add nsw i32 %24, 1
+  store i32 %25, i32* %count.addr, align 4
   br label %if.end
 
 if.end:
   br label %for.inc
 
 for.inc:
-  %28 = load i32, i32* %i.addr, align 4
-  %29 = add nsw i32 %28, 1
-  store i32 %29, i32* %i.addr, align 4
+  %26 = load i32, i32* %i.addr, align 4
+  %27 = add nsw i32 %26, 1
+  store i32 %27, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
-  %30 = load i32, i32* %count.addr, align 4
-  ret i32 %30
-
-ovf.fail:
-  call void @nish_panic_overflow(i32 0)
-  unreachable
+  %28 = load i32, i32* %count.addr, align 4
+  ret i32 %28
 }
 
 define noundef i32 @test() #0 {
@@ -156,8 +147,9 @@ ovf.fail:
 }
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }
-attributes #1 = { nounwind noreturn cold "probe-stack"="inline-asm" }
-attributes #2 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
+attributes #1 = { nounwind readonly "probe-stack"="inline-asm" }
+attributes #2 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #3 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!15, !16, !17, !18, !19}
 !0 = !{!"nish array"}

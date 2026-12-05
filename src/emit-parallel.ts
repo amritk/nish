@@ -39,7 +39,7 @@ import { isScalarArgument } from "./escape"
 import { checkedFieldElement } from "./emit-arrays"
 import { loadField, structFieldPointer, structInfoOf } from "./emit-classes"
 import { internalErrorFor } from "./ice"
-import { IRFunction, IRParam, paramValue } from "./ir"
+import { IRBlock, IRFunction, IRParam, paramValue } from "./ir"
 import { loadLocal } from "./emit-ops"
 import { isArenaCall, unwrapParens } from "./emit-util"
 import { Node } from "./nodes"
@@ -64,7 +64,8 @@ import {
   TemplateInfo,
   elementStride,
 } from "./program"
-import { T_STRING } from "./types"
+import { packResultObject, unpackReturnedResult } from "./emit-result"
+import { ABI_HOST, ABI_PRIVATE, RESULT_ARMS, RESULT_WIDE_ARMS, T_STRING } from "./types"
 
 /**
  * The grain the region in `caller` is divided at: for a map, the one its body
@@ -373,6 +374,74 @@ const taskEntryOf = (emitter: Emitter, task: FunctionSig): FunctionSig => {
   return body
 }
 
+/** A task payload's operands, in payload order, and their LLVM types. */
+class TaskOperands {
+  types: string[]
+  values: string[]
+
+  constructor(types: string[], values: string[]) {
+    this.types = types
+    this.values = values
+  }
+}
+
+/**
+ * The spawn instance's operands as `entry` takes them. The instance and its
+ * `runTask` lower a `Result` in their own ABI, which need not be `entry`'s: an
+ * exported `entry` under `--emit-header` takes a pointer where the instance
+ * passes arms. `<spawn>$run` calls `entry` with what the payload holds, so a
+ * `Result` the two ABIs lower differently is converted here, on the thread
+ * that spawns, into an object of the caller's arena when `entry` wants a
+ * pointer: the scope joins before that arena is rewound. Operands `entry` is
+ * not given (a destination and its index) stay as they are.
+ */
+const entryOperands = (
+  emitter: Emitter,
+  body: FunctionSig,
+  types: string[],
+  values: string[],
+  written: i32
+): TaskOperands => {
+  const table = emitter.table
+  const abi = body.resultAbi(table)
+  const args = written > 0 ? 1 : 0
+  const outTypes: string[] = []
+  const outValues: string[] = []
+  let j = 0
+  while (j < types.length && j < values.length) {
+    let param = -1
+    if (j < args) {
+      param = j
+    } else if (j >= written) {
+      param = args + j - written
+    }
+    const nish = param >= 0 && param < body.paramTypes.length ? body.paramTypes[param] : -1
+    const from = types[j]
+    const value = values[j]
+    if (nish < 0 || !table.isResult(nish) || from === emitter.llvmAbi(nish, abi)) {
+      outTypes.push(from)
+      outValues.push(value)
+    } else {
+      const object =
+        from === emitter.llvm(nish)
+          ? value
+          : unpackReturnedResult(
+              emitter,
+              nish,
+              value,
+              false,
+              from === RESULT_ARMS || from === RESULT_WIDE_ARMS ? ABI_PRIVATE : ABI_HOST
+            )
+      outTypes.push(emitter.llvmAbi(nish, abi))
+      outValues.push(
+        table.passesResultByValue(nish, abi) ? packResultObject(emitter, nish, object, abi) : object
+      )
+    }
+    j = j + 1
+  }
+  return new TaskOperands(outTypes, outValues)
+}
+
 /**
  * The task in place of `runTask(arg, dst, at)`, `runWith(arg)` or
  * `runThunk()`, whose lowered operands are `types` and `values` (the task
@@ -403,8 +472,11 @@ export const emitSpawnTask = (
   const body = taskEntryOf(emitter, task)
   const store: FunctionSig | null = stores ? storeOf(emitter, task) : null
   const result = emitter.llvm(body.returnType)
+  // WP29 P3 counts senders on the argument as the instance received it.
+  const arg = written > 0 ? values[0] : ""
+  const lowered = entryOperands(emitter, body, types, values, written)
   const fields: string[] = []
-  for (const type of types) {
+  for (const type of lowered.types) {
     fields.push(type)
   }
   if (store !== null) {
@@ -414,16 +486,15 @@ export const emitSpawnTask = (
   const fn = emitter.fn
   const slot = fn.emitAlloca("task.payload", payloadType, emitter.opts.optimizeAttributes ? 8 : 0)
   let i = 0
-  while (i < types.length && i < values.length) {
+  while (i < lowered.types.length && i < lowered.values.length) {
     // Read before the call below, which ends the length facts.
-    const type = types[i]
-    const value = values[i]
+    const type = lowered.types[i]
+    const value = lowered.values[i]
     const at = fn.emitValue(`getelementptr inbounds ${payloadType}, ${payloadType}* ${slot}, i32 0, i32 ${i}`)
     fn.emit(`store ${type} ${value}, ${type}* ${at}${slotAlign(type)}`)
     i = i + 1
   }
   // WP29 P3: every channel the task may send on stays open until it returns.
-  const arg = written > 0 ? values[0] : ""
   countSenders(emitter, fn, caller, arg, 1)
   const raw = fn.emitValue(`bitcast ${payloadType}* ${slot} to i8*`)
   const scope = fn.emitValue(`bitcast ${emitter.llvm(caller.paramTypes[0])} %this to i8*`)
@@ -433,7 +504,7 @@ export const emitSpawnTask = (
   fn.emit(
     `call void ${emitter.useRuntime("nish_scope_spawn")}(i8* ${scope}, void (i8*)* @${run}, void (i8*)* @${finish}, i8* ${raw}, i64 ${size})`
   )
-  const inputs = new TaskInputs(payloadType, types, written > 0 ? 1 : 0, written)
+  const inputs = new TaskInputs(payloadType, lowered.types, written > 0 ? 1 : 0, written)
   emitter.module.addFunction(taskRun(emitter, run, caller, body, inputs, result, store !== null))
   emitter.module.addFunction(taskFinish(emitter, finish, store, payloadType, types, result, body.returnType))
 }
@@ -835,6 +906,7 @@ export const openScope = (emitter: Emitter, decl: Node): void => {
   emitter.openScopeArenas.push(arena)
   emitter.openScopeLocks.push(lock)
   emitter.openScopeHandles.push(handle)
+  emitter.openScopeNullable.push(handle !== null && emitter.table.stripNull(local.type) !== local.type)
   const none: string[] = []
   emitter.openScopeSeals.push(arena || lock || handle !== null ? none : scopeSeals(emitter, decl))
 }
@@ -870,31 +942,73 @@ const emitDropped = (emitter: Emitter, call: string, result: string): void => {
 }
 
 /**
- * WP53 H1.2: close the pointer the handle `object` owns, exactly as its
- * `[Symbol.dispose]` does: one call of the close it names on the field, behind
- * a `null` test only when the dispose writes one (§4b shape 2) and the field
- * may be `null`. Shape 1 passes the field as it is, `null` included. The
- * field is read here rather than when the `using` opened, because a dispose
- * reads it when it runs.
+ * WP53 H1.2, WP89 S5a: close what the handle `object` owns, exactly as the
+ * disposes of its class and of the handle classes its fields hold do: its
+ * owned fields in the reverse of their declaration, a native one by one call
+ * of the close its dispose names, behind a test for "none" only when the
+ * dispose writes one (§4b shape 2), and a handle-class one by its own closes,
+ * behind a `null` test when the field may hold none. `nullable` is whether
+ * `object` itself may be `null`. Each field is read here rather than when the
+ * `using` opened, because a dispose reads it when it runs.
  */
-const closeHandle = (emitter: Emitter, info: StructInfo, object: string): void => {
-  const close = info.handleClose
-  if (close === null) {
-    process.exit(internalErrorFor(`emitter: handle class \`${info.name}\` has no close`, emitter.opts.json))
+const closeHandle = (emitter: Emitter, info: StructInfo, object: string, nullable: boolean): void => {
+  let done: IRBlock | null = null
+  if (nullable) {
+    const open = emitter.fn.newBlock("handle.open")
+    const after = emitter.fn.newBlock("handle.none")
+    const isNull = emitter.fn.emitValue(`icmp eq ${emitter.llvm(info.type)} ${object}, null`)
+    emitter.fn.emit(`br i1 ${isNull}, label %${after.label}, label %${open.label}`)
+    emitter.fn.placeBlock(open)
+    done = after
   }
-  const field = lockWord(emitter, info, info.handleField)
-  const pointer = loadField(emitter, info, object, field)
-  const param = emitter.llvmAbi(close.paramTypes[0], false)
-  const result = emitter.llvmAbi(close.returnType, false)
-  const call = `call ${result} @${close.name}(${param} ${pointer})`
-  if (!info.handleTested) {
+  for (let i = info.owned.length - 1; i >= 0; i--) {
+    const owned = info.owned[i]
+    const field = lockWord(emitter, info, owned.name)
+    const value = loadField(emitter, info, object, field)
+    const child = owned.child
+    const close = owned.close
+    if (child !== null) {
+      closeHandle(emitter, child, value, owned.tested)
+    } else if (close === null) {
+      process.exit(
+        internalErrorFor(
+          `emitter: handle class \`${info.name}\` has no close for \`${owned.name}\``,
+          emitter.opts.json
+        )
+      )
+    } else {
+      closeNative(emitter, close, field.type, value, owned.tested)
+    }
+  }
+  if (done !== null) {
+    emitter.fn.emit(`br label %${done.label}`)
+    emitter.fn.placeBlock(done)
+  }
+}
+
+/** One call of a native field's close on `value`, behind a test for its "none" (`null`, or a `HostHandle`'s `0`) when `tested`. */
+const closeNative = (
+  emitter: Emitter,
+  close: FunctionSig,
+  type: i32,
+  value: string,
+  tested: boolean
+): void => {
+  const abi = close.resultAbi(emitter.table)
+  const param = emitter.llvmAbi(close.paramTypes[0], abi)
+  const result = emitter.llvmAbi(close.returnType, abi)
+  const call = `call ${result} @${close.name}(${param} ${value})`
+  if (!tested) {
     emitDropped(emitter, call, result)
     return
   }
   const open = emitter.fn.newBlock("handle.close")
   const done = emitter.fn.newBlock("handle.closed")
-  const isNull = emitter.fn.emitValue(`icmp eq ${emitter.llvm(field.type)} ${pointer}, null`)
-  emitter.fn.emit(`br i1 ${isNull}, label %${done.label}, label %${open.label}`)
+  // A pointer's none is `null`, a `HostHandle`'s, an `i32`, is `0`.
+  const llvm = emitter.llvm(type)
+  const none = llvm.endsWith("*") || llvm === "ptr" ? "null" : "0"
+  const isNone = emitter.fn.emitValue(`icmp eq ${llvm} ${value}, ${none}`)
+  emitter.fn.emit(`br i1 ${isNone}, label %${done.label}, label %${open.label}`)
   emitter.fn.placeBlock(open)
   emitDropped(emitter, call, result)
   emitter.fn.emit(`br label %${done.label}`)
@@ -905,7 +1019,7 @@ const closeHandle = (emitter: Emitter, info: StructInfo, object: string): void =
 const closeScope = (emitter: Emitter, i: i32): void => {
   const handle = emitter.openScopeHandles[i]
   if (handle !== null) {
-    closeHandle(emitter, handle, emitter.openScopes[i])
+    closeHandle(emitter, handle, emitter.openScopes[i], emitter.openScopeNullable[i])
   } else if (emitter.openScopeLocks[i]) {
     emitter.fn.emit(`store atomic i32 0, i32* ${emitter.openScopes[i]} release, align 4`)
   } else if (emitter.openScopeArenas[i]) {
@@ -962,6 +1076,7 @@ export const closeBlockScopes = (emitter: Emitter, count: i32): void => {
     emitter.openScopeArenas.pop()
     emitter.openScopeLocks.pop()
     emitter.openScopeHandles.pop()
+    emitter.openScopeNullable.pop()
     emitter.openScopeSeals.pop()
   }
 }

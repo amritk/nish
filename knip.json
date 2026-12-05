@@ -6,6 +6,8 @@
     "src/break-*.ts",
     "std/*.ts",
     "tests/nish/*.ts",
+    "tests/gfx/*.ts",
+    "tests/downstream-report/*.ts",
     "test/spec/*.ts",
     "tests/self/*.ts",
     "tests/fuzz/targets/*.ts",
@@ -15,6 +17,7 @@
     "bin/*.js",
     "web/*.mjs",
     "examples/**/*.{ts,mjs}",
+    "examples/gfx/demos/web/coi-sw.js",
     "docs/*.mjs",
     "docs/site/*.js",
     "docs/cookbook/**/*.ts",
@@ -39,7 +42,8 @@
     "tests/module-storage/**",
     "tests/page/**",
     "tests/panic/**",
-    "docs/site/break/**"
+    "docs/site/break/**",
+    "docs/site/demos/**"
   ],
   "ignoreDependencies": ["cookbook-pkg", "elysia", "hono", "playwright"],
   "ignoreBinaries": ["clang", "ld.lld", "llc", "llvm-as", "llvm-dwarfdump", "llvm-link", "llvm-nm", "openssl", "opt", "size", "nish", "unshare", "wrk", "taskset", "strace", "h2load", "script", "gdb", "lldb", "fish", "ffmpeg", "prlimit"],

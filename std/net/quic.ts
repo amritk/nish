@@ -7,13 +7,14 @@
  * Sans-IO, like the rest of `nish/net`.
  *
  *     import { QuicConnection, QuicServerConfig } from "nish/net/quic";
- *     import { tlsSignEcdsaP256 } from "nish/net/tls";
+ *     import { TlsKeySigner } from "nish/net/tls";
  *
+ *     const signer = new TlsKeySigner(config.signatureScheme);  // config: QuicServerConfig; P-256 or RSA-PSS
  *     const conn = new QuicConnection(config, entropy);   // entropy: QUIC_CONN_ENTROPY_SIZE random bytes
  *     conn.receiveWindow(buf, off, len, now);              // every datagram the client sends; now in ms
  *     const input: u8[] | null = conn.signatureInput();
  *     if (input !== null) {
- *       const signature: u8[] | null = tlsSignEcdsaP256(key, input);   // key: Secret<u8[]>
+ *       const signature: u8[] | null = signer.sign(key, input);   // key: Secret<u8[]>, the leaf's own key
  *       if (signature !== null) { conn.sign(signature); }
  *     }
  *     let n: i32 = conn.takeDatagramInto(out, 0, now);     // out: at least QUIC_CONN_DATAGRAM_SIZE bytes
@@ -361,6 +362,7 @@ import {
 } from "nish/net/tls"
 import { TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256 } from "nish/net/tls/schedule"
 import { Secret, expose, exposeWith, secret, wipe } from "nish:secret"
+import { wrappingAdd } from "nish:unsafe"
 
 // ---- Sizes ----------------------------------------------------------------------
 
@@ -680,20 +682,38 @@ export interface QuicServerConfig {
 }
 
 /**
- * Panics, with the pair in the message, unless `config`'s worker fields are
- * both unset (`workerIndex` -1 and `workerCount` 0) or name a worker of a
- * steered group (0 <= k < N <= 255). `QuicListener` calls it when it is built,
- * before it reads a datagram, so an `Http3Server` panics through its listener.
+ * Why `config`'s worker fields are not a pair a server can run under, or ""
+ * when they are both unset (`workerIndex` -1 and `workerCount` 0) or name a
+ * worker of a steered group (0 <= k < N <= 255). A caller that ran it and
+ * left on a fault has made `quicWorkerCheck`'s check (the fault contract,
+ * `src/fault-contract.ts`).
+ *
+ * @param config The configuration whose `workerIndex` and `workerCount` are read.
+ * @returns "" for a valid pair, else the message naming it.
+ */
+export const quicWorkerFault = (config: QuicServerConfig): string => {
+  const k: i32 = config.workerIndex
+  const n: i32 = config.workerCount
+  if ((k === -1 && n === 0) || (k >= 0 && k < n && n <= QUIC_WORKER_MAX)) {
+    return ""
+  }
+  return `nish/net/quic: workerIndex ${k} and workerCount ${n}, not 0 <= k < n <= ${QUIC_WORKER_MAX}`
+}
+
+/**
+ * Panics, with the pair in the message, when `quicWorkerFault` finds one.
+ * `QuicListener` calls it when it is built, before it reads a datagram, so
+ * an `Http3Server` panics through its listener; a caller that ran
+ * `quicWorkerFault` on the same configuration and left on a fault has
+ * proved it cannot.
  *
  * @param config The configuration whose `workerIndex` and `workerCount` are checked.
  */
 export const quicWorkerCheck = (config: QuicServerConfig): void => {
-  const k: i32 = config.workerIndex
-  const n: i32 = config.workerCount
-  if ((k === -1 && n === 0) || (k >= 0 && k < n && n <= QUIC_WORKER_MAX)) {
-    return
+  const fault: string = quicWorkerFault(config)
+  if (fault.length > 0) {
+    panic(fault)
   }
-  panic(`nish/net/quic: workerIndex ${k} and workerCount ${n}, not 0 <= k < n <= ${QUIC_WORKER_MAX}`)
 }
 
 /**
@@ -875,9 +895,9 @@ class QuicConnReassembly {
     for (let s: i32 = start; s < capacity && s - start < n; s += 1) {
       this.mark(s, false)
     }
-    // Exact: `delivered` only moves past bytes that arrived, below 2^62 + the ring, and `n` is at
-    // most the ring's size, so the sum is far below 2^63 and the u64 add cannot wrap.
-    this.delivered = toI64(toU64(this.delivered) + toU64(n))
+    // `delivered` only moves past bytes that arrived, below 2^62 + the ring, and `n` is at most the
+    // ring's size, so the sum is far below 2^63 and `quicConnSum` never holds it at the cap.
+    this.delivered = quicConnSum(this.delivered, toI64(n))
   }
 }
 
@@ -1290,8 +1310,8 @@ class QuicConnSpace {
       // Never taken: a CRYPTO offset is a varint.
       return
     }
-    // Exact: `offset` is a varint, below 2^62, and `length` an `i32`, so the u64 sum cannot wrap.
-    const end: i64 = toI64(toU64(offset) + toU64(length))
+    // `offset` is a varint, below 2^62, and `length` an `i32`, so the sum is exact.
+    const end: i64 = quicConnSum(offset, toI64(length))
     if (this.cryptoResendLow < 0) {
       this.cryptoResendLow = offset
       this.cryptoResendHigh = end
@@ -1422,6 +1442,8 @@ export const quicStatelessResetToken = (key: u8[], cid: u8[]): u8[] => {
  * @param length The ID's length in bytes, at most 20: the caller's to keep, as nothing checks it.
  * @param out Where the 16-byte token goes; bytes that would fall past its end are not written.
  * @param outAt Where in `out` the token starts.
+ * @returns `true` once the token is written; `false`, writing nothing, when
+ *   `cid[at .. at + length)` lies outside `cid`.
  */
 export const quicConnResetTokenInto = (
   mac: HmacSha256Scratch,
@@ -1431,12 +1453,17 @@ export const quicConnResetTokenInto = (
   length: i32,
   out: u8[],
   outAt: i32
-): void => {
+): boolean => {
   using _scope = arena()
   const tag: u8[] = new Array<u8>(32)
-  mac.begin(key, QUIC_CONN_FROM, toI32(key.length))
-  mac.update(cid, at, length)
-  mac.finishInto(tag, QUIC_CONN_FROM)
+  if (
+    !mac.begin(key, QUIC_CONN_FROM, toI32(key.length)) ||
+    !mac.update(cid, at, length) ||
+    !mac.finishInto(tag, QUIC_CONN_FROM)
+  ) {
+    mac.wipe()
+    return false
+  }
   for (let k: i32 = 0; k < QUIC_RESET_TOKEN_SIZE && k < toI32(tag.length); k += 1) {
     const i: i32 = quicConnAt(outAt, k, toI32(out.length))
     if (i < 0 || i >= toI32(out.length)) {
@@ -1446,6 +1473,7 @@ export const quicConnResetTokenInto = (
   }
   secureZero(tag)
   mac.wipe()
+  return true
 }
 
 /** `base + k` when it indexes an array of `length` elements, else -1; the sum is taken in `i64`, so it cannot overflow. */
@@ -1455,36 +1483,33 @@ const quicConnAt = (base: i32, k: i32, length: i32): i32 => {
 }
 
 /**
- * A new array of `count` zero bytes: none for a count of 0 or less. A count
- * that fits a `u16` is sized at once; a larger one is pushed byte by byte,
- * so no `i32` length is computed for `new Array`.
+ * A new array of `count` zero bytes: none for a count of 0 or less, or for
+ * one past an `i32`, which no array can hold. One allocation, its length
+ * proven by the guards.
  */
 const quicConnBytes = (count: i64): u8[] => {
-  if (count <= 0) {
+  if (count <= 0 || count > 2147483647) {
     return []
   }
-  if (count <= 65535) {
-    return new Array<u8>(toU16(count))
+  const n: i32 = toI32(count)
+  if (n <= 0) {
+    return []
   }
-  const out: u8[] = []
-  while (toI64(out.length) < count) {
-    out.push(toU8(0))
-  }
-  return out
+  return new Array<u8>(n)
 }
 
 /**
  * `a + b`, stopping at the largest or smallest `i64` instead of wrapping. Its
  * callers add a span to a time in milliseconds or a datagram's size to a byte
  * count, which are never near either end, so the sum is exact on every path a
- * connection takes. The add is done in `u64`, where it wraps to the same bits
- * as an exact two's-complement sum, and a wrap shows as a sign the operands
- * did not have.
+ * connection takes. The add is a `wrappingAdd` because the wrap is how an
+ * overflow is seen, as a sign the operands did not have; the answer is then
+ * the cap, never the wrapped value.
  */
 const quicConnSum = (a: i64, b: i64): i64 => {
-  const sum: i64 = toI64(toU64(a) + toU64(b))
+  const sum: i64 = wrappingAdd(a, b)
   if (a >= 0 && b >= 0 && sum < 0) {
-    return toI64((toU64(1) << toU64(63)) - toU64(1))
+    return toI64(-1) >>> toI64(1)
   }
   if (a < 0 && b < 0 && sum >= 0) {
     return toI64(toU64(1) << toU64(63))
@@ -1511,11 +1536,14 @@ const quicConnRingAt = (index: i64, entries: i32): i32 => {
 
 /**
  * `received * 3 - sent`, what the anti-amplification limit (RFC 9000 §8.1)
- * leaves a path. Byte counts are never near the ends of `i64`, so the
- * arithmetic, done in `u64` where it wraps to the bits of the exact result,
- * is exact.
+ * leaves a path, each step held at the ends of `i64` by `quicConnSum`. Byte
+ * counts are never near those ends, so the answer is exact on every path a
+ * connection takes; a `sent` below 0, which no count holds, subtracts nothing.
  */
-const quicConnThrice = (received: i64, sent: i64): i64 => toI64(toU64(received) * toU64(3) - toU64(sent))
+const quicConnThrice = (received: i64, sent: i64): i64 => {
+  const tripled: i64 = quicConnSum(quicConnSum(received, received), received)
+  return sent > 0 ? quicConnSum(tripled, 0 - sent) : tripled
+}
 
 /** Puts `from[at .. at + length)` in `to`, emptied first, in the room `to` already has. */
 const quicConnRefill = (to: u8[], from: u8[], at: i32, length: i32): void => {
@@ -1589,8 +1617,14 @@ const quicWorkerMark = (config: QuicServerConfig, cid: u8[]): void => {
   }
 }
 
-/** Whether the configuration's limits are ones this module can honour. */
-const quicConnConfigFits = (config: QuicServerConfig): boolean => {
+/**
+ * Whether the configuration's limits are ones this module can honour: a
+ * `QuicConnection` made under one it cannot closes with INTERNAL_ERROR before
+ * it reads anything, and gets no stream or datagram buffers.
+ * @param config The server configuration a connection would be made under.
+ * @returns Whether a `QuicConnection` under `config` can run.
+ */
+export const quicConnConfigFits = (config: QuicServerConfig): boolean => {
   const data: i64 = config.maxStreamData
   const bidi: i64 = config.maxStreamsBidi
   const uni: i64 = config.maxStreamsUni
@@ -3743,12 +3777,11 @@ export class QuicConnection {
     }
     let matched: boolean = false
     for (let m: i32 = 0; m < this.challengeCount; m += 1) {
-      // At most `challengesDrawn` challenges are kept, so the index, taken
-      // in `u64` where it is exact, is never negative.
-      const base: i32 = quicConnRingAt(
-        toI64(toU64(this.challengesDrawn) - toU64(1) - toU64(m)),
-        QUIC_CONN_CHALLENGES
-      )
+      // At most `challengesDrawn` challenges are kept, so the index is never
+      // negative; were it, `quicConnRingAt` answers -1 and the slot is skipped.
+      const drawn: i64 = this.challengesDrawn
+      const last: i64 = drawn >= 1 ? drawn - 1 : -1
+      const base: i32 = quicConnRingAt(last >= 0 ? last - toI64(m) : -1, QUIC_CONN_CHALLENGES)
       if (base < 0) {
         continue
       }
@@ -3936,6 +3969,8 @@ export class QuicConnection {
       counter[k] = toU8(toI32((sequence >> (toI64(7 - k) * 8)) & 255))
     }
     const tag: u8[] = new Array<u8>(32)
+    // Every window is a whole array (the seed, the 8-byte counter, the
+    // 32-byte tag), so none of the three answers `false`.
     mac.begin(this.cidSeed, QUIC_CONN_FROM, toI32(this.cidSeed.length))
     mac.update(counter, QUIC_CONN_FROM, toI32(counter.length))
     mac.finishInto(tag, QUIC_CONN_FROM)
@@ -4490,9 +4525,11 @@ export class QuicConnection {
       using _scope = arena()
       n = this.buildProbe(out, at, size)
     }
-    // Both are byte counts far from the ends of `i64`, so the `u64`
-    // difference is exact.
-    this.probeBudget = toI64(toU64(this.probeBudget) - toU64(n))
+    // Both are byte counts far from the ends of `i64`, so the difference is
+    // exact; a negative `n`, no bytes built, spends nothing.
+    if (n > 0) {
+      this.probeBudget = quicConnSum(this.probeBudget, toI64(0 - n))
+    }
     return n
   }
 
@@ -5037,9 +5074,8 @@ export class QuicConnection {
    */
   private beforeDatagram(): void {
     const limit: i64 = this.confidentialityLimit
-    // The limit is a positive count far from the ends of `i64`, so the
-    // `u64` difference is exact.
-    if (this.sealedUnderKey >= toI64(toU64(limit) - toU64(limit / 4))) {
+    // The limit is a positive count, so three quarters of it is a proven difference.
+    if (limit >= 0 && this.sealedUnderKey >= limit - limit / 4) {
       this.updateKeys()
     }
     const pn: i64 = this.application.nextPn
@@ -5248,11 +5284,11 @@ export class QuicConnection {
     if (low >= 0) {
       const high: i64 = space.cryptoResendHigh
       // A resend range is never empty while it is kept, so this is never taken.
-      if (high < low) {
+      if (high < low || high < 0) {
         return at
       }
-      // `high` is at least `low`, so the `u64` difference is exact.
-      const want: i32 = toI32(toI64(toU64(high) - toU64(low)))
+      // `high` is at least `low`, which is 0 or more, so the difference is exact.
+      const want: i32 = toI32(high - low)
       const left: i32 = toI32(toI64(end) - toI64(at) - toI64(quicCryptoOverhead(low, want)))
       const n: i32 = left < want ? left : want
       if (n <= 0) {

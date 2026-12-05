@@ -1,5 +1,5 @@
 // The `try*` twins answer a broken contract with an `Err` carrying the message
-// the panicking method panics with, and leave the request answerable.
+// the answer method gives `whyRefused()`, and leave the request answerable.
 import { Taken } from "../net_handler_overlong/taken"
 
 export const main = (): i32 => {

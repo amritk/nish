@@ -1,1 +1,3 @@
 a token read from a window past its buffer
+the whole token: ok
+one byte past it: 1 malformed token

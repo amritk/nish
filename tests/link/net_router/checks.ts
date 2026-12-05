@@ -55,7 +55,7 @@ const answer = (router: Router, method: string, target: string): string => {
     return `${route}`;
   }
   const parts: string[] = [`${route}`];
-  for (let k: i32 = 0; k < router.paramCount(route); k++) {
+  for (let k: i32 = 0; k < router.tryParamCount(route); k++) {
     parts.push(`[${textOf(t, params[2 * k], params[2 * k + 1])}]`);
   }
   return parts.join(" ");
@@ -213,7 +213,7 @@ export const routerChecks = (): i32 => {
   const deepMethod: u8[] = httpFieldBytes("GET");
   const deepRoute: i32 = deep.match(deepMethod, toI32(0), toI32(3), deepTarget, toI32(0), toI32(deepTarget.length), deepParams);
   t.eqI32("a nine-segment route matches", deepRoute, toI32(0));
-  t.eqI32("and has four pairs", deep.paramCount(deepRoute), toI32(4));
+  t.eqI32("and has four pairs", deep.tryParamCount(deepRoute), toI32(4));
   t.eqStr(
     "each at its offsets into the target, the slot past them untouched",
     listOf(deepParams),

@@ -152,8 +152,8 @@ build/relay --port 4433 --secret "$(openssl rand -hex 32)" --cert-out /run/relay
   client (`net_webtransport/peer.ts`'s, by import), a Nish UDP game server and
   the relay — for a session's life and every refusal with its close code, on a
   clock the test drives.
-- `tests/link/net_relay_bad_*` and `net_relay_*_window`: each cap and window
-  that panics, one program each.
+- `tests/link/net_relay_bad_*`: each cap that panics, one program each;
+  `net_relay_*_window`: each window outside its buffer, answered with a code.
 - [`tests/link/net_relay_soak`](../../tests/link/net_relay_soak): N9's
   acceptance, 2,000 sessions past a warm-up of 500 in `npm test`, and
   `soak 100000` for the full run. Both hold the arena to exactly 0 bytes of

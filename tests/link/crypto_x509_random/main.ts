@@ -56,10 +56,28 @@ const serialOf = (der: u8[] | null): u8[] | null => {
   return cert === null ? null : cert.serial
 }
 
+/** A drawn key; this program runs where the source works, so a failure is a bug here. */
+const drawnKey = (): Secret<u8[]> => {
+  const key: Secret<u8[]> | null = x509DrawP256Key()
+  if (key === null) {
+    panic("x509DrawP256Key: the source failed")
+  }
+  return key
+}
+
+/** A drawn serial, as `drawnKey` is a drawn key. */
+const drawnSerial = (): u8[] => {
+  const serial: u8[] | null = x509DrawSerial()
+  if (serial === null) {
+    panic("x509DrawSerial: the source failed")
+  }
+  return serial
+}
+
 const keySuite = (): i32 => {
   const t = new Suite("x509-random keys")
-  const a: Secret<u8[]> = x509DrawP256Key()
-  const b: Secret<u8[]> = x509DrawP256Key()
+  const a: Secret<u8[]> = drawnKey()
+  const b: Secret<u8[]> = drawnKey()
   const pubA: u8[] | null = p256PublicKey(a)
   const pubB: u8[] | null = p256PublicKey(b)
   wipe(a)
@@ -72,14 +90,14 @@ const keySuite = (): i32 => {
 
 const serialSuite = (): i32 => {
   const t = new Suite("x509-random serials")
-  const first: u8[] = x509DrawSerial()
+  const first: u8[] = drawnSerial()
   let shaped: boolean = drawnShape(first)
   let distinct: boolean = true
   // 64 draws: the low six bits of the first octet are random, so a clamp that
   // forced them would show here, and two equal draws of 158 bits would not.
   let low: i32 = 0
   for (let i: i32 = 0; i < 64; i++) {
-    const next: u8[] = x509DrawSerial()
+    const next: u8[] = drawnSerial()
     shaped = shaped && drawnShape(next)
     distinct = distinct && !sameBytes(first, next)
     low = low | (toI32(next[0]) & 0x3f)
@@ -92,7 +110,7 @@ const serialSuite = (): i32 => {
 
 const mintSuite = (): i32 => {
   const t = new Suite("x509-random mint")
-  const priv: Secret<u8[]> = x509DrawP256Key()
+  const priv: Secret<u8[]> = drawnKey()
   const pub: u8[] | null = p256PublicKey(priv)
   const one: u8[] | null = x509MintSelfSignedDrawn(priv, "localhost", NOT_BEFORE, 14)
   const two: u8[] | null = x509MintSelfSignedDrawn(priv, "localhost", NOT_BEFORE, 14)
@@ -106,7 +124,7 @@ const mintSuite = (): i32 => {
   t.ok("15 days answers null, as x509MintSelfSigned does", late === null)
   t.ok("an empty common name answers null", nameless === null)
 
-  const other: Secret<u8[]> = x509DrawP256Key()
+  const other: Secret<u8[]> = drawnKey()
   const otherPub: u8[] | null = p256PublicKey(other)
   const third: u8[] | null = x509MintSelfSignedDrawn(other, "localhost", NOT_BEFORE, 14)
   wipe(other)

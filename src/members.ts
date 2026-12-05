@@ -9,6 +9,14 @@
 // checker and its method checker agree about what it owns — is a thing to
 // keep in mind rather than something the shape enforces.
 
+import {
+  isTemporalClassName,
+  TEMPORAL_GLOBAL,
+  temporalDotted,
+  temporalMethodMessage,
+  temporalNewInstantMessage,
+  temporalOutsideMessage,
+} from "./temporal-global"
 import { checkOverloadCall } from "./overloads"
 import {
   ARRAY_LEVEL,
@@ -31,6 +39,7 @@ import {
 import { checkBuiltinArity, checkNamespaceProperty, dateRefusal } from "./builtins"
 import { checkResultMethod, checkResultProperty } from "./result"
 import { CheckContext } from "./context"
+import { errorTagMessage } from "./failure"
 import { Edit } from "./diagnostics"
 import { internalErrorFor } from "./ice"
 import { isOptionalChain, unwrapParens } from "./emit-util"
@@ -43,6 +52,19 @@ import {
   refuseParameterMember,
 } from "./generics"
 import { assignInto, checkExpression, linkedParent, templateFix } from "./expressions"
+import {
+  checkNewError,
+  checkWrapCall,
+  ERROR_OBJECT,
+  errorKind,
+  errorLiteralMessage,
+  isNewError,
+  isNewFailure,
+  isWrapCall,
+  checkFailureQuery,
+  isFailureQuery,
+  newFailureMessage,
+} from "./failure"
 import { recordUpdateFusion } from "./fusion"
 import { FLAG_OPTIONAL, isGatheredRest, Node, NodeKind } from "./nodes"
 import { fitArguments } from "./declarations"
@@ -405,6 +427,12 @@ export const checkMethodCall = (ctx: CheckContext, expr: Node, scope: Scope): i3
     ctx.errorAtProperty(access, unionMemberMessage(ctx, receiverExpr, receiver, access.text))
     return T_ERROR
   }
+  if (isWrapCall(ctx, expr, receiver)) {
+    return checkWrapCall(ctx, expr, scope) // WP67: `e.wrap(code, message)`
+  }
+  if (isFailureQuery(ctx, expr, receiver)) {
+    return checkFailureQuery(ctx, expr, receiver, scope) // WP67 S2: `e.hasCode(code)`
+  }
   if (receiver === T_STRING) {
     return checkStringMethod(ctx, expr, access, args, scope)
   }
@@ -492,6 +520,9 @@ export const checkMethodCall = (ctx: CheckContext, expr: Node, scope: Scope): i3
       access,
       `Unknown method \`${access.text}\` on ${kind} \`${ctx.table.typeName(info.type)}\`${hint}`
     )
+    return T_ERROR
+  }
+  if (refuseTemporalBag(ctx, info, method, access.text, args)) {
     return T_ERROR
   }
   checkMethodArguments(
@@ -663,14 +694,109 @@ const checkMethodArguments = (
 const opaqueMemberMessage = (name: string, member: string): string =>
   `\`${name}\` is an opaque \`declare class\`, so it has no member \`${member}\`: C keeps its fields, and only a \`declare function\` can read or change them`
 
+/**
+ * WP64 S2: a method of a class the global `Temporal` binds, given what
+ * Node's Temporal takes and the subset does not: an options bag past the
+ * arguments it has (`t.toString({ smallestUnit: "minute" })`), or a property bag
+ * or a string where it takes a `Temporal.Duration` (`d.add({ days: 1 })`,
+ * `d.add("P1D")`). Refused with
+ * the spelling the subset has, before the argument check says something vaguer.
+ * The test is the class, not the spelling that reached it: once a program
+ * uses the global, a value of the same class from a plain
+ * `import { PlainDate } from "nish/temporal"` gets this message too, and
+ * only a program that never names the global keeps the plain arity error.
+ */
+const refuseTemporalBag = (
+  ctx: CheckContext,
+  info: StructInfo,
+  method: FunctionSig,
+  name: string,
+  args: Node
+): boolean => {
+  const bound = ctx.program.struct(`${TEMPORAL_GLOBAL}.${ctx.table.typeName(info.type)}`)
+  if (bound === null || bound !== info) {
+    return false
+  }
+  const params = method.paramTypes.length - 1
+  let i = 0
+  while (i < args.children.length) {
+    const arg = args.children[i]
+    let what = ""
+    if (i >= params) {
+      what = "an extra argument"
+    } else if (arg.kind === NodeKind.Object && !isOptionsBag(ctx, method.paramTypes[i + 1])) {
+      what = "an object"
+    } else if (arg.kind === NodeKind.String && method.paramTypes[i + 1] !== T_STRING) {
+      what = "a string"
+    }
+    if (what !== "") {
+      ctx.error(arg, temporalMethodMessage(name, what))
+      return true
+    }
+    i = i + 1
+  }
+  return false
+}
+
+/**
+ * WP64 S4: whether a Temporal method's parameter is an options bag, a class
+ * of `?` fields with defaults (`DifferenceOptions`) that an object literal
+ * fills, rather than a class such as `Temporal.Duration` that a property bag
+ * stands in for.
+ */
+const isOptionsBag = (ctx: CheckContext, param: i32): boolean => {
+  const info = ctx.program.structByType(ctx.table.stripNull(param))
+  if (info === null || info.fields.length === 0) {
+    return false
+  }
+  for (const field of info.fields) {
+    if (!field.optional) {
+      return false
+    }
+  }
+  return true
+}
+
+/**
+ * WP64 S2: the class `new Temporal.PlainDate(...)` names, under the dotted
+ * spelling `importTemporal` bound it as; "" when the callee is not a member
+ * chain of the global `Temporal`, and "-" when it is one this version refuses,
+ * which has been reported.
+ */
+const temporalClassOf = (ctx: CheckContext, expr: Node, scope: Scope): string => {
+  const dotted = temporalDotted(expr.children[0])
+  if (dotted === "" || scope.lookup(TEMPORAL_GLOBAL) !== null) {
+    return ""
+  }
+  if (dotted === "Temporal.Instant") {
+    ctx.error(expr, temporalNewInstantMessage())
+    return "-"
+  }
+  if (!isTemporalClassName(dotted) || ctx.program.struct(dotted) === null) {
+    ctx.error(expr.children[0], temporalOutsideMessage(dotted))
+    return "-"
+  }
+  return dotted
+}
+
 /** `new C(...)`, `new Array<T>(n)`, `new Int32Array(n)`. */
 export const checkNew = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
   const callee = expr.children[0]
-  if (callee.kind !== NodeKind.Ident) {
+  const temporal = callee.kind === NodeKind.Member ? temporalClassOf(ctx, expr, scope) : ""
+  if (callee.kind !== NodeKind.Ident && temporal === "") {
     return ctx.errorType(callee, "`new` requires a class name")
   }
-  const name = callee.text
+  if (temporal === "-") {
+    return T_ERROR
+  }
+  const name = temporal !== "" ? temporal : callee.text
   const args = expr.children[2]
+  if (isNewError(ctx, expr)) {
+    return checkNewError(ctx, expr, scope) // WP67
+  }
+  if (isNewFailure(ctx, expr, scope)) {
+    return ctx.errorType(callee, newFailureMessage())
+  }
   const arrayType = checkNewArray(ctx, expr, name, scope)
   if (arrayType !== -1) {
     return arrayType
@@ -1064,6 +1190,11 @@ export const checkObjectLiteral = (ctx: CheckContext, expr: Node, scope: Scope, 
       `\`declare class ${info.name}\` is built with \`new ${info.name}()\`, which zero-fills it: an object literal cannot lay out a C struct`
     )
   }
+  // WP67: an error is built by its constructor, `new Error` or a `Failure`
+  // factory; under Node a literal would be no `Error` at all.
+  if (errorKind(ctx, target) === ERROR_OBJECT) {
+    return ctx.errorType(expr, errorLiteralMessage(ctx.table.typeName(target)))
+  }
   // Native lowering would give a literal the class's layout and its methods,
   // but under Node it is a plain object and a call on it throws (#656). The
   // `nish/threads` classes keep their own refusal, NL2515, from the scope pass.
@@ -1137,7 +1268,10 @@ export const checkObjectLiteral = (ctx: CheckContext, expr: Node, scope: Scope, 
     return target
   }
   for (const field of info.fields) {
-    if (!namedIn(seen, field.name) && !namedIn(spread, field.name)) {
+    // A class's `f?: T = lit` may be left out: the literal stores the
+    // default (`emitObjectLiteral`). Every other field is set, as TypeScript
+    // has it.
+    if (!field.optional && !namedIn(seen, field.name) && !namedIn(spread, field.name)) {
       ctx.error(
         expr,
         `Object literal for \`${ctx.table.typeName(info.type)}\` is missing field \`${field.name}\``
@@ -1236,6 +1370,13 @@ export const checkMemberAssignment = (ctx: CheckContext, expr: Node, scope: Scop
     return ctx.errorType(
       target,
       `Cannot assign to \`${ctx.textOf(target)}\`: a fixed-length array inside a \`declare class\` is written element by element (\`${ctx.textOf(target)}[i] = ...\`)`
+    )
+  }
+  if (field.errorClass !== null) {
+    const init = field.initializer
+    return ctx.errorType(
+      target,
+      errorTagMessage(ctx.table.typeName(info.type), init !== null ? init.text : "")
     )
   }
   if (field.readonly && !assignableReadonly(ctx, info, target, receiverExpr, expr.text)) {

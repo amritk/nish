@@ -57,7 +57,7 @@ the Homebrew LLVM is needed for the `wasm`, `wasm-host` and `wasi` profiles (`wa
 `wasm-opt` (binaryen: `apt-get install binaryen`, `brew install binaryen`) is
 optional. When it is on `PATH`, `scripts/build.sh --profile wasm-host` runs
 `wasm-opt -Oz --strip-target-features` on the module, and the build line says
-whether it ran: `add.wasm` goes from 102 bytes to 74. Without it the module
+whether it ran: `add.wasm` goes from 122 bytes to 106. Without it the module
 is complete and works the same. clang 18 also runs a `wasm-opt` it finds,
 after any optimising wasm link, and keeps a `target_features` section for it
 that build.sh's pass then drops. `NISH_WASM_OPT=0` links with neither pass,
@@ -438,7 +438,8 @@ they were made in, `runtime-host.c` holds the wall clock, entropy, file times
 and signals, `runtime-net.c` the sockets of `nish:net`, `runtime-simd.c` and
 `runtime-aes.c` the vector text search and AES-GCM, `runtime-sha256.c` the
 SHA-256 block kernel `nish/crypto/sha256` hands its blocks to on a CPU with the
-SHA instructions (`NISH_SHA256=soft` keeps the portable path),
+SHA instructions, or with AVX2 and BMI2 (`NISH_SHA256=soft` keeps the portable
+path),
 `runtime-chacha20.c` the ChaCha20 keystream `nish/crypto/chacha20poly1305`
 hands a message of 256 bytes or more to on a CPU with AVX2 or NEON
 (`NISH_CHACHA20=soft` keeps the portable path), `runtime-term.c` the stdin

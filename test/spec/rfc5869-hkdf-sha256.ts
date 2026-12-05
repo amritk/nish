@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 1d21b1bdec42072845db0f3ba3c9e6d2b09a2d03ab5121d13e5b69ca4ed656ce
+// vector-contract-sha256: 405119496e849d1bc431f488df4ae50a46c2423d145ca307ddf0d610f636b307
 
 import { Suite } from "nish/testing";
 import { hkdfExpandSha256, hkdfExpandSha256Secret, hkdfExpandSha384, hkdfExpandSha384Secret, hkdfExtractSha256, hkdfExtractSha256Secret, hkdfExtractSha384, hkdfExtractSha384Secret, hkdfSha256Secret, hkdfSha384Secret } from "nish/crypto/hkdf";
@@ -36,21 +36,24 @@ const hexOrNull = (bytes: u8[] | null): string => {
 
 /** The bytes a lowercase hex string spells. */
 const unhex = (hex: string): u8[] => {
-  const n: i32 = toI32(hex.length) >> 1;
-  const out: u8[] = new Array<u8>(n);
-  for (let i: i32 = 0; i < n; i += 1) {
-    out[i] = toU8(nibble(hex.charCodeAt(2 * i)) * 16 + nibble(hex.charCodeAt(2 * i + 1)));
+  const out: u8[] = [];
+  const n: i32 = toI32(hex.length);
+  for (let i: i32 = 0; i < n - 1; i += 2) {
+    out.push(toU8((nibble(hex.charCodeAt(i)) << 4) | nibble(hex.charCodeAt(i + 1))));
   }
   return out;
 };
 
-/** One hex digit's value. */
+/** One lowercase hex digit's value (0 for any other character). */
 const nibble = (c: number): i32 => {
   const v: i32 = toI32(c);
-  if (v >= 97) {
+  if (v >= 97 && v <= 102) {
     return v - 87;
   }
-  return v - 48;
+  if (v >= 48 && v <= 57) {
+    return v - 48;
+  }
+  return 0;
 };
 
 /** Equal contents, or both null. */
@@ -58,12 +61,13 @@ const bytesEq = (a: u8[] | null, b: u8[] | null): boolean => {
   if (a === null || b === null) {
     return a === null && b === null;
   }
-  const n: i32 = toI32(a.length);
-  if (n !== toI32(b.length)) {
+  const x: u8[] = a;
+  const y: u8[] = b;
+  if (x.length !== y.length) {
     return false;
   }
-  for (let i: i32 = 0; i < n; i += 1) {
-    if (a[i] !== b[i]) {
+  for (let i: i32 = 0; i < toI32(x.length); i += 1) {
+    if (i < y.length && x[i] !== y[i]) {
       return false;
     }
   }
@@ -102,7 +106,9 @@ const sliceBytes = (b: u8[], from: i32, to: i32): u8[] => {
   }
   const out: u8[] = [];
   for (let i: i32 = lo; i < hi; i += 1) {
-    out.push(b[i]);
+    if (i >= 0 && i < b.length) {
+      out.push(b[i]);
+    }
   }
   return out;
 };
@@ -379,9 +385,11 @@ const clause_P_EXTRACT_IS_HMAC = (t: Suite): boolean => {
     "8d33c65629e1953e8776573877",
     "ac8512b86737922d464960337c03fbf43a9e96e09068cafe94f4df37045587e5ea2d0498571d36d88feb73a47c9c2deb180ff26f53d857665f0e6336e6a26b5b97d631923f32f8763332aa9b9582f301fb229654cd9d7cdf64d88918a824e300cb229909f693d6433f87fff73b0feadf256705d10de19ed190bc7043dc9523130bf887c11354a0",
   ];
-  for (let i: i32 = 0; i < 33; i += 1) {
-    const v_salt: u8[] = unhex(table_salt[i]);
-    const v_ikm: u8[] = unhex(table_ikm[i]);
+  for (let i: i32 = 0; i < 33 && i < table_salt.length && i < table_ikm.length; i += 1) {
+    const r_salt: string = table_salt[i];
+    const r_ikm: string = table_ikm[i];
+    const v_salt: u8[] = unhex(r_salt);
+    const v_ikm: u8[] = unhex(r_ikm);
     const holds: boolean = bytesEq(hkdfExtractSha256(v_salt, v_ikm), hmacSha256(v_salt, v_ikm));
     if (!holds) {
       return t.fail("[P-EXTRACT-IS-HMAC] HKDF-Extract is HMAC-SHA-256 keyed by the salt (R-EXTRACT)", `sample ${i + 1} of 33 (len(salt) = ${toI32(v_salt.length)}, len(ikm) = ${toI32(v_ikm.length)}): the assertion is false`);
@@ -428,8 +436,9 @@ const clause_P_EMPTY_SALT = (t: Suite): boolean => {
     "6a6f4527f103110eb6a20dddf8320c8c4cbb9d59133aa8d1b3f9b8a6a4c55d3bdca311da1e682e454fb46fceb18f6aa19a2bf59c5fb13690ba96ced42d940c40d1ac0d875975a6b84e122deea4967748331ef634f52d372b963f1d704ec5ee3d0dce8cea0824f159708e629b886856d9b0c2fe57ec8e7a1a9cf0563cfeeb50a3aaf4d46ccb0fab6f5eaaae2a7a5a",
     "b7f1ae290f905279c0cf9b651978afbc071025d6da1fc28a10afd8cf4c9bb4b442074685763adbf84f0b54f3f45f290cdb3dfba7f6a51a4312092bcc23eece55738282346533383c551cf946372f5b4a9939f750f9fa6a7c91a879f29659110db29e280a982d82336ad4b2ef543d573c7dd37acc3d5f3800ead021e1f205cdf625e1b29558f29a",
   ];
-  for (let i: i32 = 0; i < 29; i += 1) {
-    const v_ikm: u8[] = unhex(table_ikm[i]);
+  for (let i: i32 = 0; i < 29 && i < table_ikm.length; i += 1) {
+    const r_ikm: string = table_ikm[i];
+    const v_ikm: u8[] = unhex(r_ikm);
     const holds: boolean = bytesEq(hkdfExtractSha256(unhex(""), v_ikm), hmacSha256(fillBytes(0, 32), v_ikm));
     if (!holds) {
       return t.fail("[P-EMPTY-SALT] an absent salt is HashLen zero octets (R-SALT)", `sample ${i + 1} of 29 (len(ikm) = ${toI32(v_ikm.length)}): the assertion is false`);
@@ -515,9 +524,11 @@ const clause_P_PRK_LEN = (t: Suite): boolean => {
     "33a7",
     "e5bacb28eadb43d975",
   ];
-  for (let i: i32 = 0; i < 33; i += 1) {
-    const v_salt: u8[] = unhex(table_salt[i]);
-    const v_ikm: u8[] = unhex(table_ikm[i]);
+  for (let i: i32 = 0; i < 33 && i < table_salt.length && i < table_ikm.length; i += 1) {
+    const r_salt: string = table_salt[i];
+    const r_ikm: string = table_ikm[i];
+    const v_salt: u8[] = unhex(r_salt);
+    const v_ikm: u8[] = unhex(r_ikm);
     const holds: boolean = (toI32(hkdfExtractSha256(v_salt, v_ikm).length) === 32);
     if (!holds) {
       return t.fail("[P-PRK-LEN] the PRK is HashLen octets (R-PRK-LEN)", `sample ${i + 1} of 33 (len(salt) = ${toI32(v_salt.length)}, len(ikm) = ${toI32(v_ikm.length)}): the assertion is false`);
@@ -621,10 +632,13 @@ const clause_P_EXPAND_LENGTH = (t: Suite): boolean => {
     "65511d",
   ];
   const table_n: i32[] = [2, 8159, 8160, 8161, 16, 8296, 3669, 6599, 846, 15, 1, 1092, 0, 1, 8299, 8300, 3642, 8284, 4, 2047, 8294, 8295, 2564, 14, 5772, 1230, 7652, 2482, 3444, 3, 12, 4389, 9, 15, 4523, 8290, 6613, 11, 25, 8200];
-  for (let i: i32 = 0; i < 40; i += 1) {
-    const v_prk: u8[] = unhex(table_prk[i]);
-    const v_info: u8[] = unhex(table_info[i]);
-    const v_n: i32 = table_n[i];
+  for (let i: i32 = 0; i < 40 && i < table_prk.length && i < table_info.length && i < table_n.length; i += 1) {
+    const r_prk: string = table_prk[i];
+    const r_info: string = table_info[i];
+    const r_n: i32 = table_n[i];
+    const v_prk: u8[] = unhex(r_prk);
+    const v_info: u8[] = unhex(r_info);
+    const v_n: i32 = r_n;
     const u: Unwrap = new Unwrap();
     const holds: boolean = ((!(v_n <= wrappingMul(255, 32)) || (!isNullBytes(hkdfExpandSha256(v_prk, v_info, v_n)) && (toI32(u.get(hkdfExpandSha256(v_prk, v_info, v_n)).length) === v_n))) && (!(v_n > wrappingMul(255, 32)) || isNullBytes(hkdfExpandSha256(v_prk, v_info, v_n))));
     if (u.sawNull || !holds) {
@@ -716,9 +730,11 @@ const clause_P_T1_T2 = (t: Suite): boolean => {
     "b4135a19a477d73a36e967a765e8c80c691fa299432ca95501a5b897d62fd8d3437dad5dc400abc7149e5c030c562da40b225bc44d084738b3c1de3fb84b390be26ed5763279b98785c843ec61f66de682edb9ca20553901f30ca02fb37a",
     "e06b76bad4c10845e69e5dff29e98afc067e041757c75d1f289d85f664c790c0b8e46a02ac5ead45ce0eea96758827357348b4eeceafa5c4648f8d4b46b7daca797226",
   ];
-  for (let i: i32 = 0; i < 33; i += 1) {
-    const v_prk: u8[] = unhex(table_prk[i]);
-    const v_info: u8[] = unhex(table_info[i]);
+  for (let i: i32 = 0; i < 33 && i < table_prk.length && i < table_info.length; i += 1) {
+    const r_prk: string = table_prk[i];
+    const r_info: string = table_info[i];
+    const v_prk: u8[] = unhex(r_prk);
+    const v_info: u8[] = unhex(r_info);
     const u: Unwrap = new Unwrap();
     const holds: boolean = (bytesEq(sliceBytes(u.get(hkdfExpandSha256(v_prk, v_info, 64)), 0, 32), hmacSha256(v_prk, concatBytes(v_info, unhex("01")))) && bytesEq(sliceBytes(u.get(hkdfExpandSha256(v_prk, v_info, 64)), 32, 64), hmacSha256(v_prk, concatBytes(concatBytes(hmacSha256(v_prk, concatBytes(v_info, unhex("01"))), v_info), unhex("02")))));
     if (u.sawNull || !holds) {
@@ -831,11 +847,15 @@ const clause_P_PREFIX = (t: Suite): boolean => {
   ];
   const table_n: i32[] = [0, 0, 0, 36, 0, 109, 63, 10, 0, 238, 0, 0, 1, 299, 300, 0, 1, 15, 287, 158, 0, 145, 0, 6, 11, 168, 285, 0, 16, 295, 5, 15, 290, 1, 76, 285, 139, 74, 68, 136, 7, 141, 12];
   const table_m: i32[] = [0, 1, 0, 292, 0, 297, 220, 35, 0, 299, 0, 53, 12, 299, 300, 0, 1, 299, 300, 261, 292, 175, 298, 242, 222, 290, 299, 238, 22, 300, 69, 293, 293, 165, 287, 299, 300, 258, 250, 299, 297, 203, 289];
-  for (let i: i32 = 0; i < 43; i += 1) {
-    const v_prk: u8[] = unhex(table_prk[i]);
-    const v_info: u8[] = unhex(table_info[i]);
-    const v_n: i32 = table_n[i];
-    const v_m: i32 = table_m[i];
+  for (let i: i32 = 0; i < 43 && i < table_prk.length && i < table_info.length && i < table_n.length && i < table_m.length; i += 1) {
+    const r_prk: string = table_prk[i];
+    const r_info: string = table_info[i];
+    const r_n: i32 = table_n[i];
+    const r_m: i32 = table_m[i];
+    const v_prk: u8[] = unhex(r_prk);
+    const v_info: u8[] = unhex(r_info);
+    const v_n: i32 = r_n;
+    const v_m: i32 = r_m;
     const u: Unwrap = new Unwrap();
     const holds: boolean = bytesEq(sliceBytes(u.get(hkdfExpandSha256(v_prk, v_info, v_m)), 0, v_n), u.get(hkdfExpandSha256(v_prk, v_info, v_n)));
     if (u.sawNull || !holds) {
@@ -926,9 +946,11 @@ const clause_P_EXTRACT_IS_HMAC_384 = (t: Suite): boolean => {
     "9614ffff7056c4782385e725bf63bb0cf9b663b64b454036000aa3917c1e887925a3ba6a18c9ee622930863a9c3a",
     "4c7a4dc04db0868bb9d36e37",
   ];
-  for (let i: i32 = 0; i < 33; i += 1) {
-    const v_salt: u8[] = unhex(table_salt[i]);
-    const v_ikm: u8[] = unhex(table_ikm[i]);
+  for (let i: i32 = 0; i < 33 && i < table_salt.length && i < table_ikm.length; i += 1) {
+    const r_salt: string = table_salt[i];
+    const r_ikm: string = table_ikm[i];
+    const v_salt: u8[] = unhex(r_salt);
+    const v_ikm: u8[] = unhex(r_ikm);
     const holds: boolean = bytesEq(hkdfExtractSha384(v_salt, v_ikm), hmacSha384(v_salt, v_ikm));
     if (!holds) {
       return t.fail("[P-EXTRACT-IS-HMAC-384] HKDF-Extract over SHA-384 is HMAC-SHA-384 keyed by the salt (R-EXTRACT)", `sample ${i + 1} of 33 (len(salt) = ${toI32(v_salt.length)}, len(ikm) = ${toI32(v_ikm.length)}): the assertion is false`);
@@ -975,8 +997,9 @@ const clause_P_EMPTY_SALT_384 = (t: Suite): boolean => {
     "5cc0daf26380d4183b3e0ff88737af240948860fd22a54ac623987fc5e62a42b9be9155eacfb806968c63e5b832998f31cd05e71a305f99a20f480375453cfe73a64ad4bd4ce91448bcde8c76bcc96ed336ccfea75ceafa76c1e4f0dd5f7bd1f9ec966a8c18956e4ed5f95af5e2c3a327f14dbea945e4efc44859c30ae12a7de0e88",
     "18eb19c5f2bdd5c79148f24547006a2fdf453f0433412722eaec0b0525d209164540b50dbfabdd5ab155f18aa201a1b1ce68c28c7faff328c56335677b1ac0edac0b53e15c27ee509b5ea12732b2f9f8c301a8ce1959039ba4f03b9d1d060c7df50d89a5252502d19f34256733466afd9868ee7c6d355ad99a33cd79212e84edfa01083b6a0b78",
   ];
-  for (let i: i32 = 0; i < 29; i += 1) {
-    const v_ikm: u8[] = unhex(table_ikm[i]);
+  for (let i: i32 = 0; i < 29 && i < table_ikm.length; i += 1) {
+    const r_ikm: string = table_ikm[i];
+    const v_ikm: u8[] = unhex(r_ikm);
     const holds: boolean = bytesEq(hkdfExtractSha384(unhex(""), v_ikm), hmacSha384(fillBytes(0, 48), v_ikm));
     if (!holds) {
       return t.fail("[P-EMPTY-SALT-384] an absent salt is HashLen zero octets, 48 for SHA-384 (R-SALT)", `sample ${i + 1} of 29 (len(ikm) = ${toI32(v_ikm.length)}): the assertion is false`);
@@ -1063,9 +1086,11 @@ const clause_P_T1_T2_384 = (t: Suite): boolean => {
     "4897eb1eb165ea7840c4df0d6315f0",
     "fe73c7000c44373c604eb68e5424fc0b4b921e9793ac580ea40f261845c803dda89e386ea02bdad79a782632020583627ce2a94960dc861484bbf555294eeb98e8c65680ca1f7a39fd964eb5a565b7f5d651b4b484f4355094ea09aa272936",
   ];
-  for (let i: i32 = 0; i < 33; i += 1) {
-    const v_prk: u8[] = unhex(table_prk[i]);
-    const v_info: u8[] = unhex(table_info[i]);
+  for (let i: i32 = 0; i < 33 && i < table_prk.length && i < table_info.length; i += 1) {
+    const r_prk: string = table_prk[i];
+    const r_info: string = table_info[i];
+    const v_prk: u8[] = unhex(r_prk);
+    const v_info: u8[] = unhex(r_info);
     const u: Unwrap = new Unwrap();
     const holds: boolean = (bytesEq(sliceBytes(u.get(hkdfExpandSha384(v_prk, v_info, 96)), 0, 48), hmacSha384(v_prk, concatBytes(v_info, unhex("01")))) && bytesEq(sliceBytes(u.get(hkdfExpandSha384(v_prk, v_info, 96)), 48, 96), hmacSha384(v_prk, concatBytes(concatBytes(hmacSha384(v_prk, concatBytes(v_info, unhex("01"))), v_info), unhex("02")))));
     if (u.sawNull || !holds) {
@@ -1174,10 +1199,13 @@ const clause_P_EXPAND_LENGTH_384 = (t: Suite): boolean => {
     "8c7da681a289fd80457d8e766d72efd4872d1e7d3e5ecd1cc43699267a3fd4d3ff06273f",
   ];
   const table_n: i32[] = [10077, 12239, 12240, 12241, 5614, 14, 8700, 7865, 4208, 9, 9340, 973, 0, 1, 12399, 12400, 8, 683, 13, 6308, 12385, 0, 7, 8612, 10896, 7139, 12397, 12390, 0, 7, 9532, 12385, 3619, 4, 12394, 676, 11614, 12386, 1455, 9808];
-  for (let i: i32 = 0; i < 40; i += 1) {
-    const v_prk: u8[] = unhex(table_prk[i]);
-    const v_info: u8[] = unhex(table_info[i]);
-    const v_n: i32 = table_n[i];
+  for (let i: i32 = 0; i < 40 && i < table_prk.length && i < table_info.length && i < table_n.length; i += 1) {
+    const r_prk: string = table_prk[i];
+    const r_info: string = table_info[i];
+    const r_n: i32 = table_n[i];
+    const v_prk: u8[] = unhex(r_prk);
+    const v_info: u8[] = unhex(r_info);
+    const v_n: i32 = r_n;
     const u: Unwrap = new Unwrap();
     const holds: boolean = ((!(v_n <= wrappingMul(255, 48)) || (!isNullBytes(hkdfExpandSha384(v_prk, v_info, v_n)) && (toI32(u.get(hkdfExpandSha384(v_prk, v_info, v_n)).length) === v_n))) && (!(v_n > wrappingMul(255, 48)) || isNullBytes(hkdfExpandSha384(v_prk, v_info, v_n))));
     if (u.sawNull || !holds) {
@@ -1268,9 +1296,11 @@ const clause_P_SECRET_EXTRACT = (t: Suite): boolean => {
     "38c517f62416b1abb65067",
     "183e487b87428fa459244d743a4d8103e5159c9f037e2089eff6e1ef0a3a3a3525d737fcb9d393eaa3bf004d577b48c7607deb5faf8cbb23ffc1af5410bfa948711ac813db3b6fe9d1898db6a99ee1be8581c315c96efb6546a62fef23318cd9e7eaa33264f31523fb23b1463fad67423c209c3c6aec497b0d995b3390a402bfc222e53c579f4f",
   ];
-  for (let i: i32 = 0; i < 33; i += 1) {
-    const v_salt: u8[] = unhex(table_salt[i]);
-    const v_ikm: u8[] = unhex(table_ikm[i]);
+  for (let i: i32 = 0; i < 33 && i < table_salt.length && i < table_ikm.length; i += 1) {
+    const r_salt: string = table_salt[i];
+    const r_ikm: string = table_ikm[i];
+    const v_salt: u8[] = unhex(r_salt);
+    const v_ikm: u8[] = unhex(r_ikm);
     const holds: boolean = (bytesEq(plain_hkdfExtractSha256Secret(v_salt, v_ikm), hkdfExtractSha256(v_salt, v_ikm)) && bytesEq(plain_hkdfExtractSha384Secret(v_salt, v_ikm), hkdfExtractSha384(v_salt, v_ikm)));
     if (!holds) {
       return t.fail("[P-SECRET-EXTRACT] hkdfExtractSha256Secret and hkdfExtractSha384Secret, given the IKM as a Secret, give the PRK their plain twins give (R-EXTRACT)", `sample ${i + 1} of 33 (len(salt) = ${toI32(v_salt.length)}, len(ikm) = ${toI32(v_ikm.length)}): the assertion is false`);
@@ -1374,10 +1404,13 @@ const clause_P_SECRET_EXPAND_256 = (t: Suite): boolean => {
     "3d5aca",
   ];
   const table_n: i32[] = [7377, 8159, 8160, 8161, 8285, 8294, 16, 3822, 5315, 15, 8295, 16, 0, 1, 8299, 8300, 8, 7, 9, 9, 8294, 5687, 6354, 6760, 1295, 3, 8297, 9, 11, 2058, 7, 8298, 6979, 2828, 8288, 1, 8290, 930, 8298, 8286];
-  for (let i: i32 = 0; i < 40; i += 1) {
-    const v_prk: u8[] = unhex(table_prk[i]);
-    const v_info: u8[] = unhex(table_info[i]);
-    const v_n: i32 = table_n[i];
+  for (let i: i32 = 0; i < 40 && i < table_prk.length && i < table_info.length && i < table_n.length; i += 1) {
+    const r_prk: string = table_prk[i];
+    const r_info: string = table_info[i];
+    const r_n: i32 = table_n[i];
+    const v_prk: u8[] = unhex(r_prk);
+    const v_info: u8[] = unhex(r_info);
+    const v_n: i32 = r_n;
     const u: Unwrap = new Unwrap();
     const holds: boolean = ((!(v_n <= wrappingMul(255, 32)) || bytesEq(u.get(plain_hkdfExpandSha256Secret(v_prk, v_info, v_n)), u.get(hkdfExpandSha256(v_prk, v_info, v_n)))) && (!(v_n > wrappingMul(255, 32)) || isNullBytes(plain_hkdfExpandSha256Secret(v_prk, v_info, v_n))));
     if (u.sawNull || !holds) {
@@ -1486,10 +1519,13 @@ const clause_P_SECRET_EXPAND_384 = (t: Suite): boolean => {
     "f309923e4fe62530",
   ];
   const table_n: i32[] = [12398, 12239, 12240, 12241, 10461, 2, 12393, 9, 648, 267, 7581, 4930, 0, 1, 12399, 12400, 12386, 12386, 8, 1803, 1, 9160, 1, 12391, 6204, 14, 11466, 10634, 5812, 12391, 11803, 12393, 3747, 35, 12387, 7, 7, 9, 6891, 8446];
-  for (let i: i32 = 0; i < 40; i += 1) {
-    const v_prk: u8[] = unhex(table_prk[i]);
-    const v_info: u8[] = unhex(table_info[i]);
-    const v_n: i32 = table_n[i];
+  for (let i: i32 = 0; i < 40 && i < table_prk.length && i < table_info.length && i < table_n.length; i += 1) {
+    const r_prk: string = table_prk[i];
+    const r_info: string = table_info[i];
+    const r_n: i32 = table_n[i];
+    const v_prk: u8[] = unhex(r_prk);
+    const v_info: u8[] = unhex(r_info);
+    const v_n: i32 = r_n;
     const u: Unwrap = new Unwrap();
     const holds: boolean = ((!(v_n <= wrappingMul(255, 48)) || bytesEq(u.get(plain_hkdfExpandSha384Secret(v_prk, v_info, v_n)), u.get(hkdfExpandSha384(v_prk, v_info, v_n)))) && (!(v_n > wrappingMul(255, 48)) || isNullBytes(plain_hkdfExpandSha384Secret(v_prk, v_info, v_n))));
     if (u.sawNull || !holds) {
@@ -1643,11 +1679,15 @@ const clause_P_SECRET_HKDF = (t: Suite): boolean => {
     "d60614e4530d594a3baccac00c8b6ea4e239506d113bd6cda93804a6631f4f9cc6c2af4280430bbc",
   ];
   const table_n: i32[] = [198, 174, 166, 295, 164, 179, 289, 100, 286, 112, 286, 14, 178, 0, 1, 299, 300, 77, 10, 217, 287, 66, 4, 202, 1, 1, 250, 12, 295, 26, 10, 284, 107, 8, 118, 288, 8, 148, 104, 67, 15];
-  for (let i: i32 = 0; i < 41; i += 1) {
-    const v_salt: u8[] = unhex(table_salt[i]);
-    const v_ikm: u8[] = unhex(table_ikm[i]);
-    const v_info: u8[] = unhex(table_info[i]);
-    const v_n: i32 = table_n[i];
+  for (let i: i32 = 0; i < 41 && i < table_salt.length && i < table_ikm.length && i < table_info.length && i < table_n.length; i += 1) {
+    const r_salt: string = table_salt[i];
+    const r_ikm: string = table_ikm[i];
+    const r_info: string = table_info[i];
+    const r_n: i32 = table_n[i];
+    const v_salt: u8[] = unhex(r_salt);
+    const v_ikm: u8[] = unhex(r_ikm);
+    const v_info: u8[] = unhex(r_info);
+    const v_n: i32 = r_n;
     const u: Unwrap = new Unwrap();
     const holds: boolean = (bytesEq(u.get(plain_hkdfSha256Secret(v_salt, v_ikm, v_info, v_n)), u.get(hkdfExpandSha256(hkdfExtractSha256(v_salt, v_ikm), v_info, v_n))) && bytesEq(u.get(plain_hkdfSha384Secret(v_salt, v_ikm, v_info, v_n)), u.get(hkdfExpandSha384(hkdfExtractSha384(v_salt, v_ikm), v_info, v_n))));
     if (u.sawNull || !holds) {
@@ -1685,7 +1725,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_SECRET_EXPAND_384(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_SECRET_HKDF(t) ? "1" : "0"}`;
   const code: i32 = t.done();
-  const nonce: string = toI32(process.argv.length) > 1 ? process.argv[1] : "-";
+  const argv: string[] = process.argv;
+  const nonce: string = 1 < argv.length ? argv[1] : "-";
   console.log(`vector-done ${nonce} ${ran}`);
   return code;
 };

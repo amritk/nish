@@ -344,6 +344,26 @@ export class RuntimeTable {
         EFFECT_WRITE
       )
     )
+    // `Cursor.withRecord`'s lend and give-back (runtime/sqlite/nish-sqlite.c),
+    // each the body of one of `std/sqlite.ts`'s intrinsics. `lend` answers the
+    // thread's one window header, or null on a refusal. Neither panics, but
+    // an overflow record's read is file I/O, so neither is `willreturn`, as
+    // the shm pair is not; the lend holds the connection's mutex until the
+    // give-back.
+    this.add(
+      mayNotReturn(
+        "nishsqlite_cursor_lend",
+        "declare %struct.nish_array* @nishsqlite_cursor_lend(i32 noundef)",
+        EFFECT_WRITE
+      )
+    )
+    this.add(
+      mayNotReturn(
+        "nishsqlite_cursor_give_back",
+        "declare noundef i32 @nishsqlite_cursor_give_back(%struct.nish_array* nonnull)",
+        EFFECT_WRITE
+      )
+    )
     // WP27 S5: `&errno`, this thread's; the caller stores 0 through it before
     // a foreign call and reads it after (`Emitter.zeroErrno`).
     this.add(plain("nish_errno_ptr", "declare nonnull i32* @nish_errno_ptr()", EFFECT_NONE))
@@ -465,6 +485,19 @@ export class RuntimeTable {
         EFFECT_WRITE
       )
     )
+    // `nish/json`'s string writer, in runtime-bytes.c (`src/kernels.ts`): the
+    // text goes into the first array's data from the cursor, read from the
+    // second's window, and nothing of either pointer is kept. Either data is
+    // null while its array is empty, so neither is `nonnull`, and the store
+    // keeps it from looking droppable, as `nish_json_put_f64`'s does.
+    this.add(
+      new RuntimeFunction(
+        "nish_json_put_string",
+        "declare i32 @nish_json_put_string(i8* noundef nocapture writeonly, i32 noundef, i32 noundef, i8* noundef nocapture readonly, i64 noundef, i64 noundef)",
+        attrs2("nounwind", "willreturn"),
+        EFFECT_WRITE
+      )
+    )
     // #943: `Math.floor`, `ceil` and `trunc` on x86-64, beside them in
     // runtime-simd.c (`roundingCallee` in src/emit-builtins.ts). Each answers
     // what the `llvm.*.f64` it stands in for answers, for every operand: the
@@ -561,14 +594,14 @@ export class RuntimeTable {
     )
     exit.noreturn = true
     this.add(exit)
-    // The file calls are not `willreturn`: `nish_read_file` exits on a missing,
-    // unreadable or too long file, the writers on one they cannot open or
-    // write, and every one of them, `nish_read_file_or_null` included, blocks
-    // in `open()` on a FIFO until something opens its other end.
+    // The file calls answer 0 or a positive errno, which the builtin makes its
+    // `Result`, `nish_read_file` its string through the out-pointer. None is
+    // `willreturn`: every one of them, `nish_read_file_or_null` included,
+    // blocks in `open()` on a FIFO until something opens its other end.
     this.add(
       mayNotReturn(
         "nish_read_file",
-        `declare noalias noundef nonnull align 8 i8* @nish_read_file(${STR_NOCAP})`,
+        `declare noundef i32 @nish_read_file(${STR_NOCAP}, i8** noundef nonnull nocapture writeonly)`,
         EFFECT_WRITE
       )
     )
@@ -582,14 +615,14 @@ export class RuntimeTable {
     this.add(
       mayNotReturn(
         "nish_write_file",
-        `declare void @nish_write_file(${STR_NOCAP}, ${STR_NOCAP})`,
+        `declare noundef i32 @nish_write_file(${STR_NOCAP}, ${STR_NOCAP})`,
         EFFECT_WRITE
       )
     )
     this.add(
       mayNotReturn(
         "nish_append_file",
-        `declare void @nish_append_file(${STR_NOCAP}, ${STR_NOCAP})`,
+        `declare noundef i32 @nish_append_file(${STR_NOCAP}, ${STR_NOCAP})`,
         EFFECT_WRITE
       )
     )
@@ -849,12 +882,13 @@ export class RuntimeTable {
     // piece of work would fold into one; and `willreturn`, one `clock_gettime`.
     this.add(plain("nish_date_now", "declare double @nish_date_now()", EFFECT_WRITE))
     // Writes every byte of the array it is handed and keeps nothing of it, so
-    // `nocapture` without `readonly`. Not `willreturn`: `getrandom` blocks
-    // until the kernel's pool is first seeded, and a failure panics.
+    // `nocapture` without `readonly`, and answers 0 or a positive errno, which
+    // the builtin makes its `Result`. Not `willreturn`: `getrandom` blocks
+    // until the kernel's pool is first seeded.
     this.add(
       new RuntimeFunction(
         "nish_random_fill",
-        "declare void @nish_random_fill(%struct.nish_array* noundef nonnull align 8 nocapture)",
+        "declare i32 @nish_random_fill(%struct.nish_array* noundef nonnull align 8 nocapture)",
         attrs1("nounwind"),
         EFFECT_WRITE
       )
@@ -1125,6 +1159,15 @@ export class RuntimeTable {
         EFFECT_WRITE
       )
     )
+    // `pollWaitBatchUs` is the same wait with its window in microseconds.
+    this.add(
+      new RuntimeFunction(
+        "nish_poll_wait_batch_us",
+        `declare noundef i32 @nish_poll_wait_batch_us(i32 noundef, ${NET_BUFFER}, i32 noundef, i32 noundef, i32 noundef)`,
+        attrs1("nounwind"),
+        EFFECT_WRITE
+      )
+    )
     // The Unix-domain calls. Listening, connecting and the pair never wait
     // (the connect is non-blocking, as `tcpConnect`'s is); the accept is
     // `nounwind` alone, as `tcpAccept` is.
@@ -1244,6 +1287,18 @@ export class RuntimeTable {
     )
     panic.noreturn = true
     this.addWrites(WRITES_PANIC, panic)
+    // WP67 S4: `r.expect(message)` on an error with a text or an `Error`:
+    // the message, the error and each cause, written in pieces from the
+    // stack, then `exit(1)`. The text, the head link and `Failure`'s class
+    // tag may each be null.
+    const panicChain = new RuntimeFunction(
+      "nish_panic_chain",
+      `declare void @nish_panic_chain(${STR_NOCAP}, i8* readonly nocapture, i8* readonly nocapture, i8* readonly nocapture)`,
+      attrs3("nounwind", "noreturn", "cold"),
+      EFFECT_WRITE
+    )
+    panicChain.noreturn = true
+    this.addWrites(WRITES_PANIC, panicChain)
     // Bounds-check failure: prints "index out of range: <idx> >= <len>" and exits 1.
     const panicIndex = new RuntimeFunction(
       "nish_panic_index",

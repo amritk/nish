@@ -55,7 +55,7 @@ function resizing(): i64 -> @resizing [exported]
 function inlinePop(): i64 -> @inlinePop [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via pwrite
-  calls: nish_panic nish_panic_index pwrite
+  calls: nish_panic pwrite
   stackSites=1 stackLocals=1
   local +0:9 buf: u8[] (const)
   callee +1:10 pwrite -> @pwrite

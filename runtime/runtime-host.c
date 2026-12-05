@@ -43,9 +43,6 @@ typedef int nish_host_unused;
 
 #include "nish.h"
 
-/* The spelling runtime.c and runtime-os.c use for their cold paths. */
-#define NISH_COLD __attribute__((noreturn, cold, noinline))
-
 /* `Date.now()`: `CLOCK_REALTIME` in whole milliseconds since the epoch, as
    JavaScript answers it — the milliseconds are counted in integers and then
    converted, so the answer is exact until the year 287,396 and a negative
@@ -56,42 +53,37 @@ double nish_date_now(void) {
   return (double)((int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000);
 }
 
-static NISH_COLD void nish_entropy_fail(uint64_t asked) {
-  nish_panic_claim();
-  if (asked > 65536) {
-    dprintf(2, "crypto.getRandomValues: %llu bytes asked for, and one call fills at most 65536\n",
-            (unsigned long long)asked);
-  } else {
-    dprintf(2, "crypto.getRandomValues: the system's entropy source failed\n");
-  }
-  nish_fatal_exit();
-}
-
 /* `crypto.getRandomValues(bytes)`: every byte of `bytes` from the kernel's
-   CSPRNG, or a panic. There is no fallback to a weaker source, because a
-   program handed predictable bytes for a key or a nonce cannot tell. The Web
-   API's limit of 65,536 bytes a call is kept, so a program behaves the same
-   under Node. `getrandom` without flags blocks only until the pool is first
-   initialised at boot and can return short or be interrupted, so it loops;
-   `getentropy` fills at most 256 bytes a call and retries nothing itself. */
-void nish_random_fill(nish_array *bytes) {
+   CSPRNG, answering 0, or a positive errno when it could not: 22 (`EINVAL`)
+   for more than 65,536 bytes, before any byte is written, and the source's own
+   `errno` when it fails, which may leave a prefix written. The builtin makes
+   that the `Err` of its `Result<u8[], i32>`. There is no fallback to a weaker
+   source, because a program handed predictable bytes for a key or a nonce
+   cannot tell: on an error the bytes are not a key and the caller is told so.
+   The Web API's limit of 65,536 bytes a call is kept, so a program behaves
+   the same under Node. `getrandom` without flags blocks only until the pool is
+   first initialised at boot and can return short or be interrupted, so it
+   loops; `getentropy` fills at most 256 bytes a call and retries nothing
+   itself. Nothing here exits. */
+int32_t nish_random_fill(nish_array *bytes) {
   uint64_t n = bytes->len;
   char *p = bytes->data;
-  if (n > 65536) nish_entropy_fail(n);
+  if (n > 65536) return EINVAL;
   while (n > 0) {
 #if defined(__linux__)
     ssize_t got = getrandom(p, n, 0);
     if (got < 0) {
       if (errno == EINTR) continue;
-      nish_entropy_fail(0);
+      return errno > 0 ? errno : EIO;
     }
 #else
     size_t got = n < 256 ? n : 256;
-    if (getentropy(p, got) != 0) nish_entropy_fail(0);
+    if (getentropy(p, got) != 0) return errno > 0 ? errno : EIO;
 #endif
     p += got;
     n -= (uint64_t)got;
   }
+  return 0;
 }
 
 /* `statMtimeSync(path)`: the modification time in milliseconds, with the

@@ -56,7 +56,7 @@ import { emitSliceCheck, emitStringWalk, guardKeep } from "./emit-strings"
 import { NUMBER_MODE_I32 } from "./context"
 import { internalErrorFor } from "./ice"
 import { IRBlock } from "./ir"
-import { BYTES_WALK_COPY, bytesKernelOf, JSON_PUT_F64_KERNEL } from "./kernels"
+import { BYTES_WALK_COPY, bytesKernelOf, JSON_PUT_F64_KERNEL, JSON_PUT_STRING_KERNEL } from "./kernels"
 import { Node, NodeKind, bindsHiddenReceiver } from "./nodes"
 import { simdSuffix, simdTypeLane } from "./nish-modules"
 import {
@@ -1667,6 +1667,122 @@ const emitCArrayAssignment = (emitter: Emitter, expr: Node, elem: i32, slot: str
   return value
 }
 
+/**
+ * A field store's receiver, lowered. When the receiver is an element of an
+ * array that stores its records inline (`ps[i]` of `ps[i].x = v`) and the
+ * store's right side may push to or pop from an array, `base` keeps the array
+ * and `idx` the index, so the store can take the element's address again once
+ * the right side has run (`retakeReceiver`), and `done` is the block the store
+ * joins after it (`finishReceiver`). `dropped` marks the element a `pop()`
+ * took out (`ps.pop().x = v`): its slot is past the length, where a push the
+ * right side makes puts another element or which a move frees, and the store
+ * is not made. `base` is `null` for every other receiver, whose `address` the
+ * right side cannot move.
+ */
+export class StoreReceiver {
+  address: string
+  base: ArrayBase | null
+  idx: string
+  done: IRBlock | null
+  elem: i32
+  dropped: boolean
+
+  constructor(address: string, base: ArrayBase | null, elem: i32, idx: string, dropped: boolean) {
+    this.address = address
+    this.base = base
+    this.elem = elem
+    this.idx = idx
+    this.dropped = dropped
+    this.done = null
+  }
+}
+
+/**
+ * Lower `receiver`, the object of a field store whose right side is `rhs`.
+ * An inline record element is an address inside the array's block, and a
+ * `push` the right side makes can move the block (`nish_array_grow_here`
+ * reallocates it in place, which frees the old one), so such a receiver is
+ * read as its array and index, checked, and kept for `retakeReceiver`
+ * (docs/security/codegen.md, CG-14). Evaluation order is JavaScript's either
+ * way: the array, then the index, then the right side.
+ */
+export const emitStoreReceiver = (emitter: Emitter, receiver: Node, rhs: Node): StoreReceiver => {
+  const e = unwrapParens(receiver)
+  if (
+    e.kind === NodeKind.Index &&
+    inlineStruct(emitter, emitter.typeOf(e)) !== null &&
+    cArrayField(emitter.program, emitter.table, e.children[0]) === null &&
+    mayResize(emitter, rhs)
+  ) {
+    const elem = emitter.typeOf(e)
+    emitter.declareType(ARRAY_TYPE)
+    const base = emitArrayBase(emitter, e.children[0])
+    const idx = emitIndex(emitter, e.children[1])
+    emitBoundsCheck(emitter, base, idx, e)
+    const address = loadElement(emitter, base, elem, idx)
+    // A hoisted header is only hoisted out of a loop nothing in it resizes,
+    // and an inline field's slots never move: only a plain base is kept.
+    if (base.header === null && base.owner === null) {
+      return new StoreReceiver(address, base, elem, idx, false)
+    }
+    return new StoreReceiver(address, null, -1, "", false)
+  }
+  const popped =
+    e.kind === NodeKind.Call &&
+    e.children[0].kind === NodeKind.Member &&
+    e.children[0].text === "pop" &&
+    inlineStruct(emitter, emitter.typeOf(e)) !== null &&
+    mayResize(emitter, rhs)
+  return new StoreReceiver(emitter.emitExpression(receiver), null, -1, "", popped)
+}
+
+/**
+ * The receiver's address once the store's right side has run: the same one,
+ * or, for a kept element, its slot in the block the array holds now. The
+ * store that follows runs only while the index is still below the length the
+ * right side left; one that shortened the array past it took the element out,
+ * and JavaScript's store then lands in an object no array holds, which nothing
+ * can read, so it is skipped rather than written past the length. A whole-slot
+ * store has no object to land in and panics there instead (CG-10). A
+ * `dropped` receiver's store is never made. Every caller ends the store with
+ * `finishReceiver`.
+ */
+export const retakeReceiver = (emitter: Emitter, receiver: StoreReceiver): string => {
+  const fn = emitter.fn
+  if (receiver.dropped) {
+    // The popped element is in no array, so JavaScript's store reaches
+    // nothing the program reads; its slot may hold a pushed element or be
+    // freed. The store block is left with no way in.
+    const unreached = fn.newBlock("retake.dropped")
+    const skip = fn.newBlock("retake.done")
+    fn.emit(`br label %${skip.label}`)
+    fn.placeBlock(unreached)
+    receiver.done = skip
+    return receiver.address
+  }
+  const base = receiver.base
+  if (base === null) {
+    return receiver.address
+  }
+  const inRange = fn.emitValue(`icmp ult i64 ${receiver.idx}, ${baseLength(emitter, base)}`)
+  const storeBlock = fn.newBlock("retake.store")
+  const done = fn.newBlock("retake.done")
+  fn.emit(`br i1 ${inRange}, label %${storeBlock.label}, label %${done.label}`)
+  fn.placeBlock(storeBlock)
+  receiver.done = done
+  return elementPointer(emitter, base, receiver.elem, receiver.idx)
+}
+
+/** Join the block a retaken store skips to (`retakeReceiver`); nothing for any other receiver. */
+export const finishReceiver = (emitter: Emitter, receiver: StoreReceiver): void => {
+  const done = receiver.done
+  if (done === null) {
+    return
+  }
+  emitter.fn.emit(`br label %${done.label}`)
+  emitter.fn.placeBlock(done)
+}
+
 // ---- Members ----------------------------------------------------------------------------
 
 /** `a.length`, in the `number` width the checker recorded. */
@@ -2739,6 +2855,26 @@ export const emitJsonPutF64Kernel = (emitter: Emitter, values: string[]): string
   const length = fn.emitValue(`trunc i64 ${loadLength(emitter, values[0])} to i32`)
   return fn.emitValue(
     `call i32 ${emitter.useRuntime(JSON_PUT_F64_KERNEL)}(i8* ${data}, i32 ${length}, i32 ${values[1]}, double ${values[2]})`
+  )
+}
+
+/**
+ * `jsonPutString`'s walk in `nish/json`, lowered to its kernel
+ * (`src/kernels.ts`): `values` are the destination `u8[]`, its cursor, the
+ * source `u8[]` and the window's `from` and `to`, which `jsonPutString` has
+ * checked lie in the source. The destination's length is handed over as
+ * `emitJsonPutF64Kernel` hands it, and the kernel checks the cursor and the
+ * room itself.
+ */
+export const emitJsonPutStringKernel = (emitter: Emitter, values: string[]): string => {
+  const fn = emitter.fn
+  const data = loadData(emitter, values[0])
+  const length = fn.emitValue(`trunc i64 ${loadLength(emitter, values[0])} to i32`)
+  const src = loadData(emitter, values[2])
+  const from = fn.emitValue(`sext i32 ${values[3]} to i64`)
+  const to = fn.emitValue(`sext i32 ${values[4]} to i64`)
+  return fn.emitValue(
+    `call i32 ${emitter.useRuntime(JSON_PUT_STRING_KERNEL)}(i8* ${data}, i32 ${length}, i32 ${values[1]}, i8* ${src}, i64 ${from}, i64 ${to})`
   )
 }
 

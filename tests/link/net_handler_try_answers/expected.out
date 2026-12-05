@@ -1,6 +1,9 @@
 paramStart: Err HttpRequest.param: the route has 0 parameter(s), not one at 0
 paramEnd: Err HttpRequest.param: the route has 0 parameter(s), not one at 0
 paramDecimal: Err HttpRequest.param: the route has 0 parameter(s), not one at 0
+paramIs: false
+param absent: true
+paramDecimal absent: -1
 host: t
 valueStart 7: Err HttpRequest.value: 7 is not a field index of the 1 `header` answers
 valueEnd 7: Err HttpRequest.value: 7 is not a field index of the 1 `header` answers

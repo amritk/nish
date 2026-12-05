@@ -25,12 +25,28 @@
 //                       rewrites only their two tables and keeps the rest
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 37 programs executes
+//     --instructions    count the instructions each of the 69 programs executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
 //                       fail when one exceeds its baseline by more than the
 //                       tolerance; with --update, rewrite the baseline (a PR that
-//                       does must say why). --runs N repeats each run (default 1)
+//                       refuses a count above its baseline by more than the
+//                       tolerance unless --raise names the row). --runs N
+//                       repeats each run (default 1)
+//     --entries         print the counted programs' entry files as JSON
+//                       ([{ name, entry, args }], in bench/instructions.json's order,
+//                       args the compiler flags the counted run builds it with)
+//                       and exit; tests/run.js's instruction-coverage check reads it
+//     --raise a,b       with --update: the rows allowed to rise; each gets a
+//                       `raises` entry in bench/instructions.json. Needs --why
+//     --why <text>      with --raise: the reason the entries record
+//     --pr <n>          with --raise: the pull request the entries name (left
+//                       null when not given, for the pull request to fill in)
+//     --baseline <file> test hook: read and write this file in place of
+//                       bench/instructions.json
+//     --counts <file>   test hook: take the counts from this JSON object of
+//                       program name to count in place of building and running
+//                       anything, so --update's refusal runs without valgrind
 //
 // The WP32 map programs are the four layout prototypes (bench/map_proto_*.ts)
 // and the three measurements of the global `Map` (map-wordcount, map-presize,
@@ -65,6 +81,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { compileArgv, compilerFrom } from "./compiler.mjs"
+import { programsProblems, raisesProblems } from "../scripts/instruction-raises.mjs"
 import { BAND_EDGE, cgroupCpus, judge, readAcross, spreadOf, times3 } from "./par-reading.mjs"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
@@ -239,8 +256,14 @@ const opts = {
   sizes: new Map(),
   validate: false,
   instructions: false,
+  entries: false,
   check: false,
   update: false,
+  raise: new Set(),
+  why: null,
+  pr: null,
+  baseline: null,
+  counts: null,
   rust: true,
   go: true,
   rayon: true,
@@ -281,10 +304,27 @@ for (let i = 2; i < argv.length; i++) {
     opts.validate = true
   } else if (a === "--instructions") {
     opts.instructions = true
+  } else if (a === "--entries") {
+    opts.entries = true
   } else if (a === "--check") {
     opts.check = true
   } else if (a === "--update") {
     opts.update = true
+  } else if (a === "--raise") {
+    for (const name of next().split(",").filter(Boolean)) {
+      opts.raise.add(name)
+    }
+  } else if (a === "--why") {
+    opts.why = next()
+  } else if (a === "--pr") {
+    opts.pr = Number(next())
+    if (!Number.isSafeInteger(opts.pr) || opts.pr < 1) {
+      fail("--pr expects a pull request number")
+    }
+  } else if (a === "--baseline") {
+    opts.baseline = path.resolve(next())
+  } else if (a === "--counts") {
+    opts.counts = path.resolve(next())
   } else if (a === "--no-rust") {
     opts.rust = false
   } else if (a === "--no-go") {
@@ -325,6 +365,15 @@ if ((opts.check || opts.update) && !opts.instructions) {
 if (opts.check && opts.update) {
   fail("--check and --update are exclusive: update the baseline or check it")
 }
+if ((opts.raise.size > 0 || opts.why !== null || opts.pr !== null) && !opts.update) {
+  fail("--raise, --why and --pr belong to --instructions --update")
+}
+if (opts.raise.size > 0 !== (opts.why !== null && opts.why.trim() !== "")) {
+  fail("--raise and --why go together: name the rows that rise and say why")
+}
+if (opts.pr !== null && opts.raise.size === 0) {
+  fail("--pr names the pull request of a --raise")
+}
 // Counting runs only the Nish builds, so the other languages are not looked up.
 if (opts.instructions) {
   opts.rust = false
@@ -352,7 +401,7 @@ const version = (cmd, args = ["--version"]) => {
   return r.status === 0 ? r.stdout.split("\n")[0].trim() : `${cmd}: not found`
 }
 
-const CC = process.env.CC || which("clang") || fail("clang not found (set CC)")
+const CC = process.env.CC || which("clang") || (opts.entries ? null : fail("clang not found (set CC)"))
 const RUSTC = opts.rust
   ? process.env.RUSTC || which("rustc", [path.join(os.homedir(), ".cargo", "bin")])
   : null
@@ -367,15 +416,17 @@ const CARGO =
     : null
 // Peak RSS of a child comes from bench/rss.c (fork, exec, wait4): `/usr/bin/time`
 // is not installed everywhere and an interpreter's fork would count its own pages.
-const RSS_HELPER = (() => {
-  const exe = path.join(outDir, "rss")
-  fs.mkdirSync(outDir, { recursive: true })
-  const r = spawnSync(CC, ["-O2", path.join(benchDir, "rss.c"), "-o", exe], { encoding: "utf8" })
-  if (r.status !== 0) {
-    console.error(`note: bench/rss.c did not build; the memory table is skipped\n${r.stderr}`)
-  }
-  return r.status === 0 ? exe : null
-})()
+const RSS_HELPER = opts.entries
+  ? null
+  : (() => {
+      const exe = path.join(outDir, "rss")
+      fs.mkdirSync(outDir, { recursive: true })
+      const r = spawnSync(CC, ["-O2", path.join(benchDir, "rss.c"), "-o", exe], { encoding: "utf8" })
+      if (r.status !== 0) {
+        console.error(`note: bench/rss.c did not build; the memory table is skipped\n${r.stderr}`)
+      }
+      return r.status === 0 ? exe : null
+    })()
 if (!RUSTC && opts.rust) {
   console.error("note: rustc not found; Rust columns are skipped (set RUSTC=<path> or install rustup)")
 }
@@ -572,7 +623,7 @@ const buildAwfy = (dir) => {
   return exe
 }
 
-const BASELINE_FILE = path.join(benchDir, "instructions.json")
+const BASELINE_FILE = opts.baseline ?? path.join(benchDir, "instructions.json")
 
 /**
  * The one environment variable a counted run is given. glibc picks its
@@ -725,7 +776,87 @@ const STD_COUNTED = [
     name: "std-math-kernel",
     what: "sin, cos, tan, atan2, hypot, exp, log, pow and fmod, and the exact decimal readers",
   },
+  { name: "std-yaml-parse", what: "parseYaml of one document of block, flow, quoted and block scalars" },
+  {
+    name: "std-yaml-json",
+    what: "YamlJsonLoader.load and stringifyYaml of a merged document, with line and column",
+  },
+  { name: "std-json-equal", what: "jsonEqual, hash, canonical text and duplicate check of two spellings" },
+  {
+    name: "std-json-value-parse",
+    what: "parseText and parseTextRanged of 2 MiB, each into a fresh JsonDocument",
+  },
+  { name: "std-json-value-reuse", what: "parseText of 2 MiB into one JsonDocument, grown once" },
+  { name: "std-json-value-read", what: "get, at, keyAt, string, keyStart and start over every node" },
+  {
+    name: "std-yaml-json-load",
+    what: "parseYaml and YamlJsonLoader.load of 1 MiB of merged YAML, fresh each time",
+  },
+  { name: "std-regex", what: "regexCompile, test and findAll of a prefixed and an unprefixed pattern" },
+  { name: "std-text", what: "splitLines, trim and indexOfAny over 1 MiB of padded lines" },
+  {
+    name: "std-failure",
+    what: "Failure, new Error, wrap and r.context over string, enum and Failure errors, each chain walked",
+  },
+  {
+    name: "temporal-tzif",
+    what: "tzifParse of three zic builds of two zones and an edited file, and each zone's offsets, transitions and candidates",
+  },
+  {
+    name: "json-feed",
+    what: "feeds of twenty post objects written from copyBytes fragments, jsonPutString strings and putDecimalI32 ids",
+  },
 ]
+
+/**
+ * The nish/gfx programs counted with nothing drawn: each is its `entry`,
+ * compiled where it stands (it imports its demo's simulation by a relative
+ * path, so it is not copied as `bench/<name>.ts` is), and run with `args`
+ * built from the `n` bench/instructions.json names. The count takes in the
+ * seeding and the process's start, a small part of it. `--only gfx` names
+ * them all.
+ */
+const GFX_COUNTED = [
+  {
+    name: "gfx-swarm",
+    entry: "bench/gfx-swarm/main.ts",
+    what: "seeding n boids and one SIMD swarmStep of them on one thread",
+    args: (n) => ["--count", String(n), "--steps", "1", "--threads", "1"],
+  },
+  {
+    name: "gfx-terrain",
+    entry: "bench/gfx-terrain/main.ts",
+    what: "making the maps of a 256-texel side and drawing n 320x180 terrain frames of them",
+    // n frames, not a wider map: making a 256-texel map costs about 538
+    // million instructions and a frame about 11 million, so at n = 128 the
+    // frames are about 73% of the count and a renderer change moves the row.
+    args: (n) => ["--side", "256", "--size", "320x180", "--frames", String(n)],
+  },
+]
+
+/**
+ * Every counted program, in bench/instructions.json's order, with the file its
+ * build compiles: `bench/<name>.ts` for most, the one AWFY harness for the AWFY
+ * rows and a family's `main.ts` for the crypto kernels.
+ */
+const countedEntries = () => {
+  // A program built from `bench/<name>.ts` takes its `.args` sidecar, as
+  // runInstructions compiles it; the awfy harness and the crypto families take none.
+  const own = (b) => ({ name: b.name, entry: `bench/${b.name}.ts`, args: sourceArgs(b.name) })
+  return [
+    ...BENCHMARKS.filter((b) => b.counted !== false).map(own),
+    ...MAPS.map(own),
+    ...MAP_MEASURES.map(own),
+    ...AWFY.map((b) => ({ name: b.name, entry: "bench/awfy/main.ts", args: [] })),
+    ...CRYPTO_COUNTED.map((b) => ({
+      name: b.name,
+      entry: `bench/${b.main ?? `crypto/${b.family}/main.ts`}`,
+      args: [],
+    })),
+    ...STD_COUNTED.map(own),
+    ...GFX_COUNTED.map((b) => ({ name: b.name, entry: b.entry, args: [] })),
+  ]
+}
 
 /** How far `count` is from `base`, as a fraction of `base`: positive when it runs more. */
 const change = (count, base) => (count - base) / base
@@ -789,10 +920,22 @@ const countInstructions = (valgrind, exe, args, name) => {
  */
 const runInstructions = () => {
   const valgrind = which("valgrind")
-  if (!valgrind) {
+  if (!valgrind && !opts.counts) {
     fail("--instructions needs valgrind on PATH (Linux only; see bench/README.md)")
   }
   const baseline = JSON.parse(fs.readFileSync(BASELINE_FILE, "utf8"))
+  // Every raise a baseline carries is recorded beside it (bench/README.md,
+  // "Raising a baseline"), so a file without the list, or with an entry
+  // scripts/instruction-raises.mjs could not match, is refused, as is a
+  // stored count that is not a positive integer, which would compare as
+  // neither above nor below its tolerance.
+  if (!Array.isArray(baseline.raises)) {
+    fail(`${path.relative(root, BASELINE_FILE)} has no \`raises\` array`)
+  }
+  const malformed = [...programsProblems(baseline.programs), ...raisesProblems(baseline.raises)]
+  if (malformed.length > 0) {
+    fail(`${path.relative(root, BASELINE_FILE)}: ${malformed.join("; ")}`)
+  }
   const host = `${process.platform}-${process.arch}`
   if ((opts.check || opts.update) && host !== baseline.platform) {
     fail(
@@ -800,27 +943,61 @@ const runInstructions = () => {
     )
   }
   const counted = BENCHMARKS.filter((b) => b.counted !== false)
-  const names = [
-    ...counted.map((b) => b.name),
-    ...MAPS.map((b) => b.name),
-    ...MAP_MEASURES.map((b) => b.name),
-    ...AWFY.map((b) => b.name),
-    ...CRYPTO_COUNTED.map((b) => b.name),
-    ...STD_COUNTED.map((b) => b.name),
-  ]
+  const names = countedEntries().map((e) => e.name)
   const listed = Object.keys(baseline.programs)
   if (listed.join(",") !== names.join(",")) {
     fail(`bench/instructions.json must list ${names.join(", ")} in that order; it lists ${listed.join(", ")}`)
   }
   // `awfy`, `maps` and `crypto` name their whole group, as they do outside
-  // --instructions; `std` names the std/ programs, which only this mode runs.
+  // --instructions; `std` and `gfx` name the std/ and nish/gfx programs,
+  // which only this mode counts.
   const wanted = (name, group) => !opts.only || opts.only.has(name) || (group !== "" && opts.only.has(group))
   for (const name of opts.only ?? []) {
-    if (name !== "awfy" && name !== "maps" && name !== "crypto" && name !== "std" && !names.includes(name)) {
+    if (
+      name !== "awfy" &&
+      name !== "maps" &&
+      name !== "crypto" &&
+      name !== "std" &&
+      name !== "gfx" &&
+      !names.includes(name)
+    ) {
       fail(`unknown benchmark \`${name}\``)
     }
   }
 
+  for (const name of opts.raise) {
+    if (!names.includes(name)) {
+      fail(`--raise names \`${name}\`, which bench/instructions.json does not list`)
+    }
+  }
+  const runs = opts.runsGiven ? opts.runs : 1
+  const rows = opts.counts
+    ? injectedRows(baseline, names, wanted)
+    : countRows(valgrind, baseline, counted, wanted, runs)
+  return reportInstructions(valgrind, baseline, names, rows, runs)
+}
+
+/**
+ * The rows `--counts` names, as `countRows` would answer them: the test hook
+ * that lets `--update`'s refusal run without valgrind or a build.
+ */
+const injectedRows = (baseline, names, wanted) => {
+  const counts = JSON.parse(fs.readFileSync(opts.counts, "utf8"))
+  const rows = []
+  for (const [name, count] of Object.entries(counts)) {
+    if (!names.includes(name) || !Number.isSafeInteger(count) || count < 1) {
+      fail(`--counts: \`${name}\` is not a listed program with a positive integer count`)
+    }
+    if (wanted(name, "")) {
+      const base = baseline.programs[name].instructions
+      rows.push({ name, size: "-", count, spread: 0, base, change: change(count, base) })
+    }
+  }
+  return rows
+}
+
+/** Builds the wanted programs, runs each under cachegrind and answers one row a program. */
+const countRows = (valgrind, baseline, counted, wanted, runs) => {
   const dir = path.join(outDir, "instructions")
   const src = path.join(dir, "src")
   fs.mkdirSync(src, { recursive: true })
@@ -887,9 +1064,27 @@ const runInstructions = () => {
       args: [b.kernel, String(size), String(iterations)],
     })
   }
+  for (const b of GFX_COUNTED.filter((x) => wanted(x.name, "gfx"))) {
+    const n = baseline.programs[b.name].n
+    const exe = path.join(dir, b.name)
+    run(
+      nishc.cmd,
+      compileArgv(nishc, [
+        b.entry,
+        "-o",
+        `${rel(path.join(src, b.name))}${path.sep}`,
+        "--link",
+        rel(exe),
+        "--profile",
+        "speed",
+      ]),
+      `${b.name}/instructions`
+    )
+    jobs.push({ name: b.name, size: `n=${n}`, exe, args: b.args(n) })
+    process.stderr.write(".")
+  }
   process.stderr.write(" ok; counting")
 
-  const runs = opts.runsGiven ? opts.runs : 1
   const rows = []
   for (const job of jobs) {
     const counts = []
@@ -903,13 +1098,26 @@ const runInstructions = () => {
     process.stderr.write(".")
   }
   process.stderr.write("\n")
+  return rows
+}
 
+/**
+ * Prints the rows against the baseline and, under `--check` or `--update`,
+ * judges or writes them. Answers the exit status.
+ */
+const reportInstructions = (valgrind, baseline, names, rows, runs) => {
+  const rel = (p) => path.relative(root, p)
   const tolerance = baseline.tolerance
   const pct = (x) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(3)}%`
   const num = (x) => x.toLocaleString("en-US")
   // An update reports what it moves; a check reports what it would fail.
   const [above, below, within] = opts.update ? ["raised", "lowered", "kept"] : ["REGRESSED", "below", "ok"]
+  // A row with no stored count yet is new: an update records it, and a check
+  // has nothing to hold it to.
   const status = (r) => {
+    if (r.base === undefined) {
+      return "new"
+    }
     if (r.change > tolerance) {
       return above
     }
@@ -928,14 +1136,15 @@ const runInstructions = () => {
       [base, within],
     ]
     for (const [count, want] of probes) {
-      const got = status({ change: change(count, base) })
+      const got = status({ base, change: change(count, base) })
       if (got !== want) {
         fail(`--check's own comparison is broken: ${count} against ${base} reads ${got}, not ${want}`)
       }
     }
   }
+  const valgrindVersion = valgrind ? version(valgrind) : "valgrind-none (--counts)"
   console.log(
-    `instructions: ${version(valgrind)} cachegrind, whole process, --profile speed; tolerance ${pct(tolerance)}`
+    `instructions: ${valgrindVersion} cachegrind, whole process, --profile speed; tolerance ${pct(tolerance)}`
   )
   const width = Math.max(12, ...rows.map((r) => r.name.length + 2))
   console.log(
@@ -944,16 +1153,36 @@ const runInstructions = () => {
   for (const r of rows) {
     const spread = runs > 1 ? String(r.spread).padStart(8) : ""
     console.log(
-      `${r.name.padEnd(width)}${r.size.padEnd(12)}${num(r.count).padStart(16)}${num(r.base).padStart(16)}${pct(r.change).padStart(10)}${spread}  ${status(r)}`
+      `${r.name.padEnd(width)}${r.size.padEnd(12)}${num(r.count).padStart(16)}${(r.base === undefined ? "-" : num(r.base)).padStart(16)}${(r.base === undefined ? "-" : pct(r.change)).padStart(10)}${spread}  ${status(r)}`
     )
   }
 
   if (opts.update) {
+    // A count only rises when --raise names its row, and each named row has to
+    // rise: the entry it gets records a raise that happened.
+    const unnamed = rows.filter((r) => status(r) === above && !opts.raise.has(r.name))
+    const idle = [...opts.raise].filter((name) => !rows.some((r) => r.name === name && status(r) === above))
+    if (unnamed.length > 0 || idle.length > 0) {
+      for (const r of unnamed) {
+        console.log(
+          `refused: ${r.name} rises ${pct(r.change)} (${r.base} to ${r.count}); name it with --raise ${r.name} --why "..." to record the raise`
+        )
+      }
+      for (const name of idle) {
+        console.log(
+          `refused: --raise names ${name}, which this update does not raise above ${pct(tolerance)}`
+        )
+      }
+      console.log(`instructions: ${rel(BASELINE_FILE)} is left as it was`)
+      return 1
+    }
+    for (const r of rows.filter((x) => status(x) === above)) {
+      baseline.raises.push({ row: r.name, from: r.base, to: r.count, why: opts.why, pr: opts.pr })
+    }
     const commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], {
       cwd: root,
       encoding: "utf8",
     }).trim()
-    const valgrindVersion = version(valgrind)
     // The file's `commit` and `valgrind` say where every count was measured, so
     // only an update of every program restamps them. An `--only` update stamps
     // the programs it counted instead, and a later full update clears those.
@@ -975,7 +1204,7 @@ const runInstructions = () => {
       }
     }
     // One program to a line, so a diff of the file reads as the table above.
-    const { programs: baselinePrograms, ...header } = baseline
+    const { programs: baselinePrograms, raises, ...header } = baseline
     const entry = (p) =>
       `{ ${Object.entries(p)
         .map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`)
@@ -983,12 +1212,16 @@ const runInstructions = () => {
     const body = Object.entries(baselinePrograms).map(
       ([name, p]) => `    ${JSON.stringify(name)}: ${entry(p)}`
     )
+    const raised = raises.length === 0 ? "[]" : `[\n${raises.map((e) => `    ${entry(e)}`).join(",\n")}\n  ]`
     fs.writeFileSync(
       BASELINE_FILE,
-      JSON.stringify(header, null, 2).replace(/\n}$/, `,\n  "programs": {\n${body.join(",\n")}\n  }\n}\n`)
+      JSON.stringify(header, null, 2).replace(
+        /\n}$/,
+        `,\n  "programs": {\n${body.join(",\n")}\n  },\n  "raises": ${raised}\n}\n`
+      )
     )
     console.log(
-      `wrote ${rel(BASELINE_FILE)}: ${rows.length} count(s); say why in the pull request that carries it`
+      `wrote ${rel(BASELINE_FILE)}: ${rows.length} count(s), ${raises.length} raise(s) recorded in all`
     )
     return 0
   }
@@ -1013,6 +1246,10 @@ const runInstructions = () => {
 
 // ---- Main --------------------------------------------------------------------------------
 
+if (opts.entries) {
+  console.log(JSON.stringify(countedEntries()))
+  process.exit(0)
+}
 if (opts.instructions) {
   process.exit(runInstructions())
 }

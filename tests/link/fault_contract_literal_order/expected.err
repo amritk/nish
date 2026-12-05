@@ -1,0 +1,1 @@
+main.ts:9:3: error: `checkOrder` refuses this argument: Pool: n is two

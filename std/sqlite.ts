@@ -79,7 +79,7 @@
 // The adapters are `nishsqlite_`, not `nish_sqlite_`: `nish_` names are the
 // runtime's (NL2202). scripts/build.sh links SQLite for a module that declares
 // an `sqlite3_` or a `nishsqlite_` function, as this one does.
-declare function nishsqlite_open(path: string, flags: i32): i32
+declare function nishsqlite_open(path: string, flags: i32, vfs: string): i32
 declare function nishsqlite_open_errmsg(): string | null
 declare function nishsqlite_close(h: i32): i32
 declare function nishsqlite_exec(h: i32, sql: string): i32
@@ -130,6 +130,9 @@ declare function nishsqlite_cursor_column_type(h: i32, c: i32): i32
 declare function nishsqlite_cursor_column_i64(h: i32, c: i32): i64
 declare function nishsqlite_cursor_column_into(h: i32, c: i32, buf: u8[], n: u64, at: i32): i32
 declare function nishsqlite_cursor_rowid(h: i32): i64
+declare function nishsqlite_cursor_next_rowid(h: i32): i64
+declare function nishsqlite_cursor_previous_rowid(h: i32): i64
+declare function nishsqlite_cursor_step_status(h: i32): i32
 declare function sqlite3_errstr(code: i32): string | null
 declare function sqlite3_libversion_number(): i32
 
@@ -224,13 +227,17 @@ export const sqliteVersion = (): string => {
 }
 
 /** A failure, with SQLite's message for it. Built only when asked for, by `error(code)`. */
-export class SqliteError {
+export class SqliteError implements Error {
+  /** The class's name, `SqliteError`. */
+  readonly name: string = "SqliteError"
+  /** SQLite's message, such as `UNIQUE constraint failed: t.id`. */
+  message: string
+  /** Always null: SQLite's code is where the failure starts. */
+  readonly cause: Error | null = null
   /** The primary result code, such as `SQLITE_CONSTRAINT`. */
   code: i32
   /** The extended code, such as `SQLITE_CONSTRAINT_UNIQUE` (2067). */
   extendedCode: i32
-  /** SQLite's message, such as `UNIQUE constraint failed: t.id`. */
-  message: string
 
   /**
    * Builds the error from an extended code, keeping its low byte as `code`.
@@ -240,9 +247,9 @@ export class SqliteError {
    * @param message The text to report, usually SQLite's message for the code.
    */
   constructor(extendedCode: i32, message: string) {
+    this.message = message
     this.code = extendedCode & 0xff
     this.extendedCode = extendedCode
-    this.message = message
   }
 }
 
@@ -284,6 +291,27 @@ const messageFor = (code: i32, connection: string | null): string => {
   return connection
 }
 
+/** -2^53, the widest `i64` literal, which `NO_ROWID` scales to -2^63. */
+const NO_ROWID_LO: i64 = -9007199254740992
+/** The least `i64`, -2^63: the adapter's answer to a step that found no row. */
+const NO_ROWID: i64 = NO_ROWID_LO * 1024
+
+/**
+ * A `nextRowid` or `previousRowid` step's answer: the rowid, or the
+ * adapter's no-row answer, `NO_ROWID`, which `step_status` reads the status
+ * for (`SQLITE_ROW` for a row whose rowid is that value).
+ */
+const steppedRowid = (h: i32, r: i64): Result<i64, i32> => {
+  if (r !== NO_ROWID) {
+    return Ok(r)
+  }
+  const status: i32 = nishsqlite_cursor_step_status(h)
+  if (status === SQLITE_ROW) {
+    return Ok(r)
+  }
+  return Err(status)
+}
+
 /** A cursor move's answer: 1 on a row, 0 for none, the negated code. */
 const moved = (r: i32): Result<boolean, i32> => {
   if (r < 0) {
@@ -299,13 +327,46 @@ const moved = (r: i32): Result<boolean, i32> => {
  * path `:memory:` is a database of its own that lives as long as the
  * connection. A failed open leaves nothing open behind it.
  *
+ * `vfs` picks which of SQLite's own file layers (its VFS) opens the file. Left
+ * out, `""` or `"unix"`, it is SQLite's default, which lets other processes
+ * share the file. Besides that it takes the three below, SQLite's other
+ * built-in unix VFSes, and refuses any other name, `memdb` and a VFS the
+ * program registers itself included, with `SQLITE_MISUSE`:
+ *
+ * - `unix-excl`: for a database this process alone opens. The first lock
+ *   takes an exclusive lock on the file for the process and holds it until
+ *   the last connection to the file closes, so a transaction makes no lock
+ *   system calls, and in WAL mode the log's index lives in heap memory, with
+ *   no `-shm` file. While it is open, any other process that opens the file,
+ *   a separate checkpointer, a backup tool or the `sqlite3` shell included,
+ *   is refused with `SQLITE_BUSY`. The lock is the process's, so further
+ *   connections this process opens share it (a `nish:threads` task opens
+ *   none); each must name `unix-excl` too, since one on another VFS can
+ *   release the lock when it unlocks. Under `OPEN_READONLY` it was seen by
+ *   hand to lock as `unix` does; no check pins that. Under `--profile wasi`,
+ *   which has no file locks, its first lock fails with `SQLITE_IOERR_LOCK`.
+ * - `unix-dotfile`: locks with a `<path>.lock` directory instead of record
+ *   locks, for a file system that has none. It has no shared memory, so WAL
+ *   was seen by hand to need `PRAGMA locking_mode=EXCLUSIVE`; no check pins it.
+ * - `unix-none`: takes no lock on the database file. Only for a file no
+ *   other connection writes while it is open; two writers corrupt it. As with
+ *   `unix-dotfile`, WAL was seen to need `PRAGMA locking_mode=EXCLUSIVE`.
+ *
+ * A `vfs=` parameter in an `OPEN_URI` path wins over this one, as SQLite has
+ * it.
+ *
  * @param path The file to open, a `file:` URI under `OPEN_URI`, or `:memory:`.
  * @param flags The `OPEN_*` bits, combined with `|`.
+ * @param vfs The VFS's name: `""` (the default), `unix`, `unix-excl`,
+ *   `unix-dotfile` or `unix-none`.
  * @returns The connection, or a `SqliteError` with SQLite's code and message,
  *   such as `SQLITE_CANTOPEN` for a file that cannot be opened.
  */
-export const openDatabase = (path: string, flags: i32): Result<Database, SqliteError> => {
-  const h: i32 = nishsqlite_open(path, flags)
+export const openDatabase = (path: string, flags: i32, vfs: string = ""): Result<Database, SqliteError> => {
+  if (vfs.indexOf("\u0000") >= 0) {
+    return Err(new SqliteError(SQLITE_MISUSE, "bad parameter or other API misuse"))
+  }
+  const h: i32 = nishsqlite_open(path, flags, vfs)
   if (h < 0) {
     const code: i32 = -h
     const message = nishsqlite_open_errmsg()
@@ -372,8 +433,8 @@ export class Database {
   }
 
   /**
-   * Starts a read transaction: `BEGIN`, then a read of the schema, which takes
-   * the main database's read lock. Its snapshot is what every cursor of this
+   * Starts a read transaction: `BEGIN`, then `PRAGMA main.schema_version`,
+   * which takes the main database's read lock. Its snapshot is what every cursor of this
    * connection reads until `endRead`, and `openCursor` needs one.
    *
    * @returns `Ok()`, or `Err` with `SQLITE_MISUSE` inside a transaction
@@ -412,6 +473,15 @@ export class Database {
    *   a cursor reads, or has columns other than `columns`.
    */
   openCursor(name: string, columns: string): Result<Cursor, SqliteError> {
+    const h = this.cursorHandle(name, columns)
+    if (h.isErr()) {
+      return Err(h.error)
+    }
+    return Ok(new Cursor(h.value))
+  }
+
+  /** The adapter's cursor on `name`, as `openCursor` opens it, or its refusal. */
+  private cursorHandle(name: string, columns: string): Result<i32, SqliteError> {
     const h: i32 = nishsqlite_cursor_open(this.handle, name, columns)
     if (h < 0) {
       const code: i32 = -h
@@ -422,7 +492,39 @@ export class Database {
       }
       return Err(this.error(code))
     }
-    return Ok(new Cursor(h))
+    return Ok(h)
+  }
+
+  /**
+   * `openCursor` into a `Cursor` the program already holds, which then reads
+   * the new cursor: the one it held before, open or already ended with its
+   * read, is closed first. There is no garbage collector, so a loop that
+   * opens the same cursors in every read transaction keeps one `Cursor` each
+   * this way and allocates nothing, where `openCursor`'s new object a time
+   * would stay allocated for good.
+   *
+   * @param cur The cursor to reopen.
+   * @param name The table or index, as `openCursor` takes it.
+   * @param columns Its columns, as `openCursor` takes them.
+   * @returns `Ok()`, or `Err` as `openCursor` answers, when `cur` is left
+   *   closed.
+   */
+  reopenCursor(cur: Cursor, name: string, columns: string): Result<void, SqliteError> {
+    // A cursor whose read has ended is gone already, and its close answers
+    // SQLITE_MISUSE: nothing is open to lose either way.
+    // The close's code is the whole failure, and the `SqliteError` below
+    // keeps it as its `code`.
+    const closed = cur.close()
+    const code: i32 = closed.isErr() ? closed.error : SQLITE_OK
+    if (code !== SQLITE_OK && code !== SQLITE_MISUSE) {
+      return Err(this.error(code))
+    }
+    const h = this.cursorHandle(name, columns)
+    if (h.isErr()) {
+      return Err(h.error)
+    }
+    cur.rebind(h.value)
+    return Ok()
   }
 
   /**
@@ -747,6 +849,33 @@ export class Statement {
 declare function nishsqlite_cursor_count_range(h: i32, lo: i64, hi: i64, n: u64): i32
 declare function nishsqlite_cursor_count_at(h: i32, i: u64): i64
 declare function nishsqlite_cursor_read_row(h: i32, io: u8[], n: u64, text: u8[], ntext: u64): i32
+declare function nishsqlite_cursor_record(h: i32, buf: u8[], n: u64): i32
+declare function nishsqlite_lend_code(): i32
+
+// Cursor.withRecord's intrinsics (`src/shm-window.ts`): each body is a call of
+// itself, which the compiler replaces with `nishsqlite_cursor_lend` or
+// `nishsqlite_cursor_give_back`. They are not `declare function`s because C
+// answers the `nish_array` header itself, which FFI cannot answer as a `u8[]`.
+
+/** `nishsqlite_cursor_lend`: the current row's record in place, null on a refusal. */
+const sqliteLend = (h: i32): u8[] | null => sqliteLend(h)
+
+/** `nishsqlite_cursor_give_back`: empties `window` and ends the lend. */
+const sqliteGiveBack = (window: u8[]): i32 => sqliteGiveBack(window)
+
+/**
+ * The SQLite result code the adapter answered as `n`, minus that code: `-n`,
+ * spelled `~n + 1`. The adapter only answers small codes; a stray
+ * `-2147483648`, whose negation is past an `i32`, answers `2147483647` rather
+ * than overflow, and the test with the literal is what proves the sum.
+ */
+const sqliteNegated = (n: i32): i32 => {
+  const m: i32 = ~n
+  if (m < 0 || m > 2147483646) {
+    return 2147483647
+  }
+  return m + 1
+}
 
 /**
  * A B-tree cursor on a table or index, which reads rows without a statement.
@@ -771,6 +900,18 @@ export class Cursor {
   constructor(handle: i32) {
     this.handle = handle
     this.rowIo = []
+    this.nsel = -1
+  }
+
+  /**
+   * Points this object at the adapter's cursor `handle`, forgetting the
+   * columns `selectRow` chose. `Database.reopenCursor` calls it; a program
+   * calls that instead.
+   *
+   * @param handle The adapter's cursor handle.
+   */
+  rebind(handle: i32): void {
+    this.handle = handle
     this.nsel = -1
   }
 
@@ -817,7 +958,52 @@ export class Cursor {
   }
 
   /**
-   * Moves a table cursor to the row whose rowid is `rowid`.
+   * Moves to the next row and answers its rowid, in one call: what `next`
+   * then `rowid` answer, for a loop that needs each row's rowid, such as a
+   * scan that pages by rowid, exports rows with their keys, joins another
+   * table on rowid, or walks an index and fetches each row it names. A
+   * loop that reads only columns calls `next`. The row's columns read as
+   * after `next`.
+   *
+   * ```ts
+   * let row = cur.first()
+   * let more: boolean = row.isOk() && row.value
+   * while (more) {
+   *   use(cur.rowid())
+   *   const id = cur.nextRowid()
+   *   more = id.isOk()
+   *   if (id.isOk()) {
+   *     use(id.value)
+   *   } else if (id.error !== SQLITE_DONE) {
+   *     fail(id.error)
+   *   }
+   * }
+   * ```
+   *
+   * @returns The next row's rowid (a table row's key, an index entry's
+   *   `rowid`), or `Err` with `SQLITE_DONE` past the last row, or the code
+   *   `next` answers: `SQLITE_MISUSE` when the cursor has no row to move
+   *   from or is closed, or SQLite's, such as `SQLITE_CORRUPT`.
+   */
+  nextRowid(): Result<i64, i32> {
+    return steppedRowid(this.handle, nishsqlite_cursor_next_rowid(this.handle))
+  }
+
+  /**
+   * Moves to the row before and answers its rowid, in one call: what
+   * `previous` then `rowid` answer, as `nextRowid` is for `next`.
+   *
+   * @returns The rowid of the row before, or `Err` with `SQLITE_DONE` before
+   *   the first row, or the code `previous` answers, as for `nextRowid`.
+   */
+  previousRowid(): Result<i64, i32> {
+    return steppedRowid(this.handle, nishsqlite_cursor_previous_rowid(this.handle))
+  }
+
+  /**
+   * Moves a table cursor to the row whose rowid is `rowid`. From the row just
+   * after it, that is one step back, as from the row just before it is one
+   * step on; any other seek descends from the table's root.
    *
    * @param rowid The row's rowid.
    * @returns `true` when the row is there, `false` when not, or `Err` with
@@ -912,9 +1098,8 @@ export class Cursor {
   countRange(lo: i64, hi: i64, out: i64[]): Result<i32, i32> {
     const n: i32 = nishsqlite_cursor_count_range(this.handle, lo, hi, toU64(out.length))
     if (n < 0) {
-      // The adapter answers minus a SQLite result code: `~n + 1` is `-n`,
-      // spelled in u32 so no negation of an i32 can overflow.
-      return Err(toI32(toU32(~n) + toU32(1)))
+      // The adapter answers minus a SQLite result code.
+      return Err(sqliteNegated(n))
     }
     for (let i = 0; i < out.length; i++) {
       const c: i64 = nishsqlite_cursor_count_at(this.handle, toU64(i))
@@ -927,6 +1112,60 @@ export class Cursor {
       }
     }
     return Ok(n)
+  }
+
+  /**
+   * Copies the current row's record into `buf`: SQLite's record format,
+   * whole, as it is stored (https://sqlite.org/fileformat2.html#record_format),
+   * a header of varints giving each field's serial type, then the fields'
+   * bytes. It converts nothing, so a program that decodes the format itself
+   * reads a row with one call and one copy. An index entry's record ends with
+   * its rowid; a table row's holds NULL for an INTEGER PRIMARY KEY column,
+   * whose value is the row's key (`rowid`). It allocates nothing.
+   *
+   * @param buf Receives the record.
+   * @returns The record's length. When that is more than `buf.length`,
+   *   nothing is copied: grow `buf` and call again. `Err` with the code:
+   *   `SQLITE_MISUSE` with no row or a closed cursor, `SQLITE_ABORT` when the
+   *   row has moved, `SQLITE_CORRUPT` for a record longer than SQLite allows,
+   *   or SQLite's, such as `SQLITE_IOERR`, when an overflow page cannot be
+   *   read.
+   */
+  record(buf: u8[]): Result<i32, i32> {
+    const n: i32 = nishsqlite_cursor_record(this.handle, buf, toU64(buf.length))
+    if (n < 0) {
+      // The adapter answers minus a SQLite result code.
+      return Err(sqliteNegated(n))
+    }
+    return Ok(n)
+  }
+
+  /**
+   * Calls `fn` with the current row's record, as `record` copies it, read in
+   * place: the bytes on SQLite's page, or the cursor's own copy for a record
+   * longer than its page holds. Nothing is copied for a record on its page,
+   * which saves `record`'s copy on rows of a kilobyte and more. While `fn`
+   * runs, every other SQLite call the thread makes answers `SQLITE_MISUSE`,
+   * so nothing can move the cursor or end its read under the view, and the
+   * view is emptied when `fn` returns. The checker keeps the view inside the
+   * call: `fn` may index it, read its length and pass it to a parameter that
+   * is itself only read, never keep it.
+   *
+   * @param fn Reads the record; its answer is `withRecord`'s.
+   * @returns `Ok` with what `fn` answered, or `Err` with the code, `fn` not
+   *   called: `SQLITE_MISUSE` with no row, a closed cursor, or inside another
+   *   `withRecord`, `SQLITE_ABORT` when the row has moved, `SQLITE_CORRUPT`
+   *   for a record longer than SQLite allows, or SQLite's, such as
+   *   `SQLITE_IOERR`, when an overflow page cannot be read.
+   */
+  withRecord<R>(fn: (record: readonly u8[]) => R): Result<R, i32> {
+    const view = sqliteLend(this.handle)
+    if (view === null) {
+      return Err(nishsqlite_lend_code())
+    }
+    const answer = fn(view)
+    sqliteGiveBack(view)
+    return Ok(answer)
   }
 
   /**
@@ -1058,9 +1297,8 @@ export class Cursor {
     const io: u8[] = this.rowIo
     const n: i32 = nishsqlite_cursor_read_row(this.handle, io, toU64(io.length), text, toU64(text.length))
     if (n < 0) {
-      // The adapter answers minus a SQLite result code: `~n + 1` is `-n`,
-      // spelled in u32 so no negation of an i32 can overflow.
-      return Err(toI32(toU32(~n) + toU32(1)))
+      // The adapter answers minus a SQLite result code.
+      return Err(sqliteNegated(n))
     }
     if (n > toI32(text.length)) {
       return Ok(n)
@@ -1128,5 +1366,274 @@ export class Cursor {
    */
   error(code: i32): SqliteError {
     return new SqliteError(code, describe(code))
+  }
+}
+
+/** Serial types 0 to 9's lengths in bytes (https://sqlite.org/fileformat2.html#record_format); 10 and 11 are reserved, and 12 up are `(t - 12) / 2`. */
+const RECORD_SMALL_SIZES: readonly i32[] = [0, 1, 2, 3, 4, 6, 8, 8, 0, 0, 0, 0]
+
+/**
+ * A row as SQLite stores it, copied whole by `Cursor.record` and decoded
+ * here: the record format's header of varints, one serial type a field, and
+ * the fields' bytes after it. One `read` is one call into the adapter and one
+ * copy, and the fields are then read from this object's own buffer, so a loop
+ * that reads many columns of many rows pays for the record once a row rather
+ * than once a column. It allocates only when a record is longer than its
+ * buffer, which then grows to fit.
+ *
+ * Fields are the record's, in its order: a table row's columns as declared,
+ * with NULL for an INTEGER PRIMARY KEY column, whose value is the row's key
+ * (`Cursor.rowid`), and an index entry's key columns and then its rowid. A
+ * record written before `ALTER TABLE ADD COLUMN` holds fewer fields than the
+ * table has columns; `fields` says how many it holds.
+ *
+ *     const row = new RowRecord(256, 8)
+ *     let on = cur.first().expect("first")
+ *     while (on) {
+ *       row.read(cur).expect("record")
+ *       if (row.type(1) === SQLITE_TEXT) {
+ *         console.log(String.fromBytes(row.buf, row.start(1), row.size(1)))
+ *       }
+ *       on = cur.next().expect("next")
+ *     }
+ */
+export class RowRecord {
+  /** The record's bytes, from 0 to `length`. */
+  buf: u8[]
+  /** How long the record last read is. */
+  length: i32 = 0
+  /** How many fields its header gives, at most the `maxFields` it was made with. */
+  fields: i32 = 0
+  /** Each field's serial type. */
+  private types: i32[]
+  /** Where each field's bytes start in `buf`. */
+  private offs: i32[]
+
+  /**
+   * A decoder with a buffer of `capacity` bytes, which reads at most
+   * `maxFields` fields of each record.
+   *
+   * @param capacity The buffer's first length, grown when a record is longer.
+   * @param maxFields How many fields to decode; a record's fields past them are not read.
+   */
+  constructor(capacity: i32, maxFields: i32) {
+    this.buf = capacity > 0 ? new Array<u8>(capacity) : new Array<u8>(0)
+    this.types = maxFields > 0 ? new Array<i32>(maxFields) : new Array<i32>(0)
+    this.offs = maxFields > 0 ? new Array<i32>(maxFields) : new Array<i32>(0)
+  }
+
+  /**
+   * Copies `cur`'s current row and reads its header, as SQLite's own
+   * `sqlite3VdbeRecordUnpack` reads it: the fields it would find and no
+   * others, and a last field whose bytes would run past the record's end
+   * reads as NULL.
+   *
+   * @param cur The cursor, on a row.
+   * @returns `Ok()`, or `Err` with the code: `Cursor.record`'s, or
+   *   `SQLITE_CORRUPT` for a header SQLite never writes (a varint past the
+   *   record, a serial type past 2^31, or a header longer than the record),
+   *   when `fields` is 0.
+   */
+  read(cur: Cursor): Result<void, i32> {
+    this.length = 0
+    this.fields = 0
+    let r = cur.record(this.buf)
+    if (r.isOk() && r.value > toI32(this.buf.length)) {
+      const need: i32 = r.value
+      if (need > 0) {
+        this.buf = new Array<u8>(need)
+      }
+      r = cur.record(this.buf)
+    }
+    if (r.isErr()) {
+      return Err(r.error)
+    }
+    if (r.value > toI32(this.buf.length)) {
+      return Err(SQLITE_CORRUPT)
+    }
+    this.length = r.value
+    return this.header() ? Ok() : Err(SQLITE_CORRUPT)
+  }
+
+  /** The varint at `at`, at most 5 bytes and below 2^31, with its length in `vlen`; -1 when there is none. */
+  private vlen: i32 = 0
+  private varint(at: i32): i64 {
+    const b: u8[] = this.buf
+    let v: i64 = 0
+    let k: i32 = at
+    let n: i32 = 0
+    while (n < 5 && k >= 0 && k < this.length && k < toI32(b.length)) {
+      const c: i32 = toI32(b[k])
+      v = (v << toI64(7)) | toI64(c & 127)
+      k = k + 1
+      n = n + 1
+      if (c < 128) {
+        this.vlen = n
+        return v <= toI64(2147483647) ? v : toI64(-1)
+      }
+    }
+    return toI64(-1)
+  }
+
+  /** Reads the header of the record in `buf` into `types` and `offs`; false when it is not one SQLite writes. */
+  private header(): boolean {
+    if (this.length === 0) {
+      return true
+    }
+    const h: i64 = this.varint(toI32(0))
+    if (h < toI64(0) || h > toI64(this.length)) {
+      return false
+    }
+    const hdr: i32 = toI32(h)
+    let idx: i32 = this.vlen & 7
+    // `d` is where the next field's bytes start; a field longer than 2^31
+    // leaves the record behind, which the loop's test finds.
+    let d: i64 = h
+    let u: i32 = 0
+    const types: i32[] = this.types
+    const offs: i32[] = this.offs
+    const sizes: readonly i32[] = RECORD_SMALL_SIZES
+    for (let k: i32 = 0; k >= 0 && k < toI32(types.length) && k < toI32(offs.length); k += 1) {
+      if (idx >= hdr || d > toI64(this.length)) {
+        break
+      }
+      const t: i64 = this.varint(idx)
+      if (t < toI64(0)) {
+        return false
+      }
+      // A varint is at most 5 bytes, so the mask keeps its length. `idx` is
+      // below `hdr`, so only a header within 7 bytes of 2^31 could pass the
+      // literal, which no record buffer reaches; the test is what proves the
+      // sum, and a header that did would be refused: the walk answers false.
+      if (idx > 2147483640) {
+        return false
+      }
+      idx = idx + (this.vlen & 7)
+      const ty: i32 = toI32(t)
+      types[k] = ty
+      // At most the record's length, checked above, so it is exact in an i32.
+      const at: i32 = toI32(d)
+      offs[k] = at
+      let sz: i32 = 0
+      if (ty >= 12) {
+        sz = (ty - 12) >> 1
+      } else if (ty >= 0 && ty < toI32(sizes.length)) {
+        sz = sizes[ty] & 15
+      }
+      // Two i32s summed in i64, which cannot overflow.
+      d = toI64(at) + toI64(sz)
+      u = k + 1
+    }
+    if (d > toI64(this.length) && u > 0 && u <= toI32(types.length)) {
+      types[u - 1] = 0
+    }
+    this.fields = u
+    return true
+  }
+
+  /** Field `k`'s serial type, or 0 (NULL) past the fields read. */
+  private serial(k: i32): i32 {
+    if (k < 0 || k >= this.fields || k >= toI32(this.types.length)) {
+      return 0
+    }
+    return this.types[k]
+  }
+
+  /**
+   * Field `k`'s type, as `Cursor.columnType` answers it.
+   *
+   * @param k The field, from 0.
+   * @returns `SQLITE_INTEGER`, `SQLITE_FLOAT`, `SQLITE_TEXT`, `SQLITE_BLOB`,
+   *   or `SQLITE_NULL`, which a field past `fields` is too.
+   */
+  type(k: i32): i32 {
+    const t: i32 = this.serial(k)
+    if (t >= 12) {
+      return (t & 1) === 1 ? SQLITE_TEXT : SQLITE_BLOB
+    }
+    if (t === 7) {
+      return SQLITE_FLOAT
+    }
+    return t === 0 || t === 10 || t === 11 ? SQLITE_NULL : SQLITE_INTEGER
+  }
+
+  /**
+   * Where field `k`'s bytes start in `buf`: a text's or a blob's first byte,
+   * an integer's or a float's big-endian bytes.
+   *
+   * @param k The field, from 0.
+   * @returns The offset in `buf`, or 0 past the fields read.
+   */
+  start(k: i32): i32 {
+    if (k < 0 || k >= this.fields || k >= toI32(this.offs.length)) {
+      return 0
+    }
+    return this.offs[k]
+  }
+
+  /**
+   * How many bytes field `k` holds in `buf` from `start(k)`: a text's or a
+   * blob's length, which is what a program copies or compares.
+   *
+   * @param k The field, from 0.
+   * @returns The length for TEXT or BLOB, 0 for any other type.
+   */
+  size(k: i32): i32 {
+    const t: i32 = this.serial(k)
+    return t >= 12 ? (t - 12) >> 1 : 0
+  }
+
+  /**
+   * Field `k`'s integer: big-endian, two's complement, as SQLite stores it.
+   *
+   * @param k The field, from 0.
+   * @returns The value of an `SQLITE_INTEGER` field, 0 for any other type.
+   */
+  int(k: i32): i64 {
+    const t: i32 = this.serial(k)
+    if (t === 8 || t === 9) {
+      return t === 8 ? toI64(0) : toI64(1)
+    }
+    if (t < 1 || t > 6) {
+      return toI64(0)
+    }
+    return this.bigEndian(this.start(k), RECORD_SMALL_SIZES[t], true)
+  }
+
+  /**
+   * Field `k`'s number as a float: an `SQLITE_FLOAT`'s IEEE 754 value, an
+   * `SQLITE_INTEGER`'s value converted.
+   *
+   * @param k The field, from 0.
+   * @returns The value, or 0 for TEXT, BLOB and NULL.
+   */
+  float(k: i32): f64 {
+    if (this.serial(k) === 7) {
+      return bitsToF64(this.bigEndian(this.start(k), toI32(8), false))
+    }
+    return toF64(this.int(k))
+  }
+
+  /** The `n` bytes at `at` as a big-endian integer, its sign from the first when `signed`; 0 when they lie outside the record. */
+  private bigEndian(at: i32, n: i32, signed: boolean): i64 {
+    const b: u8[] = this.buf
+    if (
+      n < 1 ||
+      at < 0 ||
+      at >= toI32(b.length) ||
+      toI64(at) + toI64(n) > toI64(this.length) ||
+      at > toI32(b.length) - n
+    ) {
+      return toI64(0)
+    }
+    const first: i32 = toI32(b[at])
+    let v: i64 = signed && first >= 128 ? toI64(first - 256) : toI64(first)
+    // Two i32s summed in i64, which cannot overflow; the window was checked
+    // to lie inside `buf`.
+    const stop: i64 = toI64(at) + toI64(n)
+    for (let i: i32 = at + 1; i >= 0 && toI64(i) < stop && i < toI32(b.length); i += 1) {
+      v = (v << toI64(8)) | toI64(b[i])
+    }
+    return v
   }
 }

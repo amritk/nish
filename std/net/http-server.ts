@@ -1,9 +1,9 @@
 /**
- * `nish/net/http-server` — one handler for HTTP/1.1, HTTP/2 (over TLS and
- * cleartext) and HTTP/3, with Alt-Svc advertising the HTTP/3 port.
+ * `nish/net/http-server` — one handler for HTTP/1.1 and HTTP/2 (each over TLS
+ * or cleartext) and HTTP/3, with Alt-Svc advertising the HTTP/3 port.
  *
  * `HttpServer` is `HttpHandler`'s pull loop (`nish/net/handler`) over up to
- * four listeners at once. The program builds a `Router`, configures the
+ * five listeners at once. The program builds a `Router`, configures the
  * listeners, and loops on `waitSigned` (or `wait`, when every listener is
  * cleartext), `ready` and `take`, switching on `r.route`; one route body
  * answers every version.
@@ -70,19 +70,25 @@ import {
 import { HTTP1_CHUNKED, HTTP1_NO_BODY, http1HexValue } from "nish/net/http1-codec"
 import {
   H1_AGAIN,
+  H1_ALPN,
   H1_BODY,
+  H1_CLOSED,
   H1_DONE,
   H1_END,
   H1_ERROR,
+  H1_INVALID,
   H1_NEED_MORE,
   H1_POOL_FULL,
   H1_REQUEST,
   H1_WANT_READ,
   H1_WANT_WRITE,
   H1_WRITE,
+  H1_WS_CLOSE,
+  H1_WS_MESSAGE,
   Http1Config,
   Http1Connection,
   Http1Server,
+  Http1TlsServer,
 } from "nish/net/http1-server"
 import {
   H2_AGAIN,
@@ -117,13 +123,14 @@ import {
   H3_REQUEST_CANCELLED,
   H3_REQUEST_REJECTED,
 } from "nish/net/http3-frame"
-import { H3_SERVER_RECEIVE_BURST, Http3Server } from "nish/net/http3-server"
+import { H3_SERVER_RECEIVE_BURST, Http3Server, openHttp3Server } from "nish/net/http3-server"
 import { QUIC_CONN_CID_LENGTH, QuicServerConfig } from "nish/net/quic"
 import { QUIC_MAX_CID_LENGTH } from "nish/net/quic-packet"
 import {
   ROUTER_BAD_ESCAPE,
   ROUTER_METHOD_NOT_ALLOWED,
   ROUTER_NO_ROOM,
+  RouteHandle,
   Router,
   routerDecode,
 } from "nish/net/router"
@@ -131,7 +138,17 @@ import { TlsServerConfig } from "nish/net/tls"
 import { TLS_RECORD_DONE, TLS_RECORD_SIGN } from "nish/net/tls/record-server"
 import { TLS_TCP_POOL_FULL } from "nish/net/tls-tcp"
 import { URL_DECODE_ALLOW_NUL, URL_DECODE_ERR_SPACE, URL_DECODE_FORM, percentDecode } from "nish/net/url"
-import { netLocalPort, pollAdd, pollCreate, pollModify, pollRemove, pollWait, udpRecvFrom } from "nish:net"
+import {
+  netLocalPort,
+  pollAdd,
+  pollCreate,
+  pollModify,
+  pollRemove,
+  pollWait,
+  pollWaitBatchUs,
+  udpRecvFrom,
+} from "nish:net"
+import { netClose, netRead, tcpAccept } from "nish:net"
 import { Secret } from "nish:secret"
 
 /** The base `digits` writes a content-length in, and the byte of its digit 0. */
@@ -143,9 +160,9 @@ const HTTP_SERVER_TOO_LARGE: i32 = 413
 /** The status a request gets when no request record is free. */
 const HTTP_SERVER_UNAVAILABLE: i32 = 503
 
-// A request's life: free, reading its body, whole but parked behind a full
-// output, queued for `take`, held by the program, streaming its response,
-// and flushing the response's last bytes.
+// A request's life: free, reading its body, whole but parked behind a full output, queued for `take`,
+// held by the program, streaming its response, and flushing the response's last bytes; or, once
+// `acceptWebSocket` took its upgrade, a WebSocket the program holds until `closeWebSocket`.
 const HTTP_SERVER_FREE: i32 = 0
 const HTTP_SERVER_READING: i32 = 1
 const HTTP_SERVER_PARKED: i32 = 2
@@ -153,9 +170,12 @@ const HTTP_SERVER_QUEUED: i32 = 3
 const HTTP_SERVER_HELD: i32 = 4
 const HTTP_SERVER_STREAMING: i32 = 5
 const HTTP_SERVER_FLUSHING: i32 = 6
-/** `checkParam`'s `end` for a parameter's start offset (an i32 under `--number-mode f64`). */
+const HTTP_SERVER_SOCKET: i32 = 7
+/** The close code a WebSocket gets when its connection ends with no close frame: 1006, which `nish/net/websocket` reserves as report-only. */
+const HTTP_SERVER_WS_ABNORMAL: i32 = 1006
+/** `paramAt`'s `end` for a parameter's start offset (an i32 under `--number-mode f64`). */
 const HTTP_SERVER_PARAM_START: i32 = 0
-/** `checkParam`'s `end` for a parameter's end offset. */
+/** `paramAt`'s `end` for a parameter's end offset. */
 const HTTP_SERVER_PARAM_END: i32 = 1
 /** `spanAt`'s `part` for a field value's start offset. */
 const HTTP_SERVER_VALUE_START: i32 = 2
@@ -166,16 +186,14 @@ const HTTP_SERVER_VALUE_END: i32 = 3
 const HTTP_SERVER_H1: i32 = 1
 const HTTP_SERVER_H2: i32 = 2
 const HTTP_SERVER_H3: i32 = 3
-
-// Poll tokens: an HTTP/1.1 slot is its own number, an HTTP/2 slot is past
-// `HTTP_SERVER_H2_BASE`, and a watched descriptor is `-2 - id`. A listener's
-// token, less -100, is also its entry in `restUntil`.
+// Poll tokens: an HTTP/1.1 slot is its `h1Slots` index, an HTTP/2 slot is past `HTTP_SERVER_H2_BASE`,
+// a watched descriptor is `-2 - id`, and a listener's token less -100 is its entry in `restUntil`.
 const HTTP_SERVER_H1_LISTENER: i32 = -100
 const HTTP_SERVER_H2_LISTENER: i32 = -101
 const HTTP_SERVER_H3_SOCKET: i32 = -102
 const HTTP_SERVER_H2C_LISTENER: i32 = -103
+const HTTP_SERVER_H1_TLS_LISTENER: i32 = -104
 const HTTP_SERVER_H2_BASE: i32 = 1048576
-
 const HTTP_SERVER_READ_BITS: i32 = 5
 const HTTP_SERVER_ZERO: i32 = 0
 const HTTP_SERVER_ACCEPT_NONE: i32 = -11
@@ -226,6 +244,24 @@ export class HttpServerLimits {
   altSvcPort: i32 = 0
   /** The most readiness events one `wait` takes. */
   maxEvents: i32 = 256
+  /**
+   * How many readiness events a `wait` gathers once the first is ready,
+   * when `maxWaitUs` is above 0: on a loop of io_uring slots
+   * (`tcpListenFlags` flag 8) the turn returns when this many are ready or
+   * `maxWaitUs` has passed, whichever is first (`pollWaitBatchUs`), so a
+   * busy server pays one wait for many requests. 1, the default, returns at
+   * the first, as `pollWait` does. A turn with requests already queued, and
+   * a loop on descriptors, never waits for a batch. 1 to 65536; past
+   * `maxEvents`, or past 64, the most one wait takes, it gathers that many.
+   */
+  minEvents: i32 = 1
+  /**
+   * Microseconds a `wait` holds a short batch open for `minEvents`, counted
+   * from the first ready event: the most latency batching adds to a request
+   * while the server is not busy enough to fill one. 0, the default, never
+   * waits. 0 to 1,000,000.
+   */
+  maxWaitUs: i32 = 0
   /** Bytes in the JSON scratch buffer. At least 256. */
   jsonBytes: i32 = 65536
 }
@@ -411,6 +447,46 @@ export class HttpServerRequest {
    * @internal Set by `HttpServer.before` and cleared when a request is read into it, in this module.
    */
   stepped: boolean = false
+  /**
+   * Whether `acceptWebSocket` took this request's upgrade: it is a WebSocket
+   * now, the program's until `closeWebSocket`, and comes out of `take` again
+   * each time a message, a close or room to send arrives.
+   */
+  socket: boolean = false
+  /**
+   * Whether a WebSocket message is held for the program: `messageData` from
+   * `messageStart`, `messageLength` bytes, valid until `received`, or until it
+   * comes out `closed`, which clears this. No further frame is read till then.
+   */
+  message: boolean = false
+  /** The held message's opcode: 1 (`WS_OP_TEXT`) for text, which the decoder has checked is UTF-8, or 2 (`WS_OP_BINARY`). */
+  opcode: i32 = 0
+  /**
+   * The bytes of the held message, the connection's own decoder buffer, not a copy:
+   * `messageData[messageStart .. messageStart + messageLength)`.
+   */
+  messageData: u8[]
+  /** Where the held message starts in `messageData`. */
+  messageStart: i32 = 0
+  /** How many bytes the held message has. */
+  messageLength: i32 = 0
+  /**
+   * Whether the connection has room again after `sendFrame` answered
+   * `H1_AGAIN`; cleared by the next `sendFrame`.
+   */
+  writable: boolean = false
+  /**
+   * Whether the WebSocket is over: the peer sent a close, broke the
+   * protocol, or the connection ended. `closeCode` says why; the program
+   * hands the request back with `closeWebSocket`.
+   */
+  closed: boolean = false
+  /**
+   * Why the WebSocket closed: the peer's close code (1005 when its close
+   * carried none), the code a protocol error was answered with (1002, 1007,
+   * 1009), or 1006 when the connection ended with no close.
+   */
+  closeCode: i32 = 0
 
   /**
    * An empty request for the server's pool; its buffers are made on its first use.
@@ -427,6 +503,7 @@ export class HttpServerRequest {
     this.trailerValues = []
     this.addedNames = []
     this.addedValues = []
+    this.messageData = []
   }
 
   /**
@@ -448,80 +525,90 @@ export class HttpServerRequest {
   }
 
   /**
-   * Where parameter `k` starts in `head`. Panics on a parameter the route does not have.
+   * Where parameter `k` starts in `head`, or an error naming the parameter the route does not have.
    * @param k the parameter's position in the route pattern, from 0
-   * @returns the byte offset in `head` of the parameter's first raw byte
+   * @returns `Ok` with the byte offset in `head` of the parameter's first raw byte, or `Err` when the route has no parameter `k`
    */
-  paramStart(k: i32): i32 {
-    return this.checkParam(k, HTTP_SERVER_PARAM_START)
+  tryParamStart(k: i32): Result<i32, string> {
+    return this.tryParamBound(k, HTTP_SERVER_PARAM_START)
   }
 
   /**
-   * Where parameter `k` ends in `head`.
+   * Where parameter `k` ends in `head`, or an error naming the parameter the route does not have.
    * @param k the parameter's position in the route pattern, from 0
-   * @returns the byte offset in `head` just past the parameter's last raw byte
+   * @returns `Ok` with the byte offset in `head` just past the parameter's last raw byte, or `Err` when the route has no parameter `k`
    */
-  paramEnd(k: i32): i32 {
-    return this.checkParam(k, HTTP_SERVER_PARAM_END)
+  tryParamEnd(k: i32): Result<i32, string> {
+    return this.tryParamBound(k, HTTP_SERVER_PARAM_END)
   }
 
   /**
-   * Whether parameter `k`, raw, is exactly `text`.
+   * Whether parameter `k`, raw, is exactly `text`: false when the route has
+   * no parameter `k`.
    * @param k the parameter's position in the route pattern, from 0
    * @param text the value to compare with, as it would appear still percent-encoded
-   * @returns true when the raw parameter bytes are exactly `text`
+   * @returns true when the route has parameter `k` and its raw bytes are exactly `text`
    */
   paramIs(k: i32, text: string): boolean {
-    return httpServerSpanIs(
-      this.head,
-      this.checkParam(k, HTTP_SERVER_PARAM_START),
-      this.checkParam(k, HTTP_SERVER_PARAM_END),
-      text
-    )
+    const start: i32 = this.paramAt(k, HTTP_SERVER_PARAM_START)
+    const end: i32 = this.paramAt(k, HTTP_SERVER_PARAM_END)
+    return start >= 0 && end >= 0 && httpServerSpanIs(this.head, start, end, text)
   }
 
   /**
    * Parameter `k` percent-decoded into `out` from 0 (`routerDecode`): its
-   * length, `ROUTER_BAD_ESCAPE` for a malformed escape, or `ROUTER_NO_ROOM`
-   * when `out` is too short. Nothing is written on a code.
+   * length, `ROUTER_BAD_ESCAPE` for a malformed escape, `ROUTER_NO_ROOM`
+   * when `out` is too short, or `HANDLER_ABSENT` when the route has no
+   * parameter `k`. Nothing is written on a code.
    * @param k the parameter's position in the route pattern, from 0
    * @param out where the decoded bytes go, from index 0; the caller's buffer
-   * @returns how many decoded bytes were written, or a negative `ROUTER_*` code
+   * @returns how many decoded bytes were written, `HANDLER_ABSENT`, or a negative `ROUTER_*` code
    */
   param(k: i32, out: u8[]): i32 {
-    return routerDecode(
-      this.head,
-      this.checkParam(k, HTTP_SERVER_PARAM_START),
-      this.checkParam(k, HTTP_SERVER_PARAM_END),
-      out
-    )
+    const start: i32 = this.paramAt(k, HTTP_SERVER_PARAM_START)
+    const end: i32 = this.paramAt(k, HTTP_SERVER_PARAM_END)
+    const head: u8[] = this.head
+    if (start < 0 || end < 0 || end < start || end > toI32(head.length)) {
+      return HANDLER_ABSENT
+    }
+    return routerDecode(head, start, end, out)
   }
 
   /**
-   * Parameter `k` read as a decimal number that is not negative and fits an `i32`, or -1.
+   * Parameter `k` read as a decimal number that is not negative and fits an
+   * `i32`, or -1, which is also the answer when the route has no parameter `k`.
    * @param k the parameter's position in the route pattern, from 0
-   * @returns the number the parameter's digits spell, or -1 when it is empty, holds a non-digit or overflows
+   * @returns the number the parameter's digits spell, or -1 when the route has no parameter `k` or it is empty, holds a non-digit or overflows
    */
   paramDecimal(k: i32): i32 {
-    return httpServerDecimal(
-      this.head,
-      this.checkParam(k, HTTP_SERVER_PARAM_START),
-      this.checkParam(k, HTTP_SERVER_PARAM_END)
-    )
+    const start: i32 = this.paramAt(k, HTTP_SERVER_PARAM_START)
+    const end: i32 = this.paramAt(k, HTTP_SERVER_PARAM_END)
+    if (start < 0 || end < 0) {
+      return -1
+    }
+    return httpServerDecimal(this.head, start, end)
+  }
+
+  /** Parameter `k`'s start (`end` 0) or end (`end` 1), or why the route has no parameter `k`. */
+  private tryParamBound(k: i32, end: i32): Result<i32, string> {
+    const bound: i32 = this.paramAt(k, end)
+    if (bound < 0) {
+      return Err(`HttpServerRequest.param: the route has ${this.paramCount} parameter(s), not one at ${k}`)
+    }
+    return Ok(bound)
   }
 
   /**
-   * Parameter `k`'s start (`end` 0) or end (`end` 1) offset in `head`.
-   * Panics on a parameter the route does not have. `params` holds two
-   * entries for each of the router's parameters, so the bound on its length
-   * never refuses a `k` below `paramCount`.
+   * Parameter `k`'s start (`end` 0) or end (`end` 1) offset in `head`, or -1
+   * when the route has no parameter `k`: an offset is never negative, so -1
+   * is no answer a span gives, and the hot path builds no `Result`.
    */
-  private checkParam(k: i32, end: i32): i32 {
+  private paramAt(k: i32, end: i32): i32 {
     const params: i32[] = this.params
     const wide: i64 = toI64(k) * toI64(2) + toI64(end)
     const at: i32 = wide < toI64(0) || wide >= toI64(params.length) ? -1 : toI32(wide)
     if (k < 0 || k >= this.paramCount || at < 0 || at >= toI32(params.length)) {
-      panic(`HttpServerRequest.param: the route has ${this.paramCount} parameter(s), not one at ${k}`)
+      return -1
     }
     return params[at]
   }
@@ -749,14 +836,28 @@ const httpServerCell = (row: i32, width: i32, col: i32, length: i32): i32 => {
 }
 
 /**
- * The `monotonicNanos` instant `ns` nanoseconds after `at`. Worked in `u64`,
- * whose wrapping sum has the bits of the signed one: an instant is centuries
- * short of 2^63 and every delay a constant or a checked limit, so neither wraps.
+ * The `monotonicNanos` instant `ns` nanoseconds after `at`, or the last `i64`
+ * when the sum would pass it, which no clock reading does: an instant is
+ * centuries short of 2^63 and every delay a constant or a checked limit.
+ * Both are at least 0, so they are summed in `u64`, where two values below
+ * 2^63 cannot wrap, and the sum is turned back only once it is known to fit.
+ * A negative `at` or `ns`, which no caller passes, answers `at`.
  */
-const httpServerAfter = (at: i64, ns: i64): i64 => toI64(toU64(at) + toU64(ns))
+const httpServerAfter = (at: i64, ns: i64): i64 => {
+  if (at < 0 || ns < 0) {
+    return at
+  }
+  const sum: u64 = toU64(at) + toU64(ns)
+  const top: u64 = (toU64(1) << toU64(63)) - toU64(1)
+  return sum > top ? toI64(top) : toI64(sum)
+}
 
-/** `until - now` in nanoseconds, worked in `u64` for the same reason as `httpServerAfter`. */
-const httpServerLeft = (until: i64, now: i64): i64 => toI64(toU64(until) - toU64(now))
+/**
+ * `until - now` in nanoseconds, or 0 once `until` is not after `now`. An
+ * instant is never negative, so the difference of the later and a `now` of
+ * at least 0 fits an `i64`; a negative `now` answers 0 too.
+ */
+const httpServerLeft = (until: i64, now: i64): i64 => (until > now && now >= 0 ? until - now : toI64(0))
 
 /**
  * Whether more than `ns` nanoseconds lie between the `monotonicNanos`
@@ -900,22 +1001,45 @@ const httpServerLimit = (name: string, value: i32, low: i32, high: i32): void =>
   }
 }
 
+// The HTTP/2 connection preface (RFC 9113 §3.4), which `listenHttp1`'s `h2c` reads a connection's first bytes against.
+const HTTP_SERVER_H2C_PREFACE: string = "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
+const HTTP_SERVER_H2C_PREFACE_SIZE: i32 = 24
+
+/**
+ * Feeds `conn` the `[off, end)` of `buf` that an h2c sniff read ahead, behind
+ * the window's range test, spelled so the prover reads it: the sniff stops at
+ * its head's 24 bytes, so the test always holds. -1 should it ever fail.
+ */
+const httpServerFeedHead = (conn: Http1Connection, buf: u8[], off: i32, end: i32): i32 => {
+  if (off >= 0 && off <= end && end <= toI32(buf.length)) {
+    return conn.feed(buf, off, end - off)
+  }
+  return toI32(-1)
+}
+
 /**
  * One HTTP/1.1 slot's bookkeeping beside the carrier's connection in it: the
- * slot number, its generation, its request, and whether it is open, waits for
- * a free request or is being driven. `listenHttp1` makes one per carrier slot.
+ * slot number, its carrier, its generation, its request, and whether it is
+ * open, waits for a free request or is being driven. `listenHttp1` and
+ * `listenHttp1Tls` make one per carrier slot.
  */
 class HttpServerH1Slot {
-  /** The carrier's slot number. */
-  slot: i32
-  /** Bumped each time the slot closes, so an answer still owed to the connection before is dropped; it wraps. */
-  gen: i32 = 0
   /** The request the slot is reading or answering, null for none. */
   current: HttpServerRequest | null = null
-  /** Whether the carrier's connection in the slot is open. */
-  open: boolean = false
-  /** Whether it stopped reading for want of a free request and waits on `starved`. */
-  starved: boolean = false
+  /** The slot's first bytes while `sniff`: 24 on a listener that takes h2c peers, none on any other. */
+  head: u8[] = []
+  /** When the slot was accepted, in `monotonicNanos`: while `sniff`, its `prefaceTimeout` starts here. */
+  since: i64 = 0
+  /** The slot's index in the server's `h1Slots`, which is also its poll token. */
+  slot: i32
+  /** The slot's number in its own carrier. */
+  carrier: i32
+  /** Its carrier's `outputSize`. */
+  outputSize: i32
+  /** The interest a TLS slot is armed for, which `h1Arm` compares against; the cleartext carrier keeps its own. */
+  armed: i32 = 0
+  /** Bumped each time the slot closes, so an answer still owed to the connection before is dropped; it wraps. */
+  gen: i32 = 0
   /**
    * 0 while no `drive` of it runs, 1 while one does, 2 once a call inside it
    * (an answer screened while it reads) asked for another pass. The nested
@@ -923,17 +1047,35 @@ class HttpServerH1Slot {
    * requests one write pipelines.
    */
   driving: i32 = 0
+  /** How many of `head` are read. */
+  got: i32 = 0
+  /** Whether the slot is on the TLS carrier (`listenHttp1Tls`) rather than the cleartext one. */
+  tls: boolean
+  /** Whether the carrier's connection in the slot is open. */
+  open: boolean = false
+  /** Whether it stopped reading for want of a free request and waits on `starved`. */
+  starved: boolean = false
+  /**
+   * Whether the slot is on a listener that takes h2c peers and has not yet
+   * read the byte that decides (`listenHttp1`'s `h2c`): `head` holds what it
+   * has read of the preface so far.
+   */
+  sniff: boolean = false
 
-  constructor(slot: i32) {
+  constructor(slot: i32, tls: boolean, carrier: i32, outputSize: i32) {
     this.slot = slot
+    this.tls = tls
+    this.carrier = carrier
+    this.outputSize = outputSize
   }
 }
 
 /**
- * One handler for HTTP/1.1, HTTP/2 over TLS and HTTP/3: configure up to one
- * listener of each kind, then loop on `waitSigned` (or `wait`), `ready` and
- * `take`, answering each request with `send`, `json` and `sendJson`,
- * `problem`, `refuse`, or `start`, `write` and `end`.
+ * One handler for HTTP/1.1 (cleartext and over TLS), HTTP/2 (over TLS and
+ * cleartext) and HTTP/3: configure up to one listener of each kind, then
+ * loop on `waitSigned` (or `wait`), `ready` and `take`, answering each
+ * request with `send`, `json` and `sendJson`, `problem`, `refuse`, or
+ * `start`, `write` and `end`.
  */
 export class HttpServer {
   private router: Router
@@ -985,8 +1127,12 @@ export class HttpServer {
   /** When `wait` next looks for timeouts. */
   private sweepAt: i64 = 0
 
-  // HTTP/1.1: the carrier, its listener, and a record per slot.
+  // HTTP/1.1: the two carriers, and a record per slot of either. Cleartext
+  // slot `s` is record `h1Base + s`, TLS slot `s` is record `h1TlsBase + s`.
   private h1: Http1Server | null = null
+  private h1Tls: Http1TlsServer | null = null
+  private h1Base: i32 = 0
+  private h1TlsBase: i32 = 0
   /** Per listener (`-100 - token`): when its rest for want of descriptors ends, 0 while it is not resting. */
   private restUntil: i64[]
   private h1Slots: HttpServerH1Slot[]
@@ -1042,7 +1188,8 @@ export class HttpServer {
   /** The readiness loop's descriptor, from `pollCreate`. */
   private loop: i32 = 0
   private h1Fd: i32 = -1
-  private h1OutputSize: i32 = 0
+  /** The HTTP/1.1 over TLS listener, -1 until `listenHttp1Tls`. */
+  private h1TlsFd: i32 = -1
   /** Where `feedStarved` takes the next slot of `starved`; the slots before it are spent. */
   private starvedHead: i32 = 0
   /** Where `fromFields` writes next in a request's head. */
@@ -1052,6 +1199,10 @@ export class HttpServer {
   /** The cleartext HTTP/2 listener, -1 until `listenH2c`. */
   private h2cFd: i32 = -1
   private prefaceTimeout: i32 = 0
+  /** `HttpServerLimits.minEvents`: a turn's batch, with `maxWaitUs` above 0. */
+  private minEvents: i32 = 1
+  /** `HttpServerLimits.maxWaitUs`: how long a turn holds a short batch open, in microseconds. */
+  private maxWaitUs: i32 = 0
   private perConnection3: i32 = 1
   /** The HTTP/3 listener's UDP socket, or -1. */
   private h3Fd: i32 = -1
@@ -1063,7 +1214,8 @@ export class HttpServer {
 
   /**
    * A server routing through `router`, held to `limits`. It has no listener
-   * yet: add them with `listenHttp1`, `listenHttp2Tls` and `listenHttp3`.
+   * yet: add them with `listenHttp1`, `listenHttp1Tls`, `listenH2c`,
+   * `listenHttp2Tls` and `listenHttp3`.
    * Panics on a limit outside its range.
    * @param limits the caps and timeouts, read once here
    * @param router the routes, which the server keeps and consults at each request head
@@ -1080,6 +1232,8 @@ export class HttpServer {
     httpServerLimit("altSvcMaxAge", limits.altSvcMaxAge, 0, 2147483647)
     httpServerLimit("altSvcPort", limits.altSvcPort, 0, 65535)
     httpServerLimit("maxEvents", limits.maxEvents, 1, 65536)
+    httpServerLimit("minEvents", limits.minEvents, 1, 65536)
+    httpServerLimit("maxWaitUs", limits.maxWaitUs, 0, 1000000)
     httpServerLimit("jsonBytes", limits.jsonBytes, 256, HTTP_SERVER_MAX_BODY)
     this.router = router
     this.maxBody = limits.maxBody
@@ -1091,6 +1245,8 @@ export class HttpServer {
     this.bodyTimeout = toI64(limits.bodyTimeout) * HTTP_SERVER_NANOS_PER_MS
     this.idleTimeout = toI64(limits.idleTimeout) * HTTP_SERVER_NANOS_PER_MS
     this.prefaceTimeout = limits.prefaceTimeout
+    this.minEvents = limits.minEvents
+    this.maxWaitUs = limits.maxWaitUs
     this.requests = []
     this.free = []
     for (let k: i32 = 0; k < limits.requests; k++) {
@@ -1142,7 +1298,7 @@ export class HttpServer {
     this.outValues = []
     this.h1Slots = []
     this.starved = []
-    this.restUntil = new Array<i64>(4)
+    this.restUntil = new Array<i64>(5)
     this.h2Clear = []
     this.h2Gen = []
     this.h2Open = []
@@ -1166,42 +1322,112 @@ export class HttpServer {
 
   /**
    * Serves HTTP/1.1 on `fd`, a listening TCP socket the program made, with up
-   * to `slots` connections. Panics on a second HTTP/1.1 listener, or when
-   * `config` would let in a head past `limits.maxHead` (its `maxTarget`, its
-   * `maxHeaderBytes` and 44 bytes of request line) or more fields than
-   * `limits.maxFields`. `config.maxBody` is set to `limits.maxBody`.
+   * to `slots` connections. Panics on a second cleartext HTTP/1.1 listener,
+   * when `config` would let in a head past `limits.maxHead` (its `maxTarget`,
+   * its `maxHeaderBytes` and 44 bytes of request line) or more fields than
+   * `limits.maxFields`, or when `slots`, with the TLS listener's if it came
+   * first, pass 1048576. `config.maxBody` is set to `limits.maxBody`.
+   *
+   * With `h2c`, the listener also takes cleartext HTTP/2 peers by prior
+   * knowledge: each connection's first bytes are read, up to 24, against the
+   * HTTP/2 preface. One whose 24 bytes are the preface is served as h2c
+   * with `h2c`'s caps, as `listenH2c` serves it (up to `slots` such
+   * connections, beside the HTTP/1.1 ones); one whose first byte to differ
+   * comes sooner, or that ends first, is served as HTTP/1.1, with what was
+   * read as the start of its input. One that sends part of the preface and
+   * then nothing is closed `limits.prefaceTimeout` after it was accepted.
+   * There is no `Upgrade: h2c`. Without `h2c`, nothing is read ahead and
+   * every connection is HTTP/1.1. Panics also, with `h2c`, as `listenH2c`
+   * does on its `config` and `slots`, and when an h2c listener is already
+   * configured.
    * @param fd the listening socket's descriptor, still the program's to close
    * @param config the carrier's caps and timeouts, kept by the carrier
    * @param slots the most connections held at once
+   * @param h2c the h2c carrier's caps, to take h2c peers on this listener; null, the default, for none
    */
-  listenHttp1(fd: i32, config: Http1Config, slots: i32): void {
+  listenHttp1(fd: i32, config: Http1Config, slots: i32, h2c: Http2Config | null = null): void {
     if (this.h1Fd >= 0) {
       panic("HttpServer.listenHttp1: an HTTP/1.1 listener is already configured")
     }
+    this.checkHttp1("listenHttp1", config, slots)
+    if (h2c !== null) {
+      this.clearHttp2("listenHttp1", fd, h2c, slots)
+    }
+    this.h1 = new Http1Server(config, fd, slots)
+    this.h1Fd = fd
+    this.h1Base = this.h1Grow(slots, false, config.outputSize)
+    if (h2c !== null) {
+      const table: HttpServerH1Slot[] = this.h1Slots
+      for (let k: i32 = this.h1Base; k >= 0 && k < toI32(table.length); k++) {
+        table[k].head = new Array<u8>(HTTP_SERVER_H2C_PREFACE_SIZE)
+      }
+    }
+    pollAdd(this.loop, fd, H1_WANT_READ, HTTP_SERVER_H1_LISTENER)
+  }
+
+  /**
+   * Serves HTTP/1.1 over TLS (ALPN `http/1.1`, or none) on `fd`, a listening
+   * TCP socket the program made, with up to `slots` connections, on a port of
+   * its own: a client that offers only another protocol is shut down, never
+   * handed to the HTTP/2 listener. Its requests say `secure` true and its
+   * responses carry Alt-Svc as HTTP/2 over TLS ones do. Panics as
+   * `listenHttp1` does, on a second listener of this kind, or when `slots`,
+   * with the cleartext listener's if it came first, pass 1048576.
+   * `config.maxBody` is set to `limits.maxBody`. Serve it with `waitSigned`.
+   * @param fd the listening socket's descriptor, still the program's to close
+   * @param tls the certificate chain and TLS settings
+   * @param config the carrier's caps and timeouts, kept by the carrier
+   * @param slots the most connections held at once
+   */
+  listenHttp1Tls(fd: i32, tls: TlsServerConfig, config: Http1Config, slots: i32): void {
+    if (this.h1TlsFd >= 0) {
+      panic("HttpServer.listenHttp1Tls: an HTTP/1.1 over TLS listener is already configured")
+    }
+    this.checkHttp1("listenHttp1Tls", config, slots)
+    this.h1Tls = new Http1TlsServer(tls, config, fd, slots)
+    this.h1TlsFd = fd
+    this.h1TlsBase = this.h1Grow(slots, true, config.outputSize)
+    pollAdd(this.loop, fd, H1_WANT_READ, HTTP_SERVER_H1_TLS_LISTENER)
+  }
+
+  /**
+   * Panics, naming `name`, when `config` would let in a head past
+   * `limits.maxHead` or more fields than `limits.maxFields`, on fewer than
+   * one slot, or on more than the HTTP/1.1 tokens hold; then sets
+   * `config.maxBody` to `limits.maxBody`.
+   */
+  private checkHttp1(name: string, config: Http1Config, slots: i32): void {
     const head: i64 = toI64(config.maxTarget) + toI64(config.maxHeaderBytes) + HTTP_SERVER_H1_LINE_OVERHEAD
     if (head > toI64(this.maxHead)) {
       panic(
-        `HttpServer.listenHttp1: maxTarget ${config.maxTarget} + maxHeaderBytes ${config.maxHeaderBytes} + 44 is more than limits.maxHead ${this.maxHead}`
+        `HttpServer.${name}: maxTarget ${config.maxTarget} + maxHeaderBytes ${config.maxHeaderBytes} + 44 is more than limits.maxHead ${this.maxHead}`
       )
     }
     if (config.maxHeaders > this.maxFields) {
       panic(
-        `HttpServer.listenHttp1: maxHeaders ${config.maxHeaders} is more than limits.maxFields ${this.maxFields}`
+        `HttpServer.${name}: maxHeaders ${config.maxHeaders} is more than limits.maxFields ${this.maxFields}`
       )
     }
     if (slots < 1) {
-      panic(`HttpServer.listenHttp1: slots ${slots} is below 1`)
+      panic(`HttpServer.${name}: slots ${slots} is below 1`)
+    }
+    // A slot's record index is its poll token, which must stay below the HTTP/2 tokens.
+    if (toI64(toI32(this.h1Slots.length)) + toI64(slots) > toI64(HTTP_SERVER_H2_BASE)) {
+      panic(
+        `HttpServer.${name}: slots ${slots} and the ${this.h1Slots.length} HTTP/1.1 slots listened before are more than 1048576`
+      )
     }
     config.maxBody = this.maxBody
-    this.h1 = new Http1Server(config, fd, slots)
-    this.h1Fd = fd
-    this.h1OutputSize = config.outputSize
-    const table: HttpServerH1Slot[] = []
+  }
+
+  /** Appends a record for each of a new carrier's `slots` and answers the index of its first. */
+  private h1Grow(slots: i32, tls: boolean, outputSize: i32): i32 {
+    const table: HttpServerH1Slot[] = this.h1Slots
+    const base: i32 = toI32(table.length)
     for (let s: i32 = 0; s < slots; s++) {
-      table.push(new HttpServerH1Slot(s))
+      table.push(new HttpServerH1Slot(toI32(table.length), tls, s, outputSize))
     }
-    this.h1Slots = table
-    pollAdd(this.loop, fd, H1_WANT_READ, HTTP_SERVER_H1_LISTENER)
+    return base
   }
 
   /**
@@ -1221,10 +1447,20 @@ export class HttpServer {
    * @param slots the most connections held at once
    */
   listenH2c(fd: i32, config: Http2Config, slots: i32): void {
-    if (this.h2cFd >= 0) {
-      panic("HttpServer.listenH2c: an h2c listener is already configured")
+    this.clearHttp2("listenH2c", fd, config, slots)
+    this.h2cFd = fd
+    pollAdd(this.loop, fd, H1_WANT_READ, HTTP_SERVER_H2C_LISTENER)
+  }
+
+  /**
+   * The h2c carrier, on `fd` and with `slots` slots, for `listenH2c` or for
+   * `listenHttp1`'s `h2c`: there is one at most, so a second panics.
+   */
+  private clearHttp2(name: string, fd: i32, config: Http2Config, slots: i32): void {
+    if (this.h2c !== null) {
+      panic(`HttpServer.${name}: an h2c listener is already configured`)
     }
-    this.checkHttp2("listenH2c", config, slots)
+    this.checkHttp2(name, config, slots)
     const base: i32 = this.h2Grow(slots, this.perOf(config))
     this.h2cBase = base
     const clear: boolean[] = this.h2Clear
@@ -1232,8 +1468,6 @@ export class HttpServer {
       clear[v] = true
     }
     this.h2c = new Http2CleartextServer(config, fd, slots, this.prefaceTimeout)
-    this.h2cFd = fd
-    pollAdd(this.loop, fd, H1_WANT_READ, HTTP_SERVER_H2C_LISTENER)
   }
 
   /** The checks every HTTP/2 listener's configuration passes. */
@@ -1342,8 +1576,10 @@ export class HttpServer {
    * field on every HTTP/1.1 and HTTP/2 response. Each connection holds at most
    * `quic.maxStreamsBidi` requests and a quarter of `limits.requests`; a
    * stream past that is rejected with H3_REQUEST_REJECTED. Panics on a second
-   * HTTP/3 listener, a `maxFieldSectionSize` past `limits.maxHead`, or
-   * `webtransportSessions` above 0. Serve it with `waitSigned`.
+   * HTTP/3 listener, a `maxFieldSectionSize` past `limits.maxHead`,
+   * `webtransportSessions` above 0, or a `slots`, timeout or configuration
+   * `openHttp3Server` refuses (slots 1 to 65536, timeouts at least 1, and the
+   * rules each connection checks, `http3ConfigFault`). Serve it with `waitSigned`.
    * @param fd the UDP socket's descriptor, still the program's to close
    * @param quic the QUIC and TLS settings
    * @param config the HTTP/3 caps
@@ -1365,12 +1601,16 @@ export class HttpServer {
     if (slots < 1) {
       panic(`HttpServer.listenHttp3: slots ${slots} is below 1`)
     }
+    const opened = openHttp3Server(quic, config, fd, slots, entropy)
+    if (!opened.ok) {
+      panic(`HttpServer.listenHttp3: ${opened.error}`)
+    }
     let per: i64 = toI64(toI32(this.requests.length) / 4)
     if (quic.maxStreamsBidi < per) {
       per = quic.maxStreamsBidi
     }
     this.perConnection3 = per < toI64(1) ? 1 : toI32(per)
-    this.h3 = new Http3Server(quic, config, fd, slots, entropy)
+    this.h3 = opened.value
     this.h3Fd = fd
     this.h3Gen = httpServerZeros(toI64(slots), toI32(0))
     this.h3Count = httpServerZeros(toI64(slots), toI32(0))
@@ -1424,14 +1664,14 @@ export class HttpServer {
 
   /**
    * One turn of the loop for a server with no TLS or QUIC listener: as
-   * `waitSigned`, with no key. It serves HTTP/1.1 and h2c (`listenH2c`).
-   * Panics when an HTTP/2 over TLS or HTTP/3 listener is configured, since a
-   * handshake there needs the key.
+   * `waitSigned`, with no key. It serves cleartext HTTP/1.1 and h2c
+   * (`listenH2c`). Panics when an HTTP/1.1 or HTTP/2 over TLS or an HTTP/3
+   * listener is configured, since a handshake there needs the key.
    * @param timeoutMs the longest to block, in milliseconds, or -1 to block until something is ready
    * @returns how many whole requests are queued for `take` after this turn
    */
   wait(timeoutMs: i32): i32 {
-    if (this.h2Fd >= 0 || this.h3 !== null) {
+    if (this.h2Fd >= 0 || this.h1TlsFd >= 0 || this.h3 !== null) {
       panic("HttpServer.wait: a TLS or QUIC listener needs the certificate's key; call waitSigned")
     }
     return this.turnWith(timeoutMs, null)
@@ -1443,7 +1683,7 @@ export class HttpServer {
    * QUIC handshake with `key`, closes what is past its timeouts, and answers
    * how many whole requests are waiting for `take`.
    * @param timeoutMs the longest to block, in milliseconds, or -1 to block until something is ready
-   * @param key the certificate's P-256 private key; borrowed for the call, still the caller's to wipe
+   * @param key the certificate's private key, P-256 or RSA as `signatureScheme` says; borrowed for the call, still the caller's to wipe
    * @returns how many whole requests are queued for `take` after this turn
    */
   waitSigned(timeoutMs: i32, key: Secret<u8[]>): i32 {
@@ -1465,6 +1705,7 @@ export class HttpServer {
     timeout = this.restListener(this.h1Fd, HTTP_SERVER_H1_LISTENER, now, timeout)
     timeout = this.restListener(this.h2Fd, HTTP_SERVER_H2_LISTENER, now, timeout)
     timeout = this.restListener(this.h2cFd, HTTP_SERVER_H2C_LISTENER, now, timeout)
+    timeout = this.restListener(this.h1TlsFd, HTTP_SERVER_H1_TLS_LISTENER, now, timeout)
     const h3: Http3Server | null = this.h3
     if (h3 !== null) {
       h3.flush(now / HTTP_SERVER_NANOS_PER_MS)
@@ -1474,7 +1715,11 @@ export class HttpServer {
       }
     }
     timeout = this.sweepCap(now, timeout)
-    const n: i32 = pollWait(this.loop, this.readyFds, timeout)
+    // A turn with work in hand (timeout 0) takes what is ready and goes.
+    const n: i32 =
+      this.minEvents > 1 && this.maxWaitUs > 0 && timeout !== 0
+        ? pollWaitBatchUs(this.loop, this.readyFds, timeout, this.minEvents, this.maxWaitUs)
+        : pollWait(this.loop, this.readyFds, timeout)
     now = monotonicNanos()
     this.turnAt = now
     this.h3Readable = false
@@ -1494,6 +1739,8 @@ export class HttpServer {
         this.acceptHttp2()
       } else if (token === HTTP_SERVER_H2C_LISTENER) {
         this.acceptH2c()
+      } else if (token === HTTP_SERVER_H1_TLS_LISTENER) {
+        this.acceptHttp1Tls()
       } else if (token === HTTP_SERVER_H3_SOCKET) {
         this.h3Readable = true
       } else if (token <= -2 && token > HTTP_SERVER_H1_LISTENER) {
@@ -1504,15 +1751,19 @@ export class HttpServer {
       } else if (token >= HTTP_SERVER_H2_BASE) {
         this.h2Serve(toI32(toI64(token) - toI64(HTTP_SERVER_H2_BASE)), events, key)
       } else if (token >= 0) {
-        this.h1Serve(token, events)
+        this.h1Serve(token, events, key)
       }
     }
     if (h3 !== null && key !== null) {
       this.h3Turn(h3, now, key)
     }
     const h1: Http1Server | null = this.h1
-    if (h1 !== null && h1.expire(now) > 0) {
-      this.h1Sweep(h1)
+    const h1Tls: Http1TlsServer | null = this.h1Tls
+    // Both carriers expire before the one sweep that forgets what either closed.
+    const closed: i32 = h1 !== null ? h1.expire(now) : 0
+    const closedTls: i32 = h1Tls !== null ? h1Tls.expire(now) : 0
+    if (closed > 0 || closedTls > 0) {
+      this.h1Sweep()
     }
     this.feedStarved()
     if (now >= this.sweepAt) {
@@ -1593,15 +1844,17 @@ export class HttpServer {
     this.unlisten(this.h1Fd, HTTP_SERVER_H1_LISTENER)
     this.unlisten(this.h2Fd, HTTP_SERVER_H2_LISTENER)
     this.unlisten(this.h2cFd, HTTP_SERVER_H2C_LISTENER)
-    const h1: Http1Server | null = this.h1
-    if (h1 !== null) {
-      for (const s of this.h1Slots) {
-        if (s.open && h1.holds(s.slot)) {
-          if (s.current === null && (h1.resting(s.slot) || !h1.connection(s.slot).wantsWrite())) {
-            this.h1Close(h1, s.slot)
-          } else {
-            h1.connection(s.slot).closeAfter = true
-          }
+    this.unlisten(this.h1TlsFd, HTTP_SERVER_H1_TLS_LISTENER)
+    for (const s of this.h1Slots) {
+      const conn: Http1Connection | null = s.open ? this.h1Conn(s) : null
+      if (conn !== null && this.h1Holds(s)) {
+        if (s.tls && s.current === null && !conn.wantsWrite()) {
+          // TLS may still hold sealed records: `settle` closes once they are sent.
+          this.settle(s, conn)
+        } else if (s.current === null && (this.h1Resting(s) || !conn.wantsWrite())) {
+          this.h1Close(s)
+        } else {
+          conn.closeAfter = true
         }
       }
     }
@@ -1643,15 +1896,17 @@ export class HttpServer {
    */
   connections(): i32 {
     const h1: Http1Server | null = this.h1
+    const h1Tls: Http1TlsServer | null = this.h1Tls
     const h2: Http2TlsServer | null = this.h2
     const h2c: Http2CleartextServer | null = this.h2c
     const h3: Http3Server | null = this.h3
     const one: i32 = h1 !== null ? h1.busy() : 0
+    const oneTls: i32 = h1Tls !== null ? h1Tls.busy() : 0
     const two: i32 = h2 !== null ? h2.busy() : 0
     const clear: i32 = h2c !== null ? h2c.busy() : 0
     const three: i32 = h3 !== null ? h3.busy() : 0
     // Each carrier's count is an `i32`; their sum saturates rather than wraps.
-    const n: i64 = toI64(one) + toI64(two) + (toI64(clear) + toI64(three))
+    const n: i64 = toI64(one) + toI64(oneTls) + toI64(two) + (toI64(clear) + toI64(three))
     return n > toI64(2147483647) ? 2147483647 : toI32(n)
   }
 
@@ -1666,16 +1921,14 @@ export class HttpServer {
     let slot: i32 = h1.accept()
     while (slot >= 0 || slot === H1_POOL_FULL || slot === HTTP_SERVER_ACCEPT_ABORTED) {
       if (slot >= 0) {
-        const s: HttpServerH1Slot | null = this.h1Slot(slot)
+        const s: HttpServerH1Slot | null = this.h1Record(this.h1Base, slot)
         if (s === null) {
           // `listenHttp1` makes a record for every carrier slot, so a slot
           // without one is no connection the server can serve: it is
           // closed, never left open and unwatched.
           h1.close(slot)
         } else {
-          s.open = true
-          s.current = null
-          pollAdd(this.loop, h1.fd(slot), H1_WANT_READ, slot)
+          this.h1Opened(s, h1.fd(slot))
         }
       }
       slot = h1.accept()
@@ -1687,24 +1940,311 @@ export class HttpServer {
     }
   }
 
-  /** A ready HTTP/1.1 socket: read or written, then driven. */
-  private h1Serve(slot: i32, events: i32): void {
-    const h1: Http1Server | null = this.h1
-    if (h1 === null || !h1.holds(slot)) {
+  /** Takes every waiting HTTP/1.1 over TLS connection, each handshake with a fresh random and key share. */
+  private acceptHttp1Tls(): void {
+    const h1Tls: Http1TlsServer | null = this.h1Tls
+    if (h1Tls === null || this.draining) {
       return
     }
+    while (true) {
+      if (!this.drawHandshake()) {
+        this.refuseWaiting(this.h1TlsFd, HTTP_SERVER_H1_TLS_LISTENER)
+        return
+      }
+      const slot: i32 = h1Tls.accept(this.rnd, this.keyBuf)
+      if (slot >= 0) {
+        const s: HttpServerH1Slot | null = this.h1Record(this.h1TlsBase, slot)
+        if (s === null) {
+          // As in `acceptHttp1`: a carrier slot without a record is closed.
+          h1Tls.close(slot)
+        } else {
+          this.h1Opened(s, h1Tls.fd(slot))
+        }
+      } else if (slot === HTTP_SERVER_ACCEPT_NONE) {
+        return
+      } else if (slot !== TLS_TCP_POOL_FULL && slot !== HTTP_SERVER_ACCEPT_ABORTED) {
+        // Out of descriptors or memory: rest the listener, as `acceptHttp1` does.
+        this.rest(this.h1TlsFd, HTTP_SERVER_H1_TLS_LISTENER)
+        return
+      }
+    }
+  }
+
+  /**
+   * Draws the next handshake's server random and key share into `rnd` and
+   * `keyBuf`. False when the operating system gave no randomness, with the
+   * key buffer zeroed: no handshake may start on what was not drawn.
+   */
+  private drawHandshake(): boolean {
+    if (crypto.getRandomValues(this.rnd).isOk() && crypto.getRandomValues(this.keyBuf).isOk()) {
+      return true
+    }
+    secureZero(this.keyBuf)
+    return false
+  }
+
+  /**
+   * The operating system gave no randomness for a TLS handshake: every
+   * connection waiting on listener `fd` is taken and closed before any byte
+   * is read or written, so a client sees its connection end rather than
+   * hang, and the listener is left empty rather than readable for the loop
+   * to spin on. The next connection draws again. A failure to take one but
+   * "none waiting" (out of descriptors or memory) rests the listener, as
+   * `acceptHttp1` does.
+   */
+  private refuseWaiting(fd: i32, token: i32): void {
+    const peer: u8[] = new Array<u8>(18)
+    let conn: i32 = tcpAccept(fd, peer)
+    while (conn >= 0 || conn === HTTP_SERVER_ACCEPT_ABORTED) {
+      if (conn >= 0) {
+        netClose(conn)
+      }
+      conn = tcpAccept(fd, peer)
+    }
+    if (conn !== HTTP_SERVER_ACCEPT_NONE) {
+      this.rest(fd, token)
+    }
+  }
+
+  /** The record of carrier slot `slot` on the carrier whose records start at `base`, or null past the table. */
+  private h1Record(base: i32, slot: i32): HttpServerH1Slot | null {
+    const v: i64 = toI64(base) + toI64(slot)
+    return this.h1Slot(v <= toI64(2147483647) ? toI32(v) : toI32(-1))
+  }
+
+  /** A slot its carrier has just accepted on `fd`: open, with no request, and watched for reading. */
+  private h1Opened(s: HttpServerH1Slot, fd: i32): void {
+    s.open = true
+    s.current = null
+    s.armed = H1_WANT_READ
+    s.sniff = toI32(s.head.length) === HTTP_SERVER_H2C_PREFACE_SIZE
+    s.got = 0
+    s.since = this.turnAt
+    pollAdd(this.loop, fd, H1_WANT_READ, s.slot)
+  }
+
+  /** A ready HTTP/1.1 socket: read or written, a TLS handshake signed with `key`, then driven. */
+  private h1Serve(slot: i32, events: i32, key: Secret<u8[]> | null): void {
     const s: HttpServerH1Slot | null = this.h1Slot(slot)
-    if (s === null) {
-      // As in `acceptHttp1`: a carrier slot without a record is closed.
-      h1.close(slot)
+    if (s === null || !this.h1Holds(s)) {
       return
     }
-    if ((events & HTTP_SERVER_READ_BITS) !== 0) {
-      h1.readable(slot)
+    const read: boolean = (events & HTTP_SERVER_READ_BITS) !== 0
+    const h1Tls: Http1TlsServer | null = this.h1Tls
+    if (s.tls && h1Tls !== null) {
+      let wants: i32 = read ? h1Tls.readable(s.carrier) : h1Tls.writable(s.carrier)
+      // A handshake signs once; the bound only stops a carrier that kept asking.
+      for (
+        let turn: i32 = 0;
+        turn < 4 && key !== null && (wants & TLS_RECORD_SIGN) !== 0 && h1Tls.holds(s.carrier);
+        turn++
+      ) {
+        wants = h1Tls.signP256(s.carrier, key)
+      }
     } else {
-      h1.writable(slot)
+      const h1: Http1Server | null = this.h1
+      if (h1 !== null && s.sniff && !this.h1Sniff(s, h1)) {
+        return
+      }
+      if (h1 !== null) {
+        if (read) {
+          h1.readable(s.carrier)
+        } else {
+          h1.writable(s.carrier)
+        }
+      }
     }
-    this.drive(h1, s)
+    this.drive(s)
+  }
+
+  /**
+   * A ready socket on a listener that takes h2c peers, not yet decided:
+   * reads into `s.head` up to the preface's 24 bytes. The first byte that
+   * differs from the preface, the peer's end or a failed read gives the slot
+   * to HTTP/1.1, with what was read as its first input; 24 that match move
+   * the socket to the h2c carrier. Answers whether the slot is HTTP/1.1's
+   * now, for `h1Serve` to read on; false while it waits for more, or once it
+   * is h2c's or closed.
+   */
+  private h1Sniff(s: HttpServerH1Slot, h1: Http1Server): boolean {
+    const fd: i32 = h1.fd(s.carrier)
+    const head: u8[] = s.head
+    const want: string = HTTP_SERVER_H2C_PREFACE
+    let got: i32 = s.got
+    while (got >= 0 && got < toI32(head.length)) {
+      const n: i32 = netRead(fd, head, got, toI32(head.length) - got)
+      if (n === HTTP_SERVER_ACCEPT_NONE) {
+        return false
+      }
+      if (n <= 0) {
+        // The peer's end or a failure: HTTP/1.1 reads it again and answers it as it does today.
+        return this.h1Decided(s, h1)
+      }
+      // `netRead` answers at most the `room` bytes it was asked for, so `gap`
+      // is never negative and `end` is `got + n`, at most the head's 24. A
+      // larger answer would end the head at its last byte.
+      const size: i32 = toI32(head.length)
+      const room: i32 = size - got
+      let end: i32 = size
+      if (room >= 0) {
+        const gap: i32 = room - n
+        if (gap >= 0) {
+          end = size - gap
+        }
+      }
+
+      for (let k: i32 = got; k < end && k < toI32(head.length) && k < toI32(want.length); k++) {
+        if (toI32(head[k]) !== toI32(want.charCodeAt(k))) {
+          s.got = end
+          return this.h1Decided(s, h1)
+        }
+      }
+      got = end
+      s.got = end
+    }
+    this.h1ToH2c(s, h1)
+    return false
+  }
+
+  /**
+   * Slot `s` is HTTP/1.1's: what it read ahead is its connection's first
+   * input, stamped as `readable` stamps what it reads. False, with the slot
+   * closed, should the connection not take it all.
+   */
+  private h1Decided(s: HttpServerH1Slot, h1: Http1Server): boolean {
+    s.sniff = false
+    const head: u8[] = s.head
+    const got: i32 = s.got
+    if (got <= 0) {
+      return true
+    }
+    const conn: Http1Connection = h1.connection(s.carrier)
+    // A fresh connection has room for a head, past the 24 bytes this hands it.
+    const taken: i32 = httpServerFeedHead(conn, head, toI32(0), got)
+    conn.lastActive = this.turnAt
+    conn.headArrived(this.turnAt)
+    if (taken !== got) {
+      this.h1Close(s)
+      return false
+    }
+    return true
+  }
+
+  /**
+   * Slot `s` read the whole preface: its socket leaves HTTP/1.1's loop and
+   * carrier, unclosed, for the h2c carrier, which takes the 24 bytes as
+   * `listenH2c`'s accept would have read them, and is served at once.
+   */
+  private h1ToH2c(s: HttpServerH1Slot, h1: Http1Server): void {
+    s.sniff = false
+    const h2c: Http2CleartextServer | null = this.h2c
+    // `listenHttp1` makes the h2c carrier with the sniffing records, and an
+    // unread slot is released, so neither close is reached; each keeps the socket owned.
+    if (h2c === null) {
+      this.h1Close(s)
+      return
+    }
+    const freed: i32 = h1.release(s.carrier)
+    if (freed < 0) {
+      this.h1Close(s)
+      return
+    }
+    pollRemove(this.loop, freed)
+    this.h1Forget(s)
+    const slot: i32 = h2c.adopt(freed, s.head)
+    if (slot < 0) {
+      return
+    }
+    const v: i64 = toI64(this.h2cBase) + toI64(slot)
+    const at: i32 = v <= 2147483647 ? toI32(v) : toI32(-1)
+    if (this.h2Opened(at, freed)) {
+      this.h2Serve(at, H1_WANT_READ, null)
+    } else {
+      h2c.close(slot)
+    }
+  }
+
+  /** Whether `s`'s carrier holds a connection in it. */
+  private h1Holds(s: HttpServerH1Slot): boolean {
+    if (s.tls) {
+      const h1Tls: Http1TlsServer | null = this.h1Tls
+      return h1Tls !== null && h1Tls.holds(s.carrier)
+    }
+    const h1: Http1Server | null = this.h1
+    return h1 !== null && h1.holds(s.carrier)
+  }
+
+  /** The connection in `s`, which a TLS carrier shares while the slot has read nothing; null with no carrier. */
+  private h1Conn(s: HttpServerH1Slot): Http1Connection | null {
+    if (s.tls) {
+      const h1Tls: Http1TlsServer | null = this.h1Tls
+      return h1Tls !== null ? h1Tls.connection(s.carrier) : null
+    }
+    const h1: Http1Server | null = this.h1
+    return h1 !== null ? h1.connection(s.carrier) : null
+  }
+
+  /**
+   * `s`'s carrier's next event; `H1_ERROR` with no carrier, or for a TLS slot
+   * whose handshake chose another protocol: the carrier's own `refused` reads
+   * false once its shutdown has moved TLS past open, and would then hand on a
+   * request the client sent after its Finished.
+   */
+  private h1Next(s: HttpServerH1Slot): i32 {
+    if (s.tls) {
+      const h1Tls: Http1TlsServer | null = this.h1Tls
+      if (h1Tls === null) {
+        return H1_ERROR
+      }
+      const chosen: string = h1Tls.alpn(s.carrier)
+      return chosen === "" || chosen === H1_ALPN ? h1Tls.next(s.carrier) : H1_ERROR
+    }
+    const h1: Http1Server | null = this.h1
+    return h1 !== null ? h1.next(s.carrier) : H1_ERROR
+  }
+
+  /** What `s`'s carrier sends now and the interest it answers; `H1_DONE` with no carrier. */
+  private h1Flush(s: HttpServerH1Slot): i32 {
+    if (s.tls) {
+      const h1Tls: Http1TlsServer | null = this.h1Tls
+      return h1Tls !== null ? h1Tls.flush(s.carrier) : H1_DONE
+    }
+    const h1: Http1Server | null = this.h1
+    return h1 !== null ? h1.flush(s.carrier) : H1_DONE
+  }
+
+  /**
+   * Whether TLS slot `s`, whose flush answered `wants`, still has sealed
+   * records to send or is shutting down after `conn` ended: closing it now
+   * would drop what `TlsTcpServer.close` cannot send in one attempt, so a
+   * draining server waits for `H1_DONE`. Always false for a cleartext slot,
+   * whose unsent bytes are `conn`'s own.
+   */
+  private h1Sealing(s: HttpServerH1Slot, conn: Http1Connection, wants: i32): boolean {
+    return s.tls && ((wants & H1_WANT_WRITE) !== 0 || conn.isDone())
+  }
+
+  /** Whether `s` rests its buffers while idle; a TLS slot never does. */
+  private h1Resting(s: HttpServerH1Slot): boolean {
+    const h1: Http1Server | null = this.h1
+    return !s.tls && h1 !== null && h1.resting(s.carrier)
+  }
+
+  /** Arms `s`'s socket for `wants`, unless it is armed for it already. */
+  private h1Arm(s: HttpServerH1Slot, wants: i32): void {
+    const interest: i32 = wants & (H1_WANT_READ | H1_WANT_WRITE)
+    if (s.tls) {
+      const h1Tls: Http1TlsServer | null = this.h1Tls
+      if (h1Tls !== null && h1Tls.holds(s.carrier) && s.armed !== interest) {
+        s.armed = interest
+        pollModify(this.loop, h1Tls.fd(s.carrier), interest, s.slot)
+      }
+      return
+    }
+    const h1: Http1Server | null = this.h1
+    if (h1 !== null && h1.rearm(s.carrier, wants)) {
+      pollModify(this.loop, h1.fd(s.carrier), interest, s.slot)
+    }
   }
 
   /**
@@ -1712,57 +2252,126 @@ export class HttpServer {
    * settles it. A head with no free request left waits: the slot stops
    * reading and goes on `starved` until a request is handed back.
    */
-  private drive(h1: Http1Server, s: HttpServerH1Slot): void {
+  private drive(s: HttpServerH1Slot): void {
     if (s.driving !== 0) {
       s.driving = 2
       return
     }
     s.driving = 1
-    this.drivePass(h1, s)
+    this.drivePass(s)
     while (s.driving === 2 && s.open) {
       s.driving = 1
-      this.drivePass(h1, s)
+      this.drivePass(s)
     }
     s.driving = 0
   }
 
   /** `drive` for the slot request `r` was read on; nothing once that slot has no record, as `live` then says too. */
-  private driveOf(h1: Http1Server, r: HttpServerRequest): void {
+  private driveOf(r: HttpServerRequest): void {
     const s: HttpServerH1Slot | null = this.h1Slot(r.slot)
     if (s !== null) {
-      this.drive(h1, s)
+      this.drive(s)
     }
   }
 
   /** One pass of `drive`: the slot's events until it needs more input, then `settle`. */
-  private drivePass(h1: Http1Server, s: HttpServerH1Slot): void {
-    const slot: i32 = s.slot
-    const conn: Http1Connection = h1.connection(slot)
+  private drivePass(s: HttpServerH1Slot): void {
+    const conn: Http1Connection | null = this.h1Conn(s)
+    if (conn === null) {
+      return
+    }
     let event: i32 = H1_NEED_MORE
-    if (!this.starve(s) && !this.unended(s)) {
-      event = h1.next(slot)
+    if (!this.starve(s) && !this.unended(s) && !this.holding(s, conn)) {
+      event = this.h1Next(s)
       while (event !== H1_NEED_MORE && event !== H1_ERROR) {
-        if (event === H1_REQUEST) {
-          this.begin(s, conn)
-        } else if (event === H1_BODY) {
-          this.gather(s, conn)
-        } else if (event === H1_END) {
-          this.whole(s, conn)
-        } else if (event === H1_WRITE) {
-          this.resume(s, conn)
-        }
-        if (this.starve(s) || this.unended(s)) {
+        // A TLS slot's connection is built by the read that brought its first plaintext.
+        const live: Http1Connection | null = this.h1Conn(s)
+        if (live === null) {
           break
         }
-        event = h1.next(slot)
+        const socket: HttpServerRequest | null = this.socketOf(s)
+        if (socket !== null) {
+          this.frame(socket, live, event)
+        } else if (event === H1_REQUEST) {
+          this.begin(s, live)
+        } else if (event === H1_BODY) {
+          this.gather(s, live)
+        } else if (event === H1_END) {
+          this.whole(s, live)
+        } else if (event === H1_WRITE) {
+          this.resume(s, live)
+        }
+        if (this.starve(s) || this.unended(s) || this.holding(s, live)) {
+          break
+        }
+        event = this.h1Next(s)
       }
     }
     if (event === H1_ERROR) {
       // The carrier has written its refusal and ends the connection; a
-      // request it was reading is nobody's.
+      // request it was reading is nobody's, and a WebSocket learns why.
       this.releaseReading(s)
+      const socket: HttpServerRequest | null = this.socketOf(s)
+      const live: Http1Connection | null = this.h1Conn(s)
+      if (socket !== null && live !== null) {
+        this.shut(socket, live.status)
+      }
     }
-    this.settle(h1, s, conn)
+    const after: Http1Connection | null = this.h1Conn(s)
+    this.settle(s, after !== null ? after : conn)
+  }
+
+  /** The WebSocket slot `s` carries, the program's or closing, or null when it carries HTTP. */
+  private socketOf(s: HttpServerH1Slot): HttpServerRequest | null {
+    const r: HttpServerRequest | null = s.current
+    return r !== null && r.socket ? r : null
+  }
+
+  /**
+   * Whether slot `s` must not be asked for its next event: its WebSocket
+   * holds a message, whose bytes are the decoder's buffer that the next
+   * frame would overwrite. A full output still lets `H1_WRITE` through,
+   * which the carrier gives without decoding.
+   */
+  private holding(s: HttpServerH1Slot, conn: Http1Connection): boolean {
+    const r: HttpServerRequest | null = this.socketOf(s)
+    return r !== null && r.message && !conn.writeHeld
+  }
+
+  /**
+   * One carrier event of WebSocket `r`: a message is held for the program, a
+   * close is marked, room to send is said, and the program is told by `r`
+   * coming out of `take` again.
+   */
+  private frame(r: HttpServerRequest, conn: Http1Connection, event: i32): void {
+    if (r.state !== HTTP_SERVER_SOCKET) {
+      // Closing: the carrier only sends what is left, and the slot closes once it is.
+      return
+    }
+    if (event === H1_WS_MESSAGE) {
+      r.message = true
+      r.opcode = conn.opcode
+      r.messageData = conn.data
+      r.messageStart = conn.dataStart
+      r.messageLength = conn.dataLength
+      this.requeue(r)
+    } else if (event === H1_WS_CLOSE) {
+      this.shut(r, conn.status)
+    } else if (event === H1_WRITE) {
+      r.writable = true
+      this.requeue(r)
+    }
+  }
+
+  /** Marks WebSocket `r` closed with `code`, once, and queues it for the program. */
+  private shut(r: HttpServerRequest, code: i32): void {
+    if (r.closed) {
+      return
+    }
+    r.closed = true
+    r.closeCode = code
+    r.message = false
+    this.requeue(r)
   }
 
   /**
@@ -1794,10 +2403,6 @@ export class HttpServer {
 
   /** Drives the starved slots again while requests are free. */
   private feedStarved(): void {
-    const h1: Http1Server | null = this.h1
-    if (h1 === null) {
-      return
-    }
     const starved: HttpServerH1Slot[] = this.starved
     while (toI32(this.free.length) > 0) {
       const head: i32 = this.starvedHead
@@ -1807,8 +2412,8 @@ export class HttpServer {
       const s: HttpServerH1Slot = starved[head]
       this.starvedHead = head + 1
       s.starved = false
-      if (s.open && h1.holds(s.slot)) {
-        this.drive(h1, s)
+      if (s.open && this.h1Holds(s)) {
+        this.drive(s)
       }
     }
     // Drop the spent slots once they are half the list, so each is moved O(1) times.
@@ -1828,32 +2433,31 @@ export class HttpServer {
   }
 
   /** Sends what `slot` holds and re-arms it, or closes it once it is over; enqueues a parked request once there is room. */
-  private settle(h1: Http1Server, s: HttpServerH1Slot, conn: Http1Connection): void {
-    const slot: i32 = s.slot
-    let wants: i32 = h1.flush(slot)
+  private settle(s: HttpServerH1Slot, conn: Http1Connection): void {
+    let wants: i32 = this.h1Flush(s)
     if ((wants & H1_DONE) !== 0) {
-      this.h1Close(h1, slot)
+      this.h1Close(s)
       return
     }
-    if (this.draining && s.current === null && !conn.wantsWrite()) {
-      this.h1Close(h1, slot)
+    if (this.draining && s.current === null && !conn.wantsWrite() && !this.h1Sealing(s, conn, wants)) {
+      this.h1Close(s)
       return
     }
-    if (s.starved) {
+    // A slot that cannot read yet (no free request, or a WebSocket message
+    // the program holds) is not woken by input it would leave unread.
+    if (s.starved || this.holding(s, conn)) {
       wants = wants & ~H1_WANT_READ
     }
-    if (h1.rearm(slot, wants)) {
-      pollModify(this.loop, h1.fd(slot), wants & (H1_WANT_READ | H1_WANT_WRITE), slot)
-    }
+    this.h1Arm(s, wants)
     const r: HttpServerRequest | null = s.current
-    if (r !== null && r.state === HTTP_SERVER_PARKED && this.roomy(conn)) {
+    if (r !== null && r.state === HTTP_SERVER_PARKED && this.roomy(s, conn)) {
       this.h1Ready(r)
     }
   }
 
-  /** Whether `conn`'s output holds at most half its size unsent, so a response head fits behind it. */
-  private roomy(conn: Http1Connection): boolean {
-    return toI64(conn.outputEnd) - toI64(conn.outputStart) <= toI64(this.h1OutputSize) / toI64(2)
+  /** Whether `conn`'s output holds at most half of slot `s`'s output size unsent, so a response head fits behind it. */
+  private roomy(s: HttpServerH1Slot, conn: Http1Connection): boolean {
+    return toI64(conn.outputEnd) - toI64(conn.outputStart) <= toI64(s.outputSize) / toI64(2)
   }
 
   /** A head: a free request, the head copied into it, and its route. */
@@ -1899,7 +2503,7 @@ export class HttpServer {
     r.targetEnd = p.targetEnd
     r.kind = HTTP_SERVER_H1
     r.version = 1
-    r.secure = false
+    r.secure = s.tls
     r.slot = s.slot
     r.gen = s.gen
     if (r.methodIs("CONNECT")) {
@@ -1925,7 +2529,7 @@ export class HttpServer {
     if (r === null) {
       return
     }
-    if (this.roomy(conn)) {
+    if (this.roomy(s, conn)) {
       this.h1Ready(r)
     } else {
       r.state = HTTP_SERVER_PARKED
@@ -2020,16 +2624,23 @@ export class HttpServer {
   }
 
   /**
-   * Closes `slot` and bumps its generation, so any answer still owed for it is
+   * Closes slot `s` and bumps its generation, so any answer still owed for it is
    * dropped. A request the server alone holds goes back now; one queued or
    * taken goes back when `ready` passes it or the program answers it.
    */
-  private h1Close(h1: Http1Server, slot: i32): void {
-    h1.close(slot)
-    const s: HttpServerH1Slot | null = this.h1Slot(slot)
-    if (s !== null) {
-      this.h1Forget(s)
+  private h1Close(s: HttpServerH1Slot): void {
+    if (s.tls) {
+      const h1Tls: Http1TlsServer | null = this.h1Tls
+      if (h1Tls !== null) {
+        h1Tls.close(s.carrier)
+      }
+    } else {
+      const h1: Http1Server | null = this.h1
+      if (h1 !== null) {
+        h1.close(s.carrier)
+      }
     }
+    this.h1Forget(s)
   }
 
   /** The bookkeeping of a slot the carrier has closed. */
@@ -2039,14 +2650,17 @@ export class HttpServer {
     const r: HttpServerRequest | null = s.current
     s.current = null
     if (r !== null) {
+      if (r.state === HTTP_SERVER_SOCKET) {
+        this.shut(r, HTTP_SERVER_WS_ABNORMAL)
+      }
       this.drop(r)
     }
   }
 
   /** Every slot the carrier's `expire` closed. */
-  private h1Sweep(h1: Http1Server): void {
+  private h1Sweep(): void {
     for (const s of this.h1Slots) {
-      if (s.open && !h1.holds(s.slot)) {
+      if (s.open && !this.h1Holds(s)) {
         this.h1Forget(s)
       }
     }
@@ -2107,6 +2721,14 @@ export class HttpServer {
     r.bodyEnded = true
     r.stepped = false
     r.added = 0
+    r.socket = false
+    r.message = false
+    r.opcode = 0
+    r.messageStart = 0
+    r.messageLength = 0
+    r.writable = false
+    r.closed = false
+    r.closeCode = 0
     this.route(r)
     const declared: i32 = this.declared(r)
     if (declared > toI32(r.body.length) && !(mayStream && this.streamsBody(r.route))) {
@@ -2151,7 +2773,7 @@ export class HttpServer {
       }
     }
     r.route = route
-    r.paramCount = route >= 0 ? this.router.paramCount(route) : 0
+    r.paramCount = route >= 0 ? this.router.tryParamCount(route) : 0
   }
 
   /** Appends `buf[start .. start + n)` to `r`'s body; the caller has kept it within `maxBody`. */
@@ -2296,11 +2918,16 @@ export class HttpServer {
    * flushing is past caring.
    */
   private requeue(r: HttpServerRequest): void {
-    if (r.again || (r.state !== HTTP_SERVER_HELD && r.state !== HTTP_SERVER_STREAMING)) {
+    if (r.again || !this.programs(r)) {
       return
     }
     r.again = true
     this.queuePush(r.index)
+  }
+
+  /** Whether `r` is the program's while queued again: held, streaming or an open WebSocket. */
+  private programs(r: HttpServerRequest): boolean {
+    return r.state === HTTP_SERVER_HELD || r.state === HTTP_SERVER_STREAMING || r.state === HTTP_SERVER_SOCKET
   }
 
   /** Takes `r`'s second place out of the queue, closing the gap so the ring still holds each request at most once. */
@@ -2404,7 +3031,7 @@ export class HttpServer {
       }
       // A streaming request queued again is the program's, live or not: it learns of a reset by taking it.
       // One whose answer ended since (`end`, `trailers`) is flushing on its own, and stays out of `take`.
-      const held: boolean = r.state === HTTP_SERVER_HELD || r.state === HTTP_SERVER_STREAMING
+      const held: boolean = this.programs(r)
       if ((r.again && held) || (!r.again && this.live(r))) {
         return r
       }
@@ -2421,7 +3048,9 @@ export class HttpServer {
   /**
    * The next request, of any version, which the program now owes an answer;
    * a `streaming` request it already holds comes out again each time more
-   * of its body, its end or a reset arrives, at most once per wait. Panics
+   * of its body, its end or a reset arrives, at most once per wait, and an
+   * upgraded request (`acceptWebSocket`) comes out again for each message,
+   * for room after `H1_AGAIN` (`writable`) and once it is `closed`. Panics
    * when none is `ready`.
    * @returns the oldest queued request, the program's until it answers it
    */
@@ -2446,23 +3075,29 @@ export class HttpServer {
    * reset arrives. The program reads `body` up to `bodyLength`, hands bytes
    * back with `consume`, and only then does the peer get window to send
    * more. HTTP/1.1 and HTTP/3 requests to `route` keep the whole body, up to
-   * `maxBody`. Panics when `route` is not one of the router's.
-   * @param route a route index the server's router gave out
+   * `maxBody`. A handle another router made, or one for a route the
+   * server's router does not hold, marks nothing and answers false.
+   * @param route a handle the server's router's `addRoute` answered
+   * @returns true once the route takes its body in pieces, false for a route the server's router does not hold
    */
-  streamBody(route: i32): void {
-    this.router.paramCount(route)
-    while (toI32(this.streamRoutes.length) <= route) {
+  streamBody(route: RouteHandle): boolean {
+    if (this.router.paramCount(route) < 0) {
+      return false
+    }
+    const id: i32 = route.id
+    while (toI32(this.streamRoutes.length) <= id) {
       this.streamRoutes.push(false)
     }
     const routes: boolean[] = this.streamRoutes
     const count: i32 = this.streamCount
-    if (route >= 0 && route < toI32(routes.length) && !routes[route]) {
-      routes[route] = true
+    if (id >= 0 && id < toI32(routes.length) && !routes[id]) {
+      routes[id] = true
       // One per route, and a router has far fewer than two billion.
       if (count < 2147483647) {
         this.streamCount = count + 1
       }
     }
+    return true
   }
 
   /** Whether `route` takes its body in pieces. */
@@ -2625,8 +3260,8 @@ export class HttpServer {
       const conn: Http2Connection | null = this.h2Conn(r.slot)
       return conn === null || conn.inputEnded
     }
-    const h1: Http1Server | null = this.h1
-    return r.kind === HTTP_SERVER_H1 && h1 !== null && h1.connection(r.slot).ended()
+    const conn: Http1Connection | null = this.h1ConnOf(r)
+    return r.kind === HTTP_SERVER_H1 && conn !== null && conn.ended()
   }
 
   /** Panics, naming `who`, unless `r` is one of this server's own requests. */
@@ -2637,7 +3272,13 @@ export class HttpServer {
     }
   }
 
-  /** HTTP/1.1 slot `slot`'s record, or null for a number outside the table `listenHttp1` made one per carrier slot. */
+  /** The connection of the HTTP/1.1 slot request `r` was read on, or null when that slot has no record or no carrier. */
+  private h1ConnOf(r: HttpServerRequest): Http1Connection | null {
+    const s: HttpServerH1Slot | null = this.h1Slot(r.slot)
+    return s !== null ? this.h1Conn(s) : null
+  }
+
+  /** HTTP/1.1 slot `slot`'s record, or null for a number outside the table the HTTP/1.1 listeners made one per carrier slot. */
   private h1Slot(slot: i32): HttpServerH1Slot | null {
     const slots: HttpServerH1Slot[] = this.h1Slots
     return slot >= 0 && slot < toI32(slots.length) ? slots[slot] : null
@@ -2652,9 +3293,8 @@ export class HttpServer {
   /** Whether `r`'s connection is the one it was read on, still open, and its stream not reset. */
   private live(r: HttpServerRequest): boolean {
     if (r.kind === HTTP_SERVER_H1) {
-      const h1: Http1Server | null = this.h1
       const s: HttpServerH1Slot | null = this.h1Slot(r.slot)
-      return h1 !== null && s !== null && h1.holds(r.slot) && s.gen === r.gen
+      return s !== null && this.h1Holds(s) && s.gen === r.gen
     }
     if (r.hung) {
       return false
@@ -2737,11 +3377,10 @@ export class HttpServer {
       return HANDLER_DROPPED
     }
     if (r.kind === HTTP_SERVER_H1) {
-      const h1: Http1Server | null = this.h1
-      if (h1 === null) {
-        return HANDLER_DROPPED // `live` holds no HTTP/1.1 request without the listener
+      const conn: Http1Connection | null = this.h1ConnOf(r)
+      if (conn === null) {
+        return HANDLER_DROPPED // `live` holds no HTTP/1.1 request without its slot's carrier
       }
-      const conn: Http1Connection = h1.connection(r.slot)
       const sent: i32 = conn.respond(
         status,
         this.outNames,
@@ -2936,9 +3575,9 @@ export class HttpServer {
   private abort(r: HttpServerRequest): void {
     r.hung = true
     if (r.kind === HTTP_SERVER_H1) {
-      const h1: Http1Server | null = this.h1
-      if (h1 !== null && this.live(r)) {
-        this.h1Close(h1, r.slot)
+      const s: HttpServerH1Slot | null = this.h1Slot(r.slot)
+      if (s !== null && this.live(r)) {
+        this.h1Close(s)
       }
       return
     }
@@ -3032,9 +3671,9 @@ export class HttpServer {
     if (r.kind === HTTP_SERVER_H1) {
       // `write` keeps `len` within what the head declared, so the carrier
       // refuses only a closed connection here.
-      const h1: Http1Server | null = this.h1
-      if (h1 !== null) {
-        taken = h1.connection(r.slot).write(buf, off, len)
+      const conn: Http1Connection | null = this.h1ConnOf(r)
+      if (conn !== null) {
+        taken = conn.write(buf, off, len)
       }
       if (taken === H1_AGAIN) {
         return 0
@@ -3061,12 +3700,9 @@ export class HttpServer {
 
   /** After the program wrote to `r`: what the carrier holds is sent now on HTTP/1.1 and HTTP/2, and by the turn's flush on HTTP/3. */
   private nudge(r: HttpServerRequest): void {
-    const h1: Http1Server | null = this.h1
     const h3: Http3Server | null = this.h3
     if (r.kind === HTTP_SERVER_H1) {
-      if (h1 !== null) {
-        this.driveOf(h1, r)
-      }
+      this.driveOf(r)
     } else if (r.kind === HTTP_SERVER_H2) {
       if (this.h2Holds(r.slot)) {
         this.h2Settle(r.slot)
@@ -3088,17 +3724,17 @@ export class HttpServer {
     if (r.state !== HTTP_SERVER_STREAMING) {
       panic(`HttpServer.end: the response is not started (state ${r.state})`)
     }
-    const h1: Http1Server | null = this.h1
-    if (!this.live(r) || (r.kind === HTTP_SERVER_H1 && h1 === null)) {
+    const conn: Http1Connection | null = r.kind === HTTP_SERVER_H1 ? this.h1ConnOf(r) : null
+    if (!this.live(r) || (r.kind === HTTP_SERVER_H1 && conn === null)) {
       this.release(r)
       return HANDLER_DROPPED
     }
     if (r.left > 0 && !r.quiet) {
       panic(`HttpServer.end: the body is ${r.left} byte(s) short of the length the response declared`)
     }
-    if (r.kind === HTTP_SERVER_H1 && h1 !== null) {
-      this.finishH1(r, h1.connection(r.slot))
-      this.driveOf(h1, r)
+    if (r.kind === HTTP_SERVER_H1 && conn !== null) {
+      this.finishH1(r, conn)
+      this.driveOf(r)
       return HANDLER_SENT
     }
     r.state = HTTP_SERVER_FLUSHING
@@ -3221,11 +3857,13 @@ export class HttpServer {
    * `carry` cannot say this, since the frame is taken as 0 bytes either way.
    */
   private carryEnd(r: HttpServerRequest): i32 {
+    // A local zero: the window prover reads locals, not module constants.
+    const zero: i32 = 0
     let done: i32 = -1
     if (r.kind === HTTP_SERVER_H2) {
       const conn: Http2Connection | null = this.h2Conn(r.slot)
       if (conn !== null) {
-        done = conn.writeData(toI32(r.stream), r.pending, HTTP_SERVER_ZERO, HTTP_SERVER_ZERO, true)
+        done = conn.writeData(toI32(r.stream), r.pending, zero, zero, true)
       }
       if (done === H2_AGAIN) {
         return 0
@@ -3233,7 +3871,7 @@ export class HttpServer {
     } else {
       const h3: Http3Server | null = this.h3
       if (h3 !== null) {
-        done = h3.connection(r.slot).writeData(r.stream, r.pending, HTTP_SERVER_ZERO, HTTP_SERVER_ZERO, true)
+        done = h3.connection(r.slot).writeData(r.stream, r.pending, zero, zero, true)
       }
       if (done === H3_AGAIN) {
         return 0
@@ -3406,6 +4044,146 @@ export class HttpServer {
     }
     w.endObject()
     return w.complete() ? w.end : -1
+  }
+
+  // ---- WebSockets ------------------------------------------------------------------
+
+  /**
+   * Accepts `r`'s WebSocket opening handshake, as `Http1Connection` checks it, with
+   * `protocol`, empty for none: the 101 is queued and `r` becomes a WebSocket,
+   * `socket` set, the program's until `closeWebSocket`. It then comes out of
+   * `take` again whenever a message is held (`message`), the connection has
+   * room after `sendFrame` answered `H1_AGAIN` (`writable`), or the WebSocket
+   * is over (`closed`). Only an HTTP/1.1 request upgrades: one on HTTP/2 or
+   * HTTP/3 answers `H1_INVALID` (HTTP/2's extended CONNECT is not served).
+   * On anything but 0, `r` is as it was, the program's to answer as any other
+   * request: 400, or 426 for a wrong `Sec-WebSocket-Version`. The slot's
+   * `idleTimeout` (`Http1Config`) closes a WebSocket nothing moves on, and not
+   * `bodyTimeout`. A draining server upgrades no request, and leaves an open
+   * WebSocket open until the program closes it. Panics on another server's
+   * request; answers `H1_INVALID` for one that is not taken and unanswered.
+   * @param r a request `take` handed over and the program has not answered
+   * @param protocol the subprotocol to name in `Sec-WebSocket-Protocol`, one the client offered, or "" for none
+   * @returns 0 once the 101 is queued; `H1_INVALID` for a request that is not
+   *   held, not a valid HTTP/1.1 opening handshake, a `protocol` not a token, or on a draining server;
+   *   `H1_AGAIN` when the output has no room yet; `H1_CLOSED` when the connection closed
+   */
+  acceptWebSocket(r: HttpServerRequest, protocol: string): i32 {
+    this.own(r, "acceptWebSocket")
+    if (r.state !== HTTP_SERVER_HELD || r.kind !== HTTP_SERVER_H1 || this.draining) {
+      return H1_INVALID
+    }
+    const conn: Http1Connection | null = this.h1ConnOf(r)
+    if (!this.live(r) || conn === null) {
+      return H1_CLOSED
+    }
+    const done: i32 = conn.acceptWebSocket(protocol)
+    if (done !== 0) {
+      return done
+    }
+    r.state = HTTP_SERVER_SOCKET
+    r.socket = true
+    this.driveOf(r)
+    return 0
+  }
+
+  /** Whether `r` is an open WebSocket the program holds; panics, naming `who`, on another server's request. */
+  private ownSocket(r: HttpServerRequest, who: string): boolean {
+    this.own(r, who)
+    return r.state === HTTP_SERVER_SOCKET
+  }
+
+  /**
+   * Sends one frame on WebSocket `r`, unmasked as a server's are: a whole
+   * text or binary message, a fragment of one (`fin` false, then
+   * continuations), a ping or a pong. The payload is copied once, into the
+   * connection's output. On `H1_AGAIN`, `r` comes out of `take` again with
+   * `writable` set once there is room. Panics on another server's request.
+   * @param r a request `acceptWebSocket` upgraded and `closeWebSocket` has not handed back
+   * @param fin true when this frame ends its message; false for a fragment that continuations follow
+   * @param opcode the frame's `WS_OP_` opcode: text, binary, continuation, ping or pong, never close
+   * @param buf the payload bytes
+   * @param off where in `buf` the window starts
+   * @param len how many bytes the window holds
+   * @returns 0 once the frame is queued; `H1_AGAIN` when it does not fit yet;
+   *   `H1_INVALID` for a close, a frame the encoder refuses, one larger
+   *   than the output, a window outside `buf`, or an `r` that is not a WebSocket the program holds; `H1_CLOSED` when the WebSocket is closing or its connection closed
+   */
+  sendFrame(r: HttpServerRequest, fin: boolean, opcode: i32, buf: u8[], off: i32, len: i32): i32 {
+    if (!this.ownSocket(r, "sendFrame")) {
+      return H1_INVALID
+    }
+    // Summed in i64, where two i32s cannot overflow; a window outside `buf` leaves `end` at -1. The guard
+    // around the call restates it so that `src/bounds.ts` proves the window there.
+    const sum: i64 = toI64(off) + toI64(len)
+    let end: i32 = -1
+    if (off >= 0 && len >= 0 && sum <= toI64(buf.length)) {
+      end = toI32(sum)
+    }
+    if (end < 0) {
+      return H1_INVALID
+    }
+    r.writable = false
+    const conn: Http1Connection | null = this.h1ConnOf(r)
+    if (!this.live(r) || conn === null) {
+      return H1_CLOSED
+    }
+    let sent: i32 = H1_INVALID
+    if (off >= 0 && off <= end && end <= toI32(buf.length)) {
+      sent = conn.sendFrame(fin, opcode, buf, off, end - off)
+    }
+    if (sent === 0) {
+      this.driveOf(r)
+    }
+    return sent
+  }
+
+  /**
+   * Hands WebSocket `r`'s held message back: `message` is cleared and
+   * `messageData` may be overwritten, as the connection reads its next
+   * frame. Nothing is read past a held message, so a program that keeps one
+   * stops its peer. Panics on another server's request; does nothing when
+   * `r` is not a WebSocket the program holds.
+   * @param r a request `acceptWebSocket` upgraded, with or without a message held
+   */
+  received(r: HttpServerRequest): void {
+    if (!this.ownSocket(r, "received")) {
+      return
+    }
+    r.message = false
+    this.driveOf(r)
+  }
+
+  /**
+   * Ends WebSocket `r` and hands it back to the server: a close frame with
+   * `code` when the WebSocket is still open (a peer's close is answered by
+   * the connection already), then the connection closes once that is sent.
+   * Panics on another server's request.
+   * @param r a request `acceptWebSocket` upgraded; the server's again unless this answers `H1_INVALID`
+   * @param code a close status code `nish/net/websocket` may send, such as 1000 for a normal close
+   * @returns 0 once `r` is handed back; `H1_INVALID`, with `r` unchanged, for
+   *   an `r` that is not a WebSocket the program holds, or a code that may
+   *   not be sent while it is open
+   */
+  closeWebSocket(r: HttpServerRequest, code: i32): i32 {
+    if (!this.ownSocket(r, "closeWebSocket")) {
+      return H1_INVALID
+    }
+    const conn: Http1Connection | null = this.h1ConnOf(r)
+    if (!this.live(r) || conn === null) {
+      this.release(r)
+      return 0
+    }
+    if (conn.closeWebSocket(code) === H1_INVALID) {
+      return H1_INVALID
+    }
+    r.message = false
+    r.state = HTTP_SERVER_FLUSHING
+    if (r.again) {
+      this.unqueue(r)
+    }
+    this.driveOf(r)
+    return 0
   }
 
   /**
@@ -3613,8 +4391,10 @@ export class HttpServer {
       return
     }
     while (true) {
-      crypto.getRandomValues(this.rnd)
-      crypto.getRandomValues(this.keyBuf)
+      if (!this.drawHandshake()) {
+        this.refuseWaiting(this.h2Fd, HTTP_SERVER_H2_LISTENER)
+        return
+      }
       const slot: i32 = h2.accept(this.rnd, this.keyBuf)
       if (slot >= 0) {
         // `h2Grow` gave the listener `[h2TlsBase, h2TlsBase + slots)`; a slot past it is closed.
@@ -4221,6 +5001,9 @@ export class HttpServer {
     const rx: u8[] = this.h3Rx
     let count: i32 = 0
     for (let burst: i32 = 0; burst < H3_SERVER_RECEIVE_BURST; burst++) {
+      if (toI32(rx.length) < HTTP_SERVER_UDP_SIZE) {
+        return count // never taken: `h3Rx` is empty or `HTTP_SERVER_UDP_SIZE` long
+      }
       const n: i32 = udpRecvFrom(
         this.h3Fd,
         rx,
@@ -4450,13 +5233,19 @@ export class HttpServer {
    * the carriers dropped are forgotten.
    */
   private expireAll(now: i64): void {
-    const h1: Http1Server | null = this.h1
-    if (h1 !== null) {
-      for (const s of this.h1Slots) {
-        const r: HttpServerRequest | null = s.current
-        if (r !== null && this.late(r, now) && h1.holds(s.slot)) {
-          this.h1Close(h1, s.slot)
-        }
+    for (const s of this.h1Slots) {
+      if (
+        s.open &&
+        s.sniff &&
+        s.got > 0 &&
+        httpServerAfter(s.since, toI64(this.prefaceTimeout) * HTTP_SERVER_NANOS_PER_MS) <= now
+      ) {
+        // Part of the preface and then silence: the slot has held its 24 bytes long enough.
+        this.h1Close(s)
+      }
+      const r: HttpServerRequest | null = s.current
+      if (r !== null && this.late(r, now) && this.h1Holds(s)) {
+        this.h1Close(s)
       }
     }
     const h2c: Http2CleartextServer | null = this.h2c

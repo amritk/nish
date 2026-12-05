@@ -1,7 +1,10 @@
 # WP64: Temporal — dates, times and time zones, as TC39 specifies them
 
-**Status: S1 built** (`std/temporal.ts`, `nish/temporal`: the ISO 8601 core).
-S2 to S6 are designed here and not built. [LANGUAGE.md](LANGUAGE.md) stays
+**Status: S1 to S5 built** (`std/temporal.ts`, `nish/temporal`: the ISO 8601
+core; the global `Temporal` bound to it; `ZonedDateTime` over the zoneinfo
+directory and the local zone; the option bags of `until`, `since`, `round`,
+`total` and `with`; `PlainYearMonth`, `PlainMonthDay` and `toLocaleString`).
+S6 is designed here and not built. [LANGUAGE.md](LANGUAGE.md) stays
 normative. Research was done in November 2026, and every claim in §2 names its
 primary source.
 
@@ -92,8 +95,8 @@ real `Temporal`.
 | --- | --- | --- | --- |
 | `Temporal.PlainDate.from(s)`: a namespace and `static` members | No namespaces, no `static` (`reject_cls_static`) | Free functions named after the class: `plainDateFrom`, `plainDateCompare` | S2: the global `Temporal`, bound by the compiler as `Math.atan2` is bound to `std/math.ts` (`Checker.importMath`): a dotted local the scan imports from `nish/temporal` |
 | `d.year`, `d.dayOfWeek`: prototype getters | No getters (`reject_cls_accessor`) | `readonly` fields computed by the constructor, so a read is the same syntax | Kept: a field read is what a getter read compiles to |
-| `add(d: Duration \| DurationLike \| string)`: unions | Only `T \| null` | One parameter type, `Duration` | S2 accepts a string literal argument by parsing it at compile time; S4 adds the object form |
-| `{ largestUnit: "year" }`, `with({ day: 1 })`: option bags with optional fields | An object literal must set every field | Not offered; each method takes Temporal's defaults | S4: an *option interface*, whose fields have initializers and may be left out of a literal; open question OQ1 |
+| `add(d: Duration \| DurationLike \| string)`: unions | Only `T \| null` | One parameter type, `Duration` | S2 refuses a string argument with NL2830, naming `Temporal.Duration.from`; the object form (`d.add({ days: 1 })`) is still refused after S4 |
+| `{ largestUnit: "year" }`, `with({ day: 1 })`: option bags with optional fields | An object literal must set every field | Not offered; each method takes Temporal's defaults | S4, built: an options class whose optional fields have literal defaults, so a literal names only the fields it changes (OQ1, decided) |
 | `epochNanoseconds: bigint` | No `bigint` value | Leaving it out: `epochMilliseconds` (`f64`) and this module's `epochSeconds` and `nanosecondOfSecond` | OQ4 |
 | `throw new RangeError(...)` | No `throw` | A panic whose message starts `RangeError:`, plus `...OrNull` parses | Kept; S2 documents it in LANGUAGE.md as the one way the builtin fails |
 
@@ -146,6 +149,31 @@ Each stage is one PR.
      itself.
    - It also ships the LANGUAGE.md rule, the cookbook entry and the guide
      page for the builtin.
+   - **Built.** `src/temporal-global.ts` holds the names: the scan finds each
+     dotted spelling a module writes and imports `nish/temporal`'s export
+     under that spelling, so the rest of the checker and the emitters see an
+     ordinary imported call, `new` or class. A dotted type is the class the
+     module exports, the same type an import of `PlainDate` names. Every
+     refusal is NL2830, whose message names the spelling the subset has. The
+     tests are `tests/link/temporal_global` (native, `expected.out`),
+     `tests/differential/corpus/temporal_global.ts` (the emit-ts
+     differential, under Node's own `Temporal` in CI) and five
+     `tests/link/temporal_global_*` negatives.
+   - **Decided: a string where Temporal parses one is refused, not parsed at
+     compile time.** The design above had S2 parse a string literal passed to
+     `add` or `until`. That would accept a literal and refuse a variable
+     holding the same text, a difference a reader cannot see at the call. One
+     spelling, `Temporal.Duration.from("P1D")`, compiles everywhere, and the
+     refusal names it.
+   - **Decided: `new Temporal.Instant` is refused.** Its argument is a
+     `bigint` of nanoseconds, which Nish has no type for, and
+     `nish/temporal`'s own constructor takes seconds and nanoseconds, which
+     Node would read differently. The refusal names
+     `Temporal.Instant.fromEpochMilliseconds` and `Temporal.Instant.from`.
+   - **Decided: a failure stays a panic.** Where Temporal throws a
+     `RangeError`, the global panics with a message starting `RangeError:`,
+     and the `...OrNull` and `try...` forms stay imports of `nish/temporal`,
+     since they are not Temporal's.
 3. **S3: `ZonedDateTime` and time zones.**
    - A TZif v1–v4 reader (RFC 9636) over `$TZDIR` or `/usr/share/zoneinfo`,
      the POSIX TZ footer rule for instants past the last transition (with its
@@ -159,13 +187,35 @@ Each stage is one PR.
      files.
    - It adds the `fs.read` and `env` capabilities to any program that names a
      zone.
+   - **Built** in three parts: the TZif reader and loader
+     (`std/temporal-tzif.ts`, `std/temporal-tzif-load.ts`, S3a), `ZonedDateTime`
+     over UTC, offset and IANA zones (S3b), and the local zone with the
+     `Temporal.Now` ISO functions (S3c): `nowTimeZoneId`,
+     `nowZonedDateTimeISO`, `nowPlainDateTimeISO`, `nowPlainDateISO` and
+     `nowPlainTimeISO`, imports of `nish/temporal`
+     ([docs/security/temporal-tz.md](security/temporal-tz.md)). The global
+     `Temporal.Now` does not bind them yet: that spelling is the compiler's
+     (`src/`), left for a follow-up.
 4. **S4: option bags.** `until`/`since` with
    `largestUnit`/`smallestUnit`/`roundingIncrement`/`roundingMode` (nine modes;
    calendar units balanced against the receiver), `round`, `total`, `with`, and
-   the `overflow: "reject"` choice. It depends on the language deciding OQ1.
+   the `overflow: "reject"` choice. Built: the bags are `DifferenceOptions`,
+   `RoundOptions`, `TotalOptions`, `AssignOptions` and the `PlainDateLike`,
+   `PlainTimeLike` and `PlainDateTimeLike` field bags, and the global
+   `Temporal` takes them. Left out: `ZonedDateTime`'s `with` and
+   `disambiguation`, and `relativeTo` for a `Duration`'s calendar units, so a
+   `Duration` rounds or totals in days and smaller only.
 5. **S5: `PlainYearMonth`, `PlainMonthDay`, and `toLocaleString`.**
    `toLocaleString` falls back to `toString`, which ECMA-262 permits for an
-   implementation without ECMA-402.
+   implementation without ECMA-402. Built: both types with `from`,
+   `fromOrNull`, their fields, `equals`, `toPlainDate`, and for
+   `PlainYearMonth` `compare`, `add`, `subtract`, `until` and `since` with
+   their option bags; `toLocaleString()` on all eight types.
+   `tests/link/std_temporal` pins them, and its `check.mjs` holds each answer
+   to Node's `Temporal`. Left out: the global spelling. `src/temporal-global.ts`
+   and `runtime/nish.d.ts` were outside the stage, so the two types are
+   reached only by importing `nish/temporal`. Also left out: `with`, and a
+   property bag to `toPlainDate`, which takes the day or the year as a number.
 6. **S6: the wasm profile and an embedded database.** A page module has no
    files, so a build flag embeds slim TZif for every zone (about 200 KB, as
    Jiff's bundle is), or only for the zones the program names, as a
@@ -230,7 +280,10 @@ These are all recorded on the guide page.
 - **Calendars.** Any calendar but `iso8601` is refused. Temporal with ECMA-402
   accepts `gregory`, `japanese` and the rest.
 - **Missing:** a `bigint` `epochNanoseconds`, `new Instant(bigint)`,
-  `ZonedDateTime`, `PlainYearMonth`, `PlainMonthDay`, option bags, and
+  `PlainYearMonth` and `PlainMonthDay` on the global (S5 builds them in
+  `nish/temporal`) and their `with`, `ZonedDateTime`'s `with` and
+  `disambiguation` option,
+  `relativeTo`, and
   `valueOf` (which throws in Temporal: Nish has no implicit conversion to
   call it).
 - **Narrower ranges.** `Duration`'s microseconds and nanoseconds are limited
@@ -244,17 +297,34 @@ These are all recorded on the guide page.
   answers the other way on both. `tests/link/std_temporal/check.mjs` records
   the two as known engine differences, held to Node's answers, so a change in
   either is noticed.
+- **Zone aliases (S4).** `until` and `since` on two `ZonedDateTime`s
+  compare zone names as written, not canonicalised: `US/Eastern` and
+  `America/New_York` are two zones, so a `largestUnit` of `day` or more
+  panics where Temporal answers.
+- **An in-band "left out" (S4).** `with` marks a field left out with the
+  least `i32` (`TEMPORAL_ABSENT_FIELD`), so that value reads as absent:
+  `with({ year: -2147483648, month: 1 })` keeps the year, and
+  `with({ year: -2147483648 })` alone is a `TypeError` (no field to change).
+  Temporal raises a `RangeError` for that year, and constrains
+  `{ hour: -2147483648 }` on a `PlainTime` to `00:00`. Node here has no
+  `Temporal`, so the difference is recorded, not pinned.
+- **Rounding modes pinned (S4).** All nine modes have vectors in
+  `tests/link/std_temporal/vectors.ts`. The `expand`, `halfCeil` and
+  `halfFloor` lines (a negative `since`, a time, and an instant before 1970)
+  were computed by hand: Node here has no `Temporal` to judge them, and
+  CI's `check.mjs` run is the first engine to.
 - **Errors panic.** A `RangeError` is a panic, which a program cannot catch.
   The `...OrNull` parses are the way to handle bad input.
 
 ## 9. Open questions
 
-- **OQ1: option bags in the language.** An interface field with an
-  initializer could be left out of an object literal, which would give
-  Temporal's `{ largestUnit: "year" }` a layout. The alternative is a
-  Nish-only spelling (`untilIn(other, "year")`), which is not portable. The
-  first is a language change with its own LANGUAGE.md rule. It would also
-  serve every `std/` options type.
+- **OQ1: option bags in the language. Decided in S4.** A class field
+  declared optional with a literal default (`largestUnit?: string = "auto"`)
+  may be left out of an object literal, which gives Temporal's
+  `{ largestUnit: "year" }` a fixed layout (LANGUAGE.md, the optional-field
+  default rule; NL2849 refuses a default that is not a literal). The
+  Nish-only spelling (`untilIn(other, "year")`) was not taken, because it is
+  not portable.
 - **OQ2: embed the tz database by default?** Go and Jiff embed only on
   request, and temporal_rs makes it a feature. A `--deterministic` build
   cannot read the host's files and stay deterministic, so it must embed or

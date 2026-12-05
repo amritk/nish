@@ -380,7 +380,7 @@ prints "unreadable", never a default. On a host with no `/proc/cpuinfo` the
 line reads `ct-timing: CPU from os.cpus() only (…)` and says what it fell back
 to. On this VM it reads:
 
-```
+```log
 ct-timing: CPU (cpu0, from /proc/cpuinfo and sysfs): x64 GenuineIntel family 6 model 85 stepping 7 microcode 0x1 "Intel(R) Xeon(R) Processor @ 2.80GHz"; hypervisor flag set; cpufreq boost unreadable; intel_pstate no_turbo unreadable; kernel 6.18.44-fc-v140; 4 logical CPUs
 ```
 
@@ -428,15 +428,22 @@ Signed `+ - *` became a checked panic after this record was written
 (`docs/LANGUAGE.md`, "Semantics decisions"), and the check is a conditional
 branch, on a secret when the operands are secret.
 
-So the constant-time code does its arithmetic where nothing is checked: secret
-sums and products in `u32` or `u64`, which wrap by definition and have the bits
-the old signed arithmetic had wherever it did not overflow —
-`base64urlRangeMask`, which both base64 alphabets' character maps in
-`std/crypto/base64url.ts` share (x509's own copy, `x509RangeMask`, went when
-its padded base64 moved there), those maps, and x25519's limbs through
-`f25519Add64`, `f25519Sub64` and `f25519Mul64`, whose bounds the module already
-proves in its comments — and the public offsets of the loads and stores the
-fixtures read (`at + k`) in `u32` too.
+So the constant-time code does its arithmetic where no check is emitted, in
+one of three ways. The base64 character maps in `std/crypto/base64url.ts`
+(both alphabets, and `base64urlRangeMask` they share; x509's own copy,
+`x509RangeMask`, went when its padded base64 moved there) stay plain `i32`:
+each masks its input, a sextet to 6 bits and a character code to 16, and the
+range bounds are `integer<0, 255>`, so `src/bounds.ts` proves every sum and
+no check is emitted; the `ct_asm_k1_base64url` rows, "no branch, call,
+secret-indexed access or secret-dependent latency", fail if one is. x25519's
+limbs go through `f25519Add64`, `f25519Sub64` and `f25519Mul64`, which are
+`wrappingAdd`, `wrappingSub` and `wrappingMul` from `nish:unsafe`: they wrap
+and carry no check, and their bounds are the ones the module proves in its
+comments. Values that are `u32` or `u64` all the way through, P-256's Fiat
+limbs among them, wrap by their type. The public offsets of the loads and
+stores the fixtures read (`at + k`) go through `wrappingAdd` in the AES,
+ChaCha and base64url fixtures; elsewhere a check left on one branches on a
+public value, which the "branches on public values only" rows allow.
 
 Every fixture's copy changed with its module, and each still passes its link
 test against the module. A check the compiler proves away — a loop counter, a
@@ -706,10 +713,17 @@ code that cleared a secret; a vector instruction between a compare and its
 branch; a shift of a secret before a branch; `cbz` on a secret; GHASH's H as a
 bound) run when the module loads.
 
+A call into a function in the same listing is followed and read with its
+labels too, as a `loops` fixture's callees are, so a callee's loop on a public
+counter passes as the kernel's own does. `runtime-sha256.c`'s AVX2 block is
+such a callee: it is `noinline` so that `nish_sha256_compress`, whose SHA-NI
+body must run on CPUs with SHA and no AVX, is not compiled with AVX enabled.
+
 `tests/simd/aes-leaky.c` is the negative case in real compiler
-output: `nish_aes_leaky_table` indexes an S-box by a data byte and
-`nish_aes_leaky_branch` stops at the first zero byte, and each must be refused
-for its kind on both targets. Mutating `runtime-aes.c` itself showed the same:
+output: `nish_aes_leaky_table` indexes an S-box by a data byte,
+`nish_aes_leaky_branch` stops at the first zero byte, and
+`nish_aes_leaky_callee` runs that loop in a `noinline` callee, and each must
+be refused for its kind on both targets. Mutating `runtime-aes.c` itself showed the same:
 a loop bound on a keystream byte in `nish_aes_ctr` was refused as a branch,
 and a load from `rk` at an offset a schedule word picked as a load, on both
 targets.

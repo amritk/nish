@@ -7,7 +7,7 @@ issue: 2137
 stages:
   - id: s1-dns
     title: WP82 S1 — DNS
-    goal: DNS config, message, resolver and client sites are removed or proved; the bench programs land first and are baselined.
+    goal: DNS config, message, resolver and client sites are removed or proved; the bench programs land first and are baselined. Waits for WP96 S1 (#2500) for the caller contract sites of `DnsResolver.constructor`, `DnsClient.constructor`.
     verification: node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && node tests/run.js net && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/nish-cmp.js && node scripts/security-scope.mjs
     issue: 2138
     todos:
@@ -28,7 +28,7 @@ stages:
         status: pending
   - id: s2-tls-record
     title: WP82 S2 — TLS codec, record, schedule, ticket and verify
-    goal: The TLS handshake codec and record layer are cleared, which clears tls/codec.ts:1093 (relay) and tls/record-client.ts:802 (http-get-json).
+    goal: The TLS handshake codec and record layer are cleared, which clears tls/codec.ts:1093 (relay) and tls/record-client.ts:802 (http-get-json). Waits for WP96 S1 (#2500) for the caller contract sites of `TlsTicketStrikes.constructor`.
     verification: node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && node tests/run.js net && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/nish-cmp.js && node scripts/security-scope.mjs
     issue: 2139
     todos:
@@ -46,7 +46,7 @@ stages:
         status: pending
   - id: s3-client
     title: WP82 S3 — the TLS, fetch and outbound client side
-    goal: tls, tls-tcp, fetch, http1-client-codec, outbound and upstream are cleared, which clears fetch.ts:431 and 1550 (http-get-json).
+    goal: tls, tls-tcp, fetch, http1-client-codec, outbound and upstream are cleared, which clears fetch.ts:431 and 1550 (http-get-json). Waits for WP96 S2 (#2501) for the compile-time config sites of `Upstream.constructor`.
     verification: node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && node tests/run.js net && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/nish-cmp.js && node scripts/security-scope.mjs
     issue: 2140
     todos:
@@ -85,7 +85,7 @@ stages:
         status: pending
   - id: s5-quic-engine
     title: WP82 S5 — QUIC recovery, streams, connection and listener
-    goal: QUIC loss recovery, stream, connection and listener sites are cleared.
+    goal: QUIC loss recovery, stream, connection and listener sites are cleared. Waits for WP96 S2 (#2501) for the compile-time config sites of `quicWorkerCheck`.
     verification: node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && node tests/run.js net && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/nish-cmp.js && node scripts/security-scope.mjs
     issue: 2142
     todos:
@@ -124,7 +124,7 @@ stages:
         status: pending
   - id: s7-http2
     title: WP82 S7 — HTTP/2, its frames, cleartext and TLS entry points, and HPACK
-    goal: HTTP/2 and HPACK sites are cleared.
+    goal: HTTP/2 and HPACK sites are cleared. Waits for WP96 S1 (#2500) for the caller contract sites of `hpackEncodeInteger`, `hpackDecodeInteger`, `HpackTable.constructor`, `HpackDecoder.constructor`; WP96 S2 (#2501) for the compile-time config sites of `http2CheckCap`, `Http2CleartextServer.constructor`.
     verification: node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && node tests/run.js net && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/nish-cmp.js && node scripts/security-scope.mjs
     issue: 2144
     todos:
@@ -142,7 +142,7 @@ stages:
         status: pending
   - id: s8-realtime
     title: WP82 S8 — WebTransport, WebSocket, gRPC and OIDC
-    goal: WebTransport, WebSocket, gRPC and OIDC sites are cleared.
+    goal: WebTransport, WebSocket, gRPC and OIDC sites are cleared. Waits for WP96 S1 (#2500) for the caller contract sites of `GrpcServer.finish`, `GrpcServer.fail`; WP96 S2 (#2501) for the compile-time config sites of `GrpcServer.constructor`.
     verification: node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && node tests/run.js net && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/nish-cmp.js && node scripts/security-scope.mjs
     issue: 2145
     todos:
@@ -160,7 +160,7 @@ stages:
         status: pending
   - id: s9-fixup
     title: "WP82 S9 — fix-up: S1–S7 io-exit and slice sites, tlsHeldWindow, http-get-json, guide markers"
-    goal: The io-exit and slice sites S1–S7 left in ticket, dns, dns-resolver, tls, tls-tcp, fetch, upstream, http3-server and http2-cleartext are removed or proved, tlsHeldWindow is proved or kept with its caller contract, examples/http-get-json.ts builds without --allow-panics, and the guide's stale allow-panics markers are gone.
+    goal: The io-exit and slice sites S1–S7 left in ticket, dns, dns-resolver, tls, tls-tcp, fetch, upstream, http3-server and http2-cleartext are removed or proved, tlsHeldWindow is proved, or answers a Result where its window comes from runtime data, examples/http-get-json.ts builds without --allow-panics, and the guide's stale allow-panics markers are gone.
     verification: node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && node tests/run.js net && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/nish-cmp.js && node scripts/security-scope.mjs
     issue: 2205
     todos:
@@ -168,7 +168,7 @@ stages:
         content: Remove or prove the io-exit, slice and overflow sites #2202's AC1 table lists, the way #2103 did (no nish:unsafe, no made-up-value guards, a Result where the failure is real, a proof where unreachable) — see WP82 S9
         status: pending
       - id: s9-held-window
-        content: Prove tlsHeldWindow's panic away or add it to tests/std-panics.json kept with the caller contract tlsDeriveSecretHeld and tlsFinishedVerifyDataHeld document — see WP82 S9
+        content: Prove tlsHeldWindow's panic away, or answer a Result where its window comes from runtime data; it is not added to tests/std-panics.json as kept, and a site the prover cannot reach stays counted as a prover gap — see WP82 S9
         status: pending
       - id: s9-example
         content: Build examples/http-get-json.ts without --allow-panics and drop its smoke opt-out and header, or keep them with a header naming each site left — see WP82 S9
@@ -191,12 +191,23 @@ Examples unblocked: http-get-json (S2, S3, S9), and relay's sites in WP82 module
 
 ## Rules every stage of this package follows
 
-1. Remove or prove each site the way #2103 did. No `nish:unsafe`. No made-up-value guard (`if (i < len) x[i] else 0` invents a value and hides the bug). Return a Result where the failure is real (bad input, a short read). Give the compiler a bounds or overflow proof it accepts where the site is unreachable. An explicit `panic(...)` on the kept list stage S1 of `.claude/plans/std-panic-free.plan.md` records stays, with its reason.
+1. **The panic order is WP80's rule 1** ([wp80-std-panics-examples.plan.md](wp80-std-panics-examples.plan.md)): a compile error where the compiler can know (types, a caller contract, a total call), then a `Result`, and no `misuse` and no `kept` panic. A slice, index, overflow or array-length site is a proof first, and a prover gap stays counted. A wrap is spelled, never cast (`CLAUDE.md`). The compiler work is WP96 (#2499): comparisons against a constant are S1 (#2500), a fault check on a literal config is S2 (#2501).
 2. Each PR lowers `tests/std-panics.json` to the new exact counts (`node tests/run.js std-panics` fails on a fall that is not written back).
 3. Drop every opt-out the PR makes unneeded: the example's header comment, its `// smoke: args --allow-panics`, the guide markers and their sentences. The stale opt-out check (`node tests/run.js performance`) fails otherwise.
 4. Regenerate every pinned `std/<file>.ts:LINE:COL` (`tests/link/*/expected.caps.json`, `tests/wordings/*.err`, `docs/reference/diagnostics/`; grep `std/<file>.ts:[0-9]`), the checked goldens (`node tests/self/goldens.js --update`) and the reference (`node scripts/gen-reference.mjs`).
 5. Declare nish-cmp moves: `DECLARED` entries in `tests/nish-cmp.js` for every corpus program whose IR moves, and `file: "exit"` entries for a program that flips between refused and compiled or calls a new `std/` export (the seed refuses it). Run nish-cmp locally with `MAX_ROWS` raised in an uncommitted scratch copy to see every row.
-6. Performance must improve as the work goes. No PR in this package may raise any count in `bench/instructions.json`; a count that falls is lowered in that PR. Every new or lowered count is taken from the table CI's runner prints (the instructions check in the bench shard), never from a local cachegrind run, and `bench/instructions.json` is never lowered from a local run. Each PR body shows the before and after table.
+6. Performance must improve as the work goes. A PR that removes a panic site may not raise any count in `bench/instructions.json` (`CLAUDE.md`, "Definition of done"); a count that falls is lowered in that PR. Where a proof needs a slower form, teach the prover instead, as #2303 did for `new Array` lengths and slice ranges; only where that cannot be done is the raise recorded in the file's `raises`, with a measured reason (`node bench/run.mjs --instructions --update --raise <row> --why "..."`; `bench/README.md`, "Raising a baseline"). CI's `lint` job compares every row against the merge-base's file and fails on a raise `raises` does not record. Every new or lowered count is taken from the table CI's runner prints (the instructions check in the bench shard), never from a local cachegrind run, and `bench/instructions.json` is never lowered from a local run. Each PR body shows the before and after table.
+
+## The tier each former kept panic takes
+
+Each function below held an explicit panic the old policy kept as a caller's contract. Under WP80's rule 1 it takes one of these tiers, and none stays as `misuse` or `kept`.
+
+- **types**, a type makes the bad value unwritable: `HpackEncoder.encodeField`.
+- **caller contract (waits for WP96 S1 (#2500))**, the check stays in the callee as a caller contract: `DnsResolver.constructor`, `DnsClient.constructor`, `TlsTicketStrikes.constructor`, `hpackEncodeInteger`, `hpackDecodeInteger`, `HpackTable.constructor`, `HpackDecoder.constructor`, `GrpcServer.finish`, `GrpcServer.fail`.
+- **compile-time config (waits for WP96 S2 (#2501))**, a fault guard the compiler runs on the literal config: `Upstream.constructor`, `quicWorkerCheck`, `http2CheckCap`, `Http2CleartextServer.constructor`, `GrpcServer.constructor`.
+- **Result**, an error code, `null`, `false` or a `Result`: `dnsConfigCheckWindow`, `dnsParseIpv4`, `dnsParseIpv6`, `dnsParseAddressVia`, `dnsCommentCut`, `dnsOption`, `dnsHostsFind`, `dnsCheckLength`, `dnsBuildQuery`, `dnsParseReply`, `DnsResolver.start`, `DnsResolver.nextOutgoing`, `DnsResolver.receive`, `DnsResolver.receiveStream`, `DnsResolver.result`, `DnsResolver.cancel`, `DnsResolver.settle`, `dnsResolverCheckQuery`, `DnsClient.ready`, `dnsLookupWith`, `HttpBodyReader.read`, `Upstream.take`, `Upstream.release`, `qpackPushStreamCancellation`, `h3CheckWindow`, `http2CheckWindow`, `Http2Connection.received`, `HpackTable.resize`, `HpackDecoder.setSettingsLimit`, `http2FrameCheckWindow`, `http2FrameCheckStream`, `http2WriteHeader`, `http2FrameWritePadded`, `http2WriteData`, `http2WriteHeaders`, `http2WritePriority`, `http2WriteRstStream`, `http2WriteSettings`, `http2WritePushPromise`, `http2WriteWindowUpdate`, `http2WriteContinuation`, `GrpcServer.call`, `GrpcServer.send`, `GrpcServer.reply`, `GrpcServer.held`.
+
+The types, total, `Result` and proof work starts now; a stage's caller-contract and compile-time-config sites wait for the WP96 stage named in its section.
 
 ## Stages
 
@@ -206,6 +217,8 @@ DNS config, message, resolver and client sites are removed or proved; the bench 
 
 Sites as of 071ed014 (484): net/dns-config 117, net/dns-message 80, net/dns-resolver 232, net/dns 55. Kinds: index 228, overflow 187, panic 32, array-length 30, slice 4, divide 2, io-exit 1.
 
+Waits for WP96 S1 (#2500) for the caller contract sites of `DnsResolver.constructor`, `DnsClient.constructor`.
+
 Explicit panics to fix, not kept (their reasons were internal invariants or unreachable guards, not a contract the doc states): `dnsFallbackServers`.
 
 ### S2 — TLS codec, record, schedule, ticket and verify
@@ -214,11 +227,15 @@ The TLS handshake codec and record layer are cleared, which clears tls/codec.ts:
 
 Sites as of 071ed014 (472): net/tls/client 36, net/tls/codec 149, net/tls/record-client 63, net/tls/record-server 63, net/tls/record 62, net/tls/schedule 26, net/tls/ticket 72, net/tls/verify 1. Kinds: overflow 315, index 105, array-length 39, slice 5, panic 3, io-exit 3, divide 2.
 
+Waits for WP96 S1 (#2500) for the caller contract sites of `TlsTicketStrikes.constructor`.
+
 ### S3 — the TLS, fetch and outbound client side
 
 tls, tls-tcp, fetch, http1-client-codec, outbound and upstream are cleared, which clears fetch.ts:431 and 1550 (http-get-json).
 
 Sites as of 071ed014 (580): net/tls 121, net/tls-tcp 64, net/fetch 112, net/http1-client-codec 157, net/outbound 59, net/upstream 67. Kinds: overflow 304, index 175, array-length 52, slice 23, panic 10, io-exit 7, divide 7, pop 2.
+
+Waits for WP96 S2 (#2501) for the compile-time config sites of `Upstream.constructor`.
 
 ### S4 — QUIC wire layer
 
@@ -231,6 +248,8 @@ Sites as of 071ed014 (267): net/quic-packet 127, net/quic-frame 67, net/quic-con
 QUIC loss recovery, stream, connection and listener sites are cleared.
 
 Sites as of 071ed014 (541): net/quic-recovery 124, net/quic-stream 132, net/quic 203, net/quic-listener 82. Kinds: overflow 433, index 53, array-length 30, divide 17, panic 6, pop 2.
+
+Waits for WP96 S2 (#2501) for the compile-time config sites of `quicWorkerCheck`.
 
 Explicit panics to fix, not kept (their reasons were internal invariants or unreachable guards, not a contract the doc states): `QuicStreams.borrowRecv`, `QuicStreamPools.lend`.
 
@@ -248,11 +267,15 @@ HTTP/2 and HPACK sites are cleared.
 
 Sites as of 071ed014 (348): net/http2 92, net/http2-frame 81, net/http2-cleartext 48, net/http2-tls 8, net/hpack 119. Kinds: overflow 202, index 103, panic 28, pop 6, array-length 4, slice 3, divide 2.
 
+Waits for WP96 S1 (#2500) for the caller contract sites of `hpackEncodeInteger`, `hpackDecodeInteger`, `HpackTable.constructor`, `HpackDecoder.constructor`; WP96 S2 (#2501) for the compile-time config sites of `http2CheckCap`, `Http2CleartextServer.constructor`.
+
 ### S8 — WebTransport, WebSocket, gRPC and OIDC
 
 WebTransport, WebSocket, gRPC and OIDC sites are cleared.
 
 Sites as of 071ed014 (427): net/webtransport 214, net/websocket 165, net/grpc 30, net/oidc 18. Kinds: index 196, overflow 162, array-length 45, panic 13, slice 7, divide 3, io-exit 1.
+
+Waits for WP96 S1 (#2500) for the caller contract sites of `GrpcServer.finish`, `GrpcServer.fail`; WP96 S2 (#2501) for the compile-time config sites of `GrpcServer.constructor`.
 
 Explicit panics to fix, not kept (their reasons were internal invariants or unreachable guards, not a contract the doc states): `websocketFrame`, `websocketWriteFrame`.
 

@@ -21,19 +21,20 @@ nish run --sandbox app.ts
 nish app.ts --sandbox          # IR only: the .ll carries the sandbox
 ```
 
-Take a program that reads one file and does nothing else. It builds with
-[`--allow-panics`](cli.md#asking-what-a-program-can-do) because
-`readFileSync` ends the program when the file cannot be read; call
-`readFileSyncOrNull`, which answers `null` instead, and test for it to build
-it under the default:
+Take a program that reads one file and does nothing else. It calls
+`readFileSyncOrNull`, which answers `null` when the file cannot be read, and
+tests for it:
 
-<!-- allow-panics: calls a file or entropy builtin that exits on failure -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
-import { readFileSync } from "nish:fs"
+import { readFileSyncOrNull } from "nish:fs"
 
 export const main = (): number => {
-  const text = readFileSync("/etc/hostname")
+  const text = readFileSyncOrNull("/etc/hostname")
+  if (text === null) {
+    console.log("cannot read /etc/hostname")
+    return 1
+  }
   console.log(text.length > 0)
   return 0
 }
@@ -96,7 +97,10 @@ is ABI 6 or later, so is signalling a process outside the sandbox and
 connecting to an abstract Unix socket created outside it, even when `main`
 reaches `signal`; the program can still signal itself. The other
 capabilities — `clock`, `entropy`, `env`, `exit`, `tty`, `ffi`, `unsafe` —
-withhold nothing.
+withhold nothing. A program reaches `clock` through `Date.now` and through
+anything that calls it, a `Failure`'s
+[`withTime()`](../language/errors.md#adding-detail-and-asking-the-chain)
+among them, so `--deterministic` refuses that too.
 
 A refused file operation fails with an error your program sees, as a missing
 permission would. A refused process or socket call **ends the program** with
@@ -133,7 +137,7 @@ are what the C code can reach too.
 Each directory is resolved, symbolic links and all, when you build, and must
 exist then:
 
-```text
+```log
 compile: `fs.read=/srv/dta` names no directory; a scope is a directory that exists when the program is built
 ```
 
@@ -295,7 +299,7 @@ until you review it and run `--update-capability-lock` again.
 If the directory is gone when the program runs, `--sandbox` refuses to run,
 status 126, naming it:
 
-```text
+```log
 nish: --sandbox: cannot open the directory /srv/data (ENOENT)
 ```
 
@@ -358,14 +362,14 @@ stays `1`. Any other value of `netRings` is refused with NL3058. The rules are i
 The sandbox needs Linux's Landlock and seccomp. A program that cannot apply
 it prints one line and exits with status **126**, before `main` runs:
 
-```text
+```log
 nish: --sandbox: this kernel has no Landlock; build with --sandbox=best-effort to run with seccomp alone
 ```
 
 `--sandbox=best-effort` runs anyway on such a kernel, with what it could
 apply, and says what it could not:
 
-```text
+```log
 nish: --sandbox: no Landlock, files are not confined
 ```
 

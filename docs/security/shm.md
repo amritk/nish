@@ -182,3 +182,11 @@ reads `ffi (not deterministic)`.
 `FUTEX_PRIVATE`) futexes on a checked, aligned i32 slot. A peer that wakes a
 sleeper spuriously, or never wakes it, can only make it re-check or wait out
 its timeout: `popWait` loops on the ring's own state, not on the wake.
+
+## WP67 S5: `ShmError` is an `Error`
+
+`ShmError` implements `Error`: `name` (`ShmError`), `message` (the system's
+sentence for the code, as before) and a `cause` that is always null, since
+the errno is where the failure starts, then `code`.
+`tests/link/std_shm_cause` ("link/std_shm_cause: exits with 0 and stdout matches expected.out") wraps a `SHM_INVALID`
+refusal in a `Failure` and reaches it with `findCause`.

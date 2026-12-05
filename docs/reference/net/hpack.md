@@ -18,6 +18,7 @@ import {
   HPACK_ERR_SIZE_UPDATE_POSITION,
   HPACK_ERR_TABLE_SIZE,
   HPACK_ERR_TRUNCATED,
+  HPACK_ERR_WINDOW,
   HPACK_INDEX_INCREMENTAL,
   HPACK_INDEX_NEVER,
   HPACK_INDEX_WITHOUT,
@@ -34,6 +35,7 @@ import {
   hpackDecodeString,
   hpackEncodeInteger,
   hpackEncodeString,
+  hpackHuffmanAppend,
   hpackHuffmanDecode,
   hpackHuffmanEncode,
   hpackHuffmanLength,
@@ -83,6 +85,12 @@ Appends `value` as a §5.1 integer with a `prefixBits`-bit prefix, the first byt
 <scalar-card title="hpack​Encode​String" icon="phosphor/regular/function" href="#hpackencodestring">
 
 Appends `data` as a §5.2 string literal: Huffman-coded when `huffman` is true and the coded length fits below 2^31 - 1, else raw.
+
+</scalar-card>
+
+<scalar-card title="hpack​Huffman​Append" icon="phosphor/regular/function" href="#hpackhuffmanappend">
+
+`hpackHuffmanEncode` with no window check, for a caller that checked the window before it wrote anything and has since pushed to an array the window may share: it codes only the octets of `src[off, off + len)` that lie inside `src`, so it cannot panic, and for a window inside `src` it appends what `hpackHuffmanEncode` does.
 
 </scalar-card>
 
@@ -180,6 +188,10 @@ encoder's (RFC 9113 §10.5.1 requires it unless the connection closes), but
 the fields past the limit are dropped and `decode` answers
 `HPACK_LIST_TOO_LARGE`, which is positive: the next block decodes normally.
 HTTP/2 answers that one with a 431 or a stream reset, not a GOAWAY.
+
+Nor is `HPACK_ERR_WINDOW`, a window outside the caller's buffer: the
+program's mistake, not the peer's, answered before anything is read, so the
+decoder is not spent by it. The Huffman functions answer it too.
 
 <scalar-detail title="The encoder's choices are the caller's">
 
@@ -379,6 +391,54 @@ Whether to Huffman-code them, even when that is longer than raw.
 
 </scalar-field>
 
+### hpackHuffmanAppend
+
+`hpackHuffmanEncode` with no window check, for a caller that checked the
+window before it wrote anything and has since pushed to an array the
+window may share: it codes only the octets of `src[off, off + len)` that
+lie inside `src`, so it cannot panic, and for a window inside `src` it
+appends what `hpackHuffmanEncode` does.
+
+```ts
+const hpackHuffmanAppend: (
+  h: HpackHuffman,
+  src: u8[],
+  off: i32,
+  len: i32,
+  out: u8[],
+) => void
+```
+
+<scalar-field name="h" type="HpackHuffman" required>
+
+The code to encode with.
+
+</scalar-field>
+
+<scalar-field name="src" type="u8[]" required>
+
+The octets to encode; only read.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+Where the window starts, an index into `src`; a negative one codes nothing.
+
+</scalar-field>
+
+<scalar-field name="len" type="i32" required>
+
+How many octets from `off` on to encode.
+
+</scalar-field>
+
+<scalar-field name="out" type="u8[]" required>
+
+Where the coded bytes go, appended after what it holds.
+
+</scalar-field>
+
 ### hpackHuffmanDecode
 
 Appends the Huffman decoding of `src[off, off + len)` to `out`, and answers
@@ -389,7 +449,6 @@ the last symbol are a code of their length. Because the code is complete,
 thirty bits always are. What is left when the input ends is padding, which
 §5.2 requires to be a prefix of EOS — all ones — and shorter than a byte.
 `out` keeps what was decoded before an error; a caller discards it.
-A window outside `src` panics.
 
 ```ts
 const hpackHuffmanDecode: (
@@ -437,7 +496,8 @@ Where the decoded octets go, appended after what it holds: at most `len * 8 / 5`
 `HPACK_OK` when the window decoded whole and ended in valid padding; `HPACK_ERR_HUFFMAN_EOS` when
   a complete code was the EOS symbol, at the point it was read; `HPACK_ERR_HUFFMAN_PADDING` when the bits
   left after the last symbol are more than seven or not all ones, and when thirty bits match no code,
-  which only a table cut short (by writing its internal fields) allows.
+  which only a table cut short (by writing its internal fields) allows; `HPACK_ERR_WINDOW`, appending
+  nothing, when `off` or `len` is negative or the window runs past `src.length`.
 
 </scalar-field>
 
@@ -448,8 +508,8 @@ with the most significant bits of EOS, which are all ones (§5.2).
 
 The accumulator holds fewer than eight waiting bits between symbols, and a
 code is at most 30, so it never needs more than 37 bits.
-A window outside `src` panics. A table cut short (only by writing its
-internal fields) ends the coding at the first octet it has no code for.
+A table cut short (only by writing its internal fields) ends the coding at
+the first octet it has no code for.
 
 ```ts
 const hpackHuffmanEncode: (
@@ -458,7 +518,7 @@ const hpackHuffmanEncode: (
   off: i32,
   len: i32,
   out: u8[],
-) => void
+) => i32
 ```
 
 <scalar-field name="h" type="HpackHuffman" required>
@@ -491,11 +551,18 @@ Where the coded bytes go: appended after what it holds, `hpackHuffmanLength` of 
 
 </scalar-field>
 
+<scalar-field name="returns" type="i32">
+
+`HPACK_OK`; or `HPACK_ERR_WINDOW`, appending nothing, when `off` or `len` is negative or the
+  window runs past `src.length`.
+
+</scalar-field>
+
 ### hpackHuffmanLength
 
-The length of `src[off, off + len)` once Huffman-coded, in bytes, padding included. A window outside
-`src` panics. A coded length past 2^31 - 1 bytes answers 2^31 - 1, which is never shorter than the raw
-window, so a caller comparing the two keeps the octets raw.
+The length of `src[off, off + len)` once Huffman-coded, in bytes, padding included. A coded length past
+2^31 - 1 bytes answers 2^31 - 1, which is never shorter than the raw window, so a caller comparing the
+two keeps the octets raw; a window outside `src` answers it too.
 
 ```ts
 const hpackHuffmanLength: (
@@ -533,8 +600,8 @@ How many octets from `off` on to measure.
 <scalar-field name="returns" type="i32">
 
 The number of bytes `hpackHuffmanEncode` would append for the same window, 0 for an empty one;
-  2^31 - 1 when that does not fit an `i32`, or when `h`'s tables were cut short (only by writing their
-  internal fields).
+  2^31 - 1 when that does not fit an `i32`, when `h`'s tables were cut short (only by writing their
+  internal fields), or when `off` or `len` is negative or the window runs past `src.length`.
 
 </scalar-field>
 
@@ -551,7 +618,7 @@ class HpackCursor
 
 | Member | |
 | --- | --- |
-| `new HpackCursor(buf: u8[], off: i32, len: i32)` | A cursor over `buf[off, off + len)`, which must lie inside `buf`: a window outside it panics. |
+| `new HpackCursor(buf: u8[], off: i32, len: i32)` | A cursor over `buf[off, off + len)`. A window outside `buf` gives a cursor over nothing, whose every read answers `HPACK_ERR_TRUNCATED`. |
 | `pos: i32` | Where the next read starts, as an index into the cursor's buffer. `hpackDecodeInteger` and `hpackDecodeString` move it past what they read; after a negative answer it is wherever the read stopped, which a caller should not rely on. |
 
 ### HpackDecoder
@@ -795,6 +862,16 @@ A table size update above the limit the decoder's SETTINGS allow (§6.3).
 `HPACK_ERR_TRUNCATED: i32`
 
 The block ended inside a representation, an integer or a string.
+
+</scalar-card>
+
+<scalar-card title="-10" icon="phosphor/regular/hash">
+
+`HPACK_ERR_WINDOW: i32`
+
+A window outside its buffer: the caller's mistake, not the peer's. Nothing
+was read, and unlike the other negative codes it leaves an `HpackDecoder` as
+it was, not spent.
 
 </scalar-card>
 

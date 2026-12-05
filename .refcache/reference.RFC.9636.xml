@@ -1,0 +1,15 @@
+<reference anchor="RFC9636" target="https://www.rfc-editor.org/info/rfc9636">
+  <front>
+    <title>The Time Zone Information Format (TZif)</title>
+    <author fullname="A. Olson" initials="A." surname="Olson"/>
+    <author fullname="P. Eggert" initials="P." surname="Eggert"/>
+    <author fullname="K. Murchison" initials="K." surname="Murchison"/>
+    <date month="October" year="2024"/>
+    <abstract>
+      <t>This document specifies the Time Zone Information Format (TZif) for representing and exchanging time zone information, independent of any particular service or protocol. Two media types for this format are also defined.</t>
+      <t>This document replaces and obsoletes RFC 8536.</t>
+    </abstract>
+  </front>
+  <seriesInfo name="RFC" value="9636"/>
+  <seriesInfo name="DOI" value="10.17487/RFC9636"/>
+</reference>

@@ -139,61 +139,51 @@ while.body.1:
   %65 = getelementptr inbounds i8, i8* %64, i64 %63
   %66 = load i8, i8* %65, align 1, !alias.scope !4, !noalias !3, !tbaa !14
   %67 = zext i8 %66 to i32
-  %68 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %61, i32 %67)
-  %69 = extractvalue { i32, i1 } %68, 0
-  %70 = extractvalue { i32, i1 } %68, 1
-  br i1 %70, label %ovf.fail, label %ovf.ok.3
-
-ovf.ok.3:
-  store i32 %69, i32* %seen.addr, align 4
-  %71 = load i32, i32* %j.addr, align 4
-  %72 = trunc i32 %71 to i8
-  %73 = insertelement <16 x i8> undef, i8 %72, i32 0
-  %74 = shufflevector <16 x i8> %73, <16 x i8> undef, <16 x i32> zeroinitializer
-  %75 = add i64 0, 16
-  %76 = icmp ult i64 0, %52
-  %77 = icmp ule i64 %75, %52
-  %78 = and i1 %76, %77
-  br i1 %78, label %bounds.ok, label %bounds.fail
+  %68 = add nsw i32 %61, %67
+  store i32 %68, i32* %seen.addr, align 4
+  %69 = load i32, i32* %j.addr, align 4
+  %70 = trunc i32 %69 to i8
+  %71 = insertelement <16 x i8> undef, i8 %70, i32 0
+  %72 = shufflevector <16 x i8> %71, <16 x i8> undef, <16 x i32> zeroinitializer
+  %73 = add i64 0, 16
+  %74 = icmp ult i64 0, %52
+  %75 = icmp ule i64 %73, %52
+  %76 = and i1 %74, %75
+  br i1 %76, label %bounds.ok, label %bounds.fail
 
 bounds.fail:
-  %79 = add i64 0, 15
-  %80 = select i1 %76, i64 %79, i64 0
-  call void @nish_panic_index(i64 %80, i64 %52)
+  %77 = add i64 0, 15
+  %78 = select i1 %74, i64 %77, i64 0
+  call void @nish_panic_index(i64 %78, i64 %52)
   unreachable
 
 bounds.ok:
-  %81 = bitcast i8* %54 to i8*
-  %82 = getelementptr inbounds i8, i8* %81, i64 0
-  %83 = bitcast i8* %82 to <16 x i8>*
-  store <16 x i8> %74, <16 x i8>* %83, align 1, !alias.scope !4, !noalias !3, !tbaa !14
-  %84 = load i32, i32* %seen.addr, align 4
-  %85 = load i32, i32* %j.addr, align 4
-  %86 = sext i32 %85 to i64
-  %87 = bitcast i8* %49 to i8*
-  %88 = getelementptr inbounds i8, i8* %87, i64 %86
-  %89 = load i8, i8* %88, align 1, !alias.scope !4, !noalias !3, !tbaa !14
-  %90 = zext i8 %89 to i32
-  %91 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %84, i32 %90)
-  %92 = extractvalue { i32, i1 } %91, 0
-  %93 = extractvalue { i32, i1 } %91, 1
-  br i1 %93, label %ovf.fail, label %ovf.ok.4
-
-ovf.ok.4:
-  store i32 %92, i32* %seen.addr, align 4
-  %94 = load i32, i32* %j.addr, align 4
-  %95 = add nsw i32 %94, 1
-  store i32 %95, i32* %j.addr, align 4
+  %79 = bitcast i8* %54 to i8*
+  %80 = getelementptr inbounds i8, i8* %79, i64 0
+  %81 = bitcast i8* %80 to <16 x i8>*
+  store <16 x i8> %72, <16 x i8>* %81, align 1, !alias.scope !4, !noalias !3, !tbaa !14
+  %82 = load i32, i32* %seen.addr, align 4
+  %83 = load i32, i32* %j.addr, align 4
+  %84 = sext i32 %83 to i64
+  %85 = bitcast i8* %49 to i8*
+  %86 = getelementptr inbounds i8, i8* %85, i64 %84
+  %87 = load i8, i8* %86, align 1, !alias.scope !4, !noalias !3, !tbaa !14
+  %88 = zext i8 %87 to i32
+  %89 = add nsw i32 %82, %88
+  store i32 %89, i32* %seen.addr, align 4
+  %90 = load i32, i32* %j.addr, align 4
+  %91 = add nsw i32 %90, 1
+  store i32 %91, i32* %j.addr, align 4
   br label %while.cond.1
 
 while.end.1:
-  %96 = load i32, i32* %total.addr, align 4
-  %97 = call i8* @nish_str_from_i32(i32 %96)
-  %98 = call i8* @nish_str_concat(i8* %97, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
-  %99 = load i32, i32* %seen.addr, align 4
-  %100 = call i8* @nish_str_from_i32(i32 %99)
-  %101 = call i8* @nish_str_concat(i8* %98, i8* %100)
-  call void @nish_print(i8* %101)
+  %92 = load i32, i32* %total.addr, align 4
+  %93 = call i8* @nish_str_from_i32(i32 %92)
+  %94 = call i8* @nish_str_concat(i8* %93, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %95 = load i32, i32* %seen.addr, align 4
+  %96 = call i8* @nish_str_from_i32(i32 %95)
+  %97 = call i8* @nish_str_concat(i8* %94, i8* %96)
+  call void @nish_print(i8* %97)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 

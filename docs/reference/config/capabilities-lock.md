@@ -6,7 +6,7 @@ The capability lockfile records every capability each dependency reaches, so tha
 
 `--update-capability-lock` writes the file beside the root `package.json`, the one nearest above the entry, or beside the entry when there is none. While the file exists, every build is held to it. A dependency that reaches a capability its row does not record is refused, in the dependency's own source, with the chain of calls that reaches it ([NL2577](../diagnostics/nl2xxx.md#nl2577)):
 
-```text
+```log
 node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reaches `net` through `dial`, which `nish-capabilities.lock.json` does not record for it; review the chain, then record it with `--update-capability-lock` — the chain that reaches it: node_modules/pkg_http/src/index.ts:6:10 calls netAddress
 ```
 

@@ -49,7 +49,9 @@ export const setUp = (): i32 => {
   unlinkSync(CYCLE);
   unlinkSync(IDLE);
   unlinkSync(longPath(107));
-  writeFileSync(FILE, "keep");
+  if (writeFileSync(FILE, "keep").isErr()) {
+    return -1;
+  }
   const live = unixListen(LIVE, 4, 0);
   const dead = unixListen(DEAD, 4, 0);
   netClose(dead);

@@ -1,1 +1,5 @@
-writing bytes 1 to 6 of a 2-byte array
+writing 2 bytes at 2 of a 3-byte array (runs past the end): answer -22, H1_INVALID true
+writing 1 bytes at -1 of a 3-byte array (starts before the array): answer -22, H1_INVALID true
+writing -1 bytes at 0 of a 3-byte array (has a negative length): answer -22, H1_INVALID true
+writing 0 bytes at 4 of a 3-byte array (starts past the end): answer -22, H1_INVALID true
+writing 1 bytes at 2147483647 of a 3-byte array (starts at i32's largest value): answer -22, H1_INVALID true

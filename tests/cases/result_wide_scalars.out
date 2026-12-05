@@ -1,0 +1,10 @@
+ok 13835058055282163733
+err 7
+ok 15000
+ok 2.5
+err 99
+ok 9007199254740994
+err -1
+ok 3
+nan true
+negz -Infinity

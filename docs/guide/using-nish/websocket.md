@@ -28,11 +28,16 @@ The examples on this page build with
 `Sec-WebSocket-Accept` and client key are encoded by `nish/crypto/base64url`,
 which keeps panic sites no proof removes yet, so a call that reaches it is
 refused by default until the standard library is made panic-free.
-`nish/net/websocket` itself answers a malformed frame or handshake with a
-code; it panics only when `WsDecoder.feed` or `websocketIsUtf8` is handed a
-window outside its buffer, a bug in the caller. The client also calls
-`crypto.getRandomValues`, which exits the program when the system has no
-random bytes to give, and calls `panic` itself; a proof removes neither.
+`nish/net/websocket` itself has no panic site: it answers a malformed frame
+or handshake with a code, and a window outside its buffer, a bug in the
+caller, too. `websocketIsUtf8` answers `false` for one, and `WsDecoder.feed`
+fails the decoder, so `next()` answers `WS_ERROR` with close code 1011. The
+client still tests each count it feeds against the buffer it read into. It
+reaches the panic
+sites of the TLS client, which no proof removes yet either. Its calls to
+[`crypto.getRandomValues`](standard-library.md#random-bytes-for-keys-cryptogetrandomvalues)
+never exit: each answers an `Err` when the system has no random bytes to give,
+and the client handles it.
 
 <!-- allow-panics: calls `std/crypto/base64url.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
@@ -80,7 +85,7 @@ ASCII case. Write each origin as a browser sends it: scheme, host and a port
 that is not the scheme's default, with no path or trailing slash
 (`https://example.com`, `http://localhost:8080`). Refuse the rest with a 403.
 
-<!-- allow-panics: calls `std/crypto/base64url.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/net/http1-server.ts` code that reaches `std/crypto/base64url.ts` and `std/net/http1-codec.ts` panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { Http1Connection } from "nish/net/http1-server";
@@ -138,7 +143,7 @@ The client's side is six steps over a connection you opened:
 
 Over TLS, with `tlsConnect`:
 
-<!-- allow-panics: does integer arithmetic nothing bounds; calls a file or entropy builtin that exits on failure; calls `panic`; calls `std/crypto/base64url.ts`, `std/net/websocket.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/net/tls-tcp.ts` and `std/net/http1-client-codec.ts` code that keeps panic sites, and reaches those of `std/crypto/base64url.ts`, `std/crypto/pki-roots.ts`, `std/crypto/sha256.ts` and `std/crypto/sha512.ts`, that no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { netAddress } from "nish:net";
@@ -176,7 +181,10 @@ export const main = (): i32 => {
   }
   // 1. A fresh nonce, and its key.
   const nonce: u8[] = new Array<u8>(16);
-  crypto.getRandomValues(nonce);
+  if (crypto.getRandomValues(nonce).isErr()) {
+    client.close();
+    return 1; // no random bytes to give
+  }
   const key: string | null = websocketClientKey(nonce);
   // 2. The request, offering chat.
   const offered: string[] = ["chat"];
@@ -222,7 +230,10 @@ export const main = (): i32 => {
   decoder.feed(tunnel, 0, toI32(tunnel.length));
   // 6. Every frame masked with a fresh key.
   const mask: u8[] = new Array<u8>(4);
-  crypto.getRandomValues(mask);
+  if (crypto.getRandomValues(mask).isErr()) {
+    client.close();
+    return 1;
+  }
   const hello: u8[] = ascii("hello");
   const frame: u8[] | null = websocketFrame(true, WS_OP_TEXT, hello, 0, toI32(hello.length), mask);
   if (frame === null || client.writeAll(frame, 0, toI32(frame.length), 5000) < 0) {
@@ -231,8 +242,10 @@ export const main = (): i32 => {
   }
   let got: i32 = decoder.next();
   while (got === WS_NEED_MORE) {
+    // `readWait` answers at most the room it was given; testing that is
+    // what proves the bytes fed lie inside `buf`.
     const n: i32 = client.readWait(buf, 0, toI32(buf.length), 5000);
-    if (n <= 0) {
+    if (n <= 0 || n > toI32(buf.length)) {
       client.close();
       return 1;
     }

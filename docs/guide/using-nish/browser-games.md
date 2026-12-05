@@ -17,6 +17,9 @@ copy that directory to start your own. The rules for module storage and the
 [LANGUAGE.md](../../reference/language.md);
 [Calling Nish from other languages](interop.md#in-a-browser) covers wasm in a
 browser in general.
+A game that draws sprites on the GPU, and runs in a window of its own as
+well as in a page, is written over `nish/gfx` instead:
+[Games with `nish/gfx`](gfx-games.md).
 
 ## Install
 
@@ -58,20 +61,18 @@ pixels, rounded to whole ones, once at start and whenever the size or the
 display's pixel ratio changes, for a game that fits its framebuffer to the
 window (with `gameSetSize`, in framebuffer pixels).
 
-The examples on this page build with
-[`--allow-panics`](cli.md#asking-what-a-program-can-do): `nish/host/game`,
-`nish/raster`, `nish/synth` and the other standard modules they call keep panic
-sites no proof removes yet, so a call to them is refused by default until the
-standard library is made panic-free, and the indexes and sums in the game's own
-code build under the default once a guard proves each, such as `i < xs.length`
-before an index.
+The examples on this page build under the default, with no
+[`--allow-panics`](cli.md#asking-what-a-program-can-do). Each index into
+module storage is a constant below its length, which the compiler proves in
+range as it would for a local array. Their sums are done in `f64`, which
+cannot overflow, and the calls they make into `nish/host/game`, `nish/raster`
+and `nish/synth` build under the default too.
 
 The game's state lives in module storage: typed arrays declared at the top of
 the module, which keep their values from call to call. This game moves a
 square with the arrow keys and beeps when space is pressed:
 
-<!-- allow-panics: indexes an array without a guard the checker reads; does integer arithmetic nothing bounds; calls `std/host/game.ts`, `std/host/ring.ts`, `std/math.ts`, `std/raster.ts`, `std/synth.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --target wasm32 --allow-panics -->
+<!-- nish:ok --target wasm32 -->
 ```ts
 import { GAME_FRAME, gameHeight, gamePlaySound, gameReadInput, gameSetSize, gameWidth, gameWriteSamples } from "nish/host/game"
 import { StepInput } from "nish/input"
@@ -114,15 +115,15 @@ export const step = (nowMs: f64): void => {
     }
   }
   STATE[1] = STATE[0]
-  STATE[0] = Math.min(Math.max(STATE[0] + toF64(HELD[1] - HELD[0]) * 3.0, 0.0), 300.0)
+  STATE[0] = Math.min(Math.max(STATE[0] + (toF64(HELD[1]) - toF64(HELD[0])) * 3.0, 0.0), 300.0)
 }
 
 export const draw = (alpha: f64, frameMs: f64): void => {
   const w: i32 = gameWidth()
   const h: i32 = gameHeight()
   rasterGradient(GAME_FRAME, w, h, 0x101830, 0x302040)
-  const x: i32 = toI32(STATE[1] + (STATE[0] - STATE[1]) * alpha)
-  rasterRect(GAME_FRAME, w, h, x, 80, x + 20, 100, 0xffd040, RASTER_SOLID)
+  const x: f64 = STATE[1] + (STATE[0] - STATE[1]) * alpha
+  rasterRect(GAME_FRAME, w, h, toI32(x), 80, toI32(x + 20.0), 100, 0xffd040, RASTER_SOLID)
   rasterText(GAME_FRAME, w, h, 6, 6, 1, "arrows move, space beeps", 0xf0f0f0)
 }
 ```
@@ -133,8 +134,7 @@ module storage of a class or `null` is
 the world in it, with every array and object it reaches, lasts from `init`
 through every `step` and `draw` while memory stays bounded:
 
-<!-- allow-panics: indexes an array without a guard the checker reads -->
-<!-- nish:ok --target wasm32 --allow-panics -->
+<!-- nish:ok --target wasm32 -->
 ```ts
 class Ball {
   x: f64 = 0.0
@@ -187,7 +187,8 @@ them, so a shape half off the screen is drawn half:
   built-in 5 by 7 font; `rasterTextWidth(text, scale)` measures it first, to
   centre or right-align it.
 - `rasterGlow`, `rasterTrail` and `rasterParticles` draw a soft glow, a
-  fading trail and a particle pool, for effects.
+  fading trail and a particle pool, for effects. A trail whose `head` a game set
+  outside its ring draws the points that land in the ring, and no others.
 
 Draw the whole frame every time `draw` runs; the page does not clear it.
 
@@ -262,11 +263,10 @@ command in `node_modules/.bin`; `--nish <path>` names another compiler,
 `--out <dir>` another directory and `--memory <MiB>` the memory size. The
 build empties its output directory first, so `--out` must name a new or empty
 directory, or one an earlier build wrote; any other flag is refused. It runs two commands, which a build of
-your own can run instead (`$NISH` is `node_modules/nish`; the starter's
-`game.ts` keeps panic sites, so it is built with `--allow-panics`):
+your own can run instead (`$NISH` is `node_modules/nish`):
 
 ```console
-$ nish game.ts --allow-panics --target wasm32 --emit-dts out/game.d.ts -o ll/
+$ nish game.ts --target wasm32 --emit-dts out/game.d.ts -o ll/
 $ $NISH/scripts/build.sh ll/*.ll $NISH/runtime/runtime-wasm.c -o out/game.wasm \
     --profile wasm-host --memory 16
 ```

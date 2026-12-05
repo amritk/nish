@@ -189,38 +189,42 @@ interface BcryptParsed {
 
 /**
  * All ones when `lo <= c <= hi`, else zero, without a branch: the encoding
- * reads the digest, which is the stored hash when the password is right. The
- * sums are in `u32`, as in `base64urlRangeMask` (std/crypto/base64url.ts), so
- * no overflow check branches on them.
+ * reads the digest, which is the stored hash when the password is right. As in
+ * `base64urlRangeMask` (std/crypto/base64url.ts), `c` is narrowed to the
+ * character codes it is, below 2^16, so the compiler proves both subtractions
+ * fit; a checked subtraction it could not prove would branch on `c`.
  */
-const bcryptRangeMask = (c: i32, lo: i32, hi: i32): i32 =>
-  toI32((toU32(lo) - 1 - toU32(c)) & (toU32(c) - toU32(hi) - 1)) >> 31
+const bcryptRangeMask = (c: i32, lo: integer<0, 255>, hi: integer<0, 255>): i32 => {
+  const d: i32 = c & 0xffff
+  return ((lo - 1 - d) & (d - hi - 1)) >> 31
+}
 
 /**
- * The bcrypt alphabet's character for the sextet `v`, `./A-Za-z0-9`: `.` + `v`,
- * plus the step to each range `v` has reached (2 lands on `A`, 28 on `a`, 54
- * on `0`).
+ * The bcrypt alphabet's character for the sextet `v` (every caller passes `0 <=
+ * v <= 63`; it is masked to six bits, so a wider value aliases): `.` + `v`, plus
+ * the step to each range `v` has reached (2 lands on `A`, 28 on `a`, 54 `0`).
  */
-const bcryptCharOf = (v: i32): u8 =>
-  toU8(
-    46 +
-      toU32(v) +
-      toU32(bcryptRangeMask(v, 2, 63) & 17) +
-      toU32(bcryptRangeMask(v, 28, 63) & 6) -
-      toU32(bcryptRangeMask(v, 54, 63) & 75)
+const bcryptCharOf = (v: i32): u8 => {
+  // Narrowed to the sextet it is, so the compiler proves the sum fits.
+  const s: i32 = v & 63
+  return toU8(
+    s +
+      46 +
+      (bcryptRangeMask(s, 2, 63) & 17) +
+      (bcryptRangeMask(s, 28, 63) & 6) -
+      (bcryptRangeMask(s, 54, 63) & 75)
   )
+}
 
 /** The sextet of a bcrypt alphabet character, or -1 for any other byte, without a branch. */
-const bcryptSextetOf = (c: i32): i32 => {
+const bcryptSextetOf = (c: integer<0, 65535>): i32 => {
   const punct: i32 = bcryptRangeMask(c, 46, 47)
   const upper: i32 = bcryptRangeMask(c, 65, 90)
   const lower: i32 = bcryptRangeMask(c, 97, 122)
   const digit: i32 = bcryptRangeMask(c, 48, 57)
-  const value: i32 =
-    (punct & toI32(toU32(c) - 46)) |
-    (upper & toI32(toU32(c) - 63)) |
-    (lower & toI32(toU32(c) - 69)) |
-    (digit & toI32(toU32(c) + 6))
+  // `c` is a character code, so each offset is proven to fit and no overflow
+  // check branches on it.
+  const value: i32 = (punct & (c - 46)) | (upper & (c - 63)) | (lower & (c - 69)) | (digit & (c + 6))
   return value | ~(punct | upper | lower | digit)
 }
 
@@ -341,11 +345,12 @@ const bcryptSettingOf = (salt: u8[], cost: i32): u8[] => {
  * `BF_crypt`'s parse of a hash or setting: `$2a$`, `$2b$` or `$2y$`, two cost
  * digits from 04 to 31, `$` and 22 salt characters. The prefix it answers has
  * the last salt character canonical, its low four bits cleared, as the
- * reference writes it.
+ * reference writes it. Its `Err` is `bcryptWhy(lane, reason)`, built once
+ * here, so each caller passes it up whole.
  */
-const bcryptParse = (text: string): Result<BcryptParsed, string> => {
+const bcryptParse = (text: string, lane: i32): Result<BcryptParsed, string> => {
   if (toI32(text.length) < BCRYPT_SETTING_LENGTH) {
-    return Err("bcrypt: hash too short")
+    return Err(bcryptWhy(lane, "hash too short"))
   }
   const minor: i32 = toI32(text.charCodeAt(2))
   if (
@@ -354,20 +359,20 @@ const bcryptParse = (text: string): Result<BcryptParsed, string> => {
     toI32(text.charCodeAt(3)) !== 36 ||
     (minor !== 97 && minor !== 98 && minor !== 121)
   ) {
-    return Err("bcrypt: not a $2a$, $2b$ or $2y$ hash")
+    return Err(bcryptWhy(lane, "not a $2a$, $2b$ or $2y$ hash"))
   }
   const d1: i32 = toI32(text.charCodeAt(4)) - 48
   const d2: i32 = toI32(text.charCodeAt(5)) - 48
   if (d1 < 0 || d1 > 9 || d2 < 0 || d2 > 9 || toI32(text.charCodeAt(6)) !== 36) {
-    return Err("bcrypt: the cost is not two digits")
+    return Err(bcryptWhy(lane, "the cost is not two digits"))
   }
   const cost: i32 = d1 * 10 + d2
   if (cost < BCRYPT_MIN_COST || cost > BCRYPT_MAX_COST) {
-    return Err("bcrypt: the cost is outside 04 to 31")
+    return Err(bcryptWhy(lane, "the cost is outside 04 to 31"))
   }
   const salt: u32[] | null = bcryptDecodeSalt(text, 7)
   if (salt === null) {
-    return Err("bcrypt: the salt is not bcrypt base64")
+    return Err(bcryptWhy(lane, "the salt is not bcrypt base64"))
   }
   const prefix: u8[] = new Array<u8>(29)
   for (let i: i32 = 0; i < toI32(prefix.length) - 1 && i < toI32(text.length); i++) {
@@ -905,7 +910,7 @@ export const bcryptHash = (password: Secret<u8[]>, salt: u8[], cost: i32): Resul
  *   or an `Err` for a malformed hash.
  */
 export const bcryptVerify = (password: Secret<u8[]>, hash: string): Result<boolean, string> => {
-  const parsed: Result<BcryptParsed, string> = bcryptParseHash(hash)
+  const parsed: Result<BcryptParsed, string> = bcryptParseHash(hash, -1)
   if (parsed.isErr()) {
     return Err(parsed.error)
   }
@@ -919,14 +924,27 @@ const bcryptVerifyOne = (password: Secret<u8[]>, parsed: BcryptParsed, hash: str
 }
 
 /**
- * `hash` parsed for verifying: 60 characters, its setting well-formed and its
- * digest in bcrypt's base64, or an `Err` naming what is not.
+ * The message of a parse error: `bcrypt: ` and the reason, with the batch
+ * lane after `bcrypt: ` when `lane` is one (0 to 5) and not -1. It is built
+ * only on the error path, so a well-formed lane allocates no string.
  */
-const bcryptParseHash = (hash: string): Result<BcryptParsed, string> => {
-  if (hash.length !== 60) {
-    return Err("bcrypt: a hash is 60 characters")
+const bcryptWhy = (lane: i32, reason: string): string => {
+  if (lane < 0) {
+    return `bcrypt: ${reason}`
   }
-  const parsed: Result<BcryptParsed, string> = bcryptParse(hash)
+  return `bcrypt: lane ${lane}: ${reason}`
+}
+
+/**
+ * `hash` parsed for verifying: 60 characters, its setting well-formed and its
+ * digest in bcrypt's base64, or an `Err` naming what is not, built by
+ * `bcryptWhy` for `lane` as `bcryptParse`'s is.
+ */
+const bcryptParseHash = (hash: string, lane: i32): Result<BcryptParsed, string> => {
+  if (hash.length !== 60) {
+    return Err(bcryptWhy(lane, "a hash is 60 characters"))
+  }
+  const parsed: Result<BcryptParsed, string> = bcryptParse(hash, lane)
   if (parsed.isErr()) {
     return Err(parsed.error)
   }
@@ -937,7 +955,7 @@ const bcryptParseHash = (hash: string): Result<BcryptParsed, string> => {
     }
   }
   if (alphabet < 0) {
-    return Err("bcrypt: the digest is not bcrypt base64")
+    return Err(bcryptWhy(lane, "the digest is not bcrypt base64"))
   }
   return parsed
 }
@@ -2080,10 +2098,9 @@ export const bcryptVerifyN = (
   const lanes: BcryptParsed[] = []
   for (let k: i32 = 0; k < BCRYPT_BATCH_LANES && k < toI32(hashes.length); k++) {
     if ((mask & (1 << k)) !== 0) {
-      const parsed: Result<BcryptParsed, string> = bcryptParseHash(hashes[k])
+      const parsed: Result<BcryptParsed, string> = bcryptParseHash(hashes[k], k)
       if (parsed.isErr()) {
-        const why: string = parsed.error.startsWith("bcrypt: ") ? parsed.error.substring(8) : parsed.error
-        return Err(`bcrypt: lane ${k}: ${why}`)
+        return Err(parsed.error)
       }
       lanes.push(parsed.value)
     } else {

@@ -32,6 +32,7 @@ and `io_nish_import_global` and comparing the two bodies.
 | [`nish:unsafe`](../nish-unsafe.md) | unchecked access, wrapping arithmetic |
 | [`nish:async`](../nish-async.md) | tasks: spawn, await, wait, cancel |
 | [`nish:simd`](../nish-simd.md) | sixteen-byte vectors |
+| [`nish:panic`](../nish-panic.md) | a panic for misuse, allowed by default |
 
 **[`nish:fs`](../nish-fs.md)** exports `readFileSync`,
 `readFileSyncOrNull`, `readFileBytesSync`, `writeFileSync`,
@@ -62,13 +63,13 @@ and `io_nish_import_global` and comparing the two bodies.
 `netLocalPort`, `tcpListen`, `tcpListenFlags`, `tcpAccept`, `netRead`,
 `netWrite`, `netWrite2`, `netShutdown`, `netClose`, `netMss`,
 `netSetOption` and its option ids `NET_TCP_NODELAY`, `NET_TCP_QUICKACK`,
-`NET_SO_KEEPALIVE`, `NET_SO_SNDBUF`, `NET_SO_RCVBUF`, `tcpConnect`,
+`NET_SO_KEEPALIVE`, `NET_SO_SNDBUF`, `NET_SO_RCVBUF`, `NET_RING_RESERVE`, `tcpConnect`,
 `connectResult`, `udpBind`, `udpSendTo`, `udpRecvFrom`, `pollCreate`,
 `pollAdd`, `pollModify`, `pollRemove`, `pollWait`, `pollWaitBatch`,
-`unixListen`, `unixListenMode`, `unixConnect`, `unixAccept`, `unixSocketPair`, `sendFd`,
+`pollWaitBatchUs`, `unixListen`, `unixListenMode`, `unixConnect`, `unixAccept`, `unixSocketPair`, `sendFd`,
 `recvFd`, `peerCredentials`, `netRingState` and the constants
 `NET_UNIX_UNLINK_STALE`, `NET_UNIX_STREAM`, `NET_UNIX_SEQPACKET`,
-`NET_LISTEN_RING`. Each is a global too
+`NET_LISTEN_RING`, `NET_LISTEN_RING_WIDE`, `NET_LISTEN_RING_SPREAD`. Each is a global too
 ([`nish:net`](#nishnet-addresses-non-blocking-tcp-and-udp-and-the-readiness-loop)).
 
 **[`nish:term`](../nish-term.md)** exports `readStdin`, `waitStdin`,
@@ -350,6 +351,76 @@ The f64-only functions reject `i32`/`i64` arguments; `number` in i32 mode is
 an `i32`, so write `Math.sqrt(toF64(n))` or use f64 mode. A numeric literal
 argument is typed `f64` by context (`Math.sqrt(2)` works in both modes).
 
+## `Temporal`
+
+The global `Temporal` is the subset of TC39's Temporal that
+[`nish/temporal`](../temporal.md) implements, with no import: the ISO
+8601 calendar's dates, times, date-times, durations and instants, and no time
+zone. A module that writes `Temporal.PlainDate.from(s)`, `new
+Temporal.PlainTime(13, 5)`, `Temporal.Now.instant()` or a type
+`Temporal.PlainDate` is compiled as if it imported that name from
+`nish/temporal`, as `Math.atan2` is `std/math.ts`'s, so the value is the
+module's class and a call is its function. The same source runs under Node's
+own `Temporal` and prints the same lines, which the emit-ts differential holds
+it to. The reference for each member is its doc comment in
+[`runtime/nish.d.ts`](https://github.com/amritk/nish/blob/main/runtime/nish.d.ts); the rules are here.
+
+| Spelling | Is | Effect |
+| --- | --- | --- |
+| `Temporal.PlainDate`, `.PlainTime`, `.PlainDateTime`, `.Duration`, `.Instant` | the class, in `new` and as a type | none |
+| `Temporal.X.from(s: string)` | the parse; a string it cannot read panics | none |
+| `Temporal.X.compare(a, b)` | `-1`, `0` or `1` as an `i32` | none |
+| `Temporal.Instant.fromEpochMilliseconds(ms: f64)` | the instant | none |
+| `Temporal.Now.instant()` | the wall clock now | `clock` |
+
+**A dotted type is a class.** `let d: Temporal.PlainDate` names the class
+`PlainDate`, in an annotation, a parameter, a return type or an array's element
+type. A module may also import `nish/temporal` and name `PlainDate` itself: the
+two spellings are the same type. A class name is still program-wide, so a
+program that declares its own `PlainDate` and uses the global does not compile:
+the error is that `PlainDate` is declared in two packages, and it points at
+`std/temporal.ts`'s declaration, not the program's, as it does for a program
+that imports `nish/temporal`.
+
+**What is outside the subset is refused, naming the spelling it has**
+(NL2830). That is:
+
+- an argument past the ones a method declares, `d.until(e, {}, 1)`, and an
+  options argument to `from`;
+- a property bag where a value is taken, `Temporal.PlainDate.from({ year: 2024, month: 2, day: 29 })`
+  or `d.add({ days: 1 })`;
+- a string where Temporal would parse one, `d.add("P1D")` or
+  `d.until("2024-03-01")`;
+- a member the subset does not name, `Temporal.ZonedDateTime` or
+  `Temporal.Now.plainDateISO()`;
+- `new Temporal.Instant(...)`, whose argument is a `bigint`;
+- `Temporal` used as a value, `const T = Temporal`.
+
+**An options bag is an object literal.** `until`, `since`, `round`,
+`Duration`'s `total` and `with` take Temporal's options as `nish/temporal`'s
+options classes (`DifferenceOptions`, `RoundOptions`, `TotalOptions`,
+`AssignOptions`, and `PlainDateLike`, `PlainTimeLike` and
+`PlainDateTimeLike` for `with`'s fields), whose fields are optional with a
+default (see "Interfaces and object literals"), so `d.until(e, { largestUnit: "month" })`
+names only the options it changes. Left out, each method takes Temporal's
+defaults: `until` and `since` answer in days for a date or a date-time, hours
+for a time and seconds for an instant, and `add` and `with` constrain a day
+past a month's end. A unit, mode or increment Temporal refuses panics.
+
+**A failure is a panic.** Where Temporal throws a `RangeError`, a value out of
+range, a string `from` cannot parse, a duration with mixed signs, the program
+panics with a message that starts `RangeError:`. `nish/temporal`'s
+`plainDateFromOrNull`, its `...OrNull` twin for each other class, and
+`tryPlainDateFrom` are the forms that answer instead.
+
+- *Lowering:* an ordinary call of `nish/temporal`'s function or constructor.
+- *Tests:* `tests/link/temporal_global` and its emit-ts twin
+  `tests/differential/corpus/temporal_global.ts`,
+  `tests/link/temporal_global_until_options`; the negatives
+  `tests/link/temporal_global_options`, `temporal_global_until_extra`,
+  `temporal_global_method_bag`, `temporal_global_method_string`,
+  `temporal_global_outside`, `temporal_global_new_instant`.
+
 ## Numeric conversions
 
 The reference for each conversion, with its parameter and its answer, is its doc comment in [`runtime/nish.d.ts`](https://github.com/amritk/nish/blob/main/runtime/nish.d.ts), on [the globals page](../builtins.md) (`Number` under `NumberConstructor`); the rules are here.
@@ -584,6 +655,54 @@ Reference: [`nish:unsafe`](../nish-unsafe.md).
   and a line naming its replacement (`` `--wrapping` is gone ``,
   `tests/nish/cli.ts`): an opt-out is written at the site, where `--emit-checked`
   and the no-panic scope can see it.
+
+## `nish:panic`: a panic for misuse
+
+`misuse(message)` from `nish:panic` is a panic its author states no fixed
+program reaches: a caller passed a value the function's documentation rules
+out, and the value is written in the caller's own code. It ends the program
+exactly as `panic` does, and the only difference is what the
+[no-panic scope](semantics-decisions.md#the-no-panic-scope) makes of it.
+
+```ts
+import { misuse } from "nish:panic";
+
+export const pick = (mode: i32): i32 => {
+  if (mode === 0) return 10;
+  if (mode === 1) return 20;
+  misuse("pick: mode is 0 or 1");
+};
+```
+
+Reference: [`nish:panic`](../nish-panic.md).
+
+- **It lowers exactly like `panic`.** The message and a newline go to stderr,
+  then the program exits 1, through the same panic tail, and the call
+  terminates control flow, so a non-`void` function may end with it
+  (`tests/cases/misuse_panic`, whose `.c` driver runs the call in a child and
+  prints its message and exit status). Its argument must be a `string`.
+- **It is a `misuse` site the default rule allows.** `--emit-panics` lists
+  each call as `{"kind":"misuse",…,"allowed":true}`, a module in the scope
+  may hold one, and a call from the scope into a function whose only unproven
+  sites are `misuse` sites is not a `call` site (NL2458 is not raised;
+  `tests/link/misuse_allowed`).
+- **`--deny-misuse` refuses it again**: under the flag a `misuse` site is an
+  unproven site like any other, NL2457 in a module of the scope and NL2458 at
+  a call into one from the scope (`tests/link/misuse_denied`). The flag
+  changes no byte of the IR.
+- **The import is the opt-in.** `misuse` is called only through
+  `import { misuse } from "nish:panic"`, so each module whose panics the
+  scope allows says so at its top. The global spelling `tsc` accepts is
+  refused, scope or not. Any package may import it; it reaches no
+  capability.
+- **It is not for input.** A panic that a file, the network, the terminal, the
+  environment or an argument can reach is not misuse: it stays proven away,
+  or the function returns a `Result`. `misuse` is only for a panic a fixed
+  program can never reach, whatever its input, so a program that passes its
+  own tests cannot meet one in the field.
+- `--emit-ts` writes the import as the runtime's `panic`, so the emitted
+  program ends the same way. `runtime/nish.mjs` does not answer `nish:panic`
+  yet, so a `.ts` file run directly under Node cannot import it.
 
 ## `nish:simd`: sixteen-byte vectors
 
@@ -1746,11 +1865,11 @@ Reference: [`nish:fs`](../nish-fs.md).
 
 | Function | Takes | Gives | Effect |
 | --- | --- | --- | --- |
-| `readFileSync` | `string` | `string` | write |
+| `readFileSync` | `string` | `Result<string, i32>` | write |
 | `readFileSyncOrNull` | `string` | `string \| null` | write |
 | `readFileBytesSync` | `string` | `u8[] \| null` | write |
-| `writeFileSync` | `string, string` | `void` | write |
-| `appendFileSync` | `string, string` | `void` | write |
+| `writeFileSync` | `string, string` | `Result<void, i32>` | write |
+| `appendFileSync` | `string, string` | `Result<void, i32>` | write |
 | `writeFileBytesSync` | `string, readonly u8[]` | `i32` | write |
 | `renameSync` | `string, string` | `i32` | write |
 | `unlinkSync` | `string` | `i32` | write |
@@ -1762,23 +1881,36 @@ Reference: [`nish:fs`](../nish-fs.md).
 | `fileSize` | `i32` | `i64` | write |
 | `fileClose` | `i32` | `i32` | write |
 
-**`readFileSync(path: string): string`** reads the whole file as one arena
-string. A failure prints `nish: cannot read <path>` to stderr and exits 1.
+**`readFileSync(path: string): Result<string, i32>`** reads the whole file
+as one arena string, or answers `Err` of the positive errno of the read that
+failed: `2` (ENOENT) for a missing path, `13` (EACCES), `20` (ENOTDIR), `21`
+(EISDIR) for a directory, `27` (EFBIG) for a file longer than 2^31 - 1 bytes.
+It never exits or panics on an I/O error (only running out of memory for the
+string ends the program), and a result the program drops is refused, as any
+`Result` is: the program handles the failure, or passes it on with
+`.orReturn()`. The errno is the target's own number, so a WASI build answers
+WASI's numbering (ENOENT is 44 there). Under Node and `--emit-ts` the answer
+is a Nish `Result` too, where Node's own call returns the string or throws.
+Node's longest string is shorter than native's (about 512 MiB, its
+`ERR_STRING_TOO_LONG`), so under Node a file between that and 2^31 - 1 bytes
+answers `Err(27)` where a native build reads it.
 
-- *Tests:* `io_files`; `reject_readfile_number`
-  (`` `readFileSync` expects an argument of type string, got i32 ``).
+- *Tests:* `io_files`, `panics_io_exit`, `rt_sec_read_cap`;
+  `reject_readfile_number`
+  (`` `readFileSync` expects an argument of type string, got i32 ``),
+  `reject_read_result_discarded`.
 
 **`readFileSyncOrNull(path: string): string | null`** is the same read,
-with `null` where the other exits (WP14 B3): `null` for exactly the set of
-paths `readFileSync` prints `nish: cannot read <path>` for, a **directory**
-included. The result is narrowed with `if (text !== null)` like any other
+with `null` where the other answers `Err` (WP14 B3): `null` for exactly the
+set of paths `readFileSync` answers an `Err` for, a **directory** included.
+It is deprecated in favour of `readFileSync`, whose `Err` carries the errno. The result is narrowed with `if (text !== null)` like any other
 nullable.
 
 - *Tests:* `io_streams`; `reject_readfile_or_null_unchecked`.
 
 **`readFileBytesSync(path: string): u8[] | null`** answers the file's
 **bytes**, as they are on disk, or `null` for exactly the paths
-`readFileSyncOrNull` answers `null` for; there is no exiting twin. The
+`readFileSyncOrNull` answers `null` for. The
 result is an ordinary arena `u8[]` with `length === capacity`, narrowed with
 `if (b !== null)`. A `wasm32` build has no `readFileBytesSync`, as it has no
 `readFileSync`. The TypeScript reading is class A (WP34 N2).
@@ -1787,24 +1919,25 @@ result is an ordinary arena `u8[]` with `length === capacity`, narrowed with
   `reject_bytes_read_unchecked`, `reject_bytes_read_arity` (NL2061),
   `reject_bytes_read_type` (NL2268).
 
-**`writeFileSync(path: string, data: string): void`** creates or truncates
-the file (`0644`) and writes; it is used in statement position. A symbolic
-link as the last component of `path` is refused
-(`nish: cannot write <path>`), where Node follows it.
+**`writeFileSync(path: string, data: string): Result<void, i32>`** creates
+or truncates the file (`0644`) and writes, answering `Ok()` or `Err` of the
+positive errno: `2` (ENOENT) for a missing directory, `13` (EACCES), `21`
+(EISDIR). A symbolic link as the last component of `path` is refused with
+`Err(40)` (ELOOP), where Node follows it. It never exits or panics on an
+I/O error, and a dropped result is refused, as for `readFileSync`.
 
-- *Tests:* `io_files`.
+- *Tests:* `io_files`, `panics_io_exit`; `reject_write_result_discarded`.
 
-**`appendFileSync(path: string, data: string): void`** creates or appends
-and writes; it is used in statement position. A symbolic link as the last
-component is refused, as for `writeFileSync`.
+**`appendFileSync(path: string, data: string): Result<void, i32>`** creates
+or appends and writes, answering as `writeFileSync` does. A symbolic link as
+the last component is refused, as for `writeFileSync`.
 
-- *Tests:* `io_files`.
+- *Tests:* `io_files`; `reject_append_result_discarded`.
 
 **`writeFileBytesSync(path: string, bytes: readonly u8[]): i32`** creates or
 truncates the file (`0644`) and writes the array's bytes as they are. A
-symbolic link as the last component is refused (`-40` ELOOP). Where
-`writeFileSync` exits, this **answers** `bytes.length` or a negative errno,
-never a panic.
+symbolic link as the last component is refused (`-40` ELOOP). It
+**answers** `bytes.length` or a negative errno, never a panic.
 
 - *Tests:* `io_write_file_bytes`, `io_write_bytes`;
   `reject_write_file_bytes_arity`, `reject_write_file_bytes_type` (NL2268),
@@ -1957,8 +2090,8 @@ Paths are relative to the working directory. `readFileSync`,
 `readFileSyncOrNull` and `readFileBytesSync` treat a file longer than
 2^31 − 1 bytes as one they cannot read, in both number modes, which matches
 Node. Every path, name and argument a builtin hands the OS that holds a NUL
-byte is refused as a missing path is — `null`, `false`, `-1` or
-`cannot …`, whichever that builtin answers — where Node refuses it by
+byte is refused as a missing path is — `null`, `false`, `-1`, `cannot …`
+or `Err` of ENOENT, whichever that builtin answers — where Node refuses it by
 throwing ([docs/security/runtime.md](../../security/runtime.md), RT-1, RT-3, RT-4). These are globals, not
 `import { readFileSync } from "fs"` (bare imports are rejected), and so are
 `write`, `writeError` and `panic` above. A user function of the same name
@@ -2223,8 +2356,9 @@ clock being corrected mid-run, and it cannot: the difference can come out
 negative. The wall clock is `Date.now()`, below, and it is the only part of
 `Date` there is: a program that formats a date needs a calendar, a time zone
 database and a locale, none of which the language has. The ISO calendar is a
-library instead: `nish/temporal` is TC39 `Temporal`'s dates, times, instants
-and durations, with no zone but UTC yet ([`nish/temporal`](../temporal.md)).
+library instead: the global `Temporal` (above) is TC39's dates, times,
+instants and durations from `nish/temporal`, with no zone but UTC yet
+([`nish/temporal`](../temporal.md)).
 
 The effect is `write` rather than `none` for the reason `getenv` is not
 `readnone`: the clock is not memory LLVM is tracking, so two reads with work
@@ -2244,7 +2378,7 @@ Reference: [`nish:fs`](../nish-fs.md), [`nish:process`](../nish-process.md), and
 | Function | Takes | Gives | Effect |
 | --- | --- | --- | --- |
 | `Date.now` | nothing | `f64` | write |
-| `crypto.getRandomValues` | `u8[]` | `void` | write |
+| `crypto.getRandomValues` | `u8[]` | `Result<u8[], i32>` | write |
 | `statMtimeSync` | `string` | `f64` | write |
 | `signalFd` | nothing | `i32` | write |
 | `readSignal` | `i32` | `i32` | write |
@@ -2259,25 +2393,38 @@ backwards when the clock is corrected, so an interval is
 
 - *Tests:* `os_now`, `os_now_i32`; `reject_os_date_now_arity`.
 
-**`crypto.getRandomValues(bytes: u8[]): void`** fills every byte of `bytes`
-from the kernel's CSPRNG. It takes **a `u8[]` only**, where the Web API
-takes any integer typed array: the byte is the unit a key or a nonce is
-written in, and a wider element would make the answer's byte order a fact
-about the machine. It is **a statement**, where the Web API also answers its
-argument, which the caller already holds. An empty array is filled with
-nothing. It fills **at most 65,536 bytes a call**, the Web API's limit: more
-is a panic,
-`crypto.getRandomValues: <n> bytes asked for, and one call fills at most 65536`,
-exit 1. A source that fails is a panic too; nothing weaker is ever
-substituted.
+**`crypto.getRandomValues(bytes: u8[]): Result<u8[], i32>`** fills every
+byte of `bytes` from the kernel's CSPRNG. It takes **a `u8[]` only**, where
+the Web API takes any integer typed array: the byte is the unit a key or a
+nonce is written in, and a wider element would make the answer's byte order a
+fact about the machine. It fills **at most 65,536 bytes a call**, the Web
+API's limit. An empty array is filled with nothing and answers `Ok`.
 
-- *Lowering:* `getrandom(2)` on Linux, looping over `EINTR` and short reads,
-  and `getentropy(3)` in 256-byte chunks on macOS.
-- *Tests:* `os_random`, `os_random_limit`; `reject_os_random_i32`,
-  `reject_os_random_u32`, `reject_os_random_string`,
+It **never exits**. It answers `Ok(bytes)`, **the array it was handed, not a
+copy**, once every byte is filled, and `Err(errno)` otherwise, a positive
+errno: **22 (`EINVAL`) past 65,536 bytes**, having drawn nothing, or the
+source's own errno when it fails (`EPERM` under a filter that refuses
+`getrandom`), which may leave a prefix of `bytes` written. Nothing weaker is
+ever substituted on `Err`; the bytes are not a key, and the caller is told
+so. Like every `Result` it [must be handled](result-and-error-handling.md#the-three-rules): a
+bare call, or a value bound and never read, is refused. It is **no panic
+site**, so code held to [no panic](semantics-decisions.md#the-no-panic-scope) calls it and turns
+the `Err` into its own (`tests/link/deny_panics_entropy`). When the only
+reader of the answer is `.isOk()` or `.isErr()`, the array stays
+`nocapture`; otherwise the answer holds it.
+
+- *Lowering:* `nish_random_fill`, answering `i32` (0 or the errno), wrapped
+  into the `Result` with the argument as its value. `getrandom(2)` on Linux,
+  looping over `EINTR` and short reads, and `getentropy(3)` in 256-byte chunks
+  on macOS.
+- *Tests:* `os_random`, `os_random_limit` (built with `--deny-panics`; 65,537
+  bytes answer `Err(22)`), the `os_` block's run with `getrandom` failing under
+  a seccomp filter, where the fill answers `Err(1)` and the program exits 0;
+  `reject_os_random_i32`, `reject_os_random_u32`, `reject_os_random_string`,
   `reject_os_random_readonly`, `reject_os_random_value`,
-  `reject_os_random_arity`, `reject_os_crypto_member`,
-  `reject_os_crypto_value`, `reject_thread_region_random`.
+  `reject_os_random_statement`, `reject_os_random_arity`,
+  `reject_os_crypto_member`, `reject_os_crypto_value`,
+  `reject_thread_region_random`.
 
 **`statMtimeSync(path: string): f64`** answers the modification time in
 milliseconds since the epoch, **with the sub-millisecond fraction** kept. It
@@ -2323,7 +2470,8 @@ member is `Date.now()`, the wall clock in milliseconds `` (NL2401;
 named `Date` shadows the global as any local does, so calling it is the
 ordinary `` Unknown function `Date` `` (`reject_os_date_shadowed`). **`crypto`
 has one member** the same way: `` `crypto.randomUUID` is refused: the one
-`crypto` member is `crypto.getRandomValues(bytes)` `` (NL2403). The array
+`crypto` member is `crypto.getRandomValues(bytes)`, which answers `Ok(bytes)`
+or `Err(errno)` `` (NL2403). The array
 `getRandomValues` fills is written, so a `readonly u8[]` is refused as a store
 through it is, a parameter it fills is never `readonly` in the IR, and inside a
 scope's region it is refused on an array a task may read, as `fill` is. Anything
@@ -2357,8 +2505,10 @@ native build and the prelude both to print Node's `mtimeMs` for it.
 `crypto.getRandomValues` is **class A under the prelude** and class C without
 it: Node's own takes only a typed array and a `u8[]` is a plain `Array` there,
 so the prelude replaces the method on Node's `crypto` with one that fills a
-plain array too and panics past 65,536 with the native words; `os_random` and
-`os_random_limit` run unmodified under it. `signalFd` and `readSignal` are
+plain array too and answers the native `Result`, `Err(22)` past 65,536;
+`os_random` and `os_random_limit` run unmodified under it, and `--emit-ts`
+writes the call as the runtime's fill. A JavaScript host's source reports no
+failure but the limit, so there the `Err` is only ever 22. `signalFd` and `readSignal` are
 **class C**, with no synchronous reading at all: Node delivers a signal only to
 its event loop, which a blocking `readSignal` never returns to, so the prelude's
 versions throw rather than answer. The row in
@@ -2603,8 +2753,15 @@ runtime sets on every accepted connection, on every platform, closing one on
 which it cannot. `4`, with `1`, steers each connection to the listener of the
 CPU that received it, Linux only (`-95` elsewhere, `-22` without `1`). `8`
 (`NET_LISTEN_RING`) accepts into io_uring slots on Linux, as
-[slot handles](#slot-handles) say, and does nothing elsewhere. Any other bit
-is `-22` before a socket is made.
+[slot handles](#slot-handles) say, and does nothing elsewhere. `16`
+(`NET_LISTEN_RING_WIDE`), with `8`, makes each ring hold as many slots as the
+descriptor limit allows, up to 65,536 rather than 16,384: fewer rings for a
+busy loop to enter each pass, at about 110 bytes a slot per ring up front
+(`-22` without `8`). `32` (`NET_LISTEN_RING_SPREAD`), with `8` and `1`, has
+the rings accept from eight `SO_REUSEPORT` listeners of the port, so a burst of
+connections waits in eight accept queues, each capped at `net.core.somaxconn`,
+rather than overflowing one (`-22` without `8` and `1`). Any other bit is `-22`
+before a socket is made.
 
 - *Tests:* `net_tcp_reuseport`, `net_tcp_nodelay`, `net_ring_calls`,
   `link/net_tcp_reuseport_spread`, `link/net_tcp_nodelay_shared`;
@@ -2755,7 +2912,7 @@ process's io_uring rings, not a descriptor, so a process holds connections
 past its `RLIMIT_NOFILE`. Its `peer` is written as zeros.
 
 - `netRead`, `netWrite`, `netWrite2`, `netClose`, `netLocalPort`,
-  `pollAdd`, `pollModify`, `pollRemove`, `pollWait` and `pollWaitBatch` take a slot handle as
+  `pollAdd`, `pollModify`, `pollRemove`, `pollWait`, `pollWaitBatch` and `pollWaitBatchUs` take a slot handle as
   they take a descriptor, with the same readiness contract: `-11` until
   `pollWait` reports it, then progress. A slot is in one loop at a time: a
   `pollAdd` to a second loop answers `-17` until the first loop removes it
@@ -2825,7 +2982,7 @@ when that moved the arena no further than one message did).
 
 ### Socket options
 
-`netSetOption`'s `option` is one of five ids `nish:net` exports, each an `i32`
+`netSetOption`'s `option` is one of six ids `nish:net` exports, each an `i32`
 and each a global too. They are the runtime's own numbers, not the kernel's,
 so a program reads the same on Linux and Darwin, and the runtime maps each to
 its level and name; there is no raw passthrough, because a level, a name and a
@@ -2838,6 +2995,33 @@ length the program spells is an untyped call into the kernel.
 | `NET_SO_KEEPALIVE` | `3` | `SOL_SOCKET`, `SO_KEEPALIVE` | `1` probes an idle connection |
 | `NET_SO_SNDBUF` | `4` | `SOL_SOCKET`, `SO_SNDBUF` | bytes; Linux doubles the value it stores |
 | `NET_SO_RCVBUF` | `5` | `SOL_SOCKET`, `SO_RCVBUF` | bytes; Linux doubles the value it stores |
+| `NET_RING_RESERVE` | `6` | a `NET_LISTEN_RING` listener's ring set, not a socket option; answered in this order: **`-95`** for a connection's slot handle (**`-9`** once closed) whatever the value, **`-22`** for a negative value, **`-95`** for any other descriptor that is not a ring listener and on Darwin | connections: the set makes `ceil(value / slots)` rings now, their buffers and slot records written; **`-28`** past the set's most rings, with none made; a failure part way keeps the rings made |
+
+A ring set makes its rings as connections arrive: the first at `listen`, and
+the next when the one taking accepts is full. Each ring maps its submission and
+completion queues, registers a file table of one entry a slot and allocates a
+receive buffer pool, so a server that grows through a burst allocates and
+faults in pages exactly when it is busiest. `NET_RING_RESERVE` moves that to
+startup: called once on the listener, before the first accept, it makes the
+rings `value` connections need and writes their pages, and the set fills them
+in order. A ring reserved and not yet used costs a wait nothing, since a wait
+visits only the rings in use. What it costs is memory, held from the call on:
+about 2.3 MiB a ring at 1,024 slots and 4.1 MiB at 16,384, which is 2 MiB of
+receive buffers (1,024 of 2 KiB), about 200 KiB of queues and about 120 bytes
+a slot (the kernel's file table entry, the ring's slot record and the
+connection record). A ring's slots are `RLIMIT_NOFILE`, up to 16,384, or
+65,536 with `NET_LISTEN_RING_WIDE`, and a set holds at most 64 narrow rings or
+16 wide ones; `-28` past that makes none. A reserve that fails part way (a
+ring or table there is no memory for, `-12`, the descriptor limit, `-24`, or
+under `--sandbox` the rings the sandbox made before the program ran running
+out, `-28`) keeps the rings it made, and the set uses them as it would have.
+The descriptor is tested before the count: a connection's slot handle answers
+`-95`, or `-9` once closed, whatever the value; then a negative value answers
+`-22`, on a plain listener too; then any other descriptor that is not a ring
+listener answers `-95`. Without the call, nothing is
+reserved. Its `-95` is the answer a
+program takes as "serve anyway": a kernel that refuses rings serves the
+listener on descriptors, where there is nothing to reserve (`net_ring_reserve`).
 
 An id is read as a value, as `platform` is: it folds to its number in the IR,
 cannot be assigned, and is not a [module constant](declarations.md#module-constants), so a
@@ -3004,6 +3188,7 @@ by `tcpAccept` on a datagram socket instead, above.
 | `pollRemove` | `i32, i32` | `i32` | write |
 | `pollWait` | `i32, i32[], i32` | `i32` | write |
 | `pollWaitBatch` | `i32, i32[], i32, i32, i32` | `i32` | write |
+| `pollWaitBatchUs` | `i32, i32[], i32, i32, i32` | `i32` | write |
 
 **`pollCreate(): i32`** answers a loop: a descriptor, close-on-exec, that
 watches others.
@@ -3058,27 +3243,56 @@ batches. It writes and answers as `pollWait` does.
   next. A loop whose only descriptor is `signalFd()` hears the signal as
   soon as it arrives (below); where it does not (another descriptor in the
   loop, or a `signalFd()` already closed), the signal too waits up to `maxWaitMs`.
-- The second wait checks `minEvents` once per slice of `maxWaitMs / 8`,
-  rounded up, so a batch may end **up to one slice after** `minEvents`
-  became ready, and within about a millisecond of `maxWaitMs`.
+- The second wait sleeps in the ring itself and wakes **as soon as the
+  ring holds as many completions as pairs are still missing**, or at the
+  end of a step: a slice of `maxWaitMs / 8`, rounded up, or 10 ms where that
+  is longer, cut to what is left of the window. A completion is not always a
+  pair (a send's completion is none), so a step can end short of
+  `minEvents`; the next step waits for what is still missing. The batch
+  ends within a step of `maxWaitMs`.
+- On a loop that watches `signalFd()`, on a listener whose accepting is
+  backing off, and on one grown past its first ring, a step is at most
+  10 ms (1 ms past the first ring), so the signal ends the batch within one.
 - A `minEvents` of 1 or less, a `maxWaitMs` of 0 or less, a loop with no
   live ring listener or with two of them, and Darwin, answer exactly as
   `pollWait` does. A `ready` shorter than 2 answers `-22`.
-- *Lowering:* `nish_poll_wait_batch`; not `willreturn`. The second wait is
-  at most eight `poll(2)` sleeps, one per slice, plus one for each signal
-  handler that interrupts a slice, on `signalFd()` when the
-  loop waits directly and on nothing otherwise, each followed by one pump of
-  the ring and one collect, so a window costs at most eight pumps (plus
-  one per interrupting signal) however its completions trickle in.
+- *Lowering:* `nish_poll_wait_batch`; not `willreturn`. Each step is one
+  `io_uring_enter` with a `min_complete` of the pairs still missing (at
+  most the completion queue's size) and a timeout to the nanosecond, then
+  one pump of the ring and one collect, so a window that fills costs as
+  many enters as its completions take to arrive in groups of the missing
+  count, and one that does not fill costs at most eight, plus one for each
+  signal that interrupts a step. A kernel before 5.11 (no timed enter), or
+  a step the ring cannot take, sleeps that step in `poll(2)` instead, in
+  whole milliseconds, on `signalFd()` when the loop waits directly and on
+  nothing otherwise.
 - *Tests:* `net_poll_batch`, `link/net_ring_batch`;
   `reject_net_poll_batch_readonly`, `reject_net_poll_batch_arity`,
   `reject_net_poll_batch_wasm`, `reject_net_poll_batch_wasi`.
 
+**`pollWaitBatchUs(loop: i32, ready: i32[], timeoutMs: i32, minEvents: i32,
+maxWaitUs: i32): i32`** is `pollWaitBatch` with the second wait's window in
+**microseconds**, so a server can gather a batch for a fraction of a
+millisecond: under load a window of 100 to 500 µs fills or nearly fills,
+and the latency it adds stays under the network's own. Everything else is
+`pollWaitBatch`'s: the first wait, the steps, the signal and the cases that
+answer as `pollWait` does (a `maxWaitUs` of 0 or less among them).
+
+- A window shorter than 10 ms is one enter unless completions end it
+  early. Where a step falls back to `poll(2)`, it sleeps a whole
+  millisecond, so the window is then at least that.
+- *Lowering:* `nish_poll_wait_batch_us`; not `willreturn`.
+  `pollWaitBatch(l, r, t, m, w)` is `pollWaitBatchUs(l, r, t, m, w * 1000)`
+  for a `w` up to 2,147,483.
+- *Tests:* `net_poll_batch_us`, `link/net_ring_batch`;
+  `reject_net_poll_batch_us_readonly`, `reject_net_poll_batch_us_arity`,
+  `reject_net_poll_batch_us_wasm`, `reject_net_poll_batch_us_wasi`.
+
 **A ring loop sleeps on its ring.** On Linux, a loop whose only sources are
 the slots of one `NET_LISTEN_RING` listener, plus at most `signalFd()`
 watched for reading, sleeps in `io_uring_enter` on that listener's ring
-rather than on an eventfd in its epoll set, for `pollWait` and
-`pollWaitBatch` alike; `signalFd()` is then watched by a poll in the ring.
+rather than on an eventfd in its epoll set, for `pollWait`,
+`pollWaitBatch` and `pollWaitBatchUs` alike; `signalFd()` is then watched by a poll in the ring.
 Nothing a program sees changes but the cost of a wait. A kernel before 5.11,
 a listener that has grown past its first ring, a second listener, any other
 descriptor in the loop, `signalFd()` beside a ring a `--sandbox` filter
@@ -3715,9 +3929,14 @@ or the program **panics** with
 JavaScript counts a negative index from the end and clamps the rest. It
 takes zero to two arguments (NL2699), each a `number`, where `s.slice` takes
 any integer type. It works on a `readonly T[]`, and the copy is a mutable
-`T[]`.
+`T[]`. The range check is a caller contract: `--emit-panics` lists it as the
+caller's `slice` site, at the call, so a proven caller sees no unproven
+`std/array.ts` site and an unproven one sees its own, for `xs.slice(start)`
+too.
 
-- *Tests:* `arr_slice`, `arr_slice_bounds`; `reject_arr_slice_args`.
+- *Tests:* `arr_slice`, `arr_slice_bounds`; `reject_arr_slice_args`;
+  `tests/link/std_array_slice_proven`, `std_array_slice_unproven`,
+  `std_array_slice_from_unproven`.
 
 **`s.length`** is a `number`, the UTF-8 byte length.
 
@@ -4070,7 +4289,7 @@ whole.
   loop-idiom pass makes a `memset` of that loop by itself when the value is a
   repeated byte, zero above all, which `tests/run.js` checks on
   `bytes_fill_zero`.
-- **Both are statements**, as `writeFileSync` is: `` `set` returns void and
+- **Both are statements**, as `console.log` is: `` `set` returns void and
   can only be used as a statement `` (`reject_bytes_set_value`,
   `reject_bytes_fill_value_position`). `set` answers
   `undefined` in JavaScript and `fill` answers the array the program already
@@ -4333,7 +4552,7 @@ const tally = (rows: string[]): i32 => {
   | stored into an element, `xs[i] = v` | likewise | NL2420 | `reject_using_arena_element` |
   | stored into memory any other way: handed to a callee that keeps it, held by an object or array literal | always: the escape analysis stops following a stored value | NL2421 | `reject_using_arena_stored` |
   | `push` onto an array | the array is not a `const` the block binds to a fresh array, whatever is pushed: a `push` moves the array's storage into the arena | NL2422 | `reject_using_arena_push` |
-  | `return v`, `r.orReturn()` | `v` is not older than the block; `orReturn()` unless the function returns a `Result` packed into a register, whose payloads are numbers | NL2423 | `reject_using_arena_return`, `reject_using_arena_or_return`, `reject_using_arena_declarator_or_return` |
+  | `return v`, `r.orReturn()` | `v` is not older than the block; `orReturn()` unless the function returns its `Result` by value: both payloads numbers, booleans or enums, and, for an `i64`, `u64` or `f64` payload, a function no host boundary exports | NL2423 | `reject_using_arena_return`, `reject_using_arena_or_return`, `reject_using_arena_declarator_or_return` |
   | a call to a function that stores an allocation into memory | always | NL2424 | `reject_using_arena_callee_stores` |
   | a call the analysis has no facts for | always; every callee has facts today | NL2425 | — |
   | `s.spawn(...)` on a scope declared outside the block | always: the task runs, and stores, when that scope joins, after the release | NL2427 | `reject_using_arena_spawn` |
@@ -5303,8 +5522,9 @@ string, array, `Map` and `Set` surface, and `nish/threads` (`caps_pure`). A
   function (and every instantiation of one) with its set and a witness chain
   per capability, `{ "function", "at": "path:line:col", "calls" }` per call,
   and then its `"panics"`: every [panic site](semantics-decisions.md#panic-sites) the function has,
-  `{ "kind", "at": "path:line:col" }` followed by the keys `--emit-panics`
-  writes after its position (`"proven"`, `"callee"`, `"via"`, `"allowed"`).
+  `{ "kind", "at": "path:line:col" }` followed by `"proven"`, `"callee"`,
+  `"via"` and `"allowed"` as `--emit-panics` writes them after its position
+  (its `"obligation"` key is not repeated here).
   Keys are in a fixed order, sets in the order of the table above, packages,
   modules and functions sorted, and every path relative to the entry's
   directory, so the file is byte-stable and diffable (`.caps.json` beside each
@@ -5328,7 +5548,7 @@ the policy does not grant is refused
 `dependencies` key grants a dependency its gated capabilities, as [a
 dependency's capabilities](#a-dependencys-capabilities) says (NL3041, NL3042):
 
-```text
+```log
 main.ts:6:36: error: `main` reaches `net`, which the capability policy does not grant (the root package's `deny`); the chain that reaches it: main.ts:6:36 calls dial, client.ts:5:10 calls netAddress
 ```
 
@@ -5399,7 +5619,7 @@ without one ([wp40-dependency-capabilities.md](https://github.com/amritk/nish/bl
 A dependency that reaches one it is not granted is refused (NL2576), in the
 dependency, naming the package, the capability and the function:
 
-```text
+```log
 node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reaches `net` through `dial`, which the root package does not grant it; grant it with "nish": { "capabilities": { "dependencies": { "pkg_http": ["net"] } } } — the chain that reaches it: node_modules/pkg_http/src/index.ts:6:10 calls netAddress
 ```
 
@@ -5459,7 +5679,7 @@ without one grants the capability whole, as before:
   `readFileSync`, `writeFileSync`, `spawnSync` or `netAddress` outside its
   grant is refused (NL2594), at the literal:
 
-  ```text
+  ```log
   node_modules/pkg_conf/src/index.ts:2:38: error: the dependency `pkg_conf` hands `readFileSync` "/etc/passwd", which its `fs.read` grant does not cover: it is granted fs.read=data; name it in the grant, or grant `fs.read` whole
   ```
 
@@ -5519,7 +5739,7 @@ file exists, every build is held to it:
 A dependency that reaches a capability its row does not record is refused
 (NL2577), in the dependency, with the same witness chain as NL2576:
 
-```text
+```log
 node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reaches `net` through `dial`, which `nish-capabilities.lock.json` does not record for it; review the chain, then record it with `--update-capability-lock` — the chain that reaches it: node_modules/pkg_http/src/index.ts:6:10 calls netAddress
 ```
 
@@ -5580,7 +5800,7 @@ wasm32 and in the `--emit-ts` reading under Node
   without the flag lets `strtod` read 8 (`deterministic_parse`). Every decimal
   spelling already agreed: glibc, musl and Node round them all correctly.
 
-```text
+```log
 main.ts:2:15: error: `main` reaches `clock`, which `--deterministic` refuses: the clock and the random source answer differently on every run; the chain that reaches it: main.ts:2:15 calls Date.now
 ```
 

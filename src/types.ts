@@ -266,6 +266,30 @@ export const RESULT_PAYLOAD_SHIFT: i32 = 32
 export const RESULT_ARMS: string = "{ i1, i32, i32 }"
 
 /**
+ * The arms of an all-scalar `Result` too wide for the packed word: one with an
+ * `i64`, `u64` or `f64` payload (`TypeTable.resultAllScalar`). Each payload is
+ * widened to an `i64` slot, an `f64` by a bitcast, so one type serves every
+ * such `Result`, and it travels in registers between Nish functions rather
+ * than as a pointer to an arena struct (`docs/wp17-result-abi.md` §4).
+ */
+export const RESULT_WIDE_ARMS: string = "{ i1, i64, i64 }"
+
+/**
+ * Who may call a function, as the `Result` ABI reads it (`TypeTable.resultAbi`).
+ * Only this module's own functions call an `ABI_PRIVATE` one, so a packable
+ * `Result` takes the arms there rather than the word.
+ */
+export const ABI_PRIVATE: i32 = 0
+/** Other modules of this program call it too: the word for a packable `Result`, the arms for a wide one. */
+const ABI_MODULE: i32 = 1
+/**
+ * A host may call it: a `--no-strict-exports` build, or an export of a build
+ * that describes its exports to a host (a sidecar, or a wasm module). A wide
+ * `Result` keeps its arena pointer there, which is what the header says.
+ */
+export const ABI_HOST: i32 = 2
+
+/**
  * The one type every discriminated union is: a pointer to the `i32` tag every
  * variant keeps first (`structTypeDeclarations` declares it).
  */
@@ -369,6 +393,12 @@ export class TypeTable {
    * it lowers as `CPtr` does, to `i8*`.
    */
   opaques: boolean[]
+  /**
+   * Per struct id: whether it is a handle class (WP89 S5a). A flag on the
+   * shared table, as `opaques` is, because a module lays out a field typed by
+   * a handle class it imports before its import binds that class.
+   */
+  handles: boolean[]
   /** The interning index: a key built by `derivedKey` -> the id it names. */
   index: StringMap
   /**
@@ -403,6 +433,16 @@ export class TypeTable {
    * the report they make has to know whether it is owed as a `--json` object.
    */
   json: boolean
+  /**
+   * The build's half of `resultAbi`, copied from `Options` by `Compilation`
+   * as `json` is, because escape analysis, the attributes and the emitter all
+   * ask it and not all of them hold the options. `hostCallsAll`: under
+   * `--no-strict-exports` every function has external linkage, so a host may
+   * call any of them. `hostCallsExports`: the build describes its exports to a
+   * host (`hostDescribesExports`), so a host may call an exported one.
+   */
+  hostCallsAll: boolean
+  hostCallsExports: boolean
   /** The variant ids of each union, ascending; a union's `refs` entry indexes this. */
   unions: i32[][]
   /** Each union's tags, parallel to `unions`. */
@@ -418,6 +458,8 @@ export class TypeTable {
 
   constructor() {
     this.json = false
+    this.hostCallsAll = false
+    this.hostCallsExports = false
     this.unions = []
     this.unionTags = []
     this.fnRefParams = []
@@ -430,6 +472,7 @@ export class TypeTable {
     this.readonlys = []
     this.displays = []
     this.opaques = []
+    this.handles = []
     this.index = new StringMap()
     this.memberEnums = []
     this.stringEnums = []
@@ -449,6 +492,7 @@ export class TypeTable {
       this.readonlys.push(false)
       this.displays.push("")
       this.opaques.push(false)
+      this.handles.push(false)
       scalar = scalar + 1
     }
   }
@@ -519,6 +563,7 @@ export class TypeTable {
     this.readonlys.push(ro)
     this.displays.push("")
     this.opaques.push(false)
+    this.handles.push(false)
     this.index.set(key, id)
     return id
   }
@@ -560,6 +605,16 @@ export class TypeTable {
   /** Whether `type` is an opaque `declare class` (WP66 S3); -1 is not. */
   isOpaque(type: i32): boolean {
     return type >= 0 && this.opaques[type]
+  }
+
+  /** Records whether the struct id `type` is a handle class (WP89 S5a). */
+  setHandle(type: i32, handle: boolean): void {
+    this.handles[type] = handle
+  }
+
+  /** Whether `type` is a handle class (WP89 S5a); -1 is not. */
+  isHandleClass(type: i32): boolean {
+    return type >= 0 && this.handles[type]
   }
 
   /** Record `display` as the spelling `typeName` gives the struct id `type`. */
@@ -1379,16 +1434,75 @@ export class TypeTable {
   }
 
   /**
+   * Whether both payloads of a `Result` are scalars: a packable one
+   * (`packablePayload`), or an `i64`, `u64` or `f64`. Such a `Result` holds no
+   * pointer, so a copy of its three fields is the whole value, and it can
+   * travel in registers (`RESULT_WIDE_ARMS`) where the word is too narrow.
+   */
+  resultAllScalar(type: i32): boolean {
+    if (!this.isResult(type)) {
+      return false
+    }
+    return this.scalarPayload(this.refs[type]) && this.scalarPayload(this.errs[type])
+  }
+
+  /** A `packablePayload`, or one of the three eight-byte scalars. */
+  scalarPayload(type: i32): boolean {
+    const kind = this.kinds[type]
+    return kind === T_I64 || kind === T_U64 || kind === T_F64 || this.packablePayload(type)
+  }
+
+  /**
    * The LLVM type at a call boundary — a parameter or a return slot. It
    * differs from `llvmType` for exactly one shape: a `Result` small enough to
    * pack travels in a register as an `i64`, never as a pointer to arena
    * memory.
    */
-  llvmAbiType(type: i32, privateAbi: boolean): string {
+  llvmAbiType(type: i32, abi: i32): string {
     if (this.resultByValue(type)) {
-      return privateAbi ? RESULT_ARMS : "i64"
+      return abi === ABI_PRIVATE ? RESULT_ARMS : "i64"
+    }
+    if (abi !== ABI_HOST && this.resultAllScalar(type)) {
+      return RESULT_WIDE_ARMS
     }
     return this.llvmType(type)
+  }
+
+  /**
+   * The `Result` ABI of a function whose own module is (`visibleOutside`
+   * false) or is not the only one that may call it. A host may call it only
+   * where `hostCallsAll` says so, or where `hostCallsExports` does and the
+   * build's description of its exports lists it (`described`,
+   * `FunctionSig.described`); everywhere else every caller is a Nish function
+   * this compilation emits.
+   */
+  resultAbi(visibleOutside: boolean, described: boolean): i32 {
+    if (this.hostCallsAll) {
+      return ABI_HOST
+    }
+    if (!visibleOutside) {
+      return ABI_PRIVATE
+    }
+    return this.hostCallsExports && described ? ABI_HOST : ABI_MODULE
+  }
+
+  /**
+   * Whether a `Result` crosses a call boundary of ABI `abi` in registers
+   * rather than as a pointer to an arena struct: a packable one always (the
+   * word or the arms), an all-scalar one everywhere a host cannot call. The
+   * caller materialises what it receives, so the callee allocates nothing.
+   */
+  passesResultByValue(type: i32, abi: i32): boolean {
+    return this.resultByValue(type) || (abi !== ABI_HOST && this.resultAllScalar(type))
+  }
+
+  /**
+   * Whether a `Result` crossing an `abi` boundary does so as its arms
+   * (`RESULT_ARMS` or `RESULT_WIDE_ARMS`), whose dead slot is `undef`, rather
+   * than as the packed word or a pointer.
+   */
+  travelsAsArms(type: i32, abi: i32): boolean {
+    return this.passesResultByValue(type, abi) && (abi === ABI_PRIVATE || !this.resultByValue(type))
   }
 
   /** The LLVM textual type. A nullable is its inner type: `null` is a pointer value, not a type. */

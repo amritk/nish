@@ -12,7 +12,7 @@
 // definition of "is this a `push`" is the cheapest way to keep them agreeing.
 
 import { bufferSignature, isNetWrittenLetter } from "./nish-modules"
-import { CheckedProgram, FieldInfo, inlineElementStruct } from "./program"
+import { CheckedProgram, FieldInfo, inlineElementStruct, StructInfo } from "./program"
 import { FLAG_OPTIONAL, Node, NodeKind } from "./nodes"
 import { Local } from "./symbols"
 import { T_STRING, TypeTable } from "./types"
@@ -106,6 +106,41 @@ export const dottedName = (expr: Node): string => {
  */
 export const receiverIsValue = (program: CheckedProgram, receiver: Node): boolean =>
   program.nodeTypes[receiver.id] >= 0
+
+/**
+ * Whether `call` is a static the checker bound to a `std/` function through
+ * a global's import, `Math.atan2(y, x)` or `Temporal.PlainDate.from(s)`
+ * (`Checker.importMath`, `Checker.importTemporal`): the emitter lowers it as
+ * an ordinary call to its signature, though its receiver is no value.
+ */
+export const isBoundStaticCall = (program: CheckedProgram, call: Node): boolean => {
+  const callee = call.children[0]
+  return (
+    isTemporalStaticCall(program, call) ||
+    (callee.kind === NodeKind.Member &&
+      callee.children[0].kind === NodeKind.Ident &&
+      callee.children[0].text === "Math" &&
+      program.nodeCallees[call.id] !== null)
+  )
+}
+
+/**
+ * Whether `call` is `Temporal.PlainDate.from(s)` or another static of the
+ * global `Temporal` the checker bound (WP64 S2). It has no builtin row at
+ * all, so every pass reads it as the ordinary call it is.
+ */
+export const isTemporalStaticCall = (program: CheckedProgram, call: Node): boolean => {
+  const callee = call.children[0]
+  if (callee.kind !== NodeKind.Member || program.nodeCallees[call.id] === null) {
+    return false
+  }
+  const root = callee.children[0]
+  return (
+    root.kind === NodeKind.Member &&
+    root.children[0].kind === NodeKind.Ident &&
+    root.children[0].text === "Temporal"
+  )
+}
 
 /**
  * The type an expression produces *before* the coercion recorded on it
@@ -230,9 +265,23 @@ export const builtinArgumentLetters = (program: CheckedProgram, call: Node): str
     }
     return name === "secureZero" || name === "uncheckedSet" ? "w" : bufferSignature(name)
   }
-  const fills =
-    dottedName(callee) === "crypto.getRandomValues" && !receiverIsValue(program, callee.children[0])
-  return fills ? "w" : ""
+  return isRandomFill(program, call) ? "w" : ""
+}
+
+/**
+ * `crypto.getRandomValues(bytes)`, the builtin and not a method of a value
+ * named `crypto`: it writes every element of `bytes`, and its `Result`'s
+ * `Ok` is `bytes` itself.
+ */
+export const isRandomFill = (program: CheckedProgram, call: Node): boolean => {
+  const callee = call.children[0]
+  return (
+    callee.kind === NodeKind.Member &&
+    callee.text === "getRandomValues" &&
+    callee.children[0].kind === NodeKind.Ident &&
+    callee.children[0].text === "crypto" &&
+    !receiverIsValue(program, callee.children[0])
+  )
 }
 
 /** Whether argument `index` of a builtin call is an array whose elements it writes (`builtinArgumentLetters`). */
@@ -390,4 +439,53 @@ export const unwrapStringPassthrough = (program: CheckedProgram, expr: Node): No
     }
     return inner
   }
+}
+
+/**
+ * The optional fields (`f?: T = lit`) of class `info` that the object literal
+ * `expr` leaves out, in declaration order: a field set by name or copied by a
+ * spread keeps the value it was given, and every other one takes its
+ * initializer (`checkObjectLiteral`).
+ */
+export const omittedDefaults = (program: CheckedProgram, info: StructInfo, expr: Node): FieldInfo[] => {
+  const omitted: FieldInfo[] = []
+  for (const field of info.fields) {
+    if (field.optional && !literalSets(program, expr, field.name)) {
+      omitted.push(field)
+    }
+  }
+  return omitted
+}
+
+/** Whether the object literal `expr` sets field `name`, by name or through a spread. */
+const literalSets = (program: CheckedProgram, expr: Node, name: string): boolean => {
+  for (const prop of expr.children) {
+    if (prop.kind === NodeKind.Property && prop.text === name) {
+      return true
+    }
+    if (prop.kind === NodeKind.Spread) {
+      const copy = program.nodeSpreadCopies[prop.id]
+      if (copy !== null && copy.fields.indexOf(name) >= 0) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
+/** Whether a decimal literal has a fraction or an exponent. */
+export const hasFraction = (text: string): boolean =>
+  !text.startsWith("0x") &&
+  !text.startsWith("0X") &&
+  (text.indexOf(".") >= 0 || text.indexOf("e") >= 0 || text.indexOf("E") >= 0)
+
+/**
+ * A number literal's text as a `bigint` literal: `1e3` and `2.0` are no
+ * `bigint` literals, so a fraction or exponent goes through `BigInt(...)`.
+ */
+export const bigLiteral = (text: string): string => {
+  if (hasFraction(text)) {
+    return `BigInt(${text})`
+  }
+  return `${text}n`
 }

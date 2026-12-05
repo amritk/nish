@@ -1,1 +1,5 @@
 writing a tag at offset -1
+digestInto: false
+out untouched: true
+digestInto a whole window: true
+matches a fresh MAC: true

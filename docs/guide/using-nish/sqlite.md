@@ -25,22 +25,27 @@ The reference is
 the file when it is missing. The path `:memory:` is a database of its own that
 lives as long as the connection. `close()` closes it.
 
-The examples on this page build with
-[`--allow-panics`](cli.md#asking-what-a-program-can-do): they unwrap each
-`Result` with `expect`, which stops the program on an error, and `nish/sqlite`
-keeps panic sites no proof removes yet. Test `r.isErr()` before reading
-`r.value` instead of calling `expect`, and the rest builds under the default
-once the standard library is made panic-free.
+Every call that can fail answers a `Result`, and the examples handle each
+one: they test `r.isErr()` before reading `r.value`, and a function that
+returns a `Result` passes a failure up with
+[`orReturn()`](../language/errors.md#passing-a-failure-up). They still build
+with [`--allow-panics`](cli.md#asking-what-a-program-can-do): `nish/sqlite`
+keeps panic sites no proof removes yet, so a call into it is refused by
+default for now.
 
-<!-- allow-panics: unwraps a `Result` with `expect`; calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { OPEN_CREATE, OPEN_READWRITE, openDatabase } from "nish/sqlite";
 
 export const main = (): i32 => {
-  const db = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE).expect("open");
-  db.close().expect("close");
-  return 0;
+  const opened = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE);
+  if (opened.isErr()) {
+    console.error(opened.error.message);
+    return 1;
+  }
+  const db = opened.value;
+  return db.close().isOk() ? 0 : 1;
 };
 ```
 
@@ -48,16 +53,23 @@ Settings are SQL. A file database that many readers share usually wants
 SQLite's write-ahead log, which `PRAGMA journal_mode=WAL` turns on and which
 the file keeps; `PRAGMA synchronous=NORMAL` is the usual setting beside it.
 
-<!-- allow-panics: unwraps a `Result` with `expect`; calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { OPEN_CREATE, OPEN_READWRITE, openDatabase } from "nish/sqlite";
 
 export const main = (): i32 => {
-  const db = openDatabase("app.db", OPEN_READWRITE | OPEN_CREATE).expect("open");
-  db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL").expect("pragmas");
-  db.close().expect("close");
-  return 0;
+  const opened = openDatabase("app.db", OPEN_READWRITE | OPEN_CREATE);
+  if (opened.isErr()) {
+    console.error(opened.error.message);
+    return 1;
+  }
+  const db = opened.value;
+  const set = db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL");
+  if (set.isErr()) {
+    console.error(db.error(set.error).message);
+  }
+  return db.close().isOk() && set.isOk() ? 0 : 1;
 };
 ```
 
@@ -68,26 +80,43 @@ When no other process reads the file while the program has it open, SQLite's
 once, at the first statement, and holds the lock until the last connection
 to it in this program closes.
 A WAL database then keeps its index in memory, so there is no `-shm` file
-beside it. Name the VFS in a `file:` URI and add `OPEN_URI`:
+beside it. Name the VFS as `openDatabase`'s third argument:
 
-<!-- allow-panics: unwraps a `Result` with `expect`; calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
-import { OPEN_CREATE, OPEN_READWRITE, OPEN_URI, openDatabase } from "nish/sqlite";
+import { OPEN_CREATE, OPEN_READWRITE, openDatabase } from "nish/sqlite";
 
 export const main = (): i32 => {
-  const db = openDatabase("file:app.db?vfs=unix-excl", OPEN_READWRITE | OPEN_CREATE | OPEN_URI).expect("open");
-  db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL").expect("pragmas");
-  db.close().expect("close");
-  return 0;
+  const opened = openDatabase("app.db", OPEN_READWRITE | OPEN_CREATE, "unix-excl");
+  if (opened.isErr()) {
+    console.error(opened.error.message);
+    return 1;
+  }
+  const db = opened.value;
+  const set = db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL");
+  if (set.isErr()) {
+    console.error(db.error(set.error).message);
+  }
+  return db.close().isOk() && set.isOk() ? 0 : 1;
 };
 ```
+
+The argument takes `""` (the default, also spelled `"unix"`), `"unix-excl"`,
+`"unix-dotfile"` or `"unix-none"`. Any other name fails the open with
+`SQLITE_MISUSE`. A `file:` URI with `vfs=unix-excl`, opened with `OPEN_URI`,
+does the same, and its `vfs=` wins over the argument.
 
 Three things change:
 
 - **Another process cannot use the file.** While it is open, any other process
-  that reads it gets `SQLITE_BUSY`. That includes the `sqlite3` shell and a
-  backup tool.
+  that reads it gets `SQLITE_BUSY`. That includes a separate checkpointer
+  process, the `sqlite3` shell and a backup tool.
+- **The program's connections share the lock.** The lock belongs to the
+  process, so every connection the program opens to the file uses it, if it
+  names `"unix-excl"` too. A `nish:threads` task cannot open a connection, so
+  the second connection runs on the thread that opened the first. A connection that names another VFS
+  can release the lock when it finishes, and let another process in.
 - **The log is checkpointed from inside the program.** Two things can do it:
   the connection's automatic checkpoint, or a second connection on the same
   thread that runs `PRAGMA wal_checkpoint`. A `nish:threads` task cannot open a
@@ -107,18 +136,30 @@ for schema changes, settings and one-off writes. `changes()` answers how many
 rows the last `INSERT`, `UPDATE` or `DELETE` changed, and `lastInsertRowid()`
 the rowid of the last row an `INSERT` made.
 
-<!-- allow-panics: unwraps a `Result` with `expect`; calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
-import { OPEN_CREATE, OPEN_READWRITE, openDatabase } from "nish/sqlite";
+import { Database, OPEN_CREATE, OPEN_READWRITE, openDatabase } from "nish/sqlite";
+
+const fill = (db: Database): Result<void, i32> => {
+  db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT)").orReturn();
+  db.exec("INSERT INTO t (name) VALUES ('ada'), ('grace')").orReturn();
+  console.log(`${db.changes()} rows, last id ${db.lastInsertRowid()}`);
+  return Ok();
+};
 
 export const main = (): i32 => {
-  const db = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE).expect("open");
-  db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT)").expect("create");
-  db.exec("INSERT INTO t (name) VALUES ('ada'), ('grace')").expect("insert");
-  console.log(`${db.changes()} rows, last id ${db.lastInsertRowid()}`);
-  db.close().expect("close");
-  return 0;
+  const opened = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE);
+  if (opened.isErr()) {
+    console.error(opened.error.message);
+    return 1;
+  }
+  const db = opened.value;
+  const done = fill(db);
+  if (done.isErr()) {
+    console.error(db.error(done.error).message);
+  }
+  return db.close().isOk() && done.isOk() ? 0 : 1;
 };
 ```
 
@@ -149,24 +190,39 @@ program with the
 [`ffi-nul` panic](../../reference/language/semantics-decisions.md#panic-sites) rather than cutting the SQL
 short; bind text with NUL bytes in it through `bindTextBytes`.
 
-<!-- allow-panics: unwraps a `Result` with `expect`; calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
-import { OPEN_CREATE, OPEN_READWRITE, openDatabase } from "nish/sqlite";
+import { Database, OPEN_CREATE, OPEN_READWRITE, openDatabase } from "nish/sqlite";
+
+const fill = (db: Database): Result<void, i32> => {
+  db.exec("CREATE TABLE squares (n INTEGER, sq INTEGER)").orReturn();
+  const prepared = db.prepare("INSERT INTO squares VALUES (?1, ?2)");
+  if (prepared.isErr()) {
+    return Err(prepared.error.extendedCode);
+  }
+  const insert = prepared.value;
+  for (let n = 1; n <= 1000; n++) {
+    insert.bindI64(1, toI64(n)).orReturn();
+    insert.bindI64(2, toI64(n * n)).orReturn();
+    insert.step().orReturn();
+    insert.reset().orReturn();
+  }
+  return insert.finalize();
+};
 
 export const main = (): i32 => {
-  const db = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE).expect("open");
-  db.exec("CREATE TABLE squares (n INTEGER, sq INTEGER)").expect("create");
-  const insert = db.prepare("INSERT INTO squares VALUES (?1, ?2)").expect("prepare");
-  for (let n = 1; n <= 1000; n++) {
-    insert.bindI64(1, toI64(n)).expect("bind n");
-    insert.bindI64(2, toI64(n * n)).expect("bind sq");
-    insert.step().expect("insert");
-    insert.reset().expect("reset");
+  const opened = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE);
+  if (opened.isErr()) {
+    console.error(opened.error.message);
+    return 1;
   }
-  insert.finalize().expect("finalize");
-  db.close().expect("close");
-  return 0;
+  const db = opened.value;
+  const done = fill(db);
+  if (done.isErr()) {
+    console.error(db.error(done.error).message);
+  }
+  return db.close().isOk() && done.isOk() ? 0 : 1;
 };
 ```
 
@@ -202,22 +258,40 @@ answer 0, `SQLITE_NULL` or `null` for a column that is not there. With no
 current row, before the first `step` or after the last, every read answers as
 for `NULL`: `columnInto` answers `Ok(0)`.
 
-<!-- allow-panics: unwraps a `Result` with `expect`; slices with bounds it does not test; calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
-import { OPEN_CREATE, OPEN_READWRITE, openDatabase } from "nish/sqlite";
+import { Database, OPEN_CREATE, OPEN_READWRITE, openDatabase } from "nish/sqlite";
+
+const list = (db: Database): Result<void, i32> => {
+  db.exec("CREATE TABLE t (id INTEGER, name TEXT); INSERT INTO t VALUES (1, 'ada'), (2, 'grace')").orReturn();
+  const prepared = db.prepare("SELECT id, name FROM t ORDER BY id");
+  if (prepared.isErr()) {
+    return Err(prepared.error.extendedCode);
+  }
+  const rows = prepared.value;
+  const buf = new Array<u8>(64);
+  while (rows.step().orReturn()) {
+    const n = rows.columnInto(1, buf, 0).orReturn();
+    // A name longer than `buf` is not copied, and `n` is the room it needs.
+    const name = n >= 0 && n <= buf.length ? String.fromBytes(buf, 0, n) : "(too long)";
+    console.log(`${rows.columnI64(0)} ${name}`);
+  }
+  return Ok();
+};
 
 export const main = (): i32 => {
-  const db = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE).expect("open");
-  db.exec("CREATE TABLE t (id INTEGER, name TEXT); INSERT INTO t VALUES (1, 'ada'), (2, 'grace')").expect("setup");
-  const rows = db.prepare("SELECT id, name FROM t ORDER BY id").expect("prepare");
-  const buf = new Array<u8>(64);
-  while (rows.step().expect("step")) {
-    const n = rows.columnInto(1, buf, 0).expect("name");
-    console.log(`${rows.columnI64(0)} ${String.fromBytes(buf, 0, n)}`);
+  const opened = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE);
+  if (opened.isErr()) {
+    console.error(opened.error.message);
+    return 1;
   }
-  db.close().expect("close");
-  return 0;
+  const db = opened.value;
+  const done = list(db);
+  if (done.isErr()) {
+    console.error(db.error(done.error).message);
+  }
+  return db.close().isOk() && done.isOk() ? 0 : 1;
 };
 ```
 
@@ -227,19 +301,30 @@ export const main = (): i32 => {
 Many inserts inside one transaction are written to the file once, at the
 commit, rather than once each.
 
-<!-- allow-panics: unwraps a `Result` with `expect`; calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
-import { OPEN_CREATE, OPEN_READWRITE, openDatabase } from "nish/sqlite";
+import { Database, OPEN_CREATE, OPEN_READWRITE, openDatabase } from "nish/sqlite";
+
+const undo = (db: Database): Result<void, i32> => {
+  db.exec("CREATE TABLE t (x INTEGER)").orReturn();
+  db.begin().orReturn();
+  db.exec("INSERT INTO t VALUES (1)").orReturn();
+  return db.rollback();
+};
 
 export const main = (): i32 => {
-  const db = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE).expect("open");
-  db.exec("CREATE TABLE t (x INTEGER)").expect("create");
-  db.begin().expect("begin");
-  db.exec("INSERT INTO t VALUES (1)").expect("insert");
-  db.rollback().expect("rollback");
-  db.close().expect("close");
-  return 0;
+  const opened = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE);
+  if (opened.isErr()) {
+    console.error(opened.error.message);
+    return 1;
+  }
+  const db = opened.value;
+  const done = undo(db);
+  if (done.isErr()) {
+    console.error(db.error(done.error).message);
+  }
+  return db.close().isOk() && done.isOk() ? 0 : 1;
 };
 ```
 
@@ -257,33 +342,52 @@ index has it, and then `rowid`. Column `n` is the `n`th name. If the list
 does not match the schema, the open fails with `SQLITE_SCHEMA`, so a
 changed schema cannot be misread.
 
-<!-- allow-panics: unwraps a `Result` with `expect`; calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
-import { OPEN_CREATE, OPEN_READWRITE, SEEK_GE, openDatabase } from "nish/sqlite";
+import { Database, OPEN_CREATE, OPEN_READWRITE, SEEK_GE, openDatabase } from "nish/sqlite";
+
+const walk = (db: Database): Result<void, i32> => {
+  db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT); CREATE INDEX t_name ON t (name)").orReturn();
+  db.exec("INSERT INTO t (name) VALUES ('ada'), ('bo'), ('cy')").orReturn();
+  db.beginRead().orReturn();
+  const opened = db.openCursor("t_name", "name,rowid");
+  if (opened.isErr()) {
+    return Err(opened.error.extendedCode);
+  }
+  const ix = opened.value;
+  ix.keyReset().orReturn();
+  ix.keyText("b").orReturn();
+  let found = ix.seek(SEEK_GE).orReturn();
+  while (found) {
+    console.log(`${ix.rowid()}`);
+    found = ix.next().orReturn();
+  }
+  return db.endRead();
+};
 
 export const main = (): i32 => {
-  const db = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE).expect("open");
-  db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT); CREATE INDEX t_name ON t (name)").expect("create");
-  db.exec("INSERT INTO t (name) VALUES ('ada'), ('bo'), ('cy')").expect("insert");
-  db.beginRead().expect("begin");
-  const ix = db.openCursor("t_name", "name,rowid").expect("cursor");
-  ix.keyReset().expect("reset");
-  ix.keyText("b").expect("key");
-  let r = ix.seek(SEEK_GE);
-  while (r.isOk() && r.value) {
-    console.log(`${ix.rowid()}`);
-    r = ix.next();
+  const opened = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE);
+  if (opened.isErr()) {
+    console.error(opened.error.message);
+    return 1;
   }
-  db.endRead().expect("end");
-  db.close().expect("close");
-  return 0;
+  const db = opened.value;
+  const done = walk(db);
+  if (done.isErr()) {
+    console.error(db.error(done.error).message);
+  }
+  return db.close().isOk() && done.isOk() ? 0 : 1;
 };
 ```
 
 - **Moves answer whether there is a row.** `first`, `last`, `next`,
   `previous`, `seekRowid` (a table) and `seek` (an index) answer `Ok(true)` on
   a row and `Ok(false)` when there is none.
+- **A seek to a neighbouring rowid is a step.** `seekRowid(r)` from the row
+  `r - 1` or `r + 1` moves one row, as `next` or `previous` does, so a walk
+  up or down the rowids reads a new page only at a leaf's edge. Any other
+  seek descends from the table's root.
 - **A seek compares a key prefix.** Build it with `keyReset` and then
   `keyI64`, `keyText` or `keyTextBytes`, one per key column, in order.
   `seek(SEEK_GE)`, `SEEK_GT`, `SEEK_LE` or `SEEK_LT` then lands on the first
@@ -318,6 +422,35 @@ export const main = (): i32 => {
   refusal is the code `columnType` gives the first column it refuses, so a
   column the cursor does not have is `Err(SQLITE_RANGE)` here, not from
   `selectRow`; `readRow` before any `selectRow` is `Err(SQLITE_MISUSE)`.
+- **`record` copies a row's raw record; `withRecord` reads it in place.**
+  A program that decodes SQLite's record format itself reads the whole row
+  with `record(buf)`, which copies it into `buf` and answers its length (grow
+  `buf` and call again when that is more than `buf.length`). `withRecord(fn)`
+  calls `fn` with the same bytes where SQLite holds them and answers
+  `Ok(fn(view))`, copying nothing for a record on its page:
+
+  ```typescript
+  const firstByte = (record: readonly u8[]): i32 =>
+    record.length > 0 ? toI32(record[0]) : -1;
+
+  const head = cur.withRecord(firstByte); // Ok(the record's first byte)
+  ```
+
+  The view lasts only while `fn` runs. Every other SQLite call the thread
+  makes inside `fn` answers `Err(SQLITE_MISUSE)`, a nested `withRecord`
+  included, and the view is empty once `fn` returns. So `fn`, and anything
+  it hands the view to, may index it, read its `length`, loop over it and
+  copy bytes out with `slice` or `String.fromBytes`, but not keep it: binding
+  it to another name, storing it, returning it or capturing it in an arrow is
+  error NL2842. `fn` is an arrow written at the call or a top-level function
+  named there, as above; a function that takes its own reader and passes it
+  on to `withRecord` is refused at that call, since the check cannot see what
+  the reader will be. It answers what `record` does with no row, a closed
+  cursor or a moved row. Use it for rows of a kilobyte and more: it saves
+  about 77 instructions a row at 1 KB and about 250 at 2.8 KB, while on
+  small rows the call costs about what the copy saves, and a record too long
+  for its page (an overflow record) is copied either way, so `record` stays
+  the reader for those.
 - **Anything that could change what a cursor reads closes it.** That includes
   `exec`, `commit`, `rollback`, stepping a statement that writes, and
   `endRead`. A closed cursor answers `Err(SQLITE_MISUSE)`, and `rowid` and
@@ -331,6 +464,115 @@ export const main = (): i32 => {
   in ` DESC`, and databases whose encoding is not UTF-8 are refused with
   `SQLITE_SCHEMA`.
 
+### Stepping and reading the rowid in one call
+
+A loop that needs each row's rowid, and not only its columns, can step with
+`nextRowid()` (or `previousRowid()`) where it would call `next()` (or
+`previous()`) and then `rowid()`. It answers `Ok` with the rowid of the row it
+moved to, and `Err(SQLITE_DONE)` past the last row (before the first). Any
+other `Err` is the code `next` would answer: `SQLITE_MISUSE` when the cursor
+has no row to move from or has been closed, or SQLite's own. The row's columns
+read as they do after `next`.
+
+<!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
+<!-- nish:ok --allow-panics -->
+```ts
+import { Database, OPEN_CREATE, OPEN_READWRITE, SQLITE_DONE, openDatabase } from "nish/sqlite";
+
+const ids = (db: Database): Result<void, i32> => {
+  db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT)").orReturn();
+  db.exec("INSERT INTO t VALUES (3, 'ada'), (8, 'bo'), (21, 'cy')").orReturn();
+  db.beginRead().orReturn();
+  const opened = db.openCursor("t", "id,name");
+  if (opened.isErr()) {
+    return Err(opened.error.extendedCode);
+  }
+  const cur = opened.value;
+  const at: i64 = 8;
+  if (cur.seekRowid(at).orReturn()) {
+    const id = cur.nextRowid();
+    if (id.isOk()) {
+      console.log(`after 8: ${id.value}`);
+    }
+    const end = cur.nextRowid();
+    if (end.isErr() && end.error === SQLITE_DONE) {
+      console.log("21 is the last row");
+    }
+  }
+  return db.endRead();
+};
+
+export const main = (): i32 => {
+  const opened = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE);
+  if (opened.isErr()) {
+    console.error(opened.error.message);
+    return 1;
+  }
+  const db = opened.value;
+  const done = ids(db);
+  if (done.isErr()) {
+    console.error(db.error(done.error).message);
+  }
+  return db.close().isOk() && done.isOk() ? 0 : 1;
+};
+```
+
+`nextRowid` is the step of any scan that needs each row's key: a scan that
+pages by rowid, an export that writes each row with its key, a join of
+another table on rowid, or a walk of an index that fetches each row it names.
+A scan that reads only columns steps with `next`. This one lists every
+rowid of a table, from the first row to the last:
+
+<!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
+<!-- nish:ok --allow-panics -->
+```ts
+import { Database, OPEN_CREATE, OPEN_READWRITE, SQLITE_DONE, openDatabase } from "nish/sqlite";
+
+const scan = (db: Database): Result<void, i32> => {
+  db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT)").orReturn();
+  db.exec("INSERT INTO t VALUES (3, 'ada'), (8, 'bo'), (21, 'cy')").orReturn();
+  db.beginRead().orReturn();
+  const opened = db.openCursor("t", "id,name");
+  if (opened.isErr()) {
+    return Err(opened.error.extendedCode);
+  }
+  const cur = opened.value;
+  let more: boolean = cur.first().orReturn();
+  if (more) {
+    console.log(`row ${cur.rowid()}`);
+  }
+  while (more) {
+    const id = cur.nextRowid();
+    more = id.isOk();
+    if (id.isOk()) {
+      console.log(`row ${id.value}`);
+    } else if (id.error !== SQLITE_DONE) {
+      return Err(id.error);
+    }
+  }
+  return db.endRead();
+};
+
+export const main = (): i32 => {
+  const opened = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE);
+  if (opened.isErr()) {
+    console.error(opened.error.message);
+    return 1;
+  }
+  const db = opened.value;
+  const done = scan(db);
+  if (done.isErr()) {
+    console.error(db.error(done.error).message);
+  }
+  return db.close().isOk() && done.isOk() ? 0 : 1;
+};
+```
+
+To read a run of consecutive rowids, step through them with `nextRowid`
+rather than calling `seekRowid` once per rowid. The section
+[Reading consecutive rows](https://github.com/amritk/nish/blob/main/docs/sqlite-cursor.md#reading-consecutive-rows)
+has the measured costs.
+
 How it works, and the rules the adapter keeps, are in
 [Reading SQLite through B-tree cursors](https://github.com/amritk/nish/blob/main/docs/sqlite-cursor.md).
 
@@ -342,7 +584,9 @@ result code, so a failure costs nothing until you ask about it. `error(code)`,
 on the `Database` or `Statement` whose call failed, turns the code into a
 `SqliteError`. Ask before the next call, which replaces the message.
 
-A `SqliteError` has three fields:
+A `SqliteError` implements `Error`, so `Failure.from` and `findCause` keep
+and find it under your own error; its `name` is `SqliteError` and its `cause`
+is null, since SQLite's code is where the failure starts. Its other fields:
 
 - `extendedCode`, SQLite's extended result code, such as 2067 for
   `SQLITE_CONSTRAINT_UNIQUE`;
@@ -350,25 +594,41 @@ A `SqliteError` has three fields:
   extended one;
 - `message`, SQLite's own text, such as `UNIQUE constraint failed: t.id`.
 
-<!-- allow-panics: unwraps a `Result` with `expect`; calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
-import { OPEN_CREATE, OPEN_READWRITE, SQLITE_CONSTRAINT, openDatabase } from "nish/sqlite";
+import { Database, OPEN_CREATE, OPEN_READWRITE, SQLITE_CONSTRAINT, openDatabase } from "nish/sqlite";
 
-export const main = (): i32 => {
-  const db = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE).expect("open");
-  db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY)").expect("create");
-  const insert = db.prepare("INSERT INTO t VALUES (?1)").expect("prepare");
-  insert.bindI64(1, toI64(7)).expect("bind");
-  insert.step().expect("first");
-  insert.reset().expect("reset");
+const insertTwice = (db: Database): Result<void, i32> => {
+  db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY)").orReturn();
+  const prepared = db.prepare("INSERT INTO t VALUES (?1)");
+  if (prepared.isErr()) {
+    return Err(prepared.error.extendedCode);
+  }
+  const insert = prepared.value;
+  insert.bindI64(1, toI64(7)).orReturn();
+  insert.step().orReturn();
+  insert.reset().orReturn();
   const again = insert.step();
   if (again.isErr()) {
     const e = insert.error(again.error);
     console.log(`${e.code === SQLITE_CONSTRAINT} ${e.message}`);
   }
-  db.close().expect("close");
-  return 0;
+  return Ok();
+};
+
+export const main = (): i32 => {
+  const opened = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE);
+  if (opened.isErr()) {
+    console.error(opened.error.message);
+    return 1;
+  }
+  const db = opened.value;
+  const done = insertTwice(db);
+  if (done.isErr()) {
+    console.error(db.error(done.error).message);
+  }
+  return db.close().isOk() && done.isOk() ? 0 : 1;
 };
 ```
 

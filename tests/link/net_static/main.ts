@@ -24,6 +24,7 @@ import { Secret, secret, wipe } from "nish:secret"
 import { mkdirSync, unlinkSync, writeFileBytesSync, writeFileSync } from "nish:fs"
 import { netAddress, netRead, netWrite, tcpConnect } from "nish:net"
 import { Suite } from "nish/testing"
+import { HANDLER_REFUSED } from "nish/net/handler"
 import { H2_FLAG_END_STREAM } from "nish/net/http2-frame"
 import { H3_FRAME_HEADERS, H3_STREAM_CONTROL, H3_STREAM_QPACK_DECODER, H3_STREAM_QPACK_ENCODER } from "nish/net/http3-frame"
 import { QpackEncoder } from "nish/net/qpack"
@@ -52,28 +53,36 @@ const bigBytes = (): u8[] => {
   return out
 }
 
-/** Writes the fixture directory, and one file beside it that no path may reach. */
-const writeFixtures = (): void => {
+/** Writes `text` to `path`: false when the write fails. */
+const put = (path: string, text: string): boolean => writeFileSync(path, text).isOk()
+
+/**
+ * Writes the fixture directory, and one file beside it that no path may reach:
+ * false when a write fails.
+ */
+const writeFixtures = (): boolean => {
   mkdirSync("build")
   mkdirSync("build/link")
   mkdirSync("build/link/net_static")
   mkdirSync(WWW)
   mkdirSync(`${WWW}/sub`)
-  writeFileSync(`${WWW}/index.html`, "<h1>home</h1>\n")
-  writeFileSync(`${WWW}/page.html`, "<p>page</p>\n")
-  writeFileSync(`${WWW}/site.css`, "body{color:red}\n")
-  writeFileSync(`${WWW}/app.js`, "console.log(1)\n")
-  writeFileSync(`${WWW}/app.js.br`, "BR-js")
-  writeFileSync(`${WWW}/app.js.gz`, "GZ-js!")
-  writeFileSync(`${WWW}/data.json`, `{"v":1}\n`)
-  writeFileSync(`${WWW}/logo.svg`, "<svg/>\n")
-  writeFileSync(`${WWW}/img.webp`, "RIFFxxxxWEBP")
-  writeFileSync(`${WWW}/font.woff2`, "wOF2xxxx")
-  writeFileSync(`${WWW}/empty.txt`, "")
-  writeFileSync(`${WWW}/sub/index.html`, "<p>sub</p>\n")
-  writeFileSync(`${WWW}/.secret`, "hidden\n")
-  writeFileSync(`${WWW}/../outside.txt`, "outside\n")
-  writeFileBytesSync(`${WWW}/big.bin`, bigBytes())
+  return (
+    put(`${WWW}/index.html`, "<h1>home</h1>\n") &&
+    put(`${WWW}/page.html`, "<p>page</p>\n") &&
+    put(`${WWW}/site.css`, "body{color:red}\n") &&
+    put(`${WWW}/app.js`, "console.log(1)\n") &&
+    put(`${WWW}/app.js.br`, "BR-js") &&
+    put(`${WWW}/app.js.gz`, "GZ-js!") &&
+    put(`${WWW}/data.json`, `{"v":1}\n`) &&
+    put(`${WWW}/logo.svg`, "<svg/>\n") &&
+    put(`${WWW}/img.webp`, "RIFFxxxxWEBP") &&
+    put(`${WWW}/font.woff2`, "wOF2xxxx") &&
+    put(`${WWW}/empty.txt`, "") &&
+    put(`${WWW}/sub/index.html`, "<p>sub</p>\n") &&
+    put(`${WWW}/.secret`, "hidden\n") &&
+    put(`${WWW}/../outside.txt`, "outside\n") &&
+    writeFileBytesSync(`${WWW}/big.bin`, bigBytes()) >= 0
+  )
 }
 
 // ---- HTTP/1.1 -------------------------------------------------------------------
@@ -212,7 +221,10 @@ const sameSecondCheck = (t: Suite, rig: StaticRig, key: Secret<u8[]>): void => {
     // Early in a second, so the request most likely ends within it.
     while (toI64(Date.now()) % 1000 < 20 || toI64(Date.now()) % 1000 > 400) {}
     const second: i64 = toI64(Date.now()) / 1000
-    writeFileSync(`${WWW}/fresh.txt`, `fresh ${attempt}\n`)
+    if (writeFileSync(`${WWW}/fresh.txt`, `fresh ${attempt}\n`).isErr()) {
+      t.ok("fresh.txt is written", false)
+      return
+    }
     const modified: string = fieldOf(h1(rig, key, rig.h2.h1Port, "GET", "/static/fresh.txt", ""), "last-modified")
     const r: string = h1(rig, key, rig.h2.h1Port, "GET", "/static/fresh.txt", `Range: bytes=0-3\r\nIf-Range: ${modified}\r\n`)
     if (toI64(Date.now()) / 1000 === second && secondOfDay(modified) === second % 86400) {
@@ -319,7 +331,10 @@ const changedChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>): void => {
   const first: string = h1(rig, key, port, "GET", "/static/data.json", "")
   expect(t, "data.json served, and cached", first, "200", `{"v":1}\n`, [])
   expect(t, "again from the cache", h1(rig, key, port, "GET", "/static/data.json", ""), "200", `{"v":1}\n`, [])
-  writeFileSync(`${WWW}/data.json`, `{"v":22}\n`)
+  if (writeFileSync(`${WWW}/data.json`, `{"v":22}\n`).isErr()) {
+    t.ok("data.json is rewritten", false)
+    return
+  }
   const second: string = h1(rig, key, port, "GET", "/static/data.json", "")
   expect(t, "changed file: rewritten, the new bytes are served", second, "200", `{"v":22}\n`, ["content-length", "9"])
   t.ok("changed file: with a new ETag", fieldOf(second, "etag") !== fieldOf(first, "etag") && fieldOf(second, "etag").startsWith(`"9-`))
@@ -419,6 +434,7 @@ const h3Checks = (t: Suite, rig: StaticRig, key: Secret<u8[]>, etag: string): vo
 const handlerChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>, etag: string): void => {
   const port: i32 = rig.handlerPort
   expect(t, "handler: a GET of site.css, 200 as text/css", h1(rig, key, port, "GET", "/static/site.css", ""), "200", "body{color:red}\n", ["content-type", "text/css; charset=utf-8", "etag", etag])
+  t.eqI32("serveHandler: a second answer to it is HANDLER_REFUSED, not a panic", rig.againCode, HANDLER_REFUSED)
   expect(t, "handler: a range, 206", h1(rig, key, port, "GET", "/static/site.css", "Range: bytes=5-9\r\n"), "206", "color", ["content-range", "bytes 5-9/16"])
   expect(t, "handler: If-None-Match, 304", h1(rig, key, port, "GET", "/static/site.css", `If-None-Match: ${etag}\r\n`), "304", "", [])
   expect(t, "handler: bad Range, 416", h1(rig, key, port, "GET", "/static/site.css", "Range: bytes=99-\r\n"), "416", "", ["content-range", "bytes */16"])
@@ -459,7 +475,10 @@ const limitChecks = (t: Suite): void => {
 
 export const main = (): i32 => {
   const t = new Suite("static files")
-  writeFixtures()
+  if (!writeFixtures()) {
+    t.ok("the fixtures are written", false)
+    return t.done()
+  }
   const key: Secret<u8[]> = secret(leafPrivate())
   const limits = new StaticLimits()
   limits.maxCachedBytes = 4096

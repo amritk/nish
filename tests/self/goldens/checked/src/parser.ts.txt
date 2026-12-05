@@ -43,6 +43,7 @@ import awaitsInitializer from "./nodes" -> function @awaitsInitializer
 import isPlainSlot from "./nodes" -> function @isPlainSlot
 import patternReceiverName from "./nodes" -> function @patternReceiverName
 import patternSlotName from "./nodes" -> function @patternSlotName
+import unwrapGrouping from "./nodes" -> function @unwrapGrouping
 import TOK_AMP from "./tokens" -> const TOK_AMP
 import TOK_AMP_ASSIGN from "./tokens" -> const TOK_AMP_ASSIGN
 import TOK_AND_AND from "./tokens" -> const TOK_AND_AND
@@ -1582,43 +1583,44 @@ function Parser.lowerPattern(this: Parser, declaration: Node, list: Node): void 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: declaration
-  calls: Parser.empty Parser.node awaitsInitializer copyPath fieldPathRoot isPlainSlot nish_array_grow nish_panic_index nish_panic_overflow nish_str_from_i32 patternReceiverName patternSlotName readsDirectly
+  calls: Parser.empty Parser.node awaitsInitializer copyPath fieldPathRoot isPlainSlot nish_array_grow nish_panic_index nish_panic_overflow nish_str_from_i32 patternReceiverName patternSlotName readsDirectly unwrapGrouping
   pointer this: size=112 writesThrough=true captured=false passedTo=Parser.node#0 Parser.node#0 copyPath#0 Parser.node#0 Parser.node#0 Parser.node#0 Parser.node#0 Parser.empty#0
   pointer declaration: size=40 writesThrough=true captured=true passedTo=awaitsInitializer#0
   pointer list: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:11 pattern: Node (const)
   callee -1:9 awaitsInitializer -> @awaitsInitializer
-  local +3:9 base: Node (let)
-  local +7:11 root: Node | null (const)
-  callee +7:18 fieldPathRoot -> @fieldPathRoot
-  local +8:11 direct: boolean (const)
-  callee +9:75 readsDirectly -> @readsDirectly
-  local +12:11 written: Node (const)
-  local +14:13 hidden: Node (const)
-  callee +14:22 Parser.node -> @Parser.node
-  callee +15:21 patternReceiverName -> @patternReceiverName
-  local +21:11 first: i32 (const)
-  local +22:14 i: i32 (let)
-  local +23:13 slot: Node (const)
-  callee +24:12 isPlainSlot -> @isPlainSlot
-  local +27:13 object: boolean (const)
-  local +30:13 read: Node (const)
-  callee +30:20 Parser.node -> @Parser.node
-  callee +37:28 copyPath -> @copyPath
-  local +39:15 at: Node (const)
-  local +40:15 receiver: Node (const)
-  callee +40:26 Parser.node -> @Parser.node
-  local +47:15 index: Node (const)
-  callee +47:23 Parser.node -> @Parser.node
-  local +51:13 name: Node (const)
-  callee +51:20 patternSlotName -> @patternSlotName
-  local +52:13 bound: Node (const)
-  callee +52:21 Parser.node -> @Parser.node
-  local +55:13 head: boolean (const)
-  local +56:13 named: Node (const)
-  callee +56:21 Parser.node -> @Parser.node
-  callee +63:27 Parser.empty -> @Parser.empty
+  local +5:9 base: Node (let)
+  callee +5:16 unwrapGrouping -> @unwrapGrouping
+  local +6:11 root: Node | null (const)
+  callee +6:18 fieldPathRoot -> @fieldPathRoot
+  local +7:11 direct: boolean (const)
+  callee +8:75 readsDirectly -> @readsDirectly
+  local +11:11 written: Node (const)
+  local +13:13 hidden: Node (const)
+  callee +13:22 Parser.node -> @Parser.node
+  callee +14:21 patternReceiverName -> @patternReceiverName
+  local +20:11 first: i32 (const)
+  local +21:14 i: i32 (let)
+  local +22:13 slot: Node (const)
+  callee +23:12 isPlainSlot -> @isPlainSlot
+  local +26:13 object: boolean (const)
+  local +29:13 read: Node (const)
+  callee +29:20 Parser.node -> @Parser.node
+  callee +36:28 copyPath -> @copyPath
+  local +38:15 at: Node (const)
+  local +39:15 receiver: Node (const)
+  callee +39:26 Parser.node -> @Parser.node
+  local +46:15 index: Node (const)
+  callee +46:23 Parser.node -> @Parser.node
+  local +50:13 name: Node (const)
+  callee +50:20 patternSlotName -> @patternSlotName
+  local +51:13 bound: Node (const)
+  callee +51:21 Parser.node -> @Parser.node
+  local +54:13 head: boolean (const)
+  local +55:13 named: Node (const)
+  callee +55:21 Parser.node -> @Parser.node
+  callee +62:27 Parser.empty -> @Parser.empty
 function Parser.parsePatternElement(this: Parser): Node -> @Parser.parsePatternElement [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
   sharedWrite: +0:7
@@ -2976,8 +2978,8 @@ function Parser.parseCallOrMember(this: Parser, target: Node, start: i32): Node 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
   sharedWrite: +0:11
   escaping: start target
-  calls: Parser.advance Parser.at Parser.node Parser.parseArguments Parser.parseElement Parser.parseMemberName nish_array_grow
-  pointer this: size=112 writesThrough=true captured=false passedTo=Parser.at#0 Parser.advance#0 Parser.at#0 Parser.at#0 Parser.parseMemberName#0 Parser.at#0 Parser.advance#0 Parser.parseMemberName#0 Parser.at#0 Parser.parseElement#0 Parser.at#0 Parser.node#0 Parser.parseArguments#0
+  calls: Parser.advance Parser.at Parser.newlineBefore Parser.node Parser.parseArguments Parser.parseElement Parser.parseMemberName nish_array_grow
+  pointer this: size=112 writesThrough=true captured=false passedTo=Parser.at#0 Parser.advance#0 Parser.at#0 Parser.at#0 Parser.parseMemberName#0 Parser.at#0 Parser.advance#0 Parser.parseMemberName#0 Parser.at#0 Parser.parseElement#0 Parser.at#0 Parser.newlineBefore#0 Parser.advance#0 Parser.node#0 Parser.at#0 Parser.node#0 Parser.parseArguments#0
   pointer target: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local -8:9 node: Node (let)
@@ -2993,9 +2995,14 @@ function Parser.parseCallOrMember(this: Parser, target: Node, start: i32): Node 
   callee +7:18 Parser.at -> @Parser.at
   callee +8:16 Parser.parseElement -> @Parser.parseElement
   callee +10:18 Parser.at -> @Parser.at
-  local +11:15 call: Node (const)
-  callee +11:22 Parser.node -> @Parser.node
-  callee +14:28 Parser.parseArguments -> @Parser.parseArguments
+  callee +10:55 Parser.newlineBefore -> @Parser.newlineBefore
+  callee +17:9 Parser.advance -> @Parser.advance
+  local +18:15 bang: Node (const)
+  callee +18:22 Parser.node -> @Parser.node
+  callee +22:18 Parser.at -> @Parser.at
+  local +23:15 call: Node (const)
+  callee +23:22 Parser.node -> @Parser.node
+  callee +26:28 Parser.parseArguments -> @Parser.parseArguments
 function Parser.parseMemberName(this: Parser, receiver: Node, start: i32): Node -> @Parser.parseMemberName [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
   sharedWrite: +0:7

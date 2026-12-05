@@ -71,10 +71,11 @@ import {
   TLS_LEGACY_VERSION,
 } from "nish/net/tls/codec"
 import {
+  HkdfHash,
   HkdfScratch,
-  hkdfExpandLabelInto,
-  hkdfExpandLabelSha256Held,
-  hkdfExpandLabelSha384Held,
+  tryHkdfExpandLabelInto,
+  tryHkdfExpandLabelSha256Held,
+  tryHkdfExpandLabelSha384Held,
 } from "nish/crypto/hkdf"
 import { SHA384_SIZE } from "nish/crypto/sha512"
 import {
@@ -144,6 +145,23 @@ export const TLS_KEY_UPDATE_RECORDS: i64 = 16777216
  */
 export const TLS_LAST_SEQUENCE: i64 = 9007199254740991
 
+/**
+ * The sequence number after `sequence`, or -1 when no record may use
+ * `sequence`: below 0, or at `TLS_LAST_SEQUENCE`, where §5.3's counter would
+ * have to wrap. Counted down from `TLS_LAST_SEQUENCE`, so every step is a sum
+ * `src/bounds.ts` proves, never a wrap.
+ */
+const tlsNextSequence = (sequence: i64): i64 => {
+  if (sequence < 0) {
+    return -1
+  }
+  const left: i64 = TLS_LAST_SEQUENCE - sequence
+  if (left < 1) {
+    return -1
+  }
+  return TLS_LAST_SEQUENCE - (left - 1)
+}
+
 /** A typed zero for the offsets below: a bare literal is an `f64` under `--number-mode f64`. */
 const TLS_RECORD_FROM: i32 = 0
 
@@ -155,9 +173,9 @@ const TLS_RECORD_FROM: i32 = 0
  *
  * @param hashLength The hash length of the connection's suite, 32 or 48, and so how many bytes are derived.
  * @param trafficSecret The direction's current traffic secret. This function does not wipe it.
- * @returns A fresh `Secret` holding the next traffic secret, which the caller owns and wipes.
+ * @returns A fresh `Secret` holding the next traffic secret, which the caller owns and wipes, or `null` when `hashLength` is outside 0 to 255, so no `HkdfLabel` holds it, or the secret is shorter than the hash it names (SHA-384 for 48, SHA-256 for any other).
  */
-export const tlsNextTrafficSecret = (hashLength: i32, trafficSecret: Secret<u8[]>): Secret<u8[]> => {
+export const tlsNextTrafficSecret = (hashLength: i32, trafficSecret: Secret<u8[]>): Secret<u8[]> | null => {
   const none: u8[] = []
   return tlsExpandLabel(hashLength, trafficSecret, "traffic upd", none, hashLength)
 }
@@ -308,13 +326,15 @@ export class TlsRecordReader {
   /**
    * Copies as many of `data[off .. off + len)` as fit and answers how many,
    * after moving what is held to the front. A window outside `data` is
-   * `-TLS_ALERT_INTERNAL_ERROR`, and nothing is copied.
+   * `-TLS_ALERT_INTERNAL_ERROR`, and nothing is copied; so is a first byte
+   * that finds a shared pool (`borrowFrom`) with every buffer lent.
    *
    * @param data The array that holds the bytes read from the stream.
    * @param off Where in `data` the new bytes start.
    * @param len How many bytes, from `off`, to offer.
    * @returns How many of the bytes were taken, from 0 (the buffer is full) up to `len`; the caller offers the
-   *     rest again once a record is consumed. `-TLS_ALERT_INTERNAL_ERROR` for a window outside `data`.
+   *     rest again once a record is consumed. `-TLS_ALERT_INTERNAL_ERROR` for a window outside `data`
+   *     or a spent shared pool.
    */
   push(data: u8[], off: i32, len: i32): i32 {
     if (!tlsRecordWindowFits(toI32(data.length), off, len)) {
@@ -324,7 +344,12 @@ export class TlsRecordReader {
       return 0
     }
     if (this.buffer.length === 0) {
-      this.buffer = this.pool.take()
+      // A shared pool with every buffer lent leaves this reader nothing to read into.
+      const taken: u8[] | null = this.pool.tryTake()
+      if (taken === null) {
+        return -TLS_ALERT_INTERNAL_ERROR
+      }
+      this.buffer = taken
     }
     const buffer: u8[] = this.buffer
     let start: i32 = this.start
@@ -528,7 +553,9 @@ export class TlsRecordProtection {
       return false
     }
     this.reserve(suite)
-    this.derive(suite, secret)
+    if (!this.derive(suite, secret)) {
+      return false
+    }
     this.suite = suite
     return true
   }
@@ -547,15 +574,21 @@ export class TlsRecordProtection {
    * direction's own HKDF scratch, which is wiped after, and the schedule
    * expanded into this direction's `AesKey` by `aesKeyInto`. All of it runs
    * inside an arena block, so a key install leaves the arena where it was.
-   * ChaCha20 has no schedule.
+   * ChaCha20 has no schedule. False, with no schedule expanded, when
+   * `tlsTrafficKeysInto` refuses the secret or the arrays; whatever it wrote
+   * of the key and IV is zeroed by `clear` before it answers.
    */
-  private derive(suite: i32, secret: u8[]): void {
+  private derive(suite: i32, secret: u8[]): boolean {
     using _scope = arena()
-    tlsTrafficKeysInto(this.kdf, suite, secret, this.key, this.iv)
+    if (!tlsTrafficKeysInto(this.kdf, suite, secret, this.key, this.iv)) {
+      this.clear()
+      return false
+    }
     const aes: AesKey | null = this.aes
     if (aes !== null && suite !== TLS_CHACHA20_POLY1305_SHA256) {
       aesKeyInto(this.key, aes)
     }
+    return true
   }
 
   /**
@@ -575,7 +608,7 @@ export class TlsRecordProtection {
    * keys are. False, as `install` answers, when the keys do not install.
    *
    * @param secret The direction's current traffic secret, plain, which is overwritten with the next one. It
-   *     stays the caller's to wipe. One shorter than the suite's hash length panics in HKDF.
+   *     stays the caller's to wipe. One not of the suite's hash length is left as it was, and answers `false`.
    * @returns `true` when the next keys are installed; `false` for a cleartext direction, or when the install
    *     fails and the direction is left cleartext.
    */
@@ -586,12 +619,13 @@ export class TlsRecordProtection {
       return false
     }
     const next: u8[] = this.next
+    let stepped: boolean = false
     {
       using _scope = arena()
       const none: u8[] = []
-      hkdfExpandLabelInto(
+      stepped = tryHkdfExpandLabelInto(
         this.kdf,
-        hashLength,
+        hashLength === SHA384_SIZE ? HkdfHash.Sha384 : HkdfHash.Sha256,
         secret,
         "traffic upd",
         none,
@@ -602,10 +636,18 @@ export class TlsRecordProtection {
         hashLength
       )
     }
-    for (let k: i32 = 0; k < toI32(secret.length) && k < hashLength && k < toI32(next.length); k++) {
+    for (
+      let k: i32 = 0;
+      stepped && k < toI32(secret.length) && k < hashLength && k < toI32(next.length);
+      k++
+    ) {
       secret[k] = next[k]
     }
     secureZero(next)
+    if (!stepped) {
+      this.clear()
+      return false
+    }
     return this.install(suite, secret)
   }
 
@@ -627,7 +669,10 @@ export class TlsRecordProtection {
       return false
     }
     this.reserve(suite)
-    tlsTrafficKeysFromHeld(suite, secret, this.key, this.iv)
+    if (!tlsTrafficKeysFromHeld(suite, secret, this.key, this.iv)) {
+      this.clear()
+      return false
+    }
     const aes: AesKey | null = this.aes
     if (aes !== null && suite !== TLS_CHACHA20_POLY1305_SHA256) {
       using _scope = arena()
@@ -655,13 +700,17 @@ export class TlsRecordProtection {
     if (hashLength === 0) {
       return false
     }
+    let stepped: boolean = true
     if (expose(secret, (bytes: u8[]): i32 => toI32(bytes.length)) === hashLength) {
       const none: u8[] = []
-      if (hashLength === SHA384_SIZE) {
-        hkdfExpandLabelSha384Held(secret, secret, "traffic upd", none)
-      } else {
-        hkdfExpandLabelSha256Held(secret, secret, "traffic upd", none)
-      }
+      stepped =
+        hashLength === SHA384_SIZE
+          ? tryHkdfExpandLabelSha384Held(secret, secret, "traffic upd", none)
+          : tryHkdfExpandLabelSha256Held(secret, secret, "traffic upd", none)
+    }
+    if (!stepped) {
+      this.clear()
+      return false
     }
     return this.installHeld(suite, secret)
   }
@@ -742,10 +791,9 @@ export class TlsRecordProtection {
       }
       return TLS_RECORD_HEADER_SIZE + len
     }
-    // The number never passes `TLS_LAST_SEQUENCE` (2^53 - 1) and starts at 0: the guard is that rule, and it
-    // keeps the step at the end from overflowing.
-    const sequence: i64 = this.sequence
-    if (padding > TLS_MAX_INNER_PLAINTEXT - 1 - len || sequence < 0 || sequence >= 9007199254740991) {
+    // The number never passes `TLS_LAST_SEQUENCE` (2^53 - 1) and starts at 0: the guard is that rule.
+    const next: i64 = tlsNextSequence(this.sequence)
+    if (padding > TLS_MAX_INNER_PLAINTEXT - 1 - len || next < 0) {
       return -TLS_ALERT_INTERNAL_ERROR
     }
     const inner: i32 = len + 1 + padding
@@ -786,8 +834,7 @@ export class TlsRecordProtection {
       out[k] = ciphertext[i]
       k++
     }
-    // Unsigned, the step cannot panic; it cannot wrap either, since `sequence` is below 2^53 - 1.
-    this.sequence = toI64(toU64(sequence) + toU64(1))
+    this.sequence = next
     return TLS_RECORD_HEADER_SIZE + body
   }
 
@@ -874,10 +921,9 @@ export class TlsRecordProtection {
     if (body < TLS_RECORD_TAG_SIZE + 1) {
       return -TLS_ALERT_BAD_RECORD_MAC
     }
-    // The number never passes `TLS_LAST_SEQUENCE` (2^53 - 1) and starts at 0: the guard is that rule, and it
-    // keeps the step below from wrapping.
-    const sequence: i64 = this.sequence
-    if (sequence < 0 || sequence >= 9007199254740991) {
+    // The number never passes `TLS_LAST_SEQUENCE` (2^53 - 1) and starts at 0: the guard is that rule.
+    const next: i64 = tlsNextSequence(this.sequence)
+    if (next < 0) {
       return -TLS_ALERT_INTERNAL_ERROR
     }
     // `body` is at most 2^14 + 256, so it is a u16 as it is.
@@ -908,9 +954,8 @@ export class TlsRecordProtection {
     }
     const inner: u8[] = opened
     // The record authenticated, so it is the peer's, and its number is spent
-    // whatever its content turns out to be. Unsigned, the step cannot panic, and it cannot wrap from below
-    // 2^53 - 1.
-    this.sequence = toI64(toU64(sequence) + toU64(1))
+    // whatever its content turns out to be.
+    this.sequence = next
     const innerLength: i32 = toI32(inner.length)
     if (innerLength > TLS_MAX_INNER_PLAINTEXT) {
       return -TLS_ALERT_RECORD_OVERFLOW

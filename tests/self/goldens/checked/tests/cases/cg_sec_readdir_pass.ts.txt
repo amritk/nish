@@ -5,10 +5,10 @@ function test(): i32 -> @test [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_mkdir
   calls: nish_mkdir nish_panic_index nish_print nish_readdir nish_str_concat nish_str_eq nish_str_from_i32 nish_write_file
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
   local +0:9 dir: string (const)
-  local +3:7 keep: string (let)
-  local +4:12 i: i32 (let)
-  local +5:11 pad: string (const)
-  local +6:11 junk: string (const)
-  local +7:11 names: string[] | null (const)
+  local +5:7 keep: string (let)
+  local +6:12 i: i32 (let)
+  local +7:11 pad: string (const)
+  local +8:11 junk: string (const)
+  local +9:11 names: string[] | null (const)

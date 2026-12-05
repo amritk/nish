@@ -12,183 +12,207 @@ const BYTES_QUOTE: i32 = 34
 const BYTES_BACKSLASH: i32 = 92
 const BYTES_NON_ASCII: i32 = 128
 const BYTES_CONTINUATION_TOP: i32 = 191
+const BYTES_DIGIT_PAIRS: readonly u8[] = [48, 48, 48, 49, 48, 50, 48, 51, 48, 52, 48, 53, 48, 54, 48, 55, 48, 56, 48, 57, 49, 48, 49, 49, 49, 50, 49, 51, 49, 52, 49, 53, 49, 54, 49, 55, 49, 56, 49, 57, 50, 48, 50, 49, 50, 50, 50, 51, 50, 52, 50, 53, 50, 54, 50, 55, 50, 56, 50, 57, 51, 48, 51, 49, 51, 50, 51, 51, 51, 52, 51, 53, 51, 54, 51, 55, 51, 56, 51, 57, 52, 48, 52, 49, 52, 50, 52, 51, 52, 52, 52, 53, 52, 54, 52, 55, 52, 56, 52, 57, 53, 48, 53, 49, 53, 50, 53, 51, 53, 52, 53, 53, 53, 54, 53, 55, 53, 56, 53, 57, 54, 48, 54, 49, 54, 50, 54, 51, 54, 52, 54, 53, 54, 54, 54, 55, 54, 56, 54, 57, 55, 48, 55, 49, 55, 50, 55, 51, 55, 52, 55, 53, 55, 54, 55, 55, 55, 56, 55, 57, 56, 48, 56, 49, 56, 50, 56, 51, 56, 52, 56, 53, 56, 54, 56, 55, 56, 56, 56, 57, 57, 48, 57, 49, 57, 50, 57, 51, 57, 52, 57, 53, 57, 54, 57, 55, 57, 56, 57, 57]
+const BYTES_MINUS: i32 = 45
+const BYTES_POW10: readonly u32[] = [0, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000]
+function bytesWindow(what: string, b: readonly u8[], off: i32, len: i32): void -> @nish.bytesWindow
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 size: i32 (const)
 function getU16LE(b: u8[], off: i32): u16 -> @nish.getU16LE [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: off
-  calls: nish_panic_index
-  pointer b: size=0 writesThrough=false captured=false
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1
   stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
 function getU16BE(b: u8[], off: i32): u16 -> @nish.getU16BE [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: off
-  calls: nish_panic_index
-  pointer b: size=0 writesThrough=false captured=false
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1
   stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
 function getU32LE(b: u8[], off: i32): u32 -> @nish.getU32LE [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: off
-  calls: nish_panic_index
-  pointer b: size=0 writesThrough=false captured=false
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1
   stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
 function getU32BE(b: u8[], off: i32): u32 -> @nish.getU32BE [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: off
-  calls: nish_panic_index
-  pointer b: size=0 writesThrough=false captured=false
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1
   stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
 function getU64LE(b: u8[], off: i32): u64 -> @nish.getU64LE [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_index nish_panic_overflow
-  pointer b: size=0 writesThrough=false captured=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1
   stackSites=0 stackLocals=0
-  local +0:7 v: u64 (let)
-  local +1:12 i: i32 (let)
-function getU64BEByByte(b: u8[], off: i32): u64 -> @nish.getU64BEByByte
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_index nish_panic_overflow
-  pointer b: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:7 v: u64 (let)
-  local +1:12 i: i32 (let)
+  callee +0:3 bytesWindow -> @nish.bytesWindow
 function getU64BE(b: u8[], off: i32): u64 -> @nish.getU64BE [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: off
-  calls: nish.getU64BEByByte
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.getU64BEByByte#0
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1
   stackSites=0 stackLocals=0
-  callee +0:10 getU64BEByByte -> @nish.getU64BEByByte
+  callee +0:3 bytesWindow -> @nish.bytesWindow
 function getI32LE(b: u8[], off: i32): i32 -> @nish.getI32LE [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: off
-  calls: nish.getU32LE
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.getU32LE#0
+  calls: nish.bytesWindow nish.getU32LE
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getU32LE#0
   stackSites=0 stackLocals=0
-  callee +0:59 getU32LE -> @nish.getU32LE
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+  callee +1:16 getU32LE -> @nish.getU32LE
 function getI32BE(b: u8[], off: i32): i32 -> @nish.getI32BE [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: off
-  calls: nish.getU32BE
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.getU32BE#0
+  calls: nish.bytesWindow nish.getU32BE
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getU32BE#0
   stackSites=0 stackLocals=0
-  callee +0:59 getU32BE -> @nish.getU32BE
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+  callee +1:16 getU32BE -> @nish.getU32BE
 function getI64LE(b: u8[], off: i32): i64 -> @nish.getI64LE [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: off
-  calls: nish.getU64LE
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.getU64LE#0
+  calls: nish.bytesWindow nish.getU64LE
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getU64LE#0
   stackSites=0 stackLocals=0
-  callee +0:59 getU64LE -> @nish.getU64LE
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+  callee +1:16 getU64LE -> @nish.getU64LE
 function getI64BE(b: u8[], off: i32): i64 -> @nish.getI64BE [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: off
-  calls: nish.getU64BE
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.getU64BE#0
+  calls: nish.bytesWindow nish.getU64BE
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getU64BE#0
   stackSites=0 stackLocals=0
-  callee +0:59 getU64BE -> @nish.getU64BE
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+  callee +1:16 getU64BE -> @nish.getU64BE
 function getF64LE(b: u8[], off: i32): f64 -> @nish.getF64LE [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: off
-  calls: nish.getU64LE
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.getU64LE#0
+  calls: nish.bytesWindow nish.getU64LE
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getU64LE#0
   stackSites=0 stackLocals=0
-  callee +0:69 getU64LE -> @nish.getU64LE
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+  callee +1:26 getU64LE -> @nish.getU64LE
 function getF64BE(b: u8[], off: i32): f64 -> @nish.getF64BE [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: off
-  calls: nish.getU64BE
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.getU64BE#0
+  calls: nish.bytesWindow nish.getU64BE
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getU64BE#0
   stackSites=0 stackLocals=0
-  callee +0:69 getU64BE -> @nish.getU64BE
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+  callee +1:26 getU64BE -> @nish.getU64BE
 function setU16LE(b: u8[], off: i32, v: u16): void -> @nish.setU16LE [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: off
-  calls: nish_panic_index
-  pointer b: size=0 writesThrough=true captured=false
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
   stackSites=0 stackLocals=0
+  callee -1:3 bytesWindow -> @nish.bytesWindow
 function setU16BE(b: u8[], off: i32, v: u16): void -> @nish.setU16BE [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: off
-  calls: nish_panic_index
-  pointer b: size=0 writesThrough=true captured=false
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
   stackSites=0 stackLocals=0
+  callee -1:3 bytesWindow -> @nish.bytesWindow
 function setU32LE(b: u8[], off: i32, v: u32): void -> @nish.setU32LE [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: off
-  calls: nish_panic_index
-  pointer b: size=0 writesThrough=true captured=false
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
   stackSites=0 stackLocals=0
+  callee -1:3 bytesWindow -> @nish.bytesWindow
 function setU32BE(b: u8[], off: i32, v: u32): void -> @nish.setU32BE [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: off
-  calls: nish_panic_index
-  pointer b: size=0 writesThrough=true captured=false
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
   stackSites=0 stackLocals=0
+  callee -1:3 bytesWindow -> @nish.bytesWindow
 function setU64LE(b: u8[], off: i32, v: u64): void -> @nish.setU64LE [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  calls: nish_panic_index nish_panic_overflow
-  pointer b: size=0 writesThrough=true captured=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
   stackSites=0 stackLocals=0
-  local -1:12 i: i32 (let)
+  callee -1:3 bytesWindow -> @nish.bytesWindow
 function setU64BE(b: u8[], off: i32, v: u64): void -> @nish.setU64BE [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  calls: nish_panic_index nish_panic_overflow
-  pointer b: size=0 writesThrough=true captured=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
   stackSites=0 stackLocals=0
-  local -1:12 i: i32 (let)
+  callee -1:3 bytesWindow -> @nish.bytesWindow
 function setI32LE(b: u8[], off: i32, v: i32): void -> @nish.setI32LE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.setU32LE
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
   escaping: off
-  calls: nish.setU32LE
-  pointer b: size=0 writesThrough=true captured=false passedTo=nish.setU32LE#0
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
   stackSites=0 stackLocals=0
-  callee +0:62 setU32LE -> @nish.setU32LE
+  callee -2:3 bytesWindow -> @nish.bytesWindow
+  local -1:9 u: u32 (const)
 function setI32BE(b: u8[], off: i32, v: i32): void -> @nish.setI32BE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.setU32BE
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
   escaping: off
-  calls: nish.setU32BE
-  pointer b: size=0 writesThrough=true captured=false passedTo=nish.setU32BE#0
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
   stackSites=0 stackLocals=0
-  callee +0:62 setU32BE -> @nish.setU32BE
+  callee -2:3 bytesWindow -> @nish.bytesWindow
+  local -1:9 u: u32 (const)
 function setI64LE(b: u8[], off: i32, v: i64): void -> @nish.setI64LE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.setU64LE
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
   escaping: off
-  calls: nish.setU64LE
-  pointer b: size=0 writesThrough=true captured=false passedTo=nish.setU64LE#0
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
   stackSites=0 stackLocals=0
-  callee +0:62 setU64LE -> @nish.setU64LE
+  callee -2:3 bytesWindow -> @nish.bytesWindow
+  local -1:9 u: u64 (const)
 function setI64BE(b: u8[], off: i32, v: i64): void -> @nish.setI64BE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.setU64BE
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
   escaping: off
-  calls: nish.setU64BE
-  pointer b: size=0 writesThrough=true captured=false passedTo=nish.setU64BE#0
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
   stackSites=0 stackLocals=0
-  callee +0:62 setU64BE -> @nish.setU64BE
+  callee -2:3 bytesWindow -> @nish.bytesWindow
+  local -1:9 u: u64 (const)
 function setF64LE(b: u8[], off: i32, v: f64): void -> @nish.setF64LE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.setU64LE
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
   escaping: off
-  calls: nish.setU64LE
-  pointer b: size=0 writesThrough=true captured=false passedTo=nish.setU64LE#0
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
   stackSites=0 stackLocals=0
-  callee +0:62 setU64LE -> @nish.setU64LE
+  callee -2:3 bytesWindow -> @nish.bytesWindow
+  local -1:9 u: u64 (const)
 function setF64BE(b: u8[], off: i32, v: f64): void -> @nish.setF64BE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.setU64BE
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
   escaping: off
-  calls: nish.setU64BE
-  pointer b: size=0 writesThrough=true captured=false passedTo=nish.setU64BE#0
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
   stackSites=0 stackLocals=0
-  callee +0:62 setU64BE -> @nish.setU64BE
+  callee -2:3 bytesWindow -> @nish.bytesWindow
+  local -1:9 u: u64 (const)
 function bytesRunEnd(b: u8[], to: i32): i32 -> @nish.bytesRunEnd
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: to
@@ -240,14 +264,14 @@ function skipJsonPlain(b: u8[], from: i32, to: i32): i32 -> @nish.skipJsonPlain 
   callee +1:10 skipJsonPlainWalk -> @nish.skipJsonPlainWalk
   callee +1:31 bytesRunStart -> @nish.bytesRunStart
 function copyBytes(dst: u8[], at: i32, src: readonly u8[], from: i32, count: i32): void -> @nish.copyBytes [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.tryCopyBytes
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.copyBytesWalk
   escaping: at count from
-  calls: nish.tryCopyBytes nish_panic
-  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.tryCopyBytes#0
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.tryCopyBytes#2
+  calls: nish.copyBytesWalk nish_panic
+  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.copyBytesWalk#0
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.copyBytesWalk#2
   stackSites=0 stackLocals=0
-  callee +0:8 tryCopyBytes -> @nish.tryCopyBytes
+  callee +0:3 copyBytesWalk -> @nish.copyBytesWalk
 function tryCopyBytes(dst: u8[], at: i32, src: readonly u8[], from: i32, count: i32): boolean -> @nish.tryCopyBytes [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.copyBytesWalk
@@ -392,6 +416,65 @@ function bytesRangeError(off: i32, width: i32, b: u8[]): string -> @nish.bytesRa
   calls: nish_str_concat nish_str_from_i32 nish_str_from_i64
   pointer b: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function bytesDigitCount32(m: u32): integer<0, 10> -> @nish.bytesDigitCount32
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.ctlz.i32
+  stackSites=0 stackLocals=0
+  local +0:9 t: i32 (const)
+  local +2:11 d: i32 (const)
+function bytesPutDigits32(dst: u8[], end: i32, m: u32): void -> @nish.bytesPutDigits32
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: end m
+  pointer dst: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -9:7 rest: u32 (let)
+  local -8:7 k: i32 (let)
+  local -6:11 pair: i32 (const)
+  local -1:11 p: i32 (const)
+  local +5:9 p: i32 (const)
+function bytesSpanEnd(dst: u8[], at: i32, width: i32): i32 -> @nish.bytesSpanEnd
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer dst: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 room: i32 (const)
+  local +4:9 gap: i32 (const)
+function putDecimalI32(dst: u8[], at: i32, v: i32): i32 -> @nish.putDecimalI32 [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: at
+  calls: nish.bytesDigitCount32 nish.bytesPutDigits32 nish.bytesSpanEnd
+  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.bytesSpanEnd#0 nish.bytesPutDigits32#0
+  stackSites=0 stackLocals=0
+  local -9:9 one: u32 (const)
+  local -8:9 m: u32 (const)
+  local -7:9 sign: integer<0, 1> (const)
+  local -6:9 digits: integer<0, 10> (const)
+  callee -6:34 bytesDigitCount32 -> @nish.bytesDigitCount32
+  local -5:9 end: i32 (const)
+  callee -5:20 bytesSpanEnd -> @nish.bytesSpanEnd
+  callee +2:3 bytesPutDigits32 -> @nish.bytesPutDigits32
+function putDecimalI64(dst: u8[], at: i32, v: i64): i32 -> @nish.putDecimalI64 [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: at
+  calls: nish.bytesPutDigits32 nish.bytesSpanEnd nish.putDecimalI32
+  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.putDecimalI32#0 nish.bytesSpanEnd#0 nish.bytesPutDigits32#0
+  stackSites=0 stackLocals=0
+  callee -24:12 putDecimalI32 -> @nish.putDecimalI32
+  local -20:9 ten: u64 (const)
+  local -19:9 hundred: u64 (const)
+  local -17:7 rest: u64 (let)
+  local -14:7 count: i32 (let)
+  local -13:7 bound: u64 (let)
+  local -6:9 sign: integer<0, 1> (const)
+  local -5:9 end: i32 (const)
+  callee -5:20 bytesSpanEnd -> @nish.bytesSpanEnd
+  local +3:7 left: i32 (let)
+  local +4:7 k: i32 (let)
+  local +6:11 pair: i32 (const)
+  local +8:11 p: i32 (const)
+  callee +14:3 bytesPutDigits32 -> @nish.bytesPutDigits32
 module std/net/prefork.ts [package nish]
 import NET_UNIX_SEQPACKET from "nish:net" -> builtin NET_UNIX_SEQPACKET
 import NET_UNIX_STREAM from "nish:net" -> builtin NET_UNIX_STREAM
@@ -624,10 +707,28 @@ function preforkNowMs(): i64 -> @nish.preforkNowMs
   stackSites=0 stackLocals=0
 function preforkAfter(now: i64, ms: i32): i64 -> @nish.preforkAfter
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.preforkBelow2p63
   stackSites=0 stackLocals=0
+  local +0:9 n: i64 (const)
+  local +5:11 sum: u64 (const)
+  callee +6:18 preforkBelow2p63 -> @nish.preforkBelow2p63
+  local +12:9 past: u64 (const)
+  local +13:9 k: i64 (const)
+  callee +13:24 preforkBelow2p63 -> @nish.preforkBelow2p63
 function preforkSince(now: i64, then: i64): i64 -> @nish.preforkSince
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.preforkBelow2p63
   stackSites=0 stackLocals=0
+  local +0:11 sum: u64 (const)
+  callee +1:18 preforkBelow2p63 -> @nish.preforkBelow2p63
+  local +7:9 past: u64 (const)
+  local +8:9 k: i64 (const)
+  callee +8:24 preforkBelow2p63 -> @nish.preforkBelow2p63
+function preforkBelow2p63(x: u64): u64 -> @nish.preforkBelow2p63
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: x
+  stackSites=0 stackLocals=0
+  local +0:9 most: u64 (const)
 function PreforkSupervisor.constructor(this: PreforkSupervisor, config: PreforkConfig, args: string[], count: i32, loop: i32, udp: i32[]): void -> @nish.PreforkSupervisor.constructor [constructor]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish_realpath
@@ -867,6 +968,13 @@ function preforkWorkers(args: string[]): i32 -> @nish.preforkWorkers [exported]
   pointer args: size=0 writesThrough=true captured=false passedTo=nish.preforkWith#0
   stackSites=0 stackLocals=0
   callee +0:56 preforkWith -> @nish.preforkWith
+function tryPreforkWorkers(args: string[]): Result<i32, string> -> @nish.tryPreforkWorkers [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  sharedWrite: via nish.tryPreforkWith
+  calls: nish.tryPreforkWith nish_alloc_struct
+  pointer args: size=0 writesThrough=true captured=false passedTo=nish.tryPreforkWith#0
+  stackSites=0 stackLocals=0
+  callee +0:3 tryPreforkWith -> @nish.tryPreforkWith
 function preforkSupervise<u8[], preforkDiscard>(args: string[], config: PreforkConfig, state: u8[], onChannel: void): i32 -> @nish.preforkSupervise$arr.u8$fn.19.nish.preforkDiscard [exported instance]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.preforkRun$arr.u8$fn.19.nish.preforkDiscard
@@ -931,6 +1039,14 @@ import SEQ_CST from "nish/sync/shm" -> const SEQ_CST
 import SHM_UNSUPPORTED from "nish/sync/shm" -> const SHM_UNSUPPORTED
 import SharedRegion from "nish/sync/shm" -> struct SharedRegion
 import monotonicNanos from "nish:process" -> builtin monotonicNanos
+import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
+import wrappingSub from "nish:unsafe" -> builtin wrappingSub
+unsafe import 102:10 wrappingAdd from "nish:unsafe"
+unsafe import 102:23 wrappingSub from "nish:unsafe"
+unsafe call 203:45 wrappingAdd (node 434)
+unsafe call 209:42 wrappingSub (node 483)
+unsafe call 288:30 wrappingAdd (node 797)
+unsafe call 295:21 wrappingSub (node 846)
 const RING_EMPTY: i32 = -1 [exported]
 const RING_TOO_SMALL: i32 = -2 [exported]
 const RING_CORRUPT: i32 = -3 [exported]
@@ -951,21 +1067,26 @@ const RING_SKIP: i32 = -1
 const RING_SLOT_HEAD: i32 = 16
 const RING_AWAKE: i32 = 0
 const RING_ASLEEP: i32 = 1
-struct SpscRing (class) size=96 align=8 exported
+struct SpscRing (class) size=112 align=8 exported
   field region: SharedRegion index=0 offset=0
   field base: i32 index=1 offset=8
   field capacity: i32 index=2 offset=12
-  field doorbell: boolean index=3 offset=16
-  field tail: i64 index=4 offset=24
-  field head: i64 index=5 offset=32
-  field seenHead: i64 index=6 offset=40
-  field seenTail: i64 index=7 offset=48
-  field wnd: u8[] | null index=8 offset=56 initialized
-  field view: u8[] | null index=9 offset=64 initialized
-  field reserved: i32 index=10 offset=72 initialized
-  field reservedPad: i32 index=11 offset=76 initialized
-  field peekedEnd: i64 index=12 offset=80 initialized
-  field found: i64 index=13 offset=88 initialized
+  field tail: i64 index=3 offset=16
+  field head: i64 index=4 offset=24
+  field seenHead: i64 index=5 offset=32
+  field seenTail: i64 index=6 offset=40
+  field wnd: u8[] | null index=7 offset=48 initialized
+  field view: u8[] | null index=8 offset=56 initialized
+  field reserved: i32 index=9 offset=64 initialized
+  field reservedPad: i32 index=10 offset=68 initialized
+  field peekedEnd: i64 index=11 offset=72 initialized
+  field found: i64 index=12 offset=80 initialized
+  field mask: integer<0, 1073741823> index=13 offset=88 initialized
+  field dataAt: integer<0, 2147483647> index=14 offset=92 initialized
+  field lastAt: integer<0, 2147483647> index=15 offset=96 initialized
+  field tailAt: i32 index=16 offset=100 initialized
+  field headAt: i32 index=17 offset=104 initialized
+  field doorbell: boolean index=18 offset=108
   constructor -> @nish.SpscRing.constructor
   method tryPush -> @nish.SpscRing.tryPush
   method publish -> @nish.SpscRing.publish
@@ -983,15 +1104,21 @@ struct SpscRing (class) size=96 align=8 exported
   method popWait -> @nish.SpscRing.popWait
   method peek -> @nish.SpscRing.peek
   method release -> @nish.SpscRing.release
-struct MpscRing (class) size=32 align=8 exported
+struct MpscRing (class) size=64 align=8 exported
   field region: SharedRegion index=0 offset=0
   field base: i32 index=1 offset=8
   field slots: i32 index=2 offset=12
   field slotBytes: i32 index=3 offset=16
   field doorbell: boolean index=4 offset=20
   field head: i64 index=5 offset=24
+  field mask: integer<0, 1073741823> index=6 offset=32 initialized
+  field stride: integer<0, 2147483647> index=7 offset=36 initialized
+  field lastSeqAt: integer<0, 2147483647> index=8 offset=40 initialized
+  field lastLenAt: integer<0, 2147483647> index=9 offset=44 initialized
+  field lastPayloadAt: integer<0, 2147483647> index=10 offset=48 initialized
+  field tailAt: i32 index=11 offset=52 initialized
+  field headAt: i32 index=12 offset=56 initialized
   constructor -> @nish.MpscRing.constructor
-  method slotAt -> @nish.MpscRing.slotAt
   method tryPush -> @nish.MpscRing.tryPush
   method offer -> @nish.MpscRing.offer
   method ready -> @nish.MpscRing.ready
@@ -1006,26 +1133,45 @@ struct MpscRing (class) size=32 align=8 exported
 function ringIsPowerOfTwo(n: i32): boolean -> @nish.ringIsPowerOfTwo
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
+function ringHeld(n: i64): i32 -> @nish.ringHeld
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
 function ringAdd(a: i32, b: i32): i32 -> @nish.ringAdd
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.ringHeld
   stackSites=0 stackLocals=0
-function ringMul(a: i32, b: i32): i32 -> @nish.ringMul
+  callee +0:42 ringHeld -> @nish.ringHeld
+function ringFloor(n: i32): integer<0, 2147483647> -> @nish.ringFloor
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: n
+  stackSites=0 stackLocals=0
+function ringBack(pos: i64, mask: integer<0, 1073741823>): integer<0, 1073741823> -> @nish.ringBack
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
+  local +0:9 back: i32 (const)
+function ringBackAt(last: integer<0, 2147483647>, back: integer<0, 1073741823>, stride: integer<0, 2147483647>): i32 -> @nish.ringBackAt
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:9 at: i64 (const)
+function ringMul(a: i32, b: i32): i32 -> @nish.ringMul
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.ringHeld
+  stackSites=0 stackLocals=0
+  callee +0:42 ringHeld -> @nish.ringHeld
 function ringPos(pos: i64, by: i64): i64 -> @nish.ringPos
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function ringSub(a: i32, b: i32): i32 -> @nish.ringSub
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.ringHeld
   stackSites=0 stackLocals=0
+  callee +0:42 ringHeld -> @nish.ringHeld
 function ringGap(a: i64, b: i64): i64 -> @nish.ringGap
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
-function ringRecordBytes(len: i32): i32 -> @nish.ringRecordBytes
+function ringRecordWide(len: i32): i64 -> @nish.ringRecordWide
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.ringAdd
   stackSites=0 stackLocals=0
-  callee +0:44 ringAdd -> @nish.ringAdd
 function ringFits(region: SharedRegion, base: i32, bytes: i64): boolean -> @nish.ringFits
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.SharedRegion.size
@@ -1078,15 +1224,15 @@ function ringRing(region: SharedRegion, base: i32): void -> @nish.ringRing
 function ringDeadline(timeoutMs: i32): i64 -> @nish.ringDeadline
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_monotonic_nanos
-  calls: nish.ringPos nish_monotonic_nanos
+  calls: nish_monotonic_nanos
   stackSites=0 stackLocals=0
-  callee +0:30 ringPos -> @nish.ringPos
 function ringLeftMs(deadline: i64): i32 -> @nish.ringLeftMs
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_monotonic_nanos
   calls: nish_monotonic_nanos
   stackSites=0 stackLocals=0
   local +0:9 left: i64 (const)
+  local +4:9 ms: i32 (const)
 function ringSleep(region: SharedRegion, base: i32, ready: boolean, waitMs: i32): boolean -> @nish.ringSleep
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.SharedRegion.storeI32
@@ -1104,114 +1250,105 @@ function SpscRing.constructor(this: SpscRing, region: SharedRegion, base: i32): 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.SharedRegion.loadI32
   escaping: base region
-  calls: nish.SharedRegion.loadI32 nish.SharedRegion.loadI64 nish.ringAdd
-  pointer this: size=96 writesThrough=true captured=false
+  calls: nish.SharedRegion.loadI32 nish.SharedRegion.loadI64 nish.ringAdd nish.ringFloor nish.ringSub
+  pointer this: size=112 writesThrough=true captured=false
   pointer region: size=4 writesThrough=true captured=true passedTo=nish.SharedRegion.loadI32#0 nish.SharedRegion.loadI32#0 nish.SharedRegion.loadI64#0 nish.SharedRegion.loadI64#0
   stackSites=0 stackLocals=0
   callee +0:21 SharedRegion.loadI32 -> @nish.SharedRegion.loadI32
   callee +0:36 ringAdd -> @nish.ringAdd
-  callee +1:21 SharedRegion.loadI32 -> @nish.SharedRegion.loadI32
-  callee +1:36 ringAdd -> @nish.ringAdd
-  callee +2:17 SharedRegion.loadI64 -> @nish.SharedRegion.loadI64
-  callee +2:32 ringAdd -> @nish.ringAdd
-  callee +3:17 SharedRegion.loadI64 -> @nish.SharedRegion.loadI64
-  callee +3:32 ringAdd -> @nish.ringAdd
+  local +1:11 mask: i32 (const)
+  callee +1:23 ringSub -> @nish.ringSub
+  callee +3:19 ringFloor -> @nish.ringFloor
+  callee +3:29 ringAdd -> @nish.ringAdd
+  callee +4:19 ringFloor -> @nish.ringFloor
+  callee +4:29 ringAdd -> @nish.ringAdd
+  callee +5:19 ringAdd -> @nish.ringAdd
+  callee +6:19 ringAdd -> @nish.ringAdd
+  callee +7:21 SharedRegion.loadI32 -> @nish.SharedRegion.loadI32
+  callee +7:36 ringAdd -> @nish.ringAdd
+  callee +8:17 SharedRegion.loadI64 -> @nish.SharedRegion.loadI64
+  callee +9:17 SharedRegion.loadI64 -> @nish.SharedRegion.loadI64
 function SpscRing.tryPush(this: SpscRing, src: readonly u8[], off: i32, len: i32): boolean -> @nish.SpscRing.tryPush [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: len off
-  calls: nish.SharedRegion.loadI64 nish.SharedRegion.storeI32 nish.SharedRegion.write nish.SpscRing.publish nish.ringAdd nish.ringGap nish.ringPos nish.ringRecordBytes nish.ringSub nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.SpscRing.publish#0
+  calls: nish.SharedRegion.loadI64 nish.SharedRegion.storeI32 nish.SharedRegion.write nish.SpscRing.publish nish.ringAdd nish.ringGap nish.ringPos nish.ringRecordWide nish.ringSub nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
+  pointer this: size=112 writesThrough=true captured=false passedTo=nish.SpscRing.publish#0
   pointer src: size=0 writesThrough=false captured=false passedTo=nish.SharedRegion.write#2 nish.SharedRegion.write#2
   stackSites=0 stackLocals=0
-  local -6:11 need: i32 (const)
-  callee -6:23 ringRecordBytes -> @nish.ringRecordBytes
-  callee -5:26 ringSub -> @nish.ringSub
+  local -7:11 mask: integer<0, 1073741823> (const)
   local -2:11 end: i64 (const)
   callee -2:22 ringPos -> @nish.ringPos
+  callee -2:41 ringRecordWide -> @nish.ringRecordWide
   callee -1:9 ringGap -> @nish.ringGap
   callee +0:23 SharedRegion.loadI64 -> @nish.SharedRegion.loadI64
-  callee +0:43 ringAdd -> @nish.ringAdd
   callee +1:11 ringGap -> @nish.ringGap
-  local +5:11 mask: i32 (const)
-  callee +5:23 ringSub -> @nish.ringSub
-  local +6:11 data: i32 (const)
-  callee +6:23 ringAdd -> @nish.ringAdd
-  local +7:11 at: i32 (const)
-  callee +8:5 SharedRegion.storeI32 -> @nish.SharedRegion.storeI32
-  callee +8:26 ringAdd -> @nish.ringAdd
-  local +9:11 from: i32 (const)
-  callee +9:23 ringAdd -> @nish.ringAdd
-  local +10:11 first: i32 (const)
-  callee +10:30 ringSub -> @nish.ringSub
-  callee +10:67 ringSub -> @nish.ringSub
-  callee +11:5 SharedRegion.write -> @nish.SharedRegion.write
-  callee +11:23 ringAdd -> @nish.ringAdd
-  callee +13:7 SharedRegion.write -> @nish.SharedRegion.write
-  callee +13:36 ringAdd -> @nish.ringAdd
-  callee +13:57 ringSub -> @nish.ringSub
-  callee +15:5 SpscRing.publish -> @nish.SpscRing.publish
+  local +5:11 last: integer<0, 2147483647> (const)
+  local +6:11 back: i32 (const)
+  callee +7:5 SharedRegion.storeI32 -> @nish.SharedRegion.storeI32
+  local +9:11 fromBack: i32 (const)
+  local +10:11 room: i32 (const)
+  local +11:11 first: i32 (const)
+  callee +12:5 SharedRegion.write -> @nish.SharedRegion.write
+  callee +14:7 SharedRegion.write -> @nish.SharedRegion.write
+  callee +14:43 ringAdd -> @nish.ringAdd
+  callee +14:64 ringSub -> @nish.ringSub
+  callee +16:5 SpscRing.publish -> @nish.SpscRing.publish
 function SpscRing.publish(this: SpscRing, end: i64): void -> @nish.SpscRing.publish [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: end
-  calls: nish.SharedRegion.storeI64 nish.ringAdd nish.ringRing
-  pointer this: size=96 writesThrough=true captured=false
+  calls: nish.SharedRegion.storeI64 nish.ringRing
+  pointer this: size=112 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +2:7 SharedRegion.storeI64 -> @nish.SharedRegion.storeI64
-  callee +2:28 ringAdd -> @nish.ringAdd
   callee +3:7 ringRing -> @nish.ringRing
   callee +5:7 SharedRegion.storeI64 -> @nish.SharedRegion.storeI64
-  callee +5:28 ringAdd -> @nish.ringAdd
 function SpscRing.emptyWindow(this: SpscRing, window: u8[] | null): u8[] -> @nish.SpscRing.emptyWindow [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.SharedRegion.lend
   escaping: window
-  calls: nish.SharedRegion.giveBack nish.SharedRegion.lend nish.ringAdd
-  pointer this: size=96 writesThrough=false captured=false
+  calls: nish.SharedRegion.giveBack nish.SharedRegion.lend
+  pointer this: size=112 writesThrough=false captured=false
   pointer window: size=0 writesThrough=true captured=true passedTo=nish.SharedRegion.lend#3
   stackSites=0 stackLocals=0
   local +0:11 none: i32 (const)
   local +1:11 w: u8[] (const)
   callee +1:21 SharedRegion.lend -> @nish.SharedRegion.lend
-  callee +1:38 ringAdd -> @nish.ringAdd
   callee +2:5 SharedRegion.giveBack -> @nish.SharedRegion.giveBack
 function SpscRing.reserve(this: SpscRing, n: i32): u8[] -> @nish.SpscRing.reserve [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: n
-  calls: nish.SharedRegion.lend nish.SharedRegion.loadI64 nish.SpscRing.emptyWindow nish.ringAdd nish.ringGap nish.ringPos nish.ringRecordBytes nish.ringSub nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.SpscRing.emptyWindow#0
+  calls: nish.SharedRegion.lend nish.SharedRegion.loadI64 nish.SpscRing.emptyWindow nish.ringAdd nish.ringGap nish.ringPos nish.ringRecordWide nish.ringSub nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
+  pointer this: size=112 writesThrough=true captured=false passedTo=nish.SpscRing.emptyWindow#0
   stackSites=0 stackLocals=0
-  local -15:11 most: i32 (const)
-  callee -15:23 ringSub -> @nish.ringSub
-  local -6:11 need: i32 (const)
-  callee -6:23 ringRecordBytes -> @nish.ringRecordBytes
-  local -5:11 at: i32 (const)
-  callee -5:45 ringSub -> @nish.ringSub
+  local -17:11 most: i32 (const)
+  callee -17:23 ringSub -> @nish.ringSub
+  local -8:11 need: i64 (const)
+  callee -8:23 ringRecordWide -> @nish.ringRecordWide
+  local -7:11 mask: integer<0, 1073741823> (const)
+  local -6:11 back: i32 (const)
+  local -4:11 rest: i32 (const)
   local -3:11 pad: i32 (const)
-  callee -3:30 ringSub -> @nish.ringSub
-  callee -3:63 ringSub -> @nish.ringSub
   local -2:11 end: i64 (const)
   callee -2:22 ringPos -> @nish.ringPos
-  callee -2:47 ringAdd -> @nish.ringAdd
+  callee -2:30 ringPos -> @nish.ringPos
   callee -1:9 ringGap -> @nish.ringGap
   callee +0:23 SharedRegion.loadI64 -> @nish.SharedRegion.loadI64
-  callee +0:43 ringAdd -> @nish.ringAdd
   callee +1:11 ringGap -> @nish.ringGap
   local +2:15 none: u8[] (const)
   callee +2:28 SpscRing.emptyWindow -> @nish.SpscRing.emptyWindow
-  local +7:11 from: i32 (const)
-  local +8:11 w: u8[] (const)
-  callee +8:21 SharedRegion.lend -> @nish.SharedRegion.lend
-  callee +8:38 ringAdd -> @nish.ringAdd
-  callee +8:46 ringAdd -> @nish.ringAdd
-  callee +8:80 ringAdd -> @nish.ringAdd
+  local +7:11 last: integer<0, 2147483647> (const)
+  local +8:11 lengthWord: i32 (const)
+  local +9:11 w: u8[] (const)
+  callee +9:21 SharedRegion.lend -> @nish.SharedRegion.lend
+  callee +9:38 ringAdd -> @nish.ringAdd
 function SpscRing.endReservation(this: SpscRing, what: string): void -> @nish.SpscRing.endReservation [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.SharedRegion.giveBack nish_arena_mark nish_arena_release nish_panic nish_str_concat
-  pointer this: size=96 writesThrough=true captured=false
+  pointer this: size=112 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -5:11 w: u8[] | null (const)
   callee -1:5 SharedRegion.giveBack -> @nish.SharedRegion.giveBack
@@ -1219,136 +1356,116 @@ function SpscRing.commit(this: SpscRing, len: i32): void -> @nish.SpscRing.commi
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.SpscRing.endReservation
   escaping: len
-  calls: nish.SharedRegion.storeI32 nish.SpscRing.endReservation nish.SpscRing.publish nish.ringAdd nish.ringPos nish.ringRecordBytes nish.ringSub nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.SpscRing.endReservation#0 nish.SpscRing.publish#0
+  calls: nish.SharedRegion.storeI32 nish.SpscRing.endReservation nish.SpscRing.publish nish.ringPos nish.ringRecordWide nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
+  pointer this: size=112 writesThrough=true captured=false passedTo=nish.SpscRing.endReservation#0 nish.SpscRing.publish#0
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +4:5 SpscRing.endReservation -> @nish.SpscRing.endReservation
-  local +5:11 mask: i32 (const)
-  callee +5:23 ringSub -> @nish.ringSub
-  local +6:11 data: i32 (const)
-  callee +6:23 ringAdd -> @nish.ringAdd
-  local +7:11 at: i32 (const)
+  local +5:11 last: integer<0, 2147483647> (const)
+  local +6:11 mask: integer<0, 1073741823> (const)
+  local +7:11 here: i32 (const)
   callee +9:7 SharedRegion.storeI32 -> @nish.SharedRegion.storeI32
-  callee +9:28 ringAdd -> @nish.ringAdd
   callee +11:5 SharedRegion.storeI32 -> @nish.SharedRegion.storeI32
-  callee +11:56 ringAdd -> @nish.ringAdd
   callee +12:5 SpscRing.publish -> @nish.SpscRing.publish
   callee +12:18 ringPos -> @nish.ringPos
-  callee +12:43 ringAdd -> @nish.ringAdd
-  callee +12:69 ringRecordBytes -> @nish.ringRecordBytes
+  callee +12:26 ringPos -> @nish.ringPos
+  callee +12:71 ringRecordWide -> @nish.ringRecordWide
 function SpscRing.abandon(this: SpscRing): void -> @nish.SpscRing.abandon [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.SpscRing.endReservation
   calls: nish.SpscRing.endReservation
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.SpscRing.endReservation#0
+  pointer this: size=112 writesThrough=true captured=false passedTo=nish.SpscRing.endReservation#0
   stackSites=0 stackLocals=0
   callee +0:5 SpscRing.endReservation -> @nish.SpscRing.endReservation
 function SpscRing.ready(this: SpscRing, order: i32): boolean -> @nish.SpscRing.ready [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: order
-  calls: nish.SharedRegion.loadI64 nish.ringAdd
-  pointer this: size=96 writesThrough=true captured=false
+  calls: nish.SharedRegion.loadI64
+  pointer this: size=112 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:21 SharedRegion.loadI64 -> @nish.SharedRegion.loadI64
-  callee +0:41 ringAdd -> @nish.ringAdd
 function SpscRing.lengthAt(this: SpscRing, pos: i64, end: i64): i32 -> @nish.SpscRing.lengthAt [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: end pos
-  calls: nish.SharedRegion.loadI32 nish.ringAdd nish.ringGap nish.ringPos nish.ringRecordBytes nish.ringSub nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32 nish_str_from_i64
-  pointer this: size=96 writesThrough=true captured=false
+  calls: nish.SharedRegion.loadI32 nish.ringGap nish.ringPos nish.ringRecordWide nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32 nish_str_from_i64
+  pointer this: size=112 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -13:11 mask: i32 (const)
-  callee -13:23 ringSub -> @nish.ringSub
-  local -12:11 data: i32 (const)
-  callee -12:23 ringAdd -> @nish.ringAdd
-  local -11:9 at: i64 (let)
+  local -14:11 mask: integer<0, 1073741823> (const)
+  local -13:11 last: integer<0, 2147483647> (const)
+  local -12:9 at: i64 (let)
+  local -11:11 back: i32 (const)
   local -10:9 len: i32 (let)
   callee -10:20 SharedRegion.loadI32 -> @nish.SharedRegion.loadI32
-  callee -10:40 ringAdd -> @nish.ringAdd
-  callee -8:12 ringPos -> @nish.ringPos
-  callee -8:31 ringSub -> @nish.ringSub
-  callee -7:13 SharedRegion.loadI32 -> @nish.SharedRegion.loadI32
-  callee -7:33 ringAdd -> @nish.ringAdd
-  callee -3:26 ringSub -> @nish.ringSub
-  callee -3:61 ringRecordBytes -> @nish.ringRecordBytes
-  callee -3:85 ringGap -> @nish.ringGap
+  callee -7:12 ringPos -> @nish.ringPos
+  callee -6:13 SharedRegion.loadI32 -> @nish.SharedRegion.loadI32
+  callee -3:38 ringRecordWide -> @nish.ringRecordWide
+  callee -3:60 ringGap -> @nish.ringGap
 function SpscRing.notPeeked(this: SpscRing, what: string): void -> @nish.SpscRing.notPeeked [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat
-  pointer this: size=96 writesThrough=false captured=false
+  pointer this: size=112 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function SpscRing.copyOut(this: SpscRing, pos: i64, len: i32, dst: u8[], off: i32): void -> @nish.SpscRing.copyOut [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.SharedRegion.read
-  escaping: len off pos
-  calls: nish.SharedRegion.read nish.ringAdd nish.ringPos nish.ringSub
-  pointer this: size=96 writesThrough=false captured=false
+  escaping: len off
+  calls: nish.SharedRegion.read nish.ringAdd nish.ringSub
+  pointer this: size=112 writesThrough=false captured=false
   pointer dst: size=0 writesThrough=true captured=false passedTo=nish.SharedRegion.read#2 nish.SharedRegion.read#2
   stackSites=0 stackLocals=0
-  local +0:11 mask: i32 (const)
-  callee +0:23 ringSub -> @nish.ringSub
-  local +1:11 data: i32 (const)
-  callee +1:23 ringAdd -> @nish.ringAdd
-  local +2:11 from: i32 (const)
-  callee +2:29 ringPos -> @nish.ringPos
+  local +0:11 mask: integer<0, 1073741823> (const)
+  local +1:11 fromBack: i32 (const)
+  local +2:11 room: i32 (const)
   local +3:11 first: i32 (const)
-  callee +3:30 ringSub -> @nish.ringSub
-  callee +3:67 ringSub -> @nish.ringSub
-  callee +4:5 SharedRegion.read -> @nish.SharedRegion.read
-  callee +4:22 ringAdd -> @nish.ringAdd
-  callee +6:7 SharedRegion.read -> @nish.SharedRegion.read
-  callee +6:35 ringAdd -> @nish.ringAdd
-  callee +6:56 ringSub -> @nish.ringSub
+  local +4:11 last: integer<0, 2147483647> (const)
+  callee +5:5 SharedRegion.read -> @nish.SharedRegion.read
+  callee +7:7 SharedRegion.read -> @nish.SharedRegion.read
+  callee +7:42 ringAdd -> @nish.ringAdd
+  callee +7:63 ringSub -> @nish.ringSub
 function SpscRing.tryPop(this: SpscRing, dst: u8[], off: i32): i32 -> @nish.SpscRing.tryPop [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: off
-  calls: nish.SharedRegion.storeI64 nish.SpscRing.copyOut nish.SpscRing.lengthAt nish.SpscRing.notPeeked nish.SpscRing.ready nish.ringAdd nish.ringPos nish.ringRecordBytes nish.ringSub
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.SpscRing.notPeeked#0 nish.SpscRing.ready#0 nish.SpscRing.lengthAt#0 nish.SpscRing.copyOut#0
+  calls: nish.SharedRegion.storeI64 nish.SpscRing.copyOut nish.SpscRing.lengthAt nish.SpscRing.notPeeked nish.SpscRing.ready nish.ringPos nish.ringRecordWide
+  pointer this: size=112 writesThrough=true captured=false passedTo=nish.SpscRing.notPeeked#0 nish.SpscRing.ready#0 nish.SpscRing.lengthAt#0 nish.SpscRing.copyOut#0
   pointer dst: size=0 writesThrough=true captured=false passedTo=nish.SpscRing.copyOut#3
   stackSites=0 stackLocals=0
   callee -9:5 SpscRing.notPeeked -> @nish.SpscRing.notPeeked
   callee -8:10 SpscRing.ready -> @nish.SpscRing.ready
   local -5:11 len: i32 (const)
   callee -5:22 SpscRing.lengthAt -> @nish.SpscRing.lengthAt
-  callee -4:15 ringSub -> @nish.ringSub
   callee -1:5 SpscRing.copyOut -> @nish.SpscRing.copyOut
   callee +0:17 ringPos -> @nish.ringPos
-  callee +0:43 ringRecordBytes -> @nish.ringRecordBytes
+  callee +0:37 ringRecordWide -> @nish.ringRecordWide
   callee +1:5 SharedRegion.storeI64 -> @nish.SharedRegion.storeI64
-  callee +1:26 ringAdd -> @nish.ringAdd
 function SpscRing.popBatch(this: SpscRing, dst: u8[], lens: i32[]): i32 -> @nish.SpscRing.popBatch [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.SharedRegion.loadI64 nish.SharedRegion.storeI64 nish.SpscRing.copyOut nish.SpscRing.lengthAt nish.SpscRing.notPeeked nish.ringAdd nish.ringPos nish.ringRecordBytes nish.ringSub
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.SpscRing.notPeeked#0 nish.SpscRing.lengthAt#0 nish.SpscRing.copyOut#0
+  calls: nish.SharedRegion.loadI64 nish.SharedRegion.storeI64 nish.SpscRing.copyOut nish.SpscRing.lengthAt nish.SpscRing.notPeeked nish.ringAdd nish.ringPos nish.ringRecordWide
+  pointer this: size=112 writesThrough=true captured=false passedTo=nish.SpscRing.notPeeked#0 nish.SpscRing.lengthAt#0 nish.SpscRing.copyOut#0
   pointer dst: size=0 writesThrough=true captured=false passedTo=nish.SpscRing.copyOut#3
   pointer lens: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee -3:5 SpscRing.notPeeked -> @nish.SpscRing.notPeeked
   callee +0:21 SharedRegion.loadI64 -> @nish.SharedRegion.loadI64
-  callee +0:41 ringAdd -> @nish.ringAdd
   local +1:9 count: i32 (let)
   local +2:9 used: i32 (let)
   local +3:9 pos: i64 (let)
   local +5:13 len: i32 (const)
   callee +5:24 SpscRing.lengthAt -> @nish.SpscRing.lengthAt
-  callee +6:17 ringSub -> @nish.ringSub
   callee +9:7 SpscRing.copyOut -> @nish.SpscRing.copyOut
   callee +14:14 ringAdd -> @nish.ringAdd
   callee +15:13 ringPos -> @nish.ringPos
-  callee +15:39 ringRecordBytes -> @nish.ringRecordBytes
+  callee +15:33 ringRecordWide -> @nish.ringRecordWide
   callee +19:7 SharedRegion.storeI64 -> @nish.SharedRegion.storeI64
-  callee +19:28 ringAdd -> @nish.ringAdd
 function SpscRing.popWait(this: SpscRing, dst: u8[], off: i32, timeoutMs: i32): i32 -> @nish.SpscRing.popWait [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.ringDeadline
   escaping: off timeoutMs
   calls: nish.SharedRegion.storeI32 nish.SpscRing.ready nish.SpscRing.tryPop nish.ringAdd nish.ringDeadline nish.ringLeftMs nish.ringSleep
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.SpscRing.tryPop#0 nish.SpscRing.ready#0
+  pointer this: size=112 writesThrough=true captured=false passedTo=nish.SpscRing.tryPop#0 nish.SpscRing.ready#0
   pointer dst: size=0 writesThrough=true captured=false passedTo=nish.SpscRing.tryPop#1
   stackSites=0 stackLocals=0
   local +0:11 deadline: i64 (const)
@@ -1365,8 +1482,8 @@ function SpscRing.popWait(this: SpscRing, dst: u8[], off: i32, timeoutMs: i32): 
 function SpscRing.peek(this: SpscRing): readonly u8[] -> @nish.SpscRing.peek [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: nish.SharedRegion.lend nish.SpscRing.emptyWindow nish.SpscRing.lengthAt nish.SpscRing.notPeeked nish.SpscRing.ready nish.ringAdd nish.ringPos nish.ringRecordBytes nish.ringSub
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.SpscRing.notPeeked#0 nish.SpscRing.ready#0 nish.SpscRing.emptyWindow#0 nish.SpscRing.lengthAt#0 nish.SpscRing.emptyWindow#0
+  calls: nish.SharedRegion.lend nish.SpscRing.emptyWindow nish.SpscRing.lengthAt nish.SpscRing.notPeeked nish.SpscRing.ready nish.ringPos nish.ringRecordWide
+  pointer this: size=112 writesThrough=true captured=false passedTo=nish.SpscRing.notPeeked#0 nish.SpscRing.ready#0 nish.SpscRing.emptyWindow#0 nish.SpscRing.lengthAt#0 nish.SpscRing.emptyWindow#0
   stackSites=0 stackLocals=0
   callee -3:5 SpscRing.notPeeked -> @nish.SpscRing.notPeeked
   callee -2:10 SpscRing.ready -> @nish.SpscRing.ready
@@ -1374,30 +1491,26 @@ function SpscRing.peek(this: SpscRing): readonly u8[] -> @nish.SpscRing.peek [ex
   callee -1:26 SpscRing.emptyWindow -> @nish.SpscRing.emptyWindow
   local +3:11 len: i32 (const)
   callee +3:22 SpscRing.lengthAt -> @nish.SpscRing.lengthAt
-  local +4:11 from: i32 (const)
-  callee +4:29 ringPos -> @nish.ringPos
-  callee +4:67 ringSub -> @nish.ringSub
-  callee +5:28 ringSub -> @nish.ringSub
-  local +6:13 none: u8[] (const)
-  callee +6:26 SpscRing.emptyWindow -> @nish.SpscRing.emptyWindow
-  local +10:11 r: u8[] (const)
-  callee +10:21 SharedRegion.lend -> @nish.SharedRegion.lend
-  callee +10:38 ringAdd -> @nish.ringAdd
-  callee +10:46 ringAdd -> @nish.ringAdd
-  callee +12:22 ringPos -> @nish.ringPos
-  callee +12:48 ringRecordBytes -> @nish.ringRecordBytes
+  local +4:11 mask: integer<0, 1073741823> (const)
+  local +5:11 fromBack: i32 (const)
+  local +7:13 none: u8[] (const)
+  callee +7:26 SpscRing.emptyWindow -> @nish.SpscRing.emptyWindow
+  local +11:11 last: integer<0, 2147483647> (const)
+  local +12:11 r: u8[] (const)
+  callee +12:21 SharedRegion.lend -> @nish.SharedRegion.lend
+  callee +14:22 ringPos -> @nish.ringPos
+  callee +14:42 ringRecordWide -> @nish.ringRecordWide
 function SpscRing.release(this: SpscRing): void -> @nish.SpscRing.release [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.SharedRegion.giveBack nish.SharedRegion.storeI64 nish.ringAdd nish_panic
-  pointer this: size=96 writesThrough=true captured=false
+  calls: nish.SharedRegion.giveBack nish.SharedRegion.storeI64 nish_panic
+  pointer this: size=112 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -5:11 r: u8[] | null (const)
   callee -1:5 SharedRegion.giveBack -> @nish.SharedRegion.giveBack
   callee +2:5 SharedRegion.storeI64 -> @nish.SharedRegion.storeI64
-  callee +2:26 ringAdd -> @nish.ringAdd
 function initSpscRing(region: SharedRegion, base: i32, capacity: i32, doorbell: boolean): SpscRing -> @nish.initSpscRing [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=96
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=112
   sharedWrite: via nish.ringCheckPlace
   escaping: base capacity
   calls: nish.SharedRegion.storeI32 nish.SharedRegion.storeI64 nish.SpscRing.constructor nish.ringAdd nish.ringCheckPlace nish.ringIsPowerOfTwo nish.spscRingBytes nish_alloc_struct nish_panic nish_str_concat nish_str_from_i32
@@ -1439,38 +1552,40 @@ function attachSpscRing(region: SharedRegion, base: i32): Result<SpscRing, strin
   callee +12:16 ringPlaceError -> @nish.ringPlaceError
   callee +14:13 new SpscRing -> @nish.SpscRing.constructor
 function MpscRing.constructor(this: MpscRing, region: SharedRegion, base: i32): void -> @nish.MpscRing.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.SharedRegion.loadI32
   escaping: base region
-  calls: nish.SharedRegion.loadI32 nish.SharedRegion.loadI64 nish.ringAdd
-  pointer this: size=32 writesThrough=true captured=false
+  calls: nish.SharedRegion.loadI32 nish.SharedRegion.loadI64 nish.ringAdd nish.ringFloor nish.ringMul nish.ringSub
+  pointer this: size=64 writesThrough=true captured=false
   pointer region: size=4 writesThrough=true captured=true passedTo=nish.SharedRegion.loadI32#0 nish.SharedRegion.loadI32#0 nish.SharedRegion.loadI32#0 nish.SharedRegion.loadI64#0
   stackSites=0 stackLocals=0
   callee +0:18 SharedRegion.loadI32 -> @nish.SharedRegion.loadI32
   callee +0:33 ringAdd -> @nish.ringAdd
   callee +1:22 SharedRegion.loadI32 -> @nish.SharedRegion.loadI32
   callee +1:37 ringAdd -> @nish.ringAdd
-  callee +2:21 SharedRegion.loadI32 -> @nish.SharedRegion.loadI32
-  callee +2:36 ringAdd -> @nish.ringAdd
-  callee +3:17 SharedRegion.loadI64 -> @nish.SharedRegion.loadI64
-  callee +3:32 ringAdd -> @nish.ringAdd
-function MpscRing.slotAt(this: MpscRing, pos: i64): i32 -> @nish.MpscRing.slotAt [exported method]
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.ringAdd nish.ringMul nish.ringSub
-  pointer this: size=32 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:11 index: i32 (const)
-  callee +0:42 ringSub -> @nish.ringSub
-  callee +1:12 ringAdd -> @nish.ringAdd
-  callee +1:20 ringAdd -> @nish.ringAdd
-  callee +1:54 ringMul -> @nish.ringMul
-  callee +1:69 ringAdd -> @nish.ringAdd
+  local +2:11 mask: i32 (const)
+  callee +2:23 ringSub -> @nish.ringSub
+  callee +4:19 ringFloor -> @nish.ringFloor
+  callee +4:29 ringAdd -> @nish.ringAdd
+  callee +5:22 ringFloor -> @nish.ringFloor
+  callee +5:32 ringAdd -> @nish.ringAdd
+  callee +5:40 ringAdd -> @nish.ringAdd
+  callee +5:69 ringMul -> @nish.ringMul
+  callee +6:22 ringFloor -> @nish.ringFloor
+  callee +6:32 ringAdd -> @nish.ringAdd
+  callee +7:26 ringFloor -> @nish.ringFloor
+  callee +7:36 ringAdd -> @nish.ringAdd
+  callee +8:19 ringAdd -> @nish.ringAdd
+  callee +9:19 ringAdd -> @nish.ringAdd
+  callee +10:21 SharedRegion.loadI32 -> @nish.SharedRegion.loadI32
+  callee +10:36 ringAdd -> @nish.ringAdd
+  callee +11:17 SharedRegion.loadI64 -> @nish.SharedRegion.loadI64
 function MpscRing.tryPush(this: MpscRing, src: readonly u8[], off: i32, len: i32): boolean -> @nish.MpscRing.tryPush [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.MpscRing.offer
   escaping: len off
   calls: nish.MpscRing.offer nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
-  pointer this: size=32 writesThrough=false captured=false passedTo=nish.MpscRing.offer#0
+  pointer this: size=64 writesThrough=false captured=false passedTo=nish.MpscRing.offer#0
   pointer src: size=0 writesThrough=false captured=false passedTo=nish.MpscRing.offer#1
   stackSites=0 stackLocals=0
   local +0:11 rc: i32 (const)
@@ -1479,81 +1594,82 @@ function MpscRing.offer(this: MpscRing, src: readonly u8[], off: i32, len: i32):
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.SharedRegion.loadI64
   escaping: len off
-  calls: nish.MpscRing.slotAt nish.SharedRegion.compareExchangeI64 nish.SharedRegion.loadI64 nish.SharedRegion.storeI32 nish.SharedRegion.storeI64 nish.SharedRegion.write nish.ringAdd nish.ringPos nish.ringRing
-  pointer this: size=32 writesThrough=false captured=false passedTo=nish.MpscRing.slotAt#0 nish.MpscRing.slotAt#0
+  calls: nish.SharedRegion.compareExchangeI64 nish.SharedRegion.loadI64 nish.SharedRegion.storeI32 nish.SharedRegion.storeI64 nish.SharedRegion.write nish.ringBack nish.ringBackAt nish.ringPos nish.ringRing
+  pointer this: size=64 writesThrough=false captured=false
   pointer src: size=0 writesThrough=false captured=false passedTo=nish.SharedRegion.write#2
   stackSites=0 stackLocals=0
   local +0:11 tailAt: i32 (const)
-  callee +0:25 ringAdd -> @nish.ringAdd
   local +1:9 pos: i64 (let)
   callee +1:20 SharedRegion.loadI64 -> @nish.SharedRegion.loadI64
   local +3:13 seq: i64 (const)
   callee +3:24 SharedRegion.loadI64 -> @nish.SharedRegion.loadI64
-  callee +3:44 MpscRing.slotAt -> @nish.MpscRing.slotAt
-  local +5:15 seen: i64 (const)
-  callee +5:27 SharedRegion.compareExchangeI64 -> @nish.SharedRegion.compareExchangeI64
-  callee +5:71 ringPos -> @nish.ringPos
-  local +16:15 again: i64 (const)
-  callee +16:28 SharedRegion.loadI64 -> @nish.SharedRegion.loadI64
-  local +23:11 slot: i32 (const)
-  callee +23:23 MpscRing.slotAt -> @nish.MpscRing.slotAt
-  callee +24:5 SharedRegion.storeI32 -> @nish.SharedRegion.storeI32
-  callee +24:26 ringAdd -> @nish.ringAdd
-  callee +25:5 SharedRegion.write -> @nish.SharedRegion.write
-  callee +25:23 ringAdd -> @nish.ringAdd
-  callee +27:7 SharedRegion.storeI64 -> @nish.SharedRegion.storeI64
-  callee +27:34 ringPos -> @nish.ringPos
-  callee +28:7 ringRing -> @nish.ringRing
-  callee +30:7 SharedRegion.storeI64 -> @nish.SharedRegion.storeI64
-  callee +30:34 ringPos -> @nish.ringPos
+  callee +4:9 ringBackAt -> @nish.ringBackAt
+  callee +4:36 ringBack -> @nish.ringBack
+  local +8:15 seen: i64 (const)
+  callee +8:27 SharedRegion.compareExchangeI64 -> @nish.SharedRegion.compareExchangeI64
+  callee +8:71 ringPos -> @nish.ringPos
+  local +19:15 again: i64 (const)
+  callee +19:28 SharedRegion.loadI64 -> @nish.SharedRegion.loadI64
+  local +26:11 by: integer<0, 1073741823> (const)
+  callee +26:40 ringBack -> @nish.ringBack
+  local +27:11 slot: i32 (const)
+  callee +27:23 ringBackAt -> @nish.ringBackAt
+  callee +28:5 SharedRegion.storeI32 -> @nish.SharedRegion.storeI32
+  callee +28:26 ringBackAt -> @nish.ringBackAt
+  callee +29:5 SharedRegion.write -> @nish.SharedRegion.write
+  callee +29:23 ringBackAt -> @nish.ringBackAt
+  callee +31:7 SharedRegion.storeI64 -> @nish.SharedRegion.storeI64
+  callee +31:34 ringPos -> @nish.ringPos
+  callee +32:7 ringRing -> @nish.ringRing
+  callee +34:7 SharedRegion.storeI64 -> @nish.SharedRegion.storeI64
+  callee +34:34 ringPos -> @nish.ringPos
 function MpscRing.ready(this: MpscRing, order: i32): boolean -> @nish.MpscRing.ready [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.SharedRegion.loadI64
   escaping: order
-  calls: nish.MpscRing.slotAt nish.SharedRegion.loadI64 nish.ringPos
-  pointer this: size=32 writesThrough=false captured=false passedTo=nish.MpscRing.slotAt#0
+  calls: nish.SharedRegion.loadI64 nish.ringBack nish.ringBackAt nish.ringPos
+  pointer this: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:12 SharedRegion.loadI64 -> @nish.SharedRegion.loadI64
-  callee +0:32 MpscRing.slotAt -> @nish.MpscRing.slotAt
-  callee +0:67 ringPos -> @nish.ringPos
+  callee +0:7 SharedRegion.loadI64 -> @nish.SharedRegion.loadI64
+  callee +0:27 ringBackAt -> @nish.ringBackAt
+  callee +0:54 ringBack -> @nish.ringBack
+  callee +1:7 ringPos -> @nish.ringPos
 function MpscRing.release(this: MpscRing, slot: i32): void -> @nish.MpscRing.release [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: slot
-  calls: nish.SharedRegion.storeI64 nish.ringAdd nish.ringPos
-  pointer this: size=32 writesThrough=true captured=false
+  calls: nish.SharedRegion.storeI64 nish.ringPos
+  pointer this: size=64 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee -1:5 SharedRegion.storeI64 -> @nish.SharedRegion.storeI64
   callee -1:32 ringPos -> @nish.ringPos
   callee +0:17 ringPos -> @nish.ringPos
   callee +1:5 SharedRegion.storeI64 -> @nish.SharedRegion.storeI64
-  callee +1:26 ringAdd -> @nish.ringAdd
-function MpscRing.lengthAt(this: MpscRing, slot: i32): i32 -> @nish.MpscRing.lengthAt [exported method]
+function MpscRing.lengthAt(this: MpscRing, at: i32): i32 -> @nish.MpscRing.lengthAt [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.SharedRegion.loadI32
-  escaping: slot
-  calls: nish.SharedRegion.loadI32 nish.ringAdd
-  pointer this: size=32 writesThrough=false captured=false
+  escaping: at
+  calls: nish.SharedRegion.loadI32
+  pointer this: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 len: i32 (const)
   callee +0:22 SharedRegion.loadI32 -> @nish.SharedRegion.loadI32
-  callee +0:42 ringAdd -> @nish.ringAdd
 function MpscRing.corrupt(this: MpscRing): void -> @nish.MpscRing.corrupt [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.SharedRegion.loadI32
-  calls: nish.MpscRing.slotAt nish.SharedRegion.loadI32 nish.ringAdd nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32 nish_str_from_i64
-  pointer this: size=32 writesThrough=false captured=false passedTo=nish.MpscRing.slotAt#0
+  calls: nish.SharedRegion.loadI32 nish.ringBack nish.ringBackAt nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32 nish_str_from_i64
+  pointer this: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 len: i32 (const)
   callee +0:22 SharedRegion.loadI32 -> @nish.SharedRegion.loadI32
-  callee +0:42 ringAdd -> @nish.ringAdd
-  callee +0:50 MpscRing.slotAt -> @nish.MpscRing.slotAt
+  callee +1:7 ringBackAt -> @nish.ringBackAt
+  callee +1:34 ringBack -> @nish.ringBack
 function MpscRing.tryPop(this: MpscRing, dst: u8[], off: i32): i32 -> @nish.MpscRing.tryPop [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.MpscRing.take
   escaping: off
   calls: nish.MpscRing.corrupt nish.MpscRing.take
-  pointer this: size=32 writesThrough=true captured=false passedTo=nish.MpscRing.take#0 nish.MpscRing.corrupt#0
+  pointer this: size=64 writesThrough=true captured=false passedTo=nish.MpscRing.take#0 nish.MpscRing.corrupt#0
   pointer dst: size=0 writesThrough=true captured=false passedTo=nish.MpscRing.take#1
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
@@ -1563,46 +1679,48 @@ function MpscRing.take(this: MpscRing, dst: u8[], off: i32): i32 -> @nish.MpscRi
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.MpscRing.ready
   escaping: off
-  calls: nish.MpscRing.lengthAt nish.MpscRing.ready nish.MpscRing.release nish.MpscRing.slotAt nish.SharedRegion.read nish.ringAdd nish.ringSub
-  pointer this: size=32 writesThrough=true captured=false passedTo=nish.MpscRing.ready#0 nish.MpscRing.slotAt#0 nish.MpscRing.lengthAt#0 nish.MpscRing.release#0
+  calls: nish.MpscRing.lengthAt nish.MpscRing.ready nish.MpscRing.release nish.SharedRegion.read nish.ringBack nish.ringBackAt
+  pointer this: size=64 writesThrough=true captured=false passedTo=nish.MpscRing.ready#0 nish.MpscRing.lengthAt#0 nish.MpscRing.release#0
   pointer dst: size=0 writesThrough=true captured=false passedTo=nish.SharedRegion.read#2
   stackSites=0 stackLocals=0
   callee +0:10 MpscRing.ready -> @nish.MpscRing.ready
-  local +3:11 slot: i32 (const)
-  callee +3:23 MpscRing.slotAt -> @nish.MpscRing.slotAt
+  local +3:11 by: integer<0, 1073741823> (const)
+  callee +3:40 ringBack -> @nish.ringBack
   local +4:11 len: i32 (const)
   callee +4:22 MpscRing.lengthAt -> @nish.MpscRing.lengthAt
-  callee +8:15 ringSub -> @nish.ringSub
+  callee +4:36 ringBackAt -> @nish.ringBackAt
   callee +11:5 SharedRegion.read -> @nish.SharedRegion.read
-  callee +11:22 ringAdd -> @nish.ringAdd
+  callee +11:22 ringBackAt -> @nish.ringBackAt
   callee +12:5 MpscRing.release -> @nish.MpscRing.release
+  callee +12:18 ringBackAt -> @nish.ringBackAt
 function MpscRing.popBatch(this: MpscRing, dst: u8[], lens: i32[]): i32 -> @nish.MpscRing.popBatch [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: nish.MpscRing.corrupt nish.MpscRing.lengthAt nish.MpscRing.ready nish.MpscRing.release nish.MpscRing.slotAt nish.SharedRegion.read nish.ringAdd nish.ringSub
-  pointer this: size=32 writesThrough=true captured=false passedTo=nish.MpscRing.ready#0 nish.MpscRing.slotAt#0 nish.MpscRing.lengthAt#0 nish.MpscRing.corrupt#0 nish.MpscRing.release#0
+  calls: nish.MpscRing.corrupt nish.MpscRing.lengthAt nish.MpscRing.ready nish.MpscRing.release nish.SharedRegion.read nish.ringAdd nish.ringBack nish.ringBackAt
+  pointer this: size=64 writesThrough=true captured=false passedTo=nish.MpscRing.ready#0 nish.MpscRing.lengthAt#0 nish.MpscRing.corrupt#0 nish.MpscRing.release#0
   pointer dst: size=0 writesThrough=true captured=false passedTo=nish.SharedRegion.read#2
   pointer lens: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -14:9 count: i32 (let)
   local -13:9 used: i32 (let)
   callee -12:42 MpscRing.ready -> @nish.MpscRing.ready
-  local -11:13 slot: i32 (const)
-  callee -11:25 MpscRing.slotAt -> @nish.MpscRing.slotAt
+  local -11:13 by: integer<0, 1073741823> (const)
+  callee -11:42 ringBack -> @nish.ringBack
   local -10:13 len: i32 (const)
   callee -10:24 MpscRing.lengthAt -> @nish.MpscRing.lengthAt
+  callee -10:38 ringBackAt -> @nish.ringBackAt
   callee -8:9 MpscRing.corrupt -> @nish.MpscRing.corrupt
-  callee -6:17 ringSub -> @nish.ringSub
   callee -3:7 SharedRegion.read -> @nish.SharedRegion.read
-  callee -3:24 ringAdd -> @nish.ringAdd
+  callee -3:24 ringBackAt -> @nish.ringBackAt
   callee -2:7 MpscRing.release -> @nish.MpscRing.release
+  callee -2:20 ringBackAt -> @nish.ringBackAt
   callee +3:14 ringAdd -> @nish.ringAdd
 function MpscRing.popWait(this: MpscRing, dst: u8[], off: i32, timeoutMs: i32): i32 -> @nish.MpscRing.popWait [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.MpscRing.takeWait
   escaping: off timeoutMs
   calls: nish.MpscRing.corrupt nish.MpscRing.takeWait
-  pointer this: size=32 writesThrough=true captured=false passedTo=nish.MpscRing.takeWait#0 nish.MpscRing.corrupt#0
+  pointer this: size=64 writesThrough=true captured=false passedTo=nish.MpscRing.takeWait#0 nish.MpscRing.corrupt#0
   pointer dst: size=0 writesThrough=true captured=false passedTo=nish.MpscRing.takeWait#1
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
@@ -1613,7 +1731,7 @@ function MpscRing.takeWait(this: MpscRing, dst: u8[], off: i32, timeoutMs: i32):
   sharedWrite: via nish.ringDeadline
   escaping: off timeoutMs
   calls: nish.MpscRing.ready nish.MpscRing.take nish.SharedRegion.storeI32 nish.ringAdd nish.ringDeadline nish.ringLeftMs nish.ringSleep
-  pointer this: size=32 writesThrough=true captured=false passedTo=nish.MpscRing.take#0 nish.MpscRing.ready#0
+  pointer this: size=64 writesThrough=true captured=false passedTo=nish.MpscRing.take#0 nish.MpscRing.ready#0
   pointer dst: size=0 writesThrough=true captured=false passedTo=nish.MpscRing.take#1
   stackSites=0 stackLocals=0
   local +0:11 deadline: i64 (const)
@@ -1628,7 +1746,7 @@ function MpscRing.takeWait(this: MpscRing, dst: u8[], off: i32, timeoutMs: i32):
   callee +16:12 ringSleep -> @nish.ringSleep
   callee +16:46 MpscRing.ready -> @nish.MpscRing.ready
 function initMpscRing(region: SharedRegion, base: i32, slots: i32, slotBytes: i32, doorbell: boolean): MpscRing -> @nish.initMpscRing [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=64
   sharedWrite: via nish.tryInitMpscRing
   escaping: base doorbell slotBytes slots
   calls: nish.tryInitMpscRing nish_panic
@@ -1698,6 +1816,38 @@ function attachMpscRing(region: SharedRegion, base: i32): Result<MpscRing, strin
   callee +13:16 ringPlaceError -> @nish.ringPlaceError
   callee +15:13 new MpscRing -> @nish.MpscRing.constructor
 module std/sync/shm.ts [package nish]
+import Error from "nish/failure" -> struct Error
+import Failure from "nish/failure" -> generic class Failure
+import FailureField from "nish/failure" -> struct FailureField
+import PublicFailure from "nish/failure" -> struct PublicFailure
+import Error.new from "nish/failure" -> function @nish.newError
+import Error.text from "nish/failure" -> generic function newErrorText
+import Error.enum from "nish/failure" -> generic function newErrorEnum
+import Failure.new from "nish/failure" -> generic function failureNew
+import Failure.wrap from "nish/failure" -> generic function failureWrap
+import Failure.wrapText from "nish/failure" -> generic function failureWrapText
+import Failure.wrapEnum from "nish/failure" -> generic function failureWrapEnum
+import Result.context from "nish/failure" -> generic function resultContext
+import Result.contextText from "nish/failure" -> generic function resultContextText
+import Result.contextEnum from "nish/failure" -> generic function resultContextEnum
+import Result.contextVoid from "nish/failure" -> generic function resultContextVoid
+import Result.contextTextVoid from "nish/failure" -> generic function resultContextTextVoid
+import Result.contextEnumVoid from "nish/failure" -> generic function resultContextEnumVoid
+import Failure.withContext from "nish/failure" -> generic function failureWithContext
+import Failure.withTime from "nish/failure" -> generic function failureWithTime
+import Failure.hasCode from "nish/failure" -> function @nish.failureHasCode
+import Failure.hasCodeText from "nish/failure" -> generic function failureHasCodeText
+import Failure.findCause from "nish/failure" -> generic function failureFindCause
+import Failure.findCauseText from "nish/failure" -> generic function failureFindCauseText
+import Failure.errorChain from "nish/failure" -> function @nish.failureErrorChain
+import Failure.errorChainText from "nish/failure" -> generic function failureErrorChainText
+import Failure.errorChainEnum from "nish/failure" -> generic function failureErrorChainEnum
+import Failure.errorText from "nish/failure" -> function @nish.failureErrorText
+import Failure.errorTextText from "nish/failure" -> generic function failureErrorTextText
+import Failure.errorTextEnum from "nish/failure" -> generic function failureErrorTextEnum
+import Failure.toLogJson from "nish/failure" -> generic function failureToLogJson
+import Failure.toPublic from "nish/failure" -> generic function failureToPublic
+import Failure.toPublicJson from "nish/failure" -> generic function failureToPublicJson
 const RELAXED: i32 = 0 [exported]
 const ACQUIRE: i32 = 2 [exported]
 const RELEASE: i32 = 3 [exported]
@@ -1712,9 +1862,12 @@ const SHM_ACCESS: i32 = 13 [exported]
 const SHM_EXISTS: i32 = 17 [exported]
 const SHM_INVALID: i32 = 22 [exported]
 const SHM_TOO_MANY: i32 = 24 [exported]
-struct ShmError (class) size=16 align=8 exported
-  field code: i32 index=0 offset=0
+struct ShmError (class) size=32 align=8 exported
+  implements Error
+  field name: string index=0 offset=0 readonly initialized
   field message: string index=1 offset=8
+  field cause: Error | null index=2 offset=16 readonly initialized
+  field code: i32 index=3 offset=24
   constructor -> @nish.ShmError.constructor
 struct SharedRegion (class) size=4 align=4 exported
   field handle: i32 index=0 offset=0
@@ -1840,13 +1993,14 @@ function ShmError.constructor(this: ShmError, code: i32): void -> @nish.ShmError
   sharedWrite: via strerror
   escaping: code
   calls: nish_str_concat nish_str_from_i32 nish_str_new strerror
-  pointer this: size=16 writesThrough=true captured=false
+  pointer this: size=32 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:11 text: string | null (const)
   callee +0:67 strerror -> @strerror
 function shmErrno(rc: i32): i32 -> @nish.shmErrno
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
+  local +0:9 m: i32 (const)
 function shmDone(rc: i32): Result<void, ShmError> -> @nish.shmDone
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: via nish.ShmError.constructor
@@ -1863,12 +2017,12 @@ function shmNameOk(name: string): boolean -> @nish.shmNameOk
   local +5:11 c: i32 (const)
   local +6:11 ok: boolean (const)
 function createRegion(name: string, bytes: i32): Result<SharedRegion, ShmError> -> @nish.createRegion [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.ShmError.constructor
   escaping: bytes name
-  calls: nish.SharedRegion.constructor nish.ShmError.constructor nish.shmErrno nish.shmNameOk nish_alloc_struct nish_panic nish_str_index_of nishshm_create
+  calls: nish.SharedRegion.constructor nish.ShmError.constructor nish.shmErrno nish.shmNameOk nish_alloc_struct nish_str_index_of nish_str_index_of_from nishshm_create
   stackSites=0 stackLocals=0
-  callee +0:8 shmNameOk -> @nish.shmNameOk
+  callee +0:39 shmNameOk -> @nish.shmNameOk
   callee +1:16 new ShmError -> @nish.ShmError.constructor
   local +3:9 h: i32 (const)
   callee +3:18 nishshm_create -> @nishshm_create
@@ -1876,12 +2030,12 @@ function createRegion(name: string, bytes: i32): Result<SharedRegion, ShmError> 
   callee +5:29 shmErrno -> @nish.shmErrno
   callee +7:13 new SharedRegion -> @nish.SharedRegion.constructor
 function openRegion(name: string): Result<SharedRegion, ShmError> -> @nish.openRegion [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.ShmError.constructor
   escaping: name
-  calls: nish.SharedRegion.constructor nish.ShmError.constructor nish.shmErrno nish.shmNameOk nish_alloc_struct nish_panic nish_str_index_of nishshm_open
+  calls: nish.SharedRegion.constructor nish.ShmError.constructor nish.shmErrno nish.shmNameOk nish_alloc_struct nish_str_index_of nish_str_index_of_from nishshm_open
   stackSites=0 stackLocals=0
-  callee +0:8 shmNameOk -> @nish.shmNameOk
+  callee +0:39 shmNameOk -> @nish.shmNameOk
   callee +1:16 new ShmError -> @nish.ShmError.constructor
   local +3:9 h: i32 (const)
   callee +3:18 nishshm_open -> @nishshm_open
@@ -1889,12 +2043,12 @@ function openRegion(name: string): Result<SharedRegion, ShmError> -> @nish.openR
   callee +5:29 shmErrno -> @nish.shmErrno
   callee +7:13 new SharedRegion -> @nish.SharedRegion.constructor
 function unlinkRegion(name: string): Result<void, ShmError> -> @nish.unlinkRegion [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: via nish.ShmError.constructor
   escaping: name
-  calls: nish.ShmError.constructor nish.shmDone nish.shmNameOk nish_alloc_struct nish_panic nish_str_index_of nishshm_unlink
+  calls: nish.ShmError.constructor nish.shmDone nish.shmNameOk nish_alloc_struct nish_str_index_of nish_str_index_of_from nishshm_unlink
   stackSites=0 stackLocals=0
-  callee +0:8 shmNameOk -> @nish.shmNameOk
+  callee +0:39 shmNameOk -> @nish.shmNameOk
   callee +1:16 new ShmError -> @nish.ShmError.constructor
   callee +3:10 shmDone -> @nish.shmDone
   callee +3:18 nishshm_unlink -> @nishshm_unlink
@@ -2056,6 +2210,253 @@ function SharedRegion.close(this: SharedRegion): Result<void, ShmError> -> @nish
   stackSites=0 stackLocals=0
   callee +0:12 shmDone -> @nish.shmDone
   callee +0:20 nishshm_close -> @nishshm_close
+module std/failure.ts [package nish]
+const CHAIN_LIMIT: i32 = 64
+const TRUNCATED: string = "(cause chain truncated)"
+const INTERNAL_CODE: string = "INTERNAL"
+const INTERNAL_MESSAGE: string = "An unexpected error occurred"
+const LAST_TIME: f64 = 253402300799999
+struct Error (interface) size=24 align=8 exported
+  field name: string index=0 offset=0 readonly
+  field message: string index=1 offset=8 readonly
+  field cause: Error | null index=2 offset=16 readonly
+struct FailureField (class) size=16 align=8 exported
+  field key: string index=0 offset=0 readonly
+  field value: string index=1 offset=8 readonly
+  constructor -> @nish.FailureField.constructor
+struct PublicFailure (class) size=16 align=8 exported
+  field code: string index=0 offset=0 readonly
+  field message: string index=1 offset=8 readonly
+  constructor -> @nish.PublicFailure.constructor
+struct PlainError (class) size=24 align=8
+  implements Error
+  field name: string index=0 offset=0 readonly initialized
+  field message: string index=1 offset=8 readonly
+  field cause: Error | null index=2 offset=16 readonly
+  constructor -> @nish.PlainError.constructor
+struct Failure<string> (class) size=80 align=8 exported
+  implements Error
+  field name: string index=0 offset=0 readonly initialized
+  field message: string index=1 offset=8 readonly
+  field cause: Error | null index=2 offset=16 readonly
+  field codeText: string index=3 offset=24 readonly
+  field codeType: string index=4 offset=32 readonly
+  field location: string index=5 offset=40 readonly
+  field context: readonly FailureField[] index=6 offset=48 readonly
+  field time: f64 index=7 offset=56 readonly
+  field public: boolean index=8 offset=64 readonly
+  field timed: boolean index=9 offset=65 readonly
+  field code: string index=10 offset=72 readonly
+  constructor -> @nish.Failure$str.constructor
+function FailureField.constructor(this: FailureField, key: string, value: string): void -> @nish.FailureField.constructor [exported constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: key value
+  pointer this: size=16 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function Failure<string>.constructor(this: Failure<string>, code: string, message: string, cause: Error | null, shown: boolean, location: string, context: readonly FailureField[], timed: boolean, time: f64): void -> @nish.Failure$str.constructor [exported constructor instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: cause code context location message shown time timed
+  calls: nish.failureCodeText$str nish.failureCodeType$str
+  pointer this: size=80 writesThrough=true captured=false
+  pointer cause: size=24 writesThrough=true captured=true
+  pointer context: size=0 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  callee +0:21 failureCodeText<string> -> @nish.failureCodeText$str
+  callee +1:21 failureCodeType<string> -> @nish.failureCodeType$str
+function failureLink(_link: Error): Failure<string> | null -> @nish.failureLink
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer _link: size=24 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function PublicFailure.constructor(this: PublicFailure, code: string, message: string): void -> @nish.PublicFailure.constructor [exported constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: code message
+  pointer this: size=16 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function visited(seen: readonly Error[], link: Error): boolean -> @nish.visited
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer seen: size=0 writesThrough=false captured=false
+  pointer link: size=24 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:14 at: Error (const)
+function PlainError.constructor(this: PlainError, message: string, cause: Error | null): void -> @nish.PlainError.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: cause message
+  pointer this: size=24 writesThrough=true captured=false
+  pointer cause: size=24 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+function newError(message: string, cause: Error | null): Error -> @nish.newError [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
+  escaping: message
+  calls: nish.PlainError.constructor nish_alloc_struct
+  pointer cause: size=24 writesThrough=true captured=true passedTo=nish.PlainError.constructor#2
+  stackSites=0 stackLocals=0
+  callee +0:74 new PlainError -> @nish.PlainError.constructor
+function textError(text: string): Error -> @nish.textError
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
+  escaping: text
+  calls: nish.PlainError.constructor nish_alloc_struct
+  stackSites=0 stackLocals=0
+  callee +0:44 new PlainError -> @nish.PlainError.constructor
+function failureHasCode(head: Error, code: string): boolean -> @nish.failureHasCode [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  escaping: head
+  calls: nish.failureLink nish.visited nish_arena_mark nish_arena_release nish_array_grow nish_str_eq
+  pointer head: size=24 writesThrough=true captured=true
+  stackSites=1 stackLocals=1
+  local +0:9 seen: Error[] (const)
+  local +1:7 link: Error | null (let)
+  callee +3:9 visited -> @nish.visited
+  local +6:11 failure: Failure<string> | null (const)
+  callee +6:21 failureLink -> @nish.failureLink
+function hexDigit(nibble: i32): i32 -> @nish.hexDigit
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:9 digit: i32 (const)
+function escapeControls(text: string): string -> @nish.escapeControls
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: text
+  calls: nish.hexDigit nish_alloc_struct nish_array_grow nish_str_concat nish_str_new
+  stackSites=1 stackLocals=1
+  local +0:9 n: i32 (const)
+  local +1:9 parts: string[] (const)
+  local +3:7 run: i32 (let)
+  local +4:12 i: i32 (let)
+  local +5:11 code: i32 (const)
+  local +12:11 high: string (const)
+  callee +12:46 hexDigit -> @nish.hexDigit
+  local +13:11 low: string (const)
+  callee +13:45 hexDigit -> @nish.hexDigit
+function jsonLetter(code: i32): i32 -> @nish.jsonLetter
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: code
+  stackSites=0 stackLocals=0
+function jsonQuote(text: string): string -> @nish.jsonQuote
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.hexDigit nish.jsonLetter nish_alloc_struct nish_array_grow nish_str_concat nish_str_new
+  stackSites=1 stackLocals=1
+  local +0:9 n: i32 (const)
+  local +1:9 parts: string[] (const)
+  local +2:7 run: i32 (let)
+  local +3:12 i: i32 (let)
+  local +4:11 code: i32 (const)
+  local +11:11 letter: i32 (const)
+  callee +11:25 jsonLetter -> @nish.jsonLetter
+  local +15:13 high: string (const)
+  callee +15:48 hexDigit -> @nish.hexDigit
+  local +16:13 low: string (const)
+  callee +16:47 hexDigit -> @nish.hexDigit
+function padded(value: f64, width: i32): string -> @nish.padded
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.fptosi.sat.i32.f64 nish_str_from_i32 nish_str_new
+  stackSites=0 stackLocals=0
+  local +0:7 lead: f64 (let)
+  local +6:9 text: string (const)
+function isoTime(time: f64): string -> @nish.isoTime
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.padded nish_floor nish_str_concat
+  stackSites=0 stackLocals=0
+  local +0:7 t: f64 (let)
+  local +4:9 days: f64 (const)
+  local +5:9 inDay: f64 (const)
+  local +7:9 z: f64 (const)
+  local +8:9 era: f64 (const)
+  local +9:9 dayOfEra: f64 (const)
+  local +10:9 yearOfEra: f64 (const)
+  local +14:9 dayOfYear: f64 (const)
+  local +17:9 marchMonth: f64 (const)
+  local +18:9 day: f64 (const)
+  local +19:9 month: f64 (const)
+  local +20:9 year: f64 (const)
+  local +21:9 hour: f64 (const)
+  local +22:9 minute: f64 (const)
+  local +23:9 second: f64 (const)
+  local +24:9 milli: f64 (const)
+  callee +25:13 padded -> @nish.padded
+  callee +25:32 padded -> @nish.padded
+  callee +25:52 padded -> @nish.padded
+  callee +25:70 padded -> @nish.padded
+  callee +25:89 padded -> @nish.padded
+  callee +25:110 padded -> @nish.padded
+  callee +25:131 padded -> @nish.padded
+function renderLink(link: Error): string -> @nish.renderLink
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.escapeControls nish.failureLink nish_str_concat
+  pointer link: size=24 writesThrough=false captured=false passedTo=nish.failureLink#0
+  stackSites=0 stackLocals=0
+  local +0:9 failure: Failure<string> | null (const)
+  callee +0:19 failureLink -> @nish.failureLink
+  callee +2:15 escapeControls -> @nish.escapeControls
+  callee +2:52 escapeControls -> @nish.escapeControls
+  callee +2:88 escapeControls -> @nish.escapeControls
+  callee +4:13 escapeControls -> @nish.escapeControls
+  callee +4:43 escapeControls -> @nish.escapeControls
+function renderChain(head: Error, lines: string[]): void -> @nish.renderChain
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: head
+  calls: nish.renderLink nish.visited nish_array_grow
+  pointer head: size=24 writesThrough=true captured=true
+  pointer lines: size=0 writesThrough=true captured=false
+  stackSites=1 stackLocals=1
+  local -4:9 seen: Error[] (const)
+  local -3:7 link: Error | null (let)
+  callee -1:39 visited -> @nish.visited
+  callee +3:16 renderLink -> @nish.renderLink
+function failureErrorChain(head: Error): string[] -> @nish.failureErrorChain [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.renderChain
+  calls: nish.renderChain
+  pointer head: size=24 writesThrough=true captured=true passedTo=nish.renderChain#0
+  stackSites=0 stackLocals=0
+  local +0:9 lines: string[] (const)
+  callee +1:3 renderChain -> @nish.renderChain
+function failureErrorText(head: Error): string -> @nish.failureErrorText [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.renderChain
+  calls: nish.renderChain nish_alloc_struct nish_array_grow nish_str_concat nish_str_eq
+  pointer head: size=24 writesThrough=true captured=true passedTo=nish.renderChain#0
+  stackSites=2 stackLocals=2
+  local +0:9 lines: string[] (const)
+  callee +1:3 renderChain -> @nish.renderChain
+  local +2:9 parts: string[] (const)
+  local +3:7 first: boolean (let)
+  local +4:14 line: string (const)
+function contextJson(context: readonly FailureField[]): string -> @nish.contextJson
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.jsonQuote nish_alloc_struct nish_array_grow nish_str_eq
+  pointer context: size=0 writesThrough=false captured=false
+  stackSites=1 stackLocals=1
+  local +0:9 parts: string[] (const)
+  local +1:12 i: i32 (let)
+  local +2:11 field: FailureField (const)
+  local +3:9 known: boolean (let)
+  local +4:14 j: i32 (let)
+  local +13:9 seen: boolean (let)
+  local +14:9 many: boolean (let)
+  local +15:16 other: FailureField (const)
+  callee +24:16 jsonQuote -> @nish.jsonQuote
+  local +26:9 first: boolean (let)
+  local +27:16 other: FailureField (const)
+  callee +30:20 jsonQuote -> @nish.jsonQuote
+function failureMembers(failure: Failure<string>): string -> @nish.failureMembers
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.contextJson nish.isoTime nish.jsonQuote nish_str_concat
+  pointer failure: size=80 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 time: string (const)
+  callee +0:43 jsonQuote -> @nish.jsonQuote
+  callee +0:53 isoTime -> @nish.isoTime
+  callee +1:20 jsonQuote -> @nish.jsonQuote
+  callee +1:54 jsonQuote -> @nish.jsonQuote
+  callee +1:95 jsonQuote -> @nish.jsonQuote
+  callee +1:182 jsonQuote -> @nish.jsonQuote
+  callee +1:230 contextJson -> @nish.contextJson
+function failureCodeText<string>(_code: string): string -> @nish.failureCodeText$str [instance]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function failureCodeType<string>(_code: string): string -> @nish.failureCodeType$str [instance]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
 import tryGetI32LE from "nish/bytes" -> function @nish.tryGetI32LE
 import tryGetI64LE from "nish/bytes" -> function @nish.tryGetI64LE
 import trySetI32LE from "nish/bytes" -> function @nish.trySetI32LE
@@ -2093,22 +2494,24 @@ const ANSWER_BYTES: i32 = 12
 const ANSWER_SLOTS: i32 = 32
 const ANSWER_SLOT: i32 = 16
 const WAIT_MS: i32 = 1000
-function answersAt(worker: i32): i32 -> @answersAt
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.mpscRingBytes
+function answersAt(worker: i32): Result<i32, string> -> @answersAt
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
+  calls: nish.mpscRingBytes nish_alloc_struct nish_str_concat nish_str_from_i32
   stackSites=0 stackLocals=0
-  callee +0:13 mpscRingBytes -> @nish.mpscRingBytes
-  callee +1:35 mpscRingBytes -> @nish.mpscRingBytes
-function regionBytes(): i32 -> @regionBytes
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  local +0:9 jobs: i32 (const)
+  callee +0:21 mpscRingBytes -> @nish.mpscRingBytes
+  local +1:9 each: i32 (const)
+  callee +1:21 mpscRingBytes -> @nish.mpscRingBytes
+function regionBytes(): Result<i32, string> -> @regionBytes
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   calls: answersAt
   stackSites=0 stackLocals=0
-  callee +0:32 answersAt -> @answersAt
+  callee +0:48 answersAt -> @answersAt
 function takeRecord(ring: MpscRing, buf: u8[]): i32 -> @takeRecord
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.MpscRing.takeWait
   calls: nish.MpscRing.take nish.MpscRing.takeWait
-  pointer ring: size=32 writesThrough=true captured=false passedTo=nish.MpscRing.takeWait#0 nish.MpscRing.take#0
+  pointer ring: size=64 writesThrough=true captured=false passedTo=nish.MpscRing.takeWait#0 nish.MpscRing.take#0
   pointer buf: size=0 writesThrough=true captured=false passedTo=nish.MpscRing.takeWait#1 nish.MpscRing.take#1
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
@@ -2124,33 +2527,34 @@ function owner(region: SharedRegion): i32 -> @owner
   callee +0:16 attachMpscRing -> @nish.attachMpscRing
   local +5:9 answers: MpscRing[] (const)
   local +6:12 c: i32 (let)
-  local +7:11 ring: Result<MpscRing, string> (const)
-  callee +7:18 attachMpscRing -> @nish.attachMpscRing
-  callee +7:41 answersAt -> @answersAt
-  local +15:9 counters: u64[] (const)
-  local +16:9 job: u8[] (const)
-  local +17:9 answer: u8[] (const)
-  local +18:7 done: i32 (let)
-  local +19:7 answered: u64 (let)
-  callee +22:28 takeRecord -> @takeRecord
-  local +25:11 clientAt: Result<i32, string> (const)
-  callee +25:22 tryGetI32LE -> @nish.tryGetI32LE
-  local +26:11 counterAt: Result<i32, string> (const)
-  callee +26:23 tryGetI32LE -> @nish.tryGetI32LE
-  local +27:11 tagAt: Result<i32, string> (const)
-  callee +27:19 tryGetI32LE -> @nish.tryGetI32LE
-  local +28:11 addAt: Result<i32, string> (const)
-  callee +28:19 tryGetI32LE -> @nish.tryGetI32LE
-  local +32:11 client: i32 (const)
-  local +33:11 counter: i32 (const)
-  local +41:11 slot: i32 (const)
-  callee +46:10 trySetI32LE -> @nish.trySetI32LE
-  callee +46:50 trySetI64LE -> @nish.trySetI64LE
-  callee +50:5 MpscRing.offer -> @nish.MpscRing.offer
-  local +53:7 total: u64 (let)
-  local +54:14 v: u64 (const)
-  callee +57:3 SharedRegion.storeI64 -> @nish.SharedRegion.storeI64
-  callee +58:3 SharedRegion.storeI64 -> @nish.SharedRegion.storeI64
+  local +7:11 at: Result<i32, string> (const)
+  callee +7:16 answersAt -> @answersAt
+  local +12:11 ring: Result<MpscRing, string> (const)
+  callee +12:18 attachMpscRing -> @nish.attachMpscRing
+  local +20:9 counters: u64[] (const)
+  local +21:9 job: u8[] (const)
+  local +22:9 answer: u8[] (const)
+  local +23:7 done: i32 (let)
+  local +24:7 answered: u64 (let)
+  callee +27:28 takeRecord -> @takeRecord
+  local +30:11 clientAt: Result<i32, string> (const)
+  callee +30:22 tryGetI32LE -> @nish.tryGetI32LE
+  local +31:11 counterAt: Result<i32, string> (const)
+  callee +31:23 tryGetI32LE -> @nish.tryGetI32LE
+  local +32:11 tagAt: Result<i32, string> (const)
+  callee +32:19 tryGetI32LE -> @nish.tryGetI32LE
+  local +33:11 addAt: Result<i32, string> (const)
+  callee +33:19 tryGetI32LE -> @nish.tryGetI32LE
+  local +37:11 client: i32 (const)
+  local +38:11 counter: i32 (const)
+  local +46:11 slot: i32 (const)
+  callee +51:10 trySetI32LE -> @nish.trySetI32LE
+  callee +51:50 trySetI64LE -> @nish.trySetI64LE
+  callee +55:5 MpscRing.offer -> @nish.MpscRing.offer
+  local +58:7 total: u64 (let)
+  local +59:14 v: u64 (const)
+  callee +62:3 SharedRegion.storeI64 -> @nish.SharedRegion.storeI64
+  callee +63:3 SharedRegion.storeI64 -> @nish.SharedRegion.storeI64
 function client(region: SharedRegion, me: i32): i32 -> @client
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.attachMpscRing
@@ -2160,30 +2564,34 @@ function client(region: SharedRegion, me: i32): i32 -> @client
   stackSites=0 stackLocals=0
   local +0:9 jobs: Result<MpscRing, string> (const)
   callee +0:16 attachMpscRing -> @nish.attachMpscRing
-  local +5:9 answers: Result<MpscRing, string> (const)
-  callee +5:19 attachMpscRing -> @nish.attachMpscRing
-  callee +5:42 answersAt -> @answersAt
-  local +10:9 job: u8[] (const)
-  local +11:9 answer: u8[] (const)
-  callee +14:3 trySetI32LE -> @nish.trySetI32LE
-  local +15:7 sent: u32 (let)
-  local +16:7 got: u32 (let)
-  local +17:7 wrong: u32 (let)
-  local +18:7 since: u64 (let)
-  callee +21:7 trySetI32LE -> @nish.trySetI32LE
-  callee +22:7 trySetI32LE -> @nish.trySetI32LE
-  callee +23:7 trySetI32LE -> @nish.trySetI32LE
-  callee +24:11 MpscRing.offer -> @nish.MpscRing.offer
-  local +36:11 took: i32 (const)
-  callee +36:23 takeRecord -> @takeRecord
-  local +43:11 tag: Result<i32, string> (const)
-  callee +43:17 tryGetI32LE -> @nish.tryGetI32LE
-  local +44:11 value: Result<i64, string> (const)
-  callee +44:19 tryGetI64LE -> @nish.tryGetI64LE
-  callee +49:3 trySetI32LE -> @nish.trySetI32LE
-  local +50:12 k: i32 (let)
-  callee +50:39 MpscRing.offer -> @nish.MpscRing.offer
-  callee +53:3 SharedRegion.addI32 -> @nish.SharedRegion.addI32
+  local +5:9 at: Result<i32, string> (const)
+  callee +5:14 answersAt -> @answersAt
+  local +10:9 answers: Result<MpscRing, string> (const)
+  callee +10:19 attachMpscRing -> @nish.attachMpscRing
+  local +15:9 job: u8[] (const)
+  local +16:9 answer: u8[] (const)
+  callee +19:3 trySetI32LE -> @nish.trySetI32LE
+  local +20:7 sent: u32 (let)
+  local +21:7 got: u32 (let)
+  local +22:7 wrong: u32 (let)
+  local +23:7 since: u64 (let)
+  callee +26:7 trySetI32LE -> @nish.trySetI32LE
+  callee +27:7 trySetI32LE -> @nish.trySetI32LE
+  callee +28:7 trySetI32LE -> @nish.trySetI32LE
+  callee +29:11 MpscRing.offer -> @nish.MpscRing.offer
+  local +41:11 took: i32 (const)
+  callee +41:23 takeRecord -> @takeRecord
+  local +48:11 tag: Result<i32, string> (const)
+  callee +48:17 tryGetI32LE -> @nish.tryGetI32LE
+  local +49:11 value: Result<i64, string> (const)
+  callee +49:19 tryGetI64LE -> @nish.tryGetI64LE
+  callee +54:3 trySetI32LE -> @nish.trySetI32LE
+  local +55:12 k: i32 (let)
+  callee +55:39 MpscRing.offer -> @nish.MpscRing.offer
+  local +61:9 bad: i32 (const)
+  local +62:9 answered: i32 (const)
+  local +63:7 failures: i32 (let)
+  callee +67:3 SharedRegion.addI32 -> @nish.SharedRegion.addI32
 function supervise(name: string): i32 -> @supervise
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.unlinkRegion
@@ -2192,29 +2600,31 @@ function supervise(name: string): i32 -> @supervise
   stackSites=0 stackLocals=0
   local +0:9 stale: Result<void, ShmError> (const)
   callee +0:17 unlinkRegion -> @nish.unlinkRegion
-  local +4:9 created: Result<SharedRegion, ShmError> (const)
-  callee +4:19 createRegion -> @nish.createRegion
-  callee +4:38 regionBytes -> @regionBytes
-  local +9:9 region: SharedRegion (const)
-  local +10:9 made: Result<MpscRing, string> (const)
-  callee +10:16 tryInitMpscRing -> @nish.tryInitMpscRing
-  local +15:12 c: i32 (let)
-  local +16:11 ring: Result<MpscRing, string> (const)
-  callee +16:18 tryInitMpscRing -> @nish.tryInitMpscRing
-  callee +16:42 answersAt -> @answersAt
-  local +22:9 config: PreforkConfig (const)
-  local +25:9 ran: Result<i32, string> (const)
-  callee +25:15 tryPreforkWith -> @nish.tryPreforkWith
-  local +30:9 ended: i32 (const)
-  local +31:9 unlinked: Result<void, ShmError> (const)
-  callee +31:20 unlinkRegion -> @nish.unlinkRegion
-  local +36:9 failures: i32 (const)
-  callee +36:25 SharedRegion.loadI32 -> @nish.SharedRegion.loadI32
-  local +37:9 answered: i64 (const)
-  callee +37:25 SharedRegion.loadI64 -> @nish.SharedRegion.loadI64
-  local +38:9 total: i64 (const)
-  callee +38:22 SharedRegion.loadI64 -> @nish.SharedRegion.loadI64
-  local +41:9 want: i64 (const)
+  local +4:9 bytes: Result<i32, string> (const)
+  callee +4:17 regionBytes -> @regionBytes
+  local +9:9 created: Result<SharedRegion, ShmError> (const)
+  callee +9:19 createRegion -> @nish.createRegion
+  local +14:9 region: SharedRegion (const)
+  local +15:9 made: Result<MpscRing, string> (const)
+  callee +15:16 tryInitMpscRing -> @nish.tryInitMpscRing
+  local +20:12 c: i32 (let)
+  local +21:11 at: Result<i32, string> (const)
+  callee +21:16 answersAt -> @answersAt
+  local +26:11 ring: Result<MpscRing, string> (const)
+  callee +26:18 tryInitMpscRing -> @nish.tryInitMpscRing
+  local +32:9 config: PreforkConfig (const)
+  local +35:9 ran: Result<i32, string> (const)
+  callee +35:15 tryPreforkWith -> @nish.tryPreforkWith
+  local +40:9 ended: i32 (const)
+  local +41:9 unlinked: Result<void, ShmError> (const)
+  callee +41:20 unlinkRegion -> @nish.unlinkRegion
+  local +46:9 failures: i32 (const)
+  callee +46:25 SharedRegion.loadI32 -> @nish.SharedRegion.loadI32
+  local +47:9 answered: i64 (const)
+  callee +47:25 SharedRegion.loadI64 -> @nish.SharedRegion.loadI64
+  local +48:9 total: i64 (const)
+  callee +48:22 SharedRegion.loadI64 -> @nish.SharedRegion.loadI64
+  local +51:9 want: i64 (const)
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via supervise

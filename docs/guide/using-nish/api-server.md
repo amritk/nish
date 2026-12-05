@@ -9,27 +9,30 @@ answers it. Keep-alive, pipelining, chunked bodies, `HEAD`, timeouts and the
 body cap are taken care of.
 
 You do not register a callback per route. Your program *pulls*: `wait` runs
-one turn of the loop, `ready` and `take` give out the requests it made whole,
-and you dispatch on `req.route` — the number `Router.add` answered, or a
+one turn of the loop, `next` hands out the requests it made whole until it
+answers `null`, and you dispatch on `req.route` — the number `Router.add` answered, or a
 negative `ROUTER_*` code — with a `switch`. An `async` program that would rather hand each request to a function
 of its own, in a task that may await, uses [an async server](async-server.md).
 
 ## A first server
 
-The examples on this page build with
-[`--allow-panics`](cli.md#asking-what-a-program-can-do): they answer through
-the handler's panicking calls (`send`, `sendJson`, `problem`, ...), which
-panic on a bug in your program by design, and `nish/net/router` and the
-HTTP/1.1 server under the handler keep panic sites no proof removes yet. A
-program held to no panics answers through the `try` calls below instead;
-the router and the server under it still need `--allow-panics` until they are
-made panic-free.
+The examples on this page answer through the handler's `try` calls
+(`trySend`, `trySendJson`, `tryProblem`, ...), which give `Err` for a bug in
+your program where their twins (`send`, `sendJson`, `problem`, ...) answer
+`HANDLER_REFUSED`. They build the table with `routerChecked(limits)`, which gives `Err` for a
+limit outside its range where `new Router` panics, and open the handler with
+`openHttpHandler`, which does the same for `new HttpHandler`. A program that
+matches by hand calls `router.tryMatch`, which answers `ROUTER_NOT_FOUND` for
+a range outside its buffer where `match` panics; `paramCount` takes the
+`RouteHandle` that `addRoute` answers, so a bare index is a type error, and
+answers -1 for another router's handle or one past the table, where
+`tryParamCount` takes an index and answers -1 for one the table does not hold.
+Both examples build with no panic site.
 
-<!-- allow-panics: answers through `std/net/handler.ts`'s panicking calls, and `std/net/router.ts` and `std/net/http1-server.ts` keep panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
-import { HandlerLimits, HttpHandler } from "nish/net/handler";
-import { Router, RouterLimits } from "nish/net/router";
+import { HandlerLimits, openHttpHandler } from "nish/net/handler";
+import { RouterLimits, routerChecked } from "nish/net/router";
 import { tcpListen } from "nish:net";
 
 // The routes, in the order they are added: `add` answers 0, 1.
@@ -44,8 +47,20 @@ const bytesOf = (text: string): u8[] => {
   return out;
 };
 
+// An answer the handler refuses is a bug in this program: say which.
+const sent = (answered: Result<i32, string>): void => {
+  if (answered.isErr()) {
+    console.error(answered.error);
+  }
+};
+
 export const main = (): i32 => {
-  const router = new Router(new RouterLimits());
+  const table = routerChecked(new RouterLimits());
+  if (table.isErr()) {
+    console.error(table.error);
+    return 1;
+  }
+  const router = table.value;
   router.add("GET", "/");
   router.add("GET", "/users/:id");
   const listener: i32 = tcpListen("127.0.0.1", 8080, 1024);
@@ -53,33 +68,38 @@ export const main = (): i32 => {
     console.error(`cannot listen: ${listener}`);
     return 1;
   }
-  const h = new HttpHandler(new HandlerLimits(), listener, router);
+  const opened = openHttpHandler(new HandlerLimits(), listener, router);
+  if (opened.isErr()) {
+    console.error(opened.error);
+    return 1;
+  }
+  const h = opened.value;
   const text = bytesOf("text/plain");
   const hello = bytesOf("hello\n");
   while (true) {
     h.wait(1000);
-    while (h.ready()) {
-      const req = h.take();
+    for (let req = h.next(); req !== null; req = h.next()) {
       switch (req.route) {
         case HELLO:
-          h.send(req, 200, text, hello, 0, toI32(hello.length));
+          sent(h.trySend(req, 200, text, hello, 0, toI32(hello.length)));
           break;
         case USER: {
-          const id: i32 = req.paramDecimal(0);
-          if (id < 0) {
-            h.problem(req, 400, "Bad Request", "the id is a number");
+          // `/users/:id` has parameter 0; one that is not a number is -1.
+          const id = req.tryParamDecimal(0);
+          if (id.isErr() || id.value < 0) {
+            sent(h.tryProblem(req, 400, "Bad Request", "the id is a number"));
             break;
           }
           const w = h.json();
           w.beginObject();
           w.key("id");
-          w.i32(id);
+          w.i32(id.value);
           w.endObject();
-          h.sendJson(req, 200);
+          sent(h.trySendJson(req, 200));
           break;
         }
         default:
-          h.refuse(req); // 404, or 405 with its Allow
+          sent(h.tryRefuse(req)); // 404, or 405 with its Allow
       }
     }
   }
@@ -100,9 +120,9 @@ stays valid until you answer it. Nothing is copied unless you ask.
 | You want | Call |
 | --- | --- |
 | the method or path, compared | `req.methodIs("POST")`, `req.pathIs("/health")` |
-| route parameter `k` | `req.paramStart(k)`, `req.paramEnd(k)` into `req.head`; `req.paramIs(k, "me")`; `req.param(k, out)` percent-decodes into `out`; `req.paramDecimal(k)` is the number, or -1 |
+| route parameter `k` | `req.tryParamStart(k)`, `req.tryParamEnd(k)` into `req.head`, `Err` when the route has no parameter `k`; `req.paramIs(k, "me")`; `req.param(k, out)` percent-decodes into `out`, or answers `HANDLER_ABSENT`; `req.paramDecimal(k)` is the number, or -1; `req.tryParamDecimal(k)` tells a missing parameter apart |
 | a query value | `req.query("name", out)` form-decodes into `out`; `req.hasQuery("name")`; `req.queryIndex("name")` sets `req.queryValueStart` and `req.queryValueEnd` |
-| a field | `req.header("content-type")` answers its index, or `HANDLER_ABSENT`; `req.valueStart(i)`, `req.valueEnd(i)`; `req.headerIs("accept", "application/json")` |
+| a field | `req.header("content-type")` answers its index, or `HANDLER_ABSENT`; `req.tryValueStart(i)`, `req.tryValueEnd(i)`, `Err` for an index `header` did not answer; `req.headerIs("accept", "application/json")` |
 
 A decoded parameter or query value can hold any byte, `/`, `..` and NUL
 among them; check it before you use it as a file name.
@@ -128,16 +148,21 @@ Every request you take is answered exactly once:
 The handler writes `Content-Length`, `Transfer-Encoding`, `Connection` and
 `Date` itself; naming one of the first four yourself, a status outside 200 to
 599, more or less body than the length said, or `sendJson` with no `json()`
-before it, panics, as a bug in your program.
+before it, is a bug in your program: the answer sends nothing more and
+returns `HANDLER_REFUSED` (-24), `h.whyRefused()` says which bug it was, and
+a write past a head already sent closes the connection.
 
 Each answer has a twin that returns that bug as a `Result` instead:
 `trySend`, `trySendFields`, `tryEmpty`, `trySendJson`, `tryProblem`,
 `tryRefuse`, `tryStart`, `tryWrite` and `tryEnd` give `Err` with the message
-the panic would carry, and `Ok` with what the answer returns. A program held
+`whyRefused()` would give, and `Ok` with what the answer returns. A program held
 to no panics answers through them, opens its handler with
 `openHttpHandler(limits, listener, router)`, which gives `Err` for limits it
 cannot use or a failed `pollCreate`, watches with `h.tryWatch(fd, id)`, and
-takes requests with `h.next()`, which is `null` when none is ready.
+takes requests with `h.next()`, which is `null` when none is ready. A handler
+made with `new HttpHandler` from a loop whose `pollCreate` failed does not
+panic: it watches nothing, and each `h.wait` returns `HANDLER_NO_LOOP` at once
+instead of a count, so stop the loop that calls it.
 
 **A request may be answered later**, after a database answers, say: keep it
 and answer it in a later turn. If its client has gone in the meantime, the
@@ -149,9 +174,9 @@ handler's pool, so do not keep it after answering.
 
 Some work belongs to many routes: checking a token, tagging every answer with
 a request id. A *step* does it once. `router.step()` names one and answers
-its id, 0 for the first; `router.use(route, step)` binds it to a route, or to
-`ROUTER_NOT_FOUND` or `ROUTER_METHOD_NOT_ALLOWED` for the requests no route
-answers. A table names at most `ROUTER_MAX_STEPS` (31); past that `step`
+its id, 0 for the first; `router.use(route, step)` binds it to a route, named
+by the handle `router.addRoute` answered, or to `router.notFound()` or
+`router.methodNotAllowed()` for the requests no route answers. A table names at most `ROUTER_MAX_STEPS` (31); past that `step`
 answers `ROUTER_FULL`.
 
 Steps are pulled, like requests. `h.before(req)` answers the next step bound
@@ -160,15 +185,11 @@ to `req.route`, lowest id first, then `HANDLER_NEXT` once all have run, or
 on `HANDLER_NEXT`. Once the body has chosen its answer, `h.after(req)` hands
 out the steps that ran, highest id first, before you send it:
 
-<!-- allow-panics: answers through `std/net/handler.ts`'s panicking calls, and `std/net/router.ts` and `std/net/http1-server.ts` keep panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
-import { HANDLER_ABSENT, HANDLER_NEXT, HandlerLimits, HttpHandler } from "nish/net/handler";
-import { Router, RouterLimits } from "nish/net/router";
+import { HANDLER_ABSENT, HANDLER_NEXT, HandlerLimits, openHttpHandler } from "nish/net/handler";
+import { ROUTER_MAX_STEPS, RouterLimits, routerChecked } from "nish/net/router";
 import { tcpListen } from "nish:net";
-
-const HELLO: i32 = 0;
-const ADMIN: i32 = 1;
 
 const bytesOf = (text: string): u8[] => {
   const out: u8[] = [];
@@ -178,32 +199,48 @@ const bytesOf = (text: string): u8[] => {
   return out;
 };
 
+const sent = (answered: Result<i32, string>): void => {
+  if (answered.isErr()) {
+    console.error(answered.error);
+  }
+};
+
 export const main = (): i32 => {
-  const router = new Router(new RouterLimits());
-  router.add("GET", "/");
-  router.add("GET", "/admin");
+  const table = routerChecked(new RouterLimits());
+  if (table.isErr()) {
+    return 1;
+  }
+  const router = table.value;
+  const home = router.addRoute("GET", "/");
+  const admin = router.addRoute("GET", "/admin");
   const AUTH: i32 = router.step();
   const SERVED: i32 = router.step();
-  router.use(ADMIN, AUTH);
-  router.use(HELLO, SERVED);
-  router.use(ADMIN, SERVED);
+  if (AUTH < 0 || SERVED < 0 || AUTH >= ROUTER_MAX_STEPS || SERVED >= ROUTER_MAX_STEPS) {
+    return 1;
+  }
+  router.use(admin, AUTH);
+  router.use(home, SERVED);
+  router.use(admin, SERVED);
   const listener: i32 = tcpListen("127.0.0.1", 8080, 1024);
   if (listener < 0) {
     return 1;
   }
-  const h = new HttpHandler(new HandlerLimits(), listener, router);
+  const opened = openHttpHandler(new HandlerLimits(), listener, router);
+  if (opened.isErr()) {
+    return 1;
+  }
+  const h = opened.value;
   const text = bytesOf("text/plain");
   const hello = bytesOf("hello\n");
   const servedBy = bytesOf("x-served-by");
   const name = bytesOf("nish");
   while (true) {
     h.wait(1000);
-    while (h.ready()) {
-      const req = h.take();
+    for (let req = h.next(); req !== null; req = h.next()) {
       let s: i32 = h.before(req);
       while (s >= 0) {
         if (s === AUTH && req.header("authorization") === HANDLER_ABSENT) {
-          h.problem(req, 401, "Unauthorized", "send a token");
+          sent(h.tryProblem(req, 401, "Unauthorized", "send a token"));
         }
         s = h.before(req);
       }
@@ -211,7 +248,7 @@ export const main = (): i32 => {
         continue; // a step answered it
       }
       // the route body chooses its answer; it is sent after the steps
-      const found: boolean = req.route === HELLO || req.route === ADMIN;
+      const found: boolean = req.route === home.id || req.route === admin.id;
       let a: i32 = h.after(req);
       while (a >= 0) {
         if (a === SERVED) {
@@ -223,9 +260,9 @@ export const main = (): i32 => {
         continue; // an after-step answered it
       }
       if (found) {
-        h.send(req, 200, text, hello, 0, toI32(hello.length));
+        sent(h.trySend(req, 200, text, hello, 0, toI32(hello.length)));
       } else {
-        h.refuse(req);
+        sent(h.tryRefuse(req));
       }
     }
   }
@@ -240,7 +277,8 @@ A step reads the request and does one of two things. It answers it, with
 `refuse`, `problem`, `empty` or any other answer, and the route body does not
 run. Or it adds a field to the answer with `h.field(req, name, value)`, sent
 after the answer's own fields, whichever answer the body sends; at most
-`HANDLER_MAX_ADDED` (16) to one answer, and a 17th panics. The handler keeps
+`HANDLER_MAX_ADDED` (16) to one answer: a 17th adds nothing, and `field`
+answers `false` for it, as for a request already answered. The handler keeps
 `name` and `value` by reference until the answer starts, so give it arrays
 you do not change before then. An after-step may also answer in
 the body's place; `after` then answers `HANDLER_ANSWERED`, so send the body's
@@ -306,10 +344,9 @@ answer.
 
 `examples/http-app` is a JSON notes API on this page's pieces: command-line
 flags, a log line a request, problems for bad input, and the graceful stop
-above with a deadline. It answers through the `try` calls, so of the handler's own panic sites it
-reaches only one its header names; build it with `nish examples/http-app/main.ts --allow-panics
---link http-app` all the same, for the router, server and slice sites its
-header lists, and run `./http-app 8080`. Copy it and change it: logging and
+above with a deadline. It answers through the `try` calls, so it reaches no panic site: build it
+with `nish examples/http-app/main.ts --link http-app` and run
+`./http-app 8080`. Copy it and change it: logging and
 configuration are left to the example because every server wants them a
 little differently.
 

@@ -1,12 +1,11 @@
 // The `try*` calls a program held to no panics answers through give an `Err`
-// with the message their panicking twin carries, for each contract a program
-// can break: a route parameter or field index the request does not have, a
-// watch id outside the range, a field the handler writes itself, a status
-// outside 200 to 599, more body than the length said, a body window outside
-// its buffer, less body, and an answer to a request one of those let go. Each
-// refusal after the head abandons the request: the log shows its connection
-// closed and every later answer for it refused.
-import { HANDLER_MAX_WATCHED } from "nish/net/handler"
+// for each contract a program can break: a route parameter or field index the
+// request does not have, a watch id outside the range, a field the handler
+// writes itself, a status outside 200 to 599, more body than the length said,
+// a body window outside its buffer, less body, and an answer to a request one
+// of those let go. Each refusal after the head abandons the request: the log
+// shows its connection closed and every later answer for it refused.
+import { HANDLER_ABSENT, HANDLER_MAX_WATCHED } from "nish/net/handler"
 import { Taken } from "../net_handler_overlong/taken"
 import { ascii, ZERO } from "../net_tls_record_common/bytes"
 
@@ -22,6 +21,10 @@ export const main = (): i32 => {
   show("paramStart", req.tryParamStart(ZERO))
   show("paramEnd", req.tryParamEnd(ZERO))
   show("paramDecimal", req.tryParamDecimal(ZERO))
+  // The reads without a `try` answer its absence, and never panic (#2535).
+  console.log(`paramIs: ${req.paramIs(ZERO, "")}`)
+  console.log(`param absent: ${req.param(ZERO, new Array<u8>(4)) === HANDLER_ABSENT}`)
+  console.log(`paramDecimal absent: ${req.paramDecimal(ZERO)}`)
 
   // `Host` is the one field the client sent; 7 is no field index.
   const host: i32 = req.header("host")

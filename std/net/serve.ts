@@ -85,6 +85,7 @@ import {
   H1_DONE,
   H1_END,
   H1_ERROR,
+  H1_INVALID,
   H1_NEED_MORE,
   H1_POOL_FULL,
   H1_REQUEST,
@@ -202,7 +203,7 @@ export class ServeLimits {
    * server writes itself carry none: a `refuse` (404, or 405 with its
    * `Allow`) and 400, 413, 431, 500 and 503. Made into bytes once, when the
    * server starts, so it costs no work per request. A control byte in it
-   * panics as the server starts.
+   * makes `serveOn` return -22 (EINVAL) before it serves.
    */
   server: string = ""
 }
@@ -257,7 +258,7 @@ export class Request {
    * @returns the method as it came on the wire, such as `"GET"`
    */
   method(): string {
-    return String.fromBytes(this.raw.head, this.raw.methodStart, this.raw.methodEnd)
+    return serveText(this.raw.head, this.raw.methodStart, this.raw.methodEnd)
   }
 
   /**
@@ -265,16 +266,18 @@ export class Request {
    * @returns the raw path, such as `"/users/7"`
    */
   path(): string {
-    return String.fromBytes(this.raw.head, this.raw.targetStart, this.raw.pathEnd)
+    return serveText(this.raw.head, this.raw.targetStart, this.raw.pathEnd)
   }
 
   /**
-   * Route parameter `k`, percent-decoded. Panics when the request's route has no parameter `k`.
+   * Route parameter `k`, percent-decoded: empty when the route has no
+   * parameter `k`, which `tryParam` tells apart.
    * @param k the parameter's position in the route pattern, from 0
-   * @returns the decoded value, or an empty string when it holds a malformed escape
+   * @returns the decoded value, or an empty string when the route has no parameter `k` or it holds a malformed escape
    */
   param(k: i32): string {
-    return this.paramText(k, serveSpanBuffer(this.raw.paramStart(k), this.raw.paramEnd(k)))
+    const out: Result<u8[], string> = this.paramBuffer(k)
+    return out.isErr() ? "" : this.paramText(k, out.value)
   }
 
   /**
@@ -293,8 +296,7 @@ export class Request {
 
   /** Route parameter `k` decoded into `out`, which holds its raw bytes, as text; empty for a malformed escape. */
   private paramText(k: i32, out: u8[]): string {
-    const n: i32 = this.raw.param(k, out)
-    return n < 0 ? "" : String.fromBytes(out, 0, n)
+    return serveText(out, 0, this.raw.param(k, out))
   }
 
   /**
@@ -336,22 +338,26 @@ export class Request {
   }
 
   /**
-   * Route parameter `k` read as a decimal number that is not negative and fits an `i32`. Panics when the request's route has no parameter `k`.
+   * Route parameter `k` read as a decimal number that is not negative and
+   * fits an `i32`, or -1, also the answer when the route has no parameter
+   * `k`; `tryParamNumber` tells the two apart.
    * @param k the parameter's position in the route pattern, from 0
-   * @returns the number, or -1 when it is empty, holds a non-digit or overflows
+   * @returns the number, or -1 when the route has no parameter `k` or it is empty, holds a non-digit or overflows
    */
   paramNumber(k: i32): i32 {
     return this.raw.paramDecimal(k)
   }
 
   /**
-   * Whether route parameter `k` holds a malformed percent escape, which a program answers 400. Panics when the request's route has no parameter `k`.
+   * Whether route parameter `k` holds a malformed percent escape, which a
+   * program answers 400: false when the route has no parameter `k`, which
+   * `tryParamMalformed` tells apart.
    * @param k the parameter's position in the route pattern, from 0
-   * @returns true when decoding the parameter fails
+   * @returns true when the route has parameter `k` and decoding it fails
    */
   paramMalformed(k: i32): boolean {
-    const out: u8[] = serveSpanBuffer(this.raw.paramStart(k), this.raw.paramEnd(k))
-    return this.raw.param(k, out) === ROUTER_BAD_ESCAPE
+    const out: Result<u8[], string> = this.paramBuffer(k)
+    return out.isOk() && this.raw.param(k, out.value) === ROUTER_BAD_ESCAPE
   }
 
   /**
@@ -364,8 +370,7 @@ export class Request {
       return ""
     }
     const out: u8[] = serveSpanBuffer(this.raw.queryValueStart, this.raw.queryValueEnd)
-    const n: i32 = this.raw.query(name, out)
-    return n < 0 ? "" : String.fromBytes(out, 0, n)
+    return serveText(out, 0, this.raw.query(name, out))
   }
 
   /**
@@ -375,7 +380,12 @@ export class Request {
    */
   header(name: string): string {
     const i: i32 = this.raw.header(name)
-    return i < 0 ? "" : String.fromBytes(this.raw.head, this.raw.valueStart(i), this.raw.valueEnd(i))
+    if (i < 0) {
+      return ""
+    }
+    const start: Result<i32, string> = this.raw.tryValueStart(i)
+    const end: Result<i32, string> = this.raw.tryValueEnd(i)
+    return start.isErr() || end.isErr() ? "" : serveText(this.raw.head, start.value, end.value)
   }
 
   /**
@@ -383,7 +393,7 @@ export class Request {
    * @returns the body's bytes as a string, empty for none
    */
   text(): string {
-    return String.fromBytes(this.raw.body, 0, this.raw.bodyLength)
+    return serveText(this.raw.body, 0, this.raw.bodyLength)
   }
 }
 
@@ -417,7 +427,7 @@ export class Response {
    * @returns this response, for a chain
    */
   text(s: string): Response {
-    return this.bytes("text/plain; charset=utf-8", serveBytes(s), toI32(0), toI32(s.length))
+    return this.written("text/plain; charset=utf-8", s)
   }
 
   /**
@@ -426,11 +436,22 @@ export class Response {
    * @returns this response, for a chain
    */
   json(s: string): Response {
-    return this.bytes("application/json", serveBytes(s), toI32(0), toI32(s.length))
+    return this.written("application/json", s)
+  }
+
+  /** Sets the body to `s`'s bytes, a window that is the whole buffer, with content type `type`. */
+  private written(type: string, s: string): Response {
+    const buf: u8[] = serveBytes(s)
+    const set: Result<Response, string> = this.tryBytes(type, buf, toI32(0), toI32(buf.length))
+    return set.isOk() ? set.value : this
   }
 
   /**
-   * Sets a body of bytes with a content type.
+   * Sets a body of bytes with a content type. `[off, off + len)` must lie
+   * inside `buf`: a window contract (docs/LANGUAGE.md, "Panic sites"), so
+   * each call is a `window` site its caller proves, and a window the checker
+   * sees is outside `buf` is a compile error (NL2828). `tryBytes` answers a
+   * window the caller cannot prove as an `Err` instead.
    * @param type the `Content-Type` value
    * @param buf the buffer holding the body, kept by the response
    * @param off where the body starts in `buf`
@@ -438,11 +459,9 @@ export class Response {
    * @returns this response, for a chain
    */
   bytes(type: string, buf: u8[], off: i32, len: i32): Response {
+    serveWindow(buf, off, len)
     const set: Result<Response, string> = this.tryBytes(type, buf, off, len)
-    if (set.isErr()) {
-      panic(set.error)
-    }
-    return this
+    return set.isOk() ? set.value : this
   }
 
   /**
@@ -590,14 +609,17 @@ class ServeState {
   }
 }
 
-/** Makes `st`'s answer fields, with a `server` field of `server` unless it is "". */
-const serveFields = (st: ServeState, server: string): void => {
+/**
+ * Makes `st`'s answer fields, with a `server` field of `server` unless it is
+ * "". Answers false, making none, when `server` holds a control byte.
+ */
+const serveFields = (st: ServeState, server: string): boolean => {
   const type: u8[] = serveBytes("content-type")
   if (server !== "") {
     const value: u8[] = serveBytes(server)
     for (let i: i32 = 0; i < toI32(value.length); i++) {
       if (value[i] < 32 || value[i] === 127) {
-        panic(`serve: ServeLimits.server holds the control byte ${value[i]} at ${i}`)
+        return false
       }
     }
     const name: u8[] = serveBytes("server")
@@ -608,6 +630,7 @@ const serveFields = (st: ServeState, server: string): void => {
   }
   st.typedNames.push(type)
   st.typedValues.push(type)
+  return true
 }
 
 /**
@@ -774,9 +797,31 @@ const serveType = (st: ServeState, type: u8[], len: i32): i32 => {
     copy[j] = type[j]
   }
   cache.push(copy)
-  st.typeTexts.push(String.fromBytes(copy, 0, len))
+  st.typeTexts.push(serveText(copy, 0, len))
   return toI32(cache.length) - 1
 }
+
+/**
+ * The window guard `Response.bytes` calls first: it returns exactly when
+ * `buf[off]` to `buf[off + len - 1]` all lie in `buf`. Its shape is the
+ * `window` contract's (docs/LANGUAGE.md, "Panic sites"), so each call into
+ * `Response.bytes` holds the check as a `window` site of its own.
+ */
+const serveWindow = (buf: readonly u8[], off: i32, len: i32): void => {
+  const size: i32 = toI32(buf.length)
+  if (off < 0 || len < 0 || off > size || len > size - off) {
+    panic("Response.bytes: the body window lies outside its buffer")
+  }
+}
+
+/**
+ * `buf`'s bytes from `start` up to `end` as text, or "" when the span is not
+ * inside `buf`. The parser's spans and a decoder's lengths always are; the
+ * guard is what proves the copy's range, so no call here can stop the
+ * program, and a negative decoder answer (a malformed escape) reads as "".
+ */
+const serveText = (buf: u8[], start: i32, end: i32): string =>
+  start >= 0 && start <= end && end <= toI32(buf.length) ? String.fromBytes(buf, start, end) : ""
 
 /** A buffer as long as `[start, end)`, empty when `end` is not past `start`: the room a span's decoding never outgrows. */
 const serveSpanBuffer = (start: i32, end: i32): u8[] => {
@@ -799,11 +844,11 @@ const serveParamSlots = (maxParams: i32): i32 => {
   return 2 * maxParams + 2
 }
 
-/** `a + b` on a clock reading, wrapping as the `u64` sum does rather than trapping. */
-const serveLater = (a: i64, b: i64): i64 => toI64(toU64(a) + toU64(b))
-
-/** How long from `from` to `to` on a clock reading: 0 when `to` is not after it. */
-const serveSince = (from: i64, to: i64): i64 => (to > from ? toI64(toU64(to) - toU64(from)) : toI64(0))
+/** `x`, or 2^63 - 1 where `x` is larger: the most an `i64` holds. */
+const serveBelow2p63 = (x: u64): u64 => {
+  const most: u64 = (toU64(1) << toU64(63)) - toU64(1)
+  return x > most ? most : x
+}
 
 /** A zeroed array of `n` bytes, empty when `n` is not positive. */
 const serveU8s = (n: i32): u8[] => {
@@ -902,7 +947,9 @@ const serveTask = async (
   st.finished[st.finishedCount] = k
   st.finishedCount += 1
   st.fresh = true
-  if (!st.awake && !st.signalled) {
+  // As in `serveTick`: the length test after the handler's await holds the
+  // write's window `[0, 1)` inside `one`, the constructor's single byte.
+  if (!st.awake && !st.signalled && toI32(st.one.length) > 0) {
     st.signalled = true
     netWrite(st.wakeFd, st.one, 0, 1)
   }
@@ -912,7 +959,9 @@ const serveTask = async (
 const serveTick = async (st: ServeState): Promise<void> => {
   while (!st.stopped) {
     await sleep(SERVE_TICK_MS)
-    if (!st.stopped && !st.signalled) {
+    // `one` is the constructor's single byte; its length is tested after the
+    // await so the prover holds the write's window `[0, 1)` inside it.
+    if (!st.stopped && !st.signalled && toI32(st.one.length) > 0) {
       st.signalled = true
       netWrite(st.wakeFd, st.one, 0, 1)
     }
@@ -1139,11 +1188,11 @@ class ServeConns {
     this.notAllowed = serveProblem(405, "Method Not Allowed")
     this.failed = serveProblem(SERVE_FAILED, "Internal Server Error")
     this.unavailable = serveProblem(503, "Service Unavailable")
+    // A failed pollCreate leaves its negative answer here, for serveOn to return.
     this.loop = pollCreate()
-    if (this.loop < 0) {
-      panic(`serve: pollCreate failed: ${this.loop}`)
+    if (this.loop >= 0) {
+      pollAdd(this.loop, listener, H1_WANT_READ, SERVE_LISTENER)
     }
-    pollAdd(this.loop, listener, H1_WANT_READ, SERVE_LISTENER)
   }
 
   /**
@@ -1577,7 +1626,7 @@ class ServeConns {
     }
     r.route = route
     e.route = route
-    r.paramCount = route >= 0 ? router.paramCount(route) : 0
+    r.paramCount = route >= 0 ? router.tryParamCount(route) : 0
     // The router found where the path ends, before any query, as it matched.
     r.pathEnd = router.pathEnd
   }
@@ -1903,7 +1952,10 @@ class ServeConns {
  * @param limits the caps; see `ServeLimits`
  * @param handle the program's answer to a request, run as its own task
  * @param stats where the server counts what it did, the caller's
- * @returns 0 once stopped
+ * @returns 0 once stopped; -22 (EINVAL), serving nothing, when `limits` holds
+ * a `connections` or `inFlight` below 1, a negative `responseBytes` or a
+ * control byte in `server`; or the negative error `pollCreate` or the wake
+ * socket's `unixSocketPair` answered
  */
 export const serveOn = async (
   listener: i32,
@@ -1913,18 +1965,22 @@ export const serveOn = async (
   stats: ServeStats
 ): Promise<i32> => {
   if (limits.connections < 1 || limits.inFlight < 1 || limits.responseBytes < 0) {
-    panic(
-      `serve: connections ${limits.connections} and inFlight ${limits.inFlight} need at least 1, responseBytes ${limits.responseBytes} at least 0`
-    )
+    return H1_INVALID
   }
-  const c: ServeConns = new ServeConns(limits, listener, router)
   const st: ServeState = new ServeState()
   st.deadline = limits.deadline
-  serveFields(st, limits.server)
+  if (!serveFields(st, limits.server)) {
+    return H1_INVALID
+  }
+  const c: ServeConns = new ServeConns(limits, listener, router)
+  if (c.loop < 0) {
+    return c.loop
+  }
   const fds: i32[] = [0, 0]
   const made: i32 = unixSocketPair(NET_UNIX_STREAM, fds)
   if (made < 0) {
-    panic(`serve: the wake socket could not be made: ${made}`)
+    netClose(c.loop)
+    return made
   }
   st.wakeFd = fds[1]
   pollAdd(c.loop, fds[0], H1_WANT_READ, SERVE_WAKE)
@@ -2078,7 +2134,8 @@ export const serveOn = async (
  * @param router the routes, added before the call; a request's `route` is the index `Router.add` answered
  * @param limits the caps; see `ServeLimits`
  * @param handle the program's answer to a request, run as its own task
- * @returns 0 once stopped, or the negative error `tcpListen` answered
+ * @returns 0 once stopped, the negative error `tcpListen` answered, or one
+ * `serveOn` answers for bad `limits` or a failed poll or wake socket
  */
 export const serve = async (
   port: i32,
@@ -2093,4 +2150,58 @@ export const serve = async (
   const done: i32 = await serveOn(listener, router, limits, handle, new ServeStats())
   netClose(listener)
   return done
+}
+
+/**
+ * `a + b` on a clock reading or a count, held at the `i64` range's ends where
+ * the sum would leave it, which a clock centuries short of 2^63 never makes
+ * it do. Two values of opposite signs add in `i64`, as they cannot leave the
+ * range. Two of one sign add as magnitudes in `u64`, where they are below
+ * 2^64 and so exact: a sum of values at least 0 is the `u64` sum, and a sum
+ * of values below 0 is `-1 - ((-1 - a) + (-1 - b) + 1)`. Each magnitude is
+ * held below 2^63 before it is read back as an `i64`, so the read is exact
+ * too, and the bounds prover sees no sum that can overflow.
+ */
+const serveLater = (a: i64, b: i64): i64 => {
+  if (a >= 0) {
+    if (b < 0) {
+      return a + b
+    }
+    const sum: u64 = toU64(a) + toU64(b)
+    return toI64(serveBelow2p63(sum))
+  }
+  if (b >= 0) {
+    return a + b
+  }
+  const past: u64 = toU64(-1 - a) + toU64(-1 - b) + toU64(1)
+  const k: i64 = toI64(serveBelow2p63(past))
+  if (k < 0) {
+    // Not taken: `k` is below 2^63. The test is what proves `-1 - k` fits.
+    return -1
+  }
+  return -1 - k
+}
+
+/**
+ * How long from `from` to `to` on a clock reading: 0 when `to` is not after
+ * it. Where the two have one sign the difference fits an `i64`; where `from`
+ * is below 0 and `to` is not, it is the magnitudes' sum, taken in `u64` and
+ * held below 2^63 as `serveLater` holds one.
+ */
+const serveSince = (from: i64, to: i64): i64 => {
+  if (to <= from) {
+    return 0
+  }
+  if (from >= 0) {
+    if (to >= 0) {
+      return to - from
+    }
+    // Not taken: `to` is after `from`, which is at least 0.
+    return 0
+  }
+  if (to < 0) {
+    return to - from
+  }
+  const sum: u64 = toU64(to) + toU64(-1 - from) + toU64(1)
+  return toI64(serveBelow2p63(sum))
 }
