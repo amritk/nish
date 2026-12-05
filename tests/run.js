@@ -23487,7 +23487,7 @@ int main(void) {
           const target = "x86_64-unknown-linux-gnu"
           const referenceDir = path.join(buildDir, `web_${name}`)
           fs.rmSync(referenceDir, { recursive: true, force: true })
-          execFileSync(NISH, [`examples/${name}.ts`, "--target", target, "-o", `${referenceDir}/`], {
+          execFileSync(NISH, withAllowPanics(NISH, [`examples/${name}.ts`, "--target", target, "-o", `${referenceDir}/`]), {
             cwd: root,
             stdio: "pipe",
           })
