@@ -3705,8 +3705,13 @@ export class Inflater {
    * @returns `INFLATE_DONE` once the final block has ended, with `inPos` the
    *   first byte after it; `INFLATE_NEED_INPUT` when the input ran out with
    *   `more`; `INFLATE_NEED_OUTPUT` when the next symbol does not fit before
-   *   `outEnd`; `DEFLATE_ERR_WINDOW` for a window outside its array; or
-   *   another negative `DEFLATE_ERR_*` for a malformed stream.
+   *   `outEnd`; `DEFLATE_ERR_WINDOW` for a window outside its array, with
+   *   nothing read or written; or, for a malformed stream,
+   *   `DEFLATE_ERR_TRUNCATED` (the input ran out without `more`),
+   *   `DEFLATE_ERR_BLOCK_TYPE`, `DEFLATE_ERR_STORED_LENGTH`,
+   *   `DEFLATE_ERR_HUFFMAN`, `DEFLATE_ERR_SYMBOL` or `DEFLATE_ERR_DISTANCE`.
+   *   It never answers `DEFLATE_ERR_OUTPUT_LIMIT` or `DEFLATE_ERR_TRAILING`,
+   *   which only `decompress` and the framings do.
    */
   inflate(
     src: u8[],
