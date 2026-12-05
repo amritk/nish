@@ -15,6 +15,7 @@ import failureError from "./failure" -> function @failureError
 import Edit from "./diagnostics" -> struct Edit
 import isResultConstructorCall from "./emit-result" -> function @isResultConstructorCall
 import holdsLocal from "./escape" -> function @holdsLocal
+import isAssignmentOperator from "./emit-util" -> function @isAssignmentOperator
 import unwrapParens from "./emit-util" -> function @unwrapParens
 import ERROR_ENUM_LOCAL from "./std-modules" -> const ERROR_ENUM_LOCAL
 import ERROR_NEW_LOCAL from "./std-modules" -> const ERROR_NEW_LOCAL
@@ -296,46 +297,63 @@ function readsError(ctx: CheckContext, expr: Node, locals: Local[]): boolean -> 
   callee +9:28 holdsLocal -> @holdsLocal
 function causeParameter(decl: Node): i32 -> @causeParameter
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_index nish_str_eq unwrapParens
+  calls: countWrites isThisCause nish_panic_index nish_str_eq unwrapParens
   pointer decl: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 params: Node[] (const)
-  local +1:14 stmt: Node (const)
-  local +5:11 assign: Node (const)
-  callee +5:20 unwrapParens -> @unwrapParens
-  local +9:11 target: Node (const)
-  callee +9:20 unwrapParens -> @unwrapParens
+  local +1:7 found: i32 (let)
+  local +2:14 stmt: Node (const)
+  local +6:11 assign: Node (const)
+  callee +6:20 unwrapParens -> @unwrapParens
+  callee +7:68 isThisCause -> @isThisCause
   local +10:11 value: Node (const)
   callee +10:19 unwrapParens -> @unwrapParens
-  callee +14:7 unwrapParens -> @unwrapParens
-  local +19:9 i: i32 (let)
+  local +14:9 i: i32 (let)
+  local +28:9 name: string (const)
+  callee +29:10 countWrites -> @countWrites
+function isThisCause(target: Node): boolean -> @isThisCause
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_index nish_str_eq unwrapParens
+  pointer target: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  stackSites=0 stackLocals=0
+  local +0:9 at: Node (const)
+  callee +0:14 unwrapParens -> @unwrapParens
+  callee +2:59 unwrapParens -> @unwrapParens
+function countWrites(node: Node, name: string): i32 -> @countWrites
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: name
+  calls: countWrites isAssignmentOperator isThisCause nish_panic_index nish_panic_overflow nish_str_eq unwrapParens
+  pointer node: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 n: i32 (let)
+  callee +1:40 isAssignmentOperator -> @isAssignmentOperator
+  local +2:11 target: Node (const)
+  callee +2:20 unwrapParens -> @unwrapParens
+  callee +3:9 isThisCause -> @isThisCause
+  local +7:14 child: Node (const)
+  callee +8:13 countWrites -> @countWrites
 function keepsCause(ctx: CheckContext, expr: Node, locals: Local[]): boolean -> @keepsCause
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: CheckedProgram.structByType TypeTable.isStruct carriesChain causeParameter keepsCause nish_panic_index nish_str_eq readsError unwrapParens
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=readsError#0 readsError#0 keepsCause#0 keepsCause#0 carriesChain#0 keepsCause#0 keepsCause#0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: CheckedProgram.structByType causeParameter keepsCause nish_panic_index nish_str_eq readsError unwrapParens
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=readsError#0 readsError#0 keepsCause#0 keepsCause#0 keepsCause#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
-  pointer locals: size=0 writesThrough=false captured=false passedTo=readsError#2 readsError#2 keepsCause#2 keepsCause#2 keepsCause#2 keepsCause#2
+  pointer locals: size=0 writesThrough=false captured=false passedTo=readsError#2 readsError#2 keepsCause#2 keepsCause#2 keepsCause#2
   stackSites=0 stackLocals=0
   local +0:9 at: Node (const)
   callee +0:14 unwrapParens -> @unwrapParens
   callee +1:7 readsError -> @readsError
   local +5:11 callee: string (const)
   local +6:11 args: Node[] (const)
-  callee +9:35 readsError -> @readsError
-  callee +9:71 keepsCause -> @keepsCause
-  callee +18:33 keepsCause -> @keepsCause
-  local +22:11 answer: i32 (const)
-  callee +23:10 TypeTable.isStruct -> @TypeTable.isStruct
-  callee +23:41 carriesChain -> @carriesChain
-  local +26:16 arg: Node (const)
-  callee +27:11 keepsCause -> @keepsCause
-  local +34:11 info: StructInfo | null (const)
-  callee +34:18 CheckedProgram.structByType -> @CheckedProgram.structByType
-  local +38:11 ctor: FunctionSig | null (const)
-  local +42:11 index: i32 (const)
-  callee +42:19 causeParameter -> @causeParameter
-  local +43:11 args: Node[] (const)
-  callee +44:49 keepsCause -> @keepsCause
+  callee +10:35 readsError -> @readsError
+  callee +10:71 keepsCause -> @keepsCause
+  callee +19:33 keepsCause -> @keepsCause
+  local +24:11 info: StructInfo | null (const)
+  callee +24:18 CheckedProgram.structByType -> @CheckedProgram.structByType
+  local +28:11 ctor: FunctionSig | null (const)
+  local +32:11 index: i32 (const)
+  callee +32:19 causeParameter -> @causeParameter
+  local +33:11 args: Node[] (const)
+  callee +34:49 keepsCause -> @keepsCause
 function checkKeptCause(ctx: CheckContext, value: Node, want: i32, scope: Scope): void -> @checkKeptCause [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via keptCauseIn
