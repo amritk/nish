@@ -598,9 +598,9 @@ export const pkiMatchHostname = (leaf: X509Certificate, hostname: string): boole
 
 /**
  * Whether an RSA key is fit to sign or serve, as a code: one
- * `rsaParsePublicKeyBits` refused at its 1024-bit floor is a bad signature, and one shorter than
- * `PKI_MIN_RSA_BITS`, or whose modulus is not a whole number of bytes, a weak
- * key.
+ * `rsaParsePublicKeyBits` refused at its 1024-bit floor is a bad
+ * signature, and one shorter than `PKI_MIN_RSA_BITS`, or whose modulus is
+ * not a whole number of bytes, a weak key.
  */
 const pkiRsaKeyCode = (key: RsaPublicKey | null): i32 => {
   if (key === null) {
