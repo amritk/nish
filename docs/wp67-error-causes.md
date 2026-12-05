@@ -27,7 +27,7 @@ one error type to another, in three places:
 
 | Where | What happens today | Evidence |
 | --- | --- | --- |
-| A conversion in user code | The original is dropped. The guide teaches it: `if (r.isErr()) { return Err(ConfigError.BadPort); }` | [`docs/guide/language/errors.md`](guide/language/errors.md#passing-a-failure-up), line 263 |
+| A conversion in user code | The original is dropped. Before S7 the guide taught it: `if (r.isErr()) { return Err(ConfigError.BadPort); }`. It now shows that form as the NL2851 refusal and teaches `.context(ConfigError.BadPort, "bad port").orReturn()` | [`docs/guide/language/errors.md`](guide/language/errors.md#reporting-it-as-your-own-error-with-its-cause) |
 | std wrapping | A lower failure's text is folded into a message string, or the lower failure is replaced | §4.1: 5 sites flatten and 4 drop, for example `std/net/fetch.ts:3587`, `std/crypto/bcrypt.ts:2090`, `std/regex.ts:6041` |
 | `r.expect(message)` | Prints only `message`: the error never reaches stderr | §5, P9: `r.expect("boom")` prints `boom`, and `nish_panic` (`runtime/runtime.c:835`) writes one string |
 

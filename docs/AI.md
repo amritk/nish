@@ -636,11 +636,14 @@ export const parse = (text: string): Result<i32, ParseError> => {
 export const main = (): i32 => parse("7").unwrapOr(0) === 7 ? 0 : 1;
 ```
 
-The guard (NL2851) accepts, in a narrowed error branch: `r.error`,
-`r.context(…)`, `r.error.wrap(…)`, `Failure.from(r.error, …)`,
-`new Error(msg, { cause: r.error })`, `new Error(r.error)` for a `string`
-error, and a `new` of your class whose constructor stores `r.error` in
-`cause`. Interpolating `` `${r.error}` `` into a message does **not** keep it.
+The guard (NL2851), in a narrowed error branch, accepts `return
+r.context(…)` with no `Err` around it, and `return Err(x)` where `x` is
+`r.error`, `r.error.wrap(…)`, `Failure.from(r.error, …)` (any of those three
+with `withContext` or `withTime` after), `new Error(msg, { cause: r.error })`,
+`new Error(r.error)` for a `string` error, or a `new` of your class whose
+constructor stores `r.error` in `cause`. It reads only the `return`, so
+`Err(toAppError(r.error))` and `const e = r.error; return Err(e)` are refused.
+Interpolating `` `${r.error}` `` into a message does **not** keep it.
 
 <!-- nish:err NL2851 -->
 ```ts

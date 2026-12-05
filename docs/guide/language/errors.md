@@ -318,21 +318,33 @@ caused by: Error: cannot parse '80x'
 ```
 
 A `string` or string-enum error becomes an `Error` link whose message is its
-text, so nothing is lost. In a narrowed error branch, a `return Err(x)` keeps
-the failure when `x` is one of:
+text, so nothing is lost. In a narrowed error branch, `return r.context(code,
+message)`, with no `Err` around it, keeps the failure: `context` already gives
+a `Result`. A `return Err(x)` keeps it when `x` is one of:
 
-- `r.error` itself, or `r.context(code, message)`;
+- `r.error` itself;
 - `f.wrap(code, message)` or `f.wrapPublic(code, message)`, where `f` is
   `r.error`;
 - `Failure.from(r.error, code, message)`;
+- any of those three with `withContext` or `withTime` after it;
 - `new Error(message, { cause: r.error })`, or `new Error(r.error)` for a
   `string` error;
 - a `new` of your own error class with `r.error` as the argument its
   constructor stores in `cause`.
 
+The guard reads only the expression in the `return`, so two forms that look
+like they keep it are refused:
+
+- a helper given `r.error`, as in `return Err(toAppError(r.error))`, whatever
+  the helper does with it;
+- an error held in a local first, as in `const e = r.error; return Err(e)`.
+  Build the new error in the `return` itself.
+
 Writing `r.error` into the message, as `` `bad port: ${r.error}` ``, does not
-count: the text survives, but the error is no longer a link a caller can
-walk, ask with `hasCode` or print.
+count either: the text survives, but the error is no longer a link a caller can
+walk, ask with `hasCode` or print. The rule holds only where `r`'s error is an
+error type: an `Error`, a class that implements it, a `string` or a string
+enum. A `Result<T, i32>` carries a code, not a chain.
 
 <!-- nish:err NL2851 -->
 ```ts
@@ -534,8 +546,9 @@ causes what it holds:
   Unix time in milliseconds. Reading the clock is a capability, `clock`, so a
   sandboxed program has to grant it. It is refused on `--target wasm32`.
 - `e.hasCode(code)` is whether `e`, or any `Failure` in its chain of causes,
-  has the code whose text is `code`. It works on any error, a `string` or a
-  string enum.
+  has the code whose text is `code`. It compiles on any error, and answers
+  `false` when no `Failure` is in the chain, so a bare `string` or string-enum
+  error always answers `false`.
 - `findCause(e)`, as above, is the first link whose class is the declared
   type, or `null`.
 

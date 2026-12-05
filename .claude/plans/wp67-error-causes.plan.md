@@ -205,10 +205,10 @@ stages:
         status: completed
       - id: roadmap-tick
         content: Mark in docs/wp67-error-causes.md and its docs/README.md row which stages landed (no docs/roadmap/ page, #1998) — see WP67 S7 — the user guide and the agents' idiom
-        status: pending
+        status: completed
       - id: design-departure
         content: Record in section 10 of docs/wp67-error-causes.md that std/net/handler.ts kept its string error, with #2726's reason, and that the regex sites move to a RegexError per #2826 (owner's decision on #2827) — see WP67 S7 — the user guide and the agents' idiom
-        status: pending
+        status: completed
   - id: s8-self
     title: WP67 S8 — the compiler keeps its own causes
     goal: Once a release ships S1 to S6, src/ is built under the guard with zero hits and each of its error conversions keeps its cause.
