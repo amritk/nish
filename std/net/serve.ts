@@ -2117,7 +2117,14 @@ export const serveOn = async (
       continue
     }
     st.awake = false
-    await readable(c.loop)
+    if (!(await readable(c.loop))) {
+      // The park failed: no descriptor left for its duplicate, or a poller
+      // the system cannot make or wait on (docs/security/async.md,
+      // ASYNC-21). Parking again would fail again at once and spin, and
+      // stopping would let a peer that fills the descriptor table stop the
+      // server, so the next turn comes a millisecond later.
+      await sleep(1)
+    }
   }
   st.stopped = true
   netClose(fds[0])

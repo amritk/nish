@@ -1752,6 +1752,52 @@ const noGetrandomHelper = (dir, label, allowed) => {
   return helper
 }
 
+/**
+ * A failing system call, on Linux: a helper built into `dir` that installs a
+ * seccomp filter answering EPERM to every call `names` lists (each a `SYS_`
+ * constant, left out where this architecture has no such call), then execs
+ * its arguments. `label` names the checks.
+ *
+ * Answers the helper's path, or null when it cannot run, as
+ * `noGetrandomHelper` does: a failed build is a failed check, and a kernel
+ * that takes no filter a skip. The caller decides by the program's exit
+ * status and its own stdout.
+ */
+const noSyscallsHelper = (dir, label, names) => {
+  fs.mkdirSync(dir, { recursive: true })
+  const src = path.join(dir, `${label.replace(/\W/g, "_")}.c`)
+  const helper = src.slice(0, -2)
+  fs.writeFileSync(
+    src,
+    "#include <errno.h>\n#include <stddef.h>\n#include <sys/prctl.h>\n#include <sys/syscall.h>\n#include <unistd.h>\n" +
+      "#include <linux/filter.h>\n#include <linux/seccomp.h>\n" +
+      "static const unsigned refused[] = {\n" +
+      names.map((n) => `#ifdef ${n}\n  ${n},\n#endif\n`).join("") +
+      "};\n" +
+      "int main(int argc, char **argv) {\n  if (argc < 2) return 2;\n" +
+      "  enum { N = sizeof refused / sizeof refused[0] };\n" +
+      "  struct sock_filter f[N + 3];\n" +
+      "  f[0] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr));\n" +
+      "  for (unsigned i = 0; i < N; i++)\n" +
+      "    f[1 + i] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, refused[i], N - i, 0);\n" +
+      "  f[N + 1] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);\n" +
+      "  f[N + 2] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | EPERM);\n" +
+      "  struct sock_fprog prog = {N + 3, f};\n" +
+      "  if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) return 3;\n" +
+      "  if (syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, 0, &prog) != 0) return 3;\n" +
+      "  execv(argv[1], argv + 1);\n  return 111;\n}\n"
+  )
+  const cc = spawnSync("clang", ["-O2", src, "-o", helper], { encoding: "utf8" })
+  if (!check(`${label}: the syscall-refusing helper builds`, cc.status === 0, String(cc.stderr))) {
+    return null
+  }
+  if (spawnSync(helper, ["/bin/true"], { encoding: "utf8" }).status === 3) {
+    skip(`${label}: this kernel takes no seccomp filter, so the failing call is not checked`)
+    return null
+  }
+  return helper
+}
+
 // A socket program of the `net_` blocks, run with `args`: `onChunk(out, child)` is
 // called with everything it has printed so far each time it prints, and the answer
 // comes once it exits, or once it has been killed after 10 s.
@@ -1834,6 +1880,7 @@ const TEXT_REFUSALS = [
  */
 const LINK_READ_LATER = [
   "async_await_all_retain",
+  "async_poller_fail",
   "net_tls_resume_bench",
   "par_dst_short",
   "par_map_idle",
@@ -50307,6 +50354,40 @@ if (!only || "async_await_all_retain".includes(only)) {
     kb > 0 && kb < 6 * 1024,
     run !== null ? `exit ${run.status}, peak ${kb} KB\n${run.stderr}` : missing
   )
+}
+
+// A descriptor wait answers `false` when the system cannot make the poller or
+// its wait fails, and the timers keep running (docs/security/async.md,
+// ASYNC-21). `async_poller_fail` awaits `writable` and then `readable` on a
+// socket pair while a spawned task sleeps 20 ms; run plainly it prints `true`
+// twice (its expected.out). Here it runs once with the poller's create refused
+// and once with the poller's wait refused: each wait answers `false`, the
+// sleeper still prints, and the program exits 0. Before ASYNC-21 the runtime
+// exited 1 with a message at the first refused call.
+if ((!only || "async_poller_fail".includes(only)) && process.platform === "linux" && has("clang")) {
+  const dir = path.join(buildDir, "link", "async_poller_fail")
+  const exe = path.join(dir, "app")
+  const failed = "writable false\nreadable false\nslept\n"
+  for (const [what, names] of [
+    ["create", ["SYS_epoll_create1", "SYS_epoll_create"]],
+    ["wait", ["SYS_epoll_wait", "SYS_epoll_pwait", "SYS_epoll_pwait2"]],
+  ]) {
+    const label = `link/async_poller_fail: a refused poller ${what}`
+    if (!fs.existsSync(exe)) {
+      check(`${label} answers false`, false, `no such binary: ${exe}`)
+      continue
+    }
+    const helper = noSyscallsHelper(dir, label, names)
+    if (helper === null) {
+      continue
+    }
+    const r = spawnSync(helper, [exe], { encoding: "utf8", timeout: 10000 })
+    check(
+      `${label} answers false to both waits, the sleeper still wakes, and the program exits 0`,
+      r.status === 0 && r.stdout === failed,
+      shown(r)
+    )
+  }
 }
 
 // A worker that finds the queue empty for a second lowers glibc's trim

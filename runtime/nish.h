@@ -195,7 +195,8 @@ void nish_region_adopt(uint64_t r);
  * `nish_async_leave` restores; `nish_async_done` empties a finished task's
  * region and reuses its node, region and all. `nish_async_wait_fd` (`dir` 0
  * readable, 1 writable) and `nish_async_sleep` answer a token
- * `nish_async_poll` reads: -1 pending, 1 ready, 0 failed. `nish_async_next`
+ * `nish_async_poll` reads: -1 pending, 1 ready, 0 failed (a bad descriptor, or
+ * a poller the system cannot make or wait on). `nish_async_next`
  * answers the next task to resume, blocking in the kernel until one is ready,
  * or null when nothing is ready and nothing waits. `nish_async_stat` answers
  * 0: nodes allocated, 1: completions dropped because their task had finished,

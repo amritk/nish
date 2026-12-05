@@ -189,7 +189,6 @@ import { isCollectionStruct } from "./generics"
 import { isSimdAccess, isSimdLoad } from "./simd"
 import {
   builtinPanicKind,
-  builtinTwinKind,
   PANIC_ARRAY_LENGTH,
   PANIC_CALL,
   PANIC_DIVIDE,
@@ -4547,10 +4546,6 @@ class FactCollector {
     if (kind >= 0) {
       const checked = isSimdAccess(name) || kind === PANIC_SLICE
       this.noteSite(call, kind, checked && this.unit.program.nodeProvenIndex[call.id], "")
-      const twin = builtinTwinKind(kind)
-      if (twin >= 0) {
-        this.noteSite(call, twin, false, "")
-      }
     }
   }
 

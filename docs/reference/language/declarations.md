@@ -2930,11 +2930,14 @@ closing the descriptor while a task waits on it does not end the wait, and
 the number's reuse cannot answer it ([`docs/security/async.md`](../../security/async.md),
 ASYNC-4).
 
-A `readable`, `writable`, `readableWithin` or `writableWithin` call is an
-[`async-poller` and an `async-wait` panic site](semantics-decisions.md#panic-sites), because the
-runtime exits when the system's poller cannot be made or its wait fails, so
-the default panic rule refuses it and the program builds only with
-`--allow-panics`. `sleep` is neither.
+A `readable`, `writable`, `readableWithin` or `writableWithin` call answers
+`false` when the system cannot make its poller or the poller's wait fails, as
+it does for a closed descriptor: every pending descriptor wait wakes with
+`false`, and the timers keep running. The errno does not reach the program. A
+failed create is tried again at the next wait. No such call is a
+[panic site](semantics-decisions.md#panic-sites), so `--deny-panics` accepts it
+([`docs/security/async.md`](../../security/async.md), ASYNC-21;
+`tests/link/async_poller_fail`, `tests/link/deny_panics_async`).
 
 ```ts
 import { readable, sleep, spawn } from "nish:async"
