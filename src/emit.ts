@@ -150,10 +150,12 @@ import {
   emitHeldReleases,
   emitParallelRegion,
   emitScopeJoins,
+  emitScopeTryJoin,
   elementKeepSize,
   emitSpawnTask,
   holdsRelease,
   isParallelRegionCall,
+  isScopeJoinCall,
   isSpawnTaskCall,
   keepElement,
   openScope,
@@ -376,6 +378,13 @@ export class Emitter {
   openScopeNullable: boolean[]
   /** WP29 P3: for a scope, the `state` word of each channel it seals before it joins; empty for the rest. */
   openScopeSeals: string[][]
+  /** For a scope, its local, which a `join()` on it names; `null` for the rest. */
+  openScopeLocals: (Local | null)[]
+  /**
+   * For a scope, whether its `join()` has been emitted: every exit emitted
+   * after it is one the join dominates (`judgeJoins`), so none joins again.
+   */
+  openScopeJoined: boolean[]
   /** Alloca slots of the locals of the function being emitted, by identity. */
   slotLocals: Local[]
   slotNames: string[]
@@ -485,6 +494,8 @@ export class Emitter {
     this.openScopeHandles = []
     this.openScopeNullable = []
     this.openScopeSeals = []
+    this.openScopeLocals = []
+    this.openScopeJoined = []
     this.slotLocals = []
     this.slotNames = []
     this.maybeLocals = []
@@ -712,6 +723,8 @@ export class Emitter {
     this.openScopeHandles = []
     this.openScopeNullable = []
     this.openScopeSeals = []
+    this.openScopeLocals = []
+    this.openScopeJoined = []
     this.current = facts
     this.currentSig = sig
     this.tailCallId = -1
@@ -1968,6 +1981,9 @@ export class Emitter {
       }
       if (this.program.fusion.roleOf(expr.id) !== FUSE_NONE) {
         return emitFusedCall(this, expr) // WP32 S5: a fused `has`, `set` or `add`
+      }
+      if (isScopeJoinCall(this, expr)) {
+        return emitScopeTryJoin(this, expr) // a scope's `join()` answers its thread start
       }
       return emitMethodCall(this, expr)
     }

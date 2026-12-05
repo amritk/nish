@@ -1993,7 +1993,9 @@ export const mapGrain = (fn: FunctionSig): i32 => {
 // What is left to check is that every scope is joined, which the construct
 // guarantees once a scope cannot get away from its block: it is made only by
 // `scope()` as the initialiser of a `using` declaration, which is a statement
-// of a block, and used only as the receiver of a `spawn` statement.
+// of a block, and used only as the receiver of a `spawn` statement or of its
+// `join()`. A `scopeWithStack` scope, whose thread start can fail, is joined by
+// that `join()`, which answers the failure (`judgeJoins`).
 
 /** One refusal the scope rules make, where it is reported. */
 export class ScopeFinding {
@@ -2232,7 +2234,7 @@ const stackBelowMinimumMessage = (bytes: f64): string =>
   `${MIN_STACK}, \`scopeWithStack(${MIN_STACK})\``
 
 const scopeEscapesMessage = (): string =>
-  `A \`${THREAD_SCOPE}\` can only be the receiver of a \`spawn\` statement: passed, stored, returned or copied, ` +
+  `A \`${THREAD_SCOPE}\` can only be the receiver of a \`spawn\` statement or of its \`join()\`: passed, stored, returned or copied, ` +
   "it could be given a task after its block has joined it"
 
 const usingPlaceMessage = (): string =>
@@ -2866,10 +2868,10 @@ export const scopeSymbol = (programs: CheckedProgram[]): string => {
 
 /**
  * Whether `sig` is `std/threads.ts`'s `scopeWithStack`: its scope's join
- * starts each task on a thread with the stack it names, and the runtime exits
- * when the system cannot give one (`nish_stack_fail`).
+ * starts each task on a thread with the stack it names, which the system may
+ * refuse, so the program joins it with `join()`, which answers that refusal.
  */
-export const isSizedScope = (sig: FunctionSig): boolean => {
+const isSizedScope = (sig: FunctionSig): boolean => {
   const origin = sig.origin
   return (
     sig.sourceName === "scopeWithStack" &&
@@ -2961,6 +2963,228 @@ const isUsingInitialiser = (node: Node, parents: Node[], n: i32): boolean => {
   )
 }
 
+/** Whether `sig` is `ThreadScope`'s `join` from `nish/threads`, which answers the scope's join as a `Result`. */
+export const isScopeJoin = (sig: FunctionSig): boolean => {
+  const owner = sig.owner
+  return (
+    owner !== null &&
+    owner.instance === null &&
+    isThreadsLayout(owner) &&
+    sig.decl.kind === NodeKind.Method &&
+    sig.decl.children[0].text === "join"
+  )
+}
+
+/** Whether `node`, a `ThreadScope` identifier under the first `n` of `parents`, is the receiver of a call of its `join()`. */
+const isJoinReceiver = (node: Node, parents: Node[], n: i32): boolean => {
+  if (n < 2) {
+    return false
+  }
+  const member = parents[n - 1]
+  const call = parents[n - 2]
+  return (
+    member.kind === NodeKind.Member &&
+    member.text === "join" &&
+    member.children[0] === node &&
+    call.kind === NodeKind.Call &&
+    call.children[0] === member
+  )
+}
+
+/** Whether `node` is a call of `join()` on the scope `local`. */
+const isJoinOf = (program: CheckedProgram, node: Node, local: Local): boolean => {
+  if (node.kind !== NodeKind.Call) {
+    return false
+  }
+  const sig = program.nodeCallees[node.id]
+  const callee = node.children[0]
+  if (sig === null || !isScopeJoin(sig) || callee.kind !== NodeKind.Member) {
+    return false
+  }
+  const receiver = unwrapParens(callee.children[0])
+  if (receiver.kind !== NodeKind.Ident) {
+    return false
+  }
+  const named = sourceLocal(program.nodeLocals[receiver.id])
+  return named !== null && named === local
+}
+
+/** Every call of `join()` on the scope `local` in `node`, arrows included, in source order. */
+const joinsIn = (program: CheckedProgram, node: Node, local: Local, out: Node[]): void => {
+  if (isJoinOf(program, node, local)) {
+    out.push(node)
+  }
+  for (const child of node.children) {
+    joinsIn(program, child, local, out)
+  }
+}
+
+/**
+ * The join the statement `stmt` runs every time it runs, or null: the call is
+ * the expression of an expression statement, the initialiser of a `const` or
+ * `let` with one declarator, or the condition of an `if`, perhaps with methods
+ * of what it answers called on it (`s.join().isErr()`). A `return` is not one:
+ * its scopes join before its value is computed.
+ */
+const statementJoin = (program: CheckedProgram, stmt: Node, local: Local): Node | null => {
+  let expr: Node | null = null
+  if (stmt.kind === NodeKind.ExprStmt || stmt.kind === NodeKind.If) {
+    expr = stmt.children[0]
+  } else if (stmt.kind === NodeKind.Var && (stmt.flags & FLAG_USING) === 0) {
+    const decls = stmt.children[0].children
+    if (decls.length === 1) {
+      expr = decls[0].children[2]
+    }
+  }
+  while (expr !== null) {
+    const at = unwrapParens(expr)
+    if (isJoinOf(program, at, local)) {
+      return at
+    }
+    expr = at.kind === NodeKind.Call && at.children[0].kind === NodeKind.Member ? at.children[0].children[0] : null
+  }
+  return null
+}
+
+/**
+ * The first node of `node` that leaves the block it stands in, a function's
+ * body aside: a `return`, a `throw`, an `orReturn`, a labelled `break` or
+ * `continue`, or a bare one no loop (or, for `break`, `switch`) inside `node`
+ * takes. `loops` and `breaks` count the ones that do.
+ */
+const blockExit = (
+  program: CheckedProgram,
+  table: TypeTable,
+  node: Node,
+  loops: i32,
+  breaks: i32
+): Node | null => {
+  const kind = node.kind
+  if (kind === NodeKind.Arrow || kind === NodeKind.FunctionDecl || kind === NodeKind.Class) {
+    return null
+  }
+  if (kind === NodeKind.Return || kind === NodeKind.Throw) {
+    return node
+  }
+  if (kind === NodeKind.Break) {
+    return node.text.length > 0 || breaks === 0 ? node : null
+  }
+  if (kind === NodeKind.Continue) {
+    return node.text.length > 0 || loops === 0 ? node : null
+  }
+  if (kind === NodeKind.Call && resultMethodName(program, table, node) === "orReturn") {
+    return node
+  }
+  const loop =
+    kind === NodeKind.While || kind === NodeKind.Do || kind === NodeKind.For || kind === NodeKind.ForOf ? 1 : 0
+  const breakable = loop === 1 || kind === NodeKind.Switch ? 1 : 0
+  for (const child of node.children) {
+    const exit = blockExit(program, table, child, loops + loop, breaks + breakable)
+    if (exit !== null) {
+      return exit
+    }
+  }
+  return null
+}
+
+/** Every use of `local` in `node`, arrows included. */
+const usesIn = (program: CheckedProgram, node: Node, local: Local, out: Node[]): void => {
+  if (node.kind === NodeKind.Ident) {
+    const named = sourceLocal(program.nodeLocals[node.id])
+    if (named !== null && named === local) {
+      out.push(node)
+    }
+  }
+  for (const child of node.children) {
+    usesIn(program, child, local, out)
+  }
+}
+
+const unjoinedMessage = (name: string): string =>
+  `\`${name}\` is a \`scopeWithStack\` scope, and nothing joins it: its join can fail to start a thread, and only \`` +
+  `${name}.join()\` hands that failure back, so join it in its block after its last \`spawn\`, ` +
+  `\`const joined = ${name}.join()\`, and test what it answers`
+
+const joinPlaceMessage = (name: string): string =>
+  `\`${name}.join()\` must be a statement of the block that declares \`${name}\`, run once, with \`${name}\` unused after it` +
+  " (an expression statement, a `const` or `let` initialiser, or an `if` condition, perhaps with a method of its `Result` called on it):" +
+  " the join is where the scope's tasks start, and a join that might not run, or run twice, would leave tasks only the block's end could start, where a failure has no one to answer"
+
+const exitBeforeJoinMessage = (name: string): string =>
+  `This leaves the block before \`${name}.join()\`: \`${name}\` is joined only by its \`join()\`, so an exit before that statement` +
+  " would leave its tasks never run; leave after the join, and test what it answers"
+
+/**
+ * Judge every scope `block` declares that is a `scopeWithStack` scope or is
+ * joined by its `join()`: exactly one statement of `block` joins it
+ * (`statementJoin`), nothing between the declaration and that statement
+ * leaves the block, and nothing after it names the scope. The block's end then
+ * has nothing left to join, so its implicit join, which cannot answer, never
+ * meets a thread start that fails.
+ */
+const judgeJoins = (
+  program: CheckedProgram,
+  table: TypeTable,
+  block: Node,
+  scopeType: i32,
+  out: ScopeFinding[]
+): void => {
+  const stmts = block.children
+  for (let i = 0; i < stmts.length; i++) {
+    const stmt = stmts[i]
+    if (stmt.kind !== NodeKind.Var || (stmt.flags & FLAG_USING) === 0) {
+      continue
+    }
+    for (const decl of stmt.children[0].children) {
+      const init = unwrapParens(decl.children[2])
+      const local = sourceLocal(program.nodeLocals[decl.id])
+      const sig = program.nodeCallees[init.id]
+      if (local === null || sig === null || !isScopeCall(program, init, scopeType)) {
+        continue
+      }
+      const name = decl.children[0].text
+      const joins: Node[] = []
+      for (let j = i + 1; j < stmts.length; j++) {
+        joinsIn(program, stmts[j], local, joins)
+      }
+      if (joins.length === 0) {
+        if (isSizedScope(sig)) {
+          out.push(new ScopeFinding(decl, unjoinedMessage(name)))
+        }
+        continue
+      }
+      let at = -1
+      for (let j = i + 1; j < stmts.length && at < 0; j++) {
+        if (statementJoin(program, stmts[j], local) !== null) {
+          at = j
+        }
+      }
+      if (at < 0 || joins.length > 1) {
+        const kept: Node | null = at < 0 ? null : statementJoin(program, stmts[at], local)
+        for (const join of joins) {
+          if (kept === null || kept !== join) {
+            out.push(new ScopeFinding(join, joinPlaceMessage(name)))
+          }
+        }
+        continue
+      }
+      for (let j = i + 1; j < at; j++) {
+        const exit = blockExit(program, table, stmts[j], 0, 0)
+        if (exit !== null) {
+          out.push(new ScopeFinding(exit, exitBeforeJoinMessage(name)))
+        }
+      }
+      const after: Node[] = []
+      for (let j = at + 1; j < stmts.length; j++) {
+        usesIn(program, stmts[j], local, after)
+      }
+      for (const use of after) {
+        out.push(new ScopeFinding(use, joinPlaceMessage(name)))
+      }
+    }
+  }
+}
+
 /** The walk: `node` under `parents`, outermost first, with every refusal pushed onto `out`. */
 const walkScopes = (
   program: CheckedProgram,
@@ -3028,9 +3252,14 @@ const walkScopes = (
           )
         )
       }
-    } else if (!(node.kind === NodeKind.Ident && isSpawnReceiver(at, parents, depth))) {
+    } else if (
+      !(node.kind === NodeKind.Ident && (isSpawnReceiver(at, parents, depth) || isJoinReceiver(at, parents, depth)))
+    ) {
       out.push(new ScopeFinding(node, scopeEscapesMessage()))
     }
+  }
+  if (node.kind === NodeKind.Block && scopeType >= 0) {
+    judgeJoins(program, table, node, scopeType, out)
   }
   parents.push(node)
   for (const child of node.children) {
@@ -4683,6 +4912,7 @@ const isWaitSymbol = (name: string, locksOnly: boolean, scopeName: string): bool
     (name === "nish_scope_spawn" ||
       name === "nish_parallel_range" ||
       name === "nish_scope_join" ||
+      name === "nish_scope_try_join" ||
       name === scopeName))
 
 /**

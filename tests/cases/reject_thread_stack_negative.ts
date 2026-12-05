@@ -8,6 +8,10 @@ export const main = (): i32 => {
   {
     using s = scopeWithStack(-1);
     s.spawn(twice, 21, out, 0);
+    const joined = s.join();
+    if (joined.isErr()) {
+      return -1;
+    }
   }
   return out[0];
 };

@@ -526,14 +526,13 @@ neither text nor an error object, such as the `i32` of a `Result<T, i32>`,
 prints the message alone, and so does `expect` in a program built with
 `--emit-ts`.
 
-A few calls end the process when the system under them fails, and the default
-refuses them the same way: a `scopeWithStack` call from `nish/threads`, whose
-threads exit when the system cannot give one its stack, and a descriptor wait
-from `nish:async` (`readable`, `writable`, `readableWithin` or
-`writableWithin`), which exits when the system's poller cannot be made or its
-wait fails. No proof removes those, so such a program builds
-only with `--allow-panics` for now; a later release makes each failure one the
-program handles. A `Map` or `Set` keyed by a string, an integer, a `boolean` or an enum draws a
+A descriptor wait from `nish:async` (`readable`, `writable`,
+`readableWithin` or `writableWithin`) ends the process when the system's
+poller cannot be made or its wait fails, and the default refuses it the same
+way. No proof removes that, so such a program builds only with
+`--allow-panics` for now; a later release makes the failure one the program
+handles, as `s.join()` already does for a `scopeWithStack` scope whose thread
+cannot start ([Threads](../using-nish/threads.md)). A `Map` or `Set` keyed by a string, an integer, a `boolean` or an enum draws a
 secret from the system's entropy before `main` and stops the program at
 startup when it cannot; that ending is allowed, like running out of memory.
 
