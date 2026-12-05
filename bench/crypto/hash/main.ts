@@ -1,5 +1,5 @@
-// The hash family's Nish program: SHA-256, SHA-512, HMAC-SHA256 and
-// HKDF-SHA256 from std/crypto, under the contract in bench/crypto/README.md.
+// The hash family's Nish program: SHA-256, SHA-512, SHA3-256, HMAC-SHA256
+// and HKDF-SHA256 from std/crypto, under the contract in bench/crypto/README.md.
 // bench/crypto/run.mjs builds it with `--profile speed` and runs
 //
 //   main <kernel> <size> <iterations>
@@ -8,14 +8,15 @@
 import { hkdfExpandSha256, hkdfExtractSha256 } from "nish/crypto/hkdf"
 import { hmacSha256 } from "nish/crypto/hmac"
 import { sha256 } from "nish/crypto/sha256"
+import { sha3_256 } from "nish/crypto/sha3"
 import { sha512 } from "nish/crypto/sha512"
 import { Args, baseOf, fold, foldStart, Inputs, inputs, now, parseArgs, report, tweak } from "../lib/gen"
 
 /** HKDF-Expand's output: the 42 bytes of RFC 5869's first test case. */
 const HKDF_OUT: i32 = 42
 
-/** `sha256` or `sha512` over the message, `iterations` times. */
-const digestLoop = (a: Args, wide: boolean): i32 => {
+/** SHA-256 (`which` 0), SHA-512 (1) or SHA3-256 (2) over the message, `iterations` times. */
+const digestLoop = (a: Args, which: i32): i32 => {
   const inp: Inputs = inputs(a.kernel, a.size, 0, 0, 0, a.size)
   const msg: u8[] = inp.msg
   const base: u8[] = baseOf(msg, 0)
@@ -23,7 +24,15 @@ const digestLoop = (a: Args, wide: boolean): i32 => {
   const started: i64 = now()
   for (let i: i32 = 0; i < a.iterations; i++) {
     tweak(msg, 0, base, i)
-    sum = fold(sum, wide ? sha512(msg) : sha256(msg))
+    let digest: u8[] = []
+    if (which === 2) {
+      digest = sha3_256(msg)
+    } else if (which === 1) {
+      digest = sha512(msg)
+    } else {
+      digest = sha256(msg)
+    }
+    sum = fold(sum, digest)
   }
   report(sum, started)
   return 0
@@ -70,10 +79,13 @@ export const main = (): i32 => {
     return 2
   }
   if (a.kernel === "sha256") {
-    return digestLoop(a, false)
+    return digestLoop(a, 0)
   }
   if (a.kernel === "sha512") {
-    return digestLoop(a, true)
+    return digestLoop(a, 1)
+  }
+  if (a.kernel === "sha3-256") {
+    return digestLoop(a, 2)
   }
   if (a.kernel === "hmac-sha256") {
     return hmacLoop(a)

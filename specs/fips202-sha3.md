@@ -32,9 +32,10 @@ each restates. Each vector takes its expected value from Python's hashlib
 (OpenSSL's SHA-3), as a command `spec check --run-sources` runs. The
 messages sit on each side of every rate boundary, where the padding's
 domain bits and final bit share a byte or spill into a block of their own.
-NIST's CAVP files (SHA3\_256ShortMsg, LongMsg and Monte, and
-SHAKE128VariableOut) are run in full by nish's own tests
-(tests/link/crypto\_sha3), as they are too many rows for this table.
+Rows chosen from NIST's CAVP files (SHA3\_256ShortMsg, LongMsg and Monte,
+SHA3\_512ShortMsg and LongMsg, and the SHAKE ShortMsg and VariableOut files)
+are run by nish's own tests (tests/link/crypto\_sha3), on each side of
+each rate boundary, as the files are too many rows for this table.
 
 Out of scope: Shake128, the streaming form of shake128; a vector row and a property here call only functions, so the class's absorb, squeezeInto and reset are left to nish's own tests (tests/link/crypto\_sha3), which hold a squeeze split across calls to the one-shot output
 

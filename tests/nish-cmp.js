@@ -14075,6 +14075,15 @@ const DECLARED = [
     changelog: "pollWaitBatchUs, a batch window in microseconds",
     why: "the program calls pollWaitBatchUs from nish:net, which is new in this release, so the reference refuses it",
   })),
+  // PQ S2: nish/crypto/sha3 is new, so the seed refuses the programs that test it.
+  ...["tests/link/crypto_sha3/main.ts", "tests/link/crypto_sha3_f64/main.ts", "tests/link/crypto_sha3_proven/main.ts"].map(
+    (program) => ({
+      program,
+      file: "exit",
+      changelog: "add std/crypto/sha3 with SHA3-256, SHA3-512 and SHAKE",
+      why: "the program imports nish/crypto/sha3, which is new in this release, so the seed's standard library has no such module and refuses it",
+    })
+  ),
   // #2776: an all-scalar Result too wide for the packed word crosses a Nish
   // call as { i1, i64, i64 }, so a module that declares a std/ method
   // returning Result<i64, i32> declares it by value.

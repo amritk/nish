@@ -4,7 +4,7 @@
   "source": {
     "title": "SHA-3 and SHAKE",
     "main": "fips202-sha3",
-    "sha256": "6152ddf0050556ca0e218b4fa1725537e70aecc9b4a2112e2acdb146e73291c6"
+    "sha256": "e295507f6563e5a14b5be81102a3727adda5eb99394182f223300a96d1e2543e"
   },
   "sources": [
     {
