@@ -1,8 +1,9 @@
 {
-  "title": "SHA-2, HMAC and HKDF",
+  "title": "SHA-2, SHA-3, HMAC and HKDF",
   "kernels": [
     { "name": "sha256", "sizes": [64, 1024, 1048576], "unit": "MB/s" },
     { "name": "sha512", "sizes": [64, 1024, 1048576], "unit": "MB/s" },
+    { "name": "sha3-256", "sizes": [64, 1024, 1048576], "unit": "MB/s" },
     { "name": "hmac-sha256", "sizes": [64, 1024], "unit": "MB/s" },
     { "name": "hkdf-sha256", "sizes": [32], "unit": "op/s" }
   ],

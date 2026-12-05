@@ -8,6 +8,7 @@ publish = false
 hkdf = "=0.13.0"
 hmac = "=0.13.0"
 sha2 = "=0.11.1"
+sha3 = "=0.12.0"
 
 [profile.release]
 codegen-units = 1

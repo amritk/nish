@@ -1,0 +1,1145 @@
+{
+  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "contract": "fips202-sha3",
+  "source": {
+    "title": "SHA-3 and SHAKE",
+    "main": "fips202-sha3",
+    "sha256": "e295507f6563e5a14b5be81102a3727adda5eb99394182f223300a96d1e2543e"
+  },
+  "sources": [
+    {
+      "id": "fips202-sha3",
+      "path": "../specs/fips202-sha3.xml"
+    }
+  ],
+  "target": {
+    "module": "nish/crypto/sha3"
+  },
+  "requirements": [
+    {
+      "id": "R-SHA3-256",
+      "section": "3",
+      "level": "MUST",
+      "quote": "sha3_256 MUST return the 32-byte SHA3-256 digest of its message, Keccak[512] over the message followed by the domain bits 01, cut to 256 bits (FIPS 202 Section 6.1)."
+    },
+    {
+      "id": "R-SHA3-512",
+      "section": "3",
+      "level": "MUST",
+      "quote": "sha3_512 MUST return the 64-byte SHA3-512 digest of its message, Keccak[1024] over the message followed by the domain bits 01, cut to 512 bits (FIPS 202 Section 6.1)."
+    },
+    {
+      "id": "R-SHAKE128",
+      "section": "3",
+      "level": "MUST",
+      "quote": "shake128 MUST return the first length bytes of SHAKE128 of its message, Keccak[256] over the message followed by the domain bits 1111 (FIPS 202 Section 6.2)."
+    },
+    {
+      "id": "R-SHAKE256",
+      "section": "3",
+      "level": "MUST",
+      "quote": "shake256 MUST return the first length bytes of SHAKE256 of its message, Keccak[512] over the message followed by the domain bits 1111 (FIPS 202 Section 6.2)."
+    },
+    {
+      "id": "R-PAD",
+      "section": "3",
+      "level": "MUST",
+      "quote": "Each function MUST pad with pad10*1 after the domain bits, so a message one byte short of a whole block ends in a single padding byte that holds both the domain bits and the final 1 bit (FIPS 202 Sections 5.1 and B.2)."
+    },
+    {
+      "id": "R-SHAKE-LEN",
+      "section": "4",
+      "level": "MUST",
+      "quote": "shake128 and shake256 MUST return exactly length bytes for a length of zero or more, and an empty array for a negative length."
+    },
+    {
+      "id": "R-SHAKE-RATE",
+      "section": "4",
+      "level": "MUST",
+      "quote": "An output longer than the rate (168 bytes for SHAKE128, 136 for SHAKE256) MUST continue with further permutations of the same state, so that a shorter output is a prefix of a longer one (FIPS 202 Section 4, Algorithm 8, steps 7 to 10)."
+    }
+  ],
+  "exclusions": [
+    {
+      "section": "6",
+      "quote": "The permutation and the absorbing and squeezing of bytes MUST NOT branch on, or index memory by, the value of a message byte, so that their running time depends only on the message's length and the output's.",
+      "reason": "How the code runs, not what it returns: no functional test observes a branch, an address or a running time. The module's code is read for it in its security record, docs/security/crypto-sha3.md."
+    }
+  ],
+  "functions": [
+    {
+      "name": "sha3_256",
+      "params": [
+        {
+          "name": "message",
+          "type": "bytes"
+        }
+      ],
+      "returns": "bytes"
+    },
+    {
+      "name": "sha3_512",
+      "params": [
+        {
+          "name": "message",
+          "type": "bytes"
+        }
+      ],
+      "returns": "bytes"
+    },
+    {
+      "name": "shake128",
+      "params": [
+        {
+          "name": "message",
+          "type": "bytes"
+        },
+        {
+          "name": "length",
+          "type": "i32"
+        }
+      ],
+      "returns": "bytes"
+    },
+    {
+      "name": "shake256",
+      "params": [
+        {
+          "name": "message",
+          "type": "bytes"
+        },
+        {
+          "name": "length",
+          "type": "i32"
+        }
+      ],
+      "returns": "bytes"
+    }
+  ],
+  "clauses": [
+    {
+      "kind": "vector",
+      "id": "SHA3-256-0",
+      "title": "the empty message, one padded block",
+      "covers": ["R-SHA3-256", "R-PAD"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.sha3_256(b\"\").hexdigest())'"
+      },
+      "section": "7",
+      "call": "sha3_256",
+      "args": [
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "hex": "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHA3-256-ABC",
+      "title": "\"abc\", one block",
+      "covers": ["R-SHA3-256", "R-PAD"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.sha3_256(b\"abc\").hexdigest())'"
+      },
+      "section": "7",
+      "call": "sha3_256",
+      "args": [
+        {
+          "ascii": "abc"
+        }
+      ],
+      "expect": {
+        "hex": "3a985da74fe225b2045c172d6bd390bd855f086e3e9d525b46bfe24511431532"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHA3-256-135",
+      "title": "135 bytes: the domain bits and the final bit share the block's last byte",
+      "covers": ["R-SHA3-256", "R-PAD"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.sha3_256(bytes.fromhex(\"a3\"*135)).hexdigest())'"
+      },
+      "section": "7",
+      "call": "sha3_256",
+      "args": [
+        {
+          "hex": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+        }
+      ],
+      "expect": {
+        "hex": "d51927265ca4bf0cc8b4453387700918c03f8894e395ad437d4573f3be4d2c34"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHA3-256-136",
+      "title": "136 bytes, one whole block of rate 136, padded into a second",
+      "covers": ["R-SHA3-256", "R-PAD"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.sha3_256(bytes.fromhex(\"a3\"*136)).hexdigest())'"
+      },
+      "section": "7",
+      "call": "sha3_256",
+      "args": [
+        {
+          "hex": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+        }
+      ],
+      "expect": {
+        "hex": "0adf6bfb359ae40019b67d8c49c361574b70242a6b752de6f9e0d426ca177f7a"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHA3-256-137",
+      "title": "137 bytes, one byte into the second block",
+      "covers": ["R-SHA3-256", "R-PAD"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.sha3_256(bytes.fromhex(\"a3\"*137)).hexdigest())'"
+      },
+      "section": "7",
+      "call": "sha3_256",
+      "args": [
+        {
+          "hex": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+        }
+      ],
+      "expect": {
+        "hex": "e2fa06eaa22fe60106af67d5f6ea093fe58f07d2dcfb06d51057953f114849a7"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHA3-256-200",
+      "title": "200 bytes of a3, the 1600-bit message of NIST's SHA-3 examples",
+      "covers": ["R-SHA3-256", "R-PAD"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.sha3_256(bytes.fromhex(\"a3\"*200)).hexdigest())'"
+      },
+      "section": "7",
+      "call": "sha3_256",
+      "args": [
+        {
+          "hex": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+        }
+      ],
+      "expect": {
+        "hex": "79f38adec5c20307a98ef76e8324afbfd46cfd81b22e3973c65fa1bd9de31787"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHA3-512-0",
+      "title": "the empty message, one padded block",
+      "covers": ["R-SHA3-512", "R-PAD"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.sha3_512(b\"\").hexdigest())'"
+      },
+      "section": "7",
+      "call": "sha3_512",
+      "args": [
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "hex": "a69f73cca23a9ac5c8b567dc185a756e97c982164fe25859e0d1dcc1475c80a615b2123af1f5f94c11e3e9402c3ac558f500199d95b6d3e301758586281dcd26"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHA3-512-ABC",
+      "title": "\"abc\", one block",
+      "covers": ["R-SHA3-512", "R-PAD"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.sha3_512(b\"abc\").hexdigest())'"
+      },
+      "section": "7",
+      "call": "sha3_512",
+      "args": [
+        {
+          "ascii": "abc"
+        }
+      ],
+      "expect": {
+        "hex": "b751850b1a57168a5693cd924b6b096e08f621827444f70d884f5d0240d2712e10e116e9192af3c91a7ec57647e3934057340b4cf408d5a56592f8274eec53f0"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHA3-512-71",
+      "title": "71 bytes: the domain bits and the final bit share the block's last byte",
+      "covers": ["R-SHA3-512", "R-PAD"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.sha3_512(bytes.fromhex(\"a3\"*71)).hexdigest())'"
+      },
+      "section": "7",
+      "call": "sha3_512",
+      "args": [
+        {
+          "hex": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+        }
+      ],
+      "expect": {
+        "hex": "3179c85b18c790518b1ddb02e6953b01b2d01ff72409b1ce0b38828c710ab7c0bd98f0a5c5861692c3954d8ce4fb02da42560be129c4dd5b3eadcb02908676e0"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHA3-512-72",
+      "title": "72 bytes, one whole block of rate 72, padded into a second",
+      "covers": ["R-SHA3-512", "R-PAD"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.sha3_512(bytes.fromhex(\"a3\"*72)).hexdigest())'"
+      },
+      "section": "7",
+      "call": "sha3_512",
+      "args": [
+        {
+          "hex": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+        }
+      ],
+      "expect": {
+        "hex": "d24ce75b87c7be36e3fedbaa285f563d3efcc13663f5eb2fdd0c60033dab04e894d343b3971bc0c9ba30e0dde18106cbaaa955c8c3c0bf1ec3490aafcae15788"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHA3-512-73",
+      "title": "73 bytes, one byte into the second block",
+      "covers": ["R-SHA3-512", "R-PAD"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.sha3_512(bytes.fromhex(\"a3\"*73)).hexdigest())'"
+      },
+      "section": "7",
+      "call": "sha3_512",
+      "args": [
+        {
+          "hex": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+        }
+      ],
+      "expect": {
+        "hex": "b5d2e4263c9ee9c66993a29db88c04a479df53ad69fb6742dffb0789a14e35fe46bc0f3a8bac7a2b83335b9b4ebb05b07fce2960a790e628a1dde08eb6bb22e0"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHA3-512-200",
+      "title": "200 bytes of a3, three blocks and a partial one",
+      "covers": ["R-SHA3-512", "R-PAD"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.sha3_512(bytes.fromhex(\"a3\"*200)).hexdigest())'"
+      },
+      "section": "7",
+      "call": "sha3_512",
+      "args": [
+        {
+          "hex": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+        }
+      ],
+      "expect": {
+        "hex": "e76dfad22084a8b1467fcf2ffa58361bec7628edf5f3fdc0e4805dc48caeeca81b7c13c30adf52a3659584739a2df46be589c51ca1a4a8416df6545a1ce8ba00"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHAKE128-0",
+      "title": "the empty message, 32 bytes out",
+      "covers": ["R-SHAKE128", "R-PAD"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.shake_128(b\"\").hexdigest(32))'"
+      },
+      "section": "7",
+      "call": "shake128",
+      "args": [
+        {
+          "hex": ""
+        },
+        {
+          "int": 32,
+          "label": "length"
+        }
+      ],
+      "expect": {
+        "hex": "7f9c2ba4e88f827d616045507605853ed73b8093f6efbc88eb1a6eacfa66ef26"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHAKE128-ABC",
+      "title": "\"abc\", 32 bytes out",
+      "covers": ["R-SHAKE128", "R-PAD"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.shake_128(b\"abc\").hexdigest(32))'"
+      },
+      "section": "7",
+      "call": "shake128",
+      "args": [
+        {
+          "hex": "616263"
+        },
+        {
+          "int": 32,
+          "label": "length"
+        }
+      ],
+      "expect": {
+        "hex": "5881092dd818bf5cf8a3ddb793fbcba74097d5c526a6d35f97b83351940f2cc8"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHAKE128-167",
+      "title": "167 bytes: the domain bits and the final bit share the block's last byte",
+      "covers": ["R-SHAKE128", "R-PAD", "R-SHAKE-RATE"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.shake_128(bytes.fromhex(\"a3\"*167)).hexdigest(32))'"
+      },
+      "section": "7",
+      "call": "shake128",
+      "args": [
+        {
+          "hex": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+        },
+        {
+          "int": 32,
+          "label": "length"
+        }
+      ],
+      "expect": {
+        "hex": "e783d770f81839ef4c1584c25275d85110fae5d7cb94ae5dbeebefb328c8034d"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHAKE128-168",
+      "title": "168 bytes, one whole block of rate 168",
+      "covers": ["R-SHAKE128", "R-PAD", "R-SHAKE-RATE"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.shake_128(bytes.fromhex(\"a3\"*168)).hexdigest(32))'"
+      },
+      "section": "7",
+      "call": "shake128",
+      "args": [
+        {
+          "hex": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+        },
+        {
+          "int": 32,
+          "label": "length"
+        }
+      ],
+      "expect": {
+        "hex": "4d24ec06f7d2b3a71ca0a1b0f3ac5ce970beebd83008e7497dd72cfc34c967aa"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHAKE128-169",
+      "title": "169 bytes, one byte into the second block",
+      "covers": ["R-SHAKE128", "R-PAD", "R-SHAKE-RATE"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.shake_128(bytes.fromhex(\"a3\"*169)).hexdigest(32))'"
+      },
+      "section": "7",
+      "call": "shake128",
+      "args": [
+        {
+          "hex": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+        },
+        {
+          "int": 32,
+          "label": "length"
+        }
+      ],
+      "expect": {
+        "hex": "ce80283ed531d1b216a242bf6352921104a4b1b5e41c25adf13573b106146045"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHAKE128-OUT-0",
+      "title": "no output asked, no bytes given",
+      "covers": ["R-SHAKE128", "R-PAD", "R-SHAKE-LEN"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.shake_128(b\"\").hexdigest(0))'"
+      },
+      "section": "7",
+      "call": "shake128",
+      "args": [
+        {
+          "hex": ""
+        },
+        {
+          "int": 0,
+          "label": "length"
+        }
+      ],
+      "expect": {
+        "hex": ""
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHAKE128-OUT-400",
+      "title": "400 bytes out, three squeezes of rate 168",
+      "covers": ["R-SHAKE128", "R-PAD", "R-SHAKE-LEN", "R-SHAKE-RATE"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.shake_128(bytes.fromhex(\"a3\"*200)).hexdigest(400))'"
+      },
+      "section": "7",
+      "call": "shake128",
+      "args": [
+        {
+          "hex": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+        },
+        {
+          "int": 400,
+          "label": "length"
+        }
+      ],
+      "expect": {
+        "hex": "131ab8d2b594946b9c81333f9bb6e0ce75c3b93104fa3469d3917457385da037cf232ef7164a6d1eb448c8908186ad852d3f85a5cf28da1ab6fe3438171978467f1c05d58c7ef38c284c41f6c2221a76f12ab1c04082660250802294fb87180213fdef5b0ecb7df50ca1f8555be14d32e10f6edcde892c09424b29f597afc270c904556bfcb47a7d40778d390923642b3cbd0579e60908d5a000c1d08b98ef933f806445bf87f8b009ba9e94f7266122ed7ac24e5e266c42a82fa1bbefb7b8db0066e16a85e0493f07df4809aec084a593748ac3dde5a6d7aae1e8b6e5352b2d71efbb47d4caeed5e6d633805d2d323e6fd81b4684b93a2677d45e7421c2c6aea259b855a698fd7d13477a1fe53e5a4a6197dbec5ce95f505b520bcd9570c4a8265a7e01f89c0c002c59bfec6cd4a5c109258953ee5ee70cd577ee217af21fa70178f0946c9bf6ca8751793479f6b537737e40b6ed28511d8a2d7e73eb75f8daac912ff906e0ab955b083bac45a8e5e9b744c8506f37e9b4e749a184b30f43eb188d855f1b70d71ff3e50c537ac1b0f8"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHAKE256-0",
+      "title": "the empty message, 64 bytes out",
+      "covers": ["R-SHAKE256", "R-PAD"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.shake_256(b\"\").hexdigest(64))'"
+      },
+      "section": "7",
+      "call": "shake256",
+      "args": [
+        {
+          "hex": ""
+        },
+        {
+          "int": 64,
+          "label": "length"
+        }
+      ],
+      "expect": {
+        "hex": "46b9dd2b0ba88d13233b3feb743eeb243fcd52ea62b81b82b50c27646ed5762fd75dc4ddd8c0f200cb05019d67b592f6fc821c49479ab48640292eacb3b7c4be"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHAKE256-ABC",
+      "title": "\"abc\", 64 bytes out",
+      "covers": ["R-SHAKE256", "R-PAD"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.shake_256(b\"abc\").hexdigest(64))'"
+      },
+      "section": "7",
+      "call": "shake256",
+      "args": [
+        {
+          "hex": "616263"
+        },
+        {
+          "int": 64,
+          "label": "length"
+        }
+      ],
+      "expect": {
+        "hex": "483366601360a8771c6863080cc4114d8db44530f8f1e1ee4f94ea37e78b5739d5a15bef186a5386c75744c0527e1faa9f8726e462a12a4feb06bd8801e751e4"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHAKE256-135",
+      "title": "135 bytes: the domain bits and the final bit share the block's last byte",
+      "covers": ["R-SHAKE256", "R-PAD", "R-SHAKE-RATE"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.shake_256(bytes.fromhex(\"a3\"*135)).hexdigest(64))'"
+      },
+      "section": "7",
+      "call": "shake256",
+      "args": [
+        {
+          "hex": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+        },
+        {
+          "int": 64,
+          "label": "length"
+        }
+      ],
+      "expect": {
+        "hex": "36acdc8ec09dad14523122174245fb10f297998ec08d524d65c90fe57ac0d0066259f116f9d104a4f53eaee2f5916b920fac7ab13816d59de6d52e6b00ff194d"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHAKE256-136",
+      "title": "136 bytes, one whole block of rate 136",
+      "covers": ["R-SHAKE256", "R-PAD", "R-SHAKE-RATE"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.shake_256(bytes.fromhex(\"a3\"*136)).hexdigest(64))'"
+      },
+      "section": "7",
+      "call": "shake256",
+      "args": [
+        {
+          "hex": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+        },
+        {
+          "int": 64,
+          "label": "length"
+        }
+      ],
+      "expect": {
+        "hex": "ed6a19aeeec3d80f588cc95d705e6c3244a0586d2b15fb0f27070f3002e864e0a27342e8672c6f900ca24c26718c189078e5d6d5e360b1ca58572084e57f9204"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHAKE256-137",
+      "title": "137 bytes, one byte into the second block",
+      "covers": ["R-SHAKE256", "R-PAD", "R-SHAKE-RATE"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.shake_256(bytes.fromhex(\"a3\"*137)).hexdigest(64))'"
+      },
+      "section": "7",
+      "call": "shake256",
+      "args": [
+        {
+          "hex": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+        },
+        {
+          "int": 64,
+          "label": "length"
+        }
+      ],
+      "expect": {
+        "hex": "fb3cb4ff0b116bbe00040673d4767ef51798acaf30c24f66c73a79421954d698d1384f4f53525aec5b6586215a1f9f32e49fe6bb2947298ea2e1f598b9cb73df"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHAKE256-OUT-300",
+      "title": "300 bytes out, three squeezes of rate 136",
+      "covers": ["R-SHAKE256", "R-PAD", "R-SHAKE-LEN", "R-SHAKE-RATE"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.shake_256(bytes.fromhex(\"a3\"*200)).hexdigest(300))'"
+      },
+      "section": "7",
+      "call": "shake256",
+      "args": [
+        {
+          "hex": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+        },
+        {
+          "int": 300,
+          "label": "length"
+        }
+      ],
+      "expect": {
+        "hex": "cd8a920ed141aa0407a22d59288652e9d9f1a7ee0c1e7c1ca699424da84a904d2d700caae7396ece96604440577da4f3aa22aeb8857f961c4cd8e06f0ae6610b1048a7f64e1074cd629e85ad7566048efc4fb500b486a3309a8f26724c0ed628001a1099422468de726f1061d99eb9e93604d5aa7467d4b1bd6484582a384317d7f47d750b8f5499512bb85a226c4243556e696f6bd072c5aa2d9b69730244b56853d16970ad817e213e470618178001c9fb56c54fefa5fee67d2da524bb3b0b61ef0e9114a92cdbb6cccb98615cfe76e3510dd88d1cc28ff99287512f24bfafa1a76877b6f37198e3a641c68a7c42d45fa7acc10dae5f3cefb7b735f12d4e589f7a456e78c0f5e4c4471fffa5e4fa0514ae974d8c2648513b5db494cea847156d277ad0e141c24c7839064c"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHAKE128-NEG",
+      "title": "a negative length gives an empty array",
+      "covers": ["R-SHAKE-LEN"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.shake_128(b\"\").hexdigest(max(-1, 0)))'"
+      },
+      "section": "7",
+      "call": "shake128",
+      "args": [
+        {
+          "hex": ""
+        },
+        {
+          "int": -1,
+          "label": "length"
+        }
+      ],
+      "expect": {
+        "hex": ""
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHAKE256-NEG",
+      "title": "a negative length gives an empty array",
+      "covers": ["R-SHAKE-LEN"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.shake_256(b\"abc\").hexdigest(max(-5, 0)))'"
+      },
+      "section": "7",
+      "call": "shake256",
+      "args": [
+        {
+          "hex": "616263"
+        },
+        {
+          "int": -5,
+          "label": "length"
+        }
+      ],
+      "expect": {
+        "hex": ""
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHA3-256-MONTE-0",
+      "title": "NIST CAVP SHA3_256Monte, COUNT = 0: the seed hashed 1,000 times, each digest the next message",
+      "covers": ["R-SHA3-256"],
+      "source": {
+        "command": "python3 -c 'import hashlib, functools; print(functools.reduce(lambda x, _: hashlib.sha3_256(x).digest(), range(1000), bytes.fromhex(\"aa64f7245e2177c654eb4de360da8761a516fdc7578c3498c5e582e096b8730c\")).hex())'"
+      },
+      "section": "7",
+      "call": "sha3_256",
+      "args": [
+        {
+          "hex": "aa64f7245e2177c654eb4de360da8761a516fdc7578c3498c5e582e096b8730c"
+        }
+      ],
+      "expect": {
+        "hex": "225cbac2be6f329d94228c5360a1c177bc495a761c442a1771b1d18555c309a5"
+      },
+      "iterate": {
+        "count": 1000,
+        "names": ["x"],
+        "next": [
+          {
+            "call": "sha3_256",
+            "args": [
+              {
+                "var": "x"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-LEN-256",
+      "title": "sha3_256 gives 32 bytes for any message",
+      "covers": ["R-SHA3-256"],
+      "forall": [
+        {
+          "name": "m",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 300
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "op": "len",
+            "args": [
+              {
+                "call": "sha3_256",
+                "args": [
+                  {
+                    "var": "m"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "int": 32
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-LEN-512",
+      "title": "sha3_512 gives 64 bytes for any message",
+      "covers": ["R-SHA3-512"],
+      "forall": [
+        {
+          "name": "m",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 300
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "op": "len",
+            "args": [
+              {
+                "call": "sha3_512",
+                "args": [
+                  {
+                    "var": "m"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "int": 64
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-CHUNK-256",
+      "title": "the digest depends on every byte: appending one byte changes it",
+      "covers": ["R-SHA3-256", "R-PAD"],
+      "forall": [
+        {
+          "name": "m",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 300
+        },
+        {
+          "name": "b",
+          "type": "bytes",
+          "minLen": 1,
+          "maxLen": 1
+        }
+      ],
+      "assert": {
+        "op": "!=",
+        "args": [
+          {
+            "call": "sha3_256",
+            "args": [
+              {
+                "var": "m"
+              }
+            ]
+          },
+          {
+            "call": "sha3_256",
+            "args": [
+              {
+                "op": "concat",
+                "args": [
+                  {
+                    "var": "m"
+                  },
+                  {
+                    "var": "b"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-CHUNK-512",
+      "title": "the digest depends on every byte: appending one byte changes it",
+      "covers": ["R-SHA3-512", "R-PAD"],
+      "forall": [
+        {
+          "name": "m",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 300
+        },
+        {
+          "name": "b",
+          "type": "bytes",
+          "minLen": 1,
+          "maxLen": 1
+        }
+      ],
+      "assert": {
+        "op": "!=",
+        "args": [
+          {
+            "call": "sha3_512",
+            "args": [
+              {
+                "var": "m"
+              }
+            ]
+          },
+          {
+            "call": "sha3_512",
+            "args": [
+              {
+                "op": "concat",
+                "args": [
+                  {
+                    "var": "m"
+                  },
+                  {
+                    "var": "b"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-SHAKE128-LEN",
+      "title": "shake128 gives exactly the bytes asked for",
+      "covers": ["R-SHAKE-LEN"],
+      "forall": [
+        {
+          "name": "m",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 200
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 0,
+          "max": 600
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "op": "len",
+            "args": [
+              {
+                "call": "shake128",
+                "args": [
+                  {
+                    "var": "m"
+                  },
+                  {
+                    "var": "n"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "var": "n"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-SHAKE256-LEN",
+      "title": "shake256 gives exactly the bytes asked for",
+      "covers": ["R-SHAKE-LEN"],
+      "forall": [
+        {
+          "name": "m",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 200
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 0,
+          "max": 600
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "op": "len",
+            "args": [
+              {
+                "call": "shake256",
+                "args": [
+                  {
+                    "var": "m"
+                  },
+                  {
+                    "var": "n"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "var": "n"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-SHAKE128-PREFIX",
+      "title": "a shorter output is a prefix of a longer one",
+      "covers": ["R-SHAKE-RATE", "R-SHAKE128"],
+      "forall": [
+        {
+          "name": "m",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 200
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 0,
+          "max": 400
+        },
+        {
+          "name": "k",
+          "type": "i32",
+          "min": 0,
+          "max": 400
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "op": "slice",
+            "args": [
+              {
+                "call": "shake128",
+                "args": [
+                  {
+                    "var": "m"
+                  },
+                  {
+                    "op": "+",
+                    "args": [
+                      {
+                        "var": "n"
+                      },
+                      {
+                        "var": "k"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "int": 0
+              },
+              {
+                "var": "n"
+              }
+            ]
+          },
+          {
+            "call": "shake128",
+            "args": [
+              {
+                "var": "m"
+              },
+              {
+                "var": "n"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-SHAKE256-PREFIX",
+      "title": "a shorter output is a prefix of a longer one",
+      "covers": ["R-SHAKE-RATE", "R-SHAKE256"],
+      "forall": [
+        {
+          "name": "m",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 200
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 0,
+          "max": 400
+        },
+        {
+          "name": "k",
+          "type": "i32",
+          "min": 0,
+          "max": 400
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "op": "slice",
+            "args": [
+              {
+                "call": "shake256",
+                "args": [
+                  {
+                    "var": "m"
+                  },
+                  {
+                    "op": "+",
+                    "args": [
+                      {
+                        "var": "n"
+                      },
+                      {
+                        "var": "k"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "int": 0
+              },
+              {
+                "var": "n"
+              }
+            ]
+          },
+          {
+            "call": "shake256",
+            "args": [
+              {
+                "var": "m"
+              },
+              {
+                "var": "n"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "outOfScope": [
+    {
+      "name": "Shake128",
+      "reason": "the streaming form of shake128; a vector row and a property here call only functions, so the class's absorb, squeezeInto and reset are left to nish's own tests (tests/link/crypto_sha3), which hold a squeeze split across calls to the one-shot output"
+    },
+    {
+      "name": "Shake256",
+      "reason": "the streaming form of shake256, left to nish's own tests for the same reason"
+    },
+    {
+      "name": "SHA3_256_SIZE",
+      "reason": "a constant, not a function; P-LEN-256 tests the digest length it names"
+    },
+    {
+      "name": "SHA3_512_SIZE",
+      "reason": "a constant, not a function; P-LEN-512 tests the digest length it names"
+    }
+  ]
+}

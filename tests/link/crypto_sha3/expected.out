@@ -1,0 +1,76 @@
+PASS  SHA3_256_SIZE is 32 bytes (FIPS 202 §6.1)
+PASS  SHA3_512_SIZE is 64 bytes (FIPS 202 §6.1)
+PASS  SHA3-256 (ShortMsg Len = 0, 0 bytes)
+PASS  SHA3-256 (ShortMsg Len = 8, 1 bytes)
+PASS  SHA3-256 (ShortMsg Len = 16, 2 bytes)
+PASS  SHA3-256 (ShortMsg Len = 1080, 135 bytes)
+PASS  SHA3-256 (ShortMsg Len = 1088, 136 bytes)
+PASS  SHA3-256 (LongMsg Len = 2184, 273 bytes)
+PASS  SHA3-256 (LongMsg Len = 3280, 410 bytes)
+PASS  SHA3-512 (ShortMsg Len = 0, 0 bytes)
+PASS  SHA3-512 (ShortMsg Len = 8, 1 bytes)
+PASS  SHA3-512 (ShortMsg Len = 568, 71 bytes)
+PASS  SHA3-512 (ShortMsg Len = 576, 72 bytes)
+PASS  SHA3-512 (LongMsg Len = 1160, 145 bytes)
+PASS  SHA3-256 Monte checkpoint 0 (Monte COUNT = 0)
+PASS  SHA3-256 Monte checkpoint 1 (Monte COUNT = 1)
+PASS  SHA3-256 Monte checkpoint 2 (Monte COUNT = 2)
+PASS  SHAKE128 (VariableOut COUNT = 0, 16 bytes out)
+PASS  SHAKE128 (VariableOut COUNT = 1116, 140 bytes out)
+PASS  SHAKE128 of the empty message (SHAKE128ShortMsg Len = 0, 16 bytes out)
+PASS  SHAKE256 (VariableOut COUNT = 0, 2 bytes out)
+PASS  SHAKE256 (VariableOut COUNT = 1240, 250 bytes out)
+PASS  SHAKE256 of the empty message (SHAKE256ShortMsg Len = 0, 32 bytes out)
+PASS  SHAKE128 of 200 bytes of a3, 500 bytes out (checked against hashlib)
+PASS  SHAKE256 of 200 bytes of a3, 300 bytes out (checked against hashlib)
+PASS  SHAKE128 of 167 bytes of a3, one short of the rate (checked against hashlib)
+PASS  SHAKE128 of 168 bytes of a3, one rate (checked against hashlib)
+PASS  SHAKE256 of 135 bytes of a3, one short of the rate (checked against hashlib)
+PASS  SHAKE256 of 136 bytes of a3, one rate (checked against hashlib)
+PASS  SHA3-256 of 137 bytes of a3, one past the rate (checked against hashlib)
+PASS  SHA3-512 of 73 bytes of a3, one past the rate (checked against hashlib)
+PASS  the 500 bytes squeezed in one call
+PASS  the message absorbed a byte a call, squeezed a byte a call
+PASS  squeezed 7 bytes a call
+PASS  squeezed 168 bytes a call, one rate
+PASS  squeezed 169 bytes a call, one past the rate
+PASS  absorb of the whole message answers true
+PASS  absorbed whole, squeezed 10 bytes a call
+PASS  the message cut in two anywhere gives one output (first bad cut, -1 if none)
+PASS  Shake256 absorbed in two parts, squeezed 137 bytes a call
+PASS  the shake128 one-shot's first 16 bytes are its 500-byte output's
+PASS  squeezeInto with a negative start answers false
+PASS  squeezeInto with a negative length answers false
+PASS  squeezeInto starting past the end answers false
+PASS  squeezeInto running past the end answers false
+PASS  squeezeInto at the largest i32 answers false
+PASS  a refused squeezeInto writes nothing
+PASS  absorb after refused squeezeIntos answers true
+PASS  refused squeezeIntos before the first squeeze left the stream absorbing
+PASS  squeezeInto mid-stream running past the end answers false
+PASS  a refusal mid-stream did not advance the stream
+PASS  squeezeInto of no bytes at the very end answers true
+PASS  squeezeInto of the whole array answers true
+PASS  the refused calls did not advance the stream
+PASS  absorb after a squeeze answers false
+PASS  squeezeInto after a refused absorb answers true
+PASS  a refused absorb left the stream alone
+PASS  absorb after reset answers true
+PASS  reset starts a new message
+PASS  Shake256 squeezeInto of the whole array answers true
+PASS  Shake256 absorb after a squeeze answers false
+PASS  Shake256 squeezeInto running past the end answers false
+PASS  Shake256 of nothing squeezes the empty message's output
+PASS  Shake256 squeezeInto after its refusals answers true
+PASS  Shake256's refusals neither absorbed nor advanced the stream
+PASS  Shake256 reset starts a new message
+PASS  a first squeezeInto of no bytes answers true
+PASS  absorb after a squeeze of no bytes answers false
+PASS  a squeeze of no bytes padded the message as it was
+PASS  reset mid-absorb starts a new message
+PASS  shake128 with a negative length gives no bytes
+PASS  shake256 with a negative length gives no bytes
+PASS  shake256 with a length of 0 gives no bytes
+PASS  each digest is a fresh array
+PASS  a SHA3-512 digest is SHA3_512_SIZE bytes long
+sha3: 75 passed, 0 failed, 0 skipped
