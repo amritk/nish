@@ -2,8 +2,12 @@
 // examples/gfx/demos/build.mjs; docs/wp89-gfx.md §20): that the committed
 // build is the one build.mjs writes now, that the page states each module's
 // size as the build printed it, that each demo's module runs 120 frames in
-// headless Chromium and draws a frame that is not blank, and that the page
-// itself starts a demo from its card, and starts nothing without WebGPU.
+// headless Chromium and draws a frame that is not blank, that a threaded demo
+// (swarm, terrain; §21) runs its pieces on more than one worker of the page's
+// pool when the page is cross-origin isolated and on one thread when it is
+// not, that the page itself starts a demo from its card (a threaded one on
+// ?workers=N, saying so), starts nothing without WebGPU, and that its service
+// worker adds the headers that isolate it.
 // Each check that can pass for the wrong reason has a twin that feeds it the
 // wrong input and must see it fail.
 //
@@ -20,6 +24,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import vm from "node:vm"
 import zlib from "node:zlib"
 import { DEMOS, sizeText } from "../../examples/gfx/demos/gallery-list.mjs"
 import { findChromium, inChromium, readCanvas } from "../gfx/chromium.js"
@@ -193,7 +198,16 @@ let adapter = chromium !== null
 if (chromium === null) {
   skip("gfx-demos: no Chromium found (NISH_CHROMIUM, google-chrome or chromium), so no demo is run in a page")
 }
-for (const { name } of DEMOS) {
+/**
+ * Whether a threaded run spread its pieces: the page ran more than one
+ * thread, and more than one of its workers ran a piece (`pieces` is each
+ * worker's count, from the module's nish_worker_pieces).
+ */
+const spread = (answer) =>
+  answer.threads?.count > 1 && (answer.pieces ?? []).filter((n) => n > 0).length > 1
+/** The pool a threaded demo is run with: three workers, whatever the machine's cores. */
+const WORKERS = 3
+for (const { name, threads } of DEMOS) {
   if (!adapter) {
     break
   }
@@ -201,8 +215,20 @@ for (const { name } of DEMOS) {
   fs.mkdirSync(dir)
   fs.copyFileSync(path.join(out, `${name}.wasm`), path.join(dir, "main.wasm"))
   fs.copyFileSync(path.join(out, `${name}.mjs`), path.join(dir, "main.mjs"))
-  // SwiftShader draws a raymarch frame in about 240 ms here; a frame may take 400.
-  const answer = await readCanvas({ dir, page: "gfx", frames: FRAMES, frameMs: 400, chromium })
+  // SwiftShader draws a raymarch frame in about 240 ms here; a frame may take
+  // 400. A threaded demo runs on a cross-origin isolated page, on the pool the
+  // page sizes itself (one worker fewer than the cores), and a frame may take
+  // 800: on the macOS runner's Metal, swarm drew 110 and then 119 of its 120
+  // frames inside the 400 ms deadline, still drawing. The deadline only ends
+  // the wait on a page that stopped drawing.
+  const answer = await readCanvas({
+    dir,
+    page: "gfx",
+    frames: FRAMES,
+    frameMs: threads ? 800 : 400,
+    chromium,
+    ...(threads ? { isolated: true } : {}),
+  })
   if (answer.skip !== undefined || answer.adapter === false) {
     skip(`gfx-demos: ${answer.skip ?? "no GPU adapter answered (Chromium's WebGPU)"}, so no demo is run in a page`)
     adapter = false
@@ -228,6 +254,184 @@ for (const { name } of DEMOS) {
       seen.ok,
     JSON.stringify({ width: answer.width, height: answer.height, settings: answer.settings, ...seen })
   )
+  if (!threads) {
+    continue
+  }
+  // The spread is read on a pool of WORKERS workers, whatever the cores, over
+  // a few frames.
+  const pooled = await readCanvas({ dir, page: "gfx", frames: 10, frameMs: 400, chromium, isolated: true, workers: WORKERS })
+  check(
+    `gfx-demos: ${name}.wasm on a cross-origin isolated page runs its pieces on more than one worker of a ${WORKERS}-worker pool`,
+    pooled.error === undefined &&
+      pooled.running === true &&
+      pooled.threads?.count === WORKERS + 1 &&
+      pooled.pieces?.length === WORKERS &&
+      spread(pooled),
+    JSON.stringify({ error: pooled.error, running: pooled.running, threads: pooled.threads, pieces: pooled.pieces })
+  )
+  // Its twin: the same isolated page with the pool forced to no worker runs
+  // every piece on the page's thread, and the predicate must refuse it.
+  const alone = await readCanvas({ dir, page: "gfx", frames: 10, frameMs: 400, chromium, isolated: true, workers: 0 })
+  check(
+    `gfx-demos: ${name}.wasm with its pool forced to no worker fails the more-than-one-worker test (its twin)`,
+    alone.error === undefined && alone.running === true && alone.threads?.count === 1 && !spread(alone),
+    JSON.stringify({ error: alone.error, running: alone.running, threads: alone.threads, pieces: alone.pieces })
+  )
+  // A page that is not cross-origin isolated has no shared memory: the page
+  // loads an unshared copy of the module, starts no worker, and still draws.
+  const single = await readCanvas({ dir, page: "gfx", frames: 10, frameMs: 400, chromium, workers: WORKERS })
+  const singlePixels = single.pixels ?? []
+  check(
+    `gfx-demos: ${name}.wasm on a page that is not cross-origin isolated runs on one thread, says why, and draws`,
+    single.error === undefined &&
+      single.running === true &&
+      single.errors?.length === 0 &&
+      single.failures?.length === 0 &&
+      single.threads?.count === 1 &&
+      single.threads?.reason === "not cross-origin isolated" &&
+      drawn(singlePixels).ok,
+    JSON.stringify({ ...single, pixels: singlePixels.length })
+  )
+  // A worker's stack has no guard page: nish_worker_run reads a canary word
+  // at its low end after every piece (docs/security/gfx.md, GFX-23). Writing
+  // over each worker's word stands in for a piece that overflowed through it,
+  // and the next piece a worker runs must stop the game with the panic; the
+  // first run above, whose words stand, is its twin.
+  const smashed = await readCanvas({ dir, page: "gfx", frames: 5, frameMs: 400, chromium, isolated: true, workers: WORKERS, smash: true })
+  check(
+    `gfx-demos: ${name}.wasm stops with "a worker's piece overflowed its stack" once a worker's stack canary is overwritten`,
+    smashed.error === undefined &&
+      smashed.threads?.stacks?.length === WORKERS &&
+      smashed.running === false &&
+      (smashed.failures ?? []).some((f) => f.includes("a worker's piece overflowed its stack")),
+    JSON.stringify({ error: smashed.error, running: smashed.running, threads: smashed.threads, failures: smashed.failures })
+  )
+}
+
+// A worker's stack is the link's main stack: the page sizes each worker's
+// block from WORKER_STACK, and a program the link fits in its 64 KiB fits on a
+// worker. The two numbers are written in two files; this keeps them one.
+{
+  const page = fs.readFileSync(path.join(root, "runtime", "page-gfx.mjs"), "utf8")
+  const build = fs.readFileSync(path.join(root, "scripts", "build.sh"), "utf8")
+  const worker = /^const WORKER_STACK = (\d+);$/m.exec(page)?.[1]
+  const link = /-Wl,-z,stack-size=(\d+)/.exec(build)?.[1]
+  check(
+    "gfx-demos: page-gfx.mjs's WORKER_STACK is the wasm link's -z stack-size",
+    worker !== undefined && worker === link,
+    JSON.stringify({ worker, link })
+  )
+}
+
+// A lock's contended path and a channel are left out of the wasm threads
+// runtime: both would wait, and the page's main thread may not. A program that
+// uses either fails at the threaded wasm-host link, which names the symbol,
+// rather than linking a wait that blocks the page.
+{
+  const programs = {
+    mutex: {
+      source: `import { Mutex, scope } from "nish/threads"
+class Counter { n: i32 = 0 }
+const LAST = new Int32Array(1)
+const bump = (total: Mutex<Counter>): i32 => {
+  using g = total.lock()
+  g.value.n = g.value.n + 1
+  return 0
+}
+/** Counts two workers' bumps. @returns the count */
+export const count = (): i32 => {
+  const done: i32[] = [0, 0]
+  const total = new Mutex<Counter>(new Counter())
+  {
+    using s = scope()
+    s.spawn(bump, total, done, 0)
+    s.spawn(bump, total, done, 1)
+  }
+  using g = total.lock()
+  LAST[0] = g.value.n
+  return LAST[0]
+}
+`,
+      symbols: ["nish_mutex_wait"],
+    },
+    channel: {
+      source: `import { Channel, scope } from "nish/threads"
+
+const LAST = new Int32Array(1)
+
+const produce = (ch: Channel<i32>): i32 => {
+  for (let i: i32 = 1; i <= 10; i++) {
+    ch.send(i)
+  }
+  return 0
+}
+
+const consume = (ch: Channel<i32>): i32 => {
+  let sum: i32 = 0
+  for (const x of ch) {
+    sum = sum + x
+  }
+  return sum
+}
+
+/**
+ * Sums 1 to \`n\` through a channel.
+ *
+ * @param n the last value sent
+ * @returns the sum
+ */
+export const total = (n: i32): i32 => {
+  const sent: i32[] = [0]
+  const sums: i32[] = [0]
+  const ch = new Channel<i32>()
+  {
+    using s = scope()
+    s.spawn(produce, ch, sent, 0)
+    s.spawn(consume, ch, sums, 0)
+  }
+  LAST[0] = sums[0] + n
+  return LAST[0]
+}
+`,
+      symbols: ["nish_channel_send"],
+    },
+  }
+  for (const [name, { source, symbols }] of Object.entries(programs)) {
+    const dir = path.join(scratch, `left-out-${name}`)
+    fs.mkdirSync(path.join(dir, "ll"), { recursive: true })
+    fs.writeFileSync(path.join(dir, "main.ts"), source)
+    const compiled = spawnSync(
+      nish,
+      ["main.ts", "--target", "wasm32", "--threads", "--allow-panics", "-o", "ll/"],
+      { cwd: dir, encoding: "utf8" }
+    )
+    const ll = compiled.status === 0 ? fs.readdirSync(path.join(dir, "ll")).filter((f) => f.endsWith(".ll")) : []
+    const linked =
+      ll.length === 0
+        ? undefined
+        : spawnSync(
+            "bash",
+            [
+              path.join(root, "scripts", "build.sh"),
+              ...ll.map((f) => path.join("ll", f)),
+              path.join(root, "runtime", "runtime-wasm.c"),
+              "-o",
+              "main.wasm",
+              "--profile",
+              "wasm-host",
+              "--threads",
+            ],
+            { cwd: dir, encoding: "utf8" }
+          )
+    check(
+      `gfx-demos: a ${name} program's threaded wasm-host link fails, naming ${symbols.join(", ")}`,
+      linked !== undefined &&
+        linked.status !== 0 &&
+        symbols.every((s) => linked.stderr.includes(`undefined symbol: ${s}`)) &&
+        !fs.existsSync(path.join(dir, "main.wasm")),
+      linked === undefined ? shown(compiled) : shown(linked)
+    )
+  }
 }
 
 // ---- the page ---------------------------------------------------------------
@@ -246,7 +450,7 @@ const route = (pathname) => {
 // soon as a real canvas context is configured (tests/gfx/chromium.js), so the
 // page's canvases get a context that presents into a texture the test reads;
 // everything else is the served page's own code.
-const STARTS = `(async () => {
+const starts = (name) => `(async () => {
   const frame = { texture: null, device: null, format: null, presents: 0 };
   const real = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (kind) {
@@ -271,7 +475,7 @@ const STARTS = `(async () => {
     while (!done() && performance.now() < until) await new Promise((r) => setTimeout(r, 20));
     return done();
   };
-  const card = document.querySelector('.card[data-demo="sprites"]');
+  const card = document.querySelector('.card[data-demo="${name}"]');
   await wait(() => !card.disabled && document.body.dataset.state === "idle", 2000);
   card.click();
   await wait(() => frame.presents >= 30 || document.body.dataset.state === "error", 60000);
@@ -300,11 +504,24 @@ const STARTS = `(async () => {
   }
   dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
   const closed = await wait(() => document.body.dataset.state === "idle" && !document.querySelector("#stage canvas"), 2000);
-  return { state, demo, size, presents: frame.presents, notice: document.getElementById("notice").textContent, pixels, closed };
+  const threads = card.querySelector(".threads");
+  return { state, demo, size, presents: frame.presents, notice: document.getElementById("notice").textContent, pixels, closed,
+    threads: threads === null ? null : { text: threads.textContent, count: threads.dataset.threads },
+    isolated: globalThis.crossOriginIsolated === true };
 })()`
 
 if (adapter) {
-  const started = await inChromium({ route, at: "/demos/", expression: STARTS, timeoutMs: 120000, chromium })
+  // Served cross-origin isolated, as a host that sends the headers would: a
+  // page that is not registers coi-sw.js and reloads, which would end the
+  // expression's page under it.
+  const started = await inChromium({
+    route,
+    at: "/demos/",
+    expression: starts("sprites"),
+    isolated: true,
+    timeoutMs: 120000,
+    chromium,
+  })
   const value = started.value ?? {}
   const pixels = value.pixels ?? []
   const detail = JSON.stringify({ ...started, value: { ...value, pixels: pixels.length } })
@@ -325,6 +542,28 @@ if (adapter) {
     JSON.stringify({ size: value.size, ...drawn(pixels) })
   )
   check("gfx-demos: Escape ends the page's demo and takes its canvas away", value.closed === true, detail)
+  // A threaded card runs its demo on the page's pool, sized by ?workers=N,
+  // and says how many threads ran.
+  const swarm = await inChromium({
+    route,
+    at: "/demos/?workers=2",
+    expression: starts("swarm"),
+    isolated: true,
+    timeoutMs: 120000,
+    chromium,
+  })
+  const ran = swarm.value ?? {}
+  check(
+    "gfx-demos: the page's swarm card runs it on the ?workers=2 pool and says it ran on 3 threads",
+    swarm.error === undefined &&
+      ran.isolated === true &&
+      ran.state === "running" &&
+      ran.presents >= 30 &&
+      ran.threads?.count === "3" &&
+      ran.threads?.text === "wasm threads: 3 (the page and 2 workers)" &&
+      drawn(ran.pixels ?? []).ok,
+    JSON.stringify({ ...swarm, value: { ...ran, pixels: ran.pixels?.length } })
+  )
 }
 
 // With no WebGPU the page says so, disables the cards, and a click fetches no
@@ -351,7 +590,7 @@ const NONE = `(async () => {
   };
 })()`
 if (chromium !== null) {
-  const none = await inChromium({ route, at: "/demos/", expression: NONE, webgpu: false, chromium })
+  const none = await inChromium({ route, at: "/demos/", expression: NONE, webgpu: false, isolated: true, chromium })
   const value = none.value ?? {}
   check(
     "gfx-demos: with no WebGPU the page says so, disables every card, and a click on a card enabled again fetches no module",
@@ -366,6 +605,84 @@ if (chromium !== null) {
     JSON.stringify(none)
   )
 }
+
+// ---- the service worker -----------------------------------------------------
+
+// coi-sw.js, run in a context that stands in for a service worker's global:
+// a same-origin response comes back with the headers that isolate the page,
+// and a cross-origin request is left to the browser.
+const worker = async () => {
+  const listeners = {}
+  const responded = []
+  const self = {
+    location: new URL("https://example.test/demos/coi-sw.js"),
+    addEventListener: (type, fn) => {
+      listeners[type] = fn
+    },
+    skipWaiting: () => {},
+    clients: { claim: async () => {} },
+  }
+  const context = vm.createContext({
+    self,
+    URL,
+    Headers,
+    Response,
+    fetch: async () => new Response("<p>page</p>", { status: 200, headers: { "content-type": "text/html" } }),
+  })
+  vm.runInContext(fs.readFileSync(path.join(out, "coi-sw.js"), "utf8"), context)
+  for (const url of ["https://example.test/demos/index.html", "https://other.test/x.js"]) {
+    listeners.fetch({
+      request: { url, cache: "default", mode: "no-cors" },
+      respondWith: (p) => responded.push([url, p]),
+    })
+  }
+  return Promise.all(responded.map(async ([url, p]) => [url, Object.fromEntries((await p).headers)]))
+}
+const answered = await worker()
+check(
+  "gfx-demos: coi-sw.js answers a same-origin request with the headers that isolate the page, and leaves a cross-origin one alone",
+  answered.length === 1 &&
+    answered[0][0] === "https://example.test/demos/index.html" &&
+    answered[0][1]["cross-origin-opener-policy"] === "same-origin" &&
+    answered[0][1]["cross-origin-embedder-policy"] === "require-corp" &&
+    answered[0][1]["cross-origin-resource-policy"] === "same-origin" &&
+    answered[0][1]["content-type"] === "text/html",
+  JSON.stringify(answered)
+)
+
+// gallery.mjs's isolate(), run twice in a context that stands in for a page
+// the worker controls and that is still not isolated (a browser without the
+// headers' support): the session's guard lets it reload once, never in a loop.
+const reloads = async () => {
+  const source = fs.readFileSync(path.join(out, "gallery.mjs"), "utf8")
+  const found = /^const isolate = async \(\) => \{\n[\s\S]*?\n\}\n/m.exec(source)
+  if (found === null) {
+    return { error: "no isolate in gallery.mjs" }
+  }
+  const stored = new Map()
+  const done = { reloads: 0, registered: [] }
+  const page = () =>
+    vm.createContext({
+      crossOriginIsolated: false,
+      isSecureContext: true,
+      navigator: { serviceWorker: { register: async (url) => done.registered.push(url), ready: Promise.resolve() } },
+      sessionStorage: {
+        getItem: (k) => (stored.has(k) ? stored.get(k) : null),
+        setItem: (k, v) => stored.set(k, String(v)),
+      },
+      location: { reload: () => (done.reloads += 1) },
+    })
+  for (let load = 0; load < 3; load++) {
+    await vm.runInContext(`let game = null; ${found[0]}; isolate()`, page())
+  }
+  return done
+}
+const reloaded = await reloads()
+check(
+  "gfx-demos: gallery.mjs registers coi-sw.js on every load of a page that stays unisolated and reloads it only once",
+  reloaded.reloads === 1 && reloaded.registered.length === 3 && reloaded.registered.every((u) => u === "coi-sw.js"),
+  JSON.stringify(reloaded)
+)
 
 fs.rmSync(scratch, { recursive: true, force: true })
 const counted = lines.filter((line) => !line.startsWith("skip "))

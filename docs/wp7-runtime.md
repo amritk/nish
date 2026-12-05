@@ -204,6 +204,9 @@ file's cost is paid only by programs that use it: `examples/hello.ts` at the
 | `runtime/runtime-cross.c` | the copies at a join: a task's or a chunk's `string` or scalar array out of its arena and into the taker's, every string a `Channel<string>` sends, a map element kept as its chunk rewinds, and the copies a `Mutex` owns | 1,536 (`RUNTIME_CROSS_TEXT_BUDGET`) | 1,427 (2026-10-17) |
 | `runtime-cross.c -DNISH_THREADS=1` | the same, with the lock over the set of a `Mutex`'s copies | 1,536 (`RUNTIME_CROSS_THREADS_TEXT_BUDGET`) | 1,508 (2026-10-17) |
 | `runtime-cross.c -DNISH_ARENA_RANGE=1` | the copies, with the 8-byte realign of the compact-class runtime; one row each with and without `-DNISH_THREADS=1`, under the default rows' ceilings | 1,664 (`RUNTIME_CROSS_TEXT_BUDGET`, `RUNTIME_CROSS_THREADS_TEXT_BUDGET`) | 1,571 and 1,648 (2026-11-17) |
+| `runtime-wasm.c`, wasm32, `-DNISH_WASM_HOST -DNISH_WASM_THREADS` | the threaded wasm-host runtime a `--threads` page links ([wp89](wp89-gfx.md) §21): the locked size-class heap, runtime.c's chunk list, a worker's recorded panic and its replay on the main thread, `nish_thread_block`; the `CODE` section, by `llvm-size` | 3,464 (`WASM_THREADS_CODE_BUDGETS`) | 3,464 (2026-12-05; 1,802 without threads) |
+| `runtime-parallel.c`, wasm32, the same flags | the spinlocked queue, a worker's `wait32` sleep, `nish_worker_run` with its stack canary, `nish_worker_pieces` (in this build only), the partitioner and a scope's tasks on the page's Web Workers; no lock wait and no channel ([wp89](wp89-gfx.md) §21, "Left out") | 1,791 (`WASM_THREADS_CODE_BUDGETS`) | 1,791 (2026-12-05) |
+| `runtime-cross.c`, wasm32, the same flags | the threaded copies at a join, for wasm32 | 1,936 (`WASM_THREADS_CODE_BUDGETS`) | 1,936 (2026-12-05) |
 | `runtime/runtime-term.c` | `nish:term`: stdin's non-blocking read and wait, `isatty`, the window size, raw mode and its restore, and the restore bytes | 2,048 (`RUNTIME_TERM_TEXT_BUDGET`) | 1,825 (2026-10-24) |
 | `runtime/runtime-sandbox.c` | `--sandbox`: the capability drop, the Landlock ruleset and the seccomp filter `nish_sandbox` applies from `.preinit_array`, and `nish_sandbox_check`, with the `fs.read=<dir>` / `fs.write=<dir>` scope rules ([wp37](wp37-os-sandbox.md) stages 1 and 2, [security/sandbox.md](security/sandbox.md)), the spawn-target check that keeps a granted program's interpreter out of reach, and the one exec a spawn under an exec allowlist is held to (SBX-1), which a program granted `process.spawn=exec:<program>` is spared | 4,864 (`RUNTIME_SANDBOX_TEXT_BUDGET`) | 4,789 (2026-11-16) |
 | `runtime/runtime-shm.c` | `nish/sync/shm` and `nish/sync/ring`: the region handle table, a named region's create, open, unlink and close, the 32- and 64-bit slot atomics with their bounds, alignment and ordering checks, the byte copies and the futex wait and wake ([wp47](wp47-shared-memory.md), [security/shm.md](security/shm.md)) | 2,816 (`RUNTIME_SHM_TEXT_BUDGET`) | 2,539, 2,576 threaded (2026-10-30) |
@@ -322,6 +325,7 @@ The threads build is a separate ceiling rather than a raised shared one, so
 that the default build is not handed room it has no use for. The default
 build of `runtime-parallel.c` is gated too, so that nothing but a fallback is
 linked by a program that never spawns.
+| 2026-12-05 | wasm threads in the browser gallery ([wp89](wp89-gfx.md) §21): new wasm32 rows for the units `scripts/build.sh --profile wasm-host --threads` links, measured on the object's `CODE` section with build.sh's flags. `runtime-wasm.c` 1,802 → 3,464 under `-DNISH_WASM_THREADS`, for the locked heap with its 16-byte header, the per-thread chunk list, the worker-panic record and replay and the pool's exports; `runtime-parallel.c` 1,791 and `runtime-cross.c` 1,936 in that build. `runtime-parallel.c`'s includes `nish_worker_pieces`, which only this build defines, and 66 bytes for the worker's stack canary, written once and read after every piece; it leaves out a lock's contended path and the channels, which would wait on the page's main thread (2,406 with them). No native row moves | wasm-threads 3,464 / 1,791 / 1,936 |
 
 **What the split costs a program.** `nish_readdir` now calls the arena across a
 translation-unit boundary. With `-flto`, which both the `speed` and `size`
@@ -331,7 +335,8 @@ profiles use, the binaries are byte-identical. Without LTO, at `-O2`,
 files with any `runtime.c` it is handed, and `runtime.c` never calls into
 them, so a link line that names only `runtime.c` still builds a program that
 uses none of them. The freestanding `runtime/runtime-wasm.c` is a separate
-file and has no budget.
+file; only its threaded wasm32 build has a budget (the rows above, measured on
+the `CODE` section of the wasm object).
 
 ### The vector unit
 

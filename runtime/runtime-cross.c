@@ -41,9 +41,17 @@
 #include "nish.h"
 
 #include <stddef.h>
+#ifdef NISH_WASM_THREADS
+/* A threaded wasm module (WP89 §21) links no libc: runtime-wasm.c's heap. */
+#define malloc(n) nish_wasm_malloc(n)
+#define calloc(n, m) nish_wasm_calloc((n), (m))
+#define free(p) nish_wasm_free(p)
+#define memcpy __builtin_memcpy
+#else
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#endif
 
 #if defined(NISH_THREADS) && !defined(__wasi__) && !defined(__wasm__)
 #define NISH_CROSS_LOCKED 1
@@ -62,9 +70,13 @@ _Static_assert(offsetof(nish_xchunk, cap) == 8, "runtime.c's nish_chunk: cap sec
 /* The end of the program when a copy cannot be allocated: nothing that
  * crosses has a way to go on without the memory. */
 static void nish_cross_oom(void) {
+#ifdef NISH_WASM_THREADS
+  nish_wasm_oom();
+#else
   nish_panic_claim();
   (void)!write(2, "nish: out of memory\n", 20);
   nish_fatal_exit();
+#endif
 }
 
 static void *nish_cross_block(uint64_t size) {
@@ -322,12 +334,16 @@ void nish_cross_adopt(void *list, void *dst, uint64_t esize) {
 static struct {
 #ifdef NISH_CROSS_LOCKED
   pthread_mutex_t mu;
+#elif defined NISH_WASM_THREADS
+  int32_t lock;
 #endif
   uintptr_t *slots; /* open addressing; 0 empty, 1 a removed entry */
   uint64_t cap, used;
 } nish_kept = {
 #ifdef NISH_CROSS_LOCKED
   PTHREAD_MUTEX_INITIALIZER,
+#elif defined NISH_WASM_THREADS
+  0,
 #endif
   0, 0, 0};
 
@@ -371,11 +387,15 @@ void *nish_guard_keep(void *old, const void *s) {
   void *b = s ? (void *)((uintptr_t)nish_cross_copy(s, 0) & ~(uintptr_t)1) : 0;
 #ifdef NISH_CROSS_LOCKED
   pthread_mutex_lock(&nish_kept.mu);
+#elif defined NISH_WASM_THREADS
+  nish_wasm_lock(&nish_kept.lock);
 #endif
   int mine = old && nish_kept_take((uintptr_t)((nish_xchunk *)old - 1));
   if (b) nish_kept_put((uintptr_t)((nish_xchunk *)b - 1));
 #ifdef NISH_CROSS_LOCKED
   pthread_mutex_unlock(&nish_kept.mu);
+#elif defined NISH_WASM_THREADS
+  nish_wasm_unlock(&nish_kept.lock);
 #endif
   if (mine) free((nish_xchunk *)old - 1);
   return b;
