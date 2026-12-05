@@ -109,6 +109,7 @@ PASS  jwtHmacKey: a key shorter than the hash is refused (RFC 7518 3.2)
 PASS  jwtHmacKey: an alg that is not HS is refused
 PASS  jwtRsaKeyParts: an alg that is not RS is refused
 PASS  jwtRsaKeyParts: a 1024-bit modulus is refused (RFC 7518 3.3)
+PASS  jwtRsaKeyParts: a 2047-bit modulus is refused
 PASS  jwtRsaKey: DER that does not parse is refused
 PASS  jwtEcKey: a P-256 point under ES384 is refused
 PASS  jwtEd25519Key: 31 bytes are refused
@@ -120,4 +121,4 @@ PASS  a hand-built RS256 key holding an HMAC key refuses an HMAC-signed RS256 to
 PASS  a wiped EdDSA key signs nothing
 PASS  a wiped EdDSA key verifies nothing
 PASS  a wiped ES256 key signs nothing
-nish/crypto/jwt: 122 passed, 0 failed, 0 skipped
+nish/crypto/jwt: 123 passed, 0 failed, 0 skipped

@@ -164,7 +164,7 @@ export const tlsClientDistrustSpki = (trust: TlsClientTrust, spkiSha256: u8[]): 
  * @param scheme The `TLS_SIGNATURE_*` code point the CertificateVerify names.
  * @param content The bytes the server signed, as RFC 8446 §4.4.3 builds them from the transcript hash.
  * @param signature The signature as sent: DER for ECDSA, the raw modulus-sized value for RSA-PSS.
- * @returns True only when the signature verifies under `leaf`'s key with `scheme`.
+ * @returns True only when the signature verifies under `leaf`'s key with `scheme`; false for an RSA key under 2048 bits, which `rsaParsePublicKey` refuses.
  */
 export const tlsVerifyCertificateVerify = (
   leaf: X509Certificate,
