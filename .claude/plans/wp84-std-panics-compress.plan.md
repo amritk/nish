@@ -81,7 +81,7 @@ stages:
     title: WP84 S5 — a committed sweep of the streaming decoders at main's head
     goal: A tests/link case sweeps GzipReader, Inflater, ZlibDecompressor and GzipDecompressor's streaming paths with truncations and corruptions at main's head and pins its counts, closing acceptance criterion 2; the oversized-input guards stay COMP-21's recorded open finding.
     issue: 2331
-    verification: node tests/run.js link && node tests/run.js compress && npm run lint && node docs/check-links.mjs
+    verification: node tests/run.js link && node tests/run.js compress && node tests/nish-cmp.js && npm run lint && node docs/check-links.mjs
     todos:
       - id: s5-sweep-case
         content: Add tests/link/std_compress_stream_sweep driving GzipReader and Inflater chunk by chunk over truncated and corrupted streams, pinning wrong 0, truncated-accepted 0 and a hash of the return codes — see WP84 S5
@@ -93,7 +93,7 @@ stages:
     title: WP84 S6 — gzip's declared instruction raise, the BAD_CALL arm and the Inflater.inflate doc
     goal: 'The std-compress-gzip raise #2460 recorded is brought back to its base or re-measured with a reason, HttpBodyDecoder''s DEFLATE_ERR_WINDOW to HTTP_DECODE_BAD_CALL arm has a check that fails without it, and Inflater.inflate''s doc comment states what it answers.'
     after: [s5-streaming-sweep]
-    verification: node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && node tests/run.js compress && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/nish-cmp.js && node bench/run.mjs --instructions --check && node scripts/instruction-raises.mjs
+    verification: node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && node tests/run.js compress && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/nish-cmp.js && node bench/run.mjs --instructions --check && node scripts/instruction-raises.mjs && WASI_SYSROOT=/usr node tests/run.js wasi && NISH=build/nish bash docs/cookbook/regen.sh --check
     issue: 2655
     todos:
       - id: s6-raise
@@ -211,6 +211,10 @@ The owner chose option 1 on #2331: the streaming sweep now, oversized input reco
 - The oversized-input guards (input near 2 GiB) stay recorded as untested under COMP-21 in [`docs/security/compress.md`](../../docs/security/compress.md). This stage adds no large-memory test.
 - Cite the new case in COMP-6, COMP-7 and COMP-21.
 
+**Owns:** `tests/link/std_compress_stream_sweep/**`, `docs/security/compress.md` (the COMP-6, COMP-7 and COMP-21 rows and their evidence bullets only), `docs/security/README.md`, `tests/nish-cmp.js` (only a `file: "exit"` entry for the new program, if the seed refuses it)
+
+**Acceptance.** The case fails when a streaming decoder accepts a truncated stream, answers a wrong output, or answers any return code other than the pinned one; its counts (inputs, wrong 0, truncated-accepted 0) are in the PR body; COMP-21's oversized-input guards stay listed as untested.
+
 ## WP84 S6 — gzip's declared instruction raise, the BAD_CALL arm and the Inflater.inflate doc
 
 From #2497 (the compress part of the http-get-json follow-ups).
@@ -218,3 +222,9 @@ From #2497 (the compress part of the http-get-json follow-ups).
 - **The raise.** #2460 recorded a raise of `std-compress-gzip` in [`bench/instructions.json`](../../bench/instructions.json) `raises`, from 162,136,060 to 162,303,005 (+0.10%). The reason: the reader checks its trailer through `Crc32.ofRange` and inflates through `inflateAll`'s window tests. That breaks the package's rule 6 (performance must improve as the work goes). Teach the prover the window tests so they fold away, as #2303 did for `new Array` lengths and slice ranges, and lower the row with `node bench/run.mjs --instructions --update`. If they cannot fold, re-measure and keep the `raises` entry with a measured reason.
 - **The BAD_CALL arm.** [`std/net/http-compress.ts`](../../std/net/http-compress.ts) maps `DEFLATE_ERR_WINDOW` to `HTTP_DECODE_BAD_CALL` (~1155 and ~1262), and no test reaches that arm. Add a check that fails when the mapping is removed. The five `caller_contract` `file: "exit"` `DECLARED` entries #2497 asked for already exist in [`tests/nish-cmp.js`](../../tests/nish-cmp.js).
 - **The doc.** `Inflater.inflate` ([`std/compress/deflate.ts`](../../std/compress/deflate.ts) ~3711) states the error codes it answers, and `docs/reference/` is regenerated.
+
+**Owns:** `std/compress/**`, `std/net/http-compress.ts`, `src/**`, `bench/instructions.json`, `tests/run.js`, `tests/cases/**`, `tests/std-panics.json`, `tests/nish-cmp.js`, `tests/link/std_http_compress_bad_call*/**`, `docs/security/compress.md` (the COMP-18 row and its evidence bullet only), `docs/guide/**`, `docs/LANGUAGE.md`
+
+Merges after S5: the two stages share `docs/security/compress.md` and `tests/nish-cmp.js` by row, not by line, and S6 updates from `main` once S5 has merged.
+
+**Acceptance.** `std-compress-gzip` in `bench/instructions.json` is at or below 162,136,060 with its `raises` entry gone, or the entry stays with a reason re-measured on CI's table; a check fails when `http-compress.ts`'s `DEFLATE_ERR_WINDOW` to `HTTP_DECODE_BAD_CALL` mapping is removed, or COMP-18 names the arm as untested with the reason no input reaches it; `Inflater.inflate`'s doc comment lists every code it answers and `node scripts/gen-reference.mjs --check` passes.
