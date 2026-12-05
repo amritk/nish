@@ -74,7 +74,7 @@
     "std/host/ring.ts": "62a49a15338588f0bc2ffe2c3298d01cbd888661b1e033fddcc7ee1de3f795ae",
     "std/input.ts": "3f8c9ab34f172ad387160339f8f2ce35b22f944f02e617c2d26982396563cdc7",
     "std/raster.ts": "446e0a3fda78505377009ae4cb5b6b961b0a0bcf685d0ddee746afe38cc71711",
-    "std/term-pixels.ts": "0d4c3120db222ec1c257cb0447a37333ba17b6eb59da020d4fefb7b99abefc75",
+    "std/term-pixels.ts": "fc8e17c3ef149adca57dec0a8ae0bad46c0e1062c6f0bfa9bd0a7c4e620acd44",
     "std/term.ts": "d676c66ab1c2c7e2205af5d7268b4b061238a64fc1e619cbb82511747eae0229"
   },
   "outputs": {
