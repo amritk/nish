@@ -372,11 +372,31 @@ stages:
       - id: s20-wasm
         content: Prove the wasm32 basic C ABI shapes against clang --target=wasm32-wasi — see WP99 S20
         status: pending
+  - id: s22-handle-tie
+    title: WP99 S22 — the checker refuses a handle that outlives the handle it was opened from
+    goal: A handle class constructed from a lent handle is tied to it, and no return, field, collection or binding lets it live past the lender's close, so a C free of a child never runs after its parent's.
+    verification: node tests/run.js ffi_handle && node tests/run.js link && npm run check && npm run lint && npm run lint:dead
+    issue: 2820
+    todos:
+      - id: s22-tie
+        content: Tie a handle built by a constructor or factory with a lent handle argument to that argument, in the checker's handle rules — see WP99 S22
+        status: pending
+      - id: s22-escape
+        content: Refuse a tied handle that is returned past, stored in a field or collection outliving, or bound in a scope wider than its lender, with a new diagnostic code — see WP99 S22
+        status: pending
+      - id: s22-negatives
+        content: Add a tests/link negative per escape route with an expected.err, and the positive cases that stay legal — see WP99 S22
+        status: pending
+      - id: s22-sweep
+        content: Fix or refuse every std, example and test program the rule now rejects, with nish-cmp exit entries — see WP99 S22
+        status: pending
+      - id: s22-docs
+        content: Write the docs/LANGUAGE.md handle-class rule, the guide page sentence and the security row citing the negatives — see WP99 S22
+        status: pending
   - id: s21-typed-wrapper
     title: WP99 S21 — c-import generates a typed wrapper layer with Result errors, out-parameters as results, handle methods and factories
     goal: A program imports c-name and gets idiomatic Nish (camelCase names, Result errors, out-parameters returned, methods on handle classes, factories, a child that cannot outlive its parent), while c-name/sys stays the exact header mirror the compiler checks.
     verification: node tests/run.js c-import && node tests/run.js link && npm run check && npm run lint && npm run lint:dead
-    labels: [needs-decision]
     issue: 2818
     todos:
       - id: s21-layers
@@ -392,7 +412,7 @@ stages:
         content: Generate a method on the handle class for every function whose self parameter is that handle, and a top-level factory for every constructor — see WP99 S21
         status: pending
       - id: s21-child-lifetime
-        content: Keep a child handle from outliving the handle it was opened from, by the D10 rule — see WP99 S21
+        content: Generate each child factory with its parent as a lent parameter, so S22's rule ties them — see WP99 S21
         status: pending
       - id: s21-string-len
         content: Pass a string as a pointer and byte length to a (const char *, size_t) pair, for C length APIs and Rust str — see WP99 S21
@@ -421,7 +441,7 @@ Nish calls C and is called from C, but measured against real headers it falls sh
 - **ABI by computation.** clang lowers by-value aggregates in its frontend, so Nish classifies them itself (S5), and a conformance harness against clang-compiled C proves every shape (S5, extended through S10 and run on every CI target in S20).
 - **Every link-time key is a grant that fails closed**, and a dependency's is asked of the root package (S11, S16, S19).
 - **C only through generated code.** The build generates each C library's module from its real header (S12), and from S13 a hand-written C declaration is refused, so a signature can never drift from what is linked (D9).
-- **Decisions D1 to D9 are settled** (design note §9), and each answer is written into the stage that needs it. D10, how S21 keeps a child handle from outliving its parent, is open.
+- **Decisions D1 to D9 are settled** (design note §9), and each answer is written into the stage that needs it. D10 is settled too: a child handle is kept from outliving its parent by a compile-time rule (S22), with no runtime fallback.
 
 ## WP99 S0 — a c-import coverage survey over a fixed header corpus
 
@@ -654,6 +674,34 @@ Every wrapper applies D8's exception rule: it catches everything and returns a `
 
 The `abi-conformance` section runs on `ubuntu-24.04-arm` and `macos-latest` in `.github/workflows/ci.yml`, with a `scripts/ci-scope.mjs` lane whose read set covers `src/c-abi.ts`, the harness and its section in `tests/run.js`, tested in `node tests/run.js ci-scope`. The wasm32 basic C ABI shapes are proved against `clang --target=wasm32-wasi` under wasmtime. A shape that differs on a target is a bug in `src/c-abi.ts`, not an expected difference.
 
+## WP99 S22 — the checker refuses a handle that outlives the handle it was opened from
+
+Numbered after S21 because it was added later; S21 depends on it, and it depends on no other stage, so it can be built first.
+
+**The hole.** A [handle class](../../docs/LANGUAGE.md#a-handle-class-a-class-that-owns-a-cptr) may be constructed from a handle lent to it, and nothing ties the two. Built from `tests/link/ffi_handle_lent`, with `Gpu` and `VertexBuffer` each owning a `CPtr`, this compiles under the 0.55.0 seed and closes the `Gpu` (401, 101, 201) before the buffer opened from it (408, 308):
+
+```ts
+const leak = (): VertexBuffer => {
+  using g = new Gpu(1)
+  return new VertexBuffer(g, 8)
+}
+```
+
+A C library whose child free reads its parent (`vkDestroyBuffer(device, buffer)`) reads freed memory there. It is a hole in today's handle rules, so it reaches hand-written `std/` classes as well as S21's generated ones.
+
+**The rule.** Decided (D10): compile time only, with no runtime fallback.
+
+- **The tie.** A handle opened by `new C(...)` or by a factory call is tied to every handle passed to that call as a lent argument. Ties are transitive: a buffer opened from a device opened from an instance is tied to both.
+- **The lender's scope.** A `using` binding's is its block; a lent parameter's is the call, which means the caller's own tie.
+- **Refused.** A tied handle returned from the function whose `using` opened its lender (a factory may return a handle tied only to its own lent parameters, and its callers then inherit that tie); moved into a field of an object that does not also own the lender, or that owns it in a field declared after the child, since fields close in reverse order; put in a collection, captured, or bound by `using` in a scope wider than the lender's. Each is a new diagnostic code naming the child, the lender and the line where the lender closes.
+- **Still legal.** Parent and child in one block, the child declared later (it closes first); a child owned by a field of an object that owns the parent in an earlier field; a child lent on to callees.
+
+The rule errs toward refusing: a child that does not in fact need its lender (a file opened from a directory handle that the C library does not tie) is still refused while it escapes. There is no opt-out: a refused child is restructured so it closes inside its lender's scope.
+
+**Sweep.** The rule may refuse programs that compile today. Grep `std/`, `examples/` and `tests/` for handle constructors and factories with a lent handle parameter, fix each one that escapes, and add `file: "exit"` `DECLARED` entries to `tests/nish-cmp.js` for each corpus program it flips. A refusal of a compiling program is breaking, so it moves the 0.x minor.
+
+Tests: a `tests/link` negative with an `expected.err` per refused route (the `leak` above, a field, an array, a capture, a wider `using`, a transitive tie), and positives for each legal shape with their close order in `expected.out`. Docs: the rule in `docs/LANGUAGE.md`'s handle-class section, a sentence on its guide page, and a `docs/security/c-import.md` row stating "a child handle is never closed after the handle it was opened from", citing the negatives.
+
 ## WP99 S21 — c-import generates a typed wrapper layer with Result errors, out-parameters as results, handle methods and factories
 
 S12 generates a module that mirrors the header: `deflate(strm: z_streamp | null, flush: i32): i32`. That is checked and safe, but it is C's shape. Every caller re-checks a status code, passes a pointer for each result, and spells `ZSTREAM_` prefixes. This stage generates a second module on top of the mirror, so the idiomatic API is generated too and D9 still holds: nothing a person wrote declares C.
@@ -708,23 +756,15 @@ const leak = (): VertexBuffer => {
 }
 ```
 
-Its C library's `buffer_close` does not read the device, so nothing fails. A library whose child free reads its parent (`vkDestroyBuffer(device, buffer)`) would read freed memory. A `functions` entry marks the relation (`"parent": "d"` on the child's factory), and the wrapper keeps it by D10's rule.
+Its C library's `buffer_close` does not read the device, so nothing fails. A library whose child free reads its parent (`vkDestroyBuffer(device, buffer)`) would read freed memory. A `functions` entry marks the relation (`"parent": "d"` on the child's factory).
 
-### Decision needed
-
-**D10: how the wrapper keeps a child from outliving its parent.**
-
-- **A. Deferred free (recommended for this stage).** The parent handle is shared, held as a table id as `std/sqlite.ts` does. Its `[Symbol.dispose]` marks it closed; the C free runs when its last child closes, as `sqlite3_close_v2` does. A use of a closed parent answers a `Result` error. Safe today, costs a table lookup per call and a count per child.
-- **B. A compile-time tie, a language stage first.** The checker refuses a handle constructed from a lent handle when it escapes the lender's scope, by return, by a field, or by a collection. Zero runtime cost, and it closes the hole for hand-written `std/` classes too, but it is a new checker rule with its own plan, and this stage waits for it.
-- **C. Both.** A now, B as its own work package; once B lands the wrapper drops the table for parents whose children never escape.
-
-Recommendation: **C**, so the wrapper is safe from its first release and the cost goes when the checker can prove it.
+**Decided (D10): the compiler enforces it.** S22 makes the checker tie a handle built from a lent handle to its lender and refuse every route by which it could outlive it. The wrapper generates each child factory with its parent as a lent parameter (`openBuffer(device, size)`), so a program that would close the parent first does not compile. No table, no runtime check, and no runtime error to handle. S21 depends on S22.
 
 **`nish c-import --suggest`** writes a draft overrides file next to the configured one, never over it. It reads clang annotations (`_Nonnull`, `_Nullable`, `__counted_by`, `warn_unused_result`, `__attribute__((malloc))`) and name patterns (`*_new`/`*_free`, `*_open`/`*_close`, `*_create`/`*_destroy` pairs, an `int` return with a `*_OK` constant, a trailing pointer to a scalar). Each suggestion carries the reason it was made. The build reads only the confirmed file, so a guess never reaches a program the owner did not review.
 
 **C++ and Rust.** S19's shim already returns a `Result` for an exception, so its wrapper adds methods on the class handle, C++ default arguments as Nish default parameters, and overloads by their suffix. A Rust crate's cbindgen header gets the same overrides: a `#[repr(C)]` status enum is an `errors` entry, a `Box`-returning constructor is a `factory`, and `&str` parameters are `string` pairs.
 
-Tests: per rule, a `tests/c-import/` case pinning the generated wrapper and a `tests/link` case calling it; a negative per refused override with an `expected.err`; a `tests/link` case where a parent's `using` scope ends before its child's and the C library's child free reads the parent, which fails under ASan without D10's rule; `--suggest` over zlib and sqlite3 pinned against a reviewed draft. Survey: the wrapper adds no bound count, so §3 records how many zlib and sqlite3 functions wrap with a `Result` and how many with a method. Docs: a `docs/guide/` page and route on the wrapper layer, the `docs/LANGUAGE.md` note that `c:<name>/sys` is the checked mirror, and `docs/security/c-import.md` rows citing the checks.
+Tests: per rule, a `tests/c-import/` case pinning the generated wrapper and a `tests/link` case calling it; a negative per refused override with an `expected.err`; a `tests/link` negative where generated wrapper code would let a child outlive its parent, refused by S22's rule; `--suggest` over zlib and sqlite3 pinned against a reviewed draft. Survey: the wrapper adds no bound count, so §3 records how many zlib and sqlite3 functions wrap with a `Result` and how many with a method. Docs: a `docs/guide/` page and route on the wrapper layer, the `docs/LANGUAGE.md` note that `c:<name>/sys` is the checked mirror, and `docs/security/c-import.md` rows citing the checks.
 
 ## Out of scope
 

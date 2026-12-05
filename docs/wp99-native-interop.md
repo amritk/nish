@@ -438,8 +438,9 @@ The overrides file gains `prefix`, `errors` and `functions`:
   handle), **`dispose`** its `[Symbol.dispose]`.
 - **`string: [ptr, len]`** passes one `string` as its bytes and length, with
   no NUL check, for C length APIs and Rust's `&str`.
-- **`parent`** marks a child opened from another handle; the wrapper keeps
-  the child from outliving it by D10's rule.
+- **`parent`** marks a child opened from another handle. The wrapper takes
+  the parent as a lent parameter of the child's factory, so S22's rule ties
+  them and a program that would close the parent first does not compile.
 
 `nish c-import --suggest` drafts the overrides from clang annotations
 (`_Nonnull`, `__counted_by`, `warn_unused_result`) and name patterns
@@ -452,7 +453,7 @@ What Nish lacks for this, measured against the 0.55.0 seed:
 
 | Gap | Effect on the wrapper | Where it is closed |
 | --- | --- | --- |
-| a child handle opened from a lent parent may outlive it | a library whose child free reads the parent reads freed memory | D10 |
+| a child handle opened from a lent parent may outlive it | a library whose child free reads the parent reads freed memory | S22 (D10) |
 | a method may not return a handle; no `static` | factories are top-level functions | not planned |
 | a user class cannot declare `[Symbol.iterator]` (NL1041) | a C iterator wraps as `next(): T \| null` | not planned |
 | no closures, no stored callbacks | a callback API is wrapped only once bound | WP93, #1997, S10 |
@@ -499,7 +500,8 @@ unlocks in §3's table.
 | S18 `--emit-hpp` | C++ hosts | S15 |
 | S19 C++ subset in c-import | C++ libraries | S9, S11 |
 | S20 conformance on every CI target | the ABI on aarch64 and Apple arm64 | S5, S6, S7, S10 |
-| S21 typed wrapper layer and `--suggest` | `Result` errors, methods, factories, no child after its parent | S9, S12; S10 and S19 for their parts |
+| S21 typed wrapper layer and `--suggest` | `Result` errors, methods, factories | S9, S12, S22; S10 and S19 for their parts |
+| S22 a child handle cannot outlive its parent | no C free of a parent before its child's | — |
 
 ## 9. Decisions for the owner
 
@@ -556,20 +558,16 @@ unlocks in §3's table.
   `nish:unsafe`, and hand-written declarations checked against a header when
   one is named.
 
-- **D10, a child handle outliving its parent. Open.** A program built from
+- **D10, a child handle outliving its parent. Decided:** a compile-time
+  rule, with no runtime fallback (S22). A program built from
   `tests/link/ffi_handle_lent`, with both classes owning a `CPtr`, returns a
   `VertexBuffer` from a function whose `using` closes the `Gpu` it was opened
-  from, and the 0.55.0 seed compiles it. The options:
-  - **A, deferred free.** The parent is shared through a table id, as
-    `std/sqlite.ts` holds its connections. Its close runs when its last child
-    closes, as `sqlite3_close_v2` does, and a use of a closed parent answers
-    an error. Safe now, with a lookup per call.
-  - **B, a compile-time tie.** The checker refuses a handle constructed from
-    a lent handle when it escapes the lender's scope. Zero cost, and it
-    closes the hole for hand-written `std/` classes too, but it is a new
-    checker rule with its own plan.
-  - **C, both** (recommended): A in S21, B as its own work package, after
-    which the wrapper drops the table where the checker proves the tie.
+  from, and the 0.55.0 seed compiles it. S22 ties a handle built from a lent
+  handle to its lender and refuses every route by which it could outlive it:
+  a return, a field, a collection, a capture, a wider `using`. The rejected
+  alternatives were a deferred free through a shared table, as
+  `sqlite3_close_v2` does, which protects only generated code and turns the
+  misuse into a runtime error; and both, the table first and the rule later.
 
 ## 10. Security
 
@@ -600,12 +598,14 @@ code ships with its security record").
 - **S16 and S19 compile and run another language's build.** cargo and
   `clang++` run only through `nish.link` keys the root package grants.
   Nothing runs at `c-import` time but clang.
-- **S21's wrapper is generated code with a lifetime rule.** It calls only
-  the S12 mirror, so it adds no declaration of C. Its record row states
-  "a child handle is not freed after the handle it was opened from" and
-  cites the `tests/link` case that fails under ASan without D10's rule.
-  `--suggest` never writes the overrides file the build reads. Record:
+- **S22 closes a use after free in today's handle rules.** Its row states
+  "a child handle is never closed after the handle it was opened from" and
+  cites a `tests/link` negative per refused route. Record:
   `docs/security/c-import.md`.
+- **S21's wrapper is generated code.** It calls only the S12 mirror, so it
+  adds no declaration of C, and its child factories take their parent lent,
+  so S22's rule covers them. `--suggest` never writes the overrides file the
+  build reads. Record: `docs/security/c-import.md`.
 - **S7 closes undefined behaviour.** Its record row states the property
   ("a variadic C function is reached only through a variadic call") and the
   `tests/link` negative that fails without the refusal.
