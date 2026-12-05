@@ -16,6 +16,31 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.58.0] - 2026-12-05
+
+### Added
+
+- std: WP67 S5 — std keeps every cause ([#2726](https://github.com/amritk/nish/pull/2726))
+- std: PlainYearMonth, PlainMonthDay and toLocaleString as toString (WP64 S5) ([#2778](https://github.com/amritk/nish/pull/2778))
+- interop: Add the gfx prism demo, a sharp raymarched neon city ([#2777](https://github.com/amritk/nish/pull/2777))
+- interop: Add the gfx demos gallery ([#2774](https://github.com/amritk/nish/pull/2774))
+- cli: The browser compiler reads the standard library ([#2819](https://github.com/amritk/nish/pull/2819))
+
+### Fixed
+
+- codegen: Pass all-scalar Results by value between Nish functions ([#2779](https://github.com/amritk/nish/pull/2779))
+
+### Documentation
+
+- Plan WP98, a browser playground ([#2789](https://github.com/amritk/nish/pull/2789))
+- plan: Sync WP89's plan with the stages filed since ([#2822](https://github.com/amritk/nish/pull/2822))
+- Plan WP99, first-class C, C++ and Rust interop ([#2812](https://github.com/amritk/nish/pull/2812))
+
+### CI
+
+- runner: Compile the runtime once per process and deal six shards ([#2821](https://github.com/amritk/nish/pull/2821))
+
+
 ## [0.57.0] - 2026-12-04
 
 ### Breaking changes
@@ -2784,3 +2809,4 @@ file per release, and each release's notes and downloads are on the
 [0.55.0]: https://github.com/amritk/nish/releases/tag/v0.55.0
 [0.56.0]: https://github.com/amritk/nish/releases/tag/v0.56.0
 [0.57.0]: https://github.com/amritk/nish/releases/tag/v0.57.0
+[0.58.0]: https://github.com/amritk/nish/releases/tag/v0.58.0
