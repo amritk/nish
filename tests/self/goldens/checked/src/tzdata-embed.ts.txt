@@ -19,9 +19,9 @@ struct TzdataTables (class) size=32 align=8
   constructor -> @TzdataTables.constructor
 function tzdataFold(text: string): string -> @tzdataFold
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_concat nish_str_new
-  stackSites=0 stackLocals=0
-  local +0:7 out: string (let)
+  calls: nish_alloc_struct nish_array_grow nish_str_new
+  stackSites=1 stackLocals=1
+  local +0:9 parts: string[] (const)
   local +1:7 i: i32 (let)
   local +3:11 c: i32 (const)
 function tzdataOpens(c: i32): boolean -> @tzdataOpens
@@ -33,7 +33,7 @@ function tzdataCloses(c: i32): boolean -> @tzdataCloses
 function tzdataSpans(text: string, into: StringSet): void -> @tzdataSpans
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringSet.add
-  calls: StringSet.add nish_panic_index nish_str_new tzdataCloses tzdataFold tzdataOpens
+  calls: StringSet.add nish_str_new tzdataCloses tzdataFold tzdataOpens
   pointer into: size=8 writesThrough=false captured=false passedTo=StringSet.add#0
   stackSites=0 stackLocals=0
   local +0:7 i: i32 (let)
@@ -69,26 +69,26 @@ function tzdataQuote(text: string): string -> @tzdataQuote
 function tzdataTablesText(template: string, zones: string, named: boolean, sources: string[]): string | null -> @tzdataTablesText [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: StringMap.constructor StringMap.get StringMap.set StringSet.constructor StringSet.has TzdataTables.constructor nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq nish_str_from_i32 nish_str_index_of nish_str_index_of_from nish_str_new tzdataFold tzdataKeep tzdataQuote tzdataSpans
+  calls: StringMap.constructor StringMap.get StringMap.set StringSet.constructor StringSet.has TzdataTables.constructor nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_at nish_str_concat nish_str_eq nish_str_from_i32 nish_str_index_of nish_str_index_of_from nish_str_new tzdataFold tzdataKeep tzdataQuote tzdataSpans
   pointer sources: size=0 writesThrough=false captured=false
   stackSites=11 stackLocals=11
-  local -45:9 marker: i32 (const)
-  local -41:9 quoted: StringSet (const)
-  callee -41:18 new StringSet -> @StringSet.constructor
-  local -39:16 source: string (const)
-  callee -38:7 tzdataSpans -> @tzdataSpans
-  local -34:9 zoneNames: string[] (const)
-  local -33:9 zoneBlobs: string[] (const)
-  local -32:9 zoneAt: StringMap (const)
-  callee -32:18 new StringMap -> @StringMap.constructor
-  local -31:9 linkNames: string[] (const)
-  local -30:9 linkTargets: string[] (const)
-  local -29:7 start: i32 (let)
-  local -27:11 newline: i32 (const)
-  local -26:11 end: i32 (const)
-  local -25:11 line: string (const)
-  local -23:11 first: i32 (const)
-  local -22:11 second: i32 (const)
+  local -51:9 marker: i32 (const)
+  local -47:9 quoted: StringSet (const)
+  callee -47:18 new StringSet -> @StringSet.constructor
+  local -45:16 source: string (const)
+  callee -44:7 tzdataSpans -> @tzdataSpans
+  local -40:9 zoneNames: string[] (const)
+  local -39:9 zoneBlobs: string[] (const)
+  local -38:9 zoneAt: StringMap (const)
+  callee -38:18 new StringMap -> @StringMap.constructor
+  local -37:9 linkNames: string[] (const)
+  local -36:9 linkTargets: string[] (const)
+  local -35:7 start: i32 (let)
+  local -33:11 newline: i32 (const)
+  local -32:11 end: i32 (const)
+  local -28:11 line: string (const)
+  local -26:11 first: i32 (const)
+  local -25:11 second: i32 (const)
   local -18:11 kind: string (const)
   local -17:11 name: string (const)
   local -16:11 rest: string (const)
@@ -101,13 +101,15 @@ function tzdataTablesText(template: string, zones: string, named: boolean, sourc
   local +2:9 tables: TzdataTables (const)
   callee +2:18 new TzdataTables -> @TzdataTables.constructor
   local +3:7 k: i32 (let)
+  local +4:14 zoneName: string (const)
   callee +5:19 StringSet.has -> @StringSet.has
   callee +5:30 tzdataFold -> @tzdataFold
   callee +6:7 tzdataKeep -> @tzdataKeep
-  callee +12:19 StringSet.has -> @StringSet.has
-  callee +12:30 tzdataFold -> @tzdataFold
+  local +11:14 linkName: string (const)
+  callee +12:56 StringSet.has -> @StringSet.has
+  callee +12:67 tzdataFold -> @tzdataFold
   callee +13:7 tzdataKeep -> @tzdataKeep
-  callee +13:51 StringMap.get -> @StringMap.get
+  callee +13:47 StringMap.get -> @StringMap.get
   local +17:9 quotedNames: string[] (const)
   local +18:14 name: string (const)
   callee +19:22 tzdataQuote -> @tzdataQuote
