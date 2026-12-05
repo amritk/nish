@@ -1,0 +1,166 @@
+{
+  "version": "0.59.0",
+  "date": "2026-12-05",
+  "tag": "v0.59.0",
+  "range": {
+    "from": "v0.58.0",
+    "to": "4015072e2"
+  },
+  "entries": [
+    {
+      "id": "settle-the-post-quantum-plan-s-hrr-rule",
+      "type": "docs",
+      "breaking": false,
+      "title": "settle the post-quantum plan's HRR rule and move it up the queue",
+      "body": "The TLS server now asks for the hybrid group with a HelloRetryRequest\nwhenever a client lists X25519MLKEM768, rather than taking an x25519\nshare, so a client that can do post-quantum key exchange always gets it.\nS4 now owns the TlsClient constructor change for the ML-KEM seed, and the\nclassical-only groups pin in postgres-carrier, with a check that fails\nwhen a std/ client config leaves the hybrid group out. S3 spells out the\nbranch-free ciphertext compare, since ctEq and ctSelect are scalar\nbuiltins. The plan moves to priority -25, next after WP64.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "fe206b5"
+      ],
+      "pr": 2829,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "run-nish-parallel-on-wasm-threads-in-the",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "run nish:parallel on wasm threads in the browser gallery",
+      "body": "* docs(interop): design the gallery's wasm threads\n\nHow the swarm and the terrain run nish:parallel in the browser gallery:\na shared imported memory, a Web Worker pool the page loader spawns, the\nruntime without libc, and one thread on a page that is not isolated.\n\n* feat(runtime): run nish:parallel on wasm threads in the browser gallery\n\nWIP: the runtime, build and page pool, and the gallery's swarm and terrain.\n\n* feat(runtime): budget the threaded wasm32 runtime and record the gallery's threads\n\nThe c-symbols section compiles the threaded wasm32 runtime and checks what it\nleaves undefined; the budget section measures runtime-wasm.c,\nruntime-parallel.c and runtime-cross.c for wasm32 with threads on their CODE\nsection against new ceilings, with their docs/wp7-runtime.md rows. The guide,\nthe security record and design note §21 describe the threaded gallery as built.\n\nTests: tests/run.js c-symbols, budget, gfx-demos\n\n* feat(runtime): guard a wasm worker's stack and leave locks and channels out of the threads page\n\nA worker's 64 KiB stack (the link's -z stack-size) carries a canary that is\nread after each piece, so a piece that overwrites it stops the game with a\npanic. A lock's wait and the channels are not compiled into the wasm\nthreads runtime, so a program that uses either fails at the link, naming\nthe symbol. The security record gains the canary, the reload guard and the\nlink failures as bounds, and GFX-23 for the missing guard page.\n\n* test(self): regenerate the checked goldens for the interop changes\n\n* fix(runtime): quote the wasm threads link flags for shellcheck, and rebuild the pinned pages\n\nSC2054 read the -Wl, commas as array separators. The break-web and gfx demos manifests pin scripts/build.sh's hash and move with it.\n\n* test(runtime): point the swarm and terrain mutants at their run modules\n\nThe frame code moved from swarm.ts and terrain.ts into swarm-run.ts and\nterrain-run.ts, so the gfx mutation checks edit those files and still link\nthe demo entry points.\n\n* test(runtime): format the swarm mutant's message\n\n* test(runtime): declare the threads sidecars' nish-cmp differences\n\nEvery wasm32 threads program's .mjs gains the threads field the page's worker\npool reads, and its .d.ts types it; three programs' string reader copies a\nshared-memory view first.\n\n* test(runtime): run the threaded demos' 120 frames on the page's own pool\n\nThe 120-frame run of swarm and terrain forced a 3-worker pool, which on the\n3-core macOS runner left the page's spinning thread waiting on descheduled\nworkers: swarm drew 110 frames before the deadline. That run now uses the\npool the page sizes itself, and the more-than-one-worker check reads its own\n10-frame run on the forced 3-worker pool.\n\n* test(runtime): give the threaded demos' 120 frames 800 ms each\n\nOn the page's own pool swarm still drew 119 of its 120 frames on the macOS\nrunner's Metal inside the 400 ms-a-frame deadline, so the pool size was not\nwhat held it back. The deadline only ends the wait on a page that stopped\ndrawing; a threaded demo's frame may now take 800 ms there.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "8bd7dc8"
+      ],
+      "pr": 2828,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "pq-s6-design-post-quantum-signatures-ml-dsa",
+      "type": "docs",
+      "breaking": false,
+      "title": "PQ S6 — design post-quantum signatures (ML-DSA, SLH-DSA)",
+      "body": "A design note settles how std/crypto takes post-quantum signatures. It picks\nML-DSA-65 (FIPS 204) and defers SLH-DSA (FIPS 205). The first milestones are\nverify-only and signing comes later. It maps where the scheme plugs in, in\norder: x509 and pki, then jwt, then the TLS client and server. It also checks\nevery size limit std has today against the new signature and key sizes, and\nnames the constant each later stage raises.\n\nFixes #2714\n\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "5749b23"
+      ],
+      "pr": 2832,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "sweep-the-streaming-decoders-over-truncated-and-corrupted",
+      "type": "test",
+      "scope": "compress",
+      "breaking": false,
+      "title": "sweep the streaming decoders over truncated and corrupted streams",
+      "body": "A committed link case, std_compress_stream_sweep, sends the 53,552 truncated and corrupted raw, zlib and gzip inputs of std_compress_sweep, and the 48 whole streams, through the streaming decoders: an Inflater resumed with more and a GzipReader, each fed in chunks of 1, 7 and 16,384 bytes, and a reused ZlibDecompressor and GzipDecompressor (143,680 decodes). It pins truncated-accepted 0, wrong 0, every answer equal to the one-shot decoder's, and a hash of every return code in order, so a streaming decoder that accepts a cut stream or answers differently fails it. COMP-6, COMP-7 and COMP-21 in docs/security/compress.md cite it.\n\nFixes #2331",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "tests/link/std_compress_stream_sweep"
+      ],
+      "commits": [
+        "d728535"
+      ],
+      "pr": 2837,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-05"
+    },
+    {
+      "id": "write-every-line-of-the-suite-s-output",
+      "type": "test",
+      "scope": "self",
+      "breaking": false,
+      "title": "write every line of the suite's output before it exits",
+      "body": "Stdout and stderr on a pipe are made blocking in tests/run.js, so process.exit after spawnSync no longer drops output that Node queued on EAGAIN. CI's Test step now fails, naming the cause, when npm exits 0 and test.log has no summary line.\n\nRefs #1851",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "037ded0"
+      ],
+      "pr": 2835,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-05"
+    },
+    {
+      "id": "record-gzip-s-re-measured-raise-the-untested",
+      "type": "docs",
+      "scope": "compress",
+      "breaking": false,
+      "title": "record gzip's re-measured raise, the untested BAD_CALL arm and every code Inflater.inflate answers",
+      "body": "std-compress-gzip keeps its declared instruction raise in bench/instructions.json, with its reason re-measured: callgrind on -g builds before and after the change gives +167,206 against CI's recorded +166,945, and the cost is not the window checks, which run once per decode. COMP-18 in docs/security/compress.md records tryDecode's DEFLATE_ERR_WINDOW to HTTP_DECODE_BAD_CALL arm as untested, since no input reaches it. The @returns of Inflater.inflate now names every code it answers: every window bound behind DEFLATE_ERR_WINDOW, the defensive arm of DEFLATE_ERR_TRUNCATED, and the two codes it never answers.\n\nFixes #2655",
+      "metrics": [],
+      "refs": [
+        "docs/security/compress.md"
+      ],
+      "tests": [],
+      "commits": [
+        "618adf8"
+      ],
+      "pr": 2840,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-05"
+    },
+    {
+      "id": "refuse-a-return-err-that-drops-a-narrowed",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "refuse a return Err that drops a narrowed failure",
+      "body": "A `return Err(x)` in a branch where a `Result` local reads as its error arm is now a compile error (NL2851) unless `x` keeps that error as its cause: `r.context(...)`, a wrap/with call, `new Error(m, { cause })`, `new Error(r.error)` for a string error, or a constructor whose one write of `this.cause` stores its parameter. The `--json` diagnostic offers a fix to `r.context(code, message)` where that is type-correct. A concise arrow with no written return type and `const out = Err(e); return out` are named as known gaps in docs/LANGUAGE.md.\n\n`context` now hands an Ok through without allocating when its error is boxed; a packed (enum) error still builds the one boxed Ok its new error type needs. `expect` prints its cause chain with the heap spent.\n\nMeasured: std-failure falls 5.67% (286,132,213 to 269,909,922 instructions)\nTests: tests/link/reject_cause_dropped_*, tests/link/cause_kept, tests/link/context_ok_handed_through\n\nFixes #2583\nFixes #2702\nFixes #2741",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "d11fc9c"
+      ],
+      "pr": 2815,
+      "author": "Redis Stasa",
+      "date": "2026-12-05"
+    },
+    {
+      "id": "pq-s1-raise-the-rsa-public-key-floor",
+      "type": "fix",
+      "scope": "crypto",
+      "breaking": true,
+      "title": "PQ S1 — raise the RSA public-key floor to 2048 bits",
+      "body": "rsaParsePublicKey now refuses an RSA public key shorter than 2048 bits (RSA_MIN_BITS), so every direct caller gets the floor, not only callers that checked it themselves. The new rsaParsePublicKeyBits(der, minBits) reads at a chosen floor between 1024 and 8192 bits; pki and tls read at 1024 and apply their own 2048-bit policy, so a 1024–2047-bit key is still PKI_ERR_WEAK_KEY rather than a bad signature. jwt drops its own check in favour of the parser's.\n\nBreaking for any caller that relied on rsaParsePublicKey reading a 1024–2047-bit key.\n\nFixes #2709",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "462f3f5"
+      ],
+      "pr": 2833,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-05"
+    },
+    {
+      "id": "add-std-crypto-sha3-with-sha3-256-sha3",
+      "type": "feat",
+      "scope": "crypto",
+      "breaking": false,
+      "title": "add std/crypto/sha3 with SHA3-256, SHA3-512 and SHAKE",
+      "body": "New module nish/crypto/sha3 (FIPS 202) on one Keccak-f[1600] sponge: one-shot sha3_256 and sha3_512, shake128 and shake256 at any output length, and a streaming Shake object that absorbs, then squeezes in pieces. A squeezeInto that would run past its buffer answers false and leaves the sponge as it was, before the first squeeze or in the middle of a stream. It is the hash ML-KEM (PQ S3) is built on; its security record is docs/security/crypto-sha3.md.\n\nFixes #2710",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "4015072"
+      ],
+      "pr": 2834,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-05"
+    }
+  ]
+}
