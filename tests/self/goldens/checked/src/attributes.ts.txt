@@ -152,7 +152,6 @@ import isCollectionStruct from "./generics" -> function @isCollectionStruct
 import isSimdAccess from "./simd" -> function @isSimdAccess
 import isSimdLoad from "./simd" -> function @isSimdLoad
 import builtinPanicKind from "./panics" -> function @builtinPanicKind
-import builtinTwinKind from "./panics" -> function @builtinTwinKind
 import PANIC_ARRAY_LENGTH from "./panics" -> const PANIC_ARRAY_LENGTH
 import PANIC_CALL from "./panics" -> const PANIC_CALL
 import PANIC_DIVIDE from "./panics" -> const PANIC_DIVIDE
@@ -2717,18 +2716,15 @@ function FactCollector.noteBuiltinSite(this: FactCollector, call: Node, name: st
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.noteSite
   escaping: name
-  calls: FactCollector.noteSite builtinPanicKind builtinTwinKind isSimdAccess nish_panic_index
-  pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.noteSite#0 FactCollector.noteSite#0
-  pointer call: size=40 writesThrough=true captured=true passedTo=FactCollector.noteSite#1 FactCollector.noteSite#1
+  calls: FactCollector.noteSite builtinPanicKind isSimdAccess nish_panic_index
+  pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.noteSite#0
+  pointer call: size=40 writesThrough=true captured=true passedTo=FactCollector.noteSite#1
   stackSites=0 stackLocals=0
   local +0:11 kind: i32 (const)
   callee +0:18 builtinPanicKind -> @builtinPanicKind
   local +2:13 checked: boolean (const)
   callee +2:23 isSimdAccess -> @isSimdAccess
   callee +3:7 FactCollector.noteSite -> @FactCollector.noteSite
-  local +4:13 twin: i32 (const)
-  callee +4:20 builtinTwinKind -> @builtinTwinKind
-  callee +6:9 FactCollector.noteSite -> @FactCollector.noteSite
 function FactCollector.noteWrittenArguments(this: FactCollector, call: Node): void -> @FactCollector.noteWrittenArguments [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.noteArrayWrite
