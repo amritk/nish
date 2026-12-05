@@ -910,6 +910,82 @@ export const websocketChecks = (): i32 => {
   const empty: u8[] = [];
   t.eqBool("the empty window is", websocketIsUtf8(empty, zero, zero), true);
 
+  // Runs of ASCII are skipped 64 and 16 bytes at a time, so every check below
+  // puts its byte at each place in texts that fall short of a block, fill one
+  // or run past one: a skip that went too far would miss it.
+  const lengths: i32[] = [15, 16, 17, 63, 64, 65, 127, 128, 129, 200];
+  // A continuation byte, bytes that start no character, and lead bytes, which
+  // ASCII cannot follow: a lead byte that ends one stretch of the byte loop
+  // leaves its character open when the next skip is tried.
+  const misplaced: u8[] = [0x80, 0xc0, 0xff, 0xc2, 0xe2, 0xf0];
+  const euro: u8[] = fromHex("e282ac");
+  const clef: u8[] = fromHex("f09d849e");
+  let missed: i32 = 0;
+  let refused: i32 = 0;
+  let joined: i32 = 0;
+  for (const n of lengths) {
+    for (let at: i32 = 0; at < n; at += 1) {
+      for (const b of misplaced) {
+        const text: u8[] = new Array<u8>(n);
+        text.fill(toU8(0x61));
+        text[at] = b;
+        if (websocketIsUtf8(text, zero, n)) {
+          missed += 1;
+        }
+      }
+      if (at + 2 < n) {
+        const text: u8[] = new Array<u8>(n);
+        text.fill(toU8(0x61));
+        text[at] = toU8(0xc2);
+        text[n - 1] = toU8(0x80);
+        if (websocketIsUtf8(text, zero, n)) {
+          joined += 1;
+        }
+      }
+      for (const ch of [euro, clef]) {
+        if (at + toI32(ch.length) <= n) {
+          const text: u8[] = new Array<u8>(n);
+          text.fill(toU8(0x61));
+          for (let j: i32 = 0; j < toI32(ch.length); j += 1) {
+            text[at + j] = ch[j];
+          }
+          if (!websocketIsUtf8(text, zero, n)) {
+            refused += 1;
+          }
+        }
+      }
+    }
+  }
+  t.eqI32("a byte that cannot stand in ASCII is found wherever it falls", missed, zero);
+  t.eqI32("a character of three or four bytes is read wherever it falls in ASCII", refused, zero);
+  t.eqI32(
+    "a lead byte and a continuation byte with ASCII between them are not one character",
+    joined,
+    zero
+  );
+  const fenced: u8[] = fromHex(`ff${repeatHex("61", 100)}ff`);
+  const one: i32 = 1;
+  const hundred: i32 = 100;
+  const hundredOne: i32 = 101;
+  t.eqBool("100 ASCII bytes between two bytes outside the window are", websocketIsUtf8(fenced, one, hundred), true);
+  t.eqBool("and the window that takes in the first of them is not", websocketIsUtf8(fenced, zero, hundredOne), false);
+  t.eqBool("nor the one that takes in the last", websocketIsUtf8(fenced, one, hundredOne), false);
+  t.eqI32(
+    "a character split after 79 ASCII bytes of a fragment is read",
+    refusalOf(`0150${repeatHex("61", 79)}e2 800282ac`, false),
+    zero
+  );
+  t.eqI32(
+    "refused with 1007: the split character ends in ASCII",
+    refusalOf(`0150${repeatHex("61", 79)}e2 80024141`, false),
+    WS_CLOSE_INVALID_DATA
+  );
+  t.eqI32(
+    "refused with 1007: ff after 80 ASCII bytes",
+    refusalOf(`8151${repeatHex("61", 80)}ff`, false),
+    WS_CLOSE_INVALID_DATA
+  );
+
   // --- Writing into a caller's buffer, and starting over ------------------------
   const into: u8[] = new Array<u8>(20);
   const helloBytes: u8[] = fromHex("48656c6c6f");
