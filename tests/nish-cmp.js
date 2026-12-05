@@ -28661,8 +28661,8 @@ const DECLARED = [
   {
     program: "tests/link/deny_panics_async/main.ts",
     file: "exit",
-    changelog: "count the runtime's environment exits as panic sites",
-    why: "a negative test new with this change: a descriptor wait's poller create and wait failures exit, so an await of readable is an async-poller and async-wait panic site and --deny-panics refuses it, where the reference compiles it",
+    changelog: "fail the waiting I/O when the nish:async poller fails",
+    why: "a descriptor wait whose poller cannot be made or cannot wait now answers false instead of exiting, so an await of readable is no longer an async-poller or async-wait panic site and --deny-panics compiles it, where the reference refuses it",
   },
   {
     program: "tests/link/deny_panics_thread_stack/main.ts",
