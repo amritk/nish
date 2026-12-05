@@ -88,7 +88,7 @@ stages:
         content: Lower readonly string[] to an arena char ** with a NUL check per element and a NULL terminator — see WP99 S4
         status: pending
       - id: s4-tests-docs
-        content: Add round trips and negatives per shape, c-import buffer overrides for the new types, LANGUAGE.md and guide updates — see WP99 S4
+        content: Add round trips and negatives per shape, c-import reading the new element types from header count annotations (D11), LANGUAGE.md and guide updates — see WP99 S4
         status: pending
   - id: s5-by-value
     title: WP99 S5 — structs passed and returned by value, classified per target C ABI, with a conformance harness
@@ -118,7 +118,7 @@ stages:
     issue: 2797
     todos:
       - id: s6-unions
-        content: Bind a tagged C union as a discriminated union copied across by its override-named tag, and untagged pointer-free members as copying accessors — see WP99 S6
+        content: Bind a C union whose header annotates its tag (nish-tag, D11) as a discriminated union copied across by that tag, and other unions' pointer-free members as copying accessors — see WP99 S6
         status: pending
       - id: s6-markers
         content: Add CPacked and CAligned and read them in computeLayout at src/structs.ts:219 — see WP99 S6
@@ -172,7 +172,7 @@ stages:
     issue: 2800
     todos:
       - id: s9-owned
-        content: Generate a handle class from an owned override whose dispose calls the named free function, replacing the comment at src/c-import.ts:3156 — see WP99 S9
+        content: Generate a handle class for a result the header marks ownership_returns, whose dispose calls the function marked ownership_takes, replacing the comment at src/c-import.ts:3156 — see WP99 S9
         status: pending
       - id: s9-wrappers
         content: Write a companion C file with one function per macro the overrides type and per static inline function — see WP99 S9
@@ -234,6 +234,9 @@ stages:
         status: pending
       - id: s12-overrides
         content: Check every override against the header type it refines, refusing one that changes the ABI — see WP99 S12
+        status: pending
+      - id: s12-header-facts
+        content: Read every memory fact from header annotations only and refuse the buffer, nonnull, nullable and owned override keys, moving runtime/gfx/nish-gfx.overrides.json and the tests/c-import overrides into their headers — see WP99 S12
         status: pending
       - id: s12-sync
         content: Add nish c-import --sync writing the modules and a tsconfig paths entry for tsc and editors — see WP99 S12
@@ -406,7 +409,7 @@ stages:
         content: Add the errors override key and wrap a status-code, negative-errno, NULL or false failure into a Result with a generated error enum — see WP99 S21
         status: pending
       - id: s21-functions
-        content: Add the functions override key with self, factory, out, returns, name and string-length entries, each checked against the header type — see WP99 S21
+        content: Add the functions override key with self, factory, returns and name entries, each checked against the header type, and refuse a memory claim in it — see WP99 S21
         status: pending
       - id: s21-methods
         content: Generate a method on the handle class for every function whose self parameter is that handle, and a top-level factory for every constructor — see WP99 S21
@@ -415,10 +418,10 @@ stages:
         content: Generate each child factory with its parent as a lent parameter, so S22's rule ties them — see WP99 S21
         status: pending
       - id: s21-string-len
-        content: Pass a string as a pointer and byte length to a (const char *, size_t) pair, for C length APIs and Rust str — see WP99 S21
+        content: Pass a string as a pointer and byte length to a (const char *, size_t) pair the header annotates nish-string with its length, for C length APIs and Rust str — see WP99 S21
         status: pending
       - id: s21-suggest
-        content: Add nish c-import --suggest, which drafts an overrides file from clang annotations and name patterns for the owner to confirm — see WP99 S21
+        content: Add nish c-import --suggest, which lists the annotations a header lacks and drafts them as a header patch for the library, never as build input — see WP99 S21
         status: pending
       - id: s21-cpp-rust
         content: Apply the wrapper layer to S19's C++ shims (default arguments, overload suffixes) and to cbindgen headers of Rust crates (Result-shaped enums) — see WP99 S21
@@ -442,6 +445,7 @@ Nish calls C and is called from C, but measured against real headers it falls sh
 - **Every link-time key is a grant that fails closed**, and a dependency's is asked of the root package (S11, S16, S19).
 - **C only through generated code.** The build generates each C library's module from its real header (S12), and from S13 a hand-written C declaration is refused, so a signature can never drift from what is linked (D9).
 - **Decisions D1 to D9 are settled** (design note §9), and each answer is written into the stage that needs it. D10 is settled too: a child handle is kept from outliving its parent by a compile-time rule (S22), with no runtime fallback.
+- **D11 is settled: a fact about memory comes only from the library's own header** (S12). Lengths, ownership, nullability, out-pointer extents, union tags and NUL-terminated results are read from annotations clang keeps; the overrides file says only names and wrapper shape, and a memory claim in it is refused. A library whose header lacks a fact binds that function opaque, never on a guess.
 
 ## WP99 S0 — a c-import coverage survey over a fixed header corpus
 
@@ -477,7 +481,7 @@ Today's buffers are `u8[]` `u16[]` `u32[]` `i32[]` `f32[]` (`src/declarations.ts
 - `T[] | null`, which passes `NULL` with a count of 0;
 - `readonly string[]`, which becomes an arena-allocated `char **`. Each element is NUL-checked (`ffi-nul`) and the array ends with `NULL`, the `argv` and `execv` shape.
 
-A buffer result stays refused (design note §6.2). c-import's `buffer` override accepts the new element types. Tests: a round trip per type, and negatives for a mutable `string[]` and a nullable `readonly` misuse.
+A buffer result stays refused (design note §6.2). c-import binds the new element types where the header pairs the pointer with its count (`nish:count(n)` or `nish:size(n)`, D11 in S12); an override cannot. Tests: a round trip per type, and negatives for a mutable `string[]` and a nullable `readonly` misuse.
 
 ## WP99 S5 — structs passed and returned by value, classified per target C ABI, with a conformance harness
 
@@ -498,13 +502,16 @@ c-import writes the by-value spelling where a C signature has a struct type (`ex
 
 ## WP99 S6 — unions, bitfields, packed and aligned structs, anonymous nested members
 
-**Unions (D3, decided).** A C union becomes a regular Nish [discriminated union](../../docs/LANGUAGE.md#discriminated-unions). The overrides name the sibling tag field and map its values to members:
+**Unions (D3, decided; its tag source fixed by D11).** A C union becomes a regular Nish [discriminated union](../../docs/LANGUAGE.md#discriminated-unions) when its header names the sibling tag field and the value that selects each member. Which member is live is a fact about memory, so it comes from the header, never from the overrides (D11, S12):
 
-```json
-"unions": { "yaml_event_t.data": { "tag": "type", "YAML_SCALAR_EVENT": "scalar", "YAML_ALIAS_EVENT": "alias" } }
+```c
+union {
+  struct yaml_scalar_s scalar __attribute__((annotate("nish:tag(type, YAML_SCALAR_EVENT)")));
+  struct yaml_alias_s alias __attribute__((annotate("nish:tag(type, YAML_ALIAS_EVENT)")));
+} data;
 ```
 
-c-import writes one variant class per member, led by the tag as an enum member type, and the field as their union, so `switch (e.kind)` narrows it. The C layout (tag beside overlapping inline storage) is not Nish's (a pointer to a variant with an `i32` tag first), so the crossing copies, choosing the variant by the tag, in both directions. A tag value with no mapping is a panic site in `src/panics.ts`, never a guess. A union with no tag field binds only its pointer-free members, each as a copying accessor; one with a pointer member is refused with a diagnostic and a `tests/link` negative. In the layout the union's storage has the largest member's size and the strictest alignment.
+c-import writes one variant class per member, led by the tag as an enum member type, and the field as their union, so `switch (e.kind)` narrows it. The C layout (tag beside overlapping inline storage) is not Nish's (a pointer to a variant with an `i32` tag first), so the crossing copies, choosing the variant by the tag, in both directions. A tag value with no mapping is a panic site in `src/panics.ts`, never a guess. A union whose header names no tag (libyaml's does not today) binds only its pointer-free members, each as a copying accessor, with an enum member's value range-checked on read; a member holding a pointer is not bound, with a diagnostic and a `tests/link` negative. In the layout the union's storage has the largest member's size and the strictest alignment.
 
 `computeLayout` (`src/structs.ts:219`) reads `CPacked` (alignment 1) and `CAligned<N>` (alignment raised to `N`), which only c-import writes under D9.
 
@@ -528,15 +535,15 @@ c-import binds the variables it lists today as "a variable, which the generator 
 
 ## WP99 S9 — c-import writes handle classes for owned results, and C wrappers for macros and static inline functions
 
-An `owned` override (`src/c-import.ts:2832`) generates a [handle class](../../docs/LANGUAGE.md#a-handle-class-a-class-that-owns-a-cptr) for the result type, instead of the comment at `:3156`:
+A result the header marks `__attribute__((ownership_returns(T)))` generates a [handle class](../../docs/LANGUAGE.md#a-handle-class-a-class-that-owns-a-cptr) for it, instead of the `owned` override's comment at `src/c-import.ts:3156`. Who frees a pointer is a fact about memory, so it comes from the header (D11, S12); clang 18 keeps both attributes in the AST.
 
-- its `[Symbol.dispose]` calls the named free function;
+- its `[Symbol.dispose]` calls the function marked `ownership_takes(T, n)`, and is not otherwise callable;
 - a parameter of that type borrows the handle;
 - the free function's own parameter consumes it.
 
 The handle holds the pointer directly, per CLAUDE.md's rule for a single-owner `std/` resource.
 
-A new `macros` override gives the C signature of a function-like macro, for example `"deflateInit": "int(z_streamp, int)"`. c-import then writes a companion `<module>.c` holding one real function per typed macro and per `static inline` function in the bound files, and binds those instead. The package lists the companion in `nish.link.sources`. Tests: a `tests/link` case that calls `deflateInit` through the wrapper and closes a `z_stream` handle with `using`.
+A new `macros` override gives the C signature of a function-like macro, for example `"deflateInit": "int(z_streamp, int)"`. It is shape, not a memory fact: clang compiles the companion with `-Werror=incompatible-pointer-types -Werror=int-conversion`, so a signature the macro does not fit is refused, and its pointer parameters bind as any unannotated pointer does. c-import then writes a companion `<module>.c` holding one real function per typed macro and per `static inline` function in the bound files, and binds those instead. The package lists the companion in `nish.link.sources`. Tests: a `tests/link` case that calls `deflateInit` through the wrapper and closes a `z_stream` handle with `using`.
 
 ## WP99 S10 — stored callbacks with typed user data, function-pointer fields, and calling a C function pointer
 
@@ -586,16 +593,28 @@ and imports it as `import { deflate } from "c:zlib"`. Keys:
 | `header` | the entry header, found on the include path (S1's `--include` rules for umbrella headers apply) |
 | `includeDirs`, `defines`, `std` | as S1's flags; `includeDirs` inside the package unless granted |
 | `pkgConfig` | its `--cflags` feed clang, its `--libs` feed the link (S11, D6) |
-| `overrides` | the S9 overrides file: counts, ownership, nullability, macro signatures |
+| `overrides` | names and shape only (D11): `allow`, `prefix`, `name`, S21's `self`, `factory` and `errors`, S9's macro signatures |
 | `link` | libraries to link; defaults to `pkgConfig`'s |
 
 - **Generated per target, cached.** The build runs c-import into `.nish/c/<target>/<name>.ts` and its S9 companion `.c`. The cache key hashes every file clang read (from `-MD`), the flags, the target triple, the clang version and the compiler version. Generating per target removes the data-model mismatch a committed module has (`long` is 64-bit on Linux, 32-bit on Windows and wasm32). The cache is not committed.
 - **The compiler trusts only what it generated.** A `c:` import resolves to the cache file the compiler wrote this build and whose hash it recorded. An edited cache file is regenerated, never read.
-- **Overrides refine, never redefine.** Each override is checked against the header type it refines: a pointer and size pair becomes a buffer, `char *` becomes `string`, a pointer becomes `T | null` or an owned handle. One that changes the C type (a width, a signedness, an arity, a struct) is refused with the header's declaration in the message.
+- **Overrides refine, never redefine.** Each override is checked against the header type it refines. One that changes the C type (a width, a signedness, an arity, a struct) is refused with the header's declaration in the message.
+- **A fact about memory comes only from the header (D11).** A count that bounds a pointer, who frees a pointer, whether a parameter may be NULL, how many elements an out pointer writes, which union member is live and whether a `char *` result ends in a NUL: if one of these is false, C reads or writes memory it should not, and Nish cannot check it. So each is read from an annotation clang keeps in the AST, and an overrides file that states one is refused (`buffer`, `nonnull`, `nullable`, `owned` today). The annotations:
+
+  | Fact | Header annotation |
+  | --- | --- |
+  | nullability | `_Nullable`, `_Nonnull`; an unannotated parameter is non-null, an unannotated result `T \| null` |
+  | ownership | `ownership_returns(T)` on the opener, `ownership_takes(T, n)` on the closer |
+  | a count | `counted_by`/`sized_by` where the installed clang keeps them (clang 18 drops both on a parameter), else `annotate("nish:count(n)")` or `annotate("nish:size(n)")` |
+  | an out pointer | `annotate("nish:out")`: one element written |
+  | a string | `annotate("nish:string")` on a function: its `char *` result ends in a NUL; `nish:string(n)` on a parameter: a string passed as bytes and length `n` |
+  | a union tag | `annotate("nish:tag(field, VALUE)")` on each member (S6) |
+
+  An annotation counts in a header the library is built with: one on the system or `pkgConfig` include path, or a package header whose functions that package's own `nish.link.sources` define. A package header that declares a function defined elsewhere is an override by another name, so its memory annotations are refused. Without the fact the binding stays opaque: a pointer parameter is a non-null `CPtr`, so no Nish memory reaches it; a `char *` result is `CPtr | null`; and S0's survey lists the function as "bound opaque: needs annotation". Refusing today's four keys is breaking on 0.x and moves the minor; `runtime/gfx/nish-gfx.h` and the `tests/c-import/` headers gain the annotations in the same PR.
 - **tsc and editors.** `nish c-import --sync` writes the modules for the host target and a `paths` entry (`"c:*": [".nish/c/host/*"]`) to `tsconfig.json`, so `tsc --noEmit` and editors see the same types the build checks.
 - **A dependency's `cImports` is a grant**, asked of the root package as its `link` is (NL3059 to NL3061). clang preprocesses and parses; nothing in the header runs.
 
-Tests: a `tests/link` case per key and per refusal (bad override, unknown key, out-of-package `includeDirs`, ungranted dependency); a cache test that edits a header and sees the module regenerate; a cross-target test that `long` is `i64` on x86-64 Linux and `i32` on wasm32. Docs: a `docs/guide/` page and route, the `docs/LANGUAGE.md` rule, and rows in `docs/security/c-import.md` with the checks that fail without them.
+Tests: a `tests/link` case per key and per refusal (bad override, unknown key, a memory claim in the overrides, a memory annotation in a package header for a function defined elsewhere, out-of-package `includeDirs`, ungranted dependency); a `tests/c-import/` case per annotation in the table, and one per unannotated shape pinning its opaque binding; a cache test that edits a header and sees the module regenerate; a cross-target test that `long` is `i64` on x86-64 Linux and `i32` on wasm32. Docs: a `docs/guide/` page and route, the `docs/LANGUAGE.md` rule, and rows in `docs/security/c-import.md` with the checks that fail without them.
 
 ## WP99 S13 — C is reached only through generated c modules; a hand-written C declaration is refused
 
@@ -715,7 +734,7 @@ S12 generates a module that mirrors the header: `deflate(strm: z_streamp | null,
 
 A library with no wrapper overrides gets a `c:zlib` that re-exports `c:zlib/sys` with names converted (below), so the import a program writes does not change when overrides are added later.
 
-**The overrides gain two keys**, read from the same `overrides` file S12 names. Each is checked against the header type it refines and refused when it does not fit (an `ok` constant the enum lacks, an `out` parameter that is not a pointer to a scalar or struct, a `self` that is not the handle type).
+**The overrides gain three keys**, read from the same `overrides` file S12 names. They say only where a function goes in the wrapper and what it is called; every fact about memory is the header's (D11). Each is checked against the header and refused when it does not fit (an `ok` constant the enum lacks, a `self` that is not a handle type, a `factory` whose result the header does not mark `ownership_returns`), and a memory claim in them is refused.
 
 ```json
 {
@@ -727,22 +746,30 @@ A library with no wrapper overrides gets a `c:zlib` that re-exports `c:zlib/sys`
   "functions": {
     "deflateInit": { "factory": "ZStream", "returns": "ZError" },
     "deflate": { "self": "strm", "returns": "ZError" },
-    "deflateEnd": { "self": "strm", "dispose": true },
-    "foo_get_size": { "out": ["w", "h"] },
-    "foo_find": { "string": ["name", "name_len"] }
+    "deflateEnd": { "self": "strm" }
   }
 }
+```
+
+The rest comes from the header:
+
+```c
+int foo_get_size(foo *f, int *w __attribute__((annotate("nish:out"))),
+                 int *h __attribute__((annotate("nish:out"))));
+foo *foo_find(foo *f, const char *name __attribute__((annotate("nish:string(name_len)"))),
+              size_t name_len);
+void foo_close(foo *f) __attribute__((ownership_takes(foo, 1)));
 ```
 
 | Rule | Generated Nish |
 | --- | --- |
 | `errors` with `from: "int"` and an `ok` set | an enum `ZError` of the matching constants, and every function whose `returns` names it gives `Result<T, ZError>` |
 | `from: "negative-errno"`, `"null"`, `"false"` | the same, for a negative return carrying `-errno`, a NULL pointer, or a `false` `_Bool` |
-| `out: [...]` | the pointer parameters become the result: one is the `T` of the return, several a generated interface; the wrapper declares the locals and passes their addresses |
+| `nish:out` in the header | the pointer parameters become the result: one is the `T` of the return, several a generated interface; the wrapper declares the locals and passes their addresses |
 | `self` | a method on the handle class S9 generates: `strm.deflate(Flush.Finish)` |
 | `factory` | a top-level function returning the handle, or `Result<Handle, E>`: `deflateInit(level)` |
-| `dispose` | the handle's `[Symbol.dispose]`, so `using` closes it |
-| `string: [ptr, len]` | one `string` parameter passed as its byte pointer and length, with no NUL check, for C length APIs and Rust's `&str` |
+| `ownership_takes` in the header | the handle's `[Symbol.dispose]`, so `using` closes it |
+| `nish:string(len)` in the header | one `string` parameter passed as its byte pointer and length, with no NUL check, for C length APIs and Rust's `&str` |
 | `prefix` | stripped from names, and the rest made camelCase; a clash between two converted names is refused with both |
 
 A factory is a top-level function because a Nish method may not return a handle (`docs/LANGUAGE.md`, "A handle class"). An iterator API (`foo_next(it)` returning NULL at the end) wraps as a `next(): T | null` method, since a user class cannot declare `[Symbol.iterator]` (NL1041). A function with a callback parameter is wrapped only once S10 binds it.
@@ -756,15 +783,15 @@ const leak = (): VertexBuffer => {
 }
 ```
 
-Its C library's `buffer_close` does not read the device, so nothing fails. A library whose child free reads its parent (`vkDestroyBuffer(device, buffer)`) would read freed memory. A `functions` entry marks the relation (`"parent": "d"` on the child's factory).
+Its C library's `buffer_close` does not read the device, so nothing fails. A library whose child free reads its parent (`vkDestroyBuffer(device, buffer)`) would read freed memory. No entry marks the relation, because one that was left out would be a hole: the wrapper passes every handle a factory's C function takes as a lent parameter, and S22 ties the result to each.
 
 **Decided (D10): the compiler enforces it.** S22 makes the checker tie a handle built from a lent handle to its lender and refuse every route by which it could outlive it. The wrapper generates each child factory with its parent as a lent parameter (`openBuffer(device, size)`), so a program that would close the parent first does not compile. No table, no runtime check, and no runtime error to handle. S21 depends on S22.
 
-**`nish c-import --suggest`** writes a draft overrides file next to the configured one, never over it. It reads clang annotations (`_Nonnull`, `_Nullable`, `__counted_by`, `warn_unused_result`, `__attribute__((malloc))`) and name patterns (`*_new`/`*_free`, `*_open`/`*_close`, `*_create`/`*_destroy` pairs, an `int` return with a `*_OK` constant, a trailing pointer to a scalar). Each suggestion carries the reason it was made. The build reads only the confirmed file, so a guess never reaches a program the owner did not review.
+**`nish c-import --suggest`** reports what a header lacks, from name patterns (`*_new`/`*_free`, `*_open`/`*_close`, `*_create`/`*_destroy` pairs, a pointer followed by a `size_t`, a trailing pointer to a scalar, an `int` return with a `*_OK` constant), each with its reason. It writes the shape keys as a draft overrides file next to the configured one, never over it, and the memory facts as a patch to the header for the library's author. The build never reads either, so a guess never reaches a program; a memory fact reaches it only once the library's own header carries it.
 
-**C++ and Rust.** S19's shim already returns a `Result` for an exception, so its wrapper adds methods on the class handle, C++ default arguments as Nish default parameters, and overloads by their suffix. A Rust crate's cbindgen header gets the same overrides: a `#[repr(C)]` status enum is an `errors` entry, a `Box`-returning constructor is a `factory`, and `&str` parameters are `string` pairs.
+**C++ and Rust.** S19's shim already returns a `Result` for an exception, so its wrapper adds methods on the class handle, C++ default arguments as Nish default parameters, and overloads by their suffix. A Rust crate's cbindgen header gets the same shape keys (a `#[repr(C)]` status enum is an `errors` entry) under the same D11 rule. cbindgen marks a reference `_Nonnull` through its `ptr.non_null_attribute` setting, which S18's generated config sets; it writes no count, ownership or string annotation, so a crate's `Box` constructor and `&str` pair bind as handles and strings once its header carries them, and opaque until then.
 
-Tests: per rule, a `tests/c-import/` case pinning the generated wrapper and a `tests/link` case calling it; a negative per refused override with an `expected.err`; a `tests/link` negative where generated wrapper code would let a child outlive its parent, refused by S22's rule; `--suggest` over zlib and sqlite3 pinned against a reviewed draft. Survey: the wrapper adds no bound count, so §3 records how many zlib and sqlite3 functions wrap with a `Result` and how many with a method. Docs: a `docs/guide/` page and route on the wrapper layer, the `docs/LANGUAGE.md` note that `c:<name>/sys` is the checked mirror, and `docs/security/c-import.md` rows citing the checks.
+Tests: per rule, a `tests/c-import/` case pinning the generated wrapper and a `tests/link` case calling it; a negative per refused override with an `expected.err`, including a memory claim in `functions`; a `tests/link` negative where generated wrapper code would let a child outlive its parent, refused by S22's rule; `--suggest` over zlib and sqlite3 pinned against a reviewed draft. Survey: the wrapper adds no bound count, so §3 records how many zlib and sqlite3 functions wrap with a `Result` and how many with a method. Docs: a `docs/guide/` page and route on the wrapper layer, the `docs/LANGUAGE.md` note that `c:<name>/sys` is the checked mirror, and `docs/security/c-import.md` rows citing the checks.
 
 ## Out of scope
 

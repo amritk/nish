@@ -77,7 +77,9 @@ ones.
   undefined behaviour the compiler cannot see (S7).
 - **`owned` in an override only writes a comment** (`src/c-import.ts:3156`).
   The generated module returns a bare `CPtr`, so a leak or a double free is
-  the user's problem (S9).
+  the user's problem (S9). The override is also unchecked: nothing compares
+  it with the library, and neither are `buffer`, `nonnull` and `nullable`
+  (D11 moves all four into the header).
 - **A host must build with the library's `NISH_THREADS` setting**
   (`runtime/nish.h:49`). Nothing checks that it did (S14).
 
@@ -214,17 +216,19 @@ other.
   - wasm32: a single scalar is passed directly, anything else indirectly.
 - **Unions** are Nish's own [discriminated unions](LANGUAGE.md#discriminated-unions)
   (D3, decided). A C union almost always sits beside a field that says which
-  member is live (`yaml_event_t.type` beside `yaml_event_t.data`). The
-  overrides name that tag field and map its values to members, and c-import
-  writes one variant class per member, each led by the tag, as `A | B`, so
-  a `switch` on the tag narrows it as any Nish union does. The layouts
-  differ: Nish's union is a pointer to a variant with an `i32` tag first,
-  and C's is the tag beside overlapping inline storage. So the crossing is a
-  copy, reading the tag to choose the variant, as `ByValue<T>` is. A union
-  with no tag field binds only its members that hold no pointer, each as a
-  copying accessor (a wrong read swaps bits, as `f64` to `u64` does, and
-  cannot reach memory). An untagged union that holds a pointer is refused:
-  a wrong read would make one up.
+  member is live (`yaml_event_t.type` beside `yaml_event_t.data`). Where the
+  header names that tag field and the value that selects each member
+  (`annotate("nish:tag(type, YAML_SCALAR_EVENT)")` on the member, D11),
+  c-import writes one variant class per member, each led by the tag, as
+  `A | B`, so a `switch` on the tag narrows it as any Nish union does. The
+  layouts differ: Nish's union is a pointer to a variant with an `i32` tag
+  first, and C's is the tag beside overlapping inline storage. So the
+  crossing is a copy, reading the tag to choose the variant, as `ByValue<T>`
+  is. A union whose header names no tag binds only its members that hold no
+  pointer, each as a copying accessor (a wrong read swaps bits, as `f64` to
+  `u64` does, and cannot reach memory; an enum member is range-checked on
+  read). A member holding a pointer is not bound: a wrong read would make
+  one up.
 - **Packed** and **aligned** are layout flags, spelled `CPacked` and
   `CAligned<N>` on the generated `declare class` and read by
   `computeLayout` (`src/structs.ts:219`). Under D9 only c-import writes
@@ -288,16 +292,21 @@ S10 adds only the lifetime of the user-data entry: it is freed by a
   case). It reads `includeDirs` and `defines` from `nish.link` when a package
   names them. clang runs with `-ast-dump-filter` or a main-file filter, so
   `openssl/evp.h` fits under the cap, and the cap becomes a flag.
-- **S9**, `owned`: generates a handle class whose `[Symbol.dispose]` calls
-  the named free function. The functions that take the object borrow the
-  handle, and a function that frees it consumes it.
+- **S9**, ownership: a result the header marks `ownership_returns(T)`
+  becomes a handle class whose `[Symbol.dispose]` calls the function marked
+  `ownership_takes(T, n)` (D11; clang keeps both in the AST). The functions
+  that take the object borrow the handle, and a function that frees it
+  consumes it.
 - **S9**, macros and `static inline`: c-import writes a companion C file
   with one real function per wrapped macro or inline function. The overrides
   give the macro's signature, for example
   `"macros": { "deflateInit": "int(z_streamp, int)" }`; the header cannot
-  say it. The package links the companion through `nish.link.sources`, which
-  is how bindgen's `--wrap-static-fns` works.
-
+  say it. That is shape, not a
+  memory fact: clang compiles the companion with
+  `-Werror=incompatible-pointer-types -Werror=int-conversion`, so a
+  signature the macro does not fit is refused. The package links the
+  companion through `nish.link.sources`, which is how bindgen's
+  `--wrap-static-fns` works.
 ### 6.6a The build generates the bindings, and only it may
 
 A declaration someone wrote can drift from the header the program links
@@ -310,9 +319,11 @@ reached only through modules the build generates (D9).
   `.nish/c/<target>/<name>.ts`, cached on a hash of every file clang read
   (`-MD`), the flags, the target, the clang version and the compiler version.
   The module is generated per target, so `long` is right on each. The
-  compiler reads only a cache file it wrote and hashed. Overrides refine a
-  header type (a pointer and size become a buffer, `char *` becomes `string`)
-  and are refused when they change the C type. `nish c-import --sync` writes
+  compiler reads only a cache file it wrote and hashed. Overrides refine
+  names and shape and are refused when they change the C type. A fact about
+  memory (a count, ownership, nullability, an out extent, a union tag, a
+  NUL-terminated result) comes only from the header's annotations, and an
+  override that states one is refused (D11). `nish c-import --sync` writes
   the host's modules and a `tsconfig.json` `paths` entry for `tsc` and
   editors.
 - **S13**: a `declare function`, `declare class` with fields, `declare const`
@@ -426,34 +437,43 @@ D9 holds:
   like any module. With no wrapper overrides it re-exports the mirror under
   converted names.
 
-The overrides file gains `prefix`, `errors` and `functions`:
+The overrides file gains `prefix`, `errors` and `functions`. They place a
+function in the wrapper and name it; every fact about memory they rely on is
+the header's (D11):
 
 - **`errors`** names a failure convention (a status enum with an `ok` set,
   a negative `-errno`, a NULL pointer, a `false` `_Bool`). A function whose
   `returns` names it gives `Result<T, ZError>`.
-- **`out`** turns pointer parameters into the result: one is the `T`,
-  several a generated interface.
+- **`nish:out`** on a header parameter turns it into the result: one is
+  the `T`, several a generated interface.
 - **`self`** makes the function a method on S9's handle class, **`factory`**
   a top-level function that opens one (a Nish method may not return a
-  handle), **`dispose`** its `[Symbol.dispose]`.
-- **`string: [ptr, len]`** passes one `string` as its bytes and length, with
-  no NUL check, for C length APIs and Rust's `&str`.
-- **`parent`** marks a child opened from another handle. The wrapper takes
-  the parent as a lent parameter of the child's factory, so S22's rule ties
-  them and a program that would close the parent first does not compile.
+  handle) and whose result the header marks `ownership_returns`; the
+  function marked `ownership_takes` is its `[Symbol.dispose]`.
+- **`nish:string(len)`** on a header parameter passes one `string` as its
+  bytes and length, with no NUL check, for C length APIs and Rust's `&str`.
+- **A child opened from another handle** needs no key, since a key left
+  out would be a hole: the wrapper passes every handle a factory's C
+  function takes as a lent parameter, so S22's rule ties the child to each
+  and a program that would close the parent first does not compile.
 
-`nish c-import --suggest` drafts the overrides from clang annotations
-(`_Nonnull`, `__counted_by`, `warn_unused_result`) and name patterns
-(`*_open`/`*_close`, a `*_OK` constant), each with its reason. The build reads
-only the file the owner confirmed. S19's C++ shims and a Rust crate's cbindgen
-header get the same keys: default arguments become default parameters, and a
-`#[repr(C)]` status enum is an `errors` entry.
+`nish c-import --suggest` reports what a header lacks, from name patterns
+(`*_open`/`*_close`, a pointer followed by a `size_t`, a `*_OK` constant),
+each with its reason. It drafts the shape keys as an overrides file and the
+memory facts as a patch to the header for the library's author; the build
+reads neither. S19's C++ shims and a Rust crate's cbindgen header get the
+same keys: default arguments become default parameters, and a `#[repr(C)]`
+status enum is an `errors` entry. cbindgen writes `_Nonnull` for a
+reference (its `ptr.non_null_attribute`) and no count or ownership, so a
+crate's handles and `&str` pairs bind once its header carries them.
 
 What Nish lacks for this, measured against the 0.55.0 seed:
 
 | Gap | Effect on the wrapper | Where it is closed |
 | --- | --- | --- |
 | a child handle opened from a lent parent may outlive it | a library whose child free reads the parent reads freed memory | S22 (D10) |
+| an overrides file states counts, ownership and nullability unchecked | a wrong entry is a buffer overrun or a double free | S12 (D11) |
+| clang 18 drops `counted_by` and `sized_by` on a parameter | a header states a count as `annotate("nish:count(n)")` | S12 (D11) |
 | a method may not return a handle; no `static` | factories are top-level functions | not planned |
 | a user class cannot declare `[Symbol.iterator]` (NL1041) | a C iterator wraps as `next(): T \| null` | not planned |
 | no closures, no stored callbacks | a callback API is wrapped only once bound | WP93, #1997, S10 |
@@ -488,7 +508,7 @@ unlocks in §3's table.
 | S6 unions, bitfields, packed, aligned, anonymous | `yaml.h`, most system structs | S5 |
 | S7 variadic calls; refuse the fixed-arity hole | 29 variadics; closes Apple arm64 UB | S5 |
 | S8 C globals | 14 variables | — |
-| S9 c-import `owned` handles, macro and inline wrappers | 191 macros; no bare owned `CPtr` | S1 |
+| S9 c-import handle classes from header ownership, macro and inline wrappers | 191 macros; no bare owned `CPtr` | S1 |
 | S10 stored callbacks, function-pointer fields, `CFn` | the 95 not covered by #1997 | #1997, S5 |
 | S11 `nish.link` plumbing | real library builds | S1 |
 | S12 `nish.cImports`, `c:` modules generated at build time | declarations that match the linked header | S1, S9, S11 |
@@ -515,7 +535,7 @@ unlocks in §3's table.
   with pointers spelled `Ref<T>`, which would have changed every compiling
   program's meaning.
 - **D3, unions. Decided:** a C union is a regular discriminated union,
-  narrowed by the tag field an override names, and crossed by copy. An
+  narrowed by the tag field its header names (D11), and crossed by copy. An
   untagged union binds its pointer-free members as copying accessors; one
   holding a pointer is refused. `CPacked` and `CAligned<N>` stay as markers
   that only generated code writes. The rejected alternatives were a
@@ -568,6 +588,33 @@ unlocks in §3's table.
   alternatives were a deferred free through a shared table, as
   `sqlite3_close_v2` does, which protects only generated code and turns the
   misuse into a runtime error; and both, the table first and the rule later.
+- **D11, where a fact about memory may come from. Decided:** only from the
+  library's own header, never from the overrides file (S12). A memory fact
+  is one that, if false, lets C read or write memory it should not: the
+  count that bounds a pointer, who frees a pointer, whether a parameter may
+  be NULL, how many elements an out pointer writes, which union member is
+  live, whether a `char *` result ends in a NUL. Each is read from an
+  annotation clang keeps in the AST: `_Nullable` and `_Nonnull`;
+  `ownership_returns` and `ownership_takes`; `counted_by` and `sized_by`
+  where the installed clang keeps them (clang 18.1 drops both on a
+  parameter, with a warning); and `annotate("nish:…")`, which clang 18.1
+  keeps on a parameter, field or function: `nish:count(n)`, `nish:size(n)`,
+  `nish:out`, `nish:string`, `nish:string(n)`, `nish:tag(field, VALUE)`. An
+  annotation counts in a header the library is built with: one on the
+  system or `pkgConfig` include path, or a package header whose functions
+  that package's own `nish.link.sources` define. One in a package header
+  that declares a function defined elsewhere is an override by another name
+  and is refused. Without the fact, the binding stays opaque: a pointer
+  parameter is a non-null `CPtr`, so no Nish memory reaches it, a `char *`
+  result is `CPtr | null`, and a union member holding a pointer is not
+  bound. The overrides keep only names and wrapper shape (`allow`, `prefix`,
+  `name`, `self`, `factory`, `errors`) and macro signatures, which clang
+  checks. Refusing today's `buffer`, `nonnull`, `nullable` and `owned` keys
+  is breaking on 0.x and moves the minor; `runtime/gfx/nish-gfx.h` gains
+  the annotations. The rejected alternatives were trusting the overrides,
+  as today, and a checked override behind a per-package grant. This does
+  not make a C library safe: Nish still runs the library's code. It means
+  no one but the library's author is trusted about its memory.
 
 ## 10. Security
 
@@ -587,6 +634,15 @@ code ships with its security record").
   `tests/link` negative that fails without the refusal, and the cache test
   that fails when an edited cache file is read. Record:
   `docs/security/c-import.md`.
+- **S12 takes memory facts only from the header (D11).** Its row states "no
+  count, ownership, nullability, out extent, union tag or NUL-terminated
+  result is read from an overrides file" and cites a `tests/link` negative
+  per refused key, and one for a memory annotation in a package header
+  whose function the package does not define. What D11 leaves open is
+  recorded as an open finding: an opaque `CPtr` parameter of an unannotated
+  function may be freed by that function, and Nish cannot know it, so two
+  such calls on one pointer are a double free no check sees. Record:
+  `docs/security/c-import.md`.
 - **S9 writes C that the build compiles.** The companion file is generated
   from the header and the overrides; a macro body never runs at generation
   time. It is source the user reviews, like the module. Record:
@@ -604,7 +660,8 @@ code ships with its security record").
   `docs/security/c-import.md`.
 - **S21's wrapper is generated code.** It calls only the S12 mirror, so it
   adds no declaration of C, and its child factories take their parent lent,
-  so S22's rule covers them. `--suggest` never writes the overrides file the
+  so S22's rule covers them. Every memory fact it relies on is the
+  header's (D11). `--suggest` never writes the overrides file the
   build reads. Record: `docs/security/c-import.md`.
 - **S7 closes undefined behaviour.** Its record row states the property
   ("a variadic C function is reached only through a variadic call") and the
