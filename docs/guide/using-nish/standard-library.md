@@ -2543,13 +2543,14 @@ pixels into terminal output. It is pure, with no capability and no I/O, so a
 program that wants to write its own loop, or test what it draws, can use it
 alone.
 
-- **`Framebuffer(width, height)`** is a grid of `0xRRGGBB` pixels, black when
-  made, with `set`, `get`, `fill`, `clear` and `resize`, and `pixelWidth()`,
-  `pixelHeight()` and `pixelData()` to read its size and pixels. A pixel set
-  off the edge is not drawn. The constructor and `resize` panic on a negative
-  side or more than 2^31 − 1 pixels; **`tryFramebuffer(width, height)`** and
-  **`fb.tryResize(width, height)`** answer an `Err` naming the problem
-  instead, and a refused `tryResize` leaves the framebuffer as it was.
+- **`Framebuffer`** is a grid of `0xRRGGBB` pixels, black when sized.
+  **`tryFramebuffer(width, height)`** makes one and
+  **`fb.tryResize(width, height)`** changes its size; both answer an `Err`
+  naming the problem for a negative side or more than 2^31 − 1 pixels, and a
+  refused `tryResize` leaves the framebuffer as it was. `new Framebuffer()`
+  is an empty one. It has `set`, `get`, `fill` and `clear`, and
+  `pixelWidth()`, `pixelHeight()` and `pixelData()` read its size and
+  pixels; its fields are private. A pixel set off the edge is not drawn.
   `scaleFramebuffer(src, divisor, dst)` shrinks one by a whole divisor.
 - **`GRAPHICS_ASCII`, `GRAPHICS_HALFBLOCK`, `GRAPHICS_SIXEL` and
   `GRAPHICS_KITTY`** (0 to 3) name the backends, from worst to best, so a
@@ -2578,17 +2579,16 @@ after frame without allocating. `out.text()` is the bytes to write and
 2^31 − 1 bytes is cut short with `out.full` set, which `reset` clears: such a
 frame is not one to write.
 
-<!-- allow-panics: calls `std/term-pixels.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
-import { GRAPHICS_KITTY, Framebuffer, PixelBytes, fitFramebuffer, kittyFrame } from "nish/term-pixels";
+import { GRAPHICS_KITTY, Framebuffer, PixelBytes, fitFramebuffer, kittyFrame, tryFramebuffer } from "nish/term-pixels";
 
 export const main = (): i32 => {
-  const fb = new Framebuffer(64, 32);
+  const fb = tryFramebuffer(64, 32).unwrapOr(new Framebuffer());
   fb.fill(0x203040);
   fb.set(10, 5, 0xffcc00);
   // A 64×32 picture in 40×20 cells of 10×20 pixels.
-  const rect = fitFramebuffer(fb.width, fb.height, 40, 20, 10, 20, GRAPHICS_KITTY);
+  const rect = fitFramebuffer(fb.pixelWidth(), fb.pixelHeight(), 40, 20, 10, 20, GRAPHICS_KITTY);
   console.log(`cells ${rect.col},${rect.row} ${rect.cols}x${rect.rows}, ${rect.width}x${rect.height} px`);
   // cells 0,5 40x10, 400x200 px: letterboxed top and bottom
   const out = new PixelBytes(0);

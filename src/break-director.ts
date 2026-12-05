@@ -665,13 +665,13 @@ export const sizeBreakFramebuffer = (d: BreakDirector, fb: Framebuffer, roomW: i
     w = roomW
     h = (w * 9) / 16
   }
-  // A 16:9 frame inside the bounds above is never past 2^31 - 1 pixels; the
-  // test is the shape that proves `resize`'s size check false at the call.
-  if (w < 0 || h < 0 || toI64(w) * toI64(h) > toI64(2147483647)) {
-    return
-  }
-  if (fb.width !== w || fb.height !== h) {
-    fb.resize(w, h)
+  // A frame past 2^31 - 1 pixels is a room no terminal has: `tryResize`
+  // refuses it and the frame there stays, as for a negative room.
+  if (fb.pixelWidth() !== w || fb.pixelHeight() !== h) {
+    const sized: Result<void, string> = fb.tryResize(w, h)
+    if (sized.isErr()) {
+      return
+    }
   }
 }
 
@@ -710,8 +710,8 @@ const directorDrawText = (d: BreakDirector, fb: Framebuffer, stats: TermStats): 
       11.0,
       scale,
       d.terminal
-        ? `${breakGraphicsLabel(stats.backend)} ${fb.width}x${fb.height} ${fps === 0 ? "auto" : `${fps}`}fps`
-        : `${fb.width}x${fb.height}`,
+        ? `${breakGraphicsLabel(stats.backend)} ${fb.pixelWidth()}x${fb.pixelHeight()} ${fps === 0 ? "auto" : `${fps}`}fps`
+        : `${fb.pixelWidth()}x${fb.pixelHeight()}`,
       rasterRgb(200, 200, 200),
       shadow
     )

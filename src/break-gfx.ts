@@ -11,7 +11,7 @@
 // backend hands over, from a tiny half-block canvas to a 960×540 kitty image.
 // Every shape takes world coordinates, goes through the view and is clipped to
 // the framebuffer, so a resize never touches game state. The raster draws
-// straight into the framebuffer's `pixels`, so nothing is copied.
+// straight into the framebuffer's pixels, so nothing is copied.
 //
 // Nothing here allocates after construction, because a collection pause in a
 // game stepping 120 times a second is a dropped frame.
@@ -61,8 +61,12 @@ export const NO_SHADOW: i32 = -1
  * font scale.
  */
 export class View {
-  /** The framebuffer every shape draws into. */
-  fb: Framebuffer
+  /** The pixels of the framebuffer every shape draws into, `y * width + x`. */
+  pixels: i32[]
+  /** The framebuffer's pixels across. */
+  width: i32
+  /** The framebuffer's pixels down. */
+  height: i32
   /** Framebuffer pixels per world unit; 0 for an empty framebuffer, which then draws nothing. */
   scale: f64
   /** The pixel x of world x 0, shake included. */
@@ -84,7 +88,9 @@ export class View {
 
   /** A view of an empty framebuffer; `viewFor` points it at a real one. */
   constructor() {
-    this.fb = new Framebuffer(0, 0)
+    this.pixels = []
+    this.width = 0
+    this.height = 0
     this.scale = 0.0
     this.offsetX = 0.0
     this.offsetY = 0.0
@@ -103,12 +109,14 @@ export class View {
  * frame costs no allocation.
  */
 export const viewFor = (view: View, fb: Framebuffer, shakeX: f64, shakeY: f64): void => {
-  const w: f64 = toF64(fb.width)
-  const h: f64 = toF64(fb.height)
+  const w: f64 = toF64(fb.pixelWidth())
+  const h: f64 = toF64(fb.pixelHeight())
   const scale: f64 = Math.min(w / WORLD_W, h / WORLD_H)
   const baseX: f64 = Math.floor((w - WORLD_W * scale) / 2.0)
   const baseY: f64 = Math.floor((h - WORLD_H * scale) / 2.0)
-  view.fb = fb
+  view.pixels = fb.pixelData()
+  view.width = fb.pixelWidth()
+  view.height = fb.pixelHeight()
   view.scale = scale
   view.shakeX = shakeX
   view.shakeY = shakeY
@@ -194,29 +202,27 @@ export const outBounce = (t: f64): f64 => {
 
 /** Every pixel of the framebuffer, as a vertical gradient from `top` to `bottom`: the background. */
 export const gradient = (view: View, top: i32, bottom: i32): void => {
-  const fb: Framebuffer = view.fb
-  rasterGradient(rasterFrame(fb.pixels), fb.width, fb.height, top, bottom)
+  rasterGradient(rasterFrame(view.pixels), view.width, view.height, top, bottom)
 }
 
 /** Paint the framebuffer outside the unshaken world with `colour`, hiding anything a shake pushed over the edge. */
 export const fillLetterbox = (view: View, colour: i32): void => {
-  const fb: Framebuffer = view.fb
-  rasterRect(rasterFrame(fb.pixels), fb.width, fb.height, 0, 0, fb.width, view.top, colour, RASTER_SOLID)
+  rasterRect(rasterFrame(view.pixels), view.width, view.height, 0, 0, view.width, view.top, colour, RASTER_SOLID)
   rasterRect(
-    rasterFrame(fb.pixels),
-    fb.width,
-    fb.height,
+    rasterFrame(view.pixels),
+    view.width,
+    view.height,
     0,
     view.bottom,
-    fb.width,
-    fb.height,
+    view.width,
+    view.height,
     colour,
     RASTER_SOLID
   )
   rasterRect(
-    rasterFrame(fb.pixels),
-    fb.width,
-    fb.height,
+    rasterFrame(view.pixels),
+    view.width,
+    view.height,
     0,
     view.top,
     view.left,
@@ -225,12 +231,12 @@ export const fillLetterbox = (view: View, colour: i32): void => {
     RASTER_SOLID
   )
   rasterRect(
-    rasterFrame(fb.pixels),
-    fb.width,
-    fb.height,
+    rasterFrame(view.pixels),
+    view.width,
+    view.height,
     view.right,
     view.top,
-    fb.width,
+    view.width,
     view.bottom,
     colour,
     RASTER_SOLID
@@ -238,8 +244,8 @@ export const fillLetterbox = (view: View, colour: i32): void => {
 }
 
 /** The pixel rectangle `x0..x1` × `y0..y1` (exclusive) filled with `colour`. */
-const solidRect = (fb: Framebuffer, x0: i32, y0: i32, x1: i32, y1: i32, colour: i32): void => {
-  rasterRect(rasterFrame(fb.pixels), fb.width, fb.height, x0, y0, x1, y1, colour, RASTER_SOLID)
+const solidRect = (view: View, x0: i32, y0: i32, x1: i32, y1: i32, colour: i32): void => {
+  rasterRect(rasterFrame(view.pixels), view.width, view.height, x0, y0, x1, y1, colour, RASTER_SOLID)
 }
 
 /** The world rectangle at `x`, `y` (its top-left) of `w` × `h`, filled with `colour`. */
@@ -252,12 +258,11 @@ export const fillRect = (view: View, x: f64, y: f64, w: f64, h: f64, colour: i32
  * panel for an overlay, or a fade or wipe over the whole world.
  */
 export const blendRect = (view: View, x: f64, y: f64, w: f64, h: f64, colour: i32, t: f64): void => {
-  const fb: Framebuffer = view.fb
   const x0: i32 = rasterPixel(pixelX(view, x) + 0.5)
   const y0: i32 = rasterPixel(pixelY(view, y) + 0.5)
   const x1: i32 = rasterPixel(pixelX(view, x + w) + 0.5)
   const y1: i32 = rasterPixel(pixelY(view, y + h) + 0.5)
-  rasterRect(rasterFrame(fb.pixels), fb.width, fb.height, x0, y0, x1, y1, colour, rasterWeight(t))
+  rasterRect(rasterFrame(view.pixels), view.width, view.height, x0, y0, x1, y1, colour, rasterWeight(t))
 }
 
 /**
@@ -267,7 +272,6 @@ export const blendRect = (view: View, x: f64, y: f64, w: f64, h: f64, colour: i3
  * 3 pixels either way is drawn flat, where an edge would swallow the face.
  */
 export const bevelBrick = (view: View, x: f64, y: f64, w: f64, h: f64, face: i32): void => {
-  const fb: Framebuffer = view.fb
   const x0: i32 = rasterPixel(pixelX(view, x) + 0.5)
   const y0: i32 = rasterPixel(pixelY(view, y) + 0.5)
   const x1: i32 = rasterPixel(pixelX(view, x + w) + 0.5)
@@ -275,7 +279,7 @@ export const bevelBrick = (view: View, x: f64, y: f64, w: f64, h: f64, face: i32
   const pw: i32 = pixelSum(toI64(x1) - toI64(x0))
   const ph: i32 = pixelSum(toI64(y1) - toI64(y0))
   if (pw < 3 || ph < 3) {
-    solidRect(fb, x0, y0, x1, y1, face)
+    solidRect(view, x0, y0, x1, y1, face)
     return
   }
   const edge: i32 = Math.max(1, Math.min(rasterPixel(view.scale + 0.5), Math.min(pw, ph) / 3))
@@ -285,11 +289,11 @@ export const bevelBrick = (view: View, x: f64, y: f64, w: f64, h: f64, face: i32
   const top: i32 = pixelSum(toI64(y0) + toI64(edge))
   const right: i32 = pixelSum(toI64(x1) - toI64(edge))
   const bottom: i32 = pixelSum(toI64(y1) - toI64(edge))
-  solidRect(fb, x0, y0, x1, top, light)
-  solidRect(fb, x0, top, left, y1, light)
-  solidRect(fb, left, bottom, x1, y1, dark)
-  solidRect(fb, right, top, x1, bottom, dark)
-  solidRect(fb, left, top, right, bottom, face)
+  solidRect(view, x0, y0, x1, top, light)
+  solidRect(view, x0, top, left, y1, light)
+  solidRect(view, left, bottom, x1, y1, dark)
+  solidRect(view, right, top, x1, bottom, dark)
+  solidRect(view, left, top, right, bottom, face)
 }
 
 /** A solid disc of radius `r` at `cx`, `cy`, its edge anti-aliased: a ball, a light. */
@@ -299,11 +303,10 @@ export const disc = (view: View, cx: f64, cy: f64, r: f64, colour: i32): void =>
 
 /** `disc` blended over what is there by `alpha` (0..1). */
 export const discAlpha = (view: View, cx: f64, cy: f64, r: f64, colour: i32, alpha: f64): void => {
-  const fb: Framebuffer = view.fb
   rasterDisc(
-    rasterFrame(fb.pixels),
-    fb.width,
-    fb.height,
+    rasterFrame(view.pixels),
+    view.width,
+    view.height,
     pixelX(view, cx),
     pixelY(view, cy),
     r * view.scale,
@@ -318,11 +321,10 @@ export const discAlpha = (view: View, cx: f64, cy: f64, r: f64, colour: i32, alp
  * colour at the centre).
  */
 export const glow = (view: View, cx: f64, cy: f64, r: f64, colour: i32, strength: f64): void => {
-  const fb: Framebuffer = view.fb
   rasterGlow(
-    rasterFrame(fb.pixels),
-    fb.width,
-    fb.height,
+    rasterFrame(view.pixels),
+    view.width,
+    view.height,
     pixelX(view, cx),
     pixelY(view, cy),
     r * view.scale,
@@ -336,11 +338,10 @@ export const glow = (view: View, cx: f64, cy: f64, r: f64, colour: i32, strength
  * radius `r` and alpha `alpha` at the newest: a streak behind a ball.
  */
 export const drawTrail = (view: View, trail: RasterTrail, r: f64, colour: i32, alpha: f64): void => {
-  const fb: Framebuffer = view.fb
   rasterTrail(
-    rasterFrame(fb.pixels),
-    fb.width,
-    fb.height,
+    rasterFrame(view.pixels),
+    view.width,
+    view.height,
     trail,
     r,
     colour,
@@ -369,10 +370,9 @@ export const fontScaleFor = (view: View, worldHeight: f64): i32 => {
  * placed on whole pixels and never blended; a scale under 1 draws nothing.
  */
 export const drawText = (view: View, x: f64, y: f64, scale: i32, text: string, colour: i32): void => {
-  const fb: Framebuffer = view.fb
   const px: i32 = rasterPixel(pixelX(view, x) + 0.5)
   const py: i32 = rasterPixel(pixelY(view, y) + 0.5)
-  rasterText(rasterFrame(fb.pixels), fb.width, fb.height, px, py, scale, text, colour)
+  rasterText(rasterFrame(view.pixels), view.width, view.height, px, py, scale, text, colour)
 }
 
 /** `drawText` over a copy in `shadow` one font pixel down and to the right, which keeps it legible on anything. */
@@ -385,21 +385,20 @@ export const drawTextShadow = (
   colour: i32,
   shadow: i32
 ): void => {
-  const fb: Framebuffer = view.fb
   const px: i32 = rasterPixel(pixelX(view, x) + 0.5)
   const py: i32 = rasterPixel(pixelY(view, y) + 0.5)
   const drop: i32 = Math.min(scale, RASTER_MAX_TEXT_SCALE)
   rasterText(
-    rasterFrame(fb.pixels),
-    fb.width,
-    fb.height,
+    rasterFrame(view.pixels),
+    view.width,
+    view.height,
     pixelSum(toI64(px) + toI64(drop)),
     pixelSum(toI64(py) + toI64(drop)),
     scale,
     text,
     shadow
   )
-  rasterText(rasterFrame(fb.pixels), fb.width, fb.height, px, py, scale, text, colour)
+  rasterText(rasterFrame(view.pixels), view.width, view.height, px, py, scale, text, colour)
 }
 
 /** `text` centred on world `cx` with its top at `y`, over a shadow unless `shadow` is `NO_SHADOW`. */
@@ -412,7 +411,6 @@ export const drawTextCentred = (
   colour: i32,
   shadow: i32
 ): void => {
-  const fb: Framebuffer = view.fb
   const px: i32 = pixelSum(
     toI64(rasterPixel(pixelX(view, cx) + 0.5)) - toI64(rasterTextWidth(text, scale) / 2)
   )
@@ -420,9 +418,9 @@ export const drawTextCentred = (
   if (shadow !== NO_SHADOW) {
     const drop: i32 = Math.min(scale, RASTER_MAX_TEXT_SCALE)
     rasterText(
-      rasterFrame(fb.pixels),
-      fb.width,
-      fb.height,
+      rasterFrame(view.pixels),
+      view.width,
+      view.height,
       pixelSum(toI64(px) + toI64(drop)),
       pixelSum(toI64(py) + toI64(drop)),
       scale,
@@ -430,7 +428,7 @@ export const drawTextCentred = (
       shadow
     )
   }
-  rasterText(rasterFrame(fb.pixels), fb.width, fb.height, px, py, scale, text, colour)
+  rasterText(rasterFrame(view.pixels), view.width, view.height, px, py, scale, text, colour)
 }
 
 // ---- Particles -------------------------------------------------------------
@@ -449,11 +447,10 @@ export const stepParticles = (pool: RasterParticles, gravity: f64, drag: f64): v
  * the way from the last step to this one, faded by the life it has left.
  */
 export const drawParticles = (view: View, pool: RasterParticles, alpha: f64): void => {
-  const fb: Framebuffer = view.fb
   rasterParticles(
-    rasterFrame(fb.pixels),
-    fb.width,
-    fb.height,
+    rasterFrame(view.pixels),
+    view.width,
+    view.height,
     pool,
     alpha,
     view.scale,

@@ -1,25 +1,9 @@
-// Opt-out (`--allow-panics`), recorded against #2208, for the std sites left
-// between this file and the no-panic default; it keeps none of its own. All
-// are in std/term-pixels.ts, and the compiler names one site per call:
-// `fb.set` reaches the `panic` `Framebuffer.set` keeps for a pixel store out
-// of step with its size, and `runTerminal` reaches the framebuffer's size
-// checks (`pixelsArea`, through its constructor and `resize`), the
-// out-of-step checks of `scaleFramebuffer`, `kittyFrame` and
-// `drawHalfBlocks`, the divisor and image-id checks, `PixelBytes.text`'s
-// slice, and `sixelFrame`'s check of the register array it sizes itself.
-// They wait on `Framebuffer`'s fields going private after the next release
-// (#2385), when `tryFramebuffer` and `tryResize` become its only constructor
-// and resize and these calls can take their answers, and `sixelFrame`'s on a
-// length the prover can follow; then this file builds without
-// `--allow-panics`.
-//
 // What `nish/term-io` found out about this terminal, and how its frame loop
 // settled: attach the output to a bug report about a terminal that draws
 // wrong. It opens the terminal, presents a moving picture for five seconds,
 // closes it, and prints every `TermCaps` field and one stats line per second.
-//   nish run --allow-panics examples/term-probe.ts
+//   nish run examples/term-probe.ts
 // Off a terminal it refuses, as the smoke run's /dev/null stdin is:
-// smoke: args --allow-panics
 // smoke: exit 1
 import { monotonicNanos } from "nish:process"
 import { TermCaps } from "nish/term-probe"
@@ -62,8 +46,8 @@ const render = (p: Probe, frame: Frame): void => {
   p.frames = p.frames + toU32(1)
   const fb = frame.framebuffer
   fb.fill(BACKGROUND)
-  const width: i32 = fb.width
-  const height: i32 = fb.height
+  const width: i32 = fb.pixelWidth()
+  const height: i32 = fb.pixelHeight()
   // The options ask for 320 by 180, so these tests always hold: they are the
   // bounds that prove the band's arithmetic cannot overflow or divide by 0.
   // The band steps 3 pixels a frame around `span`: the frame count is taken

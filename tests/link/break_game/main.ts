@@ -7,7 +7,7 @@
 // dismiss delay, a step after the result) and the framebuffers too small to
 // draw in, which must never panic.
 import { Suite } from "../../../std/testing"
-import { Framebuffer } from "../../../std/term-pixels"
+import { Framebuffer, tryFramebuffer } from "../../../std/term-pixels"
 import {
   ACTION_PRESS,
   ACTION_RELEASE,
@@ -742,8 +742,8 @@ const testPause = (t: Suite): void => {
   t.ok("the brick breaks before the pause", still.bricksLeft < 48 && liveParticles(still) > 0)
   tap(still, input, KEY_CHAR, 112)
   idle(still, input)
-  const a = new Framebuffer(320, 180)
-  const z = new Framebuffer(320, 180)
+  const a = tryFramebuffer(320, 180).unwrapOr(new Framebuffer())
+  const z = tryFramebuffer(320, 180).unwrapOr(new Framebuffer())
   drawBreakGame(still, a, NOW)
   drawBreakGame(still, z, 1.0)
   t.eqI32("a pause draws the same frame at any alpha", differing(a, z), 0)
@@ -763,8 +763,8 @@ const testPause = (t: Suite): void => {
 
 const differing = (a: Framebuffer, b: Framebuffer): i32 => {
   let n: i32 = 0
-  for (let i: i32 = 0; i < toI32(a.pixels.length) && i < toI32(b.pixels.length); i++) {
-    if (a.pixels[i] !== b.pixels[i]) {
+  for (let i: i32 = 0; i < toI32(a.pixelData().length) && i < toI32(b.pixelData().length); i++) {
+    if (a.pixelData()[i] !== b.pixelData()[i]) {
       n++
     }
   }
@@ -773,7 +773,7 @@ const differing = (a: Framebuffer, b: Framebuffer): i32 => {
 
 const lit = (fb: Framebuffer): i32 => {
   let n: i32 = 0
-  for (const p of fb.pixels) {
+  for (const p of fb.pixelData()) {
     if (p !== 0) {
       n++
     }
@@ -793,16 +793,16 @@ const testDraw = (t: Suite): void => {
   nearF(t, "alpha 0.5 draws the ball midway down", drawnBallY(game, 0, 0.5), (b.prevY + b.y) / 2.0, 1.0e-9)
   eqF(t, "a ball out of range draws at 0", drawnBallX(game, 99, 0.5), NOW)
 
-  const fb = new Framebuffer(320, 180)
+  const fb = tryFramebuffer(320, 180).unwrapOr(new Framebuffer())
   drawBreakGame(game, fb, 0.5)
   t.ok("a frame lights the screen", lit(fb) > 320 * 180 / 2)
   t.ok("the paddle is drawn", fb.get(toI32(game.paddleX), toI32(PADDLE_Y) + 2) !== fb.get(toI32(game.paddleX), 140))
   t.ok("a brick is drawn", fb.get(toI32(colCentre(3)), toI32(brickY(game, 1)) + 4) !== fb.get(toI32(colCentre(3)), 100))
-  const early = new Framebuffer(320, 180)
+  const early = tryFramebuffer(320, 180).unwrapOr(new Framebuffer())
   drawBreakGame(game, early, NOW)
   t.ok("alpha moves what is drawn", differing(fb, early) > 0)
 
-  const low = new Framebuffer(320, 180)
+  const low = tryFramebuffer(320, 180).unwrapOr(new Framebuffer())
   game.effects = 0
   drawBreakGame(game, low, 0.5)
   game.effects = 1
@@ -811,9 +811,9 @@ const testDraw = (t: Suite): void => {
   const gy: i32 = toI32(drawnBallY(game, 0, 0.5))
   // With no trail behind the ball, only the glow can light beside it.
   game.balls[0].trail.clear()
-  const glowing = new Framebuffer(320, 180)
+  const glowing = tryFramebuffer(320, 180).unwrapOr(new Framebuffer())
   drawBreakGame(game, glowing, 0.5)
-  const bare = new Framebuffer(320, 180)
+  const bare = tryFramebuffer(320, 180).unwrapOr(new Framebuffer())
   game.balls[0].live = false
   drawBreakGame(game, bare, 0.5)
   game.balls[0].live = true
@@ -852,7 +852,7 @@ const testDraw = (t: Suite): void => {
       idleFor(scenes, input, 10)
     }
     for (let i: i32 = 0; i + 1 < sizes.length; i += 2) {
-      const small = new Framebuffer(sizes[i], sizes[i + 1])
+      const small = tryFramebuffer(sizes[i], sizes[i + 1]).unwrapOr(new Framebuffer())
       drawBreakGame(scenes, small, 0.5)
       scenes.effects = 0
       drawBreakGame(scenes, small, 2.0)
@@ -874,9 +874,9 @@ const textRows = (fb: Framebuffer, colours: i32[]): i32 => {
   let runs: i32 = 0
   let run: i32 = 0
   let tallest: i32 = 0
-  for (let y: i32 = 0; y < fb.height; y++) {
+  for (let y: i32 = 0; y < fb.pixelHeight(); y++) {
     let hit: boolean = false
-    for (let x: i32 = 0; x < fb.width && !hit; x++) {
+    for (let x: i32 = 0; x < fb.pixelWidth() && !hit; x++) {
       hit = colours.indexOf(fb.get(x, y)) >= 0
     }
     if (hit) {
@@ -899,7 +899,7 @@ const testCompact = (t: Suite): void => {
   const gold: i32 = rasterRgb(255, 214, 90)
   const red: i32 = rasterRgb(255, 90, 90)
   const soft: i32 = rasterDim(white, 0.8)
-  const fb = new Framebuffer(80, 45)
+  const fb = tryFramebuffer(80, 45).unwrapOr(new Framebuffer())
 
   const intro = newBreakGame(1, toI64(7))
   idleFor(intro, input, INTRO_STEPS - 2)

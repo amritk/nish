@@ -231,20 +231,41 @@ fails without them:
   rather than overflow: at 240 frames a second a count reaches it after about
   103 days.
 
-**Left for step 2.** term-probe still reaches the `std/term-pixels.ts` sites
-its header lists: `set`'s and `get`'s out-of-step store, the size checks the
-constructor and `resize` keep, `scaleFramebuffer`'s, `kittyFrame`'s and
-`drawHalfBlocks`' out-of-step checks, the divisor and image-id checks,
-`PixelBytes.text`'s slice and `sixelFrame`'s check of the register array it
-sizes itself. They go when `Framebuffer`'s fields are private, after the next
-release ships `tryFramebuffer` and `tryResize` to the seed; `sixelFrame`'s goes
-when the prover can follow `pixelsAtLeast`'s length, and stays a kept panic
-until then.
+**Step 2 (#2656).** `Framebuffer`'s `width`, `height` and `pixels` are
+private, its constructor makes an empty one, and its panicking sizes and
+`resize` are gone: `tryFramebuffer` and `tryResize` are the only way to size
+one, and `src/break*`, `std/term-io.ts` and `std/raster.ts`'s example call
+them. term-probe and the guide's kitty example build without `--allow-panics`.
+
+| Change | What a caller sees | Evidence |
+| --- | --- | --- |
+| `openTerminal` with a framebuffer of more than 2^31 - 1 pixels | an `Err` naming the size, before the terminal is looked for, where the constructor panicked | "link/std_term_io_framebuffer_size: exits with 0 and stdout matches expected.out": 65536 × 65536 and 46341 × 46341 |
+| A program that writes a `Framebuffer`'s field out of step with its pixels | `get` reads black and `set` drops the write, where both panicked | "link/std_term_pixels_try: exits with 0 and stdout matches expected.out": the line `desync 0 4`, a width set to 3 on a 2 × 2 framebuffer |
+
+`scaleFramebuffer`'s divisor below 1 and `kittyFrame`'s image id below 1 stay
+panics, as caller contracts: `std/term-io.ts` passes the controller's divisor
+only above 1 and its own image id, so neither is reached from `runTerminal`
+(the performance gate's strict build of `examples/term-probe.ts` fails if
+either is).
+
+**Open: untested, from the code.**
+- Out of step, `kittyFrame`, `scaleFramebuffer` and `drawHalfBlocks` draw
+  only the pixels the array holds, where each panicked; no test draws a
+  desynced framebuffer through them.
+- `sixelFrame` skips a store or read past its register array, where it
+  panicked; `pixelsAtLeast` sizes the array to the frame just before, so no
+  caller can reach either.
+
+**Open: privacy is the type checker's.** tsc refuses a write to a private
+field; the Nish compiler accepts it and ignores `private`. A Nish program can
+still set a framebuffer's fields out of step with its pixels; it no longer
+panics, and draws black or nothing where they disagree (the row above).
 
 Tests:
 - `link/std_term_buffers_disagree: exits with 0 and stdout matches expected.out` (WP85 S3)
 - `link/std_term_decoder_bounds: exits with 0 and stdout matches expected.out` (WP85 S5)
-- `link/std_term_pixels_try: exits with 0 and stdout matches expected.out` (examples-strict S4b)
+- `link/std_term_pixels_try: exits with 0 and stdout matches expected.out` (examples-strict S4b; WP85 S4 step 2)
+- `link/std_term_io_framebuffer_size: exits with 0 and stdout matches expected.out` (WP85 S4 step 2)
 - `link/std_base64_if_fits: exits with 0 and stdout matches expected.out` (examples-strict S4b)
 - `std-panics: no std/ module has more panic sites of a kind than tests/std-panics.json allows (…)` (WP85 S5: fails without `KeyDecoder.keep`'s, `termDecodeKeys`'s or `termDecodeEvents`'s guard)
 - `std-panics: no std/ module gains its first panic site` (examples-strict S4: fails without the bound `termBytesText` restates at its slice)

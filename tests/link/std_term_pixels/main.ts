@@ -4,7 +4,7 @@
 // printed whole (ESC shown as `^[`) so the golden pins every byte.
 import { base64Encode } from "nish/base64"
 import {
-  Framebuffer,
+  Framebuffer, tryFramebuffer,
   GRAPHICS_ASCII,
   GRAPHICS_HALFBLOCK,
   GRAPHICS_KITTY,
@@ -34,19 +34,19 @@ const shown = (s: string): string => replaceAll(s, "\x1b", "^[")
 
 /** A framebuffer of `w × h` whose pixels are `colours`, row by row. */
 const frameOf = (w: i32, h: i32, colours: i32[]): Framebuffer => {
-  const fb = new Framebuffer(w, h)
+  const fb = tryFramebuffer(w, h).unwrapOr(new Framebuffer())
   for (let i: i32 = 0; i < w * h; i++) {
-    fb.pixels[i] = colours[i]
+    fb.pixelData()[i] = colours[i]
   }
   return fb
 }
 
 /** A rect drawing `fb` at its own size from the top-left cell. */
-const ownSize = (fb: Framebuffer): PixelRect => new PixelRect(0, 0, 1, 1, fb.width, fb.height, 1.0)
+const ownSize = (fb: Framebuffer): PixelRect => new PixelRect(0, 0, 1, 1, fb.pixelWidth(), fb.pixelHeight(), 1.0)
 
 /** The 8×6 test card: a red-to-blue gradient across, a green ramp down. */
 const card = (): Framebuffer => {
-  const fb = new Framebuffer(8, 6)
+  const fb = tryFramebuffer(8, 6).unwrapOr(new Framebuffer())
   for (let y: i32 = 0; y < 6; y++) {
     for (let x: i32 = 0; x < 8; x++) {
       fb.set(x, y, (((255 - x * 36) & 255) << 16) | ((y * 51) << 8) | (x * 36))
@@ -92,7 +92,7 @@ const listed = (values: i32[]): string => {
 const rgbBytes = (fb: Framebuffer, from: i32, to: i32): u8[] => {
   const out: u8[] = []
   for (let i: i32 = from; i < to; i++) {
-    const c: i32 = fb.pixels[i]
+    const c: i32 = fb.pixelData()[i]
     out.push(toU8((c >> 16) & 255))
     out.push(toU8((c >> 8) & 255))
     out.push(toU8(c & 255))
@@ -136,16 +136,16 @@ export const main = (): number => {
   t.eqI32("the palette's registers", SIXEL_REGISTERS, 6 * 7 * 6)
 
   // --- Framebuffer ------------------------------------------------------------------
-  const fb = new Framebuffer(3, 2)
+  const fb = tryFramebuffer(3, 2).unwrapOr(new Framebuffer())
   t.eqI32("made black", fb.get(2, 1), 0)
   fb.set(1, 1, 0x12345678)
   t.eqI32("set keeps the low 24 bits", fb.get(1, 1), 0x345678)
-  t.eqI32("set writes y * width + x", fb.pixels[4], 0x345678)
+  t.eqI32("set writes y * width + x", fb.pixelData()[4], 0x345678)
   fb.set(-1, 0, RED)
   fb.set(0, -1, RED)
   fb.set(3, 0, RED)
   fb.set(0, 2, RED)
-  t.eqI32("set off the buffer draws nothing", listed(fb.pixels).indexOf(`${RED}`) < 0 ? 0 : 1, 0)
+  t.eqI32("set off the buffer draws nothing", listed(fb.pixelData()).indexOf(`${RED}`) < 0 ? 0 : 1, 0)
   t.eqI32("get left of the buffer", fb.get(-1, 1), 0)
   t.eqI32("get above the buffer", fb.get(1, -1), 0)
   t.eqI32("get right of the buffer", fb.get(3, 1), 0)
@@ -156,29 +156,29 @@ export const main = (): number => {
   fb.clear()
   t.eqI32("clear", fb.get(2, 1) + fb.get(0, 0), 0)
   fb.fill(RED)
-  fb.resize(3, 2)
-  t.eqI32("resize to the same size blackens", fb.get(1, 1), 0)
-  fb.resize(4, 5)
-  t.eqStr("resize to a new size", `${fb.width}x${fb.height}:${fb.pixels.length}`, "4x5:20")
-  fb.resize(0, 0)
-  t.eqI32("resize to empty", toI32(fb.pixels.length), 0)
+  t.ok("tryResize to the same size", fb.tryResize(3, 2).isOk())
+  t.eqI32("tryResize to the same size blackens", fb.get(1, 1), 0)
+  t.ok("tryResize to a new size", fb.tryResize(4, 5).isOk())
+  t.eqStr("tryResize to a new size: its shape", `${fb.pixelWidth()}x${fb.pixelHeight()}:${fb.pixelData().length}`, "4x5:20")
+  t.ok("tryResize to empty", fb.tryResize(0, 0).isOk())
+  t.eqI32("tryResize to empty: no pixels", toI32(fb.pixelData().length), 0)
 
   // --- scaleFramebuffer -------------------------------------------------------------
-  const wide = new Framebuffer(5, 3)
+  const wide = tryFramebuffer(5, 3).unwrapOr(new Framebuffer())
   for (let i: i32 = 0; i < 15; i++) {
-    wide.pixels[i] = i + 1
+    wide.pixelData()[i] = i + 1
   }
-  const small = new Framebuffer(0, 0)
+  const small = new Framebuffer()
   scaleFramebuffer(wide, 2, small)
-  t.eqStr("halved: rounded up, top-left of each block", `${small.width}x${small.height}:${listed(small.pixels)}`, "3x2:1,3,5,11,13,15")
+  t.eqStr("halved: rounded up, top-left of each block", `${small.pixelWidth()}x${small.pixelHeight()}:${listed(small.pixelData())}`, "3x2:1,3,5,11,13,15")
   scaleFramebuffer(wide, 4, small)
-  t.eqStr("quartered", `${small.width}x${small.height}:${listed(small.pixels)}`, "2x1:1,5")
+  t.eqStr("quartered", `${small.pixelWidth()}x${small.pixelHeight()}:${listed(small.pixelData())}`, "2x1:1,5")
   scaleFramebuffer(wide, 1, small)
-  t.eqStr("divisor 1 copies", listed(small.pixels), listed(wide.pixels))
+  t.eqStr("divisor 1 copies", listed(small.pixelData()), listed(wide.pixelData()))
   scaleFramebuffer(wide, 2147483647, small)
-  t.eqStr("the largest divisor keeps one pixel", `${small.width}x${small.height}:${listed(small.pixels)}`, "1x1:1")
-  scaleFramebuffer(new Framebuffer(0, 4), 2, small)
-  t.eqStr("an empty source scales to empty", `${small.width}x${small.height}`, "0x2")
+  t.eqStr("the largest divisor keeps one pixel", `${small.pixelWidth()}x${small.pixelHeight()}:${listed(small.pixelData())}`, "1x1:1")
+  scaleFramebuffer(tryFramebuffer(0, 4).unwrapOr(new Framebuffer()), 2, small)
+  t.eqStr("an empty source scales to empty", `${small.pixelWidth()}x${small.pixelHeight()}`, "0x2")
 
   // --- fitFramebuffer ---------------------------------------------------------------
   // 480×270 on 200×60 cells of 8×16: 1600×960 pixels, so the width binds and the
@@ -244,7 +244,7 @@ export const main = (): number => {
   )
   t.eqStr("kitty: the delete for close", kittyDelete(7), "\x1b_Ga=d,d=I,i=7,q=2\x1b\\")
   t.eqStr("kitty: the largest id", kittyDelete(2147483647), "\x1b_Ga=d,d=I,i=2147483647,q=2\x1b\\")
-  t.eqStr("kitty: an empty framebuffer writes nothing", kitty(new Framebuffer(0, 3), pairRect, 1), "")
+  t.eqStr("kitty: an empty framebuffer writes nothing", kitty(tryFramebuffer(0, 3).unwrapOr(new Framebuffer()), pairRect, 1), "")
   t.eqStr("kitty: no columns writes nothing", kitty(pair, new PixelRect(0, 0, 0, 1, 0, 8, 0.0), 2), "")
   t.eqStr("kitty: no rows writes nothing", kitty(pair, new PixelRect(0, 0, 1, 0, 8, 0, 0.0), 2), "")
   // A framebuffer larger than the rect's pixels is sent whole; `c` and `r` scale it.
@@ -258,9 +258,9 @@ export const main = (): number => {
   )
   // 1024 pixels are 3072 bytes, exactly one chunk.
   const exact = card()
-  exact.resize(32, 32)
+  t.ok("tryResize to one chunk", exact.tryResize(32, 32).isOk())
   for (let i: i32 = 0; i < 1024; i++) {
-    exact.pixels[i] = i * 4099
+    exact.pixelData()[i] = i * 4099
   }
   t.eqStr(
     "kitty: 3072 bytes are one chunk",
@@ -270,9 +270,9 @@ export const main = (): number => {
       "\x1b\\"
   )
   // 2100 pixels are 6300 bytes: 3072, 3072 and 156, the keys on the first only.
-  const long = new Framebuffer(70, 30)
+  const long = tryFramebuffer(70, 30).unwrapOr(new Framebuffer())
   for (let i: i32 = 0; i < 2100; i++) {
-    long.pixels[i] = (i * 7919) & 0xffffff
+    long.pixelData()[i] = (i * 7919) & 0xffffff
   }
   t.eqStr(
     "kitty: three chunks",
@@ -304,7 +304,7 @@ export const main = (): number => {
     sixel(frameOf(3, 2, [BLACK, RED, BLACK, RED, BLACK, RED]), false),
     "\x1b[1;1H\x1bPq\"1;1;3;2#0;2;0;0;0#210;2;100;0;0#0@A@$#210A@A\x1b\\"
   )
-  const tall = new Framebuffer(1, 7)
+  const tall = tryFramebuffer(1, 7).unwrapOr(new Framebuffer())
   tall.fill(RED)
   t.eqStr("sixel: a second band after -", sixel(tall, false), "\x1b[1;1H\x1bPq\"1;1;1;7#210;2;100;0;0#210~-#210@\x1b\\")
   t.eqStr(
@@ -312,9 +312,9 @@ export const main = (): number => {
     sixelIn(pair, new PixelRect(2, 1, 1, 1, 4, 1, 2.0)),
     "\x1b[2;3H\x1bPq\"1;1;4;1#36;2;0;100;0#210;2;100;0;0#36??@@$#210@@\x1b\\"
   )
-  const black = new Framebuffer(4, 4)
+  const black = tryFramebuffer(4, 4).unwrapOr(new Framebuffer())
   t.eqI32("sixel: dithered black stays one register", count(sixel(black, true), ";2;"), 1)
-  const mid = new Framebuffer(4, 4)
+  const mid = tryFramebuffer(4, 4).unwrapOr(new Framebuffer())
   mid.fill(0x800000)
   t.eqI32("sixel: a red between levels dithers to two", count(sixel(mid, true), ";2;"), 2)
   t.eqI32("sixel: and undithered is one", count(sixel(mid, false), ";2;"), 1)
@@ -334,7 +334,7 @@ export const main = (): number => {
   sixelFrame(card(), ownSize(card()), false, shared)
   t.eqStr("sixel: and the larger one again", shared.text(), sixel(card(), false))
   t.eqStr("sixel: an empty rect writes nothing", sixelIn(pair, new PixelRect(0, 0, 0, 0, 0, 0, 0.0)), "")
-  t.eqStr("sixel: an empty framebuffer writes nothing", sixel(new Framebuffer(0, 0), false), "")
+  t.eqStr("sixel: an empty framebuffer writes nothing", sixel(new Framebuffer(), false), "")
   console.log(`sixel card: ${shown(sixel(card(), false))}`)
   console.log(`sixel card dithered: ${shown(sixel(card(), true))}`)
 
@@ -346,9 +346,9 @@ export const main = (): number => {
   // (the largest, Sixel's 252 x 32 band bits, is 32 KB) would land in the
   // newest chunk and move the reading. (Under Node the arena reads 0, which is
   // flat too.)
-  const movie = new Framebuffer(32, 18)
+  const movie = tryFramebuffer(32, 18).unwrapOr(new Framebuffer())
   for (let i: i32 = 0; i < 576; i++) {
-    movie.pixels[i] = (i * 2654) & 0xffffff
+    movie.pixelData()[i] = (i * 2654) & 0xffffff
   }
   const movieRect = new PixelRect(0, 0, 4, 1, 32, 18, 1.0)
   const sixelFrames = new PixelBytes(0)
@@ -396,7 +396,7 @@ export const main = (): number => {
   t.eqI32("halfblock: the middle is untouched", canvas.pixel(2, 1), 0)
   console.log(`halfblock clipped: ${shown(screen.flush())}`)
   drawHalfBlocks(strip, canvas, new PixelRect(0, 0, 0, 0, 0, 0, 0.0))
-  drawHalfBlocks(new Framebuffer(0, 1), canvas, new PixelRect(0, 0, 4, 2, 4, 4, 1.0))
+  drawHalfBlocks(tryFramebuffer(0, 1).unwrapOr(new Framebuffer()), canvas, new PixelRect(0, 0, 4, 2, 4, 4, 1.0))
   t.eqStr("halfblock: an empty rect or framebuffer draws nothing", shown(screen.flush()), "")
 
   // --- ASCII --------------------------------------------------------------------------
@@ -413,7 +413,7 @@ export const main = (): number => {
   drawAscii(card(), cardText, fitFramebuffer(8, 6, 10, 10, 0, 0, GRAPHICS_ASCII), 256)
   console.log(`ascii card: ${shown(cardText.flush())}`)
   drawAscii(card(), cardText, new PixelRect(0, 0, 0, 0, 0, 0, 0.0), 16)
-  drawAscii(new Framebuffer(0, 0), cardText, new PixelRect(0, 0, 3, 1, 3, 1, 1.0), 16)
+  drawAscii(new Framebuffer(), cardText, new PixelRect(0, 0, 3, 1, 3, 1, 1.0), 16)
   t.eqStr("ascii: an empty rect or framebuffer draws nothing", shown(cardText.flush()), "")
 
   return t.done()

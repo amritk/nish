@@ -39,13 +39,15 @@ import {
 <scalar-code-group>
 
 ```ts example.ts
-import { Framebuffer } from "nish/term-pixels";
+import { Framebuffer, tryFramebuffer } from "nish/term-pixels";
 import { rasterDisc, rasterGradient, rasterRgb } from "nish/raster";
 
-const fb = new Framebuffer(320, 180);
-const px = rasterFrame(fb.pixels);
-rasterGradient(px, fb.width, fb.height, rasterRgb(10, 10, 40), 0);
-rasterDisc(px, fb.width, fb.height, 160.0, 90.0, 12.0, 0xffcc00, 1.0);
+const fb = tryFramebuffer(320, 180).unwrapOr(new Framebuffer());
+const px = rasterFrame(fb.pixelData());
+const w = fb.pixelWidth();
+const h = fb.pixelHeight();
+rasterGradient(px, w, h, rasterRgb(10, 10, 40), 0);
+rasterDisc(px, w, h, 160.0, 90.0, 12.0, 0xffcc00, 1.0);
 ```
 
 </scalar-code-group>

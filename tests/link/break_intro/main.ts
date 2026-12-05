@@ -9,7 +9,7 @@
 import { Suite } from "../../../std/testing"
 import { ACTION_PRESS, ACTION_RELEASE, EVENT_KEY, KEY_CHAR, KEY_ESCAPE, KEY_SPACE, KeyState, TermEvent } from "nish/term"
 import { StepInput } from "../../../std/input"
-import { Framebuffer } from "nish/term-pixels"
+import { Framebuffer, tryFramebuffer } from "nish/term-pixels"
 import { Style } from "../../../std/cli"
 import { helpText } from "../../../src/cli-style"
 import {
@@ -96,9 +96,9 @@ const pieceOf = (intro: BreakIntro, text: string): i32 => {
 
 /** A framebuffer of `w` by `h` pixels, every one the terminal's dark. */
 const blank = (w: i32, h: i32): Framebuffer => {
-  const fb = new Framebuffer(w, h)
-  for (let i: i32 = 0; i < fb.pixels.length; i++) {
-    fb.pixels[i] = 0x05040c
+  const fb = tryFramebuffer(w, h).unwrapOr(new Framebuffer())
+  for (let i: i32 = 0; i < fb.pixelData().length; i++) {
+    fb.pixelData()[i] = 0x05040c
   }
   return fb
 }
@@ -106,8 +106,8 @@ const blank = (w: i32, h: i32): Framebuffer => {
 /** How many pixels differ between `a` and `b`, which are the same size. */
 const differing = (a: Framebuffer, b: Framebuffer): i32 => {
   let n: i32 = 0
-  for (let i: i32 = 0; i < a.pixels.length; i++) {
-    if (a.pixels[i] !== b.pixels[i]) {
+  for (let i: i32 = 0; i < a.pixelData().length; i++) {
+    if (a.pixelData()[i] !== b.pixelData()[i]) {
       n++
     }
   }
@@ -204,9 +204,9 @@ const testRun = (t: Suite): void => {
 const testDraw = (t: Suite): void => {
   const intro = newBreakIntro(realHelp(), toI64(20251030))
   t.eqI32("the intro reaches its end", stepUntilDone(intro), INTRO_DONE)
-  const last = new Framebuffer(320, 180)
+  const last = tryFramebuffer(320, 180).unwrapOr(new Framebuffer())
   drawBreakIntro(intro, last, 1.0)
-  const title = new Framebuffer(320, 180)
+  const title = tryFramebuffer(320, 180).unwrapOr(new Framebuffer())
   drawBreakMenu(newBreakMenu(1, toI64(20251030)), title, 1.0)
   // Only the attract ball and its glow, at most 22 pixels square, are new on the title's first frame.
   const changed = differing(last, title)
@@ -214,12 +214,12 @@ const testDraw = (t: Suite): void => {
 
   const playing = newBreakIntro(realHelp(), toI64(3))
   runOut(playing, 100)
-  const big = new Framebuffer(640, 360)
+  const big = tryFramebuffer(640, 360).unwrapOr(new Framebuffer())
   drawBreakIntro(playing, big, 0.5)
   t.ok("a frame mid-collapse draws text over the dark", differing(big, blank(640, 360)) > 1000)
-  drawBreakIntro(playing, new Framebuffer(1, 1), 0.5)
-  drawBreakIntro(playing, new Framebuffer(0, 0), 0.5)
-  drawBreakIntro(playing, new Framebuffer(3, 200), 0.5)
+  drawBreakIntro(playing, tryFramebuffer(1, 1).unwrapOr(new Framebuffer()), 0.5)
+  drawBreakIntro(playing, new Framebuffer(), 0.5)
+  drawBreakIntro(playing, tryFramebuffer(3, 200).unwrapOr(new Framebuffer()), 0.5)
   t.pass("framebuffers too small to draw in never panic")
   playing.effects = 0
   runOut(playing, 600)

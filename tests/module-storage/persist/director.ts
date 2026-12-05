@@ -4,7 +4,7 @@
 import { GAME_FRAME, gameReadInput, gameSetSize } from "nish/host/game"
 import { StepInput } from "nish/input"
 import { KeyState } from "nish/term"
-import { Framebuffer } from "nish/term-pixels"
+import { Framebuffer, tryFramebuffer } from "nish/term-pixels"
 import { TermStats } from "nish/term-rate"
 import {
   BreakDirector,
@@ -29,7 +29,7 @@ class Session {
   constructor(seed: i64) {
     this.director = new BreakDirector(seed, new BreakSettings(), "nish break: arrows move, space serves", false)
     this.input = new StepInput(new KeyState())
-    this.fb = new Framebuffer(WIDTH, HEIGHT)
+    this.fb = tryFramebuffer(WIDTH, HEIGHT).unwrapOr(new Framebuffer())
     this.stats = new TermStats()
   }
 }
@@ -68,11 +68,11 @@ export const draw = (): i32 => {
   }
   sizeBreakFramebuffer(s.director, s.fb, WIDTH, HEIGHT)
   drawBreakDirector(s.director, s.fb, 1.0, s.stats)
-  gameSetSize(s.fb.width, s.fb.height)
+  gameSetSize(s.fb.pixelWidth(), s.fb.pixelHeight())
   let sum = 0
-  const n = s.fb.width * s.fb.height
+  const n = s.fb.pixelWidth() * s.fb.pixelHeight()
   for (let i = 0; i < n; i++) {
-    const p = s.fb.pixels[i]
+    const p = s.fb.pixelData()[i]
     GAME_FRAME[i] = p
     sum = (sum * 31 + (p & 0xffffff)) % 1000003
   }
