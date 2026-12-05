@@ -59,6 +59,7 @@ import {
   RSA_HASH_SHA512,
   RsaPublicKey,
   rsaParsePublicKey,
+  rsaParsePublicKeyBits,
   rsaVerifyPss,
 } from "nish/crypto/rsa"
 import { SHA256_SIZE } from "nish/crypto/sha256"
@@ -213,7 +214,8 @@ const tlsVerifyKeyUsable = (leaf: X509Certificate): boolean => {
   if (leaf.keyType !== X509_KEY_RSA) {
     return false
   }
-  const key: RsaPublicKey | null = rsaParsePublicKey(leaf.publicKey)
+  // Read at the 1024-bit floor so the check below, not the parser, refuses a short key.
+  const key: RsaPublicKey | null = rsaParsePublicKeyBits(leaf.publicKey, 1024)
   return key !== null && key.bits >= TLS_VERIFY_MIN_RSA_BITS
 }
 

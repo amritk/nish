@@ -77,8 +77,15 @@ export const RSA_HASH_SHA384: i32 = 2
 /** SHA-512. */
 export const RSA_HASH_SHA512: i32 = 3
 
-/** The smallest modulus `rsaParsePublicKey` accepts, in bits. A policy that wants 2048 checks `bits` itself. */
-export const RSA_MIN_BITS: i32 = 1024
+/**
+ * The smallest modulus `rsaParsePublicKey` accepts, in bits: NIST SP 800-131A's
+ * floor. A caller that must still read a 1024-bit key, to name it weak rather
+ * than unreadable, calls `rsaParsePublicKeyBits` with its own floor.
+ */
+export const RSA_MIN_BITS: i32 = 2048
+
+/** The lowest floor `rsaParsePublicKeyBits` takes, in bits; a lower one is raised to it. */
+const RSA_FLOOR_BITS: i32 = 1024
 
 /** The largest modulus `rsaParsePublicKey` accepts, in bits. */
 export const RSA_MAX_BITS: i32 = 8192
@@ -231,7 +238,29 @@ const rsaBitLength = (v: u8[]): i32 => {
  * @returns A new key whose modulus and exponent are copied out of `der`, or
  *   `null`.
  */
-export const rsaParsePublicKey = (der: u8[]): RsaPublicKey | null => {
+export const rsaParsePublicKey = (der: u8[]): RsaPublicKey | null =>
+  rsaParsePublicKeyBits(der, RSA_MIN_BITS)
+
+/**
+ * Reads a key as `rsaParsePublicKey` does, with a modulus floor of `minBits`
+ * in place of `RSA_MIN_BITS`. The floor is held to 1024 to `RSA_MAX_BITS`:
+ * a lower one reads as 1024 and a higher one as `RSA_MAX_BITS`. A policy
+ * that refuses a short key with its own answer (PKI's weak key, TLS's bad
+ * certificate) reads it with 1024 and checks `bits` itself.
+ *
+ * @param der The key's DER, nothing before it and nothing after it.
+ * @param minBits The smallest modulus to accept, in bits.
+ * @returns A new key whose modulus and exponent are copied out of `der`, or
+ *   `null`.
+ */
+export const rsaParsePublicKeyBits = (der: u8[], minBits: i32): RsaPublicKey | null => {
+  let floor: i32 = minBits
+  if (floor < RSA_FLOOR_BITS) {
+    floor = RSA_FLOOR_BITS
+  }
+  if (floor > RSA_MAX_BITS) {
+    floor = RSA_MAX_BITS
+  }
   const total: i32 = toI32(der.length)
   const body: RsaDerSpan | null = rsaDerElement(der, 0, total, 0x30)
   if (body === null || body.end !== total) {
@@ -260,7 +289,7 @@ export const rsaParsePublicKey = (der: u8[]): RsaPublicKey | null => {
   const nLast: i32 = toI32(n[nLength - 1])
   const eLast: i32 = toI32(e[eLength - 1])
   const bits: i32 = rsaBitLength(n)
-  if (bits < RSA_MIN_BITS || bits > RSA_MAX_BITS || (nLast & 1) === 0 || eLength > 4) {
+  if (bits < floor || bits > RSA_MAX_BITS || (nLast & 1) === 0 || eLength > 4) {
     return null
   }
   if ((eLast & 1) === 0 || (eLength === 1 && eLast < 3)) {
