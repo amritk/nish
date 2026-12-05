@@ -241,15 +241,19 @@ export const main = (): i32 => {
 };
 ```
 
-There is no automatic conversion between error types. When a callee fails with
-one type and your function reports another, you convert it yourself, but not
-by throwing the callee's error away. Once a branch has narrowed `r` to its
-error, a `return Err(...)` there must keep `r.error`, and this one does not:
+### Reporting it as your own error, with its cause
+
+There is no automatic conversion between error types. When a callee fails
+with one type and your function reports another, you build your own error,
+and the callee's error goes inside it as its *cause*, so the caller learns
+both that the port was bad and why. Throwing the callee's error away is
+refused: once a branch has narrowed `r` to its error, a `return Err(...)`
+there must keep `r.error`, and this one does not:
 
 <!-- nish:err NL2851 -->
 ```ts
 enum ConfigError {
-  BadPort,
+  BadPort = "BAD_PORT",
 }
 
 const parsePort = (text: string): Result<i32, string> => {
@@ -272,24 +276,15 @@ export const main = (): i32 => {
 };
 ```
 
-## Keeping the cause: `Error` and `Failure`
-
-Converting by hand, as above, would throw the original failure away: the
-caller of `loadPort` would learn that the port was bad, never why. The
-compiler refuses it with NL2851: `` the failure in `r` is dropped ``. To keep
-it, give your
-error a cause. Every error class starts with the three fields of
-TypeScript's own `Error`, `name`, `message` and `cause`, and `cause` is the
-error it wraps.
-
-For an application, the built-in `Failure` class does this for you. It has a
-code from a string enum you declare, a message, the cause, and the place it
-was built. `r.context(code, message)` turns a failing `Result` into one that
-fails with a new `Failure` whose cause is the original:
+The compiler says `` the failure in `r` is dropped: keep `r.error` as the new
+error's `cause`, or write `r.context(…)` ``. The same function, keeping it,
+fails with a [`Failure`](#an-applications-error-failure) whose code is
+`ConfigError.BadPort` and whose cause is the parse error.
+`r.context(code, message)` builds it, and `orReturn()` hands it up:
 
 <!-- nish:ok -->
 ```ts
-enum ConfigCode {
+enum ConfigError {
   BadPort = "BAD_PORT",
 }
 
@@ -300,31 +295,190 @@ const parsePort = (text: string): Result<i32, string> => {
   return Ok(8080);
 };
 
-const loadPort = (text: string): Result<i32, Failure<ConfigCode>> => {
-  const port = parsePort(text).context(ConfigCode.BadPort, "bad port").orReturn();
+const loadPort = (text: string): Result<i32, Failure<ConfigError>> => {
+  const port = parsePort(text).context(ConfigError.BadPort, "bad port").orReturn();
   return Ok(port);
 };
 
 export const main = (): i32 => {
   const r = loadPort("80x");
   if (r.isErr()) {
-    const f = r.error;
-    console.error(`${String(f.code)}: ${f.message}`);
-    const cause = f.cause;
-    if (cause !== null) {
-      console.error(`  caused by: ${cause.message}`);
-    }
+    console.error(errorText(r.error));
     return 1;
   }
   return 0;
 };
 ```
 
-This prints `BAD_PORT: bad port` and `  caused by: cannot parse '80x'` on
-stderr. A string or string-enum error becomes an `Error` link whose message is its
-text, so nothing is lost.
+This prints, on stderr, the failure and then its cause:
 
-You can also build a `Failure` directly:
+```log
+BAD_PORT: bad port (main.ts:13:16)
+caused by: Error: cannot parse '80x'
+```
+
+A `string` or string-enum error becomes an `Error` link whose message is its
+text, so nothing is lost. In a narrowed error branch, a `return Err(x)` keeps
+the failure when `x` is one of:
+
+- `r.error` itself, or `r.context(code, message)`;
+- `f.wrap(code, message)` or `f.wrapPublic(code, message)`, where `f` is
+  `r.error`;
+- `Failure.from(r.error, code, message)`;
+- `new Error(message, { cause: r.error })`, or `new Error(r.error)` for a
+  `string` error;
+- a `new` of your own error class with `r.error` as the argument its
+  constructor stores in `cause`.
+
+Writing `r.error` into the message, as `` `bad port: ${r.error}` ``, does not
+count: the text survives, but the error is no longer a link a caller can
+walk, ask with `hasCode` or print.
+
+<!-- nish:err NL2851 -->
+```ts
+enum ConfigError {
+  BadPort = "BAD_PORT",
+}
+
+const parsePort = (text: string): Result<i32, string> => {
+  if (text !== "8080") {
+    return Err(`cannot parse '${text}'`);
+  }
+  return Ok(8080);
+};
+
+const loadPort = (text: string): Result<i32, Failure<ConfigError>> => {
+  const r = parsePort(text);
+  if (r.isErr()) {
+    return Err(Failure.internal(ConfigError.BadPort, `bad port: ${r.error}`));
+  }
+  return Ok(r.value);
+};
+
+export const main = (): i32 => {
+  return loadPort("8080").unwrapOr(80) === 8080 ? 0 : 1;
+};
+```
+
+## Keeping the cause: `Error` and `Failure`
+
+Every error with a cause starts with the three fields of TypeScript's own
+`Error`: `name`, `message` and `cause`, where `cause` is the error it wraps,
+or `null`. That shared start is what lets any code walk a chain of causes
+without knowing what class each link is. Which error to write depends on who
+reads it:
+
+- **A library** defines its own error class that implements `Error`, with
+  fields its callers can act on, such as the byte a parse stopped at.
+- **An application** uses the built-in `Failure`: a code from an enum you
+  declare, a message, the cause, and the place it was built, ready to log or
+  to show a client.
+
+### A library's error: a class that implements `Error`
+
+The simplest error is `Error` itself. `new Error(message)` builds one named
+`"Error"`, and `new Error(message, { cause })` builds one wrapping `cause`.
+`Error` is an interface: build one with `new`, never with an object literal.
+
+A library's own class implements `Error` with `name`, `message` and `cause`
+as its first three fields, in that order, and then its own. It sets `name` to
+its own constant:
+
+<!-- nish:ok -->
+```ts
+class ParseError implements Error {
+  readonly name: string = "ParseError";
+  readonly message: string;
+  readonly cause: Error | null;
+  readonly offset: i32;
+
+  constructor(message: string, cause: Error | null, offset: i32) {
+    this.message = message;
+    this.cause = cause;
+    this.offset = offset;
+  }
+}
+
+const digit = (text: string, at: i32): Result<i32, string> => {
+  if (at < 0 || at >= text.length) {
+    return Err(`byte ${at} is past the end`);
+  }
+  const c = text.charCodeAt(at);
+  if (c < 48 || c > 57) {
+    return Err(`byte ${at} is not a digit`);
+  }
+  return Ok(c - 48);
+};
+
+export const parseDigit = (text: string, at: i32): Result<i32, ParseError> => {
+  const d = digit(text, at);
+  if (d.isErr()) {
+    return Err(new ParseError("not a number", new Error(d.error), at));
+  }
+  return Ok(d.value);
+};
+
+export const main = (): i32 => {
+  const r = parseDigit("x", 0);
+  if (r.isErr()) {
+    console.error(errorText(r.error));
+    console.error(`at byte ${r.error.offset}`);
+    return 1;
+  }
+  return 0;
+};
+```
+
+prints:
+
+```log
+ParseError: not a number
+caused by: Error: byte 0 is not a digit
+at byte 0
+```
+
+It is `implements Error`, not `extends Error`: Nish has
+[no inheritance](classes-and-interfaces.md#why-there-is-no-inheritance), and
+an `implements` class lays its fields out
+[in the interface's order](classes-and-interfaces.md#implements), so a
+`ParseError` is used as an `Error` with no copy. A class whose fields start
+in another order is refused. Every field is `readonly` through `Error`,
+whatever the class declares.
+
+A caller that wants the library's own fields back finds the link by its
+class. `findCause(e)` is the first link in `e`'s chain, `e` included, whose
+class is the declared type, or `null`; write the type where the result goes
+(`const p: ParseError | null = findCause(e)`), because a bare `findCause(e)`
+gives the compiler nothing to look for.
+
+A `Result` can't fail with a union of two error classes. Use one class with a
+`kind` enum field after the three, or one `Failure` whose code enum lists the
+kinds:
+
+<!-- nish:err NL2523 -->
+```ts
+class NotFound implements Error {
+  readonly name: string = "NotFound";
+  readonly message: string = "not found";
+  readonly cause: Error | null = null;
+}
+
+class Denied implements Error {
+  readonly name: string = "Denied";
+  readonly message: string = "denied";
+  readonly cause: Error | null = null;
+}
+
+const find = (): Result<i32, NotFound | Denied> => Err(new NotFound());
+
+export const main = (): i32 => find().unwrapOr(0);
+```
+
+### An application's error: `Failure`
+
+`Failure<C>` is a built-in class that implements `Error`. Its code `C` is a
+string enum you declare (or `string`), so a caller tests a code rather than
+matching on message text. You build one with a factory:
 
 - `Failure.internal(code, message)`: a failure whose message stays inside
   the program.
@@ -332,13 +486,17 @@ You can also build a `Failure` directly:
   a caller outside it, such as the client of a server.
 - `Failure.from(e, code, message)`, `f.wrap(code, message)` and
   `f.wrapPublic(code, message)`: a new `Failure` whose cause is `e` or `f`.
+  `e` may be any error: a `Failure`, a library's class, `Error`, a `string`
+  or a string enum.
+- `r.context(code, message)` on a failing `Result`: the same as
+  `Failure.from(r.error, code, message)`, and a passing `Result` passes
+  through.
 
 Every field is `readonly`, so a change is a new `Failure` wrapping the old.
 `f.location` is where it was built, as `file:line:col`. `new Failure(...)`
 is refused: use the factories, which record that call site.
 
-A library defines its own error class by implementing `Error`, with the three
-fields first, and then its own:
+A library's error goes into a `Failure` like any other:
 
 <!-- nish:ok -->
 ```ts
@@ -364,30 +522,6 @@ export const main = (): i32 => {
 };
 ```
 
-Any `Error` value walks the chain the same way, whatever class each link is,
-because every class starts with the same three fields. A `Result` can't fail
-with a union of two error classes. Use one class with a `kind` enum field
-after the three, or one `Failure` whose code enum lists the kinds:
-
-<!-- nish:err NL2523 -->
-```ts
-class NotFound implements Error {
-  readonly name: string = "NotFound";
-  readonly message: string = "not found";
-  readonly cause: Error | null = null;
-}
-
-class Denied implements Error {
-  readonly name: string = "Denied";
-  readonly message: string = "denied";
-  readonly cause: Error | null = null;
-}
-
-const find = (): Result<i32, NotFound | Denied> => Err(new NotFound());
-
-export const main = (): i32 => find().unwrapOr(0);
-```
-
 ### Adding detail and asking the chain
 
 A `Failure` carries more than its message, and a caller can ask a chain of
@@ -402,9 +536,8 @@ causes what it holds:
 - `e.hasCode(code)` is whether `e`, or any `Failure` in its chain of causes,
   has the code whose text is `code`. It works on any error, a `string` or a
   string enum.
-- `findCause(e)` is the first link in the chain whose class is the declared
-  type, or `null`. Write the type where the result goes: a bare
-  `findCause(e)` is refused because the compiler can't tell what to look for.
+- `findCause(e)`, as above, is the first link whose class is the declared
+  type, or `null`.
 
 <!-- nish:ok -->
 ```ts
@@ -454,9 +587,6 @@ When the failure reaches someone, write the whole chain out:
 - `f.toLogJson()` is one line of JSON for a log: the code, message,
   location, context and, once stamped, the time, with a `cause` array of the
   links below it.
-- `f.toPublic()` is what a client may see: the code and message of a failure
-  made with `Failure.public` or `wrapPublic`, and `INTERNAL` with a fixed
-  message for any other. `f.toPublicJson()` is that as JSON.
 
 <!-- nish:ok -->
 ```ts
@@ -467,7 +597,7 @@ export const main = (): i32 => {
   const io = Failure.internal(IoCode.Missing, "no such file");
   const top = io.wrap(AppCode.Load, "cannot load the config");
   console.log(errorText(top));
-  console.log(top.toPublicJson());
+  console.log(top.withContext("path", "app.toml").toLogJson());
   return 0;
 };
 ```
@@ -477,12 +607,46 @@ prints:
 ```log
 LOAD: cannot load the config (main.ts:6:15)
 caused by: ENOENT: no such file (main.ts:5:14)
-{"code":"INTERNAL","message":"An unexpected error occurred"}
+{"name":"Failure","code":"LOAD","message":"cannot load the config","public":false,"location":"main.ts:6:15","context":{"path":"app.toml"},"cause":[{"name":"Failure","code":"ENOENT","message":"no such file","public":false,"location":"main.ts:5:14","context":{}}]}
 ```
 
 A control character in a message is written `\x0a` and the like, so a
 message can't fake a line of its own. A walk that meets the same link twice,
 or runs past 64 links, stops and says `(cause chain truncated)`.
+
+### What a client sees
+
+A log is for you; a client of a server, or the user of a tool, should see
+only what you chose to show. `f.toPublic()` is that: the code and message of
+a failure made with `Failure.public` or `wrapPublic`, and the code
+`INTERNAL` with a fixed message for any other, so an internal message, a
+query or a path, never reaches it. `f.toPublicJson()` is the same as JSON.
+Wrap the internal failure with `wrapPublic` at the point you decide what the
+client may know, and log the whole chain:
+
+<!-- nish:ok -->
+```ts
+enum ApiCode { NotFound = "NOT_FOUND" }
+enum DbCode { Timeout = "TIMEOUT" }
+
+export const main = (): i32 => {
+  const db = Failure.internal(DbCode.Timeout, "query took 30s on replica 3");
+  const shown = db.wrapPublic(ApiCode.NotFound, "no such user");
+  console.log(shown.toPublicJson());
+  console.log(db.toPublicJson());
+  console.error(errorText(shown));
+  return 0;
+};
+```
+
+prints, the client's two lines on stdout and the log on stderr:
+
+```log
+{"code":"NOT_FOUND","message":"no such user"}
+{"code":"INTERNAL","message":"An unexpected error occurred"}
+NOT_FOUND: no such user (main.ts:6:17)
+caused by: TIMEOUT: query took 30s on replica 3 (main.ts:5:14)
+```
 
 ## When failure is not an option: `panic`
 
