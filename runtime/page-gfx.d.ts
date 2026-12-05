@@ -376,12 +376,37 @@ export interface GfxOptions {
   /** Above 0, every frame's time in milliseconds for dynamic resolution, in place of the GPU's: for tests. */
   readonly frameMs?: number;
   /**
+   * For a module linked `--threads`: how many Web Workers run its pieces
+   * beside the page's thread, at most 64. The page's `?workers=N` when absent,
+   * else one fewer than `navigator.hardwareConcurrency`. A page that is not
+   * cross-origin isolated starts none.
+   */
+  readonly workers?: number;
+  /**
    * Called once when the module throws (a panic); the game has already stopped.
    * Without it the error is logged.
    *
    * @param error - what was thrown
    */
   onError?(error: unknown): void;
+}
+
+/** The threads a game runs on (docs/wp89-gfx.md §21). */
+export interface GfxThreads {
+  /** The page's thread and each worker started: 1 for a module not linked `--threads`. */
+  readonly count: number;
+  /**
+   * Empty with workers; otherwise why there are none: "single-threaded build",
+   * "not cross-origin isolated", "no workers asked for" or "no memory for a
+   * worker's stack".
+   */
+  readonly reason: string;
+  /**
+   * The address in the module's memory of the low end of each worker's
+   * stack, where the runtime keeps the canary word it checks after every
+   * piece: empty with no workers.
+   */
+  readonly stacks: readonly number[];
 }
 
 /** A game `startGfx` started. */
@@ -392,6 +417,8 @@ export interface GfxGame {
   readonly device: unknown;
   /** The settings `runApp` stored. */
   readonly settings: GfxSettings;
+  /** The threads that run the module's pieces, and why there is only one. */
+  readonly threads: GfxThreads;
   /** The loop's counters. */
   readonly stats: GfxStats;
   /** Whether the loop runs: false after `stop()` or an error. */
@@ -400,7 +427,7 @@ export interface GfxGame {
   readonly controller: ScaleController | null;
   /** Asks for a frame, as `requestRedraw()` does from inside the module. */
   request(): void;
-  /** Ends the loop, removes the listeners and destroys the device. */
+  /** Ends the loop, removes the listeners, ends the workers and destroys the device. */
   stop(): void;
 }
 
@@ -412,7 +439,7 @@ export interface GfxGame {
  *
  * @param canvas - the canvas to draw on; its backing size becomes the app's
  * @param wasmUrl - the module's URL, read against the page's base URL
- * @param options - the loader, its imports, the GPU, the error callback
+ * @param options - the loader, its imports, the GPU, the workers, the error callback
  * @returns the running game; it rejects with an error whose `code` is "no-adapter" when no WebGPU adapter answers, and with a `TypeError` when the module lacks an export or storage it needs or `start` never called `runApp`
  */
 export declare function startGfx(canvas: HTMLCanvasElement, wasmUrl: string | URL, options?: GfxOptions): Promise<GfxGame>;

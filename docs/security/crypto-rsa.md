@@ -29,12 +29,15 @@ with its findings RSA-S1 to RSA-S6. Anchors there are by function name in
 | `std/crypto/rsa.ts` | `rsaParsePublicKey` and its DER readers (`rsaDerElement`, `rsaDerUnsigned`, `rsaBitLength`); `rsaVerifyPkcs1v15` and `rsaVerifyPss` and everything they reach: `rsaOpen` (RSAVP1), the Montgomery arithmetic (`rsaLimbsFromBytes`, `rsaBytesFromLimbs`, `rsaMontInverse`, `rsaAtLeast`, `rsaSubInPlace`, `rsaMontMul`, `rsaDoubleMod`, `rsaMontR2`, `rsaModPow`), and the encodings (`rsaHashSize`, `rsaDigest`, `rsaDigestInfoPrefix`, `rsaMgf1Xor`); the classes `RsaPublicKey` and `RsaDerSpan` |
 
 Out of scope: `std/crypto/sha256.ts` and `sha512.ts`, which the module calls
-(the K1 stage audits them), and every caller. Three call it, and each
-imposes its own 2048-bit floor above this module's 1,024 (`RSA_MIN_BITS`): `std/crypto/pki.ts`
-(`PKI_MIN_RSA_BITS`, a chain's signatures and the leaf's key, [its
-record](crypto-pki.md)), `std/net/tls/verify.ts` (`TLS_VERIFY_MIN_RSA_BITS`, the
-CertificateVerify's key) and `std/crypto/jwt.ts` (an RS key under 2048 bits
-answers `null`).
+(the K1 stage audits them), and every caller. `rsaParsePublicKey` refuses a
+modulus under 2048 bits (`RSA_MIN_BITS`); `rsaParsePublicKeyBits` reads with
+the caller's floor, held to 1,024 to 8,192. Three modules call them:
+`std/crypto/pki.ts` and `std/net/tls/verify.ts` read the key at a 1,024-bit
+floor and refuse a modulus under 2048 bits with their own answer
+(`PKI_MIN_RSA_BITS`, a weak key for a chain's signatures and the leaf's key,
+[its record](crypto-pki.md); `TLS_VERIFY_MIN_RSA_BITS`, a bad certificate for
+the CertificateVerify's key), and `std/crypto/jwt.ts` takes the module's
+2048-bit floor (an RS key under 2048 bits answers `null`).
 
 | File | Functions (signing) |
 | --- | --- |
@@ -202,16 +205,15 @@ each refusal rule in `std/crypto/rsa.ts` was replaced, one at a time, by
 `--allow-panics`, runs both, and restores the file in a `finally`. A rule is
 caught when either run exits nonzero. The script exits nonzero unless exactly
 the rules in its `UNCAUGHT` list go uncaught and every other rule is caught.
-The run on commit c288673f9 printed "29 of 52 rules caught" and "every rule
-caught except those listed, each missed", and exited 0. It was rerun on
-3a3c0a5ab, the branch after main's 401a85e9 was merged in, with the same
-`std/crypto/rsa.ts` and `mutate.py`: it printed the same two lines and the
-same 23 uncaught rules, and exited 0. It was run a third time on 1ca886e8,
-the branch head, whose `std/crypto/rsa.ts` and `mutate.py` are those of
-3a3c0a5ab: it printed the same two lines and the same 23 uncaught rules, and
-exited 0. `git diff std/crypto/rsa.ts` was empty after each run.
+The run on the `std/crypto/rsa.ts` that raised the floor to 2048 bits and
+added `rsaParsePublicKeyBits` with its two clamp rules (git blob a8b983b9,
+which `git rev-parse <commit>:std/crypto/rsa.ts` names in any commit that
+carries it) printed "31 of 54 rules caught" and "every rule caught except
+those listed, each missed", and exited 0, with the same 23 uncaught rules as
+the runs before it (c288673f9, 3a3c0a5ab and 1ca886e8, each "29 of 52").
+`git diff std/crypto/rsa.ts` was empty after each run.
 
-These 29 rules were each caught, by a failing check or by a panic in the debug
+These 31 rules were each caught, by a failing check or by a panic in the debug
 profile ("index out of range", or "attempt to add with overflow"):
 
 - `rsaDerElement`: the tag; the element's start (`at`) inside the DER; room
@@ -219,9 +221,11 @@ profile ("index out of range", or "attempt to add with overflow"):
   the refusal of longer forms;
 - `rsaDerUnsigned`: a negative INTEGER, a lone zero byte, and a needless
   leading zero;
-- `rsaParsePublicKey`: the SEQUENCE ending the DER, the exponent ending the
-  SEQUENCE, the bit length's lower and upper bounds, n odd, the exponent's
-  length cap, e odd, and e ≥ 3;
+- `rsaParsePublicKeyBits`: the SEQUENCE ending the DER, the exponent ending
+  the SEQUENCE, the bit length's lower and upper bounds, n odd, the
+  exponent's length cap, e odd, and e ≥ 3; and the clamps that raise a floor
+  under 1024 to 1024 and lower one over 8192 to 8192 ("a floor below 1024
+  reads as 1024", "a floor above RSA_MAX_BITS reads as RSA_MAX_BITS");
 - `rsaModPow`: the signature below n;
 - `rsaOpen`: the signature as long as n, and the zero top bytes it requires
   when emLen is under k;
@@ -289,7 +293,7 @@ on it, and most are what lets the prover discharge an index:
 | --- | --- | --- | --- | --- |
 | RSA-1 | Low | `rsaVerifyPkcs1v15`, `rsaDigestInfoPrefix` | A DigestInfo whose AlgorithmIdentifier has no NULL parameters is refused. RFC 8017 §9.2 note 2 lets a verifier accept that form, and Wycheproof marks it `acceptable` (one case in each of the twelve `rsa_signature_*` files). A signer that leaves out the NULL fails to verify here. | **Accepted, not counted.** Comparing against the one encoding the RFC prints keeps verification a whole-block comparison, with no second accepted encoding. Certificates in the Web PKI carry the NULL. The twelve acceptable cases are printed as refused, and `crypto_rsa` pins it with "a DigestInfo without NULL parameters is refused". |
 | RSA-2 | None (a property) | the whole module | Variable time. The exponentiation branches on the exponent's bits, `rsaMontMul` subtracts only when the result is at least n, and comparisons stop at the first difference. | **Accepted, not counted.** Every input is public (see "Threat model"), so timing reveals only what the attacker sent. A caller must never pass a secret value here. Nothing in the module takes one, and it neither signs nor decrypts. |
-| RSA-3 | Low | `rsaParsePublicKey` | The exponent must be below 2^32, the modulus 1024 to 8192 bits, and e at least 3. RFC 8017 allows any e in [3, n − 1]. A key outside these bounds parses as `null`, even though RFC 8017 would call it valid. | **Accepted, not counted.** The bound limits one verification's cost to at most 31 squarings and 31 multiplications of an 8192-bit number, plus R², whatever key the attacker supplies. Every certificate in use has e = 65537. The 1024-bit floor still reads the legacy 1024-bit keys some old certificates carry, and refuses anything smaller, which is cheap to factor; `pki` imposes 2048, and every vendored Wycheproof key is at least 2048 bits. Pinned by "the exponent 2^32 + 1 is refused", "the exponent 2^32 - 1 reads, its leading zero dropped", "a 1023-bit modulus is refused", "an 8193-bit modulus is refused", "an 8192-bit modulus reads", "the exponent 1 is refused", "the exponent 3 reads" and "PKCS#1 v1.5 verifies under e = 2^32 - 5". |
+| RSA-3 | Low | `rsaParsePublicKey`, `rsaParsePublicKeyBits` | The exponent must be below 2^32, the modulus 2048 to 8192 bits (`rsaParsePublicKeyBits`: the caller's floor, held to 1024 to 8192), and e at least 3. RFC 8017 allows any e in [3, n − 1]. A key outside these bounds parses as `null`, even though RFC 8017 would call it valid. | **Accepted, not counted.** The bound limits one verification's cost to at most 31 squarings and 31 multiplications of an 8192-bit number, plus R², whatever key the attacker supplies. Every certificate in use has e = 65537. The 2048-bit floor is NIST SP 800-131A's; a caller that names a short key in its own words (`pki`'s weak key) reads it with `rsaParsePublicKeyBits` at 1024, and nothing below 1024, which is cheap to factor, reads at all. Every vendored Wycheproof key is at least 2048 bits. Pinned by "RSA_MIN_BITS is 2048", "a 2047-bit modulus is refused", "a 1024-bit modulus is refused by rsaParsePublicKey", "a 1024-bit modulus reads under a 1024-bit floor", "a floor below 1024 reads as 1024", "a floor above RSA_MAX_BITS reads as RSA_MAX_BITS", "the exponent 2^32 + 1 is refused", "the exponent 2^32 - 1 reads, its leading zero dropped", "a 1023-bit modulus is refused under a 1024-bit floor", "an 8193-bit modulus is refused", "an 8192-bit modulus reads", "the exponent 1 is refused", "the exponent 3 reads" and "PKCS#1 v1.5 verifies under e = 2^32 - 5". |
 | RSA-4 | Low | `rsaVerifyPkcs1v15`, `rsaVerifyPss` (through `sha256` / `sha384` / `sha512`) | A message longer than 2^31 − 1 bytes panics, as the one-shot hashes do (`std/crypto/sha256.ts`'s `sha256` doc). | **Accepted, not counted.** The hashes panic rather than hash a prefix, which would let one signature verify for every message sharing that prefix. A caller that may see such a message must refuse it first. No test reaches this length, and the behaviour is the hashes'. |
 | RSA-5 | None (a property) | `RsaPublicKey` | The class's constructor is public and checks nothing, so a caller can build a key the parser would refuse: even, short, with a leading zero, or with a long exponent. | **Accepted, not counted; documented.** The class doc says so. The verifiers read only `n` and `e`. Their room checks refuse any n shorter than 51 bytes before it reaches the arithmetic, so a key with an empty or short n answers `false` and never indexes an empty array. Answers for any other hand-built key mean nothing, and its cost is not bounded by RSA-3. `crypto_rsa`'s 488-bit key D, built by hand, pins one case: "a modulus with room for seven FFs is refused" (61 bytes, one short of SHA-256's 62). |
 | RSA-6 | None (a change after this audit, recorded) | `std/crypto/rsa.ts` by name: the DER reader, `rsaParsePublicKey`, `rsaBitLength`, `rsaModPow`, `rsaOpen`, `rsaVerifyPkcs1v15`, `rsaVerifyPss`, `rsaMgf1Xor` | **Every panic site the prover could not discharge is proven or refused** (WP83 S3). `node tests/run.js std-panics` counted 10 array-length, 23 index and 32 overflow sites in the file; it now counts none. The DER reader answers an `RsaDerSpan` (start and end) or `null` instead of a length, and copies an integer's bytes with `filter`. `rsaLimbsFromBytes` writes into the caller's array with a running cursor; `rsaBytesFromLimbs` and the Montgomery helpers work in fixed 1024-byte and 256-to-258-limb arrays, so their skipped-write guards are gone. `rsaBitLength` answers -1 for a length over `0x0fffffff`. `rsaModPow` answers `null` for a modulus under 1 or over 1024 bytes, a base longer than the modulus or not below it (a limb compare that replaces `rsaBytesBelow`), or an exponent with no set bit, before any arithmetic. `rsaVerifyPkcs1v15` answers `false` for a hash size outside 1 to 64 or a modulus over 1024 bytes; `rsaVerifyPss` for a modulus outside 2 to 8192 bits, an encoded message outside 1 to 1024 bytes or of the wrong length, or a block with no `0x01` separator. Both compare with `timingSafeEqual` from `nish/crypto/ct`, which replaces `rsaSameBytes`, and `rsaMgf1Xor` masks in place, replacing `rsaMgf1`. | **Recorded.** Every key `rsaParsePublicKey` accepts is within those bounds, so its answers are unchanged; only a key built by hand (RSA-5) or malformed DER reaches the new refusals, which `tests/link/crypto_rsa_der_refusals` drives. `crypto_rsa` and `crypto_wycheproof_rsa` pass unchanged. |
@@ -312,7 +316,7 @@ above shows that each check fails when its rule is removed.
   and an empty key.
 - Each INTEGER is positive and minimal. An empty INTEGER, a negative one, and
   one with a superfluous leading 0x00 are refused.
-- n is odd and 1024 to 8192 bits. e is odd, at least 3 and below 2^32
+- n is odd and 2048 to 8192 bits (from 1024 under `rsaParsePublicKeyBits`). e is odd, at least 3 and below 2^32
   (RSA-3).
 - What it answers is `n` and `e` without leading zeros, and `bits`.
 
@@ -347,7 +351,7 @@ above shows that each check fails when its rule is removed.
 - The salt length is the caller's and must match exactly. A negative salt
   length and one too large for emLen answer `false`, never a panic. The salt
   lengths −1 and 0x7ffffff0 are tested, and so is 100 (under a 1024-bit key
-  with SHA-512, where 64 + 100 + 2 > 128).
+  read at a 1024-bit floor, with SHA-512, where 64 + 100 + 2 > 128).
 - MGF1 uses the message's hash. Mismatched MGF1 hashes are not offered.
 
 **No panic.** Every check above answers `true` or `false`. The debug profile

@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 842 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 843 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -292,7 +292,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…; convert the error first: `if (r.isErr()) { return Err(...); }`
+…; wrap the error first, keeping it as the cause: `r.context(code, message).orReturn()`
 ```
 
 ## NL2024
@@ -16096,4 +16096,12 @@ The message of an error contains:
 
 ```log
 …a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove
+```
+
+## NL2851
+
+The message of an error contains:
+
+```log
+` as the new error's `cause`, or write `
 ```

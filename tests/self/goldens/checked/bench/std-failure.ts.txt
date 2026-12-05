@@ -274,15 +274,15 @@ function failureNew<LookupCode>(code: LookupCode, message: string, shown: boolea
   callee +0:3 new Failure<LookupCode> -> @nish.Failure$en$LookupCode.constructor
 function resultContextText<i32, LookupCode>(r: Result<i32, string>, code: LookupCode, message: string, shown: boolean, location: string): Result<i32, Failure<LookupCode>> -> @nish.resultContextText$i32$en$LookupCode [exported instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
-  escaping: code location message shown
+  escaping: code location message r shown
   calls: nish.Failure$en$LookupCode.constructor nish.textError nish_alloc_struct
-  pointer r: size=16 writesThrough=false captured=false
+  pointer r: size=16 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:14 new Failure<LookupCode> -> @nish.Failure$en$LookupCode.constructor
   callee +0:44 textError -> @nish.textError
 function resultContextEnum<i32, Plain, LookupCode>(r: Result<i32, Plain>, code: LookupCode, message: string, shown: boolean, location: string): Result<i32, Failure<LookupCode>> -> @nish.resultContextEnum$i32$en$Plain$en$LookupCode [exported instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
-  escaping: code location message shown
+  escaping: code location message r shown
   calls: nish.Failure$en$LookupCode.constructor nish.textError nish_alloc_struct
   stackSites=0 stackLocals=0
   callee +0:14 new Failure<LookupCode> -> @nish.Failure$en$LookupCode.constructor

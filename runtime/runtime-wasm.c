@@ -17,13 +17,13 @@
 #include <stdint.h>
 
 /* Thread-local storage for the arena (WP20 T0), mirroring runtime.c and
- * nish.h so the three definitions of this macro cannot drift. A wasm module
- * built this way still has exactly one thread: wasm threads need shared memory
- * plus the atomics and bulk-memory features and a worker on the host side, and
- * WP20 §6 defers all of that. The macro is here so that `nish --threads`
- * targeting wasm still links — `_Thread_local` in a non-shared memory is one
- * ordinary block of linear memory — rather than failing over a storage class
- * that means nothing here. */
+ * nish.h so the three definitions of this macro cannot drift. Built with
+ * `--threads` alone (no NISH_WASM_THREADS) the module still has one thread:
+ * `_Thread_local` in a non-shared memory is one ordinary block of linear
+ * memory, so `nish --threads` targeting wasm links rather than failing over a
+ * storage class that means nothing there. scripts/build.sh's wasm-host arm
+ * adds NISH_WASM_THREADS under `--threads` (WP89 §21): shared memory, the
+ * atomics feature, and workers the page spawns, each with its own block. */
 #ifdef NISH_THREADS
 #define NISH_TLS _Thread_local
 #else
@@ -70,6 +70,277 @@ __attribute__((import_module("nish"), import_name("panic"))) void nish_host_pani
 extern unsigned char __heap_base;
 #define NISH_PAGE ((uint64_t)65536)
 
+/* ---- Wasm threads (WP89 §21): `scripts/build.sh --profile wasm-host
+ * --threads` compiles this file with -DNISH_WASM_THREADS, -matomics and a
+ * shared, imported memory, and the page loader (runtime/page-gfx.mjs, nish/page/gfx)
+ * runs one instance of the module on each Web Worker of its pool. Every
+ * instance shares the one linear memory, so this half replaces the single
+ * arena chunk above with runtime.c's chunk list, each chunk from a locked
+ * size-class allocator (`nish_wasm_malloc`), and a panic on a worker is
+ * recorded for the main thread to raise: a worker's page has no sites table
+ * and no card to show it on. Without the define nothing here is compiled and
+ * the single-threaded module is byte for byte what it was. */
+#ifdef NISH_WASM_THREADS
+#ifndef NISH_WASM_HOST
+#error "wasm threads need the wasm-host profile: a worker's panic is raised through nish.panic"
+#endif
+/* Set by `nish_worker_run` (runtime-parallel.c) on a worker of the pool. */
+_Thread_local int32_t nish_wasm_worker;
+/* The first worker panic: 0 none, 1 being written, 2 recorded, 3 a bare trap
+   (`nish_worker_failed`). The main thread's join reads it and raises the
+   panic with `nish_wasm_replay`. The message stays readable: a worker's
+   arena is never reset after a trap. */
+int32_t nish_wasm_failed;
+static struct {
+  int32_t kind, site;
+  const void *msg;
+  uint32_t len;
+  double a, b;
+} nish_wasm_failure;
+
+_Noreturn void nish_wasm_die(int32_t kind, int32_t site, const void *msg, uint32_t len, double a, double b) {
+  if (nish_wasm_worker) {
+    int32_t none = 0;
+    if (__atomic_compare_exchange_n(&nish_wasm_failed, &none, 1, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) {
+      nish_wasm_failure.kind = kind;
+      nish_wasm_failure.site = site;
+      nish_wasm_failure.msg = msg;
+      nish_wasm_failure.len = len;
+      nish_wasm_failure.a = a;
+      nish_wasm_failure.b = b;
+      __atomic_store_n(&nish_wasm_failed, 2, __ATOMIC_RELEASE);
+    }
+    __builtin_trap();
+  }
+  nish_host_panic(kind, site, msg, len, a, b);
+  __builtin_trap();
+}
+#undef NISH_DIE
+#define NISH_DIE(kind, site, msg, len, a, b) nish_wasm_die((kind), (site), (msg), (len), (a), (b))
+
+/* The worker's script calls this when `nish_worker_run` threw with nothing
+   recorded: a trap no NISH_DIE raised (a stack overflow, `unreachable`). */
+void nish_worker_failed(void) {
+  int32_t none = 0;
+  __atomic_compare_exchange_n(&nish_wasm_failed, &none, 3, 0, __ATOMIC_RELEASE, __ATOMIC_RELAXED);
+}
+
+/* On the main thread, once a join saw `nish_wasm_failed` set. */
+_Noreturn void nish_wasm_replay(void) {
+  int32_t state;
+  while ((state = __atomic_load_n(&nish_wasm_failed, __ATOMIC_ACQUIRE)) == 1) {
+  }
+  if (state == 2)
+    nish_host_panic(nish_wasm_failure.kind, nish_wasm_failure.site, nish_wasm_failure.msg, nish_wasm_failure.len,
+                    nish_wasm_failure.a, nish_wasm_failure.b);
+  __builtin_trap();
+}
+
+_Noreturn void nish_wasm_oom(void) { nish_wasm_die(NISH_PANIC_MEMORY, -1, 0, 0, 0, 0); }
+
+/* A spinlock: every critical section it guards is a few loads and stores. */
+void nish_wasm_lock(int32_t *word) {
+  while (__atomic_exchange_n(word, 1, __ATOMIC_ACQUIRE)) {
+    while (__atomic_load_n(word, __ATOMIC_RELAXED)) {
+    }
+  }
+}
+void nish_wasm_unlock(int32_t *word) { __atomic_store_n(word, 0, __ATOMIC_RELEASE); }
+
+/* ---- The heap: every block has a 16-byte header holding its size, so a
+ * payload is 16-aligned and `free` needs no size. Up to 256 bytes a size is
+ * a multiple of 16 (classes 0-15); up to 4 KiB, four sizes between each
+ * power of two (16-31); past that a multiple of 4 KiB on one list matched
+ * exactly, which an arena's 64 KiB chunks reuse. Freed blocks go on their
+ * class's list; nothing is given back, as wasm memory cannot shrink. */
+#define NISH_HEAP_HEADER 16u
+#define NISH_HEAP_LARGE 32u
+static int32_t nish_heap_lock;
+static uintptr_t nish_heap_top, nish_heap_end;
+static void *nish_heap_free[NISH_HEAP_LARGE + 1];
+
+static uint32_t nish_heap_class(uint32_t total, uint32_t *size) {
+  if (total <= 256) {
+    *size = (total + 15) & ~15u;
+    return *size / 16 - 1;
+  }
+  if (total <= 4096) {
+    uint32_t e = 31 - (uint32_t)__builtin_clz(total - 1);
+    uint32_t q = 1u << (e - 2);
+    uint32_t j = (total - (1u << e) + q - 1) / q;
+    *size = (1u << e) + j * q;
+    return 16 + (e - 8) * 4 + (j - 1);
+  }
+  *size = (total + 4095) & ~4095u;
+  return NISH_HEAP_LARGE;
+}
+
+void *nish_wasm_malloc(uint64_t n) {
+  if (n > 0x7fff0000u) return 0;
+  uint32_t size;
+  uint32_t cls = nish_heap_class((uint32_t)n + NISH_HEAP_HEADER, &size);
+  char *block = 0;
+  nish_wasm_lock(&nish_heap_lock);
+  void **link = &nish_heap_free[cls];
+  if (cls == NISH_HEAP_LARGE)
+    while (*link && *(uint32_t *)*link != size) link = (void **)((char *)*link + 8);
+  if (*link) {
+    block = (char *)*link;
+    *link = *(void **)(block + 8);
+  } else {
+    if (!nish_heap_top) {
+      nish_heap_top = ((uintptr_t)&__heap_base + 15) & ~(uintptr_t)15;
+      nish_heap_end = (uintptr_t)__builtin_wasm_memory_size(0) * NISH_PAGE;
+    }
+    if (size > nish_heap_end - nish_heap_top) {
+      uint64_t want = (uint64_t)nish_heap_top + size - nish_heap_end;
+      uintptr_t pages = (uintptr_t)((want + NISH_PAGE - 1) / NISH_PAGE);
+      uintptr_t old;
+      if (nish_heap_end + (uint64_t)pages * NISH_PAGE > (uintptr_t)-1 ||
+          (old = __builtin_wasm_memory_grow(0, pages)) == (uintptr_t)-1) {
+        nish_wasm_unlock(&nish_heap_lock);
+        return 0;
+      }
+      /* The heap is memory's only grower under threads (roots are refused
+         with them): a grow from anywhere else breaks that, and traps rather
+         than hand out pages twice. */
+      if (old * NISH_PAGE != nish_heap_end) {
+        nish_wasm_unlock(&nish_heap_lock);
+        __builtin_trap();
+      }
+      nish_heap_end += pages * (uintptr_t)NISH_PAGE;
+    }
+    block = (char *)nish_heap_top;
+    nish_heap_top += size;
+    *(uint32_t *)block = size;
+  }
+  nish_wasm_unlock(&nish_heap_lock);
+  return block + NISH_HEAP_HEADER;
+}
+
+void nish_wasm_free(void *p) {
+  if (!p) return;
+  char *block = (char *)p - NISH_HEAP_HEADER;
+  uint32_t size;
+  uint32_t cls = nish_heap_class(*(uint32_t *)block, &size);
+  nish_wasm_lock(&nish_heap_lock);
+  *(void **)(block + 8) = nish_heap_free[cls];
+  nish_heap_free[cls] = block;
+  nish_wasm_unlock(&nish_heap_lock);
+}
+
+void *nish_wasm_calloc(uint64_t count, uint64_t each) {
+  if (each && count > (uint64_t)-1 / each) return 0;
+  void *p = nish_wasm_malloc(count * each);
+  if (p) __builtin_memset(p, 0, (uintptr_t)(count * each));
+  return p;
+}
+
+/* A worker's stack and TLS block, which its script asks for before it runs:
+   16-aligned, or 0 when memory is spent. */
+void *nish_thread_block(uint32_t bytes) { return nish_wasm_malloc(bytes); }
+#endif
+
+#ifdef NISH_WASM_THREADS
+/* ---- The arena, one per thread: runtime.c's chunk list, each chunk from
+ * the heap above, so a worker's arena is freed and reset as natively and
+ * runtime-cross.c finds the same `{ next, cap }` header before every chunk.
+ * Nothing here carves (runtime-region.c is not linked), but bit 0 of `cap` is
+ * honoured as runtime.c does, so the walks match it line for line. */
+typedef struct nish_chunk { struct nish_chunk *next; uint64_t cap; } nish_chunk;
+_Static_assert(sizeof(nish_chunk) == 16, "runtime-cross.c's nish_xchunk: { next, cap }, the bytes after it");
+#define NISH_CHUNK_CARVED 1
+#define NISH_CHUNK_CAP(c) ((c)->cap & ~(uint64_t)NISH_CHUNK_CARVED)
+#define NISH_REUSE_CAP(cap) ((cap) > 65536 ? (cap) - 8 : (cap))
+
+void *nish_arena_grow(uint64_t size) {
+  uint64_t cap = size > 65536 ? size : 65536;
+  if (cap > (uint64_t)-1 - sizeof(nish_chunk)) nish_wasm_oom();
+  nish_chunk *c = (nish_chunk *)nish_wasm_malloc(sizeof *c + cap);
+  if (!c) nish_wasm_oom();
+  c->next = (nish_chunk *)nish_arena.chunks;
+  c->cap = cap;
+  nish_arena = (struct nish_arena){(char *)(c + 1), size, cap, c};
+  return nish_arena.buf;
+}
+
+void *nish_alloc_struct(uint64_t size) {
+  if (size > (uint64_t)-8) nish_wasm_oom();
+  size = (size + 7) & ~(uint64_t)7;
+  if (nish_arena.buf && size <= nish_arena.cap - nish_arena.off) {
+    void *p = nish_arena.buf + nish_arena.off;
+    nish_arena.off += size;
+    return p;
+  }
+  return nish_arena_grow(size);
+}
+
+static void nish_free_until(nish_chunk *c, const nish_chunk *end) {
+  while (c != end) {
+    nish_chunk *n = c->next;
+    if (!(c->cap & NISH_CHUNK_CARVED)) nish_wasm_free(c);
+    c = n;
+  }
+}
+
+void nish_reset_arena(void) {
+  nish_chunk *keep = (nish_chunk *)nish_arena.chunks;
+  if (!keep) return;
+  if (keep->cap & NISH_CHUNK_CARVED) {
+    do keep = keep->next; while (keep->cap & NISH_CHUNK_CARVED);
+  }
+  nish_free_until(keep->next, 0);
+  keep->next = 0;
+  nish_arena = (struct nish_arena){(char *)(keep + 1), 0, NISH_REUSE_CAP(keep->cap), keep};
+}
+
+void nish_free_arena(void) {
+  nish_free_until((nish_chunk *)nish_arena.chunks, 0);
+  nish_arena = (struct nish_arena){0, 0, 0, 0};
+}
+
+uint64_t nish_arena_used(void) { return nish_arena.off; }
+uint64_t nish_arena_mark(void) { return nish_arena.buf ? (uint64_t)(uintptr_t)(nish_arena.buf + nish_arena.off) : 0; }
+
+void nish_arena_release(uint64_t mark) {
+  nish_chunk *c = (nish_chunk *)nish_arena.chunks;
+  if (!mark) {
+    nish_reset_arena();
+    return;
+  }
+  for (; c; c = c->next) {
+    uintptr_t base = (uintptr_t)(c + 1);
+    if (mark >= base && mark <= base + NISH_CHUNK_CAP(c)) break;
+  }
+  if (!c) return;
+  nish_free_until((nish_chunk *)nish_arena.chunks, c);
+  uint64_t off = mark - (uintptr_t)(c + 1), cap = NISH_CHUNK_CAP(c);
+  nish_arena = (struct nish_arena){(char *)(c + 1), off, off ? cap : NISH_REUSE_CAP(cap), c};
+}
+
+/* runtime.c's keep, which moves `p` down onto the mark; see there. */
+void *nish_arena_keep(uint64_t mark, void *p) {
+  uintptr_t base = (uintptr_t)nish_arena.buf, q = (uintptr_t)p, top = base + (uintptr_t)nish_arena.off;
+  if (q < base || q >= top || mark == q) return p;
+  uintptr_t size = top - q;
+  nish_chunk *pc = (nish_chunk *)nish_arena.chunks, *c = pc;
+  for (; c; c = c->next) {
+    uintptr_t cb = (uintptr_t)(c + 1);
+    if (mark >= cb && mark <= cb + NISH_CHUNK_CAP(c)) break;
+  }
+  if (!c || (c == pc && mark > q)) return p;
+  if (mark + size <= (uintptr_t)(c + 1) + NISH_CHUNK_CAP(c)) {
+    __builtin_memmove((void *)(uintptr_t)mark, p, size);
+    nish_free_until(pc, c);
+    nish_arena = (struct nish_arena){(char *)(c + 1), mark + size - (uintptr_t)(c + 1), NISH_CHUNK_CAP(c), c};
+    return (void *)(uintptr_t)mark;
+  }
+  if (pc->cap & NISH_CHUNK_CARVED) return p;
+  nish_free_until(pc->next, c);
+  pc->next = c;
+  return p;
+}
+#else
 /* Slow path of the inlined allocator (`size` is already 8-byte rounded).
  *
  * `need` has to fit the 32-bit address space, and is checked before anything
@@ -132,6 +403,7 @@ void nish_arena_release(uint64_t mark) { nish_arena.off = mark ? mark - (uintptr
    it reads and writes no memory and only reclaims less. String code reached
    from wasm (nish/term) calls it; without it the link fails. */
 void *nish_arena_keep(uint64_t mark, void *p) { (void)mark; return p; }
+#endif /* NISH_WASM_THREADS */
 
 /* ---- Arrays: %struct.nish_array = type { i64, i64, i8* } */
 typedef struct nish_array { uint64_t len; uint64_t cap; char *data; } nish_array;
@@ -601,8 +873,14 @@ void nish_panic(const void *s) { nish_panic_at(-1, s); }
  * sent as one message, with no heap. Pointers are 4 bytes here, so a link's
  * words are read as `void *`s, as natively. */
 #define NISH_CHAIN_LIMIT 64
+#ifdef NISH_WASM_THREADS
+/* Per thread: a worker's message is read by the main thread after it traps. */
+static _Thread_local char nish_chain_buf[4096];
+static _Thread_local uint32_t nish_chain_len;
+#else
 static char nish_chain_buf[4096];
 static uint32_t nish_chain_len;
+#endif
 static void nish_chain_put(const char *p, uint64_t n) {
   for (uint64_t i = 0; i < n && nish_chain_len < sizeof nish_chain_buf; i++) {
     nish_chain_buf[nish_chain_len++] = p[i];

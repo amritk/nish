@@ -50,7 +50,7 @@ the record that found it. The notes below the table name each such finding.
 | JSON | [json.md](json.md) | `std/json-tokenizer.ts`; the typed layer: `std/json-typed.ts`, `src/json-typed.ts`, `src/emit-json.ts`; the dynamic tree: `std/json-value.ts`, `JsonWriter.keyBytes` and `stringBytes` in `std/json.ts`; the global `Map`'s key hashes: `std/collections.ts`, `src/emit-map.ts` | 0 / 0 / 2 / 2 | 0 / 0 / 0 / 2 ¹⁰ |
 | Percent-decoding, query strings and URL parsing | [url.md](url.md) | `std/net/url.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 ¹² |
 | YAML into a JsonDocument | [yaml.md](yaml.md) | `std/yaml-json.ts`, `std/yaml.ts` (the merge check) | 0 / 0 / 3 / 2 | 0 / 0 / 0 / 0 |
-| Error chain rendering | [error-render.md](error-render.md) | The rendering section of `std/failure.ts`; its rewrite in `importFailure` and `importFailureCall` (`src/checker.ts`) and `renderCall` (`src/emit-ts-failure.ts`); `expect`'s panic, `nish_panic_chain` (`runtime/runtime.c`, `runtime/runtime-wasm.c`) and `emitExpectPanic` (`src/emit-result.ts`) | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 6 |
+| Error chain rendering | [error-render.md](error-render.md) | The rendering section of `std/failure.ts`; its rewrite in `importFailure` and `importFailureCall` (`src/checker.ts`) and `renderCall` (`src/emit-ts-failure.ts`); `expect`'s panic, `nish_panic_chain` (`runtime/runtime.c`, `runtime/runtime-wasm.c`) and `emitExpectPanic` (`src/emit-result.ts`) | 0 / 0 / 0 / 1 | 0 / 0 / 0 / 5 |
 | `nish:secret` checker rules | [secret.md](secret.md) | `src/secret.ts`; `Compilation.checkSecrets` in `src/compilation.ts`; the field rule's `src/structs.ts`, `src/members.ts`, `src/interop-header.ts`, `src/attributes.ts`, `src/codes.ts` and `src/types.ts` | 0 / 0 / 2 / 3 | 0 / 0 / 0 / 0 |
 | HTTP router | [router.md](router.md) | `std/net/router.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 ¹³ |
 | Static files | [static.md](static.md) | `std/net/static.ts` | 0 / 0 / 0 / 3 | 0 / 0 / 0 / 4 ³² |
@@ -83,7 +83,7 @@ the record that found it. The notes below the table name each such finding.
 | Header import, `nish c-import` | [c-import.md](c-import.md) | `src/c-import.ts`, `src/c-import-model.ts`, `src/c-import-json.ts`; the NL3062 data-model refusal in `src/compilation.ts` | 0 / 0 / 3 / 5 | 0 / 0 / 0 / 1 ³¹ |
 | Protobuf wire format | [protobuf.md](https://github.com/amritk/nish/blob/main/docs/security/protobuf.md) | `std/net/protobuf.ts`; `src/proto-lex.ts`, `src/proto-parse.ts`, `src/proto-emit.ts`, `src/proto-cli.ts` and the `decode` methods they write | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
 | gRPC calls, unary and streaming | [grpc.md](https://github.com/amritk/nish/blob/main/docs/security/grpc.md) | `std/net/grpc.ts` | 0 / 0 / 1 / 0 | 0 / 0 / 0 / 0 ³³ |
-| Graphics shim over wgpu-native and SDL3, `nish/page/gpu` in the browser, and `nish/gfx` with `nish/page/gfx` | [gfx.md](https://github.com/amritk/nish/blob/main/docs/security/gfx.md) | `runtime/gfx/nish-gfx.c`, `runtime/gfx/nish-gfx.h`, `runtime/page-gpu.mjs`, `runtime/page-gfx.mjs`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts` | 0 / 0 / 0 / 4 | 0 / 0 / 0 / 17 ³⁴ |
+| Graphics shim over wgpu-native and SDL3, `nish/page/gpu` in the browser, and `nish/gfx` with `nish/page/gfx` | [gfx.md](https://github.com/amritk/nish/blob/main/docs/security/gfx.md) | `runtime/gfx/nish-gfx.c`, `runtime/gfx/nish-gfx.h`, `runtime/page-gpu.mjs`, `runtime/page-gfx.mjs`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts`, `examples/gfx/demos/web/coi-sw.js` | 0 / 0 / 0 / 4 | 0 / 0 / 0 / 19 ³⁴ |
 | multipart/form-data and media types | [multipart.md](https://github.com/amritk/nish/blob/main/docs/security/multipart.md) | `std/net/multipart.ts`; the media-type section of `std/net/http-fields.ts` (`MediaType`, `mediaTypeParse`, `formDataDispositionParse`, `mediaTypeParam` and their helpers) | 0 / 0 / 1 / 1 | 0 / 0 / 0 / 1 ³⁵ |
 | TZif zone files and zone ids | [temporal-tz.md](https://github.com/amritk/nish/blob/main/docs/security/temporal-tz.md) | `std/temporal-tzif.ts`, `std/temporal-tzif-load.ts` | 0 / 0 / 0 / 3 | 0 / 0 / 0 / 1 ³⁷ |
 | SHA-3 and SHAKE | [crypto-sha3.md](https://github.com/amritk/nish/blob/main/docs/security/crypto-sha3.md) | `std/crypto/sha3.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 4 ³⁹ |
@@ -539,7 +539,12 @@ the record that found it. The notes below the table name each such finding.
     without: open +1 Low. WP89 S19 (the demos in the browser) recorded
     GFX-21 (Low, open), the page's handler for a lost device, which no
     check loses a device to reach, and a device that never settles its
-    work: open +1 Low.
+    work: open +1 Low. WP89 S19b (wasm threads in the gallery) recorded
+    GFX-22 (Low, open), the worker pool's paths no check reaches: a worker
+    that stops mid-piece, which the main thread's unbounded spin waits on,
+    a trap no panic raised on a worker, and a pool that runs out of memory
+    for a worker's block, and GFX-23 (Low, open), a worker's stack with no
+    guard page, whose canary misses a write that skips it: open +2 Low.
 35. MP-11 (Medium), a repeated-parameter check that was quadratic in a header
     line, and MP-12 (Low), a body cut after a CR refused as malformed, were
     fixed in the stage that wrote the record. MP-13 (Low) is open. MP-1 to

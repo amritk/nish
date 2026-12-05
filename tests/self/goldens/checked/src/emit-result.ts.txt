@@ -160,6 +160,25 @@ function construct(emitter: Emitter, type: i32, isOk: boolean, payload: string, 
   local +6:11 index: i32 (const)
   local +7:11 slotType: i32 (const)
   callee +8:5 storeSlot -> @storeSlot
+function retypeOkResult(emitter: Emitter, from: i32, to: i32, object: string): string -> @retypeOkResult [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via declareResultTypes
+  escaping: from object to
+  calls: IRFunction.emitValue TypeTable.resultByValue construct declareResultTypes loadSlot nish_str_concat resultLayoutOf resultTypeName
+  pointer emitter: size=432 writesThrough=false captured=false passedTo=declareResultTypes#0 resultLayoutOf#0 resultLayoutOf#0 loadSlot#0 construct#0
+  stackSites=0 stackLocals=0
+  callee +0:3 declareResultTypes -> @declareResultTypes
+  local +1:9 source: ResultLayout (const)
+  callee +1:18 resultLayoutOf -> @resultLayoutOf
+  local +2:9 target: ResultLayout (const)
+  callee +2:18 resultLayoutOf -> @resultLayoutOf
+  callee +5:6 TypeTable.resultByValue -> @TypeTable.resultByValue
+  callee +9:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +9:44 resultTypeName -> @resultTypeName
+  callee +9:84 resultTypeName -> @resultTypeName
+  local +11:9 value: string (const)
+  callee +11:35 loadSlot -> @loadSlot
+  callee +12:10 construct -> @construct
 function emitStatusResult(emitter: Emitter, type: i32, value: string, status: string, site: Node): string -> @emitStatusResult [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via declareResultTypes

@@ -59,6 +59,7 @@ import {
   RSA_HASH_SHA512,
   RsaPublicKey,
   rsaParsePublicKey,
+  rsaParsePublicKeyBits,
   rsaVerifyPss,
 } from "nish/crypto/rsa"
 import { SHA256_SIZE } from "nish/crypto/sha256"
@@ -163,7 +164,7 @@ export const tlsClientDistrustSpki = (trust: TlsClientTrust, spkiSha256: u8[]): 
  * @param scheme The `TLS_SIGNATURE_*` code point the CertificateVerify names.
  * @param content The bytes the server signed, as RFC 8446 §4.4.3 builds them from the transcript hash.
  * @param signature The signature as sent: DER for ECDSA, the raw modulus-sized value for RSA-PSS.
- * @returns True only when the signature verifies under `leaf`'s key with `scheme`.
+ * @returns True only when the signature verifies under `leaf`'s key with `scheme`; false for an RSA key under 2048 bits, which `rsaParsePublicKey` refuses.
  */
 export const tlsVerifyCertificateVerify = (
   leaf: X509Certificate,
@@ -213,7 +214,8 @@ const tlsVerifyKeyUsable = (leaf: X509Certificate): boolean => {
   if (leaf.keyType !== X509_KEY_RSA) {
     return false
   }
-  const key: RsaPublicKey | null = rsaParsePublicKey(leaf.publicKey)
+  // Read at the 1024-bit floor so the check below, not the parser, refuses a short key.
+  const key: RsaPublicKey | null = rsaParsePublicKeyBits(leaf.publicKey, 1024)
   return key !== null && key.bits >= TLS_VERIFY_MIN_RSA_BITS
 }
 

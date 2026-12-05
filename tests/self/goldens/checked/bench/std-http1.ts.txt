@@ -5161,57 +5161,57 @@ unsafe call 3515:26 uncheckedGet (node 18716)
 unsafe call 3555:30 uncheckedGet (node 19020)
 unsafe call 3598:30 uncheckedGet (node 19293)
 unsafe call 3604:22 uncheckedGet (node 19321)
-unsafe call 3825:34 uncheckedGet (node 20242)
-unsafe call 3825:66 uncheckedGet (node 20253)
-unsafe call 3826:35 uncheckedGet (node 20274)
-unsafe call 3826:71 uncheckedGet (node 20287)
-unsafe call 3977:14 wrappingAdd (node 21029)
-unsafe call 3979:22 uncheckedGet (node 21059)
-unsafe call 3985:18 wrappingSub (node 21095)
-unsafe call 3986:13 uncheckedSet (node 21102)
-unsafe call 3987:18 wrappingAdd (node 21118)
-unsafe call 3988:17 uncheckedGet (node 21127)
-unsafe call 3991:20 wrappingSub (node 21160)
-unsafe call 3992:15 uncheckedSet (node 21167)
-unsafe call 3993:20 wrappingAdd (node 21183)
-unsafe call 3994:19 uncheckedGet (node 21192)
-unsafe call 3997:22 wrappingSub (node 21225)
-unsafe call 3998:17 uncheckedSet (node 21232)
-unsafe call 3999:22 wrappingAdd (node 21248)
-unsafe call 4000:21 uncheckedGet (node 21257)
-unsafe call 4007:20 wrappingSub (node 21295)
-unsafe call 4010:19 uncheckedGet (node 21304)
-unsafe call 4022:18 wrappingSub (node 21371)
-unsafe call 4025:17 uncheckedSet (node 21398)
-unsafe call 4026:22 wrappingAdd (node 21414)
-unsafe call 4027:21 uncheckedGet (node 21423)
-unsafe call 4043:20 wrappingSub (node 21516)
-unsafe call 4044:28 uncheckedGet (node 21528)
-unsafe call 4047:22 wrappingSub (node 21563)
-unsafe call 4049:21 uncheckedGet (node 21572)
-unsafe call 4061:20 wrappingSub (node 21638)
-unsafe call 4066:20 wrappingSub (node 21698)
-unsafe call 4076:19 uncheckedGet (node 21731)
-unsafe call 4077:33 wrappingAdd (node 21749)
-unsafe call 4091:24 wrappingAdd (node 21808)
-unsafe call 4092:26 wrappingAdd (node 21817)
-unsafe call 4095:19 uncheckedSet (node 21829)
-unsafe call 4095:41 uncheckedGet (node 21835)
-unsafe call 4096:24 wrappingAdd (node 21844)
-unsafe call 4097:26 wrappingAdd (node 21853)
-unsafe call 4102:41 uncheckedGet (node 21874)
-unsafe call 4107:24 wrappingAdd (node 21935)
-unsafe call 4110:19 uncheckedSet (node 21947)
-unsafe call 4111:24 wrappingAdd (node 21961)
-unsafe call 4118:19 uncheckedSet (node 21990)
-unsafe call 4118:41 uncheckedGet (node 21996)
-unsafe call 4119:24 wrappingAdd (node 22005)
-unsafe call 4120:26 wrappingAdd (node 22014)
-unsafe call 4131:16 wrappingAdd (node 22073)
-unsafe call 4151:28 uncheckedGet (node 22202)
-unsafe call 4187:9 uncheckedSet (node 22366)
-unsafe call 4273:11 uncheckedSet (node 22862)
-unsafe call 4273:33 uncheckedGet (node 22868)
+unsafe call 3830:34 uncheckedGet (node 20242)
+unsafe call 3830:66 uncheckedGet (node 20253)
+unsafe call 3831:35 uncheckedGet (node 20274)
+unsafe call 3831:71 uncheckedGet (node 20287)
+unsafe call 3982:14 wrappingAdd (node 21029)
+unsafe call 3984:22 uncheckedGet (node 21059)
+unsafe call 3990:18 wrappingSub (node 21095)
+unsafe call 3991:13 uncheckedSet (node 21102)
+unsafe call 3992:18 wrappingAdd (node 21118)
+unsafe call 3993:17 uncheckedGet (node 21127)
+unsafe call 3996:20 wrappingSub (node 21160)
+unsafe call 3997:15 uncheckedSet (node 21167)
+unsafe call 3998:20 wrappingAdd (node 21183)
+unsafe call 3999:19 uncheckedGet (node 21192)
+unsafe call 4002:22 wrappingSub (node 21225)
+unsafe call 4003:17 uncheckedSet (node 21232)
+unsafe call 4004:22 wrappingAdd (node 21248)
+unsafe call 4005:21 uncheckedGet (node 21257)
+unsafe call 4012:20 wrappingSub (node 21295)
+unsafe call 4015:19 uncheckedGet (node 21304)
+unsafe call 4027:18 wrappingSub (node 21371)
+unsafe call 4030:17 uncheckedSet (node 21398)
+unsafe call 4031:22 wrappingAdd (node 21414)
+unsafe call 4032:21 uncheckedGet (node 21423)
+unsafe call 4048:20 wrappingSub (node 21516)
+unsafe call 4049:28 uncheckedGet (node 21528)
+unsafe call 4052:22 wrappingSub (node 21563)
+unsafe call 4054:21 uncheckedGet (node 21572)
+unsafe call 4066:20 wrappingSub (node 21638)
+unsafe call 4071:20 wrappingSub (node 21698)
+unsafe call 4081:19 uncheckedGet (node 21731)
+unsafe call 4082:33 wrappingAdd (node 21749)
+unsafe call 4096:24 wrappingAdd (node 21808)
+unsafe call 4097:26 wrappingAdd (node 21817)
+unsafe call 4100:19 uncheckedSet (node 21829)
+unsafe call 4100:41 uncheckedGet (node 21835)
+unsafe call 4101:24 wrappingAdd (node 21844)
+unsafe call 4102:26 wrappingAdd (node 21853)
+unsafe call 4107:41 uncheckedGet (node 21874)
+unsafe call 4112:24 wrappingAdd (node 21935)
+unsafe call 4115:19 uncheckedSet (node 21947)
+unsafe call 4116:24 wrappingAdd (node 21961)
+unsafe call 4123:19 uncheckedSet (node 21990)
+unsafe call 4123:41 uncheckedGet (node 21996)
+unsafe call 4124:24 wrappingAdd (node 22005)
+unsafe call 4125:26 wrappingAdd (node 22014)
+unsafe call 4136:16 wrappingAdd (node 22073)
+unsafe call 4156:28 uncheckedGet (node 22202)
+unsafe call 4192:9 uncheckedSet (node 22366)
+unsafe call 4278:11 uncheckedSet (node 22862)
+unsafe call 4278:33 uncheckedGet (node 22868)
 const DEFLATE_STORE: i32 = 0 [exported]
 const DEFLATE_FAST: i32 = 1 [exported]
 const DEFLATE_DEFAULT: i32 = 6 [exported]
@@ -26454,6 +26454,7 @@ import RSA_HASH_SHA384 from "nish/crypto/rsa" -> const RSA_HASH_SHA384
 import RSA_HASH_SHA512 from "nish/crypto/rsa" -> const RSA_HASH_SHA512
 import RsaPublicKey from "nish/crypto/rsa" -> struct RsaPublicKey
 import rsaParsePublicKey from "nish/crypto/rsa" -> function @nish.rsaParsePublicKey
+import rsaParsePublicKeyBits from "nish/crypto/rsa" -> function @nish.rsaParsePublicKeyBits
 import rsaVerifyPss from "nish/crypto/rsa" -> function @nish.rsaVerifyPss
 import SHA256_SIZE from "nish/crypto/sha256" -> const SHA256_SIZE
 import SHA384_SIZE from "nish/crypto/sha512" -> const SHA384_SIZE
@@ -26533,11 +26534,11 @@ function tlsVerifyCertificateVerify(leaf: X509Certificate, scheme: i32, content:
   callee +24:14 rsaVerifyPss -> @nish.rsaVerifyPss
 function tlsVerifyKeyUsable(leaf: X509Certificate): boolean -> @nish.tlsVerifyKeyUsable
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.rsaParsePublicKey
+  calls: nish.rsaParsePublicKeyBits
   pointer leaf: size=184 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 key: RsaPublicKey | null (const)
-  callee +0:36 rsaParsePublicKey -> @nish.rsaParsePublicKey
+  callee +0:36 rsaParsePublicKeyBits -> @nish.rsaParsePublicKeyBits
 function tlsClientChain(chain: u8[][], serverName: string, nowMs: i64, trust: TlsClientTrust): i32 -> @nish.tlsClientChain [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.pkiVerifyServer
@@ -34171,7 +34172,7 @@ import RSA_HASH_SHA256 from "nish/crypto/rsa" -> const RSA_HASH_SHA256
 import RSA_HASH_SHA384 from "nish/crypto/rsa" -> const RSA_HASH_SHA384
 import RSA_HASH_SHA512 from "nish/crypto/rsa" -> const RSA_HASH_SHA512
 import RsaPublicKey from "nish/crypto/rsa" -> struct RsaPublicKey
-import rsaParsePublicKey from "nish/crypto/rsa" -> function @nish.rsaParsePublicKey
+import rsaParsePublicKeyBits from "nish/crypto/rsa" -> function @nish.rsaParsePublicKeyBits
 import rsaVerifyPkcs1v15 from "nish/crypto/rsa" -> function @nish.rsaVerifyPkcs1v15
 import rsaVerifyPss from "nish/crypto/rsa" -> function @nish.rsaVerifyPss
 import sha256 from "nish/crypto/sha256" -> function @nish.sha256
@@ -34422,12 +34423,12 @@ function pkiRsaKeyCode(key: RsaPublicKey | null): i32 -> @nish.pkiRsaKeyCode
 function pkiRsaCode(cert: X509Certificate, issuer: X509Certificate): i32 -> @nish.pkiRsaCode
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.rsaVerifyPss
-  calls: nish.pkiRsaKeyCode nish.rsaParsePublicKey nish.rsaVerifyPkcs1v15 nish.rsaVerifyPss
+  calls: nish.pkiRsaKeyCode nish.rsaParsePublicKeyBits nish.rsaVerifyPkcs1v15 nish.rsaVerifyPss
   pointer cert: size=184 writesThrough=false captured=false
   pointer issuer: size=184 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 key: RsaPublicKey | null (const)
-  callee +0:36 rsaParsePublicKey -> @nish.rsaParsePublicKey
+  callee +0:36 rsaParsePublicKeyBits -> @nish.rsaParsePublicKeyBits
   local +1:9 fit: i32 (const)
   callee +1:20 pkiRsaKeyCode -> @nish.pkiRsaKeyCode
   local +5:9 alg: i32 (const)
@@ -34715,12 +34716,12 @@ function pkiSanDnsSound(san: string): boolean -> @nish.pkiSanDnsSound
   callee +4:35 pkiValidDns -> @nish.pkiValidDns
 function pkiSubscriberKeyCode(leaf: X509Certificate): i32 -> @nish.pkiSubscriberKeyCode
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.pkiRsaKeyCode nish.rsaParsePublicKey
+  calls: nish.pkiRsaKeyCode nish.rsaParsePublicKeyBits
   pointer leaf: size=184 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 type: i32 (const)
   callee +2:12 pkiRsaKeyCode -> @nish.pkiRsaKeyCode
-  callee +2:26 rsaParsePublicKey -> @nish.rsaParsePublicKey
+  callee +2:26 rsaParsePublicKeyBits -> @nish.rsaParsePublicKeyBits
 function pkiLeafProfileCode(leaf: X509Certificate): i32 -> @nish.pkiLeafProfileCode
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.pkiCriticalitySound nish.pkiSanDnsSound nish.pkiSelfIssued nish.pkiSerialSound nish.pkiSubscriberKeyCode
@@ -35500,7 +35501,8 @@ import Array.prototype.filterIndexed from "nish/array" -> generic function filte
 const RSA_HASH_SHA256: i32 = 1 [exported]
 const RSA_HASH_SHA384: i32 = 2 [exported]
 const RSA_HASH_SHA512: i32 = 3 [exported]
-const RSA_MIN_BITS: i32 = 1024 [exported]
+const RSA_MIN_BITS: i32 = 2048 [exported]
+const RSA_FLOOR_BITS: i32 = 1024
 const RSA_MAX_BITS: i32 = 8192 [exported]
 struct RsaPublicKey (class) size=24 align=8 exported
   field n: u8[] index=0 offset=0
@@ -35553,30 +35555,38 @@ function rsaBitLength(v: u8[]): i32 -> @nish.rsaBitLength
   local +6:7 missing: i32 (let)
   local +7:12 b: i32 (let)
 function rsaParsePublicKey(der: u8[]): RsaPublicKey | null -> @nish.rsaParsePublicKey [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.rsaParsePublicKeyBits
+  pointer der: size=0 writesThrough=false captured=false passedTo=nish.rsaParsePublicKeyBits#0
+  stackSites=0 stackLocals=0
+  callee +0:70 rsaParsePublicKeyBits -> @nish.rsaParsePublicKeyBits
+function rsaParsePublicKeyBits(der: u8[], minBits: i32): RsaPublicKey | null -> @nish.rsaParsePublicKeyBits [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: minBits
   calls: nish.RsaPublicKey.constructor nish.rsaBitLength nish.rsaDerElement nish.rsaDerUnsigned nish_alloc_struct
   pointer der: size=0 writesThrough=false captured=false passedTo=nish.rsaDerElement#0 nish.rsaDerElement#0 nish.rsaDerElement#0 nish.rsaDerUnsigned#0 nish.rsaDerUnsigned#0
   stackSites=0 stackLocals=0
-  local +0:9 total: i32 (const)
-  local +1:9 body: RsaDerSpan | null (const)
-  callee +1:35 rsaDerElement -> @nish.rsaDerElement
-  local +5:9 nSpan: RsaDerSpan | null (const)
-  callee +5:36 rsaDerElement -> @nish.rsaDerElement
-  local +9:9 eSpan: RsaDerSpan | null (const)
-  callee +9:36 rsaDerElement -> @nish.rsaDerElement
-  local +13:9 nRead: u8[] | null (const)
-  callee +13:30 rsaDerUnsigned -> @nish.rsaDerUnsigned
-  local +14:9 eRead: u8[] | null (const)
-  callee +14:30 rsaDerUnsigned -> @nish.rsaDerUnsigned
-  local +18:9 n: u8[] (const)
-  local +19:9 e: u8[] (const)
-  local +20:9 nLength: i32 (const)
-  local +21:9 eLength: i32 (const)
-  local +25:9 nLast: i32 (const)
-  local +26:9 eLast: i32 (const)
-  local +27:9 bits: i32 (const)
-  callee +27:21 rsaBitLength -> @nish.rsaBitLength
-  callee +34:10 new RsaPublicKey -> @nish.RsaPublicKey.constructor
+  local +0:7 floor: i32 (let)
+  local +7:9 total: i32 (const)
+  local +8:9 body: RsaDerSpan | null (const)
+  callee +8:35 rsaDerElement -> @nish.rsaDerElement
+  local +12:9 nSpan: RsaDerSpan | null (const)
+  callee +12:36 rsaDerElement -> @nish.rsaDerElement
+  local +16:9 eSpan: RsaDerSpan | null (const)
+  callee +16:36 rsaDerElement -> @nish.rsaDerElement
+  local +20:9 nRead: u8[] | null (const)
+  callee +20:30 rsaDerUnsigned -> @nish.rsaDerUnsigned
+  local +21:9 eRead: u8[] | null (const)
+  callee +21:30 rsaDerUnsigned -> @nish.rsaDerUnsigned
+  local +25:9 n: u8[] (const)
+  local +26:9 e: u8[] (const)
+  local +27:9 nLength: i32 (const)
+  local +28:9 eLength: i32 (const)
+  local +32:9 nLast: i32 (const)
+  local +33:9 eLast: i32 (const)
+  local +34:9 bits: i32 (const)
+  callee +34:21 rsaBitLength -> @nish.rsaBitLength
+  callee +41:10 new RsaPublicKey -> @nish.RsaPublicKey.constructor
 function rsaLimbsFromBytes(out: u32[], bytes: u8[], limbs: i32): void -> @nish.rsaLimbsFromBytes
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

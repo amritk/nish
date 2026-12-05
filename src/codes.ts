@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1028
+export const RULE_COUNT: i32 = 1029
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -887,6 +887,8 @@ const diagnosticRules = (): string[] => [
   "NL2331",
   "Only functions can be exported for now, plus classes and interfaces (found `export` on ",
   "NL2226",
+  "; wrap the error first, keeping it as the cause: `r.context(code, message).orReturn()`",
+  "NL2023",
   ": a shift by the width or more moves every bit out, and a rotate by it is a rotate by ",
   "NL2631",
   ": a table holds u8, u16, u32, i32, i64 or f64, the numbers whose bytes are their value",
@@ -1139,8 +1141,6 @@ const diagnosticRules = (): string[] => [
   "NL2525",
   " (a module has no runtime object; resolve paths at compile time)",
   "NL1060",
-  "; convert the error first: `if (r.isErr()) { return Err(...); }`",
-  "NL2023",
   "`; a derived class cannot redeclare or shadow an inherited field",
   "NL2112",
   "`: `static` members are not supported (use a top-level function)",
@@ -1528,6 +1528,8 @@ const diagnosticRules = (): string[] => [
   "NL2271",
   " (array length is read-only; use `push`)",
   "NL2002",
+  "` as the new error's `cause`, or write `",
+  "NL2851",
   "` can never match: the discriminant is `",
   "NL2532",
   "`for...of` declares exactly one variable",

@@ -1461,8 +1461,11 @@ class EscapeAnalysis {
     if (target.isReturn) {
       // WP17: `return r` on a by-value `Result` copies the two live words into
       // the return register; the object itself does not leave the frame, so it
-      // is as local as one that is never returned at all.
-      return new Outcome(this.returnsByValueResult ? FLOW_LOCAL : FLOW_RETURNED, true, false)
+      // is as local as one that is never returned at all. A by-value one
+      // handed through under a new error type is rebuilt (`retypeOkResult`).
+      const copied =
+        this.returnsByValueResult || this.table.resultByValue(this.unit.program.nodeTypes[expr.id])
+      return new Outcome(copied ? FLOW_LOCAL : FLOW_RETURNED, true, false)
     }
     const local = target.local
     if (local !== null) {
@@ -2116,7 +2119,7 @@ export const analyzeEscapes = (
 // (`netAllocates`), or the bracket would be two runtime calls around nothing.
 
 /** Whether `list` holds `local`, by identity. */
-const holdsLocal = (list: Local[], local: Local): boolean => {
+export const holdsLocal = (list: Local[], local: Local): boolean => {
   for (const candidate of list) {
     if (candidate === local) {
       return true

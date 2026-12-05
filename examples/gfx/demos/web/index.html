@@ -60,7 +60,8 @@ body[data-state="no-webgpu"] #notice, body[data-state="error"] #notice { display
 .card:disabled { cursor: not-allowed; opacity: 0.55; transform: none; }
 .card h2 { margin: 0; font-size: 20px; }
 .card p { margin: 0; color: var(--dim); font-size: 15px; flex: 1; }
-.size { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent); }
+.size, .threads { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent); }
+.threads { color: var(--dim); }
 .foot { color: var(--dim); font-size: 14px; margin-top: 32px; }
 #stage { position: fixed; inset: 0; background: #000; display: none; z-index: 10; }
 #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
@@ -93,8 +94,10 @@ Pick one to run it full-window; Escape or Close ends it. The heads-up display sh
 <div class="cards">
 <!-- CARDS -->
 </div>
-<p class="foot">The swarm and terrain demos are not here: they run their simulation on worker threads
-(<code>nish:parallel</code>), which a WebAssembly build for the page does not link yet.</p>
+<p class="foot">Swarm and terrain run their simulation on WebAssembly threads (<code>nish:parallel</code>):
+a pool of workers on a shared memory, one fewer than the machine's cores unless <code>?workers=N</code> says
+otherwise. Threads need a cross-origin isolated page; a small service worker makes this one so, and where it
+cannot, those demos run on one thread and their cards say so.</p>
 </main>
 <div id="stage"><button id="close" type="button">Close</button></div>
 <script type="module" src="gallery.mjs"></script>

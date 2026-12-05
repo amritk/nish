@@ -190,18 +190,20 @@ program with the
 [`ffi-nul` panic](../../reference/language/semantics-decisions.md#panic-sites) rather than cutting the SQL
 short; bind text with NUL bytes in it through `bindTextBytes`.
 
+`prepare` fails with a `SqliteError` and the calls a loop makes with a bare
+code (see [Errors](#errors)), so the example below runs the loop in a helper
+that answers the code, and `fill` answers a `SqliteError`: it hands on
+`prepare`'s own and turns a code into one with `error(code)`. Returning
+`Err(prepared.error.extendedCode)` instead would drop SQLite's message, and
+the compiler refuses it
+([NL2851](../../reference/diagnostics/nl2xxx.md#nl2851)).
+
 <!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
-import { Database, OPEN_CREATE, OPEN_READWRITE, openDatabase } from "nish/sqlite";
+import { Database, OPEN_CREATE, OPEN_READWRITE, SqliteError, Statement, openDatabase } from "nish/sqlite";
 
-const fill = (db: Database): Result<void, i32> => {
-  db.exec("CREATE TABLE squares (n INTEGER, sq INTEGER)").orReturn();
-  const prepared = db.prepare("INSERT INTO squares VALUES (?1, ?2)");
-  if (prepared.isErr()) {
-    return Err(prepared.error.extendedCode);
-  }
-  const insert = prepared.value;
+const insertAll = (insert: Statement): Result<void, i32> => {
   for (let n = 1; n <= 1000; n++) {
     insert.bindI64(1, toI64(n)).orReturn();
     insert.bindI64(2, toI64(n * n)).orReturn();
@@ -209,6 +211,20 @@ const fill = (db: Database): Result<void, i32> => {
     insert.reset().orReturn();
   }
   return insert.finalize();
+};
+
+const fill = (db: Database): Result<void, SqliteError> => {
+  const made = db.exec("CREATE TABLE squares (n INTEGER, sq INTEGER)");
+  if (made.isErr()) {
+    return Err(db.error(made.error));
+  }
+  const prepared = db.prepare("INSERT INTO squares VALUES (?1, ?2)");
+  if (prepared.isErr()) {
+    return Err(prepared.error);
+  }
+  const insert = prepared.value;
+  const ran = insertAll(insert);
+  return ran.isErr() ? Err(insert.error(ran.error)) : Ok();
 };
 
 export const main = (): i32 => {
@@ -220,7 +236,7 @@ export const main = (): i32 => {
   const db = opened.value;
   const done = fill(db);
   if (done.isErr()) {
-    console.error(db.error(done.error).message);
+    console.error(done.error.message);
   }
   return db.close().isOk() && done.isOk() ? 0 : 1;
 };
@@ -261,15 +277,9 @@ for `NULL`: `columnInto` answers `Ok(0)`.
 <!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
-import { Database, OPEN_CREATE, OPEN_READWRITE, openDatabase } from "nish/sqlite";
+import { Database, OPEN_CREATE, OPEN_READWRITE, SqliteError, Statement, openDatabase } from "nish/sqlite";
 
-const list = (db: Database): Result<void, i32> => {
-  db.exec("CREATE TABLE t (id INTEGER, name TEXT); INSERT INTO t VALUES (1, 'ada'), (2, 'grace')").orReturn();
-  const prepared = db.prepare("SELECT id, name FROM t ORDER BY id");
-  if (prepared.isErr()) {
-    return Err(prepared.error.extendedCode);
-  }
-  const rows = prepared.value;
+const print = (rows: Statement): Result<void, i32> => {
   const buf = new Array<u8>(64);
   while (rows.step().orReturn()) {
     const n = rows.columnInto(1, buf, 0).orReturn();
@@ -278,6 +288,20 @@ const list = (db: Database): Result<void, i32> => {
     console.log(`${rows.columnI64(0)} ${name}`);
   }
   return Ok();
+};
+
+const list = (db: Database): Result<void, SqliteError> => {
+  const made = db.exec("CREATE TABLE t (id INTEGER, name TEXT); INSERT INTO t VALUES (1, 'ada'), (2, 'grace')");
+  if (made.isErr()) {
+    return Err(db.error(made.error));
+  }
+  const prepared = db.prepare("SELECT id, name FROM t ORDER BY id");
+  if (prepared.isErr()) {
+    return Err(prepared.error);
+  }
+  const rows = prepared.value;
+  const read = print(rows);
+  return read.isErr() ? Err(rows.error(read.error)) : Ok();
 };
 
 export const main = (): i32 => {
@@ -289,7 +313,7 @@ export const main = (): i32 => {
   const db = opened.value;
   const done = list(db);
   if (done.isErr()) {
-    console.error(db.error(done.error).message);
+    console.error(done.error.message);
   }
   return db.close().isOk() && done.isOk() ? 0 : 1;
 };
@@ -345,17 +369,15 @@ changed schema cannot be misread.
 <!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
-import { Database, OPEN_CREATE, OPEN_READWRITE, SEEK_GE, openDatabase } from "nish/sqlite";
+import { Cursor, Database, OPEN_CREATE, OPEN_READWRITE, SEEK_GE, SqliteError, openDatabase } from "nish/sqlite";
 
-const walk = (db: Database): Result<void, i32> => {
+const setup = (db: Database): Result<void, i32> => {
   db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT); CREATE INDEX t_name ON t (name)").orReturn();
   db.exec("INSERT INTO t (name) VALUES ('ada'), ('bo'), ('cy')").orReturn();
-  db.beginRead().orReturn();
-  const opened = db.openCursor("t_name", "name,rowid");
-  if (opened.isErr()) {
-    return Err(opened.error.extendedCode);
-  }
-  const ix = opened.value;
+  return db.beginRead();
+};
+
+const walkIndex = (db: Database, ix: Cursor): Result<void, i32> => {
   ix.keyReset().orReturn();
   ix.keyText("b").orReturn();
   let found = ix.seek(SEEK_GE).orReturn();
@@ -364,6 +386,19 @@ const walk = (db: Database): Result<void, i32> => {
     found = ix.next().orReturn();
   }
   return db.endRead();
+};
+
+const walk = (db: Database): Result<void, SqliteError> => {
+  const ready = setup(db);
+  if (ready.isErr()) {
+    return Err(db.error(ready.error));
+  }
+  const opened = db.openCursor("t_name", "name,rowid");
+  if (opened.isErr()) {
+    return Err(opened.error);
+  }
+  const read = walkIndex(db, opened.value);
+  return read.isErr() ? Err(db.error(read.error)) : Ok();
 };
 
 export const main = (): i32 => {
@@ -375,7 +410,7 @@ export const main = (): i32 => {
   const db = opened.value;
   const done = walk(db);
   if (done.isErr()) {
-    console.error(db.error(done.error).message);
+    console.error(done.error.message);
   }
   return db.close().isOk() && done.isOk() ? 0 : 1;
 };
@@ -477,17 +512,15 @@ read as they do after `next`.
 <!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
-import { Database, OPEN_CREATE, OPEN_READWRITE, SQLITE_DONE, openDatabase } from "nish/sqlite";
+import { Cursor, Database, OPEN_CREATE, OPEN_READWRITE, SQLITE_DONE, SqliteError, openDatabase } from "nish/sqlite";
 
-const ids = (db: Database): Result<void, i32> => {
+const setup = (db: Database): Result<void, i32> => {
   db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT)").orReturn();
   db.exec("INSERT INTO t VALUES (3, 'ada'), (8, 'bo'), (21, 'cy')").orReturn();
-  db.beginRead().orReturn();
-  const opened = db.openCursor("t", "id,name");
-  if (opened.isErr()) {
-    return Err(opened.error.extendedCode);
-  }
-  const cur = opened.value;
+  return db.beginRead();
+};
+
+const after8 = (db: Database, cur: Cursor): Result<void, i32> => {
   const at: i64 = 8;
   if (cur.seekRowid(at).orReturn()) {
     const id = cur.nextRowid();
@@ -502,6 +535,19 @@ const ids = (db: Database): Result<void, i32> => {
   return db.endRead();
 };
 
+const ids = (db: Database): Result<void, SqliteError> => {
+  const ready = setup(db);
+  if (ready.isErr()) {
+    return Err(db.error(ready.error));
+  }
+  const opened = db.openCursor("t", "id,name");
+  if (opened.isErr()) {
+    return Err(opened.error);
+  }
+  const read = after8(db, opened.value);
+  return read.isErr() ? Err(db.error(read.error)) : Ok();
+};
+
 export const main = (): i32 => {
   const opened = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE);
   if (opened.isErr()) {
@@ -511,7 +557,7 @@ export const main = (): i32 => {
   const db = opened.value;
   const done = ids(db);
   if (done.isErr()) {
-    console.error(db.error(done.error).message);
+    console.error(done.error.message);
   }
   return db.close().isOk() && done.isOk() ? 0 : 1;
 };
@@ -526,17 +572,15 @@ rowid of a table, from the first row to the last:
 <!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
-import { Database, OPEN_CREATE, OPEN_READWRITE, SQLITE_DONE, openDatabase } from "nish/sqlite";
+import { Cursor, Database, OPEN_CREATE, OPEN_READWRITE, SQLITE_DONE, SqliteError, openDatabase } from "nish/sqlite";
 
-const scan = (db: Database): Result<void, i32> => {
+const setup = (db: Database): Result<void, i32> => {
   db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT)").orReturn();
   db.exec("INSERT INTO t VALUES (3, 'ada'), (8, 'bo'), (21, 'cy')").orReturn();
-  db.beginRead().orReturn();
-  const opened = db.openCursor("t", "id,name");
-  if (opened.isErr()) {
-    return Err(opened.error.extendedCode);
-  }
-  const cur = opened.value;
+  return db.beginRead();
+};
+
+const listRowids = (db: Database, cur: Cursor): Result<void, i32> => {
   let more: boolean = cur.first().orReturn();
   if (more) {
     console.log(`row ${cur.rowid()}`);
@@ -553,6 +597,19 @@ const scan = (db: Database): Result<void, i32> => {
   return db.endRead();
 };
 
+const scan = (db: Database): Result<void, SqliteError> => {
+  const ready = setup(db);
+  if (ready.isErr()) {
+    return Err(db.error(ready.error));
+  }
+  const opened = db.openCursor("t", "id,name");
+  if (opened.isErr()) {
+    return Err(opened.error);
+  }
+  const read = listRowids(db, opened.value);
+  return read.isErr() ? Err(db.error(read.error)) : Ok();
+};
+
 export const main = (): i32 => {
   const opened = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE);
   if (opened.isErr()) {
@@ -562,7 +619,7 @@ export const main = (): i32 => {
   const db = opened.value;
   const done = scan(db);
   if (done.isErr()) {
-    console.error(db.error(done.error).message);
+    console.error(done.error.message);
   }
   return db.close().isOk() && done.isOk() ? 0 : 1;
 };
@@ -597,15 +654,9 @@ is null, since SQLite's code is where the failure starts. Its other fields:
 <!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
-import { Database, OPEN_CREATE, OPEN_READWRITE, SQLITE_CONSTRAINT, openDatabase } from "nish/sqlite";
+import { Database, OPEN_CREATE, OPEN_READWRITE, SQLITE_CONSTRAINT, SqliteError, Statement, openDatabase } from "nish/sqlite";
 
-const insertTwice = (db: Database): Result<void, i32> => {
-  db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY)").orReturn();
-  const prepared = db.prepare("INSERT INTO t VALUES (?1)");
-  if (prepared.isErr()) {
-    return Err(prepared.error.extendedCode);
-  }
-  const insert = prepared.value;
+const clash = (insert: Statement): Result<void, i32> => {
   insert.bindI64(1, toI64(7)).orReturn();
   insert.step().orReturn();
   insert.reset().orReturn();
@@ -617,6 +668,20 @@ const insertTwice = (db: Database): Result<void, i32> => {
   return Ok();
 };
 
+const insertTwice = (db: Database): Result<void, SqliteError> => {
+  const made = db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY)");
+  if (made.isErr()) {
+    return Err(db.error(made.error));
+  }
+  const prepared = db.prepare("INSERT INTO t VALUES (?1)");
+  if (prepared.isErr()) {
+    return Err(prepared.error);
+  }
+  const insert = prepared.value;
+  const ran = clash(insert);
+  return ran.isErr() ? Err(insert.error(ran.error)) : Ok();
+};
+
 export const main = (): i32 => {
   const opened = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE);
   if (opened.isErr()) {
@@ -626,7 +691,7 @@ export const main = (): i32 => {
   const db = opened.value;
   const done = insertTwice(db);
   if (done.isErr()) {
-    console.error(db.error(done.error).message);
+    console.error(done.error.message);
   }
   return db.close().isOk() && done.isOk() ? 0 : 1;
 };

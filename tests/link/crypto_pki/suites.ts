@@ -107,6 +107,7 @@ import {
   LEAF_RSA512,
   LEAF_RSHORT,
   LEAF_RWEAK,
+  LEAF_RWEAKLEAF,
   LEAF_SAME,
   LEAF_SUB,
   LEAF_SUFFIX,
@@ -136,6 +137,7 @@ import {
   SROOT,
   START_MS,
   SUB,
+  WROOT,
 } from "./fixtures"
 
 const parsed = (der: u8[]): X509Certificate => {
@@ -366,6 +368,12 @@ export const refusals = (mode: string): i32 => {
     PKI_ERR_BAD_SIGNATURE
   )
   eqCode(s, "an RSA key under PKI_MIN_RSA_BITS", rsaVerify([LEAF_RWEAK], RWEAK), PKI_ERR_WEAK_KEY)
+  eqCode(
+    s,
+    "a leaf RSA key under PKI_MIN_RSA_BITS",
+    rsaVerify([LEAF_RWEAKLEAF], WROOT),
+    PKI_ERR_WEAK_KEY
+  )
   const rsaTampered: u8[] = fromHex(LEAF_RSA)
   const rsaLast: i32 = toI32(rsaTampered.length) - 1
   rsaTampered[rsaLast] = toU8(toI32(rsaTampered[rsaLast]) ^ 1)

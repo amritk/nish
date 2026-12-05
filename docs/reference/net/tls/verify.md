@@ -363,7 +363,7 @@ The signature as sent: DER for ECDSA, the raw modulus-sized value for RSA-PSS.
 
 <scalar-field name="returns" type="boolean">
 
-True only when the signature verifies under `leaf`'s key with `scheme`.
+True only when the signature verifies under `leaf`'s key with `scheme`; false for an RSA key under 2048 bits, which `rsaParsePublicKey` refuses.
 
 </scalar-field>
 

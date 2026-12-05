@@ -535,6 +535,10 @@ export const jwtChecks = (): i32 => {
   wipe(k);
   t.ok("jwtRsaKeyParts: an alg that is not RS is refused", jwtRsaKeyParts(JWT_ALG_HS256, b64(RFC_RSA_N), b64("AQAB")) === null);
   t.ok("jwtRsaKeyParts: a 1024-bit modulus is refused (RFC 7518 3.3)", jwtRsaKeyParts(JWT_ALG_RS256, part(b64(RFC_RSA_N), 0, 128), b64("AQAB")) === null);
+  // RFC 7515 A.2's modulus with its top byte 0x7f: 2047 bits, one under the floor.
+  const n2047: u8[] = b64(RFC_RSA_N);
+  n2047[0] = toU8(0x7f);
+  t.ok("jwtRsaKeyParts: a 2047-bit modulus is refused", jwtRsaKeyParts(JWT_ALG_RS256, n2047, b64("AQAB")) === null);
   t.ok("jwtRsaKey: DER that does not parse is refused", jwtRsaKey(JWT_ALG_RS256, [toU8(0x30), toU8(0)]) === null);
   t.ok("jwtEcKey: a P-256 point under ES384 is refused", jwtEcKey(JWT_ALG_ES384, point) === null);
   t.ok("jwtEd25519Key: 31 bytes are refused", jwtEd25519Key(seq(31)) === null);

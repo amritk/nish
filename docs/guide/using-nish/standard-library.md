@@ -3191,7 +3191,7 @@ test vectors. A byte string is a `u8[]`.
 | `nish/crypto/ed25519` | Ed25519 signatures (RFC 8032): `ed25519PublicKey(seed)`, `ed25519Sign(seed, msg)` and `ed25519Verify(pub, msg, sig)`; the seed is a 32-byte `Secret<u8[]>`, and for a message longer than 2^31 − 1 bytes `ed25519Sign` answers `null` and `ed25519Verify` `false`; verification does not refuse a public key of small order |
 | `nish/crypto/p256` | P-256 ECDSA signing and verification |
 | `nish/crypto/p384` | P-384 ECDSA verification |
-| `nish/crypto/rsa` | RSA signature verification, PKCS#1 v1.5 and PSS over SHA-256/384/512, under a PKCS#1 public key: `rsaParsePublicKey`, `rsaVerifyPkcs1v15`, `rsaVerifyPss` |
+| `nish/crypto/rsa` | RSA signature verification, PKCS#1 v1.5 and PSS over SHA-256/384/512, under a PKCS#1 public key of 2048 to 8192 bits: `rsaParsePublicKey`, `rsaParsePublicKeyBits` (a caller's floor, from 1024), `rsaVerifyPkcs1v15`, `rsaVerifyPss` |
 | `nish/crypto/rsa-sign` | RSA-PSS signing over SHA-256 under a 2048- to 4096-bit private key held as a `Secret`, in constant-time big-number arithmetic, each signature checked against `e`: `rsaParsePrivateKey`, `rsaSignPssSha256`, `rsaSignPssSha256Into` |
 | `nish/crypto/x509` | DER and PEM, X.509 certificates read with their signature algorithm, key type and v3 extensions, self-signed P-256 certificates, and an RSA private key from PKCS#8 or PKCS#1 PEM (`x509ParseRsaPrivateKey`) |
 | `nish/crypto/x509-random` | a random P-256 key and certificate serial for `x509`; native only, so a program that imports it does not build for WebAssembly |

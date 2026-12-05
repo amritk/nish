@@ -74,7 +74,7 @@ import {
   RSA_HASH_SHA384,
   RSA_HASH_SHA512,
   RsaPublicKey,
-  rsaParsePublicKey,
+  rsaParsePublicKeyBits,
   rsaVerifyPkcs1v15,
   rsaVerifyPss,
 } from "nish/crypto/rsa"
@@ -598,9 +598,9 @@ export const pkiMatchHostname = (leaf: X509Certificate, hostname: string): boole
 
 /**
  * Whether an RSA key is fit to sign or serve, as a code: one
- * `rsaParsePublicKey` refused is a bad signature, and one shorter than
- * `PKI_MIN_RSA_BITS`, or whose modulus is not a whole number of bytes, a weak
- * key.
+ * `rsaParsePublicKeyBits` refused at its 1024-bit floor is a bad
+ * signature, and one shorter than `PKI_MIN_RSA_BITS`, or whose modulus is
+ * not a whole number of bytes, a weak key.
  */
 const pkiRsaKeyCode = (key: RsaPublicKey | null): i32 => {
   if (key === null) {
@@ -616,7 +616,7 @@ const pkiRsaKeyCode = (key: RsaPublicKey | null): i32 => {
  * straight through.
  */
 const pkiRsaCode = (cert: X509Certificate, issuer: X509Certificate): i32 => {
-  const key: RsaPublicKey | null = rsaParsePublicKey(issuer.publicKey)
+  const key: RsaPublicKey | null = rsaParsePublicKeyBits(issuer.publicKey, 1024)
   const fit: i32 = pkiRsaKeyCode(key)
   if (key === null || fit !== PKI_OK) {
     return fit
@@ -1216,7 +1216,7 @@ const pkiSanDnsSound = (san: string): boolean => {
 const pkiSubscriberKeyCode = (leaf: X509Certificate): i32 => {
   const type: i32 = leaf.keyType
   if (type === X509_KEY_RSA) {
-    return pkiRsaKeyCode(rsaParsePublicKey(leaf.publicKey))
+    return pkiRsaKeyCode(rsaParsePublicKeyBits(leaf.publicKey, 1024))
   }
   return type === X509_KEY_P256 || type === X509_KEY_P384 || type === X509_KEY_ED25519
     ? PKI_OK

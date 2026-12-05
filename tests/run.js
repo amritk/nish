@@ -62,6 +62,8 @@ import {
   TLS_TCP_START_BYTES,
   WASM_HOST_SIZE_BUDGETS,
   WASM_PLAIN_DIGESTS,
+  WASM_THREADS_CODE_BUDGETS,
+  WASM_THREADS_CODE_FLAGS,
 } from "./runtime-budgets.js"
 import { linkCompiler } from "./self/compiler-cache.js"
 import { baseKey as linkResultsBase, openLinkResults } from "./link-results.js"
@@ -111,7 +113,13 @@ import {
   roundOrder,
   roundsFor,
 } from "../bench/json-compare/rounds.mjs"
+import { blockingStdio } from "./stdio.js"
 const require = createRequire(import.meta.url)
+
+// Before the first line is printed: a non-blocking pipe queues what the
+// reader is not ready for, and `summarise()`'s `process.exit` drops the queue
+// (tests/stdio.js; the "stdio:" checks below prove it).
+blockingStdio()
 
 const root = path.resolve(import.meta.dirname, "..")
 // What the wasm page tests run a host module with an `enum` under: see tests/ts-transform.js.
@@ -16284,8 +16292,10 @@ if (dealtHere("breakWeb")) {
 // tests/gfx-demos/check.mjs runs its --check and a tampered twin, checks that
 // the manifest and each card state the size the build printed, runs each
 // demo's module 120 frames in headless Chromium through nish/page/gfx and
-// reads a frame that must not be blank, starts a demo from the page's own
-// card, and loads the page with no WebGPU, printing a line per check and one
+// reads a frame that must not be blank, runs each threaded demo (§21) on a
+// worker pool on an isolated page and on one thread on a page that is not,
+// starts a demo from the page's own card, loads the page with no WebGPU, and
+// runs the page's service worker, printing a line per check and one
 // `skip` line for each part a missing Chromium or adapter leaves unrun.
 if (dealtHere("gfxDemos")) {
   const res = spawnSync(process.execPath, [path.join(root, "tests", "gfx-demos", "check.mjs"), NISH], {
@@ -16293,10 +16303,12 @@ if (dealtHere("gfxDemos")) {
     encoding: "utf8",
   })
   // The count is pinned, as break-web's is: a check that goes missing is
-  // caught. A skip leaves the browser's checks unrun; the fourteen before them
-  // never need one.
-  const GFX_DEMOS_CHECKS = 28
-  const GFX_DEMOS_CHECKS_NO_BROWSER = 14
+  // caught. A skip leaves the browser's checks unrun; the sixteen before them,
+  // and the worker-stack pin, the two left-out links (a lock's wait, a
+  // channel), the service worker's and the reload guard's after them, never
+  // need one.
+  const GFX_DEMOS_CHECKS = 48
+  const GFX_DEMOS_CHECKS_NO_BROWSER = 21
   const lines = res.stdout.split("\n")
   const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
   const skips = lines.filter((line) => line.startsWith("skip "))
@@ -19439,6 +19451,58 @@ if (dealtHere("arrayChecks")) {
     }
   }
 
+  // #2702: `r.context(...)` on an `Ok` hands `r` through under its new error
+  // type. For a boxed `Result` the Ok arm allocates nothing: it answers `r`
+  // retyped. A packed one (an enum error) still allocates the boxed Ok its
+  // new error type needs, but `r` itself stays a frame object
+  // that the return no longer forces onto the heap.
+  if (!only || "res_context".includes(only)) {
+    const contextBody = (ir, fn) => {
+      const at = ir.search(new RegExp(`^define [^\\n]*@nish\\.${fn}\\$`, "m"))
+      const end = ir.indexOf("\n}\n", at)
+      return at < 0 || end < 0 ? "" : ir.slice(at, end)
+    }
+    const okArm = (body) => {
+      const at = body.indexOf("\nif.then:")
+      const end = body.indexOf("\nif.end:", at)
+      return at < 0 || end < 0 ? "" : body.slice(at, end)
+    }
+    // Each boxed body, from the case that instantiates it.
+    for (const [name, fn] of [
+      ["res_context_ok", "resultContextText"],
+      ["res_context_class", "resultContext"],
+      ["res_context_failure", "resultContextVoid"],
+      ["res_context_generic_void", "resultContextTextVoid"],
+    ]) {
+      const ll = caseLl(name)
+      if (!fs.existsSync(ll)) {
+        continue
+      }
+      const arm = okArm(contextBody(fs.readFileSync(ll, "utf8"), fn))
+      check(
+        `${name}: \`${fn}\`'s Ok arm returns \`r\` retyped, with no nish_alloc_struct`,
+        arm.includes("bitcast %struct.nish_result.") && !arm.includes("nish_alloc_struct"),
+        arm
+      )
+    }
+    const enumLl = caseLl("res_context_enum")
+    if (fs.existsSync(enumLl)) {
+      const body = contextBody(fs.readFileSync(enumLl, "utf8"), "resultContextEnum")
+      const entry = body.slice(0, body.indexOf("\nif.then:"))
+      check(
+        "res_context_enum: a packed `r` handed through stays a frame object, not a heap one",
+        body !== "" && entry.includes("= alloca %struct.nish_result.") && !entry.includes("nish_alloc_struct"),
+        entry
+      )
+      const arm = okArm(body)
+      check(
+        "res_context_enum: a packed `r`'s Ok arm allocates the one boxed Ok its new error type needs",
+        arm.split("@nish_alloc_struct(").length === 2,
+        arm
+      )
+    }
+  }
+
   // WP67 S4: `expect` on an `Err` prints `message: `, the error, and one
   // `caused by: ` line per further cause, escaped as `errorText` escapes, and
   // stops at a link it has read or after 64 links. Each argument of
@@ -19470,6 +19534,66 @@ if (dealtHere("arrayChecks")) {
           `res_expect_chain: \`${arm}\` exits 1 with the error and its causes on stderr`,
           run !== null && run.status === 1 && run.stdout === stdout && got === stderr,
           run ? `exit ${run.status}\nstdout: ${run.stdout}\n--- expected\n${stderr}--- actual\n${got}` : String(cc.stderr)
+        )
+      }
+      // ERRR-5: the chain prints with the heap spent. A preloaded `write`
+      // caps RLIMIT_AS at the first write to stderr, which comes after
+      // `nish_panic_chain` has written its message, then mallocs blocks from
+      // 4096 bytes down to 1 until each size fails and prints `spent` to stdout.
+      // A malloc in the walk gets NULL, and an arena that needs a new chunk
+      // panics `nish: out of memory`; either breaks the exact stderr below.
+      // An arena allocation that fits the chunk already held is not caught.
+      // Linux only: macOS does not enforce RLIMIT_AS.
+      if (process.platform === "linux" && HAS_CLANG && cc.status === 0) {
+        const spendC = path.join(buildDir, "errr5_spend.c")
+        const spendSo = path.join(buildDir, "errr5_spend.so")
+        fs.writeFileSync(
+          spendC,
+          [
+            "#define _GNU_SOURCE",
+            "#include <dlfcn.h>",
+            "#include <stdio.h>",
+            "#include <stdlib.h>",
+            "#include <sys/resource.h>",
+            "#include <unistd.h>",
+            "static int spent;",
+            "ssize_t write(int fd, const void *p, size_t n) {",
+            "  static ssize_t (*real)(int, const void *, size_t);",
+            '  if (!real) real = (ssize_t (*)(int, const void *, size_t))dlsym(RTLD_NEXT, "write");',
+            "  if (fd == 2 && !spent) {",
+            "    spent = 1;",
+            '    FILE *f = fopen("/proc/self/statm", "r");',
+            "    unsigned long pages = 0;",
+            '    if (f && fscanf(f, "%lu", &pages) == 1) {',
+            "      fclose(f);",
+            "      rlim_t cap = (rlim_t)pages * (rlim_t)sysconf(_SC_PAGESIZE) + ((rlim_t)1 << 20);",
+            "      struct rlimit lim = { cap, cap };",
+            "      if (setrlimit(RLIMIT_AS, &lim) == 0) {",
+            "        /* Kept in a volatile, or the compiler drops a malloc whose block is unused. */",
+            "        for (size_t size = 4096; size > 0; size /= 2)",
+            "          for (void *volatile s = malloc(size); s; s = malloc(size)) {}",
+            '        real(1, "spent\\n", 6);',
+            "      }",
+            "    }",
+            "  }",
+            "  return real(fd, p, n);",
+            "}",
+            "",
+          ].join("\n")
+        )
+        const so = spawnSync("clang", ["-shared", "-fPIC", "-O2", "-Wall", "-Werror", spendC, "-o", spendSo, "-ldl"], {
+          encoding: "utf8",
+        })
+        const run =
+          so.status === 0
+            ? spawnSync(exe, ["chain"], { encoding: "utf8", timeout: 60000, env: { ...process.env, LD_PRELOAD: spendSo } })
+            : null
+        const got = run === null ? "" : run.stderr.replace(/\([^()]*res_expect_chain\.ts:/g, "(res_expect_chain.ts:")
+        const want = `load user: NOT\\x7fFOUND: no\\x02user ${at(29, 16)}\ncaused by: DbError: disk\\x01 gone\n`
+        check(
+          "res_expect_chain: `chain` prints the whole chain and exits 1 with malloc and the address space spent",
+          run !== null && run.status === 1 && run.stdout === "spent\n" && got === want,
+          run ? `exit ${run.status} ${run.signal ?? ""}\nstdout: ${run.stdout}\n--- expected\n${want}--- actual\n${got}` : so.stderr
         )
       }
     }
@@ -38125,6 +38249,26 @@ if (dealtHere("cSymbols")) {
         wasm.error,
         none
       )
+      // The threaded wasm32 runtime (WP89 §21): `--profile wasm-host
+      // --threads` compiles runtime-wasm.c's locked heap with the pool's
+      // units, so what they define or leave undefined is held to the list too.
+      const wasmThreads = compileUnits(
+        ["runtime-wasm.c", "runtime-parallel.c", "runtime-cross.c"].map((f) => path.join(root, "runtime", f)),
+        ["--target=wasm32", "-O2", "-matomics", "-mbulk-memory", "-DNISH_WASM_HOST", "-DNISH_WASM_THREADS", "-DNISH_THREADS=1"],
+        "wasm-threads"
+      )
+      holds(
+        "the threaded wasm32 runtime leaves undefined",
+        wasmThreads.error === null ? symbolsIn(["-u"], wasmThreads.objects) : null,
+        wasmThreads.error,
+        none
+      )
+      holds(
+        "the threaded wasm32 runtime defines",
+        wasmThreads.error === null ? symbolsIn(["--defined-only", "-g"], wasmThreads.objects) : null,
+        wasmThreads.error,
+        none
+      )
       // The shim calls the program's own exports by name; those are the
       // program's, and NL3037 already holds them to the same list.
       const nodeInclude = path.join(path.dirname(process.execPath), "..", "include", "node")
@@ -45825,6 +45969,47 @@ if (!only || "runtime-budget".includes(only) || "wp7".includes(only)) {
       )
     }
 
+    // The threaded wasm32 runtime a `--profile wasm-host --threads` page links (WP89
+    // S19b): a wasm object has no `.text`, so its code is the `CODE` section `llvm-size`
+    // reads. The flags are build.sh's, and a drift from them would measure a build no
+    // page links.
+    const wasmCompile = /^\s*wasm_compile=\(([^)]*)\)$/m.exec(buildSh)?.[1].split(/\s+/) ?? []
+    const wasmThreadsFlags = [
+      ...wasmCompile,
+      ...(/if \[ "\$wasm_threads" = 1 \]; then wasm_compile\+=\(([^)]*)\); fi/.exec(buildSh)?.[1].split(/\s+/) ?? []),
+    ]
+    const wanted = WASM_THREADS_CODE_FLAGS.filter(
+      (flag) => !["-DNISH_WASM_HOST", "-DNISH_THREADS=1", "-ftls-model=initial-exec"].includes(flag)
+    )
+    check(
+      "runtime budgets: the threaded wasm32 rows compile with scripts/build.sh's wasm flags",
+      wanted.every((flag) => wasmThreadsFlags.includes(flag)) &&
+        /host_define=\(-DNISH_WASM_HOST\)/.test(buildSh) &&
+        /tls=\(-DNISH_THREADS=1 -ftls-model=initial-exec\)/.test(buildSh),
+      `build.sh: ${wasmThreadsFlags.join(" ")}\nWASM_THREADS_CODE_FLAGS: ${WASM_THREADS_CODE_FLAGS.join(" ")}`
+    )
+    const LLVM_SIZE = ["llvm-size", "llvm-size-18"].find(has)
+    if (LLVM_SIZE === undefined) {
+      skip("llvm-size not installed: the threaded wasm32 runtime's CODE budgets are not measured")
+    } else {
+      for (const { src, budget } of WASM_THREADS_CODE_BUDGETS) {
+        const obj = path.join(buildDir, `${path.basename(src, ".c")}_wasm_threads_budget.o`)
+        const cc = spawnSync("clang", [...WASM_THREADS_CODE_FLAGS, "-c", src, "-o", obj], { cwd: root, encoding: "utf8" })
+        const sz = cc.status === 0 ? spawnSync(LLVM_SIZE, ["-A", obj], { encoding: "utf8" }) : null
+        const code = /^CODE\s+(\d+)/m.exec(sz?.stdout ?? "")
+        const bytes = code === null ? null : Number(code[1])
+        check(
+          `${src.replace(/^runtime\//, "")} for wasm32 with threads: CODE at -Oz fits the ${budget} byte budget`,
+          bytes !== null && bytes <= budget,
+          cc.status !== 0
+            ? shown(cc)
+            : bytes === null
+              ? `no CODE section in ${LLVM_SIZE} -A:\n${sz?.stdout ?? ""}${sz?.stderr ?? ""}`
+              : `CODE ${bytes} over the ${budget} byte budget: raise its row in WASM_THREADS_CODE_BUDGETS (tests/runtime-budgets.js) and docs/wp7-runtime.md with the measurement, or shrink the addition`
+        )
+      }
+    }
+
     // The size report CI attaches to every run prints these rows for a reader. It used
     // to write two ceilings into its own labels, which stayed at 3,584 and 1,280 while
     // the gate moved to 3,606 and 1,536, and it printed two of the nine rows; now it
@@ -49462,6 +49647,69 @@ if (selects("ci.yml", "ci-verdict", "release.yml")) {
       `binaries needs: ${needsOf(job("binaries"))}\nrelease if: ${ifOf(job("release"))}`
   )
 }
+// The test shards' logs stopped partway through the link results, green, with
+// no summary line and no PASS line after the cut (tests/stdio.js says why).
+// Proved the way it broke: a child prints a burst much larger than a pipe
+// holds into a reader that is not yet reading, runs synchronous work, prints
+// a last line and calls `process.exit`. Read from the bytes that arrive,
+// never from a tool's message. The first check shows the harness reproduces
+// the loss, so the second's whole output is the helper's doing.
+if (selects("stdio")) {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), "nish-stdio-"))
+  try {
+    const LINES = 20000
+    const child = path.join(work, "child.mjs")
+    fs.writeFileSync(
+      child,
+      [
+        'import { spawnSync } from "node:child_process"',
+        `import { blockingStdio } from ${JSON.stringify(pathToFileURL(path.join(root, "tests", "stdio.js")).href)}`,
+        'if (process.argv[2] === "blocking") blockingStdio()',
+        `for (let i = 0; i < ${LINES - 1}; i++) console.log(\`PASS  burst line \${i}\`)`,
+        'spawnSync(process.execPath, ["-e", "setTimeout(() => {}, 200)"])',
+        'console.log("END")',
+        "process.exit(0)",
+        "",
+      ].join("\n")
+    )
+    const through = (mode) => {
+      const out = path.join(work, `out.${mode}`)
+      const run = spawnSync(
+        "bash",
+        ["-c", '"$1" "$2" "$3" | { sleep 1; cat; } > "$4"; exit "${PIPESTATUS[0]}"', "bash", process.execPath, child, mode, out],
+        { stdio: "ignore" }
+      )
+      const lines = fs.existsSync(out) ? fs.readFileSync(out, "utf8").split("\n").slice(0, -1) : []
+      return { status: run.status, lines }
+    }
+    const plain = through("plain")
+    check(
+      "stdio: a non-blocking stdout pipe loses its tail to process.exit behind a slow reader",
+      plain.status === 0 && plain.lines.length < LINES && plain.lines.at(-1) !== "END",
+      `exit status ${plain.status}, ${plain.lines.length} of ${LINES} line(s), last ${JSON.stringify(plain.lines.at(-1))}`
+    )
+    const blocking = through("blocking")
+    check(
+      "stdio: blockingStdio() writes every line before process.exit, behind a slow reader",
+      blocking.status === 0 && blocking.lines.length === LINES && blocking.lines.at(-1) === "END",
+      `exit status ${blocking.status}, ${blocking.lines.length} of ${LINES} line(s), last ${JSON.stringify(blocking.lines.at(-1))}`
+    )
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true })
+  }
+  // And this run took it: where its stdout is a pipe, as on CI, the
+  // descriptor's flags (the kernel's, from /proc) have no O_NONBLOCK.
+  if (process.platform === "linux" && fs.fstatSync(1).isFIFO()) {
+    const flags = /^flags:\s*([0-7]+)$/m.exec(fs.readFileSync("/proc/self/fdinfo/1", "utf8"))?.[1]
+    const O_NONBLOCK = 0o4000
+    check(
+      "stdio: this run's stdout pipe is blocking",
+      flags !== undefined && (parseInt(flags, 8) & O_NONBLOCK) === 0,
+      `fd 1 flags ${flags}`
+    )
+  }
+}
+
 // #1836: the stored console log of shard 8 has stopped partway through the
 // link programs in green runs, taking the summary line with it. The Test step
 // keeps the whole log in a file and the next step copies the results into the
@@ -49484,6 +49732,35 @@ if (selects("ci.yml", "ci-test-summary")) {
       !/pipefail|\|\|\s*(true|:)(\s|$)/m.test(testStep),
     `Test step:\n${testStep || "(not found)"}`
   )
+  // The step's own script, run with `npm` a shell function that prints a log
+  // and returns a status, under the `bash -e` the runner uses: a log cut
+  // before its summary line fails the step although npm exited 0 (the shards
+  // that lost their tail went green this way), and a whole one does not.
+  // Read from the step's exit status alone.
+  const runBody = /^ {8}run: \|\n((?: {10}.*\n?)+)/m.exec(testStep)?.[1]?.replace(/^ {10}/gm, "") ?? ""
+  const stepWork = fs.mkdtempSync(path.join(os.tmpdir(), "nish-test-step-"))
+  try {
+    const stepExit = (log, npmStatus) =>
+      spawnSync(
+        "bash",
+        ["-e", "-c", `npm() { printf '%s' "$FAKE_LOG"; return "$FAKE_STATUS"; }\n${runBody}`],
+        {
+          env: { ...process.env, RUNNER_TEMP: stepWork, SHARD: "1", FAKE_LOG: log, FAKE_STATUS: String(npmStatus) },
+          stdio: "ignore",
+        }
+      ).status
+    const whole = "PASS  a: passes\n\n2 passed, 0 failed, 1 skipped, 3 delegated.\n\nNote: 1 section(s) were skipped\n"
+    const cut = "PASS  a: passes\nPASS  link/std_sqlite: llvm-as acc"
+    const failed = "FAIL  a: fails\n\n1 passed, 1 failed.\n"
+    const got = [stepExit(whole, 0), stepExit(cut, 0), stepExit(failed, 1)]
+    check(
+      "ci.yml: the Test step fails on a log with no summary line though npm exited 0, and passes a whole one",
+      runBody !== "" && got[0] === 0 && got[1] === 1 && got[2] === 1,
+      `step exit status: whole log ${got[0]}, cut log ${got[1]}, failing log ${got[2]}\n${runBody || "(no run: body)"}`
+    )
+  } finally {
+    fs.rmSync(stepWork, { recursive: true, force: true })
+  }
   // After a failed Test step too, since that is when the FAIL lines matter,
   // and in every shard; `continue-on-error` is not needed, since it exits 0.
   check(
