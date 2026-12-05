@@ -804,7 +804,7 @@ export default (harness) => {
   for (const [n, [what, edit, against]] of AUTO_MUTANTS.entries()) {
     const [name, args, wantScale] = AUTO_CASES[against]
     const dir = path.join(buildDir, `terrain-auto-${n}`)
-    const applied = mutate(root, dir, "terrain.ts", [edit])
+    const applied = mutate(root, dir, "terrain-run.ts", [edit])
     const mutantExe = path.join(buildDir, `terrain-auto-${n}-exe`)
     const mutantBuilt = applied ? link(nish, root, prefix, path.join(dir, "terrain.ts"), mutantExe) : null
     const ran = mutantBuilt?.status === 0 ? run(mutantExe, args) : null
@@ -812,7 +812,7 @@ export default (harness) => {
     check(
       `gfx: examples/gfx/demos/terrain.ts built with ${what} fails "${name}" (${args.slice(1).join(" ")})`,
       got !== null && !sameScale(got, wantScale),
-      applied ? shown(ran ?? mutantBuilt) : `the mutation for ${what} is not in terrain.ts exactly once`
+      applied ? shown(ran ?? mutantBuilt) : `the mutation for ${what} is not in terrain-run.ts exactly once`
     )
   }
 
@@ -830,7 +830,7 @@ export default (harness) => {
     shown(lived)
   )
   const allocDir = path.join(buildDir, "terrain-frame-alloc")
-  const allocApplied = mutate(root, allocDir, "terrain.ts", [FRAME_ALLOC])
+  const allocApplied = mutate(root, allocDir, "terrain-run.ts", [FRAME_ALLOC])
   const allocExe = path.join(buildDir, "terrain-frame-alloc-exe")
   const allocBuilt = allocApplied
     ? link(nish, root, prefix, path.join(allocDir, "terrain.ts"), allocExe)
@@ -842,6 +842,6 @@ export default (harness) => {
     allocBench !== null && allocBench.drawArenaBytes > DRAW_ARENA_BYTES,
     allocApplied
       ? shown(allocRan ?? allocBuilt)
-      : "the frame mutation's text is not in terrain.ts exactly once"
+      : "the frame mutation's text is not in terrain-run.ts exactly once"
   )
 }

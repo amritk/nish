@@ -19,13 +19,28 @@
 import { checkBuiltinArity } from "./builtins"
 import { roundUpTo } from "./structs"
 import { CheckContext } from "./context"
-import { checkExpression } from "./expressions"
+import { checkExpression, narrow } from "./expressions"
 import { isParameterValue } from "./generics"
 import { Node, NodeKind } from "./nodes"
 import { CheckedProgram } from "./program"
-import { checkResultContext, failureError } from "./failure"
-import { Local, Scope } from "./symbols"
-import { R_ERR, R_OK, T_BOOL, T_ERROR, T_STRING, T_VOID, TypeTable } from "./types"
+import { carriesChain, checkResultContext, failureError } from "./failure"
+import { Edit } from "./diagnostics"
+import { isResultConstructorCall } from "./emit-result"
+import { holdsLocal } from "./escape"
+import { isAssignmentOperator, unwrapParens } from "./emit-util"
+import {
+  ERROR_ENUM_LOCAL,
+  ERROR_NEW_LOCAL,
+  ERROR_TEXT_LOCAL,
+  FAILURE_NEW_LOCAL,
+  FAILURE_WITH_CONTEXT_LOCAL,
+  FAILURE_WITH_TIME_LOCAL,
+  FAILURE_WRAP_ENUM_LOCAL,
+  FAILURE_WRAP_LOCAL,
+  FAILURE_WRAP_TEXT_LOCAL,
+} from "./std-modules"
+import { Local, NARROWED_NONE, Scope } from "./symbols"
+import { R_ERR, R_OK, R_UNKNOWN, T_BOOL, T_ERROR, T_STRING, T_VOID, TypeTable } from "./types"
 
 // ---- Layout ---------------------------------------------------------------
 
@@ -264,7 +279,7 @@ const checkOrReturn = (ctx: CheckContext, call: Node, receiver: i32): i32 => {
   if (!ctx.table.assignable(ctx.table.errOf(receiver), ctx.table.errOf(want))) {
     return ctx.errorType(
       call,
-      `\`orReturn()\` would propagate ${ctx.table.typeName(ctx.table.errOf(receiver))} but ${named} returns ${ctx.table.typeName(want)}; convert the error first: \`if (r.isErr()) { return Err(...); }\``
+      `\`orReturn()\` would propagate ${ctx.table.typeName(ctx.table.errOf(receiver))} but ${named} returns ${ctx.table.typeName(want)}; wrap the error first, keeping it as the cause: \`r.context(code, message).orReturn()\``
     )
   }
   const ok = ctx.table.okOf(receiver)
@@ -400,6 +415,280 @@ export const narrowResultTest = (cond: Node, scope: Scope, table: TypeTable, whe
   const proves = positive === whenTrue ? R_OK : R_ERR
   scope.narrow(local, table.withState(declared, proves))
   return true
+}
+
+// ---- The dropped cause (WP67 S6) ------------------------------------------
+
+/**
+ * The `Result` locals `scope` reads as narrowed to their error arm, innermost
+ * narrowing first: a local an inner scope narrowed otherwise is not one. A
+ * local whose error is not an error type (an `i32` errno) has no chain to drop
+ * and is left out.
+ */
+const errNarrowed = (ctx: CheckContext, scope: Scope): Local[] => {
+  const table = ctx.table
+  const seen: Local[] = []
+  const out: Local[] = []
+  let at: Scope | null = scope
+  while (at !== null) {
+    let i = 0
+    while (i < at.narrowedVars.length) {
+      const local = at.narrowedVars[i]
+      if (!holdsLocal(seen, local)) {
+        seen.push(local)
+        const type = at.narrowedTypes[i]
+        if (
+          type !== NARROWED_NONE &&
+          table.isResult(type) &&
+          table.stateOf(type) === R_ERR &&
+          carriesChain(ctx, table.errOf(type))
+        ) {
+          out.push(local)
+        }
+      }
+      i = i + 1
+    }
+    at = at.parent
+  }
+  return out
+}
+
+/** Whether `expr` is `r.error` for one of `locals`. */
+const readsError = (ctx: CheckContext, expr: Node, locals: Local[]): boolean => {
+  const at = unwrapParens(expr)
+  if (at.kind !== NodeKind.Member || at.text !== "error") {
+    return false
+  }
+  const receiver = unwrapParens(at.children[0])
+  if (receiver.kind !== NodeKind.Ident) {
+    return false
+  }
+  const local = ctx.program.nodeLocals[receiver.id]
+  return local !== null && holdsLocal(locals, local)
+}
+
+/**
+ * The parameter a class's constructor stores in `this.cause` by its one
+ * top-level `this.cause = <param>`, or -1 when the body writes `this.cause`
+ * more than once or writes that parameter: either may replace the cause.
+ */
+const causeParameter = (decl: Node): i32 => {
+  const params = decl.children[0].children
+  let found = -1
+  for (const stmt of decl.children[1].children) {
+    if (stmt.kind !== NodeKind.ExprStmt) {
+      continue
+    }
+    const assign = unwrapParens(stmt.children[0])
+    if (assign.kind !== NodeKind.Binary || assign.text !== "=" || !isThisCause(assign.children[0])) {
+      continue
+    }
+    const value = unwrapParens(assign.children[1])
+    if (found >= 0 || value.kind !== NodeKind.Ident) {
+      return -1
+    }
+    let i = 0
+    while (i < params.length && params[i].children[0].text !== value.text) {
+      i = i + 1
+    }
+    if (i === params.length) {
+      return -1
+    }
+    found = i
+  }
+  if (found < 0) {
+    return -1
+  }
+  // A second store to `this.cause`, or a write to the parameter, anywhere
+  // in the body may replace what the first store kept.
+  const name = params[found].children[0].text
+  return countWrites(decl.children[1], name) === 1 ? found : -1
+}
+
+/** Whether `target` is `this.cause`. */
+const isThisCause = (target: Node): boolean => {
+  const at = unwrapParens(target)
+  return (
+    at.kind === NodeKind.Member && at.text === "cause" && unwrapParens(at.children[0]).kind === NodeKind.This
+  )
+}
+
+/** The writes under `node` to `this.cause` or to the local `name`. */
+const countWrites = (node: Node, name: string): i32 => {
+  let n = 0
+  if (node.kind === NodeKind.Binary && isAssignmentOperator(node.text)) {
+    const target = unwrapParens(node.children[0])
+    if (isThisCause(target) || (target.kind === NodeKind.Ident && target.text === name)) {
+      n = n + 1
+    }
+  }
+  for (const child of node.children) {
+    n = n + countWrites(child, name)
+  }
+  return n
+}
+
+/**
+ * Whether the checked error `expr` keeps one of `locals`' errors: the error
+ * itself, a wrap of it (`e.wrap`, `e.wrapPublic`, `Failure.from`, with any
+ * `withContext` or `withTime` after), `new Error(m, { cause: e })`, or
+ * `new Error(e)` for a string `e`, or `new C(...)` whose constructor
+ * stores the argument it is given for `e` in `this.cause`. Nothing else
+ * keeps it: a helper handed `e` may drop it, so `Err(mk(r.error))` is
+ * refused. The `new Error`,
+ * wrap and query calls are read as the checker rewrote them, into calls of
+ * `std/failure.ts`'s templates (`src/failure.ts`).
+ */
+const keepsCause = (ctx: CheckContext, expr: Node, locals: Local[]): boolean => {
+  const at = unwrapParens(expr)
+  if (readsError(ctx, at, locals)) {
+    return true
+  }
+  if (at.kind === NodeKind.Call && at.children[0].kind === NodeKind.Ident) {
+    const callee = at.children[0].text
+    const args = at.children[1].children
+    if (callee === ERROR_NEW_LOCAL || callee === ERROR_TEXT_LOCAL || callee === ERROR_ENUM_LOCAL) {
+      // `new Error(e)` keeps a string `e` as its message, read whole; a string
+      // or enum cause is the second argument of `newErrorText`/`newErrorEnum`.
+      return args.length >= 2 && (readsError(ctx, args[0], locals) || keepsCause(ctx, args[1], locals))
+    }
+    if (
+      callee === FAILURE_WRAP_LOCAL ||
+      callee === FAILURE_WRAP_TEXT_LOCAL ||
+      callee === FAILURE_WRAP_ENUM_LOCAL ||
+      callee === FAILURE_WITH_CONTEXT_LOCAL ||
+      callee === FAILURE_WITH_TIME_LOCAL
+    ) {
+      return args.length > 0 && keepsCause(ctx, args[0], locals)
+    }
+    return false
+  }
+  if (at.kind === NodeKind.New) {
+    const info = ctx.program.structByType(ctx.program.nodeTypes[at.id])
+    if (info === null) {
+      return false
+    }
+    const ctor = info.ctor
+    if (ctor === null) {
+      return false
+    }
+    const index = causeParameter(ctor.decl)
+    const args = at.children[2].children
+    return index >= 0 && index < args.length && keepsCause(ctx, args[index], locals)
+  }
+  return false
+}
+
+/**
+ * NL2851: a `return Err(x)` where a `Result` local reads as its error arm
+ * must keep that error in `x`, or the failure that brought control here is
+ * lost. Called with the checked value of every `return` and concise arrow
+ * body. `std/failure.ts` builds the chains themselves, so it is not held to it.
+ */
+export const checkKeptCause = (ctx: CheckContext, value: Node, want: i32, scope: Scope): void => {
+  if (ctx.program.isFailure()) {
+    return
+  }
+  keptCauseIn(ctx, value, want, scope)
+}
+
+/** Whether `arm` is a call or a ternary, the shapes `keptCauseIn` reads. */
+const mayBeErr = (arm: Node): boolean => {
+  const at = unwrapParens(arm)
+  return at.kind === NodeKind.Call || at.kind === NodeKind.Conditional
+}
+
+/**
+ * The `Err(x)` `value` is, or each of a ternary's arms with what its test
+ * proves there: `r.isOk() ? Ok(1) : Err(e)` drops `r`'s error as surely as
+ * an `if` does.
+ */
+const keptCauseIn = (ctx: CheckContext, value: Node, want: i32, scope: Scope): void => {
+  const call = unwrapParens(value)
+  if (call.kind === NodeKind.Conditional) {
+    // Only an arm that could be an `Err(...)` needs its narrowed scope.
+    if (mayBeErr(call.children[1])) {
+      const whenTrue = scope.child()
+      narrow(ctx, call.children[0], whenTrue, true)
+      keptCauseIn(ctx, call.children[1], want, whenTrue)
+    }
+    if (mayBeErr(call.children[2])) {
+      const whenFalse = scope.child()
+      narrow(ctx, call.children[0], whenFalse, false)
+      keptCauseIn(ctx, call.children[2], want, whenFalse)
+    }
+    return
+  }
+  if (
+    call.kind !== NodeKind.Call ||
+    call.children[0].kind !== NodeKind.Ident ||
+    call.children[0].text !== "Err" ||
+    call.children[1].children.length !== 1 ||
+    !isResultConstructorCall(ctx.program, ctx.table, call)
+  ) {
+    return
+  }
+  const locals = errNarrowed(ctx, scope)
+  if (locals.length === 0) {
+    return
+  }
+  const arg = call.children[1].children[0]
+  if (keepsCause(ctx, arg, locals)) {
+    return
+  }
+  const name = ctx.program.localText(locals[0])
+  const message = `the failure in \`${name}\` is dropped: keep \`${name}.error\` as the new error's \`cause\`, or write \`${name}.context(…)\``
+  const edits = contextFix(ctx, call, arg, locals[0], want, scope)
+  if (edits.length > 0) {
+    ctx.sink.reportFix(ctx.source, call.start, call.end, message, edits)
+    return
+  }
+  ctx.error(call, message)
+}
+
+/**
+ * The fix of a dropped `Err(Failure.internal(code, message))` in a function
+ * that returns `Result<T, Failure<C>>`: `r.context(code, message)`, which
+ * keeps `r.error` as the new failure's cause and answers the same type when
+ * `r`'s value type is `T` and `r` still names that local at the `return`.
+ * Empty where it would not.
+ */
+const contextFix = (
+  ctx: CheckContext,
+  call: Node,
+  arg: Node,
+  local: Local,
+  want: i32,
+  scope: Scope
+): Edit[] => {
+  const none: Edit[] = []
+  const table = ctx.table
+  const name = ctx.program.localText(local)
+  // An inner local of the same name would take the fix's `r` for its own,
+  // and a pattern's hidden receiver has no name to write.
+  const named = scope.lookup(local.name)
+  if (name !== local.name || named === null || named !== local) {
+    return none
+  }
+  const made = unwrapParens(arg)
+  if (
+    made.kind !== NodeKind.Call ||
+    made.children[0].kind !== NodeKind.Ident ||
+    made.children[0].text !== FAILURE_NEW_LOCAL
+  ) {
+    return none
+  }
+  const args = made.children[1].children
+  if (args.length < 3 || args[2].kind !== NodeKind.False || !table.isResult(want)) {
+    return none
+  }
+  const failure = ctx.program.nodeTypes[made.id]
+  const answer = table.resultOf(table.okOf(local.type), failure, R_UNKNOWN)
+  if (table.errOf(want) !== failure || !table.assignable(answer, want)) {
+    return none
+  }
+  const text = `${name}.context(${ctx.textOf(args[0])}, ${ctx.textOf(args[1])})`
+  return [new Edit(call.start, call.end, text)]
 }
 
 // ---- Rule 1: a `Result` cannot be dropped ---------------------------------

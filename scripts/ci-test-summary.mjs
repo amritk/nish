@@ -21,7 +21,8 @@
  * - the summary line and the `Note:` or `DEGRADED:` paragraph after it,
  * - every FAIL line with the indented detail under it, and every SKIP line,
  * - the last lines of the log when it has no summary line at all (a crash, a
- *   timeout, a cancelled run),
+ *   timeout, a cancelled run, or a suite whose output lost its tail before
+ *   tee saw it: `tests/stdio.js`, and the Test step now fails on that),
  * - and the two exit statuses. `tee` runs with `--output-error=warn`, so a
  *   broken console pipe is `tee=1` here rather than a silent stop. A cut log
  *   with `tee=0` means the runner lost lines it had already been given.

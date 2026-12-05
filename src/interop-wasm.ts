@@ -827,6 +827,14 @@ const wasmResultHelpers = (table: TypeTable, bridged: ExternalFunction[], guard:
 // ---- WP50 S3: panics, death and re-entry -------------------------------------
 
 /**
+ * What a loader appends to a view of memory it decodes as text: nothing, or,
+ * for a program built with `--threads`, `.slice()`. Its module's memory is
+ * shared there (`docs/wp89-gfx.md` §21), and a browser's `TextDecoder`
+ * refuses a view of a `SharedArrayBuffer`; the copy is an unshared one.
+ */
+const sharedCopy = (compilation: Compilation): string => (compilation.opts.threads ? ".slice()" : "")
+
+/**
  * The loader's top level for panics (`docs/wp50-wasm-host.md` §6): the two
  * error classes, the `refuse` tag for an argument the loader turns away
  * before the module runs (which leaves it alive), the default reporter, the
@@ -842,7 +850,7 @@ const wasmResultHelpers = (table: TypeTable, bridged: ExternalFunction[], guard:
  * in its import object is never read and its panics stay traps, which
  * `guarded` turns into a dead module all the same.
  */
-const panicLoader = (hosts: boolean): string[] => {
+const panicLoader = (hosts: boolean, shared: string): string[] => {
   const lines: string[] = []
   lines.push(
     "/** A panic inside the module: `kind` names it, `site` indexes `<module>.wasm.sites.json`, or is -1. */"
@@ -917,7 +925,7 @@ const panicLoader = (hosts: boolean): string[] => {
   lines.push("    const n = len >>> 0;")
   lines.push('    if (at > size || n > size - at) return "panic (its message is outside memory)";')
   lines.push(
-    '    return new TextDecoder().decode(new Uint8Array(state.memory.buffer, at, n)).replace(/\\n$/, "");'
+    `    return new TextDecoder().decode(new Uint8Array(state.memory.buffer, at, n)${shared}).replace(/\\n$/, "");`
   )
   lines.push("  }")
   lines.push('  if (kind === 1) return "index out of range: " + a + " >= " + b;')
@@ -1108,10 +1116,10 @@ export const generateWasmLoader = (
   lines.push("}")
   lines.push("")
   if (guard) {
-    pushAll(lines, panicLoader(hosts.length > 0))
+    pushAll(lines, panicLoader(hosts.length > 0, sharedCopy(compilation)))
   }
   if (hosts.length > 0) {
-    pushAll(lines, hostImportsOf(table, hosts))
+    pushAll(lines, hostImportsOf(table, hosts, sharedCopy(compilation)))
   }
   lines.push("/** The exports of one instance, arrays marshalled: the body `load` and `loadSync` share. */")
   lines.push(`function exportsOf(instance${bound}) {`)
@@ -1177,7 +1185,9 @@ export const generateWasmLoader = (
       lines.push("  /** Decode a string result out of the arena as a JS string. */")
       lines.push("  const stringOut = (p) => {")
       lines.push("    const n = Number(new DataView(memory.buffer).getBigUint64(p >>> 0, true));")
-      lines.push("    return decoder.decode(new Uint8Array(memory.buffer, (p >>> 0) + 8, n));")
+      lines.push(
+        `    return decoder.decode(new Uint8Array(memory.buffer, (p >>> 0) + 8, n)${sharedCopy(compilation)});`
+      )
       lines.push("  };")
     }
     lines.push("  /** After a call that writes through an array parameter: bring the arena bytes back. */")
@@ -1217,6 +1227,13 @@ export const generateWasmLoader = (
   if (layouts.length > 0) {
     lines.push("    layout,")
     lines.push("    views,")
+  }
+  // WP89 §21: a `--threads` build hands the page's worker pool what it needs
+  // to start a worker on this instance's memory.
+  if (compilation.opts.threads) {
+    lines.push(
+      "    threads: { block: raw.nish_thread_block, tlsSize: raw.__tls_size.value, tlsAlign: raw.__tls_align.value, pieces: raw.nish_worker_pieces },"
+    )
   }
   for (const fn of bridge.bridged) {
     lines.push(tsSignatureLine(table, fn.sig, `    /** ${fn.unit.name}: `, " */"))
@@ -1323,7 +1340,7 @@ const hostResult = (table: TypeTable, sig: FunctionSig, call: string): string =>
  * A missing or non-function export is a `TypeError` at load, before the
  * module runs, rather than a call that fails later.
  */
-const hostImportsOf = (table: TypeTable, hosts: FunctionSig[]): string[] => {
+const hostImportsOf = (table: TypeTable, hosts: FunctionSig[], shared: string): string[] => {
   const lines: string[] = []
   lines.push("/**")
   lines.push(" * The import object the module links against: the page's host functions under")
@@ -1389,7 +1406,7 @@ const hostImportsOf = (table: TypeTable, hosts: FunctionSig[]): string[] => {
     lines.push(
       '    if (state.memory === null) throw new Error("a host import was passed a string before the module finished loading");'
     )
-    lines.push("    return decoder.decode(new Uint8Array(state.memory.buffer, p >>> 0, n >>> 0));")
+    lines.push(`    return decoder.decode(new Uint8Array(state.memory.buffer, p >>> 0, n >>> 0)${shared});`)
     lines.push("  };")
   }
   const entries: string[] = []

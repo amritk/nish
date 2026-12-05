@@ -1,0 +1,1 @@
+main.ts:34:12: error: the failure in `r` is dropped: keep `r.error` as the new error's `cause`, or write `r.context(…)`

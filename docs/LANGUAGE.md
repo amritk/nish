@@ -1442,7 +1442,7 @@ still costs something against C and Rust, are in
 | `r.orReturn()` | `T` when ok; otherwise `return Err(r.error)` from the enclosing function — Rust's `?` | `res_propagate`, `res_by_value_propagate`; `reject_result_propagate_plain`, `reject_result_propagate_error_type` |
 | `r.unwrapOr(d)` | `T` when ok, `d` otherwise | `res_unwrap` |
 | `r.expect(message)` | `T` when ok; otherwise `message: ` and the error on stderr, then one `caused by: ` line per further [cause](#the-error-base-and-failure), rendered as `errorText` renders a link, and exit 1, the same ending `panic` has. An error that is neither text nor an error object (`Result<T, i32>`) prints `message` alone, as `--emit-ts` does for every error. The printing allocates nothing, though a computed `message` is built before it; the walk stops at a visited link or after 64 with `(cause chain truncated)` | `res_unwrap`, `res_void`, `res_expect_chain` |
-| `r.context(code, message)`, `r.context(message)` | the same `Result` when ok; otherwise `Err` of a new [`Failure`](#the-error-base-and-failure) with `code` and `message` whose `cause` is the error, so the original is kept. `E` must be an [error type](#the-error-base-and-failure); the one-argument form's code is `FailureCode.Internal` | `res_context_string`, `res_context_enum`, `res_context_class`, `res_context_failure`, `res_context_code`, `res_context_ok` |
+| `r.context(code, message)`, `r.context(message)` | the same `Result` when ok, handed through without an allocation when `E` is boxed (a packed `Result`, whose error is an enum, builds the boxed Ok its new error type needs) (#2702); otherwise `Err` of a new [`Failure`](#the-error-base-and-failure) with `code` and `message` whose `cause` is the error, so the original is kept. `E` must be an [error type](#the-error-base-and-failure); the one-argument form's code is `FailureCode.Internal` | `res_context_string`, `res_context_enum`, `res_context_class`, `res_context_failure`, `res_context_code`, `res_context_ok` |
 
 There is deliberately no `unwrap()`: `expect(message)` says the same thing and
 insists on a reason. There is no `map` / `andThen` / `orElse` either — they
@@ -1533,7 +1533,43 @@ therefore has to admit it in its own signature. There is no implicit error
 conversion — Rust's `From<E>` needs a trait and Nish has none — so a
 mismatch is named rather than papered over; convert it with
 `r.context(code, message)`, which keeps the original as the new error's
-`cause`, or by hand with `if (r.isErr()) { return Err(...); }`.
+`cause`, or by hand with `if (r.isErr()) { return Err(...); }`, whose new
+error keeps `r.error` (rule 4).
+
+**4. A failure is not dropped.** Inside a branch narrowed to `r`'s error arm
+(`if (r.isErr())`, `if (!r.ok)`, the `else` of `if (r.isOk())`, the matching
+arm of a ternary), a `return Err(x)` must keep `r.error` in `x`, or the failure that
+brought control there is lost: `` the failure in `r` is dropped: keep
+`r.error` as the new error's `cause`, or write `r.context(…)` `` (NL2851;
+`tests/link/reject_cause_dropped_is_err`, `reject_cause_dropped_not_ok`,
+`reject_cause_dropped_else_ok`, `reject_cause_dropped_ternary`). `return
+r.context(code, message)` in place of the `Err` keeps it too. `x` keeps it
+when it is `r.error` itself; a `wrap`, `wrapPublic` or
+`Failure.from` of it, with any `withContext` or `withTime` after;
+`new Error(m, { cause: r.error })`, or `new Error(r.error)` for a string
+error; or `new C(...)` given `r.error` for the parameter `C`'s constructor
+stores by its one top-level `this.cause = param` (`tests/link/cause_kept`).
+Nothing else keeps it: a helper given `r.error`, as in `Err(toAppError(r.error))`,
+is refused whatever its body does (`reject_cause_dropped_helper`), and so is a
+constructor that ignores its cause parameter or writes `this.cause` again
+(`reject_cause_dropped_constructor`).
+Interpolating `r.error` into a string does not keep it
+(`reject_cause_dropped_interpolated`), and neither does converting it to a
+code: `Err(ConfigError.BadPort)` or `Err(r.error.status)` in a function that
+answers a code drops the message and chain (`reject_cause_dropped_not_ok`,
+`reject_cause_dropped_unnamed_error`). The rule reads only the expression in
+the `return`: an error held in a local first (`const e = r.error; return
+Err(e)`) is refused, so build the new error in the `return` itself. The rule holds only where `r`'s error
+arm is an error type (an `Error`, a class that starts with its prefix, a
+`string` or a string enum), whether or not the module names `Error` itself
+(`reject_cause_dropped_unnamed_error`); a `Result<T, i32>` carries a code,
+not a chain.
+Where the function returns a `Failure` and the new error is
+`Failure.internal(code, message)`, `--json` offers `r.context(code, message)`
+as the fix, unless an inner local of the same name shadows `r` there
+(`reject_cause_dropped_shadowed`). There is no opt-out. Two returns the rule
+does not read yet: a concise arrow body with no written return type, and an
+`Err` built into a local first (`const out = Err(e); return out`).
 
 ### The Error base and Failure
 

@@ -377,7 +377,7 @@ export default (harness) => {
     shown(undrawn)
   )
   const mutantDir = path.join(buildDir, "swarm-mutant")
-  const applied = mutate(root, mutantDir, "swarm.ts", [INK_MUTANT])
+  const applied = mutate(root, mutantDir, "swarm-run.ts", [INK_MUTANT])
   const mutantExe = path.join(buildDir, "swarm-mutant-exe")
   const mutantBuilt = applied ? link(nish, root, prefix, path.join(mutantDir, "swarm.ts"), mutantExe) : null
   const mutantRan =
@@ -388,11 +388,11 @@ export default (harness) => {
     mutantRan?.status === 0 &&
       want !== null &&
       gridDifference(want, gridOfRun(mutantRan), TOLERANCE) !== null,
-    applied ? shown(mutantRan ?? mutantBuilt) : "the ink mutation's text is not in swarm.ts exactly once"
+    applied ? shown(mutantRan ?? mutantBuilt) : "the ink mutation's text is not in swarm-run.ts exactly once"
   )
   READING_MUTANTS.forEach(([name, edit], n) => {
     const dir = path.join(buildDir, `swarm-reading-${n}`)
-    const editApplied = mutate(root, dir, "swarm.ts", [edit])
+    const editApplied = mutate(root, dir, "swarm-run.ts", [edit])
     const readingExe = path.join(buildDir, `swarm-reading-${n}-exe`)
     const readingBuilt = editApplied ? link(nish, root, prefix, path.join(dir, "swarm.ts"), readingExe) : null
     const readingRan =
@@ -404,7 +404,7 @@ export default (harness) => {
         gridDifference(want, gridOfRun(readingRan), TOLERANCE) !== null,
       editApplied
         ? shown(readingRan ?? readingBuilt)
-        : `the mutation for ${name} is not in swarm.ts exactly once`
+        : `the mutation for ${name} is not in swarm-run.ts exactly once`
     )
   })
 
@@ -438,7 +438,7 @@ export default (harness) => {
     shown(lived)
   )
   const allocDir = path.join(buildDir, "swarm-frame-alloc")
-  const allocApplied = mutate(root, allocDir, "swarm.ts", [FRAME_ALLOC])
+  const allocApplied = mutate(root, allocDir, "swarm-run.ts", [FRAME_ALLOC])
   const allocExe = path.join(buildDir, "swarm-frame-alloc-exe")
   const allocBuilt = allocApplied ? link(nish, root, prefix, path.join(allocDir, "swarm.ts"), allocExe) : null
   const allocRan =
@@ -447,6 +447,8 @@ export default (harness) => {
   check(
     `gfx: a frame of examples/gfx/demos/swarm.ts that keeps a string holds more than ${DRAW_ARENA_BYTES} arena bytes a draw over 300 live frames`,
     allocBench !== null && allocBench.drawArenaBytes > DRAW_ARENA_BYTES,
-    allocApplied ? shown(allocRan ?? allocBuilt) : "the frame mutation's text is not in swarm.ts exactly once"
+    allocApplied
+      ? shown(allocRan ?? allocBuilt)
+      : "the frame mutation's text is not in swarm-run.ts exactly once"
   )
 }

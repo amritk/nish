@@ -37,6 +37,7 @@ import {
   FAILURE_WRAP_TEXT_LOCAL,
   FAILURE_WRAP_ENUM_LOCAL,
   FAILURE_SPECIFIER,
+  stdModuleName,
   FAILURE_FIND_CAUSE_LOCAL,
   FAILURE_FIND_CAUSE_TEXT_LOCAL,
   FAILURE_HAS_CODE_LOCAL,
@@ -60,7 +61,7 @@ import {
   RESULT_CONTEXT_VOID_LOCAL,
 } from "./std-modules"
 import { Scope } from "./symbols"
-import { T_ERROR, T_STRING, T_VOID } from "./types"
+import { R_OK, T_ERROR, T_STRING, T_VOID } from "./types"
 
 /** What kind of error type a type is: not one, a string or enum, or an `Error` object. */
 const ERROR_NONE: i32 = 0
@@ -117,6 +118,47 @@ export const errorKind = (ctx: CheckContext, type: i32): i32 => {
     return ERROR_NONE
   }
   return type === error.type || coercesTo(ctx, type, error.type) ? ERROR_OBJECT : ERROR_NONE
+}
+
+/** Whether `info` is `std/failure.ts`'s own `Error` interface, whichever module asks. */
+const isFailureError = (info: StructInfo): boolean =>
+  info.instance === null &&
+  info.name === "Error" &&
+  info.origin.dependency === "" &&
+  info.origin.path === stdModuleName(FAILURE_SPECIFIER)
+
+/** Whether `info` is `std/failure.ts`'s `Error` or lists it, directly or through an interface it lists, in `implements`. */
+const reachesFailureError = (info: StructInfo, depth: i32): boolean => {
+  if (isFailureError(info)) {
+    return true
+  }
+  if (depth > 8) {
+    return false
+  }
+  for (const iface of info.implementsInfos) {
+    if (reachesFailureError(iface, depth + 1)) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * Whether `type` is an error type in the sense of `errorKind`, or a class
+ * that implements `std/failure.ts`'s `Error` in a module that never names
+ * `Error` and so was given no import of it (a `SqliteError` read off a
+ * `Result` from `std/sqlite.ts`): the guard against a dropped cause holds
+ * of either, since each carries a chain.
+ */
+export const carriesChain = (ctx: CheckContext, type: i32): boolean => {
+  if (errorKind(ctx, type) !== ERROR_NONE) {
+    return true
+  }
+  if (!ctx.table.isStruct(type) || ctx.table.isNullable(type)) {
+    return false
+  }
+  const info = ctx.program.structByType(type)
+  return info !== null && reachesFailureError(info, 0)
 }
 
 /** The refusal of a value of type `type` where an error is wanted; `what` names the place. */
@@ -390,6 +432,25 @@ const rewrite = (
 }
 
 /**
+ * `return r` in `std/failure.ts`, where `r` is narrowed to its Ok arm and the
+ * function answers a `Result` with the same Ok type and another error: the
+ * `context` bodies hand an Ok through rather than build a new one (#2702).
+ * The emitter retypes the pointer, or rebuilds the Ok where the two layouts
+ * differ (`retypeOkResult`).
+ */
+export const handsOkThrough = (ctx: CheckContext, value: Node, got: i32, want: i32): boolean => {
+  const table = ctx.table
+  return (
+    ctx.program.isFailure() &&
+    value.kind === NodeKind.Ident &&
+    table.isResult(got) &&
+    table.isResult(want) &&
+    table.stateOf(got) === R_OK &&
+    table.okOf(got) === table.okOf(want)
+  )
+}
+
+/**
  * `r.context(message)` and `r.context(code, message)` on a `Result` of type
  * `receiver`: the call of `resultContext` (or its text, enum or void form) with the
  * receiver first, `FailureCode.Internal` where no code is written, then
@@ -414,6 +475,10 @@ export const checkResultContext = (ctx: CheckContext, call: Node, receiver: i32,
     return T_ERROR
   }
   const message = args.children[args.children.length - 1]
+  // `context` can hand its receiver back as its answer (#2702), so the
+  // receiver's new place in the arguments is linked again after checking:
+  // escape analysis reads its use from the parents.
+  ctx.program.gathered = true
   return rewrite(ctx, call, access, local, [access.children[0], code, message], false, scope)
 }
 
