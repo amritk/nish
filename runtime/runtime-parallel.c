@@ -394,49 +394,96 @@ static void *nish_job_thread(void *p) {
   return 0;
 }
 
-/* The end of the program when a thread with the stack a scope asked for
- * cannot be started: running the task on a smaller one would trade the panic
- * for an overflow nobody can read. `limit` is pthread's EAGAIN, the system out
- * of threads or of memory for the stack; anything else is the size refused. */
-__attribute__((noinline, cold)) static void nish_stack_fail(int limit) {
-  static const char size[] = "nish: cannot start a thread with the stack scopeWithStack asked for\n";
-  static const char room[] =
-      "nish: cannot start a thread for scopeWithStack: out of threads or of memory for its stack\n";
-  nish_panic_claim();
-  if (limit)
-    (void)!write(2, room, sizeof room - 1);
-  else
-    (void)!write(2, size, sizeof size - 1);
-  nish_fatal_exit();
+/* What a sized scope's threads wait on before they run their jobs: 0 until
+ * every thread is started, then 1 to run, or -1 when one could not be started
+ * and none of them may run. */
+typedef struct {
+  pthread_mutex_t mu;
+  pthread_cond_t cv;
+  int state;
+} nish_gate;
+
+/* A sized scope's thread's argument: its job and the gate it waits on. */
+typedef struct {
+  nish_job *job;
+  nish_gate *gate;
+} nish_sized_start;
+
+/* A sized scope's thread: it waits at the gate, then runs its job as the
+ * unpooled path does, or returns at once when the start was called off. */
+static void *nish_sized_thread(void *p) {
+  nish_sized_start *start = (nish_sized_start *)p;
+  nish_gate *gate = start->gate;
+  pthread_mutex_lock(&gate->mu);
+  while (gate->state == 0) pthread_cond_wait(&gate->cv, &gate->mu);
+  int go = gate->state > 0;
+  pthread_mutex_unlock(&gate->mu);
+  return go ? nish_job_thread(start->job) : 0;
 }
 
 /* Runs every job of the list `jobs` on a thread of its own with a stack of
- * `stack` bytes, as the unpooled path does, and returns once every one has
- * finished; the calling thread runs none of them, since its own stack is the
- * one that was too small. The size is rounded up to the page and to the
+ * `stack` bytes, and returns 0 once every one has finished, or the positive
+ * errno of the first thing that failed: `pthread_attr_init`,
+ * `pthread_attr_setguardsize`, `pthread_attr_setstacksize` or a
+ * `pthread_create` (EAGAIN when the system is out of threads or of memory
+ * for the stack), or ENOMEM when the starts cannot be allocated. The start is
+ * all or nothing: each thread waits at a gate until every one has been
+ * created, so on a failure the threads that did start are joined having run
+ * nothing, and no job runs at all. Running the jobs on a smaller stack instead
+ * would trade the error for an overflow nobody can read.
+ *
+ * The calling thread runs none of the jobs, since its own stack is the one
+ * that was too small. The size is rounded up to the page and to the
  * platform's minimum, a page is added for what the C library keeps at the top
  * of a thread's stack, and a guard page sits below it, so a task that
  * overflows faults. A job runs at depth 1, as on a worker, so anything it
- * divides runs inline. Out of line and cold, so `nish_scope_join` keeps the
- * body it had before the option, plus one load and a branch. */
-__attribute__((noinline, cold)) static void nish_jobs_run_sized(nish_job *jobs, int64_t stack) {
+ * divides runs inline. Out of line and cold, so `nish_scope_try_join` keeps
+ * the body it had before the option, plus one load and a branch. */
+__attribute__((noinline, cold)) static int nish_jobs_run_sized(nish_job *jobs, int64_t stack) {
   long sys = sysconf(_SC_PAGESIZE);
   size_t page = sys > 0 ? (size_t)sys : 4096;
   size_t size = ((size_t)stack + page - 1) / page * page;
   /* sysconf, not PTHREAD_STACK_MIN: a strict -std=c11 build hides the macro. */
   long min = sysconf(_SC_THREAD_STACK_MIN);
   if (min > 0 && size < (size_t)min) size = (size_t)min;
+  size_t count = 0;
+  for (nish_job *j = jobs; j; j = j->next) count++;
+  nish_sized_start *starts = (nish_sized_start *)malloc(count * sizeof *starts);
+  if (!starts) return ENOMEM;
   pthread_attr_t attr;
   int rc = pthread_attr_init(&attr);
-  if (rc != 0) nish_stack_fail(rc == EAGAIN || rc == ENOMEM);
-  if (pthread_attr_setguardsize(&attr, page) != 0 || pthread_attr_setstacksize(&attr, size + page) != 0)
-    nish_stack_fail(0);
+  if (rc != 0) {
+    free(starts);
+    return rc;
+  }
+  if ((rc = pthread_attr_setguardsize(&attr, page)) != 0 ||
+      (rc = pthread_attr_setstacksize(&attr, size + page)) != 0) {
+    pthread_attr_destroy(&attr);
+    free(starts);
+    return rc;
+  }
+  nish_gate gate;
+  pthread_mutex_init(&gate.mu, 0);
+  pthread_cond_init(&gate.cv, 0);
+  gate.state = 0;
+  size_t started = 0;
   for (nish_job *j = jobs; j; j = j->next) {
-    rc = pthread_create(&j->th, &attr, nish_job_thread, j);
-    if (rc != 0) nish_stack_fail(rc == EAGAIN);
+    starts[started].job = j;
+    starts[started].gate = &gate;
+    rc = pthread_create(&j->th, &attr, nish_sized_thread, &starts[started]);
+    if (rc != 0) break;
+    started++;
   }
   pthread_attr_destroy(&attr);
-  for (nish_job *j = jobs; j; j = j->next) pthread_join(j->th, 0);
+  pthread_mutex_lock(&gate.mu);
+  gate.state = rc == 0 ? 1 : -1;
+  pthread_cond_broadcast(&gate.cv);
+  pthread_mutex_unlock(&gate.mu);
+  for (size_t i = 0; i < started; i++) pthread_join(starts[i].job->th, 0);
+  pthread_cond_destroy(&gate.cv);
+  pthread_mutex_destroy(&gate.mu);
+  free(starts);
+  return rc;
 }
 
 /* Runs `lead` on this thread and the list `rest` elsewhere, oldest first, and
@@ -793,7 +840,7 @@ void nish_scope_spawn(void *scope, nish_task_fn run, nish_task_fn finish, const 
   nish_tasks = t;
 }
 
-void nish_scope_join(void *scope) {
+int32_t nish_scope_try_join(void *scope) {
   /* This scope's tasks, oldest first: the list is newest first, and moving each
    * one to the front of `mine` reverses it. */
   nish_task *mine = 0;
@@ -811,7 +858,7 @@ void nish_scope_join(void *scope) {
       link = &t->next;
     }
   }
-  if (!mine) return;
+  if (!mine) return 0;
 #ifdef NISH_PAR_REAL
   /* The stack `scopeWithStack` asked for, `ThreadScope`'s first and only field
    * (std/threads.ts), or 0 for `scope()`. A scope with one runs every task on
@@ -819,7 +866,17 @@ void nish_scope_join(void *scope) {
    * task, so this thread is never one of those. */
   int32_t stack = *(const int32_t *)scope;
   if (__builtin_expect(stack > 0, 0)) {
-    nish_jobs_run_sized(&mine->job, stack);
+    int rc = nish_jobs_run_sized(&mine->job, stack);
+    if (__builtin_expect(rc != 0, 0)) {
+      /* No task ran, so none has an answer to store: the tasks are freed
+       * and the error is the join's (`ThreadScope.join`). */
+      while (mine) {
+        nish_task *t = mine;
+        mine = t->next;
+        free(t);
+      }
+      return rc;
+    }
   } else {
     /* The first task on this thread and the rest on the pool, in the order
      * they were spawned, which is the order a task no worker is free for runs
@@ -842,7 +899,15 @@ void nish_scope_join(void *scope) {
     t->finish(t->payload);
     free(t);
   }
+  return 0;
 }
+
+/* The join the compiler emits at each exit of a scope's block. It never sees
+ * a sized scope with a task left: the checker requires a sized scope's own
+ * `join()` as a statement of its block, with no exit before it and no
+ * `spawn` after it, and that join took every task. So the status is always
+ * 0 here. */
+void nish_scope_join(void *scope) { (void)nish_scope_try_join(scope); }
 
 /* The wasm threads configuration (NISH_PAR_WASM) defines neither a lock's
  * contended path nor a channel: a program that uses either fails at the

@@ -122,7 +122,6 @@ import {
   isGuardedAccess,
   isLockMethod,
   isRegionEntry,
-  isSizedScope,
   isSpawnEntry,
   isThreadsModule,
   isVoidSpawn,
@@ -206,7 +205,6 @@ import {
   PANIC_REGION,
   PANIC_SLICE,
   PANIC_SPAWN_SLOT,
-  PANIC_THREAD_STACK,
   PANIC_CONTRACT,
   PANIC_FAULT,
   PANIC_WINDOW,
@@ -2291,9 +2289,8 @@ class FactCollector {
    * method's index, proven by the guard or loop test around the call
    * (`PANIC_INDEX`, #2206). A window contract's check is one more
    * (`PANIC_WINDOW`, #2296), a fault contract's (`PANIC_FAULT`), and a
-   * caller contract's leading tests (`PANIC_CONTRACT`). Two calls are sites
-   * no caller proves: a sized scope's (`PANIC_THREAD_STACK`) and a seeded
-   * `hashKey` instance's (`PANIC_MAP_SEED`).
+   * caller contract's leading tests (`PANIC_CONTRACT`). One call is a site
+   * no caller proves: a seeded `hashKey` instance's (`PANIC_MAP_SEED`).
    */
   noteCall(node: Node, callee: FunctionSig): void {
     const proven = this.unit.program.nodeProvenIndex[node.id]
@@ -2310,11 +2307,6 @@ class FactCollector {
     }
     if (isAtomicArrayMethod(callee)) {
       this.noteSite(node, PANIC_INDEX, proven, "")
-    }
-    // A sized scope's join exits when a thread cannot have its stack
-    // (`nish_stack_fail`); the call that sizes the scope is the site.
-    if (isSizedScope(callee)) {
-      this.noteSite(node, PANIC_THREAD_STACK, false, "")
     }
     // A key the process's secret hashes is seeded before `main`, which exits
     // when the entropy source fails (`seedHashKey`).

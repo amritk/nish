@@ -5485,11 +5485,35 @@ export const main = (): i32 => {
   default. It is a scope in every other rule. Its tasks all run on new
   threads, a thread each, none on the thread that opened it; each thread's
   stack is `bytes` rounded up to the page, with a guard page below it, so a task that still overflows faults rather than
-  writing past it. If one cannot be started the program ends with exit 1 and
-  `nish: cannot start a thread for scopeWithStack: out of threads or of memory for its stack`
-  when the system is out of either, or
-  `nish: cannot start a thread with the stack scopeWithStack asked for` when
-  it refuses the size. The
+  writing past it. **A `scopeWithStack` scope is joined by `s.join()`, which
+  answers `Result<void, i32>`**: `Ok()` when every task ran, and `Err` with the
+  positive errno the system gave (`EAGAIN` when it is out of threads or of
+  memory for a stack, `EINVAL` when it refuses the size) when a thread could
+  not be started. The start is all or nothing: the threads already made wait
+  at a gate, and on a failure they are joined without running, so no task
+  runs, no answer is stored, and a channel the scope seals is closed with no
+  sender having sent. Every target answers `Ok()` where it starts no thread,
+  Node included, whose tasks ran at their `spawn`
+  (`tests/link/thread_stack_deep`, run by `tests/run.js` under a 128 MiB
+  `ulimit -v`, prints the errno and exits 0). The join is the scope's only
+  one, so the checker holds it to three rules. A `scopeWithStack` scope
+  nothing joins is refused,
+  `` `s` is a `scopeWithStack` scope, and nothing joins it: its join can fail to start a thread, and only `s.join()` hands that failure back, so join it in its block after its last `spawn`, `const joined = s.join()`, and test what it answers ``
+  (NL2852, `tests/link/thread_stack_unjoined`). The join is one statement of
+  the scope's own block, run once, an expression statement, a `const` or
+  `let` initialiser or an `if` condition, perhaps with a method of its
+  `Result` called on it (`if (s.join().isErr())`), and the scope is not named
+  after it,
+  `` `s.join()` must be a statement of the block that declares `s`, run once, with `s` unused after it (an expression statement, a `const` or `let` initialiser, or an `if` condition, perhaps with a method of its `Result` called on it): the join is where the scope's tasks start, and a join that might not run, or run twice, would leave tasks only the block's end could start, where a failure has no one to answer ``
+  (NL2853, `tests/link/thread_scope_join_place`); a `return` is not one,
+  because a `return`'s scopes join before its value is computed. Nothing
+  between the declaration and the join leaves the block (a `return`, a
+  `throw`, an `orReturn`, or a `break` or `continue` that leaves it),
+  `` This leaves the block before `s.join()`: `s` is joined only by its `join()`, so an exit before that statement would leave its tasks never run; leave after the join, and test what it answers ``
+  (NL2854, `tests/link/thread_scope_exit_before_join`). Every exit after the
+  join then has nothing left to join, and the compiler emits none. A
+  `scope()` may be joined by `join()` too, under the same rules; its join
+  starts no thread of its own and always answers `Ok()`. The
   smallest size is 131072 (128 KiB, the largest `PTHREAD_STACK_MIN` among the
   targets): a number written at the call below it is refused,
   `` `scopeWithStack(4096)` asks for a stack below the minimum of 131072 bytes: no target can start a thread on less, and a task that ran on it would overflow before it did any work; ask for at least 131072, `scopeWithStack(131072)` ``
@@ -5666,7 +5690,7 @@ export const main = (): i32 => {
   ordinary identifier, as in TypeScript (`tests/parser/using.ts`).
 - **A scope never leaves its block.** It is only ever the receiver of a `spawn`
   statement; passed, stored, returned or copied it is
-  `` A `ThreadScope` can only be the receiver of a `spawn` statement: passed, stored, returned or copied, it could be given a task after its block has joined it ``
+  `` A `ThreadScope` can only be the receiver of a `spawn` statement or of its `join()`: passed, stored, returned or copied, it could be given a task after its block has joined it ``
   (`tests/cases/reject_thread_scope_escapes`). That, and the join at every exit,
   is the whole proof that every task is joined: there is no handle to forget.
 - **`[Symbol.dispose]` is `nish/threads`'s alone.** `ThreadScope` and
@@ -17362,7 +17386,7 @@ checker disagree):
 | `array-length` | no | a length check that can fail |
 | `panic` | no | the author's own `panic` call |
 | `expect` | no | `expect` on an `Err` |
-| `thread-stack` | no | the runtime exits when the system cannot give a task's thread its stack |
+| `thread-stack` | no | none is reported since #2592: a `scopeWithStack` scope's `s.join()` answers a thread that cannot start as an `Err`; the name stays so older reports keep their meaning |
 | `async-poller` | no | the runtime exits when it cannot create the system's poller |
 | `async-wait` | no | the runtime exits when the poller's wait fails |
 | `map-seed` | yes | it fails closed at startup, before any of the program's code runs, so no caller has an error to answer |
@@ -17547,16 +17571,10 @@ There is no `io-exit` kind any more: `readFileSync`, `writeFileSync` and
 `appendFileSync` answer a `Result` carrying the errno, as
 `crypto.getRandomValues` does, so none of them is a site
 (`tests/cases/panics_io_exit`, `tests/link/deny_panics_entropy`).
-
-**`thread-stack`**: a `scopeWithStack(bytes)` call from `nish/threads`, whose
-scope's join exits inside the runtime when the system cannot give a task's
-thread the stack it asks for. `scope()` asks for none and is not a site. The
-site is the call's on every target, `wasm32` included, where the size has no
-effect and the exit cannot happen
-
-- *What proves it away:* nothing yet; a later release has the thread start
-  answer a `Result` (`tests/link/panics_thread_stack`,
-  `tests/link/deny_panics_thread_stack`)
+Nor is there a `thread-stack` site: a `scopeWithStack` scope's thread start
+answers through `s.join()` (#2592), so the call that makes the scope is no
+site, and `--deny-panics` takes it (`tests/link/panics_thread_stack`,
+`tests/link/deny_panics_thread_stack`).
 
 **`async-poller`**: `readable`, `writable`, `readableWithin` and
 `writableWithin` from `nish:async`, which register their descriptor with the

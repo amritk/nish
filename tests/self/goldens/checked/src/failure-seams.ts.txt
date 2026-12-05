@@ -42,7 +42,7 @@ function fieldOf(emitter: Emitter, info: StructInfo, name: string): FieldInfo ->
   sharedWrite: via nish_exit
   escaping: name
   calls: StructInfo.field internalErrorFor nish_arena_mark nish_arena_release nish_exit nish_str_concat
-  pointer emitter: size=432 writesThrough=false captured=false
+  pointer emitter: size=448 writesThrough=false captured=false
   pointer info: size=184 writesThrough=false captured=false passedTo=StructInfo.field#0
   stackSites=0 stackLocals=0
   local +0:9 field: FieldInfo | null (const)
@@ -59,7 +59,7 @@ function codeTypeConstant(emitter: Emitter, code: i32): string -> @codeTypeConst
   sharedWrite: via addressedString
   escaping: code
   calls: TypeTable.enumBase TypeTable.isEnum TypeTable.nameOf addressedString nish_str_concat
-  pointer emitter: size=432 writesThrough=false captured=false passedTo=addressedString#0
+  pointer emitter: size=448 writesThrough=false captured=false passedTo=addressedString#0
   stackSites=0 stackLocals=0
   local +0:9 isEnum: boolean (const)
   callee +0:18 TypeTable.isEnum -> @TypeTable.isEnum
@@ -71,7 +71,7 @@ function tagTextOf(emitter: Emitter, info: StructInfo): string -> @tagTextOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via fieldOf
   calls: errorTagName fieldOf internalErrorFor nish_arena_mark nish_arena_release nish_exit nish_str_concat nish_str_eq
-  pointer emitter: size=432 writesThrough=false captured=false passedTo=fieldOf#0
+  pointer emitter: size=448 writesThrough=false captured=false passedTo=fieldOf#0
   pointer info: size=184 writesThrough=false captured=false passedTo=errorTagName#0 fieldOf#1
   stackSites=0 stackLocals=0
   callee +0:7 errorTagName -> @errorTagName
@@ -83,7 +83,7 @@ function tagIs(emitter: Emitter, view: StructInfo, link: string, info: StructInf
   sharedWrite: via loadField
   escaping: link
   calls: IRFunction.emitValue errorTagConstant errorTagName fieldOf loadField nish_str_concat tagTextOf
-  pointer emitter: size=432 writesThrough=true captured=false passedTo=loadField#0 fieldOf#0 errorTagConstant#0 tagTextOf#0
+  pointer emitter: size=448 writesThrough=true captured=false passedTo=loadField#0 fieldOf#0 errorTagConstant#0 tagTextOf#0
   pointer view: size=184 writesThrough=true captured=true passedTo=loadField#1 fieldOf#1
   pointer info: size=184 writesThrough=false captured=false passedTo=errorTagName#0 tagTextOf#1
   stackSites=0 stackLocals=0
@@ -99,7 +99,7 @@ function castWhen(emitter: Emitter, view: StructInfo, link: string, info: Struct
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitValue
   calls: IRFunction.emitValue nish_str_concat
-  pointer emitter: size=432 writesThrough=false captured=false
+  pointer emitter: size=448 writesThrough=false captured=false
   pointer view: size=184 writesThrough=false captured=false
   pointer info: size=184 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -110,7 +110,7 @@ function emitFailureSeam(emitter: Emitter, seam: i32, sig: FunctionSig, values: 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitEnumStringOf
   calls: IRModule.addTypeDecl TypeTable.isEnum TypeTable.stripNull castFailure castWhen codeTypeConstant emitEnumStringOf errorTagName nish_panic_index nish_str_eq structBodyLine structInfoOf tagIs typeArgOf
-  pointer emitter: size=432 writesThrough=true captured=false passedTo=emitEnumStringOf#0 codeTypeConstant#0 structInfoOf#0 structInfoOf#0 structBodyLine#0 castWhen#0 tagIs#0 structInfoOf#0 tagIs#0 castWhen#0 castFailure#0 codeTypeConstant#0
+  pointer emitter: size=448 writesThrough=true captured=false passedTo=emitEnumStringOf#0 codeTypeConstant#0 structInfoOf#0 structInfoOf#0 structBodyLine#0 castWhen#0 tagIs#0 structInfoOf#0 tagIs#0 castWhen#0 castFailure#0 codeTypeConstant#0
   pointer sig: size=336 writesThrough=false captured=false passedTo=typeArgOf#0 typeArgOf#0 typeArgOf#0
   pointer values: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -143,7 +143,7 @@ function castFailure(emitter: Emitter, view: StructInfo, link: string, info: Str
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.newBlock
   calls: IRFunction.currentBlock IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock fieldOf loadField nish_str_concat
-  pointer emitter: size=432 writesThrough=true captured=false passedTo=loadField#0 fieldOf#0
+  pointer emitter: size=448 writesThrough=true captured=false passedTo=loadField#0 fieldOf#0
   pointer view: size=184 writesThrough=false captured=false
   pointer info: size=184 writesThrough=true captured=true passedTo=loadField#1 fieldOf#1
   stackSites=0 stackLocals=0

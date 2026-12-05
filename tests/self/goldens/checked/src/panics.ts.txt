@@ -57,7 +57,7 @@ const PANIC_FAULT: i32 = 20 [exported]
 const PANIC_CONTRACT: i32 = 21 [exported]
 const PANIC_MISUSE: i32 = 22
 const PANIC_MISUSE_DENIED: i32 = 23
-const PANIC_THREAD_STACK: i32 = 24 [exported]
+const PANIC_THREAD_STACK: i32 = 24
 const PANIC_ASYNC_POLLER: i32 = 25
 const PANIC_ASYNC_WAIT: i32 = 26
 const PANIC_MAP_SEED: i32 = 27 [exported]
@@ -784,12 +784,12 @@ function siteAdvice(program: CheckedProgram, table: TypeTable, site: PanicSite):
   callee +16:14 divideAdvice -> @divideAdvice
   callee +18:14 rangeAdvice -> @rangeAdvice
   callee +20:14 arrayLengthAdvice -> @arrayLengthAdvice
-  callee +56:14 overflowAdvice -> @overflowAdvice
-  local +64:13 reader: string (const)
-  callee +64:22 calledName -> @calledName
-  callee +80:14 spawnSlotAdvice -> @spawnSlotAdvice
-  callee +82:14 windowAdvice -> @windowAdvice
-  callee +84:14 faultAdvice -> @faultAdvice
+  callee +50:14 overflowAdvice -> @overflowAdvice
+  local +58:13 reader: string (const)
+  callee +58:22 calledName -> @calledName
+  callee +74:14 spawnSlotAdvice -> @spawnSlotAdvice
+  callee +76:14 windowAdvice -> @windowAdvice
+  callee +78:14 faultAdvice -> @faultAdvice
 function arrayLengthAdvice(program: CheckedProgram, table: TypeTable, node: Node): string -> @arrayLengthAdvice
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.baseOf TypeTable.typeName nish_panic_index nish_str_concat unwrapBoundsParens

@@ -29,6 +29,10 @@
  *       {
  *         using s = scopeWithStack(64 * 1024 * 1024); // each task's thread has a 64 MiB stack
  *         s.spawn(sumOf, src, out, 0);
+ *         const joined = s.join(); // Err(errno) when its thread cannot start
+ *         if (joined.isErr()) {
+ *           return -1;
+ *         }
  *       }
  *       return total;
  *     };
@@ -393,6 +397,24 @@ export class ThreadScope {
   }
 
   /**
+   * Run every task spawned on the scope and store their answers, now, and say
+   * whether their threads could be started. A `scopeWithStack` scope must call
+   * it, once, as a statement of the block that declares the scope, after its
+   * last `spawn` and before any `return`, `break` or `continue` that leaves the
+   * block (NL2852); a `scope()` scope may call it under the same rule, and
+   * otherwise joins when its block ends. Under Node every task has already run
+   * at its `spawn`, so this answers `Ok()`.
+   *
+   * @returns `Ok()` once every task has run and its answer is stored, or
+   *   `Err(errno)` when a sized scope's thread could not be started (`EAGAIN`,
+   *   11 on Linux, when the system is out of threads or of memory for the
+   *   stack): then no task ran and no answer was stored.
+   */
+  join(): Result<void, i32> {
+    return Ok()
+  }
+
+  /**
    * What `using` calls when the block ends. Natively the compiler emits the
    * join itself at every exit of the block, and under Node every task has
    * already run by the time this is reached, so there is nothing left to do.
@@ -423,13 +445,15 @@ const MIN_STACK: i32 = 131072
  * `bytes` bytes, for a `using` declaration: `using s = scopeWithStack(n)`.
  * The tasks run on new threads, never on the one that joins. The runtime
  * rounds `bytes` up to the page size and adds a guard page below it, so a task
- * that overflows it faults instead of writing past it. Under Node, and on a
- * target without threads, the size is checked and has no other effect.
+ * that overflows it faults instead of writing past it. Starting a thread with
+ * that stack can fail, so the scope's block must join it itself, with
+ * `s.join()`, which answers the failure as `Err` (NL2852). Under Node, and on
+ * a target without threads, the size is checked and has no other effect.
  *
  * @param bytes the least stack each task's thread gets, in bytes. Below
  *   131,072 (128 KiB) is a compile error when it is a constant (NL2584) and
  *   stops the program when it is computed.
- * @returns a new scope of its own, joined when the block ends.
+ * @returns a new scope of its own, joined by its `join()`.
  */
 export const scopeWithStack = (bytes: i32): ThreadScope => {
   if (bytes < MIN_STACK) {

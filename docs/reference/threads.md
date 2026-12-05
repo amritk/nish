@@ -56,6 +56,10 @@ export const main = (): i32 => {
   {
     using s = scopeWithStack(64 * 1024 * 1024); // each task's thread has a 64 MiB stack
     s.spawn(sumOf, src, out, 0);
+    const joined = s.join(); // Err(errno) when its thread cannot start
+    if (joined.isErr()) {
+      return -1;
+    }
   }
   return total;
 };
@@ -448,8 +452,10 @@ A new scope whose tasks each run on a thread with a stack of at least
 `bytes` bytes, for a `using` declaration: `using s = scopeWithStack(n)`.
 The tasks run on new threads, never on the one that joins. The runtime
 rounds `bytes` up to the page size and adds a guard page below it, so a task
-that overflows it faults instead of writing past it. Under Node, and on a
-target without threads, the size is checked and has no other effect.
+that overflows it faults instead of writing past it. Starting a thread with
+that stack can fail, so the scope's block must join it itself, with
+`s.join()`, which answers the failure as `Err` (NL2852). Under Node, and on
+a target without threads, the size is checked and has no other effect.
 
 ```ts
 const scopeWithStack: (bytes: i32) => ThreadScope
@@ -465,7 +471,7 @@ the least stack each task's thread gets, in bytes. Below
 
 <scalar-field name="returns" type="ThreadScope">
 
-a new scope of its own, joined when the block ends.
+a new scope of its own, joined by its `join()`.
 
 </scalar-field>
 
@@ -710,6 +716,7 @@ class ThreadScope
 | --- | --- |
 | `new ThreadScope()` |  |
 | `[Symbol.dispose](): void` | What `using` calls when the block ends. Natively the compiler emits the join itself at every exit of the block, and under Node every task has already run by the time this is reached, so there is nothing left to do. |
+| `join(): Result<void, i32>` | Run every task spawned on the scope and store their answers, now, and say whether their threads could be started. A `scopeWithStack` scope must call it, once, as a statement of the block that declares the scope, after its last `spawn` and before any `return`, `break` or `continue` that leaves the block (NL2852); a `scope()` scope may call it under the same rule, and otherwise joins when its block ends. Under Node every task has already run at its `spawn`, so this answers `Ok()`. |
 | `spawn<A, R>(entry: (arg: A) => R, arg: A, dst: R[], at: i32): void` | Run `entry(arg)` on a thread of its own and store its answer in `dst[at]` when the scope closes. `at` is checked here, before the task is taken, and again when its answer is stored. |
 | `spawnThunk<R>(entry: () => R): void` | `s.spawn(() => work(xs))` as the compiler reads it: run the arrow, whose captured `const` locals are its arguments, on a thread of its own when the scope closes, and store nothing. Only the compiler names this method, and a program that names it is refused as `spawnWith`'s is (NL2389). |
 | `spawnWith<A, R>(entry: (arg: A) => R, arg: A): void` | `s.spawn(entry, arg)` as the compiler reads it: run `entry(arg)` on a thread of its own when the scope closes, and store nothing. `entry` answers `void`. Only the compiler names this method (see `slotWritten`): a scope is only ever the receiver of a `spawn` statement, so `s.spawnWith(...)` written in a program is refused by that rule (NL2389), as passing the scope would be. |
