@@ -161,7 +161,7 @@ window.__done = (async () => {
  * The stand-in also takes the listener and focus calls `startGfx` makes, and
  * the page has no `ResizeObserver`, which observes only a real element.
  */
-const gfxPageOf = (frames, after, frameMs, workers) => `<!doctype html>
+const gfxPageOf = (frames, after, frameMs, workers, smash) => `<!doctype html>
 <meta charset="utf-8">
 <script type="module">
 import { startGfx } from "/runtime/page-gfx.mjs";
@@ -185,14 +185,21 @@ window.__done = (async () => {
   while (game.stats.frames < ${frames} && game.running && performance.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
+  if (${smash}) {
+    const words = new Uint32Array(game.module.memory.buffer);
+    for (const stack of game.threads.stacks) words[stack >>> 2] = 0;
+    const until = performance.now() + 20000;
+    while (game.running && performance.now() < until) await new Promise((resolve) => setTimeout(resolve, 10));
+  }
   const stats = { ...game.stats };
   const running = game.running;
-  const read = frame.texture === null ? { width: 0, height: 0, pixels: [] } : await readFrame(frame);
+  const read = ${smash} || frame.texture === null ? { width: 0, height: 0, pixels: [] } : await readFrame(frame);
   const after = ${JSON.stringify(after)};
   const answered = after === null ? null : String(game.module[after]());
   const pieces = game.module.threads === undefined ? null : Array.from({ length: game.threads.count - 1 }, (_, i) => game.module.threads.pieces(i));
+  const memory = game.module.memory.buffer.byteLength;
   game.stop();
-  return { adapter: true, running, stats, settings: game.settings, format: frame.format, ...read, answered, errors, failures, threads: game.threads, pieces };
+  return { adapter: true, running, stats, settings: game.settings, format: frame.format, ...read, answered, errors, failures, threads: game.threads, pieces, memory };
 })().catch((error) => ({ error: String((error && error.stack) || error) }));
 </script>
 `
@@ -436,7 +443,10 @@ export const inChromium = async ({
  * before the page stops waiting for the next. `workers` is passed to
  * `startGfx`, and `isolated` serves the page cross-origin isolated; `threads`
  * is the game's, and `pieces` how many pieces each worker ran, for a module
- * linked `--threads` (else null).
+ * linked `--threads` (else null). `smash`, once the frames are drawn, zeroes
+ * the canary word at the low end of each worker's stack (`threads.stacks`)
+ * and waits up to 20 s for the game to stop, as a piece that overflowed its
+ * stack would leave it.
  */
 export const readCanvas = async ({
   dir,
@@ -448,10 +458,11 @@ export const readCanvas = async ({
   frameMs = 50,
   workers = null,
   isolated = false,
+  smash = false,
   timeoutMs = 60000 + frames * frameMs,
   chromium = findChromium(),
 }) => {
-  const html = page === "gfx" ? gfxPageOf(frames, after, frameMs, workers) : pageOf(entry, side, after)
+  const html = page === "gfx" ? gfxPageOf(frames, after, frameMs, workers, smash) : pageOf(entry, side, after)
   const answer = await inChromium({
     route: appRoute(dir, html),
     isolated,

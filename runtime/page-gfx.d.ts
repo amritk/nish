@@ -401,6 +401,12 @@ export interface GfxThreads {
    * worker's stack".
    */
   readonly reason: string;
+  /**
+   * The address in the module's memory of the low end of each worker's
+   * stack, where the runtime keeps the canary word it checks after every
+   * piece: empty with no workers.
+   */
+  readonly stacks: readonly number[];
 }
 
 /** A game `startGfx` started. */

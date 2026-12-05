@@ -282,6 +282,146 @@ for (const { name, threads } of DEMOS) {
       drawn(singlePixels).ok,
     JSON.stringify({ ...single, pixels: singlePixels.length })
   )
+  // A worker's stack has no guard page: nish_worker_run reads a canary word
+  // at its low end after every piece (docs/security/gfx.md, GFX-23). Writing
+  // over each worker's word stands in for a piece that overflowed through it,
+  // and the next piece a worker runs must stop the game with the panic; the
+  // first run above, whose words stand, is its twin.
+  const smashed = await readCanvas({ dir, page: "gfx", frames: 5, frameMs: 400, chromium, isolated: true, workers: WORKERS, smash: true })
+  check(
+    `gfx-demos: ${name}.wasm stops with "a worker's piece overflowed its stack" once a worker's stack canary is overwritten`,
+    smashed.error === undefined &&
+      smashed.threads?.stacks?.length === WORKERS &&
+      smashed.running === false &&
+      (smashed.failures ?? []).some((f) => f.includes("a worker's piece overflowed its stack")),
+    JSON.stringify({ error: smashed.error, running: smashed.running, threads: smashed.threads, failures: smashed.failures })
+  )
+}
+
+// A worker's stack is the link's main stack: the page sizes each worker's
+// block from WORKER_STACK, and a program the link fits in its 64 KiB fits on a
+// worker. The two numbers are written in two files; this keeps them one.
+{
+  const page = fs.readFileSync(path.join(root, "runtime", "page-gfx.mjs"), "utf8")
+  const build = fs.readFileSync(path.join(root, "scripts", "build.sh"), "utf8")
+  const worker = /^const WORKER_STACK = (\d+);$/m.exec(page)?.[1]
+  const link = /-Wl,-z,stack-size=(\d+)/.exec(build)?.[1]
+  check(
+    "gfx-demos: page-gfx.mjs's WORKER_STACK is the wasm link's -z stack-size",
+    worker !== undefined && worker === link,
+    JSON.stringify({ worker, link })
+  )
+}
+
+// A lock's contended path and a channel are left out of the wasm threads
+// runtime: both would wait, and the page's main thread may not. A program that
+// uses either fails at the threaded wasm-host link, which names the symbol,
+// rather than linking a wait that blocks the page.
+{
+  const programs = {
+    mutex: {
+      source: `import { Mutex, scope } from "nish/threads"
+class Counter { n: i32 = 0 }
+const LAST = new Int32Array(1)
+const bump = (total: Mutex<Counter>): i32 => {
+  using g = total.lock()
+  g.value.n = g.value.n + 1
+  return 0
+}
+/** Counts two workers' bumps. @returns the count */
+export const count = (): i32 => {
+  const done: i32[] = [0, 0]
+  const total = new Mutex<Counter>(new Counter())
+  {
+    using s = scope()
+    s.spawn(bump, total, done, 0)
+    s.spawn(bump, total, done, 1)
+  }
+  using g = total.lock()
+  LAST[0] = g.value.n
+  return LAST[0]
+}
+`,
+      symbols: ["nish_mutex_wait"],
+    },
+    channel: {
+      source: `import { Channel, scope } from "nish/threads"
+
+const LAST = new Int32Array(1)
+
+const produce = (ch: Channel<i32>): i32 => {
+  for (let i: i32 = 1; i <= 10; i++) {
+    ch.send(i)
+  }
+  return 0
+}
+
+const consume = (ch: Channel<i32>): i32 => {
+  let sum: i32 = 0
+  for (const x of ch) {
+    sum = sum + x
+  }
+  return sum
+}
+
+/**
+ * Sums 1 to \`n\` through a channel.
+ *
+ * @param n the last value sent
+ * @returns the sum
+ */
+export const total = (n: i32): i32 => {
+  const sent: i32[] = [0]
+  const sums: i32[] = [0]
+  const ch = new Channel<i32>()
+  {
+    using s = scope()
+    s.spawn(produce, ch, sent, 0)
+    s.spawn(consume, ch, sums, 0)
+  }
+  LAST[0] = sums[0] + n
+  return LAST[0]
+}
+`,
+      symbols: ["nish_channel_send"],
+    },
+  }
+  for (const [name, { source, symbols }] of Object.entries(programs)) {
+    const dir = path.join(scratch, `left-out-${name}`)
+    fs.mkdirSync(path.join(dir, "ll"), { recursive: true })
+    fs.writeFileSync(path.join(dir, "main.ts"), source)
+    const compiled = spawnSync(
+      nish,
+      ["main.ts", "--target", "wasm32", "--threads", "--allow-panics", "-o", "ll/"],
+      { cwd: dir, encoding: "utf8" }
+    )
+    const ll = compiled.status === 0 ? fs.readdirSync(path.join(dir, "ll")).filter((f) => f.endsWith(".ll")) : []
+    const linked =
+      ll.length === 0
+        ? undefined
+        : spawnSync(
+            "bash",
+            [
+              path.join(root, "scripts", "build.sh"),
+              ...ll.map((f) => path.join("ll", f)),
+              path.join(root, "runtime", "runtime-wasm.c"),
+              "-o",
+              "main.wasm",
+              "--profile",
+              "wasm-host",
+              "--threads",
+            ],
+            { cwd: dir, encoding: "utf8" }
+          )
+    check(
+      `gfx-demos: a ${name} program's threaded wasm-host link fails, naming ${symbols.join(", ")}`,
+      linked !== undefined &&
+        linked.status !== 0 &&
+        symbols.every((s) => linked.stderr.includes(`undefined symbol: ${s}`)) &&
+        !fs.existsSync(path.join(dir, "main.wasm")),
+      linked === undefined ? shown(compiled) : shown(linked)
+    )
+  }
 }
 
 // ---- the page ---------------------------------------------------------------
@@ -495,8 +635,43 @@ check(
     answered[0][0] === "https://example.test/demos/index.html" &&
     answered[0][1]["cross-origin-opener-policy"] === "same-origin" &&
     answered[0][1]["cross-origin-embedder-policy"] === "require-corp" &&
+    answered[0][1]["cross-origin-resource-policy"] === "same-origin" &&
     answered[0][1]["content-type"] === "text/html",
   JSON.stringify(answered)
+)
+
+// gallery.mjs's isolate(), run twice in a context that stands in for a page
+// the worker controls and that is still not isolated (a browser without the
+// headers' support): the session's guard lets it reload once, never in a loop.
+const reloads = async () => {
+  const source = fs.readFileSync(path.join(out, "gallery.mjs"), "utf8")
+  const found = /^const isolate = async \(\) => \{\n[\s\S]*?\n\}\n/m.exec(source)
+  if (found === null) {
+    return { error: "no isolate in gallery.mjs" }
+  }
+  const stored = new Map()
+  const done = { reloads: 0, registered: [] }
+  const page = () =>
+    vm.createContext({
+      crossOriginIsolated: false,
+      isSecureContext: true,
+      navigator: { serviceWorker: { register: async (url) => done.registered.push(url), ready: Promise.resolve() } },
+      sessionStorage: {
+        getItem: (k) => (stored.has(k) ? stored.get(k) : null),
+        setItem: (k, v) => stored.set(k, String(v)),
+      },
+      location: { reload: () => (done.reloads += 1) },
+    })
+  for (let load = 0; load < 3; load++) {
+    await vm.runInContext(`let game = null; ${found[0]}; isolate()`, page())
+  }
+  return done
+}
+const reloaded = await reloads()
+check(
+  "gfx-demos: gallery.mjs registers coi-sw.js on every load of a page that stays unisolated and reloads it only once",
+  reloaded.reloads === 1 && reloaded.registered.length === 3 && reloaded.registered.every((u) => u === "coi-sw.js"),
+  JSON.stringify(reloaded)
 )
 
 fs.rmSync(scratch, { recursive: true, force: true })

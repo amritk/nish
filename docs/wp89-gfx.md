@@ -1848,7 +1848,8 @@ A new configuration, `NISH_PAR_WASM` (`NISH_WASM_THREADS`), beside
   on the calling thread, the sequential configuration's answer.
 - **Scope spawn and join** run their tasks through the same queue, the join
   running them on the calling thread as it can. **`nish_mutex_wait`** and
-  the channels spin rather than wait, since the main thread may not.
+  the channels are not in this configuration: a program that uses either
+  fails at the page's link, which names the symbol ("Left out", below).
 - **Memory.** Under `NISH_WASM_THREADS`, `runtime-wasm.c` replaces the one
   bump chunk past `__heap_base` with `runtime.c`'s chunk list, each chunk
   from a locked size-class heap (`nish_wasm_malloc`, `_calloc`, `_free`,
@@ -1889,21 +1890,26 @@ through:
    (`NISH_PAR_MAX`); `options.workers` or the page's `?workers=N` overrides
    the count, for the checks and the measurement.
 3. For each worker the main thread asks the runtime for a block
-   (`nish_thread_block`: a 1 MiB stack, the main thread's
-   `-z stack-size`, plus `__tls_size` aligned to `__tls_align`) from the
-   locked heap, and stops asking when one cannot be had.
+   (`nish_thread_block`: a 64 KiB stack, `WORKER_STACK`, the same as the
+   wasm link's `-z stack-size`, plus `__tls_size` aligned to `__tls_align`)
+   from the locked heap, and stops asking when one cannot be had.
 4. The worker, a script from a `Blob` URL, instantiates the module with
    `env.memory` and every other import a function that throws, sets its own
    `__stack_pointer` global to the top of its stack (an instance's globals
    are its own), calls `__wasm_init_tls` with its TLS, and calls
-   `nish_worker_run(index)`, which registers it and does not return: it
-   waits on the queue and runs pieces. An index outside 0 to 63 returns at
-   once.
+   `nish_worker_run(index, stack)`, which registers it and does not return:
+   it waits on the queue and runs pieces. An index outside 0 to 63 returns
+   at once. `nish_worker_run` writes a canary word (`0x6e697368`) at the low
+   end of the stack and reads it after every piece; a piece that overwrote
+   it panics "a worker's piece overflowed its stack", raised on the main
+   thread like any worker's panic. A wasm stack has no guard page, so the
+   canary is the only check (GFX-23).
 5. The pool starts before the game's first frame; until a worker
    registers, the count it adds is not there, so a range splits across
    fewer threads, never onto a worker that has not set up its stack. The
    pool is terminated when the game stops. `game.threads` is
-   `{count, reason}`: the threads the game runs on, and why only one.
+   `{count, reason, stacks}`: the threads the game runs on, why only one,
+   and each worker's stack block, where its canary is.
 
 ### Cross-origin isolation and the fallback
 
@@ -1921,10 +1927,21 @@ The gallery is served from `docs/site/` by a host this repository sets no
 headers on, so the gallery isolates itself with a service worker,
 `docs/site/demos/coi-sw.js`: it re-serves each same-origin response with
 COOP, COEP and CORP, and leaves a cross-origin one alone; the gallery
-registers it and reloads once when the page is not yet isolated. A host
-that sends the headers itself needs no shim. A browser without service
-workers, or one that blocks them, or an insecure origin, gets the
-one-thread fallback.
+registers it in `isolate()` (`docs/site/demos/gallery.mjs`, the shim's
+scope is `/demos/`) and reloads once a session when the page is not yet
+isolated, behind a `sessionStorage` flag, so a browser that takes the
+worker and still does not isolate the page runs on one thread rather than
+reloading forever. A host that sends COOP and COEP itself replaces the
+shim: the page is isolated on its first load and `isolate()` does nothing.
+A browser without service workers, or one that blocks them, or an insecure
+origin, gets the one-thread fallback.
+
+`require-corp` blocks a cross-origin subresource that does not opt in. The
+gallery loads none: its pages, scripts, modules, `.wasm` files and styles
+are all served from `/demos/`, and its one cross-origin reference is the
+`https://nishlang.com/` link in `index.html`, a navigation, which COEP
+does not govern. A cross-origin font, image or script added later would
+fail to load on the isolated page; `coi-sw.js` adds no CORP to it.
 
 ### The demos and the checks
 
@@ -1940,11 +1957,53 @@ for each threaded demo:
 - served with no headers, it runs on one thread, says why, and draws;
 - the gallery's swarm card on `?workers=2` says it ran on 3 threads, and
   `coi-sw.js` answers a same-origin request with the headers that isolate
-  the page and leaves a cross-origin one alone.
+  the page and leaves a cross-origin one alone;
+- a worker whose stack canary is overwritten panics "a worker's piece
+  overflowed its stack" and the game stops (the smash check), and
+  `WORKER_STACK` in `page-gfx.mjs` is the wasm link's `-z stack-size`;
+- `isolate()`, run three times on a page that stays unisolated, registers
+  `coi-sw.js` each time and reloads once;
+- a `Mutex` program and a `Channel` program each fail the threaded
+  wasm-host link, naming `nish_mutex_wait` and `nish_channel_send`.
 
 The frame time is measured on the isolated page with the pool at its
 default size against `?workers=0`, auto-scale on; the method and the
 figures are in the stage's pull request.
+
+### Left out
+
+Recorded open, each with what would close it:
+
+- **Locks and channels.** `nish_mutex_wait` (a `Mutex`'s contended path)
+  and the channels are not compiled into the wasm threads runtime
+  (`#ifndef NISH_PAR_WASM` in `runtime-parallel.c`). Each waits, and the
+  page's main thread may not `wait32`; a spin there would hang the frame
+  while a worker holds the lock. A program that uses either fails at the
+  page's link, naming the symbol, which the gfx-demos check pins. Closing
+  it needs a wait that the main thread turns into a yield to the event
+  loop, which the frame loop does not have.
+- **No guard page.** A worker's stack is 64 KiB of the shared memory with
+  the locked heap below it. The canary catches a piece that wrote over its
+  low word, after the piece; one that skips the word and writes below it
+  corrupts the heap unseen (GFX-23). The main thread's own stack, laid out
+  by wasm-ld, has neither a guard nor a canary.
+- **No SIMD.** No wasm build passes `-msimd128`; the threads build adds
+  atomics only. The swarm's and the terrain's loops are scalar on the
+  page.
+- **The 1 GiB maximum.** The shared memory declares 1 GiB, which the
+  browser reserves up front. A browser that refuses the reservation (iOS
+  Safari has refused large shared memories) throws from
+  `new WebAssembly.Memory`, and the page does not retry with a smaller
+  maximum. The demos' peak is far below it (the stage's pull request
+  records `memory.buffer.byteLength` after a run); a retry at that size,
+  or `--memory`, would close it.
+- **One build.** A threaded demo ships one `.wasm`, built `--threads`; the
+  unisolated page compiles an unshared copy of it, atomics and all, rather
+  than loading a second build without them. Nothing here rules out a
+  second build; it is deferred.
+- **Firefox and Safari.** The isolated path and the fallback are checked in
+  headless Chromium only. Firefox's and Safari's service-worker isolation
+  and their unisolated fallback are unverified.
 
 ## Stages
 

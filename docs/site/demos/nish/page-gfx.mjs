@@ -2157,8 +2157,13 @@ const compileFrom = async (href) => {
 // module (the one flag in its import that says "shared" cleared) and no
 // workers, and runs every piece on its one thread.
 
-/** Each worker's stack, as scripts/build.sh's `-z stack-size` gives the main thread's. */
-const WORKER_STACK = 1 << 20;
+/**
+ * Each worker's stack: the main thread's, scripts/build.sh's `-z stack-size`
+ * (tests/gfx-demos pins the two equal), since a worker runs the same pieces.
+ * It is a block of the shared heap with no guard page below it; the runtime
+ * keeps a canary word at its low end and panics when a piece wrote over it.
+ */
+const WORKER_STACK = 65536;
 /** runtime-parallel.c's NISH_PAR_MAX: the pool's slots. */
 const WORKERS_MAX = 64;
 
@@ -2245,7 +2250,7 @@ onmessage = async ({ data: { module, memory, index, block, stack } }) => {
   e.__wasm_init_tls((block + stack + align - 1) & ~(align - 1));
   postMessage({ up: true });
   try {
-    e.nish_worker_run(index);
+    e.nish_worker_run(index, block);
   } catch {
     e.nish_worker_failed();
   }
@@ -2297,11 +2302,13 @@ const threadsOf = async (compiled, href, options) => {
 /**
  * Starts `count` workers on `module` and `memory`, each with a block the
  * loaded module's `threads.block` gives; resolves once every one runs, with
- * the workers. Stops asking for more when a block cannot be had.
+ * the workers and the low end of each one's stack. Stops asking for more when
+ * a block cannot be had.
  */
 const startWorkers = async (module, memory, threads, count) => {
   const url = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: "text/javascript" }));
   const workers = [];
+  const stacks = [];
   try {
     const ups = [];
     for (let index = 0; index < count; index += 1) {
@@ -2311,6 +2318,7 @@ const startWorkers = async (module, memory, threads, count) => {
       }
       const worker = new Worker(url);
       workers.push(worker);
+      stacks.push(block);
       ups.push(
         new Promise((resolve, reject) => {
           worker.onmessage = ({ data }) => (data.up ? resolve() : reject(new Error(`nish/page/gfx: a worker did not start: ${data.why}`)));
@@ -2328,7 +2336,7 @@ const startWorkers = async (module, memory, threads, count) => {
   } finally {
     URL.revokeObjectURL(url);
   }
-  return workers;
+  return { workers, stacks };
 };
 
 /**
@@ -2383,11 +2391,15 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     }
   }
   // The workers run before start(): a game may run its first pieces there.
-  const workers =
+  const { workers, stacks } =
     threading.workers > 0 && game.threads !== undefined
       ? await startWorkers(threading.module, threading.memory, game.threads, threading.workers)
-      : [];
-  const threads = { count: 1 + workers.length, reason: workers.length > 0 ? "" : threading.reason || "no memory for a worker's stack" };
+      : { workers: [], stacks: [] };
+  const threads = {
+    count: 1 + workers.length,
+    reason: workers.length > 0 ? "" : threading.reason || "no memory for a worker's stack",
+    stacks,
+  };
   const ending = () => {
     for (const worker of workers) {
       worker.terminate();

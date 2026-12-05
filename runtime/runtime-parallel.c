@@ -562,11 +562,23 @@ static void nish_jobs_run(nish_job *lead, nish_job *rest) {
   nish_par_depth--;
 }
 
-/* A worker's whole life: its script calls this once, with its index. It runs
- * at depth 1, as a native worker does, so a region inside a job runs inline.
- * An index past the pool's ceiling returns at once and runs nothing. */
-void nish_worker_run(int32_t index) {
+/* The word `nish_worker_run` writes at the low end of a worker's stack. A
+ * worker's stack is a block of the shared heap with no guard below it, so a
+ * piece that overflows it writes over the heap; the word is a canary, read
+ * after every piece, which turns an overflow that crossed it into a panic
+ * the page reports. One that skips it (a frame larger than the word's
+ * distance from the overflow) is not caught: docs/security/gfx.md, GFX-23. */
+#define NISH_WQ_CANARY 0x6e697368u
+static const char nish_wq_overflow[] = "a worker's piece overflowed its stack";
+
+/* A worker's whole life: its script calls this once, with its index and the
+ * low end of its stack. It runs at depth 1, as a native worker does, so a
+ * region inside a job runs inline. An index past the pool's ceiling returns
+ * at once and runs nothing. */
+void nish_worker_run(int32_t index, uint32_t stack) {
   if (index < 0 || index >= NISH_PAR_MAX) return;
+  volatile uint32_t *canary = (volatile uint32_t *)(uintptr_t)stack;
+  *canary = NISH_WQ_CANARY;
   nish_wasm_worker = 1;
   nish_par_depth = 1;
   nish_pool_thread = 1;
@@ -585,6 +597,7 @@ void nish_worker_run(int32_t index) {
       continue;
     }
     j->run(j);
+    if (*canary != NISH_WQ_CANARY) nish_wasm_die(0, -1, nish_wq_overflow, sizeof nish_wq_overflow - 1, 0, 0);
     nish_reset_arena();
     if (nish_arena.cap > 65536) nish_free_arena();
     nish_job_done(j);
@@ -831,6 +844,12 @@ void nish_scope_join(void *scope) {
   }
 }
 
+/* The wasm threads configuration (NISH_PAR_WASM) defines neither a lock's
+ * contended path nor a channel: a program that uses either fails at the
+ * page's link, which names the symbol (docs/wp89-gfx.md, section 21, "Left
+ * out"). Both would wait, and the page's main thread may not. */
+#ifndef NISH_PAR_WASM
+
 /* ---- A lock's contended path (wp29 P3) ----
  *
  * The compiler takes a free lock inline, so this runs only when the word was
@@ -892,8 +911,6 @@ typedef struct {
 #ifdef NISH_PAR_REAL
   pthread_mutex_t mu;
   pthread_cond_t cv;
-#elif defined(NISH_PAR_WASM)
-  int32_t lock; /* the receiver spins for a value: the page's main thread may not wait */
 #endif
 } nish_channel;
 
@@ -911,8 +928,6 @@ static nish_channel *nish_channel_of(int64_t *state) {
   }
 #ifdef NISH_PAR_REAL
   pthread_mutex_lock(&c->mu);
-#elif defined(NISH_PAR_WASM)
-  nish_wasm_lock(&c->lock);
 #endif
   return c;
 }
@@ -923,8 +938,6 @@ static void nish_channel_done(nish_channel *c) {
 #ifdef NISH_PAR_REAL
   pthread_cond_broadcast(&c->cv);
   pthread_mutex_unlock(&c->mu);
-#elif defined(NISH_PAR_WASM)
-  nish_wasm_unlock(&c->lock);
 #else
   (void)c;
 #endif
@@ -938,16 +951,8 @@ void nish_channel_send(int64_t *state, int64_t value) {
   nish_channel *c = nish_channel_of(state);
   if (c->tail == c->cap) {
     c->cap = c->cap ? c->cap * 2 : 64;
-#ifdef NISH_PAR_WASM
-    int64_t *slots = (int64_t *)malloc((size_t)c->cap * sizeof(int64_t));
-    if (!slots) nish_par_oom();
-    if (c->slots) memcpy(slots, c->slots, (size_t)c->tail * sizeof(int64_t));
-    free(c->slots);
-    c->slots = slots;
-#else
     c->slots = (int64_t *)realloc(c->slots, (size_t)c->cap * sizeof(int64_t));
     if (!c->slots) nish_par_oom();
-#endif
   }
   c->slots[c->tail++] = value;
   nish_channel_done(c);
@@ -965,12 +970,6 @@ int32_t nish_channel_receive(int64_t *state, int64_t *out) {
   nish_channel *c = nish_channel_of(state);
 #ifdef NISH_PAR_REAL
   while (c->head == c->tail && c->pending != 0) pthread_cond_wait(&c->cv, &c->mu);
-#elif defined(NISH_PAR_WASM)
-  while (c->head == c->tail && c->pending != 0) {
-    nish_wasm_unlock(&c->lock);
-    if (__atomic_load_n(&nish_wasm_failed, __ATOMIC_ACQUIRE) && !nish_wasm_worker) nish_wasm_replay();
-    nish_wasm_lock(&c->lock);
-  }
 #endif
   if (c->head != c->tail) {
     *out = c->slots[c->head++];
@@ -989,11 +988,11 @@ int32_t nish_channel_receive(int64_t *state, int64_t *out) {
   pthread_mutex_unlock(&c->mu);
   pthread_mutex_destroy(&c->mu);
   pthread_cond_destroy(&c->cv);
-#elif defined(NISH_PAR_WASM)
-  nish_wasm_unlock(&c->lock);
 #endif
   free(c->slots);
   free(c);
   *state = NISH_CHANNEL_DRAINED;
   return 0;
 }
+
+#endif /* !NISH_PAR_WASM */

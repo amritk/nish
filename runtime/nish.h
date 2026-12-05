@@ -313,6 +313,11 @@ __attribute__((noreturn)) void nish_wasm_oom(void);
 extern _Thread_local int32_t nish_wasm_worker;
 extern int32_t nish_wasm_failed;
 __attribute__((noreturn)) void nish_wasm_replay(void);
+/* A panic of `kind` (0, a message of `len` bytes at `msg`): recorded for the
+   main thread's join on a worker, raised through `nish.panic` on the page's
+   thread. */
+__attribute__((noreturn)) void nish_wasm_die(int32_t kind, int32_t site, const void *msg, uint32_t len, double a,
+                                             double b);
 #endif
 /* Number to string, as `${n}` does: decimal for integers, shortest round-trip (JS Number#toString) for f64. */
 nish_str *nish_str_from_i32(int32_t v);

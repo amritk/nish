@@ -869,11 +869,12 @@ Shared memory needs a page that is cross-origin isolated: served with
 `Cross-Origin-Opener-Policy: same-origin` and
 `Cross-Origin-Embedder-Policy: require-corp`. On any other page the same
 module runs on one thread, correctly, and more slowly. The game's
-`threads` says which, as `{ count, reason }`:
+`threads` says which, as `{ count, reason, stacks }` (`stacks` is where each
+worker's stack starts in the module's memory):
 
 ```js
 const game = await startGfx(canvas, "game.wasm");
-console.log(game.threads); // { count: 8, reason: "" } or { count: 1, reason: "not cross-origin isolated" }
+console.log(game.threads.count, game.threads.reason); // 8 "" or 1 "not cross-origin isolated"
 ```
 
 A host that cannot set those headers can use a service worker that adds
