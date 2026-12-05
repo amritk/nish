@@ -603,9 +603,9 @@ The PR's body carries `Fixes #2702` and `Fixes #2741` beside `Fixes #2583`.
 
 **What it checks.** Inside a branch where `r` is narrowed to its error arm (`isErr()`, `!r.ok`, or the else of `isOk()`), a `return Err(x)` is a compile error (D2) unless the original is *kept*. Kept means exactly one of:
 - `x` is `r.error` itself;
-- `x` is `r.error.wrap(...)` or `r.error.wrapPublic(...)`, with any number of `.withContext(...)` calls after it;
+- `x` is `r.error.wrap(...)` or `r.error.wrapPublic(...)`, with any number of `.withContext(...)` or `.withTime()` calls after it;
 - `x` is `Failure.from(r.error, …)`;
-- `x` is `new Error(message, { cause: r.error })`, or `new Error(r.error)` for a string or enum error;
+- `x` is `new Error(message, { cause: r.error })`, or `new Error(r.error)` for a string error (a message must be a string, so an enum error is kept through `{ cause: r.error }`);
 - `x` is a `new C(...)` for a class `C` that implements `Error`, whose argument for the parameter the constructor assigns to `this.cause` is `r.error`.
 
 Writing `return r.context(...)` in place of the branch is the shortest kept form. Reading `r.error` anywhere else, such as in a template literal, `.length` or `startsWith`, does not count. So the flattening at bcrypt.ts:2005 is caught.

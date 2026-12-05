@@ -378,7 +378,7 @@ export const resultContextEnum = <T, E, C>(
   location: string
 ): Result<T, Failure<C>> => {
   if (r.ok) {
-    // @ts-expect-error On its Ok arm `r` is the answer: Nish hands it through unbuilt, so an Ok allocates nothing (#2702).
+    // @ts-expect-error On its Ok arm `r` is the answer: Nish builds the one boxed Ok its new error type needs, since a packed `r` cannot be retyped (#2702).
     return r
   }
   return Err(new Failure<C>(code, message, textError(String(r.error)), shown, location, [], false, 0))
@@ -451,7 +451,7 @@ export const resultContextEnumVoid = <E, C>(
   location: string
 ): Result<void, Failure<C>> => {
   if (r.ok) {
-    // @ts-expect-error On its Ok arm `r` is the answer: Nish hands it through unbuilt, so an Ok allocates nothing (#2702).
+    // @ts-expect-error On its Ok arm `r` is the answer: Nish builds the one boxed Ok its new error type needs, since a packed `r` cannot be retyped (#2702).
     return r
   }
   return Err(new Failure<C>(code, message, textError(String(r.error)), shown, location, [], false, 0))
