@@ -783,7 +783,8 @@ const runGoldenCase = (t: Suite, tools: Tools, name: string): void => {
   }
   // The runtime and the driver come in as objects this process compiled once
   // (`runtimeObjects`), not as sources: as sources, clang compiled all of
-  // `runtimeUnits()` again for every case, about 4 s of a case's 5.
+  // `runtimeUnits()` again for every case, and a third of the corpus took
+  // 13m13s with four jobs on four cores against 6m08s with the objects.
   const objects = runtimeObjects(tools, threaded, range);
   if (objects.length === 0) {
     t.fail(`${name}: links`, `the runtime did not compile: ${trim(readOrEmpty(runtimeDir(tools, threaded, range) + ".err"))}`);
