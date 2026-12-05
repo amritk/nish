@@ -156,4 +156,5 @@ export const zonedVectors = (): string[] => [
   "zdt.round|2024-01-15T12:34:56.789[Asia/Kolkata]|smallestUnit=minute,roundingIncrement=15",
   "zdt.round|2024-01-15T12:34:56.789[Asia/Kolkata]|smallestUnit=millisecond,roundingMode=trunc",
   "zdt.round|2024-10-06T01:45[Australia/Lord_Howe]|smallestUnit=hour",
+  "zdt.locale|2024-03-10T02:30:00[America/New_York]",
 ]

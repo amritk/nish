@@ -134,3 +134,11 @@ first case, is its own.
 
   The driver is `tests/simd/regex-scan.c`.
 - `simd: ${label} names ${paths} as the paths it ran` — the cross-compiled labels
+
+## WP67 S5: compile errors stay sentences
+
+`regexCompile`'s refusals (the parser's position and reason, and the
+program-size limit) are built from the parser's state, not from a lower
+error, so they stay `Result<Regex, string>` origin messages: there is no
+cause to keep, and the string type is what `std/json-format.ts`, the fuzz
+target and `tests/link/std_regex` read.

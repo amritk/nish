@@ -261,3 +261,20 @@ Tests:
 - `term_pty: SIGIO, SIGPWR, SIGSTKFLT and SIGRTMIN each leave the terminal as it was` (TERM-1)
 - `term_pty: SIGTERM sent while a loop enters and leaves raw mode never leaves the terminal raw (200 tries)` (TERM-2)
 - `link/std_term: exits with 0 and stdout matches expected.out` (TERM-3, TERM-4)
+
+## WP67 S5: errors that kept less than they had
+
+- `openTerminal` answered "the terminal refused raw mode" and dropped the
+  runtime's answer; it now names it: `the terminal refused raw mode (error
+  N)`, where `N` is the negative errno `setRawMode` returned. **Untested:**
+  reaching it needs a terminal whose `tcsetattr` fails, which no harness
+  here has.
+- `tryFramebuffer` built a fresh copy of `Framebuffer.tryResize`'s error
+  inside the branch that saw it, the shape WP67 S6's guard refuses. Both
+  now call one size check, `pixelsTryResize`, which takes the caller's
+  name, and `tryFramebuffer` passes its `Err` up as it is. The size check
+  is where the failure starts, so it has no cause to keep. The text is what
+  it was, so no run tells the two apart: `tests/link/std_term_pixels_try`
+  and `tests/link/std_term_pixels_cause` ("link/std_term_pixels_cause: exits with 0 and stdout matches expected.out") pin it, the latter for a
+  negative size and for more than 2^31 - 1 pixels. **Untested until S6:**
+  that the branch keeps the error is checked only by S6's guard.

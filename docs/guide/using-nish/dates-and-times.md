@@ -161,6 +161,40 @@ two's largest unit (`P1D` plus `PT25H` is `P2DT1H`). A duration with years,
 months or weeks cannot be added or compared that way, because how long a
 month is depends on which one.
 
+## A month, or a day of the year
+
+Two more types hold part of a date. `PlainYearMonth` is a month of a year,
+`2024-01`, for a billing period or a card's expiry. `PlainMonthDay` is a day
+with no year, `12-25`, for a birthday or a holiday. Import both from
+`nish/temporal`; the global `Temporal` does not have them yet.
+
+<!-- allow-panics: calls `std/temporal.ts` code that keeps panic sites no proof removes yet -->
+<!-- nish:ok --allow-panics -->
+```ts
+import { Duration, PlainMonthDay, PlainYearMonth, plainMonthDayFrom, plainYearMonthFrom } from "nish/temporal";
+
+export const main = (): number => {
+  const start: PlainYearMonth = plainYearMonthFrom("2024-01");
+  const due: PlainYearMonth = start.add(new Duration(1, 2)); // a year and two months
+  console.log(due.toString()); // 2025-03
+  console.log(`${due.daysInMonth} ${start.inLeapYear}`); // 31 true
+  console.log(start.until(due).toString()); // P1Y2M
+  console.log(due.toPlainDate(31).toString()); // 2025-03-31
+
+  const leapDay: PlainMonthDay = plainMonthDayFrom("02-29");
+  console.log(leapDay.toPlainDate(2023).toString()); // 2023-02-28
+  return 0;
+};
+```
+
+A `PlainYearMonth` adds and subtracts years and months only: a duration with
+weeks, days or time panics with a `RangeError`. `until` and `since` answer
+years and months, `plainYearMonthCompare` orders two, and `toPlainDate` takes
+the day. A `PlainMonthDay` has `monthCode` and `day`, and takes any day of a
+leap year, so `02-29` is one; its `toPlainDate` takes the year and moves a day
+that year lacks back to the month's last. Both read a whole date too, and keep
+only their part: `plainYearMonthFrom("2024-01-15")` is `2024-01`.
+
 ## Options
 
 `until`, `since`, `round`, `Duration`'s `total` and `with` take an options
@@ -338,7 +372,11 @@ These parts of `Temporal` are not in this module yet:
   is refused by `plainDateFrom` and `plainDateTimeFrom`. `instantFrom` and
   `plainTimeFrom` ignore it, as Temporal does, because neither type holds a
   calendar.
-- **`PlainYearMonth`, `PlainMonthDay` and `toLocaleString`.**
+- **`PlainYearMonth` and `PlainMonthDay` on the global.** Import them from
+  `nish/temporal`.
+- **Formatting for a locale.** `toLocaleString()` answers what `toString()`
+  does on every type, which ECMA-262 allows an engine without locale data.
+  Node's formats for the locale, so its line differs.
 - **`epochNanoseconds`,** which is a `bigint` in JavaScript. An `Instant` has
   `epochMilliseconds`.
 - **The constructors** of the `Plain*` types and `Duration` match Temporal's.

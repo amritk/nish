@@ -21,7 +21,7 @@
 import { Emitter } from "./emit"
 import { emitFfiNullTest, emitRangedStore } from "./emit-builtins"
 import { rootClosureStructs } from "./emit-root"
-import { emitPackedResult, emitResultReturningCall, privateAbi, resultTypeDecl } from "./emit-result"
+import { emitPackedResult, emitResultReturningCall, resultTypeDecl } from "./emit-result"
 import { fieldTbaa } from "./tbaa"
 import {
   emitArrayLength,
@@ -548,7 +548,7 @@ const emitCall = (
   constants: FieldInfo[],
   site: Node
 ): string => {
-  const calleePrivate = privateAbi(emitter.opts, callee.visibleOutside())
+  const calleeAbi = callee.resultAbi(emitter.table)
   const operands: string[] = [`${emitter.llvm(callee.paramTypes[0])} ${receiver}`]
   const passed: string[] = [receiver]
   // The parameters the call leaves out pass their defaults (`defaultValue`).
@@ -569,31 +569,31 @@ const emitCall = (
       value = initializerConstant(emitter, constants[i])
     } else if (i >= args.length) {
       value = defaultValue(emitter, callee, i + 1, passed)
-    } else if (emitter.table.resultByValue(want)) {
-      value = emitPackedResult(emitter, args[i], want, calleePrivate)
+    } else if (emitter.table.passesResultByValue(want, calleeAbi)) {
+      value = emitPackedResult(emitter, args[i], want, calleeAbi)
     } else {
       value = emitter.emitArgument(args[i], callee, i + 1)
     }
-    operands.push(`${emitter.llvmAbi(want, calleePrivate)} ${value}`)
+    operands.push(`${emitter.llvmAbi(want, calleeAbi)} ${value}`)
     passed.push(value)
     i = i + 1
   }
   // WP29: an arrow task's captures, after everything written (`capturesOf`).
-  for (const operand of emitter.captureOperands(callee, calleePrivate)) {
+  for (const operand of emitter.captureOperands(callee, calleeAbi)) {
     operands.push(operand)
   }
   // WP9: after the receiver and the arguments, so the bracket holds only what
   // the method itself allocates (`Emitter.beginReclaim`).
   const mark = emitter.beginReclaim(callee)
-  const call = `call ${emitter.llvmAbi(callee.returnType, calleePrivate)} @${callee.name}(${operands.join(", ")})`
+  const call = `call ${emitter.llvmAbi(callee.returnType, calleeAbi)} @${callee.name}(${operands.join(", ")})`
   if (callee.returnType === T_VOID) {
     emitter.fn.emit(call)
     return "void"
   }
   // WP17: a small `Result` comes back in a register, exactly as it does from a
   // plain function; the unpacked object belongs to this caller.
-  if (emitter.table.resultByValue(callee.returnType)) {
-    return emitResultReturningCall(emitter, call, callee.returnType, site, calleePrivate)
+  if (emitter.table.passesResultByValue(callee.returnType, calleeAbi)) {
+    return emitResultReturningCall(emitter, call, callee.returnType, site, calleeAbi)
   }
   return emitter.endReclaim(mark, emitter.fn.emitValue(call))
 }
