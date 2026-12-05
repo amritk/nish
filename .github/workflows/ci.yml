@@ -564,6 +564,11 @@ jobs:
       # console pipe without a word and exits 0: had the pipe broken, the run
       # stayed green with no sign of it. `--output-error=warn` keeps it
       # writing the file and makes that case `tee=1` in the summary.
+      #
+      # A log with no summary line fails the step even when npm exited 0: the
+      # suite's output lost its tail (tests/stdio.js says how it once did), and
+      # the lines after the cut were never printed, so the steps below would
+      # fail on a missing line with no word of why.
       - name: Test
         if: steps.suite.outputs.suite != 'false'
         env:
@@ -574,6 +579,10 @@ jobs:
           npm test -- --seed build/seed/bin/nish --delegate-fixed-point --delegate-sanitizers --delegate-bench-timing --link-results "build/cache/link-results/shard-$SHARD.json" --shard "$SHARD/9" | tee --output-error=warn "$RUNNER_TEMP/test.log"
           status=("${PIPESTATUS[@]}")
           echo "npm=${status[0]} tee=${status[1]}" > "$RUNNER_TEMP/test.status"
+          if [ "${status[0]}" = 0 ] && ! grep -Eq '^[0-9]+ passed, 0 failed(, [0-9]+ skipped)?(, [0-9]+ delegated)?\.$' "$RUNNER_TEMP/test.log"; then
+            echo "::error title=Test log lost its tail::npm test exited 0 but test.log has no summary line: the log lost its tail, so nothing after the cut is proved"
+            exit 1
+          fi
           exit "${status[0]}"
 
       # The shard's summary line, every FAIL line with its detail and every
