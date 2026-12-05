@@ -1272,7 +1272,7 @@ case "$profile" in
         memory+=("-Wl,--max-memory=1073741824")
       fi
       if [ "$wasm_threads" = 1 ]; then
-        memory+=(-Wl,--shared-memory -Wl,--import-memory -Wl,--export-memory)
+        memory+=("-Wl,--shared-memory" "-Wl,--import-memory" "-Wl,--export-memory")
       fi
       # binaryen's size pass is optional: the module is complete without it.
       # It runs twice when wasm-opt is installed. clang 18 runs it itself after

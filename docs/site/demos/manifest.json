@@ -77,7 +77,7 @@
     "runtime/runtime-cross.c": "feb4cdb814a0bc3cdeb2ffddbe06fa53f8ec631950b1c90b5af79d024126543b",
     "runtime/runtime-parallel.c": "a68aa1fbc24c60b0ef78b3277be9de4df2063baf158c352ee77e111756320b89",
     "runtime/runtime-wasm.c": "63328fd84438c1254e5eec66b9f2bb2048639c87471837a860f3c21f9144183e",
-    "scripts/build.sh": "6e8ad2c46d3859f2eca54136a47a1f79cb870fffc37c87a1f6ab7271ab0ee28a",
+    "scripts/build.sh": "efb3024f5ad8182ae8918dd28eaa5eac7f87485c3821b7e9087a8ac7f4b807ca",
     "std/base64.ts": "c04d2d5dc0adc6e81b1524f0a33898083b283db5e94242d35759798bf4cbb6d8",
     "std/gfx.ts": "921d75e9a5770274b4da0e351778250a93b6f1720646a7283acd4dc52d6e8b45",
     "std/gfx/clock.ts": "0282edeec7a5e05a61c1ce007c41205d386a2ad5bf3061e3d25f534494580306",
