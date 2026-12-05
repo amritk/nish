@@ -46,8 +46,8 @@ Three facts from this table shape the design:
 
 - **Every signature `std` handles today is at most 512 bytes** (RSA-4096,
   `RSA_SIGN_MAX_BITS`). Ed25519 and P-256 signatures are 64 bytes
-  (`ED25519_SIGNATURE_SIZE`, `P256_SIGNATURE_SIZE`). §2's sizes are 5 to 100
-  times that, and §4 checks each limit they meet.
+  (`ED25519_SIGNATURE_SIZE`, `P256_SIGNATURE_SIZE`). §2's signatures are about 5 to
+  100 times that (2,420 / 512 to 49,856 / 512), and §4 checks each limit they meet.
 - **The TLS client already refuses a key kind that `pki` accepts.** An
   Ed25519 leaf passes `pkiSubscriberKeyCode` but fails `tlsVerifyKeyUsable`.
   ML-DSA can take the same route. The chain can accept it before TLS does, and
@@ -95,7 +95,8 @@ Each SLH-DSA row has a SHA2 and a SHAKE variant with the same sizes.
 work each verify does follows from the parameters:
 
 - **ML-DSA-65 verify** expands a 6 × 5 matrix of polynomials from the public
-  seed with SHAKE128 (ExpandA). It then runs about a dozen 256-point NTTs,
+  seed with SHAKE128 (ExpandA). It then runs 18 256-point transforms (forward NTTs of z, c and
+  t1 · 2^d, which is 5 + 1 + 6, and 6 inverse NTTs back to w′),
   hashes the message once with SHAKE256 and samples the challenge
   (SampleInBall). All of this is fixed-size work: no loop depends on the
   signature beyond ExpandA's rejection sampling, which depends only on the
@@ -118,8 +119,9 @@ work each verify does follows from the parameters:
   draft-ietf-lamps-dilithium-certificates for X.509, draft-ietf-tls-mldsa for
   TLS 1.3, and draft-ietf-cose-dilithium for JOSE and COSE.
 - It is category 3, which matches ML-KEM-768 in S3.
-- Its signature (3,309 bytes) fits every limit `std` has today (§4).
-  SLH-DSA's `f` sets do not.
+- Its signature (3,309 bytes) fits every size limit `std` has today but
+  one, the JWT decoder's private 1,024-byte buffer, which M3 raises (§4).
+  SLH-DSA's `f` sets overflow the TLS handshake limit as well.
 
 ML-DSA-44 and ML-DSA-87 are the same algorithm with other table entries (k,
 l, η, γ1, γ2, τ, ω). Verifying them too is cheap in code but doubles the
@@ -166,7 +168,7 @@ development certificate gains nothing from a post-quantum signature.
   empty context string.
 - Size: one ML-DSA-65 certificate carries 1,952 + 3,309 = 5,261 bytes of key
   and signature before its names and extensions. `PKI_MAX_CHAIN_BYTES` (1 MiB)
-  holds about 190 of those, well above `PKI_MAX_CHAIN_CERTS` (128).
+  holds 199 of those, well above `PKI_MAX_CHAIN_CERTS` (128).
 
 ### `nish/crypto/pki` (M2)
 
@@ -191,9 +193,15 @@ development certificate gains nothing from a post-quantum signature.
   name in draft-ietf-cose-dilithium.
 - A new `jwtMlDsa65Key(pub)` takes the raw 1,952 bytes, as `jwtEd25519Key`
   takes 32. M4 adds `jwtMlDsa65SigningKey(seed)`.
+- `JwtVerifier` decodes a signature into a buffer of `JWT_MAX_SIGNATURE`
+  (1,024 bytes, private to `std/crypto/jwt.ts`, sized for RSA-8192) and
+  refuses longer signature text before decoding it, against the literal 1368
+  (that size in base64url). M3 raises both to 3,309 and 4,412. That grows
+  every verifier's buffer by 2,285 bytes, whatever key it checks; M3 records
+  that in `crypto-jwt.md` or sizes the buffer per key instead.
 - Size: a 3,309-byte signature is 4,412 base64url characters. The default
-  `JWT_MAX_TOKEN` (8,192) leaves 3,779 bytes for the header, the claims and
-  the two dots. That is enough for an access token. A verifier that expects
+  `JWT_MAX_TOKEN` (8,192) leaves 3,780 bytes for the encoded header, the
+  claims and the two dots. That is enough for an access token. A verifier that expects
   more raises `maxToken`, up to `JWT_MAX_TOKEN_LIMIT` (1 MiB).
 - SLH-DSA-128s's 7,856-byte signature would be 10,475 characters, over the
   default before any claims. That is one more reason it is not the first
@@ -207,6 +215,9 @@ development certificate gains nothing from a post-quantum signature.
   beside the five schemes it offers today, gains that scheme.
 - The server's `sign` dispatch in `std/net/tls.ts` gains an ML-DSA signer,
   so it needs M4.
+- The server sizes its handshake flight for a signature of at most
+  `TLS_ECDSA_SIGNATURE_MAX` (72 bytes, in `std/net/tls.ts`). M5 widens that
+  bound to 3,309 for an ML-DSA key.
 - Size: a Certificate message with a leaf and one intermediate is about two
   of the 5,261-byte bodies above. Its CertificateVerify adds 3,309 bytes, and
   `TLS_MAX_HANDSHAKE_MESSAGE` (65,536) holds all of it. The same limit is
@@ -227,7 +238,7 @@ Each stage is one PR, and each needs S2 (SHA-3) merged.
 | --- | --- | --- |
 | **M1** | `std/crypto/mldsa.ts`, verify only. Spec first: `specs/fips204-mldsa.md`, `contracts/fips204-mldsa.json` and `test/spec/fips204-mldsa.ts`, before any code, as S2 and S3 do. NIST ACVP ML-DSA sigVer vectors, plus Wycheproof's ML-DSA verify files if they cover the malformed-hint and out-of-range z cases. `tests/link/crypto_mldsa`, `docs/security/crypto-mldsa.md` with its index row, a `bench/instructions.json` row, and the guide and reference pages. | S2 merged; the contract's `check` and `mutate` pass |
 | **M2** | x509 and pki as §4 says, and the six limbo cases | M1; the records `crypto-x509.md` and `crypto-pki.md` updated |
-| **M3** | jwt verify: `JWT_ALG_ML_DSA_65` and `jwtMlDsa65Key` | M1; `crypto-jwt.md` updated |
+| **M3** | jwt verify: `JWT_ALG_ML_DSA_65`, `jwtMlDsa65Key`, and `JWT_MAX_SIGNATURE` raised to 3,309 | M1; `crypto-jwt.md` updated |
 | **M4** | KeyGen and Sign: `Secret` seed and key, hedged randomness as a parameter, every intermediate wiped, `tests/ct-asm.js` cases for the rejection loop, ACVP keyGen and sigGen vectors; `jwtMlDsa65SigningKey` | M1, and the owner starting it |
 | **M5** | TLS: client verify, `signature_algorithms`, server signing | M2 and M4, and a peer CI can run |
 
