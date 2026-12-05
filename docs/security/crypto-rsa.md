@@ -205,16 +205,14 @@ each refusal rule in `std/crypto/rsa.ts` was replaced, one at a time, by
 `--allow-panics`, runs both, and restores the file in a `finally`. A rule is
 caught when either run exits nonzero. The script exits nonzero unless exactly
 the rules in its `UNCAUGHT` list go uncaught and every other rule is caught.
-The run on commit c288673f9 printed "29 of 52 rules caught" and "every rule
-caught except those listed, each missed", and exited 0. It was rerun on
-3a3c0a5ab, the branch after main's 401a85e9 was merged in, with the same
-`std/crypto/rsa.ts` and `mutate.py`: it printed the same two lines and the
-same 23 uncaught rules, and exited 0. It was run a third time on 1ca886e8,
-the branch head, whose `std/crypto/rsa.ts` and `mutate.py` are those of
-3a3c0a5ab: it printed the same two lines and the same 23 uncaught rules, and
-exited 0. `git diff std/crypto/rsa.ts` was empty after each run.
+The run on ccd6aab2, which raised the floor to 2048 bits and added
+`rsaParsePublicKeyBits` with its two clamp rules, printed "31 of 54 rules
+caught" and "every rule caught except those listed, each missed", and exited
+0, with the same 23 uncaught rules as the runs before it (c288673f9,
+3a3c0a5ab and 1ca886e8, each "29 of 52"). `git diff std/crypto/rsa.ts`
+was empty after each run.
 
-These 29 rules were each caught, by a failing check or by a panic in the debug
+These 31 rules were each caught, by a failing check or by a panic in the debug
 profile ("index out of range", or "attempt to add with overflow"):
 
 - `rsaDerElement`: the tag; the element's start (`at`) inside the DER; room
@@ -222,9 +220,11 @@ profile ("index out of range", or "attempt to add with overflow"):
   the refusal of longer forms;
 - `rsaDerUnsigned`: a negative INTEGER, a lone zero byte, and a needless
   leading zero;
-- `rsaParsePublicKey`: the SEQUENCE ending the DER, the exponent ending the
-  SEQUENCE, the bit length's lower and upper bounds, n odd, the exponent's
-  length cap, e odd, and e ≥ 3;
+- `rsaParsePublicKeyBits`: the SEQUENCE ending the DER, the exponent ending
+  the SEQUENCE, the bit length's lower and upper bounds, n odd, the
+  exponent's length cap, e odd, and e ≥ 3; and the clamps that raise a floor
+  under 1024 to 1024 and lower one over 8192 to 8192 ("a floor below 1024
+  reads as 1024", "a floor above RSA_MAX_BITS reads as RSA_MAX_BITS");
 - `rsaModPow`: the signature below n;
 - `rsaOpen`: the signature as long as n, and the zero top bytes it requires
   when emLen is under k;
