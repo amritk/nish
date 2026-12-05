@@ -617,7 +617,7 @@ against crypto_pki:
   `pathLen 0 does not count a self-issued CA` and `a directoryName
   constraint skips a self-issued CA` are accepted, and both fail with the
   rule applied to every self-issued CA;
-- the leaf's RSA key that `rsaParsePublicKey` refuses, in PKI-24's key
+- the leaf's RSA key that `rsaParsePublicKeyBits` refuses at its 1,024-bit floor, in PKI-24's key
   check. `a leaf RSA key that does not parse` is a 512-bit leaf key under a
   root of its own, `LEAF_RSHORT`, refused as `PKI_ERR_BAD_SIGNATURE`, and
   accepted with that branch taken as `PKI_OK`;
@@ -745,8 +745,9 @@ issuer's key cannot make are `PKI_ERR_UNSUPPORTED_ALGORITHM`. RSA is accepted
 as PKCS#1 v1.5 with SHA-256, SHA-384 or SHA-512, or as RSASSA-PSS with the
 hash and salt length the certificate names, under an RSA key only.
 
-`pkiRsaCode` hands the key to `nish/crypto/rsa`, which refuses a modulus
-outside 1,024 to 8,192 bits as a bad signature, and then refuses a modulus
+`pkiRsaCode` hands the key to `nish/crypto/rsa`'s `rsaParsePublicKeyBits` at a
+1,024-bit floor, which refuses a modulus outside 1,024 to 8,192 bits as a
+bad signature, and then refuses a modulus
 under `PKI_MIN_RSA_BITS` (2048) as `PKI_ERR_WEAK_KEY`, before any signature
 is checked. A 1,024-bit RSA root is therefore refused for its size, not
 trusted for being in the store. The record of `nish/crypto/rsa`
@@ -1001,6 +1002,11 @@ not Ed25519. A DSA or P-192 key is refused as
 Tests: `webpki::forbidden-rsa-key-not-divisible-by-8-in-leaf`,
 `webpki::forbidden-rsa-not-divisible-by-8-in-root`,
 `webpki::forbidden-dsa-leaf`, `webpki::forbidden-p192-leaf` and
+`webpki::forbidden-weak-rsa-in-leaf`; `crypto_pki` "a leaf RSA key under
+PKI_MIN_RSA_BITS" is a 1,024-bit leaf key under a P-256 root of its own,
+`LEAF_RWEAKLEAF`, refused as `PKI_ERR_WEAK_KEY`. With the leaf's key read by
+`rsaParsePublicKey` instead of `rsaParsePublicKeyBits(…, 1024)`, it answers
+`PKI_ERR_BAD_SIGNATURE` and the check fails, as does `crypto_pki_limbo`'s
 `webpki::forbidden-weak-rsa-in-leaf`.
 
 #### PKI-27 (Low, fixed): the authorityKeyIdentifier's issuer fields and authorityInfoAccess are decoded

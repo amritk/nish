@@ -14,6 +14,7 @@ import {
   RSA_MIN_BITS,
   RsaPublicKey,
   rsaParsePublicKey,
+  rsaParsePublicKeyBits,
   rsaVerifyPkcs1v15,
   rsaVerifyPss,
 } from "nish/crypto/rsa";
@@ -68,6 +69,9 @@ import {
 /** Whether the hex DER `hex` reads as a key. */
 const parses = (hex: string): boolean => rsaParsePublicKey(fromHex(hex)) !== null;
 
+/** Whether the hex DER `hex` reads as a key under a modulus floor of `minBits`. */
+const parsesFrom = (hex: string, minBits: i32): boolean => rsaParsePublicKeyBits(fromHex(hex), minBits) !== null;
+
 /** Whether `sig` verifies as PKCS#1 v1.5 under the key `key` and SHA-256 over `MSG`. */
 const pkcs = (key: RsaPublicKey | null, sig: string): boolean =>
   key !== null && rsaVerifyPkcs1v15(key, RSA_HASH_SHA256, fromHex(MSG), fromHex(sig));
@@ -89,13 +93,13 @@ export const runSuite = (): i32 => {
   t.ok("key A's exponent is 01 00 01", keyA !== null && toI32(keyA.e.length) === 3 && keyA.e[0] === 1 && keyA.e[2] === 1);
   t.ok("key A's modulus has no leading zero", keyA !== null && toI32(keyA.n.length) === 256);
   t.ok("the rebuilt key A reads", parses(`3082010a${N_A_INT}0203010001`));
-  t.ok("RSA_MIN_BITS is 1024", RSA_MIN_BITS === 1024);
+  t.ok("RSA_MIN_BITS is 2048", RSA_MIN_BITS === 2048);
   t.ok("RSA_MAX_BITS is 8192", RSA_MAX_BITS === 8192);
   t.ok("an outer tag other than SEQUENCE is refused", !parses(`3182010a${N_A_INT}0203010001`));
   t.ok("a length of 81 and less than 0x80 is refused", !parses(`3082010b${N_A_INT}028103010001`));
   t.ok("a length of 82 and less than 0x100 is refused", !parses(`3082010c${N_A_INT}02820003010001`));
   t.ok("a three-octet length is refused", !parses(`308300010a${N_A_INT}0203010001`));
-  t.ok("a long-form length octet read as a short one is refused", !parses(`3089${KEY_E.slice(6)}`));
+  t.ok("a long-form length octet read as a short one is refused", !parsesFrom(`3089${KEY_E.slice(6)}`, 1024));
   t.ok("a SEQUENCE length one short is refused", !parses(`30820109${N_A_INT}0203010001`));
   t.ok("a byte after the SEQUENCE is refused", !parses(`${KEY_A}00`));
   t.ok("a byte inside the SEQUENCE after e is refused", !parses(`3082010b${N_A_INT}020301000100`));
@@ -108,8 +112,16 @@ export const runSuite = (): i32 => {
   t.ok("a key one byte short is refused", !parses(KEY_A.slice(0, KEY_A.length - 2)));
   t.ok("an empty key is refused", !parses(""));
   t.ok("an even modulus is refused", !parses(KEY_EVEN_N));
-  t.ok("a 1023-bit modulus is refused", !parses(KEY_1023));
-  t.ok("a 1024-bit modulus reads", parses(KEY_E));
+  // A 2047-bit modulus: key A's with its top byte 0x7f, so no leading zero.
+  const key2047 = `3082010902820100${"7f"}${N_A_INT.slice(12)}0203010001`;
+  t.ok("a 2047-bit modulus is refused", !parses(key2047));
+  t.ok("the 2047-bit modulus reads under a 2047-bit floor", parsesFrom(key2047, 2047));
+  t.ok("a 1024-bit modulus is refused by rsaParsePublicKey", !parses(KEY_E));
+  t.ok("a 1024-bit modulus reads under a 1024-bit floor", parsesFrom(KEY_E, 1024));
+  t.ok("a 1024-bit modulus is refused under a 2048-bit floor", !parsesFrom(KEY_E, 2048));
+  t.ok("a 1023-bit modulus is refused under a 1024-bit floor", !parsesFrom(KEY_1023, 1024));
+  t.ok("a floor below 1024 reads as 1024", !parsesFrom(KEY_1023, 0));
+  t.ok("a floor above RSA_MAX_BITS reads as RSA_MAX_BITS", parsesFrom(KEY_8192, 9000));
   t.ok("an 8192-bit modulus reads", parses(KEY_8192));
   t.ok("an 8193-bit modulus is refused", !parses(KEY_8193));
   t.ok("an even exponent is refused", !parses(KEY_E_EVEN));
@@ -175,7 +187,7 @@ export const runSuite = (): i32 => {
     "that signature without its zero byte, as long as the block, is refused",
     !(keyB !== null && rsaVerifyPss(keyB, RSA_HASH_SHA256, 32, shortMsg, fromHex(B_PSS_SHORT_SIG.slice(2)))),
   );
-  const keyE: RsaPublicKey | null = rsaParsePublicKey(fromHex(KEY_E));
+  const keyE: RsaPublicKey | null = rsaParsePublicKeyBits(fromHex(KEY_E), 1024);
   t.ok("PSS SHA-512 verifies under a 1024-bit key", pss(keyE, RSA_HASH_SHA512, 0, E_PSS_SHA512));
   t.ok("a salt too long for a 1024-bit key and SHA-512 is refused", !pss(keyE, RSA_HASH_SHA512, 100, E_PSS_SHA512));
 

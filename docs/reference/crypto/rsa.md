@@ -13,6 +13,7 @@ import {
   RSA_MIN_BITS,
   RsaPublicKey,
   rsaParsePublicKey,
+  rsaParsePublicKeyBits,
   rsaVerifyPkcs1v15,
   rsaVerifyPss,
   rsaVerifyPssDer,
@@ -41,6 +42,12 @@ const verify = (der: u8[], message: u8[], sig: u8[]): boolean => {
 <scalar-card title="rsa​Parse​Public​Key" icon="phosphor/regular/function" href="#rsaparsepublickey">
 
 Reads the DER of a PKCS#1 `RSAPublicKey` (RFC 8017 §A.1.1), the whole of `der`.
+
+</scalar-card>
+
+<scalar-card title="rsa​Parse​Public​Key​Bits" icon="phosphor/regular/function" href="#rsaparsepublickeybits">
+
+Reads a key as `rsaParsePublicKey` does, with a modulus floor of `minBits` in place of `RSA_MIN_BITS`.
 
 </scalar-card>
 
@@ -154,6 +161,40 @@ const rsaParsePublicKey: (der: u8[]) => RsaPublicKey | null
 <scalar-field name="der" type="u8[]" required>
 
 The key's DER, nothing before it and nothing after it.
+
+</scalar-field>
+
+<scalar-field name="returns" type="RsaPublicKey | null">
+
+A new key whose modulus and exponent are copied out of `der`, or
+  `null`.
+
+</scalar-field>
+
+### rsaParsePublicKeyBits
+
+Reads a key as `rsaParsePublicKey` does, with a modulus floor of `minBits`
+in place of `RSA_MIN_BITS`. The floor is held to 1024 to `RSA_MAX_BITS`:
+a lower one reads as 1024 and a higher one as `RSA_MAX_BITS`. A policy
+that refuses a short key with its own answer (PKI's weak key, TLS's bad
+certificate) reads it with 1024 and checks `bits` itself.
+
+```ts
+const rsaParsePublicKeyBits: (
+  der: u8[],
+  minBits: i32,
+) => RsaPublicKey | null
+```
+
+<scalar-field name="der" type="u8[]" required>
+
+The key's DER, nothing before it and nothing after it.
+
+</scalar-field>
+
+<scalar-field name="minBits" type="i32" required>
+
+The smallest modulus to accept, in bits.
 
 </scalar-field>
 
@@ -354,11 +395,13 @@ The largest modulus `rsaParsePublicKey` accepts, in bits.
 
 </scalar-card>
 
-<scalar-card title="1,024" icon="phosphor/regular/hash">
+<scalar-card title="2,048" icon="phosphor/regular/hash">
 
 `RSA_MIN_BITS: i32`
 
-The smallest modulus `rsaParsePublicKey` accepts, in bits. A policy that wants 2048 checks `bits` itself.
+The smallest modulus `rsaParsePublicKey` accepts, in bits: NIST SP 800-131A's
+floor. A caller that must still read a 1024-bit key, to name it weak rather
+than unreadable, calls `rsaParsePublicKeyBits` with its own floor.
 
 </scalar-card>
 
