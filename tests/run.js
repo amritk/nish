@@ -49164,6 +49164,19 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
     `runner job's if: ${runnerIf || "(none)"}`
   )
 
+  // The job deals its corpus over its `shard:` list and `--check-runner`
+  // checks a deal of as many slices as it names, so that count is the list's
+  // length too, or the deal checked is not the deal run. The self-hosting
+  // section holds the list to the `--shard "$SHARD/<n>"` it runs.
+  const runnerJob = ciJob(ciYmlText, "runner")
+  const runnerList = /^\s+shard: \[([\d, ]+)\]$/m.exec(runnerJob)
+  const checked = /--check-runner build\/nish-runner (\d+) /.exec(runnerJob)
+  check(
+    "ci.yml: the `runner` job's --check-runner deals as many slices as its shard list",
+    runnerList !== null && checked !== null && Number(checked[1]) === runnerList[1].split(",").length,
+    `shard list: ${runnerList ? runnerList[1] : "(none)"}, --check-runner ${checked ? checked[1] : "(none)"}`
+  )
+
   // interop.yml's `build`, which every interop job needs, skips the Release
   // PR's push to main. release.yml calls interop.yml on the tag with the tag
   // push as `github.event`, whose head commit has the same `chore(release)`

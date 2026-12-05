@@ -52,7 +52,7 @@ them for review.
 | `bootstrap (<asset>)` | the row's `runner` from `.github/seed-targets.json` | `NISH_BOOTSTRAP=<seed> scripts/bootstrap.sh --verify` — the only check of WP19's rolling freeze — then `tests/nish/cli.ts` against the stage2 it built. Skipped by its lane on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
 | `nish-cmp (<asset>)` | the row's `runner` | WP19 G2.1: `tests/nish-cmp.js` compiles the corpus with the last release and with HEAD and requires every byte to match, then `tests/differential/fuzz.js --stage1` does the same for 200 random programs and `--emit-ts` holds them to the TypeScript round trip. Rows only for the Linux (`ubuntu-*`) seeds, and none until the newest release is at or after `cmpSince`. Skipped by its lane on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
 | `nish-cmp elision (<asset>)` | the row's `runner` | `tests/differential/soundness.js`: the same candidate, linked by the same seed, builds the corpus and 600 generated programs with and without every proof-backed elision, and both must print and exit alike (the generated ones under ASan too). It ran after the byte compare in `nish-cmp` until that job was among the last to finish (330 s of compare and 221 s of elision); beside it, each is about half. Same rows and gating as `nish-cmp`. Skipped by its lane on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
-| `runner (shard <i>/3)` | Ubuntu, LLVM 18 | **only on the release**: on the Release PR (`release/next`) and on the `v*` tag, where `release.yml`'s `ci` job calls this workflow and `release` needs it, unless the Release PR's dispatched run already tested the tag's tree ([The release reuses the Release PR's run](#the-release-reuses-the-release-prs-run)). It took about 36 runner-minutes a push ([run 44224030613](https://github.com/amritk/nish/actions/runs/44224030613)) for assertions the `test` job makes too; on a push the harness itself is held by the `nishRunner` section's `pop` run. It builds the compiler from the seed and runs a third of the golden corpus through `tests/nish/run.ts`, the harness written in Nish, one process per core (`build/nish-runner --shard <i>/3`, whose `--jobs` defaults to the core count up to 8: four on a hosted runner), linking each `tests/link` program under the profile `tests/run.js` gives it (`tests/speed-link.txt`). A regression in the runner, or in `readdirSync` / `spawnSyncTo` / `monotonicNanos`, fails only here: on the Release PR's run, before the tag is cut (the run `release-pr.yml` dispatches at `release/next`, since its `GITHUB_TOKEN` push raises `pull_request` runs that wait as `action_required`), and otherwise first at the tag |
+| `runner (shard <i>/6)` | Ubuntu, LLVM 18 | **only on the release**: on the Release PR (`release/next`) and on the `v*` tag, where `release.yml`'s `ci` job calls this workflow and `release` needs it, unless the Release PR's dispatched run already tested the tag's tree ([The release reuses the Release PR's run](#the-release-reuses-the-release-prs-run)). It took about 36 runner-minutes a push ([run 44224030613](https://github.com/amritk/nish/actions/runs/44224030613)) for assertions the `test` job makes too; on a push the harness itself is held by the `nishRunner` section's `pop` run. It builds the compiler from the seed and runs a sixth of the golden corpus through `tests/nish/run.ts`, the harness written in Nish, one process per core (`build/nish-runner --shard <i>/6`, whose `--jobs` defaults to the core count up to 8: four on a hosted runner), linking each `tests/link` program under the profile `tests/run.js` gives it (`tests/speed-link.txt`). A regression in the runner, or in `readdirSync` / `spawnSyncTo` / `monotonicNanos`, fails only here: on the Release PR's run, before the tag is cut (the run `release-pr.yml` dispatches at `release/next`, since its `GITHUB_TOKEN` push raises `pull_request` runs that wait as `action_required`), and otherwise first at the tag |
 | `runtime-net (macos-latest, shard <i>/3)` | macOS (AArch64), LLVM 18 from Homebrew (`llvm@18`) | #358: `runtime/runtime-net.c`'s Darwin branch (kqueue, `SO_NOSIGPIPE`, errno translated to Linux's numbers), run. In shard 1, `node tests/run.js runtime_test` compiles `tests/runtime-test.c` with every runtime source under `-std=c11 -Wall -Wextra -Werror -O2` and runs it, plain and with `-DNISH_THREADS=1 -pthread`; then, in every shard, `node tests/run.js net_ --shard <i>/3 --delegate-ir-checks` ([shards](#shards-and-time-limits)), which links and runs each program and delegates the checks of its compile (goldens, `llvm-as`, `opt`, declares, `--emit-panics`, rejections) to `test`, which makes them on Linux. Each run's summary line and every skip, with its reason, go to the job summary |
 | `scope` | Ubuntu | `node scripts/ci-scope.mjs`: decides which [scoped lanes](#scoped-lanes) this run needs and writes one `<lane>=true\|false` output per lane |
 | `ci-gate` | Ubuntu | `if: always()`, needs every other job: `node scripts/ci-scope.mjs --gate` fails unless each one succeeded or was skipped by its own `if:` ([below](#scoped-lanes)) |
@@ -573,18 +573,31 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   only that the driver printed something, which the `simd` section's
   `sha256-calls` check already holds, so it was removed; `simd-arm64` and
   `sha256-macos` keep their platforms' figures.
-- **`runner`**, three ways, and one process per core in each.
+- **`runner`**, six ways, and one process per core in each. Three ways
+  outgrew the job's 20 minutes on the Release PR for 0.56.0 (shards 1 and 3
+  cancelled with no check failed; in the green run 47415225712 shard 1's
+  processes took 975 to 1,089 s). Each golden case with a `.out` then
+  compiled the eighteen runtime units and `tests/driver.c` on its own clang
+  line; a process now compiles them once per variant and links every case
+  against the objects, which took a third of the corpus from 13m13s to 6m08s
+  with four jobs on four cores, every check passing both times. And the
+  link programs are dealt by the runner's own seconds,
+  `tests/runner-costs.json`, which `node scripts/shard-costs.mjs --runner
+  --write <log> ...` takes as the median of the `TIME  link/<name> <ms> ms`
+  lines it prints, over `tests/shard-costs.json`'s for a program that table
+  does not name: that table's gaps in a pooled log priced `net_handler` at
+  6.7 s and `httparena_entry` at 0 where they take 55 and 97 s here.
   `build/nish-runner --shard <i>/<n>` starts itself `--jobs` times (the core
   count up to 8 by default) as `--shard <i>/<n> --part <k>/<p>`, so job `i`
   runs exactly the programs `--shard <i>/<n>` names. Cases are dealt
   round-robin by position; link programs, most of the time, are dealt by
-  their `link` cost in `tests/shard-costs.json`, dearest first to the
+  their cost, dearest first to the
   lightest piece, first among the shards and then among a shard's parts. By
   position, shard 3 drew `net_handler`, `crypto_p384` and
   `std_postgres_carrier` (about 50 s each) and was the longest of every run:
   351, 398 and 504 s of link programs on the table's costs, the median of
   the three runs above, against 417.9 s each dealt by cost. The CI step runs
-  `node scripts/shard-costs.mjs --check-runner build/nish-runner 3 $(nproc)`
+  `node scripts/shard-costs.mjs --check-runner build/nish-runner 6 $(nproc)`
   before the corpus: it reads the deal through the runner's `--list`, which
   prints what the flags would run, and fails when a piece misses or repeats
   a program or carries more than its siblings' mean plus the dearest

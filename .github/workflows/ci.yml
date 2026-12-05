@@ -1489,12 +1489,12 @@ jobs:
   # check reads as passed. tests/run.js checks that this `if:` is still exactly
   # that expression and that release.yml still calls this workflow.
   runner:
-    name: the golden cases, in Nish (shard ${{ matrix.shard }}/3)
+    name: the golden cases, in Nish (shard ${{ matrix.shard }}/6)
     if: github.ref_type == 'tag' || github.head_ref == 'release/next' || github.ref == 'refs/heads/release/next'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # The runner walks the corpus one program at a time; `--shard` deals the
-    # programs three ways, and the runner's own `--jobs` (one process per core
+    # programs six ways, and the runner's own `--jobs` (one process per core
     # by default) runs each third as several of itself. Four jobs of one
     # runner each took 8 to 13 minutes (run 40820090678) with three cores of
     # four idle. Two jobs of four runners each took 8 minutes on a fast
@@ -1504,12 +1504,20 @@ jobs:
     # alone now takes 416 to 609 s (run 43971564670) and, with about four
     # minutes of setup before it, a slow runner's 770 to 783 s passed every
     # case and was cancelled at 15 minutes (run 43945641271); 20 is the bound.
-    # The `/3` below is this list's length, and tests/run.js checks that the
-    # two agree.
+    # Three shards outgrew it: on the Release PR for 0.56.0 shards 1 and 3 were
+    # cancelled at 20 minutes with no check failed, and in the green run
+    # 47415225712 shard 1's runner processes took 975 to 1,089 s. Six shards
+    # halve each one's corpus, the runner now compiles the runtime once per
+    # process rather than once per case (a third of the corpus with four jobs
+    # on four cores: 13m13s before, 6m08s after, every check passed both
+    # times), and it deals by its own measured costs (tests/runner-costs.json:
+    # 575.6 s of link programs to each sixth), so the bound stays 20.
+    # The `/6` below, twice, is this list's length, and tests/run.js checks
+    # that they agree.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -1565,9 +1573,11 @@ jobs:
       # the step shell with SIGPIPE ignored, `exec` keeps an ignored signal,
       # and `io_spawn_piped` checks that a child starts with SIGPIPE at its
       # default. Node reset it when it started the runner; nothing else does.
-      # The runner deals its link programs by their cost in
-      # tests/shard-costs.json (by position, the last slice carried 504 s of
-      # them against 351 s for the first); `--check-runner` reads that deal
+      # The runner deals its link programs by their cost: its own seconds in
+      # tests/runner-costs.json (`node scripts/shard-costs.mjs --runner` reads
+      # them from this step's `TIME` lines), else tests/shard-costs.json's (by
+      # position, the last slice carried 504 s of them against 351 s for the
+      # first); `--check-runner` reads that deal
       # through `--list`, a slice per row of `jobs` parts, and fails one that
       # misses or repeats a program or is uneven. `jobs` is the runner's own
       # default (a core each, at most 8), passed to both so the deal checked
@@ -1582,8 +1592,8 @@ jobs:
           build/nish ${allow_panics[@]+"${allow_panics[@]}"} tests/nish/run.ts -o build/nish-runner.ir/ --link build/nish-runner
           jobs="$(nproc)"
           if [ "$jobs" -gt 8 ]; then jobs=8; fi
-          node scripts/shard-costs.mjs --check-runner build/nish-runner 3 "$jobs"
-          env --default-signal build/nish-runner --compiler build/nish --shard "$SHARD/3" --jobs "$jobs" | tee "$RUNNER_TEMP/nish-runner.log"
+          node scripts/shard-costs.mjs --check-runner build/nish-runner 6 "$jobs"
+          env --default-signal build/nish-runner --compiler build/nish --shard "$SHARD/6" --jobs "$jobs" | tee "$RUNNER_TEMP/nish-runner.log"
 
       - name: Say what this proved
         if: always()
