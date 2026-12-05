@@ -216,15 +216,18 @@ for (const { name, threads } of DEMOS) {
   fs.copyFileSync(path.join(out, `${name}.wasm`), path.join(dir, "main.wasm"))
   fs.copyFileSync(path.join(out, `${name}.mjs`), path.join(dir, "main.mjs"))
   // SwiftShader draws a raymarch frame in about 240 ms here; a frame may take
-  // 400. A threaded demo runs on a cross-origin isolated page, on a pool of
-  // WORKERS workers.
+  // 400. A threaded demo runs on a cross-origin isolated page, on the pool the
+  // page sizes itself (one worker fewer than the cores): a forced pool larger
+  // than the machine starves the page's thread, which spins while a
+  // descheduled worker holds a piece, and on a 3-core runner drew too few
+  // frames in time.
   const answer = await readCanvas({
     dir,
     page: "gfx",
     frames: FRAMES,
     frameMs: 400,
     chromium,
-    ...(threads ? { isolated: true, workers: WORKERS } : {}),
+    ...(threads ? { isolated: true } : {}),
   })
   if (answer.skip !== undefined || answer.adapter === false) {
     skip(`gfx-demos: ${answer.skip ?? "no GPU adapter answered (Chromium's WebGPU)"}, so no demo is run in a page`)
@@ -254,10 +257,17 @@ for (const { name, threads } of DEMOS) {
   if (!threads) {
     continue
   }
+  // The spread is read on a pool of WORKERS workers, whatever the cores, over
+  // a few frames.
+  const pooled = await readCanvas({ dir, page: "gfx", frames: 10, frameMs: 400, chromium, isolated: true, workers: WORKERS })
   check(
     `gfx-demos: ${name}.wasm on a cross-origin isolated page runs its pieces on more than one worker of a ${WORKERS}-worker pool`,
-    answer.threads?.count === WORKERS + 1 && answer.pieces?.length === WORKERS && spread(answer),
-    JSON.stringify({ threads: answer.threads, pieces: answer.pieces })
+    pooled.error === undefined &&
+      pooled.running === true &&
+      pooled.threads?.count === WORKERS + 1 &&
+      pooled.pieces?.length === WORKERS &&
+      spread(pooled),
+    JSON.stringify({ error: pooled.error, running: pooled.running, threads: pooled.threads, pieces: pooled.pieces })
   )
   // Its twin: the same isolated page with the pool forced to no worker runs
   // every piece on the page's thread, and the predicate must refuse it.
