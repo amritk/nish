@@ -1387,8 +1387,6 @@ checker disagree):
 | `panic` | no | the author's own `panic` call |
 | `expect` | no | `expect` on an `Err` |
 | `thread-stack` | no | none is reported since #2592: a `scopeWithStack` scope's `s.join()` answers a thread that cannot start as an `Err`; the name stays so older reports keep their meaning |
-| `async-poller` | no | the runtime exits when it cannot create the system's poller |
-| `async-wait` | no | the runtime exits when the poller's wait fails |
 | `map-seed` | yes | it fails closed at startup, before any of the program's code runs, so no caller has an error to answer |
 | `parallel-length` | no | a length check that can fail |
 | `spawn-slot` | no | a check that `at` is a slot of `dst`, which can fail |
@@ -1570,29 +1568,14 @@ integer, a `u32` under `--number-mode i32`)
 There is no `io-exit` kind any more: `readFileSync`, `writeFileSync` and
 `appendFileSync` answer a `Result` carrying the errno, as
 `crypto.getRandomValues` does, so none of them is a site
-(`tests/cases/panics_io_exit`, `tests/link/deny_panics_entropy`).
+(`tests/cases/panics_io_exit`, `tests/link/deny_panics_entropy`). Nor
+are there `async-poller` and `async-wait` kinds: a `nish:async` descriptor
+wait answers `false` when the system cannot make the poller or wait on it
+(`tests/link/panics_async_exits`, `tests/link/deny_panics_async`).
 Nor is there a `thread-stack` site: a `scopeWithStack` scope's thread start
 answers through `s.join()` (#2592), so the call that makes the scope is no
 site, and `--deny-panics` takes it (`tests/link/panics_thread_stack`,
 `tests/link/deny_panics_thread_stack`).
-
-**`async-poller`**: `readable`, `writable`, `readableWithin` and
-`writableWithin` from `nish:async`, which register their descriptor with the
-system's poller; the runtime creates it at the first such wait and exits when
-it cannot. `sleep` waits without it and is not a site
-
-- *What proves it away:* nothing yet; a later release wakes the awaiting task
-  with an error instead (`tests/link/panics_async_exits`,
-  `tests/link/deny_panics_async`)
-
-**`async-wait`**: the scheduler's wait for the descriptors those waits
-registered, which exits inside the runtime when the poller's wait fails. It is
-reached only while a descriptor wait is pending, so each descriptor wait is
-also an `async-wait` site, at the same place as its `async-poller` one
-
-- *What proves it away:* nothing yet; a later release wakes the awaiting task
-  with an error instead (`tests/link/panics_async_exits`,
-  `tests/link/deny_panics_async`)
 
 **`map-seed`**: the `hashKey(key)` call in `probeTable` in
 `std/collections.ts`, listed once per `probeTable` instantiation whose key the
