@@ -96,6 +96,25 @@ class Named {
   }
 }
 
+// `touch` is handed neither the table nor the key, but it reaches the table
+// through `this` and empties it between the `has` and the `get`.
+class Tally {
+  m: Map<string, i32>;
+  constructor(m: Map<string, i32>) {
+    this.m = m;
+  }
+  touch(): void {
+    this.m.clear();
+  }
+  read(k: string): i32 {
+    if (this.m.has(k)) {
+      this.touch();
+      return this.m.get(k) ?? 0;
+    }
+    return 0;
+  }
+}
+
 // The key is read through `cur`, and `cur` changes between the two calls.
 const prefixWrite = (m: Map<string, i32>, p: Named, q: Named): i32 => {
   let cur = p;
@@ -193,6 +212,7 @@ export const test = (): number => {
     resorted([4, 2]) +
     prefixWrite(m, new Named("k"), new Named("z")) +
     touched(m, "k") +
+    new Tally(m).read("k") +
     getFirst(m, "k") +
     setBetween(m, "k") +
     keptFilter(xs) +

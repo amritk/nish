@@ -164,7 +164,8 @@ the compiler warns on each:
   empties the table in place and keeps the room it grew.
 - **A key concatenated for each lookup**, such as `m.get(a + ":" + b)` where
   a part changes from pass to pass (NL9028), allocates the string and then
-  hashes and compares every character of it. Key the table by one number packed from the parts, as in
+  hashes and compares every character of it. Key the table by one number
+  packed from the parts, as in
   [Two numbers as one key](#two-numbers-as-one-key), or nest a `Map` per part.
 
 These are warnings, not refusals, and `--no-warn-performance` silences them.

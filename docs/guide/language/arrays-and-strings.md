@@ -169,8 +169,9 @@ done again on every pass of a loop. The warnings are advice, not refusals, and
   neither `c` nor `xs`, copies all of `xs` every time. Read `xs` where it
   stands, or copy it once above the loop.
 - **`xs.sort(cmp)` inside a loop** (NL9027), when the loop does not assign
-  `xs`, sorts all of the same array again on every pass. Sort it once after the loop, or keep it in order as it grows by
-  inserting each element where a binary search puts it.
+  `xs`, sorts all of the same array again on every pass. Sort it once after
+  the loop, or keep it in order as it grows by inserting each element where a
+  binary search puts it.
 
 ### Walking an array
 
