@@ -41,7 +41,7 @@ export const main = (): number => {
       if (b > a) {
         break;
       }
-      if ((a + b) % 2 === 1) {
+      if ((a + b) % 2 !== 0) {
         continue;
       }
       found++;
