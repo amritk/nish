@@ -271,7 +271,8 @@ The VFS's name: `""` (the default), `unix`, `unix-excl`,
 <scalar-field name="returns" type="Result&lt;Database, SqliteError&gt;">
 
 The connection, or a `SqliteError` with SQLite's code and message,
-  such as `SQLITE_CANTOPEN` for a file that cannot be opened.
+  such as `SQLITE_CANTOPEN` for a file that cannot be opened, or
+  `SQLITE_MISUSE` for a `path` or `vfs` holding a NUL byte.
 
 </scalar-field>
 
@@ -314,7 +315,7 @@ class Cursor
 | `first(): Result<boolean, i32>` | Moves to the first row, in the index's order for an index. |
 | `keyI64(v: i64): Result<void, i32>` | Appends an integer to the seek key, for the index's next key column. |
 | `keyReset(): Result<void, i32>` | Empties an index cursor's seek key, to build a new one with `keyI64`, `keyText` and `keyTextBytes`. |
-| `keyText(text: string): Result<void, i32>` | Appends text to the seek key, copied; the text ends at its first NUL. |
+| `keyText(text: string): Result<void, i32>` | Appends text to the seek key, copied. Text holding a NUL byte is `SQLITE_MISUSE` and appends nothing. |
 | `keyTextBytes(buf: readonly u8[], off: i32, len: i32): Result<void, i32>` | Appends `buf[off, off + len)` to the seek key as text, copied; a window outside `buf` is `SQLITE_MISUSE`. |
 | `last(): Result<boolean, i32>` | Moves to the last row. |
 | `next(): Result<boolean, i32>` | Moves to the next row. |
@@ -437,7 +438,7 @@ class Statement
 | `bindF64(i: i32, v: f64): Result<void, i32>` | Binds a floating-point value to parameter `i`. |
 | `bindI64(i: i32, v: i64): Result<void, i32>` | Binds an integer to parameter `i`. |
 | `bindNull(i: i32): Result<void, i32>` | Binds SQL NULL to parameter `i`. |
-| `bindText(i: i32, text: string): Result<void, i32>` | Binds `text` to parameter `i`; SQLite copies it, so the string need not outlive the call. The text ends at its first NUL. |
+| `bindText(i: i32, text: string): Result<void, i32>` | Binds `text` to parameter `i`; SQLite copies it, so the string need not outlive the call. Text holding a NUL byte is `SQLITE_MISUSE` and binds nothing; `bindTextBytes` takes a length and binds NUL bytes too. |
 | `bindTextBytes(i: i32, buf: readonly u8[], off: i32, len: i32): Result<void, i32>` | Binds `buf[off, off + len)` as text, copied, so `buf` may change after the call; a window outside `buf` is `SQLITE_MISUSE`. The bytes should be UTF-8 and may hold a NUL. |
 | `clearBindings(): Result<void, i32>` | Clears every parameter back to NULL. `reset` keeps the bindings, so this is the call for a run that must not see the last one's values. |
 | `columnBytes(c: i32): i32` | How many bytes `columnInto` would copy for column `c`: a blob's length, or anything else's length as text. Ask it to size a buffer before the copy. |

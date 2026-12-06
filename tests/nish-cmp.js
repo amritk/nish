@@ -14274,7 +14274,24 @@ const WASM_THREADS_DECLARED = [
 /** WP85 S4 step 2's release-note words: the squash subject carries them. */
 const FRAMEBUFFER_PRIVATE = "make Framebuffer's fields private and its sizes fallible"
 
+/** WP87 S4's release-note words: the squash subject carries them verbatim. */
+const SQLITE_CROSSINGS = "the ffi-nul and overflow sites at sqlite's adapter crossings"
+
 const DECLARED = [
+  // WP87 S4, compared only under --no-sidecars: a default run reports both
+  // programs as refused by both for their sidecars.
+  {
+    program: "tests/link/std_sqlite_cause/main.ts",
+    file: "sqlite.ll",
+    changelog: SQLITE_CROSSINGS,
+    why: "std/sqlite.ts refuses a NUL byte in a string it hands C with SQLITE_MISUSE before the call and reads an adapter's negated code through `codeOf`, so sqlite.ll loses its `ffi-nul` and overflow panic paths and their message strings, and its lines move",
+  },
+  {
+    program: "tests/link/std_sqlite_nul/main.ts",
+    file: "exit",
+    changelog: SQLITE_CROSSINGS,
+    why: "the program calls std/sqlite.ts under --deny-panics, which the reference refuses for its `ffi-nul` sites and this release compiles because each one is answered SQLITE_MISUSE",
+  },
   ...WASM_THREADS_DECLARED,
   ...S14_DECLARED,
   ...LOOP_CARRIED_DECLARED,
