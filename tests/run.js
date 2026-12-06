@@ -52366,7 +52366,9 @@ if (!only || "nish:simd".includes(only) || only.includes("simd")) {
   {
     const hintDir = path.join(buildDir, "simd-hints")
     fs.mkdirSync(hintDir, { recursive: true })
-    const VECTOR = /<(2 x double|4 x float|16 x i8|4 x i32)>/
+    // Any vector type, fixed or scalable, so a warned loop LLVM widened to
+    // `<8 x float>` or `<vscale x 4 x i32>` counts as vectorised too.
+    const VECTOR = /<(vscale x )?\d+ x [a-z0-9]+>/
     const hinted = (name, extra) => {
       const r = spawnNish(
         [
@@ -52426,6 +52428,8 @@ if (!only || "nish:simd".includes(only) || only.includes("simd")) {
       {
         warned: "simd_hint_find",
         want: "NL9033@6 NL9033@15 NL9033@25",
+        // `hasByte` is warned for its own loop; its rewrite calls `find`, so
+        // it holds a vector once opt -O2 inlines `find` into it.
         scalar: ["find", "findI32", "hasByte"],
       },
     ]
@@ -52455,6 +52459,8 @@ if (!only || "nish:simd".includes(only) || only.includes("simd")) {
             )
             .join("\n"),
         )
+      } else {
+        skip(`${warned}: the -O2 IR of the warned loops and ${rewrite} (needs opt and both compiles)`)
       }
       const outs = [warned, rewrite].map((n) =>
         fs.readFileSync(path.join(casesDir, `${n}.out`), "utf8"),
@@ -52484,6 +52490,8 @@ if (!only || "nish:simd".includes(only) || only.includes("simd")) {
           )
           .join("\n"),
       )
+    } else {
+      skip("simd_hint_quiet: the -O2 IR of the integer sum and the scale (needs opt and the compile)")
     }
     const wasm = ["simd_hint_sum", "simd_hint_find"].map((name) => ({
       name,
