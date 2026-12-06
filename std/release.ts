@@ -318,7 +318,7 @@ export const releaseIsNewer = (candidate: string, current: string): boolean =>
 export const releaseTagFromLocation = (base: string, location: string): string | null => {
   const prefix: string = `${base}/releases/tag/v`
   const n: i32 = toI32(prefix.length)
-  if (n > location.length || !location.startsWith(prefix)) {
+  if (n > toI32(location.length) || !location.startsWith(prefix)) {
     return null
   }
   const version: string = location.slice(n)
@@ -357,7 +357,7 @@ export const releaseBaseAllowed = (base: string): boolean => {
   const loopback: string[] = ["http://127.0.0.1", "http://localhost", "http://[::1]"]
   for (const host of loopback) {
     const n: i32 = toI32(host.length)
-    if (n <= base.length && base.startsWith(host) && releasePortThenPath(base.slice(n))) {
+    if (n <= toI32(base.length) && base.startsWith(host) && releasePortThenPath(base.slice(n))) {
       return true
     }
   }
@@ -480,7 +480,7 @@ const releaseLastSlash = (path: string): i32 => {
  */
 export const releaseCacheRead = (path: string): ReleaseCache | null => {
   const slash: i32 = releaseLastSlash(path)
-  if (slash > 0 && slash <= path.length && !releaseOwnedPrivate(path.slice(0, slash), 0x4000)) {
+  if (slash > 0 && slash <= toI32(path.length) && !releaseOwnedPrivate(path.slice(0, slash), 0x4000)) {
     return null
   }
   if (!releaseFileTrusted(path)) {
@@ -551,7 +551,7 @@ export const releaseCacheFresh = (cache: ReleaseCache, nowMs: i64, maxAgeMs: i64
  */
 export const releaseCacheWrite = (path: string, latest: string, nowMs: i64): boolean => {
   const slash: i32 = releaseLastSlash(path)
-  if (slash > 0 && slash <= path.length) {
+  if (slash > 0 && slash <= toI32(path.length)) {
     const made: i32 = mkdirSyncMode(path.slice(0, slash), 0o700)
     if (made !== 0 && made !== -17) {
       return false
