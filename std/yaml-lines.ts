@@ -195,17 +195,19 @@ export class YamlLineIndex {
    */
   private linesFrom(at: i32): i32 {
     const starts: i32[] = this.starts
-    const count: i32 = toI32(starts.length)
-    let low: i32 = 0
-    let high: i32 = count
-    while (low >= 0 && low < high && high <= count) {
-      const mid: i32 = toI32((toI64(low) + toI64(high)) >> toI64(1))
-      if (mid >= 0 && mid < count && starts[mid] <= at) {
+    const count: u32 = toU32(starts.length)
+    // `low` and `high` stay in `[0, count]`, and `count`, one more than the
+    // text's line breaks, is below 2^31, so `low + high` never wraps a `u32`.
+    let low: u32 = 0
+    let high: u32 = count
+    while (low < high) {
+      const mid: u32 = (low + high) >> 1
+      if (mid < toU32(starts.length) && starts[mid] <= at) {
         low = mid + 1
       } else {
         high = mid
       }
     }
-    return low
+    return toI32(low)
   }
 }

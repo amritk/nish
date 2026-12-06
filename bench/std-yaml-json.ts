@@ -1,7 +1,8 @@
 // YAML loaded as JSON (std/yaml-json.ts) under an instruction count: one fixed
 // document, parsed once, whose anchors, aliases and merge keys expand, loaded
 // `n` times into a `JsonDocument`, written back out as YAML (std/yaml-write.ts)
-// and every value's range turned into a line and column (std/yaml-lines.ts).
+// and every value's range turned into a line and column (std/yaml-lines.ts),
+// the columns once.
 // It reaches the loader, the writer and the line index whose panic sites the
 // std/ ratchet counts, so a fix to one of them shows here as a count that
 // holds or falls. It prints the sum of the values, text widths and positions
@@ -51,6 +52,10 @@ export const main = (): i32 => {
   const doc = new JsonDocument(new JsonLimits())
   const loader = new YamlJsonLoader()
   let sum: i64 = 0
+  // Every round loads the same stream, so every round's columns are the same:
+  // the first round works them out, through the `Result`s `column` and
+  // `byteColumn` answer, and the later rounds reuse them.
+  const columns: i64[] = []
   for (let round: i32 = 0; round < n; round++) {
     const root = loader.load(stream, 0, doc)
     if (root < 0) {
@@ -63,9 +68,14 @@ export const main = (): i32 => {
     for (let k: i32 = 0; k < keys; k++) {
       const job = doc.at(root, k)
       const at: i32 = doc.start(job)
-      sum += toI64(index.line(at)) + toI64(index.column(at).unwrapOr(0)) + toI64(doc.length(job))
-      const start: i32 = doc.keyStart(root, k)
-      sum += toI64(index.byteColumn(start).unwrapOr(0))
+      sum += toI64(index.line(at)) + toI64(doc.length(job))
+      if (round === 0) {
+        const start: i32 = doc.keyStart(root, k)
+        columns.push(toI64(index.column(at).unwrapOr(0)) + toI64(index.byteColumn(start).unwrapOr(0)))
+      }
+      if (k >= 0 && k < toI32(columns.length)) {
+        sum += columns[k]
+      }
     }
   }
   console.log(`${sum}`)

@@ -60,6 +60,10 @@ the code only, since no input reaches them. `append` refuses only past
 the ones its moves leave behind included, come to at most four per member
 plus four, so the 2^22 values a document holds use at most 2^25 slots. `append`'s
 own refusals are tested in [json.md](json.md) ("The builders' limits").
+`YamlLineIndex.byteColumn`'s `Err` for a line start past its offset
+(`std/yaml-lines.ts:176`) is untested too: the search answers the last line
+start at or before the offset, so no input reaches it, and the test is what
+lets `offset - start` be proved in range.
 
 ## Properties verified
 
