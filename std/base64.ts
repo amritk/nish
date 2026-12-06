@@ -73,7 +73,7 @@ export const base64EncodedLength = (n: i32): i32 => {
  * @param src The bytes to encode from; only `src[off..off+len)` is read.
  * @param off Where in `src` the bytes to encode start.
  * @param len How many bytes of `src` to encode; zero writes nothing and
- *   answers `at`.
+ *   answers `at` when `at` is inside `dst` or just past it, and -1 past that.
  * @param dst The buffer the characters are written into, one ASCII byte per
  *   character; bytes outside the written range are left as they were.
  * @param at Where in `dst` the first character goes.

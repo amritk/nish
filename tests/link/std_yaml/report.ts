@@ -12,7 +12,7 @@ export const ytReport = (): void => {
   let i: i32 = 0;
   while (i < stream.diagnosticCount()) {
     const at: i32 = stream.diagnosticStart(i);
-    const where = `${lines.line(at)}:${lines.column(at)} (byte ${lines.byteColumn(at)})`;
+    const where = `${lines.line(at)}:${lines.column(at).unwrapOr(0)} (byte ${lines.byteColumn(at).unwrapOr(0)})`;
     console.log(`report ${where} ${yamlErrorName(stream.diagnosticCode(i))} ${stream.diagnosticMessage(i)}`);
     i += 1;
   }

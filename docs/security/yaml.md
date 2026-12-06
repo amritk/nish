@@ -52,6 +52,19 @@ deeper than the loader's `maxDepth` (`std/yaml-json.ts:216`, set to
 | YJ-4 | Medium | `std/yaml-json.ts:605` (`mergeInto`) | Merging was not linear when a merge value is a shared sequence. `mergeInto` walked a sequence's items once per merge key that names it, and an item already merged into the map was skipped uncharged, so `x: &x {}`, `s: &s [*x, *x, …]` with 100,000 items (about 500 KB) and then about 35,000 maps `{<<: *s}` (about 300 KB) made the loader take about 3.5 × 10^9 steps from about 1 MB of text, all inside the budget YJ-1 added. | **Fixed** in `9efc0ea`: the walk of a merge sequence charges its item count to the same budget before it starts, past which the load is `YAML_JSON_ERR_EXPANSION` at the merge key. Before: the scaled-down test (200 items, 200 maps, `maxValues` 1,000) loaded, and its check read `expected -43, got 8388608`. After: it is refused at `<<: *s`. |
 | YJ-5 | Medium | `std/yaml.ts:3921` (`checkMerge`, called by `makePair`, `:3902`) | The parser's merge check has YJ-4's shape and runs first. For every merge pair whose value is a sequence, or an alias to one, `checkMerge` walks the sequence's items to see that each merges a map, so the input of YJ-4 costs about 3.5 × 10^9 steps in `parseYaml` before the loader is called, and the loader's budget never sees it. A program that parses with `merge` off skips the check, and with it merging. | **Fixed** in this change: the first merge that names a sequence through an alias reads its items, up to the first that merges no map, and the parser keeps the verdict per sequence node (`aliasedSeqMerges`, `std/yaml.ts:3961`, against `mergeVerdicts`, `:1998`); every later alias merge of it is answered from the verdict, still reported at its alias when bad. A sequence written out at the merge key is read where it stands, linear in the text. The items read are counted in `YamlStream.mergeItemsChecked` (`:441`). Before: `x: &x {}`, `s: &s [*x × N]` and N maps `{<<: *s}` read N² items, 160,000 at N = 400, and parsed in 13, 85 and 233 ms at N = 2,000, 4,000 and 8,000 (34, 68 and 136 KB). After: N items, and 1, 2 and 5 ms. |
 
+**Untested guards.** The load fails with the code `JsonDocument.append`
+answers when a slot cannot be added (`std/yaml-json.ts:830` in `buildSeq`,
+`:913` in `buildMap`, `:960` in `buildOwnMap`). These returns are read from
+the code only, since no input reaches them. `append` refuses only past
+2^31 − 1 slots, and a document cannot use that many: a container's slots,
+the ones its moves leave behind included, come to at most four per member
+plus four, so the 2^22 values a document holds use at most 2^25 slots. `append`'s
+own refusals are tested in [json.md](json.md) ("The builders' limits").
+`YamlLineIndex.byteColumn`'s `Err` for a line start past its offset
+(`std/yaml-lines.ts:176`) is untested too: the search answers the last line
+start at or before the offset, so no input reaches it, and the test is what
+lets `offset - start` be proved in range.
+
 ## Properties verified
 
 Each property below is pinned by a test that fails if it stops holding; the

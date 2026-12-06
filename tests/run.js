@@ -4192,6 +4192,163 @@ if (dealtHere("fileWasi")) {
   }
 }
 
+// ---- The embedded time zone database (WP64 S6) -----------------------------------
+//
+// `--embed-tzdata` compiles the IANA zones into the program in place of the
+// host's zone files. The program tests/link/std_temporal_tzdata_embedded runs
+// natively there; here the same source is built with `--profile wasi`, every
+// zone and only the named ones, run by examples/wasi-host.mjs, and held to
+// that native run's `expected.out`. The rest are native: a `--deterministic`
+// build with the flag runs, a zone the source never names misses under
+// `named` with a note naming the full flag, and a wasm32 build that reaches
+// the host's database at two sites is refused once.
+if (SHARD === 1 && selects("std_temporal_tzdata", "embed-tzdata", "wasi")) {
+  const tzDir = path.join(buildDir, "temporal-tzdata")
+  fs.rmSync(tzDir, { recursive: true, force: true })
+  fs.mkdirSync(tzDir, { recursive: true })
+  const embedDir = path.join(linkDir, "std_temporal_tzdata_embedded")
+  const embedSource = path.join(embedDir, "main.ts")
+  const embedWant = fs.readFileSync(path.join(embedDir, "expected.out"), "utf8")
+  if (WASI_SYSROOT && has("wasm-ld")) {
+    for (const flag of ["--embed-tzdata", "--embed-tzdata=named"]) {
+      const out = path.join(tzDir, flag.endsWith("named") ? "named" : "all")
+      const module = `${out}.wasm`
+      const built = spawnNish([embedSource, "-o", out + path.sep, "--link", module, "--profile", "wasi", flag], {
+        cwd: root,
+        encoding: "utf8",
+      })
+      const ran =
+        built.status === 0
+          ? spawnSync("node", ["--no-warnings", "examples/wasi-host.mjs", module], {
+              cwd: root,
+              encoding: "utf8",
+              timeout: 60000,
+            })
+          : built
+      check(
+        `std_temporal_tzdata: the \`--profile wasi ${flag}\` build (sysroot ${WASI_SYSROOT}) resolves IANA zones and prints the native run's lines`,
+        ran.status === 0 && ran.stdout === embedWant,
+        shown(ran)
+      )
+    }
+  } else {
+    skip(
+      `skipped: std_temporal_tzdata: no WASI sysroot${has("wasm-ld") ? "" : " and no wasm-ld"} (set WASI_SYSROOT): the wasi builds with --embed-tzdata are not run`
+    )
+  }
+  const detDir = path.join(tzDir, "deterministic")
+  const detBuilt = spawnNish(
+    [embedSource, "-o", detDir + path.sep, "--link", path.join(detDir, "app"), "--deterministic", "--embed-tzdata=named"],
+    { cwd: root, encoding: "utf8" }
+  )
+  const detRan = detBuilt.status === 0 ? spawnSync(path.join(detDir, "app"), [], { encoding: "utf8" }) : detBuilt
+  check(
+    "std_temporal_tzdata: a `--deterministic --embed-tzdata=named` build compiles and prints the zones its source names",
+    detRan.status === 0 && detRan.stdout === embedWant,
+    shown(detRan)
+  )
+  // A zone built at run time is not quoted, so `named` leaves it out.
+  const missSource = path.join(tzDir, "miss.ts")
+  fs.writeFileSync(
+    missSource,
+    [
+      'import { instantFrom } from "nish/temporal"',
+      "",
+      "export const main = (): void => {",
+      '  const city = "Tokyo"',
+      '  console.log(instantFrom("2024-01-01T00:00:00Z").toZonedDateTimeISO("Asia/" + city).toString())',
+      "}",
+      "",
+    ].join("\n")
+  )
+  for (const flag of ["--embed-tzdata", "--embed-tzdata=named"]) {
+    const out = path.join(tzDir, flag.endsWith("named") ? "miss-named" : "miss-all")
+    const built = spawnNish([missSource, "-o", out + path.sep, "--link", path.join(out, "app"), flag], {
+      cwd: root,
+      encoding: "utf8",
+    })
+    const ran = built.status === 0 ? spawnSync(path.join(out, "app"), [], { encoding: "utf8" }) : built
+    if (flag.endsWith("named")) {
+      check(
+        "std_temporal_tzdata: under `--embed-tzdata=named` a zone the source never names misses, and the RangeError names `--embed-tzdata`",
+        built.status === 0 &&
+          ran.status !== 0 &&
+          ran.stderr.includes(
+            '"Asia/Tokyo" is not a time zone (this build embeds only the zones its source names: build with --embed-tzdata for every zone)'
+          ),
+        shown(ran)
+      )
+    } else {
+      check(
+        "std_temporal_tzdata: under `--embed-tzdata` the same zone, built at run time, resolves",
+        ran.status === 0 && ran.stdout === "2024-01-01T09:00:00+09:00[Asia/Tokyo]\n",
+        shown(ran)
+      )
+    }
+  }
+  // Two sites reach the host's database: one refusal names the flag.
+  const twiceSource = path.join(tzDir, "twice.ts")
+  fs.writeFileSync(
+    twiceSource,
+    [
+      'import { instantFrom, zonedDateTimeFrom } from "nish/temporal"',
+      "",
+      "export const main = (): void => {",
+      '  console.log(zonedDateTimeFrom("2024-03-10T12:00:00-04:00[America/New_York]").toString())',
+      '  console.log(instantFrom("2024-01-01T00:00:00Z").toZonedDateTimeISO("Europe/Paris").toString())',
+      "}",
+      "",
+    ].join("\n")
+  )
+  const twiceDir = path.join(tzDir, "twice")
+  const twice = spawnNish(
+    [twiceSource, "-o", twiceDir + path.sep, "--link", path.join(twiceDir, "app"), "--target", "wasm32", "--json"],
+    { cwd: root, encoding: "utf8" }
+  )
+  const twiceCodes = twice.stdout.split("\n").filter((line) => line.includes('"severity":"error"'))
+  check(
+    "std_temporal_tzdata: a wasm32 build that reaches the host's database at two sites is refused once, with NL2855",
+    twice.status === 1 && twiceCodes.length === 1 && twiceCodes[0].includes('"code":"NL2855"'),
+    shown(twice)
+  )
+  // epochNanosecondsI64 past either end of the i64 range panics with a
+  // RangeError, never wraps: one nanosecond past each end, Instant and
+  // ZonedDateTime, each in a program of its own so one panic cannot hide another.
+  const nsCases = [
+    ["instant-low", 'instantFrom("1677-09-21T00:12:43.145224191Z")', "Instant"],
+    ["instant-high", 'instantFrom("2262-04-11T23:47:16.854775808Z")', "Instant"],
+    ["zoned-high", 'zonedDateTimeFrom("2262-04-11T23:47:16.854775808+00:00[UTC]")', "ZonedDateTime"],
+  ]
+  for (const [name, value, what] of nsCases) {
+    const source = path.join(tzDir, `ns-${name}.ts`)
+    fs.writeFileSync(
+      source,
+      [
+        'import { instantFrom, zonedDateTimeFrom } from "nish/temporal"',
+        "",
+        "export const main = (): void => {",
+        `  console.log(\`\${${value}.epochNanosecondsI64()}\`)`,
+        "}",
+        "",
+      ].join("\n")
+    )
+    const out = path.join(tzDir, `ns-${name}`)
+    const built = spawnNish([source, "-o", out + path.sep, "--link", path.join(out, "app")], {
+      cwd: root,
+      encoding: "utf8",
+    })
+    const ran = built.status === 0 ? spawnSync(path.join(out, "app"), [], { encoding: "utf8" }) : built
+    check(
+      `std_temporal: ${what}.epochNanosecondsI64 one nanosecond past the i64 range (${name}) panics with its RangeError`,
+      built.status === 0 &&
+        ran.status !== 0 &&
+        ran.stdout === "" &&
+        ran.stderr.includes(`RangeError: ${what}: epochNanosecondsI64 is outside the i64 range, 1677-09-21 to 2262-04-11`),
+      shown(ran)
+    )
+  }
+}
+
 // WP44 §9 Q7: the checker refuses the four file builtins on a wasm32 target
 // (NL2718), but IR compiled for the host reaches `--profile wasm` unchecked.
 // runtime-wasm.c answers each -38 (`ENOSYS`), so such a module links, imports
@@ -8041,6 +8198,28 @@ if (dealtHere("stdPanics")) {
     `std-panics: no std/ module gains its first panic site`,
     unreported.length === 0 && fresh.length === 0,
     fresh.join("\n")
+  )
+  // fetch's read and write windows and `FetchPool`'s probe are refused by
+  // guards no caller reaches (docs/security/fetch.md, "Untested"): each guard
+  // is what proves the slice after it, so removing one leaves an unproven site
+  // in its function, which this names.
+  const fetchWindowFunctions = ["FetchPool.take", "httpClientReadRawAsync", "httpClientWriteRawAsync"]
+  const fetchWindows = reports
+    .flatMap((report) => report.functions)
+    .filter((fn) => fn.module === "std/net/fetch.ts" && fetchWindowFunctions.includes(fn.name))
+  const fetchWindowGaps = fetchWindows.flatMap((fn) =>
+    fn.panics
+      .filter((site) => ["index", "slice", "overflow"].includes(site.kind) && !site.proven)
+      .map((site) => `${fn.name}: ${site.kind} at std/net/fetch.ts:${site.line}:${site.column} is not proven`)
+  )
+  check(
+    `std-panics: fetch's read and write window guards and FetchPool's probe guard prove every slice in ${fetchWindowFunctions.join(", ")}`,
+    fetchWindowFunctions.every((name) =>
+      fetchWindows.some((fn) => fn.name === name && fn.panics.some((site) => site.kind === "slice"))
+    ) && fetchWindowGaps.length === 0,
+    fetchWindowGaps.length > 0
+      ? fetchWindowGaps.join("\n")
+      : `a function of ${fetchWindowFunctions.join(", ")} is missing from std/net/fetch.ts's report, or has no slice site`
   )
   check(
     `std-panics: ${baselineName} is lowered wherever a count fell`,
@@ -54391,11 +54570,11 @@ if (!only || "std_temporal_zoned".includes(only)) {
   )
 }
 
-// On wasm32 there is no file to read a zone from (S6 embeds the database), and
-// a zone id is a runtime string, so any program that reaches ZonedDateTime
-// reaches the TZif loader: the build is refused, naming getenv, rather than
-// answering a RangeError at run time. A program that names no zone still
-// builds there with nish/temporal imported.
+// On wasm32 there is no file to read a zone from, and a zone id is a runtime
+// string, so any program that reaches ZonedDateTime reaches the host's zone
+// database: without `--embed-tzdata` the build is refused, naming the flag,
+// rather than answering a RangeError at run time. A program that names no
+// zone still builds there with nish/temporal imported.
 if (!only || "std_temporal_zoned".includes(only)) {
   const dir = path.join(buildDir, "temporal_zoned_wasm32")
   fs.rmSync(dir, { recursive: true, force: true })
@@ -54416,9 +54595,26 @@ if (!only || "std_temporal_zoned".includes(only)) {
     { cwd: root, encoding: "utf8" }
   )
   check(
-    "link/std_temporal_zoned: a program that reaches ZonedDateTime is refused for wasm32, naming getenv",
-    zoned.status === 1 && /`getenv` reaches the operating system, and a wasm32 build has none/.test(zoned.stderr),
+    "link/std_temporal_zoned: a program that reaches ZonedDateTime is refused for wasm32, naming --embed-tzdata",
+    zoned.status === 1 && /a wasm32 build has no zone files to read: build with `--embed-tzdata`/.test(zoned.stderr),
     `${zoned.stdout}${zoned.stderr}`
+  )
+  const embedded = spawnSync(
+    NISH,
+    withAllowPanics(NISH, [
+      path.join(linkDir, "std_temporal_zoned", "main.ts"),
+      "--target",
+      "wasm32",
+      "--embed-tzdata",
+      "-o",
+      `${path.join(dir, "embedded")}/`,
+    ]),
+    { cwd: root, encoding: "utf8" }
+  )
+  check(
+    "link/std_temporal_zoned: with --embed-tzdata the same program builds for wasm32",
+    embedded.status === 0 && fs.existsSync(path.join(dir, "embedded", "main.ll")),
+    `${embedded.stdout}${embedded.stderr}`
   )
 }
 

@@ -1522,7 +1522,7 @@ export const main = (): i32 => {
   let d: i32 = 0;
   while (d < bad.diagnosticCount()) {
     const at = bad.diagnosticStart(d);
-    console.log(`${lines.line(at)}:${lines.column(at)} ${yamlErrorName(bad.diagnosticCode(d))} ${bad.diagnosticMessage(d)}`);
+    console.log(`${lines.line(at)}:${lines.column(at).unwrapOr(0)} ${yamlErrorName(bad.diagnosticCode(d))} ${bad.diagnosticMessage(d)}`);
     d += 1;
   }
   // 2:7 UNEXPECTED_COMMA Missing value before ","
@@ -1582,7 +1582,7 @@ export const main = (): i32 => {
   const root = stream.documentRoot(0);
   const lines = new YamlLineIndex(text);
   const adapter = pathNode(stream, root, ["development", "adapter"]);
-  console.log(`${stream.text(adapter)} at ${lines.line(stream.start(adapter))}:${lines.column(stream.start(adapter))}`); // postgres at 2:12
+  console.log(`${stream.text(adapter)} at ${lines.line(stream.start(adapter))}:${lines.column(stream.start(adapter)).unwrapOr(0)}`); // postgres at 2:12
   console.log(stream.text(pathNode(stream, root, ["development", "host"]))); // dev.local
   const pair = pathPair(stream, root, ["development", "adapter"]);
   return pair === pathPair(stream, root, ["defaults", "adapter"]) ? 0 : 1;
@@ -1597,7 +1597,12 @@ default: `-1` for a node or an offset, and `0`, `false` or `""` otherwise.
 `stream.source`, as are a diagnostic's `diagnosticStart` and
 `diagnosticEnd`. `new YamlLineIndex(text)` from `nish/yaml-lines` turns an
 offset into a 1-based `line` and `column` (in characters; `byteColumn` counts
-bytes); a line break is LF, CR LF or a lone CR.
+bytes); a line break is LF, CR LF or a lone CR. `line` clamps an offset to
+the text. `column` and `byteColumn` answer a `Result<i32, string>`: `Ok` for
+an offset from 0 to the text's length (a range's `end` included), and an `Err`
+naming the offset for one outside the text, or for a column past the largest
+`i32`. The examples here read it with `unwrapOr(0)`, so a slip prints column
+0, which no place has.
 
 **Diagnostics.** `diagnosticCount`, `errorCount` and `warningCount` count
 them; each has a `YAML_ERR_*` code, named by `yamlErrorName` the way other
@@ -1646,7 +1651,7 @@ import { YamlLineIndex } from "nish/yaml-lines";
 const place = (text: string, doc: JsonDocument, root: i32): string => {
   const lines = new YamlLineIndex(text);
   const at = doc.start(doc.get(root, "port"));
-  return `${lines.line(at)}:${lines.column(at)}`;
+  return `${lines.line(at)}:${lines.column(at).unwrapOr(0)}`;
 };
 
 export const main = (): i32 => {

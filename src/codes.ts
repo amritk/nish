@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1032
+export const RULE_COUNT: i32 = 1033
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -361,6 +361,8 @@ const diagnosticRules = (): string[] => [
   "NL2599",
   " and cannot be the default of another `??`: the default stands in for a missing value, so it is a value; give this one a default of its own first, `a ?? (b ?? d)`",
   "NL2371",
+  ": build with `--embed-tzdata` to compile the IANA time zones into the program, or `--embed-tzdata=named` for only the zones it names \u2014 the chain that reaches it: ",
+  "NL2855",
   " parameters, and Nish passes at most two, the value and its key: JavaScript's third, the map itself, is the receiver the call already names, so read that instead",
   "NL2771",
   "--emit-ts cannot write this compound assignment, whose target it would read twice and which holds a call, a step or an element read: hoist the index into a const",

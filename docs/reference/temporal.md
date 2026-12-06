@@ -372,7 +372,8 @@ are wall-clock values with no time zone, and `PlainYearMonth` and
 `PlainMonthDay` are a date with its day or its year left out (`2024-01`,
 `12-25`); `Instant` is an exact point on the
 UTC timeline; `ZonedDateTime` is an instant in a time zone (`UTC`, a fixed
-offset, or an IANA zone read from `$TZDIR`, else `/usr/share/zoneinfo`);
+offset, or an IANA zone read from `$TZDIR`, else `/usr/share/zoneinfo`, or
+compiled in by `--embed-tzdata`);
 `Duration` is ten signed fields, `years` to `nanoseconds`.
 Every method answers a new value. A field reads as Temporal's getter of the
 same name does (`d.year`, `d.dayOfWeek`, `t.nanosecond`), and the string
@@ -416,11 +417,13 @@ Temporal refuses panics with its `RangeError`.
 `PlainYearMonth` or `PlainMonthDay`, the `ZonedDateTime` bags
 (`{ disambiguation: "reject" }`, its `with`), `relativeTo` for a
 `Duration`'s calendar units, calendars other than `iso8601`, locale-aware
-formatting, and `epochNanoseconds`,
-which is a `bigint` in JavaScript. An `Instant` is any nanosecond in
-Temporal's range of ±10^8 days from 1970, held as `i64` seconds and `i32`
-nanoseconds; a `Duration`'s fields are `i64`, which is narrower than
-Temporal's for microseconds and nanoseconds alone.
+formatting, and `epochNanoseconds`, which is a `bigint` in JavaScript. An
+`Instant` is any nanosecond in Temporal's range of ±10^8 days from 1970,
+held as `i64` seconds and `i32` nanoseconds; `epochNanosecondsI64` answers
+its nanoseconds as one `i64` (a `bigint` to a JavaScript host) for
+1677-09-21 to 2262-04-11, the range an `i64` holds, and panics with a
+`RangeError` outside it. A `Duration`'s fields are `i64`, which is narrower
+than Temporal's for microseconds and nanoseconds alone.
 
 </scalar-detail>
 
@@ -1322,6 +1325,7 @@ class Instant
 | `new Instant(epochSeconds: i64, nanoseconds: i64 = 0)` | The instant `epochSeconds` seconds and `nanoseconds` nanoseconds after the epoch. This is this module's constructor, not Temporal's, whose `new Temporal.Instant(epochNanoseconds)` takes a `bigint`; use `instantFromEpochMilliseconds` or `instantFrom` for a portable program. Panics with a `RangeError` outside ±10^8 days of the epoch. |
 | `readonly epochMilliseconds: f64` | Milliseconds since 1970-01-01T00:00:00Z, rounded toward negative infinity. |
 | `add(duration: Duration): Instant` | This instant moved by `duration`, which may hold hours and smaller units only: a day is not always 24 hours once a zone is involved, so Temporal refuses days and larger units here, and so does this, with a `RangeError`. |
+| `epochNanosecondsI64(): i64` | Temporal's `epochNanoseconds` as an `i64`, which a JavaScript host sees as the same `bigint`: the nanoseconds since 1970-01-01T00:00:00Z. Not part of Temporal. It holds the instants from 1677-09-21T00:12:43.145224192Z to 2262-04-11T23:47:16.854775807Z, and panics with a `RangeError` outside them. |
 | `equals(other: Instant): boolean` | Whether `other` is the same instant. |
 | `round(options: RoundOptions): Instant` | This instant rounded to `roundingIncrement` of `smallestUnit`, an hour at most, counted from the epoch; the increment divides a day. |
 | `since(other: Instant, options: DifferenceOptions \| null = null): Duration` | The time from `other` to this instant: `other.until(this)` without options, and with them the difference to `other` rounded with the mode's ceiling and floor swapped, then negated, as Temporal's `since` reads them. |
@@ -1587,8 +1591,9 @@ class TotalOptions
 A moment in a time zone: `Temporal.ZonedDateTime` in the ISO 8601
 calendar. The zone is `UTC`, a fixed offset such as `+05:30`, or an IANA
 name such as `America/New_York` read from the zoneinfo directory
-(`$TZDIR`, else `/usr/share/zoneinfo`); an IANA zone does not build for
-`wasm32`. Every field is Temporal's getter of the same name.
+(`$TZDIR`, else `/usr/share/zoneinfo`). A `wasm32` or `--deterministic`
+build reaches an IANA zone only with `--embed-tzdata`, which compiles the
+database into the program. Every field is Temporal's getter of the same name.
 
 ```ts
 class ZonedDateTime
@@ -1622,6 +1627,7 @@ class ZonedDateTime
 | `readonly year: i32` | The year. |
 | `readonly yearOfWeek: i32` | The year the ISO week belongs to. |
 | `add(duration: Duration): ZonedDateTime` | This moment moved by `duration`: the years, months, weeks and days move the wall-clock date, with the day constrained to the new month, and the time is found again in the zone (a skipped time moves forward by the gap, a repeated one takes the earlier); then the hours and smaller units move the exact time. Panics with a `RangeError` outside Temporal's range. |
+| `epochNanosecondsI64(): i64` | Temporal's `epochNanoseconds` as an `i64`, which a JavaScript host sees as the same `bigint`: the nanoseconds since 1970-01-01T00:00:00Z. Not part of Temporal. It holds the moments from 1677-09-21T00:12:43.145224192Z to 2262-04-11T23:47:16.854775807Z, and panics with a `RangeError` outside them. |
 | `equals(other: ZonedDateTime): boolean` | Whether `other` is the same instant in a zone of the same id. |
 | `getTimeZoneTransition(direction: string): ZonedDateTime \| null` | The next or the previous instant the zone's offset changes, strictly after or before this one. Panics with a `RangeError` on another direction. |
 | `round(options: RoundOptions): ZonedDateTime` | This moment rounded to `roundingIncrement` of `smallestUnit`, a day at most. A day rounds by 1 alone, between the instants the day starts and the next one does, so a day the zone shortens or lengthens rounds by its own length; a smaller unit rounds the wall-clock time and resolves it with this moment's offset where the zone still offers it, else as `compatible`. |
