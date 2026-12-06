@@ -236,7 +236,7 @@ the compiler prints a performance warning that names the `nish:simd` rewrite.
 A warning never stops the build.
 
 **A floating-point sum (NL9032).** A loop that adds an `f64[]` or `f32[]` into
-an accumulator, `acc += xs[i]` or `for (const x of xs) acc += x`, stays scalar
+an accumulator, `acc += xs[i]`, stays scalar
 because LLVM keeps a floating-point sum in source order: adding the lanes
 separately rounds differently. Add two `f64` or four `f32` lanes at once, then
 `sum` them and add the elements left over:
@@ -305,5 +305,5 @@ export const main = (): i32 => {
 ```
 
 That prints `33`. The warnings match only a loop over the whole array, from
-`let i = 0` to `i < xs.length` (or a `for...of`), whose body is the sum or the
-`if` alone. A target without vector instructions, `wasm32` here, gets neither.
+`let i = 0` to `i < xs.length`, whose body is the sum or the `if` alone; a
+`for...of` sum gets no warning. A target without vector instructions, `wasm32` here, gets neither.

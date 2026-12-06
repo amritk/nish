@@ -39,6 +39,5 @@ export const main = (): number => {
   }
   console.log(total(xs));
   console.log(totalF32(ys));
-  console.log(total(xs));
   return 0;
 };

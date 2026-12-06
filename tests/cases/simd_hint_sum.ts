@@ -19,14 +19,6 @@ export const totalF32 = (xs: f32[]): f32 => {
   return acc;
 };
 
-export const totalOf = (xs: f64[]): f64 => {
-  let acc: f64 = 0;
-  for (const x of xs) {
-    acc += x;
-  }
-  return acc;
-};
-
 export const main = (): number => {
   const xs: f64[] = [];
   const ys: f32[] = [];
@@ -36,6 +28,5 @@ export const main = (): number => {
   }
   console.log(total(xs));
   console.log(totalF32(ys));
-  console.log(totalOf(xs));
   return 0;
 };

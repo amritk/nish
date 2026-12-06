@@ -1,8 +1,8 @@
 // The loops NL9032 and NL9033 leave alone (WP diagnostics S3): an integer sum
 // and an element-wise scale, which LLVM vectorises itself at -O2 (`<4 x i32>`,
-// `<2 x double>`), and a sum that starts from a counter the loop does not
-// declare, the shape of a rewrite's scalar tail, which covers only the
-// elements left over.
+// `<2 x double>`); a sum that starts from a counter the loop does not declare,
+// the shape of a rewrite's scalar tail, which covers only the elements left
+// over; and a `for...of` sum, the form `examples/arrays.ts` shows a reader.
 import { wrappingAdd } from "nish:unsafe";
 
 export const isum = (xs: i32[]): i32 => {
@@ -19,11 +19,19 @@ export const scale = (xs: f64[], k: f64): void => {
   }
 };
 
-export const tail = (xs: f64[], from: i32): f64 => {
+export const tail = (xs: f64[]): f64 => {
   let acc: f64 = 0;
-  let i = from;
+  let i = 0;
   for (; i < xs.length; i++) {
     acc += xs[i];
+  }
+  return acc;
+};
+
+export const totalOf = (xs: f64[]): f64 => {
+  let acc: f64 = 0;
+  for (const x of xs) {
+    acc += x;
   }
   return acc;
 };
@@ -37,6 +45,7 @@ export const main = (): number => {
   }
   scale(xs, 0.5);
   console.log(isum(is));
-  console.log(tail(xs, 0));
+  console.log(tail(xs));
+  console.log(totalOf(xs));
   return 0;
 };

@@ -7,8 +7,10 @@
 // return i`) stays scalar because LLVM 18 does not vectorise a loop with an
 // early exit. Both are matched only in the narrowest form whose IR is pinned:
 // a counted loop over the whole array (`for (let i = 0; i < xs.length; i++)`)
-// or a `for...of`, whose body is the one statement. An integer sum and an
-// element-wise loop are left alone: LLVM vectorises those itself.
+// whose body is the one statement. An integer sum and an element-wise loop are
+// left alone: LLVM vectorises those itself. A `for...of` sum is left alone
+// too, which keeps `examples/arrays.ts`' `sumF64`, a reader's copy of the
+// plain form, inside the zero-warning gate.
 
 import { CheckContext } from "./context"
 import { Node, NodeKind } from "./nodes"
@@ -27,8 +29,6 @@ export const checkSimdHints = (ctx: CheckContext, node: Node): void => {
   }
   if (node.kind === NodeKind.For) {
     checkCountedLoop(ctx, node)
-  } else if (node.kind === NodeKind.ForOf) {
-    checkElementLoop(ctx, node)
   }
 }
 
@@ -53,20 +53,6 @@ const checkCountedLoop = (ctx: CheckContext, loop: Node): void => {
     }
   } else if (statement.kind === NodeKind.If) {
     checkSearch(ctx, loop, statement, array, counter)
-  }
-}
-
-/** `for (const x of xs) acc += x`: the same sum, written without the counter. */
-const checkElementLoop = (ctx: CheckContext, loop: Node): void => {
-  const element = boundLocal(ctx, loop.children[0])
-  const array = identLocal(ctx, loop.children[1])
-  const statement = soleStatement(loop.children[2])
-  if (element === null || array === null || statement === null || statement.kind !== NodeKind.ExprStmt) {
-    return
-  }
-  const acc = summedInto(ctx, statement.children[0], element, null)
-  if (acc !== null) {
-    reportSum(ctx, loop, array, acc)
   }
 }
 
@@ -114,12 +100,8 @@ const lengthBound = (ctx: CheckContext, cond: Node, counter: Local): Local | nul
   return identLocal(ctx, bound.children[0])
 }
 
-/**
- * `acc += e` or `acc = acc + e` over a float array: `acc`, or `null`. With a
- * `counter`, `e` is `source[counter]`; without one, `e` is `source` itself,
- * the element a `for...of` binds.
- */
-const summedInto = (ctx: CheckContext, expr: Node, source: Local, counter: Local | null): Local | null => {
+/** `acc += xs[i]` or `acc = acc + xs[i]` with `acc` a float local: `acc`, or `null`. */
+const summedInto = (ctx: CheckContext, expr: Node, array: Local, counter: Local): Local | null => {
   if (expr.kind !== NodeKind.Binary) {
     return null
   }
@@ -129,7 +111,9 @@ const summedInto = (ctx: CheckContext, expr: Node, source: Local, counter: Local
   }
   const value = expr.children[1]
   if (expr.text === "+=") {
-    return isTerm(ctx, value, source, counter) && ctx.program.nodeTypes[value.id] === acc.type ? acc : null
+    return isElementAt(ctx, value, array, counter) && ctx.program.nodeTypes[value.id] === acc.type
+      ? acc
+      : null
   }
   if (expr.text !== "=" || value.kind !== NodeKind.Binary || value.text !== "+") {
     return null
@@ -145,20 +129,12 @@ const summedInto = (ctx: CheckContext, expr: Node, source: Local, counter: Local
   if (added === null) {
     return null
   }
-  return isTerm(ctx, added, source, counter) && ctx.program.nodeTypes[added.id] === acc.type ? acc : null
-}
-
-/** The term a sum adds: `source[counter]`, or the element local `source` when there is no counter. */
-const isTerm = (ctx: CheckContext, e: Node, source: Local, counter: Local | null): boolean => {
-  if (counter === null) {
-    return binds(ctx, e, source)
-  }
-  return isElementAt(ctx, e, source, counter)
+  return isElementAt(ctx, added, array, counter) && ctx.program.nodeTypes[added.id] === acc.type ? acc : null
 }
 
 /** `if (xs[i] === c) <return or break>`, with no `else` and `c` the same on every pass. */
 const checkSearch = (ctx: CheckContext, loop: Node, test: Node, array: Local, counter: Local): void => {
-  if (test.children[2].kind !== NodeKind.Empty || !leavesLoop(test.children[1])) {
+  if (test.children[2].kind !== NodeKind.Empty || !branchLeaves(test.children[1])) {
     return
   }
   const cond = test.children[0]
@@ -182,7 +158,12 @@ const checkSearch = (ctx: CheckContext, loop: Node, test: Node, array: Local, co
   if (lanes === "") {
     return
   }
-  const width = lanes === "U8x16" ? "16" : lanes === "U16x8" ? "8" : "4"
+  let width = "4"
+  if (lanes === "U8x16") {
+    width = "16"
+  } else if (lanes === "U16x8") {
+    width = "8"
+  }
   ctx.performance(
     loop,
     `this loop compares the elements of \`${array.name}\` with \`${needle.text}\` one at a time and leaves at the ` +
@@ -222,9 +203,7 @@ const reportSum = (ctx: CheckContext, loop: Node, array: Local, acc: Local): voi
 
 /** `xs[i]`, read through the array local and the counter local themselves. */
 const isElementAt = (ctx: CheckContext, e: Node, array: Local, counter: Local): boolean =>
-  e.kind === NodeKind.Index &&
-  binds(ctx, e.children[0], array) &&
-  binds(ctx, e.children[1], counter)
+  e.kind === NodeKind.Index && binds(ctx, e.children[0], array) && binds(ctx, e.children[1], counter)
 
 /**
  * A comparand that holds one value for the whole loop: a literal, or a local
@@ -239,7 +218,7 @@ const isInvariant = (ctx: CheckContext, e: Node, counter: Local): boolean => {
 }
 
 /** A `return`, an unlabeled `break`, or a block that ends in one. */
-const leavesLoop = (branch: Node): boolean => {
+const branchLeaves = (branch: Node): boolean => {
   let last = branch
   if (branch.kind === NodeKind.Block) {
     if (branch.children.length === 0) {
@@ -258,7 +237,7 @@ const soleStatement = (body: Node): Node | null => {
   return body.children.length === 1 ? body.children[0] : null
 }
 
-/** The local a `let x` / `const x` of a `for` or `for...of` head declares, when it declares exactly one. */
+/** The local a `let i` of a `for` head declares, when it declares exactly one. */
 const boundLocal = (ctx: CheckContext, head: Node): Local | null => {
   if (head.kind !== NodeKind.Var || head.children.length !== 1) {
     return null

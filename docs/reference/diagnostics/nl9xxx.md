@@ -2,7 +2,7 @@
 
 # NL9xxx\: performance warnings
 
-The 21 codes of band 9. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 23 codes of band 9. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL9001
 
@@ -572,4 +572,65 @@ export const main = (): void => {
 
 ```log
 `a` is never `null` or `undefined`, so `??` never runs its default: the build keeps the left operand alone (drop `?? 1`)
+```
+
+## NL9032
+
+The message of a warning `--no-warn-performance` turns off contains:
+
+```log
+…and LLVM keeps a floating-point sum in source order…
+```
+
+[`nl9032_float_sum.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl9032_float_sum.ts):
+
+```ts
+// NL9032: a floating-point sum over an array names the `nish:simd` rewrite with the array, the accumulator and the lane count.
+export const total = (xs: f64[]): f64 => {
+  let acc: f64 = 0;
+  for (let i = 0; i < xs.length; i++) {
+    acc += xs[i];
+  }
+  return acc;
+};
+
+export const main = (): number => {
+  console.log(total([1, 2, 3]));
+  return 0;
+};
+```
+
+```log
+this loop adds the elements of `xs` into `acc` one at a time, and LLVM keeps a floating-point sum in source order, so it stays scalar: add 2 lanes at once with `nish:simd` — `v = add(v, loadF64x2(xs, i))` from `splatF64x2(0)` while `i <= xs.length - 2`, then `sum(v)` and the elements left over — which rounds in a different order, so the last bits of the total can differ
+```
+
+## NL9033
+
+The message of a warning `--no-warn-performance` turns off contains:
+
+```log
+…and LLVM does not vectorise a loop with an early exit…
+```
+
+[`nl9033_early_exit_search.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl9033_early_exit_search.ts):
+
+```ts
+// NL9033: a search that leaves at the first match names the `nish:simd` rewrite with the array, the needle and the lane count.
+export const find = (bytes: u8[], c: u8): i32 => {
+  for (let i = 0; i < bytes.length; i++) {
+    if (bytes[i] === c) {
+      return i;
+    }
+  }
+  return -1;
+};
+
+export const main = (): number => {
+  console.log(find([1, 2, 3], 2));
+  return 0;
+};
+```
+
+```log
+this loop compares the elements of `bytes` with `c` one at a time and leaves at the first match, and LLVM does not vectorise a loop with an early exit, so it stays scalar: compare 16 lanes at once with `nish:simd` — `any(eq(loadU8x16(bytes, i), splatU8x16(c)))` while `i <= bytes.length - 16` — and scan one by one only the block that matches and the elements left over
 ```
