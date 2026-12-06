@@ -380,10 +380,10 @@ const ytMergeUnits = (t: Suite): void => {
   t.eqI32("pathPair names the pair inside the merged map", pair, pathPair(stream, root, ["base", "x"]));
   const lines = new YamlLineIndex(text);
   const key: i32 = stream.key(pair);
-  t.eqStr("at the merged key's line and column", `${lines.line(stream.start(key))}:${lines.column(stream.start(key))}`, "2:3");
+  t.eqStr("at the merged key's line and column", `${lines.line(stream.start(key))}:${lines.column(stream.start(key)).unwrapOr(0)}`, "2:3");
   t.eqStr("named by the merged key", keyText(stream, key), "x");
   const node: i32 = pathNode(stream, root, ["m", "x"]);
-  t.eqStr("its value is the merged value", `${lines.line(stream.start(node))}:${lines.column(stream.start(node))}`, "2:6");
+  t.eqStr("its value is the merged value", `${lines.line(stream.start(node))}:${lines.column(stream.start(node)).unwrapOr(0)}`, "2:6");
   t.eqI32("every step matches", pathMatch(stream, root, ["m", "x"]), 2);
   const loop = parseYaml("a: &a\n  <<: *a\n  x: 1\nm:\n  <<: *a\n");
   t.eqI32("a merge through an unresolved self-alias ends the walk", pathMatch(loop, loop.documentRoot(0), ["m", "q"]), 1);
@@ -456,18 +456,33 @@ const ytLineUnits = (t: Suite): void => {
   t.eqI32("LF, CRLF and CR are each one break", lines.lineCount(), 4);
   t.eqI32("line of 0", lines.line(0), 1);
   t.eqI32("line of 3", lines.line(3), 2);
-  t.eqI32("column of 3", lines.column(3), 2);
+  t.eqI32("column of 3", lines.column(3).unwrapOr(0), 2);
   t.eqI32("line of 6", lines.line(6), 3);
   t.eqI32("line of 8", lines.line(8), 4);
-  t.eqI32("the end has a position", lines.column(9), 2);
+  t.eqI32("the end has a position", lines.column(9).unwrapOr(0), 2);
   t.eqI32("a negative offset clamps", lines.line(-5), 1);
   t.eqI32("lineStart", lines.lineStart(3), 6);
   t.eqI32("lineStart clamps", lines.lineStart(99), 8);
-  t.eqI32("byteColumn", lines.byteColumn(4), 3);
+  t.eqI32("byteColumn", lines.byteColumn(4).unwrapOr(0), 3);
   t.eqI32("an empty text has one line", new YamlLineIndex("").lineCount(), 1);
   const wideChars = new YamlLineIndex("é😀x");
-  t.eqI32("a column counts characters", wideChars.column(6), 3);
-  t.eqI32("a byteColumn counts bytes", wideChars.byteColumn(6), 7);
+  t.eqI32("a column counts characters", wideChars.column(6).unwrapOr(0), 3);
+  t.eqI32("a byteColumn counts bytes", wideChars.byteColumn(6).unwrapOr(0), 7);
+  // The two answer an offset outside the text as an Err, never a made-up
+  // column: these fail if `column` or `byteColumn` clamp it or answer Ok.
+  const ok = lines.column(9);
+  t.eqBool("the end is Ok", ok.isOk(), true);
+  t.eqI32("its column", ok.isOk() ? ok.value : -99, 2);
+  const below = lines.column(-1);
+  t.eqStr("a column below the text is an Err", below.isErr() ? below.error : "Ok", "offset -1 is outside the text, whose offsets run from 0 to 9");
+  const past = lines.column(10);
+  t.eqStr("a column past the text is an Err", past.isErr() ? past.error : "Ok", "offset 10 is outside the text, whose offsets run from 0 to 9");
+  const byteBelow = lines.byteColumn(-1);
+  t.eqStr("a byteColumn below the text is an Err", byteBelow.isErr() ? byteBelow.error : "Ok", "offset -1 is outside the text, whose offsets run from 0 to 9");
+  const bytePast = lines.byteColumn(10);
+  t.eqStr("a byteColumn past the text is an Err", bytePast.isErr() ? bytePast.error : "Ok", "offset 10 is outside the text, whose offsets run from 0 to 9");
+  const byteEnd = lines.byteColumn(9);
+  t.eqI32("the end's byteColumn is Ok", byteEnd.isOk() ? byteEnd.value : -99, 2);
 };
 
 export const ytUnits = (t: Suite): void => {
