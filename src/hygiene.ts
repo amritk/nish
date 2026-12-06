@@ -41,14 +41,17 @@ class Declared {
   }
 }
 
-/** The body the rules walk, and what the first walk found its locals used for. */
+/**
+ * The body the rules walk, and what its locals are used for outside every
+ * statement the rules might delete (`collectDeletions`).
+ */
 class HygieneScope {
   body: Node
-  declared: Declared[]
+  outside: Declared[]
 
-  constructor(body: Node, declared: Declared[]) {
+  constructor(body: Node, outside: Declared[]) {
     this.body = body
-    this.declared = declared
+    this.outside = outside
   }
 }
 
@@ -56,11 +59,20 @@ class HygieneScope {
 export const checkHygiene = (ctx: CheckContext, body: Node): void => {
   const declared: Declared[] = []
   collectDeclared(ctx.program, body, false, declared)
-  markUse(ctx.program, body, declared, true, null)
+  markUse(ctx.program, body, declared, true, [])
   for (const d of declared) {
     reportUnread(ctx, body, d)
   }
-  walkHygiene(ctx, new HygieneScope(body, declared), body, null, false)
+  // `--fix` applies every fix of a round together, so a read survives only
+  // where it lies outside every deletion the rules below might apply.
+  const candidates: Node[] = []
+  collectDeletions(ctx, body, null, false, candidates)
+  const outside: Declared[] = []
+  for (const d of declared) {
+    outside.push(new Declared(d.node, d.local))
+  }
+  markUse(ctx.program, body, outside, true, candidates)
+  walkHygiene(ctx, new HygieneScope(body, outside), body, null, false)
 }
 
 /**
@@ -150,18 +162,20 @@ const isStepOperator = (node: Node): boolean =>
  * `x = v`, `x += v`, `x++` — is a write, and a read as well only where the
  * expression's own value is used: `n++` on its own line, or as a `for`'s step,
  * does not read `n`, and `const m = n++` does. Every other mention is a read,
- * an arrow's capture included. `skip`, when it is not null, is a statement
- * left out of the walk, as though it were deleted.
+ * an arrow's capture included. `skip` holds the statements left out of the
+ * walk, as though they were deleted.
  */
 const markUse = (
   program: CheckedProgram,
   node: Node,
   declared: Declared[],
   valueUsed: boolean,
-  skip: Node | null
+  skip: Node[]
 ): void => {
-  if (skip !== null && node.id === skip.id) {
-    return
+  for (const s of skip) {
+    if (node.id === s.id) {
+      return
+    }
   }
   if (node.kind === NodeKind.Ident) {
     const at = declaredIndex(declared, program.nodeLocals[node.id])
@@ -286,7 +300,7 @@ const walkHygiene = (
     if (expr.kind !== NodeKind.Ident && isPure(expr)) {
       // `a === b;` is likelier a typo for `a = b` than a line to delete, so
       // its deletion is offered for review rather than applied by `--fix`.
-      const typo = expr.kind === NodeKind.Binary && (expr.text === "===" || expr.text === "==")
+      const typo = isTypoCompare(expr)
       const deletion: Edit[] = deletable ? [ctx.deleteStatement(node)] : []
       const applies = !typo && deletionApplies(ctx, scope, node)
       holdFinding(
@@ -316,29 +330,71 @@ const walkHygiene = (
 
 /**
  * Whether `--fix` may delete `statement`, rather than offer its deletion for
- * review. Not when the statement holds a local's only read, which would trade
- * this finding for NL2712, an error with no fix of its own; and not when it
- * indexes, since the index's bounds check is a panic site the deletion would
- * take out of the program.
+ * review. Not when the statement reads a local that nothing outside the
+ * round's candidate deletions reads, which would trade this finding for
+ * NL2712, an error with no fix of its own; and not when it indexes, since the
+ * index's bounds check is a panic site the deletion would take out of the
+ * program.
  */
 const deletionApplies = (ctx: CheckContext, scope: HygieneScope, statement: Node): boolean => {
   if (indexes(statement)) {
     return false
   }
-  const after: Declared[] = []
-  for (const d of scope.declared) {
-    after.push(new Declared(d.node, d.local))
-  }
-  markUse(ctx.program, scope.body, after, true, statement)
-  let i = 0
-  while (i < after.length) {
-    if (scope.declared[i].read && !after[i].read) {
-      return false
+  for (const d of scope.outside) {
+    if (!d.read) {
+      const probe = new Declared(d.node, d.local)
+      markUse(ctx.program, statement, [probe], true, [])
+      if (probe.read) {
+        return false
+      }
     }
-    i = i + 1
   }
   return true
 }
+
+/**
+ * Every statement the rules below might delete with a fix, gathered by the
+ * same walk `walkHygiene` makes: a pure expression statement that is not a
+ * `==` typo, and a self-assignment that is a whole statement, each sitting
+ * directly in a block and holding no index.
+ */
+const collectDeletions = (
+  ctx: CheckContext,
+  node: Node,
+  statement: Node | null,
+  deletable: boolean,
+  out: Node[]
+): void => {
+  if (node.kind === NodeKind.ExprStmt) {
+    const expr = hygieneUnwrap(node.children[0])
+    if (expr.kind !== NodeKind.Ident && isPure(expr)) {
+      if (deletable && !isTypoCompare(expr) && !indexes(node)) {
+        out.push(node)
+      }
+      return
+    }
+    collectDeletions(ctx, expr, node, deletable, out)
+    return
+  }
+  if (
+    node.kind === NodeKind.Binary &&
+    node.text === "=" &&
+    statement !== null &&
+    deletable &&
+    sameValue(ctx.program, node.children[0], node.children[1]) &&
+    !indexes(statement)
+  ) {
+    out.push(statement)
+  }
+  const block = node.kind === NodeKind.Block
+  for (const child of node.children) {
+    collectDeletions(ctx, child, child.kind === NodeKind.ExprStmt ? child : null, block, out)
+  }
+}
+
+/** `a === b;` is likelier a typo for `a = b` than a line to delete. */
+const isTypoCompare = (expr: Node): boolean =>
+  expr.kind === NodeKind.Binary && (expr.text === "===" || expr.text === "==")
 
 /** Whether `node` holds an index expression anywhere in it. */
 const indexes = (node: Node): boolean => {

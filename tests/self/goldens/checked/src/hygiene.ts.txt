@@ -22,7 +22,7 @@ struct Declared (class) size=24 align=8
   constructor -> @Declared.constructor
 struct HygieneScope (class) size=16 align=8
   field body: Node index=0 offset=0
-  field declared: Declared[] index=1 offset=8
+  field outside: Declared[] index=1 offset=8
   constructor -> @HygieneScope.constructor
 function Declared.constructor(this: Declared, node: Node, local: Local): void -> @Declared.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
@@ -31,27 +31,33 @@ function Declared.constructor(this: Declared, node: Node, local: Local): void ->
   pointer node: size=40 writesThrough=true captured=true
   pointer local: size=64 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-function HygieneScope.constructor(this: HygieneScope, body: Node, declared: Declared[]): void -> @HygieneScope.constructor [constructor]
+function HygieneScope.constructor(this: HygieneScope, body: Node, outside: Declared[]): void -> @HygieneScope.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
-  escaping: body declared
+  escaping: body outside
   pointer this: size=16 writesThrough=true captured=false
   pointer body: size=40 writesThrough=true captured=true
-  pointer declared: size=0 writesThrough=true captured=true
+  pointer outside: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function checkHygiene(ctx: CheckContext, body: Node): void -> @checkHygiene [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via collectDeclared
-  calls: HygieneScope.constructor collectDeclared markUse reportUnread walkHygiene
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=reportUnread#0 walkHygiene#0
-  pointer body: size=40 writesThrough=true captured=true passedTo=collectDeclared#1 markUse#1 reportUnread#1 HygieneScope.constructor#1 walkHygiene#2
-  stackSites=1 stackLocals=0
-  local +0:9 declared: Declared[] (const)
-  callee +1:3 collectDeclared -> @collectDeclared
+  sharedWrite: +0:5
+  calls: Declared.constructor HygieneScope.constructor collectDeclared collectDeletions markUse nish_alloc_struct nish_array_grow reportUnread walkHygiene
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=reportUnread#0 collectDeletions#0 walkHygiene#0
+  pointer body: size=40 writesThrough=true captured=true passedTo=collectDeclared#1 markUse#1 reportUnread#1 collectDeletions#1 markUse#1 HygieneScope.constructor#1 walkHygiene#2
+  stackSites=4 stackLocals=2
+  local -12:9 declared: Declared[] (const)
+  callee -11:3 collectDeclared -> @collectDeclared
+  callee -10:3 markUse -> @markUse
+  local -9:14 d: Declared (const)
+  callee -8:5 reportUnread -> @reportUnread
+  local -4:9 candidates: Node[] (const)
+  callee -3:3 collectDeletions -> @collectDeletions
+  local -2:9 outside: Declared[] (const)
+  local -1:14 d: Declared (const)
+  callee +0:18 new Declared -> @Declared.constructor
   callee +2:3 markUse -> @markUse
-  local +3:14 d: Declared (const)
-  callee +4:5 reportUnread -> @reportUnread
-  callee +6:3 walkHygiene -> @walkHygiene
-  callee +6:20 new HygieneScope -> @HygieneScope.constructor
+  callee +3:3 walkHygiene -> @walkHygiene
+  callee +3:20 new HygieneScope -> @HygieneScope.constructor
 function holdFinding(ctx: CheckContext, node: Node, message: string, fix: Edit[], review: Edit[]): void -> @holdFinding
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -99,7 +105,7 @@ function isStepOperator(node: Node): boolean -> @isStepOperator
   calls: nish_str_eq
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function markUse(program: CheckedProgram, node: Node, declared: Declared[], valueUsed: boolean, skip: Node | null): void -> @markUse
+function markUse(program: CheckedProgram, node: Node, declared: Declared[], valueUsed: boolean, skip: Node[]): void -> @markUse
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: valueUsed
@@ -107,8 +113,9 @@ function markUse(program: CheckedProgram, node: Node, declared: Declared[], valu
   pointer program: size=936 writesThrough=false captured=false passedTo=markUse#0 markUse#0 markUse#0 markUse#0 markUse#0
   pointer node: size=40 writesThrough=false captured=false passedTo=isStepOperator#0
   pointer declared: size=0 writesThrough=true captured=false passedTo=declaredIndex#0 markUse#2 markUse#2 markUse#2 declaredIndex#0 markUse#2 markUse#2
-  pointer skip: size=40 writesThrough=false captured=false passedTo=markUse#4 markUse#4 markUse#4 markUse#4 markUse#4
+  pointer skip: size=0 writesThrough=false captured=false passedTo=markUse#4 markUse#4 markUse#4 markUse#4 markUse#4
   stackSites=0 stackLocals=0
+  local -8:14 s: Node (const)
   local -2:11 at: i32 (const)
   callee -2:16 declaredIndex -> @declaredIndex
   callee +8:7 markUse -> @markUse
@@ -163,7 +170,7 @@ function walkHygiene(ctx: CheckContext, scope: HygieneScope, node: Node, stateme
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via deletionApplies
   escaping: deletable
-  calls: CheckContext.deleteStatement checkRepeatedCondition checkSameOperands checkUnsignedZero deletionApplies holdFinding hygieneUnwrap isPure nish_panic_index nish_str_concat nish_str_eq walkHygiene
+  calls: CheckContext.deleteStatement checkRepeatedCondition checkSameOperands checkUnsignedZero deletionApplies holdFinding hygieneUnwrap isPure isTypoCompare nish_panic_index nish_str_concat walkHygiene
   pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.deleteStatement#0 deletionApplies#0 holdFinding#0 walkHygiene#0 checkRepeatedCondition#0 checkSameOperands#0 checkUnsignedZero#0 walkHygiene#0
   pointer scope: size=16 writesThrough=false captured=false passedTo=deletionApplies#1 walkHygiene#1 checkSameOperands#1 walkHygiene#1
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.deleteStatement#1 deletionApplies#2 walkHygiene#3 checkRepeatedCondition#1 checkSameOperands#2 checkUnsignedZero#1
@@ -173,6 +180,7 @@ function walkHygiene(ctx: CheckContext, scope: HygieneScope, node: Node, stateme
   callee +0:18 hygieneUnwrap -> @hygieneUnwrap
   callee +1:41 isPure -> @isPure
   local +4:13 typo: boolean (const)
+  callee +4:20 isTypoCompare -> @isTypoCompare
   local +5:13 deletion: Edit[] (const)
   callee +5:45 CheckContext.deleteStatement -> @CheckContext.deleteStatement
   local +6:13 applies: boolean (const)
@@ -186,19 +194,44 @@ function walkHygiene(ctx: CheckContext, scope: HygieneScope, node: Node, stateme
   local +27:14 child: Node (const)
   callee +28:5 walkHygiene -> @walkHygiene
 function deletionApplies(ctx: CheckContext, scope: HygieneScope, statement: Node): boolean -> @deletionApplies
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via markUse
-  calls: Declared.constructor indexes markUse nish_alloc_struct nish_array_grow nish_panic_index
+  calls: Declared.constructor indexes markUse nish_alloc_struct
   pointer ctx: size=464 writesThrough=false captured=false
   pointer scope: size=16 writesThrough=false captured=false
-  pointer statement: size=40 writesThrough=false captured=false passedTo=indexes#0 markUse#4
-  stackSites=1 stackLocals=1
+  pointer statement: size=40 writesThrough=false captured=false passedTo=indexes#0 markUse#1
+  stackSites=2 stackLocals=0
   callee +0:7 indexes -> @indexes
-  local +3:9 after: Declared[] (const)
-  local +4:14 d: Declared (const)
-  callee +5:16 new Declared -> @Declared.constructor
-  callee +7:3 markUse -> @markUse
-  local +8:7 i: i32 (let)
+  local +3:14 d: Declared (const)
+  local +5:13 probe: Declared (const)
+  callee +5:21 new Declared -> @Declared.constructor
+  callee +6:7 markUse -> @markUse
+function collectDeletions(ctx: CheckContext, node: Node, statement: Node | null, deletable: boolean, out: Node[]): void -> @collectDeletions
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  escaping: deletable node statement
+  calls: collectDeletions hygieneUnwrap indexes isPure isTypoCompare nish_array_grow nish_panic_index nish_str_eq sameValue
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=collectDeletions#0 collectDeletions#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=indexes#0 collectDeletions#2
+  pointer statement: size=40 writesThrough=true captured=true passedTo=indexes#0
+  pointer out: size=0 writesThrough=true captured=false passedTo=collectDeletions#4 collectDeletions#4
+  stackSites=0 stackLocals=0
+  local -3:11 expr: Node (const)
+  callee -3:18 hygieneUnwrap -> @hygieneUnwrap
+  callee -2:41 isPure -> @isPure
+  callee -1:25 isTypoCompare -> @isTypoCompare
+  callee -1:49 indexes -> @indexes
+  callee +4:5 collectDeletions -> @collectDeletions
+  callee +12:5 sameValue -> @sameValue
+  callee +13:6 indexes -> @indexes
+  local +17:9 block: boolean (const)
+  local +18:14 child: Node (const)
+  callee +19:5 collectDeletions -> @collectDeletions
+function isTypoCompare(expr: Node): boolean -> @isTypoCompare
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  pointer expr: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function indexes(node: Node): boolean -> @indexes
   facts: effect=read willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: indexes

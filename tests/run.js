@@ -9890,6 +9890,23 @@ if (dealtHere("fix")) {
         left.every((d) => d.fix === undefined && d.review !== undefined),
       `${shown(onlyFixed)}\nwrote:\n${onlyAfter}\n${shown(onlyLeft)}`
     )
+    // `--fix` applies a round's fixes together, so two deletions that share
+    // a local's only reads (`a + 1; a + 2`, `x = x` twice) must not each
+    // count on the other to keep it read: --fix leaves all four, and what is
+    // left reports them still, with no NL2712.
+    const shared = path.join(root, "tests", "link", "hygiene_fix_shared_read", "main.ts")
+    fs.copyFileSync(shared, path.join(work, "shared.ts"))
+    const sharedFixed = spawnNish(["--fix", "--json", "shared.ts"], { cwd: work, encoding: "utf8" })
+    const sharedAfter = fs.readFileSync(path.join(work, "shared.ts"), "utf8")
+    const sharedLeft = spawnNish(["--json", "shared.ts", "-o", "shared.ll"], { cwd: work, encoding: "utf8" })
+    const sharedCodes = diagnosticsOf(sharedLeft.stdout)
+    check(
+      "fix hygiene: --fix keeps two hygiene deletions that share a local's only reads, and adds no NL2712",
+      sharedAfter === fs.readFileSync(shared, "utf8") &&
+        sharedCodes.map((d) => d.code).join(",") === "NL2713,NL2713,NL2714,NL2714" &&
+        sharedCodes.every((d) => d.fix === undefined && d.review !== undefined),
+      `${shown(sharedFixed)}\nwrote:\n${sharedAfter}\n${shown(sharedLeft)}`
+    )
     fs.rmSync(work, { recursive: true, force: true })
   }
 }
