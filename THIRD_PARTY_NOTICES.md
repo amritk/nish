@@ -501,6 +501,20 @@ and the data asks for no notice; the file keeps upstream's line saying so.
 This zic input file is in the public domain.
 ```
 
+### `std/temporal-tzdata.zones`
+
+The [IANA time zone database](https://www.iana.org/time-zones), release
+2026e, which is in the public domain: every zone and link of its `tzdata.zi`
+(`tests/link/std_temporal_tzdata/tzdata.zi`, unchanged), built by `zic` into
+slim TZif and base64 encoded, one line per zone or link, by
+`tests/link/std_temporal_tzdata/regen.mjs`. A program built with
+`--embed-tzdata` carries the zones it embeds. The data asks for no notice;
+the file's header says it is in the public domain.
+
+```notice
+The tz database is in the public domain.
+```
+
 ### `scripts/build-spec.sh`
 
 [vector](https://github.com/amritk/vector), Copyright (c) 2026 Amrit Kahlon,
@@ -542,6 +556,7 @@ Copied from vector (https://github.com/amritk/vector), specs/rfc5869-hkdf-sha256
 | `runtime/sqlite/sqlite3.c` | the SQLite 3.54.1 amalgamation, `sqlite3.c`, unchanged | public domain | `runtime/sqlite/LICENSE.md` |
 | `runtime/sqlite/sqlite3.h` | the SQLite 3.54.1 amalgamation, `sqlite3.h`, unchanged | public domain | `runtime/sqlite/LICENSE.md` |
 | `tests/link/std_temporal_zoned/zones.zi` | IANA tzdata 2026e, `tzdata.zi` (rearguard form, as Debian ships it): the zones `regen.mjs` keeps and the rules they name, unchanged; `zoneinfo/` beside it is `zic`'s build of it | public domain | `tests/link/std_temporal_zoned/zones.zi` |
+| `std/temporal-tzdata.zones` | IANA tzdata 2026e, `tzdata.zi` (rearguard form, as Debian ships it, kept whole as `tests/link/std_temporal_tzdata/tzdata.zi`): every zone and link, built by `zic` into slim TZif and base64 encoded by `regen.mjs` | public domain | `std/temporal-tzdata.zones` |
 | `bench/nbody.ts` | Benchmarks Game n-body, Node.js #6 (Isaac Gouy, modified by Andrey Filatkin) | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
 | `bench/nbody.c` | the same, through `bench/nbody.ts` | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
 | `bench/nbody.go` | the same, through `bench/nbody.ts` | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |

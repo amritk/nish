@@ -1855,6 +1855,8 @@ const fileBuiltinsResult = () =>
 const TEMPORAL_GLOBAL = "the global Temporal bound to nish/temporal"
 /** The changelog words of WP64 S5, the year-month and month-day classes. */
 const TEMPORAL_YEAR_MONTH = "PlainYearMonth, PlainMonthDay and toLocaleString as toString"
+/** The changelog words of WP64 S6, the zone database a wasm32 or deterministic build embeds. */
+const TEMPORAL_EMBEDDED_TZDATA = "an embedded time zone database for wasm and deterministic builds"
 const temporalGlobal = () =>
   [
     "docs/cookbook/builtin-temporal.ts",
@@ -2733,6 +2735,8 @@ const TERM_TS_PANIC_FREE = "std/term.ts panic-free"
 const TEMPORAL_PANIC_FREE = "std/temporal.ts panic-free"
 /** The changelog words of WP86 S2: std/yaml.ts proves its indexes and arithmetic, and parseYaml builds under the no-panic default. */
 const YAML_PANIC_FREE = "make std/yaml.ts panic-free"
+/** The changelog words of WP86 S3, whose PR subject keeps them: YamlLineIndex column and byteColumn answer a Result. */
+const WP86_S3_ERROR_CHECKS = "YamlLineIndex column and byteColumn answer a Result"
 /** The changelog words of WP85 S2: std's term-pixels, term-io, term-rate and term-probe modules prove or drop their panic sites. */
 const TERM_PANIC_FREE = "term-pixels, term-io, term-rate and term-probe panic-free"
 /** The changelog words of examples-strict S4b: Framebuffer's Result-returning factory and resize. */
@@ -18623,6 +18627,39 @@ const DECLARED = [
         : "the program reaches `nish/temporal` through the global `Temporal`, and the module gains PlainYearMonth, PlainMonthDay and toLocaleString (WP64 S5), so its header declares the new classes and its IR the toLocaleString methods, and the types and declarations after them move",
     }))
   ),
+  // WP64 S6: `nish/temporal` finds an IANA zone through the new
+  // `nish/temporal-tzdata`, so every program that imports the module writes
+  // that module too, and the seed refuses `--embed-tzdata`.
+  ...[
+    "bench/std-temporal-arith.ts",
+    "bench/std-temporal-format.ts",
+    "bench/std-temporal-parse.ts",
+    "docs/cookbook/builtin-temporal.ts",
+    "tests/differential/corpus/temporal_global.ts",
+    ...[
+      "caps_temporal_now",
+      "caps_temporal_plain",
+      "caps_temporal_zone",
+      "std_temporal_duration_min",
+      "std_temporal_duration_min_ns",
+      "std_temporal_hours_range",
+      "std_temporal_result",
+      "temporal_global",
+      "temporal_global_shadow",
+      "temporal_global_until_options",
+    ].map((name) => `tests/link/${name}/main.ts`),
+  ].map((program) => ({
+    program,
+    file: "temporal-tzdata.ll",
+    changelog: TEMPORAL_EMBEDDED_TZDATA,
+    why: "`nish/temporal` looks an IANA zone up through `nish/temporal-tzdata`, new in this release (WP64 S6), so the program writes that module and the seed, whose `nish/temporal` reads the zoneinfo files itself, does not",
+  })),
+  {
+    program: "tests/link/std_temporal_tzdata_embedded/main.ts",
+    file: "exit",
+    changelog: TEMPORAL_EMBEDDED_TZDATA,
+    why: "the program is built with `--embed-tzdata=named`, a flag new in this release (WP64 S6), so the seed refuses it as an unknown flag",
+  },
   // WP28 C0: `nish.compat` and the `!nish.compat` metadata are new, so the
   // 0.39.0 seed refuses the key, reads no dependency's `nish` field, and
   // writes no dialect into the IR of a `--compat` build.
@@ -27077,6 +27114,11 @@ const DECLARED = [
   ...byFinding(TEMPORAL_PANIC_FREE)(
     "the program calls tryPlainDate, tryPlainDateFrom and PlainDate.tryAdd, which are new in this release (WP87 S1), so the seed's standard library has no such exports and refuses it",
     { "tests/link/std_temporal_result/main.ts": ["exit"] }
+  ),
+  // WP86 S3: YamlLineIndex column and byteColumn answer a Result.
+  ...byFinding(WP86_S3_ERROR_CHECKS)(
+    "the program calls `unwrapOr` on YamlLineIndex's column or byteColumn, which answer a Result with this change where the seed's answer an i32, so the reference refuses it",
+    { "bench/std-yaml-json.ts": ["exit"], "tests/link/std_yaml_json/main.ts": ["exit"] }
   ),
   // WP86 S2: std/yaml.ts proves its panic sites.
   ...byFinding(YAML_PANIC_FREE)(

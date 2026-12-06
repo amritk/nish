@@ -1,10 +1,10 @@
 # WP64: Temporal — dates, times and time zones, as TC39 specifies them
 
-**Status: S1 to S5 built** (`std/temporal.ts`, `nish/temporal`: the ISO 8601
+**Status: S1 to S6 built** (`std/temporal.ts`, `nish/temporal`: the ISO 8601
 core; the global `Temporal` bound to it; `ZonedDateTime` over the zoneinfo
 directory and the local zone; the option bags of `until`, `since`, `round`,
-`total` and `with`; `PlainYearMonth`, `PlainMonthDay` and `toLocaleString`).
-S6 is designed here and not built. [LANGUAGE.md](LANGUAGE.md) stays
+`total` and `with`; `PlainYearMonth`, `PlainMonthDay` and `toLocaleString`;
+`--embed-tzdata` and `epochNanosecondsI64`). [LANGUAGE.md](LANGUAGE.md) stays
 normative. Research was done in November 2026, and every claim in §2 names its
 primary source.
 
@@ -220,6 +220,13 @@ Each stage is one PR.
    files, so a build flag embeds slim TZif for every zone (about 200 KB, as
    Jiff's bundle is), or only for the zones the program names, as a
    `--deterministic` build may have to (OQ2).
+   Built: `--embed-tzdata` compiles in every zone and link of tzdata 2026e
+   (`std/temporal-tzdata.zones`, 598 lines of zones and links, base64 slim TZif, about
+   320 KB of text), and `--embed-tzdata=named` only the zones the program's
+   own modules quote. A wasm32 or `--deterministic` build that reaches
+   `ZonedDateTime` without the flag is refused with NL2855, which names it.
+   `epochNanosecondsI64` answers the instant as an `i64` from 1677-09-21 to
+   2262-04-11 and is a `RangeError` outside it (OQ4).
 
 ## 7. Tests
 

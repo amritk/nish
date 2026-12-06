@@ -1,0 +1,1 @@
+a wasm32 build has no zone files to read: build with `--embed-tzdata` to compile the IANA time zones into the program, or `--embed-tzdata=named` for only the zones it names

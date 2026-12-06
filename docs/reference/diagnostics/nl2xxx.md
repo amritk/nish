@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 846 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 847 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -16128,4 +16128,12 @@ The message of an error contains:
 
 ```log
 ` is joined only by its `join()`, so an exit before that statement would leave its tasks never run; leave after the join, and test what it answers
+```
+
+## NL2855
+
+The message of an error contains:
+
+```log
+…: build with `--embed-tzdata` to compile the IANA time zones into the program, or `--embed-tzdata=named` for only the zones it names — the chain that reaches it: …
 ```
