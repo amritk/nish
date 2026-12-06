@@ -23,8 +23,9 @@
 //   7. (row 8) three light workers, worker 1 killed: byte 0 = 1 reaches the
 //      new worker 1, never worker 2; then, with thousands of reuseport
 //      sockets held, a group on port 0 never binds one of their ports;
-//   8. (row 12) `NISH_WORKERS=256` panics in the supervisor before any bind
-//      or fork; 255 starts, and byte 0 = 254 reaches worker 254;
+//   8. (row 12) `NISH_WORKERS=256` answers `PREFORK_SPAWN_FAILED` in the
+//      supervisor before any bind or fork, exiting 4; 255 starts, and
+//      byte 0 = 254 reaches worker 254;
 //   9. (row 14) `NISH_WORKERS=1` runs one worker whose count is 1.
 //
 // Rows 2 to 9 are Linux's: elsewhere they pass as not applicable. Each wait
@@ -39,7 +40,7 @@ import { QuicServerConfig, quicStatelessResetToken } from "nish/net/quic";
 import { httpFieldBytes } from "nish/net/http-fields";
 import { H3_END, H3_ERROR, H3_NEED_MORE, Http3Connection } from "nish/net/http3";
 import { Http3Server } from "nish/net/http3-server";
-import { PreforkConfig, preforkArgs, preforkListener, preforkUdpCount, preforkUdpListener, preforkWith } from "nish/net/prefork";
+import { PREFORK_SPAWN_FAILED, PreforkConfig, preforkArgs, preforkListener, preforkUdpCount, preforkUdpListener, preforkWith } from "nish/net/prefork";
 import { n32, n64 } from "../net_quic_frame/typed";
 import { leafPrivate } from "../net_tls_common/server";
 import { resetKey } from "../net_quic_conn_replay/server";
@@ -183,8 +184,10 @@ const supervise = (mode: string, port: i32): number => {
   const argv: string[] = preforkArgs(process.argv);
   argv.push(supervisor ? `${selfPid()}` : process.argv[process.argv.length - 1]);
   const worker = preforkWith(argv, config);
+  // `PREFORK_SPAWN_FAILED` exits 4, a code no panic exits with, so a check
+  // on a refused count tells the answer from a panic carrying its words.
   if (worker < 0) {
-    return worker === -1 ? 0 : 1;
+    return worker === -1 ? 0 : worker === PREFORK_SPAWN_FAILED ? 4 : 1;
   }
   const fd: i32 = preforkUdpListener(process.argv);
   const count: i32 = preforkUdpCount(process.argv);
@@ -498,8 +501,8 @@ const lightGroups = (t: Suite, board: Board): void => {
     err
   );
   t.ok(
-    "NISH_WORKERS=256 panics in the supervisor with the count, before any worker starts",
-    rc === 1 && text(err).indexOf("nish/net/prefork: listenUdp with 256 workers, above 255") >= 0 && board.listen(1, 300) === 0
+    "NISH_WORKERS=256 is refused in the supervisor with the count, before any worker starts",
+    rc === 4 && text(err).indexOf("nish/net/prefork: listenUdp with 256 workers, above 255") >= 0 && board.listen(1, 300) === 0
   );
 
   sup = group(board, "light", 255, "build/net-quic-prefork-255.err");

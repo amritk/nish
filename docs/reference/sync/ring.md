@@ -174,9 +174,9 @@ doorbell ring has no wait call yet (`popWait` takes records, not windows).
 
 A ring no producer `reserve`s into is
 byte for byte what it was, and a consumer built before the marker that
-meets one panics with "the ring is corrupt", never reads padding as a
-record. Both ends of a ring are normally one build, so a new magic would
-buy a clearer panic at the cost of every attach of an existing ring.
+meets one reports the ring corrupt, never reads padding as a record. Both
+ends of a ring are normally one build, so a new magic would buy a clearer
+answer at the cost of every attach of an existing ring.
 
 </scalar-detail>
 
@@ -185,7 +185,8 @@ buy a clearer panic at the cost of every attach of an existing ring.
 An `SpscRing` with two producers, or
 either ring with two consumers, loses or repeats records; it never reads or
 writes outside its region, because every access is a checked `SharedRegion`
-access, and a length a broken peer wrote that cannot be a record's panics.
+access, and a length a broken peer wrote that cannot be a record's is
+answered as `RING_CORRUPT`.
 An `MpscRing` producer that dies between claiming a slot and filling it
 stalls the consumer at that slot for good: a supervisor that restarts
 producers makes a fresh ring.
@@ -530,10 +531,10 @@ class MpscRing
 | `offer(src: readonly u8[], off: i32, len: i32): i32` | `tryPush`, with a record too long for a slot answered rather than a panic, for a caller built with `--deny-panics` or one whose lengths come from outside. It claims and publishes the slot exactly as `tryPush` does. |
 | `popBatch(dst: u8[], lens: i32[]): i32` | Moves up to `lens.length` records into `dst`, back to back from 0, while they fit, and sets `lens[i]` to each one's length: how many it moved. Unlike `SpscRing.popBatch` it costs what as many `tryPop`s would: an `ACQUIRE` load and a `RELEASE` store per record. |
 | `popWait(dst: u8[], off: i32, timeoutMs: i32): i32` | `SpscRing.popWait`, for this ring: `tryPop`, but on an empty ring it polls briefly and then sleeps until a push rings the doorbell, for at most `timeoutMs`, checked between rounds of polling. A ring without a doorbell, or one off Linux, answers `SHM_UNSUPPORTED` after a round that finds nothing. |
-| `take(dst: u8[], off: i32): i32` | `tryPop`, with a slot another process scribbled on answered as `RING_CORRUPT` rather than a panic, for a caller built with `--deny-panics`. The loads and stores are `tryPop`'s. |
-| `takeWait(dst: u8[], off: i32, timeoutMs: i32): i32` | `popWait` on `take`: a slot another process scribbled on ends the wait as `RING_CORRUPT` rather than a panic, for a caller built with `--deny-panics`. It polls and sleeps exactly as `popWait` does. |
-| `tryPop(dst: u8[], off: i32): i32` | Moves the next record into `dst` from `off` and answers its length: `RING_EMPTY` when there is none, `RING_TOO_SMALL` (keeping it queued) when it is longer than `dst.length - off`. The slot's sequence number is loaded `ACQUIRE`, and the slot is freed for the producers with a `RELEASE` store of it. |
-| `tryPush(src: readonly u8[], off: i32, len: i32): boolean` | Queues `src[off, off + len)` as one record: false when every slot is taken now. A record longer than a slot panics, and so does an enqueue position a peer wrote back; `offer` answers them as `RING_TOO_LONG` and `RING_CORRUPT` instead. The producer claims a slot with a `RELAXED` compare-exchange on the enqueue position, after an `ACQUIRE` load of the slot's sequence number; it copies the record in and publishes it with one store of that number, `RELEASE`, or `SEQ_CST` followed by the doorbell check on a doorbell ring. |
+| `take(dst: u8[], off: i32): i32` | `tryPop` under the name it had while `tryPop` panicked on a slot another process scribbled on; both answer `RING_CORRUPT` for it now. The loads and stores are `tryPop`'s. |
+| `takeWait(dst: u8[], off: i32, timeoutMs: i32): i32` | `popWait` under the name it had while `popWait` panicked on a slot another process scribbled on; both end the wait as `RING_CORRUPT` for it now. It polls and sleeps exactly as `popWait` does. |
+| `tryPop(dst: u8[], off: i32): i32` | Moves the next record into `dst` from `off` and answers its length: `RING_EMPTY` when there is none, `RING_TOO_SMALL` (keeping it queued) when it is longer than `dst.length - off`, `RING_CORRUPT` (nothing moves) when its slot holds a length no producer writes: what `take` answers. The slot's sequence number is loaded `ACQUIRE`, and the slot is freed for the producers with a `RELEASE` store of it. |
+| `tryPush(src: readonly u8[], off: i32, len: i32): boolean` | Queues `src[off, off + len)` as one record: false when every slot is taken now, and also when a peer wrote the enqueue position back, which `offer` tells apart as `RING_CORRUPT`. A record longer than a slot panics; `offer` answers it as `RING_TOO_LONG` instead. The producer claims a slot with a `RELAXED` compare-exchange on the enqueue position, after an `ACQUIRE` load of the slot's sequence number; it copies the record in and publishes it with one store of that number, `RELEASE`, or `SEQ_CST` followed by the doorbell check on a doorbell ring. |
 
 ### SpscRing
 
@@ -555,12 +556,12 @@ class SpscRing
 | `seenTail: i64` | The producer's position as this object, consuming, last loaded it: the cache a pop compares `head` with before it loads the producer's counter again. A snapshot, possibly behind the shared counter. |
 | `abandon(): void` | Drops the open reservation, publishing nothing; panics without one. |
 | `commit(len: i32): void` | Publishes the reserved window's first `len` bytes as one record, the store `tryPush` makes. The window is given back, so it is empty after. Panics without a reservation, for `len` outside `[0, n]`, or when a `push` moved the window out of the ring. |
-| `peek(): readonly u8[]` | The next record, lent in place as the ring's own bytes, without copying or blocking; `release` frees it for the producer. Empty (length 0) when there is none, and also for a record peek cannot lend: one `tryPush` wrapped across the end of the ring, or one of length 0. On an empty answer nothing is lent, and `tryPop` takes the record if there is one. Panics while a record is lent. The producer's position is loaded `ACQUIRE` when the cache says the ring is empty. |
+| `peek(): readonly u8[]` | The next record, lent in place as the ring's own bytes, without copying or blocking; `release` frees it for the producer. Empty (length 0) when there is none, and also for a record peek cannot lend: one `tryPush` wrapped across the end of the ring, one of length 0, or one of a length no producer writes (`tryPop` answers `RING_CORRUPT` for it). On an empty answer nothing is lent, and `tryPop` takes the record if there is one. Panics while a record is lent. The producer's position is loaded `ACQUIRE` when the cache says the ring is empty. |
 | `popBatch(dst: u8[], lens: i32[]): i32` | Moves up to `lens.length` records into `dst`, back to back from 0, while they fit, and sets `lens[i]` to each one's length: how many it moved. One load of the producer's position and one store of the consumer's, however many records it moves. Panics while `peek` has a record lent. The load is `ACQUIRE` and the store, made only when a record moved, is `RELEASE`. |
 | `popWait(dst: u8[], off: i32, timeoutMs: i32): i32` | `tryPop`, but on an empty ring it polls briefly and then sleeps until a push rings the doorbell, for at most `timeoutMs` in all (negative: no limit): `RING_EMPTY` only once that has passed. `SHM_UNSUPPORTED` for a ring without a doorbell, or off Linux, where the caller polls `tryPop`. Panics while `peek` has a record lent, from `tryPop`, so the message names `tryPop`. The deadline is checked between rounds of polling, so a wait can run past it by one round; a ring without a doorbell still polls one round before it answers `SHM_UNSUPPORTED`. |
 | `release(): void` | Frees the record `peek` lent, the store `tryPop` makes, and gives the window back, so it is empty after. Panics when no record is lent. |
 | `reserve(n: i32): u8[]` | A window of `n` bytes of the ring's own memory to write a record into, contiguous, without blocking: empty (length 0) when the ring has no room for it now. Nothing is published until `commit`; `abandon` drops it. `n` is from 1 (a window of 0 could not be told from no room; `tryPush` takes an empty record) to `capacity / 2 - 4`, so an empty ring always has room for one; outside that, or while a reservation is open, it panics. A ring of 8 has no such `n` and always panics; one of 16 allows 4. The bytes are not zeroed: they hold whatever the ring last held there. |
-| `tryPop(dst: u8[], off: i32): i32` | Moves the next record into `dst` from `off` and answers its length: `RING_EMPTY` when there is none, `RING_TOO_SMALL` (keeping it queued) when it is longer than `dst.length - off`. Panics while `peek` has a record lent. The producer's position is loaded `ACQUIRE` (only when the cache says the ring is empty), and the freed space is handed back with a `RELEASE` store of the consumer's position. |
+| `tryPop(dst: u8[], off: i32): i32` | Moves the next record into `dst` from `off` and answers its length: `RING_EMPTY` when there is none, `RING_TOO_SMALL` (keeping it queued) when it is longer than `dst.length - off`, `RING_CORRUPT` (nothing moves) when its length is one no producer writes. Panics while `peek` has a record lent. The producer's position is loaded `ACQUIRE` (only when the cache says the ring is empty), and the freed space is handed back with a `RELEASE` store of the consumer's position. |
 | `tryPush(src: readonly u8[], off: i32, len: i32): boolean` | Appends `src[off, off + len)` as one record: false when the ring has no room for it now. A record longer than the ring could ever hold panics, and so does a call while a reservation is open. The bytes are plain copies, published to the consumer by one store of the producer's position: `RELEASE`, or `SEQ_CST` followed by the doorbell check on a doorbell ring. |
 
 ## Constants
@@ -571,9 +572,10 @@ class SpscRing
 
 `RING_CORRUPT: i32`
 
-`MpscRing.take`, `MpscRing.takeWait`: the consumer's slot holds a length no
-producer writes, so another process scribbled on the ring. Nothing is moved
-and the slot stays as it is; `tryPop` panics on it instead.
+`tryPop`, `popWait` (and `MpscRing.take`, `MpscRing.takeWait`,
+`MpscRing.offer`): the next record holds a length no producer writes, or a
+position went backwards, so another process scribbled on the ring. Nothing
+is moved and the ring stays as it is.
 
 </scalar-card>
 

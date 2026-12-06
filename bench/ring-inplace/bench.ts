@@ -483,12 +483,16 @@ const consumer = (
           if (len >= 0) {
             copied = copied + toI64(len)
             wrapped = wrapped + 1
+          } else if (len !== RING_EMPTY) {
+            fail(name, prod, read, `record ${i} popped as ${len}, a corrupt ring`)
           }
         }
       } else {
         len = ring.tryPop(own, 0)
         if (len >= 0) {
           copied = copied + toI64(len)
+        } else if (len !== RING_EMPTY) {
+          fail(name, prod, read, `record ${i} popped as ${len}, a corrupt ring`)
         }
       }
     }

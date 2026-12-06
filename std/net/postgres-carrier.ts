@@ -404,8 +404,10 @@ export class PgCarrier {
    * a target that failed or is not a numeric address, TLS asked for on a Unix
    * socket, `PG_TLS_VERIFY_FULL` with no root certificate to read from
    * `tlsRootsPath` (or the system's store), or a poll set the
-   * system will not create. It allocates every table here and opens its poll
-   * set, but connects nothing until the first `next()`.
+   * system will not create, a contract of this constructor: use
+   * `openPgCarrier` for a `Result`, which answers each as an `Err`. It
+   * allocates every table here and opens its poll set, but connects nothing
+   * until the first `next()`.
    *
    * @param limits The caps, read once; changing them later changes nothing.
    * @param pool The pool whose slots the carrier connects and drives. It
@@ -413,39 +415,36 @@ export class PgCarrier {
    * @param target Where to connect: a Unix socket, or a numeric address and
    *   port, as `pgTarget` parsed it; a host name panics.
    * @param handler The handler whose `wait` watches the carrier's sockets.
+   * @param loop A poll set from `pollCreate` for the carrier to own, or -1
+   *   (the default) to make one here.
+   * @param trust The roots `PG_TLS_VERIFY_FULL` checks against, or null (the
+   *   default) to read them here from `tlsRootsPath`.
    */
-  constructor(limits: PgCarrierLimits, pool: PgPool, target: PgTarget, handler: HttpHandler) {
+  constructor(
+    limits: PgCarrierLimits,
+    pool: PgPool,
+    target: PgTarget,
+    handler: HttpHandler,
+    loop: i32 = -1,
+    trust: TlsClientTrust | null = null
+  ) {
+    const fault: string = pgCarrierFault(limits, pool, target)
+    if (fault.length > 0) {
+      panic(fault)
+    }
     const queries: i32 = limits.queries
     const executions: i32 = limits.executions
-    if (
-      queries < 1 ||
-      queries > PG_CARRIER_MAX_QUERIES ||
-      executions < 1 ||
-      executions > PG_CARRIER_MAX_QUERIES ||
-      limits.connectTimeoutMs < 1 ||
-      limits.connectTimeoutMs > 3600000 ||
-      limits.watch < 0 ||
-      limits.watch >= HANDLER_MAX_WATCHED
-    ) {
-      panic("nish/net/postgres-carrier: a PgCarrierLimits cap out of range")
-    }
-    if (target.failure !== PG_TARGET_OK) {
-      panic("nish/net/postgres-carrier: a PgCarrier for a target that failed")
-    }
     this.address = new Array<u8>(18)
-    if (!target.unix && netAddress(this.address, target.host, target.port) < 0) {
-      panic("nish/net/postgres-carrier: a PgCarrier's TCP host must be a numeric address")
+    if (!target.unix) {
+      netAddress(this.address, target.host, target.port)
     }
     const config: PgConfig = pool.settings()
     this.tlsMode = config.tls
-    if (this.tlsMode !== PG_TLS_DISABLE && target.unix) {
-      panic("nish/net/postgres-carrier: PgConfig.tls asks for TLS on a Unix socket")
-    }
     if (this.tlsMode !== PG_TLS_DISABLE) {
       pool.carryTls()
     }
     this.tlsName = config.tlsServerName.length > 0 ? config.tlsServerName : target.host
-    this.trust = this.tlsMode === PG_TLS_VERIFY_FULL ? pgCarrierTrust(config.tlsRootsPath) : null
+    this.trust = this.tlsMode === PG_TLS_VERIFY_FULL ? (trust ?? pgCarrierTrust(config.tlsRootsPath)) : null
     this.pool = pool
     this.handler = handler
     this.watchId = limits.watch
@@ -520,7 +519,7 @@ export class PgCarrier {
     this.mapValues = values
     this.mapMask = mapSize - 1
     this.batchers = []
-    this.loop = pollCreate()
+    this.loop = loop === -1 ? pollCreate() : loop
     if (this.loop < 0) {
       panic("nish/net/postgres-carrier: PgCarrier could not create its poll set")
     }
@@ -1676,14 +1675,96 @@ export class PgCarrier {
 /**
  * The roots `PG_TLS_VERIFY_FULL` checks a server's chain against: the PEM
  * file at `path`, or the system's store when it is empty. Panics when no
- * root could be read, since no server could then be trusted.
+ * root could be read, since no server could then be trusted; `openPgCarrier`
+ * reads them through `pgCarrierTryTrust` and answers that as an `Err`.
  */
 const pgCarrierTrust = (path: string): TlsClientTrust => {
+  const trust: TlsClientTrust | null = pgCarrierTryTrust(path)
+  if (trust === null) {
+    panic(PG_CARRIER_NO_ROOTS)
+  }
+  return trust
+}
+
+/** What `PgCarrier` panics with and `openPgCarrier` answers when no root certificate could be read. */
+const PG_CARRIER_NO_ROOTS: string =
+  "nish/net/postgres-carrier: PG_TLS_VERIFY_FULL with no root certificate to read"
+
+/** `pgCarrierTrust`'s roots, or null when no root could be read. */
+const pgCarrierTryTrust = (path: string): TlsClientTrust | null => {
   const roots: PkiRoots = path.length > 0 ? pkiLoadRoots(path, [], []) : pkiLoadSystemRoots()
   if (toI32(roots.roots.length) === 0) {
-    panic("nish/net/postgres-carrier: PG_TLS_VERIFY_FULL with no root certificate to read")
+    return null
   }
   return tlsClientTrust(roots)
+}
+
+/**
+ * Why `PgCarrier` would refuse `limits`, `pool`'s settings and `target`,
+ * naming the first fault, or "" when it would take them: a cap or watch id
+ * out of range, a target that failed or whose TCP host is not a numeric
+ * address, or TLS asked for on a Unix socket.
+ */
+const pgCarrierFault = (limits: PgCarrierLimits, pool: PgPool, target: PgTarget): string => {
+  if (
+    limits.queries < 1 ||
+    limits.queries > PG_CARRIER_MAX_QUERIES ||
+    limits.executions < 1 ||
+    limits.executions > PG_CARRIER_MAX_QUERIES ||
+    limits.connectTimeoutMs < 1 ||
+    limits.connectTimeoutMs > 3600000 ||
+    limits.watch < 0 ||
+    limits.watch >= HANDLER_MAX_WATCHED
+  ) {
+    return "nish/net/postgres-carrier: a PgCarrierLimits cap out of range"
+  }
+  if (target.failure !== PG_TARGET_OK) {
+    return "nish/net/postgres-carrier: a PgCarrier for a target that failed"
+  }
+  if (!target.unix && netAddress(new Array<u8>(18), target.host, target.port) < 0) {
+    return "nish/net/postgres-carrier: a PgCarrier's TCP host must be a numeric address"
+  }
+  if (pool.settings().tls !== PG_TLS_DISABLE && target.unix) {
+    return "nish/net/postgres-carrier: PgConfig.tls asks for TLS on a Unix socket"
+  }
+  return ""
+}
+
+/**
+ * A carrier as `new PgCarrier(limits, pool, target, handler)` makes one, with
+ * each fault that constructor panics on answered as an `Err` instead: a cap or
+ * watch id out of range, a target that failed or is not a numeric address,
+ * TLS asked for on a Unix socket, `PG_TLS_VERIFY_FULL` with no root
+ * certificate to read, and a poll set the system will not create.
+ * @param limits The caps, as the constructor reads them.
+ * @param pool The pool whose slots the carrier connects and drives.
+ * @param target Where to connect, as `pgTarget` parsed it.
+ * @param handler The handler whose `wait` watches the carrier's sockets.
+ * @returns `Ok` with the carrier, or `Err` with the words the constructor would panic with (and, for the poll set, `pollCreate`'s error).
+ */
+export const openPgCarrier = (
+  limits: PgCarrierLimits,
+  pool: PgPool,
+  target: PgTarget,
+  handler: HttpHandler
+): Result<PgCarrier, string> => {
+  const fault: string = pgCarrierFault(limits, pool, target)
+  if (fault.length > 0) {
+    return Err(fault)
+  }
+  const config: PgConfig = pool.settings()
+  let trust: TlsClientTrust | null = null
+  if (config.tls === PG_TLS_VERIFY_FULL) {
+    trust = pgCarrierTryTrust(config.tlsRootsPath)
+    if (trust === null) {
+      return Err(PG_CARRIER_NO_ROOTS)
+    }
+  }
+  const loop: i32 = pollCreate()
+  if (loop < 0) {
+    return Err(`nish/net/postgres-carrier: PgCarrier could not create its poll set: ${loop}`)
+  }
+  return Ok(new PgCarrier(limits, pool, target, handler, loop, trust))
 }
 
 /**
