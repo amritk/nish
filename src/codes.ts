@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1033
+export const RULE_COUNT: i32 = 1040
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -2097,18 +2097,32 @@ const portabilityRules = (): string[] => [
 
 /** The WP15 section 8 rules, matched by substring: their message opens with a variable name. */
 const performanceRules = (): string[] => [
+  "` key is a string built on every pass of the loop, so each lookup allocates it and then hashes and compares every character: key the table by one number packed from the parts, or nest a `Map` per part",
+  "NL9028",
   "--wrapping is deprecated and reaches only the modules of the entry package, never a dependency or the standard library: call `wrappingAdd`, `wrappingSub` and `wrappingMul` from `",
   "NL9015",
   "` but allocates on every call, so each thread marks and releases its arena around every element. Compute the answer without building a string, an array or an object to save both",
   "NL9012",
   "--unchecked-indexing is deprecated and reaches only the modules of the entry package, never a dependency or the standard library: call `uncheckedGet` and `uncheckedSet` from `",
   "NL9014",
+  "` on every pass of this loop and nothing keeps it past the pass, so each pass allocates a table and grows it again from empty: create it once above the loop and call `",
+  "NL9025",
+  "` again on every pass of this loop: sort it once after the loop, or keep it in order as it grows by inserting each element where a binary search puts it",
+  "NL9027",
+  "`filter(...).length` builds an array of the matches only to count them: count them with an `i32` in a `for...of` loop, which allocates nothing",
+  "NL9023",
   "` is never `null` or `undefined`, so `??` never runs its default: the build keeps the left operand alone (drop `?? ",
   "NL9021",
   " functions, more than eight, so it branches on a `switch` of them where a direct call would not",
   "NL9017",
+  "` once, bind it to a `const` and test that with `!== undefined`, which narrows it to the value",
+  "NL9022",
+  "` to walk it once and drop it: do both steps in one `for...of` loop that pushes each result",
+  "NL9024",
   "keeps an allocation on every call and runs on every pass of a loop that releases nothing",
   "NL9019",
+  "` on every pass of this loop, and the pass changes neither of them: read `",
+  "NL9026",
   "beside the compatibility dialect: a bare `number` is the 32-bit integer",
   "NL9020",
   "so entering the range keeps its check on every iteration of this loop",

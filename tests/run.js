@@ -6958,6 +6958,53 @@ if (dealtHere("performance")) {
     alloc.stderr
   )
 
+  // #2857: the collection patterns whose cost grows with the data. One function
+  // per rule, each warned once at its own place, and each message names the
+  // rewrite. `--json` carries each one's own code, and the flag silences them all.
+  const coll = compile("perf_collections_loop", "perf_collections.ll")
+  const collLines = summaries(coll.stderr)
+  const collRules = [
+    ["6:12", "`m.has(k)` and then `m.get(k)` hash the key and search the table twice: call `m.get(k)` once"],
+    ["11:38", "`filter(...).length` builds an array of the matches only to count them"],
+    ["13:42", "`map(...).filter(...)` builds a whole array only for `filter` to walk it once and drop it"],
+    ["18:11", "`seen` is a new `Set` on every pass of this loop and nothing keeps it past the pass"],
+    ["29:11", "`c` copies all of `xs` on every pass of this loop, and the pass changes neither of them"],
+    ["38:5", "`xs.sort` sorts all of `xs` again on every pass of this loop: sort it once after the loop"],
+    ["47:18", "this `get` key is a string built on every pass of the loop"],
+  ]
+  check(
+    "performance: has-then-get, filter().length, map().filter(), a Set per pass, a copy per pass, a sort per pass and a built string key each warn once, naming the rewrite",
+    coll.status === 0 &&
+      collLines.length === collRules.length &&
+      positions(collLines) === collRules.map(([at]) => at).join(",") &&
+      collRules.every(([, text], i) => collLines[i].includes(text)),
+    coll.stderr
+  )
+  const collJson = compile("perf_collections_loop", "perf_collections_json.ll", ["--json"])
+  const collCodes = collJson.stdout
+    .trim()
+    .split("\n")
+    .filter((line) => line.length > 0)
+    .map((line) => {
+      try {
+        return JSON.parse(line).code
+      } catch {
+        return null
+      }
+    })
+  check(
+    "performance: --json gives the seven collection warnings NL9022 to NL9028, in source order",
+    collJson.status === 0 &&
+      collCodes.join(",") === "NL9022,NL9023,NL9024,NL9025,NL9026,NL9027,NL9028",
+    collJson.stdout + collJson.stderr
+  )
+  const collOff = compile("perf_collections_loop", "perf_collections_off.ll", ["--no-warn-performance"])
+  check(
+    "performance: --no-warn-performance silences the collection warnings",
+    collOff.status === 0 && summaries(collOff.stderr).length === 0,
+    collOff.stderr
+  )
+
   // Memory that is allocated and then dropped. The function loses its arena
   // scope as well, so both the dropped value and everything else the body
   // allocated live until the program exits.
@@ -7485,6 +7532,15 @@ if (dealtHere("performance")) {
     // A class whose padding is all inside its interface prefix, with the
     // fields it adds already widest first: nothing the author may reorder.
     "perf_padding_suffix_quiet",
+    // #2857: a search over a Set, one `get` tested with `!== undefined`, a
+    // counting loop, a Set cleared per pass or kept past it, a copy the pass
+    // mutates, a sort after the loop, a sort of an array the loop assigns, a
+    // `has` and `get` with a write of the key's receiver, a call to another
+    // function or to a method that reaches the table through `this`, a `set`
+    // or a `get` first between them, a filtered array kept in a local,
+    // partial and pass-local copies, a key the same every pass and a packed
+    // numeric key.
+    "perf_collections_quiet",
   ]) {
     const quiet = compile(name, `${name}.ll`, caseArgs(name))
     check(
