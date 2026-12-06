@@ -17,7 +17,7 @@ import { YamlLineIndex } from "nish/yaml-lines"
 
 const lines = new YamlLineIndex(text)
 lines.line(offset)     // 1-based
-lines.column(offset)   // 1-based, in characters
+lines.column(offset)   // Ok(1-based, in characters), or Err
 ```
 
 </scalar-code-group>
@@ -36,9 +36,12 @@ starts; every lookup after that is a binary search. A line break is LF, CR
 LF or a lone CR (YAML 1.2 §5.4, `b-break`), and CR LF is one break, not two,
 so a Windows file has as many lines as a Unix one.
 
-An offset is clamped to `[0, text.length]` first, so a range's `end`, one
-past its last byte, has a position too, and a slip below zero reads as the
-start rather than panicking. `column` counts characters: every byte that is
+`line` clamps an offset to `[0, text.length]` first, so a slip below zero
+reads as the first line rather than panicking. `column` and `byteColumn`
+answer a `Result` instead: an offset from 0 to `text.length` (a range's
+`end`, one past its last byte, included) is `Ok`, and one outside the text,
+or a column past the largest `i32`, is an `Err` that names the offset, so a
+slip is never mistaken for a place. `column` counts characters: every byte that is
 not a UTF-8 continuation byte, so `é` is one column natively. `byteColumn`
 counts bytes, which is what an editor that indexes lines by byte wants.
 Under Node a string is UTF-16 and `column` still skips every unit from
@@ -60,8 +63,8 @@ class YamlLineIndex
 | --- | --- |
 | `new YamlLineIndex(text: string)` | Records where each line of `text` starts, in one scan. |
 | `text: string` | The text the index was built from. |
-| `byteColumn(offset: i32): i32` | Where an offset is on its line, in bytes. |
-| `column(offset: i32): i32` | Where an offset is on its line, in characters. |
+| `byteColumn(offset: i32): Result<i32, string>` | Where an offset is on its line, in bytes. |
+| `column(offset: i32): Result<i32, string>` | Where an offset is on its line, in characters. |
 | `line(offset: i32): i32` | Which line an offset is on. |
 | `lineCount(): i32` | How many lines the text has. |
 | `lineStart(line: i32): i32` | Where a line begins. |
