@@ -480,6 +480,51 @@ const jvValues = (t: Suite): void => {
   doc.clear();
 };
 
+// The refusals past 2^31 - 1 stored bytes or slots, without storing two
+// gigabytes: `byteTop` and `slotTop` are set just under the limit by hand, the
+// way only a test should, as `jvValues` does with `top`. Each store or append
+// past it answers JSON_VALUE_ERR_VALUES and keeps nothing; without its guard it
+// would answer a handle or JSON_VALUE_OK over a store that wrapped.
+const jvFull = (t: Suite): void => {
+  const doc = new JsonDocument(new JsonLimits());
+  const o = doc.newObject();
+  const v = doc.newNull();
+  doc.byteTop = 2147483645;
+  t.eqI32("full: newString past 2^31 - 1 stored bytes", doc.newString("abcd"), JSON_VALUE_ERR_VALUES);
+  t.eqI32("full: newNumber past 2^31 - 1 stored bytes", doc.newNumber("12345"), JSON_VALUE_ERR_VALUES);
+  t.eqI32("full: newI64 past 2^31 - 1 stored bytes", doc.newI64(toI64(12345)), JSON_VALUE_ERR_VALUES);
+  t.eqI32("full: set of a new key past 2^31 - 1 stored bytes", doc.set(o, "abcd", v), JSON_VALUE_ERR_VALUES);
+  t.ok("full: and nothing is kept: the store, the object and the value", doc.byteTop === 2147483645 && doc.length(o) === 0 && doc.push(doc.newArray(), v) === JSON_VALUE_OK);
+  doc.clear();
+  const w = doc.newNull();
+  const was: i32 = doc.slotTop;
+  doc.slotTop = 2147483645;
+  const a = doc.newArray();
+  t.eqI32("full: push past 2^31 - 1 slots", doc.push(a, w), JSON_VALUE_ERR_VALUES);
+  const b = doc.newObject();
+  t.eqI32("full: set past 2^31 - 1 slots", doc.set(b, "k", w), JSON_VALUE_ERR_VALUES);
+  const keptSlots: boolean = doc.slotTop === 2147483645 && doc.length(a) === 0 && doc.length(b) === 0;
+  doc.slotTop = was;
+  t.ok("full: and nothing is kept: the slots, the containers and the value", keptSlots && doc.push(doc.newArray(), w) === JSON_VALUE_OK);
+  doc.clear();
+};
+
+// `keys`: every key of an object in member order, decoded, and none for any
+// other value.
+const jvKeys = (t: Suite): void => {
+  const doc = new JsonDocument(new JsonLimits());
+  const o = doc.parseText('{"b":1,"a\\u00e9\\n":2,"":3,"b2":[]}');
+  t.eqStr("keys: in member order, decoded", doc.keys(o).join("|"), "b|a\u00e9\n||b2");
+  t.eqI32("keys: an empty object has none", toI32(doc.keys(doc.parseText("{}")).length), 0);
+  t.eqI32("keys: an array has none", toI32(doc.keys(doc.parseText('["a","b"]')).length), 0);
+  t.eqI32("keys: a string has none", toI32(doc.keys(doc.newString("k")).length), 0);
+  t.eqI32("keys: no value has none", toI32(doc.keys(-1).length), 0);
+  const p = doc.parseText('{"x":1}');
+  doc.set(p, "y", doc.newNull());
+  doc.set(p, "x", doc.newNull());
+  t.eqStr("keys: a new key comes last, a replaced one keeps its place", doc.keys(p).join("|"), "x|y");
+};
+
 export const jvUnits = (t: Suite): void => {
   jvReaders(t);
   jvNumbers(t);
@@ -492,4 +537,6 @@ export const jvUnits = (t: Suite): void => {
   jvClear(t);
   jvStale(t);
   jvValues(t);
+  jvFull(t);
+  jvKeys(t);
 };

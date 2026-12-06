@@ -65,11 +65,23 @@ its message readable; its statements are already finalized. `columnText` reads
 a value SQLite fails to convert under memory pressure as `null`, the same as
 SQL `NULL` (SQL-2).
 
-SQL text, file names, the VFS name and `bindText`'s string reach C as `const char *`, where
-a NUL byte would end them early. The FFI checks each one before the call and
-stops the program with the `ffi-nul` panic rather than passing a shortened
-string (`tests/cases/panics_ffi_nul`); `bindTextBytes` and `bindBlob` take a
-length and pass NUL bytes through.
+SQL text, file names, the VFS name, a cursor's table and column names, and
+the strings `bindText` and `keyText` take reach C as `const char *`, where a
+NUL byte would end them early. Each of those functions looks for a NUL byte
+before the call and answers `SQLITE_MISUSE`, binding, appending or opening
+nothing, rather than passing a shortened string; the check is what proves the
+FFI's own `ffi-nul` site, so the module has none and a `--deny-panics` caller
+compiles. `tests/link/std_sqlite_nul` compiles under `--deny-panics`, so the
+compile fails when any of the eight checks is removed, and reads
+`SQLITE_MISUSE` from each (`openDatabase` on its path and its VFS name, `exec`,
+`prepare`, `bindText`, `openCursor` on its name and its columns, `keyText`).
+`bindTextBytes` and `bindBlob` take a length and pass NUL bytes through.
+
+An adapter answer below 0 carries its code negated, and `std/sqlite.ts` reads
+it back as `-(r + 1) + 1` (`codeOf`), a form with no overflow site. An answer
+of 0 or more, or the least `i32`, where a code is expected is read as
+`SQLITE_INTERNAL`; the adapter gives neither, so no test reaches that answer
+(untested).
 
 The adapter bounds every buffer it is given with the buffer's length: a bind of
 `buf[off, off + len)` outside `0..n` is `SQLITE_MISUSE` and binds nothing, and

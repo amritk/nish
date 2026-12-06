@@ -81,12 +81,12 @@ const yjWalk = (doc: JsonDocument, v: JsonValue): string => {
 
 /** Every value's and key's place in `text`, `line:column` from one index, in walk order. */
 const yjPlaces = (doc: JsonDocument, lines: YamlLineIndex, v: JsonValue, out: string[]): void => {
-  out.push(`${lines.line(doc.start(v))}:${lines.column(doc.start(v))}`);
+  out.push(`${lines.line(doc.start(v))}:${lines.column(doc.start(v)).unwrapOr(0)}`);
   const kind: i32 = doc.kind(v);
   if (kind === JSON_VALUE_ARRAY || kind === JSON_VALUE_OBJECT) {
     for (let i: i32 = 0; i < doc.length(v); i += 1) {
       if (kind === JSON_VALUE_OBJECT) {
-        out.push(`k${lines.line(doc.keyStart(v, i))}:${lines.column(doc.keyStart(v, i))}`);
+        out.push(`k${lines.line(doc.keyStart(v, i))}:${lines.column(doc.keyStart(v, i)).unwrapOr(0)}`);
       }
       yjPlaces(doc, lines, doc.at(v, i), out);
     }

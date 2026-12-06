@@ -28,13 +28,11 @@ lives as long as the connection. `close()` closes it.
 Every call that can fail answers a `Result`, and the examples handle each
 one: they test `r.isErr()` before reading `r.value`, and a function that
 returns a `Result` passes a failure up with
-[`orReturn()`](../language/errors.md#passing-a-failure-up). They still build
-with [`--allow-panics`](cli.md#asking-what-a-program-can-do): `nish/sqlite`
-keeps panic sites no proof removes yet, so a call into it is refused by
-default for now.
+[`orReturn()`](../language/errors.md#passing-a-failure-up). `nish/sqlite`
+has no panic site left to answer for, so they build as they are, without
+[`--allow-panics`](cli.md#asking-what-a-program-can-do).
 
-<!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { OPEN_CREATE, OPEN_READWRITE, openDatabase } from "nish/sqlite";
 
@@ -53,8 +51,7 @@ Settings are SQL. A file database that many readers share usually wants
 SQLite's write-ahead log, which `PRAGMA journal_mode=WAL` turns on and which
 the file keeps; `PRAGMA synchronous=NORMAL` is the usual setting beside it.
 
-<!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { OPEN_CREATE, OPEN_READWRITE, openDatabase } from "nish/sqlite";
 
@@ -82,8 +79,7 @@ to it in this program closes.
 A WAL database then keeps its index in memory, so there is no `-shm` file
 beside it. Name the VFS as `openDatabase`'s third argument:
 
-<!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { OPEN_CREATE, OPEN_READWRITE, openDatabase } from "nish/sqlite";
 
@@ -136,8 +132,7 @@ for schema changes, settings and one-off writes. `changes()` answers how many
 rows the last `INSERT`, `UPDATE` or `DELETE` changed, and `lastInsertRowid()`
 the rowid of the last row an `INSERT` made.
 
-<!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { Database, OPEN_CREATE, OPEN_READWRITE, openDatabase } from "nish/sqlite";
 
@@ -183,12 +178,10 @@ SQLite copies what it is given, so the string or array can change after the
 call. `reset()` keeps the bindings; `clearBindings()` sets them all back to
 `NULL`. A parameter index the statement does not have (they count from 1) answers
 `SQLITE_RANGE`; an `off` and `len` that do not fit inside `buf` answer
-`SQLITE_MISUSE`. A `string` passed to `bindText`, `exec`, `prepare` or
-`openDatabase` that holds a NUL byte is a check the module keeps at run time,
-one reason a call to it needs `--allow-panics` for now; there it stops the
-program with the
-[`ffi-nul` panic](../../reference/language/semantics-decisions.md#panic-sites) rather than cutting the SQL
-short; bind text with NUL bytes in it through `bindTextBytes`.
+`SQLITE_MISUSE`. A `string` passed to `bindText`, `exec`, `prepare`,
+`openDatabase`, `openCursor` or `keyText` that holds a NUL byte answers
+`SQLITE_MISUSE` rather than cutting the SQL short; bind text with NUL bytes in
+it through `bindTextBytes`.
 
 `prepare` fails with a `SqliteError` and the calls a loop makes with a bare
 code (see [Errors](#errors)), so the example below runs the loop in a helper
@@ -198,8 +191,7 @@ that answers the code, and `fill` answers a `SqliteError`: it hands on
 the compiler refuses it
 ([NL2851](../../reference/diagnostics/nl2xxx.md#nl2851)).
 
-<!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { Database, OPEN_CREATE, OPEN_READWRITE, SqliteError, Statement, openDatabase } from "nish/sqlite";
 
@@ -274,8 +266,7 @@ answer 0, `SQLITE_NULL` or `null` for a column that is not there. With no
 current row, before the first `step` or after the last, every read answers as
 for `NULL`: `columnInto` answers `Ok(0)`.
 
-<!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { Database, OPEN_CREATE, OPEN_READWRITE, SqliteError, Statement, openDatabase } from "nish/sqlite";
 
@@ -325,8 +316,7 @@ export const main = (): i32 => {
 Many inserts inside one transaction are written to the file once, at the
 commit, rather than once each.
 
-<!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { Database, OPEN_CREATE, OPEN_READWRITE, openDatabase } from "nish/sqlite";
 
@@ -366,8 +356,7 @@ index has it, and then `rowid`. Column `n` is the `n`th name. If the list
 does not match the schema, the open fails with `SQLITE_SCHEMA`, so a
 changed schema cannot be misread.
 
-<!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { Cursor, Database, OPEN_CREATE, OPEN_READWRITE, SEEK_GE, SqliteError, openDatabase } from "nish/sqlite";
 
@@ -509,8 +498,7 @@ other `Err` is the code `next` would answer: `SQLITE_MISUSE` when the cursor
 has no row to move from or has been closed, or SQLite's own. The row's columns
 read as they do after `next`.
 
-<!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { Cursor, Database, OPEN_CREATE, OPEN_READWRITE, SQLITE_DONE, SqliteError, openDatabase } from "nish/sqlite";
 
@@ -569,8 +557,7 @@ another table on rowid, or a walk of an index that fetches each row it names.
 A scan that reads only columns steps with `next`. This one lists every
 rowid of a table, from the first row to the last:
 
-<!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { Cursor, Database, OPEN_CREATE, OPEN_READWRITE, SQLITE_DONE, SqliteError, openDatabase } from "nish/sqlite";
 
@@ -651,8 +638,7 @@ is null, since SQLite's code is where the failure starts. Its other fields:
   extended one;
 - `message`, SQLite's own text, such as `UNIQUE constraint failed: t.id`.
 
-<!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { Database, OPEN_CREATE, OPEN_READWRITE, SQLITE_CONSTRAINT, SqliteError, Statement, openDatabase } from "nish/sqlite";
 

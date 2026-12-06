@@ -280,6 +280,13 @@ PASS  byteColumn
 PASS  an empty text has one line
 PASS  a column counts characters
 PASS  a byteColumn counts bytes
+PASS  the end is Ok
+PASS  its column
+PASS  a column below the text is an Err
+PASS  a column past the text is an Err
+PASS  a byteColumn below the text is an Err
+PASS  a byteColumn past the text is an Err
+PASS  the end's byteColumn is Ok
 PASS  ranges of a: &x: 1\n
 PASS  ranges of a: & 1\n
 PASS  ranges of a: |x\n  b\n
@@ -359,4 +366,4 @@ PASS  diagnostics are in source order
 report 2:10 (byte 10) UNEXPECTED_COMMA Missing value before ","
 report 3:5 (byte 9) UNRESOLVED_ALIAS Alias "*nope" has no matching anchor
 report 5:1 (byte 1) DUPLICATE_KEY Map key "k" is duplicated
-std/yaml: 358 passed, 0 failed, 0 skipped
+std/yaml: 365 passed, 0 failed, 0 skipped
