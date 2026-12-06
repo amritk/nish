@@ -487,22 +487,14 @@ const checkSameOperands = (
       // that cannot be deleted (`if (c) x = x`) gets no fix: its value alone
       // would be a statement with no effect. One whose deletion would lose a
       // read or a panic site is offered for review (`deletionApplies`).
-      let fix: Edit[] = []
-      let review: Edit[] = []
+      const message = `\`${ctx.textOf(node)}\` assigns \`${ctx.textOf(left)}\` to itself, which does nothing`
       if (statement === null) {
-        fix = [ctx.edit(node.start, node.end, ctx.textOf(right))]
-      } else if (deletable && deletionApplies(ctx, scope, statement)) {
-        fix = [ctx.deleteStatement(statement)]
-      } else if (deletable) {
-        review = [ctx.deleteStatement(statement)]
+        holdFinding(ctx, node, message, [ctx.edit(node.start, node.end, ctx.textOf(right))], [])
+        return
       }
-      holdFinding(
-        ctx,
-        node,
-        `\`${ctx.textOf(node)}\` assigns \`${ctx.textOf(left)}\` to itself, which does nothing`,
-        fix,
-        review
-      )
+      const deletion: Edit[] = deletable ? [ctx.deleteStatement(statement)] : []
+      const applies = deletable && deletionApplies(ctx, scope, statement)
+      holdFinding(ctx, node, message, applies ? deletion : [], applies ? [] : deletion)
     }
     return
   }

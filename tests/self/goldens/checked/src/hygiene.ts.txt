@@ -272,35 +272,36 @@ function isFloating(ctx: CheckContext, node: Node): boolean -> @isFloating
   callee +1:46 TypeTable.isVector -> @TypeTable.isVector
 function checkSameOperands(ctx: CheckContext, scope: HygieneScope, node: Node, statement: Node | null, deletable: boolean): void -> @checkSameOperands
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via deletionApplies
+  sharedWrite: via holdFinding
   calls: CheckContext.deleteStatement CheckContext.edit CheckContext.textOf deletionApplies holdFinding isFloating nish_panic_index nish_str_concat nish_str_eq sameValue
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.edit#0 CheckContext.textOf#0 deletionApplies#0 CheckContext.deleteStatement#0 CheckContext.deleteStatement#0 holdFinding#0 CheckContext.textOf#0 CheckContext.textOf#0 isFloating#0 holdFinding#0 CheckContext.textOf#0 CheckContext.textOf#0
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.textOf#0 CheckContext.textOf#0 holdFinding#0 CheckContext.edit#0 CheckContext.textOf#0 CheckContext.deleteStatement#0 deletionApplies#0 holdFinding#0 isFloating#0 holdFinding#0 CheckContext.textOf#0 CheckContext.textOf#0
   pointer scope: size=16 writesThrough=false captured=false passedTo=deletionApplies#1
-  pointer node: size=40 writesThrough=false captured=false passedTo=holdFinding#1 CheckContext.textOf#1 holdFinding#1 CheckContext.textOf#1
-  pointer statement: size=40 writesThrough=false captured=false passedTo=deletionApplies#2 CheckContext.deleteStatement#1 CheckContext.deleteStatement#1
+  pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.textOf#1 holdFinding#1 holdFinding#1 holdFinding#1 CheckContext.textOf#1
+  pointer statement: size=40 writesThrough=false captured=false passedTo=CheckContext.deleteStatement#1 deletionApplies#2
   stackSites=0 stackLocals=0
   local +0:9 op: string (const)
   local +1:9 left: Node (const)
   local +2:9 right: Node (const)
   callee +4:9 sameValue -> @sameValue
-  local +10:11 fix: Edit[] (let)
-  local +11:11 review: Edit[] (let)
-  callee +13:16 CheckContext.edit -> @CheckContext.edit
-  callee +13:47 CheckContext.textOf -> @CheckContext.textOf
-  callee +14:31 deletionApplies -> @deletionApplies
-  callee +15:16 CheckContext.deleteStatement -> @CheckContext.deleteStatement
-  callee +17:19 CheckContext.deleteStatement -> @CheckContext.deleteStatement
-  callee +19:7 holdFinding -> @holdFinding
-  callee +22:14 CheckContext.textOf -> @CheckContext.textOf
-  callee +22:46 CheckContext.textOf -> @CheckContext.textOf
-  local +29:9 ordered: boolean (const)
-  local +30:9 comparison: boolean (const)
-  local +32:9 other: boolean (const)
-  callee +44:8 sameValue -> @sameValue
-  callee +47:19 isFloating -> @isFloating
-  callee +50:3 holdFinding -> @holdFinding
-  callee +53:41 CheckContext.textOf -> @CheckContext.textOf
-  callee +53:69 CheckContext.textOf -> @CheckContext.textOf
+  local +10:13 message: string (const)
+  callee +10:28 CheckContext.textOf -> @CheckContext.textOf
+  callee +10:60 CheckContext.textOf -> @CheckContext.textOf
+  callee +12:9 holdFinding -> @holdFinding
+  callee +12:42 CheckContext.edit -> @CheckContext.edit
+  callee +12:73 CheckContext.textOf -> @CheckContext.textOf
+  local +15:13 deletion: Edit[] (const)
+  callee +15:45 CheckContext.deleteStatement -> @CheckContext.deleteStatement
+  local +16:13 applies: boolean (const)
+  callee +16:36 deletionApplies -> @deletionApplies
+  callee +17:7 holdFinding -> @holdFinding
+  local +21:9 ordered: boolean (const)
+  local +22:9 comparison: boolean (const)
+  local +24:9 other: boolean (const)
+  callee +36:8 sameValue -> @sameValue
+  callee +39:19 isFloating -> @isFloating
+  callee +42:3 holdFinding -> @holdFinding
+  callee +45:41 CheckContext.textOf -> @CheckContext.textOf
+  callee +45:69 CheckContext.textOf -> @CheckContext.textOf
 function checkRepeatedCondition(ctx: CheckContext, node: Node): void -> @checkRepeatedCondition
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via holdFinding

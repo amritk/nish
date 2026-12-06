@@ -263,11 +263,11 @@ function CheckContext.deleteStatement(this: CheckContext, node: Node): Edit -> @
   stackSites=0 stackLocals=0
   local +0:11 text: string (const)
   local +1:9 end: i32 (let)
-  local +15:9 start: i32 (let)
-  local +19:11 lineStart: boolean (const)
-  local +20:11 lineEnd: boolean (const)
-  callee +28:14 new Edit -> @Edit.constructor
-  callee +30:12 new Edit -> @Edit.constructor
+  local +16:9 start: i32 (let)
+  local +20:11 lineStart: boolean (const)
+  local +21:11 lineEnd: boolean (const)
+  callee +29:14 new Edit -> @Edit.constructor
+  callee +31:12 new Edit -> @Edit.constructor
 function CheckContext.operatorStart(this: CheckContext, node: Node): i32 -> @CheckContext.operatorStart [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: Lexer.constructor Lexer.skipTrivia nish_panic_overflow nish_str_eq nish_str_new

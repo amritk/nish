@@ -610,16 +610,17 @@ export class CheckContext {
   deleteStatement(node: Node): Edit {
     const text = this.source.text
     let end = node.end
-    while (end < text.length && (text.charCodeAt(end) === 32 || text.charCodeAt(end) === 9)) {
+    while (end >= 0 && end < text.length && (text.charCodeAt(end) === 32 || text.charCodeAt(end) === 9)) {
       end = end + 1
     }
     if (
+      end >= 0 &&
       end < text.length &&
       text.charCodeAt(end) === 59 &&
       (node.end === 0 || text.charCodeAt(node.end - 1) !== 59)
     ) {
       end = end + 1
-      while (end < text.length && (text.charCodeAt(end) === 32 || text.charCodeAt(end) === 9)) {
+      while (end >= 0 && end < text.length && (text.charCodeAt(end) === 32 || text.charCodeAt(end) === 9)) {
         end = end + 1
       }
     }
