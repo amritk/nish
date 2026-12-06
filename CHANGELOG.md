@@ -16,6 +16,62 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.59.0] - 2026-12-06
+
+### Breaking changes
+
+- crypto: PQ S1 — raise the RSA public-key floor to 2048 bits ([#2833](https://github.com/amritk/nish/pull/2833))
+- runtime: Fail the waiting I/O when the nish:async poller fails ([#2851](https://github.com/amritk/nish/pull/2851))
+
+### Added
+
+- runtime: Run nish:parallel on wasm threads in the browser gallery ([#2828](https://github.com/amritk/nish/pull/2828))
+- checker: Refuse a return Err that drops a narrowed failure ([#2815](https://github.com/amritk/nish/pull/2815))
+- crypto: Add std/crypto/sha3 with SHA3-256, SHA3-512 and SHAKE ([#2834](https://github.com/amritk/nish/pull/2834))
+- runtime: Answer a sized scope's thread start through s.join() ([#2852](https://github.com/amritk/nish/pull/2852))
+- std: An embedded time zone database for wasm and deterministic builds, and epochNanosecondsI64 (WP64 S6) ([#2813](https://github.com/amritk/nish/pull/2813))
+- cli: Doc field in --json diagnostics, and fixes for the hygiene rules ([#2859](https://github.com/amritk/nish/pull/2859))
+- checker: Performance warnings for quadratic and per-iteration patterns ([#2872](https://github.com/amritk/nish/pull/2872))
+
+### Fixed
+
+- runtime: WP83 S7 - crypto and TLS review leftovers from the examples-strict run ([#2814](https://github.com/amritk/nish/pull/2814))
+- runtime: WP86 S3 — a failing check for each new JSON and YAML error path; YamlLineIndex column and byteColumn answer a Result ([#2864](https://github.com/amritk/nish/pull/2864))
+- std: Prove the ffi-nul and overflow sites at sqlite's adapter crossings (WP87 S4) ([#2865](https://github.com/amritk/nish/pull/2865))
+- std: Prove the slice sites left in release (WP87 S3) ([#2867](https://github.com/amritk/nish/pull/2867))
+- std: Turn the std panics that are input or environment errors into results ([#2866](https://github.com/amritk/nish/pull/2866))
+- std: WP86 S4 — the unchecked access, value guards and caps left in std/json-* ([#2870](https://github.com/amritk/nish/pull/2870))
+
+### Performance
+
+- net: Check WebSocket text for UTF-8 a block of ASCII at a time ([#2849](https://github.com/amritk/nish/pull/2849))
+
+### Changed
+
+- runtime: Make Framebuffer's fields private and its sizes fallible ([#2855](https://github.com/amritk/nish/pull/2855))
+
+### Documentation
+
+- Settle the post-quantum plan's HRR rule and move it up the queue ([#2829](https://github.com/amritk/nish/pull/2829))
+- PQ S6 — design post-quantum signatures (ML-DSA, SLH-DSA) ([#2832](https://github.com/amritk/nish/pull/2832))
+- compress: Record gzip's re-measured raise, the untested BAD_CALL arm and every code Inflater.inflate answers ([#2840](https://github.com/amritk/nish/pull/2840))
+- Teach Error, Failure and the cause chain in the guide (WP67 S7, the user guide and the agents' idiom) ([#2850](https://github.com/amritk/nish/pull/2850))
+
+### Tests
+
+- compress: Sweep the streaming decoders over truncated and corrupted streams ([#2837](https://github.com/amritk/nish/pull/2837))
+- self: Write every line of the suite's output before it exits ([#2835](https://github.com/amritk/nish/pull/2835))
+- runtime: Pin the Map hash seed failing closed before main ([#2856](https://github.com/amritk/nish/pull/2856))
+
+### Build
+
+- deps-dev: Bump the npm group with 2 updates ([#2838](https://github.com/amritk/nish/pull/2838))
+
+### CI
+
+- Bump the actions group with 2 updates ([#2839](https://github.com/amritk/nish/pull/2839))
+
+
 ## [0.58.0] - 2026-12-05
 
 ### Added
@@ -2810,3 +2866,4 @@ file per release, and each release's notes and downloads are on the
 [0.56.0]: https://github.com/amritk/nish/releases/tag/v0.56.0
 [0.57.0]: https://github.com/amritk/nish/releases/tag/v0.57.0
 [0.58.0]: https://github.com/amritk/nish/releases/tag/v0.58.0
+[0.59.0]: https://github.com/amritk/nish/releases/tag/v0.59.0
