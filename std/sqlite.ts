@@ -312,10 +312,25 @@ const steppedRowid = (h: i32, r: i64): Result<i64, i32> => {
   return Err(status)
 }
 
+/**
+ * The code an adapter answer `r` below 0 carries: `-r`. It is spelled
+ * `-(r + 1) + 1` so that no step can overflow, and the prover sees it: `r + 1`
+ * is at most 0, its negation at most 2^31 - 1, and the 1 is added back only
+ * below that. `r` of 0 or more, or the least `i32`, carries no code (the
+ * adapter answers neither), and is `SQLITE_INTERNAL`.
+ */
+const codeOf = (r: i32): i32 => {
+  if (r >= 0) {
+    return SQLITE_INTERNAL
+  }
+  const m: i32 = -(r + 1)
+  return m < 2147483647 ? m + 1 : SQLITE_INTERNAL
+}
+
 /** A cursor move's answer: 1 on a row, 0 for none, the negated code. */
 const moved = (r: i32): Result<boolean, i32> => {
   if (r < 0) {
-    return Err(-r)
+    return Err(codeOf(r))
   }
   return Ok(r === 1)
 }
@@ -360,15 +375,19 @@ const moved = (r: i32): Result<boolean, i32> => {
  * @param vfs The VFS's name: `""` (the default), `unix`, `unix-excl`,
  *   `unix-dotfile` or `unix-none`.
  * @returns The connection, or a `SqliteError` with SQLite's code and message,
- *   such as `SQLITE_CANTOPEN` for a file that cannot be opened.
+ *   such as `SQLITE_CANTOPEN` for a file that cannot be opened, or
+ *   `SQLITE_MISUSE` for a `path` or `vfs` holding a NUL byte.
  */
 export const openDatabase = (path: string, flags: i32, vfs: string = ""): Result<Database, SqliteError> => {
-  if (vfs.indexOf("\u0000") >= 0) {
+  // A NUL in either string is refused here, before C would read it as the
+  // string's end; asking `indexOf` at each `declare function` call is what
+  // proves its strings NUL-free, so no `ffi-nul` panic stays (std/sync/shm.ts).
+  if (path.indexOf("\u0000") >= 0 || vfs.indexOf("\u0000") >= 0) {
     return Err(new SqliteError(SQLITE_MISUSE, "bad parameter or other API misuse"))
   }
   const h: i32 = nishsqlite_open(path, flags, vfs)
   if (h < 0) {
-    const code: i32 = -h
+    const code: i32 = codeOf(h)
     const message = nishsqlite_open_errmsg()
     return Err(new SqliteError(code, message === null ? describe(code) : message))
   }
@@ -397,9 +416,13 @@ export class Database {
    * the first statement that fails, so the ones before it have run.
    *
    * @param sql One or more SQL statements, separated by `;`.
-   * @returns `Ok()`, or `Err` with the extended result code of the failure.
+   * @returns `Ok()`, or `Err` with the extended result code of the failure,
+   *   or `SQLITE_MISUSE`, running nothing, for `sql` holding a NUL byte.
    */
   exec(sql: string): Result<void, i32> {
+    if (sql.indexOf("\u0000") >= 0) {
+      return Err(SQLITE_MISUSE)
+    }
     return done(nishsqlite_exec(this.handle, sql))
   }
 
@@ -470,7 +493,8 @@ export class Database {
    *   `"name,score DESC,rowid"` for an index.
    * @returns The cursor, or a `SqliteError`: `SQLITE_MISUSE` outside a read
    *   transaction, `SQLITE_SCHEMA` for an object that is not there, is not one
-   *   a cursor reads, or has columns other than `columns`.
+   *   a cursor reads, or has columns other than `columns`. `SQLITE_MISUSE`
+   *   also for a `name` or `columns` holding a NUL byte.
    */
   openCursor(name: string, columns: string): Result<Cursor, SqliteError> {
     const h = this.cursorHandle(name, columns)
@@ -482,9 +506,12 @@ export class Database {
 
   /** The adapter's cursor on `name`, as `openCursor` opens it, or its refusal. */
   private cursorHandle(name: string, columns: string): Result<i32, SqliteError> {
+    if (name.indexOf("\u0000") >= 0 || columns.indexOf("\u0000") >= 0) {
+      return Err(new SqliteError(SQLITE_MISUSE, "bad parameter or other API misuse"))
+    }
     const h: i32 = nishsqlite_cursor_open(this.handle, name, columns)
     if (h < 0) {
-      const code: i32 = -h
+      const code: i32 = codeOf(h)
       if (code === SQLITE_SCHEMA) {
         return Err(
           new SqliteError(code, `no table or index ${name} with columns "${columns}" that a cursor reads`)
@@ -535,12 +562,16 @@ export class Database {
    *
    * @param sql The statement, with `?` or `?N` for each parameter.
    * @returns The statement, or a `SqliteError` with the code and message, such
-   *   as a syntax error's `SQLITE_ERROR`.
+   *   as a syntax error's `SQLITE_ERROR`, or `SQLITE_MISUSE` for `sql`
+   *   holding a NUL byte.
    */
   prepare(sql: string): Result<Statement, SqliteError> {
+    if (sql.indexOf("\u0000") >= 0) {
+      return Err(new SqliteError(SQLITE_MISUSE, "bad parameter or other API misuse"))
+    }
     const s: i32 = nishsqlite_prepare(this.handle, sql)
     if (s < 0) {
-      return Err(this.error(-s))
+      return Err(this.error(codeOf(s)))
     }
     return Ok(new Statement(s))
   }
@@ -648,7 +679,8 @@ export class Statement {
 
   /**
    * Binds `text` to parameter `i`; SQLite copies it, so the string need not
-   * outlive the call. The text ends at its first NUL.
+   * outlive the call. Text holding a NUL byte is `SQLITE_MISUSE` and binds
+   * nothing; `bindTextBytes` takes a length and binds NUL bytes too.
    *
    * @param i The parameter's index, from 1.
    * @param text The value.
@@ -656,6 +688,9 @@ export class Statement {
    *   `SQLITE_TOOBIG` or `SQLITE_NOMEM` from SQLite.
    */
   bindText(i: i32, text: string): Result<void, i32> {
+    if (text.indexOf("\u0000") >= 0) {
+      return Err(SQLITE_MISUSE)
+    }
     return done(nishsqlite_bind_text(this.handle, i, text))
   }
 
@@ -827,7 +862,7 @@ export class Statement {
   columnInto(c: i32, buf: u8[], at: i32): Result<i32, i32> {
     const n: i32 = nishsqlite_column_into(this.handle, c, buf, toU64(buf.length), at)
     if (n < 0) {
-      return Err(-n)
+      return Err(codeOf(n))
     }
     return Ok(n)
   }
@@ -1036,13 +1071,17 @@ export class Cursor {
   }
 
   /**
-   * Appends text to the seek key, copied; the text ends at its first NUL.
+   * Appends text to the seek key, copied. Text holding a NUL byte is
+   * `SQLITE_MISUSE` and appends nothing.
    *
    * @param text The value.
    * @returns `Ok()`, or `Err` with the code, as for `keyI64`, or
    *   `SQLITE_NOMEM`.
    */
   keyText(text: string): Result<void, i32> {
+    if (text.indexOf("\u0000") >= 0) {
+      return Err(SQLITE_MISUSE)
+    }
     return done(nishsqlite_key_text(this.handle, text))
   }
 
@@ -1191,7 +1230,7 @@ export class Cursor {
   columnType(c: i32): Result<i32, i32> {
     const t: i32 = nishsqlite_cursor_column_type(this.handle, c)
     if (t < 0) {
-      return Err(-t)
+      return Err(codeOf(t))
     }
     return Ok(t)
   }
@@ -1223,7 +1262,7 @@ export class Cursor {
   columnInto(c: i32, buf: u8[], at: i32): Result<i32, i32> {
     const n: i32 = nishsqlite_cursor_column_into(this.handle, c, buf, toU64(buf.length), at)
     if (n < 0) {
-      return Err(-n)
+      return Err(codeOf(n))
     }
     return Ok(n)
   }

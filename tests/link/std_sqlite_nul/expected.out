@@ -1,0 +1,11 @@
+open path: true
+open vfs: true
+exec: true
+prepare: true
+bindText: true
+step: true
+one row: true
+openCursor name: true
+openCursor columns: true
+keyText: true
+seek: true
