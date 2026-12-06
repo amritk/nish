@@ -73,53 +73,66 @@ function jsonEqualNumbers(a: string, b: string): boolean -> @nish.jsonEqualNumbe
   stackSites=0 stackLocals=0
   local +0:9 c: i32 (const)
   callee +0:18 jsonNumberCompare -> @nish.jsonNumberCompare
+function jsonEqualPair(x: i32, y: i32): i64 -> @nish.jsonEqualPair
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function jsonEqualLeft(pair: i64): i32 -> @nish.jsonEqualLeft
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function jsonEqualRight(pair: i64): i32 -> @nish.jsonEqualRight
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
 function jsonEqual(da: JsonDocument, a: i32, db: JsonDocument, b: i32): boolean -> @nish.jsonEqual [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.jsonEqualSortedMembers
   escaping: a b
-  calls: nish.JsonDocument.at nish.JsonDocument.boolean nish.JsonDocument.keys nish.JsonDocument.kind nish.JsonDocument.length nish.JsonDocument.numberText nish.JsonDocument.string nish.JsonDocument.stringEquals nish.jsonEqualAt nish.jsonEqualKeyAt nish.jsonEqualNumbers nish.jsonEqualSortedMembers nish_array_grow nish_str_eq
+  calls: nish.JsonDocument.at nish.JsonDocument.boolean nish.JsonDocument.keys nish.JsonDocument.kind nish.JsonDocument.length nish.JsonDocument.numberText nish.JsonDocument.string nish.JsonDocument.stringEquals nish.jsonEqualAt nish.jsonEqualKeyAt nish.jsonEqualLeft nish.jsonEqualNumbers nish.jsonEqualPair nish.jsonEqualRight nish.jsonEqualSortedMembers nish_array_grow nish_str_eq
   pointer da: size=248 writesThrough=false captured=false passedTo=nish.JsonDocument.kind#0 nish.JsonDocument.boolean#0 nish.JsonDocument.numberText#0 nish.JsonDocument.string#0 nish.JsonDocument.length#0 nish.JsonDocument.at#0 nish.JsonDocument.keys#0 nish.JsonDocument.at#0
   pointer db: size=248 writesThrough=false captured=false passedTo=nish.JsonDocument.kind#0 nish.JsonDocument.boolean#0 nish.JsonDocument.numberText#0 nish.JsonDocument.stringEquals#0 nish.JsonDocument.length#0 nish.JsonDocument.at#0 nish.JsonDocument.keys#0 nish.JsonDocument.at#0
-  stackSites=2 stackLocals=2
-  local +0:9 left: i32[] (const)
-  local +1:9 right: i32[] (const)
-  local +4:11 top: i32 (const)
-  local +8:11 x: i32 (const)
-  local +13:11 rightTop: i32 (const)
-  local +18:11 y: i32 (const)
-  local +20:11 kind: i32 (const)
-  callee +20:23 JsonDocument.kind -> @nish.JsonDocument.kind
-  callee +21:46 JsonDocument.kind -> @nish.JsonDocument.kind
-  callee +25:11 JsonDocument.boolean -> @nish.JsonDocument.boolean
-  callee +25:29 JsonDocument.boolean -> @nish.JsonDocument.boolean
-  callee +29:12 jsonEqualNumbers -> @nish.jsonEqualNumbers
-  callee +29:29 JsonDocument.numberText -> @nish.JsonDocument.numberText
-  callee +29:47 JsonDocument.numberText -> @nish.JsonDocument.numberText
-  callee +33:12 JsonDocument.stringEquals -> @nish.JsonDocument.stringEquals
-  callee +33:31 JsonDocument.string -> @nish.JsonDocument.string
-  local +37:13 n: i32 (const)
-  callee +37:22 JsonDocument.length -> @nish.JsonDocument.length
-  callee +38:17 JsonDocument.length -> @nish.JsonDocument.length
-  local +42:18 i: i32 (let)
-  callee +43:21 JsonDocument.at -> @nish.JsonDocument.at
-  callee +44:22 JsonDocument.at -> @nish.JsonDocument.at
-  local +47:15 keysX: string[] (const)
-  callee +47:33 JsonDocument.keys -> @nish.JsonDocument.keys
-  local +48:15 keysY: string[] (const)
-  callee +48:33 JsonDocument.keys -> @nish.JsonDocument.keys
-  local +49:15 orderX: i32[] (const)
-  callee +49:31 jsonEqualSortedMembers -> @nish.jsonEqualSortedMembers
-  local +50:15 orderY: i32[] (const)
-  callee +50:31 jsonEqualSortedMembers -> @nish.jsonEqualSortedMembers
-  local +51:18 i: i32 (let)
-  local +52:17 mx: i32 (const)
-  callee +52:27 jsonEqualAt -> @nish.jsonEqualAt
-  local +53:17 my: i32 (const)
-  callee +53:27 jsonEqualAt -> @nish.jsonEqualAt
-  callee +54:15 jsonEqualKeyAt -> @nish.jsonEqualKeyAt
-  callee +54:45 jsonEqualKeyAt -> @nish.jsonEqualKeyAt
-  callee +57:21 JsonDocument.at -> @nish.JsonDocument.at
-  callee +58:22 JsonDocument.at -> @nish.JsonDocument.at
+  stackSites=1 stackLocals=1
+  local +0:9 pairs: i64[] (const)
+  callee +0:25 jsonEqualPair -> @nish.jsonEqualPair
+  local +3:11 top: i32 (const)
+  local +7:11 pair: i64 (const)
+  local +9:11 x: i32 (const)
+  callee +9:20 jsonEqualLeft -> @nish.jsonEqualLeft
+  local +10:11 y: i32 (const)
+  callee +10:20 jsonEqualRight -> @nish.jsonEqualRight
+  local +11:11 kind: i32 (const)
+  callee +11:23 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +12:46 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +16:11 JsonDocument.boolean -> @nish.JsonDocument.boolean
+  callee +16:29 JsonDocument.boolean -> @nish.JsonDocument.boolean
+  callee +20:12 jsonEqualNumbers -> @nish.jsonEqualNumbers
+  callee +20:29 JsonDocument.numberText -> @nish.JsonDocument.numberText
+  callee +20:47 JsonDocument.numberText -> @nish.JsonDocument.numberText
+  callee +24:12 JsonDocument.stringEquals -> @nish.JsonDocument.stringEquals
+  callee +24:31 JsonDocument.string -> @nish.JsonDocument.string
+  local +28:13 n: i32 (const)
+  callee +28:22 JsonDocument.length -> @nish.JsonDocument.length
+  callee +29:17 JsonDocument.length -> @nish.JsonDocument.length
+  local +33:18 i: i32 (let)
+  callee +34:22 jsonEqualPair -> @nish.jsonEqualPair
+  callee +34:36 JsonDocument.at -> @nish.JsonDocument.at
+  callee +34:49 JsonDocument.at -> @nish.JsonDocument.at
+  local +37:15 keysX: string[] (const)
+  callee +37:33 JsonDocument.keys -> @nish.JsonDocument.keys
+  local +38:15 keysY: string[] (const)
+  callee +38:33 JsonDocument.keys -> @nish.JsonDocument.keys
+  local +39:15 orderX: i32[] (const)
+  callee +39:31 jsonEqualSortedMembers -> @nish.jsonEqualSortedMembers
+  local +40:15 orderY: i32[] (const)
+  callee +40:31 jsonEqualSortedMembers -> @nish.jsonEqualSortedMembers
+  local +41:18 i: i32 (let)
+  local +42:17 mx: i32 (const)
+  callee +42:27 jsonEqualAt -> @nish.jsonEqualAt
+  local +43:17 my: i32 (const)
+  callee +43:27 jsonEqualAt -> @nish.jsonEqualAt
+  callee +44:15 jsonEqualKeyAt -> @nish.jsonEqualKeyAt
+  callee +44:45 jsonEqualKeyAt -> @nish.jsonEqualKeyAt
+  callee +47:22 jsonEqualPair -> @nish.jsonEqualPair
+  callee +47:36 JsonDocument.at -> @nish.JsonDocument.at
+  callee +47:50 JsonDocument.at -> @nish.JsonDocument.at
 function jsonEqualPut(out: string[], s: string): void -> @nish.jsonEqualPut
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -439,7 +452,6 @@ function jsonNumberMultipleOf(value: string, divisor: string): i32 -> @nish.json
   callee +33:12 jsonNumberDividesShort -> @nish.jsonNumberDividesShort
   callee +35:10 jsonNumberDividesLong -> @nish.jsonNumberDividesLong
 module std/json-value.ts [package nish]
-import uncheckedSet from "nish:unsafe" -> builtin uncheckedSet
 import JSON_WRITE_FULL from "nish/json" -> const JSON_WRITE_FULL
 import JSON_WRITE_OK from "nish/json" -> const JSON_WRITE_OK
 import JSON_WRITER_MAX_DEPTH from "nish/json" -> const JSON_WRITER_MAX_DEPTH
@@ -456,9 +468,6 @@ import JSON_TOK_STRING from "nish/json-tokenizer" -> const JSON_TOK_STRING
 import JSON_TOK_TRUE from "nish/json-tokenizer" -> const JSON_TOK_TRUE
 import JsonLimits from "nish/json-tokenizer" -> struct JsonLimits
 import JsonTokenizer from "nish/json-tokenizer" -> struct JsonTokenizer
-unsafe import 152:10 uncheckedSet from "nish:unsafe"
-unsafe call 2053:7 uncheckedSet (node 8372)
-unsafe call 2093:7 uncheckedSet (node 8540)
 const JSON_VALUE_NONE: i32 = 0 [exported]
 const JSON_VALUE_NULL: i32 = 1 [exported]
 const JSON_VALUE_BOOLEAN: i32 = 2 [exported]
@@ -1061,18 +1070,19 @@ function JsonDocument.storeSourceRanged(this: JsonDocument, tok: JsonTokenizer):
   local +1:9 o: i32 (let)
   local +3:11 i: i32 (let)
 function JsonDocument.newNode(this: JsonDocument, kind: i32, first: i32, count: i32): i32 -> @nish.JsonDocument.newNode [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: count first
-  calls: nish.jsonValuePut nish_array_grow
+  calls: nish.jsonValueGrow nish_array_grow
   pointer this: size=248 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -6:11 v: i32 (const)
-  local -5:11 cap: i32 (const)
-  callee +4:5 jsonValuePut -> @nish.jsonValuePut
-  callee +5:5 jsonValuePut -> @nish.jsonValuePut
-  callee +6:5 jsonValuePut -> @nish.jsonValuePut
-  callee +7:5 jsonValuePut -> @nish.jsonValuePut
+  local -10:11 v: i32 (const)
+  local -9:11 cap: i32 (const)
+  local -2:11 kinds: u8[] (const)
+  callee +6:5 jsonValueGrow -> @nish.jsonValueGrow
+  callee +7:5 jsonValueGrow -> @nish.jsonValueGrow
+  callee +8:5 jsonValueGrow -> @nish.jsonValueGrow
+  callee +9:5 jsonValueGrow -> @nish.jsonValueGrow
 function JsonDocument.index(this: JsonDocument, v: i32): i32 -> @nish.JsonDocument.index [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=248 writesThrough=false captured=false
@@ -1486,7 +1496,7 @@ function JsonDocument.keySlot(this: JsonDocument, x: i32, i: i32): i32 -> @nish.
   callee +0:12 JsonDocument.kindAt -> @nish.JsonDocument.kindAt
   callee +0:51 JsonDocument.slotAt -> @nish.JsonDocument.slotAt
 function JsonDocument.newNull(this: JsonDocument): i32 -> @nish.JsonDocument.newNull [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDocument.newNode
   calls: nish.JsonDocument.handle nish.JsonDocument.newNode
   pointer this: size=248 writesThrough=true captured=false passedTo=nish.JsonDocument.handle#0 nish.JsonDocument.newNode#0
@@ -1494,7 +1504,7 @@ function JsonDocument.newNull(this: JsonDocument): i32 -> @nish.JsonDocument.new
   callee +0:12 JsonDocument.handle -> @nish.JsonDocument.handle
   callee +0:24 JsonDocument.newNode -> @nish.JsonDocument.newNode
 function JsonDocument.newBoolean(this: JsonDocument, b: boolean): i32 -> @nish.JsonDocument.newBoolean [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDocument.newNode
   calls: nish.JsonDocument.handle nish.JsonDocument.newNode
   pointer this: size=248 writesThrough=true captured=false passedTo=nish.JsonDocument.handle#0 nish.JsonDocument.newNode#0
@@ -1548,7 +1558,7 @@ function JsonDocument.newNumber(this: JsonDocument, text: string): i32 -> @nish.
   callee +3:12 JsonDocument.handle -> @nish.JsonDocument.handle
   callee +3:24 JsonDocument.newNode -> @nish.JsonDocument.newNode
 function JsonDocument.newArray(this: JsonDocument): i32 -> @nish.JsonDocument.newArray [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDocument.newNode
   calls: nish.JsonDocument.handle nish.JsonDocument.newNode
   pointer this: size=248 writesThrough=true captured=false passedTo=nish.JsonDocument.handle#0 nish.JsonDocument.newNode#0
@@ -1556,7 +1566,7 @@ function JsonDocument.newArray(this: JsonDocument): i32 -> @nish.JsonDocument.ne
   callee +0:12 JsonDocument.handle -> @nish.JsonDocument.handle
   callee +0:24 JsonDocument.newNode -> @nish.JsonDocument.newNode
 function JsonDocument.newObject(this: JsonDocument): i32 -> @nish.JsonDocument.newObject [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDocument.newNode
   calls: nish.JsonDocument.handle nish.JsonDocument.newNode
   pointer this: size=248 writesThrough=true captured=false passedTo=nish.JsonDocument.handle#0 nish.JsonDocument.newNode#0
@@ -1699,7 +1709,7 @@ function JsonDocument.copySpan(this: JsonDocument, text: string, from: i32, to: 
   local +4:9 k: i32 (let)
   local +5:14 j: i32 (let)
 function JsonDocument.newStoredString(this: JsonDocument, at: i32, n: i32): i32 -> @nish.JsonDocument.newStoredString [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDocument.newNode
   escaping: at n
   calls: nish.JsonDocument.handle nish.JsonDocument.newNode
@@ -1708,7 +1718,7 @@ function JsonDocument.newStoredString(this: JsonDocument, at: i32, n: i32): i32 
   callee +0:12 JsonDocument.handle -> @nish.JsonDocument.handle
   callee +0:24 JsonDocument.newNode -> @nish.JsonDocument.newNode
 function JsonDocument.newStoredNumber(this: JsonDocument, at: i32, n: i32): i32 -> @nish.JsonDocument.newStoredNumber [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDocument.newNode
   escaping: at n
   calls: nish.JsonDocument.handle nish.JsonDocument.newNode
@@ -1859,6 +1869,13 @@ function jsonValueGetAt(a: i32[], at: i32, i: i32): i32 -> @nish.jsonValueGetAt
   callee +1:60 jsonValueGet -> @nish.jsonValueGet
 function jsonValuePut(a: i32[], i: i32, x: i32): void -> @nish.jsonValuePut
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: i x
+  calls: nish_array_grow
+  pointer a: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function jsonValueGrow(a: i32[], i: i32, x: i32): void -> @nish.jsonValueGrow
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: i x
   calls: nish_array_grow
