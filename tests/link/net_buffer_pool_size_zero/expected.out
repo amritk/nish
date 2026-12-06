@@ -1,0 +1,5 @@
+length: 0, lent 1, made 1
+after give: lent 0
+taken again: length 0, made 1
+after giveSecret: lent 0, made 1
+at the ceiling: true

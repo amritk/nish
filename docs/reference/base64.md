@@ -207,7 +207,7 @@ Where in `src` the bytes to encode start.
 <scalar-field name="len" type="i32" required>
 
 How many bytes of `src` to encode; zero writes nothing and
-  answers `at`.
+  answers `at` when `at` is inside `dst` or just past it, and -1 past that.
 
 </scalar-field>
 
