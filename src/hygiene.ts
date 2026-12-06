@@ -831,19 +831,28 @@ const checkEmptyBlock = (ctx: CheckContext, scope: HygieneScope, node: Node, del
   const why =
     ", or fill it with what it was meant to do (a block empty on purpose holds a comment saying why)"
   if (isEmptyBlock(ctx, otherwise) && !isEmptyBlock(ctx, then)) {
+    // The deletion runs from the `if` block's `}` to the `else` block's, so
+    // a comment between them would go with it: offered for review there.
+    const span = ctx.source.text.slice(then.end, otherwise.end)
+    const kept = span.indexOf("//") >= 0 || span.indexOf("/*") >= 0
+    const deletion: Edit[] = [ctx.edit(then.end, otherwise.end, "")]
     holdFinding(
       ctx,
       otherwise,
       `This \`else\` block is empty; delete the \`else\`${why}`,
-      [ctx.edit(then.end, otherwise.end, "")],
-      []
+      kept ? [] : deletion,
+      kept ? deletion : []
     )
   }
   if (!isEmptyBlock(ctx, then)) {
     return
   }
   if (otherwise.kind !== NodeKind.Empty && !isEmptyBlock(ctx, otherwise)) {
-    const rewritten = `if (${negated(ctx, condition)}) ${ctx.textOf(otherwise)}`
+    // The rewrite has no `else` of its own, so where this `if` is the
+    // unbraced branch of an outer `if` that has one (`if (p) if (c) {} else
+    // B; else Q`), the outer `else` would bind to it: braces keep it out.
+    const inverted = `if (${negated(ctx, condition)}) ${ctx.textOf(otherwise)}`
+    const rewritten = followedByElse(ctx.source.text, node.end) ? `{ ${inverted} }` : inverted
     holdFinding(
       ctx,
       then,
@@ -864,13 +873,46 @@ const checkEmptyBlock = (ctx: CheckContext, scope: HygieneScope, node: Node, del
   )
 }
 
+/**
+ * Whether the next token from `at` in `text`, past spaces and comments, is
+ * the keyword `else`.
+ */
+const followedByElse = (text: string, at: number): boolean => {
+  let i = at
+  while (i < text.length) {
+    const c = text.charCodeAt(i)
+    if (c === 32 || c === 9 || c === 10 || c === 13) {
+      i = i + 1
+    } else if (text.slice(i, i + 2) === "//") {
+      const end = text.indexOf("\n", i)
+      i = end < 0 ? text.length : end
+    } else if (text.slice(i, i + 2) === "/*") {
+      const end = text.indexOf("*/", i + 2)
+      i = end < 0 ? text.length : end + 2
+    } else {
+      break
+    }
+  }
+  if (text.slice(i, i + 4) !== "else") {
+    return false
+  }
+  const next = i + 4 < text.length ? text.charCodeAt(i + 4) : 32
+  const word =
+    (next >= 48 && next <= 57) ||
+    (next >= 65 && next <= 90) ||
+    (next >= 97 && next <= 122) ||
+    next === 95 ||
+    next === 36
+  return !word
+}
+
 // ---- A remainder's sign ----------------------------------------------------
 
 /**
  * `x % 2 === 1` on a signed integer: a remainder takes the sign of its left
  * operand, so the test is false for every negative odd `x`. `x % 2 !== 0` is
  * the test for odd that holds for both signs, and the fix writes it. An
- * unsigned `x` is never negative and is left alone.
+ * unsigned `x` and a literal one are never negative and are left alone.
  */
 const checkSignedRemainder = (ctx: CheckContext, node: Node): void => {
   const op = node.text
@@ -888,7 +930,13 @@ const checkSignedRemainder = (ctx: CheckContext, node: Node): void => {
   const divisor = hygieneUnwrap(remainder.children[1])
   const dividend = remainder.children[0]
   const type = ctx.program.nodeTypes[dividend.id]
-  if (!isTwo(divisor) || !isInteger(type) || isUnsigned(type)) {
+  // A literal dividend is never negative (`-7` is a unary minus on one).
+  if (
+    !isTwo(divisor) ||
+    !isInteger(type) ||
+    isUnsigned(type) ||
+    hygieneUnwrap(dividend).kind === NodeKind.Number
+  ) {
     return
   }
   const flipped = equal ? "!==" : "==="

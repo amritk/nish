@@ -38,7 +38,7 @@ export const peerChecks = (t: Suite): void => {
   }
   let found: i32 = 0;
   for (let n: i32 = 1; n <= 8; n++) {
-    const want: i32 = n % 2 === 1 ? (n === 3 ? n32(2) : n32(1)) : n32(0);
+    const want: i32 = n % 2 !== 0 ? (n === 3 ? n32(2) : n32(1)) : n32(0);
     if (peers.count(address(n)) === want) {
       found++;
     }

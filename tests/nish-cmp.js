@@ -14286,6 +14286,7 @@ const DECLARED = [
   ...[
     "tests/link/correctness_empty_block_fix/main.ts",
     "tests/link/correctness_remainder_fix/main.ts",
+    "tests/link/correctness_same_arms/main.ts",
     "tests/link/correctness_same_code_review/main.ts",
     "tests/link/correctness_switch_member/main.ts",
   ].map((program) => ({

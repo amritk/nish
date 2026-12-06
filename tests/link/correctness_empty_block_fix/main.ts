@@ -2,8 +2,11 @@
 // block with an `else` becomes the test the other way round, and an empty
 // `if` with no `else` is deleted when its condition has no call and reads
 // only this body's locals; one that reads a parameter or calls is offered for
-// review. A block that holds a comment is empty on purpose and is not
-// reported.
+// review. An empty `else` with a comment before it is offered for review too,
+// since the deletion would take the comment, and an empty `if` that is the
+// unbraced branch of an outer `if` with an `else` is turned round inside
+// braces, so that `else` stays the outer one's. A block that holds a comment
+// is empty on purpose and is not reported.
 const probe = (): boolean => true
 
 const clamp = (n: i32): i32 => {
@@ -25,6 +28,13 @@ const clamp = (n: i32): i32 => {
   if (n === 7) {
     // seven is left as it is
   }
+  if (n > 20) {
+    r = 20
+  } // twenty is the cap
+  else {
+  }
+  if (n > 1) if (n === 4) {} else r = 8
+  else r = 0
   return r
 }
 

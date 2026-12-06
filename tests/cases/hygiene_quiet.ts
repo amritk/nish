@@ -19,11 +19,13 @@ export const main = (): i32 => {
   const small = big > toU32(1);
   const signed: i32 = -1;
   // A block that holds a comment is empty on purpose, and an unsigned
-  // remainder is never negative, so `% 2 === 1` is its odd test.
+  // remainder is never negative, so `% 2 === 1` is its odd test, and neither
+  // is a literal's.
   if (turns > 5) {
     // more than five turns needs nothing extra
   }
   const odd = big % 2 === 1;
-  console.log(`${turns} ${isNan} ${finite} ${big >= again} ${small} ${signed < 0} ${odd}`);
+  const seven = 7 % 2 === 1;
+  console.log(`${turns} ${isNan} ${finite} ${big >= again} ${small} ${signed < 0} ${odd} ${seven}`);
   return 0;
 };

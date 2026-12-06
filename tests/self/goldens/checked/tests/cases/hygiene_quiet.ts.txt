@@ -17,4 +17,5 @@ function main(): i32 -> @nish_main [exported entry]
   local +12:9 again: u32 (const)
   local +14:9 small: boolean (const)
   local +15:9 signed: i32 (const)
-  local +21:9 odd: boolean (const)
+  local +22:9 odd: boolean (const)
+  local +23:9 seven: boolean (const)

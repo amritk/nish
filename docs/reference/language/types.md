@@ -856,8 +856,10 @@ const area = (s: Shape): i32 => {
   `reject_union_narrow_path_tested_join`, `reject_union_narrow_nullable_tested_join`,
   `reject_enum_else_if_tested_join`, `reject_enum_if_tested_outer`). A `switch` joins what each of its
   exits leaves: every `break` out of it, the fall off its last clause and,
-  when no `default` covers every member, the case no clause matches; a
-  clause that returns is no exit (`tests/cases/union_narrowing_switch_join`;
+  when no `default` covers every member, the case no clause matches
+  (`tests/link/correctness_dependency_switch`, since the root package may
+  not leave a member out, NL2860); a clause that returns is no exit
+  (`tests/cases/union_narrowing_switch_join`;
   `reject_union_narrow_path_switch`, `reject_union_narrow_path_switch_late`,
   `reject_enum_switch_join`, `reject_enum_switch_unmatched`), a variable only
   its clauses' tests narrowed included (`reject_enum_switch_tested_join`,

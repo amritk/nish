@@ -10,10 +10,11 @@ export const main = (): number => {
   const long = "hello world";
   let n = 0;
 
-  // Argument 0 rebinds `s` and then bounds `n` by the *new*, longer string.
-  // The length the emitter loaded is the old two-byte one, so the clamp on `n`
-  // has to stay: without it the copy starts at the end of `"hi"` and runs
-  // nine bytes past it.
+  // Argument 0 rebinds `s`, and the arm it takes sets `n` to the *new*,
+  // longer string's length (the other arm, never taken, sets 0). The length
+  // the emitter loaded is the old two-byte one, so the clamp on `n` has to
+  // stay: without it the copy starts at the end of `"hi"` and runs nine bytes
+  // past it.
   const a = s.substring((s = long).length > 0 ? (n = s.length) : (n = 0), n);
   console.log(`a [${a}] ${a.length}`);
 
