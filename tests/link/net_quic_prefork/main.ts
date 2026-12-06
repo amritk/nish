@@ -498,7 +498,7 @@ const lightGroups = (t: Suite, board: Board): void => {
     err
   );
   t.ok(
-    "NISH_WORKERS=256 panics in the supervisor with the count, before any worker starts",
+    "NISH_WORKERS=256 is refused in the supervisor with the count, before any worker starts",
     rc === 1 && text(err).indexOf("nish/net/prefork: listenUdp with 256 workers, above 255") >= 0 && board.listen(1, 300) === 0
   );
 
