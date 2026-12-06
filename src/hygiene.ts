@@ -41,15 +41,26 @@ class Declared {
   }
 }
 
+/** The body the rules walk, and what the first walk found its locals used for. */
+class HygieneScope {
+  body: Node
+  declared: Declared[]
+
+  constructor(body: Node, declared: Declared[]) {
+    this.body = body
+    this.declared = declared
+  }
+}
+
 /** Run every rule over `body`, holding what they find in `ctx.hygiene`. */
 export const checkHygiene = (ctx: CheckContext, body: Node): void => {
   const declared: Declared[] = []
   collectDeclared(ctx.program, body, false, declared)
-  markUse(ctx.program, body, declared, true)
+  markUse(ctx.program, body, declared, true, null)
   for (const d of declared) {
     reportUnread(ctx, body, d)
   }
-  walkHygiene(ctx, body, null, false)
+  walkHygiene(ctx, new HygieneScope(body, declared), body, null, false)
 }
 
 /**
@@ -139,9 +150,19 @@ const isStepOperator = (node: Node): boolean =>
  * `x = v`, `x += v`, `x++` — is a write, and a read as well only where the
  * expression's own value is used: `n++` on its own line, or as a `for`'s step,
  * does not read `n`, and `const m = n++` does. Every other mention is a read,
- * an arrow's capture included.
+ * an arrow's capture included. `skip`, when it is not null, is a statement
+ * left out of the walk, as though it were deleted.
  */
-const markUse = (program: CheckedProgram, node: Node, declared: Declared[], valueUsed: boolean): void => {
+const markUse = (
+  program: CheckedProgram,
+  node: Node,
+  declared: Declared[],
+  valueUsed: boolean,
+  skip: Node | null
+): void => {
+  if (skip !== null && node.id === skip.id) {
+    return
+  }
   if (node.kind === NodeKind.Ident) {
     const at = declaredIndex(declared, program.nodeLocals[node.id])
     if (at >= 0) {
@@ -153,20 +174,20 @@ const markUse = (program: CheckedProgram, node: Node, declared: Declared[], valu
     // A lone name on its own line is not a use of it, so `x;` cannot quiet
     // the rule about `x`.
     if (node.children[0].kind !== NodeKind.Ident) {
-      markUse(program, node.children[0], declared, false)
+      markUse(program, node.children[0], declared, false, skip)
     }
     return
   }
   if (node.kind === NodeKind.For) {
     let index = 0
     for (const child of node.children) {
-      markUse(program, child, declared, index !== 2)
+      markUse(program, child, declared, index !== 2, skip)
       index = index + 1
     }
     return
   }
   if (node.kind === NodeKind.Paren) {
-    markUse(program, node.children[0], declared, valueUsed)
+    markUse(program, node.children[0], declared, valueUsed, skip)
     return
   }
   const stores = (node.kind === NodeKind.Binary && isStoreOperator(node.text)) || isStepOperator(node)
@@ -180,12 +201,12 @@ const markUse = (program: CheckedProgram, node: Node, declared: Declared[], valu
       }
     }
     if (node.kind === NodeKind.Binary) {
-      markUse(program, node.children[1], declared, true)
+      markUse(program, node.children[1], declared, true, skip)
     }
     return
   }
   for (const child of node.children) {
-    markUse(program, child, declared, true)
+    markUse(program, child, declared, true, skip)
   }
 }
 
@@ -250,7 +271,13 @@ const renameMentions = (
  * deleting it leaves the block meaning what it meant: deleting the statement of
  * `if (c) x = x` would make the `if` govern the next line.
  */
-const walkHygiene = (ctx: CheckContext, node: Node, statement: Node | null, deletable: boolean): void => {
+const walkHygiene = (
+  ctx: CheckContext,
+  scope: HygieneScope,
+  node: Node,
+  statement: Node | null,
+  deletable: boolean
+): void => {
   if (node.kind === NodeKind.ExprStmt) {
     // A lone name is left to the rule above, which does not count it as a
     // read: it changes nothing, and it is how a program states a variable
@@ -261,29 +288,69 @@ const walkHygiene = (ctx: CheckContext, node: Node, statement: Node | null, dele
       // its deletion is offered for review rather than applied by `--fix`.
       const typo = expr.kind === NodeKind.Binary && (expr.text === "===" || expr.text === "==")
       const deletion: Edit[] = deletable ? [ctx.deleteStatement(node)] : []
+      const applies = !typo && deletionApplies(ctx, scope, node)
       holdFinding(
         ctx,
         node.children[0],
         `This statement has no effect: its value is computed and thrown away${typo ? " (to assign, write `=`)" : ""}; delete it, or use the value`,
-        typo ? [] : deletion,
-        typo ? deletion : []
+        applies ? deletion : [],
+        applies ? [] : deletion
       )
       return
     }
-    walkHygiene(ctx, expr, node, deletable)
+    walkHygiene(ctx, scope, expr, node, deletable)
     return
   }
   if (node.kind === NodeKind.If) {
     checkRepeatedCondition(ctx, node)
   }
   if (node.kind === NodeKind.Binary) {
-    checkSameOperands(ctx, node, statement, deletable)
+    checkSameOperands(ctx, scope, node, statement, deletable)
     checkUnsignedZero(ctx, node)
   }
   const block = node.kind === NodeKind.Block
   for (const child of node.children) {
-    walkHygiene(ctx, child, child.kind === NodeKind.ExprStmt ? child : null, block)
+    walkHygiene(ctx, scope, child, child.kind === NodeKind.ExprStmt ? child : null, block)
   }
+}
+
+/**
+ * Whether `--fix` may delete `statement`, rather than offer its deletion for
+ * review. Not when the statement holds a local's only read, which would trade
+ * this finding for NL2712, an error with no fix of its own; and not when it
+ * indexes, since the index's bounds check is a panic site the deletion would
+ * take out of the program.
+ */
+const deletionApplies = (ctx: CheckContext, scope: HygieneScope, statement: Node): boolean => {
+  if (indexes(statement)) {
+    return false
+  }
+  const after: Declared[] = []
+  for (const d of scope.declared) {
+    after.push(new Declared(d.node, d.local))
+  }
+  markUse(ctx.program, scope.body, after, true, statement)
+  let i = 0
+  while (i < after.length) {
+    if (scope.declared[i].read && !after[i].read) {
+      return false
+    }
+    i = i + 1
+  }
+  return true
+}
+
+/** Whether `node` holds an index expression anywhere in it. */
+const indexes = (node: Node): boolean => {
+  if (node.kind === NodeKind.Index) {
+    return true
+  }
+  for (const child of node.children) {
+    if (indexes(child)) {
+      return true
+    }
+  }
+  return false
 }
 
 const hygieneUnwrap = (node: Node): Node => {
@@ -405,6 +472,7 @@ const isFloating = (ctx: CheckContext, node: Node): boolean => {
  */
 const checkSameOperands = (
   ctx: CheckContext,
+  scope: HygieneScope,
   node: Node,
   statement: Node | null,
   deletable: boolean
@@ -417,19 +485,23 @@ const checkSameOperands = (
       // The fix deletes a statement that is only the assignment, and turns
       // one inside a larger expression into the value it gives. A statement
       // that cannot be deleted (`if (c) x = x`) gets no fix: its value alone
-      // would be a statement with no effect.
+      // would be a statement with no effect. One whose deletion would lose a
+      // read or a panic site is offered for review (`deletionApplies`).
       let fix: Edit[] = []
+      let review: Edit[] = []
       if (statement === null) {
         fix = [ctx.edit(node.start, node.end, ctx.textOf(right))]
-      } else if (deletable) {
+      } else if (deletable && deletionApplies(ctx, scope, statement)) {
         fix = [ctx.deleteStatement(statement)]
+      } else if (deletable) {
+        review = [ctx.deleteStatement(statement)]
       }
       holdFinding(
         ctx,
         node,
         `\`${ctx.textOf(node)}\` assigns \`${ctx.textOf(left)}\` to itself, which does nothing`,
         fix,
-        []
+        review
       )
     }
     return

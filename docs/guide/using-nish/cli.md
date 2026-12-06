@@ -607,6 +607,9 @@ away, `a + b;` (`NL2713`), get a `fix` that deletes the statement, or, for an
 `x = x` inside a larger expression, replaces it with `x`; neither gets one
 where deleting would leave an `if` or a loop with no body. A statement `a === b;` is
 likelier a typo for `a = b`, so its deletion is a `review` instead (below).
+So is a deletion that would take away a local's only read, which would leave
+it unread, or an index such as `xs[i];`, whose bounds check can stop the
+program: `--fix` leaves a program that compiles, and changes nothing it does.
 A local whose value is never read (`NL2712`) gets a `review` that renames it `_name` at its declaration and at every use, the
 spelling that says it is unused on purpose.
 
