@@ -26,7 +26,7 @@ const firstOver = (m: Mutex<Tally>, limit: i32): i32 => {
 const evensToSix = (m: Mutex<Tally>): i32 => {
   for (let i: i32 = 0; i < 100; i++) {
     using g = m.lock();
-    if (i % 2 === 1) {
+    if (i % 2 !== 0) {
       continue;
     }
     g.value.n = g.value.n + 1;

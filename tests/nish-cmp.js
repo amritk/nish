@@ -14277,7 +14277,23 @@ const FRAMEBUFFER_PRIVATE = "make Framebuffer's fields private and its sizes fal
 /** WP87 S4's release-note words: the squash subject carries them verbatim. */
 const SQLITE_CROSSINGS = "the ffi-nul and overflow sites at sqlite's adapter crossings"
 
+/** Diagnostics S4's release-note words: the squash subject carries them verbatim. */
+const CORRECTNESS_RULES = "correctness rules for code that compiles and is wrong"
+
 const DECLARED = [
+  // Diagnostics S4: each negative provokes one of the new rules (NL2856 to
+  // NL2860), which the reference does not have.
+  ...[
+    "tests/link/correctness_empty_block_fix/main.ts",
+    "tests/link/correctness_remainder_fix/main.ts",
+    "tests/link/correctness_same_code_review/main.ts",
+    "tests/link/correctness_switch_member/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: CORRECTNESS_RULES,
+    why: "the program is refused by a correctness rule new in this change (same branches or arms, an empty block, a signed remainder tested against 1, or a switch that names no case for a member), which the reference compiles",
+  })),
   // WP87 S4, compared only under --no-sidecars: a default run reports both
   // programs as refused by both for their sidecars.
   {
