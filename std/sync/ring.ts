@@ -69,14 +69,15 @@
  *
  * **The format keeps its magic.** A ring no producer `reserve`s into is
  * byte for byte what it was, and a consumer built before the marker that
- * meets one panics with "the ring is corrupt", never reads padding as a
- * record. Both ends of a ring are normally one build, so a new magic would
- * buy a clearer panic at the cost of every attach of an existing ring.
+ * meets one reports the ring corrupt, never reads padding as a record. Both
+ * ends of a ring are normally one build, so a new magic would buy a clearer
+ * answer at the cost of every attach of an existing ring.
  *
  * **Who may call what is not checked.** An `SpscRing` with two producers, or
  * either ring with two consumers, loses or repeats records; it never reads or
  * writes outside its region, because every access is a checked `SharedRegion`
- * access, and a length a broken peer wrote that cannot be a record's panics.
+ * access, and a length a broken peer wrote that cannot be a record's is
+ * answered as `RING_CORRUPT`.
  * An `MpscRing` producer that dies between claiming a slot and filling it
  * stalls the consumer at that slot for good: a supervisor that restarts
  * producers makes a fresh ring.
@@ -106,9 +107,10 @@ export const RING_EMPTY: i32 = -1
 /** `tryPop`, `popWait`: the next record is longer than the room after `off` in `dst`; it stays queued. */
 export const RING_TOO_SMALL: i32 = -2
 /**
- * `MpscRing.take`, `MpscRing.takeWait`: the consumer's slot holds a length no
- * producer writes, so another process scribbled on the ring. Nothing is moved
- * and the slot stays as it is; `tryPop` panics on it instead.
+ * `tryPop`, `popWait` (and `MpscRing.take`, `MpscRing.takeWait`,
+ * `MpscRing.offer`): the next record holds a length no producer writes, or a
+ * position went backwards, so another process scribbled on the ring. Nothing
+ * is moved and the ring stays as it is.
  */
 export const RING_CORRUPT: i32 = -3
 /** `MpscRing.offer`: every slot is taken now; nothing is written. */
@@ -567,8 +569,9 @@ export class SpscRing {
 
   /**
    * The length of the record at `pos`, or at the next lap when a skip marker
-   * is at `pos`, checked against the ring and the producer's position `end`.
-   * `found` is set to where that record is.
+   * is at `pos`, checked against the ring and the producer's position `end`,
+   * or `RING_CORRUPT` for a length no producer writes. `found` is set to
+   * where that record is.
    */
   private lengthAt(pos: i64, end: i64): i32 {
     const mask: integer<0, 1073741823> = this.mask
@@ -583,7 +586,7 @@ export class SpscRing {
     }
     // A length past `capacity - 4` (`mask - 3`) needs more than `capacity` bytes.
     if (len < 0 || len > mask - 3 || ringRecordWide(len) > ringGap(end, at)) {
-      panic(`nish/sync/ring: a record of length ${len} at position ${at}: the ring is corrupt`)
+      return RING_CORRUPT
     }
     this.found = at
     return len
@@ -612,14 +615,15 @@ export class SpscRing {
   /**
    * Moves the next record into `dst` from `off` and answers its length:
    * `RING_EMPTY` when there is none, `RING_TOO_SMALL` (keeping it queued)
-   * when it is longer than `dst.length - off`. Panics while `peek` has a
-   * record lent. The producer's position is loaded `ACQUIRE` (only when the
+   * when it is longer than `dst.length - off`, `RING_CORRUPT` (nothing
+   * moves) when its length is one no producer writes. Panics while `peek`
+   * has a record lent. The producer's position is loaded `ACQUIRE` (only when the
    * cache says the ring is empty), and the freed space is handed back with a
    * `RELEASE` store of the consumer's position.
    * @param dst the buffer the record is copied into
    * @param off where in `dst` the record's first byte goes
-   * @returns the record's length in bytes, or `RING_EMPTY`, or
-   *   `RING_TOO_SMALL`
+   * @returns the record's length in bytes, or `RING_EMPTY`,
+   *   `RING_TOO_SMALL` or `RING_CORRUPT`
    */
   tryPop(dst: u8[], off: i32): i32 {
     this.notPeeked("tryPop")
@@ -627,6 +631,9 @@ export class SpscRing {
       return RING_EMPTY
     }
     const len: i32 = this.lengthAt(this.head, this.seenTail)
+    if (len === RING_CORRUPT) {
+      return RING_CORRUPT
+    }
     if (toI64(len) + toI64(off) > toI64(dst.length)) {
       return RING_TOO_SMALL
     }
@@ -648,7 +655,11 @@ export class SpscRing {
    * @param lens where each moved record's length is written, from index 0;
    *   its length is the most records one call moves
    * @returns how many records it moved, 0 when the ring is empty or the next
-   *   record does not fit `dst`; `lens[0, count)` holds their lengths
+   *   record does not fit `dst`; `lens[0, count)` holds their lengths. A
+   *   record of a length no producer writes ends the batch and stays queued,
+   *   for `tryPop` to answer `RING_CORRUPT`. A corrupt first record answers
+   *   0, as an empty ring does, so a consumer that waits on `popBatch` calls
+   *   `tryPop` when it answers 0 to tell the two apart
    */
   popBatch(dst: u8[], lens: i32[]): i32 {
     this.notPeeked("popBatch")
@@ -660,7 +671,7 @@ export class SpscRing {
     let pos: i64 = this.head
     while (count < toI32(lens.length) && pos !== this.seenTail) {
       const len: i32 = this.lengthAt(pos, this.seenTail)
-      if (toI64(len) + toI64(used) > toI64(dst.length)) {
+      if (len === RING_CORRUPT || toI64(len) + toI64(used) > toI64(dst.length)) {
         break
       }
       this.copyOut(this.found, len, dst, used)
@@ -691,9 +702,9 @@ export class SpscRing {
    * @param off where in `dst` the record's first byte goes
    * @param timeoutMs the longest wait in milliseconds, from the call; 0 polls
    *   one round, negative waits with no limit
-   * @returns what `tryPop` answers for the record (its length, or
-   *   `RING_TOO_SMALL`), `RING_EMPTY` when the time ran out, or
-   *   `SHM_UNSUPPORTED`
+   * @returns what `tryPop` answers for the record (its length,
+   *   `RING_TOO_SMALL` or `RING_CORRUPT`), `RING_EMPTY` when the time ran
+   *   out, or `SHM_UNSUPPORTED`
    */
   popWait(dst: u8[], off: i32, timeoutMs: i32): i32 {
     const deadline: i64 = ringDeadline(timeoutMs)
@@ -722,7 +733,8 @@ export class SpscRing {
    * The next record, lent in place as the ring's own bytes, without copying
    * or blocking; `release` frees it for the producer. Empty (length 0) when
    * there is none, and also for a record peek cannot lend: one `tryPush`
-   * wrapped across the end of the ring, or one of length 0. On an empty
+   * wrapped across the end of the ring, one of length 0, or one of a length
+   * no producer writes (`tryPop` answers `RING_CORRUPT` for it). On an empty
    * answer nothing is lent, and `tryPop` takes the record if there is one.
    * Panics while a record is lent. The producer's position is loaded
    * `ACQUIRE` when the cache says the ring is empty.
@@ -741,7 +753,7 @@ export class SpscRing {
     const len: i32 = this.lengthAt(this.head, this.seenTail)
     const mask: integer<0, 1073741823> = this.mask
     const fromBack: i32 = ((~toI32(this.found) & mask) - 4) & mask
-    if (len === 0 || len > fromBack + 1) {
+    if (len === RING_CORRUPT || len === 0 || len > fromBack + 1) {
       const none: u8[] = this.emptyWindow(this.view)
       this.view = none
       return none
@@ -893,9 +905,9 @@ export class MpscRing {
 
   /**
    * Queues `src[off, off + len)` as one record: false when every slot is
-   * taken now. A record longer than a slot panics, and so does an enqueue
-   * position a peer wrote back; `offer` answers them as `RING_TOO_LONG` and
-   * `RING_CORRUPT` instead. The producer claims a slot with a `RELAXED`
+   * taken now, and also when a peer wrote the enqueue position back, which
+   * `offer` tells apart as `RING_CORRUPT`. A record longer than a slot
+   * panics; `offer` answers it as `RING_TOO_LONG` instead. The producer claims a slot with a `RELAXED`
    * compare-exchange on the enqueue position, after an `ACQUIRE` load of the
    * slot's sequence number; it copies the record in and publishes it with one
    * store of that number, `RELEASE`, or `SEQ_CST` followed by the doorbell
@@ -905,15 +917,15 @@ export class MpscRing {
    * @param len the record's length in bytes, from 0 to `slotBytes`; a range
    *   outside `src` panics
    * @returns true when the record is queued, false when the slot it would
-   *   take has not been freed by the consumer yet (nothing is written)
+   *   take has not been freed by the consumer yet or the ring is corrupt
+   *   (nothing is written). A corrupt ring stays corrupt, so a producer that
+   *   retries until it is queued loops on `offer` and stops on `RING_CORRUPT`:
+   *   `while (!ring.tryPush(...))` spins forever on one
    */
   tryPush(src: readonly u8[], off: i32, len: i32): boolean {
     const rc: i32 = this.offer(src, off, len)
     if (rc === RING_TOO_LONG) {
       panic(`nish/sync/ring: a record of ${len} bytes does not fit a slot of ${this.slotBytes}`)
-    }
-    if (rc === RING_CORRUPT) {
-      panic("nish/sync/ring: the enqueue position went backwards: the ring is corrupt")
     }
     return rc === 0
   }
@@ -996,38 +1008,26 @@ export class MpscRing {
     return len < 0 || len > this.slotBytes ? RING_CORRUPT : len
   }
 
-  /** The panic `tryPop` and `popWait` give for a slot `take` found corrupt. */
-  private corrupt(): void {
-    const len: i32 = this.region.loadI32(
-      ringBackAt(this.lastLenAt, ringBack(this.head, this.mask), this.stride),
-      RELAXED
-    )
-    panic(`nish/sync/ring: a record of length ${len} at position ${this.head}: the ring is corrupt`)
-  }
-
   /**
    * Moves the next record into `dst` from `off` and answers its length:
    * `RING_EMPTY` when there is none, `RING_TOO_SMALL` (keeping it queued)
-   * when it is longer than `dst.length - off`. The slot's sequence number is
-   * loaded `ACQUIRE`, and the slot is freed for the producers with a
-   * `RELEASE` store of it.
+   * when it is longer than `dst.length - off`, `RING_CORRUPT` (nothing
+   * moves) when its slot holds a length no producer writes: what `take`
+   * answers. The slot's sequence number is loaded `ACQUIRE`, and the slot is
+   * freed for the producers with a `RELEASE` store of it.
    * @param dst the buffer the record is copied into
    * @param off where in `dst` the record's first byte goes
-   * @returns the record's length in bytes, or `RING_EMPTY`, or
-   *   `RING_TOO_SMALL`
+   * @returns the record's length in bytes, or `RING_EMPTY`,
+   *   `RING_TOO_SMALL` or `RING_CORRUPT`
    */
   tryPop(dst: u8[], off: i32): i32 {
-    const n: i32 = this.take(dst, off)
-    if (n === RING_CORRUPT) {
-      this.corrupt()
-    }
-    return n
+    return this.take(dst, off)
   }
 
   /**
-   * `tryPop`, with a slot another process scribbled on answered as
-   * `RING_CORRUPT` rather than a panic, for a caller built with
-   * `--deny-panics`. The loads and stores are `tryPop`'s.
+   * `tryPop` under the name it had while `tryPop` panicked on a slot another
+   * process scribbled on; both answer `RING_CORRUPT` for it now. The loads
+   * and stores are `tryPop`'s.
    * @param dst the buffer the record is copied into
    * @param off where in `dst` the record's first byte goes
    * @returns the record's length in bytes, or `RING_EMPTY`,
@@ -1061,7 +1061,11 @@ export class MpscRing {
    * @param lens where each moved record's length is written, from index 0;
    *   its length is the most records one call moves
    * @returns how many records it moved, 0 when the ring is empty or the next
-   *   record does not fit `dst`; `lens[0, count)` holds their lengths
+   *   record does not fit `dst`; `lens[0, count)` holds their lengths. A
+   *   slot of a length no producer writes ends the batch and stays as it is,
+   *   for `tryPop` to answer `RING_CORRUPT`. A corrupt first record answers
+   *   0, as an empty ring does, so a consumer that waits on `popBatch` calls
+   *   `tryPop` when it answers 0 to tell the two apart
    */
   popBatch(dst: u8[], lens: i32[]): i32 {
     let count: i32 = 0
@@ -1069,10 +1073,7 @@ export class MpscRing {
     while (count < toI32(lens.length) && this.ready(ACQUIRE)) {
       const by: integer<0, 1073741823> = ringBack(this.head, this.mask)
       const len: i32 = this.lengthAt(ringBackAt(this.lastLenAt, by, this.stride))
-      if (len === RING_CORRUPT) {
-        this.corrupt()
-      }
-      if (toI64(len) + toI64(used) > toI64(dst.length)) {
+      if (len === RING_CORRUPT || toI64(len) + toI64(used) > toI64(dst.length)) {
         break
       }
       this.region.read(ringBackAt(this.lastPayloadAt, by, this.stride), dst, used, len)
@@ -1096,22 +1097,18 @@ export class MpscRing {
    * @param off where in `dst` the record's first byte goes
    * @param timeoutMs the longest wait in milliseconds, from the call; 0 polls
    *   one round, negative waits with no limit
-   * @returns what `tryPop` answers for the record (its length, or
-   *   `RING_TOO_SMALL`), `RING_EMPTY` when the time ran out, or
-   *   `SHM_UNSUPPORTED`
+   * @returns what `tryPop` answers for the record (its length,
+   *   `RING_TOO_SMALL` or `RING_CORRUPT`), `RING_EMPTY` when the time ran
+   *   out, or `SHM_UNSUPPORTED`
    */
   popWait(dst: u8[], off: i32, timeoutMs: i32): i32 {
-    const n: i32 = this.takeWait(dst, off, timeoutMs)
-    if (n === RING_CORRUPT) {
-      this.corrupt()
-    }
-    return n
+    return this.takeWait(dst, off, timeoutMs)
   }
 
   /**
-   * `popWait` on `take`: a slot another process scribbled on ends the wait
-   * as `RING_CORRUPT` rather than a panic, for a caller built with
-   * `--deny-panics`. It polls and sleeps exactly as `popWait` does.
+   * `popWait` under the name it had while `popWait` panicked on a slot
+   * another process scribbled on; both end the wait as `RING_CORRUPT` for it
+   * now. It polls and sleeps exactly as `popWait` does.
    * @param dst the buffer the record is copied into
    * @param off where in `dst` the record's first byte goes
    * @param timeoutMs the longest wait in milliseconds, from the call; 0 polls

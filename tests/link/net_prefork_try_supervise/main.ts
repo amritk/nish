@@ -1,11 +1,19 @@
 // `tryPreforkSupervise` answers a `PreforkConfig` the supervisor cannot run
 // with as an Err naming the first field at fault, where `preforkSupervise`
-// panics with the same words. The worker count comes from `workers` here, so
+// panics with the same words. A worker count it cannot run with, which
+// NISH_WORKERS or the machine's cores can set, is no Err: both answer
+// `PREFORK_SPAWN_FAILED` and say why on stderr. The worker count comes from `workers` here, so
 // the program runs without NISH_WORKERS set. `tryPreforkWorkers` runs the default config,
 // which it never refuses: in a worker (the worker flag last in its
 // arguments) it answers that worker's index at once. Each call here returns
 // before it starts a worker, so the program goes on to the next.
-import { PREFORK_WORKER_FLAG, PreforkConfig, tryPreforkSupervise, tryPreforkWorkers } from "nish/net/prefork"
+import {
+  PREFORK_SPAWN_FAILED,
+  PREFORK_WORKER_FLAG,
+  PreforkConfig,
+  tryPreforkSupervise,
+  tryPreforkWorkers
+} from "nish/net/prefork"
 import { Suite } from "nish/testing"
 
 /** Whether `tryPreforkSupervise` handed over a channel wake; none here. */
@@ -24,6 +32,12 @@ const refusal = (config: PreforkConfig, wakes: Wakes): string => {
     return ran.error
   }
   return ""
+}
+
+/** What `tryPreforkSupervise` answers `config` with, or 0 for an Err. */
+const answer = (config: PreforkConfig, wakes: Wakes): i32 => {
+  const ran = tryPreforkSupervise(process.argv, config, wakes, woke)
+  return ran.ok ? ran.value : 0
 }
 
 export const main = (): i32 => {
@@ -47,21 +61,17 @@ export const main = (): i32 => {
   const flags = new PreforkConfig()
   flags.listenFlags = 1
   t.eqStr("listen flags not 0 or 2", refusal(flags, wakes), "listenFlags not 0 or 2")
-  // Past `preforkInvalid`: refusals that need the worker count, still
-  // answered before any worker starts.
+  // Past `preforkInvalid`: a worker count the supervisor cannot run with,
+  // answered as `PREFORK_SPAWN_FAILED` before any worker starts, not an Err.
   const service = new PreforkConfig()
   service.workers = 2
   service.serviceWorker = 2
-  t.eqStr(
-    "a service worker not below the count",
-    refusal(service, wakes),
-    "serviceWorker not below 2 workers, or above 64 workers"
-  )
+  t.eqI32("a service worker not below the count", answer(service, wakes), PREFORK_SPAWN_FAILED)
   const crowd = new PreforkConfig()
   crowd.workers = 256
   crowd.listenPort = 0
   crowd.listenUdp = true
-  t.eqStr("UDP with more than 255 workers", refusal(crowd, wakes), "listenUdp with 256 workers, above 255")
+  t.eqI32("UDP with more than 255 workers", answer(crowd, wakes), PREFORK_SPAWN_FAILED)
   t.ok("no channel woke the program", !wakes.woke)
   const worker = tryPreforkWorkers(["prefork", `${PREFORK_WORKER_FLAG}3`])
   t.ok("tryPreforkWorkers answers a worker", worker.ok)

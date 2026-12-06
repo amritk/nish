@@ -977,7 +977,9 @@ yourself. After it, `run`, `runInt` and `runText` answer `PG_CARRIER_FULL`
 and `next()` answers `PG_CARRIER_NONE`, and a second `close()` does nothing.
 
 The constructor panics on a cap or `watch` id out of range, a target that failed or a host
-name, TLS on a Unix socket, or `PG_TLS_VERIFY_FULL` with no root certificate to read; `attach` past 8 batchers, after the pool connected, on a NUL in the
+name, TLS on a Unix socket, `PG_TLS_VERIFY_FULL` with no root certificate to read, or a
+poll set the system would not create; `openPgCarrier(limits, pool, target, handler)`
+takes the same arguments and answers each of those as an `Err` instead. These panic too: `attach` past 8 batchers, after the pool connected, on a NUL in the
 batcher's name or SQL, or past 256 statements; `runInt` and
 `runText` on an id `attach` never gave; `request()` for a query run with no
 request; `connection()` before an event named one; `send()` with no build

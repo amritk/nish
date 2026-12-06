@@ -11,12 +11,12 @@ import SharedRegion from "nish/sync/shm" -> struct SharedRegion
 import monotonicNanos from "nish:process" -> builtin monotonicNanos
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 import wrappingSub from "nish:unsafe" -> builtin wrappingSub
-unsafe import 102:10 wrappingAdd from "nish:unsafe"
-unsafe import 102:23 wrappingSub from "nish:unsafe"
-unsafe call 203:45 wrappingAdd (node 434)
-unsafe call 209:42 wrappingSub (node 483)
-unsafe call 288:30 wrappingAdd (node 797)
-unsafe call 295:21 wrappingSub (node 846)
+unsafe import 103:10 wrappingAdd from "nish:unsafe"
+unsafe import 103:23 wrappingSub from "nish:unsafe"
+unsafe call 205:45 wrappingAdd (node 434)
+unsafe call 211:42 wrappingSub (node 483)
+unsafe call 290:30 wrappingAdd (node 797)
+unsafe call 297:21 wrappingSub (node 846)
 const RING_EMPTY: i32 = -1 [exported]
 const RING_TOO_SMALL: i32 = -2 [exported]
 const RING_CORRUPT: i32 = -3 [exported]
@@ -94,7 +94,6 @@ struct MpscRing (class) size=64 align=8 exported
   method ready -> @nish.MpscRing.ready
   method release -> @nish.MpscRing.release
   method lengthAt -> @nish.MpscRing.lengthAt
-  method corrupt -> @nish.MpscRing.corrupt
   method tryPop -> @nish.MpscRing.tryPop
   method take -> @nish.MpscRing.take
   method popBatch -> @nish.MpscRing.popBatch
@@ -356,10 +355,10 @@ function SpscRing.ready(this: SpscRing, order: i32): boolean -> @nish.SpscRing.r
   stackSites=0 stackLocals=0
   callee +0:21 SharedRegion.loadI64 -> @nish.SharedRegion.loadI64
 function SpscRing.lengthAt(this: SpscRing, pos: i64, end: i64): i32 -> @nish.SpscRing.lengthAt [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: end pos
-  calls: nish.SharedRegion.loadI32 nish.ringGap nish.ringPos nish.ringRecordWide nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32 nish_str_from_i64
+  calls: nish.SharedRegion.loadI32 nish.ringGap nish.ringPos nish.ringRecordWide
   pointer this: size=112 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -14:11 mask: integer<0, 1073741823> (const)
@@ -402,10 +401,10 @@ function SpscRing.tryPop(this: SpscRing, dst: u8[], off: i32): i32 -> @nish.Spsc
   pointer this: size=112 writesThrough=true captured=false passedTo=nish.SpscRing.notPeeked#0 nish.SpscRing.ready#0 nish.SpscRing.lengthAt#0 nish.SpscRing.copyOut#0
   pointer dst: size=0 writesThrough=true captured=false passedTo=nish.SpscRing.copyOut#3
   stackSites=0 stackLocals=0
-  callee -9:5 SpscRing.notPeeked -> @nish.SpscRing.notPeeked
-  callee -8:10 SpscRing.ready -> @nish.SpscRing.ready
-  local -5:11 len: i32 (const)
-  callee -5:22 SpscRing.lengthAt -> @nish.SpscRing.lengthAt
+  callee -12:5 SpscRing.notPeeked -> @nish.SpscRing.notPeeked
+  callee -11:10 SpscRing.ready -> @nish.SpscRing.ready
+  local -8:11 len: i32 (const)
+  callee -8:22 SpscRing.lengthAt -> @nish.SpscRing.lengthAt
   callee -1:5 SpscRing.copyOut -> @nish.SpscRing.copyOut
   callee +0:17 ringPos -> @nish.ringPos
   callee +0:37 ringRecordWide -> @nish.ringRecordWide
@@ -624,27 +623,15 @@ function MpscRing.lengthAt(this: MpscRing, at: i32): i32 -> @nish.MpscRing.lengt
   stackSites=0 stackLocals=0
   local +0:11 len: i32 (const)
   callee +0:22 SharedRegion.loadI32 -> @nish.SharedRegion.loadI32
-function MpscRing.corrupt(this: MpscRing): void -> @nish.MpscRing.corrupt [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
-  sharedWrite: via nish.SharedRegion.loadI32
-  calls: nish.SharedRegion.loadI32 nish.ringBack nish.ringBackAt nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32 nish_str_from_i64
-  pointer this: size=64 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:11 len: i32 (const)
-  callee +0:22 SharedRegion.loadI32 -> @nish.SharedRegion.loadI32
-  callee +1:7 ringBackAt -> @nish.ringBackAt
-  callee +1:34 ringBack -> @nish.ringBack
 function MpscRing.tryPop(this: MpscRing, dst: u8[], off: i32): i32 -> @nish.MpscRing.tryPop [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.MpscRing.take
   escaping: off
-  calls: nish.MpscRing.corrupt nish.MpscRing.take
-  pointer this: size=64 writesThrough=true captured=false passedTo=nish.MpscRing.take#0 nish.MpscRing.corrupt#0
+  calls: nish.MpscRing.take
+  pointer this: size=64 writesThrough=true captured=false passedTo=nish.MpscRing.take#0
   pointer dst: size=0 writesThrough=true captured=false passedTo=nish.MpscRing.take#1
   stackSites=0 stackLocals=0
-  local +0:11 n: i32 (const)
-  callee +0:20 MpscRing.take -> @nish.MpscRing.take
-  callee +2:7 MpscRing.corrupt -> @nish.MpscRing.corrupt
+  callee +0:12 MpscRing.take -> @nish.MpscRing.take
 function MpscRing.take(this: MpscRing, dst: u8[], off: i32): i32 -> @nish.MpscRing.take [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.MpscRing.ready
@@ -664,38 +651,35 @@ function MpscRing.take(this: MpscRing, dst: u8[], off: i32): i32 -> @nish.MpscRi
   callee +12:5 MpscRing.release -> @nish.MpscRing.release
   callee +12:18 ringBackAt -> @nish.ringBackAt
 function MpscRing.popBatch(this: MpscRing, dst: u8[], lens: i32[]): i32 -> @nish.MpscRing.popBatch [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: nish.MpscRing.corrupt nish.MpscRing.lengthAt nish.MpscRing.ready nish.MpscRing.release nish.SharedRegion.read nish.ringAdd nish.ringBack nish.ringBackAt
-  pointer this: size=64 writesThrough=true captured=false passedTo=nish.MpscRing.ready#0 nish.MpscRing.lengthAt#0 nish.MpscRing.corrupt#0 nish.MpscRing.release#0
+  calls: nish.MpscRing.lengthAt nish.MpscRing.ready nish.MpscRing.release nish.SharedRegion.read nish.ringAdd nish.ringBack nish.ringBackAt
+  pointer this: size=64 writesThrough=true captured=false passedTo=nish.MpscRing.ready#0 nish.MpscRing.lengthAt#0 nish.MpscRing.release#0
   pointer dst: size=0 writesThrough=true captured=false passedTo=nish.SharedRegion.read#2
   pointer lens: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -14:9 count: i32 (let)
-  local -13:9 used: i32 (let)
-  callee -12:42 MpscRing.ready -> @nish.MpscRing.ready
-  local -11:13 by: integer<0, 1073741823> (const)
-  callee -11:42 ringBack -> @nish.ringBack
-  local -10:13 len: i32 (const)
-  callee -10:24 MpscRing.lengthAt -> @nish.MpscRing.lengthAt
-  callee -10:38 ringBackAt -> @nish.ringBackAt
-  callee -8:9 MpscRing.corrupt -> @nish.MpscRing.corrupt
+  local -11:9 count: i32 (let)
+  local -10:9 used: i32 (let)
+  callee -9:42 MpscRing.ready -> @nish.MpscRing.ready
+  local -8:13 by: integer<0, 1073741823> (const)
+  callee -8:42 ringBack -> @nish.ringBack
+  local -7:13 len: i32 (const)
+  callee -7:24 MpscRing.lengthAt -> @nish.MpscRing.lengthAt
+  callee -7:38 ringBackAt -> @nish.ringBackAt
   callee -3:7 SharedRegion.read -> @nish.SharedRegion.read
   callee -3:24 ringBackAt -> @nish.ringBackAt
   callee -2:7 MpscRing.release -> @nish.MpscRing.release
   callee -2:20 ringBackAt -> @nish.ringBackAt
   callee +3:14 ringAdd -> @nish.ringAdd
 function MpscRing.popWait(this: MpscRing, dst: u8[], off: i32, timeoutMs: i32): i32 -> @nish.MpscRing.popWait [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.MpscRing.takeWait
   escaping: off timeoutMs
-  calls: nish.MpscRing.corrupt nish.MpscRing.takeWait
-  pointer this: size=64 writesThrough=true captured=false passedTo=nish.MpscRing.takeWait#0 nish.MpscRing.corrupt#0
+  calls: nish.MpscRing.takeWait
+  pointer this: size=64 writesThrough=true captured=false passedTo=nish.MpscRing.takeWait#0
   pointer dst: size=0 writesThrough=true captured=false passedTo=nish.MpscRing.takeWait#1
   stackSites=0 stackLocals=0
-  local +0:11 n: i32 (const)
-  callee +0:20 MpscRing.takeWait -> @nish.MpscRing.takeWait
-  callee +2:7 MpscRing.corrupt -> @nish.MpscRing.corrupt
+  callee +0:12 MpscRing.takeWait -> @nish.MpscRing.takeWait
 function MpscRing.takeWait(this: MpscRing, dst: u8[], off: i32, timeoutMs: i32): i32 -> @nish.MpscRing.takeWait [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.ringDeadline
@@ -1478,7 +1462,8 @@ function spscRound(ring: SpscRing, src: u8[], dst: u8[], round: i32): i64 -> @sp
   callee +4:28 SpscRing.peek -> @nish.SpscRing.peek
   callee +6:12 sumOf -> @sumOf
   callee +7:5 SpscRing.release -> @nish.SpscRing.release
-  callee +10:18 SpscRing.tryPop -> @nish.SpscRing.tryPop
+  local +10:11 len: i32 (const)
+  callee +10:22 SpscRing.tryPop -> @nish.SpscRing.tryPop
 function mpscRound(ring: MpscRing, src: u8[], dst: u8[], round: i32): i64 -> @mpscRound
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.MpscRing.tryPush

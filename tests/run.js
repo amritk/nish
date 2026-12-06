@@ -41117,6 +41117,37 @@ if (!only || "net_fd_limit".includes(only)) {
   }
 }
 
+// `openHttpServer` and `openPgCarrier` answer a failed `pollCreate` as an
+// `Err` where `new HttpServer` and `new PgCarrier` panic. The program spends every
+// descriptor of a limit of 64, soft and hard, on loops, then opens a server,
+// and is judged by its exit status and its own lines, never bash's.
+if (!only || "net_http_server_open".includes(only)) {
+  if (!HAS_CLANG || process.platform === "win32") {
+    skip("net_http_server_open: the limit is set by bash's ulimit, and this host has no clang or is Windows")
+  } else {
+    const dir = path.join(buildDir, "net_http_server_open")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const exe = path.join(dir, "open")
+    const c = spawnNish([path.join(linkDir, "net_http_server_open", "open.ts"), "--link", exe], {
+      cwd: root,
+      encoding: "utf8",
+    })
+    const r =
+      c.status === 0
+        ? spawnSync("bash", ["-c", 'ulimit -n 64 && exec "$0"', exe], { encoding: "utf8", timeout: 60000 })
+        : null
+    check(
+      "net_http_server_open: openHttpServer answers a limit out of range and a failed pollCreate as an Err, as openPgCarrier does a failed pollCreate, and opens once a descriptor is back",
+      r !== null &&
+        r.status === 0 &&
+        r.stdout ===
+          "limits: HttpServer: limits.requests 0 is outside 1 to 65536\nlimits: HttpServer: limits.jsonBytes 255 is outside 256 to 1073741824\nno descriptor: Err\ncarrier, no descriptor: Err\none given back: Ok\n",
+      r === null ? `does not compile and link\n${shown(c)}` : `status ${r.status} signal ${r.signal}\n${shown(r)}`
+    )
+  }
+}
+
 // WP63 S2: a `NET_LISTEN_RING` listener accepts into io_uring slots, not
 // descriptors (runtime/runtime-net.c, docs/security/net-uring.md). Seven
 // programs in tests/link/net_ring_*, each judged by its own exit status:

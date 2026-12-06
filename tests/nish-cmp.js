@@ -14276,6 +14276,9 @@ const WASM_THREADS_DECLARED = [
 /** WP85 S4 step 2's release-note words: the squash subject carries them. */
 const FRAMEBUFFER_PRIVATE = "make Framebuffer's fields private and its sizes fallible"
 
+/** #2595's release-note words: the squash subject carries them. */
+const STD_KEPT_SWEEP = "turn the std panics that are input or environment errors into results"
+
 // The WP87 S3 subject: the slice sites left in std/release.ts are proven.
 const RELEASE_SLICES = "Prove the slice sites left in release"
 
@@ -14304,6 +14307,20 @@ const DECLARED = [
   ...RSA_PSS_SERVER_DECLARED,
   ...CONSTANT_CONTRACTS_DECLARED,
   ...CONTRACT_BREAKS_DECLARED,
+  // #2595: the std panics that are input or environment errors answer an
+  // Err, so prefork's module moves and the carrier test calls a new opener.
+  {
+    program: "tests/link/net_prefork_try_supervise/main.ts",
+    file: "prefork.ll",
+    changelog: STD_KEPT_SWEEP,
+    why: "std/net/prefork.ts answers a worker count it cannot run as PREFORK_SPAWN_FAILED through the new preforkRefuseCount instead of panicking, so prefork.ll gains that function and its strings renumber",
+  },
+  {
+    program: "tests/link/std_postgres_carrier_open/main.ts",
+    file: "exit",
+    changelog: STD_KEPT_SWEEP,
+    why: "the program calls openPgCarrier, which the seed's nish/net/postgres-carrier does not export, so only the candidate compiles it",
+  },
   // The microsecond batch window: its pin and its cookbook entry name the
   // builtin the 0.56.0 seed does not have.
   ...["tests/cases/net_poll_batch_us.ts", "docs/cookbook/builtin-net-poll-batch-us.ts"].map((program) => ({
