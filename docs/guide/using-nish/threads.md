@@ -675,8 +675,7 @@ deeper than that faults. A type checker walking a deep tree is the usual
 case. `scopeWithStack(bytes)` is a scope whose tasks each run on a thread with
 at least `bytes` of stack:
 
-<!-- allow-panics: starts a sized scope, whose join exits when the system cannot give a thread its stack, which nothing proves away -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { scopeWithStack } from "nish/threads";
 
@@ -695,6 +694,11 @@ export const main = (): i32 => {
     if (out.length > 0) {
       s.spawn(depth, 1000, out, 0);
     }
+    const joined = s.join(); // the tasks run here
+    if (joined.isErr()) {
+      console.log(`no thread: errno ${joined.error}`);
+      return 1;
+    }
   }
   if (out.length > 0) {
     console.log(`${out[0]}`); // 1000
@@ -708,12 +712,27 @@ on the thread that opened the scope. The size is rounded up to the page, and a
 guard page sits below it, so a task that still overflows faults instead of
 writing past the stack.
 
-If the system cannot start one, out of threads or of
-memory for the stack, the program ends with exit 1 and
-`nish: cannot start a thread for scopeWithStack: out of threads or of memory for its stack`.
-That exit is a `thread-stack` panic site at the call, so a program that opens
-a sized scope builds with `--allow-panics` until the thread start answers a
-`Result`, on `wasm32` too, where the size has no effect ([panic sites](../language/errors.md#when-failure-is-not-an-option-panic)).
+A sized scope is joined by `s.join()`, written in its block after the last
+`spawn`. It starts the threads and waits for them, and answers
+`Result<void, i32>`: `Ok()` when every task ran, or `Err` with the errno the
+system gave when it could not start one, out of threads or of memory for the
+stack (`EAGAIN`). The start is all or nothing: on an `Err` no task has run, so
+no answer was stored. Under Node, on WASI and in a build without `--threads`
+it always answers `Ok()`.
+
+The compiler holds the join to a few rules, because it is the only one the
+scope gets:
+
+- A `scopeWithStack` scope with no `s.join()` is refused (NL2852).
+- The join is one statement of the scope's own block: an expression
+  statement, a `const` or `let` initialiser, or an `if` condition, such as
+  `if (s.join().isErr())`. It is not inside an `if` or a loop, it is not
+  written twice, and `s` is not used after it (NL2853).
+- Nothing between `using s` and the join leaves the block, no `return`,
+  `throw`, `orReturn`, or `break` out of it (NL2854).
+
+A plain `scope()` may be joined the same way; its join always answers `Ok()`.
+
 The smallest size is 131072 bytes (128 KiB). Below it,
 a number written at the call is refused ([below](#a-stack-below-the-minimum)),
 and a computed one is checked while the program runs and, under

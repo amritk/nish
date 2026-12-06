@@ -162,13 +162,13 @@ const PANIC_MISUSE: i32 = 22
 const PANIC_MISUSE_DENIED: i32 = 23
 
 /**
- * A `scopeWithStack(bytes)` call from `std/threads.ts`: its scope's join
- * starts each task on a thread with that stack, and the runtime exits when the
- * system cannot give it one (`nish_stack_fail`, `runtime/runtime-parallel.c`).
- * The site is the call that makes the sized scope; `scope()` asks for no
- * stack and is none.
+ * A kind with no site left. It was a `scopeWithStack(bytes)` call, whose
+ * scope's join exited when the system could not give a task's thread its
+ * stack; that join is now `ThreadScope.join()`, which answers the failure as
+ * an `Err` (#2592). The number stays taken, so `expected.panics` files and
+ * reports from before keep their meaning.
  */
-export const PANIC_THREAD_STACK: i32 = 24
+const PANIC_THREAD_STACK: i32 = 24
 
 // 25 was `async-poller` and 26 `async-wait`, a `nish:async` descriptor wait's
 // exits when the system's poller could not be made or could not wait, gone
@@ -1497,12 +1497,6 @@ const siteAdvice = (program: CheckedProgram, table: TypeTable, site: PanicSite):
       )
     case PANIC_EXPECT:
       return "`expect` panics on an `Err`: hand the error on with `orReturn`, or supply a value with `unwrapOr`"
-    case PANIC_THREAD_STACK:
-      return (
-        "a sized scope's join exits when the system cannot give a thread the stack it asks for, " +
-        "and no proof removes that; the thread start answers a `Result` in a later release, until then " +
-        OUT_OF_SCOPE
-      )
     case PANIC_PARALLEL_LENGTH:
       return (
         "`parallelMapInto` panics when `dst` is shorter than `src`: guard the call with " +

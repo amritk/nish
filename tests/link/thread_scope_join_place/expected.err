@@ -1,0 +1,1 @@
+main.ts:15:22: error: `s.join()` must be a statement of the block that declares `s`

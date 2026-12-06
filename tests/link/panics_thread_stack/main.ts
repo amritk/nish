@@ -1,7 +1,7 @@
-// A sized scope's join exits when the system cannot give a thread the stack
-// it asks for (`nish_stack_fail`), so the `scopeWithStack` call is a
-// `thread-stack` site; `scope()` asks for no stack and is none.
-// `deny_panics_thread_stack` is the same call under `--deny-panics`.
+// A sized scope's thread start answers through `s.join()` (#2592), so the
+// `scopeWithStack` call is no panic site, and no `thread-stack` site is left:
+// what the call keeps is its size's `contract` check, proven here.
+// `deny_panics_thread_stack` is a sized scope under `--deny-panics`.
 import { scope, scopeWithStack } from "nish/threads"
 
 const square = (n: i32): i32 => n * n
@@ -11,6 +11,10 @@ export const main = (): i32 => {
   {
     using s = scopeWithStack(1024 * 1024)
     s.spawn(square, 3, out, 0)
+    const joined = s.join()
+    if (joined.isErr()) {
+      return 1
+    }
   }
   {
     using s = scope()

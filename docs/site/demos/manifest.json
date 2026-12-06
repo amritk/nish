@@ -32,15 +32,15 @@
     },
     {
       "name": "swarm",
-      "raw": 125554,
-      "gzip": 51685,
-      "gzipSha256": "19f5ae73bb1c9ab3396b1c0555635cbbfb8fbf992b34b73abdc2e7197c04cb62"
+      "raw": 125595,
+      "gzip": 51689,
+      "gzipSha256": "822f0b4b0662df0428023b19f51559547c0814d93cd059e26bcc27317eaf4fae"
     },
     {
       "name": "terrain",
-      "raw": 131758,
-      "gzip": 53190,
-      "gzipSha256": "6a148928c0a1909d62553636d9a552c754e8b0dfecb3870771cf7014b2966c7c"
+      "raw": 131802,
+      "gzip": 53253,
+      "gzipSha256": "d3422661a09483099b2898fbc76f89e948e554f40f48c01aabbd616747bf588b"
     }
   ],
   "inputs": {
@@ -71,11 +71,11 @@
     "examples/gfx/demos/web/swarm.ts": "a898f1c1ce98918aa3a070a9dfc5f60b9f5b2a38fc7fd679d33c07c799183cb8",
     "examples/gfx/demos/web/terrain.ts": "325ae01ccb593b85e3b67668592e4e3bf3e4485cba7571b86101db51472c92dc",
     "examples/gfx/sprites-game.ts": "de9ce1d93364a60a7c362c10ca1fa2faea0c6a592b27b6244e705bd79d4b1483",
-    "runtime/nish.h": "dd348c34ee7ac2e9681a444355250e407a2c7c98b0e6dc44efaff3893e5df65b",
+    "runtime/nish.h": "2e7d73a3fd8b47a2d5489129909dc99c8c296d29e0f528541a6ffe181fb4a8fa",
     "runtime/page-gfx.mjs": "1a503def22698f816c23e5a2963274dd266bca7605a93d593bd9413d8284d9e2",
     "runtime/page.mjs": "30a94f7965d6d44ad58053e4b3d42028c797c1afab5f914a20c63e433ff31d7c",
     "runtime/runtime-cross.c": "feb4cdb814a0bc3cdeb2ffddbe06fa53f8ec631950b1c90b5af79d024126543b",
-    "runtime/runtime-parallel.c": "a68aa1fbc24c60b0ef78b3277be9de4df2063baf158c352ee77e111756320b89",
+    "runtime/runtime-parallel.c": "3e6a1b1ba1d1d399d011d52af22f8c55edfbb4d94ce57429b871d6b40a2fa9cb",
     "runtime/runtime-wasm.c": "63328fd84438c1254e5eec66b9f2bb2048639c87471837a860f3c21f9144183e",
     "scripts/build.sh": "efb3024f5ad8182ae8918dd28eaa5eac7f87485c3821b7e9087a8ac7f4b807ca",
     "std/base64.ts": "c04d2d5dc0adc6e81b1524f0a33898083b283db5e94242d35759798bf4cbb6d8",
@@ -98,10 +98,10 @@
     "std/raster.ts": "446e0a3fda78505377009ae4cb5b6b961b0a0bcf685d0ddee746afe38cc71711",
     "std/term-pixels.ts": "fc8e17c3ef149adca57dec0a8ae0bad46c0e1062c6f0bfa9bd0a7c4e620acd44",
     "std/term.ts": "d676c66ab1c2c7e2205af5d7268b4b061238a64fc1e619cbb82511747eae0229",
-    "std/threads.ts": "5300101930e87dc1c78d6bfd3528126f134fe3a0783dd249ba7a0c8bb6a6200f"
+    "std/threads.ts": "9e9bf71c109c891fcb703c7981729bf70013d508f2ddfc823b2d45b21684dce7"
   },
   "outputs": {
-    "index.html": "d9a130b2ab5071f16c93e6a8e73636ac09c909426d7dda6d7f561ea0b633e496",
+    "index.html": "59cb9927805ce5ea0b28faaf93e6ec9f61ca92d4811a64c57f4ea4f54c7d764a",
     "gallery.mjs": "487105cb5968e6daa1b3bc7a69de10cb352aca236f052ef9ea0970fded2e04b4",
     "coi-sw.js": "5e5d0e62439b6c3f2eece78bad092a4677cbea73d229631fddc2cdc4e0c2416c",
     "nish/page-gfx.mjs": "1a503def22698f816c23e5a2963274dd266bca7605a93d593bd9413d8284d9e2",
@@ -116,9 +116,9 @@
     "sprites.mjs": "4c3e7bbfe54048c18ddbd6dfdd3ed3e6d362c0809f66bfb46325a3c61c50ccc9",
     "styles.wasm": "6327580751fc7d4544921e242c7b356f135cbfe350feee19514f7908f03cc3ec",
     "styles.mjs": "bbd1df3177203683f258183f4a2a12d0cfe58e7e3b3c592c04f4a636ac018f9c",
-    "swarm.wasm": "3a0f6ad1ac0fe246965343028d4923aad2fe71a61efc9808a040d9d57dace3ec",
+    "swarm.wasm": "1370828b810a6ed4e7c60098a20e44cb0b7c1715974c4b57c28c9a37a5cb5d34",
     "swarm.mjs": "ced41dbad3263bcb0028beb0d12afdb3540241c5c9b937f16fd6fa8a991e707d",
-    "terrain.wasm": "47329ede07a37ca65d4ded9662b45c7318b1d58946ca48718cb5448c90e8a55b",
+    "terrain.wasm": "bea5cba9bcd887486e13ccb33c9b48669b5041bdee28d64c0eb38e69f1bbd338",
     "terrain.mjs": "50f0f32aeb9352b969df7accf989d745be74d8bd247805ea4bd24ea642f86afe"
   }
 }

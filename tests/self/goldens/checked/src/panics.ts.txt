@@ -57,7 +57,7 @@ const PANIC_FAULT: i32 = 20 [exported]
 const PANIC_CONTRACT: i32 = 21 [exported]
 const PANIC_MISUSE: i32 = 22
 const PANIC_MISUSE_DENIED: i32 = 23
-const PANIC_THREAD_STACK: i32 = 24 [exported]
+const PANIC_THREAD_STACK: i32 = 24
 const PANIC_MAP_SEED: i32 = 27 [exported]
 const OUT_OF_SCOPE: string = "make the call from a module `noPanic` does not list, and build with `--allow-panics`"
 struct PanicSite (class) size=56 align=8 exported
@@ -774,12 +774,12 @@ function siteAdvice(program: CheckedProgram, table: TypeTable, site: PanicSite):
   callee +16:14 divideAdvice -> @divideAdvice
   callee +18:14 rangeAdvice -> @rangeAdvice
   callee +20:14 arrayLengthAdvice -> @arrayLengthAdvice
-  callee +44:14 overflowAdvice -> @overflowAdvice
-  local +52:13 reader: string (const)
-  callee +52:22 calledName -> @calledName
-  callee +68:14 spawnSlotAdvice -> @spawnSlotAdvice
-  callee +70:14 windowAdvice -> @windowAdvice
-  callee +72:14 faultAdvice -> @faultAdvice
+  callee +38:14 overflowAdvice -> @overflowAdvice
+  local +46:13 reader: string (const)
+  callee +46:22 calledName -> @calledName
+  callee +62:14 spawnSlotAdvice -> @spawnSlotAdvice
+  callee +64:14 windowAdvice -> @windowAdvice
+  callee +66:14 faultAdvice -> @faultAdvice
 function arrayLengthAdvice(program: CheckedProgram, table: TypeTable, node: Node): string -> @arrayLengthAdvice
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.baseOf TypeTable.typeName nish_panic_index nish_str_concat unwrapBoundsParens

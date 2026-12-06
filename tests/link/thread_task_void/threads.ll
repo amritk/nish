@@ -9,6 +9,7 @@
 %struct.Channel$i32 = type { %struct.nish_array*, i32, i64 }
 %struct.Job = type { %struct.nish_array*, %struct.Mutex$$Tally* }
 %struct.Pipe = type { %struct.Channel$i32*, i32 }
+%struct.nish_result.void.i32 = type { i1, i32 }
 %struct.nish_result.$AtomicI32Array.str = type { i1, %struct.AtomicI32Array*, i8* }
 %struct.nish_result.$AtomicI64Array.str = type { i1, %struct.AtomicI64Array*, i8* }
 %struct.nish_array = type { i64, i64, i8* }
@@ -155,6 +156,11 @@ lor.rhs:
 lor.end:
   %2 = phi i1 [ true, %entry ], [ %1, %lor.rhs ]
   ret i1 %2
+}
+
+define noundef i64 @nish.ThreadScope.join(%struct.ThreadScope* noundef nonnull readonly align 8 dereferenceable(4) nocapture %this) #2 {
+entry:
+  ret i64 1
 }
 
 define noundef nonnull align 8 dereferenceable(4) %struct.ThreadScope* @nish.scope() #2 {

@@ -197,15 +197,18 @@ stages:
   - id: s7-guide
     title: WP67 S7 — the user guide and the agents' idiom
     goal: docs/guide/language/errors.md teaches Error and implements for library errors, Failure for applications, the chain, logging and the client form, and the guard, and its ConfigError.BadPort example keeps its cause; docs/wp67-error-causes.md and its docs/README.md row say what landed.
-    verification: node tests/run.js guide && node docs/check-links.mjs && npm run lint
+    verification: node tests/run.js guide && node docs/check-links.mjs && npm run lint && npm run lint:dead, plus every tests/run.js section that compiles a snippet of a page the stage edits (grep tests/run.js for the page's path)
     issue: 2584
     todos:
       - id: guide-page
         content: Rewrite Passing a failure up in docs/guide/language/errors.md, add Error and Failure sections and the docs/AI.md idiom — see WP67 S7 — the user guide and the agents' idiom
-        status: pending
+        status: completed
       - id: roadmap-tick
         content: Mark in docs/wp67-error-causes.md and its docs/README.md row which stages landed (no docs/roadmap/ page, #1998) — see WP67 S7 — the user guide and the agents' idiom
-        status: pending
+        status: completed
+      - id: design-departure
+        content: Record in section 10 of docs/wp67-error-causes.md that std/net/handler.ts kept its string error, with #2726's reason, and that the regex sites move to a RegexError per #2826 (owner's decision on #2827) — see WP67 S7 — the user guide and the agents' idiom
+        status: completed
   - id: s8-self
     title: WP67 S8 — the compiler keeps its own causes
     goal: Once a release ships S1 to S6, src/ is built under the guard with zero hits and each of its error conversions keeps its cause.
@@ -444,6 +447,8 @@ These bind S1 to S7 and override the sketch above where they differ.
 - **Fifth run (#2699 takeover).** S3 merged outside the run as #2707 (`88b1096c`). S4 and S5 both depend only on S3 and own disjoint hand-edited files, so they are built in parallel; S6 waits for both (it owns `src/**`, as S4 does), and S7 for S6. S4 also owns `std/failure.ts` for a non-allocating per-link render, and the `error-render` row of `docs/security/README.md`; its verification adds `budget` and `performance` (CLAUDE.md: a `src/` change runs `performance`, a runtime `.text` change moves its budget). #2702 (acceptance criterion 3, an Ok's allocation) is still open and binds no stage.
 - **Sixth run (#2699 takeover, 2026-12-04).** S4 merged as #2727 (`00793430`). The owner decided on #2582 (comment 7406870566) to merge S5's #2726 once it takes in main and regenerates; the run does that through S5's worker and merges it at the gate with the decision's subject. S6 is built while S5 updates, against main, and takes in main once S5 lands, before it merges. The owner decided two follow-ups into this plan: #2741 (the heap-exhausted `expect` check, "built as one small stage or as part of S6") and #2702 (`r.context` on an `Ok` allocates; "fix it in S3", but S3 had merged, so S6 takes it as the next stage that owns the compiler, with `std/failure.ts`'s `context` bodies and the moved `res_context_*` goldens added to its Owns). S7 follows S6. S8 waits on a release carrying S1 to S6 and is not in this run.
 
+- **Eighth run (#2699, 2026-12-05).** Run 7 closed out at its deadline; S6 merged afterwards through `/pr-land` as #2815 (`d11fc9c2`), closing #2583, #2702 and #2741. This run builds S7 alone. The owner decided on #2827 (comment 7430662116) that S7, which owns `docs/wp67-error-causes.md`, records in section 10 that `std/net/handler.ts` kept its string error (#2726's reason: "their message is the whole failure") and that the regex sites move to a `RegexError` per the #2826 decision; S7's PR carries `Fixes #2827`. #2826 (the `RegexError` itself) is a follow-up outside this plan. S8 waits on a release after v0.58.0, which shipped before S6 merged.
+
 ## WP67 S1 — the Error base, the error-type rule and the Failure core
 
 **Owns:** `src/**`, new `std/failure.ts` (the implicitly imported module P6 places the bodies in), `runtime/nish.d.ts`, `runtime/nish.mjs`, `runtime/nish.h`, new `tests/cases/error_base_*`, `tests/cases/failure_core_*` and `tests/cases/res_context_*`, new `tests/link/error_*/**` and `tests/link/failure_*/**`, `docs/LANGUAGE.md`, `docs/guide/language/errors.md`, `docs/cookbook/**`, `docs/wp67-error-causes.md`, `tests/differential/emit-ts-known.txt`, the plan file (its own stage's todos), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`. Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`.
@@ -646,6 +651,8 @@ The page also covers the rest:
 - The `ConfigError.BadPort` example keeps its cause.
 - It shows `errorText`, the new `expect` output and a `nish:err` block for the guard.
 - Every page that shows `expect` output, an old std error message or the old "Unsupported type reference `Error`" refusal is grepped and updated, along with the `docs/AI.md` idiom.
+
+**Section 10 of the design note (owner's decision on #2827).** `docs/wp67-error-causes.md` lists `std/net/handler.ts:2727` and `std/regex.ts:6041`/`6046` among the sites S5 changes; S5 left all three as strings. S7 records the departure in section 10: the handler site stays a string because its message is the whole failure (#2726), and the regex sites move to a `RegexError` that implements `Error` with the message and byte offset, per the decision on #2826, in a follow-up outside this plan. The PR carries `Fixes #2827`.
 
 ## WP67 S8 — the compiler keeps its own causes
 

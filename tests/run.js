@@ -40601,8 +40601,10 @@ export const main = (): number => {
 // with `scope()` (tests/link/thread_stack_fixtures/default.ts) faults on one
 // thread and on eight; with a 256 MiB stack it prints its two sums; with
 // 128 KiB (guard.ts) it faults on the guard page below the stack; under a
-// 128 MiB `ulimit -v` the 256 MiB stack cannot be mapped, and the program ends
-// with nish_stack_fail's out-of-memory message before any task runs. The link
+// 128 MiB `ulimit -v` the 256 MiB stack cannot be mapped, and `s.join()`
+// answers `Err` with the errno pthread_create gave (#2592): no task runs, and
+// the program prints that errno and exits 0 rather than the runtime exiting
+// for it. The link
 // harness counts a death by signal as a failure, so the faults are read here,
 // as `spawnSync`'s signal.
 if (dealtHere("netLimits")) {
@@ -40657,12 +40659,11 @@ if (!only || "thread_stack".includes(only)) {
       )
       const room = run("deep", threads, "&& ulimit -S -v 131072 ")
       check(
-        `thread_stack: a 256 MiB stack under a 128 MiB address space ends with the out-of-memory message on ${threads} thread(s)`,
+        `thread_stack: a 256 MiB stack under a 128 MiB address space answers Err with a positive errno, and the program exits 0, on ${threads} thread(s)`,
         room !== null &&
-          room.status === 1 &&
-          room.stdout === "" &&
-          room.stderr ===
-            "nish: cannot start a thread for scopeWithStack: out of threads or of memory for its stack\n",
+          room.status === 0 &&
+          /^thread start failed: [1-9][0-9]*\n$/.test(room.stdout) &&
+          room.stderr === "",
         said(room)
       )
     }

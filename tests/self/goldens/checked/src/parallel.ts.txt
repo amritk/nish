@@ -1679,7 +1679,7 @@ function scopeSymbol(programs: CheckedProgram[]): string -> @scopeSymbol [export
   local +0:14 program: CheckedProgram (const)
   callee +1:9 isThreadsModule -> @isThreadsModule
   local +2:18 sig: FunctionSig (const)
-function isSizedScope(sig: FunctionSig): boolean -> @isSizedScope [exported]
+function isSizedScope(sig: FunctionSig): boolean -> @isSizedScope
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish_arena_mark nish_arena_release nish_str_eq threadsModuleName
   pointer sig: size=336 writesThrough=false captured=false
@@ -1724,17 +1724,158 @@ function isUsingInitialiser(node: Node, parents: Node[], n: i32): boolean -> @is
   stackSites=0 stackLocals=0
   local +0:9 decl: Node (const)
   local +1:9 stmt: Node (const)
+function isScopeJoin(sig: FunctionSig): boolean -> @isScopeJoin [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: isThreadsLayout nish_panic_index nish_str_eq
+  pointer sig: size=336 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 owner: StructInfo | null (const)
+  callee +4:5 isThreadsLayout -> @isThreadsLayout
+function isJoinReceiver(node: Node, parents: Node[], n: i32): boolean -> @isJoinReceiver
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_index nish_str_eq
+  pointer node: size=40 writesThrough=false captured=false
+  pointer parents: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 member: Node (const)
+  local +1:9 call: Node (const)
+function isJoinOf(program: CheckedProgram, node: Node, local: Local): boolean -> @isJoinOf
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: isScopeJoin nish_panic_index sourceLocal unwrapParens
+  pointer program: size=936 writesThrough=false captured=false
+  pointer node: size=40 writesThrough=false captured=false
+  pointer local: size=64 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 sig: FunctionSig | null (const)
+  local +1:9 callee: Node (const)
+  callee +2:24 isScopeJoin -> @isScopeJoin
+  local +5:9 receiver: Node (const)
+  callee +5:20 unwrapParens -> @unwrapParens
+  local +9:9 named: Local | null (const)
+  callee +9:17 sourceLocal -> @sourceLocal
+function joinsIn(program: CheckedProgram, node: Node, local: Local, out: Node[]): void -> @joinsIn
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: node
+  calls: isJoinOf joinsIn nish_array_grow
+  pointer program: size=936 writesThrough=false captured=false passedTo=isJoinOf#0 joinsIn#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=isJoinOf#1
+  pointer local: size=64 writesThrough=false captured=false passedTo=isJoinOf#2 joinsIn#2
+  pointer out: size=0 writesThrough=true captured=false passedTo=joinsIn#3
+  stackSites=0 stackLocals=0
+  callee -1:7 isJoinOf -> @isJoinOf
+  local +2:14 child: Node (const)
+  callee +3:5 joinsIn -> @joinsIn
+function statementJoin(program: CheckedProgram, stmt: Node, local: Local): Node | null -> @statementJoin
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: isJoinOf nish_panic_index unwrapParens
+  pointer program: size=936 writesThrough=false captured=false passedTo=isJoinOf#0
+  pointer stmt: size=40 writesThrough=false captured=false
+  pointer local: size=64 writesThrough=false captured=false passedTo=isJoinOf#2
+  stackSites=0 stackLocals=0
+  local +0:7 expr: Node | null (let)
+  local +4:11 decls: Node[] (const)
+  local +10:11 at: Node (const)
+  callee +10:16 unwrapParens -> @unwrapParens
+  callee +11:9 isJoinOf -> @isJoinOf
+function blockExit(program: CheckedProgram, table: TypeTable, node: Node, loops: i32, breaks: i32): Node | null -> @blockExit
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: node
+  calls: blockExit nish_panic_overflow nish_str_eq resultMethodName
+  pointer program: size=936 writesThrough=false captured=false passedTo=resultMethodName#0 blockExit#0
+  pointer table: size=176 writesThrough=false captured=false passedTo=resultMethodName#1 blockExit#1
+  pointer node: size=40 writesThrough=true captured=true passedTo=resultMethodName#2
+  stackSites=0 stackLocals=0
+  local +0:9 kind: NodeKind (const)
+  callee +13:33 resultMethodName -> @resultMethodName
+  local +16:9 loop: i32 (const)
+  local +20:9 breakable: i32 (const)
+  local +21:14 child: Node (const)
+  local +22:11 exit: Node | null (const)
+  callee +22:18 blockExit -> @blockExit
+function usesIn(program: CheckedProgram, node: Node, local: Local, out: Node[]): void -> @usesIn
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: node
+  calls: nish_array_grow nish_panic_index sourceLocal usesIn
+  pointer program: size=936 writesThrough=false captured=false passedTo=usesIn#0
+  pointer node: size=40 writesThrough=true captured=true
+  pointer local: size=64 writesThrough=false captured=false passedTo=usesIn#2
+  pointer out: size=0 writesThrough=true captured=false passedTo=usesIn#3
+  stackSites=0 stackLocals=0
+  local -2:11 named: Local | null (const)
+  callee -2:19 sourceLocal -> @sourceLocal
+  local +3:14 child: Node (const)
+  callee +4:5 usesIn -> @usesIn
+function unjoinedMessage(name: string): string -> @unjoinedMessage
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat
+  stackSites=0 stackLocals=0
+function joinPlaceMessage(name: string): string -> @joinPlaceMessage
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat
+  stackSites=0 stackLocals=0
+function exitBeforeJoinMessage(name: string): string -> @exitBeforeJoinMessage
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat
+  stackSites=0 stackLocals=0
+function judgeJoins(program: CheckedProgram, table: TypeTable, block: Node, scopeType: i32, out: ScopeFinding[]): void -> @judgeJoins
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:11
+  escaping: scopeType
+  calls: ScopeFinding.constructor blockExit exitBeforeJoinMessage isScopeCall isSizedScope joinPlaceMessage joinsIn nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow sourceLocal statementJoin unjoinedMessage unwrapParens usesIn
+  pointer program: size=936 writesThrough=false captured=false passedTo=isScopeCall#0 joinsIn#0 statementJoin#0 statementJoin#0 blockExit#0 usesIn#0
+  pointer table: size=176 writesThrough=false captured=false passedTo=blockExit#1
+  pointer block: size=40 writesThrough=false captured=false
+  pointer out: size=0 writesThrough=true captured=false
+  stackSites=2 stackLocals=2
+  local -20:9 stmts: Node[] (const)
+  local -19:12 i: i32 (let)
+  local -18:11 stmt: Node (const)
+  local -14:16 decl: Node (const)
+  local -13:13 init: Node (const)
+  callee -13:20 unwrapParens -> @unwrapParens
+  local -12:13 local: Local | null (const)
+  callee -12:21 sourceLocal -> @sourceLocal
+  local -11:13 sig: FunctionSig | null (const)
+  callee -10:46 isScopeCall -> @isScopeCall
+  local -7:13 name: string (const)
+  local -6:13 joins: Node[] (const)
+  local -5:16 j: i32 (let)
+  callee -4:9 joinsIn -> @joinsIn
+  callee -1:13 isSizedScope -> @isSizedScope
+  callee +0:20 new ScopeFinding -> @ScopeFinding.constructor
+  callee +0:43 unjoinedMessage -> @unjoinedMessage
+  local +4:11 at: i32 (let)
+  local +5:16 j: i32 (let)
+  callee +6:13 statementJoin -> @statementJoin
+  local +11:15 kept: Node | null (const)
+  callee +12:42 statementJoin -> @statementJoin
+  local +13:20 join: Node (const)
+  callee +15:22 new ScopeFinding -> @ScopeFinding.constructor
+  callee +15:45 joinPlaceMessage -> @joinPlaceMessage
+  local +20:16 j: i32 (let)
+  local +21:15 exit: Node | null (const)
+  callee +21:22 blockExit -> @blockExit
+  callee +23:20 new ScopeFinding -> @ScopeFinding.constructor
+  callee +23:43 exitBeforeJoinMessage -> @exitBeforeJoinMessage
+  local +26:13 after: Node[] (const)
+  local +27:16 j: i32 (let)
+  callee +28:9 usesIn -> @usesIn
+  local +30:18 use: Node (const)
+  callee +31:18 new ScopeFinding -> @ScopeFinding.constructor
+  callee +31:40 joinPlaceMessage -> @joinPlaceMessage
 function walkScopes(program: CheckedProgram, node: Node, parents: Node[], table: TypeTable, scopeType: i32, arenas: Local[], out: ScopeFinding[]): void -> @walkScopes
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: node scopeType
-  calls: ScopeFinding.constructor arenaBindingMessage arenaNotUsingMessage boundNameOf constantStack fixedFinding isArenaCall isLockCall isScopeCall isSpawnReceiver isUsingInitialiser nish_alloc_struct nish_array_grow nish_panic_index openedHandle scopeEscapesMessage scopeNotUsingMessage sourceLocal stackBelowMinimumMessage unwrapParens usingEdits usingNotScopeMessage usingPlaceMessage walkScopes
-  pointer program: size=936 writesThrough=false captured=false passedTo=isArenaCall#0 isScopeCall#0 isLockCall#0 openedHandle#0 isArenaCall#0 isScopeCall#0 constantStack#0 usingEdits#0 walkScopes#0
-  pointer node: size=40 writesThrough=true captured=true passedTo=ScopeFinding.constructor#1 isArenaCall#1 ScopeFinding.constructor#1 ScopeFinding.constructor#1 isScopeCall#1 constantStack#1 ScopeFinding.constructor#1 fixedFinding#0 ScopeFinding.constructor#1
-  pointer parents: size=0 writesThrough=true captured=false passedTo=isUsingInitialiser#1 isUsingInitialiser#1 boundNameOf#1 usingEdits#2 isSpawnReceiver#1 walkScopes#2
-  pointer table: size=176 writesThrough=false captured=false passedTo=openedHandle#1 walkScopes#3
+  calls: ScopeFinding.constructor arenaBindingMessage arenaNotUsingMessage boundNameOf constantStack fixedFinding isArenaCall isJoinReceiver isLockCall isScopeCall isSpawnReceiver isUsingInitialiser judgeJoins nish_alloc_struct nish_array_grow nish_panic_index openedHandle scopeEscapesMessage scopeNotUsingMessage sourceLocal stackBelowMinimumMessage unwrapParens usingEdits usingNotScopeMessage usingPlaceMessage walkScopes
+  pointer program: size=936 writesThrough=false captured=false passedTo=isArenaCall#0 isScopeCall#0 isLockCall#0 openedHandle#0 isArenaCall#0 isScopeCall#0 constantStack#0 usingEdits#0 judgeJoins#0 walkScopes#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=ScopeFinding.constructor#1 isArenaCall#1 ScopeFinding.constructor#1 ScopeFinding.constructor#1 isScopeCall#1 constantStack#1 ScopeFinding.constructor#1 fixedFinding#0 ScopeFinding.constructor#1 judgeJoins#2
+  pointer parents: size=0 writesThrough=true captured=false passedTo=isUsingInitialiser#1 isUsingInitialiser#1 boundNameOf#1 usingEdits#2 isSpawnReceiver#1 isJoinReceiver#1 walkScopes#2
+  pointer table: size=176 writesThrough=false captured=false passedTo=openedHandle#1 judgeJoins#1 walkScopes#3
   pointer arenas: size=0 writesThrough=true captured=false passedTo=walkScopes#5
-  pointer out: size=0 writesThrough=true captured=false passedTo=walkScopes#6
+  pointer out: size=0 writesThrough=true captured=false passedTo=judgeJoins#4 walkScopes#6
   stackSites=0 stackLocals=0
   local -5:9 n: i32 (const)
   local -4:9 parent: Node | null (const)
@@ -1771,11 +1912,13 @@ function walkScopes(program: CheckedProgram, node: Node, parents: Node[], table:
   callee +47:13 scopeNotUsingMessage -> @scopeNotUsingMessage
   callee +47:34 boundNameOf -> @boundNameOf
   callee +48:13 usingEdits -> @usingEdits
-  callee +52:50 isSpawnReceiver -> @isSpawnReceiver
-  callee +53:16 new ScopeFinding -> @ScopeFinding.constructor
-  callee +53:39 scopeEscapesMessage -> @scopeEscapesMessage
-  local +57:14 child: Node (const)
-  callee +58:5 walkScopes -> @walkScopes
+  callee +55:10 isSpawnReceiver -> @isSpawnReceiver
+  callee +55:49 isJoinReceiver -> @isJoinReceiver
+  callee +58:16 new ScopeFinding -> @ScopeFinding.constructor
+  callee +58:39 scopeEscapesMessage -> @scopeEscapesMessage
+  callee +62:5 judgeJoins -> @judgeJoins
+  local +65:14 child: Node (const)
+  callee +66:5 walkScopes -> @walkScopes
 function scopeFindings(programs: CheckedProgram[], program: CheckedProgram, table: TypeTable, facts: FactsTable, summaries: ChannelSummaries): ScopeFinding[] -> @scopeFindings [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via TypeTable.structOf

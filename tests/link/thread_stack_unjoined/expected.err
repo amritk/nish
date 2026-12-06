@@ -1,0 +1,1 @@
+main.ts:11:11: error: `s` is a `scopeWithStack` scope, and nothing joins it

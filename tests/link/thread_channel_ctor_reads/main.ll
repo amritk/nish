@@ -2,6 +2,7 @@
 %struct.Pipe = type { %struct.Channel$i32*, i32, i32, i32, i32, i8*, i32, %struct.nish_array*, %struct.Range* }
 %struct.Channel$i32 = type { %struct.nish_array*, i32, i64 }
 %struct.ThreadScope = type { i32 }
+%struct.nish_result.void.i32 = type { i1, i32 }
 %struct.nish_array = type { i64, i64, i8* }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
@@ -17,6 +18,7 @@ declare void @nish.Channel$i32.constructor(%struct.Channel$i32* noundef nonnull 
 declare void @nish.Channel$i32.send(%struct.Channel$i32* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef) #0
 declare noundef i32 @nish.Channel$i32.take(%struct.Channel$i32* noundef nonnull align 8 dereferenceable(24) nocapture) #0
 declare noundef zeroext i1 @nish.Channel$i32.ready(%struct.Channel$i32* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #2
+declare noundef i64 @nish.ThreadScope.join(%struct.ThreadScope* noundef nonnull readonly align 8 dereferenceable(4) nocapture) #1
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #3
 declare void @nish_free_arena() #1
 declare noundef i64 @nish_arena_mark() #1
