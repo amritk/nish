@@ -7,3 +7,4 @@ same true 2×2/4 0
 grown true 4×3/12
 negative Framebuffer.tryResize: a negative size, -3 × 1 4×3/12 65280
 huge Framebuffer.tryResize: 46341 × 46341 is more than 2^31 - 1 pixels 4×3/12 65280
+desync 0 4

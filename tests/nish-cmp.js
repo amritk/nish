@@ -14264,6 +14264,9 @@ const WASM_THREADS_DECLARED = [
   }))
 })
 
+/** WP85 S4 step 2's release-note words: the squash subject carries them. */
+const FRAMEBUFFER_PRIVATE = "make Framebuffer's fields private and its sizes fallible"
+
 const DECLARED = [
   ...WASM_THREADS_DECLARED,
   ...S14_DECLARED,
@@ -29002,6 +29005,40 @@ const DECLARED = [
     changelog: "raise the RSA public-key floor to 2048 bits",
     why: "the program calls rsaParsePublicKeyBits, which is new in this release, so the reference refuses it",
   })),
+  // WP85 S4 step 2: Framebuffer is made by tryFramebuffer, read through its accessors.
+  ...[
+    "tests/link/break_core/main.ts",
+    "tests/link/break_core_wasm/main.ts",
+    "tests/link/break_intro/main.ts",
+    "tests/link/break_menu/main.ts",
+    "tests/link/std_term_pixels/main.ts",
+    "tests/link/std_term_pixels_f64/main.ts",
+    "tests/link/std_term_pixels_negative_divisor/main.ts",
+    "tests/link/std_term_pixels_negative_id/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: FRAMEBUFFER_PRIVATE,
+    why: "the program makes an empty `new Framebuffer()` or calls tryFramebuffer, tryResize or the pixel accessors, which are new in this change, so the reference refuses it",
+  })),
+  {
+    program: "examples/term-probe.ts",
+    file: "exit",
+    changelog: FRAMEBUFFER_PRIVATE,
+    why: "Framebuffer.get and set no longer panic out of step and sixelFrame no longer panics past its register array, so term-probe builds under the default no-panic scope, where the seed refuses the call to Framebuffer.set",
+  },
+  ...["main.ll", "term-io.ll", "term-pixels.ll"].map((file) => ({
+    program: "tests/link/std_term_io_framebuffer_size/main.ts",
+    file,
+    changelog: FRAMEBUFFER_PRIVATE,
+    why: "a test program new in this change: openTerminal answers an Err for a framebuffer past 2^31 - 1 pixels, and term-pixels drops the panicking sizes, so both modules and the entry differ from the seed's",
+  })),
+  {
+    program: "tests/link/std_term_pixels_cause/main.ts",
+    file: "main.ll",
+    changelog: FRAMEBUFFER_PRIVATE,
+    why: "tryFramebuffer no longer builds an empty framebuffer and sizes it through a shared helper: it checks the size and builds the framebuffer itself, so the entry the program compiles differs from the seed's",
+  },
 ]
 
 /**

@@ -2210,7 +2210,11 @@ if (SHARD === 1 && selects("panics", "deny_panics")) {
 // an `i32` key each have one, an `f64` key none. Each program builds under
 // `--deny-panics`, as the guide's Maps and sets page says it does.
 if (SHARD === 1 && selects("map_seed", "panics")) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nish-map-seed-"))
+  // Under build/, not a temporary directory: `linkNative` keeps the `.ll` it
+  // links as a specimen the end of the run links again.
+  const dir = path.join(buildDir, "map-seed")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
   const lines = fs.readFileSync(path.join(root, "std", "collections.ts"), "utf8").split("\n")
   const probeAt = lines.findIndex((line) => line.startsWith("const probeTable = "))
   const callAt = lines.findIndex((line, at) => at > probeAt && line.includes("hashKey(key)"))
@@ -2221,6 +2225,7 @@ if (SHARD === 1 && selects("map_seed", "panics")) {
     { type: "f64", key: "toF64(1) / toF64(2)", seeded: false },
   ]
   const wrong = []
+  const seededExes = []
   for (const { type, key, seeded } of keys) {
     const src = path.join(dir, `${type}.ts`)
     const report = path.join(dir, `${type}.panics.json`)
@@ -2249,6 +2254,13 @@ if (SHARD === 1 && selects("map_seed", "panics")) {
     if (got.join("\n") !== want.join("\n")) {
       wrong.push(`Map<${type}, i32>: map-seed sites\n  want: ${want.join(", ") || "none"}\n  got:  ${got.join(", ") || "none"}`)
     }
+    if (seeded) {
+      const exe = path.join(dir, type)
+      const linked = linkNative(exe, path.join(dir, `${type}.ll`))
+      if (check(`map_seed: Map<${type}, i32> links`, linked.status === 0, String(linked.stderr))) {
+        seededExes.push({ type: `Map<${type}, i32>`, exe })
+      }
+    }
   }
   const docs = fs.readFileSync(path.join(root, "docs", "LANGUAGE.md"), "utf8")
   const entry = docs.slice(docs.indexOf("**`map-seed`**: "), docs.indexOf("- *What proves it away:*", docs.indexOf("**`map-seed`**: ")))
@@ -2261,7 +2273,41 @@ if (SHARD === 1 && selects("map_seed", "panics")) {
     wrong.length === 0,
     wrong.join("\n")
   )
-  fs.rmSync(dir, { recursive: true, force: true })
+
+  // The seed fails closed (#2594): with every `getrandom` refused, the
+  // constructor that fills the hash key exits before `main`, with status 1 and
+  // the panic message, so `main`'s line never reaches stdout. Run plain, the
+  // same binary prints 1 and exits 0, so a constructor that went on with an
+  // unfilled key, or a filter that stopped the program some other way, fails
+  // one of the two. The program's status and its own output decide, never a
+  // tool's words (docs/security/runtime.md, "Properties verified").
+  // A `Set` is seeded by the same constructor; its program joins the runs.
+  const setSrc = path.join(dir, "set.ts")
+  fs.writeFileSync(
+    setSrc,
+    'export const main = (): i32 => {\n  const s = new Set<string>()\n  s.add("a")\n  console.log(`${s.size}`)\n  return 0\n}\n'
+  )
+  const setBuilt = spawnNish([setSrc, "-o", path.join(dir, "set.ll")], { encoding: "utf8" })
+  const setLinked = setBuilt.status === 0 ? linkNative(path.join(dir, "set"), path.join(dir, "set.ll")) : setBuilt
+  if (check("map_seed: Set<string> links", setLinked.status === 0, String(setLinked.stderr))) {
+    seededExes.push({ type: "Set<string>", exe: path.join(dir, "set") })
+  }
+  const seedHelper = process.platform === "linux" && seededExes.length > 0 ? noGetrandomHelper(dir, "map_seed", []) : null
+  if (seedHelper !== null) {
+    for (const { type, exe } of seededExes) {
+      const plain = spawnSync(exe, [], { cwd: root, encoding: "utf8" })
+      const refused = spawnSync(seedHelper, [exe], { cwd: root, encoding: "utf8" })
+      check(
+        `map_seed: ${type} with getrandom refused exits 1 before main with "Map: the system's entropy source failed", and prints 1 with it allowed`,
+        plain.status === 0 &&
+          plain.stdout === "1\n" &&
+          refused.status === 1 &&
+          refused.stdout === "" &&
+          refused.stderr.includes("Map: the system's entropy source failed"),
+        `plain: ${shown(plain)}\nrefused: ${shown(refused)}`
+      )
+    }
+  }
 }
 
 // ---- The host builtins, against the clock, the kernel and Node (WP34 N3) ----------

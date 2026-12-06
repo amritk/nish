@@ -24,21 +24,15 @@ cells) and `framebuffer` (pixels, when the options ask for one). This program
 bounces a square across the screen until you press `q`.
 
 The first example builds with
-[`--allow-panics`](cli.md#asking-what-a-program-can-do): the `nish/term` code
-it reaches keeps panic sites no proof removes yet, and it negates a step read
-from a field, whose lower bound the checker does not read from a guard yet.
-`nish/term-probe`, `nish/term-rate` and `nish/term-io` keep none of their
-own: what is left is in `nish/term-pixels`, the panics a negative or too large
-size, a zero scale, a bad image id or a framebuffer whose `pixels` no longer
-holds `width × height` trips, the slice that turns its bytes into text and a
-check of the Sixel register array it sizes itself. `tryFramebuffer` and
-`tryResize` answer a bad size with an `Err` instead; the rest wait for
-`Framebuffer`'s fields to become private in a later release. The rest of its code bounds each position before it
+[`--allow-panics`](cli.md#asking-what-a-program-can-do): it negates a step
+read from a field, whose lower bound the checker does not read from a guard
+yet. The library code it reaches keeps no panic site of its own: `nish/term`,
+`nish/term-probe`, `nish/term-rate`, `nish/term-io` and `nish/term-pixels`
+build under the default. The rest of its code bounds each position before it
 moves or draws one, and the size example tests `size.length` before it reads
-a pair; the library calls build under the default once the standard library
-is made panic-free.
+a pair.
 
-<!-- allow-panics: negates and subtracts a step read from a field, whose lower bound no guard the checker reads proves yet; calls `std/term-pixels.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: negates and subtracts a step read from a field, whose lower bound no guard the checker reads proves yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { ACTION_PRESS, ATTR_NONE, COLOR_DEFAULT, EVENT_KEY, KEY_CHAR } from "nish/term";
@@ -139,7 +133,8 @@ For a loop of your own, `openTerminal(options)` answers the `Terminal` that
 `runTerminal` drives: `readEvents(waitMs, events)` waits for input and
 decodes it, `present()` sends the screen and framebuffer, `stats()` says how
 the link is doing, and `close()` puts the terminal back (a second `close` does
-nothing).
+nothing). It answers `Err` for a pipe, as `runTerminal` does, and for a
+framebuffer size past 2^31 - 1 pixels.
 
 Under `runTerminal` every reply the terminal sends is taken before `update`
 sees the input, including the answers to a query your program writes itself,
@@ -248,7 +243,7 @@ frame-rate measurements every second for five seconds. Run it in the terminal
 that draws wrong and put its output in the bug report:
 
 ```
-nish run --allow-panics examples/term-probe.ts
+nish run examples/term-probe.ts
 ```
 
 ## `nish:term`, underneath

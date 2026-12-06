@@ -24,7 +24,7 @@ import {
   TermEvent,
 } from "nish/term"
 import { StepInput } from "../../../std/input"
-import { Framebuffer, GRAPHICS_HALFBLOCK, GRAPHICS_KITTY } from "nish/term-pixels"
+import { Framebuffer, tryFramebuffer, GRAPHICS_HALFBLOCK, GRAPHICS_KITTY } from "nish/term-pixels"
 import { TermStats } from "nish/term-rate"
 import { BreakSettings } from "../../../src/break-menu"
 import {
@@ -263,15 +263,15 @@ const checkClock = (t: Suite): void => {
 /** A negative room leaves the frame as it was; a room of 0 sizes it to 0 × 0. */
 const checkSizing = (t: Suite): void => {
   const d = new BreakDirector(7, new BreakSettings(), HELP, true)
-  const fb = new Framebuffer(3, 2)
+  const fb = tryFramebuffer(3, 2).unwrapOr(new Framebuffer())
   sizeBreakFramebuffer(d, fb, -1, 360)
-  t.ok("a negative width keeps the frame", fb.width === 3 && fb.height === 2)
+  t.ok("a negative width keeps the frame", fb.pixelWidth() === 3 && fb.pixelHeight() === 2)
   sizeBreakFramebuffer(d, fb, 640, -1)
-  t.ok("a negative height keeps the frame", fb.width === 3 && fb.height === 2)
+  t.ok("a negative height keeps the frame", fb.pixelWidth() === 3 && fb.pixelHeight() === 2)
   sizeBreakFramebuffer(d, fb, 0, 360)
-  t.ok("no width sizes it to 0 x 0", fb.width === 0 && fb.height === 0)
+  t.ok("no width sizes it to 0 x 0", fb.pixelWidth() === 0 && fb.pixelHeight() === 0)
   sizeBreakFramebuffer(d, fb, 640, 360)
-  t.ok("and room again sizes it 16:9", fb.width === 640 && fb.height === 360)
+  t.ok("and room again sizes it 16:9", fb.pixelWidth() === 640 && fb.pixelHeight() === 360)
 }
 
 /** A host with no terminal: F4 and F6 do nothing, and Settings leaves their rows out. */
@@ -316,7 +316,7 @@ const checkNoTerminal = (t: Suite): void => {
 
 /** The hash of `d`'s frame drawn on graphics `backend` with frame-rate setting `fps`. */
 const statsHash = (d: BreakDirector, backend: i32, fps: i32): u32 => {
-  const fb = new Framebuffer(1, 1)
+  const fb = tryFramebuffer(1, 1).unwrapOr(new Framebuffer())
   const stats = new TermStats()
   stats.backend = backend
   d.settings.fps = fps
@@ -340,9 +340,9 @@ const mix = (h: u32, x: i32): u32 => (h ^ toU32(x)) * 16777619
 /** FNV-1a over the framebuffer's size and pixels. */
 const hashPixels = (fb: Framebuffer): u32 => {
   let h: u32 = 2166136261
-  h = mix(h, fb.width)
-  h = mix(h, fb.height)
-  for (const p of fb.pixels) {
+  h = mix(h, fb.pixelWidth())
+  h = mix(h, fb.pixelHeight())
+  for (const p of fb.pixelData()) {
     h = mix(h, p)
   }
   return h
@@ -353,7 +353,7 @@ const frame = (d: BreakDirector, fb: Framebuffer, stats: TermStats, name: string
   sizeBreakFramebuffer(d, fb, 640, 360)
   drawBreakDirector(d, fb, WHOLE, stats)
   const h: u32 = hashPixels(fb)
-  console.log(`${name}: scene ${d.scene}, ${fb.width}x${fb.height}, hash ${h}`)
+  console.log(`${name}: scene ${d.scene}, ${fb.pixelWidth()}x${fb.pixelHeight()}, hash ${h}`)
   return h
 }
 
@@ -364,13 +364,13 @@ export const main = (): number => {
   settings.resolution = 1
   const d = new BreakDirector(7, settings, HELP, true)
   const input = freshInput()
-  const fb = new Framebuffer(1, 1)
+  const fb = tryFramebuffer(1, 1).unwrapOr(new Framebuffer())
   const stats = new TermStats()
 
   t.eqI32("starts in the intro", d.scene, SCENE_INTRO)
   t.ok("the intro steps", idle(d, input, 40))
   const intro: u32 = frame(d, fb, stats, "intro")
-  t.ok("a frame is 16:9 at the chosen lines", fb.width === 480 && fb.height === 270)
+  t.ok("a frame is 16:9 at the chosen lines", fb.pixelWidth() === 480 && fb.pixelHeight() === 270)
 
   t.ok("a key skips the intro", step(d, input, [keyEvent(KEY_SPACE, 0, ACTION_PRESS)]))
   step(d, input, [keyEvent(KEY_SPACE, 0, ACTION_RELEASE)])
