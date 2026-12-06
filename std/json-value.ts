@@ -1139,21 +1139,30 @@ export class JsonDocument {
     if (v >= cap) {
       return JSON_VALUE_ERR_VALUES
     }
-    // `top` only grows, by one here, so each array is at least `v` long and
-    // `v` is never negative; the grow loops push once, and only for a value
-    // past the most the document has held. Each array holds `v` after them.
+    // `top` only grows, by one here, so each column is at least `v` long and
+    // `v` is never negative. A column shorter than that would leave the
+    // handle naming a slot nobody wrote, so it answers `JSON_VALUE_ERR_VALUES`
+    // instead of a made-up value; no input reaches that branch.
     const kinds: u8[] = this.kinds
-    if (v >= 0 && v < toI32(kinds.length)) {
+    if (
+      v < 0 ||
+      toI32(kinds.length) < v ||
+      toI32(this.first.length) < v ||
+      toI32(this.count.length) < v ||
+      toI32(this.room.length) < v ||
+      toI32(this.parent.length) < v
+    ) {
+      return JSON_VALUE_ERR_VALUES
+    }
+    if (v < toI32(kinds.length)) {
       kinds[v] = toU8(kind)
     } else {
-      while (toI32(kinds.length) <= v) {
-        kinds.push(toU8(kind))
-      }
+      kinds.push(toU8(kind))
     }
-    jsonValueGrow(this.first, v, first)
-    jsonValueGrow(this.count, v, count)
-    jsonValueGrow(this.room, v, 0)
-    jsonValueGrow(this.parent, v, -1)
+    jsonValuePut(this.first, v, first)
+    jsonValuePut(this.count, v, count)
+    jsonValuePut(this.room, v, 0)
+    jsonValuePut(this.parent, v, -1)
     this.top = v + 1
     return v
   }
@@ -2319,21 +2328,6 @@ const jsonValuePut = (a: i32[], i: i32, x: i32): void => {
     a[i] = x
   } else if (i === toI32(a.length)) {
     a.push(x)
-  }
-}
-
-/**
- * `a[i] = x`, pushing `x` until `a` holds `i` when it is shorter: no `i` is
- * left unwritten, so the caller's index names what it stored. A negative `i`
- * writes nothing; `newNode`, the one caller, never passes one.
- */
-const jsonValueGrow = (a: i32[], i: i32, x: i32): void => {
-  if (i >= 0 && i < toI32(a.length)) {
-    a[i] = x
-  } else {
-    while (toI32(a.length) <= i) {
-      a.push(x)
-    }
   }
 }
 
