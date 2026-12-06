@@ -14272,6 +14272,9 @@ const WASM_THREADS_DECLARED = [
 /** WP85 S4 step 2's release-note words: the squash subject carries them. */
 const FRAMEBUFFER_PRIVATE = "make Framebuffer's fields private and its sizes fallible"
 
+// The WP87 S3 subject: the slice sites left in std/release.ts are proven.
+const RELEASE_SLICES = "Prove the slice sites left in release"
+
 const DECLARED = [
   ...WASM_THREADS_DECLARED,
   ...S14_DECLARED,
@@ -29121,6 +29124,12 @@ const DECLARED = [
     file: "main.ll",
     changelog: FRAMEBUFFER_PRIVATE,
     why: "tryFramebuffer no longer builds an empty framebuffer and sizes it through a shared helper: it checks the size and builds the framebuffer itself, so the entry the program compiles differs from the seed's",
+  },
+  {
+    program: "tests/link/std_release_no_panics/main.ts",
+    file: "exit",
+    changelog: RELEASE_SLICES,
+    why: "release's six slice sites are proven by guards on the lengths, so a noPanic module can call releaseTagFromLocation and the cache helpers, where the seed refuses the call for its slice at std/release.ts",
   },
 ]
 
