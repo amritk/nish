@@ -6958,6 +6958,53 @@ if (dealtHere("performance")) {
     alloc.stderr
   )
 
+  // #2857: the collection patterns whose cost grows with the data. One function
+  // per rule, each warned once at its own place, and each message names the
+  // rewrite. `--json` carries each one's own code, and the flag silences them all.
+  const coll = compile("perf_collections_loop", "perf_collections.ll")
+  const collLines = summaries(coll.stderr)
+  const collRules = [
+    ["6:12", "`m.has(k)` and then `m.get(k)` hash the key and search the table twice: call `m.get(k)` once"],
+    ["11:38", "`filter(...).length` builds an array of the matches only to count them"],
+    ["13:42", "`map(...).filter(...)` builds a whole array only for `filter` to walk it once and drop it"],
+    ["18:11", "`seen` is a new `Set` on every pass of this loop and nothing keeps it past the pass"],
+    ["29:11", "`c` copies all of `xs` on every pass of this loop, and the pass changes neither of them"],
+    ["38:5", "`xs.sort` sorts all of `xs` again on every pass of this loop: sort it once after the loop"],
+    ["47:18", "this `get` key is a string built on every pass of the loop"],
+  ]
+  check(
+    "performance: has-then-get, filter().length, map().filter(), a Set per pass, a copy per pass, a sort per pass and a built string key each warn once, naming the rewrite",
+    coll.status === 0 &&
+      collLines.length === collRules.length &&
+      positions(collLines) === collRules.map(([at]) => at).join(",") &&
+      collRules.every(([, text], i) => collLines[i].includes(text)),
+    coll.stderr
+  )
+  const collJson = compile("perf_collections_loop", "perf_collections_json.ll", ["--json"])
+  const collCodes = collJson.stdout
+    .trim()
+    .split("\n")
+    .filter((line) => line.length > 0)
+    .map((line) => {
+      try {
+        return JSON.parse(line).code
+      } catch {
+        return null
+      }
+    })
+  check(
+    "performance: --json gives the seven collection warnings NL9022 to NL9028, in source order",
+    collJson.status === 0 &&
+      collCodes.join(",") === "NL9022,NL9023,NL9024,NL9025,NL9026,NL9027,NL9028",
+    collJson.stdout + collJson.stderr
+  )
+  const collOff = compile("perf_collections_loop", "perf_collections_off.ll", ["--no-warn-performance"])
+  check(
+    "performance: --no-warn-performance silences the collection warnings",
+    collOff.status === 0 && summaries(collOff.stderr).length === 0,
+    collOff.stderr
+  )
+
   // Memory that is allocated and then dropped. The function loses its arena
   // scope as well, so both the dropped value and everything else the body
   // allocated live until the program exits.
@@ -7485,6 +7532,15 @@ if (dealtHere("performance")) {
     // A class whose padding is all inside its interface prefix, with the
     // fields it adds already widest first: nothing the author may reorder.
     "perf_padding_suffix_quiet",
+    // #2857: a search over a Set, one `get` tested with `!== undefined`, a
+    // counting loop, a Set cleared per pass or kept past it, a copy the pass
+    // mutates, a sort after the loop, a sort of an array the loop assigns, a
+    // `has` and `get` with a write of the key's receiver, a call to another
+    // function or to a method that reaches the table through `this`, a `set`
+    // or a `get` first between them, a filtered array kept in a local,
+    // partial and pass-local copies, a key the same every pass and a packed
+    // numeric key.
+    "perf_collections_quiet",
   ]) {
     const quiet = compile(name, `${name}.ll`, caseArgs(name))
     check(
@@ -41113,6 +41169,37 @@ if (!only || "net_fd_limit".includes(only)) {
       "net_fd_limit: under a soft limit of 64, a program that has called tcpListen holds 200 more descriptors",
       r !== null && r.status === 0 && r.stdout === "held 200 descriptors past a soft limit of 64\n",
       r === null ? `does not compile and link\n${shown(c)}` : `signal ${r.signal}\n${shown(r)}`
+    )
+  }
+}
+
+// `openHttpServer` and `openPgCarrier` answer a failed `pollCreate` as an
+// `Err` where `new HttpServer` and `new PgCarrier` panic. The program spends every
+// descriptor of a limit of 64, soft and hard, on loops, then opens a server,
+// and is judged by its exit status and its own lines, never bash's.
+if (!only || "net_http_server_open".includes(only)) {
+  if (!HAS_CLANG || process.platform === "win32") {
+    skip("net_http_server_open: the limit is set by bash's ulimit, and this host has no clang or is Windows")
+  } else {
+    const dir = path.join(buildDir, "net_http_server_open")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const exe = path.join(dir, "open")
+    const c = spawnNish([path.join(linkDir, "net_http_server_open", "open.ts"), "--link", exe], {
+      cwd: root,
+      encoding: "utf8",
+    })
+    const r =
+      c.status === 0
+        ? spawnSync("bash", ["-c", 'ulimit -n 64 && exec "$0"', exe], { encoding: "utf8", timeout: 60000 })
+        : null
+    check(
+      "net_http_server_open: openHttpServer answers a limit out of range and a failed pollCreate as an Err, as openPgCarrier does a failed pollCreate, and opens once a descriptor is back",
+      r !== null &&
+        r.status === 0 &&
+        r.stdout ===
+          "limits: HttpServer: limits.requests 0 is outside 1 to 65536\nlimits: HttpServer: limits.jsonBytes 255 is outside 256 to 1073741824\nno descriptor: Err\ncarrier, no descriptor: Err\none given back: Ok\n",
+      r === null ? `does not compile and link\n${shown(c)}` : `status ${r.status} signal ${r.signal}\n${shown(r)}`
     )
   }
 }

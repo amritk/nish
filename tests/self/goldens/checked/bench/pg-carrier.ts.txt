@@ -44684,6 +44684,7 @@ const PG_CARRIER_TLS_KEY_BYTES: i32 = 32
 const PG_CARRIER_TLS_READ_BYTES: i32 = 16645
 const PG_CARRIER_ZERO: i32 = 0
 const PG_CARRIER_TLS_YES: i32 = 83
+const PG_CARRIER_NO_ROOTS: string = "nish/net/postgres-carrier: PG_TLS_VERIFY_FULL with no root certificate to read"
 struct PgCarrierLimits (class) size=16 align=4 exported
   field queries: i32 index=0 offset=0 initialized
   field executions: i32 index=1 offset=4 initialized
@@ -44834,45 +44835,48 @@ function PgCarrierBatch.constructor(this: PgCarrierBatch, batcher: PgBatcher): v
   pointer this: size=16 writesThrough=true captured=false
   pointer batcher: size=160 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-function PgCarrier.constructor(this: PgCarrier, limits: PgCarrierLimits, pool: PgPool, target: PgTarget, handler: HttpHandler): void -> @nish.PgCarrier.constructor [exported constructor]
+function PgCarrier.constructor(this: PgCarrier, limits: PgCarrierLimits, pool: PgPool, target: PgTarget, handler: HttpHandler, loop: i32, trust: TlsClientTrust | null): void -> @nish.PgCarrier.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: via nish_net_address
-  escaping: handler pool
-  calls: nish.HttpHandler.watch nish.PgCarrierExecution.constructor nish.PgCarrierQuery.constructor nish.PgCarrierSlot.constructor nish.PgPool.carryTls nish.PgPool.settings nish.pgCarrierTrust nish.pgSslRequest nish_alloc_struct nish_array_grow nish_net_address nish_panic nish_poll_create
+  sharedWrite: via nish.pgCarrierFault
+  escaping: handler loop pool trust
+  calls: nish.HttpHandler.watch nish.PgCarrierExecution.constructor nish.PgCarrierQuery.constructor nish.PgCarrierSlot.constructor nish.PgPool.carryTls nish.PgPool.settings nish.pgCarrierFault nish.pgCarrierTrust nish.pgSslRequest nish_alloc_struct nish_array_grow nish_net_address nish_panic nish_poll_create
   pointer this: size=248 writesThrough=true captured=false
-  pointer limits: size=16 writesThrough=false captured=false
-  pointer pool: size=96 writesThrough=true captured=true passedTo=nish.PgPool.settings#0 nish.PgPool.carryTls#0
-  pointer target: size=32 writesThrough=false captured=false
+  pointer limits: size=16 writesThrough=false captured=false passedTo=nish.pgCarrierFault#0
+  pointer pool: size=96 writesThrough=true captured=true passedTo=nish.pgCarrierFault#1 nish.PgPool.settings#0 nish.PgPool.carryTls#0
+  pointer target: size=32 writesThrough=false captured=false passedTo=nish.pgCarrierFault#2
   pointer handler: size=304 writesThrough=true captured=true passedTo=nish.HttpHandler.watch#0
+  pointer trust: size=8 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-  local +0:11 queries: i32 (const)
-  local +1:11 executions: i32 (const)
-  local +21:11 config: PgConfig (const)
-  callee +21:30 PgPool.settings -> @nish.PgPool.settings
-  callee +27:7 PgPool.carryTls -> @nish.PgPool.carryTls
-  callee +30:56 pgCarrierTrust -> @nish.pgCarrierTrust
-  local +40:11 size: i32 (const)
-  local +41:11 ready: i32[] (const)
-  local +42:11 sockets: PgCarrierSlot[] (const)
-  local +43:14 s: i32 (let)
-  callee +46:20 new PgCarrierSlot -> @nish.PgCarrierSlot.constructor
-  callee +50:23 pgSslRequest -> @nish.pgSslRequest
-  local +58:11 held: PgCarrierQuery[] (const)
-  local +59:11 qFree: PgCarrierQuery[] (const)
-  local +60:14 q: i32 (let)
-  callee +61:17 new PgCarrierQuery -> @nish.PgCarrierQuery.constructor
-  local +63:9 k: i32 (let)
-  local +72:11 runs: PgCarrierExecution[] (const)
-  local +73:11 eFree: PgCarrierExecution[] (const)
-  local +74:14 e: i32 (let)
-  local +77:13 id: i64 (const)
-  callee +78:17 new PgCarrierExecution -> @nish.PgCarrierExecution.constructor
-  local +90:11 tickets: u32 (const)
-  local +91:9 mapSize: u32 (let)
-  local +95:11 keys: i32[] (const)
-  local +96:11 values: i32[] (const)
-  local +97:14 i: u32 (let)
-  callee +109:5 HttpHandler.watch -> @nish.HttpHandler.watch
+  local +0:11 fault: string (const)
+  callee +0:27 pgCarrierFault -> @nish.pgCarrierFault
+  local +4:11 queries: i32 (const)
+  local +5:11 executions: i32 (const)
+  local +10:11 config: PgConfig (const)
+  callee +10:30 PgPool.settings -> @nish.PgPool.settings
+  callee +13:7 PgPool.carryTls -> @nish.PgPool.carryTls
+  callee +16:66 pgCarrierTrust -> @nish.pgCarrierTrust
+  local +26:11 size: i32 (const)
+  local +27:11 ready: i32[] (const)
+  local +28:11 sockets: PgCarrierSlot[] (const)
+  local +29:14 s: i32 (let)
+  callee +32:20 new PgCarrierSlot -> @nish.PgCarrierSlot.constructor
+  callee +36:23 pgSslRequest -> @nish.pgSslRequest
+  local +44:11 held: PgCarrierQuery[] (const)
+  local +45:11 qFree: PgCarrierQuery[] (const)
+  local +46:14 q: i32 (let)
+  callee +47:17 new PgCarrierQuery -> @nish.PgCarrierQuery.constructor
+  local +49:9 k: i32 (let)
+  local +58:11 runs: PgCarrierExecution[] (const)
+  local +59:11 eFree: PgCarrierExecution[] (const)
+  local +60:14 e: i32 (let)
+  local +63:13 id: i64 (const)
+  callee +64:17 new PgCarrierExecution -> @nish.PgCarrierExecution.constructor
+  local +76:11 tickets: u32 (const)
+  local +77:9 mapSize: u32 (let)
+  local +81:11 keys: i32[] (const)
+  local +82:11 values: i32[] (const)
+  local +83:14 i: u32 (let)
+  callee +95:5 HttpHandler.watch -> @nish.HttpHandler.watch
 function PgCarrier.attach(this: PgCarrier, batcher: PgBatcher): i32 -> @nish.PgCarrier.attach [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -45484,15 +45488,49 @@ function PgCarrier.mapRemove(this: PgCarrier, key: i32): void -> @nish.PgCarrier
   local -3:13 home: i32 (const)
   local -2:13 stays: boolean (const)
 function pgCarrierTrust(path: string): TlsClientTrust -> @nish.pgCarrierTrust
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
+  sharedWrite: via nish.pgCarrierTryTrust
+  escaping: path
+  calls: nish.pgCarrierTryTrust nish_panic
+  stackSites=0 stackLocals=0
+  local +0:9 trust: TlsClientTrust | null (const)
+  callee +0:40 pgCarrierTryTrust -> @nish.pgCarrierTryTrust
+function pgCarrierTryTrust(path: string): TlsClientTrust | null -> @nish.pgCarrierTryTrust
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.pkiLoadRoots
   escaping: path
-  calls: nish.pkiLoadRoots nish.pkiLoadSystemRoots nish.tlsClientTrust nish_panic
+  calls: nish.pkiLoadRoots nish.pkiLoadSystemRoots nish.tlsClientTrust
   stackSites=2 stackLocals=0
   local +0:9 roots: PkiRoots (const)
   callee +0:45 pkiLoadRoots -> @nish.pkiLoadRoots
   callee +0:74 pkiLoadSystemRoots -> @nish.pkiLoadSystemRoots
   callee +4:10 tlsClientTrust -> @nish.tlsClientTrust
+function pgCarrierFault(limits: PgCarrierLimits, pool: PgPool, target: PgTarget): string -> @nish.pgCarrierFault
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish_net_address
+  calls: nish.PgPool.settings nish_net_address
+  pointer limits: size=16 writesThrough=false captured=false
+  pointer pool: size=96 writesThrough=false captured=false passedTo=nish.PgPool.settings#0
+  pointer target: size=32 writesThrough=false captured=false
+  stackSites=1 stackLocals=0
+  callee +0:7 PgPool.settings -> @nish.PgPool.settings
+function openPgCarrier(limits: PgCarrierLimits, pool: PgPool, target: PgTarget, handler: HttpHandler): Result<PgCarrier, string> -> @nish.openPgCarrier [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: via nish.pgCarrierFault
+  calls: nish.PgCarrier.constructor nish.PgPool.settings nish.pgCarrierFault nish.pgCarrierTryTrust nish_alloc_struct nish_poll_create nish_str_concat nish_str_from_i32
+  pointer limits: size=16 writesThrough=false captured=false passedTo=nish.pgCarrierFault#0 nish.PgCarrier.constructor#1
+  pointer pool: size=96 writesThrough=true captured=true passedTo=nish.pgCarrierFault#1 nish.PgPool.settings#0 nish.PgCarrier.constructor#2
+  pointer target: size=32 writesThrough=false captured=false passedTo=nish.pgCarrierFault#2 nish.PgCarrier.constructor#3
+  pointer handler: size=304 writesThrough=true captured=true passedTo=nish.PgCarrier.constructor#4
+  stackSites=0 stackLocals=0
+  local +0:9 fault: string (const)
+  callee +0:25 pgCarrierFault -> @nish.pgCarrierFault
+  local +4:9 config: PgConfig (const)
+  callee +4:28 PgPool.settings -> @nish.PgPool.settings
+  local +5:7 trust: TlsClientTrust | null (let)
+  callee +7:13 pgCarrierTryTrust -> @nish.pgCarrierTryTrust
+  local +12:9 loop: i32 (const)
+  callee +16:13 new PgCarrier -> @nish.PgCarrier.constructor
 function pgCarrierTlsStart(name: string): TlsRecordClient | null -> @nish.pgCarrierTlsStart
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_random_fill

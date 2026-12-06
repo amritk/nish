@@ -868,8 +868,9 @@ export const main = (): i32 => {
 
 Pinning is for a machine the server has to itself: each worker owns a core,
 so `workers` should be at most `availableParallelism()`, and on Linux **more pinned
-workers than CPUs is refused**, an `Err` from `tryPreforkWith` and a panic
-from `preforkWith`, rather than doubling two workers up on one core. That count is `availableParallelism()`, which a
+workers than CPUs is refused**: `preforkWith` says so on stderr and answers
+`PREFORK_SPAWN_FAILED` before it starts any worker, rather than doubling two
+workers up on one core. That count is `availableParallelism()`, which a
 container's CPU quota or `NISH_NUM_THREADS` lowers.
 
 A CPU outside the ones the program may run on (`taskset`, a container's cpuset)
@@ -938,7 +939,8 @@ Two more things change in a group. A worker that receives a packet for a
 connection ID that another worker issued drops it instead of answering with a
 stateless reset, since that reset would end the other worker's live
 connection. And the group holds at most 255 workers, as the steering reads one
-byte: more stops the program with a panic.
+byte: with more, the supervisor says so on stderr and answers
+`PREFORK_SPAWN_FAILED` before it starts any worker.
 
 Steering needs Linux. Where the kernel refuses it (off Linux, or under a
 seccomp profile that forbids the program), the supervisor says so on stderr,
@@ -1111,11 +1113,15 @@ holding an end to a peer that is gone. With only supervisor channels, a
 worker restarts on its own with a new pair. With `restart` off nothing is
 signalled: a worker sees its peer's exit as a hang-up on its end.
 
-A `serviceWorker` below `-1` or not below the worker count, more than 64
-workers with a service worker (the most descriptors one child is handed: 63
-with `listenPort`, 62 with `listenUdp` too), `listenUdp` with a negative
-`listenPort`, a `channelKind` that is neither kind, or seqpacket channels off
-Linux stop the program with a panic.
+A `serviceWorker` below `-1`, `listenUdp` with a negative `listenPort`, a
+`channelKind` that is neither kind, or seqpacket channels off Linux stop the
+program with a panic (`tryPreforkSupervise` answers them as an `Err`). A
+worker count the supervisor cannot run with, which `NISH_WORKERS` or the
+machine's cores can set, is said on stderr and answered as
+`PREFORK_SPAWN_FAILED` before any worker starts: a `serviceWorker` not below
+the count, or more than 64 workers with a service worker (the most
+descriptors one child is handed: 63 with `listenPort`, 62 with `listenUdp`
+too).
 
 ## Serving a file
 

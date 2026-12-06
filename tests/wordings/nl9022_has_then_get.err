@@ -1,0 +1,1 @@
+`m.has(k)` and then `m.get(k)` hash the key and search the table twice: call `m.get(k)` once, bind it to a `const` and test that with `!== undefined`, which narrows it to the value

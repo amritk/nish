@@ -1,0 +1,1 @@
+`map(...).filter(...)` builds a whole array only for `filter` to walk it once and drop it: do both steps in one `for...of` loop that pushes each result

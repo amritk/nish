@@ -259,8 +259,10 @@ records. That is a misuse the type cannot see across processes. They never
 read or write outside the region, though, because every access is a checked
 `SharedRegion` access. A length a peer wrote that cannot be a record (below
 0, past the capacity, past what was published, or a skip marker with no
-record after it) panics with "the ring is corrupt", naming the length and
-the position (SHM-1 and SHM-7 in the security record).
+record after it) is answered as `RING_CORRUPT` by `tryPop` and `popWait`,
+which leave it where it is; `popBatch` takes none of it and `peek` lends
+nothing (SHM-1 and SHM-7 in the security record). Until the std-panics sweep
+it was a panic, "the ring is corrupt", naming the length and the position.
 An `MpscRing` producer that dies between claiming a slot and publishing it
 stalls the consumer at that slot for good: the slot's turn never comes. The
 supervisor that restarts a producer must make a fresh ring. A lock-free queue

@@ -1,0 +1,1 @@
+`filter(...).length` builds an array of the matches only to count them: count them with an `i32` in a `for...of` loop, which allocates nothing

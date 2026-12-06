@@ -149,7 +149,6 @@
  * the same under `--number-mode f64`, and it runs under the Node prelude, where
  * `tests/run.js` holds every method to the native answers.
  */
-import { uncheckedSet } from "nish:unsafe"
 import { JSON_WRITE_FULL, JSON_WRITE_OK, JSON_WRITER_MAX_DEPTH, JsonWriter } from "nish/json"
 import {
   JSON_TOK_ARRAY_BEGIN,
@@ -1140,15 +1139,43 @@ export class JsonDocument {
     if (v >= cap) {
       return JSON_VALUE_ERR_VALUES
     }
-    if (v >= 0 && v < toI32(this.kinds.length)) {
-      this.kinds[v] = toU8(kind)
+    // `top` only grows, by one here, so every column is `v` long when a
+    // value is added and longer when a cleared document reuses its slots. A
+    // column of any other length would leave the handle naming a slot nobody
+    // wrote, so it answers `JSON_VALUE_ERR_VALUES` instead of a made-up value.
+    const kinds: u8[] = this.kinds
+    const firsts: i32[] = this.first
+    const counts: i32[] = this.count
+    const rooms: i32[] = this.room
+    const parents: i32[] = this.parent
+    if (
+      v === toI32(kinds.length) &&
+      v === toI32(firsts.length) &&
+      v === toI32(counts.length) &&
+      v === toI32(rooms.length) &&
+      v === toI32(parents.length)
+    ) {
+      kinds.push(toU8(kind))
+      firsts.push(first)
+      counts.push(count)
+      rooms.push(0)
+      parents.push(-1)
+    } else if (
+      v >= 0 &&
+      v < toI32(kinds.length) &&
+      v < toI32(firsts.length) &&
+      v < toI32(counts.length) &&
+      v < toI32(rooms.length) &&
+      v < toI32(parents.length)
+    ) {
+      kinds[v] = toU8(kind)
+      firsts[v] = first
+      counts[v] = count
+      rooms[v] = 0
+      parents[v] = -1
     } else {
-      this.kinds.push(toU8(kind))
+      return JSON_VALUE_ERR_VALUES
     }
-    jsonValuePut(this.first, v, first)
-    jsonValuePut(this.count, v, count)
-    jsonValuePut(this.room, v, 0)
-    jsonValuePut(this.parent, v, -1)
     this.top = v + 1
     return v
   }
@@ -2050,7 +2077,7 @@ export class JsonDocument {
         return -1
       }
       // `k` runs `at` to `end` as `j` runs `from` to `to`: in `buf`.
-      uncheckedSet(buf, k, toU8(code))
+      buf[k] = toU8(code)
       k += 1
     }
     this.byteTop = end
@@ -2090,7 +2117,7 @@ export class JsonDocument {
     let k: i32 = at
     for (let j: i32 = from; j < to && k < end; j += 1) {
       // `k` runs `at` to `end` as `j` runs `from` to `to`: in `buf`.
-      uncheckedSet(buf, k, toU8(text.charCodeAt(j)))
+      buf[k] = toU8(text.charCodeAt(j))
       k += 1
     }
     this.byteTop = end

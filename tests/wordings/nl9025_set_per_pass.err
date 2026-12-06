@@ -1,0 +1,1 @@
+`seen` is a new `Set` on every pass of this loop and nothing keeps it past the pass, so each pass allocates a table and grows it again from empty: create it once above the loop and call `seen.clear()` at the start of each pass, which keeps the slots it grew

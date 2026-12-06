@@ -5,10 +5,10 @@
     "kept lists the functions whose explicit panic(...) stays, a contract violation where a Result would hand every caller a made-up value (docs/LANGUAGE.md, \"Panics the standard library keeps\"). explicit counts the panic sites of kept functions and the ones still to fix.",
     "residual lists, by module and function, the sites of other kinds that stay, each with its count by kind, its reason and the docs/security record that gives it; in a module with an entry the counted sites must equal the entries, function by function and kind by kind (WP83 S5)."
   ],
-  "total": 352,
+  "total": 340,
   "explicit": {
     "kept": 195,
-    "toFix": 6
+    "toFix": 0
   },
   "modules": {
     "std/bytes.ts": {
@@ -79,7 +79,7 @@
       "slice": 4
     },
     "std/net/postgres-carrier.ts": {
-      "panic": 12
+      "panic": 9
     },
     "std/net/postgres.ts": {
       "array-length": 23,
@@ -118,11 +118,8 @@
     "std/random.ts": {
       "panic": 1
     },
-    "std/release.ts": {
-      "slice": 6
-    },
     "std/sync/ring.ts": {
-      "panic": 16
+      "panic": 13
     },
     "std/temporal.ts": {
       "divide": 1,
@@ -199,6 +196,11 @@
       "module": "std/net/buffer-pool.ts",
       "function": "bufferPoolCheckGive",
       "reason": "give-back must be a pool-sized buffer, used within 0 to size, with one lent; the borrower's own mistakes"
+    },
+    {
+      "module": "std/net/buffer-pool.ts",
+      "function": "BufferPool.take",
+      "reason": "the ceiling covers every slot holding a buffer at once, so reaching it means a borrower never gave one back, as documented; tryTake answers null for a borrower that can refuse its work"
     },
     {
       "module": "std/net/dns-config.ts",
@@ -382,18 +384,13 @@
     },
     {
       "module": "std/net/http-server.ts",
-      "function": "httpServerLimit",
-      "reason": "limits.<name> must lie within the documented low..high; limits are a static caller configuration"
-    },
-    {
-      "module": "std/net/http-server.ts",
       "function": "HttpServer.consume",
       "reason": "the request must be the program's and n within its bodyLength; a caller sequencing contract and a window the caller owns"
     },
     {
       "module": "std/net/http-server.ts",
       "function": "HttpServer.constructor",
-      "reason": "pollCreate fails only when the process has no descriptor or memory left, and a constructor has no Result to answer it with"
+      "reason": "a limit out of range or a failed pollCreate, which the constructor's doc states it panics on; openHttpServer answers both as an Err"
     },
     {
       "module": "std/net/http-server.ts",
@@ -493,7 +490,7 @@
     {
       "module": "std/net/postgres-carrier.ts",
       "function": "PgCarrier.constructor",
-      "reason": "caps and watch id within their documented ranges, a numeric TCP address, no TLS on a Unix socket, and a poll set that opens; static configuration the program sets"
+      "reason": "a cap or watch id out of range, a target that failed or a host name, TLS on a Unix socket, missing roots under PG_TLS_VERIFY_FULL, or a failed pollCreate, which the constructor's doc states it panics on; openPgCarrier answers each as an Err"
     },
     {
       "module": "std/net/postgres-carrier.ts",
@@ -518,7 +515,7 @@
     {
       "module": "std/net/postgres-carrier.ts",
       "function": "pgCarrierTrust",
-      "reason": "PG_TLS_VERIFY_FULL needs a readable root certificate; static TLS configuration the program sets"
+      "reason": "PG_TLS_VERIFY_FULL with no readable root certificate, reached only from the constructor, which states it panics on it; openPgCarrier answers it as an Err through pgCarrierTryTrust"
     },
     {
       "module": "std/net/postgres.ts",
@@ -649,6 +646,21 @@
       "module": "std/net/postgres.ts",
       "function": "PgPool.constructor",
       "reason": "Pool size, queue size and maxInFlight are documented fixed ranges chosen statically by the caller"
+    },
+    {
+      "module": "std/net/postgres.ts",
+      "function": "PgConnection.paramInt4Array",
+      "reason": "an element outside int4 is the caller's own parameter, a contract the doc states, never a server byte"
+    },
+    {
+      "module": "std/net/postgres.ts",
+      "function": "PgConnection.binaryArrayInt",
+      "reason": "an element outside int4 is the caller's own parameter, a contract the doc states, never a server byte"
+    },
+    {
+      "module": "std/net/prefork.ts",
+      "function": "preforkSupervise<u8[], preforkDiscard>",
+      "reason": "a PreforkConfig the supervisor cannot run with, which preforkSupervise's doc states it panics on; tryPreforkSupervise answers it as an Err, and a worker count NISH_WORKERS or the cores set answers PREFORK_SPAWN_FAILED"
     },
     {
       "module": "std/net/qpack.ts",
@@ -879,7 +891,7 @@
       "The same rules as modules: more fails and names the sites, a module not listed fails on its first site, fewer fails until node tests/run.js std-panics --update-std-panics rewrites it, and total is the count.",
       "unmeasured lists the modules no program can import and link, each with its reason; a listed module that builds, or an unlisted one that does not, fails."
     ],
-    "total": 320,
+    "total": 308,
     "modules": {
       "std/cli-flags.ts": {
         "panic": 9
@@ -940,7 +952,7 @@
         "slice": 4
       },
       "std/net/postgres-carrier.ts": {
-        "panic": 12
+        "panic": 9
       },
       "std/net/postgres.ts": {
         "array-length": 23,
@@ -969,11 +981,8 @@
       "std/random.ts": {
         "panic": 1
       },
-      "std/release.ts": {
-        "slice": 6
-      },
       "std/sync/ring.ts": {
-        "panic": 16
+        "panic": 13
       },
       "std/temporal.ts": {
         "divide": 1,

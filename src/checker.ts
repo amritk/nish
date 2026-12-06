@@ -47,7 +47,9 @@ import {
   collectTypeParamNames,
   declareMethodTypeParameters,
   instantiateStruct,
+  isCollectionStruct,
   isGenericStruct,
+  isMapOwner,
   isTemplateFunction,
   refuseNestedFunctionTypes,
   parameterOrigin,
@@ -123,6 +125,7 @@ import {
   RESULT_CONTEXT_VOID_LOCAL,
   FLOAT_REM_LOCAL,
   MATH_SPECIFIER,
+  rewrittenArrayMethod,
   routedBuiltinLocal,
   SORT_LOCAL,
   SORT_SPECIFIER,
@@ -144,7 +147,7 @@ import {
   StructRegistry,
   StructTemplateInfo,
 } from "./program"
-import { BoundsWalk, Offset, analyzeBounds, offsetIndex } from "./bounds"
+import { BoundsWalk, Offset, analyzeBounds, isBuiltinConversion, offsetIndex } from "./bounds"
 import { isAssignmentOperator, isOptionalChain, unwrapParens } from "./emit-util"
 import { checkResultLocalsHandled } from "./result"
 import { isResultConstructorCall } from "./emit-result"
@@ -3017,6 +3020,8 @@ const walkPerformance = (walk: PerfWalk, node: Node): void => {
       walk.declaredAllocates.push(perfAllocatesVisibly(walk.ctx, node.children[2], walk.loops.length > 0))
     }
     checkLoopAllocation(walk, node)
+    checkLoopCollection(walk, node)
+    checkLoopCopy(walk, node)
   } else if (node.kind === NodeKind.Binary) {
     if (node.text === "=") {
       checkStringAccumulation(walk, node)
@@ -3032,6 +3037,13 @@ const walkPerformance = (walk: PerfWalk, node: Node): void => {
     checkWideningConversion(walk, node)
     checkUnfoldedClamp(walk, node)
     checkNotInlinable(walk, node)
+    checkArrayChain(walk, node)
+    checkLoopSort(walk, node)
+    checkBuiltKey(walk, node)
+  } else if (node.kind === NodeKind.Member) {
+    checkCountByFilter(walk, node)
+  } else if (node.kind === NodeKind.If) {
+    checkHasThenGet(walk, node)
   }
   if (isUnprovenIndex(walk, node)) {
     checkSurvivingBoundsCheck(walk, node)
@@ -3129,6 +3141,623 @@ const checkLoopAllocation = (walk: PerfWalk, decl: Node): void => {
       "past the iteration, so the arena grows once per pass: hoist the allocation above the loop and reuse it, " +
       "or open the loop body with `using a = arena()`"
   )
+}
+
+// ---- Library calls that repeat their work (diagnostics S2) ------------------------
+//
+// Each rule here finds a library call whose whole cost is paid again on every
+// pass of a loop, or two calls that do one lookup twice, and names the rewrite
+// that pays it once. A rule fires only where that rewrite keeps the program's
+// meaning as written: the array or table is a local the innermost loop did not
+// declare, so every pass sees the same one; a copy or a table the loop builds
+// never leaves the pass; nothing between a `has` and its `get` writes the
+// table or the key. Three patterns of the same family are not here, because
+// the language refuses them before this walk runs: an array's `includes`,
+// `shift`, `unshift` and `splice`, and a spread copy (`[...xs]`).
+
+/**
+ * The method `call` names, or `""` when it is not `x.name(...)` or sits in a
+ * `?.` chain. By the time this walk runs, the checker has rewritten an array's
+ * `map`, `filter`, `slice` and `sort` into a call of their template with the
+ * receiver as the first argument (`src/arrays.ts`), so the template's local
+ * name says which method was written.
+ */
+const perfMethodOf = (call: Node): string => {
+  const callee = unwrapPerfParens(call.children[0])
+  if (isOptionalChain(call)) {
+    return ""
+  }
+  if (callee.kind === NodeKind.Ident) {
+    return call.children[1].children.length > 0 ? rewrittenArrayMethod(callee.text) : ""
+  }
+  return callee.kind === NodeKind.Member ? callee.text : ""
+}
+
+/** The receiver of `x.name(...)`, through parentheses; only for a call `perfMethodOf` named. */
+const perfReceiverOf = (call: Node): Node => {
+  const callee = unwrapPerfParens(call.children[0])
+  return unwrapPerfParens(callee.kind === NodeKind.Ident ? call.children[1].children[0] : callee.children[0])
+}
+
+/** The arguments of `x.name(...)` as written, without a rewritten call's receiver. */
+const perfArgumentsOf = (call: Node): Node[] => {
+  const args = call.children[1].children
+  if (unwrapPerfParens(call.children[0]).kind !== NodeKind.Ident) {
+    return args
+  }
+  const rest: Node[] = []
+  for (let i = 1; i < args.length; i++) {
+    rest.push(args[i])
+  }
+  return rest
+}
+
+/** Whether `call` is `xs.name(...)` on an array. */
+const isArrayMethodCall = (ctx: CheckContext, call: Node, name: string): boolean => {
+  if (call.kind !== NodeKind.Call || perfMethodOf(call) !== name) {
+    return false
+  }
+  const type = ctx.program.nodeTypes[perfReceiverOf(call).id]
+  return type >= 0 && ctx.table.isArray(type)
+}
+
+/**
+ * The local `call`'s array receiver names when `call` is `xs.name(...)` inside
+ * a loop and that loop's own pass did not declare `xs`, so every pass works on
+ * the same array; `null` for anything else.
+ */
+const outerArrayLocal = (walk: PerfWalk, call: Node, name: string): Local | null => {
+  if (walk.loops.length === 0 || !isArrayMethodCall(walk.ctx, call, name)) {
+    return null
+  }
+  const receiver = perfReceiverOf(call)
+  if (receiver.kind !== NodeKind.Ident) {
+    return null
+  }
+  const local = walk.ctx.program.nodeLocals[receiver.id]
+  if (local === null || walk.depthOf(local) >= walk.loops.length) {
+    return null
+  }
+  return local
+}
+
+/** The global `Map` or `Set` a method call is made on, or `null`: the test `src/fusion.ts` makes. */
+const perfCollectionOwner = (ctx: CheckContext, call: Node): StructInfo | null => {
+  if (perfMethodOf(call) === "" || ctx.program.isCollections()) {
+    return null
+  }
+  const sig: FunctionSig | null = ctx.program.nodeCallees[call.id]
+  if (sig === null) {
+    return null
+  }
+  const owner = sig.owner
+  if (owner === null || !isCollectionStruct(owner) || call.children[1].children.length === 0) {
+    return null
+  }
+  return owner
+}
+
+/**
+ * `xs.sort(...)` in a loop: the same array sorted again every pass. A loop
+ * that assigns `xs` (`row = parse(line); row.sort()`) sorts a new array each
+ * pass, which is not this pattern.
+ */
+const checkLoopSort = (walk: PerfWalk, call: Node): void => {
+  const local = outerArrayLocal(walk, call, "sort")
+  if (local === null || assignedIn(walk.ctx, walk.loops[walk.loops.length - 1], local)) {
+    return
+  }
+  const name = walk.ctx.program.localText(local)
+  walk.ctx.performance(
+    call,
+    `\`${name}.sort\` sorts all of \`${name}\` again on every pass of this loop: sort it once after the loop, ` +
+      "or keep it in order as it grows by inserting each element where a binary search puts it"
+  )
+}
+
+/** `xs.map(f).filter(g)` and the other chains of the two: an array built only to be walked once. */
+const checkArrayChain = (walk: PerfWalk, call: Node): void => {
+  const ctx = walk.ctx
+  const outer = perfMethodOf(call)
+  if (outer !== "map" && outer !== "filter") {
+    return
+  }
+  const inner = perfReceiverOf(call)
+  if (!isArrayMethodCall(ctx, inner, "map") && !isArrayMethodCall(ctx, inner, "filter")) {
+    return
+  }
+  ctx.performance(
+    call,
+    `\`${perfMethodOf(inner)}(...).${outer}(...)\` builds a whole array only for \`${outer}\` to walk it once ` +
+      "and drop it: do both steps in one `for...of` loop that pushes each result"
+  )
+}
+
+/** `xs.filter(f).length`: an array of the matches built only to be counted. */
+const checkCountByFilter = (walk: PerfWalk, member: Node): void => {
+  if (
+    member.text !== "length" ||
+    !isArrayMethodCall(walk.ctx, unwrapPerfParens(member.children[0]), "filter")
+  ) {
+    return
+  }
+  walk.ctx.performance(
+    member,
+    "`filter(...).length` builds an array of the matches only to count them: count them with an `i32` " +
+      "in a `for...of` loop, which allocates nothing"
+  )
+}
+
+/**
+ * `m.get(a + "," + b)` in a loop: a key string allocated, hashed and compared
+ * per lookup. A key built only from literals and locals the loop neither
+ * declares nor assigns is the same string every pass, and hoisting it is the
+ * rewrite, not a packed key, so it is not reported.
+ */
+const checkBuiltKey = (walk: PerfWalk, call: Node): void => {
+  if (walk.loops.length === 0) {
+    return
+  }
+  const ctx = walk.ctx
+  const method = perfMethodOf(call)
+  if (method !== "get" && method !== "has" && method !== "set" && method !== "add" && method !== "delete") {
+    return
+  }
+  if (perfCollectionOwner(ctx, call) === null) {
+    return
+  }
+  const key = unwrapPerfParens(call.children[1].children[0])
+  if (!isBuiltString(ctx, key) || loopInvariantKey(walk, key)) {
+    return
+  }
+  ctx.performance(
+    key,
+    `this \`${method}\` key is a string built on every pass of the loop, so each lookup allocates it and then ` +
+      "hashes and compares every character: key the table by one number packed from the parts, " +
+      "or nest a `Map` per part"
+  )
+}
+
+/**
+ * Whether `expr` is the same value on every pass of the innermost loop: only
+ * literals, `+` and template holes over locals declared outside the loop that
+ * the loop never assigns. A call, a field or an element read may change.
+ */
+const loopInvariantKey = (walk: PerfWalk, expr: Node): boolean => {
+  const e = unwrapPerfParens(expr)
+  if (e.kind === NodeKind.String || e.kind === NodeKind.Number || e.kind === NodeKind.TemplateText) {
+    return true
+  }
+  if (e.kind === NodeKind.Ident) {
+    const local = sourceLocal(walk.ctx.program.nodeLocals[e.id])
+    return (
+      local !== null &&
+      walk.depthOf(local) < walk.loops.length &&
+      !assignedIn(walk.ctx, walk.loops[walk.loops.length - 1], local)
+    )
+  }
+  if ((e.kind === NodeKind.Binary && e.text === "+") || e.kind === NodeKind.Template) {
+    for (const child of e.children) {
+      if (!loopInvariantKey(walk, child)) {
+        return false
+      }
+    }
+    return true
+  }
+  return false
+}
+
+/** Whether anything inside `root` assigns `local`, or steps it with `++` or `--`. */
+const assignedIn = (ctx: CheckContext, root: Node, local: Local): boolean => {
+  const written =
+    (root.kind === NodeKind.Binary && isAssignmentOperator(root.text)) ||
+    (root.kind === NodeKind.Unary && (root.text === "++" || root.text === "--"))
+  if (written) {
+    const target = unwrapPerfParens(root.children[0])
+    const bound: Local | null =
+      target.kind === NodeKind.Ident ? sourceLocal(ctx.program.nodeLocals[target.id]) : null
+    if (bound !== null && bound === local) {
+      return true
+    }
+  }
+  for (const child of root.children) {
+    if (assignedIn(ctx, child, local)) {
+      return true
+    }
+  }
+  return false
+}
+
+/** A string `+` or a template literal with a hole: an expression that builds a new string. */
+const isBuiltString = (ctx: CheckContext, expr: Node): boolean => {
+  if (expr.kind === NodeKind.Binary) {
+    return expr.text === "+" && ctx.program.nodeTypes[expr.id] === T_STRING
+  }
+  if (expr.kind !== NodeKind.Template) {
+    return false
+  }
+  for (const part of expr.children) {
+    if (part.kind !== NodeKind.TemplateText) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * `if (m.has(k)) { ... m.get(k) ... }`: two probes of the table for one key.
+ * `src/fusion.ts` folds a `has` into the `set` that follows it, and a `get`
+ * into the `set` it is an argument of, but never a `has` into a `get`. A
+ * `!m.has(k)` guard is followed into its `else` branch, the one where the key
+ * is present.
+ */
+const checkHasThenGet = (walk: PerfWalk, stmt: Node): void => {
+  const ctx = walk.ctx
+  const condition = unwrapPerfParens(stmt.children[0])
+  const guards: Node[] = []
+  let branch = stmt.children[1]
+  if (condition.kind === NodeKind.Unary && condition.text === "!") {
+    if (stmt.children.length < 3) {
+      return
+    }
+    guards.push(unwrapPerfParens(condition.children[0]))
+    branch = stmt.children[2]
+  } else {
+    collectConjuncts(condition, guards)
+  }
+  // One list for every guard: a guard that finds nothing leaves it empty, and
+  // the first that finds a `get` reports and returns.
+  const found: Node[] = []
+  for (let i = 0; i < guards.length; i++) {
+    if (reportGuardGet(ctx, guards, i, branch, found)) {
+      return
+    }
+  }
+}
+
+/**
+ * Whether `guards[i]` is a `has` on a `Map` whose key a later guard or
+ * `branch` reads again with `get`, reporting it when it is. A function of its
+ * own so that what one guard allocates is released before the next.
+ */
+const reportGuardGet = (ctx: CheckContext, guards: Node[], i: i32, branch: Node, found: Node[]): boolean => {
+  const has = guards[i]
+  if (has.kind !== NodeKind.Call || perfMethodOf(has) !== "has") {
+    return false
+  }
+  const owner = perfCollectionOwner(ctx, has)
+  if (owner === null || !isMapOwner(owner)) {
+    return false
+  }
+  const table = perfReceiverOf(has)
+  const key = unwrapPerfParens(has.children[1].children[0])
+  if (!isPerfPlace(ctx, table) || !isPerfPlace(ctx, key)) {
+    return false
+  }
+  // Only what runs after the `has` can repeat its lookup: the operands to its
+  // right, then the branch.
+  let open = true
+  for (let j = i + 1; j < guards.length && open; j++) {
+    open = scanForGet(ctx, guards[j], table, key, found)
+  }
+  if (open) {
+    scanForGet(ctx, branch, table, key, found)
+  }
+  if (found.length === 0) {
+    return false
+  }
+  const tableText = perfPlaceText(ctx, table)
+  const keyText = perfPlaceText(ctx, key)
+  const get = `${tableText}.get(${keyText})`
+  ctx.performance(
+    found[0],
+    `\`${tableText}.has(${keyText})\` and then \`${get}\` hash the key and search the table twice: ` +
+      `call \`${get}\` once, bind it to a \`const\` and test that with \`!== undefined\`, ` +
+      "which narrows it to the value"
+  )
+  return true
+}
+
+/** The operands of an `&&` chain, left to right, through parentheses. */
+const collectConjuncts = (expr: Node, out: Node[]): void => {
+  const e = unwrapPerfParens(expr)
+  if (e.kind === NodeKind.Binary && e.text === "&&") {
+    collectConjuncts(e.children[0], out)
+    collectConjuncts(e.children[1], out)
+    return
+  }
+  out.push(e)
+}
+
+/**
+ * Walk `node` in evaluation order for a `get` of `key` on `table` and push the
+ * first one to `found`. Answers false once the search is over: a `get` was
+ * found, or the table or the key may have changed. Any call but a `has` or
+ * `get` on a `Map` or `Set`, or a numeric conversion, may change either (a
+ * `set` on the table, so a `get` inside the `set` it fuses with is never
+ * reached; `this.touch(k)`; `bump(m, k)`, handed the table), and so may a
+ * `new`, or a write of either place or of a place either is read through
+ * (`node = node.next` for the key `node.key`). An arrow is a function of its
+ * own and is not looked into.
+ */
+const scanForGet = (ctx: CheckContext, node: Node, table: Node, key: Node, found: Node[]): boolean => {
+  if (node.kind === NodeKind.Arrow) {
+    return true
+  }
+  if (node.kind === NodeKind.New) {
+    return false
+  }
+  if (node.kind === NodeKind.Call) {
+    const args = node.children[1].children
+    if (
+      perfMethodOf(node) === "get" &&
+      args.length > 0 &&
+      samePerfPlace(ctx, perfReceiverOf(node), table) &&
+      samePerfPlace(ctx, unwrapPerfParens(args[0]), key)
+    ) {
+      found.push(node)
+      return false
+    }
+    if (!changesNothing(ctx, node)) {
+      return false
+    }
+  }
+  const written =
+    (node.kind === NodeKind.Binary && isAssignmentOperator(node.text)) ||
+    (node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--"))
+  if (written) {
+    const target = unwrapPerfParens(node.children[0])
+    if (perfWritesThrough(ctx, target, table) || perfWritesThrough(ctx, target, key)) {
+      return false
+    }
+  }
+  for (const child of node.children) {
+    if (!scanForGet(ctx, child, table, key, found)) {
+      return false
+    }
+  }
+  return true
+}
+
+/** A call that writes nothing: a `has` or `get` on a `Map` or `Set`, or a numeric conversion builtin. */
+const changesNothing = (ctx: CheckContext, call: Node): boolean => {
+  const method = perfMethodOf(call)
+  if ((method === "has" || method === "get") && perfCollectionOwner(ctx, call) !== null) {
+    return true
+  }
+  const program = ctx.program
+  return (
+    isBuiltinConversion(program, call, "toI32") ||
+    isBuiltinConversion(program, call, "toI64") ||
+    isBuiltinConversion(program, call, "toU32") ||
+    isBuiltinConversion(program, call, "toU64") ||
+    isBuiltinConversion(program, call, "toF64")
+  )
+}
+
+/**
+ * Whether writing `target` changes `place`: it is `place` itself, or a
+ * receiver `place` is read through (`node` and `node.next` for `node.next.key`).
+ */
+const perfWritesThrough = (ctx: CheckContext, target: Node, place: Node): boolean => {
+  let p = place
+  while (p.kind === NodeKind.Member) {
+    if (samePerfPlace(ctx, target, p)) {
+      return true
+    }
+    p = unwrapPerfParens(p.children[0])
+  }
+  return samePerfPlace(ctx, target, p)
+}
+
+/** Whether `perfPlaceText` spells `node`, asked without building the spelling. */
+const isPerfPlace = (ctx: CheckContext, node: Node): boolean => {
+  if (node.kind === NodeKind.Ident) {
+    return ctx.program.nodeLocals[node.id] !== null
+  }
+  if (node.kind === NodeKind.Member) {
+    const receiver = unwrapPerfParens(node.children[0])
+    return (
+      receiver.kind !== NodeKind.String &&
+      receiver.kind !== NodeKind.Number &&
+      !isOptionalChain(node) &&
+      isPerfPlace(ctx, receiver)
+    )
+  }
+  return node.kind === NodeKind.This || node.kind === NodeKind.String || node.kind === NodeKind.Number
+}
+
+/**
+ * How a table or key is spelled when it names the same value at both calls —
+ * a local, a parameter, a `this.<field>` path, or a literal key — or `""` for
+ * anything else, which a second call evaluates anew.
+ */
+const perfPlaceText = (ctx: CheckContext, node: Node): string => {
+  if (node.kind === NodeKind.Ident) {
+    const local = ctx.program.nodeLocals[node.id]
+    return local === null ? "" : node.text
+  }
+  if (node.kind === NodeKind.This) {
+    return "this"
+  }
+  if (node.kind === NodeKind.Member) {
+    const receiver = unwrapPerfParens(node.children[0])
+    if (receiver.kind === NodeKind.String || receiver.kind === NodeKind.Number || isOptionalChain(node)) {
+      return ""
+    }
+    const base = perfPlaceText(ctx, receiver)
+    return base.length === 0 ? "" : `${base}.${node.text}`
+  }
+  if (node.kind === NodeKind.String) {
+    return `"${node.text}"`
+  }
+  return node.kind === NodeKind.Number ? node.text : ""
+}
+
+/** Whether `a` and `b` are spelled the same way and name the same place (`src/fusion.ts`'s `samePlace`). */
+const samePerfPlace = (ctx: CheckContext, a: Node, b: Node): boolean => {
+  if (a.kind !== b.kind) {
+    return false
+  }
+  if (a.kind === NodeKind.Ident) {
+    const local = ctx.program.nodeLocals[a.id]
+    const other = ctx.program.nodeLocals[b.id]
+    return local !== null && other !== null && local === other
+  }
+  if (a.kind === NodeKind.This) {
+    return true
+  }
+  if (a.kind === NodeKind.Member) {
+    return (
+      a.text === b.text &&
+      samePerfPlace(ctx, unwrapPerfParens(a.children[0]), unwrapPerfParens(b.children[0]))
+    )
+  }
+  return (a.kind === NodeKind.String || a.kind === NodeKind.Number) && a.text === b.text
+}
+
+/**
+ * A `Map` or `Set` built per pass and dropped at its end. The rewrite's
+ * `clear()` zeroes the bucket array in place and keeps its size
+ * (`std/collections.ts`), so the next pass does not grow it again.
+ */
+const checkLoopCollection = (walk: PerfWalk, decl: Node): void => {
+  const ctx = walk.ctx
+  if (walk.loops.length === 0 || ctx.program.isCollections()) {
+    return
+  }
+  const local = ctx.program.nodeLocals[decl.id]
+  const name = decl.children[0]
+  const init = unwrapPerfParens(decl.children[2])
+  if (local === null || name.kind !== NodeKind.Ident || init.kind !== NodeKind.New) {
+    return
+  }
+  // `new Map(entries)` fills the table, which a `clear` would not.
+  if (init.children[2].children.length > 0) {
+    return
+  }
+  const type = ctx.program.nodeTypes[init.id]
+  const info: StructInfo | null =
+    type >= 0 && ctx.table.isStruct(type) ? ctx.program.struct(ctx.table.nameOf(type)) : null
+  if (info === null || !isCollectionStruct(info)) {
+    return
+  }
+  if (!usedOnlyInPass(ctx, walk.loops[walk.loops.length - 1], local, decl)) {
+    return
+  }
+  const text = ctx.program.localText(local)
+  walk.ctx.performance(
+    name,
+    `\`${text}\` is a new \`${isMapOwner(info) ? "Map" : "Set"}\` on every pass of this loop and nothing keeps it ` +
+      "past the pass, so each pass allocates a table and grows it again from empty: create it once above " +
+      `the loop and call \`${text}.clear()\` at the start of each pass, which keeps the slots it grew`
+  )
+}
+
+/**
+ * Every reference to the table `local` inside `root` is used where it stands:
+ * the receiver of a method call, or a `.size`. Anything else — an argument, a
+ * store, a `return`, a reassignment — may keep it past the pass, and then one
+ * table shared by every pass would be wrong. `own` is its declaration.
+ */
+const usedOnlyInPass = (ctx: CheckContext, root: Node, local: Local, own: Node): boolean => {
+  if (root === own) {
+    return usedOnlyInPass(ctx, own.children[2], local, own)
+  }
+  if (root.kind === NodeKind.Call) {
+    const callee = unwrapPerfParens(root.children[0])
+    if (callee.kind === NodeKind.Member && isLocalRef(ctx, callee.children[0], local)) {
+      return usedOnlyInPass(ctx, root.children[1], local, own)
+    }
+  }
+  if (root.kind === NodeKind.Member && root.text === "size" && isLocalRef(ctx, root.children[0], local)) {
+    return true
+  }
+  if (root.kind === NodeKind.Ident) {
+    const bound = sourceLocal(ctx.program.nodeLocals[root.id])
+    return bound === null || bound !== local
+  }
+  for (const child of root.children) {
+    if (!usedOnlyInPass(ctx, child, local, own)) {
+      return false
+    }
+  }
+  return true
+}
+
+/** `const c = xs.slice()` per pass, where the pass only reads `c` and `xs`. */
+const checkLoopCopy = (walk: PerfWalk, decl: Node): void => {
+  const ctx = walk.ctx
+  const local = ctx.program.nodeLocals[decl.id]
+  const name = decl.children[0]
+  const init = unwrapPerfParens(decl.children[2])
+  if (local === null || name.kind !== NodeKind.Ident) {
+    return
+  }
+  const source = outerArrayLocal(walk, init, "slice")
+  if (source === null) {
+    return
+  }
+  const args = perfArgumentsOf(init)
+  const whole =
+    args.length === 0 ||
+    (args.length === 1 &&
+      unwrapPerfParens(args[0]).kind === NodeKind.Number &&
+      unwrapPerfParens(args[0]).text === "0")
+  const loop = walk.loops[walk.loops.length - 1]
+  if (!whole || !readOnlyIn(ctx, loop, local, name) || !readOnlyIn(ctx, loop, source, init)) {
+    return
+  }
+  const copy = ctx.program.localText(local)
+  const original = ctx.program.localText(source)
+  ctx.performance(
+    name,
+    `\`${copy}\` copies all of \`${original}\` on every pass of this loop, and the pass changes neither of them: ` +
+      `read \`${original}\` where it stands, or copy it once above the loop`
+  )
+}
+
+/**
+ * Every reference to the array `local` inside `root` only reads it: an element
+ * read, a `.length`, or a `for...of` source. An element write, a method call,
+ * an argument, a store or a reassignment may change it or keep it. `skip` is
+ * a node not to look into (the copy's own name, or the copying call). Only
+ * `local`'s own name is followed: a write through another local that holds the
+ * same array, set above the loop (`ys = xs` there, `ys.push(1)` in it), is
+ * not seen here.
+ */
+const readOnlyIn = (ctx: CheckContext, root: Node, local: Local, skip: Node): boolean => {
+  if (root === skip) {
+    return true
+  }
+  const written =
+    (root.kind === NodeKind.Binary && isAssignmentOperator(root.text)) ||
+    (root.kind === NodeKind.Unary && (root.text === "++" || root.text === "--"))
+  if (written) {
+    const target = unwrapPerfParens(root.children[0])
+    if (target.kind === NodeKind.Index && isLocalRef(ctx, target.children[0], local)) {
+      return false
+    }
+  }
+  if (root.kind === NodeKind.Index && isLocalRef(ctx, root.children[0], local)) {
+    return readOnlyIn(ctx, root.children[1], local, skip)
+  }
+  if (root.kind === NodeKind.Member && root.text === "length" && isLocalRef(ctx, root.children[0], local)) {
+    return true
+  }
+  if (root.kind === NodeKind.ForOf && isLocalRef(ctx, root.children[1], local)) {
+    return readOnlyIn(ctx, root.children[0], local, skip) && readOnlyIn(ctx, root.children[2], local, skip)
+  }
+  if (root.kind === NodeKind.Ident) {
+    const bound = sourceLocal(ctx.program.nodeLocals[root.id])
+    return bound === null || bound !== local
+  }
+  for (const child of root.children) {
+    if (!readOnlyIn(ctx, child, local, skip)) {
+      return false
+    }
+  }
+  return true
 }
 
 /** Strip parentheses; every shape test here is about the expression inside them. */
