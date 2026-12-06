@@ -1,0 +1,1 @@
+main.ts:12:7: error: `count` is assigned but its value is never read: use it, delete it, or rename it `_count` if it is unused on purpose

@@ -45,6 +45,7 @@
 
 import { CLI, VERSION } from "./branding"
 import { INTERNAL } from "./codes"
+import { docFor } from "./diagnostics"
 
 /**
  * `EX_SOFTWARE` from `sysexits.h`, which is what stage0 exits with for an
@@ -153,6 +154,8 @@ export const internalErrorFor = (message: string, json: boolean): i32 => {
   if (json) {
     write('{"severity":"error","code":"')
     write(INTERNAL)
+    write('","doc":"')
+    write(docFor(INTERNAL))
     write('","message":"internal compiler error: ')
     let start = 0
     let i = 0
@@ -209,6 +212,8 @@ export const unlabelledBuiltinError = (name: string, json: boolean): i32 => {
   if (json) {
     write('{"severity":"error","code":"')
     write(INTERNAL)
+    write('","doc":"')
+    write(docFor(INTERNAL))
     write(
       '","message":"internal compiler error: a builtin call has no capability label in src/capabilities.ts: `'
     )
