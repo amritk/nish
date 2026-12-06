@@ -58,6 +58,9 @@ exclusive:
 
 - **Key on `code`, never on `message`.** A code is a promise: `NL2249` means
   the same rule next release. The prose may improve; the code may not.
+- **`doc`**, after `code`, is the repository path of the code's entry in
+  `docs/reference/diagnostics/` (`nl1xxx.md#nl1047` for `NL1047`): read it for
+  the rule and an example. An internal error (`NL0003`) has none.
 - **`severity`** is `"error"`, `"performance"`, `"portability"` or
   `"deprecation"`. A warning of any kind never changes the exit code — it is
   advice, not a rejection. Portability warnings, the sites where the program's
@@ -82,7 +85,7 @@ and each edit is placed exactly as the diagnostic is — `text` replaces the spa
 and a span whose start equals its end is an insertion:
 
 ```json
-{"file":"p.ts","line":2,"column":10,"endLine":2,"endColumn":16,"severity":"error","code":"NL1047","message":"Loose equality is forbidden; use === / !==","fix":[{"line":2,"column":12,"endLine":2,"endColumn":14,"text":"==="}]}
+{"file":"p.ts","line":2,"column":10,"endLine":2,"endColumn":16,"severity":"error","code":"NL1047","doc":"docs/reference/diagnostics/nl1xxx.md#nl1047","message":"Loose equality is forbidden; use === / !==","fix":[{"line":2,"column":12,"endLine":2,"endColumn":14,"text":"==="}]}
 ```
 
 A diagnostic with no safe rewrite has no `fix` key at all. `nish --fix

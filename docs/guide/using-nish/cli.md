@@ -554,7 +554,7 @@ with nothing else on stdout:
 
 ```console
 $ nish bad.ts --json
-{"file":"bad.ts","line":3,"column":7,"endLine":3,"endColumn":13,"severity":"error","code":"NL1047","message":"Loose equality is forbidden; use === / !==","fix":[{"line":3,"column":9,"endLine":3,"endColumn":11,"text":"==="}]}
+{"file":"bad.ts","line":3,"column":7,"endLine":3,"endColumn":13,"severity":"error","code":"NL1047","doc":"docs/reference/diagnostics/nl1xxx.md#nl1047","message":"Loose equality is forbidden; use === / !==","fix":[{"line":3,"column":9,"endLine":3,"endColumn":11,"text":"==="}]}
 ```
 
 - Lines and columns are 1-based, and `endLine` / `endColumn` are exclusive.
@@ -564,6 +564,11 @@ $ nish bad.ts --json
   checker, `NL3xxx` modules and the driver, `NL4xxx` the interop sidecars,
   `NL7xxx` deprecations, `NL8xxx` portability, `NL9xxx` performance; the
   [diagnostic index](../../reference/diagnostics.md) lists them all.
+- **`doc`**, after `code`, is the path, from the root of the Nish
+  repository, of the code's entry in the
+  [diagnostic reference](../../reference/diagnostics.md): its page and its
+  anchor, `docs/reference/diagnostics/nl1xxx.md#nl1047` for `NL1047`. Open it
+  for the rule's explanation and an example of what it refuses.
 - **`severity`** is `"error"`, `"performance"`, `"portability"` or
   `"deprecation"`. Only errors fail a compile.
 - **`package`**, after `message`, names the dependency when the diagnostic is
@@ -596,6 +601,15 @@ $ grep '===' bad.ts
   if (x === 1) {
 ```
 
+Three of the rules that catch a line doing nothing carry edits too. A
+self-assignment, `x = x` (`NL2714`), and a statement whose value is thrown
+away, `a + b;` (`NL2713`), get a `fix` that deletes the statement, or, for an
+`x = x` inside a larger expression, replaces it with `x`; neither gets one
+where deleting would leave an `if` or a loop with no body. A statement `a === b;` is
+likelier a typo for `a = b`, so its deletion is a `review` instead (below).
+A local whose value is never read (`NL2712`) gets a `review` that renames it `_name` at its declaration and at every use, the
+spelling that says it is unused on purpose.
+
 It never edits a standard-library module or anything under `node_modules`,
 and it writes no IR, so `-o` and `--link` are usage errors beside it. **It
 rewrites your files in place with no backup**, so run it on a tree you have
@@ -614,7 +628,7 @@ const half = (n: i32): i32 => n / 2;
 
 ```console
 $ nish half.ts --warn-portability --json
-{"file":"half.ts","line":1,"column":31,"endLine":1,"endColumn":36,"severity":"portability","code":"NL8006","message":"this `/` on i32 truncates here, and TypeScript divides exactly","review":[{"line":1,"column":31,"endLine":1,"endColumn":31,"text":"toI32("},{"line":1,"column":36,"endLine":1,"endColumn":36,"text":")"}]}
+{"file":"half.ts","line":1,"column":31,"endLine":1,"endColumn":36,"severity":"portability","code":"NL8006","doc":"docs/reference/diagnostics/nl8xxx.md#nl8006","message":"this `/` on i32 truncates here, and TypeScript divides exactly","review":[{"line":1,"column":31,"endLine":1,"endColumn":31,"text":"toI32("},{"line":1,"column":36,"endLine":1,"endColumn":36,"text":")"}]}
 ```
 
 Applied, `n / 2` reads `toI32(n / 2)`, and the warning is gone. Apply a
