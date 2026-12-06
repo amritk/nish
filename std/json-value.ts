@@ -1139,30 +1139,26 @@ export class JsonDocument {
     if (v >= cap) {
       return JSON_VALUE_ERR_VALUES
     }
-    // `top` only grows, by one here, so each column is at least `v` long and
-    // `v` is never negative. A column shorter than that would leave the
-    // handle naming a slot nobody wrote, so it answers `JSON_VALUE_ERR_VALUES`
-    // instead of a made-up value; no input reaches that branch.
+    // `top` only grows, by one here, so each column holds `v` or `v + 1`
+    // entries and `v` is never negative. A column further from `v` would
+    // leave the handle naming a slot nobody wrote, so it answers
+    // `JSON_VALUE_ERR_VALUES` instead of a made-up value; no input reaches it.
     const kinds: u8[] = this.kinds
+    if (v >= 0 && v < toI32(kinds.length)) {
+      kinds[v] = toU8(kind)
+    } else if (v === toI32(kinds.length)) {
+      kinds.push(toU8(kind))
+    } else {
+      return JSON_VALUE_ERR_VALUES
+    }
     if (
-      v < 0 ||
-      toI32(kinds.length) < v ||
-      toI32(this.first.length) < v ||
-      toI32(this.count.length) < v ||
-      toI32(this.room.length) < v ||
-      toI32(this.parent.length) < v
+      !jsonValuePlace(this.first, v, first) ||
+      !jsonValuePlace(this.count, v, count) ||
+      !jsonValuePlace(this.room, v, 0) ||
+      !jsonValuePlace(this.parent, v, -1)
     ) {
       return JSON_VALUE_ERR_VALUES
     }
-    if (v < toI32(kinds.length)) {
-      kinds[v] = toU8(kind)
-    } else {
-      kinds.push(toU8(kind))
-    }
-    jsonValuePut(this.first, v, first)
-    jsonValuePut(this.count, v, count)
-    jsonValuePut(this.room, v, 0)
-    jsonValuePut(this.parent, v, -1)
     this.top = v + 1
     return v
   }
@@ -2329,6 +2325,22 @@ const jsonValuePut = (a: i32[], i: i32, x: i32): void => {
   } else if (i === toI32(a.length)) {
     a.push(x)
   }
+}
+
+/**
+ * `a[i] = x`, growing `a` by one when `i` is its length, and `true`; `false`
+ * for an `i` further out or negative, which writes nothing.
+ */
+const jsonValuePlace = (a: i32[], i: i32, x: i32): boolean => {
+  if (i >= 0 && i < toI32(a.length)) {
+    a[i] = x
+    return true
+  }
+  if (i === toI32(a.length)) {
+    a.push(x)
+    return true
+  }
+  return false
 }
 
 /**
