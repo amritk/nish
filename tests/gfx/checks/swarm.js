@@ -119,10 +119,7 @@ const READING_MUTANTS = [
     ["      const stretch: f64 = fast * STRETCH\n", "      const stretch: f64 = fast * 0.0\n"],
   ],
   ["no streaks", ["      if (k % 3 === 0 && fast > 0.0) {\n", "      if (k % 3 === 0 && fast > 2.0) {\n"]],
-  [
-    "every density cell read as crowded",
-    ["  return ratio >= 1.0 ? 1.0 : ratio\n", "  return ratio >= 1.0 ? 1.0 : 1.0\n"],
-  ],
+  ["every density cell read as crowded", ["  return ratio >= 1.0 ? 1.0 : ratio\n", "  return 1.0\n"]],
 ]
 
 // A frame that allocates: a string built into the frame's scope each draw.

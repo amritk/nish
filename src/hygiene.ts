@@ -760,7 +760,7 @@ const isEmptyBlock = (ctx: CheckContext, node: Node): boolean => {
   }
   const text = ctx.source.text
   let at = node.start + 1
-  while (at < node.end - 1) {
+  while (at >= 0 && at < node.end - 1 && at < text.length) {
     const c = text.charCodeAt(at)
     if (c !== 32 && c !== 9 && c !== 10 && c !== 13) {
       return false
@@ -879,7 +879,7 @@ const checkEmptyBlock = (ctx: CheckContext, scope: HygieneScope, node: Node, del
  */
 const followedByElse = (text: string, at: number): boolean => {
   let i = at
-  while (i < text.length) {
+  while (i >= 0 && i < text.length) {
     const c = text.charCodeAt(i)
     if (c === 32 || c === 9 || c === 10 || c === 13) {
       i = i + 1
