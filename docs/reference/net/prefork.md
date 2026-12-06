@@ -538,8 +538,11 @@ worker has exited, answering `PREFORK_WORKERS_EXITED`; or
 `PREFORK_SPAWN_FAILED` when a worker's
 first start failed (those already started are stopped first) or no signal
 listener could be made (no worker is started). Panics on a config
-`preforkInvalid` names a field of. Supervisor channels are read and
-dropped; `preforkSupervise` hands them to the program.
+`preforkInvalid` names a field of. A worker count it cannot run with, a
+`serviceWorker` not below it, `pin` past the CPUs or `listenUdp` past 255,
+is no panic: `NISH_WORKERS` replaces `workers`, so it answers
+`PREFORK_SPAWN_FAILED` as `preforkSupervise` does. Supervisor channels are
+read and dropped; `preforkSupervise` hands them to the program.
 
 ```ts
 const preforkWith: (
@@ -627,7 +630,9 @@ in a worker, its index at once; in the supervisor, once it is done,
 
 `preforkSupervise` for a caller built without `--allow-panics`: a config
 that breaks its contract is an `Err` with the reason, before any worker
-starts, where `preforkSupervise` panics.
+starts, where `preforkSupervise` panics. A worker count it cannot run with
+is no `Err`, since `NISH_WORKERS` replaces `workers`: it answers
+`Ok(PREFORK_SPAWN_FAILED)`, as `preforkSupervise` does.
 
 ```ts
 const tryPreforkSupervise: <S>(
@@ -675,6 +680,9 @@ what the supervisor runs when worker `index`'s channel
 `preforkWith` for a caller built without `--allow-panics`: a config that
 breaks `preforkSupervise`'s contract is answered as `Err`, naming the field
 and the limit it passed, before any worker starts, rather than a panic.
+A worker count it cannot run with is no `Err`, since `NISH_WORKERS`
+replaces `workers`: it answers `Ok(PREFORK_SPAWN_FAILED)`, as `preforkWith`
+does.
 
 ```ts
 const tryPreforkWith: (

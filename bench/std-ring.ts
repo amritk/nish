@@ -71,7 +71,11 @@ const spscRound = (ring: SpscRing, src: u8[], dst: u8[], round: i32): i64 => {
     ring.release()
   } else {
     // A record across the lap's end is not lent; tryPop takes it.
-    sum += toI64(ring.tryPop(dst, 0))
+    const len: i32 = ring.tryPop(dst, 0)
+    if (len < 0) {
+      panic(`std-ring: the wrapped record popped as ${len}`)
+    }
+    sum += toI64(len)
   }
   return sum
 }

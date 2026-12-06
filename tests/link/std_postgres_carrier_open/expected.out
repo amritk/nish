@@ -1,3 +1,14 @@
 queries 0: Err: nish/net/postgres-carrier: a PgCarrierLimits cap out of range
+queries 65537: Err: nish/net/postgres-carrier: a PgCarrierLimits cap out of range
+executions 0: Err: nish/net/postgres-carrier: a PgCarrierLimits cap out of range
+executions 65537: Err: nish/net/postgres-carrier: a PgCarrierLimits cap out of range
+connectTimeoutMs 0: Err: nish/net/postgres-carrier: a PgCarrierLimits cap out of range
+connectTimeoutMs 3600001: Err: nish/net/postgres-carrier: a PgCarrierLimits cap out of range
+watch -1: Err: nish/net/postgres-carrier: a PgCarrierLimits cap out of range
+watch 16: Err: nish/net/postgres-carrier: a PgCarrierLimits cap out of range
+failed target: Err: nish/net/postgres-carrier: a PgCarrier for a target that failed
+host name: Err: nish/net/postgres-carrier: a PgCarrier's TCP host must be a numeric address
+tls on unix: Err: nish/net/postgres-carrier: PgConfig.tls asks for TLS on a Unix socket
+unix without tls: Ok
 require: Ok
 verify-full: Err: nish/net/postgres-carrier: PG_TLS_VERIFY_FULL with no root certificate to read

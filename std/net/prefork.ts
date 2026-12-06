@@ -1230,8 +1230,11 @@ const preforkDiscard = (buf: u8[], _index: i32, fd: i32, _events: i32): void => 
  * `PREFORK_SPAWN_FAILED` when a worker's
  * first start failed (those already started are stopped first) or no signal
  * listener could be made (no worker is started). Panics on a config
- * `preforkInvalid` names a field of. Supervisor channels are read and
- * dropped; `preforkSupervise` hands them to the program.
+ * `preforkInvalid` names a field of. A worker count it cannot run with, a
+ * `serviceWorker` not below it, `pin` past the CPUs or `listenUdp` past 255,
+ * is no panic: `NISH_WORKERS` replaces `workers`, so it answers
+ * `PREFORK_SPAWN_FAILED` as `preforkSupervise` does. Supervisor channels are
+ * read and dropped; `preforkSupervise` hands them to the program.
  *
  * @param args the process's arguments, `process.argv`
  * @param config the supervisor's settings, every field checked (a bad one
@@ -1249,6 +1252,9 @@ export const preforkWith = (args: string[], config: PreforkConfig): i32 => {
  * `preforkWith` for a caller built without `--allow-panics`: a config that
  * breaks `preforkSupervise`'s contract is answered as `Err`, naming the field
  * and the limit it passed, before any worker starts, rather than a panic.
+ * A worker count it cannot run with is no `Err`, since `NISH_WORKERS`
+ * replaces `workers`: it answers `Ok(PREFORK_SPAWN_FAILED)`, as `preforkWith`
+ * does.
  *
  * @param args the process's arguments, `process.argv`
  * @param config the supervisor's settings, checked in the supervisor and
@@ -1270,7 +1276,8 @@ const preforkRefuseCount = (why: string): Result<i32, string> => {
 
 /**
  * `preforkSupervise`, answering a config that breaks its contract as `Err`
- * with the reason, before any worker starts, where `preforkSupervise` panics.
+ * with the reason, before any worker starts, where `preforkSupervise` panics,
+ * and a worker count it cannot run with as `PREFORK_SPAWN_FAILED`.
  */
 const preforkRun = <S>(
   args: string[],
@@ -1461,7 +1468,9 @@ export const preforkSupervise = <S>(
 /**
  * `preforkSupervise` for a caller built without `--allow-panics`: a config
  * that breaks its contract is an `Err` with the reason, before any worker
- * starts, where `preforkSupervise` panics.
+ * starts, where `preforkSupervise` panics. A worker count it cannot run with
+ * is no `Err`, since `NISH_WORKERS` replaces `workers`: it answers
+ * `Ok(PREFORK_SPAWN_FAILED)`, as `preforkSupervise` does.
  *
  * @param args the process's arguments, `process.argv`
  * @param config the supervisor's settings, checked in the supervisor and

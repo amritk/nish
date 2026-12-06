@@ -1462,7 +1462,8 @@ function spscRound(ring: SpscRing, src: u8[], dst: u8[], round: i32): i64 -> @sp
   callee +4:28 SpscRing.peek -> @nish.SpscRing.peek
   callee +6:12 sumOf -> @sumOf
   callee +7:5 SpscRing.release -> @nish.SpscRing.release
-  callee +10:18 SpscRing.tryPop -> @nish.SpscRing.tryPop
+  local +10:11 len: i32 (const)
+  callee +10:22 SpscRing.tryPop -> @nish.SpscRing.tryPop
 function mpscRound(ring: MpscRing, src: u8[], dst: u8[], round: i32): i64 -> @mpscRound
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.MpscRing.tryPush

@@ -657,7 +657,9 @@ export class SpscRing {
    * @returns how many records it moved, 0 when the ring is empty or the next
    *   record does not fit `dst`; `lens[0, count)` holds their lengths. A
    *   record of a length no producer writes ends the batch and stays queued,
-   *   for `tryPop` to answer `RING_CORRUPT`
+   *   for `tryPop` to answer `RING_CORRUPT`. A corrupt first record answers
+   *   0, as an empty ring does, so a consumer that waits on `popBatch` calls
+   *   `tryPop` when it answers 0 to tell the two apart
    */
   popBatch(dst: u8[], lens: i32[]): i32 {
     this.notPeeked("popBatch")
@@ -916,7 +918,9 @@ export class MpscRing {
    *   outside `src` panics
    * @returns true when the record is queued, false when the slot it would
    *   take has not been freed by the consumer yet or the ring is corrupt
-   *   (nothing is written)
+   *   (nothing is written). A corrupt ring stays corrupt, so a producer that
+   *   retries until it is queued loops on `offer` and stops on `RING_CORRUPT`:
+   *   `while (!ring.tryPush(...))` spins forever on one
    */
   tryPush(src: readonly u8[], off: i32, len: i32): boolean {
     const rc: i32 = this.offer(src, off, len)
@@ -1059,7 +1063,9 @@ export class MpscRing {
    * @returns how many records it moved, 0 when the ring is empty or the next
    *   record does not fit `dst`; `lens[0, count)` holds their lengths. A
    *   slot of a length no producer writes ends the batch and stays as it is,
-   *   for `tryPop` to answer `RING_CORRUPT`
+   *   for `tryPop` to answer `RING_CORRUPT`. A corrupt first record answers
+   *   0, as an empty ring does, so a consumer that waits on `popBatch` calls
+   *   `tryPop` when it answers 0 to tell the two apart
    */
   popBatch(dst: u8[], lens: i32[]): i32 {
     let count: i32 = 0

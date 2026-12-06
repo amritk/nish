@@ -14,8 +14,9 @@
 //   5. a ring placed off a 64-byte boundary, one that does not fit, and a
 //      record too long for the ring are each a checked panic in a child;
 //   6. a length a lying producer wrote is answered, not a panic: tryPop
-//      answers RING_CORRUPT and leaves the record, popBatch takes none of it
-//      and peek lends nothing, on either kind of ring; an MPSC enqueue
+//      answers RING_CORRUPT and leaves the record, popBatch takes none of it,
+//      popWait ends its wait as RING_CORRUPT and peek lends nothing, on
+//      either kind of ring; an MPSC enqueue
 //      position written back makes tryPush answer false.
 import { getI32LE, setI32LE } from "nish/bytes"
 import { readFileSyncOrNull } from "nish:fs"
@@ -171,6 +172,7 @@ const corrupt = (t: Suite, region: SharedRegion): void => {
   t.eqI32("and leaves it, so it answers the same again", spsc.tryPop(buf, 0), RING_CORRUPT)
   t.eqI32("popBatch takes none of it", spsc.popBatch(buf, lens), 0)
   t.eqI32("peek lends nothing for it", spsc.peek().length, 0)
+  t.eqI32("popWait ends its wait as RING_CORRUPT, not RING_EMPTY", spsc.popWait(buf, 0, 50), RING_CORRUPT)
   region.storeI32(PLAIN_AT + 256, 4, RELAXED)
   t.eqI32("with the length repaired, tryPop gives the record back", spsc.tryPop(buf, 0), 4)
   // An MPSC slot's length word follows its sequence number; the enqueue
@@ -180,6 +182,7 @@ const corrupt = (t: Suite, region: SharedRegion): void => {
   region.storeI32(SLOTS_AT + 256 + 8, 9, RELAXED)
   t.eqI32("MPSC tryPop answers RING_CORRUPT for a length past the slot", mpsc.tryPop(buf, 0), RING_CORRUPT)
   t.eqI32("MPSC popBatch takes none of it", mpsc.popBatch(buf, lens), 0)
+  t.eqI32("MPSC popWait ends its wait as RING_CORRUPT, not RING_EMPTY", mpsc.popWait(buf, 0, 50), RING_CORRUPT)
   region.storeI32(SLOTS_AT + 256 + 8, 4, RELAXED)
   t.eqI32("with the length repaired, MPSC tryPop gives the record back", mpsc.tryPop(buf, 0), 4)
   t.ok("a second MPSC record is pushed", mpsc.tryPush(buf, 0, 4))
