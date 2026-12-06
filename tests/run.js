@@ -586,6 +586,13 @@ const stripHeader = (ir) =>
     .join("\n")
     .trim()
 
+/** `text` with each `"doc"` that names its own `"code"`'s diagnostics heading removed. */
+const withoutOwnDoc = (text) =>
+  text.replace(
+    /"code":"NL(\d)(\d{3})","doc":"docs\/reference\/diagnostics\/nl(\d)xxx\.md#nl(\d{4})",/g,
+    (all, d, rest, page, anchor) => (page === d && anchor === `${d}${rest}` ? `"code":"NL${d}${rest}",` : all)
+  )
+
 /**
  * Every `--json` object a compile printed. A line that does not parse is kept
  * as an error, so a garbled stream cannot read as a clean one.
@@ -1202,13 +1209,19 @@ const runCase = async (name) => {
       cwd: root,
       encoding: "utf8",
     })
-    const want = fs.readFileSync(side("portability"), "utf8").trim()
-    const got = warned.stdout
-      .split("\n")
-      .filter((l) => l.includes('"severity":"portability"'))
-      .join("\n")
-      .split(`${root}/`)
-      .join("")
+    // A `doc` that names its own code's heading is set aside on both sides:
+    // the doc checks in the codes section pin it, and a golden from before
+    // the field matches without it. A `doc` naming any other page stays in
+    // and fails the compare.
+    const want = withoutOwnDoc(fs.readFileSync(side("portability"), "utf8").trim())
+    const got = withoutOwnDoc(
+      warned.stdout
+        .split("\n")
+        .filter((l) => l.includes('"severity":"portability"'))
+        .join("\n")
+        .split(`${root}/`)
+        .join("")
+    )
     expect(
       `${name}: --warn-portability --json matches .portability`,
       warned.status === 0 && got === want,
@@ -6483,6 +6496,53 @@ if (dealtHere("diagnostics")) {
   const dupCodes = registryCodes.map((p) => p.split(" ")[0]).filter((c, i, a) => a.indexOf(c) !== i)
   check("codes: every rule has its own number", dupCodes.length === 0, `reused: ${dupCodes.join(", ")}`)
 
+  // `--json`'s `doc` (`docFor` in `src/diagnostics.ts`) is computed from the
+  // code, not looked up, so nothing in the compiler notices a code with no
+  // page. These do: every code the registry hands out, and the four fallbacks
+  // `src/codes.ts` answers outside it, has its `## NLxxxx` heading on the page
+  // `doc` names; and every `doc` a tests/link `expected.json` pins is that
+  // spelling of its own code and lands on such a heading.
+  const docHeadings = new Map()
+  const docTarget = (doc) => {
+    const [page, anchor] = doc.split("#")
+    if (!docHeadings.has(page)) {
+      const file = path.join(root, page)
+      const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : ""
+      docHeadings.set(page, new Set([...text.matchAll(/^## (NL\d{4})$/gm)].map((m) => m[1].toLowerCase())))
+    }
+    return docHeadings.get(page).has(anchor)
+  }
+  const docOf = (code) => `docs/reference/diagnostics/nl${code[2]}xxx.md#${code.toLowerCase()}`
+  const docCodes = [...new Set(["NL0000", "NL0001", "NL0002", "NL0003", ...registryRead.pairs.map((p) => p.code)])]
+  const docless = docCodes.filter((code) => !docTarget(docOf(code)))
+  check(
+    `doc: every code src/codes.ts can answer has its heading on the page --json's \`doc\` names (${docCodes.length} codes)`,
+    registryRead.pairs.length > 0 && docless.length === 0,
+    `no heading: ${docless.join(", ")}`
+  )
+  const linkDocs = []
+  for (const name of fs.readdirSync(path.join(root, "tests", "link"))) {
+    const file = path.join(root, "tests", "link", name, "expected.json")
+    if (!fs.existsSync(file)) {
+      continue
+    }
+    for (const line of fs.readFileSync(file, "utf8").split("\n")) {
+      if (line.startsWith("{")) {
+        const d = JSON.parse(line)
+        linkDocs.push({ name, code: d.code, doc: d.doc })
+      }
+    }
+  }
+  const badDocs = linkDocs.filter((d) => d.doc !== docOf(d.code) || !docTarget(d.doc))
+  check(
+    `doc: every tests/link expected.json object's \`doc\` names its own code's heading (${linkDocs.length} objects)`,
+    linkDocs.length > 0 && badDocs.length === 0,
+    badDocs
+      .slice(0, 10)
+      .map((d) => `${d.name}: ${d.code} -> ${d.doc}`)
+      .join("\n")
+  )
+
   // The reader's two promises, demonstrated rather than taken on trust, because
   // both have already failed here: a registry read at the wrong indentation was
   // read as *empty* rather than as changed, and an empty registry then passed
@@ -8893,9 +8953,9 @@ if (!only || "portability".includes(only) || only.startsWith("port_")) {
     review.status === 0 &&
       objects(review.stdout).join("\n") ===
         [
-          `${head}"line":1,"column":31,"endLine":1,"endColumn":36,"severity":"portability","code":"NL8006","message":"this \`/\` on i32 truncates here, and TypeScript divides exactly","review":[{"line":1,"column":31,"endLine":1,"endColumn":31,"text":"toI32("},{"line":1,"column":36,"endLine":1,"endColumn":36,"text":")"}]}`,
-          `${head}"line":2,"column":30,"endLine":2,"endColumn":35,"severity":"portability","code":"NL8007","message":"this \`+\` on u8 wraps here, and TypeScript keeps counting past the range"}`,
-          `${head}"line":3,"column":42,"endLine":3,"endColumn":49,"severity":"portability","code":"NL8008","message":"this \`>>>\` on i32 reads back signed here, and unsigned in TypeScript"}`,
+          `${head}"line":1,"column":31,"endLine":1,"endColumn":36,"severity":"portability","code":"NL8006","doc":"docs/reference/diagnostics/nl8xxx.md#nl8006","message":"this \`/\` on i32 truncates here, and TypeScript divides exactly","review":[{"line":1,"column":31,"endLine":1,"endColumn":31,"text":"toI32("},{"line":1,"column":36,"endLine":1,"endColumn":36,"text":")"}]}`,
+          `${head}"line":2,"column":30,"endLine":2,"endColumn":35,"severity":"portability","code":"NL8007","doc":"docs/reference/diagnostics/nl8xxx.md#nl8007","message":"this \`+\` on u8 wraps here, and TypeScript keeps counting past the range"}`,
+          `${head}"line":3,"column":42,"endLine":3,"endColumn":49,"severity":"portability","code":"NL8008","doc":"docs/reference/diagnostics/nl8xxx.md#nl8008","message":"this \`>>>\` on i32 reads back signed here, and unsigned in TypeScript"}`,
         ].join("\n"),
     review.stdout + review.stderr
   )
@@ -9218,7 +9278,7 @@ export const main = (): i32 => {
   // `nish/threads`' under records/threads-inline, stay silent.
   const stubWarning = (name, line) => [
     `"line":${line},`,
-    `"code":"NL8012","message":"\`${name}\` is never instantiated, and its body needs the checker's types to translate: --emit-ts writes it as a stub that throws"`,
+    `"code":"NL8012","doc":"docs/reference/diagnostics/nl8xxx.md#nl8012","message":"\`${name}\` is never instantiated, and its body needs the checker's types to translate: --emit-ts writes it as a stub that throws"`,
   ]
   for (const [name, expected] of [
     [
@@ -9759,6 +9819,94 @@ if (dealtHere("fix")) {
         }
       }
     }
+    fs.rmSync(work, { recursive: true, force: true })
+  }
+  if (!only || "fix hygiene".includes(only) || only.includes("hygiene")) {
+    // The hygiene rules' edits round-trip: --fix applies the NL2714 and NL2713
+    // fixes and the program then compiles clean, and the NL2712 review edits
+    // of tests/link/hygiene_unread_review, applied by hand, do the same.
+    const work = fs.mkdtempSync(path.join(os.tmpdir(), "nish-fix-hygiene-"))
+    const source = [
+      "export const main = (): void => {",
+      "  let x = 1",
+      "  let y = 2",
+      "  console.log(`${y}`)",
+      "  x = x",
+      "  y = (x = x)",
+      "  x < y",
+      "  console.log(`${x} ${y}`); x > y",
+      "}",
+      "",
+    ].join("\n")
+    const want = [
+      "export const main = (): void => {",
+      "  let x = 1",
+      "  let y = 2",
+      "  console.log(`${y}`)",
+      "  y = (x)",
+      "  console.log(`${x} ${y}`);",
+      "}",
+      "",
+    ].join("\n")
+    fs.writeFileSync(path.join(work, "main.ts"), source)
+    const fixed = spawnNish(["--fix", "--json", "main.ts"], { cwd: work, encoding: "utf8" })
+    const after = fs.readFileSync(path.join(work, "main.ts"), "utf8")
+    check(
+      "fix hygiene: --fix deletes the NL2713 statements and the NL2714 self-assignments and exits 0",
+      fixed.status === 0 && after === want,
+      `${shown(fixed)}\nwrote:\n${after}`
+    )
+    const clean = spawnNish(["--json", "main.ts", "-o", "main.ll"], { cwd: work, encoding: "utf8" })
+    check(
+      "fix hygiene: the --fix output compiles with no diagnostic",
+      clean.status === 0 && diagnosticsOf(clean.stdout).length === 0,
+      shown(clean)
+    )
+    const unread = path.join(root, "tests", "link", "hygiene_unread_review", "main.ts")
+    const plain = spawnNish(["--json", unread, "-o", path.join(work, "unread.ll")], { encoding: "utf8" })
+    fs.writeFileSync(
+      path.join(work, "unread.ts"),
+      applyReview(fs.readFileSync(unread, "utf8"), diagnosticsOf(plain.stdout))
+    )
+    const reviewed = spawnNish(["--json", "unread.ts", "-o", "unread.ll"], { cwd: work, encoding: "utf8" })
+    check(
+      "fix hygiene: hygiene_unread_review with its NL2712 review edits applied compiles with no diagnostic",
+      plain.status === 1 && reviewed.status === 0 && diagnosticsOf(reviewed.stdout).length === 0,
+      `${shown(plain)}\n${shown(reviewed)}`
+    )
+    // A deletion that would hold a local's only read is a review edit, so
+    // --fix leaves it and adds no NL2712: it deletes `c = c` alone, and what
+    // is left reports the two statements it kept, still with no `fix`.
+    const onlyRead = path.join(root, "tests", "link", "hygiene_fix_only_read", "main.ts")
+    fs.copyFileSync(onlyRead, path.join(work, "only.ts"))
+    const onlyFixed = spawnNish(["--fix", "--json", "only.ts"], { cwd: work, encoding: "utf8" })
+    const onlyAfter = fs.readFileSync(path.join(work, "only.ts"), "utf8")
+    const onlyLeft = spawnNish(["--json", "only.ts", "-o", "only.ll"], { cwd: work, encoding: "utf8" })
+    const left = diagnosticsOf(onlyLeft.stdout)
+    check(
+      "fix hygiene: --fix keeps a hygiene deletion that holds a local's only read, and adds no NL2712",
+      onlyAfter === fs.readFileSync(onlyRead, "utf8").replace("  c = c\n", "") &&
+        left.map((d) => d.code).join(",") === "NL2713,NL2714" &&
+        left.every((d) => d.fix === undefined && d.review !== undefined),
+      `${shown(onlyFixed)}\nwrote:\n${onlyAfter}\n${shown(onlyLeft)}`
+    )
+    // `--fix` applies a round's fixes together, so two deletions that share
+    // a local's only reads (`a + 1; a + 2`, `x = x` twice) must not each
+    // count on the other to keep it read: --fix leaves all four, and what is
+    // left reports them still, with no NL2712.
+    const shared = path.join(root, "tests", "link", "hygiene_fix_shared_read", "main.ts")
+    fs.copyFileSync(shared, path.join(work, "shared.ts"))
+    const sharedFixed = spawnNish(["--fix", "--json", "shared.ts"], { cwd: work, encoding: "utf8" })
+    const sharedAfter = fs.readFileSync(path.join(work, "shared.ts"), "utf8")
+    const sharedLeft = spawnNish(["--json", "shared.ts", "-o", "shared.ll"], { cwd: work, encoding: "utf8" })
+    const sharedCodes = diagnosticsOf(sharedLeft.stdout)
+    check(
+      "fix hygiene: --fix keeps two hygiene deletions that share a local's only reads, and adds no NL2712",
+      sharedAfter === fs.readFileSync(shared, "utf8") &&
+        sharedCodes.map((d) => d.code).join(",") === "NL2713,NL2713,NL2714,NL2714" &&
+        sharedCodes.every((d) => d.fix === undefined && d.review !== undefined),
+      `${shown(sharedFixed)}\nwrote:\n${sharedAfter}\n${shown(sharedLeft)}`
+    )
     fs.rmSync(work, { recursive: true, force: true })
   }
 }
@@ -30162,6 +30310,7 @@ export const main = (): i32 => {
       iceJson.status === 70 &&
         iceObj !== null &&
         iceObj.code === "NL0003" &&
+        iceObj.doc === "docs/reference/diagnostics/nl0xxx.md#nl0003" &&
         iceObj.severity === "error" &&
         iceObj.message.includes("internal compiler error") &&
         iceJson.stderr.includes("This is a bug in nish"),
@@ -30577,6 +30726,7 @@ export const main = (): i32 => {
       iceJson.status === 70 &&
         iceObjects.length === 1 &&
         iceObjects[0].code === "NL0003" &&
+        iceObjects[0].doc === "docs/reference/diagnostics/nl0xxx.md#nl0003" &&
         iceObjects[0].message ===
           "internal compiler error: a builtin call has no capability label in src/capabilities.ts: `readFileSync`",
       shown(iceJson)

@@ -1,1 +1,1 @@
-{"file":"tests/link/reject_cause_dropped_unnamed_error/main.ts","line":10,"column":12,"endLine":10,"endColumn":31,"severity":"error","code":"NL2851","message":"the failure in `r` is dropped: keep `r.error` as the new error's `cause`, or write `r.context(…)`"}
+{"file":"tests/link/reject_cause_dropped_unnamed_error/main.ts","line":10,"column":12,"endLine":10,"endColumn":31,"severity":"error","code":"NL2851","doc":"docs/reference/diagnostics/nl2xxx.md#nl2851","message":"the failure in `r` is dropped: keep `r.error` as the new error's `cause`, or write `r.context(…)`"}

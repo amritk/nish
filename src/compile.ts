@@ -91,7 +91,7 @@ import { packageDirOf, packageNameOf } from "./packages"
 import { basenameWithout, dirname, joinPath } from "./paths"
 import { hexOfI64, jsonQuote, splitByte } from "./strings"
 import { codeFor, TOOLCHAIN } from "./codes"
-import { Diagnostic, formatList, SourceFile } from "./diagnostics"
+import { Diagnostic, docFor, formatList, SourceFile } from "./diagnostics"
 import { EmittedProgram, emitTypeScript } from "./emit-ts"
 import { emitFaultEvals } from "./fault-eval"
 import { fixProgram, loadRoots } from "./fix"
@@ -431,7 +431,10 @@ const reportWarnings = (warnings: Diagnostic[], kind: string, json: boolean, sty
  */
 const reportRootFailure = (message: string, json: boolean): void => {
   if (json) {
-    console.log(`{"severity":"error","code":"${codeFor("error", message)}","message":${jsonQuote(message)}}`)
+    const code = codeFor("error", message)
+    console.log(
+      `{"severity":"error","code":"${code}","doc":"${docFor(code)}","message":${jsonQuote(message)}}`
+    )
     return
   }
   console.error(`error: ${message}`)
@@ -461,7 +464,9 @@ const reportLoadFailure = (compilation: Compilation, json: boolean): void => {
  */
 const reportToolchainFailure = (message: string, json: boolean): void => {
   if (json) {
-    console.log(`{"severity":"error","code":"${TOOLCHAIN}","message":${jsonQuote(message)}}`)
+    console.log(
+      `{"severity":"error","code":"${TOOLCHAIN}","doc":"${docFor(TOOLCHAIN)}","message":${jsonQuote(message)}}`
+    )
     return
   }
   console.error(message)
