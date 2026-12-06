@@ -3,6 +3,7 @@
 entry: src/hygiene.ts src/context.ts src/diagnostics.ts std/cli.ts src/codes.ts src/strings.ts src/map.ts src/lexer.ts src/tokens.ts src/nodes.ts src/program.ts src/region.ts src/branding.ts src/std-modules.ts src/paths.ts src/nish-modules.ts src/packages.ts src/panics.ts src/attributes.ts src/emit-secret.ts src/emit.ts src/failure-seams.ts src/emit-classes.ts src/emit-builtins.ts src/builtins.ts src/annotations.ts src/secret.ts src/parallel.ts src/constants.ts src/async-check.ts src/expressions.ts src/defaults.ts src/parser.ts src/overloads.ts src/declarations.ts src/checker.ts src/accumulate.ts src/escape.ts src/emit-util.ts src/symbols.ts src/types.ts src/ice.ts src/emit-arrays.ts src/arrays.ts src/simd.ts src/runtime.ts src/members.ts src/temporal-global.ts src/result.ts src/structs.ts src/failure.ts src/generics.ts src/c-symbols.ts src/json-typed.ts src/handles.ts src/shm-window.ts src/region-check.ts src/region-rules.ts src/emit-result.ts src/emit-strings.ts src/bounds.ts src/caller-contract.ts src/options.ts src/ir.ts src/kernels.ts src/fusion.ts src/fnrefs.ts src/visibility.ts src/parents.ts src/module-storage.ts src/emit-ops.ts src/emit-control.ts src/emit-parallel.ts src/emit-map.ts src/validator.ts src/emit-root.ts src/tbaa.ts src/assignment.ts src/script.ts src/statements.ts src/loop-flow.ts src/host-module.ts src/target.ts src/emit-region.ts src/emit-shm-window.ts src/emit-json.ts src/emit-async.ts src/capabilities.ts src/debug.ts src/emit-fnrefs.ts src/emit-accumulate.ts src/compat.ts src/fault-contract.ts src/fault-eval.ts src/files.ts src/window-contract.ts src/contract-violation.ts
 import CheckContext from "./context" -> struct CheckContext
 import Diagnostic from "./diagnostics" -> struct Diagnostic
+import Edit from "./diagnostics" -> struct Edit
 import bindsHiddenReceiver from "./nodes" -> function @bindsHiddenReceiver
 import FLAG_USING from "./nodes" -> const FLAG_USING
 import isPatternName from "./nodes" -> function @isPatternName
@@ -31,7 +32,7 @@ function checkHygiene(ctx: CheckContext, body: Node): void -> @checkHygiene [exp
   sharedWrite: via collectDeclared
   calls: collectDeclared markUse reportUnread walkHygiene
   pointer ctx: size=464 writesThrough=false captured=false passedTo=reportUnread#0 walkHygiene#0
-  pointer body: size=40 writesThrough=true captured=true passedTo=collectDeclared#1 markUse#1 walkHygiene#1
+  pointer body: size=40 writesThrough=true captured=true passedTo=collectDeclared#1 markUse#1 reportUnread#1 walkHygiene#1
   stackSites=1 stackLocals=1
   local +0:9 declared: Declared[] (const)
   callee +1:3 collectDeclared -> @collectDeclared
@@ -39,18 +40,21 @@ function checkHygiene(ctx: CheckContext, body: Node): void -> @checkHygiene [exp
   local +3:14 d: Declared (const)
   callee +4:5 reportUnread -> @reportUnread
   callee +6:3 walkHygiene -> @walkHygiene
-function holdFinding(ctx: CheckContext, node: Node, message: string): void -> @holdFinding
+function holdFinding(ctx: CheckContext, node: Node, message: string, fix: Edit[], review: Edit[]): void -> @holdFinding
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  escaping: message
+  escaping: fix message review
   calls: Diagnostic.constructor StringSet.add StringSet.has nish_alloc_struct nish_array_grow nish_str_concat nish_str_from_i32
   pointer ctx: size=464 writesThrough=false captured=false
   pointer node: size=40 writesThrough=false captured=false
+  pointer fix: size=0 writesThrough=true captured=true
+  pointer review: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-  local -5:9 key: string (const)
-  callee -4:7 StringSet.has -> @StringSet.has
-  callee -1:3 StringSet.add -> @StringSet.add
-  callee +0:20 new Diagnostic -> @Diagnostic.constructor
+  local -8:9 key: string (const)
+  callee -7:7 StringSet.has -> @StringSet.has
+  callee -4:3 StringSet.add -> @StringSet.add
+  local -3:9 finding: Diagnostic (const)
+  callee -3:19 new Diagnostic -> @Diagnostic.constructor
 function collectDeclared(program: CheckedProgram, node: Node, inVar: boolean, out: Declared[]): void -> @collectDeclared
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -107,11 +111,12 @@ function markUse(program: CheckedProgram, node: Node, declared: Declared[], valu
   callee +35:7 markUse -> @markUse
   local +39:14 child: Node (const)
   callee +40:5 markUse -> @markUse
-function reportUnread(ctx: CheckContext, d: Declared): void -> @reportUnread
+function reportUnread(ctx: CheckContext, body: Node, d: Declared): void -> @reportUnread
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via holdFinding
-  calls: TypeTable.isResult holdFinding isPatternName nish_panic_index nish_str_at nish_str_concat
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=holdFinding#0
+  calls: CheckContext.edit TypeTable.isResult holdFinding isPatternName nish_panic_index nish_str_at nish_str_concat renameMentions
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.edit#0 holdFinding#0
+  pointer body: size=40 writesThrough=false captured=false passedTo=renameMentions#1
   pointer d: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 name: string (const)
@@ -121,24 +126,49 @@ function reportUnread(ctx: CheckContext, d: Declared): void -> @reportUnread
   local +8:9 shorthand: boolean (const)
   callee +9:5 isPatternName -> @isPatternName
   local +10:9 renamed: string (const)
-  callee +11:3 holdFinding -> @holdFinding
-function walkHygiene(ctx: CheckContext, node: Node): void -> @walkHygiene
+  local +13:9 declaration: Node (const)
+  local +14:9 rename: Edit[] (const)
+  callee +15:5 CheckContext.edit -> @CheckContext.edit
+  callee +17:3 renameMentions -> @renameMentions
+  callee +18:3 holdFinding -> @holdFinding
+function renameMentions(program: CheckedProgram, node: Node, local: Local, declared: i32, name: string, out: Edit[]): void -> @renameMentions
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: declared name
+  calls: Edit.constructor nish_alloc_struct nish_array_grow nish_panic_index renameMentions sourceLocal
+  pointer program: size=936 writesThrough=false captured=false passedTo=renameMentions#0
+  pointer node: size=40 writesThrough=false captured=false
+  pointer local: size=64 writesThrough=false captured=false passedTo=renameMentions#2
+  pointer out: size=0 writesThrough=true captured=false passedTo=renameMentions#5
+  stackSites=0 stackLocals=0
+  local -2:11 bound: Local | null (const)
+  callee -2:19 sourceLocal -> @sourceLocal
+  callee +0:16 new Edit -> @Edit.constructor
+  local +4:14 child: Node (const)
+  callee +5:5 renameMentions -> @renameMentions
+function walkHygiene(ctx: CheckContext, node: Node, statement: Node | null, deletable: boolean): void -> @walkHygiene
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via holdFinding
-  calls: checkRepeatedCondition checkSameOperands checkUnsignedZero holdFinding hygieneUnwrap isPure nish_panic_index nish_str_concat nish_str_eq walkHygiene
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=holdFinding#0 checkRepeatedCondition#0 checkSameOperands#0 checkUnsignedZero#0 walkHygiene#0
-  pointer node: size=40 writesThrough=false captured=false passedTo=checkRepeatedCondition#1 checkSameOperands#1 checkUnsignedZero#1
+  escaping: deletable
+  calls: CheckContext.deleteStatement checkRepeatedCondition checkSameOperands checkUnsignedZero holdFinding hygieneUnwrap isPure nish_panic_index nish_str_concat nish_str_eq walkHygiene
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.deleteStatement#0 holdFinding#0 walkHygiene#0 checkRepeatedCondition#0 checkSameOperands#0 checkUnsignedZero#0 walkHygiene#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.deleteStatement#1 walkHygiene#2 checkRepeatedCondition#1 checkSameOperands#1 checkUnsignedZero#1
+  pointer statement: size=40 writesThrough=false captured=false passedTo=checkSameOperands#2
   stackSites=0 stackLocals=0
   local +0:11 expr: Node (const)
   callee +0:18 hygieneUnwrap -> @hygieneUnwrap
   callee +1:41 isPure -> @isPure
-  local +2:13 hint: string (const)
+  local +4:13 typo: boolean (const)
+  local +5:13 deletion: Edit[] (const)
+  callee +5:45 CheckContext.deleteStatement -> @CheckContext.deleteStatement
   callee +6:7 holdFinding -> @holdFinding
-  callee +15:5 checkRepeatedCondition -> @checkRepeatedCondition
-  callee +18:5 checkSameOperands -> @checkSameOperands
-  callee +19:5 checkUnsignedZero -> @checkUnsignedZero
-  local +21:14 child: Node (const)
-  callee +22:5 walkHygiene -> @walkHygiene
+  callee +15:5 walkHygiene -> @walkHygiene
+  callee +19:5 checkRepeatedCondition -> @checkRepeatedCondition
+  callee +22:5 checkSameOperands -> @checkSameOperands
+  callee +23:5 checkUnsignedZero -> @checkUnsignedZero
+  local +25:9 block: boolean (const)
+  local +26:14 child: Node (const)
+  callee +27:5 walkHygiene -> @walkHygiene
 function hygieneUnwrap(node: Node): Node -> @hygieneUnwrap
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
   escaping: node
@@ -203,28 +233,33 @@ function isFloating(ctx: CheckContext, node: Node): boolean -> @isFloating
   stackSites=0 stackLocals=0
   local +0:9 type: i32 (const)
   callee +1:46 TypeTable.isVector -> @TypeTable.isVector
-function checkSameOperands(ctx: CheckContext, node: Node): void -> @checkSameOperands
+function checkSameOperands(ctx: CheckContext, node: Node, statement: Node | null, deletable: boolean): void -> @checkSameOperands
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via holdFinding
-  calls: CheckContext.textOf holdFinding isFloating nish_panic_index nish_str_concat nish_str_eq sameValue
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=holdFinding#0 CheckContext.textOf#0 CheckContext.textOf#0 isFloating#0 holdFinding#0 CheckContext.textOf#0 CheckContext.textOf#0
+  calls: CheckContext.deleteStatement CheckContext.edit CheckContext.textOf holdFinding isFloating nish_panic_index nish_str_concat nish_str_eq sameValue
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.edit#0 CheckContext.textOf#0 CheckContext.deleteStatement#0 holdFinding#0 CheckContext.textOf#0 CheckContext.textOf#0 isFloating#0 holdFinding#0 CheckContext.textOf#0 CheckContext.textOf#0
   pointer node: size=40 writesThrough=false captured=false passedTo=holdFinding#1 CheckContext.textOf#1 holdFinding#1 CheckContext.textOf#1
+  pointer statement: size=40 writesThrough=false captured=false passedTo=CheckContext.deleteStatement#1
   stackSites=0 stackLocals=0
   local +0:9 op: string (const)
   local +1:9 left: Node (const)
   local +2:9 right: Node (const)
   callee +4:9 sameValue -> @sameValue
-  callee +5:7 holdFinding -> @holdFinding
-  callee +8:14 CheckContext.textOf -> @CheckContext.textOf
-  callee +8:46 CheckContext.textOf -> @CheckContext.textOf
-  local +13:9 ordered: boolean (const)
-  local +14:9 comparison: boolean (const)
-  local +16:9 other: boolean (const)
-  callee +28:8 sameValue -> @sameValue
-  callee +31:19 isFloating -> @isFloating
-  callee +34:3 holdFinding -> @holdFinding
-  callee +37:41 CheckContext.textOf -> @CheckContext.textOf
-  callee +37:69 CheckContext.textOf -> @CheckContext.textOf
+  local +9:11 fix: Edit[] (let)
+  callee +11:16 CheckContext.edit -> @CheckContext.edit
+  callee +11:47 CheckContext.textOf -> @CheckContext.textOf
+  callee +13:16 CheckContext.deleteStatement -> @CheckContext.deleteStatement
+  callee +15:7 holdFinding -> @holdFinding
+  callee +18:14 CheckContext.textOf -> @CheckContext.textOf
+  callee +18:46 CheckContext.textOf -> @CheckContext.textOf
+  local +25:9 ordered: boolean (const)
+  local +26:9 comparison: boolean (const)
+  local +28:9 other: boolean (const)
+  callee +40:8 sameValue -> @sameValue
+  callee +43:19 isFloating -> @isFloating
+  callee +46:3 holdFinding -> @holdFinding
+  callee +49:41 CheckContext.textOf -> @CheckContext.textOf
+  callee +49:69 CheckContext.textOf -> @CheckContext.textOf
 function checkRepeatedCondition(ctx: CheckContext, node: Node): void -> @checkRepeatedCondition
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via holdFinding

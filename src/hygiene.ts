@@ -418,12 +418,12 @@ const checkSameOperands = (
       // one inside a larger expression into the value it gives. A statement
       // that cannot be deleted (`if (c) x = x`) gets no fix: its value alone
       // would be a statement with no effect.
-      const fix: Edit[] =
-        statement === null
-          ? [ctx.edit(node.start, node.end, ctx.textOf(right))]
-          : deletable
-            ? [ctx.deleteStatement(statement)]
-            : []
+      let fix: Edit[] = []
+      if (statement === null) {
+        fix = [ctx.edit(node.start, node.end, ctx.textOf(right))]
+      } else if (deletable) {
+        fix = [ctx.deleteStatement(statement)]
+      }
       holdFinding(
         ctx,
         node,
