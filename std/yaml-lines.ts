@@ -10,16 +10,19 @@
  *
  *     const lines = new YamlLineIndex(text)
  *     lines.line(offset)     // 1-based
- *     lines.column(offset)   // 1-based, in characters
+ *     lines.column(offset)   // Ok(1-based, in characters), or Err
  *
  * The index scans the text once, with `indexOf`, to record where each line
  * starts; every lookup after that is a binary search. A line break is LF, CR
  * LF or a lone CR (YAML 1.2 §5.4, `b-break`), and CR LF is one break, not two,
  * so a Windows file has as many lines as a Unix one.
  *
- * An offset is clamped to `[0, text.length]` first, so a range's `end`, one
- * past its last byte, has a position too, and a slip below zero reads as the
- * start rather than panicking. `column` counts characters: every byte that is
+ * `line` clamps an offset to `[0, text.length]` first, so a slip below zero
+ * reads as the first line rather than panicking. `column` and `byteColumn`
+ * answer a `Result` instead: an offset from 0 to `text.length` (a range's
+ * `end`, one past its last byte, included) is `Ok`, and one outside the text,
+ * or a column past the largest `i32`, is an `Err` that names the offset, so a
+ * slip is never mistaken for a place. `column` counts characters: every byte that is
  * not a UTF-8 continuation byte, so `é` is one column natively. `byteColumn`
  * counts bytes, which is what an editor that indexes lines by byte wants.
  * Under Node a string is UTF-16 and `column` still skips every unit from
@@ -33,6 +36,14 @@ const YAML_LINES_CONTINUATION: i32 = 128
 const YAML_LINES_LEAD: i32 = 192
 /** The largest column an `i32` holds; one past a line this long has none. */
 const YAML_LINES_MAX_COLUMN: i32 = 2147483647
+
+/** The `Err` of a `column` or `byteColumn` asked for an offset outside the text. */
+const yamlLinesOutside = (offset: i32, length: i32): string =>
+  `offset ${offset} is outside the text, whose offsets run from 0 to ${length}`
+
+/** The `Err` of a `column` or `byteColumn` whose answer no `i32` holds. */
+const yamlLinesTooWide = (offset: i32): string =>
+  `offset ${offset} is past column 2147483647 of its line, which no i32 holds`
 
 /**
  * Where each line of one text starts, for turning byte offsets into lines and
@@ -119,47 +130,54 @@ export class YamlLineIndex {
   /**
    * Where an offset is on its line, in characters.
    *
-   * @param offset A byte offset into the text; clamped to `[0, text.length]`.
-   * @returns The 1-based column: one more than the characters between the line's start and
+   * @param offset A byte offset into the text, from 0 to `text.length`.
+   * @returns `Ok` of the 1-based column: one more than the characters between the line's start and
    *   `offset`, a UTF-8 continuation byte not counting (under Node, a UTF-16 unit from `0x80` to `0xBF`
-   *   not counting either, so `©` is not a column); `-1` past a line of 2^31 - 1 characters, whose
-   *   next column no `i32` holds.
+   *   not counting either, so `©` is not a column). `Err` naming the offset when it lies outside the
+   *   text, or when it is past a line of 2^31 - 1 characters, whose next column no `i32` holds.
    */
-  column(offset: i32): i32 {
-    const at: i32 = this.clamp(offset)
+  column(offset: i32): Result<i32, string> {
     const text: string = this.text
     const length: i32 = toI32(text.length)
-    let i: i32 = this.lineStart(this.linesFrom(at))
+    if (offset < 0 || offset > length) {
+      return Err(yamlLinesOutside(offset, length))
+    }
+    let i: i32 = this.lineStart(this.linesFrom(offset))
     let column: i32 = 1
-    while (i >= 0 && i < at && i < length) {
+    while (i >= 0 && i < offset && i < length) {
       const code: i32 = toI32(text.charCodeAt(i))
       if (code < YAML_LINES_CONTINUATION || code >= YAML_LINES_LEAD) {
         if (column >= YAML_LINES_MAX_COLUMN) {
-          return -1
+          return Err(yamlLinesTooWide(offset))
         }
         column += 1
       }
       i += 1
     }
-    return column
+    return Ok(column)
   }
 
   /**
    * Where an offset is on its line, in bytes.
    *
-   * @param offset A byte offset into the text; clamped to `[0, text.length]`.
-   * @returns The 1-based column: one more than the bytes between the line's start and `offset`
-   *   (under Node, UTF-16 units); `-1` past a line of 2^31 - 1 bytes, whose next column no `i32`
-   *   holds.
+   * @param offset A byte offset into the text, from 0 to `text.length`.
+   * @returns `Ok` of the 1-based column: one more than the bytes between the line's start and
+   *   `offset` (under Node, UTF-16 units). `Err` naming the offset when it lies outside the text,
+   *   or when it is past a line of 2^31 - 1 bytes, whose next column no `i32` holds.
    */
-  byteColumn(offset: i32): i32 {
-    const at: i32 = this.clamp(offset)
-    const start: i32 = this.lineStart(this.linesFrom(at))
-    if (start < 0 || start > at) {
-      return -1
+  byteColumn(offset: i32): Result<i32, string> {
+    const length: i32 = toI32(this.text.length)
+    if (offset < 0 || offset > length) {
+      return Err(yamlLinesOutside(offset, length))
     }
-    const span: i32 = at - start
-    return span < YAML_LINES_MAX_COLUMN ? span + 1 : -1
+    const start: i32 = this.lineStart(this.linesFrom(offset))
+    // The search answers the last line start at or before `offset`, so this
+    // holds; the test is what lets `offset - start` be proved in range.
+    if (start < 0 || start > offset) {
+      return Err(`offset ${offset} lies outside its line, recorded as starting at ${start}`)
+    }
+    const span: i32 = offset - start
+    return span < YAML_LINES_MAX_COLUMN ? Ok(span + 1) : Err(yamlLinesTooWide(offset))
   }
 
   /** `offset` clamped to `[0, text.length]`. */
@@ -177,17 +195,19 @@ export class YamlLineIndex {
    */
   private linesFrom(at: i32): i32 {
     const starts: i32[] = this.starts
-    const count: i32 = toI32(starts.length)
-    let low: i32 = 0
-    let high: i32 = count
-    while (low >= 0 && low < high && high <= count) {
-      const mid: i32 = toI32((toI64(low) + toI64(high)) >> toI64(1))
-      if (mid >= 0 && mid < count && starts[mid] <= at) {
+    const count: u32 = toU32(starts.length)
+    // `low` and `high` stay in `[0, count]`, and `count`, one more than the
+    // text's line breaks, is below 2^31, so `low + high` never wraps a `u32`.
+    let low: u32 = 0
+    let high: u32 = count
+    while (low < high) {
+      const mid: u32 = (low + high) >> 1
+      if (mid < toU32(starts.length) && starts[mid] <= at) {
         low = mid + 1
       } else {
         high = mid
       }
     }
-    return low
+    return toI32(low)
   }
 }

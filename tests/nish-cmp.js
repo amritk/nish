@@ -2735,6 +2735,8 @@ const TERM_TS_PANIC_FREE = "std/term.ts panic-free"
 const TEMPORAL_PANIC_FREE = "std/temporal.ts panic-free"
 /** The changelog words of WP86 S2: std/yaml.ts proves its indexes and arithmetic, and parseYaml builds under the no-panic default. */
 const YAML_PANIC_FREE = "make std/yaml.ts panic-free"
+/** The changelog words of WP86 S3, whose PR subject keeps them: YamlLineIndex column and byteColumn answer a Result. */
+const WP86_S3_ERROR_CHECKS = "YamlLineIndex column and byteColumn answer a Result"
 /** The changelog words of WP85 S2: std's term-pixels, term-io, term-rate and term-probe modules prove or drop their panic sites. */
 const TERM_PANIC_FREE = "term-pixels, term-io, term-rate and term-probe panic-free"
 /** The changelog words of examples-strict S4b: Framebuffer's Result-returning factory and resize. */
@@ -27095,6 +27097,11 @@ const DECLARED = [
   ...byFinding(TEMPORAL_PANIC_FREE)(
     "the program calls tryPlainDate, tryPlainDateFrom and PlainDate.tryAdd, which are new in this release (WP87 S1), so the seed's standard library has no such exports and refuses it",
     { "tests/link/std_temporal_result/main.ts": ["exit"] }
+  ),
+  // WP86 S3: YamlLineIndex column and byteColumn answer a Result.
+  ...byFinding(WP86_S3_ERROR_CHECKS)(
+    "the program calls `unwrapOr` on YamlLineIndex's column or byteColumn, which answer a Result with this change where the seed's answer an i32, so the reference refuses it",
+    { "bench/std-yaml-json.ts": ["exit"], "tests/link/std_yaml_json/main.ts": ["exit"] }
   ),
   // WP86 S2: std/yaml.ts proves its panic sites.
   ...byFinding(YAML_PANIC_FREE)(
