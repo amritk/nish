@@ -3409,42 +3409,53 @@ const checkHasThenGet = (walk: PerfWalk, stmt: Node): void => {
   // the first that finds a `get` reports and returns.
   const found: Node[] = []
   for (let i = 0; i < guards.length; i++) {
-    const has = guards[i]
-    if (has.kind !== NodeKind.Call || perfMethodOf(has) !== "has") {
-      continue
+    if (reportGuardGet(ctx, guards, i, branch, found)) {
+      return
     }
-    const owner = perfCollectionOwner(ctx, has)
-    if (owner === null || !isMapOwner(owner)) {
-      continue
-    }
-    const table = perfReceiverOf(has)
-    const key = unwrapPerfParens(has.children[1].children[0])
-    if (!isPerfPlace(ctx, table) || !isPerfPlace(ctx, key)) {
-      continue
-    }
-    // Only what runs after the `has` can repeat its lookup: the operands to
-    // its right, then the branch.
-    let open = true
-    for (let j = i + 1; j < guards.length && open; j++) {
-      open = scanForGet(ctx, guards[j], table, key, found)
-    }
-    if (open) {
-      scanForGet(ctx, branch, table, key, found)
-    }
-    if (found.length === 0) {
-      continue
-    }
-    const tableText = perfPlaceText(ctx, table)
-    const keyText = perfPlaceText(ctx, key)
-    const get = `${tableText}.get(${keyText})`
-    ctx.performance(
-      found[0],
-      `\`${tableText}.has(${keyText})\` and then \`${get}\` hash the key and search the table twice: ` +
-        `call \`${get}\` once, bind it to a \`const\` and test that with \`!== undefined\`, ` +
-        "which narrows it to the value"
-    )
-    return
   }
+}
+
+/**
+ * Whether `guards[i]` is a `has` on a `Map` whose key a later guard or
+ * `branch` reads again with `get`, reporting it when it is. A function of its
+ * own so that what one guard allocates is released before the next.
+ */
+const reportGuardGet = (ctx: CheckContext, guards: Node[], i: i32, branch: Node, found: Node[]): boolean => {
+  const has = guards[i]
+  if (has.kind !== NodeKind.Call || perfMethodOf(has) !== "has") {
+    return false
+  }
+  const owner = perfCollectionOwner(ctx, has)
+  if (owner === null || !isMapOwner(owner)) {
+    return false
+  }
+  const table = perfReceiverOf(has)
+  const key = unwrapPerfParens(has.children[1].children[0])
+  if (!isPerfPlace(ctx, table) || !isPerfPlace(ctx, key)) {
+    return false
+  }
+  // Only what runs after the `has` can repeat its lookup: the operands to its
+  // right, then the branch.
+  let open = true
+  for (let j = i + 1; j < guards.length && open; j++) {
+    open = scanForGet(ctx, guards[j], table, key, found)
+  }
+  if (open) {
+    scanForGet(ctx, branch, table, key, found)
+  }
+  if (found.length === 0) {
+    return false
+  }
+  const tableText = perfPlaceText(ctx, table)
+  const keyText = perfPlaceText(ctx, key)
+  const get = `${tableText}.get(${keyText})`
+  ctx.performance(
+    found[0],
+    `\`${tableText}.has(${keyText})\` and then \`${get}\` hash the key and search the table twice: ` +
+      `call \`${get}\` once, bind it to a \`const\` and test that with \`!== undefined\`, ` +
+      "which narrows it to the value"
+  )
+  return true
 }
 
 /** The operands of an `&&` chain, left to right, through parentheses. */
@@ -3496,7 +3507,7 @@ const scanForGet = (ctx: CheckContext, node: Node, table: Node, key: Node, found
     (node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--"))
   if (written) {
     const target = unwrapPerfParens(node.children[0])
-    if (writesThrough(ctx, target, table) || writesThrough(ctx, target, key)) {
+    if (perfWritesThrough(ctx, target, table) || perfWritesThrough(ctx, target, key)) {
       return false
     }
   }
@@ -3528,7 +3539,7 @@ const changesNothing = (ctx: CheckContext, call: Node): boolean => {
  * Whether writing `target` changes `place`: it is `place` itself, or a
  * receiver `place` is read through (`node` and `node.next` for `node.next.key`).
  */
-const writesThrough = (ctx: CheckContext, target: Node, place: Node): boolean => {
+const perfWritesThrough = (ctx: CheckContext, target: Node, place: Node): boolean => {
   let p = place
   while (p.kind === NodeKind.Member) {
     if (samePerfPlace(ctx, target, p)) {

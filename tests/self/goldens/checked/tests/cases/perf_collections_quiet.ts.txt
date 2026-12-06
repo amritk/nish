@@ -727,6 +727,26 @@ function sortWith<i32, (a, b) => ...>(xs: i32[], cmp: void): i32[] -> @nish.sort
   callee +21:7 mergePass<i32, (a, b) => ...> -> @nish.mergePass$i32$fn.17.sortedOnce$arrow0
   callee +24:13 stepTo -> @nish.stepTo
   callee +27:5 copyRun<i32> -> @nish.copyRun$i32
+function sortWith<i32, (a, b) => ...>(xs: i32[], cmp: void): i32[] -> @nish.sortWith$i32$fn.15.resorted$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via nish.copyRun$i32
+  escaping: xs
+  calls: nish.copyRun$i32 nish.insertionRun$i32$fn.15.resorted$arrow0 nish.mergePass$i32$fn.15.resorted$arrow0 nish.stepTo nish_arena_mark nish_arena_release
+  pointer xs: size=0 writesThrough=true captured=true passedTo=nish.copyRun$i32#0 nish.insertionRun$i32$fn.15.resorted$arrow0#1 nish.mergePass$i32$fn.15.resorted$arrow0#1 nish.mergePass$i32$fn.15.resorted$arrow0#0 nish.copyRun$i32#1
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +7:9 tmp: i32[] (const)
+  callee +8:3 copyRun<i32> -> @nish.copyRun$i32
+  local +9:7 lo: i32 (let)
+  local +11:11 hi: i32 (const)
+  callee +11:16 stepTo -> @nish.stepTo
+  callee +12:5 insertionRun<i32, (a, b) => ...> -> @nish.insertionRun$i32$fn.15.resorted$arrow0
+  local +15:7 inTmp: boolean (let)
+  local +16:7 width: i32 (let)
+  callee +19:7 mergePass<i32, (a, b) => ...> -> @nish.mergePass$i32$fn.15.resorted$arrow0
+  callee +21:7 mergePass<i32, (a, b) => ...> -> @nish.mergePass$i32$fn.15.resorted$arrow0
+  callee +24:13 stepTo -> @nish.stepTo
+  callee +27:5 copyRun<i32> -> @nish.copyRun$i32
 function copyRun<i32>(src: i32[], dst: i32[], lo: i32, hi: i32): void -> @nish.copyRun$i32 [instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -766,6 +786,37 @@ function mergePass<i32, (a, b) => ...>(src: i32[], dst: i32[], cmp: void, n: i32
   local +3:11 hi: i32 (const)
   callee +3:16 stepTo -> @nish.stepTo
   callee +4:5 mergeRuns<i32, (a, b) => ...> -> @nish.mergeRuns$i32$fn.17.sortedOnce$arrow0
+function insertionRun<i32, (a, b) => ...>(src: i32[], dst: i32[], cmp: void, lo: i32, hi: i32): void -> @nish.insertionRun$i32$fn.15.resorted$arrow0 [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: lo
+  calls: resorted$arrow0
+  pointer src: size=0 writesThrough=true captured=false
+  pointer dst: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -12:7 d: i32 (let)
+  local -10:11 p: i32 (const)
+  callee -9:11 (a, b) => ... -> @resorted$arrow0
+  local -2:9 r: i32 (let)
+  local -1:14 k: i32 (let)
+  local +5:12 i: i32 (let)
+  local +6:9 j: i32 (let)
+  local +8:13 k: i32 (const)
+  callee +9:13 (a, b) => ... -> @resorted$arrow0
+function mergePass<i32, (a, b) => ...>(src: i32[], dst: i32[], cmp: void, n: i32, width: i32): void -> @nish.mergePass$i32$fn.15.resorted$arrow0 [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.mergeRuns$i32$fn.15.resorted$arrow0
+  escaping: n width
+  calls: nish.mergeRuns$i32$fn.15.resorted$arrow0 nish.stepTo
+  pointer src: size=0 writesThrough=true captured=false passedTo=nish.mergeRuns$i32$fn.15.resorted$arrow0#0
+  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.mergeRuns$i32$fn.15.resorted$arrow0#1
+  stackSites=0 stackLocals=0
+  local +0:7 lo: i32 (let)
+  local +2:11 mid: i32 (const)
+  callee +2:17 stepTo -> @nish.stepTo
+  local +3:11 hi: i32 (const)
+  callee +3:16 stepTo -> @nish.stepTo
+  callee +4:5 mergeRuns<i32, (a, b) => ...> -> @nish.mergeRuns$i32$fn.15.resorted$arrow0
 function mergeRuns<i32, (a, b) => ...>(src: i32[], dst: i32[], cmp: void, lo: i32, mid: i32, hi: i32): void -> @nish.mergeRuns$i32$fn.17.sortedOnce$arrow0 [instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
@@ -782,6 +833,22 @@ function mergeRuns<i32, (a, b) => ...>(src: i32[], dst: i32[], cmp: void, lo: i3
   local -7:12 k: i32 (let)
   local -6:9 right: boolean (let)
   callee -4:15 (a, b) => ... -> @sortedOnce$arrow0
+function mergeRuns<i32, (a, b) => ...>(src: i32[], dst: i32[], cmp: void, lo: i32, mid: i32, hi: i32): void -> @nish.mergeRuns$i32$fn.15.resorted$arrow0 [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  escaping: hi lo mid
+  calls: nish.copyRun$i32 resorted$arrow0
+  pointer src: size=0 writesThrough=true captured=false passedTo=nish.copyRun$i32#0
+  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.copyRun$i32#1
+  stackSites=0 stackLocals=0
+  local -15:11 last: i32 (const)
+  callee -14:39 (a, b) => ... -> @resorted$arrow0
+  callee -13:7 copyRun<i32> -> @nish.copyRun$i32
+  local -9:7 i: i32 (let)
+  local -8:7 j: i32 (let)
+  local -7:12 k: i32 (let)
+  local -6:9 right: boolean (let)
+  callee -4:15 (a, b) => ... -> @resorted$arrow0
 module std/array.ts [package nish]
 function map<i32, i32, (x) => ...>(xs: readonly i32[], f: void): i32[] -> @nish.map$i32$i32$fn.13.mapped$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
@@ -799,11 +866,58 @@ function sliceAll<i32>(xs: readonly i32[]): i32[] -> @nish.sliceAll$i32 [exporte
   stackSites=0 stackLocals=0
   local +0:9 out: i32[] (const)
   local +1:12 i: i32 (let)
+function filter<i32, (x) => ...>(xs: readonly i32[], pred: void): i32[] -> @nish.filter$i32$fn.17.keptFilter$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: keptFilter$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: i32[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: i32 (const)
+  callee +4:9 (x) => ... -> @keptFilter$arrow0
+function map<i32, i32, (x) => ...>(xs: readonly i32[], f: void): i32[] -> @nish.map$i32$i32$fn.17.keptFilter$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: keptFilter$arrow1 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: i32[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (x) => ... -> @keptFilter$arrow1
+function sliceFrom<i32>(xs: readonly i32[], start: i32): i32[] -> @nish.sliceFrom$i32 [exported instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: start
+  calls: nish.slice$i32
+  pointer xs: size=0 writesThrough=false captured=false passedTo=nish.slice$i32#0
+  stackSites=0 stackLocals=0
+  callee +0:71 slice<i32> -> @nish.slice$i32
+function slice<i32>(xs: readonly i32[], start: i32, end: i32): i32[] -> @nish.slice$i32 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow nish_panic nish_str_concat nish_str_from_i64
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 from: i64 (const)
+  local +1:9 to: i64 (const)
+  local +2:9 len: i64 (const)
+  local +6:9 out: i32[] (const)
+  local +7:12 i: i32 (let)
 import Map from "nish/collections" -> generic class Map
 import Set from "nish/collections" -> generic class Set
 import Array.prototype.sort from "nish/sort" -> generic function sortWith
 import Array.prototype.map from "nish/array" -> generic function map
 import Array.prototype.sliceAll from "nish/array" -> generic function sliceAll
+import Array.prototype.sliceFrom from "nish/array" -> generic function sliceFrom
+import Array.prototype.slice from "nish/array" -> generic function slice
+import Array.prototype.filter from "nish/array" -> generic function filter
+struct Named (class) size=8 align=8
+  field name: string index=0 offset=0
+  constructor -> @Named.constructor
+struct Tally (class) size=8 align=8
+  field m: Map<string, i32> index=0 offset=0
+  constructor -> @Tally.constructor
+  method touch -> @Tally.touch
+  method read -> @Tally.read
 function common(xs: i32[], ys: i32[]): i32 -> @common
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Set$i32.add nish.Set$i32.constructor nish.Set$i32.has nish_alloc_struct nish_panic_overflow
@@ -817,14 +931,6 @@ function common(xs: i32[], ys: i32[]): i32 -> @common
   local +4:7 n: i32 (let)
   local +5:14 y: i32 (const)
   callee +6:9 Set<i32>.has -> @nish.Set$i32.has
-function localSearch(ys: i32[]): i32 -> @localSearch
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_overflow
-  pointer ys: size=0 writesThrough=false captured=false
-  stackSites=1 stackLocals=1
-  local +0:7 n: i32 (let)
-  local +1:14 y: i32 (const)
-  local +2:11 row: i32[] (const)
 function lookup(m: Map<string, i32>, k: string): i32 -> @lookup
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: k
@@ -886,6 +992,119 @@ function sortedOnce(xs: i32[]): i32 -> @sortedOnce
   stackSites=0 stackLocals=0
   local -1:12 i: i32 (let)
   callee +2:3 sortWith<i32, (a, b) => ...> -> @nish.sortWith$i32$fn.17.sortedOnce$arrow0
+function resorted(xs: i32[]): i32 -> @resorted
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.sortWith$i32$fn.15.resorted$arrow0
+  calls: nish.sortWith$i32$fn.15.resorted$arrow0 nish_panic_index nish_panic_overflow
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 n: i32 (let)
+  local +1:7 row: i32[] (let)
+  local +2:14 x: i32 (const)
+  callee +4:5 sortWith<i32, (a, b) => ...> -> @nish.sortWith$i32$fn.15.resorted$arrow0
+function Named.constructor(this: Named, name: string): void -> @Named.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: name
+  pointer this: size=8 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function Tally.constructor(this: Tally, m: Map<string, i32>): void -> @Tally.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: m
+  pointer this: size=8 writesThrough=true captured=false
+  pointer m: size=56 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+function Tally.touch(this: Tally): void -> @Tally.touch [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Map$str$i32.clear
+  calls: nish.Map$str$i32.clear
+  pointer this: size=8 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:5 Map<string, i32>.clear -> @nish.Map$str$i32.clear
+function Tally.read(this: Tally, k: string): i32 -> @Tally.read [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Tally.touch
+  escaping: k
+  calls: Tally.touch nish.Map$str$i32.has nish.Map$str$i32.probe nish.Map$str$i32.valueAt
+  pointer this: size=8 writesThrough=false captured=false passedTo=Tally.touch#0
+  stackSites=0 stackLocals=0
+  callee +0:9 Map<string, i32>.has -> @nish.Map$str$i32.has
+  callee +1:7 Tally.touch -> @Tally.touch
+  callee +2:14 Map<string, i32>.probe -> @nish.Map$str$i32.probe
+function prefixWrite(m: Map<string, i32>, p: Named, q: Named): i32 -> @prefixWrite
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: p q
+  calls: nish.Map$str$i32.has nish.Map$str$i32.probe nish.Map$str$i32.valueAt
+  pointer m: size=56 writesThrough=false captured=false passedTo=nish.Map$str$i32.has#0 nish.Map$str$i32.probe#0
+  pointer p: size=8 writesThrough=true captured=true
+  pointer q: size=8 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  local +0:7 cur: Named (let)
+  callee +1:7 Map<string, i32>.has -> @nish.Map$str$i32.has
+  callee +3:12 Map<string, i32>.probe -> @nish.Map$str$i32.probe
+function bump(m: Map<string, i32>, k: string): void -> @bump
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Map$str$i32.set
+  escaping: k
+  calls: nish.Map$str$i32.set
+  pointer m: size=56 writesThrough=true captured=true passedTo=nish.Map$str$i32.set#0
+  stackSites=0 stackLocals=0
+  callee +0:3 Map<string, i32>.set -> @nish.Map$str$i32.set
+function touched(m: Map<string, i32>, k: string): i32 -> @touched
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via bump
+  escaping: k
+  calls: bump nish.Map$str$i32.has nish.Map$str$i32.probe nish.Map$str$i32.valueAt
+  pointer m: size=56 writesThrough=true captured=true passedTo=nish.Map$str$i32.has#0 bump#0 nish.Map$str$i32.probe#0
+  stackSites=0 stackLocals=0
+  callee +0:7 Map<string, i32>.has -> @nish.Map$str$i32.has
+  callee +1:5 bump -> @bump
+  callee +2:12 Map<string, i32>.probe -> @nish.Map$str$i32.probe
+function getFirst(m: Map<string, i32>, k: string): i32 -> @getFirst
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: k
+  calls: nish.Map$str$i32.has nish.Map$str$i32.probe nish.Map$str$i32.valueAt
+  pointer m: size=56 writesThrough=false captured=false passedTo=nish.Map$str$i32.probe#0 nish.Map$str$i32.has#0
+  stackSites=0 stackLocals=0
+  callee +0:8 Map<string, i32>.probe -> @nish.Map$str$i32.probe
+  callee +0:30 Map<string, i32>.has -> @nish.Map$str$i32.has
+function setBetween(m: Map<string, i32>, k: string): i32 -> @setBetween
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via nish.Map$str$i32.setValueAt
+  escaping: k
+  calls: nish.Map$str$i32.probe nish.Map$str$i32.setValueAt nish.Map$str$i32.valueAt nish_arena_mark nish_arena_release
+  pointer m: size=56 writesThrough=true captured=true passedTo=nish.Map$str$i32.has#0 nish.Map$str$i32.set#0 nish.Map$str$i32.probe#0
+  stackSites=0 stackLocals=0
+  callee +0:7 Map<string, i32>.has -> @nish.Map$str$i32.has
+  callee +1:5 Map<string, i32>.set -> @nish.Map$str$i32.set
+  callee +2:12 Map<string, i32>.probe -> @nish.Map$str$i32.probe
+function keptFilter(xs: i32[]): i32 -> @keptFilter
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish.filter$i32$fn.17.keptFilter$arrow0 nish.map$i32$i32$fn.17.keptFilter$arrow1 nish_arena_mark nish_arena_release nish_panic_overflow
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 big: i32[] (const)
+  callee +0:15 filter<i32, (x) => ...> -> @nish.filter$i32$fn.17.keptFilter$arrow0
+  callee +1:10 map<i32, i32, (x) => ...> -> @nish.map$i32$i32$fn.17.keptFilter$arrow1
+function partCopies(xs: i32[]): i32 -> @partCopies
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish.sliceAll$i32 nish.sliceFrom$i32 nish_arena_mark nish_arena_release nish_panic_index nish_panic_overflow
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=1 stackLocals=1
+  local +0:7 n: i32 (let)
+  local +1:12 i: i32 (let)
+  local +2:11 tail: i32[] (const)
+  callee +2:18 sliceFrom<i32> -> @nish.sliceFrom$i32
+  local +3:11 row: i32[] (const)
+  local +4:11 c: i32[] (const)
+  callee +4:15 sliceAll<i32> -> @nish.sliceAll$i32
+function sameKey(m: Map<string, i32>, prefix: string, name: string): i32 -> @sameKey
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.Map$str$i32.probe nish.Map$str$i32.valueAt nish_panic_overflow nish_str_concat
+  pointer m: size=56 writesThrough=false captured=false passedTo=nish.Map$str$i32.probe#0
+  stackSites=0 stackLocals=0
+  local +0:7 n: i32 (let)
+  local +1:12 i: i32 (let)
+  callee +2:10 Map<string, i32>.probe -> @nish.Map$str$i32.probe
 function pairs(m: Map<i32, i32>, a: i32[], b: i32[]): i32 -> @pairs
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Map$i32$i32.probe nish.Map$i32$i32.valueAt nish_panic_overflow
@@ -899,9 +1118,9 @@ function pairs(m: Map<i32, i32>, a: i32[], b: i32[]): i32 -> @pairs
   callee +3:12 Map<i32, i32>.probe -> @nish.Map$i32$i32.probe
 function test(): i32 -> @test [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
-  sharedWrite: via kept
-  calls: bumped common countBig distinct kept localSearch lookup mapped nish.Map$i32$i32.constructor nish.Map$i32$i32.set nish.Map$str$i32.constructor nish.Map$str$i32.set nish_alloc_struct nish_arena_mark nish_arena_release nish_panic_overflow pairs sortedOnce
-  stackSites=5 stackLocals=1
+  sharedWrite: via nish.Map$str$i32.set
+  calls: Named.constructor Tally.constructor Tally.read bumped common countBig distinct getFirst kept keptFilter lookup mapped nish.Map$i32$i32.constructor nish.Map$i32$i32.set nish.Map$str$i32.constructor nish.Map$str$i32.set nish_alloc_struct nish_arena_mark nish_arena_release nish_panic_overflow pairs partCopies prefixWrite resorted sameKey setBetween sortedOnce touched
+  stackSites=6 stackLocals=1
   local +0:9 xs: i32[] (const)
   local +1:9 m: Map<string, i32> (const)
   callee +1:13 new Map<string, i32> -> @nish.Map$str$i32.constructor
@@ -910,20 +1129,42 @@ function test(): i32 -> @test [exported]
   callee +3:18 new Map<i32, i32> -> @nish.Map$i32$i32.constructor
   callee +4:3 Map<i32, i32>.set -> @nish.Map$i32$i32.set
   callee +6:5 common -> @common
-  callee +7:5 localSearch -> @localSearch
-  callee +8:5 lookup -> @lookup
-  callee +9:5 countBig -> @countBig
-  callee +10:5 mapped -> @mapped
-  callee +11:5 distinct -> @distinct
-  callee +12:5 kept -> @kept
-  callee +13:5 bumped -> @bumped
-  callee +14:5 pairs -> @pairs
-  callee +15:5 sortedOnce -> @sortedOnce
+  callee +7:5 lookup -> @lookup
+  callee +8:5 countBig -> @countBig
+  callee +9:5 mapped -> @mapped
+  callee +10:5 distinct -> @distinct
+  callee +11:5 kept -> @kept
+  callee +12:5 bumped -> @bumped
+  callee +13:5 pairs -> @pairs
+  callee +14:5 sortedOnce -> @sortedOnce
+  callee +15:5 resorted -> @resorted
+  callee +16:5 prefixWrite -> @prefixWrite
+  callee +16:20 new Named -> @Named.constructor
+  callee +16:36 new Named -> @Named.constructor
+  callee +17:5 touched -> @touched
+  callee +18:5 Tally.read -> @Tally.read
+  callee +18:5 new Tally -> @Tally.constructor
+  callee +19:5 getFirst -> @getFirst
+  callee +20:5 setBetween -> @setBetween
+  callee +21:5 keptFilter -> @keptFilter
+  callee +22:5 partCopies -> @partCopies
+  callee +23:5 sameKey -> @sameKey
 function (x) => ...(x: i32): i32 -> @mapped$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_overflow
   stackSites=0 stackLocals=0
 function (a, b) => ...(a: i32, b: i32): i32 -> @sortedOnce$arrow0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_overflow
+  stackSites=0 stackLocals=0
+function (a, b) => ...(a: i32, b: i32): i32 -> @resorted$arrow0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_overflow
+  stackSites=0 stackLocals=0
+function (x) => ...(x: i32): boolean -> @keptFilter$arrow0
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function (x) => ...(x: i32): i32 -> @keptFilter$arrow1
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_overflow
   stackSites=0 stackLocals=0
