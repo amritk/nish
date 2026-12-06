@@ -121,7 +121,7 @@ const READING_MUTANTS = [
   ["no streaks", ["      if (k % 3 === 0 && fast > 0.0) {\n", "      if (k % 3 === 0 && fast > 2.0) {\n"]],
   [
     "every density cell read as crowded",
-    ["  return ratio >= 1.0 ? 1.0 : ratio\n", "  return ratio >= 1.0 ? 1.0 : 1.0\n"],
+    ["  return ratio >= 1.0 ? 1.0 : ratio\n", "  return ratio * 0.0 + 1.0\n"],
   ],
 ]
 

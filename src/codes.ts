@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1040
+export const RULE_COUNT: i32 = 1045
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -551,6 +551,8 @@ const diagnosticRules = (): string[] => [
   "NL2426",
   "(...)` needs a contextual `Result<T, E>` type (annotate the function's return type, e.g. `function f(): Result<number, string>`)",
   "NL2035",
+  "` and has no `default`, so such a value runs none of its clauses; add the missing `case`, or a `default` saying what the rest do",
+  "NL2860",
   "` is already tested by an earlier branch of this `if`, so this branch never runs; test something else, or merge the two branches",
   "NL2716",
   "` to a key that is not valid UTF-8: the decoder reads every key as UTF-8 and refuses a lone surrogate, so no input could give it",
@@ -755,6 +757,8 @@ const diagnosticRules = (): string[] => [
   "NL2759",
   "` takes one `i32`: the milliseconds `sleep` waits, or the descriptor `readable` and `writable` wait on",
   "NL2672",
+  "`, so its condition decides nothing; make one arm the value it was meant to be, or write the arm alone",
+  "NL2857",
   ", and a handle starts as `0`, the handle that names nothing: every other one is given out by the page",
   "NL2670",
   "; a function name must be unique across the program, and an instantiation is named after its template",
@@ -801,6 +805,8 @@ const diagnosticRules = (): string[] => [
   "NL2157",
   ", and `spawn` runs it beside the scope's other tasks: make scratch only this task uses inside it",
   "NL2471",
+  "` decides nothing; make one branch do what it was meant to, or drop the `if` and keep one branch",
+  "NL2856",
   "` is read-only: it counts the entries, and `set`, `add`, `delete` and `clear` are what change it",
   "NL2360",
   "` returns must be a declared type that holds no `Secret`: that type is the one thing that leaves",
@@ -811,6 +817,8 @@ const diagnosticRules = (): string[] => [
   "NL3019",
   "`null` needs a contextual `T | null` type (annotate the variable, e.g. `let p: P | null = null`)",
   "NL2145",
+  ", or fill it with what it was meant to do (a block empty on purpose holds a comment saying why)",
+  "NL2858",
   "` has a rest parameter, which a call through a function parameter does not gather; declare it `",
   "NL2601",
   "` is a method: a function reference names a top-level function, and a method needs its receiver",
@@ -913,6 +921,8 @@ const diagnosticRules = (): string[] => [
   "NL2812",
   "`new Error`'s options are `{ cause }` alone: write `new Error(message, { cause: e })`",
   "NL2835",
+  "), because a remainder takes the sign of its left operand (`-3 % 2` is `-1`); test `",
+  "NL2859",
   "` may be `null`: a nullable function reference is called only after a test such as `",
   "NL2758",
   "` specifier names a module inside it, so no segment may be empty or begin with a `.`",

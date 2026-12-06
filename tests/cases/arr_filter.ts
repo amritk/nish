@@ -8,7 +8,7 @@ interface Item {
   keep: boolean
 }
 
-const isOdd = (x: number): boolean => x % 2 === 1
+const isOdd = (x: number): boolean => x % 2 !== 0
 
 const show = (xs: readonly number[]): string => xs.map((x) => `${x}`).join(",")
 

@@ -20,7 +20,7 @@ async function start(i: i32, big: i64, half: f64, ms: i32): Promise<void> {
     tail = `${tail}xxxxxxxxxx`
   }
   tail = `${tail}${i}${i}${i}`
-  spawn(report(name, tail, i * 7, big, half, i % 2 === 1, ms))
+  spawn(report(name, tail, i * 7, big, half, i % 2 !== 0, ms))
 }
 
 export async function main(): Promise<i32> {

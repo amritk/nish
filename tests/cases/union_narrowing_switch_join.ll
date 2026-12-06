@@ -45,25 +45,6 @@ sw.end:
   ret i1 %2
 }
 
-define internal noundef zeroext i1 @unmatched(i32 noundef %k) #1 {
-entry:
-  %j.addr = alloca i32, align 4
-  store i32 %k, i32* %j.addr, align 4
-  %0 = load i32, i32* %j.addr, align 4
-  switch i32 %0, label %sw.end [
-    i32 0, label %sw.case
-  ]
-
-sw.case:
-  store i32 1, i32* %j.addr, align 4
-  br label %sw.end
-
-sw.end:
-  %1 = load i32, i32* %j.addr, align 4
-  %2 = icmp eq i32 %1, 2
-  ret i1 %2
-}
-
 define internal noundef zeroext i1 @nested(i32 noundef %k, i32 noundef %x) #1 {
 entry:
   %j.addr = alloca i32, align 4
@@ -182,25 +163,22 @@ entry:
   %2 = call i1 @early(i32 1, i1 false)
   %3 = select i1 %2, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
   call void @nish_print(i8* %3)
-  %4 = call i1 @unmatched(i32 2)
+  %4 = call i1 @nested(i32 0, i32 1)
   %5 = select i1 %4, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
   call void @nish_print(i8* %5)
-  %6 = call i1 @nested(i32 0, i32 1)
+  %6 = call i1 @nested(i32 0, i32 2)
   %7 = select i1 %6, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
   call void @nish_print(i8* %7)
-  %8 = call i1 @nested(i32 0, i32 2)
+  call void @H.constructor(%struct.H* %H.obj, i32 1)
+  %8 = call i1 @path(%struct.H* %H.obj, i32 2)
   %9 = select i1 %8, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
   call void @nish_print(i8* %9)
-  call void @H.constructor(%struct.H* %H.obj, i32 1)
-  %10 = call i1 @path(%struct.H* %H.obj, i32 2)
+  %10 = call i1 @returned(i32 0, i32 1)
   %11 = select i1 %10, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
   call void @nish_print(i8* %11)
-  %12 = call i1 @returned(i32 0, i32 1)
+  %12 = call i1 @looped(i32 0, i32 1, i1 true)
   %13 = select i1 %12, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
   call void @nish_print(i8* %13)
-  %14 = call i1 @looped(i32 0, i32 1, i1 true)
-  %15 = select i1 %14, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
-  call void @nish_print(i8* %15)
   ret void
 }
 

@@ -35,7 +35,7 @@ import {
 /** The parser the first byte asks for. */
 const makeParser = (config: i32): Http1Parser => {
   const p: Http1Parser =
-    config % 2 === 1 ? new Http1Parser(16, 64, 4, 32) : new Http1Parser(8192, 16384, 100, 1048576)
+    config % 2 !== 0 ? new Http1Parser(16, 64, 4, 32) : new Http1Parser(8192, 16384, 100, 1048576)
   p.keepText = (config / 2) % 2 === 0
   const chunk: i32 = (config / 4) % 4
   if (chunk === 1) {
@@ -149,8 +149,8 @@ export const fuzzOne = (data: u8[]): void => {
   }
   const config: i32 = toI32(data[0])
   const p: Http1Parser = makeParser(config)
-  const decline: boolean = (config / 16) % 2 === 1
-  const copy: boolean = (config / 32) % 2 === 1
+  const decline: boolean = (config / 16) % 2 !== 0
+  const copy: boolean = (config / 32) % 2 !== 0
   let at: i32 = 5
   let piece: i32 = 0
   while (at < n) {

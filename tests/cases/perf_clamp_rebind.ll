@@ -46,68 +46,64 @@ cond.true:
   br label %cond.end
 
 cond.false:
-  %12 = load i8*, i8** %s.addr, align 8
-  %13 = bitcast i8* %12 to i64*
-  %14 = load i64, i64* %13, align 8
-  %15 = trunc i64 %14 to i32
-  store i32 %15, i32* %n.addr, align 4
+  store i32 0, i32* %n.addr, align 4
   br label %cond.end
 
 cond.end:
-  %16 = phi i32 [ %11, %cond.true ], [ %15, %cond.false ]
+  %12 = phi i32 [ %11, %cond.true ], [ 0, %cond.false ]
+  %13 = sext i32 %12 to i64
+  %14 = call i64 @llvm.smin.i64(i64 %13, i64 %2)
+  %15 = call i64 @llvm.smax.i64(i64 %14, i64 0)
+  %16 = load i32, i32* %n.addr, align 4
   %17 = sext i32 %16 to i64
   %18 = call i64 @llvm.smin.i64(i64 %17, i64 %2)
   %19 = call i64 @llvm.smax.i64(i64 %18, i64 0)
-  %20 = load i32, i32* %n.addr, align 4
-  %21 = sext i32 %20 to i64
-  %22 = call i64 @llvm.smin.i64(i64 %21, i64 %2)
-  %23 = call i64 @llvm.smax.i64(i64 %22, i64 0)
-  %24 = call i64 @llvm.smin.i64(i64 %19, i64 %23)
-  %25 = call i64 @llvm.smax.i64(i64 %19, i64 %23)
-  %26 = sub i64 %25, %24
-  %27 = getelementptr inbounds i8, i8* %0, i64 8
-  %28 = getelementptr inbounds i8, i8* %27, i64 %24
-  %29 = call i8* @nish_str_new(i8* %28, i64 %26)
-  store i8* %29, i8** %a.addr, align 8
-  %30 = load i8*, i8** %a.addr, align 8
-  %31 = call i8* @nish_str_concat(i8* bitcast ({ i64, [4 x i8] }* @.str.2 to i8*), i8* %30)
-  %32 = call i8* @nish_str_concat(i8* %31, i8* bitcast ({ i64, [3 x i8] }* @.str.3 to i8*))
-  %33 = load i8*, i8** %a.addr, align 8
-  %34 = bitcast i8* %33 to i64*
-  %35 = load i64, i64* %34, align 8
-  %36 = trunc i64 %35 to i32
-  %37 = call i8* @nish_str_from_i32(i32 %36)
-  %38 = call i8* @nish_str_concat(i8* %32, i8* %37)
-  call void @nish_print(i8* %38)
+  %20 = call i64 @llvm.smin.i64(i64 %15, i64 %19)
+  %21 = call i64 @llvm.smax.i64(i64 %15, i64 %19)
+  %22 = sub i64 %21, %20
+  %23 = getelementptr inbounds i8, i8* %0, i64 8
+  %24 = getelementptr inbounds i8, i8* %23, i64 %20
+  %25 = call i8* @nish_str_new(i8* %24, i64 %22)
+  store i8* %25, i8** %a.addr, align 8
+  %26 = load i8*, i8** %a.addr, align 8
+  %27 = call i8* @nish_str_concat(i8* bitcast ({ i64, [4 x i8] }* @.str.2 to i8*), i8* %26)
+  %28 = call i8* @nish_str_concat(i8* %27, i8* bitcast ({ i64, [3 x i8] }* @.str.3 to i8*))
+  %29 = load i8*, i8** %a.addr, align 8
+  %30 = bitcast i8* %29 to i64*
+  %31 = load i64, i64* %30, align 8
+  %32 = trunc i64 %31 to i32
+  %33 = call i8* @nish_str_from_i32(i32 %32)
+  %34 = call i8* @nish_str_concat(i8* %28, i8* %33)
+  call void @nish_print(i8* %34)
   store i8* bitcast ({ i64, [3 x i8] }* @.str.0 to i8*), i8** %u.addr, align 8
-  %39 = load i8*, i8** %u.addr, align 8
-  %40 = bitcast i8* %39 to i64*
-  %41 = load i64, i64* %40, align 8
-  %42 = load i8*, i8** %long.addr, align 8
-  store i8* %42, i8** %u.addr, align 8
-  %43 = bitcast i8* %42 to i64*
-  %44 = load i64, i64* %43, align 8
-  %45 = trunc i64 %44 to i32
-  %46 = sext i32 %45 to i64
-  %47 = call i64 @llvm.smin.i64(i64 %46, i64 %41)
-  %48 = call i64 @llvm.smax.i64(i64 %47, i64 0)
-  %49 = call i64 @llvm.smin.i64(i64 0, i64 %48)
-  %50 = call i64 @llvm.smax.i64(i64 0, i64 %48)
-  %51 = sub i64 %50, %49
-  %52 = getelementptr inbounds i8, i8* %39, i64 8
-  %53 = getelementptr inbounds i8, i8* %52, i64 %49
-  %54 = call i8* @nish_str_new(i8* %53, i64 %51)
-  store i8* %54, i8** %b.addr, align 8
-  %55 = load i8*, i8** %b.addr, align 8
-  %56 = call i8* @nish_str_concat(i8* bitcast ({ i64, [4 x i8] }* @.str.4 to i8*), i8* %55)
-  %57 = call i8* @nish_str_concat(i8* %56, i8* bitcast ({ i64, [3 x i8] }* @.str.3 to i8*))
-  %58 = load i8*, i8** %b.addr, align 8
-  %59 = bitcast i8* %58 to i64*
-  %60 = load i64, i64* %59, align 8
-  %61 = trunc i64 %60 to i32
-  %62 = call i8* @nish_str_from_i32(i32 %61)
-  %63 = call i8* @nish_str_concat(i8* %57, i8* %62)
-  call void @nish_print(i8* %63)
+  %35 = load i8*, i8** %u.addr, align 8
+  %36 = bitcast i8* %35 to i64*
+  %37 = load i64, i64* %36, align 8
+  %38 = load i8*, i8** %long.addr, align 8
+  store i8* %38, i8** %u.addr, align 8
+  %39 = bitcast i8* %38 to i64*
+  %40 = load i64, i64* %39, align 8
+  %41 = trunc i64 %40 to i32
+  %42 = sext i32 %41 to i64
+  %43 = call i64 @llvm.smin.i64(i64 %42, i64 %37)
+  %44 = call i64 @llvm.smax.i64(i64 %43, i64 0)
+  %45 = call i64 @llvm.smin.i64(i64 0, i64 %44)
+  %46 = call i64 @llvm.smax.i64(i64 0, i64 %44)
+  %47 = sub i64 %46, %45
+  %48 = getelementptr inbounds i8, i8* %35, i64 8
+  %49 = getelementptr inbounds i8, i8* %48, i64 %45
+  %50 = call i8* @nish_str_new(i8* %49, i64 %47)
+  store i8* %50, i8** %b.addr, align 8
+  %51 = load i8*, i8** %b.addr, align 8
+  %52 = call i8* @nish_str_concat(i8* bitcast ({ i64, [4 x i8] }* @.str.4 to i8*), i8* %51)
+  %53 = call i8* @nish_str_concat(i8* %52, i8* bitcast ({ i64, [3 x i8] }* @.str.3 to i8*))
+  %54 = load i8*, i8** %b.addr, align 8
+  %55 = bitcast i8* %54 to i64*
+  %56 = load i64, i64* %55, align 8
+  %57 = trunc i64 %56 to i32
+  %58 = call i8* @nish_str_from_i32(i32 %57)
+  %59 = call i8* @nish_str_concat(i8* %53, i8* %58)
+  call void @nish_print(i8* %59)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }

@@ -1,0 +1,1 @@
+main.ts:16:10: error: This `else` block is empty; delete the `else`, or fill it with what it was meant to do (a block empty on purpose holds a comment saying why)

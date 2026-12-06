@@ -27,7 +27,7 @@ export const test = (): number => {
   const ys: Kind.Array[] = map([a, a], (k) => k);
   let z = apply(a, (k) => k);
   z = Kind.Array;
-  const w: Kind.Array = apply(a, (k) => (k === Kind.Array ? k : k));
+  const w: Kind.Array = apply(a, (k) => (k === Kind.Array ? k : a));
   const zs = map([a], (k) => Kind.Array);
   zs.push(Kind.Scalar);
   let same = 0;

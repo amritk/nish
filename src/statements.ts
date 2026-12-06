@@ -13,6 +13,7 @@
 // can fail has to decide what to do next rather than being unwound past.
 
 import { isOverloadSignature } from "./overloads"
+import { holdFinding } from "./hygiene"
 import {
   addLocals,
   assignsVariable,
@@ -20,6 +21,7 @@ import {
   checkCondition,
   checkExpression,
   clearNarrowingsAssignedIn,
+  enumMembersOf,
   enumVariable,
   giveIndexKey,
   heldAcross,
@@ -1649,6 +1651,7 @@ const checkSwitch = (ctx: CheckContext, stmt: Node, scope: Scope, label: string)
     }
     if (!covered) {
       snapshotExit(ctx, switchFrame, unmatched)
+      holdUnnamedMembers(ctx, stmt, discriminant, members, clauses)
     }
   }
   const coverage = ctx.program.switchCoverage[stmt.id]
@@ -1670,6 +1673,42 @@ const checkSwitch = (ctx: CheckContext, stmt: Node, scope: Scope, label: string)
   // labels name every tag it can hold; a `break` or a last clause that falls
   // out of the bottom reaches it too.
   return (hasDefault || covered) && !broke && lastTerminates
+}
+
+/**
+ * A `switch` over a union's tag or an enum, with no `default`, whose labels
+ * leave a member unnamed: a value it can hold runs none of the clauses, and
+ * the code after it never learns. Held with the hygiene findings, so it is
+ * reported only once the program has nothing else wrong.
+ */
+const holdUnnamedMembers = (
+  ctx: CheckContext,
+  stmt: Node,
+  discriminant: i32,
+  members: i32[],
+  clauses: Node[]
+): void => {
+  let possible = members
+  if (possible.length === 0) {
+    const union = unionTagRead(ctx, stmt.children[0])
+    if (union >= 0) {
+      possible = membersOfSet(ctx, union)
+    } else if (ctx.table.isEnum(discriminant)) {
+      possible = enumMembersOf(ctx, discriminant)
+    }
+  }
+  const missing = withoutMembers(ctx, possible, labelledMembers(ctx, clauses))
+  if (missing.length === 0) {
+    return
+  }
+  const names = memberSetName(ctx, missing)
+  holdFinding(
+    ctx,
+    stmt.children[0],
+    `This \`switch\` names no \`case\` for \`${names}\` and has no \`default\`, so such a value runs none of its clauses; add the missing \`case\`, or a \`default\` saying what the rest do`,
+    [],
+    []
+  )
 }
 
 /**

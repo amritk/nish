@@ -71,7 +71,7 @@ const returnedByValue = (n: i32): Result<i32, i32> => {
 // Pushed into an array the caller owns: the `Result` outlives the call.
 const pushInto = (out: Result<i32, string>[], n: i32): void => {
   let r: Result<i32, string> = Ok(n);
-  if (n % 2 === 1 && r.isOk()) {
+  if (n % 2 !== 0 && r.isOk()) {
     r = Err(`odd ${n}`);
   }
   out.push(r);

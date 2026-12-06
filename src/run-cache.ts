@@ -294,7 +294,7 @@ export const makeRulePaths = (text: string): string[] | null => {
       if (run === 1 && i + 1 < text.length && next === 35) {
         word.addChar(35)
         i = i + 2
-      } else if (blank && run % 2 === 1) {
+      } else if (blank && run % 2 !== 0) {
         addBackslashes(word, run >> 1)
         word.addChar(32)
         i = i + run + 1

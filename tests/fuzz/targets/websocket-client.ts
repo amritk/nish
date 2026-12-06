@@ -48,10 +48,10 @@ const OTHER_KEY: string = "AQIDBAUGBwgJCgsMDQ4PEA=="
 /** The protocols the first byte offers. */
 const offeredBy = (config: i32): string[] => {
   const out: string[] = []
-  if (config % 2 === 1) {
+  if (config % 2 !== 0) {
     out.push("chat")
   }
-  if ((config / 2) % 2 === 1) {
+  if ((config / 2) % 2 !== 0) {
     out.push("superchat")
   }
   return out

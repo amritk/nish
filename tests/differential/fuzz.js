@@ -184,8 +184,12 @@ const buildProgram = (seed, label, opts = {}) => {
         return `Math.min(${sub()}, ${sub()})`
       case 8:
         return `Math.max(${sub()}, ${sub()})`
-      case 9:
-        return `(${boolExpr(d - 1, env, mutable)} ? ${sub()} : ${sub()})`
+      case 9: {
+        // Two different arms: `c ? a : a` is NL2857.
+        const cond = boolExpr(d - 1, env, mutable)
+        const yes = sub()
+        return `(${cond} ? ${yes} : ${distinct(yes, sub, literal)})`
+      }
       case 10:
         // Helpers may only call lower-numbered helpers, so there is no recursion.
         if (callable > 0) {
@@ -460,9 +464,24 @@ const buildProgram = (seed, label, opts = {}) => {
       case 9:
         if (depth > 0) {
           lines.push(`${pad}if (${boolExpr(maxDepth - 1, env, mutable)}) {`)
+          const thenAt = lines.length
           statement(indent + 2, env, mutable, depth - 1)
+          const then = lines.slice(thenAt).join("\n")
           lines.push(`${pad}} else {`)
-          statement(indent + 2, env, mutable, depth - 1)
+          // Two different branches: identical ones are NL2856. After eight
+          // redraws the else branch logs a constant the then branch cannot.
+          const elseAt = lines.length
+          for (let tries = 0; ; tries++) {
+            statement(indent + 2, env, mutable, depth - 1)
+            if (lines.slice(elseAt).join("\n") !== then) {
+              break
+            }
+            lines.length = elseAt
+            if (tries === 7) {
+              lines.push(`${pad}  console.log(${loopId++ + 1000000});`)
+              break
+            }
+          }
           lines.push(`${pad}}`)
         } else {
           lines.push(store(2))

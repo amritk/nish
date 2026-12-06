@@ -403,7 +403,7 @@ entry:
   store i32 %n, i32* %3, align 4
   store %struct.nish_result.i32.str* %1, %struct.nish_result.i32.str** %r.addr, align 8
   %4 = srem i32 %n, 2
-  %5 = icmp eq i32 %4, 1
+  %5 = icmp ne i32 %4, 0
   br i1 %5, label %land.rhs, label %land.end
 
 land.rhs:

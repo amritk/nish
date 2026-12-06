@@ -1,0 +1,1 @@
+main.ts:29:11: error: This `switch` names no `case` for `Color.Blue | Color.Gray` and has no `default`, so such a value runs none of its clauses; add the missing `case`, or a `default` saying what the rest do

@@ -1,5 +1,7 @@
-// A `switch` joins what each of its exits holds: every `break`, the fall off
-// its last clause and, with no `default`, the case that matches no clause.
+// A `switch` joins what each of its exits holds: every `break` and the fall
+// off its last clause. The case that matches no clause of a `switch` with no
+// `default` is pinned by tests/link/correctness_dependency_switch, since the
+// root package may not leave a member out (NL2860).
 enum Kind {
   A,
   B,
@@ -29,17 +31,6 @@ const early = (k: Kind, c: boolean): boolean => {
       break;
   }
   return j === Kind.A;
-};
-
-// With no `default`, the unmatched case keeps `Kind.B | Kind.C`.
-const unmatched = (k: Kind): boolean => {
-  let j: Kind = k;
-  switch (j) {
-    case Kind.A:
-      j = Kind.B;
-      break;
-  }
-  return j === Kind.C;
 };
 
 // A `break` in an inner `switch` exits only that one.
@@ -106,7 +97,6 @@ const looped = (k: Kind, x: i32, c: boolean): boolean => {
 export const main = (): void => {
   console.log(early(Kind.A, true));
   console.log(early(Kind.B, false));
-  console.log(unmatched(Kind.C));
   console.log(nested(Kind.A, 1));
   console.log(nested(Kind.A, 2));
   console.log(path(new H(Kind.B), 2));

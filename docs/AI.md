@@ -283,6 +283,11 @@ only once the program has no other error, so they show up last.
 | the same operand on both sides: `a.w === a.w`, `xs[i] - xs[i]`, `ok && ok` | NL2715 | the other operand you meant; to compare a value with itself, copy it to a second `const` first. On a float, `x !== x` (NaN) and `x - x` are allowed |
 | `if (c) … else if (c) …`, the same condition again | NL2716 | the condition you meant for the second branch |
 | `u < 0` or `u >= 0` on a `u8`, `u16`, `u32`, `u64` | NL2717 | test before the subtraction that would wrap, or use a signed type |
+| `if (c) { a } else { a }`, both branches the same code | NL2856 | make one branch do what it was meant to, or keep one branch without the `if` |
+| `c ? x : x`, both arms the same | NL2857 | the arm you meant, or `x` alone |
+| an empty block: `if (c) {}`, `else {}`, `if (c) {} else { … }` | NL2858 | delete it, test the other way round (`if (!(c)) { … }`), or put a comment in it saying why it is empty |
+| `n % 2 === 1` (or `!== 1`) on a signed integer, false for every negative odd `n` | NL2859 | `n % 2 !== 0` (or `=== 0`) |
+| a `switch` over an enum or a union's tag that names no `case` for a member and has no `default` | NL2860 | the missing `case`, or a `default` that says what the rest do |
 
 <!-- nish:err-body NL2712 -->
 ```ts

@@ -1001,8 +1001,10 @@ const area = (s: Shape): i32 => {
   `reject_union_narrow_path_tested_join`, `reject_union_narrow_nullable_tested_join`,
   `reject_enum_else_if_tested_join`, `reject_enum_if_tested_outer`). A `switch` joins what each of its
   exits leaves: every `break` out of it, the fall off its last clause and,
-  when no `default` covers every member, the case no clause matches; a
-  clause that returns is no exit (`tests/cases/union_narrowing_switch_join`;
+  when no `default` covers every member, the case no clause matches
+  (`tests/link/correctness_dependency_switch`, since the root package may
+  not leave a member out, NL2860); a clause that returns is no exit
+  (`tests/cases/union_narrowing_switch_join`;
   `reject_union_narrow_path_switch`, `reject_union_narrow_path_switch_late`,
   `reject_enum_switch_join`, `reject_enum_switch_unmatched`), a variable only
   its clauses' tests narrowed included (`reject_enum_switch_tested_join`,
@@ -9109,6 +9111,38 @@ Rules (`src/hygiene.ts`):
   `u < 0` and `0 > u` are always false, and `u >= 0` and `0 <= u` always
   true, for a `u8`, `u16`, `u32` or `u64` (`reject_unsigned_zero`,
   `reject_unsigned_zero_reversed`).
+- **An `if` decides something** (NL2856). Two branches that are the same
+  code, `if (c) { a } else { a }`, run `a` whatever `c` is
+  (`reject_same_branches`). The finding offers a `review` edit, never a
+  `fix`, that keeps one branch, and none when the condition holds a call.
+- **A conditional decides something** (NL2857). `c ? x : x` is `x` whatever
+  `c` is (`reject_same_arms`), with a `review` edit the same way.
+- **A block is not empty by accident** (NL2858). An empty `else` block,
+  `else {}`, is deleted by `--fix` (`reject_empty_else`), or offered for
+  review when a comment sits between the `}` and the `else`; an empty `if`
+  block with an `else` becomes the test the other way round,
+  `if (!(c)) { … }`, or `a > b` for `a <= b` on integers (`reject_empty_then`),
+  wrapped in braces where it is the unbraced branch of an outer `if` that has
+  an `else` of its own, which would otherwise bind to it; an empty `if` with
+  no `else` is deleted when its condition holds no call, indexes nothing and
+  reads only locals this body declares that something else reads too, and
+  is otherwise offered for review (`reject_empty_if`). A condition that can
+  panic on `/`, `%` or an overflow is deleted with it, as a statement with no
+  effect is. A block that holds a comment is empty on purpose and
+  is not reported (`hygiene_quiet`).
+- **An odd test holds for negative numbers** (NL2859). A remainder takes
+  the sign of its left operand, so on a signed integer `n % 2 === 1` is false
+  and `n % 2 !== 1` true for every negative odd `n`; `--fix` writes
+  `n % 2 !== 0` and `n % 2 === 0` (`reject_signed_remainder`,
+  `reject_signed_remainder_i64`). An unsigned value is never negative, and
+  its `% 2 === 1` is left alone, and so is a literal one, `7 % 2 === 1`
+  (`hygiene_quiet`).
+- **A `switch` names every member or has a `default`** (NL2860). A `switch`
+  over an enum or a union's tag with no `default` whose labels leave a
+  member out runs none of its clauses for that member, and the finding names
+  the members it misses (`reject_switch_missing_enum`,
+  `reject_switch_missing_union`). A `default`, even an empty one with a
+  comment, says the rest are meant to fall past.
 
 These findings are reported only once every other rule has passed: a program
 with any other error is told that error alone (`reject_hygiene_held`), so

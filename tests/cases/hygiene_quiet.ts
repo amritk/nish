@@ -18,6 +18,13 @@ export const main = (): i32 => {
   // An unsigned value against a bound other than zero, and a signed one against zero.
   const small = big > toU32(1);
   const signed: i32 = -1;
-  console.log(`${turns} ${isNan} ${finite} ${big >= again} ${small} ${signed < 0}`);
+  // A block that holds a comment is empty on purpose, and an unsigned
+  // remainder is never negative, so `% 2 === 1` is its odd test (a literal's
+  // is in tests/link/correctness_remainder_literal_quiet).
+  if (turns > 5) {
+    // more than five turns needs nothing extra
+  }
+  const odd = big % 2 === 1;
+  console.log(`${turns} ${isNan} ${finite} ${big >= again} ${small} ${signed < 0} ${odd}`);
   return 0;
 };

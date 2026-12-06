@@ -1,0 +1,1 @@
+`n % 2 !== 1` is true for every negative odd `n` (i64), because a remainder takes the sign of its left operand (`-3 % 2` is `-1`); test `n % 2 === 0`
