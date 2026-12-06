@@ -3,7 +3,7 @@ PASS  key A has 2048 bits
 PASS  key A's exponent is 01 00 01
 PASS  key A's modulus has no leading zero
 PASS  the rebuilt key A reads
-PASS  RSA_MIN_BITS is 1024
+PASS  RSA_MIN_BITS is 2048
 PASS  RSA_MAX_BITS is 8192
 PASS  an outer tag other than SEQUENCE is refused
 PASS  a length of 81 and less than 0x80 is refused
@@ -22,8 +22,14 @@ PASS  a modulus with a needless leading zero is refused
 PASS  a key one byte short is refused
 PASS  an empty key is refused
 PASS  an even modulus is refused
-PASS  a 1023-bit modulus is refused
-PASS  a 1024-bit modulus reads
+PASS  a 2047-bit modulus is refused
+PASS  the 2047-bit modulus reads under a 2047-bit floor
+PASS  a 1024-bit modulus is refused by rsaParsePublicKey
+PASS  a 1024-bit modulus reads under a 1024-bit floor
+PASS  a 1024-bit modulus is refused under a 2048-bit floor
+PASS  a 1023-bit modulus is refused under a 1024-bit floor
+PASS  a floor below 1024 reads as 1024
+PASS  a floor above RSA_MAX_BITS reads as RSA_MAX_BITS
 PASS  an 8192-bit modulus reads
 PASS  an 8193-bit modulus is refused
 PASS  an even exponent is refused
@@ -74,4 +80,4 @@ PASS  a 2049-bit key's PSS signature that starts with a zero byte verifies
 PASS  that signature without its zero byte, as long as the block, is refused
 PASS  PSS SHA-512 verifies under a 1024-bit key
 PASS  a salt too long for a 1024-bit key and SHA-512 is refused
-rsa: 76 passed, 0 failed, 0 skipped
+rsa: 82 passed, 0 failed, 0 skipped

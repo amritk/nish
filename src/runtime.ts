@@ -1383,6 +1383,17 @@ export class RuntimeTable {
         EFFECT_WRITE
       )
     )
+    // A sized scope's own `join()` (std/threads.ts): the same join, answering
+    // 0 or the positive errno of a thread it could not start, in which case no
+    // task ran and none was stored.
+    this.add(
+      new RuntimeFunction(
+        "nish_scope_try_join",
+        "declare i32 @nish_scope_try_join(i8* noundef nonnull)",
+        attrs1("nounwind"),
+        EFFECT_WRITE
+      )
+    )
     // WP29 P3: a lock's contended path (runtime/runtime-parallel.c). The lock
     // word is taken inline and this runs only when it was held: it waits, so it
     // is not `willreturn`, and it takes the word itself, a write LLVM must not

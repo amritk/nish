@@ -77,13 +77,14 @@ PASS  a path past PKI_MAX_PATH
 PASS  a tampered leaf signature
 PASS  a tampered Ed25519 signature
 PASS  an RSA key under PKI_MIN_RSA_BITS
+PASS  a leaf RSA key under PKI_MIN_RSA_BITS
 PASS  a tampered RSA signature
 PASS  a tampered RSA-PSS signature
 PASS  the nearest attempt's reason
 PASS  the first of two as near
 PASS  the nearer of two
 PASS  a root's reason before a longer path's
-pki refusals: 41 passed, 0 failed, 0 skipped
+pki refusals: 42 passed, 0 failed, 0 skipped
 PASS  an excluded dNSName
 PASS  a dNSName not permitted
 PASS  an rfc822Name subtree

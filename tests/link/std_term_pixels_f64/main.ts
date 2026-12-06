@@ -4,7 +4,7 @@
 // The values it passes are typed `i32` consts, because a bare literal is a
 // `number` here.
 import {
-  Framebuffer,
+  Framebuffer, tryFramebuffer,
   GRAPHICS_ASCII,
   GRAPHICS_HALFBLOCK,
   GRAPHICS_KITTY,
@@ -38,15 +38,15 @@ const COLORS: i32 = 16;
 const shown = (s: string): string => replaceAll(s, "\x1b", "^[");
 
 export const main = (): i32 => {
-  const fb = new Framebuffer(W, H);
+  const fb = tryFramebuffer(W, H).unwrapOr(new Framebuffer());
   for (let y: i32 = ZERO; y < H; y++) {
     for (let x: i32 = ZERO; x < W; x++) {
       fb.set(x, y, (((FULL - x * STEP) & FULL) << 16) | ((y * GREEN) << 8) | (x * STEP));
     }
   }
-  const half = new Framebuffer(ZERO, ZERO);
+  const half = new Framebuffer();
   scaleFramebuffer(fb, TWO, half);
-  console.log(`scaled ${half.width}x${half.height}, corner ${half.get(ZERO, ZERO)}`);
+  console.log(`scaled ${half.pixelWidth()}x${half.pixelHeight()}, corner ${half.get(ZERO, ZERO)}`);
 
   const kr = fitFramebuffer(W, H, COLS, ROWS, CELL_W, CELL_H, GRAPHICS_KITTY);
   console.log(`kitty rect ${kr.col} ${kr.row} ${kr.cols} ${kr.rows} ${kr.width} ${kr.height} ${kr.scale}`);

@@ -131,6 +131,15 @@ export const generateDts = (compilation: Compilation, fns: ExternalFunction[], d
     lines.push("  /** Typed arrays over `memory.buffer`, rebuilt only after memory grew. */")
     lines.push("  views(): Views;")
   }
+  if (compilation.opts.threads) {
+    lines.push("  /** WP89 §21: what the page's worker pool needs to start a worker on `memory`. */")
+    lines.push("  readonly threads: {")
+    lines.push("    block(bytes: number): number;")
+    lines.push("    readonly tlsSize: number;")
+    lines.push("    readonly tlsAlign: number;")
+    lines.push("    pieces(worker: number): number;")
+    lines.push("  };")
+  }
   if (bridge.needsRuntime) {
     lines.push(
       "  /** runtime-wasm.c: recycle everything the module allocated (arrays passed and returned are already copies). */"

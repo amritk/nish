@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1028
+export const RULE_COUNT: i32 = 1032
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -75,6 +75,8 @@ const diagnosticRules = (): string[] => [
   "NL2537",
   "` from outside the arrow it is written in: only an arrow written directly in a function's body may read that function's `const` locals and parameters, and an arrow inside another arrow reads only its own parameters and the module's top-level names; move the inner call into a top-level function that takes the value as a parameter",
   "NL2501",
+  "` unused after it (an expression statement, a `const` or `let` initialiser, or an `if` condition, perhaps with a method of its `Result` called on it): the join is where the scope's tasks start, and a join that might not run, or run twice, would leave tasks only the block's end could start, where a failure has no one to answer",
+  "NL2853",
   ": a scope's tasks run, and store their answers, when its block ends, and under Node each runs and stores where it is spawned, so a destination is a fresh `const` array that is never handed on, and between a scope's first `spawn` and the end of its block its thread neither reads a destination nor writes memory a task may read",
   "NL2394",
   "` also reaches: the scopes one `using` statement opens join one after the other natively, the last declared first, while under Node each task runs where it is spawned, so the tasks of sibling scopes share no lock, no atomic and no destination; open each scope in a block of its own, so the first joins before the second opens",
@@ -365,6 +367,8 @@ const diagnosticRules = (): string[] => [
   "NL4012",
   "` has methods, so it is made only by `new`: an object literal would be a plain object under Node, with none of the methods the class is used through. Write `new ",
   "NL2556",
+  "` can only be the receiver of a `spawn` statement or of its `join()`: passed, stored, returned or copied, it could be given a task after its block has joined it",
+  "NL2389",
   "` cannot be nullable: a foreign pointer is narrowed with `!== null` before it is passed back, because only the C function it came from can hand out a null one",
   "NL2324",
   "`Promise<T>` is only an `async` function's return type: a promise is never a value, so it cannot be held, passed or stored — `await` the call where it is made",
@@ -431,6 +435,8 @@ const diagnosticRules = (): string[] => [
   "NL2488",
   "; a class or interface name must be unique across the program whether or not it is exported, because a struct type is identified by its name alone",
   "NL3028",
+  "` is joined only by its `join()`, so an exit before that statement would leave its tasks never run; leave after the join, and test what it answers",
+  "NL2854",
   "` names no numeric host: `net` is granted for the IPv4 or IPv6 addresses `nish:net` takes, or a Unix socket's absolute path, one entry per address",
   "NL3045",
   "`, so it declares `wipe(): void`, taking no parameters: a holder's key ends in that method, which wipes every `Secret` field it holds, `wipe(this.",
@@ -463,8 +469,6 @@ const diagnosticRules = (): string[] => [
   "NL1062",
   "a task shares with its spawner only objects and arrays whose every part outlives the spawner's call; pass the task what it needs of it instead",
   "NL2691",
-  "` can only be the receiver of a `spawn` statement: passed, stored, returned or copied, it could be given a task after its block has joined it",
-  "NL2389",
   "` is a buffer window with no `at: u32, n: u32` after it: a window is the buffer followed by the first element the page may touch and how many",
   "NL2682",
   ": an opaque `declare class` is a C pointer, so like a `CPtr` it may only appear in a `declare function` signature or on a local bound to one",
@@ -765,6 +769,8 @@ const diagnosticRules = (): string[] => [
   "NL2581",
   "` is a `declare class` embedded in its object, which a spread cannot copy, so set each field by name",
   "NL2754",
+  "` is a `scopeWithStack` scope, and nothing joins it: its join can fail to start a thread, and only `",
+  "NL2852",
   "` is both allowed and denied in the root package's capability policy; a policy says one or the other",
   "NL3035",
   "` is not valid UTF-8: a string enum's values are written to and matched against JSON, which is UTF-8",
@@ -887,6 +893,8 @@ const diagnosticRules = (): string[] => [
   "NL2331",
   "Only functions can be exported for now, plus classes and interfaces (found `export` on ",
   "NL2226",
+  "; wrap the error first, keeping it as the cause: `r.context(code, message).orReturn()`",
+  "NL2023",
   ": a shift by the width or more moves every bit out, and a rotate by it is a rotate by ",
   "NL2631",
   ": a table holds u8, u16, u32, i32, i64 or f64, the numbers whose bytes are their value",
@@ -1139,8 +1147,6 @@ const diagnosticRules = (): string[] => [
   "NL2525",
   " (a module has no runtime object; resolve paths at compile time)",
   "NL1060",
-  "; convert the error first: `if (r.isErr()) { return Err(...); }`",
-  "NL2023",
   "`; a derived class cannot redeclare or shadow an inherited field",
   "NL2112",
   "`: `static` members are not supported (use a top-level function)",
@@ -1528,6 +1534,8 @@ const diagnosticRules = (): string[] => [
   "NL2271",
   " (array length is read-only; use `push`)",
   "NL2002",
+  "` as the new error's `cause`, or write `",
+  "NL2851",
   "` can never match: the discriminant is `",
   "NL2532",
   "`for...of` declares exactly one variable",

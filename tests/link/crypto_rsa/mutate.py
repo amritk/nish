@@ -21,7 +21,7 @@ PROGRAMS = ["crypto_rsa", "crypto_rsa_der_refusals"]
 ELEMENT = "if (end < 2 || end > total || at < 0 || at > end - 2 || at > total - 2 || toI32(der[at]) !== tag) {"
 UNSIGNED = "if (start < 0 || start >= end || start >= total || end > total || toI32(der[start]) >= 0x80) {"
 MINIMAL = "if (from >= end || from >= total || toI32(der[from]) < 0x80) {"
-KEY = "if (bits < RSA_MIN_BITS || bits > RSA_MAX_BITS || (nLast & 1) === 0 || eLength > 4) {"
+KEY = "if (bits < floor || bits > RSA_MAX_BITS || (nLast & 1) === 0 || eLength > 4) {"
 POW = "if (nLength < 1 || nLength > 1024 || toI32(s.length) > nLength || rsaBitLength(e) < 1) {"
 OPEN = "if (k !== toI32(key.n.length) || size < 0 || size > k) {"
 PKCS = "if (hashSize < 1 || hashSize > 64 || k > 1024) {"
@@ -58,7 +58,9 @@ MUTATIONS = [
     ("seq end", "if (body === null || body.end !== total) {", "if (body === null) {"),
     ("e end", "if (eSpan === null || eSpan.end !== total) {", "if (eSpan === null) {"),
     ("empty n or e", "if (nLength === 0 || eLength === 0) {", "if (false) {"),
-    ("min bits", *drop(KEY, "bits < RSA_MIN_BITS || ")),
+    ("min bits", *drop(KEY, "bits < floor || ")),
+    ("floor low", "if (floor < RSA_FLOOR_BITS) {", "if (false) {"),
+    ("floor high", "if (floor > RSA_MAX_BITS) {", "if (false) {"),
     ("max bits", *drop(KEY, "bits > RSA_MAX_BITS || ")),
     ("odd n", KEY, KEY.replace("(nLast & 1) === 0", "nLast < 0")),
     ("e len", *drop(KEY, " || eLength > 4")),

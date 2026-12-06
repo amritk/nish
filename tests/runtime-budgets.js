@@ -446,8 +446,17 @@ const RUNTIME_PARALLEL_TEXT_BUDGET = 768
  * scope's stack and a predicted branch. Inlined, the sized path made it 328. A thread per
  * task reuses the unpooled path's `nish_job_thread`; a queue that a CPU-count of sized
  * threads shared measured 3,166. The fallback measured 608, unchanged.
+ *
+ * **Raised to 3,148 by `s.join()`** (#2592), measured **3,132 bytes** on 2026-12-05 with
+ * clang 18.1.3 on linux-x64, 251 more: a thread that cannot be started is the join's
+ * `Err(errno)` instead of the end of the program, so `nish_stack_fail` (51) goes and the
+ * start becomes all or nothing. Each sized thread waits at a gate (`nish_sized_thread`,
+ * 80) until every one is created, and `nish_jobs_run_sized` (256 → 431, still cold)
+ * allocates the threads' starts, opens or calls off the gate and returns the errno.
+ * `nish_scope_try_join` is 175 against `nish_scope_join`'s 133: the freeing of a failed
+ * scope's tasks and the status; the emitted exit join is a 5-byte call to it.
  */
-const RUNTIME_PARALLEL_THREADS_TEXT_BUDGET = 2896
+const RUNTIME_PARALLEL_THREADS_TEXT_BUDGET = 3148
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-cross.c`
  * -- the copies at a join (threads-complete's copy-at-join): `nish_cross_out` and
@@ -1514,6 +1523,43 @@ export const RUNTIME_BUDGETS = [
     "runtime/sqlite/sqlite3.c",
   ],
 ].map(([src, budget, constant, flags, baseline = null]) => ({ src, budget, constant, flags, baseline }))
+
+/**
+ * Ceilings on the wasm32 `CODE` section of the threaded runtime that `scripts/build.sh
+ * --profile wasm-host --threads` links for a page running `nish:parallel` on Web Workers
+ * (WP89 S19b, docs/wp89-gfx.md §21): each unit compiled as build.sh compiles it, with
+ * `-matomics -DNISH_WASM_THREADS` and the host profile's `-DNISH_WASM_HOST`, at `-Oz`, and
+ * measured by `llvm-size -A` (a wasm object has no `.text`; its code is the `CODE`
+ * section). The native rows above do not cover these builds.
+ *
+ * Measured 2026-12-05 with clang 18.1.3 on linux-x64. runtime-wasm.c is 1,802 bytes under
+ * the host profile without threads and 3,464 with them: the locked size-class heap with its
+ * 16-byte header (`nish_wasm_malloc`, `_calloc`, `_free` and the spinlock), runtime.c's
+ * chunk list in place of the single arena chunk, the recorded worker panic and its replay
+ * on the main thread, and the exports the page's pool calls (`nish_thread_block`). The
+ * parallel unit is the spinlocked queue, the `wait32` sleep of a worker, `nish_worker_run`
+ * with its stack canary, and the partitioner and scope, 1,805 bytes (1,791 before
+ * `nish_scope_try_join` returned a status, #2592): a lock's contended
+ * path and the channels are left out of this build (§21, "Left out"), 615 bytes; the cross unit is its threaded form compiled for wasm32.
+ */
+export const WASM_THREADS_CODE_BUDGETS = [
+  ["runtime/runtime-wasm.c", 3464],
+  ["runtime/runtime-parallel.c", 1805],
+  ["runtime/runtime-cross.c", 1936],
+].map(([src, budget]) => ({ src, budget }))
+
+/** The flags `scripts/build.sh` compiles the threaded wasm-host runtime with (`wasm_compile`, `host_define`, `tls`). */
+export const WASM_THREADS_CODE_FLAGS = [
+  "--target=wasm32-unknown-unknown",
+  "-Oz",
+  "-mbulk-memory",
+  "-ffp-contract=off",
+  "-matomics",
+  "-DNISH_WASM_THREADS",
+  "-DNISH_WASM_HOST",
+  "-DNISH_THREADS=1",
+  "-ftls-model=initial-exec",
+]
 
 /**
  * The page's bytes under `--profile wasm-host` (WP50 stage 1, docs/wp50-wasm-host.md):

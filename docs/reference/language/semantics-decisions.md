@@ -1386,9 +1386,7 @@ checker disagree):
 | `array-length` | no | a length check that can fail |
 | `panic` | no | the author's own `panic` call |
 | `expect` | no | `expect` on an `Err` |
-| `thread-stack` | no | the runtime exits when the system cannot give a task's thread its stack |
-| `async-poller` | no | the runtime exits when it cannot create the system's poller |
-| `async-wait` | no | the runtime exits when the poller's wait fails |
+| `thread-stack` | no | none is reported since #2592: a `scopeWithStack` scope's `s.join()` answers a thread that cannot start as an `Err`; the name stays so older reports keep their meaning |
 | `map-seed` | yes | it fails closed at startup, before any of the program's code runs, so no caller has an error to answer |
 | `parallel-length` | no | a length check that can fail |
 | `spawn-slot` | no | a check that `at` is a slot of `dst`, which can fail |
@@ -1570,35 +1568,14 @@ integer, a `u32` under `--number-mode i32`)
 There is no `io-exit` kind any more: `readFileSync`, `writeFileSync` and
 `appendFileSync` answer a `Result` carrying the errno, as
 `crypto.getRandomValues` does, so none of them is a site
-(`tests/cases/panics_io_exit`, `tests/link/deny_panics_entropy`).
-
-**`thread-stack`**: a `scopeWithStack(bytes)` call from `nish/threads`, whose
-scope's join exits inside the runtime when the system cannot give a task's
-thread the stack it asks for. `scope()` asks for none and is not a site. The
-site is the call's on every target, `wasm32` included, where the size has no
-effect and the exit cannot happen
-
-- *What proves it away:* nothing yet; a later release has the thread start
-  answer a `Result` (`tests/link/panics_thread_stack`,
-  `tests/link/deny_panics_thread_stack`)
-
-**`async-poller`**: `readable`, `writable`, `readableWithin` and
-`writableWithin` from `nish:async`, which register their descriptor with the
-system's poller; the runtime creates it at the first such wait and exits when
-it cannot. `sleep` waits without it and is not a site
-
-- *What proves it away:* nothing yet; a later release wakes the awaiting task
-  with an error instead (`tests/link/panics_async_exits`,
-  `tests/link/deny_panics_async`)
-
-**`async-wait`**: the scheduler's wait for the descriptors those waits
-registered, which exits inside the runtime when the poller's wait fails. It is
-reached only while a descriptor wait is pending, so each descriptor wait is
-also an `async-wait` site, at the same place as its `async-poller` one
-
-- *What proves it away:* nothing yet; a later release wakes the awaiting task
-  with an error instead (`tests/link/panics_async_exits`,
-  `tests/link/deny_panics_async`)
+(`tests/cases/panics_io_exit`, `tests/link/deny_panics_entropy`). Nor
+are there `async-poller` and `async-wait` kinds: a `nish:async` descriptor
+wait answers `false` when the system cannot make the poller or wait on it
+(`tests/link/panics_async_exits`, `tests/link/deny_panics_async`).
+Nor is there a `thread-stack` site: a `scopeWithStack` scope's thread start
+answers through `s.join()` (#2592), so the call that makes the scope is no
+site, and `--deny-panics` takes it (`tests/link/panics_thread_stack`,
+`tests/link/deny_panics_thread_stack`).
 
 **`map-seed`**: the `hashKey(key)` call in `probeTable` in
 `std/collections.ts`, listed once per `probeTable` instantiation whose key the
@@ -1622,7 +1599,14 @@ the call that needs the key. Every seeded key type shares that one call, so
   closed at startup, before any of its code runs, so no caller has an error to
   answer. It is listed with `"allowed": true` and, like `oom`, never makes a
   function one that may panic; `tests/std-panics.json` still counts the
-  standard library's (`tests/link/panics_map_seed`)
+  standard library's (`tests/link/panics_map_seed`). The exit is the rule,
+  not a stopgap (#2594): there is no weaker source to fall back to, and a
+  table whose key is not secret would let a peer pick colliding keys, so a
+  program whose key cannot be filled does not start. `tests/run.js` refuses
+  every `getrandom` with a seccomp filter and reads exit status 1, the
+  message and an empty stdout from a `Map<string, i32>`, a `Map<i32, i32>`
+  and a `Set<string>` program ("map_seed: Map<string, i32> with getrandom
+  refused exits 1 before main ...")
 
 **`parallel-length`**: a `parallelMapInto` call whose `dst` is shorter than
 its `src`

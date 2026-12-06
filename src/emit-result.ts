@@ -179,6 +179,28 @@ const construct = (
 }
 
 /**
+ * `return r` where `r` is an Ok of `from` and the function answers `to`, a
+ * `Result` with the same Ok type and another error (`handsOkThrough`, #2702).
+ * Where the two share a size and a value offset, `r` is the answer, retyped,
+ * and nothing is allocated; else its value is read into a new Ok of `to`.
+ */
+export const retypeOkResult = (emitter: Emitter, from: i32, to: i32, object: string): string => {
+  declareResultTypes(emitter, to)
+  const source = resultLayoutOf(emitter, from)
+  const target = resultLayoutOf(emitter, to)
+  // A by-value source is a frame object (`valueOutcome`), so it is copied.
+  if (
+    !emitter.table.resultByValue(from) &&
+    source.size === target.size &&
+    source.valueOffset === target.valueOffset
+  ) {
+    return emitter.fn.emitValue(`bitcast ${resultTypeName(source)}* ${object} to ${resultTypeName(target)}*`)
+  }
+  const value = source.hasValue ? loadSlot(emitter, source, object, source.valueIndex, source.valueType) : ""
+  return construct(emitter, to, true, value, source.hasValue, null)
+}
+
+/**
  * The `Result` a builtin answers from a runtime status (`crypto.getRandomValues`,
  * `readFileSync`): `Ok(value)` when `status` is 0, `Err(status)` otherwise.
  * Both payloads are stored and the discriminant is the comparison, so the call

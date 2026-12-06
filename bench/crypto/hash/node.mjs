@@ -9,6 +9,7 @@ const a = parseArgs("node.mjs")
 const shape = {
   sha256: [0, 0],
   sha512: [0, 0],
+  "sha3-256": [0, 0],
   "hmac-sha256": [32, 0],
   "hkdf-sha256": [32, 10],
 }[a.kernel]
@@ -22,6 +23,7 @@ const base = Buffer.from(msg.subarray(0, 4))
 const once = {
   sha256: () => createHash("sha256").update(msg).digest(),
   sha512: () => createHash("sha512").update(msg).digest(),
+  "sha3-256": () => createHash("sha3-256").update(msg).digest(),
   "hmac-sha256": () => createHmac("sha256", inp.key).update(msg).digest(),
   "hkdf-sha256": () => new Uint8Array(hkdfSync("sha256", msg, inp.key, inp.aad, 42)),
 }[a.kernel]

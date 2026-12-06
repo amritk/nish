@@ -1,4 +1,5 @@
-// The hash family's Go twin: crypto/sha256, crypto/sha512, crypto/hmac and
+// The hash family's Go twin: crypto/sha256, crypto/sha512, crypto/sha3,
+// crypto/hmac and
 // crypto/hkdf, under the contract in bench/crypto/README.md and the inputs in
 // this family's README.md. The runner builds it with lib/gen.go beside it;
 // `-tags purego` is the portable column.
@@ -8,6 +9,7 @@ import (
 	"crypto/hkdf"
 	"crypto/hmac"
 	"crypto/sha256"
+	"crypto/sha3"
 	"crypto/sha512"
 	"fmt"
 	"os"
@@ -16,7 +18,7 @@ import (
 
 func main() {
 	kernel, size, iterations := parseArgs("go")
-	shapes := map[string][2]int{"sha256": {0, 0}, "sha512": {0, 0}, "hmac-sha256": {32, 0}, "hkdf-sha256": {32, 10}}
+	shapes := map[string][2]int{"sha256": {0, 0}, "sha512": {0, 0}, "sha3-256": {0, 0}, "hmac-sha256": {32, 0}, "hkdf-sha256": {32, 10}}
 	shape, ok := shapes[kernel]
 	if !ok {
 		fmt.Fprintf(os.Stderr, "go: no kernel %s\n", kernel)
@@ -32,6 +34,8 @@ func main() {
 		once = func() []byte { d := sha256.Sum256(msg); return d[:] }
 	case "sha512":
 		once = func() []byte { d := sha512.Sum512(msg); return d[:] }
+	case "sha3-256":
+		once = func() []byte { d := sha3.Sum256(msg); return d[:] }
 	case "hmac-sha256":
 		// Keyed per message, as every other twin's one-shot HMAC is.
 		once = func() []byte { mac := hmac.New(sha256.New, inp.key); mac.Write(msg); return mac.Sum(nil) }

@@ -3217,6 +3217,21 @@
                           ]
                         }
                       },
+                      "/sha3": {
+                        "type": "page",
+                        "title": "sha3",
+                        "filepath": "docs/reference/crypto/sha3.md",
+                        "head": {
+                          "title": "sha3 · Nish",
+                          "meta": [{ "property": "og:title", "content": "sha3" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/crypto/sha3"
+                            }
+                          ]
+                        }
+                      },
                       "/sha512": {
                         "type": "page",
                         "title": "sha512",

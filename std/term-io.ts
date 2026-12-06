@@ -369,8 +369,14 @@ export class Terminal {
     const fbW: i32 =
       options.framebufferWidth > 0 && options.framebufferHeight > 0 ? options.framebufferWidth : 0
     const fbH: i32 = fbW > 0 ? options.framebufferHeight : 0
-    this.framebuffer = new Framebuffer(fbW, fbH)
-    this.scaled = new Framebuffer(0, 0)
+    this.framebuffer = new Framebuffer()
+    const sized: Result<void, string> = this.framebuffer.tryResize(fbW, fbH)
+    if (sized.isErr()) {
+      // Never from `openTerminal`, which refuses a size past 2^31 - 1 pixels;
+      // a `Terminal` made directly with one keeps no framebuffer.
+      this.framebuffer = new Framebuffer()
+    }
+    this.scaled = new Framebuffer()
     this.pixels = new PixelBytes(4096)
     this.decoder = new KeyDecoder(TERM_IO_ESCAPE_MS)
     this.keys = new KeyState()
@@ -480,7 +486,7 @@ export class Terminal {
       this.focusOn = true
       this.turnOn("\x1b[?1004h")
     }
-    if (this.graphics === GRAPHICS_KITTY && this.framebuffer.width > 0) {
+    if (this.graphics === GRAPHICS_KITTY && this.framebuffer.pixelWidth() > 0) {
       // Before the first frame, so a panic mid-image deletes it.
       this.kittyImage = true
       setTerminalRestore(this.restoreString())
@@ -785,19 +791,19 @@ export class Terminal {
       this.rectCols === this.screen.width &&
       this.rectRows === this.screen.height &&
       this.rectBackend === backend &&
-      this.rectWidth === fb.width &&
-      this.rectHeight === fb.height
+      this.rectWidth === fb.pixelWidth() &&
+      this.rectHeight === fb.pixelHeight()
     ) {
       return
     }
     this.rectCols = this.screen.width
     this.rectRows = this.screen.height
     this.rectBackend = backend
-    this.rectWidth = fb.width
-    this.rectHeight = fb.height
+    this.rectWidth = fb.pixelWidth()
+    this.rectHeight = fb.pixelHeight()
     this.rect = fitFramebuffer(
-      fb.width,
-      fb.height,
+      fb.pixelWidth(),
+      fb.pixelHeight(),
       this.screen.width,
       this.screen.height,
       this.cellWidthPx,
@@ -856,11 +862,12 @@ export class Terminal {
     // A frame past what one buffer holds is not sent: the last one stays, and so does `pixelsShown`.
     let skipped: boolean = false
     const fb: Framebuffer = this.framebuffer
-    if (fb.width > 0) {
+    if (fb.pixelWidth() > 0) {
       this.fit(backend)
       let src: Framebuffer = fb
-      if (d.resolutionDivisor > 1) {
-        scaleFramebuffer(fb, d.resolutionDivisor, this.scaled)
+      const divisor: i32 = d.resolutionDivisor
+      if (divisor > 1) {
+        scaleFramebuffer(fb, divisor, this.scaled)
         src = this.scaled
       }
       if (backend === GRAPHICS_KITTY) {
@@ -917,9 +924,15 @@ const termIoRefusal = (): string => {
  * panic or be signalled before `close`.
  *
  * @param options What to turn on, and how to pace frames.
- * @returns The open terminal, or an `Err` saying why not: stdin or stdout is not a terminal, or raw mode was refused.
+ * @returns The open terminal, or an `Err` saying why not: a framebuffer size past 2^31 - 1 pixels,
+ *   stdin or stdout is not a terminal, or raw mode was refused.
  */
 export const openTerminal = (options: TerminalOptions): Result<Terminal, string> => {
+  const fbW: i32 = options.framebufferWidth
+  const fbH: i32 = options.framebufferHeight
+  if (fbW > 0 && fbH > 0 && toI64(fbW) * toI64(fbH) > toI64(2147483647)) {
+    return Err(`a ${fbW} × ${fbH} framebuffer is more than 2^31 - 1 pixels`)
+  }
   const refused: string = termIoRefusal()
   if (refused !== "") {
     return Err(refused)

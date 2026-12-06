@@ -20,7 +20,7 @@
                 "clock": [
                   { "function": "main", "at": "main.ts:7:19", "calls": "stamp" },
                   { "function": "stamp", "at": "stamp.ts:7:65", "calls": "failureWithTime<AppCode>" },
-                  { "function": "failureWithTime<AppCode>", "at": "std/failure.ts:480:85", "calls": "Date.now" }
+                  { "function": "failureWithTime<AppCode>", "at": "std/failure.ts:486:85", "calls": "Date.now" }
                 ]
               },
               "panics": []
@@ -38,7 +38,7 @@
               "witnesses": {
                 "clock": [
                   { "function": "stamp", "at": "stamp.ts:7:65", "calls": "failureWithTime<AppCode>" },
-                  { "function": "failureWithTime<AppCode>", "at": "std/failure.ts:480:85", "calls": "Date.now" }
+                  { "function": "failureWithTime<AppCode>", "at": "std/failure.ts:486:85", "calls": "Date.now" }
                 ]
               },
               "panics": []
@@ -89,7 +89,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/failure.ts:799:27", "allowed": true }
+                { "kind": "oom", "at": "std/failure.ts:805:27", "allowed": true }
               ]
             },
             {
@@ -98,12 +98,12 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/failure.ts:834:7", "allowed": true },
-                { "kind": "oom", "at": "std/failure.ts:837:7", "allowed": true },
-                { "kind": "oom", "at": "std/failure.ts:837:18", "allowed": true },
-                { "kind": "oom", "at": "std/failure.ts:839:7", "allowed": true },
-                { "kind": "oom", "at": "std/failure.ts:839:18", "allowed": true },
-                { "kind": "oom", "at": "std/failure.ts:842:10", "allowed": true }
+                { "kind": "oom", "at": "std/failure.ts:840:7", "allowed": true },
+                { "kind": "oom", "at": "std/failure.ts:843:7", "allowed": true },
+                { "kind": "oom", "at": "std/failure.ts:843:18", "allowed": true },
+                { "kind": "oom", "at": "std/failure.ts:845:7", "allowed": true },
+                { "kind": "oom", "at": "std/failure.ts:845:18", "allowed": true },
+                { "kind": "oom", "at": "std/failure.ts:848:10", "allowed": true }
               ]
             },
             {
@@ -112,7 +112,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/failure.ts:502:5", "allowed": true }
+                { "kind": "oom", "at": "std/failure.ts:508:5", "allowed": true }
               ]
             },
             {
@@ -131,11 +131,11 @@
               "capabilities": ["clock"],
               "witnesses": {
                 "clock": [
-                  { "function": "failureWithTime<AppCode>", "at": "std/failure.ts:480:85", "calls": "Date.now" }
+                  { "function": "failureWithTime<AppCode>", "at": "std/failure.ts:486:85", "calls": "Date.now" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/failure.ts:480:3", "allowed": true }
+                { "kind": "oom", "at": "std/failure.ts:486:3", "allowed": true }
               ]
             },
             {

@@ -1,10 +1,11 @@
-// `--deny-panics` refuses a descriptor wait twice: the poller's creation
-// (`async-poller`) and the scheduler's wait (`async-wait`) each exit when the
-// system fails, and no proof removes either (`panics_async_exits` lists both).
-import { readable } from "nish:async"
+// `--deny-panics` accepts a descriptor wait: when the system cannot make the
+// poller or wait on it, the wait answers `false` rather than ending the
+// program (docs/security/async.md, ASYNC-21), so the call is no panic site.
+// A closed descriptor answers `false` too.
+import { isReadable } from "./lib"
 
 export async function main(): Promise<i32> {
-  const r = await readable(-1)
+  const r = await isReadable(-1)
   console.log(`${r}`)
   return 0
 }

@@ -857,8 +857,7 @@ leaves the IR unchanged.
   answers, and a loop counting down from `s.length` under `end > 0`. A call to
   `readCString` or `readStruct` from `nish:unsafe` is refused there: each
   tests its pointer and panics with `ffi-null` on `NULL`, a check no proof
-  removes. So is a `scopeWithStack` call, whose threads exit when the
-  system cannot give one its stack, and a descriptor wait from `nish:async`
+  removes. So is a descriptor wait from `nish:async`
   (`readable`, `writable` and their `Within` forms), which exits when the
   system's poller fails
   ([Errors and Result](../language/errors.md#when-failure-is-not-an-option-panic)).

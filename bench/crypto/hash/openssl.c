@@ -22,7 +22,8 @@ int main(int argc, char **argv) {
   const char *kernel;
   long size, iterations;
   parse_args(argc, argv, &kernel, &size, &iterations);
-  int digest = strcmp(kernel, "sha256") == 0 || strcmp(kernel, "sha512") == 0;
+  int sha3 = strcmp(kernel, "sha3-256") == 0;
+  int digest = strcmp(kernel, "sha256") == 0 || strcmp(kernel, "sha512") == 0 || sha3;
   int hmac = strcmp(kernel, "hmac-sha256") == 0;
   int hkdf = strcmp(kernel, "hkdf-sha256") == 0;
   if (!digest && !hmac && !hkdf) {
@@ -34,7 +35,8 @@ int main(int argc, char **argv) {
     return 2;
   }
   inputs_t in = inputs(kernel, size, digest ? 0 : 32, 0, hkdf ? 10 : 0, (size_t)size);
-  EVP_MD *md = EVP_MD_fetch(NULL, strcmp(kernel, "sha512") == 0 ? "SHA512" : "SHA256", NULL);
+  const char *md_name = sha3 ? "SHA3-256" : strcmp(kernel, "sha512") == 0 ? "SHA512" : "SHA256";
+  EVP_MD *md = EVP_MD_fetch(NULL, md_name, NULL);
   EVP_MAC *mac = EVP_MAC_fetch(NULL, "HMAC", NULL);
   EVP_MAC_CTX *mctx = mac == NULL ? NULL : EVP_MAC_CTX_new(mac);
   EVP_KDF *kdf = EVP_KDF_fetch(NULL, "HKDF", NULL);

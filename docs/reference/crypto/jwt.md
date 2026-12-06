@@ -395,8 +395,9 @@ A new key that verifies and signs, or `null`.
 ### jwtRsaKey
 
 An RS256, RS384 or RS512 key from the DER of a PKCS#1 `RSAPublicKey`
-(`rsaParsePublicKey`'s input). A key that does not parse, a modulus below
-2048 bits (RFC 7518 §3.3) or an `alg` that is not RS answers `null`.
+(`rsaParsePublicKey`'s input). A key that does not parse, which includes a
+modulus below 2048 bits (RFC 7518 §3.3, `RSA_MIN_BITS`), or an `alg` that
+is not RS answers `null`.
 
 ```ts
 const jwtRsaKey: (alg: i32, der: u8[]) => JwtKey | null

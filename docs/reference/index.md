@@ -68,7 +68,7 @@ DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 59 modules.
 
 <scalar-card title="Cryptography" icon="phosphor/regular/lock-key" href="#cryptography">
 
-Hashes, ciphers, signatures, certificates and passwords: 23 modules.
+Hashes, ciphers, signatures, certificates and passwords: 24 modules.
 
 </scalar-card>
 
@@ -304,6 +304,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/crypto/scram`](crypto/scram.md) | The arithmetic of a SCRAM-SHA-256 client, as RFC 5802 §3 defines it with SHA-256 for `H` and `HMAC` (RFC 7677 §3): |
 | [`nish/crypto/sha1`](crypto/sha1.md) | SHA-1 as FIPS 180-4 §6.1 defines it, in pure Nish. |
 | [`nish/crypto/sha256`](crypto/sha256.md) | SHA-256 as FIPS 180-4 §6.2 defines it, in pure Nish. |
+| [`nish/crypto/sha3`](crypto/sha3.md) | SHA3-256, SHA3-512, SHAKE128 and SHAKE256 as FIPS 202 defines them, in pure Nish. |
 | [`nish/crypto/sha512`](crypto/sha512.md) | SHA-512 and SHA-384, written from FIPS 180-4. |
 | [`nish/crypto/x25519`](crypto/x25519.md) | The X25519 Diffie-Hellman function of RFC 7748. |
 | [`nish/crypto/x509-random`](crypto/x509-random.md) | The private key and the serial number `nish/crypto/x509`'s `x509MintSelfSigned` needs, drawn from the operating system's CSPRNG, and the mint that draws its own serial. |

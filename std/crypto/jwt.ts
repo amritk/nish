@@ -359,8 +359,9 @@ export const jwtHmacKey = (alg: i32, key: Secret<u8[]>): JwtKey | null => {
 
 /**
  * An RS256, RS384 or RS512 key from the DER of a PKCS#1 `RSAPublicKey`
- * (`rsaParsePublicKey`'s input). A key that does not parse, a modulus below
- * 2048 bits (RFC 7518 §3.3) or an `alg` that is not RS answers `null`.
+ * (`rsaParsePublicKey`'s input). A key that does not parse, which includes a
+ * modulus below 2048 bits (RFC 7518 §3.3, `RSA_MIN_BITS`), or an `alg` that
+ * is not RS answers `null`.
  *
  * @param alg `JWT_ALG_RS256`, `JWT_ALG_RS384` or `JWT_ALG_RS512`.
  * @param der The public key's DER, nothing before it and nothing after it.
@@ -371,7 +372,7 @@ export const jwtRsaKey = (alg: i32, der: u8[]): JwtKey | null => {
     return null
   }
   const rsa: RsaPublicKey | null = rsaParsePublicKey(der)
-  if (rsa === null || rsa.bits < 2048) {
+  if (rsa === null) {
     return null
   }
   return jwtPublicKey(alg, null, rsa, new Array<u8>(0), false)

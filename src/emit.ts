@@ -124,6 +124,7 @@ import {
   emitResultReturningCall,
   isResultConstructorCall,
   privateAbi,
+  retypeOkResult,
   unpackReturnedResult,
 } from "./emit-result"
 import {
@@ -149,10 +150,12 @@ import {
   emitHeldReleases,
   emitParallelRegion,
   emitScopeJoins,
+  emitScopeTryJoin,
   elementKeepSize,
   emitSpawnTask,
   holdsRelease,
   isParallelRegionCall,
+  isScopeJoinCall,
   isSpawnTaskCall,
   keepElement,
   openScope,
@@ -375,6 +378,13 @@ export class Emitter {
   openScopeNullable: boolean[]
   /** WP29 P3: for a scope, the `state` word of each channel it seals before it joins; empty for the rest. */
   openScopeSeals: string[][]
+  /** For a scope, its local, which a `join()` on it names; `null` for the rest. */
+  openScopeLocals: (Local | null)[]
+  /**
+   * For a scope, whether its `join()` has been emitted: every exit emitted
+   * after it is one the join dominates (`judgeJoins`), so none joins again.
+   */
+  openScopeJoined: boolean[]
   /** Alloca slots of the locals of the function being emitted, by identity. */
   slotLocals: Local[]
   slotNames: string[]
@@ -484,6 +494,8 @@ export class Emitter {
     this.openScopeHandles = []
     this.openScopeNullable = []
     this.openScopeSeals = []
+    this.openScopeLocals = []
+    this.openScopeJoined = []
     this.slotLocals = []
     this.slotNames = []
     this.maybeLocals = []
@@ -711,6 +723,8 @@ export class Emitter {
     this.openScopeHandles = []
     this.openScopeNullable = []
     this.openScopeSeals = []
+    this.openScopeLocals = []
+    this.openScopeJoined = []
     this.current = facts
     this.currentSig = sig
     this.tailCallId = -1
@@ -1629,13 +1643,22 @@ export class Emitter {
       emitResultReturn(this, packed)
       return
     }
-    const type = this.typeOf(value)
+    let type = this.typeOf(value)
     // WP6: a tail call is marked `tail` and takes the scope release with it,
     // ahead of the call, so this `return` emits none of its own. Decided
     // before the expression is lowered, because that is when `emitCall` needs
     // the answer.
     const sunk = this.planTailCall(value)
-    const result = this.emitExpression(value)
+    let result = this.emitExpression(value)
+    // #2702: a `context` body's Ok handed through under its new error type.
+    if (
+      value.kind === NodeKind.Ident &&
+      this.table.isResult(type) &&
+      this.table.errOf(type) !== this.table.errOf(sig.returnType)
+    ) {
+      result = retypeOkResult(this, type, sig.returnType, result)
+      type = sig.returnType
+    }
     if (!sunk) {
       this.emitScopeExit()
     }
@@ -1958,6 +1981,9 @@ export class Emitter {
       }
       if (this.program.fusion.roleOf(expr.id) !== FUSE_NONE) {
         return emitFusedCall(this, expr) // WP32 S5: a fused `has`, `set` or `add`
+      }
+      if (isScopeJoinCall(this, expr)) {
+        return emitScopeTryJoin(this, expr) // a scope's `join()` answers its thread start
       }
       return emitMethodCall(this, expr)
     }

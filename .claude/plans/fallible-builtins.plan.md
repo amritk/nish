@@ -84,13 +84,13 @@ stages:
     todos:
       - id: ap-runtime
         content: Fire a waiting slot with the poller's errno on a create failure, and every pending slot on a wait failure, in runtime/runtime-async.c — see Fail the waiting I/O with an error when the nish:async poller fails
-        status: pending
+        status: done
       - id: ap-callers
         content: List every nish:async and std/net await that receives the error and confirm each returns it through its existing error route — see Fail the waiting I/O with an error when the nish:async poller fails
-        status: pending
+        status: done
       - id: ap-tests-docs
         content: Add a check that provokes each failure and reads exit status and stdout, and update docs/security/async.md and the async guide page — see Fail the waiting I/O with an error when the nish:async poller fails
-        status: pending
+        status: done
   - id: map-seed-startup
     title: Fail closed and record a Map startup seed failure
     goal: A getentropy failure while seeding the Map hash key before main still exits before main, with its own panic kind, and is recorded as failing closed in docs/security/runtime.md and docs/LANGUAGE.md with the check that provokes it; the Map and Set APIs do not change

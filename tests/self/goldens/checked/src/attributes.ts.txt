@@ -88,7 +88,6 @@ import isChannelSend from "./parallel" -> function @isChannelSend
 import isGuardedAccess from "./parallel" -> function @isGuardedAccess
 import isLockMethod from "./parallel" -> function @isLockMethod
 import isRegionEntry from "./parallel" -> function @isRegionEntry
-import isSizedScope from "./parallel" -> function @isSizedScope
 import isSpawnEntry from "./parallel" -> function @isSpawnEntry
 import isThreadsModule from "./parallel" -> function @isThreadsModule
 import isVoidSpawn from "./parallel" -> function @isVoidSpawn
@@ -152,7 +151,6 @@ import isCollectionStruct from "./generics" -> function @isCollectionStruct
 import isSimdAccess from "./simd" -> function @isSimdAccess
 import isSimdLoad from "./simd" -> function @isSimdLoad
 import builtinPanicKind from "./panics" -> function @builtinPanicKind
-import builtinTwinKind from "./panics" -> function @builtinTwinKind
 import PANIC_ARRAY_LENGTH from "./panics" -> const PANIC_ARRAY_LENGTH
 import PANIC_CALL from "./panics" -> const PANIC_CALL
 import PANIC_DIVIDE from "./panics" -> const PANIC_DIVIDE
@@ -169,7 +167,6 @@ import PANIC_RANGE from "./panics" -> const PANIC_RANGE
 import PANIC_REGION from "./panics" -> const PANIC_REGION
 import PANIC_SLICE from "./panics" -> const PANIC_SLICE
 import PANIC_SPAWN_SLOT from "./panics" -> const PANIC_SPAWN_SLOT
-import PANIC_THREAD_STACK from "./panics" -> const PANIC_THREAD_STACK
 import PANIC_CONTRACT from "./panics" -> const PANIC_CONTRACT
 import PANIC_FAULT from "./panics" -> const PANIC_FAULT
 import PANIC_WINDOW from "./panics" -> const PANIC_WINDOW
@@ -1312,10 +1309,10 @@ function FactCollector.orderSites(this: FactCollector, from: i32, to: i32): void
 function FactCollector.noteCall(this: FactCollector, node: Node, callee: FunctionSig): void -> @FactCollector.noteCall [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.noteSite
-  calls: FactCollector.noteContractBreak FactCollector.noteSite faultLiteralProven faultProven isArraySliceInstance isAtomicArrayMethod isCallerContract isFaultGuard isSizedScope isSpawnEntry isVoidSpawn isWindowGuard nish_panic_index parallelRoleOf seedsHashKey
-  pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteContractBreak#0 FactCollector.noteSite#0
-  pointer node: size=40 writesThrough=true captured=true passedTo=FactCollector.noteSite#1 FactCollector.noteSite#1 FactCollector.noteSite#1 FactCollector.noteSite#1 FactCollector.noteSite#1 FactCollector.noteSite#1 FactCollector.noteSite#1 faultProven#2 faultLiteralProven#2 FactCollector.noteSite#1 FactCollector.noteSite#1 FactCollector.noteContractBreak#1 FactCollector.noteSite#1
-  pointer callee: size=336 writesThrough=true captured=true passedTo=isSpawnEntry#0 isVoidSpawn#0 isArraySliceInstance#0 parallelRoleOf#0 isAtomicArrayMethod#0 isSizedScope#0 seedsHashKey#1 isWindowGuard#0 isFaultGuard#0 faultProven#3 faultLiteralProven#3 isCallerContract#0 FactCollector.noteContractBreak#2
+  calls: FactCollector.noteContractBreak FactCollector.noteSite faultLiteralProven faultProven isArraySliceInstance isAtomicArrayMethod isCallerContract isFaultGuard isSpawnEntry isVoidSpawn isWindowGuard nish_panic_index parallelRoleOf seedsHashKey
+  pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteContractBreak#0 FactCollector.noteSite#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=FactCollector.noteSite#1 FactCollector.noteSite#1 FactCollector.noteSite#1 FactCollector.noteSite#1 FactCollector.noteSite#1 FactCollector.noteSite#1 faultProven#2 faultLiteralProven#2 FactCollector.noteSite#1 FactCollector.noteSite#1 FactCollector.noteContractBreak#1 FactCollector.noteSite#1
+  pointer callee: size=336 writesThrough=true captured=true passedTo=isSpawnEntry#0 isVoidSpawn#0 isArraySliceInstance#0 parallelRoleOf#0 isAtomicArrayMethod#0 seedsHashKey#1 isWindowGuard#0 isFaultGuard#0 faultProven#3 faultLiteralProven#3 isCallerContract#0 FactCollector.noteContractBreak#2
   stackSites=0 stackLocals=0
   local +0:11 proven: boolean (const)
   callee +1:9 isSpawnEntry -> @isSpawnEntry
@@ -1327,30 +1324,28 @@ function FactCollector.noteCall(this: FactCollector, node: Node, callee: Functio
   callee +10:7 FactCollector.noteSite -> @FactCollector.noteSite
   callee +12:9 isAtomicArrayMethod -> @isAtomicArrayMethod
   callee +13:7 FactCollector.noteSite -> @FactCollector.noteSite
-  callee +17:9 isSizedScope -> @isSizedScope
+  callee +17:9 seedsHashKey -> @seedsHashKey
   callee +18:7 FactCollector.noteSite -> @FactCollector.noteSite
-  callee +22:9 seedsHashKey -> @seedsHashKey
-  callee +23:7 FactCollector.noteSite -> @FactCollector.noteSite
-  local +27:9 windowHeld: boolean (let)
-  local +29:13 guard: FunctionSig | null (const)
-  local +30:13 forward: Node | null (const)
-  local +31:13 forwards: boolean (const)
-  callee +32:87 isWindowGuard -> @isWindowGuard
-  callee +34:7 FactCollector.noteSite -> @FactCollector.noteSite
-  local +39:9 faultHeld: boolean (let)
-  local +41:13 guard: FunctionSig | null (const)
-  local +42:13 forward: Node | null (const)
-  local +43:13 forwards: boolean (const)
-  callee +44:87 isFaultGuard -> @isFaultGuard
-  local +45:13 checked: CheckedProgram (const)
-  local +46:13 settled: boolean (const)
-  callee +48:9 faultProven -> @faultProven
-  callee +49:9 faultLiteralProven -> @faultLiteralProven
+  local +22:9 windowHeld: boolean (let)
+  local +24:13 guard: FunctionSig | null (const)
+  local +25:13 forward: Node | null (const)
+  local +26:13 forwards: boolean (const)
+  callee +27:87 isWindowGuard -> @isWindowGuard
+  callee +29:7 FactCollector.noteSite -> @FactCollector.noteSite
+  local +34:9 faultHeld: boolean (let)
+  local +36:13 guard: FunctionSig | null (const)
+  local +37:13 forward: Node | null (const)
+  local +38:13 forwards: boolean (const)
+  callee +39:87 isFaultGuard -> @isFaultGuard
+  local +40:13 checked: CheckedProgram (const)
+  local +41:13 settled: boolean (const)
+  callee +43:9 faultProven -> @faultProven
+  callee +44:9 faultLiteralProven -> @faultLiteralProven
+  callee +46:7 FactCollector.noteSite -> @FactCollector.noteSite
+  callee +50:9 isCallerContract -> @isCallerContract
   callee +51:7 FactCollector.noteSite -> @FactCollector.noteSite
-  callee +55:9 isCallerContract -> @isCallerContract
-  callee +56:7 FactCollector.noteSite -> @FactCollector.noteSite
-  callee +58:5 FactCollector.noteContractBreak -> @FactCollector.noteContractBreak
-  callee +59:5 FactCollector.noteSite -> @FactCollector.noteSite
+  callee +53:5 FactCollector.noteContractBreak -> @FactCollector.noteContractBreak
+  callee +54:5 FactCollector.noteSite -> @FactCollector.noteSite
 function FactCollector.noteContractBreak(this: FactCollector, node: Node, callee: FunctionSig, proven: boolean, windowHeld: boolean, faultHeld: boolean): void -> @FactCollector.noteContractBreak [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -2717,18 +2712,15 @@ function FactCollector.noteBuiltinSite(this: FactCollector, call: Node, name: st
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.noteSite
   escaping: name
-  calls: FactCollector.noteSite builtinPanicKind builtinTwinKind isSimdAccess nish_panic_index
-  pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.noteSite#0 FactCollector.noteSite#0
-  pointer call: size=40 writesThrough=true captured=true passedTo=FactCollector.noteSite#1 FactCollector.noteSite#1
+  calls: FactCollector.noteSite builtinPanicKind isSimdAccess nish_panic_index
+  pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.noteSite#0
+  pointer call: size=40 writesThrough=true captured=true passedTo=FactCollector.noteSite#1
   stackSites=0 stackLocals=0
   local +0:11 kind: i32 (const)
   callee +0:18 builtinPanicKind -> @builtinPanicKind
   local +2:13 checked: boolean (const)
   callee +2:23 isSimdAccess -> @isSimdAccess
   callee +3:7 FactCollector.noteSite -> @FactCollector.noteSite
-  local +4:13 twin: i32 (const)
-  callee +4:20 builtinTwinKind -> @builtinTwinKind
-  callee +6:9 FactCollector.noteSite -> @FactCollector.noteSite
 function FactCollector.noteWrittenArguments(this: FactCollector, call: Node): void -> @FactCollector.noteWrittenArguments [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.noteArrayWrite

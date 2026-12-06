@@ -24,7 +24,7 @@ import {
   TermEvent,
 } from "nish/term"
 import { StepInput } from "../../../std/input"
-import { Framebuffer } from "nish/term-pixels"
+import { Framebuffer, tryFramebuffer } from "nish/term-pixels"
 import {
   BreakMenu,
   BreakSettings,
@@ -117,7 +117,7 @@ const settled = (level: i32): BreakMenu => {
 /** Every pixel of `fb` folded through an xorshift, which cannot overflow: a pin of a whole frame. */
 const hashOf = (fb: Framebuffer): i32 => {
   let h: i32 = -2128831035
-  for (const p of fb.pixels) {
+  for (const p of fb.pixelData()) {
     h = h ^ p
     h = h ^ (h << 13)
     h = h ^ (h >>> 17)
@@ -129,7 +129,7 @@ const hashOf = (fb: Framebuffer): i32 => {
 /** How many pixels of `fb` are exactly `colour`. */
 const countOf = (fb: Framebuffer, colour: i32): i32 => {
   let n: i32 = 0
-  for (const p of fb.pixels) {
+  for (const p of fb.pixelData()) {
     if (p === colour) {
       n++
     }
@@ -141,8 +141,8 @@ const countOf = (fb: Framebuffer, colour: i32): i32 => {
 const centroid = (fb: Framebuffer, colour: i32, axis: i32): f64 => {
   let sum: f64 = 0.0
   let n: i32 = 0
-  for (let y: i32 = 0; y < fb.height; y++) {
-    for (let x: i32 = 0; x < fb.width; x++) {
+  for (let y: i32 = 0; y < fb.pixelHeight(); y++) {
+    for (let x: i32 = 0; x < fb.pixelWidth(); x++) {
       if (fb.get(x, y) === colour) {
         sum = sum + toF64(axis === 0 ? x : y)
         n++
@@ -159,8 +159,8 @@ const nearF = (t: Suite, name: string, actual: f64, expected: f64, tolerance: f6
 /** How many pixels differ between `a` and `b`, two frames of one size. */
 const diffCount = (a: Framebuffer, b: Framebuffer): i32 => {
   let n: i32 = 0
-  for (let i: i32 = 0; i < toI32(a.pixels.length); i++) {
-    if (a.pixels[i] !== b.pixels[i]) {
+  for (let i: i32 = 0; i < toI32(a.pixelData().length); i++) {
+    if (a.pixelData()[i] !== b.pixelData()[i]) {
       n++
     }
   }
@@ -170,8 +170,8 @@ const diffCount = (a: Framebuffer, b: Framebuffer): i32 => {
 /** How many pixels differ between `a` and `b` between `inner` and `outer` pixels from (`cx`, `cy`). */
 const diffInRing = (a: Framebuffer, b: Framebuffer, cx: f64, cy: f64, inner: f64, outer: f64): i32 => {
   let n: i32 = 0
-  for (let y: i32 = 0; y < a.height; y++) {
-    for (let x: i32 = 0; x < a.width; x++) {
+  for (let y: i32 = 0; y < a.pixelHeight(); y++) {
+    for (let x: i32 = 0; x < a.pixelWidth(); x++) {
       const dx: f64 = toF64(x) + 0.5 - cx
       const dy: f64 = toF64(y) + 0.5 - cy
       const d: f64 = Math.sqrt(dx * dx + dy * dy)
@@ -267,8 +267,8 @@ const testLowEffects = (t: Suite): void => {
   // Twin menus from one seed are the same frame for frame, so a difference between them is the one made here.
   const a = settled(1)
   const b = settled(1)
-  const fa = new Framebuffer(640, 360)
-  const fb = new Framebuffer(640, 360)
+  const fa = tryFramebuffer(640, 360).unwrapOr(new Framebuffer())
+  const fb = tryFramebuffer(640, 360).unwrapOr(new Framebuffer())
   const view = new View()
   viewFor(view, fa, 0.0, 0.0)
 
@@ -683,7 +683,7 @@ const testOutro = (t: Suite): void => {
   const w = settled(2)
   press(w, KEY_ENTER)
   idle(w, OUTRO_STEPS - 1)
-  const fb = new Framebuffer(320, 180)
+  const fb = tryFramebuffer(320, 180).unwrapOr(new Framebuffer())
   drawBreakMenu(w, fb, 1.0)
   t.eqI32("the outro's last frame is wiped clean", countOf(fb, WIPE), 320 * 180)
   t.eqI32("and the next step answers", idle(w, 1), 2)
@@ -741,7 +741,7 @@ const testDraw = (t: Suite): void => {
   const m = settled(1)
   m.settings.effects = 0
   m.trail.clear()
-  const fb = new Framebuffer(1920, 1080)
+  const fb = tryFramebuffer(1920, 1080).unwrapOr(new Framebuffer())
   const view = new View()
   viewFor(view, fb, 0.0, 0.0)
   drawBreakMenu(m, fb, 0.5)
@@ -756,16 +756,16 @@ const testDraw = (t: Suite): void => {
   nearF(t, "alpha 0 and 1 draw a step apart", Math.abs(x1 - x0), Math.abs(pixelX(view, m.ballX) - pixelX(view, m.prevBallX)), 1.0)
 
   // Frames too small to draw in draw nothing and never panic.
-  const empty = new Framebuffer(0, 0)
+  const empty = new Framebuffer()
   drawBreakMenu(m, empty, 0.5)
-  t.eqI32("0x0 draws nothing", empty.pixels.length, 0)
-  const dot = new Framebuffer(1, 1)
+  t.eqI32("0x0 draws nothing", empty.pixelData().length, 0)
+  const dot = tryFramebuffer(1, 1).unwrapOr(new Framebuffer())
   drawBreakMenu(m, dot, 0.5)
-  t.ok("1x1 draws without panic", dot.width === 1)
+  t.ok("1x1 draws without panic", dot.pixelWidth() === 1)
 
   // A pinned frame of every screen, at a size with brick lettering and at one without.
-  const big = new Framebuffer(640, 360)
-  const small = new Framebuffer(160, 90)
+  const big = tryFramebuffer(640, 360).unwrapOr(new Framebuffer())
+  const small = tryFramebuffer(160, 90).unwrapOr(new Framebuffer())
   const title = settled(1)
   drawBreakMenu(title, big, 0.25)
   t.eqI32("the title at 640x360", hashOf(big), 592711343)
@@ -796,7 +796,7 @@ const testDraw = (t: Suite): void => {
   drawBreakMenu(intro, big, 0.5)
   t.eqI32("the logo dropping in at 640x360", hashOf(big), 1842479832)
   // At 80x45 a logo cell is under two pixels tall, so the title is drawn as text.
-  const tiny = new Framebuffer(80, 45)
+  const tiny = tryFramebuffer(80, 45).unwrapOr(new Framebuffer())
   drawBreakMenu(title, tiny, 0.25)
   t.eqI32("the title at 80x45, as text", hashOf(tiny), -880170419)
 }
