@@ -607,7 +607,7 @@ building the runtime for the harness, not by a target.
 
 | Record | Targets |
 | --- | --- |
-| [json.md](json.md) | `json-tokenizer`, `json-typed`, `json-value`, `json-equal` |
+| [json.md](json.md) | `json-tokenizer`, `json-typed`, `json-value` |
 | [url.md](url.md) | `url` |
 | [regex.md](regex.md) | `regex` |
 | [tls.md](tls.md) | `tls-client-hello`, `tls-record`, `tls-server-flight` |
