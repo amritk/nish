@@ -1018,7 +1018,7 @@ const httpServerLimitsFault = (limits: HttpServerLimits): string => {
     httpServerLimit("maxEvents", limits.maxEvents, 1, 65536),
     httpServerLimit("minEvents", limits.minEvents, 1, 65536),
     httpServerLimit("maxWaitUs", limits.maxWaitUs, 0, 1000000),
-    httpServerLimit("jsonBytes", limits.jsonBytes, 256, HTTP_SERVER_MAX_BODY)
+    httpServerLimit("jsonBytes", limits.jsonBytes, 256, HTTP_SERVER_MAX_BODY),
   ]
   for (const fault of checks) {
     if (fault.length > 0) {

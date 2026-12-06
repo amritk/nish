@@ -444,7 +444,7 @@ export class PgCarrier {
       pool.carryTls()
     }
     this.tlsName = config.tlsServerName.length > 0 ? config.tlsServerName : target.host
-    this.trust = this.tlsMode !== PG_TLS_VERIFY_FULL ? null : trust !== null ? trust : pgCarrierTrust(config.tlsRootsPath)
+    this.trust = this.tlsMode === PG_TLS_VERIFY_FULL ? (trust ?? pgCarrierTrust(config.tlsRootsPath)) : null
     this.pool = pool
     this.handler = handler
     this.watchId = limits.watch
@@ -1687,7 +1687,8 @@ const pgCarrierTrust = (path: string): TlsClientTrust => {
 }
 
 /** What `PgCarrier` panics with and `openPgCarrier` answers when no root certificate could be read. */
-const PG_CARRIER_NO_ROOTS: string = "nish/net/postgres-carrier: PG_TLS_VERIFY_FULL with no root certificate to read"
+const PG_CARRIER_NO_ROOTS: string =
+  "nish/net/postgres-carrier: PG_TLS_VERIFY_FULL with no root certificate to read"
 
 /** `pgCarrierTrust`'s roots, or null when no root could be read. */
 const pgCarrierTryTrust = (path: string): TlsClientTrust | null => {
