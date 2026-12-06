@@ -15,7 +15,7 @@
     "scripts/build.sh": "efb3024f5ad8182ae8918dd28eaa5eac7f87485c3821b7e9087a8ac7f4b807ca",
     "src/break-director.ts": "7b8f22e5d995a2a74cf6a3c0e783ff7cc858115888b6ca34676d039c0e936383",
     "src/break-game.ts": "36971b080637b8c5ac82a4ef7ba4886b8646db50f5bcfe231b464172f0b11d3a",
-    "src/break-gfx.ts": "88f3116acc1a3a5278457f56acc0476e70bb2857f3b806bed25aacc892eead25",
+    "src/break-gfx.ts": "078d0ea60425e9264cee9465bde8049bc08e38925fcfa26e691fd53b9f12b699",
     "src/break-intro.ts": "fe02a36a14ab48e4a8a609e02808f6b170b6d9462c4433f0f353e75259f868a0",
     "src/break-levels.ts": "81f2265c096b32d3b912c9219f0487b0eb7f8756a27bf8ba05b7c4358bf882ce",
     "src/break-menu.ts": "caf104a59f5a7313413b572a72ad1dba1f5d90a9621eb40ef0823aa2d3ed8bb5",
