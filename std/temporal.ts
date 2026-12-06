@@ -271,16 +271,11 @@ const TEMPORAL_TEXT_MAX: i32 = 256
 /**
  * The text of `out` up to `end`, the index the last writer answered. Each
  * `toString` sizes `out` at `TEMPORAL_TEXT_MAX`, which holds its longest text,
- * so `end` stays inside `out`; the prover does not carry a writer's answer
- * back to its caller (#2208), so the guard here proves the slice and answers
- * "" for an `end` no writer gives.
+ * so `end` stays inside `out`; the slice still keeps its bounds check, since
+ * the prover does not carry a writer's answer back to its caller (#2208), and
+ * this is the one slice site every `toString` here shares.
  */
-const temporalText = (out: u8[], end: i32): string => {
-  if (end < 0 || end > out.length) {
-    return ""
-  }
-  return String.fromBytes(out, 0, end)
-}
+const temporalText = (out: u8[], end: i32): string => String.fromBytes(out, 0, end)
 
 /** Write the ASCII byte `c` at `at`. */
 const temporalPutByte = (out: u8[], at: i32, c: i32): i32 => {

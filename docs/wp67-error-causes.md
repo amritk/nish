@@ -180,7 +180,7 @@ The sites S5 changes:
 | flattens | `std/net/handler.ts:2727` | `` Err(`HttpHandler: pollCreate failed: ${loop}`) `` |
 | flattens | `std/regex.ts:6041`, `6046` | `` Err(`regex: ${p.error} at byte ${p.errorAt}`) ``, `` Err(`regex: ${error}`) `` |
 | drops | `std/crypto/bcrypt.ts:374` | `Err("bcrypt: the salt is not bcrypt base64")` after a failed decode |
-| drops | `std/temporal.ts:3158` | `Err(temporalDateParseError(text))` after a failed lower parse |
+| drops | `std/temporal.ts:3153` | `Err(temporalDateParseError(text))` after a failed lower parse |
 | drops | `std/term-io.ts:928` | `Err("the terminal refused raw mode")` |
 | drops | `std/term-pixels.ts:371` | `Err(pixelsSizeProblem("tryFramebuffer", width, height))` |
 
