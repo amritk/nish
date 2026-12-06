@@ -9695,6 +9695,22 @@ if (dealtHere("fix")) {
       plain.status === 1 && reviewed.status === 0 && diagnosticsOf(reviewed.stdout).length === 0,
       `${shown(plain)}\n${shown(reviewed)}`
     )
+    // A deletion that would hold a local's only read is a review edit, so
+    // --fix leaves it and adds no NL2712: it deletes `c = c` alone, and what
+    // is left reports the two statements it kept, still with no `fix`.
+    const onlyRead = path.join(root, "tests", "link", "hygiene_fix_only_read", "main.ts")
+    fs.copyFileSync(onlyRead, path.join(work, "only.ts"))
+    const onlyFixed = spawnNish(["--fix", "--json", "only.ts"], { cwd: work, encoding: "utf8" })
+    const onlyAfter = fs.readFileSync(path.join(work, "only.ts"), "utf8")
+    const onlyLeft = spawnNish(["--json", "only.ts", "-o", "only.ll"], { cwd: work, encoding: "utf8" })
+    const left = diagnosticsOf(onlyLeft.stdout)
+    check(
+      "fix hygiene: --fix keeps a hygiene deletion that holds a local's only read, and adds no NL2712",
+      onlyAfter === fs.readFileSync(onlyRead, "utf8").replace("  c = c\n", "") &&
+        left.map((d) => d.code).join(",") === "NL2713,NL2714" &&
+        left.every((d) => d.fix === undefined && d.review !== undefined),
+      `${shown(onlyFixed)}\nwrote:\n${onlyAfter}\n${shown(onlyLeft)}`
+    )
     fs.rmSync(work, { recursive: true, force: true })
   }
 }
@@ -30098,6 +30114,7 @@ export const main = (): i32 => {
       iceJson.status === 70 &&
         iceObj !== null &&
         iceObj.code === "NL0003" &&
+        iceObj.doc === "docs/reference/diagnostics/nl0xxx.md#nl0003" &&
         iceObj.severity === "error" &&
         iceObj.message.includes("internal compiler error") &&
         iceJson.stderr.includes("This is a bug in nish"),
@@ -30513,6 +30530,7 @@ export const main = (): i32 => {
       iceJson.status === 70 &&
         iceObjects.length === 1 &&
         iceObjects[0].code === "NL0003" &&
+        iceObjects[0].doc === "docs/reference/diagnostics/nl0xxx.md#nl0003" &&
         iceObjects[0].message ===
           "internal compiler error: a builtin call has no capability label in src/capabilities.ts: `readFileSync`",
       shown(iceJson)

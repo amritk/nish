@@ -60,7 +60,7 @@ exclusive:
   the same rule next release. The prose may improve; the code may not.
 - **`doc`**, after `code`, is the repository path of the code's entry in
   `docs/reference/diagnostics/` (`nl1xxx.md#nl1047` for `NL1047`): read it for
-  the rule and an example. An internal error (`NL0003`) has none.
+  the rule and an example.
 - **`severity`** is `"error"`, `"performance"`, `"portability"` or
   `"deprecation"`. A warning of any kind never changes the exit code — it is
   advice, not a rejection. Portability warnings, the sites where the program's
