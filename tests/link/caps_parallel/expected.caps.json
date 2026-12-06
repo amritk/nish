@@ -109,7 +109,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/threads.ts:873:3", "proven": false }
+                { "kind": "index", "at": "std/threads.ts:897:3", "proven": false }
               ]
             },
             {
@@ -118,7 +118,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/threads.ts:948:3", "proven": false }
+                { "kind": "index", "at": "std/threads.ts:972:3", "proven": false }
               ]
             },
             {
@@ -127,10 +127,10 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "fault", "at": "std/threads.ts:834:5", "proven": true },
-                { "kind": "array-length", "at": "std/threads.ts:837:21", "proven": true },
-                { "kind": "oom", "at": "std/threads.ts:837:21", "allowed": true },
-                { "kind": "oom", "at": "std/threads.ts:840:21", "allowed": true }
+                { "kind": "fault", "at": "std/threads.ts:858:5", "proven": true },
+                { "kind": "array-length", "at": "std/threads.ts:861:21", "proven": true },
+                { "kind": "oom", "at": "std/threads.ts:861:21", "allowed": true },
+                { "kind": "oom", "at": "std/threads.ts:864:21", "allowed": true }
               ]
             },
             {
@@ -139,7 +139,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/threads.ts:932:3", "proven": false }
+                { "kind": "index", "at": "std/threads.ts:956:3", "proven": false }
               ]
             },
             {
@@ -148,7 +148,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/threads.ts:851:3", "proven": false }
+                { "kind": "index", "at": "std/threads.ts:875:3", "proven": false }
               ]
             },
             {
@@ -157,7 +157,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/threads.ts:917:3", "proven": false }
+                { "kind": "index", "at": "std/threads.ts:941:3", "proven": false }
               ]
             },
             {
@@ -166,7 +166,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/threads.ts:901:3", "proven": false }
+                { "kind": "index", "at": "std/threads.ts:925:3", "proven": false }
               ]
             },
             {
@@ -175,7 +175,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/threads.ts:861:3", "proven": false }
+                { "kind": "index", "at": "std/threads.ts:885:3", "proven": false }
               ]
             },
             {
@@ -184,7 +184,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/threads.ts:887:3", "proven": false }
+                { "kind": "index", "at": "std/threads.ts:911:3", "proven": false }
               ]
             },
             {
@@ -256,7 +256,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/threads.ts:1029:3", "proven": false }
+                { "kind": "index", "at": "std/threads.ts:1053:3", "proven": false }
               ]
             },
             {
@@ -265,7 +265,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/threads.ts:1104:3", "proven": false }
+                { "kind": "index", "at": "std/threads.ts:1128:3", "proven": false }
               ]
             },
             {
@@ -274,10 +274,10 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "fault", "at": "std/threads.ts:990:5", "proven": true },
-                { "kind": "array-length", "at": "std/threads.ts:993:21", "proven": true },
-                { "kind": "oom", "at": "std/threads.ts:993:21", "allowed": true },
-                { "kind": "oom", "at": "std/threads.ts:996:21", "allowed": true }
+                { "kind": "fault", "at": "std/threads.ts:1014:5", "proven": true },
+                { "kind": "array-length", "at": "std/threads.ts:1017:21", "proven": true },
+                { "kind": "oom", "at": "std/threads.ts:1017:21", "allowed": true },
+                { "kind": "oom", "at": "std/threads.ts:1020:21", "allowed": true }
               ]
             },
             {
@@ -286,7 +286,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/threads.ts:1088:3", "proven": false }
+                { "kind": "index", "at": "std/threads.ts:1112:3", "proven": false }
               ]
             },
             {
@@ -295,7 +295,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/threads.ts:1007:3", "proven": false }
+                { "kind": "index", "at": "std/threads.ts:1031:3", "proven": false }
               ]
             },
             {
@@ -304,7 +304,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/threads.ts:1073:3", "proven": false }
+                { "kind": "index", "at": "std/threads.ts:1097:3", "proven": false }
               ]
             },
             {
@@ -313,7 +313,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/threads.ts:1057:3", "proven": false }
+                { "kind": "index", "at": "std/threads.ts:1081:3", "proven": false }
               ]
             },
             {
@@ -322,7 +322,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/threads.ts:1017:3", "proven": false }
+                { "kind": "index", "at": "std/threads.ts:1041:3", "proven": false }
               ]
             },
             {
@@ -331,8 +331,15 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/threads.ts:1043:3", "proven": false }
+                { "kind": "index", "at": "std/threads.ts:1067:3", "proven": false }
               ]
+            },
+            {
+              "name": "ThreadScope.join",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
             },
             {
               "name": "atomicArrayLengthFault",
@@ -347,10 +354,10 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/threads.ts:1125:12", "allowed": true },
-                { "kind": "oom", "at": "std/threads.ts:1127:10", "allowed": true },
-                { "kind": "fault", "at": "std/threads.ts:1127:13", "proven": true },
-                { "kind": "oom", "at": "std/threads.ts:1127:13", "allowed": true }
+                { "kind": "oom", "at": "std/threads.ts:1149:12", "allowed": true },
+                { "kind": "oom", "at": "std/threads.ts:1151:10", "allowed": true },
+                { "kind": "fault", "at": "std/threads.ts:1151:13", "proven": true },
+                { "kind": "oom", "at": "std/threads.ts:1151:13", "allowed": true }
               ]
             },
             {
@@ -359,10 +366,10 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/threads.ts:1142:12", "allowed": true },
-                { "kind": "oom", "at": "std/threads.ts:1144:10", "allowed": true },
-                { "kind": "fault", "at": "std/threads.ts:1144:13", "proven": true },
-                { "kind": "oom", "at": "std/threads.ts:1144:13", "allowed": true }
+                { "kind": "oom", "at": "std/threads.ts:1166:12", "allowed": true },
+                { "kind": "oom", "at": "std/threads.ts:1168:10", "allowed": true },
+                { "kind": "fault", "at": "std/threads.ts:1168:13", "proven": true },
+                { "kind": "oom", "at": "std/threads.ts:1168:13", "allowed": true }
               ]
             },
             {
@@ -371,7 +378,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/threads.ts:196:3", "callee": "mapRange<i32, i32, square>", "via": "overflow" }
+                { "kind": "call", "at": "std/threads.ts:200:3", "callee": "mapRange<i32, i32, square>", "via": "overflow" }
               ]
             },
             {
@@ -380,7 +387,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/threads.ts:411:41", "allowed": true }
+                { "kind": "oom", "at": "std/threads.ts:433:41", "allowed": true }
               ]
             },
             {
@@ -389,8 +396,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "panic", "at": "std/threads.ts:436:5", "proven": true },
-                { "kind": "oom", "at": "std/threads.ts:436:11", "allowed": true }
+                { "kind": "panic", "at": "std/threads.ts:460:5", "proven": true },
+                { "kind": "oom", "at": "std/threads.ts:460:11", "allowed": true }
               ]
             }
           ]

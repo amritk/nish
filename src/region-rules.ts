@@ -1333,6 +1333,7 @@ const isThreadSymbol = (name: string, scopeName: string): boolean =>
   name === "nish_scope_spawn" ||
   name === "nish_parallel_range" ||
   name === "nish_scope_join" ||
+  name === "nish_scope_try_join" ||
   name === "nish_channel_send" ||
   name === "nish_channel_receive" ||
   (scopeName.length > 0 && name === scopeName)

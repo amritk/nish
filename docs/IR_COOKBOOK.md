@@ -2268,6 +2268,7 @@ export const powers = (n: i32): i32 => {
 
 ```llvm
 %struct.ThreadScope = type { i32 }
+%struct.nish_result.void.i32 = type { i1, i32 }
 %struct.nish_array = type { i64, i64, i8* }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
@@ -2276,6 +2277,7 @@ export const powers = (n: i32): i32 => {
 declare noundef nonnull align 8 dereferenceable(4) %struct.ThreadScope* @nish.scope() #1
 declare void @nish.ThreadScope.spawn$i32$i32$fn.6.square(%struct.ThreadScope* noundef nonnull align 8 dereferenceable(4), i32 noundef, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef) #0
 declare void @nish.ThreadScope.spawn$i32$i32$fn.4.cube(%struct.ThreadScope* noundef nonnull align 8 dereferenceable(4), i32 noundef, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef) #0
+declare noundef i64 @nish.ThreadScope.join(%struct.ThreadScope* noundef nonnull readonly align 8 dereferenceable(4) nocapture) #1
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
 declare noundef i64 @nish_arena_mark() #1
 declare void @nish_arena_release(i64 noundef) #1
@@ -2527,6 +2529,7 @@ export const tallied = (a: i32, b: i32): i32 => {
 %struct.Mutex$$Tally = type { %struct.MutexGuard$$Tally* }
 %struct.MutexGuard$$Tally = type { %struct.Tally*, i32 }
 %struct.ThreadScope = type { i32 }
+%struct.nish_result.void.i32 = type { i1, i32 }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
 @nish_arena = external thread_local(initialexec) global %struct.nish_arena, align 8
@@ -2537,6 +2540,7 @@ declare void @nish.ThreadScope.spawnThunk$void$fn.14.tallied$arrow1(%struct.Thre
 declare void @nish.Mutex$$Tally.constructor(%struct.Mutex$$Tally* noundef nonnull noalias align 8 dereferenceable(8) nocapture, %struct.Tally* noundef nonnull align 8 dereferenceable(4)) #1
 declare noundef nonnull align 8 dereferenceable(16) %struct.MutexGuard$$Tally* @nish.Mutex$$Tally.lock(%struct.Mutex$$Tally* noundef nonnull readonly align 8 dereferenceable(8) nocapture) #0
 declare void @nish.MutexGuard$$Tally.constructor(%struct.MutexGuard$$Tally* noundef nonnull noalias align 8 dereferenceable(16) nocapture, %struct.Tally* noundef nonnull align 8 dereferenceable(4)) #1
+declare noundef i64 @nish.ThreadScope.join(%struct.ThreadScope* noundef nonnull readonly align 8 dereferenceable(4) nocapture) #1
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
 declare noundef i64 @nish_arena_mark() #1
 declare void @nish_arena_release(i64 noundef) #1
@@ -3037,6 +3041,7 @@ export const total = (): i32 => {
 ```llvm
 %struct.Channel$i32 = type { %struct.nish_array*, i32, i64 }
 %struct.ThreadScope = type { i32 }
+%struct.nish_result.void.i32 = type { i1, i32 }
 %struct.nish_array = type { i64, i64, i8* }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
@@ -3048,6 +3053,7 @@ declare void @nish.Channel$i32.constructor(%struct.Channel$i32* noundef nonnull 
 declare void @nish.Channel$i32.send(%struct.Channel$i32* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef) #0
 declare noundef i32 @nish.Channel$i32.take(%struct.Channel$i32* noundef nonnull align 8 dereferenceable(24) nocapture) #0
 declare noundef zeroext i1 @nish.Channel$i32.ready(%struct.Channel$i32* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #2
+declare noundef i64 @nish.ThreadScope.join(%struct.ThreadScope* noundef nonnull readonly align 8 dereferenceable(4) nocapture) #1
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #3
 declare noundef i64 @nish_arena_mark() #1
 declare void @nish_arena_release(i64 noundef) #1
@@ -3275,6 +3281,7 @@ export const total = (): i32 => {
 
 ```llvm
 %struct.ThreadScope = type { i32 }
+%struct.nish_result.void.i32 = type { i1, i32 }
 %struct.nish_array = type { i64, i64, i8* }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
@@ -3284,6 +3291,7 @@ export const total = (): i32 => {
 
 declare noundef nonnull align 8 dereferenceable(4) %struct.ThreadScope* @nish.scope() #1
 declare void @nish.ThreadScope.spawn$i32$str$fn.5.label(%struct.ThreadScope* noundef nonnull align 8 dereferenceable(4), i32 noundef, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef) #0
+declare noundef i64 @nish.ThreadScope.join(%struct.ThreadScope* noundef nonnull readonly align 8 dereferenceable(4) nocapture) #1
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
 declare noundef i64 @nish_arena_mark() #1
 declare void @nish_arena_release(i64 noundef) #1
@@ -20320,45 +20328,38 @@ entry:
   ret void
 }
 
-define internal noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.$Failure$en$ConfigCode* @nish.resultContextText$i32$en$ConfigCode(%struct.nish_result.i32.str* noundef nonnull align 8 dereferenceable(16) readonly nocapture %r, i32 noundef %code, i8* noundef nonnull noalias readonly align 8 %message, i1 noundef zeroext %shown, i8* noundef nonnull noalias readonly align 8 %location) #0 {
+define internal noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.$Failure$en$ConfigCode* @nish.resultContextText$i32$en$ConfigCode(%struct.nish_result.i32.str* noundef nonnull align 8 dereferenceable(16) %r, i32 noundef %code, i8* noundef nonnull noalias readonly align 8 %message, i1 noundef zeroext %shown, i8* noundef nonnull noalias readonly align 8 %location) #0 {
 entry:
   %0 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %r, i32 0, i32 0
   %1 = load i1, i1* %0, align 1
   br i1 %1, label %if.then, label %if.end
 
 if.then:
-  %2 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %r, i32 0, i32 1
-  %3 = load i32, i32* %2, align 4
-  %4 = call i8* @nish_alloc_struct(i64 16)
-  %5 = bitcast i8* %4 to %struct.nish_result.i32.$Failure$en$ConfigCode*
-  %6 = getelementptr inbounds %struct.nish_result.i32.$Failure$en$ConfigCode, %struct.nish_result.i32.$Failure$en$ConfigCode* %5, i32 0, i32 0
-  store i1 true, i1* %6, align 1
-  %7 = getelementptr inbounds %struct.nish_result.i32.$Failure$en$ConfigCode, %struct.nish_result.i32.$Failure$en$ConfigCode* %5, i32 0, i32 1
-  store i32 %3, i32* %7, align 4
-  ret %struct.nish_result.i32.$Failure$en$ConfigCode* %5
+  %2 = bitcast %struct.nish_result.i32.str* %r to %struct.nish_result.i32.$Failure$en$ConfigCode*
+  ret %struct.nish_result.i32.$Failure$en$ConfigCode* %2
 
 if.end:
-  %8 = call i8* @nish_alloc_struct(i64 72)
-  %9 = bitcast i8* %8 to %struct.Failure$en$ConfigCode*
-  %10 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %r, i32 0, i32 2
-  %11 = load i8*, i8** %10, align 8
-  %12 = call %struct.Error* @nish.textError(i8* %11)
-  %13 = call i8* @nish_alloc_struct(i64 24)
-  %14 = bitcast i8* %13 to %struct.nish_array*
-  %15 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %14, i64 0, i32 0
-  store i64 0, i64* %15, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %16 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %14, i64 0, i32 1
-  store i64 0, i64* %16, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %17 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %14, i64 0, i32 2
-  store i8* null, i8** %17, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  call void @nish.Failure$en$ConfigCode.constructor(%struct.Failure$en$ConfigCode* %9, i32 %code, i8* %message, %struct.Error* %12, i1 %shown, i8* %location, %struct.nish_array* %14, i1 false, double 0x0000000000000000)
-  %18 = call i8* @nish_alloc_struct(i64 16)
-  %19 = bitcast i8* %18 to %struct.nish_result.i32.$Failure$en$ConfigCode*
-  %20 = getelementptr inbounds %struct.nish_result.i32.$Failure$en$ConfigCode, %struct.nish_result.i32.$Failure$en$ConfigCode* %19, i32 0, i32 0
-  store i1 false, i1* %20, align 1
-  %21 = getelementptr inbounds %struct.nish_result.i32.$Failure$en$ConfigCode, %struct.nish_result.i32.$Failure$en$ConfigCode* %19, i32 0, i32 2
-  store %struct.Failure$en$ConfigCode* %9, %struct.Failure$en$ConfigCode** %21, align 8
-  ret %struct.nish_result.i32.$Failure$en$ConfigCode* %19
+  %3 = call i8* @nish_alloc_struct(i64 72)
+  %4 = bitcast i8* %3 to %struct.Failure$en$ConfigCode*
+  %5 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %r, i32 0, i32 2
+  %6 = load i8*, i8** %5, align 8
+  %7 = call %struct.Error* @nish.textError(i8* %6)
+  %8 = call i8* @nish_alloc_struct(i64 24)
+  %9 = bitcast i8* %8 to %struct.nish_array*
+  %10 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %9, i64 0, i32 0
+  store i64 0, i64* %10, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %11 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %9, i64 0, i32 1
+  store i64 0, i64* %11, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %12 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %9, i64 0, i32 2
+  store i8* null, i8** %12, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  call void @nish.Failure$en$ConfigCode.constructor(%struct.Failure$en$ConfigCode* %4, i32 %code, i8* %message, %struct.Error* %7, i1 %shown, i8* %location, %struct.nish_array* %9, i1 false, double 0x0000000000000000)
+  %13 = call i8* @nish_alloc_struct(i64 16)
+  %14 = bitcast i8* %13 to %struct.nish_result.i32.$Failure$en$ConfigCode*
+  %15 = getelementptr inbounds %struct.nish_result.i32.$Failure$en$ConfigCode, %struct.nish_result.i32.$Failure$en$ConfigCode* %14, i32 0, i32 0
+  store i1 false, i1* %15, align 1
+  %16 = getelementptr inbounds %struct.nish_result.i32.$Failure$en$ConfigCode, %struct.nish_result.i32.$Failure$en$ConfigCode* %14, i32 0, i32 2
+  store %struct.Failure$en$ConfigCode* %4, %struct.Failure$en$ConfigCode** %16, align 8
+  ret %struct.nish_result.i32.$Failure$en$ConfigCode* %14
 }
 
 define internal noundef nonnull align 8 i8* @nish.failureCodeText$en$ConfigCode(i32 noundef %_code) #1 {
@@ -36421,6 +36422,7 @@ declare extern_weak void @nish_panic_overflow(i32 noundef) #8
 declare void @nish_parallel_range(void (i64, i64, i8*)* noundef nonnull, i8* noundef, i64 noundef, i64 noundef) #3
 declare void @nish_scope_spawn(i8* noundef nonnull, void (i8*)* noundef nonnull, void (i8*)* noundef nonnull, i8* noundef nonnull, i64 noundef) #3
 declare void @nish_scope_join(i8* noundef nonnull) #3
+declare i32 @nish_scope_try_join(i8* noundef nonnull) #3
 declare void @nish_mutex_wait(i32* noundef nonnull) #3
 declare void @nish_channel_send(i64* noundef nonnull, i64 noundef) #3
 declare void @nish_channel_count(i64* noundef nonnull, i64 noundef) #3

@@ -1671,6 +1671,33 @@ const failureExpect = () =>
       )
     )
 
+/** The changelog words of WP67 S6, the guard against a dropped cause (NL2851). */
+const CAUSE_GUARD = "refuse a return Err that drops a narrowed failure"
+const causeGuard = () =>
+  [
+    "tests/link/reject_cause_dropped_constructor/main.ts",
+    "tests/link/reject_cause_dropped_else_ok/main.ts",
+    "tests/link/reject_cause_dropped_helper/main.ts",
+    "tests/link/reject_cause_dropped_interpolated/main.ts",
+    "tests/link/reject_cause_dropped_is_err/main.ts",
+    "tests/link/reject_cause_dropped_not_ok/main.ts",
+    "tests/link/reject_cause_dropped_shadowed/main.ts",
+    "tests/link/reject_cause_dropped_ternary/main.ts",
+    "tests/link/reject_cause_dropped_unnamed_error/main.ts",
+  ]
+    .map((program) => ({
+      program,
+      file: "exit",
+      changelog: CAUSE_GUARD,
+      why: "a negative new with this change: its `return Err(...)` in a branch narrowed to `r`'s error arm keeps nothing of `r.error`, which NL2851 refuses and the reference builds",
+    }))
+    .concat({
+      program: "tests/link/context_ok_handed_through/main.ts",
+      file: "lib.ll",
+      changelog: CAUSE_GUARD,
+      why: "a positive new with this change: `context` hands its Ok receiver back as its answer, so a `Result` built in `g` and `h` now escapes to the heap where the reference kept it on a frame that returns",
+    })
+
 /** The changelog words of WP67 S2, the class tag, context, timestamp and chain queries. */
 const FAILURE_QUERIES = "the class tag, context, timestamp and chain queries"
 const failureQueries = () =>
@@ -14239,6 +14266,9 @@ const WASM_THREADS_DECLARED = [
   }))
 })
 
+/** WP85 S4 step 2's release-note words: the squash subject carries them. */
+const FRAMEBUFFER_PRIVATE = "make Framebuffer's fields private and its sizes fallible"
+
 const DECLARED = [
   ...WASM_THREADS_DECLARED,
   ...S14_DECLARED,
@@ -14255,6 +14285,15 @@ const DECLARED = [
     changelog: "pollWaitBatchUs, a batch window in microseconds",
     why: "the program calls pollWaitBatchUs from nish:net, which is new in this release, so the reference refuses it",
   })),
+  // PQ S2: nish/crypto/sha3 is new, so the seed refuses the programs that test it.
+  ...["tests/link/crypto_sha3/main.ts", "tests/link/crypto_sha3_f64/main.ts", "tests/link/crypto_sha3_proven/main.ts"].map(
+    (program) => ({
+      program,
+      file: "exit",
+      changelog: "add std/crypto/sha3 with SHA3-256, SHA3-512 and SHAKE",
+      why: "the program imports nish/crypto/sha3, which is new in this release, so the seed's standard library has no such module and refuses it",
+    })
+  ),
   // #2776: an all-scalar Result too wide for the packed word crosses a Nish
   // call as { i1, i64, i64 }, so a module that declares a std/ method
   // returning Result<i64, i32> declares it by value.
@@ -17306,6 +17345,7 @@ const DECLARED = [
   ...failureRender(),
   ...failureExpect(),
   ...stdErrorCauses(),
+  ...causeGuard(),
   ...targetFiles(),
   ...exportedBindings(),
   ...entropyResult(),
@@ -28659,15 +28699,93 @@ const DECLARED = [
   {
     program: "tests/link/deny_panics_async/main.ts",
     file: "exit",
-    changelog: "count the runtime's environment exits as panic sites",
-    why: "a negative test new with this change: a descriptor wait's poller create and wait failures exit, so an await of readable is an async-poller and async-wait panic site and --deny-panics refuses it, where the reference compiles it",
+    changelog: "fail the waiting I/O when the nish:async poller fails",
+    why: "a descriptor wait whose poller cannot be made or cannot wait now answers false instead of exiting, so an await of readable is no longer an async-poller or async-wait panic site and --deny-panics compiles it, where the reference refuses it",
   },
+  // #2592: `ThreadScope.join()` answers a sized scope's failed thread start
+  // as an `Err`, so every module that imports nish/threads declares the
+  // method and its `Result<void, i32>` struct, and the sized-scope programs,
+  // which now join with it, are ones the reference refuses.
   {
     program: "tests/link/deny_panics_thread_stack/main.ts",
     file: "exit",
-    changelog: "count the runtime's environment exits as panic sites",
-    why: "a negative test new with this change: a sized scope's join exits when a thread cannot get its stack, so scopeWithStack is a thread-stack panic site and --deny-panics refuses it, where the reference compiles it",
+    changelog: "answer a sized scope's thread start through s.join()",
+    why: "a sized scope's thread start is no panic site now that s.join() answers it as an Err, so the program joins with s.join() and compiles under --deny-panics, where the reference refuses the join it does not know",
   },
+  ...[
+    "tests/link/panics_thread_stack/main.ts",
+    "tests/link/thread_stack_computed_small/main.ts",
+    "tests/link/thread_stack_deep/main.ts",
+    "tests/link/thread_stack_minimum/main.ts",
+    "tests/link/thread_stack_unjoined/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "answer a sized scope's thread start through s.join()",
+    why: "the program joins a scopeWithStack scope with s.join(), a method the reference does not have; the candidate compiles it, or refuses a sized scope with no join (NL2852)",
+  })),
+  ...[
+    ["bench/gfx-swarm/main.ts", "threads.ll"],
+    ["bench/gfx-terrain/main.ts", "threads.ll"],
+    ["bench/par-histogram.ts", "par-histogram.ll"],
+    ["docs/cookbook/thread-channel.ts", "thread-channel.ll"],
+    ["docs/cookbook/thread-cross.ts", "thread-cross.ll"],
+    ["docs/cookbook/thread-scope.ts", "thread-scope.ll"],
+    ["docs/cookbook/thread-task-arrow.ts", "thread-task-arrow.ll"],
+    ["tests/link/arena_using_exit_paths/main.ts", "main.ll"],
+    ["tests/link/atomic_array_checked/main.ts", "threads.ll"],
+    ["tests/link/caller_contract_value_spawn/main.ts", "main.ll"],
+    ["tests/link/caller_contract_value_spawn/main.ts", "threads.ll"],
+    ["tests/link/cf_label_dispose_threads/main.ts", "main.ll"],
+    ["tests/link/fnarg_capture_forward/main.ts", "main.ll"],
+    ["tests/link/module_private_spawn/main.ts", "m.ll"],
+    ["tests/link/port_utf8_offset_walk_limits/main.ts", "main.ll"],
+    ["tests/link/spawn_slot_proven/main.ts", "main.ll"],
+    ["tests/link/thread_adopt_lifetime/main.ts", "main.ll"],
+    ["tests/link/thread_atomic_tasks/main.ts", "main.ll"],
+    ["tests/link/thread_atomic_unreached/main.ts", "main.ll"],
+    ["tests/link/thread_bcrypt_batch/main.ts", "main.ll"],
+    ["tests/link/thread_bcrypt_task/main.ts", "main.ll"],
+    ["tests/link/thread_channel_ctor_reads/main.ts", "main.ll"],
+    ["tests/link/thread_channel_exit_paths/main.ts", "main.ll"],
+    ["tests/link/thread_channel_kinds/main.ts", "main.ll"],
+    ["tests/link/thread_channel_parent_drain/main.ts", "main.ll"],
+    ["tests/link/thread_channel_pipeline/main.ts", "main.ll"],
+    ["tests/link/thread_channel_string/main.ts", "main.ll"],
+    ["tests/link/thread_channel_string_many/main.ts", "main.ll"],
+    ["tests/link/thread_channel_two_producers/main.ts", "main.ll"],
+    ["tests/link/thread_host_facts_task/main.ts", "main.ll"],
+    ["tests/link/thread_mutex_contended/main.ts", "main.ll"],
+    ["tests/link/thread_mutex_counter/main.ts", "main.ll"],
+    ["tests/link/thread_mutex_exit_paths/main.ts", "main.ll"],
+    ["tests/link/thread_mutex_helper/main.ts", "main.ll"],
+    ["tests/link/thread_mutex_histogram/main.ts", "main.ll"],
+    ["tests/link/thread_mutex_null_store/main.ts", "main.ll"],
+    ["tests/link/thread_mutex_nullable_string/main.ts", "main.ll"],
+    ["tests/link/thread_mutex_scalar/main.ts", "main.ll"],
+    ["tests/link/thread_mutex_using_mixed/main.ts", "main.ll"],
+    ["tests/link/thread_no_strict_hidden_task/main.ts", "main.ll"],
+    ["tests/link/thread_panic_once/main.ts", "main.ll"],
+    ["tests/link/thread_private_prefixed_names/main.ts", "main.ll"],
+    ["tests/link/thread_scope_libc_named_tasks/main.ts", "main.ll"],
+    ["tests/link/thread_scope_many_arrays/main.ts", "main.ll"],
+    ["tests/link/thread_scope_reclaim/main.ts", "main.ll"],
+    ["tests/link/thread_scope_region_fresh_object/main.ts", "main.ll"],
+    ["tests/link/thread_scope_region_kept_own/main.ts", "main.ll"],
+    ["tests/link/thread_sibling_disjoint_atomics/main.ts", "main.ll"],
+    ["tests/link/thread_sibling_disjoint_mutex/main.ts", "main.ll"],
+    ["tests/link/thread_sibling_disjoint_mutex_types/main.ts", "main.ll"],
+    ["tests/link/thread_task_arrow/main.ts", "main.ll"],
+    ["tests/link/thread_task_release/main.ts", "main.ll"],
+    ["tests/link/thread_task_string/main.ts", "main.ll"],
+    ["tests/link/thread_task_void/main.ts", "main.ll"],
+    ["tests/link/thread_task_wipe_secret/main.ts", "main.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "answer a sized scope's thread start through s.join()",
+    why: "std/threads.ts's ThreadScope gains join(): Result<void, i32>, so a module importing nish/threads declares @nish.ThreadScope.join and the %struct.nish_result.void.i32 it returns, which renumbers the types after it",
+  })),
   ...[
     "examples/http-app/main.ts",
     "tests/link/net_grpc/main.ts",
@@ -28914,6 +29032,47 @@ const DECLARED = [
     file: "exit",
     changelog: "prove or remove the threads.ts and serve.ts sites left from WP80",
     why: "a test program new in this change: Response.bytes is now a window contract, so a window the checker sees outside buf is refused with NL2828, where the seed's Response.bytes checks it at run time and builds the program",
+  },
+  // PQ S1: the tests call rsaParsePublicKeyBits, new with the 2048-bit floor.
+  ...["tests/link/crypto_rsa/main.ts", "tests/link/crypto_rsa_der_refusals/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "raise the RSA public-key floor to 2048 bits",
+    why: "the program calls rsaParsePublicKeyBits, which is new in this release, so the reference refuses it",
+  })),
+  // WP85 S4 step 2: Framebuffer is made by tryFramebuffer, read through its accessors.
+  ...[
+    "tests/link/break_core/main.ts",
+    "tests/link/break_core_wasm/main.ts",
+    "tests/link/break_intro/main.ts",
+    "tests/link/break_menu/main.ts",
+    "tests/link/std_term_pixels/main.ts",
+    "tests/link/std_term_pixels_f64/main.ts",
+    "tests/link/std_term_pixels_negative_divisor/main.ts",
+    "tests/link/std_term_pixels_negative_id/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: FRAMEBUFFER_PRIVATE,
+    why: "the program makes an empty `new Framebuffer()` or calls tryFramebuffer, tryResize or the pixel accessors, which are new in this change, so the reference refuses it",
+  })),
+  {
+    program: "examples/term-probe.ts",
+    file: "exit",
+    changelog: FRAMEBUFFER_PRIVATE,
+    why: "Framebuffer.get and set no longer panic out of step and sixelFrame no longer panics past its register array, so term-probe builds under the default no-panic scope, where the seed refuses the call to Framebuffer.set",
+  },
+  ...["main.ll", "term-io.ll", "term-pixels.ll"].map((file) => ({
+    program: "tests/link/std_term_io_framebuffer_size/main.ts",
+    file,
+    changelog: FRAMEBUFFER_PRIVATE,
+    why: "a test program new in this change: openTerminal answers an Err for a framebuffer past 2^31 - 1 pixels, and term-pixels drops the panicking sizes, so both modules and the entry differ from the seed's",
+  })),
+  {
+    program: "tests/link/std_term_pixels_cause/main.ts",
+    file: "main.ll",
+    changelog: FRAMEBUFFER_PRIVATE,
+    why: "tryFramebuffer no longer builds an empty framebuffer and sizes it through a shared helper: it checks the size and builds the framebuffer itself, so the entry the program compiles differs from the seed's",
   },
 ]
 

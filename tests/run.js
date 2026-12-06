@@ -113,7 +113,13 @@ import {
   roundOrder,
   roundsFor,
 } from "../bench/json-compare/rounds.mjs"
+import { blockingStdio } from "./stdio.js"
 const require = createRequire(import.meta.url)
+
+// Before the first line is printed: a non-blocking pipe queues what the
+// reader is not ready for, and `summarise()`'s `process.exit` drops the queue
+// (tests/stdio.js; the "stdio:" checks below prove it).
+blockingStdio()
 
 const root = path.resolve(import.meta.dirname, "..")
 // What the wasm page tests run a host module with an `enum` under: see tests/ts-transform.js.
@@ -1746,6 +1752,52 @@ const noGetrandomHelper = (dir, label, allowed) => {
   return helper
 }
 
+/**
+ * A failing system call, on Linux: a helper built into `dir` that installs a
+ * seccomp filter answering EPERM to every call `names` lists (each a `SYS_`
+ * constant, left out where this architecture has no such call), then execs
+ * its arguments. `label` names the checks.
+ *
+ * Answers the helper's path, or null when it cannot run, as
+ * `noGetrandomHelper` does: a failed build is a failed check, and a kernel
+ * that takes no filter a skip. The caller decides by the program's exit
+ * status and its own stdout.
+ */
+const noSyscallsHelper = (dir, label, names) => {
+  fs.mkdirSync(dir, { recursive: true })
+  const src = path.join(dir, `${label.replace(/\W/g, "_")}.c`)
+  const helper = src.slice(0, -2)
+  fs.writeFileSync(
+    src,
+    "#include <errno.h>\n#include <stddef.h>\n#include <sys/prctl.h>\n#include <sys/syscall.h>\n#include <unistd.h>\n" +
+      "#include <linux/filter.h>\n#include <linux/seccomp.h>\n" +
+      "static const unsigned refused[] = {\n" +
+      names.map((n) => `#ifdef ${n}\n  ${n},\n#endif\n`).join("") +
+      "};\n" +
+      "int main(int argc, char **argv) {\n  if (argc < 2) return 2;\n" +
+      "  enum { N = sizeof refused / sizeof refused[0] };\n" +
+      "  struct sock_filter f[N + 3];\n" +
+      "  f[0] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr));\n" +
+      "  for (unsigned i = 0; i < N; i++)\n" +
+      "    f[1 + i] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, refused[i], N - i, 0);\n" +
+      "  f[N + 1] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);\n" +
+      "  f[N + 2] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | EPERM);\n" +
+      "  struct sock_fprog prog = {N + 3, f};\n" +
+      "  if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) return 3;\n" +
+      "  if (syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, 0, &prog) != 0) return 3;\n" +
+      "  execv(argv[1], argv + 1);\n  return 111;\n}\n"
+  )
+  const cc = spawnSync("clang", ["-O2", src, "-o", helper], { encoding: "utf8" })
+  if (!check(`${label}: the syscall-refusing helper builds`, cc.status === 0, String(cc.stderr))) {
+    return null
+  }
+  if (spawnSync(helper, ["/bin/true"], { encoding: "utf8" }).status === 3) {
+    skip(`${label}: this kernel takes no seccomp filter, so the failing call is not checked`)
+    return null
+  }
+  return helper
+}
+
 // A socket program of the `net_` blocks, run with `args`: `onChunk(out, child)` is
 // called with everything it has printed so far each time it prints, and the answer
 // comes once it exits, or once it has been killed after 10 s.
@@ -1828,6 +1880,7 @@ const TEXT_REFUSALS = [
  */
 const LINK_READ_LATER = [
   "async_await_all_retain",
+  "async_poller_fail",
   "net_tls_resume_bench",
   "par_dst_short",
   "par_map_idle",
@@ -2157,7 +2210,11 @@ if (SHARD === 1 && selects("panics", "deny_panics")) {
 // an `i32` key each have one, an `f64` key none. Each program builds under
 // `--deny-panics`, as the guide's Maps and sets page says it does.
 if (SHARD === 1 && selects("map_seed", "panics")) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nish-map-seed-"))
+  // Under build/, not a temporary directory: `linkNative` keeps the `.ll` it
+  // links as a specimen the end of the run links again.
+  const dir = path.join(buildDir, "map-seed")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
   const lines = fs.readFileSync(path.join(root, "std", "collections.ts"), "utf8").split("\n")
   const probeAt = lines.findIndex((line) => line.startsWith("const probeTable = "))
   const callAt = lines.findIndex((line, at) => at > probeAt && line.includes("hashKey(key)"))
@@ -2168,6 +2225,7 @@ if (SHARD === 1 && selects("map_seed", "panics")) {
     { type: "f64", key: "toF64(1) / toF64(2)", seeded: false },
   ]
   const wrong = []
+  const seededExes = []
   for (const { type, key, seeded } of keys) {
     const src = path.join(dir, `${type}.ts`)
     const report = path.join(dir, `${type}.panics.json`)
@@ -2196,6 +2254,13 @@ if (SHARD === 1 && selects("map_seed", "panics")) {
     if (got.join("\n") !== want.join("\n")) {
       wrong.push(`Map<${type}, i32>: map-seed sites\n  want: ${want.join(", ") || "none"}\n  got:  ${got.join(", ") || "none"}`)
     }
+    if (seeded) {
+      const exe = path.join(dir, type)
+      const linked = linkNative(exe, path.join(dir, `${type}.ll`))
+      if (check(`map_seed: Map<${type}, i32> links`, linked.status === 0, String(linked.stderr))) {
+        seededExes.push({ type: `Map<${type}, i32>`, exe })
+      }
+    }
   }
   const docs = fs.readFileSync(path.join(root, "docs", "LANGUAGE.md"), "utf8")
   const entry = docs.slice(docs.indexOf("**`map-seed`**: "), docs.indexOf("- *What proves it away:*", docs.indexOf("**`map-seed`**: ")))
@@ -2208,7 +2273,41 @@ if (SHARD === 1 && selects("map_seed", "panics")) {
     wrong.length === 0,
     wrong.join("\n")
   )
-  fs.rmSync(dir, { recursive: true, force: true })
+
+  // The seed fails closed (#2594): with every `getrandom` refused, the
+  // constructor that fills the hash key exits before `main`, with status 1 and
+  // the panic message, so `main`'s line never reaches stdout. Run plain, the
+  // same binary prints 1 and exits 0, so a constructor that went on with an
+  // unfilled key, or a filter that stopped the program some other way, fails
+  // one of the two. The program's status and its own output decide, never a
+  // tool's words (docs/security/runtime.md, "Properties verified").
+  // A `Set` is seeded by the same constructor; its program joins the runs.
+  const setSrc = path.join(dir, "set.ts")
+  fs.writeFileSync(
+    setSrc,
+    'export const main = (): i32 => {\n  const s = new Set<string>()\n  s.add("a")\n  console.log(`${s.size}`)\n  return 0\n}\n'
+  )
+  const setBuilt = spawnNish([setSrc, "-o", path.join(dir, "set.ll")], { encoding: "utf8" })
+  const setLinked = setBuilt.status === 0 ? linkNative(path.join(dir, "set"), path.join(dir, "set.ll")) : setBuilt
+  if (check("map_seed: Set<string> links", setLinked.status === 0, String(setLinked.stderr))) {
+    seededExes.push({ type: "Set<string>", exe: path.join(dir, "set") })
+  }
+  const seedHelper = process.platform === "linux" && seededExes.length > 0 ? noGetrandomHelper(dir, "map_seed", []) : null
+  if (seedHelper !== null) {
+    for (const { type, exe } of seededExes) {
+      const plain = spawnSync(exe, [], { cwd: root, encoding: "utf8" })
+      const refused = spawnSync(seedHelper, [exe], { cwd: root, encoding: "utf8" })
+      check(
+        `map_seed: ${type} with getrandom refused exits 1 before main with "Map: the system's entropy source failed", and prints 1 with it allowed`,
+        plain.status === 0 &&
+          plain.stdout === "1\n" &&
+          refused.status === 1 &&
+          refused.stdout === "" &&
+          refused.stderr.includes("Map: the system's entropy source failed"),
+        `plain: ${shown(plain)}\nrefused: ${shown(refused)}`
+      )
+    }
+  }
 }
 
 // ---- The host builtins, against the clock, the kernel and Node (WP34 N3) ----------
@@ -4208,8 +4307,8 @@ if (SHARD === 1 && selects("std_temporal_tzdata", "embed-tzdata", "wasi")) {
   )
   const twiceCodes = twice.stdout.split("\n").filter((line) => line.includes('"severity":"error"'))
   check(
-    "std_temporal_tzdata: a wasm32 build that reaches the host's database at two sites is refused once, with NL2851",
-    twice.status === 1 && twiceCodes.length === 1 && twiceCodes[0].includes('"code":"NL2851"'),
+    "std_temporal_tzdata: a wasm32 build that reaches the host's database at two sites is refused once, with NL2855",
+    twice.status === 1 && twiceCodes.length === 1 && twiceCodes[0].includes('"code":"NL2855"'),
     shown(twice)
   )
   // epochNanosecondsI64 past either end of the i64 range panics with a
@@ -19602,6 +19701,58 @@ if (dealtHere("arrayChecks")) {
     }
   }
 
+  // #2702: `r.context(...)` on an `Ok` hands `r` through under its new error
+  // type. For a boxed `Result` the Ok arm allocates nothing: it answers `r`
+  // retyped. A packed one (an enum error) still allocates the boxed Ok its
+  // new error type needs, but `r` itself stays a frame object
+  // that the return no longer forces onto the heap.
+  if (!only || "res_context".includes(only)) {
+    const contextBody = (ir, fn) => {
+      const at = ir.search(new RegExp(`^define [^\\n]*@nish\\.${fn}\\$`, "m"))
+      const end = ir.indexOf("\n}\n", at)
+      return at < 0 || end < 0 ? "" : ir.slice(at, end)
+    }
+    const okArm = (body) => {
+      const at = body.indexOf("\nif.then:")
+      const end = body.indexOf("\nif.end:", at)
+      return at < 0 || end < 0 ? "" : body.slice(at, end)
+    }
+    // Each boxed body, from the case that instantiates it.
+    for (const [name, fn] of [
+      ["res_context_ok", "resultContextText"],
+      ["res_context_class", "resultContext"],
+      ["res_context_failure", "resultContextVoid"],
+      ["res_context_generic_void", "resultContextTextVoid"],
+    ]) {
+      const ll = caseLl(name)
+      if (!fs.existsSync(ll)) {
+        continue
+      }
+      const arm = okArm(contextBody(fs.readFileSync(ll, "utf8"), fn))
+      check(
+        `${name}: \`${fn}\`'s Ok arm returns \`r\` retyped, with no nish_alloc_struct`,
+        arm.includes("bitcast %struct.nish_result.") && !arm.includes("nish_alloc_struct"),
+        arm
+      )
+    }
+    const enumLl = caseLl("res_context_enum")
+    if (fs.existsSync(enumLl)) {
+      const body = contextBody(fs.readFileSync(enumLl, "utf8"), "resultContextEnum")
+      const entry = body.slice(0, body.indexOf("\nif.then:"))
+      check(
+        "res_context_enum: a packed `r` handed through stays a frame object, not a heap one",
+        body !== "" && entry.includes("= alloca %struct.nish_result.") && !entry.includes("nish_alloc_struct"),
+        entry
+      )
+      const arm = okArm(body)
+      check(
+        "res_context_enum: a packed `r`'s Ok arm allocates the one boxed Ok its new error type needs",
+        arm.split("@nish_alloc_struct(").length === 2,
+        arm
+      )
+    }
+  }
+
   // WP67 S4: `expect` on an `Err` prints `message: `, the error, and one
   // `caused by: ` line per further cause, escaped as `errorText` escapes, and
   // stops at a link it has read or after 64 links. Each argument of
@@ -19633,6 +19784,66 @@ if (dealtHere("arrayChecks")) {
           `res_expect_chain: \`${arm}\` exits 1 with the error and its causes on stderr`,
           run !== null && run.status === 1 && run.stdout === stdout && got === stderr,
           run ? `exit ${run.status}\nstdout: ${run.stdout}\n--- expected\n${stderr}--- actual\n${got}` : String(cc.stderr)
+        )
+      }
+      // ERRR-5: the chain prints with the heap spent. A preloaded `write`
+      // caps RLIMIT_AS at the first write to stderr, which comes after
+      // `nish_panic_chain` has written its message, then mallocs blocks from
+      // 4096 bytes down to 1 until each size fails and prints `spent` to stdout.
+      // A malloc in the walk gets NULL, and an arena that needs a new chunk
+      // panics `nish: out of memory`; either breaks the exact stderr below.
+      // An arena allocation that fits the chunk already held is not caught.
+      // Linux only: macOS does not enforce RLIMIT_AS.
+      if (process.platform === "linux" && HAS_CLANG && cc.status === 0) {
+        const spendC = path.join(buildDir, "errr5_spend.c")
+        const spendSo = path.join(buildDir, "errr5_spend.so")
+        fs.writeFileSync(
+          spendC,
+          [
+            "#define _GNU_SOURCE",
+            "#include <dlfcn.h>",
+            "#include <stdio.h>",
+            "#include <stdlib.h>",
+            "#include <sys/resource.h>",
+            "#include <unistd.h>",
+            "static int spent;",
+            "ssize_t write(int fd, const void *p, size_t n) {",
+            "  static ssize_t (*real)(int, const void *, size_t);",
+            '  if (!real) real = (ssize_t (*)(int, const void *, size_t))dlsym(RTLD_NEXT, "write");',
+            "  if (fd == 2 && !spent) {",
+            "    spent = 1;",
+            '    FILE *f = fopen("/proc/self/statm", "r");',
+            "    unsigned long pages = 0;",
+            '    if (f && fscanf(f, "%lu", &pages) == 1) {',
+            "      fclose(f);",
+            "      rlim_t cap = (rlim_t)pages * (rlim_t)sysconf(_SC_PAGESIZE) + ((rlim_t)1 << 20);",
+            "      struct rlimit lim = { cap, cap };",
+            "      if (setrlimit(RLIMIT_AS, &lim) == 0) {",
+            "        /* Kept in a volatile, or the compiler drops a malloc whose block is unused. */",
+            "        for (size_t size = 4096; size > 0; size /= 2)",
+            "          for (void *volatile s = malloc(size); s; s = malloc(size)) {}",
+            '        real(1, "spent\\n", 6);',
+            "      }",
+            "    }",
+            "  }",
+            "  return real(fd, p, n);",
+            "}",
+            "",
+          ].join("\n")
+        )
+        const so = spawnSync("clang", ["-shared", "-fPIC", "-O2", "-Wall", "-Werror", spendC, "-o", spendSo, "-ldl"], {
+          encoding: "utf8",
+        })
+        const run =
+          so.status === 0
+            ? spawnSync(exe, ["chain"], { encoding: "utf8", timeout: 60000, env: { ...process.env, LD_PRELOAD: spendSo } })
+            : null
+        const got = run === null ? "" : run.stderr.replace(/\([^()]*res_expect_chain\.ts:/g, "(res_expect_chain.ts:")
+        const want = `load user: NOT\\x7fFOUND: no\\x02user ${at(29, 16)}\ncaused by: DbError: disk\\x01 gone\n`
+        check(
+          "res_expect_chain: `chain` prints the whole chain and exits 1 with malloc and the address space spent",
+          run !== null && run.status === 1 && run.stdout === "spent\n" && got === want,
+          run ? `exit ${run.status} ${run.signal ?? ""}\nstdout: ${run.stdout}\n--- expected\n${want}--- actual\n${got}` : so.stderr
         )
       }
     }
@@ -40593,8 +40804,10 @@ export const main = (): number => {
 // with `scope()` (tests/link/thread_stack_fixtures/default.ts) faults on one
 // thread and on eight; with a 256 MiB stack it prints its two sums; with
 // 128 KiB (guard.ts) it faults on the guard page below the stack; under a
-// 128 MiB `ulimit -v` the 256 MiB stack cannot be mapped, and the program ends
-// with nish_stack_fail's out-of-memory message before any task runs. The link
+// 128 MiB `ulimit -v` the 256 MiB stack cannot be mapped, and `s.join()`
+// answers `Err` with the errno pthread_create gave (#2592): no task runs, and
+// the program prints that errno and exits 0 rather than the runtime exiting
+// for it. The link
 // harness counts a death by signal as a failure, so the faults are read here,
 // as `spawnSync`'s signal.
 if (dealtHere("netLimits")) {
@@ -40649,12 +40862,11 @@ if (!only || "thread_stack".includes(only)) {
       )
       const room = run("deep", threads, "&& ulimit -S -v 131072 ")
       check(
-        `thread_stack: a 256 MiB stack under a 128 MiB address space ends with the out-of-memory message on ${threads} thread(s)`,
+        `thread_stack: a 256 MiB stack under a 128 MiB address space answers Err with a positive errno, and the program exits 0, on ${threads} thread(s)`,
         room !== null &&
-          room.status === 1 &&
-          room.stdout === "" &&
-          room.stderr ===
-            "nish: cannot start a thread for scopeWithStack: out of threads or of memory for its stack\n",
+          room.status === 0 &&
+          /^thread start failed: [1-9][0-9]*\n$/.test(room.stdout) &&
+          room.stderr === "",
         said(room)
       )
     }
@@ -49686,6 +49898,69 @@ if (selects("ci.yml", "ci-verdict", "release.yml")) {
       `binaries needs: ${needsOf(job("binaries"))}\nrelease if: ${ifOf(job("release"))}`
   )
 }
+// The test shards' logs stopped partway through the link results, green, with
+// no summary line and no PASS line after the cut (tests/stdio.js says why).
+// Proved the way it broke: a child prints a burst much larger than a pipe
+// holds into a reader that is not yet reading, runs synchronous work, prints
+// a last line and calls `process.exit`. Read from the bytes that arrive,
+// never from a tool's message. The first check shows the harness reproduces
+// the loss, so the second's whole output is the helper's doing.
+if (selects("stdio")) {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), "nish-stdio-"))
+  try {
+    const LINES = 20000
+    const child = path.join(work, "child.mjs")
+    fs.writeFileSync(
+      child,
+      [
+        'import { spawnSync } from "node:child_process"',
+        `import { blockingStdio } from ${JSON.stringify(pathToFileURL(path.join(root, "tests", "stdio.js")).href)}`,
+        'if (process.argv[2] === "blocking") blockingStdio()',
+        `for (let i = 0; i < ${LINES - 1}; i++) console.log(\`PASS  burst line \${i}\`)`,
+        'spawnSync(process.execPath, ["-e", "setTimeout(() => {}, 200)"])',
+        'console.log("END")',
+        "process.exit(0)",
+        "",
+      ].join("\n")
+    )
+    const through = (mode) => {
+      const out = path.join(work, `out.${mode}`)
+      const run = spawnSync(
+        "bash",
+        ["-c", '"$1" "$2" "$3" | { sleep 1; cat; } > "$4"; exit "${PIPESTATUS[0]}"', "bash", process.execPath, child, mode, out],
+        { stdio: "ignore" }
+      )
+      const lines = fs.existsSync(out) ? fs.readFileSync(out, "utf8").split("\n").slice(0, -1) : []
+      return { status: run.status, lines }
+    }
+    const plain = through("plain")
+    check(
+      "stdio: a non-blocking stdout pipe loses its tail to process.exit behind a slow reader",
+      plain.status === 0 && plain.lines.length < LINES && plain.lines.at(-1) !== "END",
+      `exit status ${plain.status}, ${plain.lines.length} of ${LINES} line(s), last ${JSON.stringify(plain.lines.at(-1))}`
+    )
+    const blocking = through("blocking")
+    check(
+      "stdio: blockingStdio() writes every line before process.exit, behind a slow reader",
+      blocking.status === 0 && blocking.lines.length === LINES && blocking.lines.at(-1) === "END",
+      `exit status ${blocking.status}, ${blocking.lines.length} of ${LINES} line(s), last ${JSON.stringify(blocking.lines.at(-1))}`
+    )
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true })
+  }
+  // And this run took it: where its stdout is a pipe, as on CI, the
+  // descriptor's flags (the kernel's, from /proc) have no O_NONBLOCK.
+  if (process.platform === "linux" && fs.fstatSync(1).isFIFO()) {
+    const flags = /^flags:\s*([0-7]+)$/m.exec(fs.readFileSync("/proc/self/fdinfo/1", "utf8"))?.[1]
+    const O_NONBLOCK = 0o4000
+    check(
+      "stdio: this run's stdout pipe is blocking",
+      flags !== undefined && (parseInt(flags, 8) & O_NONBLOCK) === 0,
+      `fd 1 flags ${flags}`
+    )
+  }
+}
+
 // #1836: the stored console log of shard 8 has stopped partway through the
 // link programs in green runs, taking the summary line with it. The Test step
 // keeps the whole log in a file and the next step copies the results into the
@@ -49708,6 +49983,35 @@ if (selects("ci.yml", "ci-test-summary")) {
       !/pipefail|\|\|\s*(true|:)(\s|$)/m.test(testStep),
     `Test step:\n${testStep || "(not found)"}`
   )
+  // The step's own script, run with `npm` a shell function that prints a log
+  // and returns a status, under the `bash -e` the runner uses: a log cut
+  // before its summary line fails the step although npm exited 0 (the shards
+  // that lost their tail went green this way), and a whole one does not.
+  // Read from the step's exit status alone.
+  const runBody = /^ {8}run: \|\n((?: {10}.*\n?)+)/m.exec(testStep)?.[1]?.replace(/^ {10}/gm, "") ?? ""
+  const stepWork = fs.mkdtempSync(path.join(os.tmpdir(), "nish-test-step-"))
+  try {
+    const stepExit = (log, npmStatus) =>
+      spawnSync(
+        "bash",
+        ["-e", "-c", `npm() { printf '%s' "$FAKE_LOG"; return "$FAKE_STATUS"; }\n${runBody}`],
+        {
+          env: { ...process.env, RUNNER_TEMP: stepWork, SHARD: "1", FAKE_LOG: log, FAKE_STATUS: String(npmStatus) },
+          stdio: "ignore",
+        }
+      ).status
+    const whole = "PASS  a: passes\n\n2 passed, 0 failed, 1 skipped, 3 delegated.\n\nNote: 1 section(s) were skipped\n"
+    const cut = "PASS  a: passes\nPASS  link/std_sqlite: llvm-as acc"
+    const failed = "FAIL  a: fails\n\n1 passed, 1 failed.\n"
+    const got = [stepExit(whole, 0), stepExit(cut, 0), stepExit(failed, 1)]
+    check(
+      "ci.yml: the Test step fails on a log with no summary line though npm exited 0, and passes a whole one",
+      runBody !== "" && got[0] === 0 && got[1] === 1 && got[2] === 1,
+      `step exit status: whole log ${got[0]}, cut log ${got[1]}, failing log ${got[2]}\n${runBody || "(no run: body)"}`
+    )
+  } finally {
+    fs.rmSync(stepWork, { recursive: true, force: true })
+  }
   // After a failed Test step too, since that is when the FAIL lines matter,
   // and in every shard; `continue-on-error` is not needed, since it exits 0.
   check(
@@ -50254,6 +50558,40 @@ if (!only || "async_await_all_retain".includes(only)) {
     kb > 0 && kb < 6 * 1024,
     run !== null ? `exit ${run.status}, peak ${kb} KB\n${run.stderr}` : missing
   )
+}
+
+// A descriptor wait answers `false` when the system cannot make the poller or
+// its wait fails, and the timers keep running (docs/security/async.md,
+// ASYNC-21). `async_poller_fail` awaits `writable` and then `readable` on a
+// socket pair while a spawned task sleeps 20 ms; run plainly it prints `true`
+// twice (its expected.out). Here it runs once with the poller's create refused
+// and once with the poller's wait refused: each wait answers `false`, the
+// sleeper still prints, and the program exits 0. Before ASYNC-21 the runtime
+// exited 1 with a message at the first refused call.
+if ((!only || "async_poller_fail".includes(only)) && process.platform === "linux" && has("clang")) {
+  const dir = path.join(buildDir, "link", "async_poller_fail")
+  const exe = path.join(dir, "app")
+  const failed = "writable false\nreadable false\nslept\n"
+  for (const [what, names] of [
+    ["create", ["SYS_epoll_create1", "SYS_epoll_create"]],
+    ["wait", ["SYS_epoll_wait", "SYS_epoll_pwait", "SYS_epoll_pwait2"]],
+  ]) {
+    const label = `link/async_poller_fail: a refused poller ${what}`
+    if (!fs.existsSync(exe)) {
+      check(`${label} answers false`, false, `no such binary: ${exe}`)
+      continue
+    }
+    const helper = noSyscallsHelper(dir, label, names)
+    if (helper === null) {
+      continue
+    }
+    const r = spawnSync(helper, [exe], { encoding: "utf8", timeout: 10000 })
+    check(
+      `${label} answers false to both waits, the sleeper still wakes, and the program exits 0`,
+      r.status === 0 && r.stdout === failed,
+      shown(r)
+    )
+  }
 }
 
 // A worker that finds the queue empty for a second lowers glibc's trim

@@ -18,7 +18,7 @@ import {
   TermEvent,
 } from "nish/term"
 import { StepInput } from "../../../std/input"
-import { Framebuffer } from "nish/term-pixels"
+import { Framebuffer, tryFramebuffer } from "nish/term-pixels"
 import { TermStats } from "nish/term-rate"
 import { BreakSettings } from "../../../src/break-menu"
 import {
@@ -65,9 +65,9 @@ const idle = (d: BreakDirector, input: StepInput, n: i32): boolean => {
 /** FNV-1a over the framebuffer's size and pixels. */
 const hashPixels = (fb: Framebuffer): u32 => {
   let h: u32 = 2166136261
-  h = (h ^ toU32(fb.width)) * 16777619
-  h = (h ^ toU32(fb.height)) * 16777619
-  for (const p of fb.pixels) {
+  h = (h ^ toU32(fb.pixelWidth())) * 16777619
+  h = (h ^ toU32(fb.pixelHeight())) * 16777619
+  for (const p of fb.pixelData()) {
     h = (h ^ toU32(p)) * 16777619
   }
   return h
@@ -78,7 +78,7 @@ const frame = (d: BreakDirector, fb: Framebuffer, stats: TermStats, name: string
   sizeBreakFramebuffer(d, fb, 640, 360)
   drawBreakDirector(d, fb, toF64(1), stats)
   const h: u32 = hashPixels(fb)
-  console.log(`${name}: scene ${d.scene}, ${fb.width}x${fb.height}, hash ${h}`)
+  console.log(`${name}: scene ${d.scene}, ${fb.pixelWidth()}x${fb.pixelHeight()}, hash ${h}`)
   return h
 }
 
@@ -89,7 +89,7 @@ export const main = (): number => {
   const d = new BreakDirector(11, settings, HELP, false)
   const input = new StepInput(new KeyState())
   input.keys.releasesAreSynthetic = false
-  const fb = new Framebuffer(1, 1)
+  const fb = tryFramebuffer(1, 1).unwrapOr(new Framebuffer())
   const stats = new TermStats()
 
   t.eqI32("starts in the intro", d.scene, SCENE_INTRO)

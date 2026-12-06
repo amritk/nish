@@ -43,10 +43,12 @@ import { IRBlock, IRFunction, IRParam, paramValue } from "./ir"
 import { loadLocal } from "./emit-ops"
 import { isArenaCall, unwrapParens } from "./emit-util"
 import { Node } from "./nodes"
+import { Local } from "./symbols"
 import {
   capturesOf,
   isLockCall,
   isRegionEntry,
+  isScopeJoin,
   mapGrain,
   parallelBodyOf,
   parallelRoleOf,
@@ -64,7 +66,7 @@ import {
   TemplateInfo,
   elementStride,
 } from "./program"
-import { packResultObject, unpackReturnedResult } from "./emit-result"
+import { emitStatusResult, packResultObject, unpackReturnedResult } from "./emit-result"
 import { ABI_HOST, ABI_PRIVATE, RESULT_ARMS, RESULT_WIDE_ARMS, T_STRING } from "./types"
 
 /**
@@ -909,6 +911,52 @@ export const openScope = (emitter: Emitter, decl: Node): void => {
   emitter.openScopeNullable.push(handle !== null && emitter.table.stripNull(local.type) !== local.type)
   const none: string[] = []
   emitter.openScopeSeals.push(arena || lock || handle !== null ? none : scopeSeals(emitter, decl))
+  const scoped: Local | null = arena || lock || handle !== null ? null : local
+  emitter.openScopeLocals.push(scoped)
+  emitter.openScopeJoined.push(false)
+}
+
+/** Whether `call` is `s.join()` on a scope from `nish/threads`. */
+export const isScopeJoinCall = (emitter: Emitter, call: Node): boolean => {
+  const sig = emitter.program.nodeCallees[call.id]
+  return sig !== null && isScopeJoin(sig)
+}
+
+/**
+ * `s.join()`: the scope's channels sealed and its tasks started and joined
+ * here, by `nish_scope_try_join`, whose 0 or positive errno is the `Result`
+ * the call answers. The checker made this the one join of the scope, at a
+ * statement of its block no exit precedes (`judgeJoins`), so the entry is
+ * marked joined and the exits emitted after it, which it dominates, close
+ * nothing more of it.
+ */
+export const emitScopeTryJoin = (emitter: Emitter, call: Node): string => {
+  const receiver = unwrapParens(call.children[0].children[0])
+  const local = emitter.program.nodeLocals[receiver.id]
+  let i = -1
+  if (local !== null) {
+    let k = emitter.openScopeLocals.length - 1
+    while (k >= 0 && i < 0) {
+      const open = emitter.openScopeLocals[k]
+      if (open !== null && open === local) {
+        i = k
+      }
+      k = k - 1
+    }
+  }
+  if (i < 0 || emitter.openScopeJoined[i]) {
+    process.exit(
+      internalErrorFor("emitter: a scope's `join()` with no open scope to join", emitter.opts.json)
+    )
+  }
+  for (const state of emitter.openScopeSeals[i]) {
+    emitter.fn.emit(`call void ${emitter.useRuntime("nish_channel_count")}(i64* ${state}, i64 -1)`)
+  }
+  emitter.openScopeJoined[i] = true
+  const status = emitter.fn.emitValue(
+    `call i32 ${emitter.useRuntime("nish_scope_try_join")}(i8* ${emitter.openScopes[i]})`
+  )
+  return emitStatusResult(emitter, emitter.typeOf(call), "", status, call)
 }
 
 /**
@@ -1024,7 +1072,7 @@ const closeScope = (emitter: Emitter, i: i32): void => {
     emitter.fn.emit(`store atomic i32 0, i32* ${emitter.openScopes[i]} release, align 4`)
   } else if (emitter.openScopeArenas[i]) {
     emitter.fn.emit(`call void ${emitter.useRuntime("nish_arena_release")}(i64 ${emitter.openScopes[i]})`)
-  } else {
+  } else if (!emitter.openScopeJoined[i]) {
     // WP29 P3: the scope's own count on each of its channels goes first, so a
     // channel no task may send on is closed before any task waits on it.
     for (const state of emitter.openScopeSeals[i]) {
@@ -1078,6 +1126,8 @@ export const closeBlockScopes = (emitter: Emitter, count: i32): void => {
     emitter.openScopeHandles.pop()
     emitter.openScopeNullable.pop()
     emitter.openScopeSeals.pop()
+    emitter.openScopeLocals.pop()
+    emitter.openScopeJoined.pop()
   }
 }
 

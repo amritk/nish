@@ -1,0 +1,4 @@
+fmt 0: inputs 17440 decodes 52320 refused 24099 exact 132 raw-differs 28089 wrong 0 truncated-accepted 0 disagree 0
+fmt 1: inputs 17760 decodes 17760 refused 17710 exact 50 raw-differs 0 wrong 0 truncated-accepted 0 disagree 0
+fmt 2: inputs 18400 decodes 73600 refused 72432 exact 1168 raw-differs 0 wrong 0 truncated-accepted 0 disagree 0
+streams 48 inputs 53600 decodes 143680 refused 114241 exact 1350 raw-differs 28089 wrong 0 truncated-accepted 0 disagree 0 hash 285422

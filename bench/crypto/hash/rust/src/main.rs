@@ -1,4 +1,4 @@
-// The hash family's Rust twin: RustCrypto's sha2, hmac and hkdf, under the
+// The hash family's Rust twin: RustCrypto's sha2, sha3, hmac and hkdf, under the
 // contract in bench/crypto/README.md and the inputs in this family's
 // README.md. The runner copies lib/gen.rs in as src/gen.rs;
 // `--cfg sha2_backend="soft"` is the portable column.
@@ -7,12 +7,13 @@ mod gen;
 use hkdf::Hkdf;
 use hmac::{Hmac, KeyInit, Mac};
 use sha2::{Digest, Sha256, Sha512};
+use sha3::Sha3_256;
 use std::time::Instant;
 
 fn main() {
     let (kernel, size, iterations) = gen::parse_args("rust");
     let (key_len, aad_len) = match kernel.as_str() {
-        "sha256" | "sha512" => (0, 0),
+        "sha256" | "sha512" | "sha3-256" => (0, 0),
         "hmac-sha256" => (32, 0),
         "hkdf-sha256" => (32, 10),
         _ => {
@@ -30,6 +31,7 @@ fn main() {
         sum = match kernel.as_str() {
             "sha256" => gen::fold(sum, &Sha256::digest(&inp.msg)),
             "sha512" => gen::fold(sum, &Sha512::digest(&inp.msg)),
+            "sha3-256" => gen::fold(sum, &Sha3_256::digest(&inp.msg)),
             "hmac-sha256" => {
                 // Keyed per message, as every other twin's one-shot HMAC is.
                 let mut m = Hmac::<Sha256>::new_from_slice(&inp.key)

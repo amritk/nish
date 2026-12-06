@@ -5,8 +5,10 @@
 // lengths are right but whose exponent stops short: at its tag, inside its
 // long-form length, with no contents, or as a lone zero byte at the end of
 // the buffer, each read one byte past it without its check. The well-formed
-// key they are cut from parses, so each `null` is the refusal it names.
-import { RsaPublicKey, rsaParsePublicKey } from "nish/crypto/rsa";
+// key they are cut from parses, so each `null` is the refusal it names. The
+// key is 1024 bits, below `RSA_MIN_BITS`, so each is read with
+// `rsaParsePublicKeyBits` at a 1024-bit floor, which runs the same reader.
+import { RsaPublicKey, rsaParsePublicKeyBits } from "nish/crypto/rsa";
 
 /** A PKCS#1 RSAPublicKey: a 1024-bit odd modulus and the exponent 65537. */
 const goodKey = (): u8[] => {
@@ -45,7 +47,7 @@ const withByte = (der: u8[], at: i32, value: i32): u8[] => {
 };
 
 const report = (name: string, der: u8[]): void => {
-  const key: RsaPublicKey | null = rsaParsePublicKey(der);
+  const key: RsaPublicKey | null = rsaParsePublicKeyBits(der, 1024);
   console.log(`${name}: ${key === null ? "null" : "key"}`);
 };
 

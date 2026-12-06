@@ -153,18 +153,6 @@ const pixelsHex = (text: string, at: i32, count: i32): i32 => {
   return v
 }
 
-/** `width × height`, after panicking, as `who`, unless it is a size an array of pixels can have. */
-const pixelsArea = (who: string, width: i32, height: i32): i32 => {
-  if (width < 0 || height < 0) {
-    panic(`${who}: a negative size`)
-  }
-  const area: i64 = toI64(width) * toI64(height)
-  if (area > toI64(2147483647)) {
-    panic(`${who}: more than 2^31 - 1 pixels`)
-  }
-  return toI32(area)
-}
-
 /** Why `width × height`, asked of `who`, is not a size an array of pixels can have, or "" when it is. */
 const pixelsSizeProblem = (who: string, width: i32, height: i32): string => {
   if (width < 0 || height < 0) {
@@ -182,57 +170,28 @@ const pixelsIndex = (x: i32, y: i32, width: i32, length: i32): i32 => {
   return wide < toI64(0) || wide >= toI64(length) ? -1 : toI32(wide)
 }
 
-/** A `width × height` grid of `0xRRGGBB` pixels, row by row, all black when made. */
+/**
+ * A `width × height` grid of `0xRRGGBB` pixels, row by row, all black when sized. Its fields
+ * are private, so `pixels` holds `width × height`: `tryFramebuffer` makes one of a size,
+ * `tryResize` changes it, and `pixelWidth`, `pixelHeight` and `pixelData` read it.
+ */
 export class Framebuffer {
   /** Pixels across. */
-  width: i32
+  private width: i32
   /** Pixels down. */
-  height: i32
+  private height: i32
   /** One colour per pixel, `y * width + x`. */
-  pixels: i32[]
+  private pixels: i32[]
 
-  /**
-   * A black framebuffer of `width × height`; a negative size, or more than 2^31 - 1 pixels, panics.
-   *
-   * @param width Pixels across.
-   * @param height Pixels down.
-   */
-  constructor(width: i32, height: i32) {
-    const area: i32 = pixelsArea("Framebuffer", width, height)
-    this.width = width
-    this.height = height
-    // `area` is never negative here; the test lets the prover see it.
-    let n: i32 = 0
-    if (area > 0) {
-      n = area
-    }
-    this.pixels = new Array<i32>(n)
-    this.pixels.fill(0)
+  /** An empty framebuffer, 0 × 0; `tryResize` sizes it, or `tryFramebuffer` makes one of a size. */
+  constructor() {
+    this.width = 0
+    this.height = 0
+    this.pixels = []
   }
 
   /**
-   * Make the framebuffer `width × height` and black; the array is replaced only when the size changes.
-   *
-   * @param width The new pixels across; negative panics, as in the constructor.
-   * @param height The new pixels down; negative panics, as in the constructor.
-   */
-  resize(width: i32, height: i32): void {
-    const area: i32 = pixelsArea("Framebuffer.resize", width, height)
-    if (width !== this.width || height !== this.height) {
-      this.width = width
-      this.height = height
-      // `area` is never negative here; the test lets the prover see it.
-      let n: i32 = 0
-      if (area > 0) {
-        n = area
-      }
-      this.pixels = new Array<i32>(n)
-    }
-    this.pixels.fill(0)
-  }
-
-  /**
-   * Pixels across, as the `width` field holds it.
+   * Pixels across.
    *
    * @returns The width, 0 or more.
    */
@@ -241,7 +200,7 @@ export class Framebuffer {
   }
 
   /**
-   * Pixels down, as the `height` field holds it.
+   * Pixels down.
    *
    * @returns The height, 0 or more.
    */
@@ -251,7 +210,7 @@ export class Framebuffer {
 
   /**
    * The pixels, one `0xRRGGBB` colour each at `y * pixelWidth() + x`, for `rasterFrame` to draw
-   * into, as the `pixels` field holds them.
+   * into. A `tryResize` to another size replaces the array, so read it again after one.
    *
    * @returns The framebuffer's own array, not a copy.
    */
@@ -260,22 +219,38 @@ export class Framebuffer {
   }
 
   /**
-   * `resize` for a caller with an answer to a size it cannot have: make the framebuffer
-   * `width × height` and black, replacing the array only when the size changes, or leave it as
-   * it was and answer `Err`.
+   * Make the framebuffer `width × height` and black, replacing the array only when the size
+   * changes, or leave it as it was and answer `Err`.
    *
    * @param width The new pixels across, 0 or more.
    * @param height The new pixels down, 0 or more.
    * @returns `Ok`, or `Err` naming the problem for a negative size or more than 2^31 - 1 pixels.
    */
   tryResize(width: i32, height: i32): Result<void, string> {
-    return pixelsTryResize(this, "Framebuffer.tryResize", width, height)
+    const area: i64 = toI64(width) * toI64(height)
+    // `area < 0` follows from a negative side; it is written out because it
+    // is what proves `length` below in range.
+    if (width < 0 || height < 0 || area < toI64(0) || area > toI64(2147483647)) {
+      return Err(pixelsSizeProblem("Framebuffer.tryResize", width, height))
+    }
+    const count: i32 = toI32(area)
+    // Never taken: the check above keeps `area` in range. It is written out
+    // because it is what proves `length` below.
+    if (count < 0) {
+      return Err(pixelsSizeProblem("Framebuffer.tryResize", width, height))
+    }
+    if (width !== this.width || height !== this.height) {
+      const length: integer<0, 2147483647> = count
+      this.width = width
+      this.height = height
+      this.pixels = new Array<i32>(length)
+    }
+    this.pixels.fill(0)
+    return Ok()
   }
 
   /**
    * Set the pixel at `x`, `y` to `colour`'s low 24 bits; a pixel off the framebuffer is not drawn.
-   * Panics when `pixels` does not hold `width × height`, as after setting those public fields
-   * out of step.
    *
    * @param x The pixel column, from 0 at the left.
    * @param y The pixel row, from 0 at the top.
@@ -287,18 +262,18 @@ export class Framebuffer {
     }
     const pixels: i32[] = this.pixels
     const at: i32 = pixelsIndex(x, y, this.width, toI32(pixels.length))
-    // In range while `pixels` holds `width * height`. The fields are public,
-    // and one set out of step with the others is a broken framebuffer, which
-    // panics as indexing past `pixels` did, rather than drop the write.
+    // `pixels` holds `width × height` while only this class writes its
+    // fields. `tsc` refuses a write from outside and nish does not yet, so a
+    // program that makes one out of step has the write dropped; the test
+    // proves the index.
     if (at < 0 || at >= toI32(pixels.length)) {
-      panic("Framebuffer.set: pixels does not hold width × height")
+      return
     }
     pixels[at] = colour & 0xffffff
   }
 
   /**
-   * The colour of the pixel at `x`, `y`, or black off the framebuffer. Panics when `pixels` does
-   * not hold `width × height`, as after setting those public fields out of step.
+   * The colour of the pixel at `x`, `y`, or black off the framebuffer.
    *
    * @param x The pixel column, from 0 at the left.
    * @param y The pixel row, from 0 at the top.
@@ -310,11 +285,9 @@ export class Framebuffer {
     }
     const pixels: i32[] = this.pixels
     const at: i32 = pixelsIndex(x, y, this.width, toI32(pixels.length))
-    // In range while `pixels` holds `width * height`. The fields are public,
-    // and one set out of step with the others is a broken framebuffer, which
-    // panics as indexing past `pixels` did, rather than read as black.
+    // As in `set`: out of step, the pixel reads black.
     if (at < 0 || at >= toI32(pixels.length)) {
-      panic("Framebuffer.get: pixels does not hold width × height")
+      return 0
     }
     return pixels[at]
   }
@@ -335,37 +308,7 @@ export class Framebuffer {
 }
 
 /**
- * `Framebuffer.tryResize`'s body, with the name its `Err` starts with: `tryFramebuffer` passes
- * its own, so its caller reads the same problem the resize found rather than a second copy.
- */
-const pixelsTryResize = (fb: Framebuffer, who: string, width: i32, height: i32): Result<void, string> => {
-  const area: i64 = toI64(width) * toI64(height)
-  // `area < 0` follows from a negative side; it is written out because it is
-  // what proves `length` below in range.
-  if (width < 0 || height < 0 || area < toI64(0) || area > toI64(2147483647)) {
-    return Err(pixelsSizeProblem(who, width, height))
-  }
-  const count: i32 = toI32(area)
-  // Never taken: the check above keeps `area` in range. It is written out
-  // because it is what proves `length` below.
-  if (count < 0) {
-    return Err(pixelsSizeProblem(who, width, height))
-  }
-  if (width !== fb.width || height !== fb.height) {
-    const length: integer<0, 2147483647> = count
-    fb.width = width
-    fb.height = height
-    fb.pixels = new Array<i32>(length)
-  }
-  fb.pixels.fill(0)
-  return Ok()
-}
-
-/**
- * The `Framebuffer` constructor for a caller with an answer to a size it cannot have: a black
- * framebuffer of `width × height`, or `Err`. It builds an empty framebuffer and sizes it with
- * `tryResize`, so a call still reaches the size checks of the constructor, which panic only on a
- * size an empty one never has; `--deny-panics` reports them at the call.
+ * A black framebuffer of `width × height`, or `Err` for a size it cannot have.
  *
  * @param width Pixels across, 0 or more.
  * @param height Pixels down, 0 or more.
@@ -373,8 +316,12 @@ const pixelsTryResize = (fb: Framebuffer, who: string, width: i32, height: i32):
  * 2^31 - 1 pixels.
  */
 export const tryFramebuffer = (width: i32, height: i32): Result<Framebuffer, string> => {
-  const fb: Framebuffer = new Framebuffer(0, 0)
-  const sized: Result<void, string> = pixelsTryResize(fb, "tryFramebuffer", width, height)
+  const problem: string = pixelsSizeProblem("tryFramebuffer", width, height)
+  if (problem !== "") {
+    return Err(problem)
+  }
+  const fb: Framebuffer = new Framebuffer()
+  const sized: Result<void, string> = fb.tryResize(width, height)
   if (sized.isErr()) {
     return Err(sized.error)
   }
@@ -397,32 +344,29 @@ export const scaleFramebuffer = (src: Framebuffer, divisor: i32, dst: Framebuffe
   if (divisor < 1) {
     panic("scaleFramebuffer: a divisor below 1")
   }
-  const w: i32 = pixelsCeilDiv(src.width, divisor)
-  const h: i32 = pixelsCeilDiv(src.height, divisor)
-  // Neither side is negative or larger than `src`'s, so only a `src` whose
-  // fields were set past its pixels gets here; the test is the size check
-  // `resize` makes, stated at the call so the call itself is proven.
-  if (w < 0 || h < 0 || toI64(w) * toI64(h) > toI64(2147483647)) {
-    panic("scaleFramebuffer: more than 2^31 - 1 pixels")
+  const srcW: i32 = src.pixelWidth()
+  const srcH: i32 = src.pixelHeight()
+  const w: i32 = pixelsCeilDiv(srcW, divisor)
+  const h: i32 = pixelsCeilDiv(srcH, divisor)
+  // Never `Err`: neither side is negative or larger than `src`'s.
+  const sized: Result<void, string> = dst.tryResize(w, h)
+  if (sized.isErr()) {
+    return
   }
-  dst.resize(w, h)
-  const from: i32[] = src.pixels
-  const to: i32[] = dst.pixels
-  const srcW: i32 = src.width
+  const from: i32[] = src.pixelData()
+  const to: i32[] = dst.pixelData()
   // `x * divisor` and `y * divisor` stay below the source's size, as `w` and
   // `h` are its size over `divisor` rounded up; the loops say so for the
-  // prover. Each index is then in its array while each framebuffer's `pixels`
-  // holds its `width * height`; one whose public fields a caller set out of
-  // step panics, as indexing past `pixels` did, rather than skip the pixel.
-  for (let y: i32 = 0; y < h && toI64(y) * toI64(divisor) < toI64(src.height); y++) {
+  // prover. Each index is then in its array, as each framebuffer's `pixels`
+  // holds its `width × height`; the test proves it.
+  for (let y: i32 = 0; y < h && toI64(y) * toI64(divisor) < toI64(srcH); y++) {
     const sy: i32 = toI32(toI64(y) * toI64(divisor))
     for (let x: i32 = 0; x < w && toI64(x) * toI64(divisor) < toI64(srcW); x++) {
       const s: i32 = pixelsIndex(toI32(toI64(x) * toI64(divisor)), sy, srcW, toI32(from.length))
       const d: i32 = pixelsIndex(x, y, w, toI32(to.length))
-      if (s < 0 || s >= toI32(from.length) || d < 0 || d >= toI32(to.length)) {
-        panic("scaleFramebuffer: pixels does not hold width × height")
+      if (s >= 0 && s < toI32(from.length) && d >= 0 && d < toI32(to.length)) {
+        to[d] = from[s]
       }
-      to[d] = from[s]
     }
   }
 }
@@ -722,7 +666,14 @@ export class PixelBytes {
    * @returns The bytes appended since it was made or last `reset`, to `write`.
    */
   text(): string {
-    return String.fromBytes(this.bytes, 0, this.length)
+    const bytes: u8[] = this.bytes
+    const end: i32 = this.length
+    if (end >= 0 && end <= toI32(bytes.length)) {
+      return String.fromBytes(bytes, 0, end)
+    }
+    // `length` never passes `bytes`, but both fields are public: a `length`
+    // set past it reads only what `bytes` holds, and one below 0 nothing.
+    return end < 0 ? "" : String.fromBytes(bytes, 0, toI32(bytes.length))
   }
 }
 
@@ -827,8 +778,7 @@ const pixelsStringEnd = (out: PixelBytes): void => {
  * is done with it.
  *
  * `imageId` is 1 to 2^31 - 1, since 0 is the protocol's "no id"; anything
- * else panics. So does a framebuffer whose `pixels` does not hold
- * `width × height`. An empty framebuffer or rect writes nothing. A frame that
+ * else panics. An empty framebuffer or rect writes nothing. A frame that
  * would grow `out` past 2^31 - 1 bytes stops where it is and sets `out.full`.
  *
  * @param fb The frame's pixels, at its own size.
@@ -838,13 +788,9 @@ const pixelsStringEnd = (out: PixelBytes): void => {
  */
 export const kittyFrame = (fb: Framebuffer, rect: PixelRect, imageId: i32, out: PixelBytes): void => {
   pixelsCheckImageId("kittyFrame", imageId)
-  const pixels: i32[] = fb.pixels
+  // `pixels` holds `width × height`, which the header gives.
+  const pixels: i32[] = fb.pixelData()
   const count: i32 = toI32(pixels.length)
-  // The header gives `width` and `height`; pixels of another count are a
-  // framebuffer whose public fields a caller set out of step, not an image.
-  if (toI64(count) !== toI64(fb.width) * toI64(fb.height)) {
-    panic("kittyFrame: pixels does not hold width × height")
-  }
   const raw: u8[] = out.kittyRaw
   // A `kittyRaw` cut below one pixel's 3 bytes holds none: nothing is drawn,
   // and the cursor is not moved for it.
@@ -870,9 +816,9 @@ export const kittyFrame = (fb: Framebuffer, rect: PixelRect, imageId: i32, out: 
       out.putText("a=T,f=24,t=d,i=")
       out.putDecimal(imageId)
       out.putText(",p=1,s=")
-      out.putDecimal(fb.width)
+      out.putDecimal(fb.pixelWidth())
       out.putText(",v=")
-      out.putDecimal(fb.height)
+      out.putDecimal(fb.pixelHeight())
       out.putText(",c=")
       out.putDecimal(rect.cols)
       out.putText(",r=")
@@ -998,7 +944,7 @@ const pixelsSixelRun = (out: PixelBytes, bits: i32, count: i32): void => {
 export const sixelFrame = (fb: Framebuffer, rect: PixelRect, dither: boolean, out: PixelBytes): void => {
   const w: i32 = rect.width
   const h: i32 = rect.height
-  if (w <= 0 || h <= 0 || fb.width <= 0 || fb.height <= 0) {
+  if (w <= 0 || h <= 0 || fb.pixelWidth() <= 0 || fb.pixelHeight() <= 0) {
     return
   }
   // A rect whose working arrays would pass 2^31 - 1 entries is not a frame one
@@ -1018,8 +964,8 @@ export const sixelFrame = (fb: Framebuffer, rect: PixelRect, dither: boolean, ou
   out.sixelBits = pixelsAtLeast(out.sixelBits, bitsArea)
   const xs: i32[] = out.sampleXs
   const ys: i32[] = out.sampleYs
-  pixelsSampleMapInto(xs, w, fb.width)
-  pixelsSampleMapInto(ys, h, fb.height)
+  pixelsSampleMapInto(xs, w, fb.pixelWidth())
+  pixelsSampleMapInto(ys, h, fb.pixelHeight())
   // Every destination pixel's register, and which registers the frame uses.
   const reg: i32[] = out.sixelReg
   const used: u8[] = out.sixelUsed
@@ -1045,13 +991,13 @@ export const sixelFrame = (fb: Framebuffer, rect: PixelRect, dither: boolean, ou
         pixelsLevel((c >> 8) & 255, bg, 7),
         pixelsLevel(c & 255, bb, 6)
       )
-      // Never taken: `reg` holds at least `w * h`, from `pixelsAtLeast`, which
-      // the prover cannot see past.
+      // `reg` holds at least `w * h`, from `pixelsAtLeast`, so the store is
+      // never skipped; the test proves the index for the prover, which cannot
+      // see past `pixelsAtLeast`.
       const at: i32 = pixelsIndex(x, y, w, toI32(reg.length))
-      if (at < 0 || at >= toI32(reg.length)) {
-        panic("sixelFrame: the register array is shorter than the frame")
+      if (at >= 0 && at < toI32(reg.length)) {
+        reg[at] = n
       }
-      reg[at] = n
       // Always true (a register is 0 to 251, or -1); it proves the store in range.
       if (n >= 0 && n < toI32(used.length)) {
         used[n] = 1
@@ -1097,9 +1043,9 @@ export const sixelFrame = (fb: Framebuffer, rect: PixelRect, dither: boolean, ou
       nextBit = nextBit << 1
       for (let x: i32 = 0; x < w; x++) {
         const at: i32 = pixelsIndex(x, y, w, toI32(reg.length))
-        // Never taken, as where `reg` was written.
+        // Never taken, as where `reg` was written; it proves the read.
         if (at < 0 || at >= toI32(reg.length)) {
-          panic("sixelFrame: the register array is shorter than the frame")
+          continue
         }
         const n: i32 = reg[at]
         // `bits` holds a row of `w` for each register.
@@ -1189,11 +1135,11 @@ export const sixelFrame = (fb: Framebuffer, rect: PixelRect, dither: boolean, ou
  * @param rect Where to draw it, from `fitFramebuffer` with `GRAPHICS_HALFBLOCK`.
  */
 export const drawHalfBlocks = (fb: Framebuffer, canvas: Canvas, rect: PixelRect): void => {
-  if (rect.width <= 0 || rect.height <= 0 || fb.width <= 0 || fb.height <= 0) {
+  if (rect.width <= 0 || rect.height <= 0 || fb.pixelWidth() <= 0 || fb.pixelHeight() <= 0) {
     return
   }
-  const xs: i32[] = pixelsSampleMap(rect.width, fb.width)
-  const ys: i32[] = pixelsSampleMap(rect.height, fb.height)
+  const xs: i32[] = pixelsSampleMap(rect.width, fb.pixelWidth())
+  const ys: i32[] = pixelsSampleMap(rect.height, fb.pixelHeight())
   // Read once: the calls below drop what the prover knows of fields.
   const left: i32 = rect.col
   const cw: i32 = canvas.width
@@ -1224,12 +1170,11 @@ export const drawHalfBlocks = (fb: Framebuffer, canvas: Canvas, rect: PixelRect)
         break
       }
       const at: i32 = pixelsIndex(px, py, cw, toI32(cpixels.length))
-      // In range while the canvas's `pixels` holds `width * height`. Its fields
-      // are public, and one set out of step with the others is a broken
-      // canvas, which panics as indexing past `pixels` did, rather than skip
-      // the pixel.
+      // In range while the canvas's `pixels` holds `width * height`. Its
+      // fields are public, and a pixel past an array a caller set out of step
+      // with them is not drawn.
       if (at < 0 || at >= toI32(cpixels.length)) {
-        panic("drawHalfBlocks: the canvas's pixels does not hold width × height")
+        continue
       }
       // Never taken: `px` starts at `left` or past it, and `x` is below
       // `xs.length` from the test above; it proves the read in range.
@@ -1294,11 +1239,11 @@ const pixelsNearestAnsi16 = (colour: i32): i32 => {
  * @param colors How many colours the terminal shows: 16 for the Linux console, anything else for more.
  */
 export const drawAscii = (fb: Framebuffer, screen: Screen, rect: PixelRect, colors: i32): void => {
-  if (rect.width <= 0 || rect.height <= 0 || fb.width <= 0 || fb.height <= 0) {
+  if (rect.width <= 0 || rect.height <= 0 || fb.pixelWidth() <= 0 || fb.pixelHeight() <= 0) {
     return
   }
-  const xs: i32[] = pixelsSampleMap(rect.width, fb.width)
-  const ys: i32[] = pixelsSampleMap(rect.height, fb.height)
+  const xs: i32[] = pixelsSampleMap(rect.width, fb.pixelWidth())
+  const ys: i32[] = pixelsSampleMap(rect.height, fb.pixelHeight())
   // A local the prover can bound reads by.
   const rampText: string = PIXELS_RAMP
   const ramp: i32 = toI32(rampText.length)

@@ -268,7 +268,7 @@ function Failure<AppCode>.constructor(this: Failure<AppCode>, code: AppCode, mes
   callee +1:21 failureCodeType<AppCode> -> @nish.failureCodeType$en$AppCode
 function resultContextEnum<i32, IoCode, AppCode>(r: Result<i32, IoCode>, code: AppCode, message: string, shown: boolean, location: string): Result<i32, Failure<AppCode>> -> @nish.resultContextEnum$i32$en$IoCode$en$AppCode [exported instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
-  escaping: code location message shown
+  escaping: code location message r shown
   calls: nish.Failure$en$AppCode.constructor nish.textError nish_alloc_struct
   stackSites=0 stackLocals=0
   callee +0:14 new Failure<AppCode> -> @nish.Failure$en$AppCode.constructor

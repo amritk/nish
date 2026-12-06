@@ -224,7 +224,7 @@ Each stage is one PR.
    (`std/temporal-tzdata.zones`, 598 lines of zones and links, base64 slim TZif, about
    320 KB of text), and `--embed-tzdata=named` only the zones the program's
    own modules quote. A wasm32 or `--deterministic` build that reaches
-   `ZonedDateTime` without the flag is refused with NL2851, which names it.
+   `ZonedDateTime` without the flag is refused with NL2855, which names it.
    `epochNanosecondsI64` answers the instant as an `i64` from 1677-09-21 to
    2262-04-11 and is a `RangeError` outside it (OQ4).
 

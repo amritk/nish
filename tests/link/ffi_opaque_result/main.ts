@@ -9,7 +9,7 @@ const open = (): Result<i32, string> => {
     return Err("no db");
   }
   const r: Result<Db, string> = Ok(db);
-  return r.isOk() ? Ok(1) : Err("unreachable");
+  return r.isOk() ? Ok(1) : Err(r.error);
 };
 
 export const main = (): i32 => {

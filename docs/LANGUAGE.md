@@ -1442,7 +1442,7 @@ still costs something against C and Rust, are in
 | `r.orReturn()` | `T` when ok; otherwise `return Err(r.error)` from the enclosing function — Rust's `?` | `res_propagate`, `res_by_value_propagate`; `reject_result_propagate_plain`, `reject_result_propagate_error_type` |
 | `r.unwrapOr(d)` | `T` when ok, `d` otherwise | `res_unwrap` |
 | `r.expect(message)` | `T` when ok; otherwise `message: ` and the error on stderr, then one `caused by: ` line per further [cause](#the-error-base-and-failure), rendered as `errorText` renders a link, and exit 1, the same ending `panic` has. An error that is neither text nor an error object (`Result<T, i32>`) prints `message` alone, as `--emit-ts` does for every error. The printing allocates nothing, though a computed `message` is built before it; the walk stops at a visited link or after 64 with `(cause chain truncated)` | `res_unwrap`, `res_void`, `res_expect_chain` |
-| `r.context(code, message)`, `r.context(message)` | the same `Result` when ok; otherwise `Err` of a new [`Failure`](#the-error-base-and-failure) with `code` and `message` whose `cause` is the error, so the original is kept. `E` must be an [error type](#the-error-base-and-failure); the one-argument form's code is `FailureCode.Internal` | `res_context_string`, `res_context_enum`, `res_context_class`, `res_context_failure`, `res_context_code`, `res_context_ok` |
+| `r.context(code, message)`, `r.context(message)` | the same `Result` when ok, handed through without an allocation when `E` is boxed (a packed `Result`, whose error is an enum, builds the boxed Ok its new error type needs) (#2702); otherwise `Err` of a new [`Failure`](#the-error-base-and-failure) with `code` and `message` whose `cause` is the error, so the original is kept. `E` must be an [error type](#the-error-base-and-failure); the one-argument form's code is `FailureCode.Internal` | `res_context_string`, `res_context_enum`, `res_context_class`, `res_context_failure`, `res_context_code`, `res_context_ok` |
 
 There is deliberately no `unwrap()`: `expect(message)` says the same thing and
 insists on a reason. There is no `map` / `andThen` / `orElse` either — they
@@ -1533,7 +1533,43 @@ therefore has to admit it in its own signature. There is no implicit error
 conversion — Rust's `From<E>` needs a trait and Nish has none — so a
 mismatch is named rather than papered over; convert it with
 `r.context(code, message)`, which keeps the original as the new error's
-`cause`, or by hand with `if (r.isErr()) { return Err(...); }`.
+`cause`, or by hand with `if (r.isErr()) { return Err(...); }`, whose new
+error keeps `r.error` (rule 4).
+
+**4. A failure is not dropped.** Inside a branch narrowed to `r`'s error arm
+(`if (r.isErr())`, `if (!r.ok)`, the `else` of `if (r.isOk())`, the matching
+arm of a ternary), a `return Err(x)` must keep `r.error` in `x`, or the failure that
+brought control there is lost: `` the failure in `r` is dropped: keep
+`r.error` as the new error's `cause`, or write `r.context(…)` `` (NL2851;
+`tests/link/reject_cause_dropped_is_err`, `reject_cause_dropped_not_ok`,
+`reject_cause_dropped_else_ok`, `reject_cause_dropped_ternary`). `return
+r.context(code, message)` in place of the `Err` keeps it too. `x` keeps it
+when it is `r.error` itself; a `wrap`, `wrapPublic` or
+`Failure.from` of it, with any `withContext` or `withTime` after;
+`new Error(m, { cause: r.error })`, or `new Error(r.error)` for a string
+error; or `new C(...)` given `r.error` for the parameter `C`'s constructor
+stores by its one top-level `this.cause = param` (`tests/link/cause_kept`).
+Nothing else keeps it: a helper given `r.error`, as in `Err(toAppError(r.error))`,
+is refused whatever its body does (`reject_cause_dropped_helper`), and so is a
+constructor that ignores its cause parameter or writes `this.cause` again
+(`reject_cause_dropped_constructor`).
+Interpolating `r.error` into a string does not keep it
+(`reject_cause_dropped_interpolated`), and neither does converting it to a
+code: `Err(ConfigError.BadPort)` or `Err(r.error.status)` in a function that
+answers a code drops the message and chain (`reject_cause_dropped_not_ok`,
+`reject_cause_dropped_unnamed_error`). The rule reads only the expression in
+the `return`: an error held in a local first (`const e = r.error; return
+Err(e)`) is refused, so build the new error in the `return` itself. The rule holds only where `r`'s error
+arm is an error type (an `Error`, a class that starts with its prefix, a
+`string` or a string enum), whether or not the module names `Error` itself
+(`reject_cause_dropped_unnamed_error`); a `Result<T, i32>` carries a code,
+not a chain.
+Where the function returns a `Failure` and the new error is
+`Failure.internal(code, message)`, `--json` offers `r.context(code, message)`
+as the fix, unless an inner local of the same name shadows `r` there
+(`reject_cause_dropped_shadowed`). There is no opt-out. Two returns the rule
+does not read yet: a concise arrow body with no written return type, and an
+`Err` built into a local first (`const out = Err(e); return out`).
 
 ### The Error base and Failure
 
@@ -4745,11 +4781,14 @@ closing the descriptor while a task waits on it does not end the wait, and
 the number's reuse cannot answer it ([`docs/security/async.md`](security/async.md),
 ASYNC-4).
 
-A `readable`, `writable`, `readableWithin` or `writableWithin` call is an
-[`async-poller` and an `async-wait` panic site](#panic-sites), because the
-runtime exits when the system's poller cannot be made or its wait fails, so
-the default panic rule refuses it and the program builds only with
-`--allow-panics`. `sleep` is neither.
+A `readable`, `writable`, `readableWithin` or `writableWithin` call answers
+`false` when the system cannot make its poller or the poller's wait fails, as
+it does for a closed descriptor: every pending descriptor wait wakes with
+`false`, and the timers keep running. The errno does not reach the program. A
+failed create is tried again at the next wait. No such call is a
+[panic site](#panic-sites), so `--deny-panics` accepts it
+([`docs/security/async.md`](security/async.md), ASYNC-21;
+`tests/link/async_poller_fail`, `tests/link/deny_panics_async`).
 
 ```ts
 import { readable, sleep, spawn } from "nish:async"
@@ -5449,11 +5488,35 @@ export const main = (): i32 => {
   default. It is a scope in every other rule. Its tasks all run on new
   threads, a thread each, none on the thread that opened it; each thread's
   stack is `bytes` rounded up to the page, with a guard page below it, so a task that still overflows faults rather than
-  writing past it. If one cannot be started the program ends with exit 1 and
-  `nish: cannot start a thread for scopeWithStack: out of threads or of memory for its stack`
-  when the system is out of either, or
-  `nish: cannot start a thread with the stack scopeWithStack asked for` when
-  it refuses the size. The
+  writing past it. **A `scopeWithStack` scope is joined by `s.join()`, which
+  answers `Result<void, i32>`**: `Ok()` when every task ran, and `Err` with the
+  positive errno the system gave (`EAGAIN` when it is out of threads or of
+  memory for a stack, `EINVAL` when it refuses the size) when a thread could
+  not be started. The start is all or nothing: the threads already made wait
+  at a gate, and on a failure they are joined without running, so no task
+  runs, no answer is stored, and a channel the scope seals is closed with no
+  sender having sent. Every target answers `Ok()` where it starts no thread,
+  Node included, whose tasks ran at their `spawn`
+  (`tests/link/thread_stack_deep`, run by `tests/run.js` under a 128 MiB
+  `ulimit -v`, prints the errno and exits 0). The join is the scope's only
+  one, so the checker holds it to three rules. A `scopeWithStack` scope
+  nothing joins is refused,
+  `` `s` is a `scopeWithStack` scope, and nothing joins it: its join can fail to start a thread, and only `s.join()` hands that failure back, so join it in its block after its last `spawn`, `const joined = s.join()`, and test what it answers ``
+  (NL2852, `tests/link/thread_stack_unjoined`). The join is one statement of
+  the scope's own block, run once, an expression statement, a `const` or
+  `let` initialiser or an `if` condition, perhaps with a method of its
+  `Result` called on it (`if (s.join().isErr())`), and the scope is not named
+  after it,
+  `` `s.join()` must be a statement of the block that declares `s`, run once, with `s` unused after it (an expression statement, a `const` or `let` initialiser, or an `if` condition, perhaps with a method of its `Result` called on it): the join is where the scope's tasks start, and a join that might not run, or run twice, would leave tasks only the block's end could start, where a failure has no one to answer ``
+  (NL2853, `tests/link/thread_scope_join_place`); a `return` is not one,
+  because a `return`'s scopes join before its value is computed. Nothing
+  between the declaration and the join leaves the block (a `return`, a
+  `throw`, an `orReturn`, or a `break` or `continue` that leaves it),
+  `` This leaves the block before `s.join()`: `s` is joined only by its `join()`, so an exit before that statement would leave its tasks never run; leave after the join, and test what it answers ``
+  (NL2854, `tests/link/thread_scope_exit_before_join`). Every exit after the
+  join then has nothing left to join, and the compiler emits none. A
+  `scope()` may be joined by `join()` too, under the same rules; its join
+  starts no thread of its own and always answers `Ok()`. The
   smallest size is 131072 (128 KiB, the largest `PTHREAD_STACK_MIN` among the
   targets): a number written at the call below it is refused,
   `` `scopeWithStack(4096)` asks for a stack below the minimum of 131072 bytes: no target can start a thread on less, and a task that ran on it would overflow before it did any work; ask for at least 131072, `scopeWithStack(131072)` ``
@@ -5630,7 +5693,7 @@ export const main = (): i32 => {
   ordinary identifier, as in TypeScript (`tests/parser/using.ts`).
 - **A scope never leaves its block.** It is only ever the receiver of a `spawn`
   statement; passed, stored, returned or copied it is
-  `` A `ThreadScope` can only be the receiver of a `spawn` statement: passed, stored, returned or copied, it could be given a task after its block has joined it ``
+  `` A `ThreadScope` can only be the receiver of a `spawn` statement or of its `join()`: passed, stored, returned or copied, it could be given a task after its block has joined it ``
   (`tests/cases/reject_thread_scope_escapes`). That, and the join at every exit,
   is the whole proof that every task is joined: there is no handle to forget.
 - **`[Symbol.dispose]` is `nish/threads`'s alone.** `ThreadScope` and
@@ -17326,9 +17389,7 @@ checker disagree):
 | `array-length` | no | a length check that can fail |
 | `panic` | no | the author's own `panic` call |
 | `expect` | no | `expect` on an `Err` |
-| `thread-stack` | no | the runtime exits when the system cannot give a task's thread its stack |
-| `async-poller` | no | the runtime exits when it cannot create the system's poller |
-| `async-wait` | no | the runtime exits when the poller's wait fails |
+| `thread-stack` | no | none is reported since #2592: a `scopeWithStack` scope's `s.join()` answers a thread that cannot start as an `Err`; the name stays so older reports keep their meaning |
 | `map-seed` | yes | it fails closed at startup, before any of the program's code runs, so no caller has an error to answer |
 | `parallel-length` | no | a length check that can fail |
 | `spawn-slot` | no | a check that `at` is a slot of `dst`, which can fail |
@@ -17510,35 +17571,14 @@ integer, a `u32` under `--number-mode i32`)
 There is no `io-exit` kind any more: `readFileSync`, `writeFileSync` and
 `appendFileSync` answer a `Result` carrying the errno, as
 `crypto.getRandomValues` does, so none of them is a site
-(`tests/cases/panics_io_exit`, `tests/link/deny_panics_entropy`).
-
-**`thread-stack`**: a `scopeWithStack(bytes)` call from `nish/threads`, whose
-scope's join exits inside the runtime when the system cannot give a task's
-thread the stack it asks for. `scope()` asks for none and is not a site. The
-site is the call's on every target, `wasm32` included, where the size has no
-effect and the exit cannot happen
-
-- *What proves it away:* nothing yet; a later release has the thread start
-  answer a `Result` (`tests/link/panics_thread_stack`,
-  `tests/link/deny_panics_thread_stack`)
-
-**`async-poller`**: `readable`, `writable`, `readableWithin` and
-`writableWithin` from `nish:async`, which register their descriptor with the
-system's poller; the runtime creates it at the first such wait and exits when
-it cannot. `sleep` waits without it and is not a site
-
-- *What proves it away:* nothing yet; a later release wakes the awaiting task
-  with an error instead (`tests/link/panics_async_exits`,
-  `tests/link/deny_panics_async`)
-
-**`async-wait`**: the scheduler's wait for the descriptors those waits
-registered, which exits inside the runtime when the poller's wait fails. It is
-reached only while a descriptor wait is pending, so each descriptor wait is
-also an `async-wait` site, at the same place as its `async-poller` one
-
-- *What proves it away:* nothing yet; a later release wakes the awaiting task
-  with an error instead (`tests/link/panics_async_exits`,
-  `tests/link/deny_panics_async`)
+(`tests/cases/panics_io_exit`, `tests/link/deny_panics_entropy`). Nor
+are there `async-poller` and `async-wait` kinds: a `nish:async` descriptor
+wait answers `false` when the system cannot make the poller or wait on it
+(`tests/link/panics_async_exits`, `tests/link/deny_panics_async`).
+Nor is there a `thread-stack` site: a `scopeWithStack` scope's thread start
+answers through `s.join()` (#2592), so the call that makes the scope is no
+site, and `--deny-panics` takes it (`tests/link/panics_thread_stack`,
+`tests/link/deny_panics_thread_stack`).
 
 **`map-seed`**: the `hashKey(key)` call in `probeTable` in
 `std/collections.ts`, listed once per `probeTable` instantiation whose key the
@@ -17562,7 +17602,14 @@ the call that needs the key. Every seeded key type shares that one call, so
   closed at startup, before any of its code runs, so no caller has an error to
   answer. It is listed with `"allowed": true` and, like `oom`, never makes a
   function one that may panic; `tests/std-panics.json` still counts the
-  standard library's (`tests/link/panics_map_seed`)
+  standard library's (`tests/link/panics_map_seed`). The exit is the rule,
+  not a stopgap (#2594): there is no weaker source to fall back to, and a
+  table whose key is not secret would let a peer pick colliding keys, so a
+  program whose key cannot be filled does not start. `tests/run.js` refuses
+  every `getrandom` with a seccomp filter and reads exit status 1, the
+  message and an empty stdout from a `Map<string, i32>`, a `Map<i32, i32>`
+  and a `Set<string>` program ("map_seed: Map<string, i32> with getrandom
+  refused exits 1 before main ...")
 
 **`parallel-length`**: a `parallelMapInto` call whose `dst` is shorter than
 its `src`

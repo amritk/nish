@@ -3,6 +3,7 @@
 %struct.AtomicI32 = type { i32 }
 %struct.AtomicI64 = type { i64 }
 %struct.ThreadScope = type { i32 }
+%struct.nish_result.void.i32 = type { i1, i32 }
 %struct.nish_array = type { i64, i64, i8* }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
@@ -31,6 +32,7 @@ declare noundef nonnull align 8 dereferenceable(4) %struct.ThreadScope* @nish.sc
 declare void @nish.ThreadScope.spawn$$Shard$i32$fn.5.count(%struct.ThreadScope* noundef nonnull align 8 dereferenceable(4), %struct.Shard* noundef nonnull align 8 dereferenceable(16), %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef) #1
 declare void @nish.ThreadScope.spawn$i32$i32$fn.16.nish_main$arrow0(%struct.ThreadScope* noundef nonnull align 8 dereferenceable(4), i32 noundef, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, %struct.AtomicI32* noundef) #1
 declare void @nish.ThreadScope.spawnWith$$Shard$void$fn.4.undo(%struct.ThreadScope* noundef nonnull align 8 dereferenceable(4), %struct.Shard* noundef nonnull align 8 dereferenceable(16)) #1
+declare noundef i64 @nish.ThreadScope.join(%struct.ThreadScope* noundef nonnull readonly align 8 dereferenceable(4) nocapture) #0
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
 declare void @nish_free_arena() #0
 declare noundef i64 @nish_arena_mark() #0

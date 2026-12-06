@@ -3,6 +3,7 @@
 %struct.Sink = type { %struct.Channel$str* }
 %struct.Channel$str = type { %struct.nish_array*, i32, i64 }
 %struct.ThreadScope = type { i32 }
+%struct.nish_result.void.i32 = type { i1, i32 }
 %struct.nish_array = type { i64, i64, i8* }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
@@ -28,6 +29,7 @@ declare void @nish.Channel$str.constructor(%struct.Channel$str* noundef nonnull 
 declare void @nish.Channel$str.send(%struct.Channel$str* noundef nonnull align 8 dereferenceable(24) nocapture, i8* noundef nonnull noalias readonly align 8 nocapture) #0
 declare noundef nonnull align 8 i8* @nish.Channel$str.take(%struct.Channel$str* noundef nonnull align 8 dereferenceable(24) nocapture) #0
 declare noundef zeroext i1 @nish.Channel$str.ready(%struct.Channel$str* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #2
+declare noundef i64 @nish.ThreadScope.join(%struct.ThreadScope* noundef nonnull readonly align 8 dereferenceable(4) nocapture) #1
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #3
 declare void @nish_free_arena() #1
 declare noundef i64 @nish_arena_mark() #1

@@ -195,7 +195,8 @@ void nish_region_adopt(uint64_t r);
  * `nish_async_leave` restores; `nish_async_done` empties a finished task's
  * region and reuses its node, region and all. `nish_async_wait_fd` (`dir` 0
  * readable, 1 writable) and `nish_async_sleep` answer a token
- * `nish_async_poll` reads: -1 pending, 1 ready, 0 failed. `nish_async_next`
+ * `nish_async_poll` reads: -1 pending, 1 ready, 0 failed (a bad descriptor, or
+ * a poller the system cannot make or wait on). `nish_async_next`
  * answers the next task to resume, blocking in the kernel until one is ready,
  * or null when nothing is ready and nothing waits. `nish_async_stat` answers
  * 0: nodes allocated, 1: completions dropped because their task had finished,
@@ -1124,9 +1125,15 @@ __attribute__((constructor)) static void nish_napi_unpooled(void) { nish_pool_di
  * `scope` points at a `ThreadScope` (std/threads.ts), whose first `int32_t` is
  * the stack `scopeWithStack` asked for, or 0. A nonzero one runs every task on
  * a new thread of its own started with that stack, rounded up to the page,
- * plus a guard page, none on the calling thread; if one cannot be started the
- * program ends, saying whether the system was out of threads or memory or
- * refused the size (`nish_stack_fail`). Without threads the word is ignored.
+ * plus a guard page, none on the calling thread. The start is all or
+ * nothing: if one thread cannot be started, no task runs, none is stored, and
+ * `nish_scope_try_join` answers the positive errno (EAGAIN when the system is
+ * out of threads or of memory for the stack), which `ThreadScope.join`
+ * (std/threads.ts) hands the program as `Err`. Otherwise it answers 0.
+ * `nish_scope_join` is the same join with the status dropped: the compiler
+ * emits it at a scope's exits, which a sized scope only reaches after its own
+ * `join()`, so it never has a sized task to start. Without threads the word
+ * is ignored.
  *
  * The preconditions are the language's (docs/LANGUAGE.md, "Scoped tasks"):
  * `run` writes nothing another task or the caller can see, its result is a
@@ -1134,6 +1141,7 @@ __attribute__((constructor)) static void nish_napi_unpooled(void) { nish_pool_di
  * thread, stores into memory the caller owns. */
 typedef void (*nish_task_fn)(void *payload);
 void nish_scope_spawn(void *scope, nish_task_fn run, nish_task_fn finish, const void *payload, int64_t size);
+int32_t nish_scope_try_join(void *scope);
 void nish_scope_join(void *scope);
 
 /* ---- A lock that owns its data (wp29 stage P3), runtime/runtime-parallel.c ----

@@ -1,8 +1,7 @@
-// A descriptor wait reaches two runtime exits: the poller's creation
-// (`async-poller`) and the scheduler's wait on it (`async-wait`), so each
-// `readable` or `writable` call in `lib.ts` is a site of both. `sleep` waits
-// without the poller and is neither. `deny_panics_async` is the same wait
-// under `--deny-panics`.
+// A descriptor wait is no panic site: when the system cannot make the poller
+// or wait on it, the wait answers `false` (docs/security/async.md, ASYNC-21),
+// so `lib.ts`'s `bothClosed` lists none, and `sleep` is none either.
+// `deny_panics_async` is the same wait under `--deny-panics`.
 import { sleep } from "nish:async"
 import { bothClosed } from "./lib"
 

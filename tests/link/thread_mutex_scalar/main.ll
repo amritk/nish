@@ -5,6 +5,7 @@
 %struct.Mutex$$Label = type { %struct.MutexGuard$$Label* }
 %struct.MutexGuard$$Label = type { %struct.Label*, i32 }
 %struct.ThreadScope = type { i32 }
+%struct.nish_result.void.i32 = type { i1, i32 }
 %struct.nish_array = type { i64, i64, i8* }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
@@ -20,6 +21,7 @@ declare void @nish.MutexGuard$i32.constructor(%struct.MutexGuard$i32* noundef no
 declare void @nish.Mutex$$Label.constructor(%struct.Mutex$$Label* noundef nonnull noalias align 8 dereferenceable(8) nocapture, %struct.Label* noundef nonnull align 8 dereferenceable(16)) #0
 declare noundef nonnull align 8 dereferenceable(16) %struct.MutexGuard$$Label* @nish.Mutex$$Label.lock(%struct.Mutex$$Label* noundef nonnull readonly align 8 dereferenceable(8) nocapture) #1
 declare void @nish.MutexGuard$$Label.constructor(%struct.MutexGuard$$Label* noundef nonnull noalias align 8 dereferenceable(16) nocapture, %struct.Label* noundef nonnull align 8 dereferenceable(16)) #0
+declare noundef i64 @nish.ThreadScope.join(%struct.ThreadScope* noundef nonnull readonly align 8 dereferenceable(4) nocapture) #0
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
 declare void @nish_free_arena() #0
 declare noundef i64 @nish_arena_mark() #0

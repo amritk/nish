@@ -87,6 +87,7 @@ import {
   http1Text,
 } from "nish/net/http1-codec"
 import { Http1ResponseParser, http1UpgradeRequestHead } from "nish/net/http1-client-codec"
+import { any, ge, loadU8x16, or, splatU8x16, u8x16 } from "nish:simd"
 
 /** The GUID RFC 6455 §1.3 appends to the client's key before hashing it. */
 export const WS_GUID: string = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
@@ -168,6 +169,42 @@ const websocketUtf8Reset = (state: WsUtf8): void => {
   state.hi = 0xbf
 }
 
+/**
+ * `from` moved past every whole block of 16 ASCII bytes (each below `0x80`)
+ * that follows it inside `[from, to)`: to the start of the first block that
+ * holds a byte that is not ASCII, or of the bytes too few to fill one.
+ *
+ * A text message is mostly ASCII, and the byte loop in `websocketUtf8Run`
+ * branches once per byte, which keeps LLVM from vectorising it. Here whole
+ * blocks of ASCII are taken in vectors instead: 64 bytes a step, their four
+ * vectors ORed so that one test covers them, because the OR has a top bit set
+ * only where one of its bytes does; then 16 a step. The idea is Modestas
+ * Valauskas's ("Vectorizing ASCII decoding", modulovalue.com, 2026), where
+ * testing an accumulated OR once rather than each byte is most of the gain;
+ * the code here is written for this module, not taken from the post.
+ */
+const websocketAsciiBlocks = (buf: u8[], from: i32, to: i32): i32 => {
+  const top: u8x16 = splatU8x16(0x80)
+  let i: i32 = from
+  while (i >= 0 && i <= toI32(buf.length) - 64 && i + 64 <= to) {
+    const v: u8x16 = or(
+      or(loadU8x16(buf, i), loadU8x16(buf, i + 16)),
+      or(loadU8x16(buf, i + 32), loadU8x16(buf, i + 48))
+    )
+    if (any(ge(v, top))) {
+      break
+    }
+    i += 64
+  }
+  while (i >= 0 && i <= toI32(buf.length) - 16 && i + 16 <= to) {
+    if (any(ge(loadU8x16(buf, i), top))) {
+      break
+    }
+    i += 16
+  }
+  return i
+}
+
 /** Whether RFC 6455 §5.2 defines `opcode`: 0 to 2 for data, 8 to 10 for control. */
 const websocketIsKnownOpcode = (opcode: i32): boolean =>
   (opcode >= 0 && opcode <= 2) || (opcode >= 8 && opcode <= 10)
@@ -212,29 +249,53 @@ const websocketUtf8Run = (state: WsUtf8, buf: u8[], off: i32, len: i32): boolean
   let lo: i32 = state.lo
   let hi: i32 = state.hi
   const stop: i64 = toI64(off) + toI64(len)
-  for (let k: i32 = off; k >= 0 && toI64(k) < stop && k < toI32(buf.length); k += 1) {
-    const b: i32 = toI32(buf[k])
-    if (need > 0) {
-      if (b < lo || b > hi) {
+  // The window's end, held to the array's.
+  const size: i32 = toI32(buf.length)
+  let end: i32 = size
+  if (stop < toI64(size)) {
+    end = stop <= 0 ? 0 : toI32(stop)
+  }
+  let k: i32 = off
+  while (k >= 0 && k < end) {
+    // Between characters, whole blocks of ASCII are skipped in vectors, and
+    // the bytes after them go one at a time until the next try: 16 when the
+    // skip took something, since the text there is mostly ASCII, and 64 when
+    // it took nothing. A try in every run of ASCII, or every 16 bytes in text
+    // where few blocks are all ASCII, made accented Latin text slower than
+    // the byte loop alone, each try ending in a branch the CPU mispredicts.
+    let skipped: boolean = false
+    if (need === 0) {
+      const from: i32 = k
+      k = websocketAsciiBlocks(buf, k, end)
+      skipped = k > from
+    }
+    const span: i64 = skipped ? toI64(k) + 16 : toI64(k) + 64
+    const lim: i64 = span < toI64(end) ? span : toI64(end)
+    while (k >= 0 && toI64(k) < lim && k < size) {
+      const b: i32 = toI32(buf[k])
+      if (need > 0) {
+        if (b < lo || b > hi) {
+          return false
+        }
+        need -= 1
+        lo = 0x80
+        hi = 0xbf
+      } else if (b < 0x80) {
+        // ASCII, NUL included: U+0000 is a character.
+      } else if (b >= 0xc2 && b <= 0xdf) {
+        need = 1
+      } else if (b >= 0xe0 && b <= 0xef) {
+        need = 2
+        lo = b === 0xe0 ? 0xa0 : 0x80
+        hi = b === 0xed ? 0x9f : 0xbf
+      } else if (b >= 0xf0 && b <= 0xf4) {
+        need = 3
+        lo = b === 0xf0 ? 0x90 : 0x80
+        hi = b === 0xf4 ? 0x8f : 0xbf
+      } else {
         return false
       }
-      need -= 1
-      lo = 0x80
-      hi = 0xbf
-    } else if (b < 0x80) {
-      // ASCII, NUL included: U+0000 is a character.
-    } else if (b >= 0xc2 && b <= 0xdf) {
-      need = 1
-    } else if (b >= 0xe0 && b <= 0xef) {
-      need = 2
-      lo = b === 0xe0 ? 0xa0 : 0x80
-      hi = b === 0xed ? 0x9f : 0xbf
-    } else if (b >= 0xf0 && b <= 0xf4) {
-      need = 3
-      lo = b === 0xf0 ? 0x90 : 0x80
-      hi = b === 0xf4 ? 0x8f : 0xbf
-    } else {
-      return false
+      k += 1
     }
   }
   state.need = need

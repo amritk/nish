@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 843 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 847 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -292,7 +292,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…; convert the error first: `if (r.isErr()) { return Err(...); }`
+…; wrap the error first, keeping it as the cause: `r.context(code, message).orReturn()`
 ```
 
 ## NL2024
@@ -6347,7 +6347,7 @@ export const main = (): i32 => {
 The message of an error contains:
 
 ```log
-…` can only be the receiver of a `spawn` statement: passed, stored, returned or copied, it could be given a task after its block has joined it
+…` can only be the receiver of a `spawn` statement or of its `join()`: passed, stored, returned or copied, it could be given a task after its block has joined it
 ```
 
 [`nl2389_thread_scope_escapes.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2389_thread_scope_escapes.ts):
@@ -6376,7 +6376,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-A `ThreadScope` can only be the receiver of a `spawn` statement: passed, stored, returned or copied, it could be given a task after its block has joined it
+A `ThreadScope` can only be the receiver of a `spawn` statement or of its `join()`: passed, stored, returned or copied, it could be given a task after its block has joined it
 ```
 
 ## NL2390
@@ -16099,6 +16099,38 @@ The message of an error contains:
 ```
 
 ## NL2851
+
+The message of an error contains:
+
+```log
+` as the new error's `cause`, or write `
+```
+
+## NL2852
+
+The message of an error contains:
+
+```log
+` is a `scopeWithStack` scope, and nothing joins it: its join can fail to start a thread, and only `
+```
+
+## NL2853
+
+The message of an error contains:
+
+```log
+` unused after it (an expression statement, a `const` or `let` initialiser, or an `if` condition, perhaps with a method of its `Result` called on it): the join is where the scope's tasks start, and a join that might not run, or run twice, would leave tasks only the block's end could start, where a failure has no one to answer
+```
+
+## NL2854
+
+The message of an error contains:
+
+```log
+` is joined only by its `join()`, so an exit before that statement would leave its tasks never run; leave after the join, and test what it answers
+```
+
+## NL2855
 
 The message of an error contains:
 
