@@ -1,0 +1,1 @@
+this `get` key is a string built on every pass of the loop, so each lookup allocates it and then hashes and compares every character: key the table by one number packed from the parts, or nest a `Map` per part

@@ -2,7 +2,7 @@
 
 # NL9xxx\: performance warnings
 
-The 23 codes of band 9. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 28 codes of band 9. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL9001
 
@@ -574,63 +574,175 @@ export const main = (): void => {
 `a` is never `null` or `undefined`, so `??` never runs its default: the build keeps the left operand alone (drop `?? 1`)
 ```
 
-## NL9032
+## NL9022
 
 The message of a warning `--no-warn-performance` turns off contains:
 
 ```log
-…and LLVM keeps a floating-point sum in source order…
+…` once, bind it to a `const` and test that with `!== undefined`, which narrows it to the value
 ```
 
-[`nl9032_float_sum.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl9032_float_sum.ts):
+[`nl9022_has_then_get.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl9022_has_then_get.ts):
 
 ```ts
-// NL9032: a floating-point sum over an array names the `nish:simd` rewrite with the array, the accumulator and the lane count.
-export const total = (xs: f64[]): f64 => {
-  let acc: f64 = 0;
-  for (let i = 0; i < xs.length; i++) {
-    acc += xs[i];
-  }
-  return acc;
-};
-
-export const main = (): number => {
-  console.log(total([1, 2, 3]));
-  return 0;
-};
-```
-
-```log
-this loop adds the elements of `xs` into `acc` one at a time, and LLVM keeps a floating-point sum in source order, so it stays scalar: add 2 lanes at once with `nish:simd` — `v = add(v, loadF64x2(xs, i))` from `splatF64x2(0)` while `i <= xs.length - 2`, then `sum(v)` and the elements left over — which rounds in a different order, so the last bits of the total can differ
-```
-
-## NL9033
-
-The message of a warning `--no-warn-performance` turns off contains:
-
-```log
-…and LLVM does not vectorise a loop with an early exit…
-```
-
-[`nl9033_early_exit_search.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl9033_early_exit_search.ts):
-
-```ts
-// NL9033: a search that leaves at the first match names the `nish:simd` rewrite with the array, the needle and the lane count.
-export const find = (bytes: u8[], c: u8): i32 => {
-  for (let i = 0; i < bytes.length; i++) {
-    if (bytes[i] === c) {
-      return i;
-    }
+// NL9022: `has` and then `get` on the same key hash it and search the table
+// twice, where one `get` tested with `!== undefined` does it once.
+export const lookup = (m: Map<string, i32>, k: string): i32 => {
+  if (m.has(k)) {
+    return m.get(k) ?? 0;
   }
   return -1;
 };
+```
 
-export const main = (): number => {
-  console.log(find([1, 2, 3], 2));
-  return 0;
+```log
+`m.has(k)` and then `m.get(k)` hash the key and search the table twice: call `m.get(k)` once, bind it to a `const` and test that with `!== undefined`, which narrows it to the value
+```
+
+## NL9023
+
+The message of a warning `--no-warn-performance` turns off contains:
+
+```log
+`filter(...).length` builds an array of the matches only to count them: count them with an `i32` in a `for...of` loop, which allocates nothing
+```
+
+[`nl9023_filter_length.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl9023_filter_length.ts):
+
+```ts
+// NL9023: `filter(...).length` builds an array of the matches only to count them.
+export const countBig = (xs: i32[]): i32 => xs.filter((x) => x > 2).length;
+```
+
+```log
+`filter(...).length` builds an array of the matches only to count them: count them with an `i32` in a `for...of` loop, which allocates nothing
+```
+
+## NL9024
+
+The message of a warning `--no-warn-performance` turns off contains:
+
+```log
+…` to walk it once and drop it: do both steps in one `for...of` loop that pushes each result
+```
+
+[`nl9024_map_filter.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl9024_map_filter.ts):
+
+```ts
+// NL9024: `map(...).filter(...)` builds an intermediate array that `filter`
+// walks once and drops.
+export const doubledBig = (xs: i32[]): i32[] => xs.map((x) => x * 2).filter((x) => x > 4);
+```
+
+```log
+`map(...).filter(...)` builds a whole array only for `filter` to walk it once and drop it: do both steps in one `for...of` loop that pushes each result
+```
+
+## NL9025
+
+The message of a warning `--no-warn-performance` turns off contains:
+
+```log
+…` on every pass of this loop and nothing keeps it past the pass, so each pass allocates a table and grows it again from empty: create it once above the loop and call `…
+```
+
+[`nl9025_set_per_pass.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl9025_set_per_pass.ts):
+
+```ts
+// NL9025: a `Set` built on every pass of a loop and dropped at its end
+// allocates and grows a table from empty each time.
+export const distinctPerPass = (xs: i32[]): i32 => {
+  let n = 0;
+  for (const x of xs) {
+    const seen = new Set<i32>();
+    seen.add(x);
+    seen.add(x + 1);
+    n += seen.size;
+  }
+  return n;
 };
 ```
 
 ```log
-this loop compares the elements of `bytes` with `c` one at a time and leaves at the first match, and LLVM does not vectorise a loop with an early exit, so it stays scalar: compare 16 lanes at once with `nish:simd` — `any(eq(loadU8x16(bytes, i), splatU8x16(c)))` while `i <= bytes.length - 16` — and scan one by one only the block that matches and the elements left over
+`seen` is a new `Set` on every pass of this loop and nothing keeps it past the pass, so each pass allocates a table and grows it again from empty: create it once above the loop and call `seen.clear()` at the start of each pass, which keeps the slots it grew
+```
+
+## NL9026
+
+The message of a warning `--no-warn-performance` turns off contains:
+
+```log
+…` on every pass of this loop, and the pass changes neither of them: read `…
+```
+
+[`nl9026_copy_per_pass.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl9026_copy_per_pass.ts):
+
+```ts
+// NL9026: a copy of an array made on every pass of a loop that changes
+// neither the copy nor the original.
+export const firstSums = (xs: i32[]): i32 => {
+  let n = 0;
+  for (let i = 0; i < 3; i++) {
+    const c = xs.slice();
+    n += c[0] + xs.length;
+  }
+  return n;
+};
+```
+
+```log
+`c` copies all of `xs` on every pass of this loop, and the pass changes neither of them: read `xs` where it stands, or copy it once above the loop
+```
+
+## NL9027
+
+The message of a warning `--no-warn-performance` turns off contains:
+
+```log
+…` again on every pass of this loop: sort it once after the loop, or keep it in order as it grows by inserting each element where a binary search puts it
+```
+
+[`nl9027_sort_per_pass.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl9027_sort_per_pass.ts):
+
+```ts
+// NL9027: a sort of the same array on every pass of a loop.
+export const sortedGrowth = (xs: i32[]): i32 => {
+  for (let i = 0; i < 3; i++) {
+    xs.push(10 - i);
+    xs.sort((a, b) => a - b);
+  }
+  return xs[0];
+};
+```
+
+```log
+`xs.sort` sorts all of `xs` again on every pass of this loop: sort it once after the loop, or keep it in order as it grows by inserting each element where a binary search puts it
+```
+
+## NL9028
+
+The message of a warning `--no-warn-performance` turns off contains:
+
+```log
+…` key is a string built on every pass of the loop, so each lookup allocates it and then hashes and compares every character: key the table by one number packed from the parts, or nest a `Map` per part
+```
+
+[`nl9028_built_key.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl9028_built_key.ts):
+
+```ts
+// NL9028: a Map key concatenated on every pass of a loop, allocated and then
+// hashed character by character for each lookup.
+export const pairs = (m: Map<string, i32>, a: string[], b: string[]): i32 => {
+  let n = 0;
+  for (const x of a) {
+    for (const y of b) {
+      n += m.get(x + ":" + y) ?? 0;
+    }
+  }
+  return n;
+};
+```
+
+```log
+this `get` key is a string built on every pass of the loop, so each lookup allocates it and then hashes and compares every character: key the table by one number packed from the parts, or nest a `Map` per part
 ```

@@ -1,0 +1,1 @@
+`xs.sort` sorts all of `xs` again on every pass of this loop: sort it once after the loop, or keep it in order as it grows by inserting each element where a binary search puts it

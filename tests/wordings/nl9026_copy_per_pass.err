@@ -1,0 +1,1 @@
+`c` copies all of `xs` on every pass of this loop, and the pass changes neither of them: read `xs` where it stands, or copy it once above the loop
