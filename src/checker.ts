@@ -3405,7 +3405,6 @@ const walkPerformance = (walk: PerfWalk, node: Node): void => {
     checkWideningConversion(walk, node);
     checkUnfoldedClamp(walk, node);
     checkNotInlinable(walk, node);
-    checkLoopSearch(walk, node);
     checkArrayChain(walk, node);
     checkLoopSort(walk, node);
     checkBuiltKey(walk, node);
@@ -3617,21 +3616,6 @@ const perfCollectionOwner = (
     return null;
   }
   return owner;
-};
-
-/** `xs.indexOf(x)` in a loop: a linear search per pass. */
-const checkLoopSearch = (walk: PerfWalk, call: Node): void => {
-  const local = outerArrayLocal(walk, call, "indexOf");
-  if (local === null) {
-    return;
-  }
-  const name = walk.ctx.program.localText(local);
-  walk.ctx.performance(
-    call,
-    `\`${name}.indexOf\` searches all of \`${name}\` on every pass of this loop, so the loop is quadratic: ` +
-      `keep a \`Set\` of \`${name}\`'s elements, built once above the loop or added to beside each \`push\`, ` +
-      "and ask it `has`, which finds an element without a scan",
-  );
 };
 
 /** `xs.sort(...)` in a loop: the same array sorted again every pass. */
@@ -4033,7 +4017,7 @@ const checkLoopCopy = (walk: PerfWalk, decl: Node): void => {
   const original = ctx.program.localText(source);
   ctx.performance(
     name,
-    `\`${copy}\` copies all of \`${original}\` on every pass of this loop, and the pass only reads the two: ` +
+    `\`${copy}\` copies all of \`${original}\` on every pass of this loop, and the pass changes neither of them: ` +
       `read \`${original}\` where it stands, or copy it once above the loop`,
   );
 };
