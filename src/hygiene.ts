@@ -332,12 +332,12 @@ const walkHygiene = (
  * Whether `--fix` may delete `statement`, rather than offer its deletion for
  * review. Not when the statement reads a local that nothing outside the
  * round's candidate deletions reads, which would trade this finding for
- * NL2712, an error with no fix of its own; and not when it indexes, since the
- * index's bounds check is a panic site the deletion would take out of the
- * program.
+ * NL2712, an error with no fix of its own, nor one this body does not declare
+ * (`readsUndeclared`); and not when it indexes, since the index's bounds check
+ * is a panic site the deletion would take out of the program.
  */
 const deletionApplies = (ctx: CheckContext, scope: HygieneScope, statement: Node): boolean => {
-  if (indexes(statement)) {
+  if (indexes(statement) || readsUndeclared(ctx.program, statement, scope.outside)) {
     return false
   }
   for (const d of scope.outside) {
@@ -395,6 +395,25 @@ const collectDeletions = (
 /** `a === b;` is likelier a typo for `a = b` than a line to delete. */
 const isTypoCompare = (expr: Node): boolean =>
   expr.kind === NodeKind.Binary && (expr.text === "===" || expr.text === "==")
+
+/**
+ * Whether `node` reads a local that `body`'s own declarations do not hold: a
+ * parameter, or a local of the function a closure is written in. The pass over
+ * a closure's body cannot see that local's other reads, and the finding it
+ * holds is the one reported, so such a deletion is offered for review.
+ */
+const readsUndeclared = (program: CheckedProgram, node: Node, declared: Declared[]): boolean => {
+  if (node.kind === NodeKind.Ident) {
+    const local = program.nodeLocals[node.id]
+    return local !== null && declaredIndex(declared, local) < 0
+  }
+  for (const child of node.children) {
+    if (readsUndeclared(program, child, declared)) {
+      return true
+    }
+  }
+  return false
+}
 
 /** Whether `node` holds an index expression anywhere in it. */
 const indexes = (node: Node): boolean => {
