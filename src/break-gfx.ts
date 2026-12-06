@@ -207,7 +207,17 @@ export const gradient = (view: View, top: i32, bottom: i32): void => {
 
 /** Paint the framebuffer outside the unshaken world with `colour`, hiding anything a shake pushed over the edge. */
 export const fillLetterbox = (view: View, colour: i32): void => {
-  rasterRect(rasterFrame(view.pixels), view.width, view.height, 0, 0, view.width, view.top, colour, RASTER_SOLID)
+  rasterRect(
+    rasterFrame(view.pixels),
+    view.width,
+    view.height,
+    0,
+    0,
+    view.width,
+    view.top,
+    colour,
+    RASTER_SOLID
+  )
   rasterRect(
     rasterFrame(view.pixels),
     view.width,
