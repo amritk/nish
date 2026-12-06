@@ -196,12 +196,13 @@ function walkHygiene(ctx: CheckContext, scope: HygieneScope, node: Node, stateme
 function deletionApplies(ctx: CheckContext, scope: HygieneScope, statement: Node): boolean -> @deletionApplies
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via markUse
-  calls: Declared.constructor indexes markUse nish_alloc_struct
+  calls: Declared.constructor indexes markUse nish_alloc_struct readsUndeclared
   pointer ctx: size=464 writesThrough=false captured=false
   pointer scope: size=16 writesThrough=false captured=false
-  pointer statement: size=40 writesThrough=false captured=false passedTo=indexes#0 markUse#1
+  pointer statement: size=40 writesThrough=false captured=false passedTo=indexes#0 readsUndeclared#1 markUse#1
   stackSites=2 stackLocals=0
   callee +0:7 indexes -> @indexes
+  callee +0:29 readsUndeclared -> @readsUndeclared
   local +3:14 d: Declared (const)
   local +5:13 probe: Declared (const)
   callee +5:21 new Declared -> @Declared.constructor
@@ -232,6 +233,17 @@ function isTypoCompare(expr: Node): boolean -> @isTypoCompare
   calls: nish_str_eq
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function readsUndeclared(program: CheckedProgram, node: Node, declared: Declared[]): boolean -> @readsUndeclared
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: declaredIndex nish_panic_index readsUndeclared
+  pointer program: size=936 writesThrough=false captured=false passedTo=readsUndeclared#0
+  pointer node: size=40 writesThrough=false captured=false
+  pointer declared: size=0 writesThrough=false captured=false passedTo=declaredIndex#0 readsUndeclared#2
+  stackSites=0 stackLocals=0
+  local +0:11 local: Local | null (const)
+  callee +1:30 declaredIndex -> @declaredIndex
+  local +3:14 child: Node (const)
+  callee +4:9 readsUndeclared -> @readsUndeclared
 function indexes(node: Node): boolean -> @indexes
   facts: effect=read willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: indexes
