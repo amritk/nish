@@ -52441,6 +52441,155 @@ if (!only || "nish:simd".includes(only) || only.includes("simd")) {
     .filter((f) => /^simd_.*\.ll$/.test(f))
     .filter((f) => /llvm\.(x86|aarch64)\./.test(fs.readFileSync(path.join(casesDir, f), "utf8")))
   check("simd: no simd_*.ll golden calls an llvm.x86. or llvm.aarch64. intrinsic", named.length === 0, named.join(", "))
+
+  // Diagnostics S3: NL9029 and NL9030 name a `nish:simd` rewrite for the two
+  // loop shapes LLVM leaves scalar at -O2: a floating-point sum, which it keeps
+  // in source order, and a search with an early exit. Each warned program has a
+  // rewrite beside it (`<name>_simd`), and the claim the warning makes is pinned
+  // on the IR itself: after `opt -O2`, no warned function holds a vector, each
+  // rewritten one does, and the pair prints the same .out. `simd_hint_quiet`
+  // holds the loops the hints leave alone, two of them because LLVM vectorises
+  // them already, which it is held to here as well.
+  {
+    const hintDir = path.join(buildDir, "simd-hints")
+    fs.mkdirSync(hintDir, { recursive: true })
+    // Any vector type, fixed or scalable, so a warned loop LLVM widened to
+    // `<8 x float>` or `<vscale x 4 x i32>` counts as vectorised too.
+    const VECTOR = /<(vscale x )?\d+ x [a-z0-9]+>/
+    const hinted = (name, extra) => {
+      const r = spawnNish(
+        [
+          path.join(casesDir, `${name}.ts`),
+          "-o",
+          path.join(hintDir, `${name}.ll`),
+          "--json",
+          ...extra,
+        ],
+        {
+          cwd: root,
+          encoding: "utf8",
+        },
+      )
+      const found = diagnosticsOf(r.stdout).filter(
+        (d) => d.severity === "performance",
+      )
+      return {
+        r,
+        found,
+        line: found.map((d) => `${d.code}@${d.line}`).join(" "),
+      }
+    }
+    const optimised = (name) => {
+      const o = spawnSync(
+        "opt",
+        [
+          "-O2",
+          "-S",
+          "-mtriple=x86_64-unknown-linux-gnu",
+          path.join(hintDir, `${name}.ll`),
+        ],
+        {
+          encoding: "utf8",
+        },
+      )
+      return (fn) => {
+        const body =
+          o.status === 0
+            ? (o.stdout.match(
+                new RegExp(`define[^\\n]*@${fn}\\b[\\s\\S]*?\\n}`),
+              )?.[0] ?? "")
+            : ""
+        return {
+          body,
+          vector: body !== "" && VECTOR.test(body),
+          error: o.status === 0 ? "" : String(o.stderr),
+        }
+      }
+    }
+    const PAIRS = [
+      {
+        warned: "simd_hint_sum",
+        want: "NL9029@8 NL9029@16",
+        scalar: ["total", "totalF32"],
+      },
+      {
+        warned: "simd_hint_find",
+        want: "NL9030@6 NL9030@15 NL9030@25",
+        // `hasByte` is warned for its own loop; its rewrite calls `find`, so
+        // it holds a vector once opt -O2 inlines `find` into it.
+        scalar: ["find", "findI32", "hasByte"],
+      },
+    ]
+    for (const { warned, want, scalar } of PAIRS) {
+      const rewrite = `${warned}_simd`
+      const w = hinted(warned, [])
+      const s = hinted(rewrite, [])
+      check(
+        `${warned}: each loop gets its nish:simd hint (${want}), and ${rewrite} gets none`,
+        w.r.status === 0 &&
+          w.line === want &&
+          s.r.status === 0 &&
+          s.line === "",
+        `${shown(w.r)}\nfound ${w.line}\n${rewrite}: ${s.line}`,
+      )
+      if (has("opt") && w.r.status === 0 && s.r.status === 0) {
+        const wo = optimised(warned)
+        const so = optimised(rewrite)
+        const kept = scalar.map((fn) => ({ fn, w: wo(fn), s: so(fn) }))
+        check(
+          `${warned}: after opt -O2 no warned loop holds a vector, and each of ${rewrite}'s rewrites does`,
+          kept.every((k) => k.w.body !== "" && !k.w.vector && k.s.vector),
+          kept
+            .map(
+              (k) =>
+                `${k.fn}: warned ${k.w.body === "" ? "missing" : k.w.vector ? "vector" : "scalar"}, rewrite ${k.s.vector ? "vector" : "scalar"}${k.w.error}${k.s.error}`,
+            )
+            .join("\n"),
+        )
+      } else {
+        skip(`${warned}: the -O2 IR of the warned loops and ${rewrite} (needs opt and both compiles)`)
+      }
+      const outs = [warned, rewrite].map((n) =>
+        fs.readFileSync(path.join(casesDir, `${n}.out`), "utf8"),
+      )
+      check(
+        `${warned}: the warned loops and ${rewrite}'s rewrites print the same .out`,
+        outs[0] === outs[1] && outs[0] !== "",
+        outs.join("---\n"),
+      )
+    }
+    const quiet = hinted("simd_hint_quiet", [])
+    check(
+      "simd_hint_quiet: an integer sum, a scale, a scalar tail and a for...of sum get no hint",
+      quiet.r.status === 0 && quiet.line === "",
+      `${shown(quiet.r)}\nfound ${quiet.line}`,
+    )
+    if (has("opt") && quiet.r.status === 0) {
+      const qo = optimised("simd_hint_quiet")
+      const vectorised = ["isum", "scale"].map((fn) => ({ fn, ...qo(fn) }))
+      check(
+        "simd_hint_quiet: LLVM vectorises the integer sum and the scale itself at -O2, which is why they get no hint",
+        vectorised.every((v) => v.vector),
+        vectorised
+          .map(
+            (v) =>
+              `${v.fn}: ${v.vector ? "vector" : "scalar"}${v.error}\n${v.body}`,
+          )
+          .join("\n"),
+      )
+    } else {
+      skip("simd_hint_quiet: the -O2 IR of the integer sum and the scale (needs opt and the compile)")
+    }
+    const wasm = ["simd_hint_sum", "simd_hint_find"].map((name) => ({
+      name,
+      ...hinted(name, ["--target", "wasm32"]),
+    }))
+    check(
+      "simd hints: wasm32, built without simd128, gets neither NL9029 nor NL9030",
+      wasm.every((x) => x.r.status === 0 && x.line === ""),
+      wasm.map((x) => `${x.name}: ${shown(x.r)}\nfound ${x.line}`).join("\n"),
+    )
+  }
 }
 
 // RT-4 under Node (#405): `runtime/shim.mjs` opens what `writeFileSync`,

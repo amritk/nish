@@ -1,0 +1,1 @@
+this loop compares the elements of `bytes` with `c` one at a time and leaves at the first match, and LLVM does not vectorise a loop with an early exit, so it stays scalar: compare 16 lanes at once with `nish:simd` — `any(eq(loadU8x16(bytes, i), splatU8x16(c)))` while `i <= bytes.length - 16` — and scan one by one only the block that matches and the elements left over
