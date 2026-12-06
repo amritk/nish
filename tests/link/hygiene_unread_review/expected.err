@@ -1,0 +1,2 @@
+main.ts:12:7: error: `count` is assigned but its value is never read: use it, delete it, or rename it `_count` if it is unused on purpose
+main.ts:14:14: error: `y` is declared but never read: use it, delete it, or rename it `{ y: _y }` if it is unused on purpose

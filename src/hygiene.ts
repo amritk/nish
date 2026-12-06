@@ -20,7 +20,7 @@
 // walked once per instantiation, and each finding is held once per node.
 
 import { CheckContext } from "./context"
-import { Diagnostic } from "./diagnostics"
+import { Diagnostic, Edit } from "./diagnostics"
 import { bindsHiddenReceiver, FLAG_USING, isPatternName, Node, NodeKind } from "./nodes"
 import { CheckedProgram } from "./program"
 import { Local, sourceLocal } from "./symbols"
@@ -47,22 +47,27 @@ export const checkHygiene = (ctx: CheckContext, body: Node): void => {
   collectDeclared(ctx.program, body, false, declared)
   markUse(ctx.program, body, declared, true)
   for (const d of declared) {
-    reportUnread(ctx, d)
+    reportUnread(ctx, body, d)
   }
-  walkHygiene(ctx, body)
+  walkHygiene(ctx, body, null, false)
 }
 
 /**
  * Hold `message` against `node` for the compilation to report once every other
- * rule has passed, and only once however many instantiations reach it.
+ * rule has passed, and only once however many instantiations reach it. `fix`
+ * is what `--fix` applies for it, and `review` what `--json` offers for a
+ * reader to apply by choice; either may be empty.
  */
-const holdFinding = (ctx: CheckContext, node: Node, message: string): void => {
+const holdFinding = (ctx: CheckContext, node: Node, message: string, fix: Edit[], review: Edit[]): void => {
   const key = `hygiene ${node.id}`
   if (ctx.reportedOnce.has(key)) {
     return
   }
   ctx.reportedOnce.add(key)
-  ctx.hygiene.push(new Diagnostic(ctx.source, node.start, node.end, "error", message))
+  const finding = new Diagnostic(ctx.source, node.start, node.end, "error", message)
+  finding.edits = fix
+  finding.review = review
+  ctx.hygiene.push(finding)
 }
 
 // ---- A local is read at least once -----------------------------------------
@@ -184,7 +189,7 @@ const markUse = (program: CheckedProgram, node: Node, declared: Declared[], valu
   }
 }
 
-const reportUnread = (ctx: CheckContext, d: Declared): void => {
+const reportUnread = (ctx: CheckContext, body: Node, d: Declared): void => {
   const name = d.local.name
   // An unread `Result` has its own rule and its own advice (NL2032).
   if (d.read || name.startsWith("_") || ctx.table.isResult(d.local.type)) {
@@ -196,43 +201,88 @@ const reportUnread = (ctx: CheckContext, d: Declared): void => {
   const shorthand =
     isPatternName(d.node) && read.kind === NodeKind.Member && read.start === d.node.children[0].start
   const renamed = shorthand ? `{ ${name}: _${name} }` : `_${name}`
+  // The rename is offered for review, never applied: an unread local is as
+  // often a bug as a leftover, and `_name` would silence the rule on either.
+  const declaration = d.node.children[0]
+  const rename: Edit[] = [
+    ctx.edit(declaration.start, declaration.end, shorthand ? `${name}: _${name}` : `_${name}`),
+  ]
+  renameMentions(ctx.program, body, d.local, declaration.start, `_${name}`, rename)
   holdFinding(
     ctx,
-    d.node.children[0],
-    `\`${name}\` ${what}: use it, delete it, or rename it \`${renamed}\` if it is unused on purpose`
+    declaration,
+    `\`${name}\` ${what}: use it, delete it, or rename it \`${renamed}\` if it is unused on purpose`,
+    [],
+    rename
   )
+}
+
+/**
+ * An edit to `name` for each name in `node` bound to `local` (its stores, and
+ * a lone mention on its own line), but the one written at `declared`, which
+ * the caller renames itself.
+ */
+const renameMentions = (
+  program: CheckedProgram,
+  node: Node,
+  local: Local,
+  declared: i32,
+  name: string,
+  out: Edit[]
+): void => {
+  if (node.kind === NodeKind.Ident) {
+    const bound = sourceLocal(program.nodeLocals[node.id])
+    if (node.start !== declared && bound !== null && bound === local) {
+      out.push(new Edit(node.start, node.end, name))
+    }
+    return
+  }
+  for (const child of node.children) {
+    renameMentions(program, child, local, declared, name, out)
+  }
 }
 
 // ---- Expressions that cannot be what was meant -----------------------------
 
-const walkHygiene = (ctx: CheckContext, node: Node): void => {
+/**
+ * `statement` is the expression statement `node` is, or is the whole value of,
+ * and `deletable` says whether that statement sits directly in a block, where
+ * deleting it leaves the block meaning what it meant: deleting the statement of
+ * `if (c) x = x` would make the `if` govern the next line.
+ */
+const walkHygiene = (ctx: CheckContext, node: Node, statement: Node | null, deletable: boolean): void => {
   if (node.kind === NodeKind.ExprStmt) {
     // A lone name is left to the rule above, which does not count it as a
     // read: it changes nothing, and it is how a program states a variable
     // named `try` or `var` on a line of its own (`tests/parser/names.ts`).
     const expr = hygieneUnwrap(node.children[0])
     if (expr.kind !== NodeKind.Ident && isPure(expr)) {
-      const hint =
-        expr.kind === NodeKind.Binary && (expr.text === "===" || expr.text === "==")
-          ? " (to assign, write `=`)"
-          : ""
+      // `a === b;` is likelier a typo for `a = b` than a line to delete, so
+      // its deletion is offered for review rather than applied by `--fix`.
+      const typo = expr.kind === NodeKind.Binary && (expr.text === "===" || expr.text === "==")
+      const deletion: Edit[] = deletable ? [ctx.deleteStatement(node)] : []
       holdFinding(
         ctx,
         node.children[0],
-        `This statement has no effect: its value is computed and thrown away${hint}; delete it, or use the value`
+        `This statement has no effect: its value is computed and thrown away${typo ? " (to assign, write `=`)" : ""}; delete it, or use the value`,
+        typo ? [] : deletion,
+        typo ? deletion : []
       )
       return
     }
+    walkHygiene(ctx, expr, node, deletable)
+    return
   }
   if (node.kind === NodeKind.If) {
     checkRepeatedCondition(ctx, node)
   }
   if (node.kind === NodeKind.Binary) {
-    checkSameOperands(ctx, node)
+    checkSameOperands(ctx, node, statement, deletable)
     checkUnsignedZero(ctx, node)
   }
+  const block = node.kind === NodeKind.Block
   for (const child of node.children) {
-    walkHygiene(ctx, child)
+    walkHygiene(ctx, child, child.kind === NodeKind.ExprStmt ? child : null, block)
   }
 }
 
@@ -353,16 +403,33 @@ const isFloating = (ctx: CheckContext, node: Node): boolean => {
  * and `>` have an answer that does depend on `a` — `x !== x` is the test for
  * NaN, `x - x` the test for a finite value — so only those two are refused there.
  */
-const checkSameOperands = (ctx: CheckContext, node: Node): void => {
+const checkSameOperands = (
+  ctx: CheckContext,
+  node: Node,
+  statement: Node | null,
+  deletable: boolean
+): void => {
   const op = node.text
   const left = node.children[0]
   const right = node.children[1]
   if (op === "=") {
     if (sameValue(ctx.program, left, right)) {
+      // The fix deletes a statement that is only the assignment, and turns
+      // one inside a larger expression into the value it gives. A statement
+      // that cannot be deleted (`if (c) x = x`) gets no fix: its value alone
+      // would be a statement with no effect.
+      const fix: Edit[] =
+        statement === null
+          ? [ctx.edit(node.start, node.end, ctx.textOf(right))]
+          : deletable
+            ? [ctx.deleteStatement(statement)]
+            : []
       holdFinding(
         ctx,
         node,
-        `\`${ctx.textOf(node)}\` assigns \`${ctx.textOf(left)}\` to itself, which does nothing`
+        `\`${ctx.textOf(node)}\` assigns \`${ctx.textOf(left)}\` to itself, which does nothing`,
+        fix,
+        []
       )
     }
     return
@@ -391,7 +458,9 @@ const checkSameOperands = (ctx: CheckContext, node: Node): void => {
   holdFinding(
     ctx,
     node,
-    `Both operands of \`${op}\` are \`${ctx.textOf(left)}\`, so \`${ctx.textOf(node)}\` does not depend on its value; one of them is probably meant to be something else (to mean it, copy the value to a second \`const\` first)`
+    `Both operands of \`${op}\` are \`${ctx.textOf(left)}\`, so \`${ctx.textOf(node)}\` does not depend on its value; one of them is probably meant to be something else (to mean it, copy the value to a second \`const\` first)`,
+    [],
+    []
   )
 }
 
@@ -417,7 +486,9 @@ const checkRepeatedCondition = (ctx: CheckContext, node: Node): void => {
   holdFinding(
     ctx,
     repeated,
-    `\`${ctx.textOf(repeated)}\` is already tested by an earlier branch of this \`if\`, so this branch never runs; test something else, or merge the two branches`
+    `\`${ctx.textOf(repeated)}\` is already tested by an earlier branch of this \`if\`, so this branch never runs; test something else, or merge the two branches`,
+    [],
+    []
   )
 }
 
@@ -450,6 +521,8 @@ const checkUnsignedZero = (ctx: CheckContext, node: Node): void => {
   holdFinding(
     ctx,
     node,
-    `\`${ctx.textOf(value)}\` is ${type}, which is never below 0, so \`${ctx.textOf(node)}\` is always ${answer}; compare a signed value, or against a bound other than 0`
+    `\`${ctx.textOf(value)}\` is ${type}, which is never below 0, so \`${ctx.textOf(node)}\` is always ${answer}; compare a signed value, or against a bound other than 0`,
+    [],
+    []
   )
 }

@@ -1,1 +1,1 @@
-{"file":"tests/link/contract_violation_generic/main.ts","line":13,"column":3,"endLine":13,"endColumn":11,"severity":"error","code":"NL2828","message":"this call breaks `take`'s contract: `count > 9` holds for `count = 12`"}
+{"file":"tests/link/contract_violation_generic/main.ts","line":13,"column":3,"endLine":13,"endColumn":11,"severity":"error","code":"NL2828","doc":"docs/reference/diagnostics/nl2xxx.md#nl2828","message":"this call breaks `take`'s contract: `count > 9` holds for `count = 12`"}

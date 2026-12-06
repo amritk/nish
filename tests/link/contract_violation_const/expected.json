@@ -1,1 +1,1 @@
-{"file":"tests/link/contract_violation_const/main.ts","line":14,"column":33,"endLine":14,"endColumn":44,"severity":"error","code":"NL2828","message":"this call breaks `deflate`'s contract: `level > 9` holds for `level = 12`"}
+{"file":"tests/link/contract_violation_const/main.ts","line":14,"column":33,"endLine":14,"endColumn":44,"severity":"error","code":"NL2828","doc":"docs/reference/diagnostics/nl2xxx.md#nl2828","message":"this call breaks `deflate`'s contract: `level > 9` holds for `level = 12`"}
