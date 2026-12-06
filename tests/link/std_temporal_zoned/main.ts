@@ -105,6 +105,9 @@ const answer = (op: string, a: string, b: string, c: string): string => {
   if (op === "zdt.toInstant") {
     return zonedDateTimeFrom(a).toInstant().toString()
   }
+  if (op === "zdt.epochNanoseconds") {
+    return `${zonedDateTimeFrom(a).epochNanosecondsI64()}`
+  }
   if (op === "zdt.toPlainDateTime") {
     return zonedDateTimeFrom(a).toPlainDateTime().toString()
   }

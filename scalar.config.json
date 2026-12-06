@@ -1126,6 +1126,36 @@
                           ]
                         }
                       },
+                      "/temporal-tzdata": {
+                        "type": "page",
+                        "title": "temporal-tzdata",
+                        "filepath": "docs/reference/temporal-tzdata.md",
+                        "head": {
+                          "title": "temporal-tzdata · Nish",
+                          "meta": [{ "property": "og:title", "content": "temporal-tzdata" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/temporal-tzdata"
+                            }
+                          ]
+                        }
+                      },
+                      "/temporal-tzdata-embedded": {
+                        "type": "page",
+                        "title": "temporal-tzdata-embedded",
+                        "filepath": "docs/reference/temporal-tzdata-embedded.md",
+                        "head": {
+                          "title": "temporal-tzdata-embedded · Nish",
+                          "meta": [{ "property": "og:title", "content": "temporal-tzdata-embedded" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/temporal-tzdata-embedded"
+                            }
+                          ]
+                        }
+                      },
                       "/temporal-tzif": {
                         "type": "page",
                         "title": "temporal-tzif",
