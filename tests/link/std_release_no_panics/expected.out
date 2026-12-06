@@ -1,0 +1,14 @@
+tag: 1.2.3
+tag short: null
+tag other: null
+base https: true
+base loopback: true
+base loopback bare: true
+base short: false
+base plain: false
+parse: 1700 [1.2.3]
+parse none: 5 []
+parse short: null
+parse wrong: null
+read missing: null
+write missing parent: false
