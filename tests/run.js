@@ -34133,7 +34133,7 @@ if (dealtHere("releaseChecks")) {
   // with a guard the checker reads. A snippet still opts out with
   // `--allow-panics` for one of four reasons, which the line above its marker
   // names in `; `-separated clauses: it calls `std/` code that keeps a panic
-  // site (`calls \`std/sqlite.ts\` code that keeps panic sites no proof
+  // site (`calls \`std/threads.ts\` code that keeps panic sites no proof
   // removes yet`), it shows a panic on purpose (a clause starting `shows `),
   // the checker reads no guard a reader would write there (a clause ending
   // ` yet`), or the language has no guard for the site (a clause ending
@@ -34621,7 +34621,7 @@ if (dealtHere("releaseChecks")) {
         "indexes module storage, which no guard the checker reads proves in range yet",
         "calls `writeFileSync`, which exits on failure and which nothing proves away",
         "does integer arithmetic nothing bounds",
-        "calls `std/sqlite.ts` code that keeps panic sites no proof removes yet",
+        "calls `std/threads.ts` code that keeps panic sites no proof removes yet",
         "does integer arithmetic nothing bounds; calls `std/threads.ts` code that keeps panic sites no proof removes yet",
       ].map(excusesOwnPanic)
       check(
