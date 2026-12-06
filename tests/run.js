@@ -7534,7 +7534,11 @@ if (dealtHere("performance")) {
     "perf_padding_suffix_quiet",
     // #2857: a search over a Set, one `get` tested with `!== undefined`, a
     // counting loop, a Set cleared per pass or kept past it, a copy the pass
-    // mutates, a sort after the loop and a packed numeric key.
+    // mutates, a sort after the loop, a sort of an array the loop assigns, a
+    // `has` and `get` with a write of the key's receiver, a call to another function, a
+    // `set` or a `get` first between them, a filtered array kept in a local,
+    // partial and pass-local copies, a key the same every pass and a packed
+    // numeric key.
     "perf_collections_quiet",
   ]) {
     const quiet = compile(name, `${name}.ll`, caseArgs(name))

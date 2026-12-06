@@ -147,7 +147,7 @@ import {
   StructRegistry,
   StructTemplateInfo,
 } from "./program"
-import { BoundsWalk, Offset, analyzeBounds, offsetIndex } from "./bounds"
+import { BoundsWalk, Offset, analyzeBounds, isBuiltinConversion, offsetIndex } from "./bounds"
 import { isAssignmentOperator, isOptionalChain, unwrapParens } from "./emit-util"
 import { checkResultLocalsHandled } from "./result"
 import { isResultConstructorCall } from "./emit-result"
@@ -3193,10 +3193,13 @@ const perfArgumentsOf = (call: Node): Node[] => {
 }
 
 /** Whether `call` is `xs.name(...)` on an array. */
-const isArrayMethodCall = (ctx: CheckContext, call: Node, name: string): boolean =>
-  call.kind === NodeKind.Call &&
-  perfMethodOf(call) === name &&
-  ctx.table.isArray(ctx.program.nodeTypes[perfReceiverOf(call).id])
+const isArrayMethodCall = (ctx: CheckContext, call: Node, name: string): boolean => {
+  if (call.kind !== NodeKind.Call || perfMethodOf(call) !== name) {
+    return false
+  }
+  const type = ctx.program.nodeTypes[perfReceiverOf(call).id]
+  return type >= 0 && ctx.table.isArray(type)
+}
 
 /**
  * The local `call`'s array receiver names when `call` is `xs.name(...)` inside
@@ -3234,10 +3237,14 @@ const perfCollectionOwner = (ctx: CheckContext, call: Node): StructInfo | null =
   return owner
 }
 
-/** `xs.sort(...)` in a loop: the same array sorted again every pass. */
+/**
+ * `xs.sort(...)` in a loop: the same array sorted again every pass. A loop
+ * that assigns `xs` (`row = parse(line); row.sort()`) sorts a new array each
+ * pass, which is not this pattern.
+ */
 const checkLoopSort = (walk: PerfWalk, call: Node): void => {
   const local = outerArrayLocal(walk, call, "sort")
-  if (local === null) {
+  if (local === null || assignedIn(walk.ctx, walk.loops[walk.loops.length - 1], local)) {
     return
   }
   const name = walk.ctx.program.localText(local)
@@ -3281,7 +3288,12 @@ const checkCountByFilter = (walk: PerfWalk, member: Node): void => {
   )
 }
 
-/** `m.get(a + "," + b)` in a loop: a key string allocated, hashed and compared per lookup. */
+/**
+ * `m.get(a + "," + b)` in a loop: a key string allocated, hashed and compared
+ * per lookup. A key built only from literals and locals the loop neither
+ * declares nor assigns is the same string every pass, and hoisting it is the
+ * rewrite, not a packed key, so it is not reported.
+ */
 const checkBuiltKey = (walk: PerfWalk, call: Node): void => {
   if (walk.loops.length === 0) {
     return
@@ -3295,7 +3307,7 @@ const checkBuiltKey = (walk: PerfWalk, call: Node): void => {
     return
   }
   const key = unwrapPerfParens(call.children[1].children[0])
-  if (!isBuiltString(ctx, key)) {
+  if (!isBuiltString(ctx, key) || loopInvariantKey(walk, key)) {
     return
   }
   ctx.performance(
@@ -3304,6 +3316,56 @@ const checkBuiltKey = (walk: PerfWalk, call: Node): void => {
       "hashes and compares every character: key the table by one number packed from the parts, " +
       "or nest a `Map` per part"
   )
+}
+
+/**
+ * Whether `expr` is the same value on every pass of the innermost loop: only
+ * literals, `+` and template holes over locals declared outside the loop that
+ * the loop never assigns. A call, a field or an element read may change.
+ */
+const loopInvariantKey = (walk: PerfWalk, expr: Node): boolean => {
+  const e = unwrapPerfParens(expr)
+  if (e.kind === NodeKind.String || e.kind === NodeKind.Number || e.kind === NodeKind.TemplateText) {
+    return true
+  }
+  if (e.kind === NodeKind.Ident) {
+    const local = sourceLocal(walk.ctx.program.nodeLocals[e.id])
+    return (
+      local !== null &&
+      walk.depthOf(local) < walk.loops.length &&
+      !assignedIn(walk.ctx, walk.loops[walk.loops.length - 1], local)
+    )
+  }
+  if ((e.kind === NodeKind.Binary && e.text === "+") || e.kind === NodeKind.Template) {
+    for (const child of e.children) {
+      if (!loopInvariantKey(walk, child)) {
+        return false
+      }
+    }
+    return true
+  }
+  return false
+}
+
+/** Whether anything inside `root` assigns `local`, or steps it with `++` or `--`. */
+const assignedIn = (ctx: CheckContext, root: Node, local: Local): boolean => {
+  const written =
+    (root.kind === NodeKind.Binary && isAssignmentOperator(root.text)) ||
+    (root.kind === NodeKind.Unary && (root.text === "++" || root.text === "--"))
+  if (written) {
+    const target = unwrapPerfParens(root.children[0])
+    const bound: Local | null =
+      target.kind === NodeKind.Ident ? sourceLocal(ctx.program.nodeLocals[target.id]) : null
+    if (bound !== null && bound === local) {
+      return true
+    }
+  }
+  for (const child of root.children) {
+    if (assignedIn(ctx, child, local)) {
+      return true
+    }
+  }
+  return false
 }
 
 /** A string `+` or a template literal with a hole: an expression that builds a new string. */
@@ -3343,7 +3405,11 @@ const checkHasThenGet = (walk: PerfWalk, stmt: Node): void => {
   } else {
     collectConjuncts(condition, guards)
   }
-  for (const has of guards) {
+  // One list for every guard: a guard that finds nothing leaves it empty, and
+  // the first that finds a `get` reports and returns.
+  const found: Node[] = []
+  for (let i = 0; i < guards.length; i++) {
+    const has = guards[i]
     if (has.kind !== NodeKind.Call || perfMethodOf(has) !== "has") {
       continue
     }
@@ -3353,20 +3419,23 @@ const checkHasThenGet = (walk: PerfWalk, stmt: Node): void => {
     }
     const table = perfReceiverOf(has)
     const key = unwrapPerfParens(has.children[1].children[0])
-    const tableText = perfPlaceText(ctx, table)
-    const keyText = perfPlaceText(ctx, key)
-    if (tableText.length === 0 || keyText.length === 0) {
+    if (!isPerfPlace(ctx, table) || !isPerfPlace(ctx, key)) {
       continue
     }
-    const found: Node[] = []
-    if (branch === stmt.children[1] && scanForGet(ctx, condition, table, key, found)) {
-      scanForGet(ctx, branch, table, key, found)
-    } else if (branch !== stmt.children[1]) {
+    // Only what runs after the `has` can repeat its lookup: the operands to
+    // its right, then the branch.
+    let open = true
+    for (let j = i + 1; j < guards.length && open; j++) {
+      open = scanForGet(ctx, guards[j], table, key, found)
+    }
+    if (open) {
       scanForGet(ctx, branch, table, key, found)
     }
     if (found.length === 0) {
       continue
     }
+    const tableText = perfPlaceText(ctx, table)
+    const keyText = perfPlaceText(ctx, key)
     const get = `${tableText}.get(${keyText})`
     ctx.performance(
       found[0],
@@ -3392,31 +3461,34 @@ const collectConjuncts = (expr: Node, out: Node[]): void => {
 /**
  * Walk `node` in evaluation order for a `get` of `key` on `table` and push the
  * first one to `found`. Answers false once the search is over: a `get` was
- * found, or the table or the key may have changed — a call of any other
- * method on the table (a `set` among them, so a `get` inside the `set` it
- * fuses with is never reached), a call that is handed the table, or a write
- * of either place. An arrow is a function of its own and is not looked into.
+ * found, or the table or the key may have changed. Any call but a `has` or
+ * `get` on a `Map` or `Set`, or a numeric conversion, may change either (a
+ * `set` on the table, so a `get` inside the `set` it fuses with is never
+ * reached; `this.touch(k)`; `bump(m, k)`, handed the table), and so may a
+ * `new`, or a write of either place or of a place either is read through
+ * (`node = node.next` for the key `node.key`). An arrow is a function of its
+ * own and is not looked into.
  */
 const scanForGet = (ctx: CheckContext, node: Node, table: Node, key: Node, found: Node[]): boolean => {
   if (node.kind === NodeKind.Arrow) {
     return true
   }
+  if (node.kind === NodeKind.New) {
+    return false
+  }
   if (node.kind === NodeKind.Call) {
-    const method = perfMethodOf(node)
-    if (method !== "" && samePerfPlace(ctx, perfReceiverOf(node), table)) {
-      const args = node.children[1].children
-      if (method === "get" && args.length > 0 && samePerfPlace(ctx, unwrapPerfParens(args[0]), key)) {
-        found.push(node)
-        return false
-      }
-      if (method !== "has" && method !== "get") {
-        return false
-      }
+    const args = node.children[1].children
+    if (
+      perfMethodOf(node) === "get" &&
+      args.length > 0 &&
+      samePerfPlace(ctx, perfReceiverOf(node), table) &&
+      samePerfPlace(ctx, unwrapPerfParens(args[0]), key)
+    ) {
+      found.push(node)
+      return false
     }
-    for (const arg of node.children[1].children) {
-      if (samePerfPlace(ctx, unwrapPerfParens(arg), table)) {
-        return false
-      }
+    if (!changesNothing(ctx, node)) {
+      return false
     }
   }
   const written =
@@ -3424,7 +3496,7 @@ const scanForGet = (ctx: CheckContext, node: Node, table: Node, key: Node, found
     (node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--"))
   if (written) {
     const target = unwrapPerfParens(node.children[0])
-    if (samePerfPlace(ctx, target, table) || samePerfPlace(ctx, target, key)) {
+    if (writesThrough(ctx, target, table) || writesThrough(ctx, target, key)) {
       return false
     }
   }
@@ -3434,6 +3506,54 @@ const scanForGet = (ctx: CheckContext, node: Node, table: Node, key: Node, found
     }
   }
   return true
+}
+
+/** A call that writes nothing: a `has` or `get` on a `Map` or `Set`, or a numeric conversion builtin. */
+const changesNothing = (ctx: CheckContext, call: Node): boolean => {
+  const method = perfMethodOf(call)
+  if ((method === "has" || method === "get") && perfCollectionOwner(ctx, call) !== null) {
+    return true
+  }
+  const program = ctx.program
+  return (
+    isBuiltinConversion(program, call, "toI32") ||
+    isBuiltinConversion(program, call, "toI64") ||
+    isBuiltinConversion(program, call, "toU32") ||
+    isBuiltinConversion(program, call, "toU64") ||
+    isBuiltinConversion(program, call, "toF64")
+  )
+}
+
+/**
+ * Whether writing `target` changes `place`: it is `place` itself, or a
+ * receiver `place` is read through (`node` and `node.next` for `node.next.key`).
+ */
+const writesThrough = (ctx: CheckContext, target: Node, place: Node): boolean => {
+  let p = place
+  while (p.kind === NodeKind.Member) {
+    if (samePerfPlace(ctx, target, p)) {
+      return true
+    }
+    p = unwrapPerfParens(p.children[0])
+  }
+  return samePerfPlace(ctx, target, p)
+}
+
+/** Whether `perfPlaceText` spells `node`, asked without building the spelling. */
+const isPerfPlace = (ctx: CheckContext, node: Node): boolean => {
+  if (node.kind === NodeKind.Ident) {
+    return ctx.program.nodeLocals[node.id] !== null
+  }
+  if (node.kind === NodeKind.Member) {
+    const receiver = unwrapPerfParens(node.children[0])
+    return (
+      receiver.kind !== NodeKind.String &&
+      receiver.kind !== NodeKind.Number &&
+      !isOptionalChain(node) &&
+      isPerfPlace(ctx, receiver)
+    )
+  }
+  return node.kind === NodeKind.This || node.kind === NodeKind.String || node.kind === NodeKind.Number
 }
 
 /**
@@ -3485,7 +3605,11 @@ const samePerfPlace = (ctx: CheckContext, a: Node, b: Node): boolean => {
   return (a.kind === NodeKind.String || a.kind === NodeKind.Number) && a.text === b.text
 }
 
-/** A `Map` or `Set` built per pass and dropped at its end. */
+/**
+ * A `Map` or `Set` built per pass and dropped at its end. The rewrite's
+ * `clear()` zeroes the bucket array in place and keeps its size
+ * (`std/collections.ts`), so the next pass does not grow it again.
+ */
 const checkLoopCollection = (walk: PerfWalk, decl: Node): void => {
   const ctx = walk.ctx
   if (walk.loops.length === 0 || ctx.program.isCollections()) {
@@ -3586,7 +3710,10 @@ const checkLoopCopy = (walk: PerfWalk, decl: Node): void => {
  * Every reference to the array `local` inside `root` only reads it: an element
  * read, a `.length`, or a `for...of` source. An element write, a method call,
  * an argument, a store or a reassignment may change it or keep it. `skip` is
- * a node not to look into (the copy's own name, or the copying call).
+ * a node not to look into (the copy's own name, or the copying call). Only
+ * `local`'s own name is followed: a write through another local that holds the
+ * same array, set above the loop (`ys = xs` there, `ys.push(1)` in it), is
+ * not seen here.
  */
 const readOnlyIn = (ctx: CheckContext, root: Node, local: Local, skip: Node): boolean => {
   if (root === skip) {

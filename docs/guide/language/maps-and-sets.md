@@ -161,10 +161,10 @@ the compiler warns on each:
 - **A `Map` or `Set` made inside the loop and dropped at the end of the pass**
   (NL9025) allocates a table and grows it again from empty each time. Create
   it once above the loop and call `clear()` at the start of each pass, which
-  keeps the slots it grew.
-- **A key concatenated for each lookup**, such as `m.get(a + ":" + b)`
-  (NL9028), allocates the string and then hashes and compares every
-  character of it. Key the table by one number packed from the parts, as in
+  empties the table in place and keeps the room it grew.
+- **A key concatenated for each lookup**, such as `m.get(a + ":" + b)` where
+  a part changes from pass to pass (NL9028), allocates the string and then
+  hashes and compares every character of it. Key the table by one number packed from the parts, as in
   [Two numbers as one key](#two-numbers-as-one-key), or nest a `Map` per part.
 
 These are warnings, not refusals, and `--no-warn-performance` silences them.

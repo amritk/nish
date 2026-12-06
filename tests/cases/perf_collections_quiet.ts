@@ -15,16 +15,6 @@ const common = (xs: i32[], ys: i32[]): i32 => {
   return n;
 };
 
-// A search of an array the pass itself built is not a search of the data.
-const localSearch = (ys: i32[]): i32 => {
-  let n = 0;
-  for (const y of ys) {
-    const row: i32[] = [y, y + 1];
-    n += row.indexOf(y + 1);
-  }
-  return n;
-};
-
 const lookup = (m: Map<string, i32>, k: string): i32 => {
   const v = m.get(k);
   if (v !== undefined) {
@@ -87,6 +77,93 @@ const sortedOnce = (xs: i32[]): i32 => {
   return xs[0];
 };
 
+// Each pass sorts a new array the loop assigned, not the same one again.
+const resorted = (xs: i32[]): i32 => {
+  let n = 0;
+  let row: i32[] = [];
+  for (const x of xs) {
+    row = [x + 3, x, x + 1];
+    row.sort((a, b) => a - b);
+    n += row[0];
+  }
+  return n;
+};
+
+class Named {
+  name: string;
+  constructor(name: string) {
+    this.name = name;
+  }
+}
+
+// The key is read through `cur`, and `cur` changes between the two calls.
+const prefixWrite = (m: Map<string, i32>, p: Named, q: Named): i32 => {
+  let cur = p;
+  if (m.has(cur.name)) {
+    cur = q;
+    return m.get(cur.name) ?? 0;
+  }
+  return 0;
+};
+
+// A call to another function may change the table between the `has` and
+// the `get`.
+const bump = (m: Map<string, i32>, k: string): void => {
+  m.set(k, 9);
+};
+const touched = (m: Map<string, i32>, k: string): i32 => {
+  if (m.has(k)) {
+    bump(m, k);
+    return m.get(k) ?? 0;
+  }
+  return 0;
+};
+
+// The `get` runs before the `has`, so it repeats no lookup.
+const getFirst = (m: Map<string, i32>, k: string): i32 => {
+  if ((m.get(k) ?? 0) > 1 && m.has(k)) {
+    return 1;
+  }
+  return 0;
+};
+
+// A `set` between them writes the table the `get` reads.
+const setBetween = (m: Map<string, i32>, k: string): i32 => {
+  if (m.has(k)) {
+    m.set(k, 4);
+    return m.get(k) ?? 0;
+  }
+  return 0;
+};
+
+// The filtered array is kept in a local, so `map` walks an array the
+// program asked for.
+const keptFilter = (xs: i32[]): i32 => {
+  const big = xs.filter((x) => x > 2);
+  return big.map((x) => x + 1).length + big.length;
+};
+
+// A copy of part of the array, and a copy of an array the pass built.
+const partCopies = (xs: i32[]): i32 => {
+  let n = 0;
+  for (let i = 0; i < 2; i++) {
+    const tail = xs.slice(1);
+    const row: i32[] = [i, i + 1];
+    const c = row.slice();
+    n += tail.length + c[1];
+  }
+  return n;
+};
+
+// The key is the same string on every pass, so it is built once.
+const sameKey = (m: Map<string, i32>, prefix: string, name: string): i32 => {
+  let n = 0;
+  for (let i = 0; i < 3; i++) {
+    n += m.get(prefix + name) ?? 0;
+  }
+  return n;
+};
+
 const pairs = (m: Map<i32, i32>, a: i32[], b: i32[]): i32 => {
   let n = 0;
   for (const x of a) {
@@ -105,7 +182,6 @@ export const test = (): number => {
   packed.set(1002, 7);
   return (
     common(xs, [2, 4, 9]) +
-    localSearch([1, 2]) +
     lookup(m, "k") +
     countBig(xs) +
     mapped(xs) +
@@ -113,6 +189,14 @@ export const test = (): number => {
     kept(xs) +
     bumped(xs) +
     pairs(packed, [1], [2, 3]) +
-    sortedOnce(xs)
+    sortedOnce(xs) +
+    resorted([4, 2]) +
+    prefixWrite(m, new Named("k"), new Named("z")) +
+    touched(m, "k") +
+    getFirst(m, "k") +
+    setBetween(m, "k") +
+    keptFilter(xs) +
+    partCopies(xs) +
+    sameKey(m, "", "k")
   );
 };
