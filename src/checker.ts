@@ -3498,7 +3498,7 @@ const checkLoopCollection = (walk: PerfWalk, decl: Node): void => {
     return
   }
   // `new Map(entries)` fills the table, which a `clear` would not.
-  if (init.children[2].children.length !== 0) {
+  if (init.children[2].children.length > 0) {
     return
   }
   const type = ctx.program.nodeTypes[init.id]
