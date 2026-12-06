@@ -1139,24 +1139,41 @@ export class JsonDocument {
     if (v >= cap) {
       return JSON_VALUE_ERR_VALUES
     }
-    // `top` only grows, by one here, so each column holds `v` or `v + 1`
-    // entries and `v` is never negative. A column further from `v` would
-    // leave the handle naming a slot nobody wrote, so it answers
-    // `JSON_VALUE_ERR_VALUES` instead of a made-up value; no input reaches it.
+    // `top` only grows, by one here, so every column is `v` long when a
+    // value is added and longer when a cleared document reuses its slots. A
+    // column of any other length would leave the handle naming a slot nobody
+    // wrote, so it answers `JSON_VALUE_ERR_VALUES` instead of a made-up value.
     const kinds: u8[] = this.kinds
-    if (v >= 0 && v < toI32(kinds.length)) {
-      kinds[v] = toU8(kind)
-    } else if (v === toI32(kinds.length)) {
-      kinds.push(toU8(kind))
-    } else {
-      return JSON_VALUE_ERR_VALUES
-    }
+    const firsts: i32[] = this.first
+    const counts: i32[] = this.count
+    const rooms: i32[] = this.room
+    const parents: i32[] = this.parent
     if (
-      !jsonValuePlace(this.first, v, first) ||
-      !jsonValuePlace(this.count, v, count) ||
-      !jsonValuePlace(this.room, v, 0) ||
-      !jsonValuePlace(this.parent, v, -1)
+      v === toI32(kinds.length) &&
+      v === toI32(firsts.length) &&
+      v === toI32(counts.length) &&
+      v === toI32(rooms.length) &&
+      v === toI32(parents.length)
     ) {
+      kinds.push(toU8(kind))
+      firsts.push(first)
+      counts.push(count)
+      rooms.push(0)
+      parents.push(-1)
+    } else if (
+      v >= 0 &&
+      v < toI32(kinds.length) &&
+      v < toI32(firsts.length) &&
+      v < toI32(counts.length) &&
+      v < toI32(rooms.length) &&
+      v < toI32(parents.length)
+    ) {
+      kinds[v] = toU8(kind)
+      firsts[v] = first
+      counts[v] = count
+      rooms[v] = 0
+      parents[v] = -1
+    } else {
       return JSON_VALUE_ERR_VALUES
     }
     this.top = v + 1
@@ -2325,22 +2342,6 @@ const jsonValuePut = (a: i32[], i: i32, x: i32): void => {
   } else if (i === toI32(a.length)) {
     a.push(x)
   }
-}
-
-/**
- * `a[i] = x`, growing `a` by one when `i` is its length, and `true`; `false`
- * for an `i` further out or negative, which writes nothing.
- */
-const jsonValuePlace = (a: i32[], i: i32, x: i32): boolean => {
-  if (i >= 0 && i < toI32(a.length)) {
-    a[i] = x
-    return true
-  }
-  if (i === toI32(a.length)) {
-    a.push(x)
-    return true
-  }
-  return false
 }
 
 /**
