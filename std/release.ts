@@ -317,10 +317,11 @@ export const releaseIsNewer = (candidate: string, current: string): boolean =>
  */
 export const releaseTagFromLocation = (base: string, location: string): string | null => {
   const prefix: string = `${base}/releases/tag/v`
-  if (!location.startsWith(prefix)) {
+  const n: i32 = toI32(prefix.length)
+  if (n > location.length || !location.startsWith(prefix)) {
     return null
   }
-  const version: string = location.slice(prefix.length)
+  const version: string = location.slice(n)
   return releaseParseVersion(version) === null ? null : version
 }
 
@@ -355,7 +356,8 @@ export const releaseBaseAllowed = (base: string): boolean => {
   }
   const loopback: string[] = ["http://127.0.0.1", "http://localhost", "http://[::1]"]
   for (const host of loopback) {
-    if (base.startsWith(host) && releasePortThenPath(base.slice(host.length))) {
+    const n: i32 = toI32(host.length)
+    if (n <= base.length && base.startsWith(host) && releasePortThenPath(base.slice(n))) {
       return true
     }
   }
@@ -478,7 +480,7 @@ const releaseLastSlash = (path: string): i32 => {
  */
 export const releaseCacheRead = (path: string): ReleaseCache | null => {
   const slash: i32 = releaseLastSlash(path)
-  if (slash > 0 && !releaseOwnedPrivate(path.slice(0, slash), 0x4000)) {
+  if (slash > 0 && slash <= path.length && !releaseOwnedPrivate(path.slice(0, slash), 0x4000)) {
     return null
   }
   if (!releaseFileTrusted(path)) {
@@ -504,11 +506,13 @@ export const releaseCacheParse = (text: string): ReleaseCache | null => {
   if (lines.length < 2 || lines.length > 3 || (lines.length === 3 && lines[2].length > 0)) {
     return null
   }
-  if (!lines[0].startsWith("checked ") || !lines[1].startsWith("latest ")) {
+  const head: string = lines[0]
+  const tail: string = lines[1]
+  if (head.length < 8 || tail.length < 7 || !head.startsWith("checked ") || !tail.startsWith("latest ")) {
     return null
   }
-  const checked: i64 = releaseNumber(lines[0].slice(8))
-  const latest: string = lines[1].slice(7)
+  const checked: i64 = releaseNumber(head.slice(8))
+  const latest: string = tail.slice(7)
   if (checked < 0 || (latest.length > 0 && releaseParseVersion(latest) === null)) {
     return null
   }
@@ -547,7 +551,7 @@ export const releaseCacheFresh = (cache: ReleaseCache, nowMs: i64, maxAgeMs: i64
  */
 export const releaseCacheWrite = (path: string, latest: string, nowMs: i64): boolean => {
   const slash: i32 = releaseLastSlash(path)
-  if (slash > 0) {
+  if (slash > 0 && slash <= path.length) {
     const made: i32 = mkdirSyncMode(path.slice(0, slash), 0o700)
     if (made !== 0 && made !== -17) {
       return false
