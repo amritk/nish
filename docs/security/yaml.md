@@ -190,3 +190,21 @@ check is named by its exact string.
   string"), and an over-long hex or octal integer with
   `YAML_JSON_ERR_NUMBER` ("numbers: a hex integer past 256 digits", "numbers:
   at it").
+
+## Bench opt-outs
+
+`bench/std-json-equal` builds without `--allow-panics`: its `.args` file is
+gone, and the `std/json-*` modules it links keep no panic site the prover
+cannot discharge. `bench/std-yaml-parse`, `bench/std-yaml-json` and
+`bench/std-yaml-json-load` keep `--allow-panics`, and the reason is the bench
+programs' own tallies, not `std/yaml*.ts` or `std/json-*.ts`: building each one
+without the flag is refused at `sum += 1` (`bench/std-yaml-parse.ts:19`),
+`sum += toI64(out.length)` and `sum += toI64(index.line(at)) + …`
+(`bench/std-yaml-json.ts:66`, `:71`), and `sum += toI64(keys)` and
+`sum += toI64(doc.length(…))` (`bench/std-yaml-json-load.ts:61`, `:63`) as an
+`i64` `+=` the prover cannot bound, plus `pending[pending.length - 1]`
+(`bench/std-yaml-parse.ts:14`). A refused build says so for the bench file's
+line; none of the refused sites is in a `std/` module. The flag is a bench
+opt-out for those tallies and says nothing about the library. Untested: no
+check fails if the flag is dropped from the three, because the build refusing is
+the check.
