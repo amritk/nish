@@ -155,6 +155,22 @@ its own loop that calls it directly. Three things differ from JavaScript:
   lists it at your call, so a call you proved shows no unproven
   `std/array.ts` site, and one you did not shows its own.
 
+Each of these calls builds a new array, so the compiler warns where one
+is built only to be thrown away or rebuilt on every pass of a loop. The
+warnings are advice, not refusals, and `--no-warn-performance` silences them:
+
+- **`xs.filter(f).length`** (NL9023) builds an array of the matches only to
+  count them. Count them with an `i32` in a `for...of` loop instead.
+- **`xs.map(f).filter(g)`** (NL9024) builds a whole array that `filter` walks
+  once and drops. Do both steps in one `for...of` loop that pushes each
+  result.
+- **`const c = xs.slice()` inside a loop** (NL9026), when the pass changes
+  neither `c` nor `xs`, copies all of `xs` every time. Read `xs` where it
+  stands, or copy it once above the loop.
+- **`xs.sort(cmp)` inside a loop** (NL9027) sorts all of `xs` again on every
+  pass. Sort it once after the loop, or keep it in order as it grows by
+  inserting each element where a binary search puts it.
+
 ### Walking an array
 
 `for (const x of xs)` visits each element in order; use an index loop when

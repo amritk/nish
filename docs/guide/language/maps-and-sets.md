@@ -150,6 +150,25 @@ the key up once, not twice: the compiler recognises a `set` whose new value
 reads the same key with `get` or `has`, and reuses that first lookup. So does
 `if (!s.has(x)) { s.add(x); … }`.
 
+A `get` behind a `has` of the same key is not one of those: `if (m.has(k))
+{ return m.get(k) ?? 0; }` hashes the key and searches the table twice, and
+the compiler warns (NL9022). Call `get` once, bind it to a `const`, and test
+that with `!== undefined`, which narrows it to the value.
+
+Two more patterns cost a table's worth of work on every pass of a loop, and
+the compiler warns on each:
+
+- **A `Map` or `Set` made inside the loop and dropped at the end of the pass**
+  (NL9025) allocates a table and grows it again from empty each time. Create
+  it once above the loop and call `clear()` at the start of each pass, which
+  keeps the slots it grew.
+- **A key concatenated for each lookup**, such as `m.get(a + ":" + b)`
+  (NL9028), allocates the string and then hashes and compares every
+  character of it. Key the table by one number packed from the parts, as in
+  [Two numbers as one key](#two-numbers-as-one-key), or nest a `Map` per part.
+
+These are warnings, not refusals, and `--no-warn-performance` silences them.
+
 A string key, and an integer, boolean or enum key, is hashed under a key the
 program draws at random when it starts, so input from outside — the keys of a
 JSON body, the words of a file, the ids in a request — cannot be chosen to land
