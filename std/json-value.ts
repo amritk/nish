@@ -149,7 +149,6 @@
  * the same under `--number-mode f64`, and it runs under the Node prelude, where
  * `tests/run.js` holds every method to the native answers.
  */
-import { uncheckedSet } from "nish:unsafe"
 import { JSON_WRITE_FULL, JSON_WRITE_OK, JSON_WRITER_MAX_DEPTH, JsonWriter } from "nish/json"
 import {
   JSON_TOK_ARRAY_BEGIN,
@@ -1140,15 +1139,21 @@ export class JsonDocument {
     if (v >= cap) {
       return JSON_VALUE_ERR_VALUES
     }
-    if (v >= 0 && v < toI32(this.kinds.length)) {
-      this.kinds[v] = toU8(kind)
+    // `top` only grows, by one here, so each array is at least `v` long and
+    // `v` is never negative; the grow loops push once, and only for a value
+    // past the most the document has held. Each array holds `v` after them.
+    const kinds: u8[] = this.kinds
+    if (v >= 0 && v < toI32(kinds.length)) {
+      kinds[v] = toU8(kind)
     } else {
-      this.kinds.push(toU8(kind))
+      while (toI32(kinds.length) <= v) {
+        kinds.push(toU8(kind))
+      }
     }
-    jsonValuePut(this.first, v, first)
-    jsonValuePut(this.count, v, count)
-    jsonValuePut(this.room, v, 0)
-    jsonValuePut(this.parent, v, -1)
+    jsonValueGrow(this.first, v, first)
+    jsonValueGrow(this.count, v, count)
+    jsonValueGrow(this.room, v, 0)
+    jsonValueGrow(this.parent, v, -1)
     this.top = v + 1
     return v
   }
@@ -2050,7 +2055,7 @@ export class JsonDocument {
         return -1
       }
       // `k` runs `at` to `end` as `j` runs `from` to `to`: in `buf`.
-      uncheckedSet(buf, k, toU8(code))
+      buf[k] = toU8(code)
       k += 1
     }
     this.byteTop = end
@@ -2090,7 +2095,7 @@ export class JsonDocument {
     let k: i32 = at
     for (let j: i32 = from; j < to && k < end; j += 1) {
       // `k` runs `at` to `end` as `j` runs `from` to `to`: in `buf`.
-      uncheckedSet(buf, k, toU8(text.charCodeAt(j)))
+      buf[k] = toU8(text.charCodeAt(j))
       k += 1
     }
     this.byteTop = end
@@ -2314,6 +2319,21 @@ const jsonValuePut = (a: i32[], i: i32, x: i32): void => {
     a[i] = x
   } else if (i === toI32(a.length)) {
     a.push(x)
+  }
+}
+
+/**
+ * `a[i] = x`, pushing `x` until `a` holds `i` when it is shorter: no `i` is
+ * left unwritten, so the caller's index names what it stored. A negative `i`
+ * writes nothing; `newNode`, the one caller, never passes one.
+ */
+const jsonValueGrow = (a: i32[], i: i32, x: i32): void => {
+  if (i >= 0 && i < toI32(a.length)) {
+    a[i] = x
+  } else {
+    while (toI32(a.length) <= i) {
+      a.push(x)
+    }
   }
 }
 
