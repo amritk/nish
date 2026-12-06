@@ -47,7 +47,7 @@ the record that found it. The notes below the table name each such finding.
 | HTTP/3 | [http3.md](http3.md) | `std/net/http3.ts`, `std/net/http3-server.ts` | 0 / 0 / 0 / 10 | 0 / 0 / 0 / 1 ⁷ |
 | QUIC on every core | [quic-multicore.md](quic-multicore.md) | the UDP path of `nish/net/prefork`; the worker byte in `std/net/quic.ts`, `std/net/quic-listener.ts` and `std/net/quic-conn-cid.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 ²⁷ |
 | WebTransport | [webtransport.md](webtransport.md) | `std/net/webtransport.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 ⁷ |
-| JSON | [json.md](json.md) | `std/json-tokenizer.ts`; the typed layer: `std/json-typed.ts`, `src/json-typed.ts`, `src/emit-json.ts`; the dynamic tree: `std/json-value.ts`, `JsonWriter.keyBytes` and `stringBytes` in `std/json.ts`; the global `Map`'s key hashes: `std/collections.ts`, `src/emit-map.ts` | 0 / 0 / 2 / 2 | 0 / 0 / 0 / 2 ¹⁰ |
+| JSON | [json.md](json.md) | `std/json-tokenizer.ts`; the typed layer: `std/json-typed.ts`, `src/json-typed.ts`, `src/emit-json.ts`; the dynamic tree: `std/json-value.ts`, `JsonWriter.keyBytes` and `stringBytes` in `std/json.ts`, `jsonEqual` and its key sort in `std/json-equal.ts`; the global `Map`'s key hashes: `std/collections.ts`, `src/emit-map.ts` | 0 / 0 / 2 / 5 | 0 / 0 / 0 / 2 ¹⁰ |
 | Percent-decoding, query strings and URL parsing | [url.md](url.md) | `std/net/url.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 ¹² |
 | YAML into a JsonDocument | [yaml.md](yaml.md) | `std/yaml-json.ts`, `std/yaml.ts` (the merge check) | 0 / 0 / 3 / 2 | 0 / 0 / 0 / 0 |
 | Error chain rendering | [error-render.md](error-render.md) | The rendering section of `std/failure.ts`; its rewrite in `importFailure` and `importFailureCall` (`src/checker.ts`) and `renderCall` (`src/emit-ts-failure.ts`); `expect`'s panic, `nish_panic_chain` (`runtime/runtime.c`, `runtime/runtime-wasm.c`) and `emitExpectPanic` (`src/emit-result.ts`) | 0 / 0 / 0 / 1 | 0 / 0 / 0 / 5 |
@@ -247,7 +247,9 @@ the record that found it. The notes below the table name each such finding.
     as a fixed Medium. JSON-15 (Medium), the same flood through integer, `boolean`
     and enum keys, was closed by #1107, which keys the integer hash; it is
     counted as a fixed Medium. JSON-16 (Low), float keys still hashed unkeyed,
-    is open, beside JSON-2.
+    is open, beside JSON-2. JSON-18 to JSON-20 (Low), the unchecked span
+    stores, `newNode`'s columns and `jsonEqual`'s invented `false` (#2453), are
+    counted as fixed Lows; JSON-21, a decided property, is not counted.
 
     JSON-3, duplicate keys
     reported as tokens, was left open by the tokenizer stage and is fixed for

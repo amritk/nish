@@ -467,14 +467,20 @@ const jvValues = (t: Suite): void => {
   doc.maxValues = 2147483647;
   doc.clear();
   t.ok("values: a cap past JSON_VALUE_MAX_VALUES still parses a small body", doc.length(doc.parseText("[1,2,3]")) === 3);
-  // The clamp to JSON_VALUE_MAX_VALUES, without building four million values:
-  // the count of values in use is set just under it by hand, the way only a
-  // test should, and the next value is refused even though maxValues allows it.
-  // Without the clamp it would be index 2^22, whose handle would spill into the
-  // generation's bits.
+  // A value past what the columns hold: the count of values in use is set
+  // by hand, the way only a test should, past every column's length. The
+  // next value is refused rather than handed back naming a slot nobody wrote.
   doc.clear();
   doc.top = JSON_VALUE_MAX_VALUES - 1;
-  const lastIndex = doc.newNull();
+  t.eqI32("values: a value past what the columns hold is JSON_VALUE_ERR_VALUES, not a slot nobody wrote", doc.newNull(), JSON_VALUE_ERR_VALUES);
+  // The clamp to JSON_VALUE_MAX_VALUES: 2^22 values are built, and the next
+  // is refused even though maxValues allows it. Without the clamp it would be
+  // index 2^22, whose handle would spill into the generation's bits.
+  doc.clear();
+  let lastIndex: i32 = -1;
+  for (let i = 0; i < JSON_VALUE_MAX_VALUES; i += 1) {
+    lastIndex = doc.newNull();
+  }
   const pastIt = doc.newNull();
   t.eqStr("values: the value at index 2^22 - 1 is made, the one at 2^22 is JSON_VALUE_ERR_VALUES whatever maxValues says", `${lastIndex >= 0} ${pastIt}`, `true ${JSON_VALUE_ERR_VALUES}`);
   doc.clear();

@@ -88,6 +88,8 @@ const jeEquality = (t: Suite): void => {
 const jeCanonical = (t: Suite): void => {
   t.eqStr("canonical: scalars", jeCanonicalOf('[null,true,false,1.50,"h\\u00e9"]'), "a5:ztfn15e-1;s3:hé");
   t.eqStr("canonical: members in key-byte order", jeCanonicalOf('{"b":[],"a":{},"":0}'), "o3:0:n0;1:ao0:1:ba0:");
+  // Member 0 sorts first, so a run end left unclamped past `n` would merge in a phantom member 0.
+  t.eqStr("canonical: an odd member count keeps its last member", jeCanonicalOf('{"a":0,"c":1,"b":2}'), "o3:1:an0;1:bn2e0;1:cn1e0;");
   t.eqStr("canonical: a refused number keeps its text", jeCanonicalOf("[1e1000000000000001]"), "a1:x1e1000000000000001;");
   const doc = new JsonDocument(new JsonLimits());
   t.eqStr("canonical: a handle naming no value", jsonEqualCanonical(doc, -1), "");

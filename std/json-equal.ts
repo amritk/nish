@@ -148,6 +148,15 @@ const jsonEqualNumbers = (a: string, b: string): boolean => {
   return c < -1 ? a === b : c === 0
 }
 
+/** Handles `x` and `y` as one `i64`: `x` in the high half, `y`'s 32 bits in the low. */
+const jsonEqualPair = (x: i32, y: i32): i64 => (toI64(x) << 32) | (toI64(y) & 4294967295)
+
+/** The `x` of a `jsonEqualPair`: the high half, shifted down with its sign. */
+const jsonEqualLeft = (pair: i64): i32 => toI32(pair >> 32)
+
+/** The `y` of a `jsonEqualPair`: the low half, shifted up and back down with its sign. */
+const jsonEqualRight = (pair: i64): i32 => toI32((pair << 32) >> 32)
+
 /**
  * Whether value `a` of document `da` equals value `b` of document `db` by
  * JSON Schema's rule (the module header): numbers by value, objects whatever
@@ -161,26 +170,18 @@ const jsonEqualNumbers = (a: string, b: string): boolean => {
  * @returns true when the two values are equal as JSON Schema compares them.
  */
 export const jsonEqual = (da: JsonDocument, a: i32, db: JsonDocument, b: i32): boolean => {
-  const left: i32[] = [a]
-  const right: i32[] = [b]
-  while (left.length > 0) {
+  // One stack of pairs, so the two handles of a pair leave it together.
+  const pairs: i64[] = [jsonEqualPair(a, b)]
+  while (pairs.length > 0) {
     // Never taken, as the loop's test says; the spelling is what proves the index and the pop.
-    const top: i32 = toI32(left.length) - 1
+    const top: i32 = toI32(pairs.length) - 1
     if (top < 0) {
       break
     }
-    const x: i32 = left[top]
-    left.pop()
-    // Never taken: the two stacks are pushed in pairs, so they empty together.
-    // The prover needs both halves, `rightTop` for the index and the length
-    // for the pop; it does not carry one to the other.
-    const rightTop: i32 = toI32(right.length) - 1
-    // biome-ignore lint/style/useExplicitLengthCheck: `< 1` is the form that proves `right.pop()` below
-    if (rightTop < 0 || right.length < 1) {
-      return false
-    }
-    const y: i32 = right[rightTop]
-    right.pop()
+    const pair: i64 = pairs[top]
+    pairs.pop()
+    const x: i32 = jsonEqualLeft(pair)
+    const y: i32 = jsonEqualRight(pair)
     const kind: i32 = da.kind(x)
     if (kind === JSON_VALUE_NONE || kind !== db.kind(y)) {
       return false
@@ -204,8 +205,7 @@ export const jsonEqual = (da: JsonDocument, a: i32, db: JsonDocument, b: i32): b
       }
       if (kind === JSON_VALUE_ARRAY) {
         for (let i: i32 = 0; i < n; i++) {
-          left.push(da.at(x, i))
-          right.push(db.at(y, i))
+          pairs.push(jsonEqualPair(da.at(x, i), db.at(y, i)))
         }
       } else {
         const keysX: string[] = da.keys(x)
@@ -218,8 +218,7 @@ export const jsonEqual = (da: JsonDocument, a: i32, db: JsonDocument, b: i32): b
           if (jsonEqualKeyAt(keysX, mx) !== jsonEqualKeyAt(keysY, my)) {
             return false
           }
-          left.push(da.at(x, mx))
-          right.push(db.at(y, my))
+          pairs.push(jsonEqualPair(da.at(x, mx), db.at(y, my)))
         }
       }
     }
