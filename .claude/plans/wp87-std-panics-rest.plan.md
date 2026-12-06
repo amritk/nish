@@ -127,8 +127,29 @@ Issue #2309. WP87 closed with non-explicit panic sites left. The owner decided o
 
 Each site is proven by a guard the bounds walk reads, removed, or (for a prover gap) left counted until the prover catches up. None goes on the `kept` list. The panic follows the package's panic order: a compile error where the compiler can know, else a `Result`. Lower the counts and drop any opt-out the change leaves stale.
 
+**Owns:** `std/release.ts`, `std/temporal.ts`, `tests/std-panics.json`, `bench/instructions.json`, `bench/*.ts`, `bench/*.mjs`, `bench/README.md`, `tests/run.js`, `tests/nish-cmp.js`, `tests/link/std_release*/**`, `tests/link/std_temporal*/**`, `tests/link/caps_temporal_*/**`, `tests/cases/release_*`, `tests/cases/temporal_*`, `examples/**`, `docs/guide/**`, `docs/LANGUAGE.md`, `docs/security/temporal-tz.md`, `docs/security/README.md`, `docs/wp48-layout-survey.txt`, `docs/wp67-error-causes.md`, `docs/BENCHMARKS.md`
+
+**Refined 2026-12-06 (main @ 11080ff0).** The recount on main: `std/base64.ts` and `std/text.ts` hold no site, so this stage covers `std/release.ts` (slice 6) and the slice and panic sites in `std/temporal.ts`. temporal also counts divide 1, index 3 and overflow 16 now. These came with WP64 S4/S5 (#2689, #2778) after this stage was written. They are outside this stage: name them in the PR body and leave their counts as they are. WP64 S6 (#2813, open, another run) also edits `std/temporal.ts` and `tests/std-panics.json`. Whichever PR merges second takes in main and regenerates the pins.
+
 ## WP87 S4 — the ffi-nul and overflow sites at std/sqlite.ts's adapter crossings
 
 Issue #2310. [`std/sqlite.ts`](../../std/sqlite.ts) holds `ffi-nul` 7 and `overflow` 7: the string and count crossings into [`runtime/sqlite/nish-sqlite.c`](../../runtime/sqlite/nish-sqlite.c). #2298 (still open) would let the prover show a non-literal string is NUL-free at an ffi call, which discharges the `ffi-nul` sites without changing the adapter. Where it has not landed, pass a length with the bytes instead.
 
 Each site is proven, removed, or answered as an `SQLITE_*` code; none goes on `kept`. A change to `nish-sqlite.c` runs the check "sqlite/nish-sqlite.c less sqlite3.c: .text* at -Oz fits the … byte budget", `node tests/run.js c-symbols`, and updates [`docs/security/sqlite.md`](../../docs/security/sqlite.md) and its row in [`docs/wp7-runtime.md`](../../docs/wp7-runtime.md).
+
+**Owns:** `std/sqlite.ts`, `runtime/sqlite/nish-sqlite.c`, `runtime/nish.d.ts`, `src/c-symbols.ts`, `tests/runtime-budgets.js`, `docs/wp7-runtime.md`, `docs/security/sqlite.md`, `docs/security/README.md`, `tests/link/std_sqlite*/**`, `tests/link/sqlite_*/**`, `tests/std-panics.json`, `bench/instructions.json`, `tests/run.js`, `tests/nish-cmp.js`, `docs/guide/**`, `examples/**`
+
+**Merge order:** after S3. S3 and S4 are built at the same time, but both lower `tests/std-panics.json` and may append to `tests/run.js`, `tests/nish-cmp.js`, `bench/instructions.json`, `docs/guide/**` and `examples/**`. S4 merges second and takes in main before it merges.
+
+**Refined 2026-12-06 (main @ 11080ff0).** #2298 is closed: the prover can now show that a non-literal string is NUL-free at an ffi call (first used in `std/sync/shm.ts`). Try that route for the 7 ffi-nul sites before changing the adapter. `tests/std-panics.json` on main still counts ffi-nul 7 and overflow 7 for `std/sqlite.ts`, in both `modules` and `closedWorld`.
+
+## Acceptance criteria (S3 + S4 run, 2026-12-06)
+
+1. On main, `tests/std-panics.json` counts no `slice` site for `std/release.ts`, and no `slice` and no `panic` site for `std/temporal.ts`, in both `modules` and `closedWorld`. No new `kept` entry is added for either module.
+2. On main, the `std/sqlite.ts` entry in `tests/std-panics.json` holds no `ffi-nul` and no `overflow` site, in both `modules` and `closedWorld`. A site that is a prover gap is named in the PR body, and none moves to `kept`.
+3. A program that imports `nish/release` builds with `--deny-panics` and no `--allow-panics`. So does a program that imports `nish/sqlite` and uses open, exec, prepare, bind and step. Each is pinned by a `tests/link` case or a `tests/run.js` check.
+4. `node tests/run.js std-panics` and `node tests/run.js performance` pass on main. No example, guide marker or `// smoke: args --allow-panics` is left opting out for a site these stages removed.
+5. No row of `bench/instructions.json` rises without a `raises` entry. CI's lint job (`scripts/instruction-raises.mjs`) is green on each merge.
+6. If `runtime/sqlite/nish-sqlite.c` changed, its `.text` stays inside `RUNTIME_SQLITE_TEXT_BUDGET` (or the raise is recorded in `docs/wp7-runtime.md`), `node tests/run.js c-symbols` passes, and `docs/security/sqlite.md` records the change.
+7. Each new error path (a `Result`, an error code or a `null`) has a `tests/link` case or `tests/run.js` check that reaches it, and that check fails when its guard is removed.
+8. CI on main is green at the last merge of the run.
