@@ -41,7 +41,18 @@ PASS  long-record: the child exits 1
 PASS  long-record: and says why
 PASS  long-slot: the child exits 1
 PASS  long-slot: and says why
-PASS  corrupt: the child exits 1
-PASS  corrupt: and says why
+PASS  an SPSC record is pushed
+PASS  tryPop answers RING_CORRUPT for a length no producer wrote
+PASS  and leaves it, so it answers the same again
+PASS  popBatch takes none of it
+PASS  peek lends nothing for it
+PASS  with the length repaired, tryPop gives the record back
+PASS  an MPSC record is pushed
+PASS  MPSC tryPop answers RING_CORRUPT for a length past the slot
+PASS  MPSC popBatch takes none of it
+PASS  with the length repaired, MPSC tryPop gives the record back
+PASS  a second MPSC record is pushed
+PASS  tryPush answers false for an enqueue position written back
+PASS  with the position repaired, MPSC tryPop gives the second record
 PASS  unlink the region
-nish/sync/ring: 46 passed, 0 failed, 0 skipped
+nish/sync/ring: 57 passed, 0 failed, 0 skipped

@@ -16,10 +16,13 @@
 //      and the driver takes them with popBatch and popWait;
 //   4. every misuse is a checked panic that names it, in a child of its own,
 //      among them a window indexed in a loop past a `commit` or a `release`
-//      in the same body, which must not keep the length it had.
+//      in the same body, which must not keep the length it had;
+//   5. a skip marker a lying producer wrote, alone at the end of the data or
+//      in the middle of a lap, is answered: tryPop answers RING_CORRUPT,
+//      popBatch takes nothing and peek lends nothing.
 import { readFileSyncOrNull } from "nish:fs"
 import { monotonicNanos, spawn, spawnSyncTo, waitPid } from "nish:process"
-import { attachSpscRing, initSpscRing, RING_EMPTY, SpscRing } from "nish/sync/ring"
+import { attachSpscRing, initSpscRing, RING_CORRUPT, RING_EMPTY, SpscRing } from "nish/sync/ring"
 import { createRegion, openRegion, RELAXED, SEQ_CST, SHM_UNSUPPORTED, SharedRegion, unlinkRegion } from "nish/sync/shm"
 import { Suite } from "nish/testing"
 
@@ -220,27 +223,6 @@ const child = (name: string, what: string): i32 => {
     ring.popWait(buf, 0, 0)
   } else if (what === "release-none") {
     ring.release()
-  } else if (what === "lone-marker") {
-    // A producer that lies: a skip marker with no record after it.
-    ring.tryPush(buf, 0, 4)
-    region.storeI32(SMALL_AT + 256, -1, RELAXED)
-    ring.tryPop(buf, 0)
-  } else if (what === "forged-pop" || what === "forged-batch" || what === "forged-peek") {
-    // A marker in the middle of a lap (the data starts at SMALL_AT + 256, so
-    // +8 is the second record): the record after it would be at the
-    // next lap, 64, which is past the published tail. The word there is a
-    // plausible length (4), so only the tail check can refuse it.
-    ring.tryPush(buf, 0, 4)
-    ring.tryPush(buf, 0, 4)
-    ring.tryPop(buf, 0)
-    region.storeI32(SMALL_AT + 256 + 8, -1, RELAXED)
-    if (what === "forged-pop") {
-      ring.tryPop(buf, 0)
-    } else if (what === "forged-batch") {
-      ring.popBatch(buf, new Array<i32>(2))
-    } else {
-      ring.peek()
-    }
   } else if (what === "tiny") {
     const eight = initSpscRing(region, SMALL_AT, 8, false)
     eight.reserve(1)
@@ -451,6 +433,30 @@ const across = (t: Suite, name: string, region: SharedRegion): void => {
   t.ok("in order, each its length and bytes", ok)
 }
 
+/** Skip markers a lying producer wrote, each answered as `RING_CORRUPT`. */
+const forged = (t: Suite, region: SharedRegion): void => {
+  const buf: u8[] = new Array<u8>(64)
+  const lens: i32[] = new Array<i32>(2)
+  // A skip marker with no record after it.
+  const lone = initSpscRing(region, SMALL_AT, 64, false)
+  t.ok("a record is pushed", lone.tryPush(buf, 0, 4))
+  region.storeI32(SMALL_AT + 256, -1, RELAXED)
+  t.eqI32("tryPop answers RING_CORRUPT for a lone skip marker", lone.tryPop(buf, 0), RING_CORRUPT)
+  t.eqI32("popBatch takes nothing past it", lone.popBatch(buf, lens), 0)
+  t.eqI32("peek lends nothing past it", lone.peek().length, 0)
+  // A marker in the middle of a lap (the data starts at SMALL_AT + 256, so
+  // +8 is the second record): the record after it would be at the next lap,
+  // 64, which is past the published tail. The word there is a plausible
+  // length (4), so only the tail check can refuse it.
+  const mid = initSpscRing(region, SMALL_AT, 64, false)
+  t.ok("two records are pushed", mid.tryPush(buf, 0, 4) && mid.tryPush(buf, 0, 4))
+  t.eqI32("the first pops", mid.tryPop(buf, 0), 4)
+  region.storeI32(SMALL_AT + 256 + 8, -1, RELAXED)
+  t.eqI32("tryPop answers RING_CORRUPT for a marker mid-lap", mid.tryPop(buf, 0), RING_CORRUPT)
+  t.eqI32("popBatch takes nothing past a marker mid-lap", mid.popBatch(buf, lens), 0)
+  t.eqI32("peek lends nothing past a marker mid-lap", mid.peek().length, 0)
+}
+
 /** A child that panics on `what`, and the message it gives. */
 const panics = (t: Suite, name: string, what: string, needle: string): void => {
   const err: string = `build/sync-ring-inplace-${what}.err`
@@ -474,6 +480,7 @@ export const main = (): i32 => {
   const region = made.value
   alone(t, region)
   mixed(t, region)
+  forged(t, region)
   across(t, name, region)
   const ring = "nish/sync/ring:"
   const open = "while a reservation is open; commit or abandon it first"
@@ -490,11 +497,6 @@ export const main = (): i32 => {
   panics(t, name, "pop-peeked", `${ring} tryPop ${lent}`)
   panics(t, name, "batch-peeked", `${ring} popBatch ${lent}`)
   panics(t, name, "release-none", `${ring} release without a record peek lent`)
-  panics(t, name, "lone-marker", `${ring} a record of length -1 at position 64: the ring is corrupt`)
-  const forged = `${ring} a record of length 4 at position 64: the ring is corrupt`
-  panics(t, name, "forged-pop", forged)
-  panics(t, name, "forged-batch", forged)
-  panics(t, name, "forged-peek", forged)
   panics(t, name, "tiny", `${ring} an SPSC ring of 8 bytes cannot reserve`)
   panics(t, name, "sixteen", `${ring} a reservation of 5 bytes is not from 1 to 4`)
   panics(t, name, "popwait-peeked", `${ring} tryPop ${lent}`)

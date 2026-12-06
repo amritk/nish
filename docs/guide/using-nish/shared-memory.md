@@ -171,18 +171,18 @@ export const main = (): i32 => {
   2147483647 rather than wrapping, and `initSpscRing`, `initMpscRing` and
   `tryInitMpscRing` refuse it.
 - **Keep to the roles.** Two consumers, or two producers on an `SpscRing`,
-  lose or repeat records. They never read outside the region, and a ring a
-  broken process scribbled on stops the program with `the ring is corrupt`
-  rather than handing back garbage lengths.
+  lose or repeat records. They never read outside the region, and a record
+  a broken process scribbled on is answered as `RING_CORRUPT` by `tryPop`,
+  `popWait` and `take` (and skipped by `popBatch`, which takes none of it,
+  and `peek`, which lends nothing) rather than handed back with a garbage
+  length; it stays where it is.
 - **Or answer instead of stopping.** For a program built without
   `--allow-panics`, or one whose ring shape comes from outside,
   `tryInitMpscRing` answers a shape or place it cannot use as an `Err`, and
   `attachMpscRing` (like `attachSpscRing`) answers an `Err` for a header no
   init wrote. On an `MpscRing`, `offer(src, off, len)` answers `0`,
   `RING_FULL`, `RING_TOO_LONG` or `RING_CORRUPT` where `tryPush` answers
-  `false` or stops, and `take(buf, off)` and `takeWait(buf, off, timeoutMs)`
-  answer `RING_CORRUPT` where `tryPop` and `popWait` stop; a corrupt record
-  stays where it is.
+  `false` (a full or corrupt ring) or stops (a record too long for a slot).
 - **Frame records yourself.** A record is bytes; `getI32LE`, `setI64LE` and
   their kin in [`nish/bytes`](standard-library.md) read and write fields;
   `tryGetI32LE` and `trySetI64LE` and their kin (32- and 64-bit, little
@@ -271,7 +271,8 @@ export const main = (): i32 => {
   ring starts at the beginning, behind a marker every pop steps over, so
   `tryPush`, `reserve`, `tryPop`, `popBatch`, `popWait` and `peek` mix freely
   on one ring. Both ends must be built from a Nish that has `reserve`: an
-  older consumer stops at the marker with `the ring is corrupt`.
+  older consumer stops at the marker with `the ring is corrupt`; a current
+  one answers a marker no reservation wrote as `RING_CORRUPT`.
 - **A peek consumer on a doorbell ring polls.** `popWait` takes records, not
   windows, and there is no wait call for `peek` yet: loop on `peek` (and
   `tryPop` when it answers empty) instead.

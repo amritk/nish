@@ -11,9 +11,12 @@
 //      arrive in its order, none lost;
 //   4. (Linux) a consumer asleep in popWait is woken by a later push, long
 //      before its timeout;
-//   5. a ring placed off a 64-byte boundary, one that does not fit, a record
-//      too long for the ring, and a length a lying producer wrote are each a
-//      checked panic in a child.
+//   5. a ring placed off a 64-byte boundary, one that does not fit, and a
+//      record too long for the ring are each a checked panic in a child;
+//   6. a length a lying producer wrote is answered, not a panic: tryPop
+//      answers RING_CORRUPT and leaves the record, popBatch takes none of it
+//      and peek lends nothing, on either kind of ring; an MPSC enqueue
+//      position written back makes tryPush answer false.
 import { getI32LE, setI32LE } from "nish/bytes"
 import { readFileSyncOrNull } from "nish:fs"
 import { monotonicNanos, platform, spawn, spawnSyncTo, waitPid } from "nish:process"
@@ -23,6 +26,7 @@ import {
   initMpscRing,
   initSpscRing,
   mpscRingBytes,
+  RING_CORRUPT,
   RING_EMPTY,
   RING_TOO_SMALL,
   spscRingBytes,
@@ -151,14 +155,38 @@ const child = (name: string, what: string, arg: i32): i32 => {
     attachSpscRing(region, PLAIN_AT).expect("attach the plain ring").tryPush(buf, 0, 61)
   } else if (what === "long-slot") {
     attachMpscRing(region, SLOTS_AT).expect("attach the slot ring").tryPush(buf, 0, 9)
-  } else if (what === "corrupt") {
-    // A producer that lies: a length whose rounding up would overflow an i32.
-    const ring = initSpscRing(region, PLAIN_AT, 64, false)
-    ring.tryPush(buf, 0, 4)
-    region.storeI32(PLAIN_AT + 256, 2147483645, RELAXED)
-    ring.tryPop(buf, 0)
   }
   return 0 // not reached: each call above panics
+}
+
+/** A lying producer's lengths, answered as `RING_CORRUPT` on both kinds of ring. */
+const corrupt = (t: Suite, region: SharedRegion): void => {
+  const buf: u8[] = new Array<u8>(128)
+  const lens: i32[] = new Array<i32>(4)
+  // A length whose rounding up would overflow an i32.
+  const spsc = initSpscRing(region, PLAIN_AT, 64, false)
+  t.ok("an SPSC record is pushed", spsc.tryPush(buf, 0, 4))
+  region.storeI32(PLAIN_AT + 256, 2147483645, RELAXED)
+  t.eqI32("tryPop answers RING_CORRUPT for a length no producer wrote", spsc.tryPop(buf, 0), RING_CORRUPT)
+  t.eqI32("and leaves it, so it answers the same again", spsc.tryPop(buf, 0), RING_CORRUPT)
+  t.eqI32("popBatch takes none of it", spsc.popBatch(buf, lens), 0)
+  t.eqI32("peek lends nothing for it", spsc.peek().length, 0)
+  region.storeI32(PLAIN_AT + 256, 4, RELAXED)
+  t.eqI32("with the length repaired, tryPop gives the record back", spsc.tryPop(buf, 0), 4)
+  // An MPSC slot's length word follows its sequence number; the enqueue
+  // position is 64 bytes into the header.
+  const mpsc = initMpscRing(region, SLOTS_AT, 4, 8, false)
+  t.ok("an MPSC record is pushed", mpsc.tryPush(buf, 0, 4))
+  region.storeI32(SLOTS_AT + 256 + 8, 9, RELAXED)
+  t.eqI32("MPSC tryPop answers RING_CORRUPT for a length past the slot", mpsc.tryPop(buf, 0), RING_CORRUPT)
+  t.eqI32("MPSC popBatch takes none of it", mpsc.popBatch(buf, lens), 0)
+  region.storeI32(SLOTS_AT + 256 + 8, 4, RELAXED)
+  t.eqI32("with the length repaired, MPSC tryPop gives the record back", mpsc.tryPop(buf, 0), 4)
+  t.ok("a second MPSC record is pushed", mpsc.tryPush(buf, 0, 4))
+  region.storeI64(SLOTS_AT + 64, toI64(0), RELAXED)
+  t.ok("tryPush answers false for an enqueue position written back", !mpsc.tryPush(buf, 0, 4))
+  region.storeI64(SLOTS_AT + 64, toI64(2), RELAXED)
+  t.eqI32("with the position repaired, MPSC tryPop gives the second record", mpsc.tryPop(buf, 0), 4)
 }
 
 /** One process: an SPSC ring of 64 and an MPSC ring of 4 slots of 8. */
@@ -347,7 +375,7 @@ export const main = (): i32 => {
   panics(t, name, "too-big", `${at} ${PLAIN_AT} needs ${65536 + 256} bytes; the region has ${BYTES}`)
   panics(t, name, "long-record", "a record of 61 bytes does not fit a ring of 64")
   panics(t, name, "long-slot", "a record of 9 bytes does not fit a slot of 8")
-  panics(t, name, "corrupt", "a record of length 2147483645 at position 0: the ring is corrupt")
+  corrupt(t, region)
   t.ok("unlink the region", unlinkRegion(name).isOk())
   return t.done()
 }

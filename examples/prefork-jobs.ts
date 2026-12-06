@@ -78,9 +78,8 @@ const regionBytes = (): Result<i32, string> => answersAt(CLIENTS + 1)
 /**
  * The next record, sleeping on the doorbell when there is none; polling off
  * Linux. `take` and `takeWait` answer a slot a peer scribbled on as
- * `RING_CORRUPT` where `tryPop` and `popWait` would stop the program, which
- * is why the rings need no `--allow-panics`; the callers treat it as a ring
- * they can no longer trust.
+ * `RING_CORRUPT`, as `tryPop` and `popWait` do, so the rings need no
+ * `--allow-panics`; the callers treat it as a ring they can no longer trust.
  */
 const takeRecord = (ring: MpscRing, buf: u8[]): i32 => {
   const n: i32 = ring.takeWait(buf, toI32(0), WAIT_MS)
