@@ -1,0 +1,8 @@
+storeSpan: 4 bytes, "hi"
+storeSpan: a line break refuses, -1
+storeSpan: the stop byte refuses, -1
+copySpan: 5 bytes, there
+copySpan: a span past the text, -1
+newNode: 1000 values, the last 999
+jsonEqual: members in another order, true
+jsonEqual: one leaf differs, false

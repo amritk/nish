@@ -2737,6 +2737,8 @@ const TEMPORAL_PANIC_FREE = "std/temporal.ts panic-free"
 const YAML_PANIC_FREE = "make std/yaml.ts panic-free"
 /** The changelog words of WP86 S3, whose PR subject keeps them: YamlLineIndex column and byteColumn answer a Result. */
 const WP86_S3_ERROR_CHECKS = "YamlLineIndex column and byteColumn answer a Result"
+/** The changelog words of WP86 S4, whose PR subject keeps them: std/json-value and std/json-equal drop their unchecked stores and invented answers. */
+const WP86_S4_JSON_DECISIONS = "value guards and caps left in std/json-*"
 /** The changelog words of WP85 S2: std's term-pixels, term-io, term-rate and term-probe modules prove or drop their panic sites. */
 const TERM_PANIC_FREE = "term-pixels, term-io, term-rate and term-probe panic-free"
 /** The changelog words of examples-strict S4b: Framebuffer's Result-returning factory and resize. */
@@ -27139,6 +27141,11 @@ const DECLARED = [
   ...byFinding(WP86_S3_ERROR_CHECKS)(
     "the program calls `unwrapOr` on YamlLineIndex's column or byteColumn, which answer a Result with this change where the seed's answer an i32, so the reference refuses it",
     { "bench/std-yaml-json.ts": ["exit"], "tests/link/std_yaml_json/main.ts": ["exit"] }
+  ),
+  // WP86 S4: std/json-value and std/json-equal drop their unchecked stores and invented answers.
+  ...byFinding(WP86_S4_JSON_DECISIONS)(
+    "a program new with this change: it pins under --deny-panics that std/json-value's span stores are proven indexes, that newNode grows its columns to the handle, and that jsonEqual keeps its pending pairs on one i64 stack, none of which the seed's copies of those modules do, so the program's json-value, json-equal and main modules move",
+    { "tests/link/std_json_proven_stores/main.ts": ["json-equal.ll", "json-value.ll", "main.ll"] }
   ),
   // WP86 S2: std/yaml.ts proves its panic sites.
   ...byFinding(YAML_PANIC_FREE)(
