@@ -162,7 +162,8 @@ What to turn on, and how to pace frames.
 
 <scalar-field name="returns" type="Result&lt;Terminal, string&gt;">
 
-The open terminal, or an `Err` saying why not: stdin or stdout is not a terminal, or raw mode was refused.
+The open terminal, or an `Err` saying why not: a framebuffer size past 2^31 - 1 pixels,
+  stdin or stdout is not a terminal, or raw mode was refused.
 
 </scalar-field>
 

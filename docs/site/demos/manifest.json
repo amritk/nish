@@ -95,8 +95,8 @@
     "std/gpu/texture.ts": "4e6cfc2b1ebf602e197acaa1ce58ecb9fb30c9ae3a3fb9306c63763ffcf15d4c",
     "std/host/ring.ts": "62a49a15338588f0bc2ffe2c3298d01cbd888661b1e033fddcc7ee1de3f795ae",
     "std/input.ts": "3f8c9ab34f172ad387160339f8f2ce35b22f944f02e617c2d26982396563cdc7",
-    "std/raster.ts": "446e0a3fda78505377009ae4cb5b6b961b0a0bcf685d0ddee746afe38cc71711",
-    "std/term-pixels.ts": "fc8e17c3ef149adca57dec0a8ae0bad46c0e1062c6f0bfa9bd0a7c4e620acd44",
+    "std/raster.ts": "0234082a59170a2acd130084d9e7b292d6a55569be75d1da658fa12590c92f19",
+    "std/term-pixels.ts": "2e5476ed082ec7226983b07448178e26c61dcc27f3e19bc86295eb066eea2490",
     "std/term.ts": "d676c66ab1c2c7e2205af5d7268b4b061238a64fc1e619cbb82511747eae0229",
     "std/threads.ts": "9e9bf71c109c891fcb703c7981729bf70013d508f2ddfc823b2d45b21684dce7"
   },
