@@ -24,7 +24,7 @@ import { Diagnostic, Edit } from "./diagnostics"
 import { bindsHiddenReceiver, FLAG_USING, isPatternName, Node, NodeKind } from "./nodes"
 import { CheckedProgram } from "./program"
 import { Local, sourceLocal } from "./symbols"
-import { isUnsigned, T_F32, T_F64 } from "./types"
+import { isInteger, isUnsigned, T_F32, T_F64 } from "./types"
 
 /** One local the body declares (`node`, its VAR_DECL), and what the walk found it is used for. */
 class Declared {
@@ -81,7 +81,7 @@ export const checkHygiene = (ctx: CheckContext, body: Node): void => {
  * is what `--fix` applies for it, and `review` what `--json` offers for a
  * reader to apply by choice; either may be empty.
  */
-const holdFinding = (ctx: CheckContext, node: Node, message: string, fix: Edit[], review: Edit[]): void => {
+export const holdFinding = (ctx: CheckContext, node: Node, message: string, fix: Edit[], review: Edit[]): void => {
   const key = `hygiene ${node.id}`
   if (ctx.reportedOnce.has(key)) {
     return
@@ -317,10 +317,16 @@ const walkHygiene = (
   }
   if (node.kind === NodeKind.If) {
     checkRepeatedCondition(ctx, node)
+    checkSameBranches(ctx, node)
+    checkEmptyBlock(ctx, scope, node, deletable)
+  }
+  if (node.kind === NodeKind.Conditional) {
+    checkSameArms(ctx, node)
   }
   if (node.kind === NodeKind.Binary) {
     checkSameOperands(ctx, scope, node, statement, deletable)
     checkUnsignedZero(ctx, node)
+    checkSignedRemainder(ctx, node)
   }
   const block = node.kind === NodeKind.Block
   for (const child of node.children) {
@@ -665,3 +671,194 @@ const checkUnsignedZero = (ctx: CheckContext, node: Node): void => {
     []
   )
 }
+
+// ---- Branches that decide nothing ------------------------------------------
+
+/**
+ * Whether `a` and `b` are the same code: equal in shape, operator, literal and
+ * name, and each node of the same type. Both sides are written in one scope,
+ * so a name spelt the same binds the same thing, or a local each side declares
+ * for itself in the same place; the types are compared because a narrowing
+ * can give one spelling two meanings (`log(v)` instantiated for each variant).
+ */
+const sameCode = (program: CheckedProgram, a: Node, b: Node): boolean => {
+  if (
+    a.kind !== b.kind ||
+    a.text !== b.text ||
+    a.flags !== b.flags ||
+    a.children.length !== b.children.length ||
+    program.nodeTypes[a.id] !== program.nodeTypes[b.id]
+  ) {
+    return false
+  }
+  let i = 0
+  while (i < a.children.length) {
+    if (!sameCode(program, a.children[i], b.children[i])) {
+      return false
+    }
+    i = i + 1
+  }
+  return true
+}
+
+/**
+ * `if (c) A else A`: both branches run the same code, so the test decides
+ * nothing. One of them was meant to do something else, which is why the
+ * rewrite that keeps one branch is offered for review rather than applied.
+ */
+const checkSameBranches = (ctx: CheckContext, node: Node): void => {
+  const condition = node.children[0]
+  const then = node.children[1]
+  const otherwise = node.children[2]
+  if (otherwise.kind === NodeKind.Empty || isEmptyBlock(ctx, then) || !sameCode(ctx.program, then, otherwise)) {
+    return
+  }
+  const keep: Edit[] = isPure(condition) ? [ctx.edit(node.start, node.end, ctx.textOf(then))] : []
+  holdFinding(
+    ctx,
+    condition,
+    `Both branches of this \`if\` run the same code, so \`${ctx.textOf(condition)}\` decides nothing; make one branch do what it was meant to, or drop the \`if\` and keep one branch`,
+    [],
+    keep
+  )
+}
+
+/** `c ? a : a`: both arms are one value, so `c` decides nothing. */
+const checkSameArms = (ctx: CheckContext, node: Node): void => {
+  const condition = node.children[0]
+  const arm = node.children[1]
+  if (!sameCode(ctx.program, arm, node.children[2])) {
+    return
+  }
+  const keep: Edit[] = isPure(condition) ? [ctx.edit(node.start, node.end, ctx.textOf(arm))] : []
+  holdFinding(
+    ctx,
+    node,
+    `Both arms of \`${ctx.textOf(node)}\` are \`${ctx.textOf(arm)}\`, so its condition decides nothing; make one arm the value it was meant to be, or write the arm alone`,
+    [],
+    keep
+  )
+}
+
+/**
+ * Whether `node` is a block with nothing in it, not even a comment: a block
+ * left empty on purpose says why in one.
+ */
+const isEmptyBlock = (ctx: CheckContext, node: Node): boolean => {
+  if (node.kind !== NodeKind.Block || node.children.length > 0) {
+    return false
+  }
+  const text = ctx.source.text
+  let at = node.start + 1
+  while (at < node.end - 1) {
+    const c = text.charCodeAt(at)
+    if (c !== 32 && c !== 9 && c !== 10 && c !== 13) {
+      return false
+    }
+    at = at + 1
+  }
+  return true
+}
+
+/** `c` negated: `!c` for a name, a member or a call, else `!(c)`. */
+const negated = (ctx: CheckContext, condition: Node): string => {
+  const bare = hygieneUnwrap(condition)
+  if (bare.kind === NodeKind.Unary && bare.text === "!") {
+    return ctx.textOf(bare.children[0])
+  }
+  const plain = bare.kind === NodeKind.Ident || bare.kind === NodeKind.Member || bare.kind === NodeKind.Call
+  return plain && bare === condition ? `!${ctx.textOf(condition)}` : `!(${ctx.textOf(condition)})`
+}
+
+/**
+ * An `if` or `else` block with nothing in it. An empty `else` is deleted, and
+ * an empty `if` block with an `else` becomes the test the other way round, by
+ * `--fix`: neither changes what runs. An empty `if` with no `else` is a
+ * statement that only evaluates its test; its deletion is applied where the
+ * test is pure and nothing else would be lost with it (`deletionApplies`).
+ */
+const checkEmptyBlock = (ctx: CheckContext, scope: HygieneScope, node: Node, deletable: boolean): void => {
+  const condition = node.children[0]
+  const then = node.children[1]
+  const otherwise = node.children[2]
+  const why = ", or fill it with what it was meant to do (a block empty on purpose holds a comment saying why)"
+  if (isEmptyBlock(ctx, otherwise) && !isEmptyBlock(ctx, then)) {
+    holdFinding(
+      ctx,
+      otherwise,
+      `This \`else\` block is empty; delete the \`else\`${why}`,
+      [ctx.edit(then.end, otherwise.end, "")],
+      []
+    )
+  }
+  if (!isEmptyBlock(ctx, then)) {
+    return
+  }
+  if (otherwise.kind !== NodeKind.Empty && !isEmptyBlock(ctx, otherwise)) {
+    const rewritten = `if (${negated(ctx, condition)}) ${ctx.textOf(otherwise)}`
+    holdFinding(
+      ctx,
+      then,
+      `This \`if\` block is empty; test the other way round and keep only the \`else\`, \`if (${negated(ctx, condition)}) ...\`${why}`,
+      [ctx.edit(node.start, node.end, rewritten)],
+      []
+    )
+    return
+  }
+  const deletion: Edit[] = deletable && isPure(condition) ? [ctx.deleteStatement(node)] : []
+  const applies = deletion.length > 0 && deletionApplies(ctx, scope, node)
+  holdFinding(
+    ctx,
+    then,
+    `This \`if\` block is empty, so testing \`${ctx.textOf(condition)}\` does nothing; delete the \`if\`${why}`,
+    applies ? deletion : [],
+    applies ? [] : deletion
+  )
+}
+
+// ---- A remainder's sign ----------------------------------------------------
+
+/**
+ * `x % 2 === 1` on a signed integer: a remainder takes the sign of its left
+ * operand, so the test is false for every negative odd `x`. `x % 2 !== 0` is
+ * the test for odd that holds for both signs, and the fix writes it. An
+ * unsigned `x` is never negative and is left alone.
+ */
+const checkSignedRemainder = (ctx: CheckContext, node: Node): void => {
+  const op = node.text
+  const equal = op === "===" || op === "=="
+  if (!equal && op !== "!==" && op !== "!=") {
+    return
+  }
+  const left = hygieneUnwrap(node.children[0])
+  const right = hygieneUnwrap(node.children[1])
+  const oneRight = isOne(right)
+  const remainder = oneRight ? left : right
+  if (!(oneRight || isOne(left)) || remainder.kind !== NodeKind.Binary || remainder.text !== "%") {
+    return
+  }
+  const divisor = hygieneUnwrap(remainder.children[1])
+  const dividend = remainder.children[0]
+  const type = ctx.program.nodeTypes[dividend.id]
+  if (!isTwo(divisor) || !isInteger(type) || isUnsigned(type)) {
+    return
+  }
+  const zero = right.kind === NodeKind.Bigint || left.kind === NodeKind.Bigint ? "0n" : "0"
+  const flipped = equal ? "!==" : "==="
+  const fixed = oneRight
+    ? `${ctx.textOf(node.children[0])} ${flipped} ${zero}`
+    : `${zero} ${flipped} ${ctx.textOf(node.children[1])}`
+  holdFinding(
+    ctx,
+    node,
+    `\`${ctx.textOf(node)}\` is ${equal ? "false" : "true"} for every negative odd \`${ctx.textOf(dividend)}\` (${ctx.table.typeName(type)}), because a remainder takes the sign of its left operand (\`-3 % 2\` is \`-1\`); test \`${fixed}\``,
+    [ctx.edit(node.start, node.end, fixed)],
+    []
+  )
+}
+
+const isOne = (node: Node): boolean =>
+  (node.kind === NodeKind.Number && node.text === "1") || (node.kind === NodeKind.Bigint && node.text === "1n")
+
+const isTwo = (node: Node): boolean =>
+  (node.kind === NodeKind.Number && node.text === "2") || (node.kind === NodeKind.Bigint && node.text === "2n")

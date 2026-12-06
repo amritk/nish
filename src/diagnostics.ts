@@ -864,12 +864,12 @@ const paintText = (style: Style, text: string): string => {
   let run = ""
   let k = 0
   for (const part of parts) {
-    if (k % 2 === 1 && k < parts.length - 1) {
+    if (k % 2 !== 0 && k < parts.length - 1) {
       out.add(style.bold(run))
       out.add(boldColour(style, `\`${part}\``, SGR_CYAN))
       run = ""
     } else {
-      run = k % 2 === 1 ? `${run}\`${part}` : `${run}${part}`
+      run = k % 2 !== 0 ? `${run}\`${part}` : `${run}${part}`
     }
     k = k + 1
   }
