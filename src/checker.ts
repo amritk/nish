@@ -135,6 +135,7 @@ import {
   RESULT_CONTEXT_VOID_LOCAL,
   FLOAT_REM_LOCAL,
   MATH_SPECIFIER,
+  rewrittenArrayMethod,
   routedBuiltinLocal,
   SORT_LOCAL,
   SORT_SPECIFIER,
@@ -3523,18 +3524,43 @@ const checkLoopAllocation = (walk: PerfWalk, decl: Node): void => {
 // the language refuses them before this walk runs: an array's `includes`,
 // `shift`, `unshift` and `splice`, and a spread copy (`[...xs]`).
 
-/** The method `call` names, or `""` when it is not `x.name(...)` or sits in a `?.` chain. */
+/**
+ * The method `call` names, or `""` when it is not `x.name(...)` or sits in a
+ * `?.` chain. By the time this walk runs, the checker has rewritten an array's
+ * `map`, `filter`, `slice` and `sort` into a call of their template with the
+ * receiver as the first argument (`src/arrays.ts`), so the template's local
+ * name says which method was written.
+ */
 const perfMethodOf = (call: Node): string => {
   const callee = unwrapPerfParens(call.children[0]);
-  if (callee.kind !== NodeKind.Member || isOptionalChain(call)) {
+  if (isOptionalChain(call)) {
     return "";
   }
-  return callee.text;
+  if (callee.kind === NodeKind.Ident) {
+    return call.children[1].children.length > 0
+      ? rewrittenArrayMethod(callee.text)
+      : "";
+  }
+  return callee.kind === NodeKind.Member ? callee.text : "";
 };
 
 /** The receiver of `x.name(...)`, through parentheses; only for a call `perfMethodOf` named. */
-const perfReceiverOf = (call: Node): Node =>
-  unwrapPerfParens(unwrapPerfParens(call.children[0]).children[0]);
+const perfReceiverOf = (call: Node): Node => {
+  const callee = unwrapPerfParens(call.children[0]);
+  return unwrapPerfParens(
+    callee.kind === NodeKind.Ident
+      ? call.children[1].children[0]
+      : callee.children[0],
+  );
+};
+
+/** The arguments of `x.name(...)` as written, without a rewritten call's receiver. */
+const perfArgumentsOf = (call: Node): Node[] => {
+  const args = call.children[1].children;
+  return unwrapPerfParens(call.children[0]).kind === NodeKind.Ident
+    ? args.slice(1)
+    : args;
+};
 
 /** Whether `call` is `xs.name(...)` on an array. */
 const isArrayMethodCall = (
@@ -3989,7 +4015,7 @@ const checkLoopCopy = (walk: PerfWalk, decl: Node): void => {
   if (source === null) {
     return;
   }
-  const args = init.children[1].children;
+  const args = perfArgumentsOf(init);
   const whole =
     args.length === 0 ||
     (args.length === 1 &&
