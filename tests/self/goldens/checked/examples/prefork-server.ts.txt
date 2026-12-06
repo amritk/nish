@@ -38671,6 +38671,11 @@ function tryPreforkWith(args: string[], config: PreforkConfig): Result<i32, stri
   stackSites=1 stackLocals=1
   local +0:9 buf: u8[] (const)
   callee +1:10 preforkRun<u8[], preforkDiscard> -> @nish.preforkRun$arr.u8$fn.19.nish.preforkDiscard
+function preforkRefuseCount(why: string): Result<i32, string> -> @nish.preforkRefuseCount
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  sharedWrite: via nish_write
+  calls: nish_alloc_struct nish_str_concat nish_write
+  stackSites=0 stackLocals=0
 function preforkWorkers(args: string[]): i32 -> @nish.preforkWorkers [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.preforkWith
@@ -38698,7 +38703,7 @@ function preforkSupervise<u8[], preforkDiscard>(args: string[], config: PreforkC
 function preforkRun<u8[], preforkDiscard>(args: string[], config: PreforkConfig, state: u8[], onChannel: void): Result<i32, string> -> @nish.preforkRun$arr.u8$fn.19.nish.preforkDiscard [instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: via nish_set_cpu_affinity
-  calls: nish.PreforkSupervisor.closeChannel nish.PreforkSupervisor.closeListeners nish.PreforkSupervisor.constructor nish.PreforkSupervisor.escalate nish.PreforkSupervisor.listen nish.PreforkSupervisor.reap nish.PreforkSupervisor.restart nish.PreforkSupervisor.stop nish.preforkBindUdp nish.preforkDiscard nish.preforkIndex nish.preforkInvalid nish.preforkWorkerCount nish_alloc_struct nish_array_grow nish_cpu_online nish_getenv nish_net_close nish_platform nish_poll_add nish_poll_create nish_poll_wait nish_read_signal nish_set_cpu_affinity nish_signal_fd nish_str_concat nish_str_eq nish_str_from_i32 nish_write
+  calls: nish.PreforkSupervisor.closeChannel nish.PreforkSupervisor.closeListeners nish.PreforkSupervisor.constructor nish.PreforkSupervisor.escalate nish.PreforkSupervisor.listen nish.PreforkSupervisor.reap nish.PreforkSupervisor.restart nish.PreforkSupervisor.stop nish.preforkBindUdp nish.preforkDiscard nish.preforkIndex nish.preforkInvalid nish.preforkRefuseCount nish.preforkWorkerCount nish_alloc_struct nish_array_grow nish_cpu_online nish_getenv nish_net_close nish_platform nish_poll_add nish_poll_create nish_poll_wait nish_read_signal nish_set_cpu_affinity nish_signal_fd nish_str_concat nish_str_eq nish_str_from_i32 nish_write
   pointer args: size=0 writesThrough=true captured=false passedTo=nish.preforkIndex#0 nish.PreforkSupervisor.constructor#2
   pointer config: size=56 writesThrough=true captured=true passedTo=nish.preforkInvalid#0 nish.preforkBindUdp#0 nish.PreforkSupervisor.constructor#1
   pointer state: size=0 writesThrough=true captured=false passedTo=nish.preforkDiscard#0
@@ -38709,38 +38714,41 @@ function preforkRun<u8[], preforkDiscard>(args: string[], config: PreforkConfig,
   local +5:9 index: i32 (const)
   callee +5:22 preforkIndex -> @nish.preforkIndex
   local +7:11 pinned: i32 (const)
-  local +13:7 count: i32 (let)
-  callee +13:20 preforkWorkerCount -> @nish.preforkWorkerCount
-  local +19:7 fdMax: i32 (let)
-  local +28:9 cpus: i32 (const)
-  local +35:9 signals: i32 (const)
-  local +36:9 loop: i32 (const)
-  local +48:9 udp: i32[] (const)
-  callee +48:41 preforkBindUdp -> @nish.preforkBindUdp
-  local +59:14 i: i32 (let)
-  local +65:9 supervisor: PreforkSupervisor (const)
-  callee +65:22 new PreforkSupervisor -> @nish.PreforkSupervisor.constructor
-  callee +66:34 PreforkSupervisor.listen -> @nish.PreforkSupervisor.listen
-  local +72:9 ready: i32[] (const)
-  local +75:12 i: i32 (let)
-  local +79:7 result: i32 (let)
-  callee +80:8 PreforkSupervisor.restart -> @nish.PreforkSupervisor.restart
-  local +84:9 running: boolean (let)
-  local +86:13 n: i32 (const)
-  local +87:16 k: i32 (let)
-  local +90:15 at: u32 (const)
-  local +91:15 next: u32 (const)
-  local +95:15 token: i32 (const)
-  local +99:15 events: i32 (const)
-  local +106:17 worker: i32 (const)
-  local +107:17 slot: PreforkSlot (const)
-  callee +109:13 preforkDiscard -> @nish.preforkDiscard
-  callee +111:15 PreforkSupervisor.closeChannel -> @nish.PreforkSupervisor.closeChannel
-  callee +117:9 PreforkSupervisor.reap -> @nish.PreforkSupervisor.reap
-  callee +122:9 PreforkSupervisor.escalate -> @nish.PreforkSupervisor.escalate
-  callee +123:9 PreforkSupervisor.restart -> @nish.PreforkSupervisor.restart
-  callee +127:3 PreforkSupervisor.stop -> @nish.PreforkSupervisor.stop
-  callee +128:3 PreforkSupervisor.closeListeners -> @nish.PreforkSupervisor.closeListeners
+  local +17:7 count: i32 (let)
+  callee +17:20 preforkWorkerCount -> @nish.preforkWorkerCount
+  callee +19:12 preforkRefuseCount -> @nish.preforkRefuseCount
+  local +23:7 fdMax: i32 (let)
+  callee +30:12 preforkRefuseCount -> @nish.preforkRefuseCount
+  local +32:9 cpus: i32 (const)
+  callee +34:12 preforkRefuseCount -> @nish.preforkRefuseCount
+  local +39:9 signals: i32 (const)
+  local +40:9 loop: i32 (const)
+  local +52:9 udp: i32[] (const)
+  callee +52:41 preforkBindUdp -> @nish.preforkBindUdp
+  local +63:14 i: i32 (let)
+  local +69:9 supervisor: PreforkSupervisor (const)
+  callee +69:22 new PreforkSupervisor -> @nish.PreforkSupervisor.constructor
+  callee +70:34 PreforkSupervisor.listen -> @nish.PreforkSupervisor.listen
+  local +76:9 ready: i32[] (const)
+  local +79:12 i: i32 (let)
+  local +83:7 result: i32 (let)
+  callee +84:8 PreforkSupervisor.restart -> @nish.PreforkSupervisor.restart
+  local +88:9 running: boolean (let)
+  local +90:13 n: i32 (const)
+  local +91:16 k: i32 (let)
+  local +94:15 at: u32 (const)
+  local +95:15 next: u32 (const)
+  local +99:15 token: i32 (const)
+  local +103:15 events: i32 (const)
+  local +110:17 worker: i32 (const)
+  local +111:17 slot: PreforkSlot (const)
+  callee +113:13 preforkDiscard -> @nish.preforkDiscard
+  callee +115:15 PreforkSupervisor.closeChannel -> @nish.PreforkSupervisor.closeChannel
+  callee +121:9 PreforkSupervisor.reap -> @nish.PreforkSupervisor.reap
+  callee +126:9 PreforkSupervisor.escalate -> @nish.PreforkSupervisor.escalate
+  callee +127:9 PreforkSupervisor.restart -> @nish.PreforkSupervisor.restart
+  callee +131:3 PreforkSupervisor.stop -> @nish.PreforkSupervisor.stop
+  callee +132:3 PreforkSupervisor.closeListeners -> @nish.PreforkSupervisor.closeListeners
 import pollAdd from "nish:net" -> builtin pollAdd
 import pollCreate from "nish:net" -> builtin pollCreate
 import pollModify from "nish:net" -> builtin pollModify

@@ -42907,10 +42907,31 @@ function httpServerAdd(xs: i32[], at: i32, by: i32): i32 -> @nish.httpServerAdd
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -4:9 next: i64 (const)
-function httpServerLimit(name: string, value: i32, low: i32, high: i32): void -> @nish.httpServerLimit
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
+function httpServerLimit(name: string, value: i32, low: i32, high: i32): string -> @nish.httpServerLimit
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat nish_str_from_i32
   stackSites=0 stackLocals=0
+function httpServerLimitsFault(limits: HttpServerLimits): string -> @nish.httpServerLimitsFault
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.httpServerLimit
+  pointer limits: size=56 writesThrough=false captured=false
+  stackSites=1 stackLocals=1
+  local +0:9 checks: string[] (const)
+  callee +1:5 httpServerLimit -> @nish.httpServerLimit
+  callee +2:5 httpServerLimit -> @nish.httpServerLimit
+  callee +3:5 httpServerLimit -> @nish.httpServerLimit
+  callee +4:5 httpServerLimit -> @nish.httpServerLimit
+  callee +5:5 httpServerLimit -> @nish.httpServerLimit
+  callee +6:5 httpServerLimit -> @nish.httpServerLimit
+  callee +7:5 httpServerLimit -> @nish.httpServerLimit
+  callee +8:5 httpServerLimit -> @nish.httpServerLimit
+  callee +9:5 httpServerLimit -> @nish.httpServerLimit
+  callee +10:5 httpServerLimit -> @nish.httpServerLimit
+  callee +11:5 httpServerLimit -> @nish.httpServerLimit
+  callee +12:5 httpServerLimit -> @nish.httpServerLimit
+  callee +13:5 httpServerLimit -> @nish.httpServerLimit
+  callee +14:5 httpServerLimit -> @nish.httpServerLimit
+  local +16:14 fault: string (const)
 function httpServerFeedHead(conn: Http1Connection, buf: u8[], off: i32, end: i32): i32 -> @nish.httpServerFeedHead
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http1Connection.feed
@@ -42926,51 +42947,39 @@ function HttpServerH1Slot.constructor(this: HttpServerH1Slot, slot: i32, tls: bo
   calls: nish_alloc_struct
   pointer this: size=56 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function HttpServer.constructor(this: HttpServer, limits: HttpServerLimits, router: Router): void -> @nish.HttpServer.constructor [exported constructor]
+function HttpServer.constructor(this: HttpServer, limits: HttpServerLimits, router: Router, loop: i32): void -> @nish.HttpServer.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.JsonWriter.constructor
-  escaping: router
-  calls: nish.HttpServerRequest.constructor nish.JsonWriter.constructor nish.httpFieldBytes nish.httpServerLimit nish.httpServerZeros$i32 nish.httpServerZeros$u8 nish_alloc_struct nish_array_grow nish_panic nish_poll_create nish_str_concat nish_str_from_i32
+  escaping: loop router
+  calls: nish.HttpServerRequest.constructor nish.JsonWriter.constructor nish.httpFieldBytes nish.httpServerLimitsFault nish.httpServerZeros$i32 nish.httpServerZeros$u8 nish_alloc_struct nish_array_grow nish_panic nish_poll_create nish_str_concat nish_str_from_i32
   pointer this: size=576 writesThrough=true captured=false
-  pointer limits: size=56 writesThrough=false captured=false
+  pointer limits: size=56 writesThrough=false captured=false passedTo=nish.httpServerLimitsFault#0
   pointer router: size=192 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-  callee +0:5 httpServerLimit -> @nish.httpServerLimit
-  callee +1:5 httpServerLimit -> @nish.httpServerLimit
-  callee +2:5 httpServerLimit -> @nish.httpServerLimit
-  callee +3:5 httpServerLimit -> @nish.httpServerLimit
-  callee +4:5 httpServerLimit -> @nish.httpServerLimit
-  callee +5:5 httpServerLimit -> @nish.httpServerLimit
-  callee +6:5 httpServerLimit -> @nish.httpServerLimit
-  callee +7:5 httpServerLimit -> @nish.httpServerLimit
-  callee +8:5 httpServerLimit -> @nish.httpServerLimit
-  callee +9:5 httpServerLimit -> @nish.httpServerLimit
-  callee +10:5 httpServerLimit -> @nish.httpServerLimit
-  callee +11:5 httpServerLimit -> @nish.httpServerLimit
-  callee +12:5 httpServerLimit -> @nish.httpServerLimit
-  callee +13:5 httpServerLimit -> @nish.httpServerLimit
-  local +28:14 k: i32 (let)
-  local +29:13 r: HttpServerRequest (const)
-  callee +29:36 new HttpServerRequest -> @nish.HttpServerRequest.constructor
-  callee +33:18 httpServerZeros<i32> -> @nish.httpServerZeros$i32
-  callee +35:21 httpServerZeros<i32> -> @nish.httpServerZeros$i32
-  callee +37:20 httpServerZeros<u8> -> @nish.httpServerZeros$u8
-  callee +38:19 new JsonWriter -> @nish.JsonWriter.constructor
-  callee +39:18 httpServerZeros<i32> -> @nish.httpServerZeros$i32
-  callee +40:21 httpFieldBytes -> @nish.httpFieldBytes
-  callee +41:24 httpFieldBytes -> @nish.httpFieldBytes
-  local +42:11 contentType: u8[] (const)
-  callee +42:31 httpFieldBytes -> @nish.httpFieldBytes
-  callee +45:37 httpFieldBytes -> @nish.httpFieldBytes
-  local +57:14 d: i32 (let)
-  callee +58:27 httpServerZeros<u8> -> @nish.httpServerZeros$u8
-  callee +60:23 httpFieldBytes -> @nish.httpFieldBytes
-  local +62:11 altValues: u8[][] (const)
-  callee +65:21 httpFieldBytes -> @nish.httpFieldBytes
-  local +66:13 clear: u8[] (const)
-  callee +66:27 httpFieldBytes -> @nish.httpFieldBytes
-  callee +71:30 httpFieldBytes -> @nish.httpFieldBytes
-  callee +72:21 httpFieldBytes -> @nish.httpFieldBytes
+  local +0:11 fault: string (const)
+  callee +0:27 httpServerLimitsFault -> @nish.httpServerLimitsFault
+  local +18:14 k: i32 (let)
+  local +19:13 r: HttpServerRequest (const)
+  callee +19:36 new HttpServerRequest -> @nish.HttpServerRequest.constructor
+  callee +23:18 httpServerZeros<i32> -> @nish.httpServerZeros$i32
+  callee +25:21 httpServerZeros<i32> -> @nish.httpServerZeros$i32
+  callee +27:20 httpServerZeros<u8> -> @nish.httpServerZeros$u8
+  callee +28:19 new JsonWriter -> @nish.JsonWriter.constructor
+  callee +29:18 httpServerZeros<i32> -> @nish.httpServerZeros$i32
+  callee +30:21 httpFieldBytes -> @nish.httpFieldBytes
+  callee +31:24 httpFieldBytes -> @nish.httpFieldBytes
+  local +32:11 contentType: u8[] (const)
+  callee +32:31 httpFieldBytes -> @nish.httpFieldBytes
+  callee +35:37 httpFieldBytes -> @nish.httpFieldBytes
+  local +47:14 d: i32 (let)
+  callee +48:27 httpServerZeros<u8> -> @nish.httpServerZeros$u8
+  callee +50:23 httpFieldBytes -> @nish.httpFieldBytes
+  local +52:11 altValues: u8[][] (const)
+  callee +55:21 httpFieldBytes -> @nish.httpFieldBytes
+  local +56:13 clear: u8[] (const)
+  callee +56:27 httpFieldBytes -> @nish.httpFieldBytes
+  callee +61:30 httpFieldBytes -> @nish.httpFieldBytes
+  callee +62:21 httpFieldBytes -> @nish.httpFieldBytes
 function HttpServer.listenHttp1(this: HttpServer, fd: i32, config: Http1Config, slots: i32, h2c: Http2Config | null): void -> @nish.HttpServer.listenHttp1 [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -45370,6 +45379,17 @@ function HttpServer.h3Expire(this: HttpServer, h3: Http3Server, s: i32, now: i64
   callee +11:9 Http3Connection.reset -> @nish.Http3Connection.reset
   callee +12:9 HttpServer.release -> @nish.HttpServer.release
   callee +13:9 Http3Server.touch -> @nish.Http3Server.touch
+function openHttpServer(limits: HttpServerLimits, router: Router): Result<HttpServer, string> -> @nish.openHttpServer [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: via nish_poll_create
+  calls: nish.HttpServer.constructor nish.httpServerLimitsFault nish_alloc_struct nish_poll_create nish_str_concat nish_str_from_i32
+  pointer limits: size=56 writesThrough=false captured=false passedTo=nish.httpServerLimitsFault#0 nish.HttpServer.constructor#1
+  pointer router: size=192 writesThrough=true captured=true passedTo=nish.HttpServer.constructor#2
+  stackSites=0 stackLocals=0
+  local +0:9 fault: string (const)
+  callee +0:25 httpServerLimitsFault -> @nish.httpServerLimitsFault
+  local +4:9 loop: i32 (const)
+  callee +8:13 new HttpServer -> @nish.HttpServer.constructor
 function httpServerZeros<i32>(n: i64, zero: i32): i32[] -> @nish.httpServerZeros$i32 [instance]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: zero

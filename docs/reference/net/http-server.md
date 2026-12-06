@@ -9,6 +9,7 @@ import {
   HttpServer,
   HttpServerLimits,
   HttpServerRequest,
+  openHttpServer,
 } from "nish/net/http-server";
 ```
 
@@ -35,6 +36,12 @@ for (;;) {
 </scalar-code-group>
 
 <scalar-grid cols="2">
+
+<scalar-card title="open​Http​Server" icon="phosphor/regular/function" href="#openhttpserver">
+
+A server as `new HttpServer(limits, router)` makes one, with a limit outside its range and a readiness loop `pollCreate` could not make, which that constructor panics on, each answered as an `Err`.
+
+</scalar-card>
 
 <scalar-card title="Http​Server" icon="phosphor/regular/cube" href="#httpserver">
 
@@ -106,6 +113,39 @@ in the `h2Holds` family.
 
 </scalar-detail>
 
+## Functions
+
+### openHttpServer
+
+A server as `new HttpServer(limits, router)` makes one, with a limit
+outside its range and a readiness loop `pollCreate` could not make, which
+that constructor panics on, each answered as an `Err`.
+
+```ts
+const openHttpServer: (
+  limits: HttpServerLimits,
+  router: Router,
+) => Result<HttpServer, string>
+```
+
+<scalar-field name="limits" type="HttpServerLimits" required>
+
+the caps and timeouts, as the constructor reads them
+
+</scalar-field>
+
+<scalar-field name="router" type="Router" required>
+
+the routes, which the server keeps and consults at each request head
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;HttpServer, string&gt;">
+
+`Ok` with the server, or `Err` saying which limit is out of range or how `pollCreate` failed
+
+</scalar-field>
+
 ## Classes
 
 ### HttpServer
@@ -122,7 +162,7 @@ class HttpServer
 
 | Member | |
 | --- | --- |
-| `new HttpServer(limits: HttpServerLimits, router: Router)` | A server routing through `router`, held to `limits`. It has no listener yet: add them with `listenHttp1`, `listenHttp1Tls`, `listenH2c`, `listenHttp2Tls` and `listenHttp3`. Panics on a limit outside its range. |
+| `new HttpServer(limits: HttpServerLimits, router: Router, loop: i32 = -1)` | A server routing through `router`, held to `limits`. It has no listener yet: add them with `listenHttp1`, `listenHttp1Tls`, `listenH2c`, `listenHttp2Tls` and `listenHttp3`. Panics on a limit outside its range, and on a readiness loop `pollCreate` could not make, a contract of this constructor: use `openHttpServer` for a `Result`, which answers both as an `Err`. |
 | `scratch: u8[]` | `json` and `problem` write here. |
 | `acceptWebSocket(r: HttpServerRequest, protocol: string): i32` | Accepts `r`'s WebSocket opening handshake, as `Http1Connection` checks it, with `protocol`, empty for none: the 101 is queued and `r` becomes a WebSocket, `socket` set, the program's until `closeWebSocket`. It then comes out of `take` again whenever a message is held (`message`), the connection has room after `sendFrame` answered `H1_AGAIN` (`writable`), or the WebSocket is over (`closed`). Only an HTTP/1.1 request upgrades: one on HTTP/2 or HTTP/3 answers `H1_INVALID` (HTTP/2's extended CONNECT is not served). On anything but 0, `r` is as it was, the program's to answer as any other request: 400, or 426 for a wrong `Sec-WebSocket-Version`. The slot's `idleTimeout` (`Http1Config`) closes a WebSocket nothing moves on, and not `bodyTimeout`. A draining server upgrades no request, and leaves an open WebSocket open until the program closes it. Panics on another server's request; answers `H1_INVALID` for one that is not taken and unanswered. |
 | `after(r: HttpServerRequest): i32` | The next step to run after `r`'s route body has chosen its answer and before it sends it: the steps `before` handed out, highest id first, then `HANDLER_NEXT`; or `HANDLER_ANSWERED` once a step has answered `r`. A step here may still `field` or answer in the body's place. A request `before` was never called for runs no step here. Panics on another server's request. |

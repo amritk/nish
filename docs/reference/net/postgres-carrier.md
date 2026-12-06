@@ -17,6 +17,7 @@ import {
   PG_CARRIER_ROW,
   PgCarrier,
   PgCarrierLimits,
+  openPgCarrier,
 } from "nish/net/postgres-carrier";
 ```
 
@@ -72,6 +73,12 @@ pool.dispose()
 </scalar-code-group>
 
 <scalar-grid cols="2">
+
+<scalar-card title="open​Pg​Carrier" icon="phosphor/regular/function" href="#openpgcarrier">
+
+A carrier as `new PgCarrier(limits, pool, target, handler)` makes one, with each fault that constructor panics on answered as an `Err` instead: a cap or watch id out of range, a target that failed or is not a numeric address, TLS asked for on a Unix socket, `PG_TLS_VERIFY_FULL` with no root certificate to read, and a poll set the system will not create.
+
+</scalar-card>
 
 <scalar-card title="Pg​Carrier" icon="phosphor/regular/cube" href="#pgcarrier">
 
@@ -162,6 +169,55 @@ against a live server. Caps and findings: `docs/security/postgres.md`.
 
 Written for this module; not ported from another implementation.
 
+## Functions
+
+### openPgCarrier
+
+A carrier as `new PgCarrier(limits, pool, target, handler)` makes one, with
+each fault that constructor panics on answered as an `Err` instead: a cap or
+watch id out of range, a target that failed or is not a numeric address,
+TLS asked for on a Unix socket, `PG_TLS_VERIFY_FULL` with no root
+certificate to read, and a poll set the system will not create.
+
+```ts
+const openPgCarrier: (
+  limits: PgCarrierLimits,
+  pool: PgPool,
+  target: PgTarget,
+  handler: HttpHandler,
+) => Result<PgCarrier, string>
+```
+
+<scalar-field name="limits" type="PgCarrierLimits" required>
+
+The caps, as the constructor reads them.
+
+</scalar-field>
+
+<scalar-field name="pool" type="PgPool" required>
+
+The pool whose slots the carrier connects and drives.
+
+</scalar-field>
+
+<scalar-field name="target" type="PgTarget" required>
+
+Where to connect, as `pgTarget` parsed it.
+
+</scalar-field>
+
+<scalar-field name="handler" type="HttpHandler" required>
+
+The handler whose `wait` watches the carrier's sockets.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;PgCarrier, string&gt;">
+
+`Ok` with the carrier, or `Err` with the words the constructor would panic with (and, for the poll set, `pollCreate`'s error).
+
+</scalar-field>
+
 ## Classes
 
 ### PgCarrier
@@ -192,7 +248,7 @@ class PgCarrier
 
 | Member | |
 | --- | --- |
-| `new PgCarrier(limits: PgCarrierLimits, pool: PgPool, target: PgTarget, handler: HttpHandler)` | A carrier for `pool`'s connections to `target`, its descriptor watched on `handler` as `limits.watch`. Panics on a cap or watch id out of range, a target that failed or is not a numeric address, TLS asked for on a Unix socket, `PG_TLS_VERIFY_FULL` with no root certificate to read from `tlsRootsPath` (or the system's store), or a poll set the system will not create. It allocates every table here and opens its poll set, but connects nothing until the first `next()`. |
+| `new PgCarrier(limits: PgCarrierLimits, pool: PgPool, target: PgTarget, handler: HttpHandler, loop: i32 = -1, trust: TlsClientTrust \| null = null)` | A carrier for `pool`'s connections to `target`, its descriptor watched on `handler` as `limits.watch`. Panics on a cap or watch id out of range, a target that failed or is not a numeric address, TLS asked for on a Unix socket, `PG_TLS_VERIFY_FULL` with no root certificate to read from `tlsRootsPath` (or the system's store), or a poll set the system will not create, a contract of this constructor: use `openPgCarrier` for a `Result`, which answers each as an `Err`. It allocates every table here and opens its poll set, but connects nothing until the first `next()`. |
 | `failure: i32` | Behind a `PG_CARRIER_FAILED`: the connection's `PG_ERR_*` failure when it was lost, else `PG_ERR_NONE` (the server's error, or a bind with no room). |
 | `query: i32` | The query the last event is about, as `run` answered it; -1 for none. |
 | `socketError: i32` | Behind a `PG_CARRIER_FAILED` for a lost connection: the socket error that ended it (`-110` for a connect timeout), or 0. |

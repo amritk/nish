@@ -218,7 +218,8 @@ makes each worker call `setCpuAffinity(k)` before `preforkWith` answers it,
 so worker `k` runs on CPU `k` only; a worker the kernel refuses (CPU `k`
 outside the process's mask) says so on stderr and runs unpinned.
 
-More workers than `availableParallelism()` is refused with a panic, since a
+More workers than `availableParallelism()` is refused, said on stderr and
+answered as `PREFORK_SPAWN_FAILED` before any worker starts, since a
 worker past the last CPU would be pinned nowhere and, steered, handed
 nothing. Pinning and steering are Linux's: elsewhere the supervisor says once
 that the workers run unpinned, and the listeners are plain `SO_REUSEPORT`
@@ -411,14 +412,16 @@ the loop again at once, and may write back, but never closes `fd`: the
 supervisor closes it after a hang-up, when the worker is reaped and when it
 stops, and a restarted worker comes with a new one.
 
-Panics, besides, when `serviceWorker` is not below the worker count or the
-count is above 64 with a service worker (63 with `listenPort`), the most
-`spawnWithFds` hands one child; when `pin`, on Linux, asks for more workers
-than `availableParallelism()`; when `listenUdp` asks for more than 255
-workers (62 with a service worker); and, through `preforkInvalid`, on
-seqpacket channels off Linux. A listener or UDP socket that cannot bind,
-or a refused steering that leaves one worker beside a `serviceWorker` past
-0, answers `PREFORK_SPAWN_FAILED` before any worker starts.
+Panics, besides, through `preforkInvalid`, on seqpacket channels off
+Linux. A worker count the supervisor cannot run with answers
+`PREFORK_SPAWN_FAILED` before anything opens, saying why on stderr, since
+NISH_WORKERS or the machine's cores can set it: a `serviceWorker` not below
+the count, or a count above 64 with a service worker (63 with
+`listenPort`), the most `spawnWithFds` hands one child; `pin`, on Linux,
+with more workers than `availableParallelism()`; and `listenUdp` with more
+than 255 workers (62 with a service worker). A listener or UDP socket that
+cannot bind, or a refused steering that leaves one worker beside a
+`serviceWorker` past 0, answers `PREFORK_SPAWN_FAILED` the same way.
 
 ```ts
 const preforkSupervise: <S>(
@@ -785,7 +788,8 @@ descriptor.
 `PREFORK_SPAWN_FAILED: i32`
 
 What `preforkWith` answers when a worker could not be started, or when the
-supervisor could not listen for SIGTERM and so starts none.
+supervisor could not listen for SIGTERM, or was asked for a worker count it
+cannot run with, and so starts none.
 
 </scalar-card>
 
