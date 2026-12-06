@@ -1,0 +1,3 @@
+queries 0: Err: nish/net/postgres-carrier: a PgCarrierLimits cap out of range
+require: Ok
+verify-full: Err: nish/net/postgres-carrier: PG_TLS_VERIFY_FULL with no root certificate to read

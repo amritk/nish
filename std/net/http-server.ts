@@ -994,11 +994,36 @@ const httpServerAdd = (xs: i32[], at: i32, by: i32): i32 => {
   return toI32(next)
 }
 
-/** Panics unless `limits.<name>`, `value`, is within `low` to `high`. */
-const httpServerLimit = (name: string, value: i32, low: i32, high: i32): void => {
+/** Why `limits.<name>`, `value`, is outside `low` to `high`, or "" when it is within. */
+const httpServerLimit = (name: string, value: i32, low: i32, high: i32): string => {
   if (value < low || value > high) {
-    panic(`HttpServer: limits.${name} ${value} is outside ${low} to ${high}`)
+    return `HttpServer: limits.${name} ${value} is outside ${low} to ${high}`
   }
+  return ""
+}
+
+/** Why `limits` holds a value outside its range, naming the first, or "" when every one is within. */
+const httpServerLimitsFault = (limits: HttpServerLimits): string => {
+  const checks: string[] = [
+    httpServerLimit("requests", limits.requests, 1, HTTP_SERVER_MAX_REQUESTS),
+    httpServerLimit("maxBody", limits.maxBody, 0, HTTP_SERVER_MAX_BODY),
+    httpServerLimit("maxHead", limits.maxHead, 256, HTTP_SERVER_MAX_HEAD),
+    httpServerLimit("maxFields", limits.maxFields, 1, 1024),
+    httpServerLimit("maxResponseFields", limits.maxResponseFields, 2, 256),
+    httpServerLimit("bodyTimeout", limits.bodyTimeout, 1, 2147483647),
+    httpServerLimit("idleTimeout", limits.idleTimeout, 1, 2147483647),
+    httpServerLimit("prefaceTimeout", limits.prefaceTimeout, 1, 2147483647),
+    httpServerLimit("altSvcMaxAge", limits.altSvcMaxAge, 0, 2147483647),
+    httpServerLimit("altSvcPort", limits.altSvcPort, 0, 65535),
+    httpServerLimit("maxEvents", limits.maxEvents, 1, 65536),
+    httpServerLimit("minEvents", limits.minEvents, 1, 65536)
+  ]
+  for (const fault of checks) {
+    if (fault.length > 0) {
+      return fault
+    }
+  }
+  return ""
 }
 
 // The HTTP/2 connection preface (RFC 9113 §3.4), which `listenHttp1`'s `h2c` reads a connection's first bytes against.
@@ -1216,23 +1241,19 @@ export class HttpServer {
    * A server routing through `router`, held to `limits`. It has no listener
    * yet: add them with `listenHttp1`, `listenHttp1Tls`, `listenH2c`,
    * `listenHttp2Tls` and `listenHttp3`.
-   * Panics on a limit outside its range.
+   * Panics on a limit outside its range, and on a readiness loop
+   * `pollCreate` could not make, a contract of this constructor: use
+   * `openHttpServer` for a `Result`, which answers both as an `Err`.
    * @param limits the caps and timeouts, read once here
    * @param router the routes, which the server keeps and consults at each request head
+   * @param loop a readiness loop from `pollCreate` for the server to own, or
+   *   -1 (the default) to make one here
    */
-  constructor(limits: HttpServerLimits, router: Router) {
-    httpServerLimit("requests", limits.requests, 1, HTTP_SERVER_MAX_REQUESTS)
-    httpServerLimit("maxBody", limits.maxBody, 0, HTTP_SERVER_MAX_BODY)
-    httpServerLimit("maxHead", limits.maxHead, 256, HTTP_SERVER_MAX_HEAD)
-    httpServerLimit("maxFields", limits.maxFields, 1, 1024)
-    httpServerLimit("maxResponseFields", limits.maxResponseFields, 2, 256)
-    httpServerLimit("bodyTimeout", limits.bodyTimeout, 1, 2147483647)
-    httpServerLimit("idleTimeout", limits.idleTimeout, 1, 2147483647)
-    httpServerLimit("prefaceTimeout", limits.prefaceTimeout, 1, 2147483647)
-    httpServerLimit("altSvcMaxAge", limits.altSvcMaxAge, 0, 2147483647)
-    httpServerLimit("altSvcPort", limits.altSvcPort, 0, 65535)
-    httpServerLimit("maxEvents", limits.maxEvents, 1, 65536)
-    httpServerLimit("minEvents", limits.minEvents, 1, 65536)
+  constructor(limits: HttpServerLimits, router: Router, loop: i32 = -1) {
+    const fault: string = httpServerLimitsFault(limits)
+    if (fault.length > 0) {
+      panic(fault)
+    }
     httpServerLimit("maxWaitUs", limits.maxWaitUs, 0, 1000000)
     httpServerLimit("jsonBytes", limits.jsonBytes, 256, HTTP_SERVER_MAX_BODY)
     this.router = router
@@ -1312,7 +1333,7 @@ export class HttpServer {
     this.h3Streams = []
     this.h3Reqs = []
     this.h3Count = []
-    this.loop = pollCreate()
+    this.loop = loop === -1 ? pollCreate() : loop
     if (this.loop < 0) {
       panic(`HttpServer: pollCreate failed: ${this.loop}`)
     }
@@ -5329,4 +5350,24 @@ export class HttpServer {
       }
     }
   }
+}
+
+/**
+ * A server as `new HttpServer(limits, router)` makes one, with a limit
+ * outside its range and a readiness loop `pollCreate` could not make, which
+ * that constructor panics on, each answered as an `Err`.
+ * @param limits the caps and timeouts, as the constructor reads them
+ * @param router the routes, which the server keeps and consults at each request head
+ * @returns `Ok` with the server, or `Err` saying which limit is out of range or how `pollCreate` failed
+ */
+export const openHttpServer = (limits: HttpServerLimits, router: Router): Result<HttpServer, string> => {
+  const fault: string = httpServerLimitsFault(limits)
+  if (fault.length > 0) {
+    return Err(fault)
+  }
+  const loop: i32 = pollCreate()
+  if (loop < 0) {
+    return Err(`HttpServer: pollCreate failed: ${loop}`)
+  }
+  return Ok(new HttpServer(limits, router, loop))
 }

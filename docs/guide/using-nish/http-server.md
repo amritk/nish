@@ -23,6 +23,9 @@ keeps panic sites no proof removes yet, so a call to it is refused by default
 until the standard library is made panic-free. The code around the calls
 builds under the default: it makes the router with `routerChecked`, which gives
 `Err` for a limit outside its range where `new Router` panics.
+`openHttpServer(limits, router)` does the same for the server: it gives `Err`
+for a limit outside its range, or for a poll set the system would not create,
+where `new HttpServer` panics.
 
 <!-- allow-panics: calls `std/net/http-server.ts` code that keeps panic sites, and reaches those of `std/net/http3-server.ts`, `std/net/router.ts` and `std/net/buffer-pool.ts`, that no proof removes yet -->
 <!-- nish:ok --allow-panics -->
