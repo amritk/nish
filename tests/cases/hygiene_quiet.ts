@@ -19,13 +19,12 @@ export const main = (): i32 => {
   const small = big > toU32(1);
   const signed: i32 = -1;
   // A block that holds a comment is empty on purpose, and an unsigned
-  // remainder is never negative, so `% 2 === 1` is its odd test, and neither
-  // is a literal's.
+  // remainder is never negative, so `% 2 === 1` is its odd test (a literal's
+  // is in tests/link/correctness_remainder_literal_quiet).
   if (turns > 5) {
     // more than five turns needs nothing extra
   }
   const odd = big % 2 === 1;
-  const seven = 7 % 2 === 1;
-  console.log(`${turns} ${isNan} ${finite} ${big >= again} ${small} ${signed < 0} ${odd} ${seven}`);
+  console.log(`${turns} ${isNan} ${finite} ${big >= again} ${small} ${signed < 0} ${odd}`);
   return 0;
 };

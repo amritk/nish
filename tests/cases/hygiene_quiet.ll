@@ -30,7 +30,6 @@ entry:
   %small.addr = alloca i1, align 1
   %signed.addr = alloca i32, align 4
   %odd.addr = alloca i1, align 1
-  %seven.addr = alloca i1, align 1
   %arena.mark = call i64 @nish_arena_mark()
   store i32 7, i32* %_ignored.addr, align 4
   store i32 0, i32* %turns.addr, align 4
@@ -116,43 +115,36 @@ if.end:
   %40 = urem i32 %39, 2
   %41 = icmp eq i32 %40, 1
   store i1 %41, i1* %odd.addr, align 1
-  %42 = srem i32 7, 2
-  %43 = icmp eq i32 %42, 1
-  store i1 %43, i1* %seven.addr, align 1
-  %44 = load i32, i32* %turns.addr, align 4
-  %45 = call i8* @nish_str_from_i32(i32 %44)
-  %46 = call i8* @nish_str_concat(i8* %45, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
-  %47 = load i1, i1* %isNan.addr, align 1
-  %48 = select i1 %47, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*)
-  %49 = call i8* @nish_str_concat(i8* %46, i8* %48)
-  %50 = call i8* @nish_str_concat(i8* %49, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
-  %51 = load i1, i1* %finite.addr, align 1
-  %52 = select i1 %51, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*)
-  %53 = call i8* @nish_str_concat(i8* %50, i8* %52)
-  %54 = call i8* @nish_str_concat(i8* %53, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
-  %55 = load i32, i32* %big.addr, align 4
-  %56 = load i32, i32* %again.addr, align 4
-  %57 = icmp uge i32 %55, %56
-  %58 = select i1 %57, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*)
-  %59 = call i8* @nish_str_concat(i8* %54, i8* %58)
-  %60 = call i8* @nish_str_concat(i8* %59, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
-  %61 = load i1, i1* %small.addr, align 1
-  %62 = select i1 %61, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*)
-  %63 = call i8* @nish_str_concat(i8* %60, i8* %62)
-  %64 = call i8* @nish_str_concat(i8* %63, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
-  %65 = load i32, i32* %signed.addr, align 4
-  %66 = icmp slt i32 %65, 0
-  %67 = select i1 %66, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*)
-  %68 = call i8* @nish_str_concat(i8* %64, i8* %67)
-  %69 = call i8* @nish_str_concat(i8* %68, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
-  %70 = load i1, i1* %odd.addr, align 1
-  %71 = select i1 %70, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*)
-  %72 = call i8* @nish_str_concat(i8* %69, i8* %71)
-  %73 = call i8* @nish_str_concat(i8* %72, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
-  %74 = load i1, i1* %seven.addr, align 1
-  %75 = select i1 %74, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*)
-  %76 = call i8* @nish_str_concat(i8* %73, i8* %75)
-  call void @nish_print(i8* %76)
+  %42 = load i32, i32* %turns.addr, align 4
+  %43 = call i8* @nish_str_from_i32(i32 %42)
+  %44 = call i8* @nish_str_concat(i8* %43, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %45 = load i1, i1* %isNan.addr, align 1
+  %46 = select i1 %45, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*)
+  %47 = call i8* @nish_str_concat(i8* %44, i8* %46)
+  %48 = call i8* @nish_str_concat(i8* %47, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %49 = load i1, i1* %finite.addr, align 1
+  %50 = select i1 %49, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*)
+  %51 = call i8* @nish_str_concat(i8* %48, i8* %50)
+  %52 = call i8* @nish_str_concat(i8* %51, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %53 = load i32, i32* %big.addr, align 4
+  %54 = load i32, i32* %again.addr, align 4
+  %55 = icmp uge i32 %53, %54
+  %56 = select i1 %55, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*)
+  %57 = call i8* @nish_str_concat(i8* %52, i8* %56)
+  %58 = call i8* @nish_str_concat(i8* %57, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %59 = load i1, i1* %small.addr, align 1
+  %60 = select i1 %59, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*)
+  %61 = call i8* @nish_str_concat(i8* %58, i8* %60)
+  %62 = call i8* @nish_str_concat(i8* %61, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %63 = load i32, i32* %signed.addr, align 4
+  %64 = icmp slt i32 %63, 0
+  %65 = select i1 %64, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*)
+  %66 = call i8* @nish_str_concat(i8* %62, i8* %65)
+  %67 = call i8* @nish_str_concat(i8* %66, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %68 = load i1, i1* %odd.addr, align 1
+  %69 = select i1 %68, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*)
+  %70 = call i8* @nish_str_concat(i8* %67, i8* %69)
+  call void @nish_print(i8* %70)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
