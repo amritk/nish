@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 847 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 852 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -16136,4 +16136,140 @@ The message of an error contains:
 
 ```log
 …: build with `--embed-tzdata` to compile the IANA time zones into the program, or `--embed-tzdata=named` for only the zones it names — the chain that reaches it: …
+```
+
+## NL2856
+
+The message of an error contains:
+
+```log
+…` decides nothing; make one branch do what it was meant to, or drop the `if` and keep one branch
+```
+
+[`nl2856_same_branches.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2856_same_branches.ts):
+
+```ts
+// NL2856: an `if` whose two branches run the same code tests its condition
+// for nothing.
+const sign = (n: i32): i32 => {
+  if (n < 0) {
+    return 1;
+  } else {
+    return 1;
+  }
+};
+
+export const main = (): i32 => sign(-4) - 1;
+```
+
+```log
+Both branches of this `if` run the same code, so `n < 0` decides nothing; make one branch do what it was meant to, or drop the `if` and keep one branch
+```
+
+## NL2857
+
+The message of an error contains:
+
+```log
+…`, so its condition decides nothing; make one arm the value it was meant to be, or write the arm alone
+```
+
+[`nl2857_same_arms.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2857_same_arms.ts):
+
+```ts
+// NL2857: a conditional whose two arms are the same tests its condition for
+// nothing.
+const low = (n: i32): i32 => (n > 2 ? n & 1 : n & 1);
+
+export const main = (): i32 => low(2);
+```
+
+```log
+Both arms of `n > 2 ? n & 1 : n & 1` are `n & 1`, so its condition decides nothing; make one arm the value it was meant to be, or write the arm alone
+```
+
+## NL2858
+
+The message of an error contains:
+
+```log
+…, or fill it with what it was meant to do (a block empty on purpose holds a comment saying why)
+```
+
+[`nl2858_empty_block.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2858_empty_block.ts):
+
+```ts
+// NL2858: an empty `else` block is a branch whose code was never written.
+const clamp = (n: i32): i32 => {
+  let r = n;
+  if (n > 10) {
+    r = 10;
+  } else {
+  }
+  return r;
+};
+
+export const main = (): i32 => clamp(3) - 3;
+```
+
+```log
+This `else` block is empty; delete the `else`, or fill it with what it was meant to do (a block empty on purpose holds a comment saying why)
+```
+
+## NL2859
+
+The message of an error contains:
+
+```log
+…), because a remainder takes the sign of its left operand (`-3 % 2` is `-1`); test `…
+```
+
+[`nl2859_signed_remainder.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2859_signed_remainder.ts):
+
+```ts
+// NL2859: `n % 2 === 1` on a signed integer is false for every negative odd
+// `n`, since `-3 % 2` is `-1`.
+const isOdd = (n: i32): boolean => n % 2 === 1;
+
+export const main = (): i32 => (isOdd(-3) ? 0 : 1);
+```
+
+```log
+`n % 2 === 1` is false for every negative odd `n` (i32), because a remainder takes the sign of its left operand (`-3 % 2` is `-1`); test `n % 2 !== 0`
+```
+
+## NL2860
+
+The message of an error contains:
+
+```log
+…` and has no `default`, so such a value runs none of its clauses; add the missing `case`, or a `default` saying what the rest do
+```
+
+[`nl2860_switch_missing_member.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2860_switch_missing_member.ts):
+
+```ts
+// NL2860: a `switch` over an enum with no `default` that names no `case` for
+// a member runs none of its clauses for that member.
+enum Color {
+  Red,
+  Green,
+  Blue,
+}
+
+const code = (c: Color): i32 => {
+  switch (c) {
+    case Color.Red:
+      return 1;
+    case Color.Green:
+      return 2;
+  }
+  return 0;
+};
+
+export const main = (): i32 => code(Color.Blue);
+```
+
+```log
+This `switch` names no `case` for `Color.Blue` and has no `default`, so such a value runs none of its clauses; add the missing `case`, or a `default` saying what the rest do
 ```

@@ -23,7 +23,7 @@ export const main = (): number => {
   // written at the top of the argument.
   let m = -4;
   const pick = true;
-  const b = s.substring(m, pick ? (m = s.length) : (m = s.length));
+  const b = s.substring(m, pick ? (m = s.length) : (m = s.length - 1));
   console.log(`b [${b}] ${b.length}`);
 
   // The other direction: a call in argument 1 takes nothing away from a bound

@@ -94,7 +94,7 @@ ovf.ok:
   store i8* %11, i8** %s.addr, align 8
   %12 = load i32, i32* %i.addr, align 4
   %13 = srem i32 %12, 2
-  %14 = icmp eq i32 %13, 1
+  %14 = icmp ne i32 %13, 0
   br i1 %14, label %if.then, label %if.end
 
 if.then:

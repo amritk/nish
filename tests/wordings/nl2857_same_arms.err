@@ -1,0 +1,1 @@
+Both arms of `n > 2 ? n & 1 : n & 1` are `n & 1`, so its condition decides nothing; make one arm the value it was meant to be, or write the arm alone

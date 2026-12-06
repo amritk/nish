@@ -1,0 +1,1 @@
+main.ts:6:7: error: Both branches of this `if` run the same code, so `n > 3` decides nothing; make one branch do what it was meant to, or drop the `if` and keep one branch

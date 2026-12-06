@@ -14,7 +14,7 @@ export const main = (): number => {
   // The length the emitter loaded is the old two-byte one, so the clamp on `n`
   // has to stay: without it the copy starts at the end of `"hi"` and runs
   // nine bytes past it.
-  const a = s.substring((s = long).length > 0 ? (n = s.length) : (n = s.length), n);
+  const a = s.substring((s = long).length > 0 ? (n = s.length) : (n = 0), n);
   console.log(`a [${a}] ${a.length}`);
 
   // A literal `0` is proven with no facts at all -- no string has a negative

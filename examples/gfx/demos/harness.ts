@@ -452,7 +452,7 @@ const sortedMedian = (n: i32): f64 => {
   if (n < 1 || mid < 0 || mid >= DEMO_RING || mid >= SORTED.length) {
     return 0.0
   }
-  if (n % 2 === 1 || mid < 1) {
+  if (n % 2 !== 0 || mid < 1) {
     return SORTED[mid]
   }
   return (SORTED[mid - 1] + SORTED[mid]) / 2.0

@@ -2068,7 +2068,6 @@ const diagnosticRules = (): string[] => [
   "NL2117",
   "Cannot push ",
   "NL2186",
-
 ]
 
 /**

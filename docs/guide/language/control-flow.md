@@ -215,6 +215,33 @@ labels name every member of an enum. The exception is a `switch` on a
 [union's tag](unions.md#a-switch-that-covers-every-variant) whose labels name
 every variant: nothing else can reach its end.
 
+A `switch` on an enum, or on a union's tag, with no `default` must name
+every member. One left out is refused, with the missing members named, since
+a member added later would fall through it unnoticed. Add the `case`, or a
+`default` that says what the rest do:
+
+<!-- nish:err NL2860 -->
+```ts
+enum Light {
+  Red,
+  Amber,
+  Green,
+}
+const wait = (l: Light): i32 => {
+  switch (l) {
+    case Light.Red:
+      return 30;
+    case Light.Amber:
+      return 3;
+  }
+  return 0;
+};
+export const main = (): i32 => {
+  console.log(wait(Light.Green));
+  return 0;
+};
+```
+
 ## Unreachable code is an error
 
 Code after a `return`, `break`, `continue`, `panic(…)` or `process.exit(…)`
@@ -245,7 +272,14 @@ meant. Nish refuses them, where other compilers warn or say nothing:
   `xs[i] - xs[i]`;
 - an `else if` that repeats an earlier condition of the same `if`, so its
   branch can never run;
-- an unsigned value tested for its sign, `u < 0`, which is always false.
+- an unsigned value tested for its sign, `u < 0`, which is always false;
+- an `if` / `else` whose two branches are the same code, or a conditional
+  operator whose two arms are the same expression, so the condition decides
+  nothing;
+- an empty `if` or `else` block: an empty `else` is deleted, and an empty
+  `if` with an `else` becomes the `else` under the negated condition;
+- `x % 2 === 1` on a signed integer, which is false for every negative odd
+  `x` because the remainder takes the sign of `x`: write `x % 2 !== 0`.
 
 <!-- nish:err NL2716 -->
 ```ts

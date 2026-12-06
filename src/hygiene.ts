@@ -81,7 +81,13 @@ export const checkHygiene = (ctx: CheckContext, body: Node): void => {
  * is what `--fix` applies for it, and `review` what `--json` offers for a
  * reader to apply by choice; either may be empty.
  */
-export const holdFinding = (ctx: CheckContext, node: Node, message: string, fix: Edit[], review: Edit[]): void => {
+export const holdFinding = (
+  ctx: CheckContext,
+  node: Node,
+  message: string,
+  fix: Edit[],
+  review: Edit[]
+): void => {
   const key = `hygiene ${node.id}`
   if (ctx.reportedOnce.has(key)) {
     return
@@ -710,7 +716,11 @@ const checkSameBranches = (ctx: CheckContext, node: Node): void => {
   const condition = node.children[0]
   const then = node.children[1]
   const otherwise = node.children[2]
-  if (otherwise.kind === NodeKind.Empty || isEmptyBlock(ctx, then) || !sameCode(ctx.program, then, otherwise)) {
+  if (
+    otherwise.kind === NodeKind.Empty ||
+    isEmptyBlock(ctx, then) ||
+    !sameCode(ctx.program, then, otherwise)
+  ) {
     return
   }
   const keep: Edit[] = isPure(condition) ? [ctx.edit(node.start, node.end, ctx.textOf(then))] : []
@@ -766,8 +776,45 @@ const negated = (ctx: CheckContext, condition: Node): string => {
   if (bare.kind === NodeKind.Unary && bare.text === "!") {
     return ctx.textOf(bare.children[0])
   }
+  if (bare.kind === NodeKind.Binary) {
+    const opposite = oppositeComparison(ctx, bare)
+    if (opposite !== "") {
+      return `${ctx.textOf(bare.children[0])} ${opposite} ${ctx.textOf(bare.children[1])}`
+    }
+  }
   const plain = bare.kind === NodeKind.Ident || bare.kind === NodeKind.Member || bare.kind === NodeKind.Call
   return plain && bare === condition ? `!${ctx.textOf(condition)}` : `!(${ctx.textOf(condition)})`
+}
+
+/**
+ * The comparison that is false exactly where `node`'s is true, or "": `===`
+ * and `!==` swap on any type, and an ordering swaps only on integers, since
+ * on a float both `x < y` and `x >= y` are false for NaN.
+ */
+const oppositeComparison = (ctx: CheckContext, node: Node): string => {
+  const op = node.text
+  if (op === "===") {
+    return "!=="
+  }
+  if (op === "!==") {
+    return "==="
+  }
+  if (
+    !isInteger(ctx.program.nodeTypes[node.children[0].id]) ||
+    !isInteger(ctx.program.nodeTypes[node.children[1].id])
+  ) {
+    return ""
+  }
+  if (op === "<") {
+    return ">="
+  }
+  if (op === ">=") {
+    return "<"
+  }
+  if (op === ">") {
+    return "<="
+  }
+  return op === "<=" ? ">" : ""
 }
 
 /**
@@ -781,7 +828,8 @@ const checkEmptyBlock = (ctx: CheckContext, scope: HygieneScope, node: Node, del
   const condition = node.children[0]
   const then = node.children[1]
   const otherwise = node.children[2]
-  const why = ", or fill it with what it was meant to do (a block empty on purpose holds a comment saying why)"
+  const why =
+    ", or fill it with what it was meant to do (a block empty on purpose holds a comment saying why)"
   if (isEmptyBlock(ctx, otherwise) && !isEmptyBlock(ctx, then)) {
     holdFinding(
       ctx,
@@ -843,11 +891,10 @@ const checkSignedRemainder = (ctx: CheckContext, node: Node): void => {
   if (!isTwo(divisor) || !isInteger(type) || isUnsigned(type)) {
     return
   }
-  const zero = right.kind === NodeKind.Bigint || left.kind === NodeKind.Bigint ? "0n" : "0"
   const flipped = equal ? "!==" : "==="
   const fixed = oneRight
-    ? `${ctx.textOf(node.children[0])} ${flipped} ${zero}`
-    : `${zero} ${flipped} ${ctx.textOf(node.children[1])}`
+    ? `${ctx.textOf(node.children[0])} ${flipped} 0`
+    : `0 ${flipped} ${ctx.textOf(node.children[1])}`
   holdFinding(
     ctx,
     node,
@@ -857,8 +904,6 @@ const checkSignedRemainder = (ctx: CheckContext, node: Node): void => {
   )
 }
 
-const isOne = (node: Node): boolean =>
-  (node.kind === NodeKind.Number && node.text === "1") || (node.kind === NodeKind.Bigint && node.text === "1n")
+const isOne = (node: Node): boolean => node.kind === NodeKind.Number && node.text === "1"
 
-const isTwo = (node: Node): boolean =>
-  (node.kind === NodeKind.Number && node.text === "2") || (node.kind === NodeKind.Bigint && node.text === "2n")
+const isTwo = (node: Node): boolean => node.kind === NodeKind.Number && node.text === "2"
