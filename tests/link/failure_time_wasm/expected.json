@@ -1,1 +1,1 @@
-{"file":"tests/link/failure_time_wasm/main.ts","line":4,"column":13,"endLine":4,"endColumn":60,"severity":"error","code":"NL2404","message":"`withTime` reaches the operating system, and a wasm32 build has none to reach"}
+{"file":"tests/link/failure_time_wasm/main.ts","line":4,"column":13,"endLine":4,"endColumn":60,"severity":"error","code":"NL2404","doc":"docs/reference/diagnostics/nl2xxx.md#nl2404","message":"`withTime` reaches the operating system, and a wasm32 build has none to reach"}

@@ -1,1 +1,1 @@
-{"file":"tests/link/missing_module_names/main.ts","line":4,"column":30,"endLine":4,"endColumn":38,"severity":"error","code":"NL3006","message":"Cannot find module `./nope` (looked for tests/link/missing_module_names/nope.ts)"}
+{"file":"tests/link/missing_module_names/main.ts","line":4,"column":30,"endLine":4,"endColumn":38,"severity":"error","code":"NL3006","doc":"docs/reference/diagnostics/nl3xxx.md#nl3006","message":"Cannot find module `./nope` (looked for tests/link/missing_module_names/nope.ts)"}

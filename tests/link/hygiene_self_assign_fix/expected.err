@@ -1,0 +1,1 @@
+main.ts:8:3: error: `x = x` assigns `x` to itself, which does nothing

@@ -602,6 +602,47 @@ export class CheckContext {
   }
 
   /**
+   * The edit that deletes the statement `node`, its `;` with it. A statement
+   * alone on its line takes the line with it, indentation and newline, so the
+   * fixed file has no blank line where it stood; one that shares its line
+   * loses only itself and the spaces after it.
+   */
+  deleteStatement(node: Node): Edit {
+    const text = this.source.text
+    let end = node.end
+    while (end >= 0 && end < text.length && (text.charCodeAt(end) === 32 || text.charCodeAt(end) === 9)) {
+      end = end + 1
+    }
+    if (
+      end >= 0 &&
+      end < text.length &&
+      text.charCodeAt(end) === 59 &&
+      (node.end === 0 || text.charCodeAt(node.end - 1) !== 59)
+    ) {
+      end = end + 1
+      while (end >= 0 && end < text.length && (text.charCodeAt(end) === 32 || text.charCodeAt(end) === 9)) {
+        end = end + 1
+      }
+    }
+    let start = node.start
+    while (start > 0 && (text.charCodeAt(start - 1) === 32 || text.charCodeAt(start - 1) === 9)) {
+      start = start - 1
+    }
+    const lineStart = start === 0 || text.charCodeAt(start - 1) === 10
+    const lineEnd = end === text.length || text.charCodeAt(end) === 10 || text.charCodeAt(end) === 13
+    if (lineStart && lineEnd) {
+      if (end < text.length && text.charCodeAt(end) === 13) {
+        end = end + 1
+      }
+      if (end < text.length && text.charCodeAt(end) === 10) {
+        end = end + 1
+      }
+      return new Edit(start, end, "")
+    }
+    return new Edit(lineEnd ? start : node.start, end, "")
+  }
+
+  /**
    * The byte offset of a binary node's operator token, or -1 when it cannot
    * be found. The tree keeps the operator as `text` and no span for it, so a
    * scratch lexer skips the trivia after the left operand — the parser's own

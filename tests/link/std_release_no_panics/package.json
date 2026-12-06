@@ -1,0 +1,7 @@
+{
+  "name": "std-release-no-panics",
+  "private": true,
+  "nish": {
+    "noPanic": ["main.ts"]
+  }
+}

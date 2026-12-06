@@ -241,6 +241,17 @@ const startsCharacter = (byte: i32): boolean => (byte & 0xc0) !== 0x80
 const isFourByteLead = (byte: i32): boolean => (byte & 0xf8) === 0xf0
 
 /**
+ * Where `code`'s rule is documented, relative to the repository: its band's
+ * page under `docs/reference/diagnostics/`, which `scripts/gen-reference.mjs`
+ * writes with one `## NLxxxx` heading per code, and that heading's anchor.
+ * `--json` prints it as `doc` on every object. It is computed rather than
+ * looked up, so `tests/run.js` holds every code `src/codes.ts` can answer to a
+ * heading on the page this names ("doc: every code ...").
+ */
+export const docFor = (code: string): string =>
+  `docs/reference/diagnostics/nl${code.substring(2, 3)}xxx.md#nl${code.substring(2, code.length)}`
+
+/**
  * One edit of a machine-applicable fix: replace the bytes `[start, end)` of
  * the diagnostic's own file with `text`. `start === end` is an insertion.
  *
@@ -443,7 +454,9 @@ export class Diagnostic {
    * error keeps its `syntax error: ` prefix inside `message`, because its
    * severity is still `error`. `code` is the stable identifier from
    * `src/codes.ts` — the field to key on rather than the prose, since the
-   * prose may improve and the code may not.
+   * prose may improve and the code may not. `doc` follows it: the code's
+   * reference page and anchor (`docFor`), so a reader goes from the refusal to
+   * the rule without a search.
    *
    * The key order is the one stage0's `diagnosticJson` printed, and a reader
    * that compared lines byte for byte still can: `fix` comes last, after
@@ -464,7 +477,7 @@ export class Diagnostic {
     const severity = warning ? this.kind : "error"
     const message = this.kind === "error" || warning ? this.text : `${this.kind}: ${this.text}`
     const code = codeFor(this.kind, this.text)
-    return `{"file":${jsonQuote(this.source.path)},"line":${this.line},"column":${this.column},"endLine":${endLine},"endColumn":${endColumn},"severity":"${severity}","code":"${code}","message":${jsonQuote(message)}${this.notesJson()}${this.packageJson()}${this.editsJson("fix", this.edits)}${this.editsJson("review", this.review)}}`
+    return `{"file":${jsonQuote(this.source.path)},"line":${this.line},"column":${this.column},"endLine":${endLine},"endColumn":${endColumn},"severity":"${severity}","code":"${code}","doc":"${docFor(code)}","message":${jsonQuote(message)}${this.notesJson()}${this.packageJson()}${this.editsJson("fix", this.edits)}${this.editsJson("review", this.review)}}`
   }
 
   /** `,"notes":[...]` for `json()`, or `""` when there are none. */

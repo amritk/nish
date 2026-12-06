@@ -149,7 +149,7 @@ nish run --json greet.ts
 ```
 
 ```json
-{"file":"greet.ts","line":8,"column":17,"endLine":8,"endColumn":20,"severity":"error","code":"NL2117","message":"Argument 2 of `greet`: expected i32, got string"}
+{"file":"greet.ts","line":8,"column":17,"endLine":8,"endColumn":20,"severity":"error","code":"NL2117","doc":"docs/reference/diagnostics/nl2xxx.md#nl2117","message":"Argument 2 of `greet`: expected i32, got string"}
 ```
 
 The code here is `NL2117`. A message's wording can change between releases,

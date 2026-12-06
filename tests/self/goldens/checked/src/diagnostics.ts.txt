@@ -153,6 +153,10 @@ function startsCharacter(byte: i32): boolean -> @startsCharacter
 function isFourByteLead(byte: i32): boolean -> @isFourByteLead
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
+function docFor(code: string): string -> @docFor [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat nish_str_new
+  stackSites=0 stackLocals=0
 function Edit.constructor(this: Edit, start: i32, end: i32, text: string): void -> @Edit.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: end start text
@@ -271,7 +275,7 @@ function Diagnostic.note(this: Diagnostic, style: Style): string -> @Diagnostic.
   callee +3:60 paintText -> @paintText
 function Diagnostic.json(this: Diagnostic): string -> @Diagnostic.json [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: Diagnostic.editsJson Diagnostic.isWarning Diagnostic.notesJson Diagnostic.packageJson SourceFile.columnOf SourceFile.lineOf codeFor jsonQuote nish_str_concat nish_str_eq nish_str_from_i32
+  calls: Diagnostic.editsJson Diagnostic.isWarning Diagnostic.notesJson Diagnostic.packageJson SourceFile.columnOf SourceFile.lineOf codeFor docFor jsonQuote nish_str_concat nish_str_eq nish_str_from_i32
   pointer this: size=64 writesThrough=false captured=false passedTo=Diagnostic.isWarning#0 Diagnostic.notesJson#0 Diagnostic.packageJson#0 Diagnostic.editsJson#0 Diagnostic.editsJson#0
   stackSites=0 stackLocals=0
   local +0:11 endLine: i32 (const)
@@ -285,11 +289,12 @@ function Diagnostic.json(this: Diagnostic): string -> @Diagnostic.json [exported
   local +5:11 code: string (const)
   callee +5:18 codeFor -> @codeFor
   callee +6:23 jsonQuote -> @jsonQuote
-  callee +6:196 jsonQuote -> @jsonQuote
-  callee +6:217 Diagnostic.notesJson -> @Diagnostic.notesJson
-  callee +6:236 Diagnostic.packageJson -> @Diagnostic.packageJson
-  callee +6:257 Diagnostic.editsJson -> @Diagnostic.editsJson
-  callee +6:293 Diagnostic.editsJson -> @Diagnostic.editsJson
+  callee +6:193 docFor -> @docFor
+  callee +6:220 jsonQuote -> @jsonQuote
+  callee +6:241 Diagnostic.notesJson -> @Diagnostic.notesJson
+  callee +6:260 Diagnostic.packageJson -> @Diagnostic.packageJson
+  callee +6:281 Diagnostic.editsJson -> @Diagnostic.editsJson
+  callee +6:317 Diagnostic.editsJson -> @Diagnostic.editsJson
 function Diagnostic.notesJson(this: Diagnostic): string -> @Diagnostic.notesJson [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: jsonQuote nish_alloc_struct nish_array_grow nish_str_concat

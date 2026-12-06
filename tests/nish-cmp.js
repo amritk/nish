@@ -14276,6 +14276,10 @@ const FRAMEBUFFER_PRIVATE = "make Framebuffer's fields private and its sizes fal
 
 /** #2595's release-note words: the squash subject carries them. */
 const STD_KEPT_SWEEP = "turn the std panics that are input or environment errors into results"
+
+// The WP87 S3 subject: the slice sites left in std/release.ts are proven.
+const RELEASE_SLICES = "Prove the slice sites left in release"
+
 /** WP87 S4's release-note words: the squash subject carries them verbatim. */
 const SQLITE_CROSSINGS = "the ffi-nul and overflow sites at sqlite's adapter crossings"
 
@@ -29161,6 +29165,12 @@ const DECLARED = [
     file: "main.ll",
     changelog: FRAMEBUFFER_PRIVATE,
     why: "tryFramebuffer no longer builds an empty framebuffer and sizes it through a shared helper: it checks the size and builds the framebuffer itself, so the entry the program compiles differs from the seed's",
+  },
+  {
+    program: "tests/link/std_release_no_panics/main.ts",
+    file: "exit",
+    changelog: RELEASE_SLICES,
+    why: "release's six slice sites are proven by guards on the lengths, so a noPanic module can call releaseTagFromLocation and the cache helpers, where the seed refuses the call for its slice at std/release.ts",
   },
 ]
 

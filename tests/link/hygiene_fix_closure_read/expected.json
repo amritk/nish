@@ -1,0 +1,1 @@
+{"file":"tests/link/hygiene_fix_closure_read/main.ts","line":12,"column":5,"endLine":12,"endColumn":10,"severity":"error","code":"NL2713","doc":"docs/reference/diagnostics/nl2xxx.md#nl2713","message":"This statement has no effect: its value is computed and thrown away; delete it, or use the value","review":[{"line":12,"column":1,"endLine":13,"endColumn":1,"text":""}]}
