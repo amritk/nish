@@ -1,3 +1,1 @@
 main.ts:6:3: error: This statement has no effect: its value is computed and thrown away; delete it, or use the value
-main.ts:7:24: error: This statement has no effect: its value is computed and thrown away; delete it, or use the value
-main.ts:8:3: error: This statement has no effect: its value is computed and thrown away (to assign, write `=`); delete it, or use the value

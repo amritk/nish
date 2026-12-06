@@ -1,3 +1,1 @@
 main.ts:8:3: error: `x = x` assigns `x` to itself, which does nothing
-main.ts:9:8: error: `x = x` assigns `x` to itself, which does nothing
-main.ts:10:14: error: `x = x` assigns `x` to itself, which does nothing
