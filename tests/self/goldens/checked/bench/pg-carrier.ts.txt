@@ -44864,7 +44864,7 @@ function PgCarrier.constructor(this: PgCarrier, limits: PgCarrierLimits, pool: P
   local +10:11 config: PgConfig (const)
   callee +10:30 PgPool.settings -> @nish.PgPool.settings
   callee +13:7 PgPool.carryTls -> @nish.PgPool.carryTls
-  callee +16:88 pgCarrierTrust -> @nish.pgCarrierTrust
+  callee +16:66 pgCarrierTrust -> @nish.pgCarrierTrust
   local +26:11 size: i32 (const)
   local +27:11 ready: i32[] (const)
   local +28:11 sockets: PgCarrierSlot[] (const)
