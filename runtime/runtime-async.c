@@ -31,8 +31,9 @@
  * `(generation << 32) | (slot + 1)` for a slot of the wait table, and the
  * caller polls it with `nish_async_poll` (-1 pending, else the answer, which
  * frees the slot). A wait that can be answered at once -- a bad descriptor,
- * a regular file, a negative sleep -- is made already fired, so the poll in
- * the same resume reads it and the task never suspends.
+ * a regular file, a negative sleep, a poller the system cannot make -- is
+ * made already fired, so the poll in the same resume reads it and the task
+ * never suspends.
  *
  * **The loop.** `nish_async_next` answers the next task to resume: the head
  * of the ready queue, or, when the queue is empty and something waits, the
@@ -40,7 +41,9 @@
  * ready descriptors in the order the kernel listed them, then the timers that
  * expired, earliest deadline first (a binary heap, ties broken by the order
  * they were made). It answers null when nothing is ready and nothing waits,
- * which ends the loop.
+ * which ends the loop. A kernel wait that fails other than by a signal fails
+ * every descriptor wait pending, whose tasks resume with false, and leaves
+ * the timers to run (docs/security/async.md, ASYNC-21).
  *
  * **A descriptor wait owns a duplicate.** The descriptor is duplicated
  * (`F_DUPFD_CLOEXEC`) and the duplicate registered one-shot, so two tasks can
@@ -199,13 +202,14 @@ static int32_t nish_async_live; /* spawned tasks not yet done, each holding a re
 static uint64_t nish_async_kept; /* bytes the free nodes' regions keep */
 extern NISH_TLS uint64_t nish_region_chunk; /* runtime.c: the entered region's next chunk size */
 
-enum { NISH_ASYNC_OOM, NISH_ASYNC_POLLER, NISH_ASYNC_TOO_MANY, NISH_ASYNC_WAIT };
+/* Out of memory and a full table are policy, and end the program. A poller
+   the system cannot make, or whose wait fails, does not: the waits it holds
+   answer false (`nish_async_wait_fd`, `nish_async_block`). */
+enum { NISH_ASYNC_OOM, NISH_ASYNC_TOO_MANY };
 #define NISH_ASYNC_MSG(text) { sizeof text - 1, text }
 static const struct { uint64_t len; char data[64]; } nish_async_messages[] = {
   NISH_ASYNC_MSG("nish: out of memory"),
-  NISH_ASYNC_MSG("nish: the async event loop could not be made"),
   NISH_ASYNC_MSG("nish: more than 4294967294 async tasks or waits"),
-  NISH_ASYNC_MSG("nish: the async event loop could not wait"),
 };
 
 static NISH_COLD void nish_async_die(int why) {
@@ -590,7 +594,9 @@ int32_t nish_async_cancel_after(int64_t handle, int32_t ms) {
   return 1;
 }
 
-/* A wait for `fd` to be readable (`dir` 0) or writable (`dir` 1). */
+/* A wait for `fd` to be readable (`dir` 0) or writable (`dir` 1). A poller
+   the system cannot make fails the wait at once, as a bad descriptor does, and
+   the next descriptor wait asks for one again. */
 uint64_t nish_async_wait_fd(int32_t fd, int32_t dir) {
   uint32_t slot = nish_async_wait_new();
   if (fd < 0 || (nish_async_current->flags & NISH_TASK_CANCELLED)) return nish_async_fired_now(slot, 0);
@@ -601,7 +607,7 @@ uint64_t nish_async_wait_fd(int32_t fd, int32_t dir) {
     nish_async_poller = kqueue();
     if (nish_async_poller >= 0) fcntl(nish_async_poller, F_SETFD, FD_CLOEXEC);
 #endif
-    if (nish_async_poller < 0) nish_async_die(NISH_ASYNC_POLLER);
+    if (nish_async_poller < 0) return nish_async_fired_now(slot, 0);
   }
   int dup = fcntl(fd, F_DUPFD_CLOEXEC, 0);
   if (dup < 0) return nish_async_fired_now(slot, 0);
@@ -675,6 +681,16 @@ int32_t nish_async_poll(uint64_t token) {
 
 /* ---- The loop ------------------------------------------------------------ */
 
+/* The poller's wait failed with something other than a signal: it would fail
+   again on every call and spin, so every descriptor wait pending fails, its
+   task resumes with false, and the loop goes on with the timers. */
+static void nish_async_fail_fd_waits(void) {
+  for (uint32_t slot = 0; slot < nish_async_wait_count && nish_async_fd_waits; slot++) {
+    nish_wait *w = &nish_async_waits[slot];
+    if (w->state == NISH_WAIT_PENDING && w->fd >= 0) nish_async_fire(slot, 0);
+  }
+}
+
 /* Block until a descriptor is ready or the first timer is due, then queue
    what woke: the descriptors in the kernel's order, then the expired timers
    by deadline. */
@@ -693,9 +709,8 @@ static void nish_async_block(void) {
       timeout = ms > 0x7fffffff ? 0x7fffffff : (int)ms;
     }
     int n = epoll_wait(nish_async_poller, evs, 64, timeout);
-    /* A signal ends the wait early and the caller waits again; any other
-       failure would recur on every call and spin, so it ends the program. */
-    if (n < 0 && errno != EINTR) nish_async_die(NISH_ASYNC_WAIT);
+    /* A signal ends the wait early and the caller waits again. */
+    if (n < 0 && errno != EINTR) nish_async_fail_fd_waits();
     for (int i = 0; i < n; i++) {
       int64_t slot = nish_async_slot_of(evs[i].data.u64);
       if (slot < 0) {
@@ -714,7 +729,7 @@ static void nish_async_block(void) {
       tp = &ts;
     }
     int n = kevent(nish_async_poller, NULL, 0, evs, 64, tp);
-    if (n < 0 && errno != EINTR) nish_async_die(NISH_ASYNC_WAIT);
+    if (n < 0 && errno != EINTR) nish_async_fail_fd_waits();
     for (int i = 0; i < n; i++) {
       int64_t slot = nish_async_slot_of((uint64_t)(uintptr_t)evs[i].udata);
       if (slot < 0) {

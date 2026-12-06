@@ -175,11 +175,12 @@ a socket whose peer never sends and never closes keeps its task, and the
 program, waiting. `readableWithin(fd, ms)` and `writableWithin(fd, ms)` give
 up after `ms` milliseconds and answer `false`.
 
-`readable`, `writable`, `readableWithin` and `writableWithin` end the program
-when the system's poller cannot be made or its wait fails, so the compiler
-refuses them by default and a program that awaits one builds only with
-`--allow-panics` ([panic sites](../../reference/language/semantics-decisions.md#panic-sites); `sleep` is
-not one).
+`readable`, `writable`, `readableWithin` and `writableWithin` also answer
+`false` when the system cannot make the poller they wait on, or when the
+poller's wait fails: every task waiting on a socket wakes with `false`, and
+the timers keep running. Treat that `false` as you would a closed socket. None
+of them is a [panic site](../../reference/language/semantics-decisions.md#panic-sites),
+so a program that awaits one builds without `--allow-panics`.
 
 A task can also be cancelled. `taskId()` answers the running task's handle;
 `cancel(handle)` cancels it now and `cancelAfter(handle, ms)` later. A

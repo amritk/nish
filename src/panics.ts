@@ -170,21 +170,9 @@ const PANIC_MISUSE_DENIED: i32 = 23
  */
 const PANIC_THREAD_STACK: i32 = 24
 
-/**
- * A `nish:async` descriptor wait (`readable`, `writable` and their `Within`
- * twins) registers its descriptor with the system's poller, which the runtime
- * creates on the first such wait and exits when it cannot
- * (`NISH_ASYNC_POLLER`, `runtime/runtime-async.c`). `sleep` waits without it.
- */
-const PANIC_ASYNC_POLLER: i32 = 25
-
-/**
- * The scheduler's wait for the descriptors a `nish:async` wait registered:
- * the runtime exits when the poller's wait fails (`NISH_ASYNC_WAIT`). It is
- * reached only while a descriptor wait is pending, so its site is each
- * descriptor wait, beside `PANIC_ASYNC_POLLER`'s.
- */
-const PANIC_ASYNC_WAIT: i32 = 26
+// 25 was `async-poller` and 26 `async-wait`, a `nish:async` descriptor wait's
+// exits when the system's poller could not be made or could not wait, gone
+// since such a wait answers `false` instead.
 
 /**
  * A `hashKey` of a `Map` or `Set` key the process's secret key hashes (a
@@ -246,10 +234,6 @@ const panicKindName = (kind: i32): string => {
       return "misuse"
     case PANIC_THREAD_STACK:
       return "thread-stack"
-    case PANIC_ASYNC_POLLER:
-      return "async-poller"
-    case PANIC_ASYNC_WAIT:
-      return "async-wait"
     case PANIC_MAP_SEED:
       return "map-seed"
     default:
@@ -311,20 +295,6 @@ export class PanicSite {
 /** Whether `site` is a call whose site-ness is the callee's to decide. */
 const isCallSite = (site: PanicSite): boolean => site.kind === PANIC_CALL
 
-/** Whether `name`, a builtin's canonical name, is a `nish:async` wait on a descriptor. */
-const isDescriptorWait = (name: string): boolean =>
-  name === "async.readable" ||
-  name === "async.writable" ||
-  name === "async.readableWithin" ||
-  name === "async.writableWithin"
-
-/**
- * The site a builtin's `kind` brings with it beside its own, or -1: a
- * descriptor wait reaches the scheduler's wait as well as the poller's
- * creation, two exits the later stages answer apart.
- */
-export const builtinTwinKind = (kind: i32): i32 => (kind === PANIC_ASYNC_POLLER ? PANIC_ASYNC_WAIT : -1)
-
 /**
  * Whether `site` is listed but never counts: out of memory, which no guard
  * removes, an `unchecked` access, which its module's `nish:unsafe` import
@@ -357,12 +327,6 @@ export const builtinPanicKind = (name: string): i32 => {
   }
   if (name === "uncheckedGet" || name === "uncheckedSet") {
     return PANIC_UNCHECKED
-  }
-  // A descriptor wait registers with the poller, and the scheduler's wait
-  // follows it; the attribute pass notes the wait's site beside this one
-  // (`noteBuiltinSite`).
-  if (isDescriptorWait(name)) {
-    return PANIC_ASYNC_POLLER
   }
   // WP27 S3.3 / S4.2: a `NULL` pointer panics before the copy
   // (`emitFfiNullTest`).
@@ -1533,18 +1497,6 @@ const siteAdvice = (program: CheckedProgram, table: TypeTable, site: PanicSite):
       )
     case PANIC_EXPECT:
       return "`expect` panics on an `Err`: hand the error on with `orReturn`, or supply a value with `unwrapOr`"
-    case PANIC_ASYNC_POLLER:
-      return (
-        "a descriptor wait exits when the system's poller cannot be created, and no proof removes that; " +
-        "the failure becomes an error woken into the awaiting task in a later release, until then " +
-        OUT_OF_SCOPE
-      )
-    case PANIC_ASYNC_WAIT:
-      return (
-        "the scheduler's wait for this descriptor exits when the poller's wait fails, and no proof removes that; " +
-        "the failure becomes an error woken into the awaiting task in a later release, until then " +
-        OUT_OF_SCOPE
-      )
     case PANIC_PARALLEL_LENGTH:
       return (
         "`parallelMapInto` panics when `dst` is shorter than `src`: guard the call with " +
