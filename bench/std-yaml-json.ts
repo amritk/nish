@@ -63,9 +63,9 @@ export const main = (): i32 => {
     for (let k: i32 = 0; k < keys; k++) {
       const job = doc.at(root, k)
       const at: i32 = doc.start(job)
-      sum += toI64(index.line(at)) + toI64(index.column(at)) + toI64(doc.length(job))
+      sum += toI64(index.line(at)) + toI64(index.column(at).unwrapOr(0)) + toI64(doc.length(job))
       const start: i32 = doc.keyStart(root, k)
-      sum += toI64(index.byteColumn(start))
+      sum += toI64(index.byteColumn(start).unwrapOr(0))
     }
   }
   console.log(`${sum}`)

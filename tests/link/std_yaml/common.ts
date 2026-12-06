@@ -54,7 +54,7 @@ export const ytDiagnostics = (stream: YamlStream): string => {
   while (i < stream.diagnosticCount()) {
     const at: i32 = stream.diagnosticStart(i);
     const kind = stream.diagnosticIsWarning(i) ? "warning" : "error";
-    out.push(`${lines.line(at)}:${lines.column(at)} ${kind} ${yamlErrorName(stream.diagnosticCode(i))} ${stream.diagnosticMessage(i)}\n`);
+    out.push(`${lines.line(at)}:${lines.column(at).unwrapOr(0)} ${kind} ${yamlErrorName(stream.diagnosticCode(i))} ${stream.diagnosticMessage(i)}\n`);
     i += 1;
   }
   return out.join("");
