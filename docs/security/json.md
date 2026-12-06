@@ -336,7 +336,7 @@ chooses the class, the limits and `ignoreUnknown`.
 | JSON-14 | Low | `std/json-typed.ts` (`jsonEncodeNumber`), at `18f35868` | A `JsonNumber` is written with `w.raw`, its bytes as they are. What decoding and `setText` put there is one JSON number, checked by the tokenizer, but `bytes` and `count` are fields a program can assign, and bytes it assigns are written unchecked, as anything handed to `w.raw` is. A `count` past `bytes.length` is no overread: `text()` panics on the range, as `String.fromBytes` does, and `jsonEncode` stops with the writer's `JSON_WRITE_BAD_WINDOW` (-7). | **Accepted.** The program is trusted, and the input cannot reach those fields except through `number` and `setText`; docs/LANGUAGE.md ("Typed JSON") names the two ways to set one. |
 
 The layer closes the tokenizer's JSON-3: a duplicate of a field is
-`JSON_DECODE_DUPLICATE` at `std/json-typed.ts:1060`, before the second value is
+`JSON_DECODE_DUPLICATE` at `std/json-typed.ts:1062`, before the second value is
 read, and so is a duplicate key of a `Map` field, compared once decoded, so an
 escape does not hide one (`src/emit-json.ts:1158`, `emitJsonDecodeMapBody`).
 

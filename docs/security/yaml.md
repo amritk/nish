@@ -205,6 +205,10 @@ without the flag is refused at `sum += 1` (`bench/std-yaml-parse.ts:19`),
 `i64` `+=` the prover cannot bound, plus `pending[pending.length - 1]`
 (`bench/std-yaml-parse.ts:14`). A refused build says so for the bench file's
 line; none of the refused sites is in a `std/` module. The flag is a bench
-opt-out for those tallies and says nothing about the library. Untested: no
-check fails if the flag is dropped from the three, because the build refusing is
-the check.
+opt-out for those tallies and says nothing about the library. What fails if
+`std-json-equal` stops building without the flag: CI's `node bench/run.mjs
+--instructions --check` builds each bench with its `.args` (`sourceArgs` in
+`bench/run.mjs`), so a refused `std-json-equal` fails its row. Run here with
+`build/nish bench/std-json-equal.ts --link <out>` and no flag, it linked (58312
+bytes). That no refused site of the other three is in `std/` is read from the
+refusals' file and line, which this record lists; no check pins it.
