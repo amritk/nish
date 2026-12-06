@@ -1,0 +1,475 @@
+{
+  "version": "0.59.0",
+  "date": "2026-12-06",
+  "tag": "v0.59.0",
+  "range": {
+    "from": "v0.58.0",
+    "to": "06a11770b"
+  },
+  "entries": [
+    {
+      "id": "settle-the-post-quantum-plan-s-hrr-rule",
+      "type": "docs",
+      "breaking": false,
+      "title": "settle the post-quantum plan's HRR rule and move it up the queue",
+      "body": "The TLS server now asks for the hybrid group with a HelloRetryRequest\nwhenever a client lists X25519MLKEM768, rather than taking an x25519\nshare, so a client that can do post-quantum key exchange always gets it.\nS4 now owns the TlsClient constructor change for the ML-KEM seed, and the\nclassical-only groups pin in postgres-carrier, with a check that fails\nwhen a std/ client config leaves the hybrid group out. S3 spells out the\nbranch-free ciphertext compare, since ctEq and ctSelect are scalar\nbuiltins. The plan moves to priority -25, next after WP64.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "fe206b5"
+      ],
+      "pr": 2829,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "run-nish-parallel-on-wasm-threads-in-the",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "run nish:parallel on wasm threads in the browser gallery",
+      "body": "* docs(interop): design the gallery's wasm threads\n\nHow the swarm and the terrain run nish:parallel in the browser gallery:\na shared imported memory, a Web Worker pool the page loader spawns, the\nruntime without libc, and one thread on a page that is not isolated.\n\n* feat(runtime): run nish:parallel on wasm threads in the browser gallery\n\nWIP: the runtime, build and page pool, and the gallery's swarm and terrain.\n\n* feat(runtime): budget the threaded wasm32 runtime and record the gallery's threads\n\nThe c-symbols section compiles the threaded wasm32 runtime and checks what it\nleaves undefined; the budget section measures runtime-wasm.c,\nruntime-parallel.c and runtime-cross.c for wasm32 with threads on their CODE\nsection against new ceilings, with their docs/wp7-runtime.md rows. The guide,\nthe security record and design note §21 describe the threaded gallery as built.\n\nTests: tests/run.js c-symbols, budget, gfx-demos\n\n* feat(runtime): guard a wasm worker's stack and leave locks and channels out of the threads page\n\nA worker's 64 KiB stack (the link's -z stack-size) carries a canary that is\nread after each piece, so a piece that overwrites it stops the game with a\npanic. A lock's wait and the channels are not compiled into the wasm\nthreads runtime, so a program that uses either fails at the link, naming\nthe symbol. The security record gains the canary, the reload guard and the\nlink failures as bounds, and GFX-23 for the missing guard page.\n\n* test(self): regenerate the checked goldens for the interop changes\n\n* fix(runtime): quote the wasm threads link flags for shellcheck, and rebuild the pinned pages\n\nSC2054 read the -Wl, commas as array separators. The break-web and gfx demos manifests pin scripts/build.sh's hash and move with it.\n\n* test(runtime): point the swarm and terrain mutants at their run modules\n\nThe frame code moved from swarm.ts and terrain.ts into swarm-run.ts and\nterrain-run.ts, so the gfx mutation checks edit those files and still link\nthe demo entry points.\n\n* test(runtime): format the swarm mutant's message\n\n* test(runtime): declare the threads sidecars' nish-cmp differences\n\nEvery wasm32 threads program's .mjs gains the threads field the page's worker\npool reads, and its .d.ts types it; three programs' string reader copies a\nshared-memory view first.\n\n* test(runtime): run the threaded demos' 120 frames on the page's own pool\n\nThe 120-frame run of swarm and terrain forced a 3-worker pool, which on the\n3-core macOS runner left the page's spinning thread waiting on descheduled\nworkers: swarm drew 110 frames before the deadline. That run now uses the\npool the page sizes itself, and the more-than-one-worker check reads its own\n10-frame run on the forced 3-worker pool.\n\n* test(runtime): give the threaded demos' 120 frames 800 ms each\n\nOn the page's own pool swarm still drew 119 of its 120 frames on the macOS\nrunner's Metal inside the 400 ms-a-frame deadline, so the pool size was not\nwhat held it back. The deadline only ends the wait on a page that stopped\ndrawing; a threaded demo's frame may now take 800 ms there.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "8bd7dc8"
+      ],
+      "pr": 2828,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "pq-s6-design-post-quantum-signatures-ml-dsa",
+      "type": "docs",
+      "breaking": false,
+      "title": "PQ S6 — design post-quantum signatures (ML-DSA, SLH-DSA)",
+      "body": "A design note settles how std/crypto takes post-quantum signatures. It picks\nML-DSA-65 (FIPS 204) and defers SLH-DSA (FIPS 205). The first milestones are\nverify-only and signing comes later. It maps where the scheme plugs in, in\norder: x509 and pki, then jwt, then the TLS client and server. It also checks\nevery size limit std has today against the new signature and key sizes, and\nnames the constant each later stage raises.\n\nFixes #2714\n\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "5749b23"
+      ],
+      "pr": 2832,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "sweep-the-streaming-decoders-over-truncated-and-corrupted",
+      "type": "test",
+      "scope": "compress",
+      "breaking": false,
+      "title": "sweep the streaming decoders over truncated and corrupted streams",
+      "body": "A committed link case, std_compress_stream_sweep, sends the 53,552 truncated and corrupted raw, zlib and gzip inputs of std_compress_sweep, and the 48 whole streams, through the streaming decoders: an Inflater resumed with more and a GzipReader, each fed in chunks of 1, 7 and 16,384 bytes, and a reused ZlibDecompressor and GzipDecompressor (143,680 decodes). It pins truncated-accepted 0, wrong 0, every answer equal to the one-shot decoder's, and a hash of every return code in order, so a streaming decoder that accepts a cut stream or answers differently fails it. COMP-6, COMP-7 and COMP-21 in docs/security/compress.md cite it.\n\nFixes #2331",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "tests/link/std_compress_stream_sweep"
+      ],
+      "commits": [
+        "d728535"
+      ],
+      "pr": 2837,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-05"
+    },
+    {
+      "id": "write-every-line-of-the-suite-s-output",
+      "type": "test",
+      "scope": "self",
+      "breaking": false,
+      "title": "write every line of the suite's output before it exits",
+      "body": "Stdout and stderr on a pipe are made blocking in tests/run.js, so process.exit after spawnSync no longer drops output that Node queued on EAGAIN. CI's Test step now fails, naming the cause, when npm exits 0 and test.log has no summary line.\n\nRefs #1851",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "037ded0"
+      ],
+      "pr": 2835,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-05"
+    },
+    {
+      "id": "record-gzip-s-re-measured-raise-the-untested",
+      "type": "docs",
+      "scope": "compress",
+      "breaking": false,
+      "title": "record gzip's re-measured raise, the untested BAD_CALL arm and every code Inflater.inflate answers",
+      "body": "std-compress-gzip keeps its declared instruction raise in bench/instructions.json, with its reason re-measured: callgrind on -g builds before and after the change gives +167,206 against CI's recorded +166,945, and the cost is not the window checks, which run once per decode. COMP-18 in docs/security/compress.md records tryDecode's DEFLATE_ERR_WINDOW to HTTP_DECODE_BAD_CALL arm as untested, since no input reaches it. The @returns of Inflater.inflate now names every code it answers: every window bound behind DEFLATE_ERR_WINDOW, the defensive arm of DEFLATE_ERR_TRUNCATED, and the two codes it never answers.\n\nFixes #2655",
+      "metrics": [],
+      "refs": [
+        "docs/security/compress.md"
+      ],
+      "tests": [],
+      "commits": [
+        "618adf8"
+      ],
+      "pr": 2840,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-05"
+    },
+    {
+      "id": "refuse-a-return-err-that-drops-a-narrowed",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "refuse a return Err that drops a narrowed failure",
+      "body": "A `return Err(x)` in a branch where a `Result` local reads as its error arm is now a compile error (NL2851) unless `x` keeps that error as its cause: `r.context(...)`, a wrap/with call, `new Error(m, { cause })`, `new Error(r.error)` for a string error, or a constructor whose one write of `this.cause` stores its parameter. The `--json` diagnostic offers a fix to `r.context(code, message)` where that is type-correct. A concise arrow with no written return type and `const out = Err(e); return out` are named as known gaps in docs/LANGUAGE.md.\n\n`context` now hands an Ok through without allocating when its error is boxed; a packed (enum) error still builds the one boxed Ok its new error type needs. `expect` prints its cause chain with the heap spent.\n\nMeasured: std-failure falls 5.67% (286,132,213 to 269,909,922 instructions)\nTests: tests/link/reject_cause_dropped_*, tests/link/cause_kept, tests/link/context_ok_handed_through\n\nFixes #2583\nFixes #2702\nFixes #2741",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "d11fc9c"
+      ],
+      "pr": 2815,
+      "author": "Redis Stasa",
+      "date": "2026-12-05"
+    },
+    {
+      "id": "pq-s1-raise-the-rsa-public-key-floor",
+      "type": "fix",
+      "scope": "crypto",
+      "breaking": true,
+      "title": "PQ S1 — raise the RSA public-key floor to 2048 bits",
+      "body": "rsaParsePublicKey now refuses an RSA public key shorter than 2048 bits (RSA_MIN_BITS), so every direct caller gets the floor, not only callers that checked it themselves. The new rsaParsePublicKeyBits(der, minBits) reads at a chosen floor between 1024 and 8192 bits; pki and tls read at 1024 and apply their own 2048-bit policy, so a 1024–2047-bit key is still PKI_ERR_WEAK_KEY rather than a bad signature. jwt drops its own check in favour of the parser's.\n\nBreaking for any caller that relied on rsaParsePublicKey reading a 1024–2047-bit key.\n\nFixes #2709",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "462f3f5"
+      ],
+      "pr": 2833,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-05"
+    },
+    {
+      "id": "add-std-crypto-sha3-with-sha3-256-sha3",
+      "type": "feat",
+      "scope": "crypto",
+      "breaking": false,
+      "title": "add std/crypto/sha3 with SHA3-256, SHA3-512 and SHAKE",
+      "body": "New module nish/crypto/sha3 (FIPS 202) on one Keccak-f[1600] sponge: one-shot sha3_256 and sha3_512, shake128 and shake256 at any output length, and a streaming Shake object that absorbs, then squeezes in pieces. A squeezeInto that would run past its buffer answers false and leaves the sponge as it was, before the first squeeze or in the middle of a stream. It is the hash ML-KEM (PQ S3) is built on; its security record is docs/security/crypto-sha3.md.\n\nFixes #2710",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "4015072"
+      ],
+      "pr": 2834,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-05"
+    },
+    {
+      "id": "check-websocket-text-for-utf-8-a-block",
+      "type": "perf",
+      "scope": "net",
+      "breaking": false,
+      "title": "check WebSocket text for UTF-8 a block of ASCII at a time",
+      "body": "websocketIsUtf8 and the frame decoder's text check went byte by byte, a\nbranch per byte that keeps LLVM from vectorising the loop. Between\ncharacters they now skip whole blocks of ASCII with nish:simd: four\n16-byte vectors ORed and tested once per 64 bytes, then 16 a step. A\nfailed skip waits 64 bytes before the next try and a successful one 16,\nbecause trying at every run of ASCII made accented Latin text slower\nthan the byte loop alone. The verdict is unchanged; the new checks put\na misplaced byte, a lead byte and a multi-byte character at every\noffset of texts that fall short of, fill and run past a block.\n\nThe idea of testing an accumulated OR once rather than each byte is\nModestas Valauskas's (\"Vectorizing ASCII decoding\", modulovalue.com).\nThe post states no licence, so no code was taken from it: this is\nwritten for the module and credited in its doc comment. simdutf is the\nclosest open-source relative; its structure was not followed.\n\nMeasured: websocketIsUtf8 over 24 KB, median of 5 interleaved rounds\n(noise about ±6%): ASCII 2.277 s -> 0.070 s (32x), CJK 8.736 s ->\n6.556 s (1.33x), chat with emoji 4.738 s -> 3.985 s (1.19x), accented\nLatin 7.172 s -> 7.389 s (-3%, inside the noise), an 11-byte message\n0.161 s -> 0.163 s (even)",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "tests/link/net_websocket"
+      ],
+      "commits": [
+        "c360ccb"
+      ],
+      "pr": 2849,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-05"
+    },
+    {
+      "id": "teach-error-failure-and-the-cause-chain-in",
+      "type": "docs",
+      "breaking": false,
+      "title": "teach Error, Failure and the cause chain in the guide (WP67 S7, the user guide and the agents' idiom)",
+      "body": "The errors guide now teaches Error and a class that implements it for a library's errors, Failure for an application's, the cause chain, printing it, what a client sees, and the NL2851 guard. Its ConfigError.BadPort example keeps its cause with .context(...).orReturn(), and the form it used to teach is shown as the refusal. The guard's accepted and refused forms are stated exactly: return r.context(...) with no Err, and the helper and held-in-a-local forms that are refused.\n\ndocs/AI.md gains the same idiom for agents. docs/wp67-error-causes.md and its docs/README.md row record that S1 to S7 landed, and section 10 records that std/net/handler.ts keeps its string error (#2726) and that the regex sites move to a RegexError (#2826, decided on #2827).\n\nPart of #2699\nFixes #2584\nFixes #2827",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "653efc7"
+      ],
+      "pr": 2850,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-05"
+    },
+    {
+      "id": "answer-a-sized-scope-s-thread-start-through",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "answer a sized scope's thread start through s.join()",
+      "body": "* feat(runtime): answer a sized scope's thread start through s.join()\n\nWork in progress: goldens, budgets and nish-cmp entries still to regenerate.\n\n* wip: budgets, goldens, cookbook and reference for the sized scope's join\n\n* wip: nish-cmp declarations and formatting\n\n* fix(runtime): regenerate link goldens and demos, guard parallel.ts index sites",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "a8dea30"
+      ],
+      "pr": 2852,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-05"
+    },
+    {
+      "id": "make-framebuffer-s-fields-private-and-its-sizes",
+      "type": "refactor",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "make Framebuffer's fields private and its sizes fallible",
+      "body": "Framebuffer is made and resized only by tryFramebuffer and tryResize, which answer an Err for a size past 2^31 - 1 pixels, and read through pixelWidth, pixelHeight and pixelData. The panicking constructor sizes and resize are gone, so the term libraries and examples/term-probe.ts build without --allow-panics. openTerminal answers an Err for an oversized framebuffer, and a desynced framebuffer reads black or drops the write.",
+      "metrics": [],
+      "refs": [
+        "docs/security/term.md"
+      ],
+      "tests": [
+        "tests/link/std_term_io_framebuffer_size",
+        "tests/link/std_term_pixels_try"
+      ],
+      "commits": [
+        "08a41d7"
+      ],
+      "pr": 2855,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-05"
+    },
+    {
+      "id": "pin-the-map-hash-seed-failing-closed-before",
+      "type": "test",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "pin the Map hash seed failing closed before main",
+      "body": "A program whose Map or Set hashes a key with the process's secret fills that key from getentropy in a constructor before main. When the source fails there is no caller to hand a Result to and no weaker source to fall back to, so the program does not start: it exits with status 1 and \"Map: the system's entropy source failed\" under the map-seed panic kind. tests/run.js now provokes it with a seccomp filter that refuses getrandom, and docs/security/runtime.md records it.\n\nFixes #2594",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "3b8e00d"
+      ],
+      "pr": 2856,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-05"
+    },
+    {
+      "id": "fail-the-waiting-i-o-when-the-nish",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": true,
+      "title": "fail the waiting I/O when the nish:async poller fails",
+      "body": "## Summary\n\nWP: fallible builtins (#2589), stage `async-poller-result` (`.claude/plans/fallible-builtins.plan.md`). Fixes #2593.\n\n**Merge after #2592**, as the plan orders. This PR stays unmerged until that one lands.\n\nThe `nish:async` runtime used to end the program with status 1 in two cases:\n- it could not make the system's poller (`epoll_create1` or `kqueue`) at the first descriptor wait;\n- the poller's wait (`epoll_wait` or `kevent`) failed with anything but `EINTR`.\n\nNow a failed create answers the waiting slot at once, as a closed descriptor does, and leaves no poller, so the next wait tries again. A failed kernel wait answers every pending descriptor wait and leaves the timers running. So `async-poller` and `async-wait` have no site left, and the two panic kinds are removed. `NISH_ASYNC_OOM` and `NISH_ASYNC_TOO_MANY` stay.\n\n**Change from the plan: the errno is not delivered.** `await readable` and `await writable` give a `boolean`, and a slot fired with a non-zero errno would read as `true`. So a failure fires with 0 and answers `false`, and the errno is lost. Every caller already handles `false` as a closed or broken descriptor. Giving the errno to the program would need a new wait builtin, which is outside this stage.\n\n## Changes\n\n- `runtime/runtime-async.c`:\n  - `nish_async_wait_fd` fires the slot with 0 when the poller cannot be made.\n  - New `nish_async_fail_fd_waits` fires every pending descriptor wait with 0. Both the epoll and the kqueue arm of `nish_async_block` call it on a non-`EINTR` failure.\n  - The `async-poller` and `async-wait` exits are gone.\n  - `.text` at -Oz goes from 3,910 to 3,983 bytes, inside the 4,096-byte budget. Recorded in `docs/wp7-runtime.md`.\n- `src/panics.ts`, `src/attributes.ts`: the two kinds and their descriptor-wait twin are gone, with the number reuse noted.\n- **Every await of a descriptor wait in `std/`**: 15 calls in 3 files, found by grepping `await readable(`, `writable(` and their `Within` forms.\n  - `std/net/fetch.ts`, `httpClientWaitAsync` (4): answer `HTTP_E_IO`.\n  - `std/net/postgres-async.ts`, `pgAsyncWaitUntil` (4): answer through `pgAsyncWaitFailure`.\n  - `std/net/postgres-async.ts`, its other read and write sites (5): answer their existing lost or broken connection.\n  - `std/net/postgres-async.ts`, `pgAsyncPark` (1): ignores the answer, so a failed park retries the claim until `claimWaitMs` and then answers `PG_CARRIER_FULL`. This busy wait, bounded by that deadline, is left open in ASYNC-21.\n  - `std/net/serve.ts`, `serveOn` (1): before this, it awaited its park and ignored the answer. After a failed park it now sleeps 1 ms before parking again. Parking again at once would spin, and stopping would let a peer that fills the descriptor table stop the server. **No test reaches this path.** ASYNC-21 records it as untested.\n- `tests/link/async_poller_fail` (new) and two `tests/run.js` checks, through a new `noSyscallsHelper`. Each runs the binary under a seccomp filter:\n  - one refuses the create (`epoll_create1`, `epoll_create`);\n  - one refuses the wait (`epoll_wait`, `epoll_pwait`, `epoll_pwait2`).\n  - Under both, both waits answer `false`, a timer-only task still prints, and the program exits 0. Both checks fail against the old runtime, which exits 1 (\"could not be made\" / \"could not wait\").\n  - Only Linux is checked. The kqueue and kevent paths are untested.\n- `tests/link/deny_panics_async` is now positive: under `--deny-panics` a package module that awaits `readable` compiles and prints `false` for fd -1.\n- Regenerated: `tests/link/panics_async_exits/expected.panics`, `tests/std-panics.json` (total 404 → 376), the checked goldens for `src/panics.ts` and `src/attributes.ts`, and `docs/reference/`.\n- `tests/nish-cmp.js`: the `deny_panics_async` `file: \"exit\"` entry now reads \"fail the waiting I/O when the nish:async poller fails\". The last release refuses the program and this change compiles it.\n- Docs:\n  - `docs/LANGUAGE.md`: the panic-kind rows and sections are removed.\n  - `docs/guide/language/async.md`: says the waits answer `false` and timers keep running.\n  - `docs/security/async.md`: new ASYNC-21 row (Low, Fixed); the finding counts and test list are updated.\n  - `docs/security/README.md`: the async row's count is updated.\n\n## Testing\n\n- [x] `npm run check` passes\n- [ ] Every CI `test (…, shard N/9)` row green and undegraded on the current head: pending\n- [x] `node tests/run.js <filter>`:\n  - async: 2486 passed.\n  - net_: 33446 passed, 4 skipped. The skips are wasi builds, for lack of a sysroot here.\n  - panics: 416 passed.\n  - deny_panics: 176 passed.\n  - std-panics: 64 passed.\n  - c-symbols: 45 passed, 1 skipped.\n  - budget: 215 passed.\n  - performance: 472 passed.\n- [x] `npm run lint`, `npm run lint:dead`, `node docs/check-links.mjs`, `node scripts/gen-reference.mjs --check`, `node scripts/security-scope.mjs`, `node tests/self/goldens.js`, `NISH=build/nish bash docs/cookbook/regen.sh --check`: all exit 0.\n- [x] `node tests/nish-cmp.js`, the whole corpus: 2,944 programs, 0 undeclared differences.\n- [x] Runtime size reported: `runtime/runtime-async.c` 3,983 bytes at -Oz, budget 4,096.\n- **`WASI_SYSROOT=/usr node tests/run.js wasi`**: 137 passed, 54 failed. All 54 failures are this container's missing wasm32 compiler-rt (`libclang_rt.builtins-wasm32.a`), each with that message. CI's wasi lane answers for them.\n- **`node bench/run.mjs --instructions --check`**: 29 rows rise in this container, among them Storage +4.1%. I built `origin/main`'s compiler in a separate worktree, and on Storage, std-json-value-parse, crypto-jwt-verify and std-http1 it gives the same counts to the instruction. So the rises come from the machine, not this change. `bench/instructions.json` is not touched, and CI's raise check compares that file.\n\nWhat I checked in the records:\n- 5 figures, recomputed from their source:\n  - 3,910 and 3,983 bytes, from the budget run;\n  - 4,096, from the budget constant;\n  - 404 → 376, from the regenerated `tests/std-panics.json`;\n  - the 15 awaits, from the grep.\n- The 2 `check(...)` names that ASYNC-21 cites, grepped in `tests/run.js`.\n\n## Related issues\n\nFixes #2593",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "1fd8462"
+      ],
+      "pr": 2851,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-05"
+    },
+    {
+      "id": "bump-the-npm-group-with-2-updates-2838",
+      "type": "build",
+      "scope": "deps-dev",
+      "breaking": false,
+      "title": "bump the npm group with 2 updates",
+      "body": "Bumps the npm group with 2 updates: [@biomejs/biome](https://github.com/biomejs/biome/tree/HEAD/packages/@biomejs/biome) and [knip](https://github.com/webpro-nl/knip/tree/HEAD/packages/knip).\n\n\nUpdates `@biomejs/biome` from 2.6.8 to 2.6.9\n- [Release notes](https://github.com/biomejs/biome/releases)\n- [Changelog](https://github.com/biomejs/biome/blob/main/CHANGELOG_v1.md)\n- [Commits](https://github.com/biomejs/biome/commits/@biomejs/biome@2.6.9/packages/@biomejs/biome)\n\nUpdates `knip` from 6.48.0 to 6.49.0\n- [Release notes](https://github.com/webpro-nl/knip/releases)\n- [Commits](https://github.com/webpro-nl/knip/commits/knip@6.49.0/packages/knip)\n\n---\nupdated-dependencies:\n- dependency-name: \"@biomejs/biome\"\n  dependency-version: 2.6.9\n  dependency-type: direct:development\n  update-type: version-update:semver-patch\n  dependency-group: npm\n- dependency-name: knip\n  dependency-version: 6.49.0\n  dependency-type: direct:development\n  update-type: version-update:semver-minor\n  dependency-group: npm\n...",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "15dd0f3"
+      ],
+      "pr": 2838,
+      "author": "dependabot[bot]",
+      "date": "2026-12-06"
+    },
+    {
+      "id": "bump-the-actions-group-with-2-updates-2839",
+      "type": "ci",
+      "breaking": false,
+      "title": "bump the actions group with 2 updates",
+      "body": "Bumps the actions group with 2 updates: [github/codeql-action/init](https://github.com/github/codeql-action) and [github/codeql-action/analyze](https://github.com/github/codeql-action).\n\n\nUpdates `github/codeql-action/init` from 4.39.4 to 4.39.5\n- [Release notes](https://github.com/github/codeql-action/releases)\n- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/github/codeql-action/compare/1bd86f2fdb4b86187fa4059f16f31a3202acc9ea...915412ff23e8b7659517e607487dbeae018f2934)\n\nUpdates `github/codeql-action/analyze` from 4.39.4 to 4.39.5\n- [Release notes](https://github.com/github/codeql-action/releases)\n- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/github/codeql-action/compare/1bd86f2fdb4b86187fa4059f16f31a3202acc9ea...915412ff23e8b7659517e607487dbeae018f2934)\n\n---\nupdated-dependencies:\n- dependency-name: github/codeql-action/init\n  dependency-version: 4.39.5\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n  dependency-group: actions\n- dependency-name: github/codeql-action/analyze\n  dependency-version: 4.39.5\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n  dependency-group: actions\n...",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "11080ff"
+      ],
+      "pr": 2839,
+      "author": "dependabot[bot]",
+      "date": "2026-12-06"
+    },
+    {
+      "id": "wp83-s7-crypto-and-tls-review-leftovers-from",
+      "type": "fix",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP83 S7 - crypto and TLS review leftovers from the examples-strict run",
+      "body": "* fix(runtime): drop Sha256.absorbWindow's silent out-of-range branch\n\nHmacSha256.tagInto absorbed its inner digest through Sha256.absorbWindow,\nwhich absorbed nothing when its window fell outside the array. The window\nwas always the whole 32-byte digest, so tagInto now absorbs the whole\nbuffer with absorbWhole and the window method, which had no other caller,\nis gone. No window means no out-of-range case to hide. HMAC-SHA256 output\nis unchanged, and crypto-sha256, crypto-hmac-sha256, crypto-hkdf-sha256 and\ncrypto-tls13 count the same instructions as before.\n\nTests: tests/link/crypto_sha256_update_proven, tests/link/crypto_hkdf_sha256_default\n\n* docs(runtime): say when base64EncodeInto's zero length answers -1\n\nbase64EncodeInto's `len` doc said a zero length always answers `at`. The\nfit check answers -1 for an `at` past the end of `dst`, zero length or not,\nas base64EncodeIfFits's doc already said. The doc now says so, and\nstd_base64_negative_fit pins both sides: a zero length at `dst`'s end\nanswers it, and one past the end answers -1.\n\nTests: tests/link/std_base64_negative_fit\n\n* test(runtime): the Held key-schedule callers read their boolean\n\ncrypto_held_derive called hkdfExpandLabel*Held, tlsHandshakeSecretHeld,\ntlsDeriveSecretHeld, tlsMasterSecretHeld, tlsTrafficKeysFromHeld,\ninstallHeld and advanceHeld for their writes and dropped the boolean each\nanswers, so a refusal showed only as wrong bytes later. Each call is now a\ncheck that fails on false, and net_tls_client_refusals' P-256 handshake\nhelper prints the refusal in place of the secret when\ntlsHandshakeSecretHeld answers false.\n\nTests: tests/link/crypto_held_derive, tests/link/net_tls_client_refusals\n\n* test(runtime): pin BufferPool's answer at size 0\n\nA pool of 0-byte buffers lends empty buffers, takes them back through give\nand giveSecret with a used extent of 0, and lends the same buffer again.\nThat is now pinned. Refusing size 0 in the constructor would reach the\npool's callers in the QUIC, HTTP/2, HTTP/3 and TLS record carriers, whose\nconfig checks are not this module's, so it is recorded as open in the\nsecurity index's row for std/net/buffer-pool.ts.\n\nTests: tests/link/net_buffer_pool_size_zero\n\n* test(runtime): pin the guards that prove fetch's async windows\n\nThe async client's read and write window refusals and FetchPool's empty-probe\narm are unreachable at run time, so no link case can provoke them. Each guard\nis what proves the slice after it, so a std-panics check now names\nFetchPool.take, httpClientReadRawAsync and httpClientWriteRawAsync and fails\non any unproven index, slice or overflow site in them: removing either read\nguard, the write's in-loop test or the probe's length test each fails it.\nThe write's entry test and its post-write at < 0 test prove no site and stay\nrecorded as untested in docs/security/fetch.md.\n\n* docs(runtime): re-read crypto-k1's hmac.ts line pins\n\nK1-1, K1-8 and the PBKDF2 addendum pointed at hmac.ts lines from before the\nfile grew; they now name the lines the same code sits at. The dk allocation\nthe WP83 S1 addendum kept is proven now that its length is an i32 refused\nbelow 1, and an addendum records Sha256.absorbWindow's removal.\n\n* test(runtime): declare the IR the crypto and TLS review leftovers from the examples-strict run move\n\nSha256.absorbWindow is gone and HmacSha256.tagInto absorbs its inner digest\nwith absorbWhole, so the hmac modules of 14 test programs no longer declare\nabsorbWindow; nish-cmp's reference still builds against its own std/. The\nbase64EncodeInto reference page is regenerated for the corrected len doc.\n\n* test(self): regenerate the checked goldens for Sha256.absorbWindow's removal\n\n* test(runtime): declare the rest of the IR the crypto and TLS review leftovers from the examples-strict run move\n\n* test(runtime): declare the TLS and QUIC modules the crypto and TLS review leftovers from the examples-strict run move\n\n* test(runtime): check the three Held derivations crypto_held_derive still let drop their answer\n\n* build(runtime): regenerate the break-web build for the std/base64.ts doc change\n\ndocs/site/break/manifest.json pins the hash of every source the game build\nreads; std/base64.ts's doc comment moved it, so --check called the committed\nbuild stale.\n\n* test: declare main's cause programs and rebuild the gfx gallery after the merge\n\nstd_fetch_cause and std_postgres_cause came in from main and reach\nnish/crypto/sha256 and hmac, so the absorbWindow removal renumbers their\nmodules; the gallery's manifest records std/base64.ts's new input hash.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "478d0a5"
+      ],
+      "pr": 2814,
+      "author": "Redis Stasa",
+      "date": "2026-12-06"
+    },
+    {
+      "id": "an-embedded-time-zone-database-for-wasm-and",
+      "type": "feat",
+      "scope": "std",
+      "breaking": false,
+      "title": "an embedded time zone database for wasm and deterministic builds, and epochNanosecondsI64 (WP64 S6)",
+      "body": "* feat(std): embed the time zone database with --embed-tzdata (WIP)\n\nA work-in-progress commit of WP64 S6: the flag, the compile-time tables and\nthe resolver swap. Refusals, tests and docs follow.\n\n* feat(std): refuse the host time zone database on wasm32 and --deterministic, naming --embed-tzdata\n\nA wasm32 build, or a --deterministic one, that reaches the host's zone\nfiles through nish/temporal is refused once, with NL2851 naming\n--embed-tzdata and --embed-tzdata=named, instead of the generic capability\nrefusal.\n\n* test(std): pin --embed-tzdata on wasi, --deterministic and the named miss\n\nTests: tests/link/std_temporal_tzdata_embedded, tests/link/std_temporal_tzdata_wasm32_refused, tests/link/std_temporal_tzdata_deterministic_refused\n\n* fix(std): split a zone id into components without a cut that can panic\n\ntzdataFolded builds each component a byte at a time instead of taking\nsubstrings whose bounds the prover could not see, so the host database\nadds no slice site and keeps no clamp on its hot path.\n\n* feat(std): epochNanosecondsI64 on Instant and ZonedDateTime\n\nThe exact nanoseconds since the epoch as an i64, a bigint to a JavaScript\nhost, for every instant from 1677-09-21 to 2262-04-11; outside that range\nit panics with a RangeError, as an i64 cannot hold the count. The seconds\nare split as 5q + r so every product and sum is one bounded expression and\nthe function adds no unproven overflow site.\n\nTests: tests/link/std_temporal, tests/link/std_temporal_zoned\n\n* test(std): lower the temporal overflow baseline to the sites left\n\nThe checked epoch-nanosecond conversion removes one overflow site from std/temporal.ts.\n\n* test(std): regenerate the temporal capability goldens for the moved lines\n\n* docs(std): record the embedded zone database and regenerate its reference\n\nThe temporal-tz record's anchors move to the lines the embedded database\nleaves, its counts drop to the sites left, and its index row names the two\ntzdata modules. The library reference gains their pages, and break-web's\nhelp moves with the new --embed-tzdata flag.\n\n* docs(std): mark WP64 S6 built in its design note\n\n* test(std): regenerate the goldens and declare the embedded zone database's moves\n\n* style(std): format the S6 code and move the pins its lines carry\n\nThe formatter splits the long epochNanosecondsI64 conditions; the caps pins,\nthe security record's anchors and the cookbook's declarations follow.\n\n* refactor(self): build the S6 tables' holder once\n\n* test(self): regenerate the goldens for the formatted S6 code\n\n* fix(std): prove the zone table's indexes and substring bounds in the tzdata embed pass\n\n* chore(self): regenerate the goldens, the command-line reference and the break-web help\n\n* fix(std): finish an embedded time zone database for wasm and deterministic builds\n\nProves the link table's last index so the embed pass carries no new bounds\ncheck, and spells the tz notice in the regen script in two pieces so the\nthird-party-licence check does not take the script for a copy of tzdata.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "c268919"
+      ],
+      "pr": 2813,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-06"
+    },
+    {
+      "id": "wp86-s3-a-failing-check-for-each-new",
+      "type": "fix",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP86 S3 — a failing check for each new JSON and YAML error path; YamlLineIndex column and byteColumn answer a Result",
+      "body": "* fix(runtime): YamlLineIndex column and byteColumn answer a Result\n\nAn offset outside the text is now an Err naming it, never -1 or a clamped\ncolumn, and so is a column past the largest i32. line still clamps.\nCallers read the answer with unwrapOr.\n\nTests: tests/link/std_yaml\n\n* test(interop): pin JsonDocument's refusals past 2^31 - 1 bytes or slots, and keys\n\nEach builder that stores bytes (newString, newNumber, newI64, set of a new key)\nand each that appends a slot (push, set) answers JSON_VALUE_ERR_VALUES past\n2^31 - 1 and keeps nothing; keys answers an object's keys in member order and\nnone for any other value. The limits are reached by setting byteTop and\nslotTop by hand, and each check fails with its guard removed.\n\nTests: tests/link/std_json_value\n\n* test(interop): pin BAD_INDENT for a block scalar's content past column 2^28 - 2\n\nA block scalar whose content starts at column 268435455 is BAD_INDENT over\nthe whole scalar rather than a content column that wraps in its node's 28\nbits. The text is 256 MiB of spaces and the run peaks near 2.1 GiB, so the\ncheck is a link case of its own; it fails with the guard removed.\n\nTests: tests/link/std_yaml_deep_indent\n\n* docs(interop): record JsonDocument's builder limits and the guards no input reaches\n\nThe dynamic tree's record cites the checks that pin the builders' refusals\npast 2^31 - 1 bytes or slots and keys' answers, and lists the parse-path and\nappend guards that no input reaches as untested, with why; the YAML record\ndoes the same for the load's failure after append.\n\nRefs: docs/security/json.md, docs/security/yaml.md\n\n* docs(interop): regenerate the yaml-lines reference for column's Result\n\n* test(self): regenerate the bench/std-yaml-json golden for column's Result\n\n* test(self): declare the two programs the seed refuses for column's Result\n\nbench/std-yaml-json.ts and tests/link/std_yaml_json call unwrapOr on\nYamlLineIndex's column and byteColumn, which answer a Result with this\nchange, so the seed's compiler refuses both; nish-cmp now names them.\n\n* perf(runtime): bring std-yaml-json back under its instruction baseline\n\nYamlLineIndex's line search runs in u32, which a count of line starts\nbelow 2^31 keeps from wrapping, so each step drops the signed bounds\ntests. The std-yaml-json bench works its columns out in the first round\nand reuses them: every round loads the same stream, so the printed sum\nis unchanged (1303500), and the Result each column and byteColumn\nanswers is unwrapped once per key instead of once per key per round.\nstd/README.md no longer says column clamps, and the yaml record names\nbyteColumn's unreachable line-start Err as untested.\n\nMeasured: std-yaml-json 171,175,412 -> 170,990,912 locally with the search alone (main 170,946,611), and -0.781% against the baseline with the bench change (cachegrind, local valgrind 3.22)",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "daeaddf"
+      ],
+      "pr": 2864,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-06"
+    },
+    {
+      "id": "prove-the-ffi-nul-and-overflow-sites-at",
+      "type": "fix",
+      "scope": "std",
+      "breaking": false,
+      "title": "prove the ffi-nul and overflow sites at sqlite's adapter crossings (WP87 S4)",
+      "body": "std/sqlite.ts no longer holds a panic site where it crosses into the runtime adapter, so a `--deny-panics` program can use `nish/sqlite` without `--allow-panics`.\n\nA string with a NUL byte, passed to `exec`, `prepare`, `bindText`, `keyText`, `openCursor` or the `openDatabase` path, used to panic at the ffi call. It now answers `SQLITE_MISUSE`, as the `openDatabase` vfs name already did. Every string-taking adapter call is guarded, and the prover checks each guard, so removing one fails the build. The adapter's negated result codes are turned into an `SQLITE_*` code by one helper, `codeOf`, which the prover shows cannot overflow. A result the adapter never returns (zero or positive, or `INT_MIN`) maps to `SQLITE_INTERNAL`. `tests/std-panics.json` drops the module's 7 ffi-nul and 7 overflow sites from `modules` and `closedWorld`. `runtime/sqlite/nish-sqlite.c` is unchanged.\n\nTests: tests/link/std_sqlite_nul (built with --deny-panics; one answered code per guard, then a good bind, step and seek)\nRefs: docs/security/sqlite.md, docs/guide/using-nish/sqlite.md, #2161\nVerified: pr-adversary 1 round, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "89f78b0"
+      ],
+      "pr": 2865,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-06"
+    },
+    {
+      "id": "doc-field-in-json-diagnostics-and-fixes-for",
+      "type": "feat",
+      "scope": "cli",
+      "breaking": false,
+      "title": "doc field in --json diagnostics, and fixes for the hygiene rules",
+      "body": "Every diagnostic `nish --json` prints now carries a `doc` field naming its page and anchor under docs/reference/diagnostics/, the internal-error object included.\n\nThe hygiene rules gain fix edits: NL2713 (a statement with no effect) and NL2714 (a self-assignment) offer their deletion as `fix` when `nish --fix` can apply it safely. It is offered as `review` instead when deleting the statement would remove a local's last read and so trade the finding for NL2712, when the statement reads a local the checked body does not declare (a closure reading an outer local), or when it indexes and so holds a bounds-check panic site.",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "tests/link/hygiene_fix_only_read",
+        "tests/link/hygiene_fix_shared_read",
+        "tests/link/hygiene_fix_closure_read"
+      ],
+      "commits": [
+        "aadfbf4"
+      ],
+      "pr": 2859,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-06"
+    },
+    {
+      "id": "prove-the-slice-sites-left-in-release-wp87",
+      "type": "fix",
+      "scope": "std",
+      "breaking": false,
+      "title": "prove the slice sites left in release (WP87 S3)",
+      "body": "std/release.ts no longer holds a slice panic site. Each of its six slices is proven by a guard on a length the prover reads. Each guard answers what the function already answered for that input: `null` where a `startsWith` would have failed, or no directory where none exists. No new error path is added, and `tests/std-panics.json` drops `std/release.ts` from `modules` and `closedWorld`.\n\nThe two sites in std/temporal.ts that this stage also listed are unchanged. temporalText's slice needs prover work (#2208), because every guard tried raised std-temporal-format's instruction count. temporalThrow's explicit panic has about 68 callers, and a Result there changes nish/temporal's API. Both wait on the owner in #2309.\n\nTests: tests/link/std_release_no_panics (a noPanic module calls all five functions, including the short inputs the guards refuse)\nRefs: #2309, #2161\nVerified: pr-adversary 1 round, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "bde72c9"
+      ],
+      "pr": 2867,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-06"
+    },
+    {
+      "id": "turn-the-std-panics-that-are-input-or",
+      "type": "fix",
+      "scope": "std",
+      "breaking": false,
+      "title": "turn the std panics that are input or environment errors into results",
+      "body": "Every std panic that an input or the environment can reach now answers a value, and tests/std-panics.json's explicit.toFix goes from 6 to 0. A panic stays only where the caller broke the function's contract.\n\n- nish/sync/ring: a corrupt record (a length no producer wrote, a lone skip marker, a marker mid-lap, a length past the MPSC slot) is answered as RING_CORRUPT by tryPop, popWait and take, and the record stays put, so a retry answers the same. MpscRing.tryPush answers false for an enqueue position a peer wrote back; offer still tells it apart as RING_CORRUPT.\n- nish/net/prefork: a worker count the supervisor cannot run with (from NISH_WORKERS or the core count) is said on stderr and answered as PREFORK_SPAWN_FAILED before anything opens.\n- nish/net/http-server: the new openHttpServer(limits, router) answers a limit out of range or a failed pollCreate as Err; new HttpServer keeps those panics as its contract.\n- nish/net/postgres-carrier: the new openPgCarrier(limits, pool, target, handler) answers every failure the constructor panics on as Err, including verify-full with no root certificates and a failed pollCreate.\n\nEach new error path has a check that reaches it: std_postgres_carrier_open, net_http_server_open, net_prefork_pin_too_many, net_prefork_try_supervise, net_quic_prefork, sync_ring and sync_ring_inplace. The guide pages, security records and library reference are updated.",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "tests/link/std_postgres_carrier_open",
+        "tests/link/net_http_server_open"
+      ],
+      "commits": [
+        "598243c"
+      ],
+      "pr": 2866,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-06"
+    },
+    {
+      "id": "performance-warnings-for-quadratic-and-per-iteration-patterns",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "performance warnings for quadratic and per-iteration patterns",
+      "body": "The performance walk warns on seven more patterns, NL9022 to NL9028, each naming its rewrite: a Map has followed by get on the same key, filter(...).length, chained map and filter, a Map or Set built per loop pass, a slice copy per pass that is only read, a sort inside a loop, and a lookup keyed by a string built per pass. Each fires only where its rewrite keeps the program's meaning, and --no-warn-performance silences all seven.",
+      "metrics": [],
+      "refs": [
+        "docs/AI.md",
+        "docs/guide/arrays-and-strings.md",
+        "docs/guide/maps-and-sets.md"
+      ],
+      "tests": [
+        "tests/cases/perf_collections_loop",
+        "tests/cases/perf_collections_quiet",
+        "tests/wordings/nl90xx_*"
+      ],
+      "commits": [
+        "6570d3e"
+      ],
+      "pr": 2872,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-06"
+    },
+    {
+      "id": "wp86-s4-the-unchecked-access-value-guards-and",
+      "type": "fix",
+      "scope": "std",
+      "breaking": false,
+      "title": "WP86 S4 — the unchecked access, value guards and caps left in std/json-*",
+      "body": "std/json-value and std/json-equal drop their unchecked stores and invented answers, as the owner decided on #2453: replace the made-up values only.\n\n- storeSpan and copySpan store through a proven index; the nish:unsafe uncheckedSet import is gone (JSON-18).\n- newNode checks all five columns before it writes and answers JSON_VALUE_ERR_VALUES when they cannot hold the new index, so a handle never names a slot nobody wrote (JSON-19).\n- jsonEqual keeps each pending pair as one i64 on one stack, so the invented false for uneven stacks is gone (JSON-20).\n- The kept guards are recorded with their reasons: json-equal's u32 clamped merge-sort sums (JSON-21), yaml-json's saturating counters (YJ-6), the BAD_ESCAPE reported-end cap (YJ-7) and the block indicator's c & 15 (YJ-8).\n\nNo instruction count rises; std-yaml-json and std-json-equal fall and are locked in from CI's table.\n\nTests: tests/link/std_json_proven_stores, tests/link/std_json_value, tests/link/std_json_equal\nFixes #2453\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "06a1177"
+      ],
+      "pr": 2870,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-06"
+    }
+  ]
+}
