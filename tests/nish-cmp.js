@@ -29036,6 +29036,8 @@ const DECLARED = [
     ["tests/link/net_http_direct_strict/main.ts", "client.ll hmac.ll record.ll rsa-sign.ll"],
     ["tests/link/net_quic_reset_token_window/main.ts", "hmac.ll rsa-sign.ll"],
     ["tests/link/net_tls_transcript_refused/main.ts", "hmac.ll main.ll"],
+    ["tests/link/std_fetch_cause/main.ts", "client.ll fetch.ll hkdf.ll hmac.ll record.ll rsa-sign.ll tls.ll"],
+    ["tests/link/std_postgres_cause/main.ts", "hmac.ll scram.ll"],
   ].flatMap(([program, files]) =>
     files.split(" ").map((file) => ({
       program,
