@@ -1616,7 +1616,14 @@ the call that needs the key. Every seeded key type shares that one call, so
   closed at startup, before any of its code runs, so no caller has an error to
   answer. It is listed with `"allowed": true` and, like `oom`, never makes a
   function one that may panic; `tests/std-panics.json` still counts the
-  standard library's (`tests/link/panics_map_seed`)
+  standard library's (`tests/link/panics_map_seed`). The exit is the rule,
+  not a stopgap (#2594): there is no weaker source to fall back to, and a
+  table whose key is not secret would let a peer pick colliding keys, so a
+  program whose key cannot be filled does not start. `tests/run.js` refuses
+  every `getrandom` with a seccomp filter and reads exit status 1, the
+  message and an empty stdout from a `Map<string, i32>`, a `Map<i32, i32>`
+  and a `Set<string>` program ("map_seed: Map<string, i32> with getrandom
+  refused exits 1 before main ...")
 
 **`parallel-length`**: a `parallelMapInto` call whose `dst` is shorter than
 its `src`
