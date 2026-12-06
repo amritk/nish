@@ -204,6 +204,14 @@ import {
 } from "./std-modules"
 import { twinMismatch } from "./module-twins"
 import {
+  TZDATA_EMBEDDED_MODULE,
+  TZDATA_EMBEDDED_SPECIFIER,
+  TZDATA_HOST_MODULE,
+  TZDATA_SPECIFIER,
+  TZDATA_ZONES_MODULE,
+  tzdataTablesText,
+} from "./tzdata-embed"
+import {
   allocationWarning,
   arenaMessage,
   escapeMessage,
@@ -518,6 +526,14 @@ export class Compilation {
   facts: FactsTable | null
   /** WP48: every module's compact class names, shared (`CheckContext.compactNames`). */
   compactNames: StringSet
+  /**
+   * `--embed-tzdata=named`: the modules whose import of the embedded time
+   * zone database waits until the load has read every other module, since
+   * its tables hold only the zones their text names (`tzdataSettle`), and
+   * the specifier each waits on.
+   */
+  tzdataWaiting: ModuleUnit[]
+  tzdataWaitingSpecifiers: string[]
   /** How many diagnostics Phase 0 reported, over every module loaded so far. */
   validationErrors: i32
   /**
@@ -529,6 +545,8 @@ export class Compilation {
   dumpOnly: boolean
   /** Whether the root manifest's `nish.host` was refused (NL2694-NL2696), which ends the load at the entry. */
   hostRefused: boolean
+  /** Whether a refusal has already named `--embed-tzdata`, which one build names once (`refuseHostTzdata`). */
+  tzdataRefused: boolean
   /**
    * The check got as far as the whole-program facts, so `explainMemoryText`
    * can read them even when a later refusal (`--deny-retention`) fails it.
@@ -625,6 +643,9 @@ export class Compilation {
     this.unreadableRoot = ""
     this.hostIdentities = new StringSet()
     this.hostRefused = false
+    this.tzdataWaiting = []
+    this.tzdataWaitingSpecifiers = []
+    this.tzdataRefused = false
     this.compactNames = new StringSet()
     this.facts = null
     this.analysisUnits = []
@@ -783,7 +804,8 @@ export class Compilation {
     }
     const firstDiagnostic = this.sink.count()
     const filesBefore = this.sink.fileOrder.size()
-    const discovered = this.discover(path, name, packageOverride)
+    const read = this.discover(path, name, packageOverride)
+    const discovered = this.tzdataSettle() && read
     // A refused `nish.host` is reported against `package.json`, which no
     // import edge reaches, so `settleLoad` would drop it; there is nothing past
     // the entry to settle.
@@ -947,7 +969,7 @@ export class Compilation {
     }
     const host = this.hostIdentities.has(identity)
     const read: HostText | null = host ? hostModuleText(text) : null
-    const source = new SourceFile(name, read === null ? text : read.text)
+    const source = new SourceFile(name, read === null ? this.tzdataText(name, path, text) : read.text)
     const isEntry = this.modules.length === 0
     if (isEntry) {
       this.rootPackageDir = packageDirOf(name)
@@ -1175,6 +1197,11 @@ export class Compilation {
       const targetIdentity = this.identityOf(target)
       unit.importedIdentities.push(targetIdentity)
       unit.importedNames.push(found.name)
+      if (this.tzdataWaits(found, targetIdentity)) {
+        this.tzdataWaiting.push(unit)
+        this.tzdataWaitingSpecifiers.push(imp.specifier)
+        continue
+      }
       if (!this.discover(target, found.name, found.packageName)) {
         // Its errors are reported; the statement's other names would read and report it again.
         ok = false
@@ -1190,6 +1217,82 @@ export class Compilation {
       }
     }
     return ok
+  }
+
+  /**
+   * The library module `specifier` names in this build: under
+   * `--embed-tzdata` the time zone database `std/temporal.ts` imports is the
+   * embedded one (`src/tzdata-embed.ts`), and otherwise it is what it says.
+   */
+  tzdataSpecifier(specifier: string): string {
+    return this.opts.embedTzdata > 0 && specifier === TZDATA_SPECIFIER ? TZDATA_EMBEDDED_SPECIFIER : specifier
+  }
+
+  /** Whether `found` is the library's embedded time zone database. */
+  isTzdataModule(found: ResolvedModule): boolean {
+    return found.name === TZDATA_EMBEDDED_MODULE && found.packageName === CLI
+  }
+
+  /**
+   * Whether an import of `found` waits for `tzdataSettle`: under
+   * `--embed-tzdata=named`, the embedded database, until it is loaded.
+   */
+  tzdataWaits(found: ResolvedModule, identity: string): boolean {
+    return this.opts.embedTzdata === 2 && this.isTzdataModule(found) && this.byPath.get(identity, -1) < 0
+  }
+
+  /**
+   * The text the module at `path` is compiled from: its own, but for the
+   * embedded time zone database under `--embed-tzdata`, whose tables are
+   * written from `std/temporal-tzdata.zones` in place of the template's empty
+   * ones. With `=named` they keep only the zones the program's own modules
+   * (every module but the library's) quote. A template or data file that is
+   * missing or broken leaves the tables empty, so every zone misses.
+   */
+  tzdataText(name: string, path: string, text: string): string {
+    if (
+      this.opts.embedTzdata === 0 ||
+      name !== TZDATA_EMBEDDED_MODULE ||
+      !isStdModule(this.libraryRoot(), name, path)
+    ) {
+      return text
+    }
+    const zones = readFileSyncOrNull(normalizePath(`${this.libraryRoot()}/${TZDATA_ZONES_MODULE}`))
+    if (zones === null) {
+      return text
+    }
+    const sources: string[] = []
+    for (const unit of this.modules) {
+      if (!isStdModule(this.libraryRoot(), unit.name, unit.path)) {
+        sources.push(unit.source.text)
+      }
+    }
+    const tables = tzdataTablesText(text, zones, this.opts.embedTzdata === 2, sources)
+    return tables === null ? text : tables
+  }
+
+  /**
+   * Load the embedded time zone database the imports `tzdataWaits` held
+   * back, now that every other module of this load has been read, and bind
+   * each waiting import to it. Answers whether it loaded.
+   */
+  tzdataSettle(): boolean {
+    if (this.tzdataWaiting.length === 0) {
+      return true
+    }
+    const found = this.resolveSpecifier(this.workingDir, TZDATA_SPECIFIER)
+    const ok = found.error.length === 0 && this.discover(found.path, found.name, found.packageName)
+    const at = ok ? this.byPath.get(this.identityOf(found.path), -1) : -1
+    let k = 0
+    while (k < this.tzdataWaiting.length && k < this.tzdataWaitingSpecifiers.length) {
+      if (at >= 0) {
+        this.tzdataWaiting[k].resolved.set(this.tzdataWaitingSpecifiers[k], at)
+      }
+      k = k + 1
+    }
+    this.tzdataWaiting = []
+    this.tzdataWaitingSpecifiers = []
+    return ok && at >= 0
   }
 
   /** Records that the module at `picked` has `partner` as its other target's file. */
@@ -1304,7 +1407,7 @@ export class Compilation {
       // A library module with a `<name>.wasm32.ts` beside it is a pair, and a
       // wasm build compiles the twin in its place (WP89 S6). Both builds
       // record the pair, so each compares the two files' exports.
-      const nativePath = stdModulePath(this.libraryRoot(), specifier)
+      const nativePath = stdModulePath(this.libraryRoot(), this.tzdataSpecifier(specifier))
       const twinPath = wasmTwinOf(nativePath)
       const wasm = isWasmBuild(this.opts)
       const paired = hasFile(twinPath)
@@ -1313,7 +1416,10 @@ export class Compilation {
       }
       const std: ResolvedModule = {
         path: paired && wasm ? twinPath : nativePath,
-        name: paired && wasm ? wasmTwinOf(stdModuleName(specifier)) : stdModuleName(specifier),
+        name:
+          paired && wasm
+            ? wasmTwinOf(stdModuleName(this.tzdataSpecifier(specifier)))
+            : stdModuleName(this.tzdataSpecifier(specifier)),
         packageName: CLI,
         error: "",
       }
@@ -2522,6 +2628,16 @@ export class Compilation {
    */
   reportRefusal(source: SourceFile, site: Node, sig: FunctionSig, c: i32, hops: string[]): void {
     if (this.refusedOnlyByDeterministic(c)) {
+      if (
+        this.refuseHostTzdata(
+          source,
+          site,
+          hops,
+          `\`${sig.sourceName}\` reaches the host's time zone database, which \`--deterministic\` refuses, since its zone files differ between hosts`
+        )
+      ) {
+        return
+      }
       this.sink.report(
         source,
         site.start,
@@ -2660,6 +2776,16 @@ export class Compilation {
       }
       k = k - 1
     }
+    if (
+      this.refuseHostTzdata(
+        source,
+        site,
+        hops,
+        `\`${chain[0].caller}\` reaches the host's time zone database, and a wasm32 build has no zone files to read`
+      )
+    ) {
+      return
+    }
     const whose = dependency.length > 0 ? `; the dependency \`${dependency}\` calls it in \`${caller}\`` : ""
     this.sink.report(
       source,
@@ -2667,6 +2793,36 @@ export class Compilation {
       site.end,
       `\`${builtin}\` reaches the operating system, and a wasm32 build has none to reach${whose} — the chain that reaches it: ${hops.join(", ")}`
     )
+  }
+
+  /**
+   * WP64 S6: a refusal whose chain passes through the host's time zone
+   * database (`std/temporal-tzdata.ts`) is reported as that, once a build,
+   * naming the flag that compiles the database in, rather than as the
+   * `getenv` and file reads it is made of, which say nothing a user can act
+   * on. Answers whether `hops` was such a chain, so the caller reports nothing
+   * of its own; a second one is dropped, being the same refusal again.
+   */
+  refuseHostTzdata(source: SourceFile, site: Node, hops: string[], what: string): boolean {
+    let through = false
+    for (const hop of hops) {
+      if (hop.startsWith(`${TZDATA_HOST_MODULE}:`)) {
+        through = true
+      }
+    }
+    if (!through) {
+      return false
+    }
+    if (!this.tzdataRefused) {
+      this.tzdataRefused = true
+      this.sink.report(
+        source,
+        site.start,
+        site.end,
+        `${what}: build with \`--embed-tzdata\` to compile the IANA time zones into the program, or \`--embed-tzdata=named\` for only the zones it names — the chain that reaches it: ${hops.join(", ")}`
+      )
+    }
+    return true
   }
 
   /** The refusal of dependency `name`'s capability `c`, a method of its own for the reason `reportRefusal` is. */

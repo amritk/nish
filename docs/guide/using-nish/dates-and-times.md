@@ -276,9 +276,23 @@ An IANA zone is read from its TZif file in the directory `TZDIR` names, or
 A program that does so needs the `env` and `fs.read`
 [capabilities](cli.md#asking-what-a-program-can-do), and a zone the directory
 lacks is a `RangeError`, or `null` from `zonedDateTimeFromOrNull`. The value
-keeps its zone, so arithmetic on it reads no file. A `wasm32` build refuses a
-program that reaches `ZonedDateTime`, because it would read the zone at run
-time.
+keeps its zone, so arithmetic on it reads no file.
+
+A `wasm32` build has no zone files to read, and a `--deterministic` build may
+not read them, since they differ between hosts. Both refuse a program that
+reaches the host's zone database, with an error that names the flag that
+fixes it: `--embed-tzdata` compiles every IANA zone into the program, and
+`--embed-tzdata=named` only the zones its source names in a string or a `[...]`
+annotation, folded as the library folds a zone id. The embedded zones are the
+tzdata release the compiler ships, not the host's, and a program built with
+the flag reads no file and needs no capability to resolve a zone. Under
+`named`, a zone built at run time, such as `"Asia/" + city`, is not embedded,
+and resolving it is a `RangeError` that names `--embed-tzdata`. A native build
+may use the flag too:
+
+```sh
+nish app.ts --target wasm32 -o build/app.ir/ --embed-tzdata=named
+```
 
 ## The current time
 
@@ -349,8 +363,8 @@ export const main = (): number => {
 
 These parts of `Temporal` are not in this module yet:
 
-- **Time zones on the global and on `wasm32`.** `ZonedDateTime` is imported
-  from `nish/temporal` only, and does not build for `wasm32`. An `Instant`
+- **Time zones on the global.** `ZonedDateTime` is imported from
+  `nish/temporal` only. An `Instant`
   writes itself in UTC, and a bracketed zone in an `Instant` string is read
   and then ignored, as Temporal does. `Temporal.Now.zonedDateTimeISO` and
   the other zoned `Temporal.Now` members are missing from the global: import
@@ -377,8 +391,12 @@ These parts of `Temporal` are not in this module yet:
 - **Formatting for a locale.** `toLocaleString()` answers what `toString()`
   does on every type, which ECMA-262 allows an engine without locale data.
   Node's formats for the locale, so its line differs.
-- **`epochNanoseconds`,** which is a `bigint` in JavaScript. An `Instant` has
-  `epochMilliseconds`.
+- **`epochNanoseconds`,** which is a `bigint` in JavaScript and holds any
+  `Instant`. An `Instant` and a `ZonedDateTime` have `epochMilliseconds`, and
+  the method `epochNanosecondsI64()`, the nanoseconds since 1970 as an `i64`
+  (a `bigint` to a JavaScript host). It is exact from 1677-09-21T00:12:43.145224192Z
+  to 2262-04-11T23:47:16.854775807Z, the range an `i64` holds, and panics with
+  a `RangeError` outside it rather than wrapping.
 - **The constructors** of the `Plain*` types and `Duration` match Temporal's.
   `new Instant(seconds, nanoseconds)` is `nish/temporal`'s own, so the global
   refuses `new Temporal.Instant`.
