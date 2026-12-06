@@ -14,11 +14,6 @@ function early(k: Kind, c: boolean): boolean -> @early
   escaping: k
   stackSites=0 stackLocals=0
   local +0:7 j: Kind (let)
-function unmatched(k: Kind): boolean -> @unmatched
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: k
-  stackSites=0 stackLocals=0
-  local +0:7 j: Kind (let)
 function nested(k: Kind, x: i32): boolean -> @nested
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: k x
@@ -43,14 +38,13 @@ function looped(k: Kind, x: i32, c: boolean): boolean -> @looped
 function main(): void -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: H.constructor early looped nested nish_print path returned unmatched
+  calls: H.constructor early looped nested nish_print path returned
   stackSites=1 stackLocals=0
   callee +0:15 early -> @early
   callee +1:15 early -> @early
-  callee +2:15 unmatched -> @unmatched
+  callee +2:15 nested -> @nested
   callee +3:15 nested -> @nested
-  callee +4:15 nested -> @nested
-  callee +5:15 path -> @path
-  callee +5:20 new H -> @H.constructor
-  callee +6:15 returned -> @returned
-  callee +7:15 looped -> @looped
+  callee +4:15 path -> @path
+  callee +4:20 new H -> @H.constructor
+  callee +5:15 returned -> @returned
+  callee +6:15 looped -> @looped

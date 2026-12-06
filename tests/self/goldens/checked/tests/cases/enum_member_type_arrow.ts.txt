@@ -29,9 +29,9 @@ function (k) => ...(k: Kind.Array): Kind.Array -> @test$arrow1
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: k
   stackSites=0 stackLocals=0
-function (k) => ...(k: Kind.Array): Kind.Array -> @test$arrow2
+function (k) => ...(k: Kind.Array, a: Kind.Array): Kind.Array -> @test$arrow2
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: k
+  escaping: a k
   stackSites=0 stackLocals=0
 function (k) => ...(k: Kind.Array): Kind -> @test$arrow3
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false

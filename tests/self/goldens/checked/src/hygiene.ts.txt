@@ -11,6 +11,7 @@ import Node from "./nodes" -> struct Node
 import CheckedProgram from "./program" -> struct CheckedProgram
 import Local from "./symbols" -> struct Local
 import sourceLocal from "./symbols" -> function @sourceLocal
+import isInteger from "./types" -> function @isInteger
 import isUnsigned from "./types" -> function @isUnsigned
 import T_F32 from "./types" -> const T_F32
 import T_F64 from "./types" -> const T_F64
@@ -58,7 +59,7 @@ function checkHygiene(ctx: CheckContext, body: Node): void -> @checkHygiene [exp
   callee +2:3 markUse -> @markUse
   callee +3:3 walkHygiene -> @walkHygiene
   callee +3:20 new HygieneScope -> @HygieneScope.constructor
-function holdFinding(ctx: CheckContext, node: Node, message: string, fix: Edit[], review: Edit[]): void -> @holdFinding
+function holdFinding(ctx: CheckContext, node: Node, message: string, fix: Edit[], review: Edit[]): void -> @holdFinding [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: fix message review
@@ -170,10 +171,10 @@ function walkHygiene(ctx: CheckContext, scope: HygieneScope, node: Node, stateme
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via deletionApplies
   escaping: deletable
-  calls: CheckContext.deleteStatement checkRepeatedCondition checkSameOperands checkUnsignedZero deletionApplies holdFinding hygieneUnwrap isPure isTypoCompare nish_panic_index nish_str_concat walkHygiene
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.deleteStatement#0 deletionApplies#0 holdFinding#0 walkHygiene#0 checkRepeatedCondition#0 checkSameOperands#0 checkUnsignedZero#0 walkHygiene#0
-  pointer scope: size=16 writesThrough=false captured=false passedTo=deletionApplies#1 walkHygiene#1 checkSameOperands#1 walkHygiene#1
-  pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.deleteStatement#1 deletionApplies#2 walkHygiene#3 checkRepeatedCondition#1 checkSameOperands#2 checkUnsignedZero#1
+  calls: CheckContext.deleteStatement checkEmptyBlock checkRepeatedCondition checkSameArms checkSameBranches checkSameOperands checkSignedRemainder checkUnsignedZero deletionApplies holdFinding hygieneUnwrap isPure isTypoCompare nish_panic_index nish_str_concat walkHygiene
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.deleteStatement#0 deletionApplies#0 holdFinding#0 walkHygiene#0 checkRepeatedCondition#0 checkSameBranches#0 checkEmptyBlock#0 checkSameArms#0 checkSameOperands#0 checkUnsignedZero#0 checkSignedRemainder#0 walkHygiene#0
+  pointer scope: size=16 writesThrough=false captured=false passedTo=deletionApplies#1 walkHygiene#1 checkEmptyBlock#1 checkSameOperands#1 walkHygiene#1
+  pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.deleteStatement#1 deletionApplies#2 walkHygiene#3 checkRepeatedCondition#1 checkSameBranches#1 checkEmptyBlock#2 checkSameArms#1 checkSameOperands#2 checkUnsignedZero#1 checkSignedRemainder#1
   pointer statement: size=40 writesThrough=false captured=false passedTo=checkSameOperands#3
   stackSites=0 stackLocals=0
   local +0:11 expr: Node (const)
@@ -188,11 +189,15 @@ function walkHygiene(ctx: CheckContext, scope: HygieneScope, node: Node, stateme
   callee +7:7 holdFinding -> @holdFinding
   callee +16:5 walkHygiene -> @walkHygiene
   callee +20:5 checkRepeatedCondition -> @checkRepeatedCondition
-  callee +23:5 checkSameOperands -> @checkSameOperands
-  callee +24:5 checkUnsignedZero -> @checkUnsignedZero
-  local +26:9 block: boolean (const)
-  local +27:14 child: Node (const)
-  callee +28:5 walkHygiene -> @walkHygiene
+  callee +21:5 checkSameBranches -> @checkSameBranches
+  callee +22:5 checkEmptyBlock -> @checkEmptyBlock
+  callee +25:5 checkSameArms -> @checkSameArms
+  callee +28:5 checkSameOperands -> @checkSameOperands
+  callee +29:5 checkUnsignedZero -> @checkUnsignedZero
+  callee +30:5 checkSignedRemainder -> @checkSignedRemainder
+  local +32:9 block: boolean (const)
+  local +33:14 child: Node (const)
+  callee +34:5 walkHygiene -> @walkHygiene
 function deletionApplies(ctx: CheckContext, scope: HygieneScope, statement: Node): boolean -> @deletionApplies
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via markUse
@@ -392,3 +397,155 @@ function checkUnsignedZero(ctx: CheckContext, node: Node): void -> @checkUnsigne
   callee +14:3 holdFinding -> @holdFinding
   callee +17:10 CheckContext.textOf -> @CheckContext.textOf
   callee +17:74 CheckContext.textOf -> @CheckContext.textOf
+function sameCode(program: CheckedProgram, a: Node, b: Node): boolean -> @sameCode
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_index nish_str_eq sameCode
+  pointer program: size=936 writesThrough=false captured=false passedTo=sameCode#0
+  pointer a: size=40 writesThrough=false captured=false
+  pointer b: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 i: i32 (let)
+  callee +2:10 sameCode -> @sameCode
+function checkSameBranches(ctx: CheckContext, node: Node): void -> @checkSameBranches
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via holdFinding
+  calls: CheckContext.edit CheckContext.textOf holdFinding isEmptyBlock isPure nish_panic_index nish_str_concat sameCode
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=isEmptyBlock#0 CheckContext.edit#0 CheckContext.textOf#0 holdFinding#0 CheckContext.textOf#0
+  pointer node: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 condition: Node (const)
+  local +1:9 then: Node (const)
+  local +2:9 otherwise: Node (const)
+  callee +5:5 isEmptyBlock -> @isEmptyBlock
+  callee +6:6 sameCode -> @sameCode
+  local +10:9 keep: Edit[] (const)
+  callee +10:24 isPure -> @isPure
+  callee +10:45 CheckContext.edit -> @CheckContext.edit
+  callee +10:76 CheckContext.textOf -> @CheckContext.textOf
+  callee +11:3 holdFinding -> @holdFinding
+  callee +14:61 CheckContext.textOf -> @CheckContext.textOf
+function checkSameArms(ctx: CheckContext, node: Node): void -> @checkSameArms
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via holdFinding
+  calls: CheckContext.edit CheckContext.textOf holdFinding isPure nish_panic_index nish_str_concat sameCode
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.edit#0 CheckContext.textOf#0 holdFinding#0 CheckContext.textOf#0 CheckContext.textOf#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=holdFinding#1 CheckContext.textOf#1
+  stackSites=0 stackLocals=0
+  local +0:9 condition: Node (const)
+  local +1:9 arm: Node (const)
+  callee +2:8 sameCode -> @sameCode
+  local +5:9 keep: Edit[] (const)
+  callee +5:24 isPure -> @isPure
+  callee +5:45 CheckContext.edit -> @CheckContext.edit
+  callee +5:76 CheckContext.textOf -> @CheckContext.textOf
+  callee +6:3 holdFinding -> @holdFinding
+  callee +9:23 CheckContext.textOf -> @CheckContext.textOf
+  callee +9:51 CheckContext.textOf -> @CheckContext.textOf
+function isEmptyBlock(ctx: CheckContext, node: Node): boolean -> @isEmptyBlock
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_index nish_panic_overflow
+  pointer ctx: size=464 writesThrough=false captured=false
+  pointer node: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 text: string (const)
+  local +1:7 at: i32 (let)
+  local +3:11 c: i32 (const)
+function negated(ctx: CheckContext, condition: Node): string -> @negated
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: CheckContext.textOf hygieneUnwrap nish_panic_index nish_str_concat nish_str_eq oppositeComparison
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.textOf#0 oppositeComparison#0 CheckContext.textOf#0 CheckContext.textOf#0 CheckContext.textOf#0 CheckContext.textOf#0
+  pointer condition: size=40 writesThrough=true captured=true passedTo=hygieneUnwrap#0 CheckContext.textOf#1 CheckContext.textOf#1
+  stackSites=0 stackLocals=0
+  local +0:9 bare: Node (const)
+  callee +0:16 hygieneUnwrap -> @hygieneUnwrap
+  callee +2:12 CheckContext.textOf -> @CheckContext.textOf
+  local +5:11 opposite: string (const)
+  callee +5:22 oppositeComparison -> @oppositeComparison
+  callee +7:17 CheckContext.textOf -> @CheckContext.textOf
+  callee +7:61 CheckContext.textOf -> @CheckContext.textOf
+  local +10:9 plain: boolean (const)
+  callee +11:44 CheckContext.textOf -> @CheckContext.textOf
+  callee +11:75 CheckContext.textOf -> @CheckContext.textOf
+function oppositeComparison(ctx: CheckContext, node: Node): string -> @oppositeComparison
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: isInteger nish_panic_index nish_str_eq
+  pointer ctx: size=464 writesThrough=false captured=false
+  pointer node: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 op: string (const)
+  callee +8:6 isInteger -> @isInteger
+  callee +9:6 isInteger -> @isInteger
+function checkEmptyBlock(ctx: CheckContext, scope: HygieneScope, node: Node, deletable: boolean): void -> @checkEmptyBlock
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via holdFinding
+  calls: CheckContext.deleteStatement CheckContext.edit CheckContext.textOf deletionApplies holdFinding isEmptyBlock isPure negated nish_panic_index nish_str_concat
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=isEmptyBlock#0 isEmptyBlock#0 holdFinding#0 CheckContext.edit#0 isEmptyBlock#0 isEmptyBlock#0 negated#0 CheckContext.textOf#0 holdFinding#0 negated#0 CheckContext.edit#0 CheckContext.deleteStatement#0 deletionApplies#0 holdFinding#0 CheckContext.textOf#0
+  pointer scope: size=16 writesThrough=false captured=false passedTo=deletionApplies#1
+  pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.deleteStatement#1 deletionApplies#2
+  stackSites=0 stackLocals=0
+  local +0:9 condition: Node (const)
+  local +1:9 then: Node (const)
+  local +2:9 otherwise: Node (const)
+  local +3:9 why: string (const)
+  callee +5:7 isEmptyBlock -> @isEmptyBlock
+  callee +5:40 isEmptyBlock -> @isEmptyBlock
+  callee +6:5 holdFinding -> @holdFinding
+  callee +10:8 CheckContext.edit -> @CheckContext.edit
+  callee +14:8 isEmptyBlock -> @isEmptyBlock
+  callee +17:45 isEmptyBlock -> @isEmptyBlock
+  local +18:11 rewritten: string (const)
+  callee +18:30 negated -> @negated
+  callee +18:58 CheckContext.textOf -> @CheckContext.textOf
+  callee +19:5 holdFinding -> @holdFinding
+  callee +22:97 negated -> @negated
+  callee +23:8 CheckContext.edit -> @CheckContext.edit
+  local +28:9 deletion: Edit[] (const)
+  callee +28:41 isPure -> @isPure
+  callee +28:62 CheckContext.deleteStatement -> @CheckContext.deleteStatement
+  local +29:9 applies: boolean (const)
+  callee +29:42 deletionApplies -> @deletionApplies
+  callee +30:3 holdFinding -> @holdFinding
+  callee +33:49 CheckContext.textOf -> @CheckContext.textOf
+function checkSignedRemainder(ctx: CheckContext, node: Node): void -> @checkSignedRemainder
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via holdFinding
+  calls: CheckContext.edit CheckContext.textOf TypeTable.typeName holdFinding hygieneUnwrap isInteger isOne isTwo isUnsigned nish_panic_index nish_str_concat nish_str_eq
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.textOf#0 CheckContext.textOf#0 holdFinding#0 CheckContext.textOf#0 CheckContext.textOf#0 CheckContext.edit#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=holdFinding#1 CheckContext.textOf#1
+  stackSites=0 stackLocals=0
+  local +0:9 op: string (const)
+  local +1:9 equal: boolean (const)
+  local +5:9 left: Node (const)
+  callee +5:16 hygieneUnwrap -> @hygieneUnwrap
+  local +6:9 right: Node (const)
+  callee +6:17 hygieneUnwrap -> @hygieneUnwrap
+  local +7:9 oneRight: boolean (const)
+  callee +7:20 isOne -> @isOne
+  local +8:9 remainder: Node (const)
+  callee +9:21 isOne -> @isOne
+  local +12:9 divisor: Node (const)
+  callee +12:19 hygieneUnwrap -> @hygieneUnwrap
+  local +13:9 dividend: Node (const)
+  local +14:9 type: i32 (const)
+  callee +15:8 isTwo -> @isTwo
+  callee +15:27 isInteger -> @isInteger
+  callee +15:46 isUnsigned -> @isUnsigned
+  local +18:9 flipped: string (const)
+  local +19:9 fixed: string (const)
+  callee +20:10 CheckContext.textOf -> @CheckContext.textOf
+  callee +21:23 CheckContext.textOf -> @CheckContext.textOf
+  callee +22:3 holdFinding -> @holdFinding
+  callee +25:10 CheckContext.textOf -> @CheckContext.textOf
+  callee +25:88 CheckContext.textOf -> @CheckContext.textOf
+  callee +25:115 TypeTable.typeName -> @TypeTable.typeName
+  callee +26:6 CheckContext.edit -> @CheckContext.edit
+function isOne(node: Node): boolean -> @isOne
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  pointer node: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function isTwo(node: Node): boolean -> @isTwo
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  pointer node: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
