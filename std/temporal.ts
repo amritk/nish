@@ -18,7 +18,8 @@
  * `PlainMonthDay` are a date with its day or its year left out (`2024-01`,
  * `12-25`); `Instant` is an exact point on the
  * UTC timeline; `ZonedDateTime` is an instant in a time zone (`UTC`, a fixed
- * offset, or an IANA zone read from `$TZDIR`, else `/usr/share/zoneinfo`);
+ * offset, or an IANA zone read from `$TZDIR`, else `/usr/share/zoneinfo`, or
+ * compiled in by `--embed-tzdata`);
  * `Duration` is ten signed fields, `years` to `nanoseconds`.
  * Every method answers a new value. A field reads as Temporal's getter of the
  * same name does (`d.year`, `d.dayOfWeek`, `t.nanosecond`), and the string
@@ -50,18 +51,20 @@
  * `PlainYearMonth` or `PlainMonthDay`, the `ZonedDateTime` bags
  * (`{ disambiguation: "reject" }`, its `with`), `relativeTo` for a
  * `Duration`'s calendar units, calendars other than `iso8601`, locale-aware
- * formatting, and `epochNanoseconds`,
- * which is a `bigint` in JavaScript. An `Instant` is any nanosecond in
- * Temporal's range of ±10^8 days from 1970, held as `i64` seconds and `i32`
- * nanoseconds; a `Duration`'s fields are `i64`, which is narrower than
- * Temporal's for microseconds and nanoseconds alone.
+ * formatting, and `epochNanoseconds`, which is a `bigint` in JavaScript. An
+ * `Instant` is any nanosecond in Temporal's range of ±10^8 days from 1970,
+ * held as `i64` seconds and `i32` nanoseconds; `epochNanosecondsI64` answers
+ * its nanoseconds as one `i64` (a `bigint` to a JavaScript host) for
+ * 1677-09-21 to 2262-04-11, the range an `i64` holds, and panics with a
+ * `RangeError` outside it. A `Duration`'s fields are `i64`, which is narrower
+ * than Temporal's for microseconds and nanoseconds alone.
  *
  * **Private helpers carry the module's name** because they share the
  * importing program's flat symbol namespace (`docs/wp26-stdlib.md` §3e).
  */
 
 import { TzifZone } from "nish/temporal-tzif"
-import { tzifLoad, tzifPathFor } from "nish/temporal-tzif-load"
+import { TzdataFound, tzdataFind, tzdataMissNote } from "nish/temporal-tzdata"
 import {
   addWrapping,
   asU8x16,
@@ -5293,6 +5296,19 @@ export class Instant {
   }
 
   /**
+   * Temporal's `epochNanoseconds` as an `i64`, which a JavaScript host sees as
+   * the same `bigint`: the nanoseconds since 1970-01-01T00:00:00Z. Not part of
+   * Temporal. It holds the instants from 1677-09-21T00:12:43.145224192Z to
+   * 2262-04-11T23:47:16.854775807Z, and panics with a `RangeError` outside
+   * them.
+   *
+   * @returns the nanoseconds since the epoch
+   */
+  epochNanosecondsI64(): i64 {
+    return temporalEpochNanosI64(this.epochSeconds, this.nanosecondOfSecond, "Instant")
+  }
+
+  /**
    * The same string as `toString`.
    *
    * @returns the RFC 3339 form
@@ -5445,6 +5461,110 @@ const temporalInstantSpan = (a: Instant, b: Instant): TemporalSpan =>
     toI64(b.nanosecondOfSecond) - toI64(a.nanosecondOfSecond)
   )
 
+/** The first and last whole seconds whose nanoseconds an `i64` can count from the epoch. */
+const TEMPORAL_I64_NS_FIRST_SECOND: i64 = -9223372037
+const TEMPORAL_I64_NS_LAST_SECOND: i64 = 9223372036
+
+/**
+ * `seconds` and `nanos` (0 to 999,999,999) past the epoch as nanoseconds,
+ * panicking with `what`'s `RangeError` past what an `i64` holds: -2^63 is
+ * second -9,223,372,037 plus 145,224,192 ns, and 2^63 - 1 second
+ * 9,223,372,036 plus 854,775,807 ns.
+ *
+ * The seconds are split as `5q + r`, `q` below 2^31, and each sum is one
+ * expression of products of `q`, `r` and `nanos`, so the prover bounds every
+ * step: no step passes -2^63 or 2^63 - 1.
+ */
+const temporalEpochNanosI64 = (seconds: i64, nanos: i32, what: string): i64 => {
+  const outside = `${what}: epochNanosecondsI64 is outside the i64 range, 1677-09-21 to 2262-04-11`
+  if (
+    nanos < 0 ||
+    nanos > 999999999 ||
+    seconds < TEMPORAL_I64_NS_FIRST_SECOND ||
+    seconds > TEMPORAL_I64_NS_LAST_SECOND
+  ) {
+    temporalRangeError(outside)
+    return 0
+  }
+  if (seconds >= 0) {
+    const q: i32 = toI32(seconds / 5)
+    const r: i32 = toI32(seconds % 5)
+    if (q < 0 || r < 0 || r > 4) {
+      temporalRangeError(outside)
+      return 0
+    }
+    if (q < 1844674407) {
+      return (
+        toI64(q) * 2000000000 +
+        toI64(q) * 2000000000 +
+        toI64(q) * 1000000000 +
+        toI64(r) * 1000000000 +
+        toI64(nanos)
+      )
+    }
+    // The last q: 2^63 - 1 is 5 * 1,844,674,407 + 1 seconds and 854,775,807 ns.
+    if (q > 1844674407 || r > 1) {
+      temporalRangeError(outside)
+      return 0
+    }
+    if (r < 1) {
+      return toI64(q) * 2000000000 + toI64(q) * 2000000000 + toI64(q) * 1000000000 + toI64(nanos)
+    }
+    if (nanos > 854775807) {
+      temporalRangeError(outside)
+      return 0
+    }
+    return toI64(q) * 2000000000 + toI64(q) * 2000000000 + toI64(q) * 1000000000 + 1000000000 + toI64(nanos)
+  }
+  // Below zero, `seconds` is -5q - k with k from 0 to 4.
+  const q: i32 = toI32(seconds / -5)
+  const m: i32 = toI32(seconds % 5)
+  if (m > 0) {
+    temporalRangeError(outside)
+    return 0
+  }
+  const r: i32 = m + 4
+  if (q < 0 || r < 0 || r > 4) {
+    temporalRangeError(outside)
+    return 0
+  }
+  const k: i32 = 4 - r
+  if (k < 0 || k > 4) {
+    temporalRangeError(outside)
+    return 0
+  }
+  if (q < 1844674407) {
+    return (
+      toI64(q) * -2000000000 +
+      toI64(q) * -2000000000 +
+      toI64(q) * -1000000000 -
+      toI64(k) * 1000000000 +
+      toI64(nanos)
+    )
+  }
+  // The last q: -2^63 is -5 * 1,844,674,407 - 2 seconds and 145,224,192 ns.
+  if (q > 1844674407 || k > 2) {
+    temporalRangeError(outside)
+    return 0
+  }
+  if (k < 2) {
+    return (
+      toI64(q) * -2000000000 +
+      toI64(q) * -2000000000 +
+      toI64(q) * -1000000000 -
+      toI64(k) * 1000000000 +
+      toI64(nanos)
+    )
+  }
+  // Counting up from -2^63 itself, so no step reaches below it.
+  const u: i32 = 999999999 - nanos
+  if (u < 0 || u > 854775807) {
+    temporalRangeError(outside)
+    return 0
+  }
+  return toI64(q) * -2000000000 + toI64(q) * -2000000000 + toI64(q) * -1000000000 - 1000000000 - toI64(u) - 1
+}
+
 /**
  * `Temporal.Instant.fromEpochMilliseconds(ms)`: the instant `ms` milliseconds
  * after 1970-01-01T00:00:00Z. Panics with a `RangeError` when `ms` is not a
@@ -5581,8 +5701,10 @@ export const nowInstant = (): Instant => {
 
 // ---------------------------------------------------------------------------
 // ZonedDateTime: an instant in a time zone. A zone is UTC or a fixed offset,
-// which never touch the file system, or an IANA zone read from the zoneinfo
-// directory by `nish/temporal-tzif-load` (`$TZDIR`, else /usr/share/zoneinfo).
+// which never touch the file system, or an IANA zone found by
+// `nish/temporal-tzdata`: read from the zoneinfo directory (`$TZDIR`, else
+// /usr/share/zoneinfo), or, under `--embed-tzdata`, from the copy of the
+// database compiled into the program.
 // ---------------------------------------------------------------------------
 
 /** What an instant resolves to when a disambiguation of `reject` refuses: outside every range. */
@@ -5644,73 +5766,9 @@ class TemporalZone {
   }
 }
 
-/** Whether `a` and `b` are the same, ignoring the case of ASCII letters. */
-const temporalSameFolded = (a: string, b: string): boolean => {
-  if (a.length !== b.length) {
-    return false
-  }
-  for (let i: i32 = 0; i < toI32(a.length); i++) {
-    let x: i32 = temporalCharAt(a, i)
-    let y: i32 = temporalCharAt(b, i)
-    if (x >= 65 && x <= 90) {
-      x = x + 32
-    }
-    if (y >= 65 && y <= 90) {
-      y = y + 32
-    }
-    if (x !== y) {
-      return false
-    }
-  }
-  return true
-}
-
-/**
- * The id as the zoneinfo directory spells it, each `/` component matched
- * against its directory's entries ignoring case, or `null` when one has no
- * match. Called only on an id `tzifPathFor` accepts, so no component is
- * empty, `.` or `..`.
- */
-const temporalZoneFolded = (id: string): string | null => {
-  const env: string | null = getenv("TZDIR")
-  const root: string = env === null || env.length === 0 ? "/usr/share/zoneinfo" : env
-  const found: string[] = []
-  const n: i32 = toI32(id.length)
-  let start: i32 = 0
-  while (start <= n) {
-    let end: i32 = toI32(id.indexOf("/", start))
-    if (end < 0 || end > n) {
-      end = n
-    }
-    // Never true (`indexOf` answers at or after `start`); it bounds `substring`.
-    if (start < 0 || start > end || start > toI32(id.length) || end > toI32(id.length)) {
-      return null
-    }
-    const part: string = id.substring(start, end)
-    start = end + 1
-    const dir: string = found.length === 0 ? root : `${root}/${found.join("/")}`
-    const entries: string[] | null = readdirSync(dir)
-    if (entries === null) {
-      return null
-    }
-    let match: string | null = null
-    for (const e of entries) {
-      if (match === null && temporalSameFolded(e, part)) {
-        match = e
-      }
-    }
-    if (match === null) {
-      return null
-    }
-    found.push(match)
-  }
-  const out: string = found.join("/")
-  return out
-}
-
 /**
  * The zone an id names: `UTC` in any case, an offset `±HH`, `±HHMM` or
- * `±HH:MM`, or an IANA name read from the zoneinfo directory, matched
+ * `±HH:MM`, or an IANA name `nish/temporal-tzdata` finds, matched
  * ignoring case when the exact name is not there. A link keeps the name it
  * was asked by.
  *
@@ -5733,26 +5791,18 @@ const temporalZoneFor = (id: string): TemporalZone | null => {
     const out: u8[] = new Array<u8>(8)
     return new TemporalZone(temporalText(out, temporalPutOffset(out, 0, fixed, false)), fixed, null)
   }
-  if (!temporalIsTimeZoneName(id, 0, n) || tzifPathFor(id) === null) {
+  if (!temporalIsTimeZoneName(id, 0, n)) {
     return null
   }
-  const exact: TzifZone | null = tzifLoad(id)
-  if (exact !== null) {
-    return new TemporalZone(id, 0, exact)
-  }
-  const folded: string | null = temporalZoneFolded(id)
-  if (folded === null) {
-    return null
-  }
-  const zone: TzifZone | null = tzifLoad(folded)
-  return zone === null ? null : new TemporalZone(folded, 0, zone)
+  const found: TzdataFound | null = tzdataFind(id)
+  return found === null ? null : new TemporalZone(found.name, 0, found.zone)
 }
 
 /** `temporalZoneFor`, panicking with a `RangeError` on an id that is not a zone. */
 const temporalZoneOf = (id: string): TemporalZone => {
   const zone: TemporalZone | null = temporalZoneFor(id)
   if (zone === null) {
-    temporalRangeError(`ZonedDateTime: "${id}" is not a time zone`)
+    temporalRangeError(`ZonedDateTime: "${id}" is not a time zone${tzdataMissNote()}`)
     return new TemporalZone("UTC", 0, null)
   }
   return zone
@@ -5837,8 +5887,9 @@ const temporalDayStart = (zone: TemporalZone, epochDay: i64): i64 => {
  * A moment in a time zone: `Temporal.ZonedDateTime` in the ISO 8601
  * calendar. The zone is `UTC`, a fixed offset such as `+05:30`, or an IANA
  * name such as `America/New_York` read from the zoneinfo directory
- * (`$TZDIR`, else `/usr/share/zoneinfo`); an IANA zone does not build for
- * `wasm32`. Every field is Temporal's getter of the same name.
+ * (`$TZDIR`, else `/usr/share/zoneinfo`). A `wasm32` or `--deterministic`
+ * build reaches an IANA zone only with `--embed-tzdata`, which compiles the
+ * database into the program. Every field is Temporal's getter of the same name.
  */
 export class ZonedDateTime {
   /** The zone's id: `UTC`, `±HH:MM`, or an IANA name such as `America/New_York`. */
@@ -5970,6 +6021,19 @@ export class ZonedDateTime {
       const end: i64 = temporalDayStart(z, temporalAdd(epochDay, 1))
       this.hoursInDay = toF64(temporalSub(end, start)) / 3600
     }
+  }
+
+  /**
+   * Temporal's `epochNanoseconds` as an `i64`, which a JavaScript host sees as
+   * the same `bigint`: the nanoseconds since 1970-01-01T00:00:00Z. Not part of
+   * Temporal. It holds the moments from 1677-09-21T00:12:43.145224192Z to
+   * 2262-04-11T23:47:16.854775807Z, and panics with a `RangeError` outside
+   * them.
+   *
+   * @returns the nanoseconds since the epoch
+   */
+  epochNanosecondsI64(): i64 {
+    return temporalEpochNanosI64(this.epochSeconds, this.nanosecondOfSecond, "ZonedDateTime")
   }
 
   /**

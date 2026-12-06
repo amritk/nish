@@ -79,6 +79,8 @@ const answer = (T, op, a, b, c) => {
       return zoned(a).withTimeZone(b).toString()
     case "zdt.toInstant":
       return zoned(a).toInstant().toString()
+    case "zdt.epochNanoseconds":
+      return `${zoned(a).epochNanoseconds}`
     case "zdt.toPlainDateTime":
       return zoned(a).toPlainDateTime().toString()
     case "instant.zoned":

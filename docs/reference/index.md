@@ -20,7 +20,7 @@ The globals and the 12 `nish:` modules that come with the compiler.
 
 <scalar-card title="Core" icon="phosphor/regular/atom" href="#core">
 
-Numbers, bytes, array loops, sorting, randomness, dates and times, and the test runner: 11 modules.
+Numbers, bytes, array loops, sorting, randomness, dates and times, and the test runner: 13 modules.
 
 </scalar-card>
 
@@ -123,6 +123,8 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/pair`](pair.md) | Two values answered by one call. |
 | [`nish/random`](random.md) | A seeded generator of pseudo-random numbers whose every answer is the same natively and under Node. |
 | [`nish/sort`](sort.md) | `xs.sort(cmp)` on an array, in Nish: a stable merge sort, compiled once per comparator. |
+| [`nish/temporal-tzdata-embedded`](temporal-tzdata-embedded.md) | Where `nish/temporal` finds an IANA time zone in a program built with `--embed-tzdata`: a copy of the tz database, compiled into the program, that reads neither the environment nor the file system, so the program builds for `wasm32` and under `--deterministic`. |
+| [`nish/temporal-tzdata`](temporal-tzdata.md) | Where `nish/temporal` finds an IANA time zone: the system's zoneinfo directory, `$TZDIR` or `/usr/share/zoneinfo`, read through `nish/temporal-tzif-load`. |
 | [`nish/temporal-tzif-load`](temporal-tzif-load.md) | A time zone read from the system's zoneinfo directory: the zone id checked and turned into a path under `$TZDIR` (or `/usr/share/zoneinfo`), and the file there read and handed to `nish/temporal-tzif`'s `tzifParse`. |
 | [`nish/temporal-tzif`](temporal-tzif.md) | A time zone read from a TZif file (RFC 9636): the offset from UTC at an instant, the instants where it changes, and the offsets a wall-clock time can stand for. |
 | [`nish/temporal`](temporal.md) | Dates, times, instants and durations in the ISO 8601 calendar, under the names and the rules of TC39's `Temporal` (`docs/wp64-temporal.md`). |

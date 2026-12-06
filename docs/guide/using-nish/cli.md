@@ -857,6 +857,14 @@ leaves the IR unchanged.
 
   Use it for a simulation a server and a browser both run and must agree on
   ([`--deterministic`](../../reference/language/builtins.md#--deterministic)).
+- **`--embed-tzdata`** compiles the IANA time zone database into the
+  program, so `nish/temporal` resolves a zone such as `Europe/Paris` without
+  reading the host's zone files. A `wasm32` build, which has no files to
+  read, and a `--deterministic` one, which may not read them, refuse a
+  program that reaches those files unless it is given.
+  `--embed-tzdata=named` embeds only the zones the source names in a string
+  or a `[...]` annotation. See
+  [Time zones](dates-and-times.md#time-zones).
 - **`--compat`** selects the compatibility dialect, which accepts more of
   TypeScript than Nish does by default: a bare `number` is a 64-bit float, as
   `--number-mode f64` makes it, and its features (`nullish`,

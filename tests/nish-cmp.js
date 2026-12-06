@@ -1855,6 +1855,8 @@ const fileBuiltinsResult = () =>
 const TEMPORAL_GLOBAL = "the global Temporal bound to nish/temporal"
 /** The changelog words of WP64 S5, the year-month and month-day classes. */
 const TEMPORAL_YEAR_MONTH = "PlainYearMonth, PlainMonthDay and toLocaleString as toString"
+/** The changelog words of WP64 S6, the zone database a wasm32 or deterministic build embeds. */
+const TEMPORAL_EMBEDDED_TZDATA = "an embedded time zone database for wasm and deterministic builds"
 const temporalGlobal = () =>
   [
     "docs/cookbook/builtin-temporal.ts",
@@ -14087,6 +14089,9 @@ const HKDF_ASCII_LABEL = "refuse an HKDF-Expand-Label label outside ASCII"
 const OPTIONAL_DEFAULT_REFUSED =
   "the program declares an optional field with a default, which the seed refuses (an optional field has no fixed slot there)"
 
+/** The changelog words of WP83 S7, which removes Sha256.absorbWindow. */
+const CRYPTO_REVIEW_LEFTOVERS = "crypto and TLS review leftovers from the examples-strict run"
+
 /** The changelog words of s19b, whose threads build runs nish:parallel on wasm threads in the page. */
 const WASM_THREADS = "nish:parallel on wasm threads in the browser gallery"
 
@@ -18603,6 +18608,39 @@ const DECLARED = [
         : "the program reaches `nish/temporal` through the global `Temporal`, and the module gains PlainYearMonth, PlainMonthDay and toLocaleString (WP64 S5), so its header declares the new classes and its IR the toLocaleString methods, and the types and declarations after them move",
     }))
   ),
+  // WP64 S6: `nish/temporal` finds an IANA zone through the new
+  // `nish/temporal-tzdata`, so every program that imports the module writes
+  // that module too, and the seed refuses `--embed-tzdata`.
+  ...[
+    "bench/std-temporal-arith.ts",
+    "bench/std-temporal-format.ts",
+    "bench/std-temporal-parse.ts",
+    "docs/cookbook/builtin-temporal.ts",
+    "tests/differential/corpus/temporal_global.ts",
+    ...[
+      "caps_temporal_now",
+      "caps_temporal_plain",
+      "caps_temporal_zone",
+      "std_temporal_duration_min",
+      "std_temporal_duration_min_ns",
+      "std_temporal_hours_range",
+      "std_temporal_result",
+      "temporal_global",
+      "temporal_global_shadow",
+      "temporal_global_until_options",
+    ].map((name) => `tests/link/${name}/main.ts`),
+  ].map((program) => ({
+    program,
+    file: "temporal-tzdata.ll",
+    changelog: TEMPORAL_EMBEDDED_TZDATA,
+    why: "`nish/temporal` looks an IANA zone up through `nish/temporal-tzdata`, new in this release (WP64 S6), so the program writes that module and the seed, whose `nish/temporal` reads the zoneinfo files itself, does not",
+  })),
+  {
+    program: "tests/link/std_temporal_tzdata_embedded/main.ts",
+    file: "exit",
+    changelog: TEMPORAL_EMBEDDED_TZDATA,
+    why: "the program is built with `--embed-tzdata=named`, a flag new in this release (WP64 S6), so the seed refuses it as an unknown flag",
+  },
   // WP28 C0: `nish.compat` and the `!nish.compat` metadata are new, so the
   // 0.39.0 seed refuses the key, reads no dependency's `nish` field, and
   // writes no dialect into the IR of a `--compat` build.
@@ -28998,6 +29036,51 @@ const DECLARED = [
     changelog: "prove or remove the threads.ts and serve.ts sites left from WP80",
     why: "a test program new in this change: Response.bytes is now a window contract, so a window the checker sees outside buf is refused with NL2828, where the seed's Response.bytes checks it at run time and builds the program",
   },
+  // WP83 S7: Sha256.absorbWindow is removed and HmacSha256.tagInto absorbs
+  // its inner digest with absorbWhole, so a module that reaches nish/crypto/sha256
+  // or nish/crypto/hmac no longer declares absorbWindow and renumbers what follows.
+  ...[
+    ["tests/link/crypto_hkdf_expand_label_ascii/main.ts", "hmac.ll"],
+    ["tests/link/crypto_hkdf_expand_label_secret_ascii/main.ts", "hmac.ll"],
+    ["tests/link/crypto_hkdf_held_ascii/main.ts", "hmac.ll"],
+    ["tests/link/crypto_hkdf_held_into_output_try/main.ts", "hmac.ll"],
+    ["tests/link/crypto_hkdf_held_label_try/main.ts", "hmac.ll"],
+    ["tests/link/crypto_hkdf_scratch_label_ascii/main.ts", "hmac.ll main.ll"],
+    ["tests/link/crypto_hkdf_scratch_label_context_try/main.ts", "hmac.ll main.ll"],
+    ["tests/link/crypto_hkdf_scratch_label_label_try/main.ts", "hmac.ll main.ll"],
+    ["tests/link/crypto_hkdf_scratch_label_length_try/main.ts", "hmac.ll main.ll"],
+    ["tests/link/crypto_hkdf_scratch_label_secret_try/main.ts", "hmac.ll main.ll"],
+    ["tests/link/crypto_hmac_scratch_key_window_try/main.ts", "hmac.ll main.ll"],
+    ["tests/link/crypto_hmac_scratch_sha384_key_window_try/main.ts", "hmac.ll"],
+    ["tests/link/crypto_hmac_scratch_sha384_tag_window_try/main.ts", "hmac.ll"],
+    ["tests/link/crypto_hmac_scratch_sha384_update_refusals/main.ts", "hmac.ll"],
+    ["tests/link/crypto_hmac_scratch_tag_window_try/main.ts", "hmac.ll main.ll"],
+    ["tests/link/crypto_hmac_sha256_update_after_digest_into_try/main.ts", "hmac.ll main.ll"],
+    ["tests/link/crypto_hmac_sha256_update_after_digest_try/main.ts", "hmac.ll main.ll"],
+    ["tests/link/crypto_hmac_sha256_window_try/main.ts", "hmac.ll main.ll"],
+    ["tests/link/crypto_hmac_sha384_update_after_digest_try/main.ts", "hmac.ll"],
+    ["tests/link/crypto_hmac_sha384_window_try/main.ts", "hmac.ll"],
+    ["tests/link/crypto_hmac_sha512_refusals/main.ts", "hmac.ll"],
+    ["tests/link/crypto_pki_roots_skipped_cap/main.ts", "hmac.ll rsa-sign.ll"],
+    ["tests/link/crypto_sha256_update_after_digest_into_try/main.ts", "main.ll"],
+    ["tests/link/crypto_sha256_update_after_digest_try/main.ts", "main.ll"],
+    ["tests/link/crypto_sha256_window_try/main.ts", "main.ll"],
+    ["tests/link/crypto_sha256_window_wrap_try/main.ts", "main.ll"],
+    ["tests/link/crypto_sha512_tls_refusals/main.ts", "hmac.ll main.ll"],
+    ["tests/link/net_http3_server_refused_config/main.ts", "hmac.ll net_tls_common_client.ll net_tls_common_server.ll record.ll rsa-sign.ll"],
+    ["tests/link/net_http_direct_strict/main.ts", "client.ll hmac.ll record.ll rsa-sign.ll"],
+    ["tests/link/net_quic_reset_token_window/main.ts", "hmac.ll rsa-sign.ll"],
+    ["tests/link/net_tls_transcript_refused/main.ts", "hmac.ll main.ll"],
+    ["tests/link/std_fetch_cause/main.ts", "client.ll fetch.ll hkdf.ll hmac.ll record.ll rsa-sign.ll tls.ll"],
+    ["tests/link/std_postgres_cause/main.ts", "hmac.ll scram.ll"],
+  ].flatMap(([program, files]) =>
+    files.split(" ").map((file) => ({
+      program,
+      file,
+      changelog: CRYPTO_REVIEW_LEFTOVERS,
+      why: "std/crypto/sha256.ts drops Sha256.absorbWindow and std/crypto/hmac.ts's tagInto calls absorbWhole in its place, so this module no longer declares absorbWindow and its later declarations and attribute groups are renumbered",
+    }))
+  ),
   // PQ S1: the tests call rsaParsePublicKeyBits, new with the 2048-bit floor.
   ...["tests/link/crypto_rsa/main.ts", "tests/link/crypto_rsa_der_refusals/main.ts"].map((program) => ({
     program,

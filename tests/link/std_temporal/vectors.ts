@@ -228,6 +228,11 @@ export const temporalVectors = (): string[] => [
   "instant.ms|-8640000000000000",
   "instant.epochMilliseconds|1969-12-31T23:59:59.9995Z",
   "instant.epochMilliseconds|2024-01-15T09:05:00.0019Z",
+  "instant.epochNanoseconds|2024-03-10T12:00:00.123456789Z",
+  "instant.epochNanoseconds|1969-12-31T23:59:59.999999999Z",
+  "instant.epochNanoseconds|1970-01-01T00:00:00Z",
+  "instant.epochNanoseconds|1677-09-21T00:12:43.145224192Z",
+  "instant.epochNanoseconds|2262-04-11T23:47:16.854775807Z",
   // Instant arithmetic, in hours and smaller units; differences in seconds.
   "instant.add|2024-01-15T09:05Z|PT36H",
   "instant.add|2024-01-15T09:05Z|PT0.000000001S",
