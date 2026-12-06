@@ -1739,7 +1739,7 @@ const pgCarrierFault = (limits: PgCarrierLimits, pool: PgPool, target: PgTarget)
  * @param pool The pool whose slots the carrier connects and drives.
  * @param target Where to connect, as `pgTarget` parsed it.
  * @param handler The handler whose `wait` watches the carrier's sockets.
- * @returns `Ok` with the carrier, or `Err` with the words the constructor would panic with.
+ * @returns `Ok` with the carrier, or `Err` with the words the constructor would panic with (and, for the poll set, `pollCreate`'s error).
  */
 export const openPgCarrier = (
   limits: PgCarrierLimits,

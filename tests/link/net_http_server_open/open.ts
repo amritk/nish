@@ -24,6 +24,10 @@ export const main = (): i32 => {
   bad.requests = 0
   const refused: Result<HttpServer, string> = openHttpServer(bad, router)
   console.log(refused.isErr() ? `limits: ${refused.error}` : "FAIL  openHttpServer took requests 0")
+  const small = new HttpServerLimits()
+  small.jsonBytes = 255
+  const json: Result<HttpServer, string> = openHttpServer(small, router)
+  console.log(json.isErr() ? `limits: ${json.error}` : "FAIL  openHttpServer took jsonBytes 255")
 
   const handler = new HttpHandler(new HandlerLimits(), tcpListen("127.0.0.1", 0, 4), router)
   const config = new PgConfig()

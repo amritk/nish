@@ -1016,7 +1016,9 @@ const httpServerLimitsFault = (limits: HttpServerLimits): string => {
     httpServerLimit("altSvcMaxAge", limits.altSvcMaxAge, 0, 2147483647),
     httpServerLimit("altSvcPort", limits.altSvcPort, 0, 65535),
     httpServerLimit("maxEvents", limits.maxEvents, 1, 65536),
-    httpServerLimit("minEvents", limits.minEvents, 1, 65536)
+    httpServerLimit("minEvents", limits.minEvents, 1, 65536),
+    httpServerLimit("maxWaitUs", limits.maxWaitUs, 0, 1000000),
+    httpServerLimit("jsonBytes", limits.jsonBytes, 256, HTTP_SERVER_MAX_BODY)
   ]
   for (const fault of checks) {
     if (fault.length > 0) {
@@ -1254,8 +1256,6 @@ export class HttpServer {
     if (fault.length > 0) {
       panic(fault)
     }
-    httpServerLimit("maxWaitUs", limits.maxWaitUs, 0, 1000000)
-    httpServerLimit("jsonBytes", limits.jsonBytes, 256, HTTP_SERVER_MAX_BODY)
     this.router = router
     this.maxBody = limits.maxBody
     this.maxHead = limits.maxHead

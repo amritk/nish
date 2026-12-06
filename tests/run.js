@@ -40813,7 +40813,7 @@ if (!only || "net_http_server_open".includes(only)) {
       r !== null &&
         r.status === 0 &&
         r.stdout ===
-          "limits: HttpServer: limits.requests 0 is outside 1 to 65536\nno descriptor: Err\ncarrier, no descriptor: Err\none given back: Ok\n",
+          "limits: HttpServer: limits.requests 0 is outside 1 to 65536\nlimits: HttpServer: limits.jsonBytes 255 is outside 256 to 1073741824\nno descriptor: Err\ncarrier, no descriptor: Err\none given back: Ok\n",
       r === null ? `does not compile and link\n${shown(c)}` : `status ${r.status} signal ${r.signal}\n${shown(r)}`
     )
   }
