@@ -58,6 +58,7 @@ import {
   resolveTemplateConstraints,
 } from "./generics"
 import { moduleSymbolQualifier } from "./packages"
+import { checkSimdHints } from "./simd-hints"
 import {
   FLAG_ABSTRACT,
   FLAG_COMPUTED,
@@ -2973,6 +2974,7 @@ const walkPerformance = (walk: PerfWalk, node: Node): void => {
   if (node.kind === NodeKind.Arrow) {
     return
   }
+  checkSimdHints(walk.ctx, node)
   if (node.kind === NodeKind.For) {
     walkPerformance(walk, node.children[0])
     walk.loops.push(node)

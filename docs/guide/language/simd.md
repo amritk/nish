@@ -226,3 +226,84 @@ export const main = (): i32 => {
 That prints `260`: bits 2 and 8, where the spaces are. A mask is only ever a
 variable, a parameter or what a function returns. It cannot be stored in a
 field or an array; store its `bitmask`, or the vectors it selects, instead.
+
+## When the compiler suggests SIMD
+
+LLVM vectorises most loops over an array by itself: an integer sum, or a loop
+that scales every element, comes out of `-O2` working on four or more lanes at
+a time with no help. Two shapes it leaves one element at a time, and for those
+the compiler prints a performance warning that names the `nish:simd` rewrite.
+A warning never stops the build.
+
+**A floating-point sum (NL9032).** A loop that adds an `f64[]` or `f32[]` into
+an accumulator, `acc += xs[i]` or `for (const x of xs) acc += x`, stays scalar
+because LLVM keeps a floating-point sum in source order: adding the lanes
+separately rounds differently. Add two `f64` or four `f32` lanes at once, then
+`sum` them and add the elements left over:
+
+<!-- nish:ok -->
+```ts
+import { add, loadF64x2, splatF64x2, sum } from "nish:simd";
+
+export const total = (xs: f64[]): f64 => {
+  let v = splatF64x2(0);
+  let i = 0;
+  for (; i <= xs.length - 2; i += 2) {
+    v = add(v, loadF64x2(xs, i));
+  }
+  let acc = sum(v);
+  for (; i < xs.length; i++) {
+    acc += xs[i];
+  }
+  return acc;
+};
+
+export const main = (): i32 => {
+  console.log(total([0.5, 1, 1.5, 2, 2.5]));
+  return 0;
+};
+```
+
+That prints `7.5`. The rewrite changes the order of the additions, so on
+values that do not add exactly the last bits of the total can differ from the
+scalar loop's: take the warning only where that is acceptable.
+
+**A search that leaves early (NL9033).** A loop that compares each element of
+a `u8[]`, `u16[]`, `i32[]` or `u32[]` with one value and returns or breaks at
+the first match stays scalar because LLVM does not vectorise a loop with an
+early exit. Compare a block of lanes at once with `eq` and `any`, and scan one
+element at a time only the block that matched and the elements left over:
+
+<!-- nish:ok -->
+```ts
+import { any, eq, loadU8x16, splatU8x16 } from "nish:simd";
+
+export const find = (xs: u8[], c: u8): i32 => {
+  const needle = splatU8x16(c);
+  let i = 0;
+  for (; i <= xs.length - 16; i += 16) {
+    if (any(eq(loadU8x16(xs, i), needle))) {
+      break;
+    }
+  }
+  for (; i < xs.length; i++) {
+    if (xs[i] === c) {
+      return i;
+    }
+  }
+  return -1;
+};
+
+export const main = (): i32 => {
+  const xs: u8[] = [];
+  for (let i = 0; i < 40; i++) {
+    xs.push(toU8(i));
+  }
+  console.log(find(xs, 33));
+  return 0;
+};
+```
+
+That prints `33`. The warnings match only a loop over the whole array, from
+`let i = 0` to `i < xs.length` (or a `for...of`), whose body is the sum or the
+`if` alone. A target without vector instructions, `wasm32` here, gets neither.

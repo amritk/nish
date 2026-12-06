@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1033
+export const RULE_COUNT: i32 = 1035
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -2121,6 +2121,10 @@ const performanceRules = (): string[] => [
   "NL9010",
   "leaves arena memory behind on every pass of this loop",
   "NL9011",
+  "and LLVM does not vectorise a loop with an early exit",
+  "NL9033",
+  "and LLVM keeps a floating-point sum in source order",
+  "NL9032",
   "already holds an allocation and this one drops it",
   "NL9003",
   "is computed in i32 and can overflow it before",
