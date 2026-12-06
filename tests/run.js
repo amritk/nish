@@ -2240,7 +2240,7 @@ if (SHARD === 1 && selects("map_seed", "panics")) {
     setSrc,
     'export const main = (): i32 => {\n  const s = new Set<string>()\n  s.add("a")\n  console.log(`${s.size}`)\n  return 0\n}\n'
   )
-  const setBuilt = spawnSync(NISH, [setSrc, "-o", path.join(dir, "set.ll")], { encoding: "utf8" })
+  const setBuilt = spawnNish([setSrc, "-o", path.join(dir, "set.ll")], { encoding: "utf8" })
   const setLinked = setBuilt.status === 0 ? linkNative(path.join(dir, "set"), path.join(dir, "set.ll")) : setBuilt
   if (check("map_seed: Set<string> links", setLinked.status === 0, String(setLinked.stderr))) {
     seededExes.push({ type: "Set<string>", exe: path.join(dir, "set") })
