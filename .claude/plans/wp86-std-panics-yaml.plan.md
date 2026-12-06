@@ -42,47 +42,45 @@ stages:
     title: WP86 S3 — a failing check for each new JSON and YAML error path
     goal: Each error path WP86 added has a tests/link case or tests/run.js check that fails when its guard is removed (acceptance criterion 2), and the -1 answer of column and byteColumn is either accepted in writing or replaced by a Result.
     issue: 2452
-    labels: [needs-decision]
     verification: node tests/run.js json && node tests/run.js yaml && node tests/run.js link && node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/self/goldens.js && node tests/nish-cmp.js
     todos:
       - id: s3-yaml-indent
         content: Add a check that provokes YAML_ERR_BAD_INDENT through YAML_MAX_BLOCK_INDENT in std/yaml.ts — see WP86 S3
-        status: pending
+        status: completed
       - id: s3-json-paths
         content: Add checks for JSON_VALUE_ERR_VALUES on an i32 end overflow, the yaml-json append-failure path and JsonDocument.keys — see WP86 S3
-        status: pending
+        status: completed
       - id: s3-sentinel
-        content: Apply the owner's answer on column and byteColumn's -1 in std/yaml-lines.ts, keeping it in writing or moving it to a Result — see WP86 S3, Decision needed
-        status: pending
+        content: Move YamlLineIndex.column and byteColumn in std/yaml-lines.ts from the -1 out-of-range answer to a Result (owner's decision on #2452), update every caller (bench/std-yaml-json.ts, tests/link/std_yaml*, the guide) and docs/reference, and pin the Err and Ok answers with a check — see WP86 S3, Decided
+        status: completed
+      - id: s3-guide
+        content: State column and byteColumn's Result answer in docs/guide/using-nish/standard-library.md and update its examples (moved here from S5, since the guide moves with the API in the same PR) — see WP86 S3
+        status: completed
   - id: s4-json-decisions
     title: WP86 S4 — the unchecked access, value guards and caps left in std/json-*
     goal: Each item acceptance criterion 4 left in std/json-value.ts, json-equal.ts and the tokenizer is replaced by a proven bound or a Result, or recorded with its reason in docs/security/json.md or yaml.md, per the owner's answer on each.
     issue: 2453
-    labels: [needs-decision]
     after: [s3-error-checks]
     verification: node tests/run.js json && node tests/run.js yaml && node tests/run.js link && node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/self/goldens.js && node tests/nish-cmp.js
     todos:
       - id: s4-items
-        content: Replace or record uncheckedSet, json-equal's clamped sums, the invented-value guards, the saturating counters, the BAD_ESCAPE end cap and the c and 15 mask — see WP86 S4
+        content: Replace uncheckedSet (std/json-value.ts), json-equal's invented false and newNode's possible duplicate index with a proven bound or a Result (owner's decision on #2453) — see WP86 S4, Decided
         status: pending
       - id: s4-records
-        content: Write a row per item kept in docs/security/json.md or yaml.md with its reason and the check that pins it — see WP86 S4
+        content: Record the saturating counters, the BAD_ESCAPE reported-end cap, json-equal's u32 clamped merge-sort sums and the c and 15 mask, each with its reason, in docs/security/json.md or yaml.md, citing the check that pins it or naming it untested — see WP86 S4
         status: pending
   - id: s5-docs-benches
     title: WP86 S5 — guide, bench opt-outs and security-record line refs
     goal: The guide states column and byteColumn's out-of-range answer, the YAML and JSON-equal bench args drop --allow-panics, docs/security/yaml.md and json.md cite current lines, and bench/instructions.json names commits main can reach (acceptance criterion 6).
     issue: 2454
-    after: [s3-error-checks]
+    after: [s4-json-decisions]
     verification: node tests/run.js performance && node bench/run.mjs --instructions --check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/instruction-raises.mjs
     todos:
-      - id: s5-guide
-        content: State column and byteColumn's out-of-range answer in docs/guide/using-nish/standard-library.md — see WP86 S5
-        status: pending
       - id: s5-bench-args
         content: Drop --allow-panics from bench/std-yaml-parse.args, std-yaml-json.args, std-yaml-json-load.args and std-json-equal.args, or keep it with a reason — see WP86 S5
         status: pending
       - id: s5-lines
-        content: Fix the stale std/yaml-json.ts, json-value.ts and json-tokenizer.ts line cites in docs/security/yaml.md and json.md, and replace ad29ae37 and e4779207 in bench/instructions.json with main-reachable commits — see WP86 S5
+        content: Fix the stale std/yaml-json.ts, json-value.ts and json-tokenizer.ts line cites in docs/security/yaml.md and json.md, and replace ad29ae37 in bench/instructions.json (std-yaml-parse) with a main-reachable commit — see WP86 S5
         status: pending
 ---
 
@@ -129,7 +127,7 @@ Waits for WP96 S2 (#2501) for the compile-time config sites of `parseYamlWith`.
 
 ## WP86 S3 — a failing check for each new JSON and YAML error path
 
-Issue #2452. Acceptance criterion 2 was not met at main 31f72146 (static acceptance on #2386): the new paths answer errors, but these have no check that provokes them.
+**Merged** as #2864 (`daeaddf2`, 2026-12-06), after run 3 escalated it at its deadline. Issue #2452. Acceptance criterion 2 was not met at main 31f72146 (static acceptance on #2386): the new paths answer errors, but these have no check that provokes them.
 
 - `YAML_ERR_BAD_INDENT` from the block-scalar indent bound `YAML_MAX_BLOCK_INDENT` ([`std/yaml.ts`](../../std/yaml.ts) ~3129–3201).
 - `JSON_VALUE_ERR_VALUES` when a value's i32 end overflows ([`std/json-value.ts`](../../std/json-value.ts) ~507/511), distinct from the `maxValues` cap.
@@ -138,9 +136,11 @@ Issue #2452. Acceptance criterion 2 was not met at main 31f72146 (static accepta
 
 Each gets a `tests/link` case or `tests/run.js` check that fails when its guard is removed.
 
-### Decision needed
+### Decided
 
-`column` and `byteColumn` in [`std/yaml-lines.ts`](../../std/yaml-lines.ts) answer a `-1` sentinel out of range, not a `Result`. Options: (a) keep `-1`, document it in the doc comments, the guide (S5) and criterion 2 as accepted; (b) move both to a `Result` (a breaking change for their callers). Recommended: (a), since `-1` is out of every valid range and the callers already test for it. Either way, a check pins the answer.
+The owner chose (b) on #2452 (2026-12-02): `column` and `byteColumn` in [`std/yaml-lines.ts`](../../std/yaml-lines.ts) return a `Result` instead of `-1`. Their callers, `docs/reference` and the guide move in this PR (the guide sentence was S5's; it moves here because the guide changes with the API). This also settles `byteColumn`'s `-1` in S4. The caller in `bench/std-yaml-json.ts` sits in a measured loop: no `bench/instructions.json` row may rise.
+
+Owns: `std/yaml-lines.ts`, `bench/std-yaml-json.ts`, `tests/link/std_yaml*/**`, `tests/link/std_json*/**` and any new `tests/link/` case it adds, `tests/run.js`, `tests/std-panics.json`, `tests/nish-cmp.js`, `bench/instructions.json`, `docs/guide/using-nish/standard-library.md`, `docs/security/yaml.md`, `docs/security/json.md`, `docs/LANGUAGE.md` (only if it names these functions), and the regenerated files (`tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**`, `tests/link/*/expected.panics`, `tests/link/*/expected.caps.json`, `tests/wordings/*.err`, `docs/IR_COOKBOOK.md`).
 
 ## WP86 S4 — the unchecked access, value guards and caps left in std/json-*
 
@@ -155,15 +155,39 @@ Issue #2453. Acceptance criterion 4 was partial at main 31f72146. `scripts/wrap-
 | the cap on the reported end of a `BAD_ESCAPE` error | the tokenizer |
 | the `c & 15` mask, exact only because `c` is in `'1'..'9'` | json-number or the tokenizer |
 
-### Decision needed
+### Decided
 
-Per item: prove, return a `Result`, or record as kept. Recommended default: prove where the prover can (`c & 15`, the duplicate index, the clamped sums), record `uncheckedSet` and the `BAD_ESCAPE` cap with their reasons, and turn the saturating counters into a `Result` only where a caller can reach the saturation.
+The owner chose on #2453 (2026-12-02): **replace the made-up values only.** json-equal's invented `false`, `newNode`'s possible duplicate index and the `uncheckedSet` from `nish:unsafe` in `std/json-value.ts` become a proven bound or a `Result` (`byteColumn`'s `-1` is S3's). The saturating counters, the `BAD_ESCAPE` reported-end cap, the u32 clamped sums in json-equal's merge sort and the `c & 15` mask stay, each recorded with its reason in `docs/security/json.md` or `docs/security/yaml.md`. A new error path lands with the check that reaches it.
+
+Owns: `std/json-value.ts`, `std/json-equal.ts`, `std/json-tokenizer.ts`, `std/json-number.ts`, `docs/security/json.md`, `docs/security/yaml.md`, `docs/security/README.md` (only the json and yaml rows), `tests/run.js`, `tests/link/std_json*/**` and any new `tests/link/` case it adds, `tests/std-panics.json`, `tests/nish-cmp.js`, `bench/instructions.json`, `docs/guide/using-nish/standard-library.md` (only if a public answer changes), and the regenerated files listed under S3. Merges after S3 and is built after it, since both edit `tests/run.js`, `tests/std-panics.json` and the records.
 
 ## WP86 S5 — guide, bench opt-outs and security-record line refs
 
 Issue #2454. Acceptance criterion 6 was partial at main 31f72146. `performance` passes, and no json or yaml `allow-panics` marker is left in `docs/guide/`.
 
-- [`docs/guide/using-nish/standard-library.md`](../../docs/guide/using-nish/standard-library.md) (~line 1586) states what `column` and `byteColumn` answer out of range, as S3 decides.
+- The guide sentence on `column` and `byteColumn` moved to S3 (the guide moves with the API); S5 only confirms it is there.
 - [`bench/std-yaml-parse.args`](../../bench/std-yaml-parse.args), `std-yaml-json.args`, `std-yaml-json-load.args` and `std-json-equal.args` drop `--allow-panics`, or keep it with a reason (`parseYamlWith`'s documented `maxDepth` panic is the only site left). No `bench/instructions.json` row rises.
 - [`docs/security/yaml.md`](../../docs/security/yaml.md) and [`docs/security/json.md`](../../docs/security/json.md) cite current lines (e.g. `mergeInto` cited at 589 and `sizeOf` at 389 have moved).
-- [`bench/instructions.json`](../../bench/instructions.json) names `ad29ae37` and `e4779207`, which `main` cannot reach: replace each with the squash commit `main` holds.
+- [`bench/instructions.json`](../../bench/instructions.json) names `ad29ae37` (the `std-yaml-parse` row), which `main` cannot reach: replace it with the squash commit `main` holds. (`e4779207` was already gone at `89f78b09`.)
+
+Owns: `bench/std-yaml-parse.args`, `bench/std-yaml-json.args`, `bench/std-yaml-json-load.args`, `bench/std-json-equal.args`, `bench/instructions.json`, `docs/security/yaml.md`, `docs/security/json.md`, `docs/BENCHMARKS.md` (only if it names those commits), `tests/run.js` (only a pin the args change moves). Built after S4, because the line cites it fixes must be the lines S3 and S4 leave.
+
+Model: sonnet
+
+## Merge order
+
+Run 4 (2026-12-06, tracking #2858): S3 merged; S4 is built and merged, then S5 is spawned on the `main` S4 leaves.
+
+
+S3 → S4 → S5, built one after another: they share `tests/run.js`, `tests/std-panics.json`, `bench/instructions.json` and the two security records, and S5's line cites must be taken after S3 and S4 move the lines.
+
+## Acceptance criteria (this run: S3, S4, S5)
+
+1. `YamlLineIndex.column` and `byteColumn` return a `Result` for every offset: an offset outside the text is an `Err`, never `-1`, and a check pins both the `Err` and an `Ok` answer.
+2. `YAML_ERR_BAD_INDENT` through `YAML_MAX_BLOCK_INDENT`, `JSON_VALUE_ERR_VALUES` on an i32 end overflow, the `std/yaml-json.ts` append-failure path and `JsonDocument.keys` each have a `tests/link` case or `tests/run.js` check that fails when its guard is removed.
+3. `std/json-value.ts` imports no `uncheckedSet`, json-equal answers no invented `false`, and `newNode` cannot return a duplicate index: each is a proven bound or a `Result`, and each new error path has a check that reaches it.
+4. The saturating counters, the `BAD_ESCAPE` reported-end cap, json-equal's u32 clamped merge-sort sums and the `c & 15` mask each have a row in `docs/security/json.md` or `docs/security/yaml.md` with its reason and the check that pins it, or are named untested.
+5. `docs/guide/using-nish/standard-library.md` states what `column` and `byteColumn` answer, and its examples compile against the `Result` form.
+6. The four bench `.args` files drop `--allow-panics`, or keep it with a written reason; no `bench/instructions.json` row rises without a `raises` entry, and the file names no commit `main` cannot reach.
+7. `docs/security/yaml.md` and `docs/security/json.md` cite the current lines of `std/yaml-json.ts`, `std/json-value.ts` and `std/json-tokenizer.ts` at `main` after the last merge.
+8. CI is green on `main` after the last merge.
