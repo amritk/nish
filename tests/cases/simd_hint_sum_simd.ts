@@ -1,4 +1,4 @@
-// The rewrites NL9032 names for `simd_hint_sum`: two `f64` or four `f32`
+// The rewrites NL9029 names for `simd_hint_sum`: two `f64` or four `f32`
 // lanes added at once, then `sum` and a scalar tail for the elements left
 // over. Their -O2 IR holds `<2 x double>` and `<4 x float>`, and they print
 // the same totals as the scalar loops.

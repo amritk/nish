@@ -1,4 +1,4 @@
-// The rewrites NL9033 names for `simd_hint_find`: sixteen `u8` or four `i32`
+// The rewrites NL9030 names for `simd_hint_find`: sixteen `u8` or four `i32`
 // lanes compared at once, and a scalar scan only of the block that matched and
 // of the elements left over. Their -O2 IR holds `<16 x i8>` and `<4 x i32>`,
 // and they print the same answers as the scalar loops.

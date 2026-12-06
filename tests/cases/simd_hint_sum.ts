@@ -1,4 +1,4 @@
-// The float sums NL9032 warns on (WP diagnostics S3). Each loop adds an
+// The float sums NL9029 warns on (WP diagnostics S3). Each loop adds an
 // `f64[]` or `f32[]` in source order, which LLVM may not reorder without
 // fast-math, so its -O2 IR stays scalar; `simd_hint_sum_simd` is the rewrite
 // the warning names, and prints the same totals. The halves sum exactly in

@@ -1,4 +1,4 @@
-// The SIMD hints (NL9032, NL9033): two loop shapes that LLVM leaves scalar at
+// The SIMD hints (NL9029, NL9030): two loop shapes that LLVM leaves scalar at
 // -O2 and that `nish:simd` vectorises by hand.
 //
 // A floating-point sum (`acc += xs[i]` over `f32[]` or `f64[]`) stays scalar

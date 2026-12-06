@@ -235,7 +235,7 @@ a time with no help. Two shapes it leaves one element at a time, and for those
 the compiler prints a performance warning that names the `nish:simd` rewrite.
 A warning never stops the build.
 
-**A floating-point sum (NL9032).** A loop that adds an `f64[]` or `f32[]` into
+**A floating-point sum (NL9029).** A loop that adds an `f64[]` or `f32[]` into
 an accumulator, `acc += xs[i]` or `acc = acc + xs[i]`, stays scalar because
 LLVM keeps a floating-point sum in source order: adding the lanes
 separately rounds differently. Add two `f64` or four `f32` lanes at once, then
@@ -268,7 +268,7 @@ That prints `7.5`. The rewrite changes the order of the additions, so on
 values that do not add exactly the last bits of the total can differ from the
 scalar loop's: take the warning only where that is acceptable.
 
-**A search that leaves early (NL9033).** A loop that compares each element of
+**A search that leaves early (NL9030).** A loop that compares each element of
 a `u8[]`, `u16[]`, `i32[]` or `u32[]` with one value and returns or breaks at
 the first match stays scalar because LLVM does not vectorise a loop with an
 early exit. Compare a block of lanes at once with `eq` and `any`, and scan one

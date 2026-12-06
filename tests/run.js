@@ -52442,7 +52442,7 @@ if (!only || "nish:simd".includes(only) || only.includes("simd")) {
     .filter((f) => /llvm\.(x86|aarch64)\./.test(fs.readFileSync(path.join(casesDir, f), "utf8")))
   check("simd: no simd_*.ll golden calls an llvm.x86. or llvm.aarch64. intrinsic", named.length === 0, named.join(", "))
 
-  // Diagnostics S3: NL9032 and NL9033 name a `nish:simd` rewrite for the two
+  // Diagnostics S3: NL9029 and NL9030 name a `nish:simd` rewrite for the two
   // loop shapes LLVM leaves scalar at -O2: a floating-point sum, which it keeps
   // in source order, and a search with an early exit. Each warned program has a
   // rewrite beside it (`<name>_simd`), and the claim the warning makes is pinned
@@ -52509,12 +52509,12 @@ if (!only || "nish:simd".includes(only) || only.includes("simd")) {
     const PAIRS = [
       {
         warned: "simd_hint_sum",
-        want: "NL9032@8 NL9032@16",
+        want: "NL9029@8 NL9029@16",
         scalar: ["total", "totalF32"],
       },
       {
         warned: "simd_hint_find",
-        want: "NL9033@6 NL9033@15 NL9033@25",
+        want: "NL9030@6 NL9030@15 NL9030@25",
         // `hasByte` is warned for its own loop; its rewrite calls `find`, so
         // it holds a vector once opt -O2 inlines `find` into it.
         scalar: ["find", "findI32", "hasByte"],
@@ -52585,7 +52585,7 @@ if (!only || "nish:simd".includes(only) || only.includes("simd")) {
       ...hinted(name, ["--target", "wasm32"]),
     }))
     check(
-      "simd hints: wasm32, built without simd128, gets neither NL9032 nor NL9033",
+      "simd hints: wasm32, built without simd128, gets neither NL9029 nor NL9030",
       wasm.every((x) => x.r.status === 0 && x.line === ""),
       wasm.map((x) => `${x.name}: ${shown(x.r)}\nfound ${x.line}`).join("\n"),
     )

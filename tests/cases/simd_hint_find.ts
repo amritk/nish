@@ -1,4 +1,4 @@
-// The searches NL9033 warns on (WP diagnostics S3). Each loop leaves at the
+// The searches NL9030 warns on (WP diagnostics S3). Each loop leaves at the
 // first element equal to a needle, and LLVM does not vectorise a loop with an
 // early exit, so its -O2 IR stays scalar; `simd_hint_find_simd` is the
 // rewrite the warning names, and prints the same answers.
