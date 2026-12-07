@@ -679,8 +679,8 @@ function checkNumericLiteral(ctx: CheckContext, expr: Node, want: i32, negated: 
   sharedWrite: via checkRangedLiteral
   escaping: negated want
   calls: CheckContext.errorType CheckContext.numberType TypeTable.isHostHandle TypeTable.isRanged TypeTable.typeName checkRangedLiteral fitsInI32 hasExponent intBits isFloat isFractional isNumeric isUnsigned llvm.fabs.f64 llvm.pow.f64 nish_str_concat nish_str_eq numericLiteralValue wideLiteralFits
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=checkRangedLiteral#0 CheckContext.numberType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0
-  pointer expr: size=40 writesThrough=false captured=false passedTo=checkRangedLiteral#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=checkRangedLiteral#0 CheckContext.numberType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0
+  pointer expr: size=40 writesThrough=false captured=false passedTo=checkRangedLiteral#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1
   pointer at: size=40 writesThrough=false captured=false passedTo=checkRangedLiteral#4 CheckContext.errorType#1
   stackSites=0 stackLocals=0
   callee +0:7 TypeTable.isRanged -> @TypeTable.isRanged
@@ -698,24 +698,21 @@ function checkNumericLiteral(ctx: CheckContext, expr: Node, want: i32, negated: 
   callee +20:12 CheckContext.errorType -> @CheckContext.errorType
   callee +22:26 fitsInI32 -> @fitsInI32
   callee +23:12 CheckContext.errorType -> @CheckContext.errorType
-  callee +25:7 isUnsigned -> @isUnsigned
-  local +26:11 spelled: string (const)
-  callee +26:21 TypeTable.typeName -> @TypeTable.typeName
-  callee +28:14 CheckContext.errorType -> @CheckContext.errorType
-  callee +33:28 hasExponent -> @hasExponent
-  callee +34:14 wideLiteralFits -> @wideLiteralFits
-  callee +36:11 CheckContext.errorType -> @CheckContext.errorType
-  callee +41:9 numericLiteralValue -> @numericLiteralValue
-  callee +42:14 CheckContext.errorType -> @CheckContext.errorType
-  local +49:11 limit: f64 (const)
-  callee +49:44 intBits -> @intBits
-  callee +50:9 numericLiteralValue -> @numericLiteralValue
-  callee +51:14 CheckContext.errorType -> @CheckContext.errorType
-  callee +54:26 hasExponent -> @hasExponent
-  callee +56:12 wideLiteralFits -> @wideLiteralFits
-  callee +58:9 CheckContext.errorType -> @CheckContext.errorType
-  callee +60:25 numericLiteralValue -> @numericLiteralValue
-  callee +61:12 CheckContext.errorType -> @CheckContext.errorType
+  local +25:9 wide: boolean (const)
+  callee +26:17 isUnsigned -> @isUnsigned
+  local +29:9 spelled: string (const)
+  callee +29:19 TypeTable.typeName -> @TypeTable.typeName
+  callee +30:7 isUnsigned -> @isUnsigned
+  callee +31:12 CheckContext.errorType -> @CheckContext.errorType
+  callee +36:16 hasExponent -> @hasExponent
+  callee +38:12 wideLiteralFits -> @wideLiteralFits
+  callee +40:9 CheckContext.errorType -> @CheckContext.errorType
+  callee +45:7 numericLiteralValue -> @numericLiteralValue
+  callee +46:12 CheckContext.errorType -> @CheckContext.errorType
+  callee +53:7 isUnsigned -> @isUnsigned
+  callee +53:27 numericLiteralValue -> @numericLiteralValue
+  callee +53:75 intBits -> @intBits
+  callee +54:12 CheckContext.errorType -> @CheckContext.errorType
 function checkRangedLiteral(ctx: CheckContext, expr: Node, want: i32, negated: boolean, at: Node): i32 -> @checkRangedLiteral
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.errorType
