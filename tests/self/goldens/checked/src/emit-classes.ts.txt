@@ -28,6 +28,7 @@ import emitBitwiseCombine from "./emit-ops" -> function @emitBitwiseCombine
 import emitIntBinary from "./emit-ops" -> function @emitIntBinary
 import floatText from "./emit-ops" -> function @floatText
 import isBitwiseAssignment from "./emit-ops" -> function @isBitwiseAssignment
+import wrappingSub from "nish:unsafe" -> builtin wrappingSub
 import numericLiteralValue from "./constants" -> function @numericLiteralValue
 import parseIntegerLiteral from "./constants" -> function @parseIntegerLiteral
 import emitStringLength from "./emit-strings" -> function @emitStringLength
@@ -49,6 +50,8 @@ import T_I32 from "./types" -> const T_I32
 import T_STRING from "./types" -> const T_STRING
 import T_VOID from "./types" -> const T_VOID
 import UNION_TYPE from "./types" -> const UNION_TYPE
+unsafe import 49:10 wrappingSub from "nish:unsafe"
+unsafe call 276:13 wrappingSub (node 1359)
 const FAILURE_TAG: string = "std.Failure" [exported]
 function structInfoOf(emitter: Emitter, type: i32): StructInfo -> @structInfoOf [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true returnDeref=184
@@ -229,7 +232,7 @@ function addressedString(emitter: Emitter, global: string, text: string): string
 function initializerConstant(emitter: Emitter, field: FieldInfo): string -> @initializerConstant
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_exit
-  calls: Emitter.stringConstant TypeTable.isFnRef TypeTable.stripNull errorTagConstant errorTagName floatText internalErrorFor isFloat nish_exit nish_panic_index nish_panic_overflow nish_str_from_i32 nish_str_from_i64 numericLiteralValue parseIntegerLiteral
+  calls: Emitter.stringConstant TypeTable.isFnRef TypeTable.stripNull errorTagConstant errorTagName floatText internalErrorFor isFloat nish_exit nish_panic_index nish_str_from_i32 nish_str_from_i64 numericLiteralValue parseIntegerLiteral
   pointer emitter: size=448 writesThrough=false captured=false passedTo=errorTagConstant#0 Emitter.stringConstant#0 Emitter.stringConstant#0
   pointer field: size=112 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -248,8 +251,8 @@ function initializerConstant(emitter: Emitter, field: FieldInfo): string -> @ini
   local +30:11 value: f64 (const)
   callee +30:19 numericLiteralValue -> @numericLiteralValue
   callee +31:12 floatText -> @floatText
-  local +33:7 value: i64 (let)
-  callee +33:15 parseIntegerLiteral -> @parseIntegerLiteral
+  local +34:7 value: i64 (let)
+  callee +34:15 parseIntegerLiteral -> @parseIntegerLiteral
 function defaultValue(emitter: Emitter, sig: FunctionSig, p: i32, passed: string[]): string -> @defaultValue [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_exit

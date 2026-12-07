@@ -1995,9 +1995,10 @@ emitted and no initialiser runs** — every use lowers to the value itself.
   same expression gives at run time: a signed overflow is an error rather
   than a wrap, unsigned arithmetic wraps, `1 / 0` is refused at compile time,
   and `const M: u64 = (toU64(HI) << 32) | toU64(LO)` is exact.
-- An `i64` or `u64` constant's literal is read exactly, past 2^53 too
-  (`const MASK: u64 = 0x1111111111111111`); in a function body such a literal
-  is still refused.
+- An `i64` or `u64` literal is read exactly, past 2^53 too, in a constant
+  and in a function body alike (`const MASK: u64 = 0x1111111111111111`,
+  `const lo: i64 = -9223372036854775808`); only one outside the type, or an
+  exponent literal past 2^53 (`2e16`, already rounded), is refused.
 
 ### Module storage
 

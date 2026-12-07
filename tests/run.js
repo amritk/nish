@@ -56006,6 +56006,39 @@ if (has("opt") && fs.existsSync(sumLoopLl)) {
   }
 }
 
+// An `i64` or `u64` literal past 2^53 in a function body is read from its
+// digits (#2915), and the native run of each `wide_literal_` case already
+// prints its `.out`. A wasm32 build lowers the same constants through another
+// backend and its `i64` printing, so each case is also linked for `--profile
+// wasi` and run: a literal rounded to a double on the way prints other digits
+// than the `.out`'s, and the check fails.
+const wideLiteralCases = cases.filter((c) => c.startsWith("wide_literal_") && (!only || c.includes(only)))
+if (wideLiteralCases.length > 0 && WASI_SYSROOT && has("wasm-ld")) {
+  const wideDir = path.join(buildDir, "wide-literal-wasm32")
+  fs.mkdirSync(wideDir, { recursive: true })
+  for (const name of wideLiteralCases) {
+    const want = fs.readFileSync(path.join(casesDir, `${name}.out`), "utf8")
+    const module = path.join(wideDir, `${name}.wasm`)
+    const built = spawnNish(
+      [path.join(casesDir, `${name}.ts`), "-o", path.join(wideDir, name) + path.sep, "--link", module, "--profile", "wasi"],
+      { cwd: root, encoding: "utf8" }
+    )
+    const ran =
+      built.status === 0
+        ? spawnSync("node", ["--no-warnings", "examples/wasi-host.mjs", module], { cwd: root, encoding: "utf8" })
+        : built
+    check(
+      `${name}: the wasm32 \`--profile wasi\` build (sysroot ${WASI_SYSROOT}) prints ${name}.out, every wide literal's digits exact`,
+      ran.status === 0 && ran.stdout === want,
+      shown(ran)
+    )
+  }
+} else if (wideLiteralCases.length > 0) {
+  skip(
+    `skipped: wide_literal: no WASI sysroot${has("wasm-ld") ? "" : " and no wasm-ld"} (set WASI_SYSROOT): the wasm32 runs of ${wideLiteralCases.join(", ")} are not run`
+  )
+}
+
 // WP34 N2: `fill` on an element wider than a byte is a plain store loop, and the
 // emitter writes no `memset` of its own for a zero value, because `opt -O2`'s loop
 // idiom pass makes one of that loop. This holds it to that: if the loop ever grows

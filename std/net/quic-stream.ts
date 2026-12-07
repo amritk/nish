@@ -198,7 +198,7 @@ export const QUIC_STREAM_CONTROL_RESET: i32 = 11
 /** STOP_SENDING for the stream the value names. */
 export const QUIC_STREAM_CONTROL_STOP_SENDING: i32 = 12
 
-/** The ceiling of a stream count, 2^60 (§4.6). A product, because an `i64` literal past 2^53 is refused. */
+/** The ceiling of a stream count, 2^60 (§4.6), spelled as the product 2^30 × 2^30. */
 const QUIC_STREAM_MAX_COUNT: i64 = 1073741824 * 1073741824
 
 /** A typed zero and one, since a bare literal is an `f64` under `--number-mode f64`. */

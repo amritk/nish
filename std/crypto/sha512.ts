@@ -26,8 +26,8 @@
  *
  * The constants are the fractional parts of the cube roots of the first eighty
  * primes (§4.2.3) and of the square roots of the first sixteen (§5.3.4, §5.3.5),
- * as FIPS 180-4 defines them. A literal past 2^53 cannot be written exactly, so
- * each is spelled as its two 32-bit halves.
+ * as FIPS 180-4 defines them. The standard prints each as one 64-bit word;
+ * here each is spelled as its two 32-bit halves.
  */
 
 /** The length of a SHA-512 digest, in bytes. */

@@ -138,7 +138,7 @@
 import { typedArrayElement } from "./annotations"
 import { terminatesControlFlow } from "./builtins"
 import { builtinAnswerTop } from "./members"
-import { parseIntegerLiteral } from "./constants"
+import { isI64MinLiteral, parseIntegerLiteral } from "./constants"
 import {
   ATOM_ABOVE_CONST,
   ATOM_AT_END,
@@ -2042,7 +2042,10 @@ const judgePop = (walk: BoundsWalk, state: State, call: Node): void => {
  * overflow ranges read it; `literalValue`, which the bounds proofs read, stays
  * decimal-only so that the accesses it proves are the ones it proved before.
  * A literal the checker accepted fits its type, so a value read here past
- * `i64` (which `parseIntegerLiteral` wraps) is never one an `i32` operand holds.
+ * `i64` (which `parseIntegerLiteral` wraps) is never one an `i32` operand holds:
+ * a `u64` at or above 2^63, and the 2^63 under `i64`'s minimum, read below
+ * zero, and every caller takes a value below zero as no literal: a defence no
+ * test pins, since removing it leaves every `wide_literal_bounds` verdict as it is.
  */
 const anyLiteral = (expr: Node): i64 => {
   const e = unwrapBoundsParens(expr)
@@ -6578,6 +6581,10 @@ const valueRange = (walk: BoundsWalk, state: State, expr: Node, type: i32): Inte
     const negated = anyLiteral(e.children[0])
     if (negated >= toI64(0)) {
       return new Interval(-negated, -negated)
+    }
+    // `-9223372036854775808`, whose operand 2^63 `anyLiteral` cannot read.
+    if (isI64MinLiteral(e, type)) {
+      return new Interval(typeMin(T_I64), typeMin(T_I64))
     }
   }
   const named = constantValue(walk, e)

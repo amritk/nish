@@ -1,5 +1,5 @@
-// The `i64` minimum cannot be written as a literal (past 2^53 the parser has
-// already rounded it), so the widest negated `i64` literal, -2^53, stands in:
+// A negated `i64` literal at 2^53, the widest a double holds exactly, and its
+// hex spelling: `-9223372036854775808` is `wide_literal_i64`'s. -2^53 here
 // it folds to its constant rather than a `sub nsw i64 0, <literal>`, and the
 // minimum is reached from it by a shift the language defines.
 export const main = (): number => {

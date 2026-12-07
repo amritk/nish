@@ -35,8 +35,8 @@
 // - `x op= e`, `++` and `--` are the same operation assigned back. That
 //   reads the target twice, so a target whose index holds a call, a step or
 //   an element read is refused (NL4012).
-// - An i64 or u64 string index, or offset of an array's `fill`,
-//   goes through `Number`.
+// - An i64 or u64 string index, array index proven in range, or offset of
+//   an array's `fill`, goes through `Number`.
 // - The conversions whose source or target is unsigned or f32 go through
 //   `convert(x, from, to)`; `Math.min`, `Math.max` and `Math.sign` on an
 //   i64 or u64, and `Math.abs` on an i64, through the core, where Math
@@ -95,6 +95,10 @@ export const numbersRow = (walk: Walk, node: Node, operands: Operands): string |
   }
   if (kind === NodeKind.New) {
     arrayLength(walk, node, operands)
+    return null
+  }
+  if (kind === NodeKind.Index) {
+    provenIndex(walk, node, operands)
     return null
   }
   return null
@@ -874,6 +878,29 @@ const arrayLength = (walk: Walk, node: Node, operands: Operands): void => {
   // One argument: the list's text is that argument's, rewritten or not.
   operands.texts[2] = `Number(${operands.at(2)})`
   operands.changed[2] = true
+  operands.any = true
+}
+
+/**
+ * An i64 or u64 index the checker proved in range, as `Number(i)`: the records
+ * row writes it as the plain `a[i]`, and no array takes a `bigint` there. The
+ * proof keeps it below the length, so the conversion is exact. An unchecked
+ * one stays a `bigint` for `idx`, whose panic names its exact value.
+ */
+const provenIndex = (walk: Walk, node: Node, operands: Operands): void => {
+  const proven = walk.program.nodeProvenIndex
+  if (
+    node.children.length !== 2 ||
+    walk.inInstance ||
+    node.id < 0 ||
+    node.id >= proven.length ||
+    !proven[node.id] ||
+    !isBig(typeOf(walk, node.children[1]))
+  ) {
+    return
+  }
+  operands.texts[1] = `Number(${operands.at(1)})`
+  operands.changed[1] = true
   operands.any = true
 }
 

@@ -34,9 +34,9 @@ unsafe import 31:23 wrappingMul from "nish:unsafe"
 unsafe import 31:36 wrappingSub from "nish:unsafe"
 unsafe call 218:17 wrappingAdd (node 918)
 unsafe call 218:29 wrappingMul (node 922)
-unsafe call 1132:42 wrappingAdd (node 5691)
-unsafe call 1134:42 wrappingSub (node 5711)
-unsafe call 1136:42 wrappingMul (node 5731)
+unsafe call 1153:42 wrappingAdd (node 5770)
+unsafe call 1155:42 wrappingSub (node 5790)
+unsafe call 1157:42 wrappingMul (node 5810)
 const TWO_53: f64 = 9007199254740992 [exported]
 const UNPROVED_BANG: string = "a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove" [exported]
 struct ConstValue (class) size=32 align=8
@@ -153,7 +153,7 @@ function LiteralBits.constructor(this: LiteralBits, value: i64, over: boolean): 
   escaping: over value
   pointer this: size=16 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function hasExponent(text: string): boolean -> @hasExponent
+function hasExponent(text: string): boolean -> @hasExponent [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: text
   calls: literalRadix nish_str_index_of nish_str_index_of_from
@@ -175,6 +175,24 @@ function literalBits(text: string): LiteralBits -> @literalBits
   local +7:9 digit: i32 (let)
   local +18:13 d: u64 (const)
   callee +25:10 new LiteralBits -> @LiteralBits.constructor
+function wideLiteralFits(text: string, type: i32, negated: boolean): boolean -> @wideLiteralFits [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  escaping: negated text type
+  calls: bitsFit literalBits nish_arena_mark nish_arena_release withoutSeparators
+  stackSites=0 stackLocals=0
+  callee +0:3 bitsFit -> @bitsFit
+  callee +0:11 literalBits -> @literalBits
+  callee +0:23 withoutSeparators -> @withoutSeparators
+function bitsFit(bits: LiteralBits, type: i32, negated: boolean): boolean -> @bitsFit
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: isTwoTo63
+  pointer bits: size=16 writesThrough=false captured=false passedTo=isTwoTo63#0
+  stackSites=0 stackLocals=0
+  callee +0:84 isTwoTo63 -> @isTwoTo63
+function isTwoTo63(bits: LiteralBits): boolean -> @isTwoTo63
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer bits: size=16 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function isFractional(text: string): boolean -> @isFractional [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: text
@@ -426,29 +444,30 @@ function literalOf(ctx: CheckContext, info: ConstInfo, expr: Node, type: i32, bi
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via reject
   escaping: type
-  calls: ConstValue.constructor TypeTable.typeName intBits nish_alloc_struct nish_str_concat reject
+  calls: ConstValue.constructor TypeTable.typeName bitsFit intBits nish_alloc_struct nish_str_concat reject
   pointer ctx: size=464 writesThrough=false captured=false passedTo=reject#0
   pointer info: size=112 writesThrough=false captured=false passedTo=reject#1
   pointer expr: size=40 writesThrough=false captured=false passedTo=reject#2
-  pointer bits: size=16 writesThrough=false captured=false
+  pointer bits: size=16 writesThrough=false captured=false passedTo=bitsFit#0
   stackSites=0 stackLocals=0
   local +0:7 fits: boolean (let)
-  callee +5:51 intBits -> @intBits
-  callee +8:12 reject -> @reject
-  callee +8:80 TypeTable.typeName -> @TypeTable.typeName
-  local +10:9 out: ConstValue (const)
-  callee +10:15 new ConstValue -> @ConstValue.constructor
-function isI64MinLiteral(expr: Node, expected: i32): boolean -> @isI64MinLiteral
+  callee +0:14 bitsFit -> @bitsFit
+  callee +2:51 intBits -> @intBits
+  callee +5:12 reject -> @reject
+  callee +5:80 TypeTable.typeName -> @TypeTable.typeName
+  local +7:9 out: ConstValue (const)
+  callee +7:15 new ConstValue -> @ConstValue.constructor
+function isI64MinLiteral(expr: Node, expected: i32): boolean -> @isI64MinLiteral [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: hasExponent isFractional literalBits nish_panic_index withoutSeparators
+  calls: hasExponent isFractional isTwoTo63 literalBits nish_panic_index withoutSeparators
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 operand: Node (const)
   callee +4:7 isFractional -> @isFractional
   callee +4:37 hasExponent -> @hasExponent
-  local +7:9 bits: LiteralBits (const)
-  callee +7:16 literalBits -> @literalBits
-  callee +7:28 withoutSeparators -> @withoutSeparators
+  callee +7:10 isTwoTo63 -> @isTwoTo63
+  callee +7:20 literalBits -> @literalBits
+  callee +7:32 withoutSeparators -> @withoutSeparators
 function foldIdentifier(ctx: CheckContext, info: ConstInfo, expr: Node): ConstValue -> @foldIdentifier
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via reject
@@ -706,7 +725,7 @@ function CaseValue.text(this: CaseValue): string -> @CaseValue.text [exported me
   stackSites=0 stackLocals=0
 function enumMemberValue(expr: Node): CaseValue -> @enumMemberValue [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
-  calls: CaseValue.constructor enumMemberValue isFractional nish_alloc_struct nish_panic_index nish_panic_overflow nish_str_eq parseIntegerLiteral
+  calls: CaseValue.constructor enumMemberValue isFractional nish_alloc_struct nish_panic_index nish_str_eq parseIntegerLiteral wrapSub
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 isFractional -> @isFractional
@@ -716,11 +735,12 @@ function enumMemberValue(expr: Node): CaseValue -> @enumMemberValue [exported]
   local +5:11 operand: CaseValue (const)
   callee +5:21 enumMemberValue -> @enumMemberValue
   callee +6:12 new CaseValue -> @CaseValue.constructor
+  callee +6:41 wrapSub -> @wrapSub
   callee +8:10 new CaseValue -> @CaseValue.constructor
 function caseValue(ctx: CheckContext, expr: Node): CaseValue -> @caseValue [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: via caseValue
-  calls: CaseValue.constructor CheckedProgram.isEnumMember caseValue foldConstant isFractional isIntegerConstant nish_alloc_struct nish_panic_index nish_panic_overflow nish_str_eq parseIntegerLiteral
+  calls: CaseValue.constructor CheckedProgram.isEnumMember caseValue foldConstant isFractional isIntegerConstant nish_alloc_struct nish_panic_index nish_str_eq parseIntegerLiteral wrapSub
   pointer ctx: size=464 writesThrough=true captured=false passedTo=caseValue#0 caseValue#0 foldConstant#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=CheckedProgram.isEnumMember#2
   stackSites=0 stackLocals=0
@@ -732,13 +752,14 @@ function caseValue(ctx: CheckContext, expr: Node): CaseValue -> @caseValue [expo
   callee +11:9 new CaseValue -> @CaseValue.constructor
   callee +12:9 new CaseValue -> @CaseValue.constructor
   callee +12:29 parseIntegerLiteral -> @parseIntegerLiteral
-  local +15:11 operand: CaseValue (const)
-  callee +15:21 caseValue -> @caseValue
-  callee +16:12 new CaseValue -> @CaseValue.constructor
-  local +19:11 constant: ConstInfo | null (const)
-  callee +20:31 isIntegerConstant -> @isIntegerConstant
-  callee +21:14 new CaseValue -> @CaseValue.constructor
-  callee +23:5 foldConstant -> @foldConstant
-  local +24:11 value: CaseValue (const)
-  callee +24:19 new CaseValue -> @CaseValue.constructor
-  callee +28:10 new CaseValue -> @CaseValue.constructor
+  local +16:11 operand: CaseValue (const)
+  callee +16:21 caseValue -> @caseValue
+  callee +17:12 new CaseValue -> @CaseValue.constructor
+  callee +17:41 wrapSub -> @wrapSub
+  local +20:11 constant: ConstInfo | null (const)
+  callee +21:31 isIntegerConstant -> @isIntegerConstant
+  callee +22:14 new CaseValue -> @CaseValue.constructor
+  callee +24:5 foldConstant -> @foldConstant
+  local +25:11 value: CaseValue (const)
+  callee +25:19 new CaseValue -> @CaseValue.constructor
+  callee +29:10 new CaseValue -> @CaseValue.constructor

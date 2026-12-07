@@ -46,6 +46,7 @@ import {
   floatText,
   isBitwiseAssignment,
 } from "./emit-ops"
+import { wrappingSub } from "nish:unsafe"
 import { numericLiteralValue, parseIntegerLiteral } from "./constants"
 import { emitStringLength, emitStringMethodCall, guardKeep } from "./emit-strings"
 import { intrinsicType, omittedDefaults } from "./emit-util"
@@ -269,9 +270,10 @@ const initializerConstant = (emitter: Emitter, field: FieldInfo): string => {
     const value = numericLiteralValue(literal.text)
     return floatText(negated ? -value : value, field.type)
   }
+  // `-9223372036854775808` reads as `i64` min, whose negation is itself.
   let value = parseIntegerLiteral(literal.text)
   if (negated) {
-    value = -value
+    value = wrappingSub(toI64(0), value)
   }
   return field.type === T_I32 ? `${toI32(value)}` : `${value}`
 }

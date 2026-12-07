@@ -4,6 +4,7 @@ entry: src/bounds.ts src/annotations.ts src/secret.ts src/attributes.ts src/emit
 import typedArrayElement from "./annotations" -> function @typedArrayElement
 import terminatesControlFlow from "./builtins" -> function @terminatesControlFlow
 import builtinAnswerTop from "./members" -> function @builtinAnswerTop
+import isI64MinLiteral from "./constants" -> function @isI64MinLiteral
 import parseIntegerLiteral from "./constants" -> function @parseIntegerLiteral
 import ATOM_ABOVE_CONST from "./caller-contract" -> const ATOM_ABOVE_CONST
 import ATOM_AT_END from "./caller-contract" -> const ATOM_AT_END
@@ -3788,7 +3789,7 @@ function valueRange(walk: BoundsWalk, state: State, expr: Node, type: i32): Inte
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: via bounds$.lengthOf
   escaping: type
-  calls: ConstInfo.intIsExact Interval.constructor TypeTable.baseOf TypeTable.declaredRange anyLiteral bounds$.lengthOf builtinAnswerTop callRange checkedArithmeticType combinedRange constantValue convertedRange identityConversionOf localOf localRange maskedRange nish_alloc_struct nish_panic_index nish_str_eq typeMax typeMin unwrapBoundsParens valueRange widenedRange
+  calls: ConstInfo.intIsExact Interval.constructor TypeTable.baseOf TypeTable.declaredRange anyLiteral bounds$.lengthOf builtinAnswerTop callRange checkedArithmeticType combinedRange constantValue convertedRange identityConversionOf isI64MinLiteral localOf localRange maskedRange nish_alloc_struct nish_panic_index nish_str_eq typeMax typeMin unwrapBoundsParens valueRange widenedRange
   pointer walk: size=216 writesThrough=false captured=false passedTo=constantValue#0 bounds$.lengthOf#0 convertedRange#0 valueRange#0 widenedRange#0 maskedRange#0 valueRange#0 valueRange#0 valueRange#0 callRange#0
   pointer state: size=184 writesThrough=false captured=false passedTo=valueRange#1 widenedRange#1 localRange#0 maskedRange#1 valueRange#1 valueRange#1 valueRange#1 callRange#1
   pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
@@ -3802,56 +3803,60 @@ function valueRange(walk: BoundsWalk, state: State, expr: Node, type: i32): Inte
   local +7:11 negated: i64 (const)
   callee +7:21 anyLiteral -> @anyLiteral
   callee +9:14 new Interval -> @Interval.constructor
-  local +12:9 named: i32 (const)
-  callee +12:17 constantValue -> @constantValue
-  callee +14:12 new Interval -> @Interval.constructor
-  local +17:11 constant: ConstInfo | null (const)
-  callee +19:30 TypeTable.baseOf -> @TypeTable.baseOf
-  callee +19:74 ConstInfo.intIsExact -> @ConstInfo.intIsExact
-  callee +20:16 new Interval -> @Interval.constructor
-  callee +22:14 new Interval -> @Interval.constructor
-  callee +22:27 typeMin -> @typeMin
-  callee +22:42 typeMax -> @typeMax
-  callee +25:7 lengthOf -> @bounds$.lengthOf
-  callee +26:12 new Interval -> @Interval.constructor
-  callee +26:35 typeMax -> @typeMax
-  local +28:9 converted: DeclaredRange | null (const)
-  callee +28:21 convertedRange -> @convertedRange
+  callee +12:9 isI64MinLiteral -> @isI64MinLiteral
+  callee +13:14 new Interval -> @Interval.constructor
+  callee +13:27 typeMin -> @typeMin
+  callee +13:43 typeMin -> @typeMin
+  local +16:9 named: i32 (const)
+  callee +16:17 constantValue -> @constantValue
+  callee +18:12 new Interval -> @Interval.constructor
+  local +21:11 constant: ConstInfo | null (const)
+  callee +23:30 TypeTable.baseOf -> @TypeTable.baseOf
+  callee +23:74 ConstInfo.intIsExact -> @ConstInfo.intIsExact
+  callee +24:16 new Interval -> @Interval.constructor
+  callee +26:14 new Interval -> @Interval.constructor
+  callee +26:27 typeMin -> @typeMin
+  callee +26:42 typeMax -> @typeMax
+  callee +29:7 lengthOf -> @bounds$.lengthOf
   callee +30:12 new Interval -> @Interval.constructor
-  local +32:9 kept: Node | null (const)
-  callee +32:16 identityConversionOf -> @identityConversionOf
-  callee +34:12 valueRange -> @valueRange
-  local +36:9 widened: Interval | null (const)
-  callee +36:19 widenedRange -> @widenedRange
-  local +40:9 v: Local | null (const)
-  callee +40:13 localOf -> @localOf
-  callee +41:21 TypeTable.baseOf -> @TypeTable.baseOf
-  callee +42:12 localRange -> @localRange
-  local +44:9 masked: Interval | null (const)
-  callee +44:18 maskedRange -> @maskedRange
-  callee +49:5 checkedArithmeticType -> @checkedArithmeticType
-  local +53:11 a: Interval (const)
-  callee +53:15 valueRange -> @valueRange
-  local +54:11 b: Interval (const)
-  callee +54:15 valueRange -> @valueRange
-  callee +55:12 combinedRange -> @combinedRange
-  callee +60:5 checkedArithmeticType -> @checkedArithmeticType
-  local +62:11 a: Interval (const)
-  callee +62:15 valueRange -> @valueRange
-  callee +63:12 combinedRange -> @combinedRange
-  local +66:9 top: i32 (const)
-  callee +66:15 builtinAnswerTop -> @builtinAnswerTop
-  callee +67:19 TypeTable.baseOf -> @TypeTable.baseOf
-  callee +68:12 new Interval -> @Interval.constructor
-  local +71:11 returned: Interval | null (const)
-  callee +71:22 callRange -> @callRange
-  local +77:9 declared: DeclaredRange | null (const)
-  callee +77:20 TypeTable.declaredRange -> @TypeTable.declaredRange
-  callee +78:28 TypeTable.baseOf -> @TypeTable.baseOf
-  callee +79:12 new Interval -> @Interval.constructor
-  callee +81:10 new Interval -> @Interval.constructor
-  callee +81:23 typeMin -> @typeMin
-  callee +81:38 typeMax -> @typeMax
+  callee +30:35 typeMax -> @typeMax
+  local +32:9 converted: DeclaredRange | null (const)
+  callee +32:21 convertedRange -> @convertedRange
+  callee +34:12 new Interval -> @Interval.constructor
+  local +36:9 kept: Node | null (const)
+  callee +36:16 identityConversionOf -> @identityConversionOf
+  callee +38:12 valueRange -> @valueRange
+  local +40:9 widened: Interval | null (const)
+  callee +40:19 widenedRange -> @widenedRange
+  local +44:9 v: Local | null (const)
+  callee +44:13 localOf -> @localOf
+  callee +45:21 TypeTable.baseOf -> @TypeTable.baseOf
+  callee +46:12 localRange -> @localRange
+  local +48:9 masked: Interval | null (const)
+  callee +48:18 maskedRange -> @maskedRange
+  callee +53:5 checkedArithmeticType -> @checkedArithmeticType
+  local +57:11 a: Interval (const)
+  callee +57:15 valueRange -> @valueRange
+  local +58:11 b: Interval (const)
+  callee +58:15 valueRange -> @valueRange
+  callee +59:12 combinedRange -> @combinedRange
+  callee +64:5 checkedArithmeticType -> @checkedArithmeticType
+  local +66:11 a: Interval (const)
+  callee +66:15 valueRange -> @valueRange
+  callee +67:12 combinedRange -> @combinedRange
+  local +70:9 top: i32 (const)
+  callee +70:15 builtinAnswerTop -> @builtinAnswerTop
+  callee +71:19 TypeTable.baseOf -> @TypeTable.baseOf
+  callee +72:12 new Interval -> @Interval.constructor
+  local +75:11 returned: Interval | null (const)
+  callee +75:22 callRange -> @callRange
+  local +81:9 declared: DeclaredRange | null (const)
+  callee +81:20 TypeTable.declaredRange -> @TypeTable.declaredRange
+  callee +82:28 TypeTable.baseOf -> @TypeTable.baseOf
+  callee +83:12 new Interval -> @Interval.constructor
+  callee +85:10 new Interval -> @Interval.constructor
+  callee +85:23 typeMin -> @typeMin
+  callee +85:38 typeMax -> @typeMax
 function resultConstructor(program: CheckedProgram, table: TypeTable, call: Node): string -> @resultConstructor
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isResult nish_panic_index nish_str_eq

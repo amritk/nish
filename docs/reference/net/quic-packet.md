@@ -2401,8 +2401,8 @@ The longest connection ID version 1 allows (RFC 9000 §17.2).
 `QUIC_MAX_VARINT: i64`
 
 The largest value a variable-length integer holds, 2^62 - 1 (RFC 9000 §16),
-and so the largest packet number. Spelled as 2^30 × 2^32 - 1 because an
-`i64` literal past 2^53 is refused (`docs/LANGUAGE.md`, numeric literals).
+and so the largest packet number. Spelled as 2^30 × 2^32 - 1, which shows
+its derivation more plainly than the 19 digits it equals.
 
 </scalar-card>
 

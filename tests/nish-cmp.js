@@ -14336,6 +14336,21 @@ const constWidths = () =>
     why: "the program declares a module constant of f32, i64 or u64, folds a shift, bitwise operator or conversion, or converts a constant table's element, which the reference refuses because it folds only number constants with arithmetic",
   }))
 
+/** This change's release-note words: the squash subject carries them verbatim. */
+const BODY_LITERALS = "read i64 and u64 literals above 2^53 exactly in function bodies"
+const bodyLiterals = () =>
+  [
+    "tests/cases/wide_literal_bounds.ts",
+    "tests/cases/wide_literal_i64.ts",
+    "tests/cases/wide_literal_i64_min.ts",
+    "tests/cases/wide_literal_u64.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: BODY_LITERALS,
+    why: "the program writes an i64 or u64 literal above 2^53 in a function body, which the reference refuses as exceeding 2^53 because it reads body literals as doubles",
+  }))
+
 const PATH_BRIDGES = "Result-shaped bridges for the path file builtins"
 const DECLARED = [
   // WP87 S4, compared only under --no-sidecars: a default run reports both
@@ -17505,6 +17520,7 @@ const DECLARED = [
   ...storageIndex(),
   ...arenaStrict(),
   ...constWidths(),
+  ...bodyLiterals(),
   {
     program: "tests/link/net_grpc/main.ts",
     file: "exit",

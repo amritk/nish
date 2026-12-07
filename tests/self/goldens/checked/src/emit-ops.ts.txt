@@ -33,7 +33,7 @@ import T_F64 from "./types" -> const T_F64
 import T_I32 from "./types" -> const T_I32
 import T_STRING from "./types" -> const T_STRING
 unsafe import 21:10 wrappingSub from "nish:unsafe"
-unsafe call 539:19 wrappingSub (node 2437)
+unsafe call 544:19 wrappingSub (node 2455)
 const OVERFLOW_ADD: i32 = 0 [exported]
 const OVERFLOW_SUB: i32 = 1
 const OVERFLOW_MUL: i32 = 2
@@ -241,15 +241,16 @@ function ConstantCount.constructor(this: ConstantCount, found: boolean, value: i
 function constantCount(expr: Node): ConstantCount -> @constantCount
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   escaping: expr
-  calls: ConstantCount.constructor nish_alloc_struct nish_panic_index nish_panic_overflow nish_str_eq parseIntegerLiteral
+  calls: ConstantCount.constructor nish_alloc_struct nish_panic_index nish_str_eq parseIntegerLiteral
   pointer expr: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local +0:7 inner: Node (let)
   local +1:7 negative: boolean (let)
   callee +13:12 new ConstantCount -> @ConstantCount.constructor
-  local +15:9 value: i64 (const)
-  callee +15:17 parseIntegerLiteral -> @parseIntegerLiteral
-  callee +16:10 new ConstantCount -> @ConstantCount.constructor
+  local +17:9 value: i64 (const)
+  callee +17:17 parseIntegerLiteral -> @parseIntegerLiteral
+  callee +19:12 new ConstantCount -> @ConstantCount.constructor
+  callee +21:10 new ConstantCount -> @ConstantCount.constructor
 function emitShiftCount(emitter: Emitter, type: i32, count: Node): string -> @emitShiftCount
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.llvm

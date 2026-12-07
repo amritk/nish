@@ -653,7 +653,7 @@ const measureWide = (out: u8[]): i32 => {
   if (values.length < 2) {
     return 1
   }
-  // -2^63, built from 2^62 since the literal is past 2^53.
+  // -2^63, built from 2^62 by a shift and a negation.
   const half: i64 = toI64(1) << toI64(62)
   values[0] = -half - half
   values[1] = toI64(0)

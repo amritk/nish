@@ -235,7 +235,7 @@ class LiteralBits {
 }
 
 /** Whether a decimal literal has an exponent, which makes it a double before it is an integer. */
-const hasExponent = (text: string): boolean =>
+export const hasExponent = (text: string): boolean =>
   literalRadix(text) === 10 && (text.indexOf("e") >= 0 || text.indexOf("E") >= 0)
 
 /**
@@ -272,6 +272,31 @@ const literalBits = (text: string): LiteralBits => {
   }
   return new LiteralBits(toI64(value), over)
 }
+
+/**
+ * Whether an integer literal without an exponent fits `i64` or `u64`, read
+ * exactly from its digits rather than through the double past 2^53 would
+ * round to. `u64` takes every value up to 2^64 - 1 and `i64` every one up to
+ * 2^63 - 1, and 2^63 itself only `negated`, where it spells `i64`'s minimum.
+ */
+export const wideLiteralFits = (text: string, type: i32, negated: boolean): boolean =>
+  bitsFit(literalBits(withoutSeparators(text)), type, negated)
+
+/**
+ * Whether exactly read digits fit `type` up to 64 bits: `u64` takes every
+ * value it holds, every other type only those below 2^63, and 2^63 itself
+ * only `negated` at `i64`, where it spells the minimum. A narrower type's
+ * own bound is its caller's to check.
+ */
+const bitsFit = (bits: LiteralBits, type: i32, negated: boolean): boolean => {
+  if (bits.over) {
+    return false
+  }
+  return type === T_U64 || bits.value >= toI64(0) || (negated && type === T_I64 && isTwoTo63(bits))
+}
+
+/** Whether the digits read 2^63, which wraps to `i64`'s minimum in 64 bits. */
+const isTwoTo63 = (bits: LiteralBits): boolean => !bits.over && bits.value === toI64(1) << toI64(63)
 
 /**
  * Whether a literal is not an integer. A point spells a float whatever
@@ -763,10 +788,7 @@ const literalOf = (
   type: i32,
   bits: LiteralBits
 ): ConstValue => {
-  let fits = !bits.over
-  if (type !== T_U64) {
-    fits = fits && bits.value >= toI64(0)
-  }
+  let fits = bitsFit(bits, type, false)
   if (type === T_U8 || type === T_U16 || type === T_U32) {
     fits = fits && bits.value < toI64(1) << toI64(intBits(type))
   }
@@ -779,7 +801,7 @@ const literalOf = (
 }
 
 /** `-9223372036854775808`: the literal 2^63 under a minus, which only `i64`'s minimum spells. */
-const isI64MinLiteral = (expr: Node, expected: i32): boolean => {
+export const isI64MinLiteral = (expr: Node, expected: i32): boolean => {
   const operand = expr.children[0]
   if (expected !== T_I64 || operand.kind !== NodeKind.Number) {
     return false
@@ -787,8 +809,7 @@ const isI64MinLiteral = (expr: Node, expected: i32): boolean => {
   if (isFractional(operand.text) || hasExponent(operand.text)) {
     return false
   }
-  const bits = literalBits(withoutSeparators(operand.text))
-  return !bits.over && bits.value === toI64(1) << toI64(63)
+  return isTwoTo63(literalBits(withoutSeparators(operand.text)))
 }
 
 const foldIdentifier = (ctx: CheckContext, info: ConstInfo, expr: Node): ConstValue => {
@@ -1256,7 +1277,7 @@ export const enumMemberValue = (expr: Node): CaseValue => {
   }
   if (expr.kind === NodeKind.Unary && expr.text === "-") {
     const operand = enumMemberValue(expr.children[0])
-    return new CaseValue(operand.known, -operand.value)
+    return new CaseValue(operand.known, wrapSub(toI64(0), operand.value))
   }
   return new CaseValue(false, toI64(0))
 }
@@ -1284,8 +1305,9 @@ export const caseValue = (ctx: CheckContext, expr: Node): CaseValue => {
       : new CaseValue(true, parseIntegerLiteral(expr.text))
   }
   if (expr.kind === NodeKind.Unary && expr.text === "-") {
+    // `2^63` reads as `i64` min already, and its negation is itself.
     const operand = caseValue(ctx, expr.children[0])
-    return new CaseValue(operand.known, -operand.value)
+    return new CaseValue(operand.known, wrapSub(toI64(0), operand.value))
   }
   if (expr.kind === NodeKind.Ident) {
     const constant = ctx.program.nodeConstants[expr.id]

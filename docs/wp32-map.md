@@ -214,8 +214,8 @@ they did not exist, which under `tsc` they do not.
 
 `hashKey<K>`, `sameKey<K>` and `storedKey<K>` are intrinsics lowered per `K` in
 `src/emit-map.ts` as inline IR, with no runtime call (the runtime's `.text`
-budget has no room), and because `fmix64`'s constants are above 2^53, which a
-Nish literal cannot spell.
+budget has no room), and because `fmix64`'s constants, above 2^53, were once
+past what a Nish body literal could spell.
 
 | `K` | `hashKey` | `sameKey` |
 | --- | --- | --- |

@@ -4267,8 +4267,9 @@ const perfConstantInt = (expr: Node): PerfConst => {
     if (!isNonNegativeInteger(e.text)) {
       return perfNoConst()
     }
+    // A literal at or past 2^63 reads below zero, and is no constant here.
     const value = parseIntegerLiteral(e.text)
-    return value > FOLD_LIMIT ? perfNoConst() : new PerfConst(true, value)
+    return value < 0 || value > FOLD_LIMIT ? perfNoConst() : new PerfConst(true, value)
   }
   if (e.kind === NodeKind.Unary && e.text === "-" && e.flags === FLAG_PREFIX) {
     const operand = perfConstantInt(e.children[0])

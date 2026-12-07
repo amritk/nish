@@ -23,7 +23,7 @@ class Cell64 {
   }
 }
 
-/** `2^63 - 1`, built from `2^62` because a literal past `2^53` cannot be written exactly. */
+/** `2^63 - 1`, built from `2^62` by a shift. */
 const max64 = (): i64 => {
   const half: i64 = toI64(1) << toI64(62);
   return half - toI64(1) + half;

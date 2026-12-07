@@ -668,15 +668,15 @@ The message of an error contains:
 [`nl2054_literal_u64.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2054_literal_u64.ts):
 
 ```ts
-// NL2054: An unsigned literal past 2^53 was already rounded by the parser, and the message names the width.
+// NL2054: An unsigned exponent literal past 2^53 was already rounded by the parser, and the message names the width.
 export const main = (): i32 => {
-  const x: u64 = 18014398509481985;
+  const x: u64 = 2e16;
   return 0;
 };
 ```
 
 ```log
-Literal `18014398509481985` exceeds 2^53 and cannot be written exactly (the parser already rounded it); compute the u64 value instead
+Literal `2e16` exceeds 2^53 and cannot be written exactly (the parser already rounded it); compute the u64 value instead
 ```
 
 ## NL2055
@@ -690,15 +690,15 @@ The message of an error contains:
 [`nl2055_literal_i64.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2055_literal_i64.ts):
 
 ```ts
-// NL2055: The i64 half of the 2^53 rule, which has a sentence of its own because the width is fixed.
+// NL2055: The i64 half of the exponent rule, which has a sentence of its own because the width is fixed.
 export const main = (): i32 => {
-  const x: i64 = 18014398509481985;
+  const x: i64 = 2e16;
   return 0;
 };
 ```
 
 ```log
-Literal `18014398509481985` exceeds 2^53 and cannot be written exactly (the parser already rounded it); compute the i64 value instead
+Literal `2e16` exceeds 2^53 and cannot be written exactly (the parser already rounded it); compute the i64 value instead
 ```
 
 ## NL2056

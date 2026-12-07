@@ -27,11 +27,13 @@ import { LANGUAGE } from "./branding"
 import { Edit } from "./diagnostics"
 import {
   caseValue,
+  hasExponent,
   isFractional,
   numericLiteralValue,
   parseIntegerLiteral,
   TWO_53,
   UNPROVED_BANG,
+  wideLiteralFits,
 } from "./constants"
 import { nullableOfChecked, resolveType } from "./annotations"
 import {
@@ -141,6 +143,7 @@ import {
   T_I32,
   T_I64,
   T_STRING,
+  T_U64,
   T_VOID,
   R_UNKNOWN,
 } from "./types"
@@ -1045,36 +1048,38 @@ export const checkNumericLiteral = (
   if (type === T_I32 && !fitsInI32(text, negated)) {
     return ctx.errorType(expr, `Literal \`${text}\` does not fit in i32`)
   }
-  if (isUnsigned(type)) {
-    const spelled = ctx.table.typeName(type)
-    if (negated) {
-      return ctx.errorType(
-        at,
-        `Negative literal \`-${text}\` where ${spelled} is expected (${spelled} is unsigned)`
-      )
-    }
-    // Past 2^53 the literal is already the double it rounded to, whatever the
-    // digits say, so the range check below would be answering a question about
-    // a different number. stage0 refuses it here and stage1 was compiling it.
-    if (numericLiteralValue(text) > TWO_53) {
-      return ctx.errorType(
-        expr,
-        `Literal \`${text}\` exceeds 2^53 and cannot be written exactly (the parser already rounded it); compute the ${spelled} value instead`
-      )
-    }
-    // 2^bits - 1 as an f64: exact for every width up to u64, where the
-    // largest values are past 2^53 and cannot be written at all.
-    const bits = intBits(type)
-    const limit: f64 = bits === 64 ? 18446744073709551615.0 : Math.pow(2.0, toF64(bits)) - 1.0
-    if (numericLiteralValue(text) > limit) {
-      return ctx.errorType(expr, `Literal \`${text}\` does not fit in ${spelled}`)
-    }
+  const wide = type === T_I64 || type === T_U64
+  if (!wide && !isUnsigned(type)) {
+    return type
   }
-  if (type === T_I64 && Math.abs(numericLiteralValue(text)) > TWO_53) {
+  const spelled = ctx.table.typeName(type)
+  if (isUnsigned(type) && negated) {
+    return ctx.errorType(
+      at,
+      `Negative literal \`-${text}\` where ${spelled} is expected (${spelled} is unsigned)`
+    )
+  }
+  if (wide && !hasExponent(text)) {
+    // Read from the digits, so a literal past 2^53 is the integer written.
+    return wideLiteralFits(text, type, negated)
+      ? type
+      : ctx.errorType(expr, `Literal \`${text}\` does not fit in ${spelled}`)
+  }
+  // An exponent is read as a double, and past 2^53 that double is already
+  // the one it rounded to, whatever the digits say, so the range check
+  // below would be answering a question about a different number. Digits
+  // past 2^53 with no exponent are past every narrower width, which the
+  // check after this one says in its own words.
+  if (hasExponent(text) && numericLiteralValue(text) > TWO_53) {
     return ctx.errorType(
       expr,
-      `Literal \`${text}\` exceeds 2^53 and cannot be written exactly (the parser already rounded it); compute the i64 value instead`
+      `Literal \`${text}\` exceeds 2^53 and cannot be written exactly (the parser already rounded it); compute the ${spelled} value instead`
     )
+  }
+  // 2^bits - 1 as an f64, exact for every width below u64 (whose only
+  // literals here are exponents, at most 2^53 by now).
+  if (isUnsigned(type) && numericLiteralValue(text) > Math.pow(2.0, toF64(intBits(type))) - 1.0) {
+    return ctx.errorType(expr, `Literal \`${text}\` does not fit in ${spelled}`)
   }
   return type
 }
