@@ -12318,11 +12318,11 @@ be handled, or the call is refused as
 | `statMtimeSyncResult` | `string` | `Result<f64, i32>` | `clock` |
 
 The four descriptor bridges are `Ok` where their twin answers a count, size,
-descriptor or `0`, and `Err(n)` where it answers `-n`. Natively on Linux and
-under Node, that is `Err(2)` for a missing path or a NUL in it, `Err(21)` for
-a directory, `Err(9)` for a closed descriptor, `Err(22)` for a negative
-position; under `--profile wasi` the numbers are wasi-libc's (`Err(44)` for a
-missing path, `Err(8)` for a closed descriptor). `fileReadAtResult` checks its
+descriptor or `0`, and `Err(n)` where it answers `-n`. Natively, under Node and
+under `--profile wasi`, that is `Err(2)` for a missing path or a NUL in it,
+`Err(21)` for a directory, `Err(9)` for a closed descriptor, `Err(22)` for a
+negative position: the runtime gives its twins Linux's numbers on every
+target, WASI included, and the bridges hand those on. `fileReadAtResult` checks its
 window as `fileReadAt` does and panics the same way. They are refused on a
 freestanding `wasm32` build and read through WASI under `--profile wasi`, as
 their twins do. `lstatOwnerModeSyncResult` and `statMtimeSyncResult` are `Ok`

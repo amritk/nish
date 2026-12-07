@@ -4251,19 +4251,6 @@ if (dealtHere("fileWasi")) {
       "missing writeFileSync mode: 52",
       "missing createFileSync: 52",
     ].join("\n"),
-    // #2889: the descriptor bridges hand on WASI's EBADF (8) and ENOENT (44).
-    file_fd_bridges: [
-      "twin open: same",
-      "twin size: same",
-      "size: 11",
-      "twin read: same",
-      'read: "file"',
-      "twin close: same",
-      "close again: err 8",
-      "size closed: err 8",
-      "read closed: err 8",
-      "open missing: err 44",
-    ].join("\n"),
   }
   if (WASI_SYSROOT && has("wasm-ld")) {
     const fileDir = path.join(buildDir, "file-wasi")

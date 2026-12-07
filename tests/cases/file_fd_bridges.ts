@@ -2,8 +2,9 @@
 // natively and under `--profile wasi` (the `fileWasi` list in tests/run.js);
 // `io_fd_bridges` also calls the stat bridges, which no wasm32 build has.
 // Each `Ok` is held to its twin's answer on the same call, and a descriptor
-// already closed is `Err` of EBADF: 9 natively, 8 under WASI, whose libc
-// numbers its errnos its own way (ENOENT is 44 there, not 2).
+// already closed is `Err` of EBADF (9) and a missing path of ENOENT (2) on
+// every target: runtime-os.c's `nish_fs_err` gives Linux's numbers under WASI
+// too, so one .out serves both builds.
 const same = (what: string, ok: boolean): void => {
   console.log(`twin ${what}: ${ok ? "same" : "differs"}`);
 };
