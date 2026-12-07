@@ -2148,6 +2148,172 @@ int32_t nish_udp_recv_from(int32_t fd, nish_array *buf, int64_t off, int64_t len
   return (int32_t)got;
 }
 
+/* The batch calls. At most `NISH_BATCH_MAX` messages a call, a larger `n`
+   clamped to it (the count answered is then short); the kernel's records for
+   them are built on the stack, `NISH_BATCH_CHUNK` at a time, so nothing
+   allocates. Every argument is checked before the first system call: a
+   refused one is -22 and nothing is sent or taken. */
+#define NISH_BATCH_MAX 1024
+#define NISH_BATCH_CHUNK 64
+
+/* Element `i` of an `i32[]`. */
+static int32_t nish_i32_at(const nish_array *a, int32_t i) {
+  int32_t v;
+  memcpy(&v, a->data + (size_t)i * 4, sizeof v);
+  return v;
+}
+
+/* `udpSendBatch(fd, buf, offs, lens, addrs, addrOffs, segs, n)`: message `i`
+   is `buf[offs[i], offs[i] + lens[i])` to the 18-byte address at
+   `addrs[addrOffs[i]]`, cut into `segs[i]`-byte datagrams by `UDP_SEGMENT`
+   when `segs[i] > 0`. Linux sends a chunk in one `sendmmsg` and stops at the
+   first short chunk; Darwin sends each in a `sendmsg` and answers -95 for any
+   segment above 0 before it sends anything. The count of messages sent, or
+   the negative errno of the first one when it failed; a later failure answers
+   the count before it. */
+int32_t nish_udp_send_batch(int32_t fd, const nish_array *buf, const nish_array *offs, const nish_array *lens,
+                            const nish_array *addrs, const nish_array *addr_offs, const nish_array *segs,
+                            int32_t n) {
+  if (n < 0) return -22;
+  if (n > NISH_BATCH_MAX) n = NISH_BATCH_MAX;
+  if (offs->len < (uint64_t)n || lens->len < (uint64_t)n || addr_offs->len < (uint64_t)n || segs->len < (uint64_t)n)
+    return -22;
+  int gso = 0;
+  for (int32_t i = 0; i < n; i++) {
+    int64_t o = nish_i32_at(offs, i), l = nish_i32_at(lens, i), a = nish_i32_at(addr_offs, i);
+    int32_t s = nish_i32_at(segs, i);
+    if (o < 0 || l < 0 || (uint64_t)(o + l) > buf->len || a < 0 || (uint64_t)(a + NISH_ADDR_BYTES) > addrs->len ||
+        (uint32_t)s > 65535)
+      return -22;
+    gso |= s > 0;
+  }
+  int32_t done = 0;
+#if defined(__linux__)
+  (void)gso;
+  while (done < n) {
+    int k = n - done < NISH_BATCH_CHUNK ? n - done : NISH_BATCH_CHUNK;
+    struct mmsghdr mm[NISH_BATCH_CHUNK];
+    struct iovec iov[NISH_BATCH_CHUNK];
+    nish_sockaddr sa[NISH_BATCH_CHUNK];
+    /* Zeroed, so the padding `CMSG_SPACE` adds is too. */
+    union {
+      struct cmsghdr h;
+      char b[CMSG_SPACE(sizeof(uint16_t))];
+    } cm[NISH_BATCH_CHUNK];
+    memset(mm, 0, sizeof mm[0] * (size_t)k);
+    memset(cm, 0, sizeof cm[0] * (size_t)k);
+    for (int j = 0; j < k; j++) {
+      int32_t i = done + j;
+      const unsigned char *p = (const unsigned char *)addrs->data + nish_i32_at(addr_offs, i);
+      /* An IPv4 peer as an `AF_INET` address, as `nish_udp_send_to` sends it. */
+      struct msghdr *m = &mm[j].msg_hdr;
+      m->msg_namelen = nish_net_sockaddr(&sa[j], p, (p[16] << 8) | p[17], memcmp(p, nish_mapped_prefix, 12) == 0);
+      m->msg_name = &sa[j];
+      iov[j].iov_base = buf->data + nish_i32_at(offs, i);
+      iov[j].iov_len = (size_t)nish_i32_at(lens, i);
+      m->msg_iov = &iov[j];
+      m->msg_iovlen = 1;
+      int32_t s = nish_i32_at(segs, i);
+      if (s > 0) {
+        uint16_t size = (uint16_t)s;
+        cm[j].h.cmsg_level = SOL_UDP;
+        cm[j].h.cmsg_type = UDP_SEGMENT;
+        cm[j].h.cmsg_len = CMSG_LEN(sizeof size);
+        memcpy(CMSG_DATA(&cm[j].h), &size, sizeof size);
+        m->msg_control = cm[j].b;
+        m->msg_controllen = sizeof cm[j].b;
+      }
+    }
+    int r = sendmmsg(fd, mm, (unsigned)k, 0);
+    if (r < 0) return done == 0 ? nish_net_fail() : done;
+    done += r;
+    if (r < k) break;
+  }
+#else
+  if (gso) return -95;
+  if (n == 0) return 0;
+  /* Darwin's IPv6 socket takes an IPv4 peer only in its mapped form. */
+  nish_sockaddr self;
+  socklen_t sk = sizeof self;
+  int six = getsockname(fd, &self.sa, &sk) == 0 && self.sa.sa_family == AF_INET6;
+  for (; done < n; done++) {
+    const unsigned char *p = (const unsigned char *)addrs->data + nish_i32_at(addr_offs, done);
+    nish_sockaddr s;
+    socklen_t sl = nish_net_sockaddr(&s, p, (p[16] << 8) | p[17], !six && memcmp(p, nish_mapped_prefix, 12) == 0);
+    struct iovec iov = {buf->data + nish_i32_at(offs, done), (size_t)nish_i32_at(lens, done)};
+    struct msghdr m = {.msg_name = &s, .msg_namelen = sl, .msg_iov = &iov, .msg_iovlen = 1};
+    if (sendmsg(fd, &m, 0) < 0) return done == 0 ? nish_net_fail() : done;
+  }
+#endif
+  return done;
+}
+
+/* `udpRecvBatch(fd, buf, stride, n, lens, from)`: up to `n` waiting
+   datagrams, never blocking. Datagram `i` lands in `buf[i * stride, +
+   stride)`, cut to `stride` when longer, its length in `lens[i]` and its
+   sender's 18 bytes at `from[i * 18]`. Linux takes a chunk in one
+   `recvmmsg(MSG_DONTWAIT)`, Darwin each in a `recvmsg`; either stops at the
+   first short chunk or empty queue. The count taken, -11 when none was
+   waiting, or the negative errno of the first receive. No control buffer is
+   passed, so on a `UDP_GRO` socket a slot can hold a coalesced run whose
+   segment size is dropped. */
+int32_t nish_udp_recv_batch(int32_t fd, nish_array *buf, int32_t stride, int32_t n, nish_array *lens,
+                            nish_array *from) {
+  if (n < 0 || stride < 0 || (n > 0 && stride == 0)) return -22;
+  if (n > NISH_BATCH_MAX) n = NISH_BATCH_MAX;
+  if ((uint64_t)n * (uint64_t)stride > buf->len || lens->len < (uint64_t)n ||
+      from->len < (uint64_t)n * NISH_ADDR_BYTES)
+    return -22;
+  int32_t done = 0;
+  while (done < n) {
+    int k = n - done < NISH_BATCH_CHUNK ? n - done : NISH_BATCH_CHUNK;
+    nish_sockaddr sa[NISH_BATCH_CHUNK];
+    socklen_t sl[NISH_BATCH_CHUNK];
+    int32_t got[NISH_BATCH_CHUNK];
+    int r = 0;
+#if defined(__linux__)
+    struct mmsghdr mm[NISH_BATCH_CHUNK];
+    struct iovec iov[NISH_BATCH_CHUNK];
+    memset(mm, 0, sizeof mm[0] * (size_t)k);
+    for (int j = 0; j < k; j++) {
+      iov[j].iov_base = buf->data + (size_t)(done + j) * (size_t)stride;
+      iov[j].iov_len = (size_t)stride;
+      mm[j].msg_hdr.msg_name = &sa[j];
+      mm[j].msg_hdr.msg_namelen = sizeof sa[j];
+      mm[j].msg_hdr.msg_iov = &iov[j];
+      mm[j].msg_hdr.msg_iovlen = 1;
+    }
+    r = recvmmsg(fd, mm, (unsigned)k, MSG_DONTWAIT, NULL);
+    if (r < 0) return done == 0 ? nish_net_fail() : done;
+    for (int j = 0; j < r; j++) {
+      sl[j] = mm[j].msg_hdr.msg_namelen;
+      got[j] = (int32_t)mm[j].msg_len;
+    }
+#else
+    for (; r < k; r++) {
+      struct iovec iov = {buf->data + (size_t)(done + r) * (size_t)stride, (size_t)stride};
+      struct msghdr m = {.msg_name = &sa[r], .msg_namelen = sizeof sa[r], .msg_iov = &iov, .msg_iovlen = 1};
+      ssize_t g = recvmsg(fd, &m, MSG_DONTWAIT);
+      if (g < 0) {
+        if (done + r == 0) return nish_net_fail();
+        break;
+      }
+      sl[r] = m.msg_namelen;
+      got[r] = (int32_t)g;
+    }
+#endif
+    for (int j = 0; j < r; j++) {
+      int32_t i = done + j, len = got[j] < stride ? got[j] : stride;
+      memcpy(lens->data + (size_t)i * 4, &len, sizeof len);
+      nish_array at = {NISH_ADDR_BYTES, NISH_ADDR_BYTES, from->data + (size_t)i * NISH_ADDR_BYTES};
+      nish_net_put(&at, &sa[j], sl[j]);
+    }
+    done += r;
+    if (r < k) break;
+  }
+  return done;
+}
+
 /* The readiness loop. Level-triggered: a descriptor that is still ready is
    reported again by the next wait, so a program that handles one event of
    many loses none. The events a program asks for and is told of are bits: 1

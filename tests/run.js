@@ -4605,6 +4605,27 @@ if (!only || "net_udp".includes(only)) {
       )
     }
   }
+
+  // `net_udp_batch_gso`: one udpSendBatch of six messages to two receivers,
+  // three of them with segments of 1,200, 400 and 600. On Linux each receiver
+  // reads every datagram the kernel cut, by length, bytes and sender, and then
+  // -11; on Darwin the batch answers Err(95) before any message is sent, so
+  // both receivers answer -11 at once (docs/LANGUAGE.md).
+  const gsoExe = buildCaseIn(netDir, "net_udp_batch_gso")
+  if (gsoExe !== null) {
+    const r = spawnSync(gsoExe, [], { encoding: "utf8", timeout: 10000 })
+    const linux = process.platform === "linux"
+    const want = linux
+      ? "send ok 6\nb 3 400 400 200 7 -11\nc 1200 1200 5 600 600 -11\n0\n"
+      : "send err 95\nb -11\nc -11\n0\n"
+    check(
+      linux
+        ? "net_udp_batch_gso: one udpSendBatch with two segment sizes and plain messages to two receivers arrives as ten intact datagrams from its sender"
+        : `net_udp_batch_gso: on ${process.platform} a segment above 0 answers Err(95) and sends nothing`,
+      r.status === 0 && r.stdout === want,
+      `exit ${r.status} signal ${r.signal}\nstdout: ${JSON.stringify(r.stdout)}\nwant: ${JSON.stringify(want)}\nstderr: ${r.stderr}`
+    )
+  }
 }
 
 // ---- `nish:net` over both families, against Node (#355) ---------------------------
@@ -33666,6 +33687,12 @@ if (dealtHere("releaseChecks")) {
         // WP67 S1: the negative pins that an error's `message` is readonly
         // (its `.err`); tsc refuses the assignment too, with TS2540.
         "a negative: assigning an error's readonly `message`, refused by tsc as by nish (TS2540)",
+      ],
+      [
+        "net_udp_batch_readonly.ts",
+        // The negative pins that `udpRecvBatch` refuses a readonly `lens`
+        // (its `.err`); tsc refuses the argument too, with TS2345.
+        "a negative: a readonly `lens` passed to `udpRecvBatch`, refused by tsc as by nish (TS2345)",
       ],
       [
         "failure_core_wrap.ts",

@@ -155,6 +155,8 @@ for (const name of [
   "udpBind",
   "udpSendTo",
   "udpRecvFrom",
+  "udpSendBatch",
+  "udpRecvBatch",
   "pollCreate",
   "pollAdd",
   "pollModify",

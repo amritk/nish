@@ -15,7 +15,8 @@ const NET_INT: i32 = 105 [exported]
 const NET_STRING: i32 = 115 [exported]
 const NET_WRITTEN: i32 = 119
 const NET_READ: i32 = 114
-const NET_WORDS: i32 = 109 [exported]
+const NET_WORDS: i32 = 109
+const NET_READ_WORDS: i32 = 118
 const NET_RANGE: i32 = 110 [exported]
 const NET_WIDE: i32 = 108 [exported]
 struct BuiltinExport (class) size=32 align=8 exported
@@ -125,7 +126,14 @@ function isNetBufferLetter(letter: i32): boolean -> @isNetBufferLetter [exported
   escaping: letter
   calls: isNetWrittenLetter
   stackSites=0 stackLocals=0
-  callee +0:60 isNetWrittenLetter -> @isNetWrittenLetter
+  callee +0:3 isNetWrittenLetter -> @isNetWrittenLetter
+function isNetWordsLetter(letter: i32): boolean -> @isNetWordsLetter [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function netAnswersResult(name: string): boolean -> @netAnswersResult [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  stackSites=0 stackLocals=0
 function bufferSignature(name: string): string -> @bufferSignature [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name

@@ -1111,6 +1111,25 @@ export class RuntimeTable {
         EFFECT_WRITE
       )
     )
+    // The batch calls: `sendmmsg` / `recvmmsg` on Linux, one `sendmsg` /
+    // `recvmsg` a message on Darwin. Their `i32` is a count or a negative
+    // errno, which the call site makes a `Result`.
+    this.add(
+      new RuntimeFunction(
+        "nish_udp_send_batch",
+        `declare noundef i32 @nish_udp_send_batch(i32 noundef, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, i32 noundef)`,
+        attrs1("nounwind"),
+        EFFECT_WRITE
+      )
+    )
+    this.add(
+      new RuntimeFunction(
+        "nish_udp_recv_batch",
+        `declare noundef i32 @nish_udp_recv_batch(i32 noundef, ${NET_BUFFER}, i32 noundef, i32 noundef, ${NET_BUFFER}, ${NET_BUFFER})`,
+        attrs1("nounwind"),
+        EFFECT_WRITE
+      )
+    )
     // The readiness loop. `epoll_create1` / `kqueue` and `epoll_ctl` /
     // `kevent` with no events to wait for never block, so the four that make
     // a loop or change what it watches are `willreturn` as `tcpListen` is.

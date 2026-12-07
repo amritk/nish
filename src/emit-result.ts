@@ -227,6 +227,25 @@ export const emitStatusResult = (
   return object
 }
 
+/**
+ * The `Result<i32, i32>` a runtime count answers (`udpSendBatch`,
+ * `udpRecvBatch`): `Ok(r)` when `r` is 0 or above, `Err(-r)` when it is a
+ * negative errno. Straight-line like `emitStatusResult`: both payloads are
+ * stored and the discriminant rules one out. `-r` cannot overflow, as the
+ * runtime's errno is never `i32`'s minimum.
+ */
+export const emitCountResult = (emitter: Emitter, type: i32, count: string, site: Node): string => {
+  declareResultTypes(emitter, type)
+  const layout = resultLayoutOf(emitter, type)
+  const object = allocateResult(emitter, layout, site)
+  const ok = emitter.fn.emitValue(`icmp sge i32 ${count}, 0`)
+  storeSlot(emitter, layout, object, layout.okIndex, T_BOOL, ok)
+  storeSlot(emitter, layout, object, layout.valueIndex, layout.valueType, count)
+  const errno = emitter.fn.emitValue(`sub i32 0, ${count}`)
+  storeSlot(emitter, layout, object, layout.errorIndex, layout.errorType, errno)
+  return object
+}
+
 // ---- `Ok(...)` and `Err(...)` ---------------------------------------------
 
 /** True for the builtin `Ok(...)` / `Err(...)` rather than a user function of that name. */

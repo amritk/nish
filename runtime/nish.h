@@ -921,6 +921,17 @@ bool nish_is_executable(const nish_str *path);
  * one datagram, or several `UDP_GRO` coalesced, writes the sender into `from`
  * and into `meta` (element type `int32_t`, at least 2) the segment size, 0
  * when none was coalesced, and the ECN bits.
+ * `nish_udp_send_batch(fd, buf, offs, lens, addrs, addr_offs, segs, n)` sends
+ * `n` messages (element type `int32_t` for the four index arrays), message
+ * `i` being `buf[offs[i], offs[i] + lens[i])` to the 18-byte address at
+ * `addrs[addr_offs[i]]` with `UDP_SEGMENT` `segs[i]` when above 0: one
+ * `sendmmsg` per 64 on Linux, a `sendmsg` each on Darwin, where any segment
+ * above 0 is -95. `nish_udp_recv_batch(fd, buf, stride, n, lens, from)` takes
+ * up to `n` waiting datagrams without blocking, datagram `i` into
+ * `buf[i * stride, + stride)`, cut to `stride`, its length into `lens[i]` and
+ * its sender into `from[i * 18]`; -11 when none waits. Both check every
+ * argument before the first system call (-22, nothing sent or taken), clamp
+ * `n` to 1024 and answer the count, a later failure the count before it.
  *
  * The readiness loop, level-triggered: epoll on Linux, kqueue on Darwin.
  * `nish_poll_create()` is a close-on-exec loop descriptor.
@@ -983,6 +994,11 @@ int32_t nish_udp_send_to(int32_t fd, const nish_array *buf, int64_t off, int64_t
                          int32_t segment, int32_t ecn);
 int32_t nish_udp_recv_from(int32_t fd, nish_array *buf, int64_t off, int64_t len, nish_array *from,
                            nish_array *meta);
+int32_t nish_udp_send_batch(int32_t fd, const nish_array *buf, const nish_array *offs, const nish_array *lens,
+                            const nish_array *addrs, const nish_array *addr_offs, const nish_array *segs,
+                            int32_t n);
+int32_t nish_udp_recv_batch(int32_t fd, nish_array *buf, int32_t stride, int32_t n, nish_array *lens,
+                            nish_array *from);
 int32_t nish_poll_create(void);
 int32_t nish_poll_add(int32_t loop, int32_t fd, int32_t events, int32_t token);
 int32_t nish_poll_modify(int32_t loop, int32_t fd, int32_t events, int32_t token);

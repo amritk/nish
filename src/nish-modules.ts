@@ -318,7 +318,7 @@ export const nishModuleExports = (specifier: string): string => {
     return "exit, getenv, spawnSync, spawnSyncTo, spawn, spawnPiped, spawnPipedWithin, spawnWithFds, kill, waitPid, availableParallelism, totalMemory, setNice, setIdlePriority, setCpuAffinity, monotonicNanos, wallClockNanos, signalFd, readSignal, argv, platform, arch"
   }
   if (specifier === `${BUILTIN_SCHEME}net`) {
-    return "netAddress, netLocalPort, tcpListen, tcpListenFlags, tcpAccept, netRead, netWrite, netWrite2, netShutdown, netClose, tcpConnect, connectResult, udpBind, udpSendTo, udpRecvFrom, pollCreate, pollAdd, pollModify, pollRemove, pollWait, pollWaitBatch, pollWaitBatchUs, netSetOption, netMss, unixListen, unixListenMode, unixConnect, unixAccept, unixSocketPair, sendFd, recvFd, peerCredentials, NET_TCP_NODELAY, NET_TCP_QUICKACK, NET_SO_KEEPALIVE, NET_SO_SNDBUF, NET_SO_RCVBUF, NET_UNIX_UNLINK_STALE, NET_UNIX_STREAM, NET_UNIX_SEQPACKET, netRingState, NET_LISTEN_RING, NET_LISTEN_RING_WIDE, NET_LISTEN_RING_SPREAD, NET_RING_RESERVE"
+    return "netAddress, netLocalPort, tcpListen, tcpListenFlags, tcpAccept, netRead, netWrite, netWrite2, netShutdown, netClose, tcpConnect, connectResult, udpBind, udpSendTo, udpRecvFrom, udpSendBatch, udpRecvBatch, pollCreate, pollAdd, pollModify, pollRemove, pollWait, pollWaitBatch, pollWaitBatchUs, netSetOption, netMss, unixListen, unixListenMode, unixConnect, unixAccept, unixSocketPair, sendFd, recvFd, peerCredentials, NET_TCP_NODELAY, NET_TCP_QUICKACK, NET_SO_KEEPALIVE, NET_SO_SNDBUF, NET_SO_RCVBUF, NET_UNIX_UNLINK_STALE, NET_UNIX_STREAM, NET_UNIX_SEQPACKET, netRingState, NET_LISTEN_RING, NET_LISTEN_RING_WIDE, NET_LISTEN_RING_SPREAD, NET_RING_RESERVE"
   }
   if (specifier === `${BUILTIN_SCHEME}term`) {
     return "readStdin, waitStdin, isTerminal, terminalSize, setRawMode, setTerminalRestore"
@@ -343,7 +343,8 @@ export const nishModuleExports = (specifier: string): string => {
 
 /**
  * WP34 N5: the parameters of a `nish:net` function, one letter each, or "" for
- * a name `nish:net` does not export (and for `pollCreate` and `netRingState`, which take none). Every one answers an `i32`. The checker,
+ * a name `nish:net` does not export (and for `pollCreate` and `netRingState`, which take none). Every one answers an `i32` but the
+ * two batch calls, which answer a `Result<i32, i32>` (`netAnswersResult`). The checker,
  * the emitter and the written-argument rule all read this one string, through
  * the letters below, so the three cannot disagree about which argument is
  * which.
@@ -394,6 +395,12 @@ export const netSignature = (name: string): string => {
   }
   if (name === "udpRecvFrom") {
     return "iwnnwm"
+  }
+  if (name === "udpSendBatch") {
+    return "irvvrvvi"
+  }
+  if (name === "udpRecvBatch") {
+    return "iwiimw"
   }
   if (name === "pollAdd" || name === "pollModify") {
     return "iiii"
@@ -446,7 +453,9 @@ const NET_WRITTEN: i32 = 119
 /** `r`: a `u8[]` the call only reads. */
 const NET_READ: i32 = 114
 /** `m`: an `i32[]` the call writes, `udpRecvFrom`'s `meta` and `pollWait`'s `ready`. */
-export const NET_WORDS: i32 = 109
+const NET_WORDS: i32 = 109
+/** `v`: an `i32[]` the call only reads, `udpSendBatch`'s offsets, lengths and segment sizes. */
+const NET_READ_WORDS: i32 = 118
 /**
  * `n`: an `i32` offset or length into the `u8[]` before it, which the call
  * range-checks in the IR and hands to the runtime widened to an `i64`.
@@ -458,8 +467,19 @@ export const NET_WIDE: i32 = 108
 /** Whether a letter is an array the call writes the elements of: `w` and `m`. */
 export const isNetWrittenLetter = (letter: i32): boolean => letter === NET_WRITTEN || letter === NET_WORDS
 
-/** Whether a letter is an array at all: the two written ones and `r`. */
-export const isNetBufferLetter = (letter: i32): boolean => isNetWrittenLetter(letter) || letter === NET_READ
+/** Whether a letter is an array at all: the two written ones, `r` and `v`. */
+export const isNetBufferLetter = (letter: i32): boolean =>
+  isNetWrittenLetter(letter) || letter === NET_READ || letter === NET_READ_WORDS
+
+/** Whether a buffer letter is an `i32[]` rather than a `u8[]`: `m` and `v`. */
+export const isNetWordsLetter = (letter: i32): boolean => letter === NET_WORDS || letter === NET_READ_WORDS
+
+/**
+ * Whether a `nish:net` call answers a `Result<i32, i32>` rather than a bare
+ * `i32`: the two batch calls, whose count is `Ok` and whose negative errno
+ * from the runtime is `Err` of its magnitude.
+ */
+export const netAnswersResult = (name: string): boolean => name === "udpSendBatch" || name === "udpRecvBatch"
 
 /**
  * The buffer letters of a call that takes a range-checked `(buf, off, len)`

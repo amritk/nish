@@ -98,7 +98,7 @@ clocks. The command lines above stay as they are.
 - `netAddress`, `netLocalPort`, `tcpListen`, `tcpAccept`, `netRead`,
   `netWrite`, `netShutdown`, `netClose`, `tcpConnect`, `connectResult`,
   `udpBind`, `udpSendTo`,
-  `udpRecvFrom`, `pollCreate`, `pollAdd`, `pollModify`, `pollRemove`,
+  `udpRecvFrom`, `udpSendBatch`, `udpRecvBatch`, `pollCreate`, `pollAdd`, `pollModify`, `pollRemove`,
   `pollWait`, `unixListen`, `unixListenMode`, `unixConnect`, `unixAccept`,
   `unixSocketPair`, `sendFd`, `recvFd`, `peerCredentials` — installed only to **throw**, each
   naming itself: Node's sockets are ready only to its event loop, which a

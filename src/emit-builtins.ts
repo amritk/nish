@@ -31,7 +31,7 @@ import {
 import { emitIndex, emitUncheckedElement } from "./emit-arrays"
 import { emitStructCopy, structInfoOf } from "./emit-classes"
 import { emitWrapping } from "./emit-ops"
-import { emitStatusResult, privateAbi } from "./emit-result"
+import { emitCountResult, emitStatusResult, privateAbi } from "./emit-result"
 import { internalErrorFor } from "./ice"
 import { paramValue } from "./ir"
 import { emitSimdCall, isSimdAccess } from "./simd"
@@ -45,6 +45,7 @@ import {
   NET_STRING,
   netOption,
   isNetRangeBuffer,
+  netAnswersResult,
   netRangeBuffer,
   netSymbol,
 } from "./nish-modules"
@@ -1756,7 +1757,8 @@ export const identifierBuiltinCalleesNamed = (
  * string as its `i8*`, a `u8[]` (or `meta`'s `i32[]`) as its header, whose
  * `len` and `data` the runtime reads, and an offset or a length (`n`) widened
  * to an `i64` as an index is. The answer is the runtime's `i32` in either
- * number mode.
+ * number mode, or for the two batch calls the `Result` `emitCountResult`
+ * makes of it.
  *
  * `netRead`, `netWrite`, `udpSendTo`, `udpRecvFrom`, `readStdin`, `writeBytes`
  * and `fileReadAt` take the range `[off, off + len)` of the buffer before their
@@ -1822,7 +1824,8 @@ const emitNetCall = (emitter: Emitter, expr: Node, name: string): string => {
   if (name === "netMss" && isWasmBuild(emitter.opts)) {
     return "-1"
   }
-  return fn.emitValue(`call i32 ${emitter.useRuntime(netSymbol(name))}(${parts.join(", ")})`)
+  const answer = fn.emitValue(`call i32 ${emitter.useRuntime(netSymbol(name))}(${parts.join(", ")})`)
+  return netAnswersResult(name) ? emitCountResult(emitter, emitter.typeOf(expr), answer, expr) : answer
 }
 
 // ---- Namespace properties -----------------------------------------------------------------

@@ -28,7 +28,8 @@ import {
   isTermExport,
   isUnsafeExport,
   NET_STRING,
-  NET_WORDS,
+  isNetWordsLetter,
+  netAnswersResult,
   netOption,
   netSignature,
   PANIC_SPECIFIER,
@@ -1553,7 +1554,8 @@ export const checkBuiltinFunctionNamed = (
  * WP34 N5, `nish:net`: each argument against its letter in `netSignature`, and
  * an `i32` answer in either number mode, as `signalFd`'s is. A descriptor, an
  * offset and a length are `i32` because they are one: an `f64` is refused
- * rather than converted. `runtime-net.c` is empty on wasm, so every call is
+ * rather than converted, and the two batch calls answer a `Result<i32, i32>`
+ * instead (`netAnswersResult`). `runtime-net.c` is empty on wasm, so every call is
  * refused there as the host builtins are, but `netMss`: it answers a fact
  * whose absence is `-1` anywhere, so a wasm build compiles it to that.
  */
@@ -1568,13 +1570,13 @@ const checkNet = (ctx: CheckContext, call: Node, scope: Scope, name: string): i3
       const param = params.charCodeAt(i)
       const arg = args.children[i]
       if (isNetBufferLetter(param)) {
-        checkBuffer(ctx, arg, scope, name, param === NET_WORDS ? T_I32 : T_U8, isNetWrittenLetter(param))
+        checkBuffer(ctx, arg, scope, name, isNetWordsLetter(param) ? T_I32 : T_U8, isNetWrittenLetter(param))
       } else {
         checkArgumentType(ctx, arg, scope, name, param === NET_STRING ? T_STRING : T_I32)
       }
     }
   }
-  return T_I32
+  return netAnswersResult(name) ? ctx.table.resultOf(T_I32, T_I32, R_UNKNOWN) : T_I32
 }
 
 /**
@@ -1628,7 +1630,8 @@ const checkWriteFileSync = (ctx: CheckContext, call: Node, scope: Scope, args: N
  * fact about the machine. A `readonly u8[]` is refused where the call writes
  * it, with the words every write through a readonly array gets, and accepted
  * where it only reads. The one other `element` is `i32`, for `udpRecvFrom`'s
- * `meta` and `pollWait`'s `ready`, which are written numbers rather than bytes.
+ * `meta`, `pollWait`'s `ready` and the batch calls' offsets, lengths and
+ * segment sizes, which are numbers rather than bytes.
  */
 const checkBuffer = (
   ctx: CheckContext,
