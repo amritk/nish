@@ -14282,6 +14282,9 @@ const STD_KEPT_SWEEP = "turn the std panics that are input or environment errors
 /** The release-note words of the change that removes `readFileSyncOrNull`. */
 const READFILE_OR_NULL_GONE = "remove readFileSyncOrNull"
 
+/** The release-note words of the escape fix that change carries: a payload read out of a Result keeps the call's memory. */
+const PAYLOAD_KEEPS_ARENA = "a Result whose payload is read keeps its arena"
+
 /** WP87 S4's release-note words: the squash subject carries them verbatim. */
 const SQLITE_CROSSINGS = "the ffi-nul and overflow sites at sqlite's adapter crossings"
 
@@ -29184,6 +29187,30 @@ const DECLARED = [
     file: "exit",
     changelog: READFILE_OR_NULL_GONE,
     why: "a negative new in this change: it calls readFileSyncOrNull, which the seed still declares and compiles and the candidate refuses as an unknown function",
+  },
+  {
+    program: "tests/cases/mem_read_value_scope.ts",
+    file: "mem_read_value_scope.ll",
+    changelog: PAYLOAD_KEEPS_ARENA,
+    why: "a case new in this change: the seed brackets each function that returns `readFileSync(...).value` (or unwrapOr, expect, a ternary, a local) with an arena mark and release, freeing the bytes it returns; the candidate follows the payload read and drops the bracket, while `lengthOf`, which reads only the payload's length, keeps it",
+  },
+  {
+    program: "tests/cases/panics_io_exit.ts",
+    file: "panics_io_exit.ll",
+    changelog: PAYLOAD_KEEPS_ARENA,
+    why: "the function whose `readFileSync` payload leaves it no longer calls `nish_arena_mark` and `nish_arena_release` around the read: the escape analysis follows the `.value` read to where the bytes go",
+  },
+  {
+    program: "tests/link/caps_package/main.ts",
+    file: "index.ll",
+    changelog: PAYLOAD_KEEPS_ARENA,
+    why: "as panics_io_exit: the function that hands on a `readFileSync` payload drops its `nish_arena_mark` and release, so the bytes it returns outlive its scope",
+  },
+  {
+    program: "tests/link/deny_panics_entropy/main.ts",
+    file: "key.ll",
+    changelog: PAYLOAD_KEEPS_ARENA,
+    why: "`key` returns `Ok(filled.value)`, the payload of `crypto.getRandomValues`' `Result<u8[], i32>`, so the analysis now counts that call as the allocation site and the payload as escaping: its `nish_result.arr.u8.i32` slot moves from an alloca to `nish_alloc_struct(24)`. Sound but conservative: getRandomValues hands back the array it was given, so here the slot need not outlive `key`; a per-builtin note of which payloads are fresh memory would keep the alloca",
   },
 ]
 
