@@ -181,9 +181,8 @@ const wideLiteral = (walk: Walk, node: Node): string | null => {
  * of an i64 or u64 constant table. A scalar initializer that is more than
  * signed arithmetic over literals and names (a shift, a bitwise operator, a
  * conversion, unsigned or `f32` arithmetic) is written as the value the
- * checker folded, which is the run-time answer by construction; a table
- * holding anything but literals, names, parentheses and arithmetic is left
- * alone.
+ * checker folded, which is the run-time answer by construction, and so is
+ * such an element of a table.
  */
 const typedConstant = (walk: Walk, node: Node, operands: Operands): string | null => {
   // A destructuring name spells none of its children (`writtenChildren`).
@@ -198,7 +197,7 @@ const typedConstant = (walk: Walk, node: Node, operands: Operands): string | nul
   if (type < 0 || typeOf(walk, init) >= 0) {
     return null
   }
-  const value = element === null ? scalarText(walk, node, init, type) : tableText(walk, init, type)
+  const value = element === null ? scalarText(walk, node, init, type) : tableText(walk, node, init, type)
   if (value === null || value === between(walk, init.start, init.end)) {
     return null
   }
@@ -234,15 +233,31 @@ const soleTypeArgument = (ref: Node): Node | null => {
   return args.kind === NodeKind.List && args.children.length === 1 ? args.children[0] : null
 }
 
-/** A constant table's array literal with every element written at `type`. */
-const tableText = (walk: Walk, init: Node, type: i32): string | null => {
+/**
+ * A constant table's array literal with every element written at `type`:
+ * signed arithmetic as written, and any other element as the value the
+ * checker folded for it.
+ */
+const tableText = (walk: Walk, decl: Node, init: Node, type: i32): string | null => {
+  const constant = walk.program.constant(decl.children[0].text)
+  let folded: ConstInfo | null = null
+  if (constant !== null && constant.decl === decl && constant.folded) {
+    folded = constant
+  }
   const parts: string[] = []
   let at = init.start
+  let i = 0
   for (const element of init.children) {
-    const value = foldedText(walk, element, type)
+    let value: string | null = null
+    if (signedArithmetic(element)) {
+      value = foldedText(walk, element, type)
+    } else if (folded !== null && i < folded.tableInts.length) {
+      value = intText(type, folded.tableInts[i])
+    }
     if (value === null) {
       return null
     }
+    i = i + 1
     parts.push(between(walk, at, element.start))
     parts.push(value)
     at = element.end
@@ -297,18 +312,22 @@ const signedArithmetic = (node: Node): boolean => {
  * for i64 and u64, a u64 past 2^63 as the unsigned number it is, and an
  * `f32` as the double that holds it exactly, so it needs no `Math.fround`.
  */
-const valueText = (constant: ConstInfo): string => {
-  const type = constant.type
+const valueText = (constant: ConstInfo): string =>
+  constant.type === T_F32 ? floatText(constant.floatValue) : intText(constant.type, constant.intValue)
+
+/** An integer of `type` as a TypeScript literal: a `bigint` for i64 and u64. */
+const intText = (type: i32, value: i64): string => {
   if (type === T_U64) {
-    return `${toU64(constant.intValue)}n`
+    return `${toU64(value)}n`
   }
   if (type === T_I64) {
-    return `${constant.intValue}n`
+    return `${value}n`
   }
-  if (type !== T_F32) {
-    return `${constant.intValue}`
-  }
-  const x = constant.floatValue
+  return `${value}`
+}
+
+/** A float as a TypeScript literal, `NaN` and `-0` included. */
+const floatText = (x: f64): string => {
   if (x !== x) {
     return "NaN"
   }
