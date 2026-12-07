@@ -23,7 +23,7 @@ import {
 import { annotationSpelling, checkElementReferences } from "./arrays"
 import { checkExpression, WANT_INFERRED } from "./expressions"
 import { checkDefiniteAssignment } from "./assignment"
-import { enumMemberValue, foldConstant, isTableElement, parseIntegerLiteral } from "./constants"
+import { enumMemberValue, foldConstant, isConstantType, isTableElement, parseIntegerLiteral } from "./constants"
 import { CheckContext, NUMBER_MODE_F64 } from "./context"
 import {
   isBuiltinSpecifier,
@@ -173,11 +173,8 @@ import {
 } from "./structs"
 import { handleHeaderMessage, isHandleFieldAnnotation } from "./handles"
 import {
-  T_BOOL,
   T_ERROR,
-  T_F64,
   T_I32,
-  T_I64,
   T_STRING,
   T_U16,
   T_U32,
@@ -1256,11 +1253,7 @@ export class Checker {
       }
       if (
         type !== T_ERROR &&
-        type !== T_I32 &&
-        type !== T_I64 &&
-        type !== T_F64 &&
-        type !== T_BOOL &&
-        type !== T_STRING
+        !isConstantType(type)
       ) {
         const spelled = this.ctx.table.typeName(type)
         this.ctx.error(
