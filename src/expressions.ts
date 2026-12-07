@@ -1758,7 +1758,10 @@ const threadedWant = (node: Node, floatWant: i32): i32 => {
     return -1
   }
   const inner = unwrapNegation(node)
-  return literalOperand(node) || (inner.kind === NodeKind.Binary && isArithmeticOperator(inner.text)) ? floatWant : -1
+  return inner.kind === NodeKind.Number ||
+    (inner.kind === NodeKind.Binary && isArithmeticOperator(inner.text))
+    ? floatWant
+    : -1
 }
 
 /** `node` with its parentheses and unary minuses taken off. */
