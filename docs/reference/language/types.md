@@ -347,8 +347,10 @@ exponent is an integer when its value is one, so `100e-2` is the integer 1 and
 expected `` (`reject_literal_exponent_fraction`); a point always spells a
 float. The range rules below read the same value, so `1e10` and a 33-bit
 `0b` literal are `` Literal `1e10` does not fit in i32 ``
-(`reject_literal_exponent_overflow`, `reject_literal_binary_overflow`), and an
-`i64` module constant past 2^53 is refused as an `i64` literal is
+(`reject_literal_exponent_overflow`, `reject_literal_binary_overflow`). An
+`i64` module constant spelled with an exponent past 2^53 is refused as an `i64`
+literal is, and one spelled with digits past the `i64` range is
+`` Literal `99999999999999999999` does not fit in i64 ``
 (`reject_literal_const_precision`).
 
 A numeric literal has the mode's default type (`i32`, or `f64` in f64 mode)
@@ -419,8 +421,8 @@ a float however plainly it is an integer: give it a name first, or write
 so `1.5 + n` with `n: i32` is `` Non-integer literal `1.5` where i32 is expected ``
 (`tests/cases/reject_literal_float_int_sibling`). A literal in an integer context must be integral
 (`` Non-integer literal `1.5` where i64 is expected ``,
-`tests/cases/reject_i64_literal_float`); in an `i64` context it must also be
-at most 2^53 in magnitude (`` exceeds 2^53 and cannot be written exactly ``,
+`tests/cases/reject_i64_literal_float`); in an `i64` context outside a module
+constant (whose literal is read exactly) it must also be at most 2^53 in magnitude (`` exceeds 2^53 and cannot be written exactly ``,
 `tests/cases/reject_i64_literal_precision`; an unsigned context has the same
 rule, `reject_u64_literal_precision`) because a numeric literal is read as a
 double, as TypeScript reads it, so a larger one is already rounded. Every one of these messages quotes the

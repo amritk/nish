@@ -1983,15 +1983,21 @@ A top-level `const` names a value the compiler already knows. **No symbol is
 emitted and no initialiser runs** — every use lowers to the value itself.
 
 - The **type annotation is required**, and so is an initialiser.
-- The type must be `i32`, `i64`, `f64`, `number`, `boolean`, or `string`. An
-  array, class or interface constant would need an allocation, and there is no
-  code to run it.
+- The type must be a number type (`i32`, `i64`, `u8`, `u16`, `u32`, `u64`,
+  `f32`, `f64`, `number`), `boolean`, or `string`. A class or interface
+  constant would need an allocation, and there is no code to run it.
 - The initialiser is literals, other constants (declared anywhere, or
-  imported), and arithmetic over them. A call, a local — anything else — is
-  rejected. The one `new` allowed is module storage, below.
-- Folding uses the language's own arithmetic, so an overflowing fold is an
-  error rather than a wrap, and `1 / 0` in a constant is refused at compile
-  time.
+  imported), arithmetic over them — on integers the shifts and bitwise
+  operators too — and the conversions `toI32` … `toF64`. Any other call, a
+  local — anything else — is rejected. The one `new` allowed is module
+  storage, below.
+- Folding uses the language's own arithmetic, so a constant is the value the
+  same expression gives at run time: a signed overflow is an error rather
+  than a wrap, unsigned arithmetic wraps, `1 / 0` is refused at compile time,
+  and `const M: u64 = (toU64(HI) << 32) | toU64(LO)` is exact.
+- An `i64` or `u64` constant's literal is read exactly, past 2^53 too
+  (`const MASK: u64 = 0x1111111111111111`); in a function body such a literal
+  is still refused.
 
 ### Module storage
 

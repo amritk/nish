@@ -52,11 +52,13 @@
 // since a statement opening with `(` would call the line before it when that
 // line has no semicolon.
 
+import { ConstInfo } from "./program"
 import { Operands, Walk } from "./emit-ts-edits"
 import { elementArguments, idxArguments } from "./emit-ts-records"
 import { bigLiteral, hasFraction, isAssignmentOperator } from "./emit-util"
 import { FLAG_POSTFIX, Node, NodeKind } from "./nodes"
 import {
+  T_BOOL,
   T_F32,
   T_F64,
   T_I32,
@@ -173,12 +175,15 @@ const wideLiteral = (walk: Walk, node: Node): string | null => {
 }
 
 /**
- * A module constant with an integer annotation: the checker folds its
+ * A module constant with a fixed-width annotation: the checker folds its
  * initializer and records no type in it, so the annotation is the type of
  * every literal and operation inside, which are written as in a function.
  * A literal of an i64 or u64 constant is a `bigint`, and so is each element
- * of an i64 or u64 constant table. An initializer holding
- * anything but literals, names, parentheses and arithmetic is left alone.
+ * of an i64 or u64 constant table. A scalar initializer that is more than
+ * signed arithmetic over literals and names (a shift, a bitwise operator, a
+ * conversion, unsigned or `f32` arithmetic) is written as the value the
+ * checker folded, which is the run-time answer by construction, and so is
+ * such an element of a table.
  */
 const typedConstant = (walk: Walk, node: Node, operands: Operands): string | null => {
   // A destructuring name spells none of its children (`writtenChildren`).
@@ -190,10 +195,15 @@ const typedConstant = (walk: Walk, node: Node, operands: Operands): string | nul
   const element = tableElement(annotation, init)
   const spelled = element === null ? annotation : element
   const type = spelled.kind === NodeKind.TypeRef ? spelledType(spelled.text) : -1
-  if (type < 0 || typeOf(walk, init) >= 0) {
+  if (typeOf(walk, init) >= 0 || (type < 0 && element !== null)) {
     return null
   }
-  const value = element === null ? foldedText(walk, init, type) : tableText(walk, init, type)
+  let value: string | null = null
+  if (type < 0) {
+    value = foldedBitsText(walk, node, init)
+  } else {
+    value = element === null ? scalarText(walk, node, init, type) : tableText(walk, node, init, type)
+  }
   if (value === null || value === between(walk, init.start, init.end)) {
     return null
   }
@@ -229,15 +239,31 @@ const soleTypeArgument = (ref: Node): Node | null => {
   return args.kind === NodeKind.List && args.children.length === 1 ? args.children[0] : null
 }
 
-/** A constant table's array literal with every element written at `type`. */
-const tableText = (walk: Walk, init: Node, type: i32): string | null => {
+/**
+ * A constant table's array literal with every element written at `type`:
+ * signed arithmetic as written, and any other element as the value the
+ * checker folded for it.
+ */
+const tableText = (walk: Walk, decl: Node, init: Node, type: i32): string | null => {
+  const constant = walk.program.constant(decl.children[0].text)
+  let folded: ConstInfo | null = null
+  if (constant !== null && constant.decl === decl && constant.folded) {
+    folded = constant
+  }
   const parts: string[] = []
   let at = init.start
+  let i = 0
   for (const element of init.children) {
-    const value = foldedText(walk, element, type)
+    let value: string | null = null
+    if (signedArithmetic(element)) {
+      value = foldedText(walk, element, type)
+    } else if (folded !== null && i < folded.tableInts.length) {
+      value = intText(type, folded.tableInts[i])
+    }
     if (value === null) {
       return null
     }
+    i = i + 1
     parts.push(between(walk, at, element.start))
     parts.push(value)
     at = element.end
@@ -246,9 +272,124 @@ const tableText = (walk: Walk, init: Node, type: i32): string | null => {
   return parts.join("")
 }
 
-/** The integer type a type name spells, or -1. */
+/** A scalar constant's initializer at `type`: as written where that is exact, else its folded value. */
+const scalarText = (walk: Walk, decl: Node, init: Node, type: i32): string | null => {
+  const constant = foldedConstant(walk, decl, type)
+  // An `f32` literal is rounded to the nearest float, which a TypeScript one is not.
+  const literal = type !== T_F32 && isBareNumber(init)
+  if (constant === null || literal || (isSigned(type) && signedArithmetic(init))) {
+    return foldedText(walk, init, type)
+  }
+  return valueText(constant)
+}
+
+/**
+ * A `boolean` or `f64` constant whose initializer folds a shift, a bitwise
+ * operator or a conversion, as the value the checker folded: its operands
+ * are fixed-width, which TypeScript's operators on a double are not, and a
+ * conversion is a builtin the output does not import. Null for any other.
+ */
+const foldedBitsText = (walk: Walk, decl: Node, init: Node): string | null => {
+  const constant = walk.program.constant(decl.children[0].text)
+  if (constant === null || constant.decl !== decl || !constant.folded || !foldsBits(init)) {
+    return null
+  }
+  if (constant.type === T_BOOL) {
+    return constant.intValue === toI64(0) ? "false" : "true"
+  }
+  return constant.type === T_F64 ? numberText(constant.floatValue) : null
+}
+
+/** Whether `node` holds a shift, a bitwise operator or a call anywhere inside it. */
+const foldsBits = (node: Node): boolean => {
+  if (node.kind === NodeKind.Call) {
+    return true
+  }
+  const op = node.text
+  if (node.kind === NodeKind.Unary && op === "~") {
+    return true
+  }
+  if (node.kind === NodeKind.Binary) {
+    const bits = op === "<<" || op === ">>" || op === ">>>" || op === "&" || op === "|" || op === "^"
+    if (bits) {
+      return true
+    }
+  }
+  for (const child of node.children) {
+    if (foldsBits(child)) {
+      return true
+    }
+  }
+  return false
+}
+
+/** The module constant `decl` declares, folded at `type`, or null for any other declaration. */
+const foldedConstant = (walk: Walk, decl: Node, type: i32): ConstInfo | null => {
+  const constant = walk.program.constant(decl.children[0].text)
+  return constant !== null && constant.decl === decl && constant.folded && constant.type === type
+    ? constant
+    : null
+}
+
+/** Whether `node` is a number literal, parenthesised or not. */
+const isBareNumber = (node: Node): boolean =>
+  node.kind === NodeKind.Number ||
+  (node.kind === NodeKind.Paren && node.children.length === 1 && isBareNumber(node.children[0]))
+
+/**
+ * Whether `node` is only literals, names, parentheses, unary minus and
+ * `+ - * / %`: the signed arithmetic `foldedText` writes as a function
+ * would, which panics where the fold refused and so never differs from it.
+ */
+const signedArithmetic = (node: Node): boolean => {
+  if (node.kind === NodeKind.Number || node.kind === NodeKind.Ident) {
+    return true
+  }
+  if (node.kind === NodeKind.Paren || (node.kind === NodeKind.Unary && node.text === "-")) {
+    return node.children.length === 1 && signedArithmetic(node.children[0])
+  }
+  if (node.kind !== NodeKind.Binary || node.children.length !== 2) {
+    return false
+  }
+  const op = node.text
+  const arithmetic = op === "+" || op === "-" || op === "*" || op === "/" || op === "%"
+  return arithmetic && signedArithmetic(node.children[0]) && signedArithmetic(node.children[1])
+}
+
+/**
+ * A folded constant's value as a TypeScript literal of its type: a `bigint`
+ * for i64 and u64, a u64 past 2^63 as the unsigned number it is, and an
+ * `f32` as the double that holds it exactly, so it needs no `Math.fround`.
+ */
+const valueText = (constant: ConstInfo): string =>
+  constant.type === T_F32 ? numberText(constant.floatValue) : intText(constant.type, constant.intValue)
+
+/** An integer of `type` as a TypeScript literal: a `bigint` for i64 and u64. */
+const intText = (type: i32, value: i64): string => {
+  if (type === T_U64) {
+    return `${toU64(value)}n`
+  }
+  if (type === T_I64) {
+    return `${value}n`
+  }
+  return `${value}`
+}
+
+/** A float as a TypeScript literal, `NaN` and `-0` included. */
+const numberText = (x: f64): string => {
+  // biome-ignore lint/suspicious/noSelfCompare: NaN is the only value that is not itself; Nish has no Number.isNaN
+  if (x !== x) {
+    return "NaN"
+  }
+  if (x === 0.0 && 1.0 / x < 0.0) {
+    return "-0"
+  }
+  return `${x}`
+}
+
+/** The fixed-width type a type name spells, or -1. */
 const spelledType = (name: string): i32 => {
-  const types = [T_I32, T_I64, T_U8, T_U16, T_U32, T_U64]
+  const types = [T_I32, T_I64, T_U8, T_U16, T_U32, T_U64, T_F32]
   for (const type of types) {
     if (kindName(type) === name) {
       return type

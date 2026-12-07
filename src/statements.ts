@@ -1857,11 +1857,16 @@ const checkCaseLabel = (
     )
     return
   }
+  let duplicate = false
   for (const previous of seen) {
     if (previous === value.value) {
-      ctx.error(label, `Duplicate \`case\` label \`${value.value}\` in this \`switch\``)
-      return
+      duplicate = true
+      break
     }
+  }
+  if (duplicate) {
+    ctx.error(label, `Duplicate \`case\` label \`${value.text()}\` in this \`switch\``)
+    return
   }
   seen.push(value.value)
   ctx.program.nodeCaseValues[clause.id] = value.value

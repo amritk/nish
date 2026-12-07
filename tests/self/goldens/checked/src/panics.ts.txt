@@ -782,7 +782,7 @@ function siteAdvice(program: CheckedProgram, table: TypeTable, site: PanicSite):
   callee +66:14 faultAdvice -> @faultAdvice
 function arrayLengthAdvice(program: CheckedProgram, table: TypeTable, node: Node): string -> @arrayLengthAdvice
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: TypeTable.baseOf TypeTable.typeName nish_panic_index nish_str_concat unwrapBoundsParens
+  calls: ConstInfo.intIsExact TypeTable.baseOf TypeTable.typeName nish_panic_index nish_str_concat unwrapBoundsParens
   pointer program: size=936 writesThrough=false captured=false
   pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.baseOf#0 TypeTable.typeName#0
   pointer node: size=40 writesThrough=false captured=false
@@ -792,6 +792,7 @@ function arrayLengthAdvice(program: CheckedProgram, table: TypeTable, node: Node
   local +1:9 type: i32 (const)
   local +2:9 n: string (const)
   local +3:9 constant: ConstInfo | null (const)
+  callee +4:47 ConstInfo.intIsExact -> @ConstInfo.intIsExact
   callee +7:20 TypeTable.baseOf -> @TypeTable.baseOf
   local +14:9 spelled: string (const)
   callee +14:31 TypeTable.typeName -> @TypeTable.typeName

@@ -4004,7 +4004,7 @@ const refuseCArrayConstant = (ctx: CheckContext, index: Node): boolean => {
   }
   ctx.error(
     index.children[1],
-    `Index ${at.value} is outside \`${ctx.textOf(index.children[0])}\`, a fixed-length array of ${field.cLength} elements: its indices are 0 to ${field.cLength - 1}`
+    `Index ${at.text()} is outside \`${ctx.textOf(index.children[0])}\`, a fixed-length array of ${field.cLength} elements: its indices are 0 to ${field.cLength - 1}`
   )
   return true
 }

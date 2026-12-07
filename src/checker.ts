@@ -23,7 +23,13 @@ import {
 import { annotationSpelling, checkElementReferences } from "./arrays"
 import { checkExpression, WANT_INFERRED } from "./expressions"
 import { checkDefiniteAssignment } from "./assignment"
-import { enumMemberValue, foldConstant, isTableElement, parseIntegerLiteral } from "./constants"
+import {
+  enumMemberValue,
+  foldConstant,
+  isConstantType,
+  isTableElement,
+  parseIntegerLiteral,
+} from "./constants"
 import { CheckContext, NUMBER_MODE_F64 } from "./context"
 import {
   isBuiltinSpecifier,
@@ -172,20 +178,7 @@ import {
   signatureStructTypes,
 } from "./structs"
 import { handleHeaderMessage, isHandleFieldAnnotation } from "./handles"
-import {
-  T_BOOL,
-  T_ERROR,
-  T_F64,
-  T_I32,
-  T_I64,
-  T_STRING,
-  T_U16,
-  T_U32,
-  T_U8,
-  T_VOID,
-  TypeTable,
-  intBits,
-} from "./types"
+import { T_ERROR, T_I32, T_STRING, T_U16, T_U32, T_U8, T_VOID, TypeTable, intBits } from "./types"
 
 export class Checker {
   ctx: CheckContext
@@ -1254,14 +1247,7 @@ export class Checker {
         this.collectTable(decl, name, exported, type)
         continue
       }
-      if (
-        type !== T_ERROR &&
-        type !== T_I32 &&
-        type !== T_I64 &&
-        type !== T_F64 &&
-        type !== T_BOOL &&
-        type !== T_STRING
-      ) {
+      if (type !== T_ERROR && !isConstantType(type)) {
         const spelled = this.ctx.table.typeName(type)
         this.ctx.error(
           decl.children[1],
