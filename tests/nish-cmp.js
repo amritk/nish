@@ -14300,6 +14300,8 @@ const STD_KEPT_SWEEP = "turn the std panics that are input or environment errors
 
 /** The release-note words of the float-literal-operands stage: a literal beside a float, or in a float binding's arithmetic, is a float. */
 const FLOAT_LITERAL_OPERANDS = "a literal takes a float sibling's or a float binding's type"
+/** The release-note words of the method-argument stage: a method's argument takes its parameter's type as literal context. */
+const METHOD_ARG_LITERAL = "a numeric literal passed to a method takes its parameter's type"
 /** The release-note words of the change that removes `readFileSyncOrNull`. */
 const READFILE_OR_NULL_GONE = "remove readFileSyncOrNull"
 
@@ -29307,6 +29309,18 @@ const DECLARED = [
     file: "exit",
     changelog: FLOAT_LITERAL_OPERANDS,
     why: "a case new in this change: a literal beside a float operand of any shape, or inside a float binding's arithmetic, takes the float type, where the seed types it from the number mode and refuses `6.283185307179586 * this.rng.f64()`",
+  },
+  {
+    program: "tests/cases/method_arg_literal.ts",
+    file: "exit",
+    changelog: METHOD_ARG_LITERAL,
+    why: "a case new in this change: a literal passed to a method's f64, f32, i64 or u8 parameter, or as a Map<i64, V> get key, takes the parameter's type, where the seed types it from the number mode and refuses `p.set(0.25)`",
+  },
+  {
+    program: "tests/cases/method_arg_literal_f64_mode.ts",
+    file: "exit",
+    changelog: METHOD_ARG_LITERAL,
+    why: "the old reject_method_arg_literal, now positive: in f64 mode `b.get(-1)` into an i32 parameter takes i32, where the seed types the literal f64 and refuses the argument",
   },
   ...bytesF32(
     "nish/bytes gains getF32LE, getF32BE, setF32LE and setF32BE, each with its window-check message, so the bytes.ll module every program linking nish/bytes writes defines them and renumbers its strings",

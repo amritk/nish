@@ -3927,7 +3927,7 @@ Run it. `nish file.ts --json` is one command and it is the only proof.
    [the builtins list](#the-builtins-in-full).
 4. Is every parameter, return type, field and module constant annotated?
 5. Does every numeric type match exactly — no `i32` meeting `i64`, no literal
-   in an object-literal property or a method argument expecting a width?
+   in an object-literal property expecting a width?
 6. Is every `Result` read, and is every `.value` behind an `isOk()`?
 7. Is every nullable narrowed with `!== null` before it is touched?
 8. Is every local read, and does every statement do something? An unread
