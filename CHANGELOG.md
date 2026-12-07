@@ -16,6 +16,38 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.61.0] - 2026-12-07
+
+### Breaking changes
+
+- std: Temporal's fallible calls return a Result ([#2906](https://github.com/amritk/nish/pull/2906))
+
+### Added
+
+- codegen: Add bitsToF32, the inverse of f32ToBits ([#2905](https://github.com/amritk/nish/pull/2905))
+- checker: Add Math.ctz64, Math.clz64, Math.popcount64, Math.ctz32 and Math.popcount32 ([#2907](https://github.com/amritk/nish/pull/2907))
+- checker: Add Result-shaped byte, mode and exclusive-create file builtins ([#2903](https://github.com/amritk/nish/pull/2903))
+- checker: A literal takes a float sibling's or a float binding's type ([#2908](https://github.com/amritk/nish/pull/2908))
+- runtime: UdpSendBatch and udpRecvBatch in nish:net ([#2909](https://github.com/amritk/nish/pull/2909))
+- checker: Fold module constants of every fixed-width numeric type ([#2911](https://github.com/amritk/nish/pull/2911))
+- std: F32 accessors in nish/bytes ([#2925](https://github.com/amritk/nish/pull/2925))
+- runtime: Result-shaped bridges for the path file builtins ([#2928](https://github.com/amritk/nish/pull/2928))
+
+### Fixed
+
+- checker: A numeric literal passed to a method takes its parameter's type ([#2926](https://github.com/amritk/nish/pull/2926))
+- checker: Read i64 and u64 literals above 2^53 exactly in function bodies ([#2927](https://github.com/amritk/nish/pull/2927))
+
+### Performance
+
+- runtime: A loopback bench of udpSendBatch and udpRecvBatch against single sends ([#2914](https://github.com/amritk/nish/pull/2914))
+
+### Tests
+
+- runtime: Count ring SENDs per response under handler-ring load, name the reachable bench commit ([#2897](https://github.com/amritk/nish/pull/2897))
+- Pin copyBytes windows at both ends and bench 13-byte records against a byte walk ([#2924](https://github.com/amritk/nish/pull/2924))
+
+
 ## [0.60.0] - 2026-12-07
 
 ### Breaking changes
@@ -2889,3 +2921,4 @@ file per release, and each release's notes and downloads are on the
 [0.58.0]: https://github.com/amritk/nish/releases/tag/v0.58.0
 [0.59.0]: https://github.com/amritk/nish/releases/tag/v0.59.0
 [0.60.0]: https://github.com/amritk/nish/releases/tag/v0.60.0
+[0.61.0]: https://github.com/amritk/nish/releases/tag/v0.61.0
