@@ -42124,6 +42124,8 @@ if (!only || "handler-ring sends".includes(only)) {
     // The first signal in the warmup, the second after the window.
     run(2, 99.5, 101.25, line, both),
     run(2, 109.9, 110.15, line, both),
+    // No mark file: poke.sh's sends step passes ta=0 and tb=0.
+    run(2, 0, 0, line, both),
   ]
   check(
     "handler-ring: sends.awk counts the SENDs between the two signals per response, n/a when a batch is short or long or a signal falls outside the window",
@@ -42131,7 +42133,8 @@ if (!only || "handler-ring sends".includes(only)) {
       "sends_rsp=2.000 sig_a=1.00 sig_b=1.25 | sends_rsp=n/a sig_a=1.00 sig_b=1.25 | " +
         "sends_rsp=n/a sig_a=1.00 sig_b=1.25 | sends_rsp=n/a sig_a=1.00 sig_b=1.25 | " +
         "sends_rsp=1.000 sig_a=1.00 sig_b=1.25 | sends_rsp=n/a sig_a=1.00 sig_b=1.25 | " +
-        "sends_rsp=n/a sig_a=-0.50 sig_b=1.25 | sends_rsp=n/a sig_a=9.90 sig_b=10.15",
+        "sends_rsp=n/a sig_a=-0.50 sig_b=1.25 | sends_rsp=n/a sig_a=9.90 sig_b=10.15 | " +
+        "sends_rsp=n/a sig_a=n/a sig_b=n/a",
     got.join(" | ")
   )
   // poke.sh against a stub server: a bash loop whose USR1 trap appends a
@@ -42188,7 +42191,9 @@ echo "stub=$s"`,
         markText.split(" ")[0] === "1" &&
         kept &&
         m !== null &&
+        // A quarter of the 2-second window is 0.5 s; two quarters would be 1.0.
         Number(m[3]) - Number(m[2]) >= 0.4 &&
+        Number(m[3]) - Number(m[2]) <= 0.9 &&
         Number(m[1]) <= 0.25 &&
         Number(m[1]) > 0
       check(
