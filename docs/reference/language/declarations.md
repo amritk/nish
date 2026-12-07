@@ -353,9 +353,9 @@ having no top-level code and therefore no initialisation order.
   i64 `` (`reject_const_i64_literal_range`, `reject_const_u64_literal_range`),
   and an exponent literal past 2^53 on an integer type (`1e18`), which the
   parser has already rounded, is `` exceeds 2^53 and cannot be written exactly ``
-  (`reject_const_i64_exponent`). This reading is a module constant's: a
-  literal past 2^53 in a function body is still refused, and an `f64` or
-  `number` constant reads its literal as a double, as before.
+  (`reject_const_i64_exponent`). A function body reads its literals the same
+  way (see "Numeric literals"), and an `f64` or `number` constant reads its
+  literal as a double, as before.
 - **The two failures the divisor check catches at run time are refused at
   compile time** instead: `1 / 0` and `MIN / -1` in a constant are
   `attempt to divide by zero in a constant` and

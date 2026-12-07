@@ -26,6 +26,27 @@ entry:
   ret i64 -9223372036854775808
 }
 
+define internal noundef i64 @above(i64 noundef %k) #1 {
+entry:
+  %0 = icmp sge i64 %k, 0
+  br i1 %0, label %land.rhs, label %land.end
+
+land.rhs:
+  %1 = icmp slt i64 %k, 10
+  br label %land.end
+
+land.end:
+  %2 = phi i1 [ false, %entry ], [ %1, %land.rhs ]
+  br i1 %2, label %if.then, label %if.end
+
+if.then:
+  %3 = add nsw i64 -9223372036854775808, %k
+  ret i64 %3
+
+if.end:
+  ret i64 0
+}
+
 define noundef i32 @nish_main() #0 {
 entry:
   %lo.addr = alloca i64, align 8
@@ -55,6 +76,9 @@ entry:
   %11 = icmp eq i64 %9, %10
   %12 = select i1 %11, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*)
   call void @nish_print(i8* %12)
+  %13 = call i64 @above(i64 7)
+  %14 = call i8* @nish_str_from_i64(i64 %13)
+  call void @nish_print(i8* %14)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }

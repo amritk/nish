@@ -34,9 +34,9 @@ unsafe import 31:23 wrappingMul from "nish:unsafe"
 unsafe import 31:36 wrappingSub from "nish:unsafe"
 unsafe call 218:17 wrappingAdd (node 918)
 unsafe call 218:29 wrappingMul (node 922)
-unsafe call 1132:42 wrappingAdd (node 5691)
-unsafe call 1134:42 wrappingSub (node 5711)
-unsafe call 1136:42 wrappingMul (node 5731)
+unsafe call 1146:42 wrappingAdd (node 5762)
+unsafe call 1148:42 wrappingSub (node 5782)
+unsafe call 1150:42 wrappingMul (node 5802)
 const TWO_53: f64 = 9007199254740992 [exported]
 const UNPROVED_BANG: string = "a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove" [exported]
 struct ConstValue (class) size=32 align=8
@@ -153,7 +153,7 @@ function LiteralBits.constructor(this: LiteralBits, value: i64, over: boolean): 
   escaping: over value
   pointer this: size=16 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function hasExponent(text: string): boolean -> @hasExponent
+function hasExponent(text: string): boolean -> @hasExponent [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: text
   calls: literalRadix nish_str_index_of nish_str_index_of_from
@@ -175,6 +175,14 @@ function literalBits(text: string): LiteralBits -> @literalBits
   local +7:9 digit: i32 (let)
   local +18:13 d: u64 (const)
   callee +25:10 new LiteralBits -> @LiteralBits.constructor
+function wideLiteralFits(text: string, type: i32, negated: boolean): boolean -> @wideLiteralFits [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  escaping: text
+  calls: literalBits nish_arena_mark nish_arena_release withoutSeparators
+  stackSites=0 stackLocals=0
+  local +0:9 bits: LiteralBits (const)
+  callee +0:16 literalBits -> @literalBits
+  callee +0:28 withoutSeparators -> @withoutSeparators
 function isFractional(text: string): boolean -> @isFractional [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: text

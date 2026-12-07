@@ -341,7 +341,8 @@ not see the sign.
 as TypeScript reads it (#267): `0b1010` is 10, `0o17` is 15, `1_000` is 1000
 and `1e5` is 100000 as an `i32`, an `i64`, an `f64`, a module constant or a
 bound of `integer<Lo, Hi>` (`tests/cases/literal_spellings`). A binary or
-octal literal past 2^53 rounds once, to the double TypeScript reads. An
+octal literal past 2^53 rounds once, to the double TypeScript reads, in a
+floating-point context; at `i64` or `u64` it is read exactly (below). An
 exponent is an integer when its value is one, so `100e-2` is the integer 1 and
 `1e-1` in an integer position is `` Non-integer literal `1e-1` where i32 is
 expected `` (`reject_literal_exponent_fraction`); a point always spells a
@@ -421,11 +422,20 @@ a float however plainly it is an integer: give it a name first, or write
 so `1.5 + n` with `n: i32` is `` Non-integer literal `1.5` where i32 is expected ``
 (`tests/cases/reject_literal_float_int_sibling`). A literal in an integer context must be integral
 (`` Non-integer literal `1.5` where i64 is expected ``,
-`tests/cases/reject_i64_literal_float`); in an `i64` context outside a module
-constant (whose literal is read exactly) it must also be at most 2^53 in magnitude (`` exceeds 2^53 and cannot be written exactly ``,
-`tests/cases/reject_i64_literal_precision`; an unsigned context has the same
-rule, `reject_u64_literal_precision`) because a numeric literal is read as a
-double, as TypeScript reads it, so a larger one is already rounded. Every one of these messages quotes the
+`tests/cases/reject_i64_literal_float`). **An `i64` or `u64` literal is read
+from its digits**, never through a double, wherever it stands: a local, an
+argument, a return, a field, an array element or a case label, in decimal, hex,
+binary or octal, with separators. So one past 2^53 is the integer written,
+`0x1111111111111111` and `9007199254740993` included, and a `u64` past 2^63 is
+the unsigned number it spells (`tests/cases/wide_literal_u64`,
+`wide_literal_i64`). It is refused only outside its type,
+`` Literal `123456789012345678901` does not fit in i64 ``
+(`tests/cases/reject_i64_literal_precision`, `reject_u64_literal_precision`,
+`reject_i64_wide_literal_precision`, `reject_u64_wide_literal_precision`), or
+when it is an exponent literal past 2^53 in magnitude, which the parser has
+already rounded to a double: `const x: i64 = 2e16` is
+`` Literal `2e16` exceeds 2^53 and cannot be written exactly (the parser already rounded it); compute the i64 value instead ``
+(NL2055, and NL2054 for an unsigned width). Every one of these messages quotes the
 literal **as it is written**, not as the parser cooked it: `0x1FF` reads back
 as `0x1FF` and a rounded literal as the digits in the file. The one exception
 is a separator, which the parser drops, so `1_000_000_000_000` in an `i32`
@@ -434,17 +444,13 @@ and fit the width: `const b: u8 = -1` is
 `` Negative literal `-1` where u8 is expected (u8 is unsigned) ``
 (`tests/cases/reject_u_negative_literal`) and `const b: u8 = 256` is
 `` Literal `256` does not fit in u8 ``
-(`tests/cases/reject_u_literal_too_wide`). The largest `u64` values are past
-2^53 and cannot be written at all; build them arithmetically
-(`toU64(0) - toU64(1)` is 2^64 - 1, `tests/cases/u_print`). The same holds for
-the `i64` minimum, -2^63: `-9223372036854775808` is refused like any literal
-past 2^53 (NL2055), although 2^63 happens to be an exact double and its
-negation fits. The 2^53 bound is what keeps every literal exact in both
-readings, and admitting this value would be a one-literal exception to it for
-no gain: in the TypeScript reading `i64` is `number`, so the value is a double
-there anyway (NL8009). Build it from the widest literal instead:
-`const lo: i64 = -9007199254740992; const min: i64 = lo << 10;` is -2^63
-(`tests/cases/neg_literal_i64_min`).
+(`tests/cases/reject_u_literal_too_wide`). The largest `u64` is written as it
+is, `0xFFFF_FFFF_FFFF_FFFF`, and so is the `i64` minimum, -2^63, as
+`-9223372036854775808`: 2^63 is past `i64`'s maximum, and the minus is what
+makes it fit, so written bare it is
+`` Literal `9223372036854775808` does not fit in i64 ``. `--emit-ts` writes
+each of these as a `bigint` literal of the same digits, so every backend prints
+the same integer (`tests/differential/emit-ts.js`).
 
 ## Unsigned integers
 
