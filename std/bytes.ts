@@ -18,9 +18,9 @@
  * **Every function takes the array and the offset of its first byte; the `LE`
  * name puts the least significant byte there, the `BE` name the most
  * significant.** The widths are `u16`, `u32` and `u64`, the signed `i32` and
- * `i64`, which are the same bytes read as two's complement, and `f64`, whose
- * bytes are its IEEE 754 bits (`f64ToBits`). There is no `f32`: the language
- * has no bit cast for one.
+ * `i64`, which are the same bytes read as two's complement, and `f32` and
+ * `f64`, whose bytes are their IEEE 754 bits (`f32ToBits` and `bitsToF32`,
+ * `f64ToBits` and `bitsToF64`).
  *
  * **Each function checks its whole window once, first, through `bytesWindow`**,
  * so an offset whose bytes do not all lie in the array panics before any byte
@@ -48,8 +48,9 @@
  * its `toU8`: there `<<` turns bit 31 into a sign and the prelude's `toU8`
  * and `toU32` saturate, and natively the multiply and the mask fold into the
  * shift and the truncation. The others do not yet answer there: the `i32`
- * functions cross between signed and unsigned with `toI32` and `toU32`, which
- * the prelude saturates too (`setI32LE(b, 0, -2)` writes zeros), and the
+ * functions, and the `f32` ones built on them, cross between signed and
+ * unsigned with `toI32` and `toU32`, which the prelude saturates too
+ * (`setI32LE(b, 0, -2)` writes zeros), and the
  * 64-bit functions and `f64` meet its BigInt `u64` and `i64`, which `toU8`
  * refuses.
  *
@@ -267,6 +268,32 @@ export const getF64LE = (b: u8[], off: i32): f64 => {
 export const getF64BE = (b: u8[], off: i32): f64 => {
   bytesWindow("getF64BE: the 8 bytes at the offset do not all lie in the array", b, off, 8)
   return bitsToF64(toI64(getU64BE(b, off)))
+}
+
+/**
+ * The `f32` whose IEEE 754 bits are `getU32LE`'s.
+ *
+ * @param b The bytes the number is read from; they are not changed.
+ * @param off Where in `b` its first byte is; it covers `b[off]` to
+ *   `b[off + 3]`, and an offset whose bytes are not all in `b` panics.
+ * @returns The float whose bits the four bytes are.
+ */
+export const getF32LE = (b: u8[], off: i32): f32 => {
+  bytesWindow("getF32LE: the 4 bytes at the offset do not all lie in the array", b, off, 4)
+  return bitsToF32(getI32LE(b, off))
+}
+
+/**
+ * The `f32` whose IEEE 754 bits are `getU32BE`'s.
+ *
+ * @param b The bytes the number is read from; they are not changed.
+ * @param off Where in `b` its first byte is; it covers `b[off]` to
+ *   `b[off + 3]`, and an offset whose bytes are not all in `b` panics.
+ * @returns The float whose bits the four bytes are.
+ */
+export const getF32BE = (b: u8[], off: i32): f32 => {
+  bytesWindow("getF32BE: the 4 bytes at the offset do not all lie in the array", b, off, 4)
+  return bitsToF32(getI32BE(b, off))
 }
 
 /**
@@ -489,6 +516,33 @@ export const setF64BE = (b: u8[], off: i32, v: f64): void => {
   b[off + 5] = toU8((u >> toU64(16)) & toU64(255))
   b[off + 6] = toU8((u >> toU64(8)) & toU64(255))
   b[off + 7] = toU8(u & toU64(255))
+}
+/**
+ * Writes `v`'s IEEE 754 bits as `setU32LE` does.
+ *
+ * @param b The bytes written into; only the four at `off` change.
+ * @param off Where in `b` the first byte goes; it covers `b[off]` to
+ *   `b[off + 3]`, and an offset whose bytes are not all in `b` panics.
+ * @param v The float to store, as its IEEE 754 bits; natively a NaN's
+ *   payload is kept.
+ */
+export const setF32LE = (b: u8[], off: i32, v: f32): void => {
+  bytesWindow("setF32LE: the 4 bytes at the offset do not all lie in the array", b, off, 4)
+  setI32LE(b, off, f32ToBits(v))
+}
+
+/**
+ * Writes `v`'s IEEE 754 bits as `setU32BE` does.
+ *
+ * @param b The bytes written into; only the four at `off` change.
+ * @param off Where in `b` the first byte goes; it covers `b[off]` to
+ *   `b[off + 3]`, and an offset whose bytes are not all in `b` panics.
+ * @param v The float to store, as its IEEE 754 bits; natively a NaN's
+ *   payload is kept.
+ */
+export const setF32BE = (b: u8[], off: i32, v: f32): void => {
+  bytesWindow("setF32BE: the 4 bytes at the offset do not all lie in the array", b, off, 4)
+  setI32BE(b, off, f32ToBits(v))
 }
 
 // ---- Byte-class runs and the byte copy (WP38 S6a) ----------------------------------------

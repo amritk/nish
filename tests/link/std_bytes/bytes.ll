@@ -21,22 +21,26 @@
 @.str.9 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"getI64BE: the 8 bytes at the offset do not all lie in the array\00" }, align 8
 @.str.10 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"getF64LE: the 8 bytes at the offset do not all lie in the array\00" }, align 8
 @.str.11 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"getF64BE: the 8 bytes at the offset do not all lie in the array\00" }, align 8
-@.str.12 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"setU16LE: the 2 bytes at the offset do not all lie in the array\00" }, align 8
-@.str.13 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"setU16BE: the 2 bytes at the offset do not all lie in the array\00" }, align 8
-@.str.14 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"setU32LE: the 4 bytes at the offset do not all lie in the array\00" }, align 8
-@.str.15 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"setU32BE: the 4 bytes at the offset do not all lie in the array\00" }, align 8
-@.str.16 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"setU64LE: the 8 bytes at the offset do not all lie in the array\00" }, align 8
-@.str.17 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"setU64BE: the 8 bytes at the offset do not all lie in the array\00" }, align 8
-@.str.18 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"setI32LE: the 4 bytes at the offset do not all lie in the array\00" }, align 8
-@.str.19 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"setI32BE: the 4 bytes at the offset do not all lie in the array\00" }, align 8
-@.str.20 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"setI64LE: the 8 bytes at the offset do not all lie in the array\00" }, align 8
-@.str.21 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"setI64BE: the 8 bytes at the offset do not all lie in the array\00" }, align 8
-@.str.22 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"setF64LE: the 8 bytes at the offset do not all lie in the array\00" }, align 8
-@.str.23 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"setF64BE: the 8 bytes at the offset do not all lie in the array\00" }, align 8
-@.str.24 = private unnamed_addr constant { i64, [43 x i8] } { i64 42, [43 x i8] c"copyBytes: the range lies outside an array\00" }, align 8
-@.str.25 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"bytes \00" }, align 8
-@.str.26 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c" to \00" }, align 8
-@.str.27 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c" lie outside an array of \00" }, align 8
+@.str.12 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"getF32LE: the 4 bytes at the offset do not all lie in the array\00" }, align 8
+@.str.13 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"getF32BE: the 4 bytes at the offset do not all lie in the array\00" }, align 8
+@.str.14 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"setU16LE: the 2 bytes at the offset do not all lie in the array\00" }, align 8
+@.str.15 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"setU16BE: the 2 bytes at the offset do not all lie in the array\00" }, align 8
+@.str.16 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"setU32LE: the 4 bytes at the offset do not all lie in the array\00" }, align 8
+@.str.17 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"setU32BE: the 4 bytes at the offset do not all lie in the array\00" }, align 8
+@.str.18 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"setU64LE: the 8 bytes at the offset do not all lie in the array\00" }, align 8
+@.str.19 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"setU64BE: the 8 bytes at the offset do not all lie in the array\00" }, align 8
+@.str.20 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"setI32LE: the 4 bytes at the offset do not all lie in the array\00" }, align 8
+@.str.21 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"setI32BE: the 4 bytes at the offset do not all lie in the array\00" }, align 8
+@.str.22 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"setI64LE: the 8 bytes at the offset do not all lie in the array\00" }, align 8
+@.str.23 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"setI64BE: the 8 bytes at the offset do not all lie in the array\00" }, align 8
+@.str.24 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"setF64LE: the 8 bytes at the offset do not all lie in the array\00" }, align 8
+@.str.25 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"setF64BE: the 8 bytes at the offset do not all lie in the array\00" }, align 8
+@.str.26 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"setF32LE: the 4 bytes at the offset do not all lie in the array\00" }, align 8
+@.str.27 = private unnamed_addr constant { i64, [64 x i8] } { i64 63, [64 x i8] c"setF32BE: the 4 bytes at the offset do not all lie in the array\00" }, align 8
+@.str.28 = private unnamed_addr constant { i64, [43 x i8] } { i64 42, [43 x i8] c"copyBytes: the range lies outside an array\00" }, align 8
+@.str.29 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"bytes \00" }, align 8
+@.str.30 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c" to \00" }, align 8
+@.str.31 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c" lie outside an array of \00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare void @llvm.memmove.p0i8.p0i8.i64(i8* nocapture writeonly, i8* nocapture readonly, i64, i1 immarg)
@@ -492,9 +496,25 @@ entry:
   ret double %1
 }
 
+define noundef float @nish.getF32LE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %b, i32 noundef %off) #0 {
+entry:
+  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.12 to i8*), %struct.nish_array* %b, i32 %off, i32 4)
+  %0 = call i32 @nish.getI32LE(%struct.nish_array* %b, i32 %off)
+  %1 = bitcast i32 %0 to float
+  ret float %1
+}
+
+define noundef float @nish.getF32BE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %b, i32 noundef %off) #0 {
+entry:
+  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.13 to i8*), %struct.nish_array* %b, i32 %off, i32 4)
+  %0 = call i32 @nish.getI32BE(%struct.nish_array* %b, i32 %off)
+  %1 = bitcast i32 %0 to float
+  ret float %1
+}
+
 define void @nish.setU16LE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %b, i32 noundef %off, i16 noundef %v) #0 {
 entry:
-  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.12 to i8*), %struct.nish_array* %b, i32 %off, i32 2)
+  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.14 to i8*), %struct.nish_array* %b, i32 %off, i32 2)
   %0 = sext i32 %off to i64
   %1 = and i16 %v, 255
   %2 = trunc i16 %1 to i8
@@ -518,7 +538,7 @@ entry:
 
 define void @nish.setU16BE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %b, i32 noundef %off, i16 noundef %v) #0 {
 entry:
-  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.13 to i8*), %struct.nish_array* %b, i32 %off, i32 2)
+  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.15 to i8*), %struct.nish_array* %b, i32 %off, i32 2)
   %0 = sext i32 %off to i64
   %1 = lshr i16 %v, 8
   %2 = and i16 %1, 255
@@ -542,7 +562,7 @@ entry:
 
 define void @nish.setU32LE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %b, i32 noundef %off, i32 noundef %v) #0 {
 entry:
-  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.14 to i8*), %struct.nish_array* %b, i32 %off, i32 4)
+  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.16 to i8*), %struct.nish_array* %b, i32 %off, i32 4)
   %0 = sext i32 %off to i64
   %1 = and i32 %v, 255
   %2 = trunc i32 %1 to i8
@@ -586,7 +606,7 @@ entry:
 
 define void @nish.setU32BE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %b, i32 noundef %off, i32 noundef %v) #0 {
 entry:
-  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.15 to i8*), %struct.nish_array* %b, i32 %off, i32 4)
+  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.17 to i8*), %struct.nish_array* %b, i32 %off, i32 4)
   %0 = sext i32 %off to i64
   %1 = lshr i32 %v, 24
   %2 = and i32 %1, 255
@@ -630,7 +650,7 @@ entry:
 
 define void @nish.setU64LE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %b, i32 noundef %off, i64 noundef %v) #0 {
 entry:
-  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.16 to i8*), %struct.nish_array* %b, i32 %off, i32 8)
+  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.18 to i8*), %struct.nish_array* %b, i32 %off, i32 8)
   %0 = sext i32 %off to i64
   %1 = sext i32 255 to i64
   %2 = and i64 %v, %1
@@ -736,7 +756,7 @@ entry:
 
 define void @nish.setU64BE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %b, i32 noundef %off, i64 noundef %v) #0 {
 entry:
-  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.17 to i8*), %struct.nish_array* %b, i32 %off, i32 8)
+  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.19 to i8*), %struct.nish_array* %b, i32 %off, i32 8)
   %0 = sext i32 %off to i64
   %1 = sext i32 56 to i64
   %2 = and i64 %1, 63
@@ -843,7 +863,7 @@ entry:
 define void @nish.setI32LE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %b, i32 noundef %off, i32 noundef %v) #0 {
 entry:
   %u.addr = alloca i32, align 4
-  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.18 to i8*), %struct.nish_array* %b, i32 %off, i32 4)
+  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.20 to i8*), %struct.nish_array* %b, i32 %off, i32 4)
   store i32 %v, i32* %u.addr, align 4
   %0 = sext i32 %off to i64
   %1 = load i32, i32* %u.addr, align 4
@@ -893,7 +913,7 @@ entry:
 define void @nish.setI32BE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %b, i32 noundef %off, i32 noundef %v) #0 {
 entry:
   %u.addr = alloca i32, align 4
-  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.19 to i8*), %struct.nish_array* %b, i32 %off, i32 4)
+  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.21 to i8*), %struct.nish_array* %b, i32 %off, i32 4)
   store i32 %v, i32* %u.addr, align 4
   %0 = sext i32 %off to i64
   %1 = load i32, i32* %u.addr, align 4
@@ -943,7 +963,7 @@ entry:
 define void @nish.setI64LE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %b, i32 noundef %off, i64 noundef %v) #0 {
 entry:
   %u.addr = alloca i64, align 8
-  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.20 to i8*), %struct.nish_array* %b, i32 %off, i32 8)
+  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.22 to i8*), %struct.nish_array* %b, i32 %off, i32 8)
   store i64 %v, i64* %u.addr, align 8
   %0 = sext i32 %off to i64
   %1 = load i64, i64* %u.addr, align 8
@@ -1059,7 +1079,7 @@ entry:
 define void @nish.setI64BE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %b, i32 noundef %off, i64 noundef %v) #0 {
 entry:
   %u.addr = alloca i64, align 8
-  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.21 to i8*), %struct.nish_array* %b, i32 %off, i32 8)
+  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.23 to i8*), %struct.nish_array* %b, i32 %off, i32 8)
   store i64 %v, i64* %u.addr, align 8
   %0 = sext i32 %off to i64
   %1 = load i64, i64* %u.addr, align 8
@@ -1175,7 +1195,7 @@ entry:
 define void @nish.setF64LE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %b, i32 noundef %off, double noundef %v) #0 {
 entry:
   %u.addr = alloca i64, align 8
-  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.22 to i8*), %struct.nish_array* %b, i32 %off, i32 8)
+  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.24 to i8*), %struct.nish_array* %b, i32 %off, i32 8)
   %0 = bitcast double %v to i64
   store i64 %0, i64* %u.addr, align 8
   %1 = sext i32 %off to i64
@@ -1292,7 +1312,7 @@ entry:
 define void @nish.setF64BE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %b, i32 noundef %off, double noundef %v) #0 {
 entry:
   %u.addr = alloca i64, align 8
-  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.23 to i8*), %struct.nish_array* %b, i32 %off, i32 8)
+  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.25 to i8*), %struct.nish_array* %b, i32 %off, i32 8)
   %0 = bitcast double %v to i64
   store i64 %0, i64* %u.addr, align 8
   %1 = sext i32 %off to i64
@@ -1403,6 +1423,22 @@ entry:
   %99 = bitcast i8* %98 to i8*
   %100 = getelementptr inbounds i8, i8* %99, i64 %92
   store i8 %96, i8* %100, align 1, !alias.scope !4, !noalias !3, !tbaa !13
+  ret void
+}
+
+define void @nish.setF32LE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %b, i32 noundef %off, float noundef %v) #0 {
+entry:
+  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.26 to i8*), %struct.nish_array* %b, i32 %off, i32 4)
+  %0 = bitcast float %v to i32
+  call void @nish.setI32LE(%struct.nish_array* %b, i32 %off, i32 %0)
+  ret void
+}
+
+define void @nish.setF32BE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %b, i32 noundef %off, float noundef %v) #0 {
+entry:
+  call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.27 to i8*), %struct.nish_array* %b, i32 %off, i32 4)
+  %0 = bitcast float %v to i32
+  call void @nish.setI32BE(%struct.nish_array* %b, i32 %off, i32 %0)
   ret void
 }
 
@@ -1573,7 +1609,7 @@ lor.end:
   br i1 %16, label %if.then, label %if.end
 
 if.then:
-  call void @nish_panic(i8* bitcast ({ i64, [43 x i8] }* @.str.24 to i8*))
+  call void @nish_panic(i8* bitcast ({ i64, [43 x i8] }* @.str.28 to i8*))
   unreachable
 
 if.end:
@@ -2973,8 +3009,8 @@ entry:
 define internal noundef nonnull align 8 i8* @nish.bytesRangeError(i32 noundef %off, i32 noundef %width, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %b) #0 {
 entry:
   %0 = call i8* @nish_str_from_i32(i32 %off)
-  %1 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.25 to i8*), i8* %0)
-  %2 = call i8* @nish_str_concat(i8* %1, i8* bitcast ({ i64, [5 x i8] }* @.str.26 to i8*))
+  %1 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.29 to i8*), i8* %0)
+  %2 = call i8* @nish_str_concat(i8* %1, i8* bitcast ({ i64, [5 x i8] }* @.str.30 to i8*))
   %3 = sext i32 %off to i64
   %4 = sext i32 %width to i64
   %5 = add nsw i64 %3, %4
@@ -2982,7 +3018,7 @@ entry:
   %7 = sub nsw i64 %5, %6
   %8 = call i8* @nish_str_from_i64(i64 %7)
   %9 = call i8* @nish_str_concat(i8* %2, i8* %8)
-  %10 = call i8* @nish_str_concat(i8* %9, i8* bitcast ({ i64, [26 x i8] }* @.str.27 to i8*))
+  %10 = call i8* @nish_str_concat(i8* %9, i8* bitcast ({ i64, [26 x i8] }* @.str.31 to i8*))
   %11 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %b, i64 0, i32 0
   %12 = load i64, i64* %11, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %13 = trunc i64 %12 to i32
