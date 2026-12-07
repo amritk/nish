@@ -1,13 +1,16 @@
 // `readFileSync` bumps its text out of the arena with the `Result` that
 // holds it, so a function that returns the text read out of that `Result`
-// (`r.value`, `r.unwrapOr(d)`, a `string | null` local set from `.value`)
+// (`r.value`, `r.unwrapOr(d)`, `r.expect(m)`, `??` over the payload, a
+// `string | null` local set or reassigned from `.value`)
 // must not get an automatic arena scope (WP6) any more than one returning the
 // whole `Result` (`mem_read_scope`): its `nish_arena_release` would rewind past
 // the bytes the caller is about to read, and the next allocation would
 // overwrite them. The same holds for a function of this program that answers
 // the `Result` (`load`), and for text pushed into an array the function
 // returns. Each function also allocates a label that does flow locally, and
-// `main` churns the arena before printing what each one answered.
+// `main` churns the arena before printing what each one answered. A function
+// that only measures the payload (`lengthOf`) keeps its scope: the fix follows
+// the payload, and does not make every `Result` call escape.
 const load = (path: string): Result<string, i32> => readFileSync(path);
 
 const viaLocal = (path: string): string => {
@@ -32,6 +35,34 @@ const viaCallee = (path: string): string => {
   const label = `read ${path}`;
   const read = load(path);
   return label.length === 0 || read.isErr() ? "" : read.value;
+};
+
+const viaExpect = (path: string): string => {
+  const label = `read ${path}`;
+  return label.length > 0 ? readFileSync(path).expect("readable") : "";
+};
+
+const viaNullish = (path: string): string => {
+  const label = `read ${path}`;
+  const read = readFileSync(path);
+  const text: string | null = label.length === 0 || read.isErr() ? null : read.value;
+  return text ?? "";
+};
+
+const viaLet = (path: string): string => {
+  const label = `read ${path}`;
+  let text = label;
+  const read = readFileSync(path);
+  if (read.isOk()) {
+    text = read.value;
+  }
+  return text;
+};
+
+const lengthOf = (path: string): i32 => {
+  const label = `read ${path}`;
+  const read = readFileSync(path);
+  return label.length > 0 && read.isOk() ? read.value.length : -1;
 };
 
 const viaArray = (path: string): string[] => {
@@ -67,6 +98,14 @@ export const main = (): number => {
   churn();
   const e = viaArray(path);
   churn();
+  const f = viaExpect(path);
+  churn();
+  const g = viaNullish(path);
+  churn();
+  const h = viaLet(path);
+  churn();
+  const n = lengthOf(path);
+  churn();
   console.log(a);
   console.log(b);
   console.log(c);
@@ -74,5 +113,9 @@ export const main = (): number => {
   for (const line of e) {
     console.log(line);
   }
+  console.log(f);
+  console.log(g);
+  console.log(h);
+  console.log(n);
   return 0;
 };

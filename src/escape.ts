@@ -154,9 +154,13 @@ const answersFreshElements = (name: string): boolean => name === "readdirSync"
  */
 const isPayloadCall = (program: CheckedProgram, table: TypeTable, expr: Node): boolean => {
   const e = unwrapParens(expr)
+  if (e.kind !== NodeKind.Call) {
+    return false
+  }
+  const type = program.nodeTypes[e.id]
   return (
-    e.kind === NodeKind.Call &&
-    table.isResult(table.stripNull(program.nodeTypes[e.id])) &&
+    type >= 0 &&
+    table.isResult(table.stripNull(type)) &&
     !isResultConstructorCall(program, table, e)
   )
 }
@@ -387,8 +391,9 @@ class EscapeAnalysis {
   /**
    * The site being decided answers a `Result` whose payload the same call
    * may have allocated (`isPayloadCall`), so a read of that payload goes wherever the
-   * site does (`payloadRead`). Missing it rewound the string `return r.value`
-   * handed back. Memoised apart, as a listing is.
+   * site does (`payloadRead`): the payload is the call's memory, so
+   * whoever keeps the payload keeps the allocation. Memoised apart, as a
+   * listing is.
    */
   carriesPayload: boolean
   /** Memoised outcomes, keyed by local identity. */
@@ -751,7 +756,8 @@ class EscapeAnalysis {
    */
   payloadRead(node: Node): Node | null {
     const program = this.unit.program
-    if (!this.carriesPayload || !this.table.isResult(this.table.stripNull(program.nodeTypes[node.id]))) {
+    const type = program.nodeTypes[node.id]
+    if (!this.carriesPayload || type < 0 || !this.table.isResult(this.table.stripNull(type))) {
       return null
     }
     const access = this.unit.parents.parentOf(node)
