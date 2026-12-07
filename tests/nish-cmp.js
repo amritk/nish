@@ -29209,6 +29209,12 @@ const DECLARED = [
     why: "as panics_io_exit: the function that hands on a `readFileSync` payload drops its `nish_arena_mark` and release, so the bytes it returns outlive its scope",
   },
   {
+    program: "tests/cases/conv_f32_bits_inverse.ts",
+    file: "exit",
+    changelog: "Add bitsToF32, the inverse of f32ToBits",
+    why: "a case new in this change: it calls bitsToF32, which the seed does not have, so the reference refuses it as an unknown function",
+  },
+  {
     program: "tests/cases/f64_literal_float_sibling.ts",
     file: "exit",
     changelog: FLOAT_LITERAL_OPERANDS,

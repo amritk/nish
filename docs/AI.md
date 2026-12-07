@@ -2766,7 +2766,8 @@ constants `Math.PI` / `Math.E`. The f64-only ones reject an `i32`: write
 `Math.sqrt(toF64(n))`.
 
 **Conversions.** `toI32` `toI64` `toU8` `toU16` `toU32` `toU64` `toF32`
-`toF64`; `f64ToBits(x)` / `bitsToF64(b)` reinterpret rather than convert;
+`toF64`; `f64ToBits(x)` / `bitsToF64(b)` and `f32ToBits(x)` / `bitsToF32(b)`
+reinterpret rather than convert;
 `Number(x)`, `parseInt(s)` (base 10, `i32`, no `NaN` — no digits give `0`),
 `parseFloat(s)`.
 
