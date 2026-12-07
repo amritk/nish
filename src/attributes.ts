@@ -850,6 +850,8 @@ export class FunctionFacts {
   returnsAllocation: boolean
   /** The returned array may hold elements the call allocated (escape.ts, `isListingCall`). */
   returnsFreshElements: boolean
+  /** The returned `Result`'s payload may be memory the call allocated (escape.ts, `isPayloadCall`). */
+  returnsFreshPayload: boolean
   /** The parameter whose elements the call fills with strings it allocated, or -1 (escape.ts, `fillsParam`). */
   fillsParam: i32
   /**
@@ -1075,6 +1077,7 @@ export class FunctionFacts {
     this.allocEscapes = false
     this.returnsAllocation = false
     this.returnsFreshElements = false
+    this.returnsFreshPayload = false
     this.fillsParam = -1
     this.readsArenaState = false
     this.opensArena = false
@@ -4735,6 +4738,7 @@ const collectStatedFacts = (
     facts.allocEscapes = memory.allocEscapes
     facts.returnsAllocation = memory.returnsAllocation
     facts.returnsFreshElements = memory.returnsFreshElements
+    facts.returnsFreshPayload = memory.returnsFreshPayload
     facts.fillsParam = memory.fillsParam
     facts.callSites = memory.callSites
     facts.escapingNodes = memory.escapingNodes
@@ -5498,8 +5502,8 @@ const analyzeInstanceEscapes = (
 
 /**
  * Record in `known` each function whose result now says it returns fresh
- * elements, fills a parameter or keeps no element of one; answer the new
- * ones.
+ * elements or a fresh `Result` payload, fills a parameter or keeps no element
+ * of one; answer the new ones.
  */
 const markFreshElements = (escapes: EscapeSet, sigs: FunctionSig[], known: FactsTable): StringSet => {
   const added = new StringSet()
@@ -5508,6 +5512,10 @@ const markFreshElements = (escapes: EscapeSet, sigs: FunctionSig[], known: Facts
     const f = known.get(sig.name)
     if (result !== null && f !== null && result.returnsFreshElements && !f.returnsFreshElements) {
       f.returnsFreshElements = true
+      added.add(sig.name)
+    }
+    if (result !== null && f !== null && result.returnsFreshPayload && !f.returnsFreshPayload) {
+      f.returnsFreshPayload = true
       added.add(sig.name)
     }
     if (result !== null && f !== null && result.fillsParam >= 0 && f.fillsParam < 0) {
@@ -5589,7 +5597,8 @@ export const analyzeFunctions = (
   }
   // A function that returns an array of fresh elements makes each call of it
   // a listing its callers follow, and a caller that returns the listing on
-  // returns fresh elements in turn. The set only grows, so this settles; each
+  // returns fresh elements in turn; a `Result` with a fresh payload is
+  // followed the same way. The set only grows, so this settles; each
   // round re-reads only the callers of what the last one added.
   let added = markFreshElements(escapes, sigs, first)
   while (added.size() > 0) {

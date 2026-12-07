@@ -144,25 +144,35 @@ const isAllocatingBuiltin = (name: string): boolean =>
 const answersFreshElements = (name: string): boolean => name === "readdirSync"
 
 /**
- * Whether `expr` is a call that answers a `Result` it did not build from
- * parts this function sees, so its payload may be memory the same call
- * allocated: `readFileSync`'s string, `readdirSync`'s array, or whatever a
- * function returning one handed back. Reading the payload out (`r.value`,
+ * Whether `expr` is a call that answers a `Result` whose payload may be memory
+ * the same call allocated: an allocating builtin's (`readFileSync`'s string,
+ * `readdirSync`'s array), a function value's (whose body is not known here),
+ * or a function's that returns one with a fresh payload
+ * (`FunctionFacts.returnsFreshPayload`). Reading the payload out (`r.value`,
  * `r.unwrapOr(d)`, ...) hands that memory on, so the walk follows the read as
  * the site itself (`carriesPayload`). `Ok(v)` and `Err(e)` are not: their
- * payload is a value of this function, followed as its own site.
+ * payload is a value of this function, followed as its own site; nor is a
+ * function whose every returned payload is a literal or a parameter's.
  */
-const isPayloadCall = (program: CheckedProgram, table: TypeTable, expr: Node): boolean => {
+const isPayloadCall = (program: CheckedProgram, table: TypeTable, facts: FactsTable, expr: Node): boolean => {
   const e = unwrapParens(expr)
   if (e.kind !== NodeKind.Call) {
     return false
   }
   const type = program.nodeTypes[e.id]
-  return (
-    type >= 0 &&
-    table.isResult(table.stripNull(type)) &&
-    !isResultConstructorCall(program, table, e)
-  )
+  if (type < 0 || !table.isResult(table.stripNull(type)) || isResultConstructorCall(program, table, e)) {
+    return false
+  }
+  const callee = program.nodeCallees[e.id]
+  if (callee === null) {
+    const target = e.children[0]
+    if (target.kind === NodeKind.Ident && program.nodeLocals[target.id] !== null) {
+      return true
+    }
+    return isAllocatingBuiltin(builtinNameOf(program, e))
+  }
+  const g = facts.get(callee.name)
+  return g !== null && g.returnsFreshPayload
 }
 
 /**
@@ -207,6 +217,13 @@ export class EscapeResult {
    * itself (`isListingCall`).
    */
   returnsFreshElements: boolean
+  /**
+   * The `Result` this function returns may hold a payload allocated during
+   * the call: an allocation returned inside it, or a payload call
+   * (`isPayloadCall`) returned on. Its callers follow that payload's reads as
+   * the call itself (`carriesPayload`).
+   */
+  returnsFreshPayload: boolean
   /** Calls to pointer-returning user functions, with the flow of each result. */
   callSites: CallSite[]
   /**
@@ -282,6 +299,7 @@ export class EscapeResult {
     this.allocEscapes = false
     this.returnsAllocation = false
     this.returnsFreshElements = false
+    this.returnsFreshPayload = false
     this.callSites = []
     this.escapeSite = null
     this.fillsParam = -1
@@ -1640,6 +1658,22 @@ class EscapeAnalysis {
     return isResultConstructorCall(program, this.table, node)
   }
 
+  /**
+   * Whether `node`, returned, makes this function's `Result` payload fresh:
+   * it returns a `Result`, and `node` is a payload call or an allocation that
+   * is not itself a `Result` object (`Ok(...)`, a call answering one).
+   */
+  returnsFreshPayloadVia(node: Node): boolean {
+    if (!this.table.isResult(this.table.stripNull(this.sig.returnType))) {
+      return false
+    }
+    if (this.carriesPayload) {
+      return true
+    }
+    const type = this.unit.program.nodeTypes[node.id]
+    return !(type >= 0 && this.table.isResult(this.table.stripNull(type)))
+  }
+
   /** Whether `node` can run more than once a call: a loop of this function encloses it. */
   inLoop(node: Node): boolean {
     let at = this.unit.parents.parentOf(node)
@@ -1661,7 +1695,7 @@ class EscapeAnalysis {
       const memoLocals = this.outcomeLocals
       const memoValues = this.outcomeValues
       this.listing = isListingCall(this.unit.program, this.facts, site.node)
-      this.carriesPayload = isPayloadCall(this.unit.program, this.table, site.node)
+      this.carriesPayload = isPayloadCall(this.unit.program, this.table, this.facts, site.node)
       if (this.listing || this.carriesPayload) {
         this.outcomeLocals = []
         this.outcomeValues = []
@@ -1675,6 +1709,13 @@ class EscapeAnalysis {
         this.table.isArray(this.table.stripNull(this.sig.returnType))
       ) {
         this.result.returnsFreshElements = true
+      }
+      // A payload call returned on, or an allocation returned inside the
+      // `Result` (`Ok(a + b)`), is a fresh payload its callers follow too. A
+      // `Result` call that carries none returned on hands back no new memory
+      // but its own object, which the caller's site is.
+      if (outcome.flow === FLOW_RETURNED && this.returnsFreshPayloadVia(site.node)) {
+        this.result.returnsFreshPayload = true
       }
       this.listing = false
       this.carriesPayload = false

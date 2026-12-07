@@ -6,12 +6,15 @@
 // whole `Result` (`mem_read_scope`): its `nish_arena_release` would rewind past
 // the bytes the caller is about to read, and the next allocation would
 // overwrite them. The same holds for a function of this program that answers
-// the `Result` (`load`), and for text pushed into an array the function
-// returns. Each function also allocates a label that does flow locally, and
+// the `Result` (`load`), for a wrapper of that function (`wrap`: the fresh
+// payload is a fixpoint over the call graph), and for text pushed into an
+// array the function returns. Each function also allocates a label that does flow locally, and
 // `main` churns the arena before printing what each one answered. A function
 // that only measures the payload (`lengthOf`) keeps its scope: the fix follows
 // the payload, and does not make every `Result` call escape.
 const load = (path: string): Result<string, i32> => readFileSync(path);
+
+const wrap = (path: string): Result<string, i32> => load(path);
 
 const viaLocal = (path: string): string => {
   const label = `read ${path}`;
@@ -34,6 +37,12 @@ const viaUnwrap = (path: string): string => {
 const viaCallee = (path: string): string => {
   const label = `read ${path}`;
   const read = load(path);
+  return label.length === 0 || read.isErr() ? "" : read.value;
+};
+
+const viaWrapper = (path: string): string => {
+  const label = `read ${path}`;
+  const read = wrap(path);
   return label.length === 0 || read.isErr() ? "" : read.value;
 };
 
@@ -98,6 +107,8 @@ export const main = (): number => {
   churn();
   const e = viaArray(path);
   churn();
+  const w = viaWrapper(path);
+  churn();
   const f = viaExpect(path);
   churn();
   const g = viaNullish(path);
@@ -113,6 +124,7 @@ export const main = (): number => {
   for (const line of e) {
     console.log(line);
   }
+  console.log(w);
   console.log(f);
   console.log(g);
   console.log(h);

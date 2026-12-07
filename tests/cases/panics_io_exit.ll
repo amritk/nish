@@ -92,7 +92,6 @@ res.ok.1:
 define internal noundef nonnull align 8 i8* @load(i8* noundef nonnull noalias readonly align 8 nocapture %path) #0 {
 entry:
   %read.out = alloca i8*, align 8
-  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i32 @nish_read_file(i8* %path, i8** %read.out)
   %1 = load i8*, i8** %read.out, align 8
   %2 = call i8* @nish_alloc_struct(i64 24)
@@ -118,7 +117,6 @@ res.alt:
 
 res.end:
   %12 = phi i8* [ %11, %res.ok ], [ bitcast ({ i64, [1 x i8] }* @.str.2 to i8*), %res.alt ]
-  call void @nish_arena_release(i64 %arena.mark)
   ret i8* %12
 }
 
@@ -126,7 +124,6 @@ define internal noundef nonnull align 8 i8* @tryLoad(i8* noundef nonnull noalias
 entry:
   %read.addr = alloca %struct.nish_result.str.i32*, align 8
   %read.out = alloca i8*, align 8
-  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i32 @nish_read_file(i8* %path, i8** %read.out)
   %1 = load i8*, i8** %read.out, align 8
   %2 = call i8* @nish_alloc_struct(i64 24)
@@ -146,14 +143,12 @@ entry:
   br i1 %11, label %if.then, label %if.end
 
 if.then:
-  call void @nish_arena_release(i64 %arena.mark)
   ret i8* bitcast ({ i64, [1 x i8] }* @.str.2 to i8*)
 
 if.end:
   %12 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %read.addr, align 8
   %13 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %12, i32 0, i32 1
   %14 = load i8*, i8** %13, align 8
-  call void @nish_arena_release(i64 %arena.mark)
   ret i8* %14
 }
 
