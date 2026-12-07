@@ -1115,78 +1115,70 @@ function isArithmeticOperator(op: string): boolean -> @isArithmeticOperator
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   stackSites=0 stackLocals=0
-function threadedWant(node: Node, floatWant: i32): i32 -> @threadedWant
+function literalArithmetic(node: Node): boolean -> @literalArithmetic
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: floatWant
-  calls: isArithmeticOperator unwrapNegation
-  pointer node: size=40 writesThrough=true captured=true passedTo=unwrapNegation#0
+  calls: isArithmeticOperator literalArithmetic nish_panic_index nish_str_eq
+  pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:9 inner: Node (const)
-  callee +0:17 unwrapNegation -> @unwrapNegation
-  callee +2:40 isArithmeticOperator -> @isArithmeticOperator
-function unwrapNegation(node: Node): Node -> @unwrapNegation
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
-  escaping: node
-  calls: nish_panic_index nish_str_eq unwrapNegation
-  pointer node: size=40 writesThrough=true captured=true
-  stackSites=0 stackLocals=0
-  callee +0:12 unwrapNegation -> @unwrapNegation
+  callee +0:12 literalArithmetic -> @literalArithmetic
+  callee +3:33 literalArithmetic -> @literalArithmetic
+  callee +7:7 isArithmeticOperator -> @isArithmeticOperator
+  callee +8:7 literalArithmetic -> @literalArithmetic
+  callee +9:7 literalArithmetic -> @literalArithmetic
 function checkOperator(ctx: CheckContext, expr: Node, op: string, leftNode: Node, rightNode: Node, scope: Scope, want: i32): i32 -> @checkOperator
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkExpression
   escaping: op want
-  calls: CheckContext.errorType TypeTable.isMask TypeTable.isVector TypeTable.typeName booleanAlternative checkEquality checkExpression f64Hint isArithmeticOperator isFloat isInteger isNumeric isShift literalHint literalOperand nish_str_concat nish_str_eq peekable simdCompareMessage threadedWant
+  calls: CheckContext.errorType TypeTable.isMask TypeTable.isVector TypeTable.typeName booleanAlternative checkEquality checkExpression f64Hint isFloat isInteger isNumeric isShift literalArithmetic literalHint literalOperand nish_str_concat nish_str_eq peekable simdCompareMessage
   pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 checkExpression#0 checkExpression#0 checkExpression#0 CheckContext.errorType#0 checkEquality#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 f64Hint#0 CheckContext.errorType#0 CheckContext.errorType#0
-  pointer expr: size=40 writesThrough=false captured=false passedTo=CheckContext.errorType#1 checkEquality#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1
-  pointer leftNode: size=40 writesThrough=true captured=true passedTo=literalOperand#0 checkExpression#1 checkExpression#1 threadedWant#0 checkEquality#5
-  pointer rightNode: size=40 writesThrough=true captured=true passedTo=literalOperand#0 checkExpression#1 threadedWant#0 peekable#0 checkExpression#1 checkEquality#6
+  pointer expr: size=40 writesThrough=false captured=false passedTo=literalArithmetic#0 CheckContext.errorType#1 checkEquality#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1
+  pointer leftNode: size=40 writesThrough=true captured=true passedTo=literalOperand#0 checkExpression#1 checkExpression#1 checkEquality#5
+  pointer rightNode: size=40 writesThrough=true captured=true passedTo=literalOperand#0 checkExpression#1 peekable#0 checkExpression#1 checkEquality#6
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 checkExpression#2 checkExpression#2 checkExpression#2
   stackSites=0 stackLocals=0
   local +0:9 floatWant: i32 (const)
   callee +0:21 isFloat -> @isFloat
-  callee +0:38 isArithmeticOperator -> @isArithmeticOperator
+  callee +0:38 literalArithmetic -> @literalArithmetic
   local +1:7 left: i32 (let)
   local +2:7 right: i32 (let)
   callee +3:7 literalOperand -> @literalOperand
   callee +3:36 literalOperand -> @literalOperand
   callee +4:13 checkExpression -> @checkExpression
-  callee +4:52 threadedWant -> @threadedWant
-  callee +9:12 checkExpression -> @checkExpression
-  callee +13:7 isFloat -> @isFloat
-  callee +13:25 peekable -> @peekable
-  callee +13:47 literalHint -> @literalHint
-  callee +16:12 checkExpression -> @checkExpression
-  callee +16:50 threadedWant -> @threadedWant
-  callee +20:13 checkExpression -> @checkExpression
-  callee +24:44 literalHint -> @literalHint
-  callee +36:10 isNumeric -> @isNumeric
-  local +37:13 hint: string (const)
-  callee +41:14 CheckContext.errorType -> @CheckContext.errorType
-  callee +43:94 TypeTable.typeName -> @TypeTable.typeName
-  callee +43:126 TypeTable.typeName -> @TypeTable.typeName
-  callee +49:12 checkEquality -> @checkEquality
-  callee +52:28 TypeTable.isVector -> @TypeTable.isVector
-  callee +52:56 TypeTable.isMask -> @TypeTable.isMask
-  callee +53:14 CheckContext.errorType -> @CheckContext.errorType
-  callee +53:34 simdCompareMessage -> @simdCompareMessage
-  callee +53:57 TypeTable.typeName -> @TypeTable.typeName
-  callee +55:28 isNumeric -> @isNumeric
-  callee +56:14 CheckContext.errorType -> @CheckContext.errorType
-  callee +58:66 TypeTable.typeName -> @TypeTable.typeName
-  callee +58:98 TypeTable.typeName -> @TypeTable.typeName
-  callee +63:7 isShift -> @isShift
-  callee +65:14 CheckContext.errorType -> @CheckContext.errorType
-  callee +65:83 booleanAlternative -> @booleanAlternative
-  callee +67:10 isInteger -> @isInteger
-  callee +68:14 CheckContext.errorType -> @CheckContext.errorType
-  callee +70:83 TypeTable.typeName -> @TypeTable.typeName
-  callee +70:115 TypeTable.typeName -> @TypeTable.typeName
-  callee +70:143 f64Hint -> @f64Hint
-  callee +76:10 isNumeric -> @isNumeric
-  callee +77:14 CheckContext.errorType -> @CheckContext.errorType
-  callee +79:83 TypeTable.typeName -> @TypeTable.typeName
-  callee +79:115 TypeTable.typeName -> @TypeTable.typeName
-  callee +84:10 CheckContext.errorType -> @CheckContext.errorType
+  callee +10:12 checkExpression -> @checkExpression
+  callee +14:7 isFloat -> @isFloat
+  callee +14:25 peekable -> @peekable
+  callee +14:47 literalHint -> @literalHint
+  callee +17:12 checkExpression -> @checkExpression
+  callee +21:13 checkExpression -> @checkExpression
+  callee +25:44 literalHint -> @literalHint
+  callee +37:10 isNumeric -> @isNumeric
+  local +38:13 hint: string (const)
+  callee +42:14 CheckContext.errorType -> @CheckContext.errorType
+  callee +44:94 TypeTable.typeName -> @TypeTable.typeName
+  callee +44:126 TypeTable.typeName -> @TypeTable.typeName
+  callee +50:12 checkEquality -> @checkEquality
+  callee +53:28 TypeTable.isVector -> @TypeTable.isVector
+  callee +53:56 TypeTable.isMask -> @TypeTable.isMask
+  callee +54:14 CheckContext.errorType -> @CheckContext.errorType
+  callee +54:34 simdCompareMessage -> @simdCompareMessage
+  callee +54:57 TypeTable.typeName -> @TypeTable.typeName
+  callee +56:28 isNumeric -> @isNumeric
+  callee +57:14 CheckContext.errorType -> @CheckContext.errorType
+  callee +59:66 TypeTable.typeName -> @TypeTable.typeName
+  callee +59:98 TypeTable.typeName -> @TypeTable.typeName
+  callee +64:7 isShift -> @isShift
+  callee +66:14 CheckContext.errorType -> @CheckContext.errorType
+  callee +66:83 booleanAlternative -> @booleanAlternative
+  callee +68:10 isInteger -> @isInteger
+  callee +69:14 CheckContext.errorType -> @CheckContext.errorType
+  callee +71:83 TypeTable.typeName -> @TypeTable.typeName
+  callee +71:115 TypeTable.typeName -> @TypeTable.typeName
+  callee +71:143 f64Hint -> @f64Hint
+  callee +77:10 isNumeric -> @isNumeric
+  callee +78:14 CheckContext.errorType -> @CheckContext.errorType
+  callee +80:83 TypeTable.typeName -> @TypeTable.typeName
+  callee +80:115 TypeTable.typeName -> @TypeTable.typeName
+  callee +85:10 CheckContext.errorType -> @CheckContext.errorType
 function booleanAlternative(op: string): string -> @booleanAlternative
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq

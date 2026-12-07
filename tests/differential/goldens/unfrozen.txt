@@ -310,6 +310,7 @@ cases/export_loader_names_no_storage added after R6: no rewriter to freeze it wi
 cases/export_memory_native added after R6: no rewriter to freeze it with
 cases/f32_to_bits added after R6: no rewriter to freeze it with
 cases/f64_literal_float_sibling added after R6: no rewriter to freeze it with
+cases/f64_literal_int_sibling added after R6: no rewriter to freeze it with
 cases/f64_shortest_digits stale since R6: tests/cases/f64_shortest_digits.ts changed since the rewrite was frozen (24e59407d3b91ebb -> d37080d88f89dc4f)
 cases/failure_context_fields added after R6: no rewriter to freeze it with
 cases/failure_core_from_class added after R6: no rewriter to freeze it with

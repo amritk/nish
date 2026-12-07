@@ -402,10 +402,14 @@ user function or to
 `this.rng.f64()`). An operand of any other shape gives the literal its type
 only when that type is `f64` or `f32`: in i32 mode `6.283185307179586 *
 this.rng.f64()` and `500 + 9000 * u` with `u: f64` are float arithmetic
-(`tests/cases/f64_literal_float_sibling`). Where neither operand gives a type,
-a context that wants `f64` or `f32` reaches through `+`, `-`, `*`, `/` and `%`
-to their literal and arithmetic operands, so `const f: f64 = 0.1 + 0.2` and
-`const g: f32 = 0.5 * 2` are float arithmetic in i32 mode. An integer context
+(`tests/cases/f64_literal_float_sibling`). A context that wants `f64` or
+`f32` reaches through `+`, `-`, `*`, `/` and `%` only into arithmetic on
+literals alone, where no operand gives a type: `const f: f64 = 0.1 + 0.2` and
+`const g: f32 = 0.5 * 2` are float arithmetic in i32 mode. An operand that
+checks to an integer type gives its literal sibling that type instead, so
+`toF64(100 + i * 10)` with `i: i32` is `i32` arithmetic converted once
+(`tests/cases/f64_literal_int_sibling`), and `const h: f64 = (1 + 2) * u`
+with `u: f64` is an `i32` sum meeting an f64. An integer context
 never reaches an operator's operands: `const b: u8 = 1 + 2` is refused, a sum
 of two `i32` literals rather than a literal in a `u8` context
 (`tests/cases/reject_bin_operand_context`), and so is `0xc0 | (cp >> 6)` in

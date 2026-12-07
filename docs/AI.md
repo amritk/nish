@@ -463,8 +463,9 @@ immediate context demands another numeric type**, and the contexts that do are
 a closed list: an annotated initializer, a `return`, an argument to a user
 *function* or to a constructor, the other operand of a binary operator whose
 type is already known (a method call included) or is `f64` / `f32` whatever
-its shape, an operand of `+ - * / %` inside a context that wants `f64` /
-`f32` (`const f: f64 = 0.1 + 0.2`), `Math.min` / `Math.max`, the f64-only `Math.*` and
+its shape, an operand of `+ - * / %` on literals alone inside a context that
+wants `f64` / `f32` (`const f: f64 = 0.1 + 0.2`; `toF64(100 + i * 10)` stays
+`i32` arithmetic), `Math.min` / `Math.max`, the f64-only `Math.*` and
 `toF64` / `toF32`, `process.exit`, `Number`, an element of an array literal
 that itself has a `T[]` context, a class field's literal initializer, a field
 or element assignment target, a ternary arm taking the conditional's own

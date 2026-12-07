@@ -1749,27 +1749,25 @@ const isArithmeticOperator = (op: string): boolean =>
   op === "+" || op === "-" || op === "*" || op === "/" || op === "%"
 
 /**
- * The float `want` an operand of an arithmetic operator is checked against:
- * a literal or an arithmetic sub-expression takes the binding's float type,
- * and anything else is checked on its own, as it was before.
+ * Whether this node is arithmetic on number literals alone (`0.1 + 0.2`,
+ * `-(1 + 2) / 4`): no operand gives it a type, so a float binding's is the
+ * only one it can take.
  */
-const threadedWant = (node: Node, floatWant: i32): i32 => {
-  if (floatWant < 0) {
-    return -1
+const literalArithmetic = (node: Node): boolean => {
+  if (node.kind === NodeKind.Paren) {
+    return literalArithmetic(node.children[0])
   }
-  const inner = unwrapNegation(node)
-  return inner.kind === NodeKind.Number ||
-    (inner.kind === NodeKind.Binary && isArithmeticOperator(inner.text))
-    ? floatWant
-    : -1
-}
-
-/** `node` with its parentheses and unary minuses taken off. */
-const unwrapNegation = (node: Node): Node => {
-  if (node.kind === NodeKind.Paren || (node.kind === NodeKind.Unary && node.text === "-")) {
-    return unwrapNegation(node.children[0])
+  if (node.kind === NodeKind.Unary) {
+    return node.text === "-" && literalArithmetic(node.children[0])
   }
-  return node
+  if (node.kind === NodeKind.Binary) {
+    return (
+      isArithmeticOperator(node.text) &&
+      literalArithmetic(node.children[0]) &&
+      literalArithmetic(node.children[1])
+    )
+  }
+  return node.kind === NodeKind.Number
 }
 
 /** `a op b` for every operator that reads both sides and writes neither. */
@@ -1786,28 +1784,30 @@ const checkOperator = (
   // `kind === 3` work when `kind` is an `i64`. An integer context around the
   // operator does not reach an operand: threading an integer `want` in made
   // stage1 compile `const b: u8 = 1 + 2`, a sum of two `i32` literals no
-  // annotation reaches (`reject_bin_operand_context`). A float one does, for
-  // an arithmetic operator only, and only into a literal or an arithmetic
-  // sub-expression: `const f: f64 = 0.1 + 0.2` is float arithmetic
-  // (`docs/LANGUAGE.md`, "Numeric literals"). The sibling still propagates:
-  // whichever side is checked first is what the other is checked against.
-  const floatWant = isFloat(want) && isArithmeticOperator(op) ? want : -1
+  // annotation reaches (`reject_bin_operand_context`). A float one does, but
+  // only into arithmetic on literals alone, where no operand gives a type:
+  // `const f: f64 = 0.1 + 0.2` is float arithmetic (`docs/LANGUAGE.md`,
+  // "Numeric literals"), and `toF64(100 + i * 10)` stays `i32` arithmetic.
+  // The sibling still propagates: whichever side is checked first is what
+  // the other is checked against.
+  const floatWant = isFloat(want) && literalArithmetic(expr) ? want : -1
   let left = T_ERROR
   let right = T_ERROR
   if (literalOperand(leftNode) && !literalOperand(rightNode)) {
-    right = checkExpression(ctx, rightNode, scope, threadedWant(rightNode, floatWant))
+    right = checkExpression(ctx, rightNode, scope, floatWant)
     // A float sibling gives the literal its type whatever its shape
-    // (`6.28 * this.rng.f64()`, `500 + 9000 * u`). Otherwise the sibling must
-    // be a shape whose type is known before it is checked (`peekable`); any
-    // other gives this literal nothing but a float binding's type.
+    // (`6.28 * this.rng.f64()`, `500 + 9000 * u`, `1 + (2 * 3)` in a float
+    // binding). Otherwise the sibling must be a shape whose type is known
+    // before it is checked (`peekable`); any other leaves this literal at the
+    // mode's default.
     left = checkExpression(
       ctx,
       leftNode,
       scope,
-      isFloat(right) || peekable(rightNode) ? literalHint(right, right) : floatWant
+      isFloat(right) || peekable(rightNode) ? literalHint(right, right) : -1
     )
   } else {
-    left = checkExpression(ctx, leftNode, scope, threadedWant(leftNode, floatWant))
+    left = checkExpression(ctx, leftNode, scope, floatWant)
     // The left type is what the right side is checked against, literal or not:
     // it is the sibling for a literal and the contextual type `x === null`
     // needs for the `null`.

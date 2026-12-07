@@ -1,6 +1,6 @@
 // In i32 mode a literal takes a float operand's type whatever that operand's
 // shape (a method call, a nested operator), and a float binding reaches
-// through `+ - * / %` to literals no operand types, and a method call's
+// through `+ - * / %` into arithmetic on literals alone, and a method call's
 // return type is known to a literal of any type. Without the rule each
 // line below is `Non-integer literal` or an i32 meeting an f64.
 class Rng {
