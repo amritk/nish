@@ -88,6 +88,7 @@ provide("writeBytes", shim.writeBytes);
 provide("panic", shim.panic);
 provide("readFileSync", shim.readFileSync);
 provide("readFileBytesSync", shim.readFileBytesSync);
+provide("readBytesSync", shim.readBytesSync);
 // WP44: a regular file read a window at a time; the errors are Linux's
 // negated errno on every platform, as `runtime-os.c` answers them.
 provide("fileOpen", shim.fileOpen);
@@ -101,6 +102,7 @@ provide("renameSync", shim.renameSync);
 provide("unlinkSync", shim.unlinkSync);
 provide("writeFileSyncMode", shim.writeFileSyncMode);
 provide("createFileExclusiveSync", shim.createFileExclusiveSync);
+provide("createFileSync", shim.createFileSync);
 provide("mkdirSyncMode", shim.mkdirSyncMode);
 provide("mkdirSync", shim.mkdirSync);
 provide("isDirectorySync", shim.isDirectorySync);

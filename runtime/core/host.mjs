@@ -139,6 +139,12 @@ export function readFileBytesSync(path) {
   return host.call("readFileBytesSync", [path]);
 }
 
+/** `readBytesSync(path)`: `Ok(bytes)`, never decoded, or `Err(errno)`, as `readFileSync`. */
+export function readBytesSync(path) {
+  const r = host.call("readBytesSync", [path]);
+  return typeof r === "number" ? Err(-r) : Ok(r);
+}
+
 export function fileOpen(path) {
   return host.call("fileOpen", [path]);
 }
@@ -163,14 +169,30 @@ export function fileClose(fd) {
   return host.call("fileClose", [fd]);
 }
 
-/** The `Result<void, i32>` a writer's 0 or negative errno stands for. */
+/** The `Result<void, i32>` a writer's 0 (or byte count) or negative errno stands for. */
 function statusResult(status) {
   return status < 0 ? Err(-status) : Ok();
 }
 
-/** `writeFileSync(path, data)`: `Ok`, or `Err(errno)`, as the native builtin answers. */
-export function writeFileSync(path, data) {
+/**
+ * `writeFileSync(path, data)`, `(path, bytes)` or `(path, data, mode)`: `Ok`,
+ * or `Err(errno)`, as the native builtin answers. The bytes and mode forms are
+ * `writeFileBytesSync`'s and `writeFileSyncMode`'s bodies, whose byte count
+ * is `Ok`.
+ */
+export function writeFileSync(path, data, mode) {
+  if (mode !== undefined) {
+    return statusResult(host.call("writeFileSyncMode", [path, data, mode]));
+  }
+  if (typeof data !== "string") {
+    return statusResult(host.call("writeFileBytesSync", [path, data]));
+  }
   return statusResult(host.call("writeFileSync", [path, data]));
+}
+
+/** `createFileSync(path, data, mode)`: `Ok`, or `Err(errno)`, `Err(17)` when the path exists. */
+export function createFileSync(path, data, mode) {
+  return statusResult(host.call("createFileExclusiveSync", [path, data, mode]));
 }
 
 /** `appendFileSync(path, data)`: `Ok`, or `Err(errno)`, as `writeFileSync`. */

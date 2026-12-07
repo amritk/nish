@@ -43,12 +43,20 @@ export declare function argv(): string[];
 /** `readFileSync(path)`: `Ok(text)`, or `Err(errno)`. */
 export declare function readFileSync(path: string): Result<string, i32>;
 export declare function readFileBytesSync(path: string): u8[] | null;
+/** `readBytesSync(path)`: `Ok(bytes)`, or `Err(errno)`. */
+export declare function readBytesSync(path: string): Result<u8[], i32>;
 export declare function fileOpen(path: string): i32;
 export declare function fileReadAt(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): i32;
 export declare function fileSize(fd: i32): i64;
 export declare function fileClose(fd: i32): i32;
 /** `writeFileSync(path, data)`: `Ok`, or `Err(errno)`. */
 export declare function writeFileSync(path: string, data: string): Result<void, i32>;
+/** `writeFileSync(path, bytes)`: the bytes as they are, `Ok`, or `Err(errno)`. */
+export declare function writeFileSync(path: string, bytes: readonly u8[]): Result<void, i32>;
+/** `writeFileSync(path, data, mode)`: the mode set before the first byte, `Ok`, or `Err(errno)`. */
+export declare function writeFileSync(path: string, data: string, mode: i32): Result<void, i32>;
+/** `createFileSync(path, data, mode)`: `Ok`, or `Err(errno)`, `Err(17)` when the path exists. */
+export declare function createFileSync(path: string, data: string, mode: i32): Result<void, i32>;
 /** `appendFileSync(path, data)`: `Ok`, or `Err(errno)`. */
 export declare function appendFileSync(path: string, data: string): Result<void, i32>;
 export declare function writeFileBytesSync(path: string, bytes: readonly u8[]): i32;

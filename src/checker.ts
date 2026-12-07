@@ -3904,7 +3904,8 @@ const isLocalRef = (ctx: CheckContext, expr: Node, local: Local): boolean => {
 // warning nobody can act on is worse than no warning.
 
 /** The builtins that hand back freshly allocated memory by plain identifier. */
-const perfIsReadBuiltin = (name: string): boolean => name === "readFileSync" || name === "readFileBytesSync"
+const perfIsReadBuiltin = (name: string): boolean =>
+  name === "readFileSync" || name === "readFileBytesSync" || name === "readBytesSync"
 
 /**
  * `expr` allocates from the arena in a way the checker can see for itself: a

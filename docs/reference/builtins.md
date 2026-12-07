@@ -66,6 +66,12 @@ How the connection of a `tcpConnect` went, asked once `fd` is writable.
 
 </scalar-card>
 
+<scalar-card title="create​File​Sync" icon="phosphor/regular/function" href="#createfilesync">
+
+`data` in a new file of exactly `mode` (set as the mode form of `writeFileSync` sets it), created only if nothing is at `path` (`O_CREAT | O_EXCL`): `Err(17)` (EEXIST) when any name is, a dangling symbolic link included, which is never followed, and the file there keeps its bytes.
+
+</scalar-card>
+
 <scalar-card title="ct​Eq" icon="phosphor/regular/function" href="#cteq">
 
 All-ones of the operands' type when `a === b`, zero otherwise, without a branch; the answer is only ever one of the two, and is the mask `ctSelect` takes, so `ctSelect(ctEq(a, b), x, y)` never shows the optimiser a boolean.
@@ -333,6 +339,12 @@ Wait as `pollWait` does, up to `timeoutMs` for the first event, and then up to `
 <scalar-card title="poll​Wait​Batch​Us" icon="phosphor/regular/function" href="#pollwaitbatchus">
 
 `pollWaitBatch` with the batch's window in microseconds, for a server whose requests take microseconds and whose batch bound must not cost a millisecond of latency.
+
+</scalar-card>
+
+<scalar-card title="read​Bytes​Sync" icon="phosphor/regular/function" href="#readbytessync">
+
+The file's bytes as they are on disk: nothing assumes UTF-8, so a zero byte, a byte of 0x80 or above and an invalid sequence all come back unchanged, and `length` is the file's size.
 
 </scalar-card>
 
@@ -1170,6 +1182,52 @@ the file's mode, 0..0o777.
 
 the byte count, or a negative errno as for `writeFileSyncMode`, `-17`
   when something is already at `path`.
+
+</scalar-field>
+
+### createFileSync
+
+`data` in a new file of exactly `mode` (set as the mode form of
+`writeFileSync` sets it), created only if nothing is at `path` (`O_CREAT |
+O_EXCL`): `Err(17)` (EEXIST) when any name is, a dangling symbolic link
+included, which is never followed, and the file there keeps its bytes. Of
+several processes racing for one path exactly one gets `Ok`, so it takes a
+lock: create it, and `unlinkSync` it to release. A write that fails after the
+create removes the file, so a failed create never leaves a half-written lock
+behind. Never an exit and never a panic; a result the program drops is
+refused. A `wasm32` build refuses it, and a WASI build answers `Err` of
+ENOSYS. Capability: fs.write.
+
+```ts
+const createFileSync: (
+  path: string,
+  data: string,
+  mode: i32,
+) => Result<void, i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+the file to create.
+
+</scalar-field>
+
+<scalar-field name="data" type="string" required>
+
+its contents.
+
+</scalar-field>
+
+<scalar-field name="mode" type="i32" required>
+
+the file's mode, 0..0o777.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
+
+`Ok()`, or `Err` of a positive errno: `17` (EEXIST) when something
+  is already at `path`, else as for the mode form of `writeFileSync`.
 
 </scalar-field>
 
@@ -2734,6 +2792,37 @@ the most microseconds the batch waits after the first event.
 
 how many pairs, at most `ready.length / 2` and at most 64, 0 on a timeout, or a
   negative errno.
+
+</scalar-field>
+
+### readBytesSync
+
+The file's bytes as they are on disk: nothing assumes UTF-8, so a zero byte,
+a byte of 0x80 or above and an invalid sequence all come back unchanged, and
+`length` is the file's size. A path it cannot read answers the errno
+`readFileSync` answers: `Err(2)` (ENOENT) for a missing path, `Err(13)`
+(EACCES), `Err(21)` (EISDIR) for a directory, `Err(27)` (EFBIG) past 2^31 - 1
+bytes. The array is an ordinary `u8[]` with `length === capacity`, which the
+program owns and may return or keep. Never an exit and never a panic; a
+result the program drops is refused. A `wasm32` build has no file I/O and so
+no `readBytesSync`; a WASI build answers WASI's numbering of the errno
+(`Err(44)` for a missing path), as `readFileSync` does there. Under Node and
+`--emit-ts` the answer is a Nish `Result` of `Array.from(fs.readFileSync(path))`.
+Capability: fs.read.
+
+```ts
+const readBytesSync: (path: string) => Result<u8[], i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+the file to read.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;u8[], i32&gt;">
+
+`Ok` of its bytes, or `Err` of a positive errno.
 
 </scalar-field>
 
@@ -5009,6 +5098,90 @@ its new contents.
 <scalar-field name="returns" type="Result&lt;void, i32&gt;">
 
 `Ok()`, or `Err` of a positive errno.
+
+</scalar-field>
+
+The file's contents replaced by `bytes`, created at 0644 when missing, every
+byte written as it is, 0x00 and 0x80 to 0xff included: `readBytesSync`'s
+other half. A symbolic link as the last component is refused with `Err(40)`
+(ELOOP), and a path that cannot be written answers its errno as the string
+form does: `Err(2)` (ENOENT) for a missing directory, `Err(13)` (EACCES),
+`Err(21)` (EISDIR), `Err(22)` (EINVAL) for a NUL in `path`. Never an exit and
+never a panic; a result the program drops is refused. A `wasm32` build
+refuses it. Capability: fs.write.
+
+```ts
+const writeFileSync: (
+  path: string,
+  bytes: readonly u8[],
+) => Result<void, i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+the file to write.
+
+</scalar-field>
+
+<scalar-field name="bytes" type="readonly u8[]" required>
+
+its new contents.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
+
+`Ok()`, or `Err` of a positive errno.
+
+</scalar-field>
+
+The file's contents replaced by `data`, the file exactly `mode` (`0o600` for
+a secret) before a byte of `data` is in it, whatever the umask or a file
+already there had: the open passes `mode` and an `fchmod(2)` sets it before
+the first write, so a file that was 0644 is narrowed before it holds the new
+contents. A descriptor opened before, while the file was wider, is not
+revoked. A symbolic link at the path is refused with `Err(40)` (ELOOP), its
+target untouched. The file is truncated and written in place, so a crash or a
+failed write leaves it empty or partial, and a file this process may write
+but does not own is emptied before the mode change answers `Err(1)` (EPERM);
+for a file that must be the old one or the new one, write a temporary name
+beside the target and move it over with `renameSync`. Never an exit and never
+a panic; a result the program drops is refused. A `wasm32` build refuses it,
+and a WASI build answers `Err` of ENOSYS, as WASI has no file modes to set.
+Capability: fs.write.
+
+```ts
+const writeFileSync: (
+  path: string,
+  data: string,
+  mode: i32,
+) => Result<void, i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+the file to write.
+
+</scalar-field>
+
+<scalar-field name="data" type="string" required>
+
+its new contents.
+
+</scalar-field>
+
+<scalar-field name="mode" type="i32" required>
+
+the file's mode, 0..0o777.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
+
+`Ok()`, or `Err` of a positive errno: `22` (EINVAL) for a mode
+  outside 0..0o777, the setuid, setgid and sticky bits included (they are
+  refused, not applied), or a NUL in `path`; `2` (ENOENT) for a missing
+  directory; `13` (EACCES); `40` (ELOOP) for the refused link.
 
 </scalar-field>
 

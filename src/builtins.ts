@@ -195,6 +195,8 @@ export const isBuiltinFunction = (name: string): boolean => {
     name === "readFileBytesSync" ||
     name === "writeFileSync" ||
     name === "appendFileSync" ||
+    name === "readBytesSync" ||
+    name === "createFileSync" ||
     name === "write" ||
     name === "writeError" ||
     name === "panic" ||
@@ -1146,7 +1148,28 @@ export const checkBuiltinFunctionNamed = (
     }
     return ctx.table.nullableOf(ctx.table.arrayOf(T_U8))
   }
-  if (name === "writeFileSync" || name === "appendFileSync") {
+  // The `Result` form of `readFileBytesSync`: the bytes as they are on disk,
+  // or the errno the open or read failed with.
+  if (name === "readBytesSync") {
+    if (checkBuiltinArity(ctx, call, name, args, 1)) {
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
+    }
+    return ctx.table.resultOf(ctx.table.arrayOf(T_U8), T_I32, R_UNKNOWN)
+  }
+  if (name === "writeFileSync") {
+    return checkWriteFileSync(ctx, call, scope, args)
+  }
+  // The `Result` form of `createFileExclusiveSync`: `Err(17)` when the path
+  // exists, and the mode set before the first byte as `writeFileSync`'s.
+  if (name === "createFileSync") {
+    if (checkBuiltinArity(ctx, call, name, args, 3) && !refuseOnFreestandingWasm(ctx, call, name)) {
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
+      checkArgumentType(ctx, args.children[1], scope, name, T_STRING)
+      checkArgumentType(ctx, args.children[2], scope, name, T_I32)
+    }
+    return ctx.table.resultOf(T_VOID, T_I32, R_UNKNOWN)
+  }
+  if (name === "appendFileSync") {
     if (checkBuiltinArity(ctx, call, name, args, 2)) {
       checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
       checkArgumentType(ctx, args.children[1], scope, name, T_STRING)
@@ -1552,6 +1575,50 @@ const checkNet = (ctx: CheckContext, call: Node, scope: Scope, name: string): i3
     }
   }
   return T_I32
+}
+
+/**
+ * `writeFileSync`'s three forms, each answering `Result<void, i32>`:
+ * `(path, text)`, `(path, bytes)` with a `u8[]` written as it is, and
+ * `(path, text, mode)` with the mode set before the first byte. The bytes and
+ * mode forms are `writeFileBytesSync`'s and `writeFileSyncMode`'s, so a
+ * freestanding wasm32 build refuses them as it refuses those; an array
+ * literal is checked as the buffer it can only be.
+ */
+const checkWriteFileSync = (ctx: CheckContext, call: Node, scope: Scope, args: Node): i32 => {
+  const name = "writeFileSync"
+  const answer = ctx.table.resultOf(T_VOID, T_I32, R_UNKNOWN)
+  if (args.children.length === 3) {
+    if (!refuseOnFreestandingWasm(ctx, call, name)) {
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
+      checkArgumentType(ctx, args.children[1], scope, name, T_STRING)
+      checkArgumentType(ctx, args.children[2], scope, name, T_I32)
+    }
+    return answer
+  }
+  if (args.children.length !== 2) {
+    ctx.error(call, `\`${name}\` expects exactly 2 arguments, or 3 with a mode, got ${args.children.length}`)
+    return answer
+  }
+  const data = args.children[1]
+  if (data.kind === NodeKind.Array) {
+    if (!refuseOnFreestandingWasm(ctx, call, name)) {
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
+      checkBuffer(ctx, data, scope, name, T_U8, false)
+    }
+    return answer
+  }
+  checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
+  const got = checkExpression(ctx, data, scope, T_STRING)
+  if (got === T_ERROR || got === T_STRING) {
+    return answer
+  }
+  if (ctx.table.isArray(got) && ctx.table.refOf(got) === T_U8) {
+    refuseOnFreestandingWasm(ctx, call, name)
+    return answer
+  }
+  ctx.error(data, `\`${name}\` expects an argument of type string, got ${ctx.table.typeName(got)}`)
+  return answer
 }
 
 /**

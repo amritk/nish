@@ -14284,6 +14284,9 @@ const STD_KEPT_SWEEP = "turn the std panics that are input or environment errors
 /** The release-note words of the change that removes `readFileSyncOrNull`. */
 const READFILE_OR_NULL_GONE = "remove readFileSyncOrNull"
 
+/** The release-note words of the change that adds `readBytesSync`, `createFileSync` and the byte and mode forms of `writeFileSync`. */
+const FILE_RESULT_FORMS = "add Result-shaped byte, mode and exclusive-create file builtins"
+
 /** The release-note words of the escape fix that change carries: a payload read out of a Result keeps the call's memory. */
 const PAYLOAD_KEEPS_ARENA = "a Result whose payload is read keeps its arena"
 
@@ -29212,6 +29215,18 @@ const DECLARED = [
     file: "exit",
     changelog: READFILE_OR_NULL_GONE,
     why: "a negative new in this change: it calls readFileSyncOrNull, which the seed still declares and compiles and the candidate refuses as an unknown function",
+  },
+  {
+    program: "tests/cases/file_result_forms.ts",
+    file: "exit",
+    changelog: FILE_RESULT_FORMS,
+    why: "a program new in this change: it calls readBytesSync, createFileSync or the byte and mode forms of writeFileSync, which the seed does not declare and refuses as an unknown function",
+  },
+  {
+    program: "docs/cookbook/builtin-file-results.ts",
+    file: "exit",
+    changelog: FILE_RESULT_FORMS,
+    why: "a program new in this change: it calls readBytesSync, createFileSync or the byte and mode forms of writeFileSync, which the seed does not declare and refuses as an unknown function",
   },
   {
     program: "tests/cases/mem_read_value_scope.ts",

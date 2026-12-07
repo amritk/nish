@@ -55,6 +55,15 @@ function readFileBytesSync(path) {
   }
 }
 
+/** `readBytesSync(path)`: the bytes as a plain array of numbers, or `fileErrno`'s answer. */
+function readBytesSync(path) {
+  try {
+    return Array.from(fs.readFileSync(path));
+  } catch (e) {
+    return fileErrno(path, e);
+  }
+}
+
 /**
  * The flags `runtime-os.c` opens a file it writes with, `O_NOFOLLOW` included
  * (docs/security/runtime.md, RT-4): a symbolic link as the last component of
@@ -580,6 +589,7 @@ function terminalSize() {
 const CALLS = {
   readFileSync,
   readFileBytesSync,
+  readBytesSync,
   fileOpen,
   fileReadAt,
   fileSize,

@@ -1253,12 +1253,30 @@ declare function readFileSync(path: string): Result<string, i32>;
  * I/O and so no `readFileBytesSync`. Under Node the answer is
  * `Array.from(fs.readFileSync(path))` or `null`. Capability: fs.read.
  *
- * @deprecated Use `readFileSync`, which answers a `Result`; a native string
- *   holds the file's bytes unchanged.
+ * @deprecated Use `readBytesSync`, which answers the same bytes as a `Result`
+ *   with the errno this drops.
  * @param path the file to read.
  * @returns its bytes, or `null`.
  */
 declare function readFileBytesSync(path: string): u8[] | null;
+/**
+ * The file's bytes as they are on disk: nothing assumes UTF-8, so a zero byte,
+ * a byte of 0x80 or above and an invalid sequence all come back unchanged, and
+ * `length` is the file's size. A path it cannot read answers the errno
+ * `readFileSync` answers: `Err(2)` (ENOENT) for a missing path, `Err(13)`
+ * (EACCES), `Err(21)` (EISDIR) for a directory, `Err(27)` (EFBIG) past 2^31 - 1
+ * bytes. The array is an ordinary `u8[]` with `length === capacity`, which the
+ * program owns and may return or keep. Never an exit and never a panic; a
+ * result the program drops is refused. A `wasm32` build has no file I/O and so
+ * no `readBytesSync`; a WASI build answers WASI's numbering of the errno
+ * (`Err(44)` for a missing path), as `readFileSync` does there. Under Node and
+ * `--emit-ts` the answer is a Nish `Result` of `Array.from(fs.readFileSync(path))`.
+ * Capability: fs.read.
+ *
+ * @param path the file to read.
+ * @returns `Ok` of its bytes, or `Err` of a positive errno.
+ */
+declare function readBytesSync(path: string): Result<u8[], i32>;
 /**
  * Open a regular file to read a window at a time (WP44): read-only,
  * close-on-exec and non-blocking, so a FIFO or a device never waits. A
@@ -1326,6 +1344,46 @@ declare function fileClose(fd: i32): i32;
  */
 declare function writeFileSync(path: string, data: string): Result<void, i32>;
 /**
+ * The file's contents replaced by `bytes`, created at 0644 when missing, every
+ * byte written as it is, 0x00 and 0x80 to 0xff included: `readBytesSync`'s
+ * other half. A symbolic link as the last component is refused with `Err(40)`
+ * (ELOOP), and a path that cannot be written answers its errno as the string
+ * form does: `Err(2)` (ENOENT) for a missing directory, `Err(13)` (EACCES),
+ * `Err(21)` (EISDIR), `Err(22)` (EINVAL) for a NUL in `path`. Never an exit and
+ * never a panic; a result the program drops is refused. A `wasm32` build
+ * refuses it. Capability: fs.write.
+ *
+ * @param path the file to write.
+ * @param bytes its new contents.
+ * @returns `Ok()`, or `Err` of a positive errno.
+ */
+declare function writeFileSync(path: string, bytes: readonly u8[]): Result<void, i32>;
+/**
+ * The file's contents replaced by `data`, the file exactly `mode` (`0o600` for
+ * a secret) before a byte of `data` is in it, whatever the umask or a file
+ * already there had: the open passes `mode` and an `fchmod(2)` sets it before
+ * the first write, so a file that was 0644 is narrowed before it holds the new
+ * contents. A descriptor opened before, while the file was wider, is not
+ * revoked. A symbolic link at the path is refused with `Err(40)` (ELOOP), its
+ * target untouched. The file is truncated and written in place, so a crash or a
+ * failed write leaves it empty or partial, and a file this process may write
+ * but does not own is emptied before the mode change answers `Err(1)` (EPERM);
+ * for a file that must be the old one or the new one, write a temporary name
+ * beside the target and move it over with `renameSync`. Never an exit and never
+ * a panic; a result the program drops is refused. A `wasm32` build refuses it,
+ * and a WASI build answers `Err` of ENOSYS, as WASI has no file modes to set.
+ * Capability: fs.write.
+ *
+ * @param path the file to write.
+ * @param data its new contents.
+ * @param mode the file's mode, 0..0o777.
+ * @returns `Ok()`, or `Err` of a positive errno: `22` (EINVAL) for a mode
+ *   outside 0..0o777, the setuid, setgid and sticky bits included (they are
+ *   refused, not applied), or a NUL in `path`; `2` (ENOENT) for a missing
+ *   directory; `13` (EACCES); `40` (ELOOP) for the refused link.
+ */
+declare function writeFileSync(path: string, data: string, mode: i32): Result<void, i32>;
+/**
  * `data` added at the end of the file, created at 0644 when missing. A
  * symbolic link as the last component is refused, and a failure answers its
  * errno, as for `writeFileSync`. Capability: fs.write.
@@ -1342,8 +1400,7 @@ declare function appendFileSync(path: string, data: string): Result<void, i32>;
  * Never an exit and never a panic. A `wasm32` build refuses it.
  * Capability: fs.write.
  *
- * @deprecated Use `writeFileSync`, which answers a `Result`; a native string
- *   sends its bytes unchanged.
+ * @deprecated Use `writeFileSync(path, bytes)`, which answers a `Result`.
  * @param path the file to write.
  * @param bytes its new contents.
  * @returns the byte count (`bytes.length`), or a negative errno: `-2` ENOENT
@@ -1396,8 +1453,7 @@ declare function unlinkSync(path: string): i32;
  * and never a panic. A `wasm32` build refuses it, and a WASI build answers
  * `-ENOSYS`, as WASI has no file modes to set. Capability: fs.write.
  *
- * @deprecated Use `writeFileSync`, which answers a `Result`. It writes at
- *   0644, so set a narrower mode first some other way.
+ * @deprecated Use `writeFileSync(path, data, mode)`, which answers a `Result`.
  * @param path the file to write.
  * @param data its new contents.
  * @param mode the file's mode, 0..0o777.
@@ -1417,6 +1473,7 @@ declare function writeFileSyncMode(path: string, data: string, mode: i32): i32;
  * behind. Never an exit and never a panic. A `wasm32` build refuses it, and a
  * WASI build answers `-ENOSYS`. Capability: fs.write.
  *
+ * @deprecated Use `createFileSync`, which answers a `Result`.
  * @param path the file to create.
  * @param data its contents.
  * @param mode the file's mode, 0..0o777.
@@ -1424,6 +1481,25 @@ declare function writeFileSyncMode(path: string, data: string, mode: i32): i32;
  *   when something is already at `path`.
  */
 declare function createFileExclusiveSync(path: string, data: string, mode: i32): i32;
+/**
+ * `data` in a new file of exactly `mode` (set as the mode form of
+ * `writeFileSync` sets it), created only if nothing is at `path` (`O_CREAT |
+ * O_EXCL`): `Err(17)` (EEXIST) when any name is, a dangling symbolic link
+ * included, which is never followed, and the file there keeps its bytes. Of
+ * several processes racing for one path exactly one gets `Ok`, so it takes a
+ * lock: create it, and `unlinkSync` it to release. A write that fails after the
+ * create removes the file, so a failed create never leaves a half-written lock
+ * behind. Never an exit and never a panic; a result the program drops is
+ * refused. A `wasm32` build refuses it, and a WASI build answers `Err` of
+ * ENOSYS. Capability: fs.write.
+ *
+ * @param path the file to create.
+ * @param data its contents.
+ * @param mode the file's mode, 0..0o777.
+ * @returns `Ok()`, or `Err` of a positive errno: `17` (EEXIST) when something
+ *   is already at `path`, else as for the mode form of `writeFileSync`.
+ */
+declare function createFileSync(path: string, data: string, mode: i32): Result<void, i32>;
 /**
  * `mkdir(2)` of one level, made with `mode` less the umask (`0o700` is exact
  * under any umask that leaves the owner's bits, as every usual one does; a
@@ -2903,12 +2979,12 @@ declare var crypto: {
  * **Bytes and strings.** A native string is never validated as UTF-8, so
  * `writeFileSync` and `appendFileSync` send its bytes as they are; under the
  * prelude and under `--emit-ts` a string is UTF-16 and a byte above 127 does
- * not survive. `readFileBytesSync` and `writeFileBytesSync` move a `u8[]`
- * unchanged on every host and are the route for bytes that are not text.
+ * not survive. `readBytesSync` and the byte form of `writeFileSync` move a
+ * `u8[]` unchanged on every host and are the route for bytes that are not text.
  *
  * **Atomic replacement.** Write a temporary beside the target, then
  * `renameSync` it over: a reader sees the old file or the new one and never
- * neither. `writeFileSyncMode` writes in place, so a secret that replaces
+ * neither. The mode form of `writeFileSync` writes in place, so a secret that replaces
  * another goes through the same temporary and rename.
  *
  * The rules: https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#file-io
@@ -2931,13 +3007,25 @@ declare module "nish:fs" {
    * file's size and equals its capacity. Under Node the answer is
    * `Array.from(fs.readFileSync(path))` or `null`.
    *
-   * @deprecated Use `readFileSync`, which answers a `Result`; a native string
-   *   holds the file's bytes unchanged.
+   * @deprecated Use `readBytesSync`, which answers the same bytes as a
+   *   `Result` with the errno this drops.
    * @param path The file to read.
    * @returns The bytes, or `null` for exactly the paths `readFileSync`
    *   answers an `Err` for.
    */
   export function readFileBytesSync(path: string): u8[] | null;
+  /**
+   * The file's bytes, as they are on disk: nothing assumes UTF-8, so a zero
+   * byte, a byte of `0x80` or above and an invalid sequence all come back
+   * unchanged. The array is an ordinary `u8[]` whose `length` is the file's
+   * size, which the program owns and may return or keep. A path it cannot
+   * read answers the errno `readFileSync` answers (`Err(2)` for a missing
+   * path). Never an exit; a dropped result is refused.
+   *
+   * @param path The file to read.
+   * @returns `Ok` of the bytes, or `Err` of a positive errno.
+   */
+  export function readBytesSync(path: string): Result<u8[], i32>;
   /**
    * Open a regular file to read a window at a time: read-only, close-on-exec
    * and non-blocking. A directory is `-21`, any other kind that is not a
@@ -2992,6 +3080,34 @@ declare module "nish:fs" {
    */
   export function writeFileSync(path: string, data: string): Result<void, i32>;
   /**
+   * Create or truncate the file at mode `0644` and write the array's bytes as
+   * they are: `readBytesSync`'s other half. A symbolic link as the last
+   * component is refused with `Err(40)`, and any other failure answers its
+   * errno (`Err(2)` for a missing directory). A dropped result is refused.
+   *
+   * @param path The file to write.
+   * @param bytes The bytes to write.
+   * @returns `Ok()`, or `Err` of a positive errno.
+   */
+  export function writeFileSync(path: string, bytes: readonly u8[]): Result<void, i32>;
+  /**
+   * Write `data` to a file that is exactly `mode` before its first byte is
+   * written, whatever the umask or a file already there had: the open passes
+   * `mode` and an `fchmod(2)` sets it. Written in place, as
+   * `writeFileSyncMode` is; a symbolic link as the last component is refused
+   * with `Err(40)`. A WASI build answers `Err` of ENOSYS. A dropped result is
+   * refused.
+   *
+   * @param path The file to write.
+   * @param data The bytes of the string, sent as they are.
+   * @param mode The file's mode, `0..0o777`; the setuid, setgid and sticky
+   *   bits are refused with `Err(22)`, not applied.
+   * @returns `Ok()`, or `Err` of a positive errno: `22` EINVAL, `2` ENOENT,
+   *   `13` EACCES, `40` ELOOP, `1` EPERM, as `writeFileSyncMode` answers them
+   *   negated.
+   */
+  export function writeFileSync(path: string, data: string, mode: i32): Result<void, i32>;
+  /**
    * Create the file or append to it, and write `data`. A symbolic link as the
    * last component of `path` is refused, and a failure answers its errno, as
    * for `writeFileSync`.
@@ -3006,8 +3122,7 @@ declare module "nish:fs" {
    * they are: `readFileBytesSync`'s other half. A symbolic link as the last
    * component is refused, as for `writeFileSync`. It never panics.
    *
-   * @deprecated Use `writeFileSync`, which answers a `Result`; a native string
-   *   sends its bytes unchanged.
+   * @deprecated Use `writeFileSync(path, bytes)`, which answers a `Result`.
    * @param path The file to write.
    * @param bytes The bytes to write.
    * @returns `bytes.length`, or a negative errno: `-2` ENOENT for a missing
@@ -3056,8 +3171,8 @@ declare module "nish:fs" {
    * `renameSync` it over. A symbolic link as the last component is refused
    * with `-40` ELOOP, its target untouched. Never a panic.
    *
-   * @deprecated Use `writeFileSync`, which answers a `Result`. It writes at
-   *   0644, so set a narrower mode first some other way.
+   * @deprecated Use `writeFileSync(path, data, mode)`, which answers a
+   *   `Result`.
    * @param path The file to write.
    * @param data The bytes of the string, sent as they are.
    * @param mode The file's mode, `0..0o777`; the setuid, setgid and sticky
@@ -3076,6 +3191,7 @@ declare module "nish:fs" {
    * file before it answers, so a failed create never leaves a half-written lock
    * behind. Never a panic.
    *
+   * @deprecated Use `createFileSync`, which answers a `Result`.
    * @param path The file to create.
    * @param data The bytes of the string, sent as they are.
    * @param mode The file's mode, `0..0o777`, as for `writeFileSyncMode`.
@@ -3084,6 +3200,23 @@ declare module "nish:fs" {
    *   another negative errno as for `writeFileSyncMode`.
    */
   export function createFileExclusiveSync(path: string, data: string, mode: i32): i32;
+  /**
+   * `O_CREAT|O_EXCL`: create `path` at exactly `mode` and write `data`, or
+   * answer `Err(17)` when any name is already there (a dangling symbolic link
+   * included, which is never followed), the file there keeping its bytes.
+   * Exactly one of any number of processes racing for one path gets `Ok`, so
+   * it takes a lock file; `unlinkSync` releases it. A winner whose write then
+   * fails removes the file before it answers. A WASI build answers `Err` of
+   * ENOSYS. A dropped result is refused.
+   *
+   * @param path The file to create.
+   * @param data The bytes of the string, sent as they are.
+   * @param mode The file's mode, `0..0o777`, as for the mode form of
+   *   `writeFileSync`.
+   * @returns `Ok()`, or `Err` of a positive errno: `17` EEXIST, or another as
+   *   for the mode form of `writeFileSync`.
+   */
+  export function createFileSync(path: string, data: string, mode: i32): Result<void, i32>;
   /**
    * `mkdir(2)` of one level at `mode`. The kernel applies the process umask to
    * `mode`: a `0o700` directory stays `0o700` under any umask that leaves the

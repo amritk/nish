@@ -850,6 +850,15 @@ export class RuntimeTable {
         EFFECT_WRITE
       )
     )
+    // `readBytesSync`: `nish_read_file`'s shape, the fresh header through
+    // the out-pointer, null with an errno.
+    this.add(
+      mayNotReturn(
+        "nish_read_bytes",
+        `declare noundef i32 @nish_read_bytes(${STR_NOCAP}, %struct.nish_array** noundef nonnull nocapture writeonly)`,
+        EFFECT_WRITE
+      )
+    )
     // WP44, runtime/runtime-os.c: a regular file a window at a time. Each is a
     // write, as every file builtin is: the descriptor table and the file are
     // kernel state, so two `fileReadAt`s never fold into one. None is
