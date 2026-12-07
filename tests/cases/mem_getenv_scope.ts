@@ -7,7 +7,7 @@
 //
 // The template literal is what made the missing site visible: it gives the
 // function an allocation that *does* flow locally, so there is a scope to get
-// wrong. `mem_read_or_null_scope` is the same rule for `readFileSyncOrNull`.
+// wrong. `mem_read_scope` is the same rule for `readFileSync`.
 const fromEnv = (name: string): string | null => {
   const label = `read ${name}`;
   console.log(label);
