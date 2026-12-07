@@ -36,6 +36,12 @@ How many CPUs the program may use, with or without `--threads`: the smallest of 
 
 </scalar-card>
 
+<scalar-card title="bits​To​F32" icon="phosphor/regular/function" href="#bitstof32">
+
+The inverse of `f32ToBits`: the `f32` those 32 bits are, never a converted value: `bitsToF32(0x3FC00000)` is `1.5`, and `bitsToF32(1)` is the smallest subnormal.
+
+</scalar-card>
+
 <scalar-card title="bits​To​F64" icon="phosphor/regular/function" href="#bitstof64">
 
 The inverse of `f64ToBits`: `bitsToF64(f64ToBits(x)) === x` for every `x` except `NaN`, which is not `===` to itself.
@@ -1029,6 +1035,31 @@ const availableParallelism: () => i32
 <scalar-field name="returns" type="i32">
 
 at least 1.
+
+</scalar-field>
+
+### bitsToF32
+
+The inverse of `f32ToBits`: the `f32` those 32 bits are, never a converted
+value: `bitsToF32(0x3FC00000)` is `1.5`, and `bitsToF32(1)` is the smallest
+subnormal. Natively the result is the exact pattern, NaN payloads included;
+under Node a NaN pattern gives some NaN, since a JS number cannot carry an
+f32 NaN payload. An argument that is not an `i32` is refused, as
+`` `bitsToF32` expects an argument of type i32, got f64 ``. Capability: none.
+
+```ts
+const bitsToF32: (bits: i32) => f32
+```
+
+<scalar-field name="bits" type="i32" required>
+
+the 32 bits to read as a float.
+
+</scalar-field>
+
+<scalar-field name="returns" type="f32">
+
+the `f32` those bits are.
 
 </scalar-field>
 
@@ -5318,7 +5349,10 @@ interface Math
 | `atan2(y: number, x: number): number` | The angle of the point `(x, y)`, with ECMAScript's special cases (`atan2(0, -0)` is π, `atan2(-0, -0)` is −π). An `f32` argument is refused: "`Math.atan2` requires an f64 argument, got f32 (use --number-mode f64 or toF64(x))". Capability: none. |
 | `ceil(x: number): number` | The smallest integer not below `x`. Runs on the same two paths as `floor`, with the same bits on either. Capability: none. |
 | `clz32(x: number): number` | The leading zero bits of `x`'s 32 bits, JavaScript's answer (an `i32` and a `u32` are the bits ToUint32 gives), so `0` answers `32`. The answer is ranged, so `31 - Math.clz32(word & (0 - word))`, the index of a word's lowest set bit, needs no overflow check. Any other operand type is refused rather than converted: "`Math.clz32` expects an i32 or a u32, got f64 (convert with toI32 or toU32)". Capability: none. |
+| `clz64(x: number): number` | The leading zero bits of `x`'s 64 bits (an `i64` counts its two's-complement bits, so a negative answers `0`), and `0` answers `64`. JavaScript has no `clz64`. The answer is ranged, so `63 - Math.clz64(w)`, the index of a word's highest set bit, needs no overflow check. Any other operand type, an `i32` included, is refused rather than converted: "`Math.clz64` expects an i64 or a u64, got i32 (convert with toI64 or toU64)". Capability: none. |
 | `cos(x: number): number` | The cosine. Capability: none. |
+| `ctz32(x: number): number` | The trailing zero bits of `x`'s 32 bits (an `i32` and a `u32` are the same bits), so `0` answers `32`. JavaScript has no `ctz32`. The answer is ranged, so `31 - Math.ctz32(w)` needs no overflow check. Any other operand type is refused rather than converted: "`Math.ctz32` expects an i32 or a u32, got f64 (convert with toI32 or toU32)". Capability: none. |
+| `ctz64(x: number): number` | The trailing zero bits of `x`'s 64 bits, so `0` answers `64`: the index of a bitset's lowest set bit. JavaScript has no `ctz64`. Any other operand type, an `i32` included, is refused rather than converted: "`Math.ctz64` expects an i64 or a u64, got i32 (convert with toI64 or toU64)". Capability: none. |
 | `exp(x: number): number` | e to the power `x`. Capability: none. |
 | `floor(x: number): number` | The largest integer not above `x`. In an x86-64 module that is not a wasm build, the runtime runs SSE4.1's `roundsd` on a CPU that has it and libm's routine on one that does not, chosen once before `main`; the answers are the same bits on either path, and `NISH_SIMD=scalar` pins libm. Capability: none. |
 | `hypot(...values: number[]): number` | The length of `(x, y)`, with ECMAScript's special cases (`hypot(Infinity, NaN)` is `Infinity`). Exactly two arguments, not JavaScript's any number: a third is refused with "`Math.hypot` expects exactly 2 arguments, got 3". Capability: none. |
@@ -5326,6 +5360,8 @@ interface Math
 | `log(x: number): number` | The natural logarithm. Capability: none. |
 | `max(...values: number[]): number` | The larger of exactly two operands of one numeric type, in that type: a signed integer compares signed, an unsigned one unsigned. On floats, JavaScript's answer: a NaN operand gives NaN and `-0` is below `+0` (`Math.max(-0, 0)` is `0`). A count other than two is refused, as for `min`. A numeric literal operand takes the other operand's type. Capability: none. |
 | `min(...values: number[]): number` | The smaller of exactly two operands of one numeric type, in that type: a signed integer compares signed, an unsigned one unsigned. On floats, JavaScript's answer: a NaN operand gives NaN and `-0` is below `+0` (`Math.min(0, -0)` is `-0`). One operand is refused: "`Math.min` expects exactly 2 arguments, got 1". A numeric literal operand takes the other operand's type. Capability: none. |
+| `popcount32(x: number): number` | The set bits of `x`'s 32 bits (an `i32` and a `u32` are the same bits), so `-1` answers `32`. JavaScript has no `popcount32`. Any other operand type is refused rather than converted: "`Math.popcount32` expects an i32 or a u32, got f64 (convert with toI32 or toU32)". Capability: none. |
+| `popcount64(x: number): number` | The set bits of `x`'s 64 bits (an `i64` counts its two's-complement bits, so `-1` answers `64`). JavaScript has no `popcount64`. Any other operand type, an `i32` included, is refused rather than converted: "`Math.popcount64` expects an i64 or a u64, got i32 (convert with toI64 or toU64)". Capability: none. |
 | `pow(x: number, y: number): number` | `x` to the power `y`, ECMAScript's answer where it and C99 differ: `pow(x, NaN)` and `pow(±1, ±Infinity)` are `NaN` (C gives `1`); `pow(x, ±0)` is `1`, `pow(NaN, 0)` is `1`; every other special case agrees with C. Capability: none. |
 | `random(): number` | xorshift64* in the runtime, seeded from time and pid. Capability: entropy. |
 | `round(x: number): number` | JavaScript's round-half-up, with `x`'s sign kept: `2.5` -> `3`, `-2.5` -> `-2`, `0.49999999999999994` -> `0`, and a value in `[-0.5, 0)` or `-0` itself -> `-0` (`Math.round(-0.3)` is `-0`, in Node too); `NaN` -> `NaN`. Capability: none. |

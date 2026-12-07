@@ -1519,7 +1519,9 @@ siblings
   `k` may be named constants, read from 0 to 2^31 - 2), `toI32` of
   a `u32` whose range fits as that range, and the builtins with a documented
   range: `s.charCodeAt(i)` as `[0, 255]` (it answers a byte) and
-  `Math.clz32(x)` as `[0, 32]` (`tests/cases/deny_panics_mask`,
+  `Math.clz32(x)`, `Math.ctz32(x)` and `Math.popcount32(x)` as `[0, 32]` and
+  `Math.clz64(x)`, `Math.ctz64(x)` and `Math.popcount64(x)` as `[0, 64]`
+  (`tests/cases/math_bitcount64`, `tests/cases/deny_panics_mask`,
   `deny_panics_i32_mask_const`, `deny_panics_charcode`); every other
   one is checked (`tests/cases/panics_overflow`). A `nish:unsafe`
   `wrappingAdd`, `wrappingSub` or `wrappingMul` is checked nowhere and is not

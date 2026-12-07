@@ -1,0 +1,1 @@
+`Math.ctz64` expects an i64 or a u64, got f64 (convert with toI64 or toU64)

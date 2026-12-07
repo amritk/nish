@@ -67,7 +67,7 @@ import { CheckedProgram, ImportBinding, Instantiation, STRUCT_INTERFACE } from "
 import { sourceOrder } from "./script"
 import { FAILURE_SPECIFIER } from "./std-modules"
 import { StringBuilder } from "./strings"
-import { TEMPORAL_GLOBAL, TEMPORAL_SPECIFIER, isTemporalClassName, temporalExport } from "./temporal-global"
+import { TEMPORAL_GLOBAL, TEMPORAL_SPECIFIER, isTemporalTypeName, temporalExport } from "./temporal-global"
 import { isInteger, TypeTable } from "./types"
 
 /**
@@ -85,7 +85,7 @@ const AMBIENT_NAMES: string =
   " isDirectorySync readdirSync realpathSync getenv spawnSync spawnSyncTo" +
   " spawn kill waitPid availableParallelism totalMemory setNice setIdlePriority setCpuAffinity" +
   " monotonicNanos wallClockNanos statMtimeSync lstatOwnerModeSync geteuid isExecutableSync toI32 toI64" +
-  " toF64 f64ToBits f32ToBits bitsToF64 ctSelect ctEq mulHigh mulHighIsNative parseInt parseFloat secureZero" +
+  " toF64 f64ToBits f32ToBits bitsToF64 bitsToF32 ctSelect ctEq mulHigh mulHighIsNative parseInt parseFloat secureZero" +
   " Ok Err arena readStdin waitStdin isTerminal terminalSize setRawMode" +
   " setTerminalRestore renameSync unlinkSync writeFileBytesSync writeBytes" +
   " writeFileSyncMode createFileExclusiveSync mkdirSyncMode spawnPiped" +
@@ -753,7 +753,7 @@ const temporalCallee = (walk: Walk, node: Node): string => {
   }
   const dotted = `${TEMPORAL_GLOBAL}.${middle.text}.${head.text}`
   const name = temporalExport(dotted)
-  if (name === "" || isTemporalClassName(dotted) || !usesTemporalGlobal(walk.program)) {
+  if (name === "" || isTemporalTypeName(dotted) || !usesTemporalGlobal(walk.program)) {
     return ""
   }
   return walk.typeAt(root) >= 0 ? "" : `${TEMPORAL_GLOBAL}.${name}`

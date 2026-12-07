@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1042
+export const RULE_COUNT: i32 = 1047
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -1412,6 +1412,10 @@ const diagnosticRules = (): string[] => [
   "NL2504",
   "`, which the capability policy does not grant (",
   "NL2459",
+  "`Math.popcount32` expects an i32 or a u32, got ",
+  "NL2860",
+  "`Math.popcount64` expects an i64 or a u64, got ",
+  "NL2858",
   "A destructuring declaration must be initialized",
   "NL2784",
   " is no feature of the compatibility dialect: `",
@@ -1496,6 +1500,12 @@ const diagnosticRules = (): string[] => [
   "NL2325",
   "`Math.clz32` expects an i32 or a u32, got ",
   "NL2460",
+  "`Math.clz64` expects an i64 or a u64, got ",
+  "NL2857",
+  "`Math.ctz32` expects an i32 or a u32, got ",
+  "NL2859",
+  "`Math.ctz64` expects an i64 or a u64, got ",
+  "NL2856",
   "`substring` expects 1 or 2 arguments, got ",
   "NL2153",
   "Loose equality is forbidden; use === / !==",

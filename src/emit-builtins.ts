@@ -83,6 +83,34 @@ const SAT_I32: string = "llvm.fptosi.sat.i32.f64"
 const callIntrinsic = (emitter: Emitter, name: string, ret: string, args: string): string =>
   emitter.fn.emitValue(`call ${ret} ${emitter.useRuntime(name)}(${args})`)
 
+/**
+ * The intrinsic a `Math` bit count calls, or "" for any other builtin.
+ *
+ * @param name The builtin's dotted name, `Math.clz32` and the like.
+ * @returns The `llvm.*` intrinsic's name, or "".
+ */
+const bitCountIntrinsic = (name: string): string => {
+  if (name === "Math.clz32") {
+    return "llvm.ctlz.i32"
+  }
+  if (name === "Math.ctz32") {
+    return "llvm.cttz.i32"
+  }
+  if (name === "Math.popcount32") {
+    return "llvm.ctpop.i32"
+  }
+  if (name === "Math.clz64") {
+    return "llvm.ctlz.i64"
+  }
+  if (name === "Math.ctz64") {
+    return "llvm.cttz.i64"
+  }
+  if (name === "Math.popcount64") {
+    return "llvm.ctpop.i64"
+  }
+  return ""
+}
+
 /** The first argument of a call, which is what most builtins take. */
 const firstArgument = (expr: Node): Node => expr.children[1].children[0]
 
@@ -713,9 +741,18 @@ export const emitBuiltinCall = (emitter: Emitter, expr: Node, name: string): str
   if (name === "Math.max") {
     return emitMathMinMax(emitter, expr, "max")
   }
-  if (name === "Math.clz32") {
+  // The bit counts, with `i1 false` on `ctlz` and `cttz` so that a zero
+  // answers the width (as JavaScript's `clz32` does) rather than poison. A
+  // 64-bit count is at most 64, so its `i64` answer truncates to the `i32` an
+  // `integer<0, 64>` reads as.
+  const count = bitCountIntrinsic(name)
+  if (count.length > 0) {
     const x = emitter.emitExpression(firstArgument(expr))
-    return callIntrinsic(emitter, "llvm.ctlz.i32", "i32", `i32 ${x}, i1 false`)
+    const wide = count.endsWith(".i64")
+    const type = wide ? "i64" : "i32"
+    const zero = count.startsWith("llvm.ctpop.") ? "" : ", i1 false"
+    const answer = callIntrinsic(emitter, count, type, `${type} ${x}${zero}`)
+    return wide ? emitter.fn.emitValue(`trunc i64 ${answer} to i32`) : answer
   }
   // The low 32 bits of the product, which a wrapping `mul` is: no overflow check.
   if (name === "Math.imul") {
@@ -832,8 +869,9 @@ export const builtinCalleesNamed = (
     out.push(minMaxIntrinsic(table, "max", firstType))
     return out
   }
-  if (name === "Math.clz32") {
-    out.push("llvm.ctlz.i32")
+  const count = bitCountIntrinsic(name)
+  if (count.length > 0) {
+    out.push(count)
     return out
   }
   if (name === "Math.random") {
@@ -897,6 +935,9 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
   }
   if (name === "bitsToF64") {
     return emitter.fn.emitValue(`bitcast i64 ${emitter.emitExpression(firstArgument(expr))} to double`)
+  }
+  if (name === "bitsToF32") {
+    return emitter.fn.emitValue(`bitcast i32 ${emitter.emitExpression(firstArgument(expr))} to float`)
   }
   if (name === "ctSelect") {
     return emitCtSelect(emitter, expr)
@@ -1601,11 +1642,11 @@ export const identifierBuiltinCalleesNamed = (
     return out
   }
   // Declared here rather than left to fall through, so the table says it:
-  // `f64ToBits` / `f32ToBits` / `bitsToF64` are one bitcast, `ctSelect` / `ctEq` are
-  // bitwise instructions and an empty asm (WP34 N6), and the other `nish:unsafe`
+  // `f64ToBits` / `f32ToBits` / `bitsToF64` / `bitsToF32` are one bitcast, `ctSelect` /
+  // `ctEq` are bitwise instructions and an empty asm (WP34 N6), and the other `nish:unsafe`
   // functions are a load, a store or one instruction, with no panic behind
   // any of them. None calls anything.
-  if (name === "f64ToBits" || name === "f32ToBits" || name === "bitsToF64") {
+  if (name === "f64ToBits" || name === "f32ToBits" || name === "bitsToF64" || name === "bitsToF32") {
     return out
   }
   if (name === "ctSelect" || name === "ctEq") {
