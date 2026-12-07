@@ -43,7 +43,7 @@ const LENGTH_AT: i32 = 112
 /** SHA-512's rounds per block, and so the length of its message schedule (§6.4.2). */
 const ROUNDS: i32 = 80
 
-/** Offset zero, spelled as an `i32` so a method argument keeps that type in f64 mode (`reject_method_arg_literal`). */
+/** Offset zero, the starting index passed to `compress` and `absorbWindow`. */
 const OFFSET_ZERO: i32 = 0
 
 const w64 = (hi: u32, lo: u32): u64 => (toU64(hi) << 32) | toU64(lo)
