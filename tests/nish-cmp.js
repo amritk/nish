@@ -14288,6 +14288,22 @@ const PAYLOAD_KEEPS_ARENA = "a Result whose payload is read keeps its arena"
 /** WP87 S4's release-note words: the squash subject carries them verbatim. */
 const SQLITE_CROSSINGS = "the ffi-nul and overflow sites at sqlite's adapter crossings"
 
+/** This change's release-note words: the squash subject carries them verbatim. */
+const CONST_WIDTHS = "fold module constants of every fixed-width numeric type"
+const constWidths = () =>
+  [
+    "tests/cases/const_array_bits.ts",
+    "tests/cases/const_bitwise.ts",
+    "tests/cases/const_f32.ts",
+    "tests/cases/const_i64_minmax.ts",
+    "tests/cases/const_u64_mask.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: CONST_WIDTHS,
+    why: "the program declares a module constant of f32, i64 or u64, folds a shift, bitwise operator or conversion, or converts a constant table's element, which the reference refuses because it folds only number constants with arithmetic",
+  }))
+
 const DECLARED = [
   // WP87 S4, compared only under --no-sidecars: a default run reports both
   // programs as refused by both for their sidecars.
@@ -17454,6 +17470,7 @@ const DECLARED = [
   ...gfxFrameBenches(),
   ...storageIndex(),
   ...arenaStrict(),
+  ...constWidths(),
   {
     program: "tests/link/net_grpc/main.ts",
     file: "exit",
