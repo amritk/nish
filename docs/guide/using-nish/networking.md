@@ -703,9 +703,11 @@ if (got.ok) {
 
 Both answer a `Result<i32, i32>` rather than a negative number: `Ok` with the
 count of messages sent or taken, and `Err` with the error number, positive,
-when the first one failed: `Err(11)` when nothing is waiting or the send buffer
-is full. A count below `n` is not an error: the kernel took what it had room
-for, and the rest are yours to send again. Since the answer is a `Result`, the
+when the first one failed: `Err(11)` when nothing is waiting, and for a send
+whatever the kernel refused its first message with, such as `Err(97)` for an
+IPv6 address on an IPv4 socket on Linux. A count below `n` is not an error:
+the kernel took what it had room for, or refused the message after the last
+one counted, and the rest are yours to send again. Since the answer is a `Result`, the
 compiler refuses a call whose answer you drop.
 
 Every array is checked before anything is sent: an index array shorter than

@@ -2189,9 +2189,11 @@ declare function udpRecvFrom(fd: i32, buf: u8[], off: i32, len: i32, from: u8[],
  *   `readonly`.
  * @param segs at least `n` slots: message `i`'s datagram size when above 0, 0 for one datagram;
  *   outside 0..65535 is Err(22). May be `readonly`.
- * @param n how many messages, from 0; a negative one is Err(22).
- * @returns Ok with the count of messages sent, short when the kernel took fewer, or Err with a
- *   positive errno when the first message failed: Err(11) when the send buffer is full.
+ * @param n how many messages, from 0; a negative one is Err(22). One above 1,024 is clamped to
+ *   1,024 before the slot and range checks, which then hold the arrays to the clamped count.
+ * @returns Ok with the count of messages sent, short when the kernel took fewer or refused a later
+ *   message, or Err with the positive errno the kernel refused the first message with: Err(97)
+ *   for an IPv6 address on an IPv4 socket on Linux.
  */
 declare function udpSendBatch(
   fd: i32,
@@ -2221,7 +2223,8 @@ declare function udpSendBatch(
  * @param buf the buffer filled, at least `n * stride` bytes.
  * @param stride each datagram's slot in `buf`; a longer datagram is cut to it. 0 with `n`
  *   above 0 is Err(22).
- * @param n the most datagrams taken, from 0; a negative one is Err(22).
+ * @param n the most datagrams taken, from 0; a negative one is Err(22). One above 1,024 is
+ *   clamped to 1,024 before the size checks, which then hold the arrays to the clamped count.
  * @param lens at least `n` slots, receiving each datagram's length after the cut.
  * @param from at least `n * 18` bytes, receiving each sender in the 18-byte form.
  * @returns Ok with the count of datagrams taken, or Err with a positive errno when the first

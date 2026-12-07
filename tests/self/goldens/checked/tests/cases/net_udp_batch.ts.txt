@@ -54,7 +54,7 @@ function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_udp_bind
   calls: nish_arena_mark nish_arena_release nish_net_address nish_net_close nish_net_local_port nish_panic nish_panic_index nish_panic_overflow nish_panic_slice nish_print nish_str_concat nish_str_from_i32 nish_str_from_u64 nish_udp_bind nish_udp_recv_batch nish_udp_send_batch nish_udp_send_to portOf readBack show twoAddresses
-  stackSites=19 stackLocals=12
+  stackSites=21 stackLocals=14
   local +0:9 a: i32 (const)
   local +1:9 b: i32 (const)
   local +2:9 c: i32 (const)
@@ -106,20 +106,35 @@ function main(): i32 -> @nish_main [exported entry]
   callee +79:15 show -> @show
   callee +80:15 show -> @show
   callee +81:15 show -> @show
-  callee +82:15 show -> @show
-  callee +83:15 show -> @show
-  callee +84:15 show -> @show
-  callee +85:15 show -> @show
-  callee +86:15 show -> @show
+  callee +82:31 show -> @show
+  callee +82:84 show -> @show
   callee +87:15 show -> @show
   callee +88:15 show -> @show
-  callee +89:31 show -> @show
-  callee +89:84 show -> @show
-  local +92:9 empty: u8[] (const)
-  local +93:9 none: i32[] (const)
-  callee +94:23 show -> @show
-  callee +94:89 show -> @show
-  local +95:9 wide: u8[] (const)
-  local +96:9 wideLens: i32[] (const)
-  local +97:9 wideFrom: u8[] (const)
-  callee +98:26 show -> @show
+  callee +89:15 show -> @show
+  callee +90:15 show -> @show
+  callee +91:15 show -> @show
+  callee +92:15 show -> @show
+  callee +93:15 show -> @show
+  callee +94:32 show -> @show
+  local +97:9 empty: u8[] (const)
+  local +98:9 none: i32[] (const)
+  callee +99:23 show -> @show
+  callee +99:89 show -> @show
+  local +100:9 wide: u8[] (const)
+  local +101:9 narrow: u8[] (const)
+  local +102:9 wideLens: i32[] (const)
+  local +103:9 wideFrom: u8[] (const)
+  callee +104:26 show -> @show
+  callee +104:86 show -> @show
+  local +108:9 d: i32 (const)
+  local +109:9 toD: u8[] (const)
+  local +110:9 v6: u8[] (const)
+  local +113:9 zeros: readonly i32[] (const)
+  local +114:9 ones: i32[] (const)
+  local +115:12 i: i32 (let)
+  callee +118:31 show -> @show
+  local +123:9 mixed: u8[] (const)
+  local +126:9 at: i32[] (const)
+  callee +128:30 show -> @show
+  callee +131:30 show -> @show
+  callee +134:30 show -> @show

@@ -65,6 +65,8 @@ cases/net_tcp_connect_import refused  # refused: NL4011 under --emit-ts
 cases/net_tcp_echo refused  # refused: NL4011 under --emit-ts
 cases/net_tcp_import refused  # refused: NL4011 under --emit-ts
 cases/net_tcp_reuseport refused  # refused: NL4011 under --emit-ts
+cases/net_udp_batch refused  # refused: NL4011 under --emit-ts
+cases/net_udp_batch_gso refused  # refused: NL4011 under --emit-ts
 cases/net_udp_calls refused  # refused: NL4011 under --emit-ts
 cases/net_udp_echo refused  # refused: NL4011 under --emit-ts
 cases/net_udp_offload refused  # refused: NL4011 under --emit-ts

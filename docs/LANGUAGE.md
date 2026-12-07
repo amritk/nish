@@ -13177,8 +13177,9 @@ sender in `from`, its **GRO** segment size in `meta[0]` and its ECN bits in
 sends `n` messages, message `i` being `buf[offs[i], offs[i] + lens[i])` to the
 18-byte address at `addrs[addrOffs[i]]`, cut into datagrams of `segs[i]` bytes
 when that is above `0`, as `udpSendTo`'s `segment` is. It answers `Ok` with the
-count of messages sent, short when the kernel took fewer, or `Err` with the
-positive errno of the first one: `Err(11)` when the send buffer is full.
+count of messages sent, short when the kernel took fewer or refused a later
+message, or `Err` with the positive errno the kernel refused the first one
+with: `Err(97)` for an IPv6 address on an IPv4 socket on Linux.
 
 **`udpRecvBatch(fd: i32, buf: u8[], stride: i32, n: i32, lens: i32[], from: u8[]): Result<i32, i32>`**
 takes up to `n` waiting datagrams without blocking, datagram `i` into
@@ -13196,8 +13197,9 @@ with `udpRecvFrom`.
   `addrs`, a `segs[i]` outside `0..65535`, a `buf` shorter than `n * stride`
   (in 64 bits, so no product wraps) or a `from` shorter than `n * 18` is
   `Err(22)`, and nothing is sent or taken. At most 1,024 messages a call: a
-  larger `n` is clamped, and the count answered says how many went. `n` of `0`
-  is `Ok(0)` with no system call.
+  larger `n` is clamped before these checks, so they hold the arrays to the
+  clamped count, and the count answered says how many went. `n` of `0` is
+  `Ok(0)` with no system call.
 - *Lowering:* on Linux one `sendmmsg`, with a `UDP_SEGMENT` control message on
   each message whose `segs[i]` is above `0`, or one `recvmmsg` with
   `MSG_DONTWAIT`, per 64 messages, the kernel's records built on the stack; a
@@ -13206,8 +13208,10 @@ with `udpRecvFrom`.
   sent. The answer is a `Result`, so a call standing as a statement is refused
   as every dropped `Result` is. Not `willreturn`, as `udpSendTo`.
 - *Tests:* `net_udp_batch` (six messages to two receivers, 200 datagrams back
-  in one call, the stride cut, 19 refusals that send and take nothing, the
-  clamp), `net_udp_batch_gso` (two segment sizes in one batch; on Darwin the
+  in one call, the stride cut, 19 refusals, the 12 send ones sending nothing
+  and the 7 receive ones taking nothing from a socket with a datagram waiting, the clamp on
+  both calls, a send of 1,100 answering `Ok(1024)`, and a message the kernel
+  refuses first, at a chunk's start and mid-chunk), `net_udp_batch_gso` (two segment sizes in one batch; on Darwin the
   `Err(95)` with nothing sent); `net_udp_batch_dropped`,
   `net_udp_batch_element`, `net_udp_batch_readonly`.
 

@@ -87,7 +87,7 @@ the record that found it. The notes below the table name each such finding.
 | multipart/form-data and media types | [multipart.md](https://github.com/amritk/nish/blob/main/docs/security/multipart.md) | `std/net/multipart.ts`; the media-type section of `std/net/http-fields.ts` (`MediaType`, `mediaTypeParse`, `formDataDispositionParse`, `mediaTypeParam` and their helpers) | 0 / 0 / 1 / 1 | 0 / 0 / 0 / 1 ³⁵ |
 | TZif zone files and zone ids | [temporal-tz.md](https://github.com/amritk/nish/blob/main/docs/security/temporal-tz.md) | `std/temporal-tzif.ts`, `std/temporal-tzif-load.ts`, `std/temporal-tzdata.ts`, `std/temporal-tzdata-embedded.ts` | 0 / 0 / 0 / 3 | 0 / 0 / 0 / 1 ³⁷ |
 | SHA-3 and SHAKE | [crypto-sha3.md](https://github.com/amritk/nish/blob/main/docs/security/crypto-sha3.md) | `std/crypto/sha3.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 4 ³⁹ |
-| **Total** ⁸ | | | **3 / 20 / 116 / 256** | **0 / 1 / 2 / 82** |
+| **Total** ⁸ | | | **3 / 20 / 117 / 256** | **0 / 1 / 2 / 82** |
 
 1. K1-6 (High) was found by the K1 stage and fixed by the two after it: `push`
    and `new Array` by the codegen stage, and the file reads and concatenation
@@ -182,6 +182,12 @@ the record that found it. The notes below the table name each such finding.
    system refused a thread, was fixed by the stage that has `s.join()` answer
    the errno (#2592), and is counted as a fixed Low: fixed 0 / 3 / 24 / 22,
    and the Total moves by +1 Low.
+
+   RT-60 (Medium), `udpSendBatch` and `udpRecvBatch` reading positions and
+   counts the program chose into `sendmmsg` and `recvmmsg`, was fixed before
+   landing by the stage that adds them (#2904): every argument is checked
+   before the first system call and the count clamped to 1,024. It is counted
+   as a fixed Medium: fixed 0 / 3 / 25 / 22, and the Total moves by +1 Medium.
 5. CLI-6 (Medium) was fixed in the runtime as RT-4. The compiler is built by
    the last release, so `nish` itself has the fix from 0.16.0. CLI-8 (Low)
    was left open by the CLI stage and fixed by #425 (for #386): the cache

@@ -4,8 +4,13 @@
 // come back in one receive with every length and sender checked, then Err(11)
 // with nothing waiting; a datagram longer than the stride is cut to it. Every
 // refused argument answers Err(22) with nothing sent, the bad element last so
-// the ones before it would have gone out had a range been checked late; n == 0
-// answers Ok(0), and an n past 1,024 is clamped rather than refused.
+// the ones before it would have gone out had a range been checked late, and
+// every refused receive takes nothing from a socket with a datagram waiting;
+// n == 0 answers Ok(0). An n past 1,024 is clamped rather than refused: a
+// receive's buffers are checked against 1,024, and a send of 1,100 answers
+// Ok(1024) after sixteen chunks. A message the kernel refuses answers its
+// errno when it is the first, and otherwise the count before it, at a chunk's
+// start and in its middle.
 const RECORD: i32 = 18;
 
 /** `Ok(n)` as `ok n` and `Err(e)` as `err e`. */
@@ -150,6 +155,11 @@ export const main = (): number => {
   console.log(show(udpSendBatch(a, data, two, twoLens, addrs, [0, RECORD + 1], twoSegs, 2)));
   console.log(show(udpSendBatch(a, data, two, twoLens, addrs, twoTo, [0, -1], 2)));
   console.log(show(udpSendBatch(a, data, two, twoLens, addrs, twoTo, [0, 65536], 2)));
+  console.log(`nothing sent ${show(udpRecvBatch(b, many, stride, 2, got, from))} ${show(udpRecvBatch(c, many, stride, 2, got, from))}`);
+
+  // Every refused receive with a five-byte datagram waiting, which a
+  // loopback send queues before it returns; it is still there afterwards.
+  udpSendTo(a, ten, 0, 5, toB, 0, 0);
   console.log(show(udpRecvBatch(b, many, stride, -1, got, from)));
   console.log(show(udpRecvBatch(b, many, -1, 2, got, from)));
   console.log(show(udpRecvBatch(b, many, 0, 2, got, from)));
@@ -157,16 +167,47 @@ export const main = (): number => {
   console.log(show(udpRecvBatch(b, many, 1073741824, 4, got, from)));
   console.log(show(udpRecvBatch(b, many, stride, 2, short, from)));
   console.log(show(udpRecvBatch(b, many, stride, 2, got, toB)));
-  console.log(`nothing sent ${show(udpRecvBatch(b, many, stride, 2, got, from))} ${show(udpRecvBatch(c, many, stride, 2, got, from))}`);
+  console.log(`nothing taken ${show(udpRecvBatch(b, many, stride, 2, got, from))} ${got[0]}`);
 
   // n == 0 makes no call, and n past 1,024 is clamped, not refused.
   const empty: u8[] = [];
   const none: i32[] = [];
   console.log(`zero ${show(udpSendBatch(a, empty, none, none, empty, none, none, 0))} ${show(udpRecvBatch(b, empty, 0, 0, none, empty))}`);
   const wide: u8[] = new Array<u8>(1024);
+  const narrow: u8[] = new Array<u8>(1023);
   const wideLens: i32[] = new Array<i32>(1024);
   const wideFrom: u8[] = new Array<u8>(1024 * RECORD);
-  console.log(`clamped ${show(udpRecvBatch(b, wide, 1, 2000, wideLens, wideFrom))}`);
-  console.log(netClose(a) + netClose(b) + netClose(c));
+  console.log(`clamped ${show(udpRecvBatch(b, wide, 1, 2000, wideLens, wideFrom))} ${show(udpRecvBatch(b, narrow, 1, 2000, wideLens, wideFrom))}`);
+
+  // 1,100 one-byte messages to d go as 1,024, sixteen chunks of 64; d reads
+  // none of them, and what its buffer cannot hold is dropped.
+  const d = udpBind("127.0.0.1", 0, 0);
+  const toD: u8[] = new Array<u8>(RECORD);
+  const v6: u8[] = new Array<u8>(RECORD);
+  netAddress(toD, "127.0.0.1", netLocalPort(d));
+  netAddress(v6, "::1", netLocalPort(d));
+  const zeros: readonly i32[] = new Array<i32>(1100);
+  const ones: i32[] = new Array<i32>(1100);
+  for (let i = 0; i < 1100; i++) {
+    ones[i] = 1;
+  }
+  console.log(`send clamped ${show(udpSendBatch(a, data, zeros, ones, toD, zeros, zeros, 1100))}`);
+
+  // An IPv6 address the IPv4 socket cannot send to, as the first message, as
+  // the first of the second chunk, and in the middle of it: the errno, then
+  // the count of the messages before it.
+  const mixed: u8[] = new Array<u8>(36);
+  mixed.set(toD, 0);
+  mixed.set(v6, RECORD);
+  const at: i32[] = new Array<i32>(70);
+  at[0] = RECORD;
+  console.log(`fails first ${show(udpSendBatch(a, data, zeros, ones, mixed, at, zeros, 70))}`);
+  at[0] = 0;
+  at[64] = RECORD;
+  console.log(`fails at 64 ${show(udpSendBatch(a, data, zeros, ones, mixed, at, zeros, 70))}`);
+  at[64] = 0;
+  at[66] = RECORD;
+  console.log(`fails at 66 ${show(udpSendBatch(a, data, zeros, ones, mixed, at, zeros, 70))}`);
+  console.log(netClose(a) + netClose(b) + netClose(c) + netClose(d));
   return 0;
 };

@@ -4251,7 +4251,8 @@ each datagram's slot in `buf`; a longer datagram is cut to it. 0 with `n`
 
 <scalar-field name="n" type="i32" required>
 
-the most datagrams taken, from 0; a negative one is Err(22).
+the most datagrams taken, from 0; a negative one is Err(22). One above 1,024 is
+  clamped to 1,024 before the size checks, which then hold the arrays to the clamped count.
 
 </scalar-field>
 
@@ -4425,14 +4426,16 @@ at least `n` slots: message `i`'s datagram size when above 0, 0 for one datagram
 
 <scalar-field name="n" type="i32" required>
 
-how many messages, from 0; a negative one is Err(22).
+how many messages, from 0; a negative one is Err(22). One above 1,024 is clamped to
+  1,024 before the slot and range checks, which then hold the arrays to the clamped count.
 
 </scalar-field>
 
 <scalar-field name="returns" type="Result&lt;i32, i32&gt;">
 
-Ok with the count of messages sent, short when the kernel took fewer, or Err with a
-  positive errno when the first message failed: Err(11) when the send buffer is full.
+Ok with the count of messages sent, short when the kernel took fewer or refused a later
+  message, or Err with the positive errno the kernel refused the first message with: Err(97)
+  for an IPv6 address on an IPv4 socket on Linux.
 
 </scalar-field>
 
