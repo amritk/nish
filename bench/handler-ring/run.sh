@@ -102,18 +102,22 @@
 # here once per run. Needs gcc, node, Linux 6.1 or later and memory for both
 # ends of C connections.
 #
-# BENCH_URING_STATS=1 runs every server with NISH_URING_STATS=1 and, a
-# quarter and halfway through each measured window, sends SIGUSR1 to each
-# server process whose handler for it is installed (SigCgt in
-# /proc/PID/status), so a ring listener prints its `uring-stats signal` line
-# under load; each round's server stderr is kept as
+# BENCH_URING_STATS=1 runs every server with NISH_URING_STATS=1 and runs
+# poke.sh beside each round's loadgen: once every connection is up it waits
+# the warmup and a quarter of the window, then sends SIGUSR1 twice, a quarter
+# of the window apart, to each server process whose handler for it is
+# installed (SigCgt in /proc/PID/status), so a ring listener prints its
+# `uring-stats signal` line under load; each round's server stderr is kept as
 # $out/<design>-<C>-<round>.err. A build whose runtime predates the dump
 # installs no handler and is sent nothing. Every server process's
-# /proc/PID/smaps at the halfway signal, the base build's included, is kept
+# /proc/PID/smaps at the second signal, the base build's included, is kept
 # as $out/<design>-<C>-<round>.<pid>.smaps, its PSS by mapping. Each round's
 # line gains sends_rsp, SENDs per response: the rise in the lines' `sends`
 # between the two signals over the window's rate times the time between them
-# (sends.awk), or n/a for a build that prints no lines.
+# (sends.awk), and sig_a and sig_b, the signals' times after win_lo on
+# loadgen's clock. sends_rsp is n/a for a build that prints no lines and for
+# a round whose signals did not both fall inside [win_lo, win_hi]. Without
+# BENCH_URING_STATS the summary's sends/rsp column is n/a on every row.
 set -euo pipefail
 
 if [ -n "${BENCH_URING_STATS:-}" ]; then export NISH_URING_STATS=1; fi
@@ -418,39 +422,19 @@ run() {
   ${load_pin[@]+"${load_pin[@]}"} "$out/segs" >"$out/segs.txt" &
   sampler=$!
   if [ -n "${BENCH_URING_STATS:-}" ]; then
-    rm -f "$out/sends.mark"
-    (
-      ask() {
-        for p in $(pgrep -P "$server") "$server"; do
-          mask=$(awk '/^SigCgt:/ { print $2 }' "/proc/$p/status" 2>/dev/null || true)
-          # SIGUSR1 is signal 10, bit 9 of the mask.
-          if [ -n "$mask" ] && (( (16#$mask >> 9) & 1 )); then kill -USR1 "$p"; fi
-        done
-      }
-      quarter=$(awk -v d="$seconds" 'BEGIN { print d / 4 }')
-      sleep "$(awk -v w="$warmup" -v q="$quarter" 'BEGIN { print w + q }')"
-      ta=${EPOCHREALTIME/,/.}
-      ask
-      sleep "$quarter"
-      # The first signal's lines, all printed by now: sends.awk's mark.
-      mark=$(grep -c '^uring-stats signal ' "$out/server.err" || true)
-      for p in $(pgrep -P "$server") "$server"; do
-        cp "/proc/$p/smaps" "$out/$design-$c-$r.$p.smaps" 2>/dev/null || true
-      done
-      tb=${EPOCHREALTIME/,/.}
-      ask
-      echo "$mark $(awk -v a="$ta" -v b="$tb" 'BEGIN { print b - a }')" >"$out/sends.mark"
-    ) &
+    bash "$root/bench/handler-ring/poke.sh" signal "$server" "$c" "$warmup" "$seconds" \
+      "$out/server.err" "$out/segs" "$out/$design-$c-$r" "$out/sends.mark" &
     poke=$!
   fi
   line=$(${load_pin[@]+"${load_pin[@]}"} "$out/loadgen" -c "$c" -r "$rate" -t "$think" -p "$port" -w "$warmup" -d "$seconds" -n "$pids" -l "$design")
   stop_sampler
   if [ -n "$poke" ]; then
+    # A poke still running when loadgen is done missed the window: its
+    # mark file never comes and the round's sends_rsp is n/a.
+    kill "$poke" 2>/dev/null || true
     wait "$poke" 2>/dev/null || true
     cp "$out/server.err" "$out/$design-$c-$r.err"
-    local mark=0 dt=0
-    if [ -s "$out/sends.mark" ]; then read -r mark dt <"$out/sends.mark"; fi
-    sends=" $(awk -v mark="$mark" -v dt="$dt" -v line="$line" -f "$root/bench/handler-ring/sends.awk" "$out/$design-$c-$r.err")"
+    sends=" $(bash "$root/bench/handler-ring/poke.sh" sends "$out/sends.mark" "$out/$design-$c-$r.err" "$line")"
   fi
   # The counters at win_lo and win_hi, each interpolated between the samples
   # around it, over the window's responses; n/a if a sample is missing.

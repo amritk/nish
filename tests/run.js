@@ -42079,26 +42079,32 @@ if (!only || "handler-ring base".includes(only)) {
 }
 // bench/handler-ring/sends.awk turns two batches of `uring-stats signal`
 // lines into SENDs per response: the second batch's `sends` sum less the
-// first's, over loadgen's window rate times the seconds between the signals.
-// The fixture's two sets wrote 100 + 50 SENDs, then 400 + 250: 500 SENDs over
-// 1000 rps * 0.25 s = 250 responses is 2.000. A listener's close line and
-// another program line between them are not counted; a batch missing a line,
-// a run with no first batch or a window with no rate prints n/a.
+// first's, over loadgen's window rate times the seconds between the signals
+// (tb - ta). The fixture's two sets wrote 100 + 50 SENDs, then 400 + 250: 500
+// SENDs over 1000 rps * 0.25 s = 250 responses is 2.000, the signals 1.00 and
+// 1.25 s into a window that opened at 100. A listener's close line and another
+// program line between them are not counted; a batch missing a line or one
+// too many, a run with no first batch, a window with no rate, or a signal
+// before win_lo or after win_hi prints n/a.
 if (!only || "handler-ring sends".includes(only)) {
-  const awk = path.join(root, "bench", "handler-ring", "sends.awk")
+  const hr = path.join(root, "bench", "handler-ring")
+  const awk = path.join(hr, "sends.awk")
   const dir = path.join(buildDir, "handler-ring-sends")
+  fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
   const err = path.join(dir, "server.err")
   const sig = (port, sends) =>
     `uring-stats signal port=${port} sends=${sends} pool_new=3 pool_held=1 pool_cached=2 live=9 slots=16 enters=7 windows=1 window_waits=0 nobufs=0 parked=0 parked_peak=0 parked_rearms=0 taskrun_stale=0\n`
-  const run = (mark, dt, line, text) => {
+  const run = (mark, ta, tb, line, text) => {
     fs.writeFileSync(err, text)
-    const r = spawnSync("awk", ["-v", `mark=${mark}`, "-v", `dt=${dt}`, "-v", `line=${line}`, "-f", awk, err], {
-      encoding: "utf8",
-    })
+    const r = spawnSync(
+      "awk",
+      ["-v", `mark=${mark}`, "-v", `ta=${ta}`, "-v", `tb=${tb}`, "-v", `line=${line}`, "-f", awk, err],
+      { encoding: "utf8" }
+    )
     return r.status === 0 ? r.stdout.trim() : `exit ${r.status}: ${r.stderr}`
   }
-  const line = "rps=1000.0 sent=60000 p50_ms=0.4"
+  const line = "rps=1000.0 sent=60000 win_lo=100.000 win_hi=110.000 p50_ms=0.4"
   const both =
     sig(8080, 100) +
     sig(8081, 50) +
@@ -42107,25 +42113,104 @@ if (!only || "handler-ring sends".includes(only)) {
     sig(8080, 400) +
     sig(8081, 250)
   const got = [
-    run(2, 0.25, line, both),
-    run(2, 0.25, line, sig(8080, 100) + sig(8081, 50) + sig(8080, 400)),
-    run(0, 0.25, line, ""),
-    run(2, 0.25, "sent=60000", both),
+    run(2, 101, 101.25, line, both),
+    run(2, 101, 101.25, line, sig(8080, 100) + sig(8081, 50) + sig(8080, 400)),
+    run(0, 101, 101.25, line, ""),
+    run(2, 101, 101.25, "sent=60000 win_lo=100.000 win_hi=110.000", both),
     // A signal line with no sends= field counts 0, not the line before it.
-    run(2, 0.25, line, sig(8080, 100) + sig(8081, 50) + sig(8080, 400) + "uring-stats signal port=8081 live=9\n"),
+    run(2, 101, 101.25, line, sig(8080, 100) + sig(8081, 50) + sig(8080, 400) + "uring-stats signal port=8081 live=9\n"),
+    // A third batch: more lines than two signals' worth.
+    run(2, 101, 101.25, line, both + sig(8080, 900) + sig(8081, 900)),
+    // The first signal in the warmup, the second after the window.
+    run(2, 99.5, 101.25, line, both),
+    run(2, 109.9, 110.15, line, both),
   ]
   check(
-    "handler-ring: sends.awk counts the SENDs between the two signals per response, n/a when a batch is short",
-    got.join(" | ") === "sends_rsp=2.000 | sends_rsp=n/a | sends_rsp=n/a | sends_rsp=n/a | sends_rsp=1.000",
+    "handler-ring: sends.awk counts the SENDs between the two signals per response, n/a when a batch is short or long or a signal falls outside the window",
+    got.join(" | ") ===
+      "sends_rsp=2.000 sig_a=1.00 sig_b=1.25 | sends_rsp=n/a sig_a=1.00 sig_b=1.25 | " +
+        "sends_rsp=n/a sig_a=1.00 sig_b=1.25 | sends_rsp=n/a sig_a=1.00 sig_b=1.25 | " +
+        "sends_rsp=1.000 sig_a=1.00 sig_b=1.25 | sends_rsp=n/a sig_a=1.00 sig_b=1.25 | " +
+        "sends_rsp=n/a sig_a=-0.50 sig_b=1.25 | sends_rsp=n/a sig_a=9.90 sig_b=10.15",
     got.join(" | ")
   )
-  const runSh = fs.readFileSync(path.join(root, "bench", "handler-ring", "run.sh"), "utf8")
+  // poke.sh against a stub server: a bash loop whose USR1 trap appends a
+  // `uring-stats signal` line with sends 100 more than the last. With conns 0
+  // its wait for the connections is already met (the wait itself is not
+  // checked here), so the signals land warmup + 0.5 s and warmup + 1 s after
+  // it starts, a 2 s window's quarters. poke.sh's SigCgt filter is not
+  // checked here: a stub `sleep` child it signalled would die, and the loop
+  // would start another. The check reads the stub's file (two lines),
+  // the mark file (mark 1), the kept smaps, and the sends step's answer:
+  // 100 SENDs over 1000 rps * (tb - ta) with tb - ta at least 0.4 s.
+  if (process.platform !== "linux" || !HAS_CLANG || !has("pgrep")) {
+    skip("handler-ring: poke.sh drives a stub server (needs Linux, clang and pgrep)")
+  } else {
+    const segs = path.join(dir, "segs")
+    const cc = spawnSync("clang", ["-O2", path.join(hr, "segs.c"), "-o", segs], { encoding: "utf8" })
+    if (cc.status !== 0) check("handler-ring: segs.c compiles", false, shown(cc))
+    else {
+      const stubErr = path.join(dir, "stub.err")
+      const mark = path.join(dir, "sends.mark")
+      const smaps = path.join(dir, "round")
+      fs.writeFileSync(stubErr, "")
+      const t0 = Number(spawnSync(segs, ["--now"], { encoding: "utf8" }).stdout.trim())
+      const p = spawnSync(
+        "bash",
+        [
+          "-c",
+          `bash -c 'n=0; trap '"'"'n=$((n + 1)); echo "uring-stats signal port=1 sends=$((n * 100))" >>"$0"'"'"' USR1; while :; do sleep 0.02; done' "$1" &
+s=$!
+sleep 0.1
+bash "$2" signal "$s" 0 0.2 2 "$1" "$3" "$4" "$5"
+sleep 0.2
+kill "$s"
+echo "stub=$s"`,
+          "poke",
+          stubErr,
+          path.join(hr, "poke.sh"),
+          segs,
+          smaps,
+          mark,
+        ],
+        { encoding: "utf8", timeout: 30000 }
+      )
+      const stub = /stub=(\d+)/.exec(p.stdout ?? "")?.[1]
+      const lines = fs.readFileSync(stubErr, "utf8").split("\n").filter((l) => l.startsWith("uring-stats signal "))
+      const markText = fs.existsSync(mark) ? fs.readFileSync(mark, "utf8").trim() : ""
+      const kept = stub !== undefined && fs.existsSync(`${smaps}.${stub}.smaps`)
+      const line2 = `rps=1000.0 win_lo=${(t0 + 0.2).toFixed(6)} win_hi=${(t0 + 2.4).toFixed(6)}`
+      const q = spawnSync("bash", [path.join(hr, "poke.sh"), "sends", mark, stubErr, line2], { encoding: "utf8" })
+      const m = /^sends_rsp=(\d+\.\d+) sig_a=(-?\d+\.\d+) sig_b=(-?\d+\.\d+)$/.exec(q.stdout.trim())
+      const ok =
+        p.status === 0 &&
+        lines.length === 2 &&
+        markText.split(" ")[0] === "1" &&
+        kept &&
+        m !== null &&
+        Number(m[3]) - Number(m[2]) >= 0.4 &&
+        Number(m[1]) <= 0.25 &&
+        Number(m[1]) > 0
+      check(
+        "handler-ring: poke.sh signals a stub server twice a quarter window apart, marks the first batch, keeps its smaps, and its sends step reads the mark into sends.awk",
+        ok,
+        `poke exit ${p.status}${p.stderr ? `: ${p.stderr}` : ""}; ${lines.length} signal lines; mark file "${markText}"; smaps kept ${kept}; sends step "${q.stdout.trim()}" ${q.stderr}`
+      )
+    }
+  }
+  // run.sh's glue, read with its comment lines dropped: the signal step
+  // starts beside loadgen and the sends step's output joins the round line.
+  const runSh = fs
+    .readFileSync(path.join(hr, "run.sh"), "utf8")
+    .split("\n")
+    .filter((l) => !/^\s*#/.test(l))
+    .join("\n")
   check(
-    "handler-ring: run.sh signals twice in the window and adds sends.awk's sends_rsp to each round's line",
-    /mark=\$\(grep -c '\^uring-stats signal ' "\$out\/server\.err"/.test(runSh) &&
-      /-f "\$root\/bench\/handler-ring\/sends\.awk" "\$out\/\$design-\$c-\$r\.err"/.test(runSh) &&
-      /line="\$line \$segs\$sends"/.test(runSh),
-    "run.sh's second signal, its sends.awk call or its round line moved; this check reads all three"
+    "handler-ring: run.sh starts poke.sh's signal step and appends its sends step's answer to each round's line",
+    /bash "\$root\/bench\/handler-ring\/poke\.sh" signal "\$server" "\$c" "\$warmup" "\$seconds"/.test(runSh) &&
+      /sends=" \$\(bash "\$root\/bench\/handler-ring\/poke\.sh" sends "\$out\/sends\.mark" "\$out\/\$design-\$c-\$r\.err" "\$line"\)"/.test(runSh) &&
+      /^\s*line="\$line \$segs\$sends"$/m.test(runSh),
+    "run.sh's poke.sh signal call, its sends call or its round line moved or is commented out; this check reads all three"
   )
 }
 }
