@@ -936,6 +936,9 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
   if (name === "bitsToF64") {
     return emitter.fn.emitValue(`bitcast i64 ${emitter.emitExpression(firstArgument(expr))} to double`)
   }
+  if (name === "bitsToF32") {
+    return emitter.fn.emitValue(`bitcast i32 ${emitter.emitExpression(firstArgument(expr))} to float`)
+  }
   if (name === "ctSelect") {
     return emitCtSelect(emitter, expr)
   }
@@ -1639,11 +1642,11 @@ export const identifierBuiltinCalleesNamed = (
     return out
   }
   // Declared here rather than left to fall through, so the table says it:
-  // `f64ToBits` / `f32ToBits` / `bitsToF64` are one bitcast, `ctSelect` / `ctEq` are
-  // bitwise instructions and an empty asm (WP34 N6), and the other `nish:unsafe`
+  // `f64ToBits` / `f32ToBits` / `bitsToF64` / `bitsToF32` are one bitcast, `ctSelect` /
+  // `ctEq` are bitwise instructions and an empty asm (WP34 N6), and the other `nish:unsafe`
   // functions are a load, a store or one instruction, with no panic behind
   // any of them. None calls anything.
-  if (name === "f64ToBits" || name === "f32ToBits" || name === "bitsToF64") {
+  if (name === "f64ToBits" || name === "f32ToBits" || name === "bitsToF64" || name === "bitsToF32") {
     return out
   }
   if (name === "ctSelect" || name === "ctEq") {

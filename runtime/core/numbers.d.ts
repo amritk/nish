@@ -32,6 +32,7 @@ export declare function toF64(x: number | bigint | boolean): f64;
 export declare function f64ToBits(x: f64): i64;
 export declare function f32ToBits(x: f32): i32;
 export declare function bitsToF64(bits: i64): f64;
+export declare function bitsToF32(bits: i32): f32;
 export declare function ctSelect<T extends u32 | u64>(mask: T, a: T, b: T): T;
 export declare function ctEq<T extends u32 | u64>(a: T, b: T): T;
 export declare function checkedAdd<T extends i32 | i64>(a: T, b: T): T;

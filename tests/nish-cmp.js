@@ -29219,6 +29219,12 @@ const DECLARED = [
     changelog: BIT_COUNTS,
     why: "a program new in this change: it calls Math.ctz32, Math.popcount32 or a 64-bit count, builtins new in this change, so the reference refuses it as an unknown builtin",
   })),
+  {
+    program: "tests/cases/conv_f32_bits_inverse.ts",
+    file: "exit",
+    changelog: "Add bitsToF32, the inverse of f32ToBits",
+    why: "a case new in this change: it calls bitsToF32, which the seed does not have, so the reference refuses it as an unknown function",
+  },
 ]
 
 /**

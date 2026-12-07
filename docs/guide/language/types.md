@@ -132,8 +132,9 @@ export const main = (): i32 => {
 ```
 
 `f64ToBits(x)` and `f32ToBits(x)` give a float's raw IEEE-754 bits, as an
-`i64` and an `i32`; the whole list of builtins is in the reference's
-[Math table](../../reference/language/builtins.md).
+`i64` and an `i32`, and `bitsToF64(b)` and `bitsToF32(b)` turn them back:
+`bitsToF32(0x3FC00000)` is `1.5`. The whole list of builtins is in the
+reference's [Math table](../../reference/language/builtins.md).
 
 ## Booleans
 

@@ -57,6 +57,16 @@ export function bitsToF64(b) {
 }
 
 /**
+ * `bitsToF32`: the `f32` those 32 bits are. Exact for every pattern but a NaN:
+ * a JS number cannot carry an f32 NaN payload, so `getFloat32` gives some NaN
+ * where the compiler's `bitcast` keeps the payload.
+ */
+export function bitsToF32(b) {
+  BITS.setInt32(0, b);
+  return BITS.getFloat32(0);
+}
+
+/**
  * `ctSelect` / `ctEq` (WP34 N6). A `u32` is a `number` here and a `u64` a
  * BigInt, so the operands' kind picks the width, and a mix of the two — which
  * the native checker refuses, and which a `u64` written as a bare literal is
