@@ -122,20 +122,41 @@ const size = (path: string): Result<number, i32> => {
 `nish:fs` is where a program replaces a file in one step: write the new
 contents beside the target, then `renameSync` the temporary over it, so a
 reader sees the old file or the new one and never half of either.
-`renameSync`, `unlinkSync`, `writeFileBytesSync` and the mode-taking writes
-below answer a number instead
-of exiting: `0` (or the bytes written) on success and a negative errno on
-failure, such as `-2` for a missing path or `-18` when the two names are on
-different filesystems, so the program decides what to say.
+`renameSync` and `unlinkSync` answer a number instead of exiting: `0` on
+success and a negative errno on failure, such as `-2` for a missing path or
+`-18` when the two names are on different filesystems, so the program decides
+what to say. The reads and writes answer a `Result` with a positive errno
+(`Err(2)` for a missing path), which the program must handle.
 
-Bytes that are not text, a `u8[]` from `readFileBytesSync` or a codec, go out
-as they are through `writeFileBytesSync` and, on stdout, `writeBytes` from
+Bytes that are not text go in and out as they are: `readBytesSync(path)`
+answers `Result<u8[], i32>`, and `writeFileSync(path, bytes)` writes a `u8[]`
+from it or a codec. On stdout, `writeBytes` from
 `nish:io`; see [File
 I/O](../../reference/language/builtins.md#file-io). A
 native string built by `String.fromBytes` carries any bytes, and `write` and
 `writeFileSync` send it as it is, but under `--emit-ts` `String.fromBytes`
 decodes UTF-8 and an invalid sequence becomes U+FFFD, so `writeBytes` and
-`writeFileBytesSync` are the route that is exact everywhere.
+`writeFileSync(path, bytes)` are the route that is exact everywhere.
+
+```ts
+export const main = (): number => {
+  const r = readBytesSync("logo.png");
+  if (!r.ok) {
+    console.log(`read failed: ${r.error}`);
+    return 1;
+  }
+  const w = writeFileSync("logo-copy.png", r.value);
+  if (!w.ok) {
+    console.log(`write failed: ${w.error}`);
+    return 1;
+  }
+  return 0;
+};
+```
+
+The older `readFileBytesSync`, `writeFileBytesSync`, `writeFileSyncMode` and
+`createFileExclusiveSync` still compile but are deprecated: they answer
+`null` or a negative number where these answer a `Result`.
 
 A file too big to hold whole is read a window at a time. `fileOpen(path)`
 answers an `i32` descriptor for a regular file, or a negative errno (`-2`
@@ -177,24 +198,25 @@ HTTP this way. All four need `fs.read`, work natively, under Node and under
 [File I/O](../../reference/language/builtins.md#a-file-a-window-at-a-time).
 
 Writing a secret to disk, a key or a token, takes three things
-`writeFileSync` does not give. `writeFileSyncMode(path, data, 0o600)` leaves
+`writeFileSync` does not give. `writeFileSync(path, data, 0o600)` leaves
 the file at exactly the mode you name, set before the first byte is written,
 so the umask cannot widen it and a file that was `0644` is narrowed before it
 holds the secret.
 
-A symbolic link at `path` is refused with a negative errno
-(`-40` on Linux) and the file it names is left alone, so nobody can point your
+A symbolic link at `path` is refused with `Err(40)` on Linux and the file it names is left alone, so nobody can point your
 write somewhere else. And to replace a secret in one step, write it at `0600`
 to a temporary beside the target and `renameSync` the temporary over it: a
 reader then sees the old secret or the new one, never half of either.
 
-`createFileExclusiveSync(path, data, mode)` is the same write as
-`writeFileSyncMode`, but it fails with `-17` when the name already exists, so
+`createFileSync(path, data, mode)` is the same write, but it answers
+`Err(17)` when the name already exists and leaves that file alone, so
 of any number of processes racing for one path exactly one wins: a lock file,
 released with `unlinkSync`. `mkdirSyncMode(path, 0o700)` makes a directory only
 you can enter; the umask still applies to a directory, which only ever narrows
-it. A mode past `0o777`, the setuid, setgid and sticky bits included, is `-22`
-and nothing is made. The numbers are the platform's errno values (Linux's
+it, and answers a negative number rather than a `Result`. A mode past
+`0o777`, the setuid, setgid and sticky bits included, is `Err(22)` (`-22`
+from `mkdirSyncMode`) and nothing is made. Neither the mode form nor
+`createFileSync` works under `--profile wasi`, where each answers ENOSYS. The numbers are the platform's errno values (Linux's
 shown).
 
 | Module | What it gives you |

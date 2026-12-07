@@ -10071,9 +10071,9 @@ and `io_nish_import_global` and comparing the two bodies.
 | [`nish:panic`](reference/nish-panic.md) | a panic for misuse, allowed by default |
 
 **[`nish:fs`](reference/nish-fs.md)** exports `readFileSync`,
-`readFileBytesSync`, `writeFileSync`,
+`readBytesSync`, `readFileBytesSync`, `writeFileSync`,
 `appendFileSync`, `writeFileBytesSync`, `renameSync`, `unlinkSync`,
-`writeFileSyncMode`, `createFileExclusiveSync`, `mkdirSync`,
+`writeFileSyncMode`, `createFileSync`, `createFileExclusiveSync`, `mkdirSync`,
 `mkdirSyncMode`, `isDirectorySync`, `readdirSync`, `realpathSync`,
 `statMtimeSync`.
 
@@ -11902,14 +11902,18 @@ Reference: [`nish:fs`](reference/nish-fs.md).
 | Function | Takes | Gives | Effect |
 | --- | --- | --- | --- |
 | `readFileSync` | `string` | `Result<string, i32>` | write |
-| `readFileBytesSync` | `string` | `u8[] \| null` | write |
+| `readBytesSync` | `string` | `Result<u8[], i32>` | write |
+| `readFileBytesSync` (deprecated) | `string` | `u8[] \| null` | write |
 | `writeFileSync` | `string, string` | `Result<void, i32>` | write |
+| `writeFileSync` | `string, readonly u8[]` | `Result<void, i32>` | write |
+| `writeFileSync` | `string, string, i32` | `Result<void, i32>` | write |
 | `appendFileSync` | `string, string` | `Result<void, i32>` | write |
-| `writeFileBytesSync` | `string, readonly u8[]` | `i32` | write |
+| `writeFileBytesSync` (deprecated) | `string, readonly u8[]` | `i32` | write |
 | `renameSync` | `string, string` | `i32` | write |
 | `unlinkSync` | `string` | `i32` | write |
-| `writeFileSyncMode` | `string, string, i32` | `i32` | write |
-| `createFileExclusiveSync` | `string, string, i32` | `i32` | write |
+| `writeFileSyncMode` (deprecated) | `string, string, i32` | `i32` | write |
+| `createFileSync` | `string, string, i32` | `Result<void, i32>` | write |
+| `createFileExclusiveSync` (deprecated) | `string, string, i32` | `i32` | write |
 | `mkdirSyncMode` | `string, i32` | `i32` | write |
 | `fileOpen` | `string` | `i32` | write |
 | `fileReadAt` | `i32, u8[], i32, i32, i64` | `i32` | write |
@@ -11935,7 +11939,20 @@ answers `Err(27)` where a native build reads it.
   (`` `readFileSync` expects an argument of type string, got i32 ``),
   `reject_read_result_discarded`.
 
-**`readFileBytesSync(path: string): u8[] | null`** answers the file's
+**`readBytesSync(path: string): Result<u8[], i32>`** answers the file's
+**bytes**, as they are on disk, or `Err` of exactly the errno `readFileSync`
+answers for that path (`Err(2)` for a missing one, WASI's numbering on a WASI
+build). The `u8[]` has `length === capacity` and belongs to the program, which
+may return it out of the scope that read it. It never exits or panics on an
+I/O error, a dropped result is refused, and a `wasm32` build has none, as for
+`readFileSync`. Under Node and `--emit-ts` it is a Nish `Result` of
+`Array.from(fs.readFileSync(path))`.
+
+- *Tests:* `file_result_forms` (every byte value round trips, natively, under
+  WASI and `--emit-ts`), `fs_mode`; `reject_read_bytes_result_discarded`.
+
+**`readFileBytesSync(path: string): u8[] | null`** is deprecated: use
+`readBytesSync`, which keeps the errno this drops. It answers the file's
 **bytes**, as they are on disk, or `null` for exactly the paths
 `readFileSync` answers an `Err` for. The
 result is an ordinary arena `u8[]` with `length === capacity`, narrowed with
@@ -11955,13 +11972,33 @@ I/O error, and a dropped result is refused, as for `readFileSync`.
 
 - *Tests:* `io_files`, `panics_io_exit`; `reject_write_result_discarded`.
 
+**`writeFileSync(path: string, bytes: readonly u8[]): Result<void, i32>`** is
+the byte form: it creates or truncates the file (`0644`) and writes the
+array's bytes as they are, answering as the string form does, a symbolic
+link as the last component refused with `Err(40)`.
+
+- *Tests:* `file_result_forms`, `fs_mode` (the bytes `0, 128, 255` read back);
+  `reject_write_bytes_result_discarded`.
+
+**`writeFileSync(path: string, data: string, mode: i32): Result<void, i32>`**
+is the mode form: the write `writeFileSyncMode` makes, the file left at
+exactly `mode` before its first byte, answering `Ok()` or `Err` of the
+positive errno that function answers negated (`Err(22)` for a mode outside
+`0..0o777`, `Err(40)` for a symbolic link). A WASI build answers `Err` of
+ENOSYS (`52`), as `writeFileSyncMode` answers `-52` there.
+
+- *Tests:* `file_result_forms`, `fs_mode` (mode `600` read back by `stat`,
+  a `0644` file narrowed, `Err(13)` in a directory it cannot write when not
+  run as root); `reject_write_mode_result_discarded`.
+
 **`appendFileSync(path: string, data: string): Result<void, i32>`** creates
 or appends and writes, answering as `writeFileSync` does. A symbolic link as
 the last component is refused, as for `writeFileSync`.
 
 - *Tests:* `io_files`; `reject_append_result_discarded`.
 
-**`writeFileBytesSync(path: string, bytes: readonly u8[]): i32`** creates or
+**`writeFileBytesSync(path: string, bytes: readonly u8[]): i32`** is
+deprecated: use `writeFileSync(path, bytes)`, which answers a `Result`. It creates or
 truncates the file (`0644`) and writes the array's bytes as they are. A
 symbolic link as the last component is refused (`-40` ELOOP). It
 **answers** `bytes.length` or a negative errno, never a panic.
@@ -11987,7 +12024,8 @@ fallback to `rmdir`. It answers `0`, or a negative errno. Never a panic.
   `reject_unlink_type`, `reject_unlink_wasm`.
 
 **`writeFileSyncMode(path: string, data: string, mode: i32): i32`** is
-`writeFileSync` with the file left at exactly `mode`. An `fchmod(2)` sets it
+deprecated: use `writeFileSync(path, data, mode)`, which answers a `Result`.
+It is `writeFileSync` with the file left at exactly `mode`. An `fchmod(2)` sets it
 **before the first byte is written**, so the umask cannot widen it and a
 wider existing file is narrowed before it holds the new contents. A
 descriptor opened before is not revoked. The file is written **in place**: a
@@ -12002,7 +12040,17 @@ applied). It answers the length written, or a negative errno. Never a panic.
   by `stat`, umask `022` and `077`); `reject_write_file_mode_arity`,
   `reject_write_file_mode_type`, `reject_write_file_mode_wasm`.
 
+**`createFileSync(path: string, data: string, mode: i32): Result<void, i32>`**
+is `createFileExclusiveSync` answering a `Result`: `Ok()`, `Err(17)` (EEXIST)
+when any name is already at `path`, whose bytes it leaves, or `Err` of the
+errno the mode form of `writeFileSync` answers. A WASI build answers `Err` of
+ENOSYS (`52`). A dropped result is refused.
+
+- *Tests:* `file_result_forms`, `fs_mode` (mode `600`, `Err(17)` the second
+  time with the first bytes kept); `reject_create_file_result_discarded`.
+
 **`createFileExclusiveSync(path: string, data: string, mode: i32): i32`** is
+deprecated: use `createFileSync`, which answers a `Result`. It is
 `O_CREAT|O_EXCL` at exactly `mode`, set as for `writeFileSyncMode`. It
 answers `-17` **EEXIST** when any name is already there, a dangling symbolic
 link included, which is never followed. Exactly one of any number of racing
@@ -12027,7 +12075,7 @@ panic.
 
 #### A file a window at a time
 
-`readFileBytesSync` answers the whole file; these four read it **a window at
+`readBytesSync` answers the whole file; these four read it **a window at
 a time** into a `u8[]` the program owns, so memory follows the window rather
 than the file, and a file past 2^31 − 1 bytes is readable (WP44,
 [wp44-streaming-files.md](wp44-streaming-files.md)). No call allocates. Every
@@ -12110,11 +12158,11 @@ as it came in (`tests/cases/io_write_bytes`, compared with
 prelude (`runtime/nish.mjs`) `String.fromBytes` makes each byte one UTF-16
 unit, which leaves as UTF-8, so a byte above 127 becomes two; under
 `--emit-ts` the bytes decode as UTF-8 and a byte that is not UTF-8 becomes
-U+FFFD. `writeBytes` and `writeFileBytesSync` send a `u8[]` as it is on
+U+FFFD. `writeBytes` and the byte form of `writeFileSync` send a `u8[]` as it is on
 every host, and are the route for bytes that are not text.
 
-Paths are relative to the working directory. `readFileSync`
-and `readFileBytesSync` treat a file longer than
+Paths are relative to the working directory. `readFileSync`,
+`readBytesSync` and `readFileBytesSync` treat a file longer than
 2^31 − 1 bytes as one they cannot read, in both number modes, which matches
 Node. Every path, name and argument a builtin hands the OS that holds a NUL
 byte is refused as a missing path is — `null`, `false`, `-1`, `cannot …`
@@ -14079,8 +14127,8 @@ that are not a valid string. Natively the string's bytes are the array's, so
 UTF-16 unit, as `fromCharCode` makes it, so ASCII agrees and a byte above
 127 does not (a C row, [wp33-round-trip.md](wp33-round-trip.md) §3.2); under
 `--emit-ts` the bytes decode as UTF-8, a sequence that is not UTF-8 to
-U+FFFD. Bytes that are not text go out through `writeBytes` and
-`writeFileBytesSync`, which agree on every host. `src/` does not call it
+U+FFFD. Bytes that are not text go out through `writeBytes` and the byte
+form of `writeFileSync`, which agree on every host. `src/` does not call it
 until the release that ships it (the rolling freeze).
 
 - *Lowering:* one range check, one allocation and one `memcpy`
@@ -15513,8 +15561,8 @@ policy](#the-capability-policy); without one, the set is a report.
 | `env` | `getenv`, `geteuid` (`caps_env`) |
 | `exit` | `process.exit`, and `exit` from `nish:process` (`caps_exit`) |
 | `ffi` | any call to a `declare function` (`caps_ffi`) |
-| `fs.read` | `readFileSync`, `readFileBytesSync`, `readdirSync`, `realpathSync`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`) |
-| `fs.write` | `writeFileSync`, `appendFileSync`, `mkdirSync` (`caps_fs_write`), `writeFileBytesSync`, `renameSync`, `unlinkSync` (`caps_fs_replace`), `writeFileSyncMode`, `createFileExclusiveSync`, `mkdirSyncMode` (`caps_fs_mode`) |
+| `fs.read` | `readFileSync`, `readBytesSync`, `readFileBytesSync`, `readdirSync`, `realpathSync`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`) |
+| `fs.write` | `writeFileSync`, `appendFileSync`, `mkdirSync` (`caps_fs_write`), `writeFileBytesSync`, `renameSync`, `unlinkSync` (`caps_fs_replace`), `writeFileSyncMode`, `createFileSync`, `createFileExclusiveSync`, `mkdirSyncMode` (`caps_fs_mode`) |
 | `net` | every `nish:net` export (`caps_net`) |
 | `process.spawn` | `spawnSync`, `spawnSyncTo` (`caps_process_spawn`), `spawnPiped` (`caps_process_spawn_piped`), `spawnPipedWithin` (`caps_process_spawn_piped_within`), `spawn`, `kill`, `waitPid` (`caps_process_wait`), `setNice`, `setIdlePriority`, `setCpuAffinity` (`caps_process_nice`) |
 | `signal` | `signalFd`, `readSignal` (`caps_signal`) |

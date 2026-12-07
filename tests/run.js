@@ -52944,6 +52944,11 @@ export const main = (): number => {
         `${run("bytes", at("rbytes"))} ${[...fs.readFileSync(at("rbytes"))].join(",")}`,
         "exit 0 bytes 0 0,128,255"
       )
+      row(
+        "Result form through a link",
+        `${run("result600", at("link"))} target ${modeOf(at("target"))}`,
+        `exit 1 result600 ${ELOOP} target 644`
+      )
       // A directory this user may not write: root writes it anyway, so the
       // rows are asked only of another user.
       if (process.getuid?.() !== 0) {
