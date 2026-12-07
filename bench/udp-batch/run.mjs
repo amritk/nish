@@ -61,7 +61,8 @@ const f = (x, digits) =>
   x.toLocaleString("en-US", { maximumFractionDigits: digits, minimumFractionDigits: digits })
 const spread = (xs, digits) =>
   `${f(median(xs), digits)} (${f(Math.min(...xs), digits)} to ${f(Math.max(...xs), digits)})`
-const rate = (line, ns) => (field(line, "got") * 1e9) / field(line, ns)
+// A send rate counts the datagrams sent, a receive rate the datagrams read.
+const rate = (line, ns) => (field(line, ns === "send_ns" ? "sent" : "got") * 1e9) / field(line, ns)
 const perDgram = (lines, calls) => median(lines.map((l) => field(l, calls) / field(l, "sent")))
 
 console.log(

@@ -13,9 +13,9 @@
 // wrote. A loopback send queues the datagram on the receiver before it
 // returns, so a round's receive finds its 64 waiting; the receiver's buffer
 // holds one round, which is why the rounds alternate. A short send count is
-// resent from where it stopped, and an Err(11) (-11) on either side is
-// retried at most MISSES times in a row, after which the round's missing
-// datagrams count as lost: a dropped datagram ends the round, never hangs it.
+// resent from where it stopped, and an Err(11) (-11) or an Ok(0) on either
+// side is retried at most MISSES times in a row, after which the round's
+// missing datagrams count as lost: a dropped datagram ends the round, never hangs it.
 // Prints one line: the datagrams sent and read, the nanoseconds spent in the
 // sends and in the receives, and the builtin calls each side made.
 import {
@@ -61,13 +61,13 @@ const sendBatch = (
   while (done < ROUND && misses < MISSES) {
     const r = udpSendBatch(fd, out, offs, lens, to, zeros, zeros, ROUND - done)
     t.sendCalls += 1
-    if (r.isOk()) {
+    if (r.isOk() && r.value > 0) {
       done += r.value
       misses = 0
       for (let i = 0; i < ROUND - done && i < offs.length; i++) {
         offs[i] = (done + i) * size
       }
-    } else if (r.error === 11) {
+    } else if (r.isOk() || r.error === 11) {
       misses++
     } else {
       misses = MISSES
@@ -105,7 +105,7 @@ const recvBatch = (fd: i32, buf: u8[], size: i32, lens: i32[], from: u8[], want:
   while (got < want && misses < MISSES) {
     const r = udpRecvBatch(fd, buf, size, want - got, lens, from)
     t.recvCalls += 1
-    if (r.isOk()) {
+    if (r.isOk() && r.value > 0) {
       for (let k = 0; k < r.value && k < lens.length; k++) {
         if (lens[k] !== size) {
           t.bad += 1
@@ -113,7 +113,7 @@ const recvBatch = (fd: i32, buf: u8[], size: i32, lens: i32[], from: u8[], want:
       }
       got += r.value
       misses = 0
-    } else if (r.error === 11) {
+    } else if (r.isOk() || r.error === 11) {
       misses++
     } else {
       misses = MISSES
