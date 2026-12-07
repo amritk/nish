@@ -605,6 +605,19 @@ awk -v limit="$limit" '
         if (onec in m) { band = (m[onec] - m[one]) / m[one] * 100; printf "; noise band (ring%s vs ring-copy%s) %.1f%%", at1, at1, (band < 0 ? -band : band) }
         printf "\n"
       }
+      # The widest spread between ring and its byte-identical copy at any
+      # minEvents at this C, as a share of the ring median: the noise band
+      # docs/BENCHMARKS.md reads each comparison above against.
+      wide = -1
+      for (li = 1; li <= nl; li++) {
+        if (lorder[li] != "ring" && lorder[li] !~ /^ring@/) continue
+        x = c SUBSEP lorder[li]; xc = c SUBSEP "ring-copy" substr(lorder[li], 5)
+        if (!((x in m) && (xc in m)) || m[x] <= 0) continue
+        s = (m[xc] - m[x]) / m[x] * 100
+        if (s < 0) s = -s
+        if (s > wide) { wide = s; wlab = lorder[li] }
+      }
+      if (wide >= 0) printf "         widest identical-build spread: %.1f%% (%s %.2f vs ring-copy%s %.2f)\n", wide, wlab, m[c SUBSEP wlab], substr(wlab, 5), m[c SUBSEP "ring-copy" substr(wlab, 5)]
       # Each design against its --base-compiler build, beside the band
       # between the design and its byte-identical copy.
       split("ring h1-ring", cd, " ")

@@ -22970,6 +22970,8 @@ if (dealtHere("runtimeChecks")) {
         ["netwrite", "netWrite2 through runtime-net.c's ring slots, and three back-to-back netWrites, each leave as one SEND (NURING-40)"],
         ["keep", "a ring refuses a keep of a place its wait did not lend, keeps at most half its buffers out past later waits, their bytes intact, and receives into all again once they are given back (NURING-63)"],
         ["netviews", "runtime-net.c reads receives of 1,024 bytes or more in place, in order across 7-byte reads and behind a short receive, and a pollWait, a close, a listener's close and a 4 MiB stream leave no buffer kept past its due (NURING-63)"],
+        ["batchnoext", "pollWaitBatch on a ring listener whose ring has no EXT_ARG waits in poll(2) slices: a wait for 4 answers 4 well inside its window, and an unfilled one answers at its maxWaitMs (NURING-45)"],
+        ["batchcap", "pollWaitBatch fills one batch from at most 64 events (NISH_POLL_CHUNK): a wait for 128 with 100 ready and room for 150 answers 64 at once, not 100 at its maxWaitMs (NURING-67)"],
       ]
       for (const [mode, what] of cc.status === 0 ? modes : []) {
         const run = spawnSync(exe, [mode], { encoding: "utf8", timeout: 180_000 })
@@ -41658,8 +41660,12 @@ server.on("exit", (code, sig) => {
       : null
     const bb = build("net_ring_batch", "batch.ts")
     const skips = { 2: "the kernel refused rings", 3: "the kernel takes no seccomp filter", 4: "its io_uring has no IORING_FEAT_EXT_ARG" }
+    // Its accepts wait in pollWait, and its last step drains with pollWait
+    // the 12 events the capped wait left, so pollWait's own sleep on the
+    // ring is the other half of the verdict: with pollWait alone sent past
+    // the direct wait to epoll, its first wait for the clients answered -1.
     const batchName =
-      "net_ring: pollWaitBatch on ring slots answers a full batch at once, a short one at maxWaitMs, a short one at a pollWaitBatchUs window of 300 us in under a millisecond, an idle one at its timeout and caps a batch at ready's room, with every epoll wait refused"
+      "net_ring: pollWaitBatch on ring slots answers a full batch at once, a short one at maxWaitMs, a short one at a pollWaitBatchUs window of 300 us in under a millisecond, an idle one at its timeout and caps a batch at ready's room, and pollWait takes the rest, with every epoll wait refused"
     const br = bb.exe !== null && ne !== null && ne.status === 0 ? spawnSync(noepoll, [bb.exe], { encoding: "utf8", timeout: 60000 }) : null
     if (!known) {
       skip(`${batchName}: noepoll.c names the epoll waits on x86_64 and aarch64 only, not ${process.arch}`)
@@ -41668,7 +41674,8 @@ server.on("exit", (code, sig) => {
     } else {
       check(
         batchName,
-        br !== null && br.status === 0 && br.stdout.includes("batch: a ready of 8 capped a wait for 16 at 4\n"),
+        br !== null && br.status === 0 && br.stdout.includes("batch: a ready of 8 capped a wait for 16 at 4\n") &&
+          /batch: pollWait took the other 12 in \d+ waits\n/.test(br.stdout),
         br === null ? `does not build\n${shown(bb.exe === null ? bb.c : ne)}` : `signal ${br.signal}\n${shown(br)}`
       )
     }
@@ -41718,6 +41725,54 @@ server.on("exit", (code, sig) => {
           name,
           r !== null && r.status === 0 && r.stdout.includes(line),
           r === null ? `does not build\n${shown(bb.c)}` : `signal ${r.signal}\n${shown(r)}`
+        )
+      }
+    }
+    // `batch.ts mixed` (NURING-46): a loop of ring slots, a UDP socket and
+    // signalFd() takes no direct wait, so nr_batch sleeps in poll(2) slices
+    // that wake on nothing and reads no epoll set; a descriptor that becomes
+    // ready in a window is reported by the next call, whose first wait takes
+    // it at once and which then waits out its own window. A loop calling
+    // pollWaitBatch for 256 therefore sees a datagram sent 100 ms into a
+    // 400 ms window at 800 ms, and a SIGTERM sent 300 ms into a 600 ms window
+    // at 1,200 ms: twice maxWaitMs after the first wait began. Each must come
+    // after its first window and before 2 x maxWaitMs plus 150 ms; with
+    // nr_batch's window ten times maxWaitMs, the datagram came after 8,000 ms.
+    {
+      const name =
+        "net_ring: on a loop of ring slots, a UDP socket and signalFd(), a datagram and a SIGTERM reach a pollWaitBatch loop within twice maxWaitMs (NURING-46)"
+      const r = bb.exe === null ? null : spawnSync(bb.exe, ["mixed"], { encoding: "utf8", timeout: 60000 })
+      if (r !== null && r.status === 2) {
+        skip(`${name}: the kernel refused rings`)
+      } else {
+        check(
+          name,
+          r !== null &&
+            r.status === 0 &&
+            r.stdout.includes("mixed: a datagram sent 100 ms into a 400 ms window was reported after ") &&
+            r.stdout.includes("mixed: a SIGTERM sent 300 ms into a 600 ms window was reported after "),
+          r === null ? `does not build\n${shown(bb.c)}` : `signal ${r.signal}\n${shown(r)}`
+        )
+      }
+    }
+    // `batch.ts refused`, under deny.c (NURING-45): with io_uring_setup
+    // refused, the ring listener is a descriptor one and the loop holds no
+    // ring set, so pollWaitBatch is pollWait. Two waits for 8 with a
+    // maxWaitMs of 3,000 answer an accept and a byte at once, under 1,500 ms
+    // together; with nr_poll_wait_batch taking the batch path with no set and
+    // sleeping out the window, they took 6,000 ms.
+    {
+      const name = "net_ring: with io_uring_setup refused, pollWaitBatch on a ring listener answers as pollWait does, not at its maxWaitMs"
+      const r = d === null || d.status !== 0 || bb.exe === null ? null : spawnSync(deny, [bb.exe, "refused"], { encoding: "utf8", timeout: 60000 })
+      if (!known) {
+        skip(`${name}: deny.c names io_uring_setup on x86_64 and aarch64 only, not ${process.arch}`)
+      } else if (r !== null && r.status === 3) {
+        skip(`${name}: the kernel takes no seccomp filter`)
+      } else {
+        check(
+          name,
+          r !== null && r.status === 0 && r.stdout.includes("refused: two waits for 8 on a descriptor listener answered an accept and a byte in "),
+          r === null ? `does not build\n${shown(bb.exe === null ? bb.c : d)}` : `signal ${r.signal}\n${shown(r)}`
         )
       }
     }
