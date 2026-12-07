@@ -6968,16 +6968,19 @@ interface Set<T> {
 /**
  * The global `Temporal`: the subset of TC39's Temporal that this version binds
  * to `nish/temporal` (docs/LANGUAGE.md -> `Temporal`). `Temporal.PlainDate.from(s)`,
- * `new Temporal.PlainTime(13, 5)`, `Temporal.Now.instant()` and a type written
- * `Temporal.PlainDate` are that module's functions and classes, so a program
- * that names them prints the same lines natively and under Node's own
- * `Temporal`. The subset is the ISO 8601 calendar with no time zones: `until`,
+ * `Temporal.PlainTime.of(13, 5, 0, 0, 0, 0)`, `Temporal.Now.instant()` and a type
+ * written `Temporal.PlainDate` are that module's functions and classes. A call
+ * that can fail returns a `Result` where Node's `Temporal` throws, so only a
+ * program whose calls cannot fail prints the same lines natively and under
+ * Node's own `Temporal`. The subset is the ISO 8601 calendar with no time zones: `until`,
  * `since`, `round`, `total` and `with` take Temporal's options objects, and a
  * property bag or a string where a `Temporal.Duration` or another value is
  * taken is refused at compile time with a message naming the spelling the
  * subset has. A value out
- * of range, or a string `from` cannot parse, panics with a message starting
- * `RangeError:`, as Temporal throws one.
+ * of range, or a string `from` cannot parse, is an `Err` whose text starts
+ * `RangeError:` or `TypeError:`, the message Temporal's exception carries.
+ * No class has a public constructor: `new Temporal.X(...)` is refused, naming
+ * `Temporal.X.of(...)`, which checks the fields and returns a `Result`.
  *
  * `lib.esnext.temporal` declares the whole of `Temporal`; this file is checked
  * against `lib.es2022`, which has none, so this is the declaration `tsc` reads.
@@ -7027,7 +7030,7 @@ declare namespace Temporal {
 
   /** How `with` treats a field out of range. */
   interface AssignOptions {
-    /** `"constrain"` (the default) clamps the field; `"reject"` panics. */
+    /** `"constrain"` (the default) clamps the field; `"reject"` answers an `Err`. */
     overflow?: string;
   }
 
@@ -7062,20 +7065,22 @@ declare namespace Temporal {
 
   /** A calendar date in the ISO 8601 calendar, with no time and no time zone. */
   class PlainDate {
+    /** Refused: `new Temporal.PlainDate` is written `Temporal.PlainDate.of`, which checks the fields. */
+    private constructor();
     /**
-     * The date with these ISO fields; one out of range panics. Capability: none.
+     * The date with these ISO fields. Capability: none.
      * @param isoYear The year; the date must fall in Temporal's range, -271821-04-19 to +275760-09-13.
      * @param isoMonth The month, 1 to 12.
      * @param isoDay The day of the month, 1 to its last day.
+     * @returns The date, or an `Err` with the `RangeError` text when a field is out of range.
      */
-    constructor(isoYear: i32, isoMonth: i32, isoDay: i32);
+    static of(isoYear: i32, isoMonth: i32, isoDay: i32): Result<PlainDate, string>;
     /**
-     * Parse an ISO 8601 date, `"2024-02-29"`; a string it cannot read panics.
-     * Capability: none.
+     * Parse an ISO 8601 date, `"2024-02-29"`. Capability: none.
      * @param text The date, which may carry a time, an offset and annotations it ignores.
-     * @returns The date it names.
+     * @returns The date it names, or an `Err` with the `RangeError` text for a string it cannot read.
      */
-    static from(text: string): PlainDate;
+    static from(text: string): Result<PlainDate, string>;
     /**
      * Order two dates. Capability: none.
      * @param a The first date.
@@ -7130,62 +7135,65 @@ declare namespace Temporal {
     /**
      * The date a duration later, constraining a day past a month's end. Capability: none.
      * @param duration The duration to add.
-     * @returns The later date.
+     * @returns The later date, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    add(duration: Duration): PlainDate;
+    add(duration: Duration): Result<PlainDate, string>;
     /**
      * The date a duration earlier. Capability: none.
      * @param duration The duration to subtract.
-     * @returns The earlier date.
+     * @returns The earlier date, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    subtract(duration: Duration): PlainDate;
+    subtract(duration: Duration): Result<PlainDate, string>;
     /**
      * The days from this date to `other`. Capability: none.
      * @param other The later date.
      * @param options The units and rounding to answer in; left out, Temporal's defaults.
-     * @returns The difference, in days unless `options` names other units.
+     * @returns The difference, in days unless `options` names other units, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    until(other: PlainDate, options?: DifferenceOptions): Duration;
+    until(other: PlainDate, options?: DifferenceOptions): Result<Duration, string>;
     /**
      * The days from `other` to this date. Capability: none.
      * @param other The earlier date.
      * @param options The units and rounding to answer in; left out, Temporal's defaults.
-     * @returns The difference, in days unless `options` names other units.
+     * @returns The difference, in days unless `options` names other units, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    since(other: PlainDate, options?: DifferenceOptions): Duration;
+    since(other: PlainDate, options?: DifferenceOptions): Result<Duration, string>;
     /**
      * This date with some fields replaced. Capability: none.
      * @param fields The fields to replace.
-     * @param options `{ overflow: "reject" }` panics on a field out of range instead of constraining it.
-     * @returns The new date.
+     * @param options `{ overflow: "reject" }` answers an `Err` for a field out of range instead of constraining it.
+     * @returns The new date, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    with(fields: PlainDateLike, options?: AssignOptions): PlainDate;
+    with(fields: PlainDateLike, options?: AssignOptions): Result<PlainDate, string>;
     /**
      * This date at a time of day. Capability: none.
      * @param time The time.
-     * @returns The date-time.
+     * @returns The date-time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    toPlainDateTime(time: PlainTime): PlainDateTime;
+    toPlainDateTime(time: PlainTime): Result<PlainDateTime, string>;
   }
 
   /** A wall-clock time of day, with no date and no time zone. */
   class PlainTime {
+    /** Refused: `new Temporal.PlainTime` is written `Temporal.PlainTime.of`, which checks the fields. */
+    private constructor();
     /**
-     * The time with these fields; one out of range panics. Capability: none.
+     * The time with these fields. Capability: none.
      * @param hour The hour, 0 to 23.
      * @param minute The minute, 0 to 59.
      * @param second The second, 0 to 59.
      * @param millisecond The millisecond, 0 to 999.
      * @param microsecond The microsecond, 0 to 999.
      * @param nanosecond The nanosecond, 0 to 999.
+     * @returns The time, or an `Err` with the `RangeError` text when a field is out of range.
      */
-    constructor(hour?: i32, minute?: i32, second?: i32, millisecond?: i32, microsecond?: i32, nanosecond?: i32);
+    static of(hour: i32, minute: i32, second: i32, millisecond: i32, microsecond: i32, nanosecond: i32): Result<PlainTime, string>;
     /**
-     * Parse an ISO 8601 time, `"13:05"`; a string it cannot read panics. Capability: none.
+     * Parse an ISO 8601 time, `"13:05"`. Capability: none.
      * @param text The time, or a date-time whose time it takes.
-     * @returns The time it names.
+     * @returns The time it names, or an `Err` with the `RangeError` text for a string it cannot read.
      */
-    static from(text: string): PlainTime;
+    static from(text: string): Result<PlainTime, string>;
     /**
      * Order two times. Capability: none.
      * @param a The first time.
@@ -7224,48 +7232,50 @@ declare namespace Temporal {
     /**
      * The time a duration later, wrapping past midnight. Capability: none.
      * @param duration The duration to add.
-     * @returns The later time.
+     * @returns The later time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    add(duration: Duration): PlainTime;
+    add(duration: Duration): Result<PlainTime, string>;
     /**
      * The time a duration earlier, wrapping past midnight. Capability: none.
      * @param duration The duration to subtract.
-     * @returns The earlier time.
+     * @returns The earlier time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    subtract(duration: Duration): PlainTime;
+    subtract(duration: Duration): Result<PlainTime, string>;
     /**
      * The time from this one to `other`. Capability: none.
      * @param other The other time.
      * @param options The units and rounding to answer in; left out, Temporal's defaults.
-     * @returns The difference, in hours and smaller units unless `options` names other units.
+     * @returns The difference, in hours and smaller units unless `options` names other units, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    until(other: PlainTime, options?: DifferenceOptions): Duration;
+    until(other: PlainTime, options?: DifferenceOptions): Result<Duration, string>;
     /**
      * The time from `other` to this one. Capability: none.
      * @param other The other time.
      * @param options The units and rounding to answer in; left out, Temporal's defaults.
-     * @returns The difference, in hours and smaller units unless `options` names other units.
+     * @returns The difference, in hours and smaller units unless `options` names other units, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    since(other: PlainTime, options?: DifferenceOptions): Duration;
+    since(other: PlainTime, options?: DifferenceOptions): Result<Duration, string>;
     /**
      * This time rounded to `smallestUnit`. Capability: none.
      * @param options The unit, increment and mode to round with.
-     * @returns The rounded time.
+     * @returns The rounded time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    round(options: RoundOptions): PlainTime;
+    round(options: RoundOptions): Result<PlainTime, string>;
     /**
      * This time with some fields replaced. Capability: none.
      * @param fields The fields to replace.
-     * @param options `{ overflow: "reject" }` panics on a field out of range instead of constraining it.
-     * @returns The new time.
+     * @param options `{ overflow: "reject" }` answers an `Err` for a field out of range instead of constraining it.
+     * @returns The new time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    with(fields: PlainTimeLike, options?: AssignOptions): PlainTime;
+    with(fields: PlainTimeLike, options?: AssignOptions): Result<PlainTime, string>;
   }
 
   /** A calendar date and a wall-clock time, with no time zone. */
   class PlainDateTime {
+    /** Refused: `new Temporal.PlainDateTime` is written `Temporal.PlainDateTime.of`, which checks the fields. */
+    private constructor();
     /**
-     * The date-time with these fields; one out of range panics. Capability: none.
+     * The date-time with these fields. Capability: none.
      * @param isoYear The year.
      * @param isoMonth The month, 1 to 12.
      * @param isoDay The day of the month.
@@ -7275,25 +7285,25 @@ declare namespace Temporal {
      * @param millisecond The millisecond, 0 to 999.
      * @param microsecond The microsecond, 0 to 999.
      * @param nanosecond The nanosecond, 0 to 999.
+     * @returns The date-time, or an `Err` with the `RangeError` text when a field is out of range.
      */
-    constructor(
+    static of(
       isoYear: i32,
       isoMonth: i32,
       isoDay: i32,
-      hour?: i32,
-      minute?: i32,
-      second?: i32,
-      millisecond?: i32,
-      microsecond?: i32,
-      nanosecond?: i32
-    );
+      hour: i32,
+      minute: i32,
+      second: i32,
+      millisecond: i32,
+      microsecond: i32,
+      nanosecond: i32
+    ): Result<PlainDateTime, string>;
     /**
-     * Parse an ISO 8601 date-time, `"2024-02-29T13:05"`; a string it cannot read
-     * panics. Capability: none.
+     * Parse an ISO 8601 date-time, `"2024-02-29T13:05"`. Capability: none.
      * @param text The date-time; a date alone is taken at midnight.
-     * @returns The date-time it names.
+     * @returns The date-time it names, or an `Err` with the `RangeError` text for a string it cannot read.
      */
-    static from(text: string): PlainDateTime;
+    static from(text: string): Result<PlainDateTime, string>;
     /**
      * Order two date-times. Capability: none.
      * @param a The first date-time.
@@ -7364,9 +7374,9 @@ declare namespace Temporal {
     /**
      * The same date at another time. Capability: none.
      * @param time The time.
-     * @returns The date-time.
+     * @returns The date-time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    withPlainTime(time: PlainTime): PlainDateTime;
+    withPlainTime(time: PlainTime): Result<PlainDateTime, string>;
     /**
      * Whether two date-times are the same. Capability: none.
      * @param other The other date-time.
@@ -7376,49 +7386,50 @@ declare namespace Temporal {
     /**
      * The date-time a duration later. Capability: none.
      * @param duration The duration to add.
-     * @returns The later date-time.
+     * @returns The later date-time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    add(duration: Duration): PlainDateTime;
+    add(duration: Duration): Result<PlainDateTime, string>;
     /**
      * The date-time a duration earlier. Capability: none.
      * @param duration The duration to subtract.
-     * @returns The earlier date-time.
+     * @returns The earlier date-time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    subtract(duration: Duration): PlainDateTime;
+    subtract(duration: Duration): Result<PlainDateTime, string>;
     /**
      * The time from this date-time to `other`. Capability: none.
      * @param other The other date-time.
      * @param options The units and rounding to answer in; left out, Temporal's defaults.
-     * @returns The difference, in days and smaller units unless `options` names other units.
+     * @returns The difference, in days and smaller units unless `options` names other units, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    until(other: PlainDateTime, options?: DifferenceOptions): Duration;
+    until(other: PlainDateTime, options?: DifferenceOptions): Result<Duration, string>;
     /**
      * The time from `other` to this date-time. Capability: none.
      * @param other The other date-time.
      * @param options The units and rounding to answer in; left out, Temporal's defaults.
-     * @returns The difference, in days and smaller units unless `options` names other units.
+     * @returns The difference, in days and smaller units unless `options` names other units, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    since(other: PlainDateTime, options?: DifferenceOptions): Duration;
+    since(other: PlainDateTime, options?: DifferenceOptions): Result<Duration, string>;
     /**
      * This date-time rounded to `smallestUnit`. Capability: none.
      * @param options The unit, increment and mode to round with.
-     * @returns The rounded date-time.
+     * @returns The rounded date-time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    round(options: RoundOptions): PlainDateTime;
+    round(options: RoundOptions): Result<PlainDateTime, string>;
     /**
      * This date-time with some fields replaced. Capability: none.
      * @param fields The fields to replace.
-     * @param options `{ overflow: "reject" }` panics on a field out of range instead of constraining it.
-     * @returns The new date-time.
+     * @param options `{ overflow: "reject" }` answers an `Err` for a field out of range instead of constraining it.
+     * @returns The new date-time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    with(fields: PlainDateTimeLike, options?: AssignOptions): PlainDateTime;
+    with(fields: PlainDateTimeLike, options?: AssignOptions): Result<PlainDateTime, string>;
   }
 
   /** An amount of time in calendar and clock units, all of one sign. */
   class Duration {
+    /** Refused: `new Temporal.Duration` is written `Temporal.Duration.of`, which checks the fields. */
+    private constructor();
     /**
-     * The duration with these fields; mixed signs or a field out of range panic.
-     * Capability: none.
+     * The duration with these fields. Capability: none.
      * @param years The years.
      * @param months The months.
      * @param weeks The weeks.
@@ -7429,34 +7440,34 @@ declare namespace Temporal {
      * @param milliseconds The milliseconds.
      * @param microseconds The microseconds.
      * @param nanoseconds The nanoseconds.
+     * @returns The duration, or an `Err` with the `RangeError` text for mixed signs or a field out of range.
      */
-    constructor(
-      years?: i64,
-      months?: i64,
-      weeks?: i64,
-      days?: i64,
-      hours?: i64,
-      minutes?: i64,
-      seconds?: i64,
-      milliseconds?: i64,
-      microseconds?: i64,
-      nanoseconds?: i64
-    );
+    static of(
+      years: i64,
+      months: i64,
+      weeks: i64,
+      days: i64,
+      hours: i64,
+      minutes: i64,
+      seconds: i64,
+      milliseconds: i64,
+      microseconds: i64,
+      nanoseconds: i64
+    ): Result<Duration, string>;
     /**
-     * Parse an ISO 8601 duration, `"P1DT2H"`; a string it cannot read panics.
-     * Capability: none.
+     * Parse an ISO 8601 duration, `"P1DT2H"`. Capability: none.
      * @param text The duration.
-     * @returns The duration it names.
+     * @returns The duration it names, or an `Err` with the `RangeError` text for a string it cannot read.
      */
-    static from(text: string): Duration;
+    static from(text: string): Result<Duration, string>;
     /**
-     * Order two durations by length; one with calendar units other than days panics.
-     * Capability: none.
+     * Order two durations by length. Capability: none.
      * @param a The first duration.
      * @param b The second duration.
-     * @returns -1, 0 or 1 as `a` is shorter than, as long as or longer than `b`.
+     * @returns -1, 0 or 1 as `a` is shorter than, as long as or longer than `b`, or
+     *   an `Err` with the `RangeError` text when either has years, months or weeks.
      */
-    static compare(a: Duration, b: Duration): i32;
+    static compare(a: Duration, b: Duration): Result<i32, string>;
     /** The years. */
     readonly years: i64;
     /** The months. */
@@ -7502,54 +7513,59 @@ declare namespace Temporal {
      */
     abs(): Duration;
     /**
-     * The sum of two durations; calendar units other than days panic. Capability: none.
+     * The sum of two durations; years, months or weeks are an `Err`. Capability: none.
      * @param other The duration to add.
-     * @returns The sum, balanced up to its largest unit.
+     * @returns The sum, balanced up to its largest unit, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    add(other: Duration): Duration;
+    add(other: Duration): Result<Duration, string>;
     /**
-     * The difference of two durations; calendar units other than days panic.
+     * The difference of two durations; years, months or weeks are an `Err`.
      * Capability: none.
      * @param other The duration to subtract.
-     * @returns The difference, balanced up to its largest unit.
+     * @returns The difference, balanced up to its largest unit, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    subtract(other: Duration): Duration;
+    subtract(other: Duration): Result<Duration, string>;
     /**
      * This duration rounded and balanced, in days and smaller units. Capability: none.
      * @param options The units, increment and mode to round with.
-     * @returns The rounded duration.
+     * @returns The rounded duration, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    round(options: RoundOptions): Duration;
+    round(options: RoundOptions): Result<Duration, string>;
     /**
      * This duration as a count of one unit, day or smaller. Capability: none.
      * @param options The unit to count in.
-     * @returns The count, with a fraction.
+     * @returns The count, with a fraction, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    total(options: TotalOptions): f64;
+    total(options: TotalOptions): Result<f64, string>;
   }
 
   /** An exact point in time, counted from the Unix epoch in nanoseconds. */
   class Instant {
     /**
      * Temporal's constructor takes a `bigint`, which Nish has no type for, so
-     * `new Temporal.Instant` is refused: write `Temporal.Instant.from` or
-     * `Temporal.Instant.fromEpochMilliseconds`.
+     * `new Temporal.Instant` is refused: write `Temporal.Instant.of`,
+     * `Temporal.Instant.from` or `Temporal.Instant.fromEpochMilliseconds`.
      */
     private constructor();
     /**
-     * Parse an ISO 8601 instant, which needs an offset or `Z`; a string it cannot
-     * read panics. Capability: none.
-     * @param text The instant, `"2024-02-29T12:00:00Z"`.
-     * @returns The instant it names.
+     * The instant some seconds and nanoseconds from the epoch. Capability: none.
+     * @param epochSeconds The whole seconds since 1970-01-01T00:00:00Z.
+     * @param nanoseconds The nanoseconds past them.
+     * @returns The instant, or an `Err` with the `RangeError` text for a value outside Temporal's range.
      */
-    static from(text: string): Instant;
+    static of(epochSeconds: i64, nanoseconds: i64): Result<Instant, string>;
     /**
-     * The instant some milliseconds from the epoch; a fraction or a value out of
-     * range panics. Capability: none.
-     * @param epochMilliseconds The milliseconds since 1970-01-01T00:00:00Z.
-     * @returns The instant.
+     * Parse an ISO 8601 instant, which needs an offset or `Z`. Capability: none.
+     * @param text The instant, `"2024-02-29T12:00:00Z"`.
+     * @returns The instant it names, or an `Err` with the `RangeError` text for a string it cannot read.
      */
-    static fromEpochMilliseconds(epochMilliseconds: f64): Instant;
+    static from(text: string): Result<Instant, string>;
+    /**
+     * The instant some milliseconds from the epoch. Capability: none.
+     * @param epochMilliseconds The milliseconds since 1970-01-01T00:00:00Z.
+     * @returns The instant, or an `Err` with the `RangeError` text for a fraction or a value out of range.
+     */
+    static fromEpochMilliseconds(epochMilliseconds: f64): Result<Instant, string>;
     /**
      * Order two instants. Capability: none.
      * @param a The first instant.
@@ -7576,36 +7592,36 @@ declare namespace Temporal {
      */
     equals(other: Instant): boolean;
     /**
-     * The instant a duration later; days or a larger unit panic. Capability: none.
+     * The instant a duration later; days or a larger unit are an `Err`. Capability: none.
      * @param duration The duration to add, in hours and smaller units.
-     * @returns The later instant.
+     * @returns The later instant, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    add(duration: Duration): Instant;
+    add(duration: Duration): Result<Instant, string>;
     /**
-     * The instant a duration earlier; days or a larger unit panic. Capability: none.
+     * The instant a duration earlier; days or a larger unit are an `Err`. Capability: none.
      * @param duration The duration to subtract, in hours and smaller units.
-     * @returns The earlier instant.
+     * @returns The earlier instant, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    subtract(duration: Duration): Instant;
+    subtract(duration: Duration): Result<Instant, string>;
     /**
      * The time from this instant to `other`. Capability: none.
      * @param other The other instant.
      * @param options The units and rounding to answer in; left out, Temporal's defaults.
-     * @returns The difference, in seconds and smaller units unless `options` names other units.
+     * @returns The difference, in seconds and smaller units unless `options` names other units, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    until(other: Instant, options?: DifferenceOptions): Duration;
+    until(other: Instant, options?: DifferenceOptions): Result<Duration, string>;
     /**
      * The time from `other` to this instant. Capability: none.
      * @param other The other instant.
      * @param options The units and rounding to answer in; left out, Temporal's defaults.
-     * @returns The difference, in seconds and smaller units unless `options` names other units.
+     * @returns The difference, in seconds and smaller units unless `options` names other units, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    since(other: Instant, options?: DifferenceOptions): Duration;
+    since(other: Instant, options?: DifferenceOptions): Result<Duration, string>;
     /**
      * This instant rounded to `smallestUnit`. Capability: none.
      * @param options The unit, increment and mode to round with.
-     * @returns The rounded instant.
+     * @returns The rounded instant, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    round(options: RoundOptions): Instant;
+    round(options: RoundOptions): Result<Instant, string>;
   }
 }

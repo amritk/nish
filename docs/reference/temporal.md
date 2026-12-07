@@ -24,10 +24,12 @@ import {
   durationCompare,
   durationFrom,
   durationFromOrNull,
+  durationOf,
   instantCompare,
   instantFrom,
   instantFromEpochMilliseconds,
   instantFromOrNull,
+  instantOf,
   nowInstant,
   nowPlainDateISO,
   nowPlainDateTimeISO,
@@ -37,38 +39,43 @@ import {
   plainDateCompare,
   plainDateFrom,
   plainDateFromOrNull,
+  plainDateOf,
   plainDateTimeCompare,
   plainDateTimeFrom,
   plainDateTimeFromOrNull,
+  plainDateTimeOf,
   plainMonthDayFrom,
   plainMonthDayFromOrNull,
+  plainMonthDayOf,
   plainTimeCompare,
   plainTimeFrom,
   plainTimeFromOrNull,
+  plainTimeOf,
   plainYearMonthCompare,
   plainYearMonthFrom,
   plainYearMonthFromOrNull,
-  tryPlainDate,
-  tryPlainDateFrom,
-  tryZonedDateTimeFrom,
+  plainYearMonthOf,
   zonedDateTimeCompare,
   zonedDateTimeFrom,
   zonedDateTimeFromOrNull,
+  zonedDateTimeOf,
 } from "nish/temporal";
 ```
 
 <scalar-code-group>
 
 ```ts example.ts
-import { PlainDate, Duration, plainDateFrom } from "nish/temporal";
+import { PlainDate, durationOf, plainDateFrom } from "nish/temporal";
 
-export const main = (): i32 => {
-  const due: PlainDate = plainDateFrom("2024-01-31");
-  const next: PlainDate = due.add(new Duration(0, 1));   // 2024-02-29
+const run = (): Result<void, string> => {
+  const due: PlainDate = plainDateFrom("2024-01-31").orReturn();
+  const next: PlainDate = due.add(durationOf(0, 1).orReturn()).orReturn(); // 2024-02-29
   console.log(next.toString());
-  console.log(due.until(next).toString());              // P29D
-  return 0;
+  console.log(due.until(next).orReturn().toString());                     // P29D
+  return Ok();
 };
+
+export const main = (): i32 => (run().ok ? 0 : 1);
 ```
 
 </scalar-code-group>
@@ -89,7 +96,13 @@ export const main = (): i32 => {
 
 <scalar-card title="duration​From​Or​Null" icon="phosphor/regular/function" href="#durationfromornull">
 
-`durationFrom`, answering `null` instead of panicking on a string it refuses.
+`durationFrom`, answering `null` instead of `Err` on a string it refuses.
+
+</scalar-card>
+
+<scalar-card title="duration​Of" icon="phosphor/regular/function" href="#durationof">
+
+The duration, as `new Temporal.Duration(...)`; every field defaults to 0.
 
 </scalar-card>
 
@@ -113,7 +126,13 @@ export const main = (): i32 => {
 
 <scalar-card title="instant​From​Or​Null" icon="phosphor/regular/function" href="#instantfromornull">
 
-`instantFrom`, answering `null` instead of panicking on a string it refuses.
+`instantFrom`, answering `null` instead of `Err` on a string it refuses.
+
+</scalar-card>
+
+<scalar-card title="instant​Of" icon="phosphor/regular/function" href="#instantof">
+
+The instant `epochSeconds` seconds and `nanoseconds` nanoseconds after the epoch.
 
 </scalar-card>
 
@@ -167,7 +186,13 @@ export const main = (): i32 => {
 
 <scalar-card title="plain​Date​From​Or​Null" icon="phosphor/regular/function" href="#plaindatefromornull">
 
-`plainDateFrom`, answering `null` instead of panicking on a string it refuses.
+`plainDateFrom`, answering `null` instead of `Err` on a string it refuses.
+
+</scalar-card>
+
+<scalar-card title="plain​Date​Of" icon="phosphor/regular/function" href="#plaindateof">
+
+The date `isoYear-isoMonth-isoDay`, as `new Temporal.PlainDate(y, m, d)`, or a `RangeError` when the fields name no date, or one outside Temporal's range of -271821-04-19 to +275760-09-13.
 
 </scalar-card>
 
@@ -185,7 +210,13 @@ export const main = (): i32 => {
 
 <scalar-card title="plain​Date​Time​From​Or​Null" icon="phosphor/regular/function" href="#plaindatetimefromornull">
 
-`plainDateTimeFrom`, answering `null` instead of panicking on a string it refuses.
+`plainDateTimeFrom`, answering `null` instead of `Err` on a string it refuses.
+
+</scalar-card>
+
+<scalar-card title="plain​Date​Time​Of" icon="phosphor/regular/function" href="#plaindatetimeof">
+
+The date-time, as `new Temporal.PlainDateTime(...)`; the time fields default to 0.
 
 </scalar-card>
 
@@ -197,7 +228,13 @@ export const main = (): i32 => {
 
 <scalar-card title="plain​Month​Day​From​Or​Null" icon="phosphor/regular/function" href="#plainmonthdayfromornull">
 
-`plainMonthDayFrom`, answering `null` instead of panicking on a string it refuses.
+`plainMonthDayFrom`, answering `null` instead of `Err` on a string it refuses.
+
+</scalar-card>
+
+<scalar-card title="plain​Month​Day​Of" icon="phosphor/regular/function" href="#plainmonthdayof">
+
+The day `isoMonth-isoDay`, as `new Temporal.PlainMonthDay(m, d)`, or a `RangeError` when the fields name no day of 1972.
 
 </scalar-card>
 
@@ -215,7 +252,13 @@ export const main = (): i32 => {
 
 <scalar-card title="plain​Time​From​Or​Null" icon="phosphor/regular/function" href="#plaintimefromornull">
 
-`plainTimeFrom`, answering `null` instead of panicking on a string it refuses.
+`plainTimeFrom`, answering `null` instead of `Err` on a string it refuses.
+
+</scalar-card>
+
+<scalar-card title="plain​Time​Of" icon="phosphor/regular/function" href="#plaintimeof">
+
+The time `hour:minute:second.millisecond microsecond nanosecond`, as `new Temporal.PlainTime(...)`; every field defaults to 0, so `plainTimeOf()` is midnight.
 
 </scalar-card>
 
@@ -233,25 +276,13 @@ export const main = (): i32 => {
 
 <scalar-card title="plain​Year​Month​From​Or​Null" icon="phosphor/regular/function" href="#plainyearmonthfromornull">
 
-`plainYearMonthFrom`, answering `null` instead of panicking on a string it refuses.
+`plainYearMonthFrom`, answering `null` instead of `Err` on a string it refuses.
 
 </scalar-card>
 
-<scalar-card title="try​Plain​Date" icon="phosphor/regular/function" href="#tryplaindate">
+<scalar-card title="plain​Year​Month​Of" icon="phosphor/regular/function" href="#plainyearmonthof">
 
-`new PlainDate(isoYear, isoMonth, isoDay)`, answering fields that name no date, or one outside Temporal's range, as `Err` where the constructor panics.
-
-</scalar-card>
-
-<scalar-card title="try​Plain​Date​From" icon="phosphor/regular/function" href="#tryplaindatefrom">
-
-`plainDateFrom`, answering a string it refuses as `Err` where `plainDateFrom` panics.
-
-</scalar-card>
-
-<scalar-card title="try​Zoned​Date​Time​From" icon="phosphor/regular/function" href="#tryzoneddatetimefrom">
-
-`zonedDateTimeFrom` as a `Result`: the moment, or the reason it was refused.
+The month `isoYear-isoMonth`, as `new Temporal.PlainYearMonth(y, m)`, or a `RangeError` when the month is not 1 to 12, or the year-month is outside Temporal's range of -271821-04 to +275760-09.
 
 </scalar-card>
 
@@ -269,7 +300,13 @@ export const main = (): i32 => {
 
 <scalar-card title="zoned​Date​Time​From​Or​Null" icon="phosphor/regular/function" href="#zoneddatetimefromornull">
 
-`zonedDateTimeFrom`, answering `null` instead of panicking on a string it refuses.
+`zonedDateTimeFrom`, answering `null` instead of `Err` on a string it refuses.
+
+</scalar-card>
+
+<scalar-card title="zoned​Date​Time​Of" icon="phosphor/regular/function" href="#zoneddatetimeof">
+
+The moment `epochSeconds` seconds and `nanoseconds` nanoseconds after the epoch, in the zone `timeZoneId`.
 
 </scalar-card>
 
@@ -393,8 +430,8 @@ The arithmetic follows the specification's: `add` constrains a day past the
 end of the month (`2024-01-31` plus a month is `2024-02-29`), `until` and
 `since` answer the largest unit Temporal's default does (days for a date or a
 date-time, hours for a time, seconds for an instant), and a string Temporal
-refuses with a `RangeError` panics here with a message that starts
-`RangeError:`. The `...OrNull` functions are this module's own: the same
+refuses with a `RangeError` is an `Err` here whose text starts
+`RangeError:`, and so is every other call that can fail. The `...OrNull` functions are this module's own: the same
 parse, answering `null` instead.
 
 </scalar-detail>
@@ -407,7 +444,7 @@ only the ones it changes: `until` and `since` take a `DifferenceOptions`
 `RoundOptions`, `Duration.total` a `TotalOptions`, and `with` a
 `PlainDateLike`, `PlainTimeLike` or `PlainDateTimeLike` with an
 `AssignOptions` (`{ overflow: "reject" }`). A unit, mode or increment
-Temporal refuses panics with its `RangeError`.
+Temporal refuses answers `Err` with its `RangeError` text.
 
 </scalar-detail>
 
@@ -421,8 +458,8 @@ formatting, and `epochNanoseconds`, which is a `bigint` in JavaScript. An
 `Instant` is any nanosecond in Temporal's range of ±10^8 days from 1970,
 held as `i64` seconds and `i32` nanoseconds; `epochNanosecondsI64` answers
 its nanoseconds as one `i64` (a `bigint` to a JavaScript host) for
-1677-09-21 to 2262-04-11, the range an `i64` holds, and panics with a
-`RangeError` outside it. A `Duration`'s fields are `i64`, which is narrower
+1677-09-21 to 2262-04-11, the range an `i64` holds, and answers `Err` with the
+`RangeError` text outside it. A `Duration`'s fields are `i64`, which is narrower
 than Temporal's for microseconds and nanoseconds alone.
 
 </scalar-detail>
@@ -439,13 +476,16 @@ importing program's flat symbol namespace (`docs/wp26-stdlib.md` §3e).
 ### durationCompare
 
 `Temporal.Duration.compare(a, b)`: -1, 0 or 1 as `a` is shorter than, as
-long as, or longer than `b`, each day counted as 24 hours. Panics with a
-`RangeError` when either has years, months or weeks, which Temporal
+long as, or longer than `b`, each day counted as 24 hours. Answers `Err` with the
+`RangeError` text when either has years, months or weeks, which Temporal
 compares only against a `relativeTo` date; two durations with the same
 fields compare equal whatever they hold.
 
 ```ts
-const durationCompare: (a: Duration, b: Duration) => i32
+const durationCompare: (
+  a: Duration,
+  b: Duration,
+) => Result<i32, string>
 ```
 
 <scalar-field name="a" type="Duration" required>
@@ -460,7 +500,7 @@ the second duration
 
 </scalar-field>
 
-<scalar-field name="returns" type="i32">
+<scalar-field name="returns" type="Result&lt;i32, string&gt;">
 
 the order of the two
 
@@ -471,10 +511,12 @@ the order of the two
 `Temporal.Duration.from(text)`: the duration an ISO 8601 string names,
 `[+-]P[nY][nM][nW][nD][T[nH][nM][nS]]` in either case, where the last time
 field may have a fraction of up to nine digits (`PT1.5H` is an hour and 30
-minutes). Panics with a `RangeError` on anything else.
+minutes). Answers `Err` with the `RangeError` text on anything else.
 
 ```ts
-const durationFrom: (text: string) => Duration
+const durationFrom: (
+  text: string,
+) => Result<Duration, string>
 ```
 
 <scalar-field name="text" type="string" required>
@@ -483,7 +525,7 @@ such as `P1Y2M`, `PT36H` or `-P1DT0.5S`
 
 </scalar-field>
 
-<scalar-field name="returns" type="Duration">
+<scalar-field name="returns" type="Result&lt;Duration, string&gt;">
 
 the duration
 
@@ -491,7 +533,7 @@ the duration
 
 ### durationFromOrNull
 
-`durationFrom`, answering `null` instead of panicking on a string it
+`durationFrom`, answering `null` instead of `Err` on a string it
 refuses. Not part of Temporal.
 
 ```ts
@@ -507,6 +549,95 @@ the string to parse
 <scalar-field name="returns" type="Duration | null">
 
 the duration, or `null`
+
+</scalar-field>
+
+### durationOf
+
+The duration, as `new Temporal.Duration(...)`; every field defaults to 0.
+A `RangeError` when two fields have different signs, when `years`,
+`months` or `weeks` reaches 2^32, when the rest comes to 2^53 seconds or
+more, or when `microseconds` or `nanoseconds` is the least `i64`, whose
+negation does not fit.
+
+```ts
+const durationOf: (
+  years: i64 = 0,
+  months: i64 = 0,
+  weeks: i64 = 0,
+  days: i64 = 0,
+  hours: i64 = 0,
+  minutes: i64 = 0,
+  seconds: i64 = 0,
+  milliseconds: i64 = 0,
+  microseconds: i64 = 0,
+  nanoseconds: i64 = 0,
+) => Result<Duration, string>
+```
+
+<scalar-field name="years" type="i64">
+
+years
+
+</scalar-field>
+
+<scalar-field name="months" type="i64">
+
+months
+
+</scalar-field>
+
+<scalar-field name="weeks" type="i64">
+
+weeks
+
+</scalar-field>
+
+<scalar-field name="days" type="i64">
+
+days
+
+</scalar-field>
+
+<scalar-field name="hours" type="i64">
+
+hours
+
+</scalar-field>
+
+<scalar-field name="minutes" type="i64">
+
+minutes
+
+</scalar-field>
+
+<scalar-field name="seconds" type="i64">
+
+seconds
+
+</scalar-field>
+
+<scalar-field name="milliseconds" type="i64">
+
+milliseconds
+
+</scalar-field>
+
+<scalar-field name="microseconds" type="i64">
+
+microseconds
+
+</scalar-field>
+
+<scalar-field name="nanoseconds" type="i64">
+
+nanoseconds
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;Duration, string&gt;">
+
+the duration, or the `RangeError`
 
 </scalar-field>
 
@@ -542,11 +673,11 @@ the order of the two
 `Temporal.Instant.from(text)`: the instant an RFC 9557 string names. It
 must have a date, a time and either `Z` or a numeric offset, which is
 subtracted (`2024-01-15T09:05+01:00` is `2024-01-15T08:05:00Z`); a
-bracketed time zone after it is ignored. Panics with a `RangeError` on
+bracketed time zone after it is ignored. Answers `Err` with the `RangeError` text on
 anything else.
 
 ```ts
-const instantFrom: (text: string) => Instant
+const instantFrom: (text: string) => Result<Instant, string>
 ```
 
 <scalar-field name="text" type="string" required>
@@ -555,7 +686,7 @@ such as `2024-01-15T09:05:00Z`
 
 </scalar-field>
 
-<scalar-field name="returns" type="Instant">
+<scalar-field name="returns" type="Result&lt;Instant, string&gt;">
 
 the instant
 
@@ -564,11 +695,13 @@ the instant
 ### instantFromEpochMilliseconds
 
 `Temporal.Instant.fromEpochMilliseconds(ms)`: the instant `ms` milliseconds
-after 1970-01-01T00:00:00Z. Panics with a `RangeError` when `ms` is not a
+after 1970-01-01T00:00:00Z. Answers `Err` with the `RangeError` text when `ms` is not a
 whole number or is outside ±8.64 × 10^15.
 
 ```ts
-const instantFromEpochMilliseconds: (ms: f64) => Instant
+const instantFromEpochMilliseconds: (
+  ms: f64,
+) => Result<Instant, string>
 ```
 
 <scalar-field name="ms" type="f64" required>
@@ -577,7 +710,7 @@ milliseconds since the epoch
 
 </scalar-field>
 
-<scalar-field name="returns" type="Instant">
+<scalar-field name="returns" type="Result&lt;Instant, string&gt;">
 
 the instant
 
@@ -585,7 +718,7 @@ the instant
 
 ### instantFromOrNull
 
-`instantFrom`, answering `null` instead of panicking on a string it
+`instantFrom`, answering `null` instead of `Err` on a string it
 refuses. Not part of Temporal.
 
 ```ts
@@ -601,6 +734,39 @@ the string to parse
 <scalar-field name="returns" type="Instant | null">
 
 the instant, or `null`
+
+</scalar-field>
+
+### instantOf
+
+The instant `epochSeconds` seconds and `nanoseconds` nanoseconds after the
+epoch. This is this module's factory, not Temporal's, whose
+`new Temporal.Instant(epochNanoseconds)` takes a `bigint`; use
+`instantFromEpochMilliseconds` or `instantFrom` for a portable program.
+A `RangeError` outside ±10^8 days of the epoch.
+
+```ts
+const instantOf: (
+  epochSeconds: i64,
+  nanoseconds: i64 = 0,
+) => Result<Instant, string>
+```
+
+<scalar-field name="epochSeconds" type="i64" required>
+
+whole seconds since the epoch
+
+</scalar-field>
+
+<scalar-field name="nanoseconds" type="i64">
+
+nanoseconds to add, of any sign below 2^53
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;Instant, string&gt;">
+
+the instant, or the `RangeError`
 
 </scalar-field>
 
@@ -622,13 +788,13 @@ the current instant
 ### nowPlainDateISO
 
 `Temporal.Now.plainDateISO(timeZoneId)`: today's date in a zone, the local
-zone when it is left out or `""`. Panics with a `RangeError` on an id that
+zone when it is left out or `""`. Answers `Err` with the `RangeError` text on an id that
 is not a zone. Capabilities: clock, env and fs.read.
 
 ```ts
 const nowPlainDateISO: (
   timeZoneId: string = "",
-) => PlainDate
+) => Result<PlainDate, string>
 ```
 
 <scalar-field name="timeZoneId" type="string">
@@ -637,7 +803,7 @@ const nowPlainDateISO: (
 
 </scalar-field>
 
-<scalar-field name="returns" type="PlainDate">
+<scalar-field name="returns" type="Result&lt;PlainDate, string&gt;">
 
 the current date in the zone
 
@@ -646,13 +812,13 @@ the current date in the zone
 ### nowPlainDateTimeISO
 
 `Temporal.Now.plainDateTimeISO(timeZoneId)`: the wall-clock date and time
-now in a zone, the local zone when it is left out or `""`. Panics with a
-`RangeError` on an id that is not a zone. Capabilities: clock, env and fs.read.
+now in a zone, the local zone when it is left out or `""`. Answers `Err` with the
+`RangeError` text on an id that is not a zone. Capabilities: clock, env and fs.read.
 
 ```ts
 const nowPlainDateTimeISO: (
   timeZoneId: string = "",
-) => PlainDateTime
+) => Result<PlainDateTime, string>
 ```
 
 <scalar-field name="timeZoneId" type="string">
@@ -661,7 +827,7 @@ const nowPlainDateTimeISO: (
 
 </scalar-field>
 
-<scalar-field name="returns" type="PlainDateTime">
+<scalar-field name="returns" type="Result&lt;PlainDateTime, string&gt;">
 
 the current date and time in the zone
 
@@ -670,13 +836,13 @@ the current date and time in the zone
 ### nowPlainTimeISO
 
 `Temporal.Now.plainTimeISO(timeZoneId)`: the wall-clock time now in a
-zone, the local zone when it is left out or `""`. Panics with a
-`RangeError` on an id that is not a zone. Capabilities: clock, env and fs.read.
+zone, the local zone when it is left out or `""`. Answers `Err` with the
+`RangeError` text on an id that is not a zone. Capabilities: clock, env and fs.read.
 
 ```ts
 const nowPlainTimeISO: (
   timeZoneId: string = "",
-) => PlainTime
+) => Result<PlainTime, string>
 ```
 
 <scalar-field name="timeZoneId" type="string">
@@ -685,7 +851,7 @@ const nowPlainTimeISO: (
 
 </scalar-field>
 
-<scalar-field name="returns" type="PlainTime">
+<scalar-field name="returns" type="Result&lt;PlainTime, string&gt;">
 
 the current time of day in the zone
 
@@ -714,13 +880,13 @@ the zone's id, its case as the zoneinfo directory spells it
 
 `Temporal.Now.zonedDateTimeISO(timeZoneId)`: the wall clock now in a zone.
 Leaving the zone out, or passing `""`, means the local zone
-(`nowTimeZoneId`). Panics with a `RangeError` on an id that is not a zone.
+(`nowTimeZoneId`). Answers `Err` with the `RangeError` text on an id that is not a zone.
 Capabilities: clock, env and fs.read.
 
 ```ts
 const nowZonedDateTimeISO: (
   timeZoneId: string = "",
-) => ZonedDateTime
+) => Result<ZonedDateTime, string>
 ```
 
 <scalar-field name="timeZoneId" type="string">
@@ -729,7 +895,7 @@ const nowZonedDateTimeISO: (
 
 </scalar-field>
 
-<scalar-field name="returns" type="ZonedDateTime">
+<scalar-field name="returns" type="Result&lt;ZonedDateTime, string&gt;">
 
 the current moment in the zone
 
@@ -767,10 +933,12 @@ the order of the two
 `Temporal.PlainDate.from(text)`: the date an RFC 9557 string names. A time,
 an offset and annotations may follow the date and are ignored but for a
 calendar, which must be `iso8601`; a `Z` is refused, as it is in Temporal.
-Panics with a `RangeError` on anything else.
+Answers `Err` with the `RangeError` text on anything else.
 
 ```ts
-const plainDateFrom: (text: string) => PlainDate
+const plainDateFrom: (
+  text: string,
+) => Result<PlainDate, string>
 ```
 
 <scalar-field name="text" type="string" required>
@@ -779,7 +947,7 @@ such as `2024-01-15`, `20240115` or `2024-01-15T12:00[u-ca=iso8601]`
 
 </scalar-field>
 
-<scalar-field name="returns" type="PlainDate">
+<scalar-field name="returns" type="Result&lt;PlainDate, string&gt;">
 
 the date
 
@@ -787,7 +955,7 @@ the date
 
 ### plainDateFromOrNull
 
-`plainDateFrom`, answering `null` instead of panicking on a string it
+`plainDateFrom`, answering `null` instead of `Err` on a string it
 refuses. Not part of Temporal.
 
 ```ts
@@ -805,6 +973,44 @@ the string to parse
 <scalar-field name="returns" type="PlainDate | null">
 
 the date, or `null`
+
+</scalar-field>
+
+### plainDateOf
+
+The date `isoYear-isoMonth-isoDay`, as `new Temporal.PlainDate(y, m, d)`,
+or a `RangeError` when the fields name no date, or one outside Temporal's
+range of -271821-04-19 to +275760-09-13.
+
+```ts
+const plainDateOf: (
+  isoYear: i32,
+  isoMonth: i32,
+  isoDay: i32,
+) => Result<PlainDate, string>
+```
+
+<scalar-field name="isoYear" type="i32" required>
+
+the year
+
+</scalar-field>
+
+<scalar-field name="isoMonth" type="i32" required>
+
+the month, 1 to 12
+
+</scalar-field>
+
+<scalar-field name="isoDay" type="i32" required>
+
+the day of the month, from 1
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;PlainDate, string&gt;">
+
+the date, or the `RangeError`
 
 </scalar-field>
 
@@ -842,11 +1048,13 @@ the order of the two
 
 `Temporal.PlainDateTime.from(text)`: the date-time an RFC 9557 string
 names; a date alone is midnight. An offset and annotations are ignored but
-for a calendar, which must be `iso8601`; a `Z` is refused. Panics with a
-`RangeError` on anything else.
+for a calendar, which must be `iso8601`; a `Z` is refused. Answers `Err` with the
+`RangeError` text on anything else.
 
 ```ts
-const plainDateTimeFrom: (text: string) => PlainDateTime
+const plainDateTimeFrom: (
+  text: string,
+) => Result<PlainDateTime, string>
 ```
 
 <scalar-field name="text" type="string" required>
@@ -855,7 +1063,7 @@ such as `2024-01-15T09:05` or `2024-01-15 09:05:00.5`
 
 </scalar-field>
 
-<scalar-field name="returns" type="PlainDateTime">
+<scalar-field name="returns" type="Result&lt;PlainDateTime, string&gt;">
 
 the date-time
 
@@ -863,7 +1071,7 @@ the date-time
 
 ### plainDateTimeFromOrNull
 
-`plainDateTimeFrom`, answering `null` instead of panicking on a string it
+`plainDateTimeFrom`, answering `null` instead of `Err` on a string it
 refuses. Not part of Temporal.
 
 ```ts
@@ -884,15 +1092,98 @@ the date-time, or `null`
 
 </scalar-field>
 
+### plainDateTimeOf
+
+The date-time, as `new Temporal.PlainDateTime(...)`; the time fields
+default to 0. A field out of range, or a moment outside Temporal's range
+of -271821-04-19T00:00:00.000000001 to +275760-09-13T23:59:59.999999999,
+is a `RangeError`.
+
+```ts
+const plainDateTimeOf: (
+  isoYear: i32,
+  isoMonth: i32,
+  isoDay: i32,
+  hour: i32 = 0,
+  minute: i32 = 0,
+  second: i32 = 0,
+  millisecond: i32 = 0,
+  microsecond: i32 = 0,
+  nanosecond: i32 = 0,
+) => Result<PlainDateTime, string>
+```
+
+<scalar-field name="isoYear" type="i32" required>
+
+the year
+
+</scalar-field>
+
+<scalar-field name="isoMonth" type="i32" required>
+
+the month, 1 to 12
+
+</scalar-field>
+
+<scalar-field name="isoDay" type="i32" required>
+
+the day of the month, from 1
+
+</scalar-field>
+
+<scalar-field name="hour" type="i32">
+
+0 to 23
+
+</scalar-field>
+
+<scalar-field name="minute" type="i32">
+
+0 to 59
+
+</scalar-field>
+
+<scalar-field name="second" type="i32">
+
+0 to 59
+
+</scalar-field>
+
+<scalar-field name="millisecond" type="i32">
+
+0 to 999
+
+</scalar-field>
+
+<scalar-field name="microsecond" type="i32">
+
+0 to 999
+
+</scalar-field>
+
+<scalar-field name="nanosecond" type="i32">
+
+0 to 999
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;PlainDateTime, string&gt;">
+
+the date-time, or the `RangeError`
+
+</scalar-field>
+
 ### plainMonthDayFrom
 
 `Temporal.PlainMonthDay.from(text)`: a month-day string such as `12-25`,
 `--12-25` or `1225`, or any date-time string, whose year and time are
-dropped. The calendar must be `iso8601`, and a `Z` is refused. Panics with
-a `RangeError` on anything else.
+dropped. The calendar must be `iso8601`, and a `Z` is refused. Answers `Err` with
+the `RangeError` text on anything else.
 
 ```ts
-const plainMonthDayFrom: (text: string) => PlainMonthDay
+const plainMonthDayFrom: (
+  text: string,
+) => Result<PlainMonthDay, string>
 ```
 
 <scalar-field name="text" type="string" required>
@@ -901,7 +1192,7 @@ such as `12-25` or `2024-12-25`
 
 </scalar-field>
 
-<scalar-field name="returns" type="PlainMonthDay">
+<scalar-field name="returns" type="Result&lt;PlainMonthDay, string&gt;">
 
 the month-day
 
@@ -909,7 +1200,7 @@ the month-day
 
 ### plainMonthDayFromOrNull
 
-`plainMonthDayFrom`, answering `null` instead of panicking on a string it
+`plainMonthDayFrom`, answering `null` instead of `Err` on a string it
 refuses. Not part of Temporal.
 
 ```ts
@@ -927,6 +1218,36 @@ the string to parse
 <scalar-field name="returns" type="PlainMonthDay | null">
 
 the month-day, or `null`
+
+</scalar-field>
+
+### plainMonthDayOf
+
+The day `isoMonth-isoDay`, as `new Temporal.PlainMonthDay(m, d)`, or a
+`RangeError` when the fields name no day of 1972.
+
+```ts
+const plainMonthDayOf: (
+  isoMonth: i32,
+  isoDay: i32,
+) => Result<PlainMonthDay, string>
+```
+
+<scalar-field name="isoMonth" type="i32" required>
+
+the month, 1 to 12
+
+</scalar-field>
+
+<scalar-field name="isoDay" type="i32" required>
+
+the day of the month, from 1
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;PlainMonthDay, string&gt;">
+
+the day, or the `RangeError`
 
 </scalar-field>
 
@@ -963,11 +1284,13 @@ the order of the two
 a time alone (`12:30`, `T1230`, `12:30:15.5`) or a date-time, whose date is
 ignored. A string with no time, one with a `Z`, and a time alone without
 its `T` that would also read as a year and month or a month and day
-(`2021-12`, `1214`) are refused, as Temporal refuses them. Panics with a
-`RangeError` on anything else.
+(`2021-12`, `1214`) are refused, as Temporal refuses them. Answers `Err` with the
+`RangeError` text on anything else.
 
 ```ts
-const plainTimeFrom: (text: string) => PlainTime
+const plainTimeFrom: (
+  text: string,
+) => Result<PlainTime, string>
 ```
 
 <scalar-field name="text" type="string" required>
@@ -976,7 +1299,7 @@ the string to parse
 
 </scalar-field>
 
-<scalar-field name="returns" type="PlainTime">
+<scalar-field name="returns" type="Result&lt;PlainTime, string&gt;">
 
 the time
 
@@ -984,7 +1307,7 @@ the time
 
 ### plainTimeFromOrNull
 
-`plainTimeFrom`, answering `null` instead of panicking on a string it
+`plainTimeFrom`, answering `null` instead of `Err` on a string it
 refuses. Not part of Temporal.
 
 ```ts
@@ -1002,6 +1325,65 @@ the string to parse
 <scalar-field name="returns" type="PlainTime | null">
 
 the time, or `null`
+
+</scalar-field>
+
+### plainTimeOf
+
+The time `hour:minute:second.millisecond microsecond nanosecond`, as
+`new Temporal.PlainTime(...)`; every field defaults to 0, so
+`plainTimeOf()` is midnight. A field out of range is a `RangeError`.
+
+```ts
+const plainTimeOf: (
+  hour: i32 = 0,
+  minute: i32 = 0,
+  second: i32 = 0,
+  millisecond: i32 = 0,
+  microsecond: i32 = 0,
+  nanosecond: i32 = 0,
+) => Result<PlainTime, string>
+```
+
+<scalar-field name="hour" type="i32">
+
+0 to 23
+
+</scalar-field>
+
+<scalar-field name="minute" type="i32">
+
+0 to 59
+
+</scalar-field>
+
+<scalar-field name="second" type="i32">
+
+0 to 59
+
+</scalar-field>
+
+<scalar-field name="millisecond" type="i32">
+
+0 to 999
+
+</scalar-field>
+
+<scalar-field name="microsecond" type="i32">
+
+0 to 999
+
+</scalar-field>
+
+<scalar-field name="nanosecond" type="i32">
+
+0 to 999
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;PlainTime, string&gt;">
+
+the time, or the `RangeError`
 
 </scalar-field>
 
@@ -1040,10 +1422,12 @@ the order of the two
 `Temporal.PlainYearMonth.from(text)`: a year-month string such as
 `2024-01`, `202401` or `+012345-01`, or any date-time string, whose day
 and time are dropped. The calendar must be `iso8601`, and a `Z` is
-refused. Panics with a `RangeError` on anything else.
+refused. Answers `Err` with the `RangeError` text on anything else.
 
 ```ts
-const plainYearMonthFrom: (text: string) => PlainYearMonth
+const plainYearMonthFrom: (
+  text: string,
+) => Result<PlainYearMonth, string>
 ```
 
 <scalar-field name="text" type="string" required>
@@ -1052,7 +1436,7 @@ such as `2024-01` or `2024-01-15T12:00`
 
 </scalar-field>
 
-<scalar-field name="returns" type="PlainYearMonth">
+<scalar-field name="returns" type="Result&lt;PlainYearMonth, string&gt;">
 
 the year-month
 
@@ -1060,7 +1444,7 @@ the year-month
 
 ### plainYearMonthFromOrNull
 
-`plainYearMonthFrom`, answering `null` instead of panicking on a string it
+`plainYearMonthFrom`, answering `null` instead of `Err` on a string it
 refuses. Not part of Temporal.
 
 ```ts
@@ -1081,18 +1465,17 @@ the year-month, or `null`
 
 </scalar-field>
 
-### tryPlainDate
+### plainYearMonthOf
 
-`new PlainDate(isoYear, isoMonth, isoDay)`, answering fields that name no
-date, or one outside Temporal's range, as `Err` where the constructor
-panics. Not part of Temporal.
+The month `isoYear-isoMonth`, as `new Temporal.PlainYearMonth(y, m)`, or a
+`RangeError` when the month is not 1 to 12, or the year-month is outside
+Temporal's range of -271821-04 to +275760-09.
 
 ```ts
-const tryPlainDate: (
+const plainYearMonthOf: (
   isoYear: i32,
   isoMonth: i32,
-  isoDay: i32,
-) => Result<PlainDate, string>
+) => Result<PlainYearMonth, string>
 ```
 
 <scalar-field name="isoYear" type="i32" required>
@@ -1107,61 +1490,9 @@ the month, 1 to 12
 
 </scalar-field>
 
-<scalar-field name="isoDay" type="i32" required>
+<scalar-field name="returns" type="Result&lt;PlainYearMonth, string&gt;">
 
-the day of the month, from 1
-
-</scalar-field>
-
-<scalar-field name="returns" type="Result&lt;PlainDate, string&gt;">
-
-the date, or `Err` with the `RangeError` text the constructor panics with
-
-</scalar-field>
-
-### tryPlainDateFrom
-
-`plainDateFrom`, answering a string it refuses as `Err` where
-`plainDateFrom` panics. Not part of Temporal.
-
-```ts
-const tryPlainDateFrom: (
-  text: string,
-) => Result<PlainDate, string>
-```
-
-<scalar-field name="text" type="string" required>
-
-such as `2024-01-15`
-
-</scalar-field>
-
-<scalar-field name="returns" type="Result&lt;PlainDate, string&gt;">
-
-the date, or `Err` with the `RangeError` text `plainDateFrom` panics with
-
-</scalar-field>
-
-### tryZonedDateTimeFrom
-
-`zonedDateTimeFrom` as a `Result`: the moment, or the reason it was
-refused. Not part of Temporal.
-
-```ts
-const tryZonedDateTimeFrom: (
-  text: string,
-) => Result<ZonedDateTime, string>
-```
-
-<scalar-field name="text" type="string" required>
-
-the string to parse
-
-</scalar-field>
-
-<scalar-field name="returns" type="Result&lt;ZonedDateTime, string&gt;">
-
-the moment, or the error
+the month, or the `RangeError`
 
 </scalar-field>
 
@@ -1202,11 +1533,13 @@ an RFC 9557 string names. It must carry a bracketed zone; a numeric offset
 must be one the zone has at that wall-clock time (`offset: "reject"`), a
 `Z` names the exact instant, and with neither a skipped time moves forward
 by the gap and a repeated one takes the earlier (`disambiguation:
-"compatible"`). A date alone is the start of that day. Panics with a
-`RangeError` on anything else.
+"compatible"`). A date alone is the start of that day. Answers `Err` with the
+`RangeError` text on anything else.
 
 ```ts
-const zonedDateTimeFrom: (text: string) => ZonedDateTime
+const zonedDateTimeFrom: (
+  text: string,
+) => Result<ZonedDateTime, string>
 ```
 
 <scalar-field name="text" type="string" required>
@@ -1215,7 +1548,7 @@ such as `2024-03-10T02:30:00[America/New_York]`
 
 </scalar-field>
 
-<scalar-field name="returns" type="ZonedDateTime">
+<scalar-field name="returns" type="Result&lt;ZonedDateTime, string&gt;">
 
 the moment
 
@@ -1223,7 +1556,7 @@ the moment
 
 ### zonedDateTimeFromOrNull
 
-`zonedDateTimeFrom`, answering `null` instead of panicking on a string it
+`zonedDateTimeFrom`, answering `null` instead of `Err` on a string it
 refuses. Not part of Temporal.
 
 ```ts
@@ -1241,6 +1574,46 @@ the string to parse
 <scalar-field name="returns" type="ZonedDateTime | null">
 
 the moment, or `null`
+
+</scalar-field>
+
+### zonedDateTimeOf
+
+The moment `epochSeconds` seconds and `nanoseconds` nanoseconds after the
+epoch, in the zone `timeZoneId`. This is this module's factory, not
+Temporal's, whose `new Temporal.ZonedDateTime(epochNanoseconds, id)`
+takes a `bigint`. A `RangeError` outside ±10^8 days of the epoch, or on an
+id that is not a zone.
+
+```ts
+const zonedDateTimeOf: (
+  epochSeconds: i64,
+  nanoseconds: i64,
+  timeZoneId: string,
+) => Result<ZonedDateTime, string>
+```
+
+<scalar-field name="epochSeconds" type="i64" required>
+
+whole seconds since the epoch
+
+</scalar-field>
+
+<scalar-field name="nanoseconds" type="i64" required>
+
+nanoseconds to add, of any sign below 2^53
+
+</scalar-field>
+
+<scalar-field name="timeZoneId" type="string" required>
+
+`UTC`, an offset such as `+05:30`, or an IANA name
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;ZonedDateTime, string&gt;">
+
+the moment, or the `RangeError`
 
 </scalar-field>
 
@@ -1288,7 +1661,6 @@ class Duration
 
 | Member | |
 | --- | --- |
-| `new Duration(years: i64 = 0, months: i64 = 0, weeks: i64 = 0, days: i64 = 0, hours: i64 = 0, minutes: i64 = 0, seconds: i64 = 0, milliseconds: i64 = 0, microseconds: i64 = 0, nanoseconds: i64 = 0)` | The duration, as `new Temporal.Duration(...)`; every field defaults to 0. Panics with a `RangeError` when two fields have different signs, when `years`, `months` or `weeks` reaches 2^32, when the rest comes to 2^53 seconds or more, or when `microseconds` or `nanoseconds` is the least `i64`, whose negation does not fit. |
 | `readonly blank: boolean` | Whether every field is zero. |
 | `readonly days: i64` | Days. |
 | `readonly hours: i64` | Hours. |
@@ -1302,14 +1674,14 @@ class Duration
 | `readonly weeks: i64` | Weeks. |
 | `readonly years: i64` | Years. |
 | `abs(): Duration` | This duration with every field made non-negative. |
-| `add(other: Duration): Duration` | The sum of this duration and `other`, balanced up to the larger of the two's largest non-zero unit, as Temporal's `Duration.prototype.add` balances it (`P1D` plus `PT25H` is `P2DT1H`). Panics with a `RangeError` when either has years, months or weeks, whose length depends on a date. |
+| `add(other: Duration): Result<Duration, string>` | The sum of this duration and `other`, balanced up to the larger of the two's largest non-zero unit, as Temporal's `Duration.prototype.add` balances it (`P1D` plus `PT25H` is `P2DT1H`). Answers `Err` with the `RangeError` text when either has years, months or weeks, whose length depends on a date. |
 | `negated(): Duration` | This duration with every field's sign flipped. |
-| `round(options: RoundOptions): Duration` | This duration rounded to `roundingIncrement` of `smallestUnit` and balanced up to `largestUnit`, each day counted as 24 hours, as Temporal's `Duration.prototype.round` does without `relativeTo`. One of the two units is required; `largestUnit` left out or `"auto"` is the larger of `smallestUnit` and this duration's largest non-zero unit. Panics with a `RangeError` when the duration has years, months or weeks, or either unit is one, whose length depends on a date. |
-| `subtract(other: Duration): Duration` | This duration minus `other`: `add` of its negation. |
+| `round(options: RoundOptions): Result<Duration, string>` | This duration rounded to `roundingIncrement` of `smallestUnit` and balanced up to `largestUnit`, each day counted as 24 hours, as Temporal's `Duration.prototype.round` does without `relativeTo`. One of the two units is required; `largestUnit` left out or `"auto"` is the larger of `smallestUnit` and this duration's largest non-zero unit. Answers `Err` with the `RangeError` text when the duration has years, months or weeks, or either unit is one, whose length depends on a date. |
+| `subtract(other: Duration): Result<Duration, string>` | This duration minus `other`: `add` of its negation. |
 | `toJSON(): string` | The same string as `toString`. |
 | `toLocaleString(): string` | The same string as `toString`: this module formats for no locale. |
 | `toString(): string` | The duration as ISO 8601 writes it: `P1Y2M3W4DT5H6M7.008S`, `-PT90M`, and `PT0S` when blank. The seconds and their fractions are written as one decimal number, so `PT1.5S` reads back as 1 second and 500 milliseconds. |
-| `total(options: TotalOptions): f64` | This duration counted in `unit`, each day as 24 hours, as Temporal's `Duration.prototype.total` does without `relativeTo`: `PT1H30M` is 1.5 hours. Panics with a `RangeError` when the duration has years, months or weeks, or `unit` is one, whose length depends on a date. |
+| `total(options: TotalOptions): Result<f64, string>` | This duration counted in `unit`, each day as 24 hours, as Temporal's `Duration.prototype.total` does without `relativeTo`: `PT1H30M` is 1.5 hours. Answers `Err` with the `RangeError` text when the duration has years, months or weeks, or `unit` is one, whose length depends on a date. |
 
 ### Instant
 
@@ -1322,19 +1694,18 @@ class Instant
 
 | Member | |
 | --- | --- |
-| `new Instant(epochSeconds: i64, nanoseconds: i64 = 0)` | The instant `epochSeconds` seconds and `nanoseconds` nanoseconds after the epoch. This is this module's constructor, not Temporal's, whose `new Temporal.Instant(epochNanoseconds)` takes a `bigint`; use `instantFromEpochMilliseconds` or `instantFrom` for a portable program. Panics with a `RangeError` outside ±10^8 days of the epoch. |
 | `readonly epochMilliseconds: f64` | Milliseconds since 1970-01-01T00:00:00Z, rounded toward negative infinity. |
-| `add(duration: Duration): Instant` | This instant moved by `duration`, which may hold hours and smaller units only: a day is not always 24 hours once a zone is involved, so Temporal refuses days and larger units here, and so does this, with a `RangeError`. |
-| `epochNanosecondsI64(): i64` | Temporal's `epochNanoseconds` as an `i64`, which a JavaScript host sees as the same `bigint`: the nanoseconds since 1970-01-01T00:00:00Z. Not part of Temporal. It holds the instants from 1677-09-21T00:12:43.145224192Z to 2262-04-11T23:47:16.854775807Z, and panics with a `RangeError` outside them. |
+| `add(duration: Duration): Result<Instant, string>` | This instant moved by `duration`, which may hold hours and smaller units only: a day is not always 24 hours once a zone is involved, so Temporal refuses days and larger units here, and so does this, with a `RangeError`. |
+| `epochNanosecondsI64(): Result<i64, string>` | Temporal's `epochNanoseconds` as an `i64`, which a JavaScript host sees as the same `bigint`: the nanoseconds since 1970-01-01T00:00:00Z. Not part of Temporal. It holds the instants from 1677-09-21T00:12:43.145224192Z to 2262-04-11T23:47:16.854775807Z, and answers `Err` with the `RangeError` text outside them. |
 | `equals(other: Instant): boolean` | Whether `other` is the same instant. |
-| `round(options: RoundOptions): Instant` | This instant rounded to `roundingIncrement` of `smallestUnit`, an hour at most, counted from the epoch; the increment divides a day. |
-| `since(other: Instant, options: DifferenceOptions \| null = null): Duration` | The time from `other` to this instant: `other.until(this)` without options, and with them the difference to `other` rounded with the mode's ceiling and floor swapped, then negated, as Temporal's `since` reads them. |
-| `subtract(duration: Duration): Instant` | This instant moved back by `duration`: `add` of its negation. |
+| `round(options: RoundOptions): Result<Instant, string>` | This instant rounded to `roundingIncrement` of `smallestUnit`, an hour at most, counted from the epoch; the increment divides a day. |
+| `since(other: Instant, options: DifferenceOptions \| null = null): Result<Duration, string>` | The time from `other` to this instant: `other.until(this)` without options, and with them the difference to `other` rounded with the mode's ceiling and floor swapped, then negated, as Temporal's `since` reads them. |
+| `subtract(duration: Duration): Result<Instant, string>` | This instant moved back by `duration`: `add` of its negation. |
 | `toJSON(): string` | The same string as `toString`. |
 | `toLocaleString(): string` | The same string as `toString`: this module formats for no locale. |
 | `toString(): string` | The instant in UTC as Temporal writes it: `2024-01-15T09:05:00Z`, with the fraction of the second to as many digits as it needs. |
-| `toZonedDateTimeISO(timeZoneId: string): ZonedDateTime` | This instant in a time zone. Panics with a `RangeError` when `timeZoneId` names no zone. |
-| `until(other: Instant, options: DifferenceOptions \| null = null): Duration` | The time from this instant to `other` in seconds and smaller units (Temporal's default `largestUnit: "second"`). |
+| `toZonedDateTimeISO(timeZoneId: string): Result<ZonedDateTime, string>` | This instant in a time zone. Answers `Err` with the `RangeError` text when `timeZoneId` names no zone. |
+| `until(other: Instant, options: DifferenceOptions \| null = null): Result<Duration, string>` | The time from this instant to `other` in seconds and smaller units (Temporal's default `largestUnit: "second"`). |
 
 ### PlainDate
 
@@ -1347,7 +1718,6 @@ class PlainDate
 
 | Member | |
 | --- | --- |
-| `new PlainDate(isoYear: i32, isoMonth: i32, isoDay: i32)` | The date `isoYear-isoMonth-isoDay`, as `new Temporal.PlainDate(y, m, d)`. Panics with a `RangeError` when the fields name no date, or one outside Temporal's range of -271821-04-19 to +275760-09-13. |
 | `readonly calendarId: string` | The calendar, always `iso8601`. |
 | `readonly day: i32` | The day of the month, from 1. |
 | `readonly dayOfWeek: i32` | The weekday, 1 for Monday to 7 for Sunday. |
@@ -1362,18 +1732,17 @@ class PlainDate
 | `readonly weekOfYear: i32` | The ISO week number, 1 to 53. |
 | `readonly year: i32` | The year; negative before 1 BCE's year 0. |
 | `readonly yearOfWeek: i32` | The year the ISO week belongs to, which differs from `year` near New Year. |
-| `add(duration: Duration): PlainDate` | This date moved by `duration`: its years and months first, with a day past the end of the new month moved back to its last day (Temporal's `overflow: "constrain"`), then its weeks and days, then whole days of its time fields. Panics with a `RangeError` when the answer is outside Temporal's range. |
+| `add(duration: Duration): Result<PlainDate, string>` | This date moved by `duration`: its years and months first, with a day past the end of the new month moved back to its last day (Temporal's `overflow: "constrain"`), then its weeks and days, then whole days of its time fields. Answers `Err` with the `RangeError` text when the answer is outside Temporal's range. |
 | `equals(other: PlainDate): boolean` | Whether `other` is the same date. |
-| `since(other: PlainDate, options: DifferenceOptions \| null = null): Duration` | The days from `other` to this date: `other.until(this)` without options, and with them the difference to `other` rounded with the mode's ceiling and floor swapped, then negated, as Temporal's `since` reads them. |
-| `subtract(duration: Duration): PlainDate` | This date moved back by `duration`: `add` of its negation. |
+| `since(other: PlainDate, options: DifferenceOptions \| null = null): Result<Duration, string>` | The days from `other` to this date: `other.until(this)` without options, and with them the difference to `other` rounded with the mode's ceiling and floor swapped, then negated, as Temporal's `since` reads them. |
+| `subtract(duration: Duration): Result<PlainDate, string>` | This date moved back by `duration`: `add` of its negation. |
 | `toJSON(): string` | The same string as `toString`, which is what `JSON.stringify` writes. |
 | `toLocaleString(): string` | The same string as `toString`: this module formats for no locale. |
-| `toPlainDateTime(time: PlainTime): PlainDateTime` | This date at `time`. |
+| `toPlainDateTime(time: PlainTime): Result<PlainDateTime, string>` | This date at `time`. |
 | `toString(): string` | The date as Temporal writes it: `2024-01-15`, or `+012345-01-15` for a year past 9999 or before 0. |
-| `toZonedDateTime(timeZoneId: string): ZonedDateTime` | The first instant of this date in a time zone: midnight, or, where the zone skips midnight that day, the instant it skips it. Panics with a `RangeError` when `timeZoneId` names no zone. |
-| `tryAdd(duration: Duration): Result<PlainDate, string>` | `add`, answering an answer outside Temporal's range as `Err` where `add` panics. Not part of Temporal. |
-| `until(other: PlainDate, options: DifferenceOptions \| null = null): Duration` | The days from this date to `other`, as a duration of days alone (Temporal's default `largestUnit: "day"`); negative when `other` is earlier. |
-| `with(fields: PlainDateLike, options: AssignOptions \| null = null): PlainDate` | This date with the fields `fields` names replaced. Past its range a month or day clamps under `overflow: "constrain"`, the default, and raises a `RangeError` under `"reject"`; naming no field raises a `TypeError`. |
+| `toZonedDateTime(timeZoneId: string): Result<ZonedDateTime, string>` | The first instant of this date in a time zone: midnight, or, where the zone skips midnight that day, the instant it skips it. Answers `Err` with the `RangeError` text when `timeZoneId` names no zone. |
+| `until(other: PlainDate, options: DifferenceOptions \| null = null): Result<Duration, string>` | The days from this date to `other`, as a duration of days alone (Temporal's default `largestUnit: "day"`); negative when `other` is earlier. |
+| `with(fields: PlainDateLike, options: AssignOptions \| null = null): Result<PlainDate, string>` | This date with the fields `fields` names replaced. Past its range a month or day clamps under `overflow: "constrain"`, the default, and raises a `RangeError` under `"reject"`; naming no field raises a `TypeError`. |
 
 ### PlainDateLike
 
@@ -1401,7 +1770,6 @@ class PlainDateTime
 
 | Member | |
 | --- | --- |
-| `new PlainDateTime(isoYear: i32, isoMonth: i32, isoDay: i32, hour: i32 = 0, minute: i32 = 0, second: i32 = 0, millisecond: i32 = 0, microsecond: i32 = 0, nanosecond: i32 = 0)` | The date-time, as `new Temporal.PlainDateTime(...)`; the time fields default to 0. Panics with a `RangeError` on a field out of range, or a moment outside Temporal's range of -271821-04-19T00:00:00.000000001 to +275760-09-13T23:59:59.999999999. |
 | `readonly calendarId: string` | The calendar, always `iso8601`. |
 | `readonly day: i32` | The day of the month, from 1. |
 | `readonly dayOfWeek: i32` | The weekday, 1 for Monday to 7 for Sunday. |
@@ -1422,20 +1790,20 @@ class PlainDateTime
 | `readonly weekOfYear: i32` | The ISO week number, 1 to 53. |
 | `readonly year: i32` | The year. |
 | `readonly yearOfWeek: i32` | The year the ISO week belongs to. |
-| `add(duration: Duration): PlainDateTime` | This date-time moved by `duration`: the time fields first, carrying whole days, then the years and months with the day constrained to the new month, then the weeks, the days and the carried days — Temporal's AddDurationToDateTime. Panics with a `RangeError` outside Temporal's range. |
+| `add(duration: Duration): Result<PlainDateTime, string>` | This date-time moved by `duration`: the time fields first, carrying whole days, then the years and months with the day constrained to the new month, then the weeks, the days and the carried days — Temporal's AddDurationToDateTime. Answers `Err` with the `RangeError` text outside Temporal's range. |
 | `equals(other: PlainDateTime): boolean` | Whether `other` is the same date-time. |
-| `round(options: RoundOptions): PlainDateTime` | This date-time rounded to `roundingIncrement` of `smallestUnit`, a day at most, counted from midnight; the increment divides the next unit up, and a day rounds by 1 alone. Panics with a `RangeError` where the answer leaves Temporal's range. |
-| `since(other: PlainDateTime, options: DifferenceOptions \| null = null): Duration` | The time from `other` to this date-time: `other.until(this)` without options, and with them the difference to `other` rounded with the mode's ceiling and floor swapped, then negated, as Temporal's `since` reads them. |
-| `subtract(duration: Duration): PlainDateTime` | This date-time moved back by `duration`: `add` of its negation. |
+| `round(options: RoundOptions): Result<PlainDateTime, string>` | This date-time rounded to `roundingIncrement` of `smallestUnit`, a day at most, counted from midnight; the increment divides the next unit up, and a day rounds by 1 alone. Answers `Err` with the `RangeError` text where the answer leaves Temporal's range. |
+| `since(other: PlainDateTime, options: DifferenceOptions \| null = null): Result<Duration, string>` | The time from `other` to this date-time: `other.until(this)` without options, and with them the difference to `other` rounded with the mode's ceiling and floor swapped, then negated, as Temporal's `since` reads them. |
+| `subtract(duration: Duration): Result<PlainDateTime, string>` | This date-time moved back by `duration`: `add` of its negation. |
 | `toJSON(): string` | The same string as `toString`. |
 | `toLocaleString(): string` | The same string as `toString`: this module formats for no locale. |
 | `toPlainDate(): PlainDate` | The date part. |
 | `toPlainTime(): PlainTime` | The time part. |
 | `toString(): string` | The date-time as Temporal writes it: `2024-01-15T09:05:00`, with the fraction of the second to as many digits as it needs. |
-| `toZonedDateTime(timeZoneId: string): ZonedDateTime` | This wall-clock time in a time zone, Temporal's `compatible` way: in a fold the earlier of the two instants, in a gap the time moved forward by the gap's length. Panics with a `RangeError` when `timeZoneId` names no zone. |
-| `until(other: PlainDateTime, options: DifferenceOptions \| null = null): Duration` | The time from this date-time to `other` in days and smaller units (Temporal's default `largestUnit: "day"`), every field with one sign. |
-| `with(fields: PlainDateTimeLike, options: AssignOptions \| null = null): PlainDateTime` | This date-time with the fields `fields` names replaced. Past its range a field clamps under `overflow: "constrain"`, the default, and raises a `RangeError` under `"reject"`; naming no field raises a `TypeError`. |
-| `withPlainTime(time: PlainTime): PlainDateTime` | This date-time with its time replaced by `time`. |
+| `toZonedDateTime(timeZoneId: string): Result<ZonedDateTime, string>` | This wall-clock time in a time zone, Temporal's `compatible` way: in a fold the earlier of the two instants, in a gap the time moved forward by the gap's length. Answers `Err` with the `RangeError` text when `timeZoneId` names no zone. |
+| `until(other: PlainDateTime, options: DifferenceOptions \| null = null): Result<Duration, string>` | The time from this date-time to `other` in days and smaller units (Temporal's default `largestUnit: "day"`), every field with one sign. |
+| `with(fields: PlainDateTimeLike, options: AssignOptions \| null = null): Result<PlainDateTime, string>` | This date-time with the fields `fields` names replaced. Past its range a field clamps under `overflow: "constrain"`, the default, and raises a `RangeError` under `"reject"`; naming no field raises a `TypeError`. |
+| `withPlainTime(time: PlainTime): Result<PlainDateTime, string>` | This date-time with its time replaced by `time`. |
 
 ### PlainDateTimeLike
 
@@ -1470,14 +1838,13 @@ class PlainMonthDay
 
 | Member | |
 | --- | --- |
-| `new PlainMonthDay(isoMonth: i32, isoDay: i32)` | The day `isoMonth-isoDay`, as `new Temporal.PlainMonthDay(m, d)`. Panics with a `RangeError` when the fields name no day of 1972. |
 | `readonly calendarId: string` | The calendar, always `iso8601`. |
 | `readonly day: i32` | The day of the month, from 1. |
 | `readonly monthCode: string` | The month as Temporal codes it: `M01` to `M12`. |
 | `equals(other: PlainMonthDay): boolean` | Whether `other` is the same month and day. |
 | `toJSON(): string` | The same string as `toString`, which is what `JSON.stringify` writes. |
 | `toLocaleString(): string` | The same string as `toString`: this module formats for no locale. |
-| `toPlainDate(year: i32): PlainDate` | This day in `year`, as `toPlainDate({ year })`: 02-29 in a common year is 02-28. Panics with a `RangeError` for a date outside Temporal's range. |
+| `toPlainDate(year: i32): Result<PlainDate, string>` | This day in `year`, as `toPlainDate({ year })`: 02-29 in a common year is 02-28. Answers `Err` with the `RangeError` text for a date outside Temporal's range. |
 | `toString(): string` | The month and day as Temporal writes them: `12-25`. |
 
 ### PlainTime
@@ -1490,23 +1857,22 @@ class PlainTime
 
 | Member | |
 | --- | --- |
-| `new PlainTime(hour: i32 = 0, minute: i32 = 0, second: i32 = 0, millisecond: i32 = 0, microsecond: i32 = 0, nanosecond: i32 = 0)` | The time `hour:minute:second.millisecond microsecond nanosecond`, as `new Temporal.PlainTime(...)`; every field defaults to 0, so `new PlainTime()` is midnight. Panics with a `RangeError` on a field out of range. |
 | `readonly hour: i32` | The hour, 0 to 23. |
 | `readonly microsecond: i32` | The microsecond, 0 to 999. |
 | `readonly millisecond: i32` | The millisecond, 0 to 999. |
 | `readonly minute: i32` | The minute, 0 to 59. |
 | `readonly nanosecond: i32` | The nanosecond, 0 to 999. |
 | `readonly second: i32` | The second, 0 to 59. |
-| `add(duration: Duration): PlainTime` | This time moved by the time fields of `duration`, wrapping past midnight; the years, months, weeks and days are ignored, as Temporal ignores them. |
+| `add(duration: Duration): Result<PlainTime, string>` | This time moved by the time fields of `duration`, wrapping past midnight; the years, months, weeks and days are ignored, as Temporal ignores them. |
 | `equals(other: PlainTime): boolean` | Whether `other` is the same time. |
-| `round(options: RoundOptions): PlainTime` | This time rounded to `roundingIncrement` of `smallestUnit`, an hour at most; a time that rounds up to midnight wraps to it. |
-| `since(other: PlainTime, options: DifferenceOptions \| null = null): Duration` | The time from `other` to this time: `other.until(this)` without options, and with them the difference to `other` rounded with the mode's ceiling and floor swapped, then negated, as Temporal's `since` reads them. |
-| `subtract(duration: Duration): PlainTime` | This time moved back by `duration`: `add` of its negation. |
+| `round(options: RoundOptions): Result<PlainTime, string>` | This time rounded to `roundingIncrement` of `smallestUnit`, an hour at most; a time that rounds up to midnight wraps to it. |
+| `since(other: PlainTime, options: DifferenceOptions \| null = null): Result<Duration, string>` | The time from `other` to this time: `other.until(this)` without options, and with them the difference to `other` rounded with the mode's ceiling and floor swapped, then negated, as Temporal's `since` reads them. |
+| `subtract(duration: Duration): Result<PlainTime, string>` | This time moved back by `duration`: `add` of its negation. |
 | `toJSON(): string` | The same string as `toString`. |
 | `toLocaleString(): string` | The same string as `toString`: this module formats for no locale. |
 | `toString(): string` | The time as Temporal writes it: `09:05:00`, with the fraction of the second to as many digits as it needs (`09:05:00.25`). |
-| `until(other: PlainTime, options: DifferenceOptions \| null = null): Duration` | The time from this time to `other` on the same day, in hours and smaller units (Temporal's default `largestUnit: "hour"`). |
-| `with(fields: PlainTimeLike, options: AssignOptions \| null = null): PlainTime` | This time with the fields `fields` names replaced. With `overflow: "constrain"`, the default, a field past its range is clamped to it; with `"reject"` it raises a `RangeError`. Naming no field raises a `TypeError`. |
+| `until(other: PlainTime, options: DifferenceOptions \| null = null): Result<Duration, string>` | The time from this time to `other` on the same day, in hours and smaller units (Temporal's default `largestUnit: "hour"`). |
+| `with(fields: PlainTimeLike, options: AssignOptions \| null = null): Result<PlainTime, string>` | This time with the fields `fields` names replaced. With `overflow: "constrain"`, the default, a field past its range is clamped to it; with `"reject"` it raises a `RangeError`. Naming no field raises a `TypeError`. |
 
 ### PlainTimeLike
 
@@ -1537,7 +1903,6 @@ class PlainYearMonth
 
 | Member | |
 | --- | --- |
-| `new PlainYearMonth(isoYear: i32, isoMonth: i32)` | The month `isoYear-isoMonth`, as `new Temporal.PlainYearMonth(y, m)`. Panics with a `RangeError` when the month is not 1 to 12, or the year-month is outside Temporal's range of -271821-04 to +275760-09. |
 | `readonly calendarId: string` | The calendar, always `iso8601`. |
 | `readonly daysInMonth: i32` | Days in this month. |
 | `readonly daysInYear: i32` | Days in this year: 365 or 366. |
@@ -1546,15 +1911,15 @@ class PlainYearMonth
 | `readonly monthCode: string` | The month as Temporal codes it: `M01` to `M12`. |
 | `readonly monthsInYear: i32` | Months in a year: 12. |
 | `readonly year: i32` | The year; negative before 1 BCE's year 0. |
-| `add(duration: Duration, options: AssignOptions \| null = null): PlainYearMonth` | This year-month moved by the years and months of `duration`. Panics with a `RangeError` when `duration` has weeks, days or time, when `overflow` is not `constrain` or `reject`, or when the first of either month is outside Temporal's range. |
+| `add(duration: Duration, options: AssignOptions \| null = null): Result<PlainYearMonth, string>` | This year-month moved by the years and months of `duration`. Answers `Err` with the `RangeError` text when `duration` has weeks, days or time, when `overflow` is not `constrain` or `reject`, or when the first of either month is outside Temporal's range. |
 | `equals(other: PlainYearMonth): boolean` | Whether `other` is the same year-month. |
-| `since(other: PlainYearMonth, options: DifferenceOptions \| null = null): Duration` | The years and months from `other` to this year-month, as Temporal's `since` reads its options. |
-| `subtract(duration: Duration, options: AssignOptions \| null = null): PlainYearMonth` | This year-month moved back by the years and months of `duration`: `add(duration.negated(), options)`. |
+| `since(other: PlainYearMonth, options: DifferenceOptions \| null = null): Result<Duration, string>` | The years and months from `other` to this year-month, as Temporal's `since` reads its options. |
+| `subtract(duration: Duration, options: AssignOptions \| null = null): Result<PlainYearMonth, string>` | This year-month moved back by the years and months of `duration`: `add(duration.negated(), options)`. |
 | `toJSON(): string` | The same string as `toString`, which is what `JSON.stringify` writes. |
 | `toLocaleString(): string` | The same string as `toString`: this module formats for no locale. |
-| `toPlainDate(day: i32): PlainDate` | The date on `day` of this month, as `toPlainDate({ day })`: a day past the month's end is its last day. Panics with a `RangeError` for a day under 1 or a date outside Temporal's range. |
+| `toPlainDate(day: i32): Result<PlainDate, string>` | The date on `day` of this month, as `toPlainDate({ day })`: a day past the month's end is its last day. Answers `Err` with the `RangeError` text for a day under 1 or a date outside Temporal's range. |
 | `toString(): string` | The year-month as Temporal writes it: `2024-01`, or `+012345-01` for a year past 9999 or before 0. |
-| `until(other: PlainYearMonth, options: DifferenceOptions \| null = null): Duration` | The years and months from this year-month to `other`. Without options the answer is in years and months; with them, the largest and smallest units are a month or a year, rounded as Temporal's `until` does. |
+| `until(other: PlainYearMonth, options: DifferenceOptions \| null = null): Result<Duration, string>` | The years and months from this year-month to `other`. Without options the answer is in years and months; with them, the largest and smallest units are a month or a year, rounded as Temporal's `until` does. |
 
 ### RoundOptions
 
@@ -1626,14 +1991,14 @@ class ZonedDateTime
 | `readonly weekOfYear: i32` | The ISO week number, 1 to 53. |
 | `readonly year: i32` | The year. |
 | `readonly yearOfWeek: i32` | The year the ISO week belongs to. |
-| `add(duration: Duration): ZonedDateTime` | This moment moved by `duration`: the years, months, weeks and days move the wall-clock date, with the day constrained to the new month, and the time is found again in the zone (a skipped time moves forward by the gap, a repeated one takes the earlier); then the hours and smaller units move the exact time. Panics with a `RangeError` outside Temporal's range. |
-| `epochNanosecondsI64(): i64` | Temporal's `epochNanoseconds` as an `i64`, which a JavaScript host sees as the same `bigint`: the nanoseconds since 1970-01-01T00:00:00Z. Not part of Temporal. It holds the moments from 1677-09-21T00:12:43.145224192Z to 2262-04-11T23:47:16.854775807Z, and panics with a `RangeError` outside them. |
+| `add(duration: Duration): Result<ZonedDateTime, string>` | This moment moved by `duration`: the years, months, weeks and days move the wall-clock date, with the day constrained to the new month, and the time is found again in the zone (a skipped time moves forward by the gap, a repeated one takes the earlier); then the hours and smaller units move the exact time. Answers `Err` with the `RangeError` text outside Temporal's range. |
+| `epochNanosecondsI64(): Result<i64, string>` | Temporal's `epochNanoseconds` as an `i64`, which a JavaScript host sees as the same `bigint`: the nanoseconds since 1970-01-01T00:00:00Z. Not part of Temporal. It holds the moments from 1677-09-21T00:12:43.145224192Z to 2262-04-11T23:47:16.854775807Z, and answers `Err` with the `RangeError` text outside them. |
 | `equals(other: ZonedDateTime): boolean` | Whether `other` is the same instant in a zone of the same id. |
-| `getTimeZoneTransition(direction: string): ZonedDateTime \| null` | The next or the previous instant the zone's offset changes, strictly after or before this one. Panics with a `RangeError` on another direction. |
-| `round(options: RoundOptions): ZonedDateTime` | This moment rounded to `roundingIncrement` of `smallestUnit`, a day at most. A day rounds by 1 alone, between the instants the day starts and the next one does, so a day the zone shortens or lengthens rounds by its own length; a smaller unit rounds the wall-clock time and resolves it with this moment's offset where the zone still offers it, else as `compatible`. |
-| `since(other: ZonedDateTime, options: DifferenceOptions \| null = null): Duration` | The exact time from `other` to this moment: `other.until(this)` without options, and with them the difference to `other` rounded with the mode's ceiling and floor swapped, then negated, as Temporal's `since` reads them. |
-| `startOfDay(): ZonedDateTime` | The first instant of this moment's day in its zone: midnight, or, when the zone skips midnight that day, the instant it skips it. |
-| `subtract(duration: Duration): ZonedDateTime` | This moment moved back by `duration`: `add` of its negation. |
+| `getTimeZoneTransition(direction: string): Result<ZonedDateTime \| null, string>` | The next or the previous instant the zone's offset changes, strictly after or before this one. Answers `Err` with the `RangeError` text on another direction. |
+| `round(options: RoundOptions): Result<ZonedDateTime, string>` | This moment rounded to `roundingIncrement` of `smallestUnit`, a day at most. A day rounds by 1 alone, between the instants the day starts and the next one does, so a day the zone shortens or lengthens rounds by its own length; a smaller unit rounds the wall-clock time and resolves it with this moment's offset where the zone still offers it, else as `compatible`. |
+| `since(other: ZonedDateTime, options: DifferenceOptions \| null = null): Result<Duration, string>` | The exact time from `other` to this moment: `other.until(this)` without options, and with them the difference to `other` rounded with the mode's ceiling and floor swapped, then negated, as Temporal's `since` reads them. |
+| `startOfDay(): Result<ZonedDateTime, string>` | The first instant of this moment's day in its zone: midnight, or, when the zone skips midnight that day, the instant it skips it. |
+| `subtract(duration: Duration): Result<ZonedDateTime, string>` | This moment moved back by `duration`: `add` of its negation. |
 | `toInstant(): Instant` | The instant, without its zone. |
 | `toJSON(): string` | The same string as `toString`. |
 | `toLocaleString(): string` | The same string as `toString`: this module formats for no locale. |
@@ -1641,5 +2006,5 @@ class ZonedDateTime
 | `toPlainDateTime(): PlainDateTime` | The wall-clock date and time. |
 | `toPlainTime(): PlainTime` | The wall-clock time. |
 | `toString(): string` | The moment as Temporal writes it: the wall-clock date-time, the offset rounded to the minute, and the zone, as `2024-03-10T03:00:00-04:00[America/New_York]`. |
-| `until(other: ZonedDateTime, options: DifferenceOptions \| null = null): Duration` | The exact time from this moment to `other` in hours and smaller units (Temporal's default `largestUnit: "hour"`), every field with one sign. |
-| `withTimeZone(timeZoneId: string): ZonedDateTime` | The same instant in another zone. Panics with a `RangeError` on an id that is not a zone. |
+| `until(other: ZonedDateTime, options: DifferenceOptions \| null = null): Result<Duration, string>` | The exact time from this moment to `other` in hours and smaller units (Temporal's default `largestUnit: "hour"`), every field with one sign. |
+| `withTimeZone(timeZoneId: string): Result<ZonedDateTime, string>` | The same instant in another zone. Answers `Err` with the `RangeError` text on an id that is not a zone. |
