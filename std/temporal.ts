@@ -3,15 +3,17 @@
  * calendar, under the names and the rules of TC39's `Temporal`
  * (`docs/wp64-temporal.md`).
  *
- *     import { PlainDate, Duration, plainDateFrom } from "nish/temporal";
+ *     import { PlainDate, durationOf, plainDateFrom } from "nish/temporal";
  *
- *     export const main = (): i32 => {
- *       const due: PlainDate = plainDateFrom("2024-01-31");
- *       const next: PlainDate = due.add(new Duration(0, 1));   // 2024-02-29
+ *     const run = (): Result<void, string> => {
+ *       const due: PlainDate = plainDateFrom("2024-01-31").orReturn();
+ *       const next: PlainDate = due.add(durationOf(0, 1).orReturn()).orReturn(); // 2024-02-29
  *       console.log(next.toString());
- *       console.log(due.until(next).toString());              // P29D
- *       return 0;
+ *       console.log(due.until(next).orReturn().toString());                     // P29D
+ *       return Ok();
  *     };
+ *
+ *     export const main = (): i32 => (run().ok ? 0 : 1);
  *
  * **Eight types, each immutable.** `PlainDate`, `PlainTime` and `PlainDateTime`
  * are wall-clock values with no time zone, and `PlainYearMonth` and
@@ -35,8 +37,8 @@
  * end of the month (`2024-01-31` plus a month is `2024-02-29`), `until` and
  * `since` answer the largest unit Temporal's default does (days for a date or a
  * date-time, hours for a time, seconds for an instant), and a string Temporal
- * refuses with a `RangeError` panics here with a message that starts
- * `RangeError:`. The `...OrNull` functions are this module's own: the same
+ * refuses with a `RangeError` is an `Err` here whose text starts
+ * `RangeError:`, and so is every other call that can fail. The `...OrNull` functions are this module's own: the same
  * parse, answering `null` instead.
  *
  * **Option bags** are classes whose fields all have defaults, so a literal names
@@ -45,7 +47,7 @@
  * `RoundOptions`, `Duration.total` a `TotalOptions`, and `with` a
  * `PlainDateLike`, `PlainTimeLike` or `PlainDateTimeLike` with an
  * `AssignOptions` (`{ overflow: "reject" }`). A unit, mode or increment
- * Temporal refuses panics with its `RangeError`.
+ * Temporal refuses answers `Err` with its `RangeError` text.
  *
  * **What is not here yet** (`docs/wp64-temporal.md` §6): `with` on a
  * `PlainYearMonth` or `PlainMonthDay`, the `ZonedDateTime` bags
@@ -55,8 +57,8 @@
  * `Instant` is any nanosecond in Temporal's range of ±10^8 days from 1970,
  * held as `i64` seconds and `i32` nanoseconds; `epochNanosecondsI64` answers
  * its nanoseconds as one `i64` (a `bigint` to a JavaScript host) for
- * 1677-09-21 to 2262-04-11, the range an `i64` holds, and panics with a
- * `RangeError` outside it. A `Duration`'s fields are `i64`, which is narrower
+ * 1677-09-21 to 2262-04-11, the range an `i64` holds, and answers `Err` with the
+ * `RangeError` text outside it. A `Duration`'s fields are `i64`, which is narrower
  * than Temporal's for microseconds and nanoseconds alone.
  *
  * **Private helpers carry the module's name** because they share the
@@ -258,6 +260,14 @@ const temporalTruncDiv = (a: i64, b: i64): i64 => {
   return a / b
 }
 
+/** -1, 0 or 1 as `a` is below, equal to or above `b`, with no subtraction to overflow. */
+const temporalOrder = (a: i64, b: i64): i32 => {
+  if (a < b) {
+    return -1
+  }
+  return a > b ? 1 : 0
+}
+
 /** -1, 0 or 1 as `a` is negative, zero or positive. */
 const temporalSign = (a: i64): i32 => {
   if (a < 0) {
@@ -277,11 +287,12 @@ const TEMPORAL_TEXT_MAX: i32 = 256
 /**
  * The text of `out` up to `end`, the index the last writer answered. Each
  * `toString` sizes `out` at `TEMPORAL_TEXT_MAX`, which holds its longest text,
- * so `end` stays inside `out`; the slice still keeps its bounds check, since
- * the prover does not carry a writer's answer back to its caller (#2208), and
- * this is the one slice site every `toString` here shares.
+ * so `end` stays inside `out` and the guard always holds; it is written out
+ * because the prover does not carry a writer's answer back to its caller
+ * (#2208), and it replaces the bounds check the slice would keep.
  */
-const temporalText = (out: u8[], end: i32): string => String.fromBytes(out, 0, end)
+const temporalText = (out: u8[], end: i32): string =>
+  end >= 0 && end <= toI32(out.length) ? String.fromBytes(out, 0, end) : ""
 
 /** Write the ASCII byte `c` at `at`. */
 const temporalPutByte = (out: u8[], at: i32, c: i32): i32 => {
@@ -988,7 +999,7 @@ const temporalMovedEpochDay = (
   return temporalAdd(start, days)
 }
 
-/** `temporalMovedEpochDay`, panicking with a `RangeError` outside Temporal's range. */
+/** `temporalMovedEpochDay`, answering `Err` with the `RangeError` text outside Temporal's range. */
 const temporalAddToDate = (
   year0: i32,
   month0: i32,
@@ -2947,7 +2958,7 @@ export class PlainDate {
    * This date moved by `duration`: its years and months first, with a day
    * past the end of the new month moved back to its last day (Temporal's
    * `overflow: "constrain"`), then its weeks and days, then whole days of its
-   * time fields. Panics with a `RangeError` when the answer is outside
+   * time fields. Answers `Err` with the `RangeError` text when the answer is outside
    * Temporal's range.
    *
    * @param duration how far to move
@@ -2978,35 +2989,6 @@ export class PlainDate {
    */
   subtract(duration: Duration): Result<PlainDate, string> {
     return this.add(duration.negated())
-  }
-
-  /**
-   * `add`, answering an answer outside Temporal's range as `Err` where `add`
-   * panics. Not part of Temporal.
-   *
-   * @param duration how far to move
-   * @returns the new date, or `Err` with the `RangeError` text `add` panics with
-   */
-  tryAdd(duration: Duration): Result<PlainDate, string> {
-    // A duration's calendar fields are below 2^32 and its time below 2^53
-    // seconds, so these sums cannot leave `i64`: only the range test fails.
-    let days: i64 = temporalAdd(temporalMul(duration.weeks, 7).orReturn(), duration.days).orReturn()
-    if (!temporalNoTime(duration)) {
-      days = temporalAdd(days, temporalSpanOfDuration(duration, false).orReturn().truncDays().orReturn()).orReturn()
-    }
-    const epochDay: i64 = temporalMovedEpochDay(
-      this.year,
-      this.month,
-      this.day,
-      this.epochDay,
-      duration.years,
-      duration.months,
-      days
-    ).orReturn()
-    if (epochDay < TEMPORAL_MIN_EPOCH_DAY || epochDay > TEMPORAL_MAX_EPOCH_DAY) {
-      return Err("PlainDate: the date is outside Temporal's range")
-    }
-    return temporalDateOfEpochDay(epochDay)
   }
 
   /**
@@ -3083,8 +3065,8 @@ export class PlainDate {
 
   /**
    * The first instant of this date in a time zone: midnight, or, where the
-   * zone skips midnight that day, the instant it skips it. Panics with a
-   * `RangeError` when `timeZoneId` names no zone.
+   * zone skips midnight that day, the instant it skips it. Answers `Err` with the
+   * `RangeError` text when `timeZoneId` names no zone.
    *
    * @param timeZoneId `UTC`, an offset such as `+05:30`, or an IANA name
    * @returns the moment
@@ -3102,7 +3084,7 @@ const temporalDateParseError = (text: string): string => `PlainDate: cannot pars
  * `Temporal.PlainDate.from(text)`: the date an RFC 9557 string names. A time,
  * an offset and annotations may follow the date and are ignored but for a
  * calendar, which must be `iso8601`; a `Z` is refused, as it is in Temporal.
- * Panics with a `RangeError` on anything else.
+ * Answers `Err` with the `RangeError` text on anything else.
  *
  * @param text such as `2024-01-15`, `20240115` or `2024-01-15T12:00[u-ca=iso8601]`
  * @returns the date
@@ -3116,7 +3098,7 @@ export const plainDateFrom = (text: string): Result<PlainDate, string> => {
 }
 
 /**
- * `plainDateFrom`, answering `null` instead of panicking on a string it
+ * `plainDateFrom`, answering `null` instead of `Err` on a string it
  * refuses. Not part of Temporal.
  *
  * @param text the string to parse
@@ -3145,43 +3127,6 @@ export const plainDateFromOrNull = (text: string): PlainDate | null => {
 }
 
 /**
- * `plainDateOf(isoYear, isoMonth, isoDay).orReturn()`, answering fields that name no
- * date, or one outside Temporal's range, as `Err` where the constructor
- * panics. Not part of Temporal.
- *
- * @param isoYear the year
- * @param isoMonth the month, 1 to 12
- * @param isoDay the day of the month, from 1
- * @returns the date, or `Err` with the `RangeError` text the constructor panics with
- */
-export const tryPlainDate = (isoYear: i32, isoMonth: i32, isoDay: i32): Result<PlainDate, string> => {
-  const problem: string = temporalDateProblem("PlainDate", toI64(isoYear), toI64(isoMonth), toI64(isoDay))
-  if (problem.length > 0) {
-    return Err(problem)
-  }
-  const epochDay: i64 = temporalEpochDay(isoYear, isoMonth, isoDay).orReturn()
-  if (epochDay < TEMPORAL_MIN_EPOCH_DAY || epochDay > TEMPORAL_MAX_EPOCH_DAY) {
-    return Err("PlainDate: the date is outside Temporal's range")
-  }
-  return plainDateOf(isoYear, isoMonth, isoDay)
-}
-
-/**
- * `plainDateFrom`, answering a string it refuses as `Err` where
- * `plainDateFrom` panics. Not part of Temporal.
- *
- * @param text such as `2024-01-15`
- * @returns the date, or `Err` with the `RangeError` text `plainDateFrom` panics with
- */
-export const tryPlainDateFrom = (text: string): Result<PlainDate, string> => {
-  const date: PlainDate | null = plainDateFromOrNull(text)
-  if (date === null) {
-    return Err(temporalDateParseError(text))
-  }
-  return Ok(date)
-}
-
-/**
  * `Temporal.PlainDate.compare(a, b)`: -1, 0 or 1 as `a` is before, the same
  * as, or after `b`, which is the comparator `sort` takes.
  *
@@ -3189,8 +3134,7 @@ export const tryPlainDateFrom = (text: string): Result<PlainDate, string> => {
  * @param b the second date
  * @returns the order of the two
  */
-export const plainDateCompare = (a: PlainDate, b: PlainDate): Result<i32, string> =>
-  Ok(temporalSign(temporalSub(a.epochDay, b.epochDay).orReturn()))
+export const plainDateCompare = (a: PlainDate, b: PlainDate): i32 => temporalOrder(a.epochDay, b.epochDay)
 
 // ---------------------------------------------------------------------------
 // PlainYearMonth
@@ -3205,7 +3149,7 @@ const temporalYearMonthInLimits = (year: i32, month: i32): boolean => {
 }
 
 /**
- * The epoch day of the first of `year-month`, panicking with a `RangeError`
+ * The epoch day of the first of `year-month`, answering `Err` with the `RangeError` text
  * where that day is outside a date's range (only -271821-04 is).
  */
 const temporalFirstOfMonth = (what: string, year: i32, month: i32): Result<i64, string> => {
@@ -3314,8 +3258,8 @@ export class PlainYearMonth {
   }
 
   /**
-   * This year-month moved by the years and months of `duration`. Panics with
-   * a `RangeError` when `duration` has weeks, days or time, when `overflow`
+   * This year-month moved by the years and months of `duration`. Answers `Err` with
+   * the `RangeError` text when `duration` has weeks, days or time, when `overflow`
    * is not `constrain` or `reject`, or when the first of either month is
    * outside Temporal's range.
    *
@@ -3373,7 +3317,7 @@ export class PlainYearMonth {
 
   /**
    * The date on `day` of this month, as `toPlainDate({ day })`: a day past
-   * the month's end is its last day. Panics with a `RangeError` for a day
+   * the month's end is its last day. Answers `Err` with the `RangeError` text for a day
    * under 1 or a date outside Temporal's range.
    *
    * @param day the day of the month, from 1
@@ -3434,7 +3378,7 @@ const temporalYearMonthDifference = (
  * `Temporal.PlainYearMonth.from(text)`: a year-month string such as
  * `2024-01`, `202401` or `+012345-01`, or any date-time string, whose day
  * and time are dropped. The calendar must be `iso8601`, and a `Z` is
- * refused. Panics with a `RangeError` on anything else.
+ * refused. Answers `Err` with the `RangeError` text on anything else.
  *
  * @param text such as `2024-01` or `2024-01-15T12:00`
  * @returns the year-month
@@ -3448,7 +3392,7 @@ export const plainYearMonthFrom = (text: string): Result<PlainYearMonth, string>
 }
 
 /**
- * `plainYearMonthFrom`, answering `null` instead of panicking on a string it
+ * `plainYearMonthFrom`, answering `null` instead of `Err` on a string it
  * refuses. Not part of Temporal.
  *
  * @param text the string to parse
@@ -3568,7 +3512,7 @@ export class PlainMonthDay {
 
   /**
    * This day in `year`, as `toPlainDate({ year })`: 02-29 in a common year
-   * is 02-28. Panics with a `RangeError` for a date outside Temporal's range.
+   * is 02-28. Answers `Err` with the `RangeError` text for a date outside Temporal's range.
    *
    * @param year the year
    * @returns the date
@@ -3581,8 +3525,8 @@ export class PlainMonthDay {
 /**
  * `Temporal.PlainMonthDay.from(text)`: a month-day string such as `12-25`,
  * `--12-25` or `1225`, or any date-time string, whose year and time are
- * dropped. The calendar must be `iso8601`, and a `Z` is refused. Panics with
- * a `RangeError` on anything else.
+ * dropped. The calendar must be `iso8601`, and a `Z` is refused. Answers `Err` with
+ * the `RangeError` text on anything else.
  *
  * @param text such as `12-25` or `2024-12-25`
  * @returns the month-day
@@ -3596,7 +3540,7 @@ export const plainMonthDayFrom = (text: string): Result<PlainMonthDay, string> =
 }
 
 /**
- * `plainMonthDayFrom`, answering `null` instead of panicking on a string it
+ * `plainMonthDayFrom`, answering `null` instead of `Err` on a string it
  * refuses. Not part of Temporal.
  *
  * @param text the string to parse
@@ -3878,8 +3822,8 @@ export class PlainTime {
  * a time alone (`12:30`, `T1230`, `12:30:15.5`) or a date-time, whose date is
  * ignored. A string with no time, one with a `Z`, and a time alone without
  * its `T` that would also read as a year and month or a month and day
- * (`2021-12`, `1214`) are refused, as Temporal refuses them. Panics with a
- * `RangeError` on anything else.
+ * (`2021-12`, `1214`) are refused, as Temporal refuses them. Answers `Err` with the
+ * `RangeError` text on anything else.
  *
  * @param text the string to parse
  * @returns the time
@@ -3893,7 +3837,7 @@ export const plainTimeFrom = (text: string): Result<PlainTime, string> => {
 }
 
 /**
- * `plainTimeFrom`, answering `null` instead of panicking on a string it
+ * `plainTimeFrom`, answering `null` instead of `Err` on a string it
  * refuses. Not part of Temporal.
  *
  * @param text the string to parse
@@ -3975,8 +3919,7 @@ const temporalLooksLikeYearMonthOrMonthDay = (text: string): boolean => {
  * @param b the second time
  * @returns the order of the two
  */
-export const plainTimeCompare = (a: PlainTime, b: PlainTime): Result<i32, string> =>
-  Ok(temporalSign(temporalSub(a.nanoOfDay, b.nanoOfDay).orReturn()))
+export const plainTimeCompare = (a: PlainTime, b: PlainTime): i32 => temporalOrder(a.nanoOfDay, b.nanoOfDay)
 
 // ---------------------------------------------------------------------------
 // PlainDateTime
@@ -4230,7 +4173,7 @@ export class PlainDateTime {
   /**
    * This wall-clock time in a time zone, Temporal's `compatible` way: in a
    * fold the earlier of the two instants, in a gap the time moved forward by
-   * the gap's length. Panics with a `RangeError` when `timeZoneId` names no
+   * the gap's length. Answers `Err` with the `RangeError` text when `timeZoneId` names no
    * zone.
    *
    * @param timeZoneId `UTC`, an offset such as `+05:30`, or an IANA name
@@ -4256,7 +4199,7 @@ export class PlainDateTime {
    * This date-time moved by `duration`: the time fields first, carrying whole
    * days, then the years and months with the day constrained to the new
    * month, then the weeks, the days and the carried days — Temporal's
-   * AddDurationToDateTime. Panics with a `RangeError` outside Temporal's range.
+   * AddDurationToDateTime. Answers `Err` with the `RangeError` text outside Temporal's range.
    *
    * @param duration how far to move
    * @returns the new date-time
@@ -4333,7 +4276,7 @@ export class PlainDateTime {
   /**
    * This date-time rounded to `roundingIncrement` of `smallestUnit`, a day
    * at most, counted from midnight; the increment divides the next unit up,
-   * and a day rounds by 1 alone. Panics with a `RangeError` where the answer
+   * and a day rounds by 1 alone. Answers `Err` with the `RangeError` text where the answer
    * leaves Temporal's range.
    *
    * @param options the unit, increment and rounding mode
@@ -4425,8 +4368,8 @@ const temporalDateTimeSpan = (a: PlainDateTime, b: PlainDateTime): Result<Tempor
 /**
  * `Temporal.PlainDateTime.from(text)`: the date-time an RFC 9557 string
  * names; a date alone is midnight. An offset and annotations are ignored but
- * for a calendar, which must be `iso8601`; a `Z` is refused. Panics with a
- * `RangeError` on anything else.
+ * for a calendar, which must be `iso8601`; a `Z` is refused. Answers `Err` with the
+ * `RangeError` text on anything else.
  *
  * @param text such as `2024-01-15T09:05` or `2024-01-15 09:05:00.5`
  * @returns the date-time
@@ -4440,7 +4383,7 @@ export const plainDateTimeFrom = (text: string): Result<PlainDateTime, string> =
 }
 
 /**
- * `plainDateTimeFrom`, answering `null` instead of panicking on a string it
+ * `plainDateTimeFrom`, answering `null` instead of `Err` on a string it
  * refuses. Not part of Temporal.
  *
  * @param text the string to parse
@@ -4480,9 +4423,9 @@ export const plainDateTimeFromOrNull = (text: string): PlainDateTime | null => {
  * @param b the second date-time
  * @returns the order of the two
  */
-export const plainDateTimeCompare = (a: PlainDateTime, b: PlainDateTime): Result<i32, string> => {
-  const byDay: i32 = temporalSign(temporalSub(a.epochDay, b.epochDay).orReturn())
-  return Ok(byDay !== 0 ? byDay : temporalSign(temporalSub(a.nanoOfDay, b.nanoOfDay).orReturn()))
+export const plainDateTimeCompare = (a: PlainDateTime, b: PlainDateTime): i32 => {
+  const byDay: i32 = temporalOrder(a.epochDay, b.epochDay)
+  return byDay !== 0 ? byDay : temporalOrder(a.nanoOfDay, b.nanoOfDay)
 }
 
 // ---------------------------------------------------------------------------
@@ -4671,7 +4614,7 @@ export class Duration {
    *
    * @returns the ISO 8601 form
    */
-  toString(): Result<string, string> {
+  toString(): string {
     // Every field shares the sign and none is the least `i64`, so each
     // magnitude below is exact.
     const k: boolean = this.sign < 0
@@ -4708,10 +4651,11 @@ export class Duration {
     const us: u64 = toU64(temporalMagnitude(this.microseconds, k))
     const ns: u64 = toU64(temporalMagnitude(this.nanoseconds, k))
     let fraction: u64 = (ms % 1000) * 1000000 + (us % 1000000) * 1000 + (ns % 1000000000)
-    const wholeSeconds: i64 = temporalAdd(
-      temporalMagnitude(this.seconds, k),
-      toI64(ms / 1000 + us / 1000000 + ns / 1000000000 + fraction / 1000000000)
-    ).orReturn()
+    // Both terms are under 2^53, so the shift left and back leaves each as it
+    // is and shows the prover a sum that cannot overflow.
+    const secondsPart: i64 = temporalMagnitude(this.seconds, k)
+    const carried: i64 = toI64(ms / 1000 + us / 1000000 + ns / 1000000000 + fraction / 1000000000)
+    const wholeSeconds: i64 = ((secondsPart << 1) >> 1) + ((carried << 1) >> 1)
     fraction = fraction % 1000000000
     const withSeconds: boolean = wholeSeconds !== 0 || fraction !== 0 || zeroAbove
     if (this.hours !== 0 || this.minutes !== 0 || withSeconds) {
@@ -4727,7 +4671,7 @@ export class Duration {
       i = temporalPutNumber(out, i, wholeSeconds)
       i = temporalPutByte(out, temporalPutFraction(out, i, toI32(fraction)), 83)
     }
-    return Ok(temporalText(out, i))
+    return temporalText(out, i)
   }
 
   /**
@@ -4735,7 +4679,7 @@ export class Duration {
    *
    * @returns the ISO 8601 form
    */
-  toJSON(): Result<string, string> {
+  toJSON(): string {
     return this.toString()
   }
 
@@ -4744,7 +4688,7 @@ export class Duration {
    *
    * @returns the ISO 8601 form
    */
-  toLocaleString(): Result<string, string> {
+  toLocaleString(): string {
     return this.toString()
   }
 
@@ -4769,7 +4713,7 @@ export class Duration {
   /**
    * The sum of this duration and `other`, balanced up to the larger of the
    * two's largest non-zero unit, as Temporal's `Duration.prototype.add`
-   * balances it (`P1D` plus `PT25H` is `P2DT1H`). Panics with a `RangeError`
+   * balances it (`P1D` plus `PT25H` is `P2DT1H`). Answers `Err` with the `RangeError` text
    * when either has years, months or weeks, whose length depends on a date.
    *
    * @param other the duration to add
@@ -4808,7 +4752,7 @@ export class Duration {
    * Temporal's `Duration.prototype.round` does without `relativeTo`. One of
    * the two units is required; `largestUnit` left out or `"auto"` is the
    * larger of `smallestUnit` and this duration's largest non-zero unit.
-   * Panics with a `RangeError` when the duration has years, months or weeks,
+   * Answers `Err` with the `RangeError` text when the duration has years, months or weeks,
    * or either unit is one, whose length depends on a date.
    *
    * @param options the units, increment and rounding mode
@@ -4825,7 +4769,7 @@ export class Duration {
   /**
    * This duration counted in `unit`, each day as 24 hours, as Temporal's
    * `Duration.prototype.total` does without `relativeTo`: `PT1H30M` is
-   * 1.5 hours. Panics with a `RangeError` when the duration has years,
+   * 1.5 hours. Answers `Err` with the `RangeError` text when the duration has years,
    * months or weeks, or `unit` is one, whose length depends on a date.
    *
    * @param options the unit to count in
@@ -5013,12 +4957,12 @@ const temporalWholeSeconds = (
 
 /**
  * Why the ten fields make no valid `Duration`, or `""` when they make one,
- * by the constructor's own checks, for `durationFromOrNull` to answer `null`
- * where the constructor would panic:
+ * by `durationOf`'s own checks, for `durationFromOrNull` to answer `null`
+ * where `durationOf` would answer `Err`:
  * two non-zero fields with different signs, `years`, `months` or `weeks` at
  * 2^32 or past, or the rest coming to 2^53 seconds or more (Temporal's
  * IsValidDuration). Every bound is tested on both sides. The least `i64` as
- * microseconds or nanoseconds is within them; the constructor refuses it, and
+ * microseconds or nanoseconds is within them; `durationOf` refuses it, and
  * `durationFromOrNull` never reads it, as every field it reads is below 10^16.
  */
 const temporalDurationProblem = (
@@ -5119,7 +5063,7 @@ const temporalLargestUnit = (d: Duration): i32 => {
  * `Temporal.Duration.from(text)`: the duration an ISO 8601 string names,
  * `[+-]P[nY][nM][nW][nD][T[nH][nM][nS]]` in either case, where the last time
  * field may have a fraction of up to nine digits (`PT1.5H` is an hour and 30
- * minutes). Panics with a `RangeError` on anything else.
+ * minutes). Answers `Err` with the `RangeError` text on anything else.
  *
  * @param text such as `P1Y2M`, `PT36H` or `-P1DT0.5S`
  * @returns the duration
@@ -5133,7 +5077,7 @@ export const durationFrom = (text: string): Result<Duration, string> => {
 }
 
 /**
- * `durationFrom`, answering `null` instead of panicking on a string it
+ * `durationFrom`, answering `null` instead of `Err` on a string it
  * refuses. Not part of Temporal.
  *
  * @param text the string to parse
@@ -5272,8 +5216,8 @@ const temporalDurationSlot = (unit: i32, inTime: boolean): i32 => {
 
 /**
  * `Temporal.Duration.compare(a, b)`: -1, 0 or 1 as `a` is shorter than, as
- * long as, or longer than `b`, each day counted as 24 hours. Panics with a
- * `RangeError` when either has years, months or weeks, which Temporal
+ * long as, or longer than `b`, each day counted as 24 hours. Answers `Err` with the
+ * `RangeError` text when either has years, months or weeks, which Temporal
  * compares only against a `relativeTo` date; two durations with the same
  * fields compare equal whatever they hold.
  *
@@ -5393,7 +5337,7 @@ export class Instant {
    * Temporal's `epochNanoseconds` as an `i64`, which a JavaScript host sees as
    * the same `bigint`: the nanoseconds since 1970-01-01T00:00:00Z. Not part of
    * Temporal. It holds the instants from 1677-09-21T00:12:43.145224192Z to
-   * 2262-04-11T23:47:16.854775807Z, and panics with a `RangeError` outside
+   * 2262-04-11T23:47:16.854775807Z, and answers `Err` with the `RangeError` text outside
    * them.
    *
    * @returns the nanoseconds since the epoch
@@ -5421,7 +5365,7 @@ export class Instant {
   }
 
   /**
-   * This instant in a time zone. Panics with a `RangeError` when
+   * This instant in a time zone. Answers `Err` with the `RangeError` text when
    * `timeZoneId` names no zone.
    *
    * @param timeZoneId `UTC`, an offset such as `+05:30`, or an IANA name
@@ -5558,7 +5502,7 @@ const TEMPORAL_I64_NS_LAST_SECOND: i64 = 9223372036
 
 /**
  * `seconds` and `nanos` (0 to 999,999,999) past the epoch as nanoseconds,
- * panicking with `what`'s `RangeError` past what an `i64` holds: -2^63 is
+ * answering `Err` with `what`'s `RangeError` text past what an `i64` holds: -2^63 is
  * second -9,223,372,037 plus 145,224,192 ns, and 2^63 - 1 second
  * 9,223,372,036 plus 854,775,807 ns.
  *
@@ -5649,7 +5593,7 @@ const temporalEpochNanosI64 = (seconds: i64, nanos: i32, what: string): Result<i
 
 /**
  * `Temporal.Instant.fromEpochMilliseconds(ms)`: the instant `ms` milliseconds
- * after 1970-01-01T00:00:00Z. Panics with a `RangeError` when `ms` is not a
+ * after 1970-01-01T00:00:00Z. Answers `Err` with the `RangeError` text when `ms` is not a
  * whole number or is outside ±8.64 × 10^15.
  *
  * @param ms milliseconds since the epoch
@@ -5667,7 +5611,7 @@ export const instantFromEpochMilliseconds = (ms: f64): Result<Instant, string> =
  * `Temporal.Instant.from(text)`: the instant an RFC 9557 string names. It
  * must have a date, a time and either `Z` or a numeric offset, which is
  * subtracted (`2024-01-15T09:05+01:00` is `2024-01-15T08:05:00Z`); a
- * bracketed time zone after it is ignored. Panics with a `RangeError` on
+ * bracketed time zone after it is ignored. Answers `Err` with the `RangeError` text on
  * anything else.
  *
  * @param text such as `2024-01-15T09:05:00Z`
@@ -5682,7 +5626,7 @@ export const instantFrom = (text: string): Result<Instant, string> => {
 }
 
 /**
- * `instantFrom`, answering `null` instead of panicking on a string it
+ * `instantFrom`, answering `null` instead of `Err` on a string it
  * refuses. Not part of Temporal.
  *
  * @param text the string to parse
@@ -5782,10 +5726,8 @@ const temporalInstantInRange = (seconds: i64, nanos: i64): boolean => {
  * @returns the order of the two
  */
 export const instantCompare = (a: Instant, b: Instant): i32 => {
-  if (a.epochSeconds !== b.epochSeconds) {
-    return a.epochSeconds < b.epochSeconds ? -1 : 1
-  }
-  return a.nanosecondOfSecond === b.nanosecondOfSecond ? 0 : a.nanosecondOfSecond < b.nanosecondOfSecond ? -1 : 1
+  const bySecond: i32 = temporalOrder(a.epochSeconds, b.epochSeconds)
+  return bySecond !== 0 ? bySecond : temporalOrder(toI64(a.nanosecondOfSecond), toI64(b.nanosecondOfSecond))
 }
 
 /**
@@ -5794,9 +5736,11 @@ export const instantCompare = (a: Instant, b: Instant): i32 => {
  *
  * @returns the current instant
  */
-export const nowInstant = (): Result<Instant, string> => {
+export const nowInstant = (): Instant => {
   const ns: i64 = wallClockNanos()
-  return instantOf(temporalFloorDiv(ns, TEMPORAL_NS_PER_SECOND), temporalFloorMod(ns, TEMPORAL_NS_PER_SECOND))
+  // Any i64 of nanoseconds is within 293 years of the epoch, inside
+  // Temporal's ±10^8 days, so the clock's reading needs no range check.
+  return new Instant(TemporalSeal.Checked, temporalFloorDiv(ns, TEMPORAL_NS_PER_SECOND), temporalModSmall(ns, 1000000000))
 }
 
 // ---------------------------------------------------------------------------
@@ -5898,7 +5842,7 @@ const temporalZoneFor = (id: string): TemporalZone | null => {
   return found === null ? null : new TemporalZone(found.name, 0, found.zone)
 }
 
-/** `temporalZoneFor`, panicking with a `RangeError` on an id that is not a zone. */
+/** `temporalZoneFor`, answering `Err` with the `RangeError` text on an id that is not a zone. */
 const temporalZoneOf = (id: string): Result<TemporalZone, string> => {
   const zone: TemporalZone | null = temporalZoneFor(id)
   if (zone === null) {
@@ -6175,7 +6119,7 @@ export class ZonedDateTime {
    * Temporal's `epochNanoseconds` as an `i64`, which a JavaScript host sees as
    * the same `bigint`: the nanoseconds since 1970-01-01T00:00:00Z. Not part of
    * Temporal. It holds the moments from 1677-09-21T00:12:43.145224192Z to
-   * 2262-04-11T23:47:16.854775807Z, and panics with a `RangeError` outside
+   * 2262-04-11T23:47:16.854775807Z, and answers `Err` with the `RangeError` text outside
    * them.
    *
    * @returns the nanoseconds since the epoch
@@ -6232,7 +6176,7 @@ export class ZonedDateTime {
    * the wall-clock date, with the day constrained to the new month, and the
    * time is found again in the zone (a skipped time moves forward by the
    * gap, a repeated one takes the earlier); then the hours and smaller units
-   * move the exact time. Panics with a `RangeError` outside Temporal's range.
+   * move the exact time. Answers `Err` with the `RangeError` text outside Temporal's range.
    *
    * @param duration how far to move
    * @returns the new moment
@@ -6353,7 +6297,7 @@ export class ZonedDateTime {
   }
 
   /**
-   * The same instant in another zone. Panics with a `RangeError` on an id
+   * The same instant in another zone. Answers `Err` with the `RangeError` text on an id
    * that is not a zone.
    *
    * @param timeZoneId `UTC`, an offset such as `+05:30`, or an IANA name
@@ -6375,7 +6319,7 @@ export class ZonedDateTime {
 
   /**
    * The next or the previous instant the zone's offset changes, strictly
-   * after or before this one. Panics with a `RangeError` on another
+   * after or before this one. Answers `Err` with the `RangeError` text on another
    * direction.
    *
    * @param direction `next` or `previous`
@@ -6601,8 +6545,8 @@ const temporalResolveRead = (r: TemporalReader, zone: TemporalZone, epochDay: i6
  * must be one the zone has at that wall-clock time (`offset: "reject"`), a
  * `Z` names the exact instant, and with neither a skipped time moves forward
  * by the gap and a repeated one takes the earlier (`disambiguation:
- * "compatible"`). A date alone is the start of that day. Panics with a
- * `RangeError` on anything else.
+ * "compatible"`). A date alone is the start of that day. Answers `Err` with the
+ * `RangeError` text on anything else.
  *
  * @param text such as `2024-03-10T02:30:00[America/New_York]`
  * @returns the moment
@@ -6616,7 +6560,7 @@ export const zonedDateTimeFrom = (text: string): Result<ZonedDateTime, string> =
 }
 
 /**
- * `zonedDateTimeFrom`, answering `null` instead of panicking on a string it
+ * `zonedDateTimeFrom`, answering `null` instead of `Err` on a string it
  * refuses. Not part of Temporal.
  *
  * @param text the string to parse
@@ -6657,21 +6601,6 @@ const temporalZonedDateTimeParse = (text: string): Result<ZonedDateTime | null, 
 }
 
 /**
- * `zonedDateTimeFrom` as a `Result`: the moment, or the reason it was
- * refused. Not part of Temporal.
- *
- * @param text the string to parse
- * @returns the moment, or the error
- */
-export const tryZonedDateTimeFrom = (text: string): Result<ZonedDateTime, string> => {
-  const z: ZonedDateTime | null = temporalZonedDateTimeParse(text).orReturn()
-  if (z === null) {
-    return Err(`ZonedDateTime: cannot parse "${text}"`)
-  }
-  return Ok(z)
-}
-
-/**
  * `Temporal.ZonedDateTime.compare(a, b)`: -1, 0 or 1 as `a`'s instant is
  * before, the same as, or after `b`'s; the zones are not compared.
  *
@@ -6680,14 +6609,8 @@ export const tryZonedDateTimeFrom = (text: string): Result<ZonedDateTime, string
  * @returns the order of the two
  */
 export const zonedDateTimeCompare = (a: ZonedDateTime, b: ZonedDateTime): i32 => {
-  if (a.epochSeconds !== b.epochSeconds) {
-    return a.epochSeconds < b.epochSeconds ? -1 : 1
-  }
-  return a.nanosecondOfSecond === b.nanosecondOfSecond
-    ? 0
-    : a.nanosecondOfSecond < b.nanosecondOfSecond
-      ? -1
-      : 1
+  const bySecond: i32 = temporalOrder(a.epochSeconds, b.epochSeconds)
+  return bySecond !== 0 ? bySecond : temporalOrder(toI64(a.nanosecondOfSecond), toI64(b.nanosecondOfSecond))
 }
 
 // ---------------------------------------------------------------------------
@@ -6760,14 +6683,14 @@ const temporalLocalZone = (): TemporalZone => {
  */
 export const nowTimeZoneId = (): string => temporalLocalZone().id
 
-/** The zone `id` names, or the local zone when `id` is empty; panics with a `RangeError` on any other id that is not a zone. */
+/** The zone `id` names, or the local zone when `id` is empty; answers `Err` with the `RangeError` text on any other id that is not a zone. */
 const temporalNowZone = (id: string): Result<TemporalZone, string> =>
   Ok(id.length === 0 ? temporalLocalZone() : temporalZoneOf(id).orReturn())
 
 /**
  * `Temporal.Now.zonedDateTimeISO(timeZoneId)`: the wall clock now in a zone.
  * Leaving the zone out, or passing `""`, means the local zone
- * (`nowTimeZoneId`). Panics with a `RangeError` on an id that is not a zone.
+ * (`nowTimeZoneId`). Answers `Err` with the `RangeError` text on an id that is not a zone.
  * Capabilities: clock, env and fs.read.
  *
  * @param timeZoneId `UTC`, an offset such as `+05:30`, an IANA name, or `""` for the local zone
@@ -6781,8 +6704,8 @@ export const nowZonedDateTimeISO = (timeZoneId: string = ""): Result<ZonedDateTi
 
 /**
  * `Temporal.Now.plainDateTimeISO(timeZoneId)`: the wall-clock date and time
- * now in a zone, the local zone when it is left out or `""`. Panics with a
- * `RangeError` on an id that is not a zone. Capabilities: clock, env and fs.read.
+ * now in a zone, the local zone when it is left out or `""`. Answers `Err` with the
+ * `RangeError` text on an id that is not a zone. Capabilities: clock, env and fs.read.
  *
  * @param timeZoneId `UTC`, an offset such as `+05:30`, an IANA name, or `""` for the local zone
  * @returns the current date and time in the zone
@@ -6792,7 +6715,7 @@ export const nowPlainDateTimeISO = (timeZoneId: string = ""): Result<PlainDateTi
 
 /**
  * `Temporal.Now.plainDateISO(timeZoneId)`: today's date in a zone, the local
- * zone when it is left out or `""`. Panics with a `RangeError` on an id that
+ * zone when it is left out or `""`. Answers `Err` with the `RangeError` text on an id that
  * is not a zone. Capabilities: clock, env and fs.read.
  *
  * @param timeZoneId `UTC`, an offset such as `+05:30`, an IANA name, or `""` for the local zone
@@ -6803,8 +6726,8 @@ export const nowPlainDateISO = (timeZoneId: string = ""): Result<PlainDate, stri
 
 /**
  * `Temporal.Now.plainTimeISO(timeZoneId)`: the wall-clock time now in a
- * zone, the local zone when it is left out or `""`. Panics with a
- * `RangeError` on an id that is not a zone. Capabilities: clock, env and fs.read.
+ * zone, the local zone when it is left out or `""`. Answers `Err` with the
+ * `RangeError` text on an id that is not a zone. Capabilities: clock, env and fs.read.
  *
  * @param timeZoneId `UTC`, an offset such as `+05:30`, an IANA name, or `""` for the local zone
  * @returns the current time of day in the zone
