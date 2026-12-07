@@ -528,10 +528,13 @@ export const main = (): i32 => {
   fill is slept out in steps of `maxWaitMs / 8` or 10 ms, whichever is
   longer, so at most eight.
 - The second wait watches no other descriptor, so any other descriptor in
-  the loop, `signalFd()` included, may be reported up to `maxWaitMs` late.
+  the loop, `signalFd()` included, that becomes ready during it is left to
+  the next call. That call takes it at once, but if its own batch is short
+  it waits its own window too, so a loop that calls `pollWaitBatch` sees
+  the event up to twice `maxWaitMs` after it came.
   On a loop whose only other descriptor is `signalFd()`, a signal ends the
-  batch within 10 ms, unless `signalFd()` was closed; then it too waits up
-  to `maxWaitMs`.
+  batch within 10 ms, unless `signalFd()` was closed; then it waits as any
+  other descriptor does.
 - With no ring listener, with a `minEvents` of 1 or a `maxWaitMs` of 0, and
   on macOS, it is `pollWait`.
 - The runtime fills a batch from at most 64 events, so a `minEvents` above

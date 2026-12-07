@@ -945,8 +945,10 @@ the window ends, whichever is first. Where the ring cannot wait with a
 timeout, `minEvents` is checked once per slice of `maxWaitMs / 8`
 rounded up instead. An idle loop is not woken every `maxWaitMs`.
 `pollWaitBatchUs` takes the window in microseconds.
-A descriptor that becomes ready during the second wait is reported at
-most `maxWaitMs` late. A loop with no ring listener, and Darwin, answer
+A descriptor that becomes ready during the second wait is left to the
+next call, which waits its own window if its batch is short, so a loop
+of these calls reports it up to twice `maxWaitMs` after it came. A loop
+with no ring listener, and Darwin, answer
 as `pollWait` does.
 
 ```ts

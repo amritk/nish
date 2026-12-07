@@ -519,14 +519,18 @@ makes two waits instead, for three reasons:
   second wait does not.
 
 The cost of the second shape is that an ordinary descriptor that becomes
-ready during the second wait is reported up to `maxWaitMs` late. That bound
-is the documented one. A loop whose only descriptor is `signalFd()` hears it
+ready during the second wait is left to the next call. That call's first
+wait takes it at once, but a batch it leaves short waits its own window too,
+so a loop of batches reports it up to twice `maxWaitMs` after it came
+(NURING-66, which "net_ring: on a loop of ring slots, a UDP socket and
+signalFd(), a datagram and a SIGTERM reach a pollWaitBatch loop within twice
+maxWaitMs (NURING-46)" pins). A loop whose only descriptor is `signalFd()` hears it
 and ends the batch whenever `nr_direct` names the loop's set: one live ring
 set, however many rings it has grown, whatever the kernel or `--sandbox`, and
 no ordinary descriptor but an open `signalFd()`. It hears it through the
 ring's `POLL_ADD` within `UR_SLEEP_MAX_MS` (10 ms), or at once through a
 `poll(2)` on it where the step falls back to one (NURING-64). Otherwise the
-signal too waits up to `maxWaitMs`.
+signal waits as any other descriptor does.
 
 The second wait is a run of steps. Each step is one `io_uring_enter` that
 passes the pairs still missing as `min_complete` (at least 1, at most the

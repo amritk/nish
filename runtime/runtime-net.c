@@ -1475,7 +1475,10 @@ static int64_t nr_now_us(void) {
    rounded up to a whole millisecond, with poll(2) on `signalFd()` alone, so
    a window costs at most eight such pumps and cannot spin. It reads no
    epoll set, so an ordinary descriptor that becomes ready meanwhile waits for
-   the next call, at most the window; on a direct loop the ring's POLL_ADD on
+   the next call, at most the window; that call's first wait takes it at once,
+   but a batch that it leaves short waits its own window too, so a loop of
+   batches reports it up to twice the window after it came (NURING-66); on a
+   direct loop the ring's POLL_ADD on
    `signalFd()`, or the slice's poll(2), ends the batch as soon as it answers,
    and the next call reports it. */
 static int nr_batch(int32_t loop, int32_t *out, int n, int max, int32_t min, int64_t max_wait_us) {
