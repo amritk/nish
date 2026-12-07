@@ -41759,10 +41759,13 @@ server.on("exit", (code, sig) => {
     // refused, the ring listener is a descriptor one and the loop holds no
     // ring set, so pollWaitBatch is pollWait. Two waits for 8 with a
     // maxWaitMs of 3,000 answer an accept and a byte at once, under 1,500 ms
-    // together. The fallback is two guards in turn: nr_poll_wait_batch's
-    // `nr_nsets > 0` and nr_batch's `!S` return, so dropping either alone
-    // still answers at once. With the first dropped and the second made to
-    // sleep out maxWaitMs, the second wait answered 1 after 6,006 ms.
+    // together. It pins that behaviour, not a guard: three guards in turn
+    // send a refused loop there (nr_poll_wait_batch's `nr_nsets > 0`,
+    // nr_batch's `!S` return, then its `!held` return), and each stands in
+    // for the ones before it, so dropping the first, or the first two, still
+    // answers at once. With the first dropped and the `!S` return made to
+    // sleep out maxWaitMs before returning, the second wait answered 1 after
+    // 6,006 ms.
     {
       const name = "net_ring: with io_uring_setup refused, pollWaitBatch on a ring listener answers as pollWait does, not at its maxWaitMs"
       const r = d === null || d.status !== 0 || bb.exe === null ? null : spawnSync(deny, [bb.exe, "refused"], { encoding: "utf8", timeout: 60000 })

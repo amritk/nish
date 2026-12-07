@@ -508,16 +508,21 @@ verdict, and a kernel that refuses rings, takes no filter or has no
   `tests/link/net_ring_fallback/deny.c`, whose seccomp filter makes
   `io_uring_setup` answer `EPERM`, so the ring listener is a descriptor one:
   two waits for 8 with a `maxWaitMs` of 3,000 must answer an accept and a
-  byte in under 1,500 ms together. The fallback is two guards in turn:
-  `nr_poll_wait_batch`'s `nr_nsets > 0`, and `nr_batch`'s `if (!S) return
-  n;` behind it, so the check pins the pair, not either one. With
-  `nr_nsets > 0` alone dropped it still passes (`refused: two waits for 8 on
-  a descriptor listener answered an accept and a byte in 0 ms`), because
-  `nr_batch` finds no set and returns at once. Before/after: with
-  `nr_nsets > 0` dropped and `nr_batch`'s `!S` return made to sleep out
-  `maxWaitMs` first (`poll(NULL, 0, max_wait_us / 1000)`), it fails (`a wait
-  for 8 with one byte due answered 1 after 6006 ms`, exit 1); restored, it
-  passes.
+  byte in under 1,500 ms together. What it pins is behaviour: with rings
+  refused, `pollWaitBatch` answers at once, as `pollWait` does, rather than
+  sleeping out `maxWaitMs`. It pins no one guard. Three guards in turn send a
+  refused loop to that answer: `nr_poll_wait_batch`'s `nr_nsets > 0`, then
+  `nr_batch`'s `if (!S) return n;` (no live set), then its `if (!held)
+  return n;` (no virtual source has joined the loop, and with rings refused
+  none has). Each stands in for the ones before it, so the check fails only
+  when the path stops answering at once. With `nr_nsets > 0` dropped it
+  still passes (`refused: two waits for 8 on a descriptor listener answered
+  an accept and a byte in 0 ms`); with `nr_nsets > 0` and `!S` both dropped
+  it passes the same way, on `!held`. Before/after: with `nr_nsets > 0`
+  dropped and `nr_batch`'s `!S` return made to sleep out `maxWaitMs` first
+  (`poll(NULL, 0, max_wait_us / 1000)`), which runs before `!held` is
+  reached, it fails (`a wait for 8 with one byte due answered 1 after 6006
+  ms`, exit 1); restored, it passes.
 - **A ring without `EXT_ARG` waits in `poll(2)` slices** (NURING-45).
   "uring: runtime-uring.c batchnoext: pollWaitBatch on a ring listener whose
   ring has no EXT_ARG waits in poll(2) slices: a wait for 4 answers 4 well
