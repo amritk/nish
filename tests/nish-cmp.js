@@ -27148,6 +27148,7 @@ const DECLARED = [
       "tests/link/std_temporal_duration_min/main.ts": ["exit"],
       "tests/link/std_temporal_duration_min_ns/main.ts": ["exit"],
       "tests/link/std_temporal_hours_range/main.ts": ["exit"],
+      "tests/link/std_temporal_of_errs/main.ts": ["exit"],
     }
   ),
   ...byFinding(TEMPORAL_RESULTS)(
