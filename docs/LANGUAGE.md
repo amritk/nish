@@ -10392,19 +10392,22 @@ argument is typed `f64` by context (`Math.sqrt(2)` works in both modes).
 The global `Temporal` is the subset of TC39's Temporal that
 [`nish/temporal`](reference/temporal.md) implements, with no import: the ISO
 8601 calendar's dates, times, date-times, durations and instants, and no time
-zone. A module that writes `Temporal.PlainDate.from(s)`, `new
-Temporal.PlainTime(13, 5)`, `Temporal.Now.instant()` or a type
+zone. A module that writes `Temporal.PlainDate.from(s)`,
+`Temporal.PlainTime.of(13, 5)`, `Temporal.Now.instant()` or a type
 `Temporal.PlainDate` is compiled as if it imported that name from
 `nish/temporal`, as `Math.atan2` is `std/math.ts`'s, so the value is the
-module's class and a call is its function. The same source runs under Node's
-own `Temporal` and prints the same lines, which the emit-ts differential holds
-it to. The reference for each member is its doc comment in
+module's class and a call is its function. A call that can fail returns a
+`Result` where Node's `Temporal` throws, so only a source whose calls cannot
+fail, the clock, `compare`, `fromEpochMilliseconds` and the methods that
+return a plain value, runs unchanged under Node's own `Temporal`; the
+emit-ts differential holds that subset to the same lines. The reference for each member is its doc comment in
 [`runtime/nish.d.ts`](../runtime/nish.d.ts); the rules are here.
 
 | Spelling | Is | Effect |
 | --- | --- | --- |
-| `Temporal.PlainDate`, `.PlainTime`, `.PlainDateTime`, `.Duration`, `.Instant` | the class, in `new` and as a type | none |
-| `Temporal.X.from(s: string)` | the parse; a string it cannot read panics | none |
+| `Temporal.PlainDate`, `.PlainTime`, `.PlainDateTime`, `.Duration`, `.Instant` | the class, as a type | none |
+| `Temporal.X.of(...)` | the value built from its fields, a `Result` | none |
+| `Temporal.X.from(s: string)` | the parse, a `Result` | none |
 | `Temporal.X.compare(a, b)` | `-1`, `0` or `1` as an `i32` | none |
 | `Temporal.Instant.fromEpochMilliseconds(ms: f64)` | the instant | none |
 | `Temporal.Now.instant()` | the wall clock now | `clock` |
@@ -10429,7 +10432,9 @@ that imports `nish/temporal`.
   `d.until("2024-03-01")`;
 - a member the subset does not name, `Temporal.ZonedDateTime` or
   `Temporal.Now.plainDateISO()`;
-- `new Temporal.Instant(...)`, whose argument is a `bigint`;
+- `new Temporal.X(...)`, whose fields are checked: the message names
+  `Temporal.X.of(...)`, and for `Temporal.Instant`, whose argument is a
+  `bigint`, `Temporal.Instant.fromEpochMilliseconds`;
 - `Temporal` used as a value, `const T = Temporal`.
 
 **An options bag is an object literal.** `until`, `since`, `round`,
@@ -10441,13 +10446,18 @@ default (see "Interfaces and object literals"), so `d.until(e, { largestUnit: "m
 names only the options it changes. Left out, each method takes Temporal's
 defaults: `until` and `since` answer in days for a date or a date-time, hours
 for a time and seconds for an instant, and `add` and `with` constrain a day
-past a month's end. A unit, mode or increment Temporal refuses panics.
+past a month's end. A unit, mode or increment Temporal refuses is an error,
+as below.
 
-**A failure is a panic.** Where Temporal throws a `RangeError`, a value out of
-range, a string `from` cannot parse, a duration with mixed signs, the program
-panics with a message that starts `RangeError:`. `nish/temporal`'s
-`plainDateFromOrNull`, its `...OrNull` twin for each other class, and
-`tryPlainDateFrom` are the forms that answer instead.
+**A failure is a `Result`.** Where Temporal throws a `RangeError` or a
+`TypeError`, a value out of range, a string `from` cannot parse, a duration
+with mixed signs, an option it refuses, the call returns `Err` with the text
+the exception would carry, which starts `RangeError:` or `TypeError:`. `of`,
+`from`, `add`, `subtract`, `until`, `since`, `round`, `with` and `total`
+return a `Result`; `.orReturn()` passes an error up, as for any `Result`. A
+method that cannot fail, `toString`, `equals`, `negated`, a field, returns its
+value. `nish/temporal`'s `plainDateFromOrNull`, and its `...OrNull` twin for
+each other class, answer `null` instead.
 
 - *Lowering:* an ordinary call of `nish/temporal`'s function or constructor.
 - *Tests:* `tests/link/temporal_global` and its emit-ts twin
@@ -10455,7 +10465,8 @@ panics with a message that starts `RangeError:`. `nish/temporal`'s
   `tests/link/temporal_global_until_options`; the negatives
   `tests/link/temporal_global_options`, `temporal_global_until_extra`,
   `temporal_global_method_bag`, `temporal_global_method_string`,
-  `temporal_global_outside`, `temporal_global_new_instant`.
+  `temporal_global_outside`, `temporal_global_new_instant`,
+  `temporal_global_new_checked`.
 
 ### Numeric conversions
 
