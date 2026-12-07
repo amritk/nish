@@ -395,15 +395,15 @@ function callRow(walk: Walk, node: Node, operands: Operands): string | null -> @
   callee +32:16 typeOf -> @typeOf
   local +33:9 method: string (const)
   local +34:7 replacement: string (let)
-  callee +41:35 isBig -> @isBig
-  callee +48:18 Operands.at -> @Operands.at
-  callee +48:35 between -> @between
-  callee +48:75 Operands.at -> @Operands.at
-  callee +48:92 between -> @between
-  callee +54:13 Walk.helperName -> @Walk.helperName
-  callee +54:44 between -> @between
-  callee +54:84 Operands.at -> @Operands.at
-  callee +54:101 between -> @between
+  callee +51:35 isBig -> @isBig
+  callee +58:18 Operands.at -> @Operands.at
+  callee +58:35 between -> @between
+  callee +58:75 Operands.at -> @Operands.at
+  callee +58:92 between -> @between
+  callee +64:13 Walk.helperName -> @Walk.helperName
+  callee +64:44 between -> @between
+  callee +64:84 Operands.at -> @Operands.at
+  callee +64:101 between -> @between
 function arrayOffsets(walk: Walk, node: Node): boolean -> @arrayOffsets
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index nish_str_eq

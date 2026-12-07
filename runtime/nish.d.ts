@@ -6207,6 +6207,62 @@ interface Math {
    */
   clz32(x: number): number;
   /**
+   * The trailing zero bits of `x`'s 32 bits (an `i32` and a `u32` are the
+   * same bits), so `0` answers `32`. JavaScript has no `ctz32`. The answer is
+   * ranged, so `31 - Math.ctz32(w)` needs no overflow check. Any other operand
+   * type is refused rather than converted: "`Math.ctz32` expects an i32 or a
+   * u32, got f64 (convert with toI32 or toU32)". Capability: none.
+   *
+   * @param x an `i32` or a `u32`.
+   * @returns an `integer<0, 32>`.
+   */
+  ctz32(x: number): number;
+  /**
+   * The set bits of `x`'s 32 bits (an `i32` and a `u32` are the same bits),
+   * so `-1` answers `32`. JavaScript has no `popcount32`. Any other operand
+   * type is refused rather than converted: "`Math.popcount32` expects an i32
+   * or a u32, got f64 (convert with toI32 or toU32)". Capability: none.
+   *
+   * @param x an `i32` or a `u32`.
+   * @returns an `integer<0, 32>`.
+   */
+  popcount32(x: number): number;
+  /**
+   * The leading zero bits of `x`'s 64 bits (an `i64` counts its
+   * two's-complement bits, so a negative answers `0`), and `0` answers `64`.
+   * JavaScript has no `clz64`. The answer is ranged, so `63 - Math.clz64(w)`,
+   * the index of a word's highest set bit, needs no overflow check. Any other
+   * operand type, an `i32` included, is refused rather than converted:
+   * "`Math.clz64` expects an i64 or a u64, got i32 (convert with toI64 or
+   * toU64)". Capability: none.
+   *
+   * @param x an `i64` or a `u64`.
+   * @returns an `integer<0, 64>`.
+   */
+  clz64(x: number): number;
+  /**
+   * The trailing zero bits of `x`'s 64 bits, so `0` answers `64`: the index of
+   * a bitset's lowest set bit. JavaScript has no `ctz64`. Any other operand
+   * type, an `i32` included, is refused rather than converted: "`Math.ctz64`
+   * expects an i64 or a u64, got i32 (convert with toI64 or toU64)".
+   * Capability: none.
+   *
+   * @param x an `i64` or a `u64`.
+   * @returns an `integer<0, 64>`.
+   */
+  ctz64(x: number): number;
+  /**
+   * The set bits of `x`'s 64 bits (an `i64` counts its two's-complement bits,
+   * so `-1` answers `64`). JavaScript has no `popcount64`. Any other operand
+   * type, an `i32` included, is refused rather than converted:
+   * "`Math.popcount64` expects an i64 or a u64, got i32 (convert with toI64
+   * or toU64)". Capability: none.
+   *
+   * @param x an `i64` or a `u64`.
+   * @returns an `integer<0, 64>`.
+   */
+  popcount64(x: number): number;
+  /**
    * `-1`, `0` or `1` in `x`'s own type (a ranged `x` answers its base type);
    * a float's `-0` and `NaN` come back as JavaScript gives them, and an
    * unsigned `x` answers `0` or `1`. A non-number is refused: "`Math.sign`

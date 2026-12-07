@@ -72,6 +72,10 @@ function callIntrinsic(emitter: Emitter, name: string, ret: string, args: string
   stackSites=0 stackLocals=0
   callee +0:3 IRFunction.emitValue -> @IRFunction.emitValue
   callee +0:39 Emitter.useRuntime -> @Emitter.useRuntime
+function bitCountIntrinsic(name: string): string -> @bitCountIntrinsic
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  stackSites=0 stackLocals=0
 function firstArgument(expr: Node): Node -> @firstArgument
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
   calls: nish_panic_index
@@ -631,7 +635,8 @@ function emitParseCall(emitter: Emitter, s: string, mode: i32): string -> @emitP
 function emitBuiltinCall(emitter: Emitter, expr: Node, name: string): string -> @emitBuiltinCall [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitConsoleLog
-  calls: Emitter.declareType Emitter.emitExpression Emitter.typeOf Emitter.useRuntime IRFunction.emit IRFunction.emitValue callIntrinsic emitConsoleError emitConsoleLog emitFromBytes emitFromCharCode emitMathAbs emitMathMinMax emitMathPow emitMathRound emitMathSign emitRounding emitStatusResult f64UnaryIntrinsic firstArgument internalErrorFor nish_exit nish_panic_index nish_str_at nish_str_concat nish_str_eq nish_str_new roundingCallee
+  escaping: name
+  calls: Emitter.declareType Emitter.emitExpression Emitter.typeOf Emitter.useRuntime IRFunction.emit IRFunction.emitValue bitCountIntrinsic callIntrinsic emitConsoleError emitConsoleLog emitFromBytes emitFromCharCode emitMathAbs emitMathMinMax emitMathPow emitMathRound emitMathSign emitRounding emitStatusResult f64UnaryIntrinsic firstArgument internalErrorFor nish_exit nish_panic_index nish_str_at nish_str_concat nish_str_eq nish_str_new roundingCallee
   pointer emitter: size=448 writesThrough=true captured=false passedTo=emitConsoleLog#0 emitConsoleError#0 emitFromCharCode#0 emitFromBytes#0 emitMathPow#0 emitMathRound#0 emitMathAbs#0 emitMathSign#0 emitMathMinMax#0 emitMathMinMax#0 Emitter.emitExpression#0 callIntrinsic#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 emitRounding#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.useRuntime#0 emitStatusResult#0 Emitter.typeOf#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=emitConsoleLog#1 emitConsoleError#1 emitFromCharCode#1 emitFromBytes#1 emitMathPow#1 emitMathRound#1 emitMathAbs#1 emitMathSign#1 emitMathMinMax#1 emitMathMinMax#1 firstArgument#0 firstArgument#0 firstArgument#0 firstArgument#0 Emitter.typeOf#1 emitStatusResult#4
   stackSites=0 stackLocals=0
@@ -645,50 +650,58 @@ function emitBuiltinCall(emitter: Emitter, expr: Node, name: string): string -> 
   callee +21:12 emitMathSign -> @emitMathSign
   callee +24:12 emitMathMinMax -> @emitMathMinMax
   callee +27:12 emitMathMinMax -> @emitMathMinMax
-  local +30:11 x: string (const)
-  callee +30:15 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +30:38 firstArgument -> @firstArgument
-  callee +31:12 callIntrinsic -> @callIntrinsic
-  local +35:11 args: Node (const)
-  local +36:11 a: string (const)
-  callee +36:15 Emitter.emitExpression -> @Emitter.emitExpression
-  local +37:11 b: string (const)
-  callee +37:15 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +38:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +41:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +41:48 Emitter.useRuntime -> @Emitter.useRuntime
-  local +44:11 intrinsic: string (const)
-  callee +44:23 roundingCallee -> @roundingCallee
-  callee +44:52 f64UnaryIntrinsic -> @f64UnaryIntrinsic
-  callee +46:14 emitRounding -> @emitRounding
-  callee +46:47 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +46:70 firstArgument -> @firstArgument
-  local +50:11 code: string (const)
-  callee +50:18 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +50:41 firstArgument -> @firstArgument
-  callee +51:5 IRFunction.emit -> @IRFunction.emit
-  callee +51:34 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +52:5 IRFunction.emit -> @IRFunction.emit
-  callee +56:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +56:45 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +59:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +59:45 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +64:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +64:48 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +70:5 Emitter.declareType -> @Emitter.declareType
-  local +71:11 bytes: string (const)
-  callee +71:19 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +71:42 firstArgument -> @firstArgument
-  local +72:11 status: string (const)
-  callee +72:20 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +73:19 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +75:12 emitStatusResult -> @emitStatusResult
-  callee +75:38 Emitter.typeOf -> @Emitter.typeOf
-  callee +77:16 internalErrorFor -> @internalErrorFor
+  local +33:9 count: string (const)
+  callee +33:17 bitCountIntrinsic -> @bitCountIntrinsic
+  local +35:11 x: string (const)
+  callee +35:15 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +35:38 firstArgument -> @firstArgument
+  local +36:11 wide: boolean (const)
+  local +37:11 type: string (const)
+  local +38:11 zero: string (const)
+  local +39:11 answer: string (const)
+  callee +39:20 callIntrinsic -> @callIntrinsic
+  callee +40:19 IRFunction.emitValue -> @IRFunction.emitValue
+  local +44:11 args: Node (const)
+  local +45:11 a: string (const)
+  callee +45:15 Emitter.emitExpression -> @Emitter.emitExpression
+  local +46:11 b: string (const)
+  callee +46:15 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +47:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +50:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +50:48 Emitter.useRuntime -> @Emitter.useRuntime
+  local +53:11 intrinsic: string (const)
+  callee +53:23 roundingCallee -> @roundingCallee
+  callee +53:52 f64UnaryIntrinsic -> @f64UnaryIntrinsic
+  callee +55:14 emitRounding -> @emitRounding
+  callee +55:47 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +55:70 firstArgument -> @firstArgument
+  local +59:11 code: string (const)
+  callee +59:18 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +59:41 firstArgument -> @firstArgument
+  callee +60:5 IRFunction.emit -> @IRFunction.emit
+  callee +60:34 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +61:5 IRFunction.emit -> @IRFunction.emit
+  callee +65:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +65:45 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +68:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +68:45 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +73:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +73:48 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +79:5 Emitter.declareType -> @Emitter.declareType
+  local +80:11 bytes: string (const)
+  callee +80:19 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +80:42 firstArgument -> @firstArgument
+  local +81:11 status: string (const)
+  callee +81:20 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +82:19 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +84:12 emitStatusResult -> @emitStatusResult
+  callee +84:38 Emitter.typeOf -> @Emitter.typeOf
+  callee +86:16 internalErrorFor -> @internalErrorFor
 function builtinCalleesNamed(program: CheckedProgram, table: TypeTable, opts: Options, call: Node, name: string): string[] -> @builtinCalleesNamed [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via absIntrinsic
-  calls: TypeTable.baseOf absIntrinsic copysignIntrinsic f64UnaryIntrinsic isFloat minMaxIntrinsic nish_array_grow nish_panic_index nish_str_at nish_str_eq nish_str_new roundingCallee stringifyCallee
+  escaping: name
+  calls: TypeTable.baseOf absIntrinsic bitCountIntrinsic copysignIntrinsic f64UnaryIntrinsic isFloat minMaxIntrinsic nish_array_grow nish_panic_index nish_str_at nish_str_eq nish_str_new roundingCallee stringifyCallee
   pointer program: size=936 writesThrough=false captured=false
   pointer table: size=176 writesThrough=false captured=false passedTo=absIntrinsic#0 TypeTable.baseOf#0 minMaxIntrinsic#0 minMaxIntrinsic#0
   pointer opts: size=256 writesThrough=false captured=false passedTo=roundingCallee#0 roundingCallee#0
@@ -708,9 +721,11 @@ function builtinCalleesNamed(program: CheckedProgram, table: TypeTable, opts: Op
   callee +40:16 copysignIntrinsic -> @copysignIntrinsic
   callee +45:14 minMaxIntrinsic -> @minMaxIntrinsic
   callee +49:14 minMaxIntrinsic -> @minMaxIntrinsic
-  local +61:11 intrinsic: string (const)
-  callee +61:23 roundingCallee -> @roundingCallee
-  callee +61:44 f64UnaryIntrinsic -> @f64UnaryIntrinsic
+  local +52:9 count: string (const)
+  callee +52:17 bitCountIntrinsic -> @bitCountIntrinsic
+  local +62:11 intrinsic: string (const)
+  callee +62:23 roundingCallee -> @roundingCallee
+  callee +62:44 f64UnaryIntrinsic -> @f64UnaryIntrinsic
 function isIdentifierBuiltinCall(program: CheckedProgram, call: Node): boolean -> @isIdentifierBuiltinCall [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isBuiltinFunction nish_panic_index

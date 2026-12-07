@@ -10251,6 +10251,8 @@ The reference for each member of `Math`, with its parameters, its answer and its
 | `Math.abs` | any numeric `T` | `T` | none |
 | `Math.min`, `Math.max` | `T, T` | `T` | none |
 | `Math.clz32` | `i32 \| u32` | `integer<0, 32>` | none |
+| `Math.ctz32`, `Math.popcount32` | `i32 \| u32` | `integer<0, 32>` | none |
+| `Math.clz64`, `Math.ctz64`, `Math.popcount64` | `i64 \| u64` | `integer<0, 64>` | none |
 | `Math.sign` | any numeric `T` | `T` | none |
 | `Math.imul` | two of `i32 \| u32` | `i32` | none |
 | `Math.random` | nothing | `f64` | write |
@@ -10352,6 +10354,30 @@ operand type is refused rather than converted.
 - *Lowering:* `llvm.ctlz.i32` with `i1 false`.
 - *Tests:* `math_clz32`; `reject_math_clz32_type`
   (`` `Math.clz32` expects an i32 or a u32, got f64 (convert with toI32 or toU32) ``).
+
+**`Math.ctz32(x: i32 | u32): integer<0, 32>`** answers the trailing zero
+bits of `x`'s 32 bits and **`Math.popcount32(x: i32 | u32): integer<0, 32>`**
+its set bits; **`Math.clz64`**, **`Math.ctz64`** and **`Math.popcount64`**
+take an `i64 | u64` and answer the leading zero, trailing zero and set bits
+of its 64 bits as an `integer<0, 64>`. JavaScript has none of the five. An
+`i64` counts its two's-complement bits, as a `u64` with the same bits does,
+so `Math.popcount64(toI64(-1))` is `64` and `Math.clz64` of a negative is
+`0`. Zero is defined: `Math.ctz32(0)` is `32`, and `Math.clz64(0)` and
+`Math.ctz64(0)` are `64`. The answers are ranged like `Math.clz32`'s, so
+`63 - Math.clz64(w)`, the index of a word's highest set bit, and
+`63 - Math.ctz64(w)` need no overflow check. Any other operand type, a
+32-bit integer to a 64-bit member included, is refused rather than
+converted, for `Math.clz32`'s reason.
+
+- *Lowering:* `llvm.cttz.i32` with `i1 false` and `llvm.ctpop.i32`;
+  `llvm.ctlz.i64` and `llvm.cttz.i64` with `i1 false` and `llvm.ctpop.i64`,
+  each followed by a `trunc` of the `i64` answer to `i32`. Under
+  `--emit-ts` the five are helpers in `runtime/core/numbers.mjs`, the 64-bit
+  three over a `BigInt` masked to 64 bits.
+- *Tests:* `math_bitcount32`, `math_bitcount64`; `reject_math_ctz64_type`
+  (`` `Math.ctz64` expects an i64 or a u64, got i32 (convert with toI64 or toU64) ``),
+  `reject_math_popcount32_type`
+  (`` `Math.popcount32` expects an i32 or a u32, got f64 (convert with toI32 or toU32) ``).
 
 **`Math.sign(x: T): T` for any numeric `T`** answers `-1`, `0` or `1` in
 `x`'s own type (a ranged `x` answers its base type). A float `-0` and `NaN`
@@ -17530,7 +17556,9 @@ siblings
   `k` may be named constants, read from 0 to 2^31 - 2), `toI32` of
   a `u32` whose range fits as that range, and the builtins with a documented
   range: `s.charCodeAt(i)` as `[0, 255]` (it answers a byte) and
-  `Math.clz32(x)` as `[0, 32]` (`tests/cases/deny_panics_mask`,
+  `Math.clz32(x)`, `Math.ctz32(x)` and `Math.popcount32(x)` as `[0, 32]` and
+  `Math.clz64(x)`, `Math.ctz64(x)` and `Math.popcount64(x)` as `[0, 64]`
+  (`tests/cases/math_bitcount64`, `tests/cases/deny_panics_mask`,
   `deny_panics_i32_mask_const`, `deny_panics_charcode`); every other
   one is checked (`tests/cases/panics_overflow`). A `nish:unsafe`
   `wrappingAdd`, `wrappingSub` or `wrappingMul` is checked nowhere and is not

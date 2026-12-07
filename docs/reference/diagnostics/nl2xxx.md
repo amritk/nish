@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 847 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 852 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -16136,4 +16136,114 @@ The message of an error contains:
 
 ```log
 …: build with `--embed-tzdata` to compile the IANA time zones into the program, or `--embed-tzdata=named` for only the zones it names — the chain that reaches it: …
+```
+
+## NL2856
+
+The message of an error contains:
+
+```log
+`Math.ctz64` expects an i64 or a u64, got …
+```
+
+[`nl2856_math_ctz64_arg.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2856_math_ctz64_arg.ts):
+
+```ts
+// NL2856: `Math.ctz64` counts the trailing zeros of a 64-bit integer, so a float is refused.
+export const main = (): i32 => {
+  const x: f64 = 1.5;
+  return Math.ctz64(x);
+};
+```
+
+```log
+`Math.ctz64` expects an i64 or a u64, got f64 (convert with toI64 or toU64)
+```
+
+## NL2857
+
+The message of an error contains:
+
+```log
+`Math.clz64` expects an i64 or a u64, got …
+```
+
+[`nl2857_math_clz64_arg.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2857_math_clz64_arg.ts):
+
+```ts
+// NL2857: `Math.clz64` counts the leading zeros of a 64-bit integer, so a 32-bit one is refused.
+export const main = (): i32 => {
+  const x: i32 = 1;
+  return Math.clz64(x);
+};
+```
+
+```log
+`Math.clz64` expects an i64 or a u64, got i32 (convert with toI64 or toU64)
+```
+
+## NL2858
+
+The message of an error contains:
+
+```log
+`Math.popcount64` expects an i64 or a u64, got …
+```
+
+[`nl2858_math_popcount64_arg.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2858_math_popcount64_arg.ts):
+
+```ts
+// NL2858: `Math.popcount64` counts the set bits of a 64-bit integer, so a 32-bit one is refused.
+export const main = (): i32 => {
+  const x: i32 = 1;
+  return Math.popcount64(x);
+};
+```
+
+```log
+`Math.popcount64` expects an i64 or a u64, got i32 (convert with toI64 or toU64)
+```
+
+## NL2859
+
+The message of an error contains:
+
+```log
+`Math.ctz32` expects an i32 or a u32, got …
+```
+
+[`nl2859_math_ctz32_arg.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2859_math_ctz32_arg.ts):
+
+```ts
+// NL2859: `Math.ctz32` counts the trailing zeros of a 32-bit integer, so a 64-bit one is refused.
+export const main = (): i32 => {
+  const x: i64 = 1;
+  return Math.ctz32(x);
+};
+```
+
+```log
+`Math.ctz32` expects an i32 or a u32, got i64 (convert with toI32 or toU32)
+```
+
+## NL2860
+
+The message of an error contains:
+
+```log
+`Math.popcount32` expects an i32 or a u32, got …
+```
+
+[`nl2860_math_popcount32_arg.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2860_math_popcount32_arg.ts):
+
+```ts
+// NL2860: `Math.popcount32` counts the set bits of a 32-bit integer, so a 64-bit one is refused.
+export const main = (): i32 => {
+  const x: i64 = 1;
+  return Math.popcount32(x);
+};
+```
+
+```log
+`Math.popcount32` expects an i32 or a u32, got i64 (convert with toI32 or toU32)
 ```
