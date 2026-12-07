@@ -1538,6 +1538,74 @@ trip here is the wakeup of the other CPU: the VM's 40 to 50 µs is far above
 bare metal's, so the absolute figures are this box's, and the savings are the
 loopback TCP stack's work the Unix socket skips.
 
+## udpSendBatch and udpRecvBatch
+
+What do 64 datagrams a call save over one a call on loopback UDP?
+[`udp-batch/udp.ts`](udp-batch/udp.ts) sends `count` datagrams of `size`
+bytes to a receiver of its own on 127.0.0.1 and reads every one back, and
+[`udp-batch/run.mjs`](udp-batch/run.mjs) builds it with `build/nish` and runs
+it. Linux only; `strace` and `taskset` are optional. `--runs` takes at least
+3, and a run of 3 is a smoke run: the record below is 7.
+
+```bash
+npm run build
+node bench/udp-batch/run.mjs                       # 5 runs of 640,000 datagrams of 64 bytes
+node bench/udp-batch/run.mjs --runs 7 --size 512 --cpu 1
+```
+
+- **The sides.** Both call the shipped `nish:net` builtins. `batch` is one
+  `udpSendBatch` of 64 messages a round, then `udpRecvBatch` calls of up to
+  64 until the round's datagrams are in; `single` is 64 `udpSendTo` calls and
+  64 `udpRecvFrom` calls a round. The rounds, the resend after a short count,
+  the retries and the timing are loops the bench wrote. Both sides send the
+  same bytes from the same buffer to the same address.
+- **Bounded waits.** An Err(11) (-11), or an `Ok(0)`, is retried at most 1,000
+  times in a row; after that the round's missing datagrams count as lost and
+  `run.mjs` prints the run. A receive checks every datagram's length.
+- **The figures.** A send rate is the datagrams sent over the nanoseconds
+  (`monotonicNanos`) spent in the sends; a receive rate is the datagrams read
+  over the time in the receives. Calls per datagram are the builtin calls the program counted, retries
+  included. Each run starts both sides once, the order alternating from run to
+  run; a figure is the median over the runs, with the lowest and highest
+  beside it. The ratio is each run's batch rate over the same run's single
+  rate. Then one more run of each side, 64,000 datagrams, under
+  `strace -f -c` counts the system calls; `--cpu` pins the timed runs, not
+  these.
+- **Lost datagrams.** A run that lost or cut a datagram is printed and still
+  enters the medians, and receive calls per datagram divide by the datagrams
+  sent; the record below holds only while no run lost one.
+
+Measured at the bench code of this section's own pull request, as its squash
+commit lands it on `main`, with `build/nish` built from `src/` at `9bded1b5`,
+that pull request's base, which it does not change: 2026-12-07, `node bench/udp-batch/run.mjs --runs 7`,
+640,000 datagrams of 64 bytes, Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs,
+Linux 6.18.44, unpinned. No run lost or cut a datagram.
+
+| side | send (datagrams/s) | receive (datagrams/s) | send calls / datagram | receive calls / datagram |
+| --- | ---: | ---: | ---: | ---: |
+| batch | 1,377,623 (1,081,698 to 1,548,008) | 3,745,414 (2,808,131 to 4,194,371) | 0.0156 | 0.0156 |
+| single | 1,334,749 (1,001,439 to 1,430,784) | 2,872,794 (2,296,628 to 3,031,079) | 1.0000 | 1.0000 |
+
+Batch over single, per run: send 1.06x (0.89x to 1.43x), receive 1.28x
+(1.18x to 1.71x).
+
+| side | datagrams | sendto | sendmsg | sendmmsg | recvfrom | recvmsg | recvmmsg | system calls / datagram |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| batch | 64000 | 0 | 0 | 1000 | 0 | 0 | 1000 | 0.0313 |
+| single | 64000 | 0 | 64000 | 0 | 0 | 64000 | 0 | 2.0000 |
+
+The batch side makes 1/64 of the system calls (one `sendmmsg` and one
+`recvmmsg` per 64 datagrams against a `sendmsg` and a `recvmsg` each). The
+receive gain is outside the noise on this machine: every run's batch receive
+rate is above the same run's single one (1.18x at the lowest). The send gain is
+not: its median is 1.06x, but the per-run ratio spans 0.89x to 1.43x, so this
+machine cannot tell the two send paths apart. One unmeasured explanation:
+the send time may include the kernel's delivery to the receiving socket, a
+cost per datagram that batching would not cut; neither table measures it.
+The rates are medians of seven runs in a shared 4-CPU VM, whose spread
+(highest less lowest) is 26 to 37 percent of the median; read them as this
+box's.
+
 ## P-256
 
 `p256.ts` times ECDSA over P-256 on the three calls a key's life makes:
