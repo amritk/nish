@@ -111,6 +111,22 @@ function getF64BE(b: u8[], off: i32): f64 -> @nish.getF64BE [exported]
   stackSites=0 stackLocals=0
   callee +0:3 bytesWindow -> @nish.bytesWindow
   callee +1:26 getU64BE -> @nish.getU64BE
+function getF32LE(b: u8[], off: i32): f32 -> @nish.getF32LE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.bytesWindow nish.getI32LE
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getI32LE#0
+  stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+  callee +1:20 getI32LE -> @nish.getI32LE
+function getF32BE(b: u8[], off: i32): f32 -> @nish.getF32BE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.bytesWindow nish.getI32BE
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getI32BE#0
+  stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+  callee +1:20 getI32BE -> @nish.getI32BE
 function setU16LE(b: u8[], off: i32, v: u16): void -> @nish.setU16LE [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -213,6 +229,24 @@ function setF64BE(b: u8[], off: i32, v: f64): void -> @nish.setF64BE [exported]
   stackSites=0 stackLocals=0
   callee -2:3 bytesWindow -> @nish.bytesWindow
   local -1:9 u: u64 (const)
+function setF32LE(b: u8[], off: i32, v: f32): void -> @nish.setF32LE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
+  stackSites=0 stackLocals=0
+  callee -2:3 bytesWindow -> @nish.bytesWindow
+  local -1:9 u: u32 (const)
+function setF32BE(b: u8[], off: i32, v: f32): void -> @nish.setF32BE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
+  stackSites=0 stackLocals=0
+  callee -2:3 bytesWindow -> @nish.bytesWindow
+  local -1:9 u: u32 (const)
 function bytesRunEnd(b: u8[], to: i32): i32 -> @nish.bytesRunEnd
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: to
@@ -1266,6 +1300,7 @@ import foldStart from "../crypto/lib/gen" -> function @foldStart
 import now from "../crypto/lib/gen" -> function @now
 import report from "../crypto/lib/gen" -> function @report
 const ALPHABET: string = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+const RECORD: i32 = 13
 const NODELAY: i32 = 2
 const LISTENER: i32 = -1
 const CLIENT: i32 = -2
@@ -1324,6 +1359,42 @@ function smallCopies(src: u8[], dst: u8[], seed: i32, sum: u32): u32 -> @smallCo
   callee +5:9 mix -> @mix
   callee +5:13 mix -> @mix
   callee +7:10 foldAll -> @foldAll
+function recordTable(): u8[] -> @recordTable
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow nish_panic_overflow
+  stackSites=0 stackLocals=0
+  local +0:9 out: u8[] (const)
+  local +1:12 i: i32 (let)
+function copyByWalk(dst: u8[], at: i32, src: u8[], from: i32, count: i32): void -> @copyByWalk
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: at from
+  calls: nish_panic
+  pointer dst: size=0 writesThrough=true captured=false
+  pointer src: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -6:9 dstLength: i32 (const)
+  local -5:9 srcLength: i32 (const)
+  local -4:7 d: i32 (let)
+  local -3:7 s: i32 (let)
+  local -2:7 k: i32 (let)
+function records(table: u8[], packet: u8[], seed: i32, walk: boolean, sum: u32): u32 -> @records
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via copyByWalk
+  escaping: sum
+  calls: copyByWalk foldAll mix nish.copyBytes nish_panic_index nish_panic_overflow
+  pointer table: size=0 writesThrough=false captured=false passedTo=copyByWalk#2 nish.copyBytes#2
+  pointer packet: size=0 writesThrough=true captured=false passedTo=copyByWalk#0 nish.copyBytes#0 foldAll#1
+  stackSites=0 stackLocals=0
+  local +0:7 h: u32 (let)
+  local +1:12 j: i32 (let)
+  local +2:11 from: i32 (const)
+  local +3:11 at: i32 (const)
+  callee +5:7 copyByWalk -> @copyByWalk
+  callee +7:7 copyBytes -> @nish.copyBytes
+  callee +9:9 mix -> @mix
+  callee +9:13 mix -> @mix
+  callee +11:10 foldAll -> @foldAll
 function grow(seed: i32, sum: u32): u32 -> @grow
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: sum
@@ -1447,17 +1518,20 @@ function isCase(name: string): boolean -> @isCase
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: chars checked echo echoPair echoSize foldStart grow isCase jsonStrings keys llvm.fptosi.sat.i32.f64 nish.JsonWriter.constructor nish_arena_mark nish_arena_release nish_array_grow nish_net_close nish_panic_index nish_panic_overflow nish_parse_number nish_str_at nish_str_concat nish_str_eq nish_write now report smallCopies source values
+  calls: chars checked echo echoPair echoSize foldStart grow isCase jsonStrings keys llvm.fptosi.sat.i32.f64 nish.JsonWriter.constructor nish_arena_mark nish_arena_release nish_array_grow nish_net_close nish_panic nish_panic_index nish_panic_overflow nish_parse_number nish_str_at nish_str_concat nish_str_eq nish_write now recordTable records report smallCopies source values
   stackSites=2 stackLocals=2
-  local -14:9 name: string (const)
-  local -13:9 iterations: i32 (const)
-  callee -12:8 isCase -> @isCase
-  local -8:9 src: u8[] (const)
-  callee -8:21 source -> @source
-  local -7:9 dst: u8[] (const)
-  callee -7:21 source -> @source
-  local -6:9 data: u8[] (const)
-  local -5:12 i: i32 (let)
+  local -16:9 name: string (const)
+  local -15:9 iterations: i32 (const)
+  callee -14:8 isCase -> @isCase
+  local -10:9 src: u8[] (const)
+  callee -10:21 source -> @source
+  local -9:9 dst: u8[] (const)
+  callee -9:21 source -> @source
+  local -8:9 data: u8[] (const)
+  local -7:12 i: i32 (let)
+  local -4:9 table: u8[] (const)
+  callee -4:23 recordTable -> @recordTable
+  local -3:9 packet: u8[] (const)
   local -2:9 buf: u8[] (const)
   local -1:12 i: i32 (let)
   local +2:9 w: JsonWriter (const)
@@ -1486,7 +1560,8 @@ function main(): i32 -> @nish_main [exported entry]
   local +33:12 i: i32 (let)
   callee +35:13 chars -> @chars
   callee +37:13 smallCopies -> @smallCopies
-  callee +39:13 grow -> @grow
-  callee +41:13 checked -> @checked
-  callee +43:13 jsonStrings -> @jsonStrings
-  callee +46:3 report -> @report
+  callee +39:13 records -> @records
+  callee +41:13 grow -> @grow
+  callee +43:13 checked -> @checked
+  callee +45:13 jsonStrings -> @jsonStrings
+  callee +48:3 report -> @report
