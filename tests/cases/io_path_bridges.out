@@ -39,4 +39,3 @@ twin realpath: same
 twin realpath: same
 unlink: ok
 unlink again: err 2
-
