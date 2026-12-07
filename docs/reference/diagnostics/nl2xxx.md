@@ -3923,12 +3923,12 @@ Unsupported operator `…
 [`nl2259_constant_bitwise.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2259_constant_bitwise.ts):
 
 ```ts
-// NL2259: Constant folding is add, subtract, multiply and divide; anything else names itself.
-const MASK: i32 = 1 & 3;
+// NL2259: Shifts and bitwise operators fold on integer constants only; a float names the operator it was handed.
+const MASK: f32 = 1.0 << 2.0;
 ```
 
 ```log
-Unsupported operator `&` in a constant
+Unsupported operator `<<` on f32 in a constant
 ```
 
 ## NL2260
@@ -3964,12 +3964,12 @@ Unsupported unary operator `…
 [`nl2261_constant_complement.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2261_constant_complement.ts):
 
 ```ts
-// NL2261: Constant folding has `-` and `!` and nothing else, and names the operator it was handed.
-const MASK: i32 = ~1;
+// NL2261: `~` folds on integer constants only, and names the operator it was handed.
+const MASK: f64 = ~1.5;
 ```
 
 ```log
-Unsupported unary operator `~` on i32 in a constant
+Unsupported unary operator `~` on f64 in a constant
 ```
 
 ## NL2262

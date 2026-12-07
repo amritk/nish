@@ -1166,7 +1166,7 @@ function checkCaseLabel(ctx: CheckContext, clause: Node, scope: Scope, discrimin
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: discriminant
-  calls: CheckContext.error CheckContext.textOf TypeTable.typeName caseValue checkExpression memberSetName memberSetOf membersDisjoint nish_array_grow nish_panic_index nish_str_concat nish_str_from_i64
+  calls: CaseValue.text CheckContext.error CheckContext.textOf TypeTable.typeName caseValue checkExpression memberSetName memberSetOf membersDisjoint nish_array_grow nish_panic_index nish_str_concat
   pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 CheckContext.error#0 memberSetOf#0 membersDisjoint#0 CheckContext.error#0 CheckContext.textOf#0 memberSetName#0 caseValue#0 CheckContext.error#0 CheckContext.error#0
   pointer clause: size=40 writesThrough=false captured=false
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2
@@ -1190,6 +1190,7 @@ function checkCaseLabel(ctx: CheckContext, clause: Node, scope: Scope, discrimin
   callee -12:5 CheckContext.error -> @CheckContext.error
   local -6:14 previous: i64 (const)
   callee -4:7 CheckContext.error -> @CheckContext.error
+  callee -4:54 CaseValue.text -> @CaseValue.text
 function checkStringCaseLabel(ctx: CheckContext, clause: Node, scope: Scope, seen: string[]): void -> @checkStringCaseLabel
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3

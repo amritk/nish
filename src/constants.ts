@@ -249,11 +249,13 @@ const literalBits = (text: string): LiteralBits => {
   const top = toU64(-1)
   let value = toU64(0)
   let over = false
-  let i = radix === toU64(10) ? 0 : 2
-  while (i < text.length) {
+  const start = radix === toU64(10) ? 0 : 2
+  for (let i = 0; i < text.length; i = i + 1) {
     const c = text.charCodeAt(i)
     let digit = -1
-    if (c >= 48 && c <= 57) {
+    if (i < start) {
+      // the radix prefix, `0x`, `0o` or `0b`
+    } else if (c >= 48 && c <= 57) {
       digit = c - 48
     } else if (c >= 97 && c <= 102) {
       digit = c - 87
@@ -267,7 +269,6 @@ const literalBits = (text: string): LiteralBits => {
       }
       value = value * radix + d // `u64` wraps by its type; `over` has recorded it
     }
-    i = i + 1
   }
   return new LiteralBits(toI64(value), over)
 }
@@ -409,23 +410,40 @@ const unsignedMax = (elem: i32): i64 => {
   return toI64(-1)
 }
 
+/** Whether `expr` names a module constant whose type is not `elem`. */
+const namesOtherType = (info: ConstInfo, expr: Node, elem: i32): boolean => {
+  if (expr.kind === NodeKind.Ident) {
+    const scope = info.scope
+    const target: ConstInfo | null = scope === null ? null : scope.constant(expr.text)
+    return target !== null && target.type !== elem
+  }
+  for (const child of expr.children) {
+    if (namesOtherType(info, child, elem)) {
+      return true
+    }
+  }
+  return false
+}
+
 /**
  * A constant table's elements, each folded as a constant of the element type
- * would be: a bare literal takes the element's width (`u32` folds in 64
- * bits, so 4294967295 is written as it reads), and a value outside the
- * element's range is an error, never a wrap. It is marked folded either way,
+ * would be: a bare literal takes the element's type, so `0x80 >> 9` in a
+ * `u8` table masks its count to 7. An element naming a constant of another
+ * type folds at that type, as before. A value outside the element's range
+ * is an error, never a wrap. It is marked folded either way,
  * so an error is reported once; `folding` catches a table that names itself.
  */
 const foldTable = (ctx: CheckContext, info: ConstInfo): void => {
   info.folding = true
   const elem = info.storageElem
   const max = unsignedMax(elem)
-  // The type a bare literal folds at: u32 needs 64 bits to hold 4294967295.
-  let expected = T_I32
+  // An element folds as a constant of the element type would, so a shift's
+  // count masks to the element's width and `~` stays in its range. One that
+  // names a constant of another type (`BASE * 2` over an i32 `BASE`) folds
+  // at that type's width as it always has, and its value is range-checked.
+  let wide = T_I32
   if (elem === T_U32 || elem === T_I64) {
-    expected = T_I64
-  } else if (elem === T_F64) {
-    expected = T_F64
+    wide = T_I64 // u32 needs 64 bits to hold 4294967295
   }
   const elements = unwrapParens(info.decl.children[2]).children
   const spelled = ctx.table.typeName(elem)
@@ -437,6 +455,7 @@ const foldTable = (ctx: CheckContext, info: ConstInfo): void => {
   let i = 0
   while (i < elements.length) {
     const element = elements[i]
+    const expected = elem === T_F64 || !namesOtherType(info, element, elem) ? elem : wide
     const value = fold(ctx, info, element, expected)
     if (ctx.errored) {
       info.folding = false
@@ -604,10 +623,9 @@ const declaresFunction = (scope: CheckedProgram, name: string): boolean => {
   if (scope.template(name) !== null) {
     return true
   }
-  for (const imp of scope.imports) {
-    if (imp.localName === name && imp.builtin === null) {
-      return true
-    }
+  const imported = scope.importNamed(name)
+  if (imported !== null && imported.builtin === null) {
+    return true
   }
   for (const sig of scope.functions) {
     if (sig.sourceName === name) {
@@ -796,6 +814,18 @@ const foldUnary = (ctx: CheckContext, info: ConstInfo, expr: Node, expected: i32
   }
   if (expr.text === "-" && isI64MinLiteral(expr, expected)) {
     return intValue(T_I64, toI64(1) << toI64(63))
+  }
+  if (expr.text === "-" && isUnsigned(expected) && expr.children[0].kind === NodeKind.Number) {
+    // A function body refuses the same literal (expressions.ts); `-(1)` is
+    // a negation of a value, which wraps there as it does here.
+    const spelled = ctx.table.typeName(expected)
+    const text = expr.children[0].text
+    return reject(
+      ctx,
+      info,
+      expr,
+      `Negative literal \`-${text}\` where ${spelled} is expected (${spelled} is unsigned)`
+    )
   }
   const operand = fold(ctx, info, expr.children[0], expected)
   if (operand.type === T_ERROR) {
@@ -1187,14 +1217,25 @@ const foldFloat = (
   return reject(ctx, info, expr, `Unsupported operator \`${op}\` on ${valueTypeName(ctx, a)} in a constant`)
 }
 
-/** A compile-time integer, and whether there was one. */
+/**
+ * A compile-time integer, and whether there was one. A `u64` constant keeps
+ * its bits in `value`, so one at or above 2^63 is negative there and
+ * `unsigned` says to read it as `u64`.
+ */
 export class CaseValue {
   known: boolean
   value: i64
+  unsigned: boolean
 
   constructor(known: boolean, value: i64) {
     this.known = known
     this.value = value
+    this.unsigned = false
+  }
+
+  /** The value as its source spells it, a `u64` read by its bits. */
+  text(): string {
+    return this.unsigned ? `${toU64(this.value)}` : `${this.value}`
   }
 }
 
@@ -1246,11 +1287,13 @@ export const caseValue = (ctx: CheckContext, expr: Node): CaseValue => {
   }
   if (expr.kind === NodeKind.Ident) {
     const constant = ctx.program.nodeConstants[expr.id]
-    if (constant === null || (constant.type !== T_I32 && constant.type !== T_I64)) {
+    if (constant === null || !isIntegerConstant(constant.type)) {
       return new CaseValue(false, toI64(0))
     }
     foldConstant(ctx, constant)
-    return new CaseValue(true, constant.intValue)
+    const value = new CaseValue(true, constant.intValue)
+    value.unsigned = constant.type === T_U64
+    return value
   }
   return new CaseValue(false, toI64(0))
 }

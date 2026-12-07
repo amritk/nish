@@ -471,8 +471,9 @@ Decisions from the flip that still hold:
 
 1. **Unsigned arithmetic never carries a no-wrap flag.** `u8`–`u64` wrap by
    definition (§6).
-2. **Constant folding mirrors the emitter.** A module constant that overflows
-   its width is a compile error, unless wrapping was asked for.
+2. **Constant folding mirrors the emitter.** A signed module constant that
+   overflows its width is a compile error, unless wrapping was asked for;
+   unsigned `+ - *` wraps, as it does at run time.
 3. **A function's symbol stays unique across the program.** `internal`
    linkage does not buy a second namespace, because the fact fixpoint is
    keyed by `FunctionSig.name`. The bootstrap found this within the hour

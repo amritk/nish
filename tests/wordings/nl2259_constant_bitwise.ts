@@ -1,2 +1,2 @@
-// NL2259: Constant folding is add, subtract, multiply and divide; anything else names itself.
-const MASK: i32 = 1 & 3;
+// NL2259: Shifts and bitwise operators fold on integer constants only; a float names the operator it was handed.
+const MASK: f32 = 1.0 << 2.0;

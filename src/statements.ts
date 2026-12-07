@@ -1859,7 +1859,7 @@ const checkCaseLabel = (
   }
   for (const previous of seen) {
     if (previous === value.value) {
-      ctx.error(label, `Duplicate \`case\` label \`${value.value}\` in this \`switch\``)
+      ctx.error(label, `Duplicate \`case\` label \`${value.text()}\` in this \`switch\``)
       return
     }
   }

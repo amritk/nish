@@ -2590,7 +2590,7 @@ function checkElementAssignment(ctx: CheckContext, expr: Node, scope: Scope): i3
 function refuseCArrayConstant(ctx: CheckContext, index: Node): boolean -> @refuseCArrayConstant
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via caseValue
-  calls: CheckContext.error CheckContext.textOf cArrayField caseValue nish_panic_index nish_panic_overflow nish_str_concat nish_str_from_i32 nish_str_from_i64
+  calls: CaseValue.text CheckContext.error CheckContext.textOf cArrayField caseValue nish_panic_index nish_panic_overflow nish_str_concat nish_str_from_i32
   pointer ctx: size=464 writesThrough=true captured=false passedTo=caseValue#0 CheckContext.error#0 CheckContext.textOf#0
   pointer index: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -2599,7 +2599,8 @@ function refuseCArrayConstant(ctx: CheckContext, index: Node): boolean -> @refus
   local +4:9 at: CaseValue (const)
   callee +4:14 caseValue -> @caseValue
   callee +8:3 CheckContext.error -> @CheckContext.error
-  callee +10:39 CheckContext.textOf -> @CheckContext.textOf
+  callee +10:14 CaseValue.text -> @CaseValue.text
+  callee +10:40 CheckContext.textOf -> @CheckContext.textOf
 function checkAssignment(ctx: CheckContext, expr: Node, scope: Scope): i32 -> @checkAssignment
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3

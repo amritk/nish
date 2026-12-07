@@ -34,9 +34,9 @@ unsafe import 31:23 wrappingMul from "nish:unsafe"
 unsafe import 31:36 wrappingSub from "nish:unsafe"
 unsafe call 218:17 wrappingAdd (node 918)
 unsafe call 218:29 wrappingMul (node 922)
-unsafe call 1100:42 wrappingAdd (node 5509)
-unsafe call 1102:42 wrappingSub (node 5529)
-unsafe call 1104:42 wrappingMul (node 5549)
+unsafe call 1125:42 wrappingAdd (node 5677)
+unsafe call 1127:42 wrappingSub (node 5697)
+unsafe call 1129:42 wrappingMul (node 5717)
 const TWO_53: f64 = 9007199254740992 [exported]
 const UNPROVED_BANG: string = "a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove" [exported]
 struct ConstValue (class) size=32 align=8
@@ -49,10 +49,12 @@ struct LiteralBits (class) size=16 align=8
   field value: i64 index=0 offset=0
   field over: boolean index=1 offset=8
   constructor -> @LiteralBits.constructor
-struct CaseValue (class) size=16 align=8 exported
+struct CaseValue (class) size=24 align=8 exported
   field known: boolean index=0 offset=0
   field value: i64 index=1 offset=8
+  field unsigned: boolean index=2 offset=16
   constructor -> @CaseValue.constructor
+  method text -> @CaseValue.text
 function ConstValue.constructor(this: ConstValue, type: i32): void -> @ConstValue.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: type
@@ -160,18 +162,19 @@ function hasExponent(text: string): boolean -> @hasExponent
 function literalBits(text: string): LiteralBits -> @literalBits
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   escaping: text
-  calls: LiteralBits.constructor literalRadix nish_alloc_struct nish_panic_div nish_panic_index
+  calls: LiteralBits.constructor literalRadix nish_alloc_struct nish_panic_div
   stackSites=0 stackLocals=0
   local +0:9 radix: u64 (const)
   callee +0:23 literalRadix -> @literalRadix
   local +1:9 top: u64 (const)
   local +2:7 value: u64 (let)
   local +3:7 over: boolean (let)
-  local +4:7 i: i32 (let)
+  local +4:9 start: i32 (const)
+  local +5:12 i: i32 (let)
   local +6:11 c: i32 (const)
   local +7:9 digit: i32 (let)
-  local +16:13 d: u64 (const)
-  callee +24:10 new LiteralBits -> @LiteralBits.constructor
+  local +18:13 d: u64 (const)
+  callee +25:10 new LiteralBits -> @LiteralBits.constructor
 function isFractional(text: string): boolean -> @isFractional [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: text
@@ -235,33 +238,47 @@ function unsignedMax(elem: i32): i64 -> @unsignedMax
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_overflow
   stackSites=0 stackLocals=0
+function namesOtherType(info: ConstInfo, expr: Node, elem: i32): boolean -> @namesOtherType
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: elem
+  calls: CheckedProgram.constant namesOtherType
+  pointer info: size=112 writesThrough=false captured=false passedTo=namesOtherType#0
+  pointer expr: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 scope: CheckedProgram | null (const)
+  local +1:11 target: ConstInfo | null (const)
+  callee +1:62 CheckedProgram.constant -> @CheckedProgram.constant
+  local +4:14 child: Node (const)
+  callee +5:9 namesOtherType -> @namesOtherType
 function foldTable(ctx: CheckContext, info: ConstInfo): void -> @foldTable
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: TypeTable.typeName fold nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 nish_str_from_i64 reject unsignedMax unwrapParens
+  calls: TypeTable.typeName fold namesOtherType nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 nish_str_from_i64 reject unsignedMax unwrapParens
   pointer ctx: size=464 writesThrough=true captured=false passedTo=fold#0 reject#0 reject#0
-  pointer info: size=112 writesThrough=true captured=false passedTo=fold#1 reject#1 reject#1
+  pointer info: size=112 writesThrough=true captured=false passedTo=namesOtherType#0 fold#1 reject#1 reject#1
   stackSites=0 stackLocals=0
   local +1:9 elem: i32 (const)
   local +2:9 max: i64 (const)
   callee +2:15 unsignedMax -> @unsignedMax
-  local +4:7 expected: i32 (let)
-  local +10:9 elements: Node[] (const)
-  callee +10:20 unwrapParens -> @unwrapParens
-  local +11:9 spelled: string (const)
-  callee +11:19 TypeTable.typeName -> @TypeTable.typeName
-  local +12:7 ok: boolean (let)
-  local +15:7 mistyped: i32 (let)
-  local +16:7 mistypedAs: i32 (let)
-  local +17:7 i: i32 (let)
-  local +19:11 element: Node (const)
-  local +20:11 value: ConstValue (const)
-  callee +20:19 fold -> @fold
-  local +38:13 v: i64 (const)
-  local +39:13 fits: boolean (const)
-  callee +41:9 reject -> @reject
-  callee +54:5 reject -> @reject
-  callee +58:105 TypeTable.typeName -> @TypeTable.typeName
+  local +7:7 wide: i32 (let)
+  local +11:9 elements: Node[] (const)
+  callee +11:20 unwrapParens -> @unwrapParens
+  local +12:9 spelled: string (const)
+  callee +12:19 TypeTable.typeName -> @TypeTable.typeName
+  local +13:7 ok: boolean (let)
+  local +16:7 mistyped: i32 (let)
+  local +17:7 mistypedAs: i32 (let)
+  local +18:7 i: i32 (let)
+  local +20:11 element: Node (const)
+  local +21:11 expected: i32 (const)
+  callee +21:41 namesOtherType -> @namesOtherType
+  local +22:11 value: ConstValue (const)
+  callee +22:19 fold -> @fold
+  local +40:13 v: i64 (const)
+  local +41:13 fits: boolean (const)
+  callee +43:9 reject -> @reject
+  callee +56:5 reject -> @reject
+  callee +60:105 TypeTable.typeName -> @TypeTable.typeName
 function fold(ctx: CheckContext, info: ConstInfo, expr: Node, expected: i32): ConstValue -> @fold
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via reject
@@ -327,12 +344,13 @@ function foldCall(ctx: CheckContext, info: ConstInfo, expr: Node, expected: i32)
 function declaresFunction(scope: CheckedProgram, name: string): boolean -> @declaresFunction
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
-  calls: CheckedProgram.template nish_str_eq
-  pointer scope: size=936 writesThrough=false captured=false passedTo=CheckedProgram.template#0
+  calls: CheckedProgram.importNamed CheckedProgram.template nish_str_eq
+  pointer scope: size=936 writesThrough=false captured=false passedTo=CheckedProgram.template#0 CheckedProgram.importNamed#0
   stackSites=0 stackLocals=0
   callee +0:7 CheckedProgram.template -> @CheckedProgram.template
-  local +3:14 imp: ImportBinding (const)
-  local +8:14 sig: FunctionSig (const)
+  local +3:9 imported: ImportBinding | null (const)
+  callee +3:20 CheckedProgram.importNamed -> @CheckedProgram.importNamed
+  local +7:14 sig: FunctionSig (const)
 function fitsWhereRead(ctx: CheckContext, info: ConstInfo, node: Node, value: ConstValue): boolean -> @fitsWhereRead
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via reject
@@ -449,31 +467,36 @@ function foldUnary(ctx: CheckContext, info: ConstInfo, expr: Node, expected: i32
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via reject
   escaping: expected
-  calls: ConstValue.constructor boolValue fitsWhereRead floatOf fold intValue isI64MinLiteral isIntegerConstant isUnsigned narrowConstant nish_alloc_struct nish_panic_index nish_str_concat nish_str_eq outsideAsyncMessage reject subOverflows valueTypeName wrapSub
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=reject#0 fold#0 fitsWhereRead#0 narrowConstant#0 reject#0 valueTypeName#0
-  pointer info: size=112 writesThrough=false captured=false passedTo=reject#1 fold#1 fitsWhereRead#1 narrowConstant#1 reject#1
-  pointer expr: size=40 writesThrough=false captured=false passedTo=reject#2 isI64MinLiteral#0 narrowConstant#2 reject#2
+  calls: ConstValue.constructor TypeTable.typeName boolValue fitsWhereRead floatOf fold intValue isI64MinLiteral isIntegerConstant isUnsigned narrowConstant nish_alloc_struct nish_panic_index nish_str_concat nish_str_eq outsideAsyncMessage reject subOverflows valueTypeName wrapSub
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=reject#0 reject#0 fold#0 fitsWhereRead#0 narrowConstant#0 reject#0 valueTypeName#0
+  pointer info: size=112 writesThrough=false captured=false passedTo=reject#1 reject#1 fold#1 fitsWhereRead#1 narrowConstant#1 reject#1
+  pointer expr: size=40 writesThrough=false captured=false passedTo=reject#2 isI64MinLiteral#0 reject#2 narrowConstant#2 reject#2
   stackSites=0 stackLocals=0
   callee +0:12 reject -> @reject
   callee +0:36 outsideAsyncMessage -> @outsideAsyncMessage
   callee +2:28 isI64MinLiteral -> @isI64MinLiteral
   callee +3:12 intValue -> @intValue
-  local +5:9 operand: ConstValue (const)
-  callee +5:19 fold -> @fold
-  callee +9:28 isIntegerConstant -> @isIntegerConstant
-  callee +10:10 fitsWhereRead -> @fitsWhereRead
-  callee +11:14 new ConstValue -> @ConstValue.constructor
-  callee +13:12 intValue -> @intValue
-  callee +16:9 isUnsigned -> @isUnsigned
-  callee +17:14 intValue -> @intValue
-  callee +17:37 wrapSub -> @wrapSub
-  callee +22:14 narrowConstant -> @narrowConstant
-  callee +27:9 subOverflows -> @subOverflows
-  callee +28:9 wrapSub -> @wrapSub
-  callee +32:14 floatOf -> @floatOf
-  callee +36:12 boolValue -> @boolValue
-  callee +38:10 reject -> @reject
-  callee +42:55 valueTypeName -> @valueTypeName
+  callee +5:28 isUnsigned -> @isUnsigned
+  local +8:11 spelled: string (const)
+  callee +8:21 TypeTable.typeName -> @TypeTable.typeName
+  local +9:11 text: string (const)
+  callee +10:12 reject -> @reject
+  local +12:9 operand: ConstValue (const)
+  callee +12:19 fold -> @fold
+  callee +16:28 isIntegerConstant -> @isIntegerConstant
+  callee +17:10 fitsWhereRead -> @fitsWhereRead
+  callee +18:14 new ConstValue -> @ConstValue.constructor
+  callee +20:12 intValue -> @intValue
+  callee +23:9 isUnsigned -> @isUnsigned
+  callee +24:14 intValue -> @intValue
+  callee +24:37 wrapSub -> @wrapSub
+  callee +29:14 narrowConstant -> @narrowConstant
+  callee +34:9 subOverflows -> @subOverflows
+  callee +35:9 wrapSub -> @wrapSub
+  callee +39:14 floatOf -> @floatOf
+  callee +43:12 boolValue -> @boolValue
+  callee +45:10 reject -> @reject
+  callee +49:55 valueTypeName -> @valueTypeName
 function foldsToBool(op: string): boolean -> @foldsToBool
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
@@ -673,10 +696,15 @@ function foldFloat(ctx: CheckContext, info: ConstInfo, op: string, expr: Node, a
 function CaseValue.constructor(this: CaseValue, known: boolean, value: i64): void -> @CaseValue.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: known value
-  pointer this: size=16 writesThrough=true captured=false
+  pointer this: size=24 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function CaseValue.text(this: CaseValue): string -> @CaseValue.text [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_from_i64 nish_str_from_u64
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function enumMemberValue(expr: Node): CaseValue -> @enumMemberValue [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   calls: CaseValue.constructor enumMemberValue isFractional nish_alloc_struct nish_panic_index nish_panic_overflow nish_str_eq parseIntegerLiteral
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -689,9 +717,9 @@ function enumMemberValue(expr: Node): CaseValue -> @enumMemberValue [exported]
   callee +6:12 new CaseValue -> @CaseValue.constructor
   callee +8:10 new CaseValue -> @CaseValue.constructor
 function caseValue(ctx: CheckContext, expr: Node): CaseValue -> @caseValue [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via caseValue
-  calls: CaseValue.constructor CheckedProgram.isEnumMember caseValue foldConstant isFractional nish_alloc_struct nish_panic_index nish_panic_overflow nish_str_eq parseIntegerLiteral
+  calls: CaseValue.constructor CheckedProgram.isEnumMember caseValue foldConstant isFractional isIntegerConstant nish_alloc_struct nish_panic_index nish_panic_overflow nish_str_eq parseIntegerLiteral
   pointer ctx: size=464 writesThrough=true captured=false passedTo=caseValue#0 caseValue#0 foldConstant#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=CheckedProgram.isEnumMember#2
   stackSites=0 stackLocals=0
@@ -707,7 +735,9 @@ function caseValue(ctx: CheckContext, expr: Node): CaseValue -> @caseValue [expo
   callee +15:21 caseValue -> @caseValue
   callee +16:12 new CaseValue -> @CaseValue.constructor
   local +19:11 constant: ConstInfo | null (const)
+  callee +20:31 isIntegerConstant -> @isIntegerConstant
   callee +21:14 new CaseValue -> @CaseValue.constructor
   callee +23:5 foldConstant -> @foldConstant
-  callee +24:12 new CaseValue -> @CaseValue.constructor
-  callee +26:10 new CaseValue -> @CaseValue.constructor
+  local +24:11 value: CaseValue (const)
+  callee +24:19 new CaseValue -> @CaseValue.constructor
+  callee +28:10 new CaseValue -> @CaseValue.constructor
