@@ -1933,7 +1933,7 @@ const declaredValueRange = (ctx: CheckContext, expr: Node): DeclaredRange | null
   }
   if (e.kind === NodeKind.Ident) {
     const constant = ctx.program.nodeConstants[e.id]
-    if (constant !== null && constant.folded && isInteger(constant.type)) {
+    if (constant !== null && constant.folded && isInteger(constant.type) && constant.intIsExact()) {
       return new DeclaredRange(constant.intValue, constant.intValue)
     }
   }
@@ -6587,7 +6587,7 @@ const valueRange = (walk: BoundsWalk, state: State, expr: Node, type: i32): Inte
   if (e.kind === NodeKind.Ident) {
     const constant = ctx.program.nodeConstants[e.id]
     if (constant !== null) {
-      if (constant.folded && ctx.table.baseOf(constant.type) === type) {
+      if (constant.folded && ctx.table.baseOf(constant.type) === type && constant.intIsExact()) {
         return new Interval(constant.intValue, constant.intValue)
       }
       return new Interval(typeMin(type), typeMax(type))

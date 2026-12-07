@@ -36,7 +36,7 @@ import {
   isSecretModule,
 } from "./std-modules"
 import { Local } from "./symbols"
-import { ABI_HOST, T_F32, T_F64, TypeTable } from "./types"
+import { ABI_HOST, T_F32, T_F64, T_U64, TypeTable } from "./types"
 
 /** What a `FunctionSig` is: a free function, a method, or a constructor. */
 export const ROLE_FUNCTION: i32 = 0
@@ -1513,7 +1513,9 @@ export class StructInfo {
  * A module constant. It emits no symbol — every reference folds to the value —
  * so this record is the whole of its existence. The value lives in the field
  * its type selects: `intValue` for the integer widths and `boolean`,
- * `floatValue` for `f32` and `f64`, `textValue` for `string`.
+ * `floatValue` for `f32` and `f64`, `textValue` for `string`. A `u64` is held
+ * as its bits, so one at 2^63 or above reads as a negative `intValue`: a
+ * reader that takes `intValue` as the number asks `intIsExact` first.
  */
 export class ConstInfo {
   name: string
@@ -1583,6 +1585,11 @@ export class ConstInfo {
     this.scope = null
     this.folded = false
     this.folding = false
+  }
+
+  /** Whether `intValue` is the number itself: false for a `u64` past `i64`'s top, held as its bits. */
+  intIsExact(): boolean {
+    return this.type !== T_U64 || this.intValue >= toI64(0)
   }
 }
 

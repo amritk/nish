@@ -1179,7 +1179,10 @@ const numberValue = (walk: PortabilityWalk, expr: Node): f64 => {
   if (constant === null) {
     return 0
   }
-  return isFloat(constant.type) ? constant.floatValue : toF64(constant.intValue)
+  if (isFloat(constant.type)) {
+    return constant.floatValue
+  }
+  return constant.intIsExact() ? toF64(constant.intValue) : toF64(toU64(constant.intValue))
 }
 
 /** Whether the function being walked is the program's entry, `export const main`, as the checker marked it. */

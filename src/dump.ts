@@ -39,7 +39,7 @@ import {
   STRUCT_CLASS,
   StructInfo,
 } from "./program"
-import { T_BOOL, T_F64, T_STRING, TypeTable } from "./types"
+import { T_BOOL, T_F32, T_F64, T_STRING, TypeTable } from "./types"
 
 /** A boolean as the dump spells it; the language does not interpolate one. */
 const flag = (value: boolean): string => (value ? "true" : "false")
@@ -242,13 +242,13 @@ const constantSyntax = (table: TypeTable, info: ConstInfo): string => {
   if (info.type === T_STRING) {
     return jsonQuote(info.textValue)
   }
-  if (info.type === T_F64) {
+  if (info.type === T_F64 || info.type === T_F32) {
     return `${info.floatValue}`
   }
   if (info.type === T_BOOL) {
     return info.intValue === toI64(0) ? "false" : "true"
   }
-  return `${info.intValue}`
+  return info.intIsExact() ? `${info.intValue}` : `${toU64(info.intValue)}`
 }
 
 /**
