@@ -48,8 +48,9 @@ export const main = (): number => {
   const gone = realpathSyncResult(`${dir}/no`);
   console.log(gone.ok ? "realpath missing: ok" : `realpath missing: err ${gone.error}`);
 
-  // A NUL in a path names nothing (RT-3's `nish_cpath`): ENOENT, never the
-  // file its first bytes name.
+  // A NUL in a path names nothing (RT-3's `nish_cpath`), never the file its
+  // first bytes name: ENOENT from the new entries, and `unlinkSync`'s own
+  // EINVAL from `unlinkSyncResult`, which calls the same runtime entry.
   const nul = `${dir}/b.txt${String.fromCharCode(0)}x`;
   show("mkdir with a NUL", mkdirSyncResult(nul));
   const nulList = readdirSyncResult(`${dir}${String.fromCharCode(0)}x`);

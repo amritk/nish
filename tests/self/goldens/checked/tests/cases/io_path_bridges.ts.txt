@@ -27,10 +27,10 @@ function main(): i32 -> @nish_main [exported entry]
   local +27:9 real: Result<string, i32> (const)
   local +29:11 shaped: boolean (const)
   local +34:9 gone: Result<string, i32> (const)
-  local +39:9 nul: string (const)
-  callee +40:3 show -> @show
-  local +41:9 nulList: Result<string[], i32> (const)
-  local +43:9 nulReal: Result<string, i32> (const)
-  callee +45:3 show -> @show
-  callee +47:3 show -> @show
+  local +40:9 nul: string (const)
+  callee +41:3 show -> @show
+  local +42:9 nulList: Result<string[], i32> (const)
+  local +44:9 nulReal: Result<string, i32> (const)
+  callee +46:3 show -> @show
   callee +48:3 show -> @show
+  callee +49:3 show -> @show
