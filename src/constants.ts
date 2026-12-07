@@ -235,7 +235,7 @@ class LiteralBits {
 }
 
 /** Whether a decimal literal has an exponent, which makes it a double before it is an integer. */
-const hasExponent = (text: string): boolean =>
+export const hasExponent = (text: string): boolean =>
   literalRadix(text) === 10 && (text.indexOf("e") >= 0 || text.indexOf("E") >= 0)
 
 /**
@@ -271,6 +271,20 @@ const literalBits = (text: string): LiteralBits => {
     }
   }
   return new LiteralBits(toI64(value), over)
+}
+
+/**
+ * Whether an integer literal without an exponent fits `i64` or `u64`, read
+ * exactly from its digits rather than through the double past 2^53 would
+ * round to. `u64` takes every value up to 2^64 - 1 and `i64` every one up to
+ * 2^63 - 1, and 2^63 itself only `negated`, where it spells `i64`'s minimum.
+ */
+export const wideLiteralFits = (text: string, type: i32, negated: boolean): boolean => {
+  const bits = literalBits(withoutSeparators(text))
+  if (bits.over) {
+    return false
+  }
+  return type === T_U64 || bits.value >= toI64(0) || (negated && bits.value === toI64(1) << toI64(63))
 }
 
 /**
