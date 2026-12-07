@@ -2461,6 +2461,19 @@ if (dealtHere("osHost")) {
     }
   }
 
+  // The path bridges (#2888) under `runtime/nish.mjs`: `runtime/nish.d.ts`
+  // declares all six as globals, so the case calls each by its bare name, and a
+  // bridge the prelude leaves out is a ReferenceError here rather than a line
+  // of `io_path_bridges.out` (RT-61).
+  {
+    const r = runCaseUnderPrelude("io_path_bridges", [])
+    check(
+      "io_path_bridges: under runtime/nish.mjs all six path bridges are globals and print io_path_bridges.out",
+      r.status === 0 && r.stdout === fs.readFileSync(path.join(casesDir, "io_path_bridges.out"), "utf8"),
+      shown(r)
+    )
+  }
+
   // The signal descriptor. The program prints `ready` once its descriptor is
   // made, and only then is the first signal sent, so nothing races the
   // `signalFd()` call; the second goes once the first has been read back. A lost

@@ -232,12 +232,13 @@ const RUNTIME_TEXT_UNIT_BUDGET = 1787
  *
  * **Raised to 6,144 for the path bridges** (#2888: `mkdirSyncResult`, `readdirSyncResult`,
  * `realpathSyncResult`), measured **5,999 bytes** on 2026-12-07, same toolchain, from
- * 5,782: under `-ffunction-sections`, `nish_mkdir_status` 63, `nish_readdir_list` 413 and
+ * 5,840 at the merge-base (#2903 grew the file past the 5,782 above without recording
+ * it): under `-ffunction-sections`, `nish_mkdir_status` 63, `nish_readdir_list` 413 and
  * `nish_realpath_into` 85 carry the errno out, and `nish_mkdir` (39 → 13), `nish_readdir`
  * (388 → 27) and `nish_realpath` (39 → 27) become calls that keep their old answers, +162
- * across the six. The rest is the unsplit file's layout. `src/` still calls the old names
- * under the rolling freeze, so both entries stay. The budget is the next 256-byte
- * boundary, leaving 145.
+ * across the six against the file's +159. `src/` still calls the old names under the
+ * rolling freeze, so both entries stay. The budget is the next 256-byte boundary,
+ * leaving 145.
  */
 const RUNTIME_OS_TEXT_BUDGET = 6144
 /**
