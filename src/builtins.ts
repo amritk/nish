@@ -1185,11 +1185,10 @@ export const checkBuiltinFunctionNamed = (
     return ctx.numberType()
   }
   // A directory's entries, or null when it cannot be read. Nullable because
-  // there are no exceptions, so the
-  // caller has to be able to phrase its own diagnostic — and an empty directory
-  // is an empty array, which is a different answer from that null. The runtime
-  // sorts the listing and drops `.` and `..`, neither of which this phase can
-  // say anything about.
+  // there are no exceptions, so the caller has to be able to phrase its own
+  // diagnostic — and an empty directory is an empty array, which is a
+  // different answer from that null. The runtime sorts the listing and drops
+  // `.` and `..`, neither of which this phase can say anything about.
   if (name === "readdirSync") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
       checkArgumentType(ctx, args.children[0], scope, name, T_STRING)

@@ -32855,14 +32855,14 @@ attributes #0 = { nounwind willreturn "probe-stack"="inline-asm" }
 ```
 <!-- cookbook:end builtin-random -->
 
-### Streams, `readFileSyncOrNull` and `panic`
+### Streams, `readFileSync` and `panic`
 
 `console.error` and the newline-free writes are one `nish_write(s, fd,
 newline)`; `console.log` keeps its own one-argument `nish_print`. `panic` needs
 no runtime function of its own — the message goes through `nish_write` and the
 `noreturn` `nish_exit` closes the block, which is what lets `load` end without
-a `ret` on that path. `readFileSyncOrNull` returns a pointer that may be
-`null`, so the checker makes the caller narrow it before it can be read.
+a `ret` on that path. `readFileSync` answers a `Result`, so the checker makes
+the caller test it with `isErr()` before it can read `.value`.
 
 <!-- cookbook:begin builtin-streams -->
 ```ts
@@ -34251,8 +34251,7 @@ attributes #0 = { nounwind willreturn "probe-stack"="inline-asm" }
 `getenv` is the only environment read the language has, and it is a call rather
 than `process.env.CC` because member access on a key chosen at runtime is what
 Phase 0 refuses. The lowering is one call whose result may be null, so the IR
-below is the same shape `readFileSyncOrNull` produces: an `i8*` and an `icmp eq
-... null` that the `T | null` narrowing reads directly, with no tag and no
+below is an `i8*` and an `icmp eq ... null` that the `T | null` narrowing reads directly, with no tag and no
 unwrapping. The declaration is `noalias` — every call answers a fresh arena
 copy of the value, unlike `nish_platform`, which hands back the same constant
 every time — and it is not `readnone`: it allocates, and the environment is not
@@ -34425,7 +34424,7 @@ attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
 
 One call, `nish_read_file_bytes`, answers the array header or null, which is the
 language's `u8[] | null` as it is. The runtime reads the file through the same
-path as `readFileSyncOrNull` and hands the bytes it put in the arena to a fresh
+path as `readFileSync` and hands the bytes it put in the arena to a fresh
 header with `len == cap`, so nothing is copied twice and nothing assumes UTF-8.
 The declaration is `noalias` without `nonnull`, like `nish_readdir`'s, and the
 call is not `readnone`: it allocates, and the file is not memory LLVM tracks.
