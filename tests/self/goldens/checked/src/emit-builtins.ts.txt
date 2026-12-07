@@ -1231,7 +1231,7 @@ function identifierBuiltinCalleesNamed(program: CheckedProgram, table: TypeTable
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via conversionIntrinsic
   escaping: name
-  calls: builtinConversionTarget conversionIntrinsic fdBridgeRuntime isBuiltinFunction isFdBridge isNetExport isSimdAccess isSimdExport netRangeBuffer netSymbol nish_array_grow nish_panic_index nish_str_eq panicTailCallees writeFileSyncRuntime
+  calls: builtinConversionTarget conversionIntrinsic isBuiltinFunction isNetExport isSimdAccess isSimdExport netRangeBuffer netSymbol nish_array_grow nish_panic_index nish_str_eq panicTailCallees writeFileSyncRuntime
   pointer program: size=936 writesThrough=false captured=false passedTo=writeFileSyncRuntime#0
   pointer table: size=176 writesThrough=false captured=false passedTo=conversionIntrinsic#0
   pointer call: size=40 writesThrough=false captured=false
@@ -1247,15 +1247,13 @@ function identifierBuiltinCalleesNamed(program: CheckedProgram, table: TypeTable
   local +29:11 intrinsic: string (const)
   callee +29:40 conversionIntrinsic -> @conversionIntrinsic
   callee +55:14 writeFileSyncRuntime -> @writeFileSyncRuntime
-  callee +66:7 isFdBridge -> @isFdBridge
-  callee +67:14 fdBridgeRuntime -> @fdBridgeRuntime
-  callee +257:5 panicTailCallees -> @panicTailCallees
-  callee +272:14 netSymbol -> @netSymbol
-  callee +297:7 isNetExport -> @isNetExport
-  callee +298:14 netSymbol -> @netSymbol
-  callee +299:9 netRangeBuffer -> @netRangeBuffer
-  callee +307:5 panicTailCallees -> @panicTailCallees
-  callee +314:5 panicTailCallees -> @panicTailCallees
+  callee +275:5 panicTailCallees -> @panicTailCallees
+  callee +290:14 netSymbol -> @netSymbol
+  callee +315:7 isNetExport -> @isNetExport
+  callee +316:14 netSymbol -> @netSymbol
+  callee +317:9 netRangeBuffer -> @netRangeBuffer
+  callee +325:5 panicTailCallees -> @panicTailCallees
+  callee +332:5 panicTailCallees -> @panicTailCallees
 function emitNetCall(emitter: Emitter, expr: Node, name: string): string -> @emitNetCall
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitIndex

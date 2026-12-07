@@ -1618,11 +1618,29 @@ export const identifierBuiltinCalleesNamed = (
     out.push("nish_read_bytes")
     return out
   }
-  if (isFdBridge(name)) {
-    out.push(fdBridgeRuntime(name))
-    if (name === "fileReadAtResult") {
-      out.push("nish_panic_slice")
-    }
+  if (name === "fileOpenResult") {
+    out.push("nish_file_open")
+    return out
+  }
+  if (name === "fileReadAtResult") {
+    out.push("nish_file_read_at")
+    out.push("nish_panic_slice")
+    return out
+  }
+  if (name === "fileSizeResult") {
+    out.push("nish_file_size")
+    return out
+  }
+  if (name === "fileCloseResult") {
+    out.push("nish_file_close")
+    return out
+  }
+  if (name === "lstatOwnerModeSyncResult") {
+    out.push("nish_lstat_owner_mode_into")
+    return out
+  }
+  if (name === "statMtimeSyncResult") {
+    out.push("nish_stat_mtime_into")
     return out
   }
   if (name === "renameSyncResult") {

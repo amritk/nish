@@ -695,7 +695,8 @@ st_mode` from one `lstat`, which does not follow a final symbolic link, else
 `Err` of the errno the `lstat` set (`Err(2)` ENOENT for a missing path or one
 holding a NUL, `Err(20)` ENOTDIR for a plain file as a parent, `Err(13)`
 EACCES), where `lstatOwnerModeSync` answers -1 for all of them. The result
-must be handled. A `wasm32` build refuses it. Capability: fs.read.
+must be handled. A `wasm32` build refuses it. Capability: fs.read. Its twin
+`lstatOwnerModeSync` is a global only, not exported by `nish:fs`.
 
 ```ts
 const lstatOwnerModeSyncResult: (

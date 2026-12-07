@@ -2226,19 +2226,21 @@ be handled, or the call is refused as
 | `statMtimeSyncResult` | `string` | `Result<f64, i32>` | `clock` |
 
 The four descriptor bridges are `Ok` where their twin answers a count, size,
-descriptor or `0`, and `Err(n)` where it answers `-n`: `Err(2)` for a missing
-path or a NUL in it, `Err(21)` for a directory, `Err(9)` for a closed
-descriptor, `Err(22)` for a negative position. `fileReadAtResult` checks its
+descriptor or `0`, and `Err(n)` where it answers `-n`. Natively on Linux and
+under Node, that is `Err(2)` for a missing path or a NUL in it, `Err(21)` for
+a directory, `Err(9)` for a closed descriptor, `Err(22)` for a negative
+position; under `--profile wasi` the numbers are wasi-libc's (`Err(44)` for a
+missing path, `Err(8)` for a closed descriptor). `fileReadAtResult` checks its
 window as `fileReadAt` does and panics the same way. They are refused on a
 freestanding `wasm32` build and read through WASI under `--profile wasi`, as
 their twins do. `lstatOwnerModeSyncResult` and `statMtimeSyncResult` are `Ok`
 of the word or time their twin answers, and `Err` of the errno the `lstat` or
-`stat` set where the twin answers `-1` or NaN: `Err(2)` for a missing path or
-a NUL in it, `Err(20)` for a plain file as a parent. A `wasm32` build refuses
+`stat` set where the twin answers `-1` or NaN: on Linux, `Err(2)` for a
+missing path or a NUL in it, `Err(20)` for a plain file as a parent. A `wasm32` build refuses
 both, as it refuses their twins. Under `--emit-ts` the Node host answers the
 same numbers.
 
-- *Tests:* `io_fd_bridges`; `reject_fd_bridge_result_discarded`; `reject_fd_bridge_read_window`.
+- *Tests:* `io_fd_bridges`; `file_fd_bridges` (natively and under `--profile wasi`); `reject_fd_bridge_result_discarded`; `reject_fd_bridge_read_window`; `reject_fd_bridge_wasm`; `reject_stat_bridge_wasi`.
 
 The ones that answer an `i32` answer the platform's errno values,
 untranslated, and the same numbers under Node; the ones shown here are

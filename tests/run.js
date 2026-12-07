@@ -2486,6 +2486,41 @@ if (dealtHere("osHost")) {
     )
   }
 
+  // `--emit-ts` leaves `fileReadAtResult(...)` a bare call, so the window
+  // check there is `runtime/core/host.mjs`'s: a window past the buffer's end
+  // is the slice panic before the host reads, never an `Ok` or an `Err`
+  // (RT-62). Without that guard the read runs and prints its answer.
+  {
+    const dir = path.join(root, "build", "test")
+    fs.mkdirSync(dir, { recursive: true })
+    const data = path.join(dir, "fd_bridge_window.txt")
+    const entry = path.join(dir, "fd_bridge_window.ts")
+    fs.writeFileSync(data, "0123456789abcdef")
+    fs.writeFileSync(
+      entry,
+      [
+        "export const main = (): i32 => {",
+        `  const opened = fileOpenResult(${JSON.stringify(data)});`,
+        "  if (!opened.ok) { console.log(`open: err ${opened.error}`); return 2; }",
+        "  const buf: u8[] = new Array<u8>(8);",
+        "  const r = fileReadAtResult(opened.value, buf, 0, 100, toI64(0));",
+        "  console.log(r.ok ? `read: ok ${r.value}` : `read: err ${r.error}`);",
+        "  return 0;",
+        "};",
+        "",
+      ].join("\n")
+    )
+    const r = runUnderPrelude(entry, [])
+    check(
+      "fileReadAtResult: under runtime/nish.mjs a window past the buffer is the slice panic, not a read",
+      r.status !== 0 &&
+        r.status !== 2 &&
+        r.stdout === "" &&
+        r.stderr.includes("slice out of range: [0, 100) of length 8"),
+      shown(r)
+    )
+  }
+
   // The signal descriptor. The program prints `ready` once its descriptor is
   // made, and only then is the first signal sent, so nothing races the
   // `signalFd()` call; the second goes once the first has been read back. A lost
@@ -4195,6 +4230,7 @@ if (dealtHere("fileWasi")) {
     "file_size_large",
     "mem_file_stream_flat",
     "file_result_forms",
+    "file_fd_bridges",
   ]
   // The runs whose WASI answer is not the native one. wasi-libc numbers its
   // errnos its own way (ENOENT is 44), and `readBytesSync` and the byte
@@ -4214,6 +4250,19 @@ if (dealtHere("fileWasi")) {
       "missing writeFileSync bytes: 44",
       "missing writeFileSync mode: 52",
       "missing createFileSync: 52",
+    ].join("\n"),
+    // #2889: the descriptor bridges hand on WASI's EBADF (8) and ENOENT (44).
+    file_fd_bridges: [
+      "twin open: same",
+      "twin size: same",
+      "size: 11",
+      "twin read: same",
+      'read: "file"',
+      "twin close: same",
+      "close again: err 8",
+      "size closed: err 8",
+      "read closed: err 8",
+      "open missing: err 44",
     ].join("\n"),
   }
   if (WASI_SYSROOT && has("wasm-ld")) {

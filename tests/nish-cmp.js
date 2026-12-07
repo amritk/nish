@@ -29325,6 +29325,12 @@ const DECLARED = [
     why: "a case new in this change: it calls the fd bridges (#2889), which the release does not declare, so the release refuses it as an unknown function",
   },
   {
+    program: "tests/cases/file_fd_bridges.ts",
+    file: "exit",
+    changelog: FD_BRIDGES,
+    why: "a case new in this change: it calls the four descriptor bridges (#2889), which the release does not declare, so the release refuses it as an unknown function",
+  },
+  {
     program: "tests/cases/method_arg_literal.ts",
     file: "exit",
     changelog: METHOD_ARG_LITERAL,

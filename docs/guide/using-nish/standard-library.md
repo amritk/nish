@@ -216,16 +216,18 @@ HTTP this way. All four need `fs.read`, work natively, under Node and under
 
 `fileOpenResult`, `fileReadAtResult`, `fileSizeResult` and `fileCloseResult`
 are the same four calls answering a `Result` with a positive errno where the
-twin answers a negative number or `false`, and `fileCloseResult` on a
-descriptor already closed is `Err(9)`. `lstatOwnerModeSyncResult` and
-`statMtimeSyncResult` do the same for `lstatOwnerModeSync` and
-`statMtimeSync`, which answer `-1` and `NaN` without saying why:
+twin answers a negative errno, and `fileCloseResult` on a descriptor already
+closed is `Err(9)`. `lstatOwnerModeSyncResult` and `statMtimeSyncResult` do
+the same for `lstatOwnerModeSync` and `statMtimeSync`, which answer `-1` and
+`NaN` without saying why. Every one of them must be handled, the close's
+included:
 
+<!-- nish:ok -->
 ```ts
 const size = (path: string): Result<i64, i32> => {
   const fd = fileOpenResult(path).orReturn()
   const n = fileSizeResult(fd)
-  fileCloseResult(fd)
+  fileCloseResult(fd).orReturn()
   return n
 }
 ```
