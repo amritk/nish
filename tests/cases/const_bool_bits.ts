@@ -21,7 +21,7 @@ const runtime = (a: u8, one: u8, x: u8, m: i32, z: i32): void => {
   console.log(toU8(a + a) === x);
 };
 
-export const test = (): i32 => {
+export const main = (): number => {
   console.log(SHIFT_WRAPS);
   console.log(LOGICAL);
   console.log(WIDENED);

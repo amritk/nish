@@ -58,6 +58,7 @@ import { elementArguments, idxArguments } from "./emit-ts-records"
 import { bigLiteral, hasFraction, isAssignmentOperator } from "./emit-util"
 import { FLAG_POSTFIX, Node, NodeKind } from "./nodes"
 import {
+  T_BOOL,
   T_F32,
   T_F64,
   T_I32,
@@ -194,10 +195,15 @@ const typedConstant = (walk: Walk, node: Node, operands: Operands): string | nul
   const element = tableElement(annotation, init)
   const spelled = element === null ? annotation : element
   const type = spelled.kind === NodeKind.TypeRef ? spelledType(spelled.text) : -1
-  if (type < 0 || typeOf(walk, init) >= 0) {
+  if (typeOf(walk, init) >= 0 || (type < 0 && element !== null)) {
     return null
   }
-  const value = element === null ? scalarText(walk, node, init, type) : tableText(walk, node, init, type)
+  let value: string | null = null
+  if (type < 0) {
+    value = foldedBitsText(walk, node, init)
+  } else {
+    value = element === null ? scalarText(walk, node, init, type) : tableText(walk, node, init, type)
+  }
   if (value === null || value === between(walk, init.start, init.end)) {
     return null
   }
@@ -275,6 +281,46 @@ const scalarText = (walk: Walk, decl: Node, init: Node, type: i32): string | nul
     return foldedText(walk, init, type)
   }
   return valueText(constant)
+}
+
+/**
+ * A `boolean` or `f64` constant whose initializer folds a shift, a bitwise
+ * operator or a conversion, as the value the checker folded: its operands
+ * are fixed-width, which TypeScript's operators on a double are not, and a
+ * conversion is a builtin the output does not import. Null for any other.
+ */
+const foldedBitsText = (walk: Walk, decl: Node, init: Node): string | null => {
+  const constant = walk.program.constant(decl.children[0].text)
+  if (constant === null || constant.decl !== decl || !constant.folded || !foldsBits(init)) {
+    return null
+  }
+  if (constant.type === T_BOOL) {
+    return constant.intValue === toI64(0) ? "false" : "true"
+  }
+  return constant.type === T_F64 ? numberText(constant.floatValue) : null
+}
+
+/** Whether `node` holds a shift, a bitwise operator or a call anywhere inside it. */
+const foldsBits = (node: Node): boolean => {
+  if (node.kind === NodeKind.Call) {
+    return true
+  }
+  const op = node.text
+  if (node.kind === NodeKind.Unary && op === "~") {
+    return true
+  }
+  if (node.kind === NodeKind.Binary) {
+    const bits = op === "<<" || op === ">>" || op === ">>>" || op === "&" || op === "|" || op === "^"
+    if (bits) {
+      return true
+    }
+  }
+  for (const child of node.children) {
+    if (foldsBits(child)) {
+      return true
+    }
+  }
+  return false
 }
 
 /** The module constant `decl` declares, folded at `type`, or null for any other declaration. */

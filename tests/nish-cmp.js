@@ -14294,6 +14294,7 @@ const constWidths = () =>
   [
     "tests/cases/const_array_bits.ts",
     "tests/cases/const_bitwise.ts",
+    "tests/cases/const_bool_bits.ts",
     "tests/cases/const_f32.ts",
     "tests/cases/const_i64_minmax.ts",
     "tests/cases/const_u64_mask.ts",

@@ -239,6 +239,7 @@ cases/const_array_bits added after R6: no rewriter to freeze it with
 cases/const_array_numeric added after R6: no rewriter to freeze it with
 cases/const_array_u8 added after R6: no rewriter to freeze it with
 cases/const_bitwise added after R6: no rewriter to freeze it with
+cases/const_bool_bits added after R6: no rewriter to freeze it with
 cases/const_f32 added after R6: no rewriter to freeze it with
 cases/const_i64_minmax added after R6: no rewriter to freeze it with
 cases/const_table_byte_class added after R6: no rewriter to freeze it with
