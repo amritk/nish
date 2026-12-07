@@ -34,6 +34,13 @@ entry:
   ret i64 %x
 }
 
+define noundef i64 @sh(i64 noundef %x) #0 {
+entry:
+  %0 = and i64 -9223372036854775808, 63
+  %1 = shl i64 %x, %0
+  ret i64 %1
+}
+
 define noundef i32 @nish_main() #1 {
 entry:
   %floor.addr = alloca %struct.Floor*, align 8
@@ -69,6 +76,9 @@ entry:
   %19 = icmp eq i64 %15, %18
   %20 = select i1 %19, i8* bitcast ({ i64, [5 x i8] }* @.str.3 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.4 to i8*)
   call void @nish_print(i8* %20)
+  %21 = call i64 @sh(i64 5)
+  %22 = call i8* @nish_str_from_i64(i64 %21)
+  call void @nish_print(i8* %22)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }

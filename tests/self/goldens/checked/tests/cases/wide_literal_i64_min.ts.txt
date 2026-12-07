@@ -11,10 +11,13 @@ function orLeast(x: i64): i64 -> @orLeast
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: x
   stackSites=0 stackLocals=0
+function sh(x: i64): i64 -> @sh [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: name nish_arena_mark nish_arena_release nish_print nish_str_from_i64 orLeast
+  calls: name nish_arena_mark nish_arena_release nish_print nish_str_from_i64 orLeast sh
   stackSites=1 stackLocals=1
   local +0:9 floor: Floor (const)
   callee +2:15 name -> @name
@@ -23,3 +26,4 @@ function main(): i32 -> @nish_main [exported entry]
   callee +5:15 orLeast -> @orLeast
   callee +6:15 orLeast -> @orLeast
   callee +7:15 orLeast -> @orLeast
+  callee +8:15 sh -> @sh

@@ -1,8 +1,8 @@
 // A `u64` literal at or above 2^63 reaches the bounds prover's index, mask,
 // divisor and comparison positions, where `parseIntegerLiteral` reads it
 // below zero, which every `anyLiteral` caller takes as no literal (src/bounds.ts),
-// so none of these sites may come out proven: `.panics` pins each verdict, and
-// a prover that read such a literal as an in-range value would move it.
+// so none of these sites may come out proven. `.panics` pins each verdict, not
+// that guard: removing the guard leaves every verdict here as it is.
 export const masked = (xs: i32[], x: u64): i32 => {
   const i = x & 9223372036854775808
   return xs[i]
