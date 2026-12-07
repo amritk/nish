@@ -14331,6 +14331,7 @@ const constWidths = () =>
     why: "the program declares a module constant of f32, i64 or u64, folds a shift, bitwise operator or conversion, or converts a constant table's element, which the reference refuses because it folds only number constants with arithmetic",
   }))
 
+const PATH_BRIDGES = "Result-shaped bridges for the path file builtins"
 const DECLARED = [
   // WP87 S4, compared only under --no-sidecars: a default run reports both
   // programs as refused by both for their sidecars.
@@ -29304,6 +29305,12 @@ const DECLARED = [
     file: "exit",
     changelog: FLOAT_LITERAL_OPERANDS,
     why: "a case new in this change: a literal beside a float operand of any shape, or inside a float binding's arithmetic, takes the float type, where the seed types it from the number mode and refuses `6.283185307179586 * this.rng.f64()`",
+  },
+  {
+    program: "tests/cases/io_path_bridges.ts",
+    file: "exit",
+    changelog: PATH_BRIDGES,
+    why: "a case new in this change: it calls the path bridges (#2888), which the release does not declare, so the release refuses it as an unknown function",
   },
 ]
 
