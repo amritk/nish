@@ -1225,8 +1225,8 @@ const foldFloat = (
  * `unsigned` says to read it as `u64`.
  */
 export class CaseValue {
-  known: boolean
   value: i64
+  known: boolean
   unsigned: boolean
 
   constructor(known: boolean, value: i64) {
