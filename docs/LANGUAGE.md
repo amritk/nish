@@ -12321,8 +12321,9 @@ The four descriptor bridges are `Ok` where their twin answers a count, size,
 descriptor or `0`, and `Err(n)` where it answers `-n`. Natively, under Node and
 under `--profile wasi`, that is `Err(2)` for a missing path or a NUL in it,
 `Err(21)` for a directory, `Err(9)` for a closed descriptor, `Err(22)` for a
-negative position: the runtime gives its twins Linux's numbers on every
-target, WASI included, and the bridges hand those on. `fileReadAtResult` checks its
+negative position: `runtime-os.c`'s `nish_fs_err` gives their twins
+Linux's numbers on every target, WASI's own (`EBADF` 8, `ENOENT` 44)
+included, and the bridges hand those on. `fileReadAtResult` checks its
 window as `fileReadAt` does and panics the same way. They are refused on a
 freestanding `wasm32` build and read through WASI under `--profile wasi`, as
 their twins do. `lstatOwnerModeSyncResult` and `statMtimeSyncResult` are `Ok`
@@ -12334,11 +12335,14 @@ same numbers.
 
 - *Tests:* `io_fd_bridges`; `file_fd_bridges` (natively and under `--profile wasi`); `reject_fd_bridge_result_discarded`; `reject_fd_bridge_read_window`; `reject_fd_bridge_wasm`; `reject_stat_bridge_wasi`.
 
-The ones that answer an `i32` answer the platform's errno values,
-untranslated, and the same numbers under Node; the ones shown here are
-Linux's, so compare against a negative result. A `wasm32` build has none of
-these, and a WASI build answers `-ENOSYS` from the three that take a mode, as
-WASI has no file modes to set.
+The three that take a mode, `writeFileSync`'s mode form,
+`createFileExclusiveSync` and `mkdirSyncMode`, answer the platform's errno
+values, untranslated, and the same numbers under Node; the ones shown here
+are Linux's, so compare against a negative result. The window functions and
+their bridges above are the exception: `runtime-os.c`'s `nish_fs_err` gives
+them Linux's numbers on every target. A `wasm32` build has none of the mode
+functions, and a WASI build answers `-ENOSYS` from all three, as WASI has no
+file modes to set.
 
 **Bytes out, and the string route.** A native string is `{len, bytes}`,
 never validated as UTF-8, and `write`, `writeError`, `writeFileSync` and
