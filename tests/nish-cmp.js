@@ -29319,7 +29319,9 @@ const DECLARED = [
       "tests/link/std_compress_stream_sweep/main.ts": ["bytes.ll"],
       "tests/link/std_fetch_cause/main.ts": ["bytes.ll"],
       "tests/link/std_json_proven_stores/main.ts": ["bytes.ll"],
+      "tests/link/std_postgres_carrier_open/main.ts": ["bytes.ll"],
       "tests/link/std_postgres_cause/main.ts": ["bytes.ll"],
+      "tests/link/std_release_no_panics/main.ts": ["bytes.ll"],
     }
   ),
   {
