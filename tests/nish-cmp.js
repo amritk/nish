@@ -14279,6 +14279,8 @@ const FRAMEBUFFER_PRIVATE = "make Framebuffer's fields private and its sizes fal
 /** #2595's release-note words: the squash subject carries them. */
 const STD_KEPT_SWEEP = "turn the std panics that are input or environment errors into results"
 
+/** The release-note words of the float-literal-operands stage: a literal beside a float, or in a float binding's arithmetic, is a float. */
+const FLOAT_LITERAL_OPERANDS = "a literal takes a float sibling's or a float binding's type"
 /** The release-note words of the change that removes `readFileSyncOrNull`. */
 const READFILE_OR_NULL_GONE = "remove readFileSyncOrNull"
 
@@ -29205,6 +29207,12 @@ const DECLARED = [
     file: "index.ll",
     changelog: PAYLOAD_KEEPS_ARENA,
     why: "as panics_io_exit: the function that hands on a `readFileSync` payload drops its `nish_arena_mark` and release, so the bytes it returns outlive its scope",
+  },
+  {
+    program: "tests/cases/f64_literal_float_sibling.ts",
+    file: "exit",
+    changelog: FLOAT_LITERAL_OPERANDS,
+    why: "a case new in this change: a literal beside a float operand of any shape, or inside a float binding's arithmetic, takes the float type, where the seed types it from the number mode and refuses `6.283185307179586 * this.rng.f64()`",
   },
 ]
 

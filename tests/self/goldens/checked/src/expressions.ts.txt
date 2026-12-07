@@ -1118,13 +1118,12 @@ function isArithmeticOperator(op: string): boolean -> @isArithmeticOperator
 function threadedWant(node: Node, floatWant: i32): i32 -> @threadedWant
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: floatWant
-  calls: isArithmeticOperator literalOperand unwrapNegation
-  pointer node: size=40 writesThrough=true captured=true passedTo=unwrapNegation#0 literalOperand#0
+  calls: isArithmeticOperator unwrapNegation
+  pointer node: size=40 writesThrough=true captured=true passedTo=unwrapNegation#0
   stackSites=0 stackLocals=0
   local +0:9 inner: Node (const)
   callee +0:17 unwrapNegation -> @unwrapNegation
-  callee +1:10 literalOperand -> @literalOperand
-  callee +1:69 isArithmeticOperator -> @isArithmeticOperator
+  callee +2:40 isArithmeticOperator -> @isArithmeticOperator
 function unwrapNegation(node: Node): Node -> @unwrapNegation
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
   escaping: node
