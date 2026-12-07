@@ -1737,9 +1737,15 @@ export class RuntimeTable {
     this.addIntrinsic("llvm.minimum.f32", "float", "float, float")
     this.addIntrinsic("llvm.maximum.f32", "float", "float, float")
     this.addIntrinsic("llvm.copysign.f32", "float", "float, float")
-    // `Math.clz32`, with `i1 false` so that a zero answers 32 as JavaScript's
-    // does, rather than poison.
+    // The `Math` bit counts. `ctlz` and `cttz` are called with `i1 false` so
+    // that a zero answers the width (32 for `Math.clz32`, as JavaScript's
+    // does), rather than poison.
     this.addIntrinsic("llvm.ctlz.i32", "i32", "i32, i1")
+    this.addIntrinsic("llvm.cttz.i32", "i32", "i32, i1")
+    this.addIntrinsic("llvm.ctpop.i32", "i32", "i32")
+    this.addIntrinsic("llvm.ctlz.i64", "i64", "i64, i1")
+    this.addIntrinsic("llvm.cttz.i64", "i64", "i64, i1")
+    this.addIntrinsic("llvm.ctpop.i64", "i64", "i64")
     this.buildVectorIntrinsics()
   }
 

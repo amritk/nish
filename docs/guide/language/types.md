@@ -88,7 +88,11 @@ page.
 answers. `Math.sqrt`, `floor`, `ceil`, `trunc`, `round`, `sin`, `cos`, `tan`,
 `exp`, `log`, `atan2` and `hypot` take `f64`; `Math.abs`, `min`, `max` and
 `sign` take any number and answer in its type; `Math.imul` multiplies two
-`i32`s the way JavaScript's 32-bit multiply wraps. `Math.round(-0.3)` is
+`i32`s the way JavaScript's 32-bit multiply wraps. `Math.clz32`, `ctz32` and
+`popcount32` count the leading zero, trailing zero and set bits of an `i32`
+or `u32`, and `Math.clz64`, `ctz64` and `popcount64` those of an `i64` or
+`u64`; zero has 32 or 64 of either kind of zero, and the answer is a small
+range the compiler knows, so `63 - Math.clz64(w)` cannot overflow. `Math.round(-0.3)` is
 `-0`, and `Math.min` or `Math.max` with a `NaN` operand is `NaN`, as in
 JavaScript. `Math.min`, `max` and `hypot` take exactly two arguments.
 `Math.tan`, `atan2` and `hypot` are compiled from the standard library's

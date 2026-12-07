@@ -1,6 +1,6 @@
 // WP64 S2: the global `Temporal`, bound to `nish/temporal` (docs/wp64-temporal.md §6).
 //
-// A module that writes `Temporal.PlainDate.from(s)`, `new Temporal.PlainTime(13, 5)`
+// A module that writes `Temporal.PlainDate.from(s)`, `Temporal.PlainTime.of(13, 5, 0, 0, 0, 0)`
 // or `let d: Temporal.PlainDate` is given an import from `nish/temporal` for each
 // dotted name it spells, with the dotted spelling as the local name, which no
 // declaration can take. That is how `Math.atan2` is `std/math.ts`'s
@@ -48,7 +48,7 @@ export const temporalExport = (dotted: string): string => {
     return name
   }
   const member = rest.substring(dot + 1)
-  if (member !== "from" && member !== "compare") {
+  if (member !== "from" && member !== "compare" && member !== "of") {
     return ""
   }
   let first = "p"
@@ -58,6 +58,9 @@ export const temporalExport = (dotted: string): string => {
     first = "i"
   }
   const lower = `${first}${name.substring(1)}`
+  if (member === "of") {
+    return `${lower}Of`
+  }
   return member === "from" ? `${lower}From` : `${lower}Compare`
 }
 
@@ -69,9 +72,16 @@ const isTemporalClass = (name: string): boolean =>
   name === "Duration" ||
   name === "Instant"
 
-/** Whether the dotted name is one of the classes, which `new` and a type annotation take. */
-export const isTemporalClassName = (dotted: string): boolean =>
+/** Whether the dotted name is one of the classes, which a type annotation takes. */
+export const isTemporalTypeName = (dotted: string): boolean =>
   dotted.startsWith("Temporal.") && isTemporalClass(dotted.substring("Temporal.".length))
+
+/**
+ * Whether `new` may build the dotted class. None: each class's fields are
+ * checked, so it is built with its `of`, which returns a `Result`, and `new`
+ * falls to `temporalOutsideMessage`, which names that `of`.
+ */
+export const isTemporalClassName = (dotted: string): boolean => dotted === ""
 
 /**
  * The dotted name of a member chain rooted at the identifier `Temporal`,
@@ -113,17 +123,20 @@ export const scanTemporalNames = (node: Node, names: string[], at: Node[]): void
 /** The refusal for a dotted name the subset does not bind. */
 export const temporalOutsideMessage = (dotted: string): string => {
   if (dotted === "Temporal") {
-    return `\`Temporal\` used as a value ${OUTSIDE}: name a member, as in \`Temporal.PlainDate.from("2024-02-29")\`; the subset is ${CLASSES}, their \`from\` and \`compare\`, \`Temporal.Instant.fromEpochMilliseconds\` and \`Temporal.Now.instant()\``
+    return `\`Temporal\` used as a value ${OUTSIDE}: name a member, as in \`Temporal.PlainDate.from("2024-02-29")\`; the subset is ${CLASSES}, their \`of\`, \`from\` and \`compare\`, \`Temporal.Instant.fromEpochMilliseconds\` and \`Temporal.Now.instant()\``
+  }
+  if (isTemporalTypeName(dotted)) {
+    return `\`${dotted}\` as a constructor ${OUTSIDE}: its fields are checked, so write \`${dotted}.of(...)\`, which returns a \`Result\` whose error is the \`RangeError\` text, or \`${dotted}.from(${fromExample(dotted)})\``
   }
   if (dotted.startsWith("Temporal.Now.")) {
     return `\`${dotted}\` ${OUTSIDE}: \`Temporal.Now.instant()\` is the one clock it reads, and \`Temporal.Now.instant().toString()\` spells it in UTC`
   }
-  return `\`${dotted}\` ${OUTSIDE}: it binds ${CLASSES}, their \`from\` and \`compare\`, \`Temporal.Instant.fromEpochMilliseconds\` and \`Temporal.Now.instant()\``
+  return `\`${dotted}\` ${OUTSIDE}: it binds ${CLASSES}, their \`of\`, \`from\` and \`compare\`, \`Temporal.Instant.fromEpochMilliseconds\` and \`Temporal.Now.instant()\``
 }
 
 /** The refusal for `new Temporal.Instant(...)`, whose argument is a `bigint`. */
 export const temporalNewInstantMessage = (): string =>
-  `\`new Temporal.Instant\` ${OUTSIDE}: it takes a \`bigint\` of nanoseconds, which Nish has no type for; write \`Temporal.Instant.fromEpochMilliseconds(ms)\` or \`Temporal.Instant.from("2024-02-29T12:00:00Z")\``
+  `\`new Temporal.Instant\` ${OUTSIDE}: it takes a \`bigint\` of nanoseconds, which Nish has no type for; write \`Temporal.Instant.fromEpochMilliseconds(ms)\`, \`Temporal.Instant.of(epochSeconds, nanoseconds)\` or \`Temporal.Instant.from("2024-02-29T12:00:00Z")\``
 
 /**
  * The refusal for a `from` given something other than one ISO 8601 string: a
@@ -131,7 +144,7 @@ export const temporalNewInstantMessage = (): string =>
  */
 export const temporalFromMessage = (dotted: string, what: string): string => {
   const klass = dotted.substring(0, dotted.length - ".from".length)
-  return `\`${dotted}\` with ${what} ${OUTSIDE}: write \`${dotted}(${fromExample(klass)})\` with an ISO 8601 string${klass === "Temporal.Instant" ? "" : `, or \`new ${klass}(...)\` with its fields`}`
+  return `\`${dotted}\` with ${what} ${OUTSIDE}: write \`${dotted}(${fromExample(klass)})\` with an ISO 8601 string${klass === "Temporal.Instant" ? "" : `, or \`${klass}.of(...)\` with its fields`}`
 }
 
 /** An ISO 8601 string `from` accepts for the class, as the messages spell it. */

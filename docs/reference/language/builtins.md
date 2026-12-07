@@ -215,6 +215,8 @@ The reference for each member of `Math`, with its parameters, its answer and its
 | `Math.abs` | any numeric `T` | `T` | none |
 | `Math.min`, `Math.max` | `T, T` | `T` | none |
 | `Math.clz32` | `i32 \| u32` | `integer<0, 32>` | none |
+| `Math.ctz32`, `Math.popcount32` | `i32 \| u32` | `integer<0, 32>` | none |
+| `Math.clz64`, `Math.ctz64`, `Math.popcount64` | `i64 \| u64` | `integer<0, 64>` | none |
 | `Math.sign` | any numeric `T` | `T` | none |
 | `Math.imul` | two of `i32 \| u32` | `i32` | none |
 | `Math.random` | nothing | `f64` | write |
@@ -317,6 +319,30 @@ operand type is refused rather than converted.
 - *Tests:* `math_clz32`; `reject_math_clz32_type`
   (`` `Math.clz32` expects an i32 or a u32, got f64 (convert with toI32 or toU32) ``).
 
+**`Math.ctz32(x: i32 | u32): integer<0, 32>`** answers the trailing zero
+bits of `x`'s 32 bits and **`Math.popcount32(x: i32 | u32): integer<0, 32>`**
+its set bits; **`Math.clz64`**, **`Math.ctz64`** and **`Math.popcount64`**
+take an `i64 | u64` and answer the leading zero, trailing zero and set bits
+of its 64 bits as an `integer<0, 64>`. JavaScript has none of the five. An
+`i64` counts its two's-complement bits, as a `u64` with the same bits does,
+so `Math.popcount64(toI64(-1))` is `64` and `Math.clz64` of a negative is
+`0`. Zero is defined: `Math.ctz32(0)` is `32`, and `Math.clz64(0)` and
+`Math.ctz64(0)` are `64`. The answers are ranged like `Math.clz32`'s, so
+`63 - Math.clz64(w)`, the index of a word's highest set bit, and
+`63 - Math.ctz64(w)` need no overflow check. Any other operand type, a
+32-bit integer to a 64-bit member included, is refused rather than
+converted, for `Math.clz32`'s reason.
+
+- *Lowering:* `llvm.cttz.i32` with `i1 false` and `llvm.ctpop.i32`;
+  `llvm.ctlz.i64` and `llvm.cttz.i64` with `i1 false` and `llvm.ctpop.i64`,
+  each followed by a `trunc` of the `i64` answer to `i32`. Under
+  `--emit-ts` the five are helpers in `runtime/core/numbers.mjs`, the 64-bit
+  three over a `BigInt` masked to 64 bits.
+- *Tests:* `math_bitcount32`, `math_bitcount64`; `reject_math_ctz64_type`
+  (`` `Math.ctz64` expects an i64 or a u64, got i32 (convert with toI64 or toU64) ``),
+  `reject_math_popcount32_type`
+  (`` `Math.popcount32` expects an i32 or a u32, got f64 (convert with toI32 or toU32) ``).
+
 **`Math.sign(x: T): T` for any numeric `T`** answers `-1`, `0` or `1` in
 `x`'s own type (a ranged `x` answers its base type). A float `-0` and `NaN`
 come back as JavaScript gives them.
@@ -356,21 +382,24 @@ argument is typed `f64` by context (`Math.sqrt(2)` works in both modes).
 The global `Temporal` is the subset of TC39's Temporal that
 [`nish/temporal`](../temporal.md) implements, with no import: the ISO
 8601 calendar's dates, times, date-times, durations and instants, and no time
-zone. A module that writes `Temporal.PlainDate.from(s)`, `new
-Temporal.PlainTime(13, 5)`, `Temporal.Now.instant()` or a type
+zone. A module that writes `Temporal.PlainDate.from(s)`,
+`Temporal.PlainTime.of(13, 5, 0, 0, 0, 0)`, `Temporal.Now.instant()` or a type
 `Temporal.PlainDate` is compiled as if it imported that name from
 `nish/temporal`, as `Math.atan2` is `std/math.ts`'s, so the value is the
-module's class and a call is its function. The same source runs under Node's
-own `Temporal` and prints the same lines, which the emit-ts differential holds
-it to. The reference for each member is its doc comment in
+module's class and a call is its function. A call that can fail returns a
+`Result` where Node's `Temporal` throws, so only a source whose calls cannot
+fail, the clock, the `compare` of every class but `Duration`, and the
+methods that return a plain value, runs unchanged under Node's own `Temporal`; the
+emit-ts differential holds that subset to the same lines. The reference for each member is its doc comment in
 [`runtime/nish.d.ts`](https://github.com/amritk/nish/blob/main/runtime/nish.d.ts); the rules are here.
 
 | Spelling | Is | Effect |
 | --- | --- | --- |
-| `Temporal.PlainDate`, `.PlainTime`, `.PlainDateTime`, `.Duration`, `.Instant` | the class, in `new` and as a type | none |
-| `Temporal.X.from(s: string)` | the parse; a string it cannot read panics | none |
-| `Temporal.X.compare(a, b)` | `-1`, `0` or `1` as an `i32` | none |
-| `Temporal.Instant.fromEpochMilliseconds(ms: f64)` | the instant | none |
+| `Temporal.PlainDate`, `.PlainTime`, `.PlainDateTime`, `.Duration`, `.Instant` | the class, as a type | none |
+| `Temporal.X.of(...)` | the value built from its fields, a `Result` | none |
+| `Temporal.X.from(s: string)` | the parse, a `Result` | none |
+| `Temporal.X.compare(a, b)` | `-1`, `0` or `1` as an `i32`; for `Duration`, a `Result`, whose error is the `RangeError` a year, month or week raises | none |
+| `Temporal.Instant.fromEpochMilliseconds(ms: f64)` | the instant, a `Result` that refuses a fraction or a value outside Temporal's range | none |
 | `Temporal.Now.instant()` | the wall clock now | `clock` |
 
 **A dotted type is a class.** `let d: Temporal.PlainDate` names the class
@@ -393,7 +422,9 @@ that imports `nish/temporal`.
   `d.until("2024-03-01")`;
 - a member the subset does not name, `Temporal.ZonedDateTime` or
   `Temporal.Now.plainDateISO()`;
-- `new Temporal.Instant(...)`, whose argument is a `bigint`;
+- `new Temporal.X(...)`, whose fields are checked: the message names
+  `Temporal.X.of(...)`, and for `Temporal.Instant`, whose argument is a
+  `bigint`, `Temporal.Instant.fromEpochMilliseconds`;
 - `Temporal` used as a value, `const T = Temporal`.
 
 **An options bag is an object literal.** `until`, `since`, `round`,
@@ -405,13 +436,18 @@ default (see "Interfaces and object literals"), so `d.until(e, { largestUnit: "m
 names only the options it changes. Left out, each method takes Temporal's
 defaults: `until` and `since` answer in days for a date or a date-time, hours
 for a time and seconds for an instant, and `add` and `with` constrain a day
-past a month's end. A unit, mode or increment Temporal refuses panics.
+past a month's end. A unit, mode or increment Temporal refuses is an error,
+as below.
 
-**A failure is a panic.** Where Temporal throws a `RangeError`, a value out of
-range, a string `from` cannot parse, a duration with mixed signs, the program
-panics with a message that starts `RangeError:`. `nish/temporal`'s
-`plainDateFromOrNull`, its `...OrNull` twin for each other class, and
-`tryPlainDateFrom` are the forms that answer instead.
+**A failure is a `Result`.** Where Temporal throws a `RangeError` or a
+`TypeError`, a value out of range, a string `from` cannot parse, a duration
+with mixed signs, an option it refuses, the call returns `Err` with the text
+the exception would carry, which starts `RangeError:` or `TypeError:`. `of`,
+`from`, `add`, `subtract`, `until`, `since`, `round`, `with` and `total`
+return a `Result`; `.orReturn()` passes an error up, as for any `Result`. A
+method that cannot fail, `toString`, `equals`, `negated`, a field, returns its
+value. `nish/temporal`'s `plainDateFromOrNull`, and its `...OrNull` twin for
+each other class, answer `null` instead.
 
 - *Lowering:* an ordinary call of `nish/temporal`'s function or constructor.
 - *Tests:* `tests/link/temporal_global` and its emit-ts twin
@@ -419,7 +455,8 @@ panics with a message that starts `RangeError:`. `nish/temporal`'s
   `tests/link/temporal_global_until_options`; the negatives
   `tests/link/temporal_global_options`, `temporal_global_until_extra`,
   `temporal_global_method_bag`, `temporal_global_method_string`,
-  `temporal_global_outside`, `temporal_global_new_instant`.
+  `temporal_global_outside`, `temporal_global_new_instant`,
+  `temporal_global_new_checked`.
 
 ## Numeric conversions
 

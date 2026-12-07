@@ -75,7 +75,7 @@ import {
 } from "./nodes"
 import { StringMap, StringSet } from "./map"
 import {
-  isTemporalClassName,
+  isTemporalTypeName,
   scanTemporalNames,
   TEMPORAL_GLOBAL,
   TEMPORAL_SPECIFIER,
@@ -518,7 +518,7 @@ export class Checker {
       this.program.imports.push(
         new ImportBinding(TEMPORAL_SPECIFIER, temporalExport(local), local, at[i], at[i])
       )
-      if (isTemporalClassName(local)) {
+      if (isTemporalTypeName(local)) {
         this.program.typeNames.add(local)
       }
       i = i + 1
