@@ -66,7 +66,7 @@ import {
   newFailureMessage,
 } from "./failure"
 import { recordUpdateFusion } from "./fusion"
-import { FLAG_OPTIONAL, isGatheredRest, Node, NodeKind } from "./nodes"
+import { FLAG_OPTIONAL, Node, NodeKind } from "./nodes"
 import { fitArguments } from "./declarations"
 import {
   checkReferenceCall,
@@ -525,15 +525,7 @@ export const checkMethodCall = (ctx: CheckContext, expr: Node, scope: Scope): i3
   if (refuseTemporalBag(ctx, info, method, access.text, args)) {
     return T_ERROR
   }
-  checkMethodArguments(
-    ctx,
-    expr,
-    method,
-    args,
-    `${ctx.table.typeName(info.type)}.${access.text}`,
-    scope,
-    false
-  )
+  checkMethodArguments(ctx, expr, method, args, `${ctx.table.typeName(info.type)}.${access.text}`, scope)
   ctx.program.nodeCallees[expr.id] = method
   exposeMethod(ctx, method)
   if (isChannelSend(method)) {
@@ -561,7 +553,7 @@ const checkMapGet = (ctx: CheckContext, expr: Node, info: StructInfo, args: Node
   if (probe === null || read === null) {
     process.exit(internalErrorFor("checker: the global `Map` has no `probe` or `valueAt`", ctx.table.json))
   }
-  checkMethodArguments(ctx, expr, probe, args, `${ctx.table.typeName(info.type)}.get`, scope, false)
+  checkMethodArguments(ctx, expr, probe, args, `${ctx.table.typeName(info.type)}.get`, scope)
   ctx.program.nodeCallees[expr.id] = probe
   return ctx.table.maybeOf(read.returnType)
 }
@@ -640,20 +632,18 @@ const checkWalkIterable = (
   if (loop === null || open === null) {
     process.exit(internalErrorFor("checker: a walk with no `for...of` or no `walkOpen`", ctx.table.json))
   }
-  checkMethodArguments(ctx, call, open, args, `${ctx.table.typeName(info.type)}.${access.text}`, scope, false)
+  checkMethodArguments(ctx, call, open, args, `${ctx.table.typeName(info.type)}.${access.text}`, scope)
   ctx.program.nodeCallees[call.id] = open
   ctx.program.nodeCallees[loop.id] = walkReaderOf(ctx, info, access.text)
   return T_VOID
 }
 
 /**
- * `args` against `callee`'s parameters after `this`.
- *
- * `literalContext` says whether a bare numeric or array literal may take the
- * parameter's type: a constructor's arguments do (stage0's numeric walk names
- * `new Pixel(255, 0, 0)`), a method's and `super`'s do not
- * (`takesDeclaredContext`). Everything else — an object literal, a `null` —
- * takes it either way.
+ * `args` against `callee`'s parameters after `this`. Each argument takes its
+ * parameter's type as context, as a function's does (`checkCall`), so a
+ * numeric literal takes the parameter's width and is refused only when it
+ * does not fit it; a rest parameter's gathered arguments take its element
+ * type.
  */
 const checkMethodArguments = (
   ctx: CheckContext,
@@ -661,8 +651,7 @@ const checkMethodArguments = (
   callee: FunctionSig,
   args: Node,
   what: string,
-  scope: Scope,
-  literalContext: boolean
+  scope: Scope
 ): void => {
   if (!fitArguments(ctx, call, args, callee, 1, what)) {
     return
@@ -672,11 +661,7 @@ const checkMethodArguments = (
   while (i < args.children.length) {
     const arg = args.children[i]
     const want = callee.paramTypes[i + 1]
-    // A rest parameter's gathered arguments are its array's elements, which
-    // take its element type as a function's do.
-    const gathered = isGatheredRest(arg)
-    const context = literalContext || gathered || takesDeclaredContext(arg) ? want : -1
-    const got = checkExpression(ctx, arg, scope, context)
+    const got = checkExpression(ctx, arg, scope, want)
     gotTypes.push(got)
     if (got !== T_ERROR && !ctx.table.assignable(got, want)) {
       const spelled = ctx.table.typeName(want)
@@ -873,7 +858,7 @@ export const checkNew = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
   }
   const ctor = info.ctor
   if (ctor !== null) {
-    checkMethodArguments(ctx, expr, ctor, args, label, scope, true)
+    checkMethodArguments(ctx, expr, ctor, args, label, scope)
     ctx.program.nodeCallees[expr.id] = ctor
   } else if (args.children.length > 0) {
     ctx.error(
@@ -885,28 +870,22 @@ export const checkNew = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
 }
 
 /**
- * Whether a declared type may serve as `value`'s contextual type in a position
- * that stage0's *object-literal* walk names and its numeric and array walks do
- * not — an object literal's property value, and a method's or `super`'s
- * argument.
+ * Whether a field's declared type may serve as `value`'s contextual type in
+ * an object literal's property value, a position stage0's *object-literal*
+ * walk names and its numeric and array walks do not.
  *
  * stage0 answers the question with three separate walks up the parent chain
  * and stage1 threads one `want` down, so where they part has to be written
- * here. `contextualType` in stage0's `src/checker/classes.ts` names both positions,
- * which is why an object literal or a `null` in either does get the declared
- * type; the numeric walk (`contextType` in stage0's `src/checker/math.ts`, the
- * enumerated table in `docs/LANGUAGE.md`) names neither, and the array one
- * (`contextualType` in stage0's `src/checker/arrays.ts`) names neither, so a numeric
- * literal there takes the mode's default and `[]` there has no element type at
- * all and is refused. Handing `want` to those two made stage1 compile
- * `{ b: 255 }` for a `u8` field, `{ xs: [] }` and `b.get(-1)` for a method
- * whose parameter is an `i32` — all of which stage0 refuses
- * (`reject_struct_field_u8`, `reject_struct_field_empty_array`,
- * `reject_struct_field_f64`, `reject_method_arg_literal`).
- *
- * A `new` argument is *not* one of these: stage0's numeric walk names it
- * (`new Pixel(255, 0, 0)` in the table), so a constructor's parameters do give
- * a literal its type on both sides.
+ * here. `contextualType` in stage0's `src/checker/classes.ts` names the
+ * position, which is why an object literal or a `null` there does get the
+ * declared type; the numeric walk (`contextType` in stage0's
+ * `src/checker/math.ts`, the enumerated table in `docs/LANGUAGE.md`) and the
+ * array one (`contextualType` in stage0's `src/checker/arrays.ts`) do not, so a
+ * numeric literal there takes the mode's default and `[]` there has no element
+ * type at all and is refused (`reject_struct_field_u8`,
+ * `reject_struct_field_empty_array`, `reject_struct_field_f64`). A method's
+ * or constructor's argument is not one of these: it takes its parameter's type
+ * whatever it is (`checkMethodArguments`).
  *
  * Parentheses, a leading minus and both arms of a ternary are transparent in
  * stage0's walks, so they are transparent here too: `{ code: c ? 1 : 2 }` gets

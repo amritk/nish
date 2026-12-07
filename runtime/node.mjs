@@ -274,15 +274,26 @@ function writeBytes(bytes, from, to) {
  * `statSync` decides rather than the exception.
  */
 function mkdirSync(path) {
+  return mkdirSyncResult(path) === 0;
+}
+
+/**
+ * `mkdirSyncResult(path)`: `mkdirSync`'s answer with the reason kept, 0 when
+ * a directory is there afterwards or the negative errno of the `mkdir`, as
+ * `nish_mkdir_status` answers it.
+ */
+function mkdirSyncResult(path) {
+  let made;
   try {
     fs.mkdirSync(path);
-    return true;
+    return 0;
+  } catch (e) {
+    made = fileErrno(path, e);
+  }
+  try {
+    return fs.statSync(path).isDirectory() ? 0 : made;
   } catch {
-    try {
-      return fs.statSync(path).isDirectory();
-    } catch {
-      return false;
-    }
+    return made;
   }
 }
 
@@ -314,11 +325,17 @@ function isDirectorySync(path) {
  * exactly rather than the native order for the names that happen to be ASCII.
  */
 function readdirSync(path) {
+  const names = readdirSyncResult(path);
+  return typeof names === "number" ? null : names;
+}
+
+/** `readdirSyncResult(path)`: `readdirSync`'s listing, or the negative errno it threw (`fileErrno`'s, so a NUL is -2 as natively). */
+function readdirSyncResult(path) {
   let names;
   try {
     names = fs.readdirSync(path);
-  } catch {
-    return null;
+  } catch (e) {
+    return fileErrno(path, e);
   }
   return names.sort((a, b) => Buffer.compare(Buffer.from(a, "utf8"), Buffer.from(b, "utf8")));
 }
@@ -334,10 +351,16 @@ function readdirSync(path) {
  * is what POSIX `realpath` guarantees, so nothing here has to normalise it.
  */
 function realpathSync(path) {
+  const resolved = realpathSyncResult(path);
+  return typeof resolved === "number" ? null : resolved;
+}
+
+/** `realpathSyncResult(path)`: `realpathSync`'s path, or the negative errno it threw (`fileErrno`'s). */
+function realpathSyncResult(path) {
   try {
     return fs.realpathSync(path);
-  } catch {
-    return null;
+  } catch (e) {
+    return fileErrno(path, e);
   }
 }
 
@@ -604,9 +627,12 @@ const CALLS = {
   mkdirSyncMode,
   writeBytes,
   mkdirSync,
+  mkdirSyncResult,
   isDirectorySync,
   readdirSync,
+  readdirSyncResult,
   realpathSync,
+  realpathSyncResult,
   platform,
   arch,
   getenv,

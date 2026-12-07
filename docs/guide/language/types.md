@@ -70,8 +70,10 @@ export const main = (): i32 => {
 
 A numeric literal is an `i32` (or `f64` in f64 mode) unless the place it is
 written asks for another type: an annotated declaration, a `return`, an
-argument to a function, or the other side of an operator whose type is
-known. That is why `const big: i64 = 9000000000` above compiles. Floats go
+argument to a function, a method or a constructor, or the other side of an
+operator whose type is known. That is why `const big: i64 = 9000000000` above
+compiles, and why `p.set(0.25)` compiles in the default mode when `set` takes
+an `f64`. Floats go
 further: a literal beside any `f64` or `f32` operand takes its type, and a
 float declaration reaches through arithmetic on literals alone, so in the
 default mode `6.28 * rng.next()`, `500 + 9000 * u` with `u: f64` and

@@ -176,6 +176,19 @@ export const conversionTarget = (name: string): i32 => {
   return -1
 }
 
+/**
+ * The path bridges (#2888): `renameSyncResult`, `unlinkSyncResult`,
+ * `mkdirSyncResult`, `mkdirSyncModeResult`, `readdirSyncResult` and
+ * `realpathSyncResult`, each its twin answering a `Result`.
+ */
+export const isPathBridge = (name: string): boolean =>
+  name === "renameSyncResult" ||
+  name === "unlinkSyncResult" ||
+  name === "mkdirSyncResult" ||
+  name === "mkdirSyncModeResult" ||
+  name === "readdirSyncResult" ||
+  name === "realpathSyncResult"
+
 export const isBuiltinFunction = (name: string): boolean => {
   if (conversionTarget(name) >= 0) {
     return true
@@ -232,6 +245,7 @@ export const isBuiltinFunction = (name: string): boolean => {
     name === "writeFileSyncMode" ||
     name === "createFileExclusiveSync" ||
     name === "mkdirSyncMode" ||
+    isPathBridge(name) ||
     name === "writeBytes" ||
     name === "setNice" ||
     name === "setIdlePriority" ||
@@ -1535,6 +1549,30 @@ export const checkBuiltinFunctionNamed = (
       checkArgumentType(ctx, args.children[1], scope, name, T_I32)
     }
     return T_I32
+  }
+  // The path bridges (#2888): each is its twin's call, arity and refusal, its
+  // answer a `Result` whose `Err` is the positive errno. They stand in for the
+  // twins until a release lets `src/` call the twins' own `Result` forms.
+  if (isPathBridge(name)) {
+    const twin = name.slice(0, name.length - 6)
+    const arity = twin === "renameSync" || twin === "mkdirSyncMode" ? 2 : 1
+    const refused = twin === "renameSync" || twin === "unlinkSync" || twin === "mkdirSyncMode"
+    if (
+      checkBuiltinArity(ctx, call, name, args, arity) &&
+      !(refused && refuseOnFreestandingWasm(ctx, call, name))
+    ) {
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
+      if (arity === 2) {
+        checkArgumentType(ctx, args.children[1], scope, name, twin === "renameSync" ? T_STRING : T_I32)
+      }
+    }
+    let ok = T_VOID
+    if (twin === "readdirSync") {
+      ok = ctx.table.arrayOf(T_STRING)
+    } else if (twin === "realpathSync") {
+      ok = T_STRING
+    }
+    return ctx.table.resultOf(ok, T_I32, R_UNKNOWN)
   }
   if (name === "writeBytes") {
     if (checkBuiltinArity(ctx, call, name, args, 3) && !refuseOnFreestandingWasm(ctx, call, name)) {

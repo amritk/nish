@@ -89,7 +89,8 @@ const AMBIENT_NAMES: string =
   " Ok Err arena readStdin waitStdin isTerminal terminalSize setRawMode" +
   " setTerminalRestore renameSync unlinkSync writeFileBytesSync writeBytes" +
   " writeFileSyncMode createFileExclusiveSync mkdirSyncMode spawnPiped" +
-  " spawnPipedWithin spawnWithFds fileOpen fileReadAt fileSize fileClose readBytesSync createFileSync "
+  " spawnPipedWithin spawnWithFds fileOpen fileReadAt fileSize fileClose readBytesSync createFileSync" +
+  " renameSyncResult unlinkSyncResult mkdirSyncResult mkdirSyncModeResult readdirSyncResult realpathSyncResult "
 
 /**
  * The width types `nish/runtime` declares (`runtime/core.d.ts`), and the

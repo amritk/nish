@@ -326,6 +326,8 @@ export const builtinCapability = (name: string): i32 => {
     name === "readBytesSync" ||
     name === "readdirSync" ||
     name === "realpathSync" ||
+    name === "readdirSyncResult" ||
+    name === "realpathSyncResult" ||
     name === "isDirectorySync" ||
     name === "lstatOwnerModeSync" ||
     name === "isExecutableSync" ||
@@ -350,7 +352,11 @@ export const builtinCapability = (name: string): i32 => {
     name === "writeFileSyncMode" ||
     name === "createFileExclusiveSync" ||
     name === "createFileSync" ||
-    name === "mkdirSyncMode"
+    name === "mkdirSyncMode" ||
+    name === "renameSyncResult" ||
+    name === "unlinkSyncResult" ||
+    name === "mkdirSyncResult" ||
+    name === "mkdirSyncModeResult"
   ) {
     return CAP_FS_WRITE
   }

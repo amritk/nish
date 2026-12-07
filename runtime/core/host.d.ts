@@ -69,6 +69,18 @@ export declare function mkdirSync(path: string): boolean;
 export declare function isDirectorySync(path: string): boolean;
 export declare function readdirSync(path: string): string[] | null;
 export declare function realpathSync(path: string): string | null;
+/** `renameSyncResult(from, to)`: `Ok`, or `Err(errno)`. */
+export declare function renameSyncResult(from: string, to: string): Result<void, i32>;
+/** `unlinkSyncResult(path)`: `Ok`, or `Err(errno)`. */
+export declare function unlinkSyncResult(path: string): Result<void, i32>;
+/** `mkdirSyncResult(path)`: `Ok` when a directory is there afterwards, or `Err(errno)`. */
+export declare function mkdirSyncResult(path: string): Result<void, i32>;
+/** `mkdirSyncModeResult(path, mode)`: `Ok`, or `Err(errno)`. */
+export declare function mkdirSyncModeResult(path: string, mode: i32): Result<void, i32>;
+/** `readdirSyncResult(path)`: `Ok` with the sorted listing, or `Err(errno)`. */
+export declare function readdirSyncResult(path: string): Result<string[], i32>;
+/** `realpathSyncResult(path)`: `Ok` with the resolved path, or `Err(errno)`. */
+export declare function realpathSyncResult(path: string): Result<string, i32>;
 export declare function platform(): string;
 export declare function arch(): string;
 export declare function getenv(name: string): string | null;

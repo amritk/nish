@@ -427,6 +427,7 @@ cases/io_mkdir_mode added after R6: no rewriter to freeze it with
 cases/io_nish_import stale since R6: tests/cases/io_nish_import.ts changed since the rewrite was frozen (96c582f7800517e6 -> 906df3b4e04eb32a)
 cases/io_nish_import_global stale since R6: tests/cases/io_nish_import_global.ts changed since the rewrite was frozen (0c6d4104a4618296 -> f4be080a7fa809bb)
 cases/io_nish_rename stale since R6: tests/cases/io_nish_rename.ts changed since the rewrite was frozen (4684249bf960deaf -> ecec69987084fe0b)
+cases/io_path_bridges added after R6: no rewriter to freeze it with
 cases/io_readdir stale since R6: tests/cases/io_readdir.ts changed since the rewrite was frozen (eb6adf0a6fd3a518 -> e7016a0216eac882)
 cases/io_readdir_null stale since R6: tests/cases/io_readdir_null.ts changed since the rewrite was frozen (6973202bc540e697 -> b6fc0f2a76118b88)
 cases/io_rename added after R6: no rewriter to freeze it with
@@ -579,6 +580,8 @@ cases/mem_using_arena added after R6: no rewriter to freeze it with
 cases/mem_using_arena_or_return added after R6: no rewriter to freeze it with
 cases/mem_using_arena_tail added after R6: no rewriter to freeze it with
 cases/mem_wait_pid_scope added after R6: no rewriter to freeze it with
+cases/method_arg_literal added after R6: no rewriter to freeze it with
+cases/method_arg_literal_f64_mode added after R6: no rewriter to freeze it with
 cases/mul_high_aarch64 added after R6: no rewriter to freeze it with
 cases/mul_high_basic added after R6: no rewriter to freeze it with
 cases/mul_high_native added after R6: no rewriter to freeze it with

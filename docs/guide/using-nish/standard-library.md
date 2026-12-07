@@ -129,6 +129,22 @@ what to say. `readFileSync`, `readBytesSync`, `writeFileSync` (every form)
 and `createFileSync` answer a `Result` with a positive errno instead (`Err(2)`
 for a missing path), which the program must handle.
 
+`renameSyncResult`, `unlinkSyncResult`, `mkdirSyncResult`,
+`mkdirSyncModeResult`, `readdirSyncResult` and `realpathSyncResult` are the
+same six calls as `renameSync`, `unlinkSync`, `mkdirSync`, `mkdirSyncMode`,
+`readdirSync` and `realpathSync`, answering a `Result` with a positive errno
+where the twin answers a negative number, `false` or `null`:
+
+```ts
+const listing = (dir: string): Result<string[], i32> => {
+  mkdirSyncResult(dir).orReturn()
+  return readdirSyncResult(dir)
+}
+```
+
+They are deprecated from the start, bridges for the rolling freeze: once each
+twin answers a `Result` itself, use the twin.
+
 Bytes that are not text go in and out as they are: `readBytesSync(path)`
 answers `Result<u8[], i32>`, and `writeFileSync(path, bytes)` writes a `u8[]`
 from it or a codec. On stdout, `writeBytes` from
@@ -2854,10 +2870,11 @@ significant.
 | `u64` | `getU64LE`, `getU64BE` | `setU64LE`, `setU64BE` |
 | `i32` | `getI32LE`, `getI32BE` | `setI32LE`, `setI32BE` |
 | `i64` | `getI64LE`, `getI64BE` | `setI64LE`, `setI64BE` |
+| `f32` | `getF32LE`, `getF32BE` | `setF32LE`, `setF32BE` |
 | `f64` | `getF64LE`, `getF64BE` | `setF64LE`, `setF64BE` |
 
-A signed width is the same bytes read as two's complement, and an `f64` is
-its IEEE 754 bits. There is no `f32`.
+A signed width is the same bytes read as two's complement, and an `f32` or
+`f64` is its IEEE 754 bits, a NaN's payload included.
 
 <!-- nish:ok -->
 ```ts
@@ -2894,7 +2911,7 @@ not calls here: `setU32LE(b, 0, toU32(n))` after `if (b.length >= 4)` builds.
 
 Natively every function answers for every value. Under Node the `u16` and
 `u32` functions are expected to answer the same, but the 64-bit ones, the
-`i32` ones and `f64` do not yet: the Node prelude's conversions saturate where native ones wrap.
+`i32` ones and the `f32` and `f64` ones do not yet: the Node prelude's conversions saturate where native ones wrap.
 
 ### Runs and copies
 

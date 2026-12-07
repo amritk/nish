@@ -2993,7 +2993,13 @@ link answers for itself), `geteuid()` (`i64`) and `isExecutableSync(path)`
 (`boolean`). Do not write `readFileBytesSync`, `writeFileBytesSync`,
 `writeFileSyncMode` or `createFileExclusiveSync`: they are deprecated for
 `readBytesSync`, the byte and mode forms of `writeFileSync`, and
-`createFileSync`.
+`createFileSync`. `renameSyncResult(from, to)`, `unlinkSyncResult(path)`,
+`mkdirSyncResult(path)`, `mkdirSyncModeResult(path, mode)` (each
+`Result<void, i32>`), `readdirSyncResult(path)` (`Result<string[], i32>`) and
+`realpathSyncResult(path)` (`Result<string, i32>`) are those six calls with
+`Err` of the positive errno; they are deprecated bridges for the rolling
+freeze, so reach for them only where a `Result` is wanted before the twin
+answers one; `mkdirSyncResult` is `Ok` when the directory already exists.
 
 **The host.** `Date.now()` (an `f64` of whole milliseconds, the wall clock —
 **the only `Date` there is**: `new Date()`, `Date.parse` and the rest are
@@ -3928,7 +3934,7 @@ Run it. `nish file.ts --json` is one command and it is the only proof.
    [the builtins list](#the-builtins-in-full).
 4. Is every parameter, return type, field and module constant annotated?
 5. Does every numeric type match exactly — no `i32` meeting `i64`, no literal
-   in an object-literal property or a method argument expecting a width?
+   in an object-literal property expecting a width?
 6. Is every `Result` read, and is every `.value` behind an `isOk()`?
 7. Is every nullable narrowed with `!== null` before it is touched?
 8. Is every local read, and does every statement do something? An unread

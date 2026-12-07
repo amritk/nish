@@ -696,6 +696,8 @@ export class RuntimeTable {
     // `mkdir`, then `nish_is_dir` when it failed: it changes the file system,
     // so `write`, and the path is only read and never retained (`STR_NOCAP`).
     this.add(plain("nish_mkdir", `declare zeroext i1 @nish_mkdir(${STR_NOCAP})`, EFFECT_WRITE))
+    // `mkdirSyncResult`: `nish_mkdir`'s two calls with the errno kept.
+    this.add(plain("nish_mkdir_status", `declare noundef i32 @nish_mkdir_status(${STR_NOCAP})`, EFFECT_WRITE))
     // WP14 §7a. One `stat`, answering only "is there a directory here?", which
     // is the question `-o <dir>` asks. `EFFECT_WRITE` rather than read for the
     // reason `nish_parse_number` is not readonly: a failed `stat` stores
@@ -807,6 +809,15 @@ export class RuntimeTable {
         EFFECT_WRITE
       )
     )
+    // `readdirSyncResult`: the same listing through an out-pointer, the
+    // `opendir` errno answered beside it.
+    this.add(
+      plain(
+        "nish_readdir_list",
+        `declare noundef i32 @nish_readdir_list(${STR_NOCAP}, %struct.nish_array** noundef nonnull nocapture writeonly)`,
+        EFFECT_WRITE
+      )
+    )
     // The clock is not memory either, and that is the whole reason this is not
     // `readnone`: two reads with work between them are two different answers,
     // and a `readnone` pair would fold into one and measure zero. `willreturn`
@@ -836,6 +847,15 @@ export class RuntimeTable {
     // create the component being resolved.
     this.add(
       plain("nish_realpath", `declare noalias noundef align 8 i8* @nish_realpath(${STR_NOCAP})`, EFFECT_WRITE)
+    )
+    // `realpathSyncResult`: the same resolution through an out-pointer, the
+    // `realpath` errno answered beside it.
+    this.add(
+      plain(
+        "nish_realpath_into",
+        `declare noundef i32 @nish_realpath_into(${STR_NOCAP}, i8** noundef nonnull nocapture writeonly)`,
+        EFFECT_WRITE
+      )
     )
     // WP34 N2: `readFileBytesSync`. `nish_readdir`'s shape — a fresh array
     // header per call, so `noalias`, and null for a file that cannot be read,

@@ -1571,6 +1571,83 @@ declare function readdirSync(path: string): string[] | null;
  */
 declare function realpathSync(path: string): string | null;
 /**
+ * `renameSync`'s rename, answered as a `Result`: `Ok` when `from` now has
+ * the name `to`, else `Err` of the positive errno `renameSync` answers negated
+ * (`Err(2)` ENOENT for a missing `from`, `Err(18)` EXDEV across file systems,
+ * `Err(22)` EINVAL for a NUL in either path). The result must be handled. A
+ * `wasm32` build refuses it. Capability: fs.write.
+ *
+ * @param from the name moved.
+ * @param to the name it takes.
+ * @returns `Ok`, or `Err` of a positive errno.
+ * @deprecated bridge for the rolling freeze; use `renameSync` once it returns a Result.
+ */
+declare function renameSyncResult(from: string, to: string): Result<void, i32>;
+/**
+ * `unlinkSync`'s removal, answered as a `Result`: `Ok` when the name is
+ * gone, else `Err` of the positive errno (`Err(2)` ENOENT for a missing path,
+ * `Err(21)` EISDIR or `Err(1)` EPERM for a directory, `Err(22)` EINVAL for a
+ * NUL in `path`). The result must be handled. A `wasm32` build refuses it.
+ * Capability: fs.write.
+ *
+ * @param path the name to remove.
+ * @returns `Ok`, or `Err` of a positive errno.
+ * @deprecated bridge for the rolling freeze; use `unlinkSync` once it returns a Result.
+ */
+declare function unlinkSyncResult(path: string): Result<void, i32>;
+/**
+ * `mkdirSync`'s one directory, answered as a `Result`: `Ok` when a directory
+ * exists at `path` once the call returns, whether this call made it or it was
+ * already there, else `Err` of the errno of the `mkdir` that failed: `Err(17)`
+ * EEXIST for a plain file at `path`, `Err(2)` ENOENT for a missing parent,
+ * `Err(13)` EACCES, and `Err(2)` for a NUL in `path` as for a missing one.
+ * The result must be handled. Capability: fs.write.
+ *
+ * @param path the directory to make.
+ * @returns `Ok`, or `Err` of a positive errno.
+ * @deprecated bridge for the rolling freeze; use `mkdirSync` once it returns a Result.
+ */
+declare function mkdirSyncResult(path: string): Result<void, i32>;
+/**
+ * `mkdirSyncMode`'s directory, answered as a `Result`: `Ok` when this call
+ * made it, else `Err` of the positive errno (`Err(17)` EEXIST for any path
+ * already there, a directory included, `Err(2)` ENOENT for a missing parent,
+ * `Err(22)` EINVAL for a mode outside 0..0o777 or a NUL in `path`). The result
+ * must be handled. A `wasm32` build refuses it. Capability: fs.write.
+ *
+ * @param path the directory to make.
+ * @param mode its mode before the umask, 0..0o777.
+ * @returns `Ok`, or `Err` of a positive errno.
+ * @deprecated bridge for the rolling freeze; use `mkdirSyncMode` once it returns a Result.
+ */
+declare function mkdirSyncModeResult(path: string, mode: i32): Result<void, i32>;
+/**
+ * `readdirSync`'s listing, answered as a `Result`: `Ok` of the same entries
+ * sorted by bytes, without `.` or `..`, else `Err` of the errno of the
+ * `opendir` that failed (`Err(2)` ENOENT for a missing path, `Err(20)` ENOTDIR
+ * for a plain file, `Err(13)` EACCES, `Err(2)` for a NUL in `path`). An empty
+ * directory is `Ok` of an empty array. A WASI build answers `Err` of WASI's
+ * ENOSYS (52), as `readdirSync` answers `null` there. The result must be
+ * handled. Capability: fs.read.
+ *
+ * @param path the directory to list.
+ * @returns `Ok` of the entry names, or `Err` of a positive errno.
+ * @deprecated bridge for the rolling freeze; use `readdirSync` once it returns a Result.
+ */
+declare function readdirSyncResult(path: string): Result<string[], i32>;
+/**
+ * `realpathSync`'s resolved path, answered as a `Result`: `Ok` of the
+ * absolute path with every symbolic link, `.`, `..` and repeated separator
+ * resolved, else `Err` of the errno of the `realpath` that failed (`Err(2)`
+ * ENOENT for a path that does not exist or holds a NUL, `Err(20)` ENOTDIR,
+ * `Err(40)` ELOOP). The result must be handled. Capability: fs.read.
+ *
+ * @param path the path to resolve.
+ * @returns `Ok` of the resolved path, or `Err` of a positive errno.
+ * @deprecated bridge for the rolling freeze; use `realpathSync` once it returns a Result.
+ */
+declare function realpathSyncResult(path: string): Result<string, i32>;
+/**
  * Run `argv[0]`, searched on `PATH`, with `argv` as its argument vector, and
  * wait for it. The child inherits this process's environment, streams and
  * working directory. The argument is checked down to its element type: an
@@ -3350,6 +3427,83 @@ declare module "nish:fs" {
    *   which a path that does not exist is.
    */
   export function realpathSync(path: string): string | null;
+  /**
+   * `renameSync`'s rename, answered as a `Result`: `Ok` when `from` now has
+   * the name `to`, else `Err` of the positive errno `renameSync` answers negated
+   * (`Err(2)` ENOENT for a missing `from`, `Err(18)` EXDEV across file systems,
+   * `Err(22)` EINVAL for a NUL in either path). The result must be handled. A
+   * `wasm32` build refuses it. Capability: fs.write.
+   *
+   * @param from the name moved.
+   * @param to the name it takes.
+   * @returns `Ok`, or `Err` of a positive errno.
+   * @deprecated bridge for the rolling freeze; use `renameSync` once it returns a Result.
+   */
+  export function renameSyncResult(from: string, to: string): Result<void, i32>;
+  /**
+   * `unlinkSync`'s removal, answered as a `Result`: `Ok` when the name is
+   * gone, else `Err` of the positive errno (`Err(2)` ENOENT for a missing path,
+   * `Err(21)` EISDIR or `Err(1)` EPERM for a directory, `Err(22)` EINVAL for a
+   * NUL in `path`). The result must be handled. A `wasm32` build refuses it.
+   * Capability: fs.write.
+   *
+   * @param path the name to remove.
+   * @returns `Ok`, or `Err` of a positive errno.
+   * @deprecated bridge for the rolling freeze; use `unlinkSync` once it returns a Result.
+   */
+  export function unlinkSyncResult(path: string): Result<void, i32>;
+  /**
+   * `mkdirSync`'s one directory, answered as a `Result`: `Ok` when a directory
+   * exists at `path` once the call returns, whether this call made it or it was
+   * already there, else `Err` of the errno of the `mkdir` that failed: `Err(17)`
+   * EEXIST for a plain file at `path`, `Err(2)` ENOENT for a missing parent,
+   * `Err(13)` EACCES, and `Err(2)` for a NUL in `path` as for a missing one.
+   * The result must be handled. Capability: fs.write.
+   *
+   * @param path the directory to make.
+   * @returns `Ok`, or `Err` of a positive errno.
+   * @deprecated bridge for the rolling freeze; use `mkdirSync` once it returns a Result.
+   */
+  export function mkdirSyncResult(path: string): Result<void, i32>;
+  /**
+   * `mkdirSyncMode`'s directory, answered as a `Result`: `Ok` when this call
+   * made it, else `Err` of the positive errno (`Err(17)` EEXIST for any path
+   * already there, a directory included, `Err(2)` ENOENT for a missing parent,
+   * `Err(22)` EINVAL for a mode outside 0..0o777 or a NUL in `path`). The result
+   * must be handled. A `wasm32` build refuses it. Capability: fs.write.
+   *
+   * @param path the directory to make.
+   * @param mode its mode before the umask, 0..0o777.
+   * @returns `Ok`, or `Err` of a positive errno.
+   * @deprecated bridge for the rolling freeze; use `mkdirSyncMode` once it returns a Result.
+   */
+  export function mkdirSyncModeResult(path: string, mode: i32): Result<void, i32>;
+  /**
+   * `readdirSync`'s listing, answered as a `Result`: `Ok` of the same entries
+   * sorted by bytes, without `.` or `..`, else `Err` of the errno of the
+   * `opendir` that failed (`Err(2)` ENOENT for a missing path, `Err(20)` ENOTDIR
+   * for a plain file, `Err(13)` EACCES, `Err(2)` for a NUL in `path`). An empty
+   * directory is `Ok` of an empty array. A WASI build answers `Err` of WASI's
+   * ENOSYS (52), as `readdirSync` answers `null` there. The result must be
+   * handled. Capability: fs.read.
+   *
+   * @param path the directory to list.
+   * @returns `Ok` of the entry names, or `Err` of a positive errno.
+   * @deprecated bridge for the rolling freeze; use `readdirSync` once it returns a Result.
+   */
+  export function readdirSyncResult(path: string): Result<string[], i32>;
+  /**
+   * `realpathSync`'s resolved path, answered as a `Result`: `Ok` of the
+   * absolute path with every symbolic link, `.`, `..` and repeated separator
+   * resolved, else `Err` of the errno of the `realpath` that failed (`Err(2)`
+   * ENOENT for a path that does not exist or holds a NUL, `Err(20)` ENOTDIR,
+   * `Err(40)` ELOOP). The result must be handled. Capability: fs.read.
+   *
+   * @param path the path to resolve.
+   * @returns `Ok` of the resolved path, or `Err` of a positive errno.
+   * @deprecated bridge for the rolling freeze; use `realpathSync` once it returns a Result.
+   */
+  export function realpathSyncResult(path: string): Result<string, i32>;
   /**
    * The path's modification time, following symbolic links, as Node's
    * `mtimeMs`: milliseconds since the epoch with the sub-millisecond fraction

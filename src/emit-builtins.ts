@@ -17,7 +17,7 @@
 // either half is a wrong attribute on the caller, which is what the IR oracle
 // is there to catch.
 
-import { isBuiltinFunction } from "./builtins"
+import { isBuiltinFunction, isPathBridge } from "./builtins"
 import { Emitter } from "./emit"
 import {
   emitConsoleError,
@@ -1033,6 +1033,9 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
     )
     return emitStatusResult(emitter, emitter.typeOf(expr), "", errnoStatus(emitter, put), expr)
   }
+  if (isPathBridge(name)) {
+    return emitPathBridge(emitter, name, expr)
+  }
   if (name === "readBytesSync") {
     emitter.declareType(ARRAY_TYPE)
     const slot = emitter.fn.emitAlloca("read.out", `${ARRAY_STRUCT}*`, 8)
@@ -1370,6 +1373,60 @@ export const isSpawnCall = (program: CheckedProgram, call: Node): boolean => {
 }
 
 /**
+ * A path bridge (#2888): its twin's runtime call, the answer made a `Result`.
+ * `rename`, `unlink` and the mode `mkdir` answer a negative errno, which
+ * `errnoStatus` turns; the other three answer the positive errno, the listing
+ * and the path through a slot as `readBytesSync`'s bytes.
+ */
+const emitPathBridge = (emitter: Emitter, name: string, expr: Node): string => {
+  const type = emitter.typeOf(expr)
+  const runtime = emitter.useRuntime(pathBridgeRuntime(name))
+  if (name === "readdirSyncResult" || name === "realpathSyncResult") {
+    const ptr = name === "readdirSyncResult" ? `${ARRAY_STRUCT}*` : "i8*"
+    if (name === "readdirSyncResult") {
+      emitter.declareType(ARRAY_TYPE)
+    }
+    const slot = emitter.fn.emitAlloca("read.out", ptr, 8)
+    const status = emitter.fn.emitValue(`call i32 ${runtime}(${stringArgs(emitter, expr)}, ${ptr}* ${slot})`)
+    const value = emitter.fn.emitValue(`load ${ptr}, ${ptr}* ${slot}, align 8`)
+    return emitStatusResult(emitter, type, value, status, expr)
+  }
+  if (name === "mkdirSyncResult") {
+    const status = emitter.fn.emitValue(`call i32 ${runtime}(${stringArgs(emitter, expr)})`)
+    return emitStatusResult(emitter, type, "", status, expr)
+  }
+  if (name === "mkdirSyncModeResult") {
+    const args = expr.children[1].children
+    const path = emitter.emitExpression(args[0])
+    const mode = emitter.emitExpression(args[1])
+    const put = emitter.fn.emitValue(`call i32 ${runtime}(i8* ${path}, i32 ${mode})`)
+    return emitStatusResult(emitter, type, "", errnoStatus(emitter, put), expr)
+  }
+  const put = emitter.fn.emitValue(`call i32 ${runtime}(${stringArgs(emitter, expr)})`)
+  return emitStatusResult(emitter, type, "", errnoStatus(emitter, put), expr)
+}
+
+/** The runtime entry a path bridge calls. */
+const pathBridgeRuntime = (name: string): string => {
+  if (name === "renameSyncResult") {
+    return "nish_rename"
+  }
+  if (name === "unlinkSyncResult") {
+    return "nish_unlink"
+  }
+  if (name === "mkdirSyncResult") {
+    return "nish_mkdir_status"
+  }
+  if (name === "mkdirSyncModeResult") {
+    return "nish_mkdir_mode"
+  }
+  if (name === "readdirSyncResult") {
+    return "nish_readdir_list"
+  }
+  return "nish_realpath_into"
+}
+
+/**
  * The status `emitStatusResult` takes from a twin's answer: a negative errno
  * becomes the positive one, and a length or zero becomes 0.
  */
@@ -1495,6 +1552,30 @@ export const identifierBuiltinCalleesNamed = (
   }
   if (name === "readBytesSync") {
     out.push("nish_read_bytes")
+    return out
+  }
+  if (name === "renameSyncResult") {
+    out.push("nish_rename")
+    return out
+  }
+  if (name === "unlinkSyncResult") {
+    out.push("nish_unlink")
+    return out
+  }
+  if (name === "mkdirSyncResult") {
+    out.push("nish_mkdir_status")
+    return out
+  }
+  if (name === "mkdirSyncModeResult") {
+    out.push("nish_mkdir_mode")
+    return out
+  }
+  if (name === "readdirSyncResult") {
+    out.push("nish_readdir_list")
+    return out
+  }
+  if (name === "realpathSyncResult") {
+    out.push("nish_realpath_into")
     return out
   }
   if (name === "appendFileSync") {
