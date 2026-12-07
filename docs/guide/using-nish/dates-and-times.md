@@ -20,7 +20,8 @@ or replace fields. Its `Err` is the text the `RangeError` would carry, and a
 function that returns a `Result` passes it up with
 [`orReturn()`](../language/errors.md#passing-a-failure-up). So a program that
 uses those calls runs natively only. One that uses only the calls that cannot
-fail, such as `Temporal.Now.instant()`, `compare` and `toString`, prints the
+fail, such as `Temporal.Now.instant()`, `Temporal.PlainDate.compare` and
+`toString`, prints the
 same lines under Node, whose `Temporal` is the real one.
 
 ## Five types
@@ -367,7 +368,8 @@ nish app.ts --target wasm32 -o build/app.ir/ --embed-tzdata=named
 `Temporal.Now.instant()` is the wall clock, to the nanosecond the system
 reports. It needs the `clock` capability, as `Date.now()` does.
 `Temporal.Instant.fromEpochMilliseconds(Date.now())` gives the same instant to
-the millisecond.
+the millisecond, as a `Result` that refuses a fraction or a value outside
+Temporal's range.
 
 `nish/temporal` also has the rest of `Temporal.Now` as free functions:
 `nowZonedDateTimeISO`, `nowPlainDateTimeISO`, `nowPlainDateISO` and

@@ -362,8 +362,8 @@ zone. A module that writes `Temporal.PlainDate.from(s)`,
 `nish/temporal`, as `Math.atan2` is `std/math.ts`'s, so the value is the
 module's class and a call is its function. A call that can fail returns a
 `Result` where Node's `Temporal` throws, so only a source whose calls cannot
-fail, the clock, `compare`, `fromEpochMilliseconds` and the methods that
-return a plain value, runs unchanged under Node's own `Temporal`; the
+fail, the clock, the `compare` of every class but `Duration`, and the
+methods that return a plain value, runs unchanged under Node's own `Temporal`; the
 emit-ts differential holds that subset to the same lines. The reference for each member is its doc comment in
 [`runtime/nish.d.ts`](https://github.com/amritk/nish/blob/main/runtime/nish.d.ts); the rules are here.
 
@@ -372,8 +372,8 @@ emit-ts differential holds that subset to the same lines. The reference for each
 | `Temporal.PlainDate`, `.PlainTime`, `.PlainDateTime`, `.Duration`, `.Instant` | the class, as a type | none |
 | `Temporal.X.of(...)` | the value built from its fields, a `Result` | none |
 | `Temporal.X.from(s: string)` | the parse, a `Result` | none |
-| `Temporal.X.compare(a, b)` | `-1`, `0` or `1` as an `i32` | none |
-| `Temporal.Instant.fromEpochMilliseconds(ms: f64)` | the instant | none |
+| `Temporal.X.compare(a, b)` | `-1`, `0` or `1` as an `i32`; for `Duration`, a `Result`, whose error is the `RangeError` a year, month or week raises | none |
+| `Temporal.Instant.fromEpochMilliseconds(ms: f64)` | the instant, a `Result` that refuses a fraction or a value outside Temporal's range | none |
 | `Temporal.Now.instant()` | the wall clock now | `clock` |
 
 **A dotted type is a class.** `let d: Temporal.PlainDate` names the class

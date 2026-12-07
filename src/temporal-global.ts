@@ -126,7 +126,7 @@ export const temporalOutsideMessage = (dotted: string): string => {
     return `\`Temporal\` used as a value ${OUTSIDE}: name a member, as in \`Temporal.PlainDate.from("2024-02-29")\`; the subset is ${CLASSES}, their \`of\`, \`from\` and \`compare\`, \`Temporal.Instant.fromEpochMilliseconds\` and \`Temporal.Now.instant()\``
   }
   if (isTemporalTypeName(dotted)) {
-    return `\`new ${dotted}\` ${OUTSIDE}: its fields are checked, so write \`${dotted}.of(...)\`, which returns a \`Result\` whose error is the \`RangeError\` text, or \`${dotted}.from(${fromExample(dotted)})\``
+    return `\`${dotted}\` as a constructor ${OUTSIDE}: its fields are checked, so write \`${dotted}.of(...)\`, which returns a \`Result\` whose error is the \`RangeError\` text, or \`${dotted}.from(${fromExample(dotted)})\``
   }
   if (dotted.startsWith("Temporal.Now.")) {
     return `\`${dotted}\` ${OUTSIDE}: \`Temporal.Now.instant()\` is the one clock it reads, and \`Temporal.Now.instant().toString()\` spells it in UTC`
