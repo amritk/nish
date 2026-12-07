@@ -126,6 +126,7 @@ const isSpawnPipedArity = (name: string, call: Node): boolean => {
 const isAllocatingBuiltin = (name: string): boolean =>
   name === "readFileSync" ||
   name === "readFileBytesSync" ||
+  name === "readBytesSync" ||
   name === "getenv" ||
   name === "readdirSync" ||
   name === "realpathSync" ||
@@ -701,11 +702,11 @@ class EscapeAnalysis {
       if (isAllocatingBuiltin(builtin)) {
         this.sites.push(new Site(call, false))
       }
-      // `writeFileSync` and `appendFileSync` build the `Result` they answer
+      // `writeFileSync`, `appendFileSync` and `createFileSync` build the `Result` they answer
       // as `Err(e)` builds one, so only a stable outcome stacks it.
-      // `readFileSync`'s is an arena site above with the string it reads.
+      // `readFileSync`'s and `readBytesSync`'s are arena sites above with what they read.
       if (
-        (builtin === "writeFileSync" || builtin === "appendFileSync") &&
+        (builtin === "writeFileSync" || builtin === "appendFileSync" || builtin === "createFileSync") &&
         this.table.isResult(program.nodeTypes[call.id])
       ) {
         this.sites.push(new Site(call, true))

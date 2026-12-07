@@ -156,18 +156,30 @@ static int32_t nish_read_into(const nish_str *path, nish_str **out) {
   return 0;
 }
 
-/* `readFileBytesSync(path)` (WP34 N2): the same read, handed to the language as
-   a `u8[]`. The bytes are not copied a second time: `nish_read_into`
-   has already put them in the arena behind their 8-byte length, 8-aligned, so
-   the header points `data` there with `len == cap`, and the NUL written after
-   them is simply never indexed. Nothing on the way assumes UTF-8, so a zero
+/* `readBytesSync(path)`: the same read, handed to the language as a `u8[]`
+   through `*out` with 0, or a positive errno and a null `*out`, as
+   `nish_read_file` answers (WP34 N2 added it as `readFileBytesSync`). The
+   bytes are not copied a second time: `nish_read_into` has already put them
+   in the arena behind their 8-byte length, 8-aligned, so the header points
+   `data` there with `len == cap`, and the NUL written after them is simply
+   never indexed. Nothing on the way assumes UTF-8, so a zero
    byte and a byte of 0x80 or above come back as they are on disk. A `push`
    onto the result grows it into a fresh block, as it would any full array. */
-nish_array *nish_read_file_bytes(const nish_str *path) {
+int32_t nish_read_bytes(const nish_str *path, nish_array **out) {
   nish_str *s;
-  if (nish_read_into(path, &s)) return 0;
+  *out = 0;
+  int32_t e = nish_read_into(path, &s);
+  if (e) return e;
   nish_array *a = nish_alloc_struct(sizeof *a);
   *a = (nish_array){ s->len, s->len, s->data };
+  *out = a;
+  return 0;
+}
+
+/* `readFileBytesSync(path)`: `readBytesSync`'s bytes, or null for its errno. */
+nish_array *nish_read_file_bytes(const nish_str *path) {
+  nish_array *a;
+  nish_read_bytes(path, &a);
   return a;
 }
 

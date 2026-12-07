@@ -18,7 +18,7 @@ import { readonlyWriteMessage, typedArraySpelling } from "./arrays"
 import { CheckContext } from "./context"
 import { checkExpression, literalOperand } from "./expressions"
 import { internalErrorFor } from "./ice"
-import { checkIndexArgument, CLZ32_TOP } from "./members"
+import { bitCountTop, checkIndexArgument } from "./members"
 import {
   isFileStreamExport,
   isNetBufferLetter,
@@ -184,6 +184,7 @@ export const isBuiltinFunction = (name: string): boolean => {
     name === "f64ToBits" ||
     name === "f32ToBits" ||
     name === "bitsToF64" ||
+    name === "bitsToF32" ||
     name === "ctSelect" ||
     name === "ctEq" ||
     name === "mulHigh" ||
@@ -195,6 +196,8 @@ export const isBuiltinFunction = (name: string): boolean => {
     name === "readFileBytesSync" ||
     name === "writeFileSync" ||
     name === "appendFileSync" ||
+    name === "readBytesSync" ||
+    name === "createFileSync" ||
     name === "write" ||
     name === "writeError" ||
     name === "panic" ||
@@ -557,7 +560,8 @@ export const checkNamespaceProperty = (
 const SUPPORTED_BUILTINS: string =
   "console.log, console.error, String.fromCharCode, String.fromBytes, Math.sqrt, Math.floor, Math.ceil, " +
   "Math.trunc, Math.round, Math.sin, Math.cos, Math.tan, Math.exp, Math.log, Math.pow, Math.atan2, " +
-  "Math.hypot, Math.abs, Math.sign, Math.min, Math.max, Math.clz32, Math.imul, Math.random, process.exit, " +
+  "Math.hypot, Math.abs, Math.sign, Math.min, Math.max, Math.clz32, Math.ctz32, Math.popcount32, Math.clz64, " +
+  "Math.ctz64, Math.popcount64, Math.imul, Math.random, process.exit, " +
   "Arena.mark, Arena.used, Date.now, crypto.getRandomValues"
 
 /**
@@ -804,24 +808,32 @@ const checkMath = (
     }
     return a
   }
-  // The leading zero bits of a 32-bit integer. JavaScript reads any number
-  // through ToUint32 first; here the operand must already be one of the two
-  // 32-bit integer types, whose bits are the ones ToUint32 would give, so the
-  // answer is JavaScript's and there is no conversion to hide. The answer is an
-  // `integer<0, 32>` (WP31) because that is what it is: `31 - Math.clz32(b)`,
-  // the index of a bit, then needs no overflow check, and a ranged value reads
-  // as an `i32` everywhere else.
-  if (member === "clz32") {
-    const answer = ctx.table.rangedOf(0, CLZ32_TOP)
+  // The bit counts. `clz32` is the leading zero bits of a 32-bit integer.
+  // JavaScript reads any number through ToUint32 first; here the operand must
+  // already be one of the two 32-bit integer types, whose bits are the ones
+  // ToUint32 would give, so the answer is JavaScript's and there is no
+  // conversion to hide. `ctz32` and `popcount32` (trailing zeros, set bits) take
+  // the same operands; `clz64`, `ctz64` and `popcount64` take an `i64` or a
+  // `u64`, whose two's-complement bits they count. The answer is an
+  // `integer<0, 32>` or `integer<0, 64>` (WP31) because that is what it is:
+  // `31 - Math.clz32(b)`, the index of a bit, then needs no overflow check, and
+  // a ranged value reads as an `i32` everywhere else.
+  const top = bitCountTop(member)
+  if (top >= 0) {
+    const answer = ctx.table.rangedOf(0, top)
     if (!checkBuiltinArity(ctx, call, name, args, 1)) {
       return answer
     }
-    const got = checkExpression(ctx, args.children[0], scope, T_I32)
+    const wide = top === 64
+    const got = checkExpression(ctx, args.children[0], scope, wide ? T_I64 : T_I32)
     const base = got === T_ERROR ? T_ERROR : ctx.table.baseOf(got)
-    if (base !== T_ERROR && base !== T_I32 && base !== T_U32) {
+    const fits = wide ? base === T_I64 || base === T_U64 : base === T_I32 || base === T_U32
+    if (base !== T_ERROR && !fits) {
+      const want = wide ? "an i64 or a u64" : "an i32 or a u32"
+      const convert = wide ? "toI64 or toU64" : "toI32 or toU32"
       ctx.error(
         args.children[0],
-        `\`Math.clz32\` expects an i32 or a u32, got ${ctx.table.typeName(got)} (convert with toI32 or toU32)`
+        `\`${name}\` expects ${want}, got ${ctx.table.typeName(got)} (convert with ${convert})`
       )
     }
     return answer
@@ -1056,6 +1068,13 @@ export const checkBuiltinFunctionNamed = (
     bindRouted(ctx, call, name)
     return T_I32
   }
+  // Not routed: the pattern reaches the bitcast as given, NaN payloads included.
+  if (name === "bitsToF32") {
+    if (checkBuiltinArity(ctx, call, name, args, 1)) {
+      checkArgumentType(ctx, args.children[0], scope, name, T_I32)
+    }
+    return T_F32
+  }
   if (name === "ctSelect" || name === "ctEq") {
     return checkConstantTime(ctx, call, scope, name, args)
   }
@@ -1130,7 +1149,28 @@ export const checkBuiltinFunctionNamed = (
     }
     return ctx.table.nullableOf(ctx.table.arrayOf(T_U8))
   }
-  if (name === "writeFileSync" || name === "appendFileSync") {
+  // The `Result` form of `readFileBytesSync`: the bytes as they are on disk,
+  // or the errno the open or read failed with.
+  if (name === "readBytesSync") {
+    if (checkBuiltinArity(ctx, call, name, args, 1)) {
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
+    }
+    return ctx.table.resultOf(ctx.table.arrayOf(T_U8), T_I32, R_UNKNOWN)
+  }
+  if (name === "writeFileSync") {
+    return checkWriteFileSync(ctx, call, scope, args)
+  }
+  // The `Result` form of `createFileExclusiveSync`: `Err(17)` when the path
+  // exists, and the mode set before the first byte as `writeFileSync`'s.
+  if (name === "createFileSync") {
+    if (checkBuiltinArity(ctx, call, name, args, 3) && !refuseOnFreestandingWasm(ctx, call, name)) {
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
+      checkArgumentType(ctx, args.children[1], scope, name, T_STRING)
+      checkArgumentType(ctx, args.children[2], scope, name, T_I32)
+    }
+    return ctx.table.resultOf(T_VOID, T_I32, R_UNKNOWN)
+  }
+  if (name === "appendFileSync") {
     if (checkBuiltinArity(ctx, call, name, args, 2)) {
       checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
       checkArgumentType(ctx, args.children[1], scope, name, T_STRING)
@@ -1537,6 +1577,50 @@ const checkNet = (ctx: CheckContext, call: Node, scope: Scope, name: string): i3
     }
   }
   return netAnswersResult(name) ? ctx.table.resultOf(T_I32, T_I32, R_UNKNOWN) : T_I32
+}
+
+/**
+ * `writeFileSync`'s three forms, each answering `Result<void, i32>`:
+ * `(path, text)`, `(path, bytes)` with a `u8[]` written as it is, and
+ * `(path, text, mode)` with the mode set before the first byte. The bytes and
+ * mode forms are `writeFileBytesSync`'s and `writeFileSyncMode`'s, so a
+ * freestanding wasm32 build refuses them as it refuses those; an array
+ * literal is checked as the buffer it can only be.
+ */
+const checkWriteFileSync = (ctx: CheckContext, call: Node, scope: Scope, args: Node): i32 => {
+  const name = "writeFileSync"
+  const answer = ctx.table.resultOf(T_VOID, T_I32, R_UNKNOWN)
+  if (args.children.length === 3) {
+    if (!refuseOnFreestandingWasm(ctx, call, name)) {
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
+      checkArgumentType(ctx, args.children[1], scope, name, T_STRING)
+      checkArgumentType(ctx, args.children[2], scope, name, T_I32)
+    }
+    return answer
+  }
+  if (args.children.length !== 2) {
+    ctx.error(call, `\`${name}\` expects exactly 2 arguments, or 3 with a mode, got ${args.children.length}`)
+    return answer
+  }
+  const data = args.children[1]
+  if (data.kind === NodeKind.Array) {
+    if (!refuseOnFreestandingWasm(ctx, call, name)) {
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
+      checkBuffer(ctx, data, scope, name, T_U8, false)
+    }
+    return answer
+  }
+  checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
+  const got = checkExpression(ctx, data, scope, T_STRING)
+  if (got === T_ERROR || got === T_STRING) {
+    return answer
+  }
+  if (ctx.table.isArray(got) && ctx.table.refOf(got) === T_U8) {
+    refuseOnFreestandingWasm(ctx, call, name)
+    return answer
+  }
+  ctx.error(data, `\`${name}\` expects an argument of type string, got ${ctx.table.typeName(got)}`)
+  return answer
 }
 
 /**

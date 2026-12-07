@@ -2747,6 +2747,8 @@ const COMPRESS_PANIC_FREE = "make checksum, zlib and gzip panic-free"
 const TERM_TS_PANIC_FREE = "std/term.ts panic-free"
 /** The changelog words of WP87 S1: std/temporal.ts proves or drops its panic sites and gains Result forms. */
 const TEMPORAL_PANIC_FREE = "std/temporal.ts panic-free"
+/** The changelog words of WP87 S3, whose PR subject keeps them: every fallible std/temporal.ts call answers a Result. */
+const TEMPORAL_RESULTS = "temporal's fallible calls return a Result"
 /** The changelog words of WP86 S2: std/yaml.ts proves its indexes and arithmetic, and parseYaml builds under the no-panic default. */
 const YAML_PANIC_FREE = "make std/yaml.ts panic-free"
 /** The changelog words of WP86 S3, whose PR subject keeps them: YamlLineIndex column and byteColumn answer a Result. */
@@ -14296,8 +14298,14 @@ const STD_KEPT_SWEEP = "turn the std panics that are input or environment errors
 /** The release-note words of the change that removes `readFileSyncOrNull`. */
 const READFILE_OR_NULL_GONE = "remove readFileSyncOrNull"
 
+/** The release-note words of the change that adds `readBytesSync`, `createFileSync` and the byte and mode forms of `writeFileSync`. */
+const FILE_RESULT_FORMS = "add Result-shaped byte, mode and exclusive-create file builtins"
+
 /** The release-note words of the escape fix that change carries: a payload read out of a Result keeps the call's memory. */
 const PAYLOAD_KEEPS_ARENA = "a Result whose payload is read keeps its arena"
+
+/** #2902's bit-count stage's release-note words: the squash subject carries them verbatim. */
+const BIT_COUNTS = "add Math.ctz64, Math.clz64, Math.popcount64, Math.ctz32 and Math.popcount32"
 
 /** WP87 S4's release-note words: the squash subject carries them verbatim. */
 const SQLITE_CROSSINGS = "the ffi-nul and overflow sites at sqlite's adapter crossings"
@@ -27155,6 +27163,26 @@ const DECLARED = [
     "the program calls tryPlainDate, tryPlainDateFrom and PlainDate.tryAdd, which are new in this release (WP87 S1), so the seed's standard library has no such exports and refuses it",
     { "tests/link/std_temporal_result/main.ts": ["exit"] }
   ),
+  // WP87 S3: every fallible std/temporal.ts call answers a Result.
+  ...byFinding(TEMPORAL_RESULTS)(
+    "the program calls durationOf, which is new in this release (WP87 S3): a Duration's fields are checked by a factory that answers a Result, so the seed's standard library has no such export and refuses it",
+    {
+      "bench/std-temporal-arith.ts": ["exit"],
+      "bench/std-temporal-format.ts": ["exit"],
+      "tests/link/std_temporal_duration_min/main.ts": ["exit"],
+      "tests/link/std_temporal_duration_min_ns/main.ts": ["exit"],
+      "tests/link/std_temporal_hours_range/main.ts": ["exit"],
+      "tests/link/std_temporal_of_errs/main.ts": ["exit"],
+    }
+  ),
+  ...byFinding(TEMPORAL_RESULTS)(
+    "the program calls orReturn on the Result that PlainDate.from answers with this change (WP87 S3), where the seed's answers a PlainDate, so the reference refuses it",
+    { "tests/link/caps_temporal_plain/main.ts": ["exit"] }
+  ),
+  ...byFinding(TEMPORAL_RESULTS)(
+    "a program new with this change: it writes `new Temporal.PlainDate(...)`, which the global Temporal refuses with this change (WP87 S3) because its fields are checked, naming Temporal.PlainDate.of, so only the reference, whose Temporal binds the throwing constructor, compiles it",
+    { "tests/link/temporal_global_new_checked/main.ts": ["exit"] }
+  ),
   // WP86 S3: YamlLineIndex column and byteColumn answer a Result.
   ...byFinding(WP86_S3_ERROR_CHECKS)(
     "the program calls `unwrapOr` on YamlLineIndex's column or byteColumn, which answer a Result with this change where the seed's answer an i32, so the reference refuses it",
@@ -29204,6 +29232,18 @@ const DECLARED = [
     why: "a negative new in this change: it calls readFileSyncOrNull, which the seed still declares and compiles and the candidate refuses as an unknown function",
   },
   {
+    program: "tests/cases/file_result_forms.ts",
+    file: "exit",
+    changelog: FILE_RESULT_FORMS,
+    why: "a program new in this change: it calls readBytesSync, createFileSync or the byte and mode forms of writeFileSync, which the seed does not declare and refuses as an unknown function",
+  },
+  {
+    program: "docs/cookbook/builtin-file-results.ts",
+    file: "exit",
+    changelog: FILE_RESULT_FORMS,
+    why: "a program new in this change: it calls readBytesSync, createFileSync or the byte and mode forms of writeFileSync, which the seed does not declare and refuses as an unknown function",
+  },
+  {
     program: "tests/cases/mem_read_value_scope.ts",
     file: "mem_read_value_scope.ll",
     changelog: PAYLOAD_KEEPS_ARENA,
@@ -29220,6 +29260,22 @@ const DECLARED = [
     file: "index.ll",
     changelog: PAYLOAD_KEEPS_ARENA,
     why: "as panics_io_exit: the function that hands on a `readFileSync` payload drops its `nish_arena_mark` and release, so the bytes it returns outlive its scope",
+  },
+  ...[
+    "tests/cases/math_bitcount32.ts",
+    "tests/cases/math_bitcount64.ts",
+    "docs/cookbook/builtin-math-bitcount.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: BIT_COUNTS,
+    why: "a program new in this change: it calls Math.ctz32, Math.popcount32 or a 64-bit count, builtins new in this change, so the reference refuses it as an unknown builtin",
+  })),
+  {
+    program: "tests/cases/conv_f32_bits_inverse.ts",
+    file: "exit",
+    changelog: "Add bitsToF32, the inverse of f32ToBits",
+    why: "a case new in this change: it calls bitsToF32, which the seed does not have, so the reference refuses it as an unknown function",
   },
 ]
 

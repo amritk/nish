@@ -629,6 +629,14 @@ nish_array *nish_readdir(const nish_str *path);
  * and the bytes live in the arena, so copy what you keep before the next reset
  * or release. */
 nish_array *nish_read_file_bytes(const nish_str *path);
+/* `readBytesSync(path)`: 0, with the file's bytes in `*out` as a `u8[]` of
+ * `len == cap`, or a positive errno (`nish_read_file`'s, ENOENT for a path
+ * holding a NUL) with `*out` set to NULL, which the builtin makes its
+ * `Result`'s `Err` and never reads. `*out` is written on every path. The
+ * header and the bytes live in the arena, as `nish_read_file_bytes`'s do: the
+ * caller owns neither and copies what it keeps before the next reset or
+ * release. */
+int32_t nish_read_bytes(const nish_str *path, nish_array **out);
 /* `fileOpen(path)`, `fileReadAt(fd, buf, off, len, pos)`, `fileSize(fd)` and
  * `fileClose(fd)` (WP44): a regular file read a window at a time. `fileOpen`
  * answers a descriptor (`O_RDONLY | O_CLOEXEC | O_NONBLOCK`, so a FIFO with

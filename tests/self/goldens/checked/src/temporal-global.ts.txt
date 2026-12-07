@@ -21,11 +21,15 @@ function isTemporalClass(name: string): boolean -> @isTemporalClass
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   stackSites=0 stackLocals=0
-function isTemporalClassName(dotted: string): boolean -> @isTemporalClassName [exported]
+function isTemporalTypeName(dotted: string): boolean -> @isTemporalTypeName [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: isTemporalClass nish_arena_mark nish_arena_release nish_str_at nish_str_new
   stackSites=0 stackLocals=0
   callee +0:37 isTemporalClass -> @isTemporalClass
+function isTemporalClassName(dotted: string): boolean -> @isTemporalClassName [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  stackSites=0 stackLocals=0
 function temporalDotted(expr: Node): string -> @temporalDotted [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index nish_str_concat nish_str_eq temporalDotted
@@ -49,8 +53,11 @@ function scanTemporalNames(node: Node, names: string[], at: Node[]): void -> @sc
   callee +4:5 scanTemporalNames -> @scanTemporalNames
 function temporalOutsideMessage(dotted: string): string -> @temporalOutsideMessage [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_at nish_str_concat nish_str_eq
+  escaping: dotted
+  calls: fromExample isTemporalTypeName nish_str_at nish_str_concat nish_str_eq
   stackSites=0 stackLocals=0
+  callee +0:7 isTemporalTypeName -> @isTemporalTypeName
+  callee +1:201 fromExample -> @fromExample
 function temporalNewInstantMessage(): string -> @temporalNewInstantMessage [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat

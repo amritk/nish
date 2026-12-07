@@ -88,6 +88,7 @@ provide("writeBytes", shim.writeBytes);
 provide("panic", shim.panic);
 provide("readFileSync", shim.readFileSync);
 provide("readFileBytesSync", shim.readFileBytesSync);
+provide("readBytesSync", shim.readBytesSync);
 // WP44: a regular file read a window at a time; the errors are Linux's
 // negated errno on every platform, as `runtime-os.c` answers them.
 provide("fileOpen", shim.fileOpen);
@@ -101,6 +102,7 @@ provide("renameSync", shim.renameSync);
 provide("unlinkSync", shim.unlinkSync);
 provide("writeFileSyncMode", shim.writeFileSyncMode);
 provide("createFileExclusiveSync", shim.createFileExclusiveSync);
+provide("createFileSync", shim.createFileSync);
 provide("mkdirSyncMode", shim.mkdirSyncMode);
 provide("mkdirSync", shim.mkdirSync);
 provide("isDirectorySync", shim.isDirectorySync);
@@ -253,6 +255,7 @@ provide("toU64", (x) => shim.convert(x, "f64", "u64"));
 provide("f64ToBits", shim.f64ToBits);
 provide("bitsToF64", shim.bitsToF64);
 provide("f32ToBits", shim.f32ToBits);
+provide("bitsToF32", shim.bitsToF32);
 
 // Constant time (WP34 N6). Pure functions of their operands, so the answers
 // agree with a native run; the timing does not, and is not claimed here.

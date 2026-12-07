@@ -2758,12 +2758,15 @@ of `string | number | i64 | f64 | boolean` and are **statement position only**.
 **`Math`.** `sqrt` `floor` `ceil` `trunc` `sin` `cos` `exp` `log` (all `f64`
 argument, `f64` result), `pow(x, y)`, `round(x)`, `abs(x)` (any numeric type),
 `min(a, b)` / `max(a, b)` (exactly two, one type), `clz32(x)` (an `i32` or `u32` in,
-the leading zero bits out, 0 to 32), `random()`, and the
+the leading zero bits out, 0 to 32), `ctz32(x)` and `popcount32(x)` (the
+same in, the trailing zero or set bits out, 0 to 32), `clz64(x)`, `ctz64(x)`
+and `popcount64(x)` (an `i64` or `u64` in, 0 to 64 out), `random()`, and the
 constants `Math.PI` / `Math.E`. The f64-only ones reject an `i32`: write
 `Math.sqrt(toF64(n))`.
 
 **Conversions.** `toI32` `toI64` `toU8` `toU16` `toU32` `toU64` `toF32`
-`toF64`; `f64ToBits(x)` / `bitsToF64(b)` reinterpret rather than convert;
+`toF64`; `f64ToBits(x)` / `bitsToF64(b)` and `f32ToBits(x)` / `bitsToF32(b)`
+reinterpret rather than convert;
 `Number(x)`, `parseInt(s)` (base 10, `i32`, no `NaN` — no digits give `0`),
 `parseFloat(s)`.
 
@@ -2937,8 +2940,8 @@ a `\u` escape `nish/json` decodes) is one unit per byte, and counts its bytes.
 
 **Files and the system.** `readFileSync(path)` (`Result<string, i32>`: the
 contents, or `Err` of the positive errno, `2` missing, `21` a directory),
-`readFileBytesSync(path)`
-(`u8[] | null`, the bytes as they are on disk), and a file a window at a
+`readBytesSync(path)`
+(`Result<u8[], i32>`, the bytes as they are on disk), and a file a window at a
 time: `fileOpen(path)` (an `i32` descriptor for a regular file, or a negative
 Linux errno: `-2` missing, `-13` denied, `-21` a directory, `-22` not a
 regular file), `fileReadAt(fd, buf, off, len, pos)` (at most `len` bytes from
@@ -2949,14 +2952,14 @@ end, short reads allowed so loop; the window panics like `netRead`'s),
 `fs.read`, refused on freestanding `wasm32` (NL2718) but not under
 `--profile wasi`; `writeFileSync(path, data)` and
 `appendFileSync(path, data)` (`Result<void, i32>`: `Ok()`, or `Err` of the
-positive errno; drop neither, as no `Result` may be dropped), `writeFileBytesSync(path, bytes)` (a `u8[]` as
-it is; `i32`: the length, or a negative errno), `renameSync(from, to)` (`0` or
+positive errno; drop neither, as no `Result` may be dropped), `writeFileSync(path, bytes)` (a `u8[]` as
+it is; `Result<void, i32>`), `renameSync(from, to)` (`0` or
 a negative errno; atomic on one filesystem, `-18` across two, so write the
 temporary beside the target), `unlinkSync(path)` (`0` or a negative errno; a
-directory is refused), `writeFileSyncMode(path, data, mode)` (the file left
-at exactly `mode` (`0..0o777`), set before the first byte, written in place; a symbolic link refused; the
-length or a negative errno), `createFileExclusiveSync(path, data, mode)` (the
-same, but `-17` when the name exists: a lock file), `mkdirSyncMode(path, mode)`
+directory is refused), `writeFileSync(path, data, mode)` (the file left
+at exactly `mode`, `0..0o777`, set before the first byte and written in place;
+a symbolic link refused; `Result<void, i32>`), `createFileSync(path, data, mode)`
+(the same, but `Err(17)` when the name exists: a lock file), `mkdirSyncMode(path, mode)`
 (`0`, `-17` when it exists, the umask applies), `writeBytes(bytes, off, len)` (a `u8[]` range to stdout
 as it is, the length or a negative errno; the range panics like
 `netWrite`'s), `mkdirSync(path)` (one level, `boolean`),
@@ -2976,7 +2979,10 @@ nanoseconds since the Unix epoch; the wall clock, which can step), and, for chec
 trusting it, `lstatOwnerModeSync(path)` (an `i64`: the owner's uid in the high
 32 bits, `st_mode` in the low 32, `-1` when it does not resolve; a symbolic
 link answers for itself), `geteuid()` (`i64`) and `isExecutableSync(path)`
-(`boolean`).
+(`boolean`). Do not write `readFileBytesSync`, `writeFileBytesSync`,
+`writeFileSyncMode` or `createFileExclusiveSync`: they are deprecated for
+`readBytesSync`, the byte and mode forms of `writeFileSync`, and
+`createFileSync`.
 
 **The host.** `Date.now()` (an `f64` of whole milliseconds, the wall clock —
 **the only `Date` there is**: `new Date()`, `Date.parse` and the rest are

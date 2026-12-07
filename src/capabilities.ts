@@ -241,6 +241,7 @@ export const builtinCapability = (name: string): i32 => {
     name === "toF64" ||
     name === "f64ToBits" ||
     name === "bitsToF64" ||
+    name === "bitsToF32" ||
     name === "f32ToBits" ||
     name === "ctSelect" ||
     name === "ctEq" ||
@@ -279,6 +280,11 @@ export const builtinCapability = (name: string): i32 => {
     name === "Math.min" ||
     name === "Math.max" ||
     name === "Math.clz32" ||
+    name === "Math.ctz32" ||
+    name === "Math.popcount32" ||
+    name === "Math.clz64" ||
+    name === "Math.ctz64" ||
+    name === "Math.popcount64" ||
     name === "Math.imul" ||
     name === "Arena.mark" ||
     name === "Arena.used" ||
@@ -317,6 +323,7 @@ export const builtinCapability = (name: string): i32 => {
   if (
     name === "readFileSync" ||
     name === "readFileBytesSync" ||
+    name === "readBytesSync" ||
     name === "readdirSync" ||
     name === "realpathSync" ||
     name === "isDirectorySync" ||
@@ -342,6 +349,7 @@ export const builtinCapability = (name: string): i32 => {
     name === "unlinkSync" ||
     name === "writeFileSyncMode" ||
     name === "createFileExclusiveSync" ||
+    name === "createFileSync" ||
     name === "mkdirSyncMode"
   ) {
     return CAP_FS_WRITE

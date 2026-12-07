@@ -1564,16 +1564,33 @@ const checkStringArgument = (ctx: CheckContext, arg: Node, scope: Scope, name: s
 /** The largest answer of `s.charCodeAt(i)`: a byte. */
 const CHAR_CODE_TOP: i32 = 255
 
-/** The largest answer of `Math.clz32(x)`, which src/builtins.ts types as `integer<0, CLZ32_TOP>`. */
-export const CLZ32_TOP: i32 = 32
+/**
+ * The largest answer of a `Math` bit count, which src/builtins.ts types as
+ * `integer<0, top>`: 32 for `clz32`, `ctz32` and `popcount32`, which count the
+ * bits of an `i32` or a `u32`; 64 for `clz64`, `ctz64` and `popcount64`, which
+ * count those of an `i64` or a `u64`; -1 for any other member.
+ *
+ * @param member The member's name after `Math.`.
+ * @returns The answer's top, or -1.
+ */
+export const bitCountTop = (member: string): i32 => {
+  if (member === "clz32" || member === "ctz32" || member === "popcount32") {
+    return 32
+  }
+  if (member === "clz64" || member === "ctz64" || member === "popcount64") {
+    return 64
+  }
+  return -1
+}
 
 /**
  * The top of the range `[0, top]` a builtin call's answer is documented to
  * land in, or -1 for any other call. `s.charCodeAt(i)` answers the byte at `i`
  * (a `zext` of the `i8` it loads), `[0, 255]`, as "String methods" in
  * docs/LANGUAGE.md states and `String.fromCharCode`, its inverse on `c & 0xFF`,
- * relies on; `Math.clz32(x)` counts bits, `[0, 32]`, and is typed
- * `integer<0, 32>` for it in src/builtins.ts. `charCodeAt` is not typed
+ * relies on; `Math.clz32(x)` and the other bit counts count bits, `[0, 32]`
+ * or `[0, 64]` (`bitCountTop`), and are typed `integer<0, top>` for it in
+ * src/builtins.ts. `charCodeAt` is not typed
  * `rangedOf(0, 255)` the same way: a ranged type reads as `i32`, which would
  * change its documented `number` result under the default number mode, so its
  * range lives only here. An operand is recorded as the
@@ -1596,7 +1613,7 @@ export const builtinAnswerTop = (program: CheckedProgram, table: TypeTable, call
     return CHAR_CODE_TOP
   }
   const isMath = receiver.kind === NodeKind.Ident && receiver.text === "Math" && type < 0
-  return callee.text === "clz32" && isMath ? CLZ32_TOP : -1
+  return isMath ? bitCountTop(callee.text) : -1
 }
 
 const checkStringMethod = (ctx: CheckContext, call: Node, access: Node, args: Node, scope: Scope): i32 => {

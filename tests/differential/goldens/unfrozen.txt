@@ -240,6 +240,7 @@ cases/const_array_u8 added after R6: no rewriter to freeze it with
 cases/const_table_byte_class added after R6: no rewriter to freeze it with
 cases/const_table_f64_folded added after R6: no rewriter to freeze it with
 cases/const_table_u16_u32 added after R6: no rewriter to freeze it with
+cases/conv_f32_bits_inverse added after R6: no rewriter to freeze it with
 cases/ct_asm_p256 added after R6: no rewriter to freeze it with
 cases/ct_asm_x25519 added after R6: no rewriter to freeze it with
 cases/ct_eq_u32 added after R6: no rewriter to freeze it with
@@ -349,6 +350,7 @@ cases/file_open_errors added after R6: no rewriter to freeze it with
 cases/file_read_at added after R6: no rewriter to freeze it with
 cases/file_read_at_eof added after R6: no rewriter to freeze it with
 cases/file_read_at_pos added after R6: no rewriter to freeze it with
+cases/file_result_forms added after R6: no rewriter to freeze it with
 cases/file_size_large added after R6: no rewriter to freeze it with
 cases/fnarg_arrow added after R6: no rewriter to freeze it with
 cases/fnarg_capture added after R6: no rewriter to freeze it with
@@ -509,6 +511,8 @@ cases/map_type_param_shadow added after R6: no rewriter to freeze it with
 cases/map_value_result added after R6: no rewriter to freeze it with
 cases/map_value_result_by_value added after R6: no rewriter to freeze it with
 cases/math_atan2 added after R6: no rewriter to freeze it with
+cases/math_bitcount32 added after R6: no rewriter to freeze it with
+cases/math_bitcount64 added after R6: no rewriter to freeze it with
 cases/math_clz32 added after R6: no rewriter to freeze it with
 cases/math_hypot added after R6: no rewriter to freeze it with
 cases/math_imul added after R6: no rewriter to freeze it with

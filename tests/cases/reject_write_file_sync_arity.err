@@ -1,0 +1,1 @@
+`writeFileSync` expects exactly 2 arguments, or 3 with a mode, got 4

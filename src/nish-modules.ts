@@ -312,7 +312,7 @@ export const isBuiltinSpecifier = (specifier: string): boolean =>
 /** The names one module exports, in table order, for the diagnostic that lists them. */
 export const nishModuleExports = (specifier: string): string => {
   if (specifier === `${BUILTIN_SCHEME}fs`) {
-    return "readFileSync, readFileBytesSync, writeFileSync, appendFileSync, mkdirSync, isDirectorySync, readdirSync, realpathSync, statMtimeSync, renameSync, unlinkSync, writeFileBytesSync, writeFileSyncMode, createFileExclusiveSync, mkdirSyncMode, fileOpen, fileReadAt, fileSize, fileClose"
+    return "readFileSync, readFileBytesSync, writeFileSync, appendFileSync, mkdirSync, isDirectorySync, readdirSync, realpathSync, statMtimeSync, renameSync, unlinkSync, writeFileBytesSync, writeFileSyncMode, createFileExclusiveSync, readBytesSync, createFileSync, mkdirSyncMode, fileOpen, fileReadAt, fileSize, fileClose"
   }
   if (specifier === `${BUILTIN_SCHEME}process`) {
     return "exit, getenv, spawnSync, spawnSyncTo, spawn, spawnPiped, spawnPipedWithin, spawnWithFds, kill, waitPid, availableParallelism, totalMemory, setNice, setIdlePriority, setCpuAffinity, monotonicNanos, wallClockNanos, signalFd, readSignal, argv, platform, arch"
@@ -644,6 +644,8 @@ export const nishExport = (specifier: string, name: string): BuiltinExport | nul
       name === "writeFileBytesSync" ||
       name === "writeFileSyncMode" ||
       name === "createFileExclusiveSync" ||
+      name === "readBytesSync" ||
+      name === "createFileSync" ||
       name === "mkdirSyncMode" ||
       isFileStreamExport(name)
     ) {

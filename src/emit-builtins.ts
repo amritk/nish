@@ -84,6 +84,34 @@ const SAT_I32: string = "llvm.fptosi.sat.i32.f64"
 const callIntrinsic = (emitter: Emitter, name: string, ret: string, args: string): string =>
   emitter.fn.emitValue(`call ${ret} ${emitter.useRuntime(name)}(${args})`)
 
+/**
+ * The intrinsic a `Math` bit count calls, or "" for any other builtin.
+ *
+ * @param name The builtin's dotted name, `Math.clz32` and the like.
+ * @returns The `llvm.*` intrinsic's name, or "".
+ */
+const bitCountIntrinsic = (name: string): string => {
+  if (name === "Math.clz32") {
+    return "llvm.ctlz.i32"
+  }
+  if (name === "Math.ctz32") {
+    return "llvm.cttz.i32"
+  }
+  if (name === "Math.popcount32") {
+    return "llvm.ctpop.i32"
+  }
+  if (name === "Math.clz64") {
+    return "llvm.ctlz.i64"
+  }
+  if (name === "Math.ctz64") {
+    return "llvm.cttz.i64"
+  }
+  if (name === "Math.popcount64") {
+    return "llvm.ctpop.i64"
+  }
+  return ""
+}
+
 /** The first argument of a call, which is what most builtins take. */
 const firstArgument = (expr: Node): Node => expr.children[1].children[0]
 
@@ -714,9 +742,18 @@ export const emitBuiltinCall = (emitter: Emitter, expr: Node, name: string): str
   if (name === "Math.max") {
     return emitMathMinMax(emitter, expr, "max")
   }
-  if (name === "Math.clz32") {
+  // The bit counts, with `i1 false` on `ctlz` and `cttz` so that a zero
+  // answers the width (as JavaScript's `clz32` does) rather than poison. A
+  // 64-bit count is at most 64, so its `i64` answer truncates to the `i32` an
+  // `integer<0, 64>` reads as.
+  const count = bitCountIntrinsic(name)
+  if (count.length > 0) {
     const x = emitter.emitExpression(firstArgument(expr))
-    return callIntrinsic(emitter, "llvm.ctlz.i32", "i32", `i32 ${x}, i1 false`)
+    const wide = count.endsWith(".i64")
+    const type = wide ? "i64" : "i32"
+    const zero = count.startsWith("llvm.ctpop.") ? "" : ", i1 false"
+    const answer = callIntrinsic(emitter, count, type, `${type} ${x}${zero}`)
+    return wide ? emitter.fn.emitValue(`trunc i64 ${answer} to i32`) : answer
   }
   // The low 32 bits of the product, which a wrapping `mul` is: no overflow check.
   if (name === "Math.imul") {
@@ -833,8 +870,9 @@ export const builtinCalleesNamed = (
     out.push(minMaxIntrinsic(table, "max", firstType))
     return out
   }
-  if (name === "Math.clz32") {
-    out.push("llvm.ctlz.i32")
+  const count = bitCountIntrinsic(name)
+  if (count.length > 0) {
+    out.push(count)
     return out
   }
   if (name === "Math.random") {
@@ -898,6 +936,9 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
   }
   if (name === "bitsToF64") {
     return emitter.fn.emitValue(`bitcast i64 ${emitter.emitExpression(firstArgument(expr))} to double`)
+  }
+  if (name === "bitsToF32") {
+    return emitter.fn.emitValue(`bitcast i32 ${emitter.emitExpression(firstArgument(expr))} to float`)
   }
   if (name === "ctSelect") {
     return emitCtSelect(emitter, expr)
@@ -980,10 +1021,26 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
     return emitStatusResult(emitter, emitter.typeOf(expr), text, status, expr)
   }
   if (name === "writeFileSync") {
-    const status = emitter.fn.emitValue(
-      `call i32 ${emitter.useRuntime("nish_write_file")}(${stringArgs(emitter, expr)})`
+    return emitWriteFileSync(emitter, expr)
+  }
+  if (name === "createFileSync") {
+    const args = expr.children[1].children
+    const path = emitter.emitExpression(args[0])
+    const data = emitter.emitExpression(args[1])
+    const mode = emitter.emitExpression(args[2])
+    const put = emitter.fn.emitValue(
+      `call i32 ${emitter.useRuntime("nish_create_file_exclusive")}(i8* ${path}, i8* ${data}, i32 ${mode})`
     )
-    return emitStatusResult(emitter, emitter.typeOf(expr), "", status, expr)
+    return emitStatusResult(emitter, emitter.typeOf(expr), "", errnoStatus(emitter, put), expr)
+  }
+  if (name === "readBytesSync") {
+    emitter.declareType(ARRAY_TYPE)
+    const slot = emitter.fn.emitAlloca("read.out", `${ARRAY_STRUCT}*`, 8)
+    const status = emitter.fn.emitValue(
+      `call i32 ${emitter.useRuntime("nish_read_bytes")}(${stringArgs(emitter, expr)}, ${ARRAY_STRUCT}** ${slot})`
+    )
+    const bytes = emitter.fn.emitValue(`load ${ARRAY_STRUCT}*, ${ARRAY_STRUCT}** ${slot}, align 8`)
+    return emitStatusResult(emitter, emitter.typeOf(expr), bytes, status, expr)
   }
   if (name === "appendFileSync") {
     const status = emitter.fn.emitValue(
@@ -1312,6 +1369,58 @@ export const isSpawnCall = (program: CheckedProgram, call: Node): boolean => {
   )
 }
 
+/**
+ * The status `emitStatusResult` takes from a twin's answer: a negative errno
+ * becomes the positive one, and a length or zero becomes 0.
+ */
+const errnoStatus = (emitter: Emitter, answer: string): string => {
+  const failed = emitter.fn.emitValue(`icmp slt i32 ${answer}, 0`)
+  const errno = emitter.fn.emitValue(`sub i32 0, ${answer}`)
+  return emitter.fn.emitValue(`select i1 ${failed}, i32 ${errno}, i32 0`)
+}
+
+/**
+ * `writeFileSync`'s three forms, by arity and by what the second argument is:
+ * text through `nish_write_file`, which answers the status as it is; bytes
+ * through `writeFileBytesSync`'s entry and a mode through
+ * `writeFileSyncMode`'s, whose negative errno `errnoStatus` turns.
+ */
+const emitWriteFileSync = (emitter: Emitter, expr: Node): string => {
+  const args = expr.children[1].children
+  const type = emitter.typeOf(expr)
+  if (args.length === 3) {
+    const path = emitter.emitExpression(args[0])
+    const data = emitter.emitExpression(args[1])
+    const mode = emitter.emitExpression(args[2])
+    const put = emitter.fn.emitValue(
+      `call i32 ${emitter.useRuntime("nish_write_file_mode")}(i8* ${path}, i8* ${data}, i32 ${mode})`
+    )
+    return emitStatusResult(emitter, type, "", errnoStatus(emitter, put), expr)
+  }
+  if (emitter.typeOf(args[1]) !== T_STRING) {
+    emitter.declareType(ARRAY_TYPE)
+    const path = emitter.emitExpression(args[0])
+    const bytes = emitter.emitExpression(args[1])
+    const put = emitter.fn.emitValue(
+      `call i32 ${emitter.useRuntime("nish_write_file_bytes")}(i8* ${path}, ${ARRAY_STRUCT}* ${bytes})`
+    )
+    return emitStatusResult(emitter, type, "", errnoStatus(emitter, put), expr)
+  }
+  const status = emitter.fn.emitValue(
+    `call i32 ${emitter.useRuntime("nish_write_file")}(${stringArgs(emitter, expr)})`
+  )
+  return emitStatusResult(emitter, type, "", status, expr)
+}
+
+/** The runtime entry the `writeFileSync` form with these arguments calls. */
+const writeFileSyncRuntime = (program: CheckedProgram, args: Node): string => {
+  if (args.children.length === 3) {
+    return "nish_write_file_mode"
+  }
+  const second = args.children.length > 1 ? program.nodeTypes[args.children[1].id] : T_STRING
+  return second === T_STRING ? "nish_write_file" : "nish_write_file_bytes"
+}
+
 export const identifierBuiltinCallees = (program: CheckedProgram, table: TypeTable, call: Node): string[] =>
   identifierBuiltinCalleesNamed(program, table, call, call.children[0].text)
 
@@ -1377,7 +1486,15 @@ export const identifierBuiltinCalleesNamed = (
     return out
   }
   if (name === "writeFileSync") {
-    out.push("nish_write_file")
+    out.push(writeFileSyncRuntime(program, args))
+    return out
+  }
+  if (name === "createFileSync") {
+    out.push("nish_create_file_exclusive")
+    return out
+  }
+  if (name === "readBytesSync") {
+    out.push("nish_read_bytes")
     return out
   }
   if (name === "appendFileSync") {
@@ -1602,11 +1719,11 @@ export const identifierBuiltinCalleesNamed = (
     return out
   }
   // Declared here rather than left to fall through, so the table says it:
-  // `f64ToBits` / `f32ToBits` / `bitsToF64` are one bitcast, `ctSelect` / `ctEq` are
-  // bitwise instructions and an empty asm (WP34 N6), and the other `nish:unsafe`
+  // `f64ToBits` / `f32ToBits` / `bitsToF64` / `bitsToF32` are one bitcast, `ctSelect` /
+  // `ctEq` are bitwise instructions and an empty asm (WP34 N6), and the other `nish:unsafe`
   // functions are a load, a store or one instruction, with no panic behind
   // any of them. None calls anything.
-  if (name === "f64ToBits" || name === "f32ToBits" || name === "bitsToF64") {
+  if (name === "f64ToBits" || name === "f32ToBits" || name === "bitsToF64" || name === "bitsToF32") {
     return out
   }
   if (name === "ctSelect" || name === "ctEq") {

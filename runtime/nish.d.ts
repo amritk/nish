@@ -810,6 +810,18 @@ declare function bitsToF64(bits: i64): f64;
  * @returns the same 32 bits as an `i32`.
  */
 declare function f32ToBits(x: f32): i32;
+/**
+ * The inverse of `f32ToBits`: the `f32` those 32 bits are, never a converted
+ * value: `bitsToF32(0x3FC00000)` is `1.5`, and `bitsToF32(1)` is the smallest
+ * subnormal. Natively the result is the exact pattern, NaN payloads included;
+ * under Node a NaN pattern gives some NaN, since a JS number cannot carry an
+ * f32 NaN payload. An argument that is not an `i32` is refused, as
+ * `` `bitsToF32` expects an argument of type i32, got f64 ``. Capability: none.
+ *
+ * @param bits the 32 bits to read as a float.
+ * @returns the `f32` those bits are.
+ */
+declare function bitsToF32(bits: i32): f32;
 
 // ---- Constant time (WP34 N6) ------------------------------------------------
 
@@ -1241,12 +1253,30 @@ declare function readFileSync(path: string): Result<string, i32>;
  * I/O and so no `readFileBytesSync`. Under Node the answer is
  * `Array.from(fs.readFileSync(path))` or `null`. Capability: fs.read.
  *
- * @deprecated Use `readFileSync`, which answers a `Result`; a native string
- *   holds the file's bytes unchanged.
+ * @deprecated Use `readBytesSync`, which answers the same bytes as a `Result`
+ *   with the errno this drops.
  * @param path the file to read.
  * @returns its bytes, or `null`.
  */
 declare function readFileBytesSync(path: string): u8[] | null;
+/**
+ * The file's bytes as they are on disk: nothing assumes UTF-8, so a zero byte,
+ * a byte of 0x80 or above and an invalid sequence all come back unchanged, and
+ * `length` is the file's size. A path it cannot read answers the errno
+ * `readFileSync` answers: `Err(2)` (ENOENT) for a missing path, `Err(13)`
+ * (EACCES), `Err(21)` (EISDIR) for a directory, `Err(27)` (EFBIG) past 2^31 - 1
+ * bytes. The array is an ordinary `u8[]` with `length === capacity`, which the
+ * program owns and may return or keep. Never an exit and never a panic; a
+ * result the program drops is refused. A `wasm32` build has no file I/O and so
+ * no `readBytesSync`; a WASI build answers WASI's numbering of the errno
+ * (`Err(44)` for a missing path), as `readFileSync` does there. Under Node and
+ * `--emit-ts` the answer is a Nish `Result` of `Array.from(fs.readFileSync(path))`.
+ * Capability: fs.read.
+ *
+ * @param path the file to read.
+ * @returns `Ok` of its bytes, or `Err` of a positive errno.
+ */
+declare function readBytesSync(path: string): Result<u8[], i32>;
 /**
  * Open a regular file to read a window at a time (WP44): read-only,
  * close-on-exec and non-blocking, so a FIFO or a device never waits. A
@@ -1314,6 +1344,46 @@ declare function fileClose(fd: i32): i32;
  */
 declare function writeFileSync(path: string, data: string): Result<void, i32>;
 /**
+ * The file's contents replaced by `bytes`, created at 0644 when missing, every
+ * byte written as it is, 0x00 and 0x80 to 0xff included: `readBytesSync`'s
+ * other half. A symbolic link as the last component is refused with `Err(40)`
+ * (ELOOP), and a path that cannot be written answers its errno as the string
+ * form does: `Err(2)` (ENOENT) for a missing directory, `Err(13)` (EACCES),
+ * `Err(21)` (EISDIR), `Err(22)` (EINVAL) for a NUL in `path`. Never an exit and
+ * never a panic; a result the program drops is refused. A `wasm32` build
+ * refuses it. Capability: fs.write.
+ *
+ * @param path the file to write.
+ * @param bytes its new contents.
+ * @returns `Ok()`, or `Err` of a positive errno.
+ */
+declare function writeFileSync(path: string, bytes: readonly u8[]): Result<void, i32>;
+/**
+ * The file's contents replaced by `data`, the file exactly `mode` (`0o600` for
+ * a secret) before a byte of `data` is in it, whatever the umask or a file
+ * already there had: the open passes `mode` and an `fchmod(2)` sets it before
+ * the first write, so a file that was 0644 is narrowed before it holds the new
+ * contents. A descriptor opened before, while the file was wider, is not
+ * revoked. A symbolic link at the path is refused with `Err(40)` (ELOOP), its
+ * target untouched. The file is truncated and written in place, so a crash or a
+ * failed write leaves it empty or partial, and a file this process may write
+ * but does not own is emptied before the mode change answers `Err(1)` (EPERM);
+ * for a file that must be the old one or the new one, write a temporary name
+ * beside the target and move it over with `renameSync`. Never an exit and never
+ * a panic; a result the program drops is refused. A `wasm32` build refuses it,
+ * and a WASI build answers `Err` of ENOSYS, as WASI has no file modes to set.
+ * Capability: fs.write.
+ *
+ * @param path the file to write.
+ * @param data its new contents.
+ * @param mode the file's mode, 0..0o777.
+ * @returns `Ok()`, or `Err` of a positive errno: `22` (EINVAL) for a mode
+ *   outside 0..0o777, the setuid, setgid and sticky bits included (they are
+ *   refused, not applied), or a NUL in `path`; `2` (ENOENT) for a missing
+ *   directory; `13` (EACCES); `40` (ELOOP) for the refused link.
+ */
+declare function writeFileSync(path: string, data: string, mode: i32): Result<void, i32>;
+/**
  * `data` added at the end of the file, created at 0644 when missing. A
  * symbolic link as the last component is refused, and a failure answers its
  * errno, as for `writeFileSync`. Capability: fs.write.
@@ -1330,8 +1400,7 @@ declare function appendFileSync(path: string, data: string): Result<void, i32>;
  * Never an exit and never a panic. A `wasm32` build refuses it.
  * Capability: fs.write.
  *
- * @deprecated Use `writeFileSync`, which answers a `Result`; a native string
- *   sends its bytes unchanged.
+ * @deprecated Use `writeFileSync(path, bytes)`, which answers a `Result`.
  * @param path the file to write.
  * @param bytes its new contents.
  * @returns the byte count (`bytes.length`), or a negative errno: `-2` ENOENT
@@ -1384,8 +1453,7 @@ declare function unlinkSync(path: string): i32;
  * and never a panic. A `wasm32` build refuses it, and a WASI build answers
  * `-ENOSYS`, as WASI has no file modes to set. Capability: fs.write.
  *
- * @deprecated Use `writeFileSync`, which answers a `Result`. It writes at
- *   0644, so set a narrower mode first some other way.
+ * @deprecated Use `writeFileSync(path, data, mode)`, which answers a `Result`.
  * @param path the file to write.
  * @param data its new contents.
  * @param mode the file's mode, 0..0o777.
@@ -1405,6 +1473,7 @@ declare function writeFileSyncMode(path: string, data: string, mode: i32): i32;
  * behind. Never an exit and never a panic. A `wasm32` build refuses it, and a
  * WASI build answers `-ENOSYS`. Capability: fs.write.
  *
+ * @deprecated Use `createFileSync`, which answers a `Result`.
  * @param path the file to create.
  * @param data its contents.
  * @param mode the file's mode, 0..0o777.
@@ -1412,6 +1481,25 @@ declare function writeFileSyncMode(path: string, data: string, mode: i32): i32;
  *   when something is already at `path`.
  */
 declare function createFileExclusiveSync(path: string, data: string, mode: i32): i32;
+/**
+ * `data` in a new file of exactly `mode` (set as the mode form of
+ * `writeFileSync` sets it), created only if nothing is at `path` (`O_CREAT |
+ * O_EXCL`): `Err(17)` (EEXIST) when any name is, a dangling symbolic link
+ * included, which is never followed, and the file there keeps its bytes. Of
+ * several processes racing for one path exactly one gets `Ok`, so it takes a
+ * lock: create it, and `unlinkSync` it to release. A write that fails after the
+ * create removes the file, so a failed create never leaves a half-written lock
+ * behind. Never an exit and never a panic; a result the program drops is
+ * refused. A `wasm32` build refuses it, and a WASI build answers `Err` of
+ * ENOSYS. Capability: fs.write.
+ *
+ * @param path the file to create.
+ * @param data its contents.
+ * @param mode the file's mode, 0..0o777.
+ * @returns `Ok()`, or `Err` of a positive errno: `17` (EEXIST) when something
+ *   is already at `path`, else as for the mode form of `writeFileSync`.
+ */
+declare function createFileSync(path: string, data: string, mode: i32): Result<void, i32>;
 /**
  * `mkdir(2)` of one level, made with `mode` less the umask (`0o700` is exact
  * under any umask that leaves the owner's bits, as every usual one does; a
@@ -2963,12 +3051,12 @@ declare var crypto: {
  * **Bytes and strings.** A native string is never validated as UTF-8, so
  * `writeFileSync` and `appendFileSync` send its bytes as they are; under the
  * prelude and under `--emit-ts` a string is UTF-16 and a byte above 127 does
- * not survive. `readFileBytesSync` and `writeFileBytesSync` move a `u8[]`
- * unchanged on every host and are the route for bytes that are not text.
+ * not survive. `readBytesSync` and the byte form of `writeFileSync` move a
+ * `u8[]` unchanged on every host and are the route for bytes that are not text.
  *
  * **Atomic replacement.** Write a temporary beside the target, then
  * `renameSync` it over: a reader sees the old file or the new one and never
- * neither. `writeFileSyncMode` writes in place, so a secret that replaces
+ * neither. The mode form of `writeFileSync` writes in place, so a secret that replaces
  * another goes through the same temporary and rename.
  *
  * The rules: https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#file-io
@@ -2991,13 +3079,25 @@ declare module "nish:fs" {
    * file's size and equals its capacity. Under Node the answer is
    * `Array.from(fs.readFileSync(path))` or `null`.
    *
-   * @deprecated Use `readFileSync`, which answers a `Result`; a native string
-   *   holds the file's bytes unchanged.
+   * @deprecated Use `readBytesSync`, which answers the same bytes as a
+   *   `Result` with the errno this drops.
    * @param path The file to read.
    * @returns The bytes, or `null` for exactly the paths `readFileSync`
    *   answers an `Err` for.
    */
   export function readFileBytesSync(path: string): u8[] | null;
+  /**
+   * The file's bytes, as they are on disk: nothing assumes UTF-8, so a zero
+   * byte, a byte of `0x80` or above and an invalid sequence all come back
+   * unchanged. The array is an ordinary `u8[]` whose `length` is the file's
+   * size, which the program owns and may return or keep. A path it cannot
+   * read answers the errno `readFileSync` answers (`Err(2)` for a missing
+   * path). Never an exit; a dropped result is refused.
+   *
+   * @param path The file to read.
+   * @returns `Ok` of the bytes, or `Err` of a positive errno.
+   */
+  export function readBytesSync(path: string): Result<u8[], i32>;
   /**
    * Open a regular file to read a window at a time: read-only, close-on-exec
    * and non-blocking. A directory is `-21`, any other kind that is not a
@@ -3052,6 +3152,34 @@ declare module "nish:fs" {
    */
   export function writeFileSync(path: string, data: string): Result<void, i32>;
   /**
+   * Create or truncate the file at mode `0644` and write the array's bytes as
+   * they are: `readBytesSync`'s other half. A symbolic link as the last
+   * component is refused with `Err(40)`, and any other failure answers its
+   * errno (`Err(2)` for a missing directory). A dropped result is refused.
+   *
+   * @param path The file to write.
+   * @param bytes The bytes to write.
+   * @returns `Ok()`, or `Err` of a positive errno.
+   */
+  export function writeFileSync(path: string, bytes: readonly u8[]): Result<void, i32>;
+  /**
+   * Write `data` to a file that is exactly `mode` before its first byte is
+   * written, whatever the umask or a file already there had: the open passes
+   * `mode` and an `fchmod(2)` sets it. Written in place, as
+   * `writeFileSyncMode` is; a symbolic link as the last component is refused
+   * with `Err(40)`. A WASI build answers `Err` of ENOSYS. A dropped result is
+   * refused.
+   *
+   * @param path The file to write.
+   * @param data The bytes of the string, sent as they are.
+   * @param mode The file's mode, `0..0o777`; the setuid, setgid and sticky
+   *   bits are refused with `Err(22)`, not applied.
+   * @returns `Ok()`, or `Err` of a positive errno: `22` EINVAL, `2` ENOENT,
+   *   `13` EACCES, `40` ELOOP, `1` EPERM, as `writeFileSyncMode` answers them
+   *   negated.
+   */
+  export function writeFileSync(path: string, data: string, mode: i32): Result<void, i32>;
+  /**
    * Create the file or append to it, and write `data`. A symbolic link as the
    * last component of `path` is refused, and a failure answers its errno, as
    * for `writeFileSync`.
@@ -3066,8 +3194,7 @@ declare module "nish:fs" {
    * they are: `readFileBytesSync`'s other half. A symbolic link as the last
    * component is refused, as for `writeFileSync`. It never panics.
    *
-   * @deprecated Use `writeFileSync`, which answers a `Result`; a native string
-   *   sends its bytes unchanged.
+   * @deprecated Use `writeFileSync(path, bytes)`, which answers a `Result`.
    * @param path The file to write.
    * @param bytes The bytes to write.
    * @returns `bytes.length`, or a negative errno: `-2` ENOENT for a missing
@@ -3116,8 +3243,8 @@ declare module "nish:fs" {
    * `renameSync` it over. A symbolic link as the last component is refused
    * with `-40` ELOOP, its target untouched. Never a panic.
    *
-   * @deprecated Use `writeFileSync`, which answers a `Result`. It writes at
-   *   0644, so set a narrower mode first some other way.
+   * @deprecated Use `writeFileSync(path, data, mode)`, which answers a
+   *   `Result`.
    * @param path The file to write.
    * @param data The bytes of the string, sent as they are.
    * @param mode The file's mode, `0..0o777`; the setuid, setgid and sticky
@@ -3136,6 +3263,7 @@ declare module "nish:fs" {
    * file before it answers, so a failed create never leaves a half-written lock
    * behind. Never a panic.
    *
+   * @deprecated Use `createFileSync`, which answers a `Result`.
    * @param path The file to create.
    * @param data The bytes of the string, sent as they are.
    * @param mode The file's mode, `0..0o777`, as for `writeFileSyncMode`.
@@ -3144,6 +3272,23 @@ declare module "nish:fs" {
    *   another negative errno as for `writeFileSyncMode`.
    */
   export function createFileExclusiveSync(path: string, data: string, mode: i32): i32;
+  /**
+   * `O_CREAT|O_EXCL`: create `path` at exactly `mode` and write `data`, or
+   * answer `Err(17)` when any name is already there (a dangling symbolic link
+   * included, which is never followed), the file there keeping its bytes.
+   * Exactly one of any number of processes racing for one path gets `Ok`, so
+   * it takes a lock file; `unlinkSync` releases it. A winner whose write then
+   * fails removes the file before it answers. A WASI build answers `Err` of
+   * ENOSYS. A dropped result is refused.
+   *
+   * @param path The file to create.
+   * @param data The bytes of the string, sent as they are.
+   * @param mode The file's mode, `0..0o777`, as for the mode form of
+   *   `writeFileSync`.
+   * @returns `Ok()`, or `Err` of a positive errno: `17` EEXIST, or another as
+   *   for the mode form of `writeFileSync`.
+   */
+  export function createFileSync(path: string, data: string, mode: i32): Result<void, i32>;
   /**
    * `mkdir(2)` of one level at `mode`. The kernel applies the process umask to
    * `mode`: a `0o700` directory stays `0o700` under any umask that leaves the
@@ -6336,6 +6481,62 @@ interface Math {
    */
   clz32(x: number): number;
   /**
+   * The trailing zero bits of `x`'s 32 bits (an `i32` and a `u32` are the
+   * same bits), so `0` answers `32`. JavaScript has no `ctz32`. The answer is
+   * ranged, so `31 - Math.ctz32(w)` needs no overflow check. Any other operand
+   * type is refused rather than converted: "`Math.ctz32` expects an i32 or a
+   * u32, got f64 (convert with toI32 or toU32)". Capability: none.
+   *
+   * @param x an `i32` or a `u32`.
+   * @returns an `integer<0, 32>`.
+   */
+  ctz32(x: number): number;
+  /**
+   * The set bits of `x`'s 32 bits (an `i32` and a `u32` are the same bits),
+   * so `-1` answers `32`. JavaScript has no `popcount32`. Any other operand
+   * type is refused rather than converted: "`Math.popcount32` expects an i32
+   * or a u32, got f64 (convert with toI32 or toU32)". Capability: none.
+   *
+   * @param x an `i32` or a `u32`.
+   * @returns an `integer<0, 32>`.
+   */
+  popcount32(x: number): number;
+  /**
+   * The leading zero bits of `x`'s 64 bits (an `i64` counts its
+   * two's-complement bits, so a negative answers `0`), and `0` answers `64`.
+   * JavaScript has no `clz64`. The answer is ranged, so `63 - Math.clz64(w)`,
+   * the index of a word's highest set bit, needs no overflow check. Any other
+   * operand type, an `i32` included, is refused rather than converted:
+   * "`Math.clz64` expects an i64 or a u64, got i32 (convert with toI64 or
+   * toU64)". Capability: none.
+   *
+   * @param x an `i64` or a `u64`.
+   * @returns an `integer<0, 64>`.
+   */
+  clz64(x: number): number;
+  /**
+   * The trailing zero bits of `x`'s 64 bits, so `0` answers `64`: the index of
+   * a bitset's lowest set bit. JavaScript has no `ctz64`. Any other operand
+   * type, an `i32` included, is refused rather than converted: "`Math.ctz64`
+   * expects an i64 or a u64, got i32 (convert with toI64 or toU64)".
+   * Capability: none.
+   *
+   * @param x an `i64` or a `u64`.
+   * @returns an `integer<0, 64>`.
+   */
+  ctz64(x: number): number;
+  /**
+   * The set bits of `x`'s 64 bits (an `i64` counts its two's-complement bits,
+   * so `-1` answers `64`). JavaScript has no `popcount64`. Any other operand
+   * type, an `i32` included, is refused rather than converted:
+   * "`Math.popcount64` expects an i64 or a u64, got i32 (convert with toI64
+   * or toU64)". Capability: none.
+   *
+   * @param x an `i64` or a `u64`.
+   * @returns an `integer<0, 64>`.
+   */
+  popcount64(x: number): number;
+  /**
    * `-1`, `0` or `1` in `x`'s own type (a ranged `x` answers its base type);
    * a float's `-0` and `NaN` come back as JavaScript gives them, and an
    * unsigned `x` answers `0` or `1`. A non-number is refused: "`Math.sign`
@@ -7041,16 +7242,19 @@ interface Set<T> {
 /**
  * The global `Temporal`: the subset of TC39's Temporal that this version binds
  * to `nish/temporal` (docs/LANGUAGE.md -> `Temporal`). `Temporal.PlainDate.from(s)`,
- * `new Temporal.PlainTime(13, 5)`, `Temporal.Now.instant()` and a type written
- * `Temporal.PlainDate` are that module's functions and classes, so a program
- * that names them prints the same lines natively and under Node's own
- * `Temporal`. The subset is the ISO 8601 calendar with no time zones: `until`,
+ * `Temporal.PlainTime.of(13, 5, 0, 0, 0, 0)`, `Temporal.Now.instant()` and a type
+ * written `Temporal.PlainDate` are that module's functions and classes. A call
+ * that can fail returns a `Result` where Node's `Temporal` throws, so only a
+ * program whose calls cannot fail prints the same lines natively and under
+ * Node's own `Temporal`. The subset is the ISO 8601 calendar with no time zones: `until`,
  * `since`, `round`, `total` and `with` take Temporal's options objects, and a
  * property bag or a string where a `Temporal.Duration` or another value is
  * taken is refused at compile time with a message naming the spelling the
  * subset has. A value out
- * of range, or a string `from` cannot parse, panics with a message starting
- * `RangeError:`, as Temporal throws one.
+ * of range, or a string `from` cannot parse, is an `Err` whose text starts
+ * `RangeError:` or `TypeError:`, the message Temporal's exception carries.
+ * No class has a public constructor: `new Temporal.X(...)` is refused, naming
+ * `Temporal.X.of(...)`, which checks the fields and returns a `Result`.
  *
  * `lib.esnext.temporal` declares the whole of `Temporal`; this file is checked
  * against `lib.es2022`, which has none, so this is the declaration `tsc` reads.
@@ -7100,7 +7304,7 @@ declare namespace Temporal {
 
   /** How `with` treats a field out of range. */
   interface AssignOptions {
-    /** `"constrain"` (the default) clamps the field; `"reject"` panics. */
+    /** `"constrain"` (the default) clamps the field; `"reject"` answers an `Err`. */
     overflow?: string;
   }
 
@@ -7135,20 +7339,22 @@ declare namespace Temporal {
 
   /** A calendar date in the ISO 8601 calendar, with no time and no time zone. */
   class PlainDate {
+    /** Refused: `new Temporal.PlainDate` is written `Temporal.PlainDate.of`, which checks the fields. */
+    private constructor();
     /**
-     * The date with these ISO fields; one out of range panics. Capability: none.
+     * The date with these ISO fields. Capability: none.
      * @param isoYear The year; the date must fall in Temporal's range, -271821-04-19 to +275760-09-13.
      * @param isoMonth The month, 1 to 12.
      * @param isoDay The day of the month, 1 to its last day.
+     * @returns The date, or an `Err` with the `RangeError` text when a field is out of range.
      */
-    constructor(isoYear: i32, isoMonth: i32, isoDay: i32);
+    static of(isoYear: i32, isoMonth: i32, isoDay: i32): Result<PlainDate, string>;
     /**
-     * Parse an ISO 8601 date, `"2024-02-29"`; a string it cannot read panics.
-     * Capability: none.
+     * Parse an ISO 8601 date, `"2024-02-29"`. Capability: none.
      * @param text The date, which may carry a time, an offset and annotations it ignores.
-     * @returns The date it names.
+     * @returns The date it names, or an `Err` with the `RangeError` text for a string it cannot read.
      */
-    static from(text: string): PlainDate;
+    static from(text: string): Result<PlainDate, string>;
     /**
      * Order two dates. Capability: none.
      * @param a The first date.
@@ -7203,62 +7409,65 @@ declare namespace Temporal {
     /**
      * The date a duration later, constraining a day past a month's end. Capability: none.
      * @param duration The duration to add.
-     * @returns The later date.
+     * @returns The later date, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    add(duration: Duration): PlainDate;
+    add(duration: Duration): Result<PlainDate, string>;
     /**
      * The date a duration earlier. Capability: none.
      * @param duration The duration to subtract.
-     * @returns The earlier date.
+     * @returns The earlier date, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    subtract(duration: Duration): PlainDate;
+    subtract(duration: Duration): Result<PlainDate, string>;
     /**
      * The days from this date to `other`. Capability: none.
      * @param other The later date.
      * @param options The units and rounding to answer in; left out, Temporal's defaults.
-     * @returns The difference, in days unless `options` names other units.
+     * @returns The difference, in days unless `options` names other units, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    until(other: PlainDate, options?: DifferenceOptions): Duration;
+    until(other: PlainDate, options?: DifferenceOptions): Result<Duration, string>;
     /**
      * The days from `other` to this date. Capability: none.
      * @param other The earlier date.
      * @param options The units and rounding to answer in; left out, Temporal's defaults.
-     * @returns The difference, in days unless `options` names other units.
+     * @returns The difference, in days unless `options` names other units, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    since(other: PlainDate, options?: DifferenceOptions): Duration;
+    since(other: PlainDate, options?: DifferenceOptions): Result<Duration, string>;
     /**
      * This date with some fields replaced. Capability: none.
      * @param fields The fields to replace.
-     * @param options `{ overflow: "reject" }` panics on a field out of range instead of constraining it.
-     * @returns The new date.
+     * @param options `{ overflow: "reject" }` answers an `Err` for a field out of range instead of constraining it.
+     * @returns The new date, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    with(fields: PlainDateLike, options?: AssignOptions): PlainDate;
+    with(fields: PlainDateLike, options?: AssignOptions): Result<PlainDate, string>;
     /**
      * This date at a time of day. Capability: none.
      * @param time The time.
-     * @returns The date-time.
+     * @returns The date-time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    toPlainDateTime(time: PlainTime): PlainDateTime;
+    toPlainDateTime(time: PlainTime): Result<PlainDateTime, string>;
   }
 
   /** A wall-clock time of day, with no date and no time zone. */
   class PlainTime {
+    /** Refused: `new Temporal.PlainTime` is written `Temporal.PlainTime.of`, which checks the fields. */
+    private constructor();
     /**
-     * The time with these fields; one out of range panics. Capability: none.
+     * The time with these fields. Capability: none.
      * @param hour The hour, 0 to 23.
      * @param minute The minute, 0 to 59.
      * @param second The second, 0 to 59.
      * @param millisecond The millisecond, 0 to 999.
      * @param microsecond The microsecond, 0 to 999.
      * @param nanosecond The nanosecond, 0 to 999.
+     * @returns The time, or an `Err` with the `RangeError` text when a field is out of range.
      */
-    constructor(hour?: i32, minute?: i32, second?: i32, millisecond?: i32, microsecond?: i32, nanosecond?: i32);
+    static of(hour: i32, minute: i32, second: i32, millisecond: i32, microsecond: i32, nanosecond: i32): Result<PlainTime, string>;
     /**
-     * Parse an ISO 8601 time, `"13:05"`; a string it cannot read panics. Capability: none.
+     * Parse an ISO 8601 time, `"13:05"`. Capability: none.
      * @param text The time, or a date-time whose time it takes.
-     * @returns The time it names.
+     * @returns The time it names, or an `Err` with the `RangeError` text for a string it cannot read.
      */
-    static from(text: string): PlainTime;
+    static from(text: string): Result<PlainTime, string>;
     /**
      * Order two times. Capability: none.
      * @param a The first time.
@@ -7297,48 +7506,50 @@ declare namespace Temporal {
     /**
      * The time a duration later, wrapping past midnight. Capability: none.
      * @param duration The duration to add.
-     * @returns The later time.
+     * @returns The later time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    add(duration: Duration): PlainTime;
+    add(duration: Duration): Result<PlainTime, string>;
     /**
      * The time a duration earlier, wrapping past midnight. Capability: none.
      * @param duration The duration to subtract.
-     * @returns The earlier time.
+     * @returns The earlier time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    subtract(duration: Duration): PlainTime;
+    subtract(duration: Duration): Result<PlainTime, string>;
     /**
      * The time from this one to `other`. Capability: none.
      * @param other The other time.
      * @param options The units and rounding to answer in; left out, Temporal's defaults.
-     * @returns The difference, in hours and smaller units unless `options` names other units.
+     * @returns The difference, in hours and smaller units unless `options` names other units, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    until(other: PlainTime, options?: DifferenceOptions): Duration;
+    until(other: PlainTime, options?: DifferenceOptions): Result<Duration, string>;
     /**
      * The time from `other` to this one. Capability: none.
      * @param other The other time.
      * @param options The units and rounding to answer in; left out, Temporal's defaults.
-     * @returns The difference, in hours and smaller units unless `options` names other units.
+     * @returns The difference, in hours and smaller units unless `options` names other units, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    since(other: PlainTime, options?: DifferenceOptions): Duration;
+    since(other: PlainTime, options?: DifferenceOptions): Result<Duration, string>;
     /**
      * This time rounded to `smallestUnit`. Capability: none.
      * @param options The unit, increment and mode to round with.
-     * @returns The rounded time.
+     * @returns The rounded time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    round(options: RoundOptions): PlainTime;
+    round(options: RoundOptions): Result<PlainTime, string>;
     /**
      * This time with some fields replaced. Capability: none.
      * @param fields The fields to replace.
-     * @param options `{ overflow: "reject" }` panics on a field out of range instead of constraining it.
-     * @returns The new time.
+     * @param options `{ overflow: "reject" }` answers an `Err` for a field out of range instead of constraining it.
+     * @returns The new time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    with(fields: PlainTimeLike, options?: AssignOptions): PlainTime;
+    with(fields: PlainTimeLike, options?: AssignOptions): Result<PlainTime, string>;
   }
 
   /** A calendar date and a wall-clock time, with no time zone. */
   class PlainDateTime {
+    /** Refused: `new Temporal.PlainDateTime` is written `Temporal.PlainDateTime.of`, which checks the fields. */
+    private constructor();
     /**
-     * The date-time with these fields; one out of range panics. Capability: none.
+     * The date-time with these fields. Capability: none.
      * @param isoYear The year.
      * @param isoMonth The month, 1 to 12.
      * @param isoDay The day of the month.
@@ -7348,25 +7559,25 @@ declare namespace Temporal {
      * @param millisecond The millisecond, 0 to 999.
      * @param microsecond The microsecond, 0 to 999.
      * @param nanosecond The nanosecond, 0 to 999.
+     * @returns The date-time, or an `Err` with the `RangeError` text when a field is out of range.
      */
-    constructor(
+    static of(
       isoYear: i32,
       isoMonth: i32,
       isoDay: i32,
-      hour?: i32,
-      minute?: i32,
-      second?: i32,
-      millisecond?: i32,
-      microsecond?: i32,
-      nanosecond?: i32
-    );
+      hour: i32,
+      minute: i32,
+      second: i32,
+      millisecond: i32,
+      microsecond: i32,
+      nanosecond: i32
+    ): Result<PlainDateTime, string>;
     /**
-     * Parse an ISO 8601 date-time, `"2024-02-29T13:05"`; a string it cannot read
-     * panics. Capability: none.
+     * Parse an ISO 8601 date-time, `"2024-02-29T13:05"`. Capability: none.
      * @param text The date-time; a date alone is taken at midnight.
-     * @returns The date-time it names.
+     * @returns The date-time it names, or an `Err` with the `RangeError` text for a string it cannot read.
      */
-    static from(text: string): PlainDateTime;
+    static from(text: string): Result<PlainDateTime, string>;
     /**
      * Order two date-times. Capability: none.
      * @param a The first date-time.
@@ -7437,9 +7648,9 @@ declare namespace Temporal {
     /**
      * The same date at another time. Capability: none.
      * @param time The time.
-     * @returns The date-time.
+     * @returns The date-time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    withPlainTime(time: PlainTime): PlainDateTime;
+    withPlainTime(time: PlainTime): Result<PlainDateTime, string>;
     /**
      * Whether two date-times are the same. Capability: none.
      * @param other The other date-time.
@@ -7449,49 +7660,50 @@ declare namespace Temporal {
     /**
      * The date-time a duration later. Capability: none.
      * @param duration The duration to add.
-     * @returns The later date-time.
+     * @returns The later date-time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    add(duration: Duration): PlainDateTime;
+    add(duration: Duration): Result<PlainDateTime, string>;
     /**
      * The date-time a duration earlier. Capability: none.
      * @param duration The duration to subtract.
-     * @returns The earlier date-time.
+     * @returns The earlier date-time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    subtract(duration: Duration): PlainDateTime;
+    subtract(duration: Duration): Result<PlainDateTime, string>;
     /**
      * The time from this date-time to `other`. Capability: none.
      * @param other The other date-time.
      * @param options The units and rounding to answer in; left out, Temporal's defaults.
-     * @returns The difference, in days and smaller units unless `options` names other units.
+     * @returns The difference, in days and smaller units unless `options` names other units, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    until(other: PlainDateTime, options?: DifferenceOptions): Duration;
+    until(other: PlainDateTime, options?: DifferenceOptions): Result<Duration, string>;
     /**
      * The time from `other` to this date-time. Capability: none.
      * @param other The other date-time.
      * @param options The units and rounding to answer in; left out, Temporal's defaults.
-     * @returns The difference, in days and smaller units unless `options` names other units.
+     * @returns The difference, in days and smaller units unless `options` names other units, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    since(other: PlainDateTime, options?: DifferenceOptions): Duration;
+    since(other: PlainDateTime, options?: DifferenceOptions): Result<Duration, string>;
     /**
      * This date-time rounded to `smallestUnit`. Capability: none.
      * @param options The unit, increment and mode to round with.
-     * @returns The rounded date-time.
+     * @returns The rounded date-time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    round(options: RoundOptions): PlainDateTime;
+    round(options: RoundOptions): Result<PlainDateTime, string>;
     /**
      * This date-time with some fields replaced. Capability: none.
      * @param fields The fields to replace.
-     * @param options `{ overflow: "reject" }` panics on a field out of range instead of constraining it.
-     * @returns The new date-time.
+     * @param options `{ overflow: "reject" }` answers an `Err` for a field out of range instead of constraining it.
+     * @returns The new date-time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    with(fields: PlainDateTimeLike, options?: AssignOptions): PlainDateTime;
+    with(fields: PlainDateTimeLike, options?: AssignOptions): Result<PlainDateTime, string>;
   }
 
   /** An amount of time in calendar and clock units, all of one sign. */
   class Duration {
+    /** Refused: `new Temporal.Duration` is written `Temporal.Duration.of`, which checks the fields. */
+    private constructor();
     /**
-     * The duration with these fields; mixed signs or a field out of range panic.
-     * Capability: none.
+     * The duration with these fields. Capability: none.
      * @param years The years.
      * @param months The months.
      * @param weeks The weeks.
@@ -7502,34 +7714,34 @@ declare namespace Temporal {
      * @param milliseconds The milliseconds.
      * @param microseconds The microseconds.
      * @param nanoseconds The nanoseconds.
+     * @returns The duration, or an `Err` with the `RangeError` text for mixed signs or a field out of range.
      */
-    constructor(
-      years?: i64,
-      months?: i64,
-      weeks?: i64,
-      days?: i64,
-      hours?: i64,
-      minutes?: i64,
-      seconds?: i64,
-      milliseconds?: i64,
-      microseconds?: i64,
-      nanoseconds?: i64
-    );
+    static of(
+      years: i64,
+      months: i64,
+      weeks: i64,
+      days: i64,
+      hours: i64,
+      minutes: i64,
+      seconds: i64,
+      milliseconds: i64,
+      microseconds: i64,
+      nanoseconds: i64
+    ): Result<Duration, string>;
     /**
-     * Parse an ISO 8601 duration, `"P1DT2H"`; a string it cannot read panics.
-     * Capability: none.
+     * Parse an ISO 8601 duration, `"P1DT2H"`. Capability: none.
      * @param text The duration.
-     * @returns The duration it names.
+     * @returns The duration it names, or an `Err` with the `RangeError` text for a string it cannot read.
      */
-    static from(text: string): Duration;
+    static from(text: string): Result<Duration, string>;
     /**
-     * Order two durations by length; one with calendar units other than days panics.
-     * Capability: none.
+     * Order two durations by length. Capability: none.
      * @param a The first duration.
      * @param b The second duration.
-     * @returns -1, 0 or 1 as `a` is shorter than, as long as or longer than `b`.
+     * @returns -1, 0 or 1 as `a` is shorter than, as long as or longer than `b`, or
+     *   an `Err` with the `RangeError` text when either has years, months or weeks.
      */
-    static compare(a: Duration, b: Duration): i32;
+    static compare(a: Duration, b: Duration): Result<i32, string>;
     /** The years. */
     readonly years: i64;
     /** The months. */
@@ -7575,54 +7787,59 @@ declare namespace Temporal {
      */
     abs(): Duration;
     /**
-     * The sum of two durations; calendar units other than days panic. Capability: none.
+     * The sum of two durations; years, months or weeks are an `Err`. Capability: none.
      * @param other The duration to add.
-     * @returns The sum, balanced up to its largest unit.
+     * @returns The sum, balanced up to its largest unit, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    add(other: Duration): Duration;
+    add(other: Duration): Result<Duration, string>;
     /**
-     * The difference of two durations; calendar units other than days panic.
+     * The difference of two durations; years, months or weeks are an `Err`.
      * Capability: none.
      * @param other The duration to subtract.
-     * @returns The difference, balanced up to its largest unit.
+     * @returns The difference, balanced up to its largest unit, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    subtract(other: Duration): Duration;
+    subtract(other: Duration): Result<Duration, string>;
     /**
      * This duration rounded and balanced, in days and smaller units. Capability: none.
      * @param options The units, increment and mode to round with.
-     * @returns The rounded duration.
+     * @returns The rounded duration, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    round(options: RoundOptions): Duration;
+    round(options: RoundOptions): Result<Duration, string>;
     /**
      * This duration as a count of one unit, day or smaller. Capability: none.
      * @param options The unit to count in.
-     * @returns The count, with a fraction.
+     * @returns The count, with a fraction, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    total(options: TotalOptions): f64;
+    total(options: TotalOptions): Result<f64, string>;
   }
 
   /** An exact point in time, counted from the Unix epoch in nanoseconds. */
   class Instant {
     /**
      * Temporal's constructor takes a `bigint`, which Nish has no type for, so
-     * `new Temporal.Instant` is refused: write `Temporal.Instant.from` or
-     * `Temporal.Instant.fromEpochMilliseconds`.
+     * `new Temporal.Instant` is refused: write `Temporal.Instant.of`,
+     * `Temporal.Instant.from` or `Temporal.Instant.fromEpochMilliseconds`.
      */
     private constructor();
     /**
-     * Parse an ISO 8601 instant, which needs an offset or `Z`; a string it cannot
-     * read panics. Capability: none.
-     * @param text The instant, `"2024-02-29T12:00:00Z"`.
-     * @returns The instant it names.
+     * The instant some seconds and nanoseconds from the epoch. Capability: none.
+     * @param epochSeconds The whole seconds since 1970-01-01T00:00:00Z.
+     * @param nanoseconds The nanoseconds past them.
+     * @returns The instant, or an `Err` with the `RangeError` text for a value outside Temporal's range.
      */
-    static from(text: string): Instant;
+    static of(epochSeconds: i64, nanoseconds: i64): Result<Instant, string>;
     /**
-     * The instant some milliseconds from the epoch; a fraction or a value out of
-     * range panics. Capability: none.
-     * @param epochMilliseconds The milliseconds since 1970-01-01T00:00:00Z.
-     * @returns The instant.
+     * Parse an ISO 8601 instant, which needs an offset or `Z`. Capability: none.
+     * @param text The instant, `"2024-02-29T12:00:00Z"`.
+     * @returns The instant it names, or an `Err` with the `RangeError` text for a string it cannot read.
      */
-    static fromEpochMilliseconds(epochMilliseconds: f64): Instant;
+    static from(text: string): Result<Instant, string>;
+    /**
+     * The instant some milliseconds from the epoch. Capability: none.
+     * @param epochMilliseconds The milliseconds since 1970-01-01T00:00:00Z.
+     * @returns The instant, or an `Err` with the `RangeError` text for a fraction or a value out of range.
+     */
+    static fromEpochMilliseconds(epochMilliseconds: f64): Result<Instant, string>;
     /**
      * Order two instants. Capability: none.
      * @param a The first instant.
@@ -7649,36 +7866,36 @@ declare namespace Temporal {
      */
     equals(other: Instant): boolean;
     /**
-     * The instant a duration later; days or a larger unit panic. Capability: none.
+     * The instant a duration later; days or a larger unit are an `Err`. Capability: none.
      * @param duration The duration to add, in hours and smaller units.
-     * @returns The later instant.
+     * @returns The later instant, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    add(duration: Duration): Instant;
+    add(duration: Duration): Result<Instant, string>;
     /**
-     * The instant a duration earlier; days or a larger unit panic. Capability: none.
+     * The instant a duration earlier; days or a larger unit are an `Err`. Capability: none.
      * @param duration The duration to subtract, in hours and smaller units.
-     * @returns The earlier instant.
+     * @returns The earlier instant, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    subtract(duration: Duration): Instant;
+    subtract(duration: Duration): Result<Instant, string>;
     /**
      * The time from this instant to `other`. Capability: none.
      * @param other The other instant.
      * @param options The units and rounding to answer in; left out, Temporal's defaults.
-     * @returns The difference, in seconds and smaller units unless `options` names other units.
+     * @returns The difference, in seconds and smaller units unless `options` names other units, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    until(other: Instant, options?: DifferenceOptions): Duration;
+    until(other: Instant, options?: DifferenceOptions): Result<Duration, string>;
     /**
      * The time from `other` to this instant. Capability: none.
      * @param other The other instant.
      * @param options The units and rounding to answer in; left out, Temporal's defaults.
-     * @returns The difference, in seconds and smaller units unless `options` names other units.
+     * @returns The difference, in seconds and smaller units unless `options` names other units, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    since(other: Instant, options?: DifferenceOptions): Duration;
+    since(other: Instant, options?: DifferenceOptions): Result<Duration, string>;
     /**
      * This instant rounded to `smallestUnit`. Capability: none.
      * @param options The unit, increment and mode to round with.
-     * @returns The rounded instant.
+     * @returns The rounded instant, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    round(options: RoundOptions): Instant;
+    round(options: RoundOptions): Result<Instant, string>;
   }
 }
