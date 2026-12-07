@@ -570,9 +570,21 @@ A datagram socket, non-blocking and close-on-exec, bound to a numeric host and p
 
 </scalar-card>
 
+<scalar-card title="udp​Recv​Batch" icon="phosphor/regular/function" href="#udprecvbatch">
+
+Up to `n` waiting datagrams, never blocking: datagram `i` lands in `buf[i * stride, (i + 1) * stride)`, cut to `stride` when it is longer, its length in `lens[i]` and its sender's 18 bytes at `from[i * 18]`.
+
+</scalar-card>
+
 <scalar-card title="udp​Recv​From" icon="phosphor/regular/function" href="#udprecvfrom">
 
 The next datagram, or several GRO coalesced, into `buf[off, off + len)` in one `recvmsg`, cut to `len` if it is longer.
+
+</scalar-card>
+
+<scalar-card title="udp​Send​Batch" icon="phosphor/regular/function" href="#udpsendbatch">
+
+Up to `n` datagrams in as few system calls as the kernel allows: message `i` is `buf[offs[i], offs[i] + lens[i])` to the 18-byte address at `addrs[addrOffs[i]]`.
 
 </scalar-card>
 
@@ -4192,6 +4204,73 @@ the socket's descriptor, or a negative errno.
 
 </scalar-field>
 
+### udpRecvBatch
+
+Up to `n` waiting datagrams, never blocking: datagram `i` lands in `buf[i * stride, (i + 1) *
+stride)`, cut to `stride` when it is longer, its length in `lens[i]` and its sender's 18 bytes
+at `from[i * 18]`. On Linux the datagrams come 64 at a time in one `recvmmsg` with
+`MSG_DONTWAIT` each, on Darwin each in its own `recvmsg`. At most 1,024 a call: a larger `n` is
+clamped. `n` of 0 is Ok(0) with no system call. Every range is checked before the first
+receive, and a refused one is Err(22) with nothing taken. The answer must be handled.
+
+Not callable in a `scope()` task or a parallel body. A call that writes `buf`, `lens` or `from`
+is refused in a scope's region on an array a task may read, as `fill` is. Refused at compile
+time on wasm32 and the WASI profile (NL2404). Capability: net.
+
+```ts
+const udpRecvBatch: (
+  fd: i32,
+  buf: u8[],
+  stride: i32,
+  n: i32,
+  lens: i32[],
+  from: u8[],
+) => Result<i32, i32>
+```
+
+<scalar-field name="fd" type="i32" required>
+
+the UDP socket.
+
+</scalar-field>
+
+<scalar-field name="buf" type="u8[]" required>
+
+the buffer filled, at least `n * stride` bytes.
+
+</scalar-field>
+
+<scalar-field name="stride" type="i32" required>
+
+each datagram's slot in `buf`, from 0; a longer datagram is cut to it.
+
+</scalar-field>
+
+<scalar-field name="n" type="i32" required>
+
+the most datagrams taken, from 0; a negative one is Err(22).
+
+</scalar-field>
+
+<scalar-field name="lens" type="i32[]" required>
+
+at least `n` slots, receiving each datagram's length after the cut.
+
+</scalar-field>
+
+<scalar-field name="from" type="u8[]" required>
+
+at least `n * 18` bytes, receiving each sender in the 18-byte form.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;i32, i32&gt;">
+
+Ok with the count of datagrams taken, or Err with a positive errno when the first
+  receive failed: Err(11) when none was waiting.
+
+</scalar-field>
+
 ### udpRecvFrom
 
 The next datagram, or several GRO coalesced, into `buf[off, off + len)` in
@@ -4266,6 +4345,91 @@ at least 2 slots, receiving [GRO segment size, ECN]: `meta[0]` the size of each
 <scalar-field name="returns" type="i32">
 
 the datagram's length, or a negative errno: -11 when none is waiting.
+
+</scalar-field>
+
+### udpSendBatch
+
+Up to `n` datagrams in as few system calls as the kernel allows: message `i` is
+`buf[offs[i], offs[i] + lens[i])` to the 18-byte address at `addrs[addrOffs[i]]`. On Linux the
+messages go 64 at a time in one `sendmmsg` each, message `i` cut by the kernel into datagrams of
+`segs[i]` bytes when that is above 0, as `udpSendTo`'s `segment` is; on Darwin each goes in its
+own `sendmsg`, and any `segs[i]` above 0 is Err(95) before anything is sent. At most 1,024
+messages a call: a larger `n` is clamped to 1,024, and the count answered says how many went.
+`n` of 0 is Ok(0) with no system call. Every range is checked before the first send, and a
+refused one is Err(22) with nothing sent. The answer must be handled. Not `willreturn`, as
+`udpSendTo`. Not callable in a `scope()` task or a parallel body. Refused at compile time on
+wasm32 and the WASI profile (NL2404). Capability: net.
+
+```ts
+const udpSendBatch: (
+  fd: i32,
+  buf: readonly u8[],
+  offs: readonly i32[],
+  lens: readonly i32[],
+  addrs: readonly u8[],
+  addrOffs: readonly i32[],
+  segs: readonly i32[],
+  n: i32,
+) => Result<i32, i32>
+```
+
+<scalar-field name="fd" type="i32" required>
+
+the UDP socket.
+
+</scalar-field>
+
+<scalar-field name="buf" type="readonly u8[]" required>
+
+the bytes of every message; may be `readonly`.
+
+</scalar-field>
+
+<scalar-field name="offs" type="readonly i32[]" required>
+
+at least `n` slots: message `i`'s first byte in `buf`; may be `readonly`.
+
+</scalar-field>
+
+<scalar-field name="lens" type="readonly i32[]" required>
+
+at least `n` slots: message `i`'s length; `offs[i] + lens[i]` past `buf.length`, or
+  either negative, is Err(22). May be `readonly`.
+
+</scalar-field>
+
+<scalar-field name="addrs" type="readonly u8[]" required>
+
+the destination addresses, 18 bytes each; may be `readonly`.
+
+</scalar-field>
+
+<scalar-field name="addrOffs" type="readonly i32[]" required>
+
+at least `n` slots: where message `i`'s 18-byte address starts in `addrs`, so
+  messages may share one; an address that does not fit in `addrs` is Err(22). May be
+  `readonly`.
+
+</scalar-field>
+
+<scalar-field name="segs" type="readonly i32[]" required>
+
+at least `n` slots: message `i`'s datagram size when above 0, 0 for one datagram;
+  outside 0..65535 is Err(22). May be `readonly`.
+
+</scalar-field>
+
+<scalar-field name="n" type="i32" required>
+
+how many messages, from 0; a negative one is Err(22).
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;i32, i32&gt;">
+
+Ok with the count of messages sent, short when the kernel took fewer, or Err with a
+  positive errno when the first message failed: Err(11) when the send buffer is full.
 
 </scalar-field>
 

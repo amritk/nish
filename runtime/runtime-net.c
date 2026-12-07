@@ -2231,6 +2231,7 @@ int32_t nish_udp_send_batch(int32_t fd, const nish_array *buf, const nish_array 
   }
 #else
   if (gso) return -95;
+  if (n == 0) return 0;
   /* Darwin's IPv6 socket takes an IPv4 peer only in its mapped form. */
   nish_sockaddr self;
   socklen_t sk = sizeof self;

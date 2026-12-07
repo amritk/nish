@@ -197,6 +197,26 @@ function emitStatusResult(emitter: Emitter, type: i32, value: string, status: st
   callee +4:3 storeSlot -> @storeSlot
   callee +6:5 storeSlot -> @storeSlot
   callee +8:3 storeSlot -> @storeSlot
+function emitCountResult(emitter: Emitter, type: i32, count: string, site: Node): string -> @emitCountResult [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via declareResultTypes
+  escaping: count type
+  calls: IRFunction.emitValue allocateResult declareResultTypes nish_str_concat resultLayoutOf storeSlot
+  pointer emitter: size=448 writesThrough=false captured=false passedTo=declareResultTypes#0 resultLayoutOf#0 allocateResult#0 storeSlot#0 storeSlot#0 storeSlot#0
+  pointer site: size=40 writesThrough=false captured=false passedTo=allocateResult#2
+  stackSites=0 stackLocals=0
+  callee +0:3 declareResultTypes -> @declareResultTypes
+  local +1:9 layout: ResultLayout (const)
+  callee +1:18 resultLayoutOf -> @resultLayoutOf
+  local +2:9 object: string (const)
+  callee +2:18 allocateResult -> @allocateResult
+  local +3:9 ok: string (const)
+  callee +3:14 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +4:3 storeSlot -> @storeSlot
+  callee +5:3 storeSlot -> @storeSlot
+  local +6:9 errno: string (const)
+  callee +6:17 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +7:3 storeSlot -> @storeSlot
 function isResultConstructorCall(program: CheckedProgram, table: TypeTable, call: Node): boolean -> @isResultConstructorCall [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isResult nish_panic_index nish_str_eq

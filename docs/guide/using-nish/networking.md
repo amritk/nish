@@ -17,7 +17,8 @@ sockets, and the compiler refuses a call to any of them there.
 
 ## Errors are numbers
 
-Every call answers an `i32`. Zero or more is success: a descriptor, a count of
+Every call but the two [batch calls](#many-datagrams-a-call-udpsendbatch-and-udprecvbatch)
+answers an `i32`. Zero or more is success: a descriptor, a count of
 bytes, or `0`. A negative number is the failure's error number, negated, and
 the ones a loop branches on are the same on every platform:
 
@@ -656,6 +657,61 @@ reserve are still made as before.
 Rings are off by default. What one ring process costs against five processes
 on descriptors, with an SQLite lookup per request, is measured in
 [the benchmarks](../../BENCHMARKS.md#io_uring-under-the-handler-wp63-s4).
+
+## Many datagrams a call: `udpSendBatch` and `udpRecvBatch`
+
+A UDP server that answers many peers pays one system call a datagram with
+`udpSendTo` and `udpRecvFrom`. The batch calls move up to 1,024 datagrams a
+call instead: on Linux one `sendmmsg` or `recvmmsg` for every 64.
+
+`udpSendBatch` takes the bytes of every message in one buffer, with each
+message's offset and length, and the addresses in another, with each message's
+offset into it, so messages to one peer share its 18 bytes. `segs[i]` above
+`0` cuts message `i` into datagrams of that size, as `udpSendTo`'s `segment`
+does, and `0` sends it as one datagram. `udpRecvBatch` takes whatever is
+waiting, never blocking: datagram `i` lands in its own `stride`-byte slot of
+`buf`, cut to `stride` if it is longer, with its length in `lens[i]` and its
+sender at `from[i * 18]`.
+
+```ts
+import { netAddress, udpBind, udpRecvBatch, udpSendBatch } from "nish:net"
+
+const fd = udpBind("127.0.0.1", 9000, 0)
+const peer: u8[] = new Array<u8>(18)
+netAddress(peer, "127.0.0.1", 9001)
+
+// Two messages to one peer: "hi" and "there".
+const out: u8[] = [104, 105, 116, 104, 101, 114, 101]
+const sent = udpSendBatch(fd, out, [0, 2], [2, 5], peer, [0, 0], [0, 0], 2)
+if (sent.ok) {
+  console.log(`sent ${sent.value}`)
+}
+
+// Up to 32 datagrams of up to 1,500 bytes each.
+const buf: u8[] = new Array<u8>(48000)
+const lens: i32[] = new Array<i32>(32)
+const from: u8[] = new Array<u8>(576)
+const got = udpRecvBatch(fd, buf, 1500, 32, lens, from)
+if (got.ok) {
+  console.log(`took ${got.value}`)
+} else if (got.error === 11) {
+  console.log("nothing waiting")
+}
+```
+
+Both answer a `Result<i32, i32>` rather than a negative number: `Ok` with the
+count of messages sent or taken, and `Err` with the error number, positive,
+when the first one failed: `Err(11)` when nothing is waiting or the send buffer
+is full. A count below `n` is not an error: the kernel took what it had room
+for, and the rest are yours to send again. Since the answer is a `Result`, the
+compiler refuses a call whose answer you drop.
+
+Every array is checked before anything is sent: an index array shorter than
+`n`, a message that runs past `buf`, an address that runs past `addrs`, a
+segment size above 65,535, or a `buf` too small for `n` slots of `stride` is
+`Err(22)`, and nothing goes. A larger `n` than 1,024 is cut to 1,024, which the
+count shows. On macOS each message is its own `sendmsg` or `recvmsg`, and any
+segment size above `0` is `Err(95)`, again before anything is sent.
 
 ## Socket options: `netSetOption`
 

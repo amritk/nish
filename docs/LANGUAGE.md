@@ -10100,7 +10100,8 @@ and `io_nish_import_global` and comparing the two bodies.
 `netWrite`, `netWrite2`, `netShutdown`, `netClose`, `netMss`,
 `netSetOption` and its option ids `NET_TCP_NODELAY`, `NET_TCP_QUICKACK`,
 `NET_SO_KEEPALIVE`, `NET_SO_SNDBUF`, `NET_SO_RCVBUF`, `NET_RING_RESERVE`, `tcpConnect`,
-`connectResult`, `udpBind`, `udpSendTo`, `udpRecvFrom`, `pollCreate`,
+`connectResult`, `udpBind`, `udpSendTo`, `udpRecvFrom`, `udpSendBatch`,
+`udpRecvBatch`, `pollCreate`,
 `pollAdd`, `pollModify`, `pollRemove`, `pollWait`, `pollWaitBatch`,
 `pollWaitBatchUs`, `unixListen`, `unixListenMode`, `unixConnect`, `unixAccept`, `unixSocketPair`, `sendFd`,
 `recvFd`, `peerCredentials`, `netRingState` and the constants
@@ -13131,6 +13132,8 @@ if (connectResult(fd) === 0) {
 | `udpBind` | `string, i32, i32` | `i32` | write |
 | `udpSendTo` | `i32`, a range, `to`, `segment`, `ecn` | `i32` | write |
 | `udpRecvFrom` | `i32`, a range, `from`, `meta` | `i32` | write |
+| `udpSendBatch` | `i32`, `buf`, `offs`, `lens`, `addrs`, `addrOffs`, `segs`, `i32` | `Result<i32, i32>` | write |
+| `udpRecvBatch` | `i32`, `buf`, `stride`, `i32`, `lens`, `from` | `Result<i32, i32>` | write |
 
 **`udpBind(host: string, port: i32, flags: i32): i32`** answers a datagram
 socket, non-blocking and close-on-exec, bound as `tcpListen`'s is, `"::"` and
@@ -13169,6 +13172,40 @@ sender in `from`, its **GRO** segment size in `meta[0]` and its ECN bits in
   `net_udp_bounds`; `reject_net_udp_readonly`, `reject_net_udp_meta_readonly`,
   `reject_net_udp_meta_element`, `reject_net_udp_element`,
   `reject_net_udp_region`.
+
+**`udpSendBatch(fd: i32, buf: readonly u8[], offs: readonly i32[], lens: readonly i32[], addrs: readonly u8[], addrOffs: readonly i32[], segs: readonly i32[], n: i32): Result<i32, i32>`**
+sends `n` messages, message `i` being `buf[offs[i], offs[i] + lens[i])` to the
+18-byte address at `addrs[addrOffs[i]]`, cut into datagrams of `segs[i]` bytes
+when that is above `0`, as `udpSendTo`'s `segment` is. It answers `Ok` with the
+count of messages sent, short when the kernel took fewer, or `Err` with the
+positive errno of the first one: `Err(11)` when the send buffer is full.
+
+**`udpRecvBatch(fd: i32, buf: u8[], stride: i32, n: i32, lens: i32[], from: u8[]): Result<i32, i32>`**
+takes up to `n` waiting datagrams without blocking, datagram `i` into
+`buf[i * stride, (i + 1) * stride)`, cut to `stride`, its length into
+`lens[i]` and its sender into `from[i * 18, (i + 1) * 18)`. It answers `Ok`
+with the count taken, or `Err(11)` when none was waiting.
+
+- *Arguments:* both check every argument before the first system call, in the
+  runtime rather than the compiled code: a negative `n` or `stride`, an index
+  array shorter than `n`, a message range outside `buf`, an address outside
+  `addrs`, a `segs[i]` outside `0..65535`, a `buf` shorter than `n * stride`
+  (in 64 bits, so no product wraps) or a `from` shorter than `n * 18` is
+  `Err(22)`, and nothing is sent or taken. At most 1,024 messages a call: a
+  larger `n` is clamped, and the count answered says how many went. `n` of `0`
+  is `Ok(0)` with no system call.
+- *Lowering:* on Linux one `sendmmsg`, with a `UDP_SEGMENT` control message on
+  each message whose `segs[i]` is above `0`, or one `recvmmsg` with
+  `MSG_DONTWAIT`, per 64 messages, the kernel's records built on the stack; a
+  short chunk ends the call. On Darwin a `sendmsg` or `recvmsg` each, and a
+  `segs[i]` above `0` anywhere in the batch is `Err(95)` before anything is
+  sent. The answer is a `Result`, so a call standing as a statement is refused
+  as every dropped `Result` is. Not `willreturn`, as `udpSendTo`.
+- *Tests:* `net_udp_batch` (six messages to two receivers, 200 datagrams back
+  in one call, the stride cut, 18 refusals that send and take nothing, the
+  clamp), `net_udp_batch_gso` (two segment sizes in one batch; on Darwin the
+  `Err(95)` with nothing sent); `net_udp_batch_dropped`,
+  `net_udp_batch_element`, `net_udp_batch_readonly`.
 
 A datagram carries no stream, so an echo is `udpRecvFrom` and then `udpSendTo`
 back to `from`, which is already an address; the `net_` block of
@@ -13487,7 +13524,8 @@ writes, and a range outside it panics with the same words, `slice out of range:
 `off` or `len` fails it. A `peer`, `out`, `to` or `from`
 array shorter than 18 bytes, or a `meta` shorter than 2, is not a panic but
 `-22`, from the runtime, because the length is the argument's
-property rather than the program's arithmetic. So is a `ready` shorter than 2,
+property rather than the program's arithmetic. The batch calls check all of
+theirs that way, as `Err(22)` (`net_udp_batch`). So is a `ready` shorter than 2,
 and `pollWait` never writes past `ready.length`, so it has no range to check.
 
 #### Types, threads and wasm
@@ -13503,7 +13541,9 @@ and `pollWait` never writes past `ready.length`, so it has no range to check.
   `` `udpRecvFrom` fills an `i32[]`, got u8[] `` (NL2406;
   `reject_net_udp_meta_element`), and so is `pollWait`'s `ready`, whose tokens
   are the program's own `i32`s (`` `pollWait` fills an `i32[]`, got u8[] ``,
-  `reject_net_poll_element`), and so is `unixSocketPair`'s `fds`
+  `reject_net_poll_element`), and so are the offsets, lengths and segment sizes
+  of the batch calls (`` `udpSendBatch` takes an `i32[]`, got u8[] ``,
+  `net_udp_batch_element`), and so is `unixSocketPair`'s `fds`
   (`` `unixSocketPair` fills an `i32[]`, got u8[] ``,
   `reject_net_unix_pair_element`), and so are `recvFd`'s `fd` and
   `peerCredentials`'s `out` (`reject_net_unix_scm_element`,
@@ -13523,7 +13563,7 @@ and `pollWait` never writes past `ready.length`, so it has no range to check.
   `reject_net_unix_scm_readonly`, `reject_net_unix_scm_buf_readonly`,
   `reject_net_unix_peer_readonly`), a parameter one of
   them fills is never `readonly` in the IR, and `netWrite`'s `buf`,
-  `netWrite2`'s `a` and `b`, `udpSendTo`'s `buf` and `to` and `sendFd`'s `buf` may be `readonly` (`net_udp_calls`, `net_write2_bounds`).
+  `netWrite2`'s `a` and `b`, `udpSendTo`'s `buf` and `to`, every array `udpSendBatch` takes and `sendFd`'s `buf` may be `readonly` (`net_udp_calls`, `net_write2_bounds`, `net_udp_batch`). `udpRecvBatch`'s `buf`, `lens` and `from` are written, and a `readonly` one is refused (`net_udp_batch_readonly`).
 - **Threads.** Every call changes the kernel's state of a socket, which is a
   write its caller can see, and a loop is a socket's state as much as its
   bytes, so none may be made in a `scope()` task

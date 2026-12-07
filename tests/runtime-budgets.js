@@ -695,8 +695,15 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * `nr_poll_wait` +31 for the wait's bound in microseconds, 273 in all. With the read in
  * place above merged in the unit measures 15,704, past the 15,616 ceiling: raised to
  * 15,872, the next 256-byte boundary, leaving 168.
+ *
+ * **17,066 bytes** on 2026-12-07 with clang 18.1.3 on linux-x64, 15,716 on `main` before,
+ * once `udpSendBatch` and `udpRecvBatch` send and take many datagrams a call (#2904):
+ * `nish_udp_send_batch` 750 and `nish_udp_recv_batch` 600, each checking every range
+ * before its first system call and building the kernel's records for up to 64 messages
+ * on the stack; nothing else moved. Raised to 17,152, the next 256-byte boundary,
+ * leaving 86.
  */
-const NET_TEXT_BUDGET = 15872
+const NET_TEXT_BUDGET = 17152
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-simd.c`
  * -- the byte searches that read a vector at a time (WP38 S1): `nish_str_index_of_any`

@@ -2167,6 +2167,72 @@ declare function udpSendTo(
  */
 declare function udpRecvFrom(fd: i32, buf: u8[], off: i32, len: i32, from: u8[], meta: i32[]): i32;
 /**
+ * Up to `n` datagrams in as few system calls as the kernel allows: message `i` is
+ * `buf[offs[i], offs[i] + lens[i])` to the 18-byte address at `addrs[addrOffs[i]]`. On Linux the
+ * messages go 64 at a time in one `sendmmsg` each, message `i` cut by the kernel into datagrams of
+ * `segs[i]` bytes when that is above 0, as `udpSendTo`'s `segment` is; on Darwin each goes in its
+ * own `sendmsg`, and any `segs[i]` above 0 is Err(95) before anything is sent. At most 1,024
+ * messages a call: a larger `n` is clamped to 1,024, and the count answered says how many went.
+ * `n` of 0 is Ok(0) with no system call. Every range is checked before the first send, and a
+ * refused one is Err(22) with nothing sent. The answer must be handled. Not `willreturn`, as
+ * `udpSendTo`. Not callable in a `scope()` task or a parallel body. Refused at compile time on
+ * wasm32 and the WASI profile (NL2404). Capability: net.
+ *
+ * @param fd the UDP socket.
+ * @param buf the bytes of every message; may be `readonly`.
+ * @param offs at least `n` slots: message `i`'s first byte in `buf`; may be `readonly`.
+ * @param lens at least `n` slots: message `i`'s length; `offs[i] + lens[i]` past `buf.length`, or
+ *   either negative, is Err(22). May be `readonly`.
+ * @param addrs the destination addresses, 18 bytes each; may be `readonly`.
+ * @param addrOffs at least `n` slots: where message `i`'s 18-byte address starts in `addrs`, so
+ *   messages may share one; an address that does not fit in `addrs` is Err(22). May be
+ *   `readonly`.
+ * @param segs at least `n` slots: message `i`'s datagram size when above 0, 0 for one datagram;
+ *   outside 0..65535 is Err(22). May be `readonly`.
+ * @param n how many messages, from 0; a negative one is Err(22).
+ * @returns Ok with the count of messages sent, short when the kernel took fewer, or Err with a
+ *   positive errno when the first message failed: Err(11) when the send buffer is full.
+ */
+declare function udpSendBatch(
+  fd: i32,
+  buf: readonly u8[],
+  offs: readonly i32[],
+  lens: readonly i32[],
+  addrs: readonly u8[],
+  addrOffs: readonly i32[],
+  segs: readonly i32[],
+  n: i32
+): Result<i32, i32>;
+/**
+ * Up to `n` waiting datagrams, never blocking: datagram `i` lands in `buf[i * stride, (i + 1) *
+ * stride)`, cut to `stride` when it is longer, its length in `lens[i]` and its sender's 18 bytes
+ * at `from[i * 18]`. On Linux the datagrams come 64 at a time in one `recvmmsg` with
+ * `MSG_DONTWAIT` each, on Darwin each in its own `recvmsg`. At most 1,024 a call: a larger `n` is
+ * clamped. `n` of 0 is Ok(0) with no system call. Every range is checked before the first
+ * receive, and a refused one is Err(22) with nothing taken. The answer must be handled.
+ *
+ * Not callable in a `scope()` task or a parallel body. A call that writes `buf`, `lens` or `from`
+ * is refused in a scope's region on an array a task may read, as `fill` is. Refused at compile
+ * time on wasm32 and the WASI profile (NL2404). Capability: net.
+ *
+ * @param fd the UDP socket.
+ * @param buf the buffer filled, at least `n * stride` bytes.
+ * @param stride each datagram's slot in `buf`, from 0; a longer datagram is cut to it.
+ * @param n the most datagrams taken, from 0; a negative one is Err(22).
+ * @param lens at least `n` slots, receiving each datagram's length after the cut.
+ * @param from at least `n * 18` bytes, receiving each sender in the 18-byte form.
+ * @returns Ok with the count of datagrams taken, or Err with a positive errno when the first
+ *   receive failed: Err(11) when none was waiting.
+ */
+declare function udpRecvBatch(
+  fd: i32,
+  buf: u8[],
+  stride: i32,
+  n: i32,
+  lens: i32[],
+  from: u8[]
+): Result<i32, i32>;
+/**
  * A readiness loop, level-triggered: epoll on Linux, kqueue on Darwin. The descriptor is
  * close-on-exec. A descriptor still ready when the program waits again is reported again, so a loop
  * that handles one pair of several, or leaves a datagram unread, loses nothing. Nothing here
@@ -3766,6 +3832,72 @@ declare module "nish:net" {
    *   anything is taken.
    */
   export function udpRecvFrom(fd: i32, buf: u8[], off: i32, len: i32, from: u8[], meta: i32[]): i32;
+  /**
+   * Up to `n` datagrams in as few system calls as the kernel allows: message `i` is
+   * `buf[offs[i], offs[i] + lens[i])` to the 18-byte address at `addrs[addrOffs[i]]`. On Linux the
+   * messages go 64 at a time in one `sendmmsg` each, message `i` cut by the kernel into datagrams of
+   * `segs[i]` bytes when that is above 0, as `udpSendTo`'s `segment` is; on Darwin each goes in its
+   * own `sendmsg`, and any `segs[i]` above 0 is Err(95) before anything is sent. At most 1,024
+   * messages a call: a larger `n` is clamped to 1,024, and the count answered says how many went.
+   * `n` of 0 is Ok(0) with no system call. Every range is checked before the first send, and a
+   * refused one is Err(22) with nothing sent. The answer must be handled. Not `willreturn`, as
+   * `udpSendTo`. Not callable in a `scope()` task or a parallel body. Refused at compile time on
+   * wasm32 and the WASI profile (NL2404). Capability: net.
+   *
+   * @param fd the UDP socket.
+   * @param buf the bytes of every message; may be `readonly`.
+   * @param offs at least `n` slots: message `i`'s first byte in `buf`; may be `readonly`.
+   * @param lens at least `n` slots: message `i`'s length; `offs[i] + lens[i]` past `buf.length`, or
+   *   either negative, is Err(22). May be `readonly`.
+   * @param addrs the destination addresses, 18 bytes each; may be `readonly`.
+   * @param addrOffs at least `n` slots: where message `i`'s 18-byte address starts in `addrs`, so
+   *   messages may share one; an address that does not fit in `addrs` is Err(22). May be
+   *   `readonly`.
+   * @param segs at least `n` slots: message `i`'s datagram size when above 0, 0 for one datagram;
+   *   outside 0..65535 is Err(22). May be `readonly`.
+   * @param n how many messages, from 0; a negative one is Err(22).
+   * @returns Ok with the count of messages sent, short when the kernel took fewer, or Err with a
+   *   positive errno when the first message failed: Err(11) when the send buffer is full.
+   */
+  export function udpSendBatch(
+    fd: i32,
+    buf: readonly u8[],
+    offs: readonly i32[],
+    lens: readonly i32[],
+    addrs: readonly u8[],
+    addrOffs: readonly i32[],
+    segs: readonly i32[],
+    n: i32
+  ): Result<i32, i32>;
+  /**
+   * Up to `n` waiting datagrams, never blocking: datagram `i` lands in `buf[i * stride, (i + 1) *
+   * stride)`, cut to `stride` when it is longer, its length in `lens[i]` and its sender's 18 bytes
+   * at `from[i * 18]`. On Linux the datagrams come 64 at a time in one `recvmmsg` with
+   * `MSG_DONTWAIT` each, on Darwin each in its own `recvmsg`. At most 1,024 a call: a larger `n` is
+   * clamped. `n` of 0 is Ok(0) with no system call. Every range is checked before the first
+   * receive, and a refused one is Err(22) with nothing taken. The answer must be handled.
+   *
+   * Not callable in a `scope()` task or a parallel body. A call that writes `buf`, `lens` or `from`
+   * is refused in a scope's region on an array a task may read, as `fill` is. Refused at compile
+   * time on wasm32 and the WASI profile (NL2404). Capability: net.
+   *
+   * @param fd the UDP socket.
+   * @param buf the buffer filled, at least `n * stride` bytes.
+   * @param stride each datagram's slot in `buf`, from 0; a longer datagram is cut to it.
+   * @param n the most datagrams taken, from 0; a negative one is Err(22).
+   * @param lens at least `n` slots, receiving each datagram's length after the cut.
+   * @param from at least `n * 18` bytes, receiving each sender in the 18-byte form.
+   * @returns Ok with the count of datagrams taken, or Err with a positive errno when the first
+   *   receive failed: Err(11) when none was waiting.
+   */
+  export function udpRecvBatch(
+    fd: i32,
+    buf: u8[],
+    stride: i32,
+    n: i32,
+    lens: i32[],
+    from: u8[]
+  ): Result<i32, i32>;
   /**
    * A readiness loop: a descriptor, close-on-exec, that watches others,
    * level-triggered. Epoll on Linux; kqueue on Darwin, from whose filters the
