@@ -1554,8 +1554,28 @@ export const identifierBuiltinCalleesNamed = (
     out.push("nish_read_bytes")
     return out
   }
-  if (isPathBridge(name)) {
-    out.push(pathBridgeRuntime(name))
+  if (name === "renameSyncResult") {
+    out.push("nish_rename")
+    return out
+  }
+  if (name === "unlinkSyncResult") {
+    out.push("nish_unlink")
+    return out
+  }
+  if (name === "mkdirSyncResult") {
+    out.push("nish_mkdir_status")
+    return out
+  }
+  if (name === "mkdirSyncModeResult") {
+    out.push("nish_mkdir_mode")
+    return out
+  }
+  if (name === "readdirSyncResult") {
+    out.push("nish_readdir_list")
+    return out
+  }
+  if (name === "realpathSyncResult") {
+    out.push("nish_realpath_into")
     return out
   }
   if (name === "appendFileSync") {

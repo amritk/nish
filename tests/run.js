@@ -20885,8 +20885,15 @@ if (dealtHere("arrayChecks")) {
     // `nish:unsafe`'s and `nish:term`'s exports are builtins through
     // `isUnsafeExport` and `isTermExport`, and `readCString` and `terminalSize`
     // among them allocate, so they are read from there too.
+    // The path bridges are builtins through `isPathBridge`, an arrow with no
+    // braces like `isTermExport`, and two of them allocate.
+    const builtinsSource = selfSource("builtins.ts")
+    const pathBridgesAt = builtinsSource.search(/^export const isPathBridge\b/m)
+    const pathBridgesDecl =
+      pathBridgesAt < 0 ? "" : builtinsSource.slice(pathBridgesAt, builtinsSource.indexOf("\n\n", pathBridgesAt))
     const builtins = [
       ...namesTestedIn(builtinsDecl),
+      ...namesTestedIn(pathBridgesDecl),
       ...namesTestedIn(declarationOf(selfSource("nish-modules.ts"), "isUnsafeExport")),
       ...namesTestedIn(termExportsDecl),
     ]
@@ -21166,8 +21173,15 @@ if (dealtHere("arrayChecks")) {
       // `Result<u8[], i32>`, through an out-parameter `@nish_read_file` (`i8**`)
       // or `@nish_read_bytes` (`%struct.nish_array**`) fills, a shape the
       // generator below does not write, so their probe is written out: the
-      // `Result` it returns holds the string or array the arena must keep.
-      const resultReads = { readFileSync: "string", readBytesSync: "u8[]" }
+      // `Result` it returns holds the string or array the arena must keep. The
+      // path bridges `readdirSyncResult` and `realpathSyncResult` answer the same
+      // shape through `@nish_readdir_list` and `@nish_realpath_into`.
+      const resultReads = {
+        readFileSync: "string",
+        readBytesSync: "u8[]",
+        readdirSyncResult: "string[]",
+        realpathSyncResult: "string",
+      }
       if (builtin in resultReads) {
         const probeSrc = [
           `export const probe = (arg0: string): Result<${resultReads[builtin]}, i32> => {`,
