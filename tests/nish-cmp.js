@@ -14285,6 +14285,9 @@ const READFILE_OR_NULL_GONE = "remove readFileSyncOrNull"
 /** The release-note words of the escape fix that change carries: a payload read out of a Result keeps the call's memory. */
 const PAYLOAD_KEEPS_ARENA = "a Result whose payload is read keeps its arena"
 
+/** #2902's bit-count stage's release-note words: the squash subject carries them verbatim. */
+const BIT_COUNTS = "add Math.ctz64, Math.clz64, Math.popcount64, Math.ctz32 and Math.popcount32"
+
 /** WP87 S4's release-note words: the squash subject carries them verbatim. */
 const SQLITE_CROSSINGS = "the ffi-nul and overflow sites at sqlite's adapter crossings"
 
@@ -29206,6 +29209,16 @@ const DECLARED = [
     changelog: PAYLOAD_KEEPS_ARENA,
     why: "as panics_io_exit: the function that hands on a `readFileSync` payload drops its `nish_arena_mark` and release, so the bytes it returns outlive its scope",
   },
+  ...[
+    "tests/cases/math_bitcount32.ts",
+    "tests/cases/math_bitcount64.ts",
+    "docs/cookbook/builtin-math-bitcount.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: BIT_COUNTS,
+    why: "a program new in this change: it calls Math.ctz32, Math.popcount32 or a 64-bit count, builtins new in this change, so the reference refuses it as an unknown builtin",
+  })),
 ]
 
 /**
