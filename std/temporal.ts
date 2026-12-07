@@ -142,41 +142,98 @@ const temporalRangeText = (what: string): string => `RangeError: ${what}`
 // range exactly when the high half's sum fits an `i32`, and is that half
 // shifted back over the low one. Past the i64 range JavaScript's Temporal
 // throws a `RangeError` long before, so these give one too.
+//
+// A `Result` is an allocation, so the sums the arithmetic runs on every call
+// (`temporalPlus`, `temporalMinus`, `temporalTimes`) answer a plain `i64`
+// instead: `TEMPORAL_OVERFLOW` where the result leaves the range, and again
+// wherever an operand is `TEMPORAL_OVERFLOW`, so a chain of them is tested
+// once, where it ends. `temporalAdd`, `temporalSub` and `temporalMul` are
+// the same sums as a `Result`.
+
+/**
+ * What `temporalPlus`, `temporalMinus` and `temporalTimes` answer where the
+ * result leaves the i64 range: the least `i64`. No Temporal value comes near
+ * it, so a sum that lands on it exactly is refused too.
+ */
+const TEMPORAL_OVERFLOW: i64 = -2147483648 * 4294967296
 
 /**
  * The `i64` whose bits from 32 up are `high` and whose low 32 bits are those
- * of `low`, or a `RangeError` where `high` does not fit an `i32`.
+ * of `low`, or `TEMPORAL_OVERFLOW` where `high` does not fit an `i32`.
  */
-const temporalJoin = (high: i64, low: i64): Result<i64, string> => {
+const temporalJoin = (high: i64, low: i64): i64 => {
   const h: i32 = toI32(high)
   if (toI64(h) !== high) {
-    return Err(TEMPORAL_RANGE_ERROR)
+    return TEMPORAL_OVERFLOW
   }
-  return Ok((toI64(h) << 32) | (low & 4294967295))
+  return (toI64(h) << 32) | (low & 4294967295)
 }
 
-/** `a + b`, or a `RangeError` where it leaves the i64 range. */
-const temporalAdd = (a: i64, b: i64): Result<i64, string> => {
+/** `x`, or a `RangeError` where it is `TEMPORAL_OVERFLOW`. */
+const temporalChecked = (x: i64): Result<i64, string> => {
+  if (x === TEMPORAL_OVERFLOW) {
+    return Err(TEMPORAL_RANGE_ERROR)
+  }
+  return Ok(x)
+}
+
+/** `a + b`, or `TEMPORAL_OVERFLOW` where it leaves the i64 range or an operand is that. */
+const temporalPlus = (a: i64, b: i64): i64 => {
   // Operands under 2^62 in magnitude, a shift left and back leaving them as
-  // they are, sum without overflow; the halves are the path for the rest.
+  // they are, sum without overflow and above the least `i64`; the halves are
+  // the path for the rest, `TEMPORAL_OVERFLOW` among them.
   if ((a << 1) >> 1 === a && (b << 1) >> 1 === b) {
-    return Ok(((a << 1) >> 1) + ((b << 1) >> 1))
+    return ((a << 1) >> 1) + ((b << 1) >> 1)
+  }
+  if (a === TEMPORAL_OVERFLOW || b === TEMPORAL_OVERFLOW) {
+    return TEMPORAL_OVERFLOW
   }
   const low: i64 = (a & 4294967295) + (b & 4294967295)
   const high: i64 = (a >> 32) + (b >> 32) + (low >> 32)
   return temporalJoin(high, low)
 }
 
-/** `a - b`, or a `RangeError` where it leaves the i64 range. */
-const temporalSub = (a: i64, b: i64): Result<i64, string> => {
+/** `a - b`, or `TEMPORAL_OVERFLOW` where it leaves the i64 range or an operand is that. */
+const temporalMinus = (a: i64, b: i64): i64 => {
   if ((a << 1) >> 1 === a && (b << 1) >> 1 === b) {
-    return Ok(((a << 1) >> 1) - ((b << 1) >> 1))
+    return ((a << 1) >> 1) - ((b << 1) >> 1)
+  }
+  if (a === TEMPORAL_OVERFLOW || b === TEMPORAL_OVERFLOW) {
+    return TEMPORAL_OVERFLOW
   }
   // The low halves' difference is in (-2^32, 2^32): its shift is the borrow.
   const low: i64 = (a & 4294967295) - (b & 4294967295)
   const high: i64 = (a >> 32) - (b >> 32) + (low >> 32)
   return temporalJoin(high, low)
 }
+
+/**
+ * `a * k` for a factor `k` from 1 to 2^20, or `TEMPORAL_OVERFLOW` where it
+ * leaves the i64 range or `a` is that.
+ */
+const temporalTimes = (a: i64, k: integer<1, 1048576>): i64 => {
+  // An `a` that fits an `i32` multiplies directly: the product is under 2^51.
+  const small: i32 = toI32(a)
+  if (toI64(small) === a) {
+    return toI64(small) * toI64(k)
+  }
+  if (a === TEMPORAL_OVERFLOW) {
+    return TEMPORAL_OVERFLOW
+  }
+  // The low half goes in two 16-bit pieces, so every product and sum below
+  // stays under 2^53: `mid` is the low half's product over 2^16.
+  const k64: i64 = toI64(k)
+  const bottom: i64 = (a & 65535) * k64
+  const mid: i64 = ((a >> 16) & 65535) * k64 + (bottom >> 16)
+  const high: i64 = (a >> 32) * k64 + (mid >> 16)
+  return temporalJoin(high, ((mid & 65535) << 16) | (bottom & 65535))
+}
+
+/** `a + b`, or a `RangeError` where it leaves the i64 range. */
+const temporalAdd = (a: i64, b: i64): Result<i64, string> => temporalChecked(temporalPlus(a, b))
+
+/** `a - b`, or a `RangeError` where it leaves the i64 range. */
+const temporalSub = (a: i64, b: i64): Result<i64, string> => temporalChecked(temporalMinus(a, b))
 
 /**
  * A `Duration` field negated. The `Duration` factories refuse the least `i64`
@@ -195,24 +252,11 @@ const temporalNegField = (x: i64): i64 => {
 /** The magnitude of a `Duration` field `x` whose sign is negative when `negative`. */
 const temporalMagnitude = (x: i64, negative: boolean): i64 => (negative ? temporalNegField(x) : x)
 
-/** `x` negated when `negative`, or a `RangeError` where that leaves the i64 range. */
-const temporalSigned = (x: i64, negative: boolean): Result<i64, string> => (negative ? temporalSub(0, x) : Ok(x))
+/** `x` negated when `negative`, or `TEMPORAL_OVERFLOW` where that leaves the i64 range. */
+const temporalSigned = (x: i64, negative: boolean): i64 => (negative ? temporalMinus(0, x) : x)
 
 /** `a * k` for a factor `k` from 1 to 2^20, or a `RangeError` where it leaves the i64 range. */
-const temporalMul = (a: i64, k: integer<1, 1048576>): Result<i64, string> => {
-  // The low half goes in two 16-bit pieces, so every product and sum below
-  // stays under 2^53: `mid` is the low half's product over 2^16.
-  // An `a` that fits an `i32` multiplies directly: the product is under 2^51.
-  const small: i32 = toI32(a)
-  if (toI64(small) === a) {
-    return Ok(toI64(small) * toI64(k))
-  }
-  const k64: i64 = toI64(k)
-  const bottom: i64 = (a & 65535) * k64
-  const mid: i64 = ((a >> 16) & 65535) * k64 + (bottom >> 16)
-  const high: i64 = (a >> 32) * k64 + (mid >> 16)
-  return temporalJoin(high, ((mid & 65535) << 16) | (bottom & 65535))
-}
+const temporalMul = (a: i64, k: integer<1, 1048576>): Result<i64, string> => temporalChecked(temporalTimes(a, k))
 
 // The divisions. Every divisor here is a constant from 2 to a day's
 // nanoseconds, or a rounding increment `temporalIncrement` has bounded to that
@@ -516,23 +560,33 @@ const temporalPutDate = (out: u8[], at: i32, year: i32, month: i32, day: i32): i
 /**
  * Write `ns` nanoseconds of a second as Temporal's automatic precision does:
  * nothing for zero, otherwise a `.` and up to nine digits with the trailing
- * zeros dropped. All nine are written and the zeros then given back, which
- * is one pass rather than a division per zero first.
+ * zeros dropped. All nine are written and the end then moved back over the
+ * zeros, which the last two groups of four digits count: the low group's
+ * zeros, or four and the middle group's, or eight.
  */
 const temporalPutFraction = (out: u8[], at: i32, ns: i32): i32 => {
   if (ns === 0) {
     return at
   }
   const rest: i32 = ns % 100000000
-  let end: i32 = temporalPutByte(out, temporalPutByte(out, at, 46), 48 + toI32(ns / 100000000))
-  end = temporalPut4(out, temporalPut4(out, end, toI32(rest / 10000)), rest % 10000)
-  // Give back the zeros after the first digit, `last` the byte before `end`.
-  const first: i64 = toI64(at) + 1
-  let last: i32 = toI32(toI64(end) - 1)
-  while (toI64(last) > first && last >= 0 && last < toI32(out.length) && out[last] === 48) {
-    last = last - 1
-  }
-  return toI32(toI64(last) + 1)
+  const middle: i32 = toI32(rest / 10000)
+  const low: i32 = rest % 10000
+  const end: i32 = temporalPut4(
+    out,
+    temporalPut4(out, temporalPutByte(out, temporalPutByte(out, at, 46), 48 + toI32(ns / 100000000)), middle),
+    low
+  )
+  // With both groups zero the eight zeros are all, and `1` drops no more.
+  const group: i32 = low !== 0 ? low : middle !== 0 ? middle : 1
+  // Each step takes a constant from an `i32` widened to `i64`, which cannot overflow.
+  const past: i32 = low !== 0 ? end : middle !== 0 ? toI32(toI64(end) - 4) : toI32(toI64(end) - 8)
+  return group % 10 !== 0
+    ? past
+    : group % 100 !== 0
+      ? toI32(toI64(past) - 1)
+      : group % 1000 !== 0
+        ? toI32(toI64(past) - 2)
+        : toI32(toI64(past) - 3)
 }
 
 /** Write `HH:MM:SS` and the fraction of the second. */
@@ -629,9 +683,18 @@ const temporalYearInRange = (year: i32): boolean => year >= -271821 && year <= 2
  * nonnegative and the divisions need no floor.
  */
 const temporalEpochDay = (year: i32, month: i32, day: i32): Result<i64, string> => {
+  const epochDay: i64 = temporalEpochDayOf(year, month, day)
+  if (epochDay === TEMPORAL_OVERFLOW) {
+    return Err(temporalRangeText("PlainDate: the fields are not a date"))
+  }
+  return Ok(epochDay)
+}
+
+/** `temporalEpochDay` without the `Result`: `TEMPORAL_OVERFLOW` for fields that are not a date. */
+const temporalEpochDayOf = (year: i32, month: i32, day: i32): i64 => {
   const shifted: i64 = toI64(year) + 399999
   if (shifted < 0 || shifted > 799999 || month < 1 || month > 12 || day < 1 || day > 31) {
-    return Err(temporalRangeText("PlainDate: the fields are not a date"))
+    return TEMPORAL_OVERFLOW
   }
   const m9: i64 = toI64(month) + 9
   const y: i64 = shifted + m9 / 12
@@ -639,7 +702,7 @@ const temporalEpochDay = (year: i32, month: i32, day: i32): Result<i64, string> 
   const doy: i64 = (toI64(153) * (m9 % 12) + 2) / 5 + toI64(day) - 1
   // 146,816,468 is the 1,000 eras' 146,097,000 days plus the 719,468 from
   // 0000-03-01 to 1970-01-01.
-  return Ok((y / 400) * 146097 + yoe * 365 + yoe / 4 + doy - yoe / 100 - 146816468)
+  return (y / 400) * 146097 + yoe * 365 + yoe / 4 + doy - yoe / 100 - 146816468
 }
 
 /** The days from 1 January to the given date, plus one, in a year that is a leap year when `leap`. */
@@ -847,14 +910,22 @@ class TemporalSpan {
   readonly nanos: i32
 
   /**
-   * A span of `seconds` and `nanos` as given; `temporalSpan` normalizes.
+   * A span of `seconds` and `nanos`, normalized so that `nanos` is in range.
+   * Where the seconds leave the i64 range, or `seconds` or `nanos` is
+   * already `TEMPORAL_OVERFLOW`, the seconds are `TEMPORAL_OVERFLOW`.
    *
    * @param seconds whole seconds
-   * @param nanos the nanoseconds past them, `0 <= nanos < 10^9`
+   * @param nanos nanoseconds to add, of any sign
    */
-  constructor(seconds: i64, nanos: i32) {
-    this.seconds = seconds
-    this.nanos = nanos
+  constructor(seconds: i64, nanos: i64) {
+    if (nanos >= 0 && nanos < TEMPORAL_NS_PER_SECOND) {
+      this.seconds = seconds
+      this.nanos = toI32(nanos)
+    } else {
+      const whole: i64 = temporalPlus(seconds, temporalFloorDiv(nanos, TEMPORAL_NS_PER_SECOND))
+      this.seconds = nanos === TEMPORAL_OVERFLOW ? TEMPORAL_OVERFLOW : whole
+      this.nanos = toI32(temporalFloorMod(nanos, TEMPORAL_NS_PER_SECOND))
+    }
   }
 
   /**
@@ -864,7 +935,18 @@ class TemporalSpan {
    * @returns the sum
    */
   plus(other: TemporalSpan): Result<TemporalSpan, string> {
-    return temporalSpan(temporalAdd(this.seconds, other.seconds).orReturn(), toI64(this.nanos) + toI64(other.nanos))
+    return temporalSpanChecked(this.sum(other))
+  }
+
+  /**
+   * This span plus `other`, its seconds `TEMPORAL_OVERFLOW` where they leave
+   * the i64 range: `plus` with no `Result` to allocate.
+   *
+   * @param other the span to add
+   * @returns the sum
+   */
+  sum(other: TemporalSpan): TemporalSpan {
+    return temporalSpanOf(temporalPlus(this.seconds, other.seconds), toI64(this.nanos) + toI64(other.nanos))
   }
 
   /**
@@ -873,7 +955,17 @@ class TemporalSpan {
    * @returns the span of the same length in the other direction
    */
   negated(): Result<TemporalSpan, string> {
-    return temporalSpan(temporalSub(0, this.seconds).orReturn(), -toI64(this.nanos))
+    return temporalSpanChecked(this.opposite())
+  }
+
+  /**
+   * This span negated, its seconds `TEMPORAL_OVERFLOW` where they leave the
+   * i64 range: `negated` with no `Result` to allocate.
+   *
+   * @returns the span of the same length in the other direction
+   */
+  opposite(): TemporalSpan {
+    return temporalSpanOf(temporalMinus(0, this.seconds), -toI64(this.nanos))
   }
 
   /**
@@ -894,11 +986,22 @@ class TemporalSpan {
    * @returns the days, with the span's sign
    */
   truncDays(): Result<i64, string> {
-    if (this.sign() >= 0) {
-      return Ok(temporalFloorDiv(this.seconds, TEMPORAL_SECONDS_PER_DAY))
+    return temporalChecked(this.wholeDays())
+  }
+
+  /**
+   * `truncDays` without the `Result`: `TEMPORAL_OVERFLOW` for an overflowed span.
+   *
+   * @returns the days, with the span's sign
+   */
+  wholeDays(): i64 {
+    if (this.seconds === TEMPORAL_OVERFLOW) {
+      return TEMPORAL_OVERFLOW
     }
-    const magnitude: TemporalSpan = this.negated().orReturn()
-    return temporalSub(0, temporalFloorDiv(magnitude.seconds, TEMPORAL_SECONDS_PER_DAY))
+    if (this.sign() >= 0) {
+      return temporalFloorDiv(this.seconds, TEMPORAL_SECONDS_PER_DAY)
+    }
+    return temporalMinus(0, temporalFloorDiv(this.opposite().seconds, TEMPORAL_SECONDS_PER_DAY))
   }
 }
 
@@ -906,42 +1009,54 @@ class TemporalSpan {
  * The span of `seconds` and `nanos`, normalized so that `nanos` is in range,
  * or a `RangeError` where the seconds leave the i64 range.
  */
-const temporalSpan = (seconds: i64, nanos: i64): Result<TemporalSpan, string> => {
-  if (nanos >= 0 && nanos < TEMPORAL_NS_PER_SECOND) {
-    return Ok(new TemporalSpan(seconds, toI32(nanos)))
+const temporalSpan = (seconds: i64, nanos: i64): Result<TemporalSpan, string> =>
+  temporalSpanChecked(temporalSpanOf(seconds, nanos))
+
+/**
+ * `temporalSpan` with no `Result` to allocate: where the seconds leave the
+ * i64 range, or `seconds` or `nanos` is already `TEMPORAL_OVERFLOW`, the span's seconds
+ * are `TEMPORAL_OVERFLOW`, which `sum` and `opposite` keep and the caller
+ * tests once, with `temporalSpanChecked`, before it reads the span.
+ */
+const temporalSpanOf = (seconds: i64, nanos: i64): TemporalSpan => new TemporalSpan(seconds, nanos)
+
+/** `span`, or a `RangeError` where `temporalSpanOf` marked its seconds `TEMPORAL_OVERFLOW`. */
+const temporalSpanChecked = (span: TemporalSpan): Result<TemporalSpan, string> => {
+  if (span.seconds === TEMPORAL_OVERFLOW) {
+    return Err(TEMPORAL_RANGE_ERROR)
   }
-  const whole: i64 = temporalAdd(seconds, temporalFloorDiv(nanos, TEMPORAL_NS_PER_SECOND)).orReturn()
-  return Ok(new TemporalSpan(whole, toI32(temporalFloorMod(nanos, TEMPORAL_NS_PER_SECOND))))
+  return Ok(span)
 }
 
 /** The time fields of `d` as one span; its days too, each 24 hours, when `withDays`. */
 const temporalSpanOfDuration = (d: Duration, withDays: boolean): Result<TemporalSpan, string> =>
-  Ok(temporalSpan(temporalDurationSeconds(d, withDays).orReturn(), temporalDurationNanos(d)).orReturn())
+  temporalSpanChecked(temporalDurationSpan(d, withDays))
+
+/** `temporalSpanOfDuration` as `temporalSpanOf` answers it, with no `Result` to allocate. */
+const temporalDurationSpan = (d: Duration, withDays: boolean): TemporalSpan =>
+  temporalSpanOf(temporalDurationSeconds(d, withDays), temporalDurationNanos(d))
 
 /**
  * The whole seconds of `d`'s time fields, and of its days when `withDays`,
  * with each sub-second field's whole seconds; `temporalDurationNanos` is the
- * rest. Arithmetic on the fields, so that nothing is allocated: the sum stays
- * below 2^53 for every valid duration.
+ * rest, or `TEMPORAL_OVERFLOW`. Arithmetic on the fields, so that nothing is
+ * allocated: the sum stays below 2^53 for every valid duration.
  */
-const temporalDurationSeconds = (d: Duration, withDays: boolean): Result<i64, string> => {
-  let seconds: i64 = temporalAdd(
-    temporalAdd(temporalMul(d.hours, 3600).orReturn(), temporalMul(d.minutes, 60).orReturn()).orReturn(),
-    d.seconds
-  ).orReturn()
+const temporalDurationSeconds = (d: Duration, withDays: boolean): i64 => {
+  let seconds: i64 = temporalPlus(temporalPlus(temporalTimes(d.hours, 3600), temporalTimes(d.minutes, 60)), d.seconds)
   if (withDays) {
-    seconds = temporalAdd(seconds, temporalMul(d.days, 86400).orReturn()).orReturn()
+    seconds = temporalPlus(seconds, temporalTimes(d.days, 86400))
   }
   if (d.milliseconds !== 0) {
-    seconds = temporalAdd(seconds, temporalFloorDiv(d.milliseconds, 1000)).orReturn()
+    seconds = temporalPlus(seconds, temporalFloorDiv(d.milliseconds, 1000))
   }
   if (d.microseconds !== 0) {
-    seconds = temporalAdd(seconds, temporalFloorDiv(d.microseconds, 1000000)).orReturn()
+    seconds = temporalPlus(seconds, temporalFloorDiv(d.microseconds, 1000000))
   }
   if (d.nanoseconds !== 0) {
-    seconds = temporalAdd(seconds, temporalFloorDiv(d.nanoseconds, TEMPORAL_NS_PER_SECOND)).orReturn()
+    seconds = temporalPlus(seconds, temporalFloorDiv(d.nanoseconds, TEMPORAL_NS_PER_SECOND))
   }
-  return Ok(seconds)
+  return seconds
 }
 
 /** The nanoseconds `temporalDurationSeconds` leaves out, each field's in `[0, 10^9)`, so below 3 × 10^9. */
@@ -973,8 +1088,10 @@ const temporalNoTime = (d: Duration): boolean =>
  * The epoch day `(year, month, day)` lands on after `years` and `months`,
  * with the day constrained to the new month, then `days` more; `epochDay` is
  * where it starts, used as it is when there are no years or months. A year
- * outside Temporal's range answers the day after `TEMPORAL_MAX_EPOCH_DAY`, so
- * the caller's one range test refuses every answer that is not a date.
+ * outside Temporal's range answers the day after `TEMPORAL_MAX_EPOCH_DAY`, and
+ * a sum that leaves the i64 range, or `days` that already did, answers
+ * `TEMPORAL_OVERFLOW`, so the caller's one `temporalDayInRange` test refuses
+ * every answer that is not a date and `temporalDayRangeText` names why.
  */
 const temporalMovedEpochDay = (
   year0: i32,
@@ -984,45 +1101,52 @@ const temporalMovedEpochDay = (
   years: i64,
   months: i64,
   days: i64
-): Result<i64, string> => {
+): i64 => {
+  if (days === TEMPORAL_OVERFLOW) {
+    return TEMPORAL_OVERFLOW
+  }
   let start: i64 = epochDay
   if (years !== 0 || months !== 0) {
-    const month1: i64 = temporalSub(temporalAdd(toI64(month0), months).orReturn(), 1).orReturn()
-    const year: i64 = temporalAdd(temporalAdd(toI64(year0), years).orReturn(), temporalFloorDiv(month1, 12)).orReturn()
+    const month1: i64 = temporalMinus(temporalPlus(toI64(month0), months), 1)
+    if (month1 === TEMPORAL_OVERFLOW) {
+      return TEMPORAL_OVERFLOW
+    }
+    const year: i64 = temporalPlus(temporalPlus(toI64(year0), years), temporalFloorDiv(month1, 12))
+    if (year === TEMPORAL_OVERFLOW) {
+      return TEMPORAL_OVERFLOW
+    }
     const month: i64 = toI64(temporalModSmall(month1, 12)) + 1
     if (year < -271821 || year > 275760) {
-      return Ok(TEMPORAL_MAX_EPOCH_DAY + 1)
+      return TEMPORAL_MAX_EPOCH_DAY + 1
     }
     const most: i32 = temporalDaysInMonth(year, toI32(month))
-    start = (temporalEpochDay(toI32(year), toI32(month), day0 > most ? most : day0)).orReturn()
+    start = temporalEpochDayOf(toI32(year), toI32(month), day0 > most ? most : day0)
   }
-  return temporalAdd(start, days)
+  return temporalPlus(start, days)
 }
 
-/** `temporalMovedEpochDay`, answering `Err` with the `RangeError` text outside Temporal's range. */
-const temporalAddToDate = (
-  year0: i32,
-  month0: i32,
-  day0: i32,
-  epochDay: i64,
-  years: i64,
-  months: i64,
-  days: i64
-): Result<i64, string> => {
-  const result: i64 = temporalMovedEpochDay(year0, month0, day0, epochDay, years, months, days).orReturn()
-  if (result < TEMPORAL_MIN_EPOCH_DAY || result > TEMPORAL_MAX_EPOCH_DAY) {
-    return Err(temporalRangeText("PlainDate: the date is outside Temporal's range"))
-  }
-  return Ok(result)
-}
+/** Whether `epochDay` is inside Temporal's range of dates. */
+const temporalDayInRange = (epochDay: i64): boolean =>
+  epochDay >= TEMPORAL_MIN_EPOCH_DAY && epochDay <= TEMPORAL_MAX_EPOCH_DAY
+
+/** The `RangeError` text for an epoch day `temporalDayInRange` refuses. */
+const temporalDayRangeText = (epochDay: i64): string =>
+  epochDay === TEMPORAL_OVERFLOW
+    ? TEMPORAL_RANGE_ERROR
+    : temporalRangeText("PlainDate: the date is outside Temporal's range")
 
 /**
  * `span` as a duration whose largest field is `largest` (a day at most), as
  * Temporal's BalanceTimeDuration writes one: every field has the span's sign.
+ * A span `temporalSpanOf` marked overflowed answers the `RangeError`.
  */
 const temporalBalance = (span: TemporalSpan, largest: i32): Result<Duration, string> => {
+  if (span.seconds === TEMPORAL_OVERFLOW) {
+    return Err(TEMPORAL_RANGE_ERROR)
+  }
   const sign: i32 = span.sign()
-  const m: TemporalSpan = sign < 0 ? span.negated().orReturn() : span
+  // Seconds above the least `i64` negate exactly.
+  const m: TemporalSpan = sign < 0 ? span.opposite() : span
   const s: i64 = m.seconds
   const n: i64 = toI64(m.nanos)
   let days: i64 = 0
@@ -1058,24 +1182,45 @@ const temporalBalance = (span: TemporalSpan, largest: i32): Result<Duration, str
       return Err(temporalRangeText("Duration: the length does not fit this module's i64 fields in that unit"))
     }
     if (largest === TEMPORAL_UNIT_MILLISECOND) {
-      ms = temporalAdd(temporalMul(s, 1000).orReturn(), ms).orReturn()
+      ms = temporalPlus(temporalTimes(s, 1000), ms)
     } else if (largest === TEMPORAL_UNIT_MICROSECOND) {
-      us = temporalAdd(temporalAdd(temporalMul(s, 1000000).orReturn(), temporalMul(ms, 1000).orReturn()).orReturn(), us).orReturn()
+      us = temporalPlus(temporalPlus(temporalTimes(s, 1000000), temporalTimes(ms, 1000)), us)
       ms = 0
     } else {
-      ns = temporalAdd(
-        temporalAdd(
-          temporalAdd(temporalMul(temporalMul(s, 1000000).orReturn(), 1000).orReturn(), temporalMul(ms, 1000000).orReturn()).orReturn(),
-          temporalMul(us, 1000).orReturn()
-        ).orReturn(),
+      ns = temporalPlus(
+        temporalPlus(temporalPlus(temporalTimes(temporalTimes(s, 1000000), 1000), temporalTimes(ms, 1000000)), temporalTimes(us, 1000)),
         ns
-      ).orReturn()
+      )
       ms = 0
       us = 0
     }
+    if (ms === TEMPORAL_OVERFLOW || us === TEMPORAL_OVERFLOW || ns === TEMPORAL_OVERFLOW) {
+      return Err(TEMPORAL_RANGE_ERROR)
+    }
   }
+  // Every field is now non-negative and below the sentinel, so negating it is exact.
   const neg: boolean = sign < 0
-  return durationOf(0, 0, 0, temporalSigned(days, neg).orReturn(), temporalSigned(hours, neg).orReturn(), temporalSigned(minutes, neg).orReturn(), temporalSigned(seconds, neg).orReturn(), temporalSigned(ms, neg).orReturn(), temporalSigned(us, neg).orReturn(), temporalSigned(ns, neg).orReturn())
+  if (s < TEMPORAL_MAX_DURATION_SECONDS) {
+    // Fields of one sign whose whole seconds come to under the maximum are
+    // a valid duration: `durationOf`'s checks would pass, so they are skipped.
+    return Ok(
+      new Duration(
+        TemporalSeal.Checked,
+        0,
+        0,
+        0,
+        temporalSigned(days, neg),
+        temporalSigned(hours, neg),
+        temporalSigned(minutes, neg),
+        temporalSigned(seconds, neg),
+        temporalSigned(ms, neg),
+        temporalSigned(us, neg),
+        temporalSigned(ns, neg),
+        sign
+      )
+    )
+  }
+  return durationOf(0, 0, 0, temporalSigned(days, neg), temporalSigned(hours, neg), temporalSigned(minutes, neg), temporalSigned(seconds, neg), temporalSigned(ms, neg), temporalSigned(us, neg), temporalSigned(ns, neg))
 }
 
 // ---------------------------------------------------------------------------
@@ -1679,7 +1824,7 @@ const temporalLocalEpoch = (zone: TemporalZone | null, epochDay: i64, nanoOfDay:
 /** The epoch day `years`, `months` and `days` after `epochDay`, constrained, raising outside Temporal's range. */
 const temporalDatePlus = (epochDay: i64, years: i64, months: i64, days: i64): Result<i64, string> => {
   const civil: i64 = temporalCivilOfEpochDay(epochDay)
-  return temporalAddToDate(
+  const moved: i64 = temporalMovedEpochDay(
     temporalCivilYear(civil),
     temporalCivilMonth(civil),
     temporalCivilDay(civil),
@@ -1688,6 +1833,7 @@ const temporalDatePlus = (epochDay: i64, years: i64, months: i64, days: i64): Re
     months,
     days
   )
+  return temporalDayInRange(moved) ? Ok(moved) : Err(temporalDayRangeText(moved))
 }
 
 /** The instant the origin's date plus a date duration, at the origin's time of day, stands for. */
@@ -1727,7 +1873,11 @@ const temporalCompareI64 = (a: i64, b: i64): i32 => {
  * `largest`, a day at least (Temporal's ISO CalendarDateUntil, in closed form).
  */
 const temporalDateUntil = (one: i64, two: i64, largest: i32): Result<TemporalDiff, string> => {
-  const sign: i32 = temporalSign(temporalSub(two, one).orReturn())
+  const difference: i64 = temporalMinus(two, one)
+  if (difference === TEMPORAL_OVERFLOW) {
+    return Err(TEMPORAL_RANGE_ERROR)
+  }
+  const sign: i32 = temporalSign(difference)
   if (sign === 0) {
     return Ok(new TemporalDiff(0, 0, 0, 0, temporalZeroSpan()))
   }
@@ -1744,24 +1894,30 @@ const temporalDateUntil = (one: i64, two: i64, largest: i32): Result<TemporalDif
     const byDay: i32 = temporalCompareI32(d1, temporalCivilDay(c2))
     const byMonth: i32 = temporalCompareI32(m1, temporalCivilMonth(c2))
     if (largest === TEMPORAL_UNIT_YEAR) {
-      years = temporalSub(toI64(temporalCivilYear(c2)), toI64(y1)).orReturn()
+      years = temporalMinus(toI64(temporalCivilYear(c2)), toI64(y1))
       const past: i32 = byMonth !== 0 ? byMonth : byDay
       if (years !== 0 && past === sign) {
-        years = temporalSub(years, toI64(sign)).orReturn()
+        years = temporalMinus(years, toI64(sign))
       }
     }
-    const base: i64 = temporalAdd(temporalMul(temporalAdd(toI64(y1), years).orReturn(), 12).orReturn(), toI64(m1)).orReturn()
-    const target: i64 = temporalAdd(
-      temporalMul(toI64(temporalCivilYear(c2)), 12).orReturn(),
-      toI64(temporalCivilMonth(c2))
-    ).orReturn()
-    months = temporalSub(target, base).orReturn()
+    const base: i64 = temporalPlus(temporalTimes(temporalPlus(toI64(y1), years), 12), toI64(m1))
+    const target: i64 = temporalPlus(temporalTimes(toI64(temporalCivilYear(c2)), 12), toI64(temporalCivilMonth(c2)))
+    months = temporalMinus(target, base)
     if (months !== 0 && byDay === sign) {
-      months = temporalSub(months, toI64(sign)).orReturn()
+      months = temporalMinus(months, toI64(sign))
+    }
+    if (years === TEMPORAL_OVERFLOW || months === TEMPORAL_OVERFLOW) {
+      return Err(TEMPORAL_RANGE_ERROR)
     }
   }
-  const start: i64 = temporalAddToDate(y1, m1, d1, one, years, months, 0).orReturn()
-  let days: i64 = temporalSub(two, start).orReturn()
+  const start: i64 = temporalMovedEpochDay(y1, m1, d1, one, years, months, 0)
+  if (!temporalDayInRange(start)) {
+    return Err(temporalDayRangeText(start))
+  }
+  let days: i64 = temporalMinus(two, start)
+  if (days === TEMPORAL_OVERFLOW) {
+    return Err(TEMPORAL_RANGE_ERROR)
+  }
   let weeks: i64 = 0
   if (largest === TEMPORAL_UNIT_WEEK) {
     weeks = temporalTruncDiv(days, 7)
@@ -2780,11 +2936,8 @@ const temporalReadInRange = (r: TemporalReader, withTime: boolean): boolean => {
   if (!temporalYearInRange(r.year)) {
     return false
   }
-  const epochDay: Result<i64, string> = temporalEpochDay(r.year, r.month, r.day)
-  if (!epochDay.ok) {
-    return false
-  }
-  const day: i64 = epochDay.value
+  // Fields that are no date give `TEMPORAL_OVERFLOW`, below the least epoch day.
+  const day: i64 = temporalEpochDayOf(r.year, r.month, r.day)
   if (day < TEMPORAL_MIN_EPOCH_DAY || day > TEMPORAL_MAX_EPOCH_DAY) {
     return false
   }
@@ -2824,7 +2977,9 @@ enum TemporalSeal {
  */
 export const plainDateOf = (isoYear: i32, isoMonth: i32, isoDay: i32): Result<PlainDate, string> => {
   temporalCheckDate("PlainDate", toI64(isoYear), toI64(isoMonth), toI64(isoDay)).orReturn()
-  const epochDay: i64 = temporalEpochDay(isoYear, isoMonth, isoDay).orReturn()
+  // The fields are a date, so `epochDay` is not `TEMPORAL_OVERFLOW`; were it,
+  // it would be below the least epoch day.
+  const epochDay: i64 = temporalEpochDayOf(isoYear, isoMonth, isoDay)
   if (epochDay < TEMPORAL_MIN_EPOCH_DAY || epochDay > TEMPORAL_MAX_EPOCH_DAY) {
     return Err(temporalRangeText("PlainDate: the date is outside Temporal's range"))
   }
@@ -2965,11 +3120,11 @@ export class PlainDate {
    * @returns the new date
    */
   add(duration: Duration): Result<PlainDate, string> {
-    let days: i64 = temporalAdd(temporalMul(duration.weeks, 7).orReturn(), duration.days).orReturn()
+    let days: i64 = temporalPlus(temporalTimes(duration.weeks, 7), duration.days)
     if (!temporalNoTime(duration)) {
-      days = temporalAdd(days, temporalSpanOfDuration(duration, false).orReturn().truncDays().orReturn()).orReturn()
+      days = temporalPlus(days, temporalDurationSpan(duration, false).wholeDays())
     }
-    const epochDay: i64 = temporalAddToDate(
+    const epochDay: i64 = temporalMovedEpochDay(
       this.year,
       this.month,
       this.day,
@@ -2977,7 +3132,10 @@ export class PlainDate {
       duration.years,
       duration.months,
       days
-    ).orReturn()
+    )
+    if (!temporalDayInRange(epochDay)) {
+      return Err(temporalDayRangeText(epochDay))
+    }
     return temporalDateOfEpochDay(epochDay)
   }
 
@@ -3002,7 +3160,8 @@ export class PlainDate {
    */
   until(other: PlainDate, options: DifferenceOptions | null = null): Result<Duration, string> {
     if (options === null) {
-      return durationOf(0, 0, 0, temporalSub(other.epochDay, this.epochDay).orReturn())
+      // Two dates' epoch days are within 2^27 of 0: the difference never overflows.
+      return durationOf(0, 0, 0, temporalMinus(other.epochDay, this.epochDay))
     }
     const s: TemporalSettings = temporalDateSettings("PlainDate.until", options, false).orReturn()
     return temporalWallDifference(this.epochDay, 0, other.epochDay, 0, s, false)
@@ -3019,7 +3178,8 @@ export class PlainDate {
    */
   since(other: PlainDate, options: DifferenceOptions | null = null): Result<Duration, string> {
     if (options === null) {
-      return durationOf(0, 0, 0, temporalSub(this.epochDay, other.epochDay).orReturn())
+      // Two dates' epoch days are within 2^27 of 0: the difference never overflows.
+      return durationOf(0, 0, 0, temporalMinus(this.epochDay, other.epochDay))
     }
     const s: TemporalSettings = temporalDateSettings("PlainDate.since", options, true).orReturn()
     return temporalWallDifference(this.epochDay, 0, other.epochDay, 0, s, true)
@@ -3273,7 +3433,10 @@ export class PlainYearMonth {
       return Err(temporalRangeText("PlainYearMonth.add: only years and months can be added"))
     }
     const first: i64 = temporalFirstOfMonth("PlainYearMonth.add", this.year, this.month).orReturn()
-    const moved: i64 = temporalAddToDate(this.year, this.month, 1, first, duration.years, duration.months, 0).orReturn()
+    const moved: i64 = temporalMovedEpochDay(this.year, this.month, 1, first, duration.years, duration.months, 0)
+    if (!temporalDayInRange(moved)) {
+      return Err(temporalDayRangeText(moved))
+    }
     const date: PlainDate = temporalDateOfEpochDay(moved).orReturn()
     return plainYearMonthOf(date.year, date.month)
   }
@@ -3698,7 +3861,8 @@ export class PlainTime {
    * @returns the new time
    */
   add(duration: Duration): Result<PlainTime, string> {
-    const span: TemporalSpan = temporalSpanOfDuration(duration, false).orReturn()
+    // A valid duration's time fields total under 2^53 seconds: the span never overflows.
+    const span: TemporalSpan = temporalDurationSpan(duration, false)
     const seconds: i32 = temporalModSmall(span.seconds, 86400)
     // `seconds` is below a day and `span.nanos` below a second, so their sum
     // in nanoseconds is under 10^14; `nanoOfDay` is below a day's nanoseconds.
@@ -4208,22 +4372,27 @@ export class PlainDateTime {
     let carryDays: i64 = 0
     let nanoOfDay: i64 = this.nanoOfDay
     if (!temporalNoTime(duration)) {
-      const seconds: i64 = temporalDurationSeconds(duration, false).orReturn()
-      const nanos: i64 = temporalAdd(temporalDurationNanos(duration), this.nanoOfDay).orReturn()
-      const total: i64 = temporalAdd(seconds, temporalFloorDiv(nanos, TEMPORAL_NS_PER_SECOND)).orReturn()
+      const nanos: i64 = temporalPlus(temporalDurationNanos(duration), this.nanoOfDay)
+      const total: i64 = temporalPlus(temporalDurationSeconds(duration, false), temporalFloorDiv(nanos, TEMPORAL_NS_PER_SECOND))
+      if (nanos === TEMPORAL_OVERFLOW || total === TEMPORAL_OVERFLOW) {
+        return Err(TEMPORAL_RANGE_ERROR)
+      }
       carryDays = temporalFloorDiv(total, TEMPORAL_SECONDS_PER_DAY)
       nanoOfDay =
         toI64(temporalModSmall(total, 86400)) * 1000000000 + toI64(temporalModSmall(nanos, 1000000000))
     }
-    const epochDay: i64 = temporalAddToDate(
+    const epochDay: i64 = temporalMovedEpochDay(
       this.year,
       this.month,
       this.day,
       this.epochDay,
       duration.years,
       duration.months,
-      temporalAdd(temporalAdd(temporalMul(duration.weeks, 7).orReturn(), duration.days).orReturn(), carryDays).orReturn()
-    ).orReturn()
+      temporalPlus(temporalPlus(temporalTimes(duration.weeks, 7), duration.days), carryDays)
+    )
+    if (!temporalDayInRange(epochDay)) {
+      return Err(temporalDayRangeText(epochDay))
+    }
     const civil: i64 = temporalCivilOfEpochDay(epochDay)
     const secs: i64 = toI64(nanoOfDay / TEMPORAL_NS_PER_SECOND)
     const sub: i32 = toI32(nanoOfDay % TEMPORAL_NS_PER_SECOND)
@@ -4250,7 +4419,7 @@ export class PlainDateTime {
    */
   until(other: PlainDateTime, options: DifferenceOptions | null = null): Result<Duration, string> {
     if (options === null) {
-      return temporalBalance(temporalDateTimeSpan(this, other).orReturn(), TEMPORAL_UNIT_DAY)
+      return temporalBalance(temporalDateTimeSpan(this, other), TEMPORAL_UNIT_DAY)
     }
     const s: TemporalSettings = temporalDateTimeSettings("PlainDateTime.until", options, false).orReturn()
     return temporalWallDifference(this.epochDay, this.nanoOfDay, other.epochDay, other.nanoOfDay, s, false)
@@ -4267,7 +4436,7 @@ export class PlainDateTime {
    */
   since(other: PlainDateTime, options: DifferenceOptions | null = null): Result<Duration, string> {
     if (options === null) {
-      return temporalBalance(temporalDateTimeSpan(other, this).orReturn(), TEMPORAL_UNIT_DAY)
+      return temporalBalance(temporalDateTimeSpan(other, this), TEMPORAL_UNIT_DAY)
     }
     const s: TemporalSettings = temporalDateTimeSettings("PlainDateTime.since", options, true).orReturn()
     return temporalWallDifference(this.epochDay, this.nanoOfDay, other.epochDay, other.nanoOfDay, s, true)
@@ -4359,11 +4528,8 @@ const temporalDateTimeSettings = (
   )
 
 /** The span from `a` to `b`, every day 24 hours. */
-const temporalDateTimeSpan = (a: PlainDateTime, b: PlainDateTime): Result<TemporalSpan, string> =>
-  temporalSpan(
-    temporalMul(temporalSub(b.epochDay, a.epochDay).orReturn(), 86400).orReturn(),
-    temporalSub(b.nanoOfDay, a.nanoOfDay).orReturn()
-  )
+const temporalDateTimeSpan = (a: PlainDateTime, b: PlainDateTime): TemporalSpan =>
+  temporalSpanOf(temporalTimes(temporalMinus(b.epochDay, a.epochDay), 86400), temporalMinus(b.nanoOfDay, a.nanoOfDay))
 
 /**
  * `Temporal.PlainDateTime.from(text)`: the date-time an RFC 9557 string
@@ -4651,11 +4817,11 @@ export class Duration {
     const us: u64 = toU64(temporalMagnitude(this.microseconds, k))
     const ns: u64 = toU64(temporalMagnitude(this.nanoseconds, k))
     let fraction: u64 = (ms % 1000) * 1000000 + (us % 1000000) * 1000 + (ns % 1000000000)
-    // Both terms are under 2^53, so the shift left and back leaves each as it
-    // is and shows the prover a sum that cannot overflow.
-    const secondsPart: i64 = temporalMagnitude(this.seconds, k)
-    const carried: i64 = toI64(ms / 1000 + us / 1000000 + ns / 1000000000 + fraction / 1000000000)
-    const wholeSeconds: i64 = ((secondsPart << 1) >> 1) + ((carried << 1) >> 1)
+    // Both terms are under 2^53, so the sum cannot overflow.
+    const wholeSeconds: i64 = temporalPlus(
+      temporalMagnitude(this.seconds, k),
+      toI64(ms / 1000 + us / 1000000 + ns / 1000000000 + fraction / 1000000000)
+    )
     fraction = fraction % 1000000000
     const withSeconds: boolean = wholeSeconds !== 0 || fraction !== 0 || zeroAbove
     if (this.hours !== 0 || this.minutes !== 0 || withSeconds) {
@@ -4732,8 +4898,11 @@ export class Duration {
     }
     const a: i32 = temporalLargestUnit(this)
     const b: i32 = temporalLargestUnit(other)
-    const sum: TemporalSpan = temporalSpanOfDuration(this, true).orReturn().plus(temporalSpanOfDuration(other, true).orReturn()).orReturn()
-    return (temporalBalance(sum, a > b ? a : b))
+    const sum: TemporalSpan = temporalDurationSpan(this, true).sum(temporalDurationSpan(other, true))
+    if (sum.seconds === TEMPORAL_OVERFLOW) {
+      return Err(TEMPORAL_RANGE_ERROR)
+    }
+    return temporalBalance(sum, a > b ? a : b)
   }
 
   /**
@@ -4951,7 +5120,7 @@ const temporalWholeSeconds = (
     (ns >> 32) +
     (rest >> 32) +
     (low >> 32)
-  const whole: i64 = temporalJoin(high, low).orReturn()
+  const whole: i64 = temporalChecked(temporalJoin(high, low)).orReturn()
   return whole < 0 ? temporalSub(0, whole) : Ok(whole)
 }
 
@@ -5397,8 +5566,12 @@ export class Instant {
     if (duration.years !== 0 || duration.months !== 0 || duration.weeks !== 0 || duration.days !== 0) {
       return Err(temporalRangeText("Instant: a duration with days or larger units cannot be added to an instant"))
     }
-    const span: TemporalSpan = temporalSpanOfDuration(duration, false).orReturn()
-    return instantOf(temporalAdd(this.epochSeconds, span.seconds).orReturn(), toI64(this.nanosecondOfSecond) + toI64(span.nanos))
+    const span: TemporalSpan = temporalDurationSpan(duration, false)
+    const seconds: i64 = temporalPlus(this.epochSeconds, span.seconds)
+    if (seconds === TEMPORAL_OVERFLOW) {
+      return Err(TEMPORAL_RANGE_ERROR)
+    }
+    return instantOf(seconds, toI64(this.nanosecondOfSecond) + toI64(span.nanos))
   }
 
   /**
@@ -5421,10 +5594,10 @@ export class Instant {
    */
   until(other: Instant, options: DifferenceOptions | null = null): Result<Duration, string> {
     if (options === null) {
-      return temporalBalance(temporalInstantSpan(this, other).orReturn(), TEMPORAL_UNIT_SECOND)
+      return temporalBalance(temporalInstantSpan(this, other), TEMPORAL_UNIT_SECOND)
     }
     return temporalTimeDifference(
-      temporalInstantSpan(this, other).orReturn(),
+      temporalSpanChecked(temporalInstantSpan(this, other)).orReturn(),
       temporalInstantSettings("Instant.until", options, false).orReturn(),
       false
     )
@@ -5441,10 +5614,10 @@ export class Instant {
    */
   since(other: Instant, options: DifferenceOptions | null = null): Result<Duration, string> {
     if (options === null) {
-      return temporalBalance(temporalInstantSpan(other, this).orReturn(), TEMPORAL_UNIT_SECOND)
+      return temporalBalance(temporalInstantSpan(other, this), TEMPORAL_UNIT_SECOND)
     }
     return temporalTimeDifference(
-      temporalInstantSpan(this, other).orReturn(),
+      temporalSpanChecked(temporalInstantSpan(this, other)).orReturn(),
       temporalInstantSettings("Instant.since", options, true).orReturn(),
       true
     )
@@ -5465,7 +5638,7 @@ export class Instant {
     const unit: i32 = temporalRoundingUnit(what, options, TEMPORAL_UNIT_HOUR).orReturn()
     temporalCheckIncrement(what, inc, temporalDayIn(unit), true).orReturn()
     const r: TemporalSpan = temporalRoundUnsigned(
-      new TemporalSpan(this.epochSeconds, this.nanosecondOfSecond),
+      new TemporalSpan(this.epochSeconds, toI64(this.nanosecondOfSecond)),
       temporalIncrementNanos(unit, inc).orReturn(),
       temporalUnsignedMode(mode, false)
     ).orReturn()
@@ -5490,9 +5663,9 @@ const temporalInstantSettings = (
   )
 
 /** The span from `a` to `b`. */
-const temporalInstantSpan = (a: Instant, b: Instant): Result<TemporalSpan, string> =>
-  temporalSpan(
-    temporalSub(b.epochSeconds, a.epochSeconds).orReturn(),
+const temporalInstantSpan = (a: Instant, b: Instant): TemporalSpan =>
+  temporalSpanOf(
+    temporalMinus(b.epochSeconds, a.epochSeconds),
     toI64(b.nanosecondOfSecond) - toI64(a.nanosecondOfSecond)
   )
 
@@ -5673,14 +5846,22 @@ const temporalInstantParse = (text: string): Result<Instant | null, string> => {
     const civil: i64 = temporalFastDate(text)
     const nanoOfDay: i64 = civil < 0 ? -1 : temporalFastTime(text, timeEnd)
     if (nanoOfDay >= 0) {
-      const day: i64 = temporalEpochDay(
-        temporalCivilYear(civil),
-        temporalCivilMonth(civil),
-        temporalCivilDay(civil)
+      // A four-digit year keeps the day within ±4 × 10^6 and the offset is below a
+      // day, so the sums never overflow; fields that are no date give
+      // `TEMPORAL_OVERFLOW`, which the sums keep and `temporalChecked` answers.
+      const seconds: i64 = temporalChecked(
+        temporalMinus(
+          temporalPlus(
+            temporalTimes(
+              temporalEpochDayOf(temporalCivilYear(civil), temporalCivilMonth(civil), temporalCivilDay(civil)),
+              86400
+            ),
+            nanoOfDay / TEMPORAL_NS_PER_SECOND
+          ),
+          offsetSeconds
+        )
       ).orReturn()
-      // A four-digit year keeps `day` within ±4 × 10^6 and the offset is below a
-      // day, so the checked sums never raise.
-      const made: Result<Instant, string> = instantOf((temporalSub((temporalAdd(temporalMul(day, 86400).orReturn(), nanoOfDay / TEMPORAL_NS_PER_SECOND)).orReturn(), offsetSeconds)).orReturn(), nanoOfDay % TEMPORAL_NS_PER_SECOND)
+      const made: Result<Instant, string> = instantOf(seconds, nanoOfDay % TEMPORAL_NS_PER_SECOND)
       if (!made.ok) {
         return Ok(temporalNoInstant())
       }
@@ -5691,15 +5872,17 @@ const temporalInstantParse = (text: string): Result<Instant | null, string> => {
   if (!r.ok || !r.hasTime || (!r.utc && !r.hasOffset) || !temporalYearInRange(r.year)) {
     return Ok(temporalNoInstant())
   }
-  const day: i64 = temporalEpochDay(r.year, r.month, r.day).orReturn()
-  // The years in range keep `day` within ±4 × 10^8 and the offset is
-  // below a day, so these checked sums never raise.
-  const seconds: i64 = temporalAdd(
-    temporalMul(day, 86400).orReturn(),
+  // The years in range keep the day within ±4 × 10^8 and the offset is below
+  // a day, so these sums never overflow; fields that are no date give
+  // `TEMPORAL_OVERFLOW`, which the sums keep and `temporalChecked` answers.
+  const seconds: i64 = temporalPlus(
+    temporalTimes(temporalEpochDayOf(r.year, r.month, r.day), 86400),
     toI64(r.hour) * 3600 + toI64(r.minute) * 60 + toI64(r.second)
+  )
+  const nanos: i64 = temporalMinus(toI64(r.fraction), r.offsetNanos)
+  const exactSeconds: i64 = temporalChecked(
+    temporalPlus(seconds, nanos === TEMPORAL_OVERFLOW ? nanos : temporalFloorDiv(nanos, TEMPORAL_NS_PER_SECOND))
   ).orReturn()
-  const nanos: i64 = temporalSub(toI64(r.fraction), r.offsetNanos).orReturn()
-  const exactSeconds: i64 = temporalAdd(seconds, temporalFloorDiv(nanos, TEMPORAL_NS_PER_SECOND)).orReturn()
   const exactNanos: i64 = temporalFloorMod(nanos, TEMPORAL_NS_PER_SECOND)
   if (!temporalInstantInRange(exactSeconds, exactNanos)) {
     return Ok(temporalNoInstant())
@@ -6184,15 +6367,18 @@ export class ZonedDateTime {
   add(duration: Duration): Result<ZonedDateTime, string> {
     let seconds: i64 = this.epochSeconds
     if (duration.years !== 0 || duration.months !== 0 || duration.weeks !== 0 || duration.days !== 0) {
-      const epochDay: i64 = temporalAddToDate(
+      const epochDay: i64 = temporalMovedEpochDay(
         this.year,
         this.month,
         this.day,
         this.epochDay,
         duration.years,
         duration.months,
-        temporalAdd(temporalMul(duration.weeks, 7).orReturn(), duration.days).orReturn()
-      ).orReturn()
+        temporalPlus(temporalTimes(duration.weeks, 7), duration.days)
+      )
+      if (!temporalDayInRange(epochDay)) {
+        return Err(temporalDayRangeText(epochDay))
+      }
       const local: i64 = temporalAdd(
         temporalMul(epochDay, 86400).orReturn(),
         toI64(this.nanoOfDay / TEMPORAL_NS_PER_SECOND)
@@ -6488,7 +6674,7 @@ const temporalZonedDifference = (
   const d: TemporalDiff = s.rounds()
     ? temporalRoundRelative(
         exact,
-        new TemporalSpan(b.epochSeconds, b.nanosecondOfSecond),
+        new TemporalSpan(b.epochSeconds, toI64(b.nanosecondOfSecond)),
         a.epochDay,
         a.nanoOfDay,
         a.zone,
