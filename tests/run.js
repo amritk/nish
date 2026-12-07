@@ -42077,6 +42077,55 @@ if (!only || "handler-ring base".includes(only)) {
     )
   }
 }
+// bench/handler-ring/sends.awk turns two batches of `uring-stats signal`
+// lines into SENDs per response: the second batch's `sends` sum less the
+// first's, over loadgen's window rate times the seconds between the signals.
+// The fixture's two sets wrote 100 + 50 SENDs, then 400 + 250: 500 SENDs over
+// 1000 rps * 0.25 s = 250 responses is 2.000. A listener's close line and
+// another program line between them are not counted; a batch missing a line,
+// a run with no first batch or a window with no rate prints n/a.
+if (!only || "handler-ring sends".includes(only)) {
+  const awk = path.join(root, "bench", "handler-ring", "sends.awk")
+  const dir = path.join(buildDir, "handler-ring-sends")
+  fs.mkdirSync(dir, { recursive: true })
+  const err = path.join(dir, "server.err")
+  const sig = (port, sends) =>
+    `uring-stats signal port=${port} sends=${sends} pool_new=3 pool_held=1 pool_cached=2 live=9 slots=16 enters=7 windows=1 window_waits=0 nobufs=0 parked=0 parked_peak=0 parked_rearms=0 taskrun_stale=0\n`
+  const run = (mark, dt, line, text) => {
+    fs.writeFileSync(err, text)
+    const r = spawnSync("awk", ["-v", `mark=${mark}`, "-v", `dt=${dt}`, "-v", `line=${line}`, "-f", awk, err], {
+      encoding: "utf8",
+    })
+    return r.status === 0 ? r.stdout.trim() : `exit ${r.status}: ${r.stderr}`
+  }
+  const line = "rps=1000.0 sent=60000 p50_ms=0.4"
+  const both =
+    sig(8080, 100) +
+    sig(8081, 50) +
+    "uring-stats close port=8082 sends=9999 pool_new=0\n" +
+    "server: handled sends=7777\n" +
+    sig(8080, 400) +
+    sig(8081, 250)
+  const got = [
+    run(2, 0.25, line, both),
+    run(2, 0.25, line, sig(8080, 100) + sig(8081, 50) + sig(8080, 400)),
+    run(0, 0.25, line, ""),
+    run(2, 0.25, "sent=60000", both),
+  ]
+  check(
+    "handler-ring: sends.awk counts the SENDs between the two signals per response, n/a when a batch is short",
+    got.join(" | ") === "sends_rsp=2.000 | sends_rsp=n/a | sends_rsp=n/a | sends_rsp=n/a",
+    got.join(" | ")
+  )
+  const runSh = fs.readFileSync(path.join(root, "bench", "handler-ring", "run.sh"), "utf8")
+  check(
+    "handler-ring: run.sh signals twice in the window and adds sends.awk's sends_rsp to each round's line",
+    /mark=\$\(grep -c '\^uring-stats signal ' "\$out\/server\.err"/.test(runSh) &&
+      /-f "\$root\/bench\/handler-ring\/sends\.awk" "\$out\/\$design-\$c-\$r\.err"/.test(runSh) &&
+      /line="\$line \$segs\$sends"/.test(runSh),
+    "run.sh's second signal, its sends.awk call or its round line moved; this check reads all three"
+  )
+}
 }
 
 // WP40 §2a at run time: a dependency's grant with arguments, held by the WP37
