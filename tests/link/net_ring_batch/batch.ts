@@ -6,12 +6,12 @@
 // wait for 16; one write and a wait for 16 with a `maxWaitMs` of 50 answers
 // the one event after that bound, not the 2,000 ms timeout; one write and a
 // `pollWaitBatchUs` window of 300 microseconds answers in under a
-// millisecond; an idle wait for
-// 4 answers 0 at its timeout; and a `ready` of 8 slots ends a wait for 16 at
-// 4 pairs without waiting. tests/run.js's `net_ring` section runs this mode
-// under `noepoll.c`, which makes every epoll wait answer EPERM: the loop holds
-// only ring slots, so each wait sleeps on its ring directly, and a wait that
-// reached epoll would fail the run.
+// millisecond; an idle wait for 4 answers 0 at its timeout; a `ready` of 8
+// slots ends a wait for 16 at 4 pairs without waiting; and `pollWait` takes
+// the other 12. tests/run.js's `net_ring` section runs this mode under
+// `noepoll.c`, which makes every epoll wait answer EPERM: the loop holds only
+// ring slots, so each `pollWaitBatch` and `pollWait` sleeps on its ring
+// directly, and a wait that reached epoll would fail the run.
 //
 // With `signal`: the loop also watches `signalFd()`. One client writes, and
 // the program asks for 256 events with a `maxWaitMs` of INT32_MAX, whose
@@ -49,6 +49,22 @@
 // stats lines must show it slept in 6 to 8 slices, not one and not the 40 a
 // window whose enters were cut to the ring's 10 ms sleep bound takes.
 //
+// With `mixed`: the loop holds the slots, the listener, `signalFd()` and a
+// UDP socket, so `nr_batch` watches neither ordinary descriptor during its
+// window (NURING-46). One byte opens a window of 400 ms, and a child (this
+// program, `sender <port>`) sends a datagram 100 ms later; then one byte
+// opens a window of 600 ms and the `killer` sends SIGTERM 300 ms later. The
+// program loops on `pollWaitBatch` for 256, as a server does: each event
+// waits its window out, and the call that takes it waits a second window for
+// the 255 still missing, so each must be reported between the first window's
+// end and two windows after the first wait began, with 50 and 150 ms of
+// slack.
+//
+// With `refused`, run under `net_ring_fallback/deny.c`, which refuses
+// io_uring_setup: `netRingState()` must be -1, and two waits for 8 with a
+// `maxWaitMs` of 3,000 on the listener's loop, now a descriptor's, must
+// answer an accept and a byte at once, as `pollWait` does.
+//
 // Exit 0 is a pass, 2 says the kernel refused rings (the section's skip), 5
 // that the UDP socket did not take the closed number (`reuse`'s skip), and 1
 // is a failure, with its line.
@@ -70,6 +86,7 @@ import {
   tcpConnect,
   tcpListenFlags,
   udpBind,
+  udpRecvFrom,
   udpSendTo,
 } from "nish:net"
 import { kill, monotonicNanos, readSignal, signalFd, spawn, waitPid } from "nish:process"
@@ -344,11 +361,184 @@ const reuse = (loop: i32, viaFile: boolean): i32 => {
   return 0
 }
 
+/**
+ * The `sender` mode: wait 100 ms on an empty loop, then send one datagram to
+ * `port` on 127.0.0.1.
+ * @param port the receiver's port
+ * @returns the exit status
+ */
+const sender = (port: i32): i32 => {
+  const idle: i32 = pollCreate()
+  const ready: i32[] = new Array<i32>(2)
+  pollWait(idle, ready, 100)
+  const out: i32 = udpBind("127.0.0.1", 0, 0)
+  const to: u8[] = new Array<u8>(18)
+  netAddress(to, "127.0.0.1", port)
+  const one: u8[] = [120]
+  return out >= 0 && udpSendTo(out, one, 0, 1, to, 0, 0) === 1 ? 0 : 1
+}
+
+/**
+ * One step of the `mixed` mode: a client writes one byte, a child starts that
+ * makes `token` ready 100 ms (`sender`) or 300 ms (`killer`) later, and the
+ * program loops on a batch for 256 with a window of `windowMs`, as a server
+ * does, until `token` is reported.
+ * @param loop the loop, holding slots, the listener, `signalFd()` and the UDP receiver
+ * @param ready the pairs
+ * @param clients the client sockets
+ * @param child the child's argv
+ * @param token the token the child makes ready
+ * @param windowMs the batch's maxWaitMs
+ * @param buf where a slot's bytes go
+ * @returns the milliseconds from the first wait to the call that reported `token`, or -1
+ */
+const mixedStep = (
+  loop: i32,
+  ready: i32[],
+  clients: i32[],
+  child: string[],
+  token: i32,
+  windowMs: i32,
+  buf: u8[],
+): i64 => {
+  if (!poke(clients, 1)) {
+    console.log("a client's write did not take its byte")
+    return -1
+  }
+  if (spawn(child) <= 0) {
+    console.log(`the ${child[1]} did not start`)
+    return -1
+  }
+  const started: i64 = monotonicNanos()
+  while (since(started) < 10000) {
+    const n: i32 = pollWaitBatch(loop, ready, 10000, 256, windowMs)
+    if (n < 0) {
+      console.log(`a wait for 256 answered ${n}`)
+      return -1
+    }
+    let seen: boolean = false
+    for (let k: i32 = 0; k < n; k++) {
+      if (ready[2 * k] === token) {
+        seen = true
+      } else if (ready[2 * k] >= 0 && drain(ready[2 * k], buf) < 0) {
+        console.log("a slot's read failed")
+        return -1
+      }
+    }
+    if (seen) {
+      return since(started)
+    }
+  }
+  console.log(`token ${token} was not reported within 10 s`)
+  return -1
+}
+
+/**
+ * The `mixed` mode: a loop holding ring slots, the ring listener,
+ * `signalFd()` and a UDP socket. The ordinary descriptors make the batch
+ * window one `nr_batch` does not watch, so a datagram or SIGTERM that comes
+ * during it waits the window out (NURING-46). The next call takes it from its
+ * first wait, and, one event being short of 256, waits a second window before
+ * it answers: the program sees it twice `maxWaitMs` after the first wait
+ * began, less than that after it came. Each must be reported no sooner than
+ * the first window's end, less 50 ms, and before two windows and 150 ms.
+ * @param loop the loop
+ * @param receiver the UDP receiver, in the loop as `DATAGRAM`
+ * @param sig the signal descriptor, in the loop as `SIGNAL`
+ * @param clients the client sockets
+ * @param ready the pairs
+ * @param buf where a slot's bytes go
+ * @returns the exit status
+ */
+const mixed = (loop: i32, receiver: i32, sig: i32, clients: i32[], ready: i32[], buf: u8[]): i32 => {
+  const pid: string | null = realpathSync("/proc/self")
+  const self: string | null = realpathSync("/proc/self/exe")
+  if (pid === null || self === null) {
+    console.log("/proc/self could not be read")
+    return 1
+  }
+  const port: string = `${netLocalPort(receiver)}`
+  const gram: i64 = mixedStep(loop, ready, clients, [self, "sender", port], DATAGRAM, 400, buf)
+  if (gram < 0) {
+    return 1
+  }
+  const from: u8[] = new Array<u8>(18)
+  const meta: i32[] = new Array<i32>(2)
+  if (udpRecvFrom(receiver, buf, 0, toI32(buf.length), from, meta) !== 1) {
+    console.log("the datagram could not be read")
+    return 1
+  }
+  if (gram < 350 || gram >= 950) {
+    console.log(`a datagram sent 100 ms into a 400 ms window was reported after ${gram} ms, not in 350 to 950`)
+    return 1
+  }
+  console.log(`mixed: a datagram sent 100 ms into a 400 ms window was reported after ${gram} ms`)
+  const term: i64 = mixedStep(loop, ready, clients, [self, "killer", pid.substring(6)], SIGNAL, 600, buf)
+  if (term < 0) {
+    return 1
+  }
+  if (readSignal(sig) !== 15) {
+    console.log("the signal read was not SIGTERM")
+    return 1
+  }
+  if (term < 550 || term >= 1350) {
+    console.log(`a SIGTERM sent 300 ms into a 600 ms window was reported after ${term} ms, not in 550 to 1350`)
+    return 1
+  }
+  console.log(`mixed: a SIGTERM sent 300 ms into a 600 ms window was reported after ${term} ms`)
+  return 0
+}
+
+/**
+ * The `refused` mode, run with io_uring_setup refused: the ring listener
+ * falls back to descriptors, and a batch on its loop answers as `pollWait`
+ * does, at once, with the one byte that is due.
+ * @param listener the listener `NET_LISTEN_RING` asked for
+ * @param state `netRingState()` after it
+ * @returns the exit status
+ */
+const refused = (listener: i32, state: i32): i32 => {
+  if (state !== -1) {
+    console.log(`netRingState() answered ${state} with io_uring_setup refused`)
+    return 1
+  }
+  const loop: i32 = pollCreate()
+  pollAdd(loop, listener, 1, LISTENER)
+  const addr: u8[] = new Array<u8>(18)
+  netAddress(addr, "127.0.0.1", netLocalPort(listener))
+  const client: i32 = tcpConnect(addr)
+  const ready: i32[] = new Array<i32>(16)
+  const t0: i64 = monotonicNanos()
+  let n: i32 = pollWaitBatch(loop, ready, 2000, 8, 3000)
+  if (client < 0 || n !== 1 || ready[0] !== LISTENER) {
+    console.log(`a wait for 8 for the client answered ${n} (client ${client})`)
+    return 1
+  }
+  const peer: u8[] = new Array<u8>(18)
+  const h: i32 = tcpAccept(listener, peer)
+  if (h < 0 || pollAdd(loop, h, 1, h) !== 0 || !poke([client], 1)) {
+    console.log(`the accept answered ${h}`)
+    return 1
+  }
+  n = pollWaitBatch(loop, ready, 2000, 8, 3000)
+  const took: i64 = since(t0)
+  const buf: u8[] = new Array<u8>(64)
+  if (n !== 1 || ready[0] !== h || drain(h, buf) !== 1 || took >= 1500) {
+    console.log(`a wait for 8 with one byte due answered ${n} after ${took} ms`)
+    return 1
+  }
+  console.log(`refused: two waits for 8 on a descriptor listener answered an accept and a byte in ${took} ms`)
+  return 0
+}
+
 export const main = (): i32 => {
   const args: string[] = process.argv
   const mode: string = args.length > 1 ? args[1] : "batch"
   if (mode === "killer") {
     return killer(args.length > 2 ? parseInt(args[2]) : 0)
+  }
+  if (mode === "sender") {
+    return sender(args.length > 2 ? parseInt(args[2]) : 0)
   }
   if (mode === "trickler") {
     return trickler(args.length > 2 ? parseInt(args[2]) : 0, args.length > 3 ? parseInt(args[3]) : CLIENTS)
@@ -359,6 +549,9 @@ export const main = (): i32 => {
     return 1
   }
   const state: i32 = netRingState()
+  if (mode === "refused") {
+    return refused(listener, state)
+  }
   if (state !== 1) {
     console.log(`rings refused: ${state}`)
     return 2
@@ -374,9 +567,14 @@ export const main = (): i32 => {
   if (mode === "trickle" || mode === "unfilled") {
     return trickle(loop, listener, mode === "unfilled" ? 1 : CLIENTS)
   }
-  const sig: i32 = mode === "signal" ? signalFd() : -1
-  if (mode === "signal") {
+  const sig: i32 = mode === "signal" || mode === "mixed" ? signalFd() : -1
+  if (sig >= 0) {
     pollAdd(loop, sig, 1, SIGNAL)
+  }
+  const receiver: i32 = mode === "mixed" ? udpBind("127.0.0.1", 0, 0) : -1
+  if (mode === "mixed" && (receiver < 0 || pollAdd(loop, receiver, 1, DATAGRAM) !== 0)) {
+    console.log("the UDP receiver did not start")
+    return 1
   }
   const addr: u8[] = new Array<u8>(18)
   netAddress(addr, "127.0.0.1", netLocalPort(listener))
@@ -408,6 +606,10 @@ export const main = (): i32 => {
         }
       }
     }
+  }
+
+  if (mode === "mixed") {
+    return mixed(loop, receiver, sig, clients, ready, buf)
   }
 
   if (mode === "signal") {
@@ -539,7 +741,11 @@ export const main = (): i32 => {
     console.log(`a wait for 16 into a ready of 8 answered ${n} after ${took} ms`)
     return 1
   }
+  // The other 12 come back through `pollWait`, which on a loop of ring
+  // slots sleeps on the ring too: under `noepoll.c` an epoll wait here fails.
+  let waits: i32 = 0
   while (read < CLIENTS) {
+    waits += 1
     n = pollWait(loop, ready, 2000)
     const got: i32 = n > 0 ? take(ready, n, buf) : -1
     if (got < 0) {
@@ -549,5 +755,6 @@ export const main = (): i32 => {
     read += got
   }
   console.log("batch: a ready of 8 capped a wait for 16 at 4")
+  console.log(`batch: pollWait took the other 12 in ${waits} waits`)
   return 0
 }
