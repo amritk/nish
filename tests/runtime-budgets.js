@@ -696,12 +696,12 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * place above merged in the unit measures 15,704, past the 15,616 ceiling: raised to
  * 15,872, the next 256-byte boundary, leaving 168.
  *
- * **17,066 bytes** on 2026-12-07 with clang 18.1.3 on linux-x64, 15,716 on `main` before,
+ * **17,079 bytes** on 2026-12-07 with clang 18.1.3 on linux-x64, 15,716 on `main` before,
  * once `udpSendBatch` and `udpRecvBatch` send and take many datagrams a call (#2904):
- * `nish_udp_send_batch` 750 and `nish_udp_recv_batch` 600, each checking every range
+ * `nish_udp_send_batch` 750 and `nish_udp_recv_batch` 613, each checking every range
  * before its first system call and building the kernel's records for up to 64 messages
  * on the stack; nothing else moved. Raised to 17,152, the next 256-byte boundary,
- * leaving 86.
+ * leaving 73.
  */
 const NET_TEXT_BUDGET = 17152
 /**

@@ -112,13 +112,14 @@ function main(): i32 -> @nish_main [exported entry]
   callee +85:15 show -> @show
   callee +86:15 show -> @show
   callee +87:15 show -> @show
-  callee +88:31 show -> @show
-  callee +88:84 show -> @show
-  local +91:9 empty: u8[] (const)
-  local +92:9 none: i32[] (const)
-  callee +93:23 show -> @show
-  callee +93:89 show -> @show
-  local +94:9 wide: u8[] (const)
-  local +95:9 wideLens: i32[] (const)
-  local +96:9 wideFrom: u8[] (const)
-  callee +97:26 show -> @show
+  callee +88:15 show -> @show
+  callee +89:31 show -> @show
+  callee +89:84 show -> @show
+  local +92:9 empty: u8[] (const)
+  local +93:9 none: i32[] (const)
+  callee +94:23 show -> @show
+  callee +94:89 show -> @show
+  local +95:9 wide: u8[] (const)
+  local +96:9 wideLens: i32[] (const)
+  local +97:9 wideFrom: u8[] (const)
+  callee +98:26 show -> @show
