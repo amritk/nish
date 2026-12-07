@@ -7,6 +7,10 @@
  * by linear interpolation between the two samples around each edge.
  *
  *   segs > samples.txt
+ *
+ * `segs --now` prints the CLOCK_MONOTONIC time once and exits: poke.sh
+ * stamps its two SIGUSR1s with it, on loadgen's clock, so sends.awk can
+ * tell whether both fell inside the window.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -50,8 +54,14 @@ static int read_segs(long long *out, long long *in) {
   return found;
 }
 
-int main(void) {
+int main(int argc, char **argv) {
   setvbuf(stdout, NULL, _IOLBF, 0);
+  if (argc > 1 && strcmp(argv[1], "--now") == 0) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    printf("%.6f\n", (double)ts.tv_sec + (double)ts.tv_nsec / 1e9);
+    return 0;
+  }
   const struct timespec tick = {0, 10 * 1000 * 1000};
   for (;;) {
     struct timespec ts;
