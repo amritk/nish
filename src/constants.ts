@@ -595,10 +595,19 @@ const foldCall = (ctx: CheckContext, info: ConstInfo, expr: Node, expected: i32)
   return intValue(a.type, wide)
 }
 
-/** Whether `scope` declares a function or generic template called `name`, which then shadows the builtin. */
+/**
+ * Whether `scope` declares a function or generic template called `name`, or
+ * imports one under it (`import { conv as toU64 }`), which then shadows the
+ * builtin.
+ */
 const declaresFunction = (scope: CheckedProgram, name: string): boolean => {
   if (scope.template(name) !== null) {
     return true
+  }
+  for (const imp of scope.imports) {
+    if (imp.localName === name && imp.builtin === null) {
+      return true
+    }
   }
   for (const sig of scope.functions) {
     if (sig.sourceName === name) {
