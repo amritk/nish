@@ -4423,7 +4423,20 @@ After against before, as `run.sh` prints it (the change in server CPU a request 
 | 96,000 | ring | 3.9% less | 3.4% |
 | 96,000 | h1-ring | 0.5% more | 3.9% |
 
-**Packets per response: no change.** The before and after builds counted the same segments per response at each count: 3.000 at 18,000 connections, and 3.001 to 3.002 at 96,000 (the copy, 3.001 to 3.003). On this loopback route, before #2252 already sent no more segments a response than after it, so this run shows nothing the coalescing removed from the wire. The run does not count SENDs (it reads no `nish_uring_stats`), so it does not show how many the after build coalesced on this route either. These counts are the namespace's, request and ACKs included; a route that splits a response's sends across segments, which this one does not show, is where a change would appear.
+**Packets per response: no change.** The before and after builds counted the same segments per response at each count: 3.000 at 18,000 connections, and 3.001 to 3.002 at 96,000 (the copy, 3.001 to 3.003). On this loopback route, before #2252 already sent no more segments a response than after it, so this run shows nothing the coalescing removed from the wire. The run does not count SENDs (it reads no `nish_uring_stats`), so it does not show how many the after build coalesced on this route either; a later run does, below. These counts are the namespace's, request and ACKs included; a route that splits a response's sends across segments, which this one does not show, is where a change would appear.
+
+**SENDs per response under load: 1.00 (issue #2260).** A later run counted the ring's SENDs, with `BENCH_URING_STATS=1`. `run.sh` then signals the server a quarter and halfway through each round's window, and the ring prints its cumulative `sends` count at each signal. `bench/handler-ring/sends.awk` divides the rise between the two counts by the window's rate (`rps`) times the time between the signals, about 2.5 seconds, and prints `sends_rsp`. The responses are loadgen's window rate times that time, not a count of those seconds' own responses, which holds as an estimate under this fixed 30,000 a second. Bench code: the squash commit on `main` that adds `bench/handler-ring/sends.awk` (#2260's pull request). The run was on the same kind of host (an Intel Xeon, 4 vCPUs, 15.7 GiB, kernel 6.18.44 under Docker, hard `RLIMIT_NOFILE` 20,000), with the after build only:
+
+```sh
+BENCH_URING_STATS=1 bash bench/handler-ring/run.sh --nodb --conns 18000 --designs "ring ring-copy"
+```
+
+| C | design | sends/rsp, median of 5 (min–max) | out/rsp | req/s |
+| ---: | --- | --- | ---: | ---: |
+| 18,000 | ring | 1.001 (1.000–1.003) | 3.001 | 29,990 |
+| 18,000 | ring-copy | 0.999 (0.997–1.000) | 2.999 | 30,005 |
+
+Every round held all 18,000 connections and lost no request. One SEND a response is what `uring-test coalesce` and `netwrite` count without load (NURING-40 in [`docs/security/net-uring.md`](security/net-uring.md)): under 18,000 connections, `server.ts`'s head and body still leave as one SEND. The spread around 1.000 is the estimate's, a rate times a time against an exact count, not SENDs gained or lost. This run is at 18,000 connections only. Nor were the `h1-ring` designs or the before build run: `ring-base`'s runtime predates the stats dump and prints no count. The run's CPU and latency are not compared with the table above, a different session's host load.
 
 **CPU per request: three of four comparisons inside the noise band, and no gain claimed.** The fourth, `ring` at 96,000, is 3.9% less against a 3.4% band; the same design at 18,000 is 0.4% more, and the per-round figures overlap (after 14.25 to 15.71 µs, before 14.38 to 15.97), so this run does not claim it as a gain.
 
