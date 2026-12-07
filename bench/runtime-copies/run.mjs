@@ -58,6 +58,8 @@ const nishc = compilerFrom(process.argv)
 const CASES = [
   { name: "chars", known: "b6312942" },
   { name: "small-copies", known: "97e83805" },
+  { name: "records", known: "ee6527b5" },
+  { name: "records-walk", known: "ee6527b5" },
   { name: "grow", known: "710b1d1f" },
   { name: "checked", known: "2c54b9c5" },
   { name: "json-strings", known: "31af7b15" },
