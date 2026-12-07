@@ -606,6 +606,11 @@ extern uint64_t nish_hash_key[2];
  * exists at `path` afterwards, whether this call created it or it was already
  * there; false for every other failure, a plain file at `path` included. */
 bool nish_mkdir(const nish_str *path);
+/* `mkdirSyncResult(path)`: `nish_mkdir` with the reason kept. 0 when a
+ * directory exists at `path` afterwards, else the errno of the `mkdir` that
+ * failed (EEXIST for a plain file at `path`), which the builtin
+ * makes its `Result`'s `Err`. `nish_mkdir` is this compared with 0. */
+int32_t nish_mkdir_status(const nish_str *path);
 /* `isDirectorySync(path)` (WP14 §7a): true when a directory exists at `path`
    as this call runs, false for everything else — a missing path, a plain file,
    a parent that cannot be searched. One `stat`, no allocation, no exit; it is
@@ -623,6 +628,11 @@ bool nish_is_dir(const nish_str *path);
  * under WASI: `fd_readdir` lists a preopened directory rather than a path, so
  * porting this there is a different contract and not a translation. */
 nish_array *nish_readdir(const nish_str *path);
+/* `readdirSyncResult(path)`: the listing `nish_readdir` answers, written to
+ * `*out` with 0 answered, or NULL there and the errno of the `opendir` that
+ * failed (ENOSYS under WASI). `*out` is written on every
+ * path; `nish_readdir` is this with the status dropped. */
+int32_t nish_readdir_list(const nish_str *path, nish_array **out);
 /* `readFileBytesSync(path)` (WP34 N2): the file's bytes as a `u8[]` with
  * `len == cap`, zero bytes and bytes of 0x80 and above kept as they are, or
  * NULL for every path `nish_read_file` answers an errno for. The header
@@ -793,6 +803,11 @@ nish_str *nish_getenv(const nish_str *name);
  * Debian package) answers NULL for every path, which a caller already
  * handles. */
 nish_str *nish_realpath(const nish_str *path);
+/* `realpathSyncResult(path)`: the path `nish_realpath` answers, written to
+ * `*out` with 0 answered, or NULL there and the errno of the `realpath` that
+ * failed (ENOSYS on a wasi-libc without one). `*out` is
+ * written on every path; `nish_realpath` is this with the status dropped. */
+int32_t nish_realpath_into(const nish_str *path, nish_str **out);
 
 /* ---- What machine this is (WP14 §7a) ------------------------------------
  * `process.platform` and `process.arch`, spelled as Node spells them:

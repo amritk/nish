@@ -17,8 +17,8 @@
 // either half is a wrong attribute on the caller, which is what the IR oracle
 // is there to catch.
 
-import { isBuiltinFunction } from "./builtins"
-import { Emitter } from "./emit"
+import { isBuiltinFunction, isPathBridge } from "./builtins";
+import { Emitter } from "./emit";
 import {
   emitConsoleError,
   emitCStringCopy,
@@ -27,14 +27,14 @@ import {
   emitFromCharCode,
   emitSliceCheck,
   stringifyCallee,
-} from "./emit-strings"
-import { emitIndex, emitUncheckedElement } from "./emit-arrays"
-import { emitStructCopy, structInfoOf } from "./emit-classes"
-import { emitWrapping } from "./emit-ops"
-import { emitCountResult, emitStatusResult, privateAbi } from "./emit-result"
-import { internalErrorFor } from "./ice"
-import { paramValue } from "./ir"
-import { emitSimdCall, isSimdAccess } from "./simd"
+} from "./emit-strings";
+import { emitIndex, emitUncheckedElement } from "./emit-arrays";
+import { emitStructCopy, structInfoOf } from "./emit-classes";
+import { emitWrapping } from "./emit-ops";
+import { emitCountResult, emitStatusResult, privateAbi } from "./emit-result";
+import { internalErrorFor } from "./ice";
+import { paramValue } from "./ir";
+import { emitSimdCall, isSimdAccess } from "./simd";
 import {
   bufferSignature,
   isNetExport,
@@ -48,15 +48,15 @@ import {
   netAnswersResult,
   netRangeBuffer,
   netSymbol,
-} from "./nish-modules"
-import { Node, NodeKind } from "./nodes"
-import { Options } from "./options"
-import { CheckedProgram, FunctionSig } from "./program"
-import { resolveTarget } from "./target"
-import { buildsWasmModule, isWasmBuild } from "./visibility"
-import { builtinNameOf, rangedStoreOf } from "./emit-util"
-import { ARGV_GLOBAL, ARRAY_TYPE } from "./runtime"
-import { f64Hex } from "./strings"
+} from "./nish-modules";
+import { Node, NodeKind } from "./nodes";
+import { Options } from "./options";
+import { CheckedProgram, FunctionSig } from "./program";
+import { resolveTarget } from "./target";
+import { buildsWasmModule, isWasmBuild } from "./visibility";
+import { builtinNameOf, rangedStoreOf } from "./emit-util";
+import { ARGV_GLOBAL, ARRAY_TYPE } from "./runtime";
+import { f64Hex } from "./strings";
 import {
   intBits,
   isFloat,
@@ -74,15 +74,20 @@ import {
   T_U64,
   T_U8,
   TypeTable,
-} from "./types"
+} from "./types";
 
-const PARSE_RUNTIME: string = "nish_parse_number"
+const PARSE_RUNTIME: string = "nish_parse_number";
 /** 2^32, which turns a range width past `INT_MAX` into the `i32` constant with the same bits. */
-const TWO_32: i64 = 4294967296
-const SAT_I32: string = "llvm.fptosi.sat.i32.f64"
+const TWO_32: i64 = 4294967296;
+const SAT_I32: string = "llvm.fptosi.sat.i32.f64";
 
-const callIntrinsic = (emitter: Emitter, name: string, ret: string, args: string): string =>
-  emitter.fn.emitValue(`call ${ret} ${emitter.useRuntime(name)}(${args})`)
+const callIntrinsic = (
+  emitter: Emitter,
+  name: string,
+  ret: string,
+  args: string,
+): string =>
+  emitter.fn.emitValue(`call ${ret} ${emitter.useRuntime(name)}(${args})`);
 
 /**
  * The intrinsic a `Math` bit count calls, or "" for any other builtin.
@@ -92,28 +97,28 @@ const callIntrinsic = (emitter: Emitter, name: string, ret: string, args: string
  */
 const bitCountIntrinsic = (name: string): string => {
   if (name === "Math.clz32") {
-    return "llvm.ctlz.i32"
+    return "llvm.ctlz.i32";
   }
   if (name === "Math.ctz32") {
-    return "llvm.cttz.i32"
+    return "llvm.cttz.i32";
   }
   if (name === "Math.popcount32") {
-    return "llvm.ctpop.i32"
+    return "llvm.ctpop.i32";
   }
   if (name === "Math.clz64") {
-    return "llvm.ctlz.i64"
+    return "llvm.ctlz.i64";
   }
   if (name === "Math.ctz64") {
-    return "llvm.cttz.i64"
+    return "llvm.cttz.i64";
   }
   if (name === "Math.popcount64") {
-    return "llvm.ctpop.i64"
+    return "llvm.ctpop.i64";
   }
-  return ""
-}
+  return "";
+};
 
 /** The first argument of a call, which is what most builtins take. */
-const firstArgument = (expr: Node): Node => expr.children[1].children[0]
+const firstArgument = (expr: Node): Node => expr.children[1].children[0];
 
 // ---- Conversions --------------------------------------------------------------------
 
@@ -125,11 +130,11 @@ const firstArgument = (expr: Node): Node => expr.children[1].children[0]
  */
 const conversionIntrinsic = (table: TypeTable, from: i32, to: i32): string => {
   if (!isFloat(from) || !isInteger(to)) {
-    return ""
+    return "";
   }
-  const family = isUnsigned(to) ? "fptoui" : "fptosi"
-  return `llvm.${family}.sat.${table.llvmType(to)}.${from === T_F32 ? "f32" : "f64"}`
-}
+  const family = isUnsigned(to) ? "fptoui" : "fptosi";
+  return `llvm.${family}.sat.${table.llvmType(to)}.${from === T_F32 ? "f32" : "f64"}`;
+};
 
 /**
  * Lower a numeric `value` of type `from` to type `to`.
@@ -140,64 +145,73 @@ const conversionIntrinsic = (table: TypeTable, from: i32, to: i32): string => {
  * signedness, narrow with `trunc`, and cross to or from a float with the
  * signed or unsigned form.
  */
-const emitConversion = (emitter: Emitter, value: string, from: i32, to: i32): string => {
+const emitConversion = (
+  emitter: Emitter,
+  value: string,
+  from: i32,
+  to: i32,
+): string => {
   if (from === to) {
-    return value
+    return value;
   }
-  const fromTy = emitter.llvm(from)
-  const toTy = emitter.llvm(to)
-  const intrinsic = conversionIntrinsic(emitter.table, from, to)
+  const fromTy = emitter.llvm(from);
+  const toTy = emitter.llvm(to);
+  const intrinsic = conversionIntrinsic(emitter.table, from, to);
   if (intrinsic.length > 0) {
-    return callIntrinsic(emitter, intrinsic, toTy, `${fromTy} ${value}`)
+    return callIntrinsic(emitter, intrinsic, toTy, `${fromTy} ${value}`);
   }
   if (isFloat(to)) {
     // float -> float is a plain widen or narrow; integer -> float picks the
     // family by the source's signedness, so a u32 above INT_MAX converts to
     // four billion rather than to a negative double.
     if (isFloat(from)) {
-      const widen = from === T_F32 // the only float pair today is f32 <-> f64
-      return emitter.fn.emitValue(`${widen ? "fpext" : "fptrunc"} ${fromTy} ${value} to ${toTy}`)
+      const widen = from === T_F32; // the only float pair today is f32 <-> f64
+      return emitter.fn.emitValue(
+        `${widen ? "fpext" : "fptrunc"} ${fromTy} ${value} to ${toTy}`,
+      );
     }
-    return emitter.fn.emitValue(`${isUnsigned(from) ? "uitofp" : "sitofp"} ${fromTy} ${value} to ${toTy}`)
+    return emitter.fn.emitValue(
+      `${isUnsigned(from) ? "uitofp" : "sitofp"} ${fromTy} ${value} to ${toTy}`,
+    );
   }
   if (fromTy === toTy) {
-    return value // i32 <-> u32, i64 <-> u64: the same bits, read differently
+    return value; // i32 <-> u32, i64 <-> u64: the same bits, read differently
   }
-  let op = "trunc"
+  let op = "trunc";
   if (intBits(from) < intBits(to)) {
-    op = isUnsigned(from) ? "zext" : "sext"
+    op = isUnsigned(from) ? "zext" : "sext";
   }
-  return emitter.fn.emitValue(`${op} ${fromTy} ${value} to ${toTy}`)
-}
+  return emitter.fn.emitValue(`${op} ${fromTy} ${value} to ${toTy}`);
+};
 
 /** The type a plain-identifier conversion builtin targets, or -1 when the name is not one. */
 const builtinConversionTarget = (name: string): i32 => {
   if (name === "toI32") {
-    return T_I32
+    return T_I32;
   }
   if (name === "toI64") {
-    return T_I64
+    return T_I64;
   }
   if (name === "toU8") {
-    return T_U8
+    return T_U8;
   }
   if (name === "toU16") {
-    return T_U16
+    return T_U16;
   }
   if (name === "toU32") {
-    return T_U32
+    return T_U32;
   }
   if (name === "toU64") {
-    return T_U64
+    return T_U64;
   }
   if (name === "toF32") {
-    return T_F32
+    return T_F32;
   }
   if (name === "toF64") {
-    return T_F64
+    return T_F64;
   }
-  return -1
-}
+  return -1;
+};
 
 // ---- Math ---------------------------------------------------------------------------
 
@@ -218,10 +232,10 @@ const f64UnaryIntrinsic = (name: string): string => {
     name === "exp" ||
     name === "log"
   ) {
-    return `llvm.${name}.f64`
+    return `llvm.${name}.f64`;
   }
-  return ""
-}
+  return "";
+};
 
 /**
  * Whether `Math.floor`, `ceil`, `trunc` and `round` call the runtime's
@@ -237,28 +251,28 @@ const f64UnaryIntrinsic = (name: string): string => {
  */
 const dispatchesRounding = (opts: Options): boolean => {
   if (buildsWasmModule(opts)) {
-    return false
+    return false;
   }
-  const target = resolveTarget(opts.target.length === 0 ? "host" : opts.target)
-  return target !== null && target.triple.startsWith("x86_64")
-}
+  const target = resolveTarget(opts.target.length === 0 ? "host" : opts.target);
+  return target !== null && target.triple.startsWith("x86_64");
+};
 
 /** The callee behind `Math.<name>` for a rounding `name`, after `dispatchesRounding`; the intrinsic for the rest. */
 const roundingCallee = (opts: Options, intrinsic: string): string => {
   if (!dispatchesRounding(opts)) {
-    return intrinsic
+    return intrinsic;
   }
   if (intrinsic === "llvm.floor.f64") {
-    return "nish_floor"
+    return "nish_floor";
   }
   if (intrinsic === "llvm.ceil.f64") {
-    return "nish_ceil"
+    return "nish_ceil";
   }
   if (intrinsic === "llvm.trunc.f64") {
-    return "nish_trunc"
+    return "nish_trunc";
   }
-  return intrinsic
-}
+  return intrinsic;
+};
 
 /**
  * Call `callee`, a rounding one `roundingCallee` chose, on `x`. A runtime one
@@ -268,19 +282,20 @@ const roundingCallee = (opts: Options, intrinsic: string): string => {
  */
 const emitRounding = (emitter: Emitter, callee: string, x: string): string => {
   if (callee.startsWith("nish_")) {
-    const init = emitter.useRuntime("nish_round_init")
-    emitter.declare("declare double @floor(double)")
-    emitter.declare("declare double @ceil(double)")
-    emitter.declare("declare double @trunc(double)")
-    emitter.addConstructor("@nish.round.init")
-    emitter.module.addRawDefinition(`define internal void @nish.round.init() nounwind {
+    const init = emitter.useRuntime("nish_round_init");
+    emitter.declare("declare double @floor(double)");
+    emitter.declare("declare double @ceil(double)");
+    emitter.declare("declare double @trunc(double)");
+    emitter.addConstructor("@nish.round.init");
+    emitter.module
+      .addRawDefinition(`define internal void @nish.round.init() nounwind {
 entry:
   call void ${init}(double (double)* @floor, double (double)* @ceil, double (double)* @trunc)
   ret void
-}`)
+}`);
   }
-  return callIntrinsic(emitter, callee, "double", `double ${x}`)
-}
+  return callIntrinsic(emitter, callee, "double", `double ${x}`);
+};
 
 /**
  * `Math.abs` on an unsigned value is the identity, so it lowers to no
@@ -288,13 +303,16 @@ entry:
  */
 const absIntrinsic = (table: TypeTable, type: i32): string => {
   if (isUnsigned(type)) {
-    return ""
+    return "";
   }
-  return isInteger(type) ? `llvm.abs.${table.llvmType(type)}` : `llvm.fabs.${type === T_F32 ? "f32" : "f64"}`
-}
+  return isInteger(type)
+    ? `llvm.abs.${table.llvmType(type)}`
+    : `llvm.fabs.${type === T_F32 ? "f32" : "f64"}`;
+};
 
 /** `llvm.copysign` at a float's width. */
-const copysignIntrinsic = (type: i32): string => `llvm.copysign.${type === T_F32 ? "f32" : "f64"}`
+const copysignIntrinsic = (type: i32): string =>
+  `llvm.copysign.${type === T_F32 ? "f32" : "f64"}`;
 
 /**
  * `llvm.umin`/`umax` for the unsigned widths, `smin`/`smax` for the signed
@@ -304,31 +322,44 @@ const copysignIntrinsic = (type: i32): string => `llvm.copysign.${type === T_F32
  * instead; the callee list names the intrinsic all the same, which is
  * `readnone` and so moves no attribute.
  */
-const minMaxIntrinsic = (table: TypeTable, which: string, type: i32): string => {
+const minMaxIntrinsic = (
+  table: TypeTable,
+  which: string,
+  type: i32,
+): string => {
   if (!isInteger(type)) {
-    return `llvm.${which}imum.${type === T_F32 ? "f32" : "f64"}`
+    return `llvm.${which}imum.${type === T_F32 ? "f32" : "f64"}`;
   }
-  return `llvm.${isUnsigned(type) ? "u" : "s"}${which}.${table.llvmType(type)}`
-}
+  return `llvm.${isUnsigned(type) ? "u" : "s"}${which}.${table.llvmType(type)}`;
+};
 
 /**
  * `Math.pow(x, y)`: `llvm.pow.f64` plus the two ECMAScript special cases C99
  * `pow` gets wrong — `pow(x, NaN)` is NaN and `pow(±1, ±Infinity)` is NaN.
  */
 const emitMathPow = (emitter: Emitter, expr: Node): string => {
-  const args = expr.children[1]
-  const x = emitter.emitExpression(args.children[0])
-  const y = emitter.emitExpression(args.children[1])
-  const p = callIntrinsic(emitter, "llvm.pow.f64", "double", `double ${x}, double ${y}`)
-  const yNaN = emitter.fn.emitValue(`fcmp uno double ${y}, ${y}`)
-  const absX = callIntrinsic(emitter, "llvm.fabs.f64", "double", `double ${x}`)
-  const absY = callIntrinsic(emitter, "llvm.fabs.f64", "double", `double ${y}`)
-  const xOne = emitter.fn.emitValue(`fcmp oeq double ${absX}, 1.0`)
-  const yInf = emitter.fn.emitValue(`fcmp oeq double ${absY}, 0x7FF0000000000000`)
-  const special = emitter.fn.emitValue(`and i1 ${xOne}, ${yInf}`)
-  const nan = emitter.fn.emitValue(`or i1 ${yNaN}, ${special}`)
-  return emitter.fn.emitValue(`select i1 ${nan}, double 0x7FF8000000000000, double ${p}`)
-}
+  const args = expr.children[1];
+  const x = emitter.emitExpression(args.children[0]);
+  const y = emitter.emitExpression(args.children[1]);
+  const p = callIntrinsic(
+    emitter,
+    "llvm.pow.f64",
+    "double",
+    `double ${x}, double ${y}`,
+  );
+  const yNaN = emitter.fn.emitValue(`fcmp uno double ${y}, ${y}`);
+  const absX = callIntrinsic(emitter, "llvm.fabs.f64", "double", `double ${x}`);
+  const absY = callIntrinsic(emitter, "llvm.fabs.f64", "double", `double ${y}`);
+  const xOne = emitter.fn.emitValue(`fcmp oeq double ${absX}, 1.0`);
+  const yInf = emitter.fn.emitValue(
+    `fcmp oeq double ${absY}, 0x7FF0000000000000`,
+  );
+  const special = emitter.fn.emitValue(`and i1 ${xOne}, ${yInf}`);
+  const nan = emitter.fn.emitValue(`or i1 ${yNaN}, ${special}`);
+  return emitter.fn.emitValue(
+    `select i1 ${nan}, double 0x7FF8000000000000, double ${p}`,
+  );
+};
 
 /**
  * `Math.round(x)`: JavaScript rounds half toward +infinity, which is neither
@@ -338,14 +369,25 @@ const emitMathPow = (emitter: Emitter, expr: Node): string => {
  * NaN, as they do in JavaScript.
  */
 const emitMathRound = (emitter: Emitter, expr: Node): string => {
-  const x = emitter.emitExpression(firstArgument(expr))
-  const floor = emitRounding(emitter, roundingCallee(emitter.opts, "llvm.floor.f64"), x)
-  const frac = emitter.fn.emitValue(`fsub double ${x}, ${floor}`)
-  const up = emitter.fn.emitValue(`fcmp oge double ${frac}, ${f64Hex(0.5)}`)
-  const next = emitter.fn.emitValue(`fadd double ${floor}, ${f64Hex(1.0)}`)
-  const r = emitter.fn.emitValue(`select i1 ${up}, double ${next}, double ${floor}`)
-  return callIntrinsic(emitter, "llvm.copysign.f64", "double", `double ${r}, double ${x}`)
-}
+  const x = emitter.emitExpression(firstArgument(expr));
+  const floor = emitRounding(
+    emitter,
+    roundingCallee(emitter.opts, "llvm.floor.f64"),
+    x,
+  );
+  const frac = emitter.fn.emitValue(`fsub double ${x}, ${floor}`);
+  const up = emitter.fn.emitValue(`fcmp oge double ${frac}, ${f64Hex(0.5)}`);
+  const next = emitter.fn.emitValue(`fadd double ${floor}, ${f64Hex(1.0)}`);
+  const r = emitter.fn.emitValue(
+    `select i1 ${up}, double ${next}, double ${floor}`,
+  );
+  return callIntrinsic(
+    emitter,
+    "llvm.copysign.f64",
+    "double",
+    `double ${r}, double ${x}`,
+  );
+};
 
 /**
  * `Math.sign(x)`: `(x > 0) - (x < 0)` for a signed integer and `x != 0` for an
@@ -355,49 +397,70 @@ const emitMathRound = (emitter: Emitter, expr: Node): string => {
  * about 15% slower in `bench/math`.
  */
 const emitMathSign = (emitter: Emitter, expr: Node): string => {
-  const arg = firstArgument(expr)
-  const type = emitter.table.baseOf(emitter.typeOf(arg))
-  const x = emitter.emitExpression(arg)
-  const ty = emitter.llvm(type)
+  const arg = firstArgument(expr);
+  const type = emitter.table.baseOf(emitter.typeOf(arg));
+  const x = emitter.emitExpression(arg);
+  const ty = emitter.llvm(type);
   if (!isInteger(type)) {
-    const unit = callIntrinsic(emitter, copysignIntrinsic(type), ty, `${ty} 1.0, ${ty} ${x}`)
-    const zeroOrNaN = emitter.fn.emitValue(`fcmp ueq ${ty} ${x}, 0.0`)
-    return emitter.fn.emitValue(`select i1 ${zeroOrNaN}, ${ty} ${x}, ${ty} ${unit}`)
+    const unit = callIntrinsic(
+      emitter,
+      copysignIntrinsic(type),
+      ty,
+      `${ty} 1.0, ${ty} ${x}`,
+    );
+    const zeroOrNaN = emitter.fn.emitValue(`fcmp ueq ${ty} ${x}, 0.0`);
+    return emitter.fn.emitValue(
+      `select i1 ${zeroOrNaN}, ${ty} ${x}, ${ty} ${unit}`,
+    );
   }
   if (isUnsigned(type)) {
-    const nonzero = emitter.fn.emitValue(`icmp ne ${ty} ${x}, 0`)
-    return emitter.fn.emitValue(`zext i1 ${nonzero} to ${ty}`)
+    const nonzero = emitter.fn.emitValue(`icmp ne ${ty} ${x}, 0`);
+    return emitter.fn.emitValue(`zext i1 ${nonzero} to ${ty}`);
   }
-  const above = emitter.fn.emitValue(`icmp sgt ${ty} ${x}, 0`)
-  const below = emitter.fn.emitValue(`icmp slt ${ty} ${x}, 0`)
-  const plus = emitter.fn.emitValue(`zext i1 ${above} to ${ty}`)
-  const minus = emitter.fn.emitValue(`zext i1 ${below} to ${ty}`)
-  return emitter.fn.emitValue(`sub ${ty} ${plus}, ${minus}`)
-}
+  const above = emitter.fn.emitValue(`icmp sgt ${ty} ${x}, 0`);
+  const below = emitter.fn.emitValue(`icmp slt ${ty} ${x}, 0`);
+  const plus = emitter.fn.emitValue(`zext i1 ${above} to ${ty}`);
+  const minus = emitter.fn.emitValue(`zext i1 ${below} to ${ty}`);
+  return emitter.fn.emitValue(`sub ${ty} ${plus}, ${minus}`);
+};
 
 const emitMathAbs = (emitter: Emitter, expr: Node): string => {
-  const arg = firstArgument(expr)
-  const type = emitter.typeOf(arg)
-  const x = emitter.emitExpression(arg)
-  const intrinsic = absIntrinsic(emitter.table, type)
+  const arg = firstArgument(expr);
+  const type = emitter.typeOf(arg);
+  const x = emitter.emitExpression(arg);
+  const intrinsic = absIntrinsic(emitter.table, type);
   if (intrinsic.length === 0) {
-    return x
+    return x;
   }
-  const ty = emitter.llvm(type)
-  return callIntrinsic(emitter, intrinsic, ty, isInteger(type) ? `${ty} ${x}, i1 false` : `${ty} ${x}`)
-}
+  const ty = emitter.llvm(type);
+  return callIntrinsic(
+    emitter,
+    intrinsic,
+    ty,
+    isInteger(type) ? `${ty} ${x}, i1 false` : `${ty} ${x}`,
+  );
+};
 
-const emitMathMinMax = (emitter: Emitter, expr: Node, which: string): string => {
-  const args = expr.children[1]
-  const type = emitter.typeOf(args.children[0])
-  const a = emitter.emitExpression(args.children[0])
-  const b = emitter.emitExpression(args.children[1])
-  const ty = emitter.llvm(type)
+const emitMathMinMax = (
+  emitter: Emitter,
+  expr: Node,
+  which: string,
+): string => {
+  const args = expr.children[1];
+  const type = emitter.typeOf(args.children[0]);
+  const a = emitter.emitExpression(args.children[0]);
+  const b = emitter.emitExpression(args.children[1]);
+  const ty = emitter.llvm(type);
   if (!isInteger(type) && !isWasmBuild(emitter.opts)) {
-    return emitFloatMinMax(emitter, which, ty, a, b)
+    return emitFloatMinMax(emitter, which, ty, a, b);
   }
-  return callIntrinsic(emitter, minMaxIntrinsic(emitter.table, which, type), ty, `${ty} ${a}, ${ty} ${b}`)
-}
+  return callIntrinsic(
+    emitter,
+    minMaxIntrinsic(emitter.table, which, type),
+    ty,
+    `${ty} ${a}, ${ty} ${b}`,
+  );
+};
 
 /**
  * A native float `Math.min`/`max`: `llvm.minimum`'s answer as the branches
@@ -407,31 +470,40 @@ const emitMathMinMax = (emitter: Emitter, expr: Node, which: string): string => 
  * whose expansion timed 25–55% slower than this in `bench/math`; wasm32 has
  * one, and keeps the intrinsic.
  */
-const emitFloatMinMax = (emitter: Emitter, which: string, ty: string, a: string, b: string): string => {
-  const fn = emitter.fn
-  const num = fn.newBlock(`${which}.num`)
-  const same = fn.newBlock(`${which}.same`)
-  const done = fn.newBlock(`${which}.end`)
-  const entry = fn.currentBlock().label
-  const nan = fn.emitValue(`fcmp uno ${ty} ${a}, ${b}`)
-  fn.emit(`br i1 ${nan}, label %${done.label}, label %${num.label}`)
-  fn.placeBlock(num)
-  const wins = fn.emitValue(`fcmp ${which === "min" ? "olt" : "ogt"} ${ty} ${a}, ${b}`)
-  const picked = fn.emitValue(`select i1 ${wins}, ${ty} ${a}, ${ty} ${b}`)
-  const equal = fn.emitValue(`fcmp oeq ${ty} ${a}, ${b}`)
-  fn.emit(`br i1 ${equal}, label %${same.label}, label %${done.label}`)
-  fn.placeBlock(same)
-  const int = ty === "float" ? "i32" : "i64"
-  const bits = fn.emitValue(`bitcast ${ty} ${a} to ${int}`)
-  const negative = fn.emitValue(`icmp slt ${int} ${bits}, 0`)
-  const zeros = which === "min" ? `${ty} ${a}, ${ty} ${b}` : `${ty} ${b}, ${ty} ${a}`
-  const zero = fn.emitValue(`select i1 ${negative}, ${zeros}`)
-  fn.emit(`br label %${done.label}`)
-  fn.placeBlock(done)
+const emitFloatMinMax = (
+  emitter: Emitter,
+  which: string,
+  ty: string,
+  a: string,
+  b: string,
+): string => {
+  const fn = emitter.fn;
+  const num = fn.newBlock(`${which}.num`);
+  const same = fn.newBlock(`${which}.same`);
+  const done = fn.newBlock(`${which}.end`);
+  const entry = fn.currentBlock().label;
+  const nan = fn.emitValue(`fcmp uno ${ty} ${a}, ${b}`);
+  fn.emit(`br i1 ${nan}, label %${done.label}, label %${num.label}`);
+  fn.placeBlock(num);
+  const wins = fn.emitValue(
+    `fcmp ${which === "min" ? "olt" : "ogt"} ${ty} ${a}, ${b}`,
+  );
+  const picked = fn.emitValue(`select i1 ${wins}, ${ty} ${a}, ${ty} ${b}`);
+  const equal = fn.emitValue(`fcmp oeq ${ty} ${a}, ${b}`);
+  fn.emit(`br i1 ${equal}, label %${same.label}, label %${done.label}`);
+  fn.placeBlock(same);
+  const int = ty === "float" ? "i32" : "i64";
+  const bits = fn.emitValue(`bitcast ${ty} ${a} to ${int}`);
+  const negative = fn.emitValue(`icmp slt ${int} ${bits}, 0`);
+  const zeros =
+    which === "min" ? `${ty} ${a}, ${ty} ${b}` : `${ty} ${b}, ${ty} ${a}`;
+  const zero = fn.emitValue(`select i1 ${negative}, ${zeros}`);
+  fn.emit(`br label %${done.label}`);
+  fn.placeBlock(done);
   return fn.emitValue(
-    `phi ${ty} [ 0x7FF8000000000000, %${entry} ], [ ${picked}, %${num.label} ], [ ${zero}, %${same.label} ]`
-  )
-}
+    `phi ${ty} [ 0x7FF8000000000000, %${entry} ], [ ${picked}, %${num.label} ], [ ${zero}, %${same.label} ]`,
+  );
+};
 
 // ---- Constant time (WP34 N6) -----------------------------------------------------------
 
@@ -451,8 +523,14 @@ const emitFloatMinMax = (emitter: Emitter, which: string, ty: string, a: string,
  * builtin reaches no runtime symbol. There is no `sideeffect`, because the
  * barrier only has to hide a value, not to keep an unused one alive.
  */
-const emitValueBarrier = (emitter: Emitter, ty: string, value: string): string =>
-  emitter.fn.emitValue(`call ${ty} asm "", "=r,0"(${ty} ${value}) readnone nounwind`)
+const emitValueBarrier = (
+  emitter: Emitter,
+  ty: string,
+  value: string,
+): string =>
+  emitter.fn.emitValue(
+    `call ${ty} asm "", "=r,0"(${ty} ${value}) readnone nounwind`,
+  );
 
 /**
  * `ctSelect(mask, a, b)`: `(a & mask) | (b & ~mask)`, with the mask behind the
@@ -461,17 +539,17 @@ const emitValueBarrier = (emitter: Emitter, ty: string, value: string): string =
  * the blend.
  */
 const emitCtSelect = (emitter: Emitter, expr: Node): string => {
-  const args = expr.children[1].children
-  const ty = emitter.llvm(emitter.typeOf(expr))
-  const mask = emitter.emitExpression(args[0])
-  const a = emitter.emitExpression(args[1])
-  const b = emitter.emitExpression(args[2])
-  const hidden = emitValueBarrier(emitter, ty, mask)
-  const fromA = emitter.fn.emitValue(`and ${ty} ${a}, ${hidden}`)
-  const inverse = emitter.fn.emitValue(`xor ${ty} ${hidden}, -1`)
-  const fromB = emitter.fn.emitValue(`and ${ty} ${b}, ${inverse}`)
-  return emitter.fn.emitValue(`or ${ty} ${fromA}, ${fromB}`)
-}
+  const args = expr.children[1].children;
+  const ty = emitter.llvm(emitter.typeOf(expr));
+  const mask = emitter.emitExpression(args[0]);
+  const a = emitter.emitExpression(args[1]);
+  const b = emitter.emitExpression(args[2]);
+  const hidden = emitValueBarrier(emitter, ty, mask);
+  const fromA = emitter.fn.emitValue(`and ${ty} ${a}, ${hidden}`);
+  const inverse = emitter.fn.emitValue(`xor ${ty} ${hidden}, -1`);
+  const fromB = emitter.fn.emitValue(`and ${ty} ${b}, ${inverse}`);
+  return emitter.fn.emitValue(`or ${ty} ${fromA}, ${fromB}`);
+};
 
 /**
  * `ctEq(a, b)`: all-ones when the two are equal and zero otherwise, from the
@@ -482,18 +560,20 @@ const emitCtSelect = (emitter: Emitter, expr: Node): string => {
  * then treating the mask as a boolean in the caller's code.
  */
 const emitCtEq = (emitter: Emitter, expr: Node): string => {
-  const args = expr.children[1].children
-  const type = emitter.typeOf(expr)
-  const ty = emitter.llvm(type)
-  const a = emitter.emitExpression(args[0])
-  const b = emitter.emitExpression(args[1])
-  const diff = emitter.fn.emitValue(`xor ${ty} ${a}, ${b}`)
-  const negated = emitter.fn.emitValue(`sub ${ty} 0, ${diff}`)
-  const either = emitter.fn.emitValue(`or ${ty} ${diff}, ${negated}`)
-  const top = emitter.fn.emitValue(`lshr ${ty} ${either}, ${intBits(type) - 1}`)
-  const mask = emitter.fn.emitValue(`sub ${ty} ${top}, 1`)
-  return emitValueBarrier(emitter, ty, mask)
-}
+  const args = expr.children[1].children;
+  const type = emitter.typeOf(expr);
+  const ty = emitter.llvm(type);
+  const a = emitter.emitExpression(args[0]);
+  const b = emitter.emitExpression(args[1]);
+  const diff = emitter.fn.emitValue(`xor ${ty} ${a}, ${b}`);
+  const negated = emitter.fn.emitValue(`sub ${ty} 0, ${diff}`);
+  const either = emitter.fn.emitValue(`or ${ty} ${diff}, ${negated}`);
+  const top = emitter.fn.emitValue(
+    `lshr ${ty} ${either}, ${intBits(type) - 1}`,
+  );
+  const mask = emitter.fn.emitValue(`sub ${ty} ${top}, 1`);
+  return emitValueBarrier(emitter, ty, mask);
+};
 
 /**
  * `mulHigh(a, b)` (WP41): the high 64 bits of the 128-bit product.
@@ -510,55 +590,57 @@ const emitCtEq = (emitter: Emitter, expr: Node): string => {
  * step is a mask, shift, multiply or add, with no branch on either operand.
  */
 const emitMulHigh = (emitter: Emitter, expr: Node): string => {
-  const args = expr.children[1].children
-  const a = emitter.emitExpression(args[0])
-  const b = emitter.emitExpression(args[1])
-  const fn = emitter.fn
+  const args = expr.children[1].children;
+  const a = emitter.emitExpression(args[0]);
+  const b = emitter.emitExpression(args[1]);
+  const fn = emitter.fn;
   if (!isWasmBuild(emitter.opts)) {
-    const wideA = fn.emitValue(`zext i64 ${a} to i128`)
-    const wideB = fn.emitValue(`zext i64 ${b} to i128`)
-    const product = fn.emitValue(`mul i128 ${wideA}, ${wideB}`)
-    const high = fn.emitValue(`lshr i128 ${product}, 64`)
-    return fn.emitValue(`trunc i128 ${high} to i64`)
+    const wideA = fn.emitValue(`zext i64 ${a} to i128`);
+    const wideB = fn.emitValue(`zext i64 ${b} to i128`);
+    const product = fn.emitValue(`mul i128 ${wideA}, ${wideB}`);
+    const high = fn.emitValue(`lshr i128 ${product}, 64`);
+    return fn.emitValue(`trunc i128 ${high} to i64`);
   }
-  const a0 = fn.emitValue(`and i64 ${a}, 4294967295`)
-  const a1 = fn.emitValue(`lshr i64 ${a}, 32`)
-  const b0 = fn.emitValue(`and i64 ${b}, 4294967295`)
-  const b1 = fn.emitValue(`lshr i64 ${b}, 32`)
-  const p00 = fn.emitValue(`mul i64 ${a0}, ${b0}`)
-  const p01 = fn.emitValue(`mul i64 ${a0}, ${b1}`)
-  const p10 = fn.emitValue(`mul i64 ${a1}, ${b0}`)
-  const p11 = fn.emitValue(`mul i64 ${a1}, ${b1}`)
-  const carry00 = fn.emitValue(`lshr i64 ${p00}, 32`)
-  const low01 = fn.emitValue(`and i64 ${p01}, 4294967295`)
-  const low10 = fn.emitValue(`and i64 ${p10}, 4294967295`)
-  const midPart = fn.emitValue(`add i64 ${carry00}, ${low01}`)
-  const mid = fn.emitValue(`add i64 ${midPart}, ${low10}`)
-  const high01 = fn.emitValue(`lshr i64 ${p01}, 32`)
-  const high10 = fn.emitValue(`lshr i64 ${p10}, 32`)
-  const midCarry = fn.emitValue(`lshr i64 ${mid}, 32`)
-  const sum1 = fn.emitValue(`add i64 ${p11}, ${high01}`)
-  const sum2 = fn.emitValue(`add i64 ${sum1}, ${high10}`)
-  return fn.emitValue(`add i64 ${sum2}, ${midCarry}`)
-}
+  const a0 = fn.emitValue(`and i64 ${a}, 4294967295`);
+  const a1 = fn.emitValue(`lshr i64 ${a}, 32`);
+  const b0 = fn.emitValue(`and i64 ${b}, 4294967295`);
+  const b1 = fn.emitValue(`lshr i64 ${b}, 32`);
+  const p00 = fn.emitValue(`mul i64 ${a0}, ${b0}`);
+  const p01 = fn.emitValue(`mul i64 ${a0}, ${b1}`);
+  const p10 = fn.emitValue(`mul i64 ${a1}, ${b0}`);
+  const p11 = fn.emitValue(`mul i64 ${a1}, ${b1}`);
+  const carry00 = fn.emitValue(`lshr i64 ${p00}, 32`);
+  const low01 = fn.emitValue(`and i64 ${p01}, 4294967295`);
+  const low10 = fn.emitValue(`and i64 ${p10}, 4294967295`);
+  const midPart = fn.emitValue(`add i64 ${carry00}, ${low01}`);
+  const mid = fn.emitValue(`add i64 ${midPart}, ${low10}`);
+  const high01 = fn.emitValue(`lshr i64 ${p01}, 32`);
+  const high10 = fn.emitValue(`lshr i64 ${p10}, 32`);
+  const midCarry = fn.emitValue(`lshr i64 ${mid}, 32`);
+  const sum1 = fn.emitValue(`add i64 ${p11}, ${high01}`);
+  const sum2 = fn.emitValue(`add i64 ${sum1}, ${high10}`);
+  return fn.emitValue(`add i64 ${sum2}, ${midCarry}`);
+};
 
 // ---- Process, files and the arena ------------------------------------------------------
 
 /** Every argument as an `i8*`, which is what the file and stream builtins take. */
 const stringArgs = (emitter: Emitter, expr: Node): string => {
-  const parts: string[] = []
+  const parts: string[] = [];
   for (const arg of expr.children[1].children) {
-    parts.push(`i8* ${emitter.emitExpression(arg)}`)
+    parts.push(`i8* ${emitter.emitExpression(arg)}`);
   }
-  return parts.join(", ")
-}
+  return parts.join(", ");
+};
 
 /** `write` / `writeError`: the bytes as they are, on fd 1 or 2. */
 const emitStreamWrite = (emitter: Emitter, expr: Node, fd: i32): string => {
-  const text = emitter.emitExpression(firstArgument(expr))
-  emitter.fn.emit(`call void ${emitter.useRuntime("nish_write")}(i8* ${text}, i32 ${fd}, i1 false)`)
-  return "void"
-}
+  const text = emitter.emitExpression(firstArgument(expr));
+  emitter.fn.emit(
+    `call void ${emitter.useRuntime("nish_write")}(i8* ${text}, i32 ${fd}, i1 false)`,
+  );
+  return "void";
+};
 
 /**
  * `panic(message)`: the message and a newline on stderr, then exit 1 — the
@@ -567,9 +649,9 @@ const emitStreamWrite = (emitter: Emitter, expr: Node, fd: i32): string => {
  * `unreachable` legal and lets a non-void function end with a panic.
  */
 const emitPanic = (emitter: Emitter, expr: Node): string => {
-  emitPanicTail(emitter, emitter.emitExpression(firstArgument(expr)))
-  return "void"
-}
+  emitPanicTail(emitter, emitter.emitExpression(firstArgument(expr)));
+  return "void";
+};
 
 /**
  * The ending `panic`, `r.expect(message)` and a failed range entry share: the
@@ -580,9 +662,11 @@ const emitPanic = (emitter: Emitter, expr: Node): string => {
  * only the first may print, and only its exit may run.
  */
 export const emitPanicTail = (emitter: Emitter, message: string): void => {
-  emitter.fn.emit(`call void ${emitter.useRuntime("nish_panic")}(i8* ${message})`)
-  emitter.fn.emit("unreachable")
-}
+  emitter.fn.emit(
+    `call void ${emitter.useRuntime("nish_panic")}(i8* ${message})`,
+  );
+  emitter.fn.emit("unreachable");
+};
 
 /**
  * The `ffi-null` test a pointer C handed over is given before anything reads
@@ -593,38 +677,48 @@ export const emitPanicTail = (emitter: Emitter, message: string): void => {
  * answer garbage. `readStruct`, `readCString` and a `declare function`'s
  * `string` result share it, so their tests cannot drift apart.
  */
-export const emitFfiNullTest = (emitter: Emitter, ptr: string, message: string): void => {
-  const fn = emitter.fn
-  const isNull = fn.emitValue(`icmp eq i8* ${ptr}, null`)
-  const nullBlock = fn.newBlock("ffi.null")
-  const copyBlock = fn.newBlock("ffi.copy")
-  fn.emit(`br i1 ${isNull}, label %${nullBlock.label}, label %${copyBlock.label}`)
-  fn.placeBlock(nullBlock)
-  emitPanicTail(emitter, emitter.stringConstant(message))
-  fn.placeBlock(copyBlock)
-}
+export const emitFfiNullTest = (
+  emitter: Emitter,
+  ptr: string,
+  message: string,
+): void => {
+  const fn = emitter.fn;
+  const isNull = fn.emitValue(`icmp eq i8* ${ptr}, null`);
+  const nullBlock = fn.newBlock("ffi.null");
+  const copyBlock = fn.newBlock("ffi.copy");
+  fn.emit(
+    `br i1 ${isNull}, label %${nullBlock.label}, label %${copyBlock.label}`,
+  );
+  fn.placeBlock(nullBlock);
+  emitPanicTail(emitter, emitter.stringConstant(message));
+  fn.placeBlock(copyBlock);
+};
 
 /**
  * The check a compound assignment or an increment makes before it stores into
  * a ranged place (WP31 §7): the sum is an `i32`, and it enters the range again.
  */
-export const emitRangedStore = (emitter: Emitter, expr: Node, value: string): void => {
-  const to = rangedStoreOf(emitter.program, emitter.table, expr)
+export const emitRangedStore = (
+  emitter: Emitter,
+  expr: Node,
+  value: string,
+): void => {
+  const to = rangedStoreOf(emitter.program, emitter.table, expr);
   if (to >= 0) {
-    emitRangeEntry(emitter, value, T_I32, to)
+    emitRangeEntry(emitter, value, T_I32, to);
   }
-}
+};
 
 /** The runtime symbols `emitPanicTail` calls, for the attribute pass. */
 export const panicTailCallees = (out: string[]): void => {
-  out.push("nish_panic")
-}
+  out.push("nish_panic");
+};
 
 /** The runtime symbols an `expect`'s `Err` arm may call (`emitExpectPanic`), for the attribute pass. */
 export const expectTailCallees = (out: string[]): void => {
-  panicTailCallees(out)
-  out.push("nish_panic_chain")
-}
+  panicTailCallees(out);
+  out.push("nish_panic_chain");
+};
 
 /**
  * `value`, of type `from`, entering the range `to` (WP31 §6): one unsigned
@@ -632,26 +726,38 @@ export const expectTailCallees = (out: string[]): void => {
  * the index check — and a cold block that panics. Nothing is emitted when the
  * source is a range inside this one, or when the range is all of `i32`.
  */
-export const emitRangeEntry = (emitter: Emitter, value: string, from: i32, to: i32): void => {
-  const table = emitter.table
+export const emitRangeEntry = (
+  emitter: Emitter,
+  value: string,
+  from: i32,
+  to: i32,
+): void => {
+  const table = emitter.table;
   if (table.entryIsFree(from, to)) {
-    return
+    return;
   }
-  const lo = table.rangeLo(to)
-  const hi = table.rangeHi(to)
-  const width = toI64(hi) - toI64(lo) + toI64(1)
-  const fn = emitter.fn
-  const offset = lo === 0 ? value : fn.emitValue(`sub i32 ${value}, ${lo}`)
+  const lo = table.rangeLo(to);
+  const hi = table.rangeHi(to);
+  const width = toI64(hi) - toI64(lo) + toI64(1);
+  const fn = emitter.fn;
+  const offset = lo === 0 ? value : fn.emitValue(`sub i32 ${value}, ${lo}`);
   // The width as an `i32` constant: past `INT_MAX` it is the same bits read signed.
-  const bound = width > toI64(2147483647) ? width - TWO_32 : width
-  const inRange = fn.emitValue(`icmp ult i32 ${offset}, ${bound}`)
-  const failBlock = fn.newBlock("rng.fail")
-  const okBlock = fn.newBlock("rng.ok")
-  fn.emit(`br i1 ${inRange}, label %${okBlock.label}, label %${failBlock.label}`)
-  fn.placeBlock(failBlock)
-  emitPanicTail(emitter, emitter.stringConstant(`value out of range: expected ${table.typeName(to)}`))
-  fn.placeBlock(okBlock)
-}
+  const bound = width > toI64(2147483647) ? width - TWO_32 : width;
+  const inRange = fn.emitValue(`icmp ult i32 ${offset}, ${bound}`);
+  const failBlock = fn.newBlock("rng.fail");
+  const okBlock = fn.newBlock("rng.ok");
+  fn.emit(
+    `br i1 ${inRange}, label %${okBlock.label}, label %${failBlock.label}`,
+  );
+  fn.placeBlock(failBlock);
+  emitPanicTail(
+    emitter,
+    emitter.stringConstant(
+      `value out of range: expected ${table.typeName(to)}`,
+    ),
+  );
+  fn.placeBlock(okBlock);
+};
 
 /**
  * Whether `sig` checks its ranged parameters itself, on entry (WP31 §9). A
@@ -662,27 +768,34 @@ export const emitRangeEntry = (emitter: Emitter, value: string, from: i32, to: i
  * function inside the condition has every caller in view, and each of them
  * checks where the facts that can prove the entry are.
  */
-export const checksRangesInPrologue = (table: TypeTable, opts: Options, sig: FunctionSig): boolean =>
-  !privateAbi(opts, sig.visibleOutside()) && takesRange(table, sig)
+export const checksRangesInPrologue = (
+  table: TypeTable,
+  opts: Options,
+  sig: FunctionSig,
+): boolean => !privateAbi(opts, sig.visibleOutside()) && takesRange(table, sig);
 
 /** Whether some parameter of `sig` is a ranged integer. */
 export const takesRange = (table: TypeTable, sig: FunctionSig): boolean => {
   for (const type of sig.paramTypes) {
     if (table.isRanged(type)) {
-      return true
+      return true;
     }
   }
-  return false
-}
+  return false;
+};
 
 /**
  * Whether a call to `callee` checks argument `index` at the call site: always,
  * unless `callee` checks that parameter in its own prologue. Every call site
  * asks this, so a caller never skips a check the callee does not make.
  */
-export const checksArgumentRange = (emitter: Emitter, callee: FunctionSig, index: i32): boolean =>
+export const checksArgumentRange = (
+  emitter: Emitter,
+  callee: FunctionSig,
+  index: i32,
+): boolean =>
   !emitter.table.isRanged(callee.paramTypes[index]) ||
-  !checksRangesInPrologue(emitter.table, emitter.opts, callee)
+  !checksRangesInPrologue(emitter.table, emitter.opts, callee);
 
 /**
  * The prologue `checksRangesInPrologue` asks for: each ranged parameter
@@ -690,117 +803,148 @@ export const checksArgumentRange = (emitter: Emitter, callee: FunctionSig, index
  * the function does. It is the entry check of any other position, so the
  * failure is the same panic a caller's check would have given.
  */
-export const emitParamRangeChecks = (emitter: Emitter, sig: FunctionSig): void => {
+export const emitParamRangeChecks = (
+  emitter: Emitter,
+  sig: FunctionSig,
+): void => {
   if (privateAbi(emitter.opts, sig.visibleOutside())) {
-    return
+    return;
   }
-  let i = 0
+  let i = 0;
   while (i < sig.paramNames.length) {
-    const type = sig.paramTypes[i]
+    const type = sig.paramTypes[i];
     if (emitter.table.isRanged(type)) {
-      emitRangeEntry(emitter, paramValue(sig.paramNames[i]), T_I32, type)
+      emitRangeEntry(emitter, paramValue(sig.paramNames[i]), T_I32, type);
     }
-    i = i + 1
+    i = i + 1;
   }
-}
+};
 
 /** `call double @nish_parse_number(i8* s, i32 mode)`: 0 parseFloat, 1 Number, 2 parseInt. */
 const emitParseCall = (emitter: Emitter, s: string, mode: i32): string =>
-  emitter.fn.emitValue(`call double ${emitter.useRuntime(PARSE_RUNTIME)}(i8* ${s}, i32 ${mode})`)
+  emitter.fn.emitValue(
+    `call double ${emitter.useRuntime(PARSE_RUNTIME)}(i8* ${s}, i32 ${mode})`,
+  );
 
 // ---- Dotted builtins -------------------------------------------------------------------
 
 /** `console.log(x)`, `Math.sqrt(x)`, `process.exit(n)`, `Arena.mark()`, ... */
-export const emitBuiltinCall = (emitter: Emitter, expr: Node, name: string): string => {
+export const emitBuiltinCall = (
+  emitter: Emitter,
+  expr: Node,
+  name: string,
+): string => {
   if (name === "console.log") {
-    return emitConsoleLog(emitter, expr)
+    return emitConsoleLog(emitter, expr);
   }
   if (name === "console.error") {
-    return emitConsoleError(emitter, expr)
+    return emitConsoleError(emitter, expr);
   }
   if (name === "String.fromCharCode") {
-    return emitFromCharCode(emitter, expr)
+    return emitFromCharCode(emitter, expr);
   }
   if (name === "String.fromBytes") {
-    return emitFromBytes(emitter, expr)
+    return emitFromBytes(emitter, expr);
   }
   if (name === "Math.pow") {
-    return emitMathPow(emitter, expr)
+    return emitMathPow(emitter, expr);
   }
   if (name === "Math.round") {
-    return emitMathRound(emitter, expr)
+    return emitMathRound(emitter, expr);
   }
   if (name === "Math.abs") {
-    return emitMathAbs(emitter, expr)
+    return emitMathAbs(emitter, expr);
   }
   if (name === "Math.sign") {
-    return emitMathSign(emitter, expr)
+    return emitMathSign(emitter, expr);
   }
   if (name === "Math.min") {
-    return emitMathMinMax(emitter, expr, "min")
+    return emitMathMinMax(emitter, expr, "min");
   }
   if (name === "Math.max") {
-    return emitMathMinMax(emitter, expr, "max")
+    return emitMathMinMax(emitter, expr, "max");
   }
   // The bit counts, with `i1 false` on `ctlz` and `cttz` so that a zero
   // answers the width (as JavaScript's `clz32` does) rather than poison. A
   // 64-bit count is at most 64, so its `i64` answer truncates to the `i32` an
   // `integer<0, 64>` reads as.
-  const count = bitCountIntrinsic(name)
+  const count = bitCountIntrinsic(name);
   if (count.length > 0) {
-    const x = emitter.emitExpression(firstArgument(expr))
-    const wide = count.endsWith(".i64")
-    const type = wide ? "i64" : "i32"
-    const zero = count.startsWith("llvm.ctpop.") ? "" : ", i1 false"
-    const answer = callIntrinsic(emitter, count, type, `${type} ${x}${zero}`)
-    return wide ? emitter.fn.emitValue(`trunc i64 ${answer} to i32`) : answer
+    const x = emitter.emitExpression(firstArgument(expr));
+    const wide = count.endsWith(".i64");
+    const type = wide ? "i64" : "i32";
+    const zero = count.startsWith("llvm.ctpop.") ? "" : ", i1 false";
+    const answer = callIntrinsic(emitter, count, type, `${type} ${x}${zero}`);
+    return wide ? emitter.fn.emitValue(`trunc i64 ${answer} to i32`) : answer;
   }
   // The low 32 bits of the product, which a wrapping `mul` is: no overflow check.
   if (name === "Math.imul") {
-    const args = expr.children[1]
-    const a = emitter.emitExpression(args.children[0])
-    const b = emitter.emitExpression(args.children[1])
-    return emitter.fn.emitValue(`mul i32 ${a}, ${b}`)
+    const args = expr.children[1];
+    const a = emitter.emitExpression(args.children[0]);
+    const b = emitter.emitExpression(args.children[1]);
+    return emitter.fn.emitValue(`mul i32 ${a}, ${b}`);
   }
   if (name === "Math.random") {
-    return emitter.fn.emitValue(`call double ${emitter.useRuntime("nish_random")}()`)
+    return emitter.fn.emitValue(
+      `call double ${emitter.useRuntime("nish_random")}()`,
+    );
   }
   if (name.startsWith("Math.")) {
-    const intrinsic = roundingCallee(emitter.opts, f64UnaryIntrinsic(name.substring(5, name.length)))
+    const intrinsic = roundingCallee(
+      emitter.opts,
+      f64UnaryIntrinsic(name.substring(5, name.length)),
+    );
     if (intrinsic.length > 0) {
-      return emitRounding(emitter, intrinsic, emitter.emitExpression(firstArgument(expr)))
+      return emitRounding(
+        emitter,
+        intrinsic,
+        emitter.emitExpression(firstArgument(expr)),
+      );
     }
   }
   if (name === "process.exit") {
-    const code = emitter.emitExpression(firstArgument(expr))
-    emitter.fn.emit(`call void ${emitter.useRuntime("nish_exit")}(i32 ${code})`)
-    emitter.fn.emit("unreachable")
-    return "void"
+    const code = emitter.emitExpression(firstArgument(expr));
+    emitter.fn.emit(
+      `call void ${emitter.useRuntime("nish_exit")}(i32 ${code})`,
+    );
+    emitter.fn.emit("unreachable");
+    return "void";
   }
   if (name === "Arena.mark") {
-    return emitter.fn.emitValue(`call i64 ${emitter.useRuntime("nish_arena_mark")}()`)
+    return emitter.fn.emitValue(
+      `call i64 ${emitter.useRuntime("nish_arena_mark")}()`,
+    );
   }
   if (name === "Arena.used") {
-    return emitter.fn.emitValue(`call i64 ${emitter.useRuntime("nish_arena_used")}()`)
+    return emitter.fn.emitValue(
+      `call i64 ${emitter.useRuntime("nish_arena_used")}()`,
+    );
   }
   // WP34 N3: one call each into runtime-host.c. The array goes to the runtime
   // as its header, which the runtime reads `len` and `data` from.
   if (name === "Date.now") {
-    return emitter.fn.emitValue(`call double ${emitter.useRuntime("nish_date_now")}()`)
+    return emitter.fn.emitValue(
+      `call double ${emitter.useRuntime("nish_date_now")}()`,
+    );
   }
   // The runtime answers 0 or a positive errno, and the `Result`'s `Ok` is the
   // argument itself: the same pointer, filled in place, as the Web API answers
   // its argument.
   if (name === "crypto.getRandomValues") {
-    emitter.declareType(ARRAY_TYPE)
-    const bytes = emitter.emitExpression(firstArgument(expr))
+    emitter.declareType(ARRAY_TYPE);
+    const bytes = emitter.emitExpression(firstArgument(expr));
     const status = emitter.fn.emitValue(
-      `call i32 ${emitter.useRuntime("nish_random_fill")}(${ARRAY_STRUCT}* ${bytes})`
-    )
-    return emitStatusResult(emitter, emitter.typeOf(expr), bytes, status, expr)
+      `call i32 ${emitter.useRuntime("nish_random_fill")}(${ARRAY_STRUCT}* ${bytes})`,
+    );
+    return emitStatusResult(emitter, emitter.typeOf(expr), bytes, status, expr);
   }
-  process.exit(internalErrorFor(`emitter: unexpected builtin \`${name}\``, emitter.opts.json))
-}
+  process.exit(
+    internalErrorFor(
+      `emitter: unexpected builtin \`${name}\``,
+      emitter.opts.json,
+    ),
+  );
+};
 
 /**
  * The runtime symbols and intrinsics the dotted lowerings above may call, by
@@ -816,533 +960,639 @@ export const builtinCalleesNamed = (
   table: TypeTable,
   opts: Options,
   call: Node,
-  name: string
+  name: string,
 ): string[] => {
-  const out: string[] = []
-  const args = call.children[1]
-  const firstType = args.children.length > 0 ? program.nodeTypes[args.children[0].id] : -1
+  const out: string[] = [];
+  const args = call.children[1];
+  const firstType =
+    args.children.length > 0 ? program.nodeTypes[args.children[0].id] : -1;
   if (name === "console.log" || name === "console.error") {
-    out.push(name === "console.log" ? "nish_print" : "nish_write")
-    const callee = firstType >= 0 ? stringifyCallee(firstType) : ""
+    out.push(name === "console.log" ? "nish_print" : "nish_write");
+    const callee = firstType >= 0 ? stringifyCallee(firstType) : "";
     if (callee.length > 0) {
-      out.push(callee)
+      out.push(callee);
     }
-    return out
+    return out;
   }
   if (name === "String.fromCharCode") {
-    out.push("nish_str_new")
-    return out
+    out.push("nish_str_new");
+    return out;
   }
   if (name === "String.fromBytes") {
-    out.push("nish_str_new")
-    out.push("nish_panic_slice")
-    return out
+    out.push("nish_str_new");
+    out.push("nish_panic_slice");
+    return out;
   }
   if (name === "Math.pow") {
-    out.push("llvm.pow.f64")
-    out.push("llvm.fabs.f64")
-    return out
+    out.push("llvm.pow.f64");
+    out.push("llvm.fabs.f64");
+    return out;
   }
   if (name === "Math.round") {
-    out.push(roundingCallee(opts, "llvm.floor.f64"))
-    out.push("llvm.copysign.f64")
-    return out
+    out.push(roundingCallee(opts, "llvm.floor.f64"));
+    out.push("llvm.copysign.f64");
+    return out;
   }
   if (name === "Math.abs") {
-    const intrinsic = absIntrinsic(table, firstType)
+    const intrinsic = absIntrinsic(table, firstType);
     if (intrinsic.length > 0) {
-      out.push(intrinsic)
+      out.push(intrinsic);
     }
-    return out
+    return out;
   }
   if (name === "Math.sign") {
-    const base = table.baseOf(firstType)
+    const base = table.baseOf(firstType);
     if (isFloat(base)) {
-      out.push(copysignIntrinsic(base))
+      out.push(copysignIntrinsic(base));
     }
-    return out
+    return out;
   }
   if (name === "Math.min") {
-    out.push(minMaxIntrinsic(table, "min", firstType))
-    return out
+    out.push(minMaxIntrinsic(table, "min", firstType));
+    return out;
   }
   if (name === "Math.max") {
-    out.push(minMaxIntrinsic(table, "max", firstType))
-    return out
+    out.push(minMaxIntrinsic(table, "max", firstType));
+    return out;
   }
-  const count = bitCountIntrinsic(name)
+  const count = bitCountIntrinsic(name);
   if (count.length > 0) {
-    out.push(count)
-    return out
+    out.push(count);
+    return out;
   }
   if (name === "Math.random") {
-    out.push("nish_random")
-    return out
+    out.push("nish_random");
+    return out;
   }
   if (name.startsWith("Math.")) {
-    const intrinsic = roundingCallee(opts, f64UnaryIntrinsic(name.substring(5, name.length)))
+    const intrinsic = roundingCallee(
+      opts,
+      f64UnaryIntrinsic(name.substring(5, name.length)),
+    );
     if (intrinsic.length > 0) {
-      out.push(intrinsic)
+      out.push(intrinsic);
     }
-    return out
+    return out;
   }
   if (name === "process.exit") {
-    out.push("nish_exit")
-    return out
+    out.push("nish_exit");
+    return out;
   }
   if (name === "Arena.mark") {
-    out.push("nish_arena_mark")
-    return out
+    out.push("nish_arena_mark");
+    return out;
   }
   if (name === "Arena.used") {
-    out.push("nish_arena_used")
-    return out
+    out.push("nish_arena_used");
+    return out;
   }
   if (name === "Date.now") {
-    out.push("nish_date_now")
-    return out
+    out.push("nish_date_now");
+    return out;
   }
   if (name === "crypto.getRandomValues") {
-    out.push("nish_random_fill")
-    return out
+    out.push("nish_random_fill");
+    return out;
   }
-  return out
-}
+  return out;
+};
 
 // ---- Identifier builtins ----------------------------------------------------------------
 
 /** A call of a builtin by plain name, when no user function of that name is in scope. */
-export const isIdentifierBuiltinCall = (program: CheckedProgram, call: Node): boolean => {
-  if (call.children[0].kind !== NodeKind.Ident || program.nodeCallees[call.id] !== null) {
-    return false
+export const isIdentifierBuiltinCall = (
+  program: CheckedProgram,
+  call: Node,
+): boolean => {
+  if (
+    call.children[0].kind !== NodeKind.Ident ||
+    program.nodeCallees[call.id] !== null
+  ) {
+    return false;
   }
-  return isBuiltinFunction(call.children[0].text)
-}
+  return isBuiltinFunction(call.children[0].text);
+};
 
-export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: string): string => {
+export const emitIdentifierBuiltinCall = (
+  emitter: Emitter,
+  expr: Node,
+  name: string,
+): string => {
   if (isSimdExport(name)) {
-    return emitSimdCall(emitter, expr, name)
+    return emitSimdCall(emitter, expr, name);
   }
-  const target = builtinConversionTarget(name)
+  const target = builtinConversionTarget(name);
   if (target >= 0) {
-    const arg = firstArgument(expr)
-    return emitConversion(emitter, emitter.emitExpression(arg), emitter.typeOf(arg), target)
+    const arg = firstArgument(expr);
+    return emitConversion(
+      emitter,
+      emitter.emitExpression(arg),
+      emitter.typeOf(arg),
+      target,
+    );
   }
   if (name === "f64ToBits") {
-    return emitter.fn.emitValue(`bitcast double ${emitter.emitExpression(firstArgument(expr))} to i64`)
+    return emitter.fn.emitValue(
+      `bitcast double ${emitter.emitExpression(firstArgument(expr))} to i64`,
+    );
   }
   if (name === "f32ToBits") {
-    return emitter.fn.emitValue(`bitcast float ${emitter.emitExpression(firstArgument(expr))} to i32`)
+    return emitter.fn.emitValue(
+      `bitcast float ${emitter.emitExpression(firstArgument(expr))} to i32`,
+    );
   }
   if (name === "bitsToF64") {
-    return emitter.fn.emitValue(`bitcast i64 ${emitter.emitExpression(firstArgument(expr))} to double`)
+    return emitter.fn.emitValue(
+      `bitcast i64 ${emitter.emitExpression(firstArgument(expr))} to double`,
+    );
   }
   if (name === "bitsToF32") {
-    return emitter.fn.emitValue(`bitcast i32 ${emitter.emitExpression(firstArgument(expr))} to float`)
+    return emitter.fn.emitValue(
+      `bitcast i32 ${emitter.emitExpression(firstArgument(expr))} to float`,
+    );
   }
   if (name === "ctSelect") {
-    return emitCtSelect(emitter, expr)
+    return emitCtSelect(emitter, expr);
   }
   if (name === "ctEq") {
-    return emitCtEq(emitter, expr)
+    return emitCtEq(emitter, expr);
   }
   if (name === "mulHigh") {
-    return emitMulHigh(emitter, expr)
+    return emitMulHigh(emitter, expr);
   }
   // A constant by target, so a branch on it folds away and the build keeps one
   // algorithm (WP41).
   if (name === "mulHighIsNative") {
-    return isWasmBuild(emitter.opts) ? "false" : "true"
+    return isWasmBuild(emitter.opts) ? "false" : "true";
   }
   // `nish:unsafe`: an element access with no bounds check, and `+ - *` with no
   // `nsw`. Neither calls anything.
   if (name === "uncheckedGet" || name === "uncheckedSet") {
-    return emitUncheckedElement(emitter, expr, name === "uncheckedSet")
+    return emitUncheckedElement(emitter, expr, name === "uncheckedSet");
   }
   if (name === "wrappingAdd") {
-    return emitWrapping(emitter, expr, "add")
+    return emitWrapping(emitter, expr, "add");
   }
   if (name === "wrappingSub") {
-    return emitWrapping(emitter, expr, "sub")
+    return emitWrapping(emitter, expr, "sub");
   }
   if (name === "wrappingMul") {
-    return emitWrapping(emitter, expr, "mul")
+    return emitWrapping(emitter, expr, "mul");
   }
   // WP27 S3.3: the copy a `declare function`'s `string` result makes, after
   // the null test `readStruct` makes: a `CPtr` a C function answered may be
   // `NULL` whatever its declaration says.
   if (name === "readCString") {
-    const from = emitter.emitExpression(firstArgument(expr))
-    emitFfiNullTest(emitter, from, "`readCString` read a NULL pointer")
-    return emitCStringCopy(emitter, from)
+    const from = emitter.emitExpression(firstArgument(expr));
+    emitFfiNullTest(emitter, from, "`readCString` read a NULL pointer");
+    return emitCStringCopy(emitter, from);
   }
   // WP27 S4.2: the struct's bytes, copied into the arena by the layout the
   // checker typed the call with, after a null test: a `CPtr` a C function
   // answered may be `NULL` whatever its declaration says.
   if (name === "readStruct") {
-    const from = emitter.emitExpression(firstArgument(expr))
-    return emitStructCopy(emitter, structInfoOf(emitter, emitter.typeOf(expr)), from)
+    const from = emitter.emitExpression(firstArgument(expr));
+    return emitStructCopy(
+      emitter,
+      structInfoOf(emitter, emitter.typeOf(expr)),
+      from,
+    );
   }
   // WP27 S5: the slot every foreign call of the program saved errno into
   // (`Emitter.saveErrno`).
   if (name === "cErrno") {
     return emitter.fn.emitValue(
-      `load i32, i32* ${emitter.errnoSlot()}${emitter.opts.optimizeAttributes ? ", align 4" : ""}`
-    )
+      `load i32, i32* ${emitter.errnoSlot()}${emitter.opts.optimizeAttributes ? ", align 4" : ""}`,
+    );
   }
   if (name === "parseInt") {
-    const value = emitParseCall(emitter, emitter.emitExpression(firstArgument(expr)), 2)
-    return callIntrinsic(emitter, SAT_I32, "i32", `double ${value}`)
+    const value = emitParseCall(
+      emitter,
+      emitter.emitExpression(firstArgument(expr)),
+      2,
+    );
+    return callIntrinsic(emitter, SAT_I32, "i32", `double ${value}`);
   }
   if (name === "parseFloat") {
-    return emitParseCall(emitter, emitter.emitExpression(firstArgument(expr)), 0)
+    return emitParseCall(
+      emitter,
+      emitter.emitExpression(firstArgument(expr)),
+      0,
+    );
   }
   if (name === "Number") {
-    const arg = firstArgument(expr)
-    const from = emitter.typeOf(arg)
-    const value = emitter.emitExpression(arg)
+    const arg = firstArgument(expr);
+    const from = emitter.typeOf(arg);
+    const value = emitter.emitExpression(arg);
     if (from === T_STRING) {
-      return emitParseCall(emitter, value, 1)
+      return emitParseCall(emitter, value, 1);
     }
     if (from === T_BOOL) {
-      return emitter.fn.emitValue(`uitofp i1 ${value} to double`)
+      return emitter.fn.emitValue(`uitofp i1 ${value} to double`);
     }
-    return emitConversion(emitter, value, from, T_F64)
+    return emitConversion(emitter, value, from, T_F64);
   }
   // The file builtins answer 0 or a positive errno, which `emitStatusResult`
   // makes the `Result`; the read hands its string back through a slot, null
   // with an errno, in the `Ok` arm the discriminant then rules out.
   if (name === "readFileSync") {
-    const slot = emitter.fn.emitAlloca("read.out", "i8*", 8)
+    const slot = emitter.fn.emitAlloca("read.out", "i8*", 8);
     const status = emitter.fn.emitValue(
-      `call i32 ${emitter.useRuntime("nish_read_file")}(${stringArgs(emitter, expr)}, i8** ${slot})`
-    )
-    const text = emitter.fn.emitValue(`load i8*, i8** ${slot}, align 8`)
-    return emitStatusResult(emitter, emitter.typeOf(expr), text, status, expr)
+      `call i32 ${emitter.useRuntime("nish_read_file")}(${stringArgs(emitter, expr)}, i8** ${slot})`,
+    );
+    const text = emitter.fn.emitValue(`load i8*, i8** ${slot}, align 8`);
+    return emitStatusResult(emitter, emitter.typeOf(expr), text, status, expr);
   }
   if (name === "writeFileSync") {
-    return emitWriteFileSync(emitter, expr)
+    return emitWriteFileSync(emitter, expr);
   }
   if (name === "createFileSync") {
-    const args = expr.children[1].children
-    const path = emitter.emitExpression(args[0])
-    const data = emitter.emitExpression(args[1])
-    const mode = emitter.emitExpression(args[2])
+    const args = expr.children[1].children;
+    const path = emitter.emitExpression(args[0]);
+    const data = emitter.emitExpression(args[1]);
+    const mode = emitter.emitExpression(args[2]);
     const put = emitter.fn.emitValue(
-      `call i32 ${emitter.useRuntime("nish_create_file_exclusive")}(i8* ${path}, i8* ${data}, i32 ${mode})`
-    )
-    return emitStatusResult(emitter, emitter.typeOf(expr), "", errnoStatus(emitter, put), expr)
+      `call i32 ${emitter.useRuntime("nish_create_file_exclusive")}(i8* ${path}, i8* ${data}, i32 ${mode})`,
+    );
+    return emitStatusResult(
+      emitter,
+      emitter.typeOf(expr),
+      "",
+      errnoStatus(emitter, put),
+      expr,
+    );
+  }
+  if (isPathBridge(name)) {
+    return emitPathBridge(emitter, name, expr);
   }
   if (name === "readBytesSync") {
-    emitter.declareType(ARRAY_TYPE)
-    const slot = emitter.fn.emitAlloca("read.out", `${ARRAY_STRUCT}*`, 8)
+    emitter.declareType(ARRAY_TYPE);
+    const slot = emitter.fn.emitAlloca("read.out", `${ARRAY_STRUCT}*`, 8);
     const status = emitter.fn.emitValue(
-      `call i32 ${emitter.useRuntime("nish_read_bytes")}(${stringArgs(emitter, expr)}, ${ARRAY_STRUCT}** ${slot})`
-    )
-    const bytes = emitter.fn.emitValue(`load ${ARRAY_STRUCT}*, ${ARRAY_STRUCT}** ${slot}, align 8`)
-    return emitStatusResult(emitter, emitter.typeOf(expr), bytes, status, expr)
+      `call i32 ${emitter.useRuntime("nish_read_bytes")}(${stringArgs(emitter, expr)}, ${ARRAY_STRUCT}** ${slot})`,
+    );
+    const bytes = emitter.fn.emitValue(
+      `load ${ARRAY_STRUCT}*, ${ARRAY_STRUCT}** ${slot}, align 8`,
+    );
+    return emitStatusResult(emitter, emitter.typeOf(expr), bytes, status, expr);
   }
   if (name === "appendFileSync") {
     const status = emitter.fn.emitValue(
-      `call i32 ${emitter.useRuntime("nish_append_file")}(${stringArgs(emitter, expr)})`
-    )
-    return emitStatusResult(emitter, emitter.typeOf(expr), "", status, expr)
+      `call i32 ${emitter.useRuntime("nish_append_file")}(${stringArgs(emitter, expr)})`,
+    );
+    return emitStatusResult(emitter, emitter.typeOf(expr), "", status, expr);
   }
   // runtime-os.c's errno answers, an `i32` in either number mode as
   // `readStdin`'s is. `writeFileBytesSync` hands the runtime the array's
   // header, whose `len` and `data` it reads.
   if (name === "renameSync") {
-    return emitter.fn.emitValue(`call i32 ${emitter.useRuntime("nish_rename")}(${stringArgs(emitter, expr)})`)
+    return emitter.fn.emitValue(
+      `call i32 ${emitter.useRuntime("nish_rename")}(${stringArgs(emitter, expr)})`,
+    );
   }
   if (name === "unlinkSync") {
-    return emitter.fn.emitValue(`call i32 ${emitter.useRuntime("nish_unlink")}(${stringArgs(emitter, expr)})`)
+    return emitter.fn.emitValue(
+      `call i32 ${emitter.useRuntime("nish_unlink")}(${stringArgs(emitter, expr)})`,
+    );
   }
   if (name === "writeFileBytesSync") {
-    emitter.declareType(ARRAY_TYPE)
-    const path = emitter.emitExpression(firstArgument(expr))
-    const bytes = emitter.emitExpression(expr.children[1].children[1])
+    emitter.declareType(ARRAY_TYPE);
+    const path = emitter.emitExpression(firstArgument(expr));
+    const bytes = emitter.emitExpression(expr.children[1].children[1]);
     return emitter.fn.emitValue(
-      `call i32 ${emitter.useRuntime("nish_write_file_bytes")}(i8* ${path}, ${ARRAY_STRUCT}* ${bytes})`
-    )
+      `call i32 ${emitter.useRuntime("nish_write_file_bytes")}(i8* ${path}, ${ARRAY_STRUCT}* ${bytes})`,
+    );
   }
   // The mode is an `i32` beside the strings.
-  if (name === "writeFileSyncMode" || name === "createFileExclusiveSync" || name === "mkdirSyncMode") {
-    const args = expr.children[1].children
-    const path = emitter.emitExpression(args[0])
+  if (
+    name === "writeFileSyncMode" ||
+    name === "createFileExclusiveSync" ||
+    name === "mkdirSyncMode"
+  ) {
+    const args = expr.children[1].children;
+    const path = emitter.emitExpression(args[0]);
     if (name === "mkdirSyncMode") {
-      const mode = emitter.emitExpression(args[1])
+      const mode = emitter.emitExpression(args[1]);
       return emitter.fn.emitValue(
-        `call i32 ${emitter.useRuntime("nish_mkdir_mode")}(i8* ${path}, i32 ${mode})`
-      )
+        `call i32 ${emitter.useRuntime("nish_mkdir_mode")}(i8* ${path}, i32 ${mode})`,
+      );
     }
-    const data = emitter.emitExpression(args[1])
-    const mode = emitter.emitExpression(args[2])
-    const fn = name === "writeFileSyncMode" ? "nish_write_file_mode" : "nish_create_file_exclusive"
-    return emitter.fn.emitValue(`call i32 ${emitter.useRuntime(fn)}(i8* ${path}, i8* ${data}, i32 ${mode})`)
+    const data = emitter.emitExpression(args[1]);
+    const mode = emitter.emitExpression(args[2]);
+    const fn =
+      name === "writeFileSyncMode"
+        ? "nish_write_file_mode"
+        : "nish_create_file_exclusive";
+    return emitter.fn.emitValue(
+      `call i32 ${emitter.useRuntime(fn)}(i8* ${path}, i8* ${data}, i32 ${mode})`,
+    );
   }
 
   // WP14 D4: the two host calls a self-hosted driver needs to link its output.
   if (name === "mkdirSync") {
     return emitter.fn.emitValue(
-      `call zeroext i1 ${emitter.useRuntime("nish_mkdir")}(${stringArgs(emitter, expr)})`
-    )
+      `call zeroext i1 ${emitter.useRuntime("nish_mkdir")}(${stringArgs(emitter, expr)})`,
+    );
   }
   // The array header goes straight to the runtime, which builds the C vector
   // from it. The status is an `i32`, so `--number-mode f64` widens it the way
   // `a.length` is widened.
   if (name === "spawnSync") {
-    emitter.declareType(ARRAY_TYPE)
-    const argv = emitter.emitExpression(firstArgument(expr))
+    emitter.declareType(ARRAY_TYPE);
+    const argv = emitter.emitExpression(firstArgument(expr));
     const status = emitter.fn.emitValue(
-      `call i32 ${emitter.useRuntime("nish_spawn")}(${ARRAY_STRUCT}* ${argv})`
-    )
+      `call i32 ${emitter.useRuntime("nish_spawn")}(${ARRAY_STRUCT}* ${argv})`,
+    );
     if (emitter.typeOf(expr) === T_F64) {
-      return emitter.fn.emitValue(`sitofp i32 ${status} to double`)
+      return emitter.fn.emitValue(`sitofp i32 ${status} to double`);
     }
-    return status
+    return status;
   }
   // The same call with the two paths after the vector. The arguments are
   // emitted left to right, as every call's are, so a path expression that
   // allocates does so before the child starts.
   if (name === "spawnSyncTo") {
-    emitter.declareType(ARRAY_TYPE)
-    const args = expr.children[1].children
-    const argv = emitter.emitExpression(args[0])
-    const out = emitter.emitExpression(args[1])
-    const err = emitter.emitExpression(args[2])
+    emitter.declareType(ARRAY_TYPE);
+    const args = expr.children[1].children;
+    const argv = emitter.emitExpression(args[0]);
+    const out = emitter.emitExpression(args[1]);
+    const err = emitter.emitExpression(args[2]);
     const status = emitter.fn.emitValue(
-      `call i32 ${emitter.useRuntime("nish_spawn_to")}(${ARRAY_STRUCT}* ${argv}, i8* ${out}, i8* ${err})`
-    )
+      `call i32 ${emitter.useRuntime("nish_spawn_to")}(${ARRAY_STRUCT}* ${argv}, i8* ${out}, i8* ${err})`,
+    );
     if (emitter.typeOf(expr) === T_F64) {
-      return emitter.fn.emitValue(`sitofp i32 ${status} to double`)
+      return emitter.fn.emitValue(`sitofp i32 ${status} to double`);
     }
-    return status
+    return status;
   }
   // WP34 N12: the vector as `spawnSync` hands it over, and the pid or a
   // negative errno back. The pid, the signal and the flags are `i32` in either
   // number mode, so nothing is widened, and `waitPid`'s pair comes back as a
   // fresh `i32[]` header that is the language's value as it is.
   if (name === "spawn") {
-    emitter.declareType(ARRAY_TYPE)
-    const argv = emitter.emitExpression(firstArgument(expr))
+    emitter.declareType(ARRAY_TYPE);
+    const argv = emitter.emitExpression(firstArgument(expr));
     return emitter.fn.emitValue(
-      `call i32 ${emitter.useRuntime("nish_spawn_child")}(${ARRAY_STRUCT}* ${argv})`
-    )
+      `call i32 ${emitter.useRuntime("nish_spawn_child")}(${ARRAY_STRUCT}* ${argv})`,
+    );
   }
   // The four headers, emitted left to right: the runtime reads the vector and
   // `stdin`, and appends to the two output arrays as a `push` would.
   if (name === "spawnPiped") {
-    emitter.declareType(ARRAY_TYPE)
-    const args = expr.children[1].children
-    const argv = emitter.emitExpression(args[0])
-    const input = emitter.emitExpression(args[1])
-    const out = emitter.emitExpression(args[2])
-    const err = emitter.emitExpression(args[3])
+    emitter.declareType(ARRAY_TYPE);
+    const args = expr.children[1].children;
+    const argv = emitter.emitExpression(args[0]);
+    const input = emitter.emitExpression(args[1]);
+    const out = emitter.emitExpression(args[2]);
+    const err = emitter.emitExpression(args[3]);
     return emitter.fn.emitValue(
-      `call i32 ${emitter.useRuntime("nish_spawn_piped")}(${ARRAY_STRUCT}* ${argv}, ${ARRAY_STRUCT}* ${input}, ${ARRAY_STRUCT}* ${out}, ${ARRAY_STRUCT}* ${err})`
-    )
+      `call i32 ${emitter.useRuntime("nish_spawn_piped")}(${ARRAY_STRUCT}* ${argv}, ${ARRAY_STRUCT}* ${input}, ${ARRAY_STRUCT}* ${out}, ${ARRAY_STRUCT}* ${err})`,
+    );
   }
   // The same four, then the deadline, an `i32` of milliseconds.
   if (name === "spawnPipedWithin") {
-    emitter.declareType(ARRAY_TYPE)
-    const args = expr.children[1].children
-    const argv = emitter.emitExpression(args[0])
-    const input = emitter.emitExpression(args[1])
-    const out = emitter.emitExpression(args[2])
-    const err = emitter.emitExpression(args[3])
-    const timeout = emitter.emitExpression(args[4])
+    emitter.declareType(ARRAY_TYPE);
+    const args = expr.children[1].children;
+    const argv = emitter.emitExpression(args[0]);
+    const input = emitter.emitExpression(args[1]);
+    const out = emitter.emitExpression(args[2]);
+    const err = emitter.emitExpression(args[3]);
+    const timeout = emitter.emitExpression(args[4]);
     return emitter.fn.emitValue(
-      `call i32 ${emitter.useRuntime("nish_spawn_piped_within")}(${ARRAY_STRUCT}* ${argv}, ${ARRAY_STRUCT}* ${input}, ${ARRAY_STRUCT}* ${out}, ${ARRAY_STRUCT}* ${err}, i32 ${timeout})`
-    )
+      `call i32 ${emitter.useRuntime("nish_spawn_piped_within")}(${ARRAY_STRUCT}* ${argv}, ${ARRAY_STRUCT}* ${input}, ${ARRAY_STRUCT}* ${out}, ${ARRAY_STRUCT}* ${err}, i32 ${timeout})`,
+    );
   }
   // The vector and the descriptors, left to right; the runtime only reads both.
   if (name === "spawnWithFds") {
-    emitter.declareType(ARRAY_TYPE)
-    const args = expr.children[1].children
-    const argv = emitter.emitExpression(args[0])
-    const fds = emitter.emitExpression(args[1])
+    emitter.declareType(ARRAY_TYPE);
+    const args = expr.children[1].children;
+    const argv = emitter.emitExpression(args[0]);
+    const fds = emitter.emitExpression(args[1]);
     return emitter.fn.emitValue(
-      `call i32 ${emitter.useRuntime("nish_spawn_with_fds")}(${ARRAY_STRUCT}* ${argv}, ${ARRAY_STRUCT}* ${fds})`
-    )
+      `call i32 ${emitter.useRuntime("nish_spawn_with_fds")}(${ARRAY_STRUCT}* ${argv}, ${ARRAY_STRUCT}* ${fds})`,
+    );
   }
   if (name === "kill" || name === "waitPid") {
-    const args = expr.children[1].children
-    const pid = emitter.emitExpression(args[0])
-    const second = emitter.emitExpression(args[1])
+    const args = expr.children[1].children;
+    const pid = emitter.emitExpression(args[0]);
+    const second = emitter.emitExpression(args[1]);
     if (name === "kill") {
-      return emitter.fn.emitValue(`call i32 ${emitter.useRuntime("nish_kill")}(i32 ${pid}, i32 ${second})`)
+      return emitter.fn.emitValue(
+        `call i32 ${emitter.useRuntime("nish_kill")}(i32 ${pid}, i32 ${second})`,
+      );
     }
-    emitter.declareType(ARRAY_TYPE)
+    emitter.declareType(ARRAY_TYPE);
     return emitter.fn.emitValue(
-      `call ${ARRAY_STRUCT}* ${emitter.useRuntime("nish_wait_pid")}(i32 ${pid}, i32 ${second})`
-    )
+      `call ${ARRAY_STRUCT}* ${emitter.useRuntime("nish_wait_pid")}(i32 ${pid}, i32 ${second})`,
+    );
   }
   // The runtime's `i64` count, which is at least 1 and at most the CPUs a
   // host has, so the narrowing to the language's `i32` loses nothing.
   if (name === "availableParallelism") {
-    const count = emitter.fn.emitValue(`call i64 ${emitter.useRuntime("nish_cpu_online")}()`)
-    return emitter.fn.emitValue(`trunc i64 ${count} to i32`)
+    const count = emitter.fn.emitValue(
+      `call i64 ${emitter.useRuntime("nish_cpu_online")}()`,
+    );
+    return emitter.fn.emitValue(`trunc i64 ${count} to i32`);
   }
   if (name === "totalMemory") {
-    return emitter.fn.emitValue(`call i64 ${emitter.useRuntime("nish_total_memory")}()`)
+    return emitter.fn.emitValue(
+      `call i64 ${emitter.useRuntime("nish_total_memory")}()`,
+    );
   }
   if (name === "setNice") {
-    const n = emitter.emitExpression(firstArgument(expr))
-    return emitter.fn.emitValue(`call i32 ${emitter.useRuntime("nish_set_nice")}(i32 ${n})`)
+    const n = emitter.emitExpression(firstArgument(expr));
+    return emitter.fn.emitValue(
+      `call i32 ${emitter.useRuntime("nish_set_nice")}(i32 ${n})`,
+    );
   }
   if (name === "setCpuAffinity") {
-    const cpu = emitter.emitExpression(firstArgument(expr))
-    return emitter.fn.emitValue(`call i32 ${emitter.useRuntime("nish_set_cpu_affinity")}(i32 ${cpu})`)
+    const cpu = emitter.emitExpression(firstArgument(expr));
+    return emitter.fn.emitValue(
+      `call i32 ${emitter.useRuntime("nish_set_cpu_affinity")}(i32 ${cpu})`,
+    );
   }
   if (name === "setIdlePriority") {
-    return emitter.fn.emitValue(`call i32 ${emitter.useRuntime("nish_set_idle_priority")}()`)
+    return emitter.fn.emitValue(
+      `call i32 ${emitter.useRuntime("nish_set_idle_priority")}()`,
+    );
   }
   // One call answering the array header, which may be null. The same shape as
   // `realpathSync` one type up: the checker typed it `string[] | null` and
   // an ordinary null compare narrows it, so nothing here has to know that a
   // nullable array is a nullable pointer.
   if (name === "readdirSync") {
-    emitter.declareType(ARRAY_TYPE)
+    emitter.declareType(ARRAY_TYPE);
     return emitter.fn.emitValue(
-      `call ${ARRAY_STRUCT}* ${emitter.useRuntime("nish_readdir")}(${stringArgs(emitter, expr)})`
-    )
+      `call ${ARRAY_STRUCT}* ${emitter.useRuntime("nish_readdir")}(${stringArgs(emitter, expr)})`,
+    );
   }
   // One call, an `i64`, and no arguments to emit.
   if (name === "monotonicNanos") {
-    return emitter.fn.emitValue(`call i64 ${emitter.useRuntime("nish_monotonic_nanos")}()`)
+    return emitter.fn.emitValue(
+      `call i64 ${emitter.useRuntime("nish_monotonic_nanos")}()`,
+    );
   }
   if (name === "wallClockNanos") {
-    return emitter.fn.emitValue(`call i64 ${emitter.useRuntime("nish_wall_clock_nanos")}()`)
+    return emitter.fn.emitValue(
+      `call i64 ${emitter.useRuntime("nish_wall_clock_nanos")}()`,
+    );
   }
   // The mark a `using a = arena()` block releases to (`openScope`).
   if (name === "arena") {
-    return emitter.fn.emitValue(`call i64 ${emitter.useRuntime("nish_arena_mark")}()`)
+    return emitter.fn.emitValue(
+      `call i64 ${emitter.useRuntime("nish_arena_mark")}()`,
+    );
   }
   // WP14 §7a: one `stat`, and the C answer is already the language's `boolean`.
   if (name === "isDirectorySync") {
     return emitter.fn.emitValue(
-      `call zeroext i1 ${emitter.useRuntime("nish_is_dir")}(${stringArgs(emitter, expr)})`
-    )
+      `call zeroext i1 ${emitter.useRuntime("nish_is_dir")}(${stringArgs(emitter, expr)})`,
+    );
   }
   // WP19 R1: one call, and the runtime's null is already the language's, down
   // to the LLVM type.
   if (name === "realpathSync") {
     return emitter.fn.emitValue(
-      `call i8* ${emitter.useRuntime("nish_realpath")}(${stringArgs(emitter, expr)})`
-    )
+      `call i8* ${emitter.useRuntime("nish_realpath")}(${stringArgs(emitter, expr)})`,
+    );
   }
   if (name === "getenv") {
-    return emitter.fn.emitValue(`call i8* ${emitter.useRuntime("nish_getenv")}(${stringArgs(emitter, expr)})`)
+    return emitter.fn.emitValue(
+      `call i8* ${emitter.useRuntime("nish_getenv")}(${stringArgs(emitter, expr)})`,
+    );
   }
   // WP34 N2: the header comes back from the runtime with `len == cap` and the
   // bytes behind it, or null, which is the language's `u8[] | null` as it is.
   if (name === "readFileBytesSync") {
-    emitter.declareType(ARRAY_TYPE)
+    emitter.declareType(ARRAY_TYPE);
     return emitter.fn.emitValue(
-      `call ${ARRAY_STRUCT}* ${emitter.useRuntime("nish_read_file_bytes")}(${stringArgs(emitter, expr)})`
-    )
+      `call ${ARRAY_STRUCT}* ${emitter.useRuntime("nish_read_file_bytes")}(${stringArgs(emitter, expr)})`,
+    );
   }
   // WP34 N3: runtime-host.c. `statMtimeSync` answers the runtime's double as
   // it is, NaN included; the fd and the signal number are `i32` in either
   // number mode, so nothing is widened.
   if (name === "statMtimeSync") {
     return emitter.fn.emitValue(
-      `call double ${emitter.useRuntime("nish_stat_mtime")}(${stringArgs(emitter, expr)})`
-    )
+      `call double ${emitter.useRuntime("nish_stat_mtime")}(${stringArgs(emitter, expr)})`,
+    );
   }
   if (name === "signalFd") {
-    return emitter.fn.emitValue(`call i32 ${emitter.useRuntime("nish_signal_fd")}()`)
+    return emitter.fn.emitValue(
+      `call i32 ${emitter.useRuntime("nish_signal_fd")}()`,
+    );
   }
   if (name === "readSignal") {
-    const fd = emitter.emitExpression(firstArgument(expr))
-    return emitter.fn.emitValue(`call i32 ${emitter.useRuntime("nish_read_signal")}(i32 ${fd})`)
+    const fd = emitter.emitExpression(firstArgument(expr));
+    return emitter.fn.emitValue(
+      `call i32 ${emitter.useRuntime("nish_read_signal")}(i32 ${fd})`,
+    );
   }
   // #386: runtime-host.c's RT-9 primitives, each one call whose answer is the
   // language's as it is: the packed owner and mode and the uid are `i64` in
   // either number mode, and `access(X_OK)` is a `bool`.
   if (name === "lstatOwnerModeSync") {
     return emitter.fn.emitValue(
-      `call i64 ${emitter.useRuntime("nish_lstat_owner_mode")}(${stringArgs(emitter, expr)})`
-    )
+      `call i64 ${emitter.useRuntime("nish_lstat_owner_mode")}(${stringArgs(emitter, expr)})`,
+    );
   }
   if (name === "geteuid") {
-    return emitter.fn.emitValue(`call i64 ${emitter.useRuntime("nish_euid")}()`)
+    return emitter.fn.emitValue(
+      `call i64 ${emitter.useRuntime("nish_euid")}()`,
+    );
   }
   if (name === "isExecutableSync") {
     return emitter.fn.emitValue(
-      `call zeroext i1 ${emitter.useRuntime("nish_is_executable")}(${stringArgs(emitter, expr)})`
-    )
+      `call zeroext i1 ${emitter.useRuntime("nish_is_executable")}(${stringArgs(emitter, expr)})`,
+    );
   }
   // #385: the header goes to the runtime as `crypto.getRandomValues`'s does,
   // and `nish_wipe` reads `len` and `data` from it.
   if (name === "secureZero") {
-    emitter.declareType(ARRAY_TYPE)
-    const bytes = emitter.emitExpression(firstArgument(expr))
-    emitter.fn.emit(`call void ${emitter.useRuntime("nish_wipe")}(${ARRAY_STRUCT}* ${bytes})`)
-    return "void"
+    emitter.declareType(ARRAY_TYPE);
+    const bytes = emitter.emitExpression(firstArgument(expr));
+    emitter.fn.emit(
+      `call void ${emitter.useRuntime("nish_wipe")}(${ARRAY_STRUCT}* ${bytes})`,
+    );
+    return "void";
   }
   if (name === "write") {
-    return emitStreamWrite(emitter, expr, 1)
+    return emitStreamWrite(emitter, expr, 1);
   }
   if (name === "writeError") {
-    return emitStreamWrite(emitter, expr, 2)
+    return emitStreamWrite(emitter, expr, 2);
   }
   // `netWrite` to stdout, less the descriptor: the same range check and call shape.
   if (name === "writeBytes") {
-    return emitNetCall(emitter, expr, name)
+    return emitNetCall(emitter, expr, name);
   }
   if (name === "panic" || name === "misuse") {
-    return emitPanic(emitter, expr)
+    return emitPanic(emitter, expr);
   }
   // `nish:term`, runtime-term.c. `readStdin` is `netRead` less the descriptor,
   // so it takes the same range check and the same call shape; the other four
   // are one call each, whose `i1`, `i32` or fresh `[columns, rows]` header is
   // the language's answer as it is.
   if (name === "readStdin") {
-    return emitNetCall(emitter, expr, name)
+    return emitNetCall(emitter, expr, name);
   }
   // WP44, runtime-os.c. `fileReadAt` is `netRead` with an `i64` position, so
   // it takes the same range check; `fileSize` answers an `i64`, and the other
   // two an `i32`, as they are.
   if (name === "fileReadAt") {
-    return emitNetCall(emitter, expr, name)
+    return emitNetCall(emitter, expr, name);
   }
   if (name === "fileOpen") {
     return emitter.fn.emitValue(
-      `call i32 ${emitter.useRuntime("nish_file_open")}(${stringArgs(emitter, expr)})`
-    )
+      `call i32 ${emitter.useRuntime("nish_file_open")}(${stringArgs(emitter, expr)})`,
+    );
   }
   if (name === "fileSize" || name === "fileClose") {
-    const fd = emitter.emitExpression(firstArgument(expr))
-    const result = name === "fileSize" ? "i64" : "i32"
-    return emitter.fn.emitValue(`call ${result} ${emitter.useRuntime(netSymbol(name))}(i32 ${fd})`)
+    const fd = emitter.emitExpression(firstArgument(expr));
+    const result = name === "fileSize" ? "i64" : "i32";
+    return emitter.fn.emitValue(
+      `call ${result} ${emitter.useRuntime(netSymbol(name))}(i32 ${fd})`,
+    );
   }
   if (name === "waitStdin") {
-    const timeout = emitter.emitExpression(firstArgument(expr))
-    return emitter.fn.emitValue(`call zeroext i1 ${emitter.useRuntime("nish_wait_stdin")}(i32 ${timeout})`)
+    const timeout = emitter.emitExpression(firstArgument(expr));
+    return emitter.fn.emitValue(
+      `call zeroext i1 ${emitter.useRuntime("nish_wait_stdin")}(i32 ${timeout})`,
+    );
   }
   if (name === "isTerminal") {
-    const fd = emitter.emitExpression(firstArgument(expr))
-    return emitter.fn.emitValue(`call zeroext i1 ${emitter.useRuntime("nish_is_terminal")}(i32 ${fd})`)
+    const fd = emitter.emitExpression(firstArgument(expr));
+    return emitter.fn.emitValue(
+      `call zeroext i1 ${emitter.useRuntime("nish_is_terminal")}(i32 ${fd})`,
+    );
   }
   if (name === "terminalSize") {
-    emitter.declareType(ARRAY_TYPE)
-    return emitter.fn.emitValue(`call ${ARRAY_STRUCT}* ${emitter.useRuntime("nish_terminal_size")}()`)
+    emitter.declareType(ARRAY_TYPE);
+    return emitter.fn.emitValue(
+      `call ${ARRAY_STRUCT}* ${emitter.useRuntime("nish_terminal_size")}()`,
+    );
   }
   if (name === "setRawMode") {
-    const on = emitter.emitExpression(firstArgument(expr))
-    return emitter.fn.emitValue(`call i32 ${emitter.useRuntime("nish_set_raw_mode")}(i1 zeroext ${on})`)
+    const on = emitter.emitExpression(firstArgument(expr));
+    return emitter.fn.emitValue(
+      `call i32 ${emitter.useRuntime("nish_set_raw_mode")}(i1 zeroext ${on})`,
+    );
   }
   if (name === "setTerminalRestore") {
     return emitter.fn.emitValue(
-      `call i32 ${emitter.useRuntime("nish_set_terminal_restore")}(${stringArgs(emitter, expr)})`
-    )
+      `call i32 ${emitter.useRuntime("nish_set_terminal_restore")}(${stringArgs(emitter, expr)})`,
+    );
   }
   if (isNetExport(name)) {
-    return emitNetCall(emitter, expr, name)
+    return emitNetCall(emitter, expr, name);
   }
-  process.exit(internalErrorFor(`emitter: unexpected builtin \`${name}\``, emitter.opts.json))
-}
+  process.exit(
+    internalErrorFor(
+      `emitter: unexpected builtin \`${name}\``,
+      emitter.opts.json,
+    ),
+  );
+};
 
 /** The other half of the pair above, in the same order. */
 /**
@@ -1354,11 +1604,11 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
  * six reach that same C.
  */
 export const isSpawnCall = (program: CheckedProgram, call: Node): boolean => {
-  const callee = call.children[0]
+  const callee = call.children[0];
   if (callee.kind !== NodeKind.Ident || program.nodeCallees[call.id] !== null) {
-    return false
+    return false;
   }
-  const name = builtinNameOf(program, call)
+  const name = builtinNameOf(program, call);
   return (
     name === "spawnSync" ||
     name === "spawnSyncTo" ||
@@ -1366,18 +1616,80 @@ export const isSpawnCall = (program: CheckedProgram, call: Node): boolean => {
     name === "spawnPiped" ||
     name === "spawnPipedWithin" ||
     name === "spawnWithFds"
-  )
-}
+  );
+};
+
+/**
+ * A path bridge (#2888): its twin's runtime call, the answer made a `Result`.
+ * `rename`, `unlink` and the mode `mkdir` answer a negative errno, which
+ * `errnoStatus` turns; the other three answer the positive errno, the listing
+ * and the path through a slot as `readBytesSync`'s bytes.
+ */
+const emitPathBridge = (emitter: Emitter, name: string, expr: Node): string => {
+  const type = emitter.typeOf(expr);
+  const runtime = emitter.useRuntime(pathBridgeRuntime(name));
+  if (name === "readdirSyncResult" || name === "realpathSyncResult") {
+    const ptr = name === "readdirSyncResult" ? `${ARRAY_STRUCT}*` : "i8*";
+    if (name === "readdirSyncResult") {
+      emitter.declareType(ARRAY_TYPE);
+    }
+    const slot = emitter.fn.emitAlloca("read.out", ptr, 8);
+    const status = emitter.fn.emitValue(
+      `call i32 ${runtime}(${stringArgs(emitter, expr)}, ${ptr}* ${slot})`,
+    );
+    const value = emitter.fn.emitValue(`load ${ptr}, ${ptr}* ${slot}, align 8`);
+    return emitStatusResult(emitter, type, value, status, expr);
+  }
+  if (name === "mkdirSyncResult") {
+    const status = emitter.fn.emitValue(
+      `call i32 ${runtime}(${stringArgs(emitter, expr)})`,
+    );
+    return emitStatusResult(emitter, type, "", status, expr);
+  }
+  if (name === "mkdirSyncModeResult") {
+    const args = expr.children[1].children;
+    const path = emitter.emitExpression(args[0]);
+    const mode = emitter.emitExpression(args[1]);
+    const put = emitter.fn.emitValue(
+      `call i32 ${runtime}(i8* ${path}, i32 ${mode})`,
+    );
+    return emitStatusResult(emitter, type, "", errnoStatus(emitter, put), expr);
+  }
+  const put = emitter.fn.emitValue(
+    `call i32 ${runtime}(${stringArgs(emitter, expr)})`,
+  );
+  return emitStatusResult(emitter, type, "", errnoStatus(emitter, put), expr);
+};
+
+/** The runtime entry a path bridge calls. */
+const pathBridgeRuntime = (name: string): string => {
+  if (name === "renameSyncResult") {
+    return "nish_rename";
+  }
+  if (name === "unlinkSyncResult") {
+    return "nish_unlink";
+  }
+  if (name === "mkdirSyncResult") {
+    return "nish_mkdir_status";
+  }
+  if (name === "mkdirSyncModeResult") {
+    return "nish_mkdir_mode";
+  }
+  if (name === "readdirSyncResult") {
+    return "nish_readdir_list";
+  }
+  return "nish_realpath_into";
+};
 
 /**
  * The status `emitStatusResult` takes from a twin's answer: a negative errno
  * becomes the positive one, and a length or zero becomes 0.
  */
 const errnoStatus = (emitter: Emitter, answer: string): string => {
-  const failed = emitter.fn.emitValue(`icmp slt i32 ${answer}, 0`)
-  const errno = emitter.fn.emitValue(`sub i32 0, ${answer}`)
-  return emitter.fn.emitValue(`select i1 ${failed}, i32 ${errno}, i32 0`)
-}
+  const failed = emitter.fn.emitValue(`icmp slt i32 ${answer}, 0`);
+  const errno = emitter.fn.emitValue(`sub i32 0, ${answer}`);
+  return emitter.fn.emitValue(`select i1 ${failed}, i32 ${errno}, i32 0`);
+};
 
 /**
  * `writeFileSync`'s three forms, by arity and by what the second argument is:
@@ -1386,218 +1698,231 @@ const errnoStatus = (emitter: Emitter, answer: string): string => {
  * `writeFileSyncMode`'s, whose negative errno `errnoStatus` turns.
  */
 const emitWriteFileSync = (emitter: Emitter, expr: Node): string => {
-  const args = expr.children[1].children
-  const type = emitter.typeOf(expr)
+  const args = expr.children[1].children;
+  const type = emitter.typeOf(expr);
   if (args.length === 3) {
-    const path = emitter.emitExpression(args[0])
-    const data = emitter.emitExpression(args[1])
-    const mode = emitter.emitExpression(args[2])
+    const path = emitter.emitExpression(args[0]);
+    const data = emitter.emitExpression(args[1]);
+    const mode = emitter.emitExpression(args[2]);
     const put = emitter.fn.emitValue(
-      `call i32 ${emitter.useRuntime("nish_write_file_mode")}(i8* ${path}, i8* ${data}, i32 ${mode})`
-    )
-    return emitStatusResult(emitter, type, "", errnoStatus(emitter, put), expr)
+      `call i32 ${emitter.useRuntime("nish_write_file_mode")}(i8* ${path}, i8* ${data}, i32 ${mode})`,
+    );
+    return emitStatusResult(emitter, type, "", errnoStatus(emitter, put), expr);
   }
   if (emitter.typeOf(args[1]) !== T_STRING) {
-    emitter.declareType(ARRAY_TYPE)
-    const path = emitter.emitExpression(args[0])
-    const bytes = emitter.emitExpression(args[1])
+    emitter.declareType(ARRAY_TYPE);
+    const path = emitter.emitExpression(args[0]);
+    const bytes = emitter.emitExpression(args[1]);
     const put = emitter.fn.emitValue(
-      `call i32 ${emitter.useRuntime("nish_write_file_bytes")}(i8* ${path}, ${ARRAY_STRUCT}* ${bytes})`
-    )
-    return emitStatusResult(emitter, type, "", errnoStatus(emitter, put), expr)
+      `call i32 ${emitter.useRuntime("nish_write_file_bytes")}(i8* ${path}, ${ARRAY_STRUCT}* ${bytes})`,
+    );
+    return emitStatusResult(emitter, type, "", errnoStatus(emitter, put), expr);
   }
   const status = emitter.fn.emitValue(
-    `call i32 ${emitter.useRuntime("nish_write_file")}(${stringArgs(emitter, expr)})`
-  )
-  return emitStatusResult(emitter, type, "", status, expr)
-}
+    `call i32 ${emitter.useRuntime("nish_write_file")}(${stringArgs(emitter, expr)})`,
+  );
+  return emitStatusResult(emitter, type, "", status, expr);
+};
 
 /** The runtime entry the `writeFileSync` form with these arguments calls. */
 const writeFileSyncRuntime = (program: CheckedProgram, args: Node): string => {
   if (args.children.length === 3) {
-    return "nish_write_file_mode"
+    return "nish_write_file_mode";
   }
-  const second = args.children.length > 1 ? program.nodeTypes[args.children[1].id] : T_STRING
-  return second === T_STRING ? "nish_write_file" : "nish_write_file_bytes"
-}
+  const second =
+    args.children.length > 1
+      ? program.nodeTypes[args.children[1].id]
+      : T_STRING;
+  return second === T_STRING ? "nish_write_file" : "nish_write_file_bytes";
+};
 
-export const identifierBuiltinCallees = (program: CheckedProgram, table: TypeTable, call: Node): string[] =>
-  identifierBuiltinCalleesNamed(program, table, call, call.children[0].text)
+export const identifierBuiltinCallees = (
+  program: CheckedProgram,
+  table: TypeTable,
+  call: Node,
+): string[] =>
+  identifierBuiltinCalleesNamed(program, table, call, call.children[0].text);
 
 /** The same, under the name a `nish:` import bound — see `builtinCalleesNamed`. */
 export const identifierBuiltinCalleesNamed = (
   program: CheckedProgram,
   table: TypeTable,
   call: Node,
-  name: string
+  name: string,
 ): string[] => {
-  const out: string[] = []
+  const out: string[] = [];
   // The `nish:simd` names `isBuiltinFunction` lists each get a branch of their
   // own, though `isSimdExport` below answers them too: the allocating-builtin
   // scan in tests/run.js reads this table by `name === "..."` branches, and
   // reads a builtin with none as unchecked.
   if (name === "store") {
-    out.push("nish_panic_index")
-    return out
+    out.push("nish_panic_index");
+    return out;
   }
   if (name === "extract" || name === "replace") {
-    return out
+    return out;
   }
   if (name === "u8x16" || name === "u16x8" || name === "i32x4") {
-    return out
+    return out;
   }
   if (name === "u32x4" || name === "f32x4" || name === "f64x2") {
-    return out
+    return out;
   }
   if (isSimdExport(name)) {
     // A load's out-of-range panic, and nothing for a splat.
-    return isSimdAccess(name) ? ["nish_panic_index"] : out
+    return isSimdAccess(name) ? ["nish_panic_index"] : out;
   }
   if (!isBuiltinFunction(name)) {
-    return out
+    return out;
   }
-  const args = call.children[1]
-  const firstType = args.children.length > 0 ? program.nodeTypes[args.children[0].id] : -1
-  const target = builtinConversionTarget(name)
+  const args = call.children[1];
+  const firstType =
+    args.children.length > 0 ? program.nodeTypes[args.children[0].id] : -1;
+  const target = builtinConversionTarget(name);
   if (target >= 0) {
-    const intrinsic = firstType >= 0 ? conversionIntrinsic(table, firstType, target) : ""
+    const intrinsic =
+      firstType >= 0 ? conversionIntrinsic(table, firstType, target) : "";
     if (intrinsic.length > 0) {
-      out.push(intrinsic)
+      out.push(intrinsic);
     }
-    return out
+    return out;
   }
   if (name === "parseInt") {
-    out.push(PARSE_RUNTIME)
-    out.push(SAT_I32)
-    return out
+    out.push(PARSE_RUNTIME);
+    out.push(SAT_I32);
+    return out;
   }
   if (name === "parseFloat") {
-    out.push(PARSE_RUNTIME)
-    return out
+    out.push(PARSE_RUNTIME);
+    return out;
   }
   if (name === "Number") {
     if (firstType === T_STRING) {
-      out.push(PARSE_RUNTIME)
+      out.push(PARSE_RUNTIME);
     }
-    return out
+    return out;
   }
   if (name === "readFileSync") {
-    out.push("nish_read_file")
-    return out
+    out.push("nish_read_file");
+    return out;
   }
   if (name === "writeFileSync") {
-    out.push(writeFileSyncRuntime(program, args))
-    return out
+    out.push(writeFileSyncRuntime(program, args));
+    return out;
   }
   if (name === "createFileSync") {
-    out.push("nish_create_file_exclusive")
-    return out
+    out.push("nish_create_file_exclusive");
+    return out;
   }
   if (name === "readBytesSync") {
-    out.push("nish_read_bytes")
-    return out
+    out.push("nish_read_bytes");
+    return out;
+  }
+  if (isPathBridge(name)) {
+    out.push(pathBridgeRuntime(name));
+    return out;
   }
   if (name === "appendFileSync") {
-    out.push("nish_append_file")
-    return out
+    out.push("nish_append_file");
+    return out;
   }
   if (name === "renameSync") {
-    out.push("nish_rename")
-    return out
+    out.push("nish_rename");
+    return out;
   }
   if (name === "unlinkSync") {
-    out.push("nish_unlink")
-    return out
+    out.push("nish_unlink");
+    return out;
   }
   if (name === "writeFileBytesSync") {
-    out.push("nish_write_file_bytes")
-    return out
+    out.push("nish_write_file_bytes");
+    return out;
   }
   if (name === "writeFileSyncMode") {
-    out.push("nish_write_file_mode")
-    return out
+    out.push("nish_write_file_mode");
+    return out;
   }
   if (name === "createFileExclusiveSync") {
-    out.push("nish_create_file_exclusive")
-    return out
+    out.push("nish_create_file_exclusive");
+    return out;
   }
   if (name === "mkdirSyncMode") {
-    out.push("nish_mkdir_mode")
-    return out
+    out.push("nish_mkdir_mode");
+    return out;
   }
   // `writeBytes` checks its range as `netWrite` does.
   if (name === "writeBytes") {
-    out.push("nish_write_bytes")
-    out.push("nish_panic_slice")
-    return out
+    out.push("nish_write_bytes");
+    out.push("nish_panic_slice");
+    return out;
   }
   if (name === "mkdirSync") {
-    out.push("nish_mkdir")
-    return out
+    out.push("nish_mkdir");
+    return out;
   }
   if (name === "spawnSync") {
-    out.push("nish_spawn")
-    return out
+    out.push("nish_spawn");
+    return out;
   }
   if (name === "spawnSyncTo") {
-    out.push("nish_spawn_to")
-    return out
+    out.push("nish_spawn_to");
+    return out;
   }
   if (name === "spawn") {
-    out.push("nish_spawn_child")
-    return out
+    out.push("nish_spawn_child");
+    return out;
   }
   if (name === "spawnPiped") {
-    out.push("nish_spawn_piped")
-    return out
+    out.push("nish_spawn_piped");
+    return out;
   }
   if (name === "spawnPipedWithin") {
-    out.push("nish_spawn_piped_within")
-    return out
+    out.push("nish_spawn_piped_within");
+    return out;
   }
   if (name === "spawnWithFds") {
-    out.push("nish_spawn_with_fds")
-    return out
+    out.push("nish_spawn_with_fds");
+    return out;
   }
   if (name === "kill") {
-    out.push("nish_kill")
-    return out
+    out.push("nish_kill");
+    return out;
   }
   if (name === "waitPid") {
-    out.push("nish_wait_pid")
-    return out
+    out.push("nish_wait_pid");
+    return out;
   }
   if (name === "availableParallelism") {
-    out.push("nish_cpu_online")
-    return out
+    out.push("nish_cpu_online");
+    return out;
   }
   if (name === "totalMemory") {
-    out.push("nish_total_memory")
-    return out
+    out.push("nish_total_memory");
+    return out;
   }
   if (name === "setNice") {
-    out.push("nish_set_nice")
-    return out
+    out.push("nish_set_nice");
+    return out;
   }
   if (name === "setCpuAffinity") {
-    out.push("nish_set_cpu_affinity")
-    return out
+    out.push("nish_set_cpu_affinity");
+    return out;
   }
   if (name === "setIdlePriority") {
-    out.push("nish_set_idle_priority")
-    return out
+    out.push("nish_set_idle_priority");
+    return out;
   }
   if (name === "readdirSync") {
-    out.push("nish_readdir")
-    return out
+    out.push("nish_readdir");
+    return out;
   }
   if (name === "monotonicNanos") {
-    out.push("nish_monotonic_nanos")
-    return out
+    out.push("nish_monotonic_nanos");
+    return out;
   }
   if (name === "wallClockNanos") {
-    out.push("nish_wall_clock_nanos")
-    return out
+    out.push("nish_wall_clock_nanos");
+    return out;
   }
   // The release every exit of the block makes. The mark the call itself takes
   // is left out: it only reads, the release already writes, and a
@@ -1605,147 +1930,156 @@ export const identifierBuiltinCalleesNamed = (
   // `managesArena` read as `Arena.mark`, which a checked block is not
   // (`FunctionFacts.opensArena` is its fact).
   if (name === "arena") {
-    out.push("nish_arena_release")
-    return out
+    out.push("nish_arena_release");
+    return out;
   }
   if (name === "isDirectorySync") {
-    out.push("nish_is_dir")
-    return out
+    out.push("nish_is_dir");
+    return out;
   }
   if (name === "getenv") {
-    out.push("nish_getenv")
-    return out
+    out.push("nish_getenv");
+    return out;
   }
   if (name === "realpathSync") {
-    out.push("nish_realpath")
-    return out
+    out.push("nish_realpath");
+    return out;
   }
   if (name === "readFileBytesSync") {
-    out.push("nish_read_file_bytes")
-    return out
+    out.push("nish_read_file_bytes");
+    return out;
   }
   if (name === "statMtimeSync") {
-    out.push("nish_stat_mtime")
-    return out
+    out.push("nish_stat_mtime");
+    return out;
   }
   if (name === "signalFd") {
-    out.push("nish_signal_fd")
-    return out
+    out.push("nish_signal_fd");
+    return out;
   }
   if (name === "readSignal") {
-    out.push("nish_read_signal")
-    return out
+    out.push("nish_read_signal");
+    return out;
   }
   if (name === "secureZero") {
-    out.push("nish_wipe")
-    return out
+    out.push("nish_wipe");
+    return out;
   }
   if (name === "lstatOwnerModeSync") {
-    out.push("nish_lstat_owner_mode")
-    return out
+    out.push("nish_lstat_owner_mode");
+    return out;
   }
   if (name === "geteuid") {
-    out.push("nish_euid")
-    return out
+    out.push("nish_euid");
+    return out;
   }
   if (name === "isExecutableSync") {
-    out.push("nish_is_executable")
-    return out
+    out.push("nish_is_executable");
+    return out;
   }
   if (name === "write" || name === "writeError") {
-    out.push("nish_write")
-    return out
+    out.push("nish_write");
+    return out;
   }
   if (name === "panic" || name === "misuse") {
-    panicTailCallees(out)
-    return out
+    panicTailCallees(out);
+    return out;
   }
   // `readStdin` checks its range as `netRead` does; the rest are one call each.
   if (name === "readStdin") {
-    out.push("nish_read_stdin")
-    out.push("nish_panic_slice")
-    return out
+    out.push("nish_read_stdin");
+    out.push("nish_panic_slice");
+    return out;
   }
   if (name === "fileReadAt") {
-    out.push("nish_file_read_at")
-    out.push("nish_panic_slice")
-    return out
+    out.push("nish_file_read_at");
+    out.push("nish_panic_slice");
+    return out;
   }
   if (name === "fileOpen" || name === "fileSize" || name === "fileClose") {
-    out.push(netSymbol(name))
-    return out
+    out.push(netSymbol(name));
+    return out;
   }
   if (name === "waitStdin") {
-    out.push("nish_wait_stdin")
-    return out
+    out.push("nish_wait_stdin");
+    return out;
   }
   if (name === "isTerminal") {
-    out.push("nish_is_terminal")
-    return out
+    out.push("nish_is_terminal");
+    return out;
   }
   if (name === "terminalSize") {
-    out.push("nish_terminal_size")
-    return out
+    out.push("nish_terminal_size");
+    return out;
   }
   if (name === "setRawMode") {
-    out.push("nish_set_raw_mode")
-    return out
+    out.push("nish_set_raw_mode");
+    return out;
   }
   if (name === "setTerminalRestore") {
-    out.push("nish_set_terminal_restore")
-    return out
+    out.push("nish_set_terminal_restore");
+    return out;
   }
   // WP34 N5: one symbol each, and the slice panic behind the range check of
   // `netRead`, `netWrite`, `udpSendTo` and `udpRecvFrom`.
   if (isNetExport(name)) {
-    out.push(netSymbol(name))
+    out.push(netSymbol(name));
     if (netRangeBuffer(name) >= 0) {
-      out.push("nish_panic_slice")
+      out.push("nish_panic_slice");
     }
-    return out
+    return out;
   }
   // WP27 S3.3: a null test that panics, then `@nish.ffi.str`, the copy,
   // which calls `nish_str_new`.
   if (name === "readCString") {
-    panicTailCallees(out)
-    out.push("nish_str_new")
-    return out
+    panicTailCallees(out);
+    out.push("nish_str_new");
+    return out;
   }
   // WP27 S4.2: a null test that panics, then a fresh arena struct and an
   // inline memcpy.
   if (name === "readStruct") {
-    panicTailCallees(out)
-    out.push("nish_alloc_struct")
-    return out
+    panicTailCallees(out);
+    out.push("nish_alloc_struct");
+    return out;
   }
   // Declared here rather than left to fall through, so the table says it:
   // `f64ToBits` / `f32ToBits` / `bitsToF64` / `bitsToF32` are one bitcast, `ctSelect` /
   // `ctEq` are bitwise instructions and an empty asm (WP34 N6), and the other `nish:unsafe`
   // functions are a load, a store or one instruction, with no panic behind
   // any of them. None calls anything.
-  if (name === "f64ToBits" || name === "f32ToBits" || name === "bitsToF64" || name === "bitsToF32") {
-    return out
+  if (
+    name === "f64ToBits" ||
+    name === "f32ToBits" ||
+    name === "bitsToF64" ||
+    name === "bitsToF32"
+  ) {
+    return out;
   }
   if (name === "ctSelect" || name === "ctEq") {
-    return out
+    return out;
   }
   // `mulHigh` is an `i128` multiply natively and four `i64` ones on wasm32;
   // `mulHighIsNative` is a constant. Neither calls anything.
   if (name === "mulHigh" || name === "mulHighIsNative") {
-    return out
+    return out;
   }
   if (name === "uncheckedGet" || name === "uncheckedSet") {
-    return out
+    return out;
   }
-  if (name === "wrappingAdd" || name === "wrappingSub" || name === "wrappingMul") {
-    return out
+  if (
+    name === "wrappingAdd" ||
+    name === "wrappingSub" ||
+    name === "wrappingMul"
+  ) {
+    return out;
   }
   // WP27 S5: a load of `@nish_errno_slot`; the foreign calls fill it.
   if (name === "cErrno") {
-    return out
+    return out;
   }
-  return out
-}
+  return out;
+};
 
 // ---- WP34 N5: `nish:net` -------------------------------------------------------------------
 
@@ -1770,92 +2104,114 @@ export const identifierBuiltinCalleesNamed = (
  * evaluated, as JavaScript reads it.
  */
 const emitNetCall = (emitter: Emitter, expr: Node, name: string): string => {
-  const fn = emitter.fn
-  const params = bufferSignature(name)
-  const args = expr.children[1].children
-  const values: string[] = []
-  const parts: string[] = []
-  let buffers = false
+  const fn = emitter.fn;
+  const params = bufferSignature(name);
+  const args = expr.children[1].children;
+  const values: string[] = [];
+  const parts: string[] = [];
+  let buffers = false;
   // Bounded by both lengths, which the checker made equal, so neither index is checked.
   for (let i = 0; i < args.length && i < params.length; i++) {
-    const param = params.charCodeAt(i)
+    const param = params.charCodeAt(i);
     if (param === NET_RANGE) {
-      const value = emitIndex(emitter, args[i])
-      values.push(value)
-      parts.push(`i64 ${value}`)
+      const value = emitIndex(emitter, args[i]);
+      values.push(value);
+      parts.push(`i64 ${value}`);
     } else {
-      const value = emitter.emitExpression(args[i])
-      values.push(value)
+      const value = emitter.emitExpression(args[i]);
+      values.push(value);
       if (param === NET_INT) {
-        parts.push(`i32 ${value}`)
+        parts.push(`i32 ${value}`);
       } else if (param === NET_WIDE) {
-        parts.push(`i64 ${value}`)
+        parts.push(`i64 ${value}`);
       } else if (param === NET_STRING) {
-        parts.push(`i8* ${value}`)
+        parts.push(`i8* ${value}`);
       } else {
-        buffers = true
-        parts.push(`${ARRAY_STRUCT}* ${value}`)
+        buffers = true;
+        parts.push(`${ARRAY_STRUCT}* ${value}`);
       }
     }
   }
   if (buffers) {
-    emitter.declareType(ARRAY_TYPE)
+    emitter.declareType(ARRAY_TYPE);
   }
   // Every triple, in argument order: `netWrite2` has two. None where
   // `src/bounds.ts` proved every window of the call (`judgeRangeCheck`).
   // The loop bound `at + 2 < values.length` proves all three reads in range.
-  const proven = emitter.program.nodeProvenIndex[expr.id]
-  for (let at = 0; !proven && at + 2 < values.length && values.length === params.length; at++) {
+  const proven = emitter.program.nodeProvenIndex[expr.id];
+  for (
+    let at = 0;
+    !proven && at + 2 < values.length && values.length === params.length;
+    at++
+  ) {
     if (isNetRangeBuffer(name, at)) {
       // All three are read before the first emit, which the proof does not cross.
-      const buffer = values[at]
-      const offset = values[at + 1]
-      const length = values[at + 2]
-      const end = fn.emitValue(`add i64 ${offset}, ${length}`)
+      const buffer = values[at];
+      const offset = values[at + 1];
+      const length = values[at + 2];
+      const end = fn.emitValue(`add i64 ${offset}, ${length}`);
       const field = fn.emitValue(
-        `getelementptr inbounds ${ARRAY_STRUCT}, ${ARRAY_STRUCT}* ${buffer}, i64 0, i32 0`
-      )
-      const size = fn.emitValue(`load i64, i64* ${field}${emitter.align8()}`)
-      emitSliceCheck(emitter, offset, end, size, true, "net")
+        `getelementptr inbounds ${ARRAY_STRUCT}, ${ARRAY_STRUCT}* ${buffer}, i64 0, i32 0`,
+      );
+      const size = fn.emitValue(`load i64, i64* ${field}${emitter.align8()}`);
+      emitSliceCheck(emitter, offset, end, size, true, "net");
     }
   }
   // A wasm build has no socket to ask, so its answer is the "no MSS" `-1`,
   // once the descriptor has been evaluated for its effects.
   if (name === "netMss" && isWasmBuild(emitter.opts)) {
-    return "-1"
+    return "-1";
   }
-  const answer = fn.emitValue(`call i32 ${emitter.useRuntime(netSymbol(name))}(${parts.join(", ")})`)
-  return netAnswersResult(name) ? emitCountResult(emitter, emitter.typeOf(expr), answer, expr) : answer
-}
+  const answer = fn.emitValue(
+    `call i32 ${emitter.useRuntime(netSymbol(name))}(${parts.join(", ")})`,
+  );
+  return netAnswersResult(name)
+    ? emitCountResult(emitter, emitter.typeOf(expr), answer, expr)
+    : answer;
+};
 
 // ---- Namespace properties -----------------------------------------------------------------
 
 /** `Math.PI`, `Math.E`, `process.argv` and the two machine strings: values rather than calls. */
-export const emitNamespaceProperty = (emitter: Emitter, name: string): string => {
+export const emitNamespaceProperty = (
+  emitter: Emitter,
+  name: string,
+): string => {
   if (name === "Math.PI") {
-    return f64Hex(Math.PI)
+    return f64Hex(Math.PI);
   }
   if (name === "Math.E") {
-    return f64Hex(Math.E)
+    return f64Hex(Math.E);
   }
   if (name === "process.argv") {
     // The array pointer the entry wrapper stored in `@nish_argv`.
-    emitter.declareType(ARRAY_TYPE)
-    emitter.declareGlobal(ARGV_GLOBAL)
-    const align = emitter.opts.optimizeAttributes ? ", align 8" : ""
-    return emitter.fn.emitValue(`load ${ARRAY_STRUCT}*, ${ARRAY_STRUCT}** @nish_argv${align}`)
+    emitter.declareType(ARRAY_TYPE);
+    emitter.declareGlobal(ARGV_GLOBAL);
+    const align = emitter.opts.optimizeAttributes ? ", align 8" : "";
+    return emitter.fn.emitValue(
+      `load ${ARRAY_STRUCT}*, ${ARRAY_STRUCT}** @nish_argv${align}`,
+    );
   }
   // WP14 §7a. One call to the runtime, which answers the address of a string
   // in its own constant data: nothing is read and nothing is allocated, so
   // unlike `process.argv` this leaves a function `readnone`.
   if (name === "process.platform") {
-    return emitter.fn.emitValue(`call i8* ${emitter.useRuntime("nish_platform")}()`)
+    return emitter.fn.emitValue(
+      `call i8* ${emitter.useRuntime("nish_platform")}()`,
+    );
   }
   if (name === "process.arch") {
-    return emitter.fn.emitValue(`call i8* ${emitter.useRuntime("nish_arch")}()`)
+    return emitter.fn.emitValue(
+      `call i8* ${emitter.useRuntime("nish_arch")}()`,
+    );
   }
   if (netOption(name) > 0) {
-    return `${netOption(name)}`
+    return `${netOption(name)}`;
   }
-  process.exit(internalErrorFor(`emitter: unexpected builtin property \`${name}\``, emitter.opts.json))
-}
+  process.exit(
+    internalErrorFor(
+      `emitter: unexpected builtin property \`${name}\``,
+      emitter.opts.json,
+    ),
+  );
+};

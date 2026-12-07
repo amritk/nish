@@ -108,6 +108,9 @@ provide("mkdirSync", shim.mkdirSync);
 provide("isDirectorySync", shim.isDirectorySync);
 provide("readdirSync", shim.readdirSync);
 provide("realpathSync", shim.realpathSync);
+provide("mkdirSyncResult", shim.mkdirSyncResult);
+provide("readdirSyncResult", shim.readdirSyncResult);
+provide("realpathSyncResult", shim.realpathSyncResult);
 provide("spawnSync", shim.spawnSync);
 provide("spawnSyncTo", shim.spawnSyncTo);
 provide("spawnPiped", shim.spawnPiped);
@@ -126,7 +129,9 @@ provide("totalMemory", shim.totalMemory);
 // of one without the other would differ from the native build on the same host.
 for (const name of ["setNice", "setIdlePriority"]) {
   provide(name, () => {
-    throw new Error(`\`${name}\` has no reading under Node: it changes how the kernel schedules the native program`);
+    throw new Error(
+      `\`${name}\` has no reading under Node: it changes how the kernel schedules the native program`,
+    );
   });
 }
 // `setCpuAffinity` answers -95, as on Darwin: Node has no affinity call, and
@@ -279,7 +284,8 @@ provide("isExecutableSync", shim.isExecutableSync);
 // perform: `| 0` and `Math.imul` at `i32`, and `BigInt.asIntN(64, ...)` on
 // the BigInt an `i64` is here. Pure functions of their operands, so a program
 // that stays in range agrees with a native run.
-const wrapAt = (a, b, wide, narrow) => (typeof a === "bigint" ? BigInt.asIntN(64, wide(a, b)) : narrow(a, b));
+const wrapAt = (a, b, wide, narrow) =>
+  typeof a === "bigint" ? BigInt.asIntN(64, wide(a, b)) : narrow(a, b);
 provide("uncheckedGet", (xs, i) => xs[i]);
 provide("uncheckedSet", (xs, i, v) => {
   xs[i] = v;
@@ -289,24 +295,24 @@ provide("wrappingAdd", (a, b) =>
     a,
     b,
     (x, y) => x + y,
-    (x, y) => (x + y) | 0
-  )
+    (x, y) => (x + y) | 0,
+  ),
 );
 provide("wrappingSub", (a, b) =>
   wrapAt(
     a,
     b,
     (x, y) => x - y,
-    (x, y) => (x - y) | 0
-  )
+    (x, y) => (x - y) | 0,
+  ),
 );
 provide("wrappingMul", (a, b) =>
   wrapAt(
     a,
     b,
     (x, y) => x * y,
-    (x, y) => Math.imul(x, y)
-  )
+    (x, y) => Math.imul(x, y),
+  ),
 );
 
 // `Result`. Everything works but `orReturn`, which needs the caller's control
@@ -361,8 +367,16 @@ provide("arena", shim.arena);
 // written share one implementation.
 // `nish:compact` is `runtime/core.mjs` too: its two marker interfaces pick a
 // native layout and are empty values under Node.
-const UNSAFE_EXPORTS = ["uncheckedGet", "uncheckedSet", "wrappingAdd", "wrappingSub", "wrappingMul"];
-const unsafeSource = UNSAFE_EXPORTS.map((name) => `export const ${name} = globalThis.${name};`).join("\n");
+const UNSAFE_EXPORTS = [
+  "uncheckedGet",
+  "uncheckedSet",
+  "wrappingAdd",
+  "wrappingSub",
+  "wrappingMul",
+];
+const unsafeSource = UNSAFE_EXPORTS.map(
+  (name) => `export const ${name} = globalThis.${name};`,
+).join("\n");
 // `nish:region` has no allocator to swap under Node: a region is an entry in a
 // table, keyed by its handle (a BigInt, as every `i64` is here), `enter` runs
 // its function on the root, and `free` drops the entry. The handle checks the
@@ -448,15 +462,27 @@ export const free = (r) => {
   }
 };
 `;
-const TERM_EXPORTS = ["readStdin", "waitStdin", "isTerminal", "terminalSize", "setRawMode", "setTerminalRestore"];
-const termSource = TERM_EXPORTS.map((name) => `export const ${name} = globalThis.${name};`).join("\n");
+const TERM_EXPORTS = [
+  "readStdin",
+  "waitStdin",
+  "isTerminal",
+  "terminalSize",
+  "setRawMode",
+  "setTerminalRestore",
+];
+const termSource = TERM_EXPORTS.map(
+  (name) => `export const ${name} = globalThis.${name};`,
+).join("\n");
 registerHooks({
   resolve: (specifier, context, next) => {
     if (specifier === "nish:secret") {
       return next(new URL("./shim.mjs", import.meta.url).href, context);
     }
     if (specifier === "nish:unsafe") {
-      return { url: `data:text/javascript,${encodeURIComponent(unsafeSource)}`, shortCircuit: true };
+      return {
+        url: `data:text/javascript,${encodeURIComponent(unsafeSource)}`,
+        shortCircuit: true,
+      };
     }
     if (specifier === "nish:simd" || specifier === "nish:compact") {
       return next(new URL("./core.mjs", import.meta.url).href, context);
@@ -465,13 +491,25 @@ registerHooks({
       return next(new URL("./async.mjs", import.meta.url).href, context);
     }
     if (specifier === "nish:region") {
-      return { url: `data:text/javascript,${encodeURIComponent(regionSource)}`, shortCircuit: true };
+      return {
+        url: `data:text/javascript,${encodeURIComponent(regionSource)}`,
+        shortCircuit: true,
+      };
     }
     if (specifier === "nish:term") {
-      return { url: `data:text/javascript,${encodeURIComponent(termSource)}`, shortCircuit: true };
+      return {
+        url: `data:text/javascript,${encodeURIComponent(termSource)}`,
+        shortCircuit: true,
+      };
     }
     return specifier.startsWith("nish/")
-      ? next(new URL(`../std/${specifier.slice("nish/".length)}.ts`, import.meta.url).href, context)
+      ? next(
+          new URL(
+            `../std/${specifier.slice("nish/".length)}.ts`,
+            import.meta.url,
+          ).href,
+          context,
+        )
       : next(specifier, context);
   },
 });

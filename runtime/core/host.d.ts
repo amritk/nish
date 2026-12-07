@@ -36,7 +36,11 @@ export declare function log(x: unknown): void;
 export declare function error(x: unknown): void;
 export declare function write(s: string): void;
 export declare function writeError(s: string): void;
-export declare function writeBytes(bytes: readonly u8[], off: i32, len: i32): i32;
+export declare function writeBytes(
+  bytes: readonly u8[],
+  off: i32,
+  len: i32,
+): i32;
 export declare function panic(message: string): never;
 export declare function exit(code: i32): never;
 export declare function argv(): string[];
@@ -46,41 +50,102 @@ export declare function readFileBytesSync(path: string): u8[] | null;
 /** `readBytesSync(path)`: `Ok(bytes)`, or `Err(errno)`. */
 export declare function readBytesSync(path: string): Result<u8[], i32>;
 export declare function fileOpen(path: string): i32;
-export declare function fileReadAt(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): i32;
+export declare function fileReadAt(
+  fd: i32,
+  buf: u8[],
+  off: i32,
+  len: i32,
+  pos: i64,
+): i32;
 export declare function fileSize(fd: i32): i64;
 export declare function fileClose(fd: i32): i32;
 /** `writeFileSync(path, data)`: `Ok`, or `Err(errno)`. */
-export declare function writeFileSync(path: string, data: string): Result<void, i32>;
+export declare function writeFileSync(
+  path: string,
+  data: string,
+): Result<void, i32>;
 /** `writeFileSync(path, bytes)`: the bytes as they are, `Ok`, or `Err(errno)`. */
-export declare function writeFileSync(path: string, bytes: readonly u8[]): Result<void, i32>;
+export declare function writeFileSync(
+  path: string,
+  bytes: readonly u8[],
+): Result<void, i32>;
 /** `writeFileSync(path, data, mode)`: the mode set before the first byte, `Ok`, or `Err(errno)`. */
-export declare function writeFileSync(path: string, data: string, mode: i32): Result<void, i32>;
+export declare function writeFileSync(
+  path: string,
+  data: string,
+  mode: i32,
+): Result<void, i32>;
 /** `createFileSync(path, data, mode)`: `Ok`, or `Err(errno)`, `Err(17)` when the path exists. */
-export declare function createFileSync(path: string, data: string, mode: i32): Result<void, i32>;
+export declare function createFileSync(
+  path: string,
+  data: string,
+  mode: i32,
+): Result<void, i32>;
 /** `appendFileSync(path, data)`: `Ok`, or `Err(errno)`. */
-export declare function appendFileSync(path: string, data: string): Result<void, i32>;
-export declare function writeFileBytesSync(path: string, bytes: readonly u8[]): i32;
+export declare function appendFileSync(
+  path: string,
+  data: string,
+): Result<void, i32>;
+export declare function writeFileBytesSync(
+  path: string,
+  bytes: readonly u8[],
+): i32;
 export declare function renameSync(from: string, to: string): i32;
 export declare function unlinkSync(path: string): i32;
-export declare function writeFileSyncMode(path: string, data: string, mode: i32): i32;
-export declare function createFileExclusiveSync(path: string, data: string, mode: i32): i32;
+export declare function writeFileSyncMode(
+  path: string,
+  data: string,
+  mode: i32,
+): i32;
+export declare function createFileExclusiveSync(
+  path: string,
+  data: string,
+  mode: i32,
+): i32;
 export declare function mkdirSyncMode(path: string, mode: i32): i32;
 export declare function mkdirSync(path: string): boolean;
 export declare function isDirectorySync(path: string): boolean;
 export declare function readdirSync(path: string): string[] | null;
 export declare function realpathSync(path: string): string | null;
+/** `renameSyncResult(from, to)`: `Ok`, or `Err(errno)`. */
+export declare function renameSyncResult(
+  from: string,
+  to: string,
+): Result<void, i32>;
+/** `unlinkSyncResult(path)`: `Ok`, or `Err(errno)`. */
+export declare function unlinkSyncResult(path: string): Result<void, i32>;
+/** `mkdirSyncResult(path)`: `Ok` when a directory is there afterwards, or `Err(errno)`. */
+export declare function mkdirSyncResult(path: string): Result<void, i32>;
+/** `mkdirSyncModeResult(path, mode)`: `Ok`, or `Err(errno)`. */
+export declare function mkdirSyncModeResult(
+  path: string,
+  mode: i32,
+): Result<void, i32>;
+/** `readdirSyncResult(path)`: `Ok` with the sorted listing, or `Err(errno)`. */
+export declare function readdirSyncResult(path: string): Result<string[], i32>;
+/** `realpathSyncResult(path)`: `Ok` with the resolved path, or `Err(errno)`. */
+export declare function realpathSyncResult(path: string): Result<string, i32>;
 export declare function platform(): string;
 export declare function arch(): string;
 export declare function getenv(name: string): string | null;
 export declare function spawnSync(argv: string[]): number;
-export declare function spawnSyncTo(argv: string[], stdoutPath: string, stderrPath: string): number;
-export declare function spawnPiped(argv: string[], stdin: readonly u8[], stdout: u8[], stderr: u8[]): i32;
+export declare function spawnSyncTo(
+  argv: string[],
+  stdoutPath: string,
+  stderrPath: string,
+): number;
+export declare function spawnPiped(
+  argv: string[],
+  stdin: readonly u8[],
+  stdout: u8[],
+  stderr: u8[],
+): i32;
 export declare function spawnPipedWithin(
   argv: string[],
   stdin: readonly u8[],
   stdout: u8[],
   stderr: u8[],
-  timeoutMs: i32
+  timeoutMs: i32,
 ): i32;
 export declare function kill(pid: i32, sig: i32): i32;
 export declare function availableParallelism(): i32;
