@@ -1,6 +1,6 @@
 // Math.ctz32 is llvm.cttz.i32 with `i1 false`, so a zero answers 32; Math.popcount32
 // is llvm.ctpop.i32. An i32 and a u32 are the same bits, so -1 has 32 set bits.
-// `lowestBit` needs no overflow check on `31 - Math.ctz32(w)`: the answer is ranged.
+// `fromTop` needs no overflow check on `31 - Math.ctz32(w)`: the answer is ranged.
 export const ctz = (x: i32): i32 => Math.ctz32(x);
 export const pop = (x: i32): i32 => Math.popcount32(x);
 export const ctzU = (x: u32): i32 => Math.ctz32(x);
