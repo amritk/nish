@@ -429,7 +429,8 @@ const foldTable = (ctx: CheckContext, info: ConstInfo): void => {
   const elements = unwrapParens(info.decl.children[2]).children
   const spelled = ctx.table.typeName(elem)
   let ok = true
-  // The first element whose value is not of the table's type, and that type.
+  // The first element whose value is neither of the table's type nor a bare
+  // integer it can hold, and that type.
   let mistyped = -1
   let mistypedAs = T_ERROR
   let i = 0
@@ -443,7 +444,8 @@ const foldTable = (ctx: CheckContext, info: ConstInfo): void => {
     if (value.type === T_ERROR) {
       ok = false
     } else if (
-      elem === T_F64 ? value.type !== T_F64 : value.type !== T_I32 && (value.type !== T_I64 || elem === T_I32)
+      value.type !== elem &&
+      (elem === T_F64 || (value.type !== T_I32 && (value.type !== T_I64 || elem === T_I32)))
     ) {
       // Reported after the loop, which keeps the type's name out of each pass.
       mistyped = i
