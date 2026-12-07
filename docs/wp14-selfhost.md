@@ -99,8 +99,9 @@ the language of the day. Every row shipped with the full
   `const`, array `pop` / `indexOf` / `join`, and the bitwise operators.
 - **Wave B, the back end:** `f64ToBits` / `bitsToF64` (LLVM accepts only
   float literals that round-trip, so the emitter writes `double 0x...`),
-  `console.error` and a newline-free write, `readFileSyncOrNull` (a file read
-  that can fail without exiting the process), and contextual `[]` in a field
+  `console.error` and a newline-free write, a nullable file read (a file read
+  that can fail without exiting the process; since replaced by the `Result`
+  of `readFileSync`), and contextual `[]` in a field
   assignment.
 - **Wave C, library code with no language change:** `src/strings.ts`
   (`StringBuilder`, byte-wise `compareStrings`, `jsonQuote`, the LLVM `c"..."`
@@ -303,7 +304,7 @@ on it: every stage is one `--link` by the stage before.
 
 | | Answer | Why a value and not an exit |
 | --- | --- | --- |
-| `mkdirSync(path): boolean` | one directory, not recursive; true when one is there afterwards | no exceptions, so the driver phrases its own diagnostic, as with `readFileSyncOrNull` |
+| `mkdirSync(path): boolean` | one directory, not recursive; true when one is there afterwards | no exceptions, so the driver phrases its own diagnostic, as with `readFileSync`'s `Err` |
 | `spawnSync(argv): number` | the exit status, `128 + n` for a signal, `-1` when nothing ran | a missing linker is a message, not a crash |
 
 `spawnSync` is the first builtin whose pointer argument the runtime keeps (no

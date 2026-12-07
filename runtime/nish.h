@@ -347,8 +347,8 @@ nish_str *nish_str_from_u64(uint64_t v);
  * one holding a NUL, answering as it answers a path that does not exist: the
  * kernel would read only the bytes before the NUL, which is a different path
  * from the one the program checked (docs/security/runtime.md, RT-3). A file
- * longer than 2^31 - 1 bytes is unreadable (`EFBIG`), as it is to `nish_read_file_or_null`
- * and `nish_read_file_bytes` too, because no string or array may be longer
+ * longer than 2^31 - 1 bytes is unreadable (`EFBIG`), as it is to
+ * `nish_read_file_bytes` too, because no string or array may be longer
  * (RT-1). The two writers refuse a symbolic link as the last component of the
  * path rather than follow it (RT-4). Everything from here
  * to the end of the clock section below is implemented in runtime-os.c, with
@@ -360,8 +360,6 @@ double nish_random(void);
 void nish_exit(int32_t code);
 /* 0 and the file in `*out`, or a positive errno and a null `*out`. */
 int32_t nish_read_file(const nish_str *path, nish_str **out);
-/* As above, but NULL where `nish_read_file` answers an errno. */
-nish_str *nish_read_file_or_null(const nish_str *path);
 int32_t nish_write_file(const nish_str *path, const nish_str *data);
 int32_t nish_append_file(const nish_str *path, const nish_str *data);
 
@@ -600,8 +598,8 @@ extern uint64_t nish_hash_key[2];
 
 /* ---- Directories and subprocesses (WP14 D4) -----------------------------
  * The calls a self-hosted driver needs to find its inputs and link its own
- * output. Every one of them answers a value instead of exiting, exactly as
- * `nish_read_file_or_null` does: Nish has no exceptions, so the caller
+ * output. Every one of them answers a value instead of exiting, as
+ * `nish_read_file` does: Nish has no exceptions, so the caller
  * owns the diagnostic. */
 /* `mkdirSync(path)`: create one directory, NOT recursive (mode 0777 & ~umask,
  * like Node's `fs.mkdirSync(p)` with no options). True when a directory
@@ -627,7 +625,7 @@ bool nish_is_dir(const nish_str *path);
 nish_array *nish_readdir(const nish_str *path);
 /* `readFileBytesSync(path)` (WP34 N2): the file's bytes as a `u8[]` with
  * `len == cap`, zero bytes and bytes of 0x80 and above kept as they are, or
- * NULL for every path `nish_read_file_or_null` answers NULL for. The header
+ * NULL for every path `nish_read_file` answers an errno for. The header
  * and the bytes live in the arena, so copy what you keep before the next reset
  * or release. */
 nish_array *nish_read_file_bytes(const nish_str *path);

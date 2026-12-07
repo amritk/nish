@@ -3905,7 +3905,7 @@ const isLocalRef = (ctx: CheckContext, expr: Node, local: Local): boolean => {
 
 /** The builtins that hand back freshly allocated memory by plain identifier. */
 const perfIsReadBuiltin = (name: string): boolean =>
-  name === "readFileSync" || name === "readFileSyncOrNull" || name === "readFileBytesSync"
+  name === "readFileSync" || name === "readFileBytesSync"
 
 /**
  * `expr` allocates from the arena in a way the checker can see for itself: a

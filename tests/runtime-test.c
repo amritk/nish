@@ -1151,7 +1151,6 @@ static void test_poll(void) {
 int ftruncate(int, off_t);
 int symlink(const char *, const char *);
 
-nish_str *nish_read_file_or_null(const nish_str *);
 nish_array *nish_read_file_bytes(const nish_str *);
 nish_array *nish_readdir(const nish_str *);
 _Bool nish_is_dir(const nish_str *);
@@ -1238,8 +1237,8 @@ static int sec_status(pid_t child) {
 }
 
 static int sec_file_is(const char *path, const char *want) {
-  nish_str *got = nish_read_file_or_null(lit(path));
-  return got && got->len == strlen(want) && memcmp(got->data, want, got->len) == 0;
+  nish_str *got = NULL;
+  return nish_read_file(lit(path), &got) == 0 && got->len == strlen(want) && memcmp(got->data, want, got->len) == 0;
 }
 
 /* `strcmp`, counted while `sec_counting` is set. The definition here is the
@@ -1523,16 +1522,13 @@ static void test_security(void) {
   mkdir(dir, 0777);
 
   /* RT-1: a file of 2^31 bytes (sparse, so it costs no disk) is unreadable:
-     null from the two readers that answer null, and EFBIG from readFileSync.
-     Under i32 mode its length would read back as -2^31. */
+     null from readFileBytesSync, and EFBIG from readFileSync. Under i32 mode
+     its length would read back as -2^31. */
   snprintf(path, sizeof path, "%s/big.bin", dir);
   int big = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
   sec_check(big >= 0 && ftruncate(big, 2147483648LL) == 0, "RT-1", "a sparse 2^31-byte file could not be made");
   close(big);
   pid_t child = fork();
-  if (child == 0) _exit(nish_read_file_or_null(lit(path)) == NULL ? 0 : 3);
-  sec_check(sec_status(child) == 0, "RT-1", "readFileSyncOrNull of a 2^31-byte file was not null");
-  child = fork();
   if (child == 0) _exit(nish_read_file_bytes(lit(path)) == NULL ? 0 : 3);
   sec_check(sec_status(child) == 0, "RT-1", "readFileBytesSync of a 2^31-byte file was not null");
   nish_str *unread = NULL;
@@ -1626,7 +1622,6 @@ static void test_security(void) {
   size_t n = strlen(path);
   memcpy(path + n, "\0.png", 6);
   nish_str *nul = nish_str_new(path, n + 5);
-  sec_check(nish_read_file_or_null(nul) == NULL, "RT-3", "readFileSyncOrNull read the file before the NUL");
   sec_check(nish_read_file_bytes(nul) == NULL, "RT-3", "readFileBytesSync read the file before the NUL");
   sec_check(isnan(nish_stat_mtime(nul)), "RT-3", "statMtimeSync answered for the file before the NUL");
   nish_str *nul_dir = nish_str_new("build\0x", 7);
@@ -1877,8 +1872,9 @@ static void test_security(void) {
   nish_write_file(lit(path), lit("x"));
   sec_check(sec_cloexec == FD_CLOEXEC, "RT-12", "writeFileSync's descriptor is not close-on-exec");
   sec_cloexec = -1;
-  nish_read_file_or_null(lit(path));
-  sec_check(sec_cloexec == FD_CLOEXEC, "RT-12", "readFileSyncOrNull's descriptor is not close-on-exec");
+  nish_str *read_back = NULL;
+  nish_read_file(lit(path), &read_back);
+  sec_check(sec_cloexec == FD_CLOEXEC, "RT-12", "readFileSync's descriptor is not close-on-exec");
   sec_watch = 0;
 
   /* RT-13: a `pread` or a `write` that a signal interrupts before it moves a
@@ -1888,9 +1884,10 @@ static void test_security(void) {
   snprintf(path, sizeof path, "%s/eintr.txt", dir);
   nish_write_file(lit(path), lit("hello"));
   sec_pread_eintr = 1;
-  nish_str *whole = nish_read_file_or_null(lit(path));
-  sec_check(sec_pread_eintr == 0 && whole && whole->len == 5 && memcmp(whole->data, "hello", 5) == 0, "RT-13",
-            "readFileSyncOrNull took an interrupted pread for the end of the file");
+  nish_str *whole = NULL;
+  int32_t whole_err = nish_read_file(lit(path), &whole);
+  sec_check(sec_pread_eintr == 0 && whole_err == 0 && whole->len == 5 && memcmp(whole->data, "hello", 5) == 0, "RT-13",
+            "readFileSync took an interrupted pread for the end of the file");
   sec_pread_eintr = 0;
   child = fork();
   if (child == 0) {

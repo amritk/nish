@@ -170,7 +170,8 @@ const listsAllowPanics = (compiler: string[], work: string): boolean => {
   if (spawnSyncTo(argv, out, `${work}/help.probe.err`) !== 0) {
     return false;
   }
-  const help = readFileSyncOrNull(out);
+  const helpRead = readFileSync(out);
+  const help: string | null = helpRead.isErr() ? null : helpRead.value;
   return help !== null && help.indexOf("--allow-panics") >= 0;
 };
 
@@ -254,12 +255,9 @@ class Slowest {
  * The file's contents, or `""` when it is not there. For a captured stderr that
  * is only ever going to be quoted in a failure detail, "missing" and "empty"
  * mean the same thing; a sidecar whose *presence* is the question is read with
- * `readFileSyncOrNull` directly instead.
+ * `readFileSync` directly instead.
  */
-const readOrEmpty = (path: string): string => {
-  const text = readFileSyncOrNull(path);
-  return text === null ? "" : text;
-};
+const readOrEmpty = (path: string): string => readFileSync(path).unwrapOr("");
 
 /**
  * Whether `tool --version` answers 0, which is this runner's `which`. Both
@@ -358,7 +356,7 @@ const linkNames = (): string[] => {
   }
   const names: string[] = [];
   for (const entry of entries) {
-    if (readFileSyncOrNull(`${LINKS}/${entry}/main.ts`) !== null) {
+    if (readFileSync(`${LINKS}/${entry}/main.ts`).isOk()) {
       names.push(entry);
     }
   }
@@ -385,7 +383,8 @@ const RUNNER_COSTS: string = "tests/runner-costs.json";
  * nothing.
  */
 const readLinkCosts = (path: string, costs: Map<string, i32>): void => {
-  const text = readFileSyncOrNull(path);
+  const textRead = readFileSync(path);
+  const text: string | null = textRead.isErr() ? null : textRead.value;
   if (text === null) {
     return;
   }
@@ -445,7 +444,7 @@ const dealByCost = (names: string[], costs: Map<string, i32>, bins: i32): Map<st
   const priced: string[] = [];
   const price = new Map<string, i32>();
   for (const name of names) {
-    const floor = readFileSyncOrNull(`${LINKS}/${name}/expected.err`) === null ? 50 : 5;
+    const floor = readFileSync(`${LINKS}/${name}/expected.err`).isErr() ? 50 : 5;
     const cost = costs.get(name) ?? 0;
     price.set(name, cost > floor ? cost : floor);
     priced.push(name);
@@ -665,7 +664,8 @@ const runtimeObjects = (tools: Tools, threaded: boolean, range: boolean): string
 
 /** One `tests/cases/<name>.ts` and every sidecar beside it. */
 const runGoldenCase = (t: Suite, tools: Tools, name: string): void => {
-  const source = readFileSyncOrNull(`${CASES}/${name}.ts`);
+  const sourceRead = readFileSync(`${CASES}/${name}.ts`);
+  const source: string | null = sourceRead.isErr() ? null : sourceRead.value;
   if (source === null) {
     t.fail(name, "the source disappeared between the listing and the read");
     return;
@@ -680,7 +680,8 @@ const runGoldenCase = (t: Suite, tools: Tools, name: string): void => {
   // `runtime.c` compiled with `-DNISH_THREADS=1` defines (WP20 T0). Reading it
   // out of the same `.args` the compile reads is what keeps the two in step.
   let threaded = false;
-  const args = readFileSyncOrNull(`${CASES}/${name}.args`);
+  const argsRead = readFileSync(`${CASES}/${name}.args`);
+  const args: string | null = argsRead.isErr() ? null : argsRead.value;
   if (args !== null) {
     for (const flag of splitWhitespace(args)) {
       if (flag === "--threads") {
@@ -695,7 +696,8 @@ const runGoldenCase = (t: Suite, tools: Tools, name: string): void => {
   const status = spawnSyncTo(argv, compileOut, compileErr);
   const diagnostics = readOrEmpty(compileErr);
 
-  const expectedErr = readFileSyncOrNull(`${CASES}/${name}.err`);
+  const expectedErrRead = readFileSync(`${CASES}/${name}.err`);
+  const expectedErr: string | null = expectedErrRead.isErr() ? null : expectedErrRead.value;
   if (expectedErr !== null) {
     if (status !== 1) {
       t.fail(name, `expected the compile to fail with 1, got ${status}`);
@@ -716,7 +718,8 @@ const runGoldenCase = (t: Suite, tools: Tools, name: string): void => {
     return;
   }
 
-  const expectedDump = readFileSyncOrNull(`${CASES}/${name}.stdout`);
+  const expectedDumpRead = readFileSync(`${CASES}/${name}.stdout`);
+  const expectedDump: string | null = expectedDumpRead.isErr() ? null : expectedDumpRead.value;
   if (expectedDump !== null) {
     // A dump flag (`--emit-ast`, `--emit-checked`) answers on stdout and writes
     // no IR at all, so everything below has nothing to work on: there is no
@@ -725,8 +728,10 @@ const runGoldenCase = (t: Suite, tools: Tools, name: string): void => {
     return;
   }
 
-  const golden = readFileSyncOrNull(`${CASES}/${name}.ll`);
-  const emitted = readFileSyncOrNull(irPath);
+  const goldenRead = readFileSync(`${CASES}/${name}.ll`);
+  const golden: string | null = goldenRead.isErr() ? null : goldenRead.value;
+  const emittedRead = readFileSync(irPath);
+  const emitted: string | null = emittedRead.isErr() ? null : emittedRead.value;
   if (emitted === null) {
     t.fail(name, `the compiler wrote no ${irPath}`);
     return;
@@ -747,11 +752,13 @@ const runGoldenCase = (t: Suite, tools: Tools, name: string): void => {
 
   verifyIR(t, tools, name, irPath, `${tools.work}/${name}`);
 
-  const expectedOut = readFileSyncOrNull(`${CASES}/${name}.out`);
+  const expectedOutRead = readFileSync(`${CASES}/${name}.out`);
+  const expectedOut: string | null = expectedOutRead.isErr() ? null : expectedOutRead.value;
   if (expectedOut === null || !tools.clang) {
     return;
   }
-  const envSpec = readFileSyncOrNull(`${CASES}/${name}.env`);
+  const envSpecRead = readFileSync(`${CASES}/${name}.env`);
+  const envSpec: string | null = envSpecRead.isErr() ? null : envSpecRead.value;
   if (envSpec !== null && !tools.env) {
     t.skip(`${name}: stdout`, "`.env` needs an env(1) with -u, and the probe did not find one");
     return;
@@ -766,7 +773,8 @@ const runGoldenCase = (t: Suite, tools: Tools, name: string): void => {
   // WP48: a module with a compact class references `@nish_arena_range_abi`,
   // which only the range runtime defines, as `tests/run.js` links it. The
   // defines still reach a case's own driver, which includes `runtime/nish.h`.
-  const ir = readFileSyncOrNull(irPath);
+  const irRead = readFileSync(irPath);
+  const ir: string | null = irRead.isErr() ? null : irRead.value;
   const range = ir !== null && ir.indexOf("@nish_arena_range_abi") >= 0;
   if (range) {
     link.push("-DNISH_ARENA_RANGE=1");
@@ -779,7 +787,7 @@ const runGoldenCase = (t: Suite, tools: Tools, name: string): void => {
     // there and reading that as an `int` prints a number from another planet
     // (`tests/cases/str_f64_mode.c` is exactly that driver).
     const own = `${CASES}/${name}.c`;
-    link.push(readFileSyncOrNull(own) === null ? `${runtimeDir(tools, threaded, range)}/driver.o` : own);
+    link.push(readFileSync(own).isErr() ? `${runtimeDir(tools, threaded, range)}/driver.o` : own);
   }
   // The runtime and the driver come in as objects this process compiled once
   // (`runtimeObjects`), not as sources: as sources, clang compiled all of
@@ -811,7 +819,8 @@ const runGoldenCase = (t: Suite, tools: Tools, name: string): void => {
     }
   }
   runArgv.push(exe);
-  const argvSpec = readFileSyncOrNull(`${CASES}/${name}.argv`);
+  const argvSpecRead = readFileSync(`${CASES}/${name}.argv`);
+  const argvSpec: string | null = argvSpecRead.isErr() ? null : argvSpecRead.value;
   if (argvSpec !== null) {
     for (const arg of splitWhitespace(argvSpec)) {
       runArgv.push(arg);
@@ -819,7 +828,8 @@ const runGoldenCase = (t: Suite, tools: Tools, name: string): void => {
   }
   const stdoutPath = `${tools.work}/${name}.stdout`;
   const ran = spawnSyncTo(runArgv, stdoutPath, `${tools.work}/${name}.run.err`);
-  const printed = readFileSyncOrNull(stdoutPath);
+  const printedRead = readFileSync(stdoutPath);
+  const printed: string | null = printedRead.isErr() ? null : printedRead.value;
   if (printed === null) {
     t.fail(`${name}: runs`, "nothing was captured");
     return;
@@ -837,7 +847,8 @@ const runGoldenCase = (t: Suite, tools: Tools, name: string): void => {
  * reader of that file.
  */
 const speedLinkNames = (): string[] => {
-  const text = readFileSyncOrNull(SPEED_LINK);
+  const textRead = readFileSync(SPEED_LINK);
+  const text: string | null = textRead.isErr() ? null : textRead.value;
   if (text === null) {
     panic(`cannot read ${SPEED_LINK} (run this from the repository root)`);
   }
@@ -909,13 +920,14 @@ const runLinkCase = (t: Suite, tools: Tools, speedLink: string[], name: string):
   // `panicScope` in tests/run.js: a `strict` file beside `main.ts` builds the
   // program as a user would, with no flag the harness adds, because the
   // no-panic default itself is what it tests.
-  const strict = readFileSyncOrNull(`${dir}/strict`) !== null;
+  const strict = readFileSync(`${dir}/strict`).isOk();
   const argv = compilerArgv(tools, [`${dir}/main.ts`, "-o", `${outDir}/`], strict);
   if (tools.clang) {
     argv.push("--link");
     argv.push(exe);
   }
-  const args = readFileSyncOrNull(`${dir}/args`);
+  const argsRead = readFileSync(`${dir}/args`);
+  const args: string | null = argsRead.isErr() ? null : argsRead.value;
   const flags: string[] = args === null ? [] : splitWhitespace(args);
   // `wasmRun` in tests/run.js: a program that runs but whose `args` name a
   // wasm32 target is linked and run as a native build of the same flags. A
@@ -929,7 +941,7 @@ const runLinkCase = (t: Suite, tools: Tools, speedLink: string[], name: string):
     targetAt >= 0 &&
     targetAt + 1 < flags.length &&
     flags[targetAt + 1].startsWith("wasm32") &&
-    readFileSyncOrNull(`${dir}/expected.err`) === null;
+    readFileSync(`${dir}/expected.err`).isErr();
   for (let i = 0; i < flags.length; i++) {
     if (!wasmRun || (i !== targetAt && i !== targetAt + 1)) {
       argv.push(flags[i]);
@@ -945,7 +957,8 @@ const runLinkCase = (t: Suite, tools: Tools, speedLink: string[], name: string):
   const status = spawnSyncTo(argv, `${work}.compile.out`, `${work}.compile.err`);
   const diagnostics = readOrEmpty(`${work}.compile.err`);
 
-  const expectedErr = readFileSyncOrNull(`${dir}/expected.err`);
+  const expectedErrRead = readFileSync(`${dir}/expected.err`);
+  const expectedErr: string | null = expectedErrRead.isErr() ? null : expectedErrRead.value;
   if (expectedErr !== null) {
     if (status !== 1) {
       t.fail(label, `expected the compile to fail with 1, got ${status}`);
@@ -993,14 +1006,16 @@ const runLinkCase = (t: Suite, tools: Tools, speedLink: string[], name: string):
     }
     const emitted = readOrEmpty(`${outDir}/${file}`);
     all.push(emitted);
-    const golden = readFileSyncOrNull(`${dir}/${file}`);
+    const goldenRead = readFileSync(`${dir}/${file}`);
+    const golden: string | null = goldenRead.isErr() ? null : goldenRead.value;
     if (golden !== null) {
       t.eqLines(`${label}: ${file} matches golden`, stripHeader(emitted), stripHeader(golden));
     }
     verifyIR(t, tools, `${label}: ${file}`, `${outDir}/${file}`, `${work}_${file}`);
   }
 
-  const expectedIR = readFileSyncOrNull(`${dir}/expected.ir`);
+  const expectedIRRead = readFileSync(`${dir}/expected.ir`);
+  const expectedIR: string | null = expectedIRRead.isErr() ? null : expectedIRRead.value;
   if (expectedIR !== null) {
     const wanted: string[] = [];
     for (const line of splitLines(expectedIR)) {
@@ -1012,7 +1027,8 @@ const runLinkCase = (t: Suite, tools: Tools, speedLink: string[], name: string):
   if (!tools.clang) {
     return;
   }
-  const expectedCode = readFileSyncOrNull(`${dir}/expected.code`);
+  const expectedCodeRead = readFileSync(`${dir}/expected.code`);
+  const expectedCode: string | null = expectedCodeRead.isErr() ? null : expectedCodeRead.value;
   if (expectedCode === null) {
     t.fail(label, "there is no expected.code, so the program's exit code is unpinned");
     return;
@@ -1207,7 +1223,8 @@ const prepareFileCases = (work: string): string => {
   if (spawnSyncTo(["sh", "-c", script, CASE_WORK], `${work}/file-fixtures.out`, err) === 0) {
     return "";
   }
-  const said = readFileSyncOrNull(err);
+  const saidRead = readFileSync(err);
+  const said: string | null = saidRead.isErr() ? null : saidRead.value;
   return said === null ? "sh failed and wrote nothing" : said;
 };
 
@@ -1378,7 +1395,7 @@ export const main = (): number => {
     }
     return 0;
   }
-  if (readFileSyncOrNull(compiler) === null) {
+  if (readFileSync(compiler).isErr()) {
     panic(`cannot read the compiler ${compiler} (run this from the repository root, after \`npm run build\`)`);
   }
   mkdirSync("build");

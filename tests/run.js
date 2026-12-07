@@ -1625,7 +1625,6 @@ if (SHARD === 1) {
   const flagged = paths.filter((line) => panicOracle(define([line]), unproven, null).failures.length > 0)
   const quiet = [
     "  call void @nish_write(i8* %0, i32 2, i1 false)",
-    "  %1 = call i8* @nish_read_file_or_null(i8* %0)",
     "  %1 = call i32 @nish_random_fill(%struct.nish_array* %0)",
     "  %2 = call i32 @nish_read_file(i8* %0, i8** %1)",
     "  %2 = call i32 @nish_write_file(i8* %0, i8* %1)",
@@ -20780,7 +20779,7 @@ if (dealtHere("arrayChecks")) {
   // whose `nish_arena_release` runs before the `ret`, rewinding the arena past the bytes
   // the caller is about to read. That shipped in 0.1.0 for `getenv` and printed a correct
   // value that the next allocation overwrote, which is silent corruption rather than a
-  // crash (`tests/cases/mem_getenv_scope`, and `mem_read_or_null_scope` /
+  // crash (`tests/cases/mem_getenv_scope`, and `mem_read_scope` /
   // `mem_readdir_scope` for the other two). Three cases pin three builtins; this pins the
   // class, in two halves that are each derived rather than listed again:
   //

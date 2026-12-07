@@ -80,7 +80,7 @@ import { isInteger, TypeTable } from "./types"
  * (NL4011), not imported.
  */
 const AMBIENT_NAMES: string =
-  " write writeError panic readFileSync readFileSyncOrNull" +
+  " write writeError panic readFileSync" +
   " readFileBytesSync writeFileSync appendFileSync mkdirSync" +
   " isDirectorySync readdirSync realpathSync getenv spawnSync spawnSyncTo" +
   " spawn kill waitPid availableParallelism totalMemory setNice setIdlePriority setCpuAffinity" +

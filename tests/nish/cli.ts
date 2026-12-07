@@ -152,7 +152,8 @@ class Run {
  * below, so they are the same value here.
  */
 const readOrEmpty = (path: string): string => {
-  const text = readFileSyncOrNull(path);
+  const textRead = readFileSync(path);
+  const text: string | null = textRead.isErr() ? null : textRead.value;
   return text === null ? "" : text;
 };
 
@@ -478,7 +479,8 @@ const toolName = (manifest: string): string | null => {
  * `src/branding.ts`), and the expectation follows both.
  */
 const checkIdentity = (t: Suite, cli: Cli): string => {
-  const manifest = readFileSyncOrNull("package.json");
+  const manifestRead = readFileSync("package.json");
+  const manifest: string | null = manifestRead.isErr() ? null : manifestRead.value;
   if (manifest === null) {
     t.fail("--version", "cannot read package.json (run this from the repository root)");
     return "";
@@ -722,7 +724,7 @@ const checkSuccess = (t: Suite, cli: Cli): void => {
   }
   t.eqStr("and leaves stdout empty", trim(run.stdout), "");
   t.contains("and says on stderr where it wrote the module", run.stderr, irPath);
-  t.eqBool("and the module is there", readFileSyncOrNull(irPath) !== null, true);
+  t.eqBool("and the module is there", readFileSync(irPath).isOk(), true);
 
   const json = cli.plain("ok_json", [`${WORK}/${FIXTURE_OK}`, "--json", "-o", `${WORK}/ok_json.ll`]);
   t.eqI32("the same compile under --json exits 0", json.status, 0);
@@ -1174,7 +1176,7 @@ const checkSandboxUsage = (t: Suite, cli: Cli): void => {
   t.contains("and says to write one", both.stderr, "`--sandbox` and `--sandbox=best-effort` cannot both be given; write one");
   const bothReversed = cli.plain("sandbox_both_reversed", [source, "--sandbox=best-effort", "--sandbox", "-o", `${WORK}/sandbox_both.ll`]);
   t.eqI32("and in the other order, exit 2", bothReversed.status, 2);
-  t.eqBool("and writes no IR", readFileSyncOrNull(`${WORK}/sandbox_both.ll`) === null, true);
+  t.eqBool("and writes no IR", readFileSync(`${WORK}/sandbox_both.ll`).isErr(), true);
   const same = cli.plain("sandbox_twice", [source, "--sandbox", "--sandbox", "-o", `${WORK}/sandbox_twice.ll`]);
   t.eqI32("the same mode twice is one mode, exit 0", same.status, 0);
   const fixBestEffort = cli.plain("sandbox_fix_best_effort", [source, "--sandbox=best-effort", "--fix"]);
@@ -1263,12 +1265,12 @@ const checkDumps = (t: Suite, cli: Cli): void => {
   const ast = cli.plain("emit_ast", [source, "--emit-ast", "-o", irPath]);
   t.eqI32("--emit-ast exits 0", ast.status, 0);
   t.eqBool("and prints the tree on stdout", toI32(trim(ast.stdout).length) > 0, true);
-  t.eqBool("and writes no IR", readFileSyncOrNull(irPath) === null, true);
+  t.eqBool("and writes no IR", readFileSync(irPath).isErr(), true);
 
   const checked = cli.plain("emit_checked", [source, "--emit-checked", "-o", irPath]);
   t.eqI32("--emit-checked exits 0", checked.status, 0);
   t.contains("and names the module it dumped", checked.stdout, FIXTURE_OK);
-  t.eqBool("and writes no IR either", readFileSyncOrNull(irPath) === null, true);
+  t.eqBool("and writes no IR either", readFileSync(irPath).isErr(), true);
 };
 
 /**
@@ -1955,7 +1957,7 @@ const checkRunCache = (t: Suite, cli: Cli, env: boolean): void => {
   const exe = `${WORK}/sec meta;touch ${marker};$(touch ${marker})\`touch ${marker}\``;
   const meta = cli.plain("sec_meta", [`${WORK}/${FIXTURE_OK}`, "-o", `${WORK}/sec-meta.ll`, "--link", exe]);
   t.eqI32("a --link path full of shell syntax links", meta.status, 0);
-  t.eqBool("and none of it is run", readFileSyncOrNull(marker) !== null, false);
+  t.eqBool("and none of it is run", readFileSync(marker).isOk(), false);
   removeTree(`${WORK}/sec meta;touch `);
 };
 
@@ -2013,7 +2015,7 @@ const checkPackageRoot = (t: Suite, cli: Cli): void => {
   );
   t.eqBool(
     "CLI-2: --link does not run the working directory's scripts/build.sh",
-    readFileSyncOrNull(marker) !== null,
+    readFileSync(marker).isOk(),
     false
   );
   t.eqI32("CLI-2: and is refused with the toolchain band, since there is no package", link, 3);
@@ -2109,7 +2111,7 @@ const checkCacheRootOwner = (t: Suite, cli: Cli, env: boolean): void => {
   writeExecutable(`${stubs}/sh`, `#!/bin/sh\ntouch '${stubbed}'\nexit 0\n`);
   const onStubs = cli.run("sec_owner_stubs", [setting, `PATH=${stubs}`], ["run", script]);
   t.eqI32("CLI-7: a hit checks its root with no tool found on PATH", onStubs.status, 7);
-  t.eqBool("CLI-7: and runs no ls or sh found on PATH", readFileSyncOrNull(stubbed) !== null, false);
+  t.eqBool("CLI-7: and runs no ls or sh found on PATH", readFileSync(stubbed).isOk(), false);
   chmodTo("770", root);
   const stubGroup = cli.run("sec_owner_stub_group", [setting, `PATH=${stubs}`], ["run", script]);
   t.eqI32("CLI-7: and a PATH ls that says the root is private does not make it so", stubGroup.status, 3);
@@ -2217,7 +2219,7 @@ const checkPackageRootOwner = (t: Suite, cli: Cli, env: boolean): void => {
   );
   t.eqBool(
     "CLI-9: --link does not run scripts/build.sh from a package root every user can write",
-    readFileSyncOrNull(marker) !== null,
+    readFileSync(marker).isOk(),
     false
   );
   t.eqI32("CLI-9: and is refused with the toolchain band", shared, 3);
@@ -2261,7 +2263,7 @@ const checkPackageRootOwner = (t: Suite, cli: Cli, env: boolean): void => {
   spawnSyncTo(inDirectory("/", followedBy([`${pkg}/bin/nish`], linkArgs)), `${WORK}/sec_group.out`, `${WORK}/sec_group.err`);
   t.eqBool(
     "CLI-9: a package root only its group can write is still the package",
-    readFileSyncOrNull(marker) !== null,
+    readFileSync(marker).isOk(),
     true
   );
 
@@ -2304,15 +2306,15 @@ const checkPackageRootOwner = (t: Suite, cli: Cli, env: boolean): void => {
   );
   t.eqBool(
     "CLI-9: a directory called nish on PATH does not name the package",
-    readFileSyncOrNull(dirDecoyMarker) !== null,
+    readFileSync(dirDecoyMarker).isOk(),
     false
   );
   t.eqBool(
     "CLI-9: a nish on PATH with no execute bit does not name the package",
-    readFileSyncOrNull(decoyMarker) !== null,
+    readFileSync(decoyMarker).isOk(),
     false
   );
-  t.eqBool("CLI-9: the first executable one does", readFileSyncOrNull(marker) !== null, true);
+  t.eqBool("CLI-9: the first executable one does", readFileSync(marker).isOk(), true);
 };
 
 export const main = (): number => {
@@ -2321,7 +2323,7 @@ export const main = (): number => {
   if (!mkdirSync(WORK)) {
     panic(`cannot create ${WORK}`);
   }
-  if (readFileSyncOrNull(spec) === null) {
+  if (readFileSync(spec).isErr()) {
     panic(`cannot read the compiler ${spec} (run this from the repository root, after \`npm run build\`)`);
   }
   writeFixtures();

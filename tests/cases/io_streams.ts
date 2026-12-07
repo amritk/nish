@@ -1,6 +1,6 @@
 // `console.error` and the newline-free `write` / `writeError` (WP14 B2), plus
-// `readFileSyncOrNull` (B3), whose `null` is what lets a program report a
-// missing file itself instead of exiting inside the read.
+// `readFileSync` (B3), whose `Err` is what lets a program report a missing
+// file itself instead of exiting inside the read.
 export const main = (): number => {
   write("no");
   write(" newline");
@@ -8,16 +8,16 @@ export const main = (): number => {
   console.error("diagnostic");
   writeError("partial ");
   writeError("line\n");
-  const missing = readFileSyncOrNull("build/test/io_streams_absent.txt");
-  console.log(`missing: ${missing === null}`);
+  const missing = readFileSync("build/test/io_streams_absent.txt");
+  console.log(`missing: ${missing.isErr()}`);
   if (writeFileSync("build/test/io_streams.txt", "present\n").isErr()) {
     return 1;
   }
-  const text = readFileSyncOrNull("build/test/io_streams.txt");
-  if (text === null) {
-    panic("readFileSyncOrNull lost a file it had just written");
+  const text = readFileSync("build/test/io_streams.txt");
+  if (text.isErr()) {
+    panic("readFileSync lost a file it had just written");
   } else {
-    console.log(`found ${text.length} bytes`);
+    console.log(`found ${text.value.length} bytes`);
   }
   return 0;
 };

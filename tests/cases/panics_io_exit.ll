@@ -20,7 +20,6 @@ declare noundef nonnull align 8 i8* @nish_arena_keep(i64 noundef, i8* noundef no
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #2
 declare noundef i32 @nish_read_file(i8* noundef nonnull readonly align 8 nocapture, i8** noundef nonnull nocapture writeonly) #0
-declare noalias noundef align 8 i8* @nish_read_file_or_null(i8* noundef nonnull readonly align 8 nocapture) #0
 declare noundef i32 @nish_write_file(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
 declare noundef i32 @nish_append_file(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
 declare i32 @nish_random_fill(%struct.nish_array* noundef nonnull align 8 nocapture) #0
@@ -125,19 +124,37 @@ res.end:
 
 define internal noundef nonnull align 8 i8* @tryLoad(i8* noundef nonnull noalias readonly align 8 nocapture %path) #0 {
 entry:
-  %text.addr = alloca i8*, align 8
-  %0 = call i8* @nish_read_file_or_null(i8* %path)
-  store i8* %0, i8** %text.addr, align 8
-  %1 = load i8*, i8** %text.addr, align 8
-  %2 = icmp eq i8* %1, null
-  br i1 %2, label %if.then, label %if.end
+  %read.addr = alloca %struct.nish_result.str.i32*, align 8
+  %read.out = alloca i8*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
+  %0 = call i32 @nish_read_file(i8* %path, i8** %read.out)
+  %1 = load i8*, i8** %read.out, align 8
+  %2 = call i8* @nish_alloc_struct(i64 24)
+  %3 = bitcast i8* %2 to %struct.nish_result.str.i32*
+  %4 = icmp eq i32 %0, 0
+  %5 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %3, i32 0, i32 0
+  store i1 %4, i1* %5, align 1
+  %6 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %3, i32 0, i32 1
+  store i8* %1, i8** %6, align 8
+  %7 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %3, i32 0, i32 2
+  store i32 %0, i32* %7, align 4
+  store %struct.nish_result.str.i32* %3, %struct.nish_result.str.i32** %read.addr, align 8
+  %8 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %read.addr, align 8
+  %9 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %8, i32 0, i32 0
+  %10 = load i1, i1* %9, align 1
+  %11 = xor i1 %10, true
+  br i1 %11, label %if.then, label %if.end
 
 if.then:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i8* bitcast ({ i64, [1 x i8] }* @.str.2 to i8*)
 
 if.end:
-  %3 = load i8*, i8** %text.addr, align 8
-  ret i8* %3
+  %12 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %read.addr, align 8
+  %13 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %12, i32 0, i32 1
+  %14 = load i8*, i8** %13, align 8
+  call void @nish_arena_release(i64 %arena.mark)
+  ret i8* %14
 }
 
 define internal noundef zeroext i1 @fill(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %bytes) #0 {

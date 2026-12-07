@@ -125,7 +125,6 @@ const isSpawnPipedArity = (name: string, call: Node): boolean => {
  */
 const isAllocatingBuiltin = (name: string): boolean =>
   name === "readFileSync" ||
-  name === "readFileSyncOrNull" ||
   name === "readFileBytesSync" ||
   name === "getenv" ||
   name === "readdirSync" ||
@@ -641,8 +640,8 @@ class EscapeAnalysis {
       // allocation site of its caller, and missing one is not a lost
       // optimisation: the function gets an automatic arena scope whose
       // `nish_arena_release` rewinds past the bytes the caller is about to read.
-      // Missing the `OrNull` half did exactly that
-      // (`tests/cases/mem_read_or_null_scope`), and `getenv` and `readdirSync`
+      // Missing the nullable file read did exactly that (`tests/cases/mem_read_scope`
+      // pins `readFileSync` now), and `getenv` and `readdirSync`
       // were missing for the same reason (`mem_getenv_scope`,
       // `mem_readdir_scope`), which is why the list is named above with the rule
       // for extending it written beside it. Under a `nish:` import the

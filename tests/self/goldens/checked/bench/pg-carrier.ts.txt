@@ -40476,7 +40476,7 @@ function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [in
   stackSites=0 stackLocals=0
 module std/crypto/pki-roots.ts [package nish]
 import readdirSync from "nish:fs" -> builtin readdirSync
-import readFileSyncOrNull from "nish:fs" -> builtin readFileSyncOrNull
+import readFileSync from "nish:fs" -> builtin readFileSync
 import realpathSync from "nish:fs" -> builtin realpathSync
 import getenv from "nish:process" -> builtin getenv
 import X509Certificate from "nish/crypto/x509" -> struct X509Certificate
@@ -40595,14 +40595,15 @@ function pkiRootsFile(load: PkiRootsLoad, path: string): boolean -> @nish.pkiRoo
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: path
-  calls: nish.pkiRootsRegular nish.pkiRootsSkip nish.pkiRootsSplit nish_array_grow nish_read_file_or_null
+  calls: nish.pkiRootsRegular nish.pkiRootsSkip nish.pkiRootsSplit nish_array_grow nish_read_file
   pointer load: size=24 writesThrough=true captured=false passedTo=nish.pkiRootsSkip#0 nish.pkiRootsSkip#0 nish.pkiRootsSplit#0
   stackSites=0 stackLocals=0
-  local -10:9 files: i32 (const)
-  callee -8:5 pkiRootsSkip -> @nish.pkiRootsSkip
-  local -5:9 real: string | null (const)
-  callee -5:31 pkiRootsRegular -> @nish.pkiRootsRegular
-  local -4:9 text: string | null (const)
+  local -14:9 files: i32 (const)
+  callee -12:5 pkiRootsSkip -> @nish.pkiRootsSkip
+  local -9:9 real: string | null (const)
+  callee -9:31 pkiRootsRegular -> @nish.pkiRootsRegular
+  local -5:9 read: Result<string, i32> (const)
+  local -1:9 text: string (const)
   callee +3:5 pkiRootsSkip -> @nish.pkiRootsSkip
   callee +6:3 pkiRootsSplit -> @nish.pkiRootsSplit
 function pkiRootsIsDigit(c: i32): boolean -> @nish.pkiRootsIsDigit

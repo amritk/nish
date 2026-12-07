@@ -13,7 +13,7 @@
 // the rest one to seven; names and bodies hold non-ASCII text, and the bodies
 // are read into a 16-byte buffer first, so most need the buffer grown and read
 // again. Both renderings are printed, and must be the same bytes.
-import { readFileSyncOrNull } from "nish:fs";
+import { readFileSync } from "nish:fs";
 import { Suite } from "nish/testing";
 import {
   OPEN_CREATE,
@@ -122,7 +122,8 @@ export const main = (): i32 => {
   }
   const db = opened.value;
   // The tests run from the repository root.
-  const schema = readFileSyncOrNull("bench/sqlite/schema.sql");
+  const schemaRead = readFileSync("bench/sqlite/schema.sql");
+  const schema: string | null = schemaRead.isErr() ? null : schemaRead.value;
   if (schema === null) {
     t.fail("read", "bench/sqlite/schema.sql");
     return t.done();

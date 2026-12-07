@@ -4409,7 +4409,7 @@ function considerRoot(search: PackageSearch, dir: string): void -> @considerRoot
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: dir
-  calls: distrustOf nish_array_grow nish_read_file_or_null nish_str_concat
+  calls: distrustOf nish_array_grow nish_read_file nish_str_concat
   pointer search: size=32 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -3:9 hasScript: boolean (const)
@@ -4464,18 +4464,19 @@ function readDependencyLinks(compilation: Compilation, packages: LinkPackage[], 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at
-  calls: DiagnosticSink.report LinkManifest.grantFor SourceFile.constructor addLinkRequest joinPath manifestLink manifestNish nish_alloc_struct nish_array_grow nish_read_file_or_null nish_realpath nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from readDependencyLinks refuseUngranted reportLinkProblems
+  calls: DiagnosticSink.report LinkManifest.grantFor SourceFile.constructor addLinkRequest joinPath manifestLink manifestNish nish_alloc_struct nish_array_grow nish_read_file nish_realpath nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from readDependencyLinks refuseUngranted reportLinkProblems
   pointer compilation: size=288 writesThrough=false captured=false passedTo=reportLinkProblems#0 refuseUngranted#0 refuseUngranted#0 addLinkRequest#0 readDependencyLinks#0
   pointer packages: size=0 writesThrough=false captured=false passedTo=readDependencyLinks#1
   pointer granted: size=32 writesThrough=false captured=false passedTo=LinkManifest.grantFor#0 readDependencyLinks#3
   pointer skip: size=0 writesThrough=true captured=false passedTo=readDependencyLinks#4
   pointer links: size=32 writesThrough=false captured=false passedTo=addLinkRequest#6 readDependencyLinks#5
   stackSites=1 stackLocals=0
-  local -5:9 dependency: LinkPackage (const)
-  local -4:9 real: string | null (const)
-  local -3:9 path: string (const)
-  callee -3:16 joinPath -> @joinPath
-  local -2:9 text: string | null (const)
+  local -6:9 dependency: LinkPackage (const)
+  local -5:9 real: string | null (const)
+  local -4:9 path: string (const)
+  callee -4:16 joinPath -> @joinPath
+  local -3:9 read: Result<string, i32> (const)
+  local -1:11 text: string (const)
   local +1:11 source: SourceFile (const)
   callee +1:20 new SourceFile -> @SourceFile.constructor
   local +2:11 nish: NishManifest (const)
@@ -4565,7 +4566,7 @@ function readLinkIncludes(links: LinkSet, root: string, cacheRoot: string, profi
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: arenaRange cacheRoot cpu debugArena debugInfo profile threads
-  calls: LinkSet.addInclude makeRulePaths makeScratchFile nish_read_file_or_null nish_spawn nish_spawn_to nish_str_concat pushRecipeFlags
+  calls: LinkSet.addInclude makeRulePaths makeScratchFile nish_read_file nish_spawn nish_spawn_to nish_str_concat pushRecipeFlags
   pointer links: size=32 writesThrough=true captured=false passedTo=LinkSet.addInclude#0
   stackSites=0 stackLocals=0
   local -15:14 source: string (const)
@@ -4575,7 +4576,7 @@ function readLinkIncludes(links: LinkSet, root: string, cacheRoot: string, profi
   local -11:13 argv: string[] (const)
   callee -10:7 pushRecipeFlags -> @pushRecipeFlags
   local -9:13 status: i32 (const)
-  local -8:13 text: string | null (const)
+  local -8:13 read: Result<string, i32> (const)
   callee -6:17 makeRulePaths -> @makeRulePaths
   local -4:13 forget: string[] (const)
   local +2:18 path: string (const)
@@ -4584,7 +4585,7 @@ function cachedBinary(emitted: EmittedModule[], pkg: PackageSearch, name: string
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via runCacheRoot
   escaping: arenaRange cpu debugArena debugInfo json name profile threads
-  calls: buildIntoCache cCompiler linkSetLines makePrivateRoot nish_alloc_struct nish_read_file_or_null nish_str_concat nish_str_eq readLinkIncludes refuseCacheRoot reportToolchainFailure runBinaryName runCacheKey runCacheRoot sha256Hex sqliteCflags sqliteFingerprint writeTextFile
+  calls: buildIntoCache cCompiler linkSetLines makePrivateRoot nish_alloc_struct nish_read_file nish_str_concat nish_str_eq readLinkIncludes refuseCacheRoot reportToolchainFailure runBinaryName runCacheKey runCacheRoot sha256Hex sqliteCflags sqliteFingerprint writeTextFile
   pointer emitted: size=0 writesThrough=false captured=false passedTo=runCacheKey#0 buildIntoCache#0
   pointer pkg: size=32 writesThrough=false captured=false passedTo=buildIntoCache#1
   pointer links: size=32 writesThrough=true captured=false passedTo=readLinkIncludes#0 linkSetLines#0 buildIntoCache#12
@@ -4607,7 +4608,7 @@ function cachedBinary(emitted: EmittedModule[], pkg: PackageSearch, name: string
   callee +32:5 linkSetLines -> @linkSetLines
   callee +34:34 sha256Hex -> @sha256Hex
   local +36:9 keyFile: string (const)
-  local +37:9 stored: string | null (const)
+  local +37:9 stored: Result<string, i32> (const)
   callee +39:21 buildIntoCache -> @buildIntoCache
   callee +60:5 writeTextFile -> @writeTextFile
 function isCheckout(pkg: PackageSearch): boolean -> @isCheckout
@@ -4628,7 +4629,7 @@ function cachedTool(pkg: PackageSearch, name: string, source: string, what: stri
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via runCacheRoot
   escaping: json
-  calls: Compilation.check Compilation.constructor Compilation.emit LinkSet.constructor Options.constructor anyCallsSqlite cachedBinary internalErrorFor loadRoots makeDirectory makePrivateRoot nish_alloc_struct nish_read_file_or_null nish_rename nish_str_concat nish_str_eq nish_str_from_i64 nish_unlink nish_wall_clock_nanos nish_write_file_mode refuseCacheRoot report runCacheRoot sha256Hex toolFailed
+  calls: Compilation.check Compilation.constructor Compilation.emit LinkSet.constructor Options.constructor anyCallsSqlite cachedBinary internalErrorFor loadRoots makeDirectory makePrivateRoot nish_alloc_struct nish_read_file nish_rename nish_str_concat nish_str_eq nish_str_from_i64 nish_unlink nish_wall_clock_nanos nish_write_file_mode refuseCacheRoot report runCacheRoot sha256Hex toolFailed
   pointer pkg: size=32 writesThrough=false captured=false passedTo=cachedBinary#1
   stackSites=3 stackLocals=2
   local +0:9 tool: CachedTool (const)
@@ -4641,7 +4642,7 @@ function cachedTool(pkg: PackageSearch, name: string, source: string, what: stri
   local +14:9 file: string (const)
   callee +15:8 makeDirectory -> @makeDirectory
   callee +16:12 toolFailed -> @toolFailed
-  local +18:9 written: string | null (const)
+  local +18:9 written: Result<string, i32> (const)
   local +21:11 temp: string (const)
   callee +24:14 toolFailed -> @toolFailed
   local +27:9 opts: Options (const)
@@ -4663,7 +4664,7 @@ function runWatch(pkg: PackageSearch, entry: string, argsFrom: i32, json: boolea
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via selfPath
   escaping: argsFrom entry json
-  calls: cachedTool hexOfI64 llvm.fptosi.sat.i32.f64 nish_array_grow nish_monotonic_nanos nish_panic_index nish_panic_overflow nish_parse_number nish_read_file_or_null nish_spawn nish_spawn_to nish_str_concat nish_str_eq nish_str_from_i32 reportToolchainFailure selfPath splitByte
+  calls: cachedTool hexOfI64 llvm.fptosi.sat.i32.f64 nish_array_grow nish_monotonic_nanos nish_panic_index nish_panic_overflow nish_parse_number nish_read_file nish_spawn nish_spawn_to nish_str_concat nish_str_eq nish_str_from_i32 reportToolchainFailure selfPath splitByte
   pointer pkg: size=32 writesThrough=false captured=false passedTo=cachedTool#0
   stackSites=1 stackLocals=1
   local +0:9 self: string (const)
@@ -4674,9 +4675,9 @@ function runWatch(pkg: PackageSearch, entry: string, argsFrom: i32, json: boolea
   local +9:9 dir: string (const)
   local +10:9 driver: string (const)
   callee +10:35 hexOfI64 -> @hexOfI64
-  local +12:9 pidText: string | null (const)
+  local +12:9 pidRead: Result<string, i32> (const)
   local +13:9 pid: string (const)
-  callee +13:39 splitByte -> @splitByte
+  callee +13:38 splitByte -> @splitByte
   callee +15:5 reportToolchainFailure -> @reportToolchainFailure
   local +21:9 state: string (const)
   local +22:9 build: string[] (const)
@@ -4737,7 +4738,7 @@ function linkProgram(outputs: string[], irs: string[], pkg: PackageSearch, link:
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via reportToolchainFailure
   escaping: arenaRange cpu debugArena debugInfo json link profile sqliteLines threads
-  calls: CachedObjects.constructor PackageSearch.where cachedRuntime keepModules makeDirectoryFor nish_alloc_struct nish_array_grow nish_read_file_or_null nish_spawn nish_str_concat nish_str_eq nish_str_from_i32 nish_write pushRecipeFlags reportToolchainFailure stageModules
+  calls: CachedObjects.constructor PackageSearch.where cachedRuntime keepModules makeDirectoryFor nish_alloc_struct nish_array_grow nish_read_file nish_spawn nish_str_concat nish_str_eq nish_str_from_i32 nish_write pushRecipeFlags reportToolchainFailure stageModules
   pointer outputs: size=0 writesThrough=true captured=false passedTo=cachedRuntime#1 stageModules#0
   pointer irs: size=0 writesThrough=true captured=false passedTo=stageModules#1
   pointer pkg: size=32 writesThrough=false captured=false passedTo=PackageSearch.where#0
@@ -4766,7 +4767,7 @@ function linkProgram(outputs: string[], irs: string[], pkg: PackageSearch, link:
   local +94:11 hint: string (const)
   callee +98:5 reportToolchainFailure -> @reportToolchainFailure
   callee +105:5 keepModules -> @keepModules
-  local +110:9 binary: string | null (const)
+  local +110:9 binary: Result<string, i32> (const)
 function hasCompactClass(compilation: Compilation): boolean -> @hasCompactClass
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer compilation: size=288 writesThrough=false captured=false
@@ -4793,7 +4794,7 @@ function cachedRuntime(root: string, outputs: string[], profile: string, cpu: st
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via runtimeCacheRoot
   escaping: arenaRange cpu debugArena debugInfo json profile root sqliteLines threads
-  calls: CachedObjects.constructor cCompiler cachedEntry distrustOf makeDirectory makeScratchFile nish_alloc_struct nish_read_file_or_null nish_realpath nish_spawn nish_spawn_to nish_str_concat nish_str_eq runtimeCacheKey runtimeCacheRoot runtimeUnits sqliteCacheKey sqliteCflags sqliteFingerprint sqliteUnits
+  calls: CachedObjects.constructor cCompiler cachedEntry distrustOf makeDirectory makeScratchFile nish_alloc_struct nish_read_file nish_realpath nish_spawn nish_spawn_to nish_str_concat nish_str_eq runtimeCacheKey runtimeCacheRoot runtimeUnits sqliteCacheKey sqliteCflags sqliteFingerprint sqliteUnits
   pointer outputs: size=0 writesThrough=false captured=false passedTo=cachedEntry#6 cachedEntry#6
   stackSites=2 stackLocals=2
   local +0:9 none: CachedObjects (const)
@@ -4809,27 +4810,28 @@ function cachedRuntime(root: string, outputs: string[], profile: string, cpu: st
   callee +19:17 makeScratchFile -> @makeScratchFile
   local +23:9 ask: string[] (const)
   local +24:9 answered: i32 (const)
-  local +25:9 version: string | null (const)
+  local +25:9 versionRead: Result<string, i32> (const)
   local +26:9 forget: string[] (const)
   local +28:9 runtimeDir: string | null (const)
-  local +32:9 key: string (const)
-  callee +32:15 runtimeCacheKey -> @runtimeCacheKey
-  local +44:9 recipe: string[] (const)
-  local +45:9 runtime: string | null (const)
-  callee +45:19 cachedEntry -> @cachedEntry
-  callee +50:5 runtimeUnits -> @runtimeUnits
-  callee +65:12 new CachedObjects -> @CachedObjects.constructor
-  local +67:9 sqliteDir: string | null (const)
-  callee +69:12 new CachedObjects -> @CachedObjects.constructor
-  local +71:9 sqliteKey: string (const)
-  callee +71:21 sqliteCacheKey -> @sqliteCacheKey
-  callee +80:44 sqliteFingerprint -> @sqliteFingerprint
-  callee +80:68 sqliteCflags -> @sqliteCflags
-  local +82:9 sqliteRecipe: string[] (const)
-  local +83:9 objects: string | null (const)
-  callee +83:19 cachedEntry -> @cachedEntry
-  callee +88:5 sqliteUnits -> @sqliteUnits
-  callee +100:36 new CachedObjects -> @CachedObjects.constructor
+  local +32:9 version: string (const)
+  local +33:9 key: string (const)
+  callee +33:15 runtimeCacheKey -> @runtimeCacheKey
+  local +45:9 recipe: string[] (const)
+  local +46:9 runtime: string | null (const)
+  callee +46:19 cachedEntry -> @cachedEntry
+  callee +51:5 runtimeUnits -> @runtimeUnits
+  callee +66:12 new CachedObjects -> @CachedObjects.constructor
+  local +68:9 sqliteDir: string | null (const)
+  callee +70:12 new CachedObjects -> @CachedObjects.constructor
+  local +72:9 sqliteKey: string (const)
+  callee +72:21 sqliteCacheKey -> @sqliteCacheKey
+  callee +81:44 sqliteFingerprint -> @sqliteFingerprint
+  callee +81:68 sqliteCflags -> @sqliteCflags
+  local +83:9 sqliteRecipe: string[] (const)
+  local +84:9 objects: string | null (const)
+  callee +84:19 cachedEntry -> @cachedEntry
+  callee +89:5 sqliteUnits -> @sqliteUnits
+  callee +101:36 new CachedObjects -> @CachedObjects.constructor
 function StagedModules.constructor(this: StagedModules, dir: string): void -> @StagedModules.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: dir
@@ -4839,7 +4841,7 @@ function stageModule(staged: StagedModules, copy: string[], cacheRoot: string, r
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: ir output recipe
-  calls: basenameWithout moduleCacheKey nish_array_grow nish_read_file_or_null nish_str_concat nish_str_eq sha256Hex
+  calls: basenameWithout moduleCacheKey nish_array_grow nish_read_file nish_str_concat nish_str_eq sha256Hex
   pointer staged: size=32 writesThrough=false captured=false
   pointer copy: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -4849,7 +4851,7 @@ function stageModule(staged: StagedModules, copy: string[], cacheRoot: string, r
   callee -4:15 moduleCacheKey -> @moduleCacheKey
   local -3:9 entry: string (const)
   callee -3:33 sha256Hex -> @sha256Hex
-  local -2:9 stored: string | null (const)
+  local -2:9 stored: Result<string, i32> (const)
 function stageModules(outputs: string[], irs: string[], recipe: string, link: string): StagedModules | null -> @stageModules
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via moduleCacheRoot
@@ -4885,9 +4887,9 @@ function keepModules(staged: StagedModules): void -> @keepModules
   callee +22:5 writeTextFile -> @writeTextFile
 function cachedEntry(root: string, cacheRoot: string, key: string, recipe: string[], units: string[], what: string, outputs: string[], profile: string, cpu: string, debugInfo: boolean, threads: boolean, debugArena: boolean, arenaRange: boolean, json: boolean): string | null -> @cachedEntry
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_read_file_or_null
+  sharedWrite: via nish_read_file
   escaping: arenaRange cpu debugArena debugInfo json key profile threads
-  calls: makeScratchDirectory nish_alloc_struct nish_array_grow nish_panic_slice nish_read_file_or_null nish_spawn nish_spawn_to nish_str_concat nish_str_eq nish_str_from_i32 nish_str_new pushRecipeFlags reportToolchainFailure sha256Hex writeTextFile
+  calls: makeScratchDirectory nish_alloc_struct nish_array_grow nish_panic_slice nish_read_file nish_spawn nish_spawn_to nish_str_concat nish_str_eq nish_str_from_i32 nish_str_new pushRecipeFlags reportToolchainFailure sha256Hex writeTextFile
   pointer recipe: size=0 writesThrough=false captured=false
   pointer units: size=0 writesThrough=false captured=false
   pointer outputs: size=0 writesThrough=false captured=false
@@ -4895,7 +4897,7 @@ function cachedEntry(root: string, cacheRoot: string, key: string, recipe: strin
   local +0:9 cacheEntry: string (const)
   callee +0:38 sha256Hex -> @sha256Hex
   local +1:9 keyFile: string (const)
-  local +2:9 stored: string | null (const)
+  local +2:9 stored: Result<string, i32> (const)
   local +6:9 work: string (const)
   callee +6:16 makeScratchDirectory -> @makeScratchDirectory
   local +10:9 script: string (const)

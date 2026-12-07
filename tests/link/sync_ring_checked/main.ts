@@ -17,7 +17,7 @@
 //      with the ring's own "does not fit" panic: rounded up to a multiple of
 //      8 that length wraps negative, so the length is tested before it is
 //      rounded.
-import { readFileSyncOrNull } from "nish:fs"
+import { readFileSync } from "nish:fs"
 import { monotonicNanos, platform, spawnSyncTo } from "nish:process"
 import {
   attachMpscRing,
@@ -191,7 +191,8 @@ export const main = (): i32 => {
   places(t, region)
   const err: string = "build/sync-ring-checked-wrap.err"
   t.eqI32("a record 3 bytes short of 2^31 stops the child", spawnSyncTo([process.argv[0], "child", name], "", err), 1)
-  const text: string | null = readFileSyncOrNull(err)
+  const textRead = readFileSync(err)
+  const text: string | null = textRead.isErr() ? null : textRead.value
   t.contains(
     "with the ring's own panic",
     text === null ? "" : text,

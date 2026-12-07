@@ -25,7 +25,7 @@
  * The key is a `Secret` and so may not be a field (NL2430): each loader
  * answers it, and the caller holds it in a local and wipes it.
  */
-import { readFileSyncOrNull, statMtimeSync } from "nish:fs"
+import { readFileSync, statMtimeSync } from "nish:fs"
 import { Secret, secret, wipe } from "nish:secret"
 import { p256PublicKey } from "nish/crypto/p256"
 import { timingSafeEqual } from "nish/crypto/ct"
@@ -160,12 +160,18 @@ export const relayMintIdentity = (wall: i64, id: RelayIdentity): Secret<u8[]> | 
  * identity that cannot complete a handshake.
  */
 export const relayLoadPem = (source: RelaySource, id: RelayIdentity): Secret<u8[]> | null => {
-  const certText: string | null = readFileSyncOrNull(source.cert)
-  const keyText: string | null = readFileSyncOrNull(source.key)
-  if (certText === null || keyText === null) {
-    id.error = `could not load ${source.cert} and ${source.key}: ${certText === null ? source.cert : source.key} cannot be read`
+  const certRead = readFileSync(source.cert)
+  if (certRead.isErr()) {
+    id.error = `could not load ${source.cert} and ${source.key}: ${source.cert} cannot be read`
     return null
   }
+  const keyRead = readFileSync(source.key)
+  if (keyRead.isErr()) {
+    id.error = `could not load ${source.cert} and ${source.key}: ${source.key} cannot be read`
+    return null
+  }
+  const certText: string = certRead.value
+  const keyText: string = keyRead.value
   const chain: u8[][] | null = pemToDer(certText, "CERTIFICATE")
   if (chain === null || toI32(chain.length) === 0) {
     id.error = `${source.cert} holds no certificate; it is empty or still being written`

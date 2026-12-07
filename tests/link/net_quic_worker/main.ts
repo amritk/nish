@@ -14,7 +14,7 @@
 //      its own, and take the unset pair and the edges;
 //   4. (row 15) `preforkUdpListener` and `preforkUdpCount` read only the
 //      supervisor's well-formed `<fd>,<N>`, and `preforkArgs` strips the flag.
-import { readFileSyncOrNull } from "nish:fs";
+import { readFileSync } from "nish:fs";
 import { spawnSyncTo } from "nish:process";
 import { Suite } from "nish/testing";
 import { QuicHeader, quicParseHeader } from "nish/net/quic-packet";
@@ -170,7 +170,8 @@ const child = (what: string, name: string): i32 => {
 const panics = (t: Suite, what: string, name: string): void => {
   const err: string = `build/net-quic-worker-${what}-${name}.err`;
   const rc: i32 = spawnSyncTo([process.argv[0], "panic", what, name], "", err);
-  const text: string | null = readFileSyncOrNull(err);
+  const textRead = readFileSync(err);
+  const text: string | null = textRead.isErr() ? null : textRead.value;
   const k: i32 = caseIndex(name);
   const n: i32 = caseCount(name);
   t.eqI32(`${what}, workerIndex ${k} and workerCount ${n}: the child exits 1`, rc, 1);

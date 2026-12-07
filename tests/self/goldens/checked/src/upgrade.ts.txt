@@ -124,12 +124,13 @@ function installChannel(real: string, wrapper: string | null): InstallChannel ->
   callee +7:27 dirname -> @dirname
 function wrapperBeside(real: string): string | null -> @wrapperBeside
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_read_file_or_null
+  sharedWrite: via nish_read_file
   escaping: real
-  calls: dirname nish_read_file_or_null nish_str_at nish_str_concat
+  calls: dirname nish_read_file nish_str_at nish_str_concat
   stackSites=0 stackLocals=0
-  callee +0:60 dirname -> @dirname
-  callee +0:68 dirname -> @dirname
+  local +0:9 read: Result<string, i32> (const)
+  callee +0:32 dirname -> @dirname
+  callee +0:40 dirname -> @dirname
 function noticeCachePath(): string -> @noticeCachePath
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via runCacheRoot
@@ -190,7 +191,7 @@ function noticeLine(newer: string): string -> @noticeLine
 function updateNotice(suppressed: boolean): boolean -> @updateNotice [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via noticeOffByEnvironment
-  calls: dirname nish_arena_mark nish_arena_release nish_is_terminal nish_read_file_or_null nish_spawn_to nish_str_eq nish_write noticeCachePath noticeFresh noticeLine noticeOffByEnvironment parseNoticeCache wallClockMs writeNoticeCache
+  calls: dirname nish_arena_mark nish_arena_release nish_is_terminal nish_read_file nish_spawn_to nish_str_eq nish_write noticeCachePath noticeFresh noticeLine noticeOffByEnvironment parseNoticeCache wallClockMs writeNoticeCache
   stackSites=0 stackLocals=0
   callee +0:21 noticeOffByEnvironment -> @noticeOffByEnvironment
   local +3:9 path: string (const)
@@ -199,8 +200,8 @@ function updateNotice(suppressed: boolean): boolean -> @updateNotice [exported]
   callee +7:71 dirname -> @dirname
   local +8:9 status: i32 (const)
   local +12:7 cache: NoticeCache | null (let)
-  local +14:11 text: string | null (const)
-  callee +15:36 parseNoticeCache -> @parseNoticeCache
+  local +14:11 read: Result<string, i32> (const)
+  callee +15:35 parseNoticeCache -> @parseNoticeCache
   local +17:9 now: i64 (const)
   callee +17:15 wallClockMs -> @wallClockMs
   callee +19:19 noticeLine -> @noticeLine
@@ -250,9 +251,9 @@ function askLatest(helper: string, base: string, out: string): Latest | null -> 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_spawn_to
   escaping: base helper out
-  calls: nish_alloc_struct nish_read_file_or_null nish_spawn_to nish_str_eq splitByte validVersion
+  calls: nish_alloc_struct nish_read_file nish_spawn_to nish_str_eq splitByte validVersion
   stackSites=0 stackLocals=0
-  local +0:9 text: string | null (const)
+  local +0:9 read: Result<string, i32> (const)
   local +4:9 lines: string[] (const)
   callee +4:17 splitByte -> @splitByte
   callee +5:28 validVersion -> @validVersion

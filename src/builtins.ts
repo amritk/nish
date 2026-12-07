@@ -191,7 +191,6 @@ export const isBuiltinFunction = (name: string): boolean => {
     name === "parseFloat" ||
     name === "Number" ||
     name === "readFileSync" ||
-    name === "readFileSyncOrNull" ||
     name === "readFileBytesSync" ||
     name === "writeFileSync" ||
     name === "appendFileSync" ||
@@ -1113,18 +1112,17 @@ export const checkBuiltinFunctionNamed = (
   // whose `Err` is a positive errno, where Node throws: they never exit, so
   // they are no panic site (`src/panics.ts`), and the must-use rule refuses a
   // call that drops the answer.
-  if (name === "readFileSync" || name === "readFileSyncOrNull") {
+  if (name === "readFileSync") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
       checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
     }
-    return name === "readFileSync"
-      ? ctx.table.resultOf(T_STRING, T_I32, R_UNKNOWN)
-      : ctx.table.nullableOf(T_STRING)
+    return ctx.table.resultOf(T_STRING, T_I32, R_UNKNOWN)
   }
   // WP34 N2. The file's bytes as they are on disk, for a DER key or a packet
   // capture: no UTF-8 is assumed, so a zero byte and a byte of 0x80 or above
-  // survive. Nullable for the reason `readFileSyncOrNull` is, and there is no
-  // exiting twin — a program that wants one writes the `panic` itself.
+  // survive. Nullable because there are no exceptions, so the caller has to be
+  // able to phrase its own diagnostic, and there is no exiting twin — a
+  // program that wants one writes the `panic` itself.
   if (name === "readFileBytesSync") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
       checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
@@ -1155,7 +1153,7 @@ export const checkBuiltinFunctionNamed = (
     return T_VOID
   }
   // WP14 D4. `mkdirSync` answers a boolean rather than exiting, for the reason
-  // `readFileSyncOrNull` answers null: there are no exceptions, so the driver
+  // `readFileSync` answers a `Result`: there are no exceptions, so the driver
   // has to be able to phrase its own diagnostic.
   if (name === "mkdirSync") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
@@ -1186,8 +1184,8 @@ export const checkBuiltinFunctionNamed = (
     }
     return ctx.numberType()
   }
-  // A directory's entries, or null when it cannot be read. Nullable for the
-  // reason `readFileSyncOrNull` is nullable — there are no exceptions, so the
+  // A directory's entries, or null when it cannot be read. Nullable because
+  // there are no exceptions, so the
   // caller has to be able to phrase its own diagnostic — and an empty directory
   // is an empty array, which is a different answer from that null. The runtime
   // sorts the listing and drops `.` and `..`, neither of which this phase can

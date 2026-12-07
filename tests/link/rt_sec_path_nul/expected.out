@@ -1,5 +1,5 @@
 endsWith .txt: true
-readFileSyncOrNull: null
+readFileSync: err
 readFileBytesSync: null
 isDirectorySync: false
 readdirSync: null

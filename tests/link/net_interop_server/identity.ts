@@ -17,13 +17,15 @@ const MINTED_SKEW: i64 = 3600000;
 
 /** The chain `certs/cert.pem` holds, leaf first, or `null` when it holds none or cannot be read. */
 export const loadChain = (certs: string): u8[][] | null => {
-  const pem: string | null = readFileSyncOrNull(`${certs}/cert.pem`);
+  const pemRead = readFileSync(`${certs}/cert.pem`);
+  const pem: string | null = pemRead.isErr() ? null : pemRead.value;
   return pem === null ? null : pemToDer(pem, "CERTIFICATE");
 };
 
 /** The P-256 key `certs/priv.key` holds, or `null`. */
 export const loadKey = (certs: string): Secret<u8[]> | null => {
-  const pem: string | null = readFileSyncOrNull(`${certs}/priv.key`);
+  const pemRead = readFileSync(`${certs}/priv.key`);
+  const pem: string | null = pemRead.isErr() ? null : pemRead.value;
   return pem === null ? null : x509ParseP256PrivateKey(pem);
 };
 

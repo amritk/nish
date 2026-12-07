@@ -128,7 +128,8 @@ static int32_t nish_read_into(const nish_str *path, nish_str **out) {
   }
   off_t len = lseek(fd, 0, SEEK_END);
   /* A file longer than a length can say is refused before anything is
-     allocated, as an unreadable one is: `EFBIG` here, null from the twins.
+     allocated, as an unreadable one is: `EFBIG` here, which
+     `nish_read_file_bytes` turns into null.
      The bytes read below are never more than `len`, so a file that grows
      meanwhile cannot pass the limit either. */
   if (len < 0 || len > NISH_LENGTH_MAX) {
@@ -155,23 +156,16 @@ static int32_t nish_read_into(const nish_str *path, nish_str **out) {
   return 0;
 }
 
-/* `readFileSyncOrNull(path)`: null where `readFileSync` answers its errno. */
-nish_str *nish_read_file_or_null(const nish_str *path) {
-  nish_str *s;
-  nish_read_into(path, &s);
-  return s;
-}
-
 /* `readFileBytesSync(path)` (WP34 N2): the same read, handed to the language as
-   a `u8[]`. The bytes are not copied a second time: `nish_read_file_or_null`
+   a `u8[]`. The bytes are not copied a second time: `nish_read_into`
    has already put them in the arena behind their 8-byte length, 8-aligned, so
    the header points `data` there with `len == cap`, and the NUL written after
    them is simply never indexed. Nothing on the way assumes UTF-8, so a zero
    byte and a byte of 0x80 or above come back as they are on disk. A `push`
    onto the result grows it into a fresh block, as it would any full array. */
 nish_array *nish_read_file_bytes(const nish_str *path) {
-  nish_str *s = nish_read_file_or_null(path);
-  if (!s) return 0;
+  nish_str *s;
+  if (nish_read_into(path, &s)) return 0;
   nish_array *a = nish_alloc_struct(sizeof *a);
   *a = (nish_array){ s->len, s->len, s->data };
   return a;
@@ -442,7 +436,7 @@ int32_t nish_write_bytes(const nish_array *bytes, int64_t off, int64_t len) {
 
 /* ---- Directories and subprocesses (WP14 D4): what a driver needs to create
    its own output directory and shell out for `--link`. Both answer a value
-   instead of exiting, as `nish_read_file_or_null` does — there are no
+   instead of exiting, as `nish_read_file` does — there are no
    exceptions, so the caller owns the diagnostic — and so does the `stat`
    beside them (WP14 §7a), which is what tells `-o <dir>` from `-o <file>`.
    Contracts: nish.h. */

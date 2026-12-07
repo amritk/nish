@@ -486,11 +486,11 @@ export const releaseCacheRead = (path: string): ReleaseCache | null => {
   if (!releaseFileTrusted(path)) {
     return null
   }
-  const text: string | null = readFileSyncOrNull(path)
-  if (text === null) {
+  const read = readFileSync(path)
+  if (read.isErr()) {
     return null
   }
-  return releaseCacheParse(text)
+  return releaseCacheParse(read.value)
 }
 
 /**

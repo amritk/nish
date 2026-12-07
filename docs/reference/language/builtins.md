@@ -35,7 +35,7 @@ and `io_nish_import_global` and comparing the two bodies.
 | [`nish:panic`](../nish-panic.md) | a panic for misuse, allowed by default |
 
 **[`nish:fs`](../nish-fs.md)** exports `readFileSync`,
-`readFileSyncOrNull`, `readFileBytesSync`, `writeFileSync`,
+`readFileBytesSync`, `writeFileSync`,
 `appendFileSync`, `writeFileBytesSync`, `renameSync`, `unlinkSync`,
 `writeFileSyncMode`, `createFileExclusiveSync`, `mkdirSync`,
 `mkdirSyncMode`, `isDirectorySync`, `readdirSync`, `realpathSync`,
@@ -1866,7 +1866,6 @@ Reference: [`nish:fs`](../nish-fs.md).
 | Function | Takes | Gives | Effect |
 | --- | --- | --- | --- |
 | `readFileSync` | `string` | `Result<string, i32>` | write |
-| `readFileSyncOrNull` | `string` | `string \| null` | write |
 | `readFileBytesSync` | `string` | `u8[] \| null` | write |
 | `writeFileSync` | `string, string` | `Result<void, i32>` | write |
 | `appendFileSync` | `string, string` | `Result<void, i32>` | write |
@@ -1900,17 +1899,9 @@ answers `Err(27)` where a native build reads it.
   (`` `readFileSync` expects an argument of type string, got i32 ``),
   `reject_read_result_discarded`.
 
-**`readFileSyncOrNull(path: string): string | null`** is the same read,
-with `null` where the other answers `Err` (WP14 B3): `null` for exactly the
-set of paths `readFileSync` answers an `Err` for, a **directory** included.
-It is deprecated in favour of `readFileSync`, whose `Err` carries the errno. The result is narrowed with `if (text !== null)` like any other
-nullable.
-
-- *Tests:* `io_streams`; `reject_readfile_or_null_unchecked`.
-
 **`readFileBytesSync(path: string): u8[] | null`** answers the file's
 **bytes**, as they are on disk, or `null` for exactly the paths
-`readFileSyncOrNull` answers `null` for. The
+`readFileSync` answers an `Err` for. The
 result is an ordinary arena `u8[]` with `length === capacity`, narrowed with
 `if (b !== null)`. A `wasm32` build has no `readFileBytesSync`, as it has no
 `readFileSync`. The TypeScript reading is class A (WP34 N2).
@@ -2086,8 +2077,8 @@ unit, which leaves as UTF-8, so a byte above 127 becomes two; under
 U+FFFD. `writeBytes` and `writeFileBytesSync` send a `u8[]` as it is on
 every host, and are the route for bytes that are not text.
 
-Paths are relative to the working directory. `readFileSync`,
-`readFileSyncOrNull` and `readFileBytesSync` treat a file longer than
+Paths are relative to the working directory. `readFileSync`
+and `readFileBytesSync` treat a file longer than
 2^31 − 1 bytes as one they cannot read, in both number modes, which matches
 Node. Every path, name and argument a builtin hands the OS that holds a NUL
 byte is refused as a missing path is — `null`, `false`, `-1`, `cannot …`
@@ -2205,7 +2196,7 @@ other nullable (WP19 §5a item 4).
 - *Tests:* `io_realpath`; `reject_realpath_arity`, `reject_realpath_type`.
 
 All five answer a value where they could have exited, for the reason
-`readFileSyncOrNull` answers `null` (WP14 B3): the language has no exceptions,
+`readFileSync` answers an `Err` (WP14 B3): the language has no exceptions,
 so a driver has to be able to turn the failure into its own diagnostic. They
 exist so that a compiler written in Nish can create its own `-o dir/`,
 tell `-o out` meaning a directory from `-o out` meaning a file, and shell out
@@ -5488,7 +5479,7 @@ policy](#the-capability-policy); without one, the set is a report.
 | `env` | `getenv`, `geteuid` (`caps_env`) |
 | `exit` | `process.exit`, and `exit` from `nish:process` (`caps_exit`) |
 | `ffi` | any call to a `declare function` (`caps_ffi`) |
-| `fs.read` | `readFileSync`, `readFileSyncOrNull`, `readFileBytesSync`, `readdirSync`, `realpathSync`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`) |
+| `fs.read` | `readFileSync`, `readFileBytesSync`, `readdirSync`, `realpathSync`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`) |
 | `fs.write` | `writeFileSync`, `appendFileSync`, `mkdirSync` (`caps_fs_write`), `writeFileBytesSync`, `renameSync`, `unlinkSync` (`caps_fs_replace`), `writeFileSyncMode`, `createFileExclusiveSync`, `mkdirSyncMode` (`caps_fs_mode`) |
 | `net` | every `nish:net` export (`caps_net`) |
 | `process.spawn` | `spawnSync`, `spawnSyncTo` (`caps_process_spawn`), `spawnPiped` (`caps_process_spawn_piped`), `spawnPipedWithin` (`caps_process_spawn_piped_within`), `spawn`, `kill`, `waitPid` (`caps_process_wait`), `setNice`, `setIdlePriority`, `setCpuAffinity` (`caps_process_nice`) |

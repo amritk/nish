@@ -878,10 +878,10 @@ export const arenaMain = (
   }
   // HttpArena mounts /certs only for the profiles that use TLS, so a missing
   // pair turns the TLS port off rather than ending the worker.
-  const certPem: string | null = readFileSyncOrNull(certPath)
-  const keyPem: string | null = readFileSyncOrNull(keyPath)
-  const chain: u8[][] | null = certPem === null ? null : arenaChain(certPem)
-  const key: Secret<u8[]> | null = keyPem === null ? null : x509ParseRsaPrivateKey(keyPem)
+  const certPem = readFileSync(certPath)
+  const keyPem = readFileSync(keyPath)
+  const chain: u8[][] | null = certPem.isErr() ? null : arenaChain(certPem.value)
+  const key: Secret<u8[]> | null = keyPem.isErr() ? null : x509ParseRsaPrivateKey(keyPem.value)
   let tlsFd: i32 = -1
   let h2Fd: i32 = -1
   let h3Fd: i32 = -1

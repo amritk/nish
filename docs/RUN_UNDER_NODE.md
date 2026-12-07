@@ -67,7 +67,7 @@ clocks. The command lines above stay as they are.
   write. Node's own console *inspects*, so it prints `-0` where `String(-0)` is
   `0` and appends `n` to a BigInt; both would be wrong.
 - `write`, `writeError`, `panic`
-- `readFileSync`, `readFileSyncOrNull`, `writeFileSync`, `appendFileSync`,
+- `readFileSync`, `writeFileSync`, `appendFileSync`,
   `mkdirSync`, `isDirectorySync`, `readdirSync`, `spawnSync`, `spawnSyncTo`,
   `monotonicNanos`, `lstatOwnerModeSync`, `geteuid`, `isExecutableSync` —
   globals in Nish, not imports from `node:fs`

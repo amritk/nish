@@ -316,7 +316,6 @@ export const builtinCapability = (name: string): i32 => {
   }
   if (
     name === "readFileSync" ||
-    name === "readFileSyncOrNull" ||
     name === "readFileBytesSync" ||
     name === "readdirSync" ||
     name === "realpathSync" ||

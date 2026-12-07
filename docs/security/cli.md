@@ -14,7 +14,7 @@ at `083339e`.
 | `src/build-cache.ts`, `src/compile.ts`, `scripts/build.sh` (CLI-12, the module cache) | `moduleCacheRoot`, `moduleCacheKey`; `StagedModules`, `stageModules`, `keepModules`, and `linkProgram`'s call into them; `build.sh`'s `--module-objects` |
 | `src/compile.ts` (CLI-13, profile-guided links) | `pgoProblem`, `startsWithMagic`, `main`'s `--pgo-generate` and `--pgo-use` parse, refusals and `llvm-profdata` probe, and `linkProgram`'s cache bypass for them |
 | `std/cli.ts` | `paletteOf`, `styleFor`, `agentDriven`: added after the audit, with the grouped `--help` (in `src/cli-style.ts` until they moved to the standard library, which the compiler imports by a relative path), and read for process and environment access only (below) |
-| `src/compilation.ts` | `Compilation.resolveSpecifier` (where `nish/<module>` is read from); the rest of the file was read for file and process access and has none beyond `readFileSyncOrNull` on module paths |
+| `src/compilation.ts` | `Compilation.resolveSpecifier` (where `nish/<module>` is read from); the rest of the file was read for file and process access and has none beyond `readFileSync` on module paths |
 
 Read but not owned, so any finding in them is recorded as open rather than
 fixed: `scripts/build.sh` (how the link's arguments reach `clang`),

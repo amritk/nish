@@ -4,7 +4,7 @@
 // analysis once read the identifier's own text, which under a rename is the
 // local name, and gave both functions a scope whose `nish_arena_release`
 // rewound past the bytes the caller was about to read.
-import { readFileBytesSync as bytesOf, readFileSyncOrNull as textOf } from "nish:fs";
+import { readFileBytesSync as bytesOf, readFileSync as textOf } from "nish:fs";
 
 export const load = (path: string): u8[] | null => {
   const label = `read ${path}`;
@@ -12,7 +12,7 @@ export const load = (path: string): u8[] | null => {
   return bytesOf(path);
 };
 
-export const text = (path: string): string | null => {
+export const text = (path: string): Result<string, i32> => {
   const label = `read ${path}`;
   console.log(label);
   return textOf(path);

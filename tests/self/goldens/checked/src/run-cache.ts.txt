@@ -248,12 +248,12 @@ function sha256Hex(text: string): string -> @sha256Hex [exported]
   callee +81:15 hexDigitLower -> @hexDigitLower
   callee +85:10 StringBuilder.toText -> @StringBuilder.toText
 function fileFingerprint(path: string): string -> @fileFingerprint
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_read_file_or_null
-  calls: nish_read_file_or_null sha256Hex
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish_read_file
+  calls: nish_read_file sha256Hex
   stackSites=0 stackLocals=0
-  local +0:9 text: string | null (const)
-  callee +1:32 sha256Hex -> @sha256Hex
+  local +0:9 read: Result<string, i32> (const)
+  callee +1:31 sha256Hex -> @sha256Hex
 function runtimeHeaderLine(root: string): string -> @runtimeHeaderLine
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via fileFingerprint
