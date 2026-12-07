@@ -967,7 +967,7 @@ const computeType = (ctx: CheckContext, expr: Node, scope: Scope, want: i32): i3
     case NodeKind.Unary:
       return checkUnary(ctx, expr, scope, want)
     case NodeKind.Binary:
-      return checkBinary(ctx, expr, scope)
+      return checkBinary(ctx, expr, scope, want)
     case NodeKind.Conditional:
       return checkConditional(ctx, expr, scope, want)
     case NodeKind.Call:
@@ -1497,7 +1497,7 @@ export const checkBitwiseAssignOperands = (ctx: CheckContext, expr: Node, target
   return target
 }
 
-const checkBinary = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
+const checkBinary = (ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32 => {
   const op = expr.text
   if (op === "==" || op === "!=") {
     return ctx.errorType(expr, "Loose equality is forbidden; use === / !==")
@@ -1548,7 +1548,7 @@ const checkBinary = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
       }
     }
   }
-  return checkOperator(ctx, expr, op, expr.children[0], expr.children[1], scope)
+  return checkOperator(ctx, expr, op, expr.children[0], expr.children[1], scope, want)
 }
 
 /**
@@ -1737,12 +1737,38 @@ const peekable = (node: Node): boolean => {
   if (node.kind === NodeKind.Unary) {
     return node.text === "-" && peekable(node.children[0])
   }
-  // A call is peekable only when the callee is a plain name, which is how
-  // stage0 reaches a signature or a conversion builtin (`peekType`).
+  // A call is peekable when its callee is a plain name (a signature or a
+  // conversion builtin) or a member (a method, `this.rng.f64()`): either way
+  // the callee's declared return type is the call's.
   if (node.kind === NodeKind.Call) {
-    return node.children[0].kind === NodeKind.Ident
+    const callee = node.children[0].kind
+    return callee === NodeKind.Ident || callee === NodeKind.Member
   }
   return node.kind === NodeKind.Ident || node.kind === NodeKind.Member || node.kind === NodeKind.Index
+}
+
+const isArithmetic = (op: string): boolean =>
+  op === "+" || op === "-" || op === "*" || op === "/" || op === "%"
+
+/**
+ * The float `want` an operand of an arithmetic operator is checked against:
+ * a literal or an arithmetic sub-expression takes the binding's float type,
+ * and anything else is checked on its own, as it was before.
+ */
+const threadedWant = (node: Node, floatWant: i32): i32 => {
+  if (floatWant < 0) {
+    return -1
+  }
+  const inner = unwrapNegation(node)
+  return literalOperand(node) || (inner.kind === NodeKind.Binary && isArithmetic(inner.text)) ? floatWant : -1
+}
+
+/** `node` with its parentheses and unary minuses taken off. */
+const unwrapNegation = (node: Node): Node => {
+  if (node.kind === NodeKind.Paren || (node.kind === NodeKind.Unary && node.text === "-")) {
+    return unwrapNegation(node.children[0])
+  }
+  return node
 }
 
 /** `a op b` for every operator that reads both sides and writes neither. */
@@ -1752,28 +1778,35 @@ const checkOperator = (
   op: string,
   leftNode: Node,
   rightNode: Node,
-  scope: Scope
+  scope: Scope,
+  want: i32
 ): i32 => {
   // A bare literal takes its width from the other side, which is what makes
-  // `kind === 3` work when `kind` is an `i64` — and from the other side
-  // *only*. The context around the operator does not reach an operand:
-  // `docs/LANGUAGE.md` says so in as many words ("only the literal's
-  // immediate context counts"), and stage0 enforces it by reading the sibling
-  // rather than the annotation (`contextType`'s binary branch in
-  // stage0's `src/checker/math.ts`). Threading `want` in made stage1 compile
-  // `const b: u8 = 1 + 2`, which is a sum of two `i32` literals no annotation
-  // reaches (`reject_bin_operand_context`). The sibling still propagates:
+  // `kind === 3` work when `kind` is an `i64`. An integer context around the
+  // operator does not reach an operand: threading an integer `want` in made
+  // stage1 compile `const b: u8 = 1 + 2`, a sum of two `i32` literals no
+  // annotation reaches (`reject_bin_operand_context`). A float one does, for
+  // an arithmetic operator only, and only into a literal or an arithmetic
+  // sub-expression: `const f: f64 = 0.1 + 0.2` is float arithmetic
+  // (`docs/LANGUAGE.md`, "Numeric literals"). The sibling still propagates:
   // whichever side is checked first is what the other is checked against.
+  const floatWant = isFloat(want) && isArithmetic(op) ? want : -1
   let left = T_ERROR
   let right = T_ERROR
   if (literalOperand(leftNode) && !literalOperand(rightNode)) {
-    right = checkExpression(ctx, rightNode, scope, -1)
-    // The right operand has not been checked yet as far as stage0's walk is
-    // concerned — it *peeks* at the node rather than checking it — so a shape
-    // that walk does not answer for gives this literal nothing.
-    left = checkExpression(ctx, leftNode, scope, peekable(rightNode) ? literalHint(right, right) : -1)
+    right = checkExpression(ctx, rightNode, scope, threadedWant(rightNode, floatWant))
+    // A float sibling gives the literal its type whatever its shape
+    // (`6.28 * this.rng.f64()`, `500 + 9000 * u`). Otherwise the sibling must
+    // be a shape whose type is known before it is checked (`peekable`); any
+    // other gives this literal nothing but a float binding's type.
+    left = checkExpression(
+      ctx,
+      leftNode,
+      scope,
+      isFloat(right) || peekable(rightNode) ? literalHint(right, right) : floatWant
+    )
   } else {
-    left = checkExpression(ctx, leftNode, scope, -1)
+    left = checkExpression(ctx, leftNode, scope, threadedWant(leftNode, floatWant))
     // The left type is what the right side is checked against, literal or not:
     // it is the sibling for a literal and the contextual type `x === null`
     // needs for the `null`.
