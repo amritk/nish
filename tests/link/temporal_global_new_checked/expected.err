@@ -1,0 +1,1 @@
+main.ts:4:17: error: `new Temporal.PlainDate` is outside the subset of Temporal this version binds: its fields are checked, so write `Temporal.PlainDate.of(...)`, which returns a `Result` whose error is the `RangeError` text, or `Temporal.PlainDate.from("2024-02-29")`
