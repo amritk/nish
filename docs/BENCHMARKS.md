@@ -4574,7 +4574,7 @@ Not measured by `bench/run.mjs`, which carries this section over unchanged. `ben
 - `q_max` is the listener's deepest accept queue, sampled every 10 ms.
 - Every figure is the median of the rounds, with the lowest and highest `tc_us` beside it.
 
-On the ring designs, every burst took 3 completions and 1 accept SQE per connection. No run overflowed the accept queue except the epoll one at 50,000 noted below. The box is an Intel Xeon, 4 vCPUs, 15.7 GiB, kernel 6.18.44, with the server on CPU 0 and the load on CPUs 1 to 3, and `RLIMIT_NOFILE` 20,000. The bench code is that of this section's commit, the squash commit of the pull request that added it. The server was built by `build/nish` at `1fd84620`, which this pull request leaves unchanged in `src/`, `std/` and `runtime/`.
+On the ring designs, every burst took 3 completions and 1 accept SQE per connection. No run overflowed the accept queue except the epoll one at 50,000 noted below. The box is an Intel Xeon, 4 vCPUs, 15.7 GiB, kernel 6.18.44, with the server on CPU 0 and the load on CPUs 1 to 3, and `RLIMIT_NOFILE` 20,000. The bench code is that of this section's commit, the squash commit of the pull request that added it. The server was built by `build/nish` at `5869a18c` on `main`, which this pull request leaves unchanged in `src/`, `std/` and `runtime/`.
 
 **15,000 connections at 5,000/s, then 5,000 requests/s, 3 rounds (one ring):**
 
