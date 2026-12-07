@@ -1957,7 +1957,10 @@ server.
 
 The perf columns need a `perf` that runs on this kernel (`PERF` names one);
 without one they read `n/a`. `--nofile` lowers the server's descriptor limit,
-the cap on a ring's fixed-file table, so a set runs on several rings.
+the cap on a ring's fixed-file table, so a set runs on several rings. `epoll`
+holds a descriptor for each connection, so above that limit it cannot hold
+them all and its accept queue overflows. Compare it only at a `--conns` under
+the limit.
 
 ```bash
 npm run build

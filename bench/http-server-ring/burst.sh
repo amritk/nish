@@ -20,7 +20,10 @@
 #
 # A ring set opens a ring for each RLIMIT_NOFILE's worth of slots (the
 # fixed-file table's cap), so --conns above the server's descriptor limit, or
-# a --nofile below it, runs the set on several rings.
+# a --nofile below it, runs the set on several rings. epoll holds a
+# descriptor a connection, so above that limit it cannot hold them all: the
+# accept queue overflows and the burst no longer runs at --cps. Compare it
+# at --conns under the limit.
 #
 # Per design, the summary gives the medians over rounds of the burst's and
 # the steady window's server CPU per event (an accepted connection's first
@@ -107,7 +110,10 @@ gcc -O2 -Wall -Wextra -o "$out/loadgen" "$root/bench/http-server-ring/loadgen.c"
 nish_compiler "$compiler_path"
 nish_allow_panics "${compiler[@]}"
 # shellcheck disable=SC2154 # nish_allow_panics sets allow_panics
-"${compiler[@]}" ${allow_panics[@]+"${allow_panics[@]}"} "$root/bench/http-server-ring/server.ts" --link "$out/server" >/dev/null
+if ! "${compiler[@]}" ${allow_panics[@]+"${allow_panics[@]}"} "$root/bench/http-server-ring/server.ts" --link "$out/server" >"$out/build.log" 2>&1; then
+  cat "$out/build.log" >&2
+  exit 1
+fi
 
 port=$((20000 + RANDOM % 20000))
 pid=""
