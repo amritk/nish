@@ -1433,6 +1433,20 @@ const protobufModule = () =>
     why: "the program tests nish/net/protobuf, which is new in this release, so the seed's standard library has no such module and refuses it",
   }))
 
+/** The changelog words of udp-batch S1, the batched UDP builtins. */
+const UDP_BATCH = "udpSendBatch and udpRecvBatch in nish:net"
+const udpBatch = () =>
+  [
+    "tests/cases/net_udp_batch.ts",
+    "tests/cases/net_udp_batch_gso.ts",
+    "docs/cookbook/builtin-net-udp-batch.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: UDP_BATCH,
+    why: "the program calls `udpSendBatch` or `udpRecvBatch`, which are new in this release, so the seed refuses them as an unknown function or a missing `nish:net` export",
+  }))
+
 /** The changelog words of WP89 S2, typed arrays a declared C function borrows. */
 const TYPED_BUFFERS = "numeric typed arrays as buffers a declared C function borrows"
 const typedBuffers = () =>
@@ -17386,6 +17400,7 @@ const DECLARED = [
   ...protobufModule(),
   ...protoClasses(),
   ...typedBuffers(),
+  ...udpBatch(),
   ...failureCore(),
   ...failureCoreExitFacts(),
   ...failureQueries(),
