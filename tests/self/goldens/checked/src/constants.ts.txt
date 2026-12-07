@@ -725,7 +725,7 @@ function CaseValue.text(this: CaseValue): string -> @CaseValue.text [exported me
   stackSites=0 stackLocals=0
 function enumMemberValue(expr: Node): CaseValue -> @enumMemberValue [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
-  calls: CaseValue.constructor enumMemberValue isFractional nish_alloc_struct nish_panic_index nish_panic_overflow nish_str_eq parseIntegerLiteral
+  calls: CaseValue.constructor enumMemberValue isFractional nish_alloc_struct nish_panic_index nish_str_eq parseIntegerLiteral wrapSub
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 isFractional -> @isFractional
@@ -735,11 +735,12 @@ function enumMemberValue(expr: Node): CaseValue -> @enumMemberValue [exported]
   local +5:11 operand: CaseValue (const)
   callee +5:21 enumMemberValue -> @enumMemberValue
   callee +6:12 new CaseValue -> @CaseValue.constructor
+  callee +6:41 wrapSub -> @wrapSub
   callee +8:10 new CaseValue -> @CaseValue.constructor
 function caseValue(ctx: CheckContext, expr: Node): CaseValue -> @caseValue [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: via caseValue
-  calls: CaseValue.constructor CheckedProgram.isEnumMember caseValue foldConstant isFractional isIntegerConstant nish_alloc_struct nish_panic_index nish_panic_overflow nish_str_eq parseIntegerLiteral
+  calls: CaseValue.constructor CheckedProgram.isEnumMember caseValue foldConstant isFractional isIntegerConstant nish_alloc_struct nish_panic_index nish_str_eq parseIntegerLiteral wrapSub
   pointer ctx: size=464 writesThrough=true captured=false passedTo=caseValue#0 caseValue#0 foldConstant#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=CheckedProgram.isEnumMember#2
   stackSites=0 stackLocals=0
@@ -751,13 +752,14 @@ function caseValue(ctx: CheckContext, expr: Node): CaseValue -> @caseValue [expo
   callee +11:9 new CaseValue -> @CaseValue.constructor
   callee +12:9 new CaseValue -> @CaseValue.constructor
   callee +12:29 parseIntegerLiteral -> @parseIntegerLiteral
-  local +15:11 operand: CaseValue (const)
-  callee +15:21 caseValue -> @caseValue
-  callee +16:12 new CaseValue -> @CaseValue.constructor
-  local +19:11 constant: ConstInfo | null (const)
-  callee +20:31 isIntegerConstant -> @isIntegerConstant
-  callee +21:14 new CaseValue -> @CaseValue.constructor
-  callee +23:5 foldConstant -> @foldConstant
-  local +24:11 value: CaseValue (const)
-  callee +24:19 new CaseValue -> @CaseValue.constructor
-  callee +28:10 new CaseValue -> @CaseValue.constructor
+  local +16:11 operand: CaseValue (const)
+  callee +16:21 caseValue -> @caseValue
+  callee +17:12 new CaseValue -> @CaseValue.constructor
+  callee +17:41 wrapSub -> @wrapSub
+  local +20:11 constant: ConstInfo | null (const)
+  callee +21:31 isIntegerConstant -> @isIntegerConstant
+  callee +22:14 new CaseValue -> @CaseValue.constructor
+  callee +24:5 foldConstant -> @foldConstant
+  local +25:11 value: CaseValue (const)
+  callee +25:19 new CaseValue -> @CaseValue.constructor
+  callee +29:10 new CaseValue -> @CaseValue.constructor

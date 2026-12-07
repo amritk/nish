@@ -67,8 +67,8 @@ const SHA3_DOMAIN_SHAKE: i32 = 0x1f
 /**
  * RC[i_r] of FIPS 202 §3.2.5, the constant ι XORs into lane (0, 0) in round
  * `round`, as Algorithm 5's LFSR gives it. A constant outside 0 .. 23 is 0,
- * which no caller asks for. Bit 63 is written as a shift because a literal
- * past 2^53 cannot be written exactly.
+ * which no caller asks for. Bit 63 is written as a shift, which names the bit
+ * where a 19-digit literal would hide it.
  */
 const sha3RoundConstant = (round: i32): u64 => {
   switch (round) {

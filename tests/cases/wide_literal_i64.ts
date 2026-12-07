@@ -1,6 +1,7 @@
 // An `i64` literal in a function body is read from its digits, never through
 // a double, so one past 2^53 is the integer written: `i64`'s extremes as
-// locals and as call arguments, and the first odd integer a double cannot hold.
+// locals and as call arguments, decimal and other radixes, and the first odd
+// integer a double cannot hold.
 const show = (lo: i64, hi: i64): void => {
   console.log(`${lo} ${hi}`);
 };
@@ -28,6 +29,7 @@ export const main = (): number => {
   console.log(odd === 9007199254740992);
   show(-9223372036854775808, 0x7FFF_FFFF_FFFF_FFFF);
   show(-0x7FFFFFFFFFFFFFFF, 0o777777777777777777777);
+  show(-9223372036854775807, 9223372036854775807);
   console.log(least() === lo);
   console.log(above(7));
   return 0;

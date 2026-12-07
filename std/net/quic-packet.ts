@@ -138,8 +138,8 @@ export const QUIC_VERSION_1: i64 = 1
 export const QUIC_MAX_CID_LENGTH: i32 = 20
 /**
  * The largest value a variable-length integer holds, 2^62 - 1 (RFC 9000 §16),
- * and so the largest packet number. Spelled as 2^30 × 2^32 - 1 because an
- * `i64` literal past 2^53 is refused (`docs/LANGUAGE.md`, numeric literals).
+ * and so the largest packet number. Spelled as 2^30 × 2^32 - 1, which shows
+ * its derivation more plainly than the 19 digits it equals.
  */
 export const QUIC_MAX_VARINT: i64 = 1073741824 * 4294967296 - 1
 /** Every version 1 AEAD's tag, and so what each protected payload adds, in bytes (RFC 9001 §5.3). */

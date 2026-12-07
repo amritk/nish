@@ -1277,7 +1277,7 @@ export const enumMemberValue = (expr: Node): CaseValue => {
   }
   if (expr.kind === NodeKind.Unary && expr.text === "-") {
     const operand = enumMemberValue(expr.children[0])
-    return new CaseValue(operand.known, -operand.value)
+    return new CaseValue(operand.known, wrapSub(toI64(0), operand.value))
   }
   return new CaseValue(false, toI64(0))
 }
@@ -1305,8 +1305,9 @@ export const caseValue = (ctx: CheckContext, expr: Node): CaseValue => {
       : new CaseValue(true, parseIntegerLiteral(expr.text))
   }
   if (expr.kind === NodeKind.Unary && expr.text === "-") {
+    // `2^63` reads as `i64` min already, and its negation is itself.
     const operand = caseValue(ctx, expr.children[0])
-    return new CaseValue(operand.known, -operand.value)
+    return new CaseValue(operand.known, wrapSub(toI64(0), operand.value))
   }
   if (expr.kind === NodeKind.Ident) {
     const constant = ctx.program.nodeConstants[expr.id]

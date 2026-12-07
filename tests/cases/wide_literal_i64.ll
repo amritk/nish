@@ -71,6 +71,7 @@ entry:
   call void @nish_print(i8* %8)
   call void @show(i64 -9223372036854775808, i64 9223372036854775807)
   call void @show(i64 -9223372036854775807, i64 9223372036854775807)
+  call void @show(i64 -9223372036854775807, i64 9223372036854775807)
   %9 = call i64 @least()
   %10 = load i64, i64* %lo.addr, align 8
   %11 = icmp eq i64 %9, %10

@@ -4222,8 +4222,8 @@ the value to convert.
 `x` as a `u64`. Widening sign-extends a signed source, so `toU64(-1: i32)`
 is 2^64 - 1, as `-1i32 as u64` is in Rust; a float saturates into
 `0 .. 2^64 - 1`, so a negative value is 0. From an `i64` the bits do not
-move. The largest `u64` values cannot be written as literals (past 2^53), so
-they are built this way: `toU64(0) - toU64(1)` is 2^64 - 1. Capability: none.
+move. The largest `u64` values can be written as literals (read exactly from
+their digits) or built this way: `toU64(0) - toU64(1)` is 2^64 - 1. Capability: none.
 
 ```ts
 const toU64: (x: number | boolean) => u64

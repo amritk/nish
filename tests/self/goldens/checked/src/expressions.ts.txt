@@ -707,12 +707,13 @@ function checkNumericLiteral(ctx: CheckContext, expr: Node, want: i32, negated: 
   callee +36:16 hasExponent -> @hasExponent
   callee +38:12 wideLiteralFits -> @wideLiteralFits
   callee +40:9 CheckContext.errorType -> @CheckContext.errorType
-  callee +45:7 numericLiteralValue -> @numericLiteralValue
-  callee +46:12 CheckContext.errorType -> @CheckContext.errorType
-  callee +53:7 isUnsigned -> @isUnsigned
-  callee +53:27 numericLiteralValue -> @numericLiteralValue
-  callee +53:75 intBits -> @intBits
-  callee +54:12 CheckContext.errorType -> @CheckContext.errorType
+  callee +47:7 hasExponent -> @hasExponent
+  callee +47:28 numericLiteralValue -> @numericLiteralValue
+  callee +48:12 CheckContext.errorType -> @CheckContext.errorType
+  callee +55:7 isUnsigned -> @isUnsigned
+  callee +55:27 numericLiteralValue -> @numericLiteralValue
+  callee +55:75 intBits -> @intBits
+  callee +56:12 CheckContext.errorType -> @CheckContext.errorType
 function checkRangedLiteral(ctx: CheckContext, expr: Node, want: i32, negated: boolean, at: Node): i32 -> @checkRangedLiteral
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.errorType

@@ -22,5 +22,6 @@ function main(): i32 -> @nish_main [exported entry]
   local +2:9 odd: i64 (const)
   callee +7:3 show -> @show
   callee +8:3 show -> @show
-  callee +9:15 least -> @least
-  callee +10:15 above -> @above
+  callee +9:3 show -> @show
+  callee +10:15 least -> @least
+  callee +11:15 above -> @above

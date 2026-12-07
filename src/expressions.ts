@@ -1067,8 +1067,10 @@ export const checkNumericLiteral = (
   }
   // An exponent is read as a double, and past 2^53 that double is already
   // the one it rounded to, whatever the digits say, so the range check
-  // below would be answering a question about a different number.
-  if (numericLiteralValue(text) > TWO_53) {
+  // below would be answering a question about a different number. Digits
+  // past 2^53 with no exponent are past every narrower width, which the
+  // check after this one says in its own words.
+  if (hasExponent(text) && numericLiteralValue(text) > TWO_53) {
     return ctx.errorType(
       expr,
       `Literal \`${text}\` exceeds 2^53 and cannot be written exactly (the parser already rounded it); compute the ${spelled} value instead`

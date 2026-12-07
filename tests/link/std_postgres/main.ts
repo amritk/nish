@@ -1156,7 +1156,7 @@ const be = (v: i64, n: i32): u8[] => {
   return slice(out, 8 - n, 8);
 };
 
-/** The most negative i64, which a literal cannot spell. */
+/** The most negative i64, computed from its digits in two halves. */
 const MIN_I64 = (): i64 => (toI64(-922337203) * toI64(1000000000) - toI64(685477580)) * toI64(10) - toI64(8);
 
 const binaryBinds = (t: Suite): void => {

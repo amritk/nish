@@ -144,7 +144,7 @@ export const main = (): i32 => {
   const big: i64 = -9000000000000000;
   t.eqI64("  n", row.int(1), big);
   t.ok("seekRowid 8, the smallest i64", cur.seekRowid(toI64(8)).expect("seek") && row.read(cur).isOk());
-  // -2^63, computed: the literal is past 2^53.
+  // -2^63, computed by a shift.
   const least: i64 = toI64(-1) << toI64(63);
   t.eqI64("  n", row.int(1), least);
   t.ok("seekRowid 25, a 25-byte text", cur.seekRowid(toI64(25)).expect("seek") && row.read(cur).isOk());

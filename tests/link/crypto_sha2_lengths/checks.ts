@@ -44,7 +44,7 @@ const lengthsTail = (n: i32): u8[] => {
   return out;
 };
 
-/** 2^k minus `less`, as an `i64`; a literal past 2^53 cannot be written exactly. */
+/** 2^k minus `less`, as an `i64`, for any `k` below 63. */
 const pow2Less = (k: i64, less: i64): i64 => (toI64(1) << k) - less;
 
 /** SHA-256 of `tail` after a counter set to `absorbed` bytes. */
