@@ -183,6 +183,7 @@ export const isBuiltinFunction = (name: string): boolean => {
     name === "f64ToBits" ||
     name === "f32ToBits" ||
     name === "bitsToF64" ||
+    name === "bitsToF32" ||
     name === "ctSelect" ||
     name === "ctEq" ||
     name === "mulHigh" ||
@@ -1056,6 +1057,13 @@ export const checkBuiltinFunctionNamed = (
     }
     bindRouted(ctx, call, name)
     return T_I32
+  }
+  // Not routed: the pattern reaches the bitcast as given, NaN payloads included.
+  if (name === "bitsToF32") {
+    if (checkBuiltinArity(ctx, call, name, args, 1)) {
+      checkArgumentType(ctx, args.children[0], scope, name, T_I32)
+    }
+    return T_F32
   }
   if (name === "ctSelect" || name === "ctEq") {
     return checkConstantTime(ctx, call, scope, name, args)

@@ -123,7 +123,11 @@ clocks. The command lines above stay as they are.
   native `realpath` answers NULL (a missing path, a loop, a component that is
   not a directory); Node's answer is already absolute and normalised, which is
   what POSIX guarantees, so nothing has to normalise it
-- `toI32`, `toI64`, `toF32`, `toF64`, `toU8`…`toU64`, `f64ToBits`, `bitsToF64`
+- `toI32`, `toI64`, `toF32`, `toF64`, `toU8`…`toU64`, `f64ToBits`, `bitsToF64`,
+  `f32ToBits`
+- `bitsToF32` — through a `DataView`, exact for every pattern but a NaN: a JS
+  number cannot carry an f32 NaN payload, so a NaN pattern gives some NaN where
+  the native `bitcast` keeps the payload
 - `ctSelect`, `ctEq` — the same bitwise answers, put back in range with
   `>>> 0` over a `u32` (a `number`) and `BigInt.asUintN(64, …)` over a `u64` (a
   BigInt). A `number` mixed with a BigInt throws a `TypeError`, as BigInt

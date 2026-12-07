@@ -102,14 +102,22 @@
 # here once per run. Needs gcc, node, Linux 6.1 or later and memory for both
 # ends of C connections.
 #
-# BENCH_URING_STATS=1 runs every server with NISH_URING_STATS=1 and, halfway
-# through each measured window, sends SIGUSR1 to each server process whose
-# handler for it is installed (SigCgt in /proc/PID/status), so a ring
-# listener prints its `uring-stats signal` line under load; each round's
-# server stderr is kept as $out/<design>-<C>-<round>.err. A build whose
-# runtime predates the dump installs no handler and is sent nothing. Every
-# server process's /proc/PID/smaps at that moment, the base build's included,
-# is kept as $out/<design>-<C>-<round>.<pid>.smaps, its PSS by mapping.
+# BENCH_URING_STATS=1 runs every server with NISH_URING_STATS=1 and runs
+# poke.sh beside each round's loadgen: once every connection is up it waits
+# the warmup and a quarter of the window, then sends SIGUSR1 twice, a quarter
+# of the window apart, to each server process whose handler for it is
+# installed (SigCgt in /proc/PID/status), so a ring listener prints its
+# `uring-stats signal` line under load; each round's server stderr is kept as
+# $out/<design>-<C>-<round>.err. A build whose runtime predates the dump
+# installs no handler and is sent nothing. Every server process's
+# /proc/PID/smaps at the second signal, the base build's included, is kept
+# as $out/<design>-<C>-<round>.<pid>.smaps, its PSS by mapping. Each round's
+# line gains sends_rsp, SENDs per response: the rise in the lines' `sends`
+# between the two signals over the window's rate times the time between them
+# (sends.awk), and sig_a and sig_b, the signals' times after win_lo on
+# loadgen's clock. sends_rsp is n/a for a build that prints no lines and for
+# a round whose signals did not both fall inside [win_lo, win_hi]. Without
+# BENCH_URING_STATS the summary's sends/rsp column is n/a on every row.
 set -euo pipefail
 
 if [ -n "${BENCH_URING_STATS:-}" ]; then export NISH_URING_STATS=1; fi
@@ -410,26 +418,23 @@ run() {
     exit 2
     ;;
   esac
-  local line segs poke=""
+  local line segs sends="" poke=""
   ${load_pin[@]+"${load_pin[@]}"} "$out/segs" >"$out/segs.txt" &
   sampler=$!
   if [ -n "${BENCH_URING_STATS:-}" ]; then
-    (
-      sleep "$(awk -v w="$warmup" -v d="$seconds" 'BEGIN { print w + d / 2 }')"
-      for p in $(pgrep -P "$server") "$server"; do
-        cp "/proc/$p/smaps" "$out/$design-$c-$r.$p.smaps" 2>/dev/null || true
-        mask=$(awk '/^SigCgt:/ { print $2 }' "/proc/$p/status" 2>/dev/null || true)
-        # SIGUSR1 is signal 10, bit 9 of the mask.
-        if [ -n "$mask" ] && (( (16#$mask >> 9) & 1 )); then kill -USR1 "$p"; fi
-      done
-    ) &
+    bash "$root/bench/handler-ring/poke.sh" signal "$server" "$c" "$warmup" "$seconds" \
+      "$out/server.err" "$out/segs" "$out/$design-$c-$r" "$out/sends.mark" &
     poke=$!
   fi
   line=$(${load_pin[@]+"${load_pin[@]}"} "$out/loadgen" -c "$c" -r "$rate" -t "$think" -p "$port" -w "$warmup" -d "$seconds" -n "$pids" -l "$design")
   stop_sampler
   if [ -n "$poke" ]; then
+    # A poke still running when loadgen is done missed the window: its
+    # mark file never comes and the round's sends_rsp is n/a.
+    kill "$poke" 2>/dev/null || true
     wait "$poke" 2>/dev/null || true
     cp "$out/server.err" "$out/$design-$c-$r.err"
+    sends=" $(bash "$root/bench/handler-ring/poke.sh" sends "$out/sends.mark" "$out/$design-$c-$r.err" "$line")"
   fi
   # The counters at win_lo and win_hi, each interpolated between the samples
   # around it, over the window's responses; n/a if a sample is missing.
@@ -451,7 +456,7 @@ run() {
       printf "outsegs_rsp=%.3f insegs_rsp=%.3f\n", (oh - ol) / resp, (ih - il) / resp
     }
   ' "$out/segs.txt")
-  line="$line $segs"
+  line="$line $segs$sends"
   echo "round=$r procs=$n $line" | tee -a "$results"
   if ! [[ $line == *" send_failed=0 closed=0 "* ]]; then
     echo "warning: $design at C=$c round $r lost connections during the load; it offered less than C / think" >&2
@@ -537,7 +542,7 @@ awk '
   }
 ' "$results"
 
-echo "== summary: server CPU µs per request (user + sys), median of $rounds (min-max); user, sys, out/rsp and in/rsp (outsegs_rsp, insegs_rsp) are medians too"
+echo "== summary: server CPU µs per request (user + sys), median of $rounds (min-max); user, sys, out/rsp, in/rsp (outsegs_rsp, insegs_rsp) and sends/rsp (sends_rsp, BENCH_URING_STATS=1) are medians too"
 awk -v limit="$limit" '
   function med(a, n,   i, j, t) {
     for (i = 2; i <= n; i++) for (j = i; j > 1 && a[j - 1] > a[j]; j--) { t = a[j]; a[j] = a[j - 1]; a[j - 1] = t }
@@ -550,6 +555,8 @@ awk -v limit="$limit" '
     usr[k, n[k]] = v["srv_user_us"]; sys[k, n[k]] = v["srv_sys_us"]
     oseg[k, n[k]] = v["outsegs_rsp"]; iseg[k, n[k]] = v["insegs_rsp"]
     if (v["outsegs_rsp"] == "n/a") noseg[k] = 1
+    snd[k, n[k]] = v["sends_rsp"]
+    if (v["sends_rsp"] == "" || v["sends_rsp"] == "n/a") nosnd[k] = 1
     p50[k, n[k]] = v["p50_ms"]; p99[k, n[k]] = v["p99_ms"]; p999[k, n[k]] = v["p999_ms"]
     lost[k] += v["lat_lost"]; if (v["lat_n"] == 0) nolat[k] = 1
     p99lo[k] = (n[k] == 1 || v["p99_ms"] < p99lo[k]) ? v["p99_ms"] : p99lo[k]
@@ -562,7 +569,7 @@ awk -v limit="$limit" '
     if (!(v["label"] in lseen)) { lseen[v["label"]] = 1; lorder[++nl] = v["label"] }
   }
   END {
-    printf "%-8s %-12s %5s %8s %6s %18s %7s %7s %8s %8s %8s %8s %8s %8s %7s %20s %8s %6s\n", "C", "design", "procs", "held", "fds", "srv µs/req", "user", "sys", "out/rsp", "in/rsp", "box µs", "rps", "PSS MB", "box MB", "p50 ms", "p99 ms", "p99.9 ms", "lost"
+    printf "%-8s %-12s %5s %8s %6s %18s %7s %7s %8s %8s %9s %8s %8s %8s %8s %7s %20s %8s %6s\n", "C", "design", "procs", "held", "fds", "srv µs/req", "user", "sys", "out/rsp", "in/rsp", "sends/rsp", "box µs", "rps", "PSS MB", "box MB", "p50 ms", "p99 ms", "p99.9 ms", "lost"
     for (ci = 1; ci <= nc; ci++) {
       c = order[ci]
       nbase = split("ring ring-copy ring-base ring-base-copy ring-nap epoll epoll-copy epoll1 h1 h1-copy h1-ring h1-ring-copy h1-ring-base", base, " ")
@@ -575,18 +582,20 @@ awk -v limit="$limit" '
       for (di = 1; di <= nds; di++) {
         k = c SUBSEP ds[di]
         if (!(k in n)) continue
-        delete a; delete b; delete q; delete l50; delete l99; delete l999; delete mu; delete ms; delete so; delete si
-        for (i = 1; i <= n[k]; i++) { a[i] = us[k, i]; b[i] = box[k, i]; q[i] = rps[k, i]; l50[i] = p50[k, i]; l99[i] = p99[k, i]; l999[i] = p999[k, i]; mu[i] = usr[k, i]; ms[i] = sys[k, i]; so[i] = oseg[k, i]; si[i] = iseg[k, i] }
+        delete a; delete b; delete q; delete l50; delete l99; delete l999; delete mu; delete ms; delete so; delete si; delete sn
+        for (i = 1; i <= n[k]; i++) { a[i] = us[k, i]; b[i] = box[k, i]; q[i] = rps[k, i]; l50[i] = p50[k, i]; l99[i] = p99[k, i]; l999[i] = p999[k, i]; mu[i] = usr[k, i]; ms[i] = sys[k, i]; so[i] = oseg[k, i]; si[i] = iseg[k, i]; sn[i] = snd[k, i] }
         m[k] = med(a, n[k]); mb = med(b, n[k]); mq = med(q, n[k])
         mso[k] = (k in noseg) ? "" : med(so, n[k])
         # A round with no sampler reading prints n/a for the design, as the
         # percentiles do below.
         if (k in noseg) { sso = "n/a"; ssi = "n/a" } else { sso = sprintf("%.3f", med(so, n[k])); ssi = sprintf("%.3f", med(si, n[k])) }
+        # So is a design with a round that counted no SENDs.
+        ssn = (k in nosnd) ? "n/a" : sprintf("%.3f", med(sn, n[k]))
         # If any round of a design at this C had no answer in its window, its
         # percentiles print n/a for every round: a median would mix in zeros.
         if (k in nolat) { s50 = "n/a"; s99 = "n/a"; s999 = "n/a" }
         else { s50 = sprintf("%.2f", med(l50, n[k])); s99 = sprintf("%.2f (%.2f-%.2f)", med(l99, n[k]), p99lo[k], p99hi[k]); s999 = sprintf("%.2f", med(l999, n[k])) }
-        printf "%-8s %-12s %5s %8s %6s %7.2f (%.2f-%.2f) %7.2f %7.2f %8s %8s %8.2f %8.0f %8s %8s %7s %20s %8s %6d\n", c, ds[di], procs[k], up[k], fds[k], m[k], lo[k], hi[k], med(mu, n[k]), med(ms, n[k]), sso, ssi, mb, mq, pss[k], mem[k], s50, s99, s999, lost[k]
+        printf "%-8s %-12s %5s %8s %6s %7.2f (%.2f-%.2f) %7.2f %7.2f %8s %8s %9s %8.2f %8.0f %8s %8s %7s %20s %8s %6d\n", c, ds[di], procs[k], up[k], fds[k], m[k], lo[k], hi[k], med(mu, n[k]), med(ms, n[k]), sso, ssi, ssn, mb, mq, pss[k], mem[k], s50, s99, s999, lost[k]
         mp50[k] = (k in nolat) ? "" : med(l50, n[k]); mp99[k] = (k in nolat) ? "" : med(l99, n[k])
       }
       # Each batched ring@M against ring@1 at this C: the latency the batch

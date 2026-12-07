@@ -36,6 +36,12 @@ How many CPUs the program may use, with or without `--threads`: the smallest of 
 
 </scalar-card>
 
+<scalar-card title="bits​To​F32" icon="phosphor/regular/function" href="#bitstof32">
+
+The inverse of `f32ToBits`: the `f32` those 32 bits are, never a converted value: `bitsToF32(0x3FC00000)` is `1.5`, and `bitsToF32(1)` is the smallest subnormal.
+
+</scalar-card>
+
 <scalar-card title="bits​To​F64" icon="phosphor/regular/function" href="#bitstof64">
 
 The inverse of `f64ToBits`: `bitsToF64(f64ToBits(x)) === x` for every `x` except `NaN`, which is not `===` to itself.
@@ -1041,6 +1047,31 @@ const availableParallelism: () => i32
 <scalar-field name="returns" type="i32">
 
 at least 1.
+
+</scalar-field>
+
+### bitsToF32
+
+The inverse of `f32ToBits`: the `f32` those 32 bits are, never a converted
+value: `bitsToF32(0x3FC00000)` is `1.5`, and `bitsToF32(1)` is the smallest
+subnormal. Natively the result is the exact pattern, NaN payloads included;
+under Node a NaN pattern gives some NaN, since a JS number cannot carry an
+f32 NaN payload. An argument that is not an `i32` is refused, as
+`` `bitsToF32` expects an argument of type i32, got f64 ``. Capability: none.
+
+```ts
+const bitsToF32: (bits: i32) => f32
+```
+
+<scalar-field name="bits" type="i32" required>
+
+the 32 bits to read as a float.
+
+</scalar-field>
+
+<scalar-field name="returns" type="f32">
+
+the `f32` those bits are.
 
 </scalar-field>
 

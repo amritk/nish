@@ -29221,6 +29221,12 @@ const DECLARED = [
     changelog: PAYLOAD_KEEPS_ARENA,
     why: "as panics_io_exit: the function that hands on a `readFileSync` payload drops its `nish_arena_mark` and release, so the bytes it returns outlive its scope",
   },
+  {
+    program: "tests/cases/conv_f32_bits_inverse.ts",
+    file: "exit",
+    changelog: "Add bitsToF32, the inverse of f32ToBits",
+    why: "a case new in this change: it calls bitsToF32, which the seed does not have, so the reference refuses it as an unknown function",
+  },
 ]
 
 /**

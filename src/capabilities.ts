@@ -241,6 +241,7 @@ export const builtinCapability = (name: string): i32 => {
     name === "toF64" ||
     name === "f64ToBits" ||
     name === "bitsToF64" ||
+    name === "bitsToF32" ||
     name === "f32ToBits" ||
     name === "ctSelect" ||
     name === "ctEq" ||

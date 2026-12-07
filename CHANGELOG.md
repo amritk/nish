@@ -16,6 +16,27 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.60.0] - 2026-12-07
+
+### Breaking changes
+
+- checker: Remove readFileSyncOrNull; a Result whose payload is read keeps its arena ([#2893](https://github.com/amritk/nish/pull/2893))
+
+### Added
+
+- checker: Suggest nish:simd for loops LLVM leaves scalar ([#2871](https://github.com/amritk/nish/pull/2871))
+
+### Documentation
+
+- std: WP86 S5 — guide, bench opt-outs and security-record line refs ([#2876](https://github.com/amritk/nish/pull/2876))
+- Close WP67 S8 with the compiler's empty cause inventory ([#2880](https://github.com/amritk/nish/pull/2880))
+- plan: Split remove-file-twins into the Result file-builtin stages ([#2891](https://github.com/amritk/nish/pull/2891))
+
+### Tests
+
+- runtime: Pin pollWaitBatch's mixed-loop bound and fallbacks, record the 64-event cap ([#2896](https://github.com/amritk/nish/pull/2896))
+
+
 ## [0.59.0] - 2026-12-06
 
 ### Breaking changes
@@ -2867,3 +2888,4 @@ file per release, and each release's notes and downloads are on the
 [0.57.0]: https://github.com/amritk/nish/releases/tag/v0.57.0
 [0.58.0]: https://github.com/amritk/nish/releases/tag/v0.58.0
 [0.59.0]: https://github.com/amritk/nish/releases/tag/v0.59.0
+[0.60.0]: https://github.com/amritk/nish/releases/tag/v0.60.0
