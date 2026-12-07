@@ -1,0 +1,41 @@
+mkdir: ok
+mkdir again: ok
+mkdir missing parent: err 2
+mkdir over a file: err 17
+mkdir mode: ok
+mkdir mode again: err 17
+mkdir bad mode: err 22
+rename: ok
+rename missing: err 2
+readdir: b.txt,m
+readdir missing: err 2
+readdir a file: err 20
+realpath: absolute
+realpath missing: err 2
+mkdir with a NUL: err 2
+readdir with a NUL: err 2
+realpath with a NUL: err 2
+unlink with a NUL: err 22
+rename from a NUL: err 22
+rename to a NUL: err 22
+mkdir mode with a NUL: err 22
+twin rename missing: same
+twin rename from a NUL: same
+twin rename to a NUL: same
+twin unlink with a NUL: same
+twin unlink missing: same
+twin mkdir mode again: same
+twin mkdir mode with a NUL: same
+twin mkdir: same
+twin mkdir: same
+twin mkdir: same
+twin mkdir: same
+twin readdir: same
+twin readdir: same
+twin readdir: same
+twin readdir: same
+twin realpath: same
+twin realpath: same
+twin realpath: same
+unlink: ok
+unlink again: err 2

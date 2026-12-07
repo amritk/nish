@@ -240,6 +240,42 @@ export function realpathSync(path) {
   return host.call("realpathSync", [path]);
 }
 
+// The path bridges (#2888): each twin's host call, its answer made the
+// `Result` the native builtin gives. The listing and the path come back as
+// they are or as a negative errno, as `readBytesSync`'s bytes do.
+
+/** `renameSyncResult(from, to)`: `Ok`, or `Err(errno)`. */
+export function renameSyncResult(from, to) {
+  return statusResult(host.call("renameSync", [from, to]));
+}
+
+/** `unlinkSyncResult(path)`: `Ok`, or `Err(errno)`. */
+export function unlinkSyncResult(path) {
+  return statusResult(host.call("unlinkSync", [path]));
+}
+
+/** `mkdirSyncResult(path)`: `Ok` when a directory is there afterwards, or `Err(errno)`. */
+export function mkdirSyncResult(path) {
+  return statusResult(host.call("mkdirSyncResult", [path]));
+}
+
+/** `mkdirSyncModeResult(path, mode)`: `Ok`, or `Err(errno)`. */
+export function mkdirSyncModeResult(path, mode) {
+  return statusResult(host.call("mkdirSyncMode", [path, mode]));
+}
+
+/** `readdirSyncResult(path)`: `Ok` with the sorted listing, or `Err(errno)`. */
+export function readdirSyncResult(path) {
+  const r = host.call("readdirSyncResult", [path]);
+  return typeof r === "number" ? Err(-r) : Ok(r);
+}
+
+/** `realpathSyncResult(path)`: `Ok` with the resolved path, or `Err(errno)`. */
+export function realpathSyncResult(path) {
+  const r = host.call("realpathSyncResult", [path]);
+  return typeof r === "number" ? Err(-r) : Ok(r);
+}
+
 export function platform() {
   return host.call("platform", []);
 }

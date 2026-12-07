@@ -130,6 +130,8 @@ const isAllocatingBuiltin = (name: string): boolean =>
   name === "getenv" ||
   name === "readdirSync" ||
   name === "realpathSync" ||
+  name === "readdirSyncResult" ||
+  name === "realpathSyncResult" ||
   name === "waitPid" ||
   name === "terminalSize" ||
   name === "readCString" ||
@@ -142,7 +144,7 @@ const isAllocatingBuiltin = (name: string): boolean =>
  * made (docs/security/codegen.md, CG-5). A builtin like it goes here beside its
  * entry in `isAllocatingBuiltin`.
  */
-const answersFreshElements = (name: string): boolean => name === "readdirSync"
+const answersFreshElements = (name: string): boolean => name === "readdirSync" || name === "readdirSyncResult"
 
 /**
  * Whether `expr` is a call that answers a `Result` whose payload may be memory
@@ -702,11 +704,18 @@ class EscapeAnalysis {
       if (isAllocatingBuiltin(builtin)) {
         this.sites.push(new Site(call, false))
       }
-      // `writeFileSync`, `appendFileSync` and `createFileSync` build the `Result` they answer
-      // as `Err(e)` builds one, so only a stable outcome stacks it.
-      // `readFileSync`'s and `readBytesSync`'s are arena sites above with what they read.
+      // `writeFileSync`, `appendFileSync`, `createFileSync` and the void path
+      // bridges build the `Result` they answer as `Err(e)` builds one, so only
+      // a stable outcome stacks it. `readFileSync`'s, `readBytesSync`'s and
+      // the listing and path bridges' are arena sites above with what they read.
       if (
-        (builtin === "writeFileSync" || builtin === "appendFileSync" || builtin === "createFileSync") &&
+        (builtin === "writeFileSync" ||
+          builtin === "appendFileSync" ||
+          builtin === "createFileSync" ||
+          builtin === "renameSyncResult" ||
+          builtin === "unlinkSyncResult" ||
+          builtin === "mkdirSyncResult" ||
+          builtin === "mkdirSyncModeResult") &&
         this.table.isResult(program.nodeTypes[call.id])
       ) {
         this.sites.push(new Site(call, true))

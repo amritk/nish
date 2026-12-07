@@ -465,8 +465,16 @@ _Bool nish_is_dir(const nish_str *path) {
 /* One directory, not recursive. The retry is the `stat` above rather than
    `errno == EEXIST` so that a plain file at the path answers false, which is
    what the promise "a directory is there afterwards" means. */
-_Bool nish_mkdir(const nish_str *path) {
-  return mkdir(nish_cpath(path), 0777) == 0 || nish_is_dir(path);
+_Bool nish_mkdir(const nish_str *path) { return nish_mkdir_status(path) == 0; }
+
+/* `mkdirSyncResult(path)`: `nish_mkdir`'s promise with the reason kept. 0
+   when a directory is there afterwards, else the errno of the
+   `mkdir` that failed, positive (a plain file at the path is EEXIST). The
+   errno is read before the `stat`, which may set its own. */
+int32_t nish_mkdir_status(const nish_str *path) {
+  if (mkdir(nish_cpath(path), 0777) == 0) return 0;
+  int32_t e = errno;
+  return nish_is_dir(path) ? 0 : e;
 }
 
 #ifdef __linux__
@@ -1089,15 +1097,24 @@ int32_t nish_set_cpu_affinity(int32_t cpu) {
    so a missing directory is a diagnostic the caller writes and not an exit. An
    empty directory is an empty array, which is a different answer. */
 nish_array *nish_readdir(const nish_str *path) {
+  nish_array *a;
+  nish_readdir_list(path, &a);
+  return a;
+}
+
+/* `readdirSyncResult(path)`: the listing `nish_readdir` answers, into `*out`,
+   with 0, or NULL there and the errno of the `opendir` that failed. */
+int32_t nish_readdir_list(const nish_str *path, nish_array **out) {
+  *out = 0;
 #ifdef __wasi__
   /* The WASI form of this is a different contract, not a port of this one:
      `fd_readdir` lists a preopened directory rather than a path, and the wasi
-     profile has no check in the default run. NULL until it has both. */
+     profile has no check in the default run. ENOSYS until it has both. */
   (void)path;
-  return 0;
+  return ENOSYS;
 #else
   DIR *d = opendir(nish_cpath(path));
-  if (!d) return 0;
+  if (!d) return errno;
   nish_array *a = nish_alloc_struct(sizeof *a);
   *a = (nish_array){ 0, 0, 0 };
   const struct dirent *e;
@@ -1135,7 +1152,8 @@ nish_array *nish_readdir(const nish_str *path) {
     }
     v[j] = s;
   }
-  return a;
+  *out = a;
+  return 0;
 #endif
 }
 
@@ -1157,7 +1175,7 @@ int64_t nish_monotonic_nanos(void) { return nish_clock_nanos(CLOCK_MONOTONIC); }
 int64_t nish_wall_clock_nanos(void) { return nish_clock_nanos(CLOCK_REALTIME); }
 
 /* A C string copied into the arena, or NULL for NULL: the shape of every
-   answer libc hands back by pointer, `getenv`'s here and `realpath`'s below. */
+   answer libc hands back by pointer, `getenv`'s here. */
 static nish_str *nish_str_or_null(const char *v) { return v ? nish_str_new(v, strlen(v)) : 0; }
 
 /* ---- The environment (WP19 R1): `getenv(name)`, the one environment read the
@@ -1205,12 +1223,25 @@ nish_str *nish_getenv(const nish_str *name) {
    It is a preprocessor test rather than a declaration of our own because the
    old libc.a has no definition to link. */
 nish_str *nish_realpath(const nish_str *path) {
+  nish_str *s;
+  nish_realpath_into(path, &s);
+  return s;
+}
+
+/* `realpathSyncResult(path)`: the resolved path into `*out`, with 0, or NULL
+   there and the errno of the `realpath` that failed (ENOSYS on the old
+   wasi-libc above, which has none). */
+int32_t nish_realpath_into(const nish_str *path, nish_str **out) {
+  *out = 0;
 #if defined(__wasi__) && !defined(DT_SOCK)
   (void)path;
-  return 0;
+  return ENOSYS;
 #else
   char buf[PATH_MAX];
-  return nish_str_or_null(realpath(nish_cpath(path), buf));
+  const char *r = realpath(nish_cpath(path), buf);
+  if (!r) return errno;
+  *out = nish_str_new(r, strlen(r));
+  return 0;
 #endif
 }
 
