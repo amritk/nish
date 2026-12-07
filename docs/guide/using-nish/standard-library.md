@@ -129,6 +129,22 @@ what to say. `readFileSync`, `readBytesSync`, `writeFileSync` (every form)
 and `createFileSync` answer a `Result` with a positive errno instead (`Err(2)`
 for a missing path), which the program must handle.
 
+`renameSyncResult`, `unlinkSyncResult`, `mkdirSyncResult`,
+`mkdirSyncModeResult`, `readdirSyncResult` and `realpathSyncResult` are the
+same six calls as `renameSync`, `unlinkSync`, `mkdirSync`, `mkdirSyncMode`,
+`readdirSync` and `realpathSync`, answering a `Result` with a positive errno
+where the twin answers a negative number, `false` or `null`:
+
+```ts
+const listing = (dir: string): Result<string[], i32> => {
+  mkdirSyncResult(dir).orReturn()
+  return readdirSyncResult(dir)
+}
+```
+
+They are deprecated from the start, bridges for the rolling freeze: once each
+twin answers a `Result` itself, use the twin.
+
 Bytes that are not text go in and out as they are: `readBytesSync(path)`
 answers `Result<u8[], i32>`, and `writeFileSync(path, bytes)` writes a `u8[]`
 from it or a codec. On stdout, `writeBytes` from

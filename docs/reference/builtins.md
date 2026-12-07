@@ -198,6 +198,18 @@ One directory, not recursive, mode `0777 & ~umask`, exactly like Node's `fs.mkdi
 
 </scalar-card>
 
+<scalar-card title="mkdir​Sync​Mode​Result" icon="phosphor/regular/function" href="#mkdirsyncmoderesult">
+
+`mkdirSyncMode`'s directory, answered as a `Result`: `Ok` when this call made it, else `Err` of the positive errno (`Err(17)` EEXIST for any path already there, a directory included, `Err(2)` ENOENT for a missing parent, `Err(22)` EINVAL for a mode outside 0..0o777 or a NUL in `path`).
+
+</scalar-card>
+
+<scalar-card title="mkdir​Sync​Result" icon="phosphor/regular/function" href="#mkdirsyncresult">
+
+`mkdirSync`'s one directory, answered as a `Result`: `Ok` when a directory exists at `path` once the call returns, whether this call made it or it was already there, else `Err` of the errno of the `mkdir` that failed: `Err(17)` EEXIST for a plain file at `path`, `Err(2)` ENOENT for a missing parent, `Err(13)` EACCES, and `Err(2)` for a NUL in `path` as for a missing one.
+
+</scalar-card>
+
 <scalar-card title="monotonic​Nanos" icon="phosphor/regular/function" href="#monotonicnanos">
 
 `CLOCK_MONOTONIC` in nanoseconds, for timing a region of a program.
@@ -390,9 +402,21 @@ The directory's entries, sorted ascending by bytes (not by the file system's ord
 
 </scalar-card>
 
+<scalar-card title="readdir​Sync​Result" icon="phosphor/regular/function" href="#readdirsyncresult">
+
+`readdirSync`'s listing, answered as a `Result`: `Ok` of the same entries sorted by bytes, without `.` or `..`, else `Err` of the errno of the `opendir` that failed (`Err(2)` ENOENT for a missing path, `Err(20)` ENOTDIR for a plain file, `Err(13)` EACCES, `Err(2)` for a NUL in `path`).
+
+</scalar-card>
+
 <scalar-card title="realpath​Sync" icon="phosphor/regular/function" href="#realpathsync">
 
 `path` with every symbolic link resolved and every `.`, `..` and repeated separator removed, as an absolute path — or `null` when it does not resolve, a path that does not exist included.
+
+</scalar-card>
+
+<scalar-card title="realpath​Sync​Result" icon="phosphor/regular/function" href="#realpathsyncresult">
+
+`realpathSync`'s resolved path, answered as a `Result`: `Ok` of the absolute path with every symbolic link, `.`, `..` and repeated separator resolved, else `Err` of the errno of the `realpath` that failed (`Err(2)` ENOENT for a path that does not exist or holds a NUL, `Err(20)` ENOTDIR, `Err(40)` ELOOP).
 
 </scalar-card>
 
@@ -405,6 +429,12 @@ Read at most `len` bytes into `buf[off..]` from the Unix socket `sock`, and the 
 <scalar-card title="rename​Sync" icon="phosphor/regular/function" href="#renamesync">
 
 `rename(2)`: `from` takes the name `to`, replacing a file already there in one step on one file system, so a reader sees the old file or the new one and never neither — write a temporary next to the target, then rename it over.
+
+</scalar-card>
+
+<scalar-card title="rename​Sync​Result" icon="phosphor/regular/function" href="#renamesyncresult">
+
+`renameSync`'s rename, answered as a `Result`: `Ok` when `from` now has the name `to`, else `Err` of the positive errno `renameSync` answers negated (`Err(2)` ENOENT for a missing `from`, `Err(18)` EXDEV across file systems, `Err(22)` EINVAL for a NUL in either path).
 
 </scalar-card>
 
@@ -657,6 +687,12 @@ Two connected sockets into `fds[0]` and `fds[1]`, non-blocking and close-on-exec
 <scalar-card title="unlink​Sync" icon="phosphor/regular/function" href="#unlinksync">
 
 `unlink(2)`: the name `path` removed, and a symbolic link itself rather than what it names.
+
+</scalar-card>
+
+<scalar-card title="unlink​Sync​Result" icon="phosphor/regular/function" href="#unlinksyncresult">
+
+`unlinkSync`'s removal, answered as a `Result`: `Ok` when the name is gone, else `Err` of the positive errno (`Err(2)` ENOENT for a missing path, `Err(21)` EISDIR or `Err(1)` EPERM for a directory, `Err(22)` EINVAL for a NUL in `path`).
 
 </scalar-card>
 
@@ -1860,6 +1896,64 @@ its mode before the umask, 0..0o777.
 0, or a negative errno: `-2` ENOENT for a missing parent; -22 for a
   mode outside 0..0o777 (the sticky, setuid and setgid bits included) or a NUL
   in `path`.
+
+</scalar-field>
+
+### mkdirSyncModeResult
+
+`mkdirSyncMode`'s directory, answered as a `Result`: `Ok` when this call
+made it, else `Err` of the positive errno (`Err(17)` EEXIST for any path
+already there, a directory included, `Err(2)` ENOENT for a missing parent,
+`Err(22)` EINVAL for a mode outside 0..0o777 or a NUL in `path`). The result
+must be handled. A `wasm32` build refuses it. Capability: fs.write.
+
+```ts
+const mkdirSyncModeResult: (
+  path: string,
+  mode: i32,
+) => Result<void, i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+the directory to make.
+
+</scalar-field>
+
+<scalar-field name="mode" type="i32" required>
+
+its mode before the umask, 0..0o777.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
+
+`Ok`, or `Err` of a positive errno.
+
+</scalar-field>
+
+### mkdirSyncResult
+
+`mkdirSync`'s one directory, answered as a `Result`: `Ok` when a directory
+exists at `path` once the call returns, whether this call made it or it was
+already there, else `Err` of the errno of the `mkdir` that failed: `Err(17)`
+EEXIST for a plain file at `path`, `Err(2)` ENOENT for a missing parent,
+`Err(13)` EACCES, and `Err(2)` for a NUL in `path` as for a missing one.
+The result must be handled. Capability: fs.write.
+
+```ts
+const mkdirSyncResult: (path: string) => Result<void, i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+the directory to make.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
+
+`Ok`, or `Err` of a positive errno.
 
 </scalar-field>
 
@@ -3101,6 +3195,34 @@ the entry names, or `null`.
 
 </scalar-field>
 
+### readdirSyncResult
+
+`readdirSync`'s listing, answered as a `Result`: `Ok` of the same entries
+sorted by bytes, without `.` or `..`, else `Err` of the errno of the
+`opendir` that failed (`Err(2)` ENOENT for a missing path, `Err(20)` ENOTDIR
+for a plain file, `Err(13)` EACCES, `Err(2)` for a NUL in `path`). An empty
+directory is `Ok` of an empty array. A WASI build answers `Err` of WASI's
+ENOSYS (52), as `readdirSync` answers `null` there. The result must be
+handled. Capability: fs.read.
+
+```ts
+const readdirSyncResult: (
+  path: string,
+) => Result<string[], i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+the directory to list.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;string[], i32&gt;">
+
+`Ok` of the entry names, or `Err` of a positive errno.
+
+</scalar-field>
+
 ### realpathSync
 
 `path` with every symbolic link resolved and every `.`, `..` and repeated
@@ -3124,6 +3246,32 @@ the path to resolve.
 <scalar-field name="returns" type="string | null">
 
 the resolved path, or `null`.
+
+</scalar-field>
+
+### realpathSyncResult
+
+`realpathSync`'s resolved path, answered as a `Result`: `Ok` of the
+absolute path with every symbolic link, `.`, `..` and repeated separator
+resolved, else `Err` of the errno of the `realpath` that failed (`Err(2)`
+ENOENT for a path that does not exist or holds a NUL, `Err(20)` ENOTDIR,
+`Err(40)` ELOOP). The result must be handled. Capability: fs.read.
+
+```ts
+const realpathSyncResult: (
+  path: string,
+) => Result<string, i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+the path to resolve.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;string, i32&gt;">
+
+`Ok` of the resolved path, or `Err` of a positive errno.
 
 </scalar-field>
 
@@ -3226,6 +3374,39 @@ the name it takes.
   EXDEV when the two are on different file systems (nothing is copied: write
   the temporary in the target's directory), `-21` EISDIR or `-20` ENOTDIR for
   a file against a directory, `-22` EINVAL for a NUL in either path.
+
+</scalar-field>
+
+### renameSyncResult
+
+`renameSync`'s rename, answered as a `Result`: `Ok` when `from` now has
+the name `to`, else `Err` of the positive errno `renameSync` answers negated
+(`Err(2)` ENOENT for a missing `from`, `Err(18)` EXDEV across file systems,
+`Err(22)` EINVAL for a NUL in either path). The result must be handled. A
+`wasm32` build refuses it. Capability: fs.write.
+
+```ts
+const renameSyncResult: (
+  from: string,
+  to: string,
+) => Result<void, i32>
+```
+
+<scalar-field name="from" type="string" required>
+
+the name moved.
+
+</scalar-field>
+
+<scalar-field name="to" type="string" required>
+
+the name it takes.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
+
+`Ok`, or `Err` of a positive errno.
 
 </scalar-field>
 
@@ -4923,6 +5104,30 @@ the name to remove.
 0, or a negative errno: `-2` ENOENT for a missing path, `-21` EISDIR
   on Linux or `-1` EPERM where the kernel answers so, for a directory, `-22`
   EINVAL for a NUL in `path`.
+
+</scalar-field>
+
+### unlinkSyncResult
+
+`unlinkSync`'s removal, answered as a `Result`: `Ok` when the name is
+gone, else `Err` of the positive errno (`Err(2)` ENOENT for a missing path,
+`Err(21)` EISDIR or `Err(1)` EPERM for a directory, `Err(22)` EINVAL for a
+NUL in `path`). The result must be handled. A `wasm32` build refuses it.
+Capability: fs.write.
+
+```ts
+const unlinkSyncResult: (path: string) => Result<void, i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+the name to remove.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
+
+`Ok`, or `Err` of a positive errno.
 
 </scalar-field>
 

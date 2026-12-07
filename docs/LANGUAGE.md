@@ -10127,7 +10127,9 @@ and `io_nish_import_global` and comparing the two bodies.
 `appendFileSync`, `writeFileBytesSync`, `renameSync`, `unlinkSync`,
 `writeFileSyncMode`, `createFileSync`, `createFileExclusiveSync`, `mkdirSync`,
 `mkdirSyncMode`, `isDirectorySync`, `readdirSync`, `realpathSync`,
-`statMtimeSync`.
+`statMtimeSync`, and the path bridges `renameSyncResult`, `unlinkSyncResult`,
+`mkdirSyncResult`, `mkdirSyncModeResult`, `readdirSyncResult` and
+`realpathSyncResult`.
 
 **[`nish:process`](reference/nish-process.md)** exports `exit` (the global
 `process.exit`), `getenv`, `spawnSync`, `spawnSyncTo`, `spawnPiped`,
@@ -12179,6 +12181,44 @@ panic.
 - *Tests:* `io_mkdir_mode`, `caps_fs_mode`, `fs_mode`;
   `reject_mkdir_mode_arity`, `reject_mkdir_mode_type`,
   `reject_mkdir_mode_mode_type`, `reject_mkdir_mode_wasm`.
+
+#### The path bridges
+
+Six builtins answer the same calls as `renameSync`, `unlinkSync`, `mkdirSync`,
+`mkdirSyncMode`, `readdirSync` and `realpathSync` as a `Result` whose `Err` is
+the **positive** errno (#2888). Each is deprecated from the start: it is a
+bridge for the rolling freeze, so code can take the `Result` shape now while
+the compiler still builds with a release whose twins answer the old way, and
+each goes once its twin answers a `Result` itself. The twins keep their
+answers. They are exported by `nish:fs` and global, and like every `Result`
+the answer must be handled, or the call is refused as
+`` `Result<void, i32>` must be handled, not discarded ``.
+
+| Function | Takes | Gives | Effect |
+| --- | --- | --- | --- |
+| `renameSyncResult` | `string, string` | `Result<void, i32>` | write |
+| `unlinkSyncResult` | `string` | `Result<void, i32>` | write |
+| `mkdirSyncResult` | `string` | `Result<void, i32>` | write |
+| `mkdirSyncModeResult` | `string, i32` | `Result<void, i32>` | write |
+| `readdirSyncResult` | `string` | `Result<string[], i32>` | write |
+| `realpathSyncResult` | `string` | `Result<string, i32>` | write |
+
+`renameSyncResult`, `unlinkSyncResult` and `mkdirSyncModeResult` are `Ok` where
+their twin answers `0` and `Err(n)` where it answers `-n`, so a NUL in a path
+is `Err(22)` and `mkdirSyncModeResult` is `Err(17)` for a directory already
+there. `mkdirSyncResult` is `Ok` exactly where `mkdirSync` answers `true`, a
+directory already at `path` included, and otherwise `Err` of the `mkdir`
+errno: `Err(17)` for a plain file, `Err(2)` for a missing parent.
+`readdirSyncResult` and `realpathSyncResult` are `Ok` of the listing or path
+their twin answers and `Err` where it answers `null`: `Err(2)` for a missing
+path, `Err(20)` for a file where a directory was needed. A NUL in their path
+is `Err(2)`, as a path that is not there. A WASI build answers
+`readdirSyncResult` with `Err(52)`, WASI's ENOSYS, where `readdirSync` answers
+`null`. `renameSyncResult`, `unlinkSyncResult` and `mkdirSyncModeResult` are
+refused on a freestanding `wasm32` build, as their twins are.
+Under `--emit-ts` the Node host answers the same numbers.
+
+- *Tests:* `io_path_bridges`; `reject_path_bridge_result_discarded`.
 
 #### A file a window at a time
 
@@ -15716,8 +15756,8 @@ policy](#the-capability-policy); without one, the set is a report.
 | `env` | `getenv`, `geteuid` (`caps_env`) |
 | `exit` | `process.exit`, and `exit` from `nish:process` (`caps_exit`) |
 | `ffi` | any call to a `declare function` (`caps_ffi`) |
-| `fs.read` | `readFileSync`, `readBytesSync`, `readFileBytesSync`, `readdirSync`, `realpathSync`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`) |
-| `fs.write` | `writeFileSync`, `appendFileSync`, `mkdirSync` (`caps_fs_write`), `writeFileBytesSync`, `renameSync`, `unlinkSync` (`caps_fs_replace`), `writeFileSyncMode`, `createFileSync`, `createFileExclusiveSync`, `mkdirSyncMode` (`caps_fs_mode`) |
+| `fs.read` | `readFileSync`, `readBytesSync`, `readFileBytesSync`, `readdirSync`, `realpathSync`, `readdirSyncResult`, `realpathSyncResult`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`) |
+| `fs.write` | `writeFileSync`, `appendFileSync`, `mkdirSync` (`caps_fs_write`), `writeFileBytesSync`, `renameSync`, `unlinkSync` (`caps_fs_replace`), `writeFileSyncMode`, `createFileSync`, `createFileExclusiveSync`, `mkdirSyncMode` (`caps_fs_mode`), `renameSyncResult`, `unlinkSyncResult`, `mkdirSyncResult`, `mkdirSyncModeResult` |
 | `net` | every `nish:net` export (`caps_net`) |
 | `process.spawn` | `spawnSync`, `spawnSyncTo` (`caps_process_spawn`), `spawnPiped` (`caps_process_spawn_piped`), `spawnPipedWithin` (`caps_process_spawn_piped_within`), `spawn`, `kill`, `waitPid` (`caps_process_wait`), `setNice`, `setIdlePriority`, `setCpuAffinity` (`caps_process_nice`) |
 | `signal` | `signalFd`, `readSignal` (`caps_signal`) |

@@ -12,5 +12,9 @@ readdir missing: err 2
 readdir a file: err 20
 realpath: absolute
 realpath missing: err 2
+mkdir with a NUL: err 2
+readdir with a NUL: err 2
+realpath with a NUL: err 2
+unlink with a NUL: err 22
 unlink: ok
 unlink again: err 2
