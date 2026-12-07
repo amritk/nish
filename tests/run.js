@@ -16844,12 +16844,13 @@ if (dealtHere("differential")) {
   // run has a working directory of its own (`cwdFor` in
   // tests/differential/lib.js). The race it closed failed one run in twenty;
   // this fails every run the isolation is gone, because each file below then
-  // lands somewhere other than its own run's directory. The two programs are
-  // frozen ones that write a relative path (`io_nish_import` and its twin,
-  // which first needed the isolation, are registered in unfrozen.txt and no
-  // longer run).
+  // lands somewhere other than its own run's directory. `io_spawn_to_inherit`
+  // is the only frozen program left that writes a file, and it writes a
+  // relative path: `io_nish_import` and its twin, which first needed the
+  // isolation, and `io_spawn_to`, whose source changed when
+  // `readFileSyncOrNull` went, are registered in unfrozen.txt and no longer
+  // run, and no rewriter is left to freeze another.
   const scratch = [
-    ["io_spawn_to", ["build", "io_spawn_to", "out.txt"]],
     ["io_spawn_to_inherit", ["build", "io_spawn_to_inherit.err"]],
   ].flatMap(([name, file]) =>
     ["native", "node"].map((side) => path.join(cwdFor(`cases/${name}`, side), ...file))
