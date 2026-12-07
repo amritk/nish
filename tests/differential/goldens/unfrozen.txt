@@ -349,6 +349,7 @@ cases/file_open_errors added after R6: no rewriter to freeze it with
 cases/file_read_at added after R6: no rewriter to freeze it with
 cases/file_read_at_eof added after R6: no rewriter to freeze it with
 cases/file_read_at_pos added after R6: no rewriter to freeze it with
+cases/file_result_forms added after R6: no rewriter to freeze it with
 cases/file_size_large added after R6: no rewriter to freeze it with
 cases/fnarg_arrow added after R6: no rewriter to freeze it with
 cases/fnarg_capture added after R6: no rewriter to freeze it with

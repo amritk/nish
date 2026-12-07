@@ -4169,7 +4169,28 @@ if (dealtHere("fileWasi")) {
     "file_open_errors",
     "file_size_large",
     "mem_file_stream_flat",
+    "file_result_forms",
   ]
+  // The runs whose WASI answer is not the native one. wasi-libc numbers its
+  // errnos its own way (ENOENT is 44), and `readBytesSync` and the byte
+  // `writeFileSync` hand them on as `readFileSync` does; the mode writers have
+  // no file modes to apply there and answer ENOSYS (52) before they open, as
+  // their twins do, so nothing is created and the lock reads back as missing.
+  const WASI_OUT = {
+    file_result_forms: [
+      "bytes written: true",
+      "bytes read: 256 same true from 0x80 128 churn 64",
+      "mode written: false",
+      "mode read: failed",
+      "created: false",
+      "created again: 52",
+      "lock holds: failed",
+      "missing readBytesSync: 44",
+      "missing writeFileSync bytes: 44",
+      "missing writeFileSync mode: 52",
+      "missing createFileSync: 52",
+    ].join("\n"),
+  }
   if (WASI_SYSROOT && has("wasm-ld")) {
     const fileDir = path.join(buildDir, "file-wasi")
     fs.rmSync(fileDir, { recursive: true, force: true })
@@ -4190,7 +4211,7 @@ if (dealtHere("fileWasi")) {
               timeout: 60000,
             })
           : built
-      const want = fs.readFileSync(path.join(casesDir, `${name}.out`), "utf8")
+      const want = WASI_OUT[name] ?? fs.readFileSync(path.join(casesDir, `${name}.out`), "utf8")
       check(
         `${name}: the \`--profile wasi\` build (sysroot ${WASI_SYSROOT}) prints its .out`,
         ran.status === 0 && ran.stdout.trim() === want.trim(),
@@ -52806,6 +52827,16 @@ export const main = (): number => {
     r = createFileExclusiveSync(at, "held\\n", 0o600);
   } else if (op === "mkdir700") {
     r = mkdirSyncMode(at, 0o700);
+  } else if (op === "result600") {
+    const w = writeFileSync(at, "secret\\n", 0o600);
+    r = w.ok ? 0 : -w.error;
+  } else if (op === "create") {
+    const c = createFileSync(at, "held\\n", 0o600);
+    r = c.ok ? 0 : -c.error;
+  } else if (op === "bytes") {
+    const bytes: u8[] = [0x00, 0x80, 0xff];
+    const b = writeFileSync(at, bytes);
+    r = b.ok ? 0 : -b.error;
   }
   if (op === "take") {
     return r >= 0 ? 0 : -r;
@@ -52892,6 +52923,45 @@ export const main = (): number => {
         `${run("excl", at("full"), "022", "trap '' XFSZ; ulimit -f 0; ")} left ${fs.existsSync(at("full"))}`,
         `exit 1 excl ${EFBIG} left false`
       )
+      // The Result forms (#2887) go through the same writers: Ok is 0 here
+      // and Err is the errno negated, as the old forms answer it.
+      row("Result form", `${run("result600", at("rnew"))} mode ${modeOf(at("rnew"))}`, "exit 0 result600 0 mode 600")
+      fs.writeFileSync(at("rold"), "an older and longer text\n", { mode: 0o644 })
+      fs.chmodSync(at("rold"), 0o644)
+      row(
+        "Result form over a 0644 file",
+        `${run("result600", at("rold"))} mode ${modeOf(at("rold"))} ${JSON.stringify(fs.readFileSync(at("rold"), "utf8"))}`,
+        `exit 0 result600 0 mode 600 ${JSON.stringify("secret\n")}`
+      )
+      row("createFileSync", `${run("create", at("rlock"))} mode ${modeOf(at("rlock"))}`, "exit 0 create 0 mode 600")
+      row(
+        "createFileSync again",
+        `${run("create", at("rlock"))} ${JSON.stringify(fs.readFileSync(at("rlock"), "utf8"))}`,
+        `exit 1 create -17 ${JSON.stringify("held\n")}`
+      )
+      row(
+        "byte form",
+        `${run("bytes", at("rbytes"))} ${[...fs.readFileSync(at("rbytes"))].join(",")}`,
+        "exit 0 bytes 0 0,128,255"
+      )
+      // A directory this user may not write: root writes it anyway, so the
+      // rows are asked only of another user.
+      if (process.getuid?.() !== 0) {
+        const EACCES = -os.constants.errno.EACCES
+        fs.mkdirSync(at("ro"))
+        fs.chmodSync(at("ro"), 0o500)
+        for (const op of ["result600", "create", "bytes"]) {
+          const inside = path.join(at("ro"), op)
+          row(
+            `${op} in a 0500 directory`,
+            `${run(op, inside)} made ${fs.existsSync(inside)}`,
+            `exit 1 ${op} ${EACCES} made false`
+          )
+        }
+        fs.chmodSync(at("ro"), 0o700)
+      } else {
+        skip(`skipped: fs_mode: ${side}: running as root, so the Result forms' Err(13) in a 0500 directory is not asked`)
+      }
       check(
         `fs_mode: under ${side === "native" ? "the native build" : "runtime/nish.mjs"} the modes read back with fs.statSync are the ones asked for, a link is refused, a taken path is -17 and a failed exclusive create leaves no file`,
         got.join("\n") === want.join("\n"),
