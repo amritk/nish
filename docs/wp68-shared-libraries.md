@@ -197,7 +197,7 @@ The sites, at `0eefa5e9`:
   - std/json-tokenizer.ts:525, std/json.ts:864, :1696 and :1833
   - src/ice.ts:152, src/strings.ts:133 (`jsonQuote`) and :144 (`addJsonQuoted`)
 - **utf8**:
-  - std/bytes.ts:755
+  - std/bytes.ts:756
   - std/crypto/jwt.ts:636 and :650, std/crypto/x509.ts:1116
   - std/json-tokenizer.ts:458, :498 and :509, std/json.ts:394, :408 and :422
   - std/net/url.ts:531, std/net/websocket.ts:164, :188 and :233

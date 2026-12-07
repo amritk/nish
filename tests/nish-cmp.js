@@ -1329,6 +1329,9 @@ const loopGuard = byFinding(LOOP_GUARD)
 /** The release-note words of the JSON feed S3 stage, which adds the decimal writers to nish/bytes. */
 const PUT_DECIMAL = "putDecimalI32 and putDecimalI64"
 const putDecimal = byFinding(PUT_DECIMAL)
+/** The release-note words of the stage that adds the f32 accessors to nish/bytes. */
+const BYTES_F32 = "f32 accessors in nish/bytes"
+const bytesF32 = byFinding(BYTES_F32)
 
 /** The changelog line of the stage that runs TLS in the Postgres carrier. */
 const PG_TLS = "Postgres over TLS in the carrier"
@@ -29304,6 +29307,26 @@ const DECLARED = [
     file: "exit",
     changelog: FLOAT_LITERAL_OPERANDS,
     why: "a case new in this change: a literal beside a float operand of any shape, or inside a float binding's arithmetic, takes the float type, where the seed types it from the number mode and refuses `6.283185307179586 * this.rng.f64()`",
+  },
+  ...bytesF32(
+    "nish/bytes gains getF32LE, getF32BE, setF32LE and setF32BE, each with its window-check message, so the bytes.ll module every program linking nish/bytes writes defines them and renumbers its strings",
+    {
+      "bench/json-feed.ts": ["bytes.ll"],
+      "bench/wp68-decimal.ts": ["bytes.ll"],
+      "tests/link/failure_render_json_quote/main.ts": ["bytes.ll"],
+      "tests/link/std_bytes_decimal/main.ts": ["bytes.ll"],
+      "tests/link/std_bytes_write_window_proved/main.ts": ["bytes.ll"],
+      "tests/link/std_compress_stream_sweep/main.ts": ["bytes.ll"],
+      "tests/link/std_fetch_cause/main.ts": ["bytes.ll"],
+      "tests/link/std_json_proven_stores/main.ts": ["bytes.ll"],
+      "tests/link/std_postgres_cause/main.ts": ["bytes.ll"],
+    }
+  ),
+  {
+    program: "tests/link/std_bytes/main.ts",
+    file: "exit",
+    changelog: BYTES_F32,
+    why: "the test now round-trips f32 through getF32LE, getF32BE, setF32LE and setF32BE, which the seed's nish/bytes does not export, so the reference refuses it",
   },
 ]
 

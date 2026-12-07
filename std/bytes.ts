@@ -517,6 +517,7 @@ export const setF64BE = (b: u8[], off: i32, v: f64): void => {
   b[off + 6] = toU8((u >> toU64(8)) & toU64(255))
   b[off + 7] = toU8(u & toU64(255))
 }
+
 /**
  * Writes `v`'s IEEE 754 bits as `setU32LE` does.
  *

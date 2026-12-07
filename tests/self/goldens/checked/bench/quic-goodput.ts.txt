@@ -2907,6 +2907,22 @@ function getF64BE(b: u8[], off: i32): f64 -> @nish.getF64BE [exported]
   stackSites=0 stackLocals=0
   callee +0:3 bytesWindow -> @nish.bytesWindow
   callee +1:26 getU64BE -> @nish.getU64BE
+function getF32LE(b: u8[], off: i32): f32 -> @nish.getF32LE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.bytesWindow nish.getI32LE
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getI32LE#0
+  stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+  callee +1:20 getI32LE -> @nish.getI32LE
+function getF32BE(b: u8[], off: i32): f32 -> @nish.getF32BE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.bytesWindow nish.getI32BE
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getI32BE#0
+  stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+  callee +1:20 getI32BE -> @nish.getI32BE
 function setU16LE(b: u8[], off: i32, v: u16): void -> @nish.setU16LE [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -3009,6 +3025,24 @@ function setF64BE(b: u8[], off: i32, v: f64): void -> @nish.setF64BE [exported]
   stackSites=0 stackLocals=0
   callee -2:3 bytesWindow -> @nish.bytesWindow
   local -1:9 u: u64 (const)
+function setF32LE(b: u8[], off: i32, v: f32): void -> @nish.setF32LE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.setI32LE
+  escaping: off
+  calls: nish.bytesWindow nish.setI32LE
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1 nish.setI32LE#0
+  stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+  callee +1:3 setI32LE -> @nish.setI32LE
+function setF32BE(b: u8[], off: i32, v: f32): void -> @nish.setF32BE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.setI32BE
+  escaping: off
+  calls: nish.bytesWindow nish.setI32BE
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1 nish.setI32BE#0
+  stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+  callee +1:3 setI32BE -> @nish.setI32BE
 function bytesRunEnd(b: u8[], to: i32): i32 -> @nish.bytesRunEnd
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: to
