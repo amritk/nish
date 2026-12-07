@@ -229,8 +229,17 @@ const RUNTIME_TEXT_UNIT_BUDGET = 1787
  * 32): `nish_file_close` tells `runtime-host.c` when the descriptor it closes is the
  * signal pipe (a weak call to `nish_signal_fd_closing`, so that this file still links
  * beside only `runtime.c` and `runtime-text.c`), +21. The ceiling stands, leaving 106.
+ *
+ * **Raised to 6,144 for the path bridges** (#2888: `mkdirSyncResult`, `readdirSyncResult`,
+ * `realpathSyncResult`), measured **5,999 bytes** on 2026-12-07, same toolchain, from
+ * 5,782: under `-ffunction-sections`, `nish_mkdir_status` 63, `nish_readdir_list` 413 and
+ * `nish_realpath_into` 85 carry the errno out, and `nish_mkdir` (39 → 13), `nish_readdir`
+ * (388 → 27) and `nish_realpath` (39 → 27) become calls that keep their old answers, +162
+ * across the six. The rest is the unsplit file's layout. `src/` still calls the old names
+ * under the rolling freeze, so both entries stay. The budget is the next 256-byte
+ * boundary, leaving 145.
  */
-const RUNTIME_OS_TEXT_BUDGET = 5888
+const RUNTIME_OS_TEXT_BUDGET = 6144
 /**
  * Ceiling on the same `runtime.c` compiled with `-DNISH_THREADS=1`, which is the build
  * `--threads` links (WP20 T0): the arena and the RNG seed become `_Thread_local`.
