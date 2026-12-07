@@ -201,7 +201,7 @@ export const refuseExpressionForm = (ctx: CheckContext, node: Node): void => {
       }
       break
     case NodeKind.New:
-      // WP64 S2: `new Temporal.PlainTime(13, 5)` is answered by `checkNew`.
+      // WP64 S2: `new Temporal.PlainTime(...)` is refused by `checkNew`, naming `Temporal.PlainTime.of`.
       if (node.children[0].kind !== NodeKind.Ident && temporalDotted(node.children[0]) === "") {
         ctx.error(node.children[0], "`new` requires a class name")
       }

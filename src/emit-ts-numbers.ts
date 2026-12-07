@@ -634,6 +634,16 @@ const callRow = (walk: Walk, node: Node, operands: Operands): string | null => {
     } else if (type === T_U64) {
       replacement = method === "min" ? "minU64" : "maxU64"
     }
+  } else if (
+    method === "ctz32" ||
+    method === "popcount32" ||
+    method === "clz64" ||
+    method === "ctz64" ||
+    method === "popcount64"
+  ) {
+    // Node's `Math` has only `clz32`; the others, and every 64-bit count of a
+    // BigInt, are the core's (`runtime/core/numbers.mjs`).
+    replacement = method
   } else if (method === "sign" && isBig(type)) {
     replacement = "signI64"
   } else if (method === "abs") {

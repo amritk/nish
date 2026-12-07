@@ -2,5 +2,7 @@
 export const main = (): void => {
   const a = Temporal.PlainDate.from("2024-01-01")
   const b = Temporal.PlainDate.from("2024-03-01")
-  console.log(a.until(b, { largestUnit: "day" }, 1).toString())
+  if (a.ok && b.ok) {
+    console.log(a.value.until(b.value, { largestUnit: "day" }, 1).toString())
+  }
 }

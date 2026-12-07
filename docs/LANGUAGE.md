@@ -10085,9 +10085,9 @@ and `io_nish_import_global` and comparing the two bodies.
 | [`nish:panic`](reference/nish-panic.md) | a panic for misuse, allowed by default |
 
 **[`nish:fs`](reference/nish-fs.md)** exports `readFileSync`,
-`readFileBytesSync`, `writeFileSync`,
+`readBytesSync`, `readFileBytesSync`, `writeFileSync`,
 `appendFileSync`, `writeFileBytesSync`, `renameSync`, `unlinkSync`,
-`writeFileSyncMode`, `createFileExclusiveSync`, `mkdirSync`,
+`writeFileSyncMode`, `createFileSync`, `createFileExclusiveSync`, `mkdirSync`,
 `mkdirSyncMode`, `isDirectorySync`, `readdirSync`, `realpathSync`,
 `statMtimeSync`.
 
@@ -10265,6 +10265,8 @@ The reference for each member of `Math`, with its parameters, its answer and its
 | `Math.abs` | any numeric `T` | `T` | none |
 | `Math.min`, `Math.max` | `T, T` | `T` | none |
 | `Math.clz32` | `i32 \| u32` | `integer<0, 32>` | none |
+| `Math.ctz32`, `Math.popcount32` | `i32 \| u32` | `integer<0, 32>` | none |
+| `Math.clz64`, `Math.ctz64`, `Math.popcount64` | `i64 \| u64` | `integer<0, 64>` | none |
 | `Math.sign` | any numeric `T` | `T` | none |
 | `Math.imul` | two of `i32 \| u32` | `i32` | none |
 | `Math.random` | nothing | `f64` | write |
@@ -10367,6 +10369,30 @@ operand type is refused rather than converted.
 - *Tests:* `math_clz32`; `reject_math_clz32_type`
   (`` `Math.clz32` expects an i32 or a u32, got f64 (convert with toI32 or toU32) ``).
 
+**`Math.ctz32(x: i32 | u32): integer<0, 32>`** answers the trailing zero
+bits of `x`'s 32 bits and **`Math.popcount32(x: i32 | u32): integer<0, 32>`**
+its set bits; **`Math.clz64`**, **`Math.ctz64`** and **`Math.popcount64`**
+take an `i64 | u64` and answer the leading zero, trailing zero and set bits
+of its 64 bits as an `integer<0, 64>`. JavaScript has none of the five. An
+`i64` counts its two's-complement bits, as a `u64` with the same bits does,
+so `Math.popcount64(toI64(-1))` is `64` and `Math.clz64` of a negative is
+`0`. Zero is defined: `Math.ctz32(0)` is `32`, and `Math.clz64(0)` and
+`Math.ctz64(0)` are `64`. The answers are ranged like `Math.clz32`'s, so
+`63 - Math.clz64(w)`, the index of a word's highest set bit, and
+`63 - Math.ctz64(w)` need no overflow check. Any other operand type, a
+32-bit integer to a 64-bit member included, is refused rather than
+converted, for `Math.clz32`'s reason.
+
+- *Lowering:* `llvm.cttz.i32` with `i1 false` and `llvm.ctpop.i32`;
+  `llvm.ctlz.i64` and `llvm.cttz.i64` with `i1 false` and `llvm.ctpop.i64`,
+  each followed by a `trunc` of the `i64` answer to `i32`. Under
+  `--emit-ts` the five are helpers in `runtime/core/numbers.mjs`, the 64-bit
+  three over a `BigInt` masked to 64 bits.
+- *Tests:* `math_bitcount32`, `math_bitcount64`; `reject_math_ctz64_type`
+  (`` `Math.ctz64` expects an i64 or a u64, got i32 (convert with toI64 or toU64) ``),
+  `reject_math_popcount32_type`
+  (`` `Math.popcount32` expects an i32 or a u32, got f64 (convert with toI32 or toU32) ``).
+
 **`Math.sign(x: T): T` for any numeric `T`** answers `-1`, `0` or `1` in
 `x`'s own type (a ranged `x` answers its base type). A float `-0` and `NaN`
 come back as JavaScript gives them.
@@ -10406,21 +10432,24 @@ argument is typed `f64` by context (`Math.sqrt(2)` works in both modes).
 The global `Temporal` is the subset of TC39's Temporal that
 [`nish/temporal`](reference/temporal.md) implements, with no import: the ISO
 8601 calendar's dates, times, date-times, durations and instants, and no time
-zone. A module that writes `Temporal.PlainDate.from(s)`, `new
-Temporal.PlainTime(13, 5)`, `Temporal.Now.instant()` or a type
+zone. A module that writes `Temporal.PlainDate.from(s)`,
+`Temporal.PlainTime.of(13, 5, 0, 0, 0, 0)`, `Temporal.Now.instant()` or a type
 `Temporal.PlainDate` is compiled as if it imported that name from
 `nish/temporal`, as `Math.atan2` is `std/math.ts`'s, so the value is the
-module's class and a call is its function. The same source runs under Node's
-own `Temporal` and prints the same lines, which the emit-ts differential holds
-it to. The reference for each member is its doc comment in
+module's class and a call is its function. A call that can fail returns a
+`Result` where Node's `Temporal` throws, so only a source whose calls cannot
+fail, the clock, the `compare` of every class but `Duration`, and the
+methods that return a plain value, runs unchanged under Node's own `Temporal`; the
+emit-ts differential holds that subset to the same lines. The reference for each member is its doc comment in
 [`runtime/nish.d.ts`](../runtime/nish.d.ts); the rules are here.
 
 | Spelling | Is | Effect |
 | --- | --- | --- |
-| `Temporal.PlainDate`, `.PlainTime`, `.PlainDateTime`, `.Duration`, `.Instant` | the class, in `new` and as a type | none |
-| `Temporal.X.from(s: string)` | the parse; a string it cannot read panics | none |
-| `Temporal.X.compare(a, b)` | `-1`, `0` or `1` as an `i32` | none |
-| `Temporal.Instant.fromEpochMilliseconds(ms: f64)` | the instant | none |
+| `Temporal.PlainDate`, `.PlainTime`, `.PlainDateTime`, `.Duration`, `.Instant` | the class, as a type | none |
+| `Temporal.X.of(...)` | the value built from its fields, a `Result` | none |
+| `Temporal.X.from(s: string)` | the parse, a `Result` | none |
+| `Temporal.X.compare(a, b)` | `-1`, `0` or `1` as an `i32`; for `Duration`, a `Result`, whose error is the `RangeError` a year, month or week raises | none |
+| `Temporal.Instant.fromEpochMilliseconds(ms: f64)` | the instant, a `Result` that refuses a fraction or a value outside Temporal's range | none |
 | `Temporal.Now.instant()` | the wall clock now | `clock` |
 
 **A dotted type is a class.** `let d: Temporal.PlainDate` names the class
@@ -10443,7 +10472,9 @@ that imports `nish/temporal`.
   `d.until("2024-03-01")`;
 - a member the subset does not name, `Temporal.ZonedDateTime` or
   `Temporal.Now.plainDateISO()`;
-- `new Temporal.Instant(...)`, whose argument is a `bigint`;
+- `new Temporal.X(...)`, whose fields are checked: the message names
+  `Temporal.X.of(...)`, and for `Temporal.Instant`, whose argument is a
+  `bigint`, `Temporal.Instant.fromEpochMilliseconds`;
 - `Temporal` used as a value, `const T = Temporal`.
 
 **An options bag is an object literal.** `until`, `since`, `round`,
@@ -10455,13 +10486,18 @@ default (see "Interfaces and object literals"), so `d.until(e, { largestUnit: "m
 names only the options it changes. Left out, each method takes Temporal's
 defaults: `until` and `since` answer in days for a date or a date-time, hours
 for a time and seconds for an instant, and `add` and `with` constrain a day
-past a month's end. A unit, mode or increment Temporal refuses panics.
+past a month's end. A unit, mode or increment Temporal refuses is an error,
+as below.
 
-**A failure is a panic.** Where Temporal throws a `RangeError`, a value out of
-range, a string `from` cannot parse, a duration with mixed signs, the program
-panics with a message that starts `RangeError:`. `nish/temporal`'s
-`plainDateFromOrNull`, its `...OrNull` twin for each other class, and
-`tryPlainDateFrom` are the forms that answer instead.
+**A failure is a `Result`.** Where Temporal throws a `RangeError` or a
+`TypeError`, a value out of range, a string `from` cannot parse, a duration
+with mixed signs, an option it refuses, the call returns `Err` with the text
+the exception would carry, which starts `RangeError:` or `TypeError:`. `of`,
+`from`, `add`, `subtract`, `until`, `since`, `round`, `with` and `total`
+return a `Result`; `.orReturn()` passes an error up, as for any `Result`. A
+method that cannot fail, `toString`, `equals`, `negated`, a field, returns its
+value. `nish/temporal`'s `plainDateFromOrNull`, and its `...OrNull` twin for
+each other class, answer `null` instead.
 
 - *Lowering:* an ordinary call of `nish/temporal`'s function or constructor.
 - *Tests:* `tests/link/temporal_global` and its emit-ts twin
@@ -10469,7 +10505,8 @@ panics with a message that starts `RangeError:`. `nish/temporal`'s
   `tests/link/temporal_global_until_options`; the negatives
   `tests/link/temporal_global_options`, `temporal_global_until_extra`,
   `temporal_global_method_bag`, `temporal_global_method_string`,
-  `temporal_global_outside`, `temporal_global_new_instant`.
+  `temporal_global_outside`, `temporal_global_new_instant`,
+  `temporal_global_new_checked`.
 
 ### Numeric conversions
 
@@ -11933,14 +11970,18 @@ Reference: [`nish:fs`](reference/nish-fs.md).
 | Function | Takes | Gives | Effect |
 | --- | --- | --- | --- |
 | `readFileSync` | `string` | `Result<string, i32>` | write |
-| `readFileBytesSync` | `string` | `u8[] \| null` | write |
+| `readBytesSync` | `string` | `Result<u8[], i32>` | write |
+| `readFileBytesSync` (deprecated) | `string` | `u8[] \| null` | write |
 | `writeFileSync` | `string, string` | `Result<void, i32>` | write |
+| `writeFileSync` | `string, readonly u8[]` | `Result<void, i32>` | write |
+| `writeFileSync` | `string, string, i32` | `Result<void, i32>` | write |
 | `appendFileSync` | `string, string` | `Result<void, i32>` | write |
-| `writeFileBytesSync` | `string, readonly u8[]` | `i32` | write |
+| `writeFileBytesSync` (deprecated) | `string, readonly u8[]` | `i32` | write |
 | `renameSync` | `string, string` | `i32` | write |
 | `unlinkSync` | `string` | `i32` | write |
-| `writeFileSyncMode` | `string, string, i32` | `i32` | write |
-| `createFileExclusiveSync` | `string, string, i32` | `i32` | write |
+| `writeFileSyncMode` (deprecated) | `string, string, i32` | `i32` | write |
+| `createFileSync` | `string, string, i32` | `Result<void, i32>` | write |
+| `createFileExclusiveSync` (deprecated) | `string, string, i32` | `i32` | write |
 | `mkdirSyncMode` | `string, i32` | `i32` | write |
 | `fileOpen` | `string` | `i32` | write |
 | `fileReadAt` | `i32, u8[], i32, i32, i64` | `i32` | write |
@@ -11966,7 +12007,20 @@ answers `Err(27)` where a native build reads it.
   (`` `readFileSync` expects an argument of type string, got i32 ``),
   `reject_read_result_discarded`.
 
-**`readFileBytesSync(path: string): u8[] | null`** answers the file's
+**`readBytesSync(path: string): Result<u8[], i32>`** answers the file's
+**bytes**, as they are on disk, or `Err` of exactly the errno `readFileSync`
+answers for that path (`Err(2)` for a missing one, WASI's numbering on a WASI
+build). The `u8[]` has `length === capacity` and belongs to the program, which
+may return it out of the scope that read it. It never exits or panics on an
+I/O error, a dropped result is refused, and a `wasm32` build has none, as for
+`readFileSync`. Under Node and `--emit-ts` it is a Nish `Result` of
+`Array.from(fs.readFileSync(path))`.
+
+- *Tests:* `file_result_forms` (every byte value round trips, natively, under
+  WASI and `--emit-ts`), `fs_mode`; `reject_read_bytes_result_discarded`.
+
+**`readFileBytesSync(path: string): u8[] | null`** is deprecated: use
+`readBytesSync`, which keeps the errno this drops. It answers the file's
 **bytes**, as they are on disk, or `null` for exactly the paths
 `readFileSync` answers an `Err` for. The
 result is an ordinary arena `u8[]` with `length === capacity`, narrowed with
@@ -11986,13 +12040,33 @@ I/O error, and a dropped result is refused, as for `readFileSync`.
 
 - *Tests:* `io_files`, `panics_io_exit`; `reject_write_result_discarded`.
 
+**`writeFileSync(path: string, bytes: readonly u8[]): Result<void, i32>`** is
+the byte form: it creates or truncates the file (`0644`) and writes the
+array's bytes as they are, answering as the string form does, a symbolic
+link as the last component refused with `Err(40)`.
+
+- *Tests:* `file_result_forms`, `fs_mode` (the bytes `0, 128, 255` read back);
+  `reject_write_bytes_result_discarded`.
+
+**`writeFileSync(path: string, data: string, mode: i32): Result<void, i32>`**
+is the mode form: the write `writeFileSyncMode` makes, the file left at
+exactly `mode` before its first byte, answering `Ok()` or `Err` of the
+positive errno that function answers negated (`Err(22)` for a mode outside
+`0..0o777`, `Err(40)` for a symbolic link). A WASI build answers `Err` of
+ENOSYS (`52`), as `writeFileSyncMode` answers `-52` there.
+
+- *Tests:* `file_result_forms`, `fs_mode` (mode `600` read back by `stat`,
+  a `0644` file narrowed, `Err(13)` in a directory it cannot write when not
+  run as root); `reject_write_mode_result_discarded`.
+
 **`appendFileSync(path: string, data: string): Result<void, i32>`** creates
 or appends and writes, answering as `writeFileSync` does. A symbolic link as
 the last component is refused, as for `writeFileSync`.
 
 - *Tests:* `io_files`; `reject_append_result_discarded`.
 
-**`writeFileBytesSync(path: string, bytes: readonly u8[]): i32`** creates or
+**`writeFileBytesSync(path: string, bytes: readonly u8[]): i32`** is
+deprecated: use `writeFileSync(path, bytes)`, which answers a `Result`. It creates or
 truncates the file (`0644`) and writes the array's bytes as they are. A
 symbolic link as the last component is refused (`-40` ELOOP). It
 **answers** `bytes.length` or a negative errno, never a panic.
@@ -12018,7 +12092,8 @@ fallback to `rmdir`. It answers `0`, or a negative errno. Never a panic.
   `reject_unlink_type`, `reject_unlink_wasm`.
 
 **`writeFileSyncMode(path: string, data: string, mode: i32): i32`** is
-`writeFileSync` with the file left at exactly `mode`. An `fchmod(2)` sets it
+deprecated: use `writeFileSync(path, data, mode)`, which answers a `Result`.
+It is `writeFileSync` with the file left at exactly `mode`. An `fchmod(2)` sets it
 **before the first byte is written**, so the umask cannot widen it and a
 wider existing file is narrowed before it holds the new contents. A
 descriptor opened before is not revoked. The file is written **in place**: a
@@ -12033,7 +12108,17 @@ applied). It answers the length written, or a negative errno. Never a panic.
   by `stat`, umask `022` and `077`); `reject_write_file_mode_arity`,
   `reject_write_file_mode_type`, `reject_write_file_mode_wasm`.
 
+**`createFileSync(path: string, data: string, mode: i32): Result<void, i32>`**
+is `createFileExclusiveSync` answering a `Result`: `Ok()`, `Err(17)` (EEXIST)
+when any name is already at `path`, whose bytes it leaves, or `Err` of the
+errno the mode form of `writeFileSync` answers. A WASI build answers `Err` of
+ENOSYS (`52`). A dropped result is refused.
+
+- *Tests:* `file_result_forms`, `fs_mode` (mode `600`, `Err(17)` the second
+  time with the first bytes kept); `reject_create_file_result_discarded`.
+
 **`createFileExclusiveSync(path: string, data: string, mode: i32): i32`** is
+deprecated: use `createFileSync`, which answers a `Result`. It is
 `O_CREAT|O_EXCL` at exactly `mode`, set as for `writeFileSyncMode`. It
 answers `-17` **EEXIST** when any name is already there, a dangling symbolic
 link included, which is never followed. Exactly one of any number of racing
@@ -12058,7 +12143,7 @@ panic.
 
 #### A file a window at a time
 
-`readFileBytesSync` answers the whole file; these four read it **a window at
+`readBytesSync` answers the whole file; these four read it **a window at
 a time** into a `u8[]` the program owns, so memory follows the window rather
 than the file, and a file past 2^31 − 1 bytes is readable (WP44,
 [wp44-streaming-files.md](wp44-streaming-files.md)). No call allocates. Every
@@ -12141,11 +12226,11 @@ as it came in (`tests/cases/io_write_bytes`, compared with
 prelude (`runtime/nish.mjs`) `String.fromBytes` makes each byte one UTF-16
 unit, which leaves as UTF-8, so a byte above 127 becomes two; under
 `--emit-ts` the bytes decode as UTF-8 and a byte that is not UTF-8 becomes
-U+FFFD. `writeBytes` and `writeFileBytesSync` send a `u8[]` as it is on
+U+FFFD. `writeBytes` and the byte form of `writeFileSync` send a `u8[]` as it is on
 every host, and are the route for bytes that are not text.
 
-Paths are relative to the working directory. `readFileSync`
-and `readFileBytesSync` treat a file longer than
+Paths are relative to the working directory. `readFileSync`,
+`readBytesSync` and `readFileBytesSync` treat a file longer than
 2^31 − 1 bytes as one they cannot read, in both number modes, which matches
 Node. Every path, name and argument a builtin hands the OS that holds a NUL
 byte is refused as a missing path is — `null`, `false`, `-1`, `cannot …`
@@ -14110,8 +14195,8 @@ that are not a valid string. Natively the string's bytes are the array's, so
 UTF-16 unit, as `fromCharCode` makes it, so ASCII agrees and a byte above
 127 does not (a C row, [wp33-round-trip.md](wp33-round-trip.md) §3.2); under
 `--emit-ts` the bytes decode as UTF-8, a sequence that is not UTF-8 to
-U+FFFD. Bytes that are not text go out through `writeBytes` and
-`writeFileBytesSync`, which agree on every host. `src/` does not call it
+U+FFFD. Bytes that are not text go out through `writeBytes` and the byte
+form of `writeFileSync`, which agree on every host. `src/` does not call it
 until the release that ships it (the rolling freeze).
 
 - *Lowering:* one range check, one allocation and one `memcpy`
@@ -15544,8 +15629,8 @@ policy](#the-capability-policy); without one, the set is a report.
 | `env` | `getenv`, `geteuid` (`caps_env`) |
 | `exit` | `process.exit`, and `exit` from `nish:process` (`caps_exit`) |
 | `ffi` | any call to a `declare function` (`caps_ffi`) |
-| `fs.read` | `readFileSync`, `readFileBytesSync`, `readdirSync`, `realpathSync`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`) |
-| `fs.write` | `writeFileSync`, `appendFileSync`, `mkdirSync` (`caps_fs_write`), `writeFileBytesSync`, `renameSync`, `unlinkSync` (`caps_fs_replace`), `writeFileSyncMode`, `createFileExclusiveSync`, `mkdirSyncMode` (`caps_fs_mode`) |
+| `fs.read` | `readFileSync`, `readBytesSync`, `readFileBytesSync`, `readdirSync`, `realpathSync`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`) |
+| `fs.write` | `writeFileSync`, `appendFileSync`, `mkdirSync` (`caps_fs_write`), `writeFileBytesSync`, `renameSync`, `unlinkSync` (`caps_fs_replace`), `writeFileSyncMode`, `createFileSync`, `createFileExclusiveSync`, `mkdirSyncMode` (`caps_fs_mode`) |
 | `net` | every `nish:net` export (`caps_net`) |
 | `process.spawn` | `spawnSync`, `spawnSyncTo` (`caps_process_spawn`), `spawnPiped` (`caps_process_spawn_piped`), `spawnPipedWithin` (`caps_process_spawn_piped_within`), `spawn`, `kill`, `waitPid` (`caps_process_wait`), `setNice`, `setIdlePriority`, `setCpuAffinity` (`caps_process_nice`) |
 | `signal` | `signalFd`, `readSignal` (`caps_signal`) |
@@ -17544,7 +17629,9 @@ siblings
   `k` may be named constants, read from 0 to 2^31 - 2), `toI32` of
   a `u32` whose range fits as that range, and the builtins with a documented
   range: `s.charCodeAt(i)` as `[0, 255]` (it answers a byte) and
-  `Math.clz32(x)` as `[0, 32]` (`tests/cases/deny_panics_mask`,
+  `Math.clz32(x)`, `Math.ctz32(x)` and `Math.popcount32(x)` as `[0, 32]` and
+  `Math.clz64(x)`, `Math.ctz64(x)` and `Math.popcount64(x)` as `[0, 64]`
+  (`tests/cases/math_bitcount64`, `tests/cases/deny_panics_mask`,
   `deny_panics_i32_mask_const`, `deny_panics_charcode`); every other
   one is checked (`tests/cases/panics_overflow`). A `nish:unsafe`
   `wrappingAdd`, `wrappingSub` or `wrappingMul` is checked nowhere and is not

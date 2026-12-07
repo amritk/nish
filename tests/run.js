@@ -4169,7 +4169,28 @@ if (dealtHere("fileWasi")) {
     "file_open_errors",
     "file_size_large",
     "mem_file_stream_flat",
+    "file_result_forms",
   ]
+  // The runs whose WASI answer is not the native one. wasi-libc numbers its
+  // errnos its own way (ENOENT is 44), and `readBytesSync` and the byte
+  // `writeFileSync` hand them on as `readFileSync` does; the mode writers have
+  // no file modes to apply there and answer ENOSYS (52) before they open, as
+  // their twins do, so nothing is created and the lock reads back as missing.
+  const WASI_OUT = {
+    file_result_forms: [
+      "bytes written: true",
+      "bytes read: 256 same true from 0x80 128 churn 64",
+      "mode written: false",
+      "mode read: failed",
+      "created: false",
+      "created again: 52",
+      "lock holds: failed",
+      "missing readBytesSync: 44",
+      "missing writeFileSync bytes: 44",
+      "missing writeFileSync mode: 52",
+      "missing createFileSync: 52",
+    ].join("\n"),
+  }
   if (WASI_SYSROOT && has("wasm-ld")) {
     const fileDir = path.join(buildDir, "file-wasi")
     fs.rmSync(fileDir, { recursive: true, force: true })
@@ -4190,7 +4211,7 @@ if (dealtHere("fileWasi")) {
               timeout: 60000,
             })
           : built
-      const want = fs.readFileSync(path.join(casesDir, `${name}.out`), "utf8")
+      const want = WASI_OUT[name] ?? fs.readFileSync(path.join(casesDir, `${name}.out`), "utf8")
       check(
         `${name}: the \`--profile wasi\` build (sysroot ${WASI_SYSROOT}) prints its .out`,
         ran.status === 0 && ran.stdout.trim() === want.trim(),
@@ -4268,7 +4289,11 @@ if (SHARD === 1 && selects("std_temporal_tzdata", "embed-tzdata", "wasi")) {
       "",
       "export const main = (): void => {",
       '  const city = "Tokyo"',
-      '  console.log(instantFrom("2024-01-01T00:00:00Z").toZonedDateTimeISO("Asia/" + city).toString())',
+      '  const at = instantFrom("2024-01-01T00:00:00Z")',
+      "  if (at.ok) {",
+      '    const zoned = at.value.toZonedDateTimeISO("Asia/" + city)',
+      "    console.log(zoned.ok ? zoned.value.toString() : zoned.error)",
+      "  }",
       "}",
       "",
     ].join("\n")
@@ -4284,8 +4309,8 @@ if (SHARD === 1 && selects("std_temporal_tzdata", "embed-tzdata", "wasi")) {
       check(
         "std_temporal_tzdata: under `--embed-tzdata=named` a zone the source never names misses, and the RangeError names `--embed-tzdata`",
         built.status === 0 &&
-          ran.status !== 0 &&
-          ran.stderr.includes(
+          ran.status === 0 &&
+          ran.stdout.includes(
             '"Asia/Tokyo" is not a time zone (this build embeds only the zones its source names: build with --embed-tzdata for every zone)'
           ),
         shown(ran)
@@ -4306,8 +4331,13 @@ if (SHARD === 1 && selects("std_temporal_tzdata", "embed-tzdata", "wasi")) {
       'import { instantFrom, zonedDateTimeFrom } from "nish/temporal"',
       "",
       "export const main = (): void => {",
-      '  console.log(zonedDateTimeFrom("2024-03-10T12:00:00-04:00[America/New_York]").toString())',
-      '  console.log(instantFrom("2024-01-01T00:00:00Z").toZonedDateTimeISO("Europe/Paris").toString())',
+      '  const zoned = zonedDateTimeFrom("2024-03-10T12:00:00-04:00[America/New_York]")',
+      "  console.log(zoned.ok ? zoned.value.toString() : zoned.error)",
+      '  const at = instantFrom("2024-01-01T00:00:00Z")',
+      "  if (at.ok) {",
+      '    const paris = at.value.toZonedDateTimeISO("Europe/Paris")',
+      "    console.log(paris.ok ? paris.value.toString() : paris.error)",
+      "  }",
       "}",
       "",
     ].join("\n")
@@ -4323,9 +4353,9 @@ if (SHARD === 1 && selects("std_temporal_tzdata", "embed-tzdata", "wasi")) {
     twice.status === 1 && twiceCodes.length === 1 && twiceCodes[0].includes('"code":"NL2855"'),
     shown(twice)
   )
-  // epochNanosecondsI64 past either end of the i64 range panics with a
-  // RangeError, never wraps: one nanosecond past each end, Instant and
-  // ZonedDateTime, each in a program of its own so one panic cannot hide another.
+  // epochNanosecondsI64 past either end of the i64 range answers an `Err` with
+  // its RangeError, never wraps: one nanosecond past each end, Instant and
+  // ZonedDateTime, each in a program of its own.
   const nsCases = [
     ["instant-low", 'instantFrom("1677-09-21T00:12:43.145224191Z")', "Instant"],
     ["instant-high", 'instantFrom("2262-04-11T23:47:16.854775808Z")', "Instant"],
@@ -4339,7 +4369,11 @@ if (SHARD === 1 && selects("std_temporal_tzdata", "embed-tzdata", "wasi")) {
         'import { instantFrom, zonedDateTimeFrom } from "nish/temporal"',
         "",
         "export const main = (): void => {",
-        `  console.log(\`\${${value}.epochNanosecondsI64()}\`)`,
+        `  const at = ${value}`,
+        "  if (at.ok) {",
+        "    const ns = at.value.epochNanosecondsI64()",
+        "    console.log(ns.ok ? `${ns.value}` : ns.error)",
+        "  }",
         "}",
         "",
       ].join("\n")
@@ -4351,11 +4385,11 @@ if (SHARD === 1 && selects("std_temporal_tzdata", "embed-tzdata", "wasi")) {
     })
     const ran = built.status === 0 ? spawnSync(path.join(out, "app"), [], { encoding: "utf8" }) : built
     check(
-      `std_temporal: ${what}.epochNanosecondsI64 one nanosecond past the i64 range (${name}) panics with its RangeError`,
+      `std_temporal: ${what}.epochNanosecondsI64 one nanosecond past the i64 range (${name}) answers its RangeError`,
       built.status === 0 &&
-        ran.status !== 0 &&
-        ran.stdout === "" &&
-        ran.stderr.includes(`RangeError: ${what}: epochNanosecondsI64 is outside the i64 range, 1677-09-21 to 2262-04-11`),
+        ran.status === 0 &&
+        ran.stdout ===
+          `RangeError: ${what}: epochNanosecondsI64 is outside the i64 range, 1677-09-21 to 2262-04-11\n`,
       shown(ran)
     )
   }
@@ -20910,14 +20944,15 @@ if (dealtHere("arrayChecks")) {
 
     /**
      * A fresh allocation per call: `noalias` on a pointer return, as the runtime
-     * table uses it, or a string stored through a `writeonly` out-pointer, as
-     * `nish_read_file` hands back the text of `readFileSync`'s `Ok`.
+     * table uses it, or a string or array stored through a `writeonly` out-pointer, as
+     * `nish_read_file` hands back the text of `readFileSync`'s `Ok` and
+     * `nish_read_bytes` the array of `readBytesSync`'s.
      */
     const allocatesFreshMemory = (fn) => {
       const ret = returnPart(fn)
       return (
         (/\bnoalias\b/.test(ret) && /(?:i8\*|%struct\.nish_array\*)$/.test(ret)) ||
-        /i8\*\* noundef nonnull nocapture writeonly\)$/.test(fn.signature)
+        /(?:i8\*\*|%struct\.nish_array\*\*) noundef nonnull nocapture writeonly\)$/.test(fn.signature)
       )
     }
 
@@ -21106,28 +21141,30 @@ if (dealtHere("arrayChecks")) {
         )
         continue
       }
-      // `readFileSync` answers a `Result<string, i32>`, through an out-parameter
-      // `@nish_read_file` fills (`i8**`), a shape the generator below does not
-      // write, so its probe is written out: the `Result` it returns holds the
-      // string the arena must keep.
-      if (builtin === "readFileSync") {
+      // `readFileSync` and `readBytesSync` answer a `Result<string, i32>` and a
+      // `Result<u8[], i32>`, through an out-parameter `@nish_read_file` (`i8**`)
+      // or `@nish_read_bytes` (`%struct.nish_array**`) fills, a shape the
+      // generator below does not write, so their probe is written out: the
+      // `Result` it returns holds the string or array the arena must keep.
+      const resultReads = { readFileSync: "string", readBytesSync: "u8[]" }
+      if (builtin in resultReads) {
         const probeSrc = [
-          "export const probe = (arg0: string): Result<string, i32> => {",
+          `export const probe = (arg0: string): Result<${resultReads[builtin]}, i32> => {`,
           // biome-ignore lint/suspicious/noTemplateCurlyInString: Nish source text; the template is the program's
           "  const label = `probe ${arg0}`;",
           "  console.log(label);",
-          "  return readFileSync(arg0);",
+          `  return ${builtin}(arg0);`,
           "};",
           "",
         ].join("\n")
-        const probeTs = path.join(buildDir, "alloc_probe_readFileSync.ts")
-        const probeLl = path.join(buildDir, "alloc_probe_readFileSync.ll")
+        const probeTs = path.join(buildDir, `alloc_probe_${builtin}.ts`)
+        const probeLl = path.join(buildDir, `alloc_probe_${builtin}.ll`)
         fs.writeFileSync(probeTs, probeSrc)
         const r = spawnNish([probeTs, "-o", probeLl], { cwd: root, encoding: "utf8" })
         const ir = r.status === 0 ? fs.readFileSync(probeLl, "utf8") : r.stderr
         const body = ir.match(/^define [^\n]*@probe\([^\n]*\{\n([\s\S]*?)^\}/m)?.[1] ?? ""
         check(
-          "readFileSync: a function returning its result keeps the arena (no nish_arena_release before the ret)",
+          `${builtin}: a function returning its result keeps the arena (no nish_arena_release before the ret)`,
           r.status === 0 &&
             body.includes(`@${symbol}(`) &&
             body.includes("@nish_str_concat(") &&
@@ -52947,6 +52984,25 @@ export const main = (): number => {
     r = createFileExclusiveSync(at, "held\\n", 0o600);
   } else if (op === "mkdir700") {
     r = mkdirSyncMode(at, 0o700);
+  } else if (op === "result600") {
+    const w = writeFileSync(at, "secret\\n", 0o600);
+    r = w.ok ? 0 : -w.error;
+  } else if (op === "create") {
+    const c = createFileSync(at, "held\\n", 0o600);
+    r = c.ok ? 0 : -c.error;
+  } else if (op === "bytes") {
+    const bytes: u8[] = [0x00, 0x80, 0xff];
+    const b = writeFileSync(at, bytes);
+    r = b.ok ? 0 : -b.error;
+  } else if (op === "setuid") {
+    const w = writeFileSync(at, "secret\\n", 0o4600);
+    r = w.ok ? 0 : -w.error;
+  } else if (op === "setgid") {
+    const c = createFileSync(at, "held\\n", 0o2600);
+    r = c.ok ? 0 : -c.error;
+  } else if (op === "negmode") {
+    const c = createFileSync(at, "held\\n", -1);
+    r = c.ok ? 0 : -c.error;
   }
   if (op === "take") {
     return r >= 0 ? 0 : -r;
@@ -53035,6 +53091,89 @@ export const main = (): number => {
       )
       check(
         `fs_mode: under ${side === "native" ? "the native build" : "runtime/nish.mjs"} the modes read back with fs.statSync are the ones asked for, a link is refused, a taken path is -17 and a failed exclusive create leaves no file`,
+        got.join("\n") === want.join("\n"),
+        `--- want\n${want.join("\n")}\n--- got\n${got.join("\n")}`
+      )
+      // The Result forms (#2887) go through the same writers: Ok is 0 here
+      // and Err is the errno negated, as the old forms answer it. Each row
+      // below asks one of RT-24's or RT-25's properties of them directly.
+      got.length = 0
+      want.length = 0
+      row("Result form", `${run("result600", at("rnew"))} mode ${modeOf(at("rnew"))}`, "exit 0 result600 0 mode 600")
+      fs.writeFileSync(at("rold"), "an older and longer text\n", { mode: 0o644 })
+      fs.chmodSync(at("rold"), 0o644)
+      row(
+        "Result form over a 0644 file",
+        `${run("result600", at("rold"))} mode ${modeOf(at("rold"))} ${JSON.stringify(fs.readFileSync(at("rold"), "utf8"))}`,
+        `exit 0 result600 0 mode 600 ${JSON.stringify("secret\n")}`
+      )
+      row("createFileSync", `${run("create", at("rlock"))} mode ${modeOf(at("rlock"))}`, "exit 0 create 0 mode 600")
+      row(
+        "createFileSync again",
+        `${run("create", at("rlock"))} ${JSON.stringify(fs.readFileSync(at("rlock"), "utf8"))}`,
+        `exit 1 create -17 ${JSON.stringify("held\n")}`
+      )
+      row(
+        "byte form",
+        `${run("bytes", at("rbytes"))} ${[...fs.readFileSync(at("rbytes"))].join(",")}`,
+        "exit 0 bytes 0 0,128,255"
+      )
+      row(
+        "Result form through a link",
+        `${run("result600", at("link"))} target ${modeOf(at("target"))}`,
+        `exit 1 result600 ${ELOOP} target 644`
+      )
+      row(
+        "byte form through a link",
+        `${run("bytes", at("link"))} target ${modeOf(at("target"))} ${JSON.stringify(fs.readFileSync(at("target"), "utf8"))} still a link ${fs.lstatSync(at("link")).isSymbolicLink()}`,
+        `exit 1 bytes ${ELOOP} target 644 ${JSON.stringify("the target's own bytes\n")} still a link true`
+      )
+      row(
+        "Result form at setuid 0o4600",
+        `${run("setuid", at("rsetuid"))} made ${fs.existsSync(at("rsetuid"))}`,
+        "exit 1 setuid -22 made false"
+      )
+      row(
+        "createFileSync at setgid 0o2600",
+        `${run("setgid", at("rsetgid"))} made ${fs.existsSync(at("rsetgid"))}`,
+        "exit 1 setgid -22 made false"
+      )
+      row(
+        "createFileSync at a negative mode",
+        `${run("negmode", at("rnegmode"))} made ${fs.existsSync(at("rnegmode"))}`,
+        "exit 1 negmode -22 made false"
+      )
+      fs.symlinkSync(path.basename(at("rnowhere")), at("rdangling"))
+      row(
+        "createFileSync at a dangling link",
+        `${run("create", at("rdangling"))} target made ${fs.existsSync(at("rnowhere"))}`,
+        "exit 1 create -17 target made false"
+      )
+      row(
+        "createFileSync whose write fails",
+        `${run("create", at("rfull"), "022", "trap '' XFSZ; ulimit -f 0; ")} left ${fs.existsSync(at("rfull"))}`,
+        `exit 1 create ${EFBIG} left false`
+      )
+      // A directory this user may not write: root writes it anyway, so the
+      // rows are asked only of another user.
+      if (process.getuid?.() !== 0) {
+        const EACCES = -os.constants.errno.EACCES
+        fs.mkdirSync(at("ro"))
+        fs.chmodSync(at("ro"), 0o500)
+        for (const op of ["result600", "create", "bytes"]) {
+          const inside = path.join(at("ro"), op)
+          row(
+            `${op} in a 0500 directory`,
+            `${run(op, inside)} made ${fs.existsSync(inside)}`,
+            `exit 1 ${op} ${EACCES} made false`
+          )
+        }
+        fs.chmodSync(at("ro"), 0o700)
+      } else {
+        skip(`skipped: fs_mode: ${side}: running as root, so the Result forms' Err(13) in a 0500 directory is not asked`)
+      }
+      check(
+        `fs_mode: under ${side === "native" ? "the native build" : "runtime/nish.mjs"} the Result forms write at the mode asked for, refuse a mode outside 0..0o777 with Err(22) and a link with Err(40), answer Err(17) at a taken path or a dangling link, and a createFileSync whose write fails leaves no file`,
         got.join("\n") === want.join("\n"),
         `--- want\n${want.join("\n")}\n--- got\n${got.join("\n")}`
       )
@@ -54900,10 +55039,10 @@ if (!only || "std_temporal_zoned".includes(only)) {
 }
 
 // The option bags' refusals (docs/wp64-temporal.md, S4): one program, built
-// once, raises each RangeError or TypeError an until, since, round, total or
-// with option bag can, and each a PlainYearMonth or PlainMonthDay can (S5),
-// picked by its first argument; each run must exit
-// nonzero with that message on stderr, so removing the guard turns the case
+// once, reaches each RangeError or TypeError an until, since, round, total or
+// with option bag can answer, and each a PlainYearMonth or PlainMonthDay can
+// (S5), picked by its first argument; each `Err` it returns is printed to
+// stderr with a nonzero exit, so removing the guard turns the case
 // into an answer or another message. A run with no argument must answer, so
 // a build that fails every case fails this check too.
 if (!only || "std_temporal_options".includes(only)) {
@@ -54914,119 +55053,127 @@ if (!only || "std_temporal_options".includes(only)) {
   fs.writeFileSync(
     entry,
     [
-      "import { AssignOptions, DifferenceOptions, PlainDateLike, PlainDateTimeLike, PlainMonthDay, PlainTimeLike, PlainYearMonth, RoundOptions, TotalOptions, durationFrom, plainDateFrom, plainDateTimeFrom, plainMonthDayFrom, plainTimeFrom, plainYearMonthFrom, zonedDateTimeFrom } from \"nish/temporal\"",
+      "import { AssignOptions, DifferenceOptions, PlainDateLike, PlainDateTimeLike, PlainTimeLike, RoundOptions, TotalOptions, durationFrom, plainDateFrom, plainDateTimeFrom, plainMonthDayFrom, plainMonthDayOf, plainTimeFrom, plainYearMonthFrom, plainYearMonthOf, zonedDateTimeFrom } from \"nish/temporal\"",
       "",
-      "export const main = (): i32 => {",
-      "  const which: string = process.argv.length > 1 ? process.argv[1] : \"\"",
-      "  const date = plainDateFrom(\"2024-01-31\")",
-      "  const time = plainTimeFrom(\"12:34:56\")",
-      "  const hour = durationFrom(\"PT1H\")",
+      "const run = (which: string): Result<void, string> => {",
+      "  const date = plainDateFrom(\"2024-01-31\").orReturn()",
+      "  const time = plainTimeFrom(\"12:34:56\").orReturn()",
+      "  const hour = durationFrom(\"PT1H\").orReturn()",
       "  if (which === \"unit\") {",
       "    const o: DifferenceOptions = { largestUnit: \"fortnight\" }",
-      "    console.log(date.until(date, o).toString())",
+      "    console.log(date.until(date, o).orReturn().toString())",
       "  } else if (which === \"mode\") {",
       "    const o: RoundOptions = { smallestUnit: \"minute\", roundingMode: \"sideways\" }",
-      "    console.log(time.round(o).toString())",
+      "    console.log(time.round(o).orReturn().toString())",
       "  } else if (which === \"increment\") {",
       "    const o: RoundOptions = { smallestUnit: \"minute\", roundingIncrement: 0 }",
-      "    console.log(time.round(o).toString())",
+      "    console.log(time.round(o).orReturn().toString())",
       "  } else if (which === \"exceeds\") {",
       "    const o: RoundOptions = { smallestUnit: \"minute\", roundingIncrement: 60 }",
-      "    console.log(time.round(o).toString())",
+      "    console.log(time.round(o).orReturn().toString())",
       "  } else if (which === \"divide\") {",
       "    const o: RoundOptions = { smallestUnit: \"minute\", roundingIncrement: 7 }",
-      "    console.log(time.round(o).toString())",
+      "    console.log(time.round(o).orReturn().toString())",
       "  } else if (which === \"largest\") {",
       "    const o: DifferenceOptions = { largestUnit: \"hour\" }",
-      "    console.log(date.until(date, o).toString())",
+      "    console.log(date.until(date, o).orReturn().toString())",
       "  } else if (which === \"smallest\") {",
       "    const o: DifferenceOptions = { smallestUnit: \"hour\" }",
-      "    console.log(date.until(date, o).toString())",
+      "    console.log(date.until(date, o).orReturn().toString())",
       "  } else if (which === \"order\") {",
       "    const o: DifferenceOptions = { largestUnit: \"day\", smallestUnit: \"year\" }",
-      "    console.log(date.until(date, o).toString())",
+      "    console.log(date.until(date, o).orReturn().toString())",
       "  } else if (which === \"required\") {",
       "    const o: RoundOptions = { roundingMode: \"ceil\" }",
-      "    console.log(time.round(o).toString())",
+      "    console.log(time.round(o).orReturn().toString())",
       "  } else if (which === \"round-unit\") {",
       "    const o: RoundOptions = { smallestUnit: \"day\" }",
-      "    console.log(time.round(o).toString())",
+      "    console.log(time.round(o).orReturn().toString())",
       "  } else if (which === \"empty\") {",
       "    const f: PlainDateLike = {}",
-      "    console.log(date.with(f).toString())",
+      "    console.log(date.with(f).orReturn().toString())",
       "  } else if (which === \"time-empty\") {",
       "    const f: PlainTimeLike = {}",
-      "    console.log(time.with(f).toString())",
+      "    console.log(time.with(f).orReturn().toString())",
       "  } else if (which === \"datetime-empty\") {",
       "    const f: PlainDateTimeLike = {}",
-      "    console.log(plainDateTimeFrom(\"2024-01-31T12:34:56\").with(f).toString())",
+      "    console.log(plainDateTimeFrom(\"2024-01-31T12:34:56\").orReturn().with(f).orReturn().toString())",
       "  } else if (which === \"overflow\") {",
       "    const f: PlainDateLike = { day: 40 }",
       "    const o: AssignOptions = { overflow: \"clamp\" }",
-      "    console.log(date.with(f, o).toString())",
+      "    console.log(date.with(f, o).orReturn().toString())",
       "  } else if (which === \"reject\") {",
       "    const f: PlainDateLike = { day: 40 }",
       "    const o: AssignOptions = { overflow: \"reject\" }",
-      "    console.log(date.with(f, o).toString())",
+      "    console.log(date.with(f, o).orReturn().toString())",
       "  } else if (which === \"zero-day\") {",
       "    const f: PlainDateLike = { day: 0 }",
-      "    console.log(date.with(f).toString())",
+      "    console.log(date.with(f).orReturn().toString())",
       "  } else if (which === \"time-reject\") {",
       "    const f: PlainTimeLike = { minute: 60 }",
       "    const o: AssignOptions = { overflow: \"reject\" }",
-      "    console.log(time.with(f, o).toString())",
+      "    console.log(time.with(f, o).orReturn().toString())",
       "  } else if (which === \"total-unit\") {",
       "    const o: TotalOptions = { unit: \"\" }",
-      "    console.log(hour.total(o))",
+      "    console.log(hour.total(o).orReturn())",
       "  } else if (which === \"total-relative\") {",
       "    const o: TotalOptions = { unit: \"month\" }",
-      "    console.log(hour.total(o))",
+      "    console.log(hour.total(o).orReturn())",
       "  } else if (which === \"duration-units\") {",
       "    const o: RoundOptions = { roundingMode: \"ceil\" }",
-      "    console.log(hour.round(o).toString())",
+      "    console.log(hour.round(o).orReturn().toString())",
       "  } else if (which === \"duration-relative\") {",
       "    const o: RoundOptions = { largestUnit: \"year\" }",
-      "    console.log(hour.round(o).toString())",
+      "    console.log(hour.round(o).orReturn().toString())",
       "  } else if (which === \"duration-auto\") {",
       "    const o: RoundOptions = { smallestUnit: \"auto\" }",
-      "    console.log(hour.round(o).toString())",
+      "    console.log(hour.round(o).orReturn().toString())",
       "  } else if (which === \"zones\") {",
-      "    const a = zonedDateTimeFrom(\"2024-01-01T00:00+00:00[+00:00]\")",
-      "    const b = zonedDateTimeFrom(\"2024-01-02T00:00+05:30[+05:30]\")",
+      "    const a = zonedDateTimeFrom(\"2024-01-01T00:00+00:00[+00:00]\").orReturn()",
+      "    const b = zonedDateTimeFrom(\"2024-01-02T00:00+05:30[+05:30]\").orReturn()",
       "    const o: DifferenceOptions = { largestUnit: \"day\" }",
-      "    console.log(a.until(b, o).toString())",
+      "    console.log(a.until(b, o).orReturn().toString())",
       "  } else if (which === \"ym-days\") {",
-      "    console.log(plainYearMonthFrom(\"2024-01\").add(durationFrom(\"P1D\")).toString())",
+      "    console.log(plainYearMonthFrom(\"2024-01\").orReturn().add(durationFrom(\"P1D\").orReturn()).orReturn().toString())",
       "  } else if (which === \"ym-overflow\") {",
       "    const o: AssignOptions = { overflow: \"clamp\" }",
-      "    console.log(plainYearMonthFrom(\"2024-01\").add(durationFrom(\"P1M\"), o).toString())",
+      "    console.log(plainYearMonthFrom(\"2024-01\").orReturn().add(durationFrom(\"P1M\").orReturn(), o).orReturn().toString())",
       "  } else if (which === \"ym-first\") {",
-      "    console.log(plainYearMonthFrom(\"-271821-04\").add(durationFrom(\"P1M\")).toString())",
+      "    console.log(plainYearMonthFrom(\"-271821-04\").orReturn().add(durationFrom(\"P1M\").orReturn()).orReturn().toString())",
       "  } else if (which === \"ym-floor\") {",
-      "    console.log(plainYearMonthFrom(\"-271821-05\").subtract(durationFrom(\"P1M\")).toString())",
+      "    console.log(plainYearMonthFrom(\"-271821-05\").orReturn().subtract(durationFrom(\"P1M\").orReturn()).orReturn().toString())",
       "  } else if (which === \"ym-floor-add\") {",
-      "    console.log(plainYearMonthFrom(\"-271821-05\").add(durationFrom(\"-P1M\")).toString())",
+      "    console.log(plainYearMonthFrom(\"-271821-05\").orReturn().add(durationFrom(\"-P1M\").orReturn()).orReturn().toString())",
       "  } else if (which === \"ym-ceiling\") {",
-      "    console.log(plainYearMonthFrom(\"+275760-09\").add(durationFrom(\"P1M\")).toString())",
+      "    console.log(plainYearMonthFrom(\"+275760-09\").orReturn().add(durationFrom(\"P1M\").orReturn()).orReturn().toString())",
       "  } else if (which === \"ym-until-first\") {",
-      "    console.log(plainYearMonthFrom(\"-271821-04\").until(plainYearMonthFrom(\"2024-01\")).toString())",
+      "    console.log(plainYearMonthFrom(\"-271821-04\").orReturn().until(plainYearMonthFrom(\"2024-01\").orReturn()).orReturn().toString())",
       "  } else if (which === \"ym-largest\") {",
       "    const o: DifferenceOptions = { largestUnit: \"day\" }",
-      "    console.log(plainYearMonthFrom(\"2024-01\").until(plainYearMonthFrom(\"2024-03\"), o).toString())",
+      "    console.log(plainYearMonthFrom(\"2024-01\").orReturn().until(plainYearMonthFrom(\"2024-03\").orReturn(), o).orReturn().toString())",
       "  } else if (which === \"ym-new\") {",
-      "    console.log(new PlainYearMonth(275760, 10).toString())",
+      "    console.log(plainYearMonthOf(275760, 10).orReturn().toString())",
       "  } else if (which === \"ym-day\") {",
-      "    console.log(plainYearMonthFrom(\"2024-01\").toPlainDate(0).toString())",
+      "    console.log(plainYearMonthFrom(\"2024-01\").orReturn().toPlainDate(0).orReturn().toString())",
       "  } else if (which === \"ym-parse\") {",
-      "    console.log(plainYearMonthFrom(\"2024-13\").toString())",
+      "    console.log(plainYearMonthFrom(\"2024-13\").orReturn().toString())",
       "  } else if (which === \"md-new\") {",
-      "    console.log(new PlainMonthDay(2, 30).toString())",
+      "    console.log(plainMonthDayOf(2, 30).orReturn().toString())",
       "  } else if (which === \"md-parse\") {",
-      "    console.log(plainMonthDayFrom(\"02-30\").toString())",
+      "    console.log(plainMonthDayFrom(\"02-30\").orReturn().toString())",
       "  } else if (which === \"md-year\") {",
-      "    console.log(plainMonthDayFrom(\"01-01\").toPlainDate(-271821).toString())",
+      "    console.log(plainMonthDayFrom(\"01-01\").orReturn().toPlainDate(-271821).orReturn().toString())",
       "  } else {",
       "    console.log(\"valid\")",
+      "  }",
+      "  return Ok()",
+      "}",
+      "",
+      "export const main = (): i32 => {",
+      "  const done = run(process.argv.length > 1 ? process.argv[1] : \"\")",
+      "  if (!done.ok) {",
+      "    console.error(done.error)",
+      "    return 1",
       "  }",
       "  return 0",
       "}",
@@ -55188,11 +55335,13 @@ if (!only || "std_temporal_zoned".includes(only)) {
     [
       'import { PlainDate, plainDateFrom } from "nish/temporal"',
       "",
-      "export const main = (): i32 => {",
-      '  const date: PlainDate = plainDateFrom("2024-02-28")',
-      "  console.log(date.add(plainDateFrom(\"2024-03-01\").since(date)).toString())",
-      "  return 0",
+      "const run = (): Result<void, string> => {",
+      '  const date: PlainDate = plainDateFrom("2024-02-28").orReturn()',
+      "  console.log(date.add(plainDateFrom(\"2024-03-01\").orReturn().since(date).orReturn()).orReturn().toString())",
+      "  return Ok()",
       "}",
+      "",
+      "export const main = (): i32 => (run().ok ? 0 : 1)",
       "",
     ].join("\n")
   )
@@ -55253,15 +55402,24 @@ if (!only || "std_temporal_now".includes(only)) {
     [
       'import { nowPlainDateISO, nowPlainDateTimeISO, nowPlainTimeISO, nowTimeZoneId, nowZonedDateTimeISO } from "nish/temporal"',
       "",
-      "export const main = (): i32 => {",
+      "const run = (): Result<void, string> => {",
       "  console.log(nowTimeZoneId())",
-      "  console.log(nowZonedDateTimeISO().timeZoneId)",
-      '  console.log(`${nowZonedDateTimeISO("UTC").epochMilliseconds}`)',
-      '  console.log(nowZonedDateTimeISO("+05:30").toString())',
-      '  console.log(nowPlainDateTimeISO("+05:30").toString())',
-      '  console.log(nowPlainDateISO("+05:30").toString())',
-      '  console.log(nowPlainTimeISO("+05:30").toString())',
-      '  console.log(nowPlainDateISO("Asia/Kolkata").toString())',
+      "  console.log(nowZonedDateTimeISO().orReturn().timeZoneId)",
+      '  console.log(`${nowZonedDateTimeISO("UTC").orReturn().epochMilliseconds}`)',
+      '  console.log(nowZonedDateTimeISO("+05:30").orReturn().toString())',
+      '  console.log(nowPlainDateTimeISO("+05:30").orReturn().toString())',
+      '  console.log(nowPlainDateISO("+05:30").orReturn().toString())',
+      '  console.log(nowPlainTimeISO("+05:30").orReturn().toString())',
+      '  console.log(nowPlainDateISO("Asia/Kolkata").orReturn().toString())',
+      "  return Ok()",
+      "}",
+      "",
+      "export const main = (): i32 => {",
+      "  const done = run()",
+      "  if (!done.ok) {",
+      "    console.error(done.error)",
+      "    return 1",
+      "  }",
       "  return 0",
       "}",
       "",

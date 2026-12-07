@@ -29,11 +29,11 @@ import FAILURE_SPECIFIER from "./std-modules" -> const FAILURE_SPECIFIER
 import StringBuilder from "./strings" -> struct StringBuilder
 import TEMPORAL_GLOBAL from "./temporal-global" -> const TEMPORAL_GLOBAL
 import TEMPORAL_SPECIFIER from "./temporal-global" -> const TEMPORAL_SPECIFIER
-import isTemporalClassName from "./temporal-global" -> function @isTemporalClassName
+import isTemporalTypeName from "./temporal-global" -> function @isTemporalTypeName
 import temporalExport from "./temporal-global" -> function @temporalExport
 import isInteger from "./types" -> function @isInteger
 import TypeTable from "./types" -> struct TypeTable
-const AMBIENT_NAMES: string = " write writeError panic readFileSync readFileBytesSync writeFileSync appendFileSync mkdirSync isDirectorySync readdirSync realpathSync getenv spawnSync spawnSyncTo spawn kill waitPid availableParallelism totalMemory setNice setIdlePriority setCpuAffinity monotonicNanos wallClockNanos statMtimeSync lstatOwnerModeSync geteuid isExecutableSync toI32 toI64 toF64 f64ToBits f32ToBits bitsToF64 bitsToF32 ctSelect ctEq mulHigh mulHighIsNative parseInt parseFloat secureZero Ok Err arena readStdin waitStdin isTerminal terminalSize setRawMode setTerminalRestore renameSync unlinkSync writeFileBytesSync writeBytes writeFileSyncMode createFileExclusiveSync mkdirSyncMode spawnPiped spawnPipedWithin spawnWithFds fileOpen fileReadAt fileSize fileClose "
+const AMBIENT_NAMES: string = " write writeError panic readFileSync readFileBytesSync writeFileSync appendFileSync mkdirSync isDirectorySync readdirSync realpathSync getenv spawnSync spawnSyncTo spawn kill waitPid availableParallelism totalMemory setNice setIdlePriority setCpuAffinity monotonicNanos wallClockNanos statMtimeSync lstatOwnerModeSync geteuid isExecutableSync toI32 toI64 toF64 f64ToBits f32ToBits bitsToF64 bitsToF32 ctSelect ctEq mulHigh mulHighIsNative parseInt parseFloat secureZero Ok Err arena readStdin waitStdin isTerminal terminalSize setRawMode setTerminalRestore renameSync unlinkSync writeFileBytesSync writeBytes writeFileSyncMode createFileExclusiveSync mkdirSyncMode spawnPiped spawnPipedWithin spawnWithFds fileOpen fileReadAt fileSize fileClose readBytesSync createFileSync "
 const WIDTH_TYPES: string = " i32 i64 u8 u16 u32 u64 f32 f64 integer Int32Array Float32Array Float64Array BigInt64Array "
 const HOST_HANDLE_ALIAS: string = "type HostHandle<K extends string> = (number & { readonly __nishHostKind: K }) | 0\n" [exported]
 const SIGNAL_REFUSAL: string = "--emit-ts cannot yet write signalFd, readSignal or nish:net, whose translation is not local to its statement" [exported]
@@ -357,7 +357,7 @@ function usesTemporalGlobal(program: CheckedProgram): boolean -> @usesTemporalGl
 function temporalCallee(walk: Walk, node: Node): string -> @temporalCallee
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Walk.typeAt
-  calls: Walk.typeAt isTemporalClassName nish_panic_index nish_str_concat nish_str_eq temporalExport usesTemporalGlobal
+  calls: Walk.typeAt isTemporalTypeName nish_panic_index nish_str_concat nish_str_eq temporalExport usesTemporalGlobal
   pointer walk: size=280 writesThrough=true captured=false passedTo=Walk.typeAt#0
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -367,8 +367,8 @@ function temporalCallee(walk: Walk, node: Node): string -> @temporalCallee
   local +12:9 dotted: string (const)
   local +13:9 name: string (const)
   callee +13:16 temporalExport -> @temporalExport
-  callee +14:22 isTemporalClassName -> @isTemporalClassName
-  callee +14:54 usesTemporalGlobal -> @usesTemporalGlobal
+  callee +14:22 isTemporalTypeName -> @isTemporalTypeName
+  callee +14:53 usesTemporalGlobal -> @usesTemporalGlobal
   callee +17:10 Walk.typeAt -> @Walk.typeAt
 function mathCallee(walk: Walk, node: Node): string -> @mathCallee
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true

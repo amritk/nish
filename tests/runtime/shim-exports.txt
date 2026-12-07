@@ -14,9 +14,12 @@ availableParallelism
 bitsToF64
 caught
 charCodeAt
+clz64
 convert
 ctEq
 ctSelect
+ctz32
+ctz64
 endsWith
 error
 exit
@@ -51,6 +54,8 @@ parseFloat
 parseInt
 platform
 pop
+popcount32
+popcount64
 readFileBytesSync
 readFileSync
 readSignal

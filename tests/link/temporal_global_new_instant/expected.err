@@ -1,1 +1,1 @@
-main.ts:3:13: error: `new Temporal.Instant` is outside the subset of Temporal this version binds: it takes a `bigint` of nanoseconds, which Nish has no type for; write `Temporal.Instant.fromEpochMilliseconds(ms)` or `Temporal.Instant.from("2024-02-29T12:00:00Z")`
+main.ts:3:13: error: `new Temporal.Instant` is outside the subset of Temporal this version binds: it takes a `bigint` of nanoseconds, which Nish has no type for; write `Temporal.Instant.fromEpochMilliseconds(ms)`, `Temporal.Instant.of(epochSeconds, nanoseconds)` or `Temporal.Instant.from("2024-02-29T12:00:00Z")`

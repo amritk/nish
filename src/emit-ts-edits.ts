@@ -67,7 +67,7 @@ import { CheckedProgram, ImportBinding, Instantiation, STRUCT_INTERFACE } from "
 import { sourceOrder } from "./script"
 import { FAILURE_SPECIFIER } from "./std-modules"
 import { StringBuilder } from "./strings"
-import { TEMPORAL_GLOBAL, TEMPORAL_SPECIFIER, isTemporalClassName, temporalExport } from "./temporal-global"
+import { TEMPORAL_GLOBAL, TEMPORAL_SPECIFIER, isTemporalTypeName, temporalExport } from "./temporal-global"
 import { isInteger, TypeTable } from "./types"
 
 /**
@@ -89,7 +89,7 @@ const AMBIENT_NAMES: string =
   " Ok Err arena readStdin waitStdin isTerminal terminalSize setRawMode" +
   " setTerminalRestore renameSync unlinkSync writeFileBytesSync writeBytes" +
   " writeFileSyncMode createFileExclusiveSync mkdirSyncMode spawnPiped" +
-  " spawnPipedWithin spawnWithFds fileOpen fileReadAt fileSize fileClose "
+  " spawnPipedWithin spawnWithFds fileOpen fileReadAt fileSize fileClose readBytesSync createFileSync "
 
 /**
  * The width types `nish/runtime` declares (`runtime/core.d.ts`), and the
@@ -753,7 +753,7 @@ const temporalCallee = (walk: Walk, node: Node): string => {
   }
   const dotted = `${TEMPORAL_GLOBAL}.${middle.text}.${head.text}`
   const name = temporalExport(dotted)
-  if (name === "" || isTemporalClassName(dotted) || !usesTemporalGlobal(walk.program)) {
+  if (name === "" || isTemporalTypeName(dotted) || !usesTemporalGlobal(walk.program)) {
     return ""
   }
   return walk.typeAt(root) >= 0 ? "" : `${TEMPORAL_GLOBAL}.${name}`

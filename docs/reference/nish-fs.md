@@ -8,6 +8,7 @@ Files and directories: read, write, rename, remove and list paths on the host's 
 import {
   appendFileSync,
   createFileExclusiveSync,
+  createFileSync,
   fileClose,
   fileOpen,
   fileReadAt,
@@ -15,6 +16,7 @@ import {
   isDirectorySync,
   mkdirSync,
   mkdirSyncMode,
+  readBytesSync,
   readFileBytesSync,
   readFileSync,
   readdirSync,
@@ -52,6 +54,12 @@ Create the file or append to it, and write `data`.
 <scalar-card title="create​File​Exclusive​Sync" icon="phosphor/regular/function" href="#createfileexclusivesync">
 
 `O_CREAT|O_EXCL`: create `path` at exactly `mode`, set as for `writeFileSyncMode`, and write `data`.
+
+</scalar-card>
+
+<scalar-card title="create​File​Sync" icon="phosphor/regular/function" href="#createfilesync">
+
+`O_CREAT|O_EXCL`: create `path` at exactly `mode` and write `data`, or answer `Err(17)` when any name is already there (a dangling symbolic link included, which is never followed), the file there keeping its bytes.
 
 </scalar-card>
 
@@ -94,6 +102,12 @@ Create one directory at mode `0777 & ~umask`.
 <scalar-card title="mkdir​Sync​Mode" icon="phosphor/regular/function" href="#mkdirsyncmode">
 
 `mkdir(2)` of one level at `mode`.
+
+</scalar-card>
+
+<scalar-card title="read​Bytes​Sync" icon="phosphor/regular/function" href="#readbytessync">
+
+The file's bytes, as they are on disk: nothing assumes UTF-8, so a zero byte, a byte of `0x80` or above and an invalid sequence all come back unchanged.
 
 </scalar-card>
 
@@ -183,8 +197,8 @@ modes. A path that holds a NUL byte is refused as a missing path is.
 A native string is never validated as UTF-8, so
 `writeFileSync` and `appendFileSync` send its bytes as they are; under the
 prelude and under `--emit-ts` a string is UTF-16 and a byte above 127 does
-not survive. `readFileBytesSync` and `writeFileBytesSync` move a `u8[]`
-unchanged on every host and are the route for bytes that are not text.
+not survive. `readBytesSync` and the byte form of `writeFileSync` move a
+`u8[]` unchanged on every host and are the route for bytes that are not text.
 
 </scalar-detail>
 
@@ -192,7 +206,7 @@ unchanged on every host and are the route for bytes that are not text.
 
 Write a temporary beside the target, then
 `renameSync` it over: a reader sees the old file or the new one and never
-neither. `writeFileSyncMode` writes in place, so a secret that replaces
+neither. The mode form of `writeFileSync` writes in place, so a secret that replaces
 another goes through the same temporary and rename.
 
 </scalar-detail>
@@ -273,6 +287,50 @@ The file's mode, `0..0o777`, as for `writeFileSyncMode`.
 The length written, `-17` EEXIST when any name is already at
   `path` (a dangling symbolic link included, which is never followed), or
   another negative errno as for `writeFileSyncMode`.
+
+</scalar-field>
+
+### createFileSync
+
+`O_CREAT|O_EXCL`: create `path` at exactly `mode` and write `data`, or
+answer `Err(17)` when any name is already there (a dangling symbolic link
+included, which is never followed), the file there keeping its bytes.
+Exactly one of any number of processes racing for one path gets `Ok`, so
+it takes a lock file; `unlinkSync` releases it. A winner whose write then
+fails removes the file before it answers. A WASI build answers `Err` of
+ENOSYS. A dropped result is refused.
+
+```ts
+const createFileSync: (
+  path: string,
+  data: string,
+  mode: i32,
+) => Result<void, i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+The file to create.
+
+</scalar-field>
+
+<scalar-field name="data" type="string" required>
+
+The bytes of the string, sent as they are.
+
+</scalar-field>
+
+<scalar-field name="mode" type="i32" required>
+
+The file's mode, `0..0o777`, as for the mode form of
+  `writeFileSync`.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
+
+`Ok()`, or `Err` of a positive errno: `17` EEXIST, or another as
+  for the mode form of `writeFileSync`.
 
 </scalar-field>
 
@@ -474,6 +532,31 @@ The directory's mode, `0..0o777`; the sticky, setuid and
 `0`, or a negative errno: `-17` EEXIST for a name already there,
   `-2` ENOENT for a missing parent, `-22` EINVAL for a mode outside
   `0..0o777` or a NUL in `path`.
+
+</scalar-field>
+
+### readBytesSync
+
+The file's bytes, as they are on disk: nothing assumes UTF-8, so a zero
+byte, a byte of `0x80` or above and an invalid sequence all come back
+unchanged. The array is an ordinary `u8[]` whose `length` is the file's
+size, which the program owns and may return or keep. A path it cannot
+read answers the errno `readFileSync` answers (`Err(2)` for a missing
+path). Never an exit; a dropped result is refused.
+
+```ts
+const readBytesSync: (path: string) => Result<u8[], i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+The file to read.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;u8[], i32&gt;">
+
+`Ok` of the bytes, or `Err` of a positive errno.
 
 </scalar-field>
 
@@ -715,6 +798,78 @@ The bytes of the string, sent as they are.
 <scalar-field name="returns" type="Result&lt;void, i32&gt;">
 
 `Ok()`, or `Err` of a positive errno.
+
+</scalar-field>
+
+Create or truncate the file at mode `0644` and write the array's bytes as
+they are: `readBytesSync`'s other half. A symbolic link as the last
+component is refused with `Err(40)`, and any other failure answers its
+errno (`Err(2)` for a missing directory). A dropped result is refused.
+
+```ts
+const writeFileSync: (
+  path: string,
+  bytes: readonly u8[],
+) => Result<void, i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+The file to write.
+
+</scalar-field>
+
+<scalar-field name="bytes" type="readonly u8[]" required>
+
+The bytes to write.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
+
+`Ok()`, or `Err` of a positive errno.
+
+</scalar-field>
+
+Write `data` to a file that is exactly `mode` before its first byte is
+written, whatever the umask or a file already there had: the open passes
+`mode` and an `fchmod(2)` sets it. Written in place, as
+`writeFileSyncMode` is; a symbolic link as the last component is refused
+with `Err(40)`. A WASI build answers `Err` of ENOSYS. A dropped result is
+refused.
+
+```ts
+const writeFileSync: (
+  path: string,
+  data: string,
+  mode: i32,
+) => Result<void, i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+The file to write.
+
+</scalar-field>
+
+<scalar-field name="data" type="string" required>
+
+The bytes of the string, sent as they are.
+
+</scalar-field>
+
+<scalar-field name="mode" type="i32" required>
+
+The file's mode, `0..0o777`; the setuid, setgid and sticky
+  bits are refused with `Err(22)`, not applied.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
+
+`Ok()`, or `Err` of a positive errno: `22` EINVAL, `2` ENOENT,
+  `13` EACCES, `40` ELOOP, `1` EPERM, as `writeFileSyncMode` answers them
+  negated.
 
 </scalar-field>
 
