@@ -10472,6 +10472,7 @@ The reference for each conversion, with its parameter and its answer, is its doc
 | `f64ToBits` | `f64` | `i64` |
 | `f32ToBits` | `f32` | `i32` |
 | `bitsToF64` | `i64` | `f64` |
+| `bitsToF32` | `i32` | `f32` |
 | `Number` | `string \| i32 \| i64 \| f64 \| boolean` | `f64` |
 | `parseInt` | `string` | `i32` |
 | `parseFloat` | `string` | `f64` |
@@ -10547,6 +10548,22 @@ Under [`--deterministic`](#--deterministic) a NaN gives
 for every `x` except `NaN`, which is not `===` to itself.
 
 - *Tests:* `conv_f64_bits`; `reject_bitstof64_type`.
+
+**`bitsToF32(b: i32): f32`** is the inverse of `f32ToBits`: the `f32` those
+32 bits are, never a converted value. `bitsToF32(0x3FC00000)` is `1.5`,
+`bitsToF32(1)` is the smallest subnormal, and `bitsToF32(f32ToBits(x)) === x`
+for every `x` except `NaN`. The result is the exact pattern, NaN payloads
+included: nothing canonicalises it, under [`--deterministic`](#--deterministic)
+too, where only a read of the bits back through `f32ToBits` gives
+`0x7FC00000`.
+
+- *Lowering:* one `bitcast i32 to float`, so a function that only
+  reinterprets bits stays `readnone`. Under Node, `runtime/nish.mjs` supplies
+  it from a `DataView`; a JS number cannot carry an f32 NaN payload, so there
+  a NaN pattern gives some NaN.
+- *Tests:* `conv_f32_bits_inverse`; `reject_bitstof32_type`
+  (`` `bitsToF32` expects an argument of type i32, got f64 ``),
+  `reject_bitstof32_i64`.
 
 **`Number(x: string | i32 | i64 | f64 | boolean): f64`** parses a string with
 JavaScript's `Number(s)` rules (below). A `boolean` converts with `true` as
