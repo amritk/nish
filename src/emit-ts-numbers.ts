@@ -270,7 +270,7 @@ const tableText = (walk: Walk, decl: Node, init: Node, type: i32): string | null
 const scalarText = (walk: Walk, decl: Node, init: Node, type: i32): string | null => {
   const constant = foldedConstant(walk, decl, type)
   // An `f32` literal is rounded to the nearest float, which a TypeScript one is not.
-  const literal = type !== T_F32 && isLiteral(init)
+  const literal = type !== T_F32 && isBareNumber(init)
   if (constant === null || literal || (isSigned(type) && signedArithmetic(init))) {
     return foldedText(walk, init, type)
   }
@@ -284,8 +284,8 @@ const foldedConstant = (walk: Walk, decl: Node, type: i32): ConstInfo | null => 
 }
 
 /** Whether `node` is a number literal, parenthesised or not. */
-const isLiteral = (node: Node): boolean =>
-  node.kind === NodeKind.Number || (node.kind === NodeKind.Paren && node.children.length === 1 && isLiteral(node.children[0]))
+const isBareNumber = (node: Node): boolean =>
+  node.kind === NodeKind.Number || (node.kind === NodeKind.Paren && node.children.length === 1 && isBareNumber(node.children[0]))
 
 /**
  * Whether `node` is only literals, names, parentheses, unary minus and
@@ -313,7 +313,7 @@ const signedArithmetic = (node: Node): boolean => {
  * `f32` as the double that holds it exactly, so it needs no `Math.fround`.
  */
 const valueText = (constant: ConstInfo): string =>
-  constant.type === T_F32 ? floatText(constant.floatValue) : intText(constant.type, constant.intValue)
+  constant.type === T_F32 ? numberText(constant.floatValue) : intText(constant.type, constant.intValue)
 
 /** An integer of `type` as a TypeScript literal: a `bigint` for i64 and u64. */
 const intText = (type: i32, value: i64): string => {
@@ -327,7 +327,7 @@ const intText = (type: i32, value: i64): string => {
 }
 
 /** A float as a TypeScript literal, `NaN` and `-0` included. */
-const floatText = (x: f64): string => {
+const numberText = (x: f64): string => {
   if (x !== x) {
     return "NaN"
   }

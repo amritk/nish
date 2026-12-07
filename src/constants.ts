@@ -20,6 +20,7 @@
 // this module never overflows a signed value of its own to describe one.
 
 import { outsideAsyncMessage } from "./async-check"
+import { conversionTarget } from "./builtins"
 import { CheckContext } from "./context"
 import { withoutSeparators } from "./lexer"
 import { FLAG_DEFINITE, Node, NodeKind } from "./nodes"
@@ -28,7 +29,7 @@ import { acceptStorageLength, checkStorage } from "./module-storage"
 import { CheckedProgram, ConstInfo } from "./program"
 import { StringBuilder } from "./strings"
 import { wrappingAdd, wrappingMul, wrappingSub } from "nish:unsafe"
-import { T_BOOL, T_ERROR, T_F32, T_F64, T_I32, T_I64, T_STRING, T_U16, T_U32, T_U64, T_U8 } from "./types"
+import { T_BOOL, T_ERROR, T_F32, T_F64, T_I32, T_I64, T_STRING, T_U16, T_U32, T_U64, T_U8, intBits, isUnsigned } from "./types"
 
 /**
  * A folded value. One class with a type discriminant rather than the
@@ -54,21 +55,7 @@ export const isConstantType = (type: i32): boolean =>
   isIntegerConstant(type) || type === T_F32 || type === T_F64 || type === T_BOOL || type === T_STRING
 
 /** The integer types a constant folds: both signed widths and all four unsigned ones. */
-const isIntegerConstant = (type: i32): boolean => type === T_I32 || type === T_I64 || isUnsignedConstant(type)
-
-const isUnsignedConstant = (type: i32): boolean =>
-  type === T_U8 || type === T_U16 || type === T_U32 || type === T_U64
-
-/** The bits an integer type holds: what a shift count is masked to. */
-const widthBits = (type: i32): i32 => {
-  if (type === T_U8) {
-    return 8
-  }
-  if (type === T_U16) {
-    return 16
-  }
-  return type === T_I64 || type === T_U64 ? 64 : 32
-}
+const isIntegerConstant = (type: i32): boolean => intBits(type) > 0
 
 /**
  * An integer of `type` from the low bits of `value`, held the way every
@@ -81,7 +68,7 @@ const intValue = (type: i32, value: i64): ConstValue => {
   if (type === T_I32) {
     out.intValue = toI64(toI32(value))
   } else if (type === T_U8 || type === T_U16 || type === T_U32) {
-    out.intValue = value & ((toI64(1) << toI64(widthBits(type))) - toI64(1))
+    out.intValue = value & ((toI64(1) << toI64(intBits(type))) - toI64(1))
   } else {
     out.intValue = value
   }
@@ -594,35 +581,6 @@ const foldCall = (ctx: CheckContext, info: ConstInfo, expr: Node, expected: i32)
   return intValue(a.type, wide)
 }
 
-/** The type a builtin conversion converts to, or -1 when `name` is not one. */
-const conversionTarget = (name: string): i32 => {
-  if (name === "toI32") {
-    return T_I32
-  }
-  if (name === "toI64") {
-    return T_I64
-  }
-  if (name === "toU8") {
-    return T_U8
-  }
-  if (name === "toU16") {
-    return T_U16
-  }
-  if (name === "toU32") {
-    return T_U32
-  }
-  if (name === "toU64") {
-    return T_U64
-  }
-  if (name === "toF32") {
-    return T_F32
-  }
-  if (name === "toF64") {
-    return T_F64
-  }
-  return -1
-}
-
 /** Whether `scope` declares a function or generic template called `name`, which then shadows the builtin. */
 const declaresFunction = (scope: CheckedProgram, name: string): boolean => {
   if (scope.template(name) !== null) {
@@ -755,7 +713,7 @@ const literalOf = (ctx: CheckContext, info: ConstInfo, expr: Node, type: i32, bi
     fits = fits && bits.value >= toI64(0)
   }
   if (type === T_U8 || type === T_U16 || type === T_U32) {
-    fits = fits && bits.value < toI64(1) << toI64(widthBits(type))
+    fits = fits && bits.value < toI64(1) << toI64(intBits(type))
   }
   if (!fits) {
     return reject(ctx, info, expr, `Literal \`${expr.text}\` does not fit in ${ctx.table.typeName(type)}`)
@@ -815,7 +773,7 @@ const foldUnary = (ctx: CheckContext, info: ConstInfo, expr: Node, expected: i32
     return intValue(operand.type, ~operand.intValue)
   }
   if (expr.text === "-") {
-    if (isUnsignedConstant(operand.type)) {
+    if (isUnsigned(operand.type)) {
       return intValue(operand.type, wrapSub(toI64(0), operand.intValue)) // unsigned negation wraps
     }
     if (operand.type === T_I32 || operand.type === T_I64) {
@@ -949,11 +907,11 @@ const foldBits = (op: string, a: ConstValue, b: ConstValue): ConstValue => {
   if (op === "^") {
     return intValue(type, x ^ y)
   }
-  const count = y & toI64(widthBits(type) - 1)
+  const count = y & toI64(intBits(type) - 1)
   if (op === "<<") {
     return intValue(type, x << count)
   }
-  if (op === ">>" && !isUnsignedConstant(type)) {
+  if (op === ">>" && !isUnsigned(type)) {
     return intValue(type, x >> count) // an `i32` is held sign-extended, so this is its `ashr`
   }
   // `lshr` at the type's width: an `i32` is taken back to its 32 bits first.
@@ -1003,7 +961,7 @@ const foldInt = (
     if (b.intValue === toI64(0)) {
       return reject(ctx, info, expr, "attempt to divide by zero in a constant")
     }
-    if (isUnsignedConstant(a.type)) {
+    if (isUnsigned(a.type)) {
       // `udiv` and `urem`, which have no overflow case: in `u64`, where a
       // value past 2^63 is the large number it is and not a negative one.
       const x = toU64(a.intValue)
@@ -1018,7 +976,7 @@ const foldInt = (
     }
     return intValue(a.type, op === "/" ? a.intValue / b.intValue : a.intValue % b.intValue)
   }
-  if (isUnsignedConstant(a.type)) {
+  if (isUnsigned(a.type)) {
     // Unsigned arithmetic wraps in every mode, so its fold wraps too.
     if (op === "+") {
       return intValue(a.type, wrapAdd(a.intValue, b.intValue))

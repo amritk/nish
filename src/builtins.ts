@@ -147,7 +147,7 @@ const refuseFileOnFreestandingWasm = (ctx: CheckContext, call: Node, name: strin
 }
 
 /** The type a plain-identifier builtin converts to, or -1 when the name is not one. */
-const conversionTarget = (name: string): i32 => {
+export const conversionTarget = (name: string): i32 => {
   if (name === "toI32") {
     return T_I32
   }
