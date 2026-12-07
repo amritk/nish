@@ -4399,17 +4399,34 @@ const checkShiftCount = (walk: PerfWalk, expr: Node): void => {
   if (bits === 0) {
     return
   }
-  const count = perfConstantInt(expr.children[1])
   const width = toI64(bits)
-  if (!count.ok || count.value < 0 || count.value < width) {
+  const wide = wideU64Count(expr.children[1])
+  const count = wide.ok ? wide : perfConstantInt(expr.children[1])
+  if (!count.ok || (!wide.ok && (count.value < 0 || count.value < width))) {
     return
   }
+  // The count is masked to its low bits; the width is a power of two.
+  const spelled = wide.ok ? `${toU64(count.value)}` : `${count.value}`
   ctx.performance(
     expr.children[1],
-    `the shift count ${count.value} is at or beyond the ${bits} bits of the operand, so it is masked to ` +
-      `${count.value % width} and this shifts by that instead: mask the count yourself if that is intended, or ` +
+    `the shift count ${spelled} is at or beyond the ${bits} bits of the operand, so it is masked to ` +
+      `${count.value & (width - 1)} and this shifts by that instead: mask the count yourself if that is intended, or ` +
       `shift a wider value — \`${expr.text}\` never shifts a value out of existence here`
   )
+}
+
+/**
+ * A literal shift count at or above 2^63, which only a `u64` count can hold:
+ * its bits read below zero as an `i64`, so `perfConstantInt` refuses it, yet
+ * it is past every operand's width. Its value is those bits.
+ */
+const wideU64Count = (count: Node): PerfConst => {
+  const e = unwrapPerfParens(count)
+  if (e.kind !== NodeKind.Number || !isNonNegativeInteger(e.text)) {
+    return perfNoConst()
+  }
+  const value = parseIntegerLiteral(e.text)
+  return value < 0 ? new PerfConst(true, value) : perfNoConst()
 }
 
 /** The first place a module names `Map` and `Set`, in a type or after `new` (WP32). */

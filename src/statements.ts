@@ -88,7 +88,7 @@ import { JSON_OPTIONS, jsonOptionsShapeMessage } from "./json-typed"
 import { caseValue, foldConstant } from "./constants"
 import { annotationSpelling, elementSpelling, isFreshArrayExpression, typedArraySpelling } from "./arrays"
 import { Local, STORAGE_LOCAL, Scope, TypeOrigin } from "./symbols"
-import { isInteger, T_ERROR, T_STRING, T_VOID } from "./types"
+import { isInteger, T_ERROR, T_STRING, T_U64, T_VOID } from "./types"
 import {
   flowBegin,
   flowDoCondition,
@@ -1856,6 +1856,11 @@ const checkCaseLabel = (
       "`case` label must be an integer literal, a module constant, or an enum member (LLVM's `switch` table holds constants)"
     )
     return
+  }
+  // A `u64` label is quoted by its bits read unsigned, so a literal at or
+  // above 2^63 reads as the source spells it rather than below zero.
+  if (type === T_U64) {
+    value.unsigned = true
   }
   let duplicate = false
   for (const previous of seen) {

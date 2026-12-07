@@ -2373,17 +2373,33 @@ function checkWideningConversion(walk: PerfWalk, call: Node): void -> @checkWide
 function checkShiftCount(walk: PerfWalk, expr: Node): void -> @checkShiftCount
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.performance
-  calls: CheckContext.performance intBits nish_panic_div nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32 nish_str_from_i64 perfConstantInt
+  calls: CheckContext.performance intBits nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq nish_str_from_i32 nish_str_from_i64 nish_str_from_u64 perfConstantInt wideU64Count
   pointer walk: size=80 writesThrough=false captured=false
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 ctx: CheckContext (const)
   local +1:9 bits: i32 (const)
   callee +1:16 intBits -> @intBits
-  local +5:9 count: PerfConst (const)
-  callee +5:17 perfConstantInt -> @perfConstantInt
-  local +6:9 width: i64 (const)
-  callee +10:3 CheckContext.performance -> @CheckContext.performance
+  local +5:9 width: i64 (const)
+  local +6:9 wide: PerfConst (const)
+  callee +6:16 wideU64Count -> @wideU64Count
+  local +7:9 count: PerfConst (const)
+  callee +7:34 perfConstantInt -> @perfConstantInt
+  local +12:9 spelled: string (const)
+  callee +13:3 CheckContext.performance -> @CheckContext.performance
+function wideU64Count(count: Node): PerfConst -> @wideU64Count
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
+  calls: PerfConst.constructor isNonNegativeInteger nish_alloc_struct parseIntegerLiteral perfNoConst unwrapPerfParens
+  pointer count: size=40 writesThrough=true captured=true passedTo=unwrapPerfParens#0
+  stackSites=0 stackLocals=0
+  local +0:9 e: Node (const)
+  callee +0:13 unwrapPerfParens -> @unwrapPerfParens
+  callee +1:38 isNonNegativeInteger -> @isNonNegativeInteger
+  callee +2:12 perfNoConst -> @perfNoConst
+  local +4:9 value: i64 (const)
+  callee +4:17 parseIntegerLiteral -> @parseIntegerLiteral
+  callee +5:22 new PerfConst -> @PerfConst.constructor
+  callee +5:51 perfNoConst -> @perfNoConst
 function CollectionNames.constructor(this: CollectionNames): void -> @CollectionNames.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   pointer this: size=16 writesThrough=true captured=false
