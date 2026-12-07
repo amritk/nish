@@ -1943,7 +1943,9 @@ answer in the steady window):
 
 - `srv_us`, `user_us` and `sys_us`: the server's CPU, from
   `/proc/<pid>/stat`, so tick-grained;
-- `tc_us`: `perf stat`'s task-clock, the exact figure to compare;
+- `tc_us`: `perf stat`'s task-clock, the exact figure to compare. perf's
+  counters are switched on and off at the window's edges, so they cover the
+  same span as the answers they are divided by;
 - `enters`, `cqes` and `accept_sqes`: `io_uring_enter` calls, io_uring
   completions and accept SQEs submitted (0 on epoll);
 - `cs`: context switches;
@@ -1956,8 +1958,10 @@ behind its schedule; a burst that lagged was paced by the generator, not the
 server.
 
 The perf columns need a `perf` that runs on this kernel (`PERF` names one);
-without one they read `n/a`. `--nofile` lowers the server's descriptor limit,
-the cap on a ring's fixed-file table, so a set runs on several rings. `epoll`
+without one they read `n/a`. A ring holds up to `RLIMIT_NOFILE` connections
+(its fixed-file table's cap), and at most 65,536 wide or 16,384 narrow. A set
+opens another ring when the one taking new connections is full, so `--conns` above that, or a
+`--nofile` that lowers the limit, runs the set on several rings. `epoll`
 holds a descriptor for each connection, so above that limit it cannot hold
 them all and its accept queue overflows. Compare it only at a `--conns` under
 the limit.
