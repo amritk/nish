@@ -24,6 +24,7 @@ import Local from "./symbols" -> struct Local
 import ABI_HOST from "./types" -> const ABI_HOST
 import T_F32 from "./types" -> const T_F32
 import T_F64 from "./types" -> const T_F64
+import T_U64 from "./types" -> const T_U64
 import TypeTable from "./types" -> struct TypeTable
 const ROLE_FUNCTION: i32 = 0 [exported]
 const ROLE_METHOD: i32 = 1 [exported]
@@ -324,6 +325,7 @@ struct ConstInfo (class) size=112 align=8 exported
   field tableInts: i64[] index=16 offset=96
   field tableFloats: f64[] index=17 offset=104
   constructor -> @ConstInfo.constructor
+  method intIsExact -> @ConstInfo.intIsExact
 struct AliasInfo (class) size=40 align=8 exported
   field name: string index=0 offset=0
   field decl: Node index=1 offset=8
@@ -891,6 +893,10 @@ function ConstInfo.constructor(this: ConstInfo, name: string, type: i32, decl: N
   pointer this: size=112 writesThrough=true captured=false
   pointer decl: size=40 writesThrough=true captured=true
   pointer origin: size=48 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+function ConstInfo.intIsExact(this: ConstInfo): boolean -> @ConstInfo.intIsExact [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=112 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function AliasInfo.constructor(this: AliasInfo, name: string, decl: Node, origin: SourceFile, home: CheckContext): void -> @AliasInfo.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false

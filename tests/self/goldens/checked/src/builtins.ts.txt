@@ -99,7 +99,7 @@ function refuseFileOnFreestandingWasm(ctx: CheckContext, call: Node, name: strin
   pointer call: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   stackSites=0 stackLocals=0
   callee +0:3 CheckContext.error -> @CheckContext.error
-function conversionTarget(name: string): i32 -> @conversionTarget
+function conversionTarget(name: string): i32 -> @conversionTarget [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   stackSites=0 stackLocals=0

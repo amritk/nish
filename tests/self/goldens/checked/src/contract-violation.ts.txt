@@ -69,7 +69,7 @@ function lengthOf(program: CheckedProgram, expr: Node | null): Known | null -> @
   callee +16:68 new Known -> @Known.constructor
 function constantOf(program: CheckedProgram, expr: Node | null): Known | null -> @contract_violation$.constantOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: Known.constructor contract_violation$.constantOf contract_violation$.fitsI32 contract_violation$.lengthOf decimalOf isBuiltinConversion isInteger nish_alloc_struct nish_panic_index nish_panic_overflow nish_str_eq unwrapBoundsParens
+  calls: ConstInfo.intIsExact Known.constructor contract_violation$.constantOf contract_violation$.fitsI32 contract_violation$.lengthOf decimalOf isBuiltinConversion isInteger nish_alloc_struct nish_panic_index nish_panic_overflow nish_str_eq unwrapBoundsParens
   pointer program: size=936 writesThrough=false captured=false passedTo=contract_violation$.constantOf#0 isBuiltinConversion#0 contract_violation$.constantOf#0 isBuiltinConversion#0 contract_violation$.constantOf#0 contract_violation$.lengthOf#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
   stackSites=0 stackLocals=0
@@ -88,7 +88,8 @@ function constantOf(program: CheckedProgram, expr: Node | null): Known | null ->
   callee +22:12 lengthOf -> @contract_violation$.lengthOf
   local +25:11 constant: ConstInfo | null (const)
   callee +31:7 isInteger -> @isInteger
-  callee +33:14 new Known -> @Known.constructor
+  callee +32:7 ConstInfo.intIsExact -> @ConstInfo.intIsExact
+  callee +34:14 new Known -> @Known.constructor
 function argumentAt(callee: FunctionSig, call: Node, at: i32): Node | null -> @contract_violation$.argumentAt
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: breakArguments nish_panic_overflow nish_str_eq

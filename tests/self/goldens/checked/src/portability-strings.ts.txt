@@ -705,7 +705,7 @@ function isNumberLiteral(walk: PortabilityWalk, expr: Node): boolean -> @isNumbe
   callee +11:50 isNumeric -> @isNumeric
 function numberValue(walk: PortabilityWalk, expr: Node): f64 -> @numberValue
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: isFloat nish_panic_index nish_str_eq numberValue numericLiteralValue unwrapParens
+  calls: ConstInfo.intIsExact isFloat nish_panic_index nish_str_eq numberValue numericLiteralValue unwrapParens
   pointer walk: size=56 writesThrough=false captured=false passedTo=numberValue#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
   stackSites=0 stackLocals=0
@@ -715,7 +715,8 @@ function numberValue(walk: PortabilityWalk, expr: Node): f64 -> @numberValue
   local +5:11 operand: f64 (const)
   callee +5:21 numberValue -> @numberValue
   local +8:9 constant: ConstInfo | null (const)
-  callee +12:10 isFloat -> @isFloat
+  callee +12:7 isFloat -> @isFloat
+  callee +15:10 ConstInfo.intIsExact -> @ConstInfo.intIsExact
 function isEntryMain(walk: PortabilityWalk): boolean -> @isEntryMain
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer walk: size=56 writesThrough=false captured=false
