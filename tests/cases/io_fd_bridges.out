@@ -1,0 +1,18 @@
+open: a descriptor
+open missing: err 2
+open a directory: err 21
+open with a NUL: err 2
+size: true
+read: " file"
+read at the end: ""
+read before the start: err 22
+close: ok
+close again: err 9
+size closed: err 9
+read closed: err 9
+lstat: true
+lstat missing: err 2
+lstat through a file: err 20
+mtime: true
+mtime missing: err 2
+mtime with a NUL: err 2

@@ -14337,6 +14337,7 @@ const constWidths = () =>
   }))
 
 const PATH_BRIDGES = "Result-shaped bridges for the path file builtins"
+const FD_BRIDGES = "Result-shaped bridges for the descriptor and stat file builtins"
 const DECLARED = [
   // WP87 S4, compared only under --no-sidecars: a default run reports both
   // programs as refused by both for their sidecars.
@@ -29316,6 +29317,12 @@ const DECLARED = [
     file: "exit",
     changelog: PATH_BRIDGES,
     why: "a case new in this change: it calls the path bridges (#2888), which the release does not declare, so the release refuses it as an unknown function",
+  },
+  {
+    program: "tests/cases/io_fd_bridges.ts",
+    file: "exit",
+    changelog: FD_BRIDGES,
+    why: "a case new in this change: it calls the fd bridges (#2889), which the release does not declare, so the release refuses it as an unknown function",
   },
   {
     program: "tests/cases/method_arg_literal.ts",

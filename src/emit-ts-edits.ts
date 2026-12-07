@@ -90,7 +90,8 @@ const AMBIENT_NAMES: string =
   " setTerminalRestore renameSync unlinkSync writeFileBytesSync writeBytes" +
   " writeFileSyncMode createFileExclusiveSync mkdirSyncMode spawnPiped" +
   " spawnPipedWithin spawnWithFds fileOpen fileReadAt fileSize fileClose readBytesSync createFileSync" +
-  " renameSyncResult unlinkSyncResult mkdirSyncResult mkdirSyncModeResult readdirSyncResult realpathSyncResult "
+  " renameSyncResult unlinkSyncResult mkdirSyncResult mkdirSyncModeResult readdirSyncResult realpathSyncResult" +
+  " fileOpenResult fileReadAtResult fileSizeResult fileCloseResult lstatOwnerModeSyncResult statMtimeSyncResult "
 
 /**
  * The width types `nish/runtime` declares (`runtime/core.d.ts`), and the

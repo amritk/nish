@@ -17,7 +17,7 @@
 // either half is a wrong attribute on the caller, which is what the IR oracle
 // is there to catch.
 
-import { isBuiltinFunction, isPathBridge } from "./builtins"
+import { isBuiltinFunction, isFdBridge, isPathBridge } from "./builtins"
 import { Emitter } from "./emit"
 import {
   emitConsoleError,
@@ -1036,6 +1036,9 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
   if (isPathBridge(name)) {
     return emitPathBridge(emitter, name, expr)
   }
+  if (isFdBridge(name)) {
+    return emitFdBridge(emitter, name, expr)
+  }
   if (name === "readBytesSync") {
     emitter.declareType(ARRAY_TYPE)
     const slot = emitter.fn.emitAlloca("read.out", `${ARRAY_STRUCT}*`, 8)
@@ -1406,6 +1409,63 @@ const emitPathBridge = (emitter: Emitter, name: string, expr: Node): string => {
   return emitStatusResult(emitter, type, "", errnoStatus(emitter, put), expr)
 }
 
+/**
+ * A descriptor or stat bridge (#2889): its twin's runtime call, the answer
+ * made a `Result`. `fileOpen` and `fileReadAt` answer a count or a negative
+ * errno, as the batch calls do; `fileSize`'s is the same in `i64` and
+ * `fileClose`'s is 0 or the negative errno. The two stat calls answer the
+ * positive errno, their value through a slot as `readBytesSync`'s bytes.
+ */
+const emitFdBridge = (emitter: Emitter, name: string, expr: Node): string => {
+  const type = emitter.typeOf(expr)
+  if (name === "fileReadAtResult") {
+    return emitNetCall(emitter, expr, name)
+  }
+  if (name === "fileOpenResult") {
+    const fd = emitter.fn.emitValue(`call i32 ${emitter.useRuntime("nish_file_open")}(${stringArgs(emitter, expr)})`)
+    return emitCountResult(emitter, type, fd, expr)
+  }
+  if (name === "lstatOwnerModeSyncResult" || name === "statMtimeSyncResult") {
+    const value = name === "statMtimeSyncResult" ? "double" : "i64"
+    const runtime = emitter.useRuntime(fdBridgeRuntime(name))
+    const slot = emitter.fn.emitAlloca("stat.out", value, 8)
+    const status = emitter.fn.emitValue(`call i32 ${runtime}(${stringArgs(emitter, expr)}, ${value}* ${slot})`)
+    const read = emitter.fn.emitValue(`load ${value}, ${value}* ${slot}, align 8`)
+    return emitStatusResult(emitter, type, read, status, expr)
+  }
+  const fd = emitter.emitExpression(firstArgument(expr))
+  if (name === "fileSizeResult") {
+    const size = emitter.fn.emitValue(`call i64 ${emitter.useRuntime("nish_file_size")}(i32 ${fd})`)
+    const failed = emitter.fn.emitValue(`icmp slt i64 ${size}, 0`)
+    const negated = emitter.fn.emitValue(`sub i64 0, ${size}`)
+    const errno = emitter.fn.emitValue(`trunc i64 ${negated} to i32`)
+    const status = emitter.fn.emitValue(`select i1 ${failed}, i32 ${errno}, i32 0`)
+    return emitStatusResult(emitter, type, size, status, expr)
+  }
+  const put = emitter.fn.emitValue(`call i32 ${emitter.useRuntime("nish_file_close")}(i32 ${fd})`)
+  return emitStatusResult(emitter, type, "", errnoStatus(emitter, put), expr)
+}
+
+/** The runtime entry a descriptor or stat bridge calls. */
+const fdBridgeRuntime = (name: string): string => {
+  if (name === "fileOpenResult") {
+    return "nish_file_open"
+  }
+  if (name === "fileReadAtResult") {
+    return "nish_file_read_at"
+  }
+  if (name === "fileSizeResult") {
+    return "nish_file_size"
+  }
+  if (name === "fileCloseResult") {
+    return "nish_file_close"
+  }
+  if (name === "lstatOwnerModeSyncResult") {
+    return "nish_lstat_owner_mode_into"
+  }
+  return "nish_stat_mtime_into"
+}
+
 /** The runtime entry a path bridge calls. */
 const pathBridgeRuntime = (name: string): string => {
   if (name === "renameSyncResult") {
@@ -1552,6 +1612,13 @@ export const identifierBuiltinCalleesNamed = (
   }
   if (name === "readBytesSync") {
     out.push("nish_read_bytes")
+    return out
+  }
+  if (isFdBridge(name)) {
+    out.push(fdBridgeRuntime(name))
+    if (name === "fileReadAtResult") {
+      out.push("nish_panic_slice")
+    }
     return out
   }
   if (name === "renameSyncResult") {
@@ -1905,7 +1972,9 @@ const emitNetCall = (emitter: Emitter, expr: Node, name: string): string => {
   if (name === "netMss" && isWasmBuild(emitter.opts)) {
     return "-1"
   }
-  const answer = fn.emitValue(`call i32 ${emitter.useRuntime(netSymbol(name))}(${parts.join(", ")})`)
+  // `fileReadAtResult` is `fileReadAt`'s call, its count made a `Result`.
+  const symbol = name === "fileReadAtResult" ? "nish_file_read_at" : netSymbol(name)
+  const answer = fn.emitValue(`call i32 ${emitter.useRuntime(symbol)}(${parts.join(", ")})`)
   return netAnswersResult(name) ? emitCountResult(emitter, emitter.typeOf(expr), answer, expr) : answer
 }
 

@@ -49,6 +49,14 @@ export declare function fileOpen(path: string): i32;
 export declare function fileReadAt(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): i32;
 export declare function fileSize(fd: i32): i64;
 export declare function fileClose(fd: i32): i32;
+/** `fileOpenResult(path)`: `Ok` with the descriptor, or `Err(errno)`. */
+export declare function fileOpenResult(path: string): Result<i32, i32>;
+/** `fileReadAtResult(fd, buf, off, len, pos)`: `Ok` with the count, or `Err(errno)`. */
+export declare function fileReadAtResult(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): Result<i32, i32>;
+/** `fileSizeResult(fd)`: `Ok` with the size in bytes, or `Err(errno)`. */
+export declare function fileSizeResult(fd: i32): Result<i64, i32>;
+/** `fileCloseResult(fd)`: `Ok`, or `Err(errno)`. */
+export declare function fileCloseResult(fd: i32): Result<void, i32>;
 /** `writeFileSync(path, data)`: `Ok`, or `Err(errno)`. */
 export declare function writeFileSync(path: string, data: string): Result<void, i32>;
 /** `writeFileSync(path, bytes)`: the bytes as they are, `Ok`, or `Err(errno)`. */
@@ -101,6 +109,10 @@ export declare function monotonicNanos(): i64;
 export declare function wallClockNanos(): i64;
 export declare function statMtimeSync(path: string): f64;
 export declare function lstatOwnerModeSync(path: string): i64;
+/** `statMtimeSyncResult(path)`: `Ok` with the mtime in milliseconds, or `Err(errno)`. */
+export declare function statMtimeSyncResult(path: string): Result<f64, i32>;
+/** `lstatOwnerModeSyncResult(path)`: `Ok` with the owner-and-mode word, or `Err(errno)`. */
+export declare function lstatOwnerModeSyncResult(path: string): Result<i64, i32>;
 export declare function geteuid(): i64;
 export declare function isExecutableSync(path: string): boolean;
 export declare function isTerminal(fd: i32): boolean;

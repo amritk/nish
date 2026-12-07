@@ -95,6 +95,10 @@ provide("fileOpen", shim.fileOpen);
 provide("fileReadAt", shim.fileReadAt);
 provide("fileSize", shim.fileSize);
 provide("fileClose", shim.fileClose);
+provide("fileOpenResult", shim.fileOpenResult);
+provide("fileReadAtResult", shim.fileReadAtResult);
+provide("fileSizeResult", shim.fileSizeResult);
+provide("fileCloseResult", shim.fileCloseResult);
 provide("writeFileSync", shim.writeFileSync);
 provide("appendFileSync", shim.appendFileSync);
 provide("writeFileBytesSync", shim.writeFileBytesSync);
@@ -140,6 +144,7 @@ for (const name of ["setNice", "setIdlePriority"]) {
 provide("setCpuAffinity", shim.setCpuAffinity);
 provide("getenv", shim.getenv);
 provide("statMtimeSync", shim.statMtimeSync);
+provide("statMtimeSyncResult", shim.statMtimeSyncResult);
 provide("signalFd", shim.signalFd);
 provide("readSignal", shim.readSignal);
 
@@ -277,6 +282,7 @@ provide("secureZero", shim.secureZero);
 // The RT-9 owner checks (#386): one `lstat`, the effective uid and
 // `access(X_OK)`, answered as `runtime-host.c` answers them.
 provide("lstatOwnerModeSync", shim.lstatOwnerModeSync);
+provide("lstatOwnerModeSyncResult", shim.lstatOwnerModeSyncResult);
 provide("geteuid", shim.geteuid);
 provide("isExecutableSync", shim.isExecutableSync);
 

@@ -336,7 +336,12 @@ export const builtinCapability = (name: string): i32 => {
     name === "fileOpen" ||
     name === "fileReadAt" ||
     name === "fileSize" ||
-    name === "fileClose"
+    name === "fileClose" ||
+    name === "fileOpenResult" ||
+    name === "fileReadAtResult" ||
+    name === "fileSizeResult" ||
+    name === "fileCloseResult" ||
+    name === "lstatOwnerModeSyncResult"
   ) {
     return CAP_FS_READ
   }
@@ -402,7 +407,8 @@ export const builtinCapability = (name: string): i32 => {
     name === "Date.now" ||
     name === "monotonicNanos" ||
     name === "wallClockNanos" ||
-    name === "statMtimeSync"
+    name === "statMtimeSync" ||
+    name === "statMtimeSyncResult"
   ) {
     return CAP_CLOCK
   }

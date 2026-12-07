@@ -421,6 +421,7 @@ cases/host_handle_native added after R6: no rewriter to freeze it with
 cases/hygiene_quiet added after R6: no rewriter to freeze it with
 cases/interop_rng_loop added after R6: no rewriter to freeze it with
 cases/io_create_exclusive added after R6: no rewriter to freeze it with
+cases/io_fd_bridges added after R6: no rewriter to freeze it with
 cases/io_files stale since R6: tests/cases/io_files.ts changed since the rewrite was frozen (64f6457560c50af4 -> bea0465e8ce81c0a)
 cases/io_mkdir stale since R6: tests/cases/io_mkdir.ts changed since the rewrite was frozen (c63f68805917aca5 -> a433d7ec62f8ac4b)
 cases/io_mkdir_mode added after R6: no rewriter to freeze it with

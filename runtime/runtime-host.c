@@ -92,14 +92,23 @@ int32_t nish_random_fill(nish_array *bytes) {
    plus nanoseconds over 1e6, in doubles — so the two readings print the same
    digits. `stat` follows a symbolic link, as `fs.statSync` does. */
 double nish_stat_mtime(const nish_str *path) {
+  double ms;
+  return nish_stat_mtime_into(path, &ms) == 0 ? ms : __builtin_nan("");
+}
+
+/* `statMtimeSyncResult(path)` (#2889): the same reading into `*out`,
+   answering 0, or the positive errno `stat` set (5, `EIO`, should it set
+   none), leaving `*out` unwritten. */
+int32_t nish_stat_mtime_into(const nish_str *path, double *out) {
   struct stat st;
-  if (stat(nish_cpath(path), &st) != 0) return __builtin_nan("");
+  if (stat(nish_cpath(path), &st) != 0) return errno > 0 ? errno : EIO;
 #if defined(__APPLE__)
   struct timespec t = st.st_mtimespec;
 #else
   struct timespec t = st.st_mtim;
 #endif
-  return (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6;
+  *out = (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6;
+  return 0;
 }
 
 /* ---- Who owns a path, and whether it runs (docs/security/runtime.md, RT-9)
@@ -116,9 +125,18 @@ double nish_stat_mtime(const nish_str *path) {
  * for the change after the next release (docs/security/cli.md, CLI-7 and
  * CLI-9). */
 int64_t nish_lstat_owner_mode(const nish_str *path) {
+  int64_t v;
+  return nish_lstat_owner_mode_into(path, &v) == 0 ? v : -1;
+}
+
+/* `lstatOwnerModeSyncResult(path)` (#2889): the same word into `*out`,
+   answering 0, or the positive errno `lstat` set (5, `EIO`, should it set
+   none), leaving `*out` unwritten. */
+int32_t nish_lstat_owner_mode_into(const nish_str *path, int64_t *out) {
   struct stat st;
-  if (lstat(nish_cpath(path), &st) != 0) return -1;
-  return (int64_t)((uint64_t)(uint32_t)st.st_uid << 32 | (uint32_t)st.st_mode);
+  if (lstat(nish_cpath(path), &st) != 0) return errno > 0 ? errno : EIO;
+  *out = (int64_t)((uint64_t)(uint32_t)st.st_uid << 32 | (uint32_t)st.st_mode);
+  return 0;
 }
 
 int64_t nish_euid(void) { return (int64_t)geteuid(); }

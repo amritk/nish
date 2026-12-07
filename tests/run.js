@@ -2474,6 +2474,18 @@ if (dealtHere("osHost")) {
     )
   }
 
+  // The fd bridges (#2889) the same way: all six are globals in
+  // `runtime/nish.d.ts`, and one the prelude leaves out is a ReferenceError
+  // rather than a line of `io_fd_bridges.out` (RT-62).
+  {
+    const r = runCaseUnderPrelude("io_fd_bridges", [])
+    check(
+      "io_fd_bridges: under runtime/nish.mjs all six fd bridges are globals and print io_fd_bridges.out",
+      r.status === 0 && r.stdout === fs.readFileSync(path.join(casesDir, "io_fd_bridges.out"), "utf8"),
+      shown(r)
+    )
+  }
+
   // The signal descriptor. The program prints `ready` once its descriptor is
   // made, and only then is the first signal sent, so nothing races the
   // `signalFd()` call; the second goes once the first has been read back. A lost
@@ -20904,9 +20916,15 @@ if (dealtHere("arrayChecks")) {
     const pathBridgesAt = builtinsSource.search(/^export const isPathBridge\b/m)
     const pathBridgesDecl =
       pathBridgesAt < 0 ? "" : builtinsSource.slice(pathBridgesAt, builtinsSource.indexOf("\n\n", pathBridgesAt))
+    // The fd bridges are builtins the same way, through `isFdBridge`; none of
+    // them allocates.
+    const fdBridgesAt = builtinsSource.search(/^export const isFdBridge\b/m)
+    const fdBridgesDecl =
+      fdBridgesAt < 0 ? "" : builtinsSource.slice(fdBridgesAt, builtinsSource.indexOf("\n\n", fdBridgesAt))
     const builtins = [
       ...namesTestedIn(builtinsDecl),
       ...namesTestedIn(pathBridgesDecl),
+      ...namesTestedIn(fdBridgesDecl),
       ...namesTestedIn(declarationOf(selfSource("nish-modules.ts"), "isUnsafeExport")),
       ...namesTestedIn(termExportsDecl),
     ]
