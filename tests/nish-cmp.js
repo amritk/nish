@@ -27139,6 +27139,25 @@ const DECLARED = [
     "the program calls tryPlainDate, tryPlainDateFrom and PlainDate.tryAdd, which are new in this release (WP87 S1), so the seed's standard library has no such exports and refuses it",
     { "tests/link/std_temporal_result/main.ts": ["exit"] }
   ),
+  // WP87 S3: every fallible std/temporal.ts call answers a Result.
+  ...byFinding(TEMPORAL_RESULTS)(
+    "the program calls durationOf, which is new in this release (WP87 S3): a Duration's fields are checked by a factory that answers a Result, so the seed's standard library has no such export and refuses it",
+    {
+      "bench/std-temporal-arith.ts": ["exit"],
+      "bench/std-temporal-format.ts": ["exit"],
+      "tests/link/std_temporal_duration_min/main.ts": ["exit"],
+      "tests/link/std_temporal_duration_min_ns/main.ts": ["exit"],
+      "tests/link/std_temporal_hours_range/main.ts": ["exit"],
+    }
+  ),
+  ...byFinding(TEMPORAL_RESULTS)(
+    "the program calls orReturn on the Result that PlainDate.from answers with this change (WP87 S3), where the seed's answers a PlainDate, so the reference refuses it",
+    { "tests/link/caps_temporal_plain/main.ts": ["exit"] }
+  ),
+  ...byFinding(TEMPORAL_RESULTS)(
+    "a program new with this change: it writes `new Temporal.PlainDate(...)`, which the global Temporal refuses with this change (WP87 S3) because its fields are checked, naming Temporal.PlainDate.of, so only the reference, whose Temporal binds the throwing constructor, compiles it",
+    { "tests/link/temporal_global_new_checked/main.ts": ["exit"] }
+  ),
   // WP86 S3: YamlLineIndex column and byteColumn answer a Result.
   ...byFinding(WP86_S3_ERROR_CHECKS)(
     "the program calls `unwrapOr` on YamlLineIndex's column or byteColumn, which answer a Result with this change where the seed's answer an i32, so the reference refuses it",
