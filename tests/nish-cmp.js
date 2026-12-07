@@ -14281,6 +14281,8 @@ const FRAMEBUFFER_PRIVATE = "make Framebuffer's fields private and its sizes fal
 /** #2595's release-note words: the squash subject carries them. */
 const STD_KEPT_SWEEP = "turn the std panics that are input or environment errors into results"
 
+/** The release-note words of the float-literal-operands stage: a literal beside a float, or in a float binding's arithmetic, is a float. */
+const FLOAT_LITERAL_OPERANDS = "a literal takes a float sibling's or a float binding's type"
 /** The release-note words of the change that removes `readFileSyncOrNull`. */
 const READFILE_OR_NULL_GONE = "remove readFileSyncOrNull"
 
@@ -29261,6 +29263,12 @@ const DECLARED = [
     file: "exit",
     changelog: "Add bitsToF32, the inverse of f32ToBits",
     why: "a case new in this change: it calls bitsToF32, which the seed does not have, so the reference refuses it as an unknown function",
+  },
+  {
+    program: "tests/cases/f64_literal_float_sibling.ts",
+    file: "exit",
+    changelog: FLOAT_LITERAL_OPERANDS,
+    why: "a case new in this change: a literal beside a float operand of any shape, or inside a float binding's arithmetic, takes the float type, where the seed types it from the number mode and refuses `6.283185307179586 * this.rng.f64()`",
   },
 ]
 

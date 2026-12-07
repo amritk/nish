@@ -71,7 +71,15 @@ export const main = (): i32 => {
 A numeric literal is an `i32` (or `f64` in f64 mode) unless the place it is
 written asks for another type: an annotated declaration, a `return`, an
 argument to a function, or the other side of an operator whose type is
-known. That is why `const big: i64 = 9000000000` above compiles. The full
+known. That is why `const big: i64 = 9000000000` above compiles. Floats go
+further: a literal beside any `f64` or `f32` operand takes its type, and a
+float declaration reaches through arithmetic on literals alone, so in the
+default mode `6.28 * rng.next()`, `500 + 9000 * u` with `u: f64` and
+`const f: f64 = 0.1 + 0.2` are all float arithmetic, while
+`toF64(100 + i * 10)` with `i: i32` stays an `i32` sum converted once, and
+`const h: f64 = (1 + 2) * u` is refused: `1 + 2` is an `i32` sum meeting an
+`f64`. An integer declaration does not reach through an operator:
+`const b: u8 = 1 + 2` is refused, since `1 + 2` is an `i32` sum. The full
 list of those places is under
 [Numeric literals](../../reference/language/types.md#numeric-literals).
 

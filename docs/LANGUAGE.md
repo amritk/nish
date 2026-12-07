@@ -507,6 +507,8 @@ takes that type (`src/expressions.ts`, `checkNumericLiteral`;
 | `return` | `return 5` in a function returning `i64` | `i64` |
 | argument to a user function | `square(5)` with `x: i64` | `i64` |
 | other operand of a binary operator with a known type | `x * 2`, `2 * x`, `x < 5`, `x = 5` | the other operand's type |
+| other operand of a binary operator whose type is `f64` or `f32`, whatever its shape | `6.28 * this.rng.f64()`, `500 + 9000 * u` with `u: f64` | `f64` / `f32` |
+| operand of `+ - * / %` whose other operand gives none, inside a context in this table that wants `f64` or `f32` | `const f: f64 = 0.1 + 0.2` | `f64` / `f32` (`tests/cases/f64_literal_float_sibling`) |
 | `Math.min` / `Math.max` | `Math.max(x, 0)` | the other operand's type |
 | f64-only `Math.*`, `toF64` | `Math.sqrt(2)`, `toF64(3)` | `f64` |
 | `toF32` | `toF32(2.75)` | `f32` |
@@ -522,7 +524,7 @@ takes that type (`src/expressions.ts`, `checkNumericLiteral`;
 `-1 / z` and `(1) / z` with `z: f64` type their literal from `z` exactly as
 `1 / z` does, and so do `-1 * big` on an `i64` and `-1 < z`
 (`tests/cases/math_literal_operand_forms`). The other operand still has to be
-one of the shapes "known type" names below, so `-1 * (cp >> 6)` in f64 mode is
+one of the shapes "known type" names below, or have a float type, so `-1 * (cp >> 6)` in f64 mode is
 refused for the same reason `0xc0 | (cp >> 6)` is
 (`tests/cases/reject_neg_literal_unpeekable`). **The table is the whole list**, so a
 position that is not on it leaves the literal at the mode's default however
@@ -539,16 +541,28 @@ whose parameter is an `i32` is an f64 in f64 mode
 (`tests/cases/reject_method_arg_literal`).
 `xs.push(3)` and `xs.indexOf(3)` are on the list only through a receiver that
 is a plain name: `b.xs.push(0)` is not (`reject_push_field_literal`). "Known type" means an already-checked
-left operand, a variable, a field or element of one of those, or a call to a
+left operand, a variable, a field or element of one of those, a call to a
 user function or to
-`toI32/toI64/toU8/toU16/toU32/toU64/toF64`. Only the literal's *immediate* context counts: in i32
-mode `const f: f64 = 0.1 + 0.2` is rejected because `0.1` is an operand of
-`+` whose other operand has no known type yet; write `const a: f64 = 0.1;
-const f = a + 0.2` *(CLI only)*. The same rule refuses `const b: u8 = 1 + 2`,
-which is a sum of two `i32` literals rather than a literal in a `u8` context
-(`tests/cases/reject_bin_operand_context`), and `0xc0 | (cp >> 6)` in f64 mode,
-because a shift is not one of the shapes "known type" names however plainly it
-is an integer: give it a name first, or write `toI32(0xc0)`. A literal in an integer context must be integral
+`toI32/toI64/toU8/toU16/toU32/toU64/toF64`, or a method call (`a.b()`,
+`this.rng.f64()`). An operand of any other shape gives the literal its type
+only when that type is `f64` or `f32`: in i32 mode `6.283185307179586 *
+this.rng.f64()` and `500 + 9000 * u` with `u: f64` are float arithmetic
+(`tests/cases/f64_literal_float_sibling`). A context that wants `f64` or
+`f32` reaches through `+`, `-`, `*`, `/` and `%` only into arithmetic on
+literals alone, where no operand gives a type: `const f: f64 = 0.1 + 0.2` and
+`const g: f32 = 0.5 * 2` are float arithmetic in i32 mode. An operand that
+checks to an integer type gives its literal sibling that type instead, so
+`toF64(100 + i * 10)` with `i: i32` is `i32` arithmetic converted once
+(`tests/cases/f64_literal_int_sibling`), and `const h: f64 = (1 + 2) * u`
+with `u: f64` is refused, an `i32` sum meeting an f64. An integer context
+never reaches an operator's operands: `const b: u8 = 1 + 2` is refused, a sum
+of two `i32` literals rather than a literal in a `u8` context
+(`tests/cases/reject_bin_operand_context`), and so is `0xc0 | (cp >> 6)` in
+f64 mode, because a shift is neither one of the shapes "known type" names nor
+a float however plainly it is an integer: give it a name first, or write
+`toI32(0xc0)`. A fraction beside an integer operand takes that integer type,
+so `1.5 + n` with `n: i32` is `` Non-integer literal `1.5` where i32 is expected ``
+(`tests/cases/reject_literal_float_int_sibling`). A literal in an integer context must be integral
 (`` Non-integer literal `1.5` where i64 is expected ``,
 `tests/cases/reject_i64_literal_float`); in an `i64` context it must also be
 at most 2^53 in magnitude (`` exceeds 2^53 and cannot be written exactly ``,
